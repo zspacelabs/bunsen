@@ -60,10 +60,12 @@ icu_locale_core = { version = "2.4.0", default-features = false, features = ["al
 
 rand = "0.10.3"
 # TODO: back to a version once burn releases `buffer-allocator` (0.23). A
-# `[patch.crates-io]` can't do this: 0.23.0-pre.2 doesn't satisfy 0.22.
-burn = { path = "../burn/crates/burn", default-features = false }
-burn-backend = { path = "../burn/crates/burn-backend", default-features = false }
-burn-dispatch = { path = "../burn/crates/burn-dispatch", default-features = false }
+# `[patch.crates-io]` can't do this: 0.23.0-pre.2 doesn't satisfy 0.22. A git
+# rev (burn's `noalloc-patches`), not a path, so bunsen builds as a git
+# dependency; for a local burn, `[patch."https://github.com/skewballfox/burn"]`.
+burn = { git = "https://github.com/skewballfox/burn", rev = "70788a6878d8197e7a350b8e5252d264882fb9c8", default-features = false }
+burn-backend = { git = "https://github.com/skewballfox/burn", rev = "70788a6878d8197e7a350b8e5252d264882fb9c8", default-features = false }
+burn-dispatch = { git = "https://github.com/skewballfox/burn", rev = "70788a6878d8197e7a350b8e5252d264882fb9c8", default-features = false }
 
 # Burn coupled-dependencies
 globwalk = "0.9.1"
