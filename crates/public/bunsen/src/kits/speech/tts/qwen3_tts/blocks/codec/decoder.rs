@@ -481,7 +481,8 @@ pub struct Qwen3TtsCodecDecoderContractConfig {
 
 impl Qwen3TtsCodecDecoderContractConfig {
     /// The transformer's layers: pre-RMS-norm, attention over a causal sliding
-    /// window with half-split rotary in [`rotary_direction`](Self::rotary_direction)
+    /// window with half-split rotary in
+    /// [`rotary_direction`](Self::rotary_direction)
     /// and [`qk_norm`](Self::qk_norm) (the release's none; its softmax in
     /// [`softmax_widening`](Self::softmax_widening), the release's f32), a
     /// `SwiGLU` feed-forward without biases, a layer scale on each sublayer,

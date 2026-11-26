@@ -62,6 +62,7 @@ pub fn load_silero_vad_16khz_from_path(
             })?
             .values()
             .cloned()
+            .map(burn::store::StoreTensor::into_pack)
             .collect();
         let mut vad: SileroVad = SileroVadSignalConfig::standard_16khz().try_init(device)?;
         load_silero_vad_tensors(&mut vad, tensors)?;

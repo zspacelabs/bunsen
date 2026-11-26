@@ -21,6 +21,7 @@ use burn::{
         ModuleAdapter,
         ModuleContext,
         ModuleSnapshot,
+        StoreTensor,
         bridge,
         burn_pack::Tensor as PackTensor,
     },
@@ -62,14 +63,14 @@ pub(crate) fn module_types<M: ModuleSnapshot>(module: &M) -> BTreeMap<String, St
     impl ModuleAdapter for Record {
         fn adapt(
             &self,
-            tensor: PackTensor,
+            tensor: StoreTensor,
             ctx: ModuleContext<'_>,
-        ) -> PackTensor {
+        ) -> StoreTensor {
             if let Some(module_type) = ctx.module_type() {
                 self.0
                     .lock()
                     .expect("the module types' lock")
-                    .insert(tensor.name.clone(), module_type.to_string());
+                    .insert(tensor.name().to_string(), module_type.to_string());
             }
             tensor
         }

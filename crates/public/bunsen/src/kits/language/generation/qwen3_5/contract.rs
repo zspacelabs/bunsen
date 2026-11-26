@@ -252,7 +252,8 @@ impl Qwen3_5ContractConfig {
     }
 
     /// The rotary embedding: over the first [`rotary_dim`](Self::rotary_dim)
-    /// dimensions of each head, in [`rotary_direction`](Self::rotary_direction).
+    /// dimensions of each head, in
+    /// [`rotary_direction`](Self::rotary_direction).
     pub fn rotary(&self) -> RotaryEmbeddingConfig {
         RotaryEmbeddingConfig::new(0, self.head_dim)
             .with_base(self.rope_theta)

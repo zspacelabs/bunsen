@@ -341,6 +341,7 @@ impl SafetensorsCheckpoint {
                 .map_err(|e| store_error(shard, e))?
                 .values()
                 .cloned()
+                .map(burn::store::StoreTensor::into_pack)
                 .collect::<Vec<_>>();
             out.extend(tensors);
         }

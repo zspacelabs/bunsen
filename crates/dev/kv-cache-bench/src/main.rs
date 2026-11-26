@@ -354,7 +354,7 @@ fn run(
         in_place: 0,
         checked: 0,
     };
-    let usage = || device.memory_pool_usage();
+    let usage = || device.measure_memory().map(|report| report.usage);
     let (mut peak_in_use, mut peak_reserved) = (None::<u64>, None::<u64>);
     let mut steps = Vec::with_capacity(args.steps);
 

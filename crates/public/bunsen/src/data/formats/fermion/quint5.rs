@@ -113,12 +113,11 @@ mod tests {
         use burn::store::{
             ModuleStore,
             SafetensorsStore,
-            bridge,
         };
         let path = testdata!("fermion/quint5.safetensors");
         let mut store = SafetensorsStore::from_file(path);
         let all = store.get_all_tensors().unwrap().clone();
-        let get = |k: &str| bridge::to_data(&all[k]).unwrap();
+        let get = |k: &str| all[k].to_data().unwrap();
         for name in ["a", "b"] {
             let expected = get(&format!("{name}.dense"));
             let [rows, cols] = [expected.shape()[0], expected.shape()[1]];

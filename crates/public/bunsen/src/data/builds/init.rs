@@ -121,9 +121,9 @@ pub trait ConstructInit: Sized {
     }
 
     /// Builds as [`try_init`](Self::try_init) does, the weights read from
-    /// the kit's converted copy at `path` ([`save_converted`](Self::save_converted)'s)
-    /// rather than from their files, which `loaded` lacks: every other part
-    /// is local. Never fetches.
+    /// the kit's converted copy at `path`
+    /// ([`save_converted`](Self::save_converted)'s) rather than from their
+    /// files, which `loaded` lacks: every other part is local. Never fetches.
     ///
     /// # Errors
     /// As [`try_init`](Self::try_init), and the kit's: a copy that does not

@@ -417,8 +417,8 @@ pub struct Zonos3LmTrace {
 /// of each id's row in its own table (the text table last). A speaker row's
 /// and the condition rows' embeddings are replaced instead
 /// ([`Zonos3RowConditioning`]). The rows go through a
-/// [`DecoderStack`](crate::blocks::transformers::decoders::stack::DecoderStack) with
-/// attention-residual routes in place of a residual stream, of gated
+/// [`DecoderStack`](crate::blocks::transformers::decoders::stack::DecoderStack)
+/// with attention-residual routes in place of a residual stream, of gated
 /// `DeltaNet` and global attention layers, the first with a dense
 /// `SwiGLU`, the rest with a latent mixture of experts; one linear then
 /// gives each codebook's logits, soft-capped by `c · tanh(x / c)`.

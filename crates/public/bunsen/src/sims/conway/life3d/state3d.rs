@@ -33,7 +33,7 @@ pub struct ConwayLife3DConfig {
     pub shape: [usize; 3],
 
     /// The ruleset to use.
-    #[config(default_value = "Default::default()")]
+    #[config(default = "Default::default()")]
     pub rules: ConwayRules,
 }
 

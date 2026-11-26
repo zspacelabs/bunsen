@@ -162,8 +162,8 @@
 //! # Speech
 //!
 //! Speech scoring is with the speech kits, in
-//! [`kits::speech::support::testing`](crate::kits::speech::support::testing): word error rates
-//! and diarization error rates.
+//! [`kits::speech::support::testing`](crate::kits::speech::support::testing):
+//! word error rates and diarization error rates.
 //!
 //! # Example
 //!

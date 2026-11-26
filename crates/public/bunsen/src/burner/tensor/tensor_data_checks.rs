@@ -134,10 +134,10 @@ impl TensorDataCheckExt for TensorData {
                 };
 
                 // Data equality mostly depends on input quantization type, but
-                // we also check the scale layout
+                // we also check the levels
                 if q.value == q_other.value
-                    && q.block_size() == q_other.block_size()
-                    && q.scale_dtype() == q_other.scale_dtype()
+                    && q.finest().size == q_other.finest().size
+                    && q.levels().skip(1).eq(q_other.levels().skip(1))
                 {
                     self.try_assert_eq_elem::<i8>(other)
                 } else {

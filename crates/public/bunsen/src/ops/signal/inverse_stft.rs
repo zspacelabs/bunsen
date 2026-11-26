@@ -318,11 +318,11 @@ impl InverseStft {
     ///
     /// A sample is final once no later frame reaches it: after `F` frames,
     /// the synthesis' first `F · hop` samples, the first `N / 2` of them
-    /// skipped when centred. Joined with [`finish_stream`](Self::finish_stream)'s,
-    /// the stream's samples are [`istft`](Self::istft)'s over all the frames,
-    /// for any output that reaches the last frame's hop: every `length` of
-    /// at least `F · hop` less the skip, and `None` at a hop of at most
-    /// `N / 2`.
+    /// skipped when centred. Joined with
+    /// [`finish_stream`](Self::finish_stream)'s, the stream's samples are
+    /// [`istft`](Self::istft)'s over all the frames, for any output that
+    /// reaches the last frame's hop: every `length` of at least `F · hop` less
+    /// the skip, and `None` at a hop of at most `N / 2`.
     ///
     /// # Arguments
     /// - `real`, `imag`: `[B, N/2 + 1, T]`, `T ≥ 1`, the next frames' spectra.

@@ -6,6 +6,7 @@ use burn::store::{
     ModuleStore,
     PytorchStore,
     PytorchStoreError,
+    StoreTensor,
     burn_pack::Tensor as PackTensor,
     pytorch::PytorchError,
 };
@@ -64,6 +65,7 @@ pub fn read_pytorch_tensors(path: &Path) -> BunsenResult<Vec<PackTensor>> {
         .map_err(pytorch_store_error(path))?
         .values()
         .cloned()
+        .map(StoreTensor::into_pack)
         .collect())
 }
 
