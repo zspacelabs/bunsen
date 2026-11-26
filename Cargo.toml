@@ -59,7 +59,11 @@ zyphra-textnorm = "0.3.1"
 icu_locale_core = { version = "2.4.0", default-features = false, features = ["alloc"] }
 
 rand = "0.10.3"
-burn = { version = "0.22.1", default-features = false }
+# TODO: back to a version once burn releases `buffer-allocator` (0.23). A
+# `[patch.crates-io]` can't do this: 0.23.0-pre.2 doesn't satisfy 0.22.
+burn = { path = "../burn/crates/burn", default-features = false }
+burn-backend = { path = "../burn/crates/burn-backend", default-features = false }
+burn-dispatch = { path = "../burn/crates/burn-dispatch", default-features = false }
 
 # Burn coupled-dependencies
 globwalk = "0.9.1"
@@ -148,3 +152,29 @@ csv = "1.4.0"
 flate2 = "1.1.10"
 tar = "0.4.46"
 ruzstd = "0.9.1"
+
+# As burn's own (a dependency's `[patch]` is ignored): tracel-ai/cubecl#1896.
+[patch."https://github.com/tracel-ai/cubecl"]
+cubecl = { git = "https://github.com/skewballfox/cubecl", rev = "8bd0d16ce28a200b46814754ade0859c59117c5b" }
+cubecl-common = { git = "https://github.com/skewballfox/cubecl", rev = "8bd0d16ce28a200b46814754ade0859c59117c5b" }
+cubecl-core = { git = "https://github.com/skewballfox/cubecl", rev = "8bd0d16ce28a200b46814754ade0859c59117c5b" }
+cubecl-cpp = { git = "https://github.com/skewballfox/cubecl", rev = "8bd0d16ce28a200b46814754ade0859c59117c5b" }
+cubecl-cpu = { git = "https://github.com/skewballfox/cubecl", rev = "8bd0d16ce28a200b46814754ade0859c59117c5b" }
+cubecl-cuda = { git = "https://github.com/skewballfox/cubecl", rev = "8bd0d16ce28a200b46814754ade0859c59117c5b" }
+cubecl-environment = { git = "https://github.com/skewballfox/cubecl", rev = "8bd0d16ce28a200b46814754ade0859c59117c5b" }
+cubecl-hip = { git = "https://github.com/skewballfox/cubecl", rev = "8bd0d16ce28a200b46814754ade0859c59117c5b" }
+cubecl-ir = { git = "https://github.com/skewballfox/cubecl", rev = "8bd0d16ce28a200b46814754ade0859c59117c5b" }
+cubecl-llvm = { git = "https://github.com/skewballfox/cubecl", rev = "8bd0d16ce28a200b46814754ade0859c59117c5b" }
+cubecl-macros = { git = "https://github.com/skewballfox/cubecl", rev = "8bd0d16ce28a200b46814754ade0859c59117c5b" }
+cubecl-macros-internal = { git = "https://github.com/skewballfox/cubecl", rev = "8bd0d16ce28a200b46814754ade0859c59117c5b" }
+cubecl-metal = { git = "https://github.com/skewballfox/cubecl", rev = "8bd0d16ce28a200b46814754ade0859c59117c5b" }
+cubecl-monitoring = { git = "https://github.com/skewballfox/cubecl", rev = "8bd0d16ce28a200b46814754ade0859c59117c5b" }
+cubecl-opt = { git = "https://github.com/skewballfox/cubecl", rev = "8bd0d16ce28a200b46814754ade0859c59117c5b" }
+cubecl-runtime = { git = "https://github.com/skewballfox/cubecl", rev = "8bd0d16ce28a200b46814754ade0859c59117c5b" }
+cubecl-server = { git = "https://github.com/skewballfox/cubecl", rev = "8bd0d16ce28a200b46814754ade0859c59117c5b" }
+cubecl-spirv = { git = "https://github.com/skewballfox/cubecl", rev = "8bd0d16ce28a200b46814754ade0859c59117c5b" }
+cubecl-std = { git = "https://github.com/skewballfox/cubecl", rev = "8bd0d16ce28a200b46814754ade0859c59117c5b" }
+cubecl-tile = { git = "https://github.com/skewballfox/cubecl", rev = "8bd0d16ce28a200b46814754ade0859c59117c5b" }
+cubecl-wgpu = { git = "https://github.com/skewballfox/cubecl", rev = "8bd0d16ce28a200b46814754ade0859c59117c5b" }
+cubecl-zspace = { git = "https://github.com/skewballfox/cubecl", rev = "8bd0d16ce28a200b46814754ade0859c59117c5b" }
+

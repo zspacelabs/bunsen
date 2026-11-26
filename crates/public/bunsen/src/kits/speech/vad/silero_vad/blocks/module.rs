@@ -1,5 +1,7 @@
 //! # Silero VAD model.
 
+use alloc::string::ToString;
+
 use burn::{
     config::Config,
     module::Module,
