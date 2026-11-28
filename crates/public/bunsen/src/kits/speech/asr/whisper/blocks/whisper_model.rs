@@ -418,6 +418,7 @@ mod tests {
         },
         contracts::assert_shape_contract,
         errors::testing::ErrorMatcher,
+        kits::speech::asr::whisper::testing::tiny_whisper,
         support::testing::{
             cpu_device,
             guarded_performance_device,
@@ -536,9 +537,7 @@ mod tests {
         let device = cpu_device();
 
         let float = device_float_dtype(&device);
-        let model: Whisper = WhisperApiConfig::new(8, 32, 64, 16, 1, 12, 1)
-            .try_init(&device)
-            .unwrap();
+        let model: Whisper = tiny_whisper(32, 12, None, &device);
         assert_eq!(
             DType::from(model.preferred_dtype()),
             float,
@@ -600,9 +599,7 @@ mod tests {
         // `half` is a clone of `full`, cast to f16. Cloning a lazily
         // initialized `Param` shares its initialization, so the clone holds
         // the same weights: one model at two precisions, not two models.
-        let full: Whisper = WhisperApiConfig::new(8, 32, 64, 16, 1, 12, 1)
-            .try_init(&device)
-            .unwrap()
+        let full: Whisper = tiny_whisper(32, 12, None, &device)
             .map(&mut DTypeMapper::new(device_float_dtype(&device)));
         let half = full.clone().map(&mut DTypeMapper::new(DType::F16));
 

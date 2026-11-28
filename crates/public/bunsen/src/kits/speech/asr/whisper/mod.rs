@@ -301,6 +301,8 @@ pub mod driver;
 pub mod interop;
 pub mod logit_filters;
 pub mod pretrained;
+#[cfg(feature = "testing")]
+pub mod testing;
 
 #[doc(inline)]
 pub use blocks::{

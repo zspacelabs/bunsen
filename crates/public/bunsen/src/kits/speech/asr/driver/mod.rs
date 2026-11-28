@@ -60,6 +60,8 @@ mod speaker_cut;
 mod stream_clock;
 mod stream_context;
 mod stream_driver;
+#[cfg(feature = "testing")]
+pub mod testing;
 mod transcript;
 mod word_spans;
 
