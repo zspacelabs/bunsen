@@ -406,11 +406,14 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::{
-        assert_scalar_close,
-        piece_ranges,
-        seeded_piece_sizes,
-        testdata,
+    use crate::{
+        kits::speech::support::testing::assert_turns_close,
+        support::testing::{
+            assert_scalar_close,
+            piece_ranges,
+            seeded_piece_sizes,
+            testdata,
+        },
     };
 
     /// `NeMo`'s `binarization_vectorized`, transliterated over one track: the
@@ -597,21 +600,6 @@ mod tests {
         ]
     }
 
-    fn assert_turns_eq(
-        got: &[SpeakerTurn],
-        want: &[SpeakerTurn],
-        what: &str,
-    ) {
-        assert_eq!(got.len(), want.len(), "{what}: {got:?} != {want:?}");
-        for (g, w) in got.iter().zip(want) {
-            assert_eq!(g.speaker, w.speaker, "{what}");
-            assert!(
-                (g.start - w.start).abs() < 1e-9 && (g.end - w.end).abs() < 1e-9,
-                "{what}: {g:?} != {w:?}"
-            );
-        }
-    }
-
     /// The whole-recording form is `NeMo`'s post-processing, under every
     /// preset and both filter orders.
     #[test]
@@ -622,7 +610,7 @@ mod tests {
                 let probs = tracks(&mut rng, 300, 3);
                 let got = config.turns(&probs, 3, 0.08);
                 let want = reference_turns(&probs, 3, config, 0.08);
-                assert_turns_eq(&got, &want, &format!("config {k}, trial {trial}"));
+                assert_turns_close(&got, &want, 1e-9, &format!("config {k}, trial {trial}"));
             }
         }
     }
@@ -655,7 +643,7 @@ mod tests {
                 }
                 got.extend(filter.finish());
                 sort_turns(&mut got);
-                assert_turns_eq(&got, &want, &format!("config {k}, trial {trial}"));
+                assert_turns_close(&got, &want, 1e-9, &format!("config {k}, trial {trial}"));
             }
         }
     }

@@ -139,13 +139,6 @@ impl Toy {
             device,
         }
     }
-
-    fn get<const D: usize>(
-        &self,
-        name: &str,
-    ) -> Tensor<D> {
-        self.fixture.io(name)
-    }
 }
 
 /// `got` against `want` on each item's first `lengths[b]` frames: past them
@@ -185,8 +178,8 @@ fn test_stages_match_nemo() {
     let toy = Toy::load();
     let model = &toy.model;
     for (case, lengths) in &toy.cases {
-        let io = |stage: &str| format!("{case}.{stage}");
-        let mels: Tensor<3> = toy.get(&io("mels"));
+        let stage = toy.fixture.scope(case);
+        let mels: Tensor<3> = stage.io("mels");
         let padded = lengths.mel_lengths.len() > 1;
         let mel_lengths = padded.then_some(lengths.mel_lengths.as_slice());
         let enc = &lengths.encoder_lengths;
@@ -194,26 +187,26 @@ fn test_stages_match_nemo() {
         let (pre, pre_lengths) = model.pre_encode(mels.clone(), mel_lengths);
         assert_eq!(&pre_lengths, enc, "{case}: encoder lengths");
         assert_close(
-            &io("pre_encoded"),
+            &stage.key("pre_encoded"),
             pre.clone(),
-            toy.get(&io("pre_encoded")),
+            stage.io("pre_encoded"),
             enc,
         );
 
         let enc_lengths = padded.then_some(enc.as_slice());
         let encoded = model.encoder.forward_pre_encoded(pre.clone(), enc_lengths);
         assert_close(
-            &io("encoded"),
+            &stage.key("encoded"),
             encoded.clone(),
-            toy.get(&io("encoded")),
+            stage.io("encoded"),
             enc,
         );
 
         let projected = model.projection.forward(encoded);
         assert_close(
-            &io("projected"),
+            &stage.key("projected"),
             projected.clone(),
-            toy.get(&io("projected")),
+            stage.io("projected"),
             enc,
         );
 
@@ -223,16 +216,16 @@ fn test_stages_match_nemo() {
             .expect("v2 has a transformer")
             .encoder_forward(projected, enc_lengths);
         assert_close(
-            &io("transformed"),
+            &stage.key("transformed"),
             transformed,
-            toy.get(&io("transformed")),
+            stage.io("transformed"),
             enc,
         );
 
         let probs = model.forward(mels, mel_lengths).output;
         let frames = probs.dims()[1];
         let full = vec![frames; enc.len()];
-        assert_close(&io("probs"), probs, toy.get(&io("probs")), &full);
+        assert_close(&stage.key("probs"), probs, stage.io("probs"), &full);
     }
 }
 

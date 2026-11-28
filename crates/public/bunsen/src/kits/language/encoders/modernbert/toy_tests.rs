@@ -46,15 +46,7 @@ impl Toy {
         let applied = load_modernbert_tensors(&mut model, fixture.take_weights(), None)
             .expect("load the toy weights");
         assert!(applied.unused.is_empty(), "{:?}", applied.unused);
-        let lengths: Tensor<1> = fixture.io("lengths");
-        let lengths = lengths
-            .into_data()
-            .convert::<f32>()
-            .try_into_vec::<f32>()
-            .unwrap()
-            .into_iter()
-            .map(|n| n as usize)
-            .collect();
+        let lengths = fixture.usizes("lengths");
         Self {
             model,
             fixture,

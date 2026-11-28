@@ -978,6 +978,7 @@ mod tests {
                 DecodeTriggers,
                 EmissionPolicy,
                 TimedTokens,
+                testing::committed,
             },
             diarization::SpeakerActivityModel,
             support::{
@@ -1293,14 +1294,6 @@ mod tests {
         }
         out.extend(ctx.end_read().unwrap());
         out
-    }
-
-    fn committed(events: &[TranscriptEvent]) -> Vec<TranscriptSegment> {
-        events
-            .iter()
-            .filter(|e| e.is_committed())
-            .map(|e| e.segment().clone())
-            .collect()
     }
 
     /// Offline, every frame is committed once, a window at a time, whatever

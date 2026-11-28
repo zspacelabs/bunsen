@@ -101,12 +101,7 @@ fn test_toy_greedy_takes() {
     let toy = Toy::load();
     for mode in QWEN3_TTS_TOY_MODES {
         let take = toy.take(mode, &greedy());
-        let expected: Vec<Vec<u32>> = toy
-            .fixture
-            .io::<2>(&format!("{mode}.codes"))
-            .iter_dim(0)
-            .map(|row| row.into_data().iter::<f32>().map(|v| v as u32).collect())
-            .collect();
+        let expected: Vec<Vec<u32>> = toy.fixture.rows_u32(&format!("{mode}.codes"));
         assert_eq!(take.frames, expected, "{mode}");
         assert_eq!(take.stop, TtsStop::Budget, "{mode}");
         assert_eq!(
@@ -174,12 +169,7 @@ fn test_toy_scripted_take() {
     let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     for mode in QWEN3_TTS_TOY_MODES {
-        let codes: Vec<Vec<u32>> = toy
-            .fixture
-            .io::<2>(&format!("{mode}.codes"))
-            .iter_dim(0)
-            .map(|row| row.into_data().iter::<f32>().map(|v| v as u32).collect())
-            .collect();
+        let codes: Vec<Vec<u32>> = toy.fixture.rows_u32(&format!("{mode}.codes"));
         let mut script = Script {
             codes: codes.clone(),
             talker: Vec::new(),

@@ -70,19 +70,11 @@ fn test_toy_decode() {
     assert_eq!(config.samples_per_frame(), 24);
     let codes = fixture.io::<3>("codec.codes").int();
     let (audio, trace) = model.forward_traced(codes);
-    assert_io_close("quantized", trace.quantized, fixture.io("codec.quantized"));
-    assert_io_close("pre_conv", trace.pre_conv, fixture.io("codec.pre_conv"));
-    assert_io_close(
-        "transformer",
-        trace.transformer,
-        fixture.io("codec.transformer"),
-    );
+    fixture.assert_io("", "codec.quantized", trace.quantized);
+    fixture.assert_io("", "codec.pre_conv", trace.pre_conv);
+    fixture.assert_io("", "codec.transformer", trace.transformer);
     for (i, z) in trace.upsample.into_iter().enumerate() {
-        assert_io_close(
-            &format!("upsample_{i}"),
-            z,
-            fixture.io(&format!("codec.upsample_{i}")),
-        );
+        fixture.assert_io("", &format!("codec.upsample_{i}"), z);
     }
     for (i, y) in trace.vocoder.into_iter().enumerate() {
         assert_io_close_within(

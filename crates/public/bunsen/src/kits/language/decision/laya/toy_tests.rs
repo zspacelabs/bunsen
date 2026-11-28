@@ -55,15 +55,7 @@ impl Toy {
         let applied =
             load_laya_tensors(&mut model, fixture.take_weights(), None).expect("load the toy");
         assert_eq!(applied.unused, ["temperature"]);
-        let lengths: Tensor<1> = fixture.io("lengths");
-        let lengths = lengths
-            .into_data()
-            .convert::<f32>()
-            .try_into_vec::<f32>()
-            .unwrap()
-            .into_iter()
-            .map(|n| n as usize)
-            .collect();
+        let lengths = fixture.usizes("lengths");
         Self {
             model,
             fixture,
@@ -109,7 +101,7 @@ fn test_toy_forward() {
         .model
         .forward(ids, &toy.lengths, kinds, markers, options);
     toy.fixture.assert_io("", "logits", out.logits);
-    assert_io_close("act logits", out.act_logits, toy.fixture.io("act_logits"));
+    toy.fixture.assert_io("", "act_logits", out.act_logits);
 }
 
 /// A tokenizer within the toy's 40 ids: `[PAD]` 0, `[CLS]` 1, `[SEP]` 2,

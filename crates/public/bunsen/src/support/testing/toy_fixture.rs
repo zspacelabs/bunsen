@@ -3,7 +3,11 @@
 use alloc::{
     collections::BTreeMap,
     format,
-    string::ToString,
+    string::{
+        String,
+        ToString,
+    },
+    vec::Vec,
 };
 use std::path::Path;
 
@@ -169,6 +173,131 @@ impl ToyFixture {
     /// The `input_ids` io tensor, which a fixture stores as floats, as ids.
     pub fn ids(&self) -> Tensor<2, Int> {
         self.int("input_ids")
+    }
+
+    /// The io tensor `key`, which a fixture stores as floats, as `usize`s,
+    /// row-major: lengths, ids, codes.
+    ///
+    /// # Panics
+    /// As [`io`](Self::io), or when a value is negative.
+    pub fn usizes(
+        &self,
+        key: &str,
+    ) -> Vec<usize> {
+        self.host(key)
+            .into_iter()
+            .map(|v| {
+                assert!(v >= 0.0, "the io tensor {key:?} holds {v}, not a count");
+                v as usize
+            })
+            .collect()
+    }
+
+    /// The rank-2 io tensor `key`, which a fixture stores as floats, as rows
+    /// of `u32`s: a `[frames, groups]` code table.
+    ///
+    /// # Panics
+    /// As [`io`](Self::io), or when a value is negative.
+    pub fn rows_u32(
+        &self,
+        key: &str,
+    ) -> Vec<Vec<u32>> {
+        let [_, width] = self.io::<2>(key).dims();
+        self.usizes(key)
+            .chunks(width.max(1))
+            .map(|row| row.iter().map(|&v| v as u32).collect())
+            .collect()
+    }
+
+    /// A view of the io tensors under `prefix.`: a case of a fixture that
+    /// holds several (`english.prompt_embeds`, `english.codes`).
+    pub fn scope(
+        &self,
+        prefix: &str,
+    ) -> ToyScope<'_> {
+        ToyScope {
+            fixture: self,
+            prefix: prefix.to_string(),
+        }
+    }
+
+    /// The io tensor `key`'s values on the host, as `f32`.
+    fn host(
+        &self,
+        key: &str,
+    ) -> Vec<f32> {
+        let tensor = self
+            .io
+            .get(key)
+            .unwrap_or_else(|| panic!("the toy fixture has no io tensor {key:?}"));
+        bridge::to_data(tensor)
+            .expect("read an io tensor")
+            .convert::<f32>()
+            .try_into_vec::<f32>()
+            .expect("the io tensor's values")
+    }
+}
+
+/// The io tensors of a [`ToyFixture`] under one prefix
+/// ([`ToyFixture::scope`]): `key` reads `{prefix}.{key}`.
+pub struct ToyScope<'a> {
+    fixture: &'a ToyFixture,
+    prefix: String,
+}
+
+impl ToyScope<'_> {
+    /// The full name of `key`: `{prefix}.{key}`.
+    pub fn key(
+        &self,
+        key: &str,
+    ) -> String {
+        format!("{}.{key}", self.prefix)
+    }
+
+    /// Whether the fixture has `{prefix}.{key}`.
+    pub fn has(
+        &self,
+        key: &str,
+    ) -> bool {
+        self.fixture.has(&self.key(key))
+    }
+
+    /// The io tensor `{prefix}.{key}`, as [`ToyFixture::io`].
+    pub fn io<const D: usize>(
+        &self,
+        key: &str,
+    ) -> Tensor<D> {
+        self.fixture.io(&self.key(key))
+    }
+
+    /// The io tensor `{prefix}.{key}` as integers, as [`ToyFixture::int`].
+    pub fn int<const D: usize>(
+        &self,
+        key: &str,
+    ) -> Tensor<D, Int> {
+        self.fixture.int(&self.key(key))
+    }
+
+    /// The io tensor `{prefix}.{key}` as rows, as [`ToyFixture::rows_u32`].
+    pub fn rows_u32(
+        &self,
+        key: &str,
+    ) -> Vec<Vec<u32>> {
+        self.fixture.rows_u32(&self.key(key))
+    }
+
+    /// `actual` is the io tensor `{prefix}.{key}`, as
+    /// [`ToyFixture::assert_io`]; a failure is labelled with the full name.
+    ///
+    /// # Panics
+    /// When they differ.
+    #[track_caller]
+    pub fn assert_io<const D: usize>(
+        &self,
+        key: &str,
+        actual: Tensor<D>,
+    ) {
+        self.fixture.assert_io("", &self.key(key), actual);
     }
 }
 

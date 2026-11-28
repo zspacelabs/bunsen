@@ -17,7 +17,10 @@ use crate::{
         testing::ErrorMatcher,
     },
     kits::{
-        speech::tts::TtsStop,
+        speech::tts::{
+            TtsStop,
+            driver::testing::AudioMatcher,
+        },
         support::text::{
             BunsenLanguageTag,
             TextNormalizationConfig,
@@ -380,8 +383,10 @@ fn test_takes() {
     );
     assert_eq!(speech.takes.len(), 3);
     // 8 + 11 + 5 samples, and two gaps of 2 (0.25 s at 8 Hz).
-    assert_eq!(speech.samples.len(), 24 + 2 * 2);
-    assert_eq!(&speech.samples[8..10], [0.0, 0.0]);
+    AudioMatcher::new()
+        .samples(24 + 2 * 2)
+        .silent(8..10)
+        .assert(&speech.samples);
 
     let unsplit = self::driver(false, config.with_split(false));
     assert_eq!(unsplit.takes(text), [text]);

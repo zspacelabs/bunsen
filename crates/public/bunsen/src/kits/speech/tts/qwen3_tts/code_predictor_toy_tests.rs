@@ -59,11 +59,11 @@ fn test_toy_frames_teacher_forced() {
     let (talker, predictor, fixture) = load();
     let device = fixture.device().clone();
     for mode in QWEN3_TTS_TOY_MODES {
-        let io = |name: &str| format!("{mode}.{name}");
-        let prompt = fixture.io::<3>(&io("prompt_embeds"));
-        let steps = fixture.io::<2>(&io("step_embeds")).unsqueeze_dim::<3>(0);
-        let codes = fixture.io::<2>(&io("codes")).int();
-        let expected = fixture.io::<3>(&io("predictor_logits"));
+        let case = fixture.scope(mode);
+        let prompt = case.io::<3>("prompt_embeds");
+        let steps = case.io::<2>("step_embeds").unsqueeze_dim::<3>(0);
+        let codes = case.int::<2>("codes");
+        let expected = case.io::<3>("predictor_logits");
         let [frames, groups] = codes.dims();
         let l = prompt.dims()[1];
         let rows = Tensor::cat(vec![prompt, steps], 1);

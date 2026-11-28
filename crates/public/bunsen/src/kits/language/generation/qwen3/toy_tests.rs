@@ -28,7 +28,6 @@ use crate::{
         BF16_TOY_FRACTION,
         ToyFixture,
         assert_close_to_largest,
-        assert_io_close,
         cpu_device,
         guarded_performance_device,
         testdata,
@@ -87,10 +86,10 @@ fn check_forward(toy: &LmToy) {
 
     let layer0 =
         model.decoder.stack.layers[0].forward(embeds.clone(), r_emb.for_layer(0), &mut None);
-    assert_io_close("layer 0", layer0, toy.fixture.io("layer0"));
+    toy.fixture.assert_io("", "layer0", layer0);
     let hidden = model.forward_hidden(embeds, &r_emb, None);
-    assert_io_close("hidden", hidden.clone(), toy.fixture.io("hidden"));
-    assert_io_close("logits", model.logits(hidden), toy.fixture.io("logits"));
+    toy.fixture.assert_io("", "hidden", hidden.clone());
+    toy.fixture.assert_io("", "logits", model.logits(hidden));
 }
 
 /// A prefill and then one step per token, through a cache of every storage

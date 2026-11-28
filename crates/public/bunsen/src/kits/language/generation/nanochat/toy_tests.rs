@@ -32,7 +32,6 @@ use crate::{
     },
     support::testing::{
         ToyFixture,
-        assert_io_close,
         guarded_performance_device,
         testdata,
     },
@@ -109,7 +108,7 @@ impl DecoderToy for Toy {
 /// step, each given the token before it.
 fn check(toy: &Toy) {
     let hidden = toy.model.hidden_after(toy.ids(), None, &mut None);
-    assert_io_close("hidden", hidden, toy.io("hidden"));
+    toy.fixture.assert_io("", "hidden", hidden);
     check_decoder_toy(toy, toy.io("logits"), toy.io("logits_cached"), PREFILL);
 }
 

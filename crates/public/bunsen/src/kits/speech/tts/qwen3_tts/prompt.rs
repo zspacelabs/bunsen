@@ -540,7 +540,6 @@ mod toy_tests {
         kits::speech::tts::qwen3_tts::testing::Qwen3TtsToy,
         support::testing::{
             ToyFixture,
-            assert_io_close,
             guarded_performance_device,
             testdata,
         },
@@ -620,16 +619,8 @@ mod toy_tests {
             let prompt = Qwen3TtsPromptRows::build(&config, &request)
                 .expect("the rows")
                 .embed(&talker, &device);
-            assert_io_close(
-                &format!("{mode}: prompt"),
-                prompt.embeds,
-                fixture.io(&format!("{mode}.prompt_embeds")),
-            );
-            assert_io_close(
-                &format!("{mode}: trailing"),
-                prompt.trailing,
-                fixture.io(&format!("{mode}.trailing_text")),
-            );
+            fixture.assert_io(mode, &format!("{mode}.prompt_embeds"), prompt.embeds);
+            fixture.assert_io(mode, &format!("{mode}.trailing_text"), prompt.trailing);
         }
     }
 }

@@ -33,7 +33,10 @@ use crate::{
                 TtsVoiceChoice,
                 TtsVoiceReference,
                 TtsVoiceReferenceRecord,
-                testing::check_stream_is_synthesis,
+                testing::{
+                    AudioMatcher,
+                    check_stream_is_synthesis,
+                },
             },
             zonos3::{
                 Zonos3Construct,
@@ -285,8 +288,10 @@ fn test_render() {
     let samples = engine
         .render(&codes((0..5).map(|f| vec![f, 15 - f, 7]).collect()))
         .unwrap();
-    assert_eq!(samples.len(), 5 * 9);
-    assert!(samples.iter().all(|x| x.abs() < 1.0));
+    AudioMatcher::new()
+        .samples(5 * 9)
+        .peak_below(1.0)
+        .assert(&samples);
 
     assert!(engine.render(&codes(Vec::new())).unwrap().is_empty());
     for bad in [vec![vec![0, 1]], vec![vec![0, 1, 16]]] {
