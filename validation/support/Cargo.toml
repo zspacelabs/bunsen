@@ -1,0 +1,18 @@
+[package]
+name = "validation-support"
+description = "What the validation crates share: the weights cache their checkpoints load through."
+publish = false
+
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+repository.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# The full default stack, as every validation crate takes it.
+bunsen = { path = "../../crates/public/bunsen" }

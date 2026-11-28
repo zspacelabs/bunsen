@@ -3792,6 +3792,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serial_test",
+ "validation-support",
 ]
 
 [[package]]
@@ -5175,6 +5176,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serial_test",
+ "validation-support",
 ]
 
 [[package]]
@@ -5797,6 +5799,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serial_test",
+ "validation-support",
 ]
 
 [[package]]
@@ -6347,6 +6350,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serial_test",
+ "validation-support",
 ]
 
 [[package]]
@@ -6891,6 +6895,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serial_test",
+ "validation-support",
 ]
 
 [[package]]
@@ -6904,6 +6909,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serial_test",
+ "validation-support",
 ]
 
 [[package]]
@@ -6917,6 +6923,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serial_test",
+ "validation-support",
 ]
 
 [[package]]
@@ -6929,6 +6936,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serial_test",
+ "validation-support",
 ]
 
 [[package]]
@@ -7958,6 +7966,7 @@ dependencies = [
  "burn",
  "serde_json",
  "serial_test",
+ "validation-support",
 ]
 
 [[package]]
@@ -8044,6 +8053,7 @@ dependencies = [
  "serde_json",
  "serial_test",
  "tempfile",
+ "validation-support",
 ]
 
 [[package]]
@@ -8542,6 +8552,7 @@ dependencies = [
  "serde_json",
  "serial_test",
  "sha2 0.11.1",
+ "validation-support",
 ]
 
 [[package]]
@@ -9342,6 +9353,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "validation-support"
+version = "0.41.0"
+dependencies = [
+ "bunsen",
+]
+
+[[package]]
 name = "valuable"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9380,6 +9398,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serial_test",
+ "validation-support",
 ]
 
 [[package]]
@@ -9716,6 +9735,7 @@ dependencies = [
  "serde_json",
  "serial_test",
  "tempfile",
+ "validation-support",
 ]
 
 [[package]]
@@ -10491,6 +10511,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serial_test",
+ "validation-support",
 ]
 
 [[package]]

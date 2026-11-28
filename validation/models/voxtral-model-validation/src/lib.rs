@@ -266,19 +266,7 @@ pub fn speech_reference() -> SpeechReference {
     serde_json::from_str(&text).expect("parse the speech fixture")
 }
 
-/// The weights cache the tests load the checkpoint through: bunsen's own
-/// (`BUNSEN_CACHE_DIR`, or the user's cache directory), which fetches a
-/// pinned file the first time it is asked for; offline when
-/// `BUNSEN_VALIDATE_OFFLINE` is set.
-pub fn weights_cache() -> bunsen::data::resources::ResourceCache {
-    use bunsen::data::resources::{
-        ResourceCache,
-        ResourceCacheOptions,
-    };
-    let offline = std::env::var_os("BUNSEN_VALIDATE_OFFLINE").is_some();
-    ResourceCache::new(ResourceCacheOptions::default().with_offline(offline))
-        .expect("open the resource cache")
-}
+pub use validation_support::weights_cache;
 
 /// The published model, through bunsen's factory and [`weights_cache`].
 pub fn load_construct(

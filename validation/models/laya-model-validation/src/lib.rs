@@ -98,16 +98,7 @@ pub fn upstream_reference() -> BTreeMap<String, RowRecord> {
     serde_json::from_str(&text).unwrap_or_else(|e| panic!("parse {path}: {e}"))
 }
 
-/// The weights cache, offline under `BUNSEN_VALIDATE_OFFLINE`.
-pub fn weights_cache() -> bunsen::data::resources::ResourceCache {
-    use bunsen::data::resources::{
-        ResourceCache,
-        ResourceCacheOptions,
-    };
-    let offline = std::env::var_os("BUNSEN_VALIDATE_OFFLINE").is_some();
-    ResourceCache::new(ResourceCacheOptions::default().with_offline(offline))
-        .expect("open the resource cache")
-}
+pub use validation_support::weights_cache;
 
 /// A Laya pretrained by name, in f32 at least: what the checks hold to
 /// upstream's f32.

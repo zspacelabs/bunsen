@@ -51,6 +51,7 @@ name = "timm-fixture-plan"
 required-features = ["checkpoints"]
 
 [dependencies]
+validation-support = { path = "../../support" }
 burn = { workspace = true }
 # `images`: decoding the validation images; `cache`: the weights cache.
 bunsen = { path = "../../../crates/public/bunsen", features = ["testing", "cache", "images"] }

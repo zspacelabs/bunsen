@@ -324,21 +324,8 @@ pub fn ami_reference_v2() -> AmiReferenceV2 {
     serde_json::from_str(&text).expect("parse the v2 AMI reference fixture")
 }
 
-/// The weights cache the tests load the checkpoints through: bunsen's own
-/// (`BUNSEN_CACHE_DIR`, or the user's cache directory), which fetches a
-/// pinned file the first time it is asked for; offline when
-/// `BUNSEN_VALIDATE_OFFLINE` is set. Routing the checkpoints through the
-/// library's own factories is also what this crate is validating.
 #[cfg(feature = "checkpoints")]
-pub fn weights_cache() -> bunsen::data::resources::ResourceCache {
-    use bunsen::data::resources::{
-        ResourceCache,
-        ResourceCacheOptions,
-    };
-    let offline = std::env::var_os("BUNSEN_VALIDATE_OFFLINE").is_some();
-    ResourceCache::new(ResourceCacheOptions::default().with_offline(offline))
-        .expect("open the resource cache")
-}
+pub use validation_support::weights_cache;
 
 /// A Sortformer row's file under `key`, fetched into [`weights_cache`]
 /// alone, without loading the row.

@@ -53,6 +53,7 @@ cuda = ["bunsen/cuda"]
 metal = ["bunsen/metal"]
 
 [dependencies]
+validation-support = { path = "../../support" }
 burn = { workspace = true }
 bunsen = { path = "../../../crates/public/bunsen", features = ["testing"] }
 bunsen-test-audio = { path = "../../../crates/dev/bunsen-test-audio" }
