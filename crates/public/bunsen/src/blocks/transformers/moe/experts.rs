@@ -156,6 +156,7 @@ mod tests {
 
     use super::*;
     use crate::support::testing::{
+        assert_meta,
         assert_tensors_close,
         cpu_device,
     };
@@ -170,9 +171,7 @@ mod tests {
         let stack: ExpertStack = config.init(&device);
         assert_eq!(stack.gate_up_proj.dims(), [4, 20, 6]);
         assert_eq!(stack.down_proj.dims(), [4, 6, 10]);
-        for meta in [&config as &dyn ExpertStackMeta, &stack] {
-            assert_eq!((meta.n_experts(), meta.width(), meta.hidden()), (4, 6, 10));
-        }
+        assert_meta!([config, stack] => { n_experts: 4, width: 6, hidden: 10 });
         assert_eq!(stack.strategy, ExpertDispatchStrategy::Auto);
 
         let x = crate::support::testing::seeded_tensor::<2>(

@@ -191,6 +191,7 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
+    use crate::support::testing::assert_meta;
 
     #[test]
     #[serial]
@@ -198,8 +199,7 @@ mod tests {
         use crate::support::testing::cpu_device;
         let config = BunsenGatedMlpConfig::new(6, 10).with_bias(true);
         let mlp: BunsenGatedMlp = config.init(&cpu_device());
-        assert_eq!(mlp.d_model(), config.d_model());
-        assert_eq!(mlp.d_ff(), config.d_ff());
+        assert_meta!([config, mlp] agree => d_model, d_ff);
         assert!(mlp.up_proj.bias.is_some());
         // silu(0) = 0, so a zero input gives the down projection's bias.
         let y = mlp.forward(Tensor::zeros([2, 3, 6], &cpu_device()));

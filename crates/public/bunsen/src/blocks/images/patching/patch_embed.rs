@@ -337,7 +337,10 @@ mod tests {
             WithOkOrPanic,
             testing::ErrorMatcher,
         },
-        support::testing::cpu_device,
+        support::testing::{
+            assert_meta,
+            cpu_device,
+        },
     };
 
     /// A `LayerNorm`, sized at init.
@@ -358,32 +361,20 @@ mod tests {
             allow_remainder: false,
         };
 
-        assert_eq!(config.input_resolution(), [224, 224]);
-        assert_eq!(config.patch_size(), 16);
-        assert_eq!(config.d_input(), 3);
-        assert_eq!(config.d_output(), 768);
-        assert!(config.enable_patch_norm());
-        assert_eq!(config.patches_resolution(), [14, 14]);
-        assert_eq!(config.patches_height(), 14);
-        assert_eq!(config.patches_width(), 14);
-        assert_eq!(config.num_patches(), 196);
-        assert_eq!(config.d_output(), 768);
-        assert!(config.enable_patch_norm());
-
         let device = cpu_device();
         let patch_embed: PatchEmbed = config.try_init(&device).ok_or_panic();
 
-        assert_eq!(patch_embed.input_resolution(), [224, 224]);
-        assert_eq!(patch_embed.patch_size(), 16);
-        assert_eq!(patch_embed.d_input(), 3);
-        assert_eq!(patch_embed.d_output(), 768);
-        assert!(patch_embed.enable_patch_norm());
-        assert_eq!(patch_embed.patches_resolution(), [14, 14]);
-        assert_eq!(patch_embed.patches_height(), 14);
-        assert_eq!(patch_embed.patches_width(), 14);
-        assert_eq!(patch_embed.num_patches(), 196);
-        assert_eq!(patch_embed.d_output(), 768);
-        assert!(patch_embed.enable_patch_norm());
+        assert_meta!([config, patch_embed] => {
+            input_resolution: [224, 224],
+            patch_size: 16,
+            d_input: 3,
+            d_output: 768,
+            enable_patch_norm: true,
+            patches_resolution: [14, 14],
+            patches_height: 14,
+            patches_width: 14,
+            num_patches: 196,
+        });
     }
 
     #[test]

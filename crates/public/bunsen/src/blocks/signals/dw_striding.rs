@@ -406,7 +406,10 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::cpu_device;
+    use crate::support::testing::{
+        assert_meta,
+        cpu_device,
+    };
 
     #[test]
     #[serial]
@@ -421,11 +424,7 @@ mod tests {
 
         let module: DwStridingSubsampling = config.init(&cpu_device());
         assert_eq!(module.n_mels(), 24);
-        assert_eq!(module.n_mels(), config.n_mels());
-        assert_eq!(module.channels(), config.channels());
-        assert_eq!(module.d_model(), config.d_model());
-        assert_eq!(module.n_stages(), config.n_stages());
-        assert_eq!(module.n_freq_out(), config.n_freq_out());
+        assert_meta!([config, module] agree => n_mels, channels, d_model, n_stages, n_freq_out);
 
         let (y, lengths) =
             module.forward(Tensor::zeros([2, 24, 53], &cpu_device()), Some(&[53, 37]));

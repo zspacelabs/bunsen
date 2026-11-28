@@ -600,6 +600,7 @@ mod tests {
     use crate::{
         errors::testing::ErrorMatcher,
         support::testing::{
+            assert_meta,
             assert_tensors_close,
             cpu_device,
             seeded_tensor,
@@ -664,20 +665,17 @@ mod tests {
             .with_groups(2)
             .with_padding(CausalPadding::Replicate);
         let module = config.init(&cpu_device());
+        assert_meta!([config, module] => {
+            channels: [4, 6],
+            kernel_size: 3,
+            stride: 2,
+            dilation: 2,
+            groups: 2,
+            padding: CausalPadding::Replicate,
+            receptive_field: 5,
+            left_padding: 3,
+        });
         for meta in [&config as &dyn CausalConv1dMeta, &module] {
-            assert_eq!(meta.channels(), [4, 6]);
-            assert_eq!(
-                [
-                    meta.kernel_size(),
-                    meta.stride(),
-                    meta.dilation(),
-                    meta.groups()
-                ],
-                [3, 2, 2, 2]
-            );
-            assert_eq!(meta.padding(), CausalPadding::Replicate);
-            assert_eq!(meta.receptive_field(), 5);
-            assert_eq!(meta.left_padding(), 3);
             assert_eq!([meta.right_padding(7), meta.right_padding(8)], [1, 0]);
             assert_eq!(meta.output_frames(7), 4);
         }
@@ -686,14 +684,13 @@ mod tests {
             .with_stride(3)
             .with_groups(2);
         let module = config.init(&cpu_device());
-        for meta in [&config as &dyn CausalConvTranspose1dMeta, &module] {
-            assert_eq!(meta.channels(), [4, 2]);
-            assert_eq!(
-                [meta.kernel_size(), meta.stride(), meta.groups()],
-                [6, 3, 2]
-            );
-            assert_eq!(meta.right_trim(), 3);
-        }
+        assert_meta!([config, module] => {
+            channels: [4, 2],
+            kernel_size: 6,
+            stride: 3,
+            groups: 2,
+            right_trim: 3,
+        });
     }
 
     // The expected values: `qwen_tts` 0.1.1's own

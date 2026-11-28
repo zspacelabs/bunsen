@@ -144,16 +144,17 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::cpu_device;
+    use crate::support::testing::{
+        assert_meta,
+        cpu_device,
+    };
 
     #[test]
     #[serial]
     fn test_meta() {
         let config = TdtJointConfig::new(6, 11, 5);
         let module: TdtJoint = config.init(&cpu_device());
-        assert_eq!(module.d_joint(), config.d_joint());
-        assert_eq!(module.n_vocab(), config.n_vocab());
-        assert_eq!(module.n_durations(), config.n_durations());
+        assert_meta!([config, module] agree => d_joint, n_vocab, n_durations);
 
         let device = cpu_device();
         let y = module.forward(

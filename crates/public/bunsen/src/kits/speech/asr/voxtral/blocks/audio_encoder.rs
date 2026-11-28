@@ -463,6 +463,7 @@ mod tests {
 
     use super::*;
     use crate::support::testing::{
+        assert_meta,
         assert_tensors_close,
         cpu_device,
         seeded_tensor,
@@ -482,12 +483,14 @@ mod tests {
     fn test_meta() {
         let config = toy();
         let encoder: VoxtralAudioEncoder = config.init(&cpu_device());
-        assert_eq!(encoder.n_mels(), config.n_mels());
-        assert_eq!(encoder.d_model(), config.d_model());
-        assert_eq!(encoder.n_layers(), config.n_layers());
-        assert_eq!(encoder.n_heads(), config.n_heads());
-        assert_eq!(encoder.head_dim(), config.head_dim());
-        assert_eq!(encoder.sliding_window(), config.sliding_window());
+        assert_meta!([config, encoder] agree =>
+            n_mels,
+            d_model,
+            n_layers,
+            n_heads,
+            head_dim,
+            sliding_window,
+        );
         assert_eq!(encoder.stack.rotary.base, config.rope_theta);
         assert_eq!(encoder.stack.norm.epsilon(), Some(1e-6));
         assert_eq!(config.output_len(7), 4);

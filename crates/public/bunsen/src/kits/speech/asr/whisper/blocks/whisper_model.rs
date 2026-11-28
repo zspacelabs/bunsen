@@ -420,6 +420,7 @@ mod tests {
         errors::testing::ErrorMatcher,
         kits::speech::asr::whisper::testing::tiny_whisper,
         support::testing::{
+            assert_meta,
             cpu_device,
             guarded_performance_device,
             seeded_tensor,
@@ -451,36 +452,6 @@ mod tests {
         assert_eq!(model.token_layout().timestamp_tokens, 751);
     }
 
-    /// Asserts that `a` and `b` answer every [`WhisperMeta`] method alike,
-    /// down through the encoder's and the decoder's meta.
-    fn assert_meta_agrees(
-        a: &impl WhisperMeta,
-        b: &impl WhisperMeta,
-    ) {
-        assert_eq!(a.front_end(), b.front_end());
-        assert_eq!(a.token_layout(), b.token_layout());
-        assert_eq!(a.sample_rate(), b.sample_rate());
-        assert_eq!(a.n_mels(), b.n_mels());
-        assert_eq!(a.vocab_size(), b.vocab_size());
-        assert_eq!(a.d_model(), b.d_model());
-        assert_eq!(a.max_audio_ctx(), b.max_audio_ctx());
-        assert_eq!(a.max_text_ctx(), b.max_text_ctx());
-
-        let (a_enc, b_enc) = (a.encoder(), b.encoder());
-        assert_eq!(a_enc.n_mels(), b_enc.n_mels());
-        assert_eq!(a_enc.max_context(), b_enc.max_context());
-        assert_eq!(a_enc.d_model(), b_enc.d_model());
-        assert_eq!(a_enc.n_heads(), b_enc.n_heads());
-        assert_eq!(a_enc.n_layers(), b_enc.n_layers());
-
-        let (a_dec, b_dec) = (a.decoder(), b.decoder());
-        assert_eq!(a_dec.vocab_size(), b_dec.vocab_size());
-        assert_eq!(a_dec.d_model(), b_dec.d_model());
-        assert_eq!(a_dec.max_context(), b_dec.max_context());
-        assert_eq!(a_dec.n_heads(), b_dec.n_heads());
-        assert_eq!(a_dec.n_layers(), b_dec.n_layers());
-    }
-
     /// The policy builds the same `Whisper` through its structure as through
     /// the blanket `init`.
     #[test]
@@ -500,8 +471,30 @@ mod tests {
         let lowered: Whisper = structure.init(&device);
         let direct: Whisper = policy.init(&device);
 
-        assert_meta_agrees(&direct, &lowered);
-        assert_meta_agrees(&direct, &structure);
+        assert_meta!([direct, lowered, structure] agree =>
+            front_end,
+            token_layout,
+            sample_rate,
+            n_mels,
+            vocab_size,
+            d_model,
+            max_audio_ctx,
+            max_text_ctx,
+        );
+        assert_meta!([direct.encoder(), lowered.encoder(), structure.encoder()] agree =>
+            n_mels,
+            max_context,
+            d_model,
+            n_heads,
+            n_layers,
+        );
+        assert_meta!([direct.decoder(), lowered.decoder(), structure.decoder()] agree =>
+            vocab_size,
+            d_model,
+            max_context,
+            n_heads,
+            n_layers,
+        );
     }
 
     /// A structure whose encoder and decoder widths differ is an error from

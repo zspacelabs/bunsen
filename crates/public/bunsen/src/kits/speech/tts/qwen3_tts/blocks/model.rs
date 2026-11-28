@@ -121,7 +121,10 @@ mod tests {
             language::generation::qwen3::Qwen3ContractConfig,
             speech::tts::qwen3_tts::blocks::release_text_projection,
         },
-        support::testing::cpu_device,
+        support::testing::{
+            assert_meta,
+            cpu_device,
+        },
     };
 
     /// The config and the model built from it answer the meta alike: the
@@ -141,11 +144,6 @@ mod tests {
             Qwen3TtsCodePredictorConfig::new(Qwen3ContractConfig::new(7, 4, 1, 2, 1, 2, 6), 8, 3),
         );
         let model: Qwen3TtsModel = config.init(&cpu_device());
-        for meta in [&config as &dyn Qwen3TtsModelMeta, &model] {
-            assert_eq!(
-                [meta.d_model(), meta.code_groups(), meta.control_rows()],
-                [8, 4, 4]
-            );
-        }
+        assert_meta!([config, model] => { d_model: 8, code_groups: 4, control_rows: 4 });
     }
 }

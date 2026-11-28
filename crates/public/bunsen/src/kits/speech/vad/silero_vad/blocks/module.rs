@@ -1025,6 +1025,7 @@ mod tests {
             predicate,
         },
         support::testing::{
+            assert_meta,
             guarded_performance_device,
             seeded_tensor,
         },
@@ -1204,31 +1205,17 @@ mod tests {
             assert_eq!(cfg.n_freq(), n_freq);
 
             let model: SileroVad = cfg.init(&device);
-            assert_eq!(model.sample_rate(), cfg.sample_rate());
-            assert_eq!(model.chunk_size(), cfg.chunk_size());
-            assert_eq!(model.d_hidden(), cfg.d_hidden());
-            assert_eq!(model.input_pad(), cfg.input_pad());
-            assert_eq!(model.stft_kernel(), cfg.stft_kernel());
-            assert_eq!(model.stft_stride(), cfg.stft_stride());
-            assert_eq!(model.gate_size(), cfg.gate_size());
-            assert_eq!(model.d_bottleneck(), cfg.d_bottleneck());
+            assert_meta!([cfg, model] agree =>
+                sample_rate,
+                chunk_size,
+                d_hidden,
+                input_pad,
+                stft_kernel,
+                stft_stride,
+                gate_size,
+                d_bottleneck,
+            );
         }
-    }
-
-    /// Asserts that `a` and `b` answer every [`SileroVadMeta`] method alike.
-    fn assert_meta_agrees(
-        a: &impl SileroVadMeta,
-        b: &impl SileroVadMeta,
-    ) {
-        assert_eq!(a.sample_rate(), b.sample_rate());
-        assert_eq!(a.n_freq(), b.n_freq());
-        assert_eq!(a.chunk_size(), b.chunk_size());
-        assert_eq!(a.input_pad(), b.input_pad());
-        assert_eq!(a.stft_kernel(), b.stft_kernel());
-        assert_eq!(a.stft_stride(), b.stft_stride());
-        assert_eq!(a.d_hidden(), b.d_hidden());
-        assert_eq!(a.d_bottleneck(), b.d_bottleneck());
-        assert_eq!(a.gate_size(), b.gate_size());
     }
 
     /// Each policy builds the same `SileroVad` through its structure as
@@ -1248,8 +1235,17 @@ mod tests {
 
         let lowered: SileroVad = structure.init(&device);
         let direct: SileroVad = signal.init(&device);
-        assert_meta_agrees(&direct, &lowered);
-        assert_meta_agrees(&direct, &structure);
+        assert_meta!([direct, lowered, structure] agree =>
+            sample_rate,
+            n_freq,
+            chunk_size,
+            input_pad,
+            stft_kernel,
+            stft_stride,
+            d_hidden,
+            d_bottleneck,
+            gate_size,
+        );
 
         // The STFT policy, with a geometry `to_stft` would not choose.
         let stft = SileroVadStftConfig::new(4000, 33, 8, 48, 24)
@@ -1261,8 +1257,17 @@ mod tests {
 
         let lowered: SileroVad = structure.init(&device);
         let direct: SileroVad = stft.init(&device);
-        assert_meta_agrees(&direct, &lowered);
-        assert_meta_agrees(&direct, &structure);
+        assert_meta!([direct, lowered, structure] agree =>
+            sample_rate,
+            n_freq,
+            chunk_size,
+            input_pad,
+            stft_kernel,
+            stft_stride,
+            d_hidden,
+            d_bottleneck,
+            gate_size,
+        );
     }
 
     #[test]

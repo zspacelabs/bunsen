@@ -363,6 +363,7 @@ mod tests {
     use crate::{
         errors::testing::ErrorMatcher,
         support::testing::{
+            assert_meta,
             assert_tensors_close,
             cpu_device,
             seeded_tensor,
@@ -398,12 +399,7 @@ mod tests {
         let device = cpu_device();
         let config = ResidualVectorQuantizerConfig::new(3, 8, 4).with_output_dim(Some(6));
         let rvq = config.init(&device);
-        for meta in [&config as &dyn ResidualVectorQuantizerMeta, &rvq] {
-            assert_eq!(
-                [meta.codebooks(), meta.size(), meta.dim(), meta.output_dim()],
-                [3, 8, 4, 6]
-            );
-        }
+        assert_meta!([config, rvq] => { codebooks: 3, size: 8, dim: 4, output_dim: 6 });
         assert_eq!(
             ResidualVectorQuantizerConfig::new(2, 8, 4)
                 .init(&device)
@@ -413,12 +409,7 @@ mod tests {
 
         let config = SplitResidualVectorQuantizerConfig::new(4, 8, 4, 6);
         let split = config.init(&device);
-        for meta in [&config as &dyn SplitResidualVectorQuantizerMeta, &split] {
-            assert_eq!(
-                [meta.codebooks(), meta.first_codebooks(), meta.output_dim()],
-                [4, 1, 6]
-            );
-        }
+        assert_meta!([config, split] => { codebooks: 4, first_codebooks: 1, output_dim: 6 });
     }
 
     /// The decode is the sum of the codebooks' vectors, then the projection;

@@ -994,6 +994,7 @@ mod tests {
         contracts::assert_shape_contract,
         errors::testing::ErrorMatcher,
         support::testing::{
+            assert_meta,
             cpu_device,
             guarded_performance_device,
             seeded_tensor,
@@ -1354,20 +1355,6 @@ mod tests {
         assert_eq!(gpt.d_model(), d_model);
     }
 
-    /// Asserts that `a` and `b` answer every [`NanoChatGptMeta`] method alike.
-    fn assert_meta_agrees(
-        a: &impl NanoChatGptMeta,
-        b: &impl NanoChatGptMeta,
-    ) {
-        assert_eq!(a.d_model(), b.d_model());
-        assert_eq!(a.n_heads(), b.n_heads());
-        assert_eq!(a.n_kv_heads(), b.n_kv_heads());
-        assert_eq!(a.head_dim(), b.head_dim());
-        assert_eq!(a.init_seq_len(), b.init_seq_len());
-        assert_eq!(a.max_seq_len(), b.max_seq_len());
-        assert_eq!(a.n_layers(), b.n_layers());
-    }
-
     /// The policy builds the same `NanoChatGpt` through its structure as
     /// through the blanket `init`, and the module reads back the geometry
     /// its configs declare.
@@ -1386,15 +1373,30 @@ mod tests {
             .with_d_model(32);
 
         let structure = policy.to_structure();
-        assert_meta_agrees(&policy, &structure);
+        assert_meta!([policy, structure] agree =>
+            d_model,
+            n_heads,
+            n_kv_heads,
+            head_dim,
+            init_seq_len,
+            max_seq_len,
+            n_layers,
+        );
         assert_eq!(structure.max_seq_len(), 32);
         assert_eq!(structure.head_dim(), 8);
 
         let lowered: NanoChatGpt = structure.init(&device);
         let direct: NanoChatGpt = policy.init(&device);
 
-        assert_meta_agrees(&direct, &lowered);
-        assert_meta_agrees(&structure, &lowered);
+        assert_meta!([lowered, direct, structure] agree =>
+            d_model,
+            n_heads,
+            n_kv_heads,
+            head_dim,
+            init_seq_len,
+            max_seq_len,
+            n_layers,
+        );
         assert_eq!(lowered.d_model(), 32);
     }
 

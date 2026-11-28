@@ -170,6 +170,7 @@ mod tests {
 
     use super::*;
     use crate::support::testing::{
+        assert_meta,
         assert_tensors_close,
         cpu_device,
         seeded_tensor,
@@ -184,9 +185,7 @@ mod tests {
         let device = cpu_device();
         let config = VoxtralProjectorConfig::new(5, 7).with_downsample(3);
         let projector: VoxtralProjector = config.init(&device);
-        assert_eq!(projector.d_audio(), config.d_audio());
-        assert_eq!(projector.d_text(), config.d_text());
-        assert_eq!(projector.downsample(), config.downsample());
+        assert_meta!([config, projector] agree => d_audio, d_text, downsample);
         assert!(projector.stacking.projection.bias.is_none());
         assert!(projector.linear_2.bias.is_none());
 

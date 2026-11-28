@@ -259,7 +259,10 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::cpu_device;
+    use crate::support::testing::{
+        assert_meta,
+        cpu_device,
+    };
 
     /// A toy config, non-default in every field the meta reads.
     fn toy_config() -> ParakeetTdtConfig {
@@ -282,11 +285,13 @@ mod tests {
     fn test_meta() {
         let config = toy_config().with_durations(vec![0, 2, 4]);
         let model: ParakeetTdt = config.init(&cpu_device());
-        assert_eq!(model.d_model(), config.d_model());
-        assert_eq!(model.d_pred(), config.d_pred());
-        assert_eq!(model.n_vocab(), config.n_vocab());
-        assert_eq!(model.durations(), config.durations());
-        assert_eq!(model.subsampling_factor(), config.subsampling_factor());
+        assert_meta!([config, model] agree =>
+            d_model,
+            d_pred,
+            n_vocab,
+            durations,
+            subsampling_factor,
+        );
         assert_eq!(model.blank_id(), 10);
     }
 

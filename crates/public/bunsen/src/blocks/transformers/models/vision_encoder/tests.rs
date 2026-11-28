@@ -53,6 +53,7 @@ use crate::{
     support::testing::{
         IDENTICAL,
         ROUNDING,
+        assert_meta,
         assert_tensors_close,
         cpu_device,
         seeded_tensor,
@@ -112,16 +113,14 @@ fn test_shapes_and_meta() {
     for (pool, reg) in [(TokenPoolKind::Token, 0), (TokenPoolKind::Avg, 2)] {
         let config = tiny(pool, reg);
         let model: VisionEncoderModel = config.init(&device);
-        for (name, a, b) in [
-            ("in_channels", config.in_channels(), model.in_channels()),
-            ("patch_size", config.patch_size(), model.patch_size()),
-            ("d_model", config.d_model(), model.d_model()),
-            ("n_layers", config.n_layers(), model.n_layers()),
-            ("n_prefix", config.n_prefix(), model.n_prefix()),
-            ("num_classes", config.num_classes(), model.num_classes()),
-        ] {
-            assert_eq!(a, b, "{name}");
-        }
+        assert_meta!([config, model] agree =>
+            in_channels,
+            patch_size,
+            d_model,
+            n_layers,
+            n_prefix,
+            num_classes,
+        );
         assert_eq!(model.grid(), [4, 4]);
         assert_eq!(model.image_size(), [16, 16]);
         let images: Tensor<4> = seeded_tensor(1, [2, 3, 16, 16], Distribution::Default, &device);

@@ -24,6 +24,7 @@ use crate::{
     support::testing::{
         ToyFixture,
         assert_io_close,
+        assert_meta,
         assert_scalar_close,
         guarded_performance_device,
         performance_device,
@@ -42,17 +43,7 @@ fn load() -> (Zonos3SpeakerEncoderConfig, Zonos3SpeakerEncoder, ToyFixture) {
 fn test_toy_meta() {
     let (_device, _memory) = guarded_performance_device();
     let (config, model, _) = load();
-    for meta in [&config as &dyn Zonos3SpeakerEncoderMeta, &model] {
-        assert_eq!(
-            (
-                meta.mel_bins(),
-                meta.width(),
-                meta.embed_dim(),
-                meta.n_stages()
-            ),
-            (16, 64, 5, 3)
-        );
-    }
+    assert_meta!([config, model] => { mel_bins: 16, width: 64, embed_dim: 5, n_stages: 3 });
     let blocks: Vec<usize> = model.stages.iter().map(Vec::len).collect();
     assert_eq!(blocks, [1, 2, 2]);
     assert!(model.stages[0][0].reduce.is_some(), "expansion 2");

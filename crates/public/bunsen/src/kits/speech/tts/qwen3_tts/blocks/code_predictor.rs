@@ -73,7 +73,10 @@ mod tests {
     use crate::{
         blocks::transformers::decoders::depth::DepthDecoder,
         burner::module::ModuleInit,
-        support::testing::cpu_device,
+        support::testing::{
+            assert_meta,
+            cpu_device,
+        },
     };
 
     /// The policy, its lowering and the predictor built from either answer
@@ -90,22 +93,12 @@ mod tests {
         let structure = config.to_structure();
         let direct: DepthDecoder = config.init(&device);
         let lowered: DepthDecoder = structure.init(&device);
-        for meta in [
-            &config as &dyn DepthDecoderMeta,
-            &structure,
-            &direct,
-            &lowered,
-        ] {
-            assert_eq!(
-                [
-                    meta.input_width(),
-                    meta.width(),
-                    meta.codebooks(),
-                    meta.vocab()
-                ],
-                [12, 8, 3, 11]
-            );
-        }
+        assert_meta!([config, structure, direct, lowered] => {
+            input_width: 12,
+            width: 8,
+            codebooks: 3,
+            vocab: 11,
+        });
         assert_eq!(structure.stack.n_layers, 2);
         assert!(direct.input_proj.is_some() && lowered.input_proj.is_some());
     }

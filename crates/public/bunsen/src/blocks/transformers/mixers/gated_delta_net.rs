@@ -456,6 +456,7 @@ mod tests {
 
     use super::*;
     use crate::support::testing::{
+        assert_meta,
         assert_tensors_close,
         cpu_device,
         seeded_tensor,
@@ -473,16 +474,14 @@ mod tests {
         let cfg = config();
         let net = cfg.init(2, &device);
         assert_eq!(net.layer_index, 2);
-        for (a, b) in [
-            (net.d_model(), cfg.d_model()),
-            (net.n_key_heads(), cfg.n_key_heads()),
-            (net.n_value_heads(), cfg.n_value_heads()),
-            (net.key_dim(), cfg.key_dim()),
-            (net.value_dim(), cfg.value_dim()),
-            (net.conv_kernel(), cfg.conv_kernel()),
-        ] {
-            assert_eq!(a, b);
-        }
+        assert_meta!([cfg, net] agree =>
+            d_model,
+            n_key_heads,
+            n_value_heads,
+            key_dim,
+            value_dim,
+            conv_kernel,
+        );
         assert_eq!(net.conv_channels(), 2 * 2 * 3 + 4 * 5);
         assert_eq!(net.in_proj_qkv.weight.dims(), [16, 32]);
         assert_eq!(net.conv1d.weight.dims(), [32, 1, 3]);

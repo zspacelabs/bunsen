@@ -167,7 +167,10 @@ mod tests {
     use super::*;
     use crate::{
         errors::testing::ErrorMatcher,
-        support::testing::cpu_device,
+        support::testing::{
+            assert_meta,
+            cpu_device,
+        },
     };
 
     #[test]
@@ -177,8 +180,7 @@ mod tests {
             .with_factor(3)
             .with_kernel_size(5);
         let module: SubpixelUpsample1d = config.init(&cpu_device());
-        assert_eq!(module.d_model(), config.d_model());
-        assert_eq!(module.factor(), config.factor());
+        assert_meta!([config, module] agree => d_model, factor);
         assert_eq!(module.conv.weight.dims(), [12, 4, 5]);
         ErrorMatcher::illegal().assert_err(&ModuleInit::<SubpixelUpsample1d>::try_init(
             &config.with_kernel_size(4),

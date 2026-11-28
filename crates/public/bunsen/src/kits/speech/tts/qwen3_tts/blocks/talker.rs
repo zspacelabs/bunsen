@@ -265,7 +265,10 @@ mod tests {
     use super::*;
     use crate::{
         kits::language::generation::qwen3::Qwen3ContractConfig,
-        support::testing::cpu_device,
+        support::testing::{
+            assert_meta,
+            cpu_device,
+        },
     };
 
     /// The config and the talker built from it answer the meta alike, a
@@ -281,17 +284,12 @@ mod tests {
             4,
         );
         let talker: Qwen3TtsTalker = config.init(&cpu_device());
-        for meta in [&config as &dyn Qwen3TtsTalkerMeta, &talker] {
-            assert_eq!(
-                [
-                    meta.d_model(),
-                    meta.codec_vocab(),
-                    meta.text_vocab(),
-                    meta.text_width(),
-                    meta.text_hidden()
-                ],
-                [8, 11, 13, 6, 5]
-            );
-        }
+        assert_meta!([config, talker] => {
+            d_model: 8,
+            codec_vocab: 11,
+            text_vocab: 13,
+            text_width: 6,
+            text_hidden: 5,
+        });
     }
 }

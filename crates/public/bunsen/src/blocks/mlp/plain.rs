@@ -255,6 +255,7 @@ mod tests {
 
     use super::*;
     use crate::support::testing::{
+        assert_meta,
         cpu_device,
         seeded_tensor,
     };
@@ -269,17 +270,7 @@ mod tests {
             .with_bias(false)
             .with_dropout(0.25);
         let mlp: BunsenMlp = config.init(&cpu_device());
-        for meta in [&config as &dyn BunsenMlpMeta, &mlp] {
-            assert_eq!(
-                (
-                    meta.d_input(),
-                    meta.d_hidden(),
-                    meta.d_output(),
-                    meta.dropout()
-                ),
-                (3, 7, 5, 0.25)
-            );
-        }
+        assert_meta!([config, mlp] => { d_input: 3, d_hidden: 7, d_output: 5, dropout: 0.25 });
         assert!(mlp.linear1.bias.is_none() && mlp.linear2.bias.is_none());
         let up_only: BunsenMlp = BunsenMlpConfig::new(2, 4, 3)
             .with_down_bias(Some(false))

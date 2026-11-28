@@ -290,6 +290,7 @@ mod tests {
     use crate::support::testing::{
         REORDER,
         ROUNDING,
+        assert_meta,
         assert_tensor_close_to_vec,
         cpu_device,
         guarded_performance_device,
@@ -471,18 +472,13 @@ mod tests {
     fn test_meta() {
         let config = AttentiveStatsPoolingConfig::new(6, 5).with_global_context(true);
         let pool: AttentiveStatsPooling = config.init(&cpu_device());
-        for meta in [&config as &dyn AttentiveStatsPoolingMeta, &pool] {
-            assert_eq!(
-                (
-                    meta.channels(),
-                    meta.bottleneck(),
-                    meta.global_context(),
-                    meta.attention_input(),
-                    meta.d_output()
-                ),
-                (6, 5, true, 18, 12)
-            );
-        }
+        assert_meta!([config, pool] => {
+            channels: 6,
+            bottleneck: 5,
+            global_context: true,
+            attention_input: 18,
+            d_output: 12,
+        });
         assert!(!AttentiveStatsPoolingConfig::new(6, 5).global_context);
     }
 }

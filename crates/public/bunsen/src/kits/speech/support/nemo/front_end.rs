@@ -437,6 +437,7 @@ mod tests {
         burner::tensor::bf16_round,
         kits::speech::support::testing::noisy_tone,
         support::testing::{
+            assert_meta,
             cpu_device,
             guarded_performance_device,
             testdata,
@@ -451,9 +452,7 @@ mod tests {
             .with_n_mels(40)
             .with_sample_rate(8000);
         let module: NemoMelFrontEnd = config.init(&cpu_device());
-        assert_eq!(module.sample_rate(), config.sample_rate());
-        assert_eq!(module.hop(), config.hop());
-        assert_eq!(module.n_mels(), config.n_mels());
+        assert_meta!([config, module] agree => sample_rate, hop, n_mels);
         assert_eq!(module.frame_len(1000), 12);
     }
 

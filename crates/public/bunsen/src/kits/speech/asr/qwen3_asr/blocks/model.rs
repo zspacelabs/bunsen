@@ -315,7 +315,10 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::cpu_device;
+    use crate::support::testing::{
+        assert_meta,
+        cpu_device,
+    };
 
     /// A config non-default in every field, and the model built from it,
     /// answer the meta alike.
@@ -328,9 +331,6 @@ mod tests {
         )
         .with_audio_token(7);
         let model: Qwen3Asr = config.init(&cpu_device());
-        assert_eq!(model.audio_token(), config.audio_token());
-        assert_eq!(model.d_audio(), config.d_audio());
-        assert_eq!(model.d_text(), config.d_text());
-        assert_eq!(model.n_vocab(), config.n_vocab());
+        assert_meta!([config, model] agree => audio_token, d_audio, d_text, n_vocab);
     }
 }

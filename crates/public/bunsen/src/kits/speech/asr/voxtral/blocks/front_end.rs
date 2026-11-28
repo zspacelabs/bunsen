@@ -209,7 +209,10 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::cpu_device;
+    use crate::support::testing::{
+        assert_meta,
+        cpu_device,
+    };
 
     /// A config non-default in every field, and the front end built from it,
     /// answer the meta alike; silence sits on the floor; a recording of `n`
@@ -223,10 +226,7 @@ mod tests {
             .with_global_log_mel_max(2.0)
             .with_log_mel(LogMelFrontEndConfig::new().with_range_clamp_db(6.0));
         let front: VoxtralFrontEnd = config.init(&device);
-        assert_eq!(front.sample_rate(), config.sample_rate());
-        assert_eq!(front.hop(), config.hop());
-        assert_eq!(front.n_mels(), config.n_mels());
-        assert_eq!(front.global_log_mel_max(), config.global_log_mel_max());
+        assert_meta!([config, front] agree => sample_rate, hop, n_mels, global_log_mel_max);
 
         let features = front.forward(&vec![0.0; 1600], &device).unwrap();
         assert_eq!(features.dims(), [1, 80, 10]);

@@ -537,6 +537,7 @@ mod tests {
             },
         },
         support::testing::{
+            assert_meta,
             cpu_device,
             seeded_tensor,
         },
@@ -616,15 +617,10 @@ mod tests {
         // The config and the module it builds expose the same meta.
         let config = ConvSeq1dConfig::new(vec![block_config(2, 4, 2), block_config(4, 8, 2)]);
         assert_eq!(config.len(), 2);
-        assert_eq!(config.in_channels(), 2);
-        assert_eq!(config.out_channels(), 8);
-        assert_eq!(config.stride(), 4);
         assert_eq!(config.try_output_shape([1, 2, 16]).unwrap(), [1, 8, 4]);
 
         let seq: ConvSeq1d = config.init(&cpu_device());
-        assert_eq!(seq.in_channels(), config.in_channels());
-        assert_eq!(seq.out_channels(), config.out_channels());
-        assert_eq!(seq.stride(), config.stride());
+        assert_meta!([config, seq] => { in_channels: 2, out_channels: 8, stride: 4 });
         assert_eq!(
             seq.try_output_shape([1, 2, 16]).unwrap(),
             config.try_output_shape([1, 2, 16]).unwrap()

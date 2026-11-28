@@ -317,6 +317,7 @@ mod tests {
         burner::module::ModuleInit,
         support::testing::{
             REORDER,
+            assert_meta,
             assert_tensors_close,
             cpu_device,
         },
@@ -334,12 +335,14 @@ mod tests {
             .with_sliding_window(Some(3));
         let device = cpu_device();
         let model: VoxtralTextModel = config.init(&device);
-        assert_eq!(model.n_vocab(), config.n_vocab());
-        assert_eq!(model.d_model(), config.d_model());
-        assert_eq!(model.n_layers(), config.n_layers());
-        assert_eq!(model.n_kv_heads(), config.n_kv_heads());
-        assert_eq!(model.head_dim(), config.head_dim());
-        assert_eq!(model.sliding_window(), config.sliding_window());
+        assert_meta!([config, model] agree =>
+            n_vocab,
+            d_model,
+            n_layers,
+            n_kv_heads,
+            head_dim,
+            sliding_window,
+        );
         assert_eq!(model.lm.decoder.stack.rotary.base, config.rope_theta);
         assert_eq!(model.lm.decoder.stack.norm.epsilon(), Some(1e-6));
         assert!(model.lm.decoder.stack.layers[0].mlp_scale.is_some());

@@ -627,6 +627,7 @@ mod tests {
     use crate::{
         errors::testing::ErrorMatcher,
         support::testing::{
+            assert_meta,
             cpu_device,
             guarded_performance_device,
             seeded_tensor,
@@ -682,10 +683,7 @@ mod tests {
 
         let coef: SlidingStft = cfg.init(&device);
 
-        assert_eq!(coef.win_len(), cfg.win_len());
-        assert_eq!(coef.hop(), cfg.hop());
-        assert_eq!(coef.n_fft(), cfg.n_fft());
-        assert_eq!(coef.n_bins(), cfg.n_bins());
+        assert_meta!([cfg, coef] agree => win_len, hop, n_fft, n_bins);
 
         // The stored window is the `win_len` coefficients; the frame's
         // zero-padding to `n_fft` is the transform's.

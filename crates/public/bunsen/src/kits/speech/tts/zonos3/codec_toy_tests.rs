@@ -25,6 +25,7 @@ use crate::{
         TOY,
         ToyFixture,
         assert_io_close_within,
+        assert_meta,
         guarded_performance_device,
         performance_device,
         piece_ranges,
@@ -55,22 +56,16 @@ fn load() -> (Zonos3CodecConfig, Zonos3Codec, ToyFixture) {
 fn test_toy_meta() {
     let (_device, _memory) = guarded_performance_device();
     let (config, model, _) = load();
-    let codec = |m: &dyn Zonos3CodecMeta| {
-        [
-            m.codebooks(),
-            m.codebook_size(),
-            m.codebook_dim(),
-            m.latent_width(),
-            m.n_stages(),
-            m.hop(),
-        ]
-    };
-    assert_eq!(codec(&config), codec(&model));
-    let stage = |m: &dyn ProjectedDecoderStackMeta| {
-        [m.input_width(), m.d_model(), m.n_layers(), m.output_width()]
-    };
+    assert_meta!([config, model] agree =>
+        codebooks,
+        codebook_size,
+        codebook_dim,
+        latent_width,
+        n_stages,
+        hop,
+    );
     for (c, m) in config.stages.iter().zip(&model.stages) {
-        assert_eq!(stage(c), stage(m));
+        assert_meta!([c, m] agree => input_width, d_model, n_layers, output_width);
     }
 }
 

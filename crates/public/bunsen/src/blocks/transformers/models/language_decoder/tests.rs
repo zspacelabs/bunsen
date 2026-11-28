@@ -48,6 +48,7 @@ use crate::{
     support::testing::{
         REORDER,
         ROUNDING,
+        assert_meta,
         assert_tensors_close,
         cpu_device,
     },
@@ -117,18 +118,13 @@ fn test_pathways_and_meta() {
     let structure = variant.to_structure();
     let a: LmDecoderModel = variant.init(&device);
     let b: LmDecoderModel = structure.init(&device);
-    for meta in [&a as &dyn LmDecoderMeta, &b, &structure] {
-        assert_eq!(
-            (
-                meta.n_vocab(),
-                meta.d_model(),
-                meta.n_layers(),
-                meta.n_kv_heads(),
-                meta.head_dim()
-            ),
-            (40, 12, 2, 1, 6)
-        );
-    }
+    assert_meta!([a, b, structure] => {
+        n_vocab: 40,
+        d_model: 12,
+        n_layers: 2,
+        n_kv_heads: 1,
+        head_dim: 6,
+    });
     assert_eq!(a.num_params(), b.num_params());
     assert_eq!(a.kv_cache_pre_size(), 16);
     assert_eq!(a.n_logits(), 40, "an unsliced head");
@@ -382,18 +378,13 @@ fn test_stack_decoder() {
         decoder.num_params() + model.embedding.num_params(),
         model.num_params()
     );
-    let meta = |m: &dyn LmStackDecoderMeta| {
-        (
-            m.n_logits(),
-            m.d_model(),
-            m.n_layers(),
-            m.n_kv_heads(),
-            m.head_dim(),
-        )
-    };
-    assert_eq!(meta(&decoder), (40, 12, 2, 1, 6));
-    assert_eq!(meta(&structure.decoder.clone()), meta(&decoder));
-    assert_eq!(meta(&model.decoder), meta(&decoder));
+    assert_meta!([decoder, structure.decoder, model.decoder] => {
+        n_logits: 40,
+        d_model: 12,
+        n_layers: 2,
+        n_kv_heads: 1,
+        head_dim: 6,
+    });
 
     let tokens = Tensor::<2, Int>::from_data([[1, 2, 3, 4]], &device);
     let embeds = model.embed(tokens);

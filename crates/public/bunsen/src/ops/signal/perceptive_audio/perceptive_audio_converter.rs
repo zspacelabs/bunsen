@@ -873,6 +873,7 @@ mod tests {
         ops::signal::kernels::window::SamplingWindowBuilder,
         support::testing::{
             assert_close_to_vec,
+            assert_meta,
             assert_tensor_close_to_vec,
             assert_tensors_close,
             guarded_performance_device,
@@ -1521,23 +1522,19 @@ mod tests {
 
         let conv: PerceptiveAudioConverter = options.try_init(&device).ok_or_panic();
 
-        fn assert_same_meta(
-            a: &impl PerceptiveAudioConverterMeta,
-            b: &impl PerceptiveAudioConverterMeta,
-        ) {
-            assert_eq!(a.sample_rate(), b.sample_rate());
-            assert_eq!(a.n_fft(), b.n_fft());
-            assert_eq!(a.hop(), b.hop());
-            assert_eq!(a.n_mels(), b.n_mels());
-            assert_eq!(a.pad_to_pow2(), b.pad_to_pow2());
-            assert_eq!(a.start_padding(), b.start_padding());
-            assert_eq!(a.end_padding(), b.end_padding());
-            assert_eq!(a.fft_len(), b.fft_len());
-            assert_eq!(a.n_bins(), b.n_bins());
-            assert_eq!(a.start_pad_len(), b.start_pad_len());
-            assert_eq!(a.min_first_chunk(), b.min_first_chunk());
-        }
-        assert_same_meta(&options, &conv);
+        assert_meta!([options, conv] agree =>
+            sample_rate,
+            n_fft,
+            hop,
+            n_mels,
+            pad_to_pow2,
+            start_padding,
+            end_padding,
+            fft_len,
+            n_bins,
+            start_pad_len,
+            min_first_chunk,
+        );
 
         // ...and the derived values are actually right, not just consistent.
         assert_eq!(conv.fft_len(), 512);
