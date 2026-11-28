@@ -193,15 +193,18 @@ mod tests {
     use alloc::vec;
 
     use super::*;
-    use crate::data::{
-        catalog::{
-            CatalogName,
-            document::{
-                ResourceEntry,
-                ResourceSource,
+    use crate::{
+        data::{
+            catalog::{
+                CatalogName,
+                document::{
+                    ResourceEntry,
+                    ResourceSource,
+                },
             },
+            resources::GIVEN_NAMESPACE,
         },
-        resources::GIVEN_NAMESPACE,
+        errors::testing::ErrorMatcher,
     };
 
     fn n(name: &str) -> CatalogName {
@@ -253,7 +256,10 @@ mod tests {
             Some(Shape { width: 4 })
         );
         assert_eq!(model.stated::<Shape>("other").unwrap(), None);
-        assert!(model.stated::<String>("geometry").is_err());
+        ErrorMatcher::illegal()
+            .message_eq("catalog:a/small: the argument `geometry` doesn't read as its config")
+            .has_cause::<serde_json::Error>()
+            .assert_err(&model.stated::<String>("geometry"));
 
         let map = model.to_resource_set();
         assert_eq!(

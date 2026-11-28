@@ -12,6 +12,7 @@
 use serial_test::serial;
 
 use crate::{
+    errors::testing::ErrorMatcher,
     kits::speech::tts::zonos3::{
         blocks::{
             Zonos3SpeakerEncoder,
@@ -102,19 +103,27 @@ fn test_release_section() {
 
     let mut bad = mirror.clone();
     bad.num_mel_bins = 64;
-    assert!(
-        bad.speaker_config().is_err(),
-        "front end and network disagree"
-    );
+    // The front end and the network disagree.
+    ErrorMatcher::illegal()
+        .constraint("Zonos3SpeakerEncoderConfig", "front_end.num_mel_bins")
+        .message_contains("front_end.num_mel_bins (64) must be == feat_dim (80)")
+        .assert_err(&bad.speaker_config());
     let mut bad = mirror.clone();
     bad.stages[1][0][1] = 48;
-    assert!(
-        bad.speaker_config().is_err(),
-        "a block that is not c_in * stride_f"
-    );
+    // A block that is not c_in * stride_f; its output width, checked first,
+    // is off too.
+    ErrorMatcher::illegal()
+        .constraint("Zonos3SpeakerEncoderConfig", "stages")
+        .message_contains("block 1.0")
+        .message_contains("an output width of 1920, not 2560")
+        .assert_err(&bad.speaker_config());
     let mut bad = mirror;
     bad.hidden_dim = 66;
-    assert!(bad.speaker_config().is_err(), "heads that do not divide");
+    // Heads that do not divide.
+    ErrorMatcher::illegal()
+        .constraint("Zonos3SpeakerEncoderConfig", "hidden_dim")
+        .message_contains("66 is not a multiple of heads (4)")
+        .assert_err(&bad.speaker_config());
 }
 
 /// A clip too short for one filterbank frame is refused, naming its length;

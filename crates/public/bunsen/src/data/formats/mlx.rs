@@ -88,6 +88,7 @@ pub fn dequantize_mlx_affine(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::errors::testing::ErrorMatcher;
 
     #[test]
     fn test_hand_packed_codes() {
@@ -113,8 +114,16 @@ mod tests {
         assert_eq!(dense[17], 3.0);
         assert_eq!(dense[32], 6.5);
         assert_eq!(dense[63], 7.5);
-        assert!(dequantize_mlx_affine(&words, &[1.0; 4], &[0.0; 4], 2, 32, 7, 16).is_err());
-        assert!(dequantize_mlx_affine(&words, &[1.0; 4], &[0.0; 4], 2, 32, 4, 12).is_err());
+        ErrorMatcher::invalid_resource()
+            .message_eq("an MLX affine tensor: 7-bit codes")
+            .assert_err(&dequantize_mlx_affine(
+                &words, &[1.0; 4], &[0.0; 4], 2, 32, 7, 16,
+            ));
+        ErrorMatcher::invalid_resource()
+            .message_eq("an MLX affine tensor: groups of 12 over 32 columns")
+            .assert_err(&dequantize_mlx_affine(
+                &words, &[1.0; 4], &[0.0; 4], 2, 32, 4, 12,
+            ));
     }
 
     /// Every record of `testdata/fermion/mlx_affine.safetensors` dequantizes

@@ -164,9 +164,12 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::{
-        cpu_device,
-        guarded_performance_device,
+    use crate::{
+        errors::testing::ErrorMatcher,
+        support::testing::{
+            cpu_device,
+            guarded_performance_device,
+        },
     };
 
     fn any(_: FloatDType) -> bool {
@@ -225,11 +228,10 @@ mod tests {
             FloatDType::F32
         );
         let only_f16 = |d: FloatDType| d == FloatDType::F16;
-        assert!(
-            LoadPolicy::load_as_stored()
-                .resolve(FloatDType::BF16, &device, only_f16)
-                .is_err()
-        );
+        ErrorMatcher::unsupported()
+            .message_contains("no dtype to load BF16 into")
+            .message_contains("tried [BF16, F32, F64]")
+            .assert_err(&LoadPolicy::load_as_stored().resolve(FloatDType::BF16, &device, only_f16));
         assert_eq!(
             LoadPolicy::load_as_stored()
                 .resolve(FloatDType::F16, &device, only_f16)

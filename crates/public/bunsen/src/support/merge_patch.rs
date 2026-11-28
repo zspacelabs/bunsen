@@ -557,8 +557,21 @@ mod tests {
             &open,
         )
         .unwrap();
-        assert!(validate_paths_open(&base, &json!({"generation": {"stopp": [2]}}), &open).is_err());
-        assert!(validate_paths(&base, &json!({"generation": {"kwargs": {"any": true}}})).is_err());
+        ErrorMatcher::lookup()
+            .message_contains("no field \"generation.stopp\"")
+            .has_cause::<LookupError>()
+            .assert_err(&validate_paths_open(
+                &base,
+                &json!({"generation": {"stopp": [2]}}),
+                &open,
+            ));
+        ErrorMatcher::lookup()
+            .message_contains("no field \"generation.kwargs.any\"")
+            .has_cause::<LookupError>()
+            .assert_err(&validate_paths(
+                &base,
+                &json!({"generation": {"kwargs": {"any": true}}}),
+            ));
         assert_eq!(empty_objects(&json!({})), Vec::<PatchPath>::new());
     }
 }

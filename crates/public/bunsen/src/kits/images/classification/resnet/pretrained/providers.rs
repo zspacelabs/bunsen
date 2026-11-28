@@ -52,6 +52,10 @@ mod tests {
             builds::BuildFactory,
             pretrained::Prefabs,
         },
+        errors::{
+            LookupError,
+            testing::ErrorMatcher,
+        },
         kits::images::classification::resnet::{
             ResNetContractConfig,
             pretrained::RESNET_KIT,
@@ -174,10 +178,10 @@ mod tests {
             file("resnet50"),
             row("torchvision/resnet50", "resnet50-0676ba61.pth")
         );
-        assert!(
-            factory.lookup("resnet34").is_err(),
-            "both namespaces have a resnet34"
-        );
+        // Both namespaces have a resnet34.
+        ErrorMatcher::lookup()
+            .message_contains("`resnet34` is ambiguous: ")
+            .assert_err(&factory.lookup("resnet34"));
         assert_eq!(
             file("timm/resnet34"),
             row("timm/resnet34.bt_in1k", "model.safetensors")
@@ -249,12 +253,14 @@ mod tests {
             .map(|(p, row)| format!("{p}:{}", row.name))
             .collect();
         assert_eq!(for_34, ["catalog:torchvision/resnet34"]);
-        assert!(
-            BuildFactory::<super::super::ResNetConstructConfig>::new()
-                .with_providers(default_resnet_providers())
-                .unwrap()
-                .with_providers(default_resnet_providers())
-                .is_err()
-        );
+        ErrorMatcher::illegal()
+            .message_eq("duplicate provider \"catalog\"")
+            .has_cause::<LookupError>()
+            .assert_err(
+                &BuildFactory::<super::super::ResNetConstructConfig>::new()
+                    .with_providers(default_resnet_providers())
+                    .unwrap()
+                    .with_providers(default_resnet_providers()),
+            );
     }
 }

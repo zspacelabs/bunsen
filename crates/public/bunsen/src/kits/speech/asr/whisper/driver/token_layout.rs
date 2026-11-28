@@ -862,15 +862,23 @@ mod tests {
         assert_eq!(names[(ids.translate - ids.eot) as usize], "<translate>");
         assert_eq!(names.last().map(String::as_str), Some("<|5.00|>"));
 
-        assert!(layout.special_ids(5, 3).is_err(), "only two languages");
-        assert!(
-            layout
-                .clone()
-                .with_control_tokens(Vec::new())
-                .special_ids(5, 1)
-                .is_err(),
-            "a role is missing"
-        );
+        // Only two languages.
+        ErrorMatcher::illegal()
+            .constraint("WhisperTokenLayoutConfig::special_ids", "num_languages")
+            .message_contains("3 is outside 1..=2")
+            .assert_err(&layout.special_ids(5, 3));
+        // A role is missing.
+        ErrorMatcher::illegal()
+            .constraint("WhisperTokenLayoutConfig", "")
+            .message_contains(
+                "control_tokens.len() (0) must be == WHISPER_CONTROL_TOKENS.len() (6)",
+            )
+            .assert_err(
+                &layout
+                    .clone()
+                    .with_control_tokens(Vec::new())
+                    .special_ids(5, 1),
+            );
     }
 
     #[test]

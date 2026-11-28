@@ -789,7 +789,10 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::data::catalog::document::AxisUse;
+    use crate::{
+        data::catalog::document::AxisUse,
+        errors::testing::ErrorMatcher,
+    };
 
     #[test]
     fn test_selection_display() {
@@ -925,7 +928,12 @@ mod tests {
             err.problem_message().contains("fixed at `thinking`"),
             "{err}"
         );
-        assert!(set.bool_member(&thinking().name, false).is_err());
+        ErrorMatcher::policy()
+            .message_contains(
+                "`no-thinking` is not offered: on this build the axis `thinking` is fixed at \
+                 `thinking`",
+            )
+            .assert_err(&set.bool_member(&thinking().name, false));
         assert_eq!(set.bool_member(&thinking().name, true).unwrap(), "thinking");
         assert_eq!(set.negate("thinking"), None);
     }

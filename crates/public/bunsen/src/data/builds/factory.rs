@@ -807,11 +807,14 @@ a:
         );
 
         // The builder form surfaces the same error through `?`.
-        assert!(
-            BuildFactory::<CheckpointPath>::new()
-                .with_providers([well_known(), well_known()])
-                .is_err()
-        );
+        ErrorMatcher::illegal()
+            .display(text::eq("kit: duplicate provider \"catalog\""))
+            .cause(predicate("a duplicate provider", |c: &LookupError| {
+                c.problem == LookupProblem::Duplicate
+            }))
+            .assert_err(
+                &BuildFactory::<CheckpointPath>::new().with_providers([well_known(), well_known()]),
+            );
     }
 
     /// `provider:ref` asks that provider and nothing else: a ref the

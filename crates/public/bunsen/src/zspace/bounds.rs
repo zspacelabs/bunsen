@@ -142,6 +142,7 @@ pub fn expect_point_bounds_check<T>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::errors::testing::ErrorMatcher;
 
     #[should_panic(expected = "length mismatch: 2 != 3")]
     #[test]
@@ -194,20 +195,36 @@ mod tests {
         let (start, end) = ([0, 0], [2, 3]);
 
         // The far face of axis 1 (`p[1] == 3`), off the corner.
-        assert!(try_point_bounds_check(&[1, 3], &start, &end).is_err());
-        assert!(try_point_bounds_check(&[0, 3], &start, &end).is_err());
+        ErrorMatcher::illegal()
+            .message_eq("[1, 3] is not in [ [0, 0], [2, 3] )")
+            .assert_err(&try_point_bounds_check(&[1, 3], &start, &end));
+        ErrorMatcher::illegal()
+            .message_eq("[0, 3] is not in [ [0, 0], [2, 3] )")
+            .assert_err(&try_point_bounds_check(&[0, 3], &start, &end));
         // The far face of axis 0 (`p[0] == 2`), off the corner.
-        assert!(try_point_bounds_check(&[2, 0], &start, &end).is_err());
-        assert!(try_point_bounds_check(&[2, 2], &start, &end).is_err());
+        ErrorMatcher::illegal()
+            .message_eq("[2, 0] is not in [ [0, 0], [2, 3] )")
+            .assert_err(&try_point_bounds_check(&[2, 0], &start, &end));
+        ErrorMatcher::illegal()
+            .message_eq("[2, 2] is not in [ [0, 0], [2, 3] )")
+            .assert_err(&try_point_bounds_check(&[2, 2], &start, &end));
         // The corner `end` itself.
-        assert!(try_point_bounds_check(&[2, 3], &start, &end).is_err());
+        ErrorMatcher::illegal()
+            .message_eq("[2, 3] is not in [ [0, 0], [2, 3] )")
+            .assert_err(&try_point_bounds_check(&[2, 3], &start, &end));
 
         // Three axes: each far face, with the other coordinates inside.
         let (start, end) = ([0, 0, 0], [2, 3, 4]);
         assert!(try_point_bounds_check(&[1, 2, 3], &start, &end).is_ok());
-        assert!(try_point_bounds_check(&[2, 2, 3], &start, &end).is_err());
-        assert!(try_point_bounds_check(&[1, 3, 3], &start, &end).is_err());
-        assert!(try_point_bounds_check(&[1, 2, 4], &start, &end).is_err());
+        ErrorMatcher::illegal()
+            .message_eq("[2, 2, 3] is not in [ [0, 0, 0], [2, 3, 4] )")
+            .assert_err(&try_point_bounds_check(&[2, 2, 3], &start, &end));
+        ErrorMatcher::illegal()
+            .message_eq("[1, 3, 3] is not in [ [0, 0, 0], [2, 3, 4] )")
+            .assert_err(&try_point_bounds_check(&[1, 3, 3], &start, &end));
+        ErrorMatcher::illegal()
+            .message_eq("[1, 2, 4] is not in [ [0, 0, 0], [2, 3, 4] )")
+            .assert_err(&try_point_bounds_check(&[1, 2, 4], &start, &end));
     }
 
     #[test]

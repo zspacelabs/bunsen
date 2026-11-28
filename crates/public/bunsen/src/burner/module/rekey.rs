@@ -980,6 +980,7 @@ impl fmt::Debug for Rekey {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::errors::testing::ErrorMatcher;
 
     /// The first rule that claims a name decides it, and the fallback takes
     /// what none claims.
@@ -1118,7 +1119,13 @@ mod tests {
                 "mount(\"unused.\" -> \"never.\")",
             ]
         );
-        assert!(plan.check().is_err());
+        ErrorMatcher::invalid_resource()
+            .message_contains("the key map loads 1 paths from more than one name, has 1 load")
+            .details_contains("out.weight <- head, tied_head")
+            .details_contains(
+                "load transform for blocks.N.mlp.nothing.weight (identity): no name loads there",
+            )
+            .assert_err(&plan.check());
 
         let clean = Rekey::keep_rest().rename("a.", "b.").plan(["a.w", "c.w"]);
         assert!(clean.collisions.is_empty() && clean.unused_rules.is_empty());
@@ -1187,7 +1194,12 @@ mod tests {
             plan.unknown_paths,
             [("tail.w".to_string(), "tail.w".to_string())]
         );
-        assert!(plan.check().is_err());
+        ErrorMatcher::invalid_resource()
+            .message_contains("and 1 stacks whose indices do not match the module's")
+            .details_contains(
+                "indices: stage3.seq.N.: the checkpoint has {0, 3}, the module (stages.2.seq.N.) {0}",
+            )
+            .assert_err(&plan.check());
 
         // Without the module, `Module` is `AsIs`.
         assert_eq!(
@@ -1376,7 +1388,12 @@ mod tests {
                 vec!["a.weight".to_string(), "b.weight".to_string()]
             )]
         );
-        assert!(plan.check().is_err());
+        ErrorMatcher::invalid_resource()
+            .details_contains("y.weight <- a.weight, b.weight")
+            .details_contains(
+                "load transform for then never.weight (scale(2)): no name loads there",
+            )
+            .assert_err(&plan.check());
     }
 
     /// The last stage alone sees the module: a module-indexed stack there

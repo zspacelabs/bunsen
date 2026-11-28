@@ -903,14 +903,15 @@ mod tests {
 
         let unset = RotaryEmbeddingConfig::new(2, 8);
         assert_eq!(unset.rotary_dim(), 8, "all of head_dim by default");
-        for bad in [3, 10] {
-            assert!(
-                RotaryEmbeddingConfig::new(2, 8)
-                    .with_rotary_dim(Some(bad))
-                    .try_init(&device)
-                    .is_err(),
-                "rotary_dim {bad}"
-            );
+        for (bad, why) in [(3, "3 is not a multiple of 2"), (10, "10 is outside 0..=8")] {
+            ErrorMatcher::illegal()
+                .constraint("RotaryEmbeddingConfig", "rotary_dim")
+                .message_contains(why)
+                .assert_err(
+                    &RotaryEmbeddingConfig::new(2, 8)
+                        .with_rotary_dim(Some(bad))
+                        .try_init(&device),
+                );
         }
     }
 

@@ -415,14 +415,17 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::{
-        ToyFixture,
-        assert_io_close_within,
-        assert_meta,
-        cpu_device,
-        guarded_performance_device,
-        performance_device,
-        testdata,
+    use crate::{
+        errors::testing::ErrorMatcher,
+        support::testing::{
+            ToyFixture,
+            assert_io_close_within,
+            assert_meta,
+            cpu_device,
+            guarded_performance_device,
+            performance_device,
+            testdata,
+        },
     };
 
     fn fixture() -> ToyFixture {
@@ -464,18 +467,20 @@ mod tests {
     #[test]
     fn test_validate() {
         assert!(zonos3().try_validate().is_ok());
-        for bad in [
-            zonos3().with_sample_rate(0.0),
-            zonos3().with_frame_length_ms(0.01),
-            zonos3().with_frame_shift_ms(0.0),
-            zonos3().with_num_mel_bins(3),
-            zonos3().with_low_freq(8000.0),
-            zonos3().with_high_freq(9000.0),
-            zonos3().with_high_freq(-8000.0),
-            zonos3().with_low_freq(7000.0).with_high_freq(-1500.0),
-            zonos3().with_preemphasis(1.5),
+        for (bad, field) in [
+            (zonos3().with_sample_rate(0.0), "sample_rate"),
+            (zonos3().with_frame_length_ms(0.01), "frame_length_ms"),
+            (zonos3().with_frame_shift_ms(0.0), "frame_shift_ms"),
+            (zonos3().with_num_mel_bins(3), "num_mel_bins"),
+            (zonos3().with_low_freq(8000.0), "low_freq"),
+            (zonos3().with_high_freq(9000.0), "high_freq"),
+            (zonos3().with_high_freq(-8000.0), "high_freq"),
+            (zonos3().with_low_freq(7000.0).with_high_freq(-1500.0), ""),
+            (zonos3().with_preemphasis(1.5), "preemphasis"),
         ] {
-            assert!(bad.try_validate().is_err(), "{bad:?}");
+            ErrorMatcher::illegal()
+                .constraint("KaldiFbankConfig", field)
+                .assert_err(&bad.try_validate());
         }
         assert_eq!(zonos3().with_high_freq(-200.0).high_freq_hz(), 7800.0);
         assert_eq!(zonos3().with_high_freq(6000.0).high_freq_hz(), 6000.0);

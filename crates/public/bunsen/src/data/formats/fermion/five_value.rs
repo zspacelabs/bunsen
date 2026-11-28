@@ -294,7 +294,10 @@ fn decode_five_value(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::support::testing::testdata;
+    use crate::{
+        errors::testing::ErrorMatcher,
+        support::testing::testdata,
+    };
 
     fn testdata(file: &str) -> std::path::PathBuf {
         testdata!("fermion").join(file)
@@ -339,17 +342,25 @@ mod tests {
     fn test_refuses_malformed_containers() {
         let good = std::fs::read(testdata("five_value.fermion")).unwrap();
         assert!(read_five_value_bytes(&good).is_ok());
-        assert!(read_five_value_bytes(&good[..4]).is_err());
-        assert!(read_five_value_bytes(&good[..good.len() - 1]).is_err());
+        ErrorMatcher::invalid_resource()
+            .message_eq("a fermion container: shorter than its length prefix")
+            .assert_err(&read_five_value_bytes(&good[..4]));
+        ErrorMatcher::invalid_resource()
+            .message_contains("runs past the end")
+            .assert_err(&read_five_value_bytes(&good[..good.len() - 1]));
         let mut trailing = good.clone();
         trailing.push(0);
-        assert!(read_five_value_bytes(&trailing).is_err());
+        ErrorMatcher::invalid_resource()
+            .message_eq("a fermion container: 1 trailing bytes")
+            .assert_err(&read_five_value_bytes(&trailing));
         let mut other = good.clone();
         let at = good
             .windows(FIVE_VALUE_FORMAT.len())
             .position(|w| w == FIVE_VALUE_FORMAT.as_bytes())
             .unwrap();
         other[at + FIVE_VALUE_FORMAT.len() - 1] = b'9';
-        assert!(read_five_value_bytes(&other).is_err());
+        ErrorMatcher::invalid_resource()
+            .message_contains(&format!(", not `{FIVE_VALUE_FORMAT}`"))
+            .assert_err(&read_five_value_bytes(&other));
     }
 }
