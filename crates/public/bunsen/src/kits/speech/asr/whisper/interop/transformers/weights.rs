@@ -156,6 +156,7 @@ mod tests {
         },
         tensor::Tensor,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -339,6 +340,7 @@ mod tests {
     /// same geometry and the same weights, through the names and the
     /// transposition both ways.
     #[test]
+    #[serial]
     fn test_a_transformers_layout_round_trips() {
         let device = cpu_device();
         let dir = tempfile::tempdir().unwrap();
@@ -381,6 +383,7 @@ mod tests {
     /// in the other, with an index naming them: scanned and loaded whole;
     /// a shard held back is a load error naming what is missing.
     #[test]
+    #[serial]
     fn test_a_sharded_layout_round_trips() {
         let device = cpu_device();
         let dir = tempfile::tempdir().unwrap();

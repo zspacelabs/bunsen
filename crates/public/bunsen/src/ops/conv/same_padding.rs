@@ -123,10 +123,7 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::{
-        DeviceMemoryGuard,
-        performance_device,
-    };
+    use crate::support::testing::guarded_performance_device;
 
     /// `(kernel_size, stride, dilation, [padding for size 1..=12])`, from the
     /// Python reference in this file (computed with python3, not by hand).
@@ -190,8 +187,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_pad_same_puts_the_odd_pixel_bottom_right() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         // Height 10 pads by 2 (1 + 1); width 8 pads by 1 (0 + 1).
         let input = Tensor::<4>::ones([1, 1, 10, 8], &device);

@@ -62,6 +62,8 @@ pub type NanoChatConstruct = LmConstruct<NanoChatGpt>;
 mod tests {
     use std::path::Path;
 
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         burner::module::ModuleInit,
@@ -70,6 +72,7 @@ mod tests {
     };
 
     #[test]
+    #[serial]
     fn test_files_by_key() {
         let model: NanoChatGpt = NanoChatGptContractConfig::new()
             .with_vocab_size(16)

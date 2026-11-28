@@ -9,6 +9,7 @@
 //! `toy.config.json`'s `model.talker_config`.
 
 use burn::prelude::*;
+use serial_test::serial;
 
 use crate::{
     blocks::transformers::decoders::depth::DepthDecoder,
@@ -26,6 +27,7 @@ use crate::{
     support::testing::{
         ToyFixture,
         assert_io_close,
+        guarded_performance_device,
         performance_device,
         testdata,
     },
@@ -71,7 +73,9 @@ fn load() -> (Qwen3TtsTalker, DepthDecoder, ToyFixture) {
 /// The toy predictor is narrower than its talker, so it projects (1.7B's
 /// shape), and predicts the frame's codebooks after the first.
 #[test]
+#[serial]
 fn test_toy_geometry() {
+    let (_device, _memory) = guarded_performance_device();
     let (talker, predictor, _) = load();
     assert!(predictor.input_proj.is_some());
     assert_eq!(predictor.tables[0].weight.dims()[1], talker.d_model());
@@ -81,7 +85,9 @@ fn test_toy_geometry() {
 /// Every mode's frames, teacher-forced: each codebook's logits are
 /// upstream's.
 #[test]
+#[serial]
 fn test_toy_frames_teacher_forced() {
+    let (_device, _memory) = guarded_performance_device();
     let (talker, predictor, fixture) = load();
     let device = fixture.device().clone();
     for mode in MODES {

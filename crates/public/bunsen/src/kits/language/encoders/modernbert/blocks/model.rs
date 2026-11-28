@@ -374,6 +374,8 @@ impl CanonicalKeys for ModernBertModel {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         errors::testing::ErrorMatcher,
@@ -384,6 +386,7 @@ mod tests {
     /// first; the first layer alone without an attention norm; the local
     /// layers windowed `local_radius + 1` (two-sided) with the local table.
     #[test]
+    #[serial]
     fn test_layer_pattern() {
         let config = ModernBertContractConfig::new(32, 16, 5, 2, 24).with_local_radius(3);
         let kinds: Vec<_> = (0..5).map(|i| config.layer_kind(i)).collect();

@@ -49,18 +49,16 @@ mod tests {
 
     use super::*;
     use crate::support::testing::{
-        DeviceMemoryGuard,
         ROUNDING,
         assert_tensors_close,
-        performance_device,
+        guarded_performance_device,
         seeded_tensor,
     };
 
     #[test]
     #[serial]
     fn test_embedding_inverse_to_logits() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let n_embedding = 10;
 

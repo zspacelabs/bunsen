@@ -222,6 +222,7 @@ mod tests {
         Linear,
         LinearConfig,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -237,6 +238,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_module_float_dtype() {
         let device = cpu_device();
         assert_eq!(
@@ -252,6 +254,7 @@ mod tests {
     /// The wrapper runs its module in the module's dtype, between casts of
     /// the caller's: f32 in, bf16 inside, f32 out, equal to the bf16 run.
     #[test]
+    #[serial]
     fn test_wrapped_call_casts_in_and_out() {
         let device = cpu_device();
         let wrapped = DTypeWrapped::new(bf16_linear(&device));
@@ -272,6 +275,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_with_dtype_and_coerce() {
         let device = cpu_device();
         let wrapped =

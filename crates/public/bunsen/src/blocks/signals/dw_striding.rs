@@ -403,10 +403,13 @@ impl DwStridingSubsampling {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::support::testing::cpu_device;
 
     #[test]
+    #[serial]
     fn test_meta() {
         let config = DwStridingSubsamplingConfig::new(24, 4, 16);
         assert_eq!(config.factor(), 8);

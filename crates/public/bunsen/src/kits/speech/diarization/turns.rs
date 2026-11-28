@@ -403,6 +403,7 @@ mod tests {
         SeedableRng,
         rngs::StdRng,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
@@ -627,6 +628,7 @@ mod tests {
     /// Streamed in pieces of any size, the filter emits the whole-recording
     /// turns, and each turn only once it is final.
     #[test]
+    #[serial]
     fn test_streaming_is_the_whole_recording() {
         let mut rng = StdRng::seed_from_u64(11);
         for (k, config) in configs().iter().enumerate() {
@@ -782,6 +784,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_speaking_state() {
         let mut filter = TurnFilterConfig::none().init(2, 0.08);
         assert!(filter.push(&[0.9, 0.1]).is_empty());

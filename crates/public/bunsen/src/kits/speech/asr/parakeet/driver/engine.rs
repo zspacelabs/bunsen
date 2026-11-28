@@ -319,6 +319,7 @@ mod tests {
         prelude::TensorData,
         tensor::Tolerance,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -355,7 +356,7 @@ mod tests {
         },
         support::testing::{
             expect_variant,
-            performance_device,
+            guarded_performance_device,
         },
     };
 
@@ -400,8 +401,9 @@ mod tests {
     /// Streamed in pieces of any size and normalized by its window's level,
     /// a clip is the one-shot extractor's features, every valid frame.
     #[test]
+    #[serial]
     fn test_streamed_features_are_the_front_ends() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let front_end: ParakeetFrontEnd = ParakeetFrontEndConfig::new().init(&device);
         let samples = ToneConfig::Samples(20_850).build();
         let wave = Tensor::<2>::from_data(
@@ -440,8 +442,9 @@ mod tests {
     /// between words in its last third, or else up to its last word, and the
     /// rest is the tail; any other window, or one word, is one segment.
     #[test]
+    #[serial]
     fn test_lay_out() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let engine = ParakeetEngine::new(Arc::new(toy_construct(&device)))
             .and_then(|e| e.with_window_seconds(2.0))
             .unwrap();
@@ -532,8 +535,9 @@ mod tests {
     /// Streamed in pieces, a clip longer than a window commits segments in
     /// order, over the clip, each spelling its tokens.
     #[test]
+    #[serial]
     fn test_streams_through_the_core() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let engine = ParakeetEngine::new(Arc::new(toy_construct(&device)))
             .and_then(|e| e.with_window_seconds(1.0))
             .unwrap();

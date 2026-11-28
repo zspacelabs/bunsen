@@ -233,6 +233,8 @@ impl VoxtralGreedyDecoder {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         burner::module::ModuleInit,
@@ -251,6 +253,7 @@ mod tests {
     /// uncached pass over the same ids and audio chooses, and fills every
     /// position but the last.
     #[test]
+    #[serial]
     fn test_cached_decode_matches_uncached() {
         let device = cpu_device();
         let model: VoxtralRealtime = VoxtralRealtimeConfig::new(

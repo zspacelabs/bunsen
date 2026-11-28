@@ -2,6 +2,7 @@ use burn::{
     Tensor,
     tensor::Distribution,
 };
+use serial_test::serial;
 
 use super::*;
 use crate::{
@@ -103,6 +104,7 @@ fn tiny() -> StagedVisionEncoderStructureConfig {
 
 /// The steps' shapes, and the meta of the config and the model agree.
 #[test]
+#[serial]
 fn test_shapes_and_meta() {
     let device = cpu_device();
     let config = tiny();
@@ -128,6 +130,7 @@ fn test_shapes_and_meta() {
 /// A res-post-norm block holds its norms in the `post` slots, and its
 /// canonical `attn_norm` / `mlp_norm` names land there.
 #[test]
+#[serial]
 fn test_res_post_norm_blocks() {
     let device = cpu_device();
     let model: StagedVisionEncoderModel = tiny().init(&device);

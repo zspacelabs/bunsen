@@ -138,12 +138,14 @@ impl EuclideanCodebook {
 #[cfg(test)]
 mod tests {
     use burn::tensor::TensorData;
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::cpu_device;
 
     /// The config and the module built from it answer the meta alike.
     #[test]
+    #[serial]
     fn test_meta() {
         let config = EuclideanCodebookConfig::new(5, 3);
         let codebook = config.init(&cpu_device());
@@ -156,6 +158,7 @@ mod tests {
 
     /// A code's vector is its sum over its usage, the usage clamped at `ε`.
     #[test]
+    #[serial]
     fn test_decode() {
         let device = cpu_device();
         let mut codebook = EuclideanCodebookConfig::new(3, 2).init(&device);

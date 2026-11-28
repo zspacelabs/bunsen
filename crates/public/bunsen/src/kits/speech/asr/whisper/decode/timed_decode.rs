@@ -117,6 +117,7 @@ impl TimedDecode for Whisper {
 #[cfg(test)]
 mod tests {
     use burn::tensor::Tolerance;
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -132,6 +133,7 @@ mod tests {
     /// logits are the uncached decoder's over the same tokens and the same
     /// encoder output.
     #[test]
+    #[serial]
     fn test_timed_whisper_is_its_decode() {
         let device = cpu_device();
         let model: Whisper = WhisperApiConfig::new(8, 1000, 16, 40, 2, 12, 2)
@@ -161,6 +163,7 @@ mod tests {
 
     /// The text context bounds a timed decode.
     #[test]
+    #[serial]
     #[should_panic(expected = "holds at most 12 positions")]
     fn test_the_text_context_bounds_it() {
         let device = cpu_device();

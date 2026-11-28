@@ -301,6 +301,7 @@ mod tests {
         TensorData,
         Tolerance,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::cpu_device;
@@ -366,6 +367,7 @@ mod tests {
 
     /// The `Snake` kind is [`SnakeActivation`], per channel on axis 1.
     #[test]
+    #[serial]
     fn test_snake_kind() {
         let device = cpu_device();
         let config = SnakeActivationConfig::snake_beta_log_scale(2);
@@ -402,6 +404,7 @@ mod tests {
     /// `Activation`, alone and first in a
     /// [`Chain`](BunsenActivationConfig::Chain).
     #[test]
+    #[serial]
     fn test_burn_kinds_are_burn_s() {
         use burn::nn::activation::ActivationConfig;
 

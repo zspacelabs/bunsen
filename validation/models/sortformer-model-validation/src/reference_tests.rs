@@ -1,15 +1,14 @@
 //! The generated reference model against onnxruntime's run of the published
 //! graph.
 
-use bunsen::support::testing::{
-    DeviceMemoryGuard,
-    performance_device,
-};
-
 use super::*;
 
 mod nemotron_3_diarization {
-    use bunsen::support::testing::int_tensor_to_vec;
+    use bunsen::support::testing::{
+        guarded_performance_device,
+        int_tensor_to_vec,
+    };
+    use serial_test::serial;
 
     use super::*;
 
@@ -22,10 +21,9 @@ mod nemotron_3_diarization {
     /// (`chunk_pre_encode_embs`); the tolerances leave room for backends whose
     /// matmuls drift further.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn step_matches_onnxruntime() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let model = reference::NemotronDiarizationModel::load_pretrained(&device);
 
         for step in onnx_reference().nemotron {
@@ -56,7 +54,11 @@ mod nemotron_3_diarization {
 }
 
 mod sortformer_v2_1 {
-    use bunsen::support::testing::int_tensor_to_vec;
+    use bunsen::support::testing::{
+        guarded_performance_device,
+        int_tensor_to_vec,
+    };
+    use serial_test::serial;
 
     use super::*;
 
@@ -70,10 +72,9 @@ mod sortformer_v2_1 {
     /// it measures, and the tolerances leave room for backends whose
     /// convolutions drift further.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn step_matches_onnxruntime() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let model = reference::SortformerV21Model::load_pretrained(&device);
 
         for step in onnx_reference().v2_1 {

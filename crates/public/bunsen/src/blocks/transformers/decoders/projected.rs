@@ -218,6 +218,7 @@ impl CanonicalKeys for ProjectedDecoderStack {
 #[cfg(test)]
 mod tests {
     use burn::tensor::Distribution;
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -233,7 +234,7 @@ mod tests {
         support::testing::{
             ROUNDING,
             assert_tensors_close,
-            performance_device,
+            guarded_performance_device,
             seeded_tensor,
         },
     };
@@ -253,8 +254,9 @@ mod tests {
     /// The geometry, with and without an output projection; the forward is
     /// the projections around the stack's, positions from 0.
     #[test]
+    #[serial]
     fn test_projected_stack() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let config = ProjectedDecoderStackConfig::new(6, stack(8))
             .with_output_width(Some(5))
             .with_bias(true);

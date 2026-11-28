@@ -328,6 +328,7 @@ impl PatchEmbed {
 #[cfg(test)]
 mod tests {
     use burn::tensor::TensorData;
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -345,6 +346,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_patch_embed_meta() {
         let config = PatchEmbedConfig {
             input_resolution: [224, 224],
@@ -410,6 +412,7 @@ mod tests {
     /// Under `allow_remainder`, the pixels past the last whole patch are
     /// dropped: 38 pixels in 16-pixel patches are 2 patches a side.
     #[test]
+    #[serial]
     fn test_patch_embed_remainder() {
         let device = cpu_device();
         let config = PatchEmbedConfig::new([38, 38], 16, 3, 8).with_allow_remainder(true);
@@ -421,6 +424,7 @@ mod tests {
 
     /// The norm is the seam's, sized to the tokens.
     #[test]
+    #[serial]
     fn test_patch_embed_norm_is_sized() {
         let device = cpu_device();
         let embed: PatchEmbed = PatchEmbedConfig::new([32, 32], 16, 3, 8)
@@ -431,6 +435,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_patch_embed_forward() {
         let config = PatchEmbedConfig {
             input_resolution: [224, 224],
@@ -455,6 +460,7 @@ mod tests {
 
     /// A pre-norm `ViT`'s patch embedding has no conv bias.
     #[test]
+    #[serial]
     fn test_patch_embed_without_bias() {
         let device = cpu_device();
         let with: PatchEmbed = PatchEmbedConfig::new([32, 32], 16, 3, 8).init(&device);
@@ -466,6 +472,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_patch_embed_without_norm() {
         let config = PatchEmbedConfig {
             input_resolution: [224, 224],

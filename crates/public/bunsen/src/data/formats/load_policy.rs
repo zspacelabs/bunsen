@@ -161,8 +161,13 @@ impl LoadPolicy {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
-    use crate::support::testing::cpu_device;
+    use crate::support::testing::{
+        cpu_device,
+        guarded_performance_device,
+    };
 
     fn any(_: FloatDType) -> bool {
         true
@@ -235,6 +240,7 @@ mod tests {
 
     /// `place` keeps a module the policy keeps, and widens one it widens.
     #[test]
+    #[serial]
     fn test_place() {
         use burn::nn::LinearConfig;
         let device = cpu_device();
@@ -253,8 +259,9 @@ mod tests {
     /// accelerates (bf16 on CUDA), and widens one it does not (wgpu has no
     /// bf16). Without an accelerator feature, there is nothing to check.
     #[test]
+    #[serial]
     fn test_resolve_on_the_accelerator() {
-        let device = crate::support::testing::performance_device();
+        let (device, _memory) = guarded_performance_device();
         if format!("{device:?}").contains("Flex") {
             return;
         }

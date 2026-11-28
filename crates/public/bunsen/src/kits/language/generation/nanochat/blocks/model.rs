@@ -994,9 +994,8 @@ mod tests {
         contracts::assert_shape_contract,
         errors::testing::ErrorMatcher,
         support::testing::{
-            DeviceMemoryGuard,
             cpu_device,
-            performance_device,
+            guarded_performance_device,
             seeded_tensor,
         },
     };
@@ -1018,6 +1017,7 @@ mod tests {
     /// The defaults are upstream's 2025 model: an unbiased head, rotary base
     /// 10000, an explicit norm epsilon, and none of the 2026 options.
     #[test]
+    #[serial]
     fn test_defaults_are_upstream_2025() {
         let device = cpu_device();
         let gpt: NanoChatGpt = NanoChatGptContractConfig::new()
@@ -1178,8 +1178,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_upstream_2026_cached_decode_matches_full_pass() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let gpt = tiny_2026(&device);
         assert!(gpt.is_smeared());
@@ -1213,8 +1212,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_bpk_round_trip() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let gpt = tiny_2026(&device);
         let ids: Tensor<2, Int> = Tensor::from_data([[3, 1, 4, 1, 5, 9]], &device);
         let expected = gpt.forward(ids.clone(), &mut None);
@@ -1242,8 +1240,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_upstream_2026_cached_chunk_matches_full_pass() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let gpt = tiny_2026(&device);
         let ids: Tensor<2, Int> = Tensor::from_data([[7, 2, 9, 4, 4, 1, 0, 3]], &device);
@@ -1267,8 +1264,7 @@ mod tests {
     #[serial]
     #[should_panic(expected = "needs the token before it")]
     fn test_smeared_continuation_needs_the_previous_token() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let gpt = tiny_2026(&device);
         let mut cache = gpt.new_kv_cache(1, &device);
@@ -1280,8 +1276,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_upstream_2026_options_bind() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let ids: Tensor<2, Int> = Tensor::from_data([[3, 1, 4, 1, 5, 9, 2, 6, 5, 3]], &device);
         let gpt = tiny_2026(&device);
@@ -1325,8 +1320,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_gpt_forward() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let batch_size = 1;
         let seq_len = 100;
@@ -1380,8 +1374,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_policy_pathways_agree() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let policy = NanoChatGptContractConfig::new()
             .with_init_seq_len(16)
@@ -1424,8 +1417,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_cached_decode_fills_rotary_table() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let gpt = tiny_gpt(&device);
         let mut cache = gpt.new_kv_cache(1, &device);
@@ -1441,8 +1433,7 @@ mod tests {
     #[serial]
     #[should_panic(expected = "beyond the rotary embeddings table: 8 + 1 > 8")]
     fn test_cached_decode_past_rotary_table_panics() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let gpt = tiny_gpt(&device);
         let mut cache = gpt.new_kv_cache(1, &device);
@@ -1457,8 +1448,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_forward_normalizes_the_embedding() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let mut gpt = tiny_gpt(&device);
         let table: Tensor<2> =
@@ -1486,8 +1476,7 @@ mod tests {
             LmDecoderMeta,
             LmDecoderOps,
         };
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let gpt = tiny_2026(&device);
         let ids: Tensor<2, Int> = Tensor::from_data([[3, 1, 4, 1, 5]], &device);
         let hidden = gpt.hidden_after(ids.clone(), None, &mut None);

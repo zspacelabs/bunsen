@@ -44,10 +44,6 @@ use bunsen::{
         },
         support::tokens::BunsenTokenizer,
     },
-    support::testing::{
-        DeviceMemoryGuard,
-        performance_device,
-    },
 };
 
 use super::*;
@@ -203,17 +199,20 @@ fn request(
 }
 
 mod zonos3_mini {
-    use bunsen::support::testing::expect_variant;
+    use bunsen::support::testing::{
+        expect_variant,
+        guarded_performance_device,
+    };
+    use serial_test::serial;
 
     use super::*;
 
     /// A take of [`TEXT`] in [`VOICE`]'s voice ends on the end of audio,
     /// between one and ten seconds long, every sample in `(-1, 1)`.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn speaks() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let driver = driver(&device);
 
         let started = Instant::now();
@@ -243,10 +242,9 @@ mod zonos3_mini {
     /// real-time factor are printed, on its first run (kernel shapes the
     /// process has not run yet are compiled and tuned) and repeated.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn stream() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let driver = driver(&device);
         let request = request(TEXT, 1);
         let (_, first) = timed_stream(&driver, &request);
@@ -286,10 +284,9 @@ mod zonos3_mini {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn round_trip() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let tts = driver(&device);
         let report = tts_synthesizer_round_trip(
             &HARVARD,

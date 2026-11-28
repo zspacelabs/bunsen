@@ -149,6 +149,7 @@ impl DropPath {
 #[cfg(test)]
 mod tests {
     use burn::tensor::Distribution;
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -164,6 +165,7 @@ mod tests {
 
     /// A `drop_prob` outside `[0, 1]` is refused, naming the field.
     #[test]
+    #[serial]
     fn test_init_refuses_a_bad_probability() {
         let err = DropPathConfig::new()
             .with_drop_prob(1.5)
@@ -174,6 +176,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_drop_path() {
         let device = cpu_device();
         let drop_prob = 0.5;
@@ -193,6 +196,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_droppath_module() {
         let drop_prob = 0.2;
         let config = DropPathConfig::new().with_drop_prob(drop_prob);

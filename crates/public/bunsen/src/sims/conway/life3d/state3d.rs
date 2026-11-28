@@ -112,10 +112,7 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::{
-        DeviceMemoryGuard,
-        performance_device,
-    };
+    use crate::support::testing::guarded_performance_device;
 
     /// One generation of a `[h, w, z]` torus, flat in row-major order, by
     /// `rules`, computed on the host: the reference a wrapped step of the
@@ -158,8 +155,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_step_after_fuzz_wraps() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         // A 6x7x8 board: a 4x5x6 torus. With 26 neighbours, these rules and
         // this density leave most cells' fate to a few neighbours, so a
@@ -192,8 +188,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_fuzz_flips_each_hit_cell() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         // A 5x6x7 board: a 3x4x5 torus with live and dead cells, its halo
         // fresh.
@@ -229,8 +224,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_module_reaches_the_board() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let life: ConwayLife3DState = ConwayLife3DConfig::new([5, 5, 5]).init(&device);
         assert_eq!(life.devices(), vec![device]);
@@ -239,8 +233,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_smoke() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let steps = 100;
         let grid_size = 20;

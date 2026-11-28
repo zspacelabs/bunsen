@@ -143,10 +143,9 @@ mod tests {
         },
         ops::transformers::attention::KVCacheStorage,
         support::testing::{
-            DeviceMemoryGuard,
             assert_tensors_close,
             cpu_device,
-            performance_device,
+            guarded_performance_device,
             seeded_tensor,
         },
     };
@@ -191,6 +190,7 @@ mod tests {
     /// is its sublayer's branch on the route the bank so far gives it: the
     /// stack adds nothing to any of them; its forward is the bank's.
     #[test]
+    #[serial]
     fn test_bank_is_routed_updates() {
         let device = cpu_device();
         let stack = stack(&device);
@@ -233,8 +233,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_cached_matches_uncached() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let stack = stack(&device);
         let n = 7;
         let x: Tensor<3> = seeded_tensor(12, [2, n, 16], Distribution::Default, &device);
@@ -257,6 +256,7 @@ mod tests {
 
     /// A stack without routes keeps no bank.
     #[test]
+    #[serial]
     #[should_panic(expected = "a stack with attention-residual routes")]
     fn test_no_bank_without_routes() {
         let device = cpu_device();

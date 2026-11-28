@@ -315,6 +315,8 @@ impl VoiceActivityFilter {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::support::testing::assert_scalar_close;
 
@@ -602,6 +604,7 @@ mod tests {
     /// The streaming fold says the same as the whole-clip form, one chunk
     /// at a time, and reports its state on the way.
     #[test]
+    #[serial]
     fn test_streaming_fold_matches_whole_clip() {
         let t = track(&[(0.1, 3), (0.9, 10), (0.2, 4), (0.9, 10), (0.1, 10)]);
         let config = quick();

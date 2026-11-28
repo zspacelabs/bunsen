@@ -430,16 +430,20 @@ impl StreamingFeatures for NemoMelFeatures {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         burner::tensor::bf16_round,
         support::testing::{
             cpu_device,
+            guarded_performance_device,
             testdata,
         },
     };
 
     #[test]
+    #[serial]
     fn test_meta() {
         let config = NemoMelFrontEndConfig::new()
             .with_hop(80)
@@ -466,6 +470,7 @@ mod tests {
     /// With `bf16_tables`, the window and the filterbank are the `bf16`
     /// roundings of the `f32` ones.
     #[test]
+    #[serial]
     fn test_bf16_tables() {
         let device = cpu_device();
         let plain: NemoMelFrontEnd = NemoMelFrontEndConfig::new().init(&device);
@@ -492,6 +497,7 @@ mod tests {
     /// Without normalization the streamed frames are the one-shot front
     /// end's exactly, however the samples are split.
     #[test]
+    #[serial]
     fn test_unnormalized_front_end_streams_exactly() {
         let device = cpu_device();
         let front_end: NemoMelFrontEnd =
@@ -534,6 +540,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_shapes() {
         let module: NemoMelFrontEnd = NemoMelFrontEndConfig::new().init(&cpu_device());
         let (features, lengths) = module.forward(
@@ -571,13 +578,12 @@ mod tests {
     /// waveforms of different lengths, padded as one batch.
     #[cfg(feature = "store")]
     #[test]
+    #[serial]
     fn test_nemotron_matches_transformers() {
         use burn::tensor::Tolerance;
 
-        use crate::support::testing::performance_device;
-
         let fixture = nemotron_fixture();
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let waveforms = Tensor::<2>::from_data(fixture["waveforms"].clone(), &device);
         let lengths: Vec<usize> = fixture["lengths"]
             .clone()
@@ -616,6 +622,7 @@ mod tests {
     /// filterbank, transposed.
     #[cfg(feature = "store")]
     #[test]
+    #[serial]
     fn test_bf16_tables_are_the_checkpoints() {
         let fixture = nemotron_fixture();
         let module: NemoMelFrontEnd =
@@ -656,6 +663,7 @@ mod tests {
     /// waveforms of different lengths, padded as one batch.
     #[cfg(feature = "store")]
     #[test]
+    #[serial]
     fn test_matches_transformers() {
         use burn::{
             store::{
@@ -666,12 +674,10 @@ mod tests {
             tensor::Tolerance,
         };
 
-        use crate::support::testing::performance_device;
-
         let path = testdata!("parakeet/front_end.safetensors");
         let mut store = SafetensorsStore::from_file(path);
         let all = store.get_all_tensors().expect("read the fixture").clone();
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let get = |k: &str| bridge::to_data(&all[k]).expect("read a fixture tensor");
 
         let waveforms = Tensor::<2>::from_data(get("waveforms"), &device);

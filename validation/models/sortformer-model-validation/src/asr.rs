@@ -45,13 +45,7 @@ use bunsen::{
             text_error_rate,
         },
     },
-    support::{
-        audio::load_audio_mono_sr,
-        testing::{
-            DeviceMemoryGuard,
-            performance_device,
-        },
-    },
+    support::audio::load_audio_mono_sr,
 };
 
 use super::*;
@@ -145,14 +139,16 @@ fn samples() -> Vec<f32> {
 
 /// Each engine with Nemotron's speakers, on the AMI clip.
 mod sortformer_speakers {
+    use bunsen::support::testing::guarded_performance_device;
+    use serial_test::serial;
+
     use super::*;
 
     /// Parakeet (Phonon-2): every word attributed.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn parakeet() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let construct = default_parakeet_factory()
             .unwrap()
             .load_construct(
@@ -178,10 +174,9 @@ mod sortformer_speakers {
 
     /// Qwen3-ASR (Phonon-1): windows cut at turns.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn qwen3_asr() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let construct = default_qwen3_asr_factory()
             .unwrap()
             .load_construct(
@@ -207,10 +202,9 @@ mod sortformer_speakers {
 
     /// Whisper (`base`, English): windows cut at turns.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn whisper() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let construct = default_whisper_factory()
             .unwrap()
             .load_construct(

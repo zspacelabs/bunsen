@@ -158,6 +158,7 @@ pub fn audit_baseline_at(
 #[cfg(test)]
 mod tests {
     use burn::tensor::Distribution;
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -174,7 +175,7 @@ mod tests {
         },
         support::testing::{
             cpu_device,
-            performance_device,
+            guarded_performance_device,
             seeded_tensor,
         },
     };
@@ -301,9 +302,10 @@ mod tests {
     /// The CPU backend against the one selected by feature (`cuda`, `metal`,
     /// `vulkan`, `wgpu`), or the CPU again when none is enabled.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_audit_across_backends() {
-        audit_across(&cpu_device(), &performance_device(), &Body::PLAIN).unwrap();
+        let (device, _memory) = guarded_performance_device();
+        audit_across(&cpu_device(), &device, &Body::PLAIN).unwrap();
     }
 
     #[test]

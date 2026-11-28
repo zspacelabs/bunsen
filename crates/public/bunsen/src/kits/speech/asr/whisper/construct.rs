@@ -257,6 +257,8 @@ impl Default for WhisperPolicy {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         burner::module::ModuleInit,
@@ -288,6 +290,7 @@ mod tests {
 
     /// Without a vocabulary the construct is ids only: no filters, no text.
     #[test]
+    #[serial]
     fn test_ids_only() {
         let construct = WhisperConstruct::new(tiny_model(), tiny_layout());
         let shown = construct.to_string();
@@ -303,6 +306,7 @@ mod tests {
     /// A vocabulary with the layout's base ranks gives filters and text; one
     /// with another count is refused.
     #[test]
+    #[serial]
     fn test_with_a_vocabulary() {
         let ranks = TiktokenRanks::parse("IA== 0\nb2s= 1\n").unwrap();
         let construct = WhisperConstruct::new(tiny_model(), tiny_layout()).with_ranks(ranks);
@@ -333,6 +337,7 @@ mod tests {
     /// A layout with more ids than the model has is refused, and a model
     /// whose vocabulary is not a Whisper size cannot derive one.
     #[test]
+    #[serial]
     fn test_layout_must_fit_the_model() {
         let too_big = WhisperConstruct::new(
             tiny_model(),

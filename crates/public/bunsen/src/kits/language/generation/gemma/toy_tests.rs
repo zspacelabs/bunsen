@@ -14,6 +14,7 @@
 use core::ops::Range;
 
 use burn::prelude::*;
+use serial_test::serial;
 
 use super::interop::transformers::{
     gemma_config_from_path,
@@ -37,7 +38,7 @@ use crate::{
     support::testing::{
         ToyFixture,
         assert_io_close,
-        performance_device,
+        guarded_performance_device,
         testdata,
     },
 };
@@ -100,9 +101,11 @@ impl DecoderToy for Toy {
 /// An uncached pass is `transformers`' forward: the first layer, the
 /// normalized hidden states, and the logits.
 #[test]
+#[serial]
 fn test_toy_forward() {
+    let (device, _memory) = guarded_performance_device();
     for name in TOYS {
-        let toy = Toy::load_on(name, &performance_device());
+        let toy = Toy::load_on(name, &device);
         let model = &toy.model;
         let embeds = model.embed(toy.ids());
         let r_emb = model.rotary(embeds.dims()[1], &toy.device);
@@ -119,9 +122,11 @@ fn test_toy_forward() {
 /// that starts too small and grows, is `transformers`' uncached forward:
 /// past the window, the sliding layers' caches keep only it.
 #[test]
+#[serial]
 fn test_toy_cached_decode() {
+    let (device, _memory) = guarded_performance_device();
     for name in TOYS {
-        let toy = Toy::load_on(name, &performance_device());
+        let toy = Toy::load_on(name, &device);
         let logits: Tensor<3> = toy.fixture.io("logits");
         check_decoder_toy(&toy, logits.clone(), logits, 3);
     }
@@ -132,6 +137,7 @@ fn test_toy_cached_decode() {
 /// refuses, so a missed cast fails here; the logits leave it in f32, and
 /// land near the f32 toy's.
 #[test]
+#[serial]
 fn test_toy_mixed_dtype() {
     use burn::{
         module::Module,

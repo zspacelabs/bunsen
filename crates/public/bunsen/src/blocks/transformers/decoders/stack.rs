@@ -1281,10 +1281,10 @@ mod tests {
         },
         errors::testing::ErrorMatcher,
         support::testing::{
-            DeviceMemoryGuard,
             ROUNDING,
             assert_tensors_close,
-            performance_device,
+            cpu_device,
+            guarded_performance_device,
             seeded_tensor,
         },
     };
@@ -1314,8 +1314,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_windowed_post_norm_encoder() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let (seq_len, window) = (7, 3);
         let stack: DecoderStack = UniformStackConfig::new(
             2,
@@ -1353,8 +1352,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_encoder_forward_layers() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let norm =
             BunsenNormalizationConfig::Layer(crate::blocks::norm::BunsenLayerNormConfig::new(16));
         let mut config = UniformStackConfig::new(
@@ -1404,8 +1402,9 @@ mod tests {
     /// The policy and its structure build the same stack, and the meta
     /// agrees across all three.
     #[test]
+    #[serial]
     fn test_uniform_pathways_agree() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let policy = uniform(3);
         let structure = policy.to_structure();
         let a: DecoderStack = policy.init(&device);
@@ -1462,6 +1461,7 @@ mod tests {
     /// Each variant lowers as its config does, and builds the same stack;
     /// a policy's refusal comes through the variant.
     #[test]
+    #[serial]
     fn test_variant_lowering() {
         let device = crate::support::testing::cpu_device();
         let uniform = uniform(2);
@@ -1503,6 +1503,7 @@ mod tests {
     /// A half stack's tables are built in its dtype, so a rotation casts
     /// nothing; they rotate as the f32 tables cast at each apply did.
     #[test]
+    #[serial]
     fn test_rotary_tables_in_the_stacks_dtype() {
         use burn::tensor::{
             DType,
@@ -1548,6 +1549,7 @@ mod tests {
     /// table first, then the alternates, and each layer applies its kind's;
     /// the stack's forward is each layer's forward with its own table.
     #[test]
+    #[serial]
     fn test_kind_rotary() {
         let device = crate::support::testing::cpu_device();
         let global = RotaryEmbeddingConfig::new(0, 8)
@@ -1624,8 +1626,9 @@ mod tests {
 
     /// No layers, or layers of two widths, are refused.
     #[test]
+    #[serial]
     fn test_structure_refusals() {
-        let device = performance_device();
+        let device = cpu_device();
         let empty = uniform(0).to_structure();
         ErrorMatcher::illegal()
             .message_contains("layers")
@@ -1648,8 +1651,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_cached_matches_uncached() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let patterned = PatternedStackConfig::new(
             vec![layer(Some(3)), layer(None)],
             vec![0, 1, 0],
@@ -1689,8 +1691,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_streamed_with_range_tables() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let structure = PatternedStackConfig::new(
             vec![layer(Some(3)), layer(Some(2))],
             vec![0, 1],
@@ -1730,6 +1731,7 @@ mod tests {
 
     /// A range's tables are the full table's rows at those positions.
     #[test]
+    #[serial]
     fn test_rotary_range_is_a_slice() {
         let device = crate::support::testing::cpu_device();
         let stack: DecoderStack = uniform(1).to_structure().init(&device);
@@ -1775,6 +1777,7 @@ mod tests {
     /// cache holds the attention layers alone, and a decode cache a state
     /// for each linear layer.
     #[test]
+    #[serial]
     fn test_hybrid_slots_and_caches() {
         let device = crate::support::testing::cpu_device();
         let config = hybrid();
@@ -1817,8 +1820,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_hybrid_cached_matches_uncached() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         device.seed(9);
         let stack: DecoderStack = hybrid().init(&device);
         let n = 7;
@@ -1859,8 +1861,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_hybrid_rewinds_to_its_snapshot() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         device.seed(10);
         let stack: DecoderStack = hybrid().init(&device);
         let n = 7;
@@ -1893,6 +1894,7 @@ mod tests {
     /// A hybrid stack refuses a KV cache without its linear layers' states:
     /// that decode would drop them.
     #[test]
+    #[serial]
     #[should_panic(expected = "decodes through a DeltaNetCache")]
     fn test_hybrid_refuses_a_kv_cache_alone() {
         let device = crate::support::testing::cpu_device();
@@ -1908,8 +1910,9 @@ mod tests {
     /// The weights at a layer are its attention's over that layer's input,
     /// cut to the rows and columns asked for, in the order asked for.
     #[test]
+    #[serial]
     fn test_attention_weights() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let stack: DecoderStack = uniform(3).init(&device);
         let x: Tensor<3> = seeded_tensor(3, [1, 5, 16], Distribution::Default, &device);
         let r_emb = stack.rotary(5, &device);
@@ -1942,8 +1945,9 @@ mod tests {
     /// each layer, the backout after the last; a condition reaches every
     /// layer that takes one.
     #[test]
+    #[serial]
     fn test_forward_with_sides() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         device.seed(9);
         let stack: DecoderStack = uniform(3).init(&device);
         let x: Tensor<3> = seeded_tensor(4, [1, 5, 16], Distribution::Default, &device);

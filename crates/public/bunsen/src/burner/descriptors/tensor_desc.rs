@@ -248,10 +248,12 @@ mod tests {
         Float,
         Int,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
         DeviceMemoryGuard,
+        guarded_performance_device,
         performance_device,
     };
 
@@ -276,9 +278,9 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_tensor_rank_desc() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         // Float
         {

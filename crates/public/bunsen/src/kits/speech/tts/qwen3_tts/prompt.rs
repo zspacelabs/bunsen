@@ -533,6 +533,8 @@ mod tests {
 #[cfg(all(test, feature = "store"))]
 mod toy_tests {
 
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         burner::module::ModuleInit,
@@ -543,7 +545,7 @@ mod toy_tests {
         support::testing::{
             ToyFixture,
             assert_io_close,
-            performance_device,
+            guarded_performance_device,
             testdata,
         },
     };
@@ -597,8 +599,9 @@ mod toy_tests {
     }
 
     #[test]
+    #[serial]
     fn test_toy_prompts() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let dir = testdata!("qwen3_tts");
         let text = std::fs::read_to_string(dir.join("toy.config.json")).expect("read");
         let value: serde_json::Value = serde_json::from_str(&text).expect("parse");

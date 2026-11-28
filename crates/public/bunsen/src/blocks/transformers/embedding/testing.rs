@@ -72,17 +72,15 @@ pub fn identity_embedding(
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
-    use crate::support::testing::{
-        DeviceMemoryGuard,
-        performance_device,
-    };
+    use crate::support::testing::guarded_performance_device;
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_iota_embedding() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let n = 3;
         let d = 4;
         let emb = iota_embedding(n, d, &device);
@@ -104,10 +102,9 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_identity_embedding() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let n = 5;
         let emb = identity_embedding(n, &device);
 

@@ -163,6 +163,8 @@ impl TdtGreedyDecoderConfig {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         blocks::{
@@ -183,6 +185,7 @@ mod tests {
     /// Every item finishes, tokens are in the vocabulary, and frames stay
     /// inside each item's length, whatever the (random) weights choose.
     #[test]
+    #[serial]
     fn test_decode_terminates_in_bounds() {
         let device = cpu_device();
         let config = ParakeetTdtConfig::new(

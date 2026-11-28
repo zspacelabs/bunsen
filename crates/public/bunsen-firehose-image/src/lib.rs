@@ -173,10 +173,7 @@ mod tests {
 
     use bunsen::{
         errors::BunsenResult,
-        support::testing::{
-            DeviceMemoryGuard,
-            performance_device,
-        },
+        support::testing::guarded_performance_device,
     };
     use bunsen_firehose::{
         core::{
@@ -202,6 +199,7 @@ mod tests {
         imageops::FilterType,
     };
     use indoc::indoc;
+    use serial_test::serial;
 
     use crate::{
         ImageShape,
@@ -218,12 +216,11 @@ mod tests {
     };
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_example() -> BunsenResult<()> {
         let temp_dir = tempfile::tempdir().unwrap();
 
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let env = Arc::new(init_default_operator_environment());
 

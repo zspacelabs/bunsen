@@ -122,6 +122,7 @@ impl TextNormalizer for TokenizersTextNormalizer {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
+    use serial_test::serial;
 
     use super::*;
     use crate::errors::BunsenErrorKind;
@@ -149,6 +150,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_from_tokenizer_json() {
         let dir = tempfile::tempdir().unwrap();
         let with = dir.path().join("with.json");

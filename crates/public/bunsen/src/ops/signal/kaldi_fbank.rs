@@ -412,11 +412,14 @@ impl KaldiFbank {
 mod tests {
 
     use burn::tensor::Tolerance;
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
         ToyFixture,
         assert_io_close_within,
+        cpu_device,
+        guarded_performance_device,
         performance_device,
         testdata,
     };
@@ -434,13 +437,14 @@ mod tests {
 
     /// A config and the fbank it builds answer the meta alike.
     #[test]
+    #[serial]
     fn test_meta() {
         let config = KaldiFbankConfig::new(StftWindowConfig::Hann { periodic: false })
             .with_sample_rate(8000.0)
             .with_frame_length_ms(20.0)
             .with_frame_shift_ms(8.0)
             .with_num_mel_bins(40);
-        let fbank = config.init(&performance_device());
+        let fbank = config.init(&cpu_device());
         for meta in [&config as &dyn KaldiFbankMeta, &fbank] {
             assert_eq!(meta.frame_len(), 160);
             assert_eq!(meta.frame_shift(), 64);
@@ -497,7 +501,9 @@ mod tests {
     /// run is off by up to `6.6e-4` there; this, measured on wgpu, by
     /// `1.3e-3`.)
     #[test]
+    #[serial]
     fn test_against_torchaudio() {
+        let (_device, _memory) = guarded_performance_device();
         let fixture = fixture();
         let device = fixture.device().clone();
         let log = Tolerance::rel_abs(1e-4, 2e-3);

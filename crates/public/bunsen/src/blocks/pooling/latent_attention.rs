@@ -192,6 +192,7 @@ impl LatentAttentionPool {
 #[cfg(test)]
 mod tests {
     use burn::tensor::Tolerance;
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -218,6 +219,7 @@ mod tests {
     /// The pool is one vector per sequence, whatever its length; the tokens'
     /// order doesn't change it (the query attends over a set).
     #[test]
+    #[serial]
     fn test_pools_a_set() {
         let device = cpu_device();
         let pool: LatentAttentionPool = config(8, 2).init(&device);

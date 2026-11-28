@@ -10,6 +10,7 @@
 //! features and the logits are checked against timm's.
 
 use burn::prelude::*;
+use serial_test::serial;
 
 use super::DeiTContractConfig;
 use crate::{
@@ -30,7 +31,7 @@ use crate::{
     },
     support::testing::{
         ToyFixture,
-        cpu_device,
+        guarded_performance_device,
         testdata,
     },
 };
@@ -47,7 +48,7 @@ fn check_toy(
     name: &str,
     policy: DeiTContractConfig,
 ) {
-    let device = cpu_device();
+    let (device, _memory) = guarded_performance_device();
     let path = testdata!("deit").join(format!("{name}.safetensors"));
     let mut fixture = ToyFixture::load(path, &device);
     let mut model: VisionEncoderModel = policy.init(&device);
@@ -70,6 +71,7 @@ fn check_toy(
 /// The distillation token and its classifier, averaged with the class
 /// token's.
 #[test]
+#[serial]
 fn test_distilled_toy_is_timms() {
     check_toy(
         "toy_distilled",
@@ -79,6 +81,7 @@ fn test_distilled_toy_is_timms() {
 
 /// `DeiT` III: the position embedding over the patches alone, layer scale.
 #[test]
+#[serial]
 fn test_deit3_toy_is_timms() {
     check_toy(
         "toy_deit3",
@@ -88,6 +91,7 @@ fn test_deit3_toy_is_timms() {
 
 /// No classifiers: the output is the two tokens' mean.
 #[test]
+#[serial]
 fn test_distilled_headless_toy_is_timms() {
     check_toy(
         "toy_distilled_headless",

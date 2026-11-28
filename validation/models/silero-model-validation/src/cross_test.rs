@@ -24,8 +24,7 @@ mod vad_16k {
         support::{
             audio::load_audio_mono_sr,
             testing::{
-                DeviceMemoryGuard,
-                performance_device,
+                guarded_performance_device,
                 seeded_tensor,
             },
         },
@@ -38,6 +37,7 @@ mod vad_16k {
             Tolerance,
         },
     };
+    use serial_test::serial;
 
     use crate::reference::{
         ReferenceModel,
@@ -54,12 +54,11 @@ mod vad_16k {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_reference_model_forward_cross_test() {
         type F = f32;
 
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let sc: SileroVadCollection = graph_collection(&device).ok_or_panic();
 
@@ -108,14 +107,13 @@ mod vad_16k {
     /// give the reference's probabilities, chunk for chunk, and its final
     /// state, on a real recording.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_context_matches_upstream_wrapper() -> Result<(), Box<dyn std::error::Error>> {
         type F = f32;
 
         let wav_path = bunsen_test_audio::SILERO_VAD_TEST.path();
 
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let sc: SileroVadCollection = graph_collection(&device)?;
         let r_mod: ReferenceModel = ReferenceModel::load_pretrained(&device);
@@ -182,7 +180,7 @@ mod vad_16k {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_golden_context() -> Result<(), Box<dyn std::error::Error>> {
         #[cfg(feature = "cuda")]
         eprintln!("This test is known to fail on the CUDA backend.\n");
@@ -191,8 +189,7 @@ mod vad_16k {
         let expected_path = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/test.json");
         let sample_rate = 16000;
 
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let vad: SileroVad = graph_collection(&device)?.try_branch(sample_rate)?.clone();
 
@@ -240,7 +237,7 @@ mod vad_16k {
     /// weights: on a real recording it makes the graph's speech decisions,
     /// chunk for chunk, within the margins measured below.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_upstream_safetensors_decides_as_the_graph() -> Result<(), Box<dyn std::error::Error>> {
         use bunsen::{
             data::{
@@ -253,8 +250,7 @@ mod vad_16k {
             kits::speech::vad::silero_vad::pretrained::default_silero_factory,
         };
 
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let cache = ResourceCache::new(
             ResourceCacheOptions::default()
                 .with_disk(

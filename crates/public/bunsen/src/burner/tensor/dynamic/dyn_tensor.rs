@@ -725,6 +725,7 @@ mod tests {
             TensorData,
         },
     };
+    use serial_test::serial;
 
     use crate::{
         burner::{
@@ -743,8 +744,7 @@ mod tests {
             },
         },
         support::testing::{
-            DeviceMemoryGuard,
-            performance_device,
+            guarded_performance_device,
             seeded_tensor,
         },
     };
@@ -757,10 +757,9 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_stub_float() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let source: Tensor<2> = seeded_tensor(101, [2, 3], Distribution::Default, &device);
 
@@ -802,10 +801,9 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_stub_int() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let source: Tensor<2> = seeded_tensor(102, [2, 3], Distribution::Default, &device);
         let source = source.int();
@@ -848,10 +846,9 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_stub_bool() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let source: Tensor<2> = seeded_tensor(103, [2, 3], Distribution::Bernoulli(0.5), &device);
         let source = source.bool();
@@ -894,10 +891,9 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_clone() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let source: Tensor<2> = seeded_tensor(104, [2, 3], Distribution::Default, &device);
 
@@ -912,10 +908,9 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_slice() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let source: Tensor<2> = seeded_tensor(105, [2, 3], Distribution::Default, &device);
 
@@ -931,10 +926,9 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_slice_dyn() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let source: Tensor<2> = seeded_tensor(106, [2, 3], Distribution::Default, &device);
 
@@ -957,10 +951,9 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_slice_assign() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let values: Tensor<2> = Tensor::zeros([2, 1], &device);
         let result = arange_2x3(&device)
@@ -974,10 +967,9 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_slice_assign_casts_values() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let values: Tensor<2, Int> = Tensor::from_data([[9], [9]], &device);
         let result = arange_2x3(&device)
@@ -991,10 +983,9 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_slice_assign_tensor_data() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let result: DynTensor = arange_2x3(&device)
             .slice_assign::<2, _, _>(s![0..1, ..], TensorData::from([[7.0f32, 7.0, 7.0]]))
@@ -1006,10 +997,9 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_slice_assign_int_and_bool() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let source: Tensor<1, Int> = Tensor::arange(0..4, &device);
         let values: Tensor<1, Int> = Tensor::from_data([8, 9], &device);
@@ -1033,10 +1023,9 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_slice_assign_rank_errors() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let values: Tensor<1> = Tensor::zeros([3], &device);
         ErrorMatcher::illegal()
@@ -1053,10 +1042,9 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_slice_assign_out_of_bounds() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let values: Tensor<2> = Tensor::zeros([1, 3], &device);
         ErrorMatcher::illegal()
@@ -1067,10 +1055,9 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_slice_assign_dyn() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let values: Tensor<2> = Tensor::ones([1, 3], &device);
         arange_2x3(&device)
@@ -1085,10 +1072,9 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_slice_assign_dyn_partial_slices() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let values: Tensor<2> = Tensor::ones([1, 3], &device);
         arange_2x3(&device)
@@ -1103,10 +1089,9 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_slice_assign_dyn_too_many_slices() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let values: Tensor<2> = Tensor::ones([2, 3], &device);
         ErrorMatcher::illegal()
@@ -1120,9 +1105,9 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_tensor_rank_desc() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         // Float
         {

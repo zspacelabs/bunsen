@@ -205,6 +205,7 @@ mod tests {
         TensorData,
         Tolerance,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
@@ -223,6 +224,7 @@ mod tests {
 
     /// Without a norm or a scale, a row is the table's.
     #[test]
+    #[serial]
     fn test_lookup() {
         let device = cpu_device();
         let embedding = table(&device);
@@ -236,6 +238,7 @@ mod tests {
 
     /// The norm makes each row's mean square one, and the scale follows it.
     #[test]
+    #[serial]
     fn test_norm_then_scale() {
         let device = cpu_device();
         let mut embedding = table(&device);
@@ -253,6 +256,7 @@ mod tests {
     /// The scale is rounded to the table's dtype
     /// ([`round_scalar_to_dtype`]), as `transformers` rounds it.
     #[test]
+    #[serial]
     fn test_scale_rounds_to_the_table_dtype() {
         let s = 1152f64.sqrt();
         let device = cpu_device();
@@ -266,6 +270,7 @@ mod tests {
     /// a checkpoint's `norm.weight` there); a config may not ask for both
     /// norms.
     #[test]
+    #[serial]
     fn test_norm_with_parameters() {
         use crate::blocks::norm::BunsenLayerNormConfig;
 

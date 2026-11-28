@@ -1,6 +1,7 @@
 use alloc::sync::Arc;
 
 use burn::tensor::Device;
+use serial_test::serial;
 
 use super::*;
 use crate::{
@@ -33,7 +34,7 @@ use crate::{
     },
     support::testing::{
         expect_variant,
-        performance_device,
+        guarded_performance_device,
     },
 };
 
@@ -113,8 +114,9 @@ fn base64(bytes: &[u8]) -> String {
 /// Streamed in pieces, a clip longer than a window commits segments in
 /// order, over the clip, each spelling its tokens.
 #[test]
+#[serial]
 fn test_streams_through_the_core() {
-    let device = performance_device();
+    let (device, _memory) = guarded_performance_device();
     let engine = VoxtralEngine::new(Arc::new(toy_construct(&device)))
         .and_then(|e| e.with_window_seconds(1.0))
         .unwrap();
@@ -144,8 +146,10 @@ fn test_streams_through_the_core() {
 /// The control tokens render as nothing; an id outside the vocabulary is
 /// an error.
 #[test]
+#[serial]
 fn test_text() {
-    let engine = VoxtralEngine::new(Arc::new(toy_construct(&performance_device()))).unwrap();
+    let (device, _memory) = guarded_performance_device();
+    let engine = VoxtralEngine::new(Arc::new(toy_construct(&device))).unwrap();
     assert_eq!(engine.text(&[4, 8, 3, 9]).unwrap().as_deref(), Some(" a b"));
     ErrorMatcher::invalid_resource().assert_err(&engine.text(&[-1]));
     ErrorMatcher::invalid_resource().assert_err(&engine.text(&[45]));

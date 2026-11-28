@@ -130,6 +130,7 @@ impl GlobalPool2d {
 #[cfg(test)]
 mod tests {
     use burn::tensor::TensorData;
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::cpu_device;
@@ -137,6 +138,7 @@ mod tests {
     /// Each pool over one map, `[1, 2, 2, 2]`: channel 0 is 1, 2, 3, 6
     /// (mean 3, max 6), channel 1 is all 4.
     #[test]
+    #[serial]
     fn test_pools() {
         let device = cpu_device();
         let map = Tensor::<4>::from_data(

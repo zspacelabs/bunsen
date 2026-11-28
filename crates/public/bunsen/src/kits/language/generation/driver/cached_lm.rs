@@ -186,6 +186,7 @@ mod tests {
         nn::norm::RmsNormConfig,
         tensor::Tolerance,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -245,6 +246,7 @@ mod tests {
     /// the prefill's and each step's logits are the ones `prefill_ids` and
     /// `step` give on them, a row each.
     #[test]
+    #[serial]
     fn test_a_cached_lm_times_its_own_decode() {
         let device = cpu_device();
         let model = model(&device);

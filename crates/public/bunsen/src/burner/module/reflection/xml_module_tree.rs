@@ -750,6 +750,7 @@ mod tests {
         Dropout,
         DropoutConfig,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -764,6 +765,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_flags_are_not_shown() {
         let device = cpu_device();
         let module = Block {
@@ -806,6 +808,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_predicate_conjunction() {
         let device = cpu_device();
         let module: Linear = LinearConfig::new(2, 3).init(&device);
@@ -848,6 +851,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_debug() {
         let device = cpu_device();
         let module: Linear = LinearConfig::new(2, 3).init(&device);
@@ -891,6 +895,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_to_xml() {
         let device = cpu_device();
         let module: Linear = LinearConfig::new(2, 3).init(&device);

@@ -179,12 +179,14 @@ impl BlurPool2d {
 #[cfg(test)]
 mod tests {
     use burn::tensor::Tolerance;
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::cpu_device;
 
     /// The binomial taps.
     #[test]
+    #[serial]
     fn test_taps() {
         let device = cpu_device();
         assert_eq!(
@@ -203,6 +205,7 @@ mod tests {
     /// A constant map stays constant (the taps sum to one, the padding
     /// reflects); the stride halves each side, rounding up.
     #[test]
+    #[serial]
     fn test_forward_keeps_a_constant_and_strides() {
         let device = cpu_device();
         let pool = BlurPool2dConfig::new().init(&device);
@@ -217,6 +220,7 @@ mod tests {
 
     /// An impulse spreads as the outer product of the taps.
     #[test]
+    #[serial]
     fn test_impulse_response() {
         let device = cpu_device();
         let pool = BlurPool2dConfig::new().with_stride(1).init(&device);

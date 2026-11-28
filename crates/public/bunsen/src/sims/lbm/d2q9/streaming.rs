@@ -165,17 +165,13 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::{
-        DeviceMemoryGuard,
-        performance_device,
-    };
+    use crate::support::testing::guarded_performance_device;
 
     #[test]
     #[serial]
     #[rustfmt::skip]
     fn test_stream_interior_windows() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let state: Tensor<4> = Tensor::from_data([
             [

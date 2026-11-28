@@ -141,10 +141,13 @@ impl TdtJoint {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::support::testing::cpu_device;
 
     #[test]
+    #[serial]
     fn test_meta() {
         let config = TdtJointConfig::new(6, 11, 5);
         let module: TdtJoint = config.init(&cpu_device());

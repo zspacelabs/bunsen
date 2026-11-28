@@ -309,6 +309,7 @@ impl VoxtralTextModel {
 #[cfg(test)]
 mod tests {
     use burn::prelude::Int;
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -325,6 +326,7 @@ mod tests {
     /// answer the meta alike; a cached decode's hidden states are the
     /// uncached forward's, past the window too.
     #[test]
+    #[serial]
     fn test_meta_and_cache() {
         let config = VoxtralTextConfig::new(40, 12, 2, 3, 1, 6, 20)
             .with_rms_eps(1e-6)

@@ -12,6 +12,7 @@
 use core::ops::Range;
 
 use burn::prelude::*;
+use serial_test::serial;
 
 use super::interop::transformers::{
     load_qwen3_tensors,
@@ -35,6 +36,7 @@ use crate::{
     support::testing::{
         ToyFixture,
         assert_io_close,
+        guarded_performance_device,
         performance_device,
         testdata,
     },
@@ -120,7 +122,9 @@ impl DecoderToy for Toy {
 /// An uncached pass is `transformers`' forward: the first layer, the
 /// normalized hidden states, and the head's logits, tied or its own.
 #[test]
+#[serial]
 fn test_toy_forward() {
+    let (_device, _memory) = guarded_performance_device();
     for name in TOYS {
         check_forward(&Toy::load(name));
     }
@@ -143,7 +147,9 @@ fn check_forward(toy: &Toy) {
 /// A prefill and then one step per token, through a cache of every storage
 /// that starts too small and grows, is `transformers`' uncached forward.
 #[test]
+#[serial]
 fn test_toy_cached_decode() {
+    let (_device, _memory) = guarded_performance_device();
     for name in TOYS {
         let toy = Toy::load(name);
         check_decoder_toy(&toy, toy.io("logits"), toy.io("logits"), 3);
@@ -155,6 +161,7 @@ fn test_toy_cached_decode() {
 /// refuses, so a missed cast fails here; the logits leave it in f32, and
 /// land near the f32 toy's.
 #[test]
+#[serial]
 fn test_toy_mixed_dtype() {
     use burn::{
         module::Module,

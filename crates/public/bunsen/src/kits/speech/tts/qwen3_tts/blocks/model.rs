@@ -113,6 +113,8 @@ impl Qwen3TtsModelMeta for Qwen3TtsModel {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         kits::{
@@ -126,6 +128,7 @@ mod tests {
     /// control rows are the codec table's 11 rows past the predictor's 7
     /// codes.
     #[test]
+    #[serial]
     fn test_model_meta() {
         let config = Qwen3TtsModelConfig::new(
             Qwen3TtsTalkerConfig::new(

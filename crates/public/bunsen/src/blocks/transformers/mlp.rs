@@ -176,11 +176,10 @@ mod tests {
         blocks::activation::BunsenActivationConfig,
         contracts::assert_shape_contract,
         support::testing::{
-            DeviceMemoryGuard,
             ROUNDING,
             assert_tensors_close,
             expect_variant,
-            performance_device,
+            guarded_performance_device,
             seeded_tensor,
         },
     };
@@ -188,6 +187,7 @@ mod tests {
     /// A mixture of experts is a feed-forward like the others: built from
     /// its variant, as wide as its router, and its forward the layer's own.
     #[test]
+    #[serial]
     fn test_moe_variant() {
         use crate::blocks::transformers::moe::{
             experts::ExpertStackConfig,
@@ -228,6 +228,7 @@ mod tests {
     /// A transformer's plain feed-forward is as wide out as in: one that
     /// resizes is refused.
     #[test]
+    #[serial]
     fn test_mlp_variant() {
         let device = crate::support::testing::cpu_device();
         let config: TransformerFeedForwardConfig = BunsenMlpConfig::expansion(4, 4).into();
@@ -249,8 +250,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_mlp() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         for activation in [BunsenActivationConfig::Relu, BunsenActivationConfig::Gelu] {
             for ef in [4, 3] {

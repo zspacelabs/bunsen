@@ -8,6 +8,7 @@
 use core::ops::Range;
 
 use burn::prelude::*;
+use serial_test::serial;
 
 use super::{
     Qwen3AsrConstruct,
@@ -40,6 +41,7 @@ use crate::{
     support::testing::{
         ToyFixture,
         assert_io_close,
+        guarded_performance_device,
         performance_device,
         tensor_to_vec_as,
         testdata,
@@ -136,7 +138,9 @@ impl DecoderToy for PromptToy<'_> {
 }
 
 #[test]
+#[serial]
 fn test_toy_audio_tower() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     let tower = &toy.model.audio_tower;
     let stem = tower.stem(toy.features(), FEATURE_LEN);
@@ -164,7 +168,9 @@ fn test_toy_audio_tower() {
 }
 
 #[test]
+#[serial]
 fn test_toy_text_model() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     let audio = toy.model.encode_audio(toy.features(), FEATURE_LEN);
     let embeds = toy.model.prompt_embeds(&toy.ids(), audio).unwrap();
@@ -181,7 +187,9 @@ fn test_toy_text_model() {
 
 /// A prompt with the wrong number of placeholders is refused.
 #[test]
+#[serial]
 fn test_prompt_must_match_audio() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     let audio = toy.model.encode_audio(toy.features(), FEATURE_LEN);
     ErrorMatcher::illegal().assert_err(&toy.model.prompt_embeds(&[1, AUDIO_TOKEN, 2], audio));
@@ -191,7 +199,9 @@ fn test_prompt_must_match_audio() {
 /// storage that starts too small and grows, is `transformers`' uncached
 /// forward over the prompt.
 #[test]
+#[serial]
 fn test_toy_text_cached_decode() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     let audio = toy.model.encode_audio(toy.features(), FEATURE_LEN);
     let embeds = toy.model.prompt_embeds(&toy.ids(), audio).unwrap();
@@ -202,7 +212,9 @@ fn test_toy_text_cached_decode() {
 /// The cached decode chooses, at every step, the argmax an uncached forward
 /// over the same tokens chooses.
 #[test]
+#[serial]
 fn test_toy_cached_decode_matches_uncached() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     let audio = toy.model.encode_audio(toy.features(), FEATURE_LEN);
     let mut embeds = toy.model.prompt_embeds(&toy.ids(), audio).unwrap();
@@ -236,7 +248,9 @@ fn toy_vocab() -> crate::kits::support::tokens::ByteLevelVocabulary {
 /// The construct runs the toy end to end, from samples to a parsed transcript;
 /// its reply parses as the prompt parses it.
 #[test]
+#[serial]
 fn test_toy_construct() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     let device = toy.device.clone();
     let construct = Qwen3AsrConstruct {
@@ -268,7 +282,9 @@ fn test_toy_construct() {
 /// it: an uncached pass over the prompt and the reply predicts the reply, and
 /// each row is part of a distribution.
 #[test]
+#[serial]
 fn test_toy_audio_attention() {
+    let (_device, _memory) = guarded_performance_device();
     use super::blocks::{
         Qwen3AsrAudioEncoderMeta,
         Qwen3AsrMeta,
@@ -354,6 +370,7 @@ fn test_toy_audio_attention() {
 /// op, which burn-flex refuses, so a missed cast fails here; the logits
 /// land near the f32 toy's.
 #[test]
+#[serial]
 fn test_toy_mixed_dtype() {
     use burn::{
         module::Module,

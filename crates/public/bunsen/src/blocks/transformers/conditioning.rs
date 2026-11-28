@@ -194,6 +194,7 @@ mod tests {
             Tolerance,
         },
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
@@ -205,6 +206,7 @@ mod tests {
     /// A config non-default in every field, and the block built from it,
     /// answer the meta alike.
     #[test]
+    #[serial]
     fn test_meta() {
         let config = AdaptiveScaleConfig::new(12, 4)
             .with_act(BunsenActivationConfig::Relu)
@@ -222,6 +224,7 @@ mod tests {
     /// The scale is `1 + mlp(cond)`, its MLP GELU by default, broadcast over
     /// the sequence; with `linear2` zeroed it is the identity.
     #[test]
+    #[serial]
     fn test_scale() {
         let device = cpu_device();
         let mut block: AdaptiveScale = AdaptiveScaleConfig::new(6, 3).init(&device);

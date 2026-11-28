@@ -1,11 +1,6 @@
 //! bunsen's prompt and float32 logits against `qwen_tts`' float32, over
 //! every request's take, dictated upstream's greedy codes.
 
-use bunsen::support::testing::{
-    DeviceMemoryGuard,
-    performance_device,
-};
-
 use super::*;
 use crate::fixtures::{
     REFERENCE,
@@ -30,6 +25,9 @@ pub const SUMS_REL: f64 = 5e-5;
 pub const PROMPT_ABS: f32 = 1e-5;
 
 mod qwen3_tts_12hz_0_6b_customvoice {
+    use bunsen::support::testing::guarded_performance_device;
+    use serial_test::serial;
+
     use super::*;
 
     /// Every request: the prompt's rows and trailing text as upstream's;
@@ -37,10 +35,9 @@ mod qwen3_tts_12hz_0_6b_customvoice {
     /// differing but at a near tie, every top-8 logit within
     /// [`LOGIT_ABS`], the rows' sums within [`SUMS_REL`].
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn logits() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let construct = load_construct(&device);
         let reference = FixtureFile::load(REFERENCE);
         for name in REQUESTS {

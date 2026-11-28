@@ -154,6 +154,7 @@ impl LrScheduler for SelectedLr {
 #[cfg(test)]
 mod tests {
     use burn::optim::lr_scheduler::linear::LinearLrSchedulerConfig;
+    use serial_test::serial;
 
     use super::*;
 
@@ -178,6 +179,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_selected_lr_scales_the_base_schedule() {
         // 1.0 → 0.0 over 4 steps: 1.0, 0.75, 0.5, ...
         let base = LinearLrSchedulerConfig::new(1.0, 0.0, 4).init().unwrap();
@@ -190,6 +192,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_selected_lr_records_the_base_schedule() {
         let base = LinearLrSchedulerConfig::new(1.0, 0.0, 4).init().unwrap();
         let mut first = SelectedLr::new(base.clone(), Arc::new(|lr: LearningRate| lr * 2.0));

@@ -224,6 +224,7 @@ mod tests {
         Tensor,
         prelude::Int,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -258,6 +259,7 @@ mod tests {
     /// answer the meta alike; a cached decode's hidden states are the
     /// uncached forward's.
     #[test]
+    #[serial]
     fn test_meta_and_cache() {
         let config = Qwen3ContractConfig::new(40, 12, 2, 3, 1, 6, 20)
             .with_rms_eps(1e-5)
@@ -334,6 +336,7 @@ mod tests {
     /// An untied head is a linear map of its own, which the logits are:
     /// not the embedding's.
     #[test]
+    #[serial]
     fn test_untied_head() {
         let device = cpu_device();
         let model: LmDecoderModel = Qwen3ContractConfig::new(40, 12, 1, 3, 1, 6, 20)
@@ -363,6 +366,7 @@ mod tests {
     /// over three copies of the prompt finishes each of its candidates
     /// within the budget.
     #[test]
+    #[serial]
     fn test_decode_cached() {
         let device = cpu_device();
         let model: LmDecoderModel = Qwen3ContractConfig::new(40, 12, 2, 3, 1, 6, 20).init(&device);

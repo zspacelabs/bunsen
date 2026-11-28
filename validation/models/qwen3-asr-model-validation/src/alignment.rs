@@ -254,6 +254,9 @@ fn report_and_gate(
 }
 
 mod measure_attention_alignment {
+    use bunsen::support::testing::guarded_performance_device;
+    use serial_test::serial;
+
     use super::*;
 
     /// Scores every head of the base model, and holds
@@ -265,10 +268,9 @@ mod measure_attention_alignment {
     /// 0.16 s, a steady 0.12 s after Parakeet. Phonon-1: 0.20 s, 96 of 113;
     /// -micro 0.20 s, 99 of 112; -big 0.20 s, 93 of 115.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn qwen3_asr_0_6b() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let construct = load_construct("qwen/qwen3-asr-0.6b", &device);
         let samples = speech_clip(CLIP);
         let reference = word_times();
@@ -332,22 +334,24 @@ fn check_aligns_on_the_base_heads(name: &str) {
 }
 
 mod aligns_on_the_base_heads {
+    use serial_test::serial;
+
     use super::*;
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn phonon_1() {
         check_aligns_on_the_base_heads("fermion/phonon-1");
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn phonon_1_micro() {
         check_aligns_on_the_base_heads("fermion/phonon-1-micro");
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn phonon_1_big() {
         check_aligns_on_the_base_heads("fermion/phonon-1-big");
     }

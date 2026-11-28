@@ -345,6 +345,7 @@ impl PerceptiveAudioConverter {
 #[cfg(test)]
 mod tests {
     use burn::tensor::Tolerance;
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -355,11 +356,10 @@ mod tests {
         },
         ops::signal::perceptive_audio::PerceptiveAudioConverterConfig,
         support::testing::{
-            DeviceMemoryGuard,
             assert_close_to_vec,
             assert_tensor_close_to_vec,
             assert_tensors_close,
-            performance_device,
+            guarded_performance_device,
             tensor_to_vec_as,
         },
     };
@@ -394,10 +394,9 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_context_meta_and_lifecycle() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let opts = PerceptiveAudioConverterConfig::default();
         let conv: PerceptiveAudioConverter = opts.try_init(&device).ok_or_panic();
 
@@ -422,10 +421,9 @@ mod tests {
     /// [`transform_stream`](PerceptiveAudioConverter::transform_stream)'s `# Frame
     /// count`, asserted against the real thing.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_frame_accounting_over_a_30s_window() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let opts = PerceptiveAudioConverterConfig::default();
         let conv: PerceptiveAudioConverter = opts.try_init(&device).ok_or_panic();
 
@@ -453,10 +451,9 @@ mod tests {
     /// In steady state each chunk yields exactly `samples / hop` frames and
     /// the carry length does not drift.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_running_frame_count_is_invariant() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let conv: PerceptiveAudioConverter = PerceptiveAudioConverterConfig::default()
             .try_init(&device)
             .ok_or_panic();
@@ -490,10 +487,9 @@ mod tests {
     /// **The milestone.** Splitting a signal into chunks must give bit-equal
     /// output to running it whole.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_chunked_transform_is_a_homomorphism() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let conv: PerceptiveAudioConverter = PerceptiveAudioConverterConfig::default()
             .try_init(&device)
             .ok_or_panic();
@@ -546,10 +542,9 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_batch_rows_are_independent() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let conv: PerceptiveAudioConverter = PerceptiveAudioConverterConfig::default()
             .try_init(&device)
             .ok_or_panic();
@@ -585,10 +580,9 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_transform_rejects_bad_input() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let conv: PerceptiveAudioConverter = PerceptiveAudioConverterConfig::default()
             .try_init(&device)
             .ok_or_panic();
@@ -617,10 +611,9 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_finish_respects_end_padding() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         // No end padding: nothing to flush.
         let unpadded: PerceptiveAudioConverter = PerceptiveAudioConverterConfig::default()
@@ -657,10 +650,9 @@ mod tests {
     /// The stream's one stateful stage, then the stateless stages, is the
     /// stream's transform.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_extend_then_forward_is_the_transform() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let conv: PerceptiveAudioConverter = PerceptiveAudioConverterConfig::default()
             .try_init(&device)
             .ok_or_panic();
@@ -681,10 +673,9 @@ mod tests {
     /// tail of the extended signal, and the extension must start with the
     /// mirrored prefix.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_extend_stage_carry_contents() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let conv: PerceptiveAudioConverter = PerceptiveAudioConverterConfig::default()
             .try_init(&device)
             .ok_or_panic();

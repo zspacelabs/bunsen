@@ -3,6 +3,7 @@ use alloc::collections::BTreeMap;
 use std::path::PathBuf;
 
 use serde::Deserialize;
+use serial_test::serial;
 
 use super::*;
 use crate::{
@@ -254,6 +255,7 @@ fn test_with_weights() {
 /// the config, filling every parameter; only the batch-norm counters are
 /// left over.
 #[test]
+#[serial]
 fn test_conformer_loads() {
     let config: ToyConfig = toy().config().unwrap();
     let conformer = config.encoder.conformer_encoder_config().unwrap();
@@ -285,7 +287,7 @@ fn test_conformer_loads() {
 /// frequencies-outer, the projection's weight permuted by the map, and it
 /// encodes exactly as the one that flattens as `NeMo` does.
 #[test]
-#[serial_test::serial]
+#[serial]
 fn test_conformer_loads_in_either_flatten_order() {
     use burn::tensor::{
         Distribution,
@@ -332,6 +334,7 @@ fn test_conformer_loads_in_either_flatten_order() {
 /// The transformer's entries load into the stack built from the config,
 /// filling every parameter.
 #[test]
+#[serial]
 fn test_transformer_loads() {
     let config: ToyConfig = toy().config().unwrap();
     let mut stack: crate::blocks::transformers::decoders::stack::DecoderStack = config

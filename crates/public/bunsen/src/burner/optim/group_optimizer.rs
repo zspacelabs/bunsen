@@ -652,6 +652,7 @@ mod tests {
             },
         },
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -728,6 +729,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_float_param_paths_match_the_module_optimizer() {
         let net = net();
         let mut visitor = FloatParamPaths::default();
@@ -743,6 +745,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_try_new_rejects_duplicate_param_ids() {
         let net = net();
         let [w0, b0, w1, b1] = ids(&net);
@@ -773,6 +776,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_try_new_rejects_unassigned_params() {
         let net = net();
         let [w0, _, w1, _] = ids(&net);
@@ -801,6 +805,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     #[should_panic(expected = "in no optimizer group")]
     fn test_new_panics_on_unassigned_params() {
         let net = net();
@@ -808,6 +813,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_freeze_accepts_and_freezes_unassigned_params() {
         let net = net();
         let [w0, _, w1, _] = ids(&net);
@@ -830,6 +836,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_try_new_ignores_ids_outside_the_module() {
         let net = net();
         let other = self::net();
@@ -844,6 +851,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_groups_are_keyed_by_path() {
         let net = net();
         let plan = GroupOptimizerPlan::new(&net, sgd_adamw(&net));
@@ -876,6 +884,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_step_updates_every_group_with_mixed_optimizer_types() {
         let net = net();
         let [w0, b0, w1, b1] = ids(&net);
@@ -906,6 +915,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_frozen_group_is_not_stepped() {
         let net = net();
         let [w0, b0, w1, b1] = ids(&net);
@@ -928,6 +938,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_step_panics_on_params_outside_the_plan() {
         let net = net();
         let plan = GroupOptimizerPlan::new(&net, sgd_adamw(&net));
@@ -955,6 +966,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_lr_scheduler_selects_each_groups_lr() {
         let net = net();
         let [w0, b0, w1, b1] = ids(&net);
@@ -982,6 +994,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_step_uses_each_groups_lr() {
         // SGD moves a parameter by exactly `lr * grad`, so two copies of one
         // model, stepped at rates 0.1 and 0.05, show the group's rate.
@@ -1019,6 +1032,7 @@ mod tests {
     /// it, loads both records, and steps exactly as the first run would
     /// have.
     #[test]
+    #[serial]
     fn test_optimizer_record_resumes_on_a_fresh_model() {
         let new_plan = |net: &Net| GroupOptimizerPlan::new(net, sgd_adamw(net));
 
@@ -1054,6 +1068,7 @@ mod tests {
     /// Without the record, `AdamW` restarts its moments, and the step
     /// differs: the round trip above carries the per-group state.
     #[test]
+    #[serial]
     fn test_fresh_optimizer_state_differs_from_resumed() {
         let mut net = net();
         let mut optim = GroupOptimizerPlan::new(&net, sgd_adamw(&net)).optimizer();
@@ -1109,6 +1124,7 @@ mod tests {
     /// A `Learner` takes the plan's optimizer and scheduler, and resumes
     /// them from a checkpoint saved by an earlier run, over a fresh model.
     #[test]
+    #[serial]
     fn test_learner_resumes_from_a_checkpoint() {
         let device = device();
         let new_net = || LearnerNet {

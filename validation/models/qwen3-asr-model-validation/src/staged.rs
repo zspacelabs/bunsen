@@ -5,24 +5,22 @@ use bunsen::{
     blocks::transformers::models::language_decoder::LmKvForwardHidden,
     burner::module::ModuleInit,
     ops::transformers::attention::KVCacheModel,
-    support::testing::{
-        DeviceMemoryGuard,
-        performance_device,
-    },
 };
 
 use super::*;
 
 /// The base model, held to its export.
 mod qwen3_asr_0_6b {
+    use bunsen::support::testing::guarded_performance_device;
+    use serial_test::serial;
+
     use super::*;
     /// The audio tower and projector compute what the export's encoder
     /// computes, across two attention windows.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn audio_matches_onnxruntime() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let fixture = onnx_reference().encoder;
         let construct = load_construct("qwen/qwen3-asr-0.6b", &device);
 
@@ -40,10 +38,9 @@ mod qwen3_asr_0_6b {
     /// The text model embeds as the export does, and computes its logits over a
     /// causal prefill and then one cached step.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn text_matches_onnxruntime() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let fixture = onnx_reference();
         let construct = load_construct("qwen/qwen3-asr-0.6b", &device);
         let lm = &construct.model.language_model;

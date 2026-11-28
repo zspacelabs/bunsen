@@ -467,6 +467,7 @@ pub(crate) fn match_events_at(
 #[cfg(test)]
 mod tests {
     use burn::tensor::Device;
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -483,18 +484,19 @@ mod tests {
         },
         support::testing::{
             cpu_device,
+            guarded_performance_device,
             performance_device,
         },
     };
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     #[should_panic = "audit mismatch at event 0 (\"iota\")"]
     fn test_missmatch() {
         let mut recorder = AuditProbeVecRecorder::default();
         let probe = &mut AuditProbe::new(vec![&mut recorder]);
         {
-            let device = performance_device();
+            let (device, _memory) = guarded_performance_device();
 
             let iota: Tensor<1> = Tensor::arange(0..10, &device).float();
             probe.assert_eq_as::<f64>("iota", &iota).ok_or_panic();
@@ -537,8 +539,9 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_stream() -> BunsenResult<()> {
+        let (_device, _memory) = guarded_performance_device();
         fn example(
             probe: &mut AuditProbe,
             device: &Device,

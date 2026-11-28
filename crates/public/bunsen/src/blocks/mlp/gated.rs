@@ -188,10 +188,12 @@ impl ResultDType for BunsenGatedMlp {
 #[cfg(test)]
 mod tests {
     use burn::tensor::Distribution;
+    use serial_test::serial;
 
     use super::*;
 
     #[test]
+    #[serial]
     fn test_gated_mlp() {
         use crate::support::testing::cpu_device;
         let config = BunsenGatedMlpConfig::new(6, 10).with_bias(true);
@@ -207,6 +209,7 @@ mod tests {
     /// The gated block applies its configured activation to the gate:
     /// `down(act(gate(x)) * up(x))`, `silu` by default.
     #[test]
+    #[serial]
     fn test_gated_mlp_activation() {
         use crate::support::testing::{
             assert_tensors_close,
@@ -240,6 +243,7 @@ mod tests {
     /// The down projection's bias follows `bias` unless `down_bias` says
     /// otherwise.
     #[test]
+    #[serial]
     fn test_gated_mlp_down_bias() {
         use crate::support::testing::cpu_device;
         let device = cpu_device();
@@ -270,6 +274,7 @@ mod tests {
     /// The forward runs over the last axis of any rank, and the dtypes are its
     /// projections'.
     #[test]
+    #[serial]
     fn test_rank_and_dtypes() {
         use crate::support::testing::cpu_device;
         let mlp: BunsenGatedMlp = BunsenGatedMlpConfig::new(4, 6).init(&cpu_device());

@@ -340,6 +340,8 @@ impl ToStructureConfig for GemmaContractConfig {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         blocks::transformers::models::language_decoder::LmDecoderModel,
@@ -368,6 +370,7 @@ mod tests {
     /// the score scale, the norms; the model answers the meta as the config
     /// does.
     #[test]
+    #[serial]
     fn test_config_and_meta() {
         let config = config();
         let stack = config.try_stack().unwrap();

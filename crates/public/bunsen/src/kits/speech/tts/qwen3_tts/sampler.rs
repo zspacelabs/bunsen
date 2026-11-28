@@ -153,12 +153,15 @@ impl Qwen3TtsSampler {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::support::testing::cpu_device;
 
     /// The argmax, after the suppressed ids, the penalty and the blocked
     /// ones.
     #[test]
+    #[serial]
     fn test_argmax_order() {
         let device = cpu_device();
         let sampler = Qwen3TtsSamplerConfig::new()

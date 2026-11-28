@@ -312,12 +312,15 @@ impl CanonicalKeys for Qwen3Asr {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::support::testing::cpu_device;
 
     /// A config non-default in every field, and the model built from it,
     /// answer the meta alike.
     #[test]
+    #[serial]
     fn test_meta() {
         let config = Qwen3AsrConfig::new(
             Qwen3AsrAudioEncoderConfig::new(16, 32, 4, 64, 1, 8),

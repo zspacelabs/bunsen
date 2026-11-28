@@ -73,6 +73,7 @@ mod tests {
             Tolerance,
         },
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
@@ -83,6 +84,7 @@ mod tests {
     /// A conv whose filters are already standardized convolves as itself;
     /// scaling and shifting a filter leaves the standardized conv unchanged.
     #[test]
+    #[serial]
     fn test_weight_standardization() {
         let device = cpu_device();
         let conv = Conv2dConfig::new([2, 3], [3, 3])

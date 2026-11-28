@@ -11,6 +11,7 @@
 //! output, the pooled features and the logits are checked against timm's.
 
 use burn::prelude::*;
+use serial_test::serial;
 
 use super::{
     Res2NetContractConfig,
@@ -32,7 +33,7 @@ use crate::{
     },
     support::testing::{
         ToyFixture,
-        cpu_device,
+        guarded_performance_device,
         testdata,
     },
 };
@@ -64,7 +65,7 @@ fn check_toy(
     name: &str,
     policy: Res2NetContractConfig,
 ) {
-    let device = cpu_device();
+    let (device, _memory) = guarded_performance_device();
     let path = testdata!("res2net").join(format!("{name}.safetensors"));
     let mut fixture = ToyFixture::load(path, &device);
     let mut model: ConvNetModel = policy.init(&device);
@@ -89,12 +90,14 @@ fn check_toy(
 
 /// `res2net50_26w_4s`'s knobs.
 #[test]
+#[serial]
 fn test_res2net_toy_is_timms() {
     check_toy("toy_res2net", toy_policy([2, 2, 1, 1], 26, 1, 4));
 }
 
 /// `Res2NeXt`'s grouped branches, three chunks.
 #[test]
+#[serial]
 fn test_res2next_toy_is_timms() {
     check_toy("toy_res2next", toy_policy([2, 1, 1, 1], 8, 2, 3));
 }
@@ -102,6 +105,7 @@ fn test_res2next_toy_is_timms() {
 /// `res2net50d`'s deep stem and average-pool shortcuts, two chunks, on odd
 /// sizes.
 #[test]
+#[serial]
 fn test_res2net_d_toy_is_timms() {
     let mut policy = toy_policy([1, 2, 1, 1], 48, 1, 2);
     policy.resnet = policy
@@ -114,6 +118,7 @@ fn test_res2net_d_toy_is_timms() {
 
 /// Eight chunks.
 #[test]
+#[serial]
 fn test_res2net_8s_toy_is_timms() {
     check_toy("toy_res2net_8s", toy_policy([2, 1, 1, 1], 14, 1, 8));
 }

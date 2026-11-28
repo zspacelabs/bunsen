@@ -145,6 +145,7 @@ impl SqueezeExcite {
 #[cfg(test)]
 mod tests {
     use burn::tensor::Tolerance;
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
@@ -163,6 +164,7 @@ mod tests {
     /// The gate is the sigmoid of the convs over the spatial means: with zero
     /// weights and biases it is one half everywhere.
     #[test]
+    #[serial]
     fn test_forward_gates_by_the_means() {
         let device = cpu_device();
         let mut se: SqueezeExcite = SqueezeExciteConfig::timm(16, 1.0 / 16.0).init(&device);

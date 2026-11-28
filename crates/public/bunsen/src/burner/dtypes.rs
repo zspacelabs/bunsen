@@ -52,11 +52,12 @@ pub fn float_dtype_usages(device: &Device) -> Vec<(FloatDType, DTypeUsageSet)> {
 #[cfg(test)]
 mod tests {
     use burn::tensor::Tensor;
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
         cpu_device,
-        performance_device,
+        guarded_performance_device,
     };
 
     /// What one op on an f32 and a bf16 operand gave: the result's dtype and
@@ -180,8 +181,9 @@ mod tests {
     /// or f16 on wgpu, which has no bf16. Without an accelerator feature,
     /// there is nothing to check.
     #[test]
+    #[serial]
     fn test_accelerators_run_mixed_dtypes_wrong() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         if is_flex(&device) {
             return;
         }

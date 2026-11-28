@@ -1016,6 +1016,7 @@ mod tests {
         Distribution,
         Tolerance,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -1024,8 +1025,7 @@ mod tests {
             predicate,
         },
         support::testing::{
-            DeviceMemoryGuard,
-            performance_device,
+            guarded_performance_device,
             seeded_tensor,
         },
     };
@@ -1184,10 +1184,9 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_config_meta_matches_module() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         for (cfg, n_freq, chunk_size) in [
             (
@@ -1235,10 +1234,9 @@ mod tests {
     /// Each policy builds the same `SileroVad` through its structure as
     /// through the blanket `init`.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_policy_pathways_agree() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         // The signal policy, at a non-standard rate and widths.
         let signal = SileroVadSignalConfig::new(4000, 33)
@@ -1268,10 +1266,9 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_forward_shapes_and_range() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         for cfg in [
             SileroVadSignalConfig::standard_16khz().to_structure(),
@@ -1302,10 +1299,9 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_forward_sequence_shapes() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let batch = 8;
         let steps = 5;
@@ -1377,15 +1373,17 @@ mod tests {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_sequence_matches_stepwise_no_ad() {
-        check_sequence_matches_stepwise(&performance_device());
+        let (device, _memory) = guarded_performance_device();
+        check_sequence_matches_stepwise(&device);
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_sequence_matches_stepwise_autodiff() {
-        check_sequence_matches_stepwise(&performance_device().autodiff());
+        let (device, _memory) = guarded_performance_device();
+        check_sequence_matches_stepwise(&device.autodiff());
     }
 
     /// A context of width 0, built by hand: `init_context` refuses one.
@@ -1404,10 +1402,10 @@ mod tests {
     /// slice, `-(0)..`, is the whole input: each chunk after the first would
     /// get the entire previous chunk as context.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     #[should_panic(expected = "context_size above 0")]
     fn test_init_context_refuses_zero_width() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let model: SileroVad = SileroVadSignalConfig::standard_16khz()
             .to_structure()
             .init(&device);
@@ -1417,10 +1415,10 @@ mod tests {
     /// `context_forward` refuses a zero-width context built by hand, rather
     /// than prefixing the next chunk with the whole of this one.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     #[should_panic(expected = "context_size above 0")]
     fn test_context_forward_refuses_a_zero_width_context() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let model: SileroVad = SileroVadSignalConfig::standard_16khz()
             .to_structure()
             .init(&device);
@@ -1431,10 +1429,10 @@ mod tests {
     /// `context_forward_sequence` refuses a zero-width context built by
     /// hand, with a message that says why.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     #[should_panic(expected = "context_size above 0")]
     fn test_context_forward_sequence_refuses_a_zero_width_context() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let model: SileroVad = SileroVadSignalConfig::standard_16khz()
             .to_structure()
             .init(&device);

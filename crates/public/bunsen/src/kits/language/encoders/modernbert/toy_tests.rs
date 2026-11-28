@@ -11,6 +11,7 @@
 //! splits and the loader are under test too.
 
 use burn::prelude::*;
+use serial_test::serial;
 
 use super::{
     ModernBertModel,
@@ -24,7 +25,7 @@ use crate::{
     support::testing::{
         ToyFixture,
         assert_io_close,
-        performance_device,
+        guarded_performance_device,
         testdata,
     },
 };
@@ -75,8 +76,10 @@ impl Toy {
 /// global and without an attention norm; then a local one) and the final
 /// hidden states, at every item's valid positions.
 #[test]
+#[serial]
 fn test_toy_forward() {
-    let toy = Toy::load(&performance_device());
+    let (gpu, _memory) = guarded_performance_device();
+    let toy = Toy::load(&gpu);
     let model = &toy.model;
     let ids = toy.fixture.ids();
     let [_, seq] = ids.dims();
@@ -116,8 +119,10 @@ fn test_toy_forward() {
 /// An item alone, unpadded, encodes as it does in the padded batch: the
 /// padding reaches no valid position.
 #[test]
+#[serial]
 fn test_toy_padding_is_invisible() {
-    let toy = Toy::load(&performance_device());
+    let (device, _memory) = guarded_performance_device();
+    let toy = Toy::load(&device);
     let ids = toy.fixture.ids();
     let n = toy.lengths[1];
     let batched = toy.valid(1, toy.model.forward(ids.clone(), Some(&toy.lengths)));

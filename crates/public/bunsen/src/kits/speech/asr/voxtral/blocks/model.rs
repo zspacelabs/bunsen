@@ -279,6 +279,8 @@ impl CanonicalKeys for VoxtralRealtime {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::support::testing::cpu_device;
 
@@ -293,6 +295,7 @@ mod tests {
     /// A config non-default in every field, and the model built from it,
     /// answer the meta alike, and run end to end.
     #[test]
+    #[serial]
     fn test_meta_and_shapes() {
         let device = cpu_device();
         let config = toy();

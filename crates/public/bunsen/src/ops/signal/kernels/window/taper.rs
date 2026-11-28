@@ -143,6 +143,7 @@ mod tests {
     use alloc::vec::Vec;
 
     use burn::tensor::Tolerance;
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -151,7 +152,7 @@ mod tests {
             assert_close_to_vec,
             assert_scalar_close,
             assert_tensor_close_to_vec,
-            performance_device,
+            guarded_performance_device,
         },
     };
 
@@ -215,8 +216,9 @@ mod tests {
     /// A device's taper is the host's, element-wise, inside and outside
     /// `[-1, 1]`.
     #[test]
+    #[serial]
     fn test_tensor_taper_is_the_host_taper() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let xs: Vec<f64> = (-130..=130).map(|i| i as f64 / 100.0).collect();
         for window in windows() {
             let x = Tensor::<1>::from_data(xs.as_slice(), &device);

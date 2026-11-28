@@ -9,6 +9,7 @@
 //! [`load_laya_tensors`].
 
 use burn::prelude::*;
+use serial_test::serial;
 
 use super::{
     LayaConfig,
@@ -36,7 +37,7 @@ use crate::{
         assert_io_close,
         assert_scalar_close,
         cpu_device,
-        performance_device,
+        guarded_performance_device,
         testdata,
     },
 };
@@ -85,8 +86,10 @@ impl Toy {
 /// The head's states at each prompt's tokens, each question's option
 /// logits (`-1e4` past its options), and the act logits are upstream's.
 #[test]
+#[serial]
 fn test_toy_forward() {
-    let toy = Toy::load(&performance_device());
+    let (device, _memory) = guarded_performance_device();
+    let toy = Toy::load(&device);
     let ids = toy.fixture.ids();
     let kinds: Tensor<1, Int> = toy.int("kinds");
     let markers: Tensor<2, Int> = toy.int("markers");
@@ -169,8 +172,9 @@ impl Tokenizer for Bytes {
 /// answered as when asked alone; each answer is a distribution over its
 /// options, keyed as its kind keys them.
 #[test]
+#[serial]
 fn test_decide_batches_alike() {
-    let device = performance_device();
+    let (device, _memory) = guarded_performance_device();
     let toy = Toy::load(&device);
     let specials = LayaSpecials::from_tokenizer_config(
         r#"{"cls_token": "[CLS]", "sep_token": "[SEP]", "mask_token": "[MASK]",
@@ -228,6 +232,7 @@ fn test_decide_batches_alike() {
 /// A config non-default in every head field and the model built from it
 /// answer the meta alike.
 #[test]
+#[serial]
 fn test_meta() {
     let dir = testdata!("laya");
     let encoder = modernbert_config_from_path(&dir.join("laya_toy.encoder.config.json"))

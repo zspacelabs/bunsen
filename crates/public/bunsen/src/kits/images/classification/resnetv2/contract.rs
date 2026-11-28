@@ -300,6 +300,7 @@ impl ToStructureConfig for ResNetV2ContractConfig {
 #[cfg(test)]
 mod tests {
     use burn::nn::BatchNormConfig;
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -328,6 +329,7 @@ mod tests {
     /// zero-padded pool, pre-activation bottlenecks whose identity shortcut
     /// is the raw input, every conv standardized, a final norm.
     #[test]
+    #[serial]
     fn test_bit_lowering() {
         assert_eq!(
             bit50().stage_widths(),

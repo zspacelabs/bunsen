@@ -14,6 +14,7 @@ use burn::{
     tensor::Tolerance,
 };
 use serde::Deserialize;
+use serial_test::serial;
 
 use super::{
     SilenceFill,
@@ -29,6 +30,7 @@ use crate::{
     burner::module::ModuleInit,
     support::testing::{
         ToyFixture,
+        guarded_performance_device,
         matching::TensorMatcher,
         performance_device,
         testdata,
@@ -176,8 +178,9 @@ fn test_toy_config() {
 /// Every stage, at a length the subsampling fills, one it pads, and a padded
 /// batch of two, is `NeMo`'s; the probabilities are zero past each length.
 #[test]
-#[serial_test::serial]
+#[serial]
 fn test_stages_match_nemo() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     let model = &toy.model;
     for (case, lengths) in &toy.cases {
@@ -236,8 +239,9 @@ fn test_stages_match_nemo() {
 /// however the mels are split: the probabilities, the compressions, and the
 /// silent frames the running-mean silence fill took in.
 #[test]
-#[serial_test::serial]
+#[serial]
 fn test_streaming_matches_nemo() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     let model = alloc::sync::Arc::new(toy.model);
     let mels: Tensor<3> = toy.fixture.io("stream.mels");

@@ -255,6 +255,8 @@ impl RelPosSelfAttention {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         errors::testing::ErrorMatcher,
@@ -263,6 +265,7 @@ mod tests {
     };
 
     #[test]
+    #[serial]
     fn test_meta() {
         let config = RelPosSelfAttentionConfig::new(12, 3).with_bias(false);
         let module: RelPosSelfAttention = config.init(&cpu_device());

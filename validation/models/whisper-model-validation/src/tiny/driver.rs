@@ -18,11 +18,9 @@ use bunsen::{
             pretrained::default_whisper_factory,
         },
     },
-    support::testing::{
-        DeviceMemoryGuard,
-        performance_device,
-    },
+    support::testing::guarded_performance_device,
 };
+use serial_test::serial;
 
 use super::*;
 use crate::base::audio::{
@@ -63,10 +61,9 @@ fn tiny_model(device: &Device) -> Whisper {
 /// clip's 30 s windows as the model decodes them one at a time: the same
 /// ids, window for window, through the stream's own features and windowing.
 #[test]
-#[serial_test::serial]
+#[serial]
 fn stream_matches_one_shot() {
-    let device = performance_device();
-    let _memory = DeviceMemoryGuard::new(&device);
+    let (device, _memory) = guarded_performance_device();
     let table = vocab();
     let model = tiny_model(&device);
     let prompt = table

@@ -288,6 +288,7 @@ impl TokenPool {
 #[cfg(test)]
 mod tests {
     use burn::tensor::TensorData;
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -301,6 +302,7 @@ mod tests {
     /// Each pool over `[1, 3, 2]` tokens, one prefix token `(9, 9)` and the
     /// patches `(1, 4)`, `(3, 2)`.
     #[test]
+    #[serial]
     fn test_pools() {
         let device = cpu_device();
         let tokens = Tensor::<3>::from_data(
@@ -331,6 +333,7 @@ mod tests {
     /// The distilled pool is the two leading tokens' mean; a pool reading
     /// more prefix tokens than there are is illegal.
     #[test]
+    #[serial]
     fn test_distilled_pool_and_its_prefix() {
         let device = cpu_device();
         let tokens = Tensor::<3>::from_data(

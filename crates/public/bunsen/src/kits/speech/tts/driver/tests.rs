@@ -3,6 +3,7 @@
 use std::sync::Mutex;
 
 use pretty_assertions::assert_eq;
+use serial_test::serial;
 
 use super::{
     stream::TtsWholeTakeStream,
@@ -270,6 +271,7 @@ fn test_request_reaches_the_engine() {
 /// The text stage normalizes the text, and an injected normalizer replaces
 /// the config's.
 #[test]
+#[serial]
 fn test_text_stage() {
     let driver = driver(
         false,

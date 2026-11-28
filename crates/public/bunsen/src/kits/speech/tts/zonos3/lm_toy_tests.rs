@@ -10,6 +10,7 @@
 //! too.
 
 use burn::prelude::*;
+use serial_test::serial;
 
 use crate::{
     burner::module::ModuleInit,
@@ -29,6 +30,7 @@ use crate::{
     support::testing::{
         ToyFixture,
         assert_io_close_within,
+        guarded_performance_device,
         performance_device,
         testdata,
     },
@@ -123,10 +125,11 @@ impl Toy {
 /// Under a half load, the routers' choice biases, stored in f32, stay f32;
 /// the rest of the model takes the half dtype.
 #[test]
+#[serial]
 fn test_toy_half_load_keeps_choice_biases_f32() {
     use burn::tensor::FloatDType;
 
-    let device = performance_device();
+    let (device, _memory) = guarded_performance_device();
     let Some(half) = [FloatDType::BF16, FloatDType::F16]
         .into_iter()
         .find(|d| device.supports_dtype(burn::tensor::DType::from(*d)))
@@ -150,7 +153,9 @@ fn test_toy_half_load_keeps_choice_biases_f32() {
 }
 
 #[test]
+#[serial]
 fn test_toy_config() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     let c = &toy.config;
     assert_eq!((c.d_model, c.n_layers, c.global_period), (64, 2, 2));
@@ -166,7 +171,9 @@ fn test_toy_config() {
 
 /// The toy's config and model answer the meta alike.
 #[test]
+#[serial]
 fn test_toy_meta() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     let answers = |m: &dyn Zonos3LmMeta| {
         [
@@ -189,7 +196,9 @@ fn test_toy_meta() {
 /// the bank (the normalized embedding, then each sublayer's output), the
 /// final norm and the soft-capped logits.
 #[test]
+#[serial]
 fn test_toy_stages() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     let (logits, trace) = toy.model.forward_traced(toy.ids(), &toy.rows(), None);
     let one = |t: Tensor<3>| t.squeeze_dim::<2>(0);
@@ -223,7 +232,9 @@ fn test_toy_stages() {
 /// A chunked prefill and a decode a row at a time, through a decode cache,
 /// give the reference's logits for the rows they run.
 #[test]
+#[serial]
 fn test_toy_cached() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     let ids = toy.ids();
     let rows = toy.rows();

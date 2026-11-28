@@ -6,10 +6,6 @@ use bunsen::{
     burner::module::ModuleInit,
     kits::speech::asr::voxtral::blocks::VoxtralRealtimeMeta,
     ops::transformers::attention::KVCacheModel,
-    support::testing::{
-        DeviceMemoryGuard,
-        performance_device,
-    },
 };
 
 use super::*;
@@ -18,7 +14,11 @@ use super::*;
 const EXPORT_DELAY: usize = 6;
 
 mod voxtral_mini_4b_realtime_2602 {
-    use bunsen::support::testing::int_tensor_to_vec;
+    use bunsen::support::testing::{
+        guarded_performance_device,
+        int_tensor_to_vec,
+    };
+    use serial_test::serial;
 
     use super::*;
 
@@ -29,10 +29,9 @@ mod voxtral_mini_4b_realtime_2602 {
     /// graphs compute, a prefill then one cached step, choosing the same
     /// tokens.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn matches_onnxruntime() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let fixture = onnx_reference();
         let construct = load_construct(&device);
         let model = &construct.model;

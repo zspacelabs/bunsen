@@ -308,6 +308,8 @@ impl TdtPredictionNetwork {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::support::testing::{
         cpu_device,
@@ -315,6 +317,7 @@ mod tests {
     };
 
     #[test]
+    #[serial]
     fn test_meta() {
         let config = TdtPredictionNetworkConfig::new(11, 6).with_n_layers(3);
         let module: TdtPredictionNetwork = config.init(&cpu_device());

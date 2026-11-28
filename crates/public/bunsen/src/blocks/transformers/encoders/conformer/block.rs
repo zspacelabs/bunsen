@@ -269,10 +269,13 @@ impl CanonicalKeys for ConformerBlock {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::support::testing::cpu_device;
 
     #[test]
+    #[serial]
     fn test_meta() {
         let config = ConformerBlockConfig::new(8, 2, 16, 3)
             .with_bias(false)

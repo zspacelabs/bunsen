@@ -11,6 +11,7 @@
 //! output, the pooled features and the logits are checked against timm's.
 
 use burn::prelude::*;
+use serial_test::serial;
 
 use super::{
     SKNetContractConfig,
@@ -31,7 +32,7 @@ use crate::{
     },
     support::testing::{
         ToyFixture,
-        cpu_device,
+        guarded_performance_device,
         testdata,
     },
 };
@@ -52,7 +53,7 @@ fn check_toy(
     name: &str,
     policy: SKNetContractConfig,
 ) {
-    let device = cpu_device();
+    let (device, _memory) = guarded_performance_device();
     let path = testdata!("sknet").join(format!("{name}.safetensors"));
     let mut fixture = ToyFixture::load(path, &device);
     let mut model: ConvNetModel = policy.init(&device);
@@ -77,12 +78,14 @@ fn check_toy(
 
 /// `skresnet18`'s knobs.
 #[test]
+#[serial]
 fn test_skresnet_toy_is_timms() {
     check_toy("toy_skresnet", skresnet());
 }
 
 /// `skresnet18`'s knobs on odd sizes.
 #[test]
+#[serial]
 fn test_skresnet_odd_toy_is_timms() {
     check_toy("toy_skresnet_odd", skresnet());
 }
@@ -90,6 +93,7 @@ fn test_skresnet_odd_toy_is_timms() {
 /// `skresnext50_32x4d`'s: grouped bottlenecks, every path reading the whole
 /// input.
 #[test]
+#[serial]
 fn test_skresnext_toy_is_timms() {
     check_toy(
         "toy_skresnext",

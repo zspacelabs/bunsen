@@ -131,11 +131,13 @@ fn transcribe_windows(
 
 /// Each row decodes what `transformers` decodes.
 mod transcribes_like_transformers {
+    use serial_test::serial;
+
     use super::*;
 
     /// bunsen on Qwen's base weights decodes what `transformers` decodes.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn qwen3_asr_0_6b() {
         let (reference, truth) =
             transcribe_windows("qwen/qwen3-asr-0.6b", &speech_reference().base);
@@ -148,7 +150,7 @@ mod transcribes_like_transformers {
     /// weights. Its transcript is further from the truth than the base model's:
     /// it repeats a sentence, as `transformers` does on these weights.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn phonon_1() {
         let (reference, truth) = transcribe_windows("fermion/phonon-1", &speech_reference().audio6);
         // Measured on wgpu: 0.0 (ids identical) and 0.1026.
@@ -158,7 +160,7 @@ mod transcribes_like_transformers {
 
     /// bunsen's Phonon-1-Micro decodes what `transformers` decodes.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn phonon_1_micro() {
         let (reference, truth) =
             transcribe_windows("fermion/phonon-1-micro", &speech_reference().micro);
@@ -169,7 +171,7 @@ mod transcribes_like_transformers {
 
     /// bunsen's Phonon-1-Big decodes what `transformers` decodes.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn phonon_1_big() {
         let (reference, truth) =
             transcribe_windows("fermion/phonon-1-big", &speech_reference().parity);
@@ -182,6 +184,9 @@ mod transcribes_like_transformers {
 /// The stream driver held to the model's own one-shot decode: what CI runs,
 /// on the smallest Qwen3-ASR.
 mod driver {
+    use bunsen::support::testing::guarded_performance_device;
+    use serial_test::serial;
+
     use super::*;
 
     /// Phonon-1-Micro's stream driver, fed the clip in 0.1 s pieces under the
@@ -191,7 +196,7 @@ mod driver {
     /// extractor's at a window's edges, which can move a word there, and no
     /// more (a dropped, repeated or misplaced chunk moves far more).
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn phonon_1_micro() {
         use bunsen::kits::speech::asr::{
             driver::{
@@ -209,8 +214,7 @@ mod driver {
         const WINDOW_SECONDS: usize = 30;
         /// Measured on wgpu: 0.0 and 0.0175 (one edge word of 57).
         const EDGE_WER: f64 = 0.02;
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let construct = load_construct("fermion/phonon-1-micro", &device);
         let rate = construct.front_end.sample_rate();
         let engine = Qwen3AsrEngine::new(construct.clone())
@@ -254,6 +258,9 @@ mod driver {
 }
 
 mod stream_driver_transcribes_like_transformers {
+    use bunsen::support::testing::guarded_performance_device;
+    use serial_test::serial;
+
     use super::*;
 
     /// The stream driver, fed the clip in 0.1 s pieces under the offline
@@ -261,7 +268,7 @@ mod stream_driver_transcribes_like_transformers {
     /// windows are the same 30 s, and its features differ from the one-shot
     /// extractor's only at the windows' edges.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn qwen3_asr_0_6b() {
         use bunsen::kits::speech::asr::{
             driver::{
@@ -276,8 +283,7 @@ mod stream_driver_transcribes_like_transformers {
             },
         };
 
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let construct = load_construct("qwen/qwen3-asr-0.6b", &device);
         let rate = construct.front_end.sample_rate();
         // Without the quiet cut, a full window is decoded whole: the fixture's
@@ -402,16 +408,18 @@ fn check_cuts_full_windows_quiet(name: &str) {
 }
 
 mod stream_driver_cuts_full_windows_quiet {
+    use serial_test::serial;
+
     use super::*;
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn qwen3_asr_0_6b() {
         check_cuts_full_windows_quiet("qwen/qwen3-asr-0.6b");
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn phonon_1() {
         check_cuts_full_windows_quiet("fermion/phonon-1");
     }

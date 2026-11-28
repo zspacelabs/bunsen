@@ -389,8 +389,7 @@ mod tests {
     use crate::{
         contracts::assert_shape_contract,
         support::testing::{
-            DeviceMemoryGuard,
-            performance_device,
+            guarded_performance_device,
             seeded_tensor,
         },
     };
@@ -398,8 +397,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_audio_encoder_forward() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let d_model = 128;
         let n_mels = 256;
@@ -440,6 +438,7 @@ mod tests {
     /// The encoder coerces its mel input: an f32 input to an f16 encoder
     /// gives what an f16 input does.
     #[test]
+    #[serial]
     fn test_encoder_coerces_its_input() {
         use burn::{
             module::Module,

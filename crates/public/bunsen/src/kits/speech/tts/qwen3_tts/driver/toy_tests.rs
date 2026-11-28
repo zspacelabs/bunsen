@@ -10,6 +10,8 @@ use std::{
     sync::Arc,
 };
 
+use serial_test::serial;
+
 use super::*;
 use crate::{
     burner::module::ModuleInit,
@@ -58,6 +60,7 @@ use crate::{
     support::testing::{
         ToyFixture,
         expect_variant,
+        guarded_performance_device,
         performance_device,
         testdata,
     },
@@ -227,7 +230,9 @@ fn take<'a>(
 /// default language its dialect), no designed voices on a `CustomVoice`
 /// model, the construct's instruction.
 #[test]
+#[serial]
 fn test_capabilities() {
+    let (_device, _memory) = guarded_performance_device();
     let engine = engine(Qwen3TtsEngineConfig::new());
     let capabilities = engine.capabilities();
     let keys: Vec<&str> = capabilities
@@ -253,7 +258,9 @@ fn test_capabilities() {
 /// speaker's row, the language's row (`auto`: the speaker's dialect, or
 /// none), the config's placement.
 #[test]
+#[serial]
 fn test_prompt_request() {
+    let (_device, _memory) = guarded_performance_device();
     let engine = engine(Qwen3TtsEngineConfig::new());
     let ryan = engine
         .resolve_voice(&TtsVoiceChoice::Stock("Ryan".into()))
@@ -321,7 +328,9 @@ fn test_prompt_request() {
 /// rendered at 24 samples a frame; seeded, it repeats; `max_seconds` bounds
 /// its frames at 12.5 a second.
 #[test]
+#[serial]
 fn test_synthesize() {
+    let (_device, _memory) = guarded_performance_device();
     let driver = qwen3_tts_driver(engine(Qwen3TtsEngineConfig::new())).unwrap();
     let request = TtsRequest::new("hello")
         .with_voice(TtsVoiceChoice::Stock("ryan".into()))
@@ -351,7 +360,9 @@ fn test_synthesize() {
 /// into chunks of 2 frames with 1 of context, the final frames decoded 1,
 /// 2, … or 1 at a time.
 #[test]
+#[serial]
 fn test_stream_is_the_synthesis() {
+    let (_device, _memory) = guarded_performance_device();
     let request = TtsRequest::new("hello")
         .with_voice(TtsVoiceChoice::Stock("ryan".into()))
         .with_language("english")
@@ -379,7 +390,9 @@ fn test_stream_is_the_synthesis() {
 /// described voice on a `CustomVoice` model, no voice without a default, a
 /// language the model does not have, a min-p.
 #[test]
+#[serial]
 fn test_refusals() {
+    let (_device, _memory) = guarded_performance_device();
     let driver = qwen3_tts_driver(engine(Qwen3TtsEngineConfig::new())).unwrap();
     let ryan = || TtsRequest::new("hi").with_voice(TtsVoiceChoice::Stock("ryan".into()));
     let kind = |request: TtsRequest| driver.synthesize(&request).unwrap_err().kind();
@@ -434,7 +447,9 @@ fn test_refusals() {
 /// A model that takes an instruction gets it; a `VoiceDesign` model speaks in
 /// a described voice, its description the user's turn and no speaker row.
 #[test]
+#[serial]
 fn test_instruction_and_design() {
+    let (_device, _memory) = guarded_performance_device();
     let instructed = qwen3_tts_driver(
         Qwen3TtsEngine::new(
             construct(Qwen3TtsModelKind::CustomVoice, true),

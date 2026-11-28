@@ -342,6 +342,7 @@ mod tests {
             Tolerance,
         },
     };
+    use serial_test::serial;
 
     use super::{
         super::causal_mask,
@@ -364,6 +365,7 @@ mod tests {
     /// same-length unit test and still be wrong, which is why this one uses
     /// deliberately mismatched lengths.
     #[test]
+    #[serial]
     fn test_cross_attn_accepts_a_different_cross_length() {
         let device = cpu_device();
         let (batch, d_model, n_heads) = (2, 32, 4);
@@ -397,6 +399,7 @@ mod tests {
     /// The equal-length case still works, so the loosened contract did not
     /// simply stop checking.
     #[test]
+    #[serial]
     fn test_cross_attn_accepts_equal_lengths() {
         let device = cpu_device();
         let (batch, d_model, n_heads, seq_len) = (1, 16, 2, 5);
@@ -419,6 +422,7 @@ mod tests {
 
     /// A `d_model` mismatch is still rejected.
     #[test]
+    #[serial]
     #[should_panic(expected = "Shape Error")]
     fn test_cross_attn_rejects_a_d_model_mismatch() {
         let device = cpu_device();
@@ -451,6 +455,7 @@ mod tests {
     /// wrong scale, a missed `min_float`, or an off-by-one in the causal mask
     /// all break it, and none would show up in a shape check.
     #[test]
+    #[serial]
     fn test_cached_self_attn_matches_uncached() {
         let device = cpu_device();
         let (batch, d_model, n_heads, seq) = (2, 32, 4, 5);
@@ -493,6 +498,7 @@ mod tests {
     /// Feeding several tokens at once must agree with feeding them singly,
     /// which is what a prompt prefill does.
     #[test]
+    #[serial]
     fn test_cached_self_attn_prefill_matches_stepping() {
         let device = cpu_device();
         let (batch, d_model, n_heads, seq) = (1, 32, 4, 6);
@@ -545,6 +551,7 @@ mod tests {
     /// uncached path, and must accept a cross length unrelated to the query
     /// length.
     #[test]
+    #[serial]
     fn test_cached_cross_attn_matches_uncached() {
         let device = cpu_device();
         let (batch, d_model, n_heads) = (2, 32, 4);
@@ -582,6 +589,7 @@ mod tests {
     /// Grouped cross-attention (`group` query rows per encoder row) equals
     /// cross-attention against the encoder rows repeated per member.
     #[test]
+    #[serial]
     fn test_grouped_cross_attn_matches_repeated() {
         let device = cpu_device();
         let (audio, group, d_model, n_heads, seq, cross_len) = (2, 3, 32, 4, 2, 7);

@@ -375,6 +375,7 @@ mod tests {
             Tolerance,
         },
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -403,6 +404,7 @@ mod tests {
     /// the best logit; added, it promotes a poor one. The weights are the
     /// softmax of the chosen raw logits.
     #[test]
+    #[serial]
     fn test_choice_bias() {
         let device = cpu_device();
         let x = Tensor::<2>::from_data([[3.0f32, 2.0, 1.0, 0.0]], &device);
@@ -440,6 +442,7 @@ mod tests {
     /// chosen experts; `scale` multiplies them; an input norm is applied
     /// before the gate.
     #[test]
+    #[serial]
     fn test_weights_and_norm() {
         let device = cpu_device();
         let x = Tensor::<2>::from_data([[3.0f32, 2.0, 1.0, 0.0]], &device);
@@ -473,6 +476,7 @@ mod tests {
 
     /// The variants designed for other families are refused, not run.
     #[test]
+    #[serial]
     fn test_refusals() {
         let device = cpu_device();
         let base = TopKRouterConfig::new(4, 4, 2);
@@ -498,6 +502,7 @@ mod tests {
     /// A half router's logits and weights are widened to f32; an f64
     /// router's stay f64.
     #[test]
+    #[serial]
     fn test_router_widens() {
         use crate::burner::module::DTypeMapper;
 

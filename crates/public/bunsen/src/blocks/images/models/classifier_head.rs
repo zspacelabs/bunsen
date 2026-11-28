@@ -313,6 +313,7 @@ impl ClassifierHead {
 #[cfg(test)]
 mod tests {
     use burn::tensor::TensorData;
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -351,6 +352,7 @@ mod tests {
     /// A headless head passes its features through; one with classes
     /// classifies them; re-heading builds a classifier.
     #[test]
+    #[serial]
     fn test_headless_and_with_classes() {
         let device = cpu_device();
         let head: ClassifierHead = ClassifierHeadConfig::new(2, 0).init(&device);
@@ -366,6 +368,7 @@ mod tests {
 
     /// A distilled head's logits are the mean of its two classifiers'.
     #[test]
+    #[serial]
     fn test_distilled_logits() {
         let device = cpu_device();
         let mut head: ClassifierHead = ClassifierHeadConfig::new(2, 1)

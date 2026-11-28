@@ -6,6 +6,7 @@ use burn::{
     prelude::Int,
     tensor::Tolerance,
 };
+use serial_test::serial;
 
 use super::*;
 use crate::{
@@ -109,6 +110,7 @@ fn hybrid() -> LmDecoderVariantConfig {
 /// stack's geometry and the model's pre-size, uncapped where the stack
 /// builds its rotary tables to order.
 #[test]
+#[serial]
 fn test_pathways_and_meta() {
     let device = cpu_device();
     let variant = uniform(2).with_kv_cache_pre_size(16);
@@ -155,6 +157,7 @@ fn test_pathways_and_meta() {
 
 /// A stack that fixes its rotary table's length caps the cache there.
 #[test]
+#[serial]
 fn test_cache_capped_at_a_fixed_rotary_table() {
     let mut variant = uniform(1);
     if let DecoderStackVariantConfig::Uniform(stack) = &mut variant.stack {
@@ -167,6 +170,7 @@ fn test_cache_capped_at_a_fixed_rotary_table() {
 /// A cached decode's hidden states are the uncached forward's; the
 /// logits cover the vocabulary.
 #[test]
+#[serial]
 fn test_cached_matches_uncached() {
     let device = cpu_device();
     let model: LmDecoderModel = uniform(2).init(&device);
@@ -185,6 +189,7 @@ fn test_cached_matches_uncached() {
 /// linear-attention layer decodes only through a stack cache, so a flat
 /// cache is refused.
 #[test]
+#[serial]
 fn test_hybrid_stack() {
     let device = cpu_device();
     let model: LmDecoderModel = hybrid().init(&device);
@@ -197,6 +202,7 @@ fn test_hybrid_stack() {
 
 /// A hybrid model handed a flat cache refuses it.
 #[test]
+#[serial]
 #[should_panic(expected = "DeltaNetCache")]
 fn test_hybrid_refuses_a_flat_cache() {
     let device = cpu_device();
@@ -256,6 +262,7 @@ impl LmDecoderWrapper for WrappedHybrid {}
 
 /// A wrapper's forward and cache are its model's.
 #[test]
+#[serial]
 fn test_wrapper_passthrough() {
     let device = cpu_device();
     let wrapped = Wrapped {
@@ -312,6 +319,7 @@ fn test_lowering_frame() {
 /// head whose width is not the stack's, a tied head whose rows are not the
 /// embedding's.
 #[test]
+#[serial]
 fn test_parts_agree() {
     let device = cpu_device();
     let structure = uniform(1).to_structure();
@@ -364,6 +372,7 @@ fn test_parts_agree() {
 /// model's logits are the decoder's handed the embedding's table; a decoder
 /// with a head of its own needs no table, and its meta is the stack's.
 #[test]
+#[serial]
 fn test_stack_decoder() {
     let device = cpu_device();
     let structure = uniform(2).to_structure();

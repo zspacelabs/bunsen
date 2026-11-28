@@ -378,6 +378,8 @@ impl ToStructureConfig for RegNetContractConfig {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         blocks::images::{
@@ -433,6 +435,7 @@ mod tests {
     /// unit changes shape; under `se_ratio`, `RegNet`'s squeeze-excite after
     /// the mixer.
     #[test]
+    #[serial]
     fn test_lowering() {
         let structure = x002().to_structure();
         assert_eq!(structure.stem.convs.len(), 1);

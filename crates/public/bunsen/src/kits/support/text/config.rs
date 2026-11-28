@@ -254,9 +254,12 @@ impl TextNormalizationConfig {
 mod tests {
     use alloc::vec;
 
+    use serial_test::serial;
+
     use super::*;
 
     #[test]
+    #[serial]
     fn test_init() {
         let config = TextNormalizationConfig::Chain(vec![
             TextNormalizationConfig::CollapseLineBreaks,
@@ -280,6 +283,7 @@ mod tests {
 
     #[cfg(feature = "tokenizer")]
     #[test]
+    #[serial]
     fn test_tokenizers() {
         let config = TextNormalizationConfig::Tokenizers(TokenizersSpec::Spec(
             serde_json::json!({"type": "Lowercase"}),
@@ -291,6 +295,7 @@ mod tests {
 
     #[cfg(not(feature = "tokenizer"))]
     #[test]
+    #[serial]
     fn test_tokenizers_needs_the_feature() {
         let config = TextNormalizationConfig::Tokenizers(TokenizersSpec::Spec(
             serde_json::json!({"type": "Lowercase"}),

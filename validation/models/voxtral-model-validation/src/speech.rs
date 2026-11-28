@@ -6,17 +6,11 @@
 //! 131072 logits can flip on a backend's last digits, and the text barely
 //! move.
 
-use bunsen::{
-    kits::speech::{
-        asr::voxtral::blocks::VoxtralFrontEndMeta,
-        support::testing::wer::{
-            normalize_transcript,
-            word_error_rate,
-        },
-    },
-    support::testing::{
-        DeviceMemoryGuard,
-        performance_device,
+use bunsen::kits::speech::{
+    asr::voxtral::blocks::VoxtralFrontEndMeta,
+    support::testing::wer::{
+        normalize_transcript,
+        word_error_rate,
     },
 };
 
@@ -42,15 +36,17 @@ fn window_samples(
 }
 
 mod voxtral_mini_4b_realtime_2602 {
+    use bunsen::support::testing::guarded_performance_device;
+    use serial_test::serial;
+
     use super::*;
 
     /// bunsen's front end and audio embeddings are `transformers`', on the same
     /// samples: a synthetic waveform, padded as an utterance.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn features_and_audio_match_transformers() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let fixture = speech_reference().front_end;
         let construct = load_construct(&device);
         let samples = synthetic_wave(fixture.samples);
@@ -75,10 +71,9 @@ mod voxtral_mini_4b_realtime_2602 {
     /// to any near-tie, and text within a word or two of it, and of the clip's
     /// transcript.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn transcribe_matches_transformers() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let fixture = speech_reference();
         let construct = load_construct(&device);
         let rate = construct.front_end.sample_rate();

@@ -1,12 +1,6 @@
 //! bunsen's Parakeet TDT against the generated reference, stage by stage.
 
-use bunsen::{
-    kits::speech::asr::parakeet::blocks::TdtPredictionState,
-    support::testing::{
-        DeviceMemoryGuard,
-        performance_device,
-    },
-};
+use bunsen::kits::speech::asr::parakeet::blocks::TdtPredictionState;
 use burn::tensor::Tolerance;
 
 use super::*;
@@ -17,14 +11,16 @@ const BASE: &str = "nvidia/parakeet-tdt-0.6b-v3";
 
 /// On synthetic input, with the weights the reference carries.
 mod parakeet_tdt_0_6b_v3 {
+    use bunsen::support::testing::guarded_performance_device;
+    use serial_test::serial;
+
     use super::*;
 
     /// bunsen's encoder matches the reference encoder on identical weights.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn encoder_matches_reference() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let length = Tensor::<1, Int>::from_data(TensorData::from([N_FRAMES as i64]), &device);
         let (reference, _) = reference::EncoderModel::load_pretrained(&device)
             .forward(synthetic_features(&device), length);
@@ -46,10 +42,9 @@ mod parakeet_tdt_0_6b_v3 {
     /// bunsen's encoder projection, prediction network and joint match the
     /// reference's one-step graph: logits, both argmaxes, and both LSTM states.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn decoder_joint_matches_reference() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let fixture = onnx_reference().decoder_joint;
         let reference = reference::DecoderJointModel::load_pretrained(&device);
         let construct = load_construct(BASE, &device);

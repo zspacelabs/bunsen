@@ -139,6 +139,7 @@ mod tests {
         prelude::Int,
         tensor::Tolerance,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -158,6 +159,7 @@ mod tests {
     /// logits are the uncached model's over the same ids and audio, under the
     /// default delay.
     #[test]
+    #[serial]
     fn test_timed_voxtral_is_its_decode() {
         let device = cpu_device();
         let model: VoxtralRealtime = VoxtralRealtimeConfig::new(

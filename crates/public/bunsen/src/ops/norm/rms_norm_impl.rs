@@ -109,18 +109,16 @@ mod tests {
 
     use super::*;
     use crate::support::testing::{
-        DeviceMemoryGuard,
         ROUNDING,
         assert_tensors_close,
-        performance_device,
+        guarded_performance_device,
         seeded_tensor,
     };
 
     #[test]
     #[serial]
     fn test_rms_norm() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let x: Tensor<3> = seeded_tensor(101, [2, 3, 4], Distribution::Default, &device);
         let options = RmsNormOptions::default();

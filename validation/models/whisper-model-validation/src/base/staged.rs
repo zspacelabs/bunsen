@@ -11,8 +11,7 @@ use bunsen::{
         blocks::Whisper,
     },
     support::testing::{
-        DeviceMemoryGuard,
-        performance_device,
+        guarded_performance_device,
         tensor_to_vec_as,
     },
 };
@@ -20,6 +19,7 @@ use burn::{
     prelude::*,
     tensor::Tolerance,
 };
+use serial_test::serial;
 
 use super::*;
 
@@ -30,10 +30,9 @@ type F = f32;
 /// Needs no assets beyond the fetched graph, so it is the smoke test that
 /// tells you the fetch-and-generate path itself is healthy.
 #[test]
-#[serial_test::serial]
+#[serial]
 fn test_reference_encoder_runs() {
-    let device = performance_device();
-    let _memory = DeviceMemoryGuard::new(&device);
+    let (device, _memory) = guarded_performance_device();
     let model = reference::EncoderModel::load_pretrained(&device);
 
     let out = model.forward(synthetic_mels(&device));
@@ -59,10 +58,9 @@ fn test_reference_encoder_runs() {
 /// `bind-whisper-onnx`, which this crate's `download` feature pulls
 /// in, so this never skips.
 #[test]
-#[serial_test::serial]
+#[serial]
 fn test_bunsen_encoder_matches_reference() {
-    let device = performance_device();
-    let _memory = DeviceMemoryGuard::new(&device);
+    let (device, _memory) = guarded_performance_device();
     let mels: Tensor<3> = synthetic_mels(&device);
 
     let reference = reference::EncoderModel::load_pretrained(&device).forward(mels.clone());
@@ -125,10 +123,9 @@ fn decoder_inputs(device: &burn::prelude::Device) -> (Tensor<2, burn::tensor::In
 /// **The decoder cross-check.** bunsen's text decoder must match the
 /// reference on identical weights, tokens and encoder output.
 #[test]
-#[serial_test::serial]
+#[serial]
 fn test_bunsen_decoder_matches_reference() {
-    let device = performance_device();
-    let _memory = DeviceMemoryGuard::new(&device);
+    let (device, _memory) = guarded_performance_device();
     let model = load_bunsen(&device);
     let (tokens, xa) = decoder_inputs(&device);
 
@@ -151,10 +148,9 @@ fn test_bunsen_decoder_matches_reference() {
 /// tolerance can pass while the argmax differs — which is the only thing a
 /// decoder is actually judged on.
 #[test]
-#[serial_test::serial]
+#[serial]
 fn test_bunsen_decoder_argmax_matches_reference() {
-    let device = performance_device();
-    let _memory = DeviceMemoryGuard::new(&device);
+    let (device, _memory) = guarded_performance_device();
     let model = load_bunsen(&device);
     let (tokens, xa) = decoder_inputs(&device);
 

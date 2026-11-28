@@ -90,6 +90,8 @@ impl DropBlock2d {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::support::testing::{
         assert_scalar_close,
@@ -107,6 +109,7 @@ mod tests {
     const DROP_RATIO_P01_K2X3: (f64, f64) = (0.09587, 0.025);
 
     #[test]
+    #[serial]
     fn test_module_inference() {
         let device = cpu_device();
 
@@ -130,6 +133,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_module_training() {
         let device = cpu_device().autodiff();
 

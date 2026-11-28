@@ -393,6 +393,8 @@ impl SeriesReport {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         errors::testing::{
@@ -428,6 +430,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_backend_label() {
         assert_eq!(path_label("cubecl<wgpu<spirv>>"), "cubecl_wgpu_spirv");
         assert_eq!(path_label("fusion<cubecl<cuda>>"), "fusion_cubecl_cuda");

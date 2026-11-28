@@ -342,6 +342,7 @@ mod tests {
         nn::norm::NormalizationConfig,
         tensor::DType,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -362,6 +363,7 @@ mod tests {
 
     /// In f32, the RMS forward is burn's.
     #[test]
+    #[serial]
     fn test_rms_f32_is_burns() {
         let device = cpu_device();
         let config = RmsNormConfig::new(4);
@@ -379,6 +381,7 @@ mod tests {
     /// A bf16 input is normalized in f32 and narrowed once: within bf16's
     /// rounding of the f32 result, and the output is bf16.
     #[test]
+    #[serial]
     fn test_rms_half_input_computes_in_f32() {
         let device = cpu_device();
         let norm = BunsenNormalizationConfig::from(RmsNormConfig::new(4)).init(&device);
@@ -392,6 +395,7 @@ mod tests {
     /// A gain kept in f32 meets a bf16 input in the input's dtype: no mixed
     /// op (which burn-flex would refuse), and the output is bf16.
     #[test]
+    #[serial]
     fn test_rms_f32_gain_with_half_input() {
         let device = cpu_device();
         let norm = BunsenNormalizationConfig::from(RmsNormConfig::new(4)).init(&device);
@@ -407,6 +411,7 @@ mod tests {
 
     /// The kinds and their features, as burn's wrapper has them.
     #[test]
+    #[serial]
     fn test_kinds_and_features() {
         let device = cpu_device();
         let identity = BunsenNormalizationConfig::Identity;
@@ -437,6 +442,7 @@ mod tests {
     /// The layer norm is burn's in f32, and computes a bf16 input in f32 with
     /// an f32 gain, which burn's own refuses on flex.
     #[test]
+    #[serial]
     fn test_layer_matches_burn_and_widens() {
         let device = cpu_device();
         let config = LayerNormConfig::new(4);
@@ -488,6 +494,7 @@ mod tests {
     /// A group norm is burn's; channels its groups don't split are an
     /// error from `try_init`, not a panic.
     #[test]
+    #[serial]
     fn test_group_is_burns_and_checks_its_groups() {
         let device = cpu_device();
         let config = GroupNormConfig::new(2, 0);

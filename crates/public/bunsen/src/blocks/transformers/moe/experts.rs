@@ -152,6 +152,7 @@ impl ExpertStack {
 #[cfg(test)]
 mod tests {
     use burn::tensor::Tolerance;
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
@@ -162,6 +163,7 @@ mod tests {
     /// The config's geometry is the module's; its forward is the seam's on
     /// its packed weights.
     #[test]
+    #[serial]
     fn test_expert_stack() {
         let device = cpu_device();
         let config = ExpertStackConfig::new(4, 6, 10);

@@ -375,6 +375,7 @@ mod tests {
         },
         tensor::Tolerance,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
@@ -390,6 +391,7 @@ mod tests {
     /// A drop path is a training regularizer: in eval the residual update is
     /// the one without it.
     #[test]
+    #[serial]
     fn test_drop_path_is_a_no_op_in_eval() {
         let device = cpu_device();
         let branch = LinearConfig::new(3, 3).init(&device);
@@ -437,6 +439,7 @@ mod tests {
     /// Each slot alone, and all four, are their hand-written forms; an empty
     /// slot holds no parameters.
     #[test]
+    #[serial]
     fn test_slots() {
         let tol = Tolerance::default();
         let x = x();
@@ -495,6 +498,7 @@ mod tests {
     /// the residual and in the update; it starts at ones, and is recorded as
     /// `scale`.
     #[test]
+    #[serial]
     fn test_layer_scale() {
         let tol = Tolerance::default();
         let x = x();
@@ -556,6 +560,7 @@ mod tests {
     /// A side output comes back beside the stream, untouched; the stream is
     /// the plain form's; the context form passes its context to `f`.
     #[test]
+    #[serial]
     fn test_branch_outputs() {
         let tol = Tolerance::default();
         let x = x();

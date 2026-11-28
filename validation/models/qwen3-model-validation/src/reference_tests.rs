@@ -1,25 +1,22 @@
 //! The generated reference model against onnxruntime's run of the published
 //! graph.
 
-use bunsen::support::testing::{
-    DeviceMemoryGuard,
-    performance_device,
-};
-
 use super::*;
 
 /// `Qwen3-0.6B`'s export.
 mod qwen3_0_6b {
+    use bunsen::support::testing::guarded_performance_device;
+    use serial_test::serial;
+
     use super::*;
 
     /// The generated model computes what onnxruntime computes for the published
     /// graph: a prefill from an empty cache, then one step over the cache it
     /// returned.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn matches_onnxruntime() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let fixture = onnx_reference();
         let model = reference::Qwen3OnnxModel::load_pretrained(&device);
 

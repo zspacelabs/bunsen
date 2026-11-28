@@ -176,10 +176,7 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::{
-        DeviceMemoryGuard,
-        performance_device,
-    };
+    use crate::support::testing::guarded_performance_device;
 
     /// A narrower dtype is kept where the device has it, else its rounded
     /// values in f32; f64 only where the device has it.
@@ -214,8 +211,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_inverse_frequency_table() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let base = 10000.0;
         let head_dim = 4;
@@ -241,8 +237,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_frequency_matrix() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let base = 10000.0;
         let head_dim = 4;

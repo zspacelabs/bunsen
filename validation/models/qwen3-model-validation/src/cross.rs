@@ -2,13 +2,7 @@
 //! and against the generated model step by step over a long decode, through
 //! every [`KVCacheStorage`].
 
-use bunsen::{
-    burner::module::ModuleInit,
-    support::testing::{
-        DeviceMemoryGuard,
-        performance_device,
-    },
-};
+use bunsen::burner::module::ModuleInit;
 
 use super::*;
 
@@ -23,15 +17,17 @@ const LONG_DECODE_ATOL: f32 = 5e-3;
 
 /// `Qwen3-0.6B`: the checkpoint the export is of.
 mod qwen3_0_6b {
+    use bunsen::support::testing::guarded_performance_device;
+    use serial_test::serial;
+
     use super::*;
 
     /// bunsen's logits over the fixture's prefill, every position, and then its
     /// step, are onnxruntime's.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn matches_onnxruntime() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let fixture = onnx_reference();
         let bundle = load_construct("qwen/qwen3-0.6b", &device);
         let model = &bundle.model;
@@ -59,10 +55,9 @@ mod qwen3_0_6b {
     /// the generated model's, under every storage.
     #[cfg(feature = "reference")]
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn tracks_the_reference() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let fixture = onnx_reference();
         let bundle = load_construct("qwen/qwen3-0.6b", &device);
         let reference = reference::Qwen3OnnxModel::load_pretrained(&device);

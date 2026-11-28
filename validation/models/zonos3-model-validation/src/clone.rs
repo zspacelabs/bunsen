@@ -28,11 +28,7 @@ use bunsen::{
     },
     support::{
         audio::load_audio,
-        testing::{
-            DeviceMemoryGuard,
-            cosine_similarity,
-            performance_device,
-        },
+        testing::cosine_similarity,
     },
 };
 
@@ -92,7 +88,11 @@ fn reference(clip: &std::path::Path) -> TtsVoiceReference {
 }
 
 mod zonos3_mini {
-    use bunsen::support::testing::tensor_to_vec_as;
+    use bunsen::support::testing::{
+        guarded_performance_device,
+        tensor_to_vec_as,
+    };
+    use serial_test::serial;
 
     use super::*;
 
@@ -102,10 +102,9 @@ mod zonos3_mini {
     /// speech nearer the clip's voice than [`STOCK`]'s, and [`STOCK`]'s
     /// speech nearer its own.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn clone_round_trip() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let construct = load_construct(&device);
         let config = construct
             .engine_config

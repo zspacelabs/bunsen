@@ -593,6 +593,7 @@ impl ToStructureConfig for Qwen3TtsCodecDecoderContractConfig {
 #[cfg(test)]
 mod tests {
     use burn::module::Module;
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -652,6 +653,7 @@ mod tests {
     /// the meta alike, and the decoders have the same parameters; every
     /// field with a default is set to another value.
     #[test]
+    #[serial]
     fn test_lowering_agrees() {
         let device = cpu_device();
         let policy = small()
@@ -687,6 +689,7 @@ mod tests {
 
     /// Each part's config and the part built from it answer its meta alike.
     #[test]
+    #[serial]
     fn test_part_meta() {
         let device = cpu_device();
         let structure = small().to_structure();
@@ -752,6 +755,7 @@ mod tests {
     /// dilations and kernel ratio, and each convolution's taps set in the
     /// structure, reach the modules.
     #[test]
+    #[serial]
     fn test_vocoder_fields_reach_the_parts() {
         let device = cpu_device();
         let mut structure = small()
@@ -778,6 +782,7 @@ mod tests {
     /// The policy's pre-conv taps, upsampler hidden ratio and transformer
     /// conventions, and the structure's output clamp, reach the modules.
     #[test]
+    #[serial]
     fn test_codec_fields_reach_the_parts() {
         let device = cpu_device();
         let policy = small()
@@ -829,6 +834,7 @@ mod tests {
     /// A vocoder whose blocks do not chain, or a block whose residual unit
     /// is not over its output, is refused.
     #[test]
+    #[serial]
     fn test_vocoder_refusals() {
         let device = cpu_device();
         let vocoder = small().vocoder();

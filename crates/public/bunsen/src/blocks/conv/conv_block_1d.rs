@@ -395,6 +395,7 @@ mod tests {
         },
         tensor::Distribution,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -447,6 +448,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_dilated_forward_shape() {
         let device = cpu_device().autodiff();
 
@@ -471,6 +473,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_cb() {
         let device = cpu_device().autodiff();
 

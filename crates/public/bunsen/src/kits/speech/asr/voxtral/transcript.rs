@@ -93,6 +93,8 @@ impl VoxtralTranscript {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         kits::speech::asr::voxtral::VoxtralTokenLayoutConfig,
@@ -100,6 +102,7 @@ mod tests {
     };
 
     #[test]
+    #[serial]
     fn test_parse() {
         let vocab = crate::kits::support::mistral_common::interop::TekkenMirror::from_json(
             r#"{

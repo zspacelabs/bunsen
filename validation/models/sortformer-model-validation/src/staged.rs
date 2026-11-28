@@ -1,10 +1,5 @@
 //! bunsen's Sortformer against the references, one streaming step.
 
-use bunsen::support::testing::{
-    DeviceMemoryGuard,
-    performance_device,
-};
-
 use super::*;
 
 /// The largest difference allowed, with room for backends whose matmuls
@@ -21,6 +16,9 @@ fn max_diff(
 
 /// Against the generated reference, on synthetic input and identical weights.
 mod nemotron_3_diarization {
+    use bunsen::support::testing::guarded_performance_device;
+    use serial_test::serial;
+
     use super::*;
 
     /// bunsen's step is the reference's: the chunk's pre-encode embeddings, and
@@ -32,10 +30,9 @@ mod nemotron_3_diarization {
     /// path against onnxruntime). Measured on wgpu, the worst difference is
     /// 6e-7.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn step_matches_reference() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let construct = load_construct(&device);
         let model = &construct.model;
         let reference = reference::NemotronDiarizationModel::load_pretrained(&device);
@@ -75,6 +72,9 @@ mod nemotron_3_diarization {
 /// Against onnxruntime's record of its export, on synthetic input and
 /// identical weights.
 mod sortformer_v2_1 {
+    use bunsen::support::testing::guarded_performance_device;
+    use serial_test::serial;
+
     use super::*;
 
     /// bunsen's Sortformer v2.1, loaded from NVIDIA's `.nemo` through the
@@ -87,15 +87,14 @@ mod sortformer_v2_1 {
     /// neither. Measured on wgpu, the worst sample is off by 7.2e-7 (`preds`)
     /// and 1.6e-4 (`chunk_pre_encode_embs`, which run to the hundreds).
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn step_matches_reference() {
         use bunsen::kits::speech::diarization::sortformer::{
             SortformerFamily,
             SortformerMeta,
         };
 
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let construct = load_named_construct("sortformer-v2.1", &device);
         assert_eq!(construct.family, SortformerFamily::SortformerV2);
         let model = &construct.model;

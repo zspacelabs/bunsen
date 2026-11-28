@@ -12,6 +12,7 @@
 //! features and the logits are checked against timm's.
 
 use burn::prelude::*;
+use serial_test::serial;
 
 use super::SwinV2ContractConfig;
 use crate::{
@@ -29,7 +30,7 @@ use crate::{
     },
     support::testing::{
         ToyFixture,
-        cpu_device,
+        guarded_performance_device,
         testdata,
     },
 };
@@ -46,7 +47,7 @@ fn check_toy(
     name: &str,
     policy: SwinV2ContractConfig,
 ) {
-    let device = cpu_device();
+    let (device, _memory) = guarded_performance_device();
     let path = testdata!("swin").join(format!("{name}.safetensors"));
     let mut fixture = ToyFixture::load(path, &device);
     let mut model: StagedVisionEncoderModel = policy.init(&device);
@@ -67,6 +68,7 @@ fn check_toy(
 }
 
 #[test]
+#[serial]
 fn test_v2_toy_is_timms() {
     check_toy("toy_v2", toy_policy());
 }
@@ -74,6 +76,7 @@ fn test_v2_toy_is_timms() {
 /// The continuous position bias's offsets scaled by a 3x3 pretraining
 /// window.
 #[test]
+#[serial]
 fn test_pretrained_window_toy_is_timms() {
     check_toy(
         "toy_v2_pretrained",
@@ -84,6 +87,7 @@ fn test_pretrained_window_toy_is_timms() {
 /// 8x8 windows: the first stage's 8x8 grid is one window (no shift), the
 /// second's 4x4 grid shrinks it.
 #[test]
+#[serial]
 fn test_clamped_window_toy_is_timms() {
     check_toy(
         "toy_v2_clamp",
@@ -97,6 +101,7 @@ fn test_clamped_window_toy_is_timms() {
 /// 28x28 images: a 7x7 grid padded to whole windows, merged from an odd
 /// side.
 #[test]
+#[serial]
 fn test_padded_toy_is_timms() {
     check_toy(
         "toy_v2_pad",
@@ -109,6 +114,7 @@ fn test_padded_toy_is_timms() {
 
 /// No classifier: the output is the pooled features.
 #[test]
+#[serial]
 fn test_headless_toy_is_timms() {
     check_toy(
         "toy_v2_headless",
