@@ -347,7 +347,7 @@ let prefix = || presets.prefix_stage(vec!["--off thinking".into()]);
 // Every Qwen3 build that can answer without thinking, largest first.
 let request = SelectRequest::default().name("qwen3").stage(
     serde_saphyr::from_str::<Stage>("{order: {desc: parameters}}").unwrap(),
-    StageOrigin::Flag("--desc parameters".into()),
+    StageOrigin::Flag("--select {order: {desc: parameters}}".into()),
 );
 let run = context.rank(&env, None, prefix(), &request).unwrap();
 let leaves: Vec<&str> = run.table.names().iter().map(|n| n.leaf()).collect();
@@ -638,36 +638,35 @@ bunsen-tool catalog --catalog local.yml select <names> <flags>
 
 `bunsen-tool catalog` runs over the built-in catalog, and the dev crate's `pretrained-catalog` runs
 the same commands over the example catalogs, without the model kits; `--catalog` imports an
-extension over either. It stands in for a tool that chooses builds. Each flag is one stage, in command-line order,
-and each flag value is one YAML particle. `--on`, `--off` and `--preset` are the exception: they
-are the presets the tool applies, and the prefix that keeps only the builds that can take them,
-wherever they sit on the command line.
+extension over either. It stands in for a tool that chooses builds, and takes the stages the same
+way the tools' `--select` does: the names are one `from`, then each `--select`'s stages, then each
+`--unset`. `--on`, `--off` and `--preset` are the presets the tool applies, and the prefix that
+keeps only the builds that can take them.
 
-| flag | stage |
+| flag | is |
 |---|---|
 | `--kind K` | the query's kind; `build` by default |
 | bare names | one `from: [..]`; a named selection's name is a `use` |
-| `--keep P`, `--drop P` | that stage; P is a name or a flow map |
-| `--lt/--le/--gt/--ge/--eq/--ne KEY V` | `keep: {KEY: {le: V}}`, and so on |
-| `--has TAG V` | `keep: {TAG: {has: V}}` |
-| `--weigh E` | `weigh: {by: [E]}`; `--weigh-block '{by: [..], floor: f}'` for a whole block |
-| `--cutoff W` | `keep: {$weight: {ge: W}}` |
-| `--asc K`, `--desc K` | one sort key; consecutive ones join one `order` stage |
-| `--limit N`, `--use NAME`, `--unset LABEL` | that stage |
-| `--per GROUP` … `--end` | a `per` stage; the flags between are its `run` |
-| `--pipeline FILE_OR_FLOW` | a whole list of stages, spliced in |
+| `--select STAGES` | a stage or a list of them, inline YAML or JSON; repeatable, spliced in order |
+| `--select file:PATH` | the same, from a file: JSON by a `.json` extension, else YAML |
+| `--unset LABEL` | `unset: LABEL`, after the `--select`s |
 | `--floor F` | the query's floor |
 | `--on X`, `--off X`, `--preset P` | the presets applied, and the prefix |
-| `--defaults FILE_OR_FLOW` | the context's defaults: a list of stages |
+| `--defaults STAGES` | the context's defaults, as `--select` takes them |
 | `--rank` | also prints every row a stage removed, with why |
+| `--select-help` | prints the select language, and exits |
 
-A bare name or a number goes as it is; anything else goes in single quotes (a flow map, a `$`
-word).
+A stage goes in single quotes, as a flow map or list.
 
 ```sh
-pretrained-catalog select qwen3 --off thinking --keep instruct --desc parameters --limit 1
-pretrained-catalog select whisper --weigh '{release: latest}' --cutoff 0.9 --rank
+pretrained-catalog select qwen3 --off thinking --select '[{keep: instruct}, {order: {desc: parameters}}, {limit: 1}]'
+pretrained-catalog select whisper --select '[{weigh: {by: [{release: latest}]}}, {keep: {$weight: {ge: 0.9}}}]' --rank
 ```
+
+A tool that chooses builds (bunsen-tool's `chat`, `tts` and `decide`) takes `--select`, `--unset`
+and the preset flags the same way, with `--model` for the names; `--model list` ranks the builds the
+tool chooses among, and `--select-help` prints this language with the tool's own defaults and
+named selections.
 
 `select` prints YAML: the composed `query`, `why` (each stage: its operation, origin, how many
 rows it removed, and a `weigh`'s weights), `dropped` (with `--rank`), the `presets` applied, and

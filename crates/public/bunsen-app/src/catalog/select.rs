@@ -1,4 +1,4 @@
-//! `select`: its flags, as stages in command-line order, and its report.
+//! `select`: its flags, the selection expression, and its report.
 
 use bunsen::{
     data::catalog::{
@@ -15,15 +15,9 @@ use bunsen::{
             },
             query::{
                 LabeledStage,
-                PerGroup,
-                PerStage,
-                Predicate,
                 SelectQuery,
-                SortKey,
-                SortKeys,
                 Stage,
-                WeighBlock,
-                WeighEntry,
+                language_reference,
             },
             state::{
                 SelectEnv,
@@ -38,12 +32,8 @@ use bunsen::{
         BunsenResult,
     },
 };
-use clap::ArgMatches;
 use serde::Serialize;
-use serde_json::{
-    Value,
-    json,
-};
+use serde_json::Value;
 
 use super::{
     PresetArgs,
@@ -67,97 +57,48 @@ pub struct SelectArgs {
     floor: Option<String>,
     #[command(flatten)]
     stages: SelectionStageArgs,
-    /// The defaults, a list of stages: applied unless the only name is one
-    /// build.
+    /// The defaults: stages, as `--select` takes them.
     ///
-    /// A file, or YAML flow.
-    #[arg(long, value_name = "FILE|[..]")]
+    /// Applied unless the only name is one build.
+    #[arg(long, value_name = "STAGES|file:PATH")]
     defaults: Option<String>,
     /// Also list every row a stage removed, with why.
     #[arg(long)]
     rank: bool,
 }
 
-/// The pipeline's stage and preset flags, for `#[command(flatten)]` into any
-/// command that chooses builds: each flag is one stage, in command-line
-/// order, and `--preset`, `--on` and `--off` go into the prefix.
+/// The selection flags, for `#[command(flatten)]` into any command that
+/// chooses builds: the expression (`--select`), the labels to unset, the
+/// presets, and `--select-help`.
 ///
-/// The values are read back in order from the command's [`ArgMatches`] by
-/// [`SelectionFlags::read`]; the fields only declare the flags.
+/// [`SelectionFlags::read`] makes the request's stages: each `--select`'s,
+/// in order, then each `--unset`. `--preset`, `--on` and `--off` go into the
+/// prefix.
 #[derive(clap::Args, Clone, Debug, Default)]
 pub struct SelectionStageArgs {
-    /// `keep: P` (a name or a flow map); repeatable.
-    #[arg(long, value_name = "P")]
-    keep: Vec<String>,
-    /// `drop: P`; repeatable.
-    #[arg(long, value_name = "P")]
-    drop: Vec<String>,
-    /// `keep: {KEY: {lt: V}}`; repeatable.
-    #[arg(long, num_args = 2, value_names = ["KEY", "V"])]
-    lt: Vec<String>,
-    /// `keep: {KEY: {le: V}}`; repeatable.
-    #[arg(long, num_args = 2, value_names = ["KEY", "V"])]
-    le: Vec<String>,
-    /// `keep: {KEY: {gt: V}}`; repeatable.
-    #[arg(long, num_args = 2, value_names = ["KEY", "V"])]
-    gt: Vec<String>,
-    /// `keep: {KEY: {ge: V}}`; repeatable.
-    #[arg(long, num_args = 2, value_names = ["KEY", "V"])]
-    ge: Vec<String>,
-    /// `keep: {KEY: {eq: V}}`; repeatable.
-    #[arg(long, num_args = 2, value_names = ["KEY", "V"])]
-    eq: Vec<String>,
-    /// `keep: {KEY: {ne: V}}`; repeatable.
-    #[arg(long, num_args = 2, value_names = ["KEY", "V"])]
-    ne: Vec<String>,
-    /// `keep: {TAG: {has: V}}`; repeatable.
-    #[arg(long, num_args = 2, value_names = ["TAG", "V"])]
-    has: Vec<String>,
-    /// `weigh: {by: [E]}`: a block of one entry (`{when: P, else: w}`);
-    /// repeatable.
-    #[arg(long, value_name = "E")]
-    weigh: Vec<String>,
-    /// `weigh: B`: a whole block (`{by: [..], floor: f}`); repeatable.
-    #[arg(long, value_name = "B")]
-    weigh_block: Vec<String>,
-    /// `keep: {$weight: {ge: W}}`; repeatable.
-    #[arg(long, value_name = "W")]
-    cutoff: Vec<String>,
-    /// A sort key, ascending; consecutive sort flags join one `order`.
-    #[arg(long, value_name = "K")]
-    asc: Vec<String>,
-    /// A sort key, descending.
-    #[arg(long, value_name = "K")]
-    desc: Vec<String>,
-    /// `limit: N`; repeatable.
-    #[arg(long, value_name = "N")]
-    limit: Vec<String>,
-    /// `use: NAME`; repeatable.
-    #[arg(long = "use", value_name = "NAME")]
-    uses: Vec<String>,
-    /// `unset: LABEL`: removes the earlier stage labeled LABEL; repeatable.
+    /// Stages that narrow the choice, in the select language.
     ///
-    /// LABEL is a stage's `as`, such as a default's.
+    /// A stage or a list of them, inline as YAML or JSON (`'{keep:
+    /// instruct}'`, `'[{keep: {parameters: {le: 2e9}}}, {limit: 1}]'`), or
+    /// `file:PATH` (JSON by a `.json` extension, else YAML). Repeatable,
+    /// spliced in order. `--select-help` shows the language.
+    #[arg(long = "select", value_name = "STAGES|file:PATH")]
+    pub select: Vec<String>,
+    /// Removes the earlier stage labeled LABEL (a default's); repeatable.
+    ///
+    /// Applied after the `--select`s; `--select-help` lists the defaults'
+    /// labels.
     #[arg(long, value_name = "LABEL")]
-    unset: Vec<String>,
-    /// Starts a `per` stage: the flags up to its `--end` are its `run`.
-    ///
-    /// The group is a facet (`family`) or a list of names
-    /// (`'[qwen3, whisper]'`).
-    #[arg(long, value_name = "GROUP")]
-    per: Vec<String>,
-    /// Ends the innermost `--per`.
-    #[arg(long, num_args = 0, default_missing_value = "end")]
-    end: Vec<String>,
-    /// A list of stages, spliced in: a file, or YAML flow; repeatable.
-    #[arg(long, value_name = "FILE|[..]")]
-    pipeline: Vec<String>,
+    pub unset: Vec<String>,
+    /// Prints the select language and this command's defaults, then exits.
+    #[arg(long, exclusive = true)]
+    pub select_help: bool,
     #[command(flatten)]
-    presets: PresetArgs,
+    pub presets: PresetArgs,
 }
 
-/// What [`SelectionStageArgs`] said, read in command-line order: the
-/// request's stages, and the presets to apply, which the prefix filters by.
+/// What [`SelectionStageArgs`] said: the request's stages, and the presets
+/// to apply, which the prefix filters by.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SelectionFlags {
     /// The stages, in order, each attributed to its flag.
@@ -169,19 +110,19 @@ pub struct SelectionFlags {
 }
 
 impl SelectionFlags {
-    /// The flags of a command flattening [`SelectionStageArgs`], read from
-    /// its `matches` in command-line order; `--on X` and `--off X` are read
-    /// against `stack`'s declaration of the bool axis `X`.
+    /// What `args` say: each `--select`'s stages, then each `--unset`; and
+    /// the presets, `--on X` and `--off X` read against `stack`'s
+    /// declaration of the bool axis `X`.
     ///
     /// # Errors
-    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for a flag
-    /// whose value doesn't read, an `--on`/`--off` of no bool axis, or a
-    /// `--per` without its `--end`.
+    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for a `--select`
+    /// that is not stages, or a file that doesn't read; an `--on`/`--off` of
+    /// no bool axis.
     pub fn read(
         stack: &BunsenCatalogStack,
-        matches: &ArgMatches,
+        args: &SelectionStageArgs,
     ) -> BunsenResult<Self> {
-        read_selection(stack, matches).map_err(BunsenError::policy)
+        read_selection(stack, args).map_err(BunsenError::policy)
     }
 
     /// These flags with the preset `preset` too, as the flag `flag` wrote
@@ -201,274 +142,186 @@ impl SelectionFlags {
     pub fn prefix(&self) -> Option<OriginStage> {
         self.presets.prefix_stage(self.preset_flags.clone())
     }
+
+    /// Whether they say anything: a stage or a preset.
+    pub fn is_empty(&self) -> bool {
+        self.stages.is_empty() && self.presets.presets.is_empty()
+    }
 }
 
-/// One flag of `select`, by its place on the command line.
-enum SelectFlag {
-    /// A stage, with the flag as written.
-    Stage(Stage, String),
-    /// A sort key, with the flag as written; consecutive ones join.
-    Sort(SortKey, String),
-    /// Stages spliced in, with the flag as written.
-    Pipeline(Vec<LabeledStage>, String),
-    /// `--per GROUP`, with the flag as written.
-    PerStart(PerGroup, String),
-    /// `--end`.
-    PerEnd,
-    /// A preset, with the flag as written.
-    Preset(String, String),
-}
-
-/// The values of the flag `id`, `per` to an occurrence, each with its
-/// place on the command line.
-fn occurrences(
-    matches: &ArgMatches,
-    id: &str,
-    per: usize,
-) -> Vec<(usize, Vec<String>)> {
-    let (Some(indices), Some(values)) = (matches.indices_of(id), matches.get_many::<String>(id))
-    else {
-        return Vec::new();
-    };
-    let indices: Vec<usize> = indices.collect();
-    let values: Vec<String> = values.cloned().collect();
-    indices
-        .chunks(per)
-        .zip(values.chunks(per))
-        .map(|(i, v)| (i[0], v.to_vec()))
-        .collect()
-}
-
-/// A YAML particle, or a file holding one.
-fn file_or_flow(text: &str) -> Result<Value, String> {
-    let path = std::path::Path::new(text);
-    if path.is_file() {
-        let body = std::fs::read_to_string(path).map_err(|e| format!("`{text}`: {e}"))?;
-        return parse_value(&body);
-    }
-    parse_value(text)
-}
-
-fn stages_of(text: &str) -> Result<Vec<LabeledStage>, String> {
-    serde_json::from_value(file_or_flow(text)?)
-        .map_err(|e| format!("`{text}` is not a list of stages: {e}"))
-}
-
-/// The `select` flags, in command-line order.
-fn select_flags(
-    stack: &BunsenCatalogStack,
-    matches: &ArgMatches,
-) -> Result<Vec<SelectFlag>, String> {
-    let mut flags: Vec<(usize, SelectFlag)> = Vec::new();
-    let predicate = |text: &str| -> Result<Predicate, String> {
-        Predicate::from_value(&parse_value(text)?).map_err(|e| e.problem_message())
-    };
-    for (id, keep) in [("keep", true), ("drop", false)] {
-        for (at, v) in occurrences(matches, id, 1) {
-            let p = predicate(&v[0])?;
-            let stage = if keep { Stage::Keep(p) } else { Stage::Drop(p) };
-            flags.push((at, SelectFlag::Stage(stage, format!("--{id} {}", v[0]))));
-        }
-    }
-    for op in ["lt", "le", "gt", "ge", "eq", "ne", "has"] {
-        for (at, v) in occurrences(matches, op, 2) {
-            let test = Predicate::Test {
-                key: v[0].clone(),
-                value: json!({ op: parse_value(&v[1])? }),
-            };
-            let flag = format!("--{op} {} {}", v[0], v[1]);
-            flags.push((at, SelectFlag::Stage(Stage::Keep(test), flag)));
-        }
-    }
-    for (at, v) in occurrences(matches, "weigh", 1) {
-        let entry: WeighEntry = serde_json::from_value(parse_value(&v[0])?)
-            .map_err(|e| format!("`--weigh {}`: {e}", v[0]))?;
-        let block = WeighBlock {
-            by: vec![entry],
-            floor: None,
-        };
-        flags.push((
-            at,
-            SelectFlag::Stage(Stage::Weigh(block), format!("--weigh {}", v[0])),
-        ));
-    }
-    for (at, v) in occurrences(matches, "weigh_block", 1) {
-        let block: WeighBlock = serde_json::from_value(parse_value(&v[0])?)
-            .map_err(|e| format!("`--weigh-block {}`: {e}", v[0]))?;
-        let flag = format!("--weigh-block {}", v[0]);
-        flags.push((at, SelectFlag::Stage(Stage::Weigh(block), flag)));
-    }
-    for (at, v) in occurrences(matches, "cutoff", 1) {
-        let w: f64 = v[0]
-            .parse()
-            .map_err(|_| format!("`--cutoff {}`: not a weight", v[0]))?;
-        let test = Predicate::Test {
-            key: "$weight".into(),
-            value: json!({ "ge": w }),
-        };
-        flags.push((
-            at,
-            SelectFlag::Stage(Stage::Keep(test), format!("--cutoff {}", v[0])),
-        ));
-    }
-    for (id, descending) in [("asc", false), ("desc", true)] {
-        for (at, v) in occurrences(matches, id, 1) {
-            let key = if descending {
-                SortKey::desc(v[0].clone())
+/// The stages `text` writes: a stage or a list of them, inline YAML (or
+/// JSON), or `file:PATH`, JSON by a `.json` extension, else YAML.
+///
+/// # Errors
+/// What went wrong, for a person: a file that doesn't read, or text that is
+/// not stages.
+pub fn parse_stages(text: &str) -> Result<Vec<LabeledStage>, String> {
+    let value = match text.strip_prefix("file:") {
+        Some(path) => {
+            let body = std::fs::read_to_string(path).map_err(|e| format!("`{text}`: {e}"))?;
+            if path.ends_with(".json") {
+                serde_json::from_str(&body).map_err(|e| format!("`{text}` is not JSON: {e}"))?
             } else {
-                SortKey::asc(v[0].clone())
-            };
-            flags.push((at, SelectFlag::Sort(key, format!("--{id} {}", v[0]))));
+                serde_saphyr::from_str(&body).map_err(|e| format!("`{text}` is not YAML: {e}"))?
+            }
         }
-    }
-    for (at, v) in occurrences(matches, "limit", 1) {
-        let n: usize = v[0]
-            .parse()
-            .map_err(|_| format!("`--limit {}`: not a count", v[0]))?;
-        flags.push((
-            at,
-            SelectFlag::Stage(Stage::Limit(n), format!("--limit {}", v[0])),
-        ));
-    }
-    for (at, v) in occurrences(matches, "unset", 1) {
-        let flag = format!("--unset {}", v[0]);
-        flags.push((at, SelectFlag::Stage(Stage::Unset(v[0].clone()), flag)));
-    }
-    for (at, v) in occurrences(matches, "per", 1) {
-        let group: PerGroup = serde_json::from_value(parse_value(&v[0])?)
-            .map_err(|e| format!("`--per {}`: a facet or a list of names: {e}", v[0]))?;
-        flags.push((at, SelectFlag::PerStart(group, format!("--per {}", v[0]))));
-    }
-    for (at, _) in occurrences(matches, "end", 1) {
-        flags.push((at, SelectFlag::PerEnd));
-    }
-    for (at, v) in occurrences(matches, "uses", 1) {
-        flags.push((
-            at,
-            SelectFlag::Stage(Stage::Use(v[0].clone()), format!("--use {}", v[0])),
-        ));
-    }
-    for (at, v) in occurrences(matches, "pipeline", 1) {
-        flags.push((
-            at,
-            SelectFlag::Pipeline(stages_of(&v[0])?, format!("--pipeline {}", v[0])),
-        ));
-    }
-    for (at, v) in occurrences(matches, "presets", 1) {
-        flags.push((
-            at,
-            SelectFlag::Preset(v[0].clone(), format!("--preset {}", v[0])),
-        ));
-    }
-    for (id, on) in [("on", true), ("off", false)] {
-        for (at, v) in occurrences(matches, id, 1) {
-            let flag = format!("--{id} {}", v[0]);
-            let member = stack
-                .bool_axis_member(&v[0], on)
-                .map_err(|e| format!("`{flag}`: {}", e.problem_message()))?;
-            flags.push((at, SelectFlag::Preset(member, flag)));
-        }
-    }
-    flags.sort_by_key(|(at, _)| *at);
-    Ok(flags.into_iter().map(|(_, f)| f).collect())
+        None => parse_value(text)?,
+    };
+    let value = match value {
+        Value::Object(_) => Value::Array(vec![value]),
+        other => other,
+    };
+    serde_json::from_value(value)
+        .map_err(|e| format!("`{text}` is not a stage or a list of stages: {e}"))
 }
 
 /// [`SelectionFlags::read`], with its errors as messages.
 fn read_selection(
     stack: &BunsenCatalogStack,
-    matches: &ArgMatches,
+    args: &SelectionStageArgs,
 ) -> Result<SelectionFlags, String> {
+    let mut stages = Vec::new();
+    for text in &args.select {
+        let origin = StageOrigin::Flag(format!("--select {text}"));
+        for stage in parse_stages(text)? {
+            stages.push(OriginStage::labeled(stage, origin.clone()));
+        }
+    }
+    for label in &args.unset {
+        stages.push(OriginStage::new(
+            Stage::Unset(label.clone()),
+            StageOrigin::Flag(format!("--unset {label}")),
+        ));
+    }
     let mut presets = PresetSelection::default();
     let mut preset_flags = Vec::new();
-    // The stages being built: the request's, then one frame per open
-    // `--per`, each with its pending sort keys.
-    struct Frame {
-        stages: Vec<OriginStage>,
-        sort: Option<(Vec<SortKey>, Vec<String>)>,
-        per: Option<(PerGroup, String)>,
+    for preset in &args.presets.presets {
+        presets.presets.push(preset.clone());
+        preset_flags.push(format!("--preset {preset}"));
     }
-    impl Frame {
-        fn new(per: Option<(PerGroup, String)>) -> Self {
-            Self {
-                stages: Vec::new(),
-                sort: None,
-                per,
-            }
-        }
-
-        fn flush(&mut self) {
-            if let Some((keys, flags)) = self.sort.take() {
-                self.stages.push(OriginStage::new(
-                    Stage::Order(SortKeys(keys)),
-                    StageOrigin::Flag(flags.join(" ")),
-                ));
-            }
+    for (id, on, axes) in [
+        ("on", true, &args.presets.on),
+        ("off", false, &args.presets.off),
+    ] {
+        for axis in axes {
+            let flag = format!("--{id} {axis}");
+            let member = stack
+                .bool_axis_member(axis, on)
+                .map_err(|e| format!("`{flag}`: {}", e.problem_message()))?;
+            presets.presets.push(member);
+            preset_flags.push(flag);
         }
     }
-    let mut frames = vec![Frame::new(None)];
-    for flag in select_flags(stack, matches)? {
-        let frame = frames.last_mut().expect("the request's frame");
-        match flag {
-            SelectFlag::Sort(key, text) => {
-                let (keys, flags) = frame.sort.get_or_insert_with(Default::default);
-                keys.push(key);
-                flags.push(text);
-            }
-            SelectFlag::Preset(preset, text) => {
-                presets.presets.push(preset);
-                preset_flags.push(text);
-            }
-            SelectFlag::Stage(stage, text) => {
-                frame.flush();
-                frame
-                    .stages
-                    .push(OriginStage::new(stage, StageOrigin::Flag(text)));
-            }
-            SelectFlag::Pipeline(stages, text) => {
-                frame.flush();
-                for stage in stages {
-                    frame
-                        .stages
-                        .push(OriginStage::labeled(stage, StageOrigin::Flag(text.clone())));
-                }
-            }
-            SelectFlag::PerStart(group, text) => {
-                frame.flush();
-                frames.push(Frame::new(Some((group, text))));
-            }
-            SelectFlag::PerEnd => {
-                frame.flush();
-                if frames.len() == 1 {
-                    return Err("`--end` closes no `--per`".to_string());
-                }
-                let done = frames.pop().expect("an open `--per`");
-                let (group, text) = done.per.expect("a `--per` frame");
-                let per = Stage::Per(PerStage {
-                    group,
-                    run: done.stages.into_iter().map(|s| s.stage).collect(),
-                });
-                frames
-                    .last_mut()
-                    .expect("the request's frame")
-                    .stages
-                    .push(OriginStage::new(
-                        per,
-                        StageOrigin::Flag(format!("{text} .. --end")),
-                    ));
-            }
-        }
-    }
-    if frames.len() > 1 {
-        let (_, text) = frames.pop().and_then(|f| f.per).expect("a `--per` frame");
-        return Err(format!("`{text}` has no `--end`"));
-    }
-    let mut top = frames.pop().expect("the request's frame");
-    top.flush();
     Ok(SelectionFlags {
-        stages: top.stages,
+        stages,
         presets,
         preset_flags,
     })
+}
+
+/// What `--select-help` prints: how the flags take the language, the
+/// language's reference, and, given a command's `context`, its defaults
+/// with their labels and its named selections.
+pub fn select_help(context: Option<&SelectionContext>) -> String {
+    let mut out = String::new();
+    emit!(
+        out,
+        "# Choosing with `--select`\n\n\
+         `--select` takes stages in the select language: a stage or a list of them, inline as\n\
+         YAML or JSON, or `file:PATH` (JSON by a `.json` extension, else YAML). Each `--select`\n\
+         is spliced in order, after the command's defaults and the `--model` names, then each\n\
+         `--unset LABEL` removes the earlier stage labeled LABEL. `--preset`, `--on` and `--off`\n\
+         keep only the builds that can take those presets, wherever they sit.\n\n\
+         ```sh\n\
+         --select '{{keep: {{parameters: {{le: 2e9}}}}}}'\n\
+         --select '[{{weigh: {{by: [{{release: latest}}]}}}}, {{limit: 3}}]'\n\
+         --select file:choose.yml\n\
+         ```\n"
+    );
+    if let Some(context) = context {
+        emit!(out, "## This command's selection\n");
+        if context.defaults.is_empty() {
+            emit!(out, "Defaults: none.\n");
+        } else {
+            emit!(
+                out,
+                "Defaults, applied unless `--model` names one build alone:\n"
+            );
+            for stage in &context.defaults {
+                emit!(out, "- {}", stage_line(stage));
+            }
+            let labels: Vec<&str> = context
+                .defaults
+                .iter()
+                .filter_map(|s| s.label.as_deref())
+                .collect();
+            if !labels.is_empty() {
+                emit!(out, "\n`--unset LABEL` removes one: {}.", labels.join(", "));
+            }
+            emit!(out, "");
+        }
+        if !context.named.is_empty() {
+            emit!(out, "Named selections, by `--model NAME` or `use: NAME`:\n");
+            for named in &context.named {
+                emit!(out, "- `{}`: {}", named.name, named.description);
+            }
+            emit!(out, "");
+        }
+    }
+    emit!(out, "{}", language_reference());
+    out
+}
+
+/// `stage` on one line, as YAML flow, its label last: `{keep: instruct, as:
+/// instruct}`.
+pub fn stage_line(stage: &LabeledStage) -> String {
+    let value = serde_json::to_value(stage).expect("a stage serializes");
+    let Value::Object(mut map) = value else {
+        return flow(&value);
+    };
+    let label = map.remove("as");
+    let mut items: Vec<String> = map
+        .iter()
+        .map(|(k, v)| format!("{}: {}", flow_str(k), flow(v)))
+        .collect();
+    items.extend(label.map(|l| format!("as: {}", flow(&l))));
+    format!("{{{}}}", items.join(", "))
+}
+
+/// `value` as YAML flow: maps and lists inline, strings bare where YAML
+/// reads them back as the same string.
+fn flow(value: &Value) -> String {
+    match value {
+        Value::Object(map) => {
+            let items: Vec<String> = map
+                .iter()
+                .map(|(k, v)| format!("{}: {}", flow_str(k), flow(v)))
+                .collect();
+            format!("{{{}}}", items.join(", "))
+        }
+        Value::Array(items) => {
+            let items: Vec<String> = items.iter().map(flow).collect();
+            format!("[{}]", items.join(", "))
+        }
+        Value::String(text) => flow_str(text),
+        other => other.to_string(),
+    }
+}
+
+/// `text` bare when it reads back as itself, else quoted.
+fn flow_str(text: &str) -> String {
+    let plain = !text.is_empty()
+        && !text.contains([
+            ':', '{', '}', '[', ']', ',', '#', '"', '\'', '&', '*', '!', '|',
+        ])
+        && !text.starts_with([' ', '-', '?', '%', '@', '`'])
+        && !text.ends_with(' ')
+        && matches!(parse_value(text), Ok(Value::String(ref s)) if s == text);
+    if plain {
+        text.to_string()
+    } else {
+        serde_json::to_string(text).expect("a string serializes")
+    }
 }
 
 /// A build in a result, as `select` prints it: the resolved build's
@@ -619,23 +472,26 @@ fn record(
 pub(super) fn select(
     out: &mut String,
     stack: &BunsenCatalogStack,
-    matches: &ArgMatches,
     args: SelectArgs,
 ) -> Result<(), String> {
     let SelectArgs {
         kind,
         names,
         floor,
+        stages,
         defaults,
         rank,
-        ..
     } = args;
+    if stages.select_help {
+        emit!(out, "{}", select_help(None).trim_end());
+        return Ok(());
+    }
     let kind = parse_kind(&kind)?;
     let env = SelectEnv::new(stack);
     let context = SelectionContext {
         defaults: defaults
             .as_deref()
-            .map(stages_of)
+            .map(parse_stages)
             .transpose()?
             .unwrap_or_default(),
         named: Vec::new(),
@@ -651,7 +507,7 @@ pub(super) fn select(
             })
             .transpose()?,
     };
-    let flags = read_selection(stack, matches)?;
+    let flags = read_selection(stack, &stages)?;
     request.stages = flags.stages.clone();
     let prefix = flags.prefix();
     let presets = flags.presets;

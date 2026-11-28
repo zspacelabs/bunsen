@@ -1,40 +1,23 @@
 //! How the chat commands choose a checkpoint, on the catalog pipeline.
 use bunsen::{
-    data::catalog::{
-        CatalogErrorExt,
-        CatalogName,
-        select::{
-            choose::{
-                NamedSelection,
-                SelectRequest,
-                SelectionContext,
-            },
-            query::{
-                LabeledStage,
-                NameList,
-                Stage,
-            },
-            state::SelectEnv,
-        },
-    },
-    errors::{
-        BunsenError,
-        BunsenResult,
-    },
+    data::catalog::CatalogName,
+    errors::BunsenResult,
 };
 use bunsen_app::catalog::SelectionFlags;
 
 use crate::{
     chat::ChatModelFamily,
     support::{
-        builtin_catalog,
-        log_choice,
+        ModelChoice,
+        ModelMenu,
     },
 };
 
-/// The name every chat context has for its default checkpoint, which a
-/// command without `--model` stands on.
-pub const DEFAULT_SELECTION: &str = "default";
+/// The chat commands' defaults: a tuned model (`keep: instruct`, labeled
+/// `instruct`), and each release group's newest weighted first (`release:
+/// latest`, labeled `latest`).
+pub const CHAT_DEFAULTS: &str =
+    "[{keep: instruct, as: instruct}, {weigh: {by: [{release: latest}]}, as: latest}]";
 
 impl ChatModelFamily {
     /// The family whose command name is `name`.
@@ -46,138 +29,80 @@ impl ChatModelFamily {
     /// built-in catalog: what the chat commands choose among.
     ///
     /// # Errors
-    /// As [`rows`](Self::rows), and
-    /// [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal) for a row whose
-    /// name is not a catalog name, which the tests pin none is.
+    /// As [`rows`](Self::rows).
     pub fn builds(self) -> BunsenResult<Vec<CatalogName>> {
         Ok(self.rows()?.into_iter().map(|(_, row)| row.name).collect())
     }
 }
 
-/// The chat commands' selection context, within `family` or across every
-/// family:
-///
-/// - the defaults, applied to every choice but a checkpoint named exactly: a
-///   tuned model (`keep: instruct`, labeled `instruct`), and each release
-///   group's newest weighted first (`release: latest`, labeled `latest`);
-/// - [`DEFAULT_SELECTION`]: the family's default checkpoint
-///   ([`ChatModelFamily::default_model`]), or across families Qwen3's.
-pub fn chat_selection(family: Option<ChatModelFamily>) -> SelectionContext {
-    let default = family.unwrap_or(ChatModelFamily::Qwen3).default_model();
-    let defaults: Vec<LabeledStage> = serde_saphyr::from_str(
-        "[{keep: instruct, as: instruct}, {weigh: {by: [{release: latest}]}, as: latest}]",
-    )
-    .expect("the chat defaults are stages");
-    SelectionContext {
-        defaults,
-        named: vec![NamedSelection {
-            name: DEFAULT_SELECTION.to_string(),
-            description: format!("the default checkpoint, {default}"),
-            run: vec![Stage::From(NameList(vec![default.to_string()])).into()],
-        }],
-    }
-}
-
-/// The checkpoint `names` (each `--model`) and `flags` (the stage and
-/// preset flags) choose, within `family` or across every family, and its
-/// family:
-///
-/// - no name is [`DEFAULT_SELECTION`];
-/// - one `provider:ref` name of a provider that lists nothing (`hf:org/repo`)
-///   is that ref, of `family`, or across families Qwen3's, as no build
-///   describes it; it takes no stage flags. `catalog:` is dropped, its rows
-///   being the builds chosen among;
-/// - anything else is chosen among the builds: the presets `flags` select keep
-///   only the builds that offer them, whatever their order on the command line.
+/// The chat commands' menu, within `family` or across every family: its
+/// builds, [`CHAT_DEFAULTS`], and `default`, the family's default checkpoint
+/// ([`ChatModelFamily::default_model`]), or across families Qwen3's.
 ///
 /// # Errors
-/// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for stage flags with
-/// an `hf:` ref; as [`SelectionContext::choose`], whose errors name the
-/// stages that left nothing; as [`ChatModelFamily::builds`] and
-/// [`builtin_catalog`].
+/// As [`ChatModelFamily::rows`].
+pub fn chat_menu(family: Option<ChatModelFamily>) -> BunsenResult<ModelMenu> {
+    let families: Vec<ChatModelFamily> = match family {
+        Some(family) => vec![family],
+        None => ChatModelFamily::ALL.to_vec(),
+    };
+    let mut builds = Vec::new();
+    for family in families {
+        builds.extend(family.rows()?.into_iter().map(|(_, row)| row));
+    }
+    let command = match family {
+        Some(family) => format!("chat family {}", family.name()),
+        None => "chat".to_string(),
+    };
+    let default = family.unwrap_or(ChatModelFamily::Qwen3).default_model();
+    Ok(ModelMenu::new(command, CHAT_DEFAULTS, default, builds))
+}
+
+/// The checkpoint `names` (each `--model`) and `flags` (the selection and
+/// preset flags) choose from [`chat_menu`], as [`ModelMenu::choose`], and
+/// its family: a ref (`hf:org/repo`) is of `family`, or across families
+/// Qwen3's, as no build describes it.
+///
+/// # Errors
+/// As [`ModelMenu::choose`] and [`chat_menu`].
 pub fn choose_checkpoint(
     family: Option<ChatModelFamily>,
     names: &[String],
     flags: &SelectionFlags,
 ) -> BunsenResult<(ChatModelFamily, String)> {
-    let mut names: Vec<String> = names.to_vec();
-    if let [only] = names.as_mut_slice()
-        && let Some((provider, rest)) = only.split_once(':')
-    {
-        if provider != "catalog" {
-            if !flags.stages.is_empty() {
-                return Err(BunsenError::policy(format!(
-                    "`{only}` is a ref, not a choice: it takes no selection flags"
-                )));
+    match chat_menu(family)?.choose(names, flags)? {
+        ModelChoice::Ref(name) => Ok((family.unwrap_or(ChatModelFamily::Qwen3), name)),
+        ModelChoice::Build(name) => {
+            for family in ChatModelFamily::ALL {
+                if family.builds()?.contains(&name) {
+                    return Ok((family, name.to_string()));
+                }
             }
-            return Ok((family.unwrap_or(ChatModelFamily::Qwen3), only.clone()));
-        }
-        *only = rest.to_string();
-    }
-    if names.is_empty() {
-        names.push(DEFAULT_SELECTION.to_string());
-    }
-    let families: Vec<ChatModelFamily> = match family {
-        Some(family) => vec![family],
-        None => ChatModelFamily::ALL.to_vec(),
-    };
-    let mut universe = Vec::new();
-    let mut of_family = Vec::new();
-    for family in families {
-        for name in family.builds()? {
-            of_family.push((name.clone(), family));
-            universe.push(name);
+            unreachable!("the choice is one of the menu's builds")
         }
     }
-    let stack = builtin_catalog()?;
-    let env = SelectEnv::new(&stack);
-    let request = SelectRequest {
-        names,
-        stages: flags.stages.clone(),
-        ..SelectRequest::default()
-    };
-    let (chosen, run) = chat_selection(family)
-        .choose(&env, Some(&universe), flags.prefix(), &request)
-        .map_err(|e| BunsenError::policy(e.problem_message()))?;
-    let name = &chosen.build.name;
-    log_choice(&name.to_string(), &run);
-    let family = of_family
-        .iter()
-        .find(|(n, _)| n == name)
-        .map(|(_, f)| *f)
-        .expect("the choice is one of the universe's builds");
-    Ok((family, name.to_string()))
 }
 
 #[cfg(test)]
 mod tests {
-    use bunsen_app::catalog::SelectionStageArgs;
-    use clap::CommandFactory;
+    use clap::Parser;
 
     use super::*;
+    use crate::support::ChooseArgs;
 
     /// A stand-in for a chat command's selection flags.
     #[derive(clap::Parser, Debug)]
     struct Flags {
-        #[arg(long)]
-        model: Vec<String>,
         #[command(flatten)]
-        stages: SelectionStageArgs,
+        choose: ChooseArgs,
     }
 
     fn choose_with(
         family: Option<ChatModelFamily>,
         argv: &[&str],
     ) -> BunsenResult<(ChatModelFamily, String)> {
-        let matches = Flags::command()
-            .try_get_matches_from([&["flags"], argv].concat())
-            .unwrap();
-        let names: Vec<String> = matches
-            .get_many::<String>("model")
-            .map(|v| v.cloned().collect())
-            .unwrap_or_default();
-        let flags = SelectionFlags::read(&builtin_catalog().unwrap(), &matches)?;
-        choose_checkpoint(family, &names, &flags)
+        let Flags { choose } = Flags::try_parse_from([&["flags"], argv].concat()).unwrap();
+        choose_checkpoint(family, &choose.model, &choose.flags(&[])?)
     }
 
     fn choose(
@@ -238,7 +163,7 @@ mod tests {
     }
 
     /// An `hf:` repo is its ref, of the family the command is in, else
-    /// Qwen3's, and takes no stage flags.
+    /// Qwen3's, and takes no `--select`.
     #[test]
     fn test_hub_repos_pass_through() {
         assert_eq!(
@@ -255,11 +180,17 @@ mod tests {
                 "hf:unsloth/gemma-3-1b-it".to_string()
             )
         );
-        assert!(choose_with(None, &["--model", "hf:Qwen/Qwen3-0.6B", "--limit", "1"]).is_err());
+        assert!(
+            choose_with(
+                None,
+                &["--model", "hf:Qwen/Qwen3-0.6B", "--select", "{limit: 1}"]
+            )
+            .is_err()
+        );
     }
 
-    /// A group is a set the defaults choose within; stage flags narrow it
-    /// further, in order.
+    /// A group is a set the defaults choose within; `--select` narrows it
+    /// further, and `--unset` drops a default.
     #[test]
     fn test_selections() {
         let (family, name) = choose(None, &["--model", "gemma"]);
@@ -267,19 +198,25 @@ mod tests {
         assert!(name.ends_with("-it"), "{name}: a tuned model");
         let (family, _) = choose(None, &["--model", "nanochat-students"]);
         assert_eq!(family, ChatModelFamily::NanoChat);
-        let (_, name) = choose(None, &["--model", "qwen3", "--eq", "thinking", "always"]);
+        let (_, name) = choose(
+            None,
+            &[
+                "--model",
+                "qwen3",
+                "--select",
+                "{keep: {thinking: {eq: always}}}",
+            ],
+        );
         assert_eq!(name, "qwen/qwen3/qwen3-4b-thinking-2507");
         let (_, name) = choose(
             None,
             &[
                 "--model",
                 "qwen/qwen3",
+                "--select",
+                "[{keep: {instruct: false}}, {order: parameters}]",
                 "--unset",
                 "instruct",
-                "--keep",
-                "{instruct: false}",
-                "--asc",
-                "parameters",
             ],
         );
         assert_eq!(name, "qwen/qwen3/qwen3-0.6b-base");
@@ -305,5 +242,38 @@ mod tests {
         assert_eq!(family, ChatModelFamily::Qwen3_5);
         assert_eq!(name, ChatModelFamily::Qwen3_5.default_model());
         assert!(choose_with(Some(ChatModelFamily::NanoChat), &["--on", "thinking"]).is_err());
+    }
+
+    /// `--model list` ranks the menu: every build, the defaults' left-outs
+    /// with why, and a `--select` narrowing it.
+    #[test]
+    fn test_list() {
+        let menu = chat_menu(None).unwrap();
+        let all = menu.list(&SelectionFlags::default()).unwrap();
+        let total = menu.builds.len();
+        assert!(all.starts_with("# chat: "), "{all}");
+        assert!(all.contains(&format!(" of {total} builds")), "{all}");
+        assert!(
+            all.contains(&format!(
+                "{} (default)",
+                ChatModelFamily::Qwen3.default_model()
+            )),
+            "{all}"
+        );
+        assert!(all.contains("# left out: "), "{all}");
+        assert!(all.contains("(by defaults)"), "{all}");
+        let Flags { choose } =
+            Flags::try_parse_from(["flags", "--select", "{from: gemma}", "--unset", "instruct"])
+                .unwrap();
+        let gemma = menu.list(&choose.flags(&[]).unwrap()).unwrap();
+        let kept = gemma.lines().next().unwrap();
+        let count = ChatModelFamily::Gemma.builds().unwrap().len();
+        assert!(kept.contains(&format!(": {count} of {total}")), "{gemma}");
+        let one = chat_menu(Some(ChatModelFamily::Gemma)).unwrap();
+        assert!(
+            one.list(&SelectionFlags::default())
+                .unwrap()
+                .starts_with("# chat family gemma: ")
+        );
     }
 }

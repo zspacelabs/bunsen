@@ -6,7 +6,6 @@ use bunsen::errors::{
     BunsenResult,
     sys_at,
 };
-use clap::ArgMatches;
 
 use crate::{
     chat::{
@@ -32,14 +31,15 @@ pub struct ChatRunCommand<F: clap::Args> {
 
 impl<F: ChatModelFamilyFlags> ChatRunCommand<F> {
     /// Answers the prompt with `family`'s checkpoint, or outside `family`
-    /// whichever `--model` names.
-    ///
-    /// `matches` are the command's own, for the stage flags' order.
+    /// whichever `--model` names; first, `--select-help` and `--model list`
+    /// ([`ChooseArgs::answer_early`](crate::support::ChooseArgs::answer_early)).
     pub fn run(
         &self,
         family: Option<ChatModelFamily>,
-        matches: &ArgMatches,
     ) -> BunsenResult<()> {
+        if self.flags.answer_early(family, &self.family.presets())? {
+            return Ok(());
+        }
         let prompt = match &self.prompt {
             Some(prompt) => prompt.clone(),
             None => {
@@ -51,8 +51,7 @@ impl<F: ChatModelFamilyFlags> ChatRunCommand<F> {
             }
         };
         let prompt = prompt.trim_end();
-        let (device, chat, model, build) =
-            self.flags.load(family, &self.family.presets(), matches)?;
+        let (device, chat, model, build) = self.flags.load(family, &self.family.presets())?;
         log_build(&model, &build);
         self.flags
             .run_once(&chat, &self.family, &device, &model, prompt)?;

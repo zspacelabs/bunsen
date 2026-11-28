@@ -30,7 +30,6 @@ use bunsen_app::{
     },
     precision::MinPrecisionArgs,
 };
-use clap::ArgMatches;
 
 use crate::{
     chat::{
@@ -44,6 +43,7 @@ use crate::{
         ChatSessionConfig,
         ChatVisitor,
         LoadedChat,
+        chat_menu,
         choose_checkpoint,
         search_config,
     },
@@ -75,7 +75,7 @@ pub struct ChatGenerateFlags {
     precision: MinPrecisionArgs,
 
     /// The checkpoint, chosen among the family's builds (outside `family`,
-    /// every chat family's) by `--model` and the stage flags, the presets
+    /// every chat family's) by `--model` and `--select`, the presets
     /// keeping only the builds that offer them. The family's default when
     /// nothing is named; an `hf:org/repo` outside `family` is a Qwen3.
     #[clap(flatten)]
@@ -151,19 +151,25 @@ impl ChatGenerateFlags {
     /// own, such as `--think`'s) among the presets, its family, and every
     /// preset to apply: within `family` (its default when nothing is named),
     /// or outside `family` across every family ([`choose_checkpoint`]).
-    /// `matches` are the command's own, for the stage flags' order.
     pub(super) fn checkpoint(
         &self,
         family: Option<ChatModelFamily>,
         presets: &[(&str, &str)],
-        matches: &ArgMatches,
     ) -> BunsenResult<(ChatModelFamily, String, Vec<String>)> {
-        let mut flags = self.choose.flags(matches)?;
-        for (preset, flag) in presets {
-            flags = flags.with_preset(*preset, *flag);
-        }
+        let flags = self.choose.flags(presets)?;
         let (family, name) = choose_checkpoint(family, &self.choose.model, &flags)?;
         Ok((family, name, flags.presets.presets))
+    }
+
+    /// Answers `--select-help` and `--model list` over `family`'s menu (every
+    /// family's outside `family`), `presets` among the presets, as
+    /// [`ChooseArgs::answer_early`]; `true` when it answered.
+    pub(super) fn answer_early(
+        &self,
+        family: Option<ChatModelFamily>,
+        presets: &[(&str, &str)],
+    ) -> BunsenResult<bool> {
+        self.choose.answer_early(|| chat_menu(family), presets)
     }
 
     /// Opens the device, and loads the checkpoint on it: `family`'s, or
@@ -175,7 +181,6 @@ impl ChatGenerateFlags {
         &self,
         family: Option<ChatModelFamily>,
         presets: &[(&str, &str)],
-        matches: &ArgMatches,
     ) -> BunsenResult<(DeviceSession, LoadedChat, String, BuildSummary)> {
         self.logging
             .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
@@ -184,7 +189,7 @@ impl ChatGenerateFlags {
         if let Some(seed) = self.seed {
             device.seed(seed);
         }
-        let (family, mut name, presets) = self.checkpoint(family, presets, matches)?;
+        let (family, mut name, presets) = self.checkpoint(family, presets)?;
         if !presets.is_empty() {
             let presets: Vec<&str> = presets.iter().map(String::as_str).collect();
             name = with_presets(&name, &presets)?;
@@ -460,10 +465,7 @@ mod tests {
         nanochat::pretrained::DEFAULT_NANOCHAT_MODEL,
         qwen3::pretrained::DEFAULT_QWEN3_MODEL,
     };
-    use clap::{
-        CommandFactory,
-        FromArgMatches,
-    };
+    use clap::Parser;
 
     use super::*;
 
@@ -495,10 +497,9 @@ mod tests {
     /// it, Qwen3's.
     #[test]
     fn test_checkpoint() {
-        let matches = Args::command().try_get_matches_from(["run"]).unwrap();
-        let Args { flags } = Args::from_arg_matches(&matches).unwrap();
+        let Args { flags } = Args::try_parse_from(["run"]).unwrap();
         assert_eq!(
-            flags.checkpoint(None, &[], &matches).unwrap(),
+            flags.checkpoint(None, &[]).unwrap(),
             (
                 ChatModelFamily::Qwen3,
                 DEFAULT_QWEN3_MODEL.to_string(),
@@ -507,7 +508,7 @@ mod tests {
         );
         assert_eq!(
             flags
-                .checkpoint(Some(ChatModelFamily::NanoChat), &[], &matches)
+                .checkpoint(Some(ChatModelFamily::NanoChat), &[])
                 .unwrap(),
             (
                 ChatModelFamily::NanoChat,
@@ -522,22 +523,21 @@ mod tests {
     /// as well as Qwen3's (#673); a family without it chooses nothing.
     #[test]
     fn test_family_presets_choose_and_load() {
-        let matches = Args::command().try_get_matches_from(["run"]).unwrap();
-        let Args { flags } = Args::from_arg_matches(&matches).unwrap();
+        let Args { flags } = Args::try_parse_from(["run"]).unwrap();
         let think = [("thinking", "--think")];
         let no_think = [("no-thinking", "--no-think")];
 
         let (family, _, presets) = flags
-            .checkpoint(Some(ChatModelFamily::Qwen3_5), &think, &matches)
+            .checkpoint(Some(ChatModelFamily::Qwen3_5), &think)
             .unwrap();
         assert_eq!(family, ChatModelFamily::Qwen3_5);
         assert_eq!(presets, ["thinking"]);
-        let (family, _, presets) = flags.checkpoint(None, &no_think, &matches).unwrap();
+        let (family, _, presets) = flags.checkpoint(None, &no_think).unwrap();
         assert_eq!(family, ChatModelFamily::Qwen3);
         assert_eq!(presets, ["no-thinking"]);
         assert!(
             flags
-                .checkpoint(Some(ChatModelFamily::NanoChat), &think, &matches)
+                .checkpoint(Some(ChatModelFamily::NanoChat), &think)
                 .is_err()
         );
     }

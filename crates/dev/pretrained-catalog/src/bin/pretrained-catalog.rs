@@ -5,17 +5,13 @@
 //!
 //! ```text
 //! pretrained-catalog tree
-//! pretrained-catalog --catalog local.yml select qwen3 --off thinking --limit 1
+//! pretrained-catalog --catalog local.yml select qwen3 --off thinking --select '{limit: 1}'
 //! ```
 
 use std::process::ExitCode;
 
 use bunsen_app::catalog::CatalogCommand;
-use clap::{
-    CommandFactory,
-    FromArgMatches,
-    Parser,
-};
+use clap::Parser;
 
 /// The example build catalogs: browse them, resolve builds, select them.
 ///
@@ -29,11 +25,7 @@ struct Cli {
 }
 
 fn main() -> ExitCode {
-    let matches = Cli::command().get_matches();
-    let cli = match Cli::from_arg_matches(&matches) {
-        Ok(cli) => cli,
-        Err(error) => error.exit(),
-    };
+    let cli = Cli::parse();
     let base = match bunsen::data::catalog::testing::fixtures::example_stack() {
         Ok(base) => base,
         Err(error) => {
@@ -41,7 +33,7 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    match cli.command.run(&matches, base) {
+    match cli.command.run(base) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{}", error.message());

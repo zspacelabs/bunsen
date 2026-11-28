@@ -7,8 +7,9 @@
 //! catalog dump --format json
 //! catalog --catalog local.yml show qwen3
 //! catalog resolve large-v3 --preset translate
-//! catalog select qwen3 --off thinking --limit 1
-//! catalog select whisper --weigh '{release: latest}' --desc '$weight' --rank
+//! catalog select qwen3 --off thinking --select '{limit: 1}'
+//! catalog select whisper --select '{weigh: {by: [{release: latest}]}}' --rank
+//! catalog select --select-help
 //! catalog releases release
 //! ```
 //!
@@ -20,14 +21,10 @@
 //! flags into the presets it applies and a prefix that keeps only the builds
 //! they apply to
 //! ([`prefix_stage`](bunsen::data::catalog::presets::PresetSelection::prefix_stage)),
-//! its other flags into stages, in command-line order, and composes them over
-//! its defaults
+//! its `--select` expressions and `--unset`s into stages, and composes them
+//! over its defaults
 //! ([`SelectionContext::compose`](bunsen::data::catalog::select::choose::SelectionContext::compose)).
-//!
-//! `select` reads its flags' order from clap's matches, so a tool that
-//! embeds [`CatalogCommand`] keeps the [`ArgMatches`](clap::ArgMatches) it
-//! parsed, and hands [`run`](CatalogCommand::run) the matches of the command's
-//! own level.
+//! A tool takes the same flags by flattening [`SelectionStageArgs`].
 
 #[macro_use]
 mod support;
@@ -47,10 +44,14 @@ pub use select::{
     SelectArgs,
     SelectionFlags,
     SelectionStageArgs,
+    parse_stages,
+    select_help,
+    stage_line,
 };
 pub use tree::{
     AliasView,
     DumpFormat,
+    axes_text,
 };
 #[cfg(test)]
 mod tests;

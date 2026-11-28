@@ -35,11 +35,13 @@ use bunsen_app::{
     precision::MinPrecisionArgs,
 };
 use burn::tensor::Device;
-use clap::ArgMatches;
 use log::LevelFilter;
 
 use crate::{
-    decide::choose_decide_model,
+    decide::{
+        choose_decide_model,
+        decide_menu,
+    },
     support::{
         ChooseArgs,
         Format,
@@ -67,8 +69,8 @@ pub struct DecideRunCommand {
     #[clap(flatten)]
     precision: MinPrecisionArgs,
 
-    /// The checkpoint, chosen among Laya's builds by `--model` and the stage
-    /// flags; the default checkpoint when nothing is named.
+    /// The checkpoint, chosen among Laya's builds by `--model` and
+    /// `--select`; the default checkpoint when nothing is named.
     #[clap(flatten)]
     choose: ChooseArgs,
 
@@ -81,18 +83,18 @@ pub struct DecideRunCommand {
 }
 
 impl DecideRunCommand {
-    /// Answers the request; `matches` are the command's own, for the stage
-    /// flags' order.
-    pub fn run(
-        &self,
-        matches: &ArgMatches,
-    ) -> BunsenResult<()> {
+    /// Answers the request; first, `--select-help` and `--model list`
+    /// ([`ChooseArgs::answer_early`]).
+    pub fn run(&self) -> BunsenResult<()> {
         self.logging
             .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+        if self.choose.answer_early(decide_menu, &[])? {
+            return Ok(());
+        }
         let request = read_request(self.input.as_deref())?;
         let cache = self.cache.init()?;
         let device = self.device.open()?;
-        let flags = self.choose.flags(matches)?;
+        let flags = self.choose.flags(&[])?;
         let mut model = choose_decide_model(&self.choose.model, &flags)?;
         if !flags.presets.presets.is_empty() {
             let presets: Vec<&str> = flags.presets.presets.iter().map(String::as_str).collect();

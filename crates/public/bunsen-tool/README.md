@@ -2540,13 +2540,18 @@ The normalizers TTS speaks through and word error rates compare through; `text n
 `chat`, `decide` and `tts` choose their model by a pipeline over the catalog's builds, by their tags:
 
 ```sh
-bunsen-tool chat run --model qwen --le parameters 2e9 "Hi"                       # a group, filtered
-bunsen-tool chat run --model qwen/qwen3 --eq thinking never --asc parameters "Hi"  # stages, in order
+bunsen-tool chat run --model list                                                  # what chat chooses among
+bunsen-tool chat run --model qwen --select '{keep: {parameters: {le: 2e9}}}' "Hi"  # a group, filtered
+bunsen-tool chat run --model qwen/qwen3 --select file:choose.yml "Hi"              # stages from a file
+bunsen-tool chat run --select-help                                                 # the select language
 ```
 
-`--model` names a build, an alias or a group; stage flags (`--keep`, `--le`, `--weigh`, `--asc`, ...) keep and order
-within it; presets (`--preset`, `--on`, `--off`) apply to the one chosen. `-v` logs the choice and why.
-`bunsen-tool catalog` browses the catalog itself: `tree`, `show`, `resolve`, and `select`, the same pipeline.
+`--model` names a build, an alias or a group; `--select` takes stages in the select language (a stage or a list,
+inline YAML or JSON, or `file:PATH`) that keep, weigh and order within it; `--unset LABEL` drops one of the command's
+defaults; presets (`--preset`, `--on`, `--off`) apply to the one chosen. `--model list` ranks the builds the command
+chooses among, by the defaults and any of these flags, and shows what they leave out and why; `--select-help` prints
+the language and the command's defaults. `-v` logs the choice and why. `bunsen-tool catalog` browses the catalog
+itself: `tree`, `show`, `resolve`, and `select`, the same pipeline.
 
 ## The weights cache
 

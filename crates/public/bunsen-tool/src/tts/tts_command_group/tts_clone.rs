@@ -10,7 +10,6 @@ use bunsen_app::logging::{
     LogArgs,
     LogPolicy,
 };
-use clap::ArgMatches;
 use log::LevelFilter;
 
 use super::{
@@ -56,17 +55,18 @@ pub struct TtsCloneCommand {
 }
 
 impl TtsCloneCommand {
-    /// Collects the reference, then builds the voice from it; `matches` are the
-    /// command's own.
+    /// Collects the reference, then builds the voice from it; first,
+    /// `--select-help` and `--model list`
+    /// ([`TtsModelArgs::answer_early`](crate::tts::TtsModelArgs::answer_early)).
     ///
     /// # Errors
     /// As [`TtsVoiceReference::collect`] and [`build_voice_file`].
-    pub fn run(
-        &self,
-        matches: &ArgMatches,
-    ) -> BunsenResult<()> {
+    pub fn run(&self) -> BunsenResult<()> {
         self.logging
             .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+        if self.model.answer_early()? {
+            return Ok(());
+        }
         let reference = TtsVoiceReference::collect(
             &self.reference_dir,
             &self.clips,
@@ -79,7 +79,6 @@ impl TtsCloneCommand {
             &self.model,
             self.mode.as_deref(),
             &self.out,
-            matches,
         )
     }
 }
