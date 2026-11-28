@@ -113,7 +113,10 @@ mod tests {
     };
 
     use super::*;
-    use crate::support::testing::cpu_device;
+    use crate::support::testing::{
+        cpu_device,
+        seeded_tensor,
+    };
 
     #[test]
     fn test_drop_path_wrapper() {
@@ -122,7 +125,7 @@ mod tests {
         let n = 3;
         let shape = [n, 2, 4];
 
-        let x = Tensor::<3>::random(shape, Distribution::Uniform(0.0, 1.0), &device);
+        let x = seeded_tensor::<3>(101, shape, Distribution::Uniform(0.0, 1.0), &device);
 
         // No-op case: not training and drop_prob = 0.0
         let training = false;
@@ -139,7 +142,7 @@ mod tests {
         let n = 3;
         let shape = [n, 2, 4];
 
-        let x = Tensor::<3>::random(shape, Distribution::Uniform(0.0, 1.0), &device);
+        let x = seeded_tensor::<3>(102, shape, Distribution::Uniform(0.0, 1.0), &device);
 
         // No-op case: not training and drop_prob = 0.0
         let training = false;

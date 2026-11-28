@@ -307,7 +307,10 @@ mod tests {
     use super::*;
     use crate::{
         errors::testing::ErrorMatcher,
-        support::testing::cpu_device,
+        support::testing::{
+            cpu_device,
+            seeded_tensor,
+        },
     };
 
     /// A `3x3` branch conv, `width` to `width`, at `stride`, no norm.
@@ -331,7 +334,7 @@ mod tests {
         let device = cpu_device();
         let config = Res2ConvConfig::new(3, vec![branch(2, 1), branch(2, 1)]);
         let res2: Res2Conv = config.init(&device);
-        let x = Tensor::<4>::random([1, 6, 5, 5], Distribution::Default, &device);
+        let x = seeded_tensor::<4>(101, [1, 6, 5, 5], Distribution::Default, &device);
         let chunks = x.clone().split(2, 1);
         let a = res2.convs[0].forward(chunks[0].clone());
         let b = res2.convs[1].forward(a.clone() + chunks[1].clone());
@@ -350,7 +353,7 @@ mod tests {
             .with_hierarchical(false)
             .with_pool(Some(Res2ConvConfig::timm_pool(2)));
         let res2: Res2Conv = config.init(&device);
-        let x = Tensor::<4>::random([1, 6, 5, 5], Distribution::Default, &device);
+        let x = seeded_tensor::<4>(102, [1, 6, 5, 5], Distribution::Default, &device);
         let chunks = x.clone().split(2, 1);
         let a = res2.convs[0].forward(chunks[0].clone());
         let b = res2.convs[1].forward(chunks[1].clone());

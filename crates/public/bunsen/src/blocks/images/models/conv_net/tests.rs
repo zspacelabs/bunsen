@@ -42,6 +42,7 @@ use crate::{
     support::testing::{
         cpu_device,
         expect_variant,
+        seeded_tensor,
     },
 };
 
@@ -710,7 +711,7 @@ fn test_resnetv2_pieces() {
             conv.variant.weight_std = None;
         }
     }
-    let x = Tensor::<4>::random([1, 8, 4, 4], Distribution::Default, &device);
+    let x = seeded_tensor::<4>(101, [1, 8, 4, 4], Distribution::Default, &device);
     zeroed
         .forward(x.clone())
         .into_data()
@@ -760,7 +761,7 @@ fn test_same_padded_net() {
     assert_eq!(structure.try_feature_size([19, 21]).unwrap(), [3, 3]);
     let device = cpu_device();
     let model: ConvNetModel = structure.init(&device);
-    let images = Tensor::<4>::random([1, 3, 19, 21], Distribution::Default, &device);
+    let images = seeded_tensor::<4>(102, [1, 3, 19, 21], Distribution::Default, &device);
     assert_eq!(model.feature_map(images).dims(), [1, 16, 3, 3]);
 }
 
@@ -824,7 +825,7 @@ fn test_res2_mixer() {
     assert!(strided.pool.as_ref().is_some_and(|p| p.strides == [2, 2]));
     let device = cpu_device();
     let model: ConvNetModel = structure.init(&device);
-    let images = Tensor::<4>::random([1, 3, 33, 33], Distribution::Default, &device);
+    let images = seeded_tensor::<4>(103, [1, 3, 33, 33], Distribution::Default, &device);
     assert_eq!(model.forward(images).dims(), [1, 7]);
 
     let mut basic = resnet_like(&[1], 8, ConvUnitKind::Basic);
@@ -868,7 +869,7 @@ fn test_split_attn_mixer_and_avd() {
         assert_eq!((attn.radix, attn.stride(), attn.out_channels()), (2, 1, 16));
         let device = cpu_device();
         let model: ConvNetModel = structure.init(&device);
-        let images = Tensor::<4>::random([1, 3, 33, 33], Distribution::Default, &device);
+        let images = seeded_tensor::<4>(104, [1, 3, 33, 33], Distribution::Default, &device);
         assert_eq!(model.forward(images).dims(), [1, 7]);
     }
 }
@@ -901,7 +902,7 @@ fn test_selective_kernel_mixer() {
             (2, 2, split_input)
         );
         let model: ConvNetModel = structure.init(&device);
-        let images = Tensor::<4>::random([1, 3, 33, 33], Distribution::Default, &device);
+        let images = seeded_tensor::<4>(105, [1, 3, 33, 33], Distribution::Default, &device);
         assert_eq!(model.forward(images).dims(), [1, 7], "{unit:?}");
     }
 }

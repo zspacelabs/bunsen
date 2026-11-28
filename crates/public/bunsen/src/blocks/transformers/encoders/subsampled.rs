@@ -257,7 +257,10 @@ mod tests {
             },
         },
         errors::testing::ErrorMatcher,
-        support::testing::cpu_device,
+        support::testing::{
+            cpu_device,
+            seeded_tensor,
+        },
     };
 
     fn conformer(layout: BoundaryPermutes) -> SubsampledEncoderConfig {
@@ -283,7 +286,7 @@ mod tests {
         assert_eq!(native.n_layers(), 2);
 
         // `[batch, n_mels, time]`, the depthwise striding's own layout.
-        let mels = Tensor::<3>::random([2, 16, 20], Distribution::Default, &device);
+        let mels = seeded_tensor::<3>(101, [2, 16, 20], Distribution::Default, &device);
         let (want, want_lengths) = native.forward(mels.clone(), Some(&[20, 13]));
         assert_eq!(want.dims(), [2, native.output_len(20), 8]);
 

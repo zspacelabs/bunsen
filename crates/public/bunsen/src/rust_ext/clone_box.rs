@@ -49,7 +49,10 @@ mod tests {
     };
 
     use super::*;
-    use crate::support::testing::cpu_device;
+    use crate::support::testing::{
+        cpu_device,
+        seeded_tensor,
+    };
 
     fn assert_send<T: Send>() {}
 
@@ -57,7 +60,7 @@ mod tests {
     fn test_clone_box_tensor() {
         let device = cpu_device();
 
-        let source: Tensor<2> = Tensor::random([2, 3], Distribution::Default, &device);
+        let source: Tensor<2> = seeded_tensor(101, [2, 3], Distribution::Default, &device);
 
         let boxed: Box<dyn CloneBox> = Box::new(source.clone());
 

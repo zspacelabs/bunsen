@@ -507,6 +507,7 @@ mod tests {
             DeviceMemoryGuard,
             cpu_device,
             performance_device,
+            seeded_tensor,
         },
     };
 
@@ -537,7 +538,8 @@ mod tests {
         let seq_len = max_context / 2;
 
         let x: Tensor<2, Int> = Tensor::zeros([batch, seq_len], &device);
-        let xa: Tensor<3> = Tensor::random([batch, seq_len, d_model], Default::default(), &device);
+        let xa: Tensor<3> =
+            seeded_tensor(101, [batch, seq_len, d_model], Default::default(), &device);
 
         let output = decoder.forward(x.clone(), xa.clone());
 
@@ -586,8 +588,12 @@ mod tests {
             ),
             &device,
         );
-        let xa: Tensor<3> =
-            Tensor::random([batch, cross_len, d_model], Distribution::Default, &device);
+        let xa: Tensor<3> = seeded_tensor(
+            102,
+            [batch, cross_len, d_model],
+            Distribution::Default,
+            &device,
+        );
 
         let whole = decoder.forward(tokens.clone(), xa.clone());
 
@@ -635,7 +641,8 @@ mod tests {
             TensorData::new((0..seq).map(|k| k as i64).collect::<Vec<_>>(), [1, seq]),
             &device,
         );
-        let xa: Tensor<3> = Tensor::random([1, cross_len, d_model], Distribution::Default, &device);
+        let xa: Tensor<3> =
+            seeded_tensor(103, [1, cross_len, d_model], Distribution::Default, &device);
 
         let whole = decoder.forward(tokens.clone(), xa.clone());
 
@@ -684,7 +691,7 @@ mod tests {
 
         // Features at the *caller's* precision, as a caller that widened
         // them, or built them by hand, would have.
-        let xa: Tensor<3> = Tensor::random([1, 4, 128], Distribution::Default, &device);
+        let xa: Tensor<3> = seeded_tensor(104, [1, 4, 128], Distribution::Default, &device);
         assert_eq!(xa.dtype(), float);
 
         let mut cache = decoder.new_cache(xa);
@@ -727,7 +734,7 @@ mod tests {
 
         let tokens: Tensor<2, Int> =
             Tensor::from_data(TensorData::new(vec![3i64, 5], [1, 2]), &device);
-        let xa: Tensor<3> = Tensor::random([1, 4, d_model], Distribution::Default, &device);
+        let xa: Tensor<3> = seeded_tensor(105, [1, 4, d_model], Distribution::Default, &device);
 
         let mut cache = decoder.new_cache(xa);
         let first = decoder.forward_cached(tokens.clone(), &mut cache);
@@ -765,7 +772,7 @@ mod tests {
             WhisperTextDecoderConfig::new(32, 128, 8, 1).init(&device);
         let decoder = decoder.map(&mut DTypeMapper::new(DType::F16));
         let tokens = Tensor::<2, Int>::from_data([[1i64, 2, 3]], &device);
-        let xa: Tensor<3> = Tensor::random([1, 4, 128], Distribution::Default, &device);
+        let xa: Tensor<3> = seeded_tensor(106, [1, 4, 128], Distribution::Default, &device);
         assert_coerces_input(&decoder, xa, |d, xa| d.forward(tokens.clone(), xa), 0.0);
     }
 

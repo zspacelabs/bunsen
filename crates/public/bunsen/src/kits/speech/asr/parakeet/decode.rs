@@ -174,7 +174,10 @@ mod tests {
         },
         burner::module::ModuleInit,
         kits::speech::asr::parakeet::blocks::ParakeetTdtConfig,
-        support::testing::cpu_device,
+        support::testing::{
+            cpu_device,
+            seeded_tensor,
+        },
     };
 
     /// Every item finishes, tokens are in the vocabulary, and frames stay
@@ -192,7 +195,8 @@ mod tests {
             12,
         );
         let model: ParakeetTdt = config.init(&device);
-        let encoded = Tensor::<3>::random(
+        let encoded = seeded_tensor::<3>(
+            101,
             [2, 9, 12],
             burn::tensor::Distribution::Normal(0.0, 1.0),
             &device,

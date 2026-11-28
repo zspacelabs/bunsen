@@ -97,6 +97,7 @@ mod tests {
         support::testing::{
             DeviceMemoryGuard,
             performance_device,
+            seeded_tensor,
         },
     };
 
@@ -106,7 +107,7 @@ mod tests {
         let device = performance_device();
         let _memory = DeviceMemoryGuard::new(&device);
 
-        let dist = Tensor::<4>::random([20, 20, 3, 3], Distribution::Default, &device);
+        let dist = seeded_tensor::<4>(101, [20, 20, 3, 3], Distribution::Default, &device);
 
         let lbm_tables: LbmTables = LbmTables::for_dist(&dist);
 
@@ -139,8 +140,13 @@ mod tests {
 
         let dtype = F32;
 
-        let dist = Tensor::<4>::random([20, 20, 3, 3], Distribution::Uniform(0.1, 1.0), &device)
-            .cast(dtype);
+        let dist = seeded_tensor::<4>(
+            102,
+            [20, 20, 3, 3],
+            Distribution::Uniform(0.1, 1.0),
+            &device,
+        )
+        .cast(dtype);
 
         let lbm_tables = LbmTables::for_dist(&dist);
 

@@ -148,10 +148,7 @@ impl DropPath {
 
 #[cfg(test)]
 mod tests {
-    use burn::{
-        prelude::Tensor,
-        tensor::Distribution,
-    };
+    use burn::tensor::Distribution;
 
     use super::*;
     use crate::{
@@ -159,7 +156,10 @@ mod tests {
             ErrorMatcher,
             text,
         },
-        support::testing::cpu_device,
+        support::testing::{
+            cpu_device,
+            seeded_tensor,
+        },
     };
 
     /// A `drop_prob` outside `[0, 1]` is refused, naming the field.
@@ -186,7 +186,7 @@ mod tests {
 
         let module = config.init(&device);
 
-        let input = Tensor::<4>::random([2, 3, 4, 5], Distribution::Uniform(0.0, 1.0), &device);
+        let input = seeded_tensor::<4>(101, [2, 3, 4, 5], Distribution::Uniform(0.0, 1.0), &device);
         let output = module.forward(input.clone());
 
         assert_eq!(input.dims(), output.dims());
@@ -208,7 +208,7 @@ mod tests {
 
         let device = cpu_device();
         let shape = [2, 3, 4];
-        let x = Tensor::<3>::random(shape, Distribution::Uniform(0.0, 1.0), &device);
+        let x = seeded_tensor::<3>(102, shape, Distribution::Uniform(0.0, 1.0), &device);
 
         // TODO(crutcher): work out how to enable/disable training mode in
         // tests.

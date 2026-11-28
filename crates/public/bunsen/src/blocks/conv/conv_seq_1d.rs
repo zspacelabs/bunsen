@@ -535,7 +535,10 @@ mod tests {
                 predicate,
             },
         },
-        support::testing::cpu_device,
+        support::testing::{
+            cpu_device,
+            seeded_tensor,
+        },
     };
 
     /// Builds a "same"-padded `ConvBlock1dConfig` (`out_length = in_length /
@@ -659,7 +662,7 @@ mod tests {
         assert_eq!(seq.try_output_length(10).unwrap(), 6);
         assert_eq!(seq.try_output_shape([1, 2, 10]).unwrap(), [1, 4, 6]);
 
-        let input = Tensor::<3>::random([1, 2, 10], Distribution::Default, &device);
+        let input = seeded_tensor::<3>(101, [1, 2, 10], Distribution::Default, &device);
         assert_eq!(seq.forward(input).dims(), [1, 4, 6]);
     }
 
@@ -670,7 +673,12 @@ mod tests {
 
         let batch_size = 3;
         let in_length = 16;
-        let input = Tensor::<3>::random([batch_size, 2, in_length], Distribution::Default, &device);
+        let input = seeded_tensor::<3>(
+            102,
+            [batch_size, 2, in_length],
+            Distribution::Default,
+            &device,
+        );
 
         let predicted = seq.try_output_shape([batch_size, 2, in_length]).unwrap();
         let actual = seq.forward(input).dims();
@@ -691,7 +699,7 @@ mod tests {
         let blocks = vec![block(2, 4, 2), block(4, 8, 1)];
         let seq = ConvSeq1d::try_new(blocks).unwrap();
 
-        let input = Tensor::<3>::random([2, 2, 8], Distribution::Default, &device);
+        let input = seeded_tensor::<3>(103, [2, 2, 8], Distribution::Default, &device);
 
         let output = seq.forward(input.clone());
         let expected = {

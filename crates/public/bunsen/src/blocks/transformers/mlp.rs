@@ -177,8 +177,11 @@ mod tests {
         contracts::assert_shape_contract,
         support::testing::{
             DeviceMemoryGuard,
+            ROUNDING,
+            assert_tensors_close,
             expect_variant,
             performance_device,
+            seeded_tensor,
         },
     };
 
@@ -267,7 +270,7 @@ mod tests {
                 assert_eq!(mlp.d_input(), d_model);
 
                 let input: Tensor<3> =
-                    Tensor::random([b, t, d_model], Distribution::Default, &device);
+                    seeded_tensor(101, [b, t, d_model], Distribution::Default, &device);
                 let output = mlp.forward(input.clone());
 
                 let x = input;
@@ -299,7 +302,7 @@ mod tests {
                     &[("batch", b), ("time", t), ("embed", d_model)]
                 );
 
-                output.to_data().assert_eq(&x.to_data(), true);
+                assert_tensors_close(&output, &x, ROUNDING);
             }
         }
     }

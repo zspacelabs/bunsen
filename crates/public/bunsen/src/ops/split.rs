@@ -150,7 +150,10 @@ mod tests {
     };
 
     use super::*;
-    use crate::support::testing::cpu_device;
+    use crate::support::testing::{
+        cpu_device,
+        seeded_tensor,
+    };
 
     #[test]
     fn test_split_padded_pads_the_short_chunk() {
@@ -281,7 +284,7 @@ mod tests {
     #[test]
     fn test_window_padded_matches_stacked_split_padded() {
         let device = cpu_device();
-        let input = Tensor::<3>::random([2, 5, 3], Distribution::Default, &device);
+        let input = seeded_tensor::<3>(101, [2, 5, 3], Distribution::Default, &device);
 
         let stacked: Tensor<4> = Tensor::stack(split_padded(input.clone(), 2, 1), 1);
 

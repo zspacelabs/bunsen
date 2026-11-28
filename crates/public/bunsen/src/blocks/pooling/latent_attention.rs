@@ -197,7 +197,10 @@ mod tests {
     use crate::{
         blocks::norm::BunsenLayerNormConfig,
         errors::testing::ErrorMatcher,
-        support::testing::cpu_device,
+        support::testing::{
+            cpu_device,
+            seeded_tensor,
+        },
     };
 
     fn config(
@@ -218,7 +221,7 @@ mod tests {
     fn test_pools_a_set() {
         let device = cpu_device();
         let pool: LatentAttentionPool = config(8, 2).init(&device);
-        let tokens = Tensor::<3>::random([2, 5, 8], Distribution::Default, &device);
+        let tokens = seeded_tensor::<3>(101, [2, 5, 8], Distribution::Default, &device);
         let pooled = pool.forward(tokens.clone());
         assert_eq!(pooled.dims(), [2, 8]);
         let reversed = tokens.flip([1]);

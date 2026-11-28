@@ -69,9 +69,14 @@
 //!
 //! [`seeded_tensor`] draws its values on the host from a seeded RNG, then
 //! uploads them, so a seed gives the same values on every backend.
-//! `Tensor::random` does not: it uses the backend's own RNG. Use
-//! `seeded_tensor` wherever two runs must see the same input: comparisons
-//! across backends, stored baselines and golden values.
+//! `Tensor::random` does not: it uses the backend's own RNG. A test's random
+//! input is a `seeded_tensor`, whatever the test checks: a failure then
+//! reproduces with the values that caused it, and comparisons across
+//! backends, stored baselines and golden values see one input.
+//!
+//! A check on a random rate (a dropout's, a noise's) states the probability
+//! and the number of draws, and [`assert_rate_close`] derives the band: six
+//! standard errors, and never a band that would pass a rate of 0 or 1.
 //!
 //! # Device memory
 //!

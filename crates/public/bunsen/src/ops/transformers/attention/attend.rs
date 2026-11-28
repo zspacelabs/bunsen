@@ -349,7 +349,10 @@ mod tests {
     };
     use crate::{
         burner::module::ModuleInit,
-        support::testing::cpu_device,
+        support::testing::{
+            cpu_device,
+            seeded_tensor,
+        },
     };
 
     type F = f32;
@@ -371,8 +374,18 @@ mod tests {
             crate::blocks::norm::BunsenNormalizationConfig::from(LayerNormConfig::new(d_model))
                 .init(&device);
 
-        let x = Tensor::<3>::random([batch, seq_len, d_model], Distribution::Default, &device);
-        let xa = Tensor::<3>::random([batch, cross_len, d_model], Distribution::Default, &device);
+        let x = seeded_tensor::<3>(
+            101,
+            [batch, seq_len, d_model],
+            Distribution::Default,
+            &device,
+        );
+        let xa = seeded_tensor::<3>(
+            102,
+            [batch, cross_len, d_model],
+            Distribution::Default,
+            &device,
+        );
 
         let out = cross_attn(&attn, ln.forward(x), xa);
 
@@ -393,7 +406,12 @@ mod tests {
             crate::blocks::norm::BunsenNormalizationConfig::from(LayerNormConfig::new(d_model))
                 .init(&device);
 
-        let x = Tensor::<3>::random([batch, seq_len, d_model], Distribution::Default, &device);
+        let x = seeded_tensor::<3>(
+            103,
+            [batch, seq_len, d_model],
+            Distribution::Default,
+            &device,
+        );
 
         let out = cross_attn(&attn, ln.forward(x.clone()), x);
         assert_eq!(out.context.dims(), [batch, seq_len, d_model]);
@@ -411,8 +429,8 @@ mod tests {
             crate::blocks::norm::BunsenNormalizationConfig::from(LayerNormConfig::new(d_model))
                 .init(&device);
 
-        let x = Tensor::<3>::random([batch, 4, d_model], Distribution::Default, &device);
-        let xa = Tensor::<3>::random([batch, 9, d_model * 2], Distribution::Default, &device);
+        let x = seeded_tensor::<3>(104, [batch, 4, d_model], Distribution::Default, &device);
+        let xa = seeded_tensor::<3>(105, [batch, 9, d_model * 2], Distribution::Default, &device);
 
         cross_attn(&attn, ln.forward(x), xa);
     }
@@ -442,7 +460,7 @@ mod tests {
             crate::blocks::norm::BunsenNormalizationConfig::from(LayerNormConfig::new(d_model))
                 .init(&device);
 
-        let x = Tensor::<3>::random([batch, seq, d_model], Distribution::Default, &device);
+        let x = seeded_tensor::<3>(106, [batch, seq, d_model], Distribution::Default, &device);
 
         // Uncached: one pass, causally masked.
         let mask = causal_mask(seq, 0, &device);
@@ -483,7 +501,7 @@ mod tests {
         let ln =
             crate::blocks::norm::BunsenNormalizationConfig::from(LayerNormConfig::new(d_model))
                 .init(&device);
-        let x = Tensor::<3>::random([batch, seq, d_model], Distribution::Default, &device);
+        let x = seeded_tensor::<3>(107, [batch, seq, d_model], Distribution::Default, &device);
 
         // Prefill 4, then step the last 2.
         let split = 4;
@@ -537,8 +555,13 @@ mod tests {
             crate::blocks::norm::BunsenNormalizationConfig::from(LayerNormConfig::new(d_model))
                 .init(&device);
 
-        let x = Tensor::<3>::random([batch, seq, d_model], Distribution::Default, &device);
-        let xa = Tensor::<3>::random([batch, cross_len, d_model], Distribution::Default, &device);
+        let x = seeded_tensor::<3>(108, [batch, seq, d_model], Distribution::Default, &device);
+        let xa = seeded_tensor::<3>(
+            109,
+            [batch, cross_len, d_model],
+            Distribution::Default,
+            &device,
+        );
 
         let uncached = mha
             .forward(MhaInput::new(ln.forward(x.clone()), xa.clone(), xa.clone()))
@@ -568,8 +591,13 @@ mod tests {
         let ln =
             crate::blocks::norm::BunsenNormalizationConfig::from(LayerNormConfig::new(d_model))
                 .init(&device);
-        let x = Tensor::<3>::random([rows, seq, d_model], Distribution::Default, &device);
-        let xa = Tensor::<3>::random([audio, cross_len, d_model], Distribution::Default, &device);
+        let x = seeded_tensor::<3>(110, [rows, seq, d_model], Distribution::Default, &device);
+        let xa = seeded_tensor::<3>(
+            111,
+            [audio, cross_len, d_model],
+            Distribution::Default,
+            &device,
+        );
 
         let mut shared = cache_for(&mha, rows, seq);
         let (k, v) = project_kv(&mha, xa.clone());

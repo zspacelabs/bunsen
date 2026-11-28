@@ -629,6 +629,7 @@ mod tests {
             DeviceMemoryGuard,
             cpu_device,
             performance_device,
+            seeded_tensor,
             tensor_to_vec_as,
         },
     };
@@ -1024,7 +1025,8 @@ mod tests {
                 .with_hop(16)
                 .with_n_fft(16),
         ] {
-            let hops = Tensor::<3>::random([steps, batch, cfg.hop], Distribution::Default, &device);
+            let hops =
+                seeded_tensor::<3>(101, [steps, batch, cfg.hop], Distribution::Default, &device);
 
             let coef: SlidingStft = cfg.init(&device);
             let mut seq_stft = coef.new_stream_context(batch);
@@ -1061,7 +1063,7 @@ mod tests {
 
         let coef: SlidingStft = cfg.init(&device);
         let mut stft = coef.new_stream_context(1);
-        let hop = Tensor::random([1, 16], Distribution::Default, &device);
+        let hop = seeded_tensor(102, [1, 16], Distribution::Default, &device);
         coef.analyze_stream(hop, &mut stft);
 
         stft.reset();

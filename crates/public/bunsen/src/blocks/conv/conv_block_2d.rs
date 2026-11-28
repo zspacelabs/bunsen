@@ -440,7 +440,10 @@ mod tests {
     use super::*;
     use crate::{
         errors::testing::ErrorMatcher,
-        support::testing::cpu_device,
+        support::testing::{
+            cpu_device,
+            seeded_tensor,
+        },
     };
 
     #[test]
@@ -524,7 +527,7 @@ mod tests {
 
         let layer: ConvBlock2d = config.init(&device);
 
-        let input = Tensor::random([2, 2, 10, 12], Distribution::Default, &device);
+        let input = seeded_tensor(101, [2, 2, 10, 12], Distribution::Default, &device);
         let output = layer.forward(input);
 
         assert_eq!(output.dims(), [2, 4, 6, 8]);
@@ -560,7 +563,8 @@ mod tests {
         let width = 10;
         let channels = 2;
 
-        let input = Tensor::random(
+        let input = seeded_tensor(
+            102,
             [batch_size, channels, height, width],
             Distribution::Default,
             &device,
@@ -604,7 +608,7 @@ mod tests {
         let device = cpu_device();
         let block: ConvBlock2d = same.init(&device);
         assert_eq!(block.try_output_resolution([19, 12]).unwrap(), [10, 6]);
-        let x = Tensor::<4>::random([1, 2, 19, 12], Distribution::Default, &device);
+        let x = seeded_tensor::<4>(103, [1, 2, 19, 12], Distribution::Default, &device);
         assert_eq!(block.forward(x).dims(), [1, 4, 10, 6]);
 
         let padded = ConvBlock2dConfig::new(

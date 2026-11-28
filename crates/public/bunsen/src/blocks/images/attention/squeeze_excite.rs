@@ -147,7 +147,10 @@ mod tests {
     use burn::tensor::Tolerance;
 
     use super::*;
-    use crate::support::testing::cpu_device;
+    use crate::support::testing::{
+        cpu_device,
+        seeded_tensor,
+    };
 
     /// timm's reductions: 1/16 of the channels in 8s, at least 8.
     #[test]
@@ -166,7 +169,12 @@ mod tests {
         assert_eq!((se.channels(), se.rd_channels()), (16, 8));
         se.fc2.weight = se.fc2.weight.map(|w| w.zeros_like());
         se.fc2.bias = se.fc2.bias.map(|b| b.map(|b| b.zeros_like()));
-        let x = Tensor::<4>::random([2, 16, 3, 5], burn::tensor::Distribution::Default, &device);
+        let x = seeded_tensor::<4>(
+            101,
+            [2, 16, 3, 5],
+            burn::tensor::Distribution::Default,
+            &device,
+        );
         se.forward(x.clone())
             .into_data()
             .assert_approx_eq::<f32>(&(x * 0.5).into_data(), Tolerance::absolute(1e-6));

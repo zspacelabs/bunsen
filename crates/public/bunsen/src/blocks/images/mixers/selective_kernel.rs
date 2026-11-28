@@ -369,7 +369,10 @@ mod tests {
     use super::*;
     use crate::{
         errors::testing::ErrorMatcher,
-        support::testing::cpu_device,
+        support::testing::{
+            cpu_device,
+            seeded_tensor,
+        },
     };
 
     fn bn() -> BunsenNormalizationConfig {
@@ -453,7 +456,7 @@ mod tests {
             BunsenActivationConfig::Relu,
         );
         let sk: SelectiveKernel = config.init(&device);
-        let x = Tensor::<4>::random([2, 8, 7, 7], Distribution::Default, &device);
+        let x = seeded_tensor::<4>(101, [2, 8, 7, 7], Distribution::Default, &device);
         let halves = x.clone().split(4, 1);
         let a = sk.paths[0].forward(halves[0].clone());
         let b = sk.paths[1].forward(halves[1].clone());

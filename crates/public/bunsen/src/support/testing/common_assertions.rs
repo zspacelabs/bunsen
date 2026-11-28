@@ -83,6 +83,42 @@ pub fn assert_scalar_close(
     }
 }
 
+/// Asserts that a rate observed over `n` independent draws is `expected`,
+/// within `sigmas` standard errors of a Bernoulli rate:
+/// `|observed - expected| <= sigmas * sqrt(expected * (1 - expected) / n)`.
+///
+/// The test states the probability and the sample size; the band follows from
+/// them. Six sigmas makes an unseeded check fail about once in 500 million
+/// runs.
+///
+/// # Panics
+///
+/// Panics if `observed` is outside the band; and, as a fault in the test, if
+/// `expected` is not strictly between 0 and 1 or the band reaches 0 or 1, so a
+/// check that would pass a rate of nothing (or everything) cannot be written.
+#[track_caller]
+pub fn assert_rate_close(
+    observed: f64,
+    expected: f64,
+    n: usize,
+    sigmas: f64,
+) {
+    assert!(
+        expected > 0.0 && expected < 1.0,
+        "a rate check wants an expected rate strictly between 0 and 1, not {expected}"
+    );
+    let band = sigmas * (expected * (1.0 - expected) / n as f64).sqrt();
+    assert!(
+        band < expected.min(1.0 - expected),
+        "a {sigmas}-sigma band over {n} draws ({band}) reaches 0 or 1 from {expected}: \
+         draw more"
+    );
+    assert!(
+        (observed - expected).abs() <= band,
+        "rate {observed}, expected {expected} +- {band} ({sigmas} sigmas over {n} draws)"
+    );
+}
+
 /// Asserts that a tensor matches a row-major host buffer.
 ///
 /// `tolerance` is a [`Tolerance`] or a [`NamedTolerance`](super::NamedTolerance),
@@ -354,6 +390,35 @@ mod tests {
             bool_tensor_to_vec(&ids.greater_elem(1)),
             [false, false, true, true]
         );
+    }
+
+    /// The band is `sigmas` standard errors: over 10,000 draws at 0.25, one
+    /// sigma is 0.00433, so six admit 0.25 +- 0.026.
+    #[test]
+    fn test_assert_rate_close() {
+        assert_rate_close(0.25, 0.25, 10_000, 6.0);
+        assert_rate_close(0.275, 0.25, 10_000, 6.0);
+        assert_rate_close(0.225, 0.25, 10_000, 6.0);
+    }
+
+    #[test]
+    #[should_panic(expected = "rate 0.28, expected 0.25")]
+    fn test_assert_rate_close_outside() {
+        assert_rate_close(0.28, 0.25, 10_000, 6.0);
+    }
+
+    /// Over 100 draws, six sigmas about 0.25 reach 0: the check could not
+    /// tell a dropout that drops nothing.
+    #[test]
+    #[should_panic(expected = "reaches 0 or 1")]
+    fn test_assert_rate_close_band_reaches_zero() {
+        assert_rate_close(0.25, 0.25, 100, 6.0);
+    }
+
+    #[test]
+    #[should_panic(expected = "strictly between 0 and 1")]
+    fn test_assert_rate_close_certain_rate() {
+        assert_rate_close(1.0, 1.0, 100, 6.0);
     }
 
     /// Within the tolerance, at its edge, and the non-finite rules.

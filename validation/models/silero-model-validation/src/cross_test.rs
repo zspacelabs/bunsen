@@ -26,6 +26,7 @@ mod vad_16k {
             testing::{
                 DeviceMemoryGuard,
                 performance_device,
+                seeded_tensor,
             },
         },
     };
@@ -73,8 +74,12 @@ mod vad_16k {
                 assert_eq!(vad.chunk_size(), 512)
             }
 
-            let input =
-                Tensor::<2>::random([batch, vad.chunk_size()], Distribution::Default, &device);
+            let input = seeded_tensor::<2>(
+                101,
+                [batch, vad.chunk_size()],
+                Distribution::Default,
+                &device,
+            );
             let state = vad.init_state(batch, &device);
 
             // ([batch], [2, batch, d_hidden])

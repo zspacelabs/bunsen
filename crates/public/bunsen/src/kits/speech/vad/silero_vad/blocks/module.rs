@@ -1026,6 +1026,7 @@ mod tests {
         support::testing::{
             DeviceMemoryGuard,
             performance_device,
+            seeded_tensor,
         },
     };
 
@@ -1281,7 +1282,8 @@ mod tests {
 
             let context = 64;
 
-            let input = Tensor::<2>::random(
+            let input = seeded_tensor::<2>(
+                101,
                 [batch, context + model.chunk_size()],
                 Distribution::Default,
                 &device,
@@ -1314,7 +1316,8 @@ mod tests {
             SileroVadSignalConfig::standard_8khz().to_structure(),
         ] {
             let model: SileroVad = cfg.init(&device);
-            let input = Tensor::random(
+            let input = seeded_tensor(
+                102,
                 [steps, batch, context + model.chunk_size()],
                 Distribution::Default,
                 &device,
@@ -1341,7 +1344,8 @@ mod tests {
         let batch = 8;
         let context = 64;
 
-        let input = Tensor::random(
+        let input = seeded_tensor(
+            103,
             [steps, batch, context + model.chunk_size()],
             Distribution::Default,
             &device,
@@ -1420,7 +1424,7 @@ mod tests {
         let model: SileroVad = SileroVadSignalConfig::standard_16khz()
             .to_structure()
             .init(&device);
-        let chunk = Tensor::random([1, model.chunk_size()], Distribution::Default, &device);
+        let chunk = seeded_tensor(104, [1, model.chunk_size()], Distribution::Default, &device);
         let _ = model.context_forward(chunk, zero_width_context(&model, &device));
     }
 
@@ -1434,7 +1438,12 @@ mod tests {
         let model: SileroVad = SileroVadSignalConfig::standard_16khz()
             .to_structure()
             .init(&device);
-        let chunks = Tensor::random([2, 1, model.chunk_size()], Distribution::Default, &device);
+        let chunks = seeded_tensor(
+            105,
+            [2, 1, model.chunk_size()],
+            Distribution::Default,
+            &device,
+        );
         let _ = model.context_forward_sequence(chunks, zero_width_context(&model, &device));
     }
 }

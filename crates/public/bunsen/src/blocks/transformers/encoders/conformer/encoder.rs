@@ -108,7 +108,10 @@ mod tests {
         },
         burner::module::ModuleInit,
         errors::testing::ErrorMatcher,
-        support::testing::cpu_device,
+        support::testing::{
+            cpu_device,
+            seeded_tensor,
+        },
     };
 
     #[test]
@@ -147,7 +150,7 @@ mod tests {
         use burn::tensor::Distribution;
         let device = cpu_device();
         let encoder = scaling_encoder();
-        let features = Tensor::<3>::random([2, 24, 40], Distribution::Default, &device);
+        let features = seeded_tensor::<3>(101, [2, 24, 40], Distribution::Default, &device);
 
         let (whole, whole_lengths) = encoder.forward(features.clone(), None);
         let (embs, lengths) = encoder.pre_encode(features.clone(), None);
@@ -180,7 +183,7 @@ mod tests {
         };
         let device = cpu_device();
         let encoder = scaling_encoder();
-        let embs = Tensor::<3>::random([2, 10, 16], Distribution::Default, &device);
+        let embs = seeded_tensor::<3>(102, [2, 10, 16], Distribution::Default, &device);
         let lengths = [10, 6];
 
         let batched = encoder.forward_pre_encoded(embs.clone(), Some(&lengths));

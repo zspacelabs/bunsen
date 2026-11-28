@@ -533,7 +533,10 @@ mod tests {
                 predicate,
             },
         },
-        support::testing::cpu_device,
+        support::testing::{
+            cpu_device,
+            seeded_tensor,
+        },
     };
 
     /// Builds a "same"-padded `ConvBlock2dConfig` (`out = in / stride` per
@@ -658,7 +661,7 @@ mod tests {
         assert_eq!(seq.try_output_resolution([10, 12]).unwrap(), [6, 8]);
         assert_eq!(seq.try_output_shape([1, 2, 10, 12]).unwrap(), [1, 4, 6, 8]);
 
-        let input = Tensor::<4>::random([1, 2, 10, 12], Distribution::Default, &device);
+        let input = seeded_tensor::<4>(101, [1, 2, 10, 12], Distribution::Default, &device);
         assert_eq!(seq.forward(input).dims(), [1, 4, 6, 8]);
     }
 
@@ -668,7 +671,8 @@ mod tests {
         let seq = ConvSeq2d::try_new(vec![block(2, 4, 2), block(4, 8, 2)]).unwrap();
 
         let batch_size = 3;
-        let input = Tensor::<4>::random([batch_size, 2, 16, 16], Distribution::Default, &device);
+        let input =
+            seeded_tensor::<4>(102, [batch_size, 2, 16, 16], Distribution::Default, &device);
 
         let predicted = seq.try_output_shape([batch_size, 2, 16, 16]).unwrap();
         let actual = seq.forward(input).dims();
@@ -689,7 +693,7 @@ mod tests {
         let blocks = vec![block(2, 4, 2), block(4, 8, 1)];
         let seq = ConvSeq2d::try_new(blocks).unwrap();
 
-        let input = Tensor::<4>::random([2, 2, 8, 8], Distribution::Default, &device);
+        let input = seeded_tensor::<4>(103, [2, 2, 8, 8], Distribution::Default, &device);
 
         let output = seq.forward(input.clone());
         let expected = {

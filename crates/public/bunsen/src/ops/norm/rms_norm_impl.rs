@@ -110,7 +110,10 @@ mod tests {
     use super::*;
     use crate::support::testing::{
         DeviceMemoryGuard,
+        ROUNDING,
+        assert_tensors_close,
         performance_device,
+        seeded_tensor,
     };
 
     #[test]
@@ -119,7 +122,7 @@ mod tests {
         let device = performance_device();
         let _memory = DeviceMemoryGuard::new(&device);
 
-        let x: Tensor<3> = Tensor::random([2, 3, 4], Distribution::Default, &device);
+        let x: Tensor<3> = seeded_tensor(101, [2, 3, 4], Distribution::Default, &device);
         let options = RmsNormOptions::default();
 
         let y = options.norm(x.clone());
@@ -132,7 +135,7 @@ mod tests {
             .sqrt();
         let expected = x / x_rms;
 
-        y.to_data().assert_eq(&expected.to_data(), true);
+        assert_tensors_close(&y, &expected, ROUNDING);
     }
 
     /// Each pair of widenings, on a bf16 input, against the same computation

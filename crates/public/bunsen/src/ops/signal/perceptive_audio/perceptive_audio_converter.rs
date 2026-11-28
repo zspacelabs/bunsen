@@ -876,6 +876,7 @@ mod tests {
             assert_tensor_close_to_vec,
             assert_tensors_close,
             performance_device,
+            seeded_tensor,
             tensor_to_vec_as,
         },
     };
@@ -965,7 +966,7 @@ mod tests {
         let conv: PerceptiveAudioConverter = opts.try_init(&device).ok_or_panic();
         assert_eq!(conv.stft.dft_cos.as_ref().unwrap().dims(), [n_fft, n_bins]);
 
-        let frames: Tensor<2> = Tensor::random([batch, n_fft], Distribution::Default, &device);
+        let frames: Tensor<2> = seeded_tensor(101, [batch, n_fft], Distribution::Default, &device);
 
         // `X[k] = Σ x[n]·e^(-2πikn/N)`, so the tables give `(re, im)` directly.
         let re = frames

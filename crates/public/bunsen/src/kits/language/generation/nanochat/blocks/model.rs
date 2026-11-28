@@ -1343,7 +1343,8 @@ mod tests {
 
         let mut kv_cache = gpt.new_kv_cache(batch_size, &device);
 
-        let input_tokens = Tensor::<2>::random(
+        let input_tokens = seeded_tensor::<2>(
+            101,
             [batch_size, seq_len],
             Distribution::Uniform(0.0, vocab_size as f64),
             &device,
@@ -1460,7 +1461,8 @@ mod tests {
         let _memory = DeviceMemoryGuard::new(&device);
 
         let mut gpt = tiny_gpt(&device);
-        let table: Tensor<2> = Tensor::random([16, 16], Distribution::Normal(0.0, 1.0), &device);
+        let table: Tensor<2> =
+            seeded_tensor(102, [16, 16], Distribution::Normal(0.0, 1.0), &device);
         let tokens: Tensor<2, Int> = Tensor::from_data([[3, 1, 4, 1, 5, 9]], &device);
 
         gpt.lm.embedding.weight = Param::from_tensor(table.clone());

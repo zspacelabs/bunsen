@@ -364,10 +364,7 @@ impl CanonicalKeys for CrossDecoderBlock {
 
 #[cfg(test)]
 mod tests {
-    use burn::{
-        prelude::Shape,
-        tensor::Distribution,
-    };
+    use burn::tensor::Distribution;
 
     use super::*;
     use crate::{
@@ -376,7 +373,10 @@ mod tests {
             cross_attn,
             self_attn,
         },
-        support::testing::DeviceMemoryGuard,
+        support::testing::{
+            DeviceMemoryGuard,
+            seeded_tensor,
+        },
     };
 
     #[test]
@@ -408,13 +408,26 @@ mod tests {
 
         let batch = 2;
         let seq_len = 10;
-        let shape: Shape = [batch, seq_len, d_model].into();
 
-        let x: Tensor<3> = Tensor::random(shape.clone(), Distribution::Default, &device);
-        let xa: Tensor<3> = Tensor::random(shape.clone(), Distribution::Default, &device);
+        let x: Tensor<3> = seeded_tensor(
+            101,
+            [batch, seq_len, d_model],
+            Distribution::Default,
+            &device,
+        );
+        let xa: Tensor<3> = seeded_tensor(
+            102,
+            [batch, seq_len, d_model],
+            Distribution::Default,
+            &device,
+        );
 
-        let mask: Tensor<3> =
-            Tensor::random([1, seq_len, seq_len], Distribution::Bernoulli(0.5), &device);
+        let mask: Tensor<3> = seeded_tensor(
+            103,
+            [1, seq_len, seq_len],
+            Distribution::Bernoulli(0.5),
+            &device,
+        );
         let mask = mask.bool();
 
         let result = block.forward(x.clone(), xa.clone(), mask.clone().into());
