@@ -166,6 +166,7 @@ mod dtype_assertions;
 mod expect_variant;
 mod leftover;
 pub mod matching;
+mod pieces;
 mod seeded;
 mod tensor_record;
 #[cfg(feature = "std")]
@@ -181,6 +182,7 @@ pub use device_memory::*;
 pub use dtype_assertions::*;
 pub use expect_variant::*;
 pub use leftover::*;
+pub use pieces::*;
 pub use seeded::*;
 pub use tensor_record::*;
 #[cfg(feature = "std")]

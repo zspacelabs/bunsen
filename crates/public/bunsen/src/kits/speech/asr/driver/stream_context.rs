@@ -993,6 +993,7 @@ mod tests {
         support::testing::{
             assert_scalar_close,
             cpu_device,
+            piece_ranges,
             tensor_to_vec_as,
         },
     };
@@ -1287,14 +1288,8 @@ mod tests {
         sizes: &[usize],
     ) -> Vec<TranscriptEvent> {
         let mut out = Vec::new();
-        let mut at = 0;
-        for &size in sizes.iter().cycle() {
-            if at >= samples.len() {
-                break;
-            }
-            let end = (at + size).min(samples.len());
-            out.extend(ctx.write_read(&samples[at..end]).unwrap());
-            at = end;
+        for r in piece_ranges(samples.len(), sizes) {
+            out.extend(ctx.write_read(&samples[r]).unwrap());
         }
         out.extend(ctx.end_read().unwrap());
         out
