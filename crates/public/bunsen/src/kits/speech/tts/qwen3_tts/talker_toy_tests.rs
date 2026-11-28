@@ -16,13 +16,12 @@ use serial_test::serial;
 
 use crate::{
     blocks::transformers::embedding::RotarySet,
-    burner::module::ModuleInit,
-    kits::{
-        speech::tts::qwen3_tts::{
-            blocks::Qwen3TtsTalker,
-            interop::qwen_tts::*,
+    kits::speech::tts::qwen3_tts::{
+        blocks::Qwen3TtsTalker,
+        testing::{
+            QWEN3_TTS_TOY_MODES,
+            Qwen3TtsToy,
         },
-        support::transformers::interop::TransformersConfigJson,
     },
     ops::transformers::attention::{
         KVCache,
@@ -42,32 +41,9 @@ use crate::{
     },
 };
 
-/// The fixture's prompt modes.
-pub(crate) const MODES: [&str; 6] = [
-    "english",
-    "english_upfront",
-    "auto",
-    "dialect",
-    "instructed",
-    "described",
-];
-
 fn load() -> (Qwen3TtsTalker, ToyFixture) {
-    let device = performance_device();
-    let dir = testdata!("qwen3_tts");
-    let json = TransformersConfigJson::parse(
-        &std::fs::read_to_string(dir.join("toy.config.json")).expect("read the toy config"),
-    )
-    .expect("parse the toy config");
-    let section = json
-        .section("model")
-        .and_then(|model| model.section("talker_config"))
-        .expect("the toy's talker_config");
-    let config = talker_config(&section).expect("the toy's config");
-    let mut fixture = ToyFixture::load(dir.join("toy.safetensors"), &device);
-    let mut model: Qwen3TtsTalker = config.init(&device);
-    load_talker_tensors(&mut model, fixture.take_weights(), None).expect("load the toy weights");
-    (model, fixture)
+    let toy = Qwen3TtsToy::load(testdata!("qwen3_tts"), &performance_device());
+    (toy.talker(), toy.fixture)
 }
 
 /// The first mode's prefill, through the stack and its final norm.
@@ -92,7 +68,7 @@ fn test_toy_prefill_hidden() {
 fn test_toy_take_logits() {
     let (_device, _memory) = guarded_performance_device();
     let (talker, fixture) = load();
-    for mode in MODES {
+    for mode in QWEN3_TTS_TOY_MODES {
         let io = |name: &str| format!("{mode}.{name}");
         let prompt = fixture.io::<3>(&io("prompt_embeds"));
         let steps = fixture.io::<2>(&io("step_embeds")).unsqueeze_dim::<3>(0);

@@ -12,17 +12,14 @@
 use serial_test::serial;
 
 use crate::{
-    burner::module::ModuleInit,
     kits::speech::tts::zonos3::{
         blocks::{
             Zonos3SpeakerEncoder,
             Zonos3SpeakerEncoderConfig,
             Zonos3SpeakerEncoderMeta,
         },
-        interop::zonos::{
-            Zonos3SpeakerEncoderMirror,
-            load_zonos3_speaker_tensors,
-        },
+        interop::zonos::Zonos3SpeakerEncoderMirror,
+        testing::Zonos3SpeakerToy,
     },
     support::testing::{
         ToyFixture,
@@ -34,24 +31,9 @@ use crate::{
     },
 };
 
-fn mirror() -> Zonos3SpeakerEncoderMirror {
-    let dir = testdata!("zonos3");
-    let json: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(dir.join("speaker_toy.config.json")).expect("read the toy config"),
-    )
-    .expect("parse the toy config");
-    serde_json::from_value(json["speaker_encoder"].clone()).expect("the toy's speaker section")
-}
-
 fn load() -> (Zonos3SpeakerEncoderConfig, Zonos3SpeakerEncoder, ToyFixture) {
-    let device = performance_device();
-    let dir = testdata!("zonos3");
-    let config = mirror().speaker_config().expect("the toy's config");
-    let mut fixture = ToyFixture::load(dir.join("speaker_toy.safetensors"), &device);
-    let mut model: Zonos3SpeakerEncoder = config.init(&device);
-    load_zonos3_speaker_tensors(&mut model, &config, fixture.take_weights(), None)
-        .expect("load the toy weights");
-    (config, model, fixture)
+    let toy = Zonos3SpeakerToy::load(testdata!("zonos3"), &performance_device());
+    (toy.config, toy.encoder, toy.fixture)
 }
 
 /// The toy's config and encoder answer the meta alike.

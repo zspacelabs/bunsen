@@ -43,10 +43,39 @@ impl ToneConfig {
     }
 }
 
+/// `samples` of a `hz` tone at `sample_rate`, amplitude 0.3, under a
+/// deterministic noise of amplitude 0.05: speech-like enough to exercise a
+/// front end's every bin, and the same on every run.
+pub fn noisy_tone(
+    samples: usize,
+    sample_rate: usize,
+    hz: f32,
+) -> Vec<f32> {
+    (0..samples)
+        .map(|n| {
+            let t = n as f32 / sample_rate as f32;
+            0.3 * (2.0 * core::f32::consts::PI * hz * t).sin()
+                + 0.05 * (((n * 7919) % 1009) as f32 / 504.5 - 1.0)
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::support::testing::assert_close_to_vec;
+
+    /// The tone and its noise: bounded by their amplitudes, and the same on
+    /// every call.
+    #[test]
+    fn test_noisy_tone() {
+        let a = noisy_tone(1_000, 16_000, 300.0);
+        assert_eq!(a.len(), 1_000);
+        assert!(a.iter().all(|x| x.abs() <= 0.35), "{a:?}");
+        assert_eq!(a, noisy_tone(1_000, 16_000, 300.0));
+        // Sample 0: no tone, and the noise's `0 / 504.5 - 1`.
+        assert_eq!(a[0], -0.05);
+    }
 
     #[test]
     fn test_duration() {

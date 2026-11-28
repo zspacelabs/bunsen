@@ -14,7 +14,6 @@ use serial_test::serial;
 
 use super::*;
 use crate::{
-    burner::module::ModuleInit,
     errors::{
         BunsenErrorKind,
         testing::ErrorMatcher,
@@ -22,39 +21,33 @@ use crate::{
     kits::{
         speech::tts::{
             driver::{
-                TtsChunkPolicy,
                 TtsDriver,
                 TtsDriverConfig,
                 TtsEngine,
                 TtsRequest,
                 TtsSamplingOverrides,
-                TtsSpeech,
                 TtsTakeRequest,
                 TtsVoiceChoice,
+                testing::check_stream_is_synthesis,
             },
             qwen3_tts::{
                 Qwen3TtsConstruct,
                 Qwen3TtsModelKind,
                 Qwen3TtsTokenizerFiles,
-                blocks::{
-                    Qwen3TtsCodecDecoder,
-                    Qwen3TtsDecodeConfig,
-                    Qwen3TtsModel,
-                },
+                blocks::Qwen3TtsDecodeConfig,
                 driver::Qwen3TtsTakeConfig,
                 interop::qwen_tts::*,
                 prompt::Qwen3TtsTextPlacement,
                 sampler::Qwen3TtsSamplerConfig,
+                testing::Qwen3TtsToy,
             },
         },
         support::{
             text::BunsenLanguageTag,
             tokens::testing::ToyTokenizer,
-            transformers::interop::TransformersConfigJson,
         },
     },
     support::testing::{
-        ToyFixture,
         expect_variant,
         guarded_performance_device,
         performance_device,
@@ -82,27 +75,10 @@ fn construct(
     kind: Qwen3TtsModelKind,
     instruction: bool,
 ) -> Arc<Qwen3TtsConstruct> {
-    let device = performance_device();
-    let dir = testdata!("qwen3_tts");
-    let text = std::fs::read_to_string(dir.join("toy.config.json")).expect("read");
-    let model_json = TransformersConfigJson::parse(&text)
-        .and_then(|c| c.section("model"))
-        .expect("the toy's model config");
-    let model_config = model_config(&model_json).expect("the toy");
-    let value: serde_json::Value = serde_json::from_str(&text).expect("parse");
-    let ids: Qwen3TtsPromptMirror =
-        serde_json::from_value(value["model"].clone()).expect("the toy's ids");
-    let codec_json: Qwen3TtsCodecDecoderMirror =
-        serde_json::from_value(value["codec"]["decoder_config"].clone()).expect("the codec");
-    let codec_config =
-        Qwen3TtsCodecDecoderMirror::codec_decoder_config(&codec_json).expect("the toy codec");
-
-    let mut fixture = ToyFixture::load(dir.join("toy.safetensors"), &device);
-    let weights = fixture.take_weights();
-    let mut model: Qwen3TtsModel = model_config.init(&device);
-    load_model_tensors(&mut model, weights.clone(), None).expect("the toy model");
-    let mut codec: Qwen3TtsCodecDecoder = codec_config.init(&device);
-    load_codec_decoder_tensors(&mut codec, &codec_config, weights, None).expect("the toy codec");
+    let toy = Qwen3TtsToy::load(testdata!("qwen3_tts"), &performance_device());
+    let (model_config, model) = toy.model();
+    let (codec_config, codec) = toy.codec();
+    let ids = toy.prompt_mirror();
 
     let take = Qwen3TtsTakeConfig::new()
         .with_talker(
@@ -311,16 +287,7 @@ fn test_stream_is_the_synthesis() {
     ] {
         let driver =
             qwen3_tts_driver(engine(Qwen3TtsEngineConfig::new().with_decode(decode))).unwrap();
-        let whole = driver.synthesize(&request).unwrap();
-        for chunks in [TtsChunkPolicy::new(), TtsChunkPolicy::new().with_max(1)] {
-            let mut stream = driver.stream(&request, chunks).unwrap();
-            let streamed = TtsSpeech::from_stream(&mut stream).unwrap();
-            assert_eq!(streamed.takes, whole.takes, "{decode:?} {chunks:?}");
-            assert_eq!(streamed.samples.len(), whole.samples.len());
-            for (a, b) in streamed.samples.iter().zip(&whole.samples) {
-                assert!((a - b).abs() <= 1e-4, "{decode:?} {chunks:?}: {a} vs {b}");
-            }
-        }
+        check_stream_is_synthesis(&driver, &request, 1e-4);
     }
 }
 

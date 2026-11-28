@@ -67,5 +67,8 @@ pub use voice_reference::*;
 #[cfg(all(feature = "audio", feature = "cache"))]
 pub use voice_reference_dir::*;
 
+#[cfg(feature = "testing")]
+pub mod testing;
+
 #[cfg(test)]
 mod tests;

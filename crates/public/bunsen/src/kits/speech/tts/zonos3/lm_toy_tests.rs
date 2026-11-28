@@ -13,7 +13,6 @@ use burn::prelude::*;
 use serial_test::serial;
 
 use crate::{
-    burner::module::ModuleInit,
     kits::speech::tts::zonos3::{
         blocks::{
             Zonos3Lm,
@@ -21,10 +20,7 @@ use crate::{
             Zonos3LmMeta,
             Zonos3RowConditioning,
         },
-        interop::zonos::{
-            Zonos3LmMirror,
-            load_zonos3_lm_tensors,
-        },
+        testing::Zonos3Toy,
     },
     ops::transformers::attention::KVCacheStorage,
     support::testing::{
@@ -73,19 +69,11 @@ impl Toy {
         device: &Device,
         dtype: Option<burn::tensor::FloatDType>,
     ) -> Self {
-        let device = device.clone();
-        let dir = testdata!("zonos3");
-        let json: serde_json::Value = serde_json::from_str(
-            &std::fs::read_to_string(dir.join("toy.config.json")).expect("read the toy config"),
-        )
-        .expect("parse the toy config");
-        let lm: Zonos3LmMirror =
-            serde_json::from_value(json["lm"].clone()).expect("the toy's lm section");
-        let config = lm.lm_config().expect("the toy's config");
-        let mut fixture = ToyFixture::load(dir.join("toy.safetensors"), &device);
-        let mut model: Zonos3Lm = config.init(&device);
-        load_zonos3_lm_tensors(&mut model, &config, fixture.take_weights(), dtype)
-            .expect("load the toy weights");
+        let toy = Zonos3Toy::load(testdata!("zonos3"), device);
+        let (config, model) = toy.lm(dtype);
+        let Zonos3Toy {
+            fixture, device, ..
+        } = toy;
         Self {
             config,
             model,
