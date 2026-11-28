@@ -142,9 +142,8 @@
 //!
 //! ```
 //! use bunsen::support::testing::{
-//!     DeviceMemoryGuard,
 //!     assert_tensors_close,
-//!     performance_device,
+//!     guarded_performance_device,
 //!     seeded_tensor,
 //! };
 //! use burn::tensor::{
@@ -152,8 +151,7 @@
 //!     Tolerance,
 //! };
 //!
-//! let device = performance_device();
-//! let _memory = DeviceMemoryGuard::new(&device);
+//! let (device, _memory) = guarded_performance_device();
 //!
 //! let x = seeded_tensor::<2>(7, [4, 8], Distribution::Default, &device);
 //! let y = (x.clone() * 3.0) / 3.0;
@@ -166,6 +164,7 @@ mod config_assertions;
 mod device_memory;
 mod dtype_assertions;
 mod expect_variant;
+mod leftover;
 pub mod matching;
 mod seeded;
 mod tensor_record;
@@ -181,6 +180,7 @@ pub use config_assertions::*;
 pub use device_memory::*;
 pub use dtype_assertions::*;
 pub use expect_variant::*;
+pub use leftover::*;
 pub use seeded::*;
 pub use tensor_record::*;
 #[cfg(feature = "std")]

@@ -10,25 +10,16 @@
 //! names, load through [`load_swin_tensors`]; each stage's map, the output
 //! tokens, the pooled features and the logits are checked against timm's.
 
-use burn::prelude::*;
 use serial_test::serial;
 
 use super::SwinV1ContractConfig;
 use crate::{
-    blocks::transformers::models::staged_vision_encoder::StagedVisionEncoderModel,
-    burner::module::ModuleInit,
     kits::images::{
-        classification::{
-            driver::ImageClassifier,
-            swin::interop::timm::load_swin_tensors,
-        },
-        support::encoder::{
-            ImageEncoder,
-            ImageFeatures,
-        },
+        classification::swin::interop::timm::load_swin_tensors,
+        support::testing::check_image_toy,
     },
     support::testing::{
-        ToyFixture,
+        Leftover,
         guarded_performance_device,
         testdata,
     },
@@ -46,23 +37,13 @@ fn check_toy(
     policy: SwinV1ContractConfig,
 ) {
     let (device, _memory) = guarded_performance_device();
-    let path = testdata!("swin").join(format!("{name}.safetensors"));
-    let mut fixture = ToyFixture::load(path, &device);
-    let mut model: StagedVisionEncoderModel = policy.init(&device);
-    let applied = load_swin_tensors(&mut model, fixture.take_weights()).expect("load the toy");
-    assert!(applied.unused.is_empty(), "{name}: {:?}", applied.unused);
-    let images: Tensor<4> = fixture.io("images");
-    let maps = model.stage_maps(images.clone());
-    assert_eq!(maps.len(), 2, "{name}: two stages");
-    for (k, map) in maps.into_iter().enumerate() {
-        fixture.assert_io(name, &format!("stage_{k}"), map);
-    }
-    let ImageFeatures::Tokens { tokens, .. } = model.forward_features(images.clone()) else {
-        panic!("{name}: a Swin's features are tokens");
-    };
-    fixture.assert_io(name, "features", tokens);
-    fixture.assert_io(name, "pooled", model.forward_pooled(images.clone()));
-    fixture.assert_io(name, "logits", model.forward_logits(images));
+    check_image_toy(
+        testdata!("swin").join(format!("{name}.safetensors")),
+        &policy,
+        |model, weights| load_swin_tensors(model, weights),
+        Leftover::None,
+        &device,
+    );
 }
 
 #[test]

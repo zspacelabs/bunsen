@@ -13,10 +13,7 @@
 //! [`load_resnetv2_tensors`]; each stage output, the pooled features and the
 //! logits are checked against timm's.
 
-use burn::{
-    nn::BatchNormConfig,
-    prelude::*,
-};
+use burn::nn::BatchNormConfig;
 use serial_test::serial;
 
 use super::{
@@ -26,17 +23,10 @@ use super::{
     interop::timm::load_resnetv2_tensors,
 };
 use crate::{
-    blocks::{
-        images::models::conv_net::ConvNetModel,
-        norm::EvoNormS0Config,
-    },
-    burner::module::ModuleInit,
-    kits::images::{
-        classification::driver::ImageClassifier,
-        support::encoder::ImageEncoder,
-    },
+    blocks::norm::EvoNormS0Config,
+    kits::images::support::testing::check_image_toy,
     support::testing::{
-        ToyFixture,
+        Leftover,
         guarded_performance_device,
         testdata,
     },
@@ -86,26 +76,13 @@ fn check_toy(
     policy: ResNetV2ContractConfig,
 ) {
     let (device, _memory) = guarded_performance_device();
-    let path = testdata!("resnetv2").join(format!("{name}.safetensors"));
-    let mut fixture = ToyFixture::load(path, &device);
-    let mut model: ConvNetModel = policy.init(&device);
-    let applied = load_resnetv2_tensors(&mut model, fixture.take_weights()).expect("load the toy");
-    assert!(
-        applied
-            .unused
-            .iter()
-            .all(|n| n.ends_with(".num_batches_tracked")),
-        "{name}: {:?}",
-        applied.unused
+    check_image_toy(
+        testdata!("resnetv2").join(format!("{name}.safetensors")),
+        &policy,
+        |model, weights| load_resnetv2_tensors(model, weights),
+        Leftover::Suffix(".num_batches_tracked"),
+        &device,
     );
-    let images: Tensor<4> = fixture.io("images");
-    let stages = model.forward_intermediates(images.clone());
-    assert_eq!(stages.len(), 5, "{name}: the stem and four stages");
-    for (k, stage) in stages.into_iter().enumerate() {
-        fixture.assert_io(name, &format!("stage_{k}"), stage);
-    }
-    fixture.assert_io(name, "pooled", model.forward_pooled(images.clone()));
-    fixture.assert_io(name, "logits", model.forward_logits(images));
 }
 
 /// `BiT`: weight-standardized convs, group norms, the `fixed` stem.

@@ -240,7 +240,7 @@ impl Scope<'_> {
         items: &[Item],
     ) {
         for item in items {
-            if is_test(item_attrs(item)) {
+            if is_test(item_attrs(item)) || is_test_module(item) {
                 continue;
             }
             self.store_gate(item);
@@ -262,9 +262,6 @@ impl Scope<'_> {
                 Item::Mod(m) => {
                     if let Some((_, content)) = &m.content {
                         let name = m.ident.to_string();
-                        if name == "tests" || name == "testing" {
-                            continue;
-                        }
                         self.segments.push(name);
                         self.items(content);
                         self.segments.pop();
@@ -392,6 +389,13 @@ fn item_name(item: &Item) -> String {
 
 /// Whether the attributes mark test code: `#[test]`, or a `cfg` that names
 /// `test`.
+/// A `tests` or `testing` module, inline or a file: test code, its
+/// declaration and its gate included (a `testing` module may need `store`
+/// for its fixtures).
+fn is_test_module(item: &Item) -> bool {
+    matches!(item, Item::Mod(m) if m.ident == "tests" || m.ident == "testing")
+}
+
 fn is_test(attrs: &[Attribute]) -> bool {
     attrs.iter().any(|a| {
         a.path().is_ident("test")
@@ -462,7 +466,7 @@ mod tests {
     }
 
     /// Test code is exempt: `#[cfg(test)]` items and modules, `#[test]`s, a
-    /// `tests` module.
+    /// `tests` or `testing` module, gated on `store` or not.
     #[test]
     fn test_test_code_is_exempt() {
         let source = r#"
@@ -471,6 +475,8 @@ mod tests {
             #[cfg(test)]
             mod tests { pub struct FixtureMirror; }
             mod testing { pub fn load_fixture_tensors() {} }
+            #[cfg(all(feature = "testing", feature = "store"))]
+            pub mod testing;
             #[test]
             #[cfg(feature = "store")]
             fn test_load() {}

@@ -34,5 +34,7 @@ pub mod imagenet;
 pub mod labels;
 #[cfg(feature = "store")]
 pub mod pretrained;
+#[cfg(feature = "testing")]
+pub mod testing;
 pub mod timm;
 pub mod transform;
