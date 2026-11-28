@@ -16,7 +16,6 @@ use crate::{
     burner::module::ModuleInit,
     errors::{
         BunsenErrorKind,
-        BunsenResult,
         testing::ErrorMatcher,
     },
     kits::{
@@ -62,10 +61,7 @@ use crate::{
                 voices::Zonos3Voice,
             },
         },
-        support::tokens::{
-            Detokenizer,
-            Tokenizer,
-        },
+        support::tokens::testing::ToyTokenizer,
     },
     support::testing::{
         ToyFixture,
@@ -78,51 +74,7 @@ use crate::{
 };
 
 /// Each byte `4 + byte % 16`, within the toy's 20 text ids.
-#[derive(Debug)]
-struct Bytes;
-
-impl Detokenizer for Bytes {
-    fn detokenize(
-        &self,
-        ids: &[i64],
-    ) -> BunsenResult<String> {
-        Ok(ids.iter().map(i64::to_string).collect::<Vec<_>>().join(" "))
-    }
-}
-
-impl Tokenizer for Bytes {
-    fn encode(
-        &self,
-        text: &str,
-    ) -> BunsenResult<Vec<i64>> {
-        Ok(text.bytes().map(|b| 4 + i64::from(b) % 16).collect())
-    }
-
-    fn encode_plain(
-        &self,
-        text: &str,
-    ) -> BunsenResult<Vec<i64>> {
-        self.encode(text)
-    }
-
-    fn token_id(
-        &self,
-        _content: &str,
-    ) -> Option<i64> {
-        None
-    }
-
-    fn contains(
-        &self,
-        id: i64,
-    ) -> bool {
-        (0..20).contains(&id)
-    }
-
-    fn len(&self) -> usize {
-        20
-    }
-}
+const BYTES: ToyTokenizer = ToyTokenizer::new(4, 16, 20);
 
 fn generation() -> Zonos3GenerationMirror {
     Zonos3GenerationMirror {
@@ -210,10 +162,10 @@ fn construct() -> Zonos3Construct {
 }
 
 /// The engine, its default voice the toy's.
-fn engine(config: Zonos3EngineConfig) -> Zonos3Engine<Bytes> {
+fn engine(config: Zonos3EngineConfig) -> Zonos3Engine<ToyTokenizer> {
     Zonos3Engine::new(
         Arc::new(construct()),
-        Bytes,
+        BYTES,
         config.with_default_voice("Toy".to_string()),
     )
     .expect("the toy engine")
@@ -267,7 +219,7 @@ fn test_generate_codes_cold() {
 #[serial]
 fn test_refusals() {
     let (_device, _memory) = guarded_performance_device();
-    let new = |config: Zonos3EngineConfig| Zonos3Engine::new(Arc::new(construct()), Bytes, config);
+    let new = |config: Zonos3EngineConfig| Zonos3Engine::new(Arc::new(construct()), BYTES, config);
     let error = new(Zonos3EngineConfig::new()
         .with_default_voice("Toy".to_string())
         .with_silence_prefill_frames(31))
@@ -339,7 +291,7 @@ fn test_conditions() {
     }
     let error = Zonos3Engine::new(
         Arc::new(construct()),
-        Bytes,
+        BYTES,
         Zonos3EngineConfig::new()
             .with_default_voice("Toy".to_string())
             .with_conditions(BTreeMap::from([("pitch".into(), 1.0)])),
@@ -568,7 +520,7 @@ fn test_build_voice() {
     construct.speaker = Some(toy_speaker());
     let engine = Zonos3Engine::new(
         Arc::new(construct),
-        Bytes,
+        BYTES,
         Zonos3EngineConfig::new().with_default_voice("Toy".to_string()),
     )
     .unwrap();

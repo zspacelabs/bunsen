@@ -7,7 +7,11 @@
 
 use core::ops::Range;
 
-use burn::prelude::*;
+use burn::{
+    module::Module,
+    prelude::*,
+    tensor::DType,
+};
 use serial_test::serial;
 
 use super::{
@@ -23,7 +27,10 @@ use super::{
 };
 use crate::{
     blocks::transformers::models::language_decoder::LmKvForwardHidden,
-    burner::module::ModuleInit,
+    burner::module::{
+        DTypeMapper,
+        ModuleInit,
+    },
     errors::testing::ErrorMatcher,
     kits::{
         language::generation::qwen3::Qwen3ContractConfig,
@@ -39,8 +46,11 @@ use crate::{
         },
     },
     support::testing::{
+        BF16_TOY_FRACTION,
         ToyFixture,
+        assert_close_to_largest,
         assert_io_close,
+        cpu_device,
         guarded_performance_device,
         performance_device,
         tensor_to_vec_as,
@@ -372,30 +382,10 @@ fn test_toy_audio_attention() {
 #[test]
 #[serial]
 fn test_toy_mixed_dtype() {
-    use burn::{
-        module::Module,
-        tensor::DType,
-    };
-
-    use crate::{
-        burner::module::DTypeMapper,
-        support::testing::cpu_device,
-    };
-
-    let device = cpu_device();
-    let toy = Toy::load_on(&device);
+    let toy = Toy::load_on(&cpu_device());
     let half = toy.model.clone().map(&mut DTypeMapper::new(DType::BF16));
     let audio = half.encode_audio(toy.features(), FEATURE_LEN);
     let embeds = half.prompt_embeds(&toy.ids(), audio).unwrap();
     let logits = half.forward_logits(embeds);
-    let expected: Tensor<3> = toy.io("logits");
-    let gap = (logits.cast(DType::F32) - expected.clone())
-        .abs()
-        .max()
-        .into_scalar::<f32>();
-    let scale = expected.abs().max().into_scalar::<f32>();
-    assert!(
-        gap <= 0.05 * scale,
-        "bf16 logits {gap} from f32 (max {scale})"
-    );
+    assert_close_to_largest("bf16 logits", logits, toy.io("logits"), BF16_TOY_FRACTION);
 }

@@ -2,7 +2,7 @@
 //!
 //! Small tokenizer files in the shapes real checkpoints ship, for tests of
 //! code that reads text through a
-//! [`Tokenizer`](crate::kits::support::tokens::Tokenizer). Each is the file's
+//! [`Tokenizer`]. Each is the file's
 //! contents, for `BunsenTokenizer::from_json` or
 //! `BunsenTokenizer::from_tiktoken_pickle` (feature `tokenizer`):
 //!
@@ -10,10 +10,129 @@
 //! - [`toy_byte_level_json`]: a `tokenizer.json` as Qwen3's is built.
 //! - `toy_tiktoken_pickle` (feature `tokenizer`): a pickled `tiktoken`
 //!   `Encoding`, as nanochat's `tokenizer.pkl` is.
+//!
+//! And [`ToyTokenizer`], a tokenizer with no file: ids from the characters,
+//! rendered back as their numbers, for a toy model whose text table is a few
+//! dozen rows.
 
 use serde_json::json;
 
-use crate::kits::support::tokens::byte_level::byte_alphabet;
+use crate::{
+    errors::BunsenResult,
+    kits::support::tokens::{
+        Detokenizer,
+        Tokenizer,
+        byte_level::byte_alphabet,
+    },
+};
+
+/// A tokenizer with no file, for a toy model's few-dozen-row text table.
+///
+/// - Encoding: a special's spelling is its id; any other character `c` is
+///   `offset + c % modulus` (its code point's).
+/// - Decoding: the ids as their numbers, joined by spaces; a toy's tests read
+///   ids, not text.
+/// - [`token_id`](Tokenizer::token_id) finds the specials; the vocabulary is
+///   `0..len`.
+#[derive(Debug, Clone, Copy)]
+pub struct ToyTokenizer {
+    /// The first id a plain character takes.
+    pub offset: i64,
+
+    /// How many ids the plain characters share.
+    pub modulus: u32,
+
+    /// The vocabulary size.
+    pub len: usize,
+
+    /// The special tokens, by spelling.
+    pub specials: &'static [(&'static str, i64)],
+}
+
+impl ToyTokenizer {
+    /// Characters from id `offset`, `modulus` of them, in a vocabulary of
+    /// `len`, with no specials.
+    pub const fn new(
+        offset: i64,
+        modulus: u32,
+        len: usize,
+    ) -> Self {
+        Self {
+            offset,
+            modulus,
+            len,
+            specials: &[],
+        }
+    }
+
+    /// This tokenizer with `specials`.
+    pub const fn with_specials(
+        self,
+        specials: &'static [(&'static str, i64)],
+    ) -> Self {
+        Self { specials, ..self }
+    }
+}
+
+impl Detokenizer for ToyTokenizer {
+    fn detokenize(
+        &self,
+        ids: &[i64],
+    ) -> BunsenResult<String> {
+        Ok(ids.iter().map(i64::to_string).collect::<Vec<_>>().join(" "))
+    }
+}
+
+impl Tokenizer for ToyTokenizer {
+    fn encode(
+        &self,
+        text: &str,
+    ) -> BunsenResult<Vec<i64>> {
+        let mut ids = Vec::new();
+        let mut rest = text;
+        while let Some(c) = rest.chars().next() {
+            match self.specials.iter().find(|(s, _)| rest.starts_with(s)) {
+                Some((s, id)) => {
+                    ids.push(*id);
+                    rest = &rest[s.len()..];
+                }
+                None => {
+                    ids.push(self.offset + i64::from(u32::from(c) % self.modulus));
+                    rest = &rest[c.len_utf8()..];
+                }
+            }
+        }
+        Ok(ids)
+    }
+
+    fn encode_plain(
+        &self,
+        text: &str,
+    ) -> BunsenResult<Vec<i64>> {
+        self.encode(text)
+    }
+
+    fn token_id(
+        &self,
+        content: &str,
+    ) -> Option<i64> {
+        self.specials
+            .iter()
+            .find(|(s, _)| *s == content)
+            .map(|(_, id)| *id)
+    }
+
+    fn contains(
+        &self,
+        id: i64,
+    ) -> bool {
+        usize::try_from(id).is_ok_and(|id| id < self.len)
+    }
+
+    fn len(&self) -> usize {
+        self.len
+    }
+}
 
 /// A toy SentencePiece-style tokenizer, as Gemma's `tokenizer.json` is
 /// built: spaces as `▁`, byte fallback, `<pad>` 0, `<eos>` 1, `<bos>` 2 and
@@ -185,4 +304,26 @@ pub fn toy_tiktoken_pickle() -> Vec<u8> {
     out.extend_from_slice(&state[2..state.len() - 1]);
     out.extend_from_slice(b"b.");
     out
+}
+
+#[cfg(test)]
+mod toy_tokenizer_tests {
+    use super::*;
+
+    const SPECIALS: &[(&str, i64)] = &[("<|im_start|>", 40), ("\n", 43)];
+
+    /// A special's spelling is its id, anywhere in the text; any other
+    /// character is `offset + c % modulus`; ids render as their numbers.
+    #[test]
+    fn test_toy_tokenizer_round() {
+        let t = ToyTokenizer::new(4, 30, 48).with_specials(SPECIALS);
+        // 'a' is 97: 4 + 97 % 30 = 11.
+        assert_eq!(t.encode("<|im_start|>a\n").unwrap(), [40, 11, 43]);
+        assert_eq!(t.encode_plain("a").unwrap(), [11]);
+        assert_eq!(t.detokenize(&[40, 11]).unwrap(), "40 11");
+        assert_eq!(t.token_id("\n"), Some(43));
+        assert_eq!(t.token_id("a"), None);
+        assert_eq!(t.len(), 48);
+        assert!(t.contains(47) && !t.contains(48) && !t.contains(-1));
+    }
 }
