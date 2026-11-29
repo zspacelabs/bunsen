@@ -40,7 +40,6 @@ use bunsen_app::logging::{
     LogArgs,
     LogPolicy,
 };
-use clap::ArgMatches;
 use log::LevelFilter;
 
 use crate::tts::{
@@ -192,14 +191,14 @@ pub struct TtsRunCommand {
 }
 
 impl TtsRunCommand {
-    /// Speaks the text; `matches` are the command's own, for the stage
-    /// flags' order.
-    pub fn run(
-        &self,
-        matches: &ArgMatches,
-    ) -> BunsenResult<()> {
+    /// Speaks the text; first, `--select-help` and `--model list`
+    /// ([`TtsModelArgs::answer_early`](crate::tts::TtsModelArgs::answer_early)).
+    pub fn run(&self) -> BunsenResult<()> {
         self.logging
             .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+        if self.model.answer_early()? {
+            return Ok(());
+        }
         #[cfg(feature = "live")]
         if self.playback.list()? {
             return Ok(());
@@ -218,9 +217,7 @@ impl TtsRunCommand {
         let text = self.read_text()?;
         let TtsLoaded {
             synthesizer, model, ..
-        } = self
-            .model
-            .load(matches, |family| self.driver_config(family))?;
+        } = self.model.load(|family| self.driver_config(family))?;
 
         let seed = self.seed.unwrap_or_else(clock_seed);
         let mut request = self.request(text, seed);
@@ -460,8 +457,7 @@ mod tests {
     /// Without `--out` or `--play`, the speech has nowhere to go.
     #[test]
     fn test_needs_a_destination() {
-        let matches = clap::ArgMatches::default();
-        let error = cli(&["hi"]).run(&matches).unwrap_err();
+        let error = cli(&["hi"]).run().unwrap_err();
         assert_eq!(error.kind(), bunsen::errors::BunsenErrorKind::Illegal);
         assert!(error.to_string().contains("--out"), "{error}");
     }

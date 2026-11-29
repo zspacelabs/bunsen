@@ -113,8 +113,8 @@ fn description(entry: &CatalogEntry) -> Option<&str> {
 }
 
 /// Axis uses, `{axis: default|other, ..}`: the default first, then the
-/// rest of what the use offers.
-fn axes_text(axes: &[ResolvedAxisUse]) -> Option<String> {
+/// rest of what the use offers; `None` without any.
+pub fn axes_text(axes: &[ResolvedAxisUse]) -> Option<String> {
     if axes.is_empty() {
         return None;
     }

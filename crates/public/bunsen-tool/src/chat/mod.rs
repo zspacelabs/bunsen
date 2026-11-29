@@ -25,9 +25,9 @@
 //!   renders it.
 //!
 //! - [`choose_checkpoint`]: the checkpoint a command chooses, by its `--model`s
-//!   and its stage and preset flags, among every family's builds in the
-//!   built-in catalog (or one family's) ([`chat_selection`]: the defaults, and
-//!   each family's `default`).
+//!   and its selection and preset flags, among every family's builds in the
+//!   built-in catalog (or one family's) ([`chat_menu`]: the builds, the
+//!   defaults, and each family's `default`).
 //!
 //! `bunsen-tool chat` runs them. Its `list`, `fetch`, `run` and `repl` take
 //! a checkpoint of any family by its name; `family qwen3`, `family gemma`

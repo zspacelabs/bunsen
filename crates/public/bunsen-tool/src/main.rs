@@ -32,7 +32,6 @@ use bunsen_tool::{
     text::TextCommandGroup,
 };
 use clap::{
-    ArgMatches,
     CommandFactory,
     FromArgMatches,
     Parser,
@@ -151,7 +150,7 @@ fn main() -> ExitCode {
         Ok(args) => args,
         Err(error) => error.exit(),
     };
-    match run(&args, &matches) {
+    match run(&args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("Error: {error:?}");
@@ -163,40 +162,21 @@ fn main() -> ExitCode {
     }
 }
 
-/// The matches of the subcommand `matches` ends in: the leaf command's
-/// own, whose flags it reads in command-line order.
-fn leaf(matches: &ArgMatches) -> &ArgMatches {
-    let mut at = matches;
-    while let Some((_, sub)) = at.subcommand() {
-        at = sub;
-    }
-    at
-}
-
-/// Runs the command `args`, parsed from `matches`: `catalog select`, `chat`
-/// and `decide` read their selection flags' order from them.
-fn run(
-    args: &Args,
-    matches: &ArgMatches,
-) -> BunsenResult<()> {
+/// Runs the command `args`.
+fn run(args: &Args) -> BunsenResult<()> {
     bunsen_app::logging::add_target_prefix(env!("CARGO_CRATE_NAME"));
     match &args.command {
         #[cfg(feature = "speech")]
         Command::Asr(cmd) => cmd.run(),
         #[cfg(feature = "speech")]
-        Command::Tts(cmd) => cmd.run(leaf(matches)),
-        Command::Chat(cmd) => cmd.run(leaf(matches)),
-        Command::Decide(cmd) => cmd.run(leaf(matches)),
+        Command::Tts(cmd) => cmd.run(),
+        Command::Chat(cmd) => cmd.run(),
+        Command::Decide(cmd) => cmd.run(),
         Command::Classify(cmd) => cmd.run(),
         Command::Embed(cmd) => cmd.run(),
         Command::Text(cmd) => cmd.run(),
         Command::Cache(cmd) => cmd.run(),
-        Command::Catalog(cmd) => cmd.run(
-            matches
-                .subcommand_matches("catalog")
-                .expect("the catalog subcommand"),
-            bunsen::data::catalog::builtin_stack()?,
-        ),
+        Command::Catalog(cmd) => cmd.run(bunsen::data::catalog::builtin_stack()?),
         Command::Summary(cmd) => cmd.run(),
         Command::Devices(cmd) => cmd.run(),
     }
@@ -355,10 +335,9 @@ mod tests {
         );
     }
 
-    /// `catalog` runs over the built-in catalog, at its own level of the
-    /// matches, so `select` sees its flags in command-line order.
+    /// `catalog` runs over the built-in catalog.
     #[test]
-    fn test_catalog_runs_through_its_matches() {
+    fn test_catalog_runs_over_the_builtin_catalog() {
         let argv = [
             "bunsen-tool".to_string(),
             "catalog".into(),
@@ -366,21 +345,15 @@ mod tests {
             "qwen3".into(),
             "--off".into(),
             "thinking".into(),
-            "--desc".into(),
-            "parameters".into(),
-            "--limit".into(),
-            "1".into(),
+            "--select".into(),
+            "[{order: {desc: parameters}}, {limit: 1}]".into(),
         ];
         let matches = Args::command().try_get_matches_from(argv).unwrap();
         let args = Args::from_arg_matches(&matches).unwrap();
         expect_variant!(let Command::Catalog(cmd) = &args.command, "the catalog command");
         let mut out = String::new();
-        cmd.run_into(
-            matches.subcommand_matches("catalog").unwrap(),
-            bunsen::data::catalog::builtin_stack().unwrap(),
-            &mut out,
-        )
-        .unwrap();
+        cmd.run_into(bunsen::data::catalog::builtin_stack().unwrap(), &mut out)
+            .unwrap();
         let results: Vec<&str> = out.lines().filter(|l| l.starts_with("- name:")).collect();
         assert_eq!(results, ["- name: qwen/qwen3/qwen3-8b"], "{out}");
     }

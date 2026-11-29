@@ -13,7 +13,6 @@ use bunsen_app::logging::{
     LogArgs,
     LogPolicy,
 };
-use clap::ArgMatches;
 use log::LevelFilter;
 
 use crate::tts::{
@@ -47,18 +46,19 @@ pub struct TtsBuildVoiceCommand {
 }
 
 impl TtsBuildVoiceCommand {
-    /// Builds the voice from the reference and writes it; `matches` are the
-    /// command's own, for the stage flags' order.
+    /// Builds the voice from the reference and writes it; first,
+    /// `--select-help` and `--model list`
+    /// ([`TtsModelArgs::answer_early`](crate::tts::TtsModelArgs::answer_early)).
     ///
     /// # Errors
     /// As [`TtsVoiceReference::read_dir`], the model's load and `build_voice`,
     /// and the voice's write.
-    pub fn run(
-        &self,
-        matches: &ArgMatches,
-    ) -> BunsenResult<()> {
+    pub fn run(&self) -> BunsenResult<()> {
         self.logging
             .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+        if self.model.answer_early()? {
+            return Ok(());
+        }
         let reference = TtsVoiceReference::read_dir(&self.reference_dir)?;
         build_voice_file(
             &reference,
@@ -66,7 +66,6 @@ impl TtsBuildVoiceCommand {
             &self.model,
             self.mode.as_deref(),
             &self.out,
-            matches,
         )
     }
 }
@@ -82,9 +81,8 @@ pub fn build_voice_file(
     model: &TtsModelArgs,
     mode: Option<&str>,
     out: &TtsVoiceOutArgs,
-    matches: &ArgMatches,
 ) -> BunsenResult<()> {
-    let loaded = model.load(matches, |_| Ok(TtsDriverConfig::new()))?;
+    let loaded = model.load(|_| Ok(TtsDriverConfig::new()))?;
     let voice = loaded.synthesizer.build_voice(reference, mode)?;
     let path = out.write(&voice, reference, reference_dir)?;
     eprintln!(

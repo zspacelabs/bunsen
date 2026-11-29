@@ -1,7 +1,6 @@
 //! The `chat` command group.
 
 use bunsen::errors::BunsenResult;
-use clap::ArgMatches;
 
 use super::{
     chat_fetch::ChatFetchCommand,
@@ -57,18 +56,14 @@ pub(super) enum ChatSubCommand {
 }
 
 impl ChatCommandGroup {
-    /// Runs the command; `matches` are the leaf command's own, for the
-    /// stage flags' order.
-    pub fn run(
-        &self,
-        matches: &ArgMatches,
-    ) -> BunsenResult<()> {
+    /// Runs the command.
+    pub fn run(&self) -> BunsenResult<()> {
         match &self.command {
             ChatSubCommand::List(cmd) => cmd.run(&ChatModelFamily::ALL),
             ChatSubCommand::Fetch(cmd) => cmd.run(None),
-            ChatSubCommand::Run(cmd) => cmd.run(None, matches),
-            ChatSubCommand::Repl(cmd) => cmd.run(None, matches),
-            ChatSubCommand::Family(cmd) => cmd.run(matches),
+            ChatSubCommand::Run(cmd) => cmd.run(None),
+            ChatSubCommand::Repl(cmd) => cmd.run(None),
+            ChatSubCommand::Family(cmd) => cmd.run(),
         }
     }
 }

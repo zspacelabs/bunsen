@@ -1,7 +1,6 @@
 //! The `decide` command group.
 
 use bunsen::errors::BunsenResult;
-use clap::ArgMatches;
 
 use super::{
     decide_fetch::DecideFetchCommand,
@@ -40,13 +39,10 @@ pub enum DecideSubCommand {
 }
 
 impl DecideCommandGroup {
-    /// Runs the command; `matches` are the leaf command's own.
-    pub fn run(
-        &self,
-        matches: &ArgMatches,
-    ) -> BunsenResult<()> {
+    /// Runs the command.
+    pub fn run(&self) -> BunsenResult<()> {
         match &self.command {
-            DecideSubCommand::Run(cmd) => cmd.run(matches),
+            DecideSubCommand::Run(cmd) => cmd.run(),
             DecideSubCommand::List(cmd) => cmd.run(),
             DecideSubCommand::Fetch(cmd) => cmd.run(),
         }
