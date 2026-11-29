@@ -94,3 +94,64 @@ semver = "1.0.28"
 sha2 = "0.11.0"
 tempfile = "3.27.0"
 ureq = "3.4.2"
+
+# bunsen's crates build against the root workspace's burn and cubecl forks,
+# and a dependency's `[patch]` doesn't reach this workspace: the same here.
+# TODO: drop these with the root's, once burn releases `buffer-allocator`.
+[patch.crates-io]
+burn                   = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-autodiff          = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-backend           = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-backend-extension = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-core              = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-cpu               = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-cubecl            = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-cubecl-fusion     = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-cuda              = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-dataset           = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-derive            = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-dispatch          = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-einsum            = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-flex              = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-fusion            = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-instrument        = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-instrument-macros = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-ir                = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-linalg            = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-nn                = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-optim             = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-pack              = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-remote            = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-rocm              = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-router            = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-signal            = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-std               = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-store             = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-tensor            = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-train             = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-vision            = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+burn-wgpu              = { git = "https://github.com/skewballfox/burn", rev = "b72f80871cc4df5d8868da7241010ebbd418e43b" }
+
+[patch."https://github.com/tracel-ai/cubecl"]
+cubecl = { git = "https://github.com/skewballfox/cubecl", rev = "4dbbe8cf76da6867a4468b459b5997e0a2aac4a8" }
+cubecl-common = { git = "https://github.com/skewballfox/cubecl", rev = "4dbbe8cf76da6867a4468b459b5997e0a2aac4a8" }
+cubecl-core = { git = "https://github.com/skewballfox/cubecl", rev = "4dbbe8cf76da6867a4468b459b5997e0a2aac4a8" }
+cubecl-cpp = { git = "https://github.com/skewballfox/cubecl", rev = "4dbbe8cf76da6867a4468b459b5997e0a2aac4a8" }
+cubecl-cpu = { git = "https://github.com/skewballfox/cubecl", rev = "4dbbe8cf76da6867a4468b459b5997e0a2aac4a8" }
+cubecl-cuda = { git = "https://github.com/skewballfox/cubecl", rev = "4dbbe8cf76da6867a4468b459b5997e0a2aac4a8" }
+cubecl-environment = { git = "https://github.com/skewballfox/cubecl", rev = "4dbbe8cf76da6867a4468b459b5997e0a2aac4a8" }
+cubecl-hip = { git = "https://github.com/skewballfox/cubecl", rev = "4dbbe8cf76da6867a4468b459b5997e0a2aac4a8" }
+cubecl-ir = { git = "https://github.com/skewballfox/cubecl", rev = "4dbbe8cf76da6867a4468b459b5997e0a2aac4a8" }
+cubecl-llvm = { git = "https://github.com/skewballfox/cubecl", rev = "4dbbe8cf76da6867a4468b459b5997e0a2aac4a8" }
+cubecl-macros = { git = "https://github.com/skewballfox/cubecl", rev = "4dbbe8cf76da6867a4468b459b5997e0a2aac4a8" }
+cubecl-macros-internal = { git = "https://github.com/skewballfox/cubecl", rev = "4dbbe8cf76da6867a4468b459b5997e0a2aac4a8" }
+cubecl-metal = { git = "https://github.com/skewballfox/cubecl", rev = "4dbbe8cf76da6867a4468b459b5997e0a2aac4a8" }
+cubecl-monitoring = { git = "https://github.com/skewballfox/cubecl", rev = "4dbbe8cf76da6867a4468b459b5997e0a2aac4a8" }
+cubecl-opt = { git = "https://github.com/skewballfox/cubecl", rev = "4dbbe8cf76da6867a4468b459b5997e0a2aac4a8" }
+cubecl-runtime = { git = "https://github.com/skewballfox/cubecl", rev = "4dbbe8cf76da6867a4468b459b5997e0a2aac4a8" }
+cubecl-server = { git = "https://github.com/skewballfox/cubecl", rev = "4dbbe8cf76da6867a4468b459b5997e0a2aac4a8" }
+cubecl-spirv = { git = "https://github.com/skewballfox/cubecl", rev = "4dbbe8cf76da6867a4468b459b5997e0a2aac4a8" }
+cubecl-std = { git = "https://github.com/skewballfox/cubecl", rev = "4dbbe8cf76da6867a4468b459b5997e0a2aac4a8" }
+cubecl-tile = { git = "https://github.com/skewballfox/cubecl", rev = "4dbbe8cf76da6867a4468b459b5997e0a2aac4a8" }
+cubecl-wgpu = { git = "https://github.com/skewballfox/cubecl", rev = "4dbbe8cf76da6867a4468b459b5997e0a2aac4a8" }
+cubecl-zspace = { git = "https://github.com/skewballfox/cubecl", rev = "4dbbe8cf76da6867a4468b459b5997e0a2aac4a8" }
