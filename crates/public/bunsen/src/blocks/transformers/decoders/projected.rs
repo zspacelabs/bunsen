@@ -233,6 +233,7 @@ mod tests {
         },
         support::testing::{
             ROUNDING,
+            assert_meta,
             assert_tensors_close,
             guarded_performance_device,
             seeded_tensor,
@@ -261,11 +262,12 @@ mod tests {
             .with_output_width(Some(5))
             .with_bias(true);
         let model = config.try_init(&device).unwrap();
-        let meta = |m: &dyn ProjectedDecoderStackMeta| {
-            [m.input_width(), m.d_model(), m.n_layers(), m.output_width()]
-        };
-        assert_eq!(meta(&config), [6, 8, 2, 5]);
-        assert_eq!(meta(&model), meta(&config));
+        assert_meta!([config, model] => {
+            input_width: 6,
+            d_model: 8,
+            n_layers: 2,
+            output_width: 5,
+        });
         assert!(model.input_proj.bias.is_some());
 
         let x = seeded_tensor(3, [2, 7, 6], Distribution::Normal(0.0, 1.0), &device);
@@ -282,7 +284,7 @@ mod tests {
             .try_init(&device)
             .unwrap();
         assert!(bare.output_proj.is_none() && bare.input_proj.bias.is_none());
-        assert_eq!(meta(&bare), [6, 8, 2, 8]);
+        assert_meta!([bare] => { input_width: 6, d_model: 8, n_layers: 2, output_width: 8 });
         assert_eq!(
             bare.forward(seeded_tensor(
                 4,

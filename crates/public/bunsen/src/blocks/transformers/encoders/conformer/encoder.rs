@@ -110,6 +110,7 @@ mod tests {
         burner::module::ModuleInit,
         errors::testing::ErrorMatcher,
         support::testing::{
+            assert_meta,
             cpu_device,
             seeded_tensor,
         },
@@ -124,9 +125,7 @@ mod tests {
             2,
         );
         let module: SubsampledEncoder = config.init(&cpu_device());
-        assert_eq!(module.d_model(), config.d_model());
-        assert_eq!(module.n_layers(), config.n_layers());
-        assert_eq!(module.subsampling_factor(), config.subsampling_factor());
+        assert_meta!([config, module] agree => d_model, n_layers, subsampling_factor);
 
         let (y, lengths) = module.forward(Tensor::zeros([1, 24, 20], &cpu_device()), None);
         assert_eq!(y.dims(), [1, 3, 16]);

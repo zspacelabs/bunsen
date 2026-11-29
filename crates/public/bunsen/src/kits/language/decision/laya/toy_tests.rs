@@ -31,6 +31,7 @@ use crate::{
     support::testing::{
         ToyFixture,
         assert_io_close,
+        assert_meta,
         assert_scalar_close,
         cpu_device,
         guarded_performance_device,
@@ -196,7 +197,6 @@ fn test_meta() {
         .with_n_act(3)
         .with_act_hidden(5);
     let model: LayaModel = config.init(&cpu_device());
-    let answers = |m: &dyn LayaMeta| [m.d_model(), m.head_layers(), m.n_act(), m.act_hidden()];
-    assert_eq!(answers(&config), answers(&model));
-    assert_eq!(answers(&config)[1..], [1, 3, 5]);
+    assert_meta!([config, model] => { head_layers: 1, n_act: 3, act_hidden: 5 });
+    assert_meta!([config, model] agree => d_model);
 }

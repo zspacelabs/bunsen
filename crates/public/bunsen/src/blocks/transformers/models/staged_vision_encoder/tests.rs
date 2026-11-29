@@ -41,6 +41,7 @@ use crate::{
     errors::testing::ErrorMatcher,
     support::testing::{
         ROUNDING,
+        assert_meta,
         assert_tensors_close,
         cpu_device,
         seeded_tensor,
@@ -109,8 +110,7 @@ fn test_shapes_and_meta() {
     let device = cpu_device();
     let config = tiny();
     let model: StagedVisionEncoderModel = config.init(&device);
-    assert_eq!(config.stage_grids(), [[8, 8], [4, 4]]);
-    assert_eq!(model.stage_grids(), config.stage_grids());
+    assert_meta!([config, model] => { stage_grids: [[8, 8], [4, 4]] });
     assert_eq!(model.stage_widths(), [8, 16]);
     assert_eq!(model.d_features(), 16);
     assert_eq!(model.num_classes(), 5);

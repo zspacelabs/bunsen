@@ -200,7 +200,10 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::cpu_device;
+    use crate::support::testing::{
+        assert_meta,
+        cpu_device,
+    };
 
     /// A config non-default in every field, and the front end built from it,
     /// answer the meta alike; the converter's tables live on the front end's
@@ -215,10 +218,7 @@ mod tests {
             .with_min_valid_samples(4000)
             .with_log_mel(LogMelFrontEndConfig::new().with_range_clamp_db(6.0));
         let front: Qwen3AsrFrontEnd = config.init(&device);
-        assert_eq!(front.sample_rate(), config.sample_rate());
-        assert_eq!(front.hop(), config.hop());
-        assert_eq!(front.n_mels(), config.n_mels());
-        assert_eq!(front.min_samples(), config.min_samples());
+        assert_meta!([config, front] agree => sample_rate, hop, n_mels, min_samples);
         assert_eq!(front.min_valid_samples(), 4000);
         assert_eq!(front.devices(), vec![device.clone()]);
 

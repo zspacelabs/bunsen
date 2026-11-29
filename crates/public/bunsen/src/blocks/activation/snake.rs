@@ -196,7 +196,10 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::cpu_device;
+    use crate::support::testing::{
+        assert_meta,
+        cpu_device,
+    };
 
     fn x(device: &Device) -> Tensor<3> {
         Tensor::from_floats([[[-1.5, 0.25, 2.0], [0.5, -0.75, 3.0]]], device)
@@ -213,10 +216,7 @@ mod tests {
             SnakeActivationConfig::snake_beta_log_scale(3),
         ] {
             let snake = config.init(&device);
-            assert_eq!(snake.channels(), config.channels());
-            assert_eq!(snake.separate_magnitude(), config.separate_magnitude());
-            assert_eq!(snake.log_scale(), config.log_scale());
-            assert_eq!(snake.epsilon(), config.epsilon());
+            assert_meta!([config, snake] agree => channels, separate_magnitude, log_scale, epsilon);
             let start = if config.log_scale { 0.0 } else { 1.0 };
             snake
                 .alpha

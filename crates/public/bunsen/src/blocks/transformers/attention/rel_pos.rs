@@ -261,7 +261,10 @@ mod tests {
     use crate::{
         errors::testing::ErrorMatcher,
         ops::transformers::attention::rel_position_table,
-        support::testing::cpu_device,
+        support::testing::{
+            assert_meta,
+            cpu_device,
+        },
     };
 
     #[test]
@@ -269,8 +272,7 @@ mod tests {
     fn test_meta() {
         let config = RelPosSelfAttentionConfig::new(12, 3).with_bias(false);
         let module: RelPosSelfAttention = config.init(&cpu_device());
-        assert_eq!(module.d_model(), config.d_model());
-        assert_eq!(module.n_heads(), config.n_heads());
+        assert_meta!([config, module] agree => d_model, n_heads);
         assert_eq!(module.d_head(), 4);
         assert!(module.query.bias.is_none());
         assert!(module.pos.bias.is_none());

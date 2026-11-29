@@ -198,6 +198,7 @@ mod tests {
 
     use super::*;
     use crate::support::testing::{
+        assert_meta,
         assert_tensors_close,
         cpu_device,
         seeded_tensor,
@@ -212,8 +213,7 @@ mod tests {
             .with_act(BunsenActivationConfig::Relu)
             .with_bias(true);
         let block: AdaptiveScale = config.init(&cpu_device());
-        assert_eq!(block.d_model(), config.d_model());
-        assert_eq!(block.d_hidden(), config.d_hidden());
+        assert_meta!([config, block] agree => d_model, d_hidden);
         assert!(block.mlp.linear1.bias.is_some() && block.mlp.linear2.bias.is_some());
         assert!(matches!(
             block.mlp.act,

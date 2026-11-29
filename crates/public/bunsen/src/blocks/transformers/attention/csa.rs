@@ -1015,6 +1015,7 @@ mod tests {
         },
         ops::transformers::attention::KVCacheConfig,
         support::testing::{
+            assert_meta,
             assert_tensors_close,
             cpu_device,
             guarded_performance_device,
@@ -1510,10 +1511,7 @@ mod tests {
             .with_output_bias(true)
             .with_sliding_window(Some(3));
         let csa: CausalSelfAttention = cfg.init(1, &device);
-        assert_eq!(csa.d_model(), cfg.d_model());
-        assert_eq!(csa.n_heads(), cfg.n_heads());
-        assert_eq!(csa.n_kv_heads(), cfg.n_kv_heads());
-        assert_eq!(csa.head_dim(), cfg.head_dim());
+        assert_meta!([cfg, csa] agree => d_model, n_heads, n_kv_heads, head_dim);
         assert_eq!(csa.qk_norm, cfg.qk_norm);
         assert_eq!(csa.sliding_window, cfg.sliding_window);
         assert!(csa.q_norm.is_none() && csa.k_norm.is_none());

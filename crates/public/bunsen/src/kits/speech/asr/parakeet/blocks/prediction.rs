@@ -312,6 +312,7 @@ mod tests {
 
     use super::*;
     use crate::support::testing::{
+        assert_meta,
         cpu_device,
         tensor_to_vec_as,
     };
@@ -321,9 +322,7 @@ mod tests {
     fn test_meta() {
         let config = TdtPredictionNetworkConfig::new(11, 6).with_n_layers(3);
         let module: TdtPredictionNetwork = config.init(&cpu_device());
-        assert_eq!(module.n_vocab(), config.n_vocab());
-        assert_eq!(module.d_pred(), config.d_pred());
-        assert_eq!(module.n_layers(), config.n_layers());
+        assert_meta!([config, module] agree => n_vocab, d_pred, n_layers);
 
         let tokens = Tensor::<2, Int>::from_data([[1, 2, 3], [4, 5, 10]], &cpu_device());
         assert_eq!(module.forward(tokens).dims(), [2, 3, 6]);

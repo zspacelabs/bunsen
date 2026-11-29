@@ -418,6 +418,7 @@ mod tests {
     use crate::support::testing::{
         ToyFixture,
         assert_io_close_within,
+        assert_meta,
         cpu_device,
         guarded_performance_device,
         performance_device,
@@ -445,11 +446,13 @@ mod tests {
             .with_frame_shift_ms(8.0)
             .with_num_mel_bins(40);
         let fbank = config.init(&cpu_device());
+        assert_meta!([config, fbank] => {
+            frame_len: 160,
+            frame_shift: 64,
+            fft_size: 256,
+            num_mel_bins: 40,
+        });
         for meta in [&config as &dyn KaldiFbankMeta, &fbank] {
-            assert_eq!(meta.frame_len(), 160);
-            assert_eq!(meta.frame_shift(), 64);
-            assert_eq!(meta.fft_size(), 256);
-            assert_eq!(meta.num_mel_bins(), 40);
             assert_eq!(meta.frames_for(4800), 73);
             assert_eq!(meta.frames_for(160), 1);
             assert_eq!(meta.frames_for(159), 0);

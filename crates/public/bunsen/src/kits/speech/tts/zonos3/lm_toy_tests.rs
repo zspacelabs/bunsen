@@ -26,6 +26,7 @@ use crate::{
     support::testing::{
         ToyFixture,
         assert_io_close_within,
+        assert_meta,
         guarded_performance_device,
         performance_device,
         testdata,
@@ -163,21 +164,14 @@ fn test_toy_config() {
 fn test_toy_meta() {
     let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
-    let answers = |m: &dyn Zonos3LmMeta| {
-        [
-            m.d_model(),
-            m.n_layers(),
-            m.n_codebooks(),
-            m.codebook_size(),
-            m.text_rows(),
-            m.speaker_dim(),
-            m.audio_vocab(),
-            m.eoa_id(),
-            m.audio_pad_id(),
-        ]
-    };
-    assert_eq!(answers(&toy.config), answers(&toy.model));
-    assert_eq!(answers(&toy.config)[..5], [64, 2, 10, 16, 21]);
+    assert_meta!([toy.config, toy.model] => {
+        d_model: 64,
+        n_layers: 2,
+        n_codebooks: 10,
+        codebook_size: 16,
+        text_rows: 21,
+    });
+    assert_meta!([toy.config, toy.model] agree => speaker_dim, audio_vocab, eoa_id, audio_pad_id);
 }
 
 /// Every stage of a full pass: the summed and the conditioned embeddings,

@@ -282,7 +282,10 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::cpu_device;
+    use crate::support::testing::{
+        assert_meta,
+        cpu_device,
+    };
 
     fn toy() -> VoxtralRealtimeConfig {
         VoxtralRealtimeConfig::new(
@@ -300,11 +303,7 @@ mod tests {
         let device = cpu_device();
         let config = toy();
         let model: VoxtralRealtime = config.init(&device);
-        assert_eq!(model.n_mels(), config.n_mels());
-        assert_eq!(model.d_audio(), config.d_audio());
-        assert_eq!(model.d_text(), config.d_text());
-        assert_eq!(model.n_vocab(), config.n_vocab());
-        assert_eq!(model.downsample(), config.downsample());
+        assert_meta!([config, model] agree => n_mels, d_audio, d_text, n_vocab, downsample);
         assert_eq!(config.mel_frames_per_position(), 4);
         assert_eq!(
             VoxtralRealtimeConfig::voxtral_mini_4b_realtime().mel_frames_per_position(),

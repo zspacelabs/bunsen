@@ -723,6 +723,7 @@ mod tests {
     use crate::{
         errors::testing::ErrorMatcher,
         support::testing::{
+            assert_meta,
             cpu_device,
             seeded_tensor,
         },
@@ -742,18 +743,6 @@ mod tests {
             .with_rope_base(500.0)
     }
 
-    fn assert_meta_agree(
-        a: &impl SortformerMeta,
-        b: &impl SortformerMeta,
-    ) {
-        assert_eq!(a.n_mels(), b.n_mels());
-        assert_eq!(a.d_model(), b.d_model());
-        assert_eq!(a.d_hidden(), b.d_hidden());
-        assert_eq!(a.n_speakers(), b.n_speakers());
-        assert_eq!(a.subsampling_factor(), b.subsampling_factor());
-        assert_eq!(a.output_upsampling(), b.output_upsampling());
-    }
-
     /// The policy, its structure and the module answer the meta alike, and
     /// both pathways build the same module.
     #[test]
@@ -764,9 +753,14 @@ mod tests {
         let device = cpu_device();
         let direct: Sortformer = policy.init(&device);
         let lowered: Sortformer = structure.init(&device);
-        assert_meta_agree(&policy, &structure);
-        assert_meta_agree(&policy, &direct);
-        assert_meta_agree(&direct, &lowered);
+        assert_meta!([policy, structure, direct, lowered] agree =>
+            n_mels,
+            d_model,
+            d_hidden,
+            n_speakers,
+            subsampling_factor,
+            output_upsampling,
+        );
         assert_eq!(direct.num_params(), lowered.num_params());
         assert!(direct.silence.is_some());
 

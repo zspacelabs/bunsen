@@ -1282,6 +1282,7 @@ mod tests {
         errors::testing::ErrorMatcher,
         support::testing::{
             ROUNDING,
+            assert_meta,
             assert_tensors_close,
             cpu_device,
             guarded_performance_device,
@@ -1409,17 +1410,7 @@ mod tests {
         let structure = policy.to_structure();
         let a: DecoderStack = policy.init(&device);
         let b: DecoderStack = structure.init(&device);
-        for meta in [&a as &dyn DecoderStackMeta, &b, &structure] {
-            assert_eq!(
-                (
-                    meta.d_model(),
-                    meta.n_layers(),
-                    meta.n_kv_heads(),
-                    meta.head_dim()
-                ),
-                (16, 3, 2, 8)
-            );
-        }
+        assert_meta!([a, b, structure] => { d_model: 16, n_layers: 3, n_kv_heads: 2, head_dim: 8 });
         assert_eq!(a.num_params(), b.num_params());
         assert_eq!(
             a.kv_cache_config(64).seq_len,
@@ -1481,8 +1472,7 @@ mod tests {
             (structure.clone().into(), structure),
         ] {
             let lowered = variant.to_structure();
-            assert_eq!(lowered.layer_windows(), expected.layer_windows());
-            assert_eq!(lowered.n_layers(), expected.n_layers());
+            assert_meta!([expected, lowered] agree => layer_windows, n_layers);
             let a: DecoderStack = variant.init(&device);
             let b: DecoderStack = expected.init(&device);
             assert_eq!(a.num_params(), b.num_params());

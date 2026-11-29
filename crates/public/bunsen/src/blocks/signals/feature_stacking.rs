@@ -267,7 +267,10 @@ mod tests {
     use super::*;
     use crate::{
         errors::testing::ErrorMatcher,
-        support::testing::cpu_device,
+        support::testing::{
+            assert_meta,
+            cpu_device,
+        },
     };
 
     #[test]
@@ -277,9 +280,7 @@ mod tests {
             .with_factor(3)
             .with_bias(true);
         let module: FeatureStacking = config.init(&cpu_device());
-        assert_eq!(module.d_input(), config.d_input());
-        assert_eq!(module.d_output(), config.d_output());
-        assert_eq!(module.factor(), config.factor());
+        assert_meta!([config, module] agree => d_input, d_output, factor);
         assert!(module.projection.bias.is_some());
         assert_eq!(module.output_len(7), 3);
         ErrorMatcher::illegal().assert_err(&ModuleInit::<FeatureStacking>::try_init(

@@ -192,15 +192,17 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::cpu_device;
+    use crate::support::testing::{
+        assert_meta,
+        cpu_device,
+    };
 
     #[test]
     #[serial]
     fn test_meta() {
         let config = ConformerConvolutionConfig::new(6, 5).with_bias(false);
         let module: ConformerConvolution = config.init(&cpu_device());
-        assert_eq!(module.d_model(), config.d_model());
-        assert_eq!(module.kernel_size(), config.kernel_size());
+        assert_meta!([config, module] agree => d_model, kernel_size);
 
         let y = module.forward(Tensor::zeros([2, 7, 6], &cpu_device()), None);
         assert_eq!(y.dims(), [2, 7, 6]);

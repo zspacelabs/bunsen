@@ -80,7 +80,10 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::cpu_device;
+    use crate::support::testing::{
+        assert_meta,
+        cpu_device,
+    };
 
     /// The config and the module built from it answer the meta alike.
     #[test]
@@ -88,8 +91,7 @@ mod tests {
     fn test_meta() {
         let config = PowActivationConfig::new(3.0);
         let module = config.init(&cpu_device());
-        assert_eq!(config.exponent(), 3.0);
-        assert_eq!(module.exponent(), config.exponent());
+        assert_meta!([config, module] => { exponent: 3.0 });
     }
 
     /// `x^p` against values computed by hand.

@@ -381,6 +381,7 @@ mod tests {
             },
         },
         support::testing::{
+            assert_meta,
             assert_tensors_close,
             cpu_device,
             seeded_tensor,
@@ -416,17 +417,12 @@ mod tests {
         for (input_width, projected) in [(10, true), (8, false)] {
             let config = config(input_width, 8);
             let model: DepthDecoder = config.init(&device);
-            for meta in [&config as &dyn DepthDecoderMeta, &model] {
-                assert_eq!(
-                    [
-                        meta.input_width(),
-                        meta.width(),
-                        meta.codebooks(),
-                        meta.vocab()
-                    ],
-                    [input_width, 8, 3, 7]
-                );
-            }
+            assert_meta!([config, model] => {
+                input_width: input_width,
+                width: 8,
+                codebooks: 3,
+                vocab: 7,
+            });
             assert_eq!(model.input_proj.is_some(), projected);
         }
     }

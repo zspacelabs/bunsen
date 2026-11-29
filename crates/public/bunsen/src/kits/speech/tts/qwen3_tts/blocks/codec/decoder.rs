@@ -618,6 +618,7 @@ mod tests {
             interop::qwen_tts::*,
         },
         support::testing::{
+            assert_meta,
             cpu_device,
             expect_variant,
         },
@@ -668,22 +669,12 @@ mod tests {
         let structure = policy.to_structure();
         let direct: Qwen3TtsCodecDecoder = policy.init(&device);
         let lowered: Qwen3TtsCodecDecoder = structure.init(&device);
-        for meta in [
-            &policy as &dyn Qwen3TtsCodecDecoderMeta,
-            &structure,
-            &direct,
-            &lowered,
-        ] {
-            assert_eq!(
-                [
-                    meta.codebooks(),
-                    meta.semantic_codebooks(),
-                    meta.codebook_size(),
-                    meta.samples_per_frame()
-                ],
-                [3, 2, 9, 12]
-            );
-        }
+        assert_meta!([policy, structure, direct, lowered] => {
+            codebooks: 3,
+            semantic_codebooks: 2,
+            codebook_size: 9,
+            samples_per_frame: 12,
+        });
         assert_eq!(direct.num_params(), lowered.num_params());
     }
 
@@ -695,60 +686,35 @@ mod tests {
         let structure = small().to_structure();
         let decoder: Qwen3TtsCodecDecoder = structure.init(&device);
 
-        let t = &structure.pre_transformer;
-        for meta in [
-            t as &dyn ProjectedDecoderStackMeta,
-            &decoder.pre_transformer,
-        ] {
-            assert_eq!([meta.input_width(), meta.d_model()], [6, 8]);
-        }
-        let u = &structure.upsample[0];
-        for meta in [u as &dyn Qwen3TtsCodecUpsampleMeta, &decoder.upsample[0]] {
-            assert_eq!([meta.width(), meta.factor()], [6, 2]);
-        }
-        let v = &structure.decoder;
-        for meta in [v as &dyn DacDecoderMeta, &decoder.decoder] {
-            assert_eq!(
-                (meta.latent_width(), meta.width(), meta.factors()),
-                (6, 12, vec![2, 3])
-            );
-            assert_eq!(
-                [
-                    meta.out_width(),
-                    meta.factor(),
-                    meta.in_kernel(),
-                    meta.out_kernel()
-                ],
-                [3, 6, 7, 7]
-            );
-        }
-        let b = &structure.decoder.blocks[0];
-        for meta in [b as &dyn DacDecoderBlockMeta, &decoder.decoder.blocks[0]] {
-            assert_eq!(
-                (
-                    meta.channels(),
-                    meta.factor(),
-                    meta.kernel(),
-                    meta.dilations()
-                ),
-                ([12, 6], 2, 4, vec![1, 3, 9])
-            );
-        }
-        let r = &structure.decoder.blocks[1].residuals[2];
-        for meta in [
-            r as &dyn DacResidualUnitMeta,
-            &decoder.decoder.blocks[1].residuals[2],
-        ] {
-            assert_eq!(
-                [
-                    meta.channels(),
-                    meta.dilation(),
-                    meta.kernel(),
-                    meta.pointwise_kernel()
-                ],
-                [3, 9, 7, 1]
-            );
-        }
+        assert_meta!([structure.pre_transformer, decoder.pre_transformer] => {
+            input_width: 6,
+            d_model: 8,
+        });
+        assert_meta!([structure.upsample[0], decoder.upsample[0]] => { width: 6, factor: 2 });
+        assert_meta!([structure.decoder, decoder.decoder] => {
+            latent_width: 6,
+            width: 12,
+            factors: vec![2, 3],
+            out_width: 3,
+            factor: 6,
+            in_kernel: 7,
+            out_kernel: 7,
+        });
+        assert_meta!([structure.decoder.blocks[0], decoder.decoder.blocks[0]] => {
+            channels: [12, 6],
+            factor: 2,
+            kernel: 4,
+            dilations: vec![1, 3, 9],
+        });
+        assert_meta!([
+            structure.decoder.blocks[1].residuals[2],
+            decoder.decoder.blocks[1].residuals[2],
+        ] => {
+            channels: 3,
+            dilation: 9,
+            kernel: 7,
+            pointwise_kernel: 1,
+        });
     }
 
     /// The vocoder's taps and dilations are its parts' configs': the policy's
@@ -807,12 +773,10 @@ mod tests {
 
         let decoder: Qwen3TtsCodecDecoder = structure.init(&device);
         assert_eq!(decoder.pre_conv.kernel_size(), 2);
-        for meta in [
-            &structure.upsample[0] as &dyn Qwen3TtsCodecUpsampleMeta,
-            &decoder.upsample[0],
-        ] {
-            assert_eq!([meta.hidden(), meta.block_kernel()], [18, 7]);
-        }
+        assert_meta!([structure.upsample[0], decoder.upsample[0]] => {
+            hidden: 18,
+            block_kernel: 7,
+        });
         assert_eq!(decoder.output_clamp, Some(0.5));
         let codes = Tensor::<3, Int>::zeros([1, 3, 2], &device);
         let peak = decoder.forward(codes).abs().max().into_scalar::<f32>();

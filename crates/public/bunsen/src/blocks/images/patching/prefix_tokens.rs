@@ -291,6 +291,7 @@ mod tests {
         support::testing::{
             IDENTICAL,
             ROUNDING,
+            assert_meta,
             assert_tensors_close,
             cpu_device,
         },
@@ -357,10 +358,7 @@ mod tests {
             ),
         ] {
             let tokens: PrefixTokens = config.init(&device);
-            assert_eq!(config.n_prefix(), prefix, "{config:?}");
-            assert_eq!(config.pos_embed_len(), len, "{config:?}");
-            assert_eq!(tokens.n_prefix(), prefix, "{config:?}");
-            assert_eq!(tokens.pos_embed_len(), len, "{config:?}");
+            assert_meta!([config, tokens] => { n_prefix: prefix, pos_embed_len: len });
             assert_eq!(tokens.n_patches(), 4);
             if let Some(len) = len {
                 assert_eq!(tokens.pos_embed.as_ref().unwrap().dims(), [1, len, 8]);

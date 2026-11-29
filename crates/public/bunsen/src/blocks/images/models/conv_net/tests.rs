@@ -41,6 +41,7 @@ use crate::{
     },
     ops::drop::DropBlockOptions,
     support::testing::{
+        assert_meta,
         cpu_device,
         expect_variant,
         seeded_tensor,
@@ -211,17 +212,6 @@ fn test_output_stride_dilates() {
     assert_eq!(map.dims(), [1, 64, 8, 8]);
 }
 
-/// Asserts that `a` and `b` answer every [`ConvNetMeta`] method alike.
-fn assert_meta_agrees(
-    a: &impl ConvNetMeta,
-    b: &impl ConvNetMeta,
-) {
-    assert_eq!(a.in_channels(), b.in_channels());
-    assert_eq!(a.num_stages(), b.num_stages());
-    assert_eq!(a.d_features(), b.d_features());
-    assert_eq!(a.num_classes(), b.num_classes());
-}
-
 /// A policy builds the same model through its structure as through the
 /// blanket `init`.
 #[test]
@@ -240,8 +230,12 @@ fn test_policy_pathways_agree() {
     );
     let lowered: ConvNetModel = structure.init(&device);
     let direct: ConvNetModel = policy.init(&device);
-    assert_meta_agrees(&direct, &lowered);
-    assert_meta_agrees(&direct, &structure);
+    assert_meta!([direct, lowered, structure] agree =>
+        in_channels,
+        num_stages,
+        d_features,
+        num_classes,
+    );
 }
 
 /// The maps by stage are timm's: the stem's convs at stride 2, then each

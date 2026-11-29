@@ -512,6 +512,7 @@ mod tests {
     use crate::{
         blocks::transformers::mlp::TransformerFeedForward,
         support::testing::{
+            assert_meta,
             cpu_device,
             expect_variant,
         },
@@ -563,11 +564,13 @@ mod tests {
         assert_eq!(config.freq_out(), 4, "16 bins through two stride-2 convs");
         assert_eq!(config.chunk_out(), 13, "50 frames through two");
         assert_eq!(config.stem.frames_per_output(), 4);
-        assert_eq!(encoder.d_model(), config.d_model());
-        assert_eq!(encoder.n_layers(), config.n_layers());
-        assert_eq!(encoder.chunk_frames(), config.chunk_frames());
-        assert_eq!(encoder.window_chunks(), config.window_chunks());
-        assert_eq!(encoder.window_frames(), config.window_frames());
+        assert_meta!([config, encoder] agree =>
+            d_model,
+            n_layers,
+            chunk_frames,
+            window_chunks,
+            window_frames,
+        );
         assert_eq!(config.chunk_frames(), 50);
         assert_eq!(config.window_chunks(), 3);
         let y = encoder.forward(Tensor::zeros([16, 300], &cpu_device()), 250);

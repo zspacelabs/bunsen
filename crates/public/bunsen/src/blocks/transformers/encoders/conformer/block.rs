@@ -272,7 +272,10 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::cpu_device;
+    use crate::support::testing::{
+        assert_meta,
+        cpu_device,
+    };
 
     #[test]
     #[serial]
@@ -281,7 +284,6 @@ mod tests {
             .with_bias(false)
             .with_conv_bias(false);
         let module: ConformerBlock = config.init(&cpu_device());
-        assert_eq!(module.d_model(), config.d_model());
-        assert_eq!(module.n_heads(), config.n_heads());
+        assert_meta!([config, module] agree => d_model, n_heads);
     }
 }

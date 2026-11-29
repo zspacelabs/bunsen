@@ -250,6 +250,7 @@ mod tests {
             transformers::attention::KVCacheStorage,
         },
         support::testing::{
+            assert_meta,
             cpu_device,
             expect_variant,
         },
@@ -288,11 +289,7 @@ mod tests {
         );
         assert_eq!(layer_norm.epsilon, 1e-5);
         let model: LmDecoderModel = config.init(&device);
-        assert_eq!(model.n_vocab(), config.n_vocab());
-        assert_eq!(model.d_model(), config.d_model());
-        assert_eq!(model.n_layers(), config.n_layers());
-        assert_eq!(model.n_kv_heads(), config.n_kv_heads());
-        assert_eq!(model.head_dim(), config.head_dim());
+        assert_meta!([config, model] agree => n_vocab, d_model, n_layers, n_kv_heads, head_dim);
         assert_eq!(model.decoder.stack.rotary.base, config.rope_theta);
         assert_eq!(
             model.decoder.stack.rotary.direction,

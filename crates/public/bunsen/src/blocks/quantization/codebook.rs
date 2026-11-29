@@ -141,7 +141,10 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::cpu_device;
+    use crate::support::testing::{
+        assert_meta,
+        cpu_device,
+    };
 
     /// The config and the module built from it answer the meta alike.
     #[test]
@@ -149,10 +152,7 @@ mod tests {
     fn test_meta() {
         let config = EuclideanCodebookConfig::new(5, 3);
         let codebook = config.init(&cpu_device());
-        assert_eq!(
-            (codebook.size(), codebook.dim(), codebook.epsilon()),
-            (config.size(), config.dim(), config.epsilon())
-        );
+        assert_meta!([config, codebook] agree => size, dim, epsilon);
         assert_eq!((config.size, config.dim, config.epsilon), (5, 3, 1e-5));
     }
 
