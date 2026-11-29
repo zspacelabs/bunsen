@@ -251,6 +251,7 @@ impl ResultDType for BunsenMlp {
 #[cfg(test)]
 mod tests {
     use burn::tensor::Distribution;
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
@@ -261,6 +262,7 @@ mod tests {
     /// A config non-default in every field and the model built from it answer
     /// the meta alike.
     #[test]
+    #[serial]
     fn test_meta() {
         let config = BunsenMlpConfig::new(3, 7, 5)
             .with_act(BunsenActivationConfig::Gelu)
@@ -288,6 +290,7 @@ mod tests {
     /// The forward is the two projections around the activation, over the
     /// last axis of any rank.
     #[test]
+    #[serial]
     fn test_forward() {
         let device = cpu_device();
         let mlp: BunsenMlp = BunsenMlpConfig::new(4, 6, 3)
@@ -307,6 +310,7 @@ mod tests {
 
     /// It computes in its projections' dtype, and its result is in it.
     #[test]
+    #[serial]
     fn test_dtypes() {
         let mlp: BunsenMlp = BunsenMlpConfig::new(2, 2, 2).init(&cpu_device());
         assert_eq!(mlp.preferred_dtype(), FloatDType::F32);

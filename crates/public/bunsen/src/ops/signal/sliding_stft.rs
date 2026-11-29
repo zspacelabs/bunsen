@@ -621,14 +621,14 @@ mod tests {
         Distribution,
         Tolerance,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
         errors::testing::ErrorMatcher,
         support::testing::{
-            DeviceMemoryGuard,
             cpu_device,
-            performance_device,
+            guarded_performance_device,
             seeded_tensor,
             tensor_to_vec_as,
         },
@@ -672,6 +672,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_init_meta_matches_config() {
         let device = cpu_device();
         let cfg = SlidingStftConfig::new()
@@ -713,6 +714,7 @@ mod tests {
     /// dropped derive, a stray `#[module(skip)]`, or a nested field that stops
     /// being traversed.
     #[test]
+    #[serial]
     fn test_module_semantics() {
         let device = cpu_device();
         let cfg = SlidingStftConfig::new()
@@ -756,6 +758,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     #[should_panic(expected = "batch_size must be non-zero")]
     fn test_new_stream_context_rejects_zero_batch() {
         let device = cpu_device();
@@ -852,6 +855,7 @@ mod tests {
     /// hop-aligned and ragged `samples` alike: trailing samples that do not
     /// fill a whole window are ignored.
     #[test]
+    #[serial]
     fn test_analyze_frame_count_and_shape() {
         let device = cpu_device();
         let cfg = SlidingStftConfig::new()
@@ -876,6 +880,7 @@ mod tests {
     /// `analyze` matches a naive per-frame DFT of the windowed, zero-padded
     /// signal. Uses a ragged `samples`, so the ignored tail is covered too.
     #[test]
+    #[serial]
     fn test_analyze_matches_naive_dft() {
         let device = cpu_device();
         // `Rfft` at a power of two; `DftMatmul` there and at 60, which `Rfft`
@@ -926,12 +931,11 @@ mod tests {
     /// kernel and show only for rows after the first. `samples` is ragged,
     /// the shape that leaves an uncovered tail for the framing to mishandle.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_analyze_ragged_batch_matches_single_rows() {
         type PF = f32;
 
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         // The default geometry, with `samples = win_len + 8` leaving an
         // uncovered tail of 8. Small geometries do not vectorize, so they
         // cannot exercise the framing's vectorized path at all.
@@ -970,6 +974,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_forward_matches_naive_dft() {
         let device = cpu_device();
         let cfg = SlidingStftConfig::new()
@@ -1009,6 +1014,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_analyze_hops_stream_matches_stepwise() {
         let device = cpu_device();
         let steps = 7;
@@ -1054,6 +1060,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_reset() {
         let device = cpu_device();
         let cfg = SlidingStftConfig::new()

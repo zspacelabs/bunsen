@@ -523,6 +523,7 @@ mod tests {
         },
         tensor::Distribution,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -578,6 +579,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_validate_channel_mismatch() {
         // block 0 out_channels = 4, block 1 in_channels = 8 -> mismatch.
         let blocks = vec![block(2, 4, 1), block(8, 16, 1)];
@@ -595,6 +597,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_meta() {
         let seq = ConvSeq2d::try_new(vec![block(2, 4, 2), block(4, 8, 2), block(8, 8, 1)]).unwrap();
         assert_eq!(seq.len(), 3);
@@ -605,6 +608,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_config_meta_matches_module() {
         // The config and the module it builds expose the same meta.
         let config = ConvSeq2dConfig::new(vec![block_config(2, 4, 2), block_config(4, 8, 2)]);
@@ -628,6 +632,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_output_resolution() {
         // "same"-padded, stride-2 blocks: out = floor((in + 1) / 2) per dim.
         let seq = ConvSeq2d::try_new(vec![block(2, 4, 2), block(4, 8, 2)]).unwrap();
@@ -642,6 +647,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_output_resolution_dilated() {
         let device = cpu_device().autodiff();
         // Valid-padded, dilated block: out = in - dilation * (kernel - 1).
@@ -666,6 +672,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_output_shape_matches_forward() {
         let device = cpu_device().autodiff();
         let seq = ConvSeq2d::try_new(vec![block(2, 4, 2), block(4, 8, 2)]).unwrap();
@@ -682,12 +689,14 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_output_shape_channel_mismatch() {
         let seq = ConvSeq2d::try_new(vec![block(2, 4, 1)]).unwrap();
         ErrorMatcher::illegal().assert_err(&seq.try_output_shape([1, 3, 8, 8]));
     }
 
     #[test]
+    #[serial]
     fn test_forward_matches_sequential() {
         let device = cpu_device().autodiff();
         let blocks = vec![block(2, 4, 2), block(4, 8, 1)];

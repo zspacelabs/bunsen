@@ -195,6 +195,7 @@ impl Zonos3Sampler {
 #[cfg(test)]
 mod tests {
     use burn::prelude::TensorData;
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::cpu_device;
@@ -210,6 +211,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_defaults_are_the_release() {
         let config = Zonos3SamplerConfig::new();
         assert_eq!(
@@ -231,6 +233,7 @@ mod tests {
     /// An end of audio among the codes or past the vocabulary, or a penalty
     /// that is not positive, is refused by name.
     #[test]
+    #[serial]
     fn test_try_init_refusals() {
         let config = Zonos3SamplerConfig::new();
         for eoa in [3, 6] {
@@ -250,6 +253,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_pad_never_eoa_always() {
         let s = sampler(&Zonos3SamplerConfig::new().with_temperature(4.0));
         let device = cpu_device();
@@ -264,6 +268,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_repetition_penalty_covers_the_first_codebooks() {
         // Code 0 just over code 1 in all three codebooks; each generated
         // code 0 before. Top-k 1 makes the draw the argmax.

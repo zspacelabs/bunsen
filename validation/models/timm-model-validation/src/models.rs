@@ -8,7 +8,7 @@ use bunsen::{
     kits::images::support::eval::try_eval_input,
     support::{
         images::try_decode_image,
-        testing::performance_device,
+        testing::guarded_performance_device,
     },
 };
 use burn::{
@@ -91,7 +91,7 @@ fn host<const D: usize>(x: Tensor<D>) -> Vec<f32> {
 
 /// `row`'s model, its weights loaded in f32 at least, against its fixture.
 fn check_row(row: &str) {
-    let device = performance_device();
+    let (device, _memory) = guarded_performance_device();
     let fixture = read_fixture(row);
     let cache = weights_cache();
     let (model, card) = load_row(

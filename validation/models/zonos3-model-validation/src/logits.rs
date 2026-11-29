@@ -1,11 +1,6 @@
 //! bunsen's float32 logits against the reference's float32, over every
 //! request: the prefill and the teacher-forced decode steps.
 
-use bunsen::support::testing::{
-    DeviceMemoryGuard,
-    performance_device,
-};
-
 use super::*;
 use crate::fixtures::{
     REFERENCE,
@@ -24,16 +19,18 @@ pub const LOGIT_ABS: f32 = 5e-4;
 pub const SUMS_REL: f64 = 2e-6;
 
 mod zonos3_mini {
+    use bunsen::support::testing::guarded_performance_device;
+    use serial_test::serial;
+
     use super::*;
 
     /// Every request's prefill and steps: no argmax differs but at a near
     /// tie, every top-8 and sampled logit within [`LOGIT_ABS`], the sums
     /// within [`SUMS_REL`].
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn logits() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let construct = load_construct(&device);
         let reference = FixtureFile::load(REFERENCE);
         for name in REQUESTS {

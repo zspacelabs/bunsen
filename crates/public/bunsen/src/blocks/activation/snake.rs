@@ -193,6 +193,7 @@ mod tests {
         TensorData,
         Tolerance,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::cpu_device;
@@ -204,6 +205,7 @@ mod tests {
     /// The config and the module built from it answer the meta alike; a new
     /// activation is the identity scale.
     #[test]
+    #[serial]
     fn test_meta_and_init() {
         let device = cpu_device();
         for config in [
@@ -227,6 +229,7 @@ mod tests {
 
     /// Snake and log-scale `SnakeBeta` against values computed in float64.
     #[test]
+    #[serial]
     fn test_forward() {
         let device = cpu_device();
         let tolerance = Tolerance::rel_abs(1e-5, 1e-6);
@@ -263,6 +266,7 @@ mod tests {
 
     /// Axis 1 must be the channels.
     #[test]
+    #[serial]
     #[should_panic(expected = "2 !~ C :: Value MissMatch")]
     fn test_channels_checked() {
         let device = cpu_device();
@@ -275,6 +279,7 @@ mod tests {
     /// `tools/gen_qwen3_tts_toy_fixtures.py`), on its own input.
     #[cfg(feature = "store")]
     #[test]
+    #[serial]
     fn test_qwen3_tts_toy_snake_beta() {
         use crate::support::testing::{
             ToyFixture,

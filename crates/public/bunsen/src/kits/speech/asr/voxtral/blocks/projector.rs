@@ -166,6 +166,7 @@ mod tests {
         Distribution,
         Tolerance,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
@@ -178,6 +179,7 @@ mod tests {
     /// answer the meta alike; the projection is `linear_2(gelu(linear_1(
     /// stacked)))`, frames outer.
     #[test]
+    #[serial]
     fn test_meta_and_forward() {
         let device = cpu_device();
         let config = VoxtralProjectorConfig::new(5, 7).with_downsample(3);

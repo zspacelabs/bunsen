@@ -72,6 +72,8 @@ impl ToStructureConfig for DeiTContractConfig {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         blocks::transformers::models::vision_encoder::{
@@ -90,6 +92,7 @@ mod tests {
     /// A distilled `DeiT` has the distillation token and its classifier; a
     /// plain one is its `ViT`.
     #[test]
+    #[serial]
     fn test_lowering() {
         let device = cpu_device();
         let plain = DeiTContractConfig::new(tiny()).to_structure();

@@ -10,6 +10,7 @@ use burn::{
     prelude::*,
     tensor::Tolerance,
 };
+use serial_test::serial;
 
 use super::{
     SortformerMelStream,
@@ -25,6 +26,7 @@ use crate::{
     support::testing::{
         ToyFixture,
         assert_io_close_within,
+        guarded_performance_device,
         performance_device,
         seeded_tensor,
         testdata,
@@ -91,8 +93,9 @@ fn assert_close<const D: usize>(
 /// Every stage, at a length that fills its last stack and one that the
 /// stacking pads, is the reference's.
 #[test]
-#[serial_test::serial]
+#[serial]
 fn test_stages_match_transformers() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     let model = &toy.model;
     for case in ["even", "ragged"] {
@@ -123,8 +126,9 @@ fn test_stages_match_transformers() {
 
 /// The learned silence embedding loads, as the speaker cache will read it.
 #[test]
-#[serial_test::serial]
+#[serial]
 fn test_silence_embedding_loads() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     let silence = toy.model.silence.as_ref().expect("a learned silence").val();
     assert_eq!(silence.dims(), [16]);
@@ -135,8 +139,9 @@ fn test_silence_embedding_loads() {
 /// times, in pieces of any size: every output frame is what `transformers`'
 /// offline mode (`NeMo`'s sync streaming) gives the whole input.
 #[test]
-#[serial_test::serial]
+#[serial]
 fn test_streaming_matches_transformers() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     let model = alloc::sync::Arc::new(toy.model.clone());
     let mels: Tensor<3> = toy.get("stream.mels");
@@ -169,8 +174,9 @@ fn test_streaming_matches_transformers() {
 /// one-shot front end's mels through the mel stream, however the samples are
 /// split, and its frames are 10 ms, contiguous from sample 0.
 #[test]
-#[serial_test::serial]
+#[serial]
 fn test_sample_stream_is_the_mel_stream() {
+    let (_device, _memory) = guarded_performance_device();
     use crate::kits::speech::{
         diarization::SpeakerActivityStream,
         support::nemo::front_end::NemoMelFrontEndConfig,
@@ -229,8 +235,9 @@ fn test_sample_stream_is_the_mel_stream() {
 /// outer, the projection's weight permuted by the map, and it embeds exactly
 /// as the one that stacks as `transformers` does.
 #[test]
-#[serial_test::serial]
+#[serial]
 fn test_loads_in_either_stack_order() {
+    let (_device, _memory) = guarded_performance_device();
     use burn::tensor::{
         Distribution,
         Tolerance,

@@ -99,6 +99,7 @@ impl ToStructureConfig for ConformerEncoderConfig {
 #[cfg(test)]
 mod tests {
     use burn::Tensor;
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -115,6 +116,7 @@ mod tests {
     };
 
     #[test]
+    #[serial]
     fn test_meta() {
         let config = ConformerEncoderConfig::new(
             DwStridingSubsamplingConfig::new(24, 4, 16),
@@ -146,6 +148,7 @@ mod tests {
     /// without lengths; the pre-encode is the subsampling alone, the scaling
     /// left to the second half.
     #[test]
+    #[serial]
     fn test_split_composes() {
         use burn::tensor::Distribution;
         let device = cpu_device();
@@ -176,6 +179,7 @@ mod tests {
     /// The length mask survives the split: a short item's valid frames,
     /// batched behind a longer one and masked, are what it gives alone.
     #[test]
+    #[serial]
     fn test_split_masks_padding() {
         use burn::tensor::{
             Distribution,

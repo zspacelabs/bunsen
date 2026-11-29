@@ -150,6 +150,7 @@ mod tests {
         Distribution,
         Tolerance,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
@@ -160,6 +161,7 @@ mod tests {
     /// At init (unit gain and scale, zero shift), each value is `x *
     /// sigmoid(x)` over its group's deviation; one group per channel here.
     #[test]
+    #[serial]
     fn test_evo_norm_s0_at_init() {
         let device = cpu_device();
         let norm: EvoNormS0 = EvoNormS0Config::new(4)

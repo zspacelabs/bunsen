@@ -205,6 +205,7 @@ mod tests {
             },
         },
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -226,6 +227,7 @@ mod tests {
 
     /// `w · x / sqrt(mean(x²) + eps) · silu(z)`, per row, as written out.
     #[test]
+    #[serial]
     fn test_rms() {
         let device = cpu_device();
         let cfg = GatedNormConfig::rms(6, 1e-5);
@@ -256,6 +258,7 @@ mod tests {
     /// The default gain is ones (the norm, gated), and a zero gate closes
     /// the output.
     #[test]
+    #[serial]
     fn test_default_gain_and_closed_gate() {
         let device = cpu_device();
         let norm: GatedNorm = GatedNormConfig::rms(4, 1e-6).init(&device);
@@ -275,6 +278,7 @@ mod tests {
     /// dtype, then meets the gate in f32, narrowed once, as `transformers`
     /// orders the casts; a bf16 gain under an f32 input returns f32.
     #[test]
+    #[serial]
     fn test_half_input() {
         let device = cpu_device();
         let norm: GatedNorm = GatedNormConfig::rms(4, 1e-6).init(&device);
@@ -302,6 +306,7 @@ mod tests {
     /// Another norm, activation and widening: a layer norm gated by a
     /// sigmoid, all in the input's dtype.
     #[test]
+    #[serial]
     fn test_other_parts() {
         let device = cpu_device();
         let cfg = GatedNormConfig::new(BunsenNormalizationConfig::Layer(
@@ -321,6 +326,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     #[should_panic(expected = "a gate has its gated output's shape")]
     fn test_gate_shape() {
         let device = cpu_device();

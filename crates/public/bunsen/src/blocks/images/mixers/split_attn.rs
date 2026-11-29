@@ -332,6 +332,7 @@ mod tests {
             Tolerance,
         },
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -372,6 +373,7 @@ mod tests {
 
     /// At radix 1, the attention is a sigmoid gate on the conv's output.
     #[test]
+    #[serial]
     fn test_radix_one_is_a_gate() {
         let device = cpu_device();
         let config = SplitAttnConfig::timm(
@@ -401,6 +403,7 @@ mod tests {
     /// Weights that are equal across the splits average them: with `fc2`'s
     /// weights and bias zero, the softmax is `1 / radix` everywhere.
     #[test]
+    #[serial]
     fn test_even_weights_average_the_splits() {
         let device = cpu_device();
         let config = SplitAttnConfig::timm(

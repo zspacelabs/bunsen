@@ -9,6 +9,7 @@
 use core::ops::Range;
 
 use burn::prelude::*;
+use serial_test::serial;
 
 use super::{
     blocks::{
@@ -34,6 +35,7 @@ use crate::{
     support::testing::{
         ToyFixture,
         assert_io_close,
+        guarded_performance_device,
         performance_device,
         testdata,
     },
@@ -132,7 +134,9 @@ impl DecoderToy for TextToy<'_> {
 }
 
 #[test]
+#[serial]
 fn test_toy_audio_tower() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     let tower = &toy.model.audio_tower;
     let features: Tensor<3> = toy.io("features");
@@ -153,7 +157,9 @@ fn test_toy_audio_tower() {
 }
 
 #[test]
+#[serial]
 fn test_toy_text_model() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     let audio = toy.model.audio_embeds(toy.io("features"));
     let lm = &toy.model.language_model;
@@ -189,7 +195,9 @@ fn test_toy_text_model() {
 /// uncached forward; the text model's sliding window (7) is shorter than
 /// the toy's eight tokens.
 #[test]
+#[serial]
 fn test_toy_text_cached_decode() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     for delay in DELAYS {
         let expected: Tensor<3> = toy.io(&format!("logits_delay_{delay}"));
@@ -202,6 +210,7 @@ fn test_toy_text_cached_decode() {
 /// op, which burn-flex refuses, so a missed cast fails here; the logits
 /// land near the f32 toy's.
 #[test]
+#[serial]
 fn test_toy_mixed_dtype() {
     use burn::{
         module::Module,

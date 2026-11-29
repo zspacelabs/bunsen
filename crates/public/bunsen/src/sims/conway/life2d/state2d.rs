@@ -167,10 +167,7 @@ mod tests {
             ops::next_interior_2d,
             util::ConwaySim,
         },
-        support::testing::{
-            DeviceMemoryGuard,
-            performance_device,
-        },
+        support::testing::guarded_performance_device,
     };
 
     /// One B3/S23 generation of a torus, computed on the host: the reference
@@ -203,8 +200,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_step_after_write_slice_wraps() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         // A 7x7 board: a 5x5 torus in rows and columns 1..6.
         let mut life: ConwayLife2DState =
@@ -226,8 +222,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_step_after_fuzz_wraps() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         // A 9x12 board: a 7x10 torus in rows 1..8, columns 1..11.
         let mut life: ConwayLife2DState = ConwayLife2DConfig::new(GridShape2D {
@@ -248,8 +243,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_fuzz_flips_each_hit_cell() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         // A 7x7 board: a 5x5 torus with live and dead cells.
         let mut life: ConwayLife2DState =
@@ -276,8 +270,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_module_reaches_the_board() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let life: ConwayLife2DState = ConwayLife2DConfig::new(GridShape2D::square(5)).init(&device);
         assert_eq!(life.devices(), vec![device]);
@@ -286,8 +279,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_smoke() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let steps = 100;
         let grid_size = 20;
@@ -306,8 +298,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_logic() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let config = ConwayLife2DConfig {
             shape: GridShape2D::square(5),
         };

@@ -148,6 +148,7 @@ impl CachedHistory {
 #[cfg(test)]
 mod tests {
     use burn::tensor::Tensor;
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -166,6 +167,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_rewind_keeps_the_shared_prefix() {
         let mut cache = KVCacheConfig::new(1, 1, 8, 2, 1).init(&cpu_device());
         let mut history = CachedHistory::new();
@@ -229,6 +231,7 @@ mod tests {
     /// extends the history keeps them, and one that parts from it resets
     /// the whole cache, and leaves the whole rendering to prefill.
     #[test]
+    #[serial]
     fn test_rewind_a_hybrid_cache() {
         let mut cache = hybrid_cache();
         let mut history = CachedHistory::new();
@@ -256,6 +259,7 @@ mod tests {
     /// With a snapshot in the shared prefix, a hybrid cache goes back to it,
     /// and what follows it is left to prefill.
     #[test]
+    #[serial]
     fn test_rewind_a_hybrid_cache_to_its_snapshot() {
         let mut cache = hybrid_cache();
         let mut history = CachedHistory::new();
@@ -281,6 +285,7 @@ mod tests {
     /// Where a sliding window has dropped the shared prefix, the cache
     /// resets and the whole rendering is left to prefill.
     #[test]
+    #[serial]
     fn test_rewind_past_a_window_resets() {
         let mut cache = KVCacheConfig::new(1, 1, 8, 2, 1)
             .with_layer_windows(vec![Some(2)])

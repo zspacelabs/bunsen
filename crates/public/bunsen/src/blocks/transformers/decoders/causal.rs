@@ -665,10 +665,9 @@ mod tests {
         burner::module::testing::assert_rekeys,
         contracts::assert_shape_contract,
         support::testing::{
-            DeviceMemoryGuard,
             assert_tensors_close,
             expect_variant,
-            performance_device,
+            guarded_performance_device,
             seeded_tensor,
         },
     };
@@ -676,8 +675,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_gpt_block_config() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let d_model = 1024;
         let n_heads = 128;
@@ -703,8 +701,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_gpt_block_forward() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let batch = 2;
         let seq_len = 10;
@@ -744,6 +741,7 @@ mod tests {
     /// `attn_norm` keys), and its attention takes the residual stream as it
     /// is: `x = x + attn(x); x = x + mlp(mlp.pre(x))`.
     #[test]
+    #[serial]
     fn test_block_without_an_attn_norm() {
         let device = crate::support::testing::cpu_device();
         let [batch, seq_len, d_model] = [2, 5, 16];
@@ -794,8 +792,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_gpt_block_adds_sublayers_to_residual() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let [batch, seq_len, d_model] = [2, 5, 32];
         let config = CausalDecoderBlockConfig::new(
@@ -843,6 +840,7 @@ mod tests {
     /// adds it: `x = x + attn_post_norm(attn(attn_norm(x)))`, then
     /// `x = x + mlp.post(mlp(mlp.pre(x)))`.
     #[test]
+    #[serial]
     fn test_post_norms_sandwich_each_sublayer() {
         let device = crate::support::testing::cpu_device();
         let [batch, seq_len, d_model] = [2, 5, 16];
@@ -901,6 +899,7 @@ mod tests {
     /// the canonical names `attn_layer_scale` and `mlp_layer_scale`; none
     /// without it.
     #[test]
+    #[serial]
     fn test_layer_scales() {
         let device = crate::support::testing::cpu_device();
         let config = CausalDecoderBlockConfig::new(
@@ -955,6 +954,7 @@ mod tests {
     /// `x = attn.out(x + attn(x))`, then `x = mlp.out(x + mlp(x))`; its
     /// canonical names put each norm in its `out` slot.
     #[test]
+    #[serial]
     fn test_post_norm_block_normalizes_each_sum() {
         let device = crate::support::testing::cpu_device();
         let [batch, seq_len, d_model] = [2, 5, 16];
@@ -1025,6 +1025,7 @@ mod tests {
     /// A conditioned block scales its feed-forward's normalized input:
     /// `x = x + attn(attn_norm(x)); x = x + mlp(mlp.pre(x) * (1 + f(cond)))`.
     #[test]
+    #[serial]
     fn test_conditioned_block_scales_the_mlp_input() {
         let device = crate::support::testing::cpu_device();
         let [batch, seq_len, d_model] = [2, 5, 16];
@@ -1061,6 +1062,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     #[should_panic(expected = "needs its condition")]
     fn test_conditioned_block_needs_its_condition() {
         let device = crate::support::testing::cpu_device();
@@ -1072,6 +1074,7 @@ mod tests {
 
     /// The scale's width must be the block's.
     #[test]
+    #[serial]
     fn test_conditioned_block_width() {
         let device = crate::support::testing::cpu_device();
         crate::errors::testing::ErrorMatcher::illegal()

@@ -53,18 +53,15 @@ mod test {
         },
         tensor::TensorData,
     };
+    use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::{
-        DeviceMemoryGuard,
-        performance_device,
-    };
+    use crate::support::testing::guarded_performance_device;
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_wrap_state_2d() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let shape: Shape = [5, 6].into();
 
@@ -103,10 +100,9 @@ mod test {
     }
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_wrap_state_3d() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let shape: Shape = [4, 5, 6].into();
 

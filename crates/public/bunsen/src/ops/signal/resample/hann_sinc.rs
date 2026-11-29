@@ -160,12 +160,14 @@ impl HannSincResampler {
 #[cfg(all(test, feature = "store"))]
 mod tests {
 
+    use serial_test::serial;
+
     use super::*;
     use crate::support::testing::{
         ROUNDING,
         ToyFixture,
         assert_io_close_within,
-        performance_device,
+        guarded_performance_device,
         tensor_to_vec_as,
         testdata,
     };
@@ -184,11 +186,10 @@ mod tests {
     /// ([`resample_tensor`](HannSincResampler::resample_tensor)), the
     /// kernels and the convolution are in its float.
     #[test]
+    #[serial]
     fn test_against_torchaudio() {
-        let fixture = ToyFixture::load_io(
-            testdata!("resample/hann_sinc.safetensors"),
-            &performance_device(),
-        );
+        let (gpu, _memory) = guarded_performance_device();
+        let fixture = ToyFixture::load_io(testdata!("resample/hann_sinc.safetensors"), &gpu);
         let resampler = HannSincResampler::new();
         for (orig, new) in [
             (24000, 16000),

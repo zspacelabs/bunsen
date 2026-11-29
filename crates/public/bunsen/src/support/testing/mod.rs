@@ -83,10 +83,20 @@
 //! A `cargo test` binary runs all its tests in one process, so they share one
 //! accelerator memory pool, and `cubecl`'s pools grow without giving pages
 //! back on their own. A suite whose tests each load a model can fill the card,
-//! and the out-of-memory error then lands in some later test. Bind a
-//! [`DeviceMemoryGuard`] at the top of any test that loads a model, and mark
-//! the test `#[serial]`. [`release_cached_device_memory`] is the call the
-//! guard makes on drop, and its docs explain the page sizing.
+//! and the out-of-memory error then lands in some later test. So a test on
+//! [`performance_device`] opens with [`guarded_performance_device`], the
+//! device and a [`DeviceMemoryGuard`] on it, and is `#[serial]`: every one,
+//! tiny toys included, and a toy (a kit's or a block's) runs there, not on
+//! [`cpu_device`]. A test whose helper takes the device holds the guard
+//! itself. [`release_cached_device_memory`] is the call the guard makes on
+//! drop, and its docs explain the page sizing.
+//!
+//! **The device RNG is the process's.** `Device::seed` sets one RNG for the
+//! whole process (burn 0.22: Flex's `static SEED`, `cubecl`'s global seed), and
+//! `#[serial]` keeps a test from running only beside other `#[serial]` tests.
+//! So every test that draws from the device RNG, through a module's random
+//! init, a seed, a dropout or a noise, is `#[serial]`, and a test that seeds
+//! the device sees the same draws on every run.
 //!
 //! # Assertions
 //!

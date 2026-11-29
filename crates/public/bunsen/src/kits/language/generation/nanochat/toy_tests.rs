@@ -31,10 +31,9 @@ use crate::{
         },
     },
     support::testing::{
-        DeviceMemoryGuard,
         ToyFixture,
         assert_io_close,
-        performance_device,
+        guarded_performance_device,
         testdata,
     },
 };
@@ -117,8 +116,7 @@ fn check(toy: &Toy) {
 #[test]
 #[serial]
 fn test_toy_2025() {
-    let device = performance_device();
-    let _memory = DeviceMemoryGuard::new(&device);
+    let (device, _memory) = guarded_performance_device();
     let toy = Toy::load("2025", &device);
     assert_eq!(toy.generation, NanoChatGeneration::Upstream2025);
     assert!(!toy.model.is_smeared());
@@ -130,8 +128,7 @@ fn test_toy_2025() {
 #[test]
 #[serial]
 fn test_toy_2026() {
-    let device = performance_device();
-    let _memory = DeviceMemoryGuard::new(&device);
+    let (device, _memory) = guarded_performance_device();
     let toy = Toy::load("2026", &device);
     assert_eq!(toy.generation, NanoChatGeneration::Upstream2026);
     assert!(toy.model.is_smeared());
@@ -142,6 +139,7 @@ fn test_toy_2026() {
 /// whose default float is f32, the f32 toy keeps its stored f32 under
 /// `as_stored`, and its tensors loaded at bf16 make a bf16 model.
 #[test]
+#[serial]
 fn test_the_load_dtype_is_the_policy_s() {
     use burn::tensor::{
         DType,

@@ -269,6 +269,7 @@ mod tests {
         DType,
         Distribution,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -292,6 +293,7 @@ mod tests {
 
     /// A new state is zeros of the config's shapes, in f32.
     #[test]
+    #[serial]
     fn test_init() {
         let device = cpu_device();
         let state = DeltaNetStateConfig::new(2, 10, 4, 3, 5, 6).init(&device);
@@ -306,6 +308,7 @@ mod tests {
 
     /// A convolution of fewer than 2 taps is refused.
     #[test]
+    #[serial]
     fn test_init_refuses_a_short_kernel() {
         ErrorMatcher::illegal()
             .display(text::eq(
@@ -317,6 +320,7 @@ mod tests {
     /// Row `r` takes row `sources[r]`'s convolution inputs and delta-rule
     /// state together; the identity changes nothing.
     #[test]
+    #[serial]
     fn test_reorder() {
         let before = state();
         let mut after = state();
@@ -338,6 +342,7 @@ mod tests {
 
     /// A reset is the start of a sequence again, at the same shapes.
     #[test]
+    #[serial]
     fn test_reset() {
         let mut state = state();
         state.reset();
@@ -349,6 +354,7 @@ mod tests {
     /// A cache's reset and reorder reach every layer; a slot past its
     /// layers is refused.
     #[test]
+    #[serial]
     fn test_cache() {
         let mut cache = DeltaNetCache::new(vec![state(), state()]);
         assert!(!cache.is_empty() && DeltaNetCache::default().is_empty());
@@ -401,6 +407,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     #[should_panic(expected = "a source row past the rows")]
     fn test_reorder_past_the_rows() {
         state().reorder(&[0, 1, 3]);

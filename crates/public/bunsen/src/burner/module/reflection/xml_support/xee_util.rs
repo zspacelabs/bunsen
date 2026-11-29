@@ -132,6 +132,7 @@ mod tests {
         Linear,
         LinearConfig,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -151,6 +152,7 @@ mod tests {
     /// An error raised while evaluating the expression is labelled with its
     /// own kind on the source span: a type error is a "Type Error".
     #[test]
+    #[serial]
     fn test_evaluation_error_is_labelled_with_its_kind() {
         let mut mtree = linear_tree();
 
@@ -170,6 +172,7 @@ mod tests {
     /// A syntax error is labelled "Parse Error", and is `Illegal` with a
     /// [`ParseError`] cause.
     #[test]
+    #[serial]
     fn test_syntax_error_is_labelled_parse_error() {
         let mut mtree = linear_tree();
 

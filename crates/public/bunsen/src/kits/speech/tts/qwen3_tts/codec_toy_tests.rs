@@ -13,6 +13,7 @@ use burn::{
     prelude::*,
     tensor::Tolerance,
 };
+use serial_test::serial;
 
 use crate::{
     burner::module::ModuleInit,
@@ -29,6 +30,7 @@ use crate::{
         ToyFixture,
         assert_io_close,
         assert_io_close_within,
+        guarded_performance_device,
         performance_device,
         testdata,
     },
@@ -74,7 +76,9 @@ fn load() -> (
 
 /// Each step of the decode, and the audio, are the reference's.
 #[test]
+#[serial]
 fn test_toy_decode() {
+    let (_device, _memory) = guarded_performance_device();
     let (config, model, fixture) = load();
     assert_eq!(config.samples_per_frame(), 24);
     let codes = fixture.io::<3>("codec.codes").int();
@@ -112,7 +116,9 @@ fn test_toy_decode() {
 /// Decoded in chunks, the audio is upstream's `chunked_decode`'s: the whole
 /// decode's up to the first chunk's end, and not after.
 #[test]
+#[serial]
 fn test_toy_chunked_decode() {
+    let (_device, _memory) = guarded_performance_device();
     let (config, model, fixture) = load();
     let codes = fixture.io::<3>("codec.codes").int();
     let decode = Qwen3TtsDecodeConfig::new().with_chunk(8).with_context(3);
@@ -139,7 +145,9 @@ fn test_toy_chunked_decode() {
 
 /// One chunk that holds the take is the whole decode.
 #[test]
+#[serial]
 fn test_toy_one_chunk_is_whole() {
+    let (_device, _memory) = guarded_performance_device();
     let (_, model, fixture) = load();
     let codes = fixture.io::<3>("codec.codes").int();
     assert_io_close(
@@ -173,7 +181,9 @@ fn pushed(
 /// The exact stream's audio, joined, is the whole decode's, whatever the
 /// pushes; past the transformer's window (20 frames against the toy's).
 #[test]
+#[serial]
 fn test_toy_stream_is_whole() {
+    let (_device, _memory) = guarded_performance_device();
     let (_, model, fixture) = load();
     let codes = fixture.io::<3>("codec.codes").int();
     let whole = model.forward(codes.clone());
@@ -194,7 +204,9 @@ fn test_toy_stream_is_whole() {
 /// in chunks of 8 with 3 of context) and upstream's, whatever the pushes:
 /// pushes that end inside a chunk, on its edge, and across two.
 #[test]
+#[serial]
 fn test_toy_chunked_stream_is_render() {
+    let (_device, _memory) = guarded_performance_device();
     let (_, model, fixture) = load();
     let codes = fixture.io::<3>("codec.codes").int();
     let decode = Qwen3TtsDecodeConfig::new().with_chunk(8).with_context(3);
@@ -222,7 +234,9 @@ fn test_toy_chunked_stream_is_render() {
 
 /// With no left context, each chunk is decoded alone.
 #[test]
+#[serial]
 fn test_toy_chunked_stream_without_context() {
+    let (_device, _memory) = guarded_performance_device();
     let (_, model, fixture) = load();
     let codes = fixture.io::<3>("codec.codes").int();
     let decode = Qwen3TtsDecodeConfig::new().with_chunk(6).with_context(0);

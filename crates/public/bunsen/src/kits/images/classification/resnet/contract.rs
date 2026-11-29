@@ -334,6 +334,8 @@ impl ToStructureConfig for ResNetContractConfig {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         blocks::images::models::conv_net::{
@@ -424,6 +426,7 @@ mod tests {
     /// The policy builds the same model through its structure as through
     /// the blanket `init`; the norm and activation reach every conv.
     #[test]
+    #[serial]
     fn test_policy_pathways_agree() {
         let device = cpu_device();
         let policy = ResNetContractConfig::new(vec![1, 1], 7)
@@ -450,6 +453,7 @@ mod tests {
     /// A policy with no stages, an empty one, or other than one width per
     /// stage is an error from `try_init`.
     #[test]
+    #[serial]
     fn test_try_init_rejects_bad_stages() {
         let device = cpu_device();
         let illegal = || ErrorMatcher::illegal();
@@ -475,6 +479,7 @@ mod tests {
     /// The input's channels reach the stem; the stem's width and the stage
     /// widths are their own knobs.
     #[test]
+    #[serial]
     fn test_in_channels_and_widths() {
         let device = cpu_device();
         let model: ConvNetModel = ResNetContractConfig::new(vec![1, 1], 5)

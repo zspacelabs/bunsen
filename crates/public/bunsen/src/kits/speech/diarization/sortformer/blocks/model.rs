@@ -717,6 +717,7 @@ impl CanonicalKeys for Sortformer {
 #[cfg(test)]
 mod tests {
     use burn::tensor::Distribution;
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -756,6 +757,7 @@ mod tests {
     /// The policy, its structure and the module answer the meta alike, and
     /// both pathways build the same module.
     #[test]
+    #[serial]
     fn test_meta_and_pathways() {
         let policy = toy();
         let structure = policy.to_structure();
@@ -784,6 +786,7 @@ mod tests {
     /// The whole forward is the two halves; the encoder rate is the output's
     /// mean over each encoder frame; padding is zero.
     #[test]
+    #[serial]
     fn test_halves_and_rates() {
         let device = cpu_device();
         let model: Sortformer = toy().init(&device);

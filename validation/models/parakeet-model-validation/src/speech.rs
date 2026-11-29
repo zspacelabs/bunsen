@@ -16,11 +16,7 @@ use bunsen::{
             word_error_rate,
         },
     },
-    support::testing::{
-        DeviceMemoryGuard,
-        expect_variant,
-        performance_device,
-    },
+    support::testing::expect_variant,
 };
 
 use super::*;
@@ -70,17 +66,20 @@ fn transcribe(
 
 #[cfg(feature = "reference")]
 mod reference_graphs_behind_bunsen_front_end {
-    use bunsen::support::testing::int_tensor_to_vec;
+    use bunsen::support::testing::{
+        guarded_performance_device,
+        int_tensor_to_vec,
+    };
+    use serial_test::serial;
 
     use super::*;
 
     /// The reference graphs, behind bunsen's front end, decode what onnxruntime
     /// decodes behind the export's own front end.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn parakeet_tdt_0_6b_v3() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let fixture = onnx_reference().speech;
 
         let front_end: bunsen::kits::speech::asr::parakeet::ParakeetFrontEnd =
@@ -151,15 +150,17 @@ mod reference_graphs_behind_bunsen_front_end {
 }
 
 mod transcribes_like_the_reference {
+    use bunsen::support::testing::guarded_performance_device;
+    use serial_test::serial;
+
     use super::*;
 
     /// bunsen's whole pipeline, on the base weights, decodes what the reference
     /// decodes, and transcribes the clip about as well.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn parakeet_tdt_0_6b_v3() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let fixture = onnx_reference().speech;
         let construct = load_construct("nvidia/parakeet-tdt-0.6b-v3", &device);
 
@@ -188,10 +189,9 @@ mod transcribes_like_the_reference {
     /// bunsen's Phonon-2 decodes what Phonon-2's own reference path
     /// (`transformers`) decodes, and transcribes the clip about as well.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn phonon_2() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let fixture = phonon2_reference();
         let construct = load_construct(DEFAULT_PARAKEET_MODEL, &device);
 
@@ -268,6 +268,9 @@ fn stream(
 }
 
 mod stream_driver_transcribes_like_the_reference {
+    use bunsen::support::testing::guarded_performance_device;
+    use serial_test::serial;
+
     use super::*;
 
     /// The stream driver, its window longer than the clip, decodes what the
@@ -275,10 +278,9 @@ mod stream_driver_transcribes_like_the_reference {
     /// segments are the one-shot transcript's words, starting where they start
     /// and ending no later.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn parakeet_tdt_0_6b_v3() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let fixture = onnx_reference().speech;
         let construct = load_construct("nvidia/parakeet-tdt-0.6b-v3", &device);
         let reference_text = construct.vocab.transcript(&fixture.ids).unwrap();
@@ -327,16 +329,18 @@ mod stream_driver_transcribes_like_the_reference {
 /// The stream driver held to the model's own one-shot decode: what CI runs,
 /// on the smallest Parakeet.
 mod driver {
+    use bunsen::support::testing::guarded_performance_device;
+    use serial_test::serial;
+
     use super::*;
 
     /// Phonon-2's stream driver, its window longer than the clip, decodes
     /// what the model decodes in one shot: the same ids, and the one-shot
     /// transcript's words, each starting where it starts and ending no later.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn phonon_2() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let construct = load_construct("fermion/phonon-2", &device);
         let one_shot = transcribe(&construct, &device);
         let one_shot_words = one_shot
@@ -363,16 +367,18 @@ mod driver {
 }
 
 mod stream_driver_cuts_windows_at_pauses {
+    use bunsen::support::testing::guarded_performance_device;
+    use serial_test::serial;
+
     use super::*;
 
     /// The stream driver, in 20 s windows, each committed up to a pause between
     /// words and the rest decoded again with the next: the transcript stays as
     /// close to the truth as the whole clip's.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn parakeet_tdt_0_6b_v3() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let fixture = onnx_reference().speech;
         let construct = load_construct("nvidia/parakeet-tdt-0.6b-v3", &device);
         let reference_text = construct.vocab.transcript(&fixture.ids).unwrap();

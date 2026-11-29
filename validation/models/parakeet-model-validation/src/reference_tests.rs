@@ -1,24 +1,22 @@
 //! The generated reference models against onnxruntime's run of the same graphs.
 
-use bunsen::support::testing::{
-    DeviceMemoryGuard,
-    performance_device,
-};
-
 use super::*;
 
 mod parakeet_tdt_0_6b_v3 {
-    use bunsen::support::testing::int_tensor_to_vec;
+    use bunsen::support::testing::{
+        guarded_performance_device,
+        int_tensor_to_vec,
+    };
+    use serial_test::serial;
 
     use super::*;
 
     /// The generated encoder computes what onnxruntime computes for the same
     /// graph and input.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn encoder_matches_onnxruntime() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let fixture = onnx_reference().encoder;
 
         let model = reference::EncoderModel::load_pretrained(&device);
@@ -35,10 +33,9 @@ mod parakeet_tdt_0_6b_v3 {
     /// The generated prediction network and joint compute what onnxruntime
     /// computes, step by step: logits, both argmaxes, and both LSTM states.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn decoder_joint_matches_onnxruntime() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let fixture = onnx_reference().decoder_joint;
 
         let model = reference::DecoderJointModel::load_pretrained(&device);

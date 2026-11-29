@@ -151,9 +151,8 @@ mod tests {
         },
         ops::signal::perceptive_audio::PerceptiveAudioConverterMeta,
         support::testing::{
-            DeviceMemoryGuard,
             assert_scalar_close,
-            performance_device,
+            guarded_performance_device,
         },
     };
 
@@ -312,7 +311,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_single_push_matches_decode_chunked() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let driver = driver(&device, false);
         let audio = clip();
 
@@ -367,7 +366,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_random_pushes_match_single_push() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let driver = driver(&device, false);
         let audio = clip();
 
@@ -418,7 +417,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_segments_sit_on_the_clock() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let driver: WhisperStreamDriver = driver(&device, false);
         let audio = clip();
         let hop = driver.engine().audio_converter().hop() as f64;
@@ -455,8 +454,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_prompt_carry() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let driver: WhisperStreamDriver = driver(&device, true);
         let audio = clip();
         let width = driver.engine().window_frames();
@@ -524,8 +522,7 @@ mod tests {
             }
         }
 
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let driver: WhisperStreamDriver =
             driver(&device, false).with_detokenizer(Arc::new(Numbers));
         let audio = clip();
@@ -549,8 +546,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_lifecycle_edges() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let driver: WhisperStreamDriver = driver(&device, false);
 
         let mut empty = driver.new_context(clock(), LevelPolicy::PerWindow).unwrap();
@@ -596,7 +592,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_advance_ready_matches_solo() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let driver = driver(&device, false).with_logit_filters(decisive());
         let clips = [clip_seeded(0.5, 440.0), clip_seeded(0.3, 660.0)];
 
@@ -646,7 +642,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_advance_ready_with_prompt_carry() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let driver = driver(&device, true).with_logit_filters(decisive());
         let audio = clip();
         // 4000 samples: one 16-frame window and change.
@@ -815,7 +811,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_timestamps_split_windows_into_segments() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let driver = timestamped(&device, CommitRule::Complete);
         let tb = tiny_layout().timestamp_begin;
         let hop = driver.engine().audio_converter().hop() as f64;
@@ -857,7 +853,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_segment_times_are_invariant_to_clock_origin() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let driver = timestamped(&device, CommitRule::Complete);
         let audio = clip();
 
@@ -877,7 +873,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_last_timestamp_drafts_the_tail() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let audio = clip();
         let complete = run_clip(&timestamped(&device, CommitRule::Complete), &audio, None);
         let last = run_clip(
@@ -968,7 +964,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_fallback_ladder_recovers() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let audio = clip();
         let flat = degenerate_driver(&device, WhisperFallbackConfig::new());
         let mut ctx = flat.new_context(clock(), LevelPolicy::PerWindow).unwrap();
@@ -1026,7 +1022,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_no_speech_skips_a_window() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let audio = clip();
 
         let skipping = degenerate_driver(
@@ -1066,7 +1062,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_language_is_detected_per_stream() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let detecting = WhisperEngineConfig::new()
             .with_max_tokens(4)
             .try_init(
@@ -1118,8 +1114,9 @@ mod tests {
 
     /// The driver reports the model's rate, and the grid derived from it.
     #[test]
+    #[serial]
     fn test_driver_reports_the_models_rate() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let driver = WhisperEngineConfig::new()
             .try_init(
                 Arc::new(WhisperConstruct::new(
@@ -1140,8 +1137,9 @@ mod tests {
     /// `CommitRule::Agreement` is not implemented, so the driver refuses it
     /// at construction, as unsupported.
     #[test]
+    #[serial]
     fn test_init_refuses_agreement() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let refused = config(false)
             .try_init(
                 Arc::new(WhisperConstruct::new(
@@ -1166,8 +1164,9 @@ mod tests {
     /// without it no draft would ever be made, so the driver refuses the
     /// pairing at construction.
     #[test]
+    #[serial]
     fn test_init_refuses_interval_without_endpoint() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let refused = config(false)
             .try_init(
                 Arc::new(WhisperConstruct::new(
@@ -1197,8 +1196,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_init_and_new_context_refuse_bad_settings() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let policy = WhisperTokenLayout::new(tiny_layout());
         let base = WhisperEngineConfig::new().with_language(Some("en".to_string()));
 
@@ -1869,7 +1867,7 @@ mod tests {
             support::testing::ScriptedDiarizer,
         };
 
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         // The tiny model's window is 16 frames, 0.16 s: a turn at 0.11 s,
         // past a minimum of 0.05 s, ends the first one.
         let cut = Some(

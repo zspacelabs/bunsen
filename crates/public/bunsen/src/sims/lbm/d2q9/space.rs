@@ -303,16 +303,14 @@ mod tests {
         *,
     };
     use crate::support::testing::{
-        DeviceMemoryGuard,
-        performance_device,
+        guarded_performance_device,
         tensor_to_vec_as,
     };
 
     #[test]
     #[serial]
     fn test_population_density() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let dist: Tensor<4> = Tensor::from_data(
             [
@@ -339,8 +337,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_direction_vectors() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let e: Tensor<3> = direction_vectors(&device);
 
@@ -361,8 +358,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_weight_matrix() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let w: Tensor<2> = weight_matrix(&device);
 
@@ -383,8 +379,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_momentum_and_velocity() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let dist: Tensor<4> = Tensor::from_data(
             [[

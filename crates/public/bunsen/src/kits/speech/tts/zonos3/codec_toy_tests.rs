@@ -9,6 +9,7 @@
 //! weights load through [`load_zonos3_codec_tensors`].
 
 use burn::prelude::*;
+use serial_test::serial;
 
 use crate::{
     blocks::transformers::decoders::projected::ProjectedDecoderStackMeta,
@@ -28,6 +29,7 @@ use crate::{
         TOY,
         ToyFixture,
         assert_io_close_within,
+        guarded_performance_device,
         performance_device,
         testdata,
     },
@@ -63,7 +65,9 @@ fn load() -> (Zonos3CodecConfig, Zonos3Codec, ToyFixture) {
 /// The toy's config and codec answer the meta alike, and so does each
 /// stage.
 #[test]
+#[serial]
 fn test_toy_meta() {
+    let (_device, _memory) = guarded_performance_device();
     let (config, model, _) = load();
     let codec = |m: &dyn Zonos3CodecMeta| {
         [
@@ -87,7 +91,9 @@ fn test_toy_meta() {
 /// Every stage, from the codes to the audio. The fixture's trunk tensors
 /// are channels first, `[B, C, T]`.
 #[test]
+#[serial]
 fn test_toy_codec() {
+    let (_device, _memory) = guarded_performance_device();
     let (config, model, fixture) = load();
     assert_eq!(config.stages.len(), 2);
     assert_eq!(config.n_ffts, [24, 72]);
@@ -124,7 +130,9 @@ fn test_toy_codec() {
 /// `-hf` port's, whatever the pushes; its first pushes return nothing while
 /// the tail's lookahead fills.
 #[test]
+#[serial]
 fn test_toy_stream_is_whole() {
+    let (_device, _memory) = guarded_performance_device();
     let (config, model, fixture) = load();
     let codes: Tensor<3, Int> = fixture.io::<3>("codec.codes").int();
     let t = codes.dims()[2];

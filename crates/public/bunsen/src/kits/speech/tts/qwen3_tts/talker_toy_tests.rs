@@ -10,6 +10,7 @@
 //! [`load_talker_tensors`].
 
 use burn::prelude::*;
+use serial_test::serial;
 
 use crate::{
     burner::module::ModuleInit,
@@ -27,6 +28,7 @@ use crate::{
     support::testing::{
         ToyFixture,
         assert_io_close,
+        guarded_performance_device,
         performance_device,
         testdata,
     },
@@ -62,7 +64,9 @@ fn load() -> (Qwen3TtsTalker, ToyFixture) {
 
 /// The first mode's prefill, through the stack and its final norm.
 #[test]
+#[serial]
 fn test_toy_prefill_hidden() {
+    let (_device, _memory) = guarded_performance_device();
     let (talker, fixture) = load();
     let embeds = fixture.io::<3>("english.prompt_embeds");
     let r_emb = talker.rotary(embeds.dims()[1], fixture.device());
@@ -76,7 +80,9 @@ fn test_toy_prefill_hidden() {
 /// Every mode's take: the prefill's last logits and each step's, through
 /// a KV cache of every storage, and uncached over the whole take.
 #[test]
+#[serial]
 fn test_toy_take_logits() {
+    let (_device, _memory) = guarded_performance_device();
     let (talker, fixture) = load();
     for mode in MODES {
         let io = |name: &str| format!("{mode}.{name}");

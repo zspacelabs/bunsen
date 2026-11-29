@@ -51,9 +51,8 @@ mod tests {
     use crate::{
         ops::drop::dropout,
         support::testing::{
-            DeviceMemoryGuard,
             assert_rate_close,
-            performance_device,
+            guarded_performance_device,
             seeded_tensor,
         },
     };
@@ -61,8 +60,7 @@ mod tests {
     #[test]
     #[serial]
     fn dropout_prob_0_should_return_input() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let input = seeded_tensor::<2>(101, [10, 3], Distribution::Default, &device);
 
         let output = dropout(0., input.clone());
@@ -73,8 +71,7 @@ mod tests {
     #[test]
     #[serial]
     fn dropout_prob_1_should_return_zeros() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let input = seeded_tensor::<2>(102, [10, 3], Distribution::Default, &device);
 
         let output = dropout(1., input.clone());
@@ -87,8 +84,7 @@ mod tests {
     #[test]
     #[serial]
     fn dropout_rates_stochastic_test() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         device.seed(0);
 
         let input = Tensor::<2>::ones([100, 100], &device);
@@ -118,8 +114,7 @@ mod tests {
     #[serial]
     #[should_panic = "Dropout probability should be between 0 and 1,"]
     fn dropout_prob_invalid() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let input = Tensor::<1>::ones([10], &device);
         let _ = dropout(-10., input);

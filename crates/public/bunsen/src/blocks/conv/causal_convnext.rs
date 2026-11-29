@@ -293,6 +293,7 @@ mod tests {
             activation::gelu,
         },
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -307,6 +308,7 @@ mod tests {
     /// The block written out with burn's own convolution, left-padded by
     /// `k - 1` and channels first, as upstream runs it.
     #[test]
+    #[serial]
     fn test_is_the_definition() {
         let device = cpu_device();
         let block: CausalConvNext1d = CausalConvNext1dConfig::new(6, 10).init(&device);
@@ -331,6 +333,7 @@ mod tests {
 
     /// Run in chunks through its state, the block is the block run whole.
     #[test]
+    #[serial]
     fn test_chunks_are_the_whole() {
         let device = cpu_device();
         let block: CausalConvNext1d = CausalConvNext1dConfig::new(4, 8)
@@ -349,6 +352,7 @@ mod tests {
     /// With a layer scale, the branch is scaled per channel: a new block's
     /// `γ` of ones is the block without one.
     #[test]
+    #[serial]
     fn test_layer_scale() {
         let device = cpu_device();
         let plain: CausalConvNext1d = CausalConvNext1dConfig::new(4, 8).init(&device);
@@ -376,6 +380,7 @@ mod tests {
     /// first upstream and here swapped to channels last.
     #[cfg(feature = "store")]
     #[test]
+    #[serial]
     fn test_qwen3_tts_toy_upsample() {
         use crate::{
             blocks::{
@@ -430,6 +435,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_refuses_one_tap() {
         ErrorMatcher::illegal().assert_err(
             &CausalConvNext1dConfig::new(4, 8)

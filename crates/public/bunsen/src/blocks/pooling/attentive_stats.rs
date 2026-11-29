@@ -284,12 +284,15 @@ mod tests {
         Distribution,
         Tolerance,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
         REORDER,
         ROUNDING,
         assert_tensor_close_to_vec,
+        cpu_device,
+        guarded_performance_device,
         performance_device,
         seeded_tensor,
         tensor_to_vec_as,
@@ -421,14 +424,18 @@ mod tests {
 
     /// ASTP's form: tanh, no context, the raw moment.
     #[test]
+    #[serial]
     fn test_astp() {
+        let (_device, _memory) = guarded_performance_device();
         check(AttentiveStatsPoolingConfig::new(4, 3), f64::tanh);
     }
 
     /// The other form: `ReLU` then tanh, the global context, the centered
     /// deviation.
     #[test]
+    #[serial]
     fn test_ecapa() {
+        let (_device, _memory) = guarded_performance_device();
         check(
             AttentiveStatsPoolingConfig::new(4, 3)
                 .with_act(BunsenActivationConfig::Chain(vec![
@@ -443,8 +450,9 @@ mod tests {
 
     /// The floor holds where the variance is zero: a constant sequence.
     #[test]
+    #[serial]
     fn test_floor() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let x = Tensor::<3>::ones([1, 2, 5], &device);
         let w = Tensor::<3>::ones([1, 1, 5], &device) / 5.0;
         for (deviation, floor) in [
@@ -459,9 +467,10 @@ mod tests {
 
     /// A config and the pooling it builds answer the meta alike.
     #[test]
+    #[serial]
     fn test_meta() {
         let config = AttentiveStatsPoolingConfig::new(6, 5).with_global_context(true);
-        let pool: AttentiveStatsPooling = config.init(&performance_device());
+        let pool: AttentiveStatsPooling = config.init(&cpu_device());
         for meta in [&config as &dyn AttentiveStatsPoolingMeta, &pool] {
             assert_eq!(
                 (

@@ -8,6 +8,7 @@
 //! processors, is those codes.
 
 use burn::prelude::*;
+use serial_test::serial;
 
 use super::{
     blocks::Qwen3TtsModel,
@@ -36,6 +37,7 @@ use crate::{
     support::testing::{
         ToyFixture,
         assert_io_close,
+        guarded_performance_device,
         performance_device,
         testdata,
     },
@@ -111,7 +113,9 @@ fn greedy() -> Qwen3TtsTakeConfig {
 
 /// Every mode's greedy take is upstream's, code for code.
 #[test]
+#[serial]
 fn test_toy_greedy_takes() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     for mode in MODES {
         let take = toy.take(mode, &greedy());
@@ -133,7 +137,9 @@ fn test_toy_greedy_takes() {
 /// A sampled take stays in the codebooks' codes and its length, and EOS
 /// cannot end it before its first frames.
 #[test]
+#[serial]
 fn test_toy_sampled_take() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     let config = Qwen3TtsTakeConfig::new()
         .with_max_frames(12)
@@ -181,7 +187,9 @@ impl Qwen3TtsChooser for Script {
 /// A scripted take, dictated upstream's codes, sees upstream's logits:
 /// the talker's at the prefill and each step, the predictor's every frame.
 #[test]
+#[serial]
 fn test_toy_scripted_take() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     for mode in MODES {
         let codes: Vec<Vec<u32>> = toy

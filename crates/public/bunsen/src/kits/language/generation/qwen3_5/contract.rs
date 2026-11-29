@@ -353,6 +353,8 @@ impl ToStructureConfig for Qwen3_5ContractConfig {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         blocks::transformers::{
@@ -384,6 +386,7 @@ mod tests {
     /// attention, the partial rotary, the `DeltaNet`'s geometry; the model
     /// answers the meta as the config does.
     #[test]
+    #[serial]
     fn test_config_and_meta() {
         let device = cpu_device();
         let config = config();
@@ -442,6 +445,7 @@ mod tests {
     /// an ungated output, the other rotary direction, the QK-norm after the
     /// rotary, every third layer full.
     #[test]
+    #[serial]
     fn test_convention_fields() {
         let device = cpu_device();
         let model: LmDecoderModel = config()

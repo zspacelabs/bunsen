@@ -2,9 +2,7 @@
 //! voice's codec render, from the clip at 44.1 kHz to the embedding.
 
 use bunsen::support::testing::{
-    DeviceMemoryGuard,
     cosine_similarity,
-    performance_device,
     tensor_to_vec_as,
 };
 
@@ -67,6 +65,9 @@ fn stats_rel(
 }
 
 mod zonos3_mini {
+    use bunsen::support::testing::guarded_performance_device;
+    use serial_test::serial;
+
     use super::*;
 
     /// Each voice: bunsen's codec renders its stock codes; the encoder's
@@ -74,10 +75,9 @@ mod zonos3_mini {
     /// reference's; and the embedding's cosine to the shipped one, against
     /// the reference's cosine.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn speaker_encoder() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let construct = load_construct(&device);
         let encoder = &construct
             .speaker

@@ -17,6 +17,7 @@ use burn::{
     nn::BatchNormConfig,
     prelude::*,
 };
+use serial_test::serial;
 
 use super::{
     BIT_STD_CONV_EPSILON,
@@ -36,7 +37,7 @@ use crate::{
     },
     support::testing::{
         ToyFixture,
-        cpu_device,
+        guarded_performance_device,
         testdata,
     },
 };
@@ -84,7 +85,7 @@ fn check_toy(
     name: &str,
     policy: ResNetV2ContractConfig,
 ) {
-    let device = cpu_device();
+    let (device, _memory) = guarded_performance_device();
     let path = testdata!("resnetv2").join(format!("{name}.safetensors"));
     let mut fixture = ToyFixture::load(path, &device);
     let mut model: ConvNetModel = policy.init(&device);
@@ -109,18 +110,21 @@ fn check_toy(
 
 /// `BiT`: weight-standardized convs, group norms, the `fixed` stem.
 #[test]
+#[serial]
 fn test_bit_toy_is_timms() {
     check_toy("toy_bit", bit());
 }
 
 /// `BiT` on odd sizes: the zero-padded pool's windows past the edge.
 #[test]
+#[serial]
 fn test_bit_odd_toy_is_timms() {
     check_toy("toy_bit_odd", bit());
 }
 
 /// Batch norms on the plain stem.
 #[test]
+#[serial]
 fn test_bn_toy_is_timms() {
     check_toy(
         "toy_bn",
@@ -130,6 +134,7 @@ fn test_bn_toy_is_timms() {
 
 /// Basic units on the deep stem, average-pool shortcuts, batch norms.
 #[test]
+#[serial]
 fn test_basic_deep_toy_is_timms() {
     check_toy(
         "toy_basic_deep",
@@ -142,12 +147,14 @@ fn test_basic_deep_toy_is_timms() {
 
 /// Group norms on the deep stem.
 #[test]
+#[serial]
 fn test_gn_deep_toy_is_timms() {
     check_toy("toy_gn_deep", deep([128, 128, 256, 256], 64));
 }
 
 /// `EvoNorm-S0` on the deep stem.
 #[test]
+#[serial]
 fn test_evos_toy_is_timms() {
     check_toy(
         "toy_evos",
@@ -158,12 +165,14 @@ fn test_evos_toy_is_timms() {
 /// The hybrid `ViT`'s backbone on 32x32 images: each stride-2 layer's SAME
 /// pad is uneven, the odd pixel bottom-right.
 #[test]
+#[serial]
 fn test_hybrid_toy_is_timms() {
     check_toy("toy_hybrid", hybrid());
 }
 
 /// The hybrid `ViT`'s backbone on 35x35 images: its SAME pads even.
 #[test]
+#[serial]
 fn test_hybrid_odd_toy_is_timms() {
     check_toy("toy_hybrid_odd", hybrid());
 }

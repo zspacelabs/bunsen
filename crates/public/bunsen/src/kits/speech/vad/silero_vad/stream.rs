@@ -78,6 +78,8 @@ impl VoiceActivityStream for SileroVadStream {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         burner::module::ModuleInit,
@@ -96,6 +98,7 @@ mod tests {
     /// so an untrained model shows it; `silero-model-validation` checks
     /// upstream's.
     #[test]
+    #[serial]
     fn test_silero_streams_as_one_call() {
         let device = cpu_device();
         device.seed(7);
@@ -123,6 +126,7 @@ mod tests {
     /// device's default float (the CPU backend refuses a mixed op), and the
     /// probabilities read back as f32.
     #[test]
+    #[serial]
     fn test_silero_streams_in_its_own_dtype() {
         use burn::tensor::DType;
 

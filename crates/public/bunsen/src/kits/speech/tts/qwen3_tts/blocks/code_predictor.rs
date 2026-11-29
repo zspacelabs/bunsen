@@ -67,6 +67,8 @@ impl ToStructureConfig for Qwen3TtsCodePredictorConfig {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         blocks::transformers::decoders::depth::DepthDecoder,
@@ -77,6 +79,7 @@ mod tests {
     /// The policy, its lowering and the predictor built from either answer
     /// the meta alike, with a projection when the widths differ.
     #[test]
+    #[serial]
     fn test_lowering_agrees() {
         let device = cpu_device();
         let config = Qwen3TtsCodePredictorConfig::new(

@@ -76,6 +76,7 @@ impl<M: StackedLm> CachedStep for M {
 #[cfg(test)]
 mod tests {
     use burn::nn::norm::RmsNormConfig;
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -118,6 +119,7 @@ mod tests {
     /// state give the logits of the uncached forward over the whole
     /// sequence.
     #[test]
+    #[serial]
     fn test_lm_decoder_model_steps_as_uncached() {
         let device = cpu_device();
         let norm = || BunsenNormalizationConfig::Rms(RmsNormConfig::new(0));

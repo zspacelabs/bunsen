@@ -452,6 +452,7 @@ mod tests {
         Distribution,
         Tolerance,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
@@ -466,6 +467,7 @@ mod tests {
 
     /// The config's geometry is the module's, and its state's.
     #[test]
+    #[serial]
     fn test_meta() {
         let device = cpu_device();
         let cfg = config();
@@ -500,6 +502,7 @@ mod tests {
     /// step) included, is the one-pass forward; and the one pass with a
     /// state left it where the parts left it.
     #[test]
+    #[serial]
     fn test_parts_agree_with_one_pass() {
         let device = cpu_device();
         let net = config().init(0, &device);

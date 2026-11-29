@@ -504,9 +504,8 @@ mod tests {
     use crate::{
         contracts::assert_shape_contract,
         support::testing::{
-            DeviceMemoryGuard,
             cpu_device,
-            performance_device,
+            guarded_performance_device,
             seeded_tensor,
         },
     };
@@ -514,8 +513,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_text_decoder_forward() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let d_model = 128;
         let vocab_size = 64;
@@ -568,8 +566,7 @@ mod tests {
 
         type F = f32;
 
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         // `n_heads` is `d_model / d_head` with `d_head` defaulting to 64, so
         // a smaller `d_model` would give the attention zero heads.
@@ -629,8 +626,7 @@ mod tests {
 
         type F = f32;
 
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let (vocab, d_model, max_ctx, layers) = (64, 128, 16, 1);
         let (cross_len, seq, prompt) = (4, 5, 3);
 
@@ -725,8 +721,7 @@ mod tests {
 
         type F = f32;
 
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let (vocab, d_model, max_ctx, layers) = (32, 128, 8, 1);
 
         let decoder: WhisperTextDecoder =
@@ -753,6 +748,7 @@ mod tests {
     /// an f16 decoder give what f16 ones do, and the logits are the
     /// backend's float either way.
     #[test]
+    #[serial]
     fn test_decoder_coerces_its_features() {
         use burn::{
             module::Module,

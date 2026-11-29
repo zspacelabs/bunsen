@@ -37,10 +37,6 @@ use bunsen::{
         },
         support::tokens::BunsenTokenizer,
     },
-    support::testing::{
-        DeviceMemoryGuard,
-        performance_device,
-    },
 };
 
 use super::*;
@@ -134,17 +130,20 @@ fn request(
 }
 
 mod qwen3_tts_12hz_0_6b_customvoice {
-    use bunsen::support::testing::expect_variant;
+    use bunsen::support::testing::{
+        expect_variant,
+        guarded_performance_device,
+    };
+    use serial_test::serial;
 
     use super::*;
 
     /// A sampled take of a sentence ends on EOS, between one and ten seconds
     /// long, every sample in `[-1, 1]`.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn speaks() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let driver = driver(&device);
         let speech = driver.synthesize(&request(HARVARD[0], 1)).unwrap();
         expect_variant!(let [take] = speech.takes.as_slice());
@@ -160,10 +159,9 @@ mod qwen3_tts_12hz_0_6b_customvoice {
     /// its real-time factor are printed, on its first run (kernel shapes the
     /// process has not run yet are compiled and tuned) and repeated.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn stream() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let driver = driver(&device);
         let request = request(HARVARD[0], 1);
         let (_, first) = timed_stream(&driver, &request);
@@ -205,10 +203,9 @@ mod qwen3_tts_12hz_0_6b_customvoice {
     /// Takes of [`HARVARD`], transcribed by Whisper (`openai/base`,
     /// English), are within [`ROUND_TRIP_WER`], pooled.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn round_trip() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let tts = driver(&device);
         let whisper = default_whisper_factory()
             .unwrap()

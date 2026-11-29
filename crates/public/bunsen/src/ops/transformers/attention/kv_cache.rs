@@ -1239,6 +1239,7 @@ mod tests {
         support::testing::{
             DeviceMemoryGuard,
             cpu_device,
+            guarded_performance_device,
             performance_device,
             seeded_tensor,
         },
@@ -1337,8 +1338,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_truncate() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let [batch, n_heads, head_dim, n_layers] = [2, 2, 4, 2];
         for storage in STORAGES {
             let mut cache = KVCacheConfig::new(batch, n_heads, 4, head_dim, n_layers)
@@ -1367,6 +1367,7 @@ mod tests {
     /// only its last `window - 1` positions, under every storage; a layer
     /// without a window keeps everything.
     #[test]
+    #[serial]
     fn test_window_retention() {
         let device = cpu_device();
         let [batch, heads, head_dim] = [1, 1, 2];
@@ -1411,6 +1412,7 @@ mod tests {
     /// A windowed cache rewinds within what it retains, or to 0, and refuses
     /// anything between; a reorder and a prefill carry the windows along.
     #[test]
+    #[serial]
     fn test_window_truncate_reorder_prefill() {
         let device = cpu_device();
         let config = KVCacheConfig::new(2, 1, 4, 2, 1).with_layer_windows(vec![Some(3)]);
@@ -1446,6 +1448,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     #[should_panic(expected = "a sliding window keeps positions from 3")]
     fn test_window_truncate_past_the_window_panics() {
         let device = cpu_device();
@@ -1458,6 +1461,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     #[should_panic(expected = "cannot truncate")]
     fn test_truncate_past_the_position_panics() {
         let mut cache = KVCacheConfig::new(1, 1, 4, 2, 1).init(&cpu_device());
@@ -1468,6 +1472,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_prefill_from_partly_filled_cache() {
+        let (_device, _memory) = guarded_performance_device();
         check_prefill(8, 3);
     }
 
@@ -1476,6 +1481,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_prefill_from_grown_cache() {
+        let (_device, _memory) = guarded_performance_device();
         check_prefill(4, 6);
     }
 
@@ -1483,6 +1489,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_prefill_from_full_cache() {
+        let (_device, _memory) = guarded_performance_device();
         check_prefill(5, 5);
     }
 
@@ -1510,6 +1517,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_config_sizing() {
         let config = KVCacheConfig::new(1, 2, 16, 4, 3);
         assert_eq!(config.chunk_size(), 1024);
@@ -1537,6 +1545,7 @@ mod tests {
 
     /// A config whose fields disagree is refused, naming what is wrong.
     #[test]
+    #[serial]
     fn test_config_refuses_disagreeing_fields() {
         let device = cpu_device();
         let illegal = |config: KVCacheConfig, message: &str| {
@@ -1565,6 +1574,7 @@ mod tests {
     /// A new cache has its storage resolved for its device, and is on that
     /// device until it holds tensors, then on theirs.
     #[test]
+    #[serial]
     fn test_device_and_storage_at_init() {
         let device = cpu_device();
         let mut cache = KVCacheConfig::new(1, 1, 4, 2, 1).init(&device);
@@ -1603,8 +1613,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_growth_stops_at_the_cap() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         for storage in STORAGES {
             let mut cache = KVCacheConfig::new(1, 2, 2, 4, 2)
                 .with_chunk_size(4)
@@ -1622,7 +1631,7 @@ mod tests {
     #[serial]
     #[should_panic(expected = "past its max_seq_len")]
     fn test_a_step_past_the_cap_panics() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let mut cache = KVCacheConfig::new(1, 2, 2, 4, 2)
             .with_max_seq_len(Some(4))
             .init(&device);
@@ -1652,8 +1661,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_the_storages_agree() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let [batch, heads, head_dim, layers] = [2, 3, 4, 2];
         let step = |seed: u64, t: usize| {
             seeded_tensor::<4>(
@@ -1698,8 +1706,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_cross_kv_is_set_once_and_kept() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let [heads, head_dim, layers, cross_len] = [2, 4, 2, 5];
         for storage in STORAGES {
             let mut cache = KVCacheConfig::new(6, heads, 4, head_dim, layers)
@@ -1737,6 +1744,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     #[should_panic(expected = "5 !~ (group*rows) :: No integer solution")]
     fn test_cross_kv_rows_must_divide_the_batch() {
         let device = cpu_device();
@@ -1749,6 +1757,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     #[should_panic(expected = "shares one group")]
     fn test_cross_kv_layers_share_a_group() {
         let device = cpu_device();
@@ -1772,8 +1781,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_reorder_picks_history_rows() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let [batch, heads, head_dim, layers] = [3, 2, 4, 2];
         let sources = [2, 0, 2];
         let indices = Tensor::<1, Int>::from_data([2i64, 0, 2], &device);
@@ -1822,6 +1830,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     #[should_panic(expected = "one source row per batch row")]
     fn test_reorder_takes_one_source_per_row() {
         let mut cache = KVCacheConfig::new(3, 2, 4, 4, 1).init(&cpu_device());
@@ -1868,7 +1877,7 @@ mod tests {
     #[serial]
     fn test_backend_stack_reads_the_device() {
         use burn_backend::Backend;
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let name = burn_dispatch::Dispatch::name(device.as_dispatch());
         let stack = BackendStack::of(&device);
         println!(
@@ -1889,6 +1898,7 @@ mod tests {
     /// `Auto` resolves when the cache is built, for its device: on the CPU,
     /// to `PerLayer`.
     #[test]
+    #[serial]
     fn test_auto_resolves_at_init() {
         let device = cpu_device();
         assert_eq!(KVCacheStorage::auto_for(&device), KVCacheStorage::PerLayer);

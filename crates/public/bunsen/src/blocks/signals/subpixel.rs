@@ -162,6 +162,7 @@ mod tests {
         prelude::TensorData,
         tensor::Tolerance,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -170,6 +171,7 @@ mod tests {
     };
 
     #[test]
+    #[serial]
     fn test_meta() {
         let config = SubpixelUpsample1dConfig::new(4)
             .with_factor(3)
@@ -187,6 +189,7 @@ mod tests {
     /// With its centre tap a repeated identity and the rest zero, the
     /// upsample repeats each frame `factor` times: nearest-neighbour.
     #[test]
+    #[serial]
     fn test_identity_taps_repeat_frames() {
         let device = cpu_device();
         let (d, r) = (2, 3);

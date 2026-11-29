@@ -206,6 +206,8 @@ impl VoxtralFrontEnd {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::support::testing::cpu_device;
 
@@ -213,6 +215,7 @@ mod tests {
     /// answer the meta alike; silence sits on the floor; a recording of `n`
     /// samples is `n / hop` frames.
     #[test]
+    #[serial]
     fn test_meta_floor_and_shapes() {
         let device = cpu_device();
         let config = VoxtralFrontEndConfig::new()

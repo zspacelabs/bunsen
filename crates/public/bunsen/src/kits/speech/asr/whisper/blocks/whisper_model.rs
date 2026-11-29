@@ -419,9 +419,8 @@ mod tests {
         contracts::assert_shape_contract,
         errors::testing::ErrorMatcher,
         support::testing::{
-            DeviceMemoryGuard,
             cpu_device,
-            performance_device,
+            guarded_performance_device,
             seeded_tensor,
         },
     };
@@ -429,6 +428,7 @@ mod tests {
     /// The front end and the token layout default to upstream's and ride
     /// config -> structure -> module.
     #[test]
+    #[serial]
     fn test_front_end_and_layout_propagate() {
         let device = cpu_device();
 
@@ -483,6 +483,7 @@ mod tests {
     /// The policy builds the same `Whisper` through its structure as through
     /// the blanket `init`.
     #[test]
+    #[serial]
     fn test_policy_pathways_agree() {
         let device = cpu_device();
 
@@ -506,6 +507,7 @@ mod tests {
     /// `try_init`, not a panic. `WhisperApiConfig` never lowers to one, but a
     /// hand-edited structure can be one.
     #[test]
+    #[serial]
     fn test_try_init_rejects_mismatched_widths() {
         let device = cpu_device();
 
@@ -623,8 +625,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_whisper_forward() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let d_model = 128;
         let n_mels = 80;

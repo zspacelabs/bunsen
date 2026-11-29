@@ -82,6 +82,7 @@ mod tests {
         prelude::Shape,
         tensor::DType,
     };
+    use serial_test::serial;
 
     use super::{
         super::{
@@ -93,6 +94,7 @@ mod tests {
     use crate::support::testing::cpu_device;
 
     #[test]
+    #[serial]
     fn test_from_param() {
         let device = cpu_device();
 

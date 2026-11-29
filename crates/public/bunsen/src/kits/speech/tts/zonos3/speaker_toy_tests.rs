@@ -9,6 +9,8 @@
 //! `speaker_toy.config.json`'s `speaker_encoder` section, and the weights
 //! load through [`load_zonos3_speaker_tensors`].
 
+use serial_test::serial;
+
 use crate::{
     burner::module::ModuleInit,
     kits::speech::tts::zonos3::{
@@ -26,6 +28,7 @@ use crate::{
         ToyFixture,
         assert_io_close,
         assert_scalar_close,
+        guarded_performance_device,
         performance_device,
         testdata,
     },
@@ -53,7 +56,9 @@ fn load() -> (Zonos3SpeakerEncoderConfig, Zonos3SpeakerEncoder, ToyFixture) {
 
 /// The toy's config and encoder answer the meta alike.
 #[test]
+#[serial]
 fn test_toy_meta() {
+    let (_device, _memory) = guarded_performance_device();
     let (config, model, _) = load();
     for meta in [&config as &dyn Zonos3SpeakerEncoderMeta, &model] {
         assert_eq!(
@@ -79,7 +84,9 @@ fn test_toy_meta() {
 
 /// Every stage, from the features to the embedding.
 #[test]
+#[serial]
 fn test_toy_against_reference() {
+    let (_device, _memory) = guarded_performance_device();
     let (_, model, fixture) = load();
     let trace = model.forward_trace(fixture.io::<3>("speaker.features"));
     assert_io_close("head", trace.head, fixture.io::<4>("speaker.head"));
@@ -142,7 +149,9 @@ fn test_release_section() {
 /// passes a constant at a gain of 1.00047: 0.5 becomes `16391.64` at
 /// int16's scale, measured with `torchaudio.transforms.Resample` 2.9.1.)
 #[test]
+#[serial]
 fn test_short_clip() {
+    let (_device, _memory) = guarded_performance_device();
     let (_, model, _) = load();
     let err = model.embed(&[0.0; 100], 16000).unwrap_err();
     assert!(format!("{err}").contains("100 samples"), "{err}");

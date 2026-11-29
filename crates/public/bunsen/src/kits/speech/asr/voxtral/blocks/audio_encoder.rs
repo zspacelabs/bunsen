@@ -459,6 +459,7 @@ mod tests {
         Distribution,
         Tolerance,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
@@ -477,6 +478,7 @@ mod tests {
     /// A config non-default in every field, and the encoder built from it,
     /// answer the meta alike.
     #[test]
+    #[serial]
     fn test_meta() {
         let config = toy();
         let encoder: VoxtralAudioEncoder = config.init(&cpu_device());
@@ -504,6 +506,7 @@ mod tests {
     /// The stem halves the frame rate and is causal: a frame's output does
     /// not change when later input does.
     #[test]
+    #[serial]
     fn test_stem_is_causal() {
         let device = cpu_device();
         let encoder: VoxtralAudioEncoder = toy().init(&device);
@@ -528,6 +531,7 @@ mod tests {
     /// Stem frames run through the cache in chunks give the whole pass's
     /// output: the encoder streams.
     #[test]
+    #[serial]
     fn test_chunked_through_the_cache() {
         let device = cpu_device();
         let encoder: VoxtralAudioEncoder = toy().init(&device);

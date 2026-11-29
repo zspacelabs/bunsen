@@ -187,6 +187,7 @@ pub fn sample_softmax(
 #[cfg(test)]
 mod tests {
     use burn::prelude::TensorData;
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
@@ -275,6 +276,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_sample_softmax() {
         let device = cpu_device();
         let logits = Tensor::<2>::from_data(

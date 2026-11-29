@@ -5,6 +5,7 @@ use burn::{
         Tolerance,
     },
 };
+use serial_test::serial;
 
 use super::*;
 use crate::{
@@ -105,6 +106,7 @@ fn tiny(
 
 /// The steps' shapes, and the meta of the config and the model agree.
 #[test]
+#[serial]
 fn test_shapes_and_meta() {
     let device = cpu_device();
     for (pool, reg) in [(TokenPoolKind::Token, 0), (TokenPoolKind::Avg, 2)] {
@@ -138,6 +140,7 @@ fn test_shapes_and_meta() {
 /// The last layer's map, normed, is the feature tokens' grid; the logits
 /// are the head over the pooled features.
 #[test]
+#[serial]
 fn test_steps_compose() {
     let device = cpu_device();
     let model: VisionEncoderModel = tiny(TokenPoolKind::Token, 1).init(&device);
@@ -167,6 +170,7 @@ fn test_steps_compose() {
 /// A headless model's output is its pooled features; re-heading builds a
 /// classifier.
 #[test]
+#[serial]
 fn test_headless_and_with_classes() {
     let device = cpu_device();
     let mut config = tiny(TokenPoolKind::Token, 0);
@@ -232,6 +236,7 @@ fn test_disagreeing_parts_are_illegal() {
 /// A [`Map`](TokenPoolKind::Map) pool attends over the patch tokens: its
 /// pool is one vector per image, the model's width.
 #[test]
+#[serial]
 fn test_map_pool() {
     let device = cpu_device();
     let mut config = tiny(TokenPoolKind::Token, 0);
@@ -253,6 +258,7 @@ fn test_map_pool() {
 /// the backbone's images; a map that is not the patch embedding's input is
 /// refused, as is a backbone with a head.
 #[test]
+#[serial]
 fn test_backbone() {
     let net = |classes: usize| {
         ConvNetContractConfig::new(

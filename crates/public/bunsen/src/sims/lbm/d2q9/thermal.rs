@@ -95,8 +95,7 @@ mod tests {
             thermal::lattice_dot_velocity,
         },
         support::testing::{
-            DeviceMemoryGuard,
-            performance_device,
+            guarded_performance_device,
             seeded_tensor,
         },
     };
@@ -104,8 +103,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_equilibrium() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let dist = seeded_tensor::<4>(101, [20, 20, 3, 3], Distribution::Default, &device);
 
@@ -135,8 +133,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_equilibrium_invariants() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let dtype = F32;
 
@@ -162,8 +159,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_lattice_dot_velocity() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let e: Tensor<3> = direction_vectors(&device);
 

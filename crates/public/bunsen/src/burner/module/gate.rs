@@ -139,6 +139,7 @@ mod tests {
             activation::silu,
         },
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -171,6 +172,7 @@ mod tests {
 
     /// `norm(x) ⊙ silu(z)`, as written out.
     #[test]
+    #[serial]
     fn test_gate() {
         let device = cpu_device();
         let (norm, silu_act) = parts(&device);
@@ -185,6 +187,7 @@ mod tests {
     /// A bf16 input: the norm's output, widened, meets the gate in f32, and
     /// the product is narrowed once; unwidened, it is all bf16.
     #[test]
+    #[serial]
     fn test_widening() {
         let device = cpu_device();
         let (norm, silu_act) = parts(&device);
@@ -208,6 +211,7 @@ mod tests {
 
     /// Its dtypes are the gated module's.
     #[test]
+    #[serial]
     fn test_dtypes() {
         let device = cpu_device();
         let (norm, silu_act) = parts(&device);
@@ -221,6 +225,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     #[should_panic(expected = "a gate has its gated output's shape")]
     fn test_gate_shape() {
         let device = cpu_device();

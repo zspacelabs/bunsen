@@ -365,6 +365,7 @@ mod tests {
             Tolerance,
         },
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -440,6 +441,7 @@ mod tests {
     /// The forward by hand: each path over its share of the input, a softmax
     /// over the paths of the attention of their sum, their weighted sum.
     #[test]
+    #[serial]
     fn test_forward_by_hand() {
         let device = cpu_device();
         let config = SelectiveKernelConfig::timm(
@@ -479,6 +481,7 @@ mod tests {
     /// An input of another width than the paths' is refused, not split into
     /// fewer (or truncated) paths.
     #[test]
+    #[serial]
     #[should_panic(expected = "in_channels")]
     fn test_input_width_is_checked() {
         let device = cpu_device();

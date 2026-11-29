@@ -192,10 +192,13 @@ impl VoxtralTokenLayout {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::errors::testing::ErrorMatcher;
 
     #[test]
+    #[serial]
     fn test_defaults_are_the_published_models() {
         let layout = VoxtralTokenLayoutConfig::new().init();
         assert_eq!(layout.delay_positions(), 6);
@@ -211,6 +214,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_pad() {
         let layout = VoxtralTokenLayoutConfig::new()
             .with_left_pad_positions(2)
@@ -226,6 +230,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_delays() {
         for ms in [80, 480, 1200, 2400] {
             assert!(

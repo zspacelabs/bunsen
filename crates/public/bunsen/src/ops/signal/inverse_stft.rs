@@ -503,6 +503,7 @@ mod tests {
         Distribution,
         Tolerance,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -510,7 +511,7 @@ mod tests {
         support::testing::{
             assert_tensors_close,
             cpu_device,
-            performance_device,
+            guarded_performance_device,
             seeded_tensor,
             tensor_to_vec_as,
         },
@@ -557,6 +558,7 @@ mod tests {
     /// not powers of two, with a hop that does not divide the FFT size, and
     /// at ZONOS3's codec head's two sizes.
     #[test]
+    #[serial]
     fn test_round_trip() {
         let device = cpu_device();
         for (n, hop, len) in [(12, 4, 37), (10, 4, 23), (736, 184, 900), (2208, 184, 1500)] {
@@ -582,8 +584,10 @@ mod tests {
     /// The overlap-add places each frame at its hop, the frame wider than the
     /// hop or not a multiple of it; and on the performance device too.
     #[test]
+    #[serial]
     fn test_overlap_add() {
-        for device in [cpu_device(), performance_device()] {
+        let (gpu, _memory) = guarded_performance_device();
+        for device in [cpu_device(), gpu.clone()] {
             let frames = Tensor::<3>::from_data(
                 [[[1.0f32, 2.0, 3.0, 4.0, 5.0], [10.0, 20.0, 30.0, 40.0, 50.0]]],
                 &device,
@@ -599,6 +603,7 @@ mod tests {
     /// Lengths: `None` drops `N / 2` at each end when centred; a longer
     /// `length` pads with zeros.
     #[test]
+    #[serial]
     fn test_lengths() {
         let device = cpu_device();
         let istft: InverseStft = InverseStftConfig::new(8, 2).init(&device);
@@ -627,6 +632,7 @@ mod tests {
     /// FFT size or not, one of the FFT size (no overlap), ZONOS3's head
     /// sizes; each to the whole's own length and to a longer one.
     #[test]
+    #[serial]
     fn test_stream_matches_istft() {
         let device = cpu_device();
         let cases = [
@@ -695,6 +701,7 @@ mod tests {
     /// A centred stream returns nothing until a frame passes `N / 2`; then
     /// each frame's hop, `F · hop - N / 2` in all.
     #[test]
+    #[serial]
     fn test_stream_latency() {
         let device = cpu_device();
         let istft: InverseStft = InverseStftConfig::new(12, 4).init(&device);

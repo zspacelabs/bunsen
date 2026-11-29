@@ -141,6 +141,7 @@ impl NoiseOptions {
 #[cfg(test)]
 mod tests {
     use burn::module::DisplaySettings;
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
@@ -211,6 +212,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_noise_like_default_clamp() {
         let device = cpu_device();
 
@@ -246,6 +248,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_noise_like_bernoulli() {
         let device = cpu_device();
 

@@ -126,6 +126,7 @@ mod tests {
             Tolerance,
         },
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
@@ -137,6 +138,7 @@ mod tests {
     /// bottom and right: it is the unpadded conv over the input with a zero
     /// row and column appended.
     #[test]
+    #[serial]
     fn test_same_pad_is_bottom_right_on_even_sides() {
         let device = cpu_device();
         let conv = Conv2dConfig::new([2, 3], [3, 3])
@@ -156,6 +158,7 @@ mod tests {
 
     /// With neither variant, the conv's own forward.
     #[test]
+    #[serial]
     fn test_no_variant_is_the_conv() {
         let device = cpu_device();
         let conv = Conv2dConfig::new([2, 3], [3, 3])
@@ -172,6 +175,7 @@ mod tests {
 
     /// Both: the standardized conv over the SAME-padded input.
     #[test]
+    #[serial]
     fn test_std_conv_same() {
         let device = cpu_device();
         let conv = Conv2dConfig::new([2, 3], [7, 7])

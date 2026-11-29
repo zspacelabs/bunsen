@@ -201,6 +201,8 @@ impl ToStructureConfig for SwinV2ContractConfig {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         blocks::transformers::models::staged_vision_encoder::{
@@ -219,6 +221,7 @@ mod tests {
     /// The stages halve the grid and double the width; the second's blocks
     /// shift.
     #[test]
+    #[serial]
     fn test_lowering() {
         let s = tiny().to_structure();
         assert_eq!(s.stage_grids(), [[8, 8], [4, 4]]);

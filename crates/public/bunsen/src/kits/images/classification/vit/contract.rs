@@ -496,6 +496,8 @@ impl ToStructureConfig for ViTContractConfig {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         blocks::{
@@ -570,6 +572,7 @@ mod tests {
 
     /// A pre-norm model's patch embedding has no bias; the policy builds.
     #[test]
+    #[serial]
     fn test_init() {
         let device = cpu_device();
         let model: VisionEncoderModel = tiny().with_clip().init(&device);
@@ -630,6 +633,7 @@ mod tests {
     /// A small hybrid builds and runs at its image size; a backbone of other
     /// image channels than the `ViT`'s is refused.
     #[test]
+    #[serial]
     fn test_hybrid() {
         let config = ViTContractConfig::new(64, 1, 32, 1, 2, 5).with_backbone(Some(
             ViTContractConfig::resnetv2_backbone(&[1])

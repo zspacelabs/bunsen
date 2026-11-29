@@ -1,30 +1,24 @@
 //! bunsen's greedy take against `qwen_tts`' own, code for code.
 
-use bunsen::{
-    kits::speech::tts::{
-        TtsStop,
-        driver::{
-            TtsEngine,
-            TtsSamplingOverrides,
-            TtsTakeRequest,
-            TtsVoiceChoice,
-        },
-        qwen3_tts::{
-            driver::{
-                Qwen3TtsEngine,
-                Qwen3TtsEngineConfig,
-                Qwen3TtsTakeConfig,
-            },
-            prompt::{
-                Qwen3TtsPromptRows,
-                Qwen3TtsTextPlacement,
-            },
-            sampler::Qwen3TtsSamplerConfig,
-        },
+use bunsen::kits::speech::tts::{
+    TtsStop,
+    driver::{
+        TtsEngine,
+        TtsSamplingOverrides,
+        TtsTakeRequest,
+        TtsVoiceChoice,
     },
-    support::testing::{
-        DeviceMemoryGuard,
-        performance_device,
+    qwen3_tts::{
+        driver::{
+            Qwen3TtsEngine,
+            Qwen3TtsEngineConfig,
+            Qwen3TtsTakeConfig,
+        },
+        prompt::{
+            Qwen3TtsPromptRows,
+            Qwen3TtsTextPlacement,
+        },
+        sampler::Qwen3TtsSamplerConfig,
     },
 };
 
@@ -36,6 +30,9 @@ use crate::fixtures::{
 };
 
 mod qwen3_tts_12hz_0_6b_customvoice {
+    use bunsen::support::testing::guarded_performance_device;
+    use serial_test::serial;
+
     use super::*;
 
     /// Every request's greedy take (the release's repetition penalty, the
@@ -43,10 +40,9 @@ mod qwen3_tts_12hz_0_6b_customvoice {
     /// The TTS engine lays out each request's prompt as upstream does: its
     /// chat-wrapped ids, speaker and language rows, and placement.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn take() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let construct = load_construct(&device);
         let reference = FixtureFile::load(REFERENCE);
         let greedy = Qwen3TtsTakeConfig::new()

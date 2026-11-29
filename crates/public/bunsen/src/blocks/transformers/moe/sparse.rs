@@ -235,6 +235,7 @@ mod tests {
         Distribution,
         Tolerance,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -254,6 +255,7 @@ mod tests {
     /// rows, dispatched in the latent and projected back; without one, the
     /// dispatch on the rows themselves.
     #[test]
+    #[serial]
     fn test_sparse_moe_is_its_parts() {
         let device = cpu_device();
         for latent in [Some(6), None] {
@@ -297,6 +299,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_refusals() {
         let device = cpu_device();
         let base = SparseMoeConfig::new(

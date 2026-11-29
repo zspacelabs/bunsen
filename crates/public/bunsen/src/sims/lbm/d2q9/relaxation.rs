@@ -161,10 +161,7 @@ mod tests {
     use super::*;
     use crate::{
         errors::testing::ErrorMatcher,
-        support::testing::{
-            DeviceMemoryGuard,
-            performance_device,
-        },
+        support::testing::guarded_performance_device,
     };
 
     #[test]
@@ -216,8 +213,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_omega_source_from_relaxation() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let relaxation = RelaxationParam::Omega(1.0);
         let omega_source: OmegaSource = relaxation.into();

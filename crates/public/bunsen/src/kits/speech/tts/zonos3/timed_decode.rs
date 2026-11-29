@@ -98,6 +98,7 @@ impl Zonos3Lm {
 #[cfg(test)]
 mod tests {
     use burn::tensor::Tolerance;
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -127,6 +128,7 @@ mod tests {
     /// A timed ZONOS3 decode is its language model's: the prefill's and a
     /// step's logits are the uncached forward's over the same rows.
     #[test]
+    #[serial]
     fn test_timed_zonos3_is_its_lm() {
         let device = cpu_device();
         let lm: Zonos3Lm = toy_config().init(&device);

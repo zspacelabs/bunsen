@@ -69,6 +69,7 @@ pub fn assert_coerces_input<B: CoercesInput + ResultDType, const D: usize, const
 #[cfg(test)]
 mod tests {
     use burn::nn::LinearConfig;
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -82,6 +83,7 @@ mod tests {
     /// A wrapped bf16 layer coerces; the bare layer fed an f32 input does not
     /// (burn-flex refuses the mixed op).
     #[test]
+    #[serial]
     fn test_assert_coerces_input() {
         let device = cpu_device();
         let linear = LinearConfig::new(3, 2)

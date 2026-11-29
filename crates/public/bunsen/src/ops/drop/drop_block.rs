@@ -441,10 +441,9 @@ mod tests {
 
     use super::*;
     use crate::support::testing::{
-        DeviceMemoryGuard,
         assert_scalar_close,
         cpu_device,
-        performance_device,
+        guarded_performance_device,
     };
 
     /// The expected drop ratio of a `drop_prob = 0.1`, `[2, 3]`-kernel drop
@@ -532,8 +531,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_drop_block_2d_drop_filter() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let selected_blocks: Tensor<4> = Tensor::<2>::from_data(
             [
@@ -583,8 +581,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_drop_block_2d_no_op() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let shape = [2, 3, 7, 9];
         let tensor: Tensor<4> = Tensor::ones(shape, &device);
@@ -604,8 +601,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_drop_block_2d_dropping_everything_in_f16_gives_zeros() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let tensor = Tensor::<4>::ones([2, 3, 10, 10], &device).cast(DType::F16);
 
@@ -625,8 +621,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_drop_block_2d_with_norm() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let shape = [2, 3, 100, 100];
         let tensor: Tensor<4> = Tensor::ones(shape, &device);
@@ -667,8 +662,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_drop_block_2d_with_noise() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let shape = [2, 3, 100, 100];
         let tensor: Tensor<4> = Tensor::ones(shape, &device);

@@ -161,6 +161,8 @@ impl<M> LmConstruct<M> {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         blocks::transformers::models::language_decoder::LmDecoderModel,
@@ -170,6 +172,7 @@ mod tests {
     };
 
     #[test]
+    #[serial]
     fn test_files_by_key() {
         let model: LmDecoderModel =
             Qwen3ContractConfig::new(40, 12, 1, 3, 1, 6, 20).init(&cpu_device());

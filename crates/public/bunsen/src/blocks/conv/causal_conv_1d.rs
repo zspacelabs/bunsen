@@ -594,6 +594,7 @@ mod tests {
             Tolerance,
         },
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -655,6 +656,7 @@ mod tests {
 
     /// The config and the module built from it answer the meta alike.
     #[test]
+    #[serial]
     fn test_meta() {
         let config = CausalConv1dConfig::new([4, 6], 3)
             .with_stride(2)
@@ -700,6 +702,7 @@ mod tests {
 
     /// Dilated: `K = 3`, `d = 2`, 2 to 3 channels.
     #[test]
+    #[serial]
     fn test_dilated() {
         let conv = conv(CausalConv1dConfig::new([2, 3], 3).with_dilation(2));
         check(
@@ -715,6 +718,7 @@ mod tests {
     /// Strided: `K = 4`, `s = 2`, over 7 frames, so the last stride is padded
     /// whole.
     #[test]
+    #[serial]
     fn test_strided() {
         let conv = conv(CausalConv1dConfig::new([2, 2], 4).with_stride(2));
         check(
@@ -726,6 +730,7 @@ mod tests {
 
     /// Grouped: depthwise, `K = 3`.
     #[test]
+    #[serial]
     fn test_grouped() {
         let conv = conv(CausalConv1dConfig::new([2, 2], 3).with_groups(2));
         check(
@@ -741,6 +746,7 @@ mod tests {
     /// Replicate padding: the first frame, repeated, before the input
     /// (`torch`'s `F.pad(mode="replicate")`, then the unpadded convolution).
     #[test]
+    #[serial]
     fn test_replicate() {
         let conv = conv(CausalConv1dConfig::new([2, 2], 3).with_padding(CausalPadding::Replicate));
         check(
@@ -756,6 +762,7 @@ mod tests {
     /// Replicate pads the end with the last frame: a strided convolution of
     /// ones is ones' convolution, whatever the padding reads.
     #[test]
+    #[serial]
     fn test_replicate_end() {
         let device = cpu_device();
         let mut conv = CausalConv1dConfig::new([1, 1], 4)
@@ -774,6 +781,7 @@ mod tests {
     /// The output reads only the past: a change at frame `j` changes no
     /// output before it.
     #[test]
+    #[serial]
     fn test_causal() {
         let device = cpu_device();
         let conv = conv(CausalConv1dConfig::new([2, 3], 3).with_dilation(2));
@@ -793,6 +801,7 @@ mod tests {
 
     /// Transposed: `K = 4`, `s = 2`, so `K - s = 2` trimmed.
     #[test]
+    #[serial]
     fn test_transposed() {
         let mut conv = CausalConvTranspose1dConfig::new([2, 2], 4)
             .with_stride(2)
@@ -812,6 +821,7 @@ mod tests {
     /// pre-conv (`K = 3`) and the vocoder's first (`K = 7`).
     #[cfg(feature = "store")]
     #[test]
+    #[serial]
     fn test_qwen3_tts_toy_convs() {
         use crate::support::testing::{
             ToyFixture,
@@ -870,6 +880,7 @@ mod tests {
     /// replicate downsample; a `SEANet` `k16 s8` stage), over lengths that end
     /// on a partial stride and that do not.
     #[test]
+    #[serial]
     fn test_stream_matches_forward() {
         let device = cpu_device();
         let configs = [
@@ -909,6 +920,7 @@ mod tests {
 
     /// A chunk short of a stride completes no output; the stream holds it.
     #[test]
+    #[serial]
     fn test_stream_holds_partial_strides() {
         let device = cpu_device();
         let conv = CausalConv1dConfig::new([1, 1], 4)
@@ -936,6 +948,7 @@ mod tests {
     /// chunks: overlapping (`K = 2s`, `K = s + 3`), one stride (`K = s`, no
     /// overlap) and depthwise (Mimi's upsampler).
     #[test]
+    #[serial]
     fn test_transposed_stream_matches_forward() {
         let device = cpu_device();
         let configs = [
@@ -982,6 +995,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     #[should_panic(expected = "a causal conv stream of another geometry")]
     fn test_stream_of_another_geometry() {
         let device = cpu_device();

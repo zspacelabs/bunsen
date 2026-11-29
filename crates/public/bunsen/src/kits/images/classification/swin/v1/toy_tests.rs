@@ -11,6 +11,7 @@
 //! tokens, the pooled features and the logits are checked against timm's.
 
 use burn::prelude::*;
+use serial_test::serial;
 
 use super::SwinV1ContractConfig;
 use crate::{
@@ -28,7 +29,7 @@ use crate::{
     },
     support::testing::{
         ToyFixture,
-        cpu_device,
+        guarded_performance_device,
         testdata,
     },
 };
@@ -44,7 +45,7 @@ fn check_toy(
     name: &str,
     policy: SwinV1ContractConfig,
 ) {
-    let device = cpu_device();
+    let (device, _memory) = guarded_performance_device();
     let path = testdata!("swin").join(format!("{name}.safetensors"));
     let mut fixture = ToyFixture::load(path, &device);
     let mut model: StagedVisionEncoderModel = policy.init(&device);
@@ -65,6 +66,7 @@ fn check_toy(
 }
 
 #[test]
+#[serial]
 fn test_v1_toy_is_timms() {
     check_toy("toy_v1", toy_policy());
 }
@@ -72,6 +74,7 @@ fn test_v1_toy_is_timms() {
 /// 28x28 images: a 7x7 grid padded to whole windows, merged from an odd
 /// side.
 #[test]
+#[serial]
 fn test_padded_toy_is_timms() {
     check_toy(
         "toy_v1_pad",
@@ -84,6 +87,7 @@ fn test_padded_toy_is_timms() {
 
 /// A window per stage: 4x4, then 2x2.
 #[test]
+#[serial]
 fn test_stage_windows_toy_is_timms() {
     check_toy(
         "toy_v1_stage_windows",
@@ -92,12 +96,14 @@ fn test_stage_windows_toy_is_timms() {
 }
 
 #[test]
+#[serial]
 fn test_no_qkv_bias_toy_is_timms() {
     check_toy("toy_v1_no_qkv_bias", toy_policy().with_qkv_bias(false));
 }
 
 /// No classifier: the output is the pooled features.
 #[test]
+#[serial]
 fn test_headless_toy_is_timms() {
     check_toy(
         "toy_v1_headless",

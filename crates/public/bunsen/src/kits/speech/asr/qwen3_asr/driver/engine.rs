@@ -358,6 +358,8 @@ impl AsrEngine for Qwen3AsrEngine {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         burner::module::ModuleInit,
@@ -396,7 +398,7 @@ mod tests {
         support::testing::{
             assert_scalar_close,
             expect_variant,
-            performance_device,
+            guarded_performance_device,
         },
     };
 
@@ -434,8 +436,9 @@ mod tests {
     /// A window is set in seconds, rounded down to whole frames, and never
     /// past the model's range.
     #[test]
+    #[serial]
     fn test_window_seconds() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let engine = Qwen3AsrEngine::new(Arc::new(toy_construct(4, vec![5], &device))).unwrap();
         assert_eq!(engine.window_frames(), 3000);
         let frames = |seconds| {
@@ -452,8 +455,9 @@ mod tests {
     /// A window under one frame, past the model's range, or not finite is
     /// refused.
     #[test]
+    #[serial]
     fn test_window_out_of_range_is_illegal() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let engine = Qwen3AsrEngine::new(Arc::new(toy_construct(4, vec![5], &device))).unwrap();
         for seconds in [30.5, 0.001, -1.0, f64::NAN, f64::INFINITY] {
             let error = engine.clone().with_window_seconds(seconds).unwrap_err();
@@ -473,8 +477,9 @@ mod tests {
     /// end, where streaming reflects and the one-shot extractor pads with
     /// zeros.
     #[test]
+    #[serial]
     fn test_packaging_matches_the_one_shot_front_end() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let engine = Qwen3AsrEngine::new(Arc::new(toy_construct(4, vec![5], &device))).unwrap();
         assert_eq!(engine.window_frames(), 3000);
         let samples = ToneConfig::Duration {
@@ -517,8 +522,9 @@ mod tests {
     /// A reply's transcript is one segment over the window; a reply without
     /// one skips it; the stream keeps the first language a commit names.
     #[test]
+    #[serial]
     fn test_lay_out_and_commit() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let engine = Qwen3AsrEngine::new(Arc::new(toy_construct(4, vec![5], &device))).unwrap();
         let reply = |tokens: Vec<usize>, language: Option<&str>| Qwen3AsrTranscript {
             tokens,
@@ -566,8 +572,9 @@ mod tests {
     /// Streamed in pieces under the offline policy, a clip shorter than a
     /// window is one committed segment over all of it.
     #[test]
+    #[serial]
     fn test_streams_through_the_core() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         // No end token, and a text token the model cannot produce: every
         // reply is three tokens of transcript.
         let engine =
@@ -600,8 +607,9 @@ mod tests {
     /// third, and the stream moves on from there; turned off, it is decoded
     /// whole.
     #[test]
+    #[serial]
     fn test_full_windows_are_cut_quiet() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         // A tone, silent from 0.8 s to 0.9 s, then sounding again to 1.6 s.
         let mut samples = ToneConfig::Duration {
             seconds: 1.6,
@@ -644,6 +652,7 @@ mod tests {
     /// minimum, and each segment is the one speaker's; turned off, or with
     /// the turn before the minimum, the window is decoded whole.
     #[test]
+    #[serial]
     fn test_windows_are_cut_at_speaker_turns() {
         use crate::kits::speech::{
             asr::driver::{
@@ -653,7 +662,7 @@ mod tests {
             support::testing::ScriptedDiarizer,
         };
 
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let samples = ToneConfig::Duration {
             seconds: 4.0,
             sample_rate: 16_000.0,
@@ -717,10 +726,11 @@ mod tests {
     /// is cut. Either way the decode advances by the frames it decoded,
     /// whatever the toy model makes of them.
     #[test]
+    #[serial]
     fn test_drafts_are_never_cut() {
         use crate::kits::speech::diarization::SpeakerActivity;
 
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let engine = Qwen3AsrEngine::new(Arc::new(toy_construct(VOCAB, Vec::new(), &device)))
             .unwrap()
             .with_speaker_cut(Some(SpeakerCutConfig::new().with_min_window_seconds(1.0)));

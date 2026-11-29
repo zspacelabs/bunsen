@@ -72,11 +72,14 @@ pub fn load_silero_vad_16khz_from_path(
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
 
     /// A state dict with upstream's names and shapes loads into every
     /// parameter, the LSTM's linears transposed as `PyTorch`'s are.
     #[test]
+    #[serial]
     fn test_load_upstream_tensors() {
         use burn::{
             prelude::TensorData,

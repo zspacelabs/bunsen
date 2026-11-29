@@ -506,6 +506,8 @@ impl CanonicalKeys for Qwen3AsrAudioEncoder {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         blocks::transformers::mlp::TransformerFeedForward,
@@ -534,6 +536,7 @@ mod tests {
     /// A config non-default in every field, and the encoder built from it,
     /// answer the meta alike.
     #[test]
+    #[serial]
     fn test_meta_and_shapes() {
         let config = Qwen3AsrAudioEncoderConfig::new(16, 32, 4, 64, 2, 8)
             .with_n_window(25)

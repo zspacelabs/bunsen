@@ -150,6 +150,7 @@ impl Eca {
 #[cfg(test)]
 mod tests {
     use burn::tensor::Tolerance;
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
@@ -175,6 +176,7 @@ mod tests {
 
     /// A zero kernel gates by one half; an even kernel is an error.
     #[test]
+    #[serial]
     fn test_forward_and_kernel_checks() {
         let device = cpu_device();
         let mut eca: Eca = EcaConfig::timm(64).init(&device);

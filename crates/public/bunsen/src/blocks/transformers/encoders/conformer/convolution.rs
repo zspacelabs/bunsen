@@ -189,10 +189,13 @@ impl ConformerConvolution {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::support::testing::cpu_device;
 
     #[test]
+    #[serial]
     fn test_meta() {
         let config = ConformerConvolutionConfig::new(6, 5).with_bias(false);
         let module: ConformerConvolution = config.init(&cpu_device());

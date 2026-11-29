@@ -357,6 +357,7 @@ mod tests {
             Tolerance,
         },
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -392,6 +393,7 @@ mod tests {
 
     /// The config and the module built from it answer the meta alike.
     #[test]
+    #[serial]
     fn test_meta() {
         let device = cpu_device();
         let config = ResidualVectorQuantizerConfig::new(3, 8, 4).with_output_dim(Some(6));
@@ -422,6 +424,7 @@ mod tests {
     /// The decode is the sum of the codebooks' vectors, then the projection;
     /// fewer codes read fewer codebooks.
     #[test]
+    #[serial]
     fn test_decode_is_the_sum() {
         let device = cpu_device();
         let mut rvq = ResidualVectorQuantizerConfig::new(3, 5, 2)
@@ -449,6 +452,7 @@ mod tests {
 
     /// The split decode: the first half's latent, plus the rest's.
     #[test]
+    #[serial]
     fn test_split_decode() {
         let device = cpu_device();
         let mut split = SplitResidualVectorQuantizerConfig::new(3, 5, 2, 3).init(&device);
@@ -472,6 +476,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     #[should_panic(expected = "codes of 1..=2 codebooks")]
     fn test_too_many_codes() {
         let device = cpu_device();
@@ -485,6 +490,7 @@ mod tests {
     /// first, three after, a code whose usage is under the clamp among them.
     #[cfg(feature = "store")]
     #[test]
+    #[serial]
     fn test_qwen3_tts_toy_quantizer() {
         use crate::support::testing::{
             ToyFixture,

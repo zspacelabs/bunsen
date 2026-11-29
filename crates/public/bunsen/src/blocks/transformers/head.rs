@@ -221,6 +221,7 @@ mod tests {
         Distribution,
         Tolerance,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
@@ -244,6 +245,7 @@ mod tests {
 
     /// A tied head projects onto the table: `hidden · tableᵀ`.
     #[test]
+    #[serial]
     fn test_tied() {
         let device = cpu_device();
         let head: LmHead = LmHeadConfig::new(4, 12).init(&device);
@@ -260,6 +262,7 @@ mod tests {
     /// A head of its own is its projection, bias and all; the table is not
     /// read.
     #[test]
+    #[serial]
     fn test_own() {
         let device = cpu_device();
         let head: LmHead = LmHeadConfig::new(4, 12)
@@ -279,6 +282,7 @@ mod tests {
     /// The slice keeps the first `vocab` logits, then the soft-cap bounds
     /// them by `c`, then they leave in the logits' dtype.
     #[test]
+    #[serial]
     fn test_slice_softcap_and_dtype() {
         let device = cpu_device();
         let (table, hidden) = (table(&device), hidden(&device));
@@ -306,6 +310,7 @@ mod tests {
 
     /// A slice wider than the rows is refused.
     #[test]
+    #[serial]
     fn test_vocab_within_rows() {
         crate::errors::testing::ErrorMatcher::illegal()
             .message_contains("vocab")

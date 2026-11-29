@@ -145,6 +145,7 @@ mod tests {
         },
         tensor::TensorData,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::cpu_device;
@@ -180,6 +181,7 @@ mod tests {
 
     /// Every parameter, loaded through either adapter, is the same.
     #[test]
+    #[serial]
     fn test_loads_what_burns_adapter_loads() {
         let (mut theirs, mut ours) = (net(), net());
         let a = theirs.apply(

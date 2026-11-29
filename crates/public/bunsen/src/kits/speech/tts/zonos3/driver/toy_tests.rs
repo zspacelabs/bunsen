@@ -9,6 +9,8 @@ use alloc::{
 };
 use std::path::PathBuf;
 
+use serial_test::serial;
+
 use super::*;
 use crate::{
     burner::module::ModuleInit,
@@ -68,6 +70,7 @@ use crate::{
     support::testing::{
         ToyFixture,
         expect_variant,
+        guarded_performance_device,
         performance_device,
         tensor_to_vec_as,
         testdata,
@@ -217,7 +220,9 @@ fn engine(config: Zonos3EngineConfig) -> Zonos3Engine<Bytes> {
 }
 
 #[test]
+#[serial]
 fn test_generate_codes() {
+    let (_device, _memory) = guarded_performance_device();
     let engine = engine(generation().engine_config().with_max_new_frames(Some(12)));
     let request = Zonos3Request::new("hello", engine.voice_reference("Toy").unwrap()).with_seed(7);
     let codes = engine.generate_codes(&request).unwrap();
@@ -240,7 +245,9 @@ fn test_generate_codes() {
 }
 
 #[test]
+#[serial]
 fn test_generate_codes_cold() {
+    let (_device, _memory) = guarded_performance_device();
     // No silence prefill and no speaker: the prompt ends in a text row.
     let engine = engine(
         Zonos3EngineConfig::new()
@@ -257,7 +264,9 @@ fn test_generate_codes_cold() {
 }
 
 #[test]
+#[serial]
 fn test_refusals() {
+    let (_device, _memory) = guarded_performance_device();
     let new = |config: Zonos3EngineConfig| Zonos3Engine::new(Arc::new(construct()), Bytes, config);
     let error = new(Zonos3EngineConfig::new()
         .with_default_voice("Toy".to_string())
@@ -285,7 +294,9 @@ fn test_refusals() {
 /// default, its embedding in embedding mode; `voice_reference` is the codes
 /// whatever the mode.
 #[test]
+#[serial]
 fn test_speaker_mode() {
+    let (_device, _memory) = guarded_performance_device();
     let reference = engine(Zonos3EngineConfig::new());
     let toy = reference.stock_voice("Toy").unwrap().clone();
     assert_eq!(
@@ -315,7 +326,9 @@ fn test_speaker_mode() {
 /// A condition's value is bucketed by its edges, in table order; one not
 /// given is the unknown bucket; one the release does not have is refused.
 #[test]
+#[serial]
 fn test_conditions() {
+    let (_device, _memory) = guarded_performance_device();
     let engine = engine(Zonos3EngineConfig::new());
     assert_eq!(engine.condition_buckets, [None]);
     for (value, bucket) in [(0.5, 0), (1.0, 1), (1.5, 1), (2.5, 2)] {
@@ -336,7 +349,9 @@ fn test_conditions() {
 }
 
 #[test]
+#[serial]
 fn test_render() {
+    let (_device, _memory) = guarded_performance_device();
     let engine = engine(Zonos3EngineConfig::new());
     let codes = |frames: Vec<Vec<u32>>| Zonos3Codes {
         frames,
@@ -365,7 +380,9 @@ fn test_render() {
 /// rate (44.1 kHz over a hop of 9, 4900 a second); a sampling override
 /// reaches the sampler (greedy is seed-free); a designed voice is refused.
 #[test]
+#[serial]
 fn test_tts_driver() {
+    let (_device, _memory) = guarded_performance_device();
     let engine = engine(Zonos3EngineConfig::new());
     let capabilities = engine.capabilities().clone();
     assert_eq!(capabilities.default_voice.as_deref(), Some("Toy"));
@@ -402,7 +419,9 @@ fn test_tts_driver() {
 /// takes and their gap, sampled and greedy, the final frames decoded by the
 /// default policy and a frame at a time.
 #[test]
+#[serial]
 fn test_stream_is_the_synthesis() {
+    let (_device, _memory) = guarded_performance_device();
     let driver = TtsDriver::new(
         engine(Zonos3EngineConfig::new()),
         TtsDriverConfig::new().with_max_take_chars(8),
@@ -431,7 +450,9 @@ fn test_stream_is_the_synthesis() {
 }
 
 #[test]
+#[serial]
 fn test_language_tags() {
+    let (_device, _memory) = guarded_performance_device();
     let mut generation = generation();
     generation.languages = BTreeMap::from([("en_us".to_string(), "en".to_string())]);
     let construct = construct_with(&generation);
@@ -447,7 +468,9 @@ fn test_language_tags() {
 /// The release's normalization refuses a language it has no grammar for
 /// (and, without `zyphra-textnorm`, refuses to be built).
 #[test]
+#[serial]
 fn test_release_normalization_checks_the_language() {
+    let (_device, _memory) = guarded_performance_device();
     let error = zonos3_driver(engine(Zonos3EngineConfig::new()))
         .and_then(|driver| driver.synthesize(&TtsRequest::new("hi").with_language("tlh")))
         .unwrap_err();
@@ -456,7 +479,9 @@ fn test_release_normalization_checks_the_language() {
 
 #[cfg(feature = "zyphra-textnorm")]
 #[test]
+#[serial]
 fn test_release_normalization() {
+    let (_device, _memory) = guarded_performance_device();
     let driver =
         zonos3_driver(engine(Zonos3EngineConfig::new())).expect("the toy driver, normalized");
     let stage = &driver.stages()[0];
@@ -536,7 +561,9 @@ fn stereo_reference() -> TtsVoiceReference {
 /// mixed down; the voice resolves to that embedding. A voice of another
 /// build or mode, or with no embedding, is refused.
 #[test]
+#[serial]
 fn test_build_voice() {
+    let (_device, _memory) = guarded_performance_device();
     let mut construct = construct();
     construct.speaker = Some(toy_speaker());
     let engine = Zonos3Engine::new(
@@ -605,7 +632,9 @@ fn test_build_voice() {
 /// Without a speaker encoder, the engine clones none and speaks in no
 /// voice file.
 #[test]
+#[serial]
 fn test_build_voice_unsupported() {
+    let (_device, _memory) = guarded_performance_device();
     let engine = engine(Zonos3EngineConfig::new());
     assert!(engine.capabilities().clone_modes.is_empty());
     assert_eq!(

@@ -6,6 +6,7 @@
 //! [`load_parakeet_tdt_tensors`], so the loader is under test too.
 
 use burn::prelude::*;
+use serial_test::serial;
 
 use super::{
     blocks::{
@@ -32,6 +33,7 @@ use crate::{
         ToyFixture,
         assert_io_close,
         expect_variant,
+        guarded_performance_device,
         matching::TensorMatcher,
         performance_device,
         testdata,
@@ -99,7 +101,9 @@ fn features(toy: &Toy) -> Tensor<3> {
 }
 
 #[test]
+#[serial]
 fn test_toy_positions() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     let expected: Tensor<3> = toy.io("positions");
     let actual = rel_position_table(OUT_LENGTHS[0], 16, toy.fixture.device());
@@ -107,7 +111,9 @@ fn test_toy_positions() {
 }
 
 #[test]
+#[serial]
 fn test_toy_subsampling() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     let (x, lengths) = toy
         .model
@@ -120,7 +126,9 @@ fn test_toy_subsampling() {
 
 /// Each module of the first block, on the subsampled frames, unmasked.
 #[test]
+#[serial]
 fn test_toy_block_modules() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     let x: Tensor<3> = toy.io("subsampling");
     expect_variant!(
@@ -153,7 +161,9 @@ fn test_toy_block_modules() {
 /// The encoder, layer by layer and whole, on a padded batch: every valid
 /// frame matches.
 #[test]
+#[serial]
 fn test_toy_encoder() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     let (encoded, lengths) = toy.model.encoder.forward(features(&toy), Some(&LENGTHS));
     assert_eq!(lengths, OUT_LENGTHS);
@@ -178,7 +188,9 @@ fn test_toy_encoder() {
 /// The projection, the prediction network, and the joint over the full
 /// lattice.
 #[test]
+#[serial]
 fn test_toy_transducer() {
+    let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     let (projected, _) = toy.model.encode(features(&toy), Some(&LENGTHS));
     let expected: Tensor<3> = toy.io("projected");

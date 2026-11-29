@@ -304,10 +304,9 @@ mod tests {
 
     use super::*;
     use crate::support::testing::{
-        DeviceMemoryGuard,
         assert_tensors_close,
         cpu_device,
-        performance_device,
+        guarded_performance_device,
         seeded_tensor,
         tensor_to_vec_as,
     };
@@ -420,8 +419,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_sdpa_attn_weight_drops_out_after_softmax() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let shape = [2, 2, 4, 8];
         let q = seeded_tensor::<4>(1, shape, Distribution::Default, &device);
@@ -501,8 +499,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_scaled_dot_product_attention_bias() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let dtype = DType::F32;
 
         let l = 3;

@@ -92,8 +92,7 @@ mod tests {
             density,
         },
         support::testing::{
-            DeviceMemoryGuard,
-            performance_device,
+            guarded_performance_device,
             seeded_tensor,
         },
     };
@@ -101,8 +100,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_collision_invariants() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let dtype = F32;
 

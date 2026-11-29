@@ -448,6 +448,7 @@ pub struct SincResampleStreamContext {
 #[cfg(test)]
 mod tests {
     use burn::tensor::Tolerance;
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -455,7 +456,7 @@ mod tests {
         support::testing::{
             assert_scalar_close,
             assert_tensor_close_to_vec,
-            performance_device,
+            guarded_performance_device,
             tensor_to_vec_as,
         },
     };
@@ -474,8 +475,9 @@ mod tests {
 
     /// The device's sinc and windowed sinc are the host's, element-wise.
     #[test]
+    #[serial]
     fn test_tensor_sinc_is_the_host_sinc() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let ts: Vec<f64> = (-700..=700).map(|i| i as f64 / 100.0).collect();
         let t = Tensor::<1>::from_data(ts.as_slice(), &device);
         let sinc: Vec<f64> = ts.iter().map(|&t| normalized_sinc(t)).collect();
@@ -489,8 +491,9 @@ mod tests {
     /// `torchaudio`'s table built on a device is the host's, at each of the
     /// fixture ratios; lifted as it is, it is the host's exactly.
     #[test]
+    #[serial]
     fn test_torchaudio_tensor_is_the_host_table() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         for (orig, new) in [
             (24000, 16000),
             (44100, 16000),

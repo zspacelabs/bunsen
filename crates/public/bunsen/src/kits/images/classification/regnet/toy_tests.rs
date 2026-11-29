@@ -15,6 +15,7 @@
 //! features and the logits are checked against timm's.
 
 use burn::prelude::*;
+use serial_test::serial;
 
 use super::{
     RegNetContractConfig,
@@ -33,7 +34,7 @@ use crate::{
     },
     support::testing::{
         ToyFixture,
-        cpu_device,
+        guarded_performance_device,
         testdata,
     },
 };
@@ -50,7 +51,7 @@ fn check_toy(
     name: &str,
     policy: RegNetContractConfig,
 ) {
-    let device = cpu_device();
+    let (device, _memory) = guarded_performance_device();
     let path = testdata!("regnet").join(format!("{name}.safetensors"));
     let mut fixture = ToyFixture::load(path, &device);
     let mut model: ConvNetModel = policy.init(&device);
@@ -74,12 +75,14 @@ fn check_toy(
 }
 
 #[test]
+#[serial]
 fn test_x_toy_is_timms() {
     check_toy("toy_x", toy_policy());
 }
 
 /// The squeeze-excite after the mixer, a quarter of the unit's input.
 #[test]
+#[serial]
 fn test_y_toy_is_timms() {
     check_toy("toy_y", toy_policy().with_se_ratio(0.25));
 }
@@ -87,6 +90,7 @@ fn test_y_toy_is_timms() {
 /// Groups of 12 under `group_min_ratio=0.9`: the widths round up to the
 /// groups.
 #[test]
+#[serial]
 fn test_tv_toy_is_timms() {
     check_toy(
         "toy_tv",
@@ -101,6 +105,7 @@ fn test_tv_toy_is_timms() {
 
 /// No classifier: the output is the pooled features.
 #[test]
+#[serial]
 fn test_headless_toy_is_timms() {
     check_toy(
         "toy_headless",
@@ -114,6 +119,7 @@ fn test_headless_toy_is_timms() {
 
 /// Odd stage sizes: 36x36 images.
 #[test]
+#[serial]
 fn test_odd_toy_is_timms() {
     check_toy("toy_odd", toy_policy().with_se_ratio(0.25));
 }
@@ -141,12 +147,14 @@ fn regnet_z() -> RegNetContractConfig {
 /// activated before its path and its shortcut; an activation after the last
 /// stage.
 #[test]
+#[serial]
 fn test_v_toy_is_timms() {
     check_toy("toy_v", regnet_v());
 }
 
 /// Pre-activation with `avg` shortcuts: a pool, then a conv with no norm.
 #[test]
+#[serial]
 fn test_v_avg_toy_is_timms() {
     check_toy(
         "toy_v_avg",
@@ -157,12 +165,14 @@ fn test_v_avg_toy_is_timms() {
 /// An inverted bottleneck whose units that change shape have no residual,
 /// and linear unit outputs, an activation after the last stage.
 #[test]
+#[serial]
 fn test_z_toy_is_timms() {
     check_toy("toy_z", regnet_z());
 }
 
 /// `toy_z` with a final `1x1` conv, norm and activation to 48 features.
 #[test]
+#[serial]
 fn test_z_h_toy_is_timms() {
     check_toy("toy_z_h", regnet_z().with_num_features(48));
 }

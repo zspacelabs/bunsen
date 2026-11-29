@@ -367,6 +367,7 @@ mod tests {
             Tolerance,
         },
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -409,6 +410,7 @@ mod tests {
     /// The config and the module built from it answer the meta alike; the
     /// projection is there only when the widths differ.
     #[test]
+    #[serial]
     fn test_meta() {
         let device = cpu_device();
         for (input_width, projected) in [(10, true), (8, false)] {
@@ -433,6 +435,7 @@ mod tests {
     /// forward over the context and the chosen codes' rows: each
     /// codebook's logits read at its row.
     #[test]
+    #[serial]
     fn test_decode_is_the_uncached_forward() {
         let device = cpu_device();
         let model: DepthDecoder = config(10, 8).init(&device);
@@ -468,6 +471,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     #[should_panic(expected = "codebook 4 of a depth decoder over 1..=3")]
     fn test_codebook_checked() {
         let device = cpu_device();

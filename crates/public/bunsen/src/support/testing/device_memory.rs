@@ -1,5 +1,7 @@
 use burn::tensor::Device;
 
+use crate::support::testing::performance_device;
+
 /// Releases `device`'s cached memory pages.
 ///
 /// A `cargo test` binary runs every test in **one process**, so every test
@@ -81,6 +83,28 @@ impl DeviceMemoryGuard {
             device: device.clone(),
         }
     }
+}
+
+/// The [`performance_device`] and a [`DeviceMemoryGuard`] on it: the opening
+/// line of a test that does tensor math on the accelerator.
+///
+/// Bind it first, so the guard drops after the test's models and tensors, and
+/// mark the test `#[serial]`:
+///
+/// ```
+/// use bunsen::support::testing::guarded_performance_device;
+/// use burn::Tensor;
+///
+/// // In a `#[test] #[serial]` fn:
+/// let (device, _memory) = guarded_performance_device();
+/// let x = Tensor::<2>::ones([2, 3], &device);
+/// assert_eq!(x.dims(), [2, 3]);
+/// ```
+#[must_use]
+pub fn guarded_performance_device() -> (Device, DeviceMemoryGuard) {
+    let device = performance_device();
+    let memory = DeviceMemoryGuard::new(&device);
+    (device, memory)
 }
 
 impl Drop for DeviceMemoryGuard {

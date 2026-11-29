@@ -168,12 +168,14 @@ impl SileroVadContextConfig {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         burner::module::ModuleInit,
         errors::testing::ErrorMatcher,
         kits::speech::vad::silero_vad::SileroVadSignalConfig,
-        support::testing::performance_device,
+        support::testing::guarded_performance_device,
     };
 
     /// The tail each chunk is prefixed with is upstream's: 64 samples at
@@ -189,9 +191,9 @@ mod tests {
     /// from `try_init`, not a context whose tail slice takes the whole
     /// chunk. At 250 Hz the default is 1 sample, which opens.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_try_init_refuses_a_zero_context() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         // A small model at each rate: the context takes the model's rate.
         let vad_at = |rate: usize| -> SileroVad {
             SileroVadSignalConfig::new(rate, 33)

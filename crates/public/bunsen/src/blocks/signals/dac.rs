@@ -645,6 +645,7 @@ mod tests {
         Distribution,
         Tolerance,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
@@ -675,6 +676,7 @@ mod tests {
     /// A stream's samples are the whole forward's, whatever the chunks of
     /// latents.
     #[test]
+    #[serial]
     fn test_stream_matches_forward() {
         let device = cpu_device();
         let decoder = decoder(&device);

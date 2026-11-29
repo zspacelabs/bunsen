@@ -197,6 +197,8 @@ impl Qwen3AsrFrontEnd {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::support::testing::cpu_device;
 
@@ -204,6 +206,7 @@ mod tests {
     /// answer the meta alike; the converter's tables live on the front end's
     /// device; a short utterance becomes a full 30 s window.
     #[test]
+    #[serial]
     fn test_meta_devices_and_shapes() {
         let device = cpu_device();
         let config = Qwen3AsrFrontEndConfig::new()

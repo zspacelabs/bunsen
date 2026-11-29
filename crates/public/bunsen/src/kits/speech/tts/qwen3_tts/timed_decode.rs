@@ -160,6 +160,8 @@ fn greedy(logits: Tensor<2>) -> i64 {
 mod tests {
     use std::collections::BTreeMap;
 
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         burner::module::ModuleInit,
@@ -214,6 +216,7 @@ mod tests {
     /// are the ones `run_take` chooses codebook 0 from, over the same prompt
     /// rows, the same pad, and greedy codes.
     #[test]
+    #[serial]
     fn test_timed_qwen3_tts_is_its_take() {
         let device = cpu_device();
         let model: Qwen3TtsModel = Qwen3TtsModelConfig::new(
@@ -274,6 +277,7 @@ mod tests {
 
     /// A take is one row.
     #[test]
+    #[serial]
     #[should_panic(expected = "a Qwen3-TTS take is one row")]
     fn test_a_take_is_one_row() {
         let device = cpu_device();

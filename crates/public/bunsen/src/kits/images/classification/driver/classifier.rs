@@ -197,6 +197,8 @@ pub fn top_k(
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         blocks::images::models::conv_net::{
@@ -218,6 +220,7 @@ mod tests {
     /// timm's strides, pooled features of the head's width, the head's
     /// classes, all through a `dyn ImageClassifier`.
     #[test]
+    #[serial]
     fn test_the_conv_net_is_an_image_classifier() {
         let device = cpu_device();
         let model: ConvNetModel = ConvNetContractConfig::new(

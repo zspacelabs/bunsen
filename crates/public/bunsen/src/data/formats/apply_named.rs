@@ -461,6 +461,7 @@ mod tests {
         prelude::*,
         store::bridge,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -522,6 +523,7 @@ mod tests {
     /// Applied in one-tensor batches, a load is the one-batch load: every
     /// parameter, the unmatched tensors once, a missing parameter refused.
     #[test]
+    #[serial]
     fn test_batches_load_alike() {
         let device = cpu_device();
         let tensors = || {
@@ -638,6 +640,7 @@ mod tests {
     /// projections, each its run of rows; a tensor no split takes passes as
     /// it is.
     #[test]
+    #[serial]
     fn test_split_rows_loads_the_parts() {
         let device = cpu_device();
         let fused: Vec<f32> = (0..24).map(|v| v as f32).collect();

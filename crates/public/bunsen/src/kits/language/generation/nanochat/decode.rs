@@ -205,10 +205,7 @@ mod tests {
                 decode_cached,
             },
         },
-        support::testing::{
-            DeviceMemoryGuard,
-            performance_device,
-        },
+        support::testing::guarded_performance_device,
     };
 
     fn ids(
@@ -243,8 +240,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_decode_cached() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let model = model(&device);
         let prompt = vec![1i64, 5, 7];
 
@@ -300,8 +296,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_rewind_by_history() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let model = model(&device);
 
         let mut history = CachedHistory::new();
@@ -329,8 +324,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_rewind() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let model = model(&device);
 
         let mut state = model.decode_state(1, 12, KVCacheStorage::Auto, &device);

@@ -303,6 +303,7 @@ mod tests {
             Tolerance,
         },
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -330,6 +331,7 @@ mod tests {
     /// The split by hand: each branch over its chunk plus the previous
     /// branch's output, the last chunk passed through.
     #[test]
+    #[serial]
     fn test_hierarchical_split() {
         let device = cpu_device();
         let config = Res2ConvConfig::new(3, vec![branch(2, 1), branch(2, 1)]);
@@ -347,6 +349,7 @@ mod tests {
     /// In a striding unit, the chunks are convolved apart and the last one
     /// pooled to the branches' size.
     #[test]
+    #[serial]
     fn test_first_unit_split() {
         let device = cpu_device();
         let config = Res2ConvConfig::new(3, vec![branch(2, 2), branch(2, 2)])

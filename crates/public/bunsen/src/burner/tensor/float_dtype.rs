@@ -100,6 +100,7 @@ mod tests {
         nn::LinearConfig,
         tensor::DType,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::cpu_device;
@@ -163,6 +164,7 @@ mod tests {
     /// A lazy parameter answers without initializing; an initialized one
     /// answers with its own dtype, which a cast changes.
     #[test]
+    #[serial]
     fn test_param_float_dtype() {
         let device = cpu_device();
         let linear = LinearConfig::new(3, 2).init(&device);

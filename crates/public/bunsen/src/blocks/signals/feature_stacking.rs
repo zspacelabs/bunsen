@@ -262,6 +262,7 @@ mod tests {
         prelude::TensorData,
         tensor::Tolerance,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -270,6 +271,7 @@ mod tests {
     };
 
     #[test]
+    #[serial]
     fn test_meta() {
         let config = FeatureStackingConfig::new(5, 7)
             .with_factor(3)
@@ -288,6 +290,7 @@ mod tests {
 
     /// Group `j` is its frames side by side, the last group zero-padded.
     #[test]
+    #[serial]
     fn test_stacks_frames_side_by_side() {
         let device = cpu_device();
         let mut module: FeatureStacking = FeatureStackingConfig::new(2, 6)

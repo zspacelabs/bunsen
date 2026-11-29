@@ -260,6 +260,8 @@ pub struct Qwen3TtsTalkerConfig {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         kits::language::generation::qwen3::Qwen3ContractConfig,
@@ -269,6 +271,7 @@ mod tests {
     /// The config and the talker built from it answer the meta alike, a
     /// text projection's hidden width other than the release's included.
     #[test]
+    #[serial]
     fn test_talker_meta() {
         let config = Qwen3TtsTalkerConfig::new(
             Qwen3ContractConfig::new(11, 8, 1, 2, 1, 4, 12),

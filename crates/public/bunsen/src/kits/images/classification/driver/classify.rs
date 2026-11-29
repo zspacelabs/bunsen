@@ -49,6 +49,8 @@ pub fn classify_files(
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         blocks::images::models::conv_net::ConvNetModel,
@@ -66,6 +68,7 @@ mod tests {
     /// Files through the card's transform and the model's head, to `k`
     /// classes each, named by the card's labels.
     #[test]
+    #[serial]
     fn test_classify_files() {
         let device = cpu_device();
         let model: ConvNetModel = ResNetContractConfig::new(vec![1], 3)

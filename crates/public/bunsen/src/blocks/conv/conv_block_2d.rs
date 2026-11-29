@@ -436,6 +436,7 @@ mod tests {
         },
         tensor::Distribution,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -511,6 +512,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_dilated_forward_shape() {
         let device = cpu_device().autodiff();
 
@@ -538,6 +540,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_cb() {
         let device = cpu_device().autodiff();
 
@@ -597,6 +600,7 @@ mod tests {
     /// A SAME-padded conv's output is `ceil(in / stride)`, whatever the
     /// kernel; one with padding of its own is refused.
     #[test]
+    #[serial]
     fn test_same_pad() {
         let same = ConvBlock2dConfig::new(
             Conv2dConfig::new([2, 4], [7, 7])

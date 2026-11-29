@@ -12,6 +12,7 @@ use burn::{
     prelude::Tensor,
     tensor::Distribution,
 };
+use serial_test::serial;
 
 use super::*;
 use crate::{
@@ -178,6 +179,7 @@ fn test_bottleneck_units_lower_to_resnets() {
 /// it), the fourth's by 4 (its first by 2), and neither strides; their first
 /// units still project the widened channels.
 #[test]
+#[serial]
 fn test_output_stride_dilates() {
     let structure = resnet_like(&[2, 2, 2, 2], 8, ConvUnitKind::Basic)
         .with_output_stride(8)
@@ -223,6 +225,7 @@ fn assert_meta_agrees(
 /// A policy builds the same model through its structure as through the
 /// blanket `init`.
 #[test]
+#[serial]
 fn test_policy_pathways_agree() {
     let device = cpu_device();
     let policy = resnet_like(&[1, 1], 8, ConvUnitKind::Bottleneck);
@@ -244,6 +247,7 @@ fn test_policy_pathways_agree() {
 /// The maps by stage are timm's: the stem's convs at stride 2, then each
 /// stage; the pooled features are the head's width, the logits its classes.
 #[test]
+#[serial]
 fn test_forward_shapes() {
     let device = cpu_device();
     let model: ConvNetModel = resnet_like(&[1, 1], 8, ConvUnitKind::Basic).init(&device);
@@ -263,6 +267,7 @@ fn test_forward_shapes() {
 /// A stride-2 stage takes an odd size, `ceil(n / 2)` as torch's: a
 /// 40-pixel input's stages are 10, 5 and 3 wide.
 #[test]
+#[serial]
 fn test_odd_stage_sizes() {
     let device = cpu_device();
     let model: ConvNetModel = resnet_like(&[1, 1, 1], 8, ConvUnitKind::Basic).init(&device);
@@ -276,6 +281,7 @@ fn test_odd_stage_sizes() {
 
 /// A stem with no pool strides by its convs alone.
 #[test]
+#[serial]
 fn test_a_stem_without_a_pool() {
     let mut policy = resnet_like(&[1], 8, ConvUnitKind::Basic);
     policy.stem.pool = ConvStemPoolKind::None;
@@ -294,6 +300,7 @@ fn test_a_stem_without_a_pool() {
 /// and a bottom-right padded `2x2` pool of stride 1 where a dilated stage
 /// would have strided. Its conv is a `1x1` at stride 1; odd sizes halve up.
 #[test]
+#[serial]
 fn test_avg_conv_shortcuts_are_timms() {
     let mut policy = resnet_like(&[1, 1, 1], 8, ConvUnitKind::Bottleneck).with_output_stride(8);
     policy.layers.shortcut = ConvShortcutKind::AvgConv;
@@ -336,6 +343,7 @@ fn test_avg_conv_shortcuts_are_timms() {
 /// an empty stage, a stage that does not chain, a mixer past the path, a
 /// widening unit with no shortcut.
 #[test]
+#[serial]
 fn test_try_init_rejects_bad_trees() {
     let device = cpu_device();
     let structure = resnet_like(&[1, 1], 8, ConvUnitKind::Basic).to_structure();
@@ -420,6 +428,7 @@ fn assert_rates_eq(
 
 /// The model's stochastic-depth schedule is timm's.
 #[test]
+#[serial]
 fn test_drop_path_schedules_match_timm() {
     let model: ConvNetModel =
         resnet_like(&[2, 2, 2, 2], 8, ConvUnitKind::Basic).init(&cpu_device());
@@ -477,6 +486,7 @@ fn module_drop_blocks(model: &ConvNetModel) -> Vec<Option<DropBlockOptions>> {
 
 /// The model's `DropBlock` schedule is timm's.
 #[test]
+#[serial]
 fn test_drop_block_schedules_match_timm() {
     let device = cpu_device();
     let model: ConvNetModel = resnet_like(&[2, 2, 2, 2], 8, ConvUnitKind::Basic).init(&device);
@@ -492,6 +502,7 @@ fn test_drop_block_schedules_match_timm() {
 /// `DropBlock` schedule: a nonzero rate is an error; a rate of 0 places
 /// nothing.
 #[test]
+#[serial]
 fn test_drop_block_schedules_reject_one_stage() {
     let model: ConvNetModel = resnet_like(&[2], 8, ConvUnitKind::Basic).init(&cpu_device());
 
@@ -508,6 +519,7 @@ fn test_drop_block_schedules_reject_one_stage() {
 
 /// The panicking twin panics with a message that names the problem.
 #[test]
+#[serial]
 #[should_panic(expected = "standard_drop_block_options.num_stages")]
 fn test_drop_block_schedule_panics_on_one_stage() {
     let model: ConvNetModel = resnet_like(&[2], 8, ConvUnitKind::Basic).init(&cpu_device());
@@ -553,6 +565,7 @@ fn test_mixer_attention_lowers_as_regnets() {
 /// A unit's attention after the mixer is the path run with the attention
 /// between the mixer and the last conv.
 #[test]
+#[serial]
 fn test_mixer_attention_forward() {
     let device = cpu_device();
     let unit: ResidualUnit = ResidualUnitConfig::new(
@@ -605,6 +618,7 @@ fn test_mixer_attention_forward() {
 /// activation after the add. A `None` shortcut drops the residual of a unit
 /// that changes shape; a unit with no residual takes no shortcut.
 #[test]
+#[serial]
 fn test_preact_and_unshortcut_units() {
     let stages = vec![ConvStageContractConfig::new(
         2,
@@ -670,6 +684,7 @@ fn test_preact_and_unshortcut_units() {
 /// `pre_identity: false`; the zero-padded stem pool; a final norm-act; weight
 /// standardization on every conv.
 #[test]
+#[serial]
 fn test_resnetv2_pieces() {
     let mut policy = ConvNetContractConfig::new(
         ConvStemContractConfig::new(vec![8])
@@ -726,6 +741,7 @@ fn test_resnetv2_pieces() {
 /// itself, its input padded from its own size), the SAME-padded max pool,
 /// and the map's size on odd images, `ceil(side / stride)` at every stride.
 #[test]
+#[serial]
 fn test_same_padded_net() {
     let mut policy = ConvNetContractConfig::new(
         ConvStemContractConfig::new(vec![8]).with_pool(ConvStemPoolKind::SameMax),
@@ -768,6 +784,7 @@ fn test_same_padded_net() {
 /// The SAME-padded max pool pads with `-inf`: over a negative map, the pad
 /// never wins, where a zero pad would.
 #[test]
+#[serial]
 fn test_same_max_pool_pads_with_neg_infinity() {
     let device = cpu_device();
     let pool: ConvStemPool =
@@ -784,6 +801,7 @@ fn test_same_max_pool_pads_with_neg_infinity() {
 
 /// A net of no stages is its stem: the hybrid `ViT`'s smallest backbone.
 #[test]
+#[serial]
 fn test_stem_only_net() {
     let policy = ConvNetContractConfig::new(
         ConvStemContractConfig::new(vec![8]).with_pool(ConvStemPoolKind::SameMax),
@@ -806,6 +824,7 @@ fn test_stem_only_net() {
 /// branches apart and its last chunk pooled in a unit that strides or
 /// reshapes, hierarchical in the others; it is a bottleneck's alone.
 #[test]
+#[serial]
 fn test_res2_mixer() {
     let mut policy = resnet_like(&[2, 1], 8, ConvUnitKind::Bottleneck);
     policy.stages[0].mid_width = 12;
@@ -844,6 +863,7 @@ fn test_res2_mixer() {
 /// the stage's groups; its `avd` pool takes the stride where a unit strides
 /// 2 (not the first stage's reshaping unit), after the mixer or before it.
 #[test]
+#[serial]
 fn test_split_attn_mixer_and_avd() {
     for aa_first in [false, true] {
         let mut policy = resnet_like(&[1, 1], 8, ConvUnitKind::Bottleneck);
@@ -877,6 +897,7 @@ fn test_split_attn_mixer_and_avd() {
 /// `SKNet`'s mixer: a basic unit's first conv, a bottleneck's `3x3`, as the
 /// selective kernel; its input split across the paths or not.
 #[test]
+#[serial]
 fn test_selective_kernel_mixer() {
     let device = cpu_device();
     for (unit, idx, split_input) in [

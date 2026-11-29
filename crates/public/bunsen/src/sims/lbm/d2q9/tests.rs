@@ -15,17 +15,13 @@ use crate::{
         space::dbg_dist,
         streaming::outflow_clipping_stream,
     },
-    support::testing::{
-        DeviceMemoryGuard,
-        performance_device,
-    },
+    support::testing::guarded_performance_device,
 };
 
 #[test]
 #[serial]
 fn test_closed_box_steps_conserve_mass() {
-    let device = performance_device();
-    let _memory = DeviceMemoryGuard::new(&device);
+    let (device, _memory) = guarded_performance_device();
 
     let k = 5;
     let height = 6;

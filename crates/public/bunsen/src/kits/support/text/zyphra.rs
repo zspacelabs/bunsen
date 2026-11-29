@@ -170,11 +170,14 @@ impl TextNormalizer for ZyphraTextNormalizer {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::errors::BunsenErrorKind;
 
     #[cfg(feature = "zyphra-textnorm")]
     #[test]
+    #[serial]
     fn test_zyphra() {
         let zyphra = ZyphraNormalizationConfig::new().try_init().unwrap();
         let en_us = BunsenLanguageTag::parse("en-US").unwrap();
@@ -203,6 +206,7 @@ mod tests {
 
     #[cfg(not(feature = "zyphra-textnorm"))]
     #[test]
+    #[serial]
     fn test_zyphra_needs_the_feature() {
         let error = ZyphraNormalizationConfig::new().try_init().unwrap_err();
         assert_eq!(error.kind(), BunsenErrorKind::Unsupported);

@@ -1015,10 +1015,9 @@ mod tests {
         },
         ops::transformers::attention::KVCacheConfig,
         support::testing::{
-            DeviceMemoryGuard,
             assert_tensors_close,
             cpu_device,
-            performance_device,
+            guarded_performance_device,
             seeded_tensor,
         },
     };
@@ -1036,6 +1035,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     #[allow(unused)]
     fn test_csa_forward() {
         let device = cpu_device();
@@ -1076,6 +1076,7 @@ mod tests {
     /// The weights are what the forward pass applies: each row a causal
     /// distribution, and the values they weigh, projected, the output.
     #[test]
+    #[serial]
     fn test_attention_weights_are_the_forwards() {
         let device = cpu_device();
         let (batch, seq_len, d_model, n_heads, n_kv_heads) = (2, 6, 32, 4, 2);
@@ -1119,6 +1120,7 @@ mod tests {
     /// item's valid keys, so a valid query's output does not depend on what
     /// the padding holds.
     #[test]
+    #[serial]
     fn test_bidirectional_with_padding() {
         let device = cpu_device();
         let (seq_len, d_model, n_heads) = (5, 16, 2);
@@ -1173,6 +1175,7 @@ mod tests {
     /// window centred on it (`|i - j| < w`), the keys after it too; the
     /// weights are zero outside the band.
     #[test]
+    #[serial]
     fn test_two_sided_window_is_the_window_alone() {
         let device = cpu_device();
         let (seq_len, window) = (9, 3);
@@ -1225,6 +1228,7 @@ mod tests {
     /// output is the unmasked pass over that block (the last one short), and
     /// the weights are zero across blocks.
     #[test]
+    #[serial]
     fn test_block_mask_is_each_block_alone() {
         let device = cpu_device();
         let (seq_len, window) = (7, 3);
@@ -1316,6 +1320,7 @@ mod tests {
     /// query's output is the unwindowed pass over the valid keys of its
     /// window, whatever the padding holds.
     #[test]
+    #[serial]
     fn test_two_sided_window_with_padding() {
         let device = cpu_device();
         let (seq_len, window, valid_len) = (7, 3, 5);
@@ -1355,6 +1360,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     #[should_panic(expected = "takes no KV cache")]
     fn test_bidirectional_takes_no_cache() {
         let device = cpu_device();
@@ -1374,6 +1380,7 @@ mod tests {
     /// `softmax(c · tanh(q kᵀ · scale / c))` over the visible keys, and the
     /// forward still applies them.
     #[test]
+    #[serial]
     fn test_score_scale_and_softcap() {
         let device = cpu_device();
         let (batch, seq_len, d_model, n_heads, n_kv_heads) = (1, 5, 16, 2, 1);
@@ -1419,8 +1426,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_csa_cached_chunk_matches_full_pass() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let [batch, seq_len, d_model] = [2, 6, 16];
         let prefix = 3;
@@ -1466,6 +1472,7 @@ mod tests {
     /// Heads wider than `d_model / n_heads` project to and from
     /// `n_heads * head_dim`; either norm placement keeps the shape.
     #[test]
+    #[serial]
     fn test_explicit_head_dim() {
         use crate::{
             blocks::transformers::embedding::RotaryEmbeddingConfig,
@@ -1491,6 +1498,7 @@ mod tests {
     /// A config non-default in every field, and the layer built from it,
     /// answer the meta alike, and the layer builds what the config names.
     #[test]
+    #[serial]
     fn test_meta_and_options() {
         let device = cpu_device();
         let cfg = CausalSelfAttentionConfig::new(4, 2, 12)
@@ -1534,6 +1542,7 @@ mod tests {
     /// times `σ` of the gate columns, before `c_proj`. With `c_proj` the
     /// identity, the two outputs differ by exactly that factor.
     #[test]
+    #[serial]
     fn test_output_gate() {
         let device = cpu_device();
         let (batch, seq_len, d_model, n_heads, n_kv_heads) = (2, 5, 16, 4, 2);
@@ -1585,6 +1594,7 @@ mod tests {
     /// from the attention's input through `c_gate`, and leaves the queries
     /// and the weights the ungated attention's.
     #[test]
+    #[serial]
     fn test_headwise_output_gate() {
         let device = cpu_device();
         let (batch, seq_len, d_model, n_heads, n_kv_heads) = (2, 5, 16, 4, 2);
@@ -1636,6 +1646,7 @@ mod tests {
     /// `|g_h| / sqrt(d)`, a negative gain as its absolute value; the output
     /// is the per-head mixture of those.
     #[test]
+    #[serial]
     fn test_query_gain() {
         let device = cpu_device();
         let (batch, seq_len, d_model, n_heads, n_kv_heads) = (2, 5, 16, 4, 2);
@@ -1695,6 +1706,7 @@ mod tests {
     /// unwindowed pass computes over only the window ending at it: the
     /// window masks exactly the keys it should.
     #[test]
+    #[serial]
     fn test_sliding_window_is_the_window_alone() {
         let window = 3;
         let (csa, r_emb, input) = windowed(window);
@@ -1733,6 +1745,7 @@ mod tests {
     /// A windowed decode through the cache, one token at a time or a chunk
     /// after a prefix, is the windowed uncached pass.
     #[test]
+    #[serial]
     fn test_sliding_window_through_the_cache() {
         let (csa, r_emb, input) = windowed(3);
         let full = csa.forward(input.clone(), &r_emb, &mut None);

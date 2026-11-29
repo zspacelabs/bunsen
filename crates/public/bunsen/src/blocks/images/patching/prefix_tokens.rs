@@ -283,6 +283,7 @@ mod tests {
         TensorData,
         Tolerance,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -328,6 +329,7 @@ mod tests {
     /// The meta agrees across the config and the module, and the shapes are
     /// timm's.
     #[test]
+    #[serial]
     fn test_meta_and_shapes() {
         let device = cpu_device();
         for (config, prefix, len) in [
@@ -426,6 +428,7 @@ mod tests {
 
     /// Each image of a batch gets the same prefix.
     #[test]
+    #[serial]
     fn test_the_prefix_broadcasts_over_the_batch() {
         let device = cpu_device();
         let tokens: PrefixTokens = PrefixTokensConfig::new(2, 2).init(&device);

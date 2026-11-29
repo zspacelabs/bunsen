@@ -25,6 +25,7 @@ use burn::{
     nn::RmsNormConfig,
     prelude::*,
 };
+use serial_test::serial;
 
 use super::{
     ViTContractConfig,
@@ -53,7 +54,7 @@ use crate::{
     },
     support::testing::{
         ToyFixture,
-        cpu_device,
+        guarded_performance_device,
         testdata,
     },
 };
@@ -85,7 +86,7 @@ fn check_toy(
     name: &str,
     policy: ViTContractConfig,
 ) {
-    let device = cpu_device();
+    let (device, _memory) = guarded_performance_device();
     let (model, fixture) = load_toy(name, policy, &device);
     let images: Tensor<4> = fixture.io("images");
     let layers = model.forward_intermediates(images.clone());
@@ -102,17 +103,20 @@ fn check_toy(
 }
 
 #[test]
+#[serial]
 fn test_token_toy_is_timms() {
     check_toy("toy_token", toy_policy());
 }
 
 /// The mean pool, normed after the pool rather than before it.
 #[test]
+#[serial]
 fn test_avg_toy_is_timms() {
     check_toy("toy_avg", toy_policy().with_global_pool(TokenPoolKind::Avg));
 }
 
 #[test]
+#[serial]
 fn test_avgmax_toy_is_timms() {
     check_toy(
         "toy_avgmax",
@@ -122,11 +126,13 @@ fn test_avgmax_toy_is_timms() {
 
 /// CLIP's pre-norm: a bias-free patch embedding, `norm_pre`, epsilon 1e-5.
 #[test]
+#[serial]
 fn test_clip_toy_is_timms() {
     check_toy("toy_clip", toy_policy().with_clip());
 }
 
 #[test]
+#[serial]
 fn test_quickgelu_toy_is_timms() {
     check_toy(
         "toy_quickgelu",
@@ -139,6 +145,7 @@ fn test_quickgelu_toy_is_timms() {
 /// Register tokens, the position embedding over the patches alone, and
 /// layer scale.
 #[test]
+#[serial]
 fn test_reg_toy_is_timms() {
     check_toy(
         "toy_reg",
@@ -151,6 +158,7 @@ fn test_reg_toy_is_timms() {
 
 /// No class token: the mean pool over every token.
 #[test]
+#[serial]
 fn test_gap_toy_is_timms() {
     check_toy(
         "toy_gap",
@@ -161,12 +169,14 @@ fn test_gap_toy_is_timms() {
 }
 
 #[test]
+#[serial]
 fn test_miil_toy_is_timms() {
     check_toy("toy_miil", toy_policy().with_qkv_bias(false));
 }
 
 /// No classifier: the output is the pooled features.
 #[test]
+#[serial]
 fn test_headless_toy_is_timms() {
     let mut policy = toy_policy();
     policy.num_classes = 0;
@@ -177,6 +187,7 @@ fn test_headless_toy_is_timms() {
 /// projection head of no bias): the text tower dropped, the tower loaded as
 /// timm converts it.
 #[test]
+#[serial]
 fn test_openai_toy_is_timms() {
     let mut policy = toy_policy().with_clip();
     policy.num_classes = 8;
@@ -186,6 +197,7 @@ fn test_openai_toy_is_timms() {
 /// Res-post-norm blocks (each branch normed on its output), no class token,
 /// the mean pool, no `qkv` bias: `vit_base_patch16_rpn_224`'s knobs.
 #[test]
+#[serial]
 fn test_rpn_toy_is_timms() {
     check_toy(
         "toy_rpn",
@@ -200,6 +212,7 @@ fn test_rpn_toy_is_timms() {
 /// No norm after the last layer, with register tokens and layer scale:
 /// C-RADIO's knobs.
 #[test]
+#[serial]
 fn test_bare_toy_is_timms() {
     check_toy(
         "toy_bare",
@@ -213,6 +226,7 @@ fn test_bare_toy_is_timms() {
 
 /// No final norm under the mean pool: no norm before the pool or after it.
 #[test]
+#[serial]
 fn test_bare_avg_toy_is_timms() {
     check_toy(
         "toy_bare_avg",
@@ -225,6 +239,7 @@ fn test_bare_avg_toy_is_timms() {
 /// 18x18 images in 4x4 patches: the 2 pixels past the last whole patch
 /// dropped, as timm's conv drops them.
 #[test]
+#[serial]
 fn test_remainder_toy_is_timms() {
     check_toy("toy_remainder", ViTContractConfig::new(18, 4, 16, 2, 2, 10));
 }
@@ -232,6 +247,7 @@ fn test_remainder_toy_is_timms() {
 /// The attention pool (`SigLIP`'s): a latent query over the patch tokens, no
 /// class token, tanh `GELU`.
 #[test]
+#[serial]
 fn test_map_toy_is_timms() {
     check_toy(
         "toy_map",
@@ -245,6 +261,7 @@ fn test_map_toy_is_timms() {
 /// The attention pool over the patch tokens alone, the class token left
 /// out.
 #[test]
+#[serial]
 fn test_map_cls_toy_is_timms() {
     check_toy(
         "toy_map_cls",
@@ -256,6 +273,7 @@ fn test_map_cls_toy_is_timms() {
 /// embedding, no `qkv`, output or MLP biases, `SiLU`, no class token, the
 /// mean pool with its norm before it.
 #[test]
+#[serial]
 fn test_aimv2_toy_is_timms() {
     check_toy(
         "toy_aimv2",
@@ -276,6 +294,7 @@ fn test_aimv2_toy_is_timms() {
 /// A packed `SwiGLU` (one `fc1`, its gate first) with layer scale: the giant
 /// `DINOv2`'s knobs.
 #[test]
+#[serial]
 fn test_glu_toy_is_timms() {
     check_toy(
         "toy_glu",
@@ -289,6 +308,7 @@ fn test_glu_toy_is_timms() {
 /// `BEiT3`'s sub-LN: a norm before the attention's output projection and one
 /// on the MLP's hidden width, epsilon 1e-5, the mean pool.
 #[test]
+#[serial]
 fn test_beit3_toy_is_timms() {
     check_toy(
         "toy_beit3",
@@ -306,7 +326,7 @@ fn check_openai_toy(
     name: &str,
     policy: ViTContractConfig,
 ) {
-    let device = cpu_device();
+    let (device, _memory) = guarded_performance_device();
     let path = testdata!("vit").join(format!("{name}.safetensors"));
     let mut fixture = ToyFixture::load(path, &device);
     let mut model: VisionEncoderModel = policy.clone().init(&device);
@@ -331,6 +351,7 @@ fn check_openai_toy(
 /// one-unit stages, `(128, 256)` wide on a 32-wide stem, its 4x4 map in 1x1
 /// patches.
 #[test]
+#[serial]
 fn test_hybrid_toy_is_timms() {
     check_toy(
         "toy_hybrid",
@@ -345,6 +366,7 @@ fn test_hybrid_toy_is_timms() {
 /// A hybrid on the backbone's stem alone, its 8x8 map in 2x2 patches, as
 /// `vit_tiny_r_s16_p8`.
 #[test]
+#[serial]
 fn test_hybrid_stem_toy_is_timms() {
     check_toy(
         "toy_hybrid_stem",

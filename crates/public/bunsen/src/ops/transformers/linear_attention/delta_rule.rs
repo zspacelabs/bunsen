@@ -395,11 +395,13 @@ mod tests {
         Distribution,
         Tolerance,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
         assert_tensors_close,
         cpu_device,
+        guarded_performance_device,
         seeded_tensor,
         tensor_to_vec_as,
     };
@@ -636,10 +638,9 @@ mod tests {
 
     /// The chunked form is the recurrent form, on the performance device.
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_chunked_is_recurrent_on_the_performance_device() {
-        let device = crate::support::testing::performance_device();
-        let _memory = crate::support::testing::DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         check_chunked_is_recurrent(&device, 1e-5);
     }
 

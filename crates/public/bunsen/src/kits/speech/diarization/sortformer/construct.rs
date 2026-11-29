@@ -276,6 +276,8 @@ impl SpeakerActivityModel for SortformerDiarizer {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::{
         errors::testing::ErrorMatcher,
@@ -302,6 +304,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_diarizer_is_a_speaker_activity_model() {
         let construct = construct();
         let diarizer = construct
@@ -338,6 +341,7 @@ mod tests {
     /// The policy is the default until set; the front end must read the
     /// model's mels.
     #[test]
+    #[serial]
     fn test_policy_and_front_end() {
         let construct = construct();
         assert!(

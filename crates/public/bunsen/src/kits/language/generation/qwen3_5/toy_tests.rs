@@ -14,6 +14,7 @@
 //! too.
 
 use burn::prelude::*;
+use serial_test::serial;
 
 use super::interop::transformers::{
     load_qwen3_5_tensors,
@@ -42,7 +43,7 @@ use crate::{
     support::testing::{
         ToyFixture,
         assert_io_close_within,
-        performance_device,
+        guarded_performance_device,
         testdata,
     },
 };
@@ -134,9 +135,11 @@ impl Toy {
 /// An uncached pass is `transformers`' forward: the first (linear) layer,
 /// the first full layer, the normalized hidden states, and the logits.
 #[test]
+#[serial]
 fn test_toy_forward() {
+    let (device, _memory) = guarded_performance_device();
     for name in TOYS {
-        let toy = Toy::load_on(name, &performance_device());
+        let toy = Toy::load_on(name, &device);
         let model = &toy.model;
         let embeds = model.embed(toy.ids());
         let r_emb = model.rotary(embeds.dims()[1], &toy.device);
@@ -176,9 +179,11 @@ fn test_toy_forward() {
 /// the forward's at that position. The prefill runs the delta rule a chunk at
 /// a time, the steps one position, and the decode crosses the chunk.
 #[test]
+#[serial]
 fn test_toy_cached_decode() {
+    let (device, _memory) = guarded_performance_device();
     for name in TOYS {
-        let toy = Toy::load_on(name, &performance_device());
+        let toy = Toy::load_on(name, &device);
         let expected: Tensor<3> = toy.fixture.io("logits");
         let n = toy.ids().dims()[1];
         let prefill = 3;
@@ -222,6 +227,7 @@ const TRANSFORMERS_BF16_GAP: [(&str, f32); 2] = [("toy", 1.40), ("toy_untied", 0
 /// land within twice `transformers`' own bf16 gap of the f32 toy's
 /// ([`TRANSFORMERS_BF16_GAP`]).
 #[test]
+#[serial]
 fn test_toy_mixed_dtype() {
     use burn::{
         module::Module,

@@ -12,6 +12,7 @@
 //! pooled features and the logits are checked against timm's.
 
 use burn::prelude::*;
+use serial_test::serial;
 
 use super::{
     ResNeStContractConfig,
@@ -33,7 +34,7 @@ use crate::{
     },
     support::testing::{
         ToyFixture,
-        cpu_device,
+        guarded_performance_device,
         testdata,
     },
 };
@@ -71,7 +72,7 @@ fn check_toy(
     name: &str,
     policy: ResNeStContractConfig,
 ) {
-    let device = cpu_device();
+    let (device, _memory) = guarded_performance_device();
     let path = testdata!("resnest").join(format!("{name}.safetensors"));
     let mut fixture = ToyFixture::load(path, &device);
     let mut model: ConvNetModel = policy.init(&device);
@@ -96,12 +97,14 @@ fn check_toy(
 
 /// `resnest50d`'s knobs.
 #[test]
+#[serial]
 fn test_resnest_toy_is_timms() {
     check_toy("toy_resnest", toy_policy([8, 16, 32, 64], 64, 1, 2, false));
 }
 
 /// `resnest50d`'s knobs on odd sizes.
 #[test]
+#[serial]
 fn test_resnest_odd_toy_is_timms() {
     check_toy(
         "toy_resnest_odd",
@@ -111,6 +114,7 @@ fn test_resnest_odd_toy_is_timms() {
 
 /// `resnest50d_4s2x40d`'s: radix 4 in 2 groups, the pool first.
 #[test]
+#[serial]
 fn test_resnest_4s2x_toy_is_timms() {
     check_toy(
         "toy_resnest_4s2x",
@@ -121,6 +125,7 @@ fn test_resnest_4s2x_toy_is_timms() {
 /// `resnest50d_1s4x24d`'s: radix 1, a sigmoid gate, in 4 groups, the pool
 /// first.
 #[test]
+#[serial]
 fn test_resnest_1s4x_toy_is_timms() {
     check_toy(
         "toy_resnest_1s4x",

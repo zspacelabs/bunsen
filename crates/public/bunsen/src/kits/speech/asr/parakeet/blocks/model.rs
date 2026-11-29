@@ -256,6 +256,8 @@ impl CanonicalKeys for ParakeetTdt {
 
 #[cfg(test)]
 mod tests {
+    use serial_test::serial;
+
     use super::*;
     use crate::support::testing::cpu_device;
 
@@ -276,6 +278,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_meta() {
         let config = toy_config().with_durations(vec![0, 2, 4]);
         let model: ParakeetTdt = config.init(&cpu_device());

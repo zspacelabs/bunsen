@@ -632,9 +632,8 @@ mod tests {
             text,
         },
         support::testing::{
-            DeviceMemoryGuard,
             assert_scalar_close,
-            performance_device,
+            guarded_performance_device,
             seeded_tensor,
             tensor_to_vec_as,
         },
@@ -643,6 +642,7 @@ mod tests {
     /// A linear factor divides every inverse frequency: position `p` of the
     /// scaled table is position `p / factor` of the plain one.
     #[test]
+    #[serial]
     fn test_linear_scaling() {
         let device = crate::support::testing::cpu_device();
         let plain: RotaryEmbedding = RotaryEmbeddingConfig::new(8, 16).init(&device);
@@ -682,8 +682,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_tables_rounded_to_bf16() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let exact: RotaryEmbedding = RotaryEmbeddingConfig::new(64, 16).init(&device);
         let rounded: RotaryEmbedding = RotaryEmbeddingConfig::new(64, 16)
@@ -717,6 +716,7 @@ mod tests {
     /// embedding widens as the whole one does, and an unwidened rotation runs
     /// in bf16.
     #[test]
+    #[serial]
     fn test_widening() {
         let device = crate::support::testing::cpu_device();
         let (seq_len, head_dim, rotary_dim) = (32, 12, 8);
@@ -761,8 +761,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_clip_range() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let config = RotaryEmbeddingConfig::new(1024, 64);
         let re: RotaryEmbedding = config.init(&device);
@@ -785,6 +784,7 @@ mod tests {
 
     /// A base that is not positive and finite is refused, naming the field.
     #[test]
+    #[serial]
     fn test_base_must_be_positive_and_finite() {
         let device = crate::support::testing::cpu_device();
         for base in [0.0, -10.0, f64::NAN, f64::INFINITY] {
@@ -800,6 +800,7 @@ mod tests {
     /// A fractional base is used as it is, not truncated: its tables are
     /// not the whole base's.
     #[test]
+    #[serial]
     fn test_a_fractional_base_is_kept() {
         let device = crate::support::testing::cpu_device();
         let tables = |base: f64| {
@@ -814,8 +815,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_rotary_embedding() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let batch = 1;
         let heads = 2;
@@ -860,6 +860,7 @@ mod tests {
     /// full rotary of that width would, frequencies and all, and passes the
     /// rest through unchanged.
     #[test]
+    #[serial]
     fn test_partial_rotary() {
         let device = crate::support::testing::cpu_device();
         let (seq_len, head_dim, rotary_dim) = (6, 12, 4);
@@ -918,8 +919,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_unrotated_is_the_identity() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let mut config = RotaryEmbeddingConfig::unrotated(8);
         config.seq_len = 6;
         let rope: RotaryEmbedding = config.init(&device);
@@ -938,6 +938,7 @@ mod tests {
     /// `Interleaved` dimensions 0 and 1; `Forward` turns `(1, 0)` to
     /// `(cos 1, sin 1)`.
     #[test]
+    #[serial]
     fn test_pair_layouts() {
         let device = crate::support::testing::cpu_device();
         assert_eq!(
@@ -971,6 +972,7 @@ mod tests {
     /// in both directions, and with a partial rotary, whose unrotated tail
     /// passes through.
     #[test]
+    #[serial]
     fn test_interleaved_is_permuted_halves() {
         let device = crate::support::testing::cpu_device();
         let (seq_len, head_dim, rotary_dim) = (5, 12, 8);
@@ -1017,6 +1019,7 @@ mod tests {
     /// At position 1 the first frequency is one radian: `Forward` turns
     /// `(1, 0)` to `(cos 1, sin 1)`, `Reverse` to `(cos 1, -sin 1)`.
     #[test]
+    #[serial]
     fn test_directions() {
         use crate::support::testing::cpu_device;
         let device = cpu_device();
@@ -1040,6 +1043,7 @@ mod tests {
 
     /// A clip outside the positions a table covers panics.
     #[test]
+    #[serial]
     #[should_panic(expected = "outside the table's")]
     fn test_clip_outside_positions() {
         let device = crate::support::testing::cpu_device();

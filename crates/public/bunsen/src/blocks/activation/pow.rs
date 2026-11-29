@@ -77,12 +77,14 @@ mod tests {
         TensorData,
         Tolerance,
     };
+    use serial_test::serial;
 
     use super::*;
     use crate::support::testing::cpu_device;
 
     /// The config and the module built from it answer the meta alike.
     #[test]
+    #[serial]
     fn test_meta() {
         let config = PowActivationConfig::new(3.0);
         let module = config.init(&cpu_device());
@@ -92,6 +94,7 @@ mod tests {
 
     /// `x^p` against values computed by hand.
     #[test]
+    #[serial]
     fn test_forward() {
         let device = cpu_device();
         let x = Tensor::<1>::from_floats([-2.0, -0.5, 0.0, 1.0, 3.0], &device);

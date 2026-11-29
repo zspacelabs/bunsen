@@ -20,6 +20,7 @@ use burn::{
     nn::GroupNormConfig,
     prelude::*,
 };
+use serial_test::serial;
 
 use super::{
     BottleneckPolicyConfig,
@@ -41,7 +42,7 @@ use crate::{
     },
     support::testing::{
         ToyFixture,
-        cpu_device,
+        guarded_performance_device,
         testdata,
     },
 };
@@ -85,7 +86,7 @@ fn check_toy(
     name: &str,
     policy: ResNetContractConfig,
 ) {
-    let device = cpu_device();
+    let (device, _memory) = guarded_performance_device();
     let (model, fixture) = load_toy(name, policy, &device);
     let images: Tensor<4> = fixture.io("images");
     let stages = model.forward_intermediates(images.clone());
@@ -98,11 +99,13 @@ fn check_toy(
 }
 
 #[test]
+#[serial]
 fn test_basic_toy_is_timms() {
     check_toy("toy_basic", toy_policy(false, [8, 16, 32, 64]));
 }
 
 #[test]
+#[serial]
 fn test_bottleneck_toy_is_timms() {
     check_toy("toy_bottleneck", toy_policy(true, [8, 16, 32, 64]));
 }
@@ -110,6 +113,7 @@ fn test_bottleneck_toy_is_timms() {
 /// timm's `groupnorm` (32 groups) in every norm, the stem's included, as
 /// `resnet50_gn` has.
 #[test]
+#[serial]
 fn test_group_norm_toy_is_timms() {
     check_toy(
         "toy_gn",
@@ -119,6 +123,7 @@ fn test_group_norm_toy_is_timms() {
 
 /// Grouped mixers: 4 groups of `base_width` 16 per 64 planes.
 #[test]
+#[serial]
 fn test_resnext_toy_is_timms() {
     check_toy(
         "toy_resnext",
@@ -132,6 +137,7 @@ fn test_resnext_toy_is_timms() {
 
 /// A deep stem (16, 16, 32) and average-pool shortcuts, on odd sizes.
 #[test]
+#[serial]
 fn test_deep_stem_toy_is_timms() {
     check_toy(
         "toy_deep",
@@ -144,6 +150,7 @@ fn test_deep_stem_toy_is_timms() {
 
 /// A tiered stem (12, 16, 32) and average-pool shortcuts, on odd sizes.
 #[test]
+#[serial]
 fn test_tiered_stem_toy_is_timms() {
     check_toy("toy_tiered", tiered());
 }
@@ -151,6 +158,7 @@ fn test_tiered_stem_toy_is_timms() {
 /// The tiered toy at output stride 8: the dilated stages' shortcuts pool
 /// at stride 1 over a padded input (timm's `AvgPool2dSame`).
 #[test]
+#[serial]
 fn test_dilated_toy_is_timms() {
     check_toy("toy_dilated", tiered().with_output_stride(8));
 }
@@ -165,6 +173,7 @@ fn tiered() -> ResNetContractConfig {
 
 /// timm's `'se'` after each unit's last norm.
 #[test]
+#[serial]
 fn test_se_toy_is_timms() {
     check_toy(
         "toy_se",
@@ -174,6 +183,7 @@ fn test_se_toy_is_timms() {
 
 /// timm's `'eca'` after each unit's last norm.
 #[test]
+#[serial]
 fn test_eca_toy_is_timms() {
     check_toy(
         "toy_eca",
@@ -184,6 +194,7 @@ fn test_eca_toy_is_timms() {
 /// timm's `BlurPool2d` anti-aliasing: the stem's stride-1 max pool and blur,
 /// and each striding unit's blur after its mixer; on odd sizes.
 #[test]
+#[serial]
 fn test_blur_toy_is_timms() {
     check_toy(
         "toy_blur",
@@ -195,6 +206,7 @@ fn test_blur_toy_is_timms() {
 /// shortcuts: the stem's `2x2` average pool, each striding unit's after its
 /// mixer.
 #[test]
+#[serial]
 fn test_avg_aa_toy_is_timms() {
     check_toy(
         "toy_aa",
@@ -209,6 +221,7 @@ fn test_avg_aa_toy_is_timms() {
 /// Blur anti-aliasing at output stride 16: the dilated stage's first unit
 /// blurs at stride 1.
 #[test]
+#[serial]
 fn test_blur_dilated_toy_is_timms() {
     check_toy(
         "toy_blur_dilated",
@@ -221,6 +234,7 @@ fn test_blur_dilated_toy_is_timms() {
 /// `ResNet-RS`'s knobs: a deep stem whose max pool is a strided conv,
 /// average-pool shortcuts, squeeze-excite of a quarter of the channels.
 #[test]
+#[serial]
 fn test_rs_toy_is_timms() {
     check_toy(
         "toy_rs",
@@ -236,11 +250,12 @@ fn test_rs_toy_is_timms() {
 /// timm's `catavgmax` head: the means and the maxes, concatenated, into a
 /// classifier twice as wide; the head's dropout is a no-op in eval.
 #[test]
+#[serial]
 fn test_catavgmax_toy_is_timms() {
     let policy = toy_policy(true, [8, 16, 32, 64])
         .with_global_pool(GlobalPool2dConfig::CatAvgMax)
         .with_drop_rate(0.25);
-    let device = cpu_device();
+    let (device, _memory) = guarded_performance_device();
     let (model, _) = load_toy("toy_catavgmax", policy.clone(), &device);
     assert_eq!(model.head.d_features, 512);
     assert_eq!(ImageEncoder::d_features(&model), 512);
@@ -249,6 +264,7 @@ fn test_catavgmax_toy_is_timms() {
 
 /// timm's `avgmax` head: the mean of the means and the maxes.
 #[test]
+#[serial]
 fn test_avgmax_toy_is_timms() {
     check_toy(
         "toy_avgmax",

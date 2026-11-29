@@ -330,9 +330,8 @@ mod tests {
             macroscopic_momentum,
         },
         support::testing::{
-            DeviceMemoryGuard,
             assert_scalar_close,
-            performance_device,
+            guarded_performance_device,
         },
     };
 
@@ -353,8 +352,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_to_dtype_casts_every_float_field() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let dtype = [DType::F16, DType::F64]
             .into_iter()
             .find(|d| device.supports_dtype(*d))
@@ -372,8 +370,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_a_half_world_steps_as_the_f32_one() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
         let Some(half) = [DType::F16, DType::BF16]
             .into_iter()
             .find(|d| device.supports_dtype(*d))
@@ -401,8 +398,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_init_fills_the_interior_only() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let world = small_world(&device);
 
@@ -434,8 +430,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_advance_step_conserves_mass_and_stays_finite() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let mut world = small_world(&device);
 
@@ -474,8 +469,7 @@ mod tests {
     #[serial]
     #[should_panic(expected = "degenerate total mass")]
     fn test_correction_term_rejects_a_degenerate_mass() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let mut world = small_world(&device);
 
@@ -490,8 +484,7 @@ mod tests {
     #[serial]
     #[should_panic(expected = "at least 3 cells on a side")]
     fn test_init_rejects_a_grid_under_3() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let _ = LBMD2Q9Config::new(GridShape2D {
             width: 8,
@@ -506,8 +499,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_try_init_rejects_bad_configs() {
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         for (height, width) in [(0, 8), (1, 8), (2, 8), (8, 2), (2, 2)] {
             let result = LBMD2Q9Config::new(GridShape2D { width, height }).try_init(&device, RHO);

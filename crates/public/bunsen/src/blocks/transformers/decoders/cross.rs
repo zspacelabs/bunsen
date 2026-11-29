@@ -365,6 +365,7 @@ impl CanonicalKeys for CrossDecoderBlock {
 #[cfg(test)]
 mod tests {
     use burn::tensor::Distribution;
+    use serial_test::serial;
 
     use super::*;
     use crate::{
@@ -374,17 +375,15 @@ mod tests {
             self_attn,
         },
         support::testing::{
-            DeviceMemoryGuard,
+            guarded_performance_device,
             seeded_tensor,
         },
     };
 
     #[test]
-    #[serial_test::serial]
+    #[serial]
     fn test_cross_decoder_forward() {
-        use crate::support::testing::performance_device;
-        let device = performance_device();
-        let _memory = DeviceMemoryGuard::new(&device);
+        let (device, _memory) = guarded_performance_device();
 
         let d_model = 128;
 
