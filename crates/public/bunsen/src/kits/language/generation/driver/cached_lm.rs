@@ -182,10 +182,7 @@ impl<M: CachedLm> TimedDecode for M {
 
 #[cfg(test)]
 mod tests {
-    use burn::{
-        nn::norm::RmsNormConfig,
-        tensor::Tolerance,
-    };
+    use burn::nn::norm::RmsNormConfig;
     use serial_test::serial;
 
     use super::*;
@@ -213,6 +210,7 @@ mod tests {
         burner::module::ModuleInit,
         kits::support::timing::SYNTHETIC_ID_RANGE,
         support::testing::{
+            ROUNDING,
             assert_tensors_close,
             cpu_device,
         },
@@ -258,12 +256,12 @@ mod tests {
         let prefilled = model.timed_prefill(&mut timed, rows, len, &device);
         assert_eq!(prefilled.dims(), [rows, SYNTHETIC_ID_RANGE as usize]);
         let expected = model.prefill_ids(synthetic_ids(rows, 0, len, &device), &mut real);
-        assert_tensors_close(&prefilled, &expected, Tolerance::default());
+        assert_tensors_close(&prefilled, &expected, ROUNDING);
 
         for _ in 0..2 {
             let stepped = model.timed_step(&mut timed, rows, &device);
             let expected = model.step(synthetic_ids(rows, 0, 1, &device), &mut real);
-            assert_tensors_close(&stepped, &expected, Tolerance::default());
+            assert_tensors_close(&stepped, &expected, ROUNDING);
         }
     }
 }

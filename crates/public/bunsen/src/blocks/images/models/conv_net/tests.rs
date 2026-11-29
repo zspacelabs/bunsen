@@ -10,10 +10,7 @@ use burn::{
         pool::MaxPool2dConfig,
     },
     prelude::Tensor,
-    tensor::{
-        Distribution,
-        Tolerance,
-    },
+    tensor::Distribution,
 };
 use serial_test::serial;
 
@@ -44,6 +41,7 @@ use crate::{
     },
     ops::drop::DropBlockOptions,
     support::testing::{
+        ROUNDING,
         assert_meta,
         assert_tensors_close,
         cpu_device,
@@ -604,7 +602,7 @@ fn test_mixer_attention_forward() {
         }
     }
     let want = burn::tensor::activation::relu(path + x.clone());
-    assert_tensors_close(&unit.forward(x), &want, Tolerance::default());
+    assert_tensors_close(&unit.forward(x), &want, ROUNDING);
 }
 
 /// A pre-activation bottleneck: the unit's input normed and activated once,

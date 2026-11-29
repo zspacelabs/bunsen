@@ -1015,6 +1015,8 @@ mod tests {
         },
         ops::transformers::attention::KVCacheConfig,
         support::testing::{
+            REORDER,
+            ROUNDING,
             assert_meta,
             assert_tensors_close,
             cpu_device,
@@ -1096,7 +1098,7 @@ mod tests {
         let weights = csa.attention_weights(input.clone(), &r_emb);
         assert_eq!(weights.dims(), [batch, n_heads, seq_len, seq_len]);
         let sums = weights.clone().sum_dim(3);
-        assert_tensors_close(&sums, &Tensor::ones_like(&sums), Tolerance::default());
+        assert_tensors_close(&sums, &Tensor::ones_like(&sums), REORDER);
         let upper = weights.clone().triu(1).abs().max().into_scalar::<f32>();
         assert_eq!(upper, 0.0);
 
@@ -1114,7 +1116,7 @@ mod tests {
                 n_heads * head_dim,
             ]));
         let forward = csa.forward(input, &r_emb, &mut None);
-        assert_tensors_close(&applied, &forward, Tolerance::default());
+        assert_tensors_close(&applied, &forward, ROUNDING);
     }
 
     /// A bidirectional attention sees every key, the ones after a query
@@ -1208,7 +1210,7 @@ mod tests {
 
         let weights = csa.attention_weights(input, &r_emb);
         let sums = weights.clone().sum_dim(3);
-        assert_tensors_close(&sums, &Tensor::ones_like(&sums), Tolerance::default());
+        assert_tensors_close(&sums, &Tensor::ones_like(&sums), REORDER);
         let outside = weights
             .clone()
             .triu(window as i64)
@@ -1468,7 +1470,7 @@ mod tests {
                 &full.clone().slice(s![.., ..prefix]),
                 Tolerance::default(),
             );
-            assert_tensors_close(&chunk, &full.slice(s![.., prefix..]), Tolerance::default());
+            assert_tensors_close(&chunk, &full.slice(s![.., prefix..]), ROUNDING);
         }
     }
 
@@ -1580,7 +1582,7 @@ mod tests {
         let gate = burn::tensor::activation::sigmoid(input.clone().matmul(gate_cols.unsqueeze()));
         let expected = plain.forward(input.clone(), &r_emb, &mut None) * gate;
         let actual = gated.forward(input.clone(), &r_emb, &mut None);
-        assert_tensors_close(&actual, &expected, Tolerance::default());
+        assert_tensors_close(&actual, &expected, ROUNDING);
 
         // The weights the gate follows are the ungated attention's.
         assert_tensors_close(
@@ -1633,7 +1635,7 @@ mod tests {
             * gate)
             .reshape([batch, seq_len, n_heads * d]);
         let actual = gated.forward(input.clone(), &r_emb, &mut None);
-        assert_tensors_close(&actual, &expected, Tolerance::default());
+        assert_tensors_close(&actual, &expected, ROUNDING);
         assert_tensors_close(
             &gated.attention_weights(input.clone(), &r_emb),
             &plain.attention_weights(input, &r_emb),
@@ -1732,7 +1734,7 @@ mod tests {
         // distribution.
         let weights = csa.attention_weights(input, &r_emb);
         let sums = weights.clone().sum_dim(3);
-        assert_tensors_close(&sums, &Tensor::ones_like(&sums), Tolerance::default());
+        assert_tensors_close(&sums, &Tensor::ones_like(&sums), REORDER);
         let outside = weights.clone().triu(1).abs().max().into_scalar::<f32>()
             + weights
                 .tril(-(window as i64))
@@ -1761,7 +1763,7 @@ mod tests {
                 )
             })
             .collect();
-        assert_tensors_close(&Tensor::cat(steps, 1), &full, Tolerance::default());
+        assert_tensors_close(&Tensor::cat(steps, 1), &full, ROUNDING);
 
         let mut cache: KVCache =
             KVCacheConfig::new(2, 2, 9, csa.head_dim(), 1).init(&input.device());

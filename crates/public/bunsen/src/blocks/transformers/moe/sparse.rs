@@ -231,10 +231,7 @@ impl SparseMoe {
 
 #[cfg(test)]
 mod tests {
-    use burn::tensor::{
-        Distribution,
-        Tolerance,
-    };
+    use burn::tensor::Distribution;
     use serial_test::serial;
 
     use super::*;
@@ -245,6 +242,7 @@ mod tests {
             expert_dispatch,
         },
         support::testing::{
+            ROUNDING,
             assert_tensors_close,
             cpu_device,
             seeded_tensor,
@@ -294,7 +292,7 @@ mod tests {
                 Some(up) => up.forward(out),
                 None => out,
             };
-            assert_tensors_close(&y, &out.reshape([2, 3, 8]), Tolerance::default());
+            assert_tensors_close(&y, &out.reshape([2, 3, 8]), ROUNDING);
         }
     }
 

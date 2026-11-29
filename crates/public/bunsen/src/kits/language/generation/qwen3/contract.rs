@@ -251,6 +251,7 @@ mod tests {
             transformers::attention::KVCacheStorage,
         },
         support::testing::{
+            ROUNDING,
             assert_meta,
             assert_tensors_close,
             cpu_device,
@@ -366,7 +367,7 @@ mod tests {
         let tokens = Tensor::<2, Int>::from_data([[1, 5, 7]], &device);
         let hidden = model.forward_hidden(model.embed(tokens), &model.rotary(3, &device), None);
         let logits = model.logits(hidden.clone());
-        assert_tensors_close(&logits, &head.forward(hidden.clone()), Tolerance::default());
+        assert_tensors_close(&logits, &head.forward(hidden.clone()), ROUNDING);
         let tied = unembed(model.embedding.weight.val(), hidden);
         assert!(
             !logits.all_close(tied, None, None),

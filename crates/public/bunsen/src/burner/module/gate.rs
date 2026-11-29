@@ -135,7 +135,6 @@ mod tests {
         tensor::{
             DType,
             Distribution,
-            Tolerance,
             activation::silu,
         },
     };
@@ -158,6 +157,7 @@ mod tests {
             ModuleInit,
         },
         support::testing::{
+            ROUNDING,
             assert_tensors_close,
             cpu_device,
             seeded_tensor,
@@ -181,7 +181,7 @@ mod tests {
         let x = seeded_tensor::<3>(1, [2, 4, 6], Distribution::Default, &device);
         let z = seeded_tensor::<3>(2, [2, 4, 6], Distribution::Default, &device);
         let expected = norm.forward(x.clone()) * silu(z.clone());
-        assert_tensors_close(&gate.forward(x, z), &expected, Tolerance::default());
+        assert_tensors_close(&gate.forward(x, z), &expected, ROUNDING);
     }
 
     /// A bf16 input: the norm's output, widened, meets the gate in f32, and

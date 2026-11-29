@@ -175,6 +175,8 @@ mod tests {
 
     use super::*;
     use crate::support::testing::{
+        REORDER,
+        ROUNDING,
         assert_tensor_close_to_vec,
         assert_tensors_close,
         cpu_device,
@@ -190,11 +192,11 @@ mod tests {
     #[test]
     fn test_max_is_each_rows_own() {
         let level = MaxLevel::of(frames([0.0, -3.0, -1.0, -20.0, 5.0, 4.0, -9.0, 1.0]));
-        assert_tensor_close_to_vec(&level.max, &[0.0, 5.0], Tolerance::default());
+        assert_tensor_close_to_vec(&level.max, &[0.0, 5.0], ROUNDING);
 
         // A later, louder frame in row 0 raises row 0 only.
         let later = MaxLevel::of(frames([7.0, -3.0, -1.0, -20.0, -5.0, -4.0, -9.0, -1.0]));
-        assert_tensor_close_to_vec(&level.merge(later).max, &[7.0, 5.0], Tolerance::default());
+        assert_tensor_close_to_vec(&level.merge(later).max, &[7.0, 5.0], ROUNDING);
     }
 
     /// `MomentsLevel` counts the frames and keeps each row and feature's mean,
@@ -204,8 +206,8 @@ mod tests {
         // Row 0, feature 0: frames 1 and 3; mean 2, m2 2, sample variance 2.
         let level = MomentsLevel::of(frames([1.0, 10.0, 3.0, 10.0, 0.0, 2.0, 4.0, 6.0]));
         assert_eq!(level.count, 2);
-        assert_tensor_close_to_vec(&level.mean, &[2.0, 10.0, 2.0, 4.0], Tolerance::default());
-        assert_tensor_close_to_vec(&level.m2, &[2.0, 0.0, 8.0, 8.0], Tolerance::default());
+        assert_tensor_close_to_vec(&level.mean, &[2.0, 10.0, 2.0, 4.0], ROUNDING);
+        assert_tensor_close_to_vec(&level.m2, &[2.0, 0.0, 8.0, 8.0], ROUNDING);
         assert_tensor_close_to_vec(
             &level.sample_variance(),
             &[2.0, 0.0, 8.0, 8.0],
@@ -240,9 +242,9 @@ mod tests {
         }
         let (max, moments) = (max.unwrap(), moments.unwrap());
 
-        assert_tensors_close(&max.max, &whole_max.max, Tolerance::default());
+        assert_tensors_close(&max.max, &whole_max.max, ROUNDING);
         assert_eq!(moments.count, whole_moments.count);
-        assert_tensors_close(&moments.mean, &whole_moments.mean, Tolerance::default());
+        assert_tensors_close(&moments.mean, &whole_moments.mean, REORDER);
         assert_tensors_close(
             &moments.m2,
             &whole_moments.m2,

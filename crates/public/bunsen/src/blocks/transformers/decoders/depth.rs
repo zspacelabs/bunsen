@@ -362,10 +362,7 @@ impl CanonicalKeys for DepthDecoder {
 mod tests {
     use burn::{
         nn::RmsNormConfig,
-        tensor::{
-            Distribution,
-            Tolerance,
-        },
+        tensor::Distribution,
     };
     use serial_test::serial;
 
@@ -381,6 +378,7 @@ mod tests {
             },
         },
         support::testing::{
+            REORDER,
             assert_meta,
             assert_tensors_close,
             cpu_device,
@@ -462,7 +460,7 @@ mod tests {
             let expected = model
                 .logits(k, hidden.clone().slice(s![.., row..row + 1, ..]))
                 .reshape([2, 7]);
-            assert_tensors_close(&logits, &expected, Tolerance::default());
+            assert_tensors_close(&logits, &expected, REORDER);
         }
     }
 

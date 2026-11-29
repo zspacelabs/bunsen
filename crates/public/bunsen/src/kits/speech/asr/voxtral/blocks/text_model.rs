@@ -316,7 +316,7 @@ mod tests {
         blocks::transformers::models::language_decoder::LmDecoderOps,
         burner::module::ModuleInit,
         support::testing::{
-            REORDER,
+            ROUNDING,
             assert_meta,
             assert_tensors_close,
             cpu_device,
@@ -378,7 +378,7 @@ mod tests {
             Some(&mut cache),
         );
         let tail = model.forward_hidden(embeds.slice_dim(1, 4..6), &r_emb, &cond, Some(&mut cache));
-        assert_tensors_close(&Tensor::cat(vec![head, tail], 1), &whole, REORDER);
+        assert_tensors_close(&Tensor::cat(vec![head, tail], 1), &whole, ROUNDING);
         assert_eq!(model.logits(whole).dims(), [1, 6, 40]);
         assert_eq!(cond.dims(), [1, 1, 12]);
     }

@@ -666,6 +666,7 @@ mod tests {
         contracts::assert_shape_contract,
         errors::testing::ErrorMatcher,
         support::testing::{
+            ROUNDING,
             assert_tensors_close,
             cpu_device,
             expect_variant,
@@ -789,7 +790,7 @@ mod tests {
                 .branch
                 .forward(block.mlp.pre.as_ref().unwrap().forward(x));
         let output = block.forward(input, &r_emb, &mut None);
-        assert_tensors_close(&output, &expected, Tolerance::default());
+        assert_tensors_close(&output, &expected, ROUNDING);
     }
 
     /// The block adds each sub-layer's output back to its input:
@@ -823,7 +824,7 @@ mod tests {
             &mut None,
         );
         let output = block.forward(input.clone(), &r_emb, &mut None);
-        assert_tensors_close(&output, &(input.clone() + attn), Tolerance::default());
+        assert_tensors_close(&output, &(input.clone() + attn), ROUNDING);
 
         // With the attention's output projection zeroed too, the block is the
         // identity.
@@ -838,7 +839,7 @@ mod tests {
                 .zeros_like(),
         );
         let output = block.forward(input.clone(), &r_emb, &mut None);
-        assert_tensors_close(&output, &input, Tolerance::default());
+        assert_tensors_close(&output, &input, ROUNDING);
     }
 
     /// A block with post-norms normalizes each sublayer's output before it
@@ -897,7 +898,7 @@ mod tests {
                     .forward(block.mlp.pre.as_ref().unwrap().forward(x)),
             );
         let output = block.forward(input, &r_emb, &mut None);
-        assert_tensors_close(&output, &expected, Tolerance::default());
+        assert_tensors_close(&output, &expected, ROUNDING);
     }
 
     /// A layer scale on each sublayer: both get one, starting at ones, at
@@ -1065,7 +1066,7 @@ mod tests {
                 ..Default::default()
             },
         );
-        assert_tensors_close(&output, &expected, Tolerance::default());
+        assert_tensors_close(&output, &expected, ROUNDING);
     }
 
     /// A conditioned block run without its condition panics.

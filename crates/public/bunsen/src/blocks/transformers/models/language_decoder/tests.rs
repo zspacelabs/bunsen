@@ -46,7 +46,6 @@ use crate::{
         KVCacheModel,
     },
     support::testing::{
-        REORDER,
         ROUNDING,
         assert_meta,
         assert_tensors_close,
@@ -184,7 +183,7 @@ fn test_cached_matches_uncached() {
     let mut cache = model.kv_cache_config().with_seq_len(8).init(&device);
     let head = model.forward_hidden(embeds.clone().slice_dim(1, 0..3), &r_emb, Some(&mut cache));
     let tail = model.forward_hidden(embeds.slice_dim(1, 3..5), &r_emb, Some(&mut cache));
-    assert_tensors_close(&Tensor::cat(vec![head, tail], 1), &whole, REORDER);
+    assert_tensors_close(&Tensor::cat(vec![head, tail], 1), &whole, ROUNDING);
     assert_eq!(model.logits(whole).dims(), [1, 5, 40]);
 }
 

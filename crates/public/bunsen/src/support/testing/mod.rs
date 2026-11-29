@@ -46,10 +46,18 @@
 //! (moved values), [`ROUNDING`] (the same arithmetic up to rounding),
 //! [`REORDER`] (one computation in two orders), [`TOY`] (a toy against its
 //! float64 reference). The last three fall back to burn's default on CUDA,
-//! whose fast math and TF32 matmuls round differently, so a test needs no
-//! list of expected failures there. The tensor assertions resolve a named
-//! tolerance on the tensor's device. A tolerance outside these says where
-//! its number comes from.
+//! whose fast math and TF32 matmuls round differently; a toy's float32 checks
+//! can still fail there (TF32), which is why the validation crates check
+//! float32 on wgpu. The tensor assertions resolve a named tolerance on the
+//! tensor's device. A tolerance outside these says where its number comes
+//! from.
+//!
+//! **Tightening a tolerance.** With
+//! [`BUNSEN_TEST_TOLERANCE_REPORT`](TOLERANCE_REPORT_ENV) naming a file, each
+//! tensor assertion appends its caller's location, the backend, the tolerance,
+//! the largest difference, and whether every value passes [`ROUNDING`],
+//! [`REORDER`] and [`TOY`] with ten times headroom. A test is tightened to the
+//! tightest name its comparisons pass that way, on every backend it runs on.
 //!
 //! To check that two backends agree with each other, or that a result has not
 //! drifted from a recorded run, use `bunsen::audit` (the `audit` feature).
@@ -180,6 +188,8 @@ mod seeded;
 mod tensor_record;
 #[cfg(feature = "std")]
 mod testdata;
+#[cfg(feature = "std")]
+mod tolerance_report;
 mod tolerances;
 #[cfg(feature = "store")]
 mod toy_fixture;
@@ -197,6 +207,8 @@ pub use seeded::*;
 pub use tensor_record::*;
 #[cfg(feature = "std")]
 pub use testdata::*;
+#[cfg(feature = "std")]
+pub use tolerance_report::TOLERANCE_REPORT_ENV;
 pub use tolerances::*;
 #[cfg(feature = "store")]
 pub use toy_fixture::*;

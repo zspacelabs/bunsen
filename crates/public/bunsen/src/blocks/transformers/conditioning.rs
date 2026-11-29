@@ -198,6 +198,7 @@ mod tests {
 
     use super::*;
     use crate::support::testing::{
+        ROUNDING,
         assert_meta,
         assert_tensors_close,
         cpu_device,
@@ -242,6 +243,6 @@ mod tests {
         );
 
         block.mlp.linear2.weight = Param::from_tensor(block.mlp.linear2.weight.val().zeros_like());
-        assert_tensors_close(&block.forward(x.clone(), cond), &x, Tolerance::default());
+        assert_tensors_close(&block.forward(x.clone(), cond), &x, ROUNDING);
     }
 }

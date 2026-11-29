@@ -162,14 +162,12 @@ impl VoxtralProjector {
 
 #[cfg(test)]
 mod tests {
-    use burn::tensor::{
-        Distribution,
-        Tolerance,
-    };
+    use burn::tensor::Distribution;
     use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
+        ROUNDING,
         assert_meta,
         assert_tensors_close,
         cpu_device,
@@ -206,6 +204,6 @@ mod tests {
         let expected = projector
             .linear_2
             .forward(gelu(projector.stacking.projection.forward(stacked)));
-        assert_tensors_close(&projector.forward(x), &expected, Tolerance::default());
+        assert_tensors_close(&projector.forward(x), &expected, ROUNDING);
     }
 }

@@ -218,6 +218,7 @@ mod tests {
 
     use super::*;
     use crate::support::testing::{
+        ROUNDING,
         assert_tensors_close,
         cpu_device,
         seeded_tensor,
@@ -242,11 +243,11 @@ mod tests {
         );
         let max = x.clone().max_dim(1);
         let lse = (x.clone() - max.clone()).exp().sum_dim(1).log() + max;
-        assert_tensors_close(&logsumexp_rows(x.clone()), &lse, Tolerance::default());
+        assert_tensors_close(&logsumexp_rows(x.clone()), &lse, ROUNDING);
         let (v, i) = topk_rows(x.clone(), 6);
         let (rv, ri) = x.topk_with_indices(6, 1);
         assert_eq!(ids(i), ids(ri));
-        assert_tensors_close(&v, &rv, Tolerance::default());
+        assert_tensors_close(&v, &rv, ROUNDING);
     }
 
     /// A row many chunks wide: its top 20 and top 64 are burn's, on the
@@ -259,7 +260,7 @@ mod tests {
             let (v, i) = topk_rows(x.clone(), k);
             let (rv, ri) = x.clone().topk_with_indices(k, 1);
             assert_eq!(ids(i), ids(ri.clone()));
-            assert_tensors_close(&v, &rv, Tolerance::default());
+            assert_tensors_close(&v, &rv, ROUNDING);
             let host = topk_rows_host(x.clone(), k);
             assert_eq!(host.indices, ids(ri));
         }
@@ -321,6 +322,6 @@ mod tests {
         let (max, sum) = softmax_normalizer_rows(x.clone());
         let probs = (x.clone() - max).exp() / sum;
         let rp = burn::tensor::activation::softmax(x, 1);
-        assert_tensors_close(&probs, &rp, Tolerance::default());
+        assert_tensors_close(&probs, &rp, ROUNDING);
     }
 }

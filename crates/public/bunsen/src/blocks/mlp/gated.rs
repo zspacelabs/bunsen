@@ -195,6 +195,7 @@ mod tests {
 
     use super::*;
     use crate::support::testing::{
+        ROUNDING,
         assert_meta,
         assert_tensors_close,
     };
@@ -240,7 +241,7 @@ mod tests {
             let expected = mlp
                 .down_proj
                 .forward(act(mlp.gate_proj.forward(x.clone())) * mlp.up_proj.forward(x.clone()));
-            assert_tensors_close(&mlp.forward(x.clone()), &expected, Tolerance::default());
+            assert_tensors_close(&mlp.forward(x.clone()), &expected, ROUNDING);
         }
     }
 

@@ -308,6 +308,7 @@ impl ToyScope<'_> {
 ///
 /// # Panics
 /// When they differ; the message names `what`.
+#[track_caller]
 pub fn assert_io_close<const D: usize>(
     what: &str,
     actual: Tensor<D>,
@@ -326,13 +327,15 @@ pub fn assert_io_close<const D: usize>(
 ///
 /// # Panics
 /// When they differ; the message names `what`.
+#[track_caller]
 pub fn assert_io_close_within<const D: usize>(
     what: &str,
     actual: Tensor<D>,
     expected: Tensor<D>,
     tolerance: impl super::DeviceTolerance,
 ) -> f32 {
-    let tolerance = tolerance.on(&actual.device());
+    let device = actual.device();
+    let tolerance = tolerance.on(&device);
     assert_eq!(actual.dims(), expected.dims(), "{what}: shape");
     let (actual, expected) = (actual.to_data_as::<f32>(), expected.to_data_as::<f32>());
     let gap = actual
@@ -341,6 +344,7 @@ pub fn assert_io_close_within<const D: usize>(
         .map(|(a, e)| (a - e).abs())
         .fold(0.0, f32::max);
     eprintln!("{what}: off by at most {gap:.2e}");
+    super::common_assertions::report(&device, &actual, &expected, tolerance);
     actual.assert_approx_eq::<f32>(&expected, tolerance);
     gap
 }
