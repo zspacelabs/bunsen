@@ -87,7 +87,7 @@ filled, and Gemma 1 changes four.</p>
 <figure class="fig">{{fig:lowering}}
 <figcaption><b>Policy → structure → module.</b> A kit's config speaks its paper's vocabulary. It lowers to a stack
 policy, which unrolls to one block config per layer, which builds the generic model.</figcaption></figure>
-<p>Each kit's config (<code>GemmaConfig</code>, <code>Qwen3Config</code>, <code>Qwen3_5Config</code>,
+<p>Each kit's config (<code>GemmaContractConfig</code>, <code>Qwen3ContractConfig</code>, <code>Qwen3_5ContractConfig</code>,
 <code>NanoChatGptContractConfig</code>, <code>ModernBertContractConfig</code>) is a <i>policy</i>: the fields its
 upstream config has, with its defaults. Lowering turns it into a stack in one of two shapes:</p>
 <ul>

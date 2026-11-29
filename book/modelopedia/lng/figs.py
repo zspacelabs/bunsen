@@ -84,7 +84,7 @@ def residual_stream():
 def lowering():
     W, H = 960, 230
     o = ""
-    o += box(20, 70, 200, 84, "family policy", "reg", "GemmaConfig · Qwen3Config · …")
+    o += box(20, 70, 200, 84, "family policy", "reg", "GemmaContractConfig · …")
     o += text(120, 172, "the paper's vocabulary:", "xs") + text(120, 186, "post_norms, layer_kinds, softcaps", "xs")
     o += arrow([(220, 112), (262, 112)], hi=True)
     o += text(241, 98, "lower", "xs")
