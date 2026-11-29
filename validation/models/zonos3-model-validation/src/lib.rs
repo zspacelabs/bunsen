@@ -77,18 +77,8 @@ use fixtures::{
 /// bunsen's row for ZONOS3-Mini.
 pub const MODEL: &str = "zonos3-mini";
 
-/// The weights cache the tests load the checkpoint through: bunsen's own,
-/// offline when `BUNSEN_VALIDATE_OFFLINE` is set, for a run on a warm cache.
 #[cfg(feature = "checkpoints")]
-pub fn weights_cache() -> bunsen::data::resources::ResourceCache {
-    use bunsen::data::resources::{
-        ResourceCache,
-        ResourceCacheOptions,
-    };
-    let offline = std::env::var_os("BUNSEN_VALIDATE_OFFLINE").is_some();
-    ResourceCache::new(ResourceCacheOptions::default().with_offline(offline))
-        .expect("open the resource cache")
-}
+pub use validation_support::weights_cache;
 
 /// ZONOS3-Mini, in f32 at least: what the f32 checks hold to the reference's
 /// f32.

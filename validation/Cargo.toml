@@ -22,6 +22,8 @@ members = [
     "tools/timing",
     # `cargo catalog`: builds bunsen's built-in catalog.
     "catalog_builder",
+    # What the validation crates share (the weights cache).
+    "support",
 ]
 
 [workspace.package]

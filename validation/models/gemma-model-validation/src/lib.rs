@@ -308,17 +308,7 @@ pub fn chat_replies_reference() -> BTreeMap<String, Vec<SessionRecord>> {
     read("chat_replies.json")
 }
 
-/// The weights cache the tests load the checkpoints through: bunsen's own,
-/// offline when `BUNSEN_VALIDATE_OFFLINE` is set, for a run on a warm cache.
-pub fn weights_cache() -> bunsen::data::resources::ResourceCache {
-    use bunsen::data::resources::{
-        ResourceCache,
-        ResourceCacheOptions,
-    };
-    let offline = std::env::var_os("BUNSEN_VALIDATE_OFFLINE").is_some();
-    ResourceCache::new(ResourceCacheOptions::default().with_offline(offline))
-        .expect("open the resource cache")
-}
+pub use validation_support::weights_cache;
 
 /// A Gemma pretrained by name, in f32 at least: what the f32 suites hold to
 /// `transformers` in f32.

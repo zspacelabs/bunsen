@@ -62,16 +62,5 @@ mod cross_test;
 #[cfg(all(test, feature = "checkpoints"))]
 mod upstream;
 
-/// The weights cache the checks fetch upstream's safetensors through:
-/// bunsen's own (`BUNSEN_CACHE_DIR`, or the user's cache directory); offline
-/// when `BUNSEN_VALIDATE_OFFLINE` is set.
 #[cfg(feature = "checkpoints")]
-pub fn weights_cache() -> bunsen::data::resources::ResourceCache {
-    use bunsen::data::resources::{
-        ResourceCache,
-        ResourceCacheOptions,
-    };
-    let offline = std::env::var_os("BUNSEN_VALIDATE_OFFLINE").is_some();
-    ResourceCache::new(ResourceCacheOptions::default().with_offline(offline))
-        .expect("open the resource cache")
-}
+pub use validation_support::weights_cache;

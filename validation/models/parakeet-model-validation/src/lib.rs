@@ -216,20 +216,7 @@ pub fn synthetic_waveform(
     Tensor::from_data(TensorData::new(data, [1, n_samples]), device)
 }
 
-/// The weights cache the tests load the checkpoints through: bunsen's own
-/// (`BUNSEN_CACHE_DIR`, or the user's cache directory), which fetches a
-/// pinned file the first time it is asked for; offline when
-/// `BUNSEN_VALIDATE_OFFLINE` is set. Routing the checkpoints through the
-/// library's own factory is also what this crate is validating.
-pub fn weights_cache() -> bunsen::data::resources::ResourceCache {
-    use bunsen::data::resources::{
-        ResourceCache,
-        ResourceCacheOptions,
-    };
-    let offline = std::env::var_os("BUNSEN_VALIDATE_OFFLINE").is_some();
-    ResourceCache::new(ResourceCacheOptions::default().with_offline(offline))
-        .expect("open the resource cache")
-}
+pub use validation_support::weights_cache;
 
 /// A Parakeet pretrained by name, through bunsen's factory and
 /// [`weights_cache`].

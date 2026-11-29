@@ -244,19 +244,7 @@ pub fn row_file(
     loaded.expect(key).expect("the fetched file").to_path_buf()
 }
 
-/// The weights cache the tests load the checkpoints through: bunsen's own
-/// (`BUNSEN_CACHE_DIR`, or the user's cache directory), which fetches a
-/// pinned file the first time it is asked for; offline when
-/// `BUNSEN_VALIDATE_OFFLINE` is set.
-pub fn weights_cache() -> bunsen::data::resources::ResourceCache {
-    use bunsen::data::resources::{
-        ResourceCache,
-        ResourceCacheOptions,
-    };
-    let offline = std::env::var_os("BUNSEN_VALIDATE_OFFLINE").is_some();
-    ResourceCache::new(ResourceCacheOptions::default().with_offline(offline))
-        .expect("open the resource cache")
-}
+pub use validation_support::weights_cache;
 
 /// A nanochat pretrained by name, through bunsen's factory and
 /// [`weights_cache`], in f32 at least: what the f32 suites hold to upstream

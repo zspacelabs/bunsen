@@ -289,16 +289,7 @@ pub fn read_inputs(path: &Path) -> (Vec<f32>, [usize; 4], String) {
     (values, shape, sha)
 }
 
-/// The weights cache, offline under `BUNSEN_VALIDATE_OFFLINE`.
-pub fn weights_cache() -> bunsen::data::resources::ResourceCache {
-    use bunsen::data::resources::{
-        ResourceCache,
-        ResourceCacheOptions,
-    };
-    let offline = std::env::var_os("BUNSEN_VALIDATE_OFFLINE").is_some();
-    ResourceCache::new(ResourceCacheOptions::default().with_offline(offline))
-        .expect("open the resource cache")
-}
+pub use validation_support::weights_cache;
 
 /// The validation shard's path, fetched into the cache's data directory with
 /// the user's Hub token.

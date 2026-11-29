@@ -65,18 +65,8 @@ use fixtures::{
 /// bunsen's row for Qwen3-TTS-12Hz-0.6B-CustomVoice.
 pub const MODEL: &str = "qwen3-tts-12hz-0.6b-customvoice";
 
-/// The weights cache the tests load the checkpoint through: bunsen's own,
-/// offline when `BUNSEN_VALIDATE_OFFLINE` is set, for a run on a warm cache.
 #[cfg(feature = "checkpoints")]
-pub fn weights_cache() -> bunsen::data::resources::ResourceCache {
-    use bunsen::data::resources::{
-        ResourceCache,
-        ResourceCacheOptions,
-    };
-    let offline = std::env::var_os("BUNSEN_VALIDATE_OFFLINE").is_some();
-    ResourceCache::new(ResourceCacheOptions::default().with_offline(offline))
-        .expect("open the resource cache")
-}
+pub use validation_support::weights_cache;
 
 /// The model, in f32 at least: what the f32 checks hold to the reference's
 /// f32.

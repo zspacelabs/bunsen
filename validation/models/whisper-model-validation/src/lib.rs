@@ -80,21 +80,7 @@ pub mod reference {
 /// Whisper's fixed analysis window: 30 s at 16 kHz, 3000 mel frames.
 pub const N_FRAMES: usize = 3000;
 
-/// The weights cache the tests load the checkpoint and its vocabulary
-/// through: bunsen's own (`BUNSEN_CACHE_DIR`, or the user's cache
-/// directory), which fetches a pinned file the first time it is asked for;
-/// offline when `BUNSEN_VALIDATE_OFFLINE` is set. Routing the assets through
-/// the library's own cache is also what this crate is validating. The
-/// bundle's own cache, the build-time layout, is the `bundled` checks'.
-pub fn weights_cache() -> bunsen::data::resources::ResourceCache {
-    use bunsen::data::resources::{
-        ResourceCache,
-        ResourceCacheOptions,
-    };
-    let offline = std::env::var_os("BUNSEN_VALIDATE_OFFLINE").is_some();
-    ResourceCache::new(ResourceCacheOptions::default().with_offline(offline))
-        .expect("open the resource cache")
-}
+pub use validation_support::weights_cache;
 
 /// bunsen's Whisper `openai/base`, at the precision it ships in (fp16), with
 /// its token layout and vocabulary, shared.
