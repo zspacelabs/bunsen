@@ -163,6 +163,7 @@ impl ConstructInit for SileroConstructConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::errors::testing::ErrorMatcher;
 
     /// The hook names its kit, and follows the map's checkpoint.
     #[test]
@@ -232,7 +233,7 @@ mod tests {
         assert_eq!(patched.config.vad.threshold, 0.6);
         assert_eq!(patched.config.vad.min_silence_ms, 100);
 
-        crate::errors::testing::ErrorMatcher::policy()
+        ErrorMatcher::policy()
             .message_contains("vad-policy")
             .assert_err(&factory.resolve_presets(
                 "silero/vad-16k[silero,faster-whisper]",

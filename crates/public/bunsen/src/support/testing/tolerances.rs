@@ -193,7 +193,10 @@ mod tests {
     use alloc::format;
 
     use super::*;
-    use crate::support::testing::cpu_device;
+    use crate::support::testing::{
+        cpu_device,
+        performance_device,
+    };
 
     #[test]
     fn test_backend_of_a_name() {
@@ -214,10 +217,7 @@ mod tests {
     #[test]
     fn test_performance_device_backend() {
         if std::env::var_os("BURN_DEVICE").is_none() {
-            assert_eq!(
-                TestBackend::of(&crate::support::testing::performance_device()),
-                TestBackend::Wgpu
-            );
+            assert_eq!(TestBackend::of(&performance_device()), TestBackend::Wgpu);
         }
     }
 

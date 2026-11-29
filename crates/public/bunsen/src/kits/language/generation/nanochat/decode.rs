@@ -192,7 +192,10 @@ impl CachedLm for NanoChatGpt {
 
 #[cfg(test)]
 mod tests {
-    use burn::tensor::Device;
+    use burn::tensor::{
+        Device,
+        Tolerance,
+    };
     use serial_test::serial;
 
     use super::*;
@@ -313,10 +316,9 @@ mod tests {
 
         let mut fresh = model.decode_state(1, 12, KVCacheStorage::Auto, &device);
         let expected = model.prefill(ids(&next, 1, &device), &mut fresh);
-        rewound.into_data().assert_approx_eq::<f32>(
-            &expected.into_data(),
-            burn::tensor::Tolerance::rel_abs(1e-3, 1e-4),
-        );
+        rewound
+            .into_data()
+            .assert_approx_eq::<f32>(&expected.into_data(), Tolerance::rel_abs(1e-3, 1e-4));
     }
 
     /// A rewound decode, given the token before its new end, runs on as
@@ -334,9 +336,8 @@ mod tests {
 
         let mut fresh = model.decode_state(1, 12, KVCacheStorage::Auto, &device);
         let expected = model.prefill(ids(&[3, 1, 4, 2, 6], 1, &device), &mut fresh);
-        rewound.into_data().assert_approx_eq::<f32>(
-            &expected.into_data(),
-            burn::tensor::Tolerance::rel_abs(1e-3, 1e-4),
-        );
+        rewound
+            .into_data()
+            .assert_approx_eq::<f32>(&expected.into_data(), Tolerance::rel_abs(1e-3, 1e-4));
     }
 }

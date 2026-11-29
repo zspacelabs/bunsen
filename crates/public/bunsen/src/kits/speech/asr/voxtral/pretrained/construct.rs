@@ -141,6 +141,7 @@ impl ConstructInit for VoxtralConstructConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::errors::testing::ErrorMatcher;
 
     #[test]
     fn test_the_hook_takes_safetensors_and_tekken() {
@@ -177,7 +178,7 @@ mod tests {
                 .delay_ms,
             Some(960)
         );
-        crate::errors::testing::ErrorMatcher::lookup()
+        ErrorMatcher::lookup()
             .message_contains("no preset")
             .assert_err(&policy(&format!("{row}[fast]")));
     }

@@ -257,6 +257,7 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
+    use crate::errors::BunsenErrorKind;
 
     #[test]
     #[serial]
@@ -301,7 +302,7 @@ mod tests {
             serde_json::json!({"type": "Lowercase"}),
         ));
         let error = config.init().unwrap_err();
-        assert_eq!(error.kind(), crate::errors::BunsenErrorKind::Unsupported);
+        assert_eq!(error.kind(), BunsenErrorKind::Unsupported);
     }
 
     #[test]
@@ -332,10 +333,10 @@ mod tests {
             ))
         );
         let error = TextNormalizationConfig::parse_spec("zyfra").unwrap_err();
-        assert_eq!(error.kind(), crate::errors::BunsenErrorKind::Lookup);
+        assert_eq!(error.kind(), BunsenErrorKind::Lookup);
         assert!(error.to_string().contains("zyfra"), "{error}");
         let error = TextNormalizationConfig::parse_spec("tokenizers:{nope").unwrap_err();
-        assert_eq!(error.kind(), crate::errors::BunsenErrorKind::Illegal);
+        assert_eq!(error.kind(), BunsenErrorKind::Illegal);
     }
 
     #[test]
@@ -354,7 +355,7 @@ mod tests {
         let error =
             TextNormalizationConfig::parse_spec(dir.path().join("missing.json").to_str().unwrap())
                 .unwrap_err();
-        assert_eq!(error.kind(), crate::errors::BunsenErrorKind::Lookup);
+        assert_eq!(error.kind(), BunsenErrorKind::Lookup);
     }
 
     #[test]

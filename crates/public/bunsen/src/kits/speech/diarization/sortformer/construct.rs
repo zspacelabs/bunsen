@@ -349,7 +349,7 @@ mod tests {
                 .to_string()
                 .starts_with("Nemotron-3-Diarization: ")
         );
-        crate::errors::testing::ErrorMatcher::policy()
+        ErrorMatcher::policy()
             .message_contains("select a `latency` preset")
             .assert_err(&construct.streaming());
         assert_eq!(construct.turns(), &TurnFilterConfig::none());

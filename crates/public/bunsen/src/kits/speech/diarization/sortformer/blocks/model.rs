@@ -716,7 +716,10 @@ impl CanonicalKeys for Sortformer {
 
 #[cfg(test)]
 mod tests {
-    use burn::tensor::Distribution;
+    use burn::tensor::{
+        Distribution,
+        Tolerance,
+    };
     use serial_test::serial;
 
     use super::*;
@@ -807,7 +810,7 @@ mod tests {
         whole
             .encoder_rate
             .into_data()
-            .assert_approx_eq::<f32>(&mean.into_data(), burn::tensor::Tolerance::absolute(1e-6));
+            .assert_approx_eq::<f32>(&mean.into_data(), Tolerance::absolute(1e-6));
 
         let embs = seeded_tensor::<3>(5, [1, 6, 16], Distribution::Default, &device);
         let padded = model.forward_pre_encoded(embs, Some(&[4]));

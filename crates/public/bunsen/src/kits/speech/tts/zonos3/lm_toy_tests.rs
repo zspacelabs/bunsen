@@ -9,7 +9,10 @@
 //! [`load_zonos3_lm_tensors`], so the reader and the loader are under test
 //! too.
 
-use burn::prelude::*;
+use burn::{
+    prelude::*,
+    tensor::Tolerance,
+};
 use serial_test::serial;
 
 use crate::{
@@ -45,12 +48,7 @@ fn close<const D: usize>(
     expected: Tensor<D>,
 ) {
     let (rel, abs) = TOLERANCE;
-    assert_io_close_within(
-        what,
-        actual,
-        expected,
-        burn::tensor::Tolerance::rel_abs(rel, abs),
-    );
+    assert_io_close_within(what, actual, expected, Tolerance::rel_abs(rel, abs));
 }
 
 struct Toy {

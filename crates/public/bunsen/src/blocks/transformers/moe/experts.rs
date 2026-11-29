@@ -159,6 +159,7 @@ mod tests {
         assert_meta,
         assert_tensors_close,
         cpu_device,
+        seeded_tensor,
     };
 
     /// The config's geometry is the module's; its forward is the seam's on
@@ -174,12 +175,7 @@ mod tests {
         assert_meta!([config, stack] => { n_experts: 4, width: 6, hidden: 10 });
         assert_eq!(stack.strategy, ExpertDispatchStrategy::Auto);
 
-        let x = crate::support::testing::seeded_tensor::<2>(
-            1,
-            [3, 6],
-            burn::tensor::Distribution::Default,
-            &device,
-        );
+        let x = seeded_tensor::<2>(1, [3, 6], burn::tensor::Distribution::Default, &device);
         let ids = Tensor::<2, Int>::from_data([[0, 3], [1, 2], [3, 1]], &device);
         let weights = Tensor::<2>::from_data([[0.6f32, 0.4], [0.5, 0.5], [0.9, 0.1]], &device);
         assert_tensors_close(

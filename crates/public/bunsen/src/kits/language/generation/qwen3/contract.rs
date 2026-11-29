@@ -223,6 +223,7 @@ mod tests {
     use burn::{
         Tensor,
         prelude::Int,
+        tensor::Tolerance,
     };
     use serial_test::serial;
 
@@ -251,6 +252,7 @@ mod tests {
         },
         support::testing::{
             assert_meta,
+            assert_tensors_close,
             cpu_device,
             expect_variant,
         },
@@ -324,10 +326,9 @@ mod tests {
             model.forward_hidden(embeds.clone().slice_dim(1, 0..3), &r_emb, Some(&mut cache));
         let tail = model.forward_hidden(embeds.slice_dim(1, 3..5), &r_emb, Some(&mut cache));
         let stepped = Tensor::cat(vec![head, tail], 1);
-        stepped.to_data_as::<f32>().assert_approx_eq::<f32>(
-            &whole.to_data_as::<f32>(),
-            burn::tensor::Tolerance::rel_abs(1e-4, 1e-5),
-        );
+        stepped
+            .to_data_as::<f32>()
+            .assert_approx_eq::<f32>(&whole.to_data_as::<f32>(), Tolerance::rel_abs(1e-4, 1e-5));
     }
 
     /// An untied head is a linear map of its own, which the logits are:
@@ -346,11 +347,7 @@ mod tests {
         let tokens = Tensor::<2, Int>::from_data([[1, 5, 7]], &device);
         let hidden = model.forward_hidden(model.embed(tokens), &model.rotary(3, &device), None);
         let logits = model.logits(hidden.clone());
-        crate::support::testing::assert_tensors_close(
-            &logits,
-            &head.forward(hidden.clone()),
-            burn::tensor::Tolerance::default(),
-        );
+        assert_tensors_close(&logits, &head.forward(hidden.clone()), Tolerance::default());
         let tied = unembed(model.embedding.weight.val(), hidden);
         assert!(
             !logits.all_close(tied, None, None),

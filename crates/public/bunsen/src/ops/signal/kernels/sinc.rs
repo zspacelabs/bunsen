@@ -598,7 +598,7 @@ mod tests {
                     assert_tensors_close(
                         &Tensor::cat(parts, 1),
                         &whole,
-                        burn::tensor::Tolerance::rel_abs(1e-5, 1e-6),
+                        Tolerance::rel_abs(1e-5, 1e-6),
                     );
                 }
             }

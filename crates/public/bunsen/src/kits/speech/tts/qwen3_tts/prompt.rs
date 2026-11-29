@@ -524,103 +524,103 @@ mod tests {
         );
         assert_eq!(rows.rows[6], (Some(10), Some(2148)));
     }
-}
 
-/// The toy prompts against `qwen_tts`' own: every mode's prefill rows and
-/// trailing text, as `generate` builds them
-/// (`tools/gen_qwen3_tts_toy_fixtures.py`), from the same ids, speaker and
-/// language.
-#[cfg(all(test, feature = "store"))]
-mod toy_tests {
+    /// The toy prompts against `qwen_tts`' own: every mode's prefill rows and
+    /// trailing text, as `generate` builds them
+    /// (`tools/gen_qwen3_tts_toy_fixtures.py`), from the same ids, speaker and
+    /// language.
+    #[cfg(all(test, feature = "store"))]
+    mod toy {
 
-    use serial_test::serial;
+        use serial_test::serial;
 
-    use super::*;
-    use crate::{
-        kits::speech::tts::qwen3_tts::testing::Qwen3TtsToy,
-        support::testing::{
-            ToyFixture,
-            guarded_performance_device,
-            testdata,
-        },
-    };
+        use super::*;
+        use crate::{
+            kits::speech::tts::qwen3_tts::testing::Qwen3TtsToy,
+            support::testing::{
+                ToyFixture,
+                guarded_performance_device,
+                testdata,
+            },
+        };
 
-    /// The fixture's modes: speaker, language key, whether instructed, and
-    /// placement (`MODES` in the generator).
-    const MODES: [(&str, Option<&str>, &str, Qwen3TtsTextPlacement); 6] = [
-        (
-            "english",
-            Some("ryan"),
-            "english",
-            Qwen3TtsTextPlacement::Interleaved,
-        ),
-        (
-            "english_upfront",
-            Some("ryan"),
-            "english",
-            Qwen3TtsTextPlacement::Upfront,
-        ),
-        (
-            "auto",
-            Some("ryan"),
-            "auto",
-            Qwen3TtsTextPlacement::Interleaved,
-        ),
-        (
-            "dialect",
-            Some("eric"),
-            "auto",
-            Qwen3TtsTextPlacement::Interleaved,
-        ),
-        (
-            "instructed",
-            Some("ryan"),
-            "chinese",
-            Qwen3TtsTextPlacement::Upfront,
-        ),
-        ("described", None, "english", Qwen3TtsTextPlacement::Upfront),
-    ];
+        /// The fixture's modes: speaker, language key, whether instructed, and
+        /// placement (`MODES` in the generator).
+        const MODES: [(&str, Option<&str>, &str, Qwen3TtsTextPlacement); 6] = [
+            (
+                "english",
+                Some("ryan"),
+                "english",
+                Qwen3TtsTextPlacement::Interleaved,
+            ),
+            (
+                "english_upfront",
+                Some("ryan"),
+                "english",
+                Qwen3TtsTextPlacement::Upfront,
+            ),
+            (
+                "auto",
+                Some("ryan"),
+                "auto",
+                Qwen3TtsTextPlacement::Interleaved,
+            ),
+            (
+                "dialect",
+                Some("eric"),
+                "auto",
+                Qwen3TtsTextPlacement::Interleaved,
+            ),
+            (
+                "instructed",
+                Some("ryan"),
+                "chinese",
+                Qwen3TtsTextPlacement::Upfront,
+            ),
+            ("described", None, "english", Qwen3TtsTextPlacement::Upfront),
+        ];
 
-    fn ids(
-        fixture: &ToyFixture,
-        key: &str,
-    ) -> Vec<u32> {
-        fixture
-            .io::<2>(key)
-            .into_data()
-            .iter::<f32>()
-            .map(|v| v as u32)
-            .collect()
-    }
+        fn ids(
+            fixture: &ToyFixture,
+            key: &str,
+        ) -> Vec<u32> {
+            fixture
+                .io::<2>(key)
+                .into_data()
+                .iter::<f32>()
+                .map(|v| v as u32)
+                .collect()
+        }
 
-    #[test]
-    #[serial]
-    fn test_toy_prompts() {
-        let (device, _memory) = guarded_performance_device();
-        let toy = Qwen3TtsToy::load(testdata!("qwen3_tts"), &device);
-        let config = toy
-            .prompt_mirror()
-            .prompt_config()
-            .expect("the toy's prompt config");
-        let talker = toy.talker();
-        let fixture = toy.fixture;
+        #[test]
+        #[serial]
+        fn test_toy_prompts() {
+            let (device, _memory) = guarded_performance_device();
+            let toy = Qwen3TtsToy::load(testdata!("qwen3_tts"), &device);
+            let config = toy
+                .prompt_mirror()
+                .prompt_config()
+                .expect("the toy's prompt config");
+            let talker = toy.talker();
+            let fixture = toy.fixture;
 
-        for (mode, speaker, language, placement) in MODES {
-            let instruct_key = format!("{mode}.instruct_ids");
-            let request = Qwen3TtsPromptRequest {
-                input_ids: ids(&fixture, &format!("{mode}.input_ids")),
-                instruct_ids: fixture
-                    .has(&instruct_key)
-                    .then(|| ids(&fixture, &instruct_key)),
-                speaker: speaker.map(|s| config.speaker(s).expect("a toy speaker")),
-                language: config.language(language, speaker).expect("a toy language"),
-                placement,
-            };
-            let prompt = Qwen3TtsPromptRows::build(&config, &request)
-                .expect("the rows")
-                .embed(&talker, &device);
-            fixture.assert_io(mode, &format!("{mode}.prompt_embeds"), prompt.embeds);
-            fixture.assert_io(mode, &format!("{mode}.trailing_text"), prompt.trailing);
+            for (mode, speaker, language, placement) in MODES {
+                let instruct_key = format!("{mode}.instruct_ids");
+                let request = Qwen3TtsPromptRequest {
+                    input_ids: ids(&fixture, &format!("{mode}.input_ids")),
+                    instruct_ids: fixture
+                        .has(&instruct_key)
+                        .then(|| ids(&fixture, &instruct_key)),
+                    speaker: speaker.map(|s| config.speaker(s).expect("a toy speaker")),
+                    language: config.language(language, speaker).expect("a toy language"),
+                    placement,
+                };
+                let prompt = Qwen3TtsPromptRows::build(&config, &request)
+                    .expect("the rows")
+                    .embed(&talker, &device);
+                fixture.assert_io(mode, &format!("{mode}.prompt_embeds"), prompt.embeds);
+                fixture.assert_io(mode, &format!("{mode}.trailing_text"), prompt.trailing);
+            }
         }
     }
 }

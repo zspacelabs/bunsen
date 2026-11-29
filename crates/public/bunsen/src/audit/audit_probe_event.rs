@@ -287,7 +287,7 @@ impl<'a> AuditProbeEventView for AuditProbeEventStub<'a> {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use core::panic::Location;
 
     use super::*;

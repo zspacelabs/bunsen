@@ -340,7 +340,10 @@ impl ResultDType for BunsenNormalization {
 mod tests {
     use burn::{
         nn::norm::NormalizationConfig,
-        tensor::DType,
+        tensor::{
+            DType,
+            Tolerance,
+        },
     };
     use serial_test::serial;
 
@@ -375,7 +378,7 @@ mod tests {
         let ours = BunsenNormalization::Rms(norm.clone()).forward(input(&device));
         let burns = norm.forward(input(&device));
         ours.into_data()
-            .assert_approx_eq::<f32>(&burns.into_data(), burn::tensor::Tolerance::absolute(1e-6));
+            .assert_approx_eq::<f32>(&burns.into_data(), Tolerance::absolute(1e-6));
     }
 
     /// A bf16 input is normalized in f32 and narrowed once: within bf16's
@@ -387,7 +390,7 @@ mod tests {
         let norm = BunsenNormalizationConfig::from(RmsNormConfig::new(4)).init(&device);
         let reference = norm.forward(input(&device));
         let half = norm.forward(input(&device).cast(DType::BF16));
-        TensorMatcher::close_to(&reference, burn::tensor::Tolerance::absolute(2e-2))
+        TensorMatcher::close_to(&reference, Tolerance::absolute(2e-2))
             .dtype(DType::BF16)
             .assert(&half);
     }
@@ -451,10 +454,10 @@ mod tests {
         let x = input(&device);
         ours.forward(x.clone()).into_data().assert_approx_eq::<f32>(
             &burns.forward(x.clone()).into_data(),
-            burn::tensor::Tolerance::absolute(1e-6),
+            Tolerance::absolute(1e-6),
         );
         let half = ours.forward(x.clone().cast(DType::BF16));
-        TensorMatcher::close_to(&burns.forward(x), burn::tensor::Tolerance::absolute(2e-2))
+        TensorMatcher::close_to(&burns.forward(x), Tolerance::absolute(2e-2))
             .dtype(DType::BF16)
             .assert(&half);
     }
@@ -506,10 +509,9 @@ mod tests {
         assert_eq!(ours.param_dtype(), Some(FloatDType::F32));
         let burns = GroupNormConfig::new(2, 4).init(&device);
         let x: Tensor<3> = input(&device).reshape([1, 4, 2]);
-        ours.forward(x.clone()).into_data().assert_approx_eq::<f32>(
-            &burns.forward(x).into_data(),
-            burn::tensor::Tolerance::absolute(1e-6),
-        );
+        ours.forward(x.clone())
+            .into_data()
+            .assert_approx_eq::<f32>(&burns.forward(x).into_data(), Tolerance::absolute(1e-6));
 
         let odd: BunsenResult<BunsenNormalization> = BunsenNormalizationConfig::from(config)
             .with_num_features(5)

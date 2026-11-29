@@ -87,7 +87,10 @@ mod tests {
                 TOKENIZER_CONFIG,
             },
         },
-        support::testing::testdata,
+        support::testing::{
+            config_eq,
+            testdata,
+        },
     };
 
     /// Every file of every row is pinned to one URL, and each row's
@@ -140,7 +143,7 @@ mod tests {
             assert!(
                 Qwen3ContractConfig::PREFABS
                     .iter()
-                    .any(|(_, prefab)| crate::support::testing::config_eq(&prefab(), &config)),
+                    .any(|(_, prefab)| config_eq(&prefab(), &config)),
                 "{name}: its config.json is no prefab's geometry"
             );
         }

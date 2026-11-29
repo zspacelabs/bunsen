@@ -310,7 +310,10 @@ mod tests {
     use crate::errors::{
         BunsenErrorKind,
         LookupError,
-        testing::ErrorMatcher,
+        testing::{
+            ErrorMatcher,
+            value,
+        },
     };
 
     /// A short synthetic tone, in both formats: `bunsen-test-audio`'s
@@ -418,7 +421,7 @@ mod tests {
     fn test_non_audio_file_names_the_file() {
         let wav = load_audio_mono_sr(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"), 16000);
         ErrorMatcher::new()
-            .with_kind_matching(crate::errors::testing::value::one_of([
+            .with_kind_matching(value::one_of([
                 BunsenErrorKind::InvalidResource,
                 BunsenErrorKind::Unsupported,
             ]))

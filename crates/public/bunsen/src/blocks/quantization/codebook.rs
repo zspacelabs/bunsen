@@ -137,7 +137,10 @@ impl EuclideanCodebook {
 
 #[cfg(test)]
 mod tests {
-    use burn::tensor::TensorData;
+    use burn::tensor::{
+        TensorData,
+        Tolerance,
+    };
     use serial_test::serial;
 
     use super::*;
@@ -173,7 +176,7 @@ mod tests {
                 [[0.2, 2.0, 1.0], [0.4, 4.0, -2.0]],
                 [[1.0, 1.0, 2.0], [-2.0, -2.0, 4.0]],
             ]),
-            burn::tensor::Tolerance::rel_abs(1e-6, 1e-6),
+            Tolerance::rel_abs(1e-6, 1e-6),
         );
     }
 }

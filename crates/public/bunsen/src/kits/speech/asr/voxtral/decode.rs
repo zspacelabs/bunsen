@@ -246,7 +246,10 @@ mod tests {
                 VoxtralTextConfig,
             },
         },
-        support::testing::cpu_device,
+        support::testing::{
+            cpu_device,
+            seeded_tensor,
+        },
     };
 
     /// The cached greedy decode chooses, at every position, the argmax an
@@ -271,12 +274,8 @@ mod tests {
             .with_left_pad_positions(2)
             .with_delay_ms(160)
             .init();
-        let audio = crate::support::testing::seeded_tensor::<3>(
-            1,
-            [1, 12, 12],
-            burn::tensor::Distribution::Default,
-            &device,
-        );
+        let audio =
+            seeded_tensor::<3>(1, [1, 12, 12], burn::tensor::Distribution::Default, &device);
         let ids = VoxtralGreedyDecoder::default().decode(&model, &layout, audio.clone());
         let prompt = layout.prompt();
         assert_eq!(&ids[..prompt.len()], &prompt[..]);

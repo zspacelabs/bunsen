@@ -198,7 +198,10 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::cpu_device;
+    use crate::{
+        errors::testing::ErrorMatcher,
+        support::testing::cpu_device,
+    };
 
     /// Codebooks of 4 codes, the end of audio 4, the pad 5.
     fn sampler(config: &Zonos3SamplerConfig) -> Zonos3Sampler {
@@ -237,11 +240,11 @@ mod tests {
     fn test_try_init_refusals() {
         let config = Zonos3SamplerConfig::new();
         for eoa in [3, 6] {
-            crate::errors::testing::ErrorMatcher::illegal()
+            ErrorMatcher::illegal()
                 .constraint("Zonos3SamplerConfig::try_init", "eoa_id")
                 .assert_err(&config.try_init(4, eoa, 6).map(|_| ()));
         }
-        crate::errors::testing::ErrorMatcher::illegal()
+        ErrorMatcher::illegal()
             .constraint("Zonos3SamplerConfig", "repetition_penalty")
             .assert_err(
                 &config

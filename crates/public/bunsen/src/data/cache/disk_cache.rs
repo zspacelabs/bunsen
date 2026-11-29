@@ -668,360 +668,361 @@ mod tests {
         assert!(Arc::ptr_eq(&cache.transfer_observers()[0], &a));
         assert!(Arc::ptr_eq(&cache.transfer_observers()[1], &b));
     }
-}
 
-#[cfg(all(test, feature = "fetch"))]
-mod fetch_tests {
-    use std::fs;
+    #[cfg(feature = "fetch")]
+    mod fetch {
+        use std::fs;
 
-    use super::*;
-    use crate::{
-        data::cache::{
-            partial_path,
-            testing::{
-                ABC_SHA256,
-                CacheProgressEvent,
-                RecordingObserver,
-                refused_url,
-                serve_flaky,
-                serve_once,
-                serve_status,
+        use super::*;
+        use crate::{
+            data::cache::{
+                partial_path,
+                testing::{
+                    ABC_SHA256,
+                    CacheProgressEvent,
+                    RecordingObserver,
+                    refused_url,
+                    serve_flaky,
+                    serve_once,
+                    serve_status,
+                },
             },
-        },
-        errors::testing::{
-            ErrorMatcher,
-            predicate,
-        },
-    };
+            errors::testing::{
+                ErrorMatcher,
+                predicate,
+            },
+        };
 
-    /// A download opens one transfer on every observer: the URL and the
-    /// cache path in `begin`, the byte count as it lands, `Complete` at the
-    /// end.
-    #[test]
-    fn test_load_cached_path_reports_the_transfer() {
-        let dir = tempfile::tempdir().unwrap();
-        let observer = Arc::new(RecordingObserver::default());
-        let cache = BunsenDiskCache::new(
-            BunsenDiskCacheOptions::default()
-                .with_cache_dir(Some(dir.path().join("cache")))
-                .without_transfer_observers()
-                .with_transfer_observer(observer.clone()),
-        )
-        .unwrap();
-
-        let body: &'static [u8] = b"hello, observers";
-        let url = serve_once("hello.txt", body);
-        let path = cache
-            .load_cached_path(&["t"], &[url.as_str()], true, None)
-            .unwrap();
-        assert_eq!(fs::read(&path).unwrap(), body);
-
-        let events = observer.events();
-        assert_eq!(
-            events.first(),
-            Some(&CacheProgressEvent::Begin {
-                source: url.clone(),
-                dest: path.clone(),
-                total: Some(body.len() as u64),
-            })
-        );
-        assert_eq!(events.last(), Some(&CacheProgressEvent::Finish(Ok(()))));
-        let last_position = events.iter().rev().find_map(|e| match e {
-            CacheProgressEvent::Position(n) => Some(*n),
-            _ => None,
-        });
-        assert_eq!(last_position, Some(body.len() as u64));
-    }
-
-    /// The cache's `fetch_verified` reports through the observers it
-    /// carries.
-    #[test]
-    fn test_fetch_verified_reports_through_the_cache_observers() {
-        let dir = tempfile::tempdir().unwrap();
-        let observer = Arc::new(RecordingObserver::default());
-        let cache = BunsenDiskCache::new(
-            BunsenDiskCacheOptions::default()
-                .with_cache_dir(Some(dir.path().join("cache")))
-                .without_transfer_observers()
-                .with_transfer_observer(observer.clone()),
-        )
-        .unwrap();
-
-        let url = serve_once("abc.bin", b"abc");
-        let dest = cache.cache_path(&["t"], "abc.bin");
-        cache.fetch_verified(&url, &dest, ABC_SHA256).unwrap();
-
-        assert_eq!(fs::read(&dest).unwrap(), b"abc");
-        let events = observer.events();
-        assert!(matches!(
-            events.first(),
-            Some(CacheProgressEvent::Begin { .. })
-        ));
-        assert_eq!(events.last(), Some(&CacheProgressEvent::Finish(Ok(()))));
-    }
-
-    /// `load_data_path` looks under the data directory, `load_cached_path`
-    /// under the cache directory, and neither sees the other's files.
-    #[test]
-    fn test_load_paths_root_at_their_own_dirs() {
-        let dir = tempfile::tempdir().unwrap();
-        let cache = BunsenDiskCache::new(
-            BunsenDiskCacheOptions::default()
-                .with_cache_dir(Some(dir.path().join("cache")))
-                .with_data_dir(Some(dir.path().join("data"))),
-        )
-        .unwrap();
-
-        // `download = false` throughout: the file is found, or it is not.
-        let context = ["prefix"];
-        let urls = ["https://example.invalid/mirror/file.txt"];
-
-        let data_file = cache.data_path(&context, "file.txt");
-        let cache_file = cache.cache_path(&context, "file.txt");
-        assert_ne!(data_file, cache_file);
-
-        // Nothing on disk: neither finds anything, and downloads are off.
-        let not_cached =
-            ErrorMatcher::policy().message_contains("not cached, and downloads are off");
-        not_cached.assert_err(&cache.load_data_path(&context, &urls, false, None));
-        not_cached.assert_err(&cache.load_cached_path(&context, &urls, false, None));
-
-        // A data file is found by `load_data_path` only.
-        fs::create_dir_all(data_file.parent().unwrap()).unwrap();
-        fs::write(&data_file, b"data").unwrap();
-        assert_eq!(
-            cache.load_data_path(&context, &urls, false, None).unwrap(),
-            data_file
-        );
-        not_cached.assert_err(&cache.load_cached_path(&context, &urls, false, None));
-
-        // A cache file is found by `load_cached_path` only.
-        fs::remove_file(&data_file).unwrap();
-        fs::create_dir_all(cache_file.parent().unwrap()).unwrap();
-        fs::write(&cache_file, b"cache").unwrap();
-        assert_eq!(
-            cache
-                .load_cached_path(&context, &urls, false, None)
-                .unwrap(),
-            cache_file
-        );
-        not_cached.assert_err(&cache.load_data_path(&context, &urls, false, None));
-    }
-
-    fn observing_cache(
-        dir: &Path,
-        observer: &Arc<RecordingObserver>,
-    ) -> BunsenDiskCache {
-        BunsenDiskCache::new(
-            BunsenDiskCacheOptions::default()
-                .with_cache_dir(Some(dir.join("cache")))
-                .without_transfer_observers()
-                .with_transfer_observer(observer.clone()),
-        )
-        .unwrap()
-    }
-
-    /// URLs are tried in order: one with nothing listening is passed over,
-    /// the next serves the file, and only that transfer is reported.
-    #[test]
-    fn test_load_cached_path_tries_urls_in_order() {
-        let dir = tempfile::tempdir().unwrap();
-        let observer = Arc::new(RecordingObserver::default());
-        let cache = observing_cache(dir.path(), &observer);
-
-        let dead = refused_url("abc.bin");
-        let live = serve_once("abc.bin", b"abc");
-        let path = cache
-            .load_cached_path(
-                &["t"],
-                &[dead.as_str(), live.as_str()],
-                true,
-                Some(ABC_SHA256),
+        /// A download opens one transfer on every observer: the URL and the
+        /// cache path in `begin`, the byte count as it lands, `Complete` at the
+        /// end.
+        #[test]
+        fn test_load_cached_path_reports_the_transfer() {
+            let dir = tempfile::tempdir().unwrap();
+            let observer = Arc::new(RecordingObserver::default());
+            let cache = BunsenDiskCache::new(
+                BunsenDiskCacheOptions::default()
+                    .with_cache_dir(Some(dir.path().join("cache")))
+                    .without_transfer_observers()
+                    .with_transfer_observer(observer.clone()),
             )
             .unwrap();
-        assert_eq!(fs::read(&path).unwrap(), b"abc");
 
-        let begins: Vec<_> = observer
-            .events()
-            .into_iter()
-            .filter(|e| matches!(e, CacheProgressEvent::Begin { .. }))
-            .collect();
-        assert_eq!(
-            begins,
-            vec![CacheProgressEvent::Begin {
-                source: live.clone(),
-                dest: path.clone(),
-                total: Some(3),
-            }]
-        );
-    }
+            let body: &'static [u8] = b"hello, observers";
+            let url = serve_once("hello.txt", body);
+            let path = cache
+                .load_cached_path(&["t"], &[url.as_str()], true, None)
+                .unwrap();
+            assert_eq!(fs::read(&path).unwrap(), body);
 
-    /// A pinned file whose bytes do not match is refused, leaves nothing on
-    /// disk, and comes back `InvalidResource` when it was the only URL.
-    #[test]
-    fn test_load_cached_path_refuses_a_bad_digest() {
-        let dir = tempfile::tempdir().unwrap();
-        let observer = Arc::new(RecordingObserver::default());
-        let cache = observing_cache(dir.path(), &observer);
+            let events = observer.events();
+            assert_eq!(
+                events.first(),
+                Some(&CacheProgressEvent::Begin {
+                    source: url.clone(),
+                    dest: path.clone(),
+                    total: Some(body.len() as u64),
+                })
+            );
+            assert_eq!(events.last(), Some(&CacheProgressEvent::Finish(Ok(()))));
+            let last_position = events.iter().rev().find_map(|e| match e {
+                CacheProgressEvent::Position(n) => Some(*n),
+                _ => None,
+            });
+            assert_eq!(last_position, Some(body.len() as u64));
+        }
 
-        let url = serve_once("abc.bin", b"abd");
-        let result = cache.load_cached_path(&["t"], &[url.as_str()], true, Some(ABC_SHA256));
+        /// The cache's `fetch_verified` reports through the observers it
+        /// carries.
+        #[test]
+        fn test_fetch_verified_reports_through_the_cache_observers() {
+            let dir = tempfile::tempdir().unwrap();
+            let observer = Arc::new(RecordingObserver::default());
+            let cache = BunsenDiskCache::new(
+                BunsenDiskCacheOptions::default()
+                    .with_cache_dir(Some(dir.path().join("cache")))
+                    .without_transfer_observers()
+                    .with_transfer_observer(observer.clone()),
+            )
+            .unwrap();
 
-        ErrorMatcher::invalid_resource()
-            .has_cause::<FetchFailure>()
-            .assert_err(&result);
-        let path = cache.cache_path(&["t"], "abc.bin");
-        assert!(!path.exists());
-        assert!(!partial_path(&path).exists());
-    }
+            let url = serve_once("abc.bin", b"abc");
+            let dest = cache.cache_path(&["t"], "abc.bin");
+            cache.fetch_verified(&url, &dest, ABC_SHA256).unwrap();
 
-    /// When every URL fails, the error holds each one's, labelled by its URL,
-    /// and takes its kind from theirs: two mirrors that are down are
-    /// `Unavailable`.
-    #[test]
-    fn test_load_cached_path_names_every_failed_url() {
-        let dir = tempfile::tempdir().unwrap();
-        let observer = Arc::new(RecordingObserver::default());
-        let cache = observing_cache(dir.path(), &observer);
+            assert_eq!(fs::read(&dest).unwrap(), b"abc");
+            let events = observer.events();
+            assert!(matches!(
+                events.first(),
+                Some(CacheProgressEvent::Begin { .. })
+            ));
+            assert_eq!(events.last(), Some(&CacheProgressEvent::Finish(Ok(()))));
+        }
 
-        let a = refused_url("abc.bin");
-        let b = refused_url("abc.bin");
-        let result = cache.load_cached_path(&["t"], &[a.as_str(), b.as_str()], true, None);
-        let down = || ErrorMatcher::unavailable().has_cause::<FetchFailure>();
-        ErrorMatcher::unavailable()
-            .message_contains("none of 2 mirrors could be fetched")
-            .details_contains(&format!("{a}: [Unavailable]"))
-            .details_contains(&format!("{b}: [Unavailable]"))
-            .member(0, down())
-            .member(1, down())
-            .assert_err(&result);
-        assert!(observer.events().is_empty());
-    }
+        /// `load_data_path` looks under the data directory, `load_cached_path`
+        /// under the cache directory, and neither sees the other's files.
+        #[test]
+        fn test_load_paths_root_at_their_own_dirs() {
+            let dir = tempfile::tempdir().unwrap();
+            let cache = BunsenDiskCache::new(
+                BunsenDiskCacheOptions::default()
+                    .with_cache_dir(Some(dir.path().join("cache")))
+                    .with_data_dir(Some(dir.path().join("data"))),
+            )
+            .unwrap();
 
-    /// A mirror without the file (`404`) and one with the wrong bytes are both
-    /// passed over for the next; the aggregate holds both, and is a `Lookup`
-    /// after its first member.
-    #[test]
-    fn test_fetch_from_urls_passes_over_missing_and_corrupt_mirrors() {
-        let dir = tempfile::tempdir().unwrap();
-        let observer = Arc::new(RecordingObserver::default());
-        let cache = observing_cache(dir.path(), &observer);
-        let dest = cache.cache_path(&["t"], "abc.bin");
+            // `download = false` throughout: the file is found, or it is not.
+            let context = ["prefix"];
+            let urls = ["https://example.invalid/mirror/file.txt"];
 
-        let missing = serve_status("abc.bin", 404);
-        let corrupt = serve_once("abc.bin", b"abd");
-        let live = serve_once("abc.bin", b"abc");
-        cache
-            .fetch_from_urls(
-                &[missing.as_str(), corrupt.as_str(), live.as_str()],
+            let data_file = cache.data_path(&context, "file.txt");
+            let cache_file = cache.cache_path(&context, "file.txt");
+            assert_ne!(data_file, cache_file);
+
+            // Nothing on disk: neither finds anything, and downloads are off.
+            let not_cached =
+                ErrorMatcher::policy().message_contains("not cached, and downloads are off");
+            not_cached.assert_err(&cache.load_data_path(&context, &urls, false, None));
+            not_cached.assert_err(&cache.load_cached_path(&context, &urls, false, None));
+
+            // A data file is found by `load_data_path` only.
+            fs::create_dir_all(data_file.parent().unwrap()).unwrap();
+            fs::write(&data_file, b"data").unwrap();
+            assert_eq!(
+                cache.load_data_path(&context, &urls, false, None).unwrap(),
+                data_file
+            );
+            not_cached.assert_err(&cache.load_cached_path(&context, &urls, false, None));
+
+            // A cache file is found by `load_cached_path` only.
+            fs::remove_file(&data_file).unwrap();
+            fs::create_dir_all(cache_file.parent().unwrap()).unwrap();
+            fs::write(&cache_file, b"cache").unwrap();
+            assert_eq!(
+                cache
+                    .load_cached_path(&context, &urls, false, None)
+                    .unwrap(),
+                cache_file
+            );
+            not_cached.assert_err(&cache.load_data_path(&context, &urls, false, None));
+        }
+
+        fn observing_cache(
+            dir: &Path,
+            observer: &Arc<RecordingObserver>,
+        ) -> BunsenDiskCache {
+            BunsenDiskCache::new(
+                BunsenDiskCacheOptions::default()
+                    .with_cache_dir(Some(dir.join("cache")))
+                    .without_transfer_observers()
+                    .with_transfer_observer(observer.clone()),
+            )
+            .unwrap()
+        }
+
+        /// URLs are tried in order: one with nothing listening is passed over,
+        /// the next serves the file, and only that transfer is reported.
+        #[test]
+        fn test_load_cached_path_tries_urls_in_order() {
+            let dir = tempfile::tempdir().unwrap();
+            let observer = Arc::new(RecordingObserver::default());
+            let cache = observing_cache(dir.path(), &observer);
+
+            let dead = refused_url("abc.bin");
+            let live = serve_once("abc.bin", b"abc");
+            let path = cache
+                .load_cached_path(
+                    &["t"],
+                    &[dead.as_str(), live.as_str()],
+                    true,
+                    Some(ABC_SHA256),
+                )
+                .unwrap();
+            assert_eq!(fs::read(&path).unwrap(), b"abc");
+
+            let begins: Vec<_> = observer
+                .events()
+                .into_iter()
+                .filter(|e| matches!(e, CacheProgressEvent::Begin { .. }))
+                .collect();
+            assert_eq!(
+                begins,
+                vec![CacheProgressEvent::Begin {
+                    source: live.clone(),
+                    dest: path.clone(),
+                    total: Some(3),
+                }]
+            );
+        }
+
+        /// A pinned file whose bytes do not match is refused, leaves nothing on
+        /// disk, and comes back `InvalidResource` when it was the only URL.
+        #[test]
+        fn test_load_cached_path_refuses_a_bad_digest() {
+            let dir = tempfile::tempdir().unwrap();
+            let observer = Arc::new(RecordingObserver::default());
+            let cache = observing_cache(dir.path(), &observer);
+
+            let url = serve_once("abc.bin", b"abd");
+            let result = cache.load_cached_path(&["t"], &[url.as_str()], true, Some(ABC_SHA256));
+
+            ErrorMatcher::invalid_resource()
+                .has_cause::<FetchFailure>()
+                .assert_err(&result);
+            let path = cache.cache_path(&["t"], "abc.bin");
+            assert!(!path.exists());
+            assert!(!partial_path(&path).exists());
+        }
+
+        /// When every URL fails, the error holds each one's, labelled by its
+        /// URL, and takes its kind from theirs: two mirrors that are down are
+        /// `Unavailable`.
+        #[test]
+        fn test_load_cached_path_names_every_failed_url() {
+            let dir = tempfile::tempdir().unwrap();
+            let observer = Arc::new(RecordingObserver::default());
+            let cache = observing_cache(dir.path(), &observer);
+
+            let a = refused_url("abc.bin");
+            let b = refused_url("abc.bin");
+            let result = cache.load_cached_path(&["t"], &[a.as_str(), b.as_str()], true, None);
+            let down = || ErrorMatcher::unavailable().has_cause::<FetchFailure>();
+            ErrorMatcher::unavailable()
+                .message_contains("none of 2 mirrors could be fetched")
+                .details_contains(&format!("{a}: [Unavailable]"))
+                .details_contains(&format!("{b}: [Unavailable]"))
+                .member(0, down())
+                .member(1, down())
+                .assert_err(&result);
+            assert!(observer.events().is_empty());
+        }
+
+        /// A mirror without the file (`404`) and one with the wrong bytes are
+        /// both passed over for the next; the aggregate holds both, and is a
+        /// `Lookup` after its first member.
+        #[test]
+        fn test_fetch_from_urls_passes_over_missing_and_corrupt_mirrors() {
+            let dir = tempfile::tempdir().unwrap();
+            let observer = Arc::new(RecordingObserver::default());
+            let cache = observing_cache(dir.path(), &observer);
+            let dest = cache.cache_path(&["t"], "abc.bin");
+
+            let missing = serve_status("abc.bin", 404);
+            let corrupt = serve_once("abc.bin", b"abd");
+            let live = serve_once("abc.bin", b"abc");
+            cache
+                .fetch_from_urls(
+                    &[missing.as_str(), corrupt.as_str(), live.as_str()],
+                    &dest,
+                    Some(ABC_SHA256),
+                )
+                .unwrap();
+            assert_eq!(fs::read(&dest).unwrap(), b"abc");
+
+            let dest = cache.cache_path(&["t"], "abd.bin");
+            let missing = serve_status("abc.bin", 404);
+            let corrupt = serve_once("abc.bin", b"abd");
+            let result = cache.fetch_from_urls(
+                &[missing.as_str(), corrupt.as_str()],
                 &dest,
                 Some(ABC_SHA256),
-            )
-            .unwrap();
-        assert_eq!(fs::read(&dest).unwrap(), b"abc");
+            );
+            ErrorMatcher::lookup()
+                .member(0, ErrorMatcher::lookup())
+                .member(
+                    1,
+                    ErrorMatcher::invalid_resource()
+                        .cause(predicate("a digest failure", |f: &FetchFailure| {
+                            matches!(f, FetchFailure::Digest(_))
+                        })),
+                )
+                .assert_err(&result);
+        }
 
-        let dest = cache.cache_path(&["t"], "abd.bin");
-        let missing = serve_status("abc.bin", 404);
-        let corrupt = serve_once("abc.bin", b"abd");
-        let result = cache.fetch_from_urls(
-            &[missing.as_str(), corrupt.as_str()],
-            &dest,
-            Some(ABC_SHA256),
-        );
-        ErrorMatcher::lookup()
-            .member(0, ErrorMatcher::lookup())
-            .member(
-                1,
-                ErrorMatcher::invalid_resource()
-                    .cause(predicate("a digest failure", |f: &FetchFailure| {
-                        matches!(f, FetchFailure::Digest(_))
-                    })),
-            )
-            .assert_err(&result);
-    }
+        /// A failure no other mirror could help stops the loop: a destination
+        /// that is not a file path is `Illegal`, and the second mirror is not
+        /// tried.
+        #[test]
+        fn test_fetch_from_urls_stops_on_a_failure_no_mirror_helps() {
+            let dir = tempfile::tempdir().unwrap();
+            let observer = Arc::new(RecordingObserver::default());
+            let cache = observing_cache(dir.path(), &observer);
+            let a = serve_once("abc.bin", b"abc");
+            let b = serve_once("abc.bin", b"abc");
+            let result = cache.fetch_mirrors(&[a.as_str(), b.as_str()], Path::new("/"), None, 0);
+            ErrorMatcher::illegal()
+                .message_contains("not a file path")
+                .assert_err(&result.0);
+            assert_eq!(result.1, 1, "one fetch was tried");
+        }
 
-    /// A failure no other mirror could help stops the loop: a destination
-    /// that is not a file path is `Illegal`, and the second mirror is not
-    /// tried.
-    #[test]
-    fn test_fetch_from_urls_stops_on_a_failure_no_mirror_helps() {
-        let dir = tempfile::tempdir().unwrap();
-        let observer = Arc::new(RecordingObserver::default());
-        let cache = observing_cache(dir.path(), &observer);
-        let a = serve_once("abc.bin", b"abc");
-        let b = serve_once("abc.bin", b"abc");
-        let result = cache.fetch_mirrors(&[a.as_str(), b.as_str()], Path::new("/"), None, 0);
-        ErrorMatcher::illegal()
-            .message_contains("not a file path")
-            .assert_err(&result.0);
-        assert_eq!(result.1, 1, "one fetch was tried");
-    }
+        /// A mirror that is down is retried within the budget before it is
+        /// passed over; without a budget it is not retried.
+        #[test]
+        fn test_fetch_from_urls_retrying_retries_a_mirror_that_is_down() {
+            let dir = tempfile::tempdir().unwrap();
+            let observer = Arc::new(RecordingObserver::default());
+            let cache = observing_cache(dir.path(), &observer);
 
-    /// A mirror that is down is retried within the budget before it is
-    /// passed over; without a budget it is not retried.
-    #[test]
-    fn test_fetch_from_urls_retrying_retries_a_mirror_that_is_down() {
-        let dir = tempfile::tempdir().unwrap();
-        let observer = Arc::new(RecordingObserver::default());
-        let cache = observing_cache(dir.path(), &observer);
+            let flaky = serve_flaky("abc.bin", b"abc", 1);
+            let dest = cache.cache_path(&["t"], "abc.bin");
+            let (result, attempts) = cache.fetch_mirrors(&[flaky.as_str()], &dest, None, 2);
+            result.unwrap();
+            assert_eq!(attempts, 2);
 
-        let flaky = serve_flaky("abc.bin", b"abc", 1);
-        let dest = cache.cache_path(&["t"], "abc.bin");
-        let (result, attempts) = cache.fetch_mirrors(&[flaky.as_str()], &dest, None, 2);
-        result.unwrap();
-        assert_eq!(attempts, 2);
+            let flaky = serve_flaky("abc.bin", b"abc", 1);
+            let dest = cache.cache_path(&["t"], "abd.bin");
+            ErrorMatcher::unavailable().assert_err(&cache.fetch_from_urls(
+                &[flaky.as_str()],
+                &dest,
+                None,
+            ));
 
-        let flaky = serve_flaky("abc.bin", b"abc", 1);
-        let dest = cache.cache_path(&["t"], "abd.bin");
-        ErrorMatcher::unavailable().assert_err(&cache.fetch_from_urls(
-            &[flaky.as_str()],
-            &dest,
-            None,
-        ));
+            // A 404 is not retried, whatever the budget.
+            let missing = serve_status("abc.bin", 404);
+            let (result, attempts) = cache.fetch_mirrors(&[missing.as_str()], &dest, None, 3);
+            ErrorMatcher::lookup().assert_err(&result);
+            assert_eq!(attempts, 1);
+        }
 
-        // A 404 is not retried, whatever the budget.
-        let missing = serve_status("abc.bin", 404);
-        let (result, attempts) = cache.fetch_mirrors(&[missing.as_str()], &dest, None, 3);
-        ErrorMatcher::lookup().assert_err(&result);
-        assert_eq!(attempts, 1);
-    }
+        /// A `Retry-After` is honored, and capped.
+        #[test]
+        fn test_retry_delay() {
+            let status = |retry_after: Option<Duration>| {
+                BunsenError::from(FetchFailure::Status {
+                    url: "u".to_string(),
+                    status: 503,
+                    retry_after,
+                })
+            };
+            assert_eq!(
+                retry_delay(&status(Some(Duration::from_secs(2))), 1),
+                Duration::from_secs(2)
+            );
+            assert_eq!(
+                retry_delay(&status(Some(Duration::from_secs(3600))), 1),
+                MAX_RETRY_DELAY
+            );
+            assert_eq!(retry_delay(&status(None), 1), RETRY_BASE_DELAY);
+            assert_eq!(retry_delay(&status(None), 3), RETRY_BASE_DELAY * 4);
+            assert_eq!(retry_delay(&status(None), 40), MAX_RETRY_DELAY);
+        }
 
-    /// A `Retry-After` is honored, and capped.
-    #[test]
-    fn test_retry_delay() {
-        let status = |retry_after: Option<Duration>| {
-            BunsenError::from(FetchFailure::Status {
-                url: "u".to_string(),
-                status: 503,
-                retry_after,
-            })
-        };
-        assert_eq!(
-            retry_delay(&status(Some(Duration::from_secs(2))), 1),
-            Duration::from_secs(2)
-        );
-        assert_eq!(
-            retry_delay(&status(Some(Duration::from_secs(3600))), 1),
-            MAX_RETRY_DELAY
-        );
-        assert_eq!(retry_delay(&status(None), 1), RETRY_BASE_DELAY);
-        assert_eq!(retry_delay(&status(None), 3), RETRY_BASE_DELAY * 4);
-        assert_eq!(retry_delay(&status(None), 40), MAX_RETRY_DELAY);
-    }
+        /// A URL that names no file is refused before anything is fetched.
+        #[test]
+        fn test_load_cached_path_needs_a_file_name() {
+            let dir = tempfile::tempdir().unwrap();
+            let observer = Arc::new(RecordingObserver::default());
+            let cache = observing_cache(dir.path(), &observer);
 
-    /// A URL that names no file is refused before anything is fetched.
-    #[test]
-    fn test_load_cached_path_needs_a_file_name() {
-        let dir = tempfile::tempdir().unwrap();
-        let observer = Arc::new(RecordingObserver::default());
-        let cache = observing_cache(dir.path(), &observer);
-
-        let result = cache.load_cached_path(&["t"], &["https://example.invalid/dir/"], true, None);
-        ErrorMatcher::illegal()
-            .message_contains("names no file")
-            .assert_err(&result);
-        let no_url = ErrorMatcher::illegal().has_cause::<ConstraintError>();
-        no_url.assert_err(&cache.load_cached_path::<&str, &str>(&["t"], &[], true, None));
-        no_url.assert_err(&cache.fetch_from_urls(&[], Path::new("/d/f.bin"), None));
+            let result =
+                cache.load_cached_path(&["t"], &["https://example.invalid/dir/"], true, None);
+            ErrorMatcher::illegal()
+                .message_contains("names no file")
+                .assert_err(&result);
+            let no_url = ErrorMatcher::illegal().has_cause::<ConstraintError>();
+            no_url.assert_err(&cache.load_cached_path::<&str, &str>(&["t"], &[], true, None));
+            no_url.assert_err(&cache.fetch_from_urls(&[], Path::new("/d/f.bin"), None));
+        }
     }
 }

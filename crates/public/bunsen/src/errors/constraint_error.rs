@@ -249,6 +249,10 @@ impl From<ConstraintError> for BunsenError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::errors::testing::{
+        ErrorMatcher,
+        predicate,
+    };
 
     /// A chain breaks at the first item that doesn't take what the one
     /// before puts out, reported by that item's index.
@@ -259,19 +263,16 @@ mod tests {
                 .is_ok()
         );
         assert!(ConstraintError::check_chain("Net", "stages", []).is_ok());
-        crate::errors::testing::ErrorMatcher::illegal()
-            .cause(crate::errors::testing::predicate(
-                "the break at 1",
-                |e: &ConstraintError| {
-                    e.field == "stages"
-                        && e.rule
-                            == Rule::Chain {
-                                index: 1,
-                                out: "16 channels".into(),
-                                r#in: "12 channels".into(),
-                            }
-                },
-            ))
+        ErrorMatcher::illegal()
+            .cause(predicate("the break at 1", |e: &ConstraintError| {
+                e.field == "stages"
+                    && e.rule
+                        == Rule::Chain {
+                            index: 1,
+                            out: "16 channels".into(),
+                            r#in: "12 channels".into(),
+                        }
+            }))
             .assert_err(&ConstraintError::check_chain(
                 "Net",
                 "stages",

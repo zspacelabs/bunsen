@@ -224,10 +224,13 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::{
-        assert_tensors_close,
-        cpu_device,
-        seeded_tensor,
+    use crate::{
+        errors::testing::ErrorMatcher,
+        support::testing::{
+            assert_tensors_close,
+            cpu_device,
+            seeded_tensor,
+        },
     };
 
     fn table(device: &Device) -> Param<Tensor<2>> {
@@ -312,7 +315,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_vocab_within_rows() {
-        crate::errors::testing::ErrorMatcher::illegal()
+        ErrorMatcher::illegal()
             .message_contains("vocab")
             .assert_err(
                 &LmHeadConfig::new(4, 12)

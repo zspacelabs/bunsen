@@ -181,8 +181,8 @@ mod tests {
         assert_close_to_vec(&rates[2], &[0.0625, 0.075, 0.0875, 0.1], 0.001);
     }
 
-    #[should_panic(expected = "Layer index 3 out of bounds for 3 layers")]
     #[test]
+    #[should_panic(expected = "Layer index 3 out of bounds for 3 layers")]
     fn test_layer_dprs_out_of_bounds() {
         let depths = vec![2, 3, 4];
         let dpr_table = DropPathRateDepthTable::new(0.1, &depths);

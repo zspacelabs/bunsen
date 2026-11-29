@@ -212,7 +212,7 @@ impl FrameWindow<'_> {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use burn::{
         Tensor,
         prelude::TensorData,

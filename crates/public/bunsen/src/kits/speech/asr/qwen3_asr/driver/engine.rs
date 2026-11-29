@@ -358,6 +358,7 @@ impl AsrEngine for Qwen3AsrEngine {
 
 #[cfg(test)]
 mod tests {
+    use burn::tensor::Tolerance;
     use serial_test::serial;
 
     use super::*;
@@ -515,7 +516,7 @@ mod tests {
                 .to_data()
                 .assert_approx_eq::<f32>(
                     &one_shot.clone().slice_dim(1, range).to_data(),
-                    burn::tensor::Tolerance::absolute(1e-4),
+                    Tolerance::absolute(1e-4),
                 );
         }
     }

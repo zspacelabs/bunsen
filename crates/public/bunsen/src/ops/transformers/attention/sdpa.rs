@@ -331,10 +331,10 @@ mod tests {
         let capped = scores.div_scalar(cap).tanh().mul_scalar(cap);
         let bias = sdpa_bias(4, 4, true, None, None, DType::F32, &device);
         let expected = softmax(capped + bias.unsqueeze(), 3);
-        crate::support::testing::assert_tensors_close(
+        assert_tensors_close(
             &sdpa_attn_weight(q, k, None, None, None, config),
             &expected,
-            burn::tensor::Tolerance::default(),
+            Tolerance::default(),
         );
     }
 
@@ -406,10 +406,10 @@ mod tests {
             None,
             ScaledDotProductAttentionOptions::new(),
         );
-        crate::support::testing::assert_tensors_close(
+        assert_tensors_close(
             &w.slice([1..2, 0..1, 0..3, 0..2]),
             &alone,
-            burn::tensor::Tolerance::default(),
+            Tolerance::default(),
         );
     }
 

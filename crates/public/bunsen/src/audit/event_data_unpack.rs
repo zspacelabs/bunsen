@@ -256,7 +256,7 @@ macro_rules! __unpack_audit_probe_event_data {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
     use crate::{
         audit::{

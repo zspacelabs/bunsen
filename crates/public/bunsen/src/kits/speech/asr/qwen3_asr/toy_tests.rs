@@ -31,7 +31,10 @@ use crate::{
         DTypeMapper,
         ModuleInit,
     },
-    errors::testing::ErrorMatcher,
+    errors::{
+        BunsenErrorKind,
+        testing::ErrorMatcher,
+    },
     kits::{
         language::generation::qwen3::Qwen3ContractConfig,
         speech::asr::qwen3_asr::blocks::Qwen3AsrFrontEndConfig,
@@ -341,7 +344,7 @@ fn test_toy_audio_attention() {
                 .token_frames(features.clone(), valid, &reply, &heads)
                 .unwrap_err()
                 .kind(),
-            crate::errors::BunsenErrorKind::Illegal
+            BunsenErrorKind::Illegal
         );
     }
     assert_eq!(

@@ -232,11 +232,6 @@ mod tests {
             },
         },
     };
-    use tracing::{
-        debug,
-        info,
-    };
-    use tracing_test::traced_test;
 
     use super::*;
     use crate::{
@@ -252,26 +247,19 @@ mod tests {
         options: impl Into<TensorCreationOptions>,
     ) {
         let cfg = CosineWindowConfig::hann(periodic);
-        debug!("cfg: {:?}", cfg);
-        debug!("expected: {:?}", expected);
 
         let size = expected.len();
         let options = options.into();
-
-        info!("checking hann_window reference implementation");
         hann_window(size, periodic, options.clone())
             .to_data_as::<F>()
             .assert_approx_eq::<F>(
                 &TensorData::from(expected).convert::<F>(),
                 Tolerance::default(),
             );
-
-        info!("cross-checking vec/tensor impls");
         assert_sampling_window_builder_implementation(&cfg, expected, options.clone());
     }
 
     #[test]
-    #[traced_test]
     fn test_hann() {
         let device = cpu_device();
 
@@ -312,26 +300,19 @@ mod tests {
         options: impl Into<TensorCreationOptions>,
     ) {
         let cfg = DualCosineWindow::blackman(periodic);
-        debug!("cfg: {:?}", cfg);
-        debug!("expected: {:?}", expected);
 
         let size = expected.len();
         let options = options.into();
-
-        info!("checking blackman_window reference implementation");
         blackman_window(size, periodic, options.clone())
             .to_data_as::<F>()
             .assert_approx_eq::<F>(
                 &TensorData::from(expected).convert::<F>(),
                 Tolerance::default(),
             );
-
-        info!("cross-checking vec/tensor impls");
         assert_sampling_window_builder_implementation(&cfg, expected, options.clone());
     }
 
     #[test]
-    #[traced_test]
     fn test_blackman() {
         let device = cpu_device();
 

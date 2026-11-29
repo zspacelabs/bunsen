@@ -59,7 +59,7 @@ mod tests {
 
     #[test]
     #[serial]
-    fn dropout_prob_0_should_return_input() {
+    fn test_dropout_prob_0_returns_input() {
         let (device, _memory) = guarded_performance_device();
         let input = seeded_tensor::<2>(101, [10, 3], Distribution::Default, &device);
 
@@ -70,7 +70,7 @@ mod tests {
 
     #[test]
     #[serial]
-    fn dropout_prob_1_should_return_zeros() {
+    fn test_dropout_prob_1_returns_zeros() {
         let (device, _memory) = guarded_performance_device();
         let input = seeded_tensor::<2>(102, [10, 3], Distribution::Default, &device);
 
@@ -83,7 +83,7 @@ mod tests {
 
     #[test]
     #[serial]
-    fn dropout_rates_stochastic_test() {
+    fn test_dropout_rate() {
         let (device, _memory) = guarded_performance_device();
         device.seed(0);
 
@@ -112,8 +112,8 @@ mod tests {
 
     #[test]
     #[serial]
-    #[should_panic = "Dropout probability should be between 0 and 1,"]
-    fn dropout_prob_invalid() {
+    #[should_panic(expected = "Dropout probability should be between 0 and 1,")]
+    fn test_dropout_prob_invalid() {
         let (device, _memory) = guarded_performance_device();
 
         let input = Tensor::<1>::ones([10], &device);

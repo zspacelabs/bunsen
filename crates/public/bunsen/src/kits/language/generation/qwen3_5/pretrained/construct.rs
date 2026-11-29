@@ -98,6 +98,7 @@ mod tests {
     use super::*;
     use crate::{
         data::builds::ConstructInit,
+        errors::testing::ErrorMatcher,
         kits::{
             language::generation::qwen3_5::pretrained::default_qwen3_5_factory,
             support::construct::LmPolicy,
@@ -128,7 +129,7 @@ mod tests {
             .unwrap()
             .resource_set();
         gguf.resources.get_mut("checkpoint.index").unwrap().format = Some("gguf".to_string());
-        crate::errors::testing::ErrorMatcher::unsupported()
+        ErrorMatcher::unsupported()
             .message_contains("gguf")
             .assert_err(&Qwen3_5ConstructConfig::for_resource_set(&gguf));
     }
