@@ -13,16 +13,15 @@ use serial_test::serial;
 
 use crate::{
     blocks::transformers::decoders::depth::DepthDecoder,
-    burner::module::ModuleInit,
-    kits::{
-        speech::tts::qwen3_tts::{
-            blocks::{
-                Qwen3TtsTalker,
-                Qwen3TtsTalkerMeta,
-            },
-            interop::qwen_tts::*,
+    kits::speech::tts::qwen3_tts::{
+        blocks::{
+            Qwen3TtsTalker,
+            Qwen3TtsTalkerMeta,
         },
-        support::transformers::interop::TransformersConfigJson,
+        testing::{
+            QWEN3_TTS_TOY_MODES,
+            Qwen3TtsToy,
+        },
     },
     support::testing::{
         ToyFixture,
@@ -33,41 +32,10 @@ use crate::{
     },
 };
 
-const MODES: [&str; 6] = [
-    "english",
-    "english_upfront",
-    "auto",
-    "dialect",
-    "instructed",
-    "described",
-];
-
 fn load() -> (Qwen3TtsTalker, DepthDecoder, ToyFixture) {
-    let device = performance_device();
-    let dir = testdata!("qwen3_tts");
-    let json = TransformersConfigJson::parse(
-        &std::fs::read_to_string(dir.join("toy.config.json")).expect("read the toy config"),
-    )
-    .expect("parse the toy config");
-    let section = json
-        .section("model")
-        .and_then(|model| model.section("talker_config"))
-        .expect("the toy's talker_config");
-    let talker_config = talker_config(&section).expect("the toy's talker");
-    let predictor_config = code_predictor_config(
-        &section
-            .section("code_predictor_config")
-            .expect("the toy's code_predictor_config"),
-        talker_config.lm.d_model,
-    )
-    .expect("the toy's code predictor");
-    let mut fixture = ToyFixture::load(dir.join("toy.safetensors"), &device);
-    let weights = fixture.take_weights();
-    let mut talker: Qwen3TtsTalker = talker_config.init(&device);
-    load_talker_tensors(&mut talker, weights.clone(), None).expect("the talker");
-    let mut predictor: DepthDecoder = predictor_config.init(&device);
-    load_code_predictor_tensors(&mut predictor, weights, None).expect("the predictor");
-    (talker, predictor, fixture)
+    let toy = Qwen3TtsToy::load(testdata!("qwen3_tts"), &performance_device());
+    let (talker, predictor) = (toy.talker(), toy.code_predictor());
+    (talker, predictor, toy.fixture)
 }
 
 /// The toy predictor is narrower than its talker, so it projects (1.7B's
@@ -90,7 +58,7 @@ fn test_toy_frames_teacher_forced() {
     let (_device, _memory) = guarded_performance_device();
     let (talker, predictor, fixture) = load();
     let device = fixture.device().clone();
-    for mode in MODES {
+    for mode in QWEN3_TTS_TOY_MODES {
         let io = |name: &str| format!("{mode}.{name}");
         let prompt = fixture.io::<3>(&io("prompt_embeds"));
         let steps = fixture.io::<2>(&io("step_embeds")).unsqueeze_dim::<3>(0);

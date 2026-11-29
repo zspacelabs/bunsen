@@ -435,6 +435,7 @@ mod tests {
     use super::*;
     use crate::{
         burner::tensor::bf16_round,
+        kits::speech::support::testing::noisy_tone,
         support::testing::{
             cpu_device,
             guarded_performance_device,
@@ -502,11 +503,7 @@ mod tests {
         let device = cpu_device();
         let front_end: NemoMelFrontEnd =
             NemoMelFrontEndConfig::nemotron_diarization().init(&device);
-        let samples: Vec<f32> = (0..4321)
-            .map(|n| {
-                ((n as f32) * 0.05).sin() * 0.3 + (((n * 7919) % 1009) as f32 / 504.5 - 1.0) * 0.05
-            })
-            .collect();
+        let samples = noisy_tone(4321, 16_000, 300.0);
         let (whole, lengths) = front_end.forward(
             Tensor::from_data(
                 TensorData::new(samples.clone(), [1, samples.len()]),

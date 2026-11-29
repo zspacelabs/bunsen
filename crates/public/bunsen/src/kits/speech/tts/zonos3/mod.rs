@@ -76,6 +76,9 @@ pub mod interop;
 #[cfg(all(feature = "store", feature = "cache"))]
 pub mod pretrained;
 
+#[cfg(all(feature = "testing", feature = "store"))]
+pub mod testing;
+
 #[cfg(all(test, feature = "store"))]
 mod codec_toy_tests;
 #[cfg(all(test, feature = "store"))]

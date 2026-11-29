@@ -13,7 +13,6 @@ use serial_test::serial;
 
 use super::*;
 use crate::{
-    burner::module::ModuleInit,
     errors::{
         BunsenErrorKind,
         testing::ErrorMatcher,
@@ -22,7 +21,6 @@ use crate::{
         speech::tts::{
             driver::{
                 TTS_VOICE_REFERENCE_VERSION,
-                TtsChunkPolicy,
                 TtsClipRecord,
                 TtsCloneMode,
                 TtsDriver,
@@ -31,32 +29,23 @@ use crate::{
                 TtsReferenceClip,
                 TtsRequest,
                 TtsSamplingOverrides,
-                TtsSpeech,
                 TtsSynthesizer,
                 TtsVoiceChoice,
                 TtsVoiceReference,
                 TtsVoiceReferenceRecord,
+                testing::check_stream_is_synthesis,
             },
             zonos3::{
                 Zonos3Construct,
                 Zonos3SpeakerPart,
-                blocks::{
-                    Zonos3Codec,
-                    Zonos3Lm,
-                    Zonos3SpeakerEncoder,
-                },
-                interop::zonos::{
-                    Zonos3CodecMirror,
-                    Zonos3GenerationMirror,
-                    Zonos3LmMirror,
-                    Zonos3SpeakerEncoderMirror,
-                    load_zonos3_codec_tensors,
-                    load_zonos3_lm_tensors,
-                    load_zonos3_speaker_tensors,
-                },
+                interop::zonos::Zonos3GenerationMirror,
                 prompt::{
                     Zonos3PromptConfig,
                     Zonos3Speaker,
+                },
+                testing::{
+                    Zonos3SpeakerToy,
+                    Zonos3Toy,
                 },
                 voices::Zonos3Voice,
             },
@@ -64,7 +53,6 @@ use crate::{
         support::tokens::testing::ToyTokenizer,
     },
     support::testing::{
-        ToyFixture,
         expect_variant,
         guarded_performance_device,
         performance_device,
@@ -100,28 +88,10 @@ fn generation() -> Zonos3GenerationMirror {
 /// The toy LM and codec as a construct, with one stock voice, `Toy`, and
 /// the release's languages `generation` gives.
 fn construct_with(generation: &Zonos3GenerationMirror) -> Zonos3Construct {
-    let device = performance_device();
-    let dir = testdata!("zonos3");
-    let json: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(dir.join("toy.config.json")).expect("read the toy config"),
-    )
-    .expect("parse the toy config");
-
-    let lm_json: Zonos3LmMirror =
-        serde_json::from_value(json["lm"].clone()).expect("the toy's lm section");
-    let lm_config = lm_json.lm_config().expect("the toy's lm config");
-    let mut lm: Zonos3Lm = lm_config.init(&device);
-    let mut fixture = ToyFixture::load(dir.join("toy.safetensors"), &device);
-    load_zonos3_lm_tensors(&mut lm, &lm_config, fixture.take_weights(), None)
-        .expect("load the toy lm");
-
-    let codec_json: Zonos3CodecMirror =
-        serde_json::from_value(json["codec"].clone()).expect("the toy's codec section");
-    let codec_config = codec_json.codec_config().expect("the toy's codec config");
-    let mut codec: Zonos3Codec = codec_config.init(&device);
-    let mut fixture = ToyFixture::load(dir.join("toy.safetensors"), &device);
-    load_zonos3_codec_tensors(&mut codec, &codec_config, fixture.take_weights(), None)
-        .expect("load the toy codec");
+    let toy = Zonos3Toy::load(testdata!("zonos3"), &performance_device());
+    let lm_json = toy.lm_mirror();
+    let (lm_config, lm) = toy.lm(None);
+    let (codec_config, codec) = toy.codec();
 
     let prompt = Zonos3PromptConfig::new(
         &lm_config,
@@ -387,17 +357,8 @@ fn test_stream_is_the_synthesis() {
         ..TtsSamplingOverrides::default()
     });
     for request in [request, greedy] {
-        let whole = driver.synthesize(&request).unwrap();
+        let whole = check_stream_is_synthesis(&driver, &request, 1e-4);
         assert_eq!(whole.takes.len(), 2);
-        for chunks in [TtsChunkPolicy::new(), TtsChunkPolicy::new().with_max(1)] {
-            let mut stream = driver.stream(&request, chunks).unwrap();
-            let streamed = TtsSpeech::from_stream(&mut stream).unwrap();
-            assert_eq!(streamed.takes, whole.takes, "{chunks:?}");
-            assert_eq!(streamed.samples.len(), whole.samples.len());
-            for (a, b) in streamed.samples.iter().zip(&whole.samples) {
-                assert!((a - b).abs() <= 1e-4, "{chunks:?}: {a} vs {b}");
-            }
-        }
     }
 }
 
@@ -452,22 +413,10 @@ fn test_release_normalization() {
 /// The toy speaker encoder (`testdata/zonos3/speaker_toy.*`), as a
 /// construct's part of the build `toy@sha256:00`.
 fn toy_speaker() -> Zonos3SpeakerPart {
-    let device = performance_device();
-    let dir = testdata!("zonos3");
-    let json: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(dir.join("speaker_toy.config.json")).expect("read the config"),
-    )
-    .expect("parse the config");
-    let mirror: Zonos3SpeakerEncoderMirror =
-        serde_json::from_value(json["speaker_encoder"].clone()).expect("the speaker section");
-    let config = mirror.speaker_config().expect("the toy's config");
-    let mut fixture = ToyFixture::load(dir.join("speaker_toy.safetensors"), &device);
-    let mut encoder: Zonos3SpeakerEncoder = config.init(&device);
-    load_zonos3_speaker_tensors(&mut encoder, &config, fixture.take_weights(), None)
-        .expect("load the toy encoder");
+    let toy = Zonos3SpeakerToy::load(testdata!("zonos3"), &performance_device());
     Zonos3SpeakerPart {
-        encoder,
-        config,
+        encoder: toy.encoder,
+        config: toy.config,
         build: "toy@sha256:00".into(),
     }
 }

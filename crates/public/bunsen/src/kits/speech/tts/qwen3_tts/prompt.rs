@@ -537,11 +537,7 @@ mod toy_tests {
 
     use super::*;
     use crate::{
-        burner::module::ModuleInit,
-        kits::{
-            speech::tts::qwen3_tts::interop::qwen_tts::*,
-            support::transformers::interop::TransformersConfigJson,
-        },
+        kits::speech::tts::qwen3_tts::testing::Qwen3TtsToy,
         support::testing::{
             ToyFixture,
             assert_io_close,
@@ -602,22 +598,13 @@ mod toy_tests {
     #[serial]
     fn test_toy_prompts() {
         let (device, _memory) = guarded_performance_device();
-        let dir = testdata!("qwen3_tts");
-        let text = std::fs::read_to_string(dir.join("toy.config.json")).expect("read");
-        let value: serde_json::Value = serde_json::from_str(&text).expect("parse");
-        let json: Qwen3TtsPromptMirror =
-            serde_json::from_value(value["model"].clone()).expect("the toy's ids");
-        let config = Qwen3TtsPromptMirror::prompt_config(&json).expect("the toy's prompt config");
-        let talker_config = talker_config(
-            &TransformersConfigJson::parse(&text)
-                .and_then(|c| c.section("model"))
-                .and_then(|m| m.section("talker_config"))
-                .expect("the toy's talker_config"),
-        )
-        .expect("the toy's talker");
-        let mut fixture = ToyFixture::load(dir.join("toy.safetensors"), &device);
-        let mut talker: Qwen3TtsTalker = talker_config.init(&device);
-        load_talker_tensors(&mut talker, fixture.take_weights(), None).expect("the talker");
+        let toy = Qwen3TtsToy::load(testdata!("qwen3_tts"), &device);
+        let config = toy
+            .prompt_mirror()
+            .prompt_config()
+            .expect("the toy's prompt config");
+        let talker = toy.talker();
+        let fixture = toy.fixture;
 
         for (mode, speaker, language, placement) in MODES {
             let instruct_key = format!("{mode}.instruct_ids");

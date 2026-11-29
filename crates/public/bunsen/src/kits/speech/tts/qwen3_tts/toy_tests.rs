@@ -19,20 +19,19 @@ use super::{
     sampler::Qwen3TtsSamplerConfig,
 };
 use crate::{
-    burner::module::ModuleInit,
-    kits::{
-        speech::tts::{
-            TtsStop,
-            qwen3_tts::{
-                driver::{
-                    Qwen3TtsChooser,
-                    Qwen3TtsCodes,
-                    Qwen3TtsTakeConfig,
-                },
-                interop::qwen_tts::*,
+    kits::speech::tts::{
+        TtsStop,
+        qwen3_tts::{
+            driver::{
+                Qwen3TtsChooser,
+                Qwen3TtsCodes,
+                Qwen3TtsTakeConfig,
+            },
+            testing::{
+                QWEN3_TTS_TOY_MODES,
+                Qwen3TtsToy,
             },
         },
-        support::transformers::interop::TransformersConfigJson,
     },
     support::testing::{
         ToyFixture,
@@ -43,15 +42,6 @@ use crate::{
     },
 };
 
-const MODES: [&str; 6] = [
-    "english",
-    "english_upfront",
-    "auto",
-    "dialect",
-    "instructed",
-    "described",
-];
-
 struct Toy {
     model: Qwen3TtsModel,
     ids: Qwen3TtsPromptConfig,
@@ -60,23 +50,15 @@ struct Toy {
 
 impl Toy {
     fn load() -> Self {
-        let device = performance_device();
-        let dir = testdata!("qwen3_tts");
-        let text = std::fs::read_to_string(dir.join("toy.config.json")).expect("read");
-        let model_json = TransformersConfigJson::parse(&text)
-            .and_then(|c| c.section("model"))
-            .expect("the toy's model config");
-        let config = model_config(&model_json).expect("the toy");
-        let value: serde_json::Value = serde_json::from_str(&text).expect("parse");
-        let ids: Qwen3TtsPromptMirror =
-            serde_json::from_value(value["model"].clone()).expect("the toy's ids");
-        let mut fixture = ToyFixture::load(dir.join("toy.safetensors"), &device);
-        let mut model: Qwen3TtsModel = config.init(&device);
-        load_model_tensors(&mut model, fixture.take_weights(), None).expect("load the toy");
+        let toy = Qwen3TtsToy::load(testdata!("qwen3_tts"), &performance_device());
+        let (_, model) = toy.model();
         Self {
             model,
-            ids: Qwen3TtsPromptMirror::prompt_config(&ids).expect("the toy's prompt ids"),
-            fixture,
+            ids: toy
+                .prompt_mirror()
+                .prompt_config()
+                .expect("the toy's prompt ids"),
+            fixture: toy.fixture,
         }
     }
 
@@ -117,7 +99,7 @@ fn greedy() -> Qwen3TtsTakeConfig {
 fn test_toy_greedy_takes() {
     let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
-    for mode in MODES {
+    for mode in QWEN3_TTS_TOY_MODES {
         let take = toy.take(mode, &greedy());
         let expected: Vec<Vec<u32>> = toy
             .fixture
@@ -191,7 +173,7 @@ impl Qwen3TtsChooser for Script {
 fn test_toy_scripted_take() {
     let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
-    for mode in MODES {
+    for mode in QWEN3_TTS_TOY_MODES {
         let codes: Vec<Vec<u32>> = toy
             .fixture
             .io::<2>(&format!("{mode}.codes"))

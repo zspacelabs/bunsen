@@ -16,7 +16,6 @@ use burn::{
 use serial_test::serial;
 
 use crate::{
-    burner::module::ModuleInit,
     kits::speech::tts::qwen3_tts::{
         blocks::{
             Qwen3TtsCodecDecoder,
@@ -24,7 +23,7 @@ use crate::{
             Qwen3TtsCodecDecoderMeta,
             Qwen3TtsDecodeConfig,
         },
-        interop::qwen_tts::*,
+        testing::Qwen3TtsToy,
     },
     support::testing::{
         ToyFixture,
@@ -56,22 +55,9 @@ fn load() -> (
     Qwen3TtsCodecDecoder,
     ToyFixture,
 ) {
-    let device = performance_device();
-    let dir = testdata!("qwen3_tts");
-    let json: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(dir.join("toy.config.json")).expect("read the toy config"),
-    )
-    .expect("parse the toy config");
-    let section: Qwen3TtsCodecDecoderMirror =
-        serde_json::from_value(json["codec"]["decoder_config"].clone())
-            .expect("the toy's decoder_config");
-    let config =
-        Qwen3TtsCodecDecoderMirror::codec_decoder_config(&section).expect("the toy's config");
-    let mut fixture = ToyFixture::load(dir.join("toy.safetensors"), &device);
-    let mut model: Qwen3TtsCodecDecoder = config.init(&device);
-    load_codec_decoder_tensors(&mut model, &config, fixture.take_weights(), None)
-        .expect("load the toy weights");
-    (config, model, fixture)
+    let toy = Qwen3TtsToy::load(testdata!("qwen3_tts"), &performance_device());
+    let (config, codec) = toy.codec();
+    (config, codec, toy.fixture)
 }
 
 /// Each step of the decode, and the audio, are the reference's.

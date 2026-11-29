@@ -23,6 +23,7 @@ use super::{
 };
 use crate::{
     burner::module::ModuleInit,
+    kits::speech::support::testing::noisy_tone,
     support::testing::{
         ToyFixture,
         assert_io_close_within,
@@ -190,13 +191,7 @@ fn test_sample_stream_is_the_mel_stream() {
             .with_n_mels(24)
             .init(&toy.device);
 
-    let samples: Vec<f32> = (0..16_000 * 2 + 777)
-        .map(|n| {
-            let t = n as f32 / 16_000.0;
-            0.3 * (2.0 * core::f32::consts::PI * 300.0 * t).sin()
-                + 0.05 * (((n * 7919) % 1009) as f32 / 504.5 - 1.0)
-        })
-        .collect();
+    let samples = noisy_tone(16_000 * 2 + 777, 16_000, 300.0);
 
     let (mels, lengths) = front_end.forward(
         Tensor::from_data(

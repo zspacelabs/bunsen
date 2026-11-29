@@ -13,17 +13,13 @@ use serial_test::serial;
 
 use crate::{
     blocks::transformers::decoders::projected::ProjectedDecoderStackMeta,
-    burner::module::ModuleInit,
     kits::speech::tts::zonos3::{
         blocks::{
             Zonos3Codec,
             Zonos3CodecConfig,
             Zonos3CodecMeta,
         },
-        interop::zonos::{
-            Zonos3CodecMirror,
-            load_zonos3_codec_tensors,
-        },
+        testing::Zonos3Toy,
     },
     support::testing::{
         TOY,
@@ -46,20 +42,9 @@ fn close<const D: usize>(
 }
 
 fn load() -> (Zonos3CodecConfig, Zonos3Codec, ToyFixture) {
-    let device = performance_device();
-    let dir = testdata!("zonos3");
-    let json: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(dir.join("toy.config.json")).expect("read the toy config"),
-    )
-    .expect("parse the toy config");
-    let codec: Zonos3CodecMirror =
-        serde_json::from_value(json["codec"].clone()).expect("the toy's codec section");
-    let config = codec.codec_config().expect("the toy's config");
-    let mut fixture = ToyFixture::load(dir.join("toy.safetensors"), &device);
-    let mut model: Zonos3Codec = config.init(&device);
-    load_zonos3_codec_tensors(&mut model, &config, fixture.take_weights(), None)
-        .expect("load the toy weights");
-    (config, model, fixture)
+    let toy = Zonos3Toy::load(testdata!("zonos3"), &performance_device());
+    let (config, codec) = toy.codec();
+    (config, codec, toy.fixture)
 }
 
 /// The toy's config and codec answer the meta alike, and so does each
