@@ -17,12 +17,18 @@ use super::interop::transformers::{
     qwen3_config_from_path,
 };
 use crate::{
-    blocks::transformers::models::language_decoder::{
-        LmDecoderModel,
-        LmKvForwardHidden,
-        testing::LmToy,
+    blocks::transformers::{
+        embedding::TokenTableMeta,
+        models::language_decoder::{
+            LmDecoderModel,
+            LmKvForwardHidden,
+            testing::LmToy,
+        },
     },
-    burner::module::ModuleInit,
+    burner::module::{
+        ModuleInit,
+        ToStructureConfig,
+    },
     ops::transformers::attention::testing::check_decoder_toy,
     support::testing::{
         BF16_TOY_FRACTION,
@@ -41,12 +47,23 @@ fn load_toy(
     name: &str,
     device: &Device,
 ) -> LmToy {
+    load_toy_chunked(name, device, None)
+}
+
+/// [`load_toy`], its token table in chunks of `chunk_rows` rows when `Some`.
+fn load_toy_chunked(
+    name: &str,
+    device: &Device,
+    chunk_rows: Option<usize>,
+) -> LmToy {
     let dir = testdata!("qwen3");
     let config = qwen3_config_from_path(&dir.join(format!("{name}.config.json")))
         .expect("read the toy config");
     let mut fixture = ToyFixture::load(dir.join(format!("{name}.safetensors")), device);
     let device = device.clone();
-    let mut model: LmDecoderModel = config.init(&device);
+    let mut structure = config.to_structure();
+    structure.embedding.chunk_rows = chunk_rows;
+    let mut model: LmDecoderModel = structure.init(&device);
     let applied =
         load_qwen3_tensors(&mut model, fixture.take_weights(), None).expect("load the toy weights");
     if config.tied_head {
@@ -90,6 +107,21 @@ fn check_forward(toy: &LmToy) {
     let hidden = model.forward_hidden(embeds, &r_emb, None);
     toy.fixture.assert_io("", "hidden", hidden.clone());
     toy.fixture.assert_io("", "logits", model.logits(hidden));
+}
+
+/// A toy whose token table is in chunks loads from the same checkpoint,
+/// and is `transformers`' forward, tied head and untied.
+#[test]
+#[serial]
+fn test_toy_forward_with_a_chunked_table() {
+    let (device, _memory) = guarded_performance_device();
+    for name in TOYS {
+        let whole = load_toy(name, &device);
+        let rows = whole.model.embedding.weight.n_rows().div_ceil(3);
+        let toy = load_toy_chunked(name, &device, Some(rows));
+        assert_eq!(toy.model.embedding.weight.chunk_rows().len(), 3, "{name}");
+        check_forward(&toy);
+    }
 }
 
 /// A prefill and then one step per token, through a cache of every storage

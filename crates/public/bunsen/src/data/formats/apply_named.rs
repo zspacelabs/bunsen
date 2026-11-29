@@ -13,12 +13,16 @@ use burn::{
         TensorData,
     },
 };
+use hashbrown::HashMap;
 
 use crate::{
-    burner::module::{
-        Rekey,
-        Target,
-        TensorLoadRowSplit,
+    burner::{
+        module::{
+            Rekey,
+            Target,
+            TensorLoadRowSplit,
+        },
+        tensor::split_rows_data,
     },
     errors::{
         BunsenError,
@@ -139,11 +143,13 @@ fn apply_in_batches<M: ModuleSnapshot>(
         }
     }
 
-    let paths: Vec<String> = module
+    let params: Vec<(String, Vec<usize>)> = module
         .collect(None, None, true)
         .into_iter()
-        .map(|t| t.name)
+        .map(|t| (t.name, t.shape.iter().copied().collect()))
         .collect();
+    let renamed = split_into_chunks(renamed, &params)?;
+    let paths: Vec<String> = params.into_iter().map(|(path, _)| path).collect();
     let devices = module.devices();
     let types = super::load_prepare::module_types(module);
     let cast = float_dtype.map(|target| super::load_prepare::FloatCast { target, keep_width });
@@ -203,6 +209,71 @@ fn apply_in_batches<M: ModuleSnapshot>(
     let mut unused: Vec<String> = unmatched.unwrap_or_default().into_iter().collect();
     unused.extend(dropped);
     Ok(NamedTensorsApplied { applied, unused })
+}
+
+/// `tensors`, each one whose path is a chunked parameter's split by rows
+/// into the chunks: a [`TokenTable`] chunked for its device loads from the
+/// one tensor a checkpoint stores. Every other tensor passes as it is.
+///
+/// A path is a chunked parameter's when `params` (the module's paths and
+/// shapes) has none at it, but has `{path}.0`, `{path}.1`, ... in order. The
+/// tensor is read whole, on the host, and split by the chunks' rows, in its
+/// own dtype (the load's cast comes after).
+///
+/// # Errors
+/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) when
+/// such a tensor cannot be read, or its shape is not the chunks' rows, summed,
+/// by their common trailing shape.
+///
+/// [`TokenTable`]: crate::blocks::transformers::embedding::TokenTable
+fn split_into_chunks(
+    tensors: Vec<PackTensor>,
+    params: &[(String, Vec<usize>)],
+) -> BunsenResult<Vec<PackTensor>> {
+    let shapes: HashMap<&str, &[usize]> = params
+        .iter()
+        .map(|(path, shape)| (path.as_str(), shape.as_slice()))
+        .collect();
+    let mut out = Vec::with_capacity(tensors.len());
+    for tensor in tensors {
+        let chunks: Vec<&[usize]> = if shapes.contains_key(tensor.name.as_str()) {
+            Vec::new()
+        } else {
+            (0..)
+                .map_while(|i| shapes.get(format!("{}.{i}", tensor.name).as_str()).copied())
+                .collect()
+        };
+        if chunks.is_empty() {
+            out.push(tensor);
+            continue;
+        }
+        let name = tensor.name.clone();
+        let shape: Vec<usize> = tensor.shape.iter().copied().collect();
+        let rows: Vec<usize> = chunks
+            .iter()
+            .map(|c| c.first().copied().unwrap_or(0))
+            .collect();
+        let fits = !shape.is_empty()
+            && rows.iter().sum::<usize>() == shape[0]
+            && chunks
+                .iter()
+                .all(|c| c.len() == shape.len() && c[1..] == shape[1..]);
+        if !fits {
+            return Err(BunsenError::invalid_resource(format!(
+                "{name} {shape:?} does not split into its {} chunks {chunks:?}",
+                chunks.len()
+            )));
+        }
+        let data = burn::store::bridge::into_data(tensor)
+            .map_err(|e| BunsenError::invalid_resource(format!("cannot read {name}: {e:?}")))?;
+        out.extend(
+            split_rows_data(data, &rows)
+                .into_iter()
+                .enumerate()
+                .map(|(i, part)| burn::store::bridge::from_data(part, format!("{name}.{i}"), None)),
+        );
+    }
+    Ok(out)
 }
 
 /// The most bytes of source tensors one batch of a load uploads before the
@@ -724,5 +795,93 @@ mod tests {
                 vec![tensor("attn.qkv.weight", 4, 2, 0.0)],
                 &splits,
             ));
+    }
+    /// A tensor whose path is a chunked table's loads into its chunks, row
+    /// range by row range, through the load's cast; a whole table takes the
+    /// same tensor as it is.
+    #[test]
+    #[serial]
+    fn test_a_chunked_table_loads_from_one_tensor() {
+        use crate::{
+            blocks::transformers::embedding::{
+                TokenTable,
+                TokenTableConfig,
+            },
+            burner::module::ModuleInit,
+        };
+
+        #[derive(Module, Debug)]
+        struct Holder {
+            weight: TokenTable,
+        }
+        let device = cpu_device();
+        let values: Vec<f32> = (0..21).map(|v| v as f32).collect();
+        let source = || {
+            let data = TensorData::new(values.clone(), [7, 3]).convert::<burn::tensor::bf16>();
+            bridge::from_data(data, "embed.weight".to_string(), None)
+        };
+        let rekey = |name: &str| Some(name.replace("embed.", ""));
+        let holder = |rows: usize| Holder {
+            weight: TokenTableConfig::new(7, 3)
+                .with_chunk_rows(Some(rows))
+                .init(&device),
+        };
+
+        let mut chunked = holder(3);
+        let applied =
+            apply_named_tensors_as(&mut chunked, [source()], rekey, Some(DType::F32)).unwrap();
+        let mut applied = applied.applied;
+        applied.sort();
+        assert_eq!(applied, ["weight.0", "weight.1", "weight.2"]);
+        let TokenTable::Chunked(chunks) = &chunked.weight else {
+            panic!("a chunked table");
+        };
+        for (chunk, (lo, hi)) in chunks.iter().zip([(0, 3), (3, 6), (6, 7)]) {
+            let rows: Vec<f32> = values[lo * 3..hi * 3].to_vec();
+            chunk
+                .val()
+                .into_data()
+                .assert_eq(&TensorData::new(rows, [hi - lo, 3]), true);
+        }
+
+        let mut whole = holder(7);
+        apply_named_tensors_as(&mut whole, [source()], rekey, Some(DType::F32)).unwrap();
+        assert!(matches!(whole.weight, TokenTable::Whole(_)));
+        assert_eq!(whole.weight.chunk_rows(), [7]);
+    }
+
+    /// A tensor that is not its chunks' rows by their width is refused, by
+    /// name.
+    #[test]
+    #[serial]
+    fn test_a_chunked_table_refuses_another_shape() {
+        use crate::{
+            blocks::transformers::embedding::{
+                TokenTable,
+                TokenTableConfig,
+            },
+            burner::module::ModuleInit,
+        };
+
+        #[derive(Module, Debug)]
+        struct Holder {
+            weight: TokenTable,
+        }
+        let device = cpu_device();
+        let mut holder = Holder {
+            weight: TokenTableConfig::new(7, 3)
+                .with_chunk_rows(Some(3))
+                .init(&device),
+        };
+        for (rows, cols) in [(6, 3), (7, 2)] {
+            ErrorMatcher::invalid_resource()
+                .message_contains("weight [")
+                .message_contains("does not split into its 3 chunks")
+                .assert_err(&apply_named_tensors(
+                    &mut holder,
+                    [tensor("weight", rows, cols, 0.0)],
+                    |n| Some(n.to_string()),
+                ));
+        }
     }
 }
