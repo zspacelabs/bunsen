@@ -13,7 +13,10 @@
 //! [`load_qwen3_5_tensors`], so the reader and the loader are under test
 //! too.
 
-use burn::prelude::*;
+use burn::{
+    prelude::*,
+    tensor::Tolerance,
+};
 use serial_test::serial;
 
 use super::interop::transformers::{
@@ -66,12 +69,7 @@ fn close<const D: usize>(
     expected: Tensor<D>,
 ) {
     let (rel, abs) = TOLERANCE;
-    assert_io_close_within(
-        what,
-        actual,
-        expected,
-        burn::tensor::Tolerance::rel_abs(rel, abs),
-    );
+    assert_io_close_within(what, actual, expected, Tolerance::rel_abs(rel, abs));
 }
 /// The toys: their names under `testdata/qwen3_5/`.
 const TOYS: [&str; 2] = ["toy", "toy_untied"];

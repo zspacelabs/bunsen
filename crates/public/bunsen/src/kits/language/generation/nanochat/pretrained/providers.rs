@@ -75,6 +75,7 @@ mod tests {
                 NanoChatMetaMirror,
             },
         },
+        support::testing::config_eq,
     };
 
     /// Every file of every row is pinned to one URL, each row's alias finds
@@ -129,7 +130,7 @@ mod tests {
             assert!(
                 NanoChatGptContractConfig::PREFABS
                     .iter()
-                    .any(|(_, prefab)| crate::support::testing::config_eq(&prefab(), &config)),
+                    .any(|(_, prefab)| config_eq(&prefab(), &config)),
                 "{name}: its meta is no prefab's geometry"
             );
         }

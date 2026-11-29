@@ -288,6 +288,7 @@ impl SearchConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::errors::testing::ErrorMatcher;
 
     /// Each knob a search can't take is refused by name.
     #[test]
@@ -303,7 +304,7 @@ mod tests {
             ),
             ("best_of", SearchConfig::new().with_best_of(Some(0))),
         ] {
-            crate::errors::testing::ErrorMatcher::illegal()
+            ErrorMatcher::illegal()
                 .constraint("SearchConfig", field)
                 .assert_err(&config.try_init_search(&[9], 0).map(|_| ()));
         }

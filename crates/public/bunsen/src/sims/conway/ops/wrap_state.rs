@@ -43,7 +43,7 @@ where
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use burn::{
         prelude::{
             Int,

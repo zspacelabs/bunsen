@@ -90,6 +90,7 @@ mod tests {
     use super::*;
     use crate::{
         data::builds::ConstructInit,
+        errors::testing::ErrorMatcher,
         kits::support::construct::LmPolicy,
     };
 
@@ -118,7 +119,7 @@ mod tests {
             .unwrap()
             .resource_set();
         gguf.resources.get_mut(CHECKPOINT).unwrap().format = Some("gguf".to_string());
-        crate::errors::testing::ErrorMatcher::unsupported()
+        ErrorMatcher::unsupported()
             .message_contains("gguf")
             .assert_err(&Qwen3ConstructConfig::for_resource_set(&gguf));
     }
@@ -176,7 +177,7 @@ mod tests {
             assert_eq!(r.presets, ["no-thinking"], "{row}");
             assert!(!r.config.generation.stop_ids.is_empty(), "{row}");
             assert!(r.config.generation.template_kwargs.is_empty(), "{row}");
-            crate::errors::testing::ErrorMatcher::policy()
+            ErrorMatcher::policy()
                 .message_contains("fixed at `no-thinking`")
                 .assert_err(&policy(&format!("{row}[thinking]")));
         }

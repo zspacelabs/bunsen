@@ -153,9 +153,12 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::{
-        cpu_device,
-        seeded_tensor,
+    use crate::{
+        errors::testing::ErrorMatcher,
+        support::testing::{
+            cpu_device,
+            seeded_tensor,
+        },
     };
 
     /// timm's kernels (computed by `timm.layers.EcaModule`).
@@ -192,7 +195,7 @@ mod tests {
             .into_data()
             .assert_approx_eq::<f32>(&(x * 0.5).into_data(), Tolerance::absolute(1e-6));
         let even: BunsenResult<Eca> = EcaConfig::new(4).try_init(&device);
-        crate::errors::testing::ErrorMatcher::illegal()
+        ErrorMatcher::illegal()
             .message_contains("is even")
             .assert_err(&even);
     }

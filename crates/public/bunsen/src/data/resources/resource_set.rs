@@ -435,7 +435,7 @@ mod tests {
             sharded.try_get_checkpoint("checkpoint").unwrap().slot,
             "checkpoint.index"
         );
-        crate::errors::testing::ErrorMatcher::lookup()
+        ErrorMatcher::lookup()
             .assert_err(&ResourceSet::new("none").try_get_checkpoint("checkpoint"));
     }
 

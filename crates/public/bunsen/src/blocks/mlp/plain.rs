@@ -250,7 +250,10 @@ impl ResultDType for BunsenMlp {
 
 #[cfg(test)]
 mod tests {
-    use burn::tensor::Distribution;
+    use burn::tensor::{
+        Distribution,
+        Tolerance,
+    };
     use serial_test::serial;
 
     use super::*;
@@ -294,7 +297,7 @@ mod tests {
             mlp.linear1.forward(x.clone()),
         ));
         y.into_data()
-            .assert_approx_eq::<f32>(&expected.into_data(), burn::tensor::Tolerance::default());
+            .assert_approx_eq::<f32>(&expected.into_data(), Tolerance::default());
         let rows: Tensor<2> = x.reshape([30, 4]);
         assert_eq!(mlp.forward(rows).dims(), [30, 3]);
     }

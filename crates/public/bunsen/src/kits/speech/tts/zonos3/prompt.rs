@@ -382,7 +382,10 @@ mod tests {
     use super::*;
     use crate::{
         errors::testing::ErrorMatcher,
-        support::testing::int_tensor_to_vec,
+        support::testing::{
+            cpu_device,
+            int_tensor_to_vec,
+        },
     };
 
     const PAD: u32 = 9;
@@ -452,7 +455,7 @@ mod tests {
         assert_eq!(prompt.first_condition_row, 1);
         assert_eq!(prompt.condition_buckets, [1, 6]);
         assert_eq!(prompt.silence_rows, 2);
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         assert_eq!(prompt.ids(&device).dims(), [1, 8, 4]);
         let rows = prompt.conditioning(&device);
         assert_eq!(rows.speaker.unwrap().0, 0);

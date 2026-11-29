@@ -175,9 +175,11 @@ mod tests {
     use crate::{
         blocks::activation::BunsenActivationConfig,
         contracts::assert_shape_contract,
+        errors::testing::ErrorMatcher,
         support::testing::{
             ROUNDING,
             assert_tensors_close,
+            cpu_device,
             expect_variant,
             guarded_performance_device,
             seeded_tensor,
@@ -193,7 +195,7 @@ mod tests {
             experts::ExpertStackConfig,
             router::TopKRouterConfig,
         };
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         let config: TransformerFeedForwardConfig = SparseMoeConfig::new(
             TopKRouterConfig::new(8, 4, 2),
             ExpertStackConfig::new(4, 4, 6),
@@ -204,12 +206,7 @@ mod tests {
         let ff: TransformerFeedForward = config.init(&device);
         assert_eq!(ff.d_model(), 8);
         expect_variant!(let TransformerFeedForward::Moe(moe) = &ff, "a mixture of experts");
-        let x = crate::support::testing::seeded_tensor::<3>(
-            4,
-            [2, 3, 8],
-            Distribution::Default,
-            &device,
-        );
+        let x = seeded_tensor::<3>(4, [2, 3, 8], Distribution::Default, &device);
         assert_eq!(
             ff.forward(x.clone()).into_data(),
             moe.forward(x).into_data()
@@ -230,7 +227,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_mlp_variant() {
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         let config: TransformerFeedForwardConfig = BunsenMlpConfig::expansion(4, 4).into();
         expect_variant!(
             let TransformerFeedForwardConfig::Mlp(structure) = &config,
@@ -240,7 +237,7 @@ mod tests {
         let ff: TransformerFeedForward = config.init(&device);
         assert_eq!(ff.d_model(), 4);
         let resize: TransformerFeedForwardConfig = BunsenMlpConfig::new(4, 8, 2).into();
-        crate::errors::testing::ErrorMatcher::illegal()
+        ErrorMatcher::illegal()
             .message_contains("d_output (2) must be == d_input (4)")
             .assert_err(&ModuleInit::<TransformerFeedForward>::try_init(
                 &resize, &device,

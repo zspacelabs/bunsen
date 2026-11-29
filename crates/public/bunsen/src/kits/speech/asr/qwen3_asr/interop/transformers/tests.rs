@@ -1,6 +1,7 @@
 use super::*;
 use crate::{
     burner::module::testing::assert_rekeys,
+    errors::testing::ErrorMatcher,
     kits::speech::asr::qwen3_asr::{
         Qwen3AsrConfig,
         blocks::Qwen3AsrAudioEncoderMeta,
@@ -105,7 +106,7 @@ fn test_qwen3_asr_config_from_str() {
         "\"tie_word_embeddings\": true",
         "\"tie_word_embeddings\": false",
     );
-    crate::errors::testing::ErrorMatcher::unsupported()
+    ErrorMatcher::unsupported()
         .message_contains("tie_word_embeddings")
         .assert_err(&qwen3_asr_config_from_str(&untied));
 }

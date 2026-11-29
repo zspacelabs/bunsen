@@ -1396,7 +1396,7 @@ mod tests {
             .message_contains("routes take pre-norm layers")
             .assert_err(&ModuleInit::<DecoderStack>::try_init(
                 &config,
-                &crate::support::testing::cpu_device(),
+                &cpu_device(),
             ));
     }
 
@@ -1454,7 +1454,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_variant_lowering() {
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         let uniform = uniform(2);
         let patterned = PatternedStackConfig::new(
             vec![layer(Some(4)), layer(None)],
@@ -1502,7 +1502,7 @@ mod tests {
 
         use crate::burner::module::DTypeMapper;
 
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         let Some(half) = [DType::F16, DType::BF16]
             .into_iter()
             .find(|d| device.supports_dtype(*d))
@@ -1522,13 +1522,7 @@ mod tests {
         let stack = stack.map(&mut DTypeMapper::new(half));
         let table = stack.rotary(4, &device).tables[0].clone();
         assert_eq!(table.cos.dtype(), half);
-        let x = crate::support::testing::seeded_tensor::<4>(
-            3,
-            [1, 4, 2, 8],
-            Distribution::Default,
-            &device,
-        )
-        .cast(half);
+        let x = seeded_tensor::<4>(3, [1, 4, 2, 8], Distribution::Default, &device).cast(half);
         assert_eq!(
             table.apply(x.clone()).into_data(),
             f32_table.apply(x).into_data()
@@ -1541,7 +1535,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_kind_rotary() {
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         let global = RotaryEmbeddingConfig::new(0, 8)
             .with_base(1_000_000.0)
             .with_scaling(
@@ -1601,7 +1595,7 @@ mod tests {
     /// refused.
     #[test]
     fn test_layer_rotary_refusals() {
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         let short = uniform(2).to_structure().with_layer_rotary(vec![None]);
         ErrorMatcher::illegal()
             .message_contains("layer_rotary.len")
@@ -1723,7 +1717,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_rotary_range_is_a_slice() {
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         let stack: DecoderStack = uniform(1).to_structure().init(&device);
         let full = stack.rotary(12, &device);
         let range = stack.rotary_range(5..12, &device);
@@ -1769,7 +1763,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_hybrid_slots_and_caches() {
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         let config = hybrid();
         assert_eq!(config.layer_attends(), [false, false, true, false, true]);
         assert_eq!(config.layer_windows(), [None; 5]);
@@ -1887,7 +1881,7 @@ mod tests {
     #[serial]
     #[should_panic(expected = "decodes through a DeltaNetCache")]
     fn test_hybrid_refuses_a_kv_cache_alone() {
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         let stack: DecoderStack = hybrid().init(&device);
         let mut cache = stack.kv_cache_config(4).init(&device);
         let _ = stack.forward_hidden(

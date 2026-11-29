@@ -995,6 +995,7 @@ mod tests {
         errors::testing::ErrorMatcher,
         support::testing::{
             assert_meta,
+            assert_tensors_close,
             cpu_device,
             guarded_performance_device,
             seeded_tensor,
@@ -1482,15 +1483,15 @@ mod tests {
         let gpt = tiny_2026(&device);
         let ids: Tensor<2, Int> = Tensor::from_data([[3, 1, 4, 1, 5]], &device);
         let hidden = gpt.hidden_after(ids.clone(), None, &mut None);
-        crate::support::testing::assert_tensors_close(
+        assert_tensors_close(
             &LmDecoderOps::logits(&gpt, hidden),
             &gpt.forward(ids.clone(), &mut None),
-            burn::tensor::Tolerance::default(),
+            Tolerance::default(),
         );
-        crate::support::testing::assert_tensors_close(
+        assert_tensors_close(
             &LmDecoderOps::embed(&gpt, ids.clone()),
             &gpt.lm.embedding.forward(ids),
-            burn::tensor::Tolerance::default(),
+            Tolerance::default(),
         );
         assert_eq!(LmDecoderMeta::n_vocab(&gpt), 64, "the padded table");
         assert_eq!(LmDecoderMeta::n_logits(&gpt), 30, "the head's slice");

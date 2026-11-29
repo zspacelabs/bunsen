@@ -236,6 +236,7 @@ mod tests {
     use super::*;
     use crate::support::testing::{
         DeviceMemoryGuard,
+        cpu_device,
         guarded_performance_device,
         performance_device,
     };
@@ -366,7 +367,7 @@ mod tests {
     /// vector and its multiple, -1 against its negation, 0 at a right angle.
     #[test]
     fn test_tensor_to_vec_as_and_cosine() {
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         let t = Tensor::<2>::from_data([[1.0, 2.0], [3.0, 4.0]], &device);
         assert_eq!(tensor_to_vec_as::<f64, 2>(&t), [1.0, 2.0, 3.0, 4.0]);
         let a = [1.0f32, 2.0, 3.0];
@@ -378,7 +379,7 @@ mod tests {
     /// The integer and boolean readbacks are row-major.
     #[test]
     fn test_int_and_bool_readbacks() {
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         let ids = Tensor::<2, Int>::from_data([[1, -2], [3, 4]], &device);
         assert_eq!(int_tensor_to_vec(&ids), [1, -2, 3, 4]);
         assert_eq!(

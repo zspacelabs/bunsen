@@ -307,7 +307,7 @@ pub fn toy_tiktoken_pickle() -> Vec<u8> {
 }
 
 #[cfg(test)]
-mod toy_tokenizer_tests {
+mod tests {
     use super::*;
 
     const SPECIALS: &[(&str, i64)] = &[("<|im_start|>", 40), ("\n", 43)];

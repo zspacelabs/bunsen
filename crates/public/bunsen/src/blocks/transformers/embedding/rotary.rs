@@ -633,6 +633,7 @@ mod tests {
         },
         support::testing::{
             assert_scalar_close,
+            cpu_device,
             guarded_performance_device,
             seeded_tensor,
             tensor_to_vec_as,
@@ -644,7 +645,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_linear_scaling() {
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         let plain: RotaryEmbedding = RotaryEmbeddingConfig::new(8, 16).init(&device);
         let scaled: RotaryEmbedding = RotaryEmbeddingConfig::new(4, 16)
             .with_scaling(RopeScaling::Linear { factor: 2.0 })
@@ -718,7 +719,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_widening() {
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         let (seq_len, head_dim, rotary_dim) = (32, 12, 8);
         let config = RotaryEmbeddingConfig::new(seq_len, head_dim)
             .with_rotary_dim(Some(rotary_dim))
@@ -728,13 +729,8 @@ mod tests {
         let wide: RotaryEmbedding = config.with_widening(Widening::F32).init(&device);
         assert_eq!(wide.clip_range(1..3).widening, Widening::F32);
 
-        let x = crate::support::testing::seeded_tensor::<4>(
-            4,
-            [2, seq_len, 3, head_dim],
-            Distribution::Default,
-            &device,
-        )
-        .cast(DType::BF16);
+        let x = seeded_tensor::<4>(4, [2, seq_len, 3, head_dim], Distribution::Default, &device)
+            .cast(DType::BF16);
         let got = wide.apply(x.clone());
         assert_eq!(got.dtype(), DType::BF16);
         let expected = plain.apply(x.clone().cast(DType::F32)).cast(DType::BF16);
@@ -786,7 +782,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_base_must_be_positive_and_finite() {
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         for base in [0.0, -10.0, f64::NAN, f64::INFINITY] {
             let built: BunsenResult<RotaryEmbedding> = RotaryEmbeddingConfig::new(8, 4)
                 .with_base(base)
@@ -802,7 +798,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_a_fractional_base_is_kept() {
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         let tables = |base: f64| {
             let rotary: RotaryEmbedding = RotaryEmbeddingConfig::new(8, 4)
                 .with_base(base)
@@ -862,7 +858,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_partial_rotary() {
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         let (seq_len, head_dim, rotary_dim) = (6, 12, 4);
         for direction in [RotaryDirection::Forward, RotaryDirection::Reverse] {
             let cfg = RotaryEmbeddingConfig::new(seq_len, head_dim)
@@ -877,12 +873,8 @@ mod tests {
                 .with_direction(direction)
                 .init(&device);
 
-            let x = crate::support::testing::seeded_tensor::<4>(
-                2,
-                [2, seq_len, 3, head_dim],
-                Distribution::Default,
-                &device,
-            );
+            let x =
+                seeded_tensor::<4>(2, [2, seq_len, 3, head_dim], Distribution::Default, &device);
             let y = partial.apply(x.clone());
             assert_eq!(y.dims(), [2, seq_len, 3, head_dim]);
             y.clone()
@@ -941,7 +933,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_pair_layouts() {
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         assert_eq!(
             RotaryEmbeddingConfig::new(1, 2).pair_layout,
             RotaryPairLayout::Halves,
@@ -975,7 +967,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_interleaved_is_permuted_halves() {
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         let (seq_len, head_dim, rotary_dim) = (5, 12, 8);
         let to_halves: Vec<i64> = (0..rotary_dim as i64)
             .step_by(2)
@@ -988,12 +980,7 @@ mod tests {
         }
         let index = |v: &[i64]| Tensor::<1, burn::tensor::Int>::from_data(v, &device);
 
-        let x = crate::support::testing::seeded_tensor::<4>(
-            3,
-            [2, seq_len, 3, head_dim],
-            Distribution::Default,
-            &device,
-        );
+        let x = seeded_tensor::<4>(3, [2, seq_len, 3, head_dim], Distribution::Default, &device);
         for direction in [RotaryDirection::Forward, RotaryDirection::Reverse] {
             let config = RotaryEmbeddingConfig::new(seq_len, head_dim)
                 .with_rotary_dim(Some(rotary_dim))
@@ -1047,7 +1034,7 @@ mod tests {
     #[serial]
     #[should_panic(expected = "outside the table's")]
     fn test_clip_outside_positions() {
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         let table: RotaryEmbedding = RotaryEmbeddingConfig::new(4, 8)
             .with_start(10)
             .init(&device);

@@ -172,7 +172,10 @@ impl StreamClock {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::errors::testing::ErrorMatcher;
+    use crate::{
+        errors::testing::ErrorMatcher,
+        support::testing::assert_scalar_close,
+    };
 
     fn close(
         a: f64,
@@ -323,11 +326,7 @@ mod tests {
         };
         let clock = parent.for_region(&region);
         for s in [0, 8_000, 16_000, 31_999] {
-            crate::support::testing::assert_scalar_close(
-                clock.time_at(s),
-                parent.time_at(region.start + s),
-                1e-9,
-            );
+            assert_scalar_close(clock.time_at(s), parent.time_at(region.start + s), 1e-9);
         }
     }
 }

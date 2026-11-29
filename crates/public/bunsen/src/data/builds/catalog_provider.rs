@@ -197,6 +197,7 @@ mod tests {
             catalog::testing::fixtures,
             resources::Source,
         },
+        errors::testing::ErrorMatcher,
         support::testing::expect_variant,
     };
 
@@ -279,7 +280,7 @@ mod tests {
             .unwrap()
             .provider("resnet-classifier")
             .unwrap();
-        crate::errors::testing::ErrorMatcher::lookup()
+        ErrorMatcher::lookup()
             .message_contains("`resnet34` is ambiguous: torchvision/resnet34, timm/resnet34")
             .assert_err(&resnet.lookup("resnet34"));
         assert_eq!(

@@ -1037,7 +1037,6 @@ mod tests {
 
     #[test]
     #[serial]
-    #[allow(unused)]
     fn test_csa_forward() {
         let device = cpu_device();
 
@@ -1051,8 +1050,6 @@ mod tests {
 
         let cfg = CausalSelfAttentionConfig::new(n_heads, n_kv_heads, d_model);
         let csa: CausalSelfAttention = cfg.init(layer_index, &device);
-
-        let head_dim = csa.head_dim();
 
         let re_cfg = RotaryEmbeddingConfig::new(seq_len, csa.head_dim());
         let r_emb: RotaryEmbedding = re_cfg.init(&device);

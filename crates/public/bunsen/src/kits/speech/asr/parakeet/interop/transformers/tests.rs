@@ -1,6 +1,7 @@
 use super::*;
 use crate::{
     blocks::signals::DwStridingSubsamplingConfig,
+    errors::testing::ErrorMatcher,
     kits::speech::asr::parakeet::ParakeetTdtConfig,
     support::testing::assert_config_eq,
 };
@@ -104,11 +105,11 @@ fn test_parakeet_tdt_config() {
     assert_config_eq("the config", &config, &ParakeetTdtConfig::tdt_0_6b_v3());
 
     let ctc = V3.replace("parakeet_tdt", "parakeet_ctc");
-    crate::errors::testing::ErrorMatcher::unsupported()
+    ErrorMatcher::unsupported()
         .message_contains("`model_type`")
         .assert_err(&parakeet_tdt_config_from_str(&ctc));
     let mels = V3.replace("\"num_mel_bins\": 128", "\"num_mel_bins\": 80");
-    crate::errors::testing::ErrorMatcher::unsupported()
+    ErrorMatcher::unsupported()
         .message_contains("`encoder_config.num_mel_bins` is 80")
         .assert_err(&parakeet_tdt_config_from_str(&mels));
 }

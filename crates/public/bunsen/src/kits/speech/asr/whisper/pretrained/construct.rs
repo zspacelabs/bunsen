@@ -482,14 +482,17 @@ impl ConstructInit for WhisperConstructConfig {
 }
 
 #[cfg(test)]
-mod preset_tests {
+mod tests {
     use super::*;
-    use crate::kits::speech::asr::whisper::{
-        driver::{
-            WhisperEngineConfig,
-            WhisperTask,
+    use crate::{
+        errors::testing::ErrorMatcher,
+        kits::speech::asr::whisper::{
+            driver::{
+                WhisperEngineConfig,
+                WhisperTask,
+            },
+            pretrained::default_whisper_factory,
         },
-        pretrained::default_whisper_factory,
     };
 
     fn policy(
@@ -514,7 +517,7 @@ mod preset_tests {
 
         for row in ["openai/tiny.en", "openai/large-v3-turbo"] {
             assert!(policy(row).unwrap().presets.is_empty(), "{row}");
-            crate::errors::testing::ErrorMatcher::lookup()
+            ErrorMatcher::lookup()
                 .message_contains("no preset `translate`")
                 .assert_err(&policy(&format!("{row}[translate]")));
         }
@@ -552,69 +555,68 @@ mod preset_tests {
             crate::kits::speech::asr::whisper::WhisperFallbackConfig::upstream()
         );
     }
-}
 
-#[cfg(test)]
-mod reader_tests {
-    use super::*;
-    use crate::{
-        data::builds::DeferredBuild,
-        errors::testing::ErrorMatcher,
-    };
+    mod reader {
+        use super::*;
+        use crate::{
+            data::builds::DeferredBuild,
+            errors::testing::ErrorMatcher,
+        };
 
-    /// The checkpoint's `kind` chooses the reader when the hook is chosen,
-    /// before its file is opened: an unlabeled or `PyTorch` one gets the
-    /// `.pt` reader, a safetensors one the safetensors reader (with its
-    /// feature; refused naming the feature without), and a kind neither
-    /// reads is refused by name.
-    #[test]
-    fn test_the_kind_chooses_the_reader() {
-        let mut map = ResourceSet::given("mine", CHECKPOINT, "/no/such/model.safetensors");
-        let hook = WhisperConstructConfig::for_resource_set(&map).unwrap();
-        assert!(matches!(hook.reader, WhisperReader::Pytorch));
-
-        map.resources.get_mut(CHECKPOINT).unwrap().format = Some("pytorch fp16".to_string());
-        let hook = WhisperConstructConfig::for_resource_set(&map).unwrap();
-        assert!(matches!(hook.reader, WhisperReader::Pytorch));
-
-        map.resources.get_mut(CHECKPOINT).unwrap().format = Some(SAFETENSORS.to_string());
-        {
+        /// The checkpoint's `kind` chooses the reader when the hook is chosen,
+        /// before its file is opened: an unlabeled or `PyTorch` one gets the
+        /// `.pt` reader, a safetensors one the safetensors reader (with its
+        /// feature; refused naming the feature without), and a kind neither
+        /// reads is refused by name.
+        #[test]
+        fn test_the_kind_chooses_the_reader() {
+            let mut map = ResourceSet::given("mine", CHECKPOINT, "/no/such/model.safetensors");
             let hook = WhisperConstructConfig::for_resource_set(&map).unwrap();
-            assert!(matches!(hook.reader, WhisperReader::Safetensors));
-            assert!(
-                DeferredBuild::<WhisperConstructConfig>::from_resource_set(map.clone()).is_ok()
+            assert!(matches!(hook.reader, WhisperReader::Pytorch));
+
+            map.resources.get_mut(CHECKPOINT).unwrap().format = Some("pytorch fp16".to_string());
+            let hook = WhisperConstructConfig::for_resource_set(&map).unwrap();
+            assert!(matches!(hook.reader, WhisperReader::Pytorch));
+
+            map.resources.get_mut(CHECKPOINT).unwrap().format = Some(SAFETENSORS.to_string());
+            {
+                let hook = WhisperConstructConfig::for_resource_set(&map).unwrap();
+                assert!(matches!(hook.reader, WhisperReader::Safetensors));
+                assert!(
+                    DeferredBuild::<WhisperConstructConfig>::from_resource_set(map.clone()).is_ok()
+                );
+            }
+
+            // A sharded family under the key: its first resource speaks.
+            let mut sharded = ResourceSet::new("sharded");
+            for key in ["checkpoint.00001", "checkpoint.00002", "checkpoint.index"] {
+                let mut r = crate::data::resources::Resource::given(key, format!("/no/such/{key}"));
+                r.format = Some(if key.ends_with("index") {
+                    crate::data::resources::SAFETENSORS_INDEX.to_string()
+                } else {
+                    SAFETENSORS.to_string()
+                });
+                sharded.insert(r);
+            }
+            assert!(matches!(
+                WhisperConstructConfig::for_resource_set(&sharded)
+                    .unwrap()
+                    .reader,
+                WhisperReader::Safetensors
+            ));
+
+            map.resources.get_mut(CHECKPOINT).unwrap().format = Some("burnpack".to_string());
+            ErrorMatcher::unsupported()
+                .frame_contains("checkpoint")
+                .display_contains("checkpoint: no reader for a \"burnpack\"")
+                .assert_err(&WhisperConstructConfig::for_resource_set(&map));
+            ErrorMatcher::unsupported().assert_err(
+                &DeferredBuild::<WhisperConstructConfig>::from_resource_set(map),
             );
+
+            ErrorMatcher::lookup().assert_err(&WhisperConstructConfig::for_resource_set(
+                &ResourceSet::new("empty"),
+            ));
         }
-
-        // A sharded family under the key: its first resource speaks.
-        let mut sharded = ResourceSet::new("sharded");
-        for key in ["checkpoint.00001", "checkpoint.00002", "checkpoint.index"] {
-            let mut r = crate::data::resources::Resource::given(key, format!("/no/such/{key}"));
-            r.format = Some(if key.ends_with("index") {
-                crate::data::resources::SAFETENSORS_INDEX.to_string()
-            } else {
-                SAFETENSORS.to_string()
-            });
-            sharded.insert(r);
-        }
-        assert!(matches!(
-            WhisperConstructConfig::for_resource_set(&sharded)
-                .unwrap()
-                .reader,
-            WhisperReader::Safetensors
-        ));
-
-        map.resources.get_mut(CHECKPOINT).unwrap().format = Some("burnpack".to_string());
-        ErrorMatcher::unsupported()
-            .frame_contains("checkpoint")
-            .display_contains("checkpoint: no reader for a \"burnpack\"")
-            .assert_err(&WhisperConstructConfig::for_resource_set(&map));
-        ErrorMatcher::unsupported().assert_err(
-            &DeferredBuild::<WhisperConstructConfig>::from_resource_set(map),
-        );
-
-        ErrorMatcher::lookup().assert_err(&WhisperConstructConfig::for_resource_set(
-            &ResourceSet::new("empty"),
-        ));
     }
 }

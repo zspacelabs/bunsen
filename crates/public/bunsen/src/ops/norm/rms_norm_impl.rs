@@ -103,7 +103,10 @@ impl RmsNormOptions {
 mod tests {
     use burn::{
         Tensor,
-        tensor::Distribution,
+        tensor::{
+            Distribution,
+            Tolerance,
+        },
     };
     use serial_test::serial;
 
@@ -111,6 +114,7 @@ mod tests {
     use crate::support::testing::{
         ROUNDING,
         assert_tensors_close,
+        cpu_device,
         guarded_performance_device,
         seeded_tensor,
     };
@@ -144,7 +148,7 @@ mod tests {
     fn test_widenings() {
         use burn::tensor::DType;
 
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         let x: Tensor<2> = Tensor::from_data(
             [[0.5f32, -1.25, 2.0, 3.5], [-0.75, 4.0, 1.5, -2.25]],
             &device,
@@ -175,7 +179,7 @@ mod tests {
             got.into_data().assert_eq(&expected.into_data(), true);
             options.norm(x.clone()).into_data().assert_approx_eq::<f32>(
                 &RmsNormOptions::default().norm(x.clone()).into_data(),
-                burn::tensor::Tolerance::absolute(1e-6),
+                Tolerance::absolute(1e-6),
             );
         }
     }

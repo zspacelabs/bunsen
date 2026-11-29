@@ -664,8 +664,10 @@ mod tests {
         },
         burner::module::testing::assert_rekeys,
         contracts::assert_shape_contract,
+        errors::testing::ErrorMatcher,
         support::testing::{
             assert_tensors_close,
+            cpu_device,
             expect_variant,
             guarded_performance_device,
             seeded_tensor,
@@ -743,7 +745,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_block_without_an_attn_norm() {
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         let [batch, seq_len, d_model] = [2, 5, 16];
         let config = CausalDecoderBlockConfig::new(
             CausalSelfAttentionConfig::new(4, 2, d_model).into(),
@@ -842,7 +844,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_post_norms_sandwich_each_sublayer() {
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         let [batch, seq_len, d_model] = [2, 5, 16];
         let config = CausalDecoderBlockConfig::new(
             CausalSelfAttentionConfig::new(4, 2, d_model).into(),
@@ -901,7 +903,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_layer_scales() {
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         let config = CausalDecoderBlockConfig::new(
             CausalSelfAttentionConfig::new(4, 2, 16).into(),
             crate::blocks::mlp::BunsenGatedMlpConfig::new(16, 24).into(),
@@ -956,7 +958,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_post_norm_block_normalizes_each_sum() {
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         let [batch, seq_len, d_model] = [2, 5, 16];
         let mut block: CausalDecoderBlock = CausalDecoderBlockConfig::new(
             CausalSelfAttentionConfig::new(4, 2, d_model)
@@ -1027,7 +1029,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_conditioned_block_scales_the_mlp_input() {
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         let [batch, seq_len, d_model] = [2, 5, 16];
         let block: CausalDecoderBlock = conditioned(d_model).init(0, &device);
         let scale = block.mlp_scale.as_ref().expect("a conditioned block");
@@ -1065,7 +1067,7 @@ mod tests {
     #[serial]
     #[should_panic(expected = "needs its condition")]
     fn test_conditioned_block_needs_its_condition() {
-        let device = crate::support::testing::cpu_device();
+        let device = cpu_device();
         let block: CausalDecoderBlock = conditioned(16).init(0, &device);
         let r_emb =
             RotaryEmbeddingConfig::new(3, block.attn.branch.attention().head_dim()).init(&device);
@@ -1076,8 +1078,8 @@ mod tests {
     #[test]
     #[serial]
     fn test_conditioned_block_width() {
-        let device = crate::support::testing::cpu_device();
-        crate::errors::testing::ErrorMatcher::illegal()
+        let device = cpu_device();
+        ErrorMatcher::illegal()
             .message_contains("mlp_scale.d_model")
             .assert_err(
                 &conditioned(16)

@@ -55,6 +55,7 @@ mod tests {
     use crate::{
         blocks::images::models::conv_net::ConvNetModel,
         burner::module::ModuleInit,
+        errors::testing::ErrorMatcher,
         kits::images::{
             classification::resnet::ResNetContractConfig,
             support::{
@@ -104,7 +105,7 @@ mod tests {
             .with_conv_stem_width(8)
             .init(&device);
         let card = ImageModelCard::new(ImageEvalTransformConfig::new().with_size([32, 32]));
-        crate::errors::testing::ErrorMatcher::unsupported()
+        ErrorMatcher::unsupported()
             .message_contains("headless")
             .assert_err(&classify_files(&headless, &card, &paths, 2, &device));
     }

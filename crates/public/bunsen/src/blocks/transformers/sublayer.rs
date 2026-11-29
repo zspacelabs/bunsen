@@ -382,6 +382,7 @@ mod tests {
         IDENTICAL,
         assert_tensors_close,
         cpu_device,
+        seeded_tensor,
     };
 
     fn rms() -> Option<BunsenNormalizationConfig> {
@@ -514,12 +515,8 @@ mod tests {
             scale.val().into_data(),
             Tensor::<1>::ones([width], &x.device()).into_data()
         );
-        let gamma: Tensor<1> = crate::support::testing::seeded_tensor(
-            4,
-            [width],
-            burn::tensor::Distribution::Default,
-            &x.device(),
-        );
+        let gamma: Tensor<1> =
+            seeded_tensor(4, [width], burn::tensor::Distribution::Default, &x.device());
         s.scale = Some(Param::from_tensor(gamma.clone()));
         let residual = n(&s.post, s.branch.forward(x.clone())) * gamma.unsqueeze::<2>();
         assert_tensors_close(&s.residual(x.clone(), f), &residual, tol);

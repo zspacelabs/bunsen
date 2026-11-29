@@ -20,10 +20,11 @@ pub fn unsupported_kind(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::errors::testing::ErrorMatcher;
 
     #[test]
     fn test_unsupported_kind() {
-        crate::errors::testing::ErrorMatcher::unsupported()
+        ErrorMatcher::unsupported()
             .message_eq("no Voxtral reader for a `checkpoint` of kind Some(\"gguf\")")
             .assert(&unsupported_kind("Voxtral", "checkpoint", Some("gguf")));
     }

@@ -187,11 +187,17 @@ impl ResultDType for BunsenGatedMlp {
 
 #[cfg(test)]
 mod tests {
-    use burn::tensor::Distribution;
+    use burn::tensor::{
+        Distribution,
+        Tolerance,
+    };
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::assert_meta;
+    use crate::support::testing::{
+        assert_meta,
+        assert_tensors_close,
+    };
 
     #[test]
     #[serial]
@@ -232,11 +238,7 @@ mod tests {
             let expected = mlp
                 .down_proj
                 .forward(act(mlp.gate_proj.forward(x.clone())) * mlp.up_proj.forward(x.clone()));
-            assert_tensors_close(
-                &mlp.forward(x.clone()),
-                &expected,
-                burn::tensor::Tolerance::default(),
-            );
+            assert_tensors_close(&mlp.forward(x.clone()), &expected, Tolerance::default());
         }
     }
 
@@ -257,10 +259,10 @@ mod tests {
         // With no gate bias, a zero input is the down projection's bias.
         let y = mlp.forward(Tensor::zeros([1, 2, 6], &device));
         let bias = mlp.down_proj.bias.as_ref().unwrap().val();
-        crate::support::testing::assert_tensors_close(
+        assert_tensors_close(
             &y,
             &bias.unsqueeze_dims::<3>(&[0, 0]).repeat_dim(1, 2),
-            burn::tensor::Tolerance::default(),
+            Tolerance::default(),
         );
 
         let config = BunsenGatedMlpConfig::new(6, 10)

@@ -104,6 +104,7 @@ impl ConstructInit for LayaConstructConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::errors::testing::ErrorMatcher;
 
     #[test]
     fn test_the_hook_follows_the_kind() {
@@ -127,7 +128,7 @@ mod tests {
             .unwrap()
             .resource_set();
         other.resources.get_mut(CHECKPOINT).unwrap().format = Some("gguf".to_string());
-        crate::errors::testing::ErrorMatcher::unsupported()
+        ErrorMatcher::unsupported()
             .message_contains("gguf")
             .assert_err(&LayaConstructConfig::for_resource_set(&other));
     }

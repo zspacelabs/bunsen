@@ -57,10 +57,13 @@ mod tests {
     use std::path::Path;
 
     use super::*;
-    use crate::data::resources::{
-        Provenance,
-        ResolvedResource,
-        ResourceSet,
+    use crate::{
+        data::resources::{
+            Provenance,
+            ResolvedResource,
+            ResourceSet,
+        },
+        errors::testing::ErrorMatcher,
     };
 
     /// A safetensors file of one `F32` tensor of 2 under `name`.
@@ -128,7 +131,7 @@ mod tests {
         std::fs::write(&pth, b"not a pickle").unwrap();
         let state_dict = loaded(&[("checkpoint", &pth)]);
         assert!(!checkpoint_is_safetensors(&state_dict, "checkpoint"));
-        crate::errors::testing::ErrorMatcher::new()
+        ErrorMatcher::new()
             .frame_contains("reading toy's checkpoint")
             .assert_err(&checkpoint_tensors(&state_dict, "checkpoint").map(|_| ()));
     }

@@ -430,6 +430,7 @@ impl StreamingFeatures for NemoMelFeatures {
 
 #[cfg(test)]
 mod tests {
+    use burn::tensor::Tolerance;
     use serial_test::serial;
 
     use super::*;
@@ -529,7 +530,7 @@ mod tests {
                 .into_data()
                 .assert_approx_eq::<f32>(
                     &whole.clone().slice_dim(1, 0..valid).into_data(),
-                    burn::tensor::Tolerance::absolute(1e-4),
+                    Tolerance::absolute(1e-4),
                 );
         }
         assert_eq!(lengths, [samples.len() / 160]);

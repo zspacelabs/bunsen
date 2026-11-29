@@ -181,7 +181,10 @@ impl WhisperTokenLayoutConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::errors::testing::ErrorMatcher;
+    use crate::{
+        errors::testing::ErrorMatcher,
+        support::testing::assert_scalar_close,
+    };
 
     #[test]
     fn test_languages_table() {
@@ -244,6 +247,6 @@ mod tests {
             / 1000.0;
         let step_seconds = WhisperTokenLayoutConfig::new().timestamp_step_seconds
             / super::super::WHISPER_ENCODER_STRIDE as f64;
-        crate::support::testing::assert_scalar_close(hop_seconds, step_seconds, 1e-12);
+        assert_scalar_close(hop_seconds, step_seconds, 1e-12);
     }
 }

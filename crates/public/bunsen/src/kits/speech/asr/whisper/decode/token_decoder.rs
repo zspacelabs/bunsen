@@ -716,292 +716,295 @@ mod tests {
             );
         }
     }
-}
 
-/// The search seam: the beam decoder at width one is the greedy decoder
-/// (I7), the cache permutes as the search asks, and the filters reach it.
-#[cfg(test)]
-mod search_tests {
-    use burn::tensor::{
-        Distribution,
-        Tolerance,
-    };
-    use serial_test::serial;
+    /// The search seam: the beam decoder at width one is the greedy decoder
+    /// (I7), the cache permutes as the search asks, and the filters reach it.
+    #[cfg(test)]
+    mod search {
+        use burn::tensor::{
+            Distribution,
+            Tolerance,
+        };
+        use serial_test::serial;
 
-    use super::*;
-    use crate::{
-        kits::{
-            speech::asr::whisper::testing::tiny_whisper,
-            support::decoding::{
-                BeamSearch,
-                SuppressTokens,
+        use super::*;
+        use crate::{
+            kits::{
+                speech::asr::whisper::testing::tiny_whisper,
+                support::decoding::{
+                    BeamSearch,
+                    SuppressTokens,
+                },
             },
-        },
-        support::testing::{
-            assert_scalar_close,
-            guarded_performance_device,
-            seeded_tensor,
-        },
-    };
-
-    type F = f32;
-
-    const VOCAB: usize = 32;
-    const EOT: i64 = 31;
-
-    /// A tiny model, seeded so a near-tie ranks the same way every run.
-    fn tiny_model(device: &burn::prelude::Device) -> Whisper {
-        tiny_whisper(VOCAB, 12, Some(11), device)
-    }
-
-    fn windows(
-        n: usize,
-        device: &burn::prelude::Device,
-    ) -> Tensor<3> {
-        seeded_tensor(109, [n, 8, 16], Distribution::Default, device)
-    }
-
-    /// I7: a beam search of width one returns exactly what greedy returns,
-    /// row for row, with and without a cap in the way.
-    #[test]
-    #[serial]
-    fn test_beam_of_one_is_greedy() {
-        let (device, _memory) = guarded_performance_device();
-        let model = tiny_model(&device);
-        let mels = windows(3, &device);
-
-        for max_tokens in [2, 224] {
-            let config = DecodeConfig::new(vec![1, 2], EOT).with_max_tokens(max_tokens);
-            let greedy = model.decode_windows(mels.clone(), &config, &[]);
-
-            let mut beam = BeamSearch::new(1, [EOT], None);
-            let wide = model.decode_windows_with(mels.clone(), &config, &mut beam, &[]);
-            assert_eq!(wide, greedy, "beam of one at a cap of {max_tokens}");
-            assert!(greedy.iter().all(|row| row.len() <= max_tokens));
-        }
-    }
-
-    /// A wider beam decodes every audio to something within the cap, and
-    /// the same thing every time.
-    #[test]
-    #[serial]
-    fn test_beam_search_runs_wider() {
-        let (device, _memory) = guarded_performance_device();
-        let model = tiny_model(&device);
-        let mels = windows(2, &device);
-
-        let config = DecodeConfig::new(vec![1, 2], EOT)
-            .with_max_tokens(6)
-            .with_search(
-                SearchConfig::new()
-                    .with_beam_size(3)
-                    .with_patience(Some(2.0)),
-            );
-        let first = model.decode_windows(mels.clone(), &config, &[]);
-        assert_eq!(first.len(), 2, "one answer per audio, not per beam");
-        assert!(first.iter().all(|row| row.len() <= 6));
-        assert!(first.iter().all(|row| !row.contains(&EOT)));
-
-        let again = model.decode_windows(mels, &config, &[]);
-        assert_eq!(again, first);
-    }
-
-    /// Reordering the cache is the same as having built it in that order:
-    /// two rows with the same audio, swapped, continue as the swapped
-    /// build would.
-    #[test]
-    #[serial]
-    fn test_reorder_permutes_the_self_attention_cache() {
-        let (device, _memory) = guarded_performance_device();
-        let model = tiny_model(&device);
-        let mels = windows(1, &device).repeat_dim(0, 2);
-
-        let prompts = |rows: Vec<i64>| feed_tensor(&rows, 2, &device);
-        let next = feed_tensor(&[5, 5], 1, &device);
-
-        let mut swapped = model.decoder.new_cache(model.forward_encoder(mels.clone()));
-        model
-            .decoder
-            .forward_cached(prompts(vec![1, 2, 3, 4]), &mut swapped);
-        swapped.reorder(&[1, 0]);
-        let after_swap = model.decoder.forward_cached(next.clone(), &mut swapped);
-
-        let mut built = model.decoder.new_cache(model.forward_encoder(mels.clone()));
-        model
-            .decoder
-            .forward_cached(prompts(vec![3, 4, 1, 2]), &mut built);
-        let as_built = model.decoder.forward_cached(next.clone(), &mut built);
-
-        after_swap
-            .to_data_as::<F>()
-            .assert_approx_eq::<F>(&as_built.to_data_as::<F>(), Tolerance::permissive());
-
-        // Duplicating a row is a branch: both rows continue identically.
-        let mut branched = model.decoder.new_cache(model.forward_encoder(mels));
-        model
-            .decoder
-            .forward_cached(prompts(vec![1, 2, 3, 4]), &mut branched);
-        branched.reorder(&[0, 0]);
-        let both = model.decoder.forward_cached(next, &mut branched);
-        let [_, positions, vocab] = both.dims();
-        let row0 = both.clone().slice_dim(0, 0..1).reshape([positions, vocab]);
-        let row1 = both.slice_dim(0, 1..2).reshape([positions, vocab]);
-        row0.to_data_as::<F>()
-            .assert_approx_eq::<F>(&row1.to_data_as::<F>(), Tolerance::permissive());
-    }
-
-    /// Filters are consulted every step: with everything but one id
-    /// suppressed, greedy emits that id to the cap, and a beam of two
-    /// emits only its two allowed ids.
-    #[test]
-    #[serial]
-    fn test_filters_reach_the_search() {
-        let (device, _memory) = guarded_performance_device();
-        let model = tiny_model(&device);
-        let mels = windows(1, &device);
-
-        let only = |allowed: &[i64]| -> Vec<Arc<dyn LogitFilter>> {
-            let ids = (0..VOCAB as i64).filter(|id| !allowed.contains(id));
-            vec![Arc::new(SuppressTokens::new(ids))]
+            support::testing::{
+                assert_scalar_close,
+                guarded_performance_device,
+                seeded_tensor,
+            },
         };
 
-        let config = DecodeConfig::new(vec![1, 2], EOT).with_max_tokens(4);
-        let out = model.decode_windows(mels.clone(), &config, &only(&[7]));
-        assert_eq!(out, vec![vec![7, 7, 7, 7]]);
+        type F = f32;
 
-        let config = config.with_search(SearchConfig::new().with_beam_size(2));
-        let out = model.decode_windows(mels, &config, &only(&[7, 9]));
-        assert_eq!(out[0].len(), 4);
-        assert!(out[0].iter().all(|t| *t == 7 || *t == 9), "{out:?}");
-    }
+        const VOCAB: usize = 32;
+        const EOT: i64 = 31;
 
-    /// Sampling with best-of: one answer per audio from three
-    /// trajectories, repeatable under the backend's seed; the no-speech
-    /// probe reads a probability when asked for, and nothing otherwise.
-    #[test]
-    #[serial]
-    fn test_sampling_best_of_and_the_probe() {
-        let (device, _memory) = guarded_performance_device();
-        let model = tiny_model(&device);
-        let mels = windows(2, &device);
-
-        // The prompt opens with 1, so that is the "sot" the probe reads at;
-        // 7 stands in for <|nospeech|>.
-        let config = DecodeConfig::new(vec![1, 2], EOT)
-            .with_max_tokens(4)
-            .with_search(
-                SearchConfig::new()
-                    .with_temperature(0.7)
-                    .with_best_of(Some(3)),
-            )
-            .with_sot_token(Some(1))
-            .with_no_speech_token(Some(7));
-
-        device.seed(3);
-        let first = model.decode_windows_full(mels.clone(), &config, &[]);
-        assert_eq!(first.len(), 2, "one answer per audio, not per trajectory");
-        for d in &first {
-            assert_eq!(d.temperature, 0.7);
-            assert!(d.tokens.len() <= 4);
-            let p = d.no_speech_prob.expect("probed");
-            assert!((0.0..=1.0).contains(&p), "{p}");
-            assert!(d.sum_logprob <= 0.0);
-            assert!(d.avg_logprob() <= 0.0);
+        /// A tiny model, seeded so a near-tie ranks the same way every run.
+        fn tiny_model(device: &burn::prelude::Device) -> Whisper {
+            tiny_whisper(VOCAB, 12, Some(11), device)
         }
 
-        device.seed(3);
-        let again = model.decode_windows_full(mels.clone(), &config, &[]);
-        assert_eq!(again, first, "repeatable under the seed");
+        fn windows(
+            n: usize,
+            device: &burn::prelude::Device,
+        ) -> Tensor<3> {
+            seeded_tensor(109, [n, 8, 16], Distribution::Default, device)
+        }
 
-        let plain = model.decode_windows_full(
-            mels,
-            &DecodeConfig::new(vec![1, 2], EOT).with_max_tokens(4),
-            &[],
-        );
-        assert!(
-            plain
-                .iter()
-                .all(|d| d.no_speech_prob.is_none() && d.temperature == 0.0)
-        );
-    }
+        /// I7: a beam search of width one returns exactly what greedy returns,
+        /// row for row, with and without a cap in the way.
+        #[test]
+        #[serial]
+        fn test_beam_of_one_is_greedy() {
+            let (device, _memory) = guarded_performance_device();
+            let model = tiny_model(&device);
+            let mels = windows(3, &device);
 
-    /// **I10, at the cache.** A cross-attention cache shared by a group of
-    /// rows says what a cache with a copy per row says: the same logits
-    /// over a prompt, a permutation of the self-attention cache, and a step
-    /// after it.
-    #[test]
-    #[serial]
-    fn test_shared_cross_kv_matches_materialized() {
-        let (device, _memory) = guarded_performance_device();
-        let model = tiny_model(&device);
-        let xa = model.forward_encoder(windows(2, &device));
-        let group = 3;
+            for max_tokens in [2, 224] {
+                let config = DecodeConfig::new(vec![1, 2], EOT).with_max_tokens(max_tokens);
+                let greedy = model.decode_windows(mels.clone(), &config, &[]);
 
-        let mut shared = model.decoder.new_cache_grouped(xa.clone(), group);
-        assert_eq!(shared.group(), group);
-        let mut materialized = model
-            .decoder
-            .new_cache(repeat_interleave::<3, 4, _>(xa, group, 0));
-        assert_eq!(materialized.group(), 1);
-
-        // Six rows: audio 0's three beams, audio 1's three, with different
-        // prompts so the rows are told apart.
-        let prompts = feed_tensor(&[1, 2, 1, 3, 1, 4, 2, 1, 3, 1, 4, 1], 2, &device);
-        let a = model.decoder.forward_cached(prompts.clone(), &mut shared);
-        let b = model.decoder.forward_cached(prompts, &mut materialized);
-        a.to_data_as::<F>()
-            .assert_approx_eq::<F>(&b.to_data_as::<F>(), Tolerance::permissive());
-
-        // Beams branch: the same permutation on both, then a step.
-        let sources = [1, 0, 1, 5, 5, 3];
-        shared.reorder(&sources);
-        materialized.reorder(&sources);
-        let next = feed_tensor(&[7, 8, 9, 7, 8, 9], 1, &device);
-        let a = model.decoder.forward_cached(next.clone(), &mut shared);
-        let b = model.decoder.forward_cached(next, &mut materialized);
-        a.to_data_as::<F>()
-            .assert_approx_eq::<F>(&b.to_data_as::<F>(), Tolerance::permissive());
-    }
-
-    /// **I10, at the search.** A beam search on the shared cache returns
-    /// what the materialized ground returns: the same ids and the same
-    /// score, within tolerance. Under a ramp that keeps the untrained
-    /// model's candidates apart, so a last-bit difference between the two
-    /// kernel shapes cannot flip a near-tie.
-    #[test]
-    #[serial]
-    fn test_beam_search_on_shared_cross_kv_is_the_ground() {
-        #[derive(Debug)]
-        struct Ramp;
-        impl LogitFilter for Ramp {
-            fn apply(
-                &self,
-                logits: Tensor<2>,
-                _tokens: &[Vec<i64>],
-                _prompt_len: usize,
-            ) -> Tensor<2> {
-                let [rows, vocab] = logits.dims();
-                let ramp: Tensor<1> =
-                    Tensor::arange(0..vocab as i64, &logits.device()).float() * 0.05;
-                logits + ramp.unsqueeze::<2>().expand([rows, vocab])
+                let mut beam = BeamSearch::new(1, [EOT], None);
+                let wide = model.decode_windows_with(mels.clone(), &config, &mut beam, &[]);
+                assert_eq!(wide, greedy, "beam of one at a cap of {max_tokens}");
+                assert!(greedy.iter().all(|row| row.len() <= max_tokens));
             }
         }
-        let filters: Vec<Arc<dyn LogitFilter>> = vec![Arc::new(Ramp)];
 
-        let (device, _memory) = guarded_performance_device();
-        let model = tiny_model(&device);
-        let mels = windows(2, &device);
-        let base = DecodeConfig::new(vec![1, 2], EOT)
-            .with_max_tokens(6)
-            .with_search(SearchConfig::new().with_beam_size(3));
+        /// A wider beam decodes every audio to something within the cap, and
+        /// the same thing every time.
+        #[test]
+        #[serial]
+        fn test_beam_search_runs_wider() {
+            let (device, _memory) = guarded_performance_device();
+            let model = tiny_model(&device);
+            let mels = windows(2, &device);
 
-        let shared = model.decode_windows_full(mels.clone(), &base, &filters);
-        let ground =
-            model.decode_windows_full(mels, &base.clone().with_shared_cross_kv(false), &filters);
-        assert_eq!(shared.len(), 2);
-        for (s, g) in shared.iter().zip(&ground) {
-            assert_eq!(s.tokens, g.tokens);
-            assert_scalar_close(s.sum_logprob, g.sum_logprob, 1e-3);
+            let config = DecodeConfig::new(vec![1, 2], EOT)
+                .with_max_tokens(6)
+                .with_search(
+                    SearchConfig::new()
+                        .with_beam_size(3)
+                        .with_patience(Some(2.0)),
+                );
+            let first = model.decode_windows(mels.clone(), &config, &[]);
+            assert_eq!(first.len(), 2, "one answer per audio, not per beam");
+            assert!(first.iter().all(|row| row.len() <= 6));
+            assert!(first.iter().all(|row| !row.contains(&EOT)));
+
+            let again = model.decode_windows(mels, &config, &[]);
+            assert_eq!(again, first);
+        }
+
+        /// Reordering the cache is the same as having built it in that order:
+        /// two rows with the same audio, swapped, continue as the swapped
+        /// build would.
+        #[test]
+        #[serial]
+        fn test_reorder_permutes_the_self_attention_cache() {
+            let (device, _memory) = guarded_performance_device();
+            let model = tiny_model(&device);
+            let mels = windows(1, &device).repeat_dim(0, 2);
+
+            let prompts = |rows: Vec<i64>| feed_tensor(&rows, 2, &device);
+            let next = feed_tensor(&[5, 5], 1, &device);
+
+            let mut swapped = model.decoder.new_cache(model.forward_encoder(mels.clone()));
+            model
+                .decoder
+                .forward_cached(prompts(vec![1, 2, 3, 4]), &mut swapped);
+            swapped.reorder(&[1, 0]);
+            let after_swap = model.decoder.forward_cached(next.clone(), &mut swapped);
+
+            let mut built = model.decoder.new_cache(model.forward_encoder(mels.clone()));
+            model
+                .decoder
+                .forward_cached(prompts(vec![3, 4, 1, 2]), &mut built);
+            let as_built = model.decoder.forward_cached(next.clone(), &mut built);
+
+            after_swap
+                .to_data_as::<F>()
+                .assert_approx_eq::<F>(&as_built.to_data_as::<F>(), Tolerance::permissive());
+
+            // Duplicating a row is a branch: both rows continue identically.
+            let mut branched = model.decoder.new_cache(model.forward_encoder(mels));
+            model
+                .decoder
+                .forward_cached(prompts(vec![1, 2, 3, 4]), &mut branched);
+            branched.reorder(&[0, 0]);
+            let both = model.decoder.forward_cached(next, &mut branched);
+            let [_, positions, vocab] = both.dims();
+            let row0 = both.clone().slice_dim(0, 0..1).reshape([positions, vocab]);
+            let row1 = both.slice_dim(0, 1..2).reshape([positions, vocab]);
+            row0.to_data_as::<F>()
+                .assert_approx_eq::<F>(&row1.to_data_as::<F>(), Tolerance::permissive());
+        }
+
+        /// Filters are consulted every step: with everything but one id
+        /// suppressed, greedy emits that id to the cap, and a beam of two
+        /// emits only its two allowed ids.
+        #[test]
+        #[serial]
+        fn test_filters_reach_the_search() {
+            let (device, _memory) = guarded_performance_device();
+            let model = tiny_model(&device);
+            let mels = windows(1, &device);
+
+            let only = |allowed: &[i64]| -> Vec<Arc<dyn LogitFilter>> {
+                let ids = (0..VOCAB as i64).filter(|id| !allowed.contains(id));
+                vec![Arc::new(SuppressTokens::new(ids))]
+            };
+
+            let config = DecodeConfig::new(vec![1, 2], EOT).with_max_tokens(4);
+            let out = model.decode_windows(mels.clone(), &config, &only(&[7]));
+            assert_eq!(out, vec![vec![7, 7, 7, 7]]);
+
+            let config = config.with_search(SearchConfig::new().with_beam_size(2));
+            let out = model.decode_windows(mels, &config, &only(&[7, 9]));
+            assert_eq!(out[0].len(), 4);
+            assert!(out[0].iter().all(|t| *t == 7 || *t == 9), "{out:?}");
+        }
+
+        /// Sampling with best-of: one answer per audio from three
+        /// trajectories, repeatable under the backend's seed; the no-speech
+        /// probe reads a probability when asked for, and nothing otherwise.
+        #[test]
+        #[serial]
+        fn test_sampling_best_of_and_the_probe() {
+            let (device, _memory) = guarded_performance_device();
+            let model = tiny_model(&device);
+            let mels = windows(2, &device);
+
+            // The prompt opens with 1, so that is the "sot" the probe reads at;
+            // 7 stands in for <|nospeech|>.
+            let config = DecodeConfig::new(vec![1, 2], EOT)
+                .with_max_tokens(4)
+                .with_search(
+                    SearchConfig::new()
+                        .with_temperature(0.7)
+                        .with_best_of(Some(3)),
+                )
+                .with_sot_token(Some(1))
+                .with_no_speech_token(Some(7));
+
+            device.seed(3);
+            let first = model.decode_windows_full(mels.clone(), &config, &[]);
+            assert_eq!(first.len(), 2, "one answer per audio, not per trajectory");
+            for d in &first {
+                assert_eq!(d.temperature, 0.7);
+                assert!(d.tokens.len() <= 4);
+                let p = d.no_speech_prob.expect("probed");
+                assert!((0.0..=1.0).contains(&p), "{p}");
+                assert!(d.sum_logprob <= 0.0);
+                assert!(d.avg_logprob() <= 0.0);
+            }
+
+            device.seed(3);
+            let again = model.decode_windows_full(mels.clone(), &config, &[]);
+            assert_eq!(again, first, "repeatable under the seed");
+
+            let plain = model.decode_windows_full(
+                mels,
+                &DecodeConfig::new(vec![1, 2], EOT).with_max_tokens(4),
+                &[],
+            );
+            assert!(
+                plain
+                    .iter()
+                    .all(|d| d.no_speech_prob.is_none() && d.temperature == 0.0)
+            );
+        }
+
+        /// **I10, at the cache.** A cross-attention cache shared by a group of
+        /// rows says what a cache with a copy per row says: the same logits
+        /// over a prompt, a permutation of the self-attention cache, and a step
+        /// after it.
+        #[test]
+        #[serial]
+        fn test_shared_cross_kv_matches_materialized() {
+            let (device, _memory) = guarded_performance_device();
+            let model = tiny_model(&device);
+            let xa = model.forward_encoder(windows(2, &device));
+            let group = 3;
+
+            let mut shared = model.decoder.new_cache_grouped(xa.clone(), group);
+            assert_eq!(shared.group(), group);
+            let mut materialized = model
+                .decoder
+                .new_cache(repeat_interleave::<3, 4, _>(xa, group, 0));
+            assert_eq!(materialized.group(), 1);
+
+            // Six rows: audio 0's three beams, audio 1's three, with different
+            // prompts so the rows are told apart.
+            let prompts = feed_tensor(&[1, 2, 1, 3, 1, 4, 2, 1, 3, 1, 4, 1], 2, &device);
+            let a = model.decoder.forward_cached(prompts.clone(), &mut shared);
+            let b = model.decoder.forward_cached(prompts, &mut materialized);
+            a.to_data_as::<F>()
+                .assert_approx_eq::<F>(&b.to_data_as::<F>(), Tolerance::permissive());
+
+            // Beams branch: the same permutation on both, then a step.
+            let sources = [1, 0, 1, 5, 5, 3];
+            shared.reorder(&sources);
+            materialized.reorder(&sources);
+            let next = feed_tensor(&[7, 8, 9, 7, 8, 9], 1, &device);
+            let a = model.decoder.forward_cached(next.clone(), &mut shared);
+            let b = model.decoder.forward_cached(next, &mut materialized);
+            a.to_data_as::<F>()
+                .assert_approx_eq::<F>(&b.to_data_as::<F>(), Tolerance::permissive());
+        }
+
+        /// **I10, at the search.** A beam search on the shared cache returns
+        /// what the materialized ground returns: the same ids and the same
+        /// score, within tolerance. Under a ramp that keeps the untrained
+        /// model's candidates apart, so a last-bit difference between the two
+        /// kernel shapes cannot flip a near-tie.
+        #[test]
+        #[serial]
+        fn test_beam_search_on_shared_cross_kv_is_the_ground() {
+            #[derive(Debug)]
+            struct Ramp;
+            impl LogitFilter for Ramp {
+                fn apply(
+                    &self,
+                    logits: Tensor<2>,
+                    _tokens: &[Vec<i64>],
+                    _prompt_len: usize,
+                ) -> Tensor<2> {
+                    let [rows, vocab] = logits.dims();
+                    let ramp: Tensor<1> =
+                        Tensor::arange(0..vocab as i64, &logits.device()).float() * 0.05;
+                    logits + ramp.unsqueeze::<2>().expand([rows, vocab])
+                }
+            }
+            let filters: Vec<Arc<dyn LogitFilter>> = vec![Arc::new(Ramp)];
+
+            let (device, _memory) = guarded_performance_device();
+            let model = tiny_model(&device);
+            let mels = windows(2, &device);
+            let base = DecodeConfig::new(vec![1, 2], EOT)
+                .with_max_tokens(6)
+                .with_search(SearchConfig::new().with_beam_size(3));
+
+            let shared = model.decode_windows_full(mels.clone(), &base, &filters);
+            let ground = model.decode_windows_full(
+                mels,
+                &base.clone().with_shared_cross_kv(false),
+                &filters,
+            );
+            assert_eq!(shared.len(), 2);
+            for (s, g) in shared.iter().zip(&ground) {
+                assert_eq!(s.tokens, g.tokens);
+                assert_scalar_close(s.sum_logprob, g.sum_logprob, 1e-3);
+            }
         }
     }
 }
