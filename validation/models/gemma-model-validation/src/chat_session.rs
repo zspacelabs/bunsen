@@ -4,7 +4,10 @@ use std::sync::Arc;
 
 use bunsen::{
     kits::support::decoding::SearchConfig,
-    support::testing::DeviceMemoryGuard,
+    support::testing::{
+        DeviceMemoryGuard,
+        performance_device,
+    },
 };
 use bunsen_tool::chat::{
     ChatModel,
@@ -23,7 +26,7 @@ use super::*;
 /// reply that stops before its budget stops on a stop token, as
 /// `transformers`' did: the end of a turn its presets probe.
 fn check_row(row: &str) {
-    let device = f32_device(row);
+    let device = performance_device();
     let _memory = DeviceMemoryGuard::new(&device);
     let fixture = chat_replies_reference();
     let chat = Arc::new(ChatModel::new(

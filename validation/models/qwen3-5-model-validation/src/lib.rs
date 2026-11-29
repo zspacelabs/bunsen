@@ -68,23 +68,6 @@ use serde::Deserialize;
 /// in the order the tests run them.
 pub const ROWS: [&str; 3] = ["qwen3.5-0.8b", "qwen3.5-2b", "qwen3.5-4b"];
 
-/// The [`ROWS`] whose float32 checks run on the CPU: their embedding table,
-/// in float32, is larger than the 2 GiB a wgpu buffer binding may hold
-/// (`qwen3.5-4b`'s 248320 by 2560, 2.5 GB), and CUDA's float32 matmuls (TF32
-/// on its tensor cores) are not exact enough to hold `transformers`' float32
-/// logits to the same tolerance.
-pub const CPU_ROWS: [&str; 1] = ["qwen3.5-4b"];
-
-/// The device a float32 check of `row` runs on: the CPU for [`CPU_ROWS`],
-/// else the performance device.
-pub fn f32_device(row: &str) -> Device {
-    if CPU_ROWS.contains(&row) {
-        bunsen::support::testing::cpu_device()
-    } else {
-        bunsen::support::testing::performance_device()
-    }
-}
-
 /// The rows held to `transformers` in bf16 on CUDA alone: those too large
 /// for a float32 run on a 24 GB device.
 pub const BF16_ROWS: [&str; 1] = ["qwen3.5-9b"];
