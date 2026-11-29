@@ -1,4 +1,4 @@
-//! The model-choosing flags: `--model`, the stage flags and `--patch`.
+//! The model-choosing flags: `--model`, the selection flags and `--patch`.
 use std::rc::Rc;
 
 use bunsen::{
@@ -19,11 +19,17 @@ use bunsen::{
 use bunsen_app::catalog::{
     SelectionFlags,
     SelectionStageArgs,
+    select_help,
 };
-use clap::ArgMatches;
 use serde_json::{
     Map,
     Value,
+};
+
+use crate::support::{
+    LIST_MODELS,
+    ModelMenu,
+    list_is_alone,
 };
 
 /// The built-in catalog's stack, imported once per thread: what the
@@ -75,18 +81,21 @@ pub fn log_build(
 /// How a command chooses its model and patches its config, for
 /// `#[command(flatten)]`.
 ///
-/// The stage flags are read back in command-line order from the command's
-/// [`ArgMatches`] ([`flags`](Self::flags)), so a command taking these needs
-/// its own matches.
+/// A command calls [`answer_early`](Self::answer_early) first, which
+/// answers `--select-help` and `--model list` before it reads input or opens
+/// a device.
 #[derive(clap::Args, Debug, Clone, Default)]
 pub struct ChooseArgs {
     /// The model: a build's name, a group of builds, or `hf:org/repo`.
     ///
     /// A build by its full name, its bare name or an alias
     /// (`qwen/qwen3/qwen3-0.6b`, `qwen3-0.6b`); a group of them (`qwen`,
-    /// `gemma/gemma`), which the defaults and the stage flags choose within;
-    /// a named selection (`default`); or `hf:org/repo`, a Hugging Face repo
-    /// no build describes. Repeatable: several names are one `from`.
+    /// `gemma/gemma`), which the defaults and `--select` choose within; a
+    /// named selection (`default`); or `hf:org/repo`, a Hugging Face repo no
+    /// build describes. Repeatable: several names are one `from`.
+    ///
+    /// `--model list` lists the builds this command chooses among, ranked by
+    /// the defaults and any `--select`, `--unset` and preset flags.
     #[arg(long = "model", value_name = "NAME")]
     pub model: Vec<String>,
 
@@ -101,16 +110,51 @@ pub struct ChooseArgs {
 }
 
 impl ChooseArgs {
-    /// The stage and preset flags, in command-line order, read from
-    /// `matches`: the matches of the command these flags are flattened into.
+    /// The selection and preset flags, with `presets` (a command's own preset
+    /// flags, each with the flag as written: `("thinking", "--think")`).
     ///
     /// # Errors
     /// As [`SelectionFlags::read`] and [`builtin_catalog`].
     pub fn flags(
         &self,
-        matches: &ArgMatches,
+        presets: &[(&str, &str)],
     ) -> BunsenResult<SelectionFlags> {
-        SelectionFlags::read(&*builtin_catalog()?, matches)
+        let mut flags = SelectionFlags::read(&*builtin_catalog()?, &self.stages)?;
+        for (preset, flag) in presets {
+            flags = flags.with_preset(*preset, *flag);
+        }
+        Ok(flags)
+    }
+
+    /// Answers `--select-help` (the select language, and `menu`'s defaults
+    /// and named selections) and `--model list` (`menu`'s builds, ranked by
+    /// the flags and `presets`, as [`ModelMenu::list`]), printing to stdout;
+    /// `true` when it answered, and the command is done.
+    ///
+    /// `menu` is only made when needed.
+    ///
+    /// # Errors
+    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for `--model
+    /// list` beside other names; as `menu`, [`flags`](Self::flags) and
+    /// [`ModelMenu::list`].
+    pub fn answer_early(
+        &self,
+        menu: impl FnOnce() -> BunsenResult<ModelMenu>,
+        presets: &[(&str, &str)],
+    ) -> BunsenResult<bool> {
+        if self.stages.select_help {
+            print!("{}", select_help(Some(&menu()?.context)));
+            return Ok(true);
+        }
+        if self.model.iter().any(|m| m == LIST_MODELS) {
+            if self.model.len() > 1 {
+                return Err(list_is_alone());
+            }
+            let flags = self.flags(presets)?;
+            print!("{}", menu()?.list(&flags)?);
+            return Ok(true);
+        }
+        Ok(false)
     }
 
     /// The `--patch`es merged in order; `None` without any.
@@ -139,10 +183,7 @@ impl ChooseArgs {
 
 #[cfg(test)]
 mod tests {
-    use clap::{
-        CommandFactory,
-        FromArgMatches,
-    };
+    use clap::Parser;
     use serde_json::json;
 
     use super::*;
@@ -155,35 +196,60 @@ mod tests {
 
     #[test]
     fn test_flags() {
-        let matches = Args::command()
-            .try_get_matches_from([
-                "x",
-                "--model",
-                "qwen",
-                "--limit",
-                "2",
-                "--patch",
-                "{beam_size: 1, vad: {keep: true}}",
-                "--patch",
-                "{vad: {keep: null}}",
-                "--off",
-                "thinking",
-            ])
-            .unwrap();
-        let args = Args::from_arg_matches(&matches).unwrap();
+        let args = Args::try_parse_from([
+            "x",
+            "--model",
+            "qwen",
+            "--select",
+            "{limit: 2}",
+            "--patch",
+            "{beam_size: 1, vad: {keep: true}}",
+            "--patch",
+            "{vad: {keep: null}}",
+            "--off",
+            "thinking",
+        ])
+        .unwrap();
         assert_eq!(args.choose.model, ["qwen"]);
         assert_eq!(
             args.choose.patch().unwrap(),
             Some(json!({"beam_size": 1, "vad": {}}))
         );
-        let flags = args.choose.flags(&matches).unwrap();
+        let flags = args.choose.flags(&[("thinking-extra", "--think")]).unwrap();
         assert_eq!(flags.stages.len(), 1);
-        assert_eq!(flags.presets.presets, ["no-thinking"]);
+        assert_eq!(flags.presets.presets, ["no-thinking", "thinking-extra"]);
         assert_eq!(ChooseArgs::default().patch().unwrap(), None);
         let bad = ChooseArgs {
             patch: vec!["[1]".to_string()],
             ..ChooseArgs::default()
         };
         assert!(bad.patch().is_err());
+    }
+
+    /// `--select-help` stands alone, past what the command requires: clap
+    /// skips the required check, so a required argument the derive can leave
+    /// empty (an `Option`, a `Vec`) parses.
+    #[test]
+    fn test_select_help_is_exclusive() {
+        #[derive(clap::Parser, Debug)]
+        struct Needs {
+            #[arg(required = true)]
+            required: Option<String>,
+            #[command(flatten)]
+            choose: ChooseArgs,
+        }
+        let needs = Needs::try_parse_from(["x", "--select-help"]).unwrap();
+        assert!(needs.choose.stages.select_help);
+        assert!(Needs::try_parse_from(["x", "--select-help", "--model", "qwen"]).is_err());
+    }
+
+    /// `--model list` takes no other `--model`; otherwise nothing is
+    /// answered early, and the menu isn't made.
+    #[test]
+    fn test_answer_early() {
+        let menu = || -> BunsenResult<ModelMenu> { panic!("not needed") };
+        assert!(!ChooseArgs::default().answer_early(menu, &[]).unwrap());
+        let both = Args::try_parse_from(["x", "--model", "list", "--model", "qwen"]).unwrap();
+        assert!(both.choose.answer_early(menu, &[]).is_err());
     }
 }

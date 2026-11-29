@@ -7,10 +7,7 @@ use bunsen::{
         BunsenResult,
     },
 };
-use clap::{
-    ArgMatches,
-    Subcommand,
-};
+use clap::Subcommand;
 
 use super::{
     AliasView,
@@ -47,19 +44,15 @@ impl CatalogCommand {
     /// Runs the command over `base` and the extensions, printing its output to
     /// stdout.
     ///
-    /// `matches` are the matches clap parsed at the level of this command:
-    /// the ones whose subcommand is the action.
-    ///
     /// # Errors
     /// A [`Policy`](bunsen::errors::BunsenErrorKind::Policy) error for an
     /// extension that doesn't import, or a request the catalogs refuse.
     pub fn run(
         &self,
-        matches: &ArgMatches,
         base: BunsenCatalogStack,
     ) -> BunsenResult<()> {
         let mut out = String::new();
-        let result = self.run_into(matches, base, &mut out);
+        let result = self.run_into(base, &mut out);
         print!("{out}");
         result.map_err(BunsenError::policy)
     }
@@ -71,7 +64,6 @@ impl CatalogCommand {
     /// What went wrong, for a person.
     pub fn run_into(
         &self,
-        matches: &ArgMatches,
         base: BunsenCatalogStack,
         out: &mut String,
     ) -> Result<(), String> {
@@ -84,12 +76,7 @@ impl CatalogCommand {
                 presets,
                 patch,
             } => resolve(out, &stack, build, presets, patch.as_deref())?,
-            CatalogAction::Select(args) => {
-                let matches = matches
-                    .subcommand_matches("select")
-                    .expect("the select subcommand");
-                select::select(out, &stack, matches, (**args).clone())?
-            }
+            CatalogAction::Select(args) => select::select(out, &stack, (**args).clone())?,
             CatalogAction::Dump { format } => tree::dump(out, &stack, *format)?,
             CatalogAction::Tree {
                 root,
@@ -130,10 +117,11 @@ pub enum CatalogAction {
     /// Select builds through a pipeline of stages, printed as YAML.
     ///
     /// The output: the composed query, why, the presets applied, and the
-    /// result in order, each build resolved with its weight. Each flag is one
-    /// stage, in command-line order, but `--on`, `--off` and `--preset`: they
-    /// are the presets applied, and the prefix that keeps only the builds that
-    /// can take them.
+    /// result in order, each build resolved with its weight. The names are
+    /// one `from`, then each `--select`'s stages, then each `--unset`;
+    /// `--on`, `--off` and `--preset` are the presets applied, and the prefix
+    /// that keeps only the builds that can take them. `--select-help` shows
+    /// the select language.
     Select(Box<select::SelectArgs>),
 
     /// The imported catalogs, in import order, as one sequence.

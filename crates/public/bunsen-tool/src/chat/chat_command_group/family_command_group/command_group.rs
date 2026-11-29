@@ -1,7 +1,6 @@
 //! The `family` command group.
 
 use bunsen::errors::BunsenResult;
-use clap::ArgMatches;
 
 use super::chat_kit_command_group::ChatKitCommandGroup;
 use crate::chat::{
@@ -44,16 +43,13 @@ pub enum ChatFamilySubCommand {
 }
 
 impl ChatFamilyCommandGroup {
-    /// Runs the family's command; `matches` are the leaf command's own.
-    pub fn run(
-        &self,
-        matches: &ArgMatches,
-    ) -> BunsenResult<()> {
+    /// Runs the family's command.
+    pub fn run(&self) -> BunsenResult<()> {
         match &self.family {
-            ChatFamilySubCommand::Qwen3(cmd) => cmd.run(ChatModelFamily::Qwen3, matches),
-            ChatFamilySubCommand::Qwen3_5(cmd) => cmd.run(ChatModelFamily::Qwen3_5, matches),
-            ChatFamilySubCommand::Gemma(cmd) => cmd.run(ChatModelFamily::Gemma, matches),
-            ChatFamilySubCommand::NanoChat(cmd) => cmd.run(ChatModelFamily::NanoChat, matches),
+            ChatFamilySubCommand::Qwen3(cmd) => cmd.run(ChatModelFamily::Qwen3),
+            ChatFamilySubCommand::Qwen3_5(cmd) => cmd.run(ChatModelFamily::Qwen3_5),
+            ChatFamilySubCommand::Gemma(cmd) => cmd.run(ChatModelFamily::Gemma),
+            ChatFamilySubCommand::NanoChat(cmd) => cmd.run(ChatModelFamily::NanoChat),
         }
     }
 }

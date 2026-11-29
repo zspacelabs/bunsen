@@ -1,0 +1,261 @@
+use std::fmt::Write as _;
+
+use bunsen::{
+    data::catalog::{
+        CatalogErrorExt,
+        CatalogName,
+        ResolvedBuild,
+        select::{
+            choose::{
+                NamedSelection,
+                SelectRequest,
+                SelectionContext,
+            },
+            query::{
+                LabeledStage,
+                NameList,
+                Stage,
+            },
+            state::SelectEnv,
+        },
+    },
+    errors::{
+        BunsenError,
+        BunsenResult,
+    },
+};
+use bunsen_app::{
+    cache::human_bytes,
+    catalog::{
+        SelectionFlags,
+        axes_text,
+        stage_line,
+    },
+};
+
+use crate::support::{
+    builtin_catalog,
+    log_choice,
+};
+
+/// The `--model` that lists the menu rather than naming a model.
+pub const LIST_MODELS: &str = "list";
+
+/// The named selection every menu has for its default checkpoint, which a
+/// command without `--model` stands on.
+pub const DEFAULT_SELECTION: &str = "default";
+
+/// What a command chooses its model among: the builds it can run, and the
+/// selection context (its defaults, and [`DEFAULT_SELECTION`]).
+#[derive(Clone, Debug)]
+pub struct ModelMenu {
+    /// The command, for the listing's heading (`chat`, `tts`).
+    pub command: String,
+    /// The defaults and the named selections.
+    pub context: SelectionContext,
+    /// The builds it chooses among, in listing order.
+    pub builds: Vec<ResolvedBuild>,
+    /// The default checkpoint's full name.
+    pub default: String,
+}
+
+/// What `--model` and the selection flags chose.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ModelChoice {
+    /// A build of the menu, by its full name.
+    Build(CatalogName),
+    /// A `provider:ref` of a provider that lists nothing (`hf:org/repo`),
+    /// which no build describes.
+    Ref(String),
+}
+
+impl ModelMenu {
+    /// The menu of `command` over `builds`: `defaults` (a YAML list of
+    /// stages) apply to every choice but a build named alone, and
+    /// [`DEFAULT_SELECTION`] is `default`.
+    ///
+    /// # Panics
+    /// When `defaults` is not a list of stages: the caller's own constant.
+    pub fn new(
+        command: impl Into<String>,
+        defaults: &str,
+        default: impl Into<String>,
+        builds: Vec<ResolvedBuild>,
+    ) -> Self {
+        let default = default.into();
+        let defaults: Vec<LabeledStage> =
+            serde_saphyr::from_str(defaults).expect("a menu's defaults are stages");
+        Self {
+            command: command.into(),
+            context: SelectionContext {
+                defaults,
+                named: vec![NamedSelection {
+                    name: DEFAULT_SELECTION.to_string(),
+                    description: format!("the default checkpoint, {default}"),
+                    run: vec![Stage::From(NameList(vec![default.clone()])).into()],
+                }],
+            },
+            builds,
+            default,
+        }
+    }
+
+    /// The builds' full names.
+    pub fn universe(&self) -> Vec<CatalogName> {
+        self.builds.iter().map(|b| b.name.clone()).collect()
+    }
+
+    /// The model `names` (each `--model`) and `flags` choose:
+    ///
+    /// - no name is [`DEFAULT_SELECTION`];
+    /// - one `provider:ref` of a provider that lists nothing (`hf:org/repo`) is
+    ///   that ref, and takes no stages. `catalog:` is dropped, its rows being
+    ///   the builds chosen among;
+    /// - anything else is chosen among the builds, the presets `flags` select
+    ///   keeping only the builds that offer them.
+    ///
+    /// # Errors
+    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for stages with a
+    /// ref, or [`LIST_MODELS`] among the names; as
+    /// [`SelectionContext::choose`], whose errors name the stages that left
+    /// nothing; as [`builtin_catalog`].
+    pub fn choose(
+        &self,
+        names: &[String],
+        flags: &SelectionFlags,
+    ) -> BunsenResult<ModelChoice> {
+        let mut names = names.to_vec();
+        if names.iter().any(|n| n == LIST_MODELS) {
+            return Err(list_is_alone());
+        }
+        if let [only] = names.as_mut_slice()
+            && let Some((provider, rest)) = only.split_once(':')
+        {
+            if provider != "catalog" {
+                if !flags.stages.is_empty() {
+                    return Err(BunsenError::policy(format!(
+                        "`{only}` is a ref, not a choice: it takes no `--select` or `--unset`"
+                    )));
+                }
+                return Ok(ModelChoice::Ref(only.clone()));
+            }
+            *only = rest.to_string();
+        }
+        if names.is_empty() {
+            names.push(DEFAULT_SELECTION.to_string());
+        }
+        let universe = self.universe();
+        let stack = builtin_catalog()?;
+        let env = SelectEnv::new(&stack);
+        let request = SelectRequest {
+            names,
+            stages: flags.stages.clone(),
+            ..SelectRequest::default()
+        };
+        let (chosen, run) = self
+            .context
+            .choose(&env, Some(&universe), flags.prefix(), &request)
+            .map_err(|e| BunsenError::policy(e.problem_message()))?;
+        let name = chosen.build.name.clone();
+        log_choice(&name.to_string(), &run);
+        Ok(ModelChoice::Build(name))
+    }
+
+    /// `--model list`: the builds `flags` keep, best first, two lines each
+    /// (its name, weight when not 1, size, preset axes and aliases; its
+    /// description);
+    /// then the ones a stage left out, with why; then the defaults.
+    ///
+    /// With no flags, the defaults alone rank them, and what they leave out
+    /// is what `--unset` can bring back.
+    ///
+    /// # Errors
+    /// As [`SelectionContext::rank`], and [`builtin_catalog`].
+    pub fn list(
+        &self,
+        flags: &SelectionFlags,
+    ) -> BunsenResult<String> {
+        let universe = self.universe();
+        let stack = builtin_catalog()?;
+        let env = SelectEnv::new(&stack);
+        let request = SelectRequest {
+            stages: flags.stages.clone(),
+            ..SelectRequest::default()
+        };
+        let run = self
+            .context
+            .rank(&env, Some(&universe), flags.prefix(), &request)
+            .map_err(|e| BunsenError::policy(e.problem_message()))?;
+        let row = |name: &CatalogName| self.builds.iter().find(|b| &b.name == name);
+        let mut out = String::new();
+        let mut line = |text: String| writeln!(out, "{text}").expect("writing to a String");
+        line(format!(
+            "# {}: {} of {} builds, best first (the default: {})\n",
+            self.command,
+            run.table.rows.len(),
+            self.builds.len(),
+            self.default
+        ));
+        for kept in &run.table.rows {
+            let name = &kept.entry.path;
+            let mut head = vec![if *name == self.default.as_str() {
+                format!("{name} (default)")
+            } else {
+                name.to_string()
+            }];
+            if (kept.weight - 1.0).abs() > f64::EPSILON {
+                head.push(format!("weight {}", kept.weight));
+            }
+            let build = row(name);
+            if let Some(build) = build {
+                if let Some(size) = build.resource_set().size() {
+                    head.push(human_bytes(size));
+                }
+                head.extend(axes_text(&build.presets.axes));
+                if !build.aliases.is_empty() {
+                    let aliases: Vec<&str> = build.aliases.iter().map(|a| a.leaf()).collect();
+                    head.push(format!("aliases: {}", aliases.join(", ")));
+                }
+            }
+            line(head.join("  "));
+            if let Some(build) = build {
+                line(format!("    {}", build.description));
+            }
+        }
+        if !run.trace.dropped.is_empty() {
+            line(String::new());
+            line(format!("# left out: {}", run.trace.dropped.len()));
+            for dropped in &run.trace.dropped {
+                let by = run
+                    .trace
+                    .stages
+                    .get(dropped.stage)
+                    .map(|s| format!(" (by {})", s.origin))
+                    .unwrap_or_default();
+                line(format!("{}: {}{by}", dropped.entry.path, dropped.why));
+            }
+        }
+        line(String::new());
+        if self.context.defaults.is_empty() {
+            line("# defaults: none".to_string());
+        } else {
+            line("# defaults (`--unset LABEL` removes a labeled one)".to_string());
+            for stage in &self.context.defaults {
+                line(format!("- {}", stage_line(stage)));
+            }
+        }
+        line(String::new());
+        line(
+            "`--model NAME` chooses among these; `--select-help` shows the select language."
+                .to_string(),
+        );
+        Ok(out)
+    }
+}
+
+/// The error for [`LIST_MODELS`] beside other names.
+pub(crate) fn list_is_alone() -> BunsenError {
+    BunsenError::policy(format!(
+        "`--model {LIST_MODELS}` lists the models, and takes no other `--model`"
+    ))
+}

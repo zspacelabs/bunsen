@@ -51,7 +51,6 @@ use bunsen_app::{
         LogPolicy,
     },
 };
-use clap::ArgMatches;
 use log::LevelFilter;
 
 use crate::{
@@ -59,6 +58,7 @@ use crate::{
     tts::{
         TtsFamily,
         choose_tts_model,
+        tts_menu,
         voice_files,
     },
 };
@@ -93,16 +93,16 @@ pub struct TtsVoicesCommand {
 
 impl TtsVoicesCommand {
     /// Prints each voice: its name, what the release says of it, and its
-    /// reference length; `matches` are the command's own, for the stage
-    /// flags' order.
-    pub fn run(
-        &self,
-        matches: &ArgMatches,
-    ) -> BunsenResult<()> {
+    /// reference length; first, `--select-help` and `--model list`
+    /// ([`ChooseArgs::answer_early`]).
+    pub fn run(&self) -> BunsenResult<()> {
         self.logging
             .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+        if self.choose.answer_early(|| tts_menu(self.family), &[])? {
+            return Ok(());
+        }
         let cache = self.cache.init()?;
-        let flags = self.choose.flags(matches)?;
+        let flags = self.choose.flags(&[])?;
         let (model, family) = choose_tts_model(&self.choose.model, &flags, self.family)?;
         let voices = match family {
             TtsFamily::Zonos3 => self.zonos3_voices(&model, &cache)?,

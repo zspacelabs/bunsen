@@ -1,7 +1,6 @@
 //! The `tts` command group.
 
 use bunsen::errors::BunsenResult;
-use clap::ArgMatches;
 
 use super::{
     tts_build_voice::TtsBuildVoiceCommand,
@@ -75,19 +74,16 @@ pub enum TtsSubCommand {
 }
 
 impl TtsCommandGroup {
-    /// Runs the command; `matches` are the leaf command's own.
-    pub fn run(
-        &self,
-        matches: &ArgMatches,
-    ) -> BunsenResult<()> {
+    /// Runs the command.
+    pub fn run(&self) -> BunsenResult<()> {
         match &self.command {
-            TtsSubCommand::Run(cmd) => cmd.run(matches),
-            TtsSubCommand::Voices(cmd) => cmd.run(matches),
+            TtsSubCommand::Run(cmd) => cmd.run(),
+            TtsSubCommand::Voices(cmd) => cmd.run(),
             TtsSubCommand::List(cmd) => cmd.run(),
             TtsSubCommand::Fetch(cmd) => cmd.run(),
             TtsSubCommand::CollectVoice(cmd) => cmd.run(),
-            TtsSubCommand::BuildVoice(cmd) => cmd.run(matches),
-            TtsSubCommand::Clone(cmd) => cmd.run(matches),
+            TtsSubCommand::BuildVoice(cmd) => cmd.run(),
+            TtsSubCommand::Clone(cmd) => cmd.run(),
         }
     }
 }

@@ -28,16 +28,10 @@ fn run_argv(
     argv: Vec<String>,
     base: BunsenCatalogStack,
 ) -> Result<String, String> {
-    use clap::{
-        CommandFactory,
-        FromArgMatches,
-    };
-    let matches = Cli::command()
-        .try_get_matches_from(argv)
-        .map_err(|e| e.to_string())?;
-    let parsed = Cli::from_arg_matches(&matches).map_err(|e| e.to_string())?;
+    use clap::Parser;
+    let parsed = Cli::try_parse_from(argv).map_err(|e| e.to_string())?;
     let mut out = String::new();
-    parsed.command.run_into(&matches, base, &mut out)?;
+    parsed.command.run_into(base, &mut out)?;
     Ok(out)
 }
 
@@ -157,12 +151,12 @@ fn test_select_reports_the_query_why_and_the_result() {
 }
 
 #[test]
-fn test_select_flags_are_stages_in_command_line_order() {
+fn test_select_stages_run_in_order() {
     // Ascending parameters: turbo (1.0), v1 (0.5), v2 (0.75), v3 (1.0);
     // the cutoff drops v1, the limit v3.
     let cut = report(
-        "whisper --weigh '{release: latest, step: 0.25}' --asc parameters --cutoff 0.6 \
-         --limit 2 --rank",
+        "whisper --select '[{weigh: {by: [{release: latest, step: 0.25}]}}, \
+         {order: {asc: parameters}}, {keep: {$weight: {ge: 0.6}}}]' --select '{limit: 2}' --rank",
     );
     assert_eq!(field(&cut, "weight"), [1.0, 0.75]);
     let dropped: Vec<(String, String)> = cut["dropped"]
@@ -197,13 +191,17 @@ fn test_select_flags_are_stages_in_command_line_order() {
         cut["results"][1]["release"],
         json!({"group": "openai/whisper/large/release", "released": "2022-12"})
     );
-    // Consecutive sort flags join one `order`.
-    let sorted = report("whisper --desc '$weight' --desc parameters --weigh '{release: latest}'");
+    // The stages are as written, after the names' `from`.
+    let sorted = report(
+        "whisper --select '[{order: [{desc: $weight}, {desc: parameters}]}, \
+         {weigh: {by: [{release: latest}]}}]'",
+    );
     assert_eq!(
         sorted["query"]["run"][1],
         json!({"order": [{"desc": "$weight"}, {"desc": "parameters"}]})
     );
-    let tests = report("--le parameters 8.9e8 --has language en");
+    let tests =
+        report("--select '[{keep: {parameters: {le: 8.9e8}}}, {keep: {language: {has: en}}}]'");
     assert_eq!(
         field(&tests, "name"),
         ["openai/whisper/large/large-v3-turbo"]
@@ -214,17 +212,17 @@ fn test_select_flags_are_stages_in_command_line_order() {
 fn test_the_preset_prefix_holds_wherever_the_flags_sit() {
     // The prefix runs first, so the limit can't pick a build the preset
     // can't apply to.
-    let late = report("qwen3 --limit 1 --off thinking");
-    let early = report("qwen3 --off thinking --limit 1");
+    let late = report("qwen3 --select '{limit: 1}' --off thinking");
+    let early = report("qwen3 --off thinking --select '{limit: 1}'");
     assert_eq!(field(&late, "name"), ["qwen/qwen3/qwen3-0.6b"]);
     assert_eq!(field(&late, "name"), field(&early, "name"));
     // A pipeline whose own limit comes first: the same.
-    let piped = report("--pipeline '[{from: qwen3}, {limit: 1}]' --off thinking");
+    let piped = report("--select '[{from: qwen3}, {limit: 1}]' --off thinking");
     assert_eq!(field(&piped, "name"), ["qwen/qwen3/qwen3-0.6b"]);
     // The printed query, fed back with no preset flags, returns the same
     // rows.
     let query = serde_json::to_string(&late["query"]["run"]).unwrap();
-    let again = report(&format!("--pipeline '{query}'"));
+    let again = report(&format!("--select '{query}'"));
     assert_eq!(field(&again, "name"), field(&late, "name"));
     // A build named alone that can't take the presets is an error.
     let err = cli("select qwen3-4b-thinking-2507 --off thinking").unwrap_err();
@@ -240,7 +238,8 @@ fn test_the_preset_prefix_holds_wherever_the_flags_sit() {
 
 #[test]
 fn test_select_per_and_unset() {
-    let largest = report("--per family --desc parameters --limit 1 --end");
+    let largest =
+        report("--select '{per: {group: family, run: [{order: {desc: parameters}}, {limit: 1}]}}'");
     assert_eq!(
         field(&largest, "name"),
         [
@@ -252,30 +251,23 @@ fn test_select_per_and_unset() {
         largest["query"]["run"][0]["per"]["run"],
         json!([{"order": {"desc": "parameters"}}, {"limit": 1}])
     );
-    assert!(
-        cli("select --per family --limit 1")
-            .unwrap_err()
-            .contains("has no `--end`")
-    );
-    assert!(
-        cli("select --end")
-            .unwrap_err()
-            .contains("closes no `--per`")
-    );
+    // `--unset` follows the `--select`s, so it can remove one of theirs.
+    let unset = report("whisper --select '{limit: 1, as: one}' --unset one");
+    assert_eq!(field(&unset, "name").len(), 4);
     let all = report("--defaults '[{keep: instruct, as: tuned}]' whisper --unset tuned");
     assert_eq!(field(&all, "name").len(), 4);
 }
 
 #[test]
 fn test_select_any_kind() {
-    let classes = report("--kind template_class --keep thinking");
+    let classes = report("--kind template_class --select '{keep: thinking}'");
     assert_eq!(
         field(&classes, "name"),
         ["qwen/qwen3/hybrid", "qwen/qwen3/thinking-only"]
     );
     assert_eq!(classes["results"][0]["kind"], json!("template_class"));
     assert_eq!(classes["query"]["kind"], json!("template_class"));
-    let resources = report("--kind resource qwen3-1.7b --eq '$format' json");
+    let resources = report("--kind resource qwen3-1.7b --select '{keep: {$format: {eq: json}}}'");
     assert_eq!(field(&resources, "name"), ["qwen/qwen3/qwen3-1.7b/config"]);
     assert!(
         cli("select --kind family")
@@ -295,15 +287,55 @@ fn test_select_defaults_and_refusals() {
     // One build named alone skips them.
     let one = report("large-v1 --defaults '[{keep: instruct}]'");
     assert_eq!(field(&one, "name"), ["openai/whisper/large/large-v1"]);
-    let err = cli("select --keep '{kit: qwen3}'").unwrap_err();
+    let err = cli("select --select '{keep: {kit: qwen3}}'").unwrap_err();
     assert!(err.contains("nothing matches `kit`"), "{err}");
-    let typed = cli("select --keep '{instruct: maybe}'").unwrap_err();
+    let typed = cli("select --select '{keep: {instruct: maybe}}'").unwrap_err();
     assert!(typed.contains("is not `true` or `false`"), "{typed}");
-    let empty = cli("select qwen3 --cutoff 2").unwrap_err();
+    let empty = cli("select qwen3 --select '{keep: {$weight: {ge: 2}}}'").unwrap_err();
     assert!(empty.contains("no build is left"), "{empty}");
-    assert!(empty.contains("--cutoff 2"), "{empty}");
-    let unknown = cli("select --use nothing").unwrap_err();
+    assert!(empty.contains("--select {keep"), "{empty}");
+    let unknown = cli("select --select '{use: nothing}'").unwrap_err();
     assert!(unknown.contains("no named selection"), "{unknown}");
+    let bad = cli("select --select '{nope: 1}'").unwrap_err();
+    assert!(bad.contains("is not a stage or a list of stages"), "{bad}");
+    let missing = cli("select --select file:/no/such/stages.yml").unwrap_err();
+    assert!(missing.contains("file:/no/such/stages.yml"), "{missing}");
+}
+
+/// `file:PATH` reads stages from a file: JSON by its extension, else YAML.
+#[test]
+fn test_select_reads_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let yml = dir.path().join("largest.yml");
+    std::fs::write(
+        &yml,
+        "- from: qwen3\n- order: {desc: parameters}\n- limit: 1\n",
+    )
+    .unwrap();
+    let json = dir.path().join("largest.json");
+    std::fs::write(
+        &json,
+        r#"[{"from": "qwen3"}, {"order": {"desc": "parameters"}}, {"limit": 1}]"#,
+    )
+    .unwrap();
+    let from_yml = report(&format!("--select file:{}", yml.display()));
+    let from_json = report(&format!("--select file:{}", json.display()));
+    assert_eq!(
+        field(&from_yml, "name"),
+        ["qwen/qwen3/qwen3-4b-thinking-2507"]
+    );
+    assert_eq!(field(&from_json, "name"), field(&from_yml, "name"));
+    let defaults = report(&format!("--defaults file:{}", yml.display()));
+    assert_eq!(field(&defaults, "name"), field(&from_yml, "name"));
+}
+
+/// `--select-help` is the language, standing alone.
+#[test]
+fn test_select_help() {
+    let help = cli("select --select-help").unwrap();
+    assert!(help.contains("`--select` takes stages"), "{help}");
+    assert!(help.contains("## The select language"), "{help}");
+    assert!(cli("select --select-help qwen3").is_err());
 }
 
 #[test]
@@ -488,11 +520,12 @@ fn test_extensions_import_over_the_base() {
     );
 }
 
-/// A command of its own that flattens the stage flags reads them in
-/// command-line order, with a tool preset joining the prefix.
+/// A command of its own that flattens the selection flags reads the
+/// `--select` stages, then the `--unset`s, with a tool preset joining the
+/// prefix.
 #[test]
 fn test_selection_flags_flatten_into_a_command() {
-    use clap::CommandFactory;
+    use clap::Parser;
 
     #[derive(clap::Parser, Debug)]
     struct Tool {
@@ -503,26 +536,52 @@ fn test_selection_flags_flatten_into_a_command() {
     }
 
     let stack = bunsen::data::catalog::testing::fixtures::example_stack().unwrap();
-    let matches = Tool::command()
-        .try_get_matches_from([
-            "tool", "--model", "qwen3", "--limit", "2", "--off", "thinking", "--keep", "instruct",
-        ])
-        .unwrap();
-    let flags = SelectionFlags::read(&stack, &matches)
+    let tool = Tool::try_parse_from([
+        "tool",
+        "--unset",
+        "tuned",
+        "--model",
+        "qwen3",
+        "--select",
+        "[{limit: 2}, {keep: instruct, as: tuned}]",
+        "--off",
+        "thinking",
+        "--select",
+        "{drop: qwen3-0.6b-base}",
+    ])
+    .unwrap();
+    let flags = SelectionFlags::read(&stack, &tool.stages)
         .unwrap()
         .with_preset("thinking-extra", "--think");
     let ops: Vec<&str> = flags.stages.iter().map(|s| s.stage.stage.op()).collect();
-    assert_eq!(ops, ["limit", "keep"], "in command-line order");
+    assert_eq!(ops, ["limit", "keep", "drop", "unset"]);
+    assert_eq!(flags.stages[1].stage.label.as_deref(), Some("tuned"));
     assert_eq!(flags.presets.presets, ["no-thinking", "thinking-extra"]);
     assert_eq!(flags.preset_flags, ["--off thinking", "--think"]);
     assert!(flags.prefix().is_some());
 
-    let bare = Tool::command().try_get_matches_from(["tool"]).unwrap();
-    let none = SelectionFlags::read(&stack, &bare).unwrap();
-    assert!(none.stages.is_empty() && none.prefix().is_none());
+    let bare = Tool::try_parse_from(["tool"]).unwrap();
+    let none = SelectionFlags::read(&stack, &bare.stages).unwrap();
+    assert!(none.is_empty() && none.prefix().is_none());
 
-    let bad = Tool::command()
-        .try_get_matches_from(["tool", "--on", "no-such-axis"])
-        .unwrap();
-    assert!(SelectionFlags::read(&stack, &bad).is_err());
+    let bad = Tool::try_parse_from(["tool", "--on", "no-such-axis"]).unwrap();
+    assert!(SelectionFlags::read(&stack, &bad.stages).is_err());
+}
+
+/// A stage on one line reads back as itself, its label last.
+#[test]
+fn test_stage_line() {
+    for text in [
+        "{keep: instruct, as: tuned}",
+        "{weigh: {by: [{when: {language: en}, else: 0.5}]}}",
+        "{keep: {$weight: {ge: 0.6}}}",
+        "{order: [{desc: $weight}, {asc: $name}]}",
+        "{keep: {thinking: {eq: \"true\"}}}",
+    ] {
+        let stages = parse_stages(text).unwrap();
+        let line = stage_line(&stages[0]);
+        assert_eq!(parse_stages(&line).unwrap(), stages, "{text} -> {line}");
+    }
+    let stages = parse_stages("{as: tuned, keep: instruct}").unwrap();
+    assert_eq!(stage_line(&stages[0]), "{keep: instruct, as: tuned}");
 }

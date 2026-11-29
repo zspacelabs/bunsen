@@ -1,7 +1,6 @@
 //! `chat repl`.
 
 use bunsen::errors::BunsenResult;
-use clap::ArgMatches;
 
 use crate::{
     chat::{
@@ -24,16 +23,16 @@ pub struct ChatReplCommand<F: clap::Args> {
 
 impl<F: ChatModelFamilyFlags> ChatReplCommand<F> {
     /// Holds a conversation with `family`'s checkpoint, or outside `family`
-    /// whichever `--model` names.
-    ///
-    /// `matches` are the command's own, for the stage flags' order.
+    /// whichever `--model` names; first, `--select-help` and `--model list`
+    /// ([`ChooseArgs::answer_early`](crate::support::ChooseArgs::answer_early)).
     pub fn run(
         &self,
         family: Option<ChatModelFamily>,
-        matches: &ArgMatches,
     ) -> BunsenResult<()> {
-        let (device, chat, model, build) =
-            self.flags.load(family, &self.family.presets(), matches)?;
+        if self.flags.answer_early(family, &self.family.presets())? {
+            return Ok(());
+        }
+        let (device, chat, model, build) = self.flags.load(family, &self.family.presets())?;
         log_build(&model, &build);
         eprintln!("# {build}");
         eprintln!("# /quit to exit");

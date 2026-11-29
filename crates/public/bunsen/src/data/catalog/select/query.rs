@@ -74,6 +74,23 @@ pub(crate) fn query_error(message: impl Into<String>) -> BunsenError {
 /// `floor`.
 pub const DEFAULT_FLOOR: f64 = 1e-9;
 
+/// The select language's reference, for a person at a terminal (a tool's
+/// `--select-help`): the "The select language" section of the catalog's
+/// usage guide ([`catalog`](crate::data::catalog)), through its stages,
+/// predicates, weighing, kinds and recipes.
+pub fn language_reference() -> &'static str {
+    const USAGE: &str = include_str!("../usage.md");
+    const HEADING: &str = "## The select language";
+    let start = USAGE
+        .find(HEADING)
+        .expect("the usage guide has the select language");
+    let section = &USAGE[start..];
+    let end = section[HEADING.len()..]
+        .find("\n## ")
+        .map_or(section.len(), |at| HEADING.len() + at);
+    section[..end].trim_end()
+}
+
 /// A query: a kind, an optional floor, and the stages.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -794,5 +811,26 @@ pub fn flow(value: &Value) -> String {
                 .join(", ")
         ),
         other => other.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The reference is the whole section, and only it.
+    #[test]
+    fn test_language_reference() {
+        let reference = language_reference();
+        assert!(reference.starts_with("## The select language"));
+        for heading in [
+            "### Stages",
+            "### Predicates",
+            "### Weighing",
+            "### Recipes",
+        ] {
+            assert!(reference.contains(heading), "{heading}");
+        }
+        assert!(!reference.contains("\n## "), "the next section is left out");
     }
 }

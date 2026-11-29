@@ -28,7 +28,6 @@ use bunsen_app::{
     device::BackendArgs,
     precision::MinPrecisionArgs,
 };
-use clap::ArgMatches;
 
 use crate::{
     support::{
@@ -40,6 +39,7 @@ use crate::{
         TtsFamily,
         TtsFamilyArgs,
         choose_tts_model,
+        tts_menu,
     },
 };
 
@@ -63,7 +63,7 @@ pub struct TtsModelArgs {
     pub precision: MinPrecisionArgs,
 
     /// The checkpoint, chosen among every TTS family's builds by `--model`
-    /// and the stage flags; the default checkpoint when nothing is named.
+    /// and `--select`; the default checkpoint when nothing is named.
     #[clap(flatten)]
     pub choose: ChooseArgs,
 
@@ -92,20 +92,28 @@ pub struct TtsLoaded {
 }
 
 impl TtsModelArgs {
+    /// Answers `--select-help` and `--model list` over `--family`'s menu
+    /// ([`tts_menu`]), as [`ChooseArgs::answer_early`]; `true` when it
+    /// answered.
+    ///
+    /// # Errors
+    /// As [`ChooseArgs::answer_early`].
+    pub fn answer_early(&self) -> BunsenResult<bool> {
+        self.choose.answer_early(|| tts_menu(self.family), &[])
+    }
+
     /// The chosen checkpoint, loaded, its driver configured by `driver` for
-    /// its family; `matches` are the command's own, for the stage flags'
-    /// order.
+    /// its family.
     ///
     /// # Errors
     /// The choice's, the cache's, the device's and the family's load.
     pub fn load(
         &self,
-        matches: &ArgMatches,
         driver: impl FnOnce(TtsFamily) -> BunsenResult<TtsDriverConfig>,
     ) -> BunsenResult<TtsLoaded> {
         let cache = self.cache.init()?;
         let device = self.device.open()?;
-        let flags = self.choose.flags(matches)?;
+        let flags = self.choose.flags(&[])?;
         let (mut model, family) = choose_tts_model(&self.choose.model, &flags, self.family)?;
         if !flags.presets.presets.is_empty() {
             let presets: Vec<&str> = flags.presets.presets.iter().map(String::as_str).collect();
