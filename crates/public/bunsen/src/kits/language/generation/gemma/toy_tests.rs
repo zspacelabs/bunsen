@@ -30,7 +30,6 @@ use crate::{
         BF16_TOY_FRACTION,
         ToyFixture,
         assert_close_to_largest,
-        assert_io_close,
         cpu_device,
         guarded_performance_device,
         testdata,
@@ -72,7 +71,7 @@ fn test_toy_forward() {
         let r_emb = model.rotary(embeds.dims()[1], &toy.device);
         let layer0 =
             model.decoder.stack.layers[0].forward(embeds.clone(), r_emb.for_layer(0), &mut None);
-        assert_io_close(&format!("{name} layer 0"), layer0, toy.fixture.io("layer0"));
+        toy.fixture.assert_io(name, "layer0", layer0);
         let hidden = model.forward_hidden(embeds, &r_emb, None);
         toy.fixture.assert_io(name, "hidden", hidden.clone());
         toy.fixture.assert_io(name, "logits", model.logits(hidden));

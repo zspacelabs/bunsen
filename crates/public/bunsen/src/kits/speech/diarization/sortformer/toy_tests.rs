@@ -101,28 +101,28 @@ fn test_stages_match_transformers() {
     let toy = Toy::load();
     let model = &toy.model;
     for case in ["even", "ragged"] {
-        let io = |stage: &str| format!("{case}.{stage}");
-        let mels: Tensor<3> = toy.get(&io("mels"));
+        let stage = toy.fixture.scope(case);
+        let mels: Tensor<3> = stage.io("mels");
 
         let (stacked, _) = model.pre_encode(mels.clone(), None);
-        assert_close(&io("stacked"), stacked.clone(), toy.get(&io("stacked")));
+        assert_close(&stage.key("stacked"), stacked.clone(), stage.io("stacked"));
 
         let encoded = model.encoder.forward_pre_encoded(stacked.clone(), None);
-        assert_close(&io("encoded"), encoded.clone(), toy.get(&io("encoded")));
+        assert_close(&stage.key("encoded"), encoded.clone(), stage.io("encoded"));
 
         let projected = model.projection.forward(encoded);
         assert_close(
-            &io("projected"),
+            &stage.key("projected"),
             projected.clone(),
-            toy.get(&io("projected")),
+            stage.io("projected"),
         );
 
         let upsampled = model.upsample.as_ref().unwrap().forward(projected);
-        assert_close(&io("upsampled"), upsampled, toy.get(&io("upsampled")));
+        assert_close(&stage.key("upsampled"), upsampled, stage.io("upsampled"));
 
         let probs = model.forward(mels, None);
-        assert_close(&io("probs"), probs.output, toy.get(&io("probs")));
-        assert_close(&io("pooled"), probs.encoder_rate, toy.get(&io("pooled")));
+        assert_close(&stage.key("probs"), probs.output, stage.io("probs"));
+        assert_close(&stage.key("pooled"), probs.encoder_rate, stage.io("pooled"));
     }
 }
 

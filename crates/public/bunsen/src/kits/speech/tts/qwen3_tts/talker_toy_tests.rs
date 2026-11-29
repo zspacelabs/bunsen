@@ -34,7 +34,6 @@ use crate::{
     },
     support::testing::{
         ToyFixture,
-        assert_io_close,
         guarded_performance_device,
         performance_device,
         testdata,
@@ -54,10 +53,10 @@ fn test_toy_prefill_hidden() {
     let (talker, fixture) = load();
     let embeds = fixture.io::<3>("english.prompt_embeds");
     let r_emb = talker.rotary(embeds.dims()[1], fixture.device());
-    assert_io_close(
-        "prefill hidden",
+    fixture.assert_io(
+        "",
+        "prefill.norm",
         talker.forward_hidden(embeds, &r_emb, None),
-        fixture.io("prefill.norm"),
     );
 }
 
@@ -69,19 +68,19 @@ fn test_toy_take_logits() {
     let (_device, _memory) = guarded_performance_device();
     let (talker, fixture) = load();
     for mode in QWEN3_TTS_TOY_MODES {
-        let io = |name: &str| format!("{mode}.{name}");
-        let prompt = fixture.io::<3>(&io("prompt_embeds"));
-        let steps = fixture.io::<2>(&io("step_embeds")).unsqueeze_dim::<3>(0);
-        let expected = fixture.io::<2>(&io("talker_logits")).unsqueeze_dim::<3>(0);
+        let take = fixture.scope(mode);
+        let prompt = take.io::<3>("prompt_embeds");
+        let steps = take.io::<2>("step_embeds").unsqueeze_dim::<3>(0);
+        let expected = take.io::<2>("talker_logits").unsqueeze_dim::<3>(0);
         let prompt_len = prompt.dims()[1];
         let rows = Tensor::cat(vec![prompt, steps], 1);
-        let take = TakeToy {
+        let toy = TakeToy {
             talker: &talker,
             r_emb: talker.rotary(rows.dims()[1], fixture.device()),
             rows,
             prompt_len,
         };
-        check_decoder_toy(&take, expected.clone(), expected, prompt_len);
+        check_decoder_toy(&toy, expected.clone(), expected, prompt_len);
     }
 }
 

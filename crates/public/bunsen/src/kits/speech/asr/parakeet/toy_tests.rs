@@ -121,7 +121,7 @@ fn test_toy_subsampling() {
         .subsampling
         .forward(features(&toy), Some(&LENGTHS));
     assert_eq!(lengths, OUT_LENGTHS);
-    assert_io_close("subsampling", x, toy.io("subsampling"));
+    toy.fixture.assert_io("", "subsampling", x);
 }
 
 /// Each module of the first block, on the subsampled frames, unmasked.
@@ -142,20 +142,20 @@ fn test_toy_block_modules() {
         .feed_forward1
         .branch
         .forward(layer.feed_forward1.pre.as_ref().unwrap().forward(x.clone()));
-    assert_io_close("feed_forward1", ff1, toy.io("block.ff1"));
+    toy.fixture.assert_io("", "block.ff1", ff1);
 
     let attn = layer.attn.branch.forward(
         layer.attn.pre.as_ref().unwrap().forward(x.clone()),
         positions,
         None,
     );
-    assert_io_close("self_attn", attn, toy.io("block.attn"));
+    toy.fixture.assert_io("", "block.attn", attn);
 
     let conv = layer
         .conv
         .branch
         .forward(layer.conv.pre.as_ref().unwrap().forward(x), None);
-    assert_io_close("conv", conv, toy.io("block.conv"));
+    toy.fixture.assert_io("", "block.conv", conv);
 }
 
 /// The encoder, layer by layer and whole, on a padded batch: every valid
@@ -201,7 +201,7 @@ fn test_toy_transducer() {
 
     let tokens = toy.io::<2>("tokens").int();
     let decoded = toy.model.decoder.forward(tokens);
-    assert_io_close("decoder", decoded.clone(), toy.io("decoder"));
+    toy.fixture.assert_io("", "decoder", decoded.clone());
 
     let logits = toy.model.joint.forward(
         projected.unsqueeze_dim::<4>(2),

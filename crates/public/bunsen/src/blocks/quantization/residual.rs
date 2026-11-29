@@ -483,10 +483,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_qwen3_tts_toy_quantizer() {
-        use crate::support::testing::{
-            ToyFixture,
-            assert_io_close,
-        };
+        use crate::support::testing::ToyFixture;
 
         let device = cpu_device();
         let path = crate::support::testing::testdata!("qwen3_tts/toy.safetensors");
@@ -513,11 +510,7 @@ mod tests {
             rvq.output_proj.as_mut().expect("a projection").weight =
                 Param::from_tensor(fixture.io(&at(half, "output_proj.weight")));
         }
-        assert_io_close(
-            "decoder.quantizer",
-            split.decode(codes),
-            fixture.io("io.codec.quantized"),
-        );
+        fixture.assert_io("", "io.codec.quantized", split.decode(codes));
     }
 
     /// No codebooks, or a split that leaves either side empty, is refused.

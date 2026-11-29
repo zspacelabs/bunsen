@@ -151,19 +151,16 @@ fn test_toy_audio_tower() {
     let tower = &toy.model.audio_tower;
     let features: Tensor<3> = toy.io("features");
     let stem = tower.stem(features.clone());
-    assert_io_close("audio stem", stem.clone(), toy.io("audio_stem"));
+    toy.fixture.assert_io("", "audio_stem", stem.clone());
 
     let r_emb = tower.rotary(stem.dims()[1], &toy.device);
     let layer0 = tower.stack.layers[0].forward(stem, r_emb.for_layer(0), &mut None);
-    assert_io_close("audio layer 0", layer0, toy.io("audio_layer0"));
+    toy.fixture.assert_io("", "audio_layer0", layer0);
 
     let audio = tower.forward(features.clone());
-    assert_io_close("audio tower", audio, toy.io("audio"));
-    assert_io_close(
-        "audio embeds",
-        toy.model.audio_embeds(features),
-        toy.io("audio_embeds"),
-    );
+    toy.fixture.assert_io("", "audio", audio);
+    toy.fixture
+        .assert_io("", "audio_embeds", toy.model.audio_embeds(features));
 }
 
 #[test]
@@ -188,9 +185,9 @@ fn test_toy_text_model() {
             ..Default::default()
         },
     );
-    assert_io_close("text layer 0", layer0, toy.io("text_layer0"));
+    toy.fixture.assert_io("", "text_layer0", layer0);
     let hidden = lm.forward_hidden(embeds, &r_emb, &cond, None);
-    assert_io_close("text hidden", hidden, toy.io("text_hidden"));
+    toy.fixture.assert_io("", "text_hidden", hidden);
     for delay in DELAYS {
         assert_io_close(
             &format!("logits at delay {delay}"),

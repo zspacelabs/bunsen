@@ -28,7 +28,10 @@ use crate::{
                 TtsSamplingOverrides,
                 TtsTakeRequest,
                 TtsVoiceChoice,
-                testing::check_stream_is_synthesis,
+                testing::{
+                    AudioMatcher,
+                    check_stream_is_synthesis,
+                },
             },
             qwen3_tts::{
                 Qwen3TtsConstruct,
@@ -253,14 +256,12 @@ fn test_synthesize() {
     let speech = driver.synthesize(&request).unwrap();
     expect_variant!(let [take] = speech.takes.as_slice());
     assert!((1..=5).contains(&take.frames), "{take:?}");
-    assert_eq!(speech.samples.len(), take.frames * 24);
     assert_eq!(speech.sample_rate, 300);
-    assert!(
-        speech
-            .samples
-            .iter()
-            .all(|x| x.is_finite() && x.abs() <= 1.0)
-    );
+    AudioMatcher::new()
+        .samples(take.frames * 24)
+        .finite()
+        .peak_at_most(1.0)
+        .assert(&speech.samples);
     assert_eq!(driver.synthesize(&request).unwrap(), speech, "repeats");
 
     let short = driver

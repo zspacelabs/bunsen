@@ -49,7 +49,6 @@ use crate::{
         BF16_TOY_FRACTION,
         ToyFixture,
         assert_close_to_largest,
-        assert_io_close,
         cpu_device,
         guarded_performance_device,
         performance_device,
@@ -154,7 +153,7 @@ fn test_toy_audio_tower() {
     let toy = Toy::load();
     let tower = &toy.model.audio_tower;
     let stem = tower.stem(toy.features(), FEATURE_LEN);
-    assert_io_close("conv stem", stem.clone(), toy.io("conv"));
+    toy.fixture.assert_io("", "conv", stem.clone());
 
     let n = stem.dims()[0];
     let layer0 = tower.stack.layers[0].forward(
@@ -162,18 +161,15 @@ fn test_toy_audio_tower() {
         tower.stack.rotary(n, &toy.device).for_layer(0),
         &mut None,
     );
-    assert_io_close(
-        "audio layer 0",
-        layer0.squeeze_dim::<2>(0),
-        toy.io("audio_layer0"),
-    );
+    toy.fixture
+        .assert_io("", "audio_layer0", layer0.squeeze_dim::<2>(0));
 
     let audio = tower.forward(toy.features(), FEATURE_LEN);
-    assert_io_close("audio tower", audio.clone(), toy.io("audio"));
-    assert_io_close(
-        "projector",
+    toy.fixture.assert_io("", "audio", audio.clone());
+    toy.fixture.assert_io(
+        "",
+        "audio_projected",
         toy.model.multi_modal_projector.forward(audio),
-        toy.io("audio_projected"),
     );
 }
 
@@ -189,10 +185,11 @@ fn test_toy_text_model() {
     let r_emb = lm.rotary(seq, &toy.device);
 
     let layer0 = lm.decoder.stack.layers[0].forward(embeds.clone(), r_emb.for_layer(0), &mut None);
-    assert_io_close("text layer 0", layer0, toy.io("text_layer0"));
+    toy.fixture.assert_io("", "text_layer0", layer0);
     let hidden = lm.forward_hidden(embeds.clone(), &r_emb, None);
-    assert_io_close("text hidden", hidden, toy.io("text_hidden"));
-    assert_io_close("logits", toy.model.forward_logits(embeds), toy.io("logits"));
+    toy.fixture.assert_io("", "text_hidden", hidden);
+    toy.fixture
+        .assert_io("", "logits", toy.model.forward_logits(embeds));
 }
 
 /// A prompt with the wrong number of placeholders is refused.

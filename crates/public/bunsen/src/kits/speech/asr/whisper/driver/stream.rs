@@ -119,6 +119,10 @@ mod tests {
                         LevelPolicy,
                         StreamClock,
                         TranscriptEvent,
+                        testing::{
+                            TranscriptMatcher,
+                            event_tokens,
+                        },
                     },
                     whisper::{
                         Whisper,
@@ -241,13 +245,6 @@ mod tests {
         out
     }
 
-    fn tokens_of(emissions: &[TranscriptEvent]) -> Vec<Vec<i64>> {
-        emissions
-            .iter()
-            .map(|e| e.segment().tokens.clone())
-            .collect()
-    }
-
     /// The whole clip through the front end in one call, joined with its
     /// tail: what `package_mels` and `decode_chunked` start from.
     fn joined_mels(
@@ -299,36 +296,13 @@ mod tests {
         );
 
         assert_eq!(expected.len(), 7, "6 full windows and a remainder");
-        assert_eq!(tokens_of(&emissions), expected);
+        assert_eq!(event_tokens(&emissions), expected);
         assert!(emissions.iter().all(TranscriptEvent::is_committed));
         assert_eq!(
             ctx.transcript(),
             expected.concat(),
             "the transcript is the committed ids, in order",
         );
-    }
-
-    /// The chunking half of I5, stated as the equality caveat says it must
-    /// be: the windows two streams decoded agree within tolerance always,
-    /// their segments sit at the same times, and their ids agree whenever
-    /// the windows are bit-identical.
-    ///
-    /// The front end's chunk-invariance is approximate on some backends (a
-    /// matmul's accumulation order changes with the chunk), and an untrained
-    /// model turns a last-digit difference into a flipped argmax. A trained
-    /// model on speech does not; that is the validation crate's gate.
-    fn assert_same_stream(
-        a: &[TranscriptEvent],
-        b: &[TranscriptEvent],
-        label: &str,
-    ) {
-        assert_eq!(a.len(), b.len(), "{label}: emission count");
-
-        for (x, y) in a.iter().zip(b) {
-            assert_eq!(x, y);
-            assert_eq!(x.segment().start, y.segment().start, "{label}: start");
-            assert_eq!(x.segment().end, y.segment().end, "{label}: end");
-        }
     }
 
     /// **I5, against chunking.** Random-sized pushes, most of them not hop
@@ -352,7 +326,15 @@ mod tests {
                 &audio,
                 &seeded_piece_sizes(seed as u64, audio.len(), 1200),
             );
-            assert_same_stream(&got, &expected, &format!("seed {seed}"));
+            // The front end's chunk-invariance is approximate on some backends
+            // (a matmul's accumulation order changes with the chunk), and an
+            // untrained model turns a last-digit difference into a flipped
+            // argmax. A trained model on speech does not; that is the
+            // validation crate's gate.
+            TranscriptMatcher::new()
+                .named(format!("seed {seed}"))
+                .same_as(expected.clone())
+                .assert(&got);
         }
 
         // The per-window one-shot path, by hand.
@@ -383,7 +365,7 @@ mod tests {
             );
             at += count;
         }
-        assert_eq!(tokens_of(&expected), by_hand);
+        assert_eq!(event_tokens(&expected), by_hand);
     }
 
     /// Segments sit on the clock: a window that starts at frame `f` starts
@@ -437,7 +419,7 @@ mod tests {
         let mut ctx = driver.new_context(clock(), LevelPolicy::PerWindow).unwrap();
         let mut emissions = ctx.write_read(&audio).unwrap();
         emissions.extend(ctx.end_read().unwrap());
-        let got = tokens_of(&emissions);
+        let got = event_tokens(&emissions);
 
         // By hand: the first window with the bare prompt, the second with
         // the carry built from the first's ids.
@@ -578,7 +560,7 @@ mod tests {
             emissions.extend(ctx.end_read().unwrap());
             solo.push(emissions);
         }
-        if tokens_of(&solo[0]) == tokens_of(&solo[1]) {
+        if event_tokens(&solo[0]) == event_tokens(&solo[1]) {
             eprintln!(
                 "the seeded tiny model says the same of both clips; scheduling is still pinned"
             );
