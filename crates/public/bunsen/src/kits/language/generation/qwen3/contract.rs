@@ -230,6 +230,7 @@ mod tests {
     use super::*;
     use crate::{
         blocks::transformers::{
+            embedding::TokenTableMeta,
             head::LmHeadMeta,
             mixers::TokenMixerConfig,
             models::language_decoder::{
@@ -358,7 +359,7 @@ mod tests {
             .with_tied_head(false)
             .init(&device);
         let head = model.decoder.head.proj.as_ref().expect("an untied head");
-        assert_eq!(head.weight.dims(), [12, 40]);
+        assert_eq!((head.weight.n_rows(), head.weight.d_model()), (40, 12));
         assert!(head.bias.is_none());
 
         let tokens = Tensor::<2, Int>::from_data([[1, 5, 7]], &device);
