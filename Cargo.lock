@@ -1349,7 +1349,7 @@ dependencies = [
 [[package]]
 name = "burn"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "burn-core",
  "burn-linalg",
@@ -1365,7 +1365,7 @@ dependencies = [
 [[package]]
 name = "burn-autodiff"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "burn-backend",
  "burn-std",
@@ -1380,7 +1380,7 @@ dependencies = [
 [[package]]
 name = "burn-backend"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "burn-std",
  "cubecl",
@@ -1399,7 +1399,7 @@ dependencies = [
 [[package]]
 name = "burn-backend-extension"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1409,7 +1409,7 @@ dependencies = [
 [[package]]
 name = "burn-core"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "burn-backend",
  "burn-backend-extension",
@@ -1441,7 +1441,7 @@ dependencies = [
 [[package]]
 name = "burn-cpu"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "burn-backend",
  "burn-cubecl",
@@ -1452,7 +1452,7 @@ dependencies = [
 [[package]]
 name = "burn-cubecl"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "burn-backend",
  "burn-cubecl-fusion",
@@ -1472,7 +1472,7 @@ dependencies = [
 [[package]]
 name = "burn-cubecl-fusion"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "burn-backend",
  "burn-fusion",
@@ -1490,7 +1490,7 @@ dependencies = [
 [[package]]
 name = "burn-cuda"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "burn-backend",
  "burn-cubecl",
@@ -1501,7 +1501,7 @@ dependencies = [
 [[package]]
 name = "burn-dataset"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "burn-std",
  "csv",
@@ -1523,7 +1523,7 @@ dependencies = [
 [[package]]
 name = "burn-derive"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "burn-einsum",
  "derive-new",
@@ -1536,7 +1536,7 @@ dependencies = [
 [[package]]
 name = "burn-dispatch"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "burn-autodiff",
  "burn-backend",
@@ -1552,12 +1552,12 @@ dependencies = [
 [[package]]
 name = "burn-einsum"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 
 [[package]]
 name = "burn-flex"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "aligned-vec",
  "burn-backend",
@@ -1577,7 +1577,7 @@ dependencies = [
 [[package]]
 name = "burn-fusion"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "burn-backend",
  "burn-ir",
@@ -1592,7 +1592,7 @@ dependencies = [
 [[package]]
 name = "burn-instrument"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "burn-fusion",
  "burn-instrument-macros",
@@ -1608,7 +1608,7 @@ dependencies = [
 [[package]]
 name = "burn-instrument-macros"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1618,7 +1618,7 @@ dependencies = [
 [[package]]
 name = "burn-ir"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "burn-backend",
  "burn-std",
@@ -1629,7 +1629,7 @@ dependencies = [
 [[package]]
 name = "burn-linalg"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "burn-autodiff",
  "burn-core",
@@ -1643,7 +1643,7 @@ dependencies = [
 [[package]]
 name = "burn-nn"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "burn-core",
  "burn-linalg",
@@ -1653,7 +1653,7 @@ dependencies = [
 [[package]]
 name = "burn-optim"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "burn-core",
  "burn-derive",
@@ -1668,7 +1668,7 @@ dependencies = [
 [[package]]
 name = "burn-pack"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "burn-std",
  "byteorder",
@@ -1679,7 +1679,7 @@ dependencies = [
 [[package]]
 name = "burn-remote"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "burn-backend",
  "burn-fusion",
@@ -1701,7 +1701,7 @@ dependencies = [
 [[package]]
 name = "burn-rocm"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "burn-backend",
  "burn-cubecl",
@@ -1712,7 +1712,7 @@ dependencies = [
 [[package]]
 name = "burn-router"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "burn-backend",
  "burn-fusion",
@@ -1728,7 +1728,7 @@ dependencies = [
 [[package]]
 name = "burn-signal"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "burn-autodiff",
  "burn-core",
@@ -1742,7 +1742,7 @@ dependencies = [
 [[package]]
 name = "burn-std"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -1770,7 +1770,7 @@ dependencies = [
 [[package]]
 name = "burn-store"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "burn-core",
  "burn-pack",
@@ -1788,7 +1788,7 @@ dependencies = [
 [[package]]
 name = "burn-tensor"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "burn-backend",
  "burn-derive",
@@ -1804,7 +1804,7 @@ dependencies = [
 [[package]]
 name = "burn-train"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "async-channel",
  "burn-core",
@@ -1827,7 +1827,7 @@ dependencies = [
 [[package]]
 name = "burn-vision"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "aligned-vec",
  "bon",
@@ -1848,7 +1848,7 @@ dependencies = [
 [[package]]
 name = "burn-wgpu"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "burn-backend",
  "burn-cubecl",
@@ -2651,7 +2651,7 @@ dependencies = [
 [[package]]
 name = "cubecl"
 version = "0.12.0-pre.2"
-source = "git+https://github.com/skewballfox/cubecl?rev=e65c87821b974bdb03c26289c83febbdf9d03ae0#e65c87821b974bdb03c26289c83febbdf9d03ae0"
+source = "git+https://github.com/skewballfox/cubecl?rev=4dbbe8cf76da6867a4468b459b5997e0a2aac4a8#4dbbe8cf76da6867a4468b459b5997e0a2aac4a8"
 dependencies = [
  "cubecl-core",
  "cubecl-cpu",
@@ -2671,7 +2671,7 @@ dependencies = [
 [[package]]
 name = "cubecl-common"
 version = "0.12.0-pre.2"
-source = "git+https://github.com/skewballfox/cubecl?rev=e65c87821b974bdb03c26289c83febbdf9d03ae0#e65c87821b974bdb03c26289c83febbdf9d03ae0"
+source = "git+https://github.com/skewballfox/cubecl?rev=4dbbe8cf76da6867a4468b459b5997e0a2aac4a8#4dbbe8cf76da6867a4468b459b5997e0a2aac4a8"
 dependencies = [
  "bytemuck",
  "cfg_aliases 0.2.2",
@@ -2695,7 +2695,7 @@ dependencies = [
 [[package]]
 name = "cubecl-core"
 version = "0.12.0-pre.2"
-source = "git+https://github.com/skewballfox/cubecl?rev=e65c87821b974bdb03c26289c83febbdf9d03ae0#e65c87821b974bdb03c26289c83febbdf9d03ae0"
+source = "git+https://github.com/skewballfox/cubecl?rev=4dbbe8cf76da6867a4468b459b5997e0a2aac4a8#4dbbe8cf76da6867a4468b459b5997e0a2aac4a8"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
@@ -2725,7 +2725,7 @@ dependencies = [
 [[package]]
 name = "cubecl-cpp"
 version = "0.12.0-pre.2"
-source = "git+https://github.com/skewballfox/cubecl?rev=e65c87821b974bdb03c26289c83febbdf9d03ae0#e65c87821b974bdb03c26289c83febbdf9d03ae0"
+source = "git+https://github.com/skewballfox/cubecl?rev=4dbbe8cf76da6867a4468b459b5997e0a2aac4a8#4dbbe8cf76da6867a4468b459b5997e0a2aac4a8"
 dependencies = [
  "bytemuck",
  "cubecl-common",
@@ -2747,7 +2747,7 @@ dependencies = [
 [[package]]
 name = "cubecl-cpu"
 version = "0.12.0-pre.2"
-source = "git+https://github.com/skewballfox/cubecl?rev=e65c87821b974bdb03c26289c83febbdf9d03ae0#e65c87821b974bdb03c26289c83febbdf9d03ae0"
+source = "git+https://github.com/skewballfox/cubecl?rev=4dbbe8cf76da6867a4468b459b5997e0a2aac4a8#4dbbe8cf76da6867a4468b459b5997e0a2aac4a8"
 dependencies = [
  "bytemuck",
  "crossbeam-utils",
@@ -2769,7 +2769,7 @@ dependencies = [
 [[package]]
 name = "cubecl-cuda"
 version = "0.12.0-pre.2"
-source = "git+https://github.com/skewballfox/cubecl?rev=e65c87821b974bdb03c26289c83febbdf9d03ae0#e65c87821b974bdb03c26289c83febbdf9d03ae0"
+source = "git+https://github.com/skewballfox/cubecl?rev=4dbbe8cf76da6867a4468b459b5997e0a2aac4a8#4dbbe8cf76da6867a4468b459b5997e0a2aac4a8"
 dependencies = [
  "bytemuck",
  "cubecl-common",
@@ -2789,7 +2789,7 @@ dependencies = [
 [[package]]
 name = "cubecl-environment"
 version = "0.12.0-pre.2"
-source = "git+https://github.com/skewballfox/cubecl?rev=e65c87821b974bdb03c26289c83febbdf9d03ae0#e65c87821b974bdb03c26289c83febbdf9d03ae0"
+source = "git+https://github.com/skewballfox/cubecl?rev=4dbbe8cf76da6867a4468b459b5997e0a2aac4a8#4dbbe8cf76da6867a4468b459b5997e0a2aac4a8"
 dependencies = [
  "async-channel",
  "backtrace",
@@ -2829,7 +2829,7 @@ dependencies = [
 [[package]]
 name = "cubecl-hip"
 version = "0.12.0-pre.2"
-source = "git+https://github.com/skewballfox/cubecl?rev=e65c87821b974bdb03c26289c83febbdf9d03ae0#e65c87821b974bdb03c26289c83febbdf9d03ae0"
+source = "git+https://github.com/skewballfox/cubecl?rev=4dbbe8cf76da6867a4468b459b5997e0a2aac4a8#4dbbe8cf76da6867a4468b459b5997e0a2aac4a8"
 dependencies = [
  "bytemuck",
  "cubecl-common",
@@ -2862,7 +2862,7 @@ dependencies = [
 [[package]]
 name = "cubecl-ir"
 version = "0.12.0-pre.2"
-source = "git+https://github.com/skewballfox/cubecl?rev=e65c87821b974bdb03c26289c83febbdf9d03ae0#e65c87821b974bdb03c26289c83febbdf9d03ae0"
+source = "git+https://github.com/skewballfox/cubecl?rev=4dbbe8cf76da6867a4468b459b5997e0a2aac4a8#4dbbe8cf76da6867a4468b459b5997e0a2aac4a8"
 dependencies = [
  "bumpalo",
  "cubecl-common",
@@ -2893,7 +2893,7 @@ dependencies = [
 [[package]]
 name = "cubecl-llvm"
 version = "0.12.0-pre.2"
-source = "git+https://github.com/skewballfox/cubecl?rev=e65c87821b974bdb03c26289c83febbdf9d03ae0#e65c87821b974bdb03c26289c83febbdf9d03ae0"
+source = "git+https://github.com/skewballfox/cubecl?rev=4dbbe8cf76da6867a4468b459b5997e0a2aac4a8#4dbbe8cf76da6867a4468b459b5997e0a2aac4a8"
 dependencies = [
  "cc",
  "cubecl-core",
@@ -2913,7 +2913,7 @@ dependencies = [
 [[package]]
 name = "cubecl-macros"
 version = "0.12.0-pre.2"
-source = "git+https://github.com/skewballfox/cubecl?rev=e65c87821b974bdb03c26289c83febbdf9d03ae0#e65c87821b974bdb03c26289c83febbdf9d03ae0"
+source = "git+https://github.com/skewballfox/cubecl?rev=4dbbe8cf76da6867a4468b459b5997e0a2aac4a8#4dbbe8cf76da6867a4468b459b5997e0a2aac4a8"
 dependencies = [
  "darling 0.24.1",
  "derive-new",
@@ -2930,7 +2930,7 @@ dependencies = [
 [[package]]
 name = "cubecl-macros-internal"
 version = "0.12.0-pre.2"
-source = "git+https://github.com/skewballfox/cubecl?rev=e65c87821b974bdb03c26289c83febbdf9d03ae0#e65c87821b974bdb03c26289c83febbdf9d03ae0"
+source = "git+https://github.com/skewballfox/cubecl?rev=4dbbe8cf76da6867a4468b459b5997e0a2aac4a8#4dbbe8cf76da6867a4468b459b5997e0a2aac4a8"
 dependencies = [
  "darling 0.24.1",
  "inflections",
@@ -2942,7 +2942,7 @@ dependencies = [
 [[package]]
 name = "cubecl-metal"
 version = "0.12.0-pre.2"
-source = "git+https://github.com/skewballfox/cubecl?rev=e65c87821b974bdb03c26289c83febbdf9d03ae0#e65c87821b974bdb03c26289c83febbdf9d03ae0"
+source = "git+https://github.com/skewballfox/cubecl?rev=4dbbe8cf76da6867a4468b459b5997e0a2aac4a8#4dbbe8cf76da6867a4468b459b5997e0a2aac4a8"
 dependencies = [
  "block2 0.6.2",
  "bytemuck",
@@ -2966,7 +2966,7 @@ dependencies = [
 [[package]]
 name = "cubecl-monitoring"
 version = "0.12.0-pre.2"
-source = "git+https://github.com/skewballfox/cubecl?rev=e65c87821b974bdb03c26289c83febbdf9d03ae0#e65c87821b974bdb03c26289c83febbdf9d03ae0"
+source = "git+https://github.com/skewballfox/cubecl?rev=4dbbe8cf76da6867a4468b459b5997e0a2aac4a8#4dbbe8cf76da6867a4468b459b5997e0a2aac4a8"
 dependencies = [
  "cfg_aliases 0.2.2",
  "cubecl-ir",
@@ -2979,7 +2979,7 @@ dependencies = [
 [[package]]
 name = "cubecl-opt"
 version = "0.12.0-pre.2"
-source = "git+https://github.com/skewballfox/cubecl?rev=e65c87821b974bdb03c26289c83febbdf9d03ae0#e65c87821b974bdb03c26289c83febbdf9d03ae0"
+source = "git+https://github.com/skewballfox/cubecl?rev=4dbbe8cf76da6867a4468b459b5997e0a2aac4a8#4dbbe8cf76da6867a4468b459b5997e0a2aac4a8"
 dependencies = [
  "cubecl-common",
  "cubecl-environment",
@@ -3000,7 +3000,7 @@ dependencies = [
 [[package]]
 name = "cubecl-runtime"
 version = "0.12.0-pre.2"
-source = "git+https://github.com/skewballfox/cubecl?rev=e65c87821b974bdb03c26289c83febbdf9d03ae0#e65c87821b974bdb03c26289c83febbdf9d03ae0"
+source = "git+https://github.com/skewballfox/cubecl?rev=4dbbe8cf76da6867a4468b459b5997e0a2aac4a8#4dbbe8cf76da6867a4468b459b5997e0a2aac4a8"
 dependencies = [
  "bytemuck",
  "cfg-if",
@@ -3031,7 +3031,7 @@ dependencies = [
 [[package]]
 name = "cubecl-server"
 version = "0.12.0-pre.2"
-source = "git+https://github.com/skewballfox/cubecl?rev=e65c87821b974bdb03c26289c83febbdf9d03ae0#e65c87821b974bdb03c26289c83febbdf9d03ae0"
+source = "git+https://github.com/skewballfox/cubecl?rev=4dbbe8cf76da6867a4468b459b5997e0a2aac4a8#4dbbe8cf76da6867a4468b459b5997e0a2aac4a8"
 dependencies = [
  "bytemuck",
  "cfg-if",
@@ -3058,7 +3058,7 @@ dependencies = [
 [[package]]
 name = "cubecl-spirv"
 version = "0.12.0-pre.2"
-source = "git+https://github.com/skewballfox/cubecl?rev=e65c87821b974bdb03c26289c83febbdf9d03ae0#e65c87821b974bdb03c26289c83febbdf9d03ae0"
+source = "git+https://github.com/skewballfox/cubecl?rev=4dbbe8cf76da6867a4468b459b5997e0a2aac4a8#4dbbe8cf76da6867a4468b459b5997e0a2aac4a8"
 dependencies = [
  "bitflags 2.13.2",
  "cubecl-common",
@@ -3081,7 +3081,7 @@ dependencies = [
 [[package]]
 name = "cubecl-std"
 version = "0.12.0-pre.2"
-source = "git+https://github.com/skewballfox/cubecl?rev=e65c87821b974bdb03c26289c83febbdf9d03ae0#e65c87821b974bdb03c26289c83febbdf9d03ae0"
+source = "git+https://github.com/skewballfox/cubecl?rev=4dbbe8cf76da6867a4468b459b5997e0a2aac4a8#4dbbe8cf76da6867a4468b459b5997e0a2aac4a8"
 dependencies = [
  "cubecl-common",
  "cubecl-core",
@@ -3098,7 +3098,7 @@ dependencies = [
 [[package]]
 name = "cubecl-tile"
 version = "0.12.0-pre.2"
-source = "git+https://github.com/skewballfox/cubecl?rev=e65c87821b974bdb03c26289c83febbdf9d03ae0#e65c87821b974bdb03c26289c83febbdf9d03ae0"
+source = "git+https://github.com/skewballfox/cubecl?rev=4dbbe8cf76da6867a4468b459b5997e0a2aac4a8#4dbbe8cf76da6867a4468b459b5997e0a2aac4a8"
 dependencies = [
  "cubecl-core",
  "cubecl-ir",
@@ -3112,7 +3112,7 @@ dependencies = [
 [[package]]
 name = "cubecl-wgpu"
 version = "0.12.0-pre.2"
-source = "git+https://github.com/skewballfox/cubecl?rev=e65c87821b974bdb03c26289c83febbdf9d03ae0#e65c87821b974bdb03c26289c83febbdf9d03ae0"
+source = "git+https://github.com/skewballfox/cubecl?rev=4dbbe8cf76da6867a4468b459b5997e0a2aac4a8#4dbbe8cf76da6867a4468b459b5997e0a2aac4a8"
 dependencies = [
  "ash",
  "bytemuck",
@@ -3144,7 +3144,7 @@ dependencies = [
 [[package]]
 name = "cubecl-zspace"
 version = "0.12.0-pre.2"
-source = "git+https://github.com/skewballfox/cubecl?rev=e65c87821b974bdb03c26289c83febbdf9d03ae0#e65c87821b974bdb03c26289c83febbdf9d03ae0"
+source = "git+https://github.com/skewballfox/cubecl?rev=4dbbe8cf76da6867a4468b459b5997e0a2aac4a8#4dbbe8cf76da6867a4468b459b5997e0a2aac4a8"
 dependencies = [
  "serde",
  "smallvec",
@@ -8538,7 +8538,7 @@ checksum = "d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea"
 [[package]]
 name = "pytorch-reader"
 version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=85d100ec17778ac1fdf305db8190ce5c1a0f36a0#85d100ec17778ac1fdf305db8190ce5c1a0f36a0"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
  "byteorder",
  "crc32fast",
@@ -9316,9 +9316,9 @@ dependencies = [
 
 [[package]]
 name = "rstest"
-version = "0.29.1"
+version = "0.29.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ddccc32d6bd1be19116efd2c550447d9bfc8f1751afa298ca10b97cf843dbcc7"
+checksum = "1493d41b35c0ca33433425bd25fc76f9595f2d6031727bc54a86317d73974f05"
 dependencies = [
  "futures-timer",
  "futures-util",
@@ -9327,9 +9327,9 @@ dependencies = [
 
 [[package]]
 name = "rstest_macros"
-version = "0.29.1"
+version = "0.29.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "25018259fbc1cbcb0d01b5b3bc2296c1bbe2e20d0e72efe81dde11e860b7e3b4"
+checksum = "05c7b2f315394a42e73034681345115eaa5ee454617c3f7bf802dab2a5c02f6c"
 dependencies = [
  "cfg-if",
  "glob",
