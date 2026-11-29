@@ -10,6 +10,8 @@ use crate::{
     },
 };
 
+/// `voxtral_realtime_rekey` maps each transformers checkpoint key family onto
+/// the bunsen module tree, and drops the tied `lm_head.weight`.
 #[test]
 fn test_voxtral_realtime_rekey() {
     let rekey = voxtral_realtime_rekey();

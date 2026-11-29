@@ -240,6 +240,9 @@ mod tests {
         assert_eq!(model.num_classes(), 10);
     }
 
+    /// A refusal names the broken rule: one head count and one pretrained
+    /// window per stage, every stage's width a multiple of stage 0's heads, and
+    /// an image size a multiple of `patch_size`.
     #[test]
     fn test_illegal_policies() {
         let illegal = |config: SwinV2ContractConfig, message: &str| {

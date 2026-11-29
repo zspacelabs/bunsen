@@ -127,6 +127,8 @@ mod tests {
 
     use super::*;
 
+    /// A `Values` mismatch is a `Policy` error counting the differing values,
+    /// its details listing the first ones and counting the rest.
     #[test]
     fn test_values_details() {
         let m = ValueMismatch::Values {

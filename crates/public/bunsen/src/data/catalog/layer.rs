@@ -222,6 +222,8 @@ mod tests {
         layer.entries().iter().map(|e| e.name.to_string()).collect()
     }
 
+    /// A nested entry is named by its path through the namespaces and marked
+    /// nested; the flat entries hold no children.
     #[test]
     fn test_nesting_names_the_entries() {
         let nested = layer(
@@ -246,6 +248,8 @@ qwen:
         assert!(nested.entries()[0].entry.children().is_empty());
     }
 
+    /// Template classes nest in namespaces like any entry, and a `$base` is not
+    /// a child: it adds no entry.
     #[test]
     fn test_template_classes_nest_and_name_their_base_apart() {
         let l = layer(
@@ -262,6 +266,8 @@ g:
         assert_eq!(names(&l), ["child", "g", "g/nested", "g/flat"]);
     }
 
+    /// A facet in a namespace and a namespace in a build are each refused,
+    /// every problem naming the layer.
     #[test]
     fn test_misplaced_entries_are_refused() {
         let errors = layer(
@@ -288,6 +294,7 @@ g:
         );
     }
 
+    /// A key that is not a name segment, such as `no`, breaks the `Name` rule.
     #[test]
     fn test_bad_segments_are_refused() {
         let errors = layer("\"no\": { $kind: facet, $description: \"d\" }\n").unwrap_err();

@@ -612,82 +612,107 @@ mod tests {
             );
     }
 
+    const TOY_N_MELS: usize = 80;
+    const TOY_VOCAB_SIZE: usize = 64;
+    const TOY_D_MODEL: usize = 128;
+    const TOY_MAX_AUDIO_CTX: usize = 128;
+    const TOY_N_AUDIO_LAYERS: usize = 2;
+    const TOY_MAX_TEXT_CTX: usize = 128;
+    const TOY_N_TEXT_LAYERS: usize = 2;
+
+    /// The toy `WhisperApiConfig` of the `TOY_*` geometry.
+    fn toy_config() -> WhisperApiConfig {
+        WhisperApiConfig::new(
+            TOY_N_MELS,
+            TOY_VOCAB_SIZE,
+            TOY_D_MODEL,
+            TOY_MAX_AUDIO_CTX,
+            TOY_N_AUDIO_LAYERS,
+            TOY_MAX_TEXT_CTX,
+            TOY_N_TEXT_LAYERS,
+        )
+    }
+
+    /// The structure of a `WhisperApiConfig`, and its encoder and decoder,
+    /// answer the config's geometry.
     #[test]
-    #[serial]
-    fn test_whisper_forward() {
-        let (device, _memory) = guarded_performance_device();
-
-        let d_model = 128;
-        let n_mels = 80;
-        let vocab_size = 64;
-
-        let max_audio_ctx = 128;
-        let n_audio_layers = 2;
-
-        let max_text_context = 128;
-        let n_text_layers = 2;
-
-        let config = WhisperApiConfig::new(
-            n_mels,
-            vocab_size,
-            d_model,
-            max_audio_ctx,
-            n_audio_layers,
-            max_text_context,
-            n_text_layers,
-        );
-
-        let structural = config.to_structure();
+    fn test_whisper_structure_answers_its_config() {
+        let structural = toy_config().to_structure();
 
         let n_audio_heads = structural.encoder.n_heads();
         let n_text_heads = structural.decoder.n_heads();
 
-        assert_eq!(structural.n_mels(), n_mels);
-        assert_eq!(structural.vocab_size(), vocab_size);
-        assert_eq!(structural.d_model(), d_model);
-        assert_eq!(structural.max_audio_ctx(), max_audio_ctx);
-        assert_eq!(structural.max_text_ctx(), max_text_context);
+        assert_eq!(structural.n_mels(), TOY_N_MELS);
+        assert_eq!(structural.vocab_size(), TOY_VOCAB_SIZE);
+        assert_eq!(structural.d_model(), TOY_D_MODEL);
+        assert_eq!(structural.max_audio_ctx(), TOY_MAX_AUDIO_CTX);
+        assert_eq!(structural.max_text_ctx(), TOY_MAX_TEXT_CTX);
 
-        assert_eq!(structural.encoder().n_mels(), n_mels);
-        assert_eq!(structural.encoder().d_model(), d_model);
-        assert_eq!(structural.encoder().max_context(), max_audio_ctx);
+        assert_eq!(structural.encoder().n_mels(), TOY_N_MELS);
+        assert_eq!(structural.encoder().d_model(), TOY_D_MODEL);
+        assert_eq!(structural.encoder().max_context(), TOY_MAX_AUDIO_CTX);
         assert_eq!(structural.encoder().n_heads(), n_audio_heads);
-        assert_eq!(structural.encoder().n_layers(), n_audio_layers);
+        assert_eq!(structural.encoder().n_layers(), TOY_N_AUDIO_LAYERS);
 
-        assert_eq!(structural.decoder().vocab_size(), vocab_size);
-        assert_eq!(structural.decoder().d_model(), d_model);
-        assert_eq!(structural.decoder().max_context(), max_text_context);
+        assert_eq!(structural.decoder().vocab_size(), TOY_VOCAB_SIZE);
+        assert_eq!(structural.decoder().d_model(), TOY_D_MODEL);
+        assert_eq!(structural.decoder().max_context(), TOY_MAX_TEXT_CTX);
         assert_eq!(structural.decoder().n_heads(), n_text_heads);
-        assert_eq!(structural.decoder().n_layers(), n_text_layers);
+        assert_eq!(structural.decoder().n_layers(), TOY_N_TEXT_LAYERS);
+    }
+
+    /// A `Whisper` built from a structure, and its encoder and decoder,
+    /// answer the structure's geometry.
+    #[test]
+    #[serial]
+    fn test_whisper_module_answers_its_structure() {
+        let (device, _memory) = guarded_performance_device();
+        let structural = toy_config().to_structure();
+
+        let n_audio_heads = structural.encoder.n_heads();
+        let n_text_heads = structural.decoder.n_heads();
 
         let model: Whisper = structural.try_init(&device).unwrap();
 
-        assert_eq!(model.n_mels(), n_mels);
-        assert_eq!(model.vocab_size(), vocab_size);
-        assert_eq!(model.d_model(), d_model);
-        assert_eq!(model.max_audio_ctx(), max_audio_ctx);
-        assert_eq!(model.max_text_ctx(), max_text_context);
+        assert_eq!(model.n_mels(), TOY_N_MELS);
+        assert_eq!(model.vocab_size(), TOY_VOCAB_SIZE);
+        assert_eq!(model.d_model(), TOY_D_MODEL);
+        assert_eq!(model.max_audio_ctx(), TOY_MAX_AUDIO_CTX);
+        assert_eq!(model.max_text_ctx(), TOY_MAX_TEXT_CTX);
 
-        assert_eq!(model.encoder().n_mels(), n_mels);
-        assert_eq!(model.encoder().d_model(), d_model);
-        assert_eq!(model.encoder().max_context(), max_audio_ctx);
+        assert_eq!(model.encoder().n_mels(), TOY_N_MELS);
+        assert_eq!(model.encoder().d_model(), TOY_D_MODEL);
+        assert_eq!(model.encoder().max_context(), TOY_MAX_AUDIO_CTX);
         assert_eq!(model.encoder().n_heads(), n_audio_heads);
-        assert_eq!(model.encoder().n_layers(), n_audio_layers);
+        assert_eq!(model.encoder().n_layers(), TOY_N_AUDIO_LAYERS);
 
-        assert_eq!(model.decoder().vocab_size(), vocab_size);
-        assert_eq!(model.decoder().d_model(), d_model);
-        assert_eq!(model.decoder().max_context(), max_text_context);
+        assert_eq!(model.decoder().vocab_size(), TOY_VOCAB_SIZE);
+        assert_eq!(model.decoder().d_model(), TOY_D_MODEL);
+        assert_eq!(model.decoder().max_context(), TOY_MAX_TEXT_CTX);
         assert_eq!(model.decoder().n_heads(), n_text_heads);
-        assert_eq!(model.decoder().n_layers(), n_text_layers);
+        assert_eq!(model.decoder().n_layers(), TOY_N_TEXT_LAYERS);
+    }
+
+    /// The encoder halves the audio sequence (conv stride 2), and the full
+    /// forward pass gives vocabulary logits per input token.
+    #[test]
+    #[serial]
+    fn test_whisper_forward() {
+        let (device, _memory) = guarded_performance_device();
+        let model: Whisper = toy_config().to_structure().try_init(&device).unwrap();
 
         let batch = 2;
-        let audio_len = max_audio_ctx / 2;
+        let audio_len = TOY_MAX_AUDIO_CTX / 2;
         // The encoder halves the audio sequence (conv stride 2); the decoder's
         // cross-attention expects the token sequence to match that length.
         let token_len = audio_len / 2;
 
-        let mel: Tensor<3> =
-            seeded_tensor(103, [batch, n_mels, audio_len], Default::default(), &device);
+        let mel: Tensor<3> = seeded_tensor(
+            103,
+            [batch, TOY_N_MELS, audio_len],
+            Default::default(),
+            &device,
+        );
         let tokens: Tensor<2, Int> = Tensor::zeros([batch, token_len], &device);
 
         // The encoder halves the audio sequence length (conv stride 2).
@@ -698,7 +723,7 @@ mod tests {
             &[
                 ("batch", batch),
                 ("seq", audio_len / 2),
-                ("d_model", d_model),
+                ("d_model", TOY_D_MODEL),
             ],
         );
 
@@ -710,7 +735,7 @@ mod tests {
             &[
                 ("batch", batch),
                 ("seq", token_len),
-                ("vocab_size", vocab_size)
+                ("vocab_size", TOY_VOCAB_SIZE)
             ],
         );
     }

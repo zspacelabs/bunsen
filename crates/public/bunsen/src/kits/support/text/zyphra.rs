@@ -175,6 +175,9 @@ mod tests {
     use super::*;
     use crate::errors::BunsenErrorKind;
 
+    /// Zyphra's normalizer speaks money by the text's language and is named for
+    /// its options; no language is `Illegal`, and a language without a grammar
+    /// is `Unsupported`, naming it.
     #[cfg(feature = "zyphra-textnorm")]
     #[test]
     #[serial]
@@ -204,6 +207,8 @@ mod tests {
         assert_eq!(tagged.name(), "zyphra+prepass(tags: laugh)");
     }
 
+    /// Without the `zyphra-textnorm` feature the normalizer cannot be built:
+    /// `Unsupported`, naming the feature.
     #[cfg(not(feature = "zyphra-textnorm"))]
     #[test]
     #[serial]

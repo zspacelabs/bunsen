@@ -235,6 +235,9 @@ mod tests {
 
     use super::*;
 
+    /// A value is checked against its type: bools, counts, numbers, non-empty
+    /// language lists of well-formed tags, maps, enumerations, and lists of
+    /// each item.
     #[test]
     fn test_values_checked_by_type() {
         let p = ResolvedType::Primitive;
@@ -257,6 +260,8 @@ mod tests {
         assert!(check_value(&texts, &json!(["a", 1])).is_err());
     }
 
+    /// A record passes with extra fields and without an optional one; a missing
+    /// required field or a bad field value is refused, naming the field.
     #[test]
     fn test_records_are_checked_weakly() {
         let p = ResolvedType::Primitive;
@@ -284,6 +289,8 @@ mod tests {
         assert!(wrong.contains("`layers`: item 1"), "{wrong}");
     }
 
+    /// A bool axis' tag is `switch`, `always`, or `never` by which members it
+    /// offers; a categorical axis' tag lists its members.
     #[test]
     fn test_axis_tags() {
         let offers = |o: &[&str]| o.iter().map(|s| s.to_string()).collect::<Vec<_>>();

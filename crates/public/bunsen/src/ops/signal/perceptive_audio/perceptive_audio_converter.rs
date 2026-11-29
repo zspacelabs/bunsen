@@ -882,6 +882,9 @@ mod tests {
         },
     };
 
+    /// The default converter holds a 400-point window, a `[201, 80]` transposed
+    /// mel bank and `[400, 201]` DFT tables; `pad_to_pow2` widens the bins to
+    /// 257 but keeps `n_fft` table rows.
     #[test]
     #[serial]
     fn test_converter_tensor_shapes() {
@@ -907,6 +910,8 @@ mod tests {
         assert_eq!(pow2.stft.dft_cos.as_ref().unwrap().dims(), [400, 257]);
     }
 
+    /// The converter's window, transposed mel bank and DFT tables are the
+    /// host-built ones from its config.
     #[test]
     #[serial]
     fn test_converter_tensors_match_host_reference() {
@@ -981,6 +986,8 @@ mod tests {
         assert_tensors_close(&im, &im_ref, Tolerance::absolute(tol));
     }
 
+    /// The converter's `Module` traversal reaches its tensors: it reports its
+    /// device, has no parameters, and keeps its values through `to_device`.
     #[test]
     #[serial]
     fn test_to_device_moves_every_tensor() {
@@ -1047,6 +1054,8 @@ mod tests {
         (t, rows)
     }
 
+    /// `frame_count` is 0 below one window, then one frame per whole hop past
+    /// it; a ragged tail adds none.
     #[test]
     #[serial]
     fn test_frame_count() {
@@ -1106,6 +1115,7 @@ mod tests {
         }
     }
 
+    /// Each batch row's frames are the row's frames alone, on a ragged length.
     #[test]
     #[serial]
     fn test_frame_rows_are_independent() {
@@ -1151,6 +1161,8 @@ mod tests {
             .collect()
     }
 
+    /// `spectrum` is the one-sided power spectrum of each framed row, against a
+    /// host DFT.
     #[test]
     #[serial]
     fn test_spectrum_matches_host_dft() {
@@ -1219,6 +1231,8 @@ mod tests {
         }
     }
 
+    /// `mel` is the spectrum times the transposed filterbank, against a host
+    /// matmul.
     #[test]
     #[serial]
     fn test_mel_matches_host_matmul() {
@@ -1257,6 +1271,8 @@ mod tests {
         assert_tensor_close_to_vec(&mels, &expected, Tolerance::absolute(1e-3));
     }
 
+    /// `compress` of all-zero energy is `log10(log_floor)` everywhere: finite,
+    /// never `-inf` or NaN.
     #[test]
     #[serial]
     fn test_compress_floors_zero_input() {
@@ -1321,6 +1337,8 @@ mod tests {
         );
     }
 
+    /// `compress` takes the log in the configured base: under `LogBase::E`, 1
+    /// and `e` go to 0 and 1.
     #[test]
     #[serial]
     fn test_compress_honours_log_base() {
@@ -1340,6 +1358,8 @@ mod tests {
         assert_tensor_close_to_vec(&conv.compress(x), &[0.0, 1.0], Tolerance::absolute(1e-5));
     }
 
+    /// `forward` is `frame`, `spectrum`, `mel` and `compress` in turn, one
+    /// frame per `frame_count`, all finite.
     #[test]
     #[serial]
     fn test_forward_chains_the_stages() {
@@ -1364,6 +1384,9 @@ mod tests {
         );
     }
 
+    /// The default config is `librosa`'s log-mel: 16 kHz, 400-point periodic
+    /// Hann, hop 160, 80 Slaney mels of power, reflect padding, `log10` with a
+    /// `1e-10` floor; it validates.
     #[test]
     fn test_defaults_are_librosa() {
         let opts = PerceptiveAudioConverterConfig::default();
@@ -1385,6 +1408,9 @@ mod tests {
         opts.try_validate().unwrap();
     }
 
+    /// The default config derives 400-point FFTs of 201 bins, an 8 kHz `f_max`,
+    /// a 200-sample start pad and a 201-sample first chunk; `pad_to_pow2`
+    /// rounds to 512 and 257 bins; no start padding derives a zero pad.
     #[test]
     fn test_derived_geometry() {
         let opts = PerceptiveAudioConverterConfig::default();
@@ -1408,6 +1434,7 @@ mod tests {
         assert_eq!(unpadded.start_pad_len(), 0);
     }
 
+    /// An explicit `f_max` replaces the Nyquist default and validates.
     #[test]
     fn test_explicit_f_max_overrides_nyquist_default() {
         let opts = PerceptiveAudioConverterConfig::default().with_f_max(Some(4000.0));
@@ -1415,6 +1442,9 @@ mod tests {
         opts.try_validate().unwrap();
     }
 
+    /// `try_validate` refuses zero rates and sizes, a hop past `n_fft`, an
+    /// `f_max` past Nyquist and an `f_min` at or past `f_max`, each as an
+    /// `Illegal` with a `ConstraintError` cause.
     #[test]
     fn test_validation_rejects_bad_geometry() {
         let base = PerceptiveAudioConverterConfig::default;
@@ -1438,6 +1468,8 @@ mod tests {
         }
     }
 
+    /// `try_validate` refuses pre-emphasis and DC removal as `Unsupported`:
+    /// they are not implemented.
     #[test]
     fn test_validation_rejects_unimplemented_options() {
         let base = PerceptiveAudioConverterConfig::default;
@@ -1452,6 +1484,8 @@ mod tests {
         }
     }
 
+    /// Too many mels for the bins passes scalar validation, but building the
+    /// filterbank refuses a triangle that covers no rfft bin.
     #[test]
     fn test_filterbank_build_rejects_empty_triangles() {
         // Scalar validation passes; only building the bank catches this.
@@ -1468,6 +1502,7 @@ mod tests {
             .assert_err(&bank);
     }
 
+    /// The filterbank holds `n_mels * n_bins` weights.
     #[test]
     fn test_filterbank_matches_derived_shape() {
         let opts = PerceptiveAudioConverterConfig::default();
@@ -1475,6 +1510,7 @@ mod tests {
         assert_eq!(bank.len(), opts.n_mels * opts.n_bins());
     }
 
+    /// A non-default config round-trips through JSON.
     #[test]
     fn test_config_roundtrips_through_serde() {
         let opts = PerceptiveAudioConverterConfig::default()
@@ -1491,6 +1527,7 @@ mod tests {
         assert_eq!(back.n_fft, opts.n_fft);
     }
 
+    /// The default config initializes a converter.
     #[test]
     #[serial]
     fn test_converter() {
@@ -1546,6 +1583,8 @@ mod tests {
         assert_eq!(conv.options().f_max_hz(), 4000.0);
     }
 
+    /// `try_init` refuses bad scalar geometry and an empty filterbank triangle,
+    /// and initializes a legal non-default config.
     #[test]
     #[serial]
     fn test_try_init_rejects_bad_options() {

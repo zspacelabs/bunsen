@@ -166,6 +166,9 @@ mod tests {
         seeded_tensor,
     };
 
+    /// `Widening::F32` computes a narrower float in f32 and never narrows a
+    /// wider one; `NONE` keeps the dtype and is the default; `Some(dtype)`
+    /// converts to `to(dtype)`.
     #[test]
     fn test_compute() {
         assert_eq!(Widening::F32.compute(DType::BF16), DType::F32);
@@ -220,6 +223,8 @@ mod tests {
             .assert_eq(&(a * b.exp()).into_data(), true);
     }
 
+    /// `Widening` serializes as its target dtype, `NONE` as `null`, and reads
+    /// back.
     #[test]
     fn test_serde_form() {
         assert_eq!(serde_json::to_string(&Widening::NONE).unwrap(), "null");

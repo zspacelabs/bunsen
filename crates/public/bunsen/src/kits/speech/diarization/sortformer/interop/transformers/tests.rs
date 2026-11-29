@@ -4,6 +4,8 @@ use crate::{
     kits::speech::diarization::sortformer::blocks::NemotronDiarizationConfig,
 };
 
+/// `nemotron_diarization_rekey` maps each transformers checkpoint key family
+/// onto the bunsen module tree, and drops the rotary `inv_freq` buffer.
 #[test]
 fn test_paths() {
     for (hf, bunsen) in [

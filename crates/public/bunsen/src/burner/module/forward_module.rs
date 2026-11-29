@@ -118,6 +118,9 @@ mod tests {
         seeded_tensor::<2>(1, [2, 3], Distribution::Default, device)
     }
 
+    /// An inherent `forward` resolves before the traits', and generic code
+    /// bound on `ForwardModule`, or on `Forward1Module` and `Forward2Module`
+    /// together, calls the arity it names.
     #[test]
     fn test_forward_modules() {
         let device = cpu_device();

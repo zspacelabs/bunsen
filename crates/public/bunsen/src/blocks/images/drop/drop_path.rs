@@ -175,6 +175,7 @@ mod tests {
             .assert_err(&err);
     }
 
+    /// Drop path keeps the input's shape.
     #[test]
     #[serial]
     fn test_drop_path() {
@@ -195,6 +196,8 @@ mod tests {
         assert_eq!(input.dims(), output.dims());
     }
 
+    /// The config and the module report `drop_prob`, `keep_prob` and
+    /// `scale_by_keep` alike, and the forward keeps the input's shape.
     #[test]
     #[serial]
     fn test_droppath_module() {

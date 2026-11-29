@@ -115,6 +115,7 @@ mod tests {
     use super::*;
     use crate::support::testing::cpu_device;
 
+    /// `ClampOptions` displays each bound, an unset one as `None`.
     #[test]
     fn test_clamp_config_display() {
         let config = ClampOptions::default().with_min(0.5);
@@ -132,6 +133,8 @@ mod tests {
         )
     }
 
+    /// The default `ClampOptions` has no bounds and passes values through;
+    /// `with_min` and `with_max` set the bounds `clamp` applies.
     #[test]
     fn test_config() {
         let device = cpu_device();

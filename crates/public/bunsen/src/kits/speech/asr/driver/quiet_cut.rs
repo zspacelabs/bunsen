@@ -42,6 +42,10 @@ pub fn quiet_cut(
 mod tests {
     use super::*;
 
+    /// `quiet_cut` picks the middle of the quietest late stretch of the
+    /// smoothing width, so one quiet frame does not outweigh a quieter stretch
+    /// unless the width is 1; an empty track cuts at 0 and a short one at its
+    /// last frame.
     #[test]
     fn test_quiet_cut() {
         // Loud, with a quiet stretch at 70..80 and a quieter one, too early,

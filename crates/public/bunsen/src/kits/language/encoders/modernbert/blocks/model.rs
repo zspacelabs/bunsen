@@ -410,12 +410,17 @@ mod tests {
         assert!(model.embeddings.norm.is_some());
     }
 
+    /// A layer-kind list shorter than the layers is `Illegal`.
     #[test]
     fn test_layer_kinds_must_cover_the_layers() {
         let config = ModernBertContractConfig::new(32, 16, 3, 2, 24)
             .with_layer_kinds(vec![ModernBertLayerKind::Global]);
         ErrorMatcher::illegal().assert_err(&config.try_stack());
-        // 3 heads over 16.
+    }
+
+    /// The heads must divide the width: 3 heads over 16 is `Illegal`.
+    #[test]
+    fn test_heads_must_divide_the_width() {
         ErrorMatcher::illegal()
             .constraint("ModernBertContractConfig", "n_heads")
             .message_contains("n_heads (3) must be divides d_model (16)")

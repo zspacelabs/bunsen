@@ -464,6 +464,9 @@ mod tests {
         assert_eq!(model.num_classes(), 5);
     }
 
+    /// A refusal names the broken rule: `wm` at most 1, a `w0` that is a
+    /// nonzero multiple of 8, the stage count, and a nonzero `group_size` are
+    /// `Illegal`.
     #[test]
     fn test_illegal_policies() {
         let illegal = |config: RegNetContractConfig, message: &str| {

@@ -39,11 +39,15 @@ mod tests {
         }
     }
 
+    /// `assert_turns_close` passes turns of the same speaker whose times differ
+    /// within the tolerance.
     #[test]
     fn test_turns_close() {
         assert_turns_close(&[turn(0, 0.0, 1.0)], &[turn(0, 1e-6, 1.0)], 1e-5, "toy");
     }
 
+    /// `assert_turns_close` panics on a turn of another speaker, naming the
+    /// label and the turn.
     #[test]
     #[should_panic(expected = "toy: turn 0")]
     fn test_turns_close_refuses_another_speaker() {

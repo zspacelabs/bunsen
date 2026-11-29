@@ -144,12 +144,16 @@ mod tests {
     use super::*;
     use crate::errors::testing::ErrorMatcher;
 
+    /// Comparing points of different lengths panics, naming both lengths.
     #[should_panic(expected = "length mismatch: 2 != 3")]
     #[test]
     fn test_zspace_partial_cmp_panic() {
         zspace_partial_cmp(&[2, 3], &[2, 3, 4]);
     }
 
+    /// Points compare by the product order, for integers and floats alike:
+    /// less (or greater) when no coordinate is greater (or less), and
+    /// incomparable when coordinates differ both ways.
     #[test]
     fn test_zspace_partial_cmp() {
         assert_eq!(zspace_partial_cmp(&[2, 3], &[2, 3]), Some(Ordering::Equal));
@@ -175,6 +179,8 @@ mod tests {
         assert_eq!(zspace_partial_cmp(&[4.0, 3.0], &[2.0, 4.0]), None);
     }
 
+    /// A point inside the half-open box passes, and one below `start` is
+    /// refused, naming the point and the box.
     #[test]
     fn test_zspace_bounds_check() {
         assert!(try_point_bounds_check(&[0, 0], &[0, 0], &[2, 3]).is_ok());
@@ -190,6 +196,8 @@ mod tests {
         );
     }
 
+    /// The box is half-open: a point on any far face, or the `end` corner
+    /// itself, is refused as `Illegal`, in two axes and in three.
     #[test]
     fn test_point_bounds_check_rejects_far_faces() {
         let (start, end) = ([0, 0], [2, 3]);
@@ -227,12 +235,15 @@ mod tests {
             .assert_err(&try_point_bounds_check(&[1, 2, 4], &start, &end));
     }
 
+    /// `expect_point_bounds_check` panics on a point on a far face, naming the
+    /// point and the box.
     #[test]
     #[should_panic(expected = "[1, 3] is not in [ [0, 0], [2, 3] )")]
     fn test_expect_point_bounds_check_panics_on_far_face() {
         expect_point_bounds_check(&[1, 3], &[0, 0], &[2, 3]);
     }
 
+    /// A point and box of different ranks panic, naming both lengths.
     #[test]
     #[should_panic(expected = "length mismatch: 2 != 3")]
     fn test_point_bounds_check_length_mismatch_panics() {

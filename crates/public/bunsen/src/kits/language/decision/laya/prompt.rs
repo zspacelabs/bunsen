@@ -678,6 +678,8 @@ mod tests {
         .unwrap()
     }
 
+    /// The special tokens read from the tokenizer config, by their spellings,
+    /// as ids; a config that doesn't name them all is an `InvalidResource`.
     #[test]
     fn test_specials() {
         let s = specials();

@@ -480,11 +480,14 @@ mod tests {
             .collect()
     }
 
-    /// Each rule on its own cache: partials always go, then stale copies, aged
-    /// files, shadowed resources, and the least recently used over the size
-    /// bound; each optional rule can be turned off.
-    #[test]
-    fn test_gc_plan() {
+    /// A cache holding one file for each rule, and what the plan says of
+    /// each: `[partial, stale_m, stale_m_json, stale_n, aged, shadowed]`.
+    fn gc_fixture() -> (
+        tempfile::TempDir,
+        ResourceCache,
+        SystemTime,
+        [(String, GcReason); 6],
+    ) {
         use GcReason::*;
         let dir = tempfile::tempdir().unwrap();
         let cache = cache_in(dir.path());
@@ -534,6 +537,22 @@ mod tests {
         let partial = (format!("n/checkpoint/{c}/w.bin.partial"), Partial);
         let aged = (format!("o/checkpoint/{c}/w.bin"), Aged);
         let shadowed = (format!("m/checkpoint/{a}/w.bin"), Shadowed);
+        (
+            dir,
+            cache,
+            now,
+            [partial, stale_m, stale_m_json, stale_n, aged, shadowed],
+        )
+    }
+
+    /// By default the plan removes partials, then stale converted copies
+    /// (another version's, with its manifest, and one from before
+    /// manifests), files not used within the max age, and resources a
+    /// current converted copy shadows.
+    #[test]
+    fn test_gc_plan() {
+        let (_dir, cache, now, [partial, stale_m, stale_m_json, stale_n, aged, shadowed]) =
+            gc_fixture();
         assert_eq!(
             plan(&cache, &CacheGcOptions::default(), now),
             [
@@ -545,7 +564,12 @@ mod tests {
                 shadowed.clone(),
             ]
         );
+    }
 
+    /// With every optional rule turned off, partials still go.
+    #[test]
+    fn test_gc_partials_always_go() {
+        let (_dir, cache, now, [partial, ..]) = gc_fixture();
         assert_eq!(
             plan(
                 &cache,
@@ -558,7 +582,13 @@ mod tests {
             [partial.clone()],
             "partials always go"
         );
+    }
 
+    /// A load of a shadowed resource since its copy was used keeps it.
+    #[test]
+    fn test_gc_a_reload_keeps_a_shadowed_resource() {
+        let (_dir, cache, now, [partial, stale_m, stale_m_json, stale_n, aged, shadowed]) =
+            gc_fixture();
         // A load of the checkpoint since the copy was used keeps it.
         touch(&cache.resources_dir().join(&shadowed.0), now);
         assert_eq!(

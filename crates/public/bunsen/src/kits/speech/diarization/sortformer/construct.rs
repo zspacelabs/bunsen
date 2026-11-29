@@ -303,6 +303,10 @@ mod tests {
         .unwrap()
     }
 
+    /// A Sortformer diarizer is a `SpeakerActivityModel` at the model's rate,
+    /// frame and speaker count, refusing a cache too small for its speakers;
+    /// its stream and its one-shot `activity` give the same frames, and
+    /// `diarize` keeps turns inside the clip.
     #[test]
     #[serial]
     fn test_diarizer_is_a_speaker_activity_model() {
@@ -338,11 +342,12 @@ mod tests {
         assert!(turns.iter().all(|t| t.end <= 1.0 + 1e-9));
     }
 
-    /// The policy is the default until set; the front end must read the
-    /// model's mels.
+    /// The policy is the default until set: no streaming geometry until a
+    /// `latency` preset is selected, and unfiltered turns; `with_policy`
+    /// sets both and records the selection.
     #[test]
     #[serial]
-    fn test_policy_and_front_end() {
+    fn test_policy() {
         let construct = construct();
         assert!(
             construct
@@ -365,8 +370,14 @@ mod tests {
         assert_eq!(construct.streaming().unwrap(), streaming);
         assert_eq!(construct.turns().onset, 0.6);
         assert_eq!(construct.presets.presets, ["low"]);
+    }
 
-        let model = Arc::try_unwrap(construct.model).unwrap();
+    /// `SortformerConstruct::new` refuses a front end that does not read the
+    /// model's mels, naming `front_end.n_mels`.
+    #[test]
+    #[serial]
+    fn test_front_end_must_read_the_models_mels() {
+        let model = Arc::try_unwrap(construct().model).unwrap();
         let err = SortformerConstruct::new(
             model,
             SortformerFamily::Nemotron,

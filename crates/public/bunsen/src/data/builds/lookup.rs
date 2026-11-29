@@ -167,6 +167,7 @@ mod tests {
         LookupExpr::parse(spec).unwrap()
     }
 
+    /// A preset name is non-empty, with no comma, whitespace, or bracket.
     #[test]
     fn test_preset_names() {
         assert!(is_preset_name("yarn-128k"));
@@ -177,6 +178,8 @@ mod tests {
         assert!(!is_preset_name("x[y]"));
     }
 
+    /// A bare name, trimmed, is the whole expression with an empty selection,
+    /// and prints as itself; a provider prefix stays part of the name.
     #[test]
     fn test_a_bare_name() {
         let e = parse("qwen/qwen3-8b");
@@ -188,6 +191,8 @@ mod tests {
         assert_eq!(parse("hf:Qwen/Qwen3-4B").name, "hf:Qwen/Qwen3-4B");
     }
 
+    /// A box names presets in order, with no patch, and prints without spaces;
+    /// a dot in the name does not end it.
     #[test]
     fn test_a_box() {
         let e = parse("qwen/qwen3-8b[yarn-128k, thinking]");
@@ -201,6 +206,7 @@ mod tests {
         );
     }
 
+    /// A patch in braces is a YAML or JSON mapping, with no presets.
     #[test]
     fn test_a_patch() {
         let e = parse("silero/vad-16k{vad: {check_ms: 120, keep: true}}");
@@ -217,6 +223,8 @@ mod tests {
         );
     }
 
+    /// A box and a patch together parse, print with no space between, and parse
+    /// back to the same expression.
     #[test]
     fn test_a_box_and_a_patch() {
         let e = parse("foo/bar[translate] {vad: {check_ms: 120}}");
@@ -270,6 +278,10 @@ mod tests {
             .assert_err(&LookupExpr::parse(spec));
     }
 
+    /// Each malformed expression is a `Policy` refusal caused by a `ParseError`
+    /// giving the reason: no name, whitespace, a stray or unclosed bracket, an
+    /// empty box, a bad preset name, text after the box, or a patch that is not
+    /// YAML.
     #[test]
     fn test_malformed_expressions() {
         assert_refused("", "names nothing");
@@ -284,6 +296,8 @@ mod tests {
         assert_refused("tiny{beam: [1}", "not YAML");
     }
 
+    /// In the patch, `key:value` with no space is one key, as YAML's flow style
+    /// reads it; and a second box is refused.
     #[test]
     fn test_flow_keys_need_a_space() {
         // In YAML's flow style, `beam:1` without a space is one key.

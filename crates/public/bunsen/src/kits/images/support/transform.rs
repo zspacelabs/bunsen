@@ -407,6 +407,7 @@ mod tests {
         assert_eq!(t.resize_size([3, 5]), [200, 333]);
     }
 
+    /// Squash resizes both sides to the scale size, whatever the aspect.
     #[test]
     fn test_squash_ignores_the_ratio() {
         let t = ImageEvalTransformConfig::new().with_crop_mode(ImageCropMode::Squash);
@@ -457,6 +458,7 @@ mod tests {
         out.to_data().assert_eq(&want.to_data(), true);
     }
 
+    /// Images whose channels are not the transform's are `Illegal`.
     #[test]
     fn test_try_crop_and_normalize_rejects_the_wrong_channels() {
         let device = cpu_device();
@@ -466,6 +468,7 @@ mod tests {
             .assert_err(&t.try_crop_and_normalize(Tensor::<4>::zeros([1, 1, 256, 256], &device)));
     }
 
+    /// A `crop_pct` outside `(0, 1]`, or `NaN`, is `Illegal`.
     #[test]
     fn test_try_validate_rejects_a_bad_crop_pct() {
         for crop_pct in [0.0, -0.5, 1.5, f64::NAN] {
@@ -479,6 +482,8 @@ mod tests {
         }
     }
 
+    /// Every interpolation's timm name reads back as itself; a name no
+    /// interpolation has reads as `None`.
     #[test]
     fn test_interpolation_timm_names_round_trip() {
         for f in [

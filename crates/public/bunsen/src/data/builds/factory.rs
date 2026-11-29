@@ -698,6 +698,11 @@ template_class_root: { $kind: template_class, $description: "The root." }
 
 #[cfg(test)]
 mod tests {
+    use std::path::{
+        Path,
+        PathBuf,
+    };
+
     use pretty_assertions::assert_eq;
 
     use super::{
@@ -714,7 +719,11 @@ mod tests {
     use crate::{
         data::{
             builds::CATALOG,
-            resources::ResourceSet,
+            formats::LoadPolicy,
+            resources::{
+                Provenance,
+                ResourceSet,
+            },
         },
         errors::{
             LookupProblem,
@@ -724,6 +733,7 @@ mod tests {
                 text,
             },
         },
+        support::testing::cpu_device,
     };
 
     /// `catalog`, the toy builds `a/small` (alias `s`), `a/large-v1`,
@@ -776,8 +786,11 @@ a:
             .unwrap()
     }
 
+    /// Registering a second provider of the same name is refused, naming
+    /// the kit and the provider, and leaves the first in place; the builder
+    /// form surfaces the same error.
     #[test]
-    fn test_register_refuses_a_duplicate_name_and_remove_frees_it() {
+    fn test_register_refuses_a_duplicate_name() {
         let mut factory = BuildFactory::<CheckpointPath>::new()
             .with_provider(well_known())
             .unwrap();
@@ -793,6 +806,25 @@ a:
             .assert_err(&factory.register(well_known()));
         assert_eq!(factory.providers().len(), 1);
 
+        // The builder form surfaces the same error through `?`.
+        ErrorMatcher::illegal()
+            .display(text::eq("kit: duplicate provider \"catalog\""))
+            .cause(predicate("a duplicate provider", |c: &LookupError| {
+                c.problem == LookupProblem::Duplicate
+            }))
+            .assert_err(
+                &BuildFactory::<CheckpointPath>::new().with_providers([well_known(), well_known()]),
+            );
+    }
+
+    /// `remove` returns the provider of that name, and frees the name for
+    /// another; removing a name not registered is `None`.
+    #[test]
+    fn test_remove_frees_the_name() {
+        let mut factory = BuildFactory::<CheckpointPath>::new()
+            .with_provider(well_known())
+            .unwrap();
+
         assert!(factory.remove("nobody").is_none());
         let removed = factory.remove(CATALOG).unwrap();
         assert_eq!(removed.name(), CATALOG);
@@ -805,16 +837,6 @@ a:
                 .providers()
                 .is_empty()
         );
-
-        // The builder form surfaces the same error through `?`.
-        ErrorMatcher::illegal()
-            .display(text::eq("kit: duplicate provider \"catalog\""))
-            .cause(predicate("a duplicate provider", |c: &LookupError| {
-                c.problem == LookupProblem::Duplicate
-            }))
-            .assert_err(
-                &BuildFactory::<CheckpointPath>::new().with_providers([well_known(), well_known()]),
-            );
     }
 
     /// `provider:ref` asks that provider and nothing else: a ref the
@@ -982,18 +1004,11 @@ a:
         ErrorMatcher::lookup().assert_err(&factory.resolve("catalog:a/gigantic", &cache));
     }
 
-    /// `load` runs the whole pathway through the hook the resource set
-    /// called for; a ref the caller overlays first goes through the same hook.
-    #[test]
-    fn test_load_goes_through_the_hook() {
-        use crate::{
-            data::resources::Provenance,
-            support::testing::cpu_device,
-        };
-
-        let dir = tempfile::tempdir().unwrap();
-        let cache = offline_cache(dir.path());
-        let file = dir.path().join("ckpt.pt");
+    /// `disk`, a catalog of one build, `l/ckpt`, whose checkpoint is
+    /// `ckpt.pt` in a local dir defaulting to `dir`; returns that file, now
+    /// written, and the catalog.
+    fn on_disk_catalog(dir: &Path) -> (PathBuf, Arc<dyn BuildProvider>) {
+        let file = dir.join("ckpt.pt");
         std::fs::write(&file, b"x").unwrap();
         let on_disk = toy_catalog(
             "disk",
@@ -1013,11 +1028,21 @@ l:
       $format: pytorch
       $sources: [{{ $local_dir: {{ $name: disk, $default: ["{}"] }} }}]
 "#,
-                dir.path().display()
+                dir.display()
             ),
         );
+        (file, on_disk)
+    }
+
+    /// `load` runs the whole pathway through the hook the resource set
+    /// called for; a kit that resolves no presets reports none applied.
+    #[test]
+    fn test_load_goes_through_the_hook() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = offline_cache(dir.path());
+        let (file, on_disk) = on_disk_catalog(dir.path());
         let factory = BuildFactory::<CheckpointPath>::new()
-            .with_providers([well_known(), on_disk.clone()])
+            .with_providers([well_known(), on_disk])
             .unwrap();
 
         let loaded = factory
@@ -1025,7 +1050,7 @@ l:
                 "disk:l/ckpt",
                 &cache,
                 &cpu_device(),
-                crate::data::formats::LoadPolicy::load_as_stored(),
+                LoadPolicy::load_as_stored(),
             )
             .unwrap();
         assert_eq!(*loaded.handle, file);
@@ -1038,6 +1063,14 @@ l:
         assert_eq!(loaded.summary.id, "disk:l/ckpt");
         assert_eq!(loaded.summary.requested, Some(PresetSelection::default()));
         assert_eq!(loaded.summary.applied, None);
+    }
+
+    /// The load's summary carries the presets the hook reports it applied.
+    #[test]
+    fn test_the_summary_carries_what_the_hook_applied() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = offline_cache(dir.path());
+        let (_file, on_disk) = on_disk_catalog(dir.path());
 
         // The summary carries what the hook reports it applied.
         let loaded = BuildFactory::<PresetPath>::new()
@@ -1047,7 +1080,7 @@ l:
                 "disk:l/ckpt",
                 &cache,
                 &cpu_device(),
-                crate::data::formats::LoadPolicy::load_as_stored(),
+                LoadPolicy::load_as_stored(),
             )
             .unwrap();
         assert_eq!(
@@ -1058,6 +1091,18 @@ l:
             loaded.summary.to_string().split(' ').nth(1),
             Some("[applied]")
         );
+    }
+
+    /// A ref the caller overlays first goes through the same hook, with the
+    /// overlay's file.
+    #[test]
+    fn test_an_overlaid_ref_goes_through_the_hook() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = offline_cache(dir.path());
+        let (_file, on_disk) = on_disk_catalog(dir.path());
+        let factory = BuildFactory::<CheckpointPath>::new()
+            .with_providers([well_known(), on_disk])
+            .unwrap();
 
         let other = dir.path().join("other.pt");
         std::fs::write(&other, b"y").unwrap();
@@ -1066,13 +1111,21 @@ l:
             .unwrap()
             .with_overlay(ResourceSet::given("mine", "checkpoint", &other))
             .unwrap()
-            .load(
-                &cache,
-                &cpu_device(),
-                crate::data::formats::LoadPolicy::load_as_stored(),
-            )
+            .load(&cache, &cpu_device(), LoadPolicy::load_as_stored())
             .unwrap();
         assert_eq!(*loaded.handle, other);
+    }
+
+    /// Loading a build with nothing local from an offline cache is a
+    /// `Policy` refusal, framed by the build.
+    #[test]
+    fn test_an_offline_load_with_nothing_local_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = offline_cache(dir.path());
+        let (_file, on_disk) = on_disk_catalog(dir.path());
+        let factory = BuildFactory::<CheckpointPath>::new()
+            .with_providers([well_known(), on_disk])
+            .unwrap();
 
         // Offline, and nothing local.
         ErrorMatcher::policy()
@@ -1082,10 +1135,12 @@ l:
                 "catalog:a/small",
                 &cache,
                 &cpu_device(),
-                crate::data::formats::LoadPolicy::load_as_stored(),
+                LoadPolicy::load_as_stored(),
             ));
     }
 
+    /// `list` and `ids` agree, naming every build of every provider as
+    /// `provider:name`, in each provider's order.
     #[test]
     fn test_list_and_ids_cover_every_provider() {
         let factory = factory();

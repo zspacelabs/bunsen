@@ -188,6 +188,8 @@ mod tests {
         .unwrap()
     }
 
+    /// The vocabulary size counts the gap; ids decode to their spans joined, a
+    /// special token's spelling included, and no ids to the empty string.
     #[test]
     fn test_detokenizes() {
         let detok = tiny::<u16>();
@@ -221,6 +223,9 @@ mod tests {
         assert_eq!(detok.detokenize(&[4]).unwrap(), "");
     }
 
+    /// An id outside the vocabulary, negative or past the token type, is
+    /// `InvalidResource` naming it; so is a gap id inside the range, with the
+    /// decoder's error as its cause.
     #[test]
     fn test_rejects_ids_outside_the_vocabulary() {
         let detok = tiny::<u16>();
@@ -239,6 +244,8 @@ mod tests {
             .assert_err(&detok.detokenize(&[0, 5, 3]));
     }
 
+    /// The detokenizer decodes alike over a wider token type, and an id that
+    /// does not fit the token type is an `Illegal` build.
     #[test]
     fn test_generic_over_token_type() {
         assert_eq!(
@@ -256,14 +263,23 @@ mod tests {
             )]));
     }
 
+    /// `Debug` names the type, its token type and its vocabulary size, also
+    /// through a `dyn Detokenizer`.
     #[test]
-    fn test_debug_and_trait_object() {
+    fn test_debug_names_the_token_type() {
         let detok: Arc<dyn Detokenizer> = Arc::new(tiny::<u16>());
 
         let shown = format!("{detok:?}");
         assert!(shown.starts_with("WordchipperDetokenizer"), "{shown}");
         assert!(shown.contains("token_type: \"u16\""), "{shown}");
         assert!(shown.contains("vocab_size: 7"), "{shown}");
+    }
+
+    /// The detokenizer decodes as an `Arc<dyn Detokenizer>`.
+    #[test]
+    fn test_decodes_as_a_trait_object() {
+        let detok: Arc<dyn Detokenizer> = Arc::new(tiny::<u16>());
+
         assert_eq!(detok.detokenize(&[0]).unwrap(), "ok");
     }
 }

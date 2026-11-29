@@ -416,6 +416,8 @@ mod tests {
         assert_eq!(unshear(&rows, PAD)[1], [20, 21, PAD]);
     }
 
+    /// `condition_bucket` counts the edges at or below the value, so a value on
+    /// an edge falls in the bucket above it.
     #[test]
     fn test_condition_bucket() {
         let edges = [-30.0, -20.0, -10.0];
@@ -489,6 +491,9 @@ mod tests {
         assert_eq!(prompt.condition_buckets, [4, 6]);
     }
 
+    /// `build` refuses as `Illegal`, with an exact message, empty or malformed
+    /// reference codes, a bucket past its condition's, and more buckets than
+    /// conditions.
     #[test]
     fn test_refusals() {
         let request = |speaker, buckets| Zonos3PromptRequest {

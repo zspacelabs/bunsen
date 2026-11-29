@@ -56,6 +56,9 @@ const JSON: &str = r#"{
     "training": {"updates": 7313}
 }"#;
 
+/// An agent `config.json` reads its head geometry and its act costs (one
+/// act output per cost, and one more); one missing its fields is an
+/// `InvalidResource`.
 #[test]
 fn test_parse() {
     let config = LayaAgentMirror::from_json(JSON).unwrap().agent_config();

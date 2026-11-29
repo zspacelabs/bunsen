@@ -177,10 +177,10 @@ mod tests {
         }
     }
 
-    /// A zero kernel gates by one half; an even kernel is an error.
+    /// A zero kernel gates by one half.
     #[test]
     #[serial]
-    fn test_forward_and_kernel_checks() {
+    fn test_a_zero_kernel_gates_by_half() {
         let device = cpu_device();
         let mut eca: Eca = EcaConfig::timm(64).init(&device);
         assert_eq!(eca.kernel_size(), 3);
@@ -194,6 +194,13 @@ mod tests {
         eca.forward(x.clone())
             .into_data()
             .assert_approx_eq::<f32>(&(x * 0.5).into_data(), Tolerance::absolute(1e-6));
+    }
+
+    /// An even kernel is `Illegal`.
+    #[test]
+    #[serial]
+    fn test_an_even_kernel_is_illegal() {
+        let device = cpu_device();
         let even: BunsenResult<Eca> = EcaConfig::new(4).try_init(&device);
         ErrorMatcher::illegal()
             .message_contains("is even")

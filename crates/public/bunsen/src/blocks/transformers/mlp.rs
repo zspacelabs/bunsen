@@ -244,6 +244,9 @@ mod tests {
             ));
     }
 
+    /// For each activation and expansion factor, the forward is
+    /// `linear2(act(linear1(x)))` through the configured chain (the activation,
+    /// then a square), widening to `ef * d_model` and back.
     #[test]
     #[serial]
     fn test_mlp() {

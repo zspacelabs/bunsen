@@ -149,6 +149,9 @@ mod tests {
         cpu_device,
     };
 
+    /// `TdtJointConfig` and `TdtJoint` agree on their meta, and the joint maps
+    /// encoder and prediction frames to `[batch, time, tokens, n_vocab +
+    /// n_durations]` logits.
     #[test]
     #[serial]
     fn test_meta() {

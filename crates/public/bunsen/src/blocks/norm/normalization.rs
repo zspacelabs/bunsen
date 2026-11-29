@@ -442,11 +442,10 @@ mod tests {
         );
     }
 
-    /// The layer norm is burn's in f32, and computes a bf16 input in f32 with
-    /// an f32 gain, which burn's own refuses on flex.
+    /// The layer norm is burn's in f32.
     #[test]
     #[serial]
-    fn test_layer_matches_burn_and_widens() {
+    fn test_layer_matches_burn() {
         let device = cpu_device();
         let config = LayerNormConfig::new(4);
         let ours = BunsenNormalizationConfig::from(config.clone()).init(&device);
@@ -456,6 +455,19 @@ mod tests {
             &burns.forward(x.clone()).into_data(),
             Tolerance::absolute(1e-6),
         );
+    }
+
+    /// The layer norm computes a bf16 input in f32 with an f32 gain (which
+    /// burn's own refuses on flex), close to burn's f32 result, returned in
+    /// bf16.
+    #[test]
+    #[serial]
+    fn test_layer_widens_a_half_input() {
+        let device = cpu_device();
+        let config = LayerNormConfig::new(4);
+        let ours = BunsenNormalizationConfig::from(config.clone()).init(&device);
+        let burns = config.init(&device);
+        let x = input(&device);
         let half = ours.forward(x.clone().cast(DType::BF16));
         TensorMatcher::close_to(&burns.forward(x), Tolerance::absolute(2e-2))
             .dtype(DType::BF16)
@@ -494,11 +506,10 @@ mod tests {
         }
     }
 
-    /// A group norm is burn's; channels its groups don't split are an
-    /// error from `try_init`, not a panic.
+    /// A group norm is burn's: its meta, and its forward.
     #[test]
     #[serial]
-    fn test_group_is_burns_and_checks_its_groups() {
+    fn test_group_is_burns() {
         let device = cpu_device();
         let config = GroupNormConfig::new(2, 0);
         let ours = BunsenNormalizationConfig::from(config.clone())
@@ -512,7 +523,15 @@ mod tests {
         ours.forward(x.clone())
             .into_data()
             .assert_approx_eq::<f32>(&burns.forward(x).into_data(), Tolerance::absolute(1e-6));
+    }
 
+    /// Channels a group norm's groups don't split are an error from
+    /// `try_init`, not a panic.
+    #[test]
+    #[serial]
+    fn test_group_checks_its_groups() {
+        let device = cpu_device();
+        let config = GroupNormConfig::new(2, 0);
         let odd: BunsenResult<BunsenNormalization> = BunsenNormalizationConfig::from(config)
             .with_num_features(5)
             .try_init(&device);

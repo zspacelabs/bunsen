@@ -59,6 +59,8 @@ mod tests {
         },
     };
 
+    /// One seed gives the same values, another seed different ones; the values
+    /// lie in the distribution's range, in the device's float dtype.
     #[test]
     fn test_seeded_tensor_is_deterministic() {
         let device = cpu_device();

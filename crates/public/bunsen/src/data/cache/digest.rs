@@ -61,7 +61,10 @@ mod tests {
             Cursor,
             Read,
         },
+        path::PathBuf,
     };
+
+    use tempfile::TempDir;
 
     use super::*;
     use crate::{
@@ -76,13 +79,29 @@ mod tests {
         },
     };
 
-    #[test]
-    fn test_sha256_of_and_verify() {
-        let dir = tempfile::tempdir().unwrap();
+    /// A file holding `abc`, in `dir`.
+    fn abc_file(dir: &TempDir) -> PathBuf {
         let path = dir.path().join("abc");
         fs::write(&path, b"abc").unwrap();
+        path
+    }
+
+    /// `sha256_of` is the hex SHA-256 of the file's bytes.
+    #[test]
+    fn test_sha256_of() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = abc_file(&dir);
 
         assert_eq!(sha256_of(&path).unwrap(), ABC_SHA256);
+    }
+
+    /// `verify_sha256` passes the file's digest, and refuses another as an
+    /// at-rest `DigestMismatch` that names the digest found.
+    #[test]
+    fn test_verify_sha256() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = abc_file(&dir);
+
         verify_sha256(&path, ABC_SHA256).unwrap();
         ErrorMatcher::invalid_resource()
             .cause(predicate("an at-rest mismatch", |m: &DigestMismatch| {

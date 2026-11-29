@@ -6,6 +6,9 @@ use crate::{
     support::testing::assert_config_eq,
 };
 
+/// `parakeet_tdt_rekey` maps each transformers checkpoint key family onto the
+/// bunsen module tree, and drops the keys bunsen has no slot for (a subsampling
+/// layer past the configured stages, `num_batches_tracked`).
 #[test]
 fn test_parakeet_tdt_rekey() {
     for (hf, bunsen) in [

@@ -41,6 +41,8 @@ fn test_prefab_architectures_map() {
     }
 }
 
+/// An architecture or a pool the kit does not build is `Unsupported`, named in
+/// the message; a headless (`num_classes = 0`) repo maps to a headless config.
 #[test]
 fn test_unbuilt_architectures_are_unsupported() {
     let unsupported = || ErrorMatcher::unsupported();

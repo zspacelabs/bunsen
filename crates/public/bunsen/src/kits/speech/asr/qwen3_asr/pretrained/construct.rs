@@ -168,6 +168,9 @@ mod tests {
     use super::*;
     use crate::errors::testing::ErrorMatcher;
 
+    /// The construct hook picks the reader from the resource set's kind:
+    /// safetensors for the Qwen row, the phonon archive for `fermion/phonon-1`;
+    /// another kind, or none, is `Unsupported`.
     #[test]
     fn test_the_hook_follows_the_kind() {
         let qwen = Qwen3AsrConstructConfig::for_resource_set(

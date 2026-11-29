@@ -177,6 +177,8 @@ mod tests {
     use super::*;
     use crate::errors::testing::ErrorMatcher;
 
+    /// Each `SortformerFamily` names its template class, and the builtin
+    /// catalog holds presets for both.
     #[test]
     fn test_template_class() {
         assert_eq!(
@@ -195,6 +197,9 @@ mod tests {
         }
     }
 
+    /// `check` accepts a cache that holds each speaker a frame and its silence
+    /// slots, and refuses as `Illegal` too many speakers, an empty chunk or a
+    /// zero update period.
     #[test]
     fn test_check() {
         let c = SortformerStreamingConfig::new(3, 1, 6, 12, 4);

@@ -103,6 +103,8 @@ mod tests {
         },
     };
 
+    /// A Gemma 3 and a Gemma 2 row's resources pick the hook; a checkpoint of
+    /// another format (`gguf`) is `Unsupported`.
     #[test]
     fn test_the_hook_follows_the_kind() {
         GemmaConstructConfig::for_resource_set(

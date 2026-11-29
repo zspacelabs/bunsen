@@ -68,6 +68,7 @@ mod tests {
         assert_eq!(owned, 3);
     }
 
+    /// A miss panics, naming the pattern and the value it got.
     #[test]
     #[should_panic(expected = "expected Shape::Square { side }, got Circle(\"c\")")]
     fn test_miss_names_the_pattern_and_value() {
@@ -75,6 +76,7 @@ mod tests {
         let _ = side;
     }
 
+    /// A miss with a message panics with the formatted message first.
     #[test]
     #[should_panic(expected = "unit 2: expected Shape::Circle(_), got Square { side: 1 }")]
     fn test_miss_with_a_message() {

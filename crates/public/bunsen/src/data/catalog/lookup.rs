@@ -305,6 +305,9 @@ mod tests {
         testing::fixtures,
     };
 
+    /// A query matches a name when its segments are a subsequence of the
+    /// name's, in order and ending at the leaf; under `Prefix` the leaf may be
+    /// a prefix.
     #[test]
     fn test_subsequences_match_in_order() {
         let name = CatalogName::parse("openai/whisper/large/large-v3").unwrap();
@@ -322,6 +325,9 @@ mod tests {
         assert!(name.matches_query_segments(&parts, LeafMatch::Prefix));
     }
 
+    /// A build is found by any in-order subsequence of its name; no match and
+    /// an ambiguous one are each refused, and a longer query settles an
+    /// ambiguity.
     #[test]
     fn test_find_by_shorter_names() {
         let stack = fixtures::example_stack().unwrap();
@@ -349,6 +355,8 @@ mod tests {
         );
     }
 
+    /// Under `Prefix` a leaf prefix finds the one build it starts, and one
+    /// shared by several builds is ambiguous.
     #[test]
     fn test_prefix_mode() {
         let stack = fixtures::example_stack().unwrap();
@@ -362,6 +370,8 @@ mod tests {
         assert!(err.problem_message().contains("ambiguous"));
     }
 
+    /// Template classes are found by a shorter name, nested or at the root, and
+    /// shown by their shortest unique name.
     #[test]
     fn test_template_classes_are_found_like_any_entry() {
         let stack = fixtures::example_stack().unwrap();
@@ -379,6 +389,8 @@ mod tests {
         );
     }
 
+    /// A display name is the shortest unique suffix, and lengthens when a later
+    /// layer adds an entry with the same leaf.
     #[test]
     fn test_display_names_lengthen_when_a_later_layer_collides() {
         let mut stack = fixtures::example_stack().unwrap();
@@ -406,6 +418,7 @@ local:
         assert_eq!(shown.full, vocabulary);
     }
 
+    /// `choose(n, k)` lists every `k`-subset of `0..n` in lexicographic order.
     #[test]
     fn test_choose() {
         assert_eq!(choose(3, 0), [Vec::<usize>::new()]);

@@ -257,6 +257,7 @@ mod tests {
         performance_device,
     };
 
+    /// `TensorDesc` is `Send`.
     #[test]
     fn test_is_send() {
         fn is_send<T: Send>(obj: &T) {}
@@ -267,6 +268,7 @@ mod tests {
         });
     }
 
+    /// `TensorDesc` is `Sync`.
     #[test]
     fn test_is_sync() {
         fn is_sync<T: Sync>(obj: &T) {}
@@ -277,9 +279,12 @@ mod tests {
         });
     }
 
+    /// A `TensorRankType` from a float tensor, or its `TensorData`, carries
+    /// kind `Float`, its dtype and rank, and its `to_desc` round-trips with
+    /// the shape and size.
     #[test]
     #[serial]
-    fn test_tensor_rank_desc() {
+    fn test_tensor_rank_desc_float() {
         let (device, _memory) = guarded_performance_device();
 
         // Float
@@ -324,6 +329,15 @@ mod tests {
                 assert_eq!(desc.size_estimate(), dtype.size() * 2 * 3);
             }
         }
+    }
+
+    /// A `TensorRankType` from an int tensor, or its `TensorData`, carries
+    /// kind `Int`, its dtype and rank, and its `to_desc` round-trips with
+    /// the shape and size.
+    #[test]
+    #[serial]
+    fn test_tensor_rank_desc_int() {
+        let (device, _memory) = guarded_performance_device();
 
         // Int
         {
@@ -367,6 +381,15 @@ mod tests {
                 assert_eq!(desc.size_estimate(), dtype.size() * 2 * 3);
             }
         }
+    }
+
+    /// A `TensorRankType` from a bool tensor, or its `TensorData`, carries
+    /// kind `Bool`, its dtype and rank, and its `to_desc` round-trips with
+    /// the shape and size.
+    #[test]
+    #[serial]
+    fn test_tensor_rank_desc_bool() {
+        let (device, _memory) = guarded_performance_device();
 
         // Bool
         {

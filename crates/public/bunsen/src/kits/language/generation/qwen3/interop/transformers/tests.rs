@@ -27,6 +27,8 @@ fn test_text_layer_rekey() {
     );
 }
 
+/// `transformers`' checkpoint names onto the model's; an `lm_head` bias is
+/// dropped.
 #[test]
 fn test_qwen3_rekey() {
     let rekey = qwen3_rekey();
@@ -64,8 +66,7 @@ macro_rules! config_json {
     };
 }
 
-/// Each pinned checkpoint's `config.json` is its built-in geometry, and a
-/// model bunsen's Qwen3 is not is refused by the field that says so.
+/// Each pinned checkpoint's `config.json` is its built-in geometry.
 #[test]
 fn test_qwen3_config_from_str() {
     for (name, json, expected) in [
@@ -143,7 +144,12 @@ fn test_qwen3_config_from_str() {
         let config = qwen3_config_from_str(json).unwrap();
         assert_config_eq(name, &config, &expected);
     }
+}
 
+/// A model bunsen's Qwen3 is not (a MoE, a yarn rope) is `Unsupported`, by
+/// the field that says so.
+#[test]
+fn test_qwen3_config_refuses_other_models() {
     let small = config_json!("qwen3-0.6b");
     for (from, to, field) in [
         (
@@ -162,9 +168,13 @@ fn test_qwen3_config_from_str() {
             .message_contains(field)
             .assert_err(&qwen3_config_from_str(&small.replace(from, to)));
     }
+}
 
-    // A window in force is refused; `use_sliding_window: false` switches
-    // a stated one off, as `transformers` reads it.
+/// A sliding window in force is `Unsupported`; `use_sliding_window: false`
+/// switches a stated one off, as `transformers` reads it.
+#[test]
+fn test_qwen3_config_refuses_a_window_in_force() {
+    let small = config_json!("qwen3-0.6b");
     let windowed = small.replace("\"sliding_window\": null", "\"sliding_window\": 4096");
     assert!(qwen3_config_from_str(&windowed).is_ok(), "switched off");
     ErrorMatcher::unsupported()
@@ -173,8 +183,12 @@ fn test_qwen3_config_from_str() {
             "\"use_sliding_window\": false",
             "\"use_sliding_window\": true",
         )));
+}
 
-    // The head is untied where the file says so, or says nothing.
+/// The head is untied where the file says so, or says nothing.
+#[test]
+fn test_qwen3_config_reads_an_untied_head() {
+    let small = config_json!("qwen3-0.6b");
     let untied = small.replace(
         "\"tie_word_embeddings\": true",
         "\"tie_word_embeddings\": false",

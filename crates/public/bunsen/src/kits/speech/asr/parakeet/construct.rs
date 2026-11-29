@@ -220,6 +220,9 @@ impl ParakeetConstruct {
 mod tests {
     use super::*;
 
+    /// `ParakeetTranscript::words` groups pieces into words at each word mark,
+    /// timed from the first piece's frame to the last piece's frame plus its
+    /// duration, with special pieces adding no text.
     #[test]
     fn test_words() {
         let vocab = ParakeetVocabulary::new(

@@ -149,6 +149,7 @@ mod tests {
         cpu_device,
     };
 
+    /// `NoiseOptions` displays its distribution and its nested clamp.
     #[test]
     fn test_noise_config_display() {
         let config = NoiseOptions::default().with_clamp(ClampOptions::new(0.5, 1.0));
@@ -168,6 +169,8 @@ mod tests {
         )
     }
 
+    /// `NoiseOptions` defaults to `Distribution::Default` with no clamp;
+    /// `with_clamp` takes a value, an `Option`, or `None` to clear it.
     #[test]
     fn test_noise_default() {
         let cfg = NoiseOptions::default();
@@ -211,6 +214,9 @@ mod tests {
         );
     }
 
+    /// `noise_like` matches the reference's shape and device; a `min: 0.5`
+    /// clamp over uniform `[0, 1)` noise lands half the values on exactly
+    /// `0.5`, none at or above 1.
     #[test]
     #[serial]
     fn test_noise_like_default_clamp() {
@@ -247,6 +253,8 @@ mod tests {
         assert_eq!(count_ge_1, 0);
     }
 
+    /// `noise_like` with `Bernoulli(p)` matches the reference's shape and
+    /// device and draws ones at rate `p`.
     #[test]
     #[serial]
     fn test_noise_like_bernoulli() {

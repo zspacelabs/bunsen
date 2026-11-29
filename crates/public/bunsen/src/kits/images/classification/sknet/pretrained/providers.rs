@@ -53,6 +53,9 @@ mod tests {
             LabelRule,
             assert_timm_rows,
         };
+        // The counts are the kit's builds in the built-in catalog,
+        // `bunsen-catalog/catalog/sknet.yml`, its timm rows written by
+        // `cargo catalog timm-rows --kit sknet`.
         assert_timm_rows::<SKNetContractConfig>(
             &super::super::default_sknet_factory().unwrap(),
             3,

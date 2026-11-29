@@ -1447,6 +1447,8 @@ mod tests {
         assert_eq!((cache.pos(), cache.retained_from()), (0, 0));
     }
 
+    /// A windowed cache panics on a rewind below the positions its window still
+    /// keeps.
     #[test]
     #[serial]
     #[should_panic(expected = "a sliding window keeps positions from 3")]
@@ -1460,6 +1462,7 @@ mod tests {
         cache.truncate(2);
     }
 
+    /// `truncate` panics on a length past the cache's position.
     #[test]
     #[serial]
     #[should_panic(expected = "cannot truncate")]
@@ -1516,6 +1519,9 @@ mod tests {
         );
     }
 
+    /// `KVCacheConfig` defaults to 1024-position chunks and no cap;
+    /// `allocation_size` rounds up to whole chunks plus a spare one, never past
+    /// `max_seq_len`.
     #[test]
     #[serial]
     fn test_config_sizing() {
@@ -1571,15 +1577,22 @@ mod tests {
         );
     }
 
-    /// A new cache has its storage resolved for its device, and is on that
-    /// device until it holds tensors, then on theirs.
+    /// A new cache has its storage resolved for its device, never `Auto`.
     #[test]
     #[serial]
-    fn test_device_and_storage_at_init() {
+    fn test_storage_is_resolved_at_init() {
         let device = cpu_device();
-        let mut cache = KVCacheConfig::new(1, 1, 4, 2, 1).init(&device);
+        let cache = KVCacheConfig::new(1, 1, 4, 2, 1).init(&device);
         assert_eq!(cache.storage(), KVCacheStorage::Auto.resolve(&device));
         assert_ne!(cache.storage(), KVCacheStorage::Auto);
+    }
+
+    /// A new cache is on its device until it holds tensors, then on theirs.
+    #[test]
+    #[serial]
+    fn test_device_at_init() {
+        let device = cpu_device();
+        let mut cache = KVCacheConfig::new(1, 1, 4, 2, 1).init(&device);
         assert!(cache.device() == device);
         let t = Tensor::<4>::zeros([1, 1, 2, 2], &device);
         cache.insert_kv(0, t.clone(), t);
@@ -1627,6 +1640,7 @@ mod tests {
         }
     }
 
+    /// A write that would take a capped cache past `max_seq_len` panics.
     #[test]
     #[serial]
     #[should_panic(expected = "past its max_seq_len")]
@@ -1639,6 +1653,8 @@ mod tests {
         fill(&mut cache, 2, &device);
     }
 
+    /// `KVCacheModel::new_kv_cache` builds the model's config at the requested
+    /// batch size, its storage auto-resolved for the device.
     #[test]
     fn test_a_model_hands_out_its_cache() {
         struct Model;
@@ -1743,6 +1759,7 @@ mod tests {
         }
     }
 
+    /// `set_cross_kv` panics when the cross rows do not divide the batch.
     #[test]
     #[serial]
     #[should_panic(expected = "5 !~ (group*rows) :: No integer solution")]
@@ -1756,6 +1773,8 @@ mod tests {
         );
     }
 
+    /// `set_cross_kv` panics when a later layer's rows imply a different group
+    /// than the first layer's.
     #[test]
     #[serial]
     #[should_panic(expected = "shares one group")]
@@ -1829,6 +1848,7 @@ mod tests {
         }
     }
 
+    /// `reorder` panics unless it gets exactly one source row per batch row.
     #[test]
     #[serial]
     #[should_panic(expected = "one source row per batch row")]

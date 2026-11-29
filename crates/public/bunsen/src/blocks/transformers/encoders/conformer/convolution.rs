@@ -197,6 +197,8 @@ mod tests {
         cpu_device,
     };
 
+    /// The config and the module agree on the meta, and the forward keeps the
+    /// input's shape.
     #[test]
     #[serial]
     fn test_meta() {

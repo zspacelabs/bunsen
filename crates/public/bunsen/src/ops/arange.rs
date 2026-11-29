@@ -150,6 +150,8 @@ mod tests {
     };
     type F = f32;
 
+    /// `vec_arange_start_step` and `tensor_arange_start_step` count `num`
+    /// values from `start` by `step` (default 1), up or down, and agree.
     #[test]
     fn test_arange_start_step() {
         let device = cpu_device();
@@ -190,6 +192,8 @@ mod tests {
         }
     }
 
+    /// `vec_linspace` and `tensor_linspace` run from `start` to `end`
+    /// inclusive, rising or falling, and agree.
     #[test]
     fn test_arange_linspace() {
         let device = cpu_device();
@@ -247,6 +251,7 @@ mod tests {
         }
     }
 
+    /// `tensor_linspace` over `0..=1` in 5 points steps by a fractional `0.25`.
     #[test]
     fn test_linspace_int_step() {
         let device = cpu_device();
@@ -263,6 +268,7 @@ mod tests {
         );
     }
 
+    /// `tensor_linspace` descends by a fractional step to a negative `end`.
     #[test]
     fn test_float_vec_linspace_neg_float_step() {
         let device = cpu_device();
@@ -279,6 +285,7 @@ mod tests {
         );
     }
 
+    /// A one-point `tensor_linspace` is just `start`.
     #[test]
     fn test_float_vec_linspace_n1() {
         let device = cpu_device();

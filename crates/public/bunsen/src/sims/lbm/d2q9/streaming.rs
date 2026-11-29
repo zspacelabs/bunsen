@@ -167,6 +167,9 @@ mod tests {
     use super::*;
     use crate::support::testing::guarded_performance_device;
 
+    /// `stream_interior_windows` gives the interior cell each direction's value
+    /// from the neighbour it streams from: direction `(a, b)` from the cell at
+    /// `(2 - a, 2 - b)`.
     #[test]
     #[serial]
     #[rustfmt::skip]

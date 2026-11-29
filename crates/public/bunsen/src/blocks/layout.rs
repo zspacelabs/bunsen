@@ -73,6 +73,8 @@ mod tests {
         seeded_tensor,
     };
 
+    /// `IDENTITY` leaves the axes alone; `SWAP_IN` swaps the last two axes
+    /// before and not after; a `post` permutation applies on the way out.
     #[test]
     fn test_permutes() {
         let device = cpu_device();

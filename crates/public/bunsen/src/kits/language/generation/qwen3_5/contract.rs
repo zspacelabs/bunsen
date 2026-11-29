@@ -382,12 +382,11 @@ mod tests {
             ])
     }
 
-    /// The config's choices reach the stack: each layer's mixer, the gated
-    /// attention, the partial rotary, the `DeltaNet`'s geometry; the model
-    /// answers the meta as the config does.
+    /// The config's choices reach the model: its meta, each layer's mixer,
+    /// the gated attention, the partial rotary, the `DeltaNet`'s geometry.
     #[test]
     #[serial]
-    fn test_config_and_meta() {
+    fn test_config_reaches_the_model() {
         let device = cpu_device();
         let config = config();
         assert_eq!(config.rotary_dim(), 4);
@@ -427,15 +426,24 @@ mod tests {
             other => panic!("a linear layer is a DeltaNet: {other:?}"),
         }
         assert_eq!(model.rotary(5, &device).tables[0].cos.dims(), [1, 5, 1, 2]);
+    }
 
+    /// Without layer kinds, every fourth layer is full.
+    #[test]
+    fn test_every_fourth_layer_is_full_by_default() {
         let default = Qwen3_5ContractConfig::new(40, 16, 8, 4, 2, 8, 24, 2, 4, 4, 3);
         assert_eq!(
             (0..8).map(|i| default.layer_kind(i)).collect::<Vec<_>>(),
             Qwen3_5ContractConfig::every_nth_full(8, 4),
             "every fourth layer full by default"
         );
+    }
+
+    /// A layer-kind list that does not cover the layers is `Illegal`.
+    #[test]
+    fn test_layer_kinds_must_cover_the_layers() {
         ErrorMatcher::illegal().assert_err(
-            &config
+            &config()
                 .with_layer_kinds(vec![Qwen3_5LayerKind::Full])
                 .try_stack(),
         );

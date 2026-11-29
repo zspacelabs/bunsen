@@ -182,6 +182,8 @@ mod tests {
     use super::*;
     use crate::support::testing::cpu_device;
 
+    /// `extract` takes a tensor's value, leaving an empty one behind, and
+    /// `swap` exchanges two tensors.
     #[test]
     fn test_release_swap() {
         let device = cpu_device();
@@ -198,6 +200,8 @@ mod tests {
         assert_eq!(old.dims(), [0]);
     }
 
+    /// `replace_with` hands the closure the tensor's value and stores what it
+    /// returns.
     #[test]
     fn test_replace_with() {
         let device = cpu_device();
@@ -215,6 +219,7 @@ mod tests {
             .assert_eq(&TensorData::from([0.0, 2.0, 4.0, 6.0]), false);
     }
 
+    /// `in_range_scalar` is true where a value falls in the half-open range.
     #[test]
     fn test_in_range_scalar() {
         let device = cpu_device();
@@ -226,6 +231,8 @@ mod tests {
             .assert_eq(&TensorData::from([false, true, true, false]), false);
     }
 
+    /// `in_range` tests each value against its own half-open `[start, end)`, so
+    /// an empty range holds nothing.
     #[test]
     fn test_in_range() {
         let device = cpu_device();
@@ -240,6 +247,7 @@ mod tests {
             .assert_eq(&TensorData::from([false, false, true, false]), false);
     }
 
+    /// `count_dim` and `count_dims` count the true values along the given axes.
     #[test]
     fn test_bool_count_dim() {
         let device = cpu_device();

@@ -27,6 +27,8 @@ pub fn parse_container_type(container_type: &str) -> (String, String) {
 mod tests {
     use super::*;
 
+    /// `container_type_is_sequence` holds for `Vec`, `Array` and `Tuple` only,
+    /// not structs, enums or unknown names.
     #[test]
     fn test_type_is_sequence() {
         assert!(container_type_is_sequence("Vec"));
@@ -39,6 +41,8 @@ mod tests {
         assert!(!container_type_is_sequence("Enum:Foo"));
     }
 
+    /// `parse_container_type` splits a container type into its class
+    /// (`builtin`, `struct` or `enum`) and name.
     #[test]
     fn test_parse_container_type() {
         assert_eq!(

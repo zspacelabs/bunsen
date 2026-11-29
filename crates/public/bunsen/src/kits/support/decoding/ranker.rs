@@ -81,6 +81,8 @@ mod tests {
         }
     }
 
+    /// Plain normalization divides by the length, so the higher log probability
+    /// per token wins.
     #[test]
     fn test_plain_normalization_prefers_probability_per_token() {
         let ranker = MaximumLikelihoodRanker::default();
@@ -90,6 +92,8 @@ mod tests {
         assert_eq!(ranker.penalty(3), 3.0);
     }
 
+    /// The NMT penalty is `((5 + length) / 6) ^ alpha`, and it can flip the
+    /// pick plain normalization makes.
     #[test]
     fn test_nmt_penalty() {
         let ranker = MaximumLikelihoodRanker {
@@ -104,6 +108,7 @@ mod tests {
         assert_eq!(ranker.rank(&candidates), 1);
     }
 
+    /// Among equal scores the first candidate wins, as `argmax` picks.
     #[test]
     fn test_first_of_equals() {
         let ranker = MaximumLikelihoodRanker::default();

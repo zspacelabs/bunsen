@@ -112,6 +112,7 @@ fn parity_options() -> PerceptiveAudioConverterConfig {
     PerceptiveAudioConverterConfig::default()
 }
 
+/// The default config's window is `librosa`'s periodic 400-point Hann window.
 #[test]
 fn test_hann_window_matches_librosa() {
     let opts = PerceptiveAudioConverterConfig::default();
@@ -122,6 +123,8 @@ fn test_hann_window_matches_librosa() {
     );
 }
 
+/// The default Slaney-normalized filterbank, and the HTK one without
+/// normalization, match `librosa`'s.
 #[test]
 fn test_filterbank_matches_librosa() {
     let opts = PerceptiveAudioConverterConfig::default();

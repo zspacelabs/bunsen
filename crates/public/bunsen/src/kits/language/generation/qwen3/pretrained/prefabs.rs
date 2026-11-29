@@ -66,8 +66,11 @@ mod tests {
         errors::testing::ErrorMatcher,
     };
 
+    /// A prefab has its model's geometry, the 8B's head untied; a name no
+    /// prefab has is a `Lookup` refusal.
     #[test]
     fn test_prefabs() {
+        // The rows' `config.json`s, under `testdata/qwen3/`.
         let config = Qwen3ContractConfig::expect_prefab("qwen3-4b");
         assert_eq!(config.d_model(), 2560);
         assert_eq!(config.n_layers(), 36);

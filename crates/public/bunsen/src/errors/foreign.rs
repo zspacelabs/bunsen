@@ -131,6 +131,9 @@ pub fn sys_op(op: &'static str) -> impl FnOnce(io::Error) -> BunsenError {
 mod tests {
     use super::*;
 
+    /// `sys_at` and `sys_op` sort an `io::Error` by its kind: `NotFound` is a
+    /// `Lookup` of the path, `StorageFull` is `Sys`, and `TimedOut` is
+    /// `Unavailable`.
     #[test]
     fn test_sorting() {
         let missing = io::Error::new(io::ErrorKind::NotFound, "gone");

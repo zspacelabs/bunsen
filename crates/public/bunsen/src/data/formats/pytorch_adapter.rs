@@ -216,6 +216,8 @@ mod tests {
         }
     }
 
+    /// A linear weight is transposed and its bias is not; an RMS norm's
+    /// `weight` is renamed `gamma`; an embedding's weight is left alone.
     #[test]
     fn test_rule() {
         assert_eq!(

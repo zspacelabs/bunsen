@@ -214,19 +214,32 @@ mod tests {
         cpu_device,
     };
 
-    /// A config non-default in every field, and the front end built from it,
-    /// answer the meta alike; silence sits on the floor; a recording of `n`
-    /// samples is `n / hop` frames.
-    #[test]
-    #[serial]
-    fn test_meta_floor_and_shapes() {
-        let device = cpu_device();
-        let config = VoxtralFrontEndConfig::new()
+    /// A front-end config non-default in every field.
+    fn toy_config() -> VoxtralFrontEndConfig {
+        VoxtralFrontEndConfig::new()
             .with_n_mels(80)
             .with_global_log_mel_max(2.0)
-            .with_log_mel(LogMelFrontEndConfig::new().with_range_clamp_db(6.0));
+            .with_log_mel(LogMelFrontEndConfig::new().with_range_clamp_db(6.0))
+    }
+
+    /// A config non-default in every field, and the front end built from it,
+    /// answer the meta alike.
+    #[test]
+    #[serial]
+    fn test_meta() {
+        let device = cpu_device();
+        let config = toy_config();
         let front: VoxtralFrontEnd = config.init(&device);
         assert_meta!([config, front] agree => sample_rate, hop, n_mels, global_log_mel_max);
+    }
+
+    /// A recording of `n` samples is `n / hop` frames, silence sits on the
+    /// floor, and `silence` is that floor.
+    #[test]
+    #[serial]
+    fn test_silence_sits_on_the_floor() {
+        let device = cpu_device();
+        let front: VoxtralFrontEnd = toy_config().init(&device);
 
         let features = front.forward(&vec![0.0; 1600], &device).unwrap();
         assert_eq!(features.dims(), [1, 80, 10]);

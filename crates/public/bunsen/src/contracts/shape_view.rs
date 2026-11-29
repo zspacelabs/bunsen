@@ -172,6 +172,8 @@ mod tests {
     use super::*;
     use crate::support::testing::cpu_device;
 
+    /// Arrays, slices, and vectors of `usize`, `u32`, and `i32` all convert to
+    /// the same `ShapeView`.
     #[test]
     fn test_shape_views() {
         let expected = vec![2, 3, 4];
@@ -237,6 +239,8 @@ mod tests {
         }
     }
 
+    /// A burn `Shape`, a `&Shape`, and a `&Tensor` convert to a `ShapeView` of
+    /// their dims.
     #[test]
     #[allow(unused)]
     fn test_burn_shape_views() {
@@ -256,6 +260,7 @@ mod tests {
         assert_eq!(sv.as_ref(), &[2, 2]);
     }
 
+    /// Converting an `i32` array with a negative size panics, naming the shape.
     #[test]
     #[should_panic(expected = "Shape [-1, 3] has a negative size")]
     fn test_negative_i32_size_panics() {
@@ -263,6 +268,8 @@ mod tests {
         let _: ShapeView = (&shape).into();
     }
 
+    /// Converting an `i32` vector with a negative size panics, naming the
+    /// shape.
     #[test]
     #[should_panic(expected = "Shape [4, -2] has a negative size")]
     fn test_negative_i32_vec_size_panics() {

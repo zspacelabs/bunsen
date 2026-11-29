@@ -5,6 +5,9 @@ use crate::{
     kits::language::generation::gemma::GemmaLayerKind,
 };
 
+/// `transformers`' names, under any of the checkpoint prefixes, onto the
+/// model's; the vision tower, the projector and a tied `lm_head` are dropped,
+/// and without post-norms the post-attention norm is the MLP's.
 #[test]
 fn test_gemma_rekey() {
     for (post_norms, hf, bunsen) in [
@@ -115,10 +118,10 @@ fn test_gemma3_multimodal() {
     assert_eq!(c.final_softcap, None);
 }
 
-/// Gemma 2's caps and alternating pattern; Gemma 1's two norms and one
-/// table.
+/// Gemma 2 reads its caps and its alternating pattern, with post-norms and
+/// no QK-norm or local table.
 #[test]
-fn test_gemma2_and_gemma1() {
+fn test_gemma2() {
     let c = gemma_config_from_str(
         r#"{"model_type": "gemma2", "hidden_size": 16, "num_attention_heads": 2,
             "num_key_value_heads": 1, "head_dim": 8, "intermediate_size": 32,
@@ -138,7 +141,11 @@ fn test_gemma2_and_gemma1() {
     );
     assert_eq!((c.attn_softcap, c.final_softcap), (Some(50.0), Some(30.0)));
     assert!(c.post_norms && !c.qk_norm && c.rope_local_theta.is_none());
+}
 
+/// Gemma 1 reads with no post-norms, no layer pattern and no sliding window.
+#[test]
+fn test_gemma1() {
     let c = gemma_config_from_str(
         r#"{"model_type": "gemma", "hidden_size": 16, "num_attention_heads": 2,
             "num_key_value_heads": 1, "head_dim": 8, "intermediate_size": 32,
@@ -149,6 +156,8 @@ fn test_gemma2_and_gemma1() {
     assert!(!c.post_norms && c.layer_kinds.is_empty() && c.sliding_window.is_none());
 }
 
+/// A config of another `model_type`, of bidirectional attention, or of a
+/// rope type the kit lacks (`yarn`) is `Unsupported`, named in the message.
 #[test]
 fn test_refusals() {
     ErrorMatcher::unsupported()

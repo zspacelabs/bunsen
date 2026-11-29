@@ -148,6 +148,8 @@ mod tests {
     use super::*;
     use crate::support::testing::assert_close_to_vec;
 
+    /// The linear schedule rises evenly from zero to the drop path rate across
+    /// the depth.
     #[test]
     fn test_incremental_drop_rate() {
         let drop_path_rate = 0.1;
@@ -160,6 +162,8 @@ mod tests {
         );
     }
 
+    /// A depth table splits the linear schedule across its layers by their
+    /// depths: `layer_dprs` is one layer's slice, `layer_rates` all of them.
     #[test]
     fn test_table() {
         let depths = vec![2, 3, 4];
@@ -181,6 +185,7 @@ mod tests {
         assert_close_to_vec(&rates[2], &[0.0625, 0.075, 0.0875, 0.1], 0.001);
     }
 
+    /// `layer_dprs` panics on a layer index past the last layer.
     #[test]
     #[should_panic(expected = "Layer index 3 out of bounds for 3 layers")]
     fn test_layer_dprs_out_of_bounds() {
@@ -190,6 +195,8 @@ mod tests {
         let _d = dpr_table.layer_dprs(3);
     }
 
+    /// `dpr_layer_rates` splits the linear schedule by the layer depths, as a
+    /// table's `layer_rates` does.
     #[test]
     fn test_dpr_layer_rates() {
         let drop_path_rate = 0.1;

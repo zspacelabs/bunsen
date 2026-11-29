@@ -237,6 +237,8 @@ mod tests {
             .map(&mut DTypeMapper::new(DType::BF16))
     }
 
+    /// `module_float_dtype` reports a module's float dtype: f32 as built, bf16
+    /// once mapped.
     #[test]
     #[serial]
     fn test_module_float_dtype() {
@@ -274,13 +276,22 @@ mod tests {
         y.into_data().assert_eq(&direct.into_data(), true);
     }
 
+    /// `DTypeWrapped::with_dtype` records the dtype it is given.
     #[test]
     #[serial]
-    fn test_with_dtype_and_coerce() {
+    fn test_with_dtype() {
         let device = cpu_device();
         let wrapped =
             DTypeWrapped::with_dtype(LinearConfig::new(3, 2).init(&device), FloatDType::F16);
         assert_eq!(wrapped.dtype(), FloatDType::F16);
+    }
+
+    /// `coerce_input` casts an input to the preferred dtype, and leaves one
+    /// already in it.
+    #[test]
+    #[serial]
+    fn test_coerce_input() {
+        let device = cpu_device();
 
         struct Wants16;
         impl InputDTypes for Wants16 {

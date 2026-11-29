@@ -54,6 +54,9 @@ mod tests {
             LabelRule,
             assert_timm_rows,
         };
+        // The counts are the kit's builds in the built-in catalog,
+        // `bunsen-catalog/catalog/regnet.yml`, its timm rows written by
+        // `cargo catalog timm-rows --kit regnet`.
         let rows = assert_timm_rows::<RegNetContractConfig>(
             &super::super::default_regnet_factory().unwrap(),
             65,

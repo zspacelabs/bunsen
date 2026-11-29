@@ -116,6 +116,8 @@ mod tests {
         },
     };
 
+    /// The config and the encoder agree on the meta, and the forward subsamples
+    /// the frames and their lengths by the subsampling's factor.
     #[test]
     #[serial]
     fn test_meta() {
@@ -197,6 +199,7 @@ mod tests {
             .assert_approx_eq::<f32>(&alone.to_data(), Tolerance::absolute(1e-5));
     }
 
+    /// A subsampling whose width is not the blocks' `d_model` is `Illegal`.
     #[test]
     fn test_widths_must_agree() {
         let config = ConformerEncoderConfig::new(

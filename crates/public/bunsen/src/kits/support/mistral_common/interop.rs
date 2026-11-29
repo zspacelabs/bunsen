@@ -170,6 +170,9 @@ mod tests {
         ]
     }"#;
 
+    /// A `tekken.json` reads to its specials first, then its ranked pieces, up
+    /// to the vocabulary size; an entry past that size is not read, and an id
+    /// outside the vocabulary is `InvalidResource`.
     #[test]
     fn test_tekken_vocabulary() {
         let v = TekkenMirror::from_json(TEKKEN)
@@ -190,6 +193,9 @@ mod tests {
             .assert_err(&v.text(&[6]));
     }
 
+    /// A file that is not a `tekken.json`, a piece that is not base64, and a
+    /// special ranked past the special count are each `InvalidResource`, saying
+    /// which.
     #[test]
     fn test_refuses_a_malformed_file() {
         ErrorMatcher::invalid_resource()

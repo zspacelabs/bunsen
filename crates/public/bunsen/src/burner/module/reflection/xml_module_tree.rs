@@ -764,6 +764,8 @@ mod tests {
         dropout: Dropout,
     }
 
+    /// A module's non-tensor flags get no node: a dropout opens an empty
+    /// element, holds no params, and selects none.
     #[test]
     #[serial]
     fn test_flags_are_not_shown() {
@@ -807,6 +809,9 @@ mod tests {
         assert!(mtree.select_param_ids("Block/Dropout").unwrap().is_empty());
     }
 
+    /// Stacked predicates and `and` both require every condition; a comma
+    /// inside a predicate parses but is an XPath type error on evaluation,
+    /// hidden when the path selects nothing.
     #[test]
     #[serial]
     fn test_predicate_conjunction() {
@@ -850,6 +855,8 @@ mod tests {
         );
     }
 
+    /// `XmlModuleTree`'s `Debug` wraps the tree's XML: indented under `{:#?}`,
+    /// on one line under `{:?}`.
     #[test]
     #[serial]
     fn test_debug() {
@@ -894,6 +901,8 @@ mod tests {
         );
     }
 
+    /// `to_xml` writes the structure with each param's id, kind, dtype, shape
+    /// and rank, indented or on one line.
     #[test]
     #[serial]
     fn test_to_xml() {

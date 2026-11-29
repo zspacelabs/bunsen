@@ -222,6 +222,7 @@ mod tests {
         }
     }
 
+    /// The eval input is RGB: a one-channel transform is `Unsupported`.
     #[test]
     fn test_try_eval_input_rejects_a_non_rgb_transform() {
         let device = cpu_device();
@@ -245,6 +246,8 @@ mod tests {
         assert_eq!(out, image);
     }
 
+    /// The resizer has no `Box` or `Hamming` filter: each is `Unsupported`,
+    /// named by its timm name.
     #[test]
     fn test_try_filter_for_rejects_box_and_hamming() {
         for f in [ImageInterpolation::Box, ImageInterpolation::Hamming] {

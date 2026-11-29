@@ -746,11 +746,11 @@ mod tests {
             .with_rope_base(500.0)
     }
 
-    /// The policy, its structure and the module answer the meta alike, and
-    /// both pathways build the same module.
+    /// The policy, its structure and the modules built from each answer the
+    /// meta alike.
     #[test]
     #[serial]
-    fn test_meta_and_pathways() {
+    fn test_meta() {
         let policy = toy();
         let structure = policy.to_structure();
         let device = cpu_device();
@@ -764,6 +764,18 @@ mod tests {
             subsampling_factor,
             output_upsampling,
         );
+    }
+
+    /// Both pathways build the same module, silence embedding included, and a
+    /// structure whose upsample is not `d_hidden` wide is `Illegal`.
+    #[test]
+    #[serial]
+    fn test_pathways() {
+        let policy = toy();
+        let structure = policy.to_structure();
+        let device = cpu_device();
+        let direct: Sortformer = policy.init(&device);
+        let lowered: Sortformer = structure.init(&device);
         assert_eq!(direct.num_params(), lowered.num_params());
         assert!(direct.silence.is_some());
 
@@ -771,6 +783,8 @@ mod tests {
         ErrorMatcher::illegal().assert_err(&ModuleInit::<Sortformer>::try_init(&bad, &device));
     }
 
+    /// `NemotronDiarizationConfig::nemotron_3_diarization` has the published
+    /// geometry: 128 mels, `d_model` 512, 8 speakers, output upsampled by 8.
     #[test]
     fn test_nemotron_geometry() {
         let config = NemotronDiarizationConfig::nemotron_3_diarization();
@@ -780,11 +794,11 @@ mod tests {
         assert_eq!(config.output_upsampling(), 8);
     }
 
-    /// The whole forward is the two halves; the encoder rate is the output's
-    /// mean over each encoder frame; padding is zero.
+    /// The whole forward is the two halves: `pre_encode`, then
+    /// `forward_pre_encoded`.
     #[test]
     #[serial]
-    fn test_halves_and_rates() {
+    fn test_forward_is_its_halves() {
         let device = cpu_device();
         let model: Sortformer = toy().init(&device);
         let mels = seeded_tensor::<3>(4, [1, 22, 24], Distribution::Default, &device);
@@ -800,7 +814,17 @@ mod tests {
             .clone()
             .into_data()
             .assert_eq(&halves.output.into_data(), true);
+    }
 
+    /// The encoder rate is the output's mean over each encoder frame.
+    #[test]
+    #[serial]
+    fn test_encoder_rate_is_the_frame_mean() {
+        let device = cpu_device();
+        let model: Sortformer = toy().init(&device);
+        let mels = seeded_tensor::<3>(4, [1, 22, 24], Distribution::Default, &device);
+
+        let whole = model.forward(mels, None);
         let mean = whole
             .output
             .clone()
@@ -811,6 +835,14 @@ mod tests {
             .encoder_rate
             .into_data()
             .assert_approx_eq::<f32>(&mean.into_data(), Tolerance::absolute(1e-6));
+    }
+
+    /// Output frames past a sequence's length are zero.
+    #[test]
+    #[serial]
+    fn test_padding_is_zero() {
+        let device = cpu_device();
+        let model: Sortformer = toy().init(&device);
 
         let embs = seeded_tensor::<3>(5, [1, 6, 16], Distribution::Default, &device);
         let padded = model.forward_pre_encoded(embs, Some(&[4]));

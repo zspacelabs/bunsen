@@ -258,20 +258,22 @@ mod tests {
         },
     };
 
-    /// A config non-default in every field, and the model built from it,
-    /// answer the meta alike; a cached decode's hidden states are the
-    /// uncached forward's.
-    #[test]
-    #[serial]
-    fn test_meta_and_cache() {
-        let config = Qwen3ContractConfig::new(40, 12, 2, 3, 1, 6, 20)
+    /// A config non-default in every field.
+    fn non_default() -> Qwen3ContractConfig {
+        Qwen3ContractConfig::new(40, 12, 2, 3, 1, 6, 20)
             .with_rms_eps(1e-5)
             .with_rope_theta(500.0)
             .with_rotary_direction(RotaryDirection::Reverse)
             .with_qk_norm_placement(QkNormPlacement::AfterRope)
             .with_qk_norm_eps(Some(1e-3))
-            .with_kv_cache_pre_size(64);
-        let device = cpu_device();
+            .with_kv_cache_pre_size(64)
+    }
+
+    /// A non-default config's cache pre-size and norm epsilons reach its
+    /// structure and its stack.
+    #[test]
+    fn test_config_reaches_the_stack() {
+        let config = non_default();
         let lm = config.to_structure();
         assert_eq!(lm.kv_cache_pre_size, 64);
         assert_eq!(config.kv_cache_config().seq_len, 64);
@@ -290,7 +292,16 @@ mod tests {
             "an RMS layer norm",
         );
         assert_eq!(layer_norm.epsilon, 1e-5);
-        let model: LmDecoderModel = config.init(&device);
+    }
+
+    /// A non-default config and the model built from it answer the meta
+    /// alike, and the model has the config's rotary, QK-norm placement and
+    /// widths, its head tied by default.
+    #[test]
+    #[serial]
+    fn test_the_model_answers_the_configs_meta() {
+        let config = non_default();
+        let model: LmDecoderModel = config.init(&cpu_device());
         assert_meta!([config, model] agree => n_vocab, d_model, n_layers, n_kv_heads, head_dim);
         assert_eq!(model.decoder.stack.rotary.base, config.rope_theta);
         assert_eq!(
@@ -316,7 +327,15 @@ mod tests {
             [12, 18]
         );
         assert!(model.decoder.head.is_tied(), "tied by default");
+    }
 
+    /// A cached decode's hidden states, in two chunks, are the uncached
+    /// forward's.
+    #[test]
+    #[serial]
+    fn test_a_cached_decode_is_the_forward() {
+        let device = cpu_device();
+        let model: LmDecoderModel = non_default().init(&device);
         let tokens = Tensor::<2, Int>::from_data([[1, 5, 7, 2, 9]], &device);
         let embeds = model.embed(tokens);
         let r_emb = model.rotary(8, &device);

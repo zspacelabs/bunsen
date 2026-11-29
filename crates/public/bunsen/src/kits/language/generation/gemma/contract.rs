@@ -367,13 +367,10 @@ mod tests {
     }
 
     /// The config's choices reach the stack: the kinds' windows and tables,
-    /// the score scale, the norms; the model answers the meta as the config
-    /// does.
+    /// the score scale, the norms.
     #[test]
-    #[serial]
-    fn test_config_and_meta() {
-        let config = config();
-        let stack = config.try_stack().unwrap();
+    fn test_config_reaches_the_stack() {
+        let stack = config().try_stack().unwrap();
         assert_eq!(stack.layer_kinds, [1, 0, 1]);
         assert_eq!(stack.kinds[0].attn.attention().sliding_window, None);
         assert_eq!(stack.kinds[1].attn.attention().sliding_window, Some(4));
@@ -383,9 +380,14 @@ mod tests {
         assert_eq!(stack.rotary.scaling, RopeScaling::Linear { factor: 2.0 });
         assert_eq!(stack.rotary_alts[0].base, 10_000.0);
         assert_eq!(stack.kind_rotary, [None, Some(0)]);
+    }
 
-        let device = cpu_device();
-        let model: LmDecoderModel = config.init(&device);
+    /// The model answers the config's meta, scales its embedding by
+    /// `sqrt(d_model)`, and ties its head.
+    #[test]
+    #[serial]
+    fn test_the_model_meta() {
+        let model: LmDecoderModel = config().init(&cpu_device());
         assert_eq!(
             (
                 model.n_vocab(),
@@ -398,6 +400,16 @@ mod tests {
         );
         assert_eq!(model.embedding.scale, Some(12f64.sqrt()));
         assert!(model.decoder.head.proj.is_none(), "tied");
+    }
+
+    /// The model's KV cache windows the sliding layers and grows by one chunk,
+    /// unless pre-sized.
+    #[test]
+    #[serial]
+    fn test_the_kv_cache_config() {
+        let device = cpu_device();
+        let config = config();
+        let model: LmDecoderModel = config.init(&device);
         assert_eq!(
             model.kv_cache_config().layer_windows,
             [Some(4), None, Some(4)]

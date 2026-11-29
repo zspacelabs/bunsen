@@ -212,6 +212,9 @@ mod tests {
         }
     }
 
+    /// `transcript_words` normalizes through a `TextNormalizerChain` in order,
+    /// so spelling numbers out first makes a spoken transcript match its
+    /// written reference.
     #[test]
     fn test_transcript_words_through_a_chain() {
         let reference = "It took 35 years.";
@@ -231,6 +234,8 @@ mod tests {
         normalize_transcript(s)
     }
 
+    /// Normalization lowercases, strips punctuation and splits on whitespace,
+    /// but keeps apostrophes.
     #[test]
     fn test_normalize_strips_case_and_punctuation() {
         assert_eq!(
@@ -241,6 +246,8 @@ mod tests {
         assert_eq!(words("we're"), ["we're"]);
     }
 
+    /// `word_error_rate` counts a substitution, a deletion and an insertion as
+    /// one edit each, over the reference length.
     #[test]
     fn test_wer_counts_each_edit_once() {
         let refr = words("we choose to go to the moon");
@@ -260,6 +267,8 @@ mod tests {
         assert_scalar_close(word_error_rate(&ins, &refr), 1.0 / 7.0, 1e-12);
     }
 
+    /// `word_error_rate` is 0 for two empty transcripts, and 1 against an empty
+    /// reference or for an empty hypothesis.
     #[test]
     fn test_wer_edge_cases() {
         assert_eq!(word_error_rate(&[], &[]), 0.0);

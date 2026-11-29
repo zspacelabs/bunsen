@@ -164,6 +164,8 @@ mod tests {
         support::testing::guarded_performance_device,
     };
 
+    /// A `RelaxationParam` given as omega or as tau reports both,
+    /// `tau = 1 / omega`.
     #[test]
     fn test_relaxation_param() {
         let relaxation = RelaxationParam::Omega(1.0);
@@ -196,6 +198,7 @@ mod tests {
         }
     }
 
+    /// A tau below 0.5 is refused as `Illegal`, naming `tau` and its range.
     #[test]
     fn test_bad_tau() {
         let relaxation = RelaxationParam::Tau(0.49);
@@ -205,6 +208,7 @@ mod tests {
             .assert_err(&relaxation.try_validate());
     }
 
+    /// `validate` panics on an omega above 2, naming `omega` and its range.
     #[test]
     #[should_panic(expected = "RelaxationParam.omega: 2.01 is outside [0, 2]")]
     fn test_bad_omega() {
@@ -212,6 +216,8 @@ mod tests {
         relaxation.validate();
     }
 
+    /// An `OmegaSource` from a `RelaxationParam` gives a `[1, 1]` tensor of its
+    /// omega.
     #[test]
     #[serial]
     fn test_omega_source_from_relaxation() {

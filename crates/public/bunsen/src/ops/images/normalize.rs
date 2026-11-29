@@ -108,6 +108,8 @@ mod tests {
             .assert_eq(&TensorData::new(want, [1, 2, 1, 2]), true);
     }
 
+    /// `try_normalize` refuses a mean whose length is not the channel count,
+    /// naming `mean`.
     #[test]
     fn test_try_normalize_rejects_a_mismatched_mean() {
         let device = cpu_device();
@@ -117,6 +119,7 @@ mod tests {
             .assert_err(&try_normalize(images, &[0.5], &[0.5; 3]));
     }
 
+    /// `try_normalize` refuses a zero std, naming `std`.
     #[test]
     fn test_try_normalize_rejects_a_zero_std() {
         let device = cpu_device();

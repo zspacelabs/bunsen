@@ -316,13 +316,20 @@ mod tests {
     use super::*;
     use crate::errors::testing::ErrorMatcher;
 
-    #[test]
-    fn test_fields_and_errors() {
-        let c = TransformersConfigJson::parse(
+    /// A config with a field of each type and a `sub` section.
+    fn sample() -> TransformersConfigJson {
+        TransformersConfigJson::parse(
             r#"{"model_type": "x", "n": 3, "eps": 1e-6, "flag": true,
                 "durations": [0, 1, 2], "sub": {"d": 8, "missing": null}}"#,
         )
-        .unwrap();
+        .unwrap()
+    }
+
+    /// The accessors read each field type, a section's fields included; a
+    /// `bool_or` of an absent field is its default.
+    #[test]
+    fn test_fields() {
+        let c = sample();
         assert_eq!(c.usize("n").unwrap(), 3);
         assert_eq!(c.f64("eps").unwrap(), 1e-6);
         assert!(c.bool_or("flag", false).unwrap());
@@ -332,6 +339,15 @@ mod tests {
 
         let sub = c.section("sub").unwrap();
         assert_eq!(sub.usize("d").unwrap(), 8);
+    }
+
+    /// A `null` required field is `InvalidResource` naming its dotted path;
+    /// an `expect_*` mismatch is `Unsupported` naming the field and its
+    /// value; a file that is not an object is `InvalidResource`.
+    #[test]
+    fn test_field_errors() {
+        let c = sample();
+        let sub = c.section("sub").unwrap();
         ErrorMatcher::invalid_resource()
             .message_contains("`sub.missing`")
             .assert_err(&sub.usize("missing"));

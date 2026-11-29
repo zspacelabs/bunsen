@@ -54,6 +54,9 @@ mod tests {
             LabelRule,
             assert_timm_rows,
         };
+        // The counts are the kit's builds in the built-in catalog,
+        // `bunsen-catalog/catalog/resnetv2.yml`, its timm rows written by
+        // `cargo catalog timm-rows --kit resnetv2`.
         assert_timm_rows::<ResNetV2ContractConfig>(
             &super::super::default_resnetv2_factory().unwrap(),
             24,

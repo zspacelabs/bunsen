@@ -150,6 +150,8 @@ mod tests {
         (3, 4, 2, [4, 3, 2, 1, 4, 3, 2, 1, 4, 3, 2, 1]),
     ];
 
+    /// `get_same_padding` matches timm's `get_same_padding` over kernel, stride
+    /// and dilation for sizes `1..=12`.
     #[test]
     fn test_get_same_padding_matches_timm_reference() {
         for &(kernel_size, stride, dilation, pads) in TIMM_REFERENCE {
@@ -163,6 +165,8 @@ mod tests {
         }
     }
 
+    /// `get_same_padding` counts a partial last window as an output position:
+    /// `ceil(size / stride)` positions.
     #[test]
     fn test_get_same_padding_counts_a_partial_last_window() {
         // A partial last window counts as an output position:
@@ -184,6 +188,8 @@ mod tests {
         }
     }
 
+    /// `pad_same` splits an odd total padding with the extra pixel on the
+    /// bottom and right, filling with the pad value.
     #[test]
     #[serial]
     fn test_pad_same_puts_the_odd_pixel_bottom_right() {

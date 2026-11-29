@@ -354,6 +354,9 @@ mod tests {
         flat.chunks(vocab).map(|c| c.to_vec()).collect::<Vec<_>>()[..rows].to_vec()
     }
 
+    /// `SuppressTokens` keeps its ids sorted and deduplicated, and masks each
+    /// in-vocabulary one to negative infinity in every row, ignoring ids
+    /// outside the vocabulary.
     #[test]
     fn test_suppress_tokens() {
         let device = cpu_device();
@@ -521,6 +524,8 @@ mod tests {
         }
     }
 
+    /// `RestrictToLanguages` panics on a vocabulary without a language block
+    /// (the `.en` size).
     #[test]
     #[should_panic(expected = "no languages to detect")]
     fn test_restrict_to_languages_needs_a_block() {

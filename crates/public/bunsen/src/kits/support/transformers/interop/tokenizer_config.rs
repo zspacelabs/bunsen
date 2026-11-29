@@ -108,6 +108,9 @@ impl TransformersTokenizerConfigMirror {
 mod tests {
     use super::*;
 
+    /// The mirror reads the `eos_token`'s spelling, as a string or an added
+    /// token's record, finds an added token's id by spelling, and says whether
+    /// it holds a chat template.
     #[test]
     fn test_tokenizer_config() {
         let c = TransformersTokenizerConfigMirror::from_slice(

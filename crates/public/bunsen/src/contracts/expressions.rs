@@ -369,6 +369,8 @@ mod tests {
 
     use super::*;
 
+    /// Constants print as numbers, params as their names, and composites fully
+    /// parenthesized, with `*`, `+`, `^`, and a leading `-`.
     #[test]
     fn test_format() {
         static INDEX: [&str; 5] = ["a", "b", "c", "d", "e"];
@@ -418,6 +420,8 @@ mod tests {
         assert_eq!(fmt(&_expr), "(a*b*(c+(d^2)+(-e)))");
     }
 
+    /// A constant evaluates to itself, matches itself, and conflicts with any
+    /// other size.
     #[test]
     fn test_eval_const() {
         let env: [Option<isize>; 0] = [];
@@ -433,6 +437,8 @@ mod tests {
         assert_eq!(expr.try_match(3, &env), Ok(MatchResult::Conflict));
     }
 
+    /// `(2*a)+3` evaluates when `a` is bound; unbound, a match solves for `a`,
+    /// and a size with no integer `a` is refused.
     #[test]
     fn test_eval_const_composite() {
         // (2 * a) + 3
@@ -459,6 +465,8 @@ mod tests {
         assert_eq!(expr.try_match(14, &env), Err("No integer solution."));
     }
 
+    /// A bound param evaluates and matches its value; an unbound one matches
+    /// any size by constraining itself to it.
     #[test]
     fn test_eval_param() {
         let env = [Some(5), None];
@@ -476,6 +484,8 @@ mod tests {
         );
     }
 
+    /// A negation evaluates to the negated value; unbound, a match solves for
+    /// the param's positive value.
     #[test]
     fn try_eval_negate() {
         let expr = DimExpr::Negate {
@@ -495,6 +505,9 @@ mod tests {
         );
     }
 
+    /// A power evaluates when bound, and a size that is not that power is
+    /// refused as no integer solution; unbound, a match solves for the integer
+    /// root.
     #[test]
     fn try_eval_pow() {
         let expr = DimExpr::Pow {
@@ -515,6 +528,8 @@ mod tests {
         );
     }
 
+    /// A sum evaluates when bound; with one unbound term, a match solves for
+    /// it; with two, a match is refused.
     #[test]
     fn test_eval_sum() {
         let expr = DimExpr::Sum {
@@ -543,6 +558,9 @@ mod tests {
         assert_eq!(expr.try_match(14, &env), Err("Too many unbound params."));
     }
 
+    /// A product evaluates when bound; with one unbound factor, a match solves
+    /// for it or is refused when the quotient is not an integer; with two, a
+    /// match is refused.
     #[test]
     fn test_eval_prod() {
         let expr = DimExpr::Prod {
@@ -574,6 +592,8 @@ mod tests {
         assert_eq!(expr.try_match(120, &env), Err("Too many unbound params."));
     }
 
+    /// With a zero factor bound, a product matching 0 has no unique solution
+    /// and one matching any other size has no integer solution.
     #[test]
     fn test_match_prod_with_zero_factor() {
         // b * t, with b bound to 0.
@@ -588,6 +608,8 @@ mod tests {
         assert_eq!(expr.try_match(6, &env), Err("No integer solution."));
     }
 
+    /// `x^0` unbound has no unique solution for 1 and no solution for anything
+    /// else; bound, it matches 1 and conflicts with the rest.
     #[test]
     fn test_match_pow_zero_exponent() {
         // x ^ 0 is 1 for every x.

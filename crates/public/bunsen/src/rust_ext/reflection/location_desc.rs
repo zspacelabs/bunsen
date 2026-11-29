@@ -53,6 +53,8 @@ mod tests {
         Location::caller()
     }
 
+    /// A `LocationDesc` keeps the file, line, and column of the `Location` it
+    /// came from.
     #[test]
     fn test_location_desc() {
         let loc = who_called_me();

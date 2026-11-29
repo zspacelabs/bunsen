@@ -340,6 +340,10 @@ mod tests {
         }
     }
 
+    /// A cached set lives under `<data>/shards/<name>`, or at a dir given; a
+    /// shard's path is its file name there; locating a shard not on disk
+    /// without fetching is a `Policy` refusal, and an id past the count is a
+    /// `Lookup` out of range.
     #[test]
     fn test_roots_and_paths() {
         let dir = tempfile::tempdir().unwrap();

@@ -72,6 +72,8 @@ impl PoolRelease {
 mod tests {
     use super::*;
 
+    /// A release falls after every `n`th step (from zero), never for `NEVER` or
+    /// an interval of zero, and every 64 steps by default.
     #[test]
     fn test_due() {
         let every = PoolRelease::every(4);

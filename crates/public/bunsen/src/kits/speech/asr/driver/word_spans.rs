@@ -157,6 +157,10 @@ mod tests {
         }
     }
 
+    /// `pause_cut` cuts on the grid midway through the widest pause whose later
+    /// word starts in the last third, the latest of equal pauses, or where the
+    /// word before the last ends when no pause is late; one word, or a cut at
+    /// 0, gives none.
     #[test]
     fn test_pause_cut() {
         // The widest pause whose later word starts in the last third (from
@@ -186,6 +190,9 @@ mod tests {
         assert_eq!(pause_cut(&[span(0, 0, 0), span(1, 0, 4)], 200, 1), None);
     }
 
+    /// `word_segments` gives each word the tokens up to the next word's first,
+    /// ending at its own end or the next word's start, whichever is earlier,
+    /// and clipped to the stream end; no words give no segments.
     #[test]
     fn test_word_segments() {
         let words = [span(0, 16, 48), span(2, 40, 56), span(3, 60, 90)];

@@ -553,6 +553,8 @@ mod tests {
         assert_eq!(kept, [0, 1, 2, 3, 4, 12, 13, 14, 15]);
     }
 
+    /// `boost` adds the amount to the `count` best values, ties taken earliest
+    /// first, and leaves the rest alone.
     #[test]
     fn test_boost_takes_the_best() {
         let mut v = vec![1.0, 3.0, f32::NEG_INFINITY, 3.0, 2.0];

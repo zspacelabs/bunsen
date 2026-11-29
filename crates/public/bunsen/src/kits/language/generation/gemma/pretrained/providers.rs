@@ -87,6 +87,8 @@ mod tests {
     fn test_rows_are_pinned() {
         let factory = default_gemma_factory().unwrap();
         crate::kits::support::pretrained::testing::assert_catalog_then_hf(&factory);
+        // The builds of the built-in catalog's `gemma.yml` (from
+        // `validation/catalog_builder/probe_contracts/gemma.yml`).
         let names = [
             "gemma-3-270m",
             "gemma-3-270m-it",

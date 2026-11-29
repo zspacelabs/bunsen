@@ -98,6 +98,10 @@ mod tests {
         }
     }
 
+    /// `with_zonos3_voice_info` describes each voice it names (style, gender,
+    /// language as description), leaves the others undescribed, keeps a null
+    /// style as none, and refuses info for a voice that does not exist; a voice
+    /// info file that is not a map is `InvalidResource`.
     #[test]
     fn test_voice_info() {
         let mut voices =

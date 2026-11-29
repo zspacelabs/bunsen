@@ -296,10 +296,11 @@ mod tests {
     }
 
     /// A config non-default in every field, and the model built from it,
-    /// answer the meta alike, and run end to end.
+    /// answer the meta alike, and the mel frames per position follow the
+    /// downsampling.
     #[test]
     #[serial]
-    fn test_meta_and_shapes() {
+    fn test_meta() {
         let device = cpu_device();
         let config = toy();
         let model: VoxtralRealtime = config.init(&device);
@@ -309,6 +310,15 @@ mod tests {
             VoxtralRealtimeConfig::voxtral_mini_4b_realtime().mel_frames_per_position(),
             8
         );
+    }
+
+    /// The model runs end to end: mels to audio embeddings at the position
+    /// rate, then logits per position.
+    #[test]
+    #[serial]
+    fn test_shapes() {
+        let device = cpu_device();
+        let model: VoxtralRealtime = toy().init(&device);
 
         let audio = model.audio_embeds(Tensor::zeros([1, 6, 12], &device));
         assert_eq!(audio.dims(), [1, 3, 12]);

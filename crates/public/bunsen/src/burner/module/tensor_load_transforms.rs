@@ -360,6 +360,8 @@ mod tests {
         data.convert::<f32>().try_into_vec().unwrap()
     }
 
+    /// `zero_centered_gain` loads a stored `w` as `1 + w`, folding a bf16 `w`
+    /// in f32 so no precision is lost.
     #[test]
     fn test_zero_centered_gain() {
         let a = TensorLoadTransform::zero_centered_gain();
@@ -389,12 +391,14 @@ mod tests {
         assert_eq!(values(out), [1.0, 2.0, 3.0, 4.0]);
     }
 
+    /// `reshape` panics when the new shape holds another number of values.
     #[test]
     #[should_panic(expected = "does not reshape")]
     fn test_reshape_refuses_another_count() {
         let _ = TensorLoadTransform::reshape([4]).apply(data(&[1.0, 2.0, 3.0], &[3]));
     }
 
+    /// `scale` multiplies every value by its factor, and is named for it.
     #[test]
     fn test_scale() {
         let a = TensorLoadTransform::scale(0.5);
@@ -450,6 +454,8 @@ mod tests {
         assert_eq!(values(a.apply(data(&[0.5], &[1]))), [3.0]);
     }
 
+    /// A `Select` from a string matches that key exactly; `Select::suffix`
+    /// matches any key ending in the suffix, and displays as a glob.
     #[test]
     fn test_select() {
         assert!(Select::from("a.norm.weight").matches("a.norm.weight"));

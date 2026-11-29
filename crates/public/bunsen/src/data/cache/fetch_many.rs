@@ -436,8 +436,10 @@ mod tests {
         .unwrap()
     }
 
+    /// The default policy is 8 in parallel, 3 retries, and `Stop`; each
+    /// `with_` sets its field.
     #[test]
-    fn test_policy_and_job_builders() {
+    fn test_policy_builders() {
         let policy = FetchPolicy::default();
         assert_eq!(policy.parallel, 8);
         assert_eq!(policy.retries, 3);
@@ -450,7 +452,11 @@ mod tests {
         assert_eq!(policy.parallel, 2);
         assert_eq!(policy.retries, 5);
         assert_eq!(policy.on_failure, OnFailure::Continue);
+    }
 
+    /// A job keeps its mirror URLs in order, its destination, and its pin.
+    #[test]
+    fn test_job_builders() {
         let job = FetchJob::new(["a", "b"], "/d/f.bin").with_sha256(ABC_SHA256);
         assert_eq!(job.urls, vec!["a".to_string(), "b".to_string()]);
         assert_eq!(job.dest, Path::new("/d/f.bin"));

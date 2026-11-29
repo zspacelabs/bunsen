@@ -474,10 +474,9 @@ mod tests {
         }
     }
 
-    /// A resource's URLs are its URL sources in order; it prints as a listing
-    /// shows it, and round-trips.
+    /// A resource's URLs are its URL sources in order.
     #[test]
-    fn test_resource_urls_key_and_display() {
+    fn test_resource_urls() {
         let r = checkpoint();
         assert!(r.is_pinned());
         assert_eq!(
@@ -487,12 +486,23 @@ mod tests {
                 "https://a.example/models/tiny.en.pt"
             ]
         );
+    }
+
+    /// A resource prints as a listing shows it: slot, file, format, and pin.
+    #[test]
+    fn test_resource_display() {
+        let r = checkpoint();
         assert_eq!(
             r.to_string(),
             "checkpoint: tiny.en.pt (pytorch fp16, pinned)"
         );
         r.validate().unwrap();
+    }
 
+    /// A resource round-trips through JSON.
+    #[test]
+    fn test_resource_round_trips() {
+        let r = checkpoint();
         let json = serde_json::to_string(&r).unwrap();
         assert_eq!(serde_json::from_str::<Resource>(&json).unwrap(), r);
     }
@@ -529,6 +539,9 @@ mod tests {
         );
     }
 
+    /// `validate` refuses an empty key, file, namespace, or source list, and a
+    /// malformed digest, each as an `Illegal` constraint on that field, framed
+    /// by the slot; an unpinned resource is valid.
     #[test]
     fn test_validate_names_the_problem() {
         let r = checkpoint();
@@ -581,6 +594,7 @@ mod tests {
         );
     }
 
+    /// A SHA-256 hex digest is exactly 64 lowercase hex digits.
     #[test]
     fn test_is_sha256_hex() {
         assert!(is_sha256_hex(ABC_SHA256));

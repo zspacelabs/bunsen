@@ -728,6 +728,8 @@ mod tests {
         a.assert_approx_eq::<f32>(b, Tolerance::absolute(1e-6));
     }
 
+    /// `FloatParamPaths` visits each float param once, in module order, with
+    /// its dotted path.
     #[test]
     #[serial]
     fn test_float_param_paths_match_the_module_optimizer() {
@@ -744,6 +746,7 @@ mod tests {
         assert_eq!(visited, ids(&net));
     }
 
+    /// `try_new` refuses a param in two groups, naming it and both groups.
     #[test]
     #[serial]
     fn test_try_new_rejects_duplicate_param_ids() {
@@ -775,6 +778,8 @@ mod tests {
             .assert_err(&result);
     }
 
+    /// `try_new` refuses float params in no group, counting them and naming
+    /// each with its path.
     #[test]
     #[serial]
     fn test_try_new_rejects_unassigned_params() {
@@ -804,6 +809,7 @@ mod tests {
             .assert_err(&result);
     }
 
+    /// `new` panics on float params in no group.
     #[test]
     #[serial]
     #[should_panic(expected = "in no optimizer group")]
@@ -812,6 +818,8 @@ mod tests {
         GroupOptimizerPlan::new(&net, vec![]);
     }
 
+    /// Under `UnknownParamPolicy::Freeze`, a plan accepts unassigned params and
+    /// leaves them unchanged by a step, while its groups step.
     #[test]
     #[serial]
     fn test_freeze_accepts_and_freezes_unassigned_params() {
@@ -835,6 +843,8 @@ mod tests {
         assert_eq!(after[3], before[3]);
     }
 
+    /// `try_new` keeps a group of ids from another module, but it matches none
+    /// of this module's paths.
     #[test]
     #[serial]
     fn test_try_new_ignores_ids_outside_the_module() {
@@ -850,6 +860,8 @@ mod tests {
         assert!(!paths.matches(&ids(&other)[0], Some("body.weight")));
     }
 
+    /// A plan's groups match params by path, not id: a fresh id at a group's
+    /// path matches it, and each group keeps its optimizer.
     #[test]
     #[serial]
     fn test_groups_are_keyed_by_path() {
@@ -883,6 +895,8 @@ mod tests {
         values(&optim.step(0.1, net.clone(), grads))
     }
 
+    /// A step moves every param, each group exactly as its own optimizer alone
+    /// would, across Muon, `AdamW` and SGD groups.
     #[test]
     #[serial]
     fn test_step_updates_every_group_with_mixed_optimizer_types() {
@@ -914,6 +928,8 @@ mod tests {
         assert_close(&after[3], &sgd[3]);
     }
 
+    /// A frozen group's params are unchanged by a step, while the other groups'
+    /// move.
     #[test]
     #[serial]
     fn test_frozen_group_is_not_stepped() {
@@ -937,6 +953,8 @@ mod tests {
         assert_eq!(after[3], before[3]);
     }
 
+    /// Under the default panic policy, a step over params at paths no group
+    /// holds panics, naming the policy.
     #[test]
     #[serial]
     fn test_step_panics_on_params_outside_the_plan() {
@@ -965,6 +983,8 @@ mod tests {
         assert!(message.contains("UnknownParamPolicy::Panic"), "{message}");
     }
 
+    /// The plan's scheduler gives each group its own rate at each step: the
+    /// global one, a selected fraction of it, or a fixed rate.
     #[test]
     #[serial]
     fn test_lr_scheduler_selects_each_groups_lr() {
@@ -993,6 +1013,8 @@ mod tests {
         assert_eq!(lr.lr_from_param(id, Some("head.bias")), 0.03);
     }
 
+    /// A step moves each param by its own group's rate: SGD moves a half-rate
+    /// group by `lr / 2 * grad`.
     #[test]
     #[serial]
     fn test_step_uses_each_groups_lr() {

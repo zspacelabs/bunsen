@@ -111,6 +111,8 @@ mod tests {
         tensor_to_vec_as,
     };
 
+    /// `rel_position_table` runs from position `T - 1` down to `-(T - 1)`,
+    /// interleaving sin and cos per frequency.
     #[test]
     fn test_rel_position_table() {
         let device = cpu_device();

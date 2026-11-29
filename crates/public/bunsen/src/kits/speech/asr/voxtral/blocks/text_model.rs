@@ -323,16 +323,21 @@ mod tests {
         },
     };
 
-    /// A config non-default in every field, and the model built from it,
-    /// answer the meta alike; a cached decode's hidden states are the
-    /// uncached forward's, past the window too.
-    #[test]
-    #[serial]
-    fn test_meta_and_cache() {
-        let config = VoxtralTextConfig::new(40, 12, 2, 3, 1, 6, 20)
+    /// A text config non-default in every field.
+    fn toy_config() -> VoxtralTextConfig {
+        VoxtralTextConfig::new(40, 12, 2, 3, 1, 6, 20)
             .with_rms_eps(1e-6)
             .with_rope_theta(500.0)
-            .with_sliding_window(Some(3));
+            .with_sliding_window(Some(3))
+    }
+
+    /// A config non-default in every field, and the model built from it,
+    /// answer the meta alike, and the model carries its rotary base, norm
+    /// epsilon, delay scaling and cache sizing.
+    #[test]
+    #[serial]
+    fn test_meta() {
+        let config = toy_config();
         let device = cpu_device();
         let model: VoxtralTextModel = config.init(&device);
         assert_meta!([config, model] agree =>
@@ -350,6 +355,15 @@ mod tests {
         assert_eq!(config.kv_cache_config().seq_len, 1024);
         let sized: VoxtralTextModel = config.clone().with_kv_cache_pre_size(64).init(&device);
         assert_eq!(sized.kv_cache_config().seq_len, 64);
+    }
+
+    /// A cached decode's hidden states are the uncached forward's, past the
+    /// window too.
+    #[test]
+    #[serial]
+    fn test_cache_matches_the_uncached_forward() {
+        let device = cpu_device();
+        let model: VoxtralTextModel = toy_config().init(&device);
 
         let tokens = Tensor::<2, Int>::from_data([[1, 5, 7, 2, 9, 3]], &device);
         let embeds = model.embed(tokens);

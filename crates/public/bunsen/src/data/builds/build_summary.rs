@@ -115,6 +115,8 @@ mod tests {
         }
     }
 
+    /// Before a load, the summary shows the id, the requested presets, and the
+    /// groups.
     #[test]
     fn test_display_before_a_load_shows_the_request() {
         assert_eq!(
@@ -123,6 +125,8 @@ mod tests {
         );
     }
 
+    /// After a load, the summary shows the presets applied, then what was
+    /// asked, then the groups.
     #[test]
     fn test_display_after_a_load_shows_what_was_applied() {
         let s = summary().with_applied(Some(PresetSelection::of(["multilingual", "translate"])));
@@ -132,6 +136,7 @@ mod tests {
         );
     }
 
+    /// A summary with no presets or groups is its id alone.
     #[test]
     fn test_display_of_a_given_set_is_its_name() {
         let s = BuildSummary {

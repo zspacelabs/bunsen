@@ -23,6 +23,7 @@ pub fn resize_image_exact(
 mod tests {
     use super::*;
 
+    /// `resize_image_exact` takes its size as `[height, width]`.
     #[test]
     fn test_resize_image_exact_takes_height_then_width() {
         let image = DynamicImage::ImageRgb8(image::RgbImage::new(10, 20));

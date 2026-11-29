@@ -117,6 +117,9 @@ mod tests {
     use super::*;
     use crate::errors::BunsenErrorKind;
 
+    /// The report prints the kind and message, the location, the details, each
+    /// re-mark, then each frame with its details; the alternate `Display` and
+    /// `Debug` are the report.
     #[test]
     fn test_report_layout() {
         let e = BunsenError::illegal("stride is zero")

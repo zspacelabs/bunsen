@@ -53,6 +53,9 @@ mod tests {
             LabelRule,
             assert_timm_rows,
         };
+        // The counts are the kit's builds in the built-in catalog,
+        // `bunsen-catalog/catalog/resnest.yml`, its timm rows written by
+        // `cargo catalog timm-rows --kit resnest`.
         assert_timm_rows::<ResNeStContractConfig>(
             &super::super::default_resnest_factory().unwrap(),
             8,

@@ -216,6 +216,8 @@ mod tests {
         );
     }
 
+    /// Re-anchoring an anchored sample replaces its anchor, and a time before
+    /// the first anchor extrapolates backwards at the clock's rate.
     #[test]
     fn test_anchor_before_the_first_extrapolates_backwards() {
         let mut clock = StreamClock::uniform(16_000);
@@ -238,6 +240,9 @@ mod tests {
         assert!(close(late.time_at(0), 5.0));
     }
 
+    /// An anchor backwards in sample, or at a non-finite time, is refused as
+    /// `InvalidResource` and leaves no trace; a time going backwards is
+    /// accepted and the samples stay ordered.
     #[test]
     fn test_anchors_stay_monotone() {
         let mut clock = StreamClock::uniform(16_000);

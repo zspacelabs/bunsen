@@ -445,6 +445,8 @@ mod tests {
         },
     };
 
+    /// `NemoMelFrontEndConfig` and `NemoMelFrontEnd` agree on their meta, and
+    /// `frame_len` counts the whole hops in a length.
     #[test]
     #[serial]
     fn test_meta() {
@@ -457,6 +459,9 @@ mod tests {
         assert_eq!(module.frame_len(1000), 12);
     }
 
+    /// `parakeet_tdt` is the default config, with per-feature normalization;
+    /// `nemotron_diarization` normalizes frame-locally, with bf16 tables and
+    /// 128 mels.
     #[test]
     fn test_presets() {
         let config = NemoMelFrontEndConfig::parakeet_tdt();
@@ -536,6 +541,8 @@ mod tests {
         assert_eq!(lengths, [samples.len() / 160]);
     }
 
+    /// The front end gives `[batch, n_mels, samples / hop + 1]` features, and
+    /// each clip's valid length in whole hops.
     #[test]
     #[serial]
     fn test_shapes() {

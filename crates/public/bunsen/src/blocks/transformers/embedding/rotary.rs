@@ -754,6 +754,7 @@ mod tests {
         );
     }
 
+    /// `clip_range` keeps exactly the tables' rows of the range.
     #[test]
     #[serial]
     fn test_clip_range() {
@@ -808,6 +809,9 @@ mod tests {
         assert_ne!(tables(10.5), tables(10.0));
     }
 
+    /// The config's meta (base 10000 by default) is the embedding's, and
+    /// `apply` rotates each head's halves by the tables: `[x1 cos + x2 sin, -x1
+    /// sin + x2 cos]`, keeping the input's shape.
     #[test]
     #[serial]
     fn test_rotary_embedding() {

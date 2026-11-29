@@ -71,12 +71,14 @@ fn check_toy(
     );
 }
 
+/// The basic-block toy is timm's.
 #[test]
 #[serial]
 fn test_basic_toy_is_timms() {
     check_toy("toy_basic", toy_policy(false, [8, 16, 32, 64]));
 }
 
+/// The bottleneck toy is timm's.
 #[test]
 #[serial]
 fn test_bottleneck_toy_is_timms() {

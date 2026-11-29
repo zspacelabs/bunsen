@@ -249,6 +249,7 @@ mod tests {
         Tensor::from_data(TensorData::new(values.to_vec(), [2, 2]), device)
     }
 
+    /// Equal slices pass, and so do slices within the tolerance.
     #[test]
     fn test_assert_close_to_vec() {
         let actual = vec![1.0, 2.0, 3.0];
@@ -260,6 +261,7 @@ mod tests {
         assert_close_to_vec(&actual, &expected, 0.2);
     }
 
+    /// A value outside the tolerance panics.
     #[test]
     #[should_panic]
     fn test_assert_close_to_vec_bad_values() {
@@ -268,6 +270,7 @@ mod tests {
         assert_close_to_vec(&actual, &expected, 0.01);
     }
 
+    /// Slices of different lengths panic.
     #[test]
     #[should_panic]
     fn test_assert_close_to_vec_different_lengths() {
@@ -276,23 +279,27 @@ mod tests {
         assert_close_to_vec(&actual, &expected, 0.01);
     }
 
+    /// A NaN in the actual values, against a number, panics.
     #[test]
     #[should_panic(expected = "Expected (+/- 0.1)")]
     fn test_assert_close_to_vec_nan_actual() {
         assert_close_to_vec(&[1.0, f32::NAN], &[1.0, 1.0], 0.1);
     }
 
+    /// A NaN in the expected values, against a number, panics.
     #[test]
     #[should_panic(expected = "Expected (+/- 0.1)")]
     fn test_assert_close_to_vec_nan_expected() {
         assert_close_to_vec(&[1.0, 1.0], &[1.0, f64::NAN], 0.1);
     }
 
+    /// A NaN matches a NaN.
     #[test]
     fn test_assert_close_to_vec_nan_matches_nan() {
         assert_close_to_vec(&[1.0, f32::NAN], &[1.0, f32::NAN], 0.1);
     }
 
+    /// An infinity matches the infinity of the same sign.
     #[test]
     fn test_assert_close_to_vec_infinity_matches_same_infinity() {
         assert_close_to_vec(
@@ -302,12 +309,15 @@ mod tests {
         );
     }
 
+    /// An infinity against the opposite infinity panics.
     #[test]
     #[should_panic(expected = "Expected (+/- 0.1)")]
     fn test_assert_close_to_vec_infinity_sign_mismatch() {
         assert_close_to_vec(&[f64::INFINITY], &[f64::NEG_INFINITY], 0.1);
     }
 
+    /// A tensor on the performance device matches its own values, read
+    /// row-major.
     #[test]
     #[serial]
     fn test_assert_tensor_close_to_vec() {
@@ -316,6 +326,7 @@ mod tests {
         assert_tensor_close_to_vec(&t, &[1.0, 2.0, 3.0, 4.0], Tolerance::default());
     }
 
+    /// A tensor panics against a slice with a value outside the tolerance.
     #[test]
     #[serial]
     #[should_panic]
@@ -325,6 +336,7 @@ mod tests {
         assert_tensor_close_to_vec(&t, &[1.0, 2.0, 3.0, 9.0], Tolerance::default());
     }
 
+    /// Two equal tensors on the performance device pass.
     #[test]
     #[serial]
     fn test_assert_tensors_close() {
@@ -334,6 +346,7 @@ mod tests {
         assert_tensors_close(&a, &b, Tolerance::default());
     }
 
+    /// Two tensors differing outside the tolerance panic.
     #[test]
     #[serial]
     #[should_panic]
@@ -344,6 +357,7 @@ mod tests {
         assert_tensors_close(&a, &b, Tolerance::default());
     }
 
+    /// A NaN in the expected slice, against a number, panics as not approx eq.
     #[test]
     #[serial]
     #[should_panic(expected = "Tensors are not approx eq")]
@@ -353,6 +367,7 @@ mod tests {
         assert_tensor_close_to_vec(&t, &[1.0, 2.0, 3.0, f64::NAN], Tolerance::default());
     }
 
+    /// A NaN in one tensor, against a number, panics as not approx eq.
     #[test]
     #[serial]
     #[should_panic(expected = "Tensors are not approx eq")]
@@ -363,13 +378,18 @@ mod tests {
         assert_tensors_close(&a, &b, Tolerance::default());
     }
 
-    /// The readback is row-major and converts; the cosine is 1 for a
-    /// vector and its multiple, -1 against its negation, 0 at a right angle.
+    /// The readback is row-major and converts.
     #[test]
-    fn test_tensor_to_vec_as_and_cosine() {
+    fn test_tensor_to_vec_as() {
         let device = cpu_device();
         let t = Tensor::<2>::from_data([[1.0, 2.0], [3.0, 4.0]], &device);
         assert_eq!(tensor_to_vec_as::<f64, 2>(&t), [1.0, 2.0, 3.0, 4.0]);
+    }
+
+    /// The cosine is 1 for a vector and its multiple, -1 against its
+    /// negation, 0 at a right angle.
+    #[test]
+    fn test_cosine_similarity() {
         let a = [1.0f32, 2.0, 3.0];
         assert_scalar_close(cosine_similarity(&a, &[2.0, 4.0, 6.0]), 1.0, 1e-12);
         assert_scalar_close(cosine_similarity(&a, &[-1.0, -2.0, -3.0]), -1.0, 1e-12);
@@ -397,6 +417,7 @@ mod tests {
         assert_rate_close(0.225, 0.25, 10_000, 6.0);
     }
 
+    /// A rate outside the band panics, naming the rate and the expected rate.
     #[test]
     #[should_panic(expected = "rate 0.28, expected 0.25")]
     fn test_assert_rate_close_outside() {
@@ -411,6 +432,7 @@ mod tests {
         assert_rate_close(0.25, 0.25, 100, 6.0);
     }
 
+    /// An expected rate of 1 panics: the rate must be strictly between 0 and 1.
     #[test]
     #[should_panic(expected = "strictly between 0 and 1")]
     fn test_assert_rate_close_certain_rate() {
@@ -426,18 +448,22 @@ mod tests {
         assert_scalar_close(f64::INFINITY, f64::INFINITY, 0.0);
     }
 
+    /// A value outside the tolerance panics, naming both values, the tolerance,
+    /// and the difference.
     #[test]
     #[should_panic(expected = "1 is not within 0.1 of 1.5: they differ by 0.5")]
     fn test_assert_scalar_close_far() {
         assert_scalar_close(1.0, 1.5, 0.1);
     }
 
+    /// A NaN against a number panics.
     #[test]
     #[should_panic(expected = "is not within")]
     fn test_assert_scalar_close_nan_one_side() {
         assert_scalar_close(f64::NAN, 1.0, 1.0);
     }
 
+    /// An infinity against the opposite infinity panics.
     #[test]
     #[should_panic(expected = "is not within")]
     fn test_assert_scalar_close_infinity_sign() {

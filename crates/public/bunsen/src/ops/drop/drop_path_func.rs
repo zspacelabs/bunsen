@@ -118,6 +118,8 @@ mod tests {
         seeded_tensor,
     };
 
+    /// `drop_path` outside training at a zero drop probability keeps the
+    /// input's shape.
     #[test]
     fn test_drop_path_wrapper() {
         let device = cpu_device();
@@ -135,14 +137,16 @@ mod tests {
         assert_eq!(res.dims(), x.dims());
     }
 
+    /// The `[3, 2, 4]` input the `_drop_path_sample` tests drop rows of.
+    fn sample_input(device: &Device) -> Tensor<3> {
+        seeded_tensor::<3>(102, [3, 2, 4], Distribution::Uniform(0.0, 1.0), device)
+    }
+
+    /// Outside training, `_drop_path_sample` returns the input untouched.
     #[test]
-    fn test_drop_path_sample() {
+    fn test_drop_path_sample_is_identity_outside_training() {
         let device = cpu_device();
-
-        let n = 3;
-        let shape = [n, 2, 4];
-
-        let x = seeded_tensor::<3>(102, shape, Distribution::Uniform(0.0, 1.0), &device);
+        let x = sample_input(&device);
 
         // No-op case: not training and drop_prob = 0.0
         let training = false;
@@ -160,6 +164,14 @@ mod tests {
             },
         );
         res.to_data().assert_eq(&x.to_data(), true);
+    }
+
+    /// In training at a zero drop probability, `_drop_path_sample` returns
+    /// the input untouched.
+    #[test]
+    fn test_drop_path_sample_is_identity_at_zero_drop_prob() {
+        let device = cpu_device();
+        let x = sample_input(&device);
 
         // No-op case: training, but drop_prob = 0.0
         let training = true;
@@ -177,6 +189,14 @@ mod tests {
             },
         );
         res.to_data().assert_eq(&x.to_data(), true);
+    }
+
+    /// In training, `_drop_path_sample` draws one `[batch, 1, 1]` keep mask
+    /// at `1 - drop_prob` and multiplies each row by it, unscaled.
+    #[test]
+    fn test_drop_path_sample_masks_rows() {
+        let device = cpu_device();
+        let x = sample_input(&device);
 
         // Training, but no scaling
         let training = true;
@@ -197,6 +217,14 @@ mod tests {
             &(x.clone() * Tensor::<3>::from_data([[[1.0]], [[0.0]], [[1.0]]], &device)).to_data(),
             true,
         );
+    }
+
+    /// With `scale_by_keep`, `_drop_path_sample` divides the kept rows by the
+    /// keep probability.
+    #[test]
+    fn test_drop_path_sample_scales_by_keep() {
+        let device = cpu_device();
+        let x = sample_input(&device);
 
         // Training, with scaling
         let training = true;

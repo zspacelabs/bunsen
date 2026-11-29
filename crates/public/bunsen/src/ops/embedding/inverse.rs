@@ -55,6 +55,8 @@ mod tests {
         seeded_tensor,
     };
 
+    /// `unembed` takes an `Embedding` or its weight alike, and through a
+    /// one-hot table the logits' argmax recovers the input tokens.
     #[test]
     #[serial]
     fn test_embedding_inverse_to_logits() {

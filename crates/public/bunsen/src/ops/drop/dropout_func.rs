@@ -57,6 +57,7 @@ mod tests {
         },
     };
 
+    /// `dropout` at probability 0 returns the input.
     #[test]
     #[serial]
     fn test_dropout_prob_0_returns_input() {
@@ -68,6 +69,7 @@ mod tests {
         output.to_data().assert_eq(&input.to_data(), true);
     }
 
+    /// `dropout` at probability 1 returns zeros.
     #[test]
     #[serial]
     fn test_dropout_prob_1_returns_zeros() {
@@ -81,6 +83,8 @@ mod tests {
             .assert_eq(&input.zeros_like().to_data(), true);
     }
 
+    /// `dropout` zeroes elements at rate `prob` and scales the rest by
+    /// `1 / (1 - prob)`.
     #[test]
     #[serial]
     fn test_dropout_rate() {
@@ -110,6 +114,7 @@ mod tests {
         assert_rate_close(drop_rate as f64, prob, num_elem, 6.0);
     }
 
+    /// `dropout` panics on a probability outside `[0, 1]`.
     #[test]
     #[serial]
     #[should_panic(expected = "Dropout probability should be between 0 and 1,")]

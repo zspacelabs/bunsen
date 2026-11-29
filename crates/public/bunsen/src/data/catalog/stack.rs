@@ -1798,6 +1798,7 @@ mod tests {
     use super::*;
     use crate::{
         data::catalog::{
+            document::ResourceSource,
             error::CatalogProblem,
             lookup::LeafMatch,
             testing::fixtures,
@@ -1845,6 +1846,7 @@ mod tests {
         }
     }
 
+    /// The supplemented example stack loads its five layers in order.
     #[test]
     fn test_fixtures_load() {
         let stack = fixtures::supplemented_example_stack().unwrap();
@@ -1855,6 +1857,8 @@ mod tests {
         );
     }
 
+    /// A facet's groups are the namespaces that carry it, not the builds in
+    /// them; every build is in some family.
     #[test]
     fn test_facet_groups_are_the_groups_not_their_members() {
         let stack = fixtures::example_stack().unwrap();
@@ -1870,8 +1874,10 @@ mod tests {
         assert_eq!(in_families.len(), stack.of_kind(EntryKind::Build).len());
     }
 
+    /// An entry's occurrences fall through the layers that touch it, the
+    /// first its declaration and the rest updates, each in its history.
     #[test]
-    fn test_occurrences_fall_through_and_children_union() {
+    fn test_occurrences_fall_through() {
         let stack = fixtures::supplemented_example_stack().unwrap();
         let qwen = n("qwen");
         let found: Vec<(usize, bool)> = stack
@@ -1892,6 +1898,13 @@ mod tests {
                 (4, MergeMode::Update)
             ]
         );
+    }
+
+    /// An entry's children are the union of those declared in every layer.
+    #[test]
+    fn test_children_union() {
+        let stack = fixtures::supplemented_example_stack().unwrap();
+        let qwen = n("qwen");
         // Children declared in three layers, collected by one walk.
         let kids = names(stack.children(&n("qwen/qwen3")));
         assert!(kids.contains(&"qwen/qwen3/qwen3-0.6b".to_string()));
@@ -1899,6 +1912,9 @@ mod tests {
         assert_eq!(names(stack.children(&qwen)), ["qwen/qwen3"]);
     }
 
+    /// A contract's builds come through their template classes, a group's
+    /// members through placement and joins, and a release group placed in a
+    /// family puts its members there too.
     #[test]
     fn test_members_come_through_groups_and_template_classes() {
         let stack = fixtures::example_stack().unwrap();
@@ -1917,6 +1933,8 @@ mod tests {
         );
     }
 
+    /// A release group's builds order by release time, the latest last; asking
+    /// a namespace for its releases is a `Policy` refusal.
     #[test]
     fn test_releases_order_by_time() {
         let stack = fixtures::example_stack().unwrap();
@@ -1945,6 +1963,8 @@ mod tests {
             .assert_err(&stack.releases(&n("openai/whisper")));
     }
 
+    /// Declaring an entry again, or a child name already taken in its scope by
+    /// another layer, breaks the `Conflict` rule.
     #[test]
     fn test_redeclaring_is_a_conflict() {
         let errors = refused("qwen: { $kind: namespace, $description: \"Again.\" }\n");
@@ -1966,6 +1986,8 @@ qwen:
         assert!(errors.has(CatalogRule::Conflict), "{errors}");
     }
 
+    /// An update must extend an entry an earlier catalog or this one declares,
+    /// keep its kind and facet, and carry only its `$kind`.
     #[test]
     fn test_extensions_must_match_their_declarations() {
         let undeclared = refused("mistral: { $kind: namespace, $merge: update }\n");
@@ -1990,6 +2012,8 @@ qwen:
         assert!(carries.mentions("carries only its `$kind`"), "{carries}");
     }
 
+    /// A facet group may not nest in another of the same facet, and a build
+    /// must be in exactly one group of each facet.
     #[test]
     fn test_facet_rules() {
         let nested = refused(
@@ -2029,6 +2053,9 @@ loose:
         assert!(none.mentions("in no `publisher` group"), "{none}");
     }
 
+    /// A later catalog may reuse a leaf above, below, or beside an existing
+    /// one, so long as no earlier reference changes; a lookup then needs a
+    /// spelling only one entry matches.
     #[test]
     fn test_names_repeat_in_other_scopes() {
         // A name is unique in its scope only: a later catalog may reuse a
@@ -2082,6 +2109,8 @@ qwen:
         );
     }
 
+    /// A later catalog replaces a namespace, taking its description, and
+    /// updates a resource, adding its sources.
     #[test]
     fn test_a_later_catalog_updates_and_replaces() {
         // One catalog states a name once; a later one updates or replaces it.
@@ -2123,6 +2152,7 @@ local:
         assert_eq!(notes.sources.len(), 2);
     }
 
+    /// A refused import adds nothing, not even its entries that were fine.
     #[test]
     fn test_a_refused_import_leaves_the_state_as_it_was() {
         let mut stack = fixtures::example_stack().unwrap();
@@ -2142,6 +2172,9 @@ qwen: { $kind: namespace, $description: "A conflict." }
         assert!(stack.declaration(&n("fine")).is_none());
     }
 
+    /// A replacing entry takes the original's place for every reference, below
+    /// it too, keeps its declaration's layer, and leaves its children
+    /// untouched.
     #[test]
     fn test_replace_substitutes_for_every_reference() {
         let mut stack = fixtures::supplemented_example_stack().unwrap();
@@ -2170,6 +2203,8 @@ qwen: { $kind: namespace, $merge: replace, $facet: publisher, $description: "Qwe
         assert_eq!(stack.children(&n("qwen")).len(), 1);
     }
 
+    /// A replacement that takes builds out of their facet group, changes the
+    /// kind, or replaces nothing is refused.
     #[test]
     fn test_a_replacement_that_breaks_builds_is_refused() {
         // Dropping the facet takes every Qwen build out of its publisher.
@@ -2185,8 +2220,10 @@ qwen: { $kind: namespace, $merge: replace, $facet: publisher, $description: "Qwe
         );
     }
 
+    /// A resource update matching every field but its sources puts its new
+    /// sources first.
     #[test]
-    fn test_update_is_defined_per_kind() {
+    fn test_a_resource_update_puts_its_sources_first() {
         // A resource update matches every field but its sources, and puts
         // its new sources first.
         let mut stack = fixtures::example_stack().unwrap();
@@ -2217,11 +2254,14 @@ openai:
         assert_eq!(sources.len(), 2);
         assert_eq!(
             sources[0],
-            crate::data::catalog::document::ResourceSource::Url(
-                "https://mirror.example/multilingual.tiktoken".into()
-            )
+            ResourceSource::Url("https://mirror.example/multilingual.tiktoken".into())
         );
+    }
 
+    /// A resource update that changes a field other than its sources is
+    /// refused.
+    #[test]
+    fn test_a_resource_update_matches_every_field_but_sources() {
         let changed = refused(
             r#"
 openai:
@@ -2242,9 +2282,12 @@ openai:
             changed.mentions("matches every field but `$sources`"),
             "{changed}"
         );
+    }
 
-        // Contracts are the base catalog's alone: a later one can't write
-        // `$contracts`, so a contract never meets an update.
+    /// Contracts are the base catalog's alone: a later catalog cannot write
+    /// `$contracts`, so a contract never meets an update.
+    #[test]
+    fn test_a_contract_meets_no_update() {
         let contract = refused(
             "$contracts:\n  qwen3-lm: { $kind: contract, $merge: update, $description: \"C.\" }\n",
         );
@@ -2252,6 +2295,12 @@ openai:
             contract.mentions("only the base catalog declares `$contracts`"),
             "{contract}"
         );
+    }
+
+    /// An extending build occurrence carries only its `$kind`: a build is
+    /// not updated.
+    #[test]
+    fn test_an_extending_build_carries_only_its_kind() {
         let build = refused(
             "qwen:\n  $kind: namespace\n  $merge: update\n  qwen3:\n    $kind: namespace\n    $merge: update\n    qwen3-0.6b: { $kind: build, $merge: update, $description: \"B.\" }\n",
         );
@@ -2259,9 +2308,13 @@ openai:
             build.mentions("an extending build occurrence carries only its `$kind`"),
             "{build}"
         );
+    }
 
-        // A bare build occurrence is a scope: through it, an update reaches
-        // a resource the build declares.
+    /// A bare build occurrence is a scope: through it, an update reaches a
+    /// resource the build declares, and leaves the build unchanged.
+    #[test]
+    fn test_an_update_reaches_through_a_bare_build() {
+        let mut stack = fixtures::example_stack().unwrap();
         stack
             .push_yaml(
                 "local",
@@ -2297,7 +2350,7 @@ openai:
         assert!(
             matches!(
                 &sources[0],
-                crate::data::catalog::document::ResourceSource::LocalDir { name, .. } if name == "shipped"
+                ResourceSource::LocalDir { name, .. } if name == "shipped"
             ),
             "{sources:?}"
         );
@@ -2377,8 +2430,10 @@ data:
         }
     }
 
-    #[test]
-    fn test_sharded_resources_and_place_sources() {
+    /// The example stack with a `local` namespace over it: a sharded
+    /// resource, its index pinned at an exact URL with a base URL beside it,
+    /// one shard with a source of its own; and a resource at a nested path.
+    fn files_stack() -> BunsenCatalogStack {
         let mut stack = fixtures::example_stack().unwrap();
         stack
             .push_yaml(
@@ -2410,6 +2465,14 @@ local:
 "#,
             )
             .unwrap();
+        stack
+    }
+
+    /// A shard has its own sources first, then the resource's places; the
+    /// index's exact `$url` is the index's alone.
+    #[test]
+    fn test_a_shard_takes_its_own_sources_then_the_places() {
+        let stack = files_stack();
         let sharded = stack.resource(&n("local/sharded")).unwrap();
         // A shard has its own sources first, then the resource's places: the
         // index's exact `$url` is the index's alone.
@@ -2426,7 +2489,12 @@ local:
         );
         assert_eq!(sharded.shard_sources(&sharded.shards[0]).count(), 1);
         assert_eq!(sharded.size, Some(27000));
+    }
 
+    /// A shard needs a source, a pin, and a size; a resource's path stays
+    /// relative.
+    #[test]
+    fn test_bad_shards_are_refused() {
         // A shard needs a source, a pin and a size; a path stays relative.
         let only_urls = refused(
             r#"
@@ -2460,7 +2528,12 @@ bad-shards:
             rooted.mentions("`/etc/passwd` is not a file path"),
             "{rooted}"
         );
+    }
 
+    /// An update of a sharded resource adds sources, and nothing else.
+    #[test]
+    fn test_a_sharded_update_adds_only_sources() {
+        let stack = files_stack();
         // An update adds sources, and nothing else.
         let reshard = stack
             .clone()
@@ -2487,8 +2560,9 @@ local:
         );
     }
 
+    /// A lookup matches names ignoring case, in every segment.
     #[test]
-    fn test_names_are_cased_consistently_and_looked_up_ignoring_case() {
+    fn test_names_are_looked_up_ignoring_case() {
         let stack = fixtures::example_stack().unwrap();
         let v3 = n("openai/whisper/large/large-v3");
         assert_eq!(stack.find_build("Large-V3").unwrap(), v3);
@@ -2496,6 +2570,12 @@ local:
             stack.find_build("OpenAI/Whisper/Large/Large-V3").unwrap(),
             v3
         );
+    }
+
+    /// A catalog may not write a name in another case than the stack, or
+    /// than itself, writes it; a distinct name that only looks alike passes.
+    #[test]
+    fn test_names_are_cased_consistently() {
         // A catalog may not write a name in another case than the stack, or
         // than itself, writes it.
         let across = refused(
@@ -2522,6 +2602,9 @@ Local:
         assert!(!within.mentions("LOCAL-2"), "{within}");
     }
 
+    /// A build's own resource is its own, the family's is found by
+    /// climbing, and the class' resolves at the class; the release group is
+    /// found the same way.
     #[test]
     fn test_references_resolve_from_where_they_are_written() {
         let stack = fixtures::example_stack().unwrap();
@@ -2543,6 +2626,11 @@ Local:
             n("openai/whisper/multilingual")
         );
         assert_eq!(v1.release.unwrap().group, n("openai/whisper/large/release"));
+    }
+
+    /// A reference with a leading `/` resolves from the root only.
+    #[test]
+    fn test_a_rooted_reference_resolves_from_the_root_only() {
         // A leading `/` resolves from the root only.
         let errors = refused(
             r#"
@@ -2568,8 +2656,12 @@ openai:
             errors.mentions("no release group `/release` is visible"),
             "{errors}"
         );
-        // The nearest name is taken whatever its kind; a wrong kind is an
-        // error, not a reason to keep climbing.
+    }
+
+    /// The nearest name is taken whatever its kind; a wrong kind is an
+    /// error, not a reason to keep climbing.
+    #[test]
+    fn test_the_nearest_name_is_taken_whatever_its_kind() {
         let errors = refused(
             r#"
 openai:
@@ -2597,8 +2689,9 @@ openai:
         );
     }
 
-    #[test]
-    fn test_aliases_name_entries_anywhere_and_merge() {
+    /// The example stack with two aliases over it: `large`, at the root, to
+    /// `large-v3`, and `openai/whisper/turbo`, to `large-v3-turbo`.
+    fn aliased_stack() -> BunsenCatalogStack {
         let mut stack = fixtures::example_stack().unwrap();
         stack
             .push_yaml(
@@ -2618,6 +2711,15 @@ openai:
 "#,
             )
             .unwrap();
+        stack
+    }
+
+    /// A lookup for the target's kind resolves through an alias, by any
+    /// spelling that finds it, and a lookup for aliases finds the alias; a
+    /// lookup for another kind does not see it.
+    #[test]
+    fn test_aliases_name_entries_anywhere() {
+        let stack = aliased_stack();
         let v3 = n("openai/whisper/large/large-v3");
         let turbo = n("openai/whisper/large/large-v3-turbo");
         // A lookup for the target's kind resolves through the alias, by any
@@ -2638,6 +2740,13 @@ openai:
             .message_eq("nothing matches `large` (lookup)")
             .has_cause::<CatalogProblem>()
             .assert_err(&stack.find("large", &[EntryKind::TemplateClass], LeafMatch::Exact));
+    }
+
+    /// A later catalog retargets an alias by updating it, recorded in its
+    /// history.
+    #[test]
+    fn test_a_later_catalog_retargets_an_alias() {
+        let mut stack = aliased_stack();
         // A later catalog retargets an alias by updating or replacing it.
         stack
             .push_yaml(
@@ -2659,8 +2768,12 @@ large:
             2,
             "declared, then updated"
         );
-        // An alias is checked like any reference, names no alias, and sits
-        // where a namespace could hold it.
+    }
+
+    /// An alias is checked like any reference, names no alias, and sits
+    /// where a namespace could hold it.
+    #[test]
+    fn test_aliases_are_checked() {
         let wrong = refused(
             "big: { $kind: alias, $ref: { $path: openai/whisper/large/large-v3, $kind: template_class } }\n",
         );
@@ -2702,7 +2815,11 @@ openai:
             in_build.mentions("a build can't hold an alias"),
             "{in_build}"
         );
-        // It survives the round trip through the keyed form.
+    }
+
+    /// An alias survives the round trip through the keyed form.
+    #[test]
+    fn test_an_alias_round_trips() {
         let doc =
             BunsenCatalog::from_yaml("big: { $kind: alias, $ref: { $path: a/b, $kind: build } }\n")
                 .unwrap();
@@ -2710,6 +2827,9 @@ openai:
         assert_eq!(again, doc);
     }
 
+    /// A later entry nearer to an earlier reference than what it resolves to
+    /// would capture it, and is refused; a namesake of a contract changes
+    /// nothing, as contracts are named in `$contracts`.
     #[test]
     fn test_a_later_catalog_cannot_change_an_earlier_reference() {
         // A name nearer to an earlier catalog's reference than what it
@@ -2748,6 +2868,8 @@ qwen:
         assert_eq!(b.contract, Some(n("$contracts/qwen3-lm")));
     }
 
+    /// A build using a template class from another branch does not join the
+    /// class' scope, but takes its contract.
     #[test]
     fn test_template_classes_nest_without_conferring_membership() {
         let stack = fixtures::example_stack().unwrap();
@@ -2782,6 +2904,8 @@ elsewhere:
         assert_eq!(b.contract, Some(n("$contracts/qwen3-lm")));
     }
 
+    /// A join may not make a group a member of itself, join a release group
+    /// without a release time, or join a tag.
     #[test]
     fn test_join_rules() {
         let cycle = refused(
@@ -2805,6 +2929,7 @@ b: { $kind: namespace, $description: "B.", $join: [a] }
         );
     }
 
+    /// Two releases whose times overlap in one release group are refused.
     #[test]
     fn test_release_overlap_is_refused() {
         let errors = refused(
@@ -2835,6 +2960,8 @@ openai:
         );
     }
 
+    /// A build needs the prelude's root template class; a template class'
+    /// `$base` must be visible, and may not loop.
     #[test]
     fn test_template_class_rules() {
         let mut empty = BunsenCatalogStack::new();
@@ -2861,6 +2988,10 @@ t2: { $kind: template_class, $base: t1, $description: "T2." }
         assert!(looped.mentions("loops"), "{looped}");
     }
 
+    /// Each bad declaration is reported: no description, listed bool members, a
+    /// one-member categorical axis, a bad file path, format, or digest, no
+    /// source, a tag shadowing the implied `contract`, and a negative bool tag
+    /// or axis name; a name that only starts with `no` passes.
     #[test]
     fn test_declaration_checks() {
         let errors = refused(

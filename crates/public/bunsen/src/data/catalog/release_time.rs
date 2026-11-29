@@ -255,6 +255,8 @@ mod tests {
         ReleaseTime::parse(s).unwrap()
     }
 
+    /// Each precision, year through second, parses from its canonical spelling
+    /// and prints back as it.
     #[test]
     fn test_each_precision_parses_and_round_trips() {
         for (s, p) in [
@@ -270,6 +272,8 @@ mod tests {
         }
     }
 
+    /// A release time spans one unit of its precision, across month, year, and
+    /// leap-day ends.
     #[test]
     fn test_spans_cover_one_unit() {
         let july = t("2025-07");
@@ -283,15 +287,25 @@ mod tests {
         assert_eq!(day.end(), time::macros::datetime!(2024-03-01 0:00 UTC));
     }
 
+    /// A time precedes another when its whole span ends no later than the
+    /// other's starts, whatever their precisions.
     #[test]
-    fn test_precedes_and_overlaps() {
+    fn test_precedes() {
         assert!(t("2022-09").precedes(&t("2022-12")));
         assert!(t("2025-06").precedes(&t("2025-07-01")));
+    }
+
+    /// Two times overlap when their spans share an instant: a year and a
+    /// month in it, a month and a minute in it; adjacent days do not.
+    #[test]
+    fn test_overlaps() {
         assert!(t("2025").overlaps(&t("2025-07")));
         assert!(t("2025-07").overlaps(&t("2025-07-15T09:30Z")));
         assert!(!t("2025-07-14").overlaps(&t("2025-07-15")));
     }
 
+    /// A spelling other than the canonical one, or an impossible date, breaks
+    /// the `Release` rule.
     #[test]
     fn test_non_canonical_spellings_are_refused() {
         for bad in [

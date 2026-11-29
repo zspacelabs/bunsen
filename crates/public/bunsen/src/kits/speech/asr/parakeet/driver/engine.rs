@@ -433,24 +433,51 @@ mod tests {
         assert!(empty.finish().unwrap().is_none());
     }
 
-    /// A window cut at its full length commits up to the widest pause
-    /// between words in its last third, or else up to its last word, and the
-    /// rest is the tail; any other window, or one word, is one segment.
-    #[test]
-    #[serial]
-    fn test_lay_out() {
-        let (device, _memory) = guarded_performance_device();
-        let engine = ParakeetEngine::new(Arc::new(toy_construct(&device)))
+    /// The toy engine on a 2 s window: 200 encoder frames, cut on a grid of
+    /// 8.
+    fn lay_out_engine(device: &Device) -> ParakeetEngine {
+        let engine = ParakeetEngine::new(Arc::new(toy_construct(device)))
             .and_then(|e| e.with_window_seconds(2.0))
             .unwrap();
         assert_eq!(engine.window_frames(), 200);
         assert_eq!(engine.grid_frames(), 8);
-        let full = engine.window_frames();
-        let hypothesis = |tokens: Vec<usize>, frames: Vec<usize>| TdtHypothesis {
+        engine
+    }
+
+    /// A hypothesis of `tokens` emitted at `frames`, each lasting one frame.
+    fn hypothesis(
+        tokens: Vec<usize>,
+        frames: Vec<usize>,
+    ) -> TdtHypothesis {
+        TdtHypothesis {
             durations: vec![1; tokens.len()],
             tokens,
             frames,
-        };
+        }
+    }
+
+    /// "the moon. why we gos", every word early in the window.
+    fn early_words() -> TdtHypothesis {
+        hypothesis(vec![1, 2, 3, 4, 5, 6, 8], vec![0, 2, 3, 3, 5, 7, 8])
+    }
+
+    /// A decode's segments, as `(start, end, tokens)`.
+    fn spans(d: &WindowDecode<()>) -> Vec<(usize, usize, Vec<i64>)> {
+        d.segments
+            .iter()
+            .map(|s| (s.start, s.end, s.tokens.clone()))
+            .collect::<Vec<_>>()
+    }
+
+    /// A window cut at its full length commits each word before the widest
+    /// pause between words in its last third, and the rest, from the cut, is
+    /// the tail.
+    #[test]
+    #[serial]
+    fn test_lay_out_cuts_at_the_widest_late_pause() {
+        let (device, _memory) = guarded_performance_device();
+        let engine = lay_out_engine(&device);
+        let full = engine.window_frames();
 
         // "the moon why we go", in encoder frames of 8: the last third opens
         // at frame 133 / 8. "why" follows the widest pause there, frames 7 to
@@ -483,27 +510,41 @@ mod tests {
             })
         );
         assert_eq!(decode.advance, 96);
+    }
+
+    /// A window cut at its full length with no pause in its last third
+    /// commits up to its last word, and that word is the tail.
+    #[test]
+    #[serial]
+    fn test_lay_out_cuts_before_the_last_word() {
+        let (device, _memory) = guarded_performance_device();
+        let engine = lay_out_engine(&device);
+        let full = engine.window_frames();
 
         // "the moon. why we gos", all early: before the last word, "we",
         // where "why" ends at frame 6.
-        let words = hypothesis(vec![1, 2, 3, 4, 5, 6, 8], vec![0, 2, 3, 3, 5, 7, 8]);
-        let decode = engine.lay_out(&words, full);
-        let spans = |d: &WindowDecode<()>| {
-            d.segments
-                .iter()
-                .map(|s| (s.start, s.end, s.tokens.clone()))
-                .collect::<Vec<_>>()
-        };
+        let decode = engine.lay_out(&early_words(), full);
         assert_eq!(
             spans(&decode),
             [(0, 8, vec![1]), (16, 32, vec![2, 3, 4]), (40, 48, vec![5]),]
         );
         assert_eq!(decode.tail.as_ref().unwrap().tokens, [6, 8]);
         assert_eq!(decode.advance, 48);
+    }
+
+    /// A window short of its full length is not cut: every word commits,
+    /// the last ending a frame past its last token, and a word whose last
+    /// token outlasts the next word's emission ends there.
+    #[test]
+    #[serial]
+    fn test_lay_out_uncut_commits_every_word() {
+        let (device, _memory) = guarded_performance_device();
+        let engine = lay_out_engine(&device);
+        let full = engine.window_frames();
 
         // Uncut, every word commits; the last ends a frame past its last
         // token.
-        let short = engine.lay_out(&words, full - 1);
+        let short = engine.lay_out(&early_words(), full - 1);
         assert_eq!(short.segments.len(), 4);
         assert_eq!(short.segments[3].tokens, [6, 8]);
         assert_eq!((short.segments[3].start, short.segments[3].end), (56, 72));
@@ -515,6 +556,16 @@ mod tests {
         overlap.durations = vec![4, 1];
         let decode = engine.lay_out(&overlap, full - 1);
         assert_eq!(spans(&decode)[0], (16, 24, vec![1]));
+    }
+
+    /// A full window of one word is one segment, with no tail, and a window
+    /// without tokens is skipped.
+    #[test]
+    #[serial]
+    fn test_lay_out_one_word_or_none() {
+        let (device, _memory) = guarded_performance_device();
+        let engine = lay_out_engine(&device);
+        let full = engine.window_frames();
 
         let one_word = engine.lay_out(&hypothesis(vec![2, 3], vec![4, 5]), full);
         assert_eq!(spans(&one_word), [(32, 48, vec![2, 3])]);
@@ -522,6 +573,15 @@ mod tests {
 
         let silent = engine.lay_out(&hypothesis(vec![], vec![]), full - 1);
         assert!(silent.skip && silent.segments.is_empty());
+    }
+
+    /// `text` spells token ids through the vocabulary, and refuses a
+    /// negative id as `InvalidResource`.
+    #[test]
+    #[serial]
+    fn test_text() {
+        let (device, _memory) = guarded_performance_device();
+        let engine = lay_out_engine(&device);
 
         assert_eq!(engine.text(&[5, 6]).unwrap().as_deref(), Some("why we"));
         ErrorMatcher::invalid_resource().assert_err(&engine.text(&[-1]));

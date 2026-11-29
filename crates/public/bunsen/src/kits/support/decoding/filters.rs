@@ -261,6 +261,10 @@ mod tests {
         out.chunks(4).map(<[f32]>::to_vec).collect()
     }
 
+    /// The repetition penalty divides a positive logit and multiplies a
+    /// negative one, once per id present past the prompt and in the window,
+    /// never for an exempt id, and leaves `-inf` and rows with nothing
+    /// generated as they are.
     #[test]
     fn test_repetition_penalty() {
         let rows = [[2.0, -2.0, 1.0, f32::NEG_INFINITY], [2.0, -2.0, 1.0, 0.5]];

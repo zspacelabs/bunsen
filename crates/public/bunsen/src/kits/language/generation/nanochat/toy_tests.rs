@@ -112,6 +112,8 @@ fn check(toy: &Toy) {
     check_decoder_toy(toy, toy.io("logits"), toy.io("logits_cached"), PREFILL);
 }
 
+/// The 2025 toy, unsmeared, is upstream's: its hidden states and its logits,
+/// whole and through a KV cache.
 #[test]
 #[serial]
 fn test_toy_2025() {

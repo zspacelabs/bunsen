@@ -310,6 +310,8 @@ impl From<LookupError> for BunsenError {
 mod tests {
     use super::*;
 
+    /// The table forms print `no <what> "<name>"`, `duplicate <what> "<name>"`,
+    /// and `<what> <index> is out of range; there are <count>`.
     #[test]
     fn test_table_display() {
         assert_eq!(
@@ -326,6 +328,8 @@ mod tests {
         );
     }
 
+    /// A long candidate list prints its first entries and counts the rest as
+    /// `and N more`.
     #[test]
     fn test_many_candidates_are_counted() {
         let names: Vec<String> = (0..20).map(|i| alloc::format!("c{i}")).collect();
@@ -335,6 +339,8 @@ mod tests {
         assert!(text.ends_with("c15, and 4 more"), "{text}");
     }
 
+    /// A path lookup prints as `<path>: <problem>` and keeps the attached
+    /// source.
     #[test]
     fn test_path_display_and_source() {
         let io = std::io::Error::new(std::io::ErrorKind::NotFound, "gone");

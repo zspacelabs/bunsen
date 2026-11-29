@@ -49,40 +49,34 @@ mod tests {
     use super::*;
     use crate::{
         data::{
-            builds::BuildFactory,
+            builds::{
+                BuildFactory,
+                CONFIG,
+                GEOMETRY,
+            },
             pretrained::Prefabs,
         },
         errors::{
             LookupError,
             testing::ErrorMatcher,
         },
-        kits::images::classification::resnet::{
-            ResNetContractConfig,
-            pretrained::RESNET_KIT,
-        },
-    };
-
-    /// Every row binds its head's `ImageNet` labels. A torchvision row states
-    /// the geometry of a prefab and is one pinned `.pth` under torchvision's
-    /// base, the digest's first eight hex digits the tag in its name. A timm
-    /// row is a timm hub repo of a prefab's architecture, pinned: its
-    /// safetensors and its `config.json`, which give the geometry.
-    #[test]
-    fn test_every_row_binds_labels_and_a_pinned_checkpoint() {
-        use crate::{
-            data::builds::{
-                CONFIG,
-                GEOMETRY,
+        kits::images::{
+            classification::resnet::{
+                ResNetContractConfig,
+                pretrained::RESNET_KIT,
             },
-            kits::images::support::card::{
+            support::card::{
                 LABEL_NAMES,
                 LABELS,
             },
-        };
+        },
+    };
+
+    /// Every row binds its head's `ImageNet` labels and pins its checkpoint.
+    #[test]
+    fn test_every_row_binds_labels_and_a_pinned_checkpoint() {
         let factory = super::super::default_resnet_factory().unwrap();
-        let rows = factory.list();
-        let mut counts = (0, 0);
-        for (_, row) in &rows {
+        for (_, row) in &factory.list() {
             let name = &row.name;
             let map = &row.resource_set();
             map.validate().unwrap();
@@ -102,55 +96,101 @@ mod tests {
             let checkpoint = map.get(CHECKPOINT).unwrap();
             assert!(checkpoint.sha256.is_some(), "{name}: every row is pinned");
             match name.segments()[0].as_str() {
-                "torchvision" => {
-                    counts.0 += 1;
-                    let geometry = &row
-                        .args
-                        .get(GEOMETRY)
-                        .expect("every torchvision row states its geometry")
-                        .value;
-                    assert!(
-                        ResNetContractConfig::PREFABS
-                            .iter()
-                            .any(|(_, prefab)| serde_json::to_value(prefab()).unwrap() == *geometry),
-                        "{name}: a geometry no prefab of ResNetContractConfig has",
-                    );
-                    assert_eq!(map.keys(), [CHECKPOINT, LABEL_NAMES, LABELS], "{name}");
-                    assert_eq!(checkpoint.format.as_deref(), Some(PYTORCH_FP32));
-                    let tag = checkpoint
-                        .file
-                        .rsplit_once('-')
-                        .map(|(_, tail)| tail.split('.').next().unwrap_or(""))
-                        .unwrap_or("");
-                    assert_eq!(tag.len(), 8, "{}", checkpoint.file);
-                    assert!(
-                        checkpoint.sha256.as_deref().unwrap().starts_with(tag),
-                        "{}",
-                        checkpoint.file
-                    );
-                }
-                "timm" => {
-                    counts.1 += 1;
-                    assert!(row.args.get(GEOMETRY).is_none(), "{name}");
-                    let repo = name.segments()[1].as_str();
-                    let architecture = repo.split_once('.').map(|(a, _)| a).unwrap_or(repo);
-                    assert!(
-                        ResNetContractConfig::prefab(architecture).is_some(),
-                        "{name}: {architecture} is no prefab"
-                    );
-                    assert_eq!(
-                        map.keys(),
-                        [CHECKPOINT, CONFIG, LABEL_NAMES, LABELS],
-                        "{name}"
-                    );
-                    assert_eq!(checkpoint.file, "model.safetensors");
-                    assert_eq!(checkpoint.format.as_deref(), Some("safetensors"));
-                    assert_eq!(map.get(CONFIG).unwrap().file, "config.json");
-                }
+                "torchvision" | "timm" => {}
                 other => panic!("{name}: a row in {other}"),
             }
         }
-        assert_eq!(counts, (5, 140));
+    }
+
+    /// A torchvision row states the geometry of a prefab and is one pinned
+    /// `.pth` under torchvision's base, the digest's first eight hex digits
+    /// the tag in its name.
+    #[test]
+    fn test_a_torchvision_row_is_a_tagged_prefab_pth() {
+        let factory = super::super::default_resnet_factory().unwrap();
+        for (_, row) in &factory.list() {
+            let name = &row.name;
+            if name.segments()[0] != "torchvision" {
+                continue;
+            }
+            let map = &row.resource_set();
+            let checkpoint = map.get(CHECKPOINT).unwrap();
+            let geometry = &row
+                .args
+                .get(GEOMETRY)
+                .expect("every torchvision row states its geometry")
+                .value;
+            assert!(
+                ResNetContractConfig::PREFABS
+                    .iter()
+                    .any(|(_, prefab)| serde_json::to_value(prefab()).unwrap() == *geometry),
+                "{name}: a geometry no prefab of ResNetContractConfig has",
+            );
+            assert_eq!(map.keys(), [CHECKPOINT, LABEL_NAMES, LABELS], "{name}");
+            assert_eq!(checkpoint.format.as_deref(), Some(PYTORCH_FP32));
+            let tag = checkpoint
+                .file
+                .rsplit_once('-')
+                .map(|(_, tail)| tail.split('.').next().unwrap_or(""))
+                .unwrap_or("");
+            assert_eq!(tag.len(), 8, "{}", checkpoint.file);
+            assert!(
+                checkpoint.sha256.as_deref().unwrap().starts_with(tag),
+                "{}",
+                checkpoint.file
+            );
+        }
+    }
+
+    /// A timm row is a timm hub repo of a prefab's architecture: its
+    /// safetensors and its `config.json`, which give the geometry.
+    #[test]
+    fn test_a_timm_row_is_a_hub_repo_of_a_prefab() {
+        let factory = super::super::default_resnet_factory().unwrap();
+        for (_, row) in &factory.list() {
+            let name = &row.name;
+            if name.segments()[0] != "timm" {
+                continue;
+            }
+            let map = &row.resource_set();
+            let checkpoint = map.get(CHECKPOINT).unwrap();
+            assert!(row.args.get(GEOMETRY).is_none(), "{name}");
+            let repo = name.segments()[1].as_str();
+            let architecture = repo.split_once('.').map(|(a, _)| a).unwrap_or(repo);
+            assert!(
+                ResNetContractConfig::prefab(architecture).is_some(),
+                "{name}: {architecture} is no prefab"
+            );
+            assert_eq!(
+                map.keys(),
+                [CHECKPOINT, CONFIG, LABEL_NAMES, LABELS],
+                "{name}"
+            );
+            assert_eq!(checkpoint.file, "model.safetensors");
+            assert_eq!(checkpoint.format.as_deref(), Some("safetensors"));
+            assert_eq!(map.get(CONFIG).unwrap().file, "config.json");
+        }
+    }
+
+    /// The kit has 5 torchvision rows, 140 timm rows and 76 prefabs.
+    #[test]
+    fn test_the_row_counts() {
+        let factory = super::super::default_resnet_factory().unwrap();
+        let rows = factory.list();
+        let in_namespace = |namespace: &str| {
+            rows.iter()
+                .filter(|(_, row)| row.name.segments()[0] == namespace)
+                .count()
+        };
+        // The `resnet-classifier` builds of the built-in catalog,
+        // `bunsen-catalog/catalog/resnet.yml` (from
+        // `validation/catalog_builder/probe_contracts/resnet.yml`; its timm
+        // rows by `cargo catalog timm-rows --kit resnet`).
+        assert_eq!(
+            (in_namespace("torchvision"), in_namespace("timm")),
+            (5, 140)
+        );
+        // The hand-written `PREFABS` table of `prefabs.rs`.
         assert_eq!(ResNetContractConfig::PREFABS.len(), 76);
     }
 
@@ -161,6 +201,7 @@ mod tests {
     fn test_the_factory_lists_its_refs() {
         let factory = super::super::default_resnet_factory().unwrap();
         let ids = factory.ids();
+        // Every row of `test_the_row_counts`: 5 + 140.
         assert_eq!(ids.len(), 145);
         assert_eq!(ids[0], "catalog:torchvision/resnet18");
         assert_eq!(ids[5], "catalog:timm/resnet18.a1_in1k");

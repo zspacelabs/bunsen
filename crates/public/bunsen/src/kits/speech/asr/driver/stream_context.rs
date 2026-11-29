@@ -1687,6 +1687,8 @@ mod tests {
         );
     }
 
+    /// `with_speakers` refuses a speaker model at another sample rate than the
+    /// engine's as `Illegal`, naming `sample_rate`.
     #[test]
     fn test_speakers_must_share_the_rate() {
         #[derive(Debug)]
@@ -1770,6 +1772,10 @@ mod tests {
             .assert_err(&driver.advance_ready(&mut contexts));
     }
 
+    /// The driver refuses settings it cannot run: a policy that never decodes,
+    /// a zero interval, an interval without endpoint gating, the unimplemented
+    /// agreement rule, endpoints without a VAD, a clock or a VAD filter at
+    /// another rate or chunk; and a context takes no writes after its end.
     #[test]
     fn test_refuses_bad_settings() {
         let engine = ToyEngine::new(None);

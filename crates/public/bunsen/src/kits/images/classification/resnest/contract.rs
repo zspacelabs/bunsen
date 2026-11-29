@@ -157,6 +157,8 @@ mod tests {
         assert!(structure.stages[0].units[0].aa.is_none());
     }
 
+    /// `ResNeSt` needs a `bottleneck_policy`, and takes no anti-aliasing or
+    /// attention of its own: either is `Illegal`.
     #[test]
     fn test_illegal_policies() {
         let illegal = |config: ResNeStContractConfig, message: &str| {

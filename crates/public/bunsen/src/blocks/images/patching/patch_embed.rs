@@ -348,6 +348,8 @@ mod tests {
         BunsenNormalizationConfig::Layer(BunsenLayerNormConfig::new(0))
     }
 
+    /// The config and the module answer the meta alike: a 224-pixel image in
+    /// 16-pixel patches is a 14x14 grid of 196 patches.
     #[test]
     #[serial]
     fn test_patch_embed_meta() {
@@ -377,6 +379,9 @@ mod tests {
         });
     }
 
+    /// A resolution that is not a multiple of the patch size, a zero patch
+    /// size, or (under `allow_remainder`) an image smaller than one patch is
+    /// `Illegal`, and the message says which.
     #[test]
     fn test_patch_embed_invalid_resolution() {
         let device = cpu_device();
@@ -425,6 +430,8 @@ mod tests {
         assert!(embed.enable_patch_norm());
     }
 
+    /// A normed embedding maps a `[1, 3, 224, 224]` image to `[1, 196, 768]`
+    /// tokens.
     #[test]
     #[serial]
     fn test_patch_embed_forward() {
@@ -462,6 +469,8 @@ mod tests {
         assert!(without.projection.bias.is_none());
     }
 
+    /// An embedding with no norm maps a `[1, 3, 224, 224]` image to `[1, 196,
+    /// 768]` tokens.
     #[test]
     #[serial]
     fn test_patch_embed_without_norm() {

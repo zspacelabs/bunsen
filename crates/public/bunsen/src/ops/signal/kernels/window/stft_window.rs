@@ -107,6 +107,9 @@ mod tests {
 
     type F = f32;
 
+    /// The periodic Hamming window runs from `0.08` to a peak of 1 at the
+    /// midpoint, is symmetric about it, and matches the standard table value at
+    /// size 8.
     #[test]
     fn test_hamming_coefficients() {
         let periodic = true;
@@ -130,6 +133,8 @@ mod tests {
         assert_scalar_close(hamming8[1], 0.21473088, 1e-7);
     }
 
+    /// `to_tensor_window` matches `to_vec_window` for the ones, Hann and
+    /// Hamming windows, periodic and symmetric.
     #[test]
     fn test_coefficients_tensor_matches_host() {
         let device = cpu_device();

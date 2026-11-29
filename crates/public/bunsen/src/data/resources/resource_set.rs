@@ -308,9 +308,9 @@ mod tests {
     };
 
     /// `with_local_files` serves the named resources in place, keeping
-    /// their digests and namespaces, and checks each file name.
+    /// their digests and namespaces, and leaves the others untouched.
     #[test]
-    fn test_with_local_files_replaces_sources_and_checks_names() {
+    fn test_with_local_files_replaces_sources() {
         let map = checkpoint().fuse(vocabulary(), Fuse::Strict).unwrap();
         let bundled = map
             .clone()
@@ -334,7 +334,13 @@ mod tests {
             map.get("vocabulary").unwrap().sources,
             "an unnamed resource is untouched"
         );
+    }
 
+    /// `with_local_files` refuses a file whose name is not the resource's,
+    /// naming both, and a key the set does not hold.
+    #[test]
+    fn test_with_local_files_checks_names() {
+        let map = checkpoint().fuse(vocabulary(), Fuse::Strict).unwrap();
         ErrorMatcher::illegal()
             .message_contains("tiny.en.pt")
             .message_contains("other.pt")
@@ -401,10 +407,9 @@ mod tests {
         })
     }
 
-    /// A bundle answers by key, validates, and survives a round trip
-    /// through JSON.
+    /// A bundle answers by key, and validates.
     #[test]
-    fn test_accessors_and_round_trip() {
+    fn test_accessors() {
         let map = checkpoint();
         assert_eq!(map.name, "a/tiny.en.pt");
         assert_eq!(map.license.as_deref(), Some("MIT"));
@@ -414,7 +419,12 @@ mod tests {
         assert_eq!(map.get("checkpoint").unwrap().name, "a");
         assert!(map.get("vocabulary").is_none());
         map.validate().unwrap();
+    }
 
+    /// A bundle survives a round trip through JSON.
+    #[test]
+    fn test_round_trip() {
+        let map = checkpoint();
         let json = serde_json::to_string(&map).unwrap();
         assert_eq!(serde_json::from_str::<ResourceSet>(&json).unwrap(), map);
     }
@@ -439,24 +449,37 @@ mod tests {
             .assert_err(&ResourceSet::new("none").try_get_checkpoint("checkpoint"));
     }
 
-    /// A bundle's size is known when every resource's is; its dtypes are
-    /// the distinct ones its resources declare.
-    #[test]
-    fn test_size_and_dtypes() {
-        let map = checkpoint().fuse(vocabulary(), Fuse::Strict).unwrap();
-        assert_eq!(map.size(), None);
-        assert!(map.dtypes().is_empty());
-
-        let mut sized = map.clone();
+    /// The checkpoint and vocabulary, each sized (10 and 11 bytes) and
+    /// declared `bfloat16`.
+    fn sized() -> ResourceSet {
+        let mut sized = checkpoint().fuse(vocabulary(), Fuse::Strict).unwrap();
         for (i, r) in sized.resources.values_mut().enumerate() {
             r.size = Some(10 + i as u64);
             r.dtype = Some("bfloat16".to_string());
         }
-        assert_eq!(sized.size(), Some(21));
+        sized
+    }
+
+    /// A bundle's size is known when every resource's is: the sum, and 0
+    /// for an empty bundle.
+    #[test]
+    fn test_size() {
+        let map = checkpoint().fuse(vocabulary(), Fuse::Strict).unwrap();
+        assert_eq!(map.size(), None);
+        assert_eq!(sized().size(), Some(21));
+        assert_eq!(ResourceSet::new("empty").size(), Some(0));
+    }
+
+    /// A bundle's dtypes are the distinct ones its resources declare.
+    #[test]
+    fn test_dtypes() {
+        let map = checkpoint().fuse(vocabulary(), Fuse::Strict).unwrap();
+        assert!(map.dtypes().is_empty());
+
+        let mut sized = sized();
         assert_eq!(sized.dtypes(), ["bfloat16"]);
         sized.resources.get_mut("vocabulary").unwrap().dtype = Some("float32".to_string());
         assert_eq!(sized.dtypes(), ["bfloat16", "float32"]);
-        assert_eq!(ResourceSet::new("empty").size(), Some(0));
     }
 
     /// A strict fuse takes the union and keeps the left resource set's name;
@@ -512,9 +535,11 @@ mod tests {
         overlaid.validate().unwrap();
     }
 
+    /// A given set holds the one resource; a lookup of another key is a
+    /// `Lookup` naming the set and the keys there are.
     #[test]
-    fn test_given_insert_and_lookup() {
-        let mut map = ResourceSet::given("flags", "checkpoint", "/models/my.pt");
+    fn test_given_lookup() {
+        let map = ResourceSet::given("flags", "checkpoint", "/models/my.pt");
         assert_eq!(map.keys(), ["checkpoint"]);
         assert_eq!(map.try_get("checkpoint").unwrap().file, "my.pt");
         ErrorMatcher::lookup()
@@ -525,11 +550,22 @@ mod tests {
                 c.candidates == ["checkpoint"]
             }))
             .assert_err(&map.try_get("vocabulary"));
+    }
 
+    /// `insert` replaces the resource under the same key, returning the old
+    /// one.
+    #[test]
+    fn test_insert_replaces() {
+        let mut map = ResourceSet::given("flags", "checkpoint", "/models/my.pt");
         let replaced = map.insert(Resource::given("checkpoint", "/models/other.pt"));
         assert_eq!(replaced.map(|r| r.file), Some("my.pt".to_string()));
         assert_eq!(map.get("checkpoint").unwrap().file, "other.pt");
+    }
 
+    /// An empty set is empty, validates, and a lookup in it names no
+    /// candidates.
+    #[test]
+    fn test_empty_set() {
         let empty = ResourceSet::new("empty");
         assert!(empty.is_empty());
         ErrorMatcher::lookup()

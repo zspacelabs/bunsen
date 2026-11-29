@@ -804,6 +804,9 @@ mod tests {
         stack.push_yaml("bad", yaml).unwrap_err()
     }
 
+    /// A build of the hybrid class resolves its template chain, facets,
+    /// contract, and tags, each tag traced to its source, and its presets
+    /// select the class' `no-thinking` patch.
     #[test]
     fn test_a_hybrid_build() {
         let stack = fixtures::example_stack().unwrap();
@@ -845,6 +848,8 @@ mod tests {
         );
     }
 
+    /// A build fixing its class' bool axis is tagged `never`, prunes the
+    /// dropped member's preset and refuses it, and keeps its free presets.
     #[test]
     fn test_a_build_narrows_its_class_to_a_fixed_mode() {
         let stack = fixtures::example_stack().unwrap();
@@ -866,6 +871,9 @@ mod tests {
         assert!(base.presets.get("greedy").is_some());
     }
 
+    /// A child class extends the template chain and fixes the axis: the build
+    /// is tagged `always`, joins the child's group, and applies the fixed
+    /// member by default.
     #[test]
     fn test_a_child_class_fixes_the_mode() {
         let stack = fixtures::example_stack().unwrap();
@@ -887,6 +895,9 @@ mod tests {
         assert_eq!(applied.applied, ["thinking"]);
     }
 
+    /// A build narrowing a categorical axis is tagged with the members left,
+    /// and refuses the others; one keeping both lists both, and nothing negates
+    /// a categorical member.
     #[test]
     fn test_a_categorical_axis_narrowed() {
         let stack = fixtures::example_stack().unwrap();
@@ -913,6 +924,8 @@ mod tests {
         assert_eq!(v3.presets.negate("transcribe"), None);
     }
 
+    /// A build's resources resolve through the namespace, with the entry that
+    /// set each, inherited or its own.
     #[test]
     fn test_dependencies_resolve_through_the_namespace() {
         let stack = fixtures::example_stack().unwrap();
@@ -927,6 +940,8 @@ mod tests {
         );
     }
 
+    /// Each bad tag is reported: a value of the wrong type, a tag implied by an
+    /// axis use or facet membership, an unknown tag, and one scoped elsewhere.
     #[test]
     fn test_tag_rules() {
         let errors = refused(
@@ -959,6 +974,8 @@ qwen:
         }
     }
 
+    /// A build missing a tag its group requires is refused, naming the tag and
+    /// the group.
     #[test]
     fn test_group_requirements() {
         let errors = refused(
@@ -978,6 +995,9 @@ qwen:
         );
     }
 
+    /// A build binding a slot its contract lacks, an unknown resource, or not
+    /// binding a required slot is refused; a later catalog may bind resources
+    /// an earlier one declares.
     #[test]
     fn test_dependency_rules() {
         let errors = refused(
@@ -1032,6 +1052,8 @@ qwen:
         );
     }
 
+    /// A build offering more members of an axis than its class is refused: uses
+    /// may only narrow.
     #[test]
     fn test_widening_a_class_is_refused() {
         let errors = refused(
@@ -1055,6 +1077,9 @@ qwen:
         assert!(errors.mentions("may only narrow"), "{errors}");
     }
 
+    /// A build's own `$contract` overrides its class', and its slots are
+    /// checked against the new contract; a build naming no contract, or an
+    /// unknown one, is refused.
     #[test]
     fn test_a_build_names_one_contract() {
         // A build's own `$contract` overrides its class's; the slots it
@@ -1152,8 +1177,16 @@ lab:
         Ok(stack)
     }
 
+    /// The error from building `build` in the `variants` catalog.
+    fn refused_variant(build: &str) -> BunsenError {
+        build_in(&variants(), build).unwrap_err()
+    }
+
+    /// A build naming a variant contract binds the parent's shared slots
+    /// and the variant's own: a stated build its argument, a probed build
+    /// its `config`; the parent lists the build among its contract's.
     #[test]
-    fn test_variants_args_and_types() {
+    fn test_a_variant_build_resolves() {
         let base = variants();
         // A stated build binds the shared slots and the variant's argument.
         let stack = build_in(
@@ -1178,9 +1211,14 @@ lab:
             )
             .is_ok()
         );
-        let refused = |build: &str| build_in(&base, build).unwrap_err();
+    }
+
+    /// An abstract contract cannot be named by a build, which is told its
+    /// variants.
+    #[test]
+    fn test_an_abstract_contract_cannot_be_named() {
         // The abstract parent can't be named.
-        let abstract_ = refused(
+        let abstract_ = refused_variant(
             "z: { $kind: build, $description: \"Z.\", $contract: asr, $resources: { checkpoint: w, vocabulary: t } }",
         );
         assert!(
@@ -1190,16 +1228,20 @@ lab:
             ),
             "{abstract_}"
         );
-        // An argument is checked against its type; one the variant lacks is
-        // refused, and so is one it requires and the build leaves out.
-        let typed = refused(
+    }
+
+    /// An argument is checked against its type; one the variant lacks is
+    /// refused, and so is one it requires and the build leaves out.
+    #[test]
+    fn test_arguments_are_checked() {
+        let typed = refused_variant(
             "z: { $kind: build, $description: \"Z.\", $contract: asr/stated, $resources: { checkpoint: w, vocabulary: t }, $args: { geometry: { width: 3 } } }",
         );
         assert!(
             typed.mentions("the argument `geometry`: it has no `layers`"),
             "{typed}"
         );
-        let unknown = refused(
+        let unknown = refused_variant(
             "z: { $kind: build, $description: \"Z.\", $contract: asr/probed, $resources: { checkpoint: w, vocabulary: t, config: c }, $args: { geometry: { layers: 1 } } }",
         );
         assert!(
@@ -1207,7 +1249,7 @@ lab:
                 .mentions("the argument slot `geometry` is not one of its contract `asr/probed`'s"),
             "{unknown}"
         );
-        let absent = refused(
+        let absent = refused_variant(
             "z: { $kind: build, $description: \"Z.\", $contract: asr/stated, $resources: { checkpoint: w, vocabulary: t } }",
         );
         assert!(
@@ -1216,8 +1258,13 @@ lab:
             ),
             "{absent}"
         );
+    }
+
+    /// A resource bound to a slot must have one of the slot's formats.
+    #[test]
+    fn test_a_slot_takes_one_of_its_formats() {
         // A slot's format is the resource's.
-        let format = refused(
+        let format = refused_variant(
             "z: { $kind: build, $description: \"Z.\", $contract: asr/probed, $resources: { checkpoint: c, vocabulary: t, config: c } }",
         );
         assert!(
@@ -1226,6 +1273,10 @@ lab:
         );
     }
 
+    /// Contract declarations are checked: a variant restating a slot, an
+    /// abstract contract with no variant, an unknown argument type, and a
+    /// self-naming type are refused; only the base catalog declares
+    /// `$contracts`, and it must.
     #[test]
     fn test_contract_declarations_are_checked() {
         let base = |contracts: &str| {
@@ -1282,6 +1333,7 @@ lab:
         );
     }
 
+    /// A build joining two release groups is refused.
     #[test]
     fn test_two_release_groups_are_refused() {
         let errors = refused(

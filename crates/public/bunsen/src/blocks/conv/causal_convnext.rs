@@ -434,6 +434,8 @@ mod tests {
         }
     }
 
+    /// A one-tap kernel is `Illegal`: a causal ConvNeXt block needs a kernel of
+    /// at least two taps.
     #[test]
     #[serial]
     fn test_refuses_one_tap() {

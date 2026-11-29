@@ -422,6 +422,8 @@ mod tests {
     use super::*;
     use crate::errors::testing::ErrorMatcher;
 
+    /// A segment is a plain YAML key starting with a letter or `_`: no YAML
+    /// keyword, digit start, slash, space, colon, or non-ASCII.
     #[test]
     fn test_segments_are_plain_yaml_keys() {
         for ok in ["qwen3", "qwen3-0.6b", "tiny.en", "_x", "qwen3.5", "a-b_c.d"] {
@@ -434,6 +436,8 @@ mod tests {
         }
     }
 
+    /// A name parses into its segments, prints as written, equals its written
+    /// form and no other, and has the scope above its leaf; a root has none.
     #[test]
     fn test_parse_and_display_round_trip() {
         let name = CatalogName::parse("qwen/qwen3/qwen3-4b").unwrap();
@@ -469,6 +473,8 @@ mod tests {
             .assert_err(&CatalogName::parse("other/01-ai"));
     }
 
+    /// An empty name or segment, or a segment that is not plain, breaks the
+    /// `Name` rule.
     #[test]
     fn test_parse_rejects_bad_names() {
         for bad in ["", "/a", "a/", "a//b", "a/yes", "a/0b"] {
@@ -477,19 +483,31 @@ mod tests {
         }
     }
 
+    /// A name is within itself and the scopes above it, and not within
+    /// another tree.
     #[test]
-    fn test_within_and_common_scope() {
+    fn test_within() {
         let a = CatalogName::parse("qwen/qwen3/a").unwrap();
-        let b = CatalogName::parse("qwen/qwen3/b").unwrap();
         let c = CatalogName::parse("openai/whisper").unwrap();
         let qwen3 = CatalogName::parse("qwen/qwen3").unwrap();
         assert!(a.is_within(&qwen3));
         assert!(qwen3.is_within(&qwen3));
         assert!(!c.is_within(&qwen3));
+    }
+
+    /// Two names' common scope is the deepest one both are within; names in
+    /// different trees have none.
+    #[test]
+    fn test_common_scope() {
+        let a = CatalogName::parse("qwen/qwen3/a").unwrap();
+        let b = CatalogName::parse("qwen/qwen3/b").unwrap();
+        let c = CatalogName::parse("openai/whisper").unwrap();
+        let qwen3 = CatalogName::parse("qwen/qwen3").unwrap();
         assert_eq!(a.common_scope(&b), Some(qwen3));
         assert_eq!(a.common_scope(&c), None);
     }
 
+    /// A name serializes as its string, and a bad one is refused on read.
     #[test]
     fn test_serde_as_a_string() {
         let name: CatalogName = serde_json::from_str("\"qwen/qwen3\"").unwrap();
@@ -497,6 +515,9 @@ mod tests {
         assert!(serde_json::from_str::<CatalogName>("\"qwen/yes\"").is_err());
     }
 
+    /// A relative reference's candidates climb from the entry's name to the
+    /// root; an absolute one names only the root's; an empty segment or a bare
+    /// `/` is refused.
     #[test]
     fn test_references_climb_to_the_root() {
         let from = CatalogName::parse("openai/whisper/large/large-v1").unwrap();

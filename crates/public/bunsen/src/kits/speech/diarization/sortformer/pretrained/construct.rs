@@ -226,6 +226,9 @@ mod tests {
         support::testing::testdata,
     };
 
+    /// The construct hook picks the reader from the resource set's format:
+    /// safetensors for the published Nemotron row, `Nemo` for a `.nemo`
+    /// archive; another format, or none, is `Unsupported`.
     #[test]
     fn test_the_hook_follows_the_kind() {
         let hook = SortformerConstructConfig::for_resource_set(
@@ -315,38 +318,40 @@ mod tests {
         );
     }
 
-    /// Each family's latencies are its model card's: the latency in frames
-    /// each name says, a budget the model's speakers fit, and the same wall
-    /// time in every family that has it; the turn presets are `NeMo`'s
-    /// tuned parameters; the catalog's rows inherit their family's.
-    #[test]
-    fn test_family_presets() {
+    /// The builtin catalog's presets of the Sortformer `family`'s template
+    /// class.
+    fn family_presets(family: &str) -> crate::data::catalog::presets::ResolvedPresetSet {
+        crate::data::catalog::BuiltinCatalog::get()
+            .unwrap()
+            .template_presets(&format!("nvidia/sortformer/{family}"))
+            .unwrap()
+    }
+
+    /// The `SortformerPolicy` that `presets` of the `family` select.
+    fn resolve(
+        family: &str,
+        presets: &[&str],
+    ) -> SortformerPolicy {
         use crate::{
             data::catalog::presets::PresetSelection,
-            kits::{
-                speech::diarization::{
-                    TurnFilterConfig,
-                    sortformer::SortformerStreamingConfig,
-                },
-                support::model_config::resolve_presets,
-            },
+            kits::support::model_config::resolve_presets,
         };
+        resolve_presets(
+            &SortformerPolicy::default(),
+            &family_presets(family),
+            &PresetSelection::of(presets.iter().copied()),
+        )
+        .unwrap()
+        .config
+    }
 
-        let family_presets = |family: &str| {
-            crate::data::catalog::BuiltinCatalog::get()
-                .unwrap()
-                .template_presets(&format!("nvidia/sortformer/{family}"))
-                .unwrap()
-        };
-        let resolve = |family: &str, presets: &[&str]| {
-            resolve_presets(
-                &SortformerPolicy::default(),
-                &family_presets(family),
-                &PresetSelection::of(presets.iter().copied()),
-            )
-            .unwrap()
-            .config
-        };
+    /// Each family's latencies are its model card's: the latency in frames
+    /// each name says, a budget the model's speakers fit, and the same wall
+    /// time in every family that has it; `low` is Nemotron's default.
+    #[test]
+    fn test_family_latency_presets() {
+        use crate::kits::speech::diarization::sortformer::SortformerStreamingConfig;
+
         let streaming = |family: &str, latency: &str| -> SortformerStreamingConfig {
             resolve(family, &[latency]).streaming.unwrap()
         };
@@ -382,6 +387,13 @@ mod tests {
         let v2 = streaming("sortformer-v2", "low");
         assert_eq!((v2.left_context, v2.speaker_budget(4)), (1, 44));
         assert_eq!(resolve("nemotron", &[]).streaming.unwrap(), low);
+    }
+
+    /// The turn presets are `NeMo`'s tuned parameters, and with none
+    /// selected turns are unfiltered.
+    #[test]
+    fn test_family_turn_presets() {
+        use crate::kits::speech::diarization::TurnFilterConfig;
 
         assert_eq!(resolve("nemotron", &[]).turns, TurnFilterConfig::none());
         assert_eq!(
@@ -398,7 +410,12 @@ mod tests {
             resolve("nemotron", &["callhome"]).turns.min_duration_on,
             0.511
         );
+    }
 
+    /// Every catalog row of the Sortformer contract carries its family's
+    /// presets.
+    #[test]
+    fn test_catalog_rows_inherit_their_familys_presets() {
         let provider = crate::data::catalog::BuiltinCatalog::expect_provider(
             super::super::SORTFORMER_CATALOG_CONTRACT,
         );

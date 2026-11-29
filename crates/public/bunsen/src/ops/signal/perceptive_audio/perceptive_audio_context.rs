@@ -393,16 +393,30 @@ mod tests {
             .collect()
     }
 
+    /// A stream context reports the batch size it was made for.
     #[test]
     #[serial]
-    fn test_context_meta_and_lifecycle() {
+    fn test_context_meta() {
+        let (device, _memory) = guarded_performance_device();
+        let opts = PerceptiveAudioConverterConfig::default();
+        let conv: PerceptiveAudioConverter = opts.try_init(&device).ok_or_panic();
+
+        let ctx = conv.new_stream_context(2);
+
+        assert_eq!(ctx.batch_size(), 2);
+    }
+
+    /// A stream context starts in `Start` with no carry, runs with a carry
+    /// after a transform, and `reset` returns it to the start.
+    #[test]
+    #[serial]
+    fn test_context_lifecycle() {
         let (device, _memory) = guarded_performance_device();
         let opts = PerceptiveAudioConverterConfig::default();
         let conv: PerceptiveAudioConverter = opts.try_init(&device).ok_or_panic();
 
         let mut ctx = conv.new_stream_context(2);
 
-        assert_eq!(ctx.batch_size(), 2);
         assert_eq!(ctx.phase(), StreamPhase::Start);
         assert!(ctx.carry().is_none());
 
@@ -541,6 +555,8 @@ mod tests {
         }
     }
 
+    /// Each batch row's mels are the row's mels alone: rows do not mix in a
+    /// batched transform.
     #[test]
     #[serial]
     fn test_batch_rows_are_independent() {
@@ -579,6 +595,9 @@ mod tests {
         }
     }
 
+    /// `transform_stream` refuses, as `Illegal`, a chunk that is not a hop
+    /// multiple, a batch other than the context's, and a first chunk too short
+    /// to reflect-pad.
     #[test]
     #[serial]
     fn test_transform_rejects_bad_input() {
@@ -610,6 +629,9 @@ mod tests {
             .assert_err(&conv.transform_stream(bad, &mut ctx));
     }
 
+    /// `finish_stream` flushes nothing without end padding or before any
+    /// transform; zero end padding yields the same 2-frame tail as reflect, and
+    /// a stream finishes once.
     #[test]
     #[serial]
     fn test_finish_respects_end_padding() {

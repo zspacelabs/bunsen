@@ -268,6 +268,8 @@ mod tests {
         assert_eq!([window(1).window, window(1).shift], [[2, 2], [1, 1]]);
     }
 
+    /// A refusal names the broken rule: one head count and one window size per
+    /// stage, no zero window, and an image size a multiple of `patch_size`.
     #[test]
     fn test_illegal_policies() {
         let illegal = |config: SwinV1ContractConfig, message: &str| {

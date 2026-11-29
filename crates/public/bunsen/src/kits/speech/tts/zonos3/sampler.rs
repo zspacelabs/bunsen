@@ -213,6 +213,8 @@ mod tests {
         Tensor::from_data(TensorData::new(flat, [rows.len(), 6]), &cpu_device())
     }
 
+    /// The default `Zonos3SamplerConfig` is the release's, and a temperature
+    /// below the floor is raised to `ZONOS3_MIN_TEMPERATURE`.
     #[test]
     #[serial]
     fn test_defaults_are_the_release() {
@@ -255,6 +257,8 @@ mod tests {
             );
     }
 
+    /// The pad code is never sampled however high its logit, while the end of
+    /// audio stays sampleable.
     #[test]
     #[serial]
     fn test_pad_never_eoa_always() {
@@ -270,6 +274,8 @@ mod tests {
         assert!(saw_eoa, "the end of audio is sampleable");
     }
 
+    /// The repetition penalty applies only to the first `repetition_codebooks`
+    /// codebooks and only to codes inside the `repetition_window`.
     #[test]
     #[serial]
     fn test_repetition_penalty_covers_the_first_codebooks() {

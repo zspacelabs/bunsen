@@ -609,11 +609,10 @@ fn test_mixer_attention_forward() {
 
 /// A pre-activation bottleneck: the unit's input normed and activated once,
 /// each later conv after its own norm, a shortcut conv with no norm, no
-/// activation after the add. A `None` shortcut drops the residual of a unit
-/// that changes shape; a unit with no residual takes no shortcut.
+/// activation after the add.
 #[test]
 #[serial]
-fn test_preact_and_unshortcut_units() {
+fn test_preact_units() {
     let stages = vec![ConvStageContractConfig::new(
         2,
         ConvUnitKind::PreBottleneck,
@@ -653,7 +652,12 @@ fn test_preact_and_unshortcut_units() {
     let model: ConvNetModel = structure.init(&device);
     let images = Tensor::<4>::zeros([1, 3, 16, 16], &device);
     assert_eq!(model.forward(images).dims(), [1, 5]);
+}
 
+/// A `None` shortcut drops the residual of a unit that changes shape; a unit
+/// with no residual takes no shortcut.
+#[test]
+fn test_unshortcut_units() {
     let mut policy = resnet_like(&[1, 1], 8, ConvUnitKind::Bottleneck);
     policy.layers.shortcut = ConvShortcutKind::None;
     let structure = policy.to_structure();

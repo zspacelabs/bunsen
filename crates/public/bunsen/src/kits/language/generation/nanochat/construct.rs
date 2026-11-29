@@ -71,6 +71,8 @@ mod tests {
         support::testing::cpu_device,
     };
 
+    /// A construct keeps its context size and its files by key, an unbound key
+    /// `None`; the default policy samples with nanochat's sampling.
     #[test]
     #[serial]
     fn test_files_by_key() {

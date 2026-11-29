@@ -206,6 +206,9 @@ impl<'a> MutableStackEnvironment<'a> {
 mod tests {
     use super::*;
 
+    /// A stack environment, local or static, looks up its bound keys and misses
+    /// the others; `export_key_values` returns values in the order of the keys
+    /// asked for.
     #[test]
     fn test_stack_bindings() {
         {
@@ -230,6 +233,8 @@ mod tests {
         }
     }
 
+    /// `export_key_values` on a stack environment panics on an unbound key,
+    /// naming it.
     #[should_panic(expected = "No value for key \"d\"")]
     #[test]
     fn test_stack_env_export_key_values_panic() {
@@ -238,6 +243,8 @@ mod tests {
         let _ = env.export_key_values(&keys); // This should panic
     }
 
+    /// A mutable stack environment looks up its initial bindings and the ones
+    /// bound later, and exports them all.
     #[test]
     fn test_mutable_stack_bindings() {
         let mut env = MutableStackEnvironment::new(&[("a", 1), ("b", 2)]);
@@ -255,14 +262,18 @@ mod tests {
         assert_eq!(values, [1, 2, 3]);
     }
 
+    /// `export_key_values` on a mutable stack environment panics on an unbound
+    /// key, naming it.
     #[should_panic(expected = "No value for key \"d\"")]
     #[test]
-    fn test_muttable_stack_env_export_key_values_panic() {
+    fn test_mutable_stack_env_export_key_values_panic() {
         let env = MutableStackEnvironment::new(&[("a", 1), ("b", 2)]);
         let keys = ["a", "b", "d"]; // 'd' does not exist
         let _ = env.export_key_values(&keys); // This should panic
     }
 
+    /// Under debug assertions, binding a key that is already bound panics,
+    /// naming it.
     #[should_panic(expected = "double-bind: a")]
     #[test]
     #[cfg(debug_assertions)]

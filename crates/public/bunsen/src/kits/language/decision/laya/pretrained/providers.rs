@@ -67,6 +67,8 @@ mod tests {
     fn test_rows_are_pinned() {
         let factory = default_laya_factory().unwrap();
         assert_eq!(factory.kit(), LAYA_KIT);
+        // The builds of the built-in catalog's `laya.yml` (from
+        // `validation/catalog_builder/probe_contracts/laya.yml`).
         let names = ["laya", "laya-multilingual", "laya-typed-decisions"];
         assert_eq!(
             factory.ids(),

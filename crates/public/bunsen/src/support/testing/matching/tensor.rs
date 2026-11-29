@@ -352,6 +352,8 @@ mod tests {
         Tensor::from_data(values, &cpu_device())
     }
 
+    /// Each clause passes on a tensor that meets it: closeness, dtype,
+    /// finiteness, range, equality, and shape.
     #[test]
     fn test_matches() {
         let x = t([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]);

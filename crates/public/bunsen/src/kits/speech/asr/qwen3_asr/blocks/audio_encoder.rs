@@ -518,6 +518,8 @@ mod tests {
         },
     };
 
+    /// The stem reduces time by 8, rounding up, and the 0.6B encoder's
+    /// frequency, chunk, window and output lengths follow from it.
     #[test]
     fn test_geometry() {
         let stem = Qwen3AsrStemConfig::new();
@@ -534,12 +536,9 @@ mod tests {
         assert_eq!(config.output_len(250), 33);
     }
 
-    /// A config non-default in every field, and the encoder built from it,
-    /// answer the meta alike.
-    #[test]
-    #[serial]
-    fn test_meta_and_shapes() {
-        let config = Qwen3AsrAudioEncoderConfig::new(16, 32, 4, 64, 2, 8)
+    /// An encoder config non-default in every field.
+    fn toy_config() -> Qwen3AsrAudioEncoderConfig {
+        Qwen3AsrAudioEncoderConfig::new(16, 32, 4, 64, 2, 8)
             .with_n_window(25)
             .with_n_window_infer(150)
             .with_stem(
@@ -552,7 +551,16 @@ mod tests {
             .with_key_bias(false)
             .with_conv_out_bias(true)
             .with_layer_norm_eps(1e-6)
-            .with_sinusoid_base(500.0);
+            .with_sinusoid_base(500.0)
+    }
+
+    /// A config non-default in every field, and the encoder built from it,
+    /// answer the meta alike, and the encoder takes its stem, output bias and
+    /// sinusoid base.
+    #[test]
+    #[serial]
+    fn test_meta() {
+        let config = toy_config();
         let encoder: Qwen3AsrAudioEncoder = config.init(&cpu_device());
         assert_eq!(
             format!("{:?}", encoder.stem_shape()),
@@ -573,6 +581,15 @@ mod tests {
         );
         assert_eq!(config.chunk_frames(), 50);
         assert_eq!(config.window_chunks(), 3);
+    }
+
+    /// The encoder maps `[n_mels, frames]` to `[output_len(valid), d_model]`,
+    /// its layers plain feed-forwards that attend within one window.
+    #[test]
+    #[serial]
+    fn test_shapes() {
+        let config = toy_config();
+        let encoder: Qwen3AsrAudioEncoder = config.init(&cpu_device());
         let y = encoder.forward(Tensor::zeros([16, 300], &cpu_device()), 250);
         assert_eq!(y.dims(), [config.output_len(250), 32]);
 

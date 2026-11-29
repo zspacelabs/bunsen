@@ -208,6 +208,8 @@ mod tests {
         );
     }
 
+    /// `inverse_frequency_table` is `1 / base^(2i / head_dim)` for each of the
+    /// `head_dim / 2` frequencies.
     #[test]
     #[serial]
     fn test_inverse_frequency_table() {
@@ -234,6 +236,8 @@ mod tests {
             );
     }
 
+    /// `positional_frequency_table` scales the inverse frequencies by each
+    /// position, from position 0.
     #[test]
     #[serial]
     fn test_frequency_matrix() {

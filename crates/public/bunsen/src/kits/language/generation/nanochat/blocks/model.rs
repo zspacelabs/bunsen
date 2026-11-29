@@ -1002,9 +1002,12 @@ mod tests {
         },
     };
 
+    /// The config's defaults are upstream's `GPTConfig` defaults, and the
+    /// config answers its width.
     #[test]
     fn test_gpt_config() {
         let cfg = NanoChatGptContractConfig::new();
+        // Upstream's `GPTConfig` defaults (`nanochat/gpt.py`).
         assert_eq!(cfg.init_seq_len, 1024);
         assert_eq!(cfg.vocab_size, 50304);
         assert_eq!(cfg.n_layers, 12);
@@ -1319,6 +1322,8 @@ mod tests {
         differs(&g, "the value embeddings");
     }
 
+    /// A forward through a KV cache gives one row of logits per token, over the
+    /// vocabulary.
     #[test]
     #[serial]
     fn test_gpt_forward() {

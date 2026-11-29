@@ -54,6 +54,9 @@ mod tests {
             LabelRule,
             assert_timm_rows,
         };
+        // The counts are the kit's builds in the built-in catalog,
+        // `bunsen-catalog/catalog/vit.yml`, its timm rows written by
+        // `cargo catalog timm-rows --kit vit`.
         assert_timm_rows::<ViTContractConfig>(
             &super::super::default_vit_factory().unwrap(),
             305,

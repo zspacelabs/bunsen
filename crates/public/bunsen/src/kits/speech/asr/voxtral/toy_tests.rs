@@ -143,6 +143,8 @@ impl DecoderToy for TextToy<'_> {
     }
 }
 
+/// The audio tower matches the toy fixture at the stem, the first layer, the
+/// whole tower and the projected audio embeddings.
 #[test]
 #[serial]
 fn test_toy_audio_tower() {
@@ -163,6 +165,9 @@ fn test_toy_audio_tower() {
         .assert_io("", "audio_embeds", toy.model.audio_embeds(features));
 }
 
+/// The text model matches the toy fixture at the first layer and the final
+/// hidden states under the delay condition, and its logits match at every
+/// fixture delay.
 #[test]
 #[serial]
 fn test_toy_text_model() {

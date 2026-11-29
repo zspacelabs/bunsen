@@ -539,6 +539,9 @@ mod tests {
         ErrorMatcher::lookup().assert_err(&ShardSetDescriptor::from_builtin("openai/whisper/tiny"));
     }
 
+    /// `validate` refuses a template without exactly one `{index}`, and an
+    /// empty base URL list or a zero count as a zero-or-empty constraint on
+    /// that field, framed by the set's name.
     #[test]
     fn test_validate_names_the_problem() {
         let mut d = tiny();
@@ -568,6 +571,10 @@ mod tests {
         zero_or_empty("count").assert_err(&d.validate());
     }
 
+    /// A shard's file name is the template with its zero-padded index, with one
+    /// URL per base in order; `parse_file_name` reads back an index within the
+    /// count, padded or not, and nothing else; `ids` and `contains` cover
+    /// `0..count`.
     #[test]
     fn test_names_and_urls() {
         let d = tiny();
@@ -598,6 +605,9 @@ mod tests {
         assert_eq!(d.ids().last(), Some(ShardId(11)));
     }
 
+    /// `select` resolves slices, open, negative, stepped, or empty at the end,
+    /// to ids in order without repeats; an index past either end, or a reversed
+    /// slice, is refused as `Illegal`.
     #[test]
     fn test_select_resolves_slices_in_order_without_repeats() {
         let d = tiny();
@@ -673,6 +683,7 @@ mod tests {
             .assert_err(&d.to_resource_set(&[ShardId(12)]));
     }
 
+    /// The same index named twice is selected once.
     #[test]
     fn test_select_is_ordered_without_repeats_twice_over() {
         let d = tiny();

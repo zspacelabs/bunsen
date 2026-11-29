@@ -309,6 +309,8 @@ mod tests {
             .assert_err(&archive.expect("missing.json"));
     }
 
+    /// Bytes that are not a zstd stream, or a cut one, are an
+    /// `InvalidResource`.
     #[test]
     fn test_refuses_what_is_not_an_archive() {
         ErrorMatcher::invalid_resource()
@@ -320,6 +322,8 @@ mod tests {
             .assert_err(&PhononArchive::from_compressed(&good[..good.len() / 2]));
     }
 
+    /// `join` interleaves the byte planes of a split span back into elements,
+    /// keeping the header and trailing bytes in place.
     #[test]
     fn test_join_planes() {
         // A 2-byte header, then two u16 elements split into planes, then a

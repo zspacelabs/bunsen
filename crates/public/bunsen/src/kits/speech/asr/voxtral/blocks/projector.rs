@@ -176,18 +176,30 @@ mod tests {
         seeded_tensor,
     };
 
+    /// A projector config non-default in every field.
+    fn toy_config() -> VoxtralProjectorConfig {
+        VoxtralProjectorConfig::new(5, 7).with_downsample(3)
+    }
+
     /// A config non-default in every field, and the projector built from it,
-    /// answer the meta alike; the projection is `linear_2(gelu(linear_1(
-    /// stacked)))`, frames outer.
+    /// answer the meta alike, and neither linear has a bias.
     #[test]
     #[serial]
-    fn test_meta_and_forward() {
+    fn test_meta() {
         let device = cpu_device();
-        let config = VoxtralProjectorConfig::new(5, 7).with_downsample(3);
+        let config = toy_config();
         let projector: VoxtralProjector = config.init(&device);
         assert_meta!([config, projector] agree => d_audio, d_text, downsample);
         assert!(projector.stacking.projection.bias.is_none());
         assert!(projector.linear_2.bias.is_none());
+    }
+
+    /// The projection is `linear_2(gelu(linear_1(stacked)))`, frames outer.
+    #[test]
+    #[serial]
+    fn test_forward() {
+        let device = cpu_device();
+        let projector: VoxtralProjector = toy_config().init(&device);
 
         let x = seeded_tensor::<3>(1, [2, 6, 5], Distribution::Default, &device);
         let stacked = x.clone().reshape([2, 2, 15]);

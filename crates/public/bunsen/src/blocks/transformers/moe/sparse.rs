@@ -298,6 +298,9 @@ mod tests {
         }
     }
 
+    /// A shared expert is `Unsupported`; experts of another width than the
+    /// layer with no latent, or a router over another number of experts than
+    /// the stack, are `Illegal`.
     #[test]
     #[serial]
     fn test_refusals() {

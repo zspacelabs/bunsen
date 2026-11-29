@@ -30,6 +30,7 @@ mod tests {
         foo: String,
     }
 
+    /// A `FloatDType` field under `FloatDTypeShim` round-trips through JSON.
     #[test]
     fn test_example() {
         let example = Example {

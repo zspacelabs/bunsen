@@ -51,6 +51,9 @@ mod tests {
             LabelRule,
             assert_timm_rows,
         };
+        // The counts are the kit's builds in the built-in catalog,
+        // `bunsen-catalog/catalog/deit.yml`, its timm rows written by
+        // `cargo catalog timm-rows --kit deit`.
         assert_timm_rows::<DeiTContractConfig>(
             &super::super::default_deit_factory().unwrap(),
             24,

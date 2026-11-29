@@ -115,6 +115,9 @@ impl SpeakerActivityStream for ScriptedStream {
 mod tests {
     use super::*;
 
+    /// `ScriptedDiarizer` names each sample's scripted speaker, and its stream
+    /// emits whole frames as they arrive, the rest at `finish`, each frame
+    /// speaking for its scripted speaker.
     #[test]
     fn test_follows_its_script() {
         let d = ScriptedDiarizer {

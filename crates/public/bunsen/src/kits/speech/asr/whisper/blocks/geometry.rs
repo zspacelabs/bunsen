@@ -113,6 +113,8 @@ impl WhisperApiConfig {
 mod tests {
     use super::*;
 
+    /// A `WhisperGeometry` survives `to_api_config` and back, and the OpenAI
+    /// geometry derives 64-wide heads and the 3000 audio and 448 text contexts.
     #[test]
     fn test_geometry_round_trips_through_api_config() {
         let geometry = WhisperGeometry::openai(80, 51865, 512, 6, 6);

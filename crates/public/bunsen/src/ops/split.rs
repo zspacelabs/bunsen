@@ -155,6 +155,8 @@ mod tests {
         seeded_tensor,
     };
 
+    /// `split_padded` makes every chunk full size, zero-padding the short last
+    /// one.
     #[test]
     fn test_split_padded_pads_the_short_chunk() {
         let device = cpu_device();
@@ -171,6 +173,8 @@ mod tests {
             .assert_eq(&TensorData::from([[4.0_f32, 0.0], [9.0, 0.0]]), true);
     }
 
+    /// When `size` divides the axis, `split_padded` chunks concatenate back to
+    /// the input.
     #[test]
     fn test_split_padded_exact_division_does_not_pad() {
         let device = cpu_device();
@@ -183,6 +187,8 @@ mod tests {
             .assert_eq(&input.to_data(), true);
     }
 
+    /// `split_padded` reads a negative `dim` from the end: `-1` splits like the
+    /// last axis.
     #[test]
     fn test_split_padded_accepts_a_negative_dim() {
         let device = cpu_device();
@@ -197,6 +203,7 @@ mod tests {
         }
     }
 
+    /// `split_padded` over an empty axis yields no chunks.
     #[test]
     fn test_split_padded_empty_axis_yields_nothing() {
         let device = cpu_device();
@@ -204,6 +211,7 @@ mod tests {
         assert!(split_padded(input, 4, 1).is_empty());
     }
 
+    /// `split_padded` panics on a zero chunk size.
     #[test]
     #[should_panic(expected = "non-zero")]
     fn test_split_padded_rejects_zero_size() {
@@ -212,6 +220,8 @@ mod tests {
         let _ = split_padded(input, 0, 1);
     }
 
+    /// `window_padded` adds a window axis of full windows, zero-padding the
+    /// short last one.
     #[test]
     fn test_window_padded_pads_the_short_window() {
         let device = cpu_device();
@@ -229,6 +239,8 @@ mod tests {
         );
     }
 
+    /// When `size` divides the axis, `window_padded` is a pure reshape:
+    /// flattening the window axes gives back the input.
     #[test]
     fn test_window_padded_exact_division_does_not_pad() {
         let device = cpu_device();
@@ -260,6 +272,8 @@ mod tests {
         );
     }
 
+    /// `window_padded` reads a negative `dim` from the end: `-1` windows like
+    /// the last axis.
     #[test]
     fn test_window_padded_accepts_a_negative_dim() {
         let device = cpu_device();
@@ -271,6 +285,8 @@ mod tests {
         by_neg.to_data().assert_eq(&by_pos.to_data(), true);
     }
 
+    /// `window_padded` over an empty axis yields zero windows of the requested
+    /// size.
     #[test]
     fn test_window_padded_empty_axis_yields_no_windows() {
         let device = cpu_device();
@@ -293,6 +309,7 @@ mod tests {
             .assert_eq(&stacked.to_data(), true);
     }
 
+    /// `window_padded` panics on a zero window size.
     #[test]
     #[should_panic(expected = "non-zero")]
     fn test_window_padded_rejects_zero_window() {
@@ -301,6 +318,8 @@ mod tests {
         let _: Tensor<3> = window_padded(input, 0, 1);
     }
 
+    /// `window_padded` panics when the output rank is not the input rank plus
+    /// one.
     #[test]
     #[should_panic(expected = "output rank")]
     fn test_window_padded_rejects_a_bad_output_rank() {

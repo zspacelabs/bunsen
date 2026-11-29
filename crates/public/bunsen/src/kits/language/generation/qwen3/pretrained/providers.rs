@@ -93,32 +93,34 @@ mod tests {
         },
     };
 
-    /// Every file of every row is pinned to one URL, and each row's
-    /// `config.json` (committed under `testdata/qwen3/`, at the row's digest)
-    /// is the geometry of a prefab.
+    /// The kit's rows: the builds of the built-in catalog's `qwen3.yml`
+    /// (from `validation/catalog_builder/probe_contracts/qwen3.yml`).
+    const NAMES: [&str; 14] = [
+        "qwen3-0.6b",
+        "qwen3-0.6b-base",
+        "qwen3-1.7b",
+        "qwen3-1.7b-base",
+        "qwen3-4b",
+        "qwen3-4b-base",
+        "qwen3-4b-instruct-2507",
+        "qwen3-4b-thinking-2507",
+        "qwen3-8b",
+        "qwen3-8b-base",
+        "qwen3-4b-saferl",
+        "qwen3guard-gen-0.6b",
+        "qwen3guard-gen-4b",
+        "qwen3guard-gen-8b",
+    ];
+
+    /// The factory lists every row, catalog first; every file of every row
+    /// is pinned to one URL; the default model is the smallest chat row.
     #[test]
-    fn test_rows_are_pinned_and_match_their_prefabs() {
+    fn test_rows_are_pinned() {
         let factory = default_qwen3_factory().unwrap();
         crate::kits::support::pretrained::testing::assert_catalog_then_hf(&factory);
-        let names = [
-            "qwen3-0.6b",
-            "qwen3-0.6b-base",
-            "qwen3-1.7b",
-            "qwen3-1.7b-base",
-            "qwen3-4b",
-            "qwen3-4b-base",
-            "qwen3-4b-instruct-2507",
-            "qwen3-4b-thinking-2507",
-            "qwen3-8b",
-            "qwen3-8b-base",
-            "qwen3-4b-saferl",
-            "qwen3guard-gen-0.6b",
-            "qwen3guard-gen-4b",
-            "qwen3guard-gen-8b",
-        ];
         assert_eq!(
             factory.ids(),
-            names
+            NAMES
                 .iter()
                 .map(|n| format!("catalog:qwen/qwen3/{n}"))
                 .collect::<Vec<_>>()
@@ -128,9 +130,23 @@ mod tests {
             &[CONFIG, TOKENIZER, TOKENIZER_CONFIG, GENERATION_CONFIG],
             None,
         );
-        for name in names {
+        for name in NAMES {
             let (_, row) = factory.lookup(name).unwrap();
             assert_eq!(row.name, format!("qwen/qwen3/{name}"));
+        }
+        assert_eq!(
+            factory.lookup(DEFAULT_QWEN3_MODEL).unwrap().1.name,
+            "qwen/qwen3/qwen3-0.6b"
+        );
+    }
+
+    /// Each row's `config.json`, committed under `testdata/qwen3/` at the
+    /// row's digest, is the geometry of a prefab.
+    #[test]
+    fn test_rows_match_their_prefabs() {
+        let factory = default_qwen3_factory().unwrap();
+        for name in NAMES {
+            let (_, row) = factory.lookup(name).unwrap();
             let map = &row.resource_set();
 
             let path = testdata!(format!("qwen3/{name}.config.json"));
@@ -147,10 +163,6 @@ mod tests {
                 "{name}: its config.json is no prefab's geometry"
             );
         }
-        assert_eq!(
-            factory.lookup(DEFAULT_QWEN3_MODEL).unwrap().1.name,
-            "qwen/qwen3/qwen3-0.6b"
-        );
     }
 
     /// `contract.yml` loads as a base catalog's contracts, and its slots are

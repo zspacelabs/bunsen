@@ -56,6 +56,8 @@ mod tests {
 
     fn assert_send<T: Send>() {}
 
+    /// A boxed `CloneBox` is `Send`, clones through the box, and the clone
+    /// downcasts to a tensor equal to the source.
     #[test]
     fn test_clone_box_tensor() {
         let device = cpu_device();

@@ -349,15 +349,23 @@ mod tests {
             .with_speech_pad_ms(30)
     }
 
+    /// `new` is `default`: two seconds of silence to close, 400 ms (6400
+    /// samples) of padding, and a silence threshold of 0.35 derived from the
+    /// default threshold.
     #[test]
-    fn test_defaults_and_derived_threshold() {
+    fn test_default_settings() {
         let fw = VoiceActivityFilterConfig::new();
         assert_eq!(fw, VoiceActivityFilterConfig::default());
         assert_eq!(fw.min_silence_ms, 2000);
         assert_eq!(fw.speech_pad_ms, 400);
         assert_eq!(fw.speech_pad_samples(), 6400);
         assert_scalar_close(fw.neg_threshold_value(), 0.35, 1e-12);
+    }
 
+    /// Without an explicit silence threshold it is the threshold less 0.15,
+    /// floored at 0.01; an explicit one is taken as it is.
+    #[test]
+    fn test_derived_neg_threshold() {
         assert_scalar_close(
             VoiceActivityFilterConfig::new()
                 .with_threshold(0.165) // (0.165 - 0.15) = 0.015 > 0.01
@@ -381,6 +389,8 @@ mod tests {
         );
     }
 
+    /// One run of speech chunks is one region, padded on both sides by
+    /// `speech_pad_ms`.
     #[test]
     fn test_one_region() {
         let t = track(&[(0.1, 3), (0.9, 10), (0.1, 10)]);
@@ -431,6 +441,8 @@ mod tests {
         assert!(config.speech_regions(&never, total_samples).is_empty());
     }
 
+    /// A region shorter than `min_speech_ms` is dropped, and a longer one is
+    /// kept.
     #[test]
     fn test_min_speech_drops_short_regions() {
         let t = track(&[(0.1, 3), (0.9, 3), (0.1, 10), (0.9, 10), (0.1, 10)]);
@@ -649,6 +661,10 @@ mod tests {
             (recording.probabilities, recording.samples)
         }
 
+        /// On the recorded Silero track of the 4 s clip, upstream Silero's
+        /// defaults find the two sentences either side of the pause, and the
+        /// default two seconds of patience glue them into one region over the
+        /// whole clip.
         #[test]
         fn test_golden_track() {
             let (probs, total) = probabilities();

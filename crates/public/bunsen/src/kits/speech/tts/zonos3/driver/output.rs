@@ -27,6 +27,8 @@ mod tests {
     use super::*;
     use crate::support::testing::assert_scalar_close;
 
+    /// `zonos3_output_stage` applies the release's gain and soft limiter,
+    /// matching the formula computed in f64.
     #[test]
     fn test_output_stage() {
         // Expected: the release's formula in f64 (python3), at its settings.

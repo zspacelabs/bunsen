@@ -254,8 +254,9 @@ mod tests {
         set
     }
 
+    /// The converted-weights cache is off by default.
     #[test]
-    fn test_key_and_path() {
+    fn test_converted_weights_are_off_by_default() {
         let dir = tempfile::tempdir().unwrap();
         let cache = cache(dir.path());
         assert_eq!(
@@ -263,6 +264,15 @@ mod tests {
             super::super::ConvertedWeights::Off,
             "off by default"
         );
+    }
+
+    /// The key is 64 characters, the same for the same kit, weights and
+    /// policy, and different when any of them changes; unpinned weights have
+    /// none.
+    #[test]
+    fn test_key() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = cache(dir.path());
         let pin = "a".repeat(64);
         let key = cache
             .converted_key("qwen3", &weights(Some(&pin)), "policy x")
@@ -298,6 +308,18 @@ mod tests {
                 .is_none(),
             "unpinned"
         );
+    }
+
+    /// The copy lives at `<build>/converted/<key>/<kit>.bpk` under the
+    /// resource cache.
+    #[test]
+    fn test_path() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = cache(dir.path());
+        let pin = "a".repeat(64);
+        let key = cache
+            .converted_key("qwen3", &weights(Some(&pin)), "policy x")
+            .unwrap();
 
         let path = cache
             .converted_path("qwen3", &weights(Some(&pin)), &key)

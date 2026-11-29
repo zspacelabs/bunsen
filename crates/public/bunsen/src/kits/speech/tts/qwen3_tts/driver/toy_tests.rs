@@ -350,11 +350,10 @@ fn test_refusals() {
     ErrorMatcher::illegal().assert(&error);
 }
 
-/// A model that takes an instruction gets it; a `VoiceDesign` model speaks in
-/// a described voice, its description the user's turn and no speaker row.
+/// A model that takes an instruction gets it.
 #[test]
 #[serial]
-fn test_instruction_and_design() {
+fn test_instruction() {
     let (_device, _memory) = guarded_performance_device();
     let instructed = qwen3_tts_driver(
         Qwen3TtsEngine::new(
@@ -369,7 +368,14 @@ fn test_instruction_and_design() {
     instructed
         .synthesize(&TtsRequest::new("hi").with_instruction("slowly"))
         .unwrap();
+}
 
+/// A `VoiceDesign` model speaks in a described voice, its description the
+/// user's turn and no speaker row.
+#[test]
+#[serial]
+fn test_voice_design() {
+    let (_device, _memory) = guarded_performance_device();
     let design = Qwen3TtsEngine::new(
         construct(Qwen3TtsModelKind::VoiceDesign, false),
         WORDS_TOKENIZER,

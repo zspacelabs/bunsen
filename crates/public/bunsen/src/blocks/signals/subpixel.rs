@@ -173,6 +173,8 @@ mod tests {
         },
     };
 
+    /// The config and the module agree on the meta, the conv widens to `d_model
+    /// * factor` channels, and an even kernel is `Illegal`.
     #[test]
     #[serial]
     fn test_meta() {

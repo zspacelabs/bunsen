@@ -158,6 +158,7 @@ mod tests {
 
     use super::*;
 
+    /// A closure from rate to rate is an `LrSelector`.
     #[test]
     fn test_fn_selector_impl() {
         let selector: Arc<dyn LrSelector> = Arc::new(|lr: LearningRate| lr * 0.5);
@@ -165,12 +166,14 @@ mod tests {
         assert_eq!(selector.select(1.0), 0.5);
     }
 
+    /// `GlobalLrSelector` selects the global rate itself.
     #[test]
     fn test_global_selector() {
         let selector = GlobalLrSelector;
         assert_eq!(selector.select(0.25), 0.25);
     }
 
+    /// `FixedLrSelector` selects its fixed rate, whatever the global one.
     #[test]
     fn test_fixed_selector() {
         let selector = FixedLrSelector::new(0.01);
@@ -178,6 +181,8 @@ mod tests {
         assert_eq!(selector.lr(), 0.01);
     }
 
+    /// `SelectedLr` steps its base schedule and maps each global rate through
+    /// its selector.
     #[test]
     #[serial]
     fn test_selected_lr_scales_the_base_schedule() {
@@ -191,6 +196,8 @@ mod tests {
         }
     }
 
+    /// `SelectedLr`'s record is its base schedule's: a scheduler loaded from it
+    /// resumes at the same step.
     #[test]
     #[serial]
     fn test_selected_lr_records_the_base_schedule() {

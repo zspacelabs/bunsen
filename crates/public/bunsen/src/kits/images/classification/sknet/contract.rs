@@ -142,6 +142,7 @@ mod tests {
         assert_eq!(sk.reduce.out_channels(), 16);
     }
 
+    /// `SKNet` takes no anti-aliasing: a `ResNet` with one is `Illegal`.
     #[test]
     fn test_illegal_policies() {
         ErrorMatcher::illegal()

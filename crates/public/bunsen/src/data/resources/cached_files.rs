@@ -314,6 +314,9 @@ mod tests {
         fs::write(path, vec![0u8; bytes]).unwrap();
     }
 
+    /// An empty selector matches everything; a selector matches its own name
+    /// and the names below it, whole segments only, and prints as parsed; an
+    /// empty segment is refused as `Illegal`.
     #[test]
     fn test_selector() {
         assert_eq!(
@@ -336,13 +339,47 @@ mod tests {
         }
     }
 
+    /// Fills `cache` with four pinned files (one an unfinished download), a
+    /// stray file with no pin, and an unpinned download not yet filed;
+    /// returns the pins of the four, in the order put.
+    fn populate(cache: &ResourceCache) -> [String; 4] {
+        let a = "a".repeat(64);
+        let b = "b".repeat(64);
+        let c = "c".repeat(64);
+        let d = "d".repeat(64);
+        put(
+            cache,
+            &format!("openai/whisper/tiny/checkpoint/{a}/tiny.pt"),
+            3,
+        );
+        put(
+            cache,
+            &format!("openai/whisper/base/checkpoint/{b}/base.pt.partial"),
+            5,
+        );
+        put(cache, &format!("hf/o/r/config/{c}/config.json"), 7);
+        put(
+            cache,
+            &format!("laya/laya/laya/encoder_config/{d}/encoder/config.json"),
+            11,
+        );
+        // No pin in its path: not the cache's.
+        put(cache, "openai/stray.txt", 1);
+        // An unpinned download, not yet hashed.
+        put(
+            cache,
+            "hf/01-ai/yi/listing/.fetching/01-ai--yi--main.json.partial",
+            13,
+        );
+        [a, b, c, d]
+    }
+
     /// Files are listed in path order, each by its name and pin (a SHA-256,
-    /// or `.fetching` for an unpinned download not yet filed), selected by a
-    /// name prefix, with an unfinished download marked and a relative path kept
-    /// whole; removing them frees their bytes and the directories they
-    /// leave empty.
+    /// or `.fetching` for an unpinned download not yet filed), with an
+    /// unfinished download marked and a relative path kept whole; a file
+    /// with no pin in its path is not listed.
     #[test]
-    fn test_list_and_remove() {
+    fn test_list() {
         let dir = tempfile::tempdir().unwrap();
         let cache = cache_in(dir.path());
         assert!(
@@ -352,34 +389,7 @@ mod tests {
                 .is_empty()
         );
 
-        let a = "a".repeat(64);
-        let b = "b".repeat(64);
-        let c = "c".repeat(64);
-        let d = "d".repeat(64);
-        put(
-            &cache,
-            &format!("openai/whisper/tiny/checkpoint/{a}/tiny.pt"),
-            3,
-        );
-        put(
-            &cache,
-            &format!("openai/whisper/base/checkpoint/{b}/base.pt.partial"),
-            5,
-        );
-        put(&cache, &format!("hf/o/r/config/{c}/config.json"), 7);
-        put(
-            &cache,
-            &format!("laya/laya/laya/encoder_config/{d}/encoder/config.json"),
-            11,
-        );
-        // No pin in its path: not the cache's.
-        put(&cache, "openai/stray.txt", 1);
-        // An unpinned download, not yet hashed.
-        put(
-            &cache,
-            "hf/01-ai/yi/listing/.fetching/01-ai--yi--main.json.partial",
-            13,
-        );
+        let [a, _b, c, _d] = populate(&cache);
 
         let all = cache.cached_files(&CacheSelector::default()).unwrap();
         let names: Vec<(&str, &str, bool)> = all
@@ -404,6 +414,16 @@ mod tests {
         assert_eq!(all[1].pin, c);
         assert_eq!(all[3].bytes, 5);
         assert_eq!(all[4].pin, a);
+    }
+
+    /// Files selected by a name prefix are removed, freeing their bytes and
+    /// the directories they leave empty; a directory still holding another
+    /// file stays.
+    #[test]
+    fn test_remove() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = cache_in(dir.path());
+        populate(&cache);
 
         let whisper = cache
             .cached_files(&"openai/whisper".parse().unwrap())
@@ -422,6 +442,16 @@ mod tests {
             cache.cached_files(&CacheSelector::default()).unwrap().len(),
             1
         );
+    }
+
+    /// Removing a file whose path is outside the resource cache is refused
+    /// as `Illegal`.
+    #[test]
+    fn test_remove_refuses_a_file_outside_the_cache() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = cache_in(dir.path());
+        populate(&cache);
+        let all = cache.cached_files(&CacheSelector::default()).unwrap();
 
         let mut outside = all[1].clone();
         outside.path = dir.path().join("elsewhere");

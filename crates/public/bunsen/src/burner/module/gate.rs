@@ -224,6 +224,8 @@ mod tests {
         assert!(core::ptr::eq(gate.b(), &silu_act));
     }
 
+    /// `Gate::forward` panics when the gate input's shape differs from the
+    /// gated output's.
     #[test]
     #[serial]
     #[should_panic(expected = "a gate has its gated output's shape")]

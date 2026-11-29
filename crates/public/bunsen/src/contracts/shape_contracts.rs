@@ -964,6 +964,9 @@ mod tests {
         msg.lines().nth(1).unwrap().trim().to_string()
     }
 
+    /// A failure message opens with the location and `Shape Error`, then gives
+    /// the failing term and reason, the actual shape, the contract, and the
+    /// bindings.
     #[test]
     fn test_error_message_format() {
         let err = WINDOWS
@@ -994,6 +997,9 @@ mod tests {
         );
     }
 
+    /// Each way to fail has its reason: a value mismatch, no integer solution,
+    /// too many unbound params, and a rank that is wrong or too short for the
+    /// non-ellipsis terms.
     #[test]
     fn test_error_reasons() {
         static PAIRS: ShapeContract = shape_contract!["n" = 2 * "k", "n"];
@@ -1030,6 +1036,8 @@ mod tests {
         );
     }
 
+    /// A binding for a key the contract does not index is refused, naming the
+    /// key and the contract.
     #[test]
     fn test_unknown_binding_key() {
         let err = WINDOWS
@@ -1042,12 +1050,15 @@ mod tests {
         );
     }
 
+    /// Asking `try_unpack_shape` for a key the contract does not index panics,
+    /// even in the `try_` form.
     #[test]
     #[should_panic(expected = "The key \"nope\" is not indexed in the contract:")]
     fn test_unknown_unpack_key_panics_in_try() {
         let _ = WINDOWS.try_unpack_shape(&[8usize, 12, 3], &["nope"], &[]);
     }
 
+    /// `ShapeContract::new` panics on an ellipsis with a label.
     #[test]
     #[should_panic(expected = "Labelled ellipsis in pattern")]
     fn test_new_rejects_labelled_ellipsis() {
@@ -1062,6 +1073,9 @@ mod tests {
         let _ = contract.try_unpack_shape(&[2usize, 3, 4], &["rest"], &[]);
     }
 
+    /// A zero factor makes an unbound product an error, not a panic: no unique
+    /// solution for 0, no integer solution for anything else; with the other
+    /// factor bound, the shape unpacks.
     #[test]
     fn test_zero_factor_fails_without_panicking() {
         static CONTRACT: ShapeContract = shape_contract!["b", "b" * "t"];
@@ -1082,6 +1096,8 @@ mod tests {
         );
     }
 
+    /// A solution that would make a size negative is refused, for a sum and for
+    /// a negated power; a positive one unpacks.
     #[test]
     fn test_negative_solution_is_an_error() {
         static SUM: ShapeContract = shape_contract!["a", "a" + "b"];
@@ -1101,6 +1117,8 @@ mod tests {
         assert_eq!(reason(err), "9 !~ ((-x)^2) :: Negative solution.");
     }
 
+    /// `assert_shape_contract!` reports the line of the macro call, not a line
+    /// inside the crate.
     #[test]
     fn test_macro_failure_location_is_the_call() {
         use std::panic::catch_unwind;
@@ -1116,6 +1134,8 @@ mod tests {
         );
     }
 
+    /// A contract with an `any`, an ellipsis, products, and a cube checks a
+    /// shape and unpacks every unbound param.
     #[test]
     fn test_unpack_shape() {
         static CONTRACT: ShapeContract = ShapeContract::new(
@@ -1158,6 +1178,8 @@ mod tests {
         assert_eq!(u_z, z);
     }
 
+    /// `shape_contract!` takes constants and affine terms, and unpacks the
+    /// params through them.
     #[test]
     fn test_shape_contract_macro_const() {
         use crate::contracts::shape_contract;

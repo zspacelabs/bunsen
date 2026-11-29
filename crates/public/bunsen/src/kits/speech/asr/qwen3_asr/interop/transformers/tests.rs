@@ -9,6 +9,8 @@ use crate::{
     support::testing::assert_config_eq,
 };
 
+/// `qwen3_asr_rekey` maps each transformers checkpoint key family onto the
+/// bunsen module tree, and drops the tied `lm_head.weight`.
 #[test]
 fn test_qwen3_asr_rekey() {
     let rekey = qwen3_asr_rekey();

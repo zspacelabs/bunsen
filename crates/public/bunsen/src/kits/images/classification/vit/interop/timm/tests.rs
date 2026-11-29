@@ -68,6 +68,8 @@ fn test_prefab_architectures_map() {
     assert_eq!(large.image_size, 448);
 }
 
+/// An architecture, a pool or a non-square input the kit does not build is
+/// `Unsupported`, named in the message.
 #[test]
 fn test_unbuilt_configs_are_unsupported() {
     let unsupported = || ErrorMatcher::unsupported();

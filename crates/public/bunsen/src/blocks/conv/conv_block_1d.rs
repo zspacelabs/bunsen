@@ -406,6 +406,9 @@ mod tests {
         },
     };
 
+    /// `try_output_length` follows true conv arithmetic (padding, dilation,
+    /// stride), and refuses an input too short for the kernel, naming
+    /// `in_length`.
     #[test]
     fn test_output_length() {
         let block = |conv: Conv1dConfig| ConvBlock1dConfig::new(conv);
@@ -447,6 +450,8 @@ mod tests {
             .assert_err(&too_big.try_output_length(3));
     }
 
+    /// A dilated, valid-padded block's forward has the length
+    /// `try_output_length` predicts.
     #[test]
     #[serial]
     fn test_dilated_forward_shape() {
@@ -472,6 +477,9 @@ mod tests {
         assert_eq!(output.dims(), [2, 4, 6]);
     }
 
+    /// A block reports its conv's meta; `forward` is conv, norm, then
+    /// activation, and `map_forward` applies its hook between the norm and the
+    /// activation.
     #[test]
     #[serial]
     fn test_cb() {

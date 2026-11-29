@@ -58,6 +58,8 @@ mod tests {
     use super::*;
     use crate::support::testing::guarded_performance_device;
 
+    /// `project_wrapped_toroidal_boarders` overwrites a 2D board's one-cell
+    /// halo with the opposite interior edges, corners included.
     #[test]
     #[serial]
     fn test_wrap_state_2d() {
@@ -99,6 +101,8 @@ mod tests {
         );
     }
 
+    /// `project_wrapped_toroidal_boarders` overwrites a 3D board's one-cell
+    /// halo with the opposite interior faces, edges and corners included.
     #[test]
     #[serial]
     fn test_wrap_state_3d() {

@@ -52,6 +52,8 @@ mod tests {
     use super::*;
     use crate::support::testing::cpu_device;
 
+    /// `conv2d_kernel_midpoint_filter` marks the positions a kernel's midpoint
+    /// can reach without leaving the input, here a one-cell border.
     #[test]
     fn test_conv2d_kernel_midpoint_filter() {
         let device = cpu_device();

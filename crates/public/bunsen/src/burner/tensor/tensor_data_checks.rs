@@ -281,6 +281,8 @@ mod tests {
         predicate,
     };
 
+    /// `try_assert_eq` ignores a dtype difference unless strict, then refuses
+    /// it as a `Policy` error naming both dtypes.
     #[test]
     fn test_try_assert_eq_dtype() {
         let a = TensorData::from([1.0f32]);
@@ -291,6 +293,7 @@ mod tests {
             .assert_err(&a.try_assert_eq(&b, true));
     }
 
+    /// `try_assert_eq` refuses a shape difference, naming both shapes.
     #[test]
     fn test_try_assert_eq_shape() {
         let a = TensorData::from([1.0f32, 2.0]);
@@ -300,6 +303,8 @@ mod tests {
             .assert_err(&a.try_assert_eq(&b, true));
     }
 
+    /// A value mismatch counts every differing value but lists at most five,
+    /// saying how many more there are.
     #[test]
     fn test_try_assert_eq_lists_five_values() {
         let a = TensorData::from([0.0f32; 7]);
@@ -319,6 +324,8 @@ mod tests {
         assert!(!e.details().unwrap().contains("more"), "{e:#}");
     }
 
+    /// `try_assert_approx_eq` refuses a value outside tolerance, counting and
+    /// listing it.
     #[test]
     fn test_try_assert_approx_eq() {
         let a = TensorData::from([1.0f32, 2.0]);

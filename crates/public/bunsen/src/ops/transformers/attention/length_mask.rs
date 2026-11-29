@@ -66,6 +66,8 @@ mod tests {
     use super::*;
     use crate::support::testing::cpu_device;
 
+    /// `length_mask` is true at the positions below each item's length, row by
+    /// row.
     #[test]
     fn test_length_mask() {
         let mask = length_mask(&[3, 1], 4, &cpu_device());
@@ -73,6 +75,8 @@ mod tests {
         assert_eq!(values, [true, true, true, false, true, false, false, false]);
     }
 
+    /// `window_block_mask` is true (masked out) where two positions fall in
+    /// different `window`-wide blocks, the last block short.
     #[test]
     fn test_window_block_mask() {
         let mask = window_block_mask(5, 2, &cpu_device());

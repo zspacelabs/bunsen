@@ -502,6 +502,8 @@ mod tests {
         let _ = sk.forward(Tensor::<4>::zeros([1, 12, 5, 5], &device));
     }
 
+    /// A selective kernel whose attention weighs another number of paths than
+    /// it has is `Illegal`, and the message gives both widths.
     #[test]
     fn test_illegal_shapes() {
         let mut config = SelectiveKernelConfig::timm(

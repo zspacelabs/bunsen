@@ -258,6 +258,8 @@ mod tests {
         resolve_presets(&base(), &set(), &selection)
     }
 
+    /// An empty selection resolves to the axis default (`thinking`) alone, with
+    /// no patch.
     #[test]
     fn test_no_selection_is_the_default() {
         let r = resolved(PresetSelection::default()).unwrap();
@@ -276,6 +278,8 @@ mod tests {
         assert_eq!(r.patch, None);
     }
 
+    /// Selecting another member of an axis replaces the default; selecting the
+    /// default's own member is the default.
     #[test]
     fn test_an_axis_member_displaces_the_default() {
         let r = resolved(PresetSelection::of(["no-thinking"])).unwrap();
@@ -288,6 +292,8 @@ mod tests {
         assert_eq!(r.presets, vec!["thinking"]);
     }
 
+    /// Presets off every axis apply on top of the axis default, in selection
+    /// order.
     #[test]
     fn test_presets_off_the_axis_add_to_the_default() {
         let r = resolved(PresetSelection::of(["yarn-128k", "wide"])).unwrap();
@@ -297,6 +303,7 @@ mod tests {
         assert!(r.config.thinking);
     }
 
+    /// The order of the selected presets does not change the resolved config.
     #[test]
     fn test_selected_presets_commute() {
         let a = resolved(PresetSelection::of(["no-thinking", "yarn-128k"])).unwrap();
@@ -304,6 +311,8 @@ mod tests {
         assert_eq!(a.config, b.config);
     }
 
+    /// The patch applies after the presets: it overrides what they set, keeps
+    /// what it does not name, and is reported back.
     #[test]
     fn test_the_patch_is_last() {
         let r = resolved(
@@ -320,6 +329,8 @@ mod tests {
         );
     }
 
+    /// An unknown preset is a `Lookup` refusal that lists every preset of the
+    /// set.
     #[test]
     fn test_an_unknown_preset_lists_the_candidates() {
         ErrorMatcher::lookup()
@@ -329,6 +340,7 @@ mod tests {
             .assert_err(&resolved(PresetSelection::of(["thinkin"])));
     }
 
+    /// Selecting one preset twice is a `Policy` refusal.
     #[test]
     fn test_a_preset_selected_twice() {
         ErrorMatcher::policy()
@@ -336,6 +348,8 @@ mod tests {
             .assert_err(&resolved(PresetSelection::of(["wide", "wide"])));
     }
 
+    /// Selecting two members of one axis is a `Policy` refusal that names the
+    /// axis.
     #[test]
     fn test_two_members_of_an_axis() {
         ErrorMatcher::policy()
@@ -345,6 +359,8 @@ mod tests {
             .assert_err(&resolved(PresetSelection::of(["thinking", "no-thinking"])));
     }
 
+    /// Two selected presets that set the same path are a `Policy` refusal that
+    /// names the path.
     #[test]
     fn test_selected_presets_that_set_one_path() {
         ErrorMatcher::policy()
@@ -352,6 +368,8 @@ mod tests {
             .assert_err(&resolved(PresetSelection::of(["wide", "narrow"])));
     }
 
+    /// A patch naming an unknown field is a `Lookup` refusal that names the
+    /// dotted path and the patch layer.
     #[test]
     fn test_a_patch_naming_an_unknown_field() {
         let r = resolved(PresetSelection::default().with_patch(json!({"sampling": {"top_q": 1}})));
@@ -365,6 +383,8 @@ mod tests {
         );
     }
 
+    /// A merged result that does not deserialize into the config type is a
+    /// `Policy` refusal.
     #[test]
     fn test_a_result_that_does_not_deserialize() {
         ErrorMatcher::policy()
@@ -374,6 +394,8 @@ mod tests {
             ));
     }
 
+    /// An empty preset set resolves to the base config, with no presets
+    /// applied.
     #[test]
     fn test_an_empty_set_resolves_to_the_base() {
         let r = resolve_presets(

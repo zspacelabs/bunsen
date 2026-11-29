@@ -70,6 +70,8 @@ mod tests {
     use super::*;
     use crate::support::testing::cpu_device;
 
+    /// `repeat_interleave` repeats each element in place along `dim` (columns
+    /// on dim 1, rows on dim 0), not the whole tensor.
     #[test]
     fn test_repeat_interleave() {
         let device = cpu_device();

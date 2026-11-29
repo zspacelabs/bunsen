@@ -27,6 +27,8 @@ mod tests {
         kits::speech::asr::voxtral::blocks::VoxtralRealtimeMeta,
     };
 
+    /// The `voxtral-mini-4b-realtime-2602` prefab has the published widths, and
+    /// an unknown prefab name is a `Lookup` error.
     #[test]
     fn test_prefabs() {
         let config = VoxtralRealtimeConfig::expect_prefab("voxtral-mini-4b-realtime-2602");

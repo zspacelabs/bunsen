@@ -674,6 +674,8 @@ mod tests {
         },
     };
 
+    /// The block config reports its attention's and MLP's meta, and the block
+    /// built from it its `d_model`.
     #[test]
     #[serial]
     fn test_gpt_block_config() {
@@ -700,6 +702,7 @@ mod tests {
         assert_eq!(block.d_model(), d_model);
     }
 
+    /// A block's forward keeps the `[B, T, D]` shape of its input.
     #[test]
     #[serial]
     fn test_gpt_block_forward() {
@@ -926,6 +929,8 @@ mod tests {
         );
     }
 
+    /// With post norms named, `layer_rekey` maps each of the four norms to its
+    /// slot, alongside the attention and MLP keys.
     #[test]
     fn test_layer_rekey_with_post_norms() {
         let rekey = CausalDecoderBlock::layer_rekey(
@@ -1063,6 +1068,7 @@ mod tests {
         assert_tensors_close(&output, &expected, Tolerance::default());
     }
 
+    /// A conditioned block run without its condition panics.
     #[test]
     #[serial]
     #[should_panic(expected = "needs its condition")]

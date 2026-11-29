@@ -338,6 +338,9 @@ mod tests {
         }
     }
 
+    /// The fixture reads; a container shorter than its length prefix, one cut
+    /// short, one with trailing bytes, or one naming another format is an
+    /// `InvalidResource`.
     #[test]
     fn test_refuses_malformed_containers() {
         let good = std::fs::read(testdata("five_value.fermion")).unwrap();

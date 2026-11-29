@@ -276,6 +276,7 @@ mod tests {
         assert_eq!(life.devices(), vec![device]);
     }
 
+    /// A fuzzed 20x20 board steps 100 generations without panicking.
     #[test]
     #[serial]
     fn test_smoke() {
@@ -295,6 +296,9 @@ mod tests {
         }
     }
 
+    /// `write_slice` and `read_slice` round-trip the interior; a write over the
+    /// halo keeps only its interior cells, the halo mirroring the interior; and
+    /// a 3x3 torus with three live cells is all live next.
     #[test]
     #[serial]
     fn test_logic() {

@@ -60,6 +60,9 @@ mod tests {
         testing::ErrorMatcher,
     };
 
+    /// `expect_probability` passes 0, 1, and values between, in `f32` and
+    /// `f64`; `try_probability` refuses values below 0 or above 1 as an
+    /// `Illegal` `probability` constraint.
     #[test]
     fn test_probability() {
         assert_eq!(expect_probability(0f32), 0f32);
@@ -89,6 +92,8 @@ mod tests {
             .assert_err(&try_probability(2.0f64));
     }
 
+    /// `try_probability` refuses a negative value as an `Illegal` `probability`
+    /// constraint.
     #[test]
     fn test_probability_panic() {
         ErrorMatcher::illegal()
@@ -97,6 +102,8 @@ mod tests {
             .assert_err(&try_probability(-1.0));
     }
 
+    /// `try_probability` refuses NaN, in `f32` and `f64`, as an `Illegal`
+    /// constraint.
     #[test]
     fn test_probability_rejects_nan() {
         ErrorMatcher::illegal()
@@ -108,6 +115,7 @@ mod tests {
             .assert_err(&try_probability(f64::NAN));
     }
 
+    /// `expect_probability` panics on NaN, naming the range.
     #[test]
     #[should_panic(expected = "probability: NaN is outside [0.0, 1.0]")]
     fn test_expect_probability_panics_on_nan() {

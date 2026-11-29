@@ -267,6 +267,9 @@ mod tests {
         },
     };
 
+    /// The config and the module agree on the meta, the head width is `d_model
+    /// / n_heads`, `bias(false)` drops the query and position biases, and the
+    /// forward keeps the input's shape.
     #[test]
     #[serial]
     fn test_meta() {
@@ -286,6 +289,7 @@ mod tests {
         assert_eq!(y.dims(), [2, 5, 12]);
     }
 
+    /// Heads that do not divide `d_model` are `Illegal`.
     #[test]
     fn test_heads_must_divide_width() {
         let config = RelPosSelfAttentionConfig::new(10, 3);

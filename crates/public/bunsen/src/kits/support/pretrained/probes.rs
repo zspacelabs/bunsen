@@ -365,6 +365,9 @@ mod tests {
         serde_json::from_value(patch["generation"].clone()).unwrap()
     }
 
+    /// The `generation_config` probe reads the stop ids and, when it samples,
+    /// the sampling; a greedy file gives no sampling and its token budget; a
+    /// file that is not an object is `InvalidResource`.
     #[test]
     fn test_generation_config() {
         let patch = GenerationConfigProbe
@@ -397,6 +400,9 @@ mod tests {
             .assert_err(&GenerationConfigProbe.probe(b"[1]", &args(None)));
     }
 
+    /// The `tokenizer_config` probe gives the `eos_token`'s added-token id, the
+    /// token spelled as a string or an object; an `eos_token` with no added
+    /// token is `InvalidResource`.
     #[test]
     fn test_tokenizer_config() {
         let config = br#"{
@@ -433,33 +439,22 @@ mod tests {
         }
     }
 
-    /// What probes find goes into the common patch or the presets they
-    /// name, over the family's own; a file the checkpoint lacks is skipped.
+    /// A checkpoint whose one file, `generation_config`, is Qwen3's, in
+    /// `dir`.
     #[cfg(feature = "cache")]
-    #[test]
-    fn test_probe_loaded() {
+    fn qwen3_loaded(dir: &std::path::Path) -> crate::data::resources::LoadedResourceSet {
         use std::path::PathBuf;
 
-        use crate::data::{
-            catalog::{
-                document::{
-                    MergeMode,
-                    PresetEntry,
-                },
-                presets::ResolvedPresetSet,
-            },
-            resources::{
-                LoadedResourceSet,
-                Provenance,
-                ResolvedResource,
-                ResourceSet,
-            },
+        use crate::data::resources::{
+            LoadedResourceSet,
+            Provenance,
+            ResolvedResource,
+            ResourceSet,
         };
 
-        let dir = tempfile::tempdir().unwrap();
-        let path: PathBuf = dir.path().join("generation_config.json");
+        let path: PathBuf = dir.join("generation_config.json");
         std::fs::write(&path, QWEN3_GENERATION).unwrap();
-        let loaded = LoadedResourceSet {
+        LoadedResourceSet {
             map: ResourceSet::new("qwen3"),
             parts: [(
                 "generation_config".to_string(),
@@ -470,14 +465,28 @@ mod tests {
             )]
             .into_iter()
             .collect(),
+        }
+    }
+
+    /// A family with a common patch and the presets `thinking` and
+    /// `no-thinking`.
+    #[cfg(feature = "cache")]
+    fn qwen3_family() -> crate::data::catalog::presets::ResolvedPresetSet {
+        use crate::data::catalog::{
+            document::{
+                MergeMode,
+                PresetEntry,
+            },
+            presets::ResolvedPresetSet,
         };
+
         let preset = |name: &str, description: &str, patch: Value| PresetEntry {
             name: name.to_string(),
             merge: MergeMode::Update,
             description: description.to_string(),
             patch,
         };
-        let family = ResolvedPresetSet {
+        ResolvedPresetSet {
             common: json!({"generation": {"max_new_tokens": 512}}),
             presets: vec![
                 preset(
@@ -492,7 +501,18 @@ mod tests {
                 ),
             ],
             ..ResolvedPresetSet::default()
-        };
+        }
+    }
+
+    /// What probes find goes into the common patch or the presets they
+    /// name, over the family's own; a preset they do not name is the
+    /// family's.
+    #[cfg(feature = "cache")]
+    #[test]
+    fn test_probe_loaded() {
+        let dir = tempfile::tempdir().unwrap();
+        let loaded = qwen3_loaded(dir.path());
+        let family = qwen3_family();
         let probed = probe_loaded(
             &loaded,
             &[entry(
@@ -521,7 +541,16 @@ mod tests {
             probed.get("no-thinking").unwrap().patch,
             family.get("no-thinking").unwrap().patch
         );
+    }
 
+    /// A probe of a file the checkpoint lacks is skipped: the family's
+    /// presets as they are.
+    #[cfg(feature = "cache")]
+    #[test]
+    fn test_probe_loaded_skips_a_missing_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let loaded = qwen3_loaded(dir.path());
+        let family = qwen3_family();
         assert_eq!(
             probe_loaded(
                 &loaded,
@@ -532,6 +561,16 @@ mod tests {
             family,
             "a file the checkpoint lacks is skipped"
         );
+    }
+
+    /// An unknown probe, and a probe into an unknown preset, are `Lookup`
+    /// refusals naming it.
+    #[cfg(feature = "cache")]
+    #[test]
+    fn test_probe_loaded_refuses_unknown_names() {
+        let dir = tempfile::tempdir().unwrap();
+        let loaded = qwen3_loaded(dir.path());
+        let family = qwen3_family();
         ErrorMatcher::lookup()
             .message_contains("no probe \"sampling_card\"")
             .assert_err(&probe_loaded(

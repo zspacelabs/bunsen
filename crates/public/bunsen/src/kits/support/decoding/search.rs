@@ -310,15 +310,29 @@ mod tests {
         }
     }
 
-    #[test]
-    fn test_init_search_and_rungs() {
-        let base = SearchConfig::new()
+    /// A five-beam config with patience and a length penalty.
+    fn beam_config() -> SearchConfig {
+        SearchConfig::new()
             .with_beam_size(5)
             .with_patience(Some(2.0))
-            .with_length_penalty(Some(0.6));
+            .with_length_penalty(Some(0.6))
+    }
+
+    /// A config builds a beam search of its width (greedy for one beam) and
+    /// a ranker with its length penalty.
+    #[test]
+    fn test_init_search_builds_the_configured_search() {
+        let base = beam_config();
         assert_eq!(base.init_search(&[9], 0).group_size(), 5);
         assert_eq!(base.init_ranker().length_penalty, Some(0.6));
+        assert_eq!(SearchConfig::new().init_search(&[9], 0).group_size(), 1);
+    }
 
+    /// A rung above temperature zero turns the beam off and samples
+    /// `best_of` trajectories; a rung at zero keeps the beam, one trajectory.
+    #[test]
+    fn test_at_temperature_rungs() {
+        let base = beam_config();
         let sampled = base.at_temperature(0.4, Some(3));
         assert_eq!(sampled.beam_size, 1);
         assert_eq!(sampled.patience, None);
@@ -328,9 +342,10 @@ mod tests {
         let searched = base.at_temperature(0.0, Some(3));
         assert_eq!(searched.beam_size, 5);
         assert_eq!(searched.best_of, None);
-        assert_eq!(SearchConfig::new().init_search(&[9], 0).group_size(), 1);
     }
 
+    /// A warm search gives one filter per truncation it sets; at temperature
+    /// zero, or with none set, it gives none.
     #[test]
     fn test_sampling_filters() {
         let warm = SearchConfig::new()

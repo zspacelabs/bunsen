@@ -48,18 +48,22 @@ pub fn shape_from_xml_attr(val: &str) -> BunsenResult<Shape> {
 mod tests {
     use super::*;
 
+    /// `shape_to_xml_attr` writes a shape's dims space-separated.
     #[test]
     fn test_shape_to_xml_attr() {
         assert_eq!(shape_to_xml_attr(&Shape::new([2])), "2");
         assert_eq!(shape_to_xml_attr(&Shape::new([2, 3, 4])), "2 3 4");
     }
 
+    /// `shape_from_xml_attr` reads space-separated dims back into a shape.
     #[test]
     fn test_shape_from_xml_attr() {
         assert_eq!(shape_from_xml_attr("2").unwrap(), Shape::new([2]));
         assert_eq!(shape_from_xml_attr("2 3 4").unwrap(), Shape::new([2, 3, 4]));
     }
 
+    /// `shape_from_xml_attr` refuses a non-integer dim as `Illegal` with a
+    /// `ParseError` cause, quoting the attribute.
     #[test]
     fn test_shape_from_xml_attr_rejects_non_usize() {
         use crate::errors::testing::ErrorMatcher;

@@ -259,6 +259,8 @@ mod tests {
     use super::*;
     use crate::errors::BunsenErrorKind;
 
+    /// A `Chain` initializes to its stages in order, named `a > b > c`, and
+    /// runs them in that order; `None` is the normalizer named `none`.
     #[test]
     #[serial]
     fn test_init() {
@@ -282,6 +284,8 @@ mod tests {
         );
     }
 
+    /// A `tokenizers` spec initializes to that `tokenizers` normalizer, named
+    /// for its type.
     #[cfg(feature = "tokenizer")]
     #[test]
     #[serial]
@@ -294,6 +298,7 @@ mod tests {
         assert_eq!(normalizer.normalize("ABC", None).unwrap(), "abc");
     }
 
+    /// Without the `tokenizer` feature a `tokenizers` spec is `Unsupported`.
     #[cfg(not(feature = "tokenizer"))]
     #[test]
     #[serial]
@@ -305,6 +310,9 @@ mod tests {
         assert_eq!(error.kind(), BunsenErrorKind::Unsupported);
     }
 
+    /// `parse_spec` reads a plain name, a `tokenizers:` type or JSON spec, and
+    /// a `tokenizer-json:` path; an unknown name is a `Lookup` refusal naming
+    /// it, and malformed spec JSON is `Illegal`.
     #[test]
     fn test_parse_spec() {
         assert_eq!(
@@ -339,6 +347,8 @@ mod tests {
         assert_eq!(error.kind(), BunsenErrorKind::Illegal);
     }
 
+    /// A `.json` spec reads a config from that file; a missing file is a
+    /// `Lookup` refusal.
     #[test]
     fn test_parse_spec_file() {
         let dir = tempfile::tempdir().unwrap();
@@ -358,6 +368,8 @@ mod tests {
         assert_eq!(error.kind(), BunsenErrorKind::Lookup);
     }
 
+    /// `parse_specs` gives `None` for no specs, the one spec's config for one,
+    /// and a `Chain` in order for several.
     #[test]
     fn test_parse_specs() {
         assert_eq!(
@@ -377,6 +389,8 @@ mod tests {
         );
     }
 
+    /// A builtin's availability follows its feature, and every plain builtin
+    /// name parses.
     #[test]
     fn test_builtins() {
         let builtins = TextNormalizationConfig::builtins();
@@ -391,6 +405,7 @@ mod tests {
         }
     }
 
+    /// A config round-trips through its externally tagged serde JSON.
     #[test]
     fn test_serde() {
         let config = TextNormalizationConfig::Chain(vec![

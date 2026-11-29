@@ -87,6 +87,8 @@ mod tests {
     use burn::module::DisplaySettings;
 
     use super::*;
+    /// `DistributionDisplayAdapter` displays each `Distribution` variant by
+    /// name, with its parameters as named fields.
     #[test]
     fn test_distribution_display_adapter() {
         let settings = DisplaySettings::default();

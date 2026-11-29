@@ -432,9 +432,16 @@ fn store_error(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::errors::{
-        LookupError,
-        testing::ErrorMatcher,
+    use crate::{
+        data::resources::{
+            Provenance,
+            ResolvedResource,
+            ResourceSet,
+        },
+        errors::{
+            LookupError,
+            testing::ErrorMatcher,
+        },
     };
 
     /// Writes a safetensors file with `header` and `data`.
@@ -493,17 +500,17 @@ mod tests {
             .assert_err(&safetensors_header(&dir.path().join("absent.safetensors")));
     }
 
-    /// An index names its shards once each; a checkpoint from loaded
-    /// resources is the one file, or the index's shards in its order, and
-    /// shards that are not the index's are refused.
-    #[test]
-    fn test_a_checkpoint_from_loaded_resources() {
-        use crate::data::resources::{
-            Provenance,
-            ResolvedResource,
-            ResourceSet,
-        };
+    /// A sharded checkpoint written to a temp dir, kept while the fixture
+    /// lives: its index, which names `a` and `c` in shard 1 and `b` in shard
+    /// 2, and the two shards.
+    struct ShardedFixture {
+        _dir: tempfile::TempDir,
+        index_path: PathBuf,
+        s1: PathBuf,
+        s2: PathBuf,
+    }
 
+    fn sharded_fixture() -> ShardedFixture {
         let dir = tempfile::tempdir().unwrap();
         let index_path = dir.path().join("model.safetensors.index.json");
         std::fs::write(
@@ -511,16 +518,6 @@ mod tests {
             r#"{"metadata":{"total_size":48},"weight_map":{"a":"model-00001-of-00002.safetensors","b":"model-00002-of-00002.safetensors","c":"model-00001-of-00002.safetensors"}}"#,
         )
         .unwrap();
-        let index = SafetensorsIndex::read(&index_path).unwrap();
-        assert_eq!(
-            index.shards(),
-            [
-                "model-00001-of-00002.safetensors",
-                "model-00002-of-00002.safetensors"
-            ]
-        );
-        assert_eq!(index.metadata["total_size"], 48);
-
         let shard = |name: &str, header: &str| {
             let path = dir.path().join(name);
             write_safetensors(&path, header, &[0u8; 24]);
@@ -534,50 +531,98 @@ mod tests {
             "model-00002-of-00002.safetensors",
             r#"{"b":{"dtype":"F32","shape":[6],"data_offsets":[0,24]}}"#,
         );
-        let part = |path: &Path| ResolvedResource {
-            path: path.to_path_buf(),
-            provenance: Provenance::LocalDir,
-        };
-        let loaded = |parts: Vec<(&str, &Path)>| LoadedResourceSet {
+        ShardedFixture {
+            _dir: dir,
+            index_path,
+            s1,
+            s2,
+        }
+    }
+
+    /// A loaded set named `sharded` holding `parts`, by key.
+    fn loaded(parts: Vec<(&str, &Path)>) -> LoadedResourceSet {
+        LoadedResourceSet {
             map: ResourceSet::new("sharded"),
             parts: parts
                 .into_iter()
-                .map(|(k, p)| (k.to_string(), part(p)))
+                .map(|(k, p)| {
+                    (
+                        k.to_string(),
+                        ResolvedResource {
+                            path: p.to_path_buf(),
+                            provenance: Provenance::LocalDir,
+                        },
+                    )
+                })
                 .collect(),
-        };
+        }
+    }
 
+    /// An index names its shards once each, in order, and keeps its
+    /// metadata.
+    #[test]
+    fn test_an_index_names_its_shards_once_each() {
+        let f = sharded_fixture();
+        let index = SafetensorsIndex::read(&f.index_path).unwrap();
+        assert_eq!(
+            index.shards(),
+            [
+                "model-00001-of-00002.safetensors",
+                "model-00002-of-00002.safetensors"
+            ]
+        );
+        assert_eq!(index.metadata["total_size"], 48);
+    }
+
+    /// A checkpoint from loaded resources with an index is the index's
+    /// shards, in its order, whatever the order of their keys; its headers
+    /// are every shard's.
+    #[test]
+    fn test_a_sharded_checkpoint_follows_the_index() {
+        let f = sharded_fixture();
         let sharded = loaded(vec![
-            ("checkpoint.index", &index_path),
-            ("checkpoint.00002", &s2),
-            ("checkpoint.00001", &s1),
-            ("config", &index_path),
+            ("checkpoint.index", &f.index_path),
+            ("checkpoint.00002", &f.s2),
+            ("checkpoint.00001", &f.s1),
+            ("config", &f.index_path),
         ]);
         let checkpoint = SafetensorsCheckpoint::from_loaded(&sharded, "checkpoint").unwrap();
-        assert_eq!(checkpoint.shards, [s1.clone(), s2.clone()]);
+        assert_eq!(checkpoint.shards, [f.s1.clone(), f.s2.clone()]);
         let headers = checkpoint.headers().unwrap();
         assert_eq!(headers.keys().collect::<Vec<_>>(), ["a", "b"]);
         assert_eq!(headers["b"].shape, [6]);
+    }
 
-        let single = loaded(vec![("checkpoint", &s1)]);
+    /// A checkpoint from loaded resources without an index is the one file.
+    #[test]
+    fn test_a_single_checkpoint_is_the_one_file() {
+        let f = sharded_fixture();
+        let single = loaded(vec![("checkpoint", &f.s1)]);
         assert_eq!(
             SafetensorsCheckpoint::from_loaded(&single, "checkpoint").unwrap(),
-            SafetensorsCheckpoint::single(&s1)
+            SafetensorsCheckpoint::single(&f.s1)
         );
+    }
 
+    /// Shards that are not the index's, shards with no index, and no
+    /// checkpoint at all are refused.
+    #[test]
+    fn test_shards_not_the_indexs_are_refused() {
+        let f = sharded_fixture();
         let short = loaded(vec![
-            ("checkpoint.index", &index_path),
-            ("checkpoint.00001", &s1),
+            ("checkpoint.index", &f.index_path),
+            ("checkpoint.00001", &f.s1),
         ]);
         ErrorMatcher::invalid_resource()
             .message_eq("the map's shards are not the ones the index names")
             .details_contains("model-00002-of-00002.safetensors")
             .frame_contains("sharded")
             .assert_err(&SafetensorsCheckpoint::from_loaded(&short, "checkpoint"));
-        let no_index = loaded(vec![("checkpoint.00001", &s1)]);
+        let no_index = loaded(vec![("checkpoint.00001", &f.s1)]);
         ErrorMatcher::invalid_resource()
             .message_contains("no \"checkpoint.index\"")
             .assert_err(&SafetensorsCheckpoint::from_loaded(&no_index, "checkpoint"));
-        let nothing = loaded(vec![("config", &index_path)]);
+        let nothing = loaded(vec![("config", &f.index_path)]);
         ErrorMatcher::lookup()
             .has_cause::<LookupError>()
             .assert_err(&SafetensorsCheckpoint::from_loaded(&nothing, "checkpoint"));

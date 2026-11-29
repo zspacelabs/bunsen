@@ -62,6 +62,9 @@ mod tests {
         tensor_to_vec_as,
     };
 
+    /// `timestep_embedding` puts the cosines first and the sines second, at
+    /// frequencies `exp(-ln(base) * i / half)`; at `t = 0` every cosine is 1
+    /// and every sine 0.
     #[test]
     fn test_timestep_embedding() {
         let e = timestep_embedding(6.0, 8, 10_000.0, &cpu_device());

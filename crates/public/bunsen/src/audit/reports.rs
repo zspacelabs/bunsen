@@ -407,6 +407,8 @@ mod tests {
         },
     };
 
+    /// The target directory of a test or release executable is the `target`
+    /// above its profile directory.
     #[test]
     fn test_target_dir_of() {
         let exe = Path::new("/w/target/debug/deps/foo-1234");
@@ -415,6 +417,8 @@ mod tests {
         assert_eq!(target_dir_of(exe), Some(PathBuf::from("/w/target")));
     }
 
+    /// A report path is `<root>/<backend>/<name>`; an empty, absolute, or `..`
+    /// name is refused as `Illegal`.
     #[test]
     fn test_report_path_rejects_escapes() {
         let options = ReportsOptions::new("r");
@@ -429,6 +433,9 @@ mod tests {
         }
     }
 
+    /// A backend's type path becomes a file-name-safe label, `flex` for the CPU
+    /// device, and the performance device's label is non-empty and
+    /// file-name-safe.
     #[test]
     #[serial]
     fn test_backend_label() {
@@ -448,6 +455,8 @@ mod tests {
         );
     }
 
+    /// A baseline mode parses case-insensitively, empty as `Auto`; an unknown
+    /// mode is a `Policy` refusal listing the modes.
     #[test]
     fn test_baseline_mode_parse() {
         assert_eq!(BaselineMode::parse("").unwrap(), BaselineMode::Auto);
@@ -459,6 +468,8 @@ mod tests {
             .assert_err(&BaselineMode::parse("replay"));
     }
 
+    /// `with_mode` changes the mode and keeps the root; the default mode is
+    /// `Auto`.
     #[test]
     fn test_reports_options() {
         let options = ReportsOptions::new("r");
@@ -470,6 +481,9 @@ mod tests {
         assert_eq!(options.mode(), BaselineMode::Verify);
     }
 
+    /// A series report round-trips exactly through CSV, a file, and
+    /// `write_report`; a malformed CSV is an `InvalidResource` naming the row,
+    /// and a missing file is a `Lookup`.
     #[test]
     fn test_series_report_round_trip() {
         let report = SeriesReport::new()
@@ -516,6 +530,8 @@ mod tests {
         ErrorMatcher::lookup().assert_err(&SeriesReport::read(&dir.path().join("absent.csv")));
     }
 
+    /// A column of a different length from the earlier ones panics, naming both
+    /// lengths.
     #[test]
     #[should_panic = "column \"b\" has 1 values; \"a\" has 2"]
     fn test_series_report_rejects_ragged_columns() {

@@ -58,6 +58,8 @@ mod tests {
         tensor_to_vec_as,
     };
 
+    /// `sinusoid_table` puts the sines first and the cosines second, at
+    /// frequencies `base^(-i / (half - 1))` from 1 down to `1 / base`.
     #[test]
     fn test_sinusoid_table() {
         let table = sinusoid_table(3, 6, 10000.0, &cpu_device());

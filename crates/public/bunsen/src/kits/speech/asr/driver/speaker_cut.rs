@@ -139,12 +139,15 @@ mod tests {
         SpeakerCutConfig::new()
     }
 
+    /// A speaker change after the minimum segment length cuts at the change.
     #[test]
     fn test_cuts_at_the_first_turn_past_the_minimum() {
         let a = activity(&[(Some(0), 300), (Some(1), 100), (Some(0), 100)]);
         assert_eq!(config().cut(&a, 0, 10, 500, 1000), Some(300));
     }
 
+    /// A backchannel shorter than the minimum turn, and silence between the
+    /// same speaker's stretches, do not cut.
     #[test]
     fn test_short_stretches_and_silence_do_not_cut() {
         // A backchannel of 30 frames, then silence, then the same speaker.
@@ -152,6 +155,8 @@ mod tests {
         assert_eq!(config().cut(&a, 0, 10, 500, 1000), None);
     }
 
+    /// A turn that starts before the minimum does not cut but becomes the
+    /// current speaker, so the next change past the minimum cuts.
     #[test]
     fn test_an_early_turn_moves_the_current_speaker() {
         // Speaker 1 takes over before the minimum, and holds: no cut for that
@@ -160,6 +165,9 @@ mod tests {
         assert_eq!(config().cut(&a, 0, 10, 500, 1000), Some(300));
     }
 
+    /// Window frames past the end of the activity belong to nobody and cause no
+    /// cut, and a window offset into the activity cuts relative to its own
+    /// start.
     #[test]
     fn test_frames_past_the_activity_are_nobodys() {
         let a = activity(&[(Some(0), 250)]);

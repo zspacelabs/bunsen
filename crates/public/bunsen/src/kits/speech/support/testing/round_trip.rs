@@ -263,6 +263,8 @@ mod tests {
         );
     }
 
+    /// `tts_asr_round_trip` returns a synthesis error as its own, the message
+    /// intact.
     #[test]
     fn test_round_trip_errors() {
         let error = tts_asr_round_trip(

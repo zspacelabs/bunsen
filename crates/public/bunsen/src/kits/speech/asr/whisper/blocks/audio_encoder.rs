@@ -394,6 +394,9 @@ mod tests {
         },
     };
 
+    /// `WhisperAudioEncoderConfig` and `WhisperAudioEncoder` answer the
+    /// geometry they were built with, and the encoder maps `[batch, n_mels, k]`
+    /// mels to `[batch, k / 2, d_model]`.
     #[test]
     #[serial]
     fn test_audio_encoder_forward() {

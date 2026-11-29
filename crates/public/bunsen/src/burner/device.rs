@@ -116,6 +116,7 @@ mod tests {
     use super::*;
     use crate::support::testing::cpu_device;
 
+    /// `DeviceSession::close` succeeds with work still queued on the device.
     #[test]
     fn test_close_waits_for_queued_work() {
         let device = DeviceSession::new(cpu_device());
@@ -125,12 +126,16 @@ mod tests {
         device.close().unwrap();
     }
 
+    /// Dropping a `DeviceSession` with a live tensor on its device waits
+    /// without panicking.
     #[test]
     fn test_drop_waits_without_panicking() {
         let device: DeviceSession = cpu_device().into();
         let _x = Tensor::<1>::zeros([8], device.device());
     }
 
+    /// A `DeviceSession` derefs to, and `device` returns, the device it was
+    /// opened on.
     #[test]
     fn test_derefs_to_its_device() {
         let device = DeviceSession::new(cpu_device());

@@ -51,6 +51,8 @@ impl TranscriptEvent {
 mod tests {
     use super::*;
 
+    /// `TranscriptEvent::is_committed` tells `Committed` from `Draft`, and
+    /// `segment` returns the segment of either.
     #[test]
     fn test_segment_accessors() {
         let segment = TranscriptSegment {

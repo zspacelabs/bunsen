@@ -637,6 +637,8 @@ mod tests {
 
     type F = f32;
 
+    /// `SlidingStftConfig` defaults to a 768-sample periodic Hann window, hop
+    /// 256, `n_fft` 1024 (513 bins), and validates.
     #[test]
     fn test_config_meta() {
         let cfg = SlidingStftConfig::new();
@@ -653,6 +655,9 @@ mod tests {
         cfg.try_validate().unwrap();
     }
 
+    /// `try_validate` refuses a zero hop, a hop past the window, a window past
+    /// `n_fft`, and a non-power-of-two `n_fft`, each as an `Illegal` with a
+    /// `ConstraintError` cause.
     #[test]
     fn test_validate_rejects_bad_geometry() {
         for bad in [
@@ -672,6 +677,9 @@ mod tests {
         }
     }
 
+    /// An initialized `SlidingStft` agrees with its config's meta and stores
+    /// the `win_len` window coefficients; its stream context's queue starts
+    /// zeroed at `[batch, win_len]`.
     #[test]
     #[serial]
     fn test_init_meta_matches_config() {
@@ -755,6 +763,7 @@ mod tests {
         assert_eq!(moved_ctx.batch_size(), ctx.batch_size());
     }
 
+    /// `new_stream_context` panics on a zero batch size.
     #[test]
     #[serial]
     #[should_panic(expected = "batch_size must be non-zero")]
@@ -971,6 +980,8 @@ mod tests {
         }
     }
 
+    /// `analyze_stream` matches a host sliding queue and naive windowed DFT,
+    /// hop by hop, through the zero-padded warmup and after.
     #[test]
     #[serial]
     fn test_forward_matches_naive_dft() {
@@ -1011,6 +1022,8 @@ mod tests {
         }
     }
 
+    /// `analyze_hops_stream` over a run of hops matches `analyze_stream` hop by
+    /// hop, in its output and its final queue, overlapping frames or not.
     #[test]
     #[serial]
     fn test_analyze_hops_stream_matches_stepwise() {
@@ -1057,6 +1070,7 @@ mod tests {
         }
     }
 
+    /// `reset` zeroes a used stream context's queue.
     #[test]
     #[serial]
     fn test_reset() {

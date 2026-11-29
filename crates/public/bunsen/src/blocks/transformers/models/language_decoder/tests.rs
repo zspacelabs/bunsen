@@ -107,9 +107,8 @@ fn hybrid() -> LmDecoderVariantConfig {
 }
 
 /// The variant and its structure build the same model, and the meta
-/// agrees across the structure and the model; the KV cache takes the
-/// stack's geometry and the model's pre-size, uncapped where the stack
-/// builds its rotary tables to order.
+/// agrees across the structure and the model; a sliced head gives fewer
+/// logits than the vocabulary.
 #[test]
 #[serial]
 fn test_pathways_and_meta() {
@@ -132,7 +131,15 @@ fn test_pathways_and_meta() {
     sliced.head = sliced.head.clone().with_vocab(Some(30));
     let sliced: LmDecoderModel = sliced.init(&device);
     assert_eq!((sliced.n_vocab(), sliced.n_logits()), (40, 30));
+}
 
+/// The KV cache takes the stack's geometry and the model's pre-size,
+/// uncapped where the stack builds its rotary tables to order.
+#[test]
+#[serial]
+fn test_kv_cache_config() {
+    let device = cpu_device();
+    let a: LmDecoderModel = uniform(2).with_kv_cache_pre_size(16).init(&device);
     let config = a.kv_cache_config();
     assert_eq!(
         (

@@ -1031,6 +1031,9 @@ mod tests {
         },
     };
 
+    /// The 16 kHz and 8 kHz signal configs carry their rate's STFT and chunk
+    /// geometry, and the same widths, through `to_stft` and `to_structure`,
+    /// each valid.
     #[test]
     fn test_config_meta() {
         {
@@ -1090,6 +1093,8 @@ mod tests {
         }
     }
 
+    /// A structure whose encoder input does not match the magnitude bins is
+    /// `Illegal`, with a `ConstraintError` cause.
     #[test]
     fn test_validate_rejects_mismatch() {
         // An encoder whose input does not match the magnitude bins is invalid.
@@ -1184,6 +1189,8 @@ mod tests {
             .assert_err(&signal.try_to_structure());
     }
 
+    /// For both rates, a `SileroVad` agrees with its structure config on its
+    /// meta.
     #[test]
     #[serial]
     fn test_config_meta_matches_module() {
@@ -1270,6 +1277,8 @@ mod tests {
         );
     }
 
+    /// For both rates, one step maps `[batch, context + chunk]` samples to
+    /// `[batch]` probabilities in `[0, 1]` and a `[2, batch, 128]` state.
     #[test]
     #[serial]
     fn test_forward_shapes_and_range() {
@@ -1303,6 +1312,9 @@ mod tests {
         }
     }
 
+    /// For both rates, `forward_sequence` maps `[steps, batch, context +
+    /// chunk]` samples to `[steps, batch]` probabilities and a `[2, batch,
+    /// 128]` state.
     #[test]
     #[serial]
     fn test_forward_sequence_shapes() {
@@ -1377,6 +1389,8 @@ mod tests {
             .assert_approx_eq::<F>(&state.into_data_as::<F>(), tol);
     }
 
+    /// `forward_sequence` matches the single-step forward looped with its state
+    /// carried, on a plain device.
     #[test]
     #[serial]
     fn test_sequence_matches_stepwise_no_ad() {
@@ -1384,6 +1398,8 @@ mod tests {
         check_sequence_matches_stepwise(&device);
     }
 
+    /// `forward_sequence` matches the single-step forward looped with its state
+    /// carried, on an autodiff device.
     #[test]
     #[serial]
     fn test_sequence_matches_stepwise_autodiff() {
