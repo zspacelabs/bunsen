@@ -5,6 +5,15 @@
 //! in bunsen's own unit tests). The feature also turns on `flex`, the CPU
 //! backend behind [`cpu_device`].
 //!
+//! **The test vocabulary is public.** A helper a test of bunsen's is written
+//! with (an assertion, a matcher, a fixture reader, a toy harness, a toy
+//! model's builder) is `pub` under `testing`, documented, in the `testing`
+//! module of what it tests (`kits::images::support::testing`,
+//! `blocks::transformers::models::language_decoder::testing`), never
+//! `#[cfg(test)]` or `pub(crate)`: a user's tests of code built on bunsen
+//! check it the way bunsen's own do. A model's private seam a test reaches
+//! into is not vocabulary, and stays crate-local.
+//!
 //! # Test devices
 //!
 //! A test takes its device from one of two functions, not from a concrete
