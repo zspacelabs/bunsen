@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stream Extras · The Modelopedia</title>
+<meta name="description" content="nanochat 2026&#x27;s extra paths: the smear, x₀ mixing, value embeddings, the backout.">
+<link rel="stylesheet" href="style.css">
+<script>try{var t=localStorage.getItem('mp-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+</head>
+<body>
+<details class="mobile-nav"><summary>The Modelopedia — contents</summary><ol><li><a href="index.html">Overview</a></li><li><a href="names.html">Reading the Names</a></li><li><a href="algebra.html">The Conv-Net Algebra</a></li><li><a href="c-conv.html">Convolution Blocks</a></li><li><a href="c-norm.html">Normalization</a></li><li><a href="c-residual.html">The Residual Unit</a></li><li><a href="c-units.html">Unit Kinds</a></li><li><a href="c-shortcut.html">Shortcuts</a></li><li><a href="c-attention.html">Channel Attention</a></li><li><a href="c-res2.html">Scale Split (Res2)</a></li><li><a href="c-splitattn.html">Split Attention</a></li><li><a href="c-sk.html">Selective Kernel</a></li><li><a href="c-sampling.html">Stems & Downsampling</a></li><li><a href="c-drop.html">Structured Regularizers</a></li><li><a href="c-head.html">The Head</a></li><li><a href="f-resnet.html">ResNet</a></li><li><a href="f-resnext.html">ResNeXt & Wide ResNet</a></li><li><a href="f-resnetv2.html">ResNetV2 & BiT</a></li><li><a href="f-res2net.html">Res2Net</a></li><li><a href="f-sknet.html">SKNet</a></li><li><a href="f-resnest.html">ResNeSt</a></li><li><a href="f-regnet.html">RegNet</a></li><li><a href="tx-algebra.html">From Units to Blocks</a></li><li><a href="t-patch.html">Patches & Tokens</a></li><li><a href="t-attention.html">Self-Attention</a></li><li><a href="t-mlp.html">The MLP</a></li><li><a href="t-sublayer.html">The Residual Sublayer</a></li><li><a href="t-window.html">Window Attention</a></li><li><a href="t-merge.html">Patch Merging</a></li><li><a href="t-pool.html">Token Pools & Head</a></li><li><a href="f-vit.html">ViT</a></li><li><a href="f-deit.html">DeiT & DeiT III</a></li><li><a href="f-clip.html">CLIP, SigLIP, AIMv2 & BEiT3</a></li><li><a href="f-dino.html">DINOv2 & Registers</a></li><li><a href="f-swin.html">Swin</a></li><li><a href="lm-algebra.html">The Language-Model Algebra</a></li><li><a href="l-embed.html">Embedding & Head</a></li><li><a href="l-attention.html">Causal Self-Attention</a></li><li><a href="l-rope.html">Rotary Positions</a></li><li><a href="l-mask.html">Masks, Windows & Patterns</a></li><li><a href="l-logits.html">Logit Control</a></li><li><a href="l-mlp.html">The Feed-Forward</a></li><li><a href="l-sublayer.html">Sublayers & Norms</a></li><li><a href="l-deltanet.html">The Gated DeltaNet</a></li><li><a href="l-stream.html">Stream Extras</a></li><li><a href="l-cache.html">Decoding State</a></li><li><a href="f-nanochat.html">nanochat</a></li><li><a href="f-qwen3.html">Qwen3</a></li><li><a href="f-gemma.html">Gemma 1, 2 & 3</a></li><li><a href="f-qwen35.html">Qwen3.5</a></li><li><a href="f-modernbert.html">ModernBERT</a></li><li><a href="f-laya.html">Laya</a></li><li><a href="sp-algebra.html">From Sound to Tokens and Back</a></li><li><a href="s-frontend.html">Log-Mel Front Ends</a></li><li><a href="s-stem.html">Stems & Frame Rates</a></li><li><a href="s-encoder.html">Audio Encoders</a></li><li><a href="s-conformer.html">The Conformer</a></li><li><a href="s-bridge.html">Bridges</a></li><li><a href="s-transducer.html">Transducers</a></li><li><a href="s-codec.html">Neural Codecs</a></li><li><a href="s-codes.html">Language Models over Codes</a></li><li><a href="s-routes.html">Routes & Experts</a></li><li><a href="s-stream.html">Streams & Windows</a></li><li><a href="f-whisper.html">Whisper</a></li><li><a href="f-qwen3asr.html">Qwen3-ASR</a></li><li><a href="f-voxtral.html">Voxtral Realtime</a></li><li><a href="f-parakeet.html">Parakeet TDT</a></li><li><a href="f-qwen3tts.html">Qwen3-TTS</a></li><li><a href="f-zonos3.html">ZONOS3-Mini</a></li><li><a href="references.html">References</a></li></ol></details>
+<div class="layout">
+<nav class="side" aria-label="Book contents">
+<a class="brand" href="index.html">The Modelopedia</a>
+<div class="tag">bunsen's image, language and speech models, as one modular algebra</div><div class="tag"><a href="../index.html">← The Bunsen Book</a></div>
+<h4>Orientation</h4><ol><li><a href="index.html">Overview</a></li><li><a href="names.html">Reading the Names</a></li></ol><h4>I · Conv nets</h4><ol><li><a href="algebra.html">The Conv-Net Algebra</a></li><li><a href="c-conv.html">Convolution Blocks</a></li><li><a href="c-norm.html">Normalization</a></li><li><a href="c-residual.html">The Residual Unit</a></li><li><a href="c-units.html">Unit Kinds</a></li><li><a href="c-shortcut.html">Shortcuts</a></li><li><a href="c-attention.html">Channel Attention</a></li><li><a href="c-res2.html">Scale Split (Res2)</a></li><li><a href="c-splitattn.html">Split Attention</a></li><li><a href="c-sk.html">Selective Kernel</a></li><li><a href="c-sampling.html">Stems & Downsampling</a></li><li><a href="c-drop.html">Structured Regularizers</a></li><li><a href="c-head.html">The Head</a></li></ol><h4>I · Conv families</h4><ol><li><a href="f-resnet.html">ResNet</a></li><li><a href="f-resnext.html">ResNeXt & Wide ResNet</a></li><li><a href="f-resnetv2.html">ResNetV2 & BiT</a></li><li><a href="f-res2net.html">Res2Net</a></li><li><a href="f-sknet.html">SKNet</a></li><li><a href="f-resnest.html">ResNeSt</a></li><li><a href="f-regnet.html">RegNet</a></li></ol><h4>II · Vision transformers</h4><ol><li><a href="tx-algebra.html">From Units to Blocks</a></li><li><a href="t-patch.html">Patches & Tokens</a></li><li><a href="t-attention.html">Self-Attention</a></li><li><a href="t-mlp.html">The MLP</a></li><li><a href="t-sublayer.html">The Residual Sublayer</a></li><li><a href="t-window.html">Window Attention</a></li><li><a href="t-merge.html">Patch Merging</a></li><li><a href="t-pool.html">Token Pools & Head</a></li></ol><h4>II · Vision families</h4><ol><li><a href="f-vit.html">ViT</a></li><li><a href="f-deit.html">DeiT & DeiT III</a></li><li><a href="f-clip.html">CLIP, SigLIP, AIMv2 & BEiT3</a></li><li><a href="f-dino.html">DINOv2 & Registers</a></li><li><a href="f-swin.html">Swin</a></li></ol><h4>III · Language models</h4><ol><li><a href="lm-algebra.html">The Language-Model Algebra</a></li><li><a href="l-embed.html">Embedding & Head</a></li><li><a href="l-attention.html">Causal Self-Attention</a></li><li><a href="l-rope.html">Rotary Positions</a></li><li><a href="l-mask.html">Masks, Windows & Patterns</a></li><li><a href="l-logits.html">Logit Control</a></li><li><a href="l-mlp.html">The Feed-Forward</a></li><li><a href="l-sublayer.html">Sublayers & Norms</a></li><li><a href="l-deltanet.html">The Gated DeltaNet</a></li><li><a href="l-stream.html" class=here>Stream Extras</a></li><li><a href="l-cache.html">Decoding State</a></li></ol><h4>III · Language families</h4><ol><li><a href="f-nanochat.html">nanochat</a></li><li><a href="f-qwen3.html">Qwen3</a></li><li><a href="f-gemma.html">Gemma 1, 2 & 3</a></li><li><a href="f-qwen35.html">Qwen3.5</a></li><li><a href="f-modernbert.html">ModernBERT</a></li><li><a href="f-laya.html">Laya</a></li></ol><h4>IV · Speech</h4><ol><li><a href="sp-algebra.html">From Sound to Tokens and Back</a></li><li><a href="s-frontend.html">Log-Mel Front Ends</a></li><li><a href="s-stem.html">Stems & Frame Rates</a></li><li><a href="s-encoder.html">Audio Encoders</a></li><li><a href="s-conformer.html">The Conformer</a></li><li><a href="s-bridge.html">Bridges</a></li><li><a href="s-transducer.html">Transducers</a></li><li><a href="s-codec.html">Neural Codecs</a></li><li><a href="s-codes.html">Language Models over Codes</a></li><li><a href="s-routes.html">Routes & Experts</a></li><li><a href="s-stream.html">Streams & Windows</a></li></ol><h4>IV · Speech families</h4><ol><li><a href="f-whisper.html">Whisper</a></li><li><a href="f-qwen3asr.html">Qwen3-ASR</a></li><li><a href="f-voxtral.html">Voxtral Realtime</a></li><li><a href="f-parakeet.html">Parakeet TDT</a></li><li><a href="f-qwen3tts.html">Qwen3-TTS</a></li><li><a href="f-zonos3.html">ZONOS3-Mini</a></li></ol><h4>Back matter</h4><ol><li><a href="references.html">References</a></li></ol>
+<div class="theme"><button type="button" id="theme">toggle theme</button></div>
+</nav>
+<main>
+<header class="page"><div class="kicker">Combinator</div><h1>Stream Extras</h1><p class="lede">nanochat 2026&#x27;s extra paths: the smear, x₀ mixing, value embeddings, the backout.</p></header>
+<div class="prose">
+<p>A plain pre-norm stack has one path: the embedding enters the stream, and each sublayer adds to it. nanochat's
+2026 model adds four more paths around and inside the stack. Each is off by default in bunsen's nanochat config, and
+all are on in upstream's 2026 model<sup class="cite">[<a href="#ref-1" title="nanochat: the best ChatGPT that $100 can buy (2025)">1</a>]</sup>. The x₀ mixing and the value embeddings come from the
+community speedruns of training a small GPT as fast as possible<sup class="cite">[<a href="#ref-2" title="modded-nanogpt: NanoGPT (124M) speedrun (2024)">2</a>]</sup>; upstream adopted them alongside
+the smear and the backout. None of them changes the
+layer's shape. Each is one more addition, or a scale on one.</p>
+</div>
+
+<section>
+<h2 id="paths">Four paths</h2>
+<figure class="fig"><svg viewBox="0 0 960 330" role="img" aria-label="nanochat 2026 stream extras"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker><marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ahh"/></marker></defs><path d="M40,170 L900,170" class="wire" style="stroke-width:5;opacity:.3"/><path d="M40,170 L920,170" class="ar" marker-end="url(#ah)"/><rect x="40" y="60" width="92" height="40" rx="4" class="b io"/><text x="86.0" y="80.0" class="xs" text-anchor="middle" dominant-baseline="middle" >embed + norm</text><path d="M86,100 L86,158" class="ar" marker-end="url(#ah)"/><rect x="140" y="60" width="104" height="40" rx="6" class="b act"/><text x="192.0" y="73.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >smear</text><text x="192.0" y="89.0" class="xs" text-anchor="middle" dominant-baseline="middle" >+ λσ(g)·x₍t−1₎</text><path d="M192,100 L192,158" class="ar hi" marker-end="url(#ahh)"/><text x="192" y="48" class="xs" text-anchor="middle" dominant-baseline="middle" >① previous token</text><text x="40" y="192" class="mt" text-anchor="start" dominant-baseline="middle" >x₀</text><rect x="300" y="148" width="120" height="44" rx="6" class="b mix"/><text x="360.0" y="170.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >block i</text><text x="360" y="136" class="xs" text-anchor="middle" dominant-baseline="middle" >② x ← λᵢ·x + μᵢ·x₀</text><rect x="520" y="148" width="120" height="44" rx="6" class="b mix"/><text x="580.0" y="170.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >block L/2</text><text x="580" y="136" class="xs" text-anchor="middle" dominant-baseline="middle" >② x ← λᵢ·x + μᵢ·x₀</text><rect x="740" y="148" width="120" height="44" rx="6" class="b mix"/><text x="800.0" y="170.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >block L</text><text x="800" y="136" class="xs" text-anchor="middle" dominant-baseline="middle" >② x ← λᵢ·x + μᵢ·x₀</text><path d="M86,210 L86,230 L790,230 L790,192" class="ar dash"/><text x="260" y="244" class="xs" text-anchor="middle" dominant-baseline="middle" >x₀ is fed to every block (μᵢ), and the stream rescaled (λᵢ)</text><rect x="560" y="252" width="150" height="40" rx="6" class="b conv"/><text x="635.0" y="265.0" class="lbl" text-anchor="middle" dominant-baseline="middle" >value embeddings</text><text x="635.0" y="281.0" class="xs" text-anchor="middle" dominant-baseline="middle" >alternate layers + last</text><path d="M600,252 L600,192" class="ar hi" marker-end="url(#ahh)"/><text x="635" y="306" class="xs" text-anchor="middle" dominant-baseline="middle" >③ token-indexed values, gated into V</text><path d="M660,170 L660,100 L880,100 L880,159" class="ar hi" marker-end="url(#ahh)"/><circle cx="880" cy="170" r="10" class="add"/><text x="880" y="171" class="ttl" text-anchor="middle" dominant-baseline="middle" >−</text><text x="770" y="90" class="xs" text-anchor="middle" dominant-baseline="middle" >④ backout: subtract β·x at L/2 before the final norm</text><text x="480" y="22" class="ttl" text-anchor="middle" dominant-baseline="middle" >upstream nanochat's 2026 additions: four extra paths around a plain pre-norm stack</text></svg>
+<figcaption><b>Around the stack.</b> ① the smear mixes in the previous token's embedding; ② every block re-reads
+the embedding; ③ some layers add a token-indexed value table inside attention; ④ the backout subtracts part of the
+mid-stack stream before the head.</figcaption></figure>
+</section>
+
+<section>
+<h2 id="smear">① The smear</h2>
+<p>Before the first layer, each position adds the previous position's embedding, scaled by a learned gate:
+<span class="math">x<sub>t</sub> += λ · σ(W x<sub>t</sub>[:24]) · x<sub>t−1</sub></span>. The gate reads the first
+24 channels of the position itself. This gives every position a cheap bigram feature before any attention runs,
+work an early attention head would otherwise have to do. It has one decoding consequence: a step past the first position
+needs the token before it, so a smeared model's forward takes the previous token as an argument. The model keeps no
+state of its own, so a decode that rewinds stays correct.</p>
+</section>
+
+<section>
+<h2 id="lambdas">② Re-reading the embedding</h2>
+<p>Before each block <i>i</i>, the stream is rescaled and the normalized embedding mixed back in:
+<span class="math">x ← λ<sub>i</sub> x + μ<sub>i</sub> x₀</span>, with learned scalars per layer. Pre-norm
+lets the stream's norm grow with depth, which shrinks the embedding's share of it. λ lets the model
+control that growth layer by layer, and μ gives every layer direct access to token identity, much like DenseNet's
+or a U-Net's skip connections.</p>
+</section>
+
+<section>
+<h2 id="values">③ Value embeddings</h2>
+<p>On alternate layers, including the last, attention's values get a second input: a table indexed by token id, of
+the values' width, added through a gate read from the attention's input,
+<span class="math">v += 3 · σ(W x[:12]) · VE[id]</span>. This follows ResFormer's value residual, which feeds the
+first layer's values to later layers to counter attention concentrating on a few tokens in deep
+stacks<sup class="cite">[<a href="#ref-3" title="Value Residual Learning For Alleviating Attention Concentration In Transformers (2024)">3</a>]</sup>; the speedrun form uses a token table instead of the first layer's values. Each value table
+is another <span class="math">[V, H<sub>kv</sub>·d]</span> matrix, so the extras are mostly embedding parameters,
+which are cheap to train and free to look up.</p>
+</section>
+
+<section>
+<h2 id="backout">④ The backout</h2>
+<p>The stream at the middle of the stack, after block <span class="math">L/2</span>, is scaled by a learned
+<span class="math">β</span> and subtracted from the final stream before the final norm. One reading: early
+layers write features the head doesn't need (local syntax, token identity), and the backout lets the model cancel
+part of them in one step rather than spending later layers erasing them.</p>
+<div class="callout defer"><span class="t">Used by</span>
+<a href="f-nanochat.html#v2026">nanochat (2026)</a> only · in bunsen the stack takes them as side inputs, so the
+layers themselves are unchanged</div>
+</section>
+
+<section><h2>Cited on this page</h2><ol class="refs-page"><li id="ref-1">A. Karpathy. <a href="references.html#karpathy2025">nanochat: the best ChatGPT that $100 can buy</a>. GitHub, 2025. <a href="https://github.com/karpathy/nanochat">↗</a></li><li id="ref-2">K. Jordan, et al. <a href="references.html#jordan2024">modded-nanogpt: NanoGPT (124M) speedrun</a>. GitHub, 2024. <a href="https://github.com/KellerJordan/modded-nanogpt">↗</a></li><li id="ref-3">Z. Zhou, T. Wu, Z. Jiang, Z. Lan. <a href="references.html#zhou2024">Value Residual Learning For Alleviating Attention Concentration In Transformers</a>. arXiv, 2024. <a href="https://arxiv.org/abs/2410.17897">↗</a></li></ol></section>
+<div class="pager"><a href="l-deltanet.html"><span class="d">← previous</span>The Gated DeltaNet</a><a href="l-cache.html" style="text-align:right"><span class="d">next →</span>Decoding State</a></div>
+</main>
+</div>
+<script src="book.js"></script>
+</body>
+</html>

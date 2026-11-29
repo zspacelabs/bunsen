@@ -35,10 +35,10 @@
             const path_to_root = "../";
             const default_light_theme = "rust";
             const default_dark_theme = "ayu";
-            window.path_to_searchindex_js = "../searchindex-0591b7e1.js";
+            window.path_to_searchindex_js = "../searchindex-ea832be7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-8ef3ccc5.js"></script>
+        <script src="../toc-ef9ea2f5.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -248,6 +248,13 @@ tests read is collected in one dev crate, <code>bunsen-test-audio</code>, whose
 records where each clip came from and under what licence; a fixture that is a
 model’s output on a clip stays in the <code>testdata/</code> of that model’s validation
 crate.</p>
+<p>Images come in two tiers. Basic tests read open images, CC0 photos collected
+in <code>bunsen-test-images</code>. The image validation reads <code>ImageNet</code>’s own
+validation images, which may not be redistributed: they are pulled at run
+time from a gated Hub mirror with the user’s token, and only the reference’s
+outputs on them, and a digest of its preprocessed input, are committed. The
+preprocessed inputs stay in the local cache, so a fresh checkout runs the
+fixture plan and script before those checks (<code>timm-model-validation</code>’s docs).</p>
 <p>Data is pinned the way models are: <code>cargo catalog</code> reads a dataset’s listing
 at a pinned revision and lists the digests a <a href="../systems/data/datasets.html">shard set</a>
 verifies against.</p>
