@@ -1463,10 +1463,10 @@ mod tests {
             seeded_tensor(102, [16, 16], Distribution::Normal(0.0, 1.0), &device);
         let tokens: Tensor<2, Int> = Tensor::from_data([[3, 1, 4, 1, 5, 9]], &device);
 
-        gpt.lm.embedding.weight = Param::from_tensor(table.clone());
+        gpt.lm.embedding.weight = table.clone().into();
         let logits = gpt.forward(tokens.clone(), &mut None);
 
-        gpt.lm.embedding.weight = Param::from_tensor(table.mul_scalar(8.0));
+        gpt.lm.embedding.weight = table.mul_scalar(8.0).into();
         let scaled = gpt.forward(tokens, &mut None);
 
         scaled

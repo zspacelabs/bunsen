@@ -9,10 +9,7 @@ use core::ops::Range;
 use burn::{
     Tensor,
     config::Config,
-    module::{
-        Module,
-        Param,
-    },
+    module::Module,
     tensor::Device,
 };
 
@@ -27,7 +24,10 @@ use crate::{
             DecoderStackMeta,
             DecoderStackStructureConfig,
         },
-        embedding::RotarySet,
+        embedding::{
+            RotarySet,
+            TokenTable,
+        },
         head::{
             LmHead,
             LmHeadConfig,
@@ -231,7 +231,7 @@ impl LmStackDecoder {
     pub fn logits(
         &self,
         hidden: Tensor<3>,
-        table: Option<&Param<Tensor<2>>>,
+        table: Option<&TokenTable>,
     ) -> Tensor<3> {
         #[cfg(any(debug_assertions, test))]
         let [batch, seq] = crate::contracts::unpack_shape_contract!(

@@ -47,7 +47,7 @@ fn check_row(row: &str) {
     let record = &fixture[row];
     let bundle = load_construct_with(row, &device, LoadPolicy::performance());
     assert_eq!(
-        bundle.model.embedding.weight.val().dtype(),
+        bundle.model.embedding.weight.dtype(),
         DType::BF16,
         "{row}: performance() keeps bf16 where CUDA accelerates it"
     );
@@ -124,7 +124,7 @@ fn check_long(row: &str) {
     let reference = &record.bf16;
     let bundle = load_construct_with(row, &device, LoadPolicy::performance());
     assert_eq!(
-        bundle.model.embedding.weight.val().dtype(),
+        bundle.model.embedding.weight.dtype(),
         DType::BF16,
         "{row}: performance() keeps bf16 where CUDA accelerates it"
     );
