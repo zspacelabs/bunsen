@@ -194,21 +194,16 @@ impl Prefabs for DeiTContractConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::burner::module::ToStructureConfig;
+    use crate::kits::images::support::testing::assert_prefabs_lower;
 
     /// Every prefab lowers, at its name's size; the distilled ones are named
     /// so.
     #[test]
     fn test_prefabs_lower() {
-        for name in DeiTContractConfig::prefab_names() {
-            let config = DeiTContractConfig::expect_prefab(name);
-            config
-                .try_to_structure()
-                .unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_prefabs_lower::<DeiTContractConfig>(16, |name, config| {
             let size = name.rsplit('_').next().unwrap();
             assert_eq!(config.vit.image_size.to_string(), size, "{name}");
             assert_eq!(config.distilled, name.contains("distilled"), "{name}");
-        }
-        assert_eq!(DeiTContractConfig::prefab_names().len(), 16);
+        });
     }
 }

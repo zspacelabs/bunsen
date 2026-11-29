@@ -9,28 +9,19 @@
 //! [`load_vit_tensors`]; each layer's map, the output tokens, the pooled
 //! features and the logits are checked against timm's.
 
-use burn::prelude::*;
 use serial_test::serial;
 
 use super::DeiTContractConfig;
 use crate::{
-    blocks::transformers::models::vision_encoder::VisionEncoderModel,
-    burner::module::ModuleInit,
     kits::images::{
-        classification::{
-            driver::ImageClassifier,
-            vit::{
-                ViTContractConfig,
-                interop::timm::load_vit_tensors,
-            },
+        classification::vit::{
+            ViTContractConfig,
+            interop::timm::load_vit_tensors,
         },
-        support::encoder::{
-            ImageEncoder,
-            ImageFeatures,
-        },
+        support::testing::check_image_toy,
     },
     support::testing::{
-        ToyFixture,
+        Leftover,
         guarded_performance_device,
         testdata,
     },
@@ -49,23 +40,13 @@ fn check_toy(
     policy: DeiTContractConfig,
 ) {
     let (device, _memory) = guarded_performance_device();
-    let path = testdata!("deit").join(format!("{name}.safetensors"));
-    let mut fixture = ToyFixture::load(path, &device);
-    let mut model: VisionEncoderModel = policy.init(&device);
-    let applied = load_vit_tensors(&mut model, fixture.take_weights()).expect("load the toy");
-    assert!(applied.unused.is_empty(), "{name}: {:?}", applied.unused);
-    let images: Tensor<4> = fixture.io("images");
-    let layers = model.forward_intermediates(images.clone());
-    assert_eq!(layers.len(), 2, "{name}: two layers");
-    for (k, layer) in layers.into_iter().enumerate() {
-        fixture.assert_io(name, &format!("layer_{k}"), layer);
-    }
-    let ImageFeatures::Tokens { tokens, .. } = model.forward_features(images.clone()) else {
-        panic!("{name}: a DeiT's features are tokens");
-    };
-    fixture.assert_io(name, "features", tokens);
-    fixture.assert_io(name, "pooled", model.forward_pooled(images.clone()));
-    fixture.assert_io(name, "logits", model.forward_logits(images));
+    check_image_toy(
+        testdata!("deit").join(format!("{name}.safetensors")),
+        &policy,
+        |model, weights| load_vit_tensors(model, weights),
+        Leftover::None,
+        &device,
+    );
 }
 
 /// The distillation token and its classifier, averaged with the class

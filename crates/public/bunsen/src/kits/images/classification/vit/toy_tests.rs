@@ -21,10 +21,7 @@
 //! layer's map, the output tokens, the pooled features and the logits are
 //! checked against timm's.
 
-use burn::{
-    nn::RmsNormConfig,
-    prelude::*,
-};
+use burn::nn::RmsNormConfig;
 use serial_test::serial;
 
 use super::{
@@ -37,23 +34,16 @@ use crate::{
         activation::BunsenActivationConfig,
         norm::BunsenLayerNormConfig,
         transformers::{
-            models::vision_encoder::{
-                TokenPoolKind,
-                VisionEncoderModel,
-            },
+            models::vision_encoder::TokenPoolKind,
             sublayer::NormPlacement,
         },
     },
-    burner::module::ModuleInit,
-    kits::images::{
-        classification::driver::ImageClassifier,
-        support::encoder::{
-            ImageEncoder,
-            ImageFeatures,
-        },
+    kits::images::support::testing::{
+        ImageToy,
+        check_image_toy,
     },
     support::testing::{
-        ToyFixture,
+        Leftover,
         guarded_performance_device,
         testdata,
     },
@@ -65,21 +55,6 @@ fn toy_policy() -> ViTContractConfig {
     ViTContractConfig::new(16, 4, 16, 2, 2, 10)
 }
 
-/// The toy `name` of `policy`, its weights loaded, and its fixture's
-/// answers.
-fn load_toy(
-    name: &str,
-    policy: ViTContractConfig,
-    device: &Device,
-) -> (VisionEncoderModel, ToyFixture) {
-    let path = testdata!("vit").join(format!("{name}.safetensors"));
-    let mut fixture = ToyFixture::load(path, device);
-    let mut model: VisionEncoderModel = policy.init(device);
-    let applied = load_vit_tensors(&mut model, fixture.take_weights()).expect("load the toy");
-    assert!(applied.unused.is_empty(), "{name}: {:?}", applied.unused);
-    (model, fixture)
-}
-
 /// Every layer, the output tokens, the pooled features and the logits are
 /// timm's.
 fn check_toy(
@@ -87,19 +62,13 @@ fn check_toy(
     policy: ViTContractConfig,
 ) {
     let (device, _memory) = guarded_performance_device();
-    let (model, fixture) = load_toy(name, policy, &device);
-    let images: Tensor<4> = fixture.io("images");
-    let layers = model.forward_intermediates(images.clone());
-    assert_eq!(layers.len(), 2, "{name}: two layers");
-    for (k, layer) in layers.into_iter().enumerate() {
-        fixture.assert_io(name, &format!("layer_{k}"), layer);
-    }
-    let ImageFeatures::Tokens { tokens, .. } = model.forward_features(images.clone()) else {
-        panic!("{name}: a ViT's features are tokens");
-    };
-    fixture.assert_io(name, "features", tokens);
-    fixture.assert_io(name, "pooled", model.forward_pooled(images.clone()));
-    fixture.assert_io(name, "logits", model.forward_logits(images));
+    check_image_toy(
+        testdata!("vit").join(format!("{name}.safetensors")),
+        &policy,
+        |model, weights| load_vit_tensors(model, weights),
+        Leftover::None,
+        &device,
+    );
 }
 
 #[test]
@@ -327,24 +296,14 @@ fn check_openai_toy(
     policy: ViTContractConfig,
 ) {
     let (device, _memory) = guarded_performance_device();
-    let path = testdata!("vit").join(format!("{name}.safetensors"));
-    let mut fixture = ToyFixture::load(path, &device);
-    let mut model: VisionEncoderModel = policy.clone().init(&device);
-    let applied = load_vit_tensors(&mut model, fixture.take_weights()).expect("load the toy");
-    assert_eq!(
-        applied.unused,
-        ["text_projection", "transformer.resblocks.0.ln_1.weight"],
-        "{name}: the text tower is all that's left"
-    );
-    let images: Tensor<4> = fixture.io("images");
-    for (k, layer) in model
-        .forward_intermediates(images.clone())
-        .into_iter()
-        .enumerate()
-    {
-        fixture.assert_io(name, &format!("layer_{k}"), layer);
-    }
-    fixture.assert_io(name, "logits", model.forward_logits(images));
+    ImageToy::load(
+        testdata!("vit").join(format!("{name}.safetensors")),
+        &policy,
+        |model, weights| load_vit_tensors(model, weights),
+        Leftover::Exactly(&["text_projection", "transformer.resblocks.0.ln_1.weight"]),
+        &device,
+    )
+    .check();
 }
 
 /// A hybrid on 32x32 images: the hybrid `ViT`'s `ResNetV2` backbone of two

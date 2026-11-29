@@ -144,19 +144,15 @@ impl Prefabs for Res2NetContractConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        blocks::{
-            conv::ConvBlock2dMeta,
-            images::models::conv_net::ConvChainMeta,
-        },
-        burner::module::ToStructureConfig,
+    use crate::kits::images::support::testing::{
+        ConvStageRow,
+        assert_prefab_stages,
     };
 
     /// Each architecture as timm builds it: its stem's conv widths, and each
     /// stage's `(depth, width, mixer width)`, read from timm's modules (the
     /// mixer width is the first `1x1`'s output, `scale` chunks).
-    #[allow(clippy::type_complexity)]
-    const TIMM_STAGES: &[(&str, &[usize], [(usize, usize, usize); 4])] = &[
+    const TIMM_STAGES: &[ConvStageRow] = &[
         // gen_resnet_kin_prefabs: begin stages
         (
             "res2net50_14w_8s",
@@ -234,34 +230,6 @@ mod tests {
     /// Every prefab's stem and stages are timm's.
     #[test]
     fn test_prefab_stages_are_timms() {
-        assert_eq!(
-            TIMM_STAGES.len(),
-            Res2NetContractConfig::prefab_names().len()
-        );
-        for (name, stem, stages) in TIMM_STAGES {
-            let structure = Res2NetContractConfig::expect_prefab(name)
-                .try_to_structure()
-                .unwrap_or_else(|e| panic!("{name}: {e}"));
-            let ours: Vec<_> = structure
-                .stem
-                .convs
-                .iter()
-                .map(|c| c.out_channels())
-                .collect();
-            assert_eq!(&ours, stem, "{name}: the stem");
-            let ours: Vec<_> = structure
-                .stages
-                .iter()
-                .map(|s| {
-                    let unit = &s.units[0];
-                    (
-                        s.units.len(),
-                        unit.out_channels(),
-                        unit.convs[0].out_channels(),
-                    )
-                })
-                .collect();
-            assert_eq!(ours, stages, "{name}");
-        }
+        assert_prefab_stages::<Res2NetContractConfig>(TIMM_STAGES);
     }
 }

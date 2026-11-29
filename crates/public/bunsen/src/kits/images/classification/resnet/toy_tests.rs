@@ -16,10 +16,7 @@
 //! timm's names, load through [`load_resnet_tensors`]; each stage output, the
 //! pooled features and the logits are checked against timm's.
 
-use burn::{
-    nn::GroupNormConfig,
-    prelude::*,
-};
+use burn::nn::GroupNormConfig;
 use serial_test::serial;
 
 use super::{
@@ -32,16 +29,17 @@ use crate::{
     blocks::images::models::conv_net::{
         ConvAaKind,
         ConvAttentionKind,
-        ConvNetModel,
         GlobalPool2dConfig,
     },
-    burner::module::ModuleInit,
-    kits::images::{
-        classification::driver::ImageClassifier,
-        support::encoder::ImageEncoder,
+    kits::images::support::{
+        encoder::ImageEncoder,
+        testing::{
+            ImageToy,
+            check_image_toy,
+        },
     },
     support::testing::{
-        ToyFixture,
+        Leftover,
         guarded_performance_device,
         testdata,
     },
@@ -58,44 +56,19 @@ fn toy_policy(
         .with_bottleneck(bottleneck)
 }
 
-/// The toy `name` of `policy`, its weights loaded, and its fixture's
-/// answers.
-fn load_toy(
-    name: &str,
-    policy: ResNetContractConfig,
-    device: &Device,
-) -> (ConvNetModel, ToyFixture) {
-    let path = testdata!("resnet").join(format!("{name}.safetensors"));
-    let mut fixture = ToyFixture::load(path, device);
-    let mut model: ConvNetModel = policy.init(device);
-    let applied = load_resnet_tensors(&mut model, fixture.take_weights()).expect("load the toy");
-    // Only the batch norms' counters are left: the rekey drops them.
-    assert!(
-        applied
-            .unused
-            .iter()
-            .all(|n| n.ends_with(".num_batches_tracked")),
-        "{name}: {:?}",
-        applied.unused
-    );
-    (model, fixture)
-}
-
 /// Every stage, the pooled features and the logits are timm's.
 fn check_toy(
     name: &str,
     policy: ResNetContractConfig,
 ) {
     let (device, _memory) = guarded_performance_device();
-    let (model, fixture) = load_toy(name, policy, &device);
-    let images: Tensor<4> = fixture.io("images");
-    let stages = model.forward_intermediates(images.clone());
-    assert_eq!(stages.len(), 5, "{name}: the stem and four stages");
-    for (k, stage) in stages.into_iter().enumerate() {
-        fixture.assert_io(name, &format!("stage_{k}"), stage);
-    }
-    fixture.assert_io(name, "pooled", model.forward_pooled(images.clone()));
-    fixture.assert_io(name, "logits", model.forward_logits(images));
+    check_image_toy(
+        testdata!("resnet").join(format!("{name}.safetensors")),
+        &policy,
+        |model, weights| load_resnet_tensors(model, weights),
+        Leftover::Suffix(".num_batches_tracked"),
+        &device,
+    );
 }
 
 #[test]
@@ -256,10 +229,16 @@ fn test_catavgmax_toy_is_timms() {
         .with_global_pool(GlobalPool2dConfig::CatAvgMax)
         .with_drop_rate(0.25);
     let (device, _memory) = guarded_performance_device();
-    let (model, _) = load_toy("toy_catavgmax", policy.clone(), &device);
-    assert_eq!(model.head.d_features, 512);
-    assert_eq!(ImageEncoder::d_features(&model), 512);
-    check_toy("toy_catavgmax", policy);
+    let toy = ImageToy::load(
+        testdata!("resnet").join("toy_catavgmax.safetensors"),
+        &policy,
+        |model, weights| load_resnet_tensors(model, weights),
+        Leftover::Suffix(".num_batches_tracked"),
+        &device,
+    );
+    assert_eq!(toy.model.head.d_features, 512);
+    assert_eq!(ImageEncoder::d_features(&toy.model), 512);
+    toy.check();
 }
 
 /// timm's `avgmax` head: the mean of the means and the maxes.
