@@ -54,19 +54,23 @@
 //! [`NamedTolerance`], which may be looser on one backend: [`IDENTICAL`]
 //! (moved values), [`ROUNDING`] (the same arithmetic up to rounding),
 //! [`REORDER`] (one computation in two orders), [`TOY`] (a toy against its
-//! float64 reference). The last three fall back to burn's default on CUDA,
-//! whose fast math and TF32 matmuls round differently; a toy's float32 checks
-//! can still fail there (TF32), which is why the validation crates check
-//! float32 on wgpu. The tensor assertions resolve a named tolerance on the
-//! tensor's device. A tolerance outside these says where its number comes
-//! from.
+//! float64 reference). CUDA, whose fast math and TF32 matmuls round
+//! differently, gets its own values, measured over the suite: burn's default
+//! for [`ROUNDING`], and looser ones for [`REORDER`] and [`TOY`]. A test with
+//! a tolerance of its own has no CUDA value, and may fail there; the
+//! validation crates check float32 on wgpu. The tensor assertions resolve a
+//! named tolerance on the tensor's device. A tolerance outside these says
+//! where its number comes from, and a CUDA value is an `on_backend` of a
+//! [`NamedTolerance`].
 //!
 //! **Tightening a tolerance.** With
 //! [`BUNSEN_TEST_TOLERANCE_REPORT`](TOLERANCE_REPORT_ENV) naming a file, each
 //! tensor assertion appends its caller's location, the backend, the tolerance,
-//! the largest difference, and whether every value passes [`ROUNDING`],
-//! [`REORDER`] and [`TOY`] with ten times headroom. A test is tightened to the
-//! tightest name its comparisons pass that way, on every backend it runs on.
+//! the largest difference, whether every value passes [`ROUNDING`],
+//! [`REORDER`] and [`TOY`] with ten times headroom, and the relative tolerance
+//! each absolute floor would need. A test is tightened to the tightest name
+//! its comparisons pass that way, on every backend it runs on; a CUDA value is
+//! set from the same report run on CUDA.
 //!
 //! To check that two backends agree with each other, or that a result has not
 //! drifted from a recorded run, use `bunsen::audit` (the `audit` feature).

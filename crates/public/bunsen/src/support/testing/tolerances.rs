@@ -174,19 +174,21 @@ pub const ROUNDING: NamedTolerance = NamedTolerance::new("rounding", 1e-6, 1e-6)
 );
 
 /// Two orders of one computation on one device (chunked against whole,
-/// cached against uncached): relative `1e-4`, absolute `1e-5`. CUDA gets
-/// burn's default.
-pub const REORDER: NamedTolerance = NamedTolerance::new("reorder", 1e-4, 1e-5).on_backend(
-    TestBackend::Cuda,
-    BALANCED.0,
-    BALANCED.1,
-);
+/// cached against uncached): relative `1e-4`, absolute `1e-5`. CUDA, whose
+/// TF32 matmuls round the two orders apart by up to about `1e-4`, gets
+/// relative `5e-3` and absolute `1e-3`.
+pub const REORDER: NamedTolerance =
+    NamedTolerance::new("reorder", 1e-4, 1e-5).on_backend(TestBackend::Cuda, 5e-3, 1e-3);
 
 /// A toy's run against its float64 reference, stored as float32: relative
 /// `1e-3`, absolute `1e-4`, the tolerance of
-/// [`assert_io_close`](super::assert_io_close). CUDA gets burn's default.
+/// [`assert_io_close`](super::assert_io_close). CUDA, whose TF32 matmuls keep
+/// 10 bits of significand, lands a toy's unit-scale outputs up to about
+/// `7.4e-3` from the reference (measured over every toy through
+/// [`TOLERANCE_REPORT_ENV`](super::TOLERANCE_REPORT_ENV)), and gets relative
+/// `1e-2` and absolute `2e-2`.
 pub const TOY: NamedTolerance =
-    NamedTolerance::new("toy", 1e-3, 1e-4).on_backend(TestBackend::Cuda, BALANCED.0, BALANCED.1);
+    NamedTolerance::new("toy", 1e-3, 1e-4).on_backend(TestBackend::Cuda, 1e-2, 2e-2);
 
 #[cfg(test)]
 mod tests {
