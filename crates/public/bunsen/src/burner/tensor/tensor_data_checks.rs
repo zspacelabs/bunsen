@@ -63,7 +63,8 @@ pub trait TensorDataCheckExt {
 
     /// Try-Asserts element equality.
     ///
-    /// [`TensorData::assert_eq_elem`] with a [`Result`].
+    /// The element comparison of [`TensorData::assert_eq`] (burn's private
+    /// `check_eq_elem`), with a [`Result`].
     ///
     /// # Errors
     /// [`Policy`](crate::errors::BunsenErrorKind::Policy), with a
@@ -134,7 +135,8 @@ impl TensorDataCheckExt for TensorData {
                 };
 
                 // Data equality mostly depends on input quantization type, but
-                // we also check the scale layout: every level's block size and dtype
+                // we also check the scale layout: every level's block size and
+                // dtype
                 if q.value == q_other.value && q.levels().eq(q_other.levels()) {
                     self.try_assert_eq_elem::<i8>(other)
                 } else {
