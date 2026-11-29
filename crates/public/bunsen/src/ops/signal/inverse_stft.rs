@@ -509,6 +509,7 @@ mod tests {
     use crate::{
         errors::testing::ErrorMatcher,
         support::testing::{
+            REORDER,
             assert_tensors_close,
             cpu_device,
             guarded_performance_device,
@@ -577,7 +578,7 @@ mod tests {
             let real = Tensor::<3>::from_data(TensorData::new(re, [2, bins, frames]), &device);
             let imag = Tensor::<3>::from_data(TensorData::new(im, [2, bins, frames]), &device);
             let y = istft.istft(real, imag, Some(len));
-            assert_tensors_close(&y, &x, Tolerance::rel_abs(1e-4, 1e-4));
+            assert_tensors_close(&y, &x, REORDER);
         }
     }
 

@@ -212,6 +212,7 @@ mod tests {
         burner::module::DTypeMapper,
         ops::norm::RmsNormOptions,
         support::testing::{
+            ROUNDING,
             assert_tensors_close,
             cpu_device,
             seeded_tensor,
@@ -250,7 +251,7 @@ mod tests {
         let expected = x.clone() / rms * rms_gain(&norm).unsqueeze() * silu(z.clone());
         let y = norm.forward(x.clone(), z.clone());
         assert_eq!(y.dims(), [2, 3, 4, 6]);
-        assert_tensors_close(&y, &expected, Tolerance::default());
+        assert_tensors_close(&y, &expected, ROUNDING);
         let by_trait = Forward2Module::forward(&norm, x, z);
         by_trait.into_data().assert_eq(&y.into_data(), true);
     }

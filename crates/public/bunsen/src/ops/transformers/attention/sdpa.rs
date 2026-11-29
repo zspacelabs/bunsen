@@ -304,6 +304,7 @@ mod tests {
 
     use super::*;
     use crate::support::testing::{
+        ROUNDING,
         assert_tensors_close,
         cpu_device,
         guarded_performance_device,
@@ -492,7 +493,7 @@ mod tests {
                 None,
                 config,
             );
-            assert_tensors_close(&grouped, &expected, Tolerance::default());
+            assert_tensors_close(&grouped, &expected, ROUNDING);
         }
     }
 

@@ -448,16 +448,14 @@ impl GatedDeltaNet {
 
 #[cfg(test)]
 mod tests {
-    use burn::tensor::{
-        Distribution,
-        Tolerance,
-    };
+    use burn::tensor::Distribution;
     use serial_test::serial;
 
     use super::*;
     use crate::{
         errors::testing::ErrorMatcher,
         support::testing::{
+            ROUNDING,
             assert_meta,
             assert_tensors_close,
             cpu_device,
@@ -513,7 +511,7 @@ mod tests {
 
         let mut one_pass = net.state_config(2).init(&device);
         let again = net.forward(x.clone(), Some(&mut one_pass));
-        assert_tensors_close(&again, &whole, Tolerance::default());
+        assert_tensors_close(&again, &whole, ROUNDING);
 
         let mut state = net.state_config(2).init(&device);
         let parts: Vec<_> = [0, 4, 5, 9]
@@ -525,8 +523,8 @@ mod tests {
                 )
             })
             .collect();
-        assert_tensors_close(&Tensor::cat(parts, 1), &whole, Tolerance::default());
-        assert_tensors_close(&state.conv, &one_pass.conv, Tolerance::default());
-        assert_tensors_close(&state.recurrent, &one_pass.recurrent, Tolerance::default());
+        assert_tensors_close(&Tensor::cat(parts, 1), &whole, ROUNDING);
+        assert_tensors_close(&state.conv, &one_pass.conv, ROUNDING);
+        assert_tensors_close(&state.recurrent, &one_pass.recurrent, ROUNDING);
     }
 }

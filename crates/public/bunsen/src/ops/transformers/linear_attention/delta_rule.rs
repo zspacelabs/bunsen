@@ -391,14 +391,12 @@ fn unit_lower_inverse(
 
 #[cfg(test)]
 mod tests {
-    use burn::tensor::{
-        Distribution,
-        Tolerance,
-    };
+    use burn::tensor::Distribution;
     use serial_test::serial;
 
     use super::*;
     use crate::support::testing::{
+        ROUNDING,
         assert_tensors_close,
         cpu_device,
         guarded_performance_device,
@@ -564,8 +562,8 @@ mod tests {
                 state = Some(next);
             }
             assert_eq!(cuts.last(), Some(&t));
-            assert_tensors_close(&Tensor::cat(parts, 1), &whole, Tolerance::default());
-            assert_tensors_close(&state.unwrap(), &whole_state, Tolerance::default());
+            assert_tensors_close(&Tensor::cat(parts, 1), &whole, ROUNDING);
+            assert_tensors_close(&state.unwrap(), &whole_state, ROUNDING);
         }
     }
 
@@ -674,8 +672,8 @@ mod tests {
             parts.push(y);
             state = Some(next);
         }
-        assert_tensors_close(&Tensor::cat(parts, 1), &whole, Tolerance::default());
-        assert_tensors_close(&state.unwrap(), &whole_state, Tolerance::default());
+        assert_tensors_close(&Tensor::cat(parts, 1), &whole, ROUNDING);
+        assert_tensors_close(&state.unwrap(), &whole_state, ROUNDING);
     }
 
     /// A zero write strength leaves the state the decayed state; a zero
@@ -694,6 +692,6 @@ mod tests {
             Tensor::zeros([b, t, h], &device),
             Some(start.clone()),
         );
-        assert_tensors_close(&state, &start, Tolerance::default());
+        assert_tensors_close(&state, &start, ROUNDING);
     }
 }

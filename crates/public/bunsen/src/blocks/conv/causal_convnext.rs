@@ -289,7 +289,6 @@ mod tests {
         nn::PaddingConfig1d,
         tensor::{
             Distribution,
-            Tolerance,
             activation::gelu,
         },
     };
@@ -299,6 +298,8 @@ mod tests {
     use crate::{
         errors::testing::ErrorMatcher,
         support::testing::{
+            REORDER,
+            ROUNDING,
             assert_tensors_close,
             cpu_device,
             seeded_tensor,
@@ -328,7 +329,7 @@ mod tests {
                 .pwconv2
                 .forward(gelu(block.pwconv1.forward(block.norm.forward(h))));
 
-        assert_tensors_close(&block.forward(x), &expected, Tolerance::default());
+        assert_tensors_close(&block.forward(x), &expected, ROUNDING);
     }
 
     /// Run in chunks through its state, the block is the block run whole.
@@ -346,7 +347,7 @@ mod tests {
         for (from, to) in [(0, 2), (2, 7), (7, 8), (8, 11)] {
             parts.push(block.forward_stream(x.clone().slice_dim(1, from..to), &mut ctx));
         }
-        assert_tensors_close(&Tensor::cat(parts, 1), &whole, Tolerance::default());
+        assert_tensors_close(&Tensor::cat(parts, 1), &whole, ROUNDING);
     }
 
     /// With a layer scale, the branch is scaled per channel: a new block's
@@ -366,12 +367,12 @@ mod tests {
         scaled.pwconv2 = plain.pwconv2.clone();
         let x: Tensor<3> = seeded_tensor(3, [2, 5, 4], Distribution::Default, &device);
         let y = plain.forward(x.clone());
-        assert_tensors_close(&scaled.forward(x.clone()), &y, Tolerance::default());
+        assert_tensors_close(&scaled.forward(x.clone()), &y, ROUNDING);
 
         let gamma = Tensor::<1>::from_floats([0.5, -1.0, 2.0, 0.0], &device);
         scaled.gamma = Some(Param::from_tensor(gamma.clone()));
         let expected = x.clone() + (y - x.clone()) * gamma.reshape([1, 1, 4]);
-        assert_tensors_close(&scaled.forward(x), &expected, Tolerance::default());
+        assert_tensors_close(&scaled.forward(x), &expected, REORDER);
     }
 
     /// The Qwen3-TTS toy codec's two upsample stages

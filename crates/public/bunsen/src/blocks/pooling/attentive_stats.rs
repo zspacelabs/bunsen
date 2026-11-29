@@ -280,10 +280,7 @@ impl AttentiveStatsPooling {
 mod tests {
     use alloc::vec::Vec;
 
-    use burn::tensor::{
-        Distribution,
-        Tolerance,
-    };
+    use burn::tensor::Distribution;
     use serial_test::serial;
 
     use super::*;
@@ -462,7 +459,7 @@ mod tests {
         ] {
             let (mean, std) = deviation.weighted_mean_std(x.clone(), w.clone());
             assert_tensor_close_to_vec(&mean, &[1.0, 1.0], ROUNDING);
-            assert_tensor_close_to_vec(&std, &[floor.sqrt(); 2], Tolerance::rel_abs(1e-3, 1e-6));
+            assert_tensor_close_to_vec(&std, &[floor.sqrt(); 2], ROUNDING);
         }
     }
 

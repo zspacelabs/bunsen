@@ -143,6 +143,7 @@ mod tests {
         },
         ops::transformers::attention::KVCacheStorage,
         support::testing::{
+            ROUNDING,
             assert_tensors_close,
             cpu_device,
             guarded_performance_device,
@@ -200,7 +201,7 @@ mod tests {
         let r_emb = stack.rotary(5, &device);
         let (y, bank) = stack.forward_bank(x.clone(), &r_emb, None, None);
         assert_eq!(bank.len(), 7);
-        assert_tensors_close(&bank[0], &x, Tolerance::default());
+        assert_tensors_close(&bank[0], &x, ROUNDING);
 
         let q = |i: usize| routes.queries.val().slice(s![i..i + 1]).reshape([16]);
         for (l, layer) in stack.layers.iter().enumerate() {
@@ -211,15 +212,15 @@ mod tests {
                 None,
                 AttentionSides::default(),
             );
-            assert_tensors_close(&bank[2 * l + 1], &a, Tolerance::default());
+            assert_tensors_close(&bank[2 * l + 1], &a, ROUNDING);
             let f = layer.mlp_residual(
                 attn_res_route(&bank[..=2 * l + 1], q(2 * l + 1), 1e-5),
                 None,
             );
-            assert_tensors_close(&bank[2 * l + 2], &f, Tolerance::default());
+            assert_tensors_close(&bank[2 * l + 2], &f, ROUNDING);
         }
         let expected = stack.norm.forward(attn_res_route(&bank, q(6), 1e-5));
-        assert_tensors_close(&y, &expected, Tolerance::default());
+        assert_tensors_close(&y, &expected, ROUNDING);
         assert_tensors_close(
             &stack.forward_hidden(x, &r_emb, None),
             &y,

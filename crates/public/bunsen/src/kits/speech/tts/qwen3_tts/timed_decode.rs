@@ -182,7 +182,7 @@ mod tests {
             },
         },
         support::testing::{
-            REORDER,
+            ROUNDING,
             assert_tensors_close,
             cpu_device,
         },
@@ -271,7 +271,7 @@ mod tests {
         model.run_take(&prompt, &ids, 3, 0, &mut chooser);
         assert_eq!(chooser.0.len(), 3);
         for (timed, taken) in timed.iter().zip(&chooser.0) {
-            assert_tensors_close(timed, taken, REORDER);
+            assert_tensors_close(timed, taken, ROUNDING);
         }
     }
 

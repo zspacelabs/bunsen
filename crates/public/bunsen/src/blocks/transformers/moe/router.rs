@@ -381,6 +381,7 @@ mod tests {
     use crate::{
         errors::testing::ErrorMatcher,
         support::testing::{
+            ROUNDING,
             assert_tensors_close,
             cpu_device,
             int_tensor_to_vec,
@@ -422,7 +423,7 @@ mod tests {
         // 3 - 2.5 = 0.5 falls below 2 and 1.
         assert_eq!(ids(&choice), [1, 2]);
         let expected = softmax(Tensor::<2>::from_data([[2.0f32, 1.0]], &device), 1);
-        assert_tensors_close(&choice.weights, &expected, Tolerance::default());
+        assert_tensors_close(&choice.weights, &expected, ROUNDING);
 
         let mut add = identity_router(TopKRouterConfig::new(4, 4, 2).with_choice_bias(Some(
             ChoiceBias::new(ChoiceBiasSite::Logits, ChoiceBiasMode::Add),
@@ -435,7 +436,7 @@ mod tests {
         let choice = add.forward(x);
         assert_eq!(ids(&choice), [0, 3]);
         let expected = softmax(Tensor::<2>::from_data([[3.0f32, 0.0]], &device), 1);
-        assert_tensors_close(&choice.weights, &expected, Tolerance::default());
+        assert_tensors_close(&choice.weights, &expected, ROUNDING);
     }
 
     /// Without renormalization the weights are the full softmax's at the

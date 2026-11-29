@@ -75,6 +75,7 @@ mod tests {
 
     use super::*;
     use crate::support::testing::{
+        ROUNDING,
         assert_tensors_close,
         cpu_device,
         seeded_tensor,
@@ -150,8 +151,8 @@ mod tests {
                 parts.push(y);
                 state = Some(next);
             }
-            assert_tensors_close(&Tensor::cat(parts, 1), &whole, Tolerance::default());
-            assert_tensors_close(&state.unwrap(), &whole_next, Tolerance::default());
+            assert_tensors_close(&Tensor::cat(parts, 1), &whole, ROUNDING);
+            assert_tensors_close(&state.unwrap(), &whole_next, ROUNDING);
         }
     }
 

@@ -356,6 +356,7 @@ mod tests {
         },
         ops::signal::perceptive_audio::PerceptiveAudioConverterConfig,
         support::testing::{
+            ROUNDING,
             assert_close_to_vec,
             assert_tensor_close_to_vec,
             assert_tensors_close,
@@ -688,7 +689,7 @@ mod tests {
         let extended = conv.extend_stream(x, &mut staged).unwrap();
         let staged = conv.forward(extended);
 
-        assert_tensors_close(&staged, &transformed, Tolerance::default());
+        assert_tensors_close(&staged, &transformed, ROUNDING);
     }
 
     /// `extend_stream` in isolation: the carry contents must be exactly the

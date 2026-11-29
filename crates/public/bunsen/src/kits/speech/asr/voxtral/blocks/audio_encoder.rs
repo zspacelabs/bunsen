@@ -463,6 +463,7 @@ mod tests {
 
     use super::*;
     use crate::support::testing::{
+        ROUNDING,
         assert_meta,
         assert_tensors_close,
         cpu_device,
@@ -548,6 +549,6 @@ mod tests {
             .into_iter()
             .map(|r| encoder.forward_frames(x.clone().slice_dim(1, r), &r_emb, Some(&mut cache)))
             .collect();
-        assert_tensors_close(&Tensor::cat(parts, 1), &whole, Tolerance::default());
+        assert_tensors_close(&Tensor::cat(parts, 1), &whole, ROUNDING);
     }
 }

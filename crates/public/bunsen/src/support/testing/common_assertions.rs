@@ -132,6 +132,7 @@ pub fn assert_rate_close(
 ///
 /// Panics if `expected` does not hold exactly `actual.dims()` elements, or if
 /// any pair differs by more than `tolerance`.
+#[track_caller]
 pub fn assert_tensor_close_to_vec<const D: usize>(
     actual: &Tensor<D>,
     expected: &[f64],
@@ -139,9 +140,9 @@ pub fn assert_tensor_close_to_vec<const D: usize>(
 ) {
     let tolerance = tolerance.on(&actual.device());
     let expected = TensorData::new(expected.to_vec(), actual.dims()).convert::<f32>();
-    actual
-        .to_data_as::<f32>()
-        .assert_approx_eq::<f32>(&expected, tolerance);
+    let actual_data = actual.to_data_as::<f32>();
+    report(&actual.device(), &actual_data, &expected, tolerance);
+    actual_data.assert_approx_eq::<f32>(&expected, tolerance);
 }
 
 /// Asserts that two tensors of the same shape are approximately equal.
@@ -156,15 +157,33 @@ pub fn assert_tensor_close_to_vec<const D: usize>(
 ///
 /// Panics if the shapes differ, or if any pair of values differs by more than
 /// `tolerance`.
+#[track_caller]
 pub fn assert_tensors_close<const D: usize>(
     actual: &Tensor<D>,
     expected: &Tensor<D>,
     tolerance: impl DeviceTolerance,
 ) {
     let tolerance = tolerance.on(&actual.device());
-    actual
-        .to_data_as::<f32>()
-        .assert_approx_eq::<f32>(&expected.to_data_as::<f32>(), tolerance);
+    let (actual_data, expected) = (actual.to_data_as::<f32>(), expected.to_data_as::<f32>());
+    report(&actual.device(), &actual_data, &expected, tolerance);
+    actual_data.assert_approx_eq::<f32>(&expected, tolerance);
+}
+
+/// Records a comparison in the tolerance report, when one is asked for
+/// ([`TOLERANCE_REPORT_ENV`](super::TOLERANCE_REPORT_ENV)).
+#[track_caller]
+pub(super) fn report(
+    device: &burn::tensor::Device,
+    actual: &TensorData,
+    expected: &TensorData,
+    tolerance: Tolerance<f32>,
+) {
+    #[cfg(feature = "std")]
+    if let (Ok(a), Ok(e)) = (actual.as_slice::<f32>(), expected.as_slice::<f32>()) {
+        super::tolerance_report::record(device, a, e, tolerance);
+    }
+    #[cfg(not(feature = "std"))]
+    let _ = (device, actual, expected, tolerance);
 }
 
 /// A tensor's values on the host, as `E`, row-major.

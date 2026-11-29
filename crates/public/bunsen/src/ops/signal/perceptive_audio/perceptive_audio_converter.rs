@@ -872,6 +872,7 @@ mod tests {
         },
         ops::signal::kernels::window::SamplingWindowBuilder,
         support::testing::{
+            ROUNDING,
             assert_close_to_vec,
             assert_meta,
             assert_tensor_close_to_vec,
@@ -1008,7 +1009,7 @@ mod tests {
 
         let moved = conv.clone().to_device(&device);
         assert_eq!(moved.devices(), vec![device]);
-        assert_tensor_close_to_vec(&moved.mel_t, &before, Tolerance::default());
+        assert_tensor_close_to_vec(&moved.mel_t, &before, ROUNDING);
         assert_eq!(moved.stft.window.dims(), conv.stft.window.dims());
         assert_eq!(moved.options().n_mels, conv.options().n_mels);
     }
@@ -1375,7 +1376,7 @@ mod tests {
         assert_eq!(out.dims(), [batch, frames, opts.n_mels]);
 
         let staged = conv.compress(conv.mel(conv.spectrum(conv.frame(x))));
-        assert_tensors_close(&out, &staged, Tolerance::default());
+        assert_tensors_close(&out, &staged, ROUNDING);
 
         assert!(
             tensor_to_vec_as::<f64, _>(&out)
