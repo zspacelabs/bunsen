@@ -374,6 +374,7 @@ mod tests {
                         StreamClock,
                         TimedTokens,
                         TranscriptEvent,
+                        testing::check_streams_through_the_core,
                     },
                     qwen3_asr::{
                         Qwen3AsrGreedyDecoderConfig,
@@ -580,26 +581,17 @@ mod tests {
         let engine =
             Qwen3AsrEngine::new(Arc::new(toy_construct(VOCAB, Vec::new(), &device))).unwrap();
         let driver = Qwen3AsrStreamDriver::new(engine, EmissionPolicy::offline()).unwrap();
-        let mut stream = driver
-            .new_context(StreamClock::uniform(16_000), LevelPolicy::PerWindow)
-            .unwrap();
-
         let samples = ToneConfig::Duration {
             seconds: 2.5,
             sample_rate: 16_000.0,
         }
         .build();
-        let mut events = Vec::new();
-        for piece in samples.chunks(1_000) {
-            events.extend(stream.write_read(piece).unwrap());
-        }
-        events.extend(stream.end_read().unwrap());
+        let (events, stream) = check_streams_through_the_core(&driver, &samples, 1_000);
 
         expect_variant!(let [TranscriptEvent::Committed(segment)] = events.as_slice());
         assert_eq!(segment.tokens.len(), 3);
         assert_eq!(segment.start, 0.0);
         assert_scalar_close(segment.end, 2.5, 0.011);
-        assert_eq!(segment.text, driver.engine().text(&segment.tokens).unwrap());
         assert_eq!(stream.language(), None);
     }
 

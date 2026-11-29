@@ -492,8 +492,7 @@ mod tests {
 
     use super::*;
     use crate::{
-        burner::module::ModuleInit,
-        kits::speech::asr::whisper::blocks::WhisperApiConfig,
+        kits::speech::asr::whisper::testing::tiny_whisper,
         support::testing::{
             guarded_performance_device,
             seeded_tensor,
@@ -503,12 +502,7 @@ mod tests {
 
     /// A tiny model, sized so the attention has whole heads.
     fn tiny_model(device: &burn::prelude::Device) -> Whisper {
-        WhisperApiConfig::new(
-            /* n_mels */ 8, /* vocab_size */ 32, /* d_model */ 64,
-            /* max_audio_ctx */ 16, /* n_encoder_layers */ 1, /* max_text_ctx */ 12,
-            /* n_decoder_layers */ 1,
-        )
-        .init(device)
+        tiny_whisper(32, 12, None, device)
     }
 
     #[test]
@@ -736,9 +730,8 @@ mod search_tests {
 
     use super::*;
     use crate::{
-        burner::module::ModuleInit,
         kits::{
-            speech::asr::whisper::blocks::WhisperApiConfig,
+            speech::asr::whisper::testing::tiny_whisper,
             support::decoding::{
                 BeamSearch,
                 SuppressTokens,
@@ -758,13 +751,7 @@ mod search_tests {
 
     /// A tiny model, seeded so a near-tie ranks the same way every run.
     fn tiny_model(device: &burn::prelude::Device) -> Whisper {
-        device.seed(11);
-        WhisperApiConfig::new(
-            /* n_mels */ 8, /* vocab_size */ VOCAB, /* d_model */ 64,
-            /* max_audio_ctx */ 16, /* n_encoder_layers */ 1, /* max_text_ctx */ 12,
-            /* n_decoder_layers */ 1,
-        )
-        .init(device)
+        tiny_whisper(VOCAB, 12, Some(11), device)
     }
 
     fn windows(

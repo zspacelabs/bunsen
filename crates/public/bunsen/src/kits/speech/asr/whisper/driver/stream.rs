@@ -133,6 +133,7 @@ mod tests {
                             WhisperStreamDriver,
                             WhisperTokenLayout,
                         },
+                        testing::tiny_whisper,
                     },
                 },
                 support::{
@@ -165,17 +166,7 @@ mod tests {
     /// is 16 frames (2560 samples), so a short clip has several windows.
     /// Seeded, so a run is the same run on the same backend.
     fn tiny_model_on(device: &Device) -> Whisper {
-        device.seed(7);
-        WhisperApiConfig::new(
-            /* n_mels */ 8,
-            /* vocab_size */ tiny_layout().n_vocab(),
-            /* d_model */ 64,
-            /* max_audio_ctx */ 16,
-            /* n_encoder_layers */ 1,
-            /* max_text_ctx */ 16,
-            /* n_decoder_layers */ 1,
-        )
-        .init(device)
+        tiny_whisper(tiny_layout().n_vocab(), 16, Some(7), device)
     }
 
     fn config(carry: bool) -> WhisperEngineConfig {

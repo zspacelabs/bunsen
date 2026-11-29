@@ -13,9 +13,7 @@ use crate::{
                 driver::{
                     AsrEngine,
                     EmissionPolicy,
-                    LevelPolicy,
-                    StreamClock,
-                    TranscriptEvent,
+                    testing::check_streams_through_the_core,
                 },
                 voxtral::{
                     VoxtralConstruct,
@@ -32,10 +30,7 @@ use crate::{
         },
         support::mistral_common::interop::TekkenMirror,
     },
-    support::testing::{
-        expect_variant,
-        guarded_performance_device,
-    },
+    support::testing::guarded_performance_device,
 };
 
 /// An untrained toy construct: 128 mels, a 40-token vocabulary whose ids
@@ -123,24 +118,7 @@ fn test_streams_through_the_core() {
     assert_eq!(engine.window_frames(), 96);
     assert_eq!(engine.grid_frames(), 8);
     let driver = VoxtralStreamDriver::new(engine, EmissionPolicy::offline()).unwrap();
-    let mut stream = driver
-        .new_context(StreamClock::uniform(16_000), LevelPolicy::PerWindow)
-        .unwrap();
-    let mut events = Vec::new();
-    for piece in ToneConfig::Samples(40_000).build().chunks(1_600) {
-        events.extend(stream.write_read(piece).unwrap());
-    }
-    events.extend(stream.end_read().unwrap());
-    assert!(stream.is_finished());
-
-    let mut end = 0.0;
-    for event in &events {
-        expect_variant!(let TranscriptEvent::Committed(segment) = event);
-        assert!(segment.start >= end && segment.end >= segment.start);
-        assert!(segment.end <= 2.5 + 1e-9);
-        assert_eq!(segment.text, driver.engine().text(&segment.tokens).unwrap());
-        end = segment.end;
-    }
+    check_streams_through_the_core(&driver, &ToneConfig::Samples(40_000).build(), 1_600);
 }
 
 /// The control tokens render as nothing; an id outside the vocabulary is
