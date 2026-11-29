@@ -455,11 +455,14 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::{
-        assert_meta,
-        assert_tensors_close,
-        cpu_device,
-        seeded_tensor,
+    use crate::{
+        errors::testing::ErrorMatcher,
+        support::testing::{
+            assert_meta,
+            assert_tensors_close,
+            cpu_device,
+            seeded_tensor,
+        },
     };
 
     fn config() -> GatedDeltaNetConfig {
@@ -489,12 +492,11 @@ mod tests {
         assert_eq!(state.conv.dims(), [3, 2, 32]);
         assert_eq!(state.recurrent.dims(), [3, 4, 3, 5]);
 
-        assert!(
-            GatedDeltaNetConfig::new(16, 3, 4, 3, 5)
-                .try_init(0, &device)
-                .is_err(),
-            "value heads a multiple of the key heads"
-        );
+        // The value heads must be a multiple of the key heads.
+        ErrorMatcher::illegal()
+            .constraint("GatedDeltaNetConfig", "n_value_heads")
+            .message_contains("4 is not a multiple of n_key_heads (3)")
+            .assert_err(&GatedDeltaNetConfig::new(16, 3, 4, 3, 5).try_init(0, &device));
     }
 
     /// A prefill in parts through a state, a part of one position (a decode

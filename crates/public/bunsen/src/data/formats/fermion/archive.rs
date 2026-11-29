@@ -276,7 +276,10 @@ impl SplitPlan {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::support::testing::testdata;
+    use crate::{
+        errors::testing::ErrorMatcher,
+        support::testing::testdata,
+    };
 
     fn testdata(file: &str) -> std::path::PathBuf {
         testdata!("fermion").join(file)
@@ -301,14 +304,20 @@ mod tests {
                 .collect();
             assert_eq!(&found, digest, "{path}");
         }
-        assert!(archive.expect("missing.json").is_err());
+        ErrorMatcher::invalid_resource()
+            .message_eq("a Phonon archive without `missing.json`")
+            .assert_err(&archive.expect("missing.json"));
     }
 
     #[test]
     fn test_refuses_what_is_not_an_archive() {
-        assert!(PhononArchive::from_compressed(b"not zstd").is_err());
+        ErrorMatcher::invalid_resource()
+            .message_eq("not a zstd stream")
+            .assert_err(&PhononArchive::from_compressed(b"not zstd"));
         let good = std::fs::read(testdata("archive.bps.tar.zst")).unwrap();
-        assert!(PhononArchive::from_compressed(&good[..good.len() / 2]).is_err());
+        ErrorMatcher::invalid_resource()
+            .message_eq("a corrupt zstd stream")
+            .assert_err(&PhononArchive::from_compressed(&good[..good.len() / 2]));
     }
 
     #[test]

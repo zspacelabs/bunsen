@@ -420,6 +420,7 @@ impl<'de> Deserialize<'de> for CatalogRef {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::errors::testing::ErrorMatcher;
 
     #[test]
     fn test_segments_are_plain_yaml_keys() {
@@ -457,12 +458,15 @@ mod tests {
         assert_eq!(name.segments(), ["hf", "01-ai", "Yi-6B"]);
         assert_eq!(name.to_string(), "hf/01-ai/Yi-6B");
         for bad in ["hf/a b/c", "hf//c", "hf/../c", "hf/a:b"] {
-            assert!(CatalogName::parse(bad).is_err(), "{bad}");
+            ErrorMatcher::policy()
+                .message_contains(&format!("in `{bad}`: "))
+                .message_contains("is not a Hub name segment")
+                .assert_err(&CatalogName::parse(bad));
         }
-        assert!(
-            CatalogName::parse("other/01-ai").is_err(),
-            "only under `hf`"
-        );
+        // Only under `hf`.
+        ErrorMatcher::policy()
+            .message_contains("in `other/01-ai`: `01-ai` is not a name segment")
+            .assert_err(&CatalogName::parse("other/01-ai"));
     }
 
     #[test]
@@ -519,7 +523,11 @@ mod tests {
             absolute.candidates(Some(&from)),
             [CatalogName::parse("release").unwrap()]
         );
-        assert!(CatalogRef::parse("//x").is_err());
-        assert!(CatalogRef::parse("/").is_err());
+        ErrorMatcher::policy()
+            .message_contains("in `/x`: `` is not a name segment")
+            .assert_err(&CatalogRef::parse("//x"));
+        ErrorMatcher::policy()
+            .message_eq("a name is empty (name)")
+            .assert_err(&CatalogRef::parse("/"));
     }
 }

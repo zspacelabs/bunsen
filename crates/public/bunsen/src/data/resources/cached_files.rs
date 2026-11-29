@@ -283,9 +283,12 @@ impl ResourceCache {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::data::{
-        cache::BunsenDiskCacheOptions,
-        resources::ResourceCacheOptions,
+    use crate::{
+        data::{
+            cache::BunsenDiskCacheOptions,
+            resources::ResourceCacheOptions,
+        },
+        errors::testing::ErrorMatcher,
     };
 
     fn cache_in(dir: &Path) -> ResourceCache {
@@ -326,7 +329,10 @@ mod tests {
         assert!(!build.matches("openai/whisper/base.en/checkpoint"));
         assert_eq!(build.to_string(), "openai/whisper/base");
         for bad in ["/b", "a/", "a//b"] {
-            assert!(bad.parse::<CacheSelector>().is_err(), "{bad}");
+            ErrorMatcher::illegal()
+                .message_contains(&format!("cache selector {bad:?}"))
+                .message_contains("with no empty segment")
+                .assert_err(&bad.parse::<CacheSelector>());
         }
     }
 
@@ -419,6 +425,8 @@ mod tests {
 
         let mut outside = all[1].clone();
         outside.path = dir.path().join("elsewhere");
-        assert!(cache.remove_cached(&[outside]).is_err());
+        ErrorMatcher::illegal()
+            .message_contains("is not in the resource cache at")
+            .assert_err(&cache.remove_cached(&[outside]));
     }
 }

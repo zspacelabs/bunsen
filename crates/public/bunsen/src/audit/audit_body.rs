@@ -319,17 +319,29 @@ mod tests {
         let outcome = audit_baseline_at(&path, BaselineMode::Auto, &cpu_device(), &Body::PLAIN);
         assert_eq!(outcome.unwrap(), BaselineOutcome::Verified(path.clone()));
 
-        assert!(
-            audit_baseline_at(&path, BaselineMode::Verify, &cpu_device(), &Body::SHIFTED).is_err()
-        );
+        ErrorMatcher::policy()
+            .frame_contains("audit mismatch at event 0 (\"x\")")
+            .assert_err(&audit_baseline_at(
+                &path,
+                BaselineMode::Verify,
+                &cpu_device(),
+                &Body::SHIFTED,
+            ));
 
         let outcome = audit_baseline_at(&path, BaselineMode::Record, &cpu_device(), &Body::SHIFTED);
         assert_eq!(outcome.unwrap(), BaselineOutcome::Recorded(path.clone()));
 
         let missing = dir.path().join("baseline_missing").join("body.cbor");
-        assert!(
-            audit_baseline_at(&missing, BaselineMode::Verify, &cpu_device(), &Body::PLAIN).is_err()
-        );
+        ErrorMatcher::lookup()
+            .cause(predicate("a missing baseline", |c: &LookupError| {
+                c.problem == LookupProblem::Missing && c.key.ends_with("body.cbor")
+            }))
+            .assert_err(&audit_baseline_at(
+                &missing,
+                BaselineMode::Verify,
+                &cpu_device(),
+                &Body::PLAIN,
+            ));
     }
 
     /// A closure is a body.
@@ -360,7 +372,18 @@ mod tests {
         assert_eq!(outcome.unwrap(), BaselineOutcome::Verified(path.clone()));
 
         let verify = options.with_mode(BaselineMode::Verify);
-        assert!(audit_baseline(&verify, &device, "group/body", &Body::SHIFTED).is_err());
-        assert!(audit_baseline(&verify, &device, "absent", &Body::PLAIN).is_err());
+        ErrorMatcher::policy()
+            .frame_contains("audit mismatch at event 0 (\"x\")")
+            .assert_err(&audit_baseline(
+                &verify,
+                &device,
+                "group/body",
+                &Body::SHIFTED,
+            ));
+        ErrorMatcher::lookup()
+            .cause(predicate("a missing baseline", |c: &LookupError| {
+                c.problem == LookupProblem::Missing && c.key.ends_with("absent.cbor")
+            }))
+            .assert_err(&audit_baseline(&verify, &device, "absent", &Body::PLAIN));
     }
 }

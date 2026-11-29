@@ -492,7 +492,10 @@ impl SelectionContext {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::data::catalog::testing::fixtures;
+    use crate::{
+        data::catalog::testing::fixtures,
+        errors::testing::ErrorMatcher,
+    };
 
     fn leaves(run: &SelectRun) -> Vec<String> {
         run.table
@@ -552,7 +555,9 @@ mod tests {
         let run = context.run_composed(&env, None, &composed).unwrap();
         assert_eq!(run.table.len(), 4);
         let unknown = SelectRequest::default().stage(Stage::Use("fr".into()), StageOrigin::Query);
-        assert!(context.compose(&env, None, &unknown, false).is_err());
+        ErrorMatcher::policy()
+            .message_eq("`use: fr`: no named selection `fr` (selection)")
+            .assert_err(&context.compose(&env, None, &unknown, false));
     }
 
     #[test]
@@ -583,7 +588,9 @@ mod tests {
             "{err}"
         );
         assert!(err.problem_message().contains("no-thinking"), "{err}");
-        assert!(stack.bool_axis_member("task", true).is_err());
+        ErrorMatcher::policy()
+            .message_eq("`task` is not a bool axis: name its member as a preset (selection)")
+            .assert_err(&stack.bool_axis_member("task", true));
     }
 
     #[test]

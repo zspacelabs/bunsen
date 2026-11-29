@@ -344,7 +344,11 @@ mod tests {
         assert!(at(8_000).try_validate().is_ok());
         assert_eq!((at(48_000).hop(), at(48_000).n_fft()), (480, 1_200));
 
-        assert!(at(44_100).try_validate().is_err(), "not a whole hop");
+        // Not a whole window: 25 ms is 1102.5 samples (the 10 ms hop is 441).
+        ErrorMatcher::illegal()
+            .constraint("LogMelFrontEndConfig", "window_ms")
+            .message_contains("a 25 ms window is not a whole number of samples at 44100 Hz")
+            .assert_err(&at(44_100).try_validate());
         ErrorMatcher::illegal().assert_err(&at(0).try_validate());
         ErrorMatcher::illegal().assert_err(&at(16_000).with_hop_ms(0).try_validate());
         assert!(
@@ -359,10 +363,11 @@ mod tests {
                 .is_ok(),
             "any whole-sample grid passes; the 10 ms / 25 ms pairing is convention, not checked"
         );
-        assert!(
-            at(22_050).with_hop_ms(10).try_validate().is_err(),
-            "220.5 samples"
-        );
+        // 220.5 samples.
+        ErrorMatcher::illegal()
+            .constraint("LogMelFrontEndConfig", "hop_ms")
+            .message_contains("a 10 ms hop is not a whole number of samples at 22050 Hz")
+            .assert_err(&at(22_050).with_hop_ms(10).try_validate());
     }
 
     /// The default front end: what every packaging test pins.
@@ -420,13 +425,14 @@ mod tests {
             .unwrap();
         assert_eq!((opts.n_fft, opts.hop), (800, 320));
 
-        assert!(
-            front_end()
-                .with_sample_rate(44_100)
-                .mel_converter_options(80)
-                .is_err(),
-            "not a whole hop"
-        );
+        // Not a whole window: 25 ms is 1102.5 samples (the 10 ms hop is 441).
+        ErrorMatcher::illegal()
+            .constraint("LogMelFrontEndConfig", "window_ms")
+            .assert_err(
+                &front_end()
+                    .with_sample_rate(44_100)
+                    .mel_converter_options(80),
+            );
         ErrorMatcher::illegal()
             .assert_err(&front_end().with_sample_rate(0).mel_converter_options(80));
     }

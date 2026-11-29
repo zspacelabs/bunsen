@@ -415,11 +415,10 @@ mod tests {
         let config = ModernBertContractConfig::new(32, 16, 3, 2, 24)
             .with_layer_kinds(vec![ModernBertLayerKind::Global]);
         ErrorMatcher::illegal().assert_err(&config.try_stack());
-        assert!(
-            ModernBertContractConfig::new(32, 16, 3, 3, 24)
-                .try_stack()
-                .is_err(),
-            "3 heads over 16"
-        );
+        // 3 heads over 16.
+        ErrorMatcher::illegal()
+            .constraint("ModernBertContractConfig", "n_heads")
+            .message_contains("n_heads (3) must be divides d_model (16)")
+            .assert_err(&ModernBertContractConfig::new(32, 16, 3, 3, 24).try_stack());
     }
 }

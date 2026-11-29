@@ -1796,9 +1796,13 @@ pub(crate) fn with_article(word: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::data::catalog::{
-        lookup::LeafMatch,
-        testing::fixtures,
+    use crate::{
+        data::catalog::{
+            error::CatalogProblem,
+            lookup::LeafMatch,
+            testing::fixtures,
+        },
+        errors::testing::ErrorMatcher,
     };
 
     fn n(s: &str) -> CatalogName {
@@ -1935,7 +1939,10 @@ mod tests {
             stack.latest(&group).unwrap(),
             Some(n("openai/whisper/large/large-v3"))
         );
-        assert!(stack.releases(&n("openai/whisper")).is_err());
+        ErrorMatcher::policy()
+            .message_eq("`openai/whisper` is a namespace, not a release group (reference)")
+            .has_cause::<CatalogProblem>()
+            .assert_err(&stack.releases(&n("openai/whisper")));
     }
 
     #[test]
@@ -2627,11 +2634,10 @@ openai:
         );
         assert_eq!(stack.aliases_of(&v3), [n("large")]);
         // The template-class lookup doesn't see a build's alias.
-        assert!(
-            stack
-                .find("large", &[EntryKind::TemplateClass], LeafMatch::Exact)
-                .is_err()
-        );
+        ErrorMatcher::lookup()
+            .message_eq("nothing matches `large` (lookup)")
+            .has_cause::<CatalogProblem>()
+            .assert_err(&stack.find("large", &[EntryKind::TemplateClass], LeafMatch::Exact));
         // A later catalog retargets an alias by updating or replacing it.
         stack
             .push_yaml(

@@ -1,7 +1,10 @@
 use serde_json::Value;
 
 use super::*;
-use crate::support::testing::expect_variant;
+use crate::{
+    errors::testing::ErrorMatcher,
+    support::testing::expect_variant,
+};
 
 const SAMPLE: &str = r#"
 family: { $kind: facet, $description: "A line of related architectures." }
@@ -77,9 +80,13 @@ shards:
 #[test]
 fn test_unknown_fields_and_kinds_are_refused() {
     let unknown_field = "f: { $kind: facet, $description: \"d\", $extra: 1 }\n";
-    assert!(BunsenCatalog::from_yaml(unknown_field).is_err());
+    ErrorMatcher::policy()
+        .message_contains("`f`: facet: unknown field `$extra`")
+        .assert_err(&BunsenCatalog::from_yaml(unknown_field));
     let unknown_kind = "f: { $kind: family, $description: \"d\" }\n";
-    assert!(BunsenCatalog::from_yaml(unknown_kind).is_err());
+    ErrorMatcher::policy()
+        .message_eq("`f`: `family` is not a kind (parse)")
+        .assert_err(&BunsenCatalog::from_yaml(unknown_kind));
 }
 
 fn refused(yaml: &str) -> String {
@@ -200,7 +207,9 @@ fn test_an_editor_reads_changes_and_writes_a_tree() {
     assert!(node.get("qwen").is_some_and(OrderedNode::is_entry));
     let yaml = node.to_yaml().unwrap();
     assert_eq!(OrderedNode::from_yaml(&yaml).unwrap(), node);
-    assert!(OrderedNode::from_yaml("a: 1\na: 2\n").is_err());
+    ErrorMatcher::policy()
+        .message_contains("duplicate mapping key")
+        .assert_err(&OrderedNode::from_yaml("a: 1\na: 2\n"));
 }
 
 #[test]

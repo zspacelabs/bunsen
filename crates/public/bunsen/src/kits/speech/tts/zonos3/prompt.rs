@@ -380,7 +380,10 @@ impl Zonos3PromptConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::support::testing::int_tensor_to_vec;
+    use crate::{
+        errors::testing::ErrorMatcher,
+        support::testing::int_tensor_to_vec,
+    };
 
     const PAD: u32 = 9;
 
@@ -491,14 +494,29 @@ mod tests {
             condition_buckets: buckets,
             silence_prefill_frames: 0,
         };
-        for bad in [
-            request(Zonos3Speaker::Codes(vec![]), vec![]),
-            request(Zonos3Speaker::Codes(vec![vec![1, 2]]), vec![]),
-            request(Zonos3Speaker::Codes(vec![vec![1, 2, 8]]), vec![]),
-            request(Zonos3Speaker::None, vec![Some(5)]),
-            request(Zonos3Speaker::None, vec![None, None, None]),
+        let codes = "reference codes must be non-empty frames of 3 codes below 8";
+        for (bad, why) in [
+            (request(Zonos3Speaker::Codes(vec![]), vec![]), codes),
+            (
+                request(Zonos3Speaker::Codes(vec![vec![1, 2]]), vec![]),
+                codes,
+            ),
+            (
+                request(Zonos3Speaker::Codes(vec![vec![1, 2, 8]]), vec![]),
+                codes,
+            ),
+            (
+                request(Zonos3Speaker::None, vec![Some(5)]),
+                "condition 0's bucket 5 of 4",
+            ),
+            (
+                request(Zonos3Speaker::None, vec![None, None, None]),
+                "3 condition buckets for 2 conditions",
+            ),
         ] {
-            assert!(config().build(&bad).is_err(), "{bad:?}");
+            ErrorMatcher::illegal()
+                .message_eq(why)
+                .assert_err(&config().build(&bad));
         }
     }
 }

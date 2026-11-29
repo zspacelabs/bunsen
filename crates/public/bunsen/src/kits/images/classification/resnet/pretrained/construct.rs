@@ -167,6 +167,7 @@ mod tests {
             },
             errors::{
                 BunsenErrorKind,
+                LookupError,
                 testing::{
                     ErrorMatcher,
                     predicate,
@@ -208,10 +209,12 @@ mod tests {
 
         let file = dir.path().join("ckpt.pth");
         fs::write(&file, b"not a state dict").unwrap();
-        assert!(
-            factory.resolve(file.to_str().unwrap(), &cache).is_err(),
-            "a path is not a name the factory knows"
-        );
+        // A path is not a name the factory knows.
+        let spec = file.to_str().unwrap();
+        ErrorMatcher::lookup()
+            .message_contains(&format!("no pretrained {spec:?}"))
+            .has_cause::<LookupError>()
+            .assert_err(&factory.resolve(spec, &cache));
         let given = BuildRef::from(ResourceSet::given("mine", CHECKPOINT, &file));
         let missing_config = |kinds: &[BunsenErrorKind]| {
             ErrorMatcher::new()

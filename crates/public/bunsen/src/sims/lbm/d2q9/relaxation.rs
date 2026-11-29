@@ -197,10 +197,12 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "RelaxationParam.tau: 0.49 is outside [0.5, +inf)")]
     fn test_bad_tau() {
         let relaxation = RelaxationParam::Tau(0.49);
-        relaxation.validate();
+        ErrorMatcher::illegal()
+            .constraint("RelaxationParam", "tau")
+            .message_contains("0.49 is outside [0.5, +inf)")
+            .assert_err(&relaxation.try_validate());
     }
 
     #[test]

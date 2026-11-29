@@ -79,7 +79,10 @@ pub fn decode_quint5(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::support::testing::testdata;
+    use crate::{
+        errors::testing::ErrorMatcher,
+        support::testing::testdata,
+    };
 
     #[test]
     fn test_hand_packed_row() {
@@ -92,8 +95,12 @@ mod tests {
         let bytes = payload.to_le_bytes();
         let dense = decode_quint5(&bytes[..3], 1, 7, &[1.0], &[0.25]).unwrap();
         assert_eq!(dense, [-1.25, -0.75, 0.0, 0.75, 1.25, 0.0, 0.0]);
-        assert!(decode_quint5(&bytes[..3], 1, 11, &[1.0], &[0.25]).is_err());
-        assert!(decode_quint5(&[0xff, 0xff, 0xff], 1, 10, &[1.0], &[0.25]).is_err());
+        ErrorMatcher::invalid_resource()
+            .message_eq("a quint5 matrix: 3 bytes for 1 rows of 6")
+            .assert_err(&decode_quint5(&bytes[..3], 1, 11, &[1.0], &[0.25]));
+        ErrorMatcher::invalid_resource()
+            .message_eq("a quint5 matrix: row 0: payload 16777215 past 5^10")
+            .assert_err(&decode_quint5(&[0xff, 0xff, 0xff], 1, 10, &[1.0], &[0.25]));
     }
 
     /// Every record of `testdata/fermion/quint5.safetensors` expands to the

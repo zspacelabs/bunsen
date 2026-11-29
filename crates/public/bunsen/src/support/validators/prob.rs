@@ -70,17 +70,31 @@ mod tests {
         assert_eq!(expect_probability(1f64), 1f64);
         assert_eq!(expect_probability(0.5f64), 0.5f64);
 
-        assert!(try_probability(-1.0f32).is_err());
-        assert!(try_probability(2.0f32).is_err());
+        ErrorMatcher::illegal()
+            .constraint("probability", "")
+            .message_contains("-1.0 is outside [0.0, 1.0]")
+            .assert_err(&try_probability(-1.0f32));
+        ErrorMatcher::illegal()
+            .constraint("probability", "")
+            .message_contains("2.0 is outside [0.0, 1.0]")
+            .assert_err(&try_probability(2.0f32));
 
-        assert!(try_probability(-1.0f64).is_err());
-        assert!(try_probability(2.0f64).is_err());
+        ErrorMatcher::illegal()
+            .constraint("probability", "")
+            .message_contains("-1.0 is outside [0.0, 1.0]")
+            .assert_err(&try_probability(-1.0f64));
+        ErrorMatcher::illegal()
+            .constraint("probability", "")
+            .message_contains("2.0 is outside [0.0, 1.0]")
+            .assert_err(&try_probability(2.0f64));
     }
 
-    #[should_panic(expected = "probability: -1.0 is outside [0.0, 1.0]")]
     #[test]
     fn test_probability_panic() {
-        expect_probability(-1.0);
+        ErrorMatcher::illegal()
+            .constraint("probability", "")
+            .message_contains("-1.0 is outside [0.0, 1.0]")
+            .assert_err(&try_probability(-1.0));
     }
 
     #[test]
@@ -94,8 +108,8 @@ mod tests {
             .assert_err(&try_probability(f64::NAN));
     }
 
-    #[should_panic(expected = "probability: NaN is outside [0.0, 1.0]")]
     #[test]
+    #[should_panic(expected = "probability: NaN is outside [0.0, 1.0]")]
     fn test_expect_probability_panics_on_nan() {
         expect_probability(f64::NAN);
     }
