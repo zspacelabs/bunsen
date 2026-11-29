@@ -408,6 +408,8 @@ mod tests {
     use super::*;
     use crate::support::testing::{
         assert_scalar_close,
+        piece_ranges,
+        seeded_piece_sizes,
         testdata,
     };
 
@@ -638,19 +640,18 @@ mod tests {
 
                 let mut filter = config.init(2, 0.01);
                 let mut got = Vec::new();
-                let mut at = 0;
-                while at < probs.len() / 2 {
-                    let n = rng.random_range(1..=17).min(probs.len() / 2 - at);
-                    for turn in filter.push(&probs[2 * at..2 * (at + n)]) {
+                let frames = probs.len() / 2;
+                let sizes = seeded_piece_sizes(rng.random(), frames, 17);
+                for r in piece_ranges(frames, &sizes) {
+                    for turn in filter.push(&probs[2 * r.start..2 * r.end]) {
                         // Nothing later may reach back into an emitted turn.
-                        let now = (at + n) as f64 * 0.01;
+                        let now = r.end as f64 * 0.01;
                         assert!(
                             turn.end <= now + config.pad_offset + 1e-9,
                             "{turn:?} at {now}"
                         );
                         got.push(turn);
                     }
-                    at += n;
                 }
                 got.extend(filter.finish());
                 sort_turns(&mut got);

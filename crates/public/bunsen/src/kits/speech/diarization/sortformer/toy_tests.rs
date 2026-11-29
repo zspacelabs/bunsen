@@ -29,6 +29,7 @@ use crate::{
         assert_io_close_within,
         guarded_performance_device,
         performance_device,
+        piece_ranges,
         seeded_tensor,
         testdata,
     },
@@ -154,14 +155,8 @@ fn test_streaming_matches_transformers() {
     for pieces in [&[frames][..], &[1][..], &[5, 13, 2][..], &[24][..]] {
         let mut stream = SortformerMelStream::new(model.clone(), config.clone()).unwrap();
         let mut got = Vec::new();
-        let mut at = 0;
-        for &n in pieces.iter().cycle() {
-            if at >= frames {
-                break;
-            }
-            let end = (at + n).min(frames);
-            got.extend(stream.push(mels.clone().slice_dim(0, at..end)).unwrap());
-            at = end;
+        for r in piece_ranges(frames, pieces) {
+            got.extend(stream.push(mels.clone().slice_dim(0, r)).unwrap());
         }
         got.extend(stream.finish().unwrap());
         assert_eq!(stream.cache().compressions(), 5, "{pieces:?}");

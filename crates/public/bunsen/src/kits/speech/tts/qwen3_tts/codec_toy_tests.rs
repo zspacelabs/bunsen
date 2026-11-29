@@ -31,6 +31,7 @@ use crate::{
         assert_io_close_within,
         guarded_performance_device,
         performance_device,
+        piece_ranges,
         testdata,
     },
 };
@@ -153,14 +154,9 @@ fn pushed(
     sizes: &[usize],
     mut push: impl FnMut(Tensor<3, Int>) -> Tensor<3>,
 ) -> Tensor<3> {
-    let t = codes.dims()[2];
-    let (mut at, mut i, mut parts) = (0, 0, Vec::new());
-    while at < t {
-        let n = sizes[i % sizes.len()].min(t - at);
-        parts.push(push(codes.clone().slice(s![.., .., at..at + n])));
-        at += n;
-        i += 1;
-    }
+    let parts = piece_ranges(codes.dims()[2], sizes)
+        .map(|r| push(codes.clone().slice(s![.., .., r])))
+        .collect();
     Tensor::cat(parts, 2)
 }
 

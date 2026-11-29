@@ -33,6 +33,7 @@ use crate::{
         guarded_performance_device,
         matching::TensorMatcher,
         performance_device,
+        piece_ranges,
         testdata,
     },
 };
@@ -254,11 +255,8 @@ fn test_streaming_matches_nemo() {
         let mut stream =
             SortformerMelStream::new(model.clone(), toy.stream.geometry.config()).unwrap();
         let mut out = Vec::new();
-        let mut at = 0;
-        while at < frames {
-            let next = (at + piece).min(frames);
-            out.extend(stream.push(mels.clone().slice_dim(0, at..next)).unwrap());
-            at = next;
+        for r in piece_ranges(frames, &[piece]) {
+            out.extend(stream.push(mels.clone().slice_dim(0, r)).unwrap());
         }
         out.extend(stream.finish().unwrap());
 

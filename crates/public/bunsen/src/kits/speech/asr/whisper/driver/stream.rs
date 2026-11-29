@@ -154,6 +154,8 @@ mod tests {
         support::testing::{
             assert_scalar_close,
             guarded_performance_device,
+            piece_ranges,
+            seeded_piece_sizes,
         },
     };
 
@@ -225,38 +227,16 @@ mod tests {
             .collect()
     }
 
-    /// Chunk sizes from a seeded generator: 1 to 1200 samples, so most are
-    /// not hop multiples and staging is exercised.
-    fn random_sizes(
-        seed: usize,
-        total: usize,
-    ) -> Vec<usize> {
-        let mut state = seed;
-        let mut sizes = Vec::new();
-        let mut left = total;
-        while left > 0 {
-            state = state
-                .wrapping_mul(6_364_136_223_846_793_005)
-                .wrapping_add(1);
-            let size = ((state >> 33) as usize % 1200 + 1).min(left);
-            sizes.push(size);
-            left -= size;
-        }
-        sizes
-    }
-
     fn push_in_pieces(
         ctx: &mut WhisperStreamContext,
         audio: &[f32],
         sizes: &[usize],
     ) -> Vec<TranscriptEvent> {
+        assert_eq!(sizes.iter().sum::<usize>(), audio.len());
         let mut out = Vec::new();
-        let mut at = 0;
-        for &size in sizes {
-            out.extend(ctx.write_read(&audio[at..at + size]).unwrap());
-            at += size;
+        for r in piece_ranges(audio.len(), sizes) {
+            out.extend(ctx.write_read(&audio[r]).unwrap());
         }
-        assert_eq!(at, audio.len());
         out.extend(ctx.end_read().unwrap());
         out
     }
@@ -367,7 +347,11 @@ mod tests {
 
         for seed in [1, 2, 3] {
             let mut ctx = driver.new_context(clock(), LevelPolicy::PerWindow).unwrap();
-            let got = push_in_pieces(&mut ctx, &audio, &random_sizes(seed, audio.len()));
+            let got = push_in_pieces(
+                &mut ctx,
+                &audio,
+                &seeded_piece_sizes(seed as u64, audio.len(), 1200),
+            );
             assert_same_stream(&got, &expected, &format!("seed {seed}"));
         }
 
@@ -1446,7 +1430,7 @@ mod tests {
             assert_eq!(audio.len(), 64_000);
 
             let mut ctx = driver.new_context(clock(), LevelPolicy::PerWindow).unwrap();
-            let sizes = random_sizes(11, audio.len());
+            let sizes = seeded_piece_sizes(11 as u64, audio.len(), 1200);
             let mut emissions = Vec::new();
             let mut at = 0;
             for (k, &size) in sizes.iter().enumerate() {

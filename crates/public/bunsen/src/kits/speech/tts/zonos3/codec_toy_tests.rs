@@ -27,6 +27,7 @@ use crate::{
         assert_io_close_within,
         guarded_performance_device,
         performance_device,
+        piece_ranges,
         testdata,
     },
 };
@@ -124,15 +125,9 @@ fn test_toy_stream_is_whole() {
     let whole = model.forward(codes.clone());
     for sizes in [&[1][..], &[2], &[5], &[1, 3], &[12]] {
         let mut ctx = model.new_stream_context(1, &codes.device());
-        let (mut at, mut i, mut parts) = (0, 0, Vec::new());
-        while at < t {
-            let n = sizes[i % sizes.len()].min(t - at);
-            parts.extend(
-                model.forward_stream(codes.clone().slice(s![.., .., at..at + n]), &mut ctx),
-            );
-            at += n;
-            i += 1;
-        }
+        let mut parts: Vec<_> = piece_ranges(t, sizes)
+            .flat_map(|r| model.forward_stream(codes.clone().slice(s![.., .., r]), &mut ctx))
+            .collect();
         parts.extend(model.finish_stream(&mut ctx));
         let streamed = Tensor::cat(parts, 1);
         assert_eq!(streamed.dims(), [1, t * config.hop], "{sizes:?}");
