@@ -289,6 +289,9 @@ pub fn build_square_conv2d_padding_config(
 mod tests {
     use super::*;
 
+    /// `try_conv1d_output_size` agrees with a float reference of the conv size
+    /// formula over a grid of sizes, refusing where the reference has no
+    /// output.
     #[test]
     fn test_conv1d_output_shape() {
         pub fn conv1d_output_size_reference(
@@ -340,7 +343,9 @@ mod tests {
         }
     }
 
-    /// The `try_` forms refuse what has no output; their twins panic.
+    /// The plain forms compute the output size; the `try_` forms refuse a zero
+    /// stride, an input smaller than the kernel, or mismatched lengths, as
+    /// `Illegal`.
     #[test]
     fn test_conv_output_refusals() {
         use crate::errors::testing::ErrorMatcher;
@@ -374,6 +379,8 @@ mod tests {
             .assert_err(&try_conv_output_shape_dyn(&[8], &[3], &[1, 1], &[0], &[1]));
     }
 
+    /// `get_square_conv2d_padding` is `dilation * (kernel_size - 1) / 2`,
+    /// whatever the stride.
     #[test]
     fn test_get_padding() {
         assert_eq!(get_square_conv2d_padding(1, 1, 1), 0);
@@ -393,24 +400,29 @@ mod tests {
         assert_eq!(get_square_conv2d_padding(5, 2, 2), 4);
     }
 
+    /// `get_square_conv2d_padding` panics on an even kernel size.
     #[test]
     #[should_panic(expected = "Kernel size must be odd")]
     fn test_get_padding_panic() {
         get_square_conv2d_padding(2, 1, 1);
     }
 
+    /// `get_square_conv2d_padding` panics on a zero stride.
     #[test]
     #[should_panic(expected = "Stride must be >= 1")]
     fn test_get_padding_panic_stride() {
         get_square_conv2d_padding(1, 0, 1);
     }
 
+    /// `get_square_conv2d_padding` panics on a zero dilation.
     #[test]
     #[should_panic(expected = "Dilation must be >= 1")]
     fn test_get_padding_panic_dilation() {
         get_square_conv2d_padding(1, 1, 0);
     }
 
+    /// `build_square_conv2d_padding_config` puts the square padding on all four
+    /// sides of an explicit `PaddingConfig2d`.
     #[test]
     fn test_build_square_conv2d_padding_config() {
         assert_eq!(

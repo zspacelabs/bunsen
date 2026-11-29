@@ -125,6 +125,8 @@ mod tests {
         support::testing::cpu_device,
     };
 
+    /// Opening a missing image is a `Lookup`; opening a file that is not an
+    /// image is an `InvalidResource`.
     #[test]
     fn test_open_error_kinds() {
         let temp_dir = tempfile::tempdir().unwrap();

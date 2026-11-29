@@ -86,6 +86,8 @@ impl StopStrings {
 mod tests {
     use super::*;
 
+    /// A stop split across deltas is held back as it arrives, and stops the
+    /// stream: nothing at or after it is released.
     #[test]
     fn test_a_stop_split_across_deltas() {
         let mut stops = StopStrings::new(["<end>"]);
@@ -96,6 +98,8 @@ mod tests {
         assert_eq!(stops.push("more"), "");
     }
 
+    /// A held prefix that turns out not to be a stop is released, by the next
+    /// delta or by `finish`.
     #[test]
     fn test_a_false_start_is_released() {
         let mut stops = StopStrings::new(["<end>", "STOP"]);
@@ -106,6 +110,8 @@ mod tests {
         assert_eq!(stops.stopped(), None);
     }
 
+    /// Of two stops, the one earliest in the text wins, whatever their order in
+    /// the list.
     #[test]
     fn test_the_first_stop_wins() {
         let mut stops = StopStrings::new(["b", "a"]);
@@ -113,6 +119,8 @@ mod tests {
         assert_eq!(stops.stopped(), Some("a"));
     }
 
+    /// With no stops every delta passes through whole, and `finish` has nothing
+    /// left.
     #[test]
     fn test_no_stops_hold_nothing() {
         let mut stops = StopStrings::new(Vec::<String>::new());

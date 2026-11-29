@@ -77,6 +77,8 @@ mod tests {
         assert_eq!(a[0], -0.05);
     }
 
+    /// `ToneConfig::Duration` builds the same tone as `ToneConfig::Samples` of
+    /// the matching length.
     #[test]
     fn test_duration() {
         let a = ToneConfig::Samples(32_000).build();

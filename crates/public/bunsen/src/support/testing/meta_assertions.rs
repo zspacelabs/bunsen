@@ -123,18 +123,29 @@ mod tests {
         }
     }
 
+    /// The pin form passes when every implementor answers each method with
+    /// its pinned value.
     #[test]
-    fn test_assert_meta_pins_and_agrees() {
+    fn test_assert_meta_pins() {
         assert_meta!([One(3), Two(3, 6)] => { a: 3, b: 6 });
+    }
+
+    /// The `agree` form passes when every implementor answers each method
+    /// alike.
+    #[test]
+    fn test_assert_meta_agrees() {
         assert_meta!([One(3), Two(3, 6)] agree => a, b);
     }
 
+    /// A pin that misses panics, naming the implementor and the method.
     #[test]
     #[should_panic(expected = "Two(3, 7).b()")]
     fn test_assert_meta_pin_names_the_implementor() {
         assert_meta!([One(3), Two(3, 7)] => { a: 3, b: 6 });
     }
 
+    /// A disagreement panics, naming the implementor that differs and the first
+    /// one it is checked against.
     #[test]
     #[should_panic(expected = "Two(3, 7).b() against One(3)'s")]
     fn test_assert_meta_agree_names_both() {

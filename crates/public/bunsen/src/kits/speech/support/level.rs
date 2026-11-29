@@ -185,6 +185,8 @@ mod tests {
     fn frames(values: [f64; 8]) -> Tensor<3> {
         Tensor::from_data(TensorData::new(values.to_vec(), [2, 2, 2]), &cpu_device())
     }
+    /// `MaxLevel` is each row's own max over its frames, and `merge` raises a
+    /// row only by that row's louder frames.
     #[test]
     fn test_max_is_each_rows_own() {
         let level = MaxLevel::of(frames([0.0, -3.0, -1.0, -20.0, 5.0, 4.0, -9.0, 1.0]));
@@ -195,6 +197,8 @@ mod tests {
         assert_tensor_close_to_vec(&level.merge(later).max, &[7.0, 5.0], Tolerance::default());
     }
 
+    /// `MomentsLevel` counts the frames and keeps each row and feature's mean,
+    /// `m2` and sample variance, checked on a clip worked by hand.
     #[test]
     fn test_moments_of_a_known_clip() {
         // Row 0, feature 0: frames 1 and 3; mean 2, m2 2, sample variance 2.

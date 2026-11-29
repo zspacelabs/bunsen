@@ -246,6 +246,7 @@ mod tests {
 
     use super::*;
 
+    /// Every form of type expression reads and writes back as it was written.
     #[test]
     fn test_expressions_round_trip() {
         for written in [
@@ -266,6 +267,8 @@ mod tests {
         }
     }
 
+    /// An unknown type word or form, a form with two keys, an empty `$one_of`,
+    /// a bad record field, or a non-expression is refused, saying which.
     #[test]
     fn test_bad_expressions_are_refused() {
         for (written, why) in [

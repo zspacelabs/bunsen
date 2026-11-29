@@ -259,6 +259,8 @@ mod tests {
         (x.iter().map(|v| (v * v) as f64).sum::<f64>() / x.len() as f64).sqrt()
     }
 
+    /// A same-rate `StreamingResampler` is the identity and passes samples
+    /// through unchanged.
     #[test]
     fn test_identity_passes_through() {
         let input = tone(16000, 440.0, 0.1);
@@ -307,16 +309,22 @@ mod tests {
         );
     }
 
+    /// A 1 kHz tone survives a 48 kHz to 16 kHz downsample at its frequency and
+    /// amplitude.
     #[test]
     fn test_48k_to_16k() {
         assert_tone_preserved(48000, 16000, 1000.0);
     }
 
+    /// A 1 kHz tone survives a 44.1 kHz to 16 kHz downsample, a non-integer
+    /// ratio, at its frequency and amplitude.
     #[test]
     fn test_44100_to_16k() {
         assert_tone_preserved(44100, 16000, 1000.0);
     }
 
+    /// A 1 kHz tone survives an 8 kHz to 16 kHz upsample at its frequency and
+    /// amplitude.
     #[test]
     fn test_8k_to_16k_upsamples() {
         assert_tone_preserved(8000, 16000, 1000.0);

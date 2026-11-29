@@ -282,6 +282,8 @@ mod tests {
         }
     }
 
+    /// A bare key unpacks one value, `[n]` an array of `n`, and `[..]` all the
+    /// values.
     #[test]
     fn test_arity_forms() -> BunsenResult<()> {
         let a = TensorData::from([1, 2, 3]);
@@ -306,6 +308,7 @@ mod tests {
         Ok(())
     }
 
+    /// One pattern unpacks several events, each into its own result.
     #[test]
     fn test_multiple_targets() -> BunsenResult<()> {
         let a = TensorData::from([1, 2, 3]);
@@ -343,6 +346,8 @@ mod tests {
         Ok(())
     }
 
+    /// A key in the event that the pattern does not declare is refused, naming
+    /// both key lists.
     #[test]
     fn test_rejects_undeclared_key() {
         let a = TensorData::from([1, 2, 3]);
@@ -359,6 +364,8 @@ mod tests {
             .assert_err(&unpack_audit_probe_event_data!([&e], { data }));
     }
 
+    /// A declared key missing from the event is refused, naming the keys
+    /// present.
     #[test]
     fn test_rejects_missing_key() {
         let a = TensorData::from([1, 2, 3]);
@@ -371,6 +378,8 @@ mod tests {
             .assert_err(&unpack_audit_probe_event_data!([&e], { data, grad }));
     }
 
+    /// A key with the wrong number of values is refused, naming the count found
+    /// and the count expected.
     #[test]
     fn test_rejects_wrong_arity() {
         let a = TensorData::from([1, 2, 3]);

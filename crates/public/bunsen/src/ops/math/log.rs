@@ -71,6 +71,7 @@ mod tests {
     use super::*;
     use crate::support::testing::cpu_device;
 
+    /// `LogBase::E` has base `e`, `base_ln` 1, and applies the natural log.
     #[test]
     fn test_log_e() {
         let log_base = LogBase::E;
@@ -88,6 +89,8 @@ mod tests {
             .assert_approx_eq::<f64>(&expected.to_data(), Default::default());
     }
 
+    /// `LogBase::Ten` has base 10, `base_ln` `ln 10`, and applies `log10`
+    /// exactly on powers of ten.
     #[test]
     fn test_log_ten() {
         let log_base = LogBase::Ten;
@@ -102,6 +105,8 @@ mod tests {
         result.to_data().assert_eq(&expected.to_data(), true);
     }
 
+    /// `LogBase::custom(b)` has base `b`, `base_ln` `ln b`, and applies
+    /// `ln x / ln b`.
     #[test]
     fn test_log_custom() {
         let log_base = LogBase::custom(2.0);

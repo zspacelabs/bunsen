@@ -99,6 +99,9 @@ mod tests {
     use super::*;
     use crate::errors::testing::ErrorMatcher;
 
+    /// The mirror reads the stop ids, one or several, and a sampling policy
+    /// only under `do_sample`; a file that is not an object is
+    /// `InvalidResource`.
     #[test]
     fn test_generation_config() {
         let c = TransformersGenerationConfigMirror::from_slice(

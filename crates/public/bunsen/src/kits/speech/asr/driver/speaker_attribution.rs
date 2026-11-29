@@ -173,6 +173,9 @@ mod tests {
         SpeakerActivity::try_new(100, 10, 2, probs).unwrap()
     }
 
+    /// `MeanActivity` names the speaker with the highest mean activity over the
+    /// stretch, with the normalized mean as confidence; a mixed stretch is less
+    /// confident than a pure one.
     #[test]
     fn test_mean_activity_follows_the_frames() {
         let rule = MeanActivity::default();
@@ -190,6 +193,8 @@ mod tests {
         assert_scalar_close(rule.attribute(&a, 100, 140).unwrap().confidence, 0.9, 1e-6);
     }
 
+    /// `MeanActivity::lead_frames` widens the stretch backwards, so frames
+    /// before its start can decide the speaker.
     #[test]
     fn test_lead_frames_reach_back() {
         let a = activity();
@@ -205,6 +210,8 @@ mod tests {
         assert_eq!(rule.attribute(&a, 140, 150).unwrap().index, 0);
     }
 
+    /// A stretch with no activity frames under it (past the end, empty, or over
+    /// an empty activity) is attributed to nobody.
     #[test]
     fn test_nothing_covered_is_nobody() {
         let a = activity();
@@ -214,6 +221,9 @@ mod tests {
         assert!(MeanActivity::default().attribute(&empty, 0, 50).is_none());
     }
 
+    /// `TurnOverlap` names the speaker whose turns cover most of the stretch,
+    /// with the covered fraction as confidence; with nobody above the
+    /// thresholds it names nobody.
     #[test]
     fn test_turn_overlap() {
         let rule = TurnOverlap::default();

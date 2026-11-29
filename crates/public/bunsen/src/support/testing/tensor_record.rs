@@ -157,6 +157,8 @@ mod tests {
     use super::*;
     use crate::support::testing::cpu_device;
 
+    /// A record matches the tensor it describes with no error, and refuses one
+    /// scaled by 1%.
     #[test]
     fn test_matches_and_refuses() {
         let record = TensorRecord {

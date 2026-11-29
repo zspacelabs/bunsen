@@ -33,6 +33,7 @@ where
 mod tests {
     use super::*;
 
+    /// `extend_path` joins the root, each part, and the file name in order.
     #[test]
     fn test_extend_path() {
         let path = extend_path("/tmp/bunsen", &["cache", "data"], "file.txt");

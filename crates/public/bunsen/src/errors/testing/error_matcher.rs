@@ -733,6 +733,8 @@ mod tests {
         .context_details(|| ("loading the corpus", "sets: tiny, small"))
     }
 
+    /// Every kind of clause matches the error it describes: kind, message,
+    /// display, frame, frame details, cause type, and cause predicate.
     #[test]
     fn test_all_clauses_match() {
         ErrorMatcher::kind(BunsenErrorKind::Lookup)
@@ -747,6 +749,8 @@ mod tests {
             .assert_err(&lookup());
     }
 
+    /// A failed check lists every clause that missed, in order, and its text
+    /// includes the error's report.
     #[test]
     fn test_every_miss_is_listed() {
         let e = lookup().unwrap_err();
@@ -763,6 +767,8 @@ mod tests {
         assert!(text.contains("error[Lookup]: no shard set"), "{text}");
     }
 
+    /// `member` and `any_member` match the members of a `Multiple`; a member
+    /// index past the end misses.
     #[test]
     fn test_members() {
         let e: BunsenError = Multiple::new(
@@ -784,6 +790,7 @@ mod tests {
         );
     }
 
+    /// `assert_err` on an `Ok` panics, naming the value.
     #[test]
     #[should_panic(expected = "actual: Ok(3)")]
     fn test_assert_err_on_ok() {

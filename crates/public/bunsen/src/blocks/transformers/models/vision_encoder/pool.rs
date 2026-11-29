@@ -330,11 +330,10 @@ mod tests {
             .assert_err(&TokenPoolConfig::try_from_kind(TokenPoolKind::Map));
     }
 
-    /// The distilled pool is the two leading tokens' mean; a pool reading
-    /// more prefix tokens than there are is illegal.
+    /// The distilled pool is the two leading tokens' mean.
     #[test]
     #[serial]
-    fn test_distilled_pool_and_its_prefix() {
+    fn test_distilled_pool_is_the_leading_mean() {
         let device = cpu_device();
         let tokens = Tensor::<3>::from_data(
             TensorData::new(alloc::vec![1f32, 2., 5., 6., 9., 9.], [1, 3, 2]),
@@ -345,6 +344,13 @@ mod tests {
             .try_init(2, &device)
             .unwrap();
         assert_eq!(tensor_to_vec_as::<f32, _>(&pool.forward(tokens)), [3., 4.]);
+    }
+
+    /// A pool reading more prefix tokens than there are is illegal.
+    #[test]
+    #[serial]
+    fn test_a_pool_reads_no_more_prefix_than_there_is() {
+        let device = cpu_device();
         ErrorMatcher::illegal()
             .message_contains("prefix reads (2) must be <= n_prefix (1)")
             .assert_err(

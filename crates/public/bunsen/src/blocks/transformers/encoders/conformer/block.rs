@@ -277,6 +277,7 @@ mod tests {
         cpu_device,
     };
 
+    /// The config and the block agree on `d_model` and `n_heads`.
     #[test]
     #[serial]
     fn test_meta() {

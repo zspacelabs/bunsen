@@ -740,38 +740,40 @@ mod tests {
         assert_eq!(spans, [(0.0, 1.0), (2.0, 3.0), (4.0, 6.0)]);
     }
 
-    /// Padding merges neighbours, the start clamps at zero, and the filters
-    /// drop short turns and fill short gaps.
-    #[test]
-    fn test_padding_and_filters() {
+    /// The `(start, end)` of each turn `c` finds in a toy track of three
+    /// stretches of speech, at one frame a second.
+    fn toy_spans(c: &TurnFilterConfig) -> Vec<(f64, f64)> {
         let probs = [0.9, 0.0, 0.0, 0.9, 0.9, 0.0, 0.0, 0.0, 0.0, 0.0, 0.9];
+        c.turns(&probs, 1, 1.0)
+            .iter()
+            .map(|t| (t.start, t.end))
+            .collect()
+    }
+
+    /// Padding widens each turn and merges neighbours it makes overlap, and
+    /// the start clamps at zero.
+    #[test]
+    fn test_padding() {
         let c = TurnFilterConfig::new()
             .with_pad_onset(0.5)
             .with_pad_offset(0.6);
-        let spans: Vec<_> = c
-            .turns(&probs, 1, 1.0)
-            .iter()
-            .map(|t| (t.start, t.end))
-            .collect();
-        assert_eq!(spans, [(0.0, 1.6), (2.5, 5.6), (9.5, 11.6)]);
-
-        let c = TurnFilterConfig::new().with_min_duration_on(1.5);
-        let spans: Vec<_> = c
-            .turns(&probs, 1, 1.0)
-            .iter()
-            .map(|t| (t.start, t.end))
-            .collect();
-        assert_eq!(spans, [(3.0, 5.0)]);
-
-        let c = TurnFilterConfig::new().with_min_duration_off(2.5);
-        let spans: Vec<_> = c
-            .turns(&probs, 1, 1.0)
-            .iter()
-            .map(|t| (t.start, t.end))
-            .collect();
-        assert_eq!(spans, [(0.0, 5.0), (10.0, 11.0)]);
+        assert_eq!(toy_spans(&c), [(0.0, 1.6), (2.5, 5.6), (9.5, 11.6)]);
     }
 
+    /// `min_duration_on` drops short turns, and `min_duration_off` fills
+    /// short gaps.
+    #[test]
+    fn test_filters() {
+        let c = TurnFilterConfig::new().with_min_duration_on(1.5);
+        assert_eq!(toy_spans(&c), [(3.0, 5.0)]);
+
+        let c = TurnFilterConfig::new().with_min_duration_off(2.5);
+        assert_eq!(toy_spans(&c), [(0.0, 5.0), (10.0, 11.0)]);
+    }
+
+    /// With no filtering, a frame above the threshold opens a turn,
+    /// `is_speaking` and `frames_seen` follow it, and `finish` closes it at the
+    /// end of the last frame.
     #[test]
     #[serial]
     fn test_speaking_state() {

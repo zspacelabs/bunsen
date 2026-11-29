@@ -397,6 +397,8 @@ mod tests {
         );
     }
 
+    /// A head is `Illegal` with no input features, a drop rate past one, or a
+    /// distilled head with an `fc_norm`.
     #[test]
     fn test_illegal_heads() {
         let device = cpu_device();

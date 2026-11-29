@@ -85,6 +85,8 @@ fn coord_out_of_range<I: AsIndex>(
 mod tests {
     use super::*;
 
+    /// `ravel_dims` and `ravel_shape` give the row-major offset of a
+    /// coordinate.
     #[test]
     fn test_ravel_dims() {
         let dims = [2, 3, 4];
@@ -95,12 +97,15 @@ mod tests {
         assert_eq!(ravel_shape(&Shape::new(dims), &[1, 2, 3]), 12 + 2 * 4 + 3);
     }
 
+    /// A negative coordinate counts back from the end of its axis.
     #[test]
     fn test_ravel_dims_wraps_negative_coords() {
         assert_eq!(ravel_dims(&[2, 3], &[-1, -1]), ravel_dims(&[2, 3], &[1, 2]));
         assert_eq!(ravel_dims(&[2, 3], &[-2, -3]), 0);
     }
 
+    /// A coordinate equal to its axis' size panics, naming the coordinate, the
+    /// axis, and its size.
     #[test]
     #[should_panic(expected = "coordinate 3 is out of range for axis 1 of size 3")]
     fn test_ravel_dims_rejects_coord_at_size() {
@@ -110,6 +115,8 @@ mod tests {
         panic!("ravel_dims returned {offset}");
     }
 
+    /// A coordinate below minus its axis' size panics, naming the coordinate,
+    /// the axis, and its size.
     #[test]
     #[should_panic(expected = "coordinate -3 is out of range for axis 0 of size 2")]
     fn test_ravel_dims_rejects_coord_below_minus_size() {

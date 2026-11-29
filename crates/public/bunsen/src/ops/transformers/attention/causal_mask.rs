@@ -100,6 +100,9 @@ mod tests {
         values.chunks(t_kv).map(<[bool]>::to_vec).collect()
     }
 
+    /// `causal_window_visible` puts the queries at the end of the keys and lets
+    /// each see itself and earlier keys, back `window - 1` positions when a
+    /// window is set.
     #[test]
     fn test_causal_window_visible() {
         let device = cpu_device();
@@ -127,6 +130,7 @@ mod tests {
         );
     }
 
+    /// `causal_window_visible` panics on a window of 0.
     #[test]
     #[should_panic(expected = "sliding window of 0")]
     fn test_causal_window_visible_refuses_an_empty_window() {

@@ -180,13 +180,25 @@ mod tests {
         }
     }
 
+    /// A two-channel clip at 4 Hz.
+    fn stereo() -> TtsReferenceClip {
+        clip(vec![vec![1.0, 0.0, 0.5, 0.5], vec![0.0, 1.0, 0.5, -0.5]])
+    }
+
+    /// `mono` averages the channels sample by sample, and gives a mono
+    /// clip's one channel as it is.
     #[test]
-    fn test_mono_and_seconds() {
-        let stereo = clip(vec![vec![1.0, 0.0, 0.5, 0.5], vec![0.0, 1.0, 0.5, -0.5]]);
-        assert_eq!(stereo.mono(), vec![0.5, 0.5, 0.5, 0.0]);
-        assert_eq!(stereo.seconds(), 1.0);
+    fn test_mono() {
+        assert_eq!(stereo().mono(), vec![0.5, 0.5, 0.5, 0.0]);
         let mono = clip(vec![vec![0.25; 8]]);
         assert_eq!(mono.mono(), vec![0.25; 8]);
+    }
+
+    /// `seconds` is the samples per channel over the sample rate, not the
+    /// total across channels.
+    #[test]
+    fn test_seconds() {
+        assert_eq!(stereo().seconds(), 1.0);
     }
 
     /// The record's JSON form: its edits tagged by kind, the optional

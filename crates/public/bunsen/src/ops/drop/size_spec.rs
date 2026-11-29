@@ -84,6 +84,8 @@ impl From<f64> for SizeSpec {
 mod tests {
     use super::*;
 
+    /// `SizeSpec` defaults to `Default`, reads a count as `Fixed` and a float
+    /// as `Ratio`, and `source()` resolves to the source size.
     #[test]
     fn test_size_spec() {
         assert_eq!(SizeSpec::default(), SizeSpec::Default);

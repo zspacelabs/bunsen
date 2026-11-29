@@ -133,6 +133,9 @@ mod tests {
         const PREFAB_TABLE: &'static str = "toys";
     }
 
+    /// The prefab table lists its names in order, looks each up by name, and
+    /// finds the first whose config meets a predicate; a name or predicate it
+    /// lacks is `None`.
     #[test]
     fn test_names_lookups_and_find() {
         assert_eq!(Toy::prefab_names(), ["narrow", "wide"]);

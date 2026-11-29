@@ -207,6 +207,8 @@ mod tests {
         (0..row.len()).filter(|&i| out[i].is_finite()).collect()
     }
 
+    /// Top-k keeps the `k` largest logits, and every logit when `k` exceeds the
+    /// vocabulary.
     #[test]
     fn test_top_k() {
         let row = [1.0, 4.0, 3.0, 2.0, 0.0];
@@ -214,6 +216,8 @@ mod tests {
         assert_eq!(kept(&TopK { k: 9 }, &row), [0, 1, 2, 3, 4]);
     }
 
+    /// Top-p keeps the smallest most-probable set whose mass reaches `p`,
+    /// always the top token, and a colder temperature narrows it.
     #[test]
     fn test_top_p() {
         // ln of 0.5, 0.3, 0.15, 0.05.
@@ -240,6 +244,8 @@ mod tests {
         );
     }
 
+    /// Min-p keeps the tokens at least `p` times as probable as the top one,
+    /// and a colder temperature narrows them.
     #[test]
     fn test_min_p() {
         let row = [0.5f32.ln(), 0.3f32.ln(), 0.15f32.ln(), 0.05f32.ln()];
@@ -275,6 +281,8 @@ mod tests {
         );
     }
 
+    /// At temperature zero sampling is the argmax; above it a seeded device
+    /// repeats its draws, and a `-inf` id is never drawn.
     #[test]
     #[serial]
     fn test_sample_softmax() {

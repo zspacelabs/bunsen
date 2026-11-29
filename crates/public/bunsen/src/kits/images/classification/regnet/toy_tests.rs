@@ -53,6 +53,7 @@ fn check_toy(
     );
 }
 
+/// The plain RegNetX toy, without squeeze-excite, is timm's.
 #[test]
 #[serial]
 fn test_x_toy_is_timms() {

@@ -123,6 +123,7 @@ mod tests {
         norm: Option<&'static str>,
     }
 
+    /// A config is equal to itself, by `config_eq` and by `assert_config_eq`.
     #[test]
     fn test_equal_configs() {
         let a = Stem {

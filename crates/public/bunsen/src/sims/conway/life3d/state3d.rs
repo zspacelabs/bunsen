@@ -230,6 +230,7 @@ mod tests {
         assert_eq!(life.devices(), vec![device]);
     }
 
+    /// A fuzzed 20x20x20 board steps 100 generations without panicking.
     #[test]
     #[serial]
     fn test_smoke() {

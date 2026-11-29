@@ -346,6 +346,9 @@ mod tests {
     const SLANEY_16K_400_80_MAX: f64 = 0.025880684545275;
     const SLANEY_16K_400_80_CHK: f64 = 7175.379677895588;
 
+    /// `hz_to_mel` pins HTK's `2595 log10(1 + hz / 700)` and Slaney's curve,
+    /// whose 1000 Hz breakpoint lands on exactly 15 mel, at 0, 1000 and 8000
+    /// Hz.
     #[test]
     fn test_mel_scale_anchors() {
         // HTK: `2595 * log10(1 + hz/700)`. Note this is *not* exactly 1000
@@ -377,6 +380,8 @@ mod tests {
         }
     }
 
+    /// `mel_to_hz` inverts `hz_to_mel` for every scale, across the Slaney
+    /// breakpoint.
     #[test]
     fn test_mel_scale_roundtrips() {
         for scale in [MelScale::Slaney, MelScale::Htk, MelScale::Kaldi] {
@@ -390,6 +395,7 @@ mod tests {
         }
     }
 
+    /// The piecewise Slaney scale does not step at its 1000 Hz breakpoint.
     #[test]
     fn test_slaney_is_continuous_at_the_breakpoint() {
         // The piecewise definition must not step at 1000 Hz.
@@ -401,6 +407,8 @@ mod tests {
         );
     }
 
+    /// `mel_points` runs strictly upward from `f_min` to `f_max`, the requested
+    /// number of points, under Slaney and HTK.
     #[test]
     fn test_mel_points_spans_the_range() {
         for scale in [MelScale::Slaney, MelScale::Htk] {
@@ -416,6 +424,9 @@ mod tests {
         }
     }
 
+    /// The 16 kHz, 400-point, 80-mel Slaney bank matches the transcription's
+    /// sum, maximum and weighted checksum, and its per-row sums, peaks and
+    /// reach.
     #[test]
     fn test_filterbank_matches_librosa_algorithm() {
         let sample_rate = 16_000;
@@ -479,6 +490,8 @@ mod tests {
         }
     }
 
+    /// The unnormalized HTK bank pins its sum and weighted checksum, and peaks
+    /// just under 1.
     #[test]
     fn test_filterbank_htk_without_norm() {
         let sample_rate = 16_000;
@@ -507,6 +520,7 @@ mod tests {
         assert_rel(max, 0.998554715903963, 1e-9);
     }
 
+    /// A bank with triangles that cover no rfft bin is refused as `Illegal`.
     #[test]
     fn test_filterbank_rejects_empty_rows() {
         let sample_rate = 16_000;
@@ -525,6 +539,9 @@ mod tests {
             .assert_err(&err);
     }
 
+    /// `try_to_vec` refuses a zero `n_fft`, zero mels, and an empty or inverted
+    /// frequency range, each as an `Illegal` with a `ConstraintError` cause; a
+    /// sound config builds.
     #[test]
     fn test_filterbank_validation() {
         let ok = |n_fft, n_mels, f_range| {

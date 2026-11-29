@@ -141,6 +141,8 @@ impl Error for ParseError {
 mod tests {
     use super::*;
 
+    /// A parse error prints `cannot parse <what> "<input>"`, and with a place
+    /// and a source prints `<place>: cannot parse <what>: <source>`.
     #[test]
     fn test_display() {
         assert_eq!(

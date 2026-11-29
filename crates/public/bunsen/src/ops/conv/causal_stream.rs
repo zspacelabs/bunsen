@@ -432,12 +432,15 @@ mod tests {
         assert_eq!(ctx.frames, 3);
     }
 
+    /// `CausalConvStreamContext::new` panics on a stride larger than the
+    /// receptive field.
     #[test]
     #[should_panic(expected = "stride is in 1..=3")]
     fn test_stride_past_field() {
         let _ = CausalConvStreamContext::new(3, 4, CausalPadding::Zeros);
     }
 
+    /// A push to a finished `CausalConvStreamContext` panics.
     #[test]
     #[should_panic(expected = "a push to a finished causal conv stream")]
     fn test_push_after_finish() {

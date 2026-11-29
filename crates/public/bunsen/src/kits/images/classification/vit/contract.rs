@@ -582,6 +582,9 @@ mod tests {
         assert!(model.patch_embed.projection.bias.is_some());
     }
 
+    /// A refusal names the broken rule: an image that holds a patch, a width a
+    /// multiple of the heads, a class token for the class-token pool, and a
+    /// nonzero depth.
     #[test]
     fn test_illegal_policies() {
         let illegal = |config: ViTContractConfig, message: &str| {

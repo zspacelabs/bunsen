@@ -104,6 +104,8 @@ mod tests {
         assert_eq!(rekey.apply("2.a.w").as_deref(), Some("2.a.w"));
     }
 
+    /// An `Option`'s canonical rekey is the inner module's when present, and
+    /// keeps every key when absent.
     #[test]
     fn test_option_is_the_inner_map_or_kept() {
         assert_eq!(

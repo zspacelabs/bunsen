@@ -1147,118 +1147,98 @@ mod tests {
             .assert_err(&refused);
     }
 
-    /// The configuration refuses a broken rule and an unknown language, and a
-    /// stream refuses a missing voice-activity model and a clock at the
-    /// wrong rate, each with the kind it is.
+    /// A driver of `config` on the tiny model and layout, under `policy`.
+    fn driver_under(
+        device: &Device,
+        config: WhisperEngineConfig,
+        policy: EmissionPolicy,
+    ) -> BunsenResult<WhisperStreamDriver> {
+        config
+            .try_init(
+                Arc::new(WhisperConstruct::new(
+                    tiny_model_on(device),
+                    WhisperTokenLayout::new(tiny_layout()),
+                )),
+                device,
+            )
+            .and_then(|engine| AsrStreamDriver::new(engine, policy))
+    }
+
+    /// The configuration builds a driver offline, with timestamps, and
+    /// drafting; without a language, a multilingual model detects it per
+    /// stream.
     #[test]
     #[serial]
-    fn test_init_and_new_context_refuse_bad_settings() {
+    fn test_init_accepts_the_deployments() {
         let (device, _memory) = guarded_performance_device();
-        let policy = WhisperTokenLayout::new(tiny_layout());
         let base = WhisperEngineConfig::new().with_language(Some("en".to_string()));
 
-        assert!(
-            base.try_init(
-                Arc::new(WhisperConstruct::new(
-                    tiny_model_on(&device),
-                    policy.clone()
-                )),
-                &device
-            )
-            .and_then(|engine| AsrStreamDriver::new(engine, EmissionPolicy::offline()))
-            .is_ok()
-        );
+        assert!(driver_under(&device, base.clone(), EmissionPolicy::offline()).is_ok());
         // Multilingual without a language detects it per stream.
         assert!(
-            WhisperEngineConfig::new()
-                .try_init(
-                    Arc::new(WhisperConstruct::new(
-                        tiny_model_on(&device),
-                        policy.clone()
-                    )),
-                    &device
-                )
-                .and_then(|engine| AsrStreamDriver::new(engine, EmissionPolicy::offline()))
-                .unwrap()
-                .engine()
-                .detects_language()
+            driver_under(
+                &device,
+                WhisperEngineConfig::new(),
+                EmissionPolicy::offline()
+            )
+            .unwrap()
+            .engine()
+            .detects_language()
         );
         assert!(
-            base.clone()
-                .with_timestamps(true)
-                .try_init(
-                    Arc::new(WhisperConstruct::new(
-                        tiny_model_on(&device),
-                        policy.clone()
-                    )),
-                    &device
-                )
-                .and_then(|engine| AsrStreamDriver::new(engine, EmissionPolicy::offline()))
-                .is_ok()
+            driver_under(
+                &device,
+                base.clone().with_timestamps(true),
+                EmissionPolicy::offline()
+            )
+            .is_ok()
         );
         assert!(
-            base.clone()
-                .try_init(
-                    Arc::new(WhisperConstruct::new(
-                        tiny_model_on(&device),
-                        policy.clone()
-                    )),
-                    &device
-                )
-                .and_then(|engine| AsrStreamDriver::new(engine, EmissionPolicy::drafting()))
-                .is_ok(),
+            driver_under(&device, base, EmissionPolicy::drafting()).is_ok(),
             "drafting is the third deployment target",
         );
+    }
+
+    /// The configuration refuses a zero decode interval as `Illegal` and an
+    /// unknown language as `Lookup`, each with its cause.
+    #[test]
+    #[serial]
+    fn test_init_refuses_bad_settings() {
+        let (device, _memory) = guarded_performance_device();
+        let base = WhisperEngineConfig::new().with_language(Some("en".to_string()));
+
         // An interval of zero.
         ErrorMatcher::illegal()
             .has_cause::<ConstraintError>()
-            .assert_err(
-                &base
-                    .clone()
-                    .try_init(
-                        Arc::new(WhisperConstruct::new(
-                            tiny_model_on(&device),
-                            policy.clone(),
-                        )),
-                        &device,
-                    )
-                    .and_then(|engine| {
-                        AsrStreamDriver::new(
-                            engine,
-                            EmissionPolicy::new(
-                                DecodeTriggers::new()
-                                    .with_endpoint(true)
-                                    .with_interval(Some(core::time::Duration::ZERO)),
-                                CommitRule::Complete,
-                            ),
-                        )
-                    }),
-            );
+            .assert_err(&driver_under(
+                &device,
+                base.clone(),
+                EmissionPolicy::new(
+                    DecodeTriggers::new()
+                        .with_endpoint(true)
+                        .with_interval(Some(core::time::Duration::ZERO)),
+                    CommitRule::Complete,
+                ),
+            ));
         ErrorMatcher::lookup()
             .has_cause::<LookupError>()
-            .assert_err(
-                &base
-                    .clone()
-                    .with_language(Some("xx".to_string()))
-                    .try_init(
-                        Arc::new(WhisperConstruct::new(
-                            tiny_model_on(&device),
-                            policy.clone(),
-                        )),
-                        &device,
-                    )
-                    .and_then(|engine| AsrStreamDriver::new(engine, EmissionPolicy::offline())),
-            );
+            .assert_err(&driver_under(
+                &device,
+                base.with_language(Some("xx".to_string())),
+                EmissionPolicy::offline(),
+            ));
+    }
+
+    /// A stream refuses, as `Illegal` at `new_context`, a conservative
+    /// policy without a voice-activity model and a clock at the wrong rate.
+    #[test]
+    #[serial]
+    fn test_new_context_refuses_bad_settings() {
+        let (device, _memory) = guarded_performance_device();
+        let base = WhisperEngineConfig::new().with_language(Some("en".to_string()));
 
         // Conservative is constructible, but a stream under it needs a VAD.
-        let conservative = base
-            .clone()
-            .try_init(
-                Arc::new(WhisperConstruct::new(tiny_model_on(&device), policy)),
-                &device,
-            )
-            .and_then(|engine| AsrStreamDriver::new(engine, EmissionPolicy::conservative()))
-            .unwrap();
+        let conservative = driver_under(&device, base, EmissionPolicy::conservative()).unwrap();
         ErrorMatcher::illegal()
             .message_contains("voice-activity model")
             .assert_err(&conservative.new_context(clock(), LevelPolicy::PerWindow));

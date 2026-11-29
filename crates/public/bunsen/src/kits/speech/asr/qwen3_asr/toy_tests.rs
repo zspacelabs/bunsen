@@ -149,6 +149,8 @@ impl DecoderToy for PromptToy<'_> {
     }
 }
 
+/// The audio tower matches the toy fixture at the stem, the first layer, the
+/// whole tower and the projector.
 #[test]
 #[serial]
 fn test_toy_audio_tower() {
@@ -176,6 +178,8 @@ fn test_toy_audio_tower() {
     );
 }
 
+/// The text model matches the toy fixture at the first layer, the final hidden
+/// states and the logits, on the spliced prompt embeddings.
 #[test]
 #[serial]
 fn test_toy_text_model() {
@@ -288,18 +292,9 @@ fn test_toy_construct() {
     assert_eq!(one, expected);
 }
 
-/// A reply's attention onto the audio comes from the positions that predict
-/// it: an uncached pass over the prompt and the reply predicts the reply, and
-/// each row is part of a distribution.
-#[test]
-#[serial]
-fn test_toy_audio_attention() {
-    let (_device, _memory) = guarded_performance_device();
-    use super::blocks::{
-        Qwen3AsrAudioEncoderMeta,
-        Qwen3AsrMeta,
-    };
-
+/// The toy as a construct, the features of a second of a tone and their
+/// valid frames, and the construct's greedy reply to them.
+fn attention_case() -> (Qwen3AsrConstruct, Tensor<2>, usize, Vec<usize>) {
     let toy = Toy::load();
     let device = toy.device.clone();
     let construct = Qwen3AsrConstruct {
@@ -322,6 +317,22 @@ fn test_toy_audio_attention() {
         .transcribe_features(features.clone(), valid)
         .unwrap()
         .tokens;
+    (construct, features, valid, reply)
+}
+
+/// A reply's attention onto the audio comes from the positions that predict
+/// it: an uncached pass over the prompt and the reply predicts the reply, and
+/// each row is part of a distribution.
+#[test]
+#[serial]
+fn test_toy_audio_attention() {
+    let (_device, _memory) = guarded_performance_device();
+    use super::blocks::{
+        Qwen3AsrAudioEncoderMeta,
+        Qwen3AsrMeta,
+    };
+
+    let (construct, features, valid, reply) = attention_case();
     let n_audio = construct.model.audio_tower.output_len(valid);
 
     let layers = [1, 0];
@@ -337,23 +348,6 @@ fn test_toy_audio_attention() {
             "{sums:?}"
         );
     }
-    // a head past the text model's two layers or four heads is refused
-    for heads in [[(2, 0)], [(0, 4)]] {
-        assert_eq!(
-            construct
-                .token_frames(features.clone(), valid, &reply, &heads)
-                .unwrap_err()
-                .kind(),
-            BunsenErrorKind::Illegal
-        );
-    }
-    assert_eq!(
-        construct
-            .token_frames(features.clone(), valid, &reply, &[(1, 3), (0, 0)])
-            .unwrap()
-            .len(),
-        reply.len()
-    );
 
     let audio = construct.model.encode_audio(features, valid);
     let mut ids = construct
@@ -373,6 +367,33 @@ fn test_toy_audio_attention() {
         .unwrap();
     let reply: Vec<i64> = reply.iter().map(|&t| t as i64).collect();
     assert_eq!(predicted, reply);
+}
+
+/// `token_frames` refuses a head past the text model's two layers or four
+/// heads as `Illegal`, and gives one frame per reply token.
+#[test]
+#[serial]
+fn test_toy_token_frames() {
+    let (_device, _memory) = guarded_performance_device();
+    let (construct, features, valid, reply) = attention_case();
+
+    // a head past the text model's two layers or four heads is refused
+    for heads in [[(2, 0)], [(0, 4)]] {
+        assert_eq!(
+            construct
+                .token_frames(features.clone(), valid, &reply, &heads)
+                .unwrap_err()
+                .kind(),
+            BunsenErrorKind::Illegal
+        );
+    }
+    assert_eq!(
+        construct
+            .token_frames(features, valid, &reply, &[(1, 3), (0, 0)])
+            .unwrap()
+            .len(),
+        reply.len()
+    );
 }
 
 /// bf16 parameters on an f32 CPU device, as a `LoadPolicy::as_stored` load

@@ -98,6 +98,8 @@ mod tests {
     use super::*;
     use crate::errors::testing::ErrorMatcher;
 
+    /// A base row's and a fine-tuned row's resources pick the hook; a
+    /// checkpoint of another format (`safetensors`) is `Unsupported`.
     #[test]
     fn test_the_hook_follows_the_kind() {
         NanoChatConstructConfig::for_resource_set(

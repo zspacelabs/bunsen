@@ -216,14 +216,22 @@ mod tests {
         }
     }
 
+    /// The default config is temperature zero alone, without `best_of`,
+    /// under upstream's three thresholds.
     #[test]
-    fn test_defaults_and_upstream() {
+    fn test_defaults() {
         let ours = WhisperFallbackConfig::new();
         assert_eq!(ours.ladder.temperatures, vec![0.0]);
         assert_eq!(ours.compression_ratio_threshold, Some(2.4));
         assert_eq!(ours.logprob_threshold, Some(-1.0));
         assert_eq!(ours.no_speech_threshold, Some(0.6));
         assert_eq!(ours.ladder.best_of, None);
+    }
+
+    /// `WhisperFallbackConfig::upstream` climbs upstream's full ladder,
+    /// `0, 0.2, ..., 1.0`.
+    #[test]
+    fn test_upstream() {
         assert_eq!(
             WhisperFallbackConfig::upstream().ladder.temperatures,
             vec![0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
@@ -268,6 +276,10 @@ mod tests {
         );
     }
 
+    /// `should_skip` skips a window only when its no-speech probability is over
+    /// the threshold and its log probability is under its own (or that
+    /// threshold is off), never an unprobed one; `resets_prompt` holds above
+    /// temperature 0.5.
     #[test]
     fn test_should_skip() {
         let f = WhisperFallbackConfig::new();
@@ -343,11 +355,10 @@ mod tests {
         );
     }
 
-    /// The ladder: the first rung that passes wins; a given first result
-    /// is used as the first rung; when every rung fails the top one is
-    /// returned.
+    /// The ladder climbs until the first rung that passes, and that rung
+    /// wins.
     #[test]
-    fn test_ladder() {
+    fn test_ladder_climbs_to_the_first_pass() {
         let f = WhisperFallbackConfig::upstream();
         let base = DecodeConfig::new(vec![1], 0);
 
@@ -369,8 +380,14 @@ mod tests {
         );
         assert_eq!(ran, vec![0.0, 0.2, 0.4]);
         assert_eq!(out.temperature, 0.4);
+    }
 
-        // A given first result stands in for the first rung.
+    /// A given first result stands in for the first rung, which is not run.
+    #[test]
+    fn test_ladder_takes_a_given_first_result() {
+        let f = WhisperFallbackConfig::upstream();
+        let base = DecodeConfig::new(vec![1], 0);
+
         let mut ran = Vec::new();
         let out = f.decode(
             &base,
@@ -383,8 +400,14 @@ mod tests {
         );
         assert_eq!(ran, vec![0.2]);
         assert_eq!(out.temperature, 0.2);
+    }
 
-        // Every rung fails: the top one comes back.
+    /// When every rung fails, the top rung's result is returned.
+    #[test]
+    fn test_ladder_returns_the_top_rung_when_every_rung_fails() {
+        let f = WhisperFallbackConfig::upstream();
+        let base = DecodeConfig::new(vec![1], 0);
+
         let out = f.decode(
             &base,
             None,
@@ -392,8 +415,15 @@ mod tests {
             |_| None,
         );
         assert_eq!(out.temperature, 1.0);
+    }
 
-        // Repetition, seen through the text, fails the first rung.
+    /// Repetition, seen through the text, fails a rung even with a good log
+    /// probability, so a decode that loops at every rung climbs them all.
+    #[test]
+    fn test_ladder_fails_repetition_through_the_text() {
+        let f = WhisperFallbackConfig::upstream();
+        let base = DecodeConfig::new(vec![1], 0);
+
         let mut ran = Vec::new();
         let out = f.decode(
             &base,
@@ -412,8 +442,14 @@ mod tests {
         );
         assert_eq!(out.temperature, 1.0, "the closure loops at every rung");
         assert_eq!(ran.len(), 6);
+    }
 
-        // Silence at temperature zero is accepted, not climbed.
+    /// Silence at temperature zero is accepted as it is, not climbed.
+    #[test]
+    fn test_ladder_accepts_silence_at_zero() {
+        let f = WhisperFallbackConfig::upstream();
+        let base = DecodeConfig::new(vec![1], 0);
+
         let mut ran = Vec::new();
         let _ = f.decode(
             &base,

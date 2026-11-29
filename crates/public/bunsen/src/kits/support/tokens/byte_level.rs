@@ -233,6 +233,8 @@ mod tests {
     use super::*;
     use crate::errors::testing::ErrorMatcher;
 
+    /// GPT-2's byte alphabet keeps printable bytes, maps space and newline to
+    /// `Ġ` and `Ċ`, and gives the 256 bytes 256 distinct characters.
     #[test]
     fn test_byte_alphabet() {
         let table = byte_alphabet();
@@ -244,6 +246,9 @@ mod tests {
         assert_eq!(distinct.len(), 256);
     }
 
+    /// A `vocab.json` with its config and a `tokenizer.json` read to the same
+    /// vocabulary, which decodes pieces and added tokens; an unknown id, and a
+    /// piece outside the byte alphabet, are `InvalidResource`.
     #[test]
     fn test_readers_agree() {
         let vocab = r#"{"Ġthe": 0, "ĠmoonĊ": 1, "ä½": 2, "ł": 3}"#;

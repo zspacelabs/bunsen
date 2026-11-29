@@ -197,6 +197,10 @@ mod tests {
     use super::*;
     use crate::errors::testing::ErrorMatcher;
 
+    /// The default layout is the published models': 6 delay and 17 right-pad
+    /// positions, a prompt of `<s>` and 38 pads, `[STREAMING_WORD]` a control
+    /// and a text id not, and word starts measured from the end of the prompt,
+    /// clamped at 0.
     #[test]
     #[serial]
     fn test_defaults_are_the_published_models() {
@@ -213,6 +217,8 @@ mod tests {
         assert_eq!(layout.word_start_seconds(3), 0.0);
     }
 
+    /// `pad` surrounds the samples with silence: the left padding, the samples,
+    /// zeros up to a whole position, then the delay and right buffer positions.
     #[test]
     #[serial]
     fn test_pad() {
@@ -229,6 +235,8 @@ mod tests {
         assert!(out[..8].iter().chain(&out[13..]).all(|&s| s == 0.0));
     }
 
+    /// A delay is accepted as a positive multiple of 80 ms up to 1200 ms, or
+    /// 2400 ms; any other is `Illegal`, naming `delay_ms`.
     #[test]
     #[serial]
     fn test_delays() {

@@ -97,6 +97,8 @@ mod tests {
         },
     };
 
+    /// `bgk_collision` conserves density; with a correction factor it scales
+    /// the density by that factor.
     #[test]
     #[serial]
     fn test_collision_invariants() {

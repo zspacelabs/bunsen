@@ -194,6 +194,8 @@ mod tests {
         LoadedResourceSet { map, parts }
     }
 
+    /// A loaded set lists its keys in order and gives each part's provenance,
+    /// path, and format, with no format for a key it lacks.
     #[test]
     fn test_lookups() {
         let loaded = loaded();
@@ -215,6 +217,8 @@ mod tests {
         );
     }
 
+    /// `expect` of a missing key is a `Lookup` naming the set and the keys
+    /// there are; an empty set names none.
     #[test]
     fn test_expect_names_the_keys_there_are() {
         let loaded = loaded();

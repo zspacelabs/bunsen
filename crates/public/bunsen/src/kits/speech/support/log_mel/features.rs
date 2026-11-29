@@ -181,14 +181,17 @@ mod tests {
         }
     }
 
-    /// A stream that never received a sample finishes with nothing, and a
-    /// finished one stays finished.
+    /// A stream that never received a sample finishes with nothing.
     #[test]
-    fn test_empty_and_finished_streams() {
+    fn test_empty_stream_finishes_with_nothing() {
         let mut empty = features();
         assert!(empty.push(&[]).unwrap().is_none());
         assert!(empty.finish().unwrap().is_none());
+    }
 
+    /// A finished stream stays finished: a second `finish` gives nothing.
+    #[test]
+    fn test_finished_stream_stays_finished() {
         let mut short = features();
         assert!(short.push(&[0.1; 10]).unwrap().is_none());
         assert!(short.finish().unwrap().is_some());

@@ -188,15 +188,20 @@ mod tests {
         }
     }
 
-    /// A build that states nothing has the transform's defaults; its label
-    /// files, when bound, are read.
-    #[test]
-    fn test_try_from_build_defaults_and_reads_labels() {
-        let dir = tempfile::tempdir().unwrap();
-        let synsets = dir.path().join("synsets.txt");
+    /// A synsets file and a lemmas file of two classes, under `dir`.
+    fn label_files(dir: &std::path::Path) -> (std::path::PathBuf, std::path::PathBuf) {
+        let synsets = dir.join("synsets.txt");
         std::fs::write(&synsets, "n1\nn2\n").unwrap();
-        let lemmas = dir.path().join("lemmas.txt");
+        let lemmas = dir.join("lemmas.txt");
         std::fs::write(&lemmas, "n1\tone\nn2\ttwo\n").unwrap();
+        (synsets, lemmas)
+    }
+
+    /// A build that states nothing has the transform's defaults.
+    #[test]
+    fn test_try_from_build_defaults_the_transform() {
+        let dir = tempfile::tempdir().unwrap();
+        let (synsets, lemmas) = label_files(dir.path());
         let build = BuildRef::from(ResourceSet::given("mine", "checkpoint", &synsets));
 
         let card = ImageModelCard::try_from_build(
@@ -205,6 +210,21 @@ mod tests {
         )
         .unwrap();
         assert_eq!(card.transform, ImageEvalTransformConfig::new());
+    }
+
+    /// A build's label files, when bound, are read; unbound, the card has no
+    /// labels.
+    #[test]
+    fn test_try_from_build_reads_bound_labels() {
+        let dir = tempfile::tempdir().unwrap();
+        let (synsets, lemmas) = label_files(dir.path());
+        let build = BuildRef::from(ResourceSet::given("mine", "checkpoint", &synsets));
+
+        let card = ImageModelCard::try_from_build(
+            &build,
+            &loaded(&[(LABELS, &synsets), (LABEL_NAMES, &lemmas)]),
+        )
+        .unwrap();
         let labels = card.labels.unwrap();
         assert_eq!(labels.name(1), "two");
 
@@ -242,6 +262,8 @@ mod tests {
         );
     }
 
+    /// Label names bound without the labels they name are an
+    /// `InvalidResource`.
     #[test]
     fn test_try_from_build_rejects_names_without_labels() {
         let dir = tempfile::tempdir().unwrap();

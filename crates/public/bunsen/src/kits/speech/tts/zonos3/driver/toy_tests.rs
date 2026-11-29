@@ -144,6 +144,9 @@ fn engine(config: Zonos3EngineConfig) -> Zonos3Engine<ToyTokenizer> {
     .expect("the toy engine")
 }
 
+/// `generate_codes` stops at the config's frame bound or at the end of audio,
+/// starts the frames at 0 when the prefill is under the overlap, emits only
+/// audio codes, repeats under a seed, and takes a request's tighter bound.
 #[test]
 #[serial]
 fn test_generate_codes() {
@@ -169,6 +172,8 @@ fn test_generate_codes() {
     assert!(shorter.rows <= 5, "the request's bound under the config's");
 }
 
+/// With no silence prefill and an embedding speaker, the prompt ends in a text
+/// row and generation still emits bounded audio codes.
 #[test]
 #[serial]
 fn test_generate_codes_cold() {
@@ -188,6 +193,9 @@ fn test_generate_codes_cold() {
     assert!(codes.frames.iter().all(|f| f.iter().all(|&c| c < 16)));
 }
 
+/// The engine refuses a silence prefill past its maximum (`Illegal`), a
+/// missing default voice and an unknown one (`Lookup`), and a text past the
+/// model's context (`Illegal`).
 #[test]
 #[serial]
 fn test_refusals() {
@@ -273,6 +281,9 @@ fn test_conditions() {
     ErrorMatcher::lookup().assert(&error);
 }
 
+/// `render` turns frames into a hop of samples each, peaks under 1, renders no
+/// frames as no samples, and refuses frames with the wrong codebook count or an
+/// out-of-range code as `Illegal`.
 #[test]
 #[serial]
 fn test_render() {
@@ -367,6 +378,8 @@ fn test_stream_is_the_synthesis() {
     }
 }
 
+/// `language_tag` maps a release language to its tag, passes a BCP 47 tag
+/// through, and refuses anything else as `Illegal`.
 #[test]
 #[serial]
 fn test_language_tags() {
@@ -395,6 +408,8 @@ fn test_release_normalization_checks_the_language() {
     ErrorMatcher::unsupported().assert(&error);
 }
 
+/// `zonos3_driver` normalizes text as the release does, line breaks collapsed
+/// and then Zyphra's rules, so `$5` is spoken as `five dollars`.
 #[cfg(feature = "zyphra-textnorm")]
 #[test]
 #[serial]

@@ -501,8 +501,12 @@ mod tests {
 
     use super::*;
 
+    /// `run_periodically!` runs its code on the default schedule, whether the
+    /// code is a block or an expression.
     #[test]
     fn test_run_periodically() {
+        // The schedule in `run_periodically!`'s docs, at the default period
+        // of 1000.
         let expected = vec![
             0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 16, 24, 40, 72, 136, 264, 520, 1032, 2032,
         ];

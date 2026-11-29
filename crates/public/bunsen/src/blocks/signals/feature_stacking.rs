@@ -273,6 +273,8 @@ mod tests {
         },
     };
 
+    /// The config and the module agree on the meta, `output_len` rounds up to
+    /// whole groups, and a zero factor is `Illegal`.
     #[test]
     #[serial]
     fn test_meta() {

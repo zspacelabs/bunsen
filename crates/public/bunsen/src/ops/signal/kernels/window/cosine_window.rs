@@ -259,6 +259,8 @@ mod tests {
         assert_sampling_window_builder_implementation(&cfg, expected, options.clone());
     }
 
+    /// `CosineWindowConfig::hann` matches burn's `hann_window`, periodic and
+    /// symmetric, at sizes 0, 1, 2, 3 and 8.
     #[test]
     fn test_hann() {
         let device = cpu_device();
@@ -312,6 +314,8 @@ mod tests {
         assert_sampling_window_builder_implementation(&cfg, expected, options.clone());
     }
 
+    /// `DualCosineWindow::blackman` matches burn's `blackman_window`, periodic
+    /// and symmetric, at sizes 0, 1, 2, 3 and 8.
     #[test]
     fn test_blackman() {
         let device = cpu_device();

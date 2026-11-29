@@ -171,6 +171,8 @@ mod tests {
         support::testing::cpu_device,
     };
 
+    /// A construct keeps its trained length and its files by key, and the named
+    /// accessors find only the files it was given.
     #[test]
     #[serial]
     fn test_files_by_key() {

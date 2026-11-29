@@ -501,6 +501,8 @@ mod tests {
         bridge::from_data(TensorData::new(vec![value; n], [n]), name.to_string(), None)
     }
 
+    /// Tensors are batched in order up to the byte budget; a tensor over the
+    /// budget goes alone, and a large budget takes them all at once.
     #[test]
     fn test_upload_batches() {
         let sizes = |batches: Vec<Vec<PackTensor>>| -> Vec<usize> {

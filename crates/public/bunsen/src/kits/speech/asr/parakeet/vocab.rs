@@ -197,6 +197,9 @@ mod tests {
         )
     }
 
+    /// `transcript` drops special pieces and trims the leading space, while
+    /// `detokenize` renders every piece, specials included; an id outside the
+    /// vocabulary, or a negative one, is `InvalidResource`.
     #[test]
     fn test_transcript_and_detokenize() {
         let vocab = toy();
@@ -209,6 +212,9 @@ mod tests {
         ErrorMatcher::invalid_resource().assert_err(&vocab.detokenize(&[-1]));
     }
 
+    /// The NeMo config and the `tokenizer.json` readers build the same
+    /// vocabulary; a config without labels, or a vocabulary with an id gap, is
+    /// `InvalidResource`.
     #[test]
     fn test_readers_agree() {
         let nemo = r#"{"labels": ["<unk>", "▁a", "b"], "other": 1}"#;

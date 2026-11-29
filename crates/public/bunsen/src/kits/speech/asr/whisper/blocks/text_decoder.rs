@@ -510,6 +510,9 @@ mod tests {
         },
     };
 
+    /// `WhisperTextDecoderConfig` and `WhisperTextDecoder` answer the geometry
+    /// they were built with, and the decoder maps `[batch, seq]` tokens to
+    /// `[batch, seq, n_vocab]` logits.
     #[test]
     #[serial]
     fn test_text_decoder_forward() {

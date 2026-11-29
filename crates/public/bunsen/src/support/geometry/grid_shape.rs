@@ -93,6 +93,9 @@ mod tests {
     use super::*;
     use crate::errors::testing::ErrorMatcher;
 
+    /// A grid shape parses as `WIDTH,HEIGHT` or a single square `SIZE`; three
+    /// parts, a bad number, or a negative size is a `Policy` refusal naming the
+    /// part.
     #[test]
     fn test_parse_grid_shape() {
         assert_eq!(

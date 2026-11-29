@@ -458,6 +458,8 @@ mod tests {
         assert_eq!(sources, vec![1, 1, 3, 3]);
     }
 
+    /// A patience that rounds the finished set to zero candidates panics as an
+    /// invalid beam size.
     #[test]
     #[should_panic(expected = "invalid beam size")]
     fn test_rejects_zero_candidates() {

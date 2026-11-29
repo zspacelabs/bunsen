@@ -307,6 +307,7 @@ mod tests {
         tensor_to_vec_as,
     };
 
+    /// `density` sums each cell's nine populations.
     #[test]
     #[serial]
     fn test_population_density() {
@@ -334,6 +335,8 @@ mod tests {
         )
     }
 
+    /// `direction_vectors` gives each D2Q9 slot its `(y, x)` offset, `-1..=1`
+    /// on each axis.
     #[test]
     #[serial]
     fn test_direction_vectors() {
@@ -355,6 +358,8 @@ mod tests {
         );
     }
 
+    /// `weight_matrix` is the D2Q9 weights: 4/9 at rest, 1/9 on the axes, 1/36
+    /// on the diagonals.
     #[test]
     #[serial]
     fn test_weight_matrix() {
@@ -376,19 +381,25 @@ mod tests {
         );
     }
 
-    #[test]
-    #[serial]
-    fn test_momentum_and_velocity() {
-        let (device, _memory) = guarded_performance_device();
-
-        let dist: Tensor<4> = Tensor::from_data(
+    /// A two-cell distribution: a rest population with one `(-1, -1)`
+    /// population beside it, and a mixed cell.
+    fn two_cell_dist(device: &Device) -> Tensor<4> {
+        Tensor::from_data(
             [[
                 [[1., 0., 0.], [0., 10., 0.], [0., 0., 0.]],
                 [[1., 2., 3.], [4., 10., 5.], [6., 7., 8.]],
             ]],
-            &device,
-        );
+            device,
+        )
+    }
 
+    /// `macroscopic_momentum` is each cell's populations weighted by their
+    /// direction vectors.
+    #[test]
+    #[serial]
+    fn test_macroscopic_momentum() {
+        let (device, _memory) = guarded_performance_device();
+        let dist = two_cell_dist(&device);
         let lbm_tables = LbmTables::for_dist(&dist);
 
         let momentum = macroscopic_momentum(dist.clone(), lbm_tables.e_vec());
@@ -397,6 +408,15 @@ mod tests {
             &Tensor::<3>::from_data([[[-1., -1.], [15., 5.]]], &device).to_data(),
             Tolerance::default(),
         );
+    }
+
+    /// The velocity `moments` returns is the momentum over the density.
+    #[test]
+    #[serial]
+    fn test_moments_velocity_is_momentum_over_density() {
+        let (device, _memory) = guarded_performance_device();
+        let dist = two_cell_dist(&device);
+        let lbm_tables = LbmTables::for_dist(&dist);
 
         let (rho, u) = moments(dist.clone(), &lbm_tables);
 
@@ -413,6 +433,19 @@ mod tests {
             .to_data(),
             Tolerance::default(),
         );
+    }
+
+    /// `velocity_squared` is the squared magnitude of each cell's velocity.
+    #[test]
+    #[serial]
+    fn test_velocity_squared() {
+        let (device, _memory) = guarded_performance_device();
+        let dist = two_cell_dist(&device);
+        let lbm_tables = LbmTables::for_dist(&dist);
+
+        let (rho, u) = moments(dist.clone(), &lbm_tables);
+
+        let rho_data = tensor_to_vec_as::<f32, _>(&rho);
 
         let v_sq = velocity_squared(u.clone());
 

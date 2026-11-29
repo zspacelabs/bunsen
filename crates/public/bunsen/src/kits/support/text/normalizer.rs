@@ -195,6 +195,8 @@ mod tests {
         }
     }
 
+    /// The empty chain is named `none`, borrows its input unchanged, and
+    /// explains no steps.
     #[test]
     fn test_empty_chain_is_identity() {
         let chain = TextNormalizerChain::default();
@@ -206,6 +208,8 @@ mod tests {
         assert!(chain.explain("abc", None).unwrap().is_empty());
     }
 
+    /// A chain runs its stages in order, passes each the language, and
+    /// `explain` gives each stage's name and output in turn.
     #[test]
     fn test_chain_runs_in_order_with_the_language() {
         let chain = TextNormalizerChain::new(vec![
@@ -224,6 +228,9 @@ mod tests {
         );
     }
 
+    /// A refusing stage fails the chain's `normalize`, `explain` and
+    /// `check_language`; a chain of stages that accept every language passes
+    /// `check_language`.
     #[test]
     fn test_chain_stops_at_an_error() {
         let chain = TextNormalizerChain::new(vec![

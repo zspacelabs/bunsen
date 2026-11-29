@@ -549,6 +549,9 @@ mod tests {
     use super::*;
     use crate::data::cache::testing::RecordingObserver;
 
+    /// Dirs given in the options win; without them the cache takes
+    /// `BUNSEN_CACHE_DIR` and `BUNSEN_DATA_DIR` when set, and the project dirs
+    /// otherwise.
     #[test]
     #[serial]
     fn test_resolve_dirs() {
@@ -614,6 +617,7 @@ mod tests {
         }
     }
 
+    /// `data_path` joins the prefix parts and the file name under the data dir.
     #[test]
     fn test_data_path() {
         let cache = BunsenDiskCache::new(BunsenDiskCacheOptions::default()).unwrap();
@@ -621,6 +625,8 @@ mod tests {
         assert_eq!(path, cache.data_dir.join("prefix").join("file.txt"));
     }
 
+    /// `cache_path` joins the prefix parts and the file name under the cache
+    /// dir.
     #[test]
     fn test_cache_path() {
         let cache = BunsenDiskCache::new(BunsenDiskCacheOptions::default()).unwrap();

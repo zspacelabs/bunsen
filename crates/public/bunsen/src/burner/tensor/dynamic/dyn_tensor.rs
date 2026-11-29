@@ -749,6 +749,7 @@ mod tests {
         },
     };
 
+    /// `DynTensor` is `Send`.
     #[test]
     fn test_is_send() {
         fn assert_send<T: Send>() {}
@@ -756,6 +757,9 @@ mod tests {
         assert_send::<DynTensor>();
     }
 
+    /// A float `DynTensor` reports its source's rank, shape, dtype, size and
+    /// kind; it downcasts only to its own rank and kind, and its data and
+    /// flattening are the source's.
     #[test]
     #[serial]
     fn test_stub_float() {
@@ -800,6 +804,9 @@ mod tests {
             .assert_eq(&source.clone().flatten::<1>(0, 1).to_data(), true);
     }
 
+    /// An int `DynTensor` reports its source's rank, shape, dtype, size and
+    /// kind; it downcasts only to its own rank and kind, and its data and
+    /// flattening are the source's.
     #[test]
     #[serial]
     fn test_stub_int() {
@@ -845,6 +852,9 @@ mod tests {
             .assert_eq(&source.clone().flatten::<1>(0, 1).to_data(), true);
     }
 
+    /// A bool `DynTensor` reports its source's rank, shape, dtype, size and
+    /// kind; it downcasts only to its own rank and kind, and its data and
+    /// flattening are the source's.
     #[test]
     #[serial]
     fn test_stub_bool() {
@@ -890,6 +900,7 @@ mod tests {
             .assert_eq(&source.clone().flatten::<1>(0, 1).to_data(), true);
     }
 
+    /// A cloned `DynTensor` downcasts as the original does, to the same data.
     #[test]
     #[serial]
     fn test_clone() {
@@ -907,6 +918,7 @@ mod tests {
         clone.to_data().assert_eq(&source.clone().to_data(), true);
     }
 
+    /// `slice` takes the source's slice.
     #[test]
     #[serial]
     fn test_slice() {
@@ -925,6 +937,7 @@ mod tests {
             .assert_eq(&source.clone().slice(s![.., 1..]).to_data(), true);
     }
 
+    /// `slice_dyn` with runtime `Slice`s takes the source's slice.
     #[test]
     #[serial]
     fn test_slice_dyn() {
@@ -950,6 +963,7 @@ mod tests {
         Tensor::arange(0..6, device).reshape([2, 3]).float().into()
     }
 
+    /// `slice_assign` writes values into the slice and keeps the shape.
     #[test]
     #[serial]
     fn test_slice_assign() {
@@ -966,6 +980,8 @@ mod tests {
         );
     }
 
+    /// `slice_assign` casts values of another kind to the tensor's, which keeps
+    /// its kind.
     #[test]
     #[serial]
     fn test_slice_assign_casts_values() {
@@ -982,6 +998,7 @@ mod tests {
         );
     }
 
+    /// `slice_assign` takes its values as `TensorData` too.
     #[test]
     #[serial]
     fn test_slice_assign_tensor_data() {
@@ -996,9 +1013,10 @@ mod tests {
         );
     }
 
+    /// `slice_assign` writes int values into an int tensor.
     #[test]
     #[serial]
-    fn test_slice_assign_int_and_bool() {
+    fn test_slice_assign_int() {
         let (device, _memory) = guarded_performance_device();
 
         let source: Tensor<1, Int> = Tensor::arange(0..4, &device);
@@ -1010,6 +1028,13 @@ mod tests {
             .unwrap()
             .convert::<i64>()
             .assert_eq(&TensorData::from([0i64, 8, 9, 3]), false);
+    }
+
+    /// `slice_assign` writes bool values into a bool tensor.
+    #[test]
+    #[serial]
+    fn test_slice_assign_bool() {
+        let (device, _memory) = guarded_performance_device();
 
         let source: Tensor<1, Bool> = Tensor::from_data([false, false, false], &device);
         let values: Tensor<1, Bool> = Tensor::from_data([true], &device);
@@ -1022,6 +1047,8 @@ mod tests {
             .assert_eq(&TensorData::from([false, false, true]), false);
     }
 
+    /// `slice_assign` refuses values of another rank as a `ConstraintError`,
+    /// and a slice of another rank as `SlicingError::InvalidRank`.
     #[test]
     #[serial]
     fn test_slice_assign_rank_errors() {
@@ -1041,6 +1068,8 @@ mod tests {
             .assert_err(&arange_2x3(&device).slice_assign::<1, _, _>(s![0..1], values));
     }
 
+    /// `slice_assign` refuses a slice past the tensor's bounds as
+    /// `SlicingError::OutOfBounds`.
     #[test]
     #[serial]
     fn test_slice_assign_out_of_bounds() {
@@ -1054,6 +1083,8 @@ mod tests {
             .assert_err(&arange_2x3(&device).slice_assign::<2, _, _>(s![5..6, ..], values));
     }
 
+    /// `slice_assign_dyn` writes values into the slice the runtime `Slice`s
+    /// name.
     #[test]
     #[serial]
     fn test_slice_assign_dyn() {
@@ -1071,6 +1102,7 @@ mod tests {
             );
     }
 
+    /// `slice_assign_dyn` with fewer slices than axes takes the rest whole.
     #[test]
     #[serial]
     fn test_slice_assign_dyn_partial_slices() {
@@ -1088,6 +1120,8 @@ mod tests {
             );
     }
 
+    /// `slice_assign_dyn` refuses more slices than axes as
+    /// `SlicingError::InvalidRank`.
     #[test]
     #[serial]
     fn test_slice_assign_dyn_too_many_slices() {
@@ -1104,6 +1138,8 @@ mod tests {
             );
     }
 
+    /// A `TensorRankType` from a `DynTensor` of each kind carries its kind,
+    /// dtype and rank, and its `to_desc` round-trips with the shape and size.
     #[test]
     #[serial]
     fn test_tensor_rank_desc() {

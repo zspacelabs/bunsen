@@ -54,6 +54,9 @@ mod tests {
             LabelRule,
             assert_timm_rows,
         };
+        // The counts are the kit's builds in the built-in catalog,
+        // `bunsen-catalog/catalog/swin-v2.yml`, its timm rows written by
+        // `cargo catalog timm-rows --kit swin-v2`.
         let rows = assert_timm_rows::<SwinV2ContractConfig>(
             &super::super::default_swin_v2_factory().unwrap(),
             12,

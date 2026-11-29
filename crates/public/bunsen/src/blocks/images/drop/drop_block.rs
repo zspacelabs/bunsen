@@ -108,6 +108,7 @@ mod tests {
     /// a run that drops nothing fails.
     const DROP_RATIO_P01_K2X3: (f64, f64) = (0.09587, 0.025);
 
+    /// Outside training, a drop block is the identity.
     #[test]
     #[serial]
     fn test_module_inference() {
@@ -132,6 +133,9 @@ mod tests {
         result.to_data().assert_eq(&tensor.to_data(), false);
     }
 
+    /// Under training, a `drop_prob = 0.1`, `[2, 3]`-kernel drop block drops
+    /// the expected share of ones (`DROP_RATIO_P01_K2X3`) and rescales the kept
+    /// values so the mean stays one.
     #[test]
     #[serial]
     fn test_module_training() {

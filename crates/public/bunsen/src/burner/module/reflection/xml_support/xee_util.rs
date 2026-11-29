@@ -188,6 +188,8 @@ mod tests {
             .assert(&err);
     }
 
+    /// `error_kind_label` names each XPath error code's family: parse, static,
+    /// type, dynamic and function errors, else a plain XPath error.
     #[test]
     fn test_error_kind_label() {
         for (e, label) in [
@@ -202,6 +204,8 @@ mod tests {
         }
     }
 
+    /// `pretty_errorvalue` and an `ErrorValue`'s display, message and note
+    /// format without panicking.
     #[test]
     fn test_error() {
         let e = ErrorValue::XPST0003;

@@ -205,22 +205,43 @@ mod tests {
         cpu_device,
     };
 
-    /// A config non-default in every field, and the front end built from it,
-    /// answer the meta alike; the converter's tables live on the front end's
-    /// device; a short utterance becomes a full 30 s window.
-    #[test]
-    #[serial]
-    fn test_meta_devices_and_shapes() {
-        let device = cpu_device();
-        let config = Qwen3AsrFrontEndConfig::new()
+    /// A front-end config non-default in every field.
+    fn toy_config() -> Qwen3AsrFrontEndConfig {
+        Qwen3AsrFrontEndConfig::new()
             .with_n_mels(80)
             .with_chunk_seconds(2)
             .with_min_valid_samples(4000)
-            .with_log_mel(LogMelFrontEndConfig::new().with_range_clamp_db(6.0));
+            .with_log_mel(LogMelFrontEndConfig::new().with_range_clamp_db(6.0))
+    }
+
+    /// A config non-default in every field, and the front end built from it,
+    /// answer the meta alike.
+    #[test]
+    #[serial]
+    fn test_meta() {
+        let device = cpu_device();
+        let config = toy_config();
         let front: Qwen3AsrFrontEnd = config.init(&device);
         assert_meta!([config, front] agree => sample_rate, hop, n_mels, min_samples);
         assert_eq!(front.min_valid_samples(), 4000);
+    }
+
+    /// The converter's tables live on the front end's device.
+    #[test]
+    #[serial]
+    fn test_devices() {
+        let device = cpu_device();
+        let front: Qwen3AsrFrontEnd = toy_config().init(&device);
         assert_eq!(front.devices(), vec![device.clone()]);
+    }
+
+    /// A short utterance becomes a full window, its valid frames counted as
+    /// the minimum it is padded to; a longer one counts its own.
+    #[test]
+    #[serial]
+    fn test_shapes() {
+        let device = cpu_device();
+        let front: Qwen3AsrFrontEnd = toy_config().init(&device);
 
         // 1000 samples count as the 4000 they are padded to: 25 frames
         let (features, valid) = front.forward(&vec![0.1; 1000], &device).unwrap();

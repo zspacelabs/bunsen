@@ -92,6 +92,9 @@ fn pos_maybe_iroot(
 mod tests {
     use crate::support::math::iroot::maybe_iroot;
 
+    /// `maybe_iroot` returns the exact integer root, negative for an odd root
+    /// of a negative value, and `None` when there is none or the power would
+    /// overflow.
     #[test]
     fn test_maybe_iroot() {
         assert_eq!(maybe_iroot(0, 0), Some(1));

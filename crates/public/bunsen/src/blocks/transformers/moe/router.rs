@@ -439,11 +439,10 @@ mod tests {
     }
 
     /// Without renormalization the weights are the full softmax's at the
-    /// chosen experts; `scale` multiplies them; an input norm is applied
-    /// before the gate.
+    /// chosen experts; `scale` multiplies them.
     #[test]
     #[serial]
-    fn test_weights_and_norm() {
+    fn test_unnormalized_weights() {
         let device = cpu_device();
         let x = Tensor::<2>::from_data([[3.0f32, 2.0, 1.0, 0.0]], &device);
         let router = identity_router(
@@ -458,7 +457,14 @@ mod tests {
             &expected,
             Tolerance::default(),
         );
+    }
 
+    /// An input norm is applied before the gate, over every row.
+    #[test]
+    #[serial]
+    fn test_the_input_norm_precedes_the_gate() {
+        let device = cpu_device();
+        let x = Tensor::<2>::from_data([[3.0f32, 2.0, 1.0, 0.0]], &device);
         let normed = identity_router(TopKRouterConfig::new(4, 4, 2).with_input_norm(Some(
             BunsenNormalizationConfig::Rms(RmsNormConfig::new(0).with_epsilon(1e-6)),
         )));

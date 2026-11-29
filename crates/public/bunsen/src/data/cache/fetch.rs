@@ -485,6 +485,8 @@ mod tests {
         assert!(!dest.exists());
     }
 
+    /// A destination that is not a file path is refused as `Illegal` before any
+    /// transfer starts.
     #[test]
     fn test_fetch_verified_rejects_a_non_file_dest() {
         let observer = Arc::new(RecordingObserver::default());

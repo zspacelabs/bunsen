@@ -18,6 +18,8 @@ use crate::{
     support::testing::guarded_performance_device,
 };
 
+/// Streaming then colliding with reflection in a walled box conserves total
+/// mass, step after step.
 #[test]
 #[serial]
 fn test_closed_box_steps_conserve_mass() {

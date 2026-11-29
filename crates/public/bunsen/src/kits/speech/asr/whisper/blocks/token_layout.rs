@@ -186,14 +186,20 @@ mod tests {
         support::testing::assert_scalar_close,
     };
 
+    /// `WHISPER_LANGUAGES` holds upstream's 100 codes in token order, `en`
+    /// first and `yue` last.
     #[test]
     fn test_languages_table() {
+        // `whisper/tokenizer.py::LANGUAGES`: 99 original codes, then `yue`.
         assert_eq!(WHISPER_LANGUAGES.len(), 100);
         assert_eq!(WHISPER_LANGUAGES[0], "en");
         assert_eq!(WHISPER_LANGUAGES[98], "su");
         assert_eq!(WHISPER_LANGUAGES[99], "yue");
     }
 
+    /// The default `WhisperTokenLayoutConfig` is upstream's: valid, 100
+    /// languages, the special and control names at their places, the base
+    /// vocabulary size, and timestamps named and timed on the 0.02 s step.
     #[test]
     fn test_defaults_are_upstreams() {
         let layout = WhisperTokenLayoutConfig::new();
@@ -201,6 +207,8 @@ mod tests {
         assert_eq!(layout.languages.len(), 100);
         assert_eq!(layout.leading_specials[0], "<|endoftext|>");
         assert_eq!(layout.control_tokens[5], "<|notimestamps|>");
+        // GPT-2's 50257 base ids, 2 leading specials, 6 controls, 1501
+        // timestamps.
         assert_eq!(layout.size_without_languages(50257), 51_766);
 
         assert_eq!(layout.timestamp_name(0), "<|0.00|>");
@@ -211,6 +219,9 @@ mod tests {
         assert_eq!(layout.timestamp_seconds(100), 2.0);
     }
 
+    /// `try_validate` refuses as `Illegal` a layout with the wrong count of
+    /// leading specials (the layout's count first in the message) or controls,
+    /// no languages, no timestamps, or a zero timestamp step.
     #[test]
     fn test_validate_rejects_missing_roles() {
         let layout = WhisperTokenLayoutConfig::new();

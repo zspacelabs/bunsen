@@ -438,6 +438,7 @@ mod tests {
         );
     }
 
+    /// A zero width or zero patches is `Illegal`.
     #[test]
     fn test_degenerate_configs_are_illegal() {
         let device = cpu_device();

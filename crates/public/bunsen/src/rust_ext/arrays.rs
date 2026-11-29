@@ -15,6 +15,7 @@ where
 mod tests {
     use super::*;
 
+    /// `scalar_to_array` repeats the scalar into every slot.
     #[test]
     fn test_to_narray() {
         assert_eq!(scalar_to_array::<4, usize>(1), [1, 1, 1, 1]);

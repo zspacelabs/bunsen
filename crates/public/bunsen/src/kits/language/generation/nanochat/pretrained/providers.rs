@@ -78,27 +78,30 @@ mod tests {
         support::testing::config_eq,
     };
 
-    /// Every file of every row is pinned to one URL, each row's alias finds
-    /// it, and each row's meta (committed under `testdata/nanochat/meta/`, at
-    /// the row's digest) is the geometry of a prefab.
+    /// The kit's rows, `(group, name, alias)`: the builds of the built-in
+    /// catalog's `nanochat.yml` (from
+    /// `validation/catalog_builder/probe_contracts/nanochat.yml`).
+    const ROWS: [(&str, &str, Option<&str>); 5] = [
+        ("nanochat-students", "base-d20", Some("nanochat-d20-base")),
+        ("nanochat-students", "mid-d20", Some("nanochat-d20-mid")),
+        ("nanochat-students", "rl-d20", Some("nanochat-d20-rl")),
+        ("nitishpandey04", "nanochat-d18-base", None),
+        ("nitishpandey04", "nanochat-d18-sft", None),
+    ];
+
+    /// The factory lists every row, and each row's alias finds it; every file
+    /// of every row is pinned to one URL; the default model is the RL run.
     #[test]
-    fn test_rows_are_pinned_and_match_their_prefabs() {
+    fn test_rows_are_pinned() {
         let factory = default_nanochat_factory().unwrap();
         assert_eq!(factory.kit(), NANOCHAT_KIT);
-        let rows = [
-            ("nanochat-students", "base-d20", Some("nanochat-d20-base")),
-            ("nanochat-students", "mid-d20", Some("nanochat-d20-mid")),
-            ("nanochat-students", "rl-d20", Some("nanochat-d20-rl")),
-            ("nitishpandey04", "nanochat-d18-base", None),
-            ("nitishpandey04", "nanochat-d18-sft", None),
-        ];
         assert_eq!(
             factory.ids(),
-            rows.iter()
+            ROWS.iter()
                 .map(|(group, name, _)| format!("catalog:{group}/{name}"))
                 .collect::<Vec<_>>()
         );
-        for (group, name, alias) in rows {
+        for (group, name, alias) in ROWS {
             let (_, row) = factory.lookup(name).unwrap();
             assert_eq!(row.name, format!("{group}/{name}"));
             if let Some(alias) = alias {
@@ -113,7 +116,21 @@ mod tests {
             for key in [CHECKPOINT, META, TOKENIZER, TOKEN_BYTES] {
                 assert!(map.get(key).is_some(), "{name}: {key}");
             }
+        }
+        assert_eq!(
+            factory.lookup(DEFAULT_NANOCHAT_MODEL).unwrap().1.name,
+            "nanochat-students/rl-d20"
+        );
+    }
 
+    /// Each row's meta, committed under `testdata/nanochat/meta/` at the
+    /// row's digest, is the geometry of a prefab.
+    #[test]
+    fn test_rows_match_their_prefabs() {
+        let factory = default_nanochat_factory().unwrap();
+        for (_, name, _) in ROWS {
+            let (_, row) = factory.lookup(name).unwrap();
+            let map = &row.resource_set();
             let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
                 .join(format!("testdata/nanochat/meta/{name}.meta.json"));
             assert_eq!(
@@ -134,10 +151,6 @@ mod tests {
                 "{name}: its meta is no prefab's geometry"
             );
         }
-        assert_eq!(
-            factory.lookup(DEFAULT_NANOCHAT_MODEL).unwrap().1.name,
-            "nanochat-students/rl-d20"
-        );
     }
 
     /// `contract.yml` loads as a base catalog's contracts, and its slots are

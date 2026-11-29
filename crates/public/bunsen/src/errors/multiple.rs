@@ -114,6 +114,9 @@ mod tests {
 
     use super::*;
 
+    /// A `Multiple` is `Unavailable` only when every member is; otherwise a
+    /// bug kind wins, then the first member that is not `Unavailable`; with
+    /// no members it is `Other`.
     #[test]
     fn test_kind() {
         let m = |es: Vec<BunsenError>| {
@@ -140,6 +143,8 @@ mod tests {
         assert_eq!(m(vec![]), BunsenErrorKind::Other);
     }
 
+    /// The details list each member as `<key>: [<kind>] <message>`, one per
+    /// line.
     #[test]
     fn test_details() {
         let e: BunsenError = Multiple::new(

@@ -247,6 +247,8 @@ mod tests {
         crop.to_data().assert_eq(&want.to_data(), true);
     }
 
+    /// `try_center_crop` refuses a crop larger than the image as `Illegal`,
+    /// naming both sizes.
     #[test]
     fn test_try_center_crop_rejects_a_larger_crop() {
         let device = cpu_device();
@@ -287,6 +289,8 @@ mod tests {
         out.to_data().assert_eq(&want.to_data(), true);
     }
 
+    /// `try_center_crop_or_pad` refuses a fill with fewer values than channels,
+    /// naming `fill`.
     #[test]
     fn test_try_center_crop_or_pad_rejects_a_short_fill() {
         let device = cpu_device();

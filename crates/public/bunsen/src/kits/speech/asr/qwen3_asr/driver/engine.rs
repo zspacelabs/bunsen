@@ -521,19 +521,31 @@ mod tests {
         }
     }
 
-    /// A reply's transcript is one segment over the window; a reply without
-    /// one skips it; the stream keeps the first language a commit names.
-    #[test]
-    #[serial]
-    fn test_lay_out_and_commit() {
-        let (device, _memory) = guarded_performance_device();
-        let engine = Qwen3AsrEngine::new(Arc::new(toy_construct(4, vec![5], &device))).unwrap();
-        let reply = |tokens: Vec<usize>, language: Option<&str>| Qwen3AsrTranscript {
+    /// A headed reply of `tokens` naming `language`, without text.
+    fn reply(
+        tokens: Vec<usize>,
+        language: Option<&str>,
+    ) -> Qwen3AsrTranscript {
+        Qwen3AsrTranscript {
             tokens,
             language: language.map(String::from),
             text: String::new(),
             form: Qwen3AsrReplyForm::Headed,
-        };
+        }
+    }
+
+    /// The toy engine, its text token 4 and its end token 5.
+    fn lay_out_engine(device: &Device) -> Qwen3AsrEngine {
+        Qwen3AsrEngine::new(Arc::new(toy_construct(4, vec![5], device))).unwrap()
+    }
+
+    /// A reply's transcript is one segment over the window, and a reply
+    /// without one skips it; either way the window is consumed.
+    #[test]
+    #[serial]
+    fn test_lay_out() {
+        let (device, _memory) = guarded_performance_device();
+        let engine = lay_out_engine(&device);
 
         let decode = engine.lay_out(reply(vec![10, 4, 12, 13, 5, 9], Some("English")), 100);
         assert!(!decode.skip);
@@ -552,6 +564,17 @@ mod tests {
         assert!(silent.skip);
         assert!(silent.segments.is_empty());
         assert_eq!(silent.advance, 100);
+    }
+
+    /// The stream keeps the first language a commit names, and a later one
+    /// does not replace it.
+    #[test]
+    #[serial]
+    fn test_commit_keeps_the_first_language() {
+        let (device, _memory) = guarded_performance_device();
+        let engine = lay_out_engine(&device);
+        let decode = engine.lay_out(reply(vec![10, 4, 12, 13, 5, 9], Some("English")), 100);
+        let silent = engine.lay_out(reply(vec![10, 4, 5], None), 100);
 
         let mut state = engine.new_stream_state();
         engine.commit(&mut state, &[], silent.carry);
@@ -566,6 +589,15 @@ mod tests {
             },
         );
         assert_eq!(state.language.as_deref(), Some("English"));
+    }
+
+    /// `text` spells token ids through the vocabulary, and refuses a
+    /// negative id as `InvalidResource`.
+    #[test]
+    #[serial]
+    fn test_text() {
+        let (device, _memory) = guarded_performance_device();
+        let engine = lay_out_engine(&device);
 
         assert_eq!(engine.text(&[12, 13]).unwrap().as_deref(), Some("t12t13"));
         ErrorMatcher::invalid_resource().assert_err(&engine.text(&[-1]));

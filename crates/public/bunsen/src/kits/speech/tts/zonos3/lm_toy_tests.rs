@@ -139,12 +139,16 @@ fn test_toy_half_load_keeps_choice_biases_f32() {
     );
 }
 
+/// The toy config loads upstream's `TINY` geometry, its attention on the global
+/// period and its routed layers reading five sources.
 #[test]
 #[serial]
 fn test_toy_config() {
     let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     let c = &toy.config;
+    // Upstream's `TINY`: `toy.config.json`'s `lm` section, written by
+    // `tools/gen_zonos3_toy_fixtures.py`.
     assert_eq!((c.d_model, c.n_layers, c.global_period), (64, 2, 2));
     assert_eq!((c.n_codebooks, c.audio_vocab(), c.text_rows), (10, 18, 21));
     assert_eq!((c.gdn_heads, c.gdn_head_dim), (2, 16));

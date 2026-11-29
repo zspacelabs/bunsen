@@ -296,6 +296,8 @@ mod tests {
         TolerancePolicy,
     };
 
+    /// A borrowed stub over the same data has the same data map view as the
+    /// owned event.
     #[test]
     fn test_event_stub() -> BunsenResult<()> {
         let header = AuditProbeEventHeader::new(

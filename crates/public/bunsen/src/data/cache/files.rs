@@ -55,6 +55,8 @@ mod tests {
     use super::*;
     use crate::errors::testing::ErrorMatcher;
 
+    /// The partial path appends `.partial` to the whole file name, keeping
+    /// every dot.
     #[test]
     fn test_partial_path_keeps_every_dot() {
         assert_eq!(
@@ -63,6 +65,8 @@ mod tests {
         );
     }
 
+    /// The file name is the last path segment, without query or fragment; a URL
+    /// ending in `/` or with no path has none.
     #[test]
     fn test_file_name_from_url() {
         assert_eq!(

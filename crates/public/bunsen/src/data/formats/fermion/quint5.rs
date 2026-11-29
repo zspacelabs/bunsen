@@ -84,6 +84,9 @@ mod tests {
         support::testing::testdata,
     };
 
+    /// A hand-packed row of base-5 symbols decodes each symbol to its weight
+    /// in `[-α - ρ, -α + ρ, 0, α - ρ, α + ρ]`; too few bytes for the row, or
+    /// a payload past `5^10`, is an `InvalidResource`.
     #[test]
     fn test_hand_packed_row() {
         // Symbols 0..5 then 2 (zero) four times: 0 + 1*5 + 2*25 + 3*125 + 4*625

@@ -68,39 +68,52 @@ impl TimmImageContract for ResNetContractConfig {
 
 #[cfg(test)]
 mod tests {
+    use std::{
+        fs,
+        path::{
+            Path,
+            PathBuf,
+        },
+    };
+
     use super::*;
     use crate::{
         data::{
-            builds::GEOMETRY,
+            builds::{
+                BuildRef,
+                ConstructInit,
+                DeferredBuild,
+                GEOMETRY,
+            },
+            cache::BunsenDiskCacheOptions,
+            formats::LoadPolicy,
             pretrained::Prefabs,
+            resources::{
+                ResourceCache,
+                ResourceCacheOptions,
+                ResourceSet,
+            },
         },
         errors::{
+            BunsenErrorKind,
             ConstraintError,
+            LookupError,
             Rule,
-        },
-        kits::images::classification::resnet::{
-            ResNetContractConfig,
-            pretrained::{
-                CHECKPOINT,
-                default_resnet_factory,
+            testing::{
+                ErrorMatcher,
+                predicate,
+                value,
             },
         },
-        support::testing::assert_config_eq,
-    };
-
-    /// A torchvision row states its eval transform (bilinear, a 0.875 crop:
-    /// timm's `tv_in1k` configs) and binds `ImageNet`-1k's labels.
-    #[test]
-    fn test_a_torchvision_row_states_its_card() {
-        use crate::{
-            data::{
-                cache::BunsenDiskCacheOptions,
-                resources::{
-                    ResourceCache,
-                    ResourceCacheOptions,
+        kits::images::{
+            classification::resnet::{
+                ResNetContractConfig,
+                pretrained::{
+                    CHECKPOINT,
+                    default_resnet_factory,
                 },
             },
-            kits::images::support::{
+            support::{
                 card::{
                     EVAL_TRANSFORM,
                     LABEL_NAMES,
@@ -111,19 +124,59 @@ mod tests {
                     ImageInterpolation,
                 },
             },
-        };
+        },
+        support::testing::{
+            assert_config_eq,
+            cpu_device,
+        },
+    };
 
-        let dir = tempfile::tempdir().unwrap();
-        let cache = ResourceCache::new(
+    /// An offline cache under `dir`.
+    fn offline_cache(dir: &Path) -> ResourceCache {
+        ResourceCache::new(
             ResourceCacheOptions::default()
                 .with_disk(
                     BunsenDiskCacheOptions::default()
-                        .with_cache_dir(Some(dir.path().join("cache")))
+                        .with_cache_dir(Some(dir.join("cache")))
                         .without_transfer_observers(),
                 )
                 .with_offline(true),
         )
-        .unwrap();
+        .unwrap()
+    }
+
+    /// The hook and the deferred model of the `resnet50` row.
+    fn resnet50_row(cache: &ResourceCache) -> (ResNetConstructConfig, BuildRef) {
+        let named = default_resnet_factory()
+            .unwrap()
+            .resolve("resnet50", cache)
+            .unwrap();
+        (named.config.clone(), named.model)
+    }
+
+    /// A file under `dir` that is not a state dict.
+    fn junk_checkpoint(dir: &Path) -> PathBuf {
+        let file = dir.join("ckpt.pth");
+        fs::write(&file, b"not a state dict").unwrap();
+        file
+    }
+
+    /// A refusal, of one of `kinds`, for a missing `with_config` config.
+    fn missing_config(kinds: &[BunsenErrorKind]) -> ErrorMatcher {
+        ErrorMatcher::new()
+            .with_kind_matching(value::one_of(kinds.to_vec()))
+            .cause(predicate("a missing config", |e: &ConstraintError| {
+                e.field == "config" && e.rule == Rule::Missing
+            }))
+            .frame_contains("with_config")
+    }
+
+    /// A torchvision row states its eval transform (bilinear, a 0.875 crop:
+    /// timm's `tv_in1k` configs) and binds `ImageNet`-1k's labels.
+    #[test]
+    fn test_a_torchvision_row_states_its_card() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = offline_cache(dir.path());
         let named = default_resnet_factory()
             .unwrap()
             .resolve("torchvision/resnet18", &cache)
@@ -144,91 +197,93 @@ mod tests {
         );
     }
 
-    /// The hook builds from the prefab a row names, or from an explicit
-    /// config, which wins; a given checkpoint with neither is refused
-    /// before its bytes are read.
+    /// The hook builds a row from the prefab the row names.
     #[test]
-    fn test_the_hook_takes_the_prefab_or_an_explicit_config() {
-        use std::fs;
-
-        use crate::{
-            data::{
-                builds::{
-                    BuildRef,
-                    ConstructInit,
-                    DeferredBuild,
-                },
-                cache::BunsenDiskCacheOptions,
-                resources::{
-                    ResourceCache,
-                    ResourceCacheOptions,
-                    ResourceSet,
-                },
-            },
-            errors::{
-                BunsenErrorKind,
-                LookupError,
-                testing::{
-                    ErrorMatcher,
-                    predicate,
-                    value,
-                },
-            },
-            support::testing::cpu_device,
-        };
-
+    fn test_the_hook_takes_the_prefab_a_row_names() {
         let dir = tempfile::tempdir().unwrap();
-        let cache = ResourceCache::new(
-            ResourceCacheOptions::default()
-                .with_disk(
-                    crate::data::cache::BunsenDiskCacheOptions::default()
-                        .with_cache_dir(Some(dir.path().join("cache")))
-                        .without_transfer_observers(),
-                )
-                .with_offline(true),
-        )
-        .unwrap();
-        let factory = default_resnet_factory().unwrap();
-        let named = factory.resolve("resnet50", &cache).unwrap();
-        let hook = named.config.clone();
-        let named = named.model;
-        let resnet50 = ResNetContractConfig::expect_prefab("resnet50");
+        let (hook, named) = resnet50_row(&offline_cache(dir.path()));
         assert_config_eq(
             "resnet50",
             &hook.config_for(&named, None).unwrap(),
-            &resnet50,
+            &ResNetContractConfig::expect_prefab("resnet50"),
         );
+    }
 
+    /// An explicit config wins over a row's prefab, and builds a given
+    /// checkpoint.
+    #[test]
+    fn test_an_explicit_config_wins() {
+        let dir = tempfile::tempdir().unwrap();
+        let (hook, named) = resnet50_row(&offline_cache(dir.path()));
         let resnet18 = ResNetContractConfig::expect_prefab("resnet18");
-        let explicit = hook.clone().with_config(resnet18.clone());
+        let explicit = hook.with_config(resnet18.clone());
         assert_config_eq(
             "an explicit config wins over the prefab",
             &explicit.config_for(&named, None).unwrap(),
             &resnet18,
         );
+        let given = BuildRef::from(ResourceSet::given(
+            "mine",
+            CHECKPOINT,
+            junk_checkpoint(dir.path()),
+        ));
+        assert_config_eq(
+            "resnet18",
+            &explicit.config_for(&given, None).unwrap(),
+            &resnet18,
+        );
+    }
 
-        let file = dir.path().join("ckpt.pth");
-        fs::write(&file, b"not a state dict").unwrap();
-        // A path is not a name the factory knows.
+    /// A checkpoint path is not a name the factory knows: resolving it is a
+    /// `Lookup` refusal.
+    #[test]
+    fn test_a_path_is_not_a_factory_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = junk_checkpoint(dir.path());
         let spec = file.to_str().unwrap();
         ErrorMatcher::lookup()
             .message_contains(&format!("no pretrained {spec:?}"))
             .has_cause::<LookupError>()
-            .assert_err(&factory.resolve(spec, &cache));
+            .assert_err(
+                &default_resnet_factory()
+                    .unwrap()
+                    .resolve(spec, &offline_cache(dir.path())),
+            );
+    }
+
+    /// A given checkpoint with neither a prefab nor an explicit config is
+    /// refused, by the hook and through the loading pathway, before its bytes
+    /// are read.
+    #[test]
+    fn test_a_given_checkpoint_needs_a_config() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = offline_cache(dir.path());
+        let (hook, _) = resnet50_row(&cache);
+        let file = junk_checkpoint(dir.path());
         let given = BuildRef::from(ResourceSet::given("mine", CHECKPOINT, &file));
-        let missing_config = |kinds: &[BunsenErrorKind]| {
-            ErrorMatcher::new()
-                .with_kind_matching(value::one_of(kinds.to_vec()))
-                .cause(predicate("a missing config", |e: &ConstraintError| {
-                    e.field == "config" && e.rule == Rule::Missing
-                }))
-                .frame_contains("with_config")
-        };
         missing_config(&[BunsenErrorKind::Illegal]).assert_err(&hook.config_for(&given, None));
 
-        // A stated geometry that doesn't read as a config is an error, which a
-        // timm `config.json` never replaces.
-        let mut bad = named.clone();
+        // Through the pathway: the refusal comes before the file is read.
+        let err = DeferredBuild::<ResNetConstructConfig>::from_resource_set(ResourceSet::given(
+            "mine", CHECKPOINT, &file,
+        ))
+        .unwrap()
+        .load(
+            &offline_cache(dir.path()),
+            &cpu_device(),
+            LoadPolicy::load_as_stored(),
+        );
+        // The loading pathway is an input boundary, which may re-mark the
+        // hook's `Illegal` as `Policy`.
+        missing_config(&[BunsenErrorKind::Policy]).assert_err(&err);
+    }
+
+    /// A stated geometry that doesn't read as a config is an error, which a
+    /// timm `config.json` never replaces.
+    #[test]
+    fn test_a_stated_geometry_must_read_as_a_config() {
+        let dir = tempfile::tempdir().unwrap();
+        let (hook, mut bad) = resnet50_row(&offline_cache(dir.path()));
         if let BuildRef::Named { build, .. } = &mut bad {
             build
                 .args
@@ -239,35 +294,11 @@ mod tests {
         ErrorMatcher::illegal()
             .message_contains("doesn't read as its config")
             .assert_err(&hook.config_for(&bad, None));
-        assert_config_eq(
-            "resnet18",
-            &explicit.config_for(&given, None).unwrap(),
-            &resnet18,
-        );
+    }
 
-        // Through the pathway: the refusal comes before the file is read.
-        let cache = ResourceCache::new(
-            ResourceCacheOptions::default()
-                .with_disk(
-                    BunsenDiskCacheOptions::default()
-                        .with_cache_dir(Some(dir.path().join("cache")))
-                        .without_transfer_observers(),
-                )
-                .with_offline(true),
-        )
-        .unwrap();
-        let err = DeferredBuild::<ResNetConstructConfig>::from_resource_set(ResourceSet::given(
-            "mine", CHECKPOINT, &file,
-        ))
-        .unwrap()
-        .load(
-            &cache,
-            &cpu_device(),
-            crate::data::formats::LoadPolicy::load_as_stored(),
-        );
-        // The loading pathway is an input boundary, which may re-mark the
-        // hook's `Illegal` as `Policy`.
-        missing_config(&[BunsenErrorKind::Policy]).assert_err(&err);
+    /// The construct hook is `ResNet`'s kit's.
+    #[test]
+    fn test_the_hook_is_the_resnet_kits() {
         assert_eq!(<ResNetConstructConfig as ConstructInit>::KIT, RESNET_KIT);
     }
 }

@@ -474,6 +474,8 @@ mod tests {
         assert_eq!(rows.trailing, vec![pad]);
     }
 
+    /// `Qwen3TtsPromptRows::build` refuses a request with no text between its
+    /// wrappers as `Illegal`.
     #[test]
     fn test_empty_text_refused() {
         let mut request = request(Qwen3TtsTextPlacement::Interleaved);
@@ -592,6 +594,8 @@ mod tests {
                 .collect()
         }
 
+        /// For every generator mode, the built prompt rows embed to the toy
+        /// fixture's prompt embeddings and trailing text.
         #[test]
         #[serial]
         fn test_toy_prompts() {

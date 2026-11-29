@@ -77,6 +77,9 @@ mod tests {
 
     use super::*;
 
+    /// A request matches a listed tag it filters to (`Filtered`: `zh` to
+    /// `zh-Hans`), one it reaches once truncated (`Truncated`), only the
+    /// list's `*` (`Wildcard`), or nothing (`Missed`).
     #[test]
     fn test_language_matching() {
         let langs = json!(["en", "zh-Hans", "*"]);

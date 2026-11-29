@@ -150,6 +150,10 @@ fn test_unsupported_settings() {
         assert!(err.to_string().contains(field), "{field}: {err}");
     }
 }
+/// `sortformer_v2_rekey` maps each NeMo checkpoint key family onto the bunsen
+/// module tree, and drops the keys bunsen has no slot for
+/// (`num_batches_tracked`, the unused speaker head, the featurizer's
+/// filterbank).
 #[test]
 fn test_v2_paths() {
     for (nemo, bunsen) in [

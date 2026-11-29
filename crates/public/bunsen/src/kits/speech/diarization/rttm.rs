@@ -115,6 +115,8 @@ mod tests {
         support::testing::assert_scalar_close,
     };
 
+    /// Turns written as RTTM lines (start and duration, `speaker_{index}`)
+    /// parse back to segments with the same speakers and ends.
     #[test]
     fn test_round_trip() {
         let turns = [
@@ -145,6 +147,8 @@ mod tests {
         assert_scalar_close(back[1].end(), 5.147, 1e-9);
     }
 
+    /// `RttmSegment::parse` skips comments, blank lines and other record types,
+    /// keeping only `SPEAKER` lines.
     #[test]
     fn test_parse_skips_what_is_not_a_turn() {
         let text = ";; a comment\n\nSPKR-INFO f 1 <NA> <NA> <NA> unknown A <NA>\n\
@@ -155,6 +159,8 @@ mod tests {
         assert_eq!(segments[0].start, 1.5);
     }
 
+    /// A `SPEAKER` line with an unparsable number, or too few fields, is
+    /// `InvalidResource`.
     #[test]
     fn test_parse_refuses_a_bad_line() {
         ErrorMatcher::invalid_resource().assert_err(&RttmSegment::parse(

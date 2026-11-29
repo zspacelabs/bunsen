@@ -105,6 +105,8 @@ mod tests {
         },
     };
 
+    /// A small and a larger Qwen3.5 row's resources pick the hook; a sharded
+    /// checkpoint of another format (`gguf`) is `Unsupported`.
     #[test]
     fn test_the_hook_follows_the_kind() {
         Qwen3_5ConstructConfig::for_resource_set(

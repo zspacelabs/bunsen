@@ -114,18 +114,25 @@ impl fmt::Display for BunsenErrorKind {
 mod tests {
     use super::*;
 
+    /// `Illegal` and `Internal` are bugs; `Policy` is a runtime kind, not a
+    /// bug.
     #[test]
-    fn test_bugs_and_retryable() {
+    fn test_bugs() {
         assert!(BunsenErrorKind::Illegal.is_bug());
         assert!(BunsenErrorKind::Internal.is_bug());
         assert!(!BunsenErrorKind::Policy.is_bug());
         assert!(BunsenErrorKind::Policy.is_runtime());
+    }
 
+    /// `Unavailable` is retryable; `Lookup` and `Illegal` are not.
+    #[test]
+    fn test_retryable() {
         assert!(BunsenErrorKind::Unavailable.is_retryable());
         assert!(!BunsenErrorKind::Lookup.is_retryable());
         assert!(!BunsenErrorKind::Illegal.is_retryable());
     }
 
+    /// A kind displays as its variant name.
     #[test]
     fn test_display() {
         assert_eq!(

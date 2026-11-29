@@ -321,6 +321,9 @@ mod tests {
         );
     }
 
+    /// `codec_decoder_config` refuses as `Unsupported` a codec decoder config
+    /// that departs from the release in activation, codebook width, quantizer
+    /// counts, key-value heads or decoder width.
     #[test]
     fn test_refusals() {
         let release = qwen3_tts_codec_12hz_decoder_mirror();

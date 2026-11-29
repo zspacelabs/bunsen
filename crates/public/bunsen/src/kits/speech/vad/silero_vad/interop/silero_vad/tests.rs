@@ -1,6 +1,8 @@
 use super::*;
 use crate::burner::module::testing::assert_rekeys;
 
+/// `silero_vad_rekey` maps each Silero checkpoint key onto the bunsen module
+/// tree, and drops keys bunsen has no slot for.
 #[test]
 fn test_silero_vad_rekey() {
     let rekey = silero_vad_rekey();

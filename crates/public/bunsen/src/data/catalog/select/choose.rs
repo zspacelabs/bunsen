@@ -520,6 +520,8 @@ mod tests {
         }
     }
 
+    /// The defaults run on an empty request, and are skipped when the request
+    /// names one build alone.
     #[test]
     fn test_defaults_apply_unless_one_build_is_named() {
         let stack = fixtures::example_stack().unwrap();
@@ -534,6 +536,8 @@ mod tests {
         assert_eq!(leaves(&run), ["qwen3-0.6b-base"]);
     }
 
+    /// A `use` of a named selection splices its stages in where it is named,
+    /// each traced to the `use`; an unknown name is a `Policy` refusal.
     #[test]
     fn test_a_named_selection_is_spliced_where_it_is_named() {
         let stack = fixtures::example_stack().unwrap();
@@ -560,6 +564,10 @@ mod tests {
             .assert_err(&context.compose(&env, None, &unknown, false));
     }
 
+    /// A preset prefix filters before every other stage, so a `limit` first
+    /// still yields only builds that can take the preset; a build named alone
+    /// that cannot take it is refused, naming the preset; a categorical axis
+    /// has no bool member.
     #[test]
     fn test_the_prefix_holds_for_every_row_whatever_follows() {
         let stack = fixtures::example_stack().unwrap();
@@ -593,14 +601,23 @@ mod tests {
             .assert_err(&stack.bool_axis_member("task", true));
     }
 
+    /// `choose` takes the first build of the ranking.
     #[test]
-    fn test_choose_takes_the_first_and_an_empty_result_says_why() {
+    fn test_choose_takes_the_first() {
         let stack = fixtures::example_stack().unwrap();
         let env = SelectEnv::new(&stack);
         let (build, _) = context()
             .choose(&env, None, None, &SelectRequest::default())
             .unwrap();
         assert_eq!(build.build.name.leaf(), "qwen3-4b-thinking-2507");
+    }
+
+    /// A `choose` that leaves nothing is refused, saying so and naming the
+    /// defaults among the stages that ran.
+    #[test]
+    fn test_an_empty_choice_says_why() {
+        let stack = fixtures::example_stack().unwrap();
+        let env = SelectEnv::new(&stack);
         let none = SelectRequest::default().name("whisper");
         let err = context().choose(&env, None, None, &none).unwrap_err();
         assert!(

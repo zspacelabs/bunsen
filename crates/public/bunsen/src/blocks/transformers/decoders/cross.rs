@@ -380,9 +380,11 @@ mod tests {
         },
     };
 
+    /// The config and the block answer the meta alike, and both attentions
+    /// bias every projection but the key, as Whisper's do.
     #[test]
     #[serial]
-    fn test_cross_decoder_forward() {
+    fn test_cross_decoder_meta() {
         let (device, _memory) = guarded_performance_device();
 
         let d_model = 128;
@@ -404,6 +406,20 @@ mod tests {
             assert!(attn.value.bias.is_some());
             assert!(attn.output.bias.is_some());
         }
+    }
+
+    /// The forward is pre-norm masked self-attention, then cross-attention
+    /// over `xa`, then the MLP, each added to the residual stream; it returns
+    /// the cross-attention weights, and both outputs have their contracted
+    /// shapes.
+    #[test]
+    #[serial]
+    fn test_cross_decoder_forward() {
+        let (device, _memory) = guarded_performance_device();
+
+        let d_model = 128;
+        let block: CrossDecoderBlock = CrossDecoderBlockConfig::new(d_model).init(&device);
+        let n_heads = block.n_heads();
 
         let batch = 2;
         let seq_len = 10;

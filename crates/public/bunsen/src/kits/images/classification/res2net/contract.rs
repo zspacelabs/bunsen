@@ -119,6 +119,8 @@ mod tests {
         assert_eq!(unit.out_channels(), 512);
     }
 
+    /// `Res2Net` builds bottleneck units only: a `ResNet` with no
+    /// `bottleneck_policy` is `Illegal`.
     #[test]
     fn test_illegal_policies() {
         ErrorMatcher::illegal()

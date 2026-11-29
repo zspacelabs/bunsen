@@ -414,6 +414,8 @@ mod tests {
         assert_eq!(structure.try_feature_size([224, 224]).unwrap(), [56, 56]);
     }
 
+    /// A refusal names the broken rule: one width per stage, at least one stage
+    /// in a pre-activation net, and basic units only when pre-activated.
     #[test]
     fn test_illegal_policies() {
         let illegal = || ErrorMatcher::illegal();

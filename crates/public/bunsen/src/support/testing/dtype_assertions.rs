@@ -92,6 +92,8 @@ mod tests {
         assert_close_to_largest("toy", actual, expected, 0.05);
     }
 
+    /// A gap over the fraction of the largest magnitude panics, naming the gap,
+    /// the fraction, and the largest value.
     #[test]
     #[should_panic(expected = "toy: off by 0.5, over 0.05 of the largest value 4")]
     fn test_close_to_largest_refuses() {

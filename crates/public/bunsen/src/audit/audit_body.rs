@@ -238,6 +238,8 @@ mod tests {
         body.run(&mut AuditProbe::new(vec![verifier]), &cpu_device())
     }
 
+    /// A recorded stream saved to a file, in a directory not yet made, loads as
+    /// a verifier that the same body passes.
     #[test]
     fn test_stream_round_trips_through_a_file() {
         let recorder = record(&Body::PLAIN);
@@ -252,6 +254,8 @@ mod tests {
         verifier.finish().unwrap();
     }
 
+    /// A verifier refuses a body whose values moved, naming the first event
+    /// that differs.
     #[test]
     fn test_verifier_rejects_a_changed_value() {
         let mut verifier = record(&Body::PLAIN).into_verifier();
@@ -260,6 +264,7 @@ mod tests {
             .assert_err(&verify(&mut verifier, &Body::SHIFTED));
     }
 
+    /// A verifier refuses an event past the end of the recorded stream.
     #[test]
     fn test_verifier_rejects_an_extra_event() {
         let mut verifier = record(&Body::PLAIN).into_verifier();
@@ -269,6 +274,8 @@ mod tests {
             .assert_err(&verify(&mut verifier, &Body::EXTRA));
     }
 
+    /// `finish` refuses a run that stopped short of the recorded stream,
+    /// counting the events seen.
     #[test]
     fn test_verifier_rejects_a_missing_event() {
         let mut verifier = record(&Body::EXTRA).into_verifier();
@@ -279,6 +286,7 @@ mod tests {
             .assert_err(&verifier.finish());
     }
 
+    /// Loading a stream from a missing file is a `Lookup` naming the path.
     #[test]
     fn test_load_missing_stream_is_not_found() {
         let dir = tempfile::tempdir().unwrap();
@@ -289,6 +297,8 @@ mod tests {
             .assert_err(&AuditStreamVerifier::load(&dir.path().join("nope.cbor")));
     }
 
+    /// Loading a file that is not CBOR is an `InvalidResource` caused by a
+    /// `ParseError`.
     #[test]
     fn test_load_garbage_stream_is_invalid_resource() {
         let dir = tempfile::tempdir().unwrap();
@@ -308,6 +318,9 @@ mod tests {
         audit_across(&cpu_device(), &device, &Body::PLAIN).unwrap();
     }
 
+    /// Under `Auto` a missing baseline is recorded and an existing one
+    /// verified; `Verify` refuses a changed body, and refuses a missing
+    /// baseline as a `Lookup`; `Record` overwrites.
     #[test]
     fn test_baseline_at_records_then_verifies() {
         let dir = tempfile::tempdir().unwrap();
@@ -354,6 +367,9 @@ mod tests {
         audit_across(&cpu_device(), &cpu_device(), &body).unwrap();
     }
 
+    /// `audit_baseline` keeps its baseline at the `report_path` for the
+    /// device's backend label, recording then verifying there; under `Verify`
+    /// it refuses a changed body and a missing baseline.
     #[test]
     fn test_baseline_uses_the_call_site_location() {
         let dir = tempfile::tempdir().unwrap();

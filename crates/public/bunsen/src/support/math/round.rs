@@ -26,6 +26,7 @@ pub fn round_ties_even(value: f64) -> usize {
 mod tests {
     use super::*;
 
+    /// Halves round to the even neighbour; other values round to the nearest.
     #[test]
     fn test_round_ties_even() {
         for (value, want) in [

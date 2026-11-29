@@ -83,6 +83,10 @@ mod tests {
     use super::*;
     use crate::errors::testing::ErrorMatcher;
 
+    /// `dtype_from_str` reads back each dtype's `Debug` form, `Bool` as native
+    /// and `QFloat` as the default scheme; it refuses a `QFloat` with a scheme
+    /// as `Unsupported`, and an unknown name as `Illegal` with a `ParseError`
+    /// cause.
     #[test]
     fn test_dtype_from_str() -> BunsenResult<()> {
         for dtype in [

@@ -183,6 +183,7 @@ mod tests {
         node
     }
 
+    /// A tensor `ParamDesc` round-trips through its XML node.
     #[test]
     fn test_round_trip() {
         let mut xot = xot::Xot::new();
@@ -194,6 +195,8 @@ mod tests {
         assert_eq!(node_to_tensor_param_desc(&xot, node).unwrap(), desc);
     }
 
+    /// A node whose `param_id` does not parse is an `Internal` error naming
+    /// `param_id`.
     #[test]
     fn test_bad_param_id_is_internal() {
         let mut xot = xot::Xot::new();

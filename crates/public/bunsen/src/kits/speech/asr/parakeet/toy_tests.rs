@@ -100,6 +100,7 @@ fn features(toy: &Toy) -> Tensor<3> {
     toy.io::<3>("features").swap_dims(1, 2)
 }
 
+/// `rel_position_table` matches the toy fixture's relative position table.
 #[test]
 #[serial]
 fn test_toy_positions() {
@@ -110,6 +111,7 @@ fn test_toy_positions() {
     assert_io_close("positions", actual, expected.slice_dim(0, 0..1));
 }
 
+/// The encoder's subsampling matches the toy fixture, output lengths included.
 #[test]
 #[serial]
 fn test_toy_subsampling() {

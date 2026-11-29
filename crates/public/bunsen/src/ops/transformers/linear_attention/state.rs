@@ -406,6 +406,7 @@ mod tests {
             .assert_err(&cache.try_layer_mut(2).map(|_| ()));
     }
 
+    /// `DeltaNetState::reorder` panics on a source row past its rows.
     #[test]
     #[serial]
     #[should_panic(expected = "a source row past the rows")]

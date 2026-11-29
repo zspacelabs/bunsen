@@ -570,6 +570,8 @@ mod tests {
         block_config(in_channels, out_channels, stride).init(&cpu_device())
     }
 
+    /// An empty block list is `Illegal` (`ZeroOrEmpty`), from the module and
+    /// from the config alike.
     #[test]
     fn test_validate_empty() {
         let empty = ErrorMatcher::illegal()
@@ -582,6 +584,9 @@ mod tests {
         empty.assert_err(&ConvSeq1dConfig::new(vec![]).try_validate());
     }
 
+    /// A block whose input channels do not match the previous block's output is
+    /// a chain break at its index, refused by `try_new` and by the config's
+    /// init.
     #[test]
     #[serial]
     fn test_validate_channel_mismatch() {
@@ -600,6 +605,8 @@ mod tests {
         chain.assert_err(&result);
     }
 
+    /// A sequence reports its length, its first block's input channels, its
+    /// last block's output channels, and the product of the strides.
     #[test]
     #[serial]
     fn test_meta() {
@@ -611,6 +618,8 @@ mod tests {
         assert_eq!(seq.stride(), 4);
     }
 
+    /// The config and the module it builds answer the meta and the output shape
+    /// alike.
     #[test]
     #[serial]
     fn test_config_meta_matches_module() {
@@ -627,6 +636,8 @@ mod tests {
         );
     }
 
+    /// `try_output_length` composes each block's conv arithmetic, with no
+    /// stride-divisibility requirement on the input.
     #[test]
     #[serial]
     fn test_output_length() {
@@ -643,6 +654,8 @@ mod tests {
         assert_eq!(seq.try_output_length(6).unwrap(), 2);
     }
 
+    /// A dilated, valid-padded block shrinks the length by `dilation * (kernel
+    /// - 1)`, in the predicted length, the predicted shape, and the forward.
     #[test]
     #[serial]
     fn test_output_length_dilated() {
@@ -668,6 +681,7 @@ mod tests {
         assert_eq!(seq.forward(input).dims(), [1, 4, 6]);
     }
 
+    /// `try_output_shape` predicts the shape the forward produces.
     #[test]
     #[serial]
     fn test_output_shape_matches_forward() {
@@ -690,6 +704,8 @@ mod tests {
         assert_eq!(predicted, actual);
     }
 
+    /// `try_output_shape` refuses an input whose channels differ from the first
+    /// block's.
     #[test]
     #[serial]
     fn test_output_shape_channel_mismatch() {
@@ -697,6 +713,7 @@ mod tests {
         ErrorMatcher::illegal().assert_err(&seq.try_output_shape([1, 3, 8]));
     }
 
+    /// The forward is exactly the blocks' forwards applied in order.
     #[test]
     #[serial]
     fn test_forward_matches_sequential() {

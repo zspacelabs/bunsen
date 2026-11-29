@@ -46,6 +46,7 @@ fn check_toy(
     );
 }
 
+/// The plain Swin V1 toy is timm's.
 #[test]
 #[serial]
 fn test_v1_toy_is_timms() {
@@ -76,6 +77,7 @@ fn test_stage_windows_toy_is_timms() {
     );
 }
 
+/// The toy without query, key and value biases is timm's.
 #[test]
 #[serial]
 fn test_no_qkv_bias_toy_is_timms() {

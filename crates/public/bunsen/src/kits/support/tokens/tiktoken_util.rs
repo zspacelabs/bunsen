@@ -369,6 +369,9 @@ mod tests {
         },
     };
 
+    /// Lenient base64 decoding takes optional padding and the empty token as
+    /// bare padding or nothing, and refuses symbols outside the alphabet, a
+    /// lone symbol, and inner whitespace.
     #[test]
     fn test_decode_base64() {
         assert_eq!(lenient_decode_base64("IQ=="), Some(b"!".to_vec()));
@@ -430,6 +433,9 @@ mod tests {
         assert_eq!(ranks.get(1), Some(&b"\""[..]));
     }
 
+    /// Malformed rank files (empty, a missing or extra field, a bad rank or
+    /// base64, a duplicate, a gap, a start past zero) are `InvalidResource`
+    /// with a `ParseError` cause.
     #[test]
     fn test_parse_rejects_malformed_input() {
         for (text, why) in [
@@ -451,6 +457,7 @@ mod tests {
         }
     }
 
+    /// A parse error names the line it is on.
     #[test]
     fn test_parse_errors_name_the_line() {
         ErrorMatcher::invalid_resource()
@@ -463,6 +470,7 @@ I%== 1",
             ));
     }
 
+    /// A load's parse error names its place as `file:line`.
     #[test]
     fn test_load_names_the_file_and_line() {
         let dir = tempfile::tempdir().unwrap();
@@ -483,6 +491,8 @@ Ig== x
             .assert_err(&TiktokenRanks::load(&path));
     }
 
+    /// Loading a missing file is a `Lookup` refusal of kind `Missing`, keyed by
+    /// the path.
     #[test]
     fn test_load_reports_a_missing_file() {
         ErrorMatcher::lookup()

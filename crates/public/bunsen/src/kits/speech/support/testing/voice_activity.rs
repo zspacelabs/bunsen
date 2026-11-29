@@ -94,6 +94,9 @@ impl VoiceActivityStream for RecordedStream {
 mod tests {
     use super::*;
 
+    /// `RecordedVoiceActivity` replays one probability per whole chunk as
+    /// samples arrive, carrying partial chunks over, and silence past the
+    /// recording.
     #[test]
     fn test_replays_in_pieces_then_silence() {
         let vad = RecordedVoiceActivity {
@@ -108,12 +111,15 @@ mod tests {
         assert_eq!(stream.probabilities(vec![0.0; 8]), vec![0.8, 0.0]);
     }
 
+    /// `silero_jfk_moon_4s` is the 4 s clip at 16 kHz, one probability in range
+    /// per 512-sample chunk.
     #[test]
     fn test_the_silero_recording_is_the_clip() {
         let vad = RecordedVoiceActivity::silero_jfk_moon_4s();
         assert_eq!(vad.sample_rate, 16_000);
         assert_eq!(vad.chunk_size, 512);
         assert_eq!(vad.samples, 64_000);
+        // 64 000 samples in 512-sample chunks.
         assert_eq!(vad.probabilities.len(), 125);
         assert!(vad.probabilities.iter().all(|p| (0.0..=1.0).contains(p)));
     }

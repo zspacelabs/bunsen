@@ -111,6 +111,9 @@ mod tests {
     fn test_checkpoints_validate_and_pin_their_urls() {
         let provider =
             crate::data::catalog::BuiltinCatalog::expect_provider(WHISPER_CATALOG_CONTRACT);
+        // The rows of `bunsen-catalog/catalog/whisper.yml`: four sizes, each
+        // multilingual and `.en`, `large-v1` to `large-v3`, and
+        // `large-v3-turbo`.
         assert_eq!(provider.builds().len(), 12);
         let upstream_root = resolve_dir_template("$XDG_CACHE_HOME/whisper")
             .or_else(|| resolve_dir_template("~/.cache/whisper"));
@@ -148,10 +151,10 @@ mod tests {
         );
     }
 
-    /// The vocabulary resource sets validate, are pinned to the commit,
-    /// and the layout picks between them.
+    /// The vocabulary resource sets validate, each one `tiktoken` resource
+    /// named after its file and pinned to the commit.
     #[test]
-    fn test_vocabulary_bundles_and_the_rule() {
+    fn test_vocabulary_bundles() {
         for vocabulary in WhisperVocabulary::ALL {
             let owned = vocabulary.resource_set();
             owned.validate().unwrap();
@@ -171,7 +174,12 @@ mod tests {
             );
             assert!(urls[0].ends_with(&format!("/{}", r.file)), "{}", urls[0]);
         }
+    }
 
+    /// The layout picks the vocabulary: GPT-2's for `.en`, the multilingual
+    /// one otherwise.
+    #[test]
+    fn test_vocabulary_rule() {
         let rule = |prefab: &str| WhisperVocabulary::for_layout(&ids_of(prefab));
         assert_eq!(rule("tiny"), WhisperVocabulary::Multilingual);
         assert_eq!(rule("tiny.en"), WhisperVocabulary::Gpt2);

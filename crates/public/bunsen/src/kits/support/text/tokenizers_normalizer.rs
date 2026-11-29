@@ -127,6 +127,8 @@ mod tests {
     use super::*;
     use crate::errors::BunsenErrorKind;
 
+    /// A `tokenizers` normalizer spec builds that normalizer, named by its
+    /// stages, and runs it as `tokenizers` does; an unknown type is `Illegal`.
     #[test]
     fn test_from_spec() {
         let normalizer = TokenizersTextNormalizer::from_spec(&json!({
@@ -149,6 +151,8 @@ mod tests {
         assert_eq!(error.kind(), BunsenErrorKind::Illegal);
     }
 
+    /// A `tokenizer.json` spec builds the file's `normalizer`; a file without
+    /// one is an `InvalidResource`, and a missing file is a `Lookup` refusal.
     #[test]
     #[serial]
     fn test_from_tokenizer_json() {

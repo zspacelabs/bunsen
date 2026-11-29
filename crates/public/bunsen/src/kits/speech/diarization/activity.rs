@@ -255,6 +255,8 @@ mod tests {
         SpeakerActivity::try_new(start, 10, 2, probs).unwrap()
     }
 
+    /// `SpeakerActivity` reports its frame count, its end sample and each
+    /// frame's speaker row, and an empty one is empty.
     #[test]
     fn test_frames_and_ends() {
         let a = activity(30, 4);
@@ -265,6 +267,8 @@ mod tests {
         assert!(SpeakerActivity::empty(5, 10, 2).is_empty());
     }
 
+    /// `SpeakerActivity::try_new` refuses as `Illegal` probabilities that are
+    /// not whole frames, zero-sample frames and zero speakers.
     #[test]
     fn test_try_new_checks_its_shape() {
         ErrorMatcher::illegal().assert_err(&SpeakerActivity::try_new(0, 10, 2, vec![0.0; 3]));
@@ -272,6 +276,8 @@ mod tests {
         ErrorMatcher::illegal().assert_err(&SpeakerActivity::try_new(0, 10, 0, vec![]));
     }
 
+    /// `append` takes only activity that starts at the end and shares the frame
+    /// size; an empty one is a no-op wherever it starts.
     #[test]
     fn test_append_must_follow() {
         let mut a = activity(0, 2);
@@ -286,6 +292,8 @@ mod tests {
         assert_eq!(a.frames(), 3);
     }
 
+    /// `window` keeps every frame that overlaps the sample range, starting at
+    /// the first one's start, and is empty past the end.
     #[test]
     fn test_window_takes_the_overlapping_frames() {
         let a = activity(30, 4);
@@ -297,6 +305,9 @@ mod tests {
         assert_eq!(a.window(0, 1000), a);
     }
 
+    /// `drop_before` keeps every frame that ends after the sample, moving the
+    /// start to the first kept one; dropping everything leaves an empty
+    /// activity at the old end.
     #[test]
     fn test_drop_before_keeps_frames_that_end_after() {
         let mut a = activity(0, 4);

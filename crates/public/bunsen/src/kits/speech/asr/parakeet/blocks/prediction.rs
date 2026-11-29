@@ -317,6 +317,9 @@ mod tests {
         tensor_to_vec_as,
     };
 
+    /// `TdtPredictionNetworkConfig` and `TdtPredictionNetwork` agree on their
+    /// meta, and the network maps `[batch, tokens]` ids to `[batch, tokens,
+    /// d_pred]`.
     #[test]
     #[serial]
     fn test_meta() {

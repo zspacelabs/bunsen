@@ -72,6 +72,7 @@ mod tests {
     use super::*;
     use crate::errors::testing::ErrorMatcher;
 
+    /// Reading a checkpoint that is not there is a `Lookup`.
     #[test]
     fn test_missing_checkpoint_is_a_lookup() {
         let dir = tempfile::tempdir().unwrap();
@@ -79,6 +80,8 @@ mod tests {
         ErrorMatcher::lookup().assert(&err);
     }
 
+    /// Reading a file that is neither a zip nor a pickle is an
+    /// `InvalidResource`.
     #[test]
     fn test_not_a_checkpoint_is_an_invalid_resource() {
         let dir = tempfile::tempdir().unwrap();

@@ -280,6 +280,8 @@ mod tests {
             ));
     }
 
+    /// A refusal prints as `Owner.field: <rule>`, or as `Owner: <rule>` when
+    /// the field is empty.
     #[test]
     fn test_display() {
         assert_eq!(
@@ -301,6 +303,8 @@ mod tests {
         );
     }
 
+    /// A `ConstraintError` converts to an `Illegal` `BunsenError` that still
+    /// carries it.
     #[test]
     fn test_kind() {
         let e: BunsenError = ConstraintError::zero_or_empty("X", "y").into();

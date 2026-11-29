@@ -181,6 +181,7 @@ mod tests {
             .assert_err(&kept[0].text("txt"));
     }
 
+    /// A member with no field extension is an `InvalidResource` naming it.
     #[test]
     fn test_a_bad_shard_is_an_invalid_resource() {
         let dir = tempfile::tempdir().unwrap();

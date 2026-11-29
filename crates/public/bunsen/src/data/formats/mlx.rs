@@ -90,6 +90,9 @@ mod tests {
     use super::*;
     use crate::errors::testing::ErrorMatcher;
 
+    /// Hand-packed four-bit codes dequantize as `scale * code + bias` per
+    /// group; a bit width MLX does not use, or a group size that does not
+    /// divide the columns, is an `InvalidResource`.
     #[test]
     fn test_hand_packed_codes() {
         // Two rows of 32 four-bit codes: row 0 is 0..16 twice, row 1 is all 15.

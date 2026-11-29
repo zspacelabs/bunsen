@@ -155,6 +155,7 @@ mod tests {
         }
     }
 
+    /// `causal_depthwise_conv1d` panics on a one-tap kernel.
     #[test]
     #[should_panic(expected = "at least 2 taps")]
     fn test_one_tap() {

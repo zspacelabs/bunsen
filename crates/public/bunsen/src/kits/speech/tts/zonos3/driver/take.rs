@@ -205,6 +205,8 @@ mod tests {
         vec![g as u32 % 7; N]
     }
 
+    /// An end of audio in codebook `k` of a row marks frame `row - k` as the
+    /// end, and the take stops `N + 1` rows after that row, every row kept.
     #[test]
     fn test_stops_n_plus_one_rows_after_the_end_of_audio() {
         let mut take = Zonos3TakeRows::new(N, EOA, PAD, false, 100);
@@ -224,6 +226,7 @@ mod tests {
         assert_eq!(take.rows().len(), 7);
     }
 
+    /// A take stops on `Budget` at its row budget.
     #[test]
     fn test_budget() {
         let mut take = Zonos3TakeRows::new(N, EOA, PAD, false, 2);
@@ -231,6 +234,8 @@ mod tests {
         assert_eq!(take.push(&mut row(1)), Some(TtsStop::Budget));
     }
 
+    /// A cold start pads the codebooks past the row index for the first `N - 1`
+    /// rows, the delay pattern's triangle, and leaves later rows alone.
     #[test]
     fn test_cold_start() {
         let mut take = Zonos3TakeRows::new(N, EOA, PAD, true, 100);
@@ -245,6 +250,9 @@ mod tests {
         assert_eq!(third, [1, 2, 3], "past the triangle");
     }
 
+    /// `frames` unshears the prefill and the generated rows into complete
+    /// frames, from the overlap's start within the prefill, up to the end of
+    /// audio if one was sampled; an end within the prefill covers nothing.
     #[test]
     fn test_frames() {
         // Frames f hold `[f, 10 + f, 20 + f]`, sheared; the first two rows

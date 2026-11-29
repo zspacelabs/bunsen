@@ -222,13 +222,22 @@ mod tests {
       }
     }"#;
 
+    /// A timm `config.json` reads: its architecture, class count, tag and
+    /// test input size.
     #[test]
-    fn test_a_timm_config_reads_and_converts() {
+    fn test_a_timm_config_reads() {
         let config = timm_model_config_from_str(RESNET50_A1).unwrap();
         assert_eq!(config.architecture, "resnet50");
         assert_eq!(config.num_classes, 1000);
         assert_eq!(config.pretrained_cfg.tag.as_deref(), Some("a1_in1k"));
         assert_eq!(config.pretrained_cfg.test_input_size, Some([3, 288, 288]));
+    }
+
+    /// A timm `pretrained_cfg` converts to the eval transform of its crop and
+    /// interpolation.
+    #[test]
+    fn test_a_timm_config_converts_to_its_eval_transform() {
+        let config = timm_model_config_from_str(RESNET50_A1).unwrap();
         assert_eq!(
             config.pretrained_cfg.eval_transform_config().unwrap(),
             ImageEvalTransformConfig::new()
@@ -249,6 +258,8 @@ mod tests {
             .assert_err(&config.pretrained_cfg.eval_transform_config());
     }
 
+    /// A training-time interpolation (`random`) is no eval filter:
+    /// `Unsupported`.
     #[test]
     fn test_eval_transform_config_refuses_a_training_filter() {
         let mut config = timm_model_config_from_str(RESNET50_A1).unwrap();
@@ -258,6 +269,7 @@ mod tests {
             .assert_err(&config.pretrained_cfg.eval_transform_config());
     }
 
+    /// A `config.json` that is not timm's is an `InvalidResource`.
     #[test]
     fn test_a_non_timm_file_is_an_invalid_resource() {
         ErrorMatcher::invalid_resource()

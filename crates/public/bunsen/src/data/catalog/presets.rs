@@ -794,6 +794,8 @@ mod tests {
         errors::testing::ErrorMatcher,
     };
 
+    /// A selection prints its presets in brackets and its patch as a YAML flow
+    /// mapping; the empty one prints as nothing.
     #[test]
     fn test_selection_display() {
         assert_eq!(PresetSelection::default().to_string(), "");
@@ -881,8 +883,9 @@ mod tests {
         ResolvedPresetSet::fold(&links, &lookup)
     }
 
+    /// An empty selection applies the common patch and the axis' default.
     #[test]
-    fn test_defaults_apply_and_selection_displaces_them() {
+    fn test_defaults_apply() {
         let set = fold(&[&hybrid()]).unwrap();
         let none = set.select(json!({}), &PresetSelection::default()).unwrap();
         assert_eq!(none.applied, ["thinking"]);
@@ -890,6 +893,13 @@ mod tests {
             none.document,
             json!({"generation": {"max_tokens": 512, "temperature": 0.6}})
         );
+    }
+
+    /// A selected member of an axis displaces its default, and the selected
+    /// presets apply in order.
+    #[test]
+    fn test_a_selection_displaces_the_defaults() {
+        let set = fold(&[&hybrid()]).unwrap();
         let off = set
             .select(json!({}), &PresetSelection::of(["no-thinking", "greedy"]))
             .unwrap();
@@ -898,6 +908,8 @@ mod tests {
         assert_eq!(off.document["generation"]["greedy"], json!(true));
     }
 
+    /// A selection's patch applies after the presets, over the base document's
+    /// other fields.
     #[test]
     fn test_selection_patch_applies_last() {
         let set = fold(&[&hybrid()]).unwrap();
@@ -910,6 +922,9 @@ mod tests {
         assert_eq!(out.document["keep"], json!(1));
     }
 
+    /// A lower link offering one member fixes the axis: the dropped member's
+    /// preset is pruned, and selecting it, or asking for it as a bool member,
+    /// is refused as fixed.
     #[test]
     fn test_a_fixed_use_narrows_and_refuses_the_other_member() {
         let fixed = PresetSetEntry {
@@ -938,6 +953,8 @@ mod tests {
         assert_eq!(set.negate("thinking"), None);
     }
 
+    /// A preset for an axis member the link does not offer is refused, whether
+    /// the same link narrows the axis or a link above it does.
     #[test]
     fn test_declaring_an_unoffered_member_is_refused() {
         // The same link declares `no-thinking` and doesn't offer it.
@@ -969,6 +986,8 @@ mod tests {
         );
     }
 
+    /// A lower link offering more members of an axis than a link above it is
+    /// refused: uses may only narrow.
     #[test]
     fn test_widening_is_refused() {
         let narrow = PresetSetEntry {
@@ -989,9 +1008,10 @@ mod tests {
         );
     }
 
-    #[test]
-    fn test_lower_links_merge_patches_and_move_defaults() {
-        let small = PresetSetEntry {
+    /// A link below `hybrid` that updates `thinking` and moves the axis
+    /// default to `no-thinking`.
+    fn small() -> PresetSetEntry {
+        PresetSetEntry {
             presets: vec![PresetEntry {
                 name: "thinking".into(),
                 merge: MergeMode::Update,
@@ -1000,15 +1020,28 @@ mod tests {
             }],
             axes: vec![uses(&["thinking", "no-thinking"], "no-thinking")],
             ..Default::default()
-        };
-        let set = fold(&[&hybrid(), &small]).unwrap();
+        }
+    }
+
+    /// A lower link's default for an axis replaces the inherited one, and the
+    /// axis still negates each member into the other.
+    #[test]
+    fn test_lower_links_move_defaults() {
+        let set = fold(&[&hybrid(), &small()]).unwrap();
         assert_eq!(set.default_names(), ["no-thinking"]);
+        assert_eq!(set.negate("thinking").as_deref(), Some("no-thinking"));
+    }
+
+    /// A lower link's `Update` preset merges its patch into the inherited
+    /// one's, keeping the inherited description.
+    #[test]
+    fn test_lower_links_merge_patches() {
+        let set = fold(&[&hybrid(), &small()]).unwrap();
         assert_eq!(
             set.get("thinking").unwrap().patch,
             json!({"generation": {"temperature": 0.6, "top_p": 0.9}})
         );
         assert_eq!(set.get("thinking").unwrap().description, "thinking.");
-        assert_eq!(set.negate("thinking").as_deref(), Some("no-thinking"));
     }
 
     fn with_merge(
@@ -1018,6 +1051,8 @@ mod tests {
         PresetEntry { merge, ..preset }
     }
 
+    /// A `Replace` preset takes the inherited one's place whole, as an `Update`
+    /// for the links below; the other presets are inherited as they were.
     #[test]
     fn test_a_replacing_preset_takes_the_inherited_ones_place() {
         let lower = PresetSetEntry {
@@ -1038,6 +1073,8 @@ mod tests {
         );
     }
 
+    /// A `Deny` preset that redeclares an inherited name is refused; a new name
+    /// is declared whatever its mode.
     #[test]
     fn test_a_denying_preset_must_be_new() {
         let lower = PresetSetEntry {
@@ -1067,6 +1104,7 @@ mod tests {
         assert_eq!(set.get("short").unwrap().patch, json!({"max": 8}));
     }
 
+    /// `quoted` lists names in backticks, joined by commas and a final `and`.
     #[test]
     fn test_quoted() {
         assert_eq!(quoted(&[]), "");
@@ -1075,6 +1113,8 @@ mod tests {
         assert_eq!(quoted(&["a", "b", "c"]), "`a`, `b` and `c`");
     }
 
+    /// A selection naming an unknown preset, both members of an axis, or one
+    /// preset twice is refused; names match ignoring case.
     #[test]
     fn test_selection_errors() {
         let set = fold(&[&hybrid()]).unwrap();
@@ -1093,6 +1133,9 @@ mod tests {
         );
     }
 
+    /// Every bad use is reported at once: an offer that is not an axis member,
+    /// a default not offered, an unknown axis, a default that is not a preset,
+    /// and a default for an axis that sets its own.
     #[test]
     fn test_bad_uses_are_reported() {
         let bad = PresetSetEntry {
@@ -1123,6 +1166,8 @@ mod tests {
         assert!(text.iter().any(|t| t.contains("sets its own default")));
     }
 
+    /// Defaults whose patches set the same field are reported, naming the
+    /// field.
     #[test]
     fn test_conflicting_defaults_are_reported() {
         let set = PresetSetEntry {

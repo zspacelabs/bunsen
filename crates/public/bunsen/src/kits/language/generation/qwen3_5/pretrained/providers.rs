@@ -82,6 +82,8 @@ mod tests {
     fn test_rows_are_pinned() {
         let factory = default_qwen3_5_factory().unwrap();
         crate::kits::support::pretrained::testing::assert_catalog_then_hf(&factory);
+        // The builds of the built-in catalog's `qwen3.5.yml` (from
+        // `validation/catalog_builder/probe_contracts/qwen3.5.yml`).
         let names = [
             "qwen3.5-0.8b",
             "qwen3.5-0.8b-base",

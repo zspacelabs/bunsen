@@ -125,6 +125,8 @@ mod tests {
         SpeechRegion::new(start, end)
     }
 
+    /// A region's length is its end less its start, and a region with equal
+    /// ends is empty.
     #[test]
     fn test_region_basics() {
         let region = r(1000, 2600);
@@ -133,18 +135,21 @@ mod tests {
         assert!(r(5, 5).is_empty());
     }
 
+    /// `offset` shifts both ends by the same samples.
     #[test]
     fn test_offset() {
         let region = r(1000, 2600);
         assert_eq!(region.offset(100), r(1100, 2700));
     }
 
+    /// `scale` multiplies both ends by the factor.
     #[test]
     fn test_scale() {
         let region = r(1000, 2600);
         assert_eq!(region.scale(2), r(2000, 5200));
     }
 
+    /// A region whose end is before its start panics.
     #[test]
     #[should_panic(expected = "before its start")]
     fn test_region_rejects_inverted() {

@@ -363,6 +363,8 @@ mod tests {
         }
     }
 
+    /// `max_weight_assignment` finds the best total, not the greedy one, leaves
+    /// extra rows unassigned, and gives nothing for no rows.
     #[test]
     fn test_assignment_is_optimal() {
         // Greedy would take (0, 0) = 5 and then (1, 1) = 0; the best is 4 + 4.

@@ -189,17 +189,19 @@ mod tests {
         );
     }
 
-    /// A rotary type other than the default, in either section, is the
-    /// section's; `use_sliding_window: false` drops a window it states.
-    #[test]
-    fn test_read_rope_type_and_window_switch() {
-        let base = |extra: &str| {
-            format!(
-                r#"{{"hidden_size": 8, "num_hidden_layers": 1, "num_attention_heads": 2,
+    /// A minimal section's JSON, with `extra` fields.
+    fn base(extra: &str) -> String {
+        format!(
+            r#"{{"hidden_size": 8, "num_hidden_layers": 1, "num_attention_heads": 2,
                 "intermediate_size": 16, "rms_norm_eps": 1e-6, "hidden_act": "silu",
                 "rope_theta": 10000, {extra}}}"#
-            )
-        };
+        )
+    }
+
+    /// A rotary type other than the default, in either section, is the
+    /// section's.
+    #[test]
+    fn test_read_rope_type() {
         let d = read(&base(r#""rope_scaling": {"type": "yarn", "factor": 4.0}"#)).unwrap();
         assert_eq!(d.rope_type, "yarn");
         let d = read(&base(
@@ -208,6 +210,11 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(d.rope_type, "linear");
+    }
+
+    /// `use_sliding_window: false` drops a window the section states.
+    #[test]
+    fn test_read_window_switch() {
         let d = read(&base(
             r#""use_sliding_window": false, "sliding_window": 4096"#,
         ))

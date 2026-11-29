@@ -342,6 +342,8 @@ mod tests {
         ErrorMatcher::unsupported().assert(&error);
     }
 
+    /// `prompt_config` refuses a speaker dialect that is not a known one as
+    /// `InvalidResource`.
     #[test]
     fn test_bad_dialect_refused() {
         let mut json: Qwen3TtsPromptMirror = serde_json::from_str(

@@ -367,6 +367,8 @@ mod tests {
     use super::*;
     use crate::support::testing::matching::text;
 
+    /// `all_of`, `not`, and `any_of` combine matchers and describe the
+    /// combination; a `predicate` describes its mismatch by its name.
     #[test]
     fn test_combinators() {
         let m = all_of::<str>([

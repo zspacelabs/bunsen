@@ -388,6 +388,8 @@ mod tests {
         bridge::from_data(data, name.into(), None)
     }
 
+    /// `zonos3_voices` gathers each voice's `.codes` frames and `.embedding`
+    /// from their tensors.
     #[test]
     fn test_voices() {
         let voices = zonos3_voices([
@@ -403,6 +405,9 @@ mod tests {
         assert_eq!(ada.embedding, [0.5, -1.0]);
     }
 
+    /// `zonos3_voices` refuses as `InvalidResource` a voice missing its codes
+    /// or its embedding, a tensor of another name, negative codes, and codes
+    /// that are not frames.
     #[test]
     fn test_refusals() {
         let codes = || tensor("Ada.codes", TensorData::new(vec![1i32, 2, 3], [1, 3]));

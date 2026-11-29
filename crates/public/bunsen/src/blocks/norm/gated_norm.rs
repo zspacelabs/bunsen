@@ -255,11 +255,10 @@ mod tests {
         by_trait.into_data().assert_eq(&y.into_data(), true);
     }
 
-    /// The default gain is ones (the norm, gated), and a zero gate closes
-    /// the output.
+    /// The default gain is ones: the output is the plain norm, gated.
     #[test]
     #[serial]
-    fn test_default_gain_and_closed_gate() {
+    fn test_default_gain() {
         let device = cpu_device();
         let norm: GatedNorm = GatedNormConfig::rms(4, 1e-6).init(&device);
         let x = seeded_tensor::<2>(4, [3, 4], Distribution::Default, &device);
@@ -270,6 +269,15 @@ mod tests {
             &(plain * silu(z)),
             Tolerance::default(),
         );
+    }
+
+    /// A zero gate closes the output.
+    #[test]
+    #[serial]
+    fn test_closed_gate() {
+        let device = cpu_device();
+        let norm: GatedNorm = GatedNormConfig::rms(4, 1e-6).init(&device);
+        let x = seeded_tensor::<2>(4, [3, 4], Distribution::Default, &device);
         let closed = norm.forward(x, Tensor::zeros([3, 4], &device));
         assert_eq!(closed.abs().max().into_scalar::<f32>(), 0.0);
     }
@@ -325,6 +333,7 @@ mod tests {
             .assert_eq(&expected.into_data(), true);
     }
 
+    /// A gate of another shape than the gated output panics.
     #[test]
     #[serial]
     #[should_panic(expected = "a gate has its gated output's shape")]

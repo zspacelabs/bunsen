@@ -327,6 +327,8 @@ mod tests {
         },
     };
 
+    /// The default `LogMelFrontEndConfig` is Whisper's: 16 kHz, a 160-sample
+    /// hop and a 400-sample FFT, an 8 dB range clamp, and valid.
     #[test]
     fn test_defaults_are_upstreams() {
         let front_end = LogMelFrontEndConfig::new();
@@ -336,6 +338,9 @@ mod tests {
         assert!(front_end.try_validate().is_ok());
     }
 
+    /// The hop and the window scale with the sample rate, and `try_validate`
+    /// accepts any whole-sample grid but refuses as `Illegal` a window or hop
+    /// that is not a whole number of samples, a zero rate or a zero hop.
     #[test]
     fn test_grid_scales_with_the_rate() {
         let at = |rate: usize| LogMelFrontEndConfig::new().with_sample_rate(rate);
@@ -615,6 +620,8 @@ mod tests {
         );
     }
 
+    /// `drop_last_frame` removes the last frame along the time axis and keeps
+    /// the rest.
     #[test]
     fn test_drop_last_frame() {
         let device = cpu_device();

@@ -456,6 +456,9 @@ mod tests {
     /// a run that drops nothing fails.
     const DROP_RATIO_P01_K2X3: (f64, f64) = (0.09587, 0.025);
 
+    /// `DropBlockOptions` defaults to `drop_prob` 0.1, a fixed 7x7 kernel,
+    /// gamma scale 1, uncoupled channels, no noise and batchwise sampling; each
+    /// `with_` setter sets its field.
     #[test]
     fn test_drop_block_options() {
         let options = DropBlockOptions::default();
@@ -482,6 +485,8 @@ mod tests {
         assert_eq!(options.batchwise, false);
     }
 
+    /// `DropBlockOptions` displays every field, its nested noise options
+    /// included.
     #[test]
     fn test_drop_block_options_display() {
         let options = DropBlockOptions::default().with_noise(NoiseOptions::default());
@@ -506,6 +511,8 @@ mod tests {
         )
     }
 
+    /// `gamma` is `gamma_scale * drop_prob * h * w`, over the clipped kernel's
+    /// area and its count of whole-block positions.
     #[test]
     fn test_gamma() {
         let options = DropBlockOptions::default()
@@ -528,6 +535,9 @@ mod tests {
         assert_eq!(gamma, expected);
     }
 
+    /// `drop_block_2d_drop_filter_` grows each selected seed into a
+    /// kernel-sized block; with partial edge blocks, a seed at the edge keeps
+    /// its clipped block, which is otherwise dropped.
     #[test]
     #[serial]
     fn test_drop_block_2d_drop_filter() {
@@ -578,6 +588,7 @@ mod tests {
         );
     }
 
+    /// `drop_block_2d` at a zero drop probability returns the input.
     #[test]
     #[serial]
     fn test_drop_block_2d_no_op() {
@@ -598,6 +609,8 @@ mod tests {
         drop.to_data().assert_eq(&tensor.to_data(), false);
     }
 
+    /// A whole-image block at probability 1 has gamma 1 and drops an f16 input
+    /// to all zeros.
     #[test]
     #[serial]
     fn test_drop_block_2d_dropping_everything_in_f16_gives_zeros() {
@@ -618,6 +631,8 @@ mod tests {
             .assert_eq(&tensor.zeros_like().cast(DType::F32).to_data(), true);
     }
 
+    /// Without noise, `drop_block_2d` drops near the expected ratio and
+    /// rescales what it keeps, so the mean stays 1.
     #[test]
     #[serial]
     fn test_drop_block_2d_with_norm() {
@@ -659,6 +674,8 @@ mod tests {
         assert_scalar_close(norm, 1.0, 0.01);
     }
 
+    /// With noise, `drop_block_2d` replaces dropped pixels with noise below 1
+    /// at the expected ratio, and keeps the rest at exactly 1.
     #[test]
     #[serial]
     fn test_drop_block_2d_with_noise() {

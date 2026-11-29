@@ -738,6 +738,8 @@ mod tests {
         }
     }
 
+    /// `WhisperSpecialIds::new` refuses no languages, and more than
+    /// `WHISPER_LANGUAGES` holds, as `Illegal`.
     #[test]
     fn test_new_rejects_bad_language_counts() {
         ErrorMatcher::illegal().assert_err(&WhisperSpecialIds::new(50257, 0));
@@ -775,6 +777,10 @@ mod tests {
         ErrorMatcher::illegal().assert_err(&WhisperSpecialIds::from_vocab_size(51867));
     }
 
+    /// Language codes and their tokens map both ways within the vocabulary's
+    /// language block (99 codes, or 100 with `yue` for `large-v3`), and
+    /// neighbouring specials, unknown codes and negative ids map to none;
+    /// `task_token` gives each task's token.
     #[test]
     fn test_language_lookup() {
         let policy = WhisperTokenLayout::from_vocab_size(51865).unwrap();
@@ -881,6 +887,9 @@ mod tests {
             );
     }
 
+    /// The id predicates partition the vocabulary into text, specials and
+    /// timestamps, timestamps map to their index, token and seconds on the 0.02
+    /// s grid only inside the block, and `text_ids` keeps only a window's text.
     #[test]
     fn test_policy_predicates() {
         let policy = WhisperTokenLayout::from_vocab_size(51865).unwrap();
@@ -987,6 +996,9 @@ mod tests {
         (ranks, policy)
     }
 
+    /// `token_spans` spells every id of the vocabulary: the base ranks (the
+    /// empty token included), then the specials, languages and timestamps by
+    /// name.
     #[test]
     fn test_token_spans() {
         let (ranks, token_layout) = tiny();
@@ -1002,6 +1014,8 @@ mod tests {
         assert_eq!(spans[ids.timestamp_end() as usize], b"<|30.00|>");
     }
 
+    /// `token_spans` refuses ranks whose count is not the layout's base
+    /// vocabulary as `Illegal`, with a `ConstraintError` cause.
     #[test]
     fn test_token_spans_rejects_a_mismatched_layout() {
         let (ranks, _) = tiny();

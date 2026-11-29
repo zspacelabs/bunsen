@@ -236,6 +236,8 @@ mod tests {
         );
     }
 
+    /// A pool is `Illegal` when its heads do not divide `d_model`, or its MLP's
+    /// output is not `d_model` wide.
     #[test]
     fn test_illegal_pools() {
         let device = cpu_device();

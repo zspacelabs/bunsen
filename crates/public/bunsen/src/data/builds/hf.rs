@@ -1165,18 +1165,14 @@ mod tests {
 
     /// Through a cache, against a loopback hub: the listing is fetched
     /// once, the row is pinned by it, and an offline cache that has the
-    /// listing resolves the ref again without the network; a hub that
-    /// answers 401 is reported with the ref and what 401 means.
+    /// listing resolves the ref again without the network.
     #[cfg(feature = "fetch")]
     #[test]
     fn test_resolve_fetches_the_listing_once_and_keeps_it() {
         use crate::data::{
             cache::{
                 BunsenDiskCacheOptions,
-                testing::{
-                    serve_once,
-                    serve_status,
-                },
+                testing::serve_once,
             },
             resources::{
                 CacheStatus,
@@ -1237,18 +1233,49 @@ mod tests {
             .display(text::starts_with("hf:org/other: file listing: "))
             .message_contains("the cache is offline")
             .assert_err(&hf.resolve("org/other", &offline));
+    }
+
+    /// A hub that answers 401 is reported as an `Unauthorized` lookup, with
+    /// the ref and what 401 means.
+    #[cfg(feature = "fetch")]
+    #[test]
+    fn test_a_401_is_reported_with_the_ref() {
+        use crate::{
+            data::{
+                cache::{
+                    BunsenDiskCacheOptions,
+                    testing::serve_status,
+                },
+                resources::ResourceCacheOptions,
+            },
+            errors::{
+                LookupError,
+                LookupProblem,
+                testing::predicate,
+            },
+        };
+
+        let dir = tempfile::tempdir().unwrap();
+        let online = ResourceCache::new(
+            ResourceCacheOptions::default()
+                .with_disk(
+                    BunsenDiskCacheOptions::default()
+                        .with_cache_dir(Some(dir.path().join("cache")))
+                        .without_transfer_observers(),
+                )
+                .with_offline(false),
+        )
+        .unwrap();
+        let origin_of = |url: String| url.rsplit_once('/').unwrap().0.to_string();
 
         let gone = HfProvider::new().with_origin(origin_of(serve_status("any", 401)));
         ErrorMatcher::lookup()
             .display(text::starts_with(
                 "hf:nobody/nothing: the repo does not exist, or is gated",
             ))
-            .cause(crate::errors::testing::predicate(
-                "an unauthorized lookup",
-                |c: &crate::errors::LookupError| {
-                    c.problem == crate::errors::LookupProblem::Unauthorized
-                },
-            ))
+            .cause(predicate("an unauthorized lookup", |c: &LookupError| {
+                c.problem == LookupProblem::Unauthorized
+            }))
             .assert_err(&gone.resolve("nobody/nothing", &online));
     }
 }

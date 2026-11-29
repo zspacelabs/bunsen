@@ -447,6 +447,8 @@ mod tests {
         },
     };
 
+    /// `match_norm_features` sizes the norm to the conv's output channels, and
+    /// the config reports the conv's meta.
     #[test]
     fn test_conv_norm_config() {
         let conv_config = Conv2dConfig::new([2, 4], [3, 3])
@@ -467,6 +469,9 @@ mod tests {
         assert_eq!(config.stride(), [2, 2]);
     }
 
+    /// `try_output_resolution` follows true conv arithmetic per dimension
+    /// (padding, dilation, stride), and refuses an input too small for the
+    /// kernel, naming `input_resolution`.
     #[test]
     fn test_output_resolution() {
         let block = |conv: Conv2dConfig| ConvBlock2dConfig::new(conv);
@@ -511,6 +516,8 @@ mod tests {
             .assert_err(&too_big.try_output_resolution([3, 3]));
     }
 
+    /// A dilated, valid-padded block's forward has the resolution
+    /// `try_output_resolution` predicts.
     #[test]
     #[serial]
     fn test_dilated_forward_shape() {
@@ -539,6 +546,9 @@ mod tests {
         );
     }
 
+    /// A block reports its conv's meta; `forward` is conv, norm, then
+    /// activation, and `map_forward` applies its hook between the norm and the
+    /// activation.
     #[test]
     #[serial]
     fn test_cb() {

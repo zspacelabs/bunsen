@@ -166,6 +166,9 @@ mod tests {
         cache.insert_kv(0, t.clone(), t);
     }
 
+    /// A rewind keeps the cache over the prefix the next prompt shares and
+    /// returns the rest to prefill; an identical prompt still leaves its last
+    /// token to prefill.
     #[test]
     #[serial]
     fn test_rewind_keeps_the_shared_prefix() {

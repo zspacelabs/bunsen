@@ -429,6 +429,8 @@ mod tests {
             .assert_approx_eq::<f32>(&mean.into_data(), Tolerance::rel_abs(1e-6, 1e-6));
     }
 
+    /// A split attention whose radix does not match its conv's width and
+    /// groups is `Illegal`, and the message gives both.
     #[test]
     fn test_illegal_shapes() {
         let mut config = SplitAttnConfig::timm(

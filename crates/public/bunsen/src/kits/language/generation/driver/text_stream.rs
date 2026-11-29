@@ -95,6 +95,8 @@ mod tests {
         }
     }
 
+    /// A character split across tokens is held until its last byte arrives; the
+    /// stream keeps every id.
     #[test]
     fn test_deltas_never_split_a_character() {
         let mut stream = TextStream::new(Arc::new(Bytes));
@@ -108,6 +110,8 @@ mod tests {
         assert_eq!(stream.ids(), [0x61, 0xC3, 0xA9, 0x62]);
     }
 
+    /// An incomplete character left at `finish` comes out as the replacement
+    /// character.
     #[test]
     fn test_finish_gives_up_on_a_broken_tail() {
         let mut stream = TextStream::new(Arc::new(Bytes));

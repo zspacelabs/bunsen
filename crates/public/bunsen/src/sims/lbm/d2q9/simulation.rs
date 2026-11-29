@@ -395,6 +395,9 @@ mod tests {
         assert!(diff <= 1e-2 * scale, "{diff} against {scale}");
     }
 
+    /// `init` zeroes the border ring and fills each interior cell with `RHO`,
+    /// saving that total as the correct mass, so the correction term starts at
+    /// 1.
     #[test]
     #[serial]
     fn test_init_fills_the_interior_only() {
@@ -427,12 +430,10 @@ mod tests {
         assert_scalar_close(world.correction_term(), 1.0, 1e-6);
     }
 
-    #[test]
-    #[serial]
-    fn test_advance_step_conserves_mass_and_stays_finite() {
-        let (device, _memory) = guarded_performance_device();
-
-        let mut world = small_world(&device);
+    /// `small_world` with a rest-population bump and a wall, after 20
+    /// steps, and its mass before them.
+    fn stepped_world(device: &Device) -> (LBMD2Q9State, f64) {
+        let mut world = small_world(device);
 
         // A rest-population bump and a wall give the fluid something to do.
         world.dist = world.dist.slice_fill(s![5, 7, 1, 1], 5.0 * RHO);
@@ -445,9 +446,16 @@ mod tests {
         }
         assert_eq!(world.step_count(), 20);
 
-        // Every population is finite.
-        let all_finite: bool = world.dist.clone().is_finite().all().into_scalar();
-        assert!(all_finite, "the distribution went non-finite");
+        (world, initial_mass)
+    }
+
+    /// `advance_step` conserves mass to float precision, so the correction
+    /// term stays about 1.
+    #[test]
+    #[serial]
+    fn test_advance_step_conserves_mass() {
+        let (device, _memory) = guarded_performance_device();
+        let (world, initial_mass) = stepped_world(&device);
 
         // Mass is conserved to float precision, so the correction stays ~1.
         let mass = world.current_total_mass();
@@ -456,6 +464,26 @@ mod tests {
             "mass drifted: {mass} vs {initial_mass}"
         );
         assert_scalar_close(world.correction_term(), 1.0, 1e-4);
+    }
+
+    /// Every population stays finite through `advance_step`.
+    #[test]
+    #[serial]
+    fn test_advance_step_stays_finite() {
+        let (device, _memory) = guarded_performance_device();
+        let (world, _) = stepped_world(&device);
+
+        // Every population is finite.
+        let all_finite: bool = world.dist.clone().is_finite().all().into_scalar();
+        assert!(all_finite, "the distribution went non-finite");
+    }
+
+    /// `advance_step` moves the fluid: a bump at rest spreads into momentum.
+    #[test]
+    #[serial]
+    fn test_advance_step_spreads_a_bump() {
+        let (device, _memory) = guarded_performance_device();
+        let (world, _) = stepped_world(&device);
 
         // The bump has spread: momentum is nonzero somewhere.
         let max_momentum: f64 = macroscopic_momentum(world.dist.clone(), world.lbm_tables.e_vec())
@@ -465,6 +493,8 @@ mod tests {
         assert!(max_momentum > 0.0);
     }
 
+    /// `correction_term` panics on a degenerate total mass, as an extracted
+    /// distribution leaves.
     #[test]
     #[serial]
     #[should_panic(expected = "degenerate total mass")]

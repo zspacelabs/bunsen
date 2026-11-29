@@ -61,8 +61,11 @@ mod tests {
         kits::language::generation::nanochat::NanoChatGptMeta,
     };
 
+    /// Each prefab has upstream's geometry at its depth, the 2026 one its
+    /// window pattern; a name no prefab has is a `Lookup` refusal.
     #[test]
     fn test_prefabs() {
+        // Upstream's rule: `depth * 64` wide, `d_model / 128` heads.
         let config = NanoChatGptContractConfig::expect_prefab("nanochat-d20");
         assert_eq!(
             (config.d_model(), config.n_layers(), config.n_heads()),

@@ -119,6 +119,8 @@ mod tests {
     use super::*;
     use crate::errors::BunsenErrorKind;
 
+    /// BCP 47 tags parse, subdivision extensions included, print in canonical
+    /// case, and report their primary language.
     #[test]
     fn test_parse_bcp47() {
         let tag = BunsenLanguageTag::parse("zh-Hans-CN").unwrap();
@@ -135,6 +137,8 @@ mod tests {
         );
     }
 
+    /// POSIX locale names parse to the BCP 47 tag, any case, with the codeset
+    /// and modifier dropped and the text trimmed.
     #[test]
     fn test_parse_posix() {
         for text in ["en_US", "en_us", "en_US.UTF-8", " en_US@euro "] {
@@ -146,6 +150,8 @@ mod tests {
         }
     }
 
+    /// Text that is neither a BCP 47 tag nor a POSIX name, a model's own key
+    /// such as `sichuan_dialect` included, is `Illegal`.
     #[test]
     fn test_parse_rejects() {
         for text in ["", "e", "en us", "123", "english", "sichuan_dialect"] {
@@ -154,6 +160,8 @@ mod tests {
         }
     }
 
+    /// A tag serializes as its canonical BCP 47 string and reads back; a string
+    /// that is not a tag does not deserialize.
     #[test]
     fn test_serde_round_trip() {
         let tag: BunsenLanguageTag = "fr_FR".parse().unwrap();

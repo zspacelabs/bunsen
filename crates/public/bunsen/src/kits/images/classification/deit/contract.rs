@@ -108,6 +108,8 @@ mod tests {
         assert_eq!(model.num_classes(), 5);
     }
 
+    /// A distilled encoder needs a pool that reads the class and distillation
+    /// tokens: an `Avg` global pool is `Illegal`.
     #[test]
     fn test_a_distilled_avg_pool_is_illegal() {
         ErrorMatcher::illegal()

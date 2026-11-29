@@ -106,6 +106,8 @@ mod tests {
     use super::*;
     use crate::errors::testing::ErrorMatcher;
 
+    /// Every built-in Laya row's resources pick the hook; a checkpoint of
+    /// another format (`gguf`) is `Unsupported`.
     #[test]
     fn test_the_hook_follows_the_kind() {
         for name in [

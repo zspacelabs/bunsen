@@ -242,6 +242,8 @@ mod tests {
             .collect()
     }
 
+    /// Pushed frames read back in order through `window`, across pushes and
+    /// from any offset.
     #[test]
     fn test_push_and_window() {
         let mut ring = FrameRing::new(4);
@@ -253,6 +255,8 @@ mod tests {
         assert_eq!(indices(ring.window(2, 2)), vec![2.0, 3.0]);
     }
 
+    /// Under many pushes and front drops past the capacity, the ring compacts
+    /// and grows and always reads back the live frames in order.
     #[test]
     fn test_drop_front_then_push_compacts() {
         let mut ring = FrameRing::new(4);
@@ -277,6 +281,8 @@ mod tests {
         }
     }
 
+    /// `drop_back` removes the latest frames, and dropping more than the length
+    /// empties the ring.
     #[test]
     fn test_drop_back() {
         let mut ring = FrameRing::new(4);
@@ -288,6 +294,8 @@ mod tests {
         assert_eq!(ring.len(), 0);
     }
 
+    /// A `frame_window` inside one pushed tensor is a single piece holding the
+    /// requested frames.
     #[test]
     fn test_frame_window_one_piece() {
         let mut ring = FrameRing::new(4);
@@ -298,6 +306,8 @@ mod tests {
         assert_eq!(indices(window.into_tensor()), vec![1.0, 2.0]);
     }
 
+    /// `FrameWindow::into_tensor` joins its pieces in order along the frame
+    /// axis.
     #[test]
     fn test_frame_window_joins_pieces() {
         let window = FrameWindow::new(vec![frames(0, 2), frames(2, 1), frames(3, 2)]);
@@ -305,6 +315,7 @@ mod tests {
         assert_eq!(indices(window.into_tensor()), vec![0.0, 1.0, 2.0, 3.0, 4.0]);
     }
 
+    /// A `FrameWindow` refuses pieces whose non-frame dims do not match.
     #[test]
     #[should_panic(expected = "does not join")]
     fn test_frame_window_rejects_mismatched_pieces() {
@@ -312,6 +323,7 @@ mod tests {
         let _ = FrameWindow::new(vec![frames(0, 2), other]);
     }
 
+    /// A `window` that reaches past the last frame panics.
     #[test]
     #[should_panic(expected = "past the")]
     fn test_window_past_the_end_panics() {

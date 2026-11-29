@@ -372,14 +372,23 @@ mod tests {
         )
     }
 
-    /// The partition is timm's, and reversing it is the identity.
+    /// The partition is timm's.
     #[test]
-    fn test_partition_and_reverse() {
+    fn test_partition_matches_timm() {
         let device = cpu_device();
         let fixture = fixture(&device);
         let x: Tensor<4> = fixture.io("partition.x");
         let windows = window_partition(x.clone(), [4, 6]);
         assert_tensors_close(&windows, &fixture.io::<4>("partition.windows"), IDENTICAL);
+    }
+
+    /// Reversing the partition is the identity.
+    #[test]
+    fn test_reverse_undoes_partition() {
+        let device = cpu_device();
+        let fixture = fixture(&device);
+        let x: Tensor<4> = fixture.io("partition.x");
+        let windows = window_partition(x.clone(), [4, 6]);
         assert_tensors_close(&window_reverse(windows, [8, 12]), &x, IDENTICAL);
     }
 
@@ -419,6 +428,7 @@ mod tests {
         assert!(shifted_window_mask([8, 8], [4, 4], [0, 0], &device).is_none());
     }
 
+    /// `relative_position_index` is timm's, on square and non-square windows.
     #[test]
     fn test_relative_position_index() {
         let device = cpu_device();

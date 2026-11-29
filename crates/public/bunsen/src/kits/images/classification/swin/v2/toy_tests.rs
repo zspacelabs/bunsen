@@ -48,6 +48,7 @@ fn check_toy(
     );
 }
 
+/// The plain Swin V2 toy is timm's.
 #[test]
 #[serial]
 fn test_v2_toy_is_timms() {

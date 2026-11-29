@@ -466,6 +466,7 @@ mod tests {
         }
     }
 
+    /// Embedding a codebook outside the decoder's range panics.
     #[test]
     #[serial]
     #[should_panic(expected = "codebook 4 of a depth decoder over 1..=3")]

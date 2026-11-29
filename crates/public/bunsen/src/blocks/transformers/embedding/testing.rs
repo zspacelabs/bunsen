@@ -77,6 +77,8 @@ mod tests {
     use super::*;
     use crate::support::testing::guarded_performance_device;
 
+    /// `iota_embedding` is `n` rows of `d`, counting up: `weight[i, j] = i * d
+    /// + j`.
     #[test]
     #[serial]
     fn test_iota_embedding() {
@@ -101,6 +103,7 @@ mod tests {
         }
     }
 
+    /// `identity_embedding` is the `n`-by-`n` identity.
     #[test]
     #[serial]
     fn test_identity_embedding() {

@@ -201,10 +201,10 @@ mod tests {
         CatalogName,
     };
 
-    /// A templated resource is a slot per file, numbered by its index: pinned
-    /// from `$shards`, or, unpinned, each had from the resource's places.
-    #[test]
-    fn test_a_templated_resource_is_a_slot_per_file() {
+    /// A stack of two builds of templated resources of two files each:
+    /// `data/set`, pinned by `$shards` and had from the Hub, and
+    /// `data/loose`, unpinned and had from a base URL.
+    fn data_stack() -> BunsenCatalogStack {
         let mut stack = BunsenCatalogStack::new();
         stack
             .push_yaml(
@@ -261,6 +261,14 @@ data:
                 ),
             )
             .unwrap();
+        stack
+    }
+
+    /// A pinned templated resource is a slot per file, numbered by its index,
+    /// each pinned and sized from `$shards`.
+    #[test]
+    fn test_a_templated_resource_is_a_slot_per_file() {
+        let stack = data_stack();
         let n = |name: &str| CatalogName::parse(name).unwrap();
 
         let set = stack.resolve_build(&n("data/set")).unwrap().resource_set();
@@ -274,6 +282,14 @@ data:
             first.urls(),
             vec!["https://huggingface.co/datasets/o/set/resolve/abc/shard_000.parquet"]
         );
+    }
+
+    /// An unpinned templated resource's slots are unpinned, each had from the
+    /// resource's places.
+    #[test]
+    fn test_an_unpinned_templated_resource_is_had_from_its_places() {
+        let stack = data_stack();
+        let n = |name: &str| CatalogName::parse(name).unwrap();
 
         let loose = stack
             .resolve_build(&n("data/loose"))

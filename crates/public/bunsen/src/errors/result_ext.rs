@@ -189,12 +189,14 @@ mod tests {
         }
     }
 
+    /// `ok_or_panic` on an `Ok` returns the value.
     #[test]
     fn test_expect_unwrap() {
         let result = try_example(42, false);
         assert_eq!(result.ok_or_panic(), 42);
     }
 
+    /// `ok_or_panic` on an `Err` panics with the error's text.
     #[should_panic(expected = "throwing")]
     #[test]
     fn test_expect_unwrap_panic() {
@@ -202,6 +204,8 @@ mod tests {
         result.ok_or_panic();
     }
 
+    /// `ok_or_panic` on a `BunsenError` panics with its report, headed
+    /// `error[<kind>]`.
     #[should_panic(expected = "error[Illegal]: stride is zero")]
     #[test]
     fn test_ok_or_panic_prints_the_report() {
@@ -209,6 +213,7 @@ mod tests {
         result.ok_or_panic();
     }
 
+    /// Context and re-marking on an `Ok` pass the value through.
     #[test]
     fn test_context_on_ok_is_untouched() {
         let r: BunsenResult<i32> = Ok(3);

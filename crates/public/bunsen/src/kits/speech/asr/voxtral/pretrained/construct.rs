@@ -143,6 +143,8 @@ mod tests {
     use super::*;
     use crate::errors::testing::ErrorMatcher;
 
+    /// The construct hook accepts the published realtime row, whose resource
+    /// set holds safetensors weights and a `tekken.json`.
     #[test]
     fn test_the_hook_takes_safetensors_and_tekken() {
         VoxtralConstructConfig::for_resource_set(

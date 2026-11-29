@@ -93,6 +93,8 @@ mod tests {
     };
     use crate::support::testing::cpu_device;
 
+    /// A `ParamDesc` from a `Param` carries its id, kind, dtype, shape, rank
+    /// and size.
     #[test]
     #[serial]
     fn test_from_param() {

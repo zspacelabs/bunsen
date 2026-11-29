@@ -94,6 +94,8 @@ mod tests {
         kits::support::construct::LmPolicy,
     };
 
+    /// A small and a larger Qwen3 row's resources pick the hook; a checkpoint
+    /// of another format (`gguf`) is `Unsupported`.
     #[test]
     fn test_the_hook_follows_the_kind() {
         Qwen3ConstructConfig::for_resource_set(

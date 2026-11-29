@@ -101,6 +101,9 @@ mod tests {
         support::testing::assert_scalar_close,
     };
 
+    /// `VoxtralTranscript::parse` keeps the ids, drops the prompt and the
+    /// controls from the text, and splits it into words at each word marker,
+    /// each timed from its position less the prompt.
     #[test]
     #[serial]
     fn test_parse() {

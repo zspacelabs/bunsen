@@ -177,6 +177,8 @@ mod tests {
     use super::*;
     use crate::errors::testing::ErrorMatcher;
 
+    /// Without a lemma table a label set has no names, and a class's name is
+    /// its synset.
     #[test]
     fn test_names_fall_back_to_the_synset() {
         let labels = ImageLabelSet::try_parse("n1\nn2", None).unwrap();
@@ -194,6 +196,9 @@ mod tests {
         assert_eq!(labels.name(1), "one");
     }
 
+    /// A refusal names the flaw: an empty synset list, a blank synset line, a
+    /// lemma line without a tab, and a synset with no lemmas are each an
+    /// `InvalidResource`.
     #[test]
     fn test_try_parse_rejects_bad_files() {
         let invalid = || ErrorMatcher::invalid_resource();
@@ -211,6 +216,8 @@ mod tests {
             .assert_err(&ImageLabelSet::try_parse("n1\nn2", Some("n1\tone")));
     }
 
+    /// A bad label file's refusal is framed with the file's path; a missing
+    /// file is a `Lookup` refusal.
     #[test]
     fn test_try_from_files_frames_the_file() {
         let dir = tempfile::tempdir().unwrap();
@@ -241,6 +248,8 @@ mod tests {
         }
     }
 
+    /// A class count maps to timm's `ImageNet` subset of that count, and a
+    /// count no subset has to `None`.
     #[test]
     fn test_imagenet_subset_for() {
         assert_eq!(imagenet_subset_for(1000), Some("imagenet-1k"));

@@ -205,11 +205,10 @@ mod tests {
         Tensor::from_floats([[[-1.5, 0.25, 2.0], [0.5, -0.75, 3.0]]], device)
     }
 
-    /// The config and the module built from it answer the meta alike; a new
-    /// activation is the identity scale.
+    /// The config and the module built from it answer the meta alike.
     #[test]
     #[serial]
-    fn test_meta_and_init() {
+    fn test_meta() {
         let device = cpu_device();
         for config in [
             SnakeActivationConfig::new(3),
@@ -217,6 +216,20 @@ mod tests {
         ] {
             let snake = config.init(&device);
             assert_meta!([config, snake] agree => channels, separate_magnitude, log_scale, epsilon);
+        }
+    }
+
+    /// A new activation is the identity scale (`alpha` of one, or zero in log
+    /// scale), and plain snake has no separate `beta`.
+    #[test]
+    #[serial]
+    fn test_init_is_the_identity_scale() {
+        let device = cpu_device();
+        for config in [
+            SnakeActivationConfig::new(3),
+            SnakeActivationConfig::snake_beta_log_scale(3),
+        ] {
+            let snake = config.init(&device);
             let start = if config.log_scale { 0.0 } else { 1.0 };
             snake
                 .alpha

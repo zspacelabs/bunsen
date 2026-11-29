@@ -62,6 +62,9 @@ mod tests {
     use super::*;
     use crate::errors::testing::ErrorMatcher;
 
+    /// `voxtral_token_layout_config` reads the delay and the left padding from
+    /// a `tekken.json`, and refuses one missing a streaming special as
+    /// `InvalidResource`, naming it.
     #[test]
     fn test_voxtral_token_layout_config() {
         let json = r#"{

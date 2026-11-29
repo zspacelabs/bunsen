@@ -213,6 +213,9 @@ impl Qwen3AsrConstruct {
 mod tests {
     use super::*;
 
+    /// `monotonic_spans` aligns rows to columns in order, a row's stretch
+    /// taking in a pause before it, and `monotonic_peaks` puts each row at its
+    /// best column within its stretch, so peaks never go backwards.
     #[test]
     fn test_monotonic_spans_and_peaks() {
         // Three rows, each peaked on its own column, in order: the path

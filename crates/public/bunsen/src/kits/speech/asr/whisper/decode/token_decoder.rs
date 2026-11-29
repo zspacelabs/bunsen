@@ -505,6 +505,9 @@ mod tests {
         tiny_whisper(32, 12, None, device)
     }
 
+    /// `split_mel_windows` cuts the mels into whole windows, padding a ragged
+    /// tail, or a clip shorter than one window, up to a window rather than
+    /// dropping it.
     #[test]
     #[serial]
     fn test_mel_windows_splits_and_pads() {
@@ -555,6 +558,8 @@ mod tests {
         assert_eq!(got, vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 0.0, 0.0, 0.0]);
     }
 
+    /// `decode_window` stops at `max_tokens` when the stop token never comes,
+    /// and every id it emits is inside the vocabulary.
     #[test]
     #[serial]
     fn test_decode_window_respects_the_token_cap() {
@@ -611,6 +616,8 @@ mod tests {
         );
     }
 
+    /// `decode_chunked` decodes every window of the clip, the ragged tail
+    /// included.
     #[test]
     #[serial]
     fn test_decode_chunked_covers_every_window() {
@@ -875,11 +882,11 @@ mod tests {
         }
 
         /// Sampling with best-of: one answer per audio from three
-        /// trajectories, repeatable under the backend's seed; the no-speech
-        /// probe reads a probability when asked for, and nothing otherwise.
+        /// trajectories, repeatable under the backend's seed, each with the
+        /// no-speech probability the probe was asked for.
         #[test]
         #[serial]
-        fn test_sampling_best_of_and_the_probe() {
+        fn test_sampling_best_of() {
             let (device, _memory) = guarded_performance_device();
             let model = tiny_model(&device);
             let mels = windows(2, &device);
@@ -909,8 +916,18 @@ mod tests {
             }
 
             device.seed(3);
-            let again = model.decode_windows_full(mels.clone(), &config, &[]);
+            let again = model.decode_windows_full(mels, &config, &[]);
             assert_eq!(again, first, "repeatable under the seed");
+        }
+
+        /// A decode not asked to probe reads no no-speech probability, and
+        /// by default it is greedy, at temperature zero.
+        #[test]
+        #[serial]
+        fn test_unprobed_decode_reads_nothing() {
+            let (device, _memory) = guarded_performance_device();
+            let model = tiny_model(&device);
+            let mels = windows(2, &device);
 
             let plain = model.decode_windows_full(
                 mels,

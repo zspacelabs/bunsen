@@ -1925,24 +1925,37 @@ mod tests {
         assert_tensors_close(&weights[1], &expected0, tolerance);
     }
 
-    /// With no sides it is the plain pass; a mix is the stream mixed before
-    /// each layer, the backout after the last; a condition reaches every
-    /// layer that takes one.
+    /// The shared setup of the `forward_with` tests: a seeded three-layer
+    /// uniform stack, an input, the stack's rotary set, and the tolerance.
+    fn sides_setup(device: &Device) -> (DecoderStack, Tensor<3>, RotarySet, Tolerance<f32>) {
+        device.seed(9);
+        let stack: DecoderStack = uniform(3).init(device);
+        let x: Tensor<3> = seeded_tensor(4, [1, 5, 16], Distribution::Default, device);
+        let r_emb = stack.rotary(5, device);
+        (stack, x, r_emb, Tolerance::rel_abs(1e-4, 1e-5))
+    }
+
+    /// With no sides, `forward_with` is the plain pass.
     #[test]
     #[serial]
-    fn test_forward_with_sides() {
+    fn test_forward_with_no_sides_is_the_plain_pass() {
         let (device, _memory) = guarded_performance_device();
-        device.seed(9);
-        let stack: DecoderStack = uniform(3).init(&device);
-        let x: Tensor<3> = seeded_tensor(4, [1, 5, 16], Distribution::Default, &device);
-        let r_emb = stack.rotary(5, &device);
-        let tolerance = Tolerance::rel_abs(1e-4, 1e-5);
+        let (stack, x, r_emb, tolerance) = sides_setup(&device);
 
         assert_tensors_close(
             &stack.forward_with(x.clone(), &r_emb, None, DecoderStackSides::default()),
             &stack.forward_hidden(x.clone(), &r_emb, None),
             tolerance,
         );
+    }
+
+    /// A residual mix is the stream mixed with the input before each layer,
+    /// and the backout's layer output taken away after the last.
+    #[test]
+    #[serial]
+    fn test_forward_with_a_residual_mix() {
+        let (device, _memory) = guarded_performance_device();
+        let (stack, x, r_emb, tolerance) = sides_setup(&device);
 
         let resid = Tensor::<1>::from_floats([0.9, 1.1, 0.8], &device);
         let x0_lambdas = Tensor::<1>::from_floats([0.1, 0.0, 0.3], &device);
@@ -1973,6 +1986,14 @@ mod tests {
             .norm
             .forward(y - mid.unwrap() * backout.unsqueeze::<3>());
         assert_tensors_close(&mixed, &expected, tolerance);
+    }
+
+    /// A condition reaches every layer that takes one.
+    #[test]
+    #[serial]
+    fn test_forward_with_a_condition() {
+        let (device, _memory) = guarded_performance_device();
+        let (_, x, r_emb, tolerance) = sides_setup(&device);
 
         // A conditioned stack: every layer scales by the condition.
         let scaled = UniformStackConfig {

@@ -22,6 +22,8 @@ mod tests {
     use super::*;
     use crate::errors::testing::ErrorMatcher;
 
+    /// The refusal is `Unsupported`, worded with the kit, the slot and the
+    /// kind.
     #[test]
     fn test_unsupported_kind() {
         ErrorMatcher::unsupported()

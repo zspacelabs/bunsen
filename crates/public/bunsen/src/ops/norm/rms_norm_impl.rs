@@ -119,6 +119,8 @@ mod tests {
         seeded_tensor,
     };
 
+    /// The default `RmsNormOptions::norm` is `x / sqrt(mean(x^2) + eps)` over
+    /// the last axis.
     #[test]
     #[serial]
     fn test_rms_norm() {

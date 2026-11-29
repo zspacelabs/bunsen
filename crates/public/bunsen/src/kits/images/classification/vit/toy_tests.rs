@@ -71,6 +71,7 @@ fn check_toy(
     );
 }
 
+/// The class-token pool toy is timm's.
 #[test]
 #[serial]
 fn test_token_toy_is_timms() {
@@ -84,6 +85,7 @@ fn test_avg_toy_is_timms() {
     check_toy("toy_avg", toy_policy().with_global_pool(TokenPoolKind::Avg));
 }
 
+/// The mean-and-max pool toy is timm's.
 #[test]
 #[serial]
 fn test_avgmax_toy_is_timms() {
@@ -100,6 +102,7 @@ fn test_clip_toy_is_timms() {
     check_toy("toy_clip", toy_policy().with_clip());
 }
 
+/// CLIP's pre-norm with the `QuickGelu` activation is timm's.
 #[test]
 #[serial]
 fn test_quickgelu_toy_is_timms() {
@@ -137,6 +140,8 @@ fn test_gap_toy_is_timms() {
     );
 }
 
+/// The MIIL toy, its attention without query, key and value biases, is
+/// timm's.
 #[test]
 #[serial]
 fn test_miil_toy_is_timms() {

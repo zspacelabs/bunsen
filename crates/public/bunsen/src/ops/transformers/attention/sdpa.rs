@@ -496,128 +496,140 @@ mod tests {
         }
     }
 
-    #[test]
-    #[serial]
-    fn test_scaled_dot_product_attention_bias() {
-        let (device, _memory) = guarded_performance_device();
-        let dtype = DType::F32;
+    const L: usize = 3;
+    const S: usize = 5;
+    const NI: f32 = f32::NEG_INFINITY;
 
-        let l = 3;
-        let s = 5;
-
-        let ni = f32::NEG_INFINITY;
-
-        sdpa_bias(l, s, false, None, None, dtype, &device)
-            .to_data()
-            .assert_eq(
-                &Tensor::<2>::from_data(
-                    [
-                        [0., 0., 0., 0., 0.],
-                        [0., 0., 0., 0., 0.],
-                        [0., 0., 0., 0., 0.],
-                    ],
-                    &device,
-                )
-                .to_data(),
-                false,
-            );
-
-        // +causal, -bias, -mask
-        sdpa_bias(l, s, true, None, None, dtype, &device)
-            .to_data()
-            .assert_eq(
-                &Tensor::<2>::from_data(
-                    [
-                        [0., ni, ni, ni, ni],
-                        [0., 0., ni, ni, ni],
-                        [0., 0., 0., ni, ni],
-                    ],
-                    &device,
-                )
-                .to_data(),
-                false,
-            );
-
-        let bias = Tensor::<2>::from_data(
+    /// An `[L, S]` bias counting up from 1, row-major.
+    fn counting_bias(device: &Device) -> Tensor<2> {
+        Tensor::<2>::from_data(
             [
                 [1., 2., 3., 4., 5.],
                 [6., 7., 8., 9., 10.],
                 [11., 12., 13., 14., 15.],
             ],
-            &device,
-        );
+            device,
+        )
+    }
 
-        // -causal, +bias, -mask
-        sdpa_bias(l, s, false, Some(bias.clone()), None, dtype, &device)
-            .to_data()
-            .assert_eq(
-                &Tensor::<2>::from_data(
-                    [
-                        [1., 2., 3., 4., 5.],
-                        [6., 7., 8., 9., 10.],
-                        [11., 12., 13., 14., 15.],
-                    ],
-                    &device,
-                )
-                .to_data(),
-                false,
-            );
-
-        let mask = Tensor::<2, Bool>::from_data(
+    /// An `[L, S]` mask hiding the first row's last key and the last row's
+    /// first key.
+    fn corner_mask(device: &Device) -> Tensor<2, Bool> {
+        Tensor::<2, Bool>::from_data(
             [
                 [true, true, true, true, false],
                 [true, true, true, true, true],
                 [false, true, true, true, true],
             ],
-            &device,
-        );
-
-        // -causal, +bias, +mask
-        sdpa_bias(
-            l,
-            s,
-            false,
-            Some(bias.clone()),
-            Some(mask.clone()),
-            dtype,
-            &device,
+            device,
         )
-        .to_data()
-        .assert_eq(
-            &Tensor::<2>::from_data(
-                [
-                    [1., 2., 3., 4., ni],
-                    [6., 7., 8., 9., 10.],
-                    [ni, 12., 13., 14., 15.],
-                ],
-                &device,
-            )
-            .to_data(),
-            false,
-        );
+    }
 
-        // +causal, +mask, +bias
-        sdpa_bias(
-            l,
-            s,
-            true,
-            Some(bias.clone()),
-            Some(mask.clone()),
-            dtype,
-            &device,
-        )
-        .to_data()
-        .assert_eq(
-            &Tensor::<2>::from_data(
-                [
-                    [1., ni, ni, ni, ni],
-                    [6., 7., ni, ni, ni],
-                    [ni, 12., 13., ni, ni],
-                ],
+    fn assert_bias(
+        actual: Tensor<2>,
+        expected: [[f32; S]; L],
+    ) {
+        let device = actual.device();
+        actual
+            .to_data()
+            .assert_eq(&Tensor::<2>::from_data(expected, &device).to_data(), false);
+    }
+
+    /// With no causality, bias or mask, `sdpa_bias` is all zeros.
+    #[test]
+    #[serial]
+    fn test_sdpa_bias_without_inputs_is_zero() {
+        let (device, _memory) = guarded_performance_device();
+        assert_bias(
+            sdpa_bias(L, S, false, None, None, DType::F32, &device),
+            [[0.; S]; L],
+        );
+    }
+
+    /// Causal `sdpa_bias` is `-inf` above the diagonal, the queries aligned
+    /// to the first keys.
+    #[test]
+    #[serial]
+    fn test_sdpa_bias_causal() {
+        let (device, _memory) = guarded_performance_device();
+        assert_bias(
+            sdpa_bias(L, S, true, None, None, DType::F32, &device),
+            [
+                [0., NI, NI, NI, NI],
+                [0., 0., NI, NI, NI],
+                [0., 0., 0., NI, NI],
+            ],
+        );
+    }
+
+    /// A bias alone passes through `sdpa_bias` unchanged.
+    #[test]
+    #[serial]
+    fn test_sdpa_bias_passes_the_bias_through() {
+        let (device, _memory) = guarded_performance_device();
+        assert_bias(
+            sdpa_bias(
+                L,
+                S,
+                false,
+                Some(counting_bias(&device)),
+                None,
+                DType::F32,
                 &device,
-            )
-            .to_data(),
-            false,
+            ),
+            [
+                [1., 2., 3., 4., 5.],
+                [6., 7., 8., 9., 10.],
+                [11., 12., 13., 14., 15.],
+            ],
+        );
+    }
+
+    /// A mask sets the bias to `-inf` where it is false, and leaves it
+    /// elsewhere.
+    #[test]
+    #[serial]
+    fn test_sdpa_bias_masks_the_bias() {
+        let (device, _memory) = guarded_performance_device();
+        assert_bias(
+            sdpa_bias(
+                L,
+                S,
+                false,
+                Some(counting_bias(&device)),
+                Some(corner_mask(&device)),
+                DType::F32,
+                &device,
+            ),
+            [
+                [1., 2., 3., 4., NI],
+                [6., 7., 8., 9., 10.],
+                [NI, 12., 13., 14., 15.],
+            ],
+        );
+    }
+
+    /// Causality and a mask hide the union of what each hides; the bias
+    /// shows through the rest.
+    #[test]
+    #[serial]
+    fn test_sdpa_bias_causal_with_mask_hides_the_union() {
+        let (device, _memory) = guarded_performance_device();
+        assert_bias(
+            sdpa_bias(
+                L,
+                S,
+                true,
+                Some(counting_bias(&device)),
+                Some(corner_mask(&device)),
+                DType::F32,
+                &device,
+            ),
+            [
+                [1., NI, NI, NI, NI],
+                [6., 7., NI, NI, NI],
+                [NI, 12., 13., NI, NI],
+            ],
         );
     }
 

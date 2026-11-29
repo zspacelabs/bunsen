@@ -148,6 +148,8 @@ pub fn check_slices_bounds(
 mod tests {
     use super::*;
 
+    /// An index in `[-size, size)` wraps to `[0, size)`; anything outside is
+    /// `None`.
     #[test]
     fn test_maybe_wrap_index() {
         assert_eq!(maybe_wrap_index(0, 10), Some(0));
@@ -159,6 +161,9 @@ mod tests {
         assert_eq!(maybe_wrap_index(-11, 10), None);
     }
 
+    /// Up to the shape's rank of in-bounds slices pass, forward or reversed;
+    /// more slices than the rank are an `InvalidRank`, and a slice starting at
+    /// an axis' size is `OutOfBounds`, each naming the slices and the shape.
     #[test]
     fn test_check_slices_bounds() {
         let shape = Shape::new([4, 5, 6]);

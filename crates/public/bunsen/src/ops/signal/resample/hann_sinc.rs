@@ -222,12 +222,19 @@ mod tests {
         }
     }
 
-    /// Equal rates pass the signal through; the length rounds up.
+    /// Equal rates pass the signal through.
     #[test]
-    fn test_identity_and_length() {
+    fn test_identity() {
         let resampler = HannSincResampler::new();
         let x: Vec<f32> = (0..100).map(|i| (i as f32 * 0.1).sin()).collect();
         assert_eq!(resampler.resample(&x, 16000, 16000), x);
+    }
+
+    /// The output length rounds up, downsampling or upsampling.
+    #[test]
+    fn test_length_rounds_up() {
+        let resampler = HannSincResampler::new();
+        let x: Vec<f32> = (0..100).map(|i| (i as f32 * 0.1).sin()).collect();
         assert_eq!(resampler.resample(&x[..7], 3, 2).len(), 5);
         assert_eq!(resampler.resample(&x[..7], 2, 3).len(), 11);
     }

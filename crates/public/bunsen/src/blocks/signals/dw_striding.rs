@@ -411,6 +411,9 @@ mod tests {
         cpu_device,
     };
 
+    /// Three stride-2 stages subsample by 8 in time and frequency; the config
+    /// and the module agree on the meta, and the forward's frames and lengths
+    /// are `output_len`'s.
     #[test]
     #[serial]
     fn test_meta() {

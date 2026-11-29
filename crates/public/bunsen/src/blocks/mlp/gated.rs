@@ -199,6 +199,8 @@ mod tests {
         assert_tensors_close,
     };
 
+    /// The config and the module agree on `d_model` and `d_ff`, `bias` puts a
+    /// bias on the projections, and the forward keeps the input's shape.
     #[test]
     #[serial]
     fn test_gated_mlp() {
@@ -273,11 +275,10 @@ mod tests {
         assert!(mlp.down_proj.bias.is_none());
     }
 
-    /// The forward runs over the last axis of any rank, and the dtypes are its
-    /// projections'.
+    /// The forward runs over the last axis of any rank.
     #[test]
     #[serial]
-    fn test_rank_and_dtypes() {
+    fn test_any_rank() {
         use crate::support::testing::cpu_device;
         let mlp: BunsenGatedMlp = BunsenGatedMlpConfig::new(4, 6).init(&cpu_device());
         assert_eq!(
@@ -290,6 +291,15 @@ mod tests {
                 .dims(),
             [2, 3, 5, 4]
         );
+    }
+
+    /// The dtypes are its projections': an f32 block prefers f32 and returns
+    /// f32 for a bf16 input.
+    #[test]
+    #[serial]
+    fn test_dtypes() {
+        use crate::support::testing::cpu_device;
+        let mlp: BunsenGatedMlp = BunsenGatedMlpConfig::new(4, 6).init(&cpu_device());
         assert_eq!(mlp.preferred_dtype(), FloatDType::F32);
         assert_eq!(mlp.result_dtype(FloatDType::BF16), FloatDType::F32);
     }

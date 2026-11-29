@@ -328,6 +328,7 @@ mod tests {
         testing::ErrorMatcher,
     };
 
+    /// The default `TolerancePolicy` is `Balanced`.
     #[test]
     fn test_default_is_balanced() {
         assert_eq!(TolerancePolicy::default(), TolerancePolicy::Balanced);
@@ -347,6 +348,9 @@ mod tests {
         assert!(!single.approx_eq(1.0f32, 1.001f32));
     }
 
+    /// Each `TolerancePolicy` resolves to a burn tolerance that accepts and
+    /// rejects at its stated bounds: `Permissive` looser than `Strict`, and the
+    /// relative, absolute and mixed forms at their values.
     #[test]
     fn test_policies_resolve_to_burn_behaviour() {
         assert!(
@@ -376,6 +380,9 @@ mod tests {
         assert!(!absolute.to_tolerance::<f32>().approx_eq(100.0, 100.6));
     }
 
+    /// `validate` accepts the named policies and in-range bounds, and refuses a
+    /// relative bound outside `[0, 1]` or a negative absolute one as `Illegal`,
+    /// naming the field.
     #[test]
     fn test_validate() -> BunsenResult<()> {
         TolerancePolicy::Strict.validate()?;
@@ -406,6 +413,8 @@ mod tests {
         Ok(())
     }
 
+    /// `ToleranceDesc::of` records the float type it was made for, and the
+    /// policy.
     #[test]
     fn test_desc_records_the_float_type() -> BunsenResult<()> {
         let policy = TolerancePolicy::Balanced;
@@ -444,6 +453,7 @@ mod tests {
         Ok(())
     }
 
+    /// `ToleranceDesc::try_from_dtype` refuses a non-float dtype.
     #[test]
     fn test_new_rejects_non_float_dtype() {
         ErrorMatcher::illegal()
@@ -454,6 +464,7 @@ mod tests {
             ));
     }
 
+    /// `ToleranceDesc::new` refuses an invalid policy.
     #[test]
     fn test_new_rejects_invalid_policy() {
         ErrorMatcher::illegal()
@@ -464,10 +475,19 @@ mod tests {
             ));
     }
 
+    /// A desc from `Flex32` records `Flex32`, not the `f32` it compares at.
     #[test]
-    fn test_flex32_is_preserved_and_compares_as_f32() -> BunsenResult<()> {
+    fn test_flex32_is_preserved() -> BunsenResult<()> {
         let desc = ToleranceDesc::try_from_dtype(DType::Flex32, TolerancePolicy::Balanced)?;
         assert_eq!(desc.float_dtype(), FloatDType::Flex32);
+        Ok(())
+    }
+
+    /// A `Flex32` desc compares f32 data, accepting a difference within the
+    /// balanced tolerance.
+    #[test]
+    fn test_flex32_compares_as_f32() -> BunsenResult<()> {
+        let desc = ToleranceDesc::try_from_dtype(DType::Flex32, TolerancePolicy::Balanced)?;
         desc.try_assert_tensor_data_approx_eq(
             &TensorData::from([1.0f32]),
             &TensorData::from([1.001f32]),
@@ -475,8 +495,8 @@ mod tests {
         )
     }
 
-    /// The desc dispatches at its own recorded dtype: the same policy accepts a
-    /// difference at `f16` that it rejects at `f32`.
+    /// The desc dispatches at its own recorded dtype: at `f16`, `Strict`
+    /// accepts a difference that it rejects at `f32` (the `_f32` twin).
     #[test]
     fn test_assert_dispatches_at_recorded_dtype() -> BunsenResult<()> {
         let a = TensorData::from([1.0f32]);
@@ -486,6 +506,8 @@ mod tests {
             .try_assert_tensor_data_approx_eq(&a, &b, true)
     }
 
+    /// At `f32`, `Strict` refuses a `1e-3` difference as a `Policy` error with
+    /// a `ValueMismatch` cause.
     #[test]
     fn test_assert_dispatches_at_recorded_dtype_f32() -> BunsenResult<()> {
         let a = TensorData::from([1.0f32]);
@@ -502,6 +524,7 @@ mod tests {
         Ok(())
     }
 
+    /// Every `TolerancePolicy` round-trips through JSON, tagged by `kind`.
     #[test]
     fn test_policy_serde_round_trip() -> BunsenResult<()> {
         for policy in [
@@ -528,6 +551,7 @@ mod tests {
         Ok(())
     }
 
+    /// A `ToleranceDesc` round-trips through JSON, its dtype included.
     #[test]
     fn test_desc_serde_round_trip() -> BunsenResult<()> {
         let desc = ToleranceDesc::of::<f16>(TolerancePolicy::RelAbs {

@@ -110,6 +110,8 @@ mod tests {
     fn frames(values: [f64; 8]) -> Tensor<3> {
         Tensor::from_data(TensorData::new(values.to_vec(), [2, 2, 2]), &cpu_device())
     }
+    /// Under `LevelPolicy::PerWindow` observed frames leave no trace: the
+    /// reference is the window's own per-row max.
     #[test]
     fn test_per_window_ignores_what_it_observes() {
         let mut tracker = LevelTracker::<MaxLevel>::new(LevelPolicy::PerWindow);
@@ -124,6 +126,9 @@ mod tests {
         );
     }
 
+    /// Under `LevelPolicy::Running` the reference is the max over every
+    /// observed frame and the window; with nothing seen it is the window's own,
+    /// and an empty arrival is not a sighting.
     #[test]
     fn test_running_covers_everything_seen() {
         let mut tracker = LevelTracker::<MaxLevel>::new(LevelPolicy::Running);

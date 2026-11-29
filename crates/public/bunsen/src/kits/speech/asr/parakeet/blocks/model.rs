@@ -280,6 +280,8 @@ mod tests {
         .with_durations(vec![0, 1, 2, 3, 4])
     }
 
+    /// `ParakeetTdtConfig` and `ParakeetTdt` agree on their meta, and the blank
+    /// id is the last vocabulary id.
     #[test]
     #[serial]
     fn test_meta() {
@@ -295,6 +297,8 @@ mod tests {
         assert_eq!(model.blank_id(), 10);
     }
 
+    /// `ParakeetTdtConfig::tdt_0_6b_v3` has the published geometry: `d_model`
+    /// 1024, blank id 8192, subsampling by 8.
     #[test]
     fn test_v3_geometry() {
         let config = ParakeetTdtConfig::tdt_0_6b_v3();

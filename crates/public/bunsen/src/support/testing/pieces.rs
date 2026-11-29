@@ -79,6 +79,7 @@ mod tests {
         assert_eq!(piece_ranges(4, &[9]).collect::<Vec<_>>(), [0..4]);
     }
 
+    /// A piece size of 0 panics, naming the sizes and the length.
     #[test]
     #[should_panic(expected = "pieces of [0] cannot cut 4")]
     fn test_piece_ranges_refuses_zero() {

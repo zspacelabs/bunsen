@@ -1288,6 +1288,9 @@ mod tests {
         assert!(!partial_path(&dest).exists());
     }
 
+    /// A pinned resource lives at `<name>/<sha256>/<file>` under the resources
+    /// dir, each `/` of the name a directory, where a bundled-asset build
+    /// script lays it out; an unpinned one has no path until it is fetched.
     #[test]
     fn test_resource_paths_by_pin() {
         let dir = tempfile::tempdir().unwrap();
@@ -1423,14 +1426,10 @@ mod tests {
         }
     }
 
-    /// A file in a local dir is used where it is, and the cache stays
-    /// empty. It is not hashed unless the options ask, and then a wrong
-    /// file is an error rather than passed over. An override by name wins
-    /// over the directory the source carries.
-    #[test]
-    fn test_local_dir_is_used_in_place_and_trusted_unless_asked() {
-        let dir = tempfile::tempdir().unwrap();
-        let upstream = dir.path().join("upstream");
+    /// An `upstream` local dir under `dir` holding a wrong `abc.bin`, and a
+    /// resource pinned to `abc` from that dir, then a URL.
+    fn upstream_abc(dir: &Path) -> (PathBuf, Resource) {
+        let upstream = dir.join("upstream");
         fs::create_dir_all(&upstream).unwrap();
         let r = res(
             "abc",
@@ -1438,6 +1437,15 @@ mod tests {
             vec![local_dir(&upstream), url("https://a.example/abc.bin")],
         );
         fs::write(upstream.join("abc.bin"), b"a partial download").unwrap();
+        (upstream, r)
+    }
+
+    /// A file in a local dir is used where it is, and the cache stays
+    /// empty; it is not hashed unless the options ask.
+    #[test]
+    fn test_local_dir_is_used_in_place_unhashed() {
+        let dir = tempfile::tempdir().unwrap();
+        let (upstream, r) = upstream_abc(dir.path());
 
         let trusting = cache_in(dir.path(), true);
         assert_eq!(trusting.status(&r), CacheStatus::LocalDir);
@@ -1445,6 +1453,14 @@ mod tests {
         assert_eq!(resolved.provenance, Provenance::LocalDir);
         assert_eq!(resolved.path, upstream.join("abc.bin"));
         assert!(!dir.path().join("cache").join("resources").exists());
+    }
+
+    /// When the options ask for local dirs to be hashed, a wrong file is an
+    /// error rather than passed over, and the right one is used in place.
+    #[test]
+    fn test_local_dir_is_hashed_when_asked() {
+        let dir = tempfile::tempdir().unwrap();
+        let (upstream, r) = upstream_abc(dir.path());
 
         let verifying = ResourceCache::new(
             ResourceCacheOptions::default()
@@ -1465,6 +1481,14 @@ mod tests {
             Provenance::LocalDir
         );
         assert!(!dir.path().join("cache").join("resources").exists());
+    }
+
+    /// An override by name wins over the directory the source carries, and
+    /// touches only the sources of that name.
+    #[test]
+    fn test_a_local_dir_override_wins() {
+        let dir = tempfile::tempdir().unwrap();
+        let (_upstream, r) = upstream_abc(dir.path());
 
         let elsewhere = dir.path().join("elsewhere");
         fs::create_dir_all(&elsewhere).unwrap();
@@ -1790,6 +1814,7 @@ mod tests {
         assert_eq!(loaded.get("cached").unwrap().provenance, Provenance::Cached);
     }
 
+    /// `Provenance` and `CacheStatus` print in lower case words.
     #[test]
     fn test_display() {
         assert_eq!(Provenance::Cached.to_string(), "cached");

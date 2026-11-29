@@ -30,6 +30,8 @@ mod tests {
         kits::speech::asr::qwen3_asr::blocks::Qwen3AsrMeta,
     };
 
+    /// The `qwen3-asr-0.6b` prefab has the published widths, and an unknown
+    /// prefab name is a `Lookup` error.
     #[test]
     fn test_prefabs() {
         let config = Qwen3AsrConfig::expect_prefab("qwen3-asr-0.6b");

@@ -489,10 +489,12 @@ mod tests {
         },
     };
 
+    /// A verifier panics on a value that differs from the recorded one, naming
+    /// the event and its label.
     #[test]
     #[serial]
     #[should_panic = "audit mismatch at event 0 (\"iota\")"]
-    fn test_missmatch() {
+    fn test_mismatch() {
         let mut recorder = AuditProbeVecRecorder::default();
         let probe = &mut AuditProbe::new(vec![&mut recorder]);
         {
@@ -512,6 +514,8 @@ mod tests {
         }
     }
 
+    /// Events whose params differ are a `Policy` mismatch whose details show
+    /// both sides; the frame names the event index when there is one.
     #[test]
     fn test_params_mismatch_names_both_sides() {
         let data = TensorData::from([1.0f32, 2.0]);
@@ -538,6 +542,8 @@ mod tests {
             .assert_err(&try_match_events(&actual, &expected));
     }
 
+    /// A stream recorded on the performance device verifies on the CPU, across
+    /// exact, cast, and approximate assertions.
     #[test]
     #[serial]
     fn test_stream() -> BunsenResult<()> {

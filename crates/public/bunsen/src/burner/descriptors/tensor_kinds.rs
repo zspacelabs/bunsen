@@ -109,6 +109,8 @@ mod tests {
         support::testing::cpu_device,
     };
 
+    /// `TensorKindDesc::for_kind` and `TensorKindDesc::kind` name the same kind
+    /// for bool, float and int tensors.
     #[test]
     fn test_tensor_kinds() {
         let device = cpu_device();
@@ -131,6 +133,8 @@ mod tests {
         );
     }
 
+    /// A `TensorKindDesc` from a dtype is its kind, unsigned integers counting
+    /// as `Int`.
     #[test]
     fn test_from_dtype() {
         assert_eq!(

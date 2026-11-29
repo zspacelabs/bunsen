@@ -64,18 +64,21 @@ mod tests {
         Leftover::Exactly(&["a", "b"]).assert("toy", &names(&["a", "b"]));
     }
 
+    /// `None` refuses any leftover, naming the leftovers.
     #[test]
     #[should_panic(expected = "toy: the load left [\"fc.weight\"] unused, not None")]
     fn test_leftover_none_refuses() {
         Leftover::None.assert("toy", &names(&["fc.weight"]));
     }
 
+    /// `Suffix` refuses a leftover without the suffix.
     #[test]
     #[should_panic(expected = "unused, not Suffix")]
     fn test_leftover_suffix_refuses() {
         Leftover::Suffix(".num_batches_tracked").assert("toy", &names(&["fc.weight"]));
     }
 
+    /// `Exactly` refuses the right names in another order.
     #[test]
     #[should_panic(expected = "unused, not Exactly")]
     fn test_leftover_exactly_is_ordered() {

@@ -119,6 +119,9 @@ impl TextNormalizer for TranscriptTextNormalizer {
 mod tests {
     use super::*;
 
+    /// Each run of line breaks and the whitespace around it becomes one space,
+    /// other runs of spaces stay, and text with no line break is borrowed
+    /// unchanged.
     #[test]
     fn test_collapse_line_breaks() {
         assert_eq!(collapse_line_breaks("a  b\n\nc \t d\n"), "a  b c d ");
@@ -134,6 +137,9 @@ mod tests {
         );
     }
 
+    /// The transcript normalizer lowercases (Unicode too), drops punctuation
+    /// but keeps apostrophes, and collapses whitespace; punctuation-only text
+    /// normalizes to empty.
     #[test]
     fn test_transcript() {
         let normalize = |text| {

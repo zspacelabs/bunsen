@@ -135,6 +135,8 @@ impl WhisperGeometry {
 mod tests {
     use super::*;
 
+    /// Every prefab's geometry survives `to_api_config` and back, divides into
+    /// whole heads, and has the 3000 audio and 448 text contexts.
     #[test]
     fn test_geometry_round_trips_through_api_config() {
         for (name, prefab) in WhisperApiConfig::PREFABS {
@@ -147,15 +149,20 @@ mod tests {
         }
     }
 
+    /// The prefab names are unique, one per row of the eleven-row table.
     #[test]
     fn test_prefab_names_are_unique() {
         let mut names = WhisperApiConfig::prefab_names();
         names.sort_unstable();
         names.dedup();
         assert_eq!(names.len(), WhisperApiConfig::PREFABS.len());
+        // Four sizes, each multilingual and `.en`, then `large`, `large-v3`
+        // and `large-v3-turbo`.
         assert_eq!(WhisperApiConfig::PREFABS.len(), 11);
     }
 
+    /// `WhisperGeometry::prefab` names the prefab a known geometry belongs to,
+    /// and nothing for an unknown one.
     #[test]
     fn test_a_geometry_names_its_prefab() {
         assert_eq!(
@@ -172,8 +179,12 @@ mod tests {
         );
     }
 
+    /// A prefab's vocabulary size follows its variant: 51864 for `.en`, 51866
+    /// for `large-v3`, 51865 otherwise.
     #[test]
     fn test_vocab_sizes_follow_the_language_variant() {
+        // The checkpoints' `dims.n_vocab`: `.en` has no language block, and
+        // `large-v3` adds `yue` to it.
         for (name, prefab) in WhisperApiConfig::PREFABS {
             let vocab = prefab().vocab_size;
             if name.ends_with(".en") {

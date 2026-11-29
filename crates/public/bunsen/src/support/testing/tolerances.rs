@@ -198,6 +198,8 @@ mod tests {
         performance_device,
     };
 
+    /// The CPU device is `Cpu`; a backend name is `Cuda` or `Wgpu` by the
+    /// backend inside it, and `Other` otherwise.
     #[test]
     fn test_backend_of_a_name() {
         assert_eq!(TestBackend::of(&cpu_device()), TestBackend::Cpu);

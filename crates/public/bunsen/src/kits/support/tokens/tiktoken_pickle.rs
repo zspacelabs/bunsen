@@ -236,9 +236,13 @@ mod tests {
         },
     };
 
+    /// A pickled `tiktoken` encoding encodes as `tiktoken` does (a whole piece
+    /// unmerged, special spellings as text in `encode_plain`) and decodes back,
+    /// bytes that are not UTF-8 as replacement characters.
     #[test]
     fn test_encode_and_decode() {
         let tok = BunsenTokenizer::from_tiktoken_pickle(&toy_tiktoken_pickle()).unwrap();
+        // `toy_tiktoken_pickle`: 256 bytes, 4 merged pieces, 5 specials.
         assert_eq!(tok.len(), 256 + 4 + 5);
         assert_eq!(tok.token_id("<|bos|>"), Some(260));
         assert_eq!(
@@ -263,6 +267,8 @@ mod tests {
         assert_eq!(tok.detokenize(&ids).unwrap(), "é");
     }
 
+    /// A pickle that is not an `Encoding`'s state dict, and bytes that are not
+    /// a pickle, are `InvalidResource`, each saying which.
     #[test]
     fn test_refuses_what_is_not_an_encoding() {
         let not_a_dict =

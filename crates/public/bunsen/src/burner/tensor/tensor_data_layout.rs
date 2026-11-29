@@ -279,6 +279,7 @@ mod tests {
         }
     }
 
+    /// `reshape_data` is the device's reshape: the bytes stay in order.
     #[test]
     fn test_reshape_keeps_the_bytes() {
         let device = cpu_device();
@@ -287,24 +288,37 @@ mod tests {
         got.assert_eq(&x.reshape([2, 3]).to_data(), true);
     }
 
-    /// A split is the device's row slices, and concatenating the parts
-    /// gives the input back.
+    /// A split is the device's row slices, an empty part included.
     #[test]
-    fn test_split_rows_and_back() {
+    fn test_split_rows_matches_the_device() {
         let device = cpu_device();
         let x = Tensor::<1, Int>::arange(0..24, &device).reshape([6, 2, 2]);
         let parts = split_rows_data(x.to_data(), &[1, 3, 2]);
         for (part, range) in parts.iter().zip([0..1, 1..4, 4..6]) {
             part.assert_eq(&x.clone().slice(range).to_data(), true);
         }
-        concat_rows_data(parts).assert_eq(&x.to_data(), true);
 
         let f = Tensor::<1>::from_floats([1.0, 2.0, 3.0], &device);
         let parts = split_rows_data(f.to_data(), &[2, 1, 0]);
         assert_eq!(parts[2].shape().as_slice(), [0]);
+    }
+
+    /// Concatenating a split's parts gives the input back, an empty part
+    /// included.
+    #[test]
+    fn test_concat_rows_undoes_a_split() {
+        let device = cpu_device();
+        let x = Tensor::<1, Int>::arange(0..24, &device).reshape([6, 2, 2]);
+        let parts = split_rows_data(x.to_data(), &[1, 3, 2]);
+        concat_rows_data(parts).assert_eq(&x.to_data(), true);
+
+        let f = Tensor::<1>::from_floats([1.0, 2.0, 3.0], &device);
+        let parts = split_rows_data(f.to_data(), &[2, 1, 0]);
         concat_rows_data(parts).assert_eq(&f.to_data(), true);
     }
 
+    /// `split_rows_data` panics when the part sizes do not sum to the row
+    /// count.
     #[test]
     #[should_panic(expected = "does not split 3 rows")]
     fn test_split_rows_must_cover() {

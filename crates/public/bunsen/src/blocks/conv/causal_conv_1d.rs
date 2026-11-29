@@ -991,6 +991,8 @@ mod tests {
         }
     }
 
+    /// A stream context built by a conv of another kernel geometry is refused:
+    /// `forward_stream` panics rather than read a mis-sized history.
     #[test]
     #[serial]
     #[should_panic(expected = "a causal conv stream of another geometry")]

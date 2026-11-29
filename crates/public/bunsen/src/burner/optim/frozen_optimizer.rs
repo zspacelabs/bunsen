@@ -59,6 +59,8 @@ mod tests {
     use super::*;
     use crate::support::testing::cpu_device;
 
+    /// A `FrozenOptimizer` step returns the tensor unchanged and keeps no
+    /// state.
     #[test]
     fn test_frozen_optimizer_leaves_the_tensor_unchanged() {
         let device = cpu_device();
@@ -71,6 +73,8 @@ mod tests {
         assert!(state.is_none());
     }
 
+    /// A `FrozenOptimizer` converts into a `ModuleOptimizer`, without gradient
+    /// clipping.
     #[test]
     fn test_frozen_optimizer_mounts_as_a_module_optimizer() {
         let optim: ModuleOptimizer = FrozenOptimizer.into();

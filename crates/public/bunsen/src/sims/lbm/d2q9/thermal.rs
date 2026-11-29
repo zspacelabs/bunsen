@@ -100,6 +100,8 @@ mod tests {
         },
     };
 
+    /// `thermal_equilibrium` keeps the density and is the D2Q9 equilibrium
+    /// `w rho (1 + 3 e.u + 4.5 (e.u)^2 - 1.5 u^2)`.
     #[test]
     #[serial]
     fn test_equilibrium() {
@@ -130,6 +132,7 @@ mod tests {
             .assert_approx_eq::<f32>(&expected_eq.to_data(), Tolerance::default());
     }
 
+    /// `thermal_equilibrium` of a distribution's moments conserves its density.
     #[test]
     #[serial]
     fn test_equilibrium_invariants() {
@@ -156,6 +159,8 @@ mod tests {
             .assert_approx_eq::<f32>(&rho.to_data(), Tolerance::default());
     }
 
+    /// `ldv_projection` gives each direction's per-axis products with the
+    /// velocity, and `lattice_dot_velocity` is their sum.
     #[test]
     #[serial]
     fn test_lattice_dot_velocity() {

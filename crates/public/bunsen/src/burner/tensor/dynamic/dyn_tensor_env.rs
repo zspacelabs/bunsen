@@ -171,8 +171,10 @@ mod tests {
     use super::*;
     use crate::support::testing::cpu_device;
 
+    /// Clones of a `DynTensorEnv` are handles to one environment: a binding
+    /// through either, of any kind, is seen by both, with the same keys.
     #[test]
-    fn test_dyn_tensor_env() {
+    fn test_clones_share_the_env() {
         let device = cpu_device();
 
         // Two handles to the same environment.
@@ -228,6 +230,30 @@ mod tests {
             .collect();
         assert_eq!(&env1_a.keys(), &env1_keys);
         assert_eq!(&env1_b.keys(), &env1_keys);
+    }
+
+    /// `copy` makes a distinct environment: dropping a key from the copy
+    /// leaves the original's keys alone, and the copy keeps the tensors.
+    #[test]
+    fn test_copy_is_a_distinct_env() {
+        let device = cpu_device();
+
+        // Two handles to the same environment.
+        let mut env1_a = DynTensorEnv::default();
+        let mut env1_b = env1_a.clone();
+
+        let int_tensor: Tensor<2, Int> = Tensor::arange(0..6, &device).reshape([2, 3]);
+        let float_tensor: Tensor<3> = Tensor::arange(0..24, &device).reshape([2, 3, 4]).float();
+        let bool_tensor: Tensor<1, Bool> = Tensor::zeros([2], &device);
+
+        env1_a.bind("foo", int_tensor.clone());
+        env1_a.bind("bar", float_tensor.clone());
+        env1_b.bind("baz", bool_tensor);
+
+        let env1_keys: HashSet<String> = ["foo", "bar", "baz"]
+            .into_iter()
+            .map(String::from)
+            .collect();
 
         // Make a distinct copy of env1.
         let mut env2 = env1_a.copy();
@@ -253,18 +279,22 @@ mod tests {
         assert!(env2.get_ref("baz").is_none());
     }
 
+    /// `expect_dyn` panics on a missing key, naming it.
     #[test]
     #[should_panic(expected = "tensor not found: \"missing\"")]
     fn test_expect_dyn_missing() {
         DynTensorEnv::default().expect_dyn("missing");
     }
 
+    /// `expect_tensor` panics on a missing key, naming it.
     #[test]
     #[should_panic(expected = "tensor not found: \"missing\"")]
     fn test_expect_tensor_missing() {
         DynTensorEnv::default().expect_tensor::<2, Float>("missing");
     }
 
+    /// `expect_tensor` panics when the bound tensor's rank or kind differs,
+    /// naming what it holds.
     #[test]
     #[should_panic(expected = "tensor \"foo\" (rank=2, kind=Int) is not a Tensor<_, 2, ")]
     fn test_expect_tensor_type_mismatch() {

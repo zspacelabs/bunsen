@@ -411,6 +411,8 @@ mod tests {
         );
     }
 
+    /// A path prints dotted, the empty path as `(root)`; a path is a prefix of
+    /// itself and of its extensions, and the root of every path.
     #[test]
     fn test_patch_path_display() {
         assert_eq!(PatchPath::default().to_string(), "(root)");
@@ -421,6 +423,8 @@ mod tests {
         assert!(PatchPath::default().is_prefix_of(&path(&["a"])));
     }
 
+    /// A patch touches each leaf it sets or deletes, an empty object as a leaf,
+    /// in sorted order; a non-object patch touches the root.
     #[test]
     fn test_touched_paths() {
         assert_eq!(
@@ -442,6 +446,8 @@ mod tests {
         assert_eq!(touched_paths(&json!(3)), vec![PatchPath::default()]);
     }
 
+    /// A patch over the base's fields passes, as does any patch under a base
+    /// value that is not an object, or one replacing the whole base.
     #[test]
     fn test_validate_paths_accepts_known_fields() {
         let base = json!({"beam": 5, "sampling": {"temperature": 0.7}, "yarn": null});
@@ -454,6 +460,8 @@ mod tests {
         validate_paths(&base, &json!("replace everything")).unwrap();
     }
 
+    /// A patch naming a field the base lacks is a `Lookup` naming the dotted
+    /// path and the fields there are.
     #[test]
     fn test_validate_paths_rejects_unknown_fields() {
         let base = json!({"sampling": {"temperature": 0.7, "top_p": 0.8}});
@@ -469,6 +477,7 @@ mod tests {
             .assert_err(&result);
     }
 
+    /// Patches touching different paths, one patch, or none, have no conflicts.
     #[test]
     fn test_conflicts_disjoint_patches_have_none() {
         let a = json!({"sampling": {"temperature": 0.6}});
@@ -478,6 +487,8 @@ mod tests {
         assert_eq!(conflicts(&[]), vec![]);
     }
 
+    /// Two patches setting the same path conflict, by their indices; a patch
+    /// elsewhere is not part of it.
     #[test]
     fn test_conflicts_same_path() {
         let a = json!({"sampling": {"temperature": 0.6}});
@@ -492,6 +503,8 @@ mod tests {
         );
     }
 
+    /// A patch replacing an object conflicts with every patch under it,
+    /// reported once at the shallowest path.
     #[test]
     fn test_conflicts_report_the_shallowest_path() {
         // One patch replaces `sampling` whole; two others set fields under
@@ -508,6 +521,7 @@ mod tests {
         );
     }
 
+    /// Conflicts come back sorted by path.
     #[test]
     fn test_conflicts_sorted_by_path() {
         let a = json!({"z": 1, "a": 1});

@@ -466,6 +466,7 @@ mod tests {
         );
     }
 
+    /// Decoding codes of more codebooks than the quantizer has panics.
     #[test]
     #[serial]
     #[should_panic(expected = "codes of 1..=2 codebooks")]

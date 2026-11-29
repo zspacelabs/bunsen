@@ -1023,6 +1023,8 @@ mod tests {
         },
     };
 
+    /// The config's fields and its meta agree, and the head width is `d_model /
+    /// n_heads`.
     #[test]
     fn test_csa_config() {
         let cfg = CausalSelfAttentionConfig::new(3, 2, 4);
@@ -1035,6 +1037,8 @@ mod tests {
         assert_eq!(cfg.head_dim(), 1);
     }
 
+    /// A grouped-query attention's forward keeps the `[B, T, D]` shape of its
+    /// input.
     #[test]
     #[serial]
     fn test_csa_forward() {
@@ -1357,6 +1361,7 @@ mod tests {
         }
     }
 
+    /// A bidirectional attention handed a KV cache panics: it takes none.
     #[test]
     #[serial]
     #[should_panic(expected = "takes no KV cache")]
@@ -1375,8 +1380,8 @@ mod tests {
     }
 
     /// The scores' scale and soft-cap reach the softmax: the weights are
-    /// `softmax(c · tanh(q kᵀ · scale / c))` over the visible keys, and the
-    /// forward still applies them.
+    /// `softmax(c · tanh(q kᵀ · scale / c))` over the visible keys. A default
+    /// layer has neither.
     #[test]
     #[serial]
     fn test_score_scale_and_softcap() {

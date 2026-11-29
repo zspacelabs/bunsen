@@ -260,6 +260,10 @@ mod tests {
             .assert_err(&Qwen3AsrPromptConfig::from_vocabulary(&vocab()));
     }
 
+    /// `prompt` puts the audio placeholders between the prefix and the suffix,
+    /// and `parse` reads a headed reply's language and text, a `None` language
+    /// as none, and a reply without the text token as all text; an id outside
+    /// the vocabulary is `InvalidResource`.
     #[test]
     fn test_parse() {
         let config = Qwen3AsrPromptConfig::new(vec![9], vec![8], 5);
@@ -284,6 +288,9 @@ mod tests {
         ErrorMatcher::invalid_resource().assert_err(&config.parse(vec![5, 40], &[6], &vocab));
     }
 
+    /// `split_reply` splits a reply at the text token into header and
+    /// transcript, both ending at the first end token; without the text token
+    /// it is all transcript, with no header.
     #[test]
     fn test_split_reply() {
         let config = Qwen3AsrPromptConfig::new(vec![], vec![], 5);

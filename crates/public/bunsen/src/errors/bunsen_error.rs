@@ -505,6 +505,8 @@ mod tests {
         ResultContext,
     };
 
+    /// `Display` prints the context frames outermost first, then the message;
+    /// `frames()` lists them innermost first.
     #[test]
     fn test_display_is_frames_then_message() {
         let e = BunsenError::policy("downloads are off")
@@ -520,6 +522,8 @@ mod tests {
         assert_eq!(e.frames()[0].message(), "fetching shard 3");
     }
 
+    /// A constructor records its caller's file and line as the error's
+    /// location.
     #[test]
     fn test_location_is_the_caller() {
         let line = line!() + 1;
@@ -528,6 +532,9 @@ mod tests {
         assert!(e.location().file().ends_with("bunsen_error.rs"));
     }
 
+    /// `from_cause` takes the cause's text as the message, so the cause is
+    /// findable but not a `source()`, and the alternate report prints its text
+    /// once.
     #[test]
     fn test_from_cause_prints_the_cause_once() {
         let io = io::Error::new(io::ErrorKind::Other, "disk on fire");
@@ -541,6 +548,8 @@ mod tests {
         assert_eq!(report.matches("disk on fire").count(), 1, "{report}");
     }
 
+    /// `with_cause` keeps the message and attaches the cause as the `source()`,
+    /// printed as `caused by:` in the alternate report.
     #[test]
     fn test_with_cause_is_caused_by() {
         let io = io::Error::new(io::ErrorKind::Other, "disk on fire");
@@ -552,6 +561,8 @@ mod tests {
         assert!(report.contains("caused by: disk on fire"), "{report}");
     }
 
+    /// `find` reaches through the payload and its sources: a `LookupError` and
+    /// the `io::Error` beneath it.
     #[test]
     fn test_find_walks_the_chain() {
         let io = io::Error::new(io::ErrorKind::NotFound, "no such file");
@@ -568,6 +579,9 @@ mod tests {
         );
     }
 
+    /// Re-marking moves a runtime kind to another and records each move as a
+    /// remark with a backtrace; `as_policy` leaves a `Lookup` alone, and
+    /// nothing re-marks an `Internal`.
     #[test]
     fn test_remarks() {
         let e = BunsenError::lookup(LookupError::missing("column", "x"));
@@ -589,6 +603,7 @@ mod tests {
         assert_eq!(internal.kind(), BunsenErrorKind::Internal);
     }
 
+    /// Adding context to a clone leaves the original's frames as they were.
     #[test]
     fn test_clone_then_context_does_not_touch_the_original() {
         let a = BunsenError::unavailable("timed out");
@@ -597,6 +612,8 @@ mod tests {
         assert_eq!(b.frames().len(), 1);
     }
 
+    /// `ResultContext` on an `Err` adds frames, with details, and re-marks the
+    /// kind.
     #[test]
     fn test_result_context() {
         let r: BunsenResult<()> = Err(BunsenError::illegal("stride is zero"));
@@ -610,6 +627,7 @@ mod tests {
         assert_eq!(e.frames()[1].details(), Some("stride: 0\nkernel: 3"));
     }
 
+    /// `BunsenError` is `Error + Send + Sync + Clone + 'static`.
     #[test]
     fn test_error_bounds() {
         fn assert_bounds<T: Error + Send + Sync + Clone + 'static>() {}
