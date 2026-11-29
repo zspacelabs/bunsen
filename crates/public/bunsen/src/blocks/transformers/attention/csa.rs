@@ -1056,8 +1056,12 @@ mod tests {
         let re_cfg = RotaryEmbeddingConfig::new(seq_len, csa.head_dim());
         let r_emb: RotaryEmbedding = re_cfg.init(&device);
 
-        let input: Tensor<3> =
-            Tensor::random([batch, seq_len, d_model], Distribution::Default, &device);
+        let input: Tensor<3> = seeded_tensor(
+            101,
+            [batch, seq_len, d_model],
+            Distribution::Default,
+            &device,
+        );
 
         let mut kv_cache: Option<&mut KVCache> = None;
 
@@ -1079,8 +1083,12 @@ mod tests {
             CausalSelfAttentionConfig::new(n_heads, n_kv_heads, d_model).init(0, &device);
         let head_dim = csa.head_dim();
         let r_emb: RotaryEmbedding = RotaryEmbeddingConfig::new(seq_len, head_dim).init(&device);
-        let input: Tensor<3> =
-            Tensor::random([batch, seq_len, d_model], Distribution::Default, &device);
+        let input: Tensor<3> = seeded_tensor(
+            102,
+            [batch, seq_len, d_model],
+            Distribution::Default,
+            &device,
+        );
 
         let weights = csa.attention_weights(input.clone(), &r_emb);
         assert_eq!(weights.dims(), [batch, n_heads, seq_len, seq_len]);

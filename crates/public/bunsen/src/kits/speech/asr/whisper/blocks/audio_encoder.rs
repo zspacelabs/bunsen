@@ -391,6 +391,7 @@ mod tests {
         support::testing::{
             DeviceMemoryGuard,
             performance_device,
+            seeded_tensor,
         },
     };
 
@@ -425,7 +426,7 @@ mod tests {
 
         let batch = 2;
         let k = max_audio_ctx / 2;
-        let x: Tensor<3> = Tensor::random([batch, n_mels, k], Default::default(), &device);
+        let x: Tensor<3> = seeded_tensor(101, [batch, n_mels, k], Default::default(), &device);
 
         let output = encoder.forward(x.clone());
 
@@ -460,7 +461,7 @@ mod tests {
         let encoder: WhisperAudioEncoder =
             WhisperAudioEncoderConfig::new(8, 64, 16, 1).init(&device);
         let encoder = encoder.map(&mut DTypeMapper::new(DType::F16));
-        let mel: Tensor<3> = Tensor::random([1, 8, 16], Distribution::Default, &device);
+        let mel: Tensor<3> = seeded_tensor(102, [1, 8, 16], Distribution::Default, &device);
         assert_coerces_input(&encoder, mel, |e, x| e.forward(x), 0.0);
     }
 

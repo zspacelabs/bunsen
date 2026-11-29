@@ -745,6 +745,7 @@ mod tests {
         support::testing::{
             DeviceMemoryGuard,
             performance_device,
+            seeded_tensor,
         },
     };
 
@@ -761,7 +762,7 @@ mod tests {
         let device = performance_device();
         let _memory = DeviceMemoryGuard::new(&device);
 
-        let source: Tensor<2> = Tensor::random([2, 3], Distribution::Default, &device);
+        let source: Tensor<2> = seeded_tensor(101, [2, 3], Distribution::Default, &device);
 
         let stub = DynTensor::new(source.clone());
 
@@ -806,7 +807,7 @@ mod tests {
         let device = performance_device();
         let _memory = DeviceMemoryGuard::new(&device);
 
-        let source: Tensor<2> = Tensor::random([2, 3], Distribution::Default, &device);
+        let source: Tensor<2> = seeded_tensor(102, [2, 3], Distribution::Default, &device);
         let source = source.int();
 
         let stub = DynTensor::new(source.clone());
@@ -852,7 +853,7 @@ mod tests {
         let device = performance_device();
         let _memory = DeviceMemoryGuard::new(&device);
 
-        let source: Tensor<2> = Tensor::random([2, 3], Distribution::Bernoulli(0.5), &device);
+        let source: Tensor<2> = seeded_tensor(103, [2, 3], Distribution::Bernoulli(0.5), &device);
         let source = source.bool();
 
         let stub = DynTensor::new(source.clone());
@@ -898,7 +899,7 @@ mod tests {
         let device = performance_device();
         let _memory = DeviceMemoryGuard::new(&device);
 
-        let source: Tensor<2> = Tensor::random([2, 3], Distribution::Default, &device);
+        let source: Tensor<2> = seeded_tensor(104, [2, 3], Distribution::Default, &device);
 
         let stub = DynTensor::new(source.clone());
 
@@ -916,7 +917,7 @@ mod tests {
         let device = performance_device();
         let _memory = DeviceMemoryGuard::new(&device);
 
-        let source: Tensor<2> = Tensor::random([2, 3], Distribution::Default, &device);
+        let source: Tensor<2> = seeded_tensor(105, [2, 3], Distribution::Default, &device);
 
         let stub = DynTensor::new(source.clone());
 
@@ -935,7 +936,7 @@ mod tests {
         let device = performance_device();
         let _memory = DeviceMemoryGuard::new(&device);
 
-        let source: Tensor<2> = Tensor::random([2, 3], Distribution::Default, &device);
+        let source: Tensor<2> = seeded_tensor(106, [2, 3], Distribution::Default, &device);
 
         let stub = DynTensor::new(source.clone());
 

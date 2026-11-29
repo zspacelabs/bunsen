@@ -243,7 +243,7 @@ fn test_map_pool() {
     ));
     let model: VisionEncoderModel = config.init(&device);
     assert!(model.pool.latent.is_some());
-    let images = Tensor::<4>::random([2, 3, 16, 16], Distribution::Default, &device);
+    let images = seeded_tensor::<4>(101, [2, 3, 16, 16], Distribution::Default, &device);
     assert_eq!(model.pooled_features(images.clone()).dims(), [2, 8]);
     assert_eq!(model.forward(images).dims(), [2, 5]);
 }

@@ -635,6 +635,7 @@ mod tests {
             DeviceMemoryGuard,
             assert_scalar_close,
             performance_device,
+            seeded_tensor,
             tensor_to_vec_as,
         },
     };
@@ -830,7 +831,8 @@ mod tests {
         assert_eq!(re.seq_len(), seq_len);
         assert_eq!(re.head_dim(), head_dim);
 
-        let input: Tensor<4> = Tensor::random(
+        let input: Tensor<4> = seeded_tensor(
+            101,
             [batch, seq_len, heads, head_dim],
             Distribution::Default,
             &device,
@@ -927,7 +929,7 @@ mod tests {
         );
         let rope = rope.clip_range(2..5);
         assert_eq!(rope.seq_len(), 3);
-        let x: Tensor<4> = Tensor::random([2, 3, 4, 8], Distribution::Default, &device);
+        let x: Tensor<4> = seeded_tensor(102, [2, 3, 4, 8], Distribution::Default, &device);
         assert_eq!(rope.apply(x.clone()).into_data(), x.into_data());
     }
 

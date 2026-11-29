@@ -75,7 +75,10 @@ mod tests {
     };
 
     use super::*;
-    use crate::support::testing::cpu_device;
+    use crate::support::testing::{
+        cpu_device,
+        seeded_tensor,
+    };
 
     /// A conv whose filters are already standardized convolves as itself;
     /// scaling and shifting a filter leaves the standardized conv unchanged.
@@ -85,7 +88,7 @@ mod tests {
         let conv = Conv2dConfig::new([2, 3], [3, 3])
             .with_bias(false)
             .init(&device);
-        let x = Tensor::<4>::random([1, 2, 5, 5], Distribution::Default, &device);
+        let x = seeded_tensor::<4>(101, [1, 2, 5, 5], Distribution::Default, &device);
         let ours = weight_standardized_conv2d(&conv, x.clone(), 0.0);
 
         let mut shifted = conv.clone();

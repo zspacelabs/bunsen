@@ -399,7 +399,10 @@ mod tests {
     use super::*;
     use crate::{
         errors::testing::ErrorMatcher,
-        support::testing::cpu_device,
+        support::testing::{
+            cpu_device,
+            seeded_tensor,
+        },
     };
 
     #[test]
@@ -460,7 +463,7 @@ mod tests {
 
         let layer: ConvBlock1d = config.init(&device);
 
-        let input = Tensor::random([2, 2, 10], Distribution::Default, &device);
+        let input = seeded_tensor(101, [2, 2, 10], Distribution::Default, &device);
         let output = layer.forward(input);
 
         assert_eq!(output.dims(), [2, 4, layer.try_output_length(10).unwrap()]);
@@ -492,7 +495,8 @@ mod tests {
         let length = 10;
         let channels = 2;
 
-        let input = Tensor::random(
+        let input = seeded_tensor(
+            102,
             [batch_size, channels, length],
             Distribution::Default,
             &device,

@@ -152,7 +152,10 @@ mod tests {
     };
 
     use super::*;
-    use crate::support::testing::cpu_device;
+    use crate::support::testing::{
+        cpu_device,
+        seeded_tensor,
+    };
 
     /// At init (unit gain and scale, zero shift), each value is `x *
     /// sigmoid(x)` over its group's deviation; one group per channel here.
@@ -163,7 +166,7 @@ mod tests {
             .with_groups(4)
             .with_epsilon(0.0)
             .init(&device);
-        let x = Tensor::<4>::random([2, 4, 3, 3], Distribution::Default, &device);
+        let x = seeded_tensor::<4>(101, [2, 4, 3, 3], Distribution::Default, &device);
         let flat = x.clone().reshape([2, 4, 9]);
         let mean = flat.clone().mean_dim(2);
         let std = (flat - mean)

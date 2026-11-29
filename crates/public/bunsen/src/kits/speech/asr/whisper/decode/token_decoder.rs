@@ -497,6 +497,7 @@ mod tests {
         support::testing::{
             DeviceMemoryGuard,
             performance_device,
+            seeded_tensor,
             tensor_to_vec_as,
         },
     };
@@ -519,19 +520,22 @@ mod tests {
         let (batch, n_mels, window) = (1, 4, 10);
 
         // Exactly two windows.
-        let exact: Tensor<3> = Tensor::random([batch, n_mels, 20], Distribution::Default, &device);
+        let exact: Tensor<3> =
+            seeded_tensor(101, [batch, n_mels, 20], Distribution::Default, &device);
         let windows = split_mel_windows(exact, window);
         assert_eq!(windows.len(), 2);
         assert!(windows.iter().all(|w| w.dims() == [batch, n_mels, window]));
 
         // A ragged tail is padded up, not dropped.
-        let ragged: Tensor<3> = Tensor::random([batch, n_mels, 25], Distribution::Default, &device);
+        let ragged: Tensor<3> =
+            seeded_tensor(102, [batch, n_mels, 25], Distribution::Default, &device);
         let windows = split_mel_windows(ragged, window);
         assert_eq!(windows.len(), 3);
         assert!(windows.iter().all(|w| w.dims() == [batch, n_mels, window]));
 
         // Shorter than one window still gives one padded window.
-        let short: Tensor<3> = Tensor::random([batch, n_mels, 3], Distribution::Default, &device);
+        let short: Tensor<3> =
+            seeded_tensor(103, [batch, n_mels, 3], Distribution::Default, &device);
         assert_eq!(split_mel_windows(short, window).len(), 1);
     }
 
@@ -567,7 +571,8 @@ mod tests {
         let _memory = DeviceMemoryGuard::new(&device);
         let model = tiny_model(&device);
 
-        let mels: Tensor<3> = Tensor::random(
+        let mels: Tensor<3> = seeded_tensor(
+            104,
             [1, model.n_mels(), model.max_audio_ctx()],
             Distribution::Default,
             &device,
@@ -597,7 +602,8 @@ mod tests {
         let _memory = DeviceMemoryGuard::new(&device);
         let model = tiny_model(&device);
 
-        let mels: Tensor<3> = Tensor::random(
+        let mels: Tensor<3> = seeded_tensor(
+            105,
             [1, model.n_mels(), model.max_audio_ctx()],
             Distribution::Default,
             &device,
@@ -625,7 +631,8 @@ mod tests {
         let window = model.max_audio_ctx();
 
         // Two and a half windows.
-        let mels: Tensor<3> = Tensor::random(
+        let mels: Tensor<3> = seeded_tensor(
+            106,
             [1, model.n_mels(), window * 2 + window / 2],
             Distribution::Default,
             &device,
@@ -655,7 +662,8 @@ mod tests {
         let (batch, window) = (3, model.max_audio_ctx());
 
         // Distinct rows, so agreement is not trivially satisfied.
-        let mels: Tensor<3> = Tensor::random(
+        let mels: Tensor<3> = seeded_tensor(
+            107,
             [batch, model.n_mels(), window],
             Distribution::Default,
             &device,
@@ -690,7 +698,8 @@ mod tests {
         let model = tiny_model(&device);
         let (batch, window) = (3, model.max_audio_ctx());
 
-        let mels: Tensor<3> = Tensor::random(
+        let mels: Tensor<3> = seeded_tensor(
+            108,
             [batch, model.n_mels(), window],
             Distribution::Default,
             &device,
@@ -747,6 +756,7 @@ mod search_tests {
             DeviceMemoryGuard,
             assert_scalar_close,
             performance_device,
+            seeded_tensor,
         },
     };
 
@@ -770,7 +780,7 @@ mod search_tests {
         n: usize,
         device: &burn::prelude::Device,
     ) -> Tensor<3> {
-        Tensor::random([n, 8, 16], Distribution::Default, device)
+        seeded_tensor(109, [n, 8, 16], Distribution::Default, device)
     }
 
     /// I7: a beam search of width one returns exactly what greedy returns,

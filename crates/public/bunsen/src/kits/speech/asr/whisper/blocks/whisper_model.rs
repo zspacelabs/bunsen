@@ -422,6 +422,7 @@ mod tests {
             DeviceMemoryGuard,
             cpu_device,
             performance_device,
+            seeded_tensor,
         },
     };
 
@@ -546,7 +547,7 @@ mod tests {
         assert_eq!(half.preferred_dtype(), FloatDType::F16);
 
         // The mel front end's output: the backend's float, not the model's.
-        let mel: Tensor<3> = Tensor::random([1, 8, 16], Distribution::Default, &device);
+        let mel: Tensor<3> = seeded_tensor(101, [1, 8, 16], Distribution::Default, &device);
         let tokens: Tensor<2, Int> = Tensor::zeros([1, 4], &device);
         assert_eq!(mel.dtype(), float);
 
@@ -603,7 +604,7 @@ mod tests {
             .map(&mut DTypeMapper::new(device_float_dtype(&device)));
         let half = full.clone().map(&mut DTypeMapper::new(DType::F16));
 
-        let mel: Tensor<3> = Tensor::random([1, 8, 16], Distribution::Default, &device);
+        let mel: Tensor<3> = seeded_tensor(102, [1, 8, 16], Distribution::Default, &device);
         let tokens: Tensor<2, Int> = Tensor::zeros([1, 4], &device);
 
         // fp16 carries a bit over three decimal digits, and this is a whole
@@ -695,7 +696,7 @@ mod tests {
         let token_len = audio_len / 2;
 
         let mel: Tensor<3> =
-            Tensor::random([batch, n_mels, audio_len], Default::default(), &device);
+            seeded_tensor(103, [batch, n_mels, audio_len], Default::default(), &device);
         let tokens: Tensor<2, Int> = Tensor::zeros([batch, token_len], &device);
 
         // The encoder halves the audio sequence length (conv stride 2).

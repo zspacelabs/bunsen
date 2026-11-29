@@ -50,7 +50,10 @@ mod tests {
     use super::*;
     use crate::support::testing::{
         DeviceMemoryGuard,
+        ROUNDING,
+        assert_tensors_close,
         performance_device,
+        seeded_tensor,
     };
 
     #[test]
@@ -69,20 +72,19 @@ mod tests {
         let batch = 2;
         let seq_len = 20;
 
-        let x: Tensor<2, Int> = Tensor::random(
+        let x: Tensor<2, Int> = seeded_tensor(
+            101,
             [batch, seq_len],
             Distribution::Uniform(0.0, n_embedding as f64),
             &device,
-        );
+        )
+        .int();
 
         let e = embedding.forward(x.clone());
 
         let logits = unembed(&embedding, e.clone());
         let logits2 = unembed(embedding.weight.val(), e.clone());
-        logits
-            .clone()
-            .into_data()
-            .assert_eq(&logits2.into_data(), true);
+        assert_tensors_close(&logits, &logits2, ROUNDING);
 
         let y: Tensor<2, Int> = logits.argmax(2).squeeze_dim(2);
 

@@ -144,7 +144,7 @@ mod tests {
 
     use super::*;
     use crate::support::testing::{
-        assert_scalar_close,
+        assert_rate_close,
         cpu_device,
     };
 
@@ -214,7 +214,7 @@ mod tests {
     fn test_noise_like_default_clamp() {
         let device = cpu_device();
 
-        let reference: Tensor<2> = Tensor::ones([20, 20], &device);
+        let reference: Tensor<2> = Tensor::ones([100, 100], &device);
         let numel = reference.shape().num_elements() as f64;
 
         let noise = NoiseOptions::default()
@@ -234,7 +234,7 @@ mod tests {
             .int()
             .sum()
             .into_scalar::<f64>();
-        assert_scalar_close(count_05 / numel, 0.5, 0.15);
+        assert_rate_close(count_05 / numel, 0.5, numel as usize, 6.0);
 
         let count_ge_1 = noise
             .clone()
@@ -249,7 +249,7 @@ mod tests {
     fn test_noise_like_bernoulli() {
         let device = cpu_device();
 
-        let reference: Tensor<2> = Tensor::ones([20, 20], &device);
+        let reference: Tensor<2> = Tensor::ones([100, 100], &device);
 
         let p = 0.1;
 
@@ -260,8 +260,8 @@ mod tests {
         assert_eq!(noise.shape(), reference.shape());
         assert_eq!(noise.device(), reference.device());
 
-        let ratio =
-            noise.clone().sum().into_scalar::<f64>() / (noise.shape().num_elements() as f64);
-        assert_scalar_close(ratio, p, 0.05);
+        let numel = noise.shape().num_elements();
+        let ratio = noise.clone().sum().into_scalar::<f64>() / numel as f64;
+        assert_rate_close(ratio, p, numel, 6.0);
     }
 }

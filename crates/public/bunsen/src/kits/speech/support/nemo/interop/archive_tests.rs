@@ -25,6 +25,7 @@ use crate::{
     support::testing::{
         cpu_device,
         expect_variant,
+        seeded_tensor,
         testdata,
     },
 };
@@ -286,12 +287,9 @@ fn test_conformer_loads() {
 #[test]
 #[serial_test::serial]
 fn test_conformer_loads_in_either_flatten_order() {
-    use burn::{
-        Tensor,
-        tensor::{
-            Distribution,
-            Tolerance,
-        },
+    use burn::tensor::{
+        Distribution,
+        Tolerance,
     };
 
     use crate::blocks::signals::DwStridingFlattenOrder;
@@ -318,7 +316,8 @@ fn test_conformer_loads_in_either_flatten_order() {
     let (conformer, upstream) = load(DwStridingFlattenOrder::ChannelsFreqs);
     let (_, flipped) = load(DwStridingFlattenOrder::FreqsChannels);
 
-    let mels = Tensor::<3>::random(
+    let mels = seeded_tensor::<3>(
+        101,
         [2, conformer.subsampling.n_mels, 40],
         Distribution::Default,
         &device,

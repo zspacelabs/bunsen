@@ -336,7 +336,10 @@ mod tests {
     use super::*;
     use crate::{
         errors::testing::ErrorMatcher,
-        support::testing::cpu_device,
+        support::testing::{
+            cpu_device,
+            seeded_tensor,
+        },
     };
 
     fn bn() -> BunsenNormalizationConfig {
@@ -384,7 +387,7 @@ mod tests {
             BunsenActivationConfig::Relu,
         );
         let attn: SplitAttn = config.init(&device);
-        let x = Tensor::<4>::random([2, 8, 5, 5], Distribution::Default, &device);
+        let x = seeded_tensor::<4>(101, [2, 8, 5, 5], Distribution::Default, &device);
         let y = attn.conv.forward(x.clone());
         let gate = sigmoid(
             attn.fc2
@@ -415,7 +418,7 @@ mod tests {
         let mut attn: SplitAttn = config.init(&device);
         attn.fc2.weight = attn.fc2.weight.clone().map(|w| w.zeros_like());
         attn.fc2.bias = attn.fc2.bias.clone().map(|b| b.map(|b| b.zeros_like()));
-        let x = Tensor::<4>::random([1, 8, 4, 4], Distribution::Default, &device);
+        let x = seeded_tensor::<4>(102, [1, 8, 4, 4], Distribution::Default, &device);
         let y = attn.conv.forward(x.clone());
         let mean = y.reshape([1, 4, 8, 4, 4]).mean_dim(1).reshape([1, 8, 4, 4]);
         attn.forward(x)

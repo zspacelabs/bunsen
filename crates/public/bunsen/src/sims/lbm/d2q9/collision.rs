@@ -77,13 +77,10 @@ pub fn bgk_collision_with_spherical_reflection(
 
 #[cfg(test)]
 mod tests {
-    use burn::{
-        Tensor,
-        tensor::{
-            DType::F32,
-            Distribution,
-            Tolerance,
-        },
+    use burn::tensor::{
+        DType::F32,
+        Distribution,
+        Tolerance,
     };
     use serial_test::serial;
 
@@ -97,6 +94,7 @@ mod tests {
         support::testing::{
             DeviceMemoryGuard,
             performance_device,
+            seeded_tensor,
         },
     };
 
@@ -108,8 +106,13 @@ mod tests {
 
         let dtype = F32;
 
-        let dist = Tensor::<4>::random([20, 20, 3, 3], Distribution::Uniform(0.1, 1.0), &device)
-            .cast(dtype);
+        let dist = seeded_tensor::<4>(
+            101,
+            [20, 20, 3, 3],
+            Distribution::Uniform(0.1, 1.0),
+            &device,
+        )
+        .cast(dtype);
         let rho = density(dist.clone());
 
         let lbm_tables = LbmTables::for_dist(&dist);

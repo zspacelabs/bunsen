@@ -721,7 +721,12 @@ mod tests {
 
         let block: CausalDecoderBlock = config.init(layer_index, &device);
 
-        let input = Tensor::random([batch, seq_len, d_model], Distribution::Default, &device);
+        let input = seeded_tensor(
+            101,
+            [batch, seq_len, d_model],
+            Distribution::Default,
+            &device,
+        );
 
         let r_emb = RotaryEmbeddingConfig::new(seq_len, block.attn.branch.attention().head_dim())
             .init(&device);

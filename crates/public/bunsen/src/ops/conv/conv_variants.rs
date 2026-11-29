@@ -128,7 +128,10 @@ mod tests {
     };
 
     use super::*;
-    use crate::support::testing::cpu_device;
+    use crate::support::testing::{
+        cpu_device,
+        seeded_tensor,
+    };
 
     /// A SAME-padded stride-2 `3x3` conv over an even side pads only the
     /// bottom and right: it is the unpadded conv over the input with a zero
@@ -140,7 +143,7 @@ mod tests {
             .with_stride([2, 2])
             .with_padding(PaddingConfig2d::Valid)
             .init(&device);
-        let x = Tensor::<4>::random([1, 2, 8, 6], Distribution::Default, &device);
+        let x = seeded_tensor::<4>(101, [1, 2, 8, 6], Distribution::Default, &device);
         let ours = Conv2dVariantOptions::new()
             .with_weight_std(None)
             .with_same_pad(true)
@@ -158,7 +161,7 @@ mod tests {
         let conv = Conv2dConfig::new([2, 3], [3, 3])
             .with_padding(PaddingConfig2d::Explicit(1, 1, 1, 1))
             .init(&device);
-        let x = Tensor::<4>::random([1, 2, 5, 5], Distribution::Default, &device);
+        let x = seeded_tensor::<4>(102, [1, 2, 5, 5], Distribution::Default, &device);
         Conv2dVariantOptions::new()
             .with_weight_std(None)
             .with_same_pad(false)
@@ -176,7 +179,7 @@ mod tests {
             .with_padding(PaddingConfig2d::Valid)
             .with_bias(false)
             .init(&device);
-        let x = Tensor::<4>::random([1, 2, 12, 12], Distribution::Default, &device);
+        let x = seeded_tensor::<4>(103, [1, 2, 12, 12], Distribution::Default, &device);
         let ours = Conv2dVariantOptions::new()
             .with_weight_std(Some(1e-8))
             .with_same_pad(true)

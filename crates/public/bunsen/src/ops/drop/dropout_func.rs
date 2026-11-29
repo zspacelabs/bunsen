@@ -52,8 +52,9 @@ mod tests {
         ops::drop::dropout,
         support::testing::{
             DeviceMemoryGuard,
-            assert_scalar_close,
+            assert_rate_close,
             performance_device,
+            seeded_tensor,
         },
     };
 
@@ -62,7 +63,7 @@ mod tests {
     fn dropout_prob_0_should_return_input() {
         let device = performance_device();
         let _memory = DeviceMemoryGuard::new(&device);
-        let input = Tensor::<2>::random([10, 3], Distribution::Default, &device);
+        let input = seeded_tensor::<2>(101, [10, 3], Distribution::Default, &device);
 
         let output = dropout(0., input.clone());
 
@@ -74,7 +75,7 @@ mod tests {
     fn dropout_prob_1_should_return_zeros() {
         let device = performance_device();
         let _memory = DeviceMemoryGuard::new(&device);
-        let input = Tensor::<2>::random([10, 3], Distribution::Default, &device);
+        let input = seeded_tensor::<2>(102, [10, 3], Distribution::Default, &device);
 
         let output = dropout(1., input.clone());
 
@@ -90,7 +91,7 @@ mod tests {
         let _memory = DeviceMemoryGuard::new(&device);
         device.seed(0);
 
-        let input = Tensor::<2>::ones([10, 10], &device);
+        let input = Tensor::<2>::ones([100, 100], &device);
         let num_elem = input.shape().num_elements();
 
         let prob = 0.25;
@@ -110,7 +111,7 @@ mod tests {
         assert_eq!(keep_count, num_elem as f32 - drop_count);
 
         let drop_rate = drop_count / num_elem as f32;
-        assert_scalar_close(drop_rate, prob as f32, 0.1);
+        assert_rate_close(drop_rate as f64, prob, num_elem, 6.0);
     }
 
     #[test]

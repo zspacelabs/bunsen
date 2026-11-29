@@ -68,12 +68,15 @@ mod tests {
     use burn::tensor::Distribution;
 
     use super::*;
-    use crate::support::testing::cpu_device;
+    use crate::support::testing::{
+        cpu_device,
+        seeded_tensor,
+    };
 
     #[test]
     fn test_permutes() {
         let device = cpu_device();
-        let x = Tensor::<3>::random([2, 3, 5], Distribution::Default, &device);
+        let x = seeded_tensor::<3>(101, [2, 3, 5], Distribution::Default, &device);
 
         let same = BoundaryPermutes::IDENTITY.pre_apply(x.clone());
         assert_eq!(same.dims(), [2, 3, 5]);

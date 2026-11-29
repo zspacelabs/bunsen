@@ -152,7 +152,10 @@ mod tests {
     use burn::tensor::Tolerance;
 
     use super::*;
-    use crate::support::testing::cpu_device;
+    use crate::support::testing::{
+        cpu_device,
+        seeded_tensor,
+    };
 
     /// timm's kernels (computed by `timm.layers.EcaModule`).
     #[test]
@@ -177,7 +180,12 @@ mod tests {
         let mut eca: Eca = EcaConfig::timm(64).init(&device);
         assert_eq!(eca.kernel_size(), 3);
         eca.conv.weight = eca.conv.weight.map(|w| w.zeros_like());
-        let x = Tensor::<4>::random([2, 64, 3, 2], burn::tensor::Distribution::Default, &device);
+        let x = seeded_tensor::<4>(
+            101,
+            [2, 64, 3, 2],
+            burn::tensor::Distribution::Default,
+            &device,
+        );
         eca.forward(x.clone())
             .into_data()
             .assert_approx_eq::<f32>(&(x * 0.5).into_data(), Tolerance::absolute(1e-6));

@@ -194,7 +194,10 @@ mod tests {
     use super::*;
     use crate::{
         blocks::transformers::encoders::conformer::ConformerBlockConfig,
-        support::testing::cpu_device,
+        support::testing::{
+            cpu_device,
+            seeded_tensor,
+        },
     };
 
     fn configs() -> Vec<EncoderTransformerConfig> {
@@ -216,7 +219,7 @@ mod tests {
             assert_eq!(encoder.d_model(), config.d_model());
             assert_eq!(encoder.n_layers(), 2);
 
-            let x = Tensor::<3>::random([2, 6, 8], Distribution::Default, &device);
+            let x = seeded_tensor::<3>(101, [2, 6, 8], Distribution::Default, &device);
             let direct = match &encoder {
                 EncoderTransformer::Stack(m) => m.encoder_forward(x.clone(), Some(&[6, 4])),
                 EncoderTransformer::Conformer(m) => m.forward(x.clone(), Some(&[6, 4])),

@@ -26,6 +26,7 @@ use crate::{
         ToyFixture,
         assert_io_close_within,
         performance_device,
+        seeded_tensor,
         testdata,
     },
 };
@@ -256,7 +257,7 @@ fn test_loads_in_either_stack_order() {
         ToyFixture::load_prefixed(fixture_path(), "weights.", &upstream.device).take_weights();
     load_nemotron_diarization_tensors(&mut flipped, weights).expect("load the toy weights");
 
-    let mels = Tensor::<3>::random([2, 37, 24], Distribution::Default, &upstream.device);
+    let mels = seeded_tensor::<3>(101, [2, 37, 24], Distribution::Default, &upstream.device);
     let (want, want_lengths) = upstream.model.pre_encode(mels.clone(), Some(&[37, 21]));
     let (got, got_lengths) = flipped.pre_encode(mels, Some(&[37, 21]));
     assert_eq!(got_lengths, want_lengths);
