@@ -25,9 +25,10 @@ pub const TOLERANCE_REPORT_ENV: &str = "BUNSEN_TEST_TOLERANCE_REPORT";
 /// With [`TOLERANCE_REPORT_ENV`] set, appends one tab-separated line for a
 /// comparison of `actual` against `expected` at `tolerance`: the caller's
 /// location, the backend, the tolerance (its `Debug`), the element count, the
-/// largest difference, and whether every pair passes [`ROUNDING`], [`REORDER`]
-/// and [`TOY`] (their base values) with ten times headroom. Unset, it does
-/// nothing.
+/// largest difference, whether every pair passes [`ROUNDING`], [`REORDER`]
+/// and [`TOY`] (their base values) with ten times headroom, and the relative
+/// tolerance an absolute floor of `1e-4`, `1e-3` and `1e-2` would each need.
+/// Unset, it does nothing.
 #[track_caller]
 pub(super) fn record(
     device: &Device,
@@ -53,8 +54,18 @@ pub(super) fn record(
                 .zip(expected)
                 .all(|(&a, &e)| tight.approx_eq(a, e))
     };
+    // The relative tolerance each absolute floor needs: the largest
+    // `|a - e| / max(|a|, |e|)` over the pairs the floor does not cover.
+    let needed = |floor: f32| {
+        actual
+            .iter()
+            .zip(expected)
+            .filter(|&(a, e)| (a - e).abs() >= floor)
+            .map(|(a, e)| (a - e).abs() / a.abs().max(e.abs()))
+            .fold(0.0f32, f32::max)
+    };
     let line = format!(
-        "{}:{}\t{:?}\t{:?}\t{}\t{:e}\t{}\t{}\t{}\n",
+        "{}:{}\t{:?}\t{:?}\t{}\t{:e}\t{}\t{}\t{}\t{:e}\t{:e}\t{:e}\n",
         location.file(),
         location.line(),
         TestBackend::of(device),
@@ -64,6 +75,9 @@ pub(super) fn record(
         headroom(ROUNDING),
         headroom(REORDER),
         headroom(TOY),
+        needed(1e-4),
+        needed(1e-3),
+        needed(1e-2),
     );
     if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(path) {
         let _ = file.write_all(line.as_bytes());
