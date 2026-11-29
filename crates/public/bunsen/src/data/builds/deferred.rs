@@ -3,6 +3,7 @@
 use alloc::{
     collections::BTreeMap,
     format,
+    string::String,
     sync::Arc,
 };
 use std::path::PathBuf;
@@ -14,6 +15,7 @@ use burn::tensor::{
 };
 
 use crate::{
+    burner::device::max_buffer_bytes,
     data::{
         builds::{
             BuildRef,
@@ -224,14 +226,7 @@ impl<H: ConstructInit> DeferredBuild<H> {
             return None;
         }
         let weights = self.config.converted_weights(planned)?;
-        let floats = [
-            FloatDType::F16,
-            FloatDType::BF16,
-            FloatDType::F32,
-            FloatDType::F64,
-        ]
-        .map(|d| (d, device.supports_dtype(DType::from(d))));
-        let facets = format!("policy {policy:?}\ndevice floats {floats:?}");
+        let facets = converted_facets(policy, device);
         let key = cache.converted_key(H::KIT, &weights, &facets)?;
         let path = cache.converted_path(H::KIT, &weights, &key)?;
         Some(Converted {
@@ -363,6 +358,27 @@ fn without(
     rest.resources
         .retain(|key, _| !weights.resources.contains_key(key));
     rest
+}
+
+/// The choices of a load a converted copy's key spells, beside its weights:
+/// the load policy; the float dtypes the device supports, which the copy's
+/// dtypes follow; and the largest buffer the device allocates, which decides
+/// what is stored in chunks ([`TokenTable`]).
+///
+/// [`TokenTable`]: crate::blocks::transformers::embedding::TokenTable
+fn converted_facets(
+    policy: crate::data::formats::LoadPolicy,
+    device: &Device,
+) -> String {
+    let floats = [
+        FloatDType::F16,
+        FloatDType::BF16,
+        FloatDType::F32,
+        FloatDType::F64,
+    ]
+    .map(|d| (d, device.supports_dtype(DType::from(d))));
+    let max_buffer = max_buffer_bytes(device);
+    format!("policy {policy:?}\ndevice floats {floats:?}\nmax buffer bytes {max_buffer:?}")
 }
 
 #[cfg(test)]
@@ -769,5 +785,23 @@ mod tests {
             entry,
         );
         BuildRef::named("catalog", build, Default::default())
+    }
+    /// A converted copy's key spells the device's largest buffer: none on
+    /// the CPU, wgpu's on a wgpu device, so a copy chunked for one is not
+    /// read on the other.
+    #[test]
+    fn test_converted_facets_spell_the_buffer_limit() {
+        let policy = crate::data::formats::LoadPolicy::load_as_stored();
+        let cpu = converted_facets(policy, &cpu_device());
+        assert!(cpu.starts_with("policy "), "{cpu}");
+        assert!(cpu.ends_with("\nmax buffer bytes None"), "{cpu}");
+        #[cfg(all(feature = "wgpu", not(feature = "cuda")))]
+        if std::env::var_os("BURN_DEVICE").is_none() {
+            let wgpu = converted_facets(policy, &crate::support::testing::performance_device());
+            assert!(
+                wgpu.ends_with("\nmax buffer bytes Some(2147483644)"),
+                "{wgpu}"
+            );
+        }
     }
 }
