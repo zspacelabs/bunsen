@@ -12,6 +12,15 @@ homepage = "https://zspacelabs.ai/bunsen/book/"
 documentation = "https://docs.rs/bunsen/latest/"
 description = "bunsen is a batteries included standard library for the burn frontier"
 
+# The test fixtures stay out of the published crate: their toy weights are
+# random floats that hardly compress, and they would carry it past crates.io's
+# 10 MiB upload limit. The one fixture the library compiles in (under
+# `testing`, `RecordedVoiceActivity::silero_jfk_moon_4s`) is kept.
+exclude = [
+    "/testdata/**",
+    "!/testdata/silero/jfk_moon_4s.json",
+]
+
 # docs.rs builds this feature list, not `all-features`: the backends only
 # change which device `support::testing::performance_device()` returns. The
 # book's API links resolve against this same list (`book/book.toml`,
