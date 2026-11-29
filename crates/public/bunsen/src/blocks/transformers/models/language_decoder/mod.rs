@@ -45,5 +45,8 @@ pub use ops::*;
 pub use stack_decoder::*;
 pub use wrapper::*;
 
+#[cfg(all(feature = "testing", feature = "store"))]
+pub mod testing;
+
 #[cfg(test)]
 mod tests;

@@ -9,10 +9,13 @@
 //! `model.talker_config`, and the weights load through
 //! [`load_talker_tensors`].
 
+use core::ops::Range;
+
 use burn::prelude::*;
 use serial_test::serial;
 
 use crate::{
+    blocks::transformers::embedding::RotarySet,
     burner::module::ModuleInit,
     kits::{
         speech::tts::qwen3_tts::{
@@ -22,8 +25,13 @@ use crate::{
         support::transformers::interop::TransformersConfigJson,
     },
     ops::transformers::attention::{
+        KVCache,
+        KVCacheConfig,
         KVCacheModel,
-        testing::KV_CACHE_STORAGES,
+        testing::{
+            DecoderToy,
+            check_decoder_toy,
+        },
     },
     support::testing::{
         ToyFixture,
@@ -77,8 +85,8 @@ fn test_toy_prefill_hidden() {
     );
 }
 
-/// Every mode's take: the prefill's last logits and each step's, through
-/// a KV cache of every storage, and uncached over the whole take.
+/// Every mode's take: the prefill's last logits and each step's, uncached
+/// over the whole take and through a KV cache of every storage.
 #[test]
 #[serial]
 fn test_toy_take_logits() {
@@ -88,43 +96,48 @@ fn test_toy_take_logits() {
         let io = |name: &str| format!("{mode}.{name}");
         let prompt = fixture.io::<3>(&io("prompt_embeds"));
         let steps = fixture.io::<2>(&io("step_embeds")).unsqueeze_dim::<3>(0);
-        let expected = fixture.io::<2>(&io("talker_logits"));
-        let [_, l, _] = prompt.dims();
-        let n = steps.dims()[1];
-        let rows = Tensor::cat(vec![prompt.clone(), steps.clone()], 1);
-        let r_emb = talker.rotary(l + n, fixture.device());
+        let expected = fixture.io::<2>(&io("talker_logits")).unsqueeze_dim::<3>(0);
+        let prompt_len = prompt.dims()[1];
+        let rows = Tensor::cat(vec![prompt, steps], 1);
+        let take = TakeToy {
+            talker: &talker,
+            r_emb: talker.rotary(rows.dims()[1], fixture.device()),
+            rows,
+            prompt_len,
+        };
+        check_decoder_toy(&take, expected.clone(), expected, prompt_len);
+    }
+}
 
-        let uncached = talker.logits(talker.forward_hidden(rows, &r_emb, None));
-        assert_io_close(
-            &format!("{mode}: uncached"),
-            uncached.slice(s![0..1, l - 1..l + n, ..]).squeeze_dim(0),
-            expected.clone(),
-        );
+/// A take as a decoder toy: the talker over the prompt and then the steps,
+/// a row at a time once the prompt is prefilled. Its logits start at the
+/// prompt's last row, the first the take samples from, as the fixture's do.
+struct TakeToy<'a> {
+    talker: &'a Qwen3TtsTalker,
+    rows: Tensor<3>,
+    r_emb: RotarySet,
+    prompt_len: usize,
+}
 
-        for storage in KV_CACHE_STORAGES {
-            let mut cache = talker
-                .kv_cache_config()
-                .with_seq_len(2)
-                .with_chunk_size(2)
-                .with_storage(storage)
-                .init(&prompt.device());
-            let prefill =
-                talker.logits(talker.forward_hidden(prompt.clone(), &r_emb, Some(&mut cache)));
-            let mut parts = vec![prefill.slice(s![.., l - 1..l, ..])];
-            for k in 0..n {
-                let step = steps.clone().slice(s![.., k..=k, ..]);
-                parts.push(talker.logits(talker.forward_hidden(step, &r_emb, Some(&mut cache))));
-            }
-            assert_eq!(
-                cache.pos(),
-                l + n,
-                "{mode}, {storage:?}: the cache's length"
-            );
-            assert_io_close(
-                &format!("{mode}, {storage:?}: cached"),
-                Tensor::cat(parts, 1).squeeze_dim(0),
-                expected.clone(),
-            );
-        }
+impl DecoderToy for TakeToy<'_> {
+    fn positions(&self) -> usize {
+        self.rows.dims()[1]
+    }
+
+    fn kv_cache_config(&self) -> KVCacheConfig {
+        self.talker.kv_cache_config()
+    }
+
+    fn logits(
+        &self,
+        range: Range<usize>,
+        cache: Option<&mut KVCache>,
+    ) -> Tensor<3> {
+        let skip = (self.prompt_len - 1).saturating_sub(range.start);
+        let rows = self.rows.clone().slice_dim(1, range);
+        let logits = self
+            .talker
+            .logits(self.talker.forward_hidden(rows, &self.r_emb, cache));
+        logits.slice_dim(1, skip..)
     }
 }

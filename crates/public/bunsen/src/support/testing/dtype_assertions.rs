@@ -80,6 +80,27 @@ mod tests {
         support::testing::cpu_device,
     };
 
+    /// The gap is the largest elementwise difference, whatever the dtype; the
+    /// bound is a fraction of the reference's largest magnitude, here 4.
+    #[test]
+    fn test_close_to_largest() {
+        let device = cpu_device();
+        let expected = Tensor::<1>::from_data([1.0f32, -4.0, 0.001], &device);
+        let actual = Tensor::<1>::from_data([1.1f32, -4.0, 0.1], &device).cast(DType::BF16);
+        let gap = max_abs_gap(actual.clone(), expected.clone());
+        assert!((gap - 0.1).abs() < 0.01, "{gap}");
+        assert_close_to_largest("toy", actual, expected, 0.05);
+    }
+
+    #[test]
+    #[should_panic(expected = "toy: off by 0.5, over 0.05 of the largest value 4")]
+    fn test_close_to_largest_refuses() {
+        let device = cpu_device();
+        let expected = Tensor::<1>::from_data([1.0f32, -4.0], &device);
+        let actual = Tensor::<1>::from_data([1.5f32, -4.0], &device);
+        assert_close_to_largest("toy", actual, expected, 0.05);
+    }
+
     /// A wrapped bf16 layer coerces; the bare layer fed an f32 input does not
     /// (burn-flex refuses the mixed op).
     #[test]
@@ -122,4 +143,45 @@ mod tests {
             "a block that does not coerce fails the check"
         );
     }
+}
+
+/// The fraction of the reference's largest magnitude a toy's bf16 run may be
+/// off by: bf16 keeps 8 bits of significand (a relative step of `2^-8`, about
+/// 0.4%), and a toy's few layers compound that to well under 5%. A kit that
+/// measured its own gap checks against that instead.
+pub const BF16_TOY_FRACTION: f32 = 0.05;
+
+/// The largest elementwise gap between `actual`, of any float dtype, and
+/// `expected`, in `f32`.
+pub fn max_abs_gap<const D: usize>(
+    actual: Tensor<D>,
+    expected: Tensor<D>,
+) -> f32 {
+    (actual.cast(DType::F32) - expected.cast(DType::F32))
+        .abs()
+        .max()
+        .into_scalar::<f32>()
+}
+
+/// Asserts `actual`, of any float dtype, is within `fraction` of `expected`'s
+/// largest magnitude everywhere: `max |actual - expected| <= fraction * max
+/// |expected|`. The check for a model run in a narrower dtype against its
+/// `f32` answers, where an elementwise relative tolerance fails on the
+/// smallest values.
+///
+/// # Panics
+/// When the gap is over the bound; the message names `what` and both.
+#[track_caller]
+pub fn assert_close_to_largest<const D: usize>(
+    what: &str,
+    actual: Tensor<D>,
+    expected: Tensor<D>,
+    fraction: f32,
+) {
+    let scale = expected.clone().abs().max().into_scalar::<f32>();
+    let gap = max_abs_gap(actual, expected);
+    assert!(
+        gap <= fraction * scale,
+        "{what}: off by {gap}, over {fraction} of the largest value {scale}"
+    );
 }

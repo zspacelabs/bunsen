@@ -11,8 +11,6 @@
 //! [`load_gemma_tensors`], so the reader and the loader are under test
 //! too.
 
-use core::ops::Range;
-
 use burn::prelude::*;
 use serial_test::serial;
 
@@ -24,80 +22,43 @@ use crate::{
     blocks::transformers::models::language_decoder::{
         LmDecoderModel,
         LmKvForwardHidden,
+        testing::LmToy,
     },
     burner::module::ModuleInit,
-    ops::transformers::attention::{
-        KVCache,
-        KVCacheConfig,
-        KVCacheModel,
-        testing::{
-            DecoderToy,
-            check_decoder_toy,
-        },
-    },
+    ops::transformers::attention::testing::check_decoder_toy,
     support::testing::{
+        BF16_TOY_FRACTION,
         ToyFixture,
+        assert_close_to_largest,
         assert_io_close,
+        cpu_device,
         guarded_performance_device,
         testdata,
     },
 };
-
-struct Toy {
-    model: LmDecoderModel,
-    fixture: ToyFixture,
-    device: Device,
-}
-
 /// The toys: their names under `testdata/gemma/`.
 const TOYS: [&str; 4] = ["gemma3_toy", "gemma3_toy_mqa", "gemma2_toy", "gemma_toy"];
 
-impl Toy {
-    fn load_on(
-        name: &str,
-        device: &Device,
-    ) -> Self {
-        let dir = testdata!("gemma");
-        let config = gemma_config_from_path(&dir.join(format!("{name}.config.json")))
-            .expect("read the toy config");
-        let mut fixture = ToyFixture::load(dir.join(format!("{name}.safetensors")), device);
-        let mut model: LmDecoderModel = config.init(device);
-        let applied = load_gemma_tensors(&mut model, fixture.take_weights(), None)
-            .expect("load the toy weights");
-        assert!(applied.unused.is_empty(), "{name}: {:?}", applied.unused);
-        Self {
-            model,
-            fixture,
-            device: device.clone(),
-        }
-    }
-
-    fn ids(&self) -> Tensor<2, Int> {
-        self.fixture.ids()
+/// The toy `name` under `testdata/gemma/`, on `device`, its weights loaded.
+fn load_toy(
+    name: &str,
+    device: &Device,
+) -> LmToy {
+    let dir = testdata!("gemma");
+    let config = gemma_config_from_path(&dir.join(format!("{name}.config.json")))
+        .expect("read the toy config");
+    let mut fixture = ToyFixture::load(dir.join(format!("{name}.safetensors")), device);
+    let mut model: LmDecoderModel = config.init(device);
+    let applied =
+        load_gemma_tensors(&mut model, fixture.take_weights(), None).expect("load the toy weights");
+    assert!(applied.unused.is_empty(), "{name}: {:?}", applied.unused);
+    LmToy {
+        name: name.to_string(),
+        model,
+        fixture,
+        device: device.clone(),
     }
 }
-
-impl DecoderToy for Toy {
-    fn positions(&self) -> usize {
-        self.ids().dims()[1]
-    }
-
-    fn kv_cache_config(&self) -> KVCacheConfig {
-        self.model.kv_cache_config()
-    }
-
-    fn logits(
-        &self,
-        range: Range<usize>,
-        cache: Option<&mut KVCache>,
-    ) -> Tensor<3> {
-        let embeds = self.model.embed(self.ids().slice_dim(1, range));
-        let r_emb = self.model.rotary(self.positions(), &self.device);
-        self.model
-            .logits(self.model.forward_hidden(embeds, &r_emb, cache))
-    }
-}
-
 /// An uncached pass is `transformers`' forward: the first layer, the
 /// normalized hidden states, and the logits.
 #[test]
@@ -105,7 +66,7 @@ impl DecoderToy for Toy {
 fn test_toy_forward() {
     let (device, _memory) = guarded_performance_device();
     for name in TOYS {
-        let toy = Toy::load_on(name, &device);
+        let toy = load_toy(name, &device);
         let model = &toy.model;
         let embeds = model.embed(toy.ids());
         let r_emb = model.rotary(embeds.dims()[1], &toy.device);
@@ -126,7 +87,7 @@ fn test_toy_forward() {
 fn test_toy_cached_decode() {
     let (device, _memory) = guarded_performance_device();
     for name in TOYS {
-        let toy = Toy::load_on(name, &device);
+        let toy = load_toy(name, &device);
         let logits: Tensor<3> = toy.fixture.io("logits");
         check_decoder_toy(&toy, logits.clone(), logits, 3);
     }
@@ -139,35 +100,14 @@ fn test_toy_cached_decode() {
 #[test]
 #[serial]
 fn test_toy_mixed_dtype() {
-    use burn::{
-        module::Module,
-        tensor::DType,
-    };
-
-    use crate::{
-        burner::module::DTypeMapper,
-        support::testing::cpu_device,
-    };
-
     let device = cpu_device();
     for name in TOYS {
-        let toy = Toy::load_on(name, &device);
-        let half = toy.model.clone().map(&mut DTypeMapper::new(DType::BF16));
-        let embeds = half.embed(toy.ids());
-        assert_eq!(embeds.dtype(), DType::BF16, "{name}: the stream is bf16");
-        let r_emb = half.rotary(embeds.dims()[1], &device);
-        let logits = half.logits(half.forward_hidden(embeds, &r_emb, None));
-        assert_eq!(
-            logits.dtype(),
-            DType::F32,
-            "{name}: the logits leave in f32"
-        );
-        let expected: Tensor<3> = toy.fixture.io("logits");
-        let gap = (logits - expected.clone()).abs().max().into_scalar::<f32>();
-        let scale = expected.abs().max().into_scalar::<f32>();
-        assert!(
-            gap <= 0.05 * scale,
-            "{name}: bf16 logits {gap} from f32 (max {scale})"
+        let toy = load_toy(name, &device);
+        assert_close_to_largest(
+            name,
+            toy.bf16_logits(),
+            toy.fixture.io("logits"),
+            BF16_TOY_FRACTION,
         );
     }
 }

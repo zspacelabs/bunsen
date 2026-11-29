@@ -1,7 +1,7 @@
 //! The engine on the toy model and codec, through the TTS driver.
 //!
-//! The toy's text table is 48 rows, so its text is read by [`Words`]: the
-//! chat specials and roles as one id each (as the release's tokenizer reads
+//! The toy's text table is 48 rows, so its text is read by [`WORDS_TOKENIZER`]:
+//! the chat specials and roles as one id each (as the release's tokenizer reads
 //! them), every other character as its own id below the specials.
 
 use std::{
@@ -17,7 +17,6 @@ use crate::{
     burner::module::ModuleInit,
     errors::{
         BunsenErrorKind,
-        BunsenResult,
         testing::ErrorMatcher,
     },
     kits::{
@@ -50,10 +49,7 @@ use crate::{
         },
         support::{
             text::BunsenLanguageTag,
-            tokens::{
-                Detokenizer,
-                Tokenizer,
-            },
+            tokens::testing::ToyTokenizer,
             transformers::interop::TransformersConfigJson,
         },
     },
@@ -69,8 +65,7 @@ use crate::{
 /// The toy's text ids: the chat specials and roles one id each, the
 /// generator's (`tools/gen_qwen3_tts_toy_fixtures.py`), any other character
 /// `4 + (c mod 30)`.
-#[derive(Debug)]
-struct Words;
+const WORDS_TOKENIZER: ToyTokenizer = ToyTokenizer::new(4, 30, 48).with_specials(&WORDS);
 
 const WORDS: [(&str, i64); 5] = [
     ("<|im_start|>", 40),
@@ -79,63 +74,6 @@ const WORDS: [(&str, i64); 5] = [
     ("user", 44),
     ("\n", 43),
 ];
-
-impl Detokenizer for Words {
-    fn detokenize(
-        &self,
-        ids: &[i64],
-    ) -> BunsenResult<String> {
-        Ok(ids.iter().map(i64::to_string).collect::<Vec<_>>().join(" "))
-    }
-}
-
-impl Tokenizer for Words {
-    fn encode(
-        &self,
-        text: &str,
-    ) -> BunsenResult<Vec<i64>> {
-        let mut ids = Vec::new();
-        let mut rest = text;
-        while let Some(c) = rest.chars().next() {
-            match WORDS.iter().find(|(word, _)| rest.starts_with(word)) {
-                Some((word, id)) => {
-                    ids.push(*id);
-                    rest = &rest[word.len()..];
-                }
-                None => {
-                    ids.push(4 + i64::from(u32::from(c) % 30));
-                    rest = &rest[c.len_utf8()..];
-                }
-            }
-        }
-        Ok(ids)
-    }
-
-    fn encode_plain(
-        &self,
-        text: &str,
-    ) -> BunsenResult<Vec<i64>> {
-        self.encode(text)
-    }
-
-    fn token_id(
-        &self,
-        content: &str,
-    ) -> Option<i64> {
-        WORDS.iter().find(|(w, _)| *w == content).map(|(_, id)| *id)
-    }
-
-    fn contains(
-        &self,
-        id: i64,
-    ) -> bool {
-        (0..48).contains(&id)
-    }
-
-    fn len(&self) -> usize {
-        48
-    }
-}
 
 /// The toy as a construct: its model and codec, its ids, greedy takes of at
 /// most 5 frames, and a rate of 300 Hz (24 samples a frame, 12.5 frames a
@@ -199,10 +137,10 @@ fn construct(
     })
 }
 
-fn engine(config: Qwen3TtsEngineConfig) -> Qwen3TtsEngine<Words> {
+fn engine(config: Qwen3TtsEngineConfig) -> Qwen3TtsEngine<ToyTokenizer> {
     Qwen3TtsEngine::new(
         construct(Qwen3TtsModelKind::CustomVoice, false),
-        Words,
+        WORDS_TOKENIZER,
         config,
     )
     .expect("the toy engine")
@@ -428,7 +366,7 @@ fn test_refusals() {
 
     let error = Qwen3TtsEngine::new(
         construct(Qwen3TtsModelKind::CustomVoice, false),
-        Words,
+        WORDS_TOKENIZER,
         Qwen3TtsEngineConfig::new().with_default_voice(Some("nobody".into())),
     )
     .unwrap_err();
@@ -436,7 +374,7 @@ fn test_refusals() {
 
     let error = Qwen3TtsEngine::new(
         construct(Qwen3TtsModelKind::CustomVoice, false),
-        Words,
+        WORDS_TOKENIZER,
         Qwen3TtsEngineConfig::new().with_decode(Some(Qwen3TtsDecodeConfig::new().with_chunk(0))),
     )
     .unwrap_err();
@@ -453,7 +391,7 @@ fn test_instruction_and_design() {
     let instructed = qwen3_tts_driver(
         Qwen3TtsEngine::new(
             construct(Qwen3TtsModelKind::CustomVoice, true),
-            Words,
+            WORDS_TOKENIZER,
             Qwen3TtsEngineConfig::new().with_default_voice(Some("ryan".into())),
         )
         .unwrap(),
@@ -466,7 +404,7 @@ fn test_instruction_and_design() {
 
     let design = Qwen3TtsEngine::new(
         construct(Qwen3TtsModelKind::VoiceDesign, false),
-        Words,
+        WORDS_TOKENIZER,
         Qwen3TtsEngineConfig::new(),
     )
     .unwrap();

@@ -26,6 +26,7 @@ use crate::{
         models::language_decoder::{
             LmDecoderModel,
             LmKvForwardHidden,
+            testing::LmToy,
         },
     },
     burner::module::ModuleInit,
@@ -43,7 +44,9 @@ use crate::{
     support::testing::{
         ToyFixture,
         assert_io_close_within,
+        cpu_device,
         guarded_performance_device,
+        max_abs_gap,
         testdata,
     },
 };
@@ -70,68 +73,56 @@ fn close<const D: usize>(
         burn::tensor::Tolerance::rel_abs(rel, abs),
     );
 }
-
-struct Toy {
-    model: LmDecoderModel,
-    fixture: ToyFixture,
-    device: Device,
-}
-
 /// The toys: their names under `testdata/qwen3_5/`.
 const TOYS: [&str; 2] = ["toy", "toy_untied"];
 
-impl Toy {
-    fn load_on(
-        name: &str,
-        device: &Device,
-    ) -> Self {
-        let dir = testdata!("qwen3_5");
-        let config = qwen3_5_config_from_path(&dir.join(format!("{name}.config.json")))
-            .expect("read the toy config");
-        let mut fixture = ToyFixture::load(dir.join(format!("{name}.safetensors")), device);
-        let mut model: LmDecoderModel = config.init(device);
-        let applied = load_qwen3_5_tensors(&mut model, &config, fixture.take_weights(), None)
-            .expect("load the toy weights");
-        // Unused: the dropped vision tower and prediction head, and a tied
-        // toy's decoy head, which a tied model has nowhere to load.
-        let dropped = |n: &String| n.starts_with("model.visual.") || n.starts_with("mtp.");
-        let rest: Vec<_> = applied.unused.iter().filter(|n| !dropped(n)).collect();
-        if config.tied_head {
-            assert_eq!(rest, ["decoder.head.proj.weight"], "{name}");
-        } else {
-            assert!(rest.is_empty(), "{name}: {rest:?}");
-        }
-        assert!(
-            applied
-                .unused
-                .iter()
-                .any(|n| n.starts_with("model.visual."))
-                && applied.unused.iter().any(|n| n.starts_with("mtp.")),
-            "{name}: the toy carries a vision tower and a prediction head"
-        );
-        Self {
-            model,
-            fixture,
-            device: device.clone(),
-        }
+/// The toy `name` under `testdata/qwen3_5/`, on `device`, its weights loaded.
+fn load_toy(
+    name: &str,
+    device: &Device,
+) -> LmToy {
+    let dir = testdata!("qwen3_5");
+    let config = qwen3_5_config_from_path(&dir.join(format!("{name}.config.json")))
+        .expect("read the toy config");
+    let mut fixture = ToyFixture::load(dir.join(format!("{name}.safetensors")), device);
+    let mut model: LmDecoderModel = config.init(device);
+    let applied = load_qwen3_5_tensors(&mut model, &config, fixture.take_weights(), None)
+        .expect("load the toy weights");
+    // Unused: the dropped vision tower and prediction head, and a tied
+    // toy's decoy head, which a tied model has nowhere to load.
+    let dropped = |n: &String| n.starts_with("model.visual.") || n.starts_with("mtp.");
+    let rest: Vec<_> = applied.unused.iter().filter(|n| !dropped(n)).collect();
+    if config.tied_head {
+        assert_eq!(rest, ["decoder.head.proj.weight"], "{name}");
+    } else {
+        assert!(rest.is_empty(), "{name}: {rest:?}");
     }
-
-    fn ids(&self) -> Tensor<2, Int> {
-        self.fixture.ids()
-    }
-
-    /// The first full-attention layer's index.
-    fn first_full(&self) -> usize {
-        self.model
-            .decoder
-            .stack
-            .layer_attends()
+    assert!(
+        applied
+            .unused
             .iter()
-            .position(|&a| a)
-            .expect("a full layer")
+            .any(|n| n.starts_with("model.visual."))
+            && applied.unused.iter().any(|n| n.starts_with("mtp.")),
+        "{name}: the toy carries a vision tower and a prediction head"
+    );
+    LmToy {
+        name: name.to_string(),
+        model,
+        fixture,
+        device: device.clone(),
     }
 }
 
+/// The first full-attention layer's index.
+fn first_full(toy: &LmToy) -> usize {
+    toy.model
+        .decoder
+        .stack
+        .layer_attends()
+        .iter()
+        .position(|&a| a)
+        .expect("a full layer")
+}
 /// An uncached pass is `transformers`' forward: the first (linear) layer,
 /// the first full layer, the normalized hidden states, and the logits.
 #[test]
@@ -139,11 +130,11 @@ impl Toy {
 fn test_toy_forward() {
     let (device, _memory) = guarded_performance_device();
     for name in TOYS {
-        let toy = Toy::load_on(name, &device);
+        let toy = load_toy(name, &device);
         let model = &toy.model;
         let embeds = model.embed(toy.ids());
         let r_emb = model.rotary(embeds.dims()[1], &toy.device);
-        let full = toy.first_full();
+        let full = first_full(&toy);
         let mut x = embeds.clone();
         for (i, layer) in model.decoder.stack.layers.iter().enumerate().take(full + 1) {
             x = layer.forward(x, r_emb.for_layer(i), &mut None);
@@ -183,7 +174,7 @@ fn test_toy_forward() {
 fn test_toy_cached_decode() {
     let (device, _memory) = guarded_performance_device();
     for name in TOYS {
-        let toy = Toy::load_on(name, &device);
+        let toy = load_toy(name, &device);
         let expected: Tensor<3> = toy.fixture.io("logits");
         let n = toy.ids().dims()[1];
         let prefill = 3;
@@ -194,7 +185,7 @@ fn test_toy_cached_decode() {
 }
 
 fn check_cached_decode(
-    toy: &Toy,
+    toy: &LmToy,
     expected: &Tensor<3>,
     n: usize,
     prefill: usize,
@@ -229,31 +220,10 @@ const TRANSFORMERS_BF16_GAP: [(&str, f32); 2] = [("toy", 1.40), ("toy_untied", 0
 #[test]
 #[serial]
 fn test_toy_mixed_dtype() {
-    use burn::{
-        module::Module,
-        tensor::DType,
-    };
-
-    use crate::{
-        burner::module::DTypeMapper,
-        support::testing::cpu_device,
-    };
-
     let device = cpu_device();
     for name in TOYS {
-        let toy = Toy::load_on(name, &device);
-        let half = toy.model.clone().map(&mut DTypeMapper::new(DType::BF16));
-        let embeds = half.embed(toy.ids());
-        assert_eq!(embeds.dtype(), DType::BF16, "{name}: the stream is bf16");
-        let r_emb = half.rotary(embeds.dims()[1], &device);
-        let logits = half.logits(half.forward_hidden(embeds, &r_emb, None));
-        assert_eq!(
-            logits.dtype(),
-            DType::F32,
-            "{name}: the logits leave in f32"
-        );
-        let expected: Tensor<3> = toy.fixture.io("logits");
-        let gap = (logits - expected).abs().max().into_scalar::<f32>();
+        let toy = load_toy(name, &device);
+        let gap = max_abs_gap(toy.bf16_logits(), toy.fixture.io("logits"));
         let bound = 2.0
             * TRANSFORMERS_BF16_GAP
                 .iter()

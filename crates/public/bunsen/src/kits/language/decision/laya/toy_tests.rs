@@ -24,13 +24,9 @@ use super::{
 };
 use crate::{
     burner::module::ModuleInit,
-    errors::BunsenResult,
     kits::{
         language::encoders::modernbert::interop::transformers::modernbert_config_from_path,
-        support::tokens::{
-            Detokenizer,
-            Tokenizer,
-        },
+        support::tokens::testing::ToyTokenizer,
     },
     support::testing::{
         ToyFixture,
@@ -119,54 +115,12 @@ fn test_toy_forward() {
 /// `[MASK]` 3, and each other byte `4 + byte % 36`, a special token's
 /// spelling included. Ids render as their numbers: the tests read no text
 /// back.
-#[derive(Debug)]
-struct Bytes;
-
-impl Detokenizer for Bytes {
-    fn detokenize(
-        &self,
-        ids: &[i64],
-    ) -> BunsenResult<String> {
-        Ok(ids.iter().map(i64::to_string).collect::<Vec<_>>().join(" "))
-    }
-}
-
-impl Tokenizer for Bytes {
-    fn encode(
-        &self,
-        text: &str,
-    ) -> BunsenResult<Vec<i64>> {
-        Ok(text.bytes().map(|b| 4 + i64::from(b) % 36).collect())
-    }
-
-    fn encode_plain(
-        &self,
-        text: &str,
-    ) -> BunsenResult<Vec<i64>> {
-        self.encode(text)
-    }
-
-    fn contains(
-        &self,
-        id: i64,
-    ) -> bool {
-        (0..40).contains(&id)
-    }
-
-    fn len(&self) -> usize {
-        40
-    }
-
-    fn token_id(
-        &self,
-        content: &str,
-    ) -> Option<i64> {
-        ["[PAD]", "[CLS]", "[SEP]", "[MASK]"]
-            .iter()
-            .position(|s| *s == content)
-            .map(|i| i as i64)
-    }
-}
+const BYTES: ToyTokenizer = ToyTokenizer::new(4, 36, 40).with_specials(&[
+    ("[PAD]", 0),
+    ("[CLS]", 1),
+    ("[SEP]", 2),
+    ("[MASK]", 3),
+]);
 
 /// Questions of every kind, decided together in one padded batch, are each
 /// answered as when asked alone; each answer is a distribution over its
@@ -179,7 +133,7 @@ fn test_decide_batches_alike() {
     let specials = LayaSpecials::from_tokenizer_config(
         r#"{"cls_token": "[CLS]", "sep_token": "[SEP]", "mask_token": "[MASK]",
             "pad_token": "[PAD]"}"#,
-        &Bytes,
+        &BYTES,
     )
     .unwrap();
     let agent = LayaAgentMirror::from_json(
@@ -199,14 +153,14 @@ fn test_decide_batches_alike() {
     let state = "the call failed twice";
     let together = toy
         .model
-        .decide(&Bytes, &specials, &agent, state, &questions, &device)
+        .decide(&BYTES, &specials, &agent, state, &questions, &device)
         .unwrap();
     assert_eq!(together.len(), 3);
     for (q, answer) in questions.iter().zip(&together) {
         let alone = toy
             .model
             .decide(
-                &Bytes,
+                &BYTES,
                 &specials,
                 &agent,
                 state,
