@@ -92,6 +92,10 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
                 VIT_CONTRACT,
                 VIT_KIT,
             },
+            xcit::pretrained::{
+                XCIT_CONTRACT,
+                XCIT_KIT,
+            },
         },
         language::{
             decision::laya::pretrained::{
@@ -145,6 +149,7 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
         contract(DEIT_KIT, DEIT_CONTRACT),
         contract(BEIT_KIT, BEIT_CONTRACT),
         contract(CAIT_KIT, CAIT_CONTRACT),
+        contract(XCIT_KIT, XCIT_CONTRACT),
         contract(SWIN_V1_KIT, SWIN_V1_CONTRACT),
         contract(SWIN_V2_KIT, SWIN_V2_CONTRACT),
         contract(GEMMA_KIT, GEMMA_CONTRACT),

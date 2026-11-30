@@ -19,6 +19,7 @@
 //! | [`images::classification::deit`] | `DeiT` and `DeiT` III, `ViT`s with an optional distillation token and second classifier, with 16 `timm` checkpoints by name. |
 //! | [`images::classification::beit`] | `BEiT` and `BEiT` v2, `ViT`s whose attention adds a relative position bias per layer, with `timm`'s checkpoints by name. |
 //! | [`images::classification::cait`] | `CaiT`, `ViT`s with talking-heads attention whose class token joins after the transformer, with `timm`'s checkpoints by name. |
+//! | [`images::classification::xcit`] | `XCiT`, image transformers whose attention mixes channels, over a conv stem, their class token joining after the transformer, as the generic vision encoder, with `timm`'s checkpoints by name. |
 //! | [`images::classification::regnet`] | `RegNetX`, `RegNetY`, `RegNetV` and `RegNetZ`, as the generic conv net, their widths generated from `timm`'s configs, with `timm`'s checkpoints by name. |
 //! | [`images::classification::resnetv2`] | The pre-activation `ResNetV2` and `BiT`, as the generic conv net, with `timm`'s checkpoints by name. |
 //! | [`images::classification::res2net`] | `Res2Net` and `Res2NeXt`, `ResNet`s whose bottlenecks mix by a scale split, with `timm`'s checkpoints by name. |
