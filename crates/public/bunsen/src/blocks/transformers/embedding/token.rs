@@ -3,19 +3,23 @@
 use burn::{
     Tensor,
     config::Config,
-    module::{
-        Module,
-        Param,
-    },
+    module::Module,
     nn::Initializer,
     prelude::Int,
     tensor::Device,
 };
 
 use crate::{
-    blocks::norm::{
-        BunsenNormalization,
-        BunsenNormalizationConfig,
+    blocks::{
+        norm::{
+            BunsenNormalization,
+            BunsenNormalizationConfig,
+        },
+        transformers::embedding::{
+            TokenTable,
+            TokenTableConfig,
+            TokenTableMeta,
+        },
     },
     burner::{
         module::ModuleInit,
@@ -74,6 +78,20 @@ pub struct TokenEmbeddingConfig {
     /// The table's initializer.
     #[config(default = "Initializer::Normal { mean: 0.0, std: 1.0 }")]
     pub initializer: Initializer,
+
+    /// The table's rows per chunk ([`TokenTableConfig::chunk_rows`]); `None`,
+    /// whole unless the device cannot hold it in one buffer.
+    #[config(default = "None")]
+    pub chunk_rows: Option<usize>,
+}
+
+impl TokenEmbeddingConfig {
+    /// The table's config.
+    pub fn table(&self) -> TokenTableConfig {
+        TokenTableConfig::new(self.n_vocab, self.d_model)
+            .with_chunk_rows(self.chunk_rows)
+            .with_initializer(self.initializer.clone())
+    }
 }
 
 impl TokenEmbeddingMeta for TokenEmbeddingConfig {
@@ -102,7 +120,7 @@ impl ModuleInit<TokenEmbedding> for TokenEmbeddingConfig {
             .into());
         }
         Ok(TokenEmbedding {
-            weight: self.initializer.init([self.n_vocab, self.d_model], device),
+            weight: self.table().try_init(device)?,
             norm_eps: self.norm_eps,
             norm: self
                 .norm
@@ -119,7 +137,9 @@ impl ModuleInit<TokenEmbedding> for TokenEmbeddingConfig {
 /// scaled.
 ///
 /// The table is `weight`, as in burn's `Embedding`, so a checkpoint's
-/// `embed_tokens.weight` loads as it would there. The scale is rounded to the
+/// `embed_tokens.weight` loads as it would there; a table one buffer of the
+/// device cannot hold is chunked ([`TokenTable`]), and loads from the same
+/// tensor. The scale is rounded to the
 /// table's dtype before it is applied, as `transformers` casts it: in
 /// bf16, `√1152` is `34.0`.
 ///
@@ -132,7 +152,7 @@ impl ModuleInit<TokenEmbedding> for TokenEmbeddingConfig {
 #[derive(Module, Debug)]
 pub struct TokenEmbedding {
     /// `[n_vocab, d_model]`: the table.
-    pub weight: Param<Tensor<2>>,
+    pub weight: TokenTable,
 
     /// The epsilon of the norm on each row, if there is one.
     #[module(skip)]
@@ -148,18 +168,18 @@ pub struct TokenEmbedding {
 
 impl TokenEmbeddingMeta for TokenEmbedding {
     fn n_vocab(&self) -> usize {
-        self.weight.dims()[0]
+        self.weight.n_rows()
     }
 
     fn d_model(&self) -> usize {
-        self.weight.dims()[1]
+        self.weight.d_model()
     }
 }
 
 impl TokenEmbedding {
     /// The scale as applied: rounded to the table's dtype.
     pub fn applied_scale(&self) -> Option<f64> {
-        let dtype = crate::burner::tensor::param_float_dtype(&self.weight);
+        let dtype = self.weight.dtype();
         self.scale.map(|scale| round_scalar_to_dtype(scale, dtype))
     }
 
@@ -176,7 +196,7 @@ impl TokenEmbedding {
     ) -> Tensor<3> {
         #[cfg(any(debug_assertions, test))]
         let [batch, seq] = crate::contracts::unpack_shape_contract!(["batch", "seq"], &ids.dims());
-        let x = burn::tensor::module::embedding(self.weight.val(), ids);
+        let x = self.weight.lookup(ids);
         let x = match self.norm_eps {
             Some(eps) => RmsNormOptions::default().with_eps(eps as f32).norm(x),
             None => x,
@@ -201,9 +221,12 @@ impl TokenEmbedding {
 
 #[cfg(test)]
 mod tests {
-    use burn::tensor::{
-        TensorData,
-        Tolerance,
+    use burn::{
+        module::Param,
+        tensor::{
+            TensorData,
+            Tolerance,
+        },
     };
     use serial_test::serial;
 
@@ -215,10 +238,8 @@ mod tests {
 
     fn table(device: &Device) -> TokenEmbedding {
         let mut embedding: TokenEmbedding = TokenEmbeddingConfig::new(3, 2).init(device);
-        embedding.weight = Param::from_tensor(Tensor::from_floats(
-            [[1.0, 2.0], [3.0, -4.0], [0.5, 0.5]],
-            device,
-        ));
+        embedding.weight =
+            Tensor::<2>::from_floats([[1.0, 2.0], [3.0, -4.0], [0.5, 0.5]], device).into();
         embedding
     }
 
@@ -290,12 +311,15 @@ mod tests {
         {
             use burn::store::ModuleSnapshot;
 
-            let names: Vec<String> = embedding
-                .collect(None, None, false)
-                .into_iter()
-                .map(|t| t.name)
-                .collect();
-            assert_eq!(names, ["weight", "norm.Layer.gamma"]);
+            let names = |skip_enum_variants: bool| -> Vec<String> {
+                embedding
+                    .collect(None, None, skip_enum_variants)
+                    .into_iter()
+                    .map(|t| t.name)
+                    .collect()
+            };
+            assert_eq!(names(false), ["weight.Whole", "norm.Layer.gamma"]);
+            assert_eq!(names(true), ["weight", "norm.gamma"]);
         }
 
         // [3, -4]: mean -0.5, variance 12.25, so (±3.5 / 3.5) · gain.

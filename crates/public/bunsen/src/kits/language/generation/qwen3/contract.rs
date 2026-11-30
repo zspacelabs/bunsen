@@ -246,10 +246,7 @@ mod tests {
                 decode_cached,
             },
         },
-        ops::{
-            embedding::unembed,
-            transformers::attention::KVCacheStorage,
-        },
+        ops::transformers::attention::KVCacheStorage,
         support::testing::{
             ROUNDING,
             assert_meta,
@@ -368,7 +365,7 @@ mod tests {
         let hidden = model.forward_hidden(model.embed(tokens), &model.rotary(3, &device), None);
         let logits = model.logits(hidden.clone());
         assert_tensors_close(&logits, &head.forward(hidden.clone()), ROUNDING);
-        let tied = unembed(model.embedding.weight.val(), hidden);
+        let tied = model.embedding.weight.unembed(hidden);
         assert!(
             !logits.all_close(tied, None, None),
             "the logits are not the embedding's"

@@ -5,10 +5,7 @@ use alloc::string::ToString;
 use burn::{
     Tensor,
     config::Config,
-    module::{
-        Module,
-        Param,
-    },
+    module::Module,
     nn::{
         Linear,
         LinearConfig,
@@ -21,13 +18,13 @@ use burn::{
 };
 
 use crate::{
+    blocks::transformers::embedding::TokenTable,
     burner::module::ModuleInit,
     errors::{
         BunsenResult,
         ConstraintError,
         Rule,
     },
-    ops::embedding::unembed,
 };
 
 /// Common meta for [`LmHead`] and [`LmHeadConfig`].
@@ -177,7 +174,7 @@ impl LmHead {
     pub fn forward(
         &self,
         hidden: Tensor<3>,
-        table: Option<&Param<Tensor<2>>>,
+        table: Option<&TokenTable>,
     ) -> Tensor<3> {
         let [batch, seq] = crate::contracts::unpack_shape_contract!(
             ["batch", "seq", "d_model"],
@@ -188,10 +185,9 @@ impl LmHead {
         let _ = (batch, seq);
         let y = match &self.proj {
             Some(proj) => proj.forward(hidden),
-            None => unembed(
-                table.expect("a tied head is handed its token table").val(),
-                hidden,
-            ),
+            None => table
+                .expect("a tied head is handed its token table")
+                .unembed(hidden),
         };
         let y = match self.vocab {
             Some(vocab) if vocab < y.dims()[2] => y.slice_dim(2, 0..vocab),
@@ -226,6 +222,7 @@ mod tests {
     use super::*;
     use crate::{
         errors::testing::ErrorMatcher,
+        ops::embedding::unembed,
         support::testing::{
             assert_tensors_close,
             cpu_device,
@@ -233,13 +230,12 @@ mod tests {
         },
     };
 
-    fn table(device: &Device) -> Param<Tensor<2>> {
-        Param::from_tensor(seeded_tensor::<2>(
-            1,
-            [12, 4],
-            Distribution::Default,
-            device,
-        ))
+    fn table_tensor(device: &Device) -> Tensor<2> {
+        seeded_tensor::<2>(1, [12, 4], Distribution::Default, device)
+    }
+
+    fn table(device: &Device) -> TokenTable {
+        table_tensor(device).into()
     }
 
     fn hidden(device: &Device) -> Tensor<3> {
@@ -257,7 +253,7 @@ mod tests {
         let (table, hidden) = (table(&device), hidden(&device));
         assert_tensors_close(
             &head.forward(hidden.clone(), Some(&table)),
-            &unembed(table.val(), hidden),
+            &unembed(table_tensor(&device), hidden),
             Tolerance::default(),
         );
     }
@@ -299,7 +295,7 @@ mod tests {
         let logits = head.forward(hidden.clone(), Some(&table));
         assert_eq!(logits.dims(), [2, 3, 10]);
         assert_eq!(logits.dtype(), DType::F32);
-        let raw = unembed(table.val(), hidden).slice_dim(2, 0..10);
+        let raw = unembed(table_tensor(&device), hidden).slice_dim(2, 0..10);
         assert!(
             raw.clone().abs().max().into_scalar::<f32>() > cap as f32,
             "the cap binds"
