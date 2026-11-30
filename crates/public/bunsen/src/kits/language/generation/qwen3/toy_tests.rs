@@ -17,13 +17,10 @@ use super::interop::transformers::{
     qwen3_config_from_path,
 };
 use crate::{
-    blocks::transformers::{
-        embedding::TokenTableMeta,
-        models::language_decoder::{
-            LmDecoderModel,
-            LmKvForwardHidden,
-            testing::LmToy,
-        },
+    blocks::transformers::models::language_decoder::{
+        LmDecoderModel,
+        LmKvForwardHidden,
+        testing::LmToy,
     },
     burner::module::{
         ModuleInit,
