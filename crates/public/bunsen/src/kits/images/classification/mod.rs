@@ -33,6 +33,10 @@
 //!   position bias per layer, built the same way. 7 prefabs, loaded from timm's
 //!   hub repos through
 //!   [`default_beit_factory`](beit::pretrained::default_beit_factory).
+//! - [`cait`]: `CaiT`, `ViT`s with talking-heads attention whose class token
+//!   joins after the transformer, in class-attention layers, built the same
+//!   way. 10 prefabs, loaded from timm's hub repos through
+//!   [`default_cait_factory`](cait::pretrained::default_cait_factory).
 //! - [`regnet`]: `RegNetX`, `RegNetY`, `RegNetV` and `RegNetZ`, built as the
 //!   generic conv net, their widths generated from timm's configs; prefabs and
 //!   timm's hub repos, loaded by name through
@@ -60,6 +64,7 @@
 //! through.
 
 pub mod beit;
+pub mod cait;
 pub mod deit;
 pub mod driver;
 pub mod pretrained;
