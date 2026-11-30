@@ -654,6 +654,24 @@ mod timm {
 
     #[test]
     #[serial_test::serial]
+    fn xcit_nano_12_p16_224_fb_in1k() {
+        check_row("timm/xcit_nano_12_p16_224.fb_in1k");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn xcit_tiny_12_p8_224_fb_dist_in1k() {
+        check_row("timm/xcit_tiny_12_p8_224.fb_dist_in1k");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn xcit_small_24_p16_384_fb_dist_in1k() {
+        check_row("timm/xcit_small_24_p16_384.fb_dist_in1k");
+    }
+
+    #[test]
+    #[serial_test::serial]
     fn swin_tiny_patch4_window7_224_ms_in1k() {
         check_row("timm/swin_tiny_patch4_window7_224.ms_in1k");
     }

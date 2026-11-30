@@ -55,6 +55,7 @@ use bunsen::{
             v2::SwinV2ContractConfig,
         },
         vit::ViTContractConfig,
+        xcit::XcitContractConfig,
     },
 };
 use serde::Deserialize;
@@ -209,6 +210,13 @@ pub fn timm_kits() -> Vec<TimmKit> {
             contract: "cait-classifier",
             join: &["cait"],
             architectures: CaitContractConfig::prefab_names(),
+            unlabelled: false,
+        },
+        TimmKit {
+            name: "xcit",
+            contract: "xcit-classifier",
+            join: &["xcit"],
+            architectures: XcitContractConfig::prefab_names(),
             unlabelled: false,
         },
         TimmKit {

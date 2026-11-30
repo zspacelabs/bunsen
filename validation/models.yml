@@ -796,6 +796,27 @@ crates:
         core: false
         dtypes: [f32]
         varies: CaiT-S24 - eight heads, 384 wide
+      timm/xcit_nano_12_p16_224.fb_in1k:
+        size: small
+        gb: 0.01
+        core: false
+        dtypes: [f32]
+        varies: XCiT - a conv stem, a Fourier position encoding, attention over channels with a
+          local patch interaction over the grid, the class token joining after them in two
+          class-attention blocks that update every token
+      timm/xcit_tiny_12_p8_224.fb_dist_in1k:
+        size: small
+        gb: 0.03
+        core: false
+        dtypes: [f32]
+        varies: XCiT in patches of 8 - a three-conv stem, a 28x28 grid, every token's norm in the
+          class-attention blocks
+      timm/xcit_small_24_p16_384.fb_dist_in1k:
+        size: small
+        gb: 0.19
+        core: false
+        dtypes: [f32]
+        varies: XCiT-S24 at 384 pixels - 24 layers over a 24x24 grid
       timm/swin_tiny_patch4_window7_224.ms_in1k:
         size: small
         gb: 0.11
