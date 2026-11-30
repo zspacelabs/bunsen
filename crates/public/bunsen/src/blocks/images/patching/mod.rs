@@ -7,16 +7,19 @@
 //! instead.
 //! [`prefix_tokens::PrefixTokens`] puts a vision transformer's learnt tokens
 //! before the patch tokens (class, register) and adds the learnt position
-//! embedding. [`patch_merge::PatchMerge`] is a staged vision transformer's
-//! downsample between stages.
+//! embedding, or a computed
+//! [`fourier_position::FourierPositionEncoding`]. [`patch_merge::PatchMerge`]
+//! is a staged vision transformer's downsample between stages.
 //!
 //! ## Discussion
 //!
 //! The patch embedding is the first layer of the `ViT`s and of the Swin
-//! Transformer, the conv-stem patch embedding `XCiT`'s, the prefix tokens are
+//! Transformer, the conv-stem patch embedding and the Fourier position
+//! encoding `XCiT`'s, the prefix tokens are
 //! a `ViT`'s, and the patch merge is Swin's `PatchMerging`.
 
 pub mod conv_patch_embed;
+pub mod fourier_position;
 pub mod patch_embed;
 pub mod patch_merge;
 pub mod prefix_tokens;

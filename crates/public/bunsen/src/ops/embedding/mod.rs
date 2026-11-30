@@ -12,6 +12,8 @@
 //!   rotary position embedding (`RoPE`) angle tables.
 //! - [`sinusoid_table`] builds the sinusoidal position table of Whisper-style
 //!   audio encoders.
+//! - [`fourier_grid_features`] builds the sine and cosine features of a 2-d
+//!   grid's rows and columns, which `XCiT`'s position encoding projects.
 //! - [`timestep_embedding`] embeds one scalar sinusoidally: a diffusion model's
 //!   timestep, Voxtral Realtime's delay.
 //!
@@ -23,11 +25,13 @@
 //!
 //! [`Embedding`]: burn::nn::Embedding
 
+mod fourier;
 mod inverse;
 mod rotary_tables;
 mod sinusoids;
 mod timestep;
 
+pub use fourier::*;
 pub use inverse::*;
 pub use rotary_tables::*;
 pub use sinusoids::*;
