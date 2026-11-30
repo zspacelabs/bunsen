@@ -1,4 +1,8 @@
-//! # Device Lifetime
+//! # Devices: their lifetime and their limits
+//!
+//! [`max_buffer_bytes`] is the largest buffer a device holds: one tensor's
+//! storage, which a backend may cap below the device's memory. A tensor over
+//! it (a large vocabulary's float32 token table) is stored in pieces.
 //!
 //! A [`DeviceSession`] is a [`Device`] that is idle when it goes away: on
 //! drop, or [`close`](DeviceSession::close), it waits for the device to
@@ -102,6 +106,28 @@ impl Drop for DeviceSession {
     }
 }
 
+/// The largest buffer `device`'s backend allocates, in bytes, or `None` for
+/// a backend with no cap of its own below the device's memory.
+///
+/// cubecl's wgpu runtime (WebGPU, Vulkan, Metal) allocates no buffer over
+/// [`WGPU_MAX_BUFFER_BYTES`]: past it, the allocation itself fails, not only
+/// the binding. CUDA and the CPU backends have no such cap.
+pub fn max_buffer_bytes(device: &Device) -> Option<u64> {
+    use burn_backend::Backend;
+    max_buffer_bytes_of(&burn_dispatch::Dispatch::name(device.as_dispatch()))
+}
+
+/// wgpu's `max_storage_buffer_binding_size` on the adapters bunsen runs on,
+/// `2^31 - 4`: the largest buffer its runtime allocates.
+pub const WGPU_MAX_BUFFER_BYTES: u64 = 2_147_483_644;
+
+/// [`max_buffer_bytes`] of a backend by its dispatch name
+/// (`dispatch<fusion<cubecl<wgpu<..>>>>`).
+fn max_buffer_bytes_of(name: &str) -> Option<u64> {
+    name.contains("cubecl<wgpu")
+        .then_some(WGPU_MAX_BUFFER_BYTES)
+}
+
 /// Waits for `device` to finish its queued work.
 fn sync(device: &Device) -> BunsenResult<()> {
     device
@@ -132,6 +158,32 @@ mod tests {
     fn test_drop_waits_without_panicking() {
         let device: DeviceSession = cpu_device().into();
         let _x = Tensor::<1>::zeros([8], device.device());
+    }
+
+    /// A wgpu runtime caps a buffer at `2^31 - 4` bytes; CUDA and the CPU
+    /// do not.
+    #[test]
+    fn test_max_buffer_bytes() {
+        assert_eq!(max_buffer_bytes(&cpu_device()), None);
+        assert_eq!(
+            max_buffer_bytes_of("dispatch<fusion<cubecl<wgpu<vulkan>>>>"),
+            Some(WGPU_MAX_BUFFER_BYTES)
+        );
+        assert_eq!(
+            max_buffer_bytes_of("dispatch<fusion<cubecl<cuda<f32>>>>"),
+            None
+        );
+        assert_eq!(WGPU_MAX_BUFFER_BYTES, (1 << 31) - 4);
+    }
+
+    /// The performance device on wgpu is capped.
+    #[cfg(all(feature = "wgpu", not(feature = "cuda")))]
+    #[test]
+    fn test_wgpu_device_is_capped() {
+        if std::env::var_os("BURN_DEVICE").is_none() {
+            let device = crate::support::testing::performance_device();
+            assert_eq!(max_buffer_bytes(&device), Some(WGPU_MAX_BUFFER_BYTES));
+        }
     }
 
     /// A `DeviceSession` derefs to, and `device` returns, the device it was
