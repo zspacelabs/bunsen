@@ -51,6 +51,7 @@ use bunsen::{
     support::testing::{
         NamedTolerance,
         TensorRecord,
+        TestBackend,
     },
 };
 use burn::prelude::*;
@@ -254,7 +255,12 @@ pub fn row_file(
 
 /// The tolerance of a prefill's logits against the reference's float32:
 /// relative `1e-3`, absolute `1e-3`.
-pub const REFERENCE_LOGITS: NamedTolerance = NamedTolerance::new("reference logits", 1e-3, 1e-3);
+///
+/// On CUDA, whose TF32 matmuls round differently: relative `1e-3` and absolute
+/// `3e-2`, about twice its largest error in validation's cuda f32 pass
+/// (1.2e-2).
+pub const REFERENCE_LOGITS: NamedTolerance =
+    NamedTolerance::new("reference logits", 1e-3, 1e-3).on_backend(TestBackend::Cuda, 1e-3, 3e-2);
 
 pub use validation_support::weights_cache;
 

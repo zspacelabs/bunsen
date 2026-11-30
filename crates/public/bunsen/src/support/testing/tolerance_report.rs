@@ -83,3 +83,29 @@ pub(super) fn record(
         let _ = file.write_all(line.as_bytes());
     }
 }
+
+/// With [`TOLERANCE_REPORT_ENV`] set, appends one line for a
+/// [`NamedBound`](super::NamedBound) check of `measured` against `bound` on
+/// `device`'s backend: the caller's location, the backend, the bound (its name
+/// and value), the count `1`, and the measurement. Unset, it does nothing.
+#[track_caller]
+pub(super) fn record_bound(
+    device: &Device,
+    name: &str,
+    bound: f64,
+    measured: f64,
+) {
+    let Some(path) = std::env::var_os(TOLERANCE_REPORT_ENV) else {
+        return;
+    };
+    let location = Location::caller();
+    let line = format!(
+        "{}:{}\t{:?}\tNamedBound {{ name: {name:?}, value: {bound:e} }}\t1\t{measured:e}\n",
+        location.file(),
+        location.line(),
+        TestBackend::of(device),
+    );
+    if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(path) {
+        let _ = file.write_all(line.as_bytes());
+    }
+}

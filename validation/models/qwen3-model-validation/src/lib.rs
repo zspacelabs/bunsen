@@ -67,6 +67,7 @@ use bunsen::{
     support::testing::{
         NamedTolerance,
         TensorRecord,
+        TestBackend,
     },
 };
 use burn::{
@@ -372,21 +373,44 @@ pub fn chat_replies_reference() -> BTreeMap<String, Vec<SessionRecord>> {
 
 /// The tolerance of bunsen's and the generated model's logits, against
 /// onnxruntime's run of the published graph: relative `1e-2`, absolute `2e-3`.
-pub const ONNX_LOGITS: NamedTolerance = NamedTolerance::new("onnx logits", 1e-2, 2e-3);
+///
+/// On CUDA, whose TF32 matmuls round differently: relative `1e-2` and absolute
+/// `3e-2`, about twice its largest error in validation's cuda f32 pass
+/// (1.2e-2).
+pub const ONNX_LOGITS: NamedTolerance =
+    NamedTolerance::new("onnx logits", 1e-2, 2e-3).on_backend(TestBackend::Cuda, 1e-2, 3e-2);
 
 /// The tolerance of the generated model's first layer's cache, against
 /// onnxruntime's run of the published graph: relative `1e-3`, absolute `1e-4`.
-pub const ONNX_FIRST_CACHE: NamedTolerance = NamedTolerance::new("onnx first cache", 1e-3, 1e-4);
+///
+/// On CUDA, whose TF32 matmuls round differently: relative `1e-3` and absolute
+/// `8e-2`, about twice its largest error in validation's cuda f32 pass
+/// (3.7e-2).
+pub const ONNX_FIRST_CACHE: NamedTolerance =
+    NamedTolerance::new("onnx first cache", 1e-3, 1e-4).on_backend(TestBackend::Cuda, 1e-3, 8e-2);
 
 /// The tolerance of a deep layer's cache, against onnxruntime's run of the
 /// published graph: the error of every layer below it: relative `1e-2`,
 /// absolute `1e-3`.
-pub const ONNX_DEEP_CACHE: NamedTolerance = NamedTolerance::new("onnx deep cache", 1e-2, 1e-3);
+///
+/// On CUDA, whose TF32 matmuls round differently: relative `1e-2` and absolute
+/// `8e-2`, about twice its largest error in validation's cuda f32 pass
+/// (3.9e-2).
+pub const ONNX_DEEP_CACHE: NamedTolerance =
+    NamedTolerance::new("onnx deep cache", 1e-2, 1e-3).on_backend(TestBackend::Cuda, 1e-2, 8e-2);
 
 /// The tolerance of a prefill's logits against `transformers`' float32:
 /// relative `1e-2`, absolute `5e-3`.
-pub const TRANSFORMERS_LOGITS: NamedTolerance =
-    NamedTolerance::new("transformers logits", 1e-2, 5e-3);
+///
+/// On CUDA, whose TF32 matmuls round differently: relative `1e-2` and absolute
+/// `3e-2`, about twice its largest error in validation's cuda f32 pass
+/// (1.5e-2).
+pub const TRANSFORMERS_LOGITS: NamedTolerance = NamedTolerance::new(
+    "transformers logits",
+    1e-2,
+    5e-3,
+)
+.on_backend(TestBackend::Cuda, 1e-2, 3e-2);
 
 pub use validation_support::weights_cache;
 

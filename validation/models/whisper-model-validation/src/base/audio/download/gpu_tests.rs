@@ -1,5 +1,11 @@
 use std::sync::Arc;
 
+#[cfg(feature = "reference")]
+use bunsen::support::testing::{
+    DeviceTolerance,
+    NamedTolerance,
+    TestBackend,
+};
 use bunsen::{
     kits::{
         speech::{
@@ -34,13 +40,10 @@ use bunsen::{
 };
 use burn::Tensor;
 #[cfg(feature = "reference")]
-use burn::{
-    prelude::{
-        Device,
-        Int,
-        TensorData,
-    },
-    tensor::Tolerance,
+use burn::prelude::{
+    Device,
+    Int,
+    TensorData,
 };
 use serial_test::serial;
 
@@ -187,6 +190,16 @@ fn test_bunsen_agrees_with_openai_reference() {
     }
 }
 
+/// The tolerance of [`test_onnx_encoder_matches_bunsen_on_real_audio`]:
+/// burn's `rel_abs(1e-1, 2e-2)`.
+///
+/// On CUDA, whose TF32 matmuls round differently: relative `1e-1` and
+/// absolute `2e-1`, about twice its largest error in validation's cuda f32
+/// pass (0.10).
+#[cfg(feature = "reference")]
+const REAL_AUDIO_ENCODER: NamedTolerance =
+    NamedTolerance::new("real audio encoder", 1e-1, 2e-2).on_backend(TestBackend::Cuda, 1e-1, 2e-1);
+
 #[cfg(feature = "reference")]
 /// The encoder comparison, on **real** log-mels rather than
 /// synthetic ones.
@@ -210,7 +223,7 @@ fn test_onnx_encoder_matches_bunsen_on_real_audio() {
 
             assert_eq!(mine.dims(), theirs.dims(), "{} window {w}", fixture.name);
             mine.to_data_as::<F>()
-                .assert_approx_eq::<F>(&theirs.to_data_as::<F>(), Tolerance::rel_abs(1e-1, 2e-2));
+                .assert_approx_eq::<F>(&theirs.to_data_as::<F>(), REAL_AUDIO_ENCODER.on(&device));
         }
     }
 }

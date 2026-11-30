@@ -1,6 +1,11 @@
 //! bunsen's float32 logits against the reference's float32, over every
 //! request: the prefill and the teacher-forced decode steps.
 
+use bunsen::support::testing::{
+    NamedBound,
+    TestBackend,
+};
+
 use super::*;
 use crate::fixtures::{
     REFERENCE,
@@ -12,11 +17,20 @@ use crate::fixtures::{
 pub const NEAR_TIE: f32 = 0.02;
 
 /// The most a top-8 or sampled logit may stray from the reference's.
-pub const LOGIT_ABS: f32 = 5e-4;
+///
+/// On CUDA, whose TF32 matmuls round differently: `5e-1`, about twice the
+/// largest value in validation's cuda f32 pass (0.21 on a sampled logit, 6.2e-2
+/// on a top-8 one).
+pub const LOGIT_ABS: NamedBound =
+    NamedBound::new("logit", 5e-4).on_backend(TestBackend::Cuda, 5e-1);
 
 /// The most the prefill logits' sums may stray, relative to their absolute
 /// sum.
-pub const SUMS_REL: f64 = 2e-6;
+///
+/// On CUDA, whose TF32 matmuls round differently: `3e-4`, about twice the
+/// largest value in validation's cuda f32 pass (1.2e-4).
+pub const SUMS_REL: NamedBound =
+    NamedBound::new("logit sums", 2e-6).on_backend(TestBackend::Cuda, 3e-4);
 
 mod zonos3_mini {
     use bunsen::support::testing::guarded_performance_device;
@@ -56,20 +70,17 @@ mod zonos3_mini {
                 report.sums_rel[1],
             );
             assert_eq!(report.argmax_differ_decided, 0, "{name}: {report:?}");
-            assert!(
-                report.top8_max() <= LOGIT_ABS,
-                "{name}: top8 {}",
-                report.top8_max()
+            LOGIT_ABS.assert_holds(&format!("{name}: top8"), report.top8_max() as f64, &device);
+            LOGIT_ABS.assert_holds(
+                &format!("{name}: sample"),
+                report.sample_max() as f64,
+                &device,
             );
-            assert!(
-                report.sample_max() <= LOGIT_ABS,
-                "{name}: sample {}",
-                report.sample_max()
-            );
-            assert!(
-                report.sums_rel.iter().all(|&r| r <= SUMS_REL),
-                "{name}: sums {:?}",
-                report.sums_rel
+            let sums_rel = report.sums_rel.iter().copied().fold(0.0, f64::max);
+            SUMS_REL.assert_holds(
+                &format!("{name}: sums {:?}", report.sums_rel),
+                sums_rel,
+                &device,
             );
         }
     }

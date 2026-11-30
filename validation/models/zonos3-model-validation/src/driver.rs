@@ -44,6 +44,10 @@ use bunsen::{
         },
         support::tokens::BunsenTokenizer,
     },
+    support::testing::{
+        NamedBound,
+        TestBackend,
+    },
 };
 
 use super::*;
@@ -69,7 +73,11 @@ pub const HARVARD: [&str; 5] = [
 pub const ROUND_TRIP_WER: f64 = 0.10;
 
 /// The most a streamed sample may stray from the synthesis'.
-pub const STREAM_ABS: f32 = 1e-4;
+///
+/// On CUDA, whose TF32 matmuls round differently: `4e-4`, about twice the
+/// largest value in validation's cuda f32 pass (1.7e-4).
+pub const STREAM_ABS: NamedBound =
+    NamedBound::new("stream sample", 1e-4).on_backend(TestBackend::Cuda, 4e-4);
 
 /// How long a stream took: to its first audio, and in all, in seconds.
 #[derive(Clone, Copy, Debug)]
@@ -280,7 +288,7 @@ mod zonos3_mini {
             whole.takes,
             whole.seconds()
         );
-        assert!(gap <= STREAM_ABS, "{gap}");
+        STREAM_ABS.assert_holds("streamed against whole", gap as f64, &device);
     }
 
     #[test]
