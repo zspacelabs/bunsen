@@ -252,11 +252,9 @@ pub struct WindowAttention {
     pub attn_drop: Option<Dropout>,
 
     /// The window's relative position index: a constant.
-    #[module(skip)]
     pub index: Tensor<2, Int>,
 
     /// The shifted-window mask: a constant; `None` on an unshifted block.
-    #[module(skip)]
     pub mask: Option<Tensor<3>>,
 }
 
@@ -411,6 +409,7 @@ mod tests {
         ToyFixture,
         assert_io_close,
         cpu_device,
+        guarded_performance_device,
         testdata,
         torch_linear,
     };
@@ -493,6 +492,31 @@ mod tests {
             assert_eq!([h, w], grid);
             let want: Tensor<4> = fixture.io(&format!("{case}.y"));
             assert_io_close(case, y.reshape([b, h, w, d]), want);
+        }
+    }
+
+    /// The window's constants (its index, its mask, a continuous bias's
+    /// offsets) move with the module. Only a backend feature makes the
+    /// performance device another than the CPU.
+    #[test]
+    fn test_constants_move_with_the_module() {
+        let (device, _memory) = guarded_performance_device();
+        let attn = WindowAttentionConfig::new(16, 2, [8, 8], [4, 4])
+            .with_shifted(true)
+            .with_cosine(true)
+            .with_bias(RelativePositionBiasConfig::cpb(None))
+            .try_init(0, &cpu_device())
+            .unwrap()
+            .to_device(&device);
+        let RelativePositionBias::Cpb(cpb) = &attn.bias else {
+            panic!("a continuous position bias");
+        };
+        for (name, at) in [
+            ("index", attn.index.device()),
+            ("mask", attn.mask.as_ref().unwrap().device()),
+            ("coords", cpb.coords.device()),
+        ] {
+            assert_eq!(at, device, "{name}");
         }
     }
 

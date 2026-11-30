@@ -160,7 +160,6 @@ pub struct ContinuousPositionBias {
 
     /// The window's log-spaced offsets, `[2 wh - 1, 2 ww - 1, 2]`: a
     /// constant.
-    #[module(skip)]
     pub coords: Tensor<3>,
 }
 
@@ -296,7 +295,6 @@ pub struct GridPositionBias {
     pub bias: RelativePositionBias,
 
     /// Each token pair's row of the bias's table: a constant.
-    #[module(skip)]
     pub index: Tensor<2, Int>,
 }
 
@@ -321,8 +319,23 @@ mod tests {
     use super::*;
     use crate::{
         errors::testing::ErrorMatcher,
-        support::testing::cpu_device,
+        support::testing::{
+            cpu_device,
+            guarded_performance_device,
+        },
     };
+
+    /// The grid's index moves with the module. Only a backend feature makes
+    /// the performance device another than the CPU.
+    #[test]
+    fn test_index_moves_with_the_module() {
+        let (device, _memory) = guarded_performance_device();
+        let bias = GridPositionBiasConfig::new([3, 4])
+            .try_init(2, &cpu_device())
+            .unwrap()
+            .to_device(&device);
+        assert_eq!(bias.index.device(), device);
+    }
 
     /// A class token adds three rows to a table, and has none on a continuous
     /// position bias.
