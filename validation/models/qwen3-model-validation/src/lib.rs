@@ -50,6 +50,11 @@
 //! multi-turn conversations, which `bunsen_tool::chat`'s sessions are held to.
 //! The generated model is held to the first, so neither a defect in the rewrite
 //! nor one in the ONNX import can pass for a defect in bunsen.
+//!
+//! `testdata/transformers_smoke.json` records `transformers`' short greedy
+//! decode of `Qwen3-30B-A3B`, a mixture of experts too large for a device, in
+//! float32 on the CPU (`gen_qwen3_fixtures.py --smoke`; 213 GB of RAM at its
+//! peak), which bunsen's `smoke::` check holds it to on the CPU.
 
 #![cfg_attr(not(feature = "checkpoints"), allow(unused))]
 
@@ -129,6 +134,11 @@ pub const NEAR_TIE: f64 = 0.02;
 /// (`testdata/transformers_bf16.json`): those too large for a float32 run on
 /// a 24 GB device.
 pub const BF16_ROWS: [&str; 1] = ["qwen3-8b"];
+
+/// The rows `testdata/transformers_smoke.json` holds: the mixtures of
+/// experts too large for a device, checked on the CPU in float32 by a `load`
+/// and a `smoke` check (`large::`).
+pub const SMOKE_ROWS: [&str; 1] = ["qwen3-30b-a3b"];
 
 /// The bf16 counterpart of [`NEAR_TIE`]. `transformers`' own bf16 and
 /// float32 prefill logits differ by up to 0.16 on [`BF16_ROWS`]; two bf16
@@ -214,6 +224,17 @@ pub fn transformers_reference() -> BTreeMap<String, GreedyRecord> {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/transformers.json");
     let text = std::fs::read_to_string(path).expect("read the transformers fixture");
     serde_json::from_str(&text).expect("parse the transformers fixture")
+}
+
+/// Reads `testdata/transformers_smoke.json`, by row: `transformers`' short
+/// greedy decodes in float32 on the CPU, of [`SMOKE_ROWS`].
+pub fn transformers_smoke_reference() -> BTreeMap<String, GreedyRecord> {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/testdata/transformers_smoke.json"
+    );
+    let text = std::fs::read_to_string(path).expect("read the transformers smoke fixture");
+    serde_json::from_str(&text).expect("parse the transformers smoke fixture")
 }
 
 /// Reads `testdata/transformers_bf16.json`, by row: `transformers`' greedy
@@ -514,6 +535,12 @@ mod greedy;
 #[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
 mod long;
 
+/// The mixtures of experts too large for a device, on the CPU in float32:
+/// each [`SMOKE_ROWS`] row's whole checkpoint loaded (`load::`), and a short
+/// greedy decode against `transformers`' (`smoke::`).
+#[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
+mod large;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -556,6 +583,16 @@ mod tests {
             );
         }
         assert_eq!(greedy["qwen3-0.6b"].lm_head_vs_embed_max_abs, Some(0.0));
+
+        let smoke = transformers_smoke_reference();
+        assert_eq!(
+            smoke.keys().map(String::as_str).collect::<Vec<_>>(),
+            SMOKE_ROWS
+        );
+        for (row, record) in &smoke {
+            assert_eq!(record.ids.len(), record.margins.len(), "{row}");
+            assert_eq!(record.last_logits.shape, [1, N_VOCAB], "{row}");
+        }
 
         let bf16 = transformers_bf16_reference();
         assert_eq!(

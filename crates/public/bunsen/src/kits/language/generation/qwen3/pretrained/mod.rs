@@ -24,6 +24,12 @@
 //! - `qwen/qwen3-8b`, `qwen/qwen3-8b-base`: the 8B chat and pretrained models,
 //!   16.4 GB, whose head is their own (the `qwen3-8b` prefab). In bf16 they fit
 //!   one 24 GB device; in f32 they do not.
+//! - `qwen/qwen3-30b-a3b`, `qwen/qwen3-30b-a3b-base`,
+//!   `qwen/qwen3-30b-a3b-instruct-2507`, `qwen/qwen3-30b-a3b-thinking-2507`,
+//!   `qwen/qwen3-coder-30b-a3b-instruct`: the mixtures of experts, 128 experts
+//!   of which 8 run per token (3B parameters active of 30B), 61 GB in bf16, 122
+//!   GB in f32: past one device, so a CPU target (the `qwen3-30b-a3b` and
+//!   `qwen3-30b-a3b-2507` prefabs).
 //! - `qwen/qwen3-4b-saferl`: `Qwen3-4B` tuned for safety by reinforcement
 //!   learning, 8.0 GB.
 //! - `qwen/qwen3guard-gen-0.6b`, `qwen/qwen3guard-gen-4b`,

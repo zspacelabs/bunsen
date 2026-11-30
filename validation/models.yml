@@ -68,6 +68,15 @@ crates:
         dtypes: [bf16]
         varies: the untied output head (`tie_word_embeddings` false); bf16 on cuda alone, too large
           for float32 on 24 GB
+      qwen3-30b-a3b:
+        size: large
+        gb: 61.1
+        core: true
+        dtypes: [f32]
+        varies: a mixture of experts (128 experts, 8 per token), one tensor per expert on disk,
+          stacked at load; past a device, so on the CPU in float32 (122 GB)
+        backend: flex
+        checks: [load, smoke]
 
   gemma:
     package: gemma-model-validation

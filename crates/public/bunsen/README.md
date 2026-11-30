@@ -177,8 +177,8 @@ run them.
 # Chat and Text Generation
 
 # contract: qwen3-lm
-# A dense Qwen3 causal LM, as transformers lays it out: its geometry from
-# `config.json`.
+# A Qwen3 causal LM, dense or a mixture of experts, as transformers lays it
+# out: its geometry from `config.json`.
 # publisher: qwen - Qwen, Alibaba Cloud's model team.
 
 * qwen/qwen3/qwen3-0.6b: [1.51 GB bf16; thinking: *thinking|no-thinking]
@@ -210,6 +210,25 @@ run them.
 
 * qwen/qwen3/qwen3-8b-base: [16.39 GB bf16; thinking: no-thinking]
   Qwen3-8B-Base: the pretrained model, no chat tuning.
+
+* qwen/qwen3/qwen3-30b-a3b: [61.08 GB bf16; thinking: *thinking|no-thinking]
+  Qwen3-30B-A3B: a mixture of 128 experts, 3B active; thinking and
+  non-thinking chat.
+
+* qwen/qwen3/qwen3-30b-a3b-base: [61.08 GB bf16; thinking: no-thinking]
+  Qwen3-30B-A3B-Base: the pretrained mixture of experts, no chat tuning.
+
+* qwen/qwen3/qwen3-30b-a3b-instruct-2507: [61.08 GB bf16; thinking: no-thinking]
+  Qwen3-30B-A3B-Instruct-2507: a mixture of experts; non-thinking chat,
+  256K context.
+
+* qwen/qwen3/qwen3-30b-a3b-thinking-2507: [61.08 GB bf16; thinking: thinking]
+  Qwen3-30B-A3B-Thinking-2507: a mixture of experts; thinking chat, 256K
+  context.
+
+* qwen/qwen3/qwen3-coder-30b-a3b-instruct: [61.08 GB bf16; thinking: no-thinking]
+  Qwen3-Coder-30B-A3B-Instruct: a mixture of experts for agentic coding;
+  non-thinking chat, 256K context.
 
 * qwen/qwen3/qwen3-4b-saferl: [8.06 GB bf16; thinking: *thinking|no-thinking]
   Qwen3-4B-SafeRL: Qwen3-4B tuned for safety by reinforcement learning,

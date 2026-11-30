@@ -95,7 +95,7 @@ mod tests {
 
     /// The kit's rows: the builds of the built-in catalog's `qwen3.yml`
     /// (from `validation/catalog_builder/probe_contracts/qwen3.yml`).
-    const NAMES: [&str; 14] = [
+    const NAMES: [&str; 19] = [
         "qwen3-0.6b",
         "qwen3-0.6b-base",
         "qwen3-1.7b",
@@ -106,6 +106,11 @@ mod tests {
         "qwen3-4b-thinking-2507",
         "qwen3-8b",
         "qwen3-8b-base",
+        "qwen3-30b-a3b",
+        "qwen3-30b-a3b-base",
+        "qwen3-30b-a3b-instruct-2507",
+        "qwen3-30b-a3b-thinking-2507",
+        "qwen3-coder-30b-a3b-instruct",
         "qwen3-4b-saferl",
         "qwen3guard-gen-0.6b",
         "qwen3guard-gen-4b",

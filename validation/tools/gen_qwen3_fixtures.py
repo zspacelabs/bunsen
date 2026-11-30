@@ -9,6 +9,7 @@ Run once; commit the outputs. Regenerating is not part of CI.
     /tmp/pkvenv/bin/python validation/tools/gen_qwen3_fixtures.py ONNX_DIR ROW=HF_DIR...
     /tmp/pkvenv/bin/python validation/tools/gen_qwen3_fixtures.py --bf16 ROW=HF_DIR...
     /tmp/pkvenv/bin/python validation/tools/gen_qwen3_fixtures.py --long ROW=HF_DIR...
+    /tmp/pkvenv/bin/python validation/tools/gen_qwen3_fixtures.py --smoke ROW=HF_DIR...
 
 - `ONNX_DIR`: `onnx-community/Qwen3-0.6B-ONNX` at 58ca03a5e7b354b480b1a82b34bde8dc7b854cc0
   (`model.onnx` + `model.onnx_data` from its `onnx/`): the published graph, not the one
@@ -43,6 +44,14 @@ float32), one output instead:
     as the checkpoint ships them), its `last_logits` read as float32; and
     `f32_last_logits_max_abs`, how far the float32 model's prefill logits are from those, a
     bf16 run's own distance from float32 to measure bunsen's bf16 run against.
+
+With `--smoke`, for each of `SMOKE_ROWS` (`qwen3-30b-a3b`, a mixture of experts too large for a
+device, checked on the CPU), one output:
+
+`transformers_smoke.json`
+    For each row: the greedy decode of `transformers.json`'s, `SMOKE_NEW_TOKENS` tokens of
+    `PROMPT`, in float32 on the CPU (122 GB of RAM for the 30B): `prompt_ids`, `ids`, `text`,
+    `margins` and the prefill's `last_logits`.
 
 With `--long`, for each of `LONG_ROWS` (`qwen3-0.6b`, `qwen3-4b`, `qwen3-8b`), one output:
 
@@ -80,6 +89,8 @@ PROMPT = "The lighthouse keeper climbed the stairs every evening, and"
 NEW_TOKENS = 32
 ROWS = ["qwen3-0.6b", "qwen3-1.7b", "qwen3-4b", "qwen3-4b-instruct-2507"]
 BF16_ROWS = ["qwen3-8b"]
+SMOKE_ROWS = ["qwen3-30b-a3b"]
+SMOKE_NEW_TOKENS = 4
 LONG_ROWS = ["qwen3-0.6b", "qwen3-4b", "qwen3-8b"]
 LONG_NEW_TOKENS = 48
 LONG_MIN_POSITIONS = 2048
@@ -143,7 +154,7 @@ def head_distance(hf_dir: pathlib.Path) -> float:
     return float((head - embed).abs().max())
 
 
-def greedy(row: str, hf_dir: pathlib.Path, dtype=torch.float32) -> dict:
+def greedy(row: str, hf_dir: pathlib.Path, dtype=torch.float32, new_tokens: int = NEW_TOKENS) -> dict:
     tok = AutoTokenizer.from_pretrained(hf_dir)
     model = AutoModelForCausalLM.from_pretrained(hf_dir, dtype=dtype).eval()
     prompt_ids = tok(PROMPT, add_special_tokens=False)["input_ids"]
@@ -153,7 +164,7 @@ def greedy(row: str, hf_dir: pathlib.Path, dtype=torch.float32) -> dict:
         last = out.logits[0, -1].float()
         last_logits = last.numpy()[None]
         past = out.past_key_values
-        for _ in range(NEW_TOKENS):
+        for _ in range(new_tokens):
             top = torch.topk(last, 2)
             ids.append(int(top.indices[0]))
             margins.append(float(top.values[0] - top.values[1]))
@@ -297,7 +308,20 @@ def bf16_main(args: list[str]) -> None:
     (OUT / "transformers_bf16.json").write_text(json.dumps(fixture) + "\n")
 
 
+def smoke_main(args: list[str]) -> None:
+    dirs = dict(arg.split("=", 1) for arg in args)
+    assert sorted(dirs) == sorted(SMOKE_ROWS), f"need {SMOKE_ROWS}, got {sorted(dirs)}"
+    fixture = {
+        row: greedy(row, pathlib.Path(dirs[row]), torch.float32, SMOKE_NEW_TOKENS)
+        for row in SMOKE_ROWS
+    }
+    (OUT / "transformers_smoke.json").write_text(json.dumps(fixture) + "\n")
+
+
 def main() -> None:
+    if sys.argv[1:2] == ["--smoke"]:
+        smoke_main(sys.argv[2:])
+        return
     if sys.argv[1:2] == ["--bf16"]:
         bf16_main(sys.argv[2:])
         return
