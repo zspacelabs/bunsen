@@ -29,7 +29,7 @@ fn check_row(row: &str) {
             &format!("{row} {storage:?}"),
             record,
             &steps,
-            (1e-2, 5e-3),
+            TRANSFORMERS_LOGITS,
             NEAR_TIE,
         );
     }

@@ -118,8 +118,7 @@ mod sortformer_v2_1 {
             let embs_error = step.chunk_pre_encode_embs.assert_matches(
                 &format!("{what}: chunk_pre_encode_embs"),
                 embs.clone(),
-                1e-3,
-                1e-3,
+                ONNX_EMBEDDINGS,
             );
 
             // A part with no frames is left out: a zero-length tensor is never
@@ -134,8 +133,7 @@ mod sortformer_v2_1 {
             let preds_error = step.preds.assert_matches(
                 &format!("{what}: preds"),
                 probs.encoder_rate,
-                1e-3,
-                1e-4,
+                ONNX_PREDS,
             );
             eprintln!("{what}: preds {preds_error}, embeddings {embs_error}");
             compared += 1;

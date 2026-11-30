@@ -15,6 +15,7 @@ use bunsen::{
     },
     support::testing::{
         DeviceMemoryGuard,
+        NamedTolerance,
         performance_device,
     },
 };
@@ -23,7 +24,7 @@ use super::*;
 
 /// The encoder's and the head's float32 tolerance against upstream's: two
 /// float32 implementations of a 28-layer encoder, relative and absolute.
-const ENCODER_TOL: (f64, f64) = (1e-3, 5e-3);
+const ENCODER_TOL: NamedTolerance = NamedTolerance::new("encoder", 1e-3, 5e-3);
 
 /// The logits' tolerance, relative and absolute: the act head's logits run
 /// to thousands (its first act's probability is 1 to f32), where f32 holds
@@ -120,12 +121,10 @@ fn check_row(row: &str) {
                 .forward(ids.clone(), None)
                 .select(1, int_tensor(rows, [1 + k], &device))
                 .squeeze_dim::<2>(0);
-            let error = expected.encoder.assert_matches(
-                &format!("{what}: encoder"),
-                states,
-                ENCODER_TOL.0,
-                ENCODER_TOL.1,
-            );
+            let error =
+                expected
+                    .encoder
+                    .assert_matches(&format!("{what}: encoder"), states, ENCODER_TOL);
             worst_encoder = worst_encoder.max(error.abs);
 
             let markers = int_tensor(

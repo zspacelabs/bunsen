@@ -40,14 +40,13 @@ mod nemotron_3_diarization {
             let lengths: Vec<i64> = int_tensor_to_vec(&lengths);
             assert_eq!(lengths, step.chunk_pre_encode_lengths, "{what}: lengths");
             step.preds_diar
-                .assert_matches(&format!("{what}: preds_diar"), preds, 1e-3, 1e-4);
+                .assert_matches(&format!("{what}: preds_diar"), preds, ONNX_PREDS);
             step.preds_hires
-                .assert_matches(&format!("{what}: preds_hires"), hires, 1e-3, 1e-4);
+                .assert_matches(&format!("{what}: preds_hires"), hires, ONNX_PREDS);
             step.chunk_pre_encode_embs.assert_matches(
                 &format!("{what}: chunk_pre_encode_embs"),
                 embs,
-                1e-3,
-                1e-3,
+                ONNX_EMBEDDINGS,
             );
         }
     }
@@ -95,12 +94,11 @@ mod sortformer_v2_1 {
             assert_eq!(lengths, step.chunk_pre_encode_lengths, "{what}: lengths");
             let preds = step
                 .preds
-                .assert_matches(&format!("{what}: preds"), preds, 1e-3, 1e-4);
+                .assert_matches(&format!("{what}: preds"), preds, ONNX_PREDS);
             let embs = step.chunk_pre_encode_embs.assert_matches(
                 &format!("{what}: chunk_pre_encode_embs"),
                 embs,
-                1e-3,
-                1e-3,
+                ONNX_EMBEDDINGS,
             );
             eprintln!("{what}: preds {preds}, embeddings {embs}");
         }

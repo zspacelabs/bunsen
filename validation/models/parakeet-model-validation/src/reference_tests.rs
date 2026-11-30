@@ -27,7 +27,7 @@ mod parakeet_tdt_0_6b_v3 {
         assert_eq!(lengths, fixture.encoded_lengths);
         fixture
             .outputs
-            .assert_matches("encoder outputs", outputs, 1e-2, 2e-3);
+            .assert_matches("encoder outputs", outputs, ONNX_ENCODER);
     }
 
     /// The generated prediction network and joint compute what onnxruntime
@@ -66,11 +66,11 @@ mod parakeet_tdt_0_6b_v3 {
             assert_eq!(duration, step.duration_argmax, "{what}: duration argmax");
 
             step.logits
-                .assert_matches(&format!("{what} logits"), logits, 1e-3, 1e-3);
+                .assert_matches(&format!("{what} logits"), logits, ONNX_JOINT_LOGITS);
             step.output_states_1
-                .assert_matches(&format!("{what} state 1"), s1, 1e-3, 1e-4);
+                .assert_matches(&format!("{what} state 1"), s1, ONNX_STATES);
             step.output_states_2
-                .assert_matches(&format!("{what} state 2"), s2, 1e-3, 1e-4);
+                .assert_matches(&format!("{what} state 2"), s2, ONNX_STATES);
         }
     }
 }

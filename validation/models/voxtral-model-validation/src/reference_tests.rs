@@ -27,16 +27,20 @@ mod voxtral_mini_4b_realtime_2602 {
             synthetic_features(fixture.frames, 0, &device),
             &EncoderCache::empty(&device),
         );
-        fixture.embeds.assert_matches("embeds", embeds, 1e-3, 1e-3);
         fixture
-            .padding_cache
-            .assert_matches("padding cache", cache.padding.clone(), 1e-4, 1e-4);
+            .embeds
+            .assert_matches("embeds", embeds, ENCODER_STATES);
+        fixture.padding_cache.assert_matches(
+            "padding cache",
+            cache.padding.clone(),
+            ONNX_PADDING_CACHE,
+        );
         fixture
             .key_0
-            .assert_matches("key 0", cache.kv[0].0.clone(), 1e-3, 1e-3);
+            .assert_matches("key 0", cache.kv[0].0.clone(), ENCODER_STATES);
         fixture
             .value_31
-            .assert_matches("value 31", cache.kv[31].1.clone(), 1e-3, 1e-3);
+            .assert_matches("value 31", cache.kv[31].1.clone(), ENCODER_STATES);
 
         let (embeds, cache) = reference_encode(
             &model,
@@ -45,16 +49,15 @@ mod voxtral_mini_4b_realtime_2602 {
         );
         fixture
             .step_embeds
-            .assert_matches("step embeds", embeds, 1e-3, 1e-3);
+            .assert_matches("step embeds", embeds, ENCODER_STATES);
         fixture.step_padding_cache.assert_matches(
             "step padding cache",
             cache.padding.clone(),
-            1e-4,
-            1e-4,
+            ONNX_PADDING_CACHE,
         );
         fixture
             .step_key_31
-            .assert_matches("step key 31", cache.kv[31].0.clone(), 1e-3, 1e-3);
+            .assert_matches("step key 31", cache.kv[31].0.clone(), ENCODER_STATES);
     }
 
     /// The generated token embedding is onnxruntime's.
@@ -68,8 +71,7 @@ mod voxtral_mini_4b_realtime_2602 {
         fixture.embeds.assert_matches(
             "embeds",
             reference_embed(&model, &fixture.ids, &device),
-            1e-6,
-            1e-6,
+            EMBEDDING_ROWS,
         );
     }
 
@@ -92,13 +94,13 @@ mod voxtral_mini_4b_realtime_2602 {
         assert_eq!(argmax, fixture.argmax, "prefill argmax");
         fixture
             .logits
-            .assert_matches("prefill logits", logits, 1e-2, 2e-3);
+            .assert_matches("prefill logits", logits, AUDIO_AND_LOGITS);
         fixture
             .key_0
-            .assert_matches("prefill key 0", cache[0].0.clone(), 1e-3, 1e-4);
+            .assert_matches("prefill key 0", cache[0].0.clone(), ONNX_FIRST_CACHE);
         fixture
             .value_25
-            .assert_matches("prefill value 25", cache[25].1.clone(), 1e-2, 1e-3);
+            .assert_matches("prefill value 25", cache[25].1.clone(), ONNX_DEEP_CACHE);
 
         let (logits, cache) = reference_decode(
             &model,
@@ -109,9 +111,9 @@ mod voxtral_mini_4b_realtime_2602 {
         assert_eq!(step, fixture.step_argmax, "step argmax");
         fixture
             .step_logits
-            .assert_matches("step logits", logits, 1e-2, 2e-3);
+            .assert_matches("step logits", logits, AUDIO_AND_LOGITS);
         fixture
             .step_key_25
-            .assert_matches("step key 25", cache[25].0.clone(), 1e-2, 1e-3);
+            .assert_matches("step key 25", cache[25].0.clone(), ONNX_DEEP_CACHE);
     }
 }

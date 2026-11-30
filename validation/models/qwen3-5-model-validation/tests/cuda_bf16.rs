@@ -8,7 +8,10 @@
 //! suites stay off CUDA. Needs `checkpoints`, `gpu-tests` and `cuda`.
 #![cfg(all(feature = "checkpoints", feature = "gpu-tests", feature = "cuda"))]
 
-use bunsen::data::formats::LoadPolicy;
+use bunsen::{
+    data::formats::LoadPolicy,
+    support::testing::NamedTolerance,
+};
 use burn::{
     prelude::*,
     tensor::DType,
@@ -50,7 +53,7 @@ fn check_row(row: &str) {
             &format!("{row} {storage:?} bf16 (transformers' own bf16 error {own:.3})"),
             record,
             &steps,
-            (5e-2, (2.0 * own).max(0.5)),
+            NamedTolerance::new("bf16 logits", 5e-2, (2.0 * own).max(0.5)),
             BF16_NEAR_TIE,
         );
     }

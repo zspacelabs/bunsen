@@ -28,8 +28,7 @@ fn check_row(row: &str) {
         let error = record.last_logits.assert_matches(
             &format!("{row} {storage:?} prefill logits"),
             steps[0].clone(),
-            1e-3,
-            1e-3,
+            REFERENCE_LOGITS,
         );
         let mut ties = 0;
         for (k, logits) in steps.iter().enumerate() {
