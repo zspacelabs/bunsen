@@ -142,6 +142,27 @@ pub struct Target {
 
     /// The load transforms that make the change, by name, in order.
     pub transform_names: Vec<String>,
+
+    /// For one of several tensors stacked into the path
+    /// ([`Rekey::stack`]), which part of it this tensor is; `None` for a
+    /// tensor that loads the path alone.
+    pub part: Option<StackPart>,
+}
+
+/// Where one of the tensors a [`Rekey::stack`] joins sits in the parameter
+/// they load: entry `index` along its new first axis, and within that
+/// entry, part `slot` of `slots`, the parts joined along their own first
+/// axis in slot order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct StackPart {
+    /// The entry, along the parameter's first axis.
+    pub index: usize,
+
+    /// The part, within the entry.
+    pub slot: usize,
+
+    /// The parts each entry joins.
+    pub slots: usize,
 }
 
 impl fmt::Debug for Target {
@@ -152,6 +173,7 @@ impl fmt::Debug for Target {
         f.debug_struct("Target")
             .field("path", &self.path)
             .field("transform_names", &self.transform_names)
+            .field("part", &self.part)
             .finish()
     }
 }
@@ -186,22 +208,28 @@ pub struct RekeyPlan {
     /// ([`Rekey::plan_for`]) has any; they are reported, not refused (the
     /// store reports them unused).
     pub unknown_paths: Vec<(String, String)>,
+
+    /// [`Rekey::stack`] paths whose entries are not `0..n` each with every
+    /// part, each with what the names gave.
+    pub incomplete_stacks: Vec<String>,
 }
 
 impl RekeyPlan {
-    /// Refuses a plan that cannot load as written: two names onto one path,
-    /// a transform no name reaches, or a stack whose indices do not match
-    /// the module's. Unused rules and unknown paths are not refused; a
-    /// block's map may cover parts a checkpoint lacks.
+    /// Refuses a plan that cannot load as written: two names onto one path
+    /// (not as distinct parts of a [`Rekey::stack`]), a transform no name
+    /// reaches, a stack whose indices do not match the module's, or a
+    /// stacked path missing an entry or a part. Unused rules and unknown paths
+    /// are not refused; a block's map may cover parts a checkpoint lacks.
     ///
     /// # Errors
     /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
-    /// naming the collisions, orphaned transforms and index conflicts,
-    /// listed in the details.
+    /// naming the collisions, orphaned transforms, index conflicts and
+    /// incomplete stacks, listed in the details.
     pub fn check(&self) -> BunsenResult<()> {
         if self.collisions.is_empty()
             && self.orphan_transforms.is_empty()
             && self.index_conflicts.is_empty()
+            && self.incomplete_stacks.is_empty()
         {
             return Ok(());
         }
@@ -220,12 +248,19 @@ impl RekeyPlan {
                 .iter()
                 .map(|conflict| format!("indices: {conflict}")),
         );
+        details.extend(
+            self.incomplete_stacks
+                .iter()
+                .map(|stack| format!("stacked: {stack}")),
+        );
         Err(BunsenError::invalid_resource(format!(
             "the key map loads {} paths from more than one name, has {} load transforms no name \
-             reaches, and {} stacks whose indices do not match the module's",
+             reaches, {} stacks whose indices do not match the module's, and {} stacked paths \
+             missing an entry or a part",
             self.collisions.len(),
             self.orphan_transforms.len(),
-            self.index_conflicts.len()
+            self.index_conflicts.len(),
+            self.incomplete_stacks.len()
         ))
         .with_details(details.join("\n")))
     }
@@ -244,6 +279,7 @@ fn chain(
         path: then.path,
         transform: compose(first.transform, then.transform),
         transform_names,
+        part: first.part.or(then.part),
     }
 }
 
@@ -273,7 +309,52 @@ fn plain(path: String) -> Target {
         path,
         transform: None,
         transform_names: Vec::new(),
+        part: None,
     }
+}
+
+/// The paths more than one name loads into, with those names, and the
+/// stacked paths missing an entry or a part. Names that load one path as
+/// distinct parts of a [`Rekey::stack`] do not collide.
+fn collisions_and_stacks(
+    targets: &[(String, Option<Target>)]
+) -> (Vec<(String, Vec<String>)>, Vec<String>) {
+    let mut by_path: BTreeMap<&str, Vec<(&str, Option<StackPart>)>> = BTreeMap::new();
+    for (name, target) in targets {
+        if let Some(target) = target {
+            by_path
+                .entry(&target.path)
+                .or_default()
+                .push((name, target.part));
+        }
+    }
+    let mut collisions = Vec::new();
+    let mut incomplete = Vec::new();
+    for (path, names) in by_path {
+        let parts: Option<BTreeSet<StackPart>> = names.iter().map(|(_, part)| *part).collect();
+        match parts {
+            Some(parts) if parts.len() == names.len() => {
+                let entries = parts
+                    .iter()
+                    .map(|p| p.index)
+                    .max()
+                    .map_or(0, |last| last + 1);
+                let slots = parts.iter().map(|p| p.slots).max().unwrap_or(0);
+                if parts.len() != entries * slots {
+                    incomplete.push(format!(
+                        "{path}: {} parts of {entries} entries of {slots}",
+                        parts.len()
+                    ));
+                }
+            }
+            _ if names.len() > 1 => collisions.push((
+                path.to_string(),
+                names.iter().map(|(name, _)| name.to_string()).collect(),
+            )),
+            _ => {}
+        }
+    }
+    (collisions, incomplete)
 }
 
 #[derive(Clone)]
@@ -283,6 +364,7 @@ enum Rule {
     Rename(String, String),
     Mount(String, String, Rekey),
     MountIndexed(String, String, Indices, Rekey),
+    Stack(String, String, Vec<String>),
     Custom(Arc<dyn Fn(&str) -> Claim + Send + Sync>),
 }
 
@@ -371,6 +453,7 @@ impl Rule {
             Rule::MountIndexed(from, to, indices, _) => {
                 format!("mount_indexed({from:?} -> {to:?}, {indices:?})")
             }
+            Rule::Stack(from, to, parts) => format!("stack({from:?}N.{parts:?} -> {to:?})"),
             Rule::Custom(_) => "custom".to_string(),
         }
     }
@@ -426,6 +509,21 @@ impl Rule {
                     cx,
                 )
                 .map(|t| t.map(|t| prefixed(&to, t)))
+            }
+            Rule::Stack(from, to, parts) => {
+                let (digits, rest) = name.strip_prefix(from.as_str())?.split_once('.')?;
+                if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+                    return None;
+                }
+                let slot = parts.iter().position(|part| part == rest)?;
+                Some(Some(Target {
+                    part: Some(StackPart {
+                        index: digits.parse().ok()?,
+                        slot,
+                        slots: parts.len(),
+                    }),
+                    ..plain(to.clone())
+                }))
             }
             Rule::Custom(f) => f(name).map(|path| path.map(plain)),
         }
@@ -558,6 +656,75 @@ impl Rekey {
         sub: Rekey,
     ) -> Self {
         self.with(Rule::MountIndexed(from.into(), to.into(), indices, sub))
+    }
+
+    /// Many tensors into one parameter: each `{from}{i}.{part}`, `part` one
+    /// of `parts`, loads as entry `i` along a new first axis of `to`, and
+    /// within the entry the parts join along their own first axis, in the
+    /// order `parts` lists them. A checkpoint that stores one tensor per
+    /// expert loads into an expert stack's packed `[E, ...]` parameters
+    /// this way. The joined tensor is read only when it is applied, a part
+    /// at a time.
+    ///
+    /// Every entry `0..n` must have every part ([`RekeyPlan::check`]), and
+    /// the parts must share a dtype and their further axes; the module's
+    /// parameter gives the shape the join must have. A load transform on
+    /// `to` changes each part, before the join, and must keep its shape.
+    ///
+    /// ```rust
+    /// use bunsen::burner::module::{
+    ///     Rekey,
+    ///     StackPart,
+    /// };
+    ///
+    /// let experts = Rekey::pass_rest()
+    ///     .stack(
+    ///         "experts.",
+    ///         "gate_up_proj",
+    ///         &["gate_proj.weight", "up_proj.weight"],
+    ///     )
+    ///     .stack("experts.", "down_proj", &["down_proj.weight"]);
+    /// let model = Rekey::keep_rest().mount("mlp.", "moe.experts.", experts);
+    ///
+    /// let target = model.target("mlp.experts.3.up_proj.weight").unwrap();
+    /// assert_eq!(target.path, "moe.experts.gate_up_proj");
+    /// assert_eq!(
+    ///     target.part,
+    ///     Some(StackPart {
+    ///         index: 3,
+    ///         slot: 1,
+    ///         slots: 2
+    ///     })
+    /// );
+    ///
+    /// // Two experts, each with both parts, load one path without colliding.
+    /// let names = [0, 1].map(|e| {
+    ///     ["gate_proj.weight", "up_proj.weight", "down_proj.weight"]
+    ///         .map(|part| format!("mlp.experts.{e}.{part}"))
+    /// });
+    /// assert!(model.plan(names.iter().flatten()).check().is_ok());
+    ///
+    /// // Expert 1's up projection missing: an incomplete stack.
+    /// let plan = model.plan(
+    ///     names
+    ///         .iter()
+    ///         .flatten()
+    ///         .filter(|n| *n != "mlp.experts.1.up_proj.weight"),
+    /// );
+    /// assert_eq!(plan.incomplete_stacks.len(), 1);
+    /// assert!(plan.check().is_err());
+    /// ```
+    pub fn stack(
+        self,
+        from: impl Into<String>,
+        to: impl Into<String>,
+        parts: &[&str],
+    ) -> Self {
+        self.with(Rule::Stack(
+            from.into(),
+            to.into(),
+            parts.iter().map(|part| (*part).to_string()).collect(),
+        ))
     }
 
     /// A rule the others cannot say: `f` returns `None` to leave a name to
@@ -802,17 +969,7 @@ impl Rekey {
                 .and_then(|names| names.first().cloned())
                 .unwrap_or_else(|| output.to_string())
         };
-        let mut by_path: BTreeMap<&str, Vec<String>> = BTreeMap::new();
-        for (name, target) in &targets {
-            if let Some(target) = target {
-                by_path.entry(&target.path).or_default().push(name.clone());
-            }
-        }
-        let collisions = by_path
-            .into_iter()
-            .filter(|(_, names)| names.len() > 1)
-            .map(|(path, names)| (path.to_string(), names))
-            .collect();
+        let (collisions, incomplete_stacks) = collisions_and_stacks(&targets);
         let mut unused_rules = first.unused_rules;
         unused_rules.extend(rest.unused_rules.into_iter().map(|r| format!("then {r}")));
         let mut orphan_transforms = first.orphan_transforms;
@@ -834,6 +991,7 @@ impl Rekey {
                 .into_iter()
                 .map(|(output, path)| (original(&output), path))
                 .collect(),
+            incomplete_stacks,
         }
     }
 
@@ -885,17 +1043,7 @@ impl Rekey {
             }
         };
 
-        let mut by_path: BTreeMap<&str, Vec<String>> = BTreeMap::new();
-        for (name, target) in &targets {
-            if let Some(target) = target {
-                by_path.entry(&target.path).or_default().push(name.clone());
-            }
-        }
-        let collisions = by_path
-            .into_iter()
-            .filter(|(_, names)| names.len() > 1)
-            .map(|(path, names)| (path.to_string(), names))
-            .collect();
+        let (collisions, incomplete_stacks) = collisions_and_stacks(&targets);
 
         let mut unused_rules = Vec::new();
         let mut orphan_transforms = Vec::new();
@@ -907,6 +1055,7 @@ impl Rekey {
             unused_rules,
             index_conflicts,
             unknown_paths,
+            incomplete_stacks,
         }
     }
 
@@ -981,6 +1130,44 @@ impl fmt::Debug for Rekey {
 mod tests {
     use super::*;
     use crate::errors::testing::ErrorMatcher;
+
+    /// Stacked parts keep their place through an indexed mount and a later
+    /// stage; a plain name onto a stacked path collides with its parts.
+    #[test]
+    fn test_stack_parts() {
+        let experts = Rekey::pass_rest().stack("experts.", "w", &["a", "b"]);
+        let rekey = Rekey::drop_rest()
+            .mount_indexed("layers.", "blocks.", experts.clone())
+            .then(Rekey::keep_rest().rename("blocks.", "stack.blocks."));
+        let names: Vec<String> = (0..2)
+            .flat_map(|e| ["a", "b"].map(|p| format!("layers.1.experts.{e}.{p}")))
+            .collect();
+        let plan = rekey.plan(&names);
+        plan.check().unwrap();
+        let parts: Vec<(String, StackPart)> = plan
+            .targets
+            .iter()
+            .map(|(_, t)| {
+                let t = t.as_ref().unwrap();
+                (t.path.clone(), t.part.unwrap())
+            })
+            .collect();
+        assert!(parts.iter().all(|(path, _)| path == "stack.blocks.1.w"));
+        assert_eq!(
+            parts
+                .iter()
+                .map(|(_, p)| (p.index, p.slot))
+                .collect::<Vec<_>>(),
+            [(0, 0), (0, 1), (1, 0), (1, 1)]
+        );
+
+        let clash = Rekey::drop_rest()
+            .exact("w", "w")
+            .stack("experts.", "w", &["a"]);
+        let plan = clash.plan(["w", "experts.0.a"]);
+        assert_eq!(plan.collisions.len(), 1);
+        assert!(plan.check().is_err());
+    }
 
     /// The first rule that claims a name decides it, and the fallback takes
     /// what none claims.
@@ -1195,7 +1382,7 @@ mod tests {
             [("tail.w".to_string(), "tail.w".to_string())]
         );
         ErrorMatcher::invalid_resource()
-            .message_contains("and 1 stacks whose indices do not match the module's")
+            .message_contains("1 stacks whose indices do not match the module's")
             .details_contains(
                 "indices: stage3.seq.N.: the checkpoint has {0, 3}, the module (stages.2.seq.N.) {0}",
             )
