@@ -1,4 +1,4 @@
-//! The model-choosing flags: `--model`, the selection flags and `--patch`.
+//! The model-choosing flags: `--model`, selection, `--ignore-fit`, `--patch`.
 use std::rc::Rc;
 
 use bunsen::{
@@ -10,6 +10,7 @@ use bunsen::{
             builtin_stack,
             select::state::SelectRun,
         },
+        formats::LoadPolicy,
     },
     errors::{
         BunsenError,
@@ -21,6 +22,7 @@ use bunsen_app::catalog::{
     SelectionStageArgs,
     select_help,
 };
+use burn::tensor::Device;
 use serde_json::{
     Map,
     Value,
@@ -28,6 +30,7 @@ use serde_json::{
 
 use crate::support::{
     LIST_MODELS,
+    ModelFit,
     ModelMenu,
     list_is_alone,
 };
@@ -97,12 +100,20 @@ pub struct ChooseArgs {
     /// `--model list` lists the builds this command chooses among, ranked by
     /// the defaults and any `--select`, `--unset` and preset flags.
     ///
-    /// Choosing among builds on an open device, the defaults keep only those
-    /// whose weights fit three quarters of its memory (the stage `fits`;
-    /// `--unset fits` lifts it). A build named alone is loaded whatever its
-    /// size.
+    /// On an open device, the defaults keep only the builds whose weights fit
+    /// three quarters of its memory (the stage `fits`), and a build chosen
+    /// over that, named alone or not, is refused before anything is fetched.
+    /// An `hf:` ref, whose size is not known until it is resolved, is not
+    /// checked.
     #[arg(long = "model", value_name = "NAME")]
     pub model: Vec<String>,
+
+    /// Load a model whatever its size.
+    ///
+    /// No `fits` stage, and no refusal of a build larger than three quarters
+    /// of the device's memory.
+    #[arg(long)]
+    pub ignore_fit: bool,
 
     #[command(flatten)]
     pub stages: SelectionStageArgs,
@@ -115,6 +126,20 @@ pub struct ChooseArgs {
 }
 
 impl ChooseArgs {
+    /// What the chosen model must fit on `device`, loading under `policy`
+    /// ([`ModelFit::for_device`]); `None` with `--ignore-fit`.
+    pub fn fit(
+        &self,
+        device: &Device,
+        policy: LoadPolicy,
+    ) -> Option<ModelFit> {
+        if self.ignore_fit {
+            None
+        } else {
+            ModelFit::for_device(device, policy)
+        }
+    }
+
     /// The selection and preset flags, with `presets` (a command's own preset
     /// flags, each with the flag as written: `("thinking", "--think")`).
     ///

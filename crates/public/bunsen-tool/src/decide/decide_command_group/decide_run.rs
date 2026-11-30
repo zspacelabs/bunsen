@@ -45,7 +45,6 @@ use crate::{
     support::{
         ChooseArgs,
         Format,
-        ModelFit,
         with_patch,
         with_presets,
     },
@@ -96,7 +95,7 @@ impl DecideRunCommand {
         let cache = self.cache.init()?;
         let device = self.device.open()?;
         let flags = self.choose.flags(&[])?;
-        let fit = ModelFit::for_device(&device, self.precision.load_policy());
+        let fit = self.choose.fit(&device, self.precision.load_policy());
         let mut model = choose_decide_model(&self.choose.model, &flags, fit)?;
         if !flags.presets.presets.is_empty() {
             let presets: Vec<&str> = flags.presets.presets.iter().map(String::as_str).collect();

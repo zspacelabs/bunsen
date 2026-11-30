@@ -192,7 +192,7 @@ impl ChatGenerateFlags {
         if let Some(seed) = self.seed {
             device.seed(seed);
         }
-        let fit = ModelFit::for_device(&device, self.precision.load_policy());
+        let fit = self.choose.fit(&device, self.precision.load_policy());
         let (family, mut name, presets) = self.checkpoint(family, presets, fit)?;
         if !presets.is_empty() {
             let presets: Vec<&str> = presets.iter().map(String::as_str).collect();
