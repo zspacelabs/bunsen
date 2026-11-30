@@ -135,6 +135,32 @@ only when asked: from the Actions tab, or for a pull request with the
 has the command. Without a backend feature the suite still passes, having
 measured the CPU ([Testing and backends](./testing.md#the-silent-cpu-fallback)).
 
+## Models too large for a device
+
+A checkpoint no card holds (a mixture of experts of 30B parameters or more)
+is checked another way, by kinds of check a test's path names, as `driver`
+names a stream driver's:
+
+- a `load` check (`large::load::qwen3_30b_a3b`) maps the whole checkpoint
+  onto the module in RAM, every tensor claimed, no forward;
+- a `smoke` check (`large::smoke::qwen3_30b_a3b`) decodes a few tokens and
+  holds them to `transformers`' run of the same few tokens, the full check of
+  a model too large to check whole;
+- a slice check (`slice::qwen3_5_35b_a3b`) loads a model's first layers alone
+  (`Qwen3_5ContractConfig::first_layers`), reading only their tensors from
+  the whole checkpoint, and holds the last one's output to `transformers`'
+  run of the same cut, on a card: there the model's real weights meet the
+  backend's own limits (wgpu's 2 GiB buffers, past which the experts run in
+  groups).
+
+`models.yml` pins a model that only the CPU holds to it (`backend: flex`,
+checked in f32 alone) and lists the kinds its tests have (`checks: [load,
+smoke]`). A run builds a pinned model's crate a second time, without a
+backend feature, beside the run's own build; the `cpu-large` profile chooses
+every pinned model's `load` and `smoke` checks. The references come from
+`transformers` on the CPU too, once: its float32 run of `Qwen3-30B-A3B` peaked
+at 213 GB of RAM.
+
 ## Validating a new kit
 
 A kit that claims parity with an upstream implementation gets a crate under
