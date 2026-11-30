@@ -604,6 +604,24 @@ mod timm {
 
     #[test]
     #[serial_test::serial]
+    fn beit_base_patch16_224_in22k_ft_in22k_in1k() {
+        check_row("timm/beit_base_patch16_224.in22k_ft_in22k_in1k");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn beit_base_patch16_384_in22k_ft_in22k_in1k() {
+        check_row("timm/beit_base_patch16_384.in22k_ft_in22k_in1k");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn beitv2_base_patch16_224_in1k_ft_in22k_in1k() {
+        check_row("timm/beitv2_base_patch16_224.in1k_ft_in22k_in1k");
+    }
+
+    #[test]
+    #[serial_test::serial]
     fn swin_tiny_patch4_window7_224_ms_in1k() {
         check_row("timm/swin_tiny_patch4_window7_224.ms_in1k");
     }
