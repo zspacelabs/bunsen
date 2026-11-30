@@ -72,18 +72,18 @@ fn routes(
 
 fn bench_moe_dispatch(c: &mut Criterion) {
     let device = performance_device();
-    let experts = PackedExperts {
-        gate_up: Tensor::random(
+    let experts = PackedExperts::whole(
+        Tensor::random(
             [EXPERTS, 2 * HIDDEN, WIDTH],
             Distribution::Normal(0.0, 0.02),
             &device,
         ),
-        down: Tensor::random(
+        Tensor::random(
             [EXPERTS, WIDTH, HIDDEN],
             Distribution::Normal(0.0, 0.02),
             &device,
         ),
-    };
+    );
     for rows in [1, 2, 72, 512] {
         let x: Tensor<2> = Tensor::random([rows, WIDTH], Distribution::Default, &device);
         let (ids, weights) = routes(rows, &device);
