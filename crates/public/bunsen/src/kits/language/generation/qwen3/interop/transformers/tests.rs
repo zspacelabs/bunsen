@@ -23,6 +23,9 @@ fn test_text_layer_rekey() {
             ("self_attn.k_norm.weight", "attn.k_norm.weight"),
             ("mlp.gate_proj.weight", "mlp.gate_proj.weight"),
             ("mlp.down_proj.weight", "mlp.down_proj.weight"),
+            ("mlp.gate.weight", "mlp.router.gate.weight"),
+            ("mlp.experts.7.up_proj.weight", "mlp.experts.gate_up_proj"),
+            ("mlp.experts.7.down_proj.weight", "mlp.experts.down_proj"),
         ],
     );
 }
@@ -146,15 +149,15 @@ fn test_qwen3_config_from_str() {
     }
 }
 
-/// A model bunsen's Qwen3 is not (a MoE, a yarn rope) is `Unsupported`, by
-/// the field that says so.
+/// A model bunsen's Qwen3 is not (Qwen3-Next, a yarn rope) is
+/// `Unsupported`, by the field that says so.
 #[test]
 fn test_qwen3_config_refuses_other_models() {
     let small = config_json!("qwen3-0.6b");
     for (from, to, field) in [
         (
             "\"model_type\": \"qwen3\"",
-            "\"model_type\": \"qwen3_moe\"",
+            "\"model_type\": \"qwen3_next\"",
             "model_type",
         ),
         (
@@ -199,4 +202,55 @@ fn test_qwen3_config_reads_an_untied_head() {
         assert!(!config.tied_head);
         assert_eq!(config.d_model, 1024, "the rest as it was");
     }
+}
+
+/// A `qwen3_moe` config reads its experts, `transformers`' defaults for the
+/// optional fields (`norm_topk_prob` off, every layer sparse); its expert
+/// count under either name; one without it is `InvalidResource`.
+#[test]
+fn test_qwen3_config_reads_a_moe() {
+    let toy = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/testdata/qwen3/toy_moe.config.json"
+    ));
+    let config = qwen3_config_from_str(toy).unwrap();
+    let moe = config.moe.as_ref().unwrap();
+    assert_eq!(
+        (moe.n_experts, moe.top_k, moe.d_expert, moe.norm_top_k),
+        (8, 2, 16, true)
+    );
+    assert_eq!(
+        (moe.sparse_step, moe.dense_layers.as_slice()),
+        (1, &[1][..])
+    );
+    assert_eq!(
+        (0..3).map(|i| moe.is_sparse(i)).collect::<Vec<_>>(),
+        [true, false, true]
+    );
+    assert_eq!(config.d_ff, 48);
+
+    let mut json: serde_json::Value = serde_json::from_str(toy).unwrap();
+    let fields = json.as_object_mut().unwrap();
+    for name in ["norm_topk_prob", "decoder_sparse_step", "mlp_only_layers"] {
+        fields.remove(name);
+    }
+    let bare = qwen3_config_from_str(&json.to_string()).unwrap();
+    let moe = bare.moe.unwrap();
+    assert!(!moe.norm_top_k && moe.dense_layers.is_empty() && moe.is_sparse(1));
+    let fields = json.as_object_mut().unwrap();
+    let n = fields.remove("num_local_experts").unwrap();
+    ErrorMatcher::invalid_resource()
+        .message_contains("num_local_experts")
+        .assert_err(&qwen3_config_from_str(&json.to_string()));
+    json.as_object_mut()
+        .unwrap()
+        .insert("num_experts".into(), n);
+    assert_eq!(
+        qwen3_config_from_str(&json.to_string())
+            .unwrap()
+            .moe
+            .unwrap()
+            .n_experts,
+        8
+    );
 }

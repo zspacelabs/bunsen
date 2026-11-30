@@ -43,7 +43,10 @@ use crate::{
             },
         },
     },
-    burner::module::ModuleInit,
+    burner::module::{
+        ModuleInit,
+        Rekey,
+    },
     contracts::unpack_shape_contract,
     errors::{
         BunsenResult,
@@ -211,6 +214,25 @@ pub struct SparseMoe {
 }
 
 impl SparseMoe {
+    /// The names a state dict gives a sparse mixture of experts' tensors,
+    /// relative to it, onto its paths: `gate` the router's projection; the
+    /// experts one tensor per expert (`experts.{e}.{gate,up,down}_proj.weight`)
+    /// stacked into the packed weights ([`Rekey::stack`]), or packed already
+    /// (`experts.gate_up_proj`, `experts.down_proj`) as they are; a shared
+    /// expert (`shared_expert.{gate,up,down}_proj`, `shared_expert_gate`) as
+    /// it is. Any other name passes to the map it is mounted in, so a dense
+    /// layer's names (`gate_proj`, ...) pass through one mounted over both.
+    pub fn expert_rekey() -> Rekey {
+        Rekey::pass_rest()
+            .stack(
+                "experts.",
+                "experts.gate_up_proj",
+                &["gate_proj.weight", "up_proj.weight"],
+            )
+            .stack("experts.", "experts.down_proj", &["down_proj.weight"])
+            .exact("gate.weight", "router.gate.weight")
+    }
+
     /// The layer's width.
     pub fn d_model(&self) -> usize {
         self.router.width()
@@ -384,24 +406,14 @@ mod tests {
     #[test]
     #[serial]
     fn test_sparse_moe_is_transformers() {
-        use crate::{
-            burner::module::Rekey,
-            support::testing::{
-                ToyFixture,
-                assert_io_close,
-                testdata,
-            },
+        use crate::support::testing::{
+            ToyFixture,
+            assert_io_close,
+            testdata,
         };
 
         let device = cpu_device();
-        let block = Rekey::keep_rest()
-            .stack(
-                "experts.",
-                "experts.gate_up_proj",
-                &["gate_proj.weight", "up_proj.weight"],
-            )
-            .stack("experts.", "experts.down_proj", &["down_proj.weight"])
-            .rename("gate.", "router.gate.");
+        let block = Rekey::keep_rest().mount("", "", SparseMoe::expert_rekey());
         for (file, prefix, width, norm_top_k, shared) in [
             ("qwen3/toy_moe", "model.layers.0.mlp.", 24, true, None),
             (
