@@ -103,7 +103,7 @@ impl TtsVoicesCommand {
         }
         let cache = self.cache.init()?;
         let flags = self.choose.flags(&[])?;
-        let (model, family) = choose_tts_model(&self.choose.model, &flags, self.family)?;
+        let (model, family) = choose_tts_model(&self.choose.model, &flags, self.family, None)?;
         let voices = match family {
             TtsFamily::Zonos3 => self.zonos3_voices(&model, &cache)?,
             TtsFamily::Qwen3Tts => self.qwen3_tts_voices(&model, &cache)?,

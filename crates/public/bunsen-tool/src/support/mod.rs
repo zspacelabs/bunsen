@@ -14,6 +14,7 @@ mod audio_devices;
 mod capture;
 mod choose_args;
 pub mod did_you_mean;
+mod model_fit;
 mod model_menu;
 mod model_row;
 mod output_format;
@@ -25,6 +26,7 @@ pub use audio_devices::*;
 #[cfg(feature = "live")]
 pub use capture::*;
 pub use choose_args::*;
+pub use model_fit::*;
 pub use model_menu::*;
 pub use model_row::*;
 pub use output_format::*;

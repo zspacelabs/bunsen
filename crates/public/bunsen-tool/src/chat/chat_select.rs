@@ -9,6 +9,7 @@ use crate::{
     chat::ChatModelFamily,
     support::{
         ModelChoice,
+        ModelFit,
         ModelMenu,
     },
 };
@@ -59,9 +60,10 @@ pub fn chat_menu(family: Option<ChatModelFamily>) -> BunsenResult<ModelMenu> {
 }
 
 /// The checkpoint `names` (each `--model`) and `flags` (the selection and
-/// preset flags) choose from [`chat_menu`], as [`ModelMenu::choose`], and
-/// its family: a ref (`hf:org/repo`) is of `family`, or across families
-/// Qwen3's, as no build describes it.
+/// preset flags) choose from [`chat_menu`], held to `fit`
+/// ([`ModelMenu::with_fit`]), as [`ModelMenu::choose`], and its family: a
+/// ref (`hf:org/repo`) is of `family`, or across families Qwen3's, as no
+/// build describes it.
 ///
 /// # Errors
 /// As [`ModelMenu::choose`] and [`chat_menu`].
@@ -69,8 +71,9 @@ pub fn choose_checkpoint(
     family: Option<ChatModelFamily>,
     names: &[String],
     flags: &SelectionFlags,
+    fit: Option<ModelFit>,
 ) -> BunsenResult<(ChatModelFamily, String)> {
-    match chat_menu(family)?.choose(names, flags)? {
+    match chat_menu(family)?.with_fit(fit).choose(names, flags)? {
         ModelChoice::Ref(name) => Ok((family.unwrap_or(ChatModelFamily::Qwen3), name)),
         ModelChoice::Build(name) => {
             for family in ChatModelFamily::ALL {
@@ -101,8 +104,49 @@ mod tests {
         family: Option<ChatModelFamily>,
         argv: &[&str],
     ) -> BunsenResult<(ChatModelFamily, String)> {
+        choose_fitting(family, argv, None)
+    }
+
+    /// [`choose_with`], held to `fit`.
+    fn choose_fitting(
+        family: Option<ChatModelFamily>,
+        argv: &[&str],
+        fit: Option<ModelFit>,
+    ) -> BunsenResult<(ChatModelFamily, String)> {
         let Flags { choose } = Flags::try_parse_from([&["flags"], argv].concat()).unwrap();
-        choose_checkpoint(family, &choose.model, &choose.flags(&[])?)
+        choose_checkpoint(family, &choose.model, &choose.flags(&[])?, fit)
+    }
+
+    /// On a 24 GB device that loads bf16 widened to f32 (wgpu), the largest
+    /// Qwen3 that fits three quarters of it is the 4B (16.1 GB on it), not
+    /// the 8B (32.8 GB); `--unset fits` lifts the bound, and a build named
+    /// alone is chosen whatever its size.
+    #[test]
+    fn test_choices_fit_the_device() {
+        let card = Some(ModelFit {
+            device_bytes: 24_000_000_000,
+            widens_half: true,
+        });
+        let largest = [
+            "--model",
+            "qwen/qwen3",
+            "--select",
+            "{order: {desc: parameters}}",
+        ];
+        let pick = |argv: &[&str], fit| choose_fitting(None, argv, fit).unwrap().1;
+        assert_eq!(pick(&largest, None), "qwen/qwen3/qwen3-8b");
+        assert_eq!(pick(&largest, card), "qwen/qwen3/qwen3-4b");
+        assert_eq!(
+            pick(&[&largest[..], &["--unset", "fits"]].concat(), card),
+            "qwen/qwen3/qwen3-8b"
+        );
+        assert_eq!(pick(&["--model", "qwen3-8b"], card), "qwen/qwen3/qwen3-8b");
+        // A device that keeps bf16 (cuda) fits the 8B's 16.4 GB.
+        let cuda = card.map(|fit| ModelFit {
+            widens_half: false,
+            ..fit
+        });
+        assert_eq!(pick(&largest, cuda), "qwen/qwen3/qwen3-8b");
     }
 
     fn choose(

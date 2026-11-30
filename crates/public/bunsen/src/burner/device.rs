@@ -128,6 +128,48 @@ fn max_buffer_bytes_of(name: &str) -> Option<u64> {
         .then_some(WGPU_MAX_BUFFER_BYTES)
 }
 
+/// The bytes `device` holds for a workload, or `None` where nothing reports
+/// a figure: what a tool sizes the models it chooses against.
+///
+/// A cubecl device's is its runtime's `memory.max_memory()` (Vulkan's
+/// largest device-local heap, CUDA's total memory, Metal's recommended
+/// working set). The CPU's is the system's memory (Linux's `MemTotal`), which
+/// a CPU backend works in.
+pub fn device_memory_bytes(device: &Device) -> Option<u64> {
+    #[cfg(any(
+        feature = "cuda",
+        feature = "metal",
+        feature = "vulkan",
+        feature = "wgpu"
+    ))]
+    if let burn_dispatch::DispatchDevice::Cube(cube) = device.as_dispatch() {
+        return cube.client().properties().memory.max_memory();
+    }
+    // The CPU backend by name, as `max_buffer_bytes` reads one: its dispatch
+    // variant exists only in a build with burn's `flex`.
+    #[cfg(feature = "std")]
+    let cpu = {
+        use burn_backend::Backend;
+        burn_dispatch::Dispatch::name(device.as_dispatch()).contains("flex")
+    };
+    #[cfg(feature = "std")]
+    if cpu {
+        return std::fs::read_to_string("/proc/meminfo")
+            .ok()
+            .and_then(|info| meminfo_total_bytes(&info));
+    }
+    let _ = device;
+    None
+}
+
+/// `MemTotal` of a `/proc/meminfo`, in bytes.
+#[cfg(feature = "std")]
+fn meminfo_total_bytes(info: &str) -> Option<u64> {
+    let line = info.lines().find(|l| l.starts_with("MemTotal:"))?;
+    let kib: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
+    Some(kib * 1024)
+}
+
 /// Waits for `device` to finish its queued work.
 fn sync(device: &Device) -> BunsenResult<()> {
     device
@@ -162,6 +204,17 @@ mod tests {
 
     /// A wgpu runtime caps a buffer at `2^31 - 4` bytes; CUDA and the CPU
     /// do not.
+    #[test]
+    fn test_device_memory_bytes() {
+        let info = "MemTotal:       263842512 kB\nMemFree:         1234 kB\n";
+        assert_eq!(meminfo_total_bytes(info), Some(263_842_512 * 1024));
+        assert_eq!(meminfo_total_bytes("MemFree: 1 kB\n"), None);
+        // The CPU's is the system's memory: some, on a machine that runs tests.
+        if std::path::Path::new("/proc/meminfo").exists() {
+            assert!(device_memory_bytes(&cpu_device()).is_some_and(|b| b > 1 << 30));
+        }
+    }
+
     #[test]
     fn test_max_buffer_bytes() {
         assert_eq!(max_buffer_bytes(&cpu_device()), None);

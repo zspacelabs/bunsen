@@ -11,6 +11,7 @@ use bunsen_app::catalog::SelectionFlags;
 use crate::{
     support::{
         ModelChoice,
+        ModelFit,
         ModelMenu,
     },
     tts::{
@@ -41,8 +42,9 @@ pub fn tts_menu(family: Option<TtsFamily>) -> BunsenResult<ModelMenu> {
 }
 
 /// The TTS checkpoint `names` (each `--model`) and `flags` (the selection
-/// and preset flags) choose from [`tts_menu`], as [`ModelMenu::choose`], and
-/// its family: a ref (`hf:org/repo`) is of `family`, which it needs.
+/// and preset flags) choose from [`tts_menu`], held to `fit`
+/// ([`ModelMenu::with_fit`]), as [`ModelMenu::choose`], and its family: a ref
+/// (`hf:org/repo`) is of `family`, which it needs.
 ///
 /// # Errors
 /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for a ref without a
@@ -51,8 +53,9 @@ pub fn choose_tts_model(
     names: &[String],
     flags: &SelectionFlags,
     family: Option<TtsFamily>,
+    fit: Option<ModelFit>,
 ) -> BunsenResult<(String, TtsFamily)> {
-    match tts_menu(family)?.choose(names, flags)? {
+    match tts_menu(family)?.with_fit(fit).choose(names, flags)? {
         ModelChoice::Ref(name) => {
             let family = family.ok_or_else(|| {
                 BunsenError::policy(format!(
@@ -95,7 +98,7 @@ mod tests {
         family: Option<TtsFamily>,
     ) -> (String, TtsFamily) {
         let Flags { choose } = Flags::try_parse_from([&["flags"], argv].concat()).unwrap();
-        choose_tts_model(&choose.model, &choose.flags(&[]).unwrap(), family).unwrap()
+        choose_tts_model(&choose.model, &choose.flags(&[]).unwrap(), family, None).unwrap()
     }
 
     /// The default is ZONOS3's, or the family's; every listed checkpoint of
@@ -128,7 +131,7 @@ mod tests {
             ("hf:org/repo".to_string(), TtsFamily::Qwen3Tts)
         );
         let flags = SelectionFlags::default();
-        let error = choose_tts_model(&["hf:org/repo".to_string()], &flags, None).unwrap_err();
+        let error = choose_tts_model(&["hf:org/repo".to_string()], &flags, None, None).unwrap_err();
         assert_eq!(error.kind(), bunsen::errors::BunsenErrorKind::Policy);
     }
 }
