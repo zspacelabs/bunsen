@@ -46,6 +46,10 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
                 BEIT_CONTRACT,
                 BEIT_KIT,
             },
+            cait::pretrained::{
+                CAIT_CONTRACT,
+                CAIT_KIT,
+            },
             deit::pretrained::{
                 DEIT_CONTRACT,
                 DEIT_KIT,
@@ -140,6 +144,7 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
         contract(VIT_KIT, VIT_CONTRACT),
         contract(DEIT_KIT, DEIT_CONTRACT),
         contract(BEIT_KIT, BEIT_CONTRACT),
+        contract(CAIT_KIT, CAIT_CONTRACT),
         contract(SWIN_V1_KIT, SWIN_V1_CONTRACT),
         contract(SWIN_V2_KIT, SWIN_V2_CONTRACT),
         contract(GEMMA_KIT, GEMMA_CONTRACT),
