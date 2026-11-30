@@ -75,6 +75,11 @@ pub const ROWS: [&str; 3] = ["qwen3.5-0.8b", "qwen3.5-2b", "qwen3.5-4b"];
 /// for a float32 run on a 24 GB device.
 pub const BF16_ROWS: [&str; 1] = ["qwen3.5-9b"];
 
+/// The rows `testdata/transformers_slice.json` holds: the mixtures of
+/// experts no device holds whole, checked by their first layers alone
+/// (`slice::`).
+pub const SLICE_ROWS: [&str; 1] = ["qwen3.5-35b-a3b"];
+
 /// The fewest positions the chunk checks' prompt has: several of the delta
 /// rule's chunks of 64.
 pub const CHUNKS_MIN_POSITIONS: usize = 200;
@@ -133,6 +138,23 @@ pub fn transformers_chunks_reference() -> BTreeMap<String, GreedyRecord> {
 /// Reads `testdata/transformers_bf16.json`, by row.
 pub fn transformers_bf16_reference() -> BTreeMap<String, GreedyRecord> {
     read("transformers_bf16.json")
+}
+
+/// One row's entry in `testdata/transformers_slice.json`: its first layers
+/// alone, run by `transformers` in float32.
+#[derive(Debug, Deserialize)]
+pub struct SliceRecord {
+    /// The prompt's ids.
+    pub prompt_ids: Vec<i64>,
+    /// The layers the slice keeps, from the first.
+    pub layers: usize,
+    /// The last of them's output, before the final norm, `[1, ids, width]`.
+    pub hidden: TensorRecord,
+}
+
+/// Reads `testdata/transformers_slice.json`, by row.
+pub fn transformers_slice_reference() -> BTreeMap<String, SliceRecord> {
+    read("transformers_slice.json")
 }
 
 /// The rows `testdata/chat.json` holds: one of each chat template (the
@@ -232,6 +254,10 @@ pub fn chat_replies_reference() -> BTreeMap<String, Vec<SessionRecord>> {
 /// relative `1e-2`, absolute `5e-3`.
 pub const TRANSFORMERS_LOGITS: NamedTolerance =
     NamedTolerance::new("transformers logits", 1e-2, 5e-3);
+
+/// The tolerance of a slice's hidden states against `transformers`'
+/// float32: relative `1e-2`, absolute `1e-2`.
+pub const SLICE_HIDDEN: NamedTolerance = NamedTolerance::new("slice hidden", 1e-2, 1e-2);
 
 pub use validation_support::weights_cache;
 
@@ -350,6 +376,11 @@ mod greedy;
 #[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
 mod chunks;
 
+/// The mixtures of experts no device holds whole, by their first layers
+/// alone, against `transformers`'.
+#[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
+mod slice;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -359,6 +390,24 @@ mod tests {
     /// several chunks and ends inside one.
     #[test]
     fn test_fixture_integrity() {
+        let slices = transformers_slice_reference();
+        assert_eq!(
+            slices.keys().map(String::as_str).collect::<Vec<_>>(),
+            SLICE_ROWS
+        );
+        for (row, record) in &slices {
+            assert_eq!(
+                record.hidden.shape[..2],
+                [1, record.prompt_ids.len()],
+                "{row}"
+            );
+            assert_eq!(
+                record.hidden.samples.len(),
+                record.hidden.expected_samples(),
+                "{row}"
+            );
+        }
+
         for (fixture, chunks) in [
             (transformers_reference(), false),
             (transformers_chunks_reference(), true),

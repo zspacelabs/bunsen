@@ -252,8 +252,8 @@ presets (the default starred) and aliases; each command's `list` adds licences a
   Unsafe or Controversial, with its categories.
 
 # contract: qwen3.5-lm
-# A dense Qwen3.5 checkpoint's text model, as transformers lays it out: its
-# geometry from `config.json`.
+# A Qwen3.5 checkpoint's text model, dense or a mixture of experts, as
+# transformers lays it out: its geometry from `config.json`.
 # publisher: qwen - Qwen, Alibaba Cloud's model team.
 
 * qwen/qwen3.5/qwen3.5-0.8b: [1.76 GB bf16; thinking: thinking|*no-thinking]
@@ -283,6 +283,15 @@ presets (the default starred) and aliases; each command's `list` adds licences a
 * qwen/qwen3.5/qwen3.5-27b: [55.58 GB bf16; thinking: *thinking|no-thinking]
   Qwen3.5-27B: thinking and non-thinking chat (its text model); 54 GB in
   bf16, more than a card holds.
+
+* qwen/qwen3.5/qwen3.5-35b-a3b: [71.92 GB bf16; thinking: *thinking|no-thinking]
+  Qwen3.5-35B-A3B: a mixture of 256 experts, 3B active; thinking and
+  non-thinking chat (its text model); 72 GB in bf16, more than a card
+  holds.
+
+* qwen/qwen3.5/qwen3.5-35b-a3b-base: [71.92 GB bf16; thinking: no-thinking]
+  Qwen3.5-35B-A3B-Base: the pretrained model, no chat tuning (its text
+  model).
 
 # contract: gemma-lm
 # A Gemma 1, 2 or 3 text model, as transformers lays it out: its geometry

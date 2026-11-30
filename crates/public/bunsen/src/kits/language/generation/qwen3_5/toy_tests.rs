@@ -167,6 +167,34 @@ fn test_toy_forward() {
     }
 }
 
+/// A toy's first layers alone ([`first_layers`]) load from its whole
+/// checkpoint, and are its forward that far: `toy_moe_untied`'s first two
+/// (linear, then full) end at `transformers`' first full layer's output.
+///
+/// [`first_layers`]: crate::kits::language::generation::qwen3_5::Qwen3_5ContractConfig::first_layers
+#[test]
+#[serial]
+fn test_a_slice_is_the_forward_that_far() {
+    let device = cpu_device();
+    let dir = testdata!("qwen3_5");
+    let name = "toy_moe_untied";
+    let config = qwen3_5_config_from_path(&dir.join(format!("{name}.config.json")))
+        .unwrap()
+        .first_layers(2);
+    let mut fixture = ToyFixture::load(dir.join(format!("{name}.safetensors")), &device);
+    let mut model: LmDecoderModel = config.init(&device);
+    let applied = load_qwen3_5_tensors(&mut model, &config, fixture.take_weights(), None).unwrap();
+    assert!(applied.unused.iter().any(|n| n.contains("layers.3.")));
+    assert_eq!(model.decoder.stack.layers.len(), 2);
+    let embeds = model.embed(fixture.ids());
+    let r_emb = model.rotary(embeds.dims()[1], &device);
+    let mut x = embeds;
+    for (i, layer) in model.decoder.stack.layers.iter().enumerate() {
+        x = layer.forward(x, r_emb.for_layer(i), &mut None);
+    }
+    close(&format!("{name} first two layers"), x, fixture.io("full0"));
+}
+
 /// A prefill and then one step per token, through a decode state under every
 /// KV storage, is `transformers`' uncached forward: each step's logits are
 /// the forward's at that position. The prefill runs the delta rule a chunk at

@@ -251,6 +251,24 @@ impl Qwen3_5ContractConfig {
         self.with_layer_kinds(kinds)
     }
 
+    /// This config's first `n` layers alone: a slice of the model, which
+    /// loads from the whole checkpoint (the later layers' tensors are never
+    /// read). What checks a model too large for a device on one: its first
+    /// layers' hidden states against `transformers`'.
+    ///
+    /// # Panics
+    /// If `n` is more than the layers.
+    pub fn first_layers(
+        mut self,
+        n: usize,
+    ) -> Self {
+        assert!(n <= self.n_layers, "{n} of {} layers", self.n_layers);
+        let kinds: Vec<Qwen3_5LayerKind> = (0..n).map(|i| self.layer_kind(i)).collect();
+        self.n_layers = n;
+        self.layer_kinds = kinds;
+        self
+    }
+
     /// `n` layers, every `interval`-th full and the rest linear:
     /// `transformers`' pattern from `full_attention_interval`.
     pub fn every_nth_full(

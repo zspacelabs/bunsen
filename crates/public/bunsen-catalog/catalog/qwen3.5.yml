@@ -877,3 +877,256 @@ qwen:
           - $hub:
               $repo: Qwen/Qwen3.5-27B
               $revision: fc05daec18b0a78c049392ed2e771dde82bdf654
+    qwen3.5-35b-a3b:
+      $kind: build
+      $description: "Qwen3.5-35B-A3B: a mixture of 256 experts, 3B active; thinking and non-thinking
+        chat (its text model); 72 GB in bf16, more than a card holds."
+      $template_class: qwen3.5
+      $license: Apache-2.0
+      $origin: https://huggingface.co/Qwen/Qwen3.5-35B-A3B
+      $contract: qwen3.5-lm
+      $resources:
+        chat_template: chat_template
+        checkpoint: checkpoint
+        config: config
+        generation_config: generation_config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+      language:
+        - en
+        - zh
+        - "*"
+      parameters: 35000000000
+      $presets:
+        $common:
+          generation:
+            chat_template:
+              file: chat_template
+            sampling:
+              min_p: null
+              temperature: 1.0
+              top_k: 20
+              top_p: 0.95
+            stop_ids:
+              - 248046
+              - 248044
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $sha256: d8d0b7ca4e61ae107e3e87a3ff21136b3ac7c789e64bb24267227ca804e04205
+        $size: 187463
+        $dtype: bfloat16
+        $sources:
+          - $hub:
+              $repo: Qwen/Qwen3.5-35B-A3B
+              $revision: 2508b2437e382c605eb0fc52b83f5545960f6b4a
+        $shards:
+          - $file: model.safetensors-00001-of-00014.safetensors
+            $sha256: 1b9f16fdae2411c0c50dbc7a5dacaebd033b28f3fd083e708f53cda3420e7247
+            $size: 5368709816
+          - $file: model.safetensors-00002-of-00014.safetensors
+            $sha256: 79f06bc069d273b37ae7e1ef21eb24d8641ac74227b6139b00af55addf27e9ee
+            $size: 5368709808
+          - $file: model.safetensors-00003-of-00014.safetensors
+            $sha256: 2cb56343806fd845eb2ca3ff5c46b1de409e05dc09d03edb86f7fb2d752b4f3d
+            $size: 5368709808
+          - $file: model.safetensors-00004-of-00014.safetensors
+            $sha256: 39a39c799e52db2ca3d6123dad077b7dbfff3dbad4bcc9cbf66502db7be650a3
+            $size: 5368709816
+          - $file: model.safetensors-00005-of-00014.safetensors
+            $sha256: 1a3b31ebb04bffa60d0ad5d9f2973d476d88959bb842ce003f068a6a9c5d4776
+            $size: 5368709816
+          - $file: model.safetensors-00006-of-00014.safetensors
+            $sha256: af5f17d292df6b200ee928d7dac30a66eab3e8f6d5d88a84fe1d27859d4a64fe
+            $size: 5368709816
+          - $file: model.safetensors-00007-of-00014.safetensors
+            $sha256: 52885dbecd4e8e2e52e6cd50a1693a640ce622f219c35bf317aad89f72d956fc
+            $size: 5368709808
+          - $file: model.safetensors-00008-of-00014.safetensors
+            $sha256: 43f232ba029dc4ca5ad994e38913c6ff74f110198e005ee2f35e42f9ce438cb3
+            $size: 5368709808
+          - $file: model.safetensors-00009-of-00014.safetensors
+            $sha256: 8fa6a375dd539822b19ad18ad002f8acedd4920ff770bc284cfb428a213c9f17
+            $size: 5255463936
+          - $file: model.safetensors-00010-of-00014.safetensors
+            $sha256: d89e80aaf84c0b8a442162fc97c38fe7ce85d11ae728f67aa449350da86f8212
+            $size: 5368710456
+          - $file: model.safetensors-00011-of-00014.safetensors
+            $sha256: 5b774025e5ed974256ce40498bfe4e1ad9ae8a4f13f9e9145666d24ea7404cae
+            $size: 5368710464
+          - $file: model.safetensors-00012-of-00014.safetensors
+            $sha256: d0f0bd7a5f09e6e05aee9a6ef5ba97fe678b0e19b891a81969682b0bdc9bb5c7
+            $size: 5368710456
+          - $file: model.safetensors-00013-of-00014.safetensors
+            $sha256: da8cc27a2a99eeba5674bfef03c80b3c4f08edfd839ad319a7702fcaedfd874f
+            $size: 5367839544
+          - $file: model.safetensors-00014-of-00014.safetensors
+            $sha256: d5e08a7dd670d7ef8da38e7af29cb8cdf42ecded5dfb2d9fcaf06cae79dfaa41
+            $size: 2224764664
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+        $sha256: 5e4d7f74fec2f360eb9cfbfcd6ec0c4c76e684d3a11caaed259d9fd9bfbc7944
+        $size: 3544
+        $sources:
+          - $hub:
+              $repo: Qwen/Qwen3.5-35B-A3B
+              $revision: 2508b2437e382c605eb0fc52b83f5545960f6b4a
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+        $sha256: 5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42
+        $size: 12807982
+        $sources:
+          - $hub:
+              $repo: Qwen/Qwen3.5-35B-A3B
+              $revision: 2508b2437e382c605eb0fc52b83f5545960f6b4a
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+        $sha256: 316230d6a809701f4db5ea8f8fc862bc3a6f3229c937c174e674ff3ca0a64ac8
+        $size: 16710
+        $sources:
+          - $hub:
+              $repo: Qwen/Qwen3.5-35B-A3B
+              $revision: 2508b2437e382c605eb0fc52b83f5545960f6b4a
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+        $sha256: 4f25002776b741773666203dcea8f54619f177ace3ae483d311102092a4658e0
+        $size: 244
+        $sources:
+          - $hub:
+              $repo: Qwen/Qwen3.5-35B-A3B
+              $revision: 2508b2437e382c605eb0fc52b83f5545960f6b4a
+      chat_template:
+        $kind: resource
+        $file: chat_template.jinja
+        $format: chat_template.jinja
+        $sha256: a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715
+        $size: 7756
+        $sources:
+          - $hub:
+              $repo: Qwen/Qwen3.5-35B-A3B
+              $revision: 2508b2437e382c605eb0fc52b83f5545960f6b4a
+    qwen3.5-35b-a3b-base:
+      $kind: build
+      $description: "Qwen3.5-35B-A3B-Base: the pretrained model, no chat tuning (its text model)."
+      $license: Apache-2.0
+      $origin: https://huggingface.co/Qwen/Qwen3.5-35B-A3B-Base
+      $contract: qwen3.5-lm
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+      instruct: false
+      language:
+        - en
+        - zh
+        - "*"
+      parameters: 35000000000
+      reasoning: false
+      $presets:
+        $common:
+          generation:
+            chat_template:
+              file: tokenizer_config
+            stop_ids:
+              - 248044
+        $axes:
+          thinking:
+            $offers:
+              - no-thinking
+            $default: no-thinking
+        no-thinking:
+          $description: "Answer at once: this model doesn't think."
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $sha256: a0359304182957280428cf714879ca6a58b81001f8b03c427f80bf1c5beebb8d
+        $size: 187463
+        $dtype: bfloat16
+        $sources:
+          - $hub:
+              $repo: Qwen/Qwen3.5-35B-A3B-Base
+              $revision: 0f0813072d2358973511097385626f21fcb6d422
+        $shards:
+          - $file: model.safetensors-00001-of-00014.safetensors
+            $sha256: 0a3ca09e49e5f8468ba7b145f242db2ddff69fd1d0df041f03eceabba6d13f3e
+            $size: 5368709808
+          - $file: model.safetensors-00002-of-00014.safetensors
+            $sha256: da4b9e643edb2d42cd7dd476f42d84393344025e6ac3602d26df26aa1c3ca447
+            $size: 5368709808
+          - $file: model.safetensors-00003-of-00014.safetensors
+            $sha256: 9896227bfc2081ee06b027cda00ed85d8a7d5470782cbc3cec1c7c00d90b6ddb
+            $size: 5368709808
+          - $file: model.safetensors-00004-of-00014.safetensors
+            $sha256: 270a0e62d35949a8b7bdbbec2dfcce5a9dc8423fe0d2b4fd60917839f9d986f2
+            $size: 5368709816
+          - $file: model.safetensors-00005-of-00014.safetensors
+            $sha256: 3306916aecce0b3cd9e12aa00f5a28cdb4c5a1ce3d6723ddb6a9063fb7975a27
+            $size: 5368709816
+          - $file: model.safetensors-00006-of-00014.safetensors
+            $sha256: 2eb8f3a0309824813f89c287e47bf806f962ccdd17a98338c7f450505b40d6f5
+            $size: 5368709816
+          - $file: model.safetensors-00007-of-00014.safetensors
+            $sha256: 9f11f34db5c9531a131bc8b7e3d16a7704de746e3f23a150c06296b2de22b55d
+            $size: 5368709816
+          - $file: model.safetensors-00008-of-00014.safetensors
+            $sha256: 7a04143de019935574ae069607221df7b64c73aaee9e86d0bf6c1fe634fe223b
+            $size: 5368709816
+          - $file: model.safetensors-00009-of-00014.safetensors
+            $sha256: d2c224c67e11866f83356b8c56320cddf7a2c84e29306bf8b4abfe4d97f17968
+            $size: 5255463928
+          - $file: model.safetensors-00010-of-00014.safetensors
+            $sha256: a5315874320efdbd4df5a4b1bf7707468918455016c51f83382993f50ba15751
+            $size: 5368710456
+          - $file: model.safetensors-00011-of-00014.safetensors
+            $sha256: 1be21efee407839f1585b6e811f70d3a2d0f01815b4b8ad77f1104b0e524e00e
+            $size: 5368710464
+          - $file: model.safetensors-00012-of-00014.safetensors
+            $sha256: 3543da914abbbf17d0c8b97de38f60d988acd42576b4b1d49bce31c8a44e9186
+            $size: 5368710464
+          - $file: model.safetensors-00013-of-00014.safetensors
+            $sha256: 6899a73fb1e539089d15dd16c75e36f0208f5a3581d5cc525aa046f5f95a8b86
+            $size: 5367839480
+          - $file: model.safetensors-00014-of-00014.safetensors
+            $sha256: 901d0d82c3b4b97850fd7332cabe0e7ad4616485aebc5835a4edfb94a2d9b444
+            $size: 2224764664
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+        $sha256: 5e4d7f74fec2f360eb9cfbfcd6ec0c4c76e684d3a11caaed259d9fd9bfbc7944
+        $size: 3544
+        $sources:
+          - $hub:
+              $repo: Qwen/Qwen3.5-35B-A3B-Base
+              $revision: 0f0813072d2358973511097385626f21fcb6d422
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+        $sha256: fe000e3ed39ed12b8d2481d527d44f93c65d37e87645d2dcc80d1bf9d50d2927
+        $size: 12807196
+        $sources:
+          - $hub:
+              $repo: Qwen/Qwen3.5-35B-A3B-Base
+              $revision: 0f0813072d2358973511097385626f21fcb6d422
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+        $sha256: 3891e840d7dc5fca0af33d3a25083a735e36fe06214e3f707024820cb6b9f89c
+        $size: 16713
+        $sources:
+          - $hub:
+              $repo: Qwen/Qwen3.5-35B-A3B-Base
+              $revision: 0f0813072d2358973511097385626f21fcb6d422
