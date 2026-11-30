@@ -78,7 +78,8 @@ pub struct ScaledDotProductAttentionOptions {
 /// - `q`: the query tensor, as `[B, H_q, T_q, D]`.
 /// - `k`: the key tensor, as `[B, H_k, T_kv, D]`.
 /// - `v`: the value tensor, as `[B, H_v, T_kv, D]`.
-/// - `bias`: optional additive bias, as `[T_q, T_kv]`.
+/// - `bias`: optional additive bias, as `[H_b, T_q, T_kv]`: one bias every
+///   query head shares (`H_b` 1), or one per query head (`H_b` `H_q`).
 /// - `mask`: optional boolean mask, as `[T_q, T_kv]`; `true` means attend.
 /// - `key_valid`: optional per-item key mask, as `[B, T_kv]`; `true` at the
 ///   keys that are not padding, which alone are attended to.
@@ -90,7 +91,7 @@ pub fn scaled_dot_product_attention(
     q: Tensor<4>,
     k: Tensor<4>,
     v: Tensor<4>,
-    bias: Option<Tensor<2>>,
+    bias: Option<Tensor<3>>,
     mask: Option<Tensor<2, Bool>>,
     key_valid: Option<Tensor<2, Bool>>,
     config: ScaledDotProductAttentionOptions,
@@ -138,7 +139,7 @@ pub fn scaled_dot_product_attention(
 /// # Arguments
 /// - `q`: the query tensor, as `[B, H_q, T_q, D]`.
 /// - `k`: the key tensor, as `[B, H_k, T_k, D]`.
-/// - `bias`: optional additive bias, as `[T_q, T_k]`.
+/// - `bias`: optional additive bias, as `[H_b, T_q, T_k]`, `H_b` 1 or `H_q`.
 /// - `mask`: optional bias mask, as `[T_q, T_k]`.
 /// - `key_valid`: optional per-item key mask, as `[B, T_k]`; `true` at the keys
 ///   that are not padding. A query it and the other masks leave no key (a
@@ -147,7 +148,7 @@ pub fn scaled_dot_product_attention(
 pub fn sdpa_attn_weight(
     q: Tensor<4>,
     k: Tensor<4>,
-    bias: Option<Tensor<2>>,
+    bias: Option<Tensor<3>>,
     mask: Option<Tensor<2, Bool>>,
     key_valid: Option<Tensor<2, Bool>>,
     config: ScaledDotProductAttentionOptions,
@@ -242,27 +243,29 @@ pub fn sdpa_attn_weight(
 /// - `l`: the query time dimension.
 /// - `s`: the key time dimension.
 /// - `causal`: whether the attention is causal.
-/// - `bias`: optional additive bias, in any float dtype: cast to `dtype`.
-/// - `mask`: optional bias mask.
+/// - `bias`: optional additive bias, `[h, l, s]` (`h` 1, or one per query
+///   head), in any float dtype: cast to `dtype`.
+/// - `mask`: optional bias mask, `[l, s]`.
 /// - `dtype`: the desired dtype of the output tensor.
 /// - `device`: the target device of the bias.
 ///
 /// # Returns
-/// - a `[l, s]` attention bias tensor.
+/// - a `[h, l, s]` attention bias tensor, `h` the bias's heads, or 1 without
+///   one.
 pub fn sdpa_bias(
     l: usize,
     s: usize,
     causal: bool,
-    bias: Option<Tensor<2>>,
+    bias: Option<Tensor<3>>,
     mask: Option<Tensor<2, Bool>>,
     dtype: DType,
     device: &Device,
-) -> Tensor<2> {
+) -> Tensor<3> {
     #[cfg(any(debug_assertions, test))]
     {
         if let Some(bias) = &bias {
             crate::contracts::assert_shape_contract_periodically!(
-                ["l", "s"],
+                ["h", "l", "s"],
                 &bias.dims(),
                 &[("l", l), ("s", s)]
             );
@@ -285,13 +288,14 @@ pub fn sdpa_bias(
             f32::NEG_INFINITY,
         );
     }
-    if let Some(bias) = bias {
-        attn_bias = attn_bias + bias.cast(dtype);
-    }
     if let Some(mask) = mask {
         attn_bias = attn_bias.mask_fill(mask.bool_not(), f32::NEG_INFINITY);
     }
-    attn_bias
+    let attn_bias = attn_bias.unsqueeze::<3>();
+    match bias {
+        Some(bias) => attn_bias + bias.cast(dtype),
+        None => attn_bias,
+    }
 }
 
 #[cfg(test)]
@@ -336,6 +340,37 @@ mod tests {
             &sdpa_attn_weight(q, k, None, None, None, config),
             &expected,
             Tolerance::default(),
+        );
+    }
+
+    /// A per-head bias biases each head's scores by its own row:
+    /// `softmax(q kᵀ · scale + bias_h)`, and one shared bias every head.
+    #[test]
+    fn test_sdpa_attn_weight_per_head_bias() {
+        let device = cpu_device();
+        let shape = [2, 3, 4, 8];
+        let q = seeded_tensor::<4>(3, shape, Distribution::Default, &device);
+        let k = seeded_tensor::<4>(4, shape, Distribution::Default, &device);
+        let per_head = seeded_tensor::<3>(5, [3, 4, 4], Distribution::Default, &device);
+        let scores = q.clone().matmul(k.clone().swap_dims(2, 3)) / 8f64.sqrt();
+        let config = ScaledDotProductAttentionOptions::new();
+        assert_tensors_close(
+            &sdpa_attn_weight(
+                q.clone(),
+                k.clone(),
+                Some(per_head.clone()),
+                None,
+                None,
+                config,
+            ),
+            &softmax(scores.clone() + per_head.unsqueeze(), 3),
+            ROUNDING,
+        );
+        let shared = seeded_tensor::<3>(6, [1, 4, 4], Distribution::Default, &device);
+        assert_tensors_close(
+            &sdpa_attn_weight(q, k, Some(shared.clone()), None, None, config),
+            &softmax(scores + shared.unsqueeze(), 3),
+            ROUNDING,
         );
     }
 
@@ -527,11 +562,12 @@ mod tests {
     }
 
     fn assert_bias(
-        actual: Tensor<2>,
+        actual: Tensor<3>,
         expected: [[f32; S]; L],
     ) {
         let device = actual.device();
         actual
+            .reshape([L, S])
             .to_data()
             .assert_eq(&Tensor::<2>::from_data(expected, &device).to_data(), false);
     }
@@ -573,7 +609,7 @@ mod tests {
                 L,
                 S,
                 false,
-                Some(counting_bias(&device)),
+                Some(counting_bias(&device).unsqueeze()),
                 None,
                 DType::F32,
                 &device,
@@ -597,7 +633,7 @@ mod tests {
                 L,
                 S,
                 false,
-                Some(counting_bias(&device)),
+                Some(counting_bias(&device).unsqueeze()),
                 Some(corner_mask(&device)),
                 DType::F32,
                 &device,
@@ -621,7 +657,7 @@ mod tests {
                 L,
                 S,
                 true,
-                Some(counting_bias(&device)),
+                Some(counting_bias(&device).unsqueeze()),
                 Some(corner_mask(&device)),
                 DType::F32,
                 &device,
@@ -672,7 +708,7 @@ mod tests {
         );
 
         // A bias in another dtype is cast to the softmax's.
-        let bias = Tensor::<2>::zeros([6, 6], &device);
+        let bias = Tensor::<3>::zeros([1, 6, 6], &device);
         let out = scaled_dot_product_attention(
             half(&q),
             half(&k),

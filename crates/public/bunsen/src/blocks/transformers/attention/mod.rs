@@ -3,7 +3,8 @@
 //! [`rel_pos::RelPosSelfAttention`] is relative-position self-attention over
 //! a relative-position table; [`window::WindowAttention`] is shifted-window
 //! self-attention over a stage's grid, with its per-head relative position
-//! bias; the rest of this page is about
+//! bias ([`position_bias`], which a [`CausalSelfAttention`] over a grid of
+//! tokens can add too); the rest of this page is about
 //! [`CausalSelfAttention`], whose
 //! [`AttentionMask`](csa::AttentionMask) makes it a decoder's (causal) or an
 //! encoder's (bidirectional, every key seen, padding keys masked).
@@ -94,5 +95,6 @@
 //! [`KVCacheModel::new_kv_cache`]: crate::ops::transformers::attention::KVCacheModel::new_kv_cache
 
 pub mod csa;
+pub mod position_bias;
 pub mod rel_pos;
 pub mod window;
