@@ -15,8 +15,12 @@
 //!   feed-forwards around relative-position attention and a convolution module.
 //!   Its block stack, past the subsampling, is
 //!   [`ConformerTransformer`](conformer::ConformerTransformer).
+//! - [`cross_covariance`]: layers over a grid of tokens, each block an
+//!   attention over channels, a local patch interaction over the grid and a
+//!   feed-forward, stacked in a
+//!   [`CrossCovarianceStack`](cross_covariance::CrossCovarianceStack).
 //!
-//! [`EncoderTransformer`] is any of these stacks, chosen by config
+//! [`EncoderTransformer`] is either of the first two stacks, chosen by config
 //! ([`EncoderTransformerConfig`]): each keeps the frame rate and runs
 //! `[batch, frames, d_model]` to the same, padding masked by each item's
 //! length, so a model whose stack is a choice holds one field of this type.
@@ -38,8 +42,10 @@
 //!   layers without rotary positions.
 //! - Sortformer v2's transformer is post-norm.
 //! - The `FastConformer` encoder is Parakeet's and Sortformer v2's.
+//! - The cross-covariance stack is `XCiT`'s.
 
 pub mod conformer;
+pub mod cross_covariance;
 
 mod encoder_transformer;
 mod subsampled;
