@@ -40,14 +40,14 @@ mod qwen3_0_6b {
         let hidden = model.forward_hidden(model.embed(ids), &r_emb, Some(&mut cache));
         fixture
             .prefill_logits
-            .assert_matches("prefill logits", model.logits(hidden), 1e-2, 2e-3);
+            .assert_matches("prefill logits", model.logits(hidden), ONNX_LOGITS);
 
         let step =
             Tensor::<2, Int>::from_data(TensorData::new(vec![fixture.step_id], [1, 1]), &device);
         let hidden = model.forward_hidden(model.embed(step), &r_emb, Some(&mut cache));
         fixture
             .step_logits
-            .assert_matches("step logits", model.logits(hidden), 1e-2, 2e-3);
+            .assert_matches("step logits", model.logits(hidden), ONNX_LOGITS);
     }
 
     /// Over a greedy decode of [`LONG_DECODE`] steps, through a cache that

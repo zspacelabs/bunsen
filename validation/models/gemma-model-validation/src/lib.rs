@@ -58,7 +58,10 @@ use bunsen::{
         KVCacheModel,
         KVCacheStorage,
     },
-    support::testing::TensorRecord,
+    support::testing::{
+        NamedTolerance,
+        TensorRecord,
+    },
 };
 use burn::{
     prelude::*,
@@ -290,6 +293,11 @@ pub fn chat_replies_reference() -> BTreeMap<String, Vec<SessionRecord>> {
     read("chat_replies.json")
 }
 
+/// The tolerance of a prefill's logits against `transformers`' float32:
+/// relative `1e-2`, absolute `5e-3`.
+pub const TRANSFORMERS_LOGITS: NamedTolerance =
+    NamedTolerance::new("transformers logits", 1e-2, 5e-3);
+
 pub use validation_support::weights_cache;
 
 /// A Gemma pretrained by name, in f32 at least: what the f32 suites hold to
@@ -361,21 +369,20 @@ pub fn argmax(logits: &Tensor<2>) -> i64 {
 }
 
 /// Holds `steps`, bunsen's decode fed `record`'s tokens, to it: the
-/// prefill's logits within `(rel, abs)` of `transformers`', and each step's
+/// prefill's logits within `tolerance` of `transformers`', and each step's
 /// argmax its token, but where `transformers`' margin is under `near_tie`.
 /// Returns how many near-ties parted them.
 pub fn check_decode(
     what: &str,
     record: &GreedyRecord,
     steps: &[Tensor<2>],
-    tolerance: (f64, f64),
+    tolerance: NamedTolerance,
     near_tie: f64,
 ) -> usize {
     let error = record.last_logits.assert_matches(
         &format!("{what} prefill logits"),
         steps[0].clone(),
-        tolerance.0,
-        tolerance.1,
+        tolerance,
     );
     let mut ties = 0;
     for (k, logits) in steps.iter().enumerate() {

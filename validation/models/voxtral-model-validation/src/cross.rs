@@ -50,15 +50,13 @@ mod voxtral_mini_4b_realtime_2602 {
         let error = e.embeds.assert_matches(
             "encoder embeds",
             audio.clone().slice_dim(1, 0..first),
-            1e-2,
-            2e-3,
+            AUDIO_AND_LOGITS,
         );
         eprintln!("encoder embeds: {error:?}");
         let error = e.step_embeds.assert_matches(
             "encoder step embeds",
             audio.slice_dim(1, first..),
-            1e-2,
-            2e-3,
+            AUDIO_AND_LOGITS,
         );
         eprintln!("encoder step embeds: {error:?}");
 
@@ -70,7 +68,7 @@ mod voxtral_mini_4b_realtime_2602 {
         fixture
             .embed
             .embeds
-            .assert_matches("token embeds", lm.embed(ids), 1e-6, 1e-6);
+            .assert_matches("token embeds", lm.embed(ids), EMBEDDING_ROWS);
 
         let d = &fixture.decoder;
         let r_emb = lm.rotary(d.prefill + 1, &device);
@@ -89,7 +87,7 @@ mod voxtral_mini_4b_realtime_2602 {
         assert_eq!(argmax, d.argmax, "prefill argmax");
         let error = d
             .logits
-            .assert_matches("prefill logits", logits, 1e-2, 2e-3);
+            .assert_matches("prefill logits", logits, AUDIO_AND_LOGITS);
         eprintln!("prefill logits: {error:?}");
 
         let logits = lm.logits(lm.forward_hidden(
@@ -105,7 +103,7 @@ mod voxtral_mini_4b_realtime_2602 {
         );
         let error = d
             .step_logits
-            .assert_matches("step logits", logits, 1e-2, 2e-3);
+            .assert_matches("step logits", logits, AUDIO_AND_LOGITS);
         eprintln!("step logits: {error:?}");
     }
 }

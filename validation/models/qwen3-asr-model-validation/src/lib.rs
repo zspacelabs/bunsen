@@ -38,7 +38,10 @@
 
 #![cfg_attr(not(feature = "checkpoints"), allow(unused))]
 
-use bunsen::support::testing::TensorRecord;
+use bunsen::support::testing::{
+    NamedTolerance,
+    TensorRecord,
+};
 use burn::prelude::*;
 use serde::Deserialize;
 
@@ -217,6 +220,24 @@ pub fn window_bias(
         .collect();
     Tensor::from_data(TensorData::new(data, [1, 1, n, n]), device)
 }
+
+/// The tolerance of the audio embeddings and the logits, bunsen's and the
+/// generated model's, against onnxruntime's run of the published graph:
+/// relative `1e-2`, absolute `2e-3`.
+pub const ONNX_OUTPUTS: NamedTolerance = NamedTolerance::new("onnx outputs", 1e-2, 2e-3);
+
+/// The tolerance of the token embedding's rows, gathered: relative `1e-6`,
+/// absolute `1e-6`.
+pub const EMBEDDING_ROWS: NamedTolerance = NamedTolerance::new("embedding rows", 1e-6, 1e-6);
+
+/// The tolerance of the generated decoder's first layer's cache, against
+/// onnxruntime's run of the published graph: relative `1e-3`, absolute `1e-4`.
+pub const ONNX_FIRST_CACHE: NamedTolerance = NamedTolerance::new("onnx first cache", 1e-3, 1e-4);
+
+/// The tolerance of a deep layer's cache, against onnxruntime's run of the
+/// published graph: the error of every layer below it: relative `1e-2`,
+/// absolute `1e-3`.
+pub const ONNX_DEEP_CACHE: NamedTolerance = NamedTolerance::new("onnx deep cache", 1e-2, 1e-3);
 
 pub use validation_support::weights_cache;
 

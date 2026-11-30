@@ -20,6 +20,7 @@ use bunsen::{
         audio::load_audio_mono_sr,
         testing::{
             DeviceMemoryGuard,
+            NamedTolerance,
             performance_device,
         },
     },
@@ -46,20 +47,20 @@ fn check_preset(
         &construct,
         streaming,
         &ami_reference().presets[name],
-        PROBS_ATOL,
+        PROBS_TOL,
         &device,
     );
 }
 
 /// `construct` diarizes the clip under `streaming` as `reference` records
-/// `NeMo` did: its probabilities to `atol`, its turns' error against the
-/// RTTM to [`DER_MARGIN`].
+/// `NeMo` did: its probabilities within `tolerance`, its turns' error against
+/// the RTTM to [`DER_MARGIN`].
 fn check_diarization(
     what: &str,
     construct: &bunsen::kits::speech::diarization::sortformer::SortformerConstruct,
     streaming: SortformerStreamingConfig,
     reference: &AmiPreset,
-    atol: f64,
+    tolerance: NamedTolerance,
     device: &Device,
 ) {
     let ami = bunsen_test_audio::AMI_EN2002D_2132;
@@ -81,7 +82,7 @@ fn check_diarization(
     ]);
     let error = reference
         .probs
-        .assert_matches(&format!("{what}: probabilities"), probs, 0.0, atol);
+        .assert_matches(&format!("{what}: probabilities"), probs, tolerance);
 
     let turns = TurnFilterConfig::none().turns(&activity.probs, n_speakers, frame_seconds);
     let hypothesis: Vec<RttmSegment> = turns
@@ -124,7 +125,7 @@ fn check_v2(
         &construct,
         streaming,
         &ami_reference_v2().models[model].presets[preset],
-        V2_PROBS_ATOL,
+        V2_PROBS_TOL,
         &device,
     );
 }
@@ -133,7 +134,7 @@ fn check_v2(
 /// `NeMo` on the CPU, the worst is 1.3e-4 at low latency (84 steps through
 /// the speaker cache) and 1.5e-5 offline-style; the margin is for backends
 /// whose matmuls drift further.
-const PROBS_ATOL: f64 = 2e-3;
+const PROBS_TOL: NamedTolerance = NamedTolerance::new("probabilities", 0.0, 2e-3);
 
 /// How far bunsen's error rate may sit from `NeMo`'s.
 const DER_MARGIN: f64 = 0.01;
@@ -160,8 +161,8 @@ mod nemotron_3_diarization {
 
 /// The largest difference allowed in a v2 probability. Measured on wgpu
 /// against `NeMo` on the CPU, the worst is 2.5e-6 over both models and both
-/// presets; the margin is [`PROBS_ATOL`]'s.
-const V2_PROBS_ATOL: f64 = 2e-3;
+/// presets; the margin is [`PROBS_TOL`]'s.
+const V2_PROBS_TOL: NamedTolerance = NamedTolerance::new("v2 probabilities", 0.0, 2e-3);
 
 /// Sortformer v2's latencies.
 mod sortformer_v2 {

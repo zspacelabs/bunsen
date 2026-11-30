@@ -48,7 +48,10 @@ use std::collections::BTreeMap;
 use bunsen::{
     kits::language::generation::nanochat::NanoChatConstruct,
     ops::transformers::attention::KVCacheStorage,
-    support::testing::TensorRecord,
+    support::testing::{
+        NamedTolerance,
+        TensorRecord,
+    },
 };
 use burn::prelude::*;
 use serde::Deserialize;
@@ -88,6 +91,11 @@ pub const NEAR_TIE: f64 = 0.02;
 /// implementations can each be that far from float32, in opposite
 /// directions, so a step whose margin is under twice it may go either way.
 pub const BF16_NEAR_TIE: f64 = 0.5;
+
+/// The tolerance of a bf16 prefill's logits against the reference's bf16
+/// logits, on cuda alone: relative `5e-2`, absolute `0.5`, within
+/// [`BF16_NEAR_TIE`]'s reach of two bf16 implementations.
+pub const BF16_LOGITS: NamedTolerance = NamedTolerance::new("bf16 logits", 5e-2, 0.5);
 
 /// One row's upstream decode: upstream's code on the row's files.
 #[derive(Debug, Deserialize)]
@@ -243,6 +251,10 @@ pub fn row_file(
         .unwrap_or_else(|e| panic!("{row}: {e}"));
     loaded.expect(key).expect("the fetched file").to_path_buf()
 }
+
+/// The tolerance of a prefill's logits against the reference's float32:
+/// relative `1e-3`, absolute `1e-3`.
+pub const REFERENCE_LOGITS: NamedTolerance = NamedTolerance::new("reference logits", 1e-3, 1e-3);
 
 pub use validation_support::weights_cache;
 

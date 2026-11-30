@@ -18,6 +18,7 @@
 use bunsen::{
     data::formats::LoadPolicy,
     ops::transformers::attention::KVCacheStorage,
+    support::testing::NamedTolerance,
 };
 use burn::{
     prelude::*,
@@ -63,7 +64,7 @@ fn check_row(row: &str) {
             &format!("{row} {storage:?} bf16 (transformers' own bf16 error {own:.3})"),
             record,
             &steps,
-            (5e-2, (2.0 * own).max(0.5)),
+            NamedTolerance::new("bf16 logits", 5e-2, (2.0 * own).max(0.5)),
             BF16_NEAR_TIE,
         );
     }

@@ -64,7 +64,10 @@ use bunsen::{
         KVCacheModel,
         KVCacheStorage,
     },
-    support::testing::TensorRecord,
+    support::testing::{
+        NamedTolerance,
+        TensorRecord,
+    },
 };
 use burn::{
     prelude::*,
@@ -131,6 +134,11 @@ pub const BF16_ROWS: [&str; 1] = ["qwen3-8b"];
 /// implementations can each be that far from float32, in opposite
 /// directions, so a step whose margin is under this may go either way.
 pub const BF16_NEAR_TIE: f64 = 0.5;
+
+/// The tolerance of a bf16 prefill's logits against the reference's bf16
+/// logits, on cuda alone: relative `5e-2`, absolute `0.5`, within
+/// [`BF16_NEAR_TIE`]'s reach of two bf16 implementations.
+pub const BF16_LOGITS: NamedTolerance = NamedTolerance::new("bf16 logits", 5e-2, 0.5);
 
 /// The rows `testdata/transformers_long.json` holds, each in float32 and in
 /// bf16.
@@ -361,6 +369,24 @@ pub fn chat_replies_reference() -> BTreeMap<String, Vec<SessionRecord>> {
     let text = std::fs::read_to_string(path).expect("read the chat replies fixture");
     serde_json::from_str(&text).expect("parse the chat replies fixture")
 }
+
+/// The tolerance of bunsen's and the generated model's logits, against
+/// onnxruntime's run of the published graph: relative `1e-2`, absolute `2e-3`.
+pub const ONNX_LOGITS: NamedTolerance = NamedTolerance::new("onnx logits", 1e-2, 2e-3);
+
+/// The tolerance of the generated model's first layer's cache, against
+/// onnxruntime's run of the published graph: relative `1e-3`, absolute `1e-4`.
+pub const ONNX_FIRST_CACHE: NamedTolerance = NamedTolerance::new("onnx first cache", 1e-3, 1e-4);
+
+/// The tolerance of a deep layer's cache, against onnxruntime's run of the
+/// published graph: the error of every layer below it: relative `1e-2`,
+/// absolute `1e-3`.
+pub const ONNX_DEEP_CACHE: NamedTolerance = NamedTolerance::new("onnx deep cache", 1e-2, 1e-3);
+
+/// The tolerance of a prefill's logits against `transformers`' float32:
+/// relative `1e-2`, absolute `5e-3`.
+pub const TRANSFORMERS_LOGITS: NamedTolerance =
+    NamedTolerance::new("transformers logits", 1e-2, 5e-3);
 
 pub use validation_support::weights_cache;
 

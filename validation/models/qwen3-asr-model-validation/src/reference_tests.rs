@@ -26,7 +26,7 @@ mod qwen3_asr_0_6b {
         );
         fixture
             .audio_embeds
-            .assert_matches("audio embeds", audio, 1e-2, 2e-3);
+            .assert_matches("audio embeds", audio, ONNX_OUTPUTS);
     }
 
     /// The generated embedding is the export's table.
@@ -42,7 +42,7 @@ mod qwen3_asr_0_6b {
         );
         fixture
             .inputs_embeds
-            .assert_matches("embeds", model.forward(ids), 1e-6, 1e-6);
+            .assert_matches("embeds", model.forward(ids), EMBEDDING_ROWS);
     }
 
     /// The generated decoder computes what onnxruntime computes: a causal
@@ -79,15 +79,14 @@ mod qwen3_asr_0_6b {
         );
         fixture
             .prefill_logits
-            .assert_matches("prefill logits", logits, 1e-2, 2e-3);
+            .assert_matches("prefill logits", logits, ONNX_OUTPUTS);
         fixture
             .prefill_key_0
-            .assert_matches("prefill key 0", cache[0].0.clone(), 1e-3, 1e-4);
+            .assert_matches("prefill key 0", cache[0].0.clone(), ONNX_FIRST_CACHE);
         fixture.prefill_value_27.assert_matches(
             "prefill value 27",
             cache[27].1.clone(),
-            1e-2,
-            1e-3,
+            ONNX_DEEP_CACHE,
         );
 
         let (logits, cache) = reference_decode(
@@ -99,9 +98,9 @@ mod qwen3_asr_0_6b {
         );
         fixture
             .step_logits
-            .assert_matches("step logits", logits, 1e-2, 2e-3);
+            .assert_matches("step logits", logits, ONNX_OUTPUTS);
         fixture
             .step_key_27
-            .assert_matches("step key 27", cache[27].0.clone(), 1e-2, 1e-3);
+            .assert_matches("step key 27", cache[27].0.clone(), ONNX_DEEP_CACHE);
     }
 }

@@ -48,7 +48,10 @@
 
 #![cfg_attr(not(feature = "checkpoints"), allow(unused))]
 
-use bunsen::support::testing::TensorRecord;
+use bunsen::support::testing::{
+    NamedTolerance,
+    TensorRecord,
+};
 use burn::prelude::*;
 use serde::Deserialize;
 
@@ -265,6 +268,33 @@ pub fn speech_reference() -> SpeechReference {
     let text = std::fs::read_to_string(path).expect("read the speech fixture");
     serde_json::from_str(&text).expect("parse the speech fixture")
 }
+
+/// The tolerance of the audio embeddings and the logits, against the
+/// reference's: relative `1e-2`, absolute `2e-3`.
+pub const AUDIO_AND_LOGITS: NamedTolerance = NamedTolerance::new("audio and logits", 1e-2, 2e-3);
+
+/// The tolerance of the token embedding's rows, gathered: relative `1e-6`,
+/// absolute `1e-6`.
+pub const EMBEDDING_ROWS: NamedTolerance = NamedTolerance::new("embedding rows", 1e-6, 1e-6);
+
+/// The tolerance of the encoder's embeddings and caches, and the front end's
+/// features, against the reference's: relative `1e-3`, absolute `1e-3`.
+pub const ENCODER_STATES: NamedTolerance = NamedTolerance::new("encoder states", 1e-3, 1e-3);
+
+/// The tolerance of the encoder's padding cache: the input frames it keeps,
+/// against onnxruntime's run of the published graph: relative `1e-4`, absolute
+/// `1e-4`.
+pub const ONNX_PADDING_CACHE: NamedTolerance =
+    NamedTolerance::new("onnx padding cache", 1e-4, 1e-4);
+
+/// The tolerance of the generated decoder's first layer's cache, against
+/// onnxruntime's run of the published graph: relative `1e-3`, absolute `1e-4`.
+pub const ONNX_FIRST_CACHE: NamedTolerance = NamedTolerance::new("onnx first cache", 1e-3, 1e-4);
+
+/// The tolerance of a deep layer's cache, against onnxruntime's run of the
+/// published graph: the error of every layer below it: relative `1e-2`,
+/// absolute `1e-3`.
+pub const ONNX_DEEP_CACHE: NamedTolerance = NamedTolerance::new("onnx deep cache", 1e-2, 1e-3);
 
 pub use validation_support::weights_cache;
 

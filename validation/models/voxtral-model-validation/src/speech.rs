@@ -54,15 +54,15 @@ mod voxtral_mini_4b_realtime_2602 {
             .layout
             .pad(&samples, construct.samples_per_position());
         let features = construct.front_end.forward(&padded, &device).unwrap();
-        let error = fixture
-            .input_features
-            .assert_matches("features", features.clone(), 1e-3, 1e-3);
+        let error =
+            fixture
+                .input_features
+                .assert_matches("features", features.clone(), ENCODER_STATES);
         eprintln!("features: {error:?}");
         let error = fixture.audio_embeds.assert_matches(
             "audio embeds",
             construct.model.audio_embeds(features),
-            1e-2,
-            2e-3,
+            AUDIO_AND_LOGITS,
         );
         eprintln!("audio embeds: {error:?}");
     }

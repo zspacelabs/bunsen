@@ -40,7 +40,10 @@
 
 #![cfg_attr(not(feature = "checkpoints"), allow(unused))]
 
-use bunsen::support::testing::TensorRecord;
+use bunsen::support::testing::{
+    NamedTolerance,
+    TensorRecord,
+};
 use burn::prelude::*;
 use serde::Deserialize;
 
@@ -215,6 +218,18 @@ pub fn synthetic_waveform(
         .collect();
     Tensor::from_data(TensorData::new(data, [1, n_samples]), device)
 }
+
+/// The tolerance of the encoder's outputs, against onnxruntime's run of the
+/// published graph: relative `1e-2`, absolute `2e-3`.
+pub const ONNX_ENCODER: NamedTolerance = NamedTolerance::new("onnx encoder", 1e-2, 2e-3);
+
+/// The tolerance of the joint's logits, against onnxruntime's run of the
+/// published graph: relative `1e-3`, absolute `1e-3`.
+pub const ONNX_JOINT_LOGITS: NamedTolerance = NamedTolerance::new("onnx joint logits", 1e-3, 1e-3);
+
+/// The tolerance of the prediction network's states, against onnxruntime's run
+/// of the published graph: relative `1e-3`, absolute `1e-4`.
+pub const ONNX_STATES: NamedTolerance = NamedTolerance::new("onnx states", 1e-3, 1e-4);
 
 pub use validation_support::weights_cache;
 
