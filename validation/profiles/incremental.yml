@@ -5,12 +5,11 @@
 # on a stack top that touches a variation denied here:
 extends: medium-core
 deny:
-  # The ×8 linear global rotary table and grouped-query heads; f32 on the CPU
-  # (its table binds no wgpu buffer).
+  # The ×8 linear global rotary table and grouped-query heads.
   - { crate: gemma, model: gemma-3-4b-pt }
-  # Gemma 2: soft-capping, its chat template, the 256k table; f32 on the CPU.
+  # Gemma 2: soft-capping, its chat template, the 256k table.
   - { crate: gemma, model: gemma-2-2b-it }
-  # Linear value heads twice the key heads, two shards; f32 on the CPU.
+  # Linear value heads twice the key heads, two shards.
   - { crate: qwen3-5, model: qwen3.5-4b }
   # NVIDIA's base weights against the ONNX reference, stage by stage.
   - { crate: parakeet, model: nvidia/parakeet-tdt-0.6b-v3 }

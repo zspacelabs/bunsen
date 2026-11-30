@@ -129,7 +129,7 @@ crates:
         core: true
         dtypes: [f32, bf16]
         varies: the instruction-tuned Gemma 2 - its greedy decode and the long conversation in f32
-          (on the CPU, as its table binds no wgpu buffer) and bf16 (on cuda alone), chat sessions
+          (its table in chunks on wgpu) and bf16 (on cuda alone), chat sessions
           against transformers' replies, Gemma 2's chat template, which refuses a system turn
 
   qwen3-5:
@@ -156,7 +156,7 @@ crates:
         core: true
         dtypes: [f32]
         varies: linear value heads twice the key heads (the queries and keys repeated), two shards;
-          on the CPU, as its f32 table binds no wgpu buffer
+          its f32 table in chunks on wgpu
       qwen3.5-9b:
         size: large
         gb: 19.4

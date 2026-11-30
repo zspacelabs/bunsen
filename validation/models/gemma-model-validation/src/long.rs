@@ -9,7 +9,10 @@
 //! (`tests/cuda_bf16.rs`, `long_bf16::`) are measured against the same
 //! fixture.
 
-use bunsen::support::testing::DeviceMemoryGuard;
+use bunsen::support::testing::{
+    DeviceMemoryGuard,
+    performance_device,
+};
 
 use super::*;
 
@@ -17,7 +20,7 @@ use super::*;
 /// predicts each of them at every step but a near-tie ([`NEAR_TIE`]), and
 /// its prefill's last logits are `transformers`'.
 fn check_row(row: &str) {
-    let device = f32_device(row);
+    let device = performance_device();
     let _memory = DeviceMemoryGuard::new(&device);
     let fixture = transformers_long_reference();
     let record = &fixture.rows[row];

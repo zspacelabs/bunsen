@@ -85,24 +85,6 @@ pub const WINDOW_ROWS: [&str; 4] = [
     "gemma-2-2b",
 ];
 
-/// The [`ROWS`] whose float32 checks run on the CPU: their embedding table,
-/// in float32, is larger than the 2 GiB a wgpu buffer binding may hold
-/// (`gemma-3-4b-pt`'s 262208 by 2560, 2.7 GB; Gemma 2's 256000 by 2304,
-/// 2.4 GB), and CUDA's float32 matmuls (TF32 on its tensor cores) are not
-/// exact enough to hold `transformers`' float32 logits to the same
-/// tolerance.
-pub const CPU_ROWS: [&str; 3] = ["gemma-3-4b-pt", "gemma-2-2b", "gemma-2-2b-it"];
-
-/// The device a float32 check of `row` runs on: the CPU for [`CPU_ROWS`],
-/// else the performance device.
-pub fn f32_device(row: &str) -> Device {
-    if CPU_ROWS.contains(&row) {
-        bunsen::support::testing::cpu_device()
-    } else {
-        bunsen::support::testing::performance_device()
-    }
-}
-
 /// The rows held to `transformers` in bf16 on CUDA alone: those too large
 /// for a float32 run on a 24 GB device.
 pub const BF16_ROWS: [&str; 1] = ["gemma-2-9b"];
