@@ -97,4 +97,5 @@
 pub mod csa;
 pub mod position_bias;
 pub mod rel_pos;
+pub mod talking_heads;
 pub mod window;

@@ -88,6 +88,9 @@
 //! by [`check_decoder_toy`](crate::ops::transformers::attention::testing::check_decoder_toy):
 //! its uncached logits, then a cached decode through every KV cache storage.
 //!
+//! A module test that loads a fixture's state dict by hand builds its torch
+//! `nn.Linear`s with [`torch_linear`] (the `[out, in]` weight transposed).
+//!
 //! # Seeded inputs
 //!
 //! [`seeded_tensor`] draws its values on the host from a seeded RNG, then
@@ -206,6 +209,7 @@ mod testdata;
 #[cfg(feature = "std")]
 mod tolerance_report;
 mod tolerances;
+mod torch_layers;
 #[cfg(feature = "store")]
 mod toy_fixture;
 
@@ -225,5 +229,6 @@ pub use testdata::*;
 #[cfg(feature = "std")]
 pub use tolerance_report::TOLERANCE_REPORT_ENV;
 pub use tolerances::*;
+pub use torch_layers::*;
 #[cfg(feature = "store")]
 pub use toy_fixture::*;

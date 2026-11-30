@@ -409,24 +409,11 @@ mod tests {
         assert_io_close,
         cpu_device,
         testdata,
+        torch_linear,
     };
 
     fn fixture(device: &Device) -> ToyFixture {
         ToyFixture::load_io(testdata!("swin/window_attn.safetensors"), device)
-    }
-
-    /// A linear layer of torch's `[out, in]` weight and its bias.
-    fn linear(
-        weight: Tensor<2>,
-        bias: Option<Tensor<1>>,
-    ) -> Linear {
-        let [out, input] = weight.dims();
-        let mut fc = LinearConfig::new(input, out)
-            .with_bias(bias.is_some())
-            .init(&weight.device());
-        fc.weight = Param::from_tensor(weight.transpose());
-        fc.bias = bias.map(Param::from_tensor);
-        fc
     }
 
     /// The case's attention, its weights timm's.
@@ -453,17 +440,17 @@ mod tests {
         } else {
             (Some(t1("q_bias")), None, Some(t1("v_bias")))
         };
-        attn.c_q = linear(rows(0), qb);
-        attn.c_k = linear(rows(1), kb);
-        attn.c_v = linear(rows(2), vb);
-        attn.c_proj = linear(t2("proj.weight"), Some(t1("proj.bias")));
+        attn.c_q = torch_linear(rows(0), qb);
+        attn.c_k = torch_linear(rows(1), kb);
+        attn.c_v = torch_linear(rows(2), vb);
+        attn.c_proj = torch_linear(t2("proj.weight"), Some(t1("proj.bias")));
         match &mut attn.bias {
             RelativePositionBias::Table(t) => {
                 t.table = Param::from_tensor(t2("relative_position_bias_table"));
             }
             RelativePositionBias::Cpb(c) => {
-                c.linear1 = linear(t2("cpb_mlp.0.weight"), Some(t1("cpb_mlp.0.bias")));
-                c.linear2 = linear(t2("cpb_mlp.2.weight"), None);
+                c.linear1 = torch_linear(t2("cpb_mlp.0.weight"), Some(t1("cpb_mlp.0.bias")));
+                c.linear2 = torch_linear(t2("cpb_mlp.2.weight"), None);
             }
         }
         if has("logit_scale") {
