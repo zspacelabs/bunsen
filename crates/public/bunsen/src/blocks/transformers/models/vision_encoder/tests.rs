@@ -106,7 +106,7 @@ fn tiny(
     )
     .to_structure();
     VisionEncoderStructureConfig::new(
-        PatchEmbedConfig::new([16, 16], 4, 3, d),
+        PatchEmbedConfig::new([16, 16], 4, 3, d).into(),
         tokens,
         stack.into(),
         ClassifierHeadConfig::new(d, 5).with_fc_norm(fc_norm.then(|| norm(d))),
@@ -365,7 +365,7 @@ fn test_disagreeing_parts_are_illegal() {
     config.head.distilled = true;
     illegal(config, "a Token pool with a head that is distilled");
     let mut config = tiny(TokenPoolKind::Token, 0);
-    config.patch_embed = PatchEmbedConfig::new([18, 16], 4, 3, 8);
+    config.patch_embed = PatchEmbedConfig::new([18, 16], 4, 3, 8).into();
     illegal(
         config,
         "input_resolution: 18 is not a multiple of patch_size (4)",
@@ -435,7 +435,7 @@ fn test_backbone() {
         .to_structure()
     };
     let mut config = tiny(TokenPoolKind::Token, 0);
-    config.patch_embed = PatchEmbedConfig::new([8, 8], 2, 6, 8);
+    config.patch_embed = PatchEmbedConfig::new([8, 8], 2, 6, 8).into();
     config.backbone = Some(VisionBackboneConfig::new(net(0), [30, 32]));
     assert_eq!(config.in_channels(), 3);
     assert_eq!(config.image_size(), [30, 32]);

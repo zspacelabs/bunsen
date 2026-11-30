@@ -1,6 +1,10 @@
 //! # The generic vision encoder
 //!
-//! [`VisionEncoderModel`]: an optional conv [`VisionBackbone`], a [`PatchEmbed`](crate::blocks::images::patching::patch_embed::PatchEmbed),
+//! [`VisionEncoderModel`]: an optional conv [`VisionBackbone`], a
+//! [`VisionPatchEmbed`] (a strided
+//! [`PatchEmbed`](crate::blocks::images::patching::patch_embed::PatchEmbed),
+//! or `XCiT`'s conv stem,
+//! [`ConvPatchEmbed`](crate::blocks::images::patching::conv_patch_embed::ConvPatchEmbed)),
 //! [`PrefixTokens`](crate::blocks::images::patching::prefix_tokens::PrefixTokens)
 //! (the class, distillation and register tokens, and the learnt position
 //! embedding), a [`VisionEncoderStack`] (a bidirectional
@@ -42,7 +46,7 @@
 //! | part | path |
 //! |---|---|
 //! | a hybrid's conv backbone | `backbone.net.*`, [`ConvNetModel`](crate::blocks::images::models::conv_net::ConvNetModel)'s |
-//! | the patch embedding's conv | `patch_embed.projection` |
+//! | the patch embedding's conv | `patch_embed.projection`; a conv stem's `patch_embed.stem.convs.{i}.*` |
 //! | the prefix tokens, the position embedding | `tokens.cls_token`, `tokens.dist_token`, `tokens.reg_token`, `tokens.pos_embed` |
 //! | the transformer | `stack.*`, the stack's own (the kind is not in the path) |
 //! | a class-attention tail | `class_tail.cls_token`, `class_tail.layers.{i}.*`, `class_tail.norm` |
@@ -57,12 +61,14 @@
 mod backbone;
 mod class_tail;
 mod model;
+mod patch_embed;
 mod pool;
 mod stack;
 
 pub use backbone::*;
 pub use class_tail::*;
 pub use model::*;
+pub use patch_embed::*;
 pub use pool::*;
 pub use stack::*;
 

@@ -25,6 +25,8 @@ use super::{
     VisionBackboneConfig,
     VisionEncoderStack,
     VisionEncoderStackConfig,
+    VisionPatchEmbed,
+    VisionPatchEmbedConfig,
 };
 use crate::{
     blocks::{
@@ -37,11 +39,7 @@ use crate::{
                 conv_net::ConvNetMeta,
             },
             patching::{
-                patch_embed::{
-                    PatchEmbed,
-                    PatchEmbedConfig,
-                    PatchEmbedMeta,
-                },
+                patch_embed::PatchEmbedMeta,
                 prefix_tokens::{
                     PrefixTokens,
                     PrefixTokensConfig,
@@ -111,8 +109,9 @@ pub trait VisionEncoderMeta {
 /// `ViT`'s conv net is its [`backbone`](Self::backbone).
 #[derive(Config, Debug)]
 pub struct VisionEncoderStructureConfig {
-    /// The patch embedding: over the images, or the backbone's map.
-    pub patch_embed: PatchEmbedConfig,
+    /// The patch embedding: over the images, or the backbone's map; a
+    /// strided patch conv or a conv stem.
+    pub patch_embed: VisionPatchEmbedConfig,
 
     /// The prefix tokens and the position embedding.
     pub tokens: PrefixTokensConfig,
@@ -203,7 +202,7 @@ impl VisionEncoderStructureConfig {
     /// runs over the patch grid alone); when a
     /// backbone's map is not the patch embedding's input (its channels and
     /// size); or as the patch embedding's
-    /// [`try_validate`](PatchEmbedConfig::try_validate) and the backbone's
+    /// [`try_validate`](VisionPatchEmbedConfig::try_validate) and the backbone's
     /// [`try_validate`](VisionBackboneConfig::try_validate).
     pub fn try_validate(&self) -> BunsenResult<()> {
         let d = self.stack.d_model();
@@ -370,11 +369,11 @@ impl ModuleInit<VisionEncoderModel> for VisionEncoderStructureConfig {
     }
 }
 
-/// The generic vision encoder: a [`PatchEmbed`] (after a [`VisionBackbone`],
-/// for a hybrid), [`PrefixTokens`] with the learnt position embedding, a
-/// [`VisionEncoderStack`] (bidirectional decoder layers, or cross-covariance
-/// blocks), a [`ClassAttentionTail`] for `CaiT` and `XCiT`, a [`TokenPool`]
-/// and a [`ClassifierHead`]: timm's `VisionTransformer`.
+/// The generic vision encoder: a [`VisionPatchEmbed`] (after a
+/// [`VisionBackbone`], for a hybrid), [`PrefixTokens`] with the learnt position
+/// embedding, a [`VisionEncoderStack`] (bidirectional decoder layers, or
+/// cross-covariance blocks), a [`ClassAttentionTail`] for `CaiT` and `XCiT`, a
+/// [`TokenPool`] and a [`ClassifierHead`]: timm's `VisionTransformer`.
 ///
 /// [`forward`](Self::forward) maps `[batch, in_channels, height, width]`
 /// images to `[batch, num_classes]` logits;
@@ -396,7 +395,7 @@ pub struct VisionEncoderModel {
     pub backbone: Option<VisionBackbone>,
 
     /// The patch embedding.
-    pub patch_embed: PatchEmbed,
+    pub patch_embed: VisionPatchEmbed,
 
     /// The prefix tokens and the position embedding.
     pub tokens: PrefixTokens,
@@ -679,7 +678,8 @@ impl VisionEncoderModel {
         self,
         num_classes: usize,
     ) -> Self {
-        let device = self.patch_embed.projection.weight.device();
+        // A model has parameters (its transformer's), all on one device.
+        let device = self.devices()[0].clone();
         Self {
             head: self.head.with_classes(num_classes, &device),
             ..self

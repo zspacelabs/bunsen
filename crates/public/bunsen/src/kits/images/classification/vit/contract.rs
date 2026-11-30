@@ -482,7 +482,7 @@ impl ToStructureConfig for ViTContractConfig {
             kind => TokenPoolConfig::try_from_kind(kind)?,
         };
         Ok(VisionEncoderStructureConfig::new(
-            patch_embed,
+            patch_embed.into(),
             tokens,
             stack.try_to_structure()?.into(),
             ClassifierHeadConfig::new(d, self.num_classes)
@@ -576,10 +576,26 @@ mod tests {
     fn test_init() {
         let device = cpu_device();
         let model: VisionEncoderModel = tiny().with_clip().init(&device);
-        assert!(model.patch_embed.projection.bias.is_none());
+        assert!(
+            model
+                .patch_embed
+                .patches()
+                .unwrap()
+                .projection
+                .bias
+                .is_none()
+        );
         assert_eq!(model.num_classes(), 5);
         let model: VisionEncoderModel = tiny().init(&device);
-        assert!(model.patch_embed.projection.bias.is_some());
+        assert!(
+            model
+                .patch_embed
+                .patches()
+                .unwrap()
+                .projection
+                .bias
+                .is_some()
+        );
     }
 
     /// A refusal names the broken rule: an image that holds a patch, a width a
