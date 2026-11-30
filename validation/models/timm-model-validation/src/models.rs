@@ -636,6 +636,24 @@ mod timm {
 
     #[test]
     #[serial_test::serial]
+    fn cait_xxs24_224_fb_dist_in1k() {
+        check_row("timm/cait_xxs24_224.fb_dist_in1k");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn cait_xs24_384_fb_dist_in1k() {
+        check_row("timm/cait_xs24_384.fb_dist_in1k");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn cait_s24_224_fb_dist_in1k() {
+        check_row("timm/cait_s24_224.fb_dist_in1k");
+    }
+
+    #[test]
+    #[serial_test::serial]
     fn swin_tiny_patch4_window7_224_ms_in1k() {
         check_row("timm/swin_tiny_patch4_window7_224.ms_in1k");
     }

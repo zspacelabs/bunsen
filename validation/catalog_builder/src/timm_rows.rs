@@ -42,6 +42,7 @@ use bunsen::{
     },
     kits::images::classification::{
         beit::BeitContractConfig,
+        cait::CaitContractConfig,
         deit::DeiTContractConfig,
         regnet::RegNetContractConfig,
         res2net::Res2NetContractConfig,
@@ -202,6 +203,13 @@ pub fn timm_kits() -> Vec<TimmKit> {
             join: &["beit"],
             architectures: BeitContractConfig::prefab_names(),
             unlabelled: true,
+        },
+        TimmKit {
+            name: "cait",
+            contract: "cait-classifier",
+            join: &["cait"],
+            architectures: CaitContractConfig::prefab_names(),
+            unlabelled: false,
         },
         TimmKit {
             name: "swin-v1",
