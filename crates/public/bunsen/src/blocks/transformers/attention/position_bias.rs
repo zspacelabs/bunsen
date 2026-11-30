@@ -375,22 +375,9 @@ mod timm_tests {
             assert_io_close,
             cpu_device,
             testdata,
+            torch_linear,
         },
     };
-
-    /// A linear layer of torch's `[out, in]` weight and its bias.
-    fn linear(
-        weight: Tensor<2>,
-        bias: Option<Tensor<1>>,
-    ) -> Linear {
-        let [out, input] = weight.dims();
-        let mut fc = LinearConfig::new(input, out)
-            .with_bias(bias.is_some())
-            .init(&weight.device());
-        fc.weight = Param::from_tensor(weight.transpose());
-        fc.bias = bias.map(Param::from_tensor);
-        fc
-    }
 
     /// The case's `BEiT` attention, its weights timm's: the fused `qkv` split,
     /// `q_bias` and `v_bias` on the query and value projections.
@@ -414,10 +401,10 @@ mod timm_tests {
         let t1 = |k: &str| fixture.io::<1>(&format!("{case}.attn.{k}"));
         let qkv = t2("qkv.weight");
         let rows = |i: usize| qkv.clone().slice(s![i * 16..(i + 1) * 16, ..]);
-        attn.c_q = linear(rows(0), Some(t1("q_bias")));
-        attn.c_k = linear(rows(1), None);
-        attn.c_v = linear(rows(2), Some(t1("v_bias")));
-        attn.c_proj = linear(t2("proj.weight"), Some(t1("proj.bias")));
+        attn.c_q = torch_linear(rows(0), Some(t1("q_bias")));
+        attn.c_k = torch_linear(rows(1), None);
+        attn.c_v = torch_linear(rows(2), Some(t1("v_bias")));
+        attn.c_proj = torch_linear(t2("proj.weight"), Some(t1("proj.bias")));
         let Some(GridPositionBias {
             bias: RelativePositionBias::Table(table),
             ..

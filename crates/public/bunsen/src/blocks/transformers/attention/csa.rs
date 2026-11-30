@@ -24,6 +24,9 @@
 //!   [`output_norm`](CausalSelfAttentionConfig::output_norm).
 //! - ZONOS3's `temp` is a
 //!   [`query_gain`](CausalSelfAttentionConfig::query_gain).
+//! - `CaiT`'s attention mixes its heads' scores before the softmax and their
+//!   weights after it
+//!   ([`talking_heads`](CausalSelfAttentionConfig::talking_heads)).
 //! - `BEiT`'s attention adds a per-head relative position bias over its patch
 //!   grid and class token (a
 //!   [`position_bias`](CausalSelfAttentionConfig::position_bias)).
@@ -56,6 +59,10 @@ use burn::{
         FloatDType,
     },
 };
+// `std` has these float methods inherently; `core` has them through `Float`.
+#[cfg(not(feature = "std"))]
+#[allow(unused_imports)]
+use num_traits::Float;
 
 use crate::{
     blocks::{
@@ -64,9 +71,12 @@ use crate::{
             BunsenNormalizationConfig,
         },
         transformers::{
-            attention::position_bias::{
-                GridPositionBias,
-                GridPositionBiasConfig,
+            attention::{
+                position_bias::{
+                    GridPositionBias,
+                    GridPositionBiasConfig,
+                },
+                talking_heads::TalkingHeads,
             },
             embedding::RotaryEmbedding,
         },
@@ -266,6 +276,14 @@ pub struct CausalSelfAttentionConfig {
     /// the grid's tokens, without a KV cache. `None` adds none.
     #[config(default = "None")]
     pub position_bias: Option<GridPositionBiasConfig>,
+
+    /// Talking-heads attention: the heads' scaled scores mixed across heads
+    /// before the softmax, and its weights after it ([`TalkingHeads`]). It
+    /// takes a bidirectional mask without a window, the same heads for the
+    /// keys and values as for the queries, and no soft-cap or position bias.
+    /// `false` mixes none.
+    #[config(default = false)]
+    pub talking_heads: bool,
 }
 
 /// Config of a [`CausalSelfAttention`]'s value residual:
@@ -437,6 +455,26 @@ impl CausalSelfAttentionConfig {
                 .into());
             }
         }
+        if self.talking_heads {
+            let conflict = [
+                (self.mask != AttentionMask::Bidirectional, "mask"),
+                (self.sliding_window.is_some(), "sliding_window"),
+                (self.n_kv_heads != self.n_heads, "n_kv_heads"),
+                (self.attn_softcap.is_some(), "attn_softcap"),
+                (self.position_bias.is_some(), "position_bias"),
+            ]
+            .into_iter()
+            .find_map(|(conflict, field)| conflict.then_some(field));
+            if let Some(field) = conflict {
+                return Err(ConstraintError::custom(
+                    OWNER,
+                    field,
+                    "talking heads take a bidirectional mask without a window, as many key and \
+                     value heads as query heads, and no soft-cap or position bias",
+                )
+                .into());
+            }
+        }
         if let Some(vr) = &self.value_residual
             && !(1..=self.d_model).contains(&vr.gate_channels)
         {
@@ -533,6 +571,9 @@ impl CausalSelfAttentionConfig {
                 .as_ref()
                 .map(|p| p.try_init(self.n_heads, device))
                 .transpose()?,
+            talking_heads: self
+                .talking_heads
+                .then(|| TalkingHeads::init(self.n_heads, device)),
         })
     }
 
@@ -640,6 +681,10 @@ pub struct CausalSelfAttention {
     /// The per-head relative position bias over a grid of tokens
     /// ([`CausalSelfAttentionConfig::position_bias`]); `None` without one.
     pub position_bias: Option<GridPositionBias>,
+
+    /// The head mixes of talking-heads attention
+    /// ([`CausalSelfAttentionConfig::talking_heads`]); `None` without them.
+    pub talking_heads: Option<TalkingHeads>,
 }
 
 impl CausalSelfAttentionMeta for CausalSelfAttention {
@@ -726,6 +771,13 @@ impl CausalSelfAttention {
             .apply(k, self.k_norm.as_ref(), r_emb)
             .swap_dims(1, 2);
         (q, k, gate)
+    }
+
+    /// The scores' scale: [`score_scale`](CausalSelfAttentionConfig::score_scale),
+    /// else `1 / sqrt(head_dim)`.
+    fn scale(&self) -> f64 {
+        self.score_scale
+            .unwrap_or_else(|| 1.0 / (self.head_dim() as f64).sqrt())
     }
 
     /// The attention's own sdpa options: the head grouping, the softmax's
@@ -865,15 +917,18 @@ impl CausalSelfAttention {
         let (q, k, _) = self.queries_keys(input, r_emb);
         let visible = self.uncached_visible(t, &q.device());
         let bias = self.grid_bias(t, t, FloatDType::from(q.dtype()));
-        let weights = sdpa_attn_weight(
-            q,
-            k,
-            bias,
-            visible.clone(),
-            None,
-            self.sdpa_config()
-                .with_is_causal(visible.is_none() && self.mask == AttentionMask::Causal),
-        );
+        let weights = match &self.talking_heads {
+            Some(heads) => heads.weights(q, k, self.scale()),
+            None => sdpa_attn_weight(
+                q,
+                k,
+                bias,
+                visible.clone(),
+                None,
+                self.sdpa_config()
+                    .with_is_causal(visible.is_none() && self.mask == AttentionMask::Causal),
+            ),
+        };
         #[cfg(any(debug_assertions, test))]
         crate::contracts::assert_shape_contract_periodically!(
             ["B", "H", "T", "T"],
@@ -1003,13 +1058,22 @@ impl CausalSelfAttention {
         let cfg = self.sdpa_config().with_is_causal(is_causal);
         let bias = self.grid_bias(t_q, t_kv, FloatDType::from(q.dtype()));
 
-        let y = scaled_dot_product_attention(q, k, v, bias, attn_mask, key_valid, cfg)
-            .swap_dims(1, 2)
-            .reshape([
-                b as i32,
-                t_q as i32,
-                (self.n_heads() * self.head_dim()) as i32,
-            ]);
+        let y = match &self.talking_heads {
+            Some(heads) => {
+                assert!(
+                    key_valid.is_none(),
+                    "talking heads attend every key: no padding mask"
+                );
+                heads.attend(q, k, v, self.scale())
+            }
+            None => scaled_dot_product_attention(q, k, v, bias, attn_mask, key_valid, cfg),
+        }
+        .swap_dims(1, 2)
+        .reshape([
+            b as i32,
+            t_q as i32,
+            (self.n_heads() * self.head_dim()) as i32,
+        ]);
         let y = match (self.output_gate, gate) {
             (Some(AttentionOutputGate::Elementwise), Some(gate)) => {
                 y * burn::tensor::activation::sigmoid(gate)
@@ -1829,5 +1893,37 @@ mod tests {
             &full,
             Tolerance::default(),
         );
+    }
+
+    /// Talking heads take a bidirectional mask over the query heads, with no
+    /// window, soft-cap or position bias.
+    #[test]
+    fn test_talking_heads_conflicts_are_illegal() {
+        let base = || {
+            CausalSelfAttentionConfig::new(4, 4, 16)
+                .with_mask(AttentionMask::Bidirectional)
+                .with_talking_heads(true)
+        };
+        assert!(base().try_validate().is_ok());
+        for (config, field) in [
+            (base().with_mask(AttentionMask::Causal), "mask"),
+            (base().with_sliding_window(Some(3)), "sliding_window"),
+            (
+                CausalSelfAttentionConfig::new(4, 2, 16)
+                    .with_mask(AttentionMask::Bidirectional)
+                    .with_talking_heads(true),
+                "n_kv_heads",
+            ),
+            (base().with_attn_softcap(Some(50.0)), "attn_softcap"),
+            (
+                base().with_position_bias(Some(GridPositionBiasConfig::new([2, 2]))),
+                "position_bias",
+            ),
+        ] {
+            ErrorMatcher::illegal()
+                .message_contains(field)
+                .message_contains("talking heads take")
+                .assert_err(&config.try_validate());
+        }
     }
 }
