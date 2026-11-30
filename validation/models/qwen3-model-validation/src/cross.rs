@@ -2,7 +2,10 @@
 //! and against the generated model step by step over a long decode, through
 //! every [`KVCacheStorage`].
 
-use bunsen::burner::module::ModuleInit;
+use bunsen::{
+    burner::module::ModuleInit,
+    support::testing::NamedBound,
+};
 
 use super::*;
 
@@ -12,8 +15,12 @@ const LONG_DECODE: usize = 48;
 
 /// The largest logit difference [`qwen3_0_6b::tracks_the_reference`] allows
 /// at any step.
+///
+/// On CUDA, whose TF32 matmuls round differently: `5e-2`, about twice the
+/// largest value in validation's cuda f32 pass (2.4e-2).
 #[cfg(feature = "reference")]
-const LONG_DECODE_ATOL: f32 = 5e-3;
+const LONG_DECODE_ATOL: NamedBound =
+    NamedBound::new("long decode logits", 5e-3).on_backend(TestBackend::Cuda, 5e-2);
 
 /// `Qwen3-0.6B`: the checkpoint the export is of.
 mod qwen3_0_6b {
@@ -89,9 +96,10 @@ mod qwen3_0_6b {
             let actual = bunsen_decode(&bundle, &fixture.ids, &fed, storage, &device);
             for (step, (a, e)) in actual.iter().zip(&expected).enumerate() {
                 let worst = (a.clone() - e.clone()).abs().max().into_scalar::<f32>();
-                assert!(
-                    worst <= LONG_DECODE_ATOL,
-                    "{storage:?}, step {step}: max |logit difference| {worst}"
+                LONG_DECODE_ATOL.assert_holds(
+                    &format!("{storage:?}, step {step}: max |logit difference|"),
+                    worst as f64,
+                    &device,
                 );
             }
             eprintln!("{storage:?}: {} steps agree", actual.len());

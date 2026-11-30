@@ -21,6 +21,7 @@ use bunsen::{
         testing::{
             DeviceMemoryGuard,
             NamedTolerance,
+            TestBackend,
             performance_device,
         },
     },
@@ -134,7 +135,12 @@ fn check_v2(
 /// `NeMo` on the CPU, the worst is 1.3e-4 at low latency (84 steps through
 /// the speaker cache) and 1.5e-5 offline-style; the margin is for backends
 /// whose matmuls drift further.
-const PROBS_TOL: NamedTolerance = NamedTolerance::new("probabilities", 0.0, 2e-3);
+///
+/// On CUDA, whose TF32 matmuls round differently: relative `2e-4` and absolute
+/// `5e-2`, about twice its largest error in validation's cuda f32 pass (2.2e-2
+/// on a probability; a sum off by 0.22).
+const PROBS_TOL: NamedTolerance =
+    NamedTolerance::new("probabilities", 0.0, 2e-3).on_backend(TestBackend::Cuda, 2e-4, 5e-2);
 
 /// How far bunsen's error rate may sit from `NeMo`'s.
 const DER_MARGIN: f64 = 0.01;
@@ -162,7 +168,12 @@ mod nemotron_3_diarization {
 /// The largest difference allowed in a v2 probability. Measured on wgpu
 /// against `NeMo` on the CPU, the worst is 2.5e-6 over both models and both
 /// presets; the margin is [`PROBS_TOL`]'s.
-const V2_PROBS_TOL: NamedTolerance = NamedTolerance::new("v2 probabilities", 0.0, 2e-3);
+///
+/// On CUDA, whose TF32 matmuls round differently: relative `0.0` and absolute
+/// `1e-2`, about twice its largest error in validation's cuda f32 pass (1.0e-3
+/// on a probability; a sum off by 3.9e-3).
+const V2_PROBS_TOL: NamedTolerance =
+    NamedTolerance::new("v2 probabilities", 0.0, 2e-3).on_backend(TestBackend::Cuda, 0.0, 1e-2);
 
 /// Sortformer v2's latencies.
 mod sortformer_v2 {

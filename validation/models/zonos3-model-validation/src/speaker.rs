@@ -2,6 +2,8 @@
 //! voice's codec render, from the clip at 44.1 kHz to the embedding.
 
 use bunsen::support::testing::{
+    NamedBound,
+    TestBackend,
     cosine_similarity,
     tensor_to_vec_as,
 };
@@ -17,23 +19,44 @@ use crate::fixtures::SPEAKER;
 
 /// The most the render's, the prepared clip's and the features' sums and RMS
 /// may stray, relative to the RMS times the count (the sums) or to the RMS.
-pub const STATS_REL: f64 = 1e-5;
+///
+/// On CUDA, whose TF32 matmuls round differently: `7e-4`, about twice the
+/// largest value in validation's cuda f32 pass (3.3e-4).
+pub const STATS_REL: NamedBound =
+    NamedBound::new("stats", 1e-5).on_backend(TestBackend::Cuda, 7e-4);
 
 /// The most a strided feature may stray from the reference's, absolute (a
 /// log energy).
-pub const FEATURE_ABS: f32 = 2e-3;
+///
+/// On CUDA, whose TF32 matmuls round differently: `3e-1`, about twice the
+/// largest value in validation's cuda f32 pass (0.15).
+pub const FEATURE_ABS: NamedBound =
+    NamedBound::new("feature", 2e-3).on_backend(TestBackend::Cuda, 3e-1);
 
 /// The most a pooled statistic may stray, relative to the largest.
-pub const POOLED_REL: f32 = 1e-4;
+///
+/// On CUDA, whose TF32 matmuls round differently: `3e-3`, about twice the
+/// largest value in validation's cuda f32 pass (1.3e-3).
+pub const POOLED_REL: NamedBound =
+    NamedBound::new("pooled", 1e-4).on_backend(TestBackend::Cuda, 3e-3);
 
-/// The least cosine between bunsen's embedding and the reference's.
-pub const EMBEDDING_COSINE: f64 = 0.999_999;
+/// The most bunsen's embedding's cosine to the reference's may fall short
+/// of 1: the least cosine is `0.999999`.
+///
+/// On CUDA, whose TF32 matmuls round differently: `3e-6`, about twice the
+/// largest value in validation's cuda f32 pass (1.3e-6).
+pub const EMBEDDING_COSINE_GAP: NamedBound =
+    NamedBound::new("embedding cosine gap", 1e-6).on_backend(TestBackend::Cuda, 3e-6);
 
 /// The most the cosine to the voice's shipped embedding may stray from the
 /// reference's. (The cosine itself is no bound: the shipped embeddings come
 /// from upstream's source recordings, not from these renders, and stand at
 /// 0.86, 0.82 and 0.52.)
-pub const STOCK_COSINE_ABS: f64 = 1e-4;
+///
+/// On CUDA, whose TF32 matmuls round differently: `3e-4`, about twice the
+/// largest value in validation's cuda f32 pass (1.3e-4).
+pub const STOCK_COSINE_ABS: NamedBound =
+    NamedBound::new("stock cosine", 1e-4).on_backend(TestBackend::Cuda, 3e-4);
 
 /// `x`'s count, sum, absolute sum and RMS.
 fn stats(x: &[f32]) -> [f64; 4] {
@@ -50,6 +73,7 @@ fn stats_rel(
     what: &str,
     actual: &[f32],
     expected: &[f64],
+    device: &Device,
 ) -> f64 {
     let s = stats(actual);
     assert_eq!(s[0], expected[0], "{what}: the count");
@@ -60,7 +84,7 @@ fn stats_rel(
         (s[3] - expected[3]).abs() / expected[3],
     ];
     let worst = rel.iter().copied().fold(0.0, f64::max);
-    assert!(worst <= STATS_REL, "{what}: stats {rel:?}");
+    STATS_REL.assert_holds(&format!("{what}: stats {rel:?}"), worst, device);
     worst
 }
 
@@ -106,13 +130,19 @@ mod zonos3_mini {
             .transpose()
             .unsqueeze::<3>();
             let audio = tensor_to_vec_as::<f32, _>(&construct.codec.forward(codes));
-            let audio_rel = stats_rel(&at("audio"), &audio, &fixture.doubles(&at("audio.stats")));
+            let audio_rel = stats_rel(
+                &at("audio"),
+                &audio,
+                &fixture.doubles(&at("audio.stats")),
+                &device,
+            );
 
             let prepared = encoder.prepare(&audio, construct.sample_rate as usize);
             let prepared_rel = stats_rel(
                 &at("prepared"),
                 &prepared,
                 &fixture.doubles(&at("prepared.stats")),
+                &device,
             );
 
             let features = encoder.features(&prepared).expect("the features");
@@ -122,6 +152,7 @@ mod zonos3_mini {
                 &at("features"),
                 &features,
                 &fixture.doubles(&at("features.stats")),
+                &device,
             );
             let feature_gap = features
                 .iter()
@@ -151,19 +182,14 @@ mod zonos3_mini {
                  embedding cosine {embedding_cosine:.7}, stock cosine {stock_cosine:.4} (gap \
                  {stock_gap:.2e})"
             );
-            assert!(
-                feature_gap <= FEATURE_ABS,
-                "{voice}: features {feature_gap}"
+            FEATURE_ABS.assert_holds(&format!("{voice}: features"), feature_gap as f64, &device);
+            POOLED_REL.assert_holds(&format!("{voice}: pooled"), pooled_rel as f64, &device);
+            EMBEDDING_COSINE_GAP.assert_holds(
+                &format!("{voice}: 1 - embedding cosine"),
+                1.0 - embedding_cosine,
+                &device,
             );
-            assert!(pooled_rel <= POOLED_REL, "{voice}: pooled {pooled_rel}");
-            assert!(
-                embedding_cosine >= EMBEDDING_COSINE,
-                "{voice}: embedding cosine {embedding_cosine}"
-            );
-            assert!(
-                stock_gap <= STOCK_COSINE_ABS,
-                "{voice}: stock cosine {stock_gap}"
-            );
+            STOCK_COSINE_ABS.assert_holds(&format!("{voice}: stock cosine"), stock_gap, &device);
         }
     }
 }

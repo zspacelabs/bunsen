@@ -3,6 +3,8 @@
 
 use bunsen::support::testing::{
     DeviceMemoryGuard,
+    NamedBound,
+    TestBackend,
     performance_device,
 };
 
@@ -14,11 +16,19 @@ use crate::fixtures::{
 
 /// The most a sample may stray from the reference's. Measured: at most
 /// 3.5e-6 over the takes, 2.2e-5 over the long case.
-pub const AUDIO_ABS: f32 = 2e-4;
+///
+/// On CUDA, whose TF32 matmuls round differently: `2e-2`, about twice the
+/// largest value in validation's cuda f32 pass (7.3e-3).
+pub const AUDIO_ABS: NamedBound =
+    NamedBound::new("audio sample", 2e-4).on_backend(TestBackend::Cuda, 2e-2);
 
 /// The most the audio's RMS may stray, relative to the reference's.
 /// Measured: at most 7.6e-7.
-pub const RMS_REL: f64 = 1e-5;
+///
+/// On CUDA, whose TF32 matmuls round differently: `3e-4`, about twice the
+/// largest value in validation's cuda f32 pass (1.2e-4).
+pub const RMS_REL: NamedBound =
+    NamedBound::new("audio rms", 1e-5).on_backend(TestBackend::Cuda, 3e-4);
 
 /// Every case's codes, decoded by `decode`, against the reference: the
 /// audio's length and RMS, its windows and its sample within
@@ -70,8 +80,8 @@ fn check_cases(
             gap = gap.max((got - want).abs());
         }
         eprintln!("{label} {case}: off by at most {gap:.2e}, RMS rel {rms_rel:.1e}");
-        assert!(gap <= AUDIO_ABS, "{label} {case}: {gap}");
-        assert!(rms_rel <= RMS_REL, "{label} {case}: RMS {rms_rel}");
+        AUDIO_ABS.assert_holds(&format!("{label} {case}: sample"), gap as f64, &device);
+        RMS_REL.assert_holds(&format!("{label} {case}: RMS"), rms_rel, &device);
     }
 }
 

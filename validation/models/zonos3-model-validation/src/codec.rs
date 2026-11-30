@@ -3,6 +3,8 @@
 
 use bunsen::support::testing::{
     DeviceMemoryGuard,
+    NamedBound,
+    TestBackend,
     performance_device,
     tensor_to_vec_as,
 };
@@ -11,11 +13,19 @@ use super::*;
 use crate::fixtures::CODEC;
 
 /// The most a sample may stray from the `-hf` codec's.
-pub const SAMPLE_ABS: f32 = 1e-5;
+///
+/// On CUDA, whose TF32 matmuls round differently: `2e-3`, about twice the
+/// largest value in validation's cuda f32 pass (7.3e-4).
+pub const SAMPLE_ABS: NamedBound =
+    NamedBound::new("audio sample", 1e-5).on_backend(TestBackend::Cuda, 2e-3);
 
 /// The most the audio's sums and RMS may stray, relative to the RMS times
 /// the sample count (the sums) or to the RMS.
-pub const STATS_REL: f64 = 3e-5;
+///
+/// On CUDA, whose TF32 matmuls round differently: `2e-3`, about twice the
+/// largest value in validation's cuda f32 pass (9.6e-4).
+pub const STATS_REL: NamedBound =
+    NamedBound::new("audio stats", 3e-5).on_backend(TestBackend::Cuda, 2e-3);
 
 /// Every case's codes, decoded by `decode`, against the `-hf` codec's:
 /// the audio's length, its sums and RMS, its strided sample and its
@@ -80,11 +90,13 @@ fn check_cases(
             "{label} {case}: rms {:.3e}, stats rel {rel:?}, sample max {worst:.2e}",
             stats[3]
         );
-        assert!(
-            rel.iter().all(|&r| r <= STATS_REL),
-            "{label} {case}: stats {rel:?}"
+        let worst_rel = rel.iter().copied().fold(0.0, f64::max);
+        STATS_REL.assert_holds(
+            &format!("{label} {case}: stats {rel:?}"),
+            worst_rel,
+            &device,
         );
-        assert!(worst <= SAMPLE_ABS, "{label} {case}: sample {worst}");
+        SAMPLE_ABS.assert_holds(&format!("{label} {case}: sample"), worst as f64, &device);
     }
 }
 

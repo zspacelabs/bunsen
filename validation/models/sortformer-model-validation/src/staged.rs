@@ -1,10 +1,15 @@
 //! bunsen's Sortformer against the references, one streaming step.
 
+use bunsen::support::testing::NamedBound;
+
 use super::*;
 
 /// The largest difference allowed, with room for backends whose matmuls
 /// drift further than wgpu's.
-const TOLERANCE: f32 = 1e-4;
+///
+/// On CUDA, whose TF32 matmuls round differently: `9e-4`, about twice the
+/// largest value in validation's cuda f32 pass (4.4e-4).
+const TOLERANCE: NamedBound = NamedBound::new("staged", 1e-4).on_backend(TestBackend::Cuda, 9e-4);
 
 /// The largest elementwise difference.
 fn max_diff(
@@ -54,17 +59,17 @@ mod nemotron_3_diarization {
             let (embs, _) = model.pre_encode(chunk, None);
             let d = max_diff(embs.clone(), r_embs);
             eprintln!("{what}: pre-encode embeddings max diff {d:.3e}");
-            assert!(d < TOLERANCE, "{what}: pre-encode embeddings off by {d}");
+            TOLERANCE.assert_holds(&format!("{what}: pre-encode embeddings"), d as f64, &device);
 
             let input = Tensor::cat(vec![spkcache, fifo, embs], 1);
             let frames = input.dims()[1];
             let probs = model.forward_pre_encoded(input, None);
             let d = max_diff(probs.encoder_rate, r_diar.slice_dim(1, 0..frames));
             eprintln!("{what}: 80 ms probabilities max diff {d:.3e}");
-            assert!(d < TOLERANCE, "{what}: 80 ms probabilities off by {d}");
+            TOLERANCE.assert_holds(&format!("{what}: 80 ms probabilities"), d as f64, &device);
             let d = max_diff(probs.output, r_hires.slice_dim(1, 0..frames * SUBSAMPLING));
             eprintln!("{what}: 10 ms probabilities max diff {d:.3e}");
-            assert!(d < TOLERANCE, "{what}: 10 ms probabilities off by {d}");
+            TOLERANCE.assert_holds(&format!("{what}: 10 ms probabilities"), d as f64, &device);
         }
     }
 }

@@ -57,11 +57,13 @@
 //! float64 reference). CUDA, whose fast math and TF32 matmuls round
 //! differently, gets its own values, measured over the suite: burn's default
 //! for [`ROUNDING`], and looser ones for [`REORDER`] and [`TOY`]. A test with
-//! a tolerance of its own has no CUDA value, and may fail there; the
-//! validation crates check float32 on wgpu. The tensor assertions resolve a
-//! named tolerance on the tensor's device. A tolerance outside these says
-//! where its number comes from, and a CUDA value is an `on_backend` of a
-//! [`NamedTolerance`].
+//! a tolerance of its own has no CUDA value, and may fail there. The tensor
+//! assertions and [`TensorRecord::assert_matches`] resolve a named tolerance
+//! on the tensor's device. A tolerance outside these says where its number
+//! comes from, and a CUDA value is an `on_backend` of a [`NamedTolerance`]; a
+//! check that reduces its comparison to one number (a maximum gap, a relative
+//! RMS, a near-tie margin) holds it to a [`NamedBound`], per backend the same
+//! way.
 //!
 //! **Tightening a tolerance.** With
 //! [`BUNSEN_TEST_TOLERANCE_REPORT`](TOLERANCE_REPORT_ENV) naming a file, each
