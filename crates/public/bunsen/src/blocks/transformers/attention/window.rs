@@ -16,6 +16,10 @@ use alloc::format;
 
 use burn::{
     config::Config,
+    linalg::{
+        Norm,
+        vector_normalize,
+    },
     module::{
         Module,
         Param,
@@ -299,11 +303,10 @@ impl WindowAttention {
         let dtype = FloatDType::from(q.dtype());
         let scores = match &self.logit_scale {
             Some(scale) => {
-                let unit = |t: Tensor<4>| {
-                    let norm = t.clone().powi_scalar(2).sum_dim(3).sqrt().clamp_min(1e-12);
-                    t / norm
-                };
                 let scale = scale.val().cast(dtype).clamp_max(100f64.ln()).exp();
+                // `PyTorch`'s `F.normalize`: unit L2 norm, the norm clamped at
+                // `1e-12`.
+                let unit = |t: Tensor<4>| vector_normalize(t, Norm::L2, 3, 1e-12);
                 unit(q).matmul(unit(k).swap_dims(2, 3)) * scale.unsqueeze::<4>()
             }
             None => (q * (hd as f64).powf(-0.5)).matmul(k.swap_dims(2, 3)),
