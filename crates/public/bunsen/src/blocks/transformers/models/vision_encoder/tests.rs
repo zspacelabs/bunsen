@@ -33,9 +33,12 @@ use crate::{
         },
         pooling::LatentAttentionPoolConfig,
         transformers::{
-            attention::csa::{
-                AttentionMask,
-                CausalSelfAttentionConfig,
+            attention::{
+                class_attention::ClassAttentionConfig,
+                csa::{
+                    AttentionMask,
+                    CausalSelfAttentionConfig,
+                },
             },
             decoders::{
                 causal::CausalDecoderBlockConfig,
@@ -103,6 +106,74 @@ fn tiny(
         ClassifierHeadConfig::new(d, 5).with_fc_norm(fc_norm.then(|| norm(d))),
     )
     .with_pool(TokenPoolConfig::try_from_kind(pool).unwrap())
+}
+
+/// [`tiny`] with a class-attention tail of two `update` blocks after the
+/// transformer: no prefix tokens before it, and the stack's final norm the
+/// tail's.
+fn tiny_tail(update: ClassAttentionUpdate) -> VisionEncoderStructureConfig {
+    let d = 8;
+    let mut config = tiny(TokenPoolKind::Token, 0);
+    config.tokens = PrefixTokensConfig::new(d, 16).with_class_token(false);
+    config.stack.norm = BunsenNormalizationConfig::Identity;
+    let block = ClassAttentionBlockConfig::new(
+        ClassAttentionConfig::new(d, 2),
+        BunsenMlpConfig::expansion(d, 4)
+            .with_act(BunsenActivationConfig::Gelu)
+            .with_bias(true)
+            .into(),
+        norm(d),
+    )
+    .with_update(update);
+    config.with_class_tail(Some(ClassAttentionTailConfig::new(
+        vec![block.clone(), block],
+        norm(d),
+    )))
+}
+
+/// A class-attention tail's class token leads the output tokens: one prefix
+/// token there, none in the transformer's; the layer maps are the
+/// transformer's, and the grid map takes either.
+#[test]
+#[serial]
+fn test_class_tail() {
+    let device = cpu_device();
+    for update in [
+        ClassAttentionUpdate::ClassOnly,
+        ClassAttentionUpdate::AllTokens { tokens_norm: true },
+    ] {
+        let config = tiny_tail(update);
+        let model: VisionEncoderModel = config.init(&device);
+        assert_meta!([config, model] agree => n_prefix, d_model, num_classes);
+        assert_eq!(model.n_prefix(), 1);
+        let images: Tensor<4> = seeded_tensor(3, [2, 3, 16, 16], Distribution::Default, &device);
+        assert_eq!(model.forward(images.clone()).dims(), [2, 5]);
+        let tokens = model.feature_tokens(images.clone());
+        assert_eq!(tokens.dims(), [2, 1 + 16, 8]);
+        assert_eq!(model.grid_map(tokens).dims(), [2, 8, 4, 4]);
+        let maps = model.layer_maps(images);
+        assert_eq!(maps.len(), 2);
+        assert_eq!(maps[1].dims(), [2, 8, 4, 4]);
+    }
+}
+
+/// A tail of no blocks, or of blocks of two widths, is `Illegal`.
+#[test]
+fn test_class_tail_refusals() {
+    let device = cpu_device();
+    let mut tail = tiny_tail(ClassAttentionUpdate::ClassOnly)
+        .class_tail
+        .unwrap();
+    let mut empty = tail.clone();
+    empty.layers.clear();
+    ErrorMatcher::illegal()
+        .message_contains("layers")
+        .assert_err(&ModuleInit::<ClassAttentionTail>::try_init(&empty, &device));
+    tail.layers[1].attn.d_model = 6;
+    tail.layers[1].mlp = BunsenMlpConfig::expansion(6, 4).into();
+    ErrorMatcher::illegal()
+        .message_contains("a block's d_model (6) must be == the first's (8)")
+        .assert_err(&ModuleInit::<ClassAttentionTail>::try_init(&tail, &device));
 }
 
 /// The steps' shapes, and the meta of the config and the model agree.
@@ -229,6 +300,23 @@ fn test_disagreeing_parts_are_illegal() {
     illegal(
         config,
         "pool: the attention's d_model (6) must be == the stack's d_model (8)",
+    );
+
+    let mut config = tiny_tail(ClassAttentionUpdate::ClassOnly);
+    config.tokens = PrefixTokensConfig::new(8, 16);
+    illegal(
+        config,
+        "a class-attention tail brings the class token, after the transformer: the prefix \
+         tokens have 1, and must have none",
+    );
+    let mut config = tiny_tail(ClassAttentionUpdate::ClassOnly);
+    for layer in &mut config.class_tail.as_mut().unwrap().layers {
+        layer.attn.d_model = 6;
+        layer.mlp = BunsenMlpConfig::expansion(6, 4).into();
+    }
+    illegal(
+        config,
+        "class_tail: d_model (6) must be == the stack's d_model (8)",
     );
 }
 
