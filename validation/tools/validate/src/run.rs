@@ -133,18 +133,26 @@ pub struct Choice<'a> {
     /// The kinds of check it runs.
     pub checks: &'a [Check],
 
+    /// Whether it runs the float32 checks: a model's tests outside the
+    /// `cuda_bf16` targets.
+    pub f32: bool,
+
     /// Whether it runs the `cuda_bf16` targets.
     pub bf16: bool,
 }
+
+/// The test target of a crate's bf16 checks, built on cuda alone.
+pub const BF16_TARGET: &str = "cuda_bf16";
 
 /// The segment that makes a test a driver check.
 pub const DRIVER: &str = "driver";
 
 impl Choice<'_> {
     /// Whether the run keeps `test`, of target `target`: not a test of a model
-    /// it does not choose, of a kind of check it does not run, or a bf16 check
-    /// without bf16. A test of no model (a fixture check) is kept unless it is
-    /// a driver check and drivers are not run.
+    /// it does not choose, of a kind of check it does not run, a bf16 check
+    /// without bf16, or a model's float32 check without f32. A test of no
+    /// model (a fixture check) is kept unless it is a driver check and drivers
+    /// are not run.
     pub fn keeps(
         &self,
         target: &str,
@@ -158,7 +166,11 @@ impl Choice<'_> {
         !dropped
             && (self.checks.contains(&Check::Model) || !of_model || driver)
             && (self.checks.contains(&Check::Driver) || !driver)
-            && (self.bf16 || target != "cuda_bf16")
+            && if target == BF16_TARGET {
+                self.bf16
+            } else {
+                self.f32 || !of_model
+            }
     }
 }
 
@@ -226,6 +238,7 @@ mod tests {
         let both = Choice {
             models: &models,
             checks: &[Check::Model, Check::Driver],
+            f32: true,
             bf16: false,
         };
         assert!(both.keeps("lib", "greedy::qwen3_0_6b"));
@@ -254,6 +267,15 @@ mod tests {
         assert!(model_checks.keeps("lib", "greedy::qwen3_0_6b"));
         assert!(!model_checks.keeps("lib", "speech::driver::qwen3_0_6b"));
         assert!(model_checks.keeps("cuda_bf16", "bf16::qwen3_0_6b"));
+
+        // bf16 alone: a model's float32 checks are dropped, its fixtures kept.
+        let bf16_alone = Choice {
+            f32: false,
+            ..model_checks
+        };
+        assert!(!bf16_alone.keeps("lib", "greedy::qwen3_0_6b"));
+        assert!(bf16_alone.keeps("lib", "tests::test_fixture_integrity"));
+        assert!(bf16_alone.keeps("cuda_bf16", "bf16::qwen3_0_6b"));
     }
 
     #[test]
