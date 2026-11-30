@@ -17,6 +17,8 @@ use burn::{
 };
 
 use super::{
+    ClassAttentionTail,
+    ClassAttentionTailConfig,
     TokenPool,
     TokenPoolKind,
     VisionBackbone,
@@ -89,7 +91,9 @@ pub trait VisionEncoderMeta {
     /// The transformer layers.
     fn n_layers(&self) -> usize;
 
-    /// The tokens before the patch grid.
+    /// The tokens before the patch grid in the output tokens
+    /// ([`feature_tokens`](VisionEncoderModel::feature_tokens)): the prefix
+    /// tokens', and a class-attention tail's class token.
     fn n_prefix(&self) -> usize;
 
     /// The classes of the head; 0 for a headless model.
@@ -97,8 +101,8 @@ pub trait VisionEncoderMeta {
 }
 
 /// [`VisionEncoderModel`]'s structure: the conv backbone, if any, the patch
-/// embedding, the prefix tokens and position embedding, the transformer, the
-/// token pool and the head.
+/// embedding, the prefix tokens and position embedding, the transformer, a
+/// class-attention tail, if any, the token pool and the head.
 ///
 /// A family's policy lowers to it. `try_init` checks
 /// that the parts agree: one width, the tokens over the patch grid, a class
@@ -137,6 +141,13 @@ pub struct VisionEncoderStructureConfig {
     /// none when `None`, the patch embedding cutting the images.
     #[config(default = "None")]
     pub backbone: Option<VisionBackboneConfig>,
+
+    /// The class-attention tail after the transformer (`CaiT`'s, `XCiT`'s):
+    /// its class token joins the output tokens there, so the prefix tokens
+    /// have none, and its norm is the final one (the stack's is then
+    /// `Identity`). `None` has none.
+    #[config(default = "None")]
+    pub class_tail: Option<ClassAttentionTailConfig>,
 }
 
 impl VisionEncoderMeta for VisionEncoderStructureConfig {
@@ -171,7 +182,7 @@ impl VisionEncoderMeta for VisionEncoderStructureConfig {
     }
 
     fn n_prefix(&self) -> usize {
-        self.tokens.n_prefix()
+        self.tokens.n_prefix() + usize::from(self.class_tail.is_some())
     }
 
     fn num_classes(&self) -> usize {
@@ -193,6 +204,8 @@ impl VisionEncoderStructureConfig {
     /// and the pool not (or the other way); when a
     /// [`Map`](TokenPoolKind::Map) pool has no attention pool, or another
     /// kind has one; when the stack has attention-residual routes; when a
+    /// class-attention tail has prefix tokens before the transformer, or
+    /// another width; when a
     /// backbone's map is not the patch embedding's input (its channels and
     /// size); or as the patch embedding's
     /// [`try_validate`](PatchEmbedConfig::try_validate) and the backbone's
@@ -209,6 +222,11 @@ impl VisionEncoderStructureConfig {
             ("head", "d_features", self.head.d_features),
         ]
         .into_iter()
+        .chain(
+            self.class_tail
+                .as_ref()
+                .map(|tail| ("class_tail", "d_model", tail.d_model())),
+        )
         .chain(match &self.pool {
             TokenPoolConfig::Map(latent) => {
                 Some(("pool", "the attention's d_model", latent.d_model))
@@ -271,7 +289,19 @@ impl VisionEncoderStructureConfig {
             )
             .into());
         }
-        self.pool.try_check(self.tokens.n_prefix())?;
+        if self.class_tail.is_some() && self.tokens.n_prefix() != 0 {
+            return Err(ConstraintError::custom(
+                "VisionEncoderStructureConfig",
+                "class_tail",
+                format!(
+                    "a class-attention tail brings the class token, after the transformer: \
+                     the prefix tokens have {}, and must have none",
+                    self.tokens.n_prefix()
+                ),
+            )
+            .into());
+        }
+        self.pool.try_check(self.n_prefix())?;
         if self.head.distilled != (self.pool.kind() == TokenPoolKind::Distilled) {
             return Err(ConstraintError::custom(
                 "VisionEncoderStructureConfig",
@@ -318,7 +348,12 @@ impl ModuleInit<VisionEncoderModel> for VisionEncoderStructureConfig {
             patch_embed: self.patch_embed.try_init(device)?,
             tokens: self.tokens.try_init(device).context("the prefix tokens")?,
             stack: self.stack.try_init(device).context("the transformer")?,
-            pool: self.pool.try_init(self.tokens.n_prefix(), device)?,
+            class_tail: self
+                .class_tail
+                .as_ref()
+                .map(|tail| tail.try_init(device).context("the class-attention tail"))
+                .transpose()?,
+            pool: self.pool.try_init(self.n_prefix(), device)?,
             head: self.head.try_init(device).context("the head")?,
         })
     }
@@ -326,8 +361,9 @@ impl ModuleInit<VisionEncoderModel> for VisionEncoderStructureConfig {
 
 /// The generic vision encoder: a [`PatchEmbed`] (after a [`VisionBackbone`],
 /// for a hybrid), [`PrefixTokens`] with the learnt position embedding, a
-/// [`DecoderStack`] of bidirectional layers, a [`TokenPool`] and a
-/// [`ClassifierHead`]: timm's `VisionTransformer`.
+/// [`DecoderStack`] of bidirectional layers, a [`ClassAttentionTail`] for
+/// `CaiT` and `XCiT`, a [`TokenPool`] and a [`ClassifierHead`]: timm's
+/// `VisionTransformer`.
 ///
 /// [`forward`](Self::forward) maps `[batch, in_channels, height, width]`
 /// images to `[batch, num_classes]` logits;
@@ -356,6 +392,9 @@ pub struct VisionEncoderModel {
 
     /// The transformer and its norms.
     pub stack: DecoderStack,
+
+    /// The class-attention tail after the transformer, if any.
+    pub class_tail: Option<ClassAttentionTail>,
 
     /// The pool over the output tokens.
     pub pool: TokenPool,
@@ -396,7 +435,7 @@ impl VisionEncoderMeta for VisionEncoderModel {
     }
 
     fn n_prefix(&self) -> usize {
-        self.tokens.n_prefix()
+        self.tokens.n_prefix() + usize::from(self.class_tail.is_some())
     }
 
     fn num_classes(&self) -> usize {
@@ -500,7 +539,8 @@ impl VisionEncoderModel {
     ///
     /// # Returns
     ///
-    /// `[batch, n_prefix + patches, d_model]`.
+    /// `[batch, prefix + patches, d_model]`, with the prefix tokens'
+    /// `prefix` ([`PrefixTokensMeta::n_prefix`]).
     pub fn embed(
         &self,
         images: Tensor<4>,
@@ -512,8 +552,8 @@ impl VisionEncoderModel {
         self.tokens.forward(self.patch_embed.forward(x))
     }
 
-    /// The transformer's output tokens, normalised (timm's
-    /// `forward_features`).
+    /// The output tokens, normalised (timm's `forward_features`): the
+    /// transformer's, then a class-attention tail's, its class token first.
     ///
     /// # Arguments
     ///
@@ -527,7 +567,11 @@ impl VisionEncoderModel {
         &self,
         images: Tensor<4>,
     ) -> Tensor<3> {
-        self.stack.encoder_forward(self.embed(images), None)
+        let tokens = self.stack.encoder_forward(self.embed(images), None);
+        match &self.class_tail {
+            Some(tail) => tail.forward(tokens),
+            None => tokens,
+        }
     }
 
     /// The pooled features, the classifier's input (timm's
@@ -558,8 +602,9 @@ impl VisionEncoderModel {
         pooled
     }
 
-    /// Each layer's output as a map over the patch grid, its prefix tokens
-    /// left out: timm's `forward_intermediates` (no final norm).
+    /// Each transformer layer's output as a map over the patch grid, its
+    /// prefix tokens left out: timm's `forward_intermediates` (no final norm;
+    /// a class-attention tail's blocks are not among them).
     ///
     /// # Arguments
     ///
@@ -584,13 +629,27 @@ impl VisionEncoderModel {
     ///
     /// # Arguments
     ///
-    /// - `tokens`: `[batch, n_prefix + patches, d_model]`.
+    /// - `tokens`: `[batch, prefix + patches, d_model]`: the output tokens
+    ///   ([`n_prefix`](VisionEncoderMeta::n_prefix)), or the transformer's (the
+    ///   prefix tokens' alone, without a class-attention tail's).
+    ///
+    /// # Panics
+    ///
+    /// For another prefix.
     pub fn grid_map(
         &self,
         tokens: Tensor<3>,
     ) -> Tensor<4> {
         let [gh, gw] = self.grid();
-        let n_prefix = self.n_prefix();
+        let n = tokens.dims()[1];
+        let n_prefix = n.saturating_sub(gh * gw);
+        assert!(
+            n_prefix == self.n_prefix() || n_prefix == self.tokens.n_prefix(),
+            "{n} tokens: the output's {} or the transformer's {} prefix tokens before {gh}x{gw} \
+             patches",
+            self.n_prefix(),
+            self.tokens.n_prefix(),
+        );
         let [batch, d] = crate::contracts::unpack_shape_contract!(
             ["batch", "n_prefix" + "grid_h" * "grid_w", "d_model"],
             &tokens.dims(),
