@@ -16,8 +16,8 @@ use crate::fixtures::{
 /// implementations may pick either id.
 ///
 /// On CUDA, whose TF32 matmuls round differently: `3e-1`, about four times the
-/// largest top-8 logit error in validation's cuda f32 pass (6.2e-2): two such errors
-/// close a margin twice as wide, and this is twice that.
+/// largest top-8 logit error in validation's cuda f32 pass (6.2e-2): two such
+/// errors close a margin twice as wide, and this is twice that.
 pub const NEAR_TIE: NamedBound =
     NamedBound::new("near tie", 0.02).on_backend(TestBackend::Cuda, 3e-1);
 

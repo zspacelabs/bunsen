@@ -17,6 +17,7 @@ vit.yml kits
 deit.yml kits
 beit.yml kits
 cait.yml kits
+xcit.yml kits
 swin-v1.yml kits
 swin-v2.yml kits
 gemma.yml kits

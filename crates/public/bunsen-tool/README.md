@@ -2277,6 +2277,137 @@ presets (the default starred) and aliases; each command's `list` adds licences a
 * timm/cait_m48_448.fb_dist_in1k: [1.43 GB]
   timm's `cait_m48_448`, its `fb_dist_in1k` weights.
 
+# contract: xcit-classifier
+# An XCiT image classifier: a timm hub repo's checkpoint (safetensors, or
+# an older repo's PyTorch state dict) and `config.json`.
+# publisher: timm - pytorch-image-models (timm), Ross Wightman's.
+
+* timm/xcit_nano_12_p16_224.fb_dist_in1k: [13.0 MB]
+  timm's `xcit_nano_12_p16_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_nano_12_p16_224.fb_in1k: [13.0 MB]
+  timm's `xcit_nano_12_p16_224`, its `fb_in1k` weights.
+
+* timm/xcit_nano_12_p16_384.fb_dist_in1k: [13.0 MB]
+  timm's `xcit_nano_12_p16_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_tiny_12_p16_224.fb_dist_in1k: [27.7 MB]
+  timm's `xcit_tiny_12_p16_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_tiny_12_p16_224.fb_in1k: [27.7 MB]
+  timm's `xcit_tiny_12_p16_224`, its `fb_in1k` weights.
+
+* timm/xcit_tiny_12_p16_384.fb_dist_in1k: [27.7 MB]
+  timm's `xcit_tiny_12_p16_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_small_12_p16_224.fb_dist_in1k: [105.8 MB]
+  timm's `xcit_small_12_p16_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_small_12_p16_224.fb_in1k: [105.8 MB]
+  timm's `xcit_small_12_p16_224`, its `fb_in1k` weights.
+
+* timm/xcit_small_12_p16_384.fb_dist_in1k: [105.8 MB]
+  timm's `xcit_small_12_p16_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_tiny_24_p16_224.fb_dist_in1k: [49.3 MB]
+  timm's `xcit_tiny_24_p16_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_tiny_24_p16_224.fb_in1k: [49.3 MB]
+  timm's `xcit_tiny_24_p16_224`, its `fb_in1k` weights.
+
+* timm/xcit_tiny_24_p16_384.fb_dist_in1k: [49.3 MB]
+  timm's `xcit_tiny_24_p16_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_small_24_p16_224.fb_dist_in1k: [191.6 MB]
+  timm's `xcit_small_24_p16_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_small_24_p16_224.fb_in1k: [191.6 MB]
+  timm's `xcit_small_24_p16_224`, its `fb_in1k` weights.
+
+* timm/xcit_small_24_p16_384.fb_dist_in1k: [191.6 MB]
+  timm's `xcit_small_24_p16_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_medium_24_p16_224.fb_dist_in1k: [338.5 MB]
+  timm's `xcit_medium_24_p16_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_medium_24_p16_224.fb_in1k: [338.5 MB]
+  timm's `xcit_medium_24_p16_224`, its `fb_in1k` weights.
+
+* timm/xcit_medium_24_p16_384.fb_dist_in1k: [338.5 MB]
+  timm's `xcit_medium_24_p16_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_large_24_p16_224.fb_dist_in1k: [757.4 MB]
+  timm's `xcit_large_24_p16_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_large_24_p16_224.fb_in1k: [757.4 MB]
+  timm's `xcit_large_24_p16_224`, its `fb_in1k` weights.
+
+* timm/xcit_large_24_p16_384.fb_dist_in1k: [757.4 MB]
+  timm's `xcit_large_24_p16_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_nano_12_p8_224.fb_dist_in1k: [13.0 MB]
+  timm's `xcit_nano_12_p8_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_nano_12_p8_224.fb_in1k: [13.0 MB]
+  timm's `xcit_nano_12_p8_224`, its `fb_in1k` weights.
+
+* timm/xcit_nano_12_p8_384.fb_dist_in1k: [13.0 MB]
+  timm's `xcit_nano_12_p8_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_tiny_12_p8_224.fb_dist_in1k: [27.6 MB]
+  timm's `xcit_tiny_12_p8_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_tiny_12_p8_224.fb_in1k: [27.6 MB]
+  timm's `xcit_tiny_12_p8_224`, its `fb_in1k` weights.
+
+* timm/xcit_tiny_12_p8_384.fb_dist_in1k: [27.6 MB]
+  timm's `xcit_tiny_12_p8_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_small_12_p8_224.fb_dist_in1k: [105.7 MB]
+  timm's `xcit_small_12_p8_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_small_12_p8_224.fb_in1k: [105.7 MB]
+  timm's `xcit_small_12_p8_224`, its `fb_in1k` weights.
+
+* timm/xcit_small_12_p8_384.fb_dist_in1k: [105.7 MB]
+  timm's `xcit_small_12_p8_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_tiny_24_p8_224.fb_dist_in1k: [49.3 MB]
+  timm's `xcit_tiny_24_p8_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_tiny_24_p8_224.fb_in1k: [49.3 MB]
+  timm's `xcit_tiny_24_p8_224`, its `fb_in1k` weights.
+
+* timm/xcit_tiny_24_p8_384.fb_dist_in1k: [49.3 MB]
+  timm's `xcit_tiny_24_p8_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_small_24_p8_224.fb_dist_in1k: [191.4 MB]
+  timm's `xcit_small_24_p8_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_small_24_p8_224.fb_in1k: [191.4 MB]
+  timm's `xcit_small_24_p8_224`, its `fb_in1k` weights.
+
+* timm/xcit_small_24_p8_384.fb_dist_in1k: [191.4 MB]
+  timm's `xcit_small_24_p8_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_medium_24_p8_224.fb_dist_in1k: [338.2 MB]
+  timm's `xcit_medium_24_p8_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_medium_24_p8_224.fb_in1k: [338.2 MB]
+  timm's `xcit_medium_24_p8_224`, its `fb_in1k` weights.
+
+* timm/xcit_medium_24_p8_384.fb_dist_in1k: [338.2 MB]
+  timm's `xcit_medium_24_p8_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_large_24_p8_224.fb_dist_in1k: [756.7 MB]
+  timm's `xcit_large_24_p8_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_large_24_p8_224.fb_in1k: [756.7 MB]
+  timm's `xcit_large_24_p8_224`, its `fb_in1k` weights.
+
+* timm/xcit_large_24_p8_384.fb_dist_in1k: [756.7 MB]
+  timm's `xcit_large_24_p8_384`, its `fb_dist_in1k` weights.
+
 # contract: swin-v1-classifier
 # A Swin V1 image classifier: a timm hub repo's checkpoint (safetensors)
 # and `config.json`.

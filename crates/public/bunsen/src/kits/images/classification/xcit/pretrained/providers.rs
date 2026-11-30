@@ -41,6 +41,26 @@ pub fn default_xcit_factory()
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::kits::images::classification::xcit::XcitContractConfig;
+
+    /// Every row is a timm hub repo of a prefab's architecture, pinned: its
+    /// checkpoint and its `config.json`; every head is ImageNet-1k's and
+    /// binds its labels.
+    #[test]
+    fn test_every_row_is_a_pinned_timm_repo() {
+        use crate::kits::images::support::pretrained::testing::{
+            LabelRule,
+            assert_timm_rows,
+        };
+        // The counts are the kit's builds in the built-in catalog,
+        // `bunsen-catalog/catalog/xcit.yml`, its timm rows written by
+        // `cargo catalog timm-rows --kit xcit`.
+        assert_timm_rows::<XcitContractConfig>(
+            &super::super::default_xcit_factory().unwrap(),
+            42,
+            LabelRule::Counts(&[("imagenet/synsets-1k", 42)]),
+        );
+    }
 
     /// The default factory is the catalog provider, then `hf:`, serving the
     /// kit.
