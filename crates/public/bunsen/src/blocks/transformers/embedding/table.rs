@@ -76,6 +76,24 @@ impl TokenTableMeta for TokenTableConfig {
     }
 }
 
+impl TokenTableConfig {
+    /// `rows` of the table, from its initializer, its fans those of a
+    /// projection from `d_model` onto `n_rows` (a head's): a chunk draws as
+    /// the whole table would.
+    fn init_rows(
+        &self,
+        rows: usize,
+        device: &Device,
+    ) -> Param<Tensor<2>> {
+        self.initializer.init_with(
+            [rows, self.d_model],
+            Some(self.d_model),
+            Some(self.n_rows),
+            device,
+        )
+    }
+}
+
 impl ModuleInit<TokenTable> for TokenTableConfig {
     fn try_init(
         &self,
@@ -93,14 +111,13 @@ impl ModuleInit<TokenTable> for TokenTableConfig {
             Some(rows) => Some(rows),
             None => chunk_rows_for(self.n_rows, self.d_model, device),
         };
-        let d = self.d_model;
         Ok(match rows {
             Some(rows) if rows < self.n_rows => TokenTable::Chunked(
                 chunk_bounds(self.n_rows, rows)
-                    .map(|(lo, hi)| self.initializer.init([hi - lo, d], device))
+                    .map(|(lo, hi)| self.init_rows(hi - lo, device))
                     .collect(),
             ),
-            _ => TokenTable::Whole(self.initializer.init([self.n_rows, d], device)),
+            _ => TokenTable::Whole(self.init_rows(self.n_rows, device)),
         })
     }
 }

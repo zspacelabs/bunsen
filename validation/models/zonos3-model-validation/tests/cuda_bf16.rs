@@ -78,7 +78,6 @@ mod zonos3_mini {
                 .as_ref()
                 .unwrap()
                 .weight
-                .val()
                 .dtype(),
             DType::BF16,
             "performance() keeps bf16 where CUDA accelerates it"
