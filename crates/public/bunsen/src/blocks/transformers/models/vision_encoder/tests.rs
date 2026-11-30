@@ -35,6 +35,7 @@ use crate::{
         transformers::{
             attention::{
                 class_attention::ClassAttentionConfig,
+                cross_covariance::CrossCovarianceAttentionConfig,
                 csa::{
                     AttentionMask,
                     CausalSelfAttentionConfig,
@@ -45,6 +46,11 @@ use crate::{
                 stack::UniformStackConfig,
             },
             embedding::RotaryEmbeddingConfig,
+            encoders::cross_covariance::{
+                CrossCovarianceBlockConfig,
+                CrossCovarianceStackConfig,
+                LocalPatchInteractionConfig,
+            },
             models::vision_encoder::TokenPoolConfig,
         },
     },
@@ -102,7 +108,7 @@ fn tiny(
     VisionEncoderStructureConfig::new(
         PatchEmbedConfig::new([16, 16], 4, 3, d),
         tokens,
-        stack,
+        stack.into(),
         ClassifierHeadConfig::new(d, 5).with_fc_norm(fc_norm.then(|| norm(d))),
     )
     .with_pool(TokenPoolConfig::try_from_kind(pool).unwrap())
@@ -115,7 +121,7 @@ fn tiny_tail(update: ClassAttentionUpdate) -> VisionEncoderStructureConfig {
     let d = 8;
     let mut config = tiny(TokenPoolKind::Token, 0);
     config.tokens = PrefixTokensConfig::new(d, 16).with_class_token(false);
-    config.stack.norm = BunsenNormalizationConfig::Identity;
+    config.stack.decoder_mut().unwrap().norm = BunsenNormalizationConfig::Identity;
     let block = ClassAttentionBlockConfig::new(
         ClassAttentionConfig::new(d, 2),
         BunsenMlpConfig::expansion(d, 4)
@@ -176,6 +182,71 @@ fn test_class_tail_refusals() {
         .assert_err(&ModuleInit::<ClassAttentionTail>::try_init(&tail, &device));
 }
 
+/// [`tiny_tail`] of `XCiT`'s `tokens_norm` blocks, its transformer a
+/// cross-covariance stack of two blocks over the 4x4 grid.
+fn tiny_cross_covariance() -> VisionEncoderStructureConfig {
+    let d = 8;
+    let mut config = tiny_tail(ClassAttentionUpdate::AllTokens { tokens_norm: true });
+    config.stack = CrossCovarianceStackConfig::uniform(
+        2,
+        CrossCovarianceBlockConfig::new(
+            CrossCovarianceAttentionConfig::new(d, 2),
+            LocalPatchInteractionConfig::new(d),
+            BunsenMlpConfig::expansion(d, 4)
+                .with_act(BunsenActivationConfig::Gelu)
+                .with_bias(true)
+                .into(),
+            norm(d),
+        ),
+    )
+    .into();
+    config
+}
+
+/// A cross-covariance stack runs over the patch grid: the class token is
+/// the tail's, the layer maps are its blocks', and its names are its own
+/// under `stack.`. Prefix tokens before it are `Illegal`.
+#[test]
+#[serial]
+fn test_cross_covariance_stack() {
+    let device = cpu_device();
+    let config = tiny_cross_covariance();
+    let model: VisionEncoderModel = config.init(&device);
+    assert_meta!([config, model] agree => n_prefix, d_model, n_layers, num_classes);
+    assert!(model.stack.decoder().is_none());
+    let images: Tensor<4> = seeded_tensor(3, [2, 3, 16, 16], Distribution::Default, &device);
+    assert_eq!(model.forward(images.clone()).dims(), [2, 5]);
+    assert_eq!(model.feature_tokens(images.clone()).dims(), [2, 1 + 16, 8]);
+    let maps = model.layer_maps(images);
+    assert_eq!(maps.len(), 2);
+    assert_eq!(maps[1].dims(), [2, 8, 4, 4]);
+    #[cfg(feature = "store")]
+    {
+        use burn::store::ModuleSnapshot;
+        // As a load sees them: the enums' variants are not in the paths.
+        let names: Vec<String> = model
+            .collect(None, None, true)
+            .into_iter()
+            .map(|t| t.name)
+            .collect();
+        for name in [
+            "stack.layers.0.attn.branch.temperature",
+            "stack.layers.1.local.branch.conv1.weight",
+            "stack.layers.1.local.scale",
+        ] {
+            assert!(names.iter().any(|n| n == name), "{name} in {names:?}");
+        }
+    }
+
+    let mut prefixed = tiny_cross_covariance().with_class_tail(None);
+    prefixed.tokens = prefixed.tokens.with_class_token(true);
+    ErrorMatcher::illegal()
+        .message_contains("a cross-covariance stack runs over the patch grid alone")
+        .assert_err(&ModuleInit::<VisionEncoderModel>::try_init(
+            &prefixed, &device,
+        ));
+}
+
 /// The steps' shapes, and the meta of the config and the model agree.
 #[test]
 #[serial]
@@ -216,12 +287,19 @@ fn test_steps_compose() {
     let model: VisionEncoderModel = tiny(TokenPoolKind::Token, 1).init(&device);
     let images: Tensor<4> = seeded_tensor(2, [2, 3, 16, 16], Distribution::Default, &device);
     let tolerance = Tolerance::rel_abs(1e-5, 1e-5);
-    let (_, states) = model
+    let states = model
         .stack
-        .encoder_forward_layers(model.embed(images.clone()), None);
+        .layer_outputs(model.embed(images.clone()), model.grid());
     let tokens = model.feature_tokens(images.clone());
     assert_tensors_close(
-        &model.grid_map(model.stack.norm.forward(states[1].clone())),
+        &model.grid_map(
+            model
+                .stack
+                .decoder()
+                .unwrap()
+                .norm
+                .forward(states[1].clone()),
+        ),
         &model.grid_map(tokens.clone()),
         tolerance,
     );

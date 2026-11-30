@@ -8,6 +8,7 @@ use crate::{
         mixers::TokenMixerConfig,
         models::vision_encoder::{
             VisionEncoderMeta,
+            VisionEncoderStackConfig,
             VisionEncoderStructureConfig,
         },
     },
@@ -76,7 +77,10 @@ impl ToStructureConfig for BeitContractConfig {
         let bias = self
             .rel_pos_bias
             .then(|| GridPositionBiasConfig::new(structure.grid()).with_class_token(true));
-        for layer in &mut structure.stack.layers {
+        let VisionEncoderStackConfig::Decoder(stack) = &mut structure.stack else {
+            unreachable!("a ViT's transformer is a decoder stack");
+        };
+        for layer in &mut stack.layers {
             if let TokenMixerConfig::Attention(attn) = &mut layer.attn {
                 attn.key_bias = Some(false);
                 attn.position_bias = bias.clone();
@@ -119,7 +123,7 @@ mod tests {
         assert!(!structure.tokens.pos_embed);
         let model: VisionEncoderModel = config.init(&device);
         assert!(model.tokens.pos_embed.is_none());
-        for layer in &model.stack.layers {
+        for layer in &model.stack.decoder().unwrap().layers {
             let attn = layer.attn.branch.attention();
             assert!(attn.c_q.bias.is_some() && attn.c_v.bias.is_some());
             assert!(attn.c_k.bias.is_none());
@@ -133,7 +137,7 @@ mod tests {
         let model: VisionEncoderModel = plain.init(&device);
         assert!(model.tokens.pos_embed.is_some());
         assert!(
-            model.stack.layers[0]
+            model.stack.decoder().unwrap().layers[0]
                 .attn
                 .branch
                 .attention()
