@@ -777,6 +777,25 @@ crates:
         core: false
         dtypes: [f32]
         varies: BEiT v2 - BEiT's tree, trained another way
+      timm/cait_xxs24_224.fb_dist_in1k:
+        size: small
+        gb: 0.05
+        core: false
+        dtypes: [f32]
+        varies: CaiT - talking-heads attention, the class token joining after the transformer in
+          two class-attention blocks that update it alone, the final norm after them
+      timm/cait_xs24_384.fb_dist_in1k:
+        size: small
+        gb: 0.11
+        core: false
+        dtypes: [f32]
+        varies: CaiT at 384 pixels - six heads' talking-heads mixes over a 24x24 grid
+      timm/cait_s24_224.fb_dist_in1k:
+        size: small
+        gb: 0.19
+        core: false
+        dtypes: [f32]
+        varies: CaiT-S24 - eight heads, 384 wide
       timm/swin_tiny_patch4_window7_224.ms_in1k:
         size: small
         gb: 0.11

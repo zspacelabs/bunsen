@@ -32,6 +32,7 @@ use crate::{
     kits::images::{
         classification::{
             beit::pretrained::default_beit_factory,
+            cait::pretrained::default_cait_factory,
             deit::pretrained::default_deit_factory,
             driver::ImageClassifier,
             regnet::pretrained::default_regnet_factory,
@@ -197,6 +198,7 @@ pub fn image_kit_factories() -> BunsenResult<Vec<Box<dyn ImageKitFactory>>> {
         Box::new(default_vit_factory()?),
         Box::new(default_deit_factory()?),
         Box::new(default_beit_factory()?),
+        Box::new(default_cait_factory()?),
         Box::new(default_swin_v1_factory()?),
         Box::new(default_swin_v2_factory()?),
     ])
@@ -246,6 +248,8 @@ mod tests {
             ("hf:timm/deit3_small_patch16_224.mine", "deit"),
             ("timm/beit_base_patch16_224.in22k_ft_in22k_in1k", "beit"),
             ("hf:timm/beitv2_large_patch16_224.mine", "beit"),
+            ("timm/cait_s24_224.fb_dist_in1k", "cait"),
+            ("hf:timm/cait_m48_448.mine", "cait"),
             ("timm/swin_s3_tiny_224.ms_in1k", "swin-v1"),
             ("hf:timm/swin_tiny_patch4_window7_224.mine", "swin-v1"),
             ("timm/swinv2_tiny_window8_256.ms_in1k", "swin-v2"),
@@ -277,7 +281,7 @@ mod tests {
             names,
             [
                 "resnet", "resnetv2", "res2net", "resnest", "sknet", "regnet", "vit", "deit",
-                "beit", "swin-v1", "swin-v2"
+                "beit", "cait", "swin-v1", "swin-v2"
             ]
         );
         for kit in &kits {

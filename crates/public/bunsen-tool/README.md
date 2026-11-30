@@ -2242,6 +2242,41 @@ presets (the default starred) and aliases; each command's `list` adds licences a
 * timm/beitv2_large_patch16_224.in1k_ft_in22k_in1k: [1.23 GB]
   timm's `beitv2_large_patch16_224`, its `in1k_ft_in22k_in1k` weights.
 
+# contract: cait-classifier
+# A CaiT image classifier: a timm hub repo's checkpoint (safetensors, or an
+# older repo's PyTorch state dict) and `config.json`.
+# publisher: timm - pytorch-image-models (timm), Ross Wightman's.
+
+* timm/cait_xxs24_224.fb_dist_in1k: [48.6 MB]
+  timm's `cait_xxs24_224`, its `fb_dist_in1k` weights.
+
+* timm/cait_xxs24_384.fb_dist_in1k: [48.9 MB]
+  timm's `cait_xxs24_384`, its `fb_dist_in1k` weights.
+
+* timm/cait_xxs36_224.fb_dist_in1k: [70.0 MB]
+  timm's `cait_xxs36_224`, its `fb_dist_in1k` weights.
+
+* timm/cait_xxs36_384.fb_dist_in1k: [70.3 MB]
+  timm's `cait_xxs36_384`, its `fb_dist_in1k` weights.
+
+* timm/cait_xs24_384.fb_dist_in1k: [107.5 MB]
+  timm's `cait_xs24_384`, its `fb_dist_in1k` weights.
+
+* timm/cait_s24_224.fb_dist_in1k: [188.5 MB]
+  timm's `cait_s24_224`, its `fb_dist_in1k` weights.
+
+* timm/cait_s24_384.fb_dist_in1k: [189.0 MB]
+  timm's `cait_s24_384`, its `fb_dist_in1k` weights.
+
+* timm/cait_s36_384.fb_dist_in1k: [274.3 MB]
+  timm's `cait_s36_384`, its `fb_dist_in1k` weights.
+
+* timm/cait_m36_384.fb_dist_in1k: [1.09 GB]
+  timm's `cait_m36_384`, its `fb_dist_in1k` weights.
+
+* timm/cait_m48_448.fb_dist_in1k: [1.43 GB]
+  timm's `cait_m48_448`, its `fb_dist_in1k` weights.
+
 # contract: swin-v1-classifier
 # A Swin V1 image classifier: a timm hub repo's checkpoint (safetensors)
 # and `config.json`.
