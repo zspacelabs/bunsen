@@ -14,7 +14,12 @@ use crate::fixtures::{
 
 /// The reference margin (top-1 minus top-2) under which two float32
 /// implementations may pick either id.
-pub const NEAR_TIE: f32 = 0.02;
+///
+/// On CUDA, whose TF32 matmuls round differently: `3e-1`, about four times the
+/// largest top-8 logit error in validation's cuda f32 pass (6.2e-2): two such errors
+/// close a margin twice as wide, and this is twice that.
+pub const NEAR_TIE: NamedBound =
+    NamedBound::new("near tie", 0.02).on_backend(TestBackend::Cuda, 3e-1);
 
 /// The most a top-8 or sampled logit may stray from the reference's.
 ///
@@ -56,7 +61,8 @@ mod zonos3_mini {
                 &device,
             );
             let stride = reference.request(name).stats_stride;
-            let report = compare_logits(&run, &reference, name, stride, NEAR_TIE);
+            let report =
+                compare_logits(&run, &reference, name, stride, NEAR_TIE.on(&device) as f32);
             eprintln!(
                 "{name}: argmax {}/{} differ ({} decided, worst margin {:.4}), top8 max {:.2e}, \
                  sample max {:.2e}, sums rel {:.1e} {:.1e}",

@@ -15,7 +15,12 @@ use crate::fixtures::{
 
 /// The reference margin (top-1 minus top-2) under which two float32
 /// implementations may pick either id.
-pub const NEAR_TIE: f32 = 0.02;
+///
+/// On CUDA, whose TF32 matmuls round differently: `2e-1`, about four times the
+/// largest top-8 logit error in validation's cuda f32 pass (3.7e-2): two such errors
+/// close a margin twice as wide, and this is twice that.
+pub const NEAR_TIE: NamedBound =
+    NamedBound::new("near tie", 0.02).on_backend(TestBackend::Cuda, 2e-1);
 
 /// The most a top-8 logit may stray from the reference's. Measured: at most
 /// 1.1e-4 on wgpu, the predictor's.
@@ -89,7 +94,8 @@ mod qwen3_tts_12hz_0_6b_customvoice {
                 "trailing norms",
             );
 
-            let [talker, predictor] = compare_logits(&run, &reference, name, NEAR_TIE);
+            let [talker, predictor] =
+                compare_logits(&run, &reference, name, NEAR_TIE.on(&device) as f32);
             for (part, report) in [("talker", &talker), ("predictor", &predictor)] {
                 eprintln!(
                     "{name} {part}: argmax {}/{} differ ({} decided, worst margin {:.4}), \
