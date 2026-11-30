@@ -211,7 +211,7 @@ fn test_refusals() {
     for (from, to, field) in [
         (
             r#""model_type": "qwen3_5","#,
-            r#""model_type": "qwen3_5_moe","#,
+            r#""model_type": "qwen3_next","#,
             "model_type",
         ),
         (
@@ -252,4 +252,24 @@ fn test_refusals() {
             .message_contains(field)
             .assert_err(&qwen3_5_config_from_str(&json));
     }
+}
+
+/// A Qwen3.5-MoE `config.json` reads its experts and its gated shared
+/// expert's width; it has no dense feed-forward width.
+#[test]
+fn test_reads_a_moe() {
+    let toy = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/testdata/qwen3_5/toy_moe.config.json"
+    ));
+    let config = qwen3_5_config_from_str(toy).unwrap();
+    let moe = config.moe.as_ref().unwrap();
+    assert_eq!(
+        (moe.n_experts, moe.top_k, moe.d_expert, moe.d_shared),
+        (8, 2, 16, 24)
+    );
+    assert_eq!(config.d_ff, 0);
+    let ffn = moe.feed_forward(config.d_model);
+    let shared = ffn.shared.unwrap();
+    assert!(shared.gated && ffn.router.norm_top_k);
 }

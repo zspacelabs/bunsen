@@ -71,8 +71,12 @@ fn close<const D: usize>(
     let (rel, abs) = TOLERANCE;
     assert_io_close_within(what, actual, expected, Tolerance::rel_abs(rel, abs));
 }
-/// The toys: their names under `testdata/qwen3_5/`.
-const TOYS: [&str; 2] = ["toy", "toy_untied"];
+/// The toys: their names under `testdata/qwen3_5/`; the dense ones, and the
+/// Qwen3.5-MoE toys (`tools/gen_qwen3_5_moe_toy_fixtures.py`: the dense
+/// toys' geometry, every feed-forward eight experts, two per token, beside a
+/// gated shared expert, the experts packed as the published checkpoint
+/// stores them).
+const TOYS: [&str; 4] = ["toy", "toy_untied", "toy_moe", "toy_moe_untied"];
 
 /// The toy `name` under `testdata/qwen3_5/`, on `device`, its weights loaded.
 fn load_toy(
@@ -206,9 +210,15 @@ fn check_cached_decode(
 
 /// How far `transformers`' own forward of each toy in bf16 lands from its
 /// float64 logits (the largest absolute difference; `toy`'s logits reach
-/// 3.7, `toy_untied`'s 4.0): the toys' random recurrences amplify bf16's
-/// rounding, so a fixed share of the logits is no bound.
-const TRANSFORMERS_BF16_GAP: [(&str, f32); 2] = [("toy", 1.40), ("toy_untied", 0.44)];
+/// 3.7, `toy_untied`'s 4.0, the MoE toys' 4.0 and 3.8): the toys' random
+/// recurrences amplify bf16's rounding, so a fixed share of the logits is no
+/// bound.
+const TRANSFORMERS_BF16_GAP: [(&str, f32); 4] = [
+    ("toy", 1.40),
+    ("toy_untied", 0.44),
+    ("toy_moe", 1.56),
+    ("toy_moe_untied", 1.59),
+];
 
 /// bf16 parameters on an f32 CPU device, as a `LoadPolicy::as_stored` load
 /// places them: the model runs end to end with no mixed op, which burn-flex
