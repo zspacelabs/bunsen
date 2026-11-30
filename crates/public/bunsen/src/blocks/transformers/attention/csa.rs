@@ -24,6 +24,9 @@
 //!   [`output_norm`](CausalSelfAttentionConfig::output_norm).
 //! - ZONOS3's `temp` is a
 //!   [`query_gain`](CausalSelfAttentionConfig::query_gain).
+//! - `BEiT`'s attention adds a per-head relative position bias over its patch
+//!   grid and class token (a
+//!   [`position_bias`](CausalSelfAttentionConfig::position_bias)).
 //! - Qwen3.5's `attn_output_gate` is [`AttentionOutputGate::Elementwise`];
 //!   ZONOS3's `gater` (`qwen_gating_style: headwise`) is
 //!   [`AttentionOutputGate::Headwise`].
@@ -60,7 +63,13 @@ use crate::{
             BunsenNormalization,
             BunsenNormalizationConfig,
         },
-        transformers::embedding::RotaryEmbedding,
+        transformers::{
+            attention::position_bias::{
+                GridPositionBias,
+                GridPositionBiasConfig,
+            },
+            embedding::RotaryEmbedding,
+        },
     },
     burner::{
         module::ModuleInit,
@@ -251,6 +260,12 @@ pub struct CausalSelfAttentionConfig {
     /// builds none.
     #[config(default = false)]
     pub query_gain: bool,
+
+    /// A per-head relative position bias over a fixed grid of tokens, added to
+    /// the scores ([`GridPositionBias`]); the attention then runs over exactly
+    /// the grid's tokens, without a KV cache. `None` adds none.
+    #[config(default = "None")]
+    pub position_bias: Option<GridPositionBiasConfig>,
 }
 
 /// Config of a [`CausalSelfAttention`]'s value residual:
@@ -513,6 +528,11 @@ impl CausalSelfAttentionConfig {
             query_gain: self
                 .query_gain
                 .then(|| Param::from_tensor(Tensor::ones([self.n_heads], device))),
+            position_bias: self
+                .position_bias
+                .as_ref()
+                .map(|p| p.try_init(self.n_heads, device))
+                .transpose()?,
         })
     }
 
@@ -616,6 +636,10 @@ pub struct CausalSelfAttention {
     /// The per-head query gain `[H]`, applied as `|g|` after the QK-norm
     /// ([`CausalSelfAttentionConfig::query_gain`]); `None` without one.
     pub query_gain: Option<Param<Tensor<1>>>,
+
+    /// The per-head relative position bias over a grid of tokens
+    /// ([`CausalSelfAttentionConfig::position_bias`]); `None` without one.
+    pub position_bias: Option<GridPositionBias>,
 }
 
 impl CausalSelfAttentionMeta for CausalSelfAttention {
@@ -791,6 +815,27 @@ impl CausalSelfAttention {
         visible
     }
 
+    /// The position bias of `t_q` queries over `t_kv` keys, `[heads, t_q,
+    /// t_kv]`, in `dtype`; `None` without one.
+    ///
+    /// # Panics
+    ///
+    /// When the queries or the keys are not the bias's grid's tokens.
+    fn grid_bias(
+        &self,
+        t_q: usize,
+        t_kv: usize,
+        dtype: FloatDType,
+    ) -> Option<Tensor<3>> {
+        let bias = self.position_bias.as_ref()?;
+        let n = bias.n_tokens();
+        assert!(
+            t_q == n && t_kv == n,
+            "a position bias over {n} tokens attends {t_q} queries over {t_kv} keys"
+        );
+        Some(bias.pair_bias(dtype))
+    }
+
     /// The attention weights an uncached [`forward`](Self::forward) of
     /// `input` applies: per query head, `softmax(q k^T / sqrt(head_dim))`
     /// over the keys at and before each query, within the sliding window when
@@ -819,10 +864,11 @@ impl CausalSelfAttention {
         let _ = b;
         let (q, k, _) = self.queries_keys(input, r_emb);
         let visible = self.uncached_visible(t, &q.device());
+        let bias = self.grid_bias(t, t, FloatDType::from(q.dtype()));
         let weights = sdpa_attn_weight(
             q,
             k,
-            None,
+            bias,
             visible.clone(),
             None,
             self.sdpa_config()
@@ -955,8 +1001,9 @@ impl CausalSelfAttention {
         };
 
         let cfg = self.sdpa_config().with_is_causal(is_causal);
+        let bias = self.grid_bias(t_q, t_kv, FloatDType::from(q.dtype()));
 
-        let y = scaled_dot_product_attention(q, k, v, None, attn_mask, key_valid, cfg)
+        let y = scaled_dot_product_attention(q, k, v, bias, attn_mask, key_valid, cfg)
             .swap_dims(1, 2)
             .reshape([
                 b as i32,
