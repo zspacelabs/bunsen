@@ -2193,6 +2193,50 @@ run them.
 * timm/deit3_huge_patch14_224.fb_in22k_ft_in1k: [2.53 GB]
   timm's `deit3_huge_patch14_224`, its `fb_in22k_ft_in1k` weights.
 
+# contract: beit-classifier
+# A BEiT image classifier: a timm hub repo's checkpoint (safetensors, or an
+# older repo's PyTorch state dict) and `config.json`.
+# publisher: timm - pytorch-image-models (timm), Ross Wightman's.
+
+* timm/beit_base_patch16_224.in22k_ft_in22k: [414.0 MB]
+  timm's `beit_base_patch16_224`, its `in22k_ft_in22k` weights.
+
+* timm/beit_base_patch16_224.in22k_ft_in22k_in1k: [350.6 MB]
+  timm's `beit_base_patch16_224`, its `in22k_ft_in22k_in1k` weights.
+
+* timm/beit_base_patch16_384.in22k_ft_in22k_in1k: [379.7 MB]
+  timm's `beit_base_patch16_384`, its `in22k_ft_in22k_in1k` weights.
+
+* timm/beit_large_patch16_224.in22k_ft_in22k: [1.31 GB]
+  timm's `beit_large_patch16_224`, its `in22k_ft_in22k` weights.
+
+* timm/beit_large_patch16_224.in22k_ft_in22k_in1k: [1.23 GB]
+  timm's `beit_large_patch16_224`, its `in22k_ft_in22k_in1k` weights.
+
+* timm/beit_large_patch16_384.in22k_ft_in22k_in1k: [1.28 GB]
+  timm's `beit_large_patch16_384`, its `in22k_ft_in22k_in1k` weights.
+
+* timm/beit_large_patch16_512.in22k_ft_in22k_in1k: [1.43 GB]
+  timm's `beit_large_patch16_512`, its `in22k_ft_in22k_in1k` weights.
+
+* timm/beitv2_base_patch16_224.in1k_ft_in1k: [350.6 MB]
+  timm's `beitv2_base_patch16_224`, its `in1k_ft_in1k` weights.
+
+* timm/beitv2_base_patch16_224.in1k_ft_in22k: [414.0 MB]
+  timm's `beitv2_base_patch16_224`, its `in1k_ft_in22k` weights.
+
+* timm/beitv2_base_patch16_224.in1k_ft_in22k_in1k: [350.6 MB]
+  timm's `beitv2_base_patch16_224`, its `in1k_ft_in22k_in1k` weights.
+
+* timm/beitv2_large_patch16_224.in1k_ft_in1k: [1.23 GB]
+  timm's `beitv2_large_patch16_224`, its `in1k_ft_in1k` weights.
+
+* timm/beitv2_large_patch16_224.in1k_ft_in22k: [1.31 GB]
+  timm's `beitv2_large_patch16_224`, its `in1k_ft_in22k` weights.
+
+* timm/beitv2_large_patch16_224.in1k_ft_in22k_in1k: [1.23 GB]
+  timm's `beitv2_large_patch16_224`, its `in1k_ft_in22k_in1k` weights.
+
 # contract: swin-v1-classifier
 # A Swin V1 image classifier: a timm hub repo's checkpoint (safetensors)
 # and `config.json`.

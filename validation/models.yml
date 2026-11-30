@@ -757,6 +757,26 @@ crates:
         core: false
         dtypes: [f32]
         varies: DeiT III - the position embedding over the patches alone, layer scale
+      timm/beit_base_patch16_224.in22k_ft_in22k_in1k:
+        size: small
+        gb: 0.35
+        core: false
+        dtypes: [f32]
+        varies: BEiT - query and value biases without a key bias, each layer's own relative
+          position bias over the patch grid and the class token, no position embedding, the patch
+          tokens' mean and its norm
+      timm/beit_base_patch16_384.in22k_ft_in22k_in1k:
+        size: small
+        gb: 0.38
+        core: false
+        dtypes: [f32]
+        varies: BEiT at 384 pixels - a 24x24 grid's relative position tables
+      timm/beitv2_base_patch16_224.in1k_ft_in22k_in1k:
+        size: small
+        gb: 0.35
+        core: false
+        dtypes: [f32]
+        varies: BEiT v2 - BEiT's tree, trained another way
       timm/swin_tiny_patch4_window7_224.ms_in1k:
         size: small
         gb: 0.11

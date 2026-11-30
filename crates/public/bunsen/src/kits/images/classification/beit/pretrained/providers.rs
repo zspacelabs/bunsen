@@ -41,6 +41,27 @@ pub fn default_beit_factory()
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::kits::images::classification::beit::BeitContractConfig;
+
+    /// Every row is a timm hub repo of a prefab's architecture, pinned: its
+    /// checkpoint and its `config.json`; the ImageNet-1k heads bind its
+    /// labels, and the ImageNet-22k heads (21841 classes, a label set the
+    /// catalog doesn't hold) none.
+    #[test]
+    fn test_every_row_is_a_pinned_timm_repo() {
+        use crate::kits::images::support::pretrained::testing::{
+            LabelRule,
+            assert_timm_rows,
+        };
+        // The counts are the kit's builds in the built-in catalog,
+        // `bunsen-catalog/catalog/beit.yml`, its timm rows written by
+        // `cargo catalog timm-rows --kit beit`.
+        assert_timm_rows::<BeitContractConfig>(
+            &super::super::default_beit_factory().unwrap(),
+            13,
+            LabelRule::Counts(&[("imagenet/synsets-1k", 9), ("", 4)]),
+        );
+    }
 
     /// The default factory is the catalog provider, then `hf:`, serving the
     /// kit.

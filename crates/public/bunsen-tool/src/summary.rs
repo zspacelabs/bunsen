@@ -228,6 +228,10 @@ pub fn kinds() -> BunsenResult<Vec<Kind>> {
                     bunsen::kits::images::classification::deit::pretrained::default_deit_factory()?,
                 ),
                 Family::of(
+                    "beit",
+                    bunsen::kits::images::classification::beit::pretrained::default_beit_factory()?,
+                ),
+                Family::of(
                     "swin-v1",
                     bunsen::kits::images::classification::swin::v1::pretrained::default_swin_v1_factory()?,
                 ),
