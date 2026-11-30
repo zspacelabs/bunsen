@@ -42,6 +42,10 @@ pub struct KitCatalogContract {
 pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
     use crate::kits::{
         images::classification::{
+            beit::pretrained::{
+                BEIT_CONTRACT,
+                BEIT_KIT,
+            },
             deit::pretrained::{
                 DEIT_CONTRACT,
                 DEIT_KIT,
@@ -135,6 +139,7 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
         contract(SKNET_KIT, SKNET_CONTRACT),
         contract(VIT_KIT, VIT_CONTRACT),
         contract(DEIT_KIT, DEIT_CONTRACT),
+        contract(BEIT_KIT, BEIT_CONTRACT),
         contract(SWIN_V1_KIT, SWIN_V1_CONTRACT),
         contract(SWIN_V2_KIT, SWIN_V2_CONTRACT),
         contract(GEMMA_KIT, GEMMA_CONTRACT),

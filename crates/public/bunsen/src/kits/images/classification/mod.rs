@@ -29,6 +29,10 @@
 //!   ones with a distillation token and a second classifier. 16 prefabs, loaded
 //!   from timm's hub repos through
 //!   [`default_deit_factory`](deit::pretrained::default_deit_factory).
+//! - [`beit`]: `BEiT` and `BEiT` v2, `ViT`s whose attention adds a relative
+//!   position bias per layer, built the same way. 7 prefabs, loaded from timm's
+//!   hub repos through
+//!   [`default_beit_factory`](beit::pretrained::default_beit_factory).
 //! - [`regnet`]: `RegNetX`, `RegNetY`, `RegNetV` and `RegNetZ`, built as the
 //!   generic conv net, their widths generated from timm's configs; prefabs and
 //!   timm's hub repos, loaded by name through
@@ -55,6 +59,7 @@
 //! factory, type-erased, as one table a tool loads any image kit's model
 //! through.
 
+pub mod beit;
 pub mod deit;
 pub mod driver;
 pub mod pretrained;
