@@ -93,6 +93,8 @@ bunsen's row name:
 | `reference` | whether its tests need the crate's ONNX reference, the crate's `reference` feature |
 | `dtypes` | what it is checked in: `f32`, `bf16` (on `cuda` alone); a run chooses a model only in one of them, so an `f32` run skips a `bf16`-only model |
 | `varies` | the variation it stands for (`core`), or repeats |
+| `backend` | optional: the backend it is checked on whatever the run's; `flex`, the CPU, for a model too large for a card (checked in `f32` alone) |
+| `checks` | optional: the kinds of check its tests have; default `[model, driver]`. `cargo validate check` holds a model to a test of each kind it names beyond those |
 
 A crate's entry names its `package`, the `features` always on when it runs,
 and its `reference` feature.
@@ -100,8 +102,9 @@ and its `reference` feature.
 ### Profiles: `profiles/*.yml`
 
 A profile chooses models from the validation schedule by **selectors**, each matching a
-model when every key it has does: `crate`, `model`, `size` (one or a list) and
-`core`. What it chooses is everything its `include` selectors match, less
+model when every key it has does: `crate`, `model`, `size` (one or a list),
+`core`, and `backend` (the model's pin; a model with none matches no `backend`
+selector). What it chooses is everything its `include` selectors match, less
 everything its `deny` selectors match, added to what each profile it
 `extends` chooses (a deny removes from those too).
 
@@ -112,7 +115,7 @@ include:
 deny:
   - {crate: voxtral}
 dtypes: [f32, bf16]                    # default [f32]; bf16 runs on cuda alone
-checks: [model, driver]                # the default; `driver` alone builds no ONNX reference
+checks: [model, driver]                # the default; of model, driver, load, smoke; only `model` builds an ONNX reference
 backend: cuda                          # the default for --backend
 ```
 
@@ -120,6 +123,8 @@ The shipped profiles are cumulative: `small-core`, `small-all`,
 `medium-core`, `medium-all`, `large-core` and `large-all`, each `-core` the
 representatives up to that size and each `-all` every model up to it.
 `ci` is the stream drivers on the smallest models, on the CPU: what CI runs.
+`cpu-large` is the models pinned to the CPU (`backend: flex`), their `load` and
+`smoke` checks: the models too large for a card.
 
 `incremental` is medium-core less the five representatives whose cost is a
 variation only they carry: Gemma 3 4B's and Gemma 2's (f32 on the CPU, as their
@@ -136,10 +141,19 @@ for. When to run which:
 `profiles/example-machine.yml` is one machine's. A profile is named by
 `--profile` (a name here, or a path), else `BUNSEN_VALIDATE_PROFILE`.
 
-A **driver** check is a test with a `driver` segment in its path
-(`speech::driver::phonon_2`): a stream driver held to the same model's
-one-shot decode. Every other test of a model is a **model** check: the model
-against its reference. `checks` chooses between them.
+A test's kind of check is a segment of its path. A **driver** check has a
+`driver` segment (`speech::driver::phonon_2`): a stream driver held to the same
+model's one-shot decode. A **load** check has a `load` segment: the whole
+checkpoint mapped onto the module in RAM, every tensor claimed, no forward. A
+**smoke** check has a `smoke` segment: a bounded forward or decode of a few
+tokens held to a reference of the same few tokens, the full check of a model
+too large to check whole. Every other test of a model is a **model** check: the
+model against its reference. `checks` chooses among them.
+
+A run builds a crate once per backend its chosen models are checked on: a model
+pinned to `flex` builds without a backend feature whatever the run's backend,
+beside the crate's other models on the run's. The first build runs the crate's
+tests of no model; `--nextest` runs one invocation per backend.
 
 ### Tests carry their model
 

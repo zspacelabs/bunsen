@@ -18,19 +18,29 @@
 //! include: [{size: medium, core: true}, {crate: qwen3, model: qwen3-1.7b}]
 //! deny:    [{crate: voxtral}]   # removed from everything included, extended ones too
 //! dtypes:  [f32, bf16]          # `bf16` checks run on cuda alone; default [f32]
-//! checks:  [driver]             # `driver`, `model`, or both (the default)
+//! checks:  [driver]             # of `model`, `driver`, `load`, `smoke`; default [model, driver]
 //! backend: cuda                 # the default for --backend
 //! ```
 //!
 //! A selector matches a model when every key it has does: `crate`, `model`,
-//! `size` (one or a list) and `core`. The profile is `--profile`, else
-//! `BUNSEN_VALIDATE_PROFILE`, else `small-core`.
+//! `size` (one or a list), `core`, and `backend` (the model's pin). The
+//! profile is `--profile`, else `BUNSEN_VALIDATE_PROFILE`, else `small-core`.
 //!
-//! A *driver* check is a test with a `driver` segment in its path (a stream
-//! driver held to the same model's one-shot decode); every other test of a
-//! model is a *model* check. `checks: [driver]` runs the chosen models'
-//! driver checks alone, and builds no ONNX reference, which no driver check
-//! needs.
+//! A test's kind of check is a segment of its path: a *driver* check has a
+//! `driver` segment (a stream driver held to the same model's one-shot
+//! decode); a *load* check a `load` one (the whole checkpoint mapped onto the
+//! module in RAM, no forward); a *smoke* check a `smoke` one (a bounded
+//! forward or decode of a few tokens, the full check of a model too large to
+//! check whole). Every other test of a model is a *model* check. `checks:
+//! [driver]` runs the chosen models' driver checks alone, and builds no ONNX
+//! reference, which only a model check needs.
+//!
+//! A model may pin the backend it is checked on (`backend: flex` in
+//! `models.yml`: the CPU, in f32, for a model too large for a card) and list
+//! the kinds its tests have (`checks: [load, smoke]`). A run builds a crate
+//! once per backend its chosen models are checked on: a model pinned to
+//! `flex` builds without a backend feature whatever the run's, in the same
+//! run as the crate's other models on the run's backend.
 //!
 //! `run` builds each crate with a chosen model (`cargo test --no-run`,
 //! under the `validate` cargo profile: release's optimization, with debug
@@ -82,7 +92,6 @@ use validate::{
 use crate::run::{
     BF16_TARGET,
     Choice,
-    DRIVER,
 };
 
 mod run;
@@ -231,13 +240,7 @@ fn check_crates(
 }
 
 fn check_names(checks: &[Check]) -> Vec<&'static str> {
-    let mut names: Vec<&str> = checks
-        .iter()
-        .map(|c| match c {
-            Check::Driver => "driver",
-            Check::Model => "model",
-        })
-        .collect();
+    let mut names: Vec<&str> = checks.iter().map(|c| c.name()).collect();
     names.sort();
     names.dedup();
     names
@@ -268,7 +271,7 @@ fn list(
                 total += m.gb;
             }
             println!(
-                "  {} {model:42} {:6} {} {:9} {:5.1} GB  {}",
+                "  {} {model:42} {:6} {} {:9} {:5.1} GB  {:5} {:13} {}",
                 if *keep { "+" } else { "-" },
                 m.size.name(),
                 if m.core { "core" } else { "    " },
@@ -278,6 +281,8 @@ fn list(
                     .collect::<Vec<_>>()
                     .join(","),
                 m.gb,
+                m.backend.map_or("", Backend::name),
+                check_names(&m.checks()).join(","),
                 m.varies
             );
         }
@@ -285,11 +290,16 @@ fn list(
     println!("\nchosen: {total:.1} GB on a cold cache");
 }
 
-/// One crate of a run.
+/// One build of a crate in a run: its models checked on one backend.
 struct PlanCrate {
     package: String,
+    backend: Backend,
     features: Vec<String>,
+    /// Every model of the crate; chosen when chosen and checked on this
+    /// build's backend.
     models: IndexMap<String, bool>,
+    /// Whether this build runs the crate's tests of no model: its first.
+    fixtures: bool,
 }
 
 /// A run: the crates with a chosen model, each with its features.
@@ -309,13 +319,24 @@ impl Plan {
         dtypes: &[Dtype],
     ) -> Plan {
         let checks = profile.checks();
-        let crates = profile::choose(schedule, profile, crates, dtypes)
-            .into_iter()
+        let mut builds = Vec::new();
+        for (krate, models) in profile::choose(schedule, profile, crates, dtypes) {
+            let spec = &schedule.crates[&krate];
+            // The backends its chosen models are checked on, the run's first.
+            let mut backends: Vec<Backend> = models
+                .iter()
+                .filter(|(_, keep)| **keep)
+                .map(|(m, _)| spec.models[m].backend_in(backend))
+                .collect();
+            backends.sort_by_key(|b| *b != backend);
+            backends.dedup();
             // A crate with no chosen model is left out, its fixture checks too
             // (`cargo make check-validation` runs those).
-            .filter(|(_, models)| models.values().any(|keep| *keep))
-            .map(|(krate, models)| {
-                let spec = &schedule.crates[&krate];
+            for (i, &on) in backends.iter().enumerate() {
+                let models: IndexMap<String, bool> = models
+                    .iter()
+                    .map(|(m, keep)| (m.clone(), *keep && spec.models[m].backend_in(backend) == on))
+                    .collect();
                 let mut features = spec.features.clone();
                 // Only a model check needs a reference.
                 let needs_reference = checks.contains(&Check::Model)
@@ -326,16 +347,18 @@ impl Plan {
                     features.push(reference.clone());
                 }
                 // `flex` is the CPU, which every build has: no backend feature.
-                features.extend(backend.feature().map(str::to_string));
-                PlanCrate {
+                features.extend(on.feature().map(str::to_string));
+                builds.push(PlanCrate {
                     package: spec.package.clone(),
+                    backend: on,
                     features,
                     models,
-                }
-            })
-            .collect();
+                    fixtures: i == 0,
+                });
+            }
+        }
         Plan {
-            crates,
+            crates: builds,
             checks,
             f32: dtypes.contains(&Dtype::F32),
             bf16: dtypes.contains(&Dtype::Bf16),
@@ -355,7 +378,8 @@ impl Plan {
                 models: &c.models,
                 checks: &self.checks,
                 f32: self.f32,
-                bf16: self.bf16,
+                bf16: self.bf16 && c.backend == Backend::Cuda,
+                fixtures: c.fixtures,
             };
             for target in run::build_and_list(validation, &c.package, &c.features)? {
                 let tests: Vec<&str> = target
@@ -402,15 +426,20 @@ impl Plan {
         })
     }
 
-    /// The same choice as a nextest filterset.
-    fn nextest_filter(&self) -> String {
+    /// The same choice as a nextest filterset, over the builds on `backend`.
+    fn nextest_filter(
+        &self,
+        backend: Backend,
+    ) -> String {
         let segments = |models: Vec<&String>| {
             let names: Vec<String> = models.iter().map(|m| segment(m)).collect();
             format!("(^|::)({})(::|$)", names.join("|"))
         };
-        let driver = format!("(^|::){DRIVER}(::|$)");
+        let kinds: Vec<&str> = Check::SEGMENTED.iter().map(|k| k.name()).collect();
+        let segmented = format!("(^|::)({})(::|$)", kinds.join("|"));
         self.crates
             .iter()
+            .filter(|c| c.backend == backend)
             .map(|c| {
                 let mut expr = format!("package({})", c.package);
                 let dropped: Vec<&String> = c
@@ -422,14 +451,22 @@ impl Plan {
                 if !dropped.is_empty() {
                     expr += &format!(" - test(/{}/)", segments(dropped));
                 }
-                if !self.checks.contains(&Check::Model) {
+                if !c.fixtures {
                     expr += &format!(
-                        " - (test(/{}/) - test(/{driver}/))",
+                        " - (all() - test(/{}/))",
                         segments(c.models.keys().collect())
                     );
                 }
-                if !self.checks.contains(&Check::Driver) {
-                    expr += &format!(" - test(/{driver}/)");
+                if !self.checks.contains(&Check::Model) {
+                    expr += &format!(
+                        " - (test(/{}/) - test(/{segmented}/))",
+                        segments(c.models.keys().collect())
+                    );
+                }
+                for kind in Check::SEGMENTED {
+                    if !self.checks.contains(&kind) {
+                        expr += &format!(" - test(/(^|::){}(::|$)/)", kind.name());
+                    }
                 }
                 if !self.f32 {
                     expr += &format!(
@@ -437,7 +474,7 @@ impl Plan {
                         segments(c.models.keys().collect())
                     );
                 }
-                if !self.bf16 {
+                if !self.bf16 || c.backend != Backend::Cuda {
                     expr += &format!(" - binary({BF16_TARGET})");
                 }
                 format!("({expr})")
@@ -446,46 +483,67 @@ impl Plan {
             .join(" | ")
     }
 
+    /// The backends of the run's builds, each once, in order.
+    fn backends(&self) -> Vec<Backend> {
+        let mut backends: Vec<Backend> = Vec::new();
+        for c in &self.crates {
+            if !backends.contains(&c.backend) {
+                backends.push(c.backend);
+            }
+        }
+        backends
+    }
+
+    /// Runs the plan through `cargo nextest`, one invocation per backend.
     fn nextest(
         &self,
         validation: &std::path::Path,
         dry_run: bool,
         test_args: &[String],
     ) -> Result<ExitCode, String> {
-        let features: Vec<String> = self
-            .crates
-            .iter()
-            .flat_map(|c| c.features.iter().map(move |f| format!("{}/{f}", c.package)))
-            .collect();
-        let mut command = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
-        command.current_dir(validation).args([
-            "nextest",
-            "run",
-            "--cargo-profile",
-            run::PROFILE,
-            "--profile",
-            "validate",
-            "--no-tests",
-            "warn",
-        ]);
-        for c in &self.crates {
-            command.args(["-p", &c.package]);
+        let mut failed = false;
+        for backend in self.backends() {
+            let builds: Vec<&PlanCrate> = self
+                .crates
+                .iter()
+                .filter(|c| c.backend == backend)
+                .collect();
+            let features: Vec<String> = builds
+                .iter()
+                .flat_map(|c| c.features.iter().map(move |f| format!("{}/{f}", c.package)))
+                .collect();
+            let mut command =
+                Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
+            command.current_dir(validation).args([
+                "nextest",
+                "run",
+                "--cargo-profile",
+                run::PROFILE,
+                "--profile",
+                "validate",
+                "--no-tests",
+                "warn",
+            ]);
+            for c in &builds {
+                command.args(["-p", &c.package]);
+            }
+            command
+                .args(["--features", &features.join(",")])
+                .args(["-E", &self.nextest_filter(backend)])
+                .args(test_args);
+            eprintln!("+ {}", run::show(&command));
+            if dry_run {
+                continue;
+            }
+            let status = command
+                .status()
+                .map_err(|e| format!("cargo nextest: {e}"))?;
+            failed |= !status.success();
         }
-        command
-            .args(["--features", &features.join(",")])
-            .args(["-E", &self.nextest_filter()])
-            .args(test_args);
-        eprintln!("+ {}", run::show(&command));
-        if dry_run {
-            return Ok(ExitCode::SUCCESS);
-        }
-        let status = command
-            .status()
-            .map_err(|e| format!("cargo nextest: {e}"))?;
-        Ok(if status.success() {
-            ExitCode::SUCCESS
-        } else {
+        Ok(if failed {
             ExitCode::FAILURE
+        } else {
+            ExitCode::SUCCESS
         })
     }
 }
@@ -517,7 +575,25 @@ fn check(
             .collect();
         let segments: Vec<String> = spec.models.keys().map(|m| segment(m)).collect();
         for ((model, m), seg) in spec.models.iter().zip(&segments) {
-            if tests.iter().any(|t| t.split("::").any(|s| s == seg)) {
+            let kinds: Vec<Check> = tests
+                .iter()
+                .map(|t| t.split("::").collect::<Vec<_>>())
+                .filter(|parts| parts.contains(&seg.as_str()))
+                .map(|parts| Check::of(&parts))
+                .collect();
+            if !kinds.is_empty() {
+                // `model` and `driver` are the defaults: a model need not have
+                // both. A kind it names beyond them must have a test.
+                for kind in m.checks() {
+                    if !matches!(kind, Check::Model | Check::Driver) && !kinds.contains(&kind) {
+                        println!(
+                            "{krate}: {model} lists `{}` checks, and has no test with a `{}` segment",
+                            kind.name(),
+                            kind.name()
+                        );
+                        failed = true;
+                    }
+                }
                 continue;
             }
             if !cuda && !m.dtypes.contains(&Dtype::F32) {
@@ -568,7 +644,7 @@ mod tests {
         for c in &plan.crates {
             assert_eq!(c.features, ["checkpoints", "gpu-tests"], "{}", c.package);
         }
-        let filter = plan.nextest_filter();
+        let filter = plan.nextest_filter(Backend::Flex);
         assert!(filter.contains("package(whisper-model-validation) - test(/(^|::)(base)(::|$)/)"));
         assert!(filter.contains("- binary(cuda_bf16)"));
     }
@@ -588,13 +664,99 @@ mod tests {
             &[Dtype::Bf16],
         );
         assert!(!plan.f32 && plan.bf16);
-        let filter = plan.nextest_filter();
+        let filter = plan.nextest_filter(Backend::Cuda);
         let all = "qwen3_0_6b|qwen3_1_7b|qwen3_4b|qwen3_4b_instruct_2507|qwen3_8b";
         assert!(
             filter.ends_with(&format!(
                 " - (test(/(^|::)({all})(::|$)/) - binary(cuda_bf16)))"
             )),
             "{filter}"
+        );
+    }
+
+    /// A schedule of one crate: `big` pinned to the CPU with `load` and
+    /// `smoke` checks, `small` on the run's backend.
+    const PINNED: &str = "crates:
+  toy:
+    package: toy-model-validation
+    features: [checkpoints]
+    models:
+      small: {size: small, gb: 1, core: true, dtypes: [f32], varies: base}
+      big:
+        size: large
+        gb: 60
+        core: true
+        dtypes: [f32]
+        varies: size
+        backend: flex
+        checks: [load, smoke]
+";
+
+    /// A model pinned to `flex` builds its crate a second time, without the
+    /// run's backend feature, on its own: the first build keeps the fixture
+    /// checks, the second runs the pinned model alone, and neither runs a
+    /// bf16 binary; a nextest run is one invocation per backend.
+    #[test]
+    fn test_pinned_backend_plan() {
+        let schedule = ValidationSchedule::parse(PINNED).unwrap();
+        let profile = Profile {
+            include: vec![serde_saphyr::from_str("{crate: toy}").unwrap()],
+            checks: Some(vec![Check::Model, Check::Load, Check::Smoke]),
+            ..Profile::default()
+        };
+        let plan = Plan::new(&schedule, &profile, &[], Backend::Wgpu, &[Dtype::F32]);
+        let builds: Vec<(Backend, &[String], Vec<&str>, bool)> = plan
+            .crates
+            .iter()
+            .map(|c| {
+                let chosen = c
+                    .models
+                    .iter()
+                    .filter(|(_, k)| **k)
+                    .map(|(m, _)| m.as_str());
+                (
+                    c.backend,
+                    c.features.as_slice(),
+                    chosen.collect(),
+                    c.fixtures,
+                )
+            })
+            .collect();
+        assert_eq!(
+            builds,
+            [
+                (
+                    Backend::Wgpu,
+                    &["checkpoints".to_string(), "wgpu".to_string()][..],
+                    vec!["small"],
+                    true
+                ),
+                (
+                    Backend::Flex,
+                    &["checkpoints".to_string()][..],
+                    vec!["big"],
+                    false
+                ),
+            ]
+        );
+        assert_eq!(plan.backends(), [Backend::Wgpu, Backend::Flex]);
+        let cpu = plan.nextest_filter(Backend::Flex);
+        assert!(cpu.contains(" - test(/(^|::)(small)(::|$)/)"), "{cpu}");
+        assert!(
+            cpu.contains(" - (all() - test(/(^|::)(small|big)(::|$)/))"),
+            "{cpu}"
+        );
+        assert!(!cpu.contains("load(::"), "{cpu}");
+
+        // A flex pin with bf16 is refused.
+        let bad = PINNED.replace(
+            "dtypes: [f32]\n        varies: size",
+            "dtypes: [f32, bf16]\n        varies: size",
+        );
+        assert!(
+            ValidationSchedule::parse(&bad)
+                .unwrap_err()
+                .contains("pinned to flex")
         );
     }
 }
