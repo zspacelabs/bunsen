@@ -3,8 +3,10 @@
 //! [`VisionEncoderModel`]: an optional conv [`VisionBackbone`], a [`PatchEmbed`](crate::blocks::images::patching::patch_embed::PatchEmbed),
 //! [`PrefixTokens`](crate::blocks::images::patching::prefix_tokens::PrefixTokens)
 //! (the class, distillation and register tokens, and the learnt position
-//! embedding), a bidirectional
+//! embedding), a [`VisionEncoderStack`] (a bidirectional
 //! [`DecoderStack`](crate::blocks::transformers::decoders::stack::DecoderStack),
+//! or `XCiT`'s
+//! [`CrossCovarianceStack`](crate::blocks::transformers::encoders::cross_covariance::CrossCovarianceStack)),
 //! a [`ClassAttentionTail`] for `CaiT` and `XCiT`, a [`TokenPool`], and the
 //! image models'
 //! [`ClassifierHead`](crate::blocks::images::models::classifier_head::ClassifierHead).
@@ -20,9 +22,10 @@
 //!    embedding cuts its last map;
 //! 2. the prefix tokens go before them, and the position embedding is added
 //!    (over the prefix too, or the patches alone);
-//! 3. the transformer's input norm (timm's `norm_pre`), its pre-norm layers
-//!    (attention over every token, then an MLP; layer scale on each), and its
-//!    final norm; a class-attention tail then puts its class token before the
+//! 3. the transformer: a decoder stack's input norm (timm's `norm_pre`), its
+//!    pre-norm layers (attention over every token, then an MLP; layer scale on
+//!    each), and its final norm; or a cross-covariance stack's blocks over the
+//!    patch grid; a class-attention tail then puts its class token before the
 //!    output tokens and runs its blocks and its norm (timm's `forward_cls`, the
 //!    final norm after it);
 //! 4. the pool (the class token, a reduction of the patch tokens, or the mean
@@ -41,7 +44,7 @@
 //! | a hybrid's conv backbone | `backbone.net.*`, [`ConvNetModel`](crate::blocks::images::models::conv_net::ConvNetModel)'s |
 //! | the patch embedding's conv | `patch_embed.projection` |
 //! | the prefix tokens, the position embedding | `tokens.cls_token`, `tokens.dist_token`, `tokens.reg_token`, `tokens.pos_embed` |
-//! | the transformer | `stack.*`, [`DecoderStack`](crate::blocks::transformers::decoders::stack::DecoderStack)'s |
+//! | the transformer | `stack.*`, the stack's own (the kind is not in the path) |
 //! | a class-attention tail | `class_tail.cls_token`, `class_tail.layers.{i}.*`, `class_tail.norm` |
 //! | the head's norm and classifiers | `head.fc_norm`, `head.fc`, `head.fc_dist` |
 //!
@@ -55,11 +58,13 @@ mod backbone;
 mod class_tail;
 mod model;
 mod pool;
+mod stack;
 
 pub use backbone::*;
 pub use class_tail::*;
 pub use model::*;
 pub use pool::*;
+pub use stack::*;
 
 #[cfg(test)]
 mod tests;

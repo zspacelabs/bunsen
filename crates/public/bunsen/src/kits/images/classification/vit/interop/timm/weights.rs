@@ -49,8 +49,8 @@ pub fn load_vit_tensors(
     }
     let gated = model
         .stack
-        .layers
-        .first()
+        .decoder()
+        .and_then(|stack| stack.layers.first())
         .is_some_and(|layer| matches!(layer.mlp.branch, TransformerFeedForward::Gated(_)));
     let (tensors, rekey) = match gated {
         true => (

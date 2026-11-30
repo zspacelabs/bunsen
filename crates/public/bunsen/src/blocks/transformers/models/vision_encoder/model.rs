@@ -23,6 +23,8 @@ use super::{
     TokenPoolKind,
     VisionBackbone,
     VisionBackboneConfig,
+    VisionEncoderStack,
+    VisionEncoderStackConfig,
 };
 use crate::{
     blocks::{
@@ -47,14 +49,7 @@ use crate::{
                 },
             },
         },
-        transformers::{
-            decoders::stack::{
-                DecoderStack,
-                DecoderStackMeta,
-                DecoderStackStructureConfig,
-            },
-            models::vision_encoder::TokenPoolConfig,
-        },
+        transformers::models::vision_encoder::TokenPoolConfig,
     },
     burner::module::{
         CanonicalKeys,
@@ -122,11 +117,10 @@ pub struct VisionEncoderStructureConfig {
     /// The prefix tokens and the position embedding.
     pub tokens: PrefixTokensConfig,
 
-    /// The transformer: bidirectional, unrotated layers (the position
-    /// embedding is absolute), an input norm when the model normalises the
-    /// tokens before the first layer (timm's `norm_pre`), and the final norm
-    /// (`Identity` when the head normalises after its pool).
-    pub stack: DecoderStackStructureConfig,
+    /// The transformer: a decoder stack (its final norm `Identity` when the
+    /// head normalises after its pool), or a cross-covariance stack over the
+    /// patch grid.
+    pub stack: VisionEncoderStackConfig,
 
     /// The pool over the output tokens; a [`Map`](TokenPoolConfig::Map) pool
     /// carries its attention.
@@ -205,7 +199,8 @@ impl VisionEncoderStructureConfig {
     /// [`Map`](TokenPoolKind::Map) pool has no attention pool, or another
     /// kind has one; when the stack has attention-residual routes; when a
     /// class-attention tail has prefix tokens before the transformer, or
-    /// another width; when a
+    /// another width; when a cross-covariance stack has prefix tokens (it
+    /// runs over the patch grid alone); when a
     /// backbone's map is not the patch embedding's input (its channels and
     /// size); or as the patch embedding's
     /// [`try_validate`](PatchEmbedConfig::try_validate) and the backbone's
@@ -315,11 +310,27 @@ impl VisionEncoderStructureConfig {
             )
             .into());
         }
-        if self.stack.routes.is_some() {
+        if self
+            .stack
+            .decoder()
+            .is_some_and(|stack| stack.routes.is_some())
+        {
             return Err(ConstraintError::custom(
                 "VisionEncoderStructureConfig",
                 "stack.routes",
                 "a vision encoder's transformer has no attention-residual routes",
+            )
+            .into());
+        }
+        if self.stack.decoder().is_none() && self.tokens.n_prefix() != 0 {
+            return Err(ConstraintError::custom(
+                "VisionEncoderStructureConfig",
+                "stack",
+                format!(
+                    "a cross-covariance stack runs over the patch grid alone: the prefix tokens \
+                     have {}, and must have none",
+                    self.tokens.n_prefix()
+                ),
             )
             .into());
         }
@@ -361,9 +372,9 @@ impl ModuleInit<VisionEncoderModel> for VisionEncoderStructureConfig {
 
 /// The generic vision encoder: a [`PatchEmbed`] (after a [`VisionBackbone`],
 /// for a hybrid), [`PrefixTokens`] with the learnt position embedding, a
-/// [`DecoderStack`] of bidirectional layers, a [`ClassAttentionTail`] for
-/// `CaiT` and `XCiT`, a [`TokenPool`] and a [`ClassifierHead`]: timm's
-/// `VisionTransformer`.
+/// [`VisionEncoderStack`] (bidirectional decoder layers, or cross-covariance
+/// blocks), a [`ClassAttentionTail`] for `CaiT` and `XCiT`, a [`TokenPool`]
+/// and a [`ClassifierHead`]: timm's `VisionTransformer`.
 ///
 /// [`forward`](Self::forward) maps `[batch, in_channels, height, width]`
 /// images to `[batch, num_classes]` logits;
@@ -390,8 +401,8 @@ pub struct VisionEncoderModel {
     /// The prefix tokens and the position embedding.
     pub tokens: PrefixTokens,
 
-    /// The transformer and its norms.
-    pub stack: DecoderStack,
+    /// The transformer.
+    pub stack: VisionEncoderStack,
 
     /// The class-attention tail after the transformer, if any.
     pub class_tail: Option<ClassAttentionTail>,
@@ -567,7 +578,7 @@ impl VisionEncoderModel {
         &self,
         images: Tensor<4>,
     ) -> Tensor<3> {
-        let tokens = self.stack.encoder_forward(self.embed(images), None);
+        let tokens = self.stack.forward(self.embed(images), self.grid());
         match &self.class_tail {
             Some(tail) => tail.forward(tokens),
             None => tokens,
@@ -617,8 +628,8 @@ impl VisionEncoderModel {
         &self,
         images: Tensor<4>,
     ) -> Vec<Tensor<4>> {
-        let (_, states) = self.stack.encoder_forward_layers(self.embed(images), None);
-        states
+        self.stack
+            .layer_outputs(self.embed(images), self.grid())
             .into_iter()
             .map(|tokens| self.grid_map(tokens))
             .collect()

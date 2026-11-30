@@ -14,6 +14,7 @@ use crate::{
             models::vision_encoder::{
                 ClassAttentionBlockConfig,
                 ClassAttentionTailConfig,
+                VisionEncoderStackConfig,
                 VisionEncoderStructureConfig,
             },
         },
@@ -94,7 +95,10 @@ impl ToStructureConfig for CaitContractConfig {
             return Err(ConstraintError::zero_or_empty("CaitContractConfig", "class_depth").into());
         }
         let mut structure = vit.try_to_structure()?;
-        for layer in &mut structure.stack.layers {
+        let VisionEncoderStackConfig::Decoder(stack) = &mut structure.stack else {
+            unreachable!("a ViT's transformer is a decoder stack");
+        };
+        for layer in &mut stack.layers {
             if let TokenMixerConfig::Attention(attn) = &mut layer.attn {
                 attn.talking_heads = true;
             }
@@ -112,7 +116,7 @@ impl ToStructureConfig for CaitContractConfig {
         )
         .with_layer_scale(vit.layer_scale);
         structure.tokens.class_token = false;
-        structure.stack.norm = BunsenNormalizationConfig::Identity;
+        stack.norm = BunsenNormalizationConfig::Identity;
         Ok(
             structure.with_class_tail(Some(ClassAttentionTailConfig::new(
                 vec![block; self.class_depth],
@@ -154,7 +158,7 @@ mod tests {
         let model: VisionEncoderModel = config.init(&device);
         assert!(model.tokens.cls_token.is_none());
         assert!(model.tokens.pos_embed.is_some());
-        for layer in &model.stack.layers {
+        for layer in &model.stack.decoder().unwrap().layers {
             assert!(layer.attn.branch.attention().talking_heads.is_some());
         }
         let tail = model.class_tail.as_ref().unwrap();
