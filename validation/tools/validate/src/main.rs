@@ -39,7 +39,9 @@
 //! target's tests; and runs the chosen ones, one at a time, through
 //! `cargo test -- --exact`. A test of a model has the model's id in its path
 //! (`qwen3-0.6b` is the segment `qwen3_0_6b`); the run drops the tests of
-//! every model not chosen and, without `bf16`, the `cuda_bf16` targets.
+//! every model not chosen, without `bf16` the `cuda_bf16` targets, and
+//! without `f32` every other test of a model (`--dtypes bf16` runs the bf16
+//! checks alone).
 //! Tests of no model (the fixture checks) run with their crate. `--nextest`
 //! runs the same choice through `cargo nextest` instead, under its
 //! `validate` profile (`.config/nextest.toml`), a process per test.
@@ -78,6 +80,7 @@ use validate::{
 };
 
 use crate::run::{
+    BF16_TARGET,
     Choice,
     DRIVER,
 };
@@ -293,6 +296,7 @@ struct PlanCrate {
 struct Plan {
     crates: Vec<PlanCrate>,
     checks: Vec<Check>,
+    f32: bool,
     bf16: bool,
 }
 
@@ -333,6 +337,7 @@ impl Plan {
         Plan {
             crates,
             checks,
+            f32: dtypes.contains(&Dtype::F32),
             bf16: dtypes.contains(&Dtype::Bf16),
         }
     }
@@ -349,6 +354,7 @@ impl Plan {
             let choice = Choice {
                 models: &c.models,
                 checks: &self.checks,
+                f32: self.f32,
                 bf16: self.bf16,
             };
             for target in run::build_and_list(validation, &c.package, &c.features)? {
@@ -425,8 +431,14 @@ impl Plan {
                 if !self.checks.contains(&Check::Driver) {
                     expr += &format!(" - test(/{driver}/)");
                 }
+                if !self.f32 {
+                    expr += &format!(
+                        " - (test(/{}/) - binary({BF16_TARGET}))",
+                        segments(c.models.keys().collect())
+                    );
+                }
                 if !self.bf16 {
-                    expr += " - binary(cuda_bf16)";
+                    expr += &format!(" - binary({BF16_TARGET})");
                 }
                 format!("({expr})")
             })
@@ -559,5 +571,30 @@ mod tests {
         let filter = plan.nextest_filter();
         assert!(filter.contains("package(whisper-model-validation) - test(/(^|::)(base)(::|$)/)"));
         assert!(filter.contains("- binary(cuda_bf16)"));
+    }
+
+    /// bf16 alone on cuda: the bf16 binaries, and of the rest no test of a
+    /// model.
+    #[test]
+    fn test_bf16_alone_plan() {
+        let validation = validation_dir();
+        let schedule = ValidationSchedule::load(&validation.join("models.yml")).unwrap();
+        let profile = profile::load("incremental", &validation.join("profiles")).unwrap();
+        let plan = Plan::new(
+            &schedule,
+            &profile,
+            &["qwen3".to_string()],
+            Backend::Cuda,
+            &[Dtype::Bf16],
+        );
+        assert!(!plan.f32 && plan.bf16);
+        let filter = plan.nextest_filter();
+        let all = "qwen3_0_6b|qwen3_1_7b|qwen3_4b|qwen3_4b_instruct_2507|qwen3_8b";
+        assert!(
+            filter.ends_with(&format!(
+                " - (test(/(^|::)({all})(::|$)/) - binary(cuda_bf16)))"
+            )),
+            "{filter}"
+        );
     }
 }

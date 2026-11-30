@@ -146,9 +146,10 @@ against its reference. `checks` chooses between them.
 Every test of a model has the model's id in its path, as
 a whole segment: `qwen3-0.6b` (or `org/qwen3-0.6b`) is `qwen3_0_6b`, as in
 `greedy::qwen3_0_6b` or `cross::qwen3_0_6b::tracks_the_reference`. A profile's
-run drops the tests of every model it does not choose, and, without `bf16`,
-the `cuda_bf16` test binaries; a test of no model (a fixture check) always
-runs. `cargo validate check` builds the crates and checks that every scheduled
+run drops the tests of every model it does not choose; without `bf16`, the
+`cuda_bf16` test binaries; and without `f32`, every other test of a model, so
+`--dtypes bf16` runs the bf16 checks alone. A test of no model (a fixture
+check) always runs. `cargo validate check` builds the crates and checks that every scheduled
 model has a test, and lists the tests of no model.
 
 A crate's features:
