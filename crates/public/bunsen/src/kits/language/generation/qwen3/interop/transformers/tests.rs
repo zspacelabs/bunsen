@@ -174,8 +174,8 @@ fn test_qwen3_config_from_str() {
     }
 }
 
-/// A model bunsen's Qwen3 is not (Qwen3-Next, a yarn rope) is
-/// `Unsupported`, by the field that says so.
+/// A model bunsen's Qwen3 is not (Qwen3-Next, a rope scaling bunsen does
+/// not read) is `Unsupported`, by the field that says so.
 #[test]
 fn test_qwen3_config_refuses_other_models() {
     let small = config_json!("qwen3-0.6b");
@@ -187,8 +187,8 @@ fn test_qwen3_config_refuses_other_models() {
         ),
         (
             "\"rope_scaling\": null",
-            "\"rope_scaling\": {\"rope_type\": \"yarn\", \"factor\": 4.0}",
-            "rope_type",
+            "\"rope_scaling\": {\"rope_type\": \"dynamic\", \"factor\": 4.0}",
+            "dynamic",
         ),
     ] {
         assert!(small.contains(from), "{from}");
@@ -196,6 +196,29 @@ fn test_qwen3_config_refuses_other_models() {
             .message_contains(field)
             .assert_err(&qwen3_config_from_str(&small.replace(from, to)));
     }
+}
+
+/// The model cards' long-context recipe, `YaRN` at a factor of 4 over
+/// 32768 positions, as they write it into `config.json`: the rotary of the
+/// config, and of its stack, carries it.
+#[test]
+fn test_qwen3_config_reads_yarn() {
+    let small = config_json!("qwen3-0.6b");
+    let long = small.replace(
+        "\"rope_scaling\": null",
+        "\"rope_scaling\": {\"rope_type\": \"yarn\", \"factor\": 4.0, \
+         \"original_max_position_embeddings\": 32768}",
+    );
+    assert_ne!(long, small);
+    let config = qwen3_config_from_str(&long).unwrap();
+    let yarn = crate::blocks::transformers::embedding::RopeScaling::yarn(4.0, 32768);
+    assert_eq!(config.rope_scaling, yarn);
+    assert_eq!(config.rotary(8).scaling, yarn);
+    assert_eq!(config.dense_stack().rotary.scaling, yarn);
+    assert_eq!(
+        qwen3_config_from_str(&small).unwrap().rope_scaling,
+        crate::blocks::transformers::embedding::RopeScaling::None
+    );
 }
 
 /// A sliding window in force is `Unsupported`; `use_sliding_window: false`
