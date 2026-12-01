@@ -1,6 +1,6 @@
 //! # Qwen3.5 in `transformers`' names
 //!
-//! A dense `transformers` Qwen3.5 checkpoint (a
+//! A `transformers` Qwen3.5 checkpoint, dense or a mixture of experts (a
 //! `Qwen3_5ForConditionalGeneration`'s text model, its vision tower and
 //! multi-token-prediction head dropped, or a bare `Qwen3_5ForCausalLM`) as
 //! bunsen's [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel):

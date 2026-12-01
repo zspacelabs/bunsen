@@ -1,7 +1,10 @@
 //! The state-dict names.
 
 use crate::{
-    blocks::transformers::decoders::causal::CausalDecoderBlock,
+    blocks::transformers::{
+        decoders::causal::CausalDecoderBlock,
+        moe::sparse::SparseMoe,
+    },
     burner::module::{
         Rekey,
         Select,
@@ -24,7 +27,9 @@ pub const QWEN3_5_TEXT_PREFIXES: [&str; 2] = ["model.language_model.", "model."]
 /// [`CausalDecoderBlock::layer_rekey`] maps them; a linear layer's
 /// `linear_attn` the mixer's fields under their own names, but `A_log`,
 /// which is `a_log`, and the gated norm's gain, which is its norm's
-/// (`norm.norm.weight`); and the `SwiGLU`'s projections as they are.
+/// (`norm.norm.weight`); and the `SwiGLU`'s projections as they are, or a
+/// Qwen3.5-MoE's `mlp` by [`SparseMoe::expert_rekey`] (its router `gate`;
+/// its packed experts and gated shared expert as they are).
 pub fn text_layer_rekey() -> Rekey {
     CausalDecoderBlock::layer_rekey(&llama_layer_keys(
         "input_layernorm",
@@ -33,6 +38,7 @@ pub fn text_layer_rekey() -> Rekey {
     .rename("linear_attn.A_log", "attn.a_log")
     .rename("linear_attn.norm.", "attn.norm.norm.")
     .rename("linear_attn.", "attn.")
+    .mount("mlp.", "mlp.", SparseMoe::expert_rekey())
 }
 
 /// `transformers`' Qwen3.5 state-dict names onto the module paths of a

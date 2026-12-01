@@ -29,9 +29,18 @@ use crate::{
             },
             head::LmHeadConfig,
             mixers::GatedDeltaNetConfig,
+            mlp::TransformerFeedForwardConfig,
             models::language_decoder::{
                 LmDecoderMeta,
                 LmDecoderVariantConfig,
+            },
+            moe::{
+                experts::ExpertStackConfig,
+                router::TopKRouterConfig,
+                sparse::{
+                    SharedExpertConfig,
+                    SparseMoeConfig,
+                },
             },
         },
     },
@@ -56,6 +65,41 @@ pub enum Qwen3_5LayerKind {
 
     /// Gated causal self-attention over every earlier position.
     Full,
+}
+
+/// A Qwen3.5-MoE's experts: `transformers`' `Qwen3_5MoeTextConfig`'s fields
+/// beyond a dense Qwen3.5's. Every layer's feed-forward is a mixture of
+/// experts, the chosen experts' weights renormalized, beside a shared
+/// expert gated by a sigmoid.
+#[derive(Config, Debug)]
+pub struct Qwen3_5SparseMoeConfig {
+    /// The routed experts (`num_experts`).
+    pub n_experts: usize,
+
+    /// The experts each token is routed to (`num_experts_per_tok`).
+    pub top_k: usize,
+
+    /// Each routed expert's hidden width (`moe_intermediate_size`).
+    pub d_expert: usize,
+
+    /// The shared expert's hidden width (`shared_expert_intermediate_size`).
+    pub d_shared: usize,
+}
+
+impl Qwen3_5SparseMoeConfig {
+    /// The feed-forward at width `d_model`.
+    pub fn feed_forward(
+        &self,
+        d_model: usize,
+    ) -> SparseMoeConfig {
+        SparseMoeConfig::new(
+            TopKRouterConfig::new(d_model, self.n_experts, self.top_k).with_norm_top_k(true),
+            ExpertStackConfig::new(self.n_experts, d_model, self.d_expert),
+        )
+        .with_shared(Some(
+            SharedExpertConfig::new(self.d_shared).with_gated(true),
+        ))
+    }
 }
 
 /// Config for [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel): `transformers`' `Qwen3_5TextConfig`, as far
@@ -169,6 +213,11 @@ pub struct Qwen3_5ContractConfig {
     /// generates from.
     #[config(default = "Some(FloatDType::F32)")]
     pub logits_dtype: Option<FloatDType>,
+
+    /// A Qwen3.5-MoE's experts, every layer's feed-forward; `None`, a dense
+    /// Qwen3.5 (its `SwiGLU` [`d_ff`](Self::d_ff) wide).
+    #[config(default = "None")]
+    pub moe: Option<Qwen3_5SparseMoeConfig>,
 }
 
 impl LmDecoderMeta for Qwen3_5ContractConfig {
@@ -260,8 +309,8 @@ impl Qwen3_5ContractConfig {
             .with_direction(self.rotary_direction)
     }
 
-    /// A layer of `kind`: its mixer, then a `SwiGLU`, each under an RMS
-    /// norm.
+    /// A layer of `kind`: its mixer, then a `SwiGLU` (or the
+    /// [`moe`](Self::moe)'s mixture of experts), each under an RMS norm.
     fn layer(
         &self,
         kind: Qwen3_5LayerKind,
@@ -289,11 +338,11 @@ impl Qwen3_5ContractConfig {
             .with_norm(GatedNormConfig::rms(0, self.rms_eps))
             .into(),
         };
-        CausalDecoderBlockConfig::new(
-            mixer,
-            BunsenGatedMlpConfig::new(self.d_model, self.d_ff).into(),
-        )
-        .with_norm(norm(0))
+        let ffn: TransformerFeedForwardConfig = match &self.moe {
+            Some(moe) => moe.feed_forward(self.d_model).into(),
+            None => BunsenGatedMlpConfig::new(self.d_model, self.d_ff).into(),
+        };
+        CausalDecoderBlockConfig::new(mixer, ffn).with_norm(norm(0))
     }
 
     /// The decoder stack: two kinds of layer, full and linear, sharing one

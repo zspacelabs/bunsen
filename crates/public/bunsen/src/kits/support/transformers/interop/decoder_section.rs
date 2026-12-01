@@ -30,7 +30,9 @@ pub struct TransformersDecoderSection {
     /// `transformers` defaults it.
     pub head_dim: usize,
 
-    /// `intermediate_size`.
+    /// `intermediate_size`: the dense feed-forward's width. A mixture of
+    /// experts' section (one with `num_experts`) may leave it out, every
+    /// layer sparse: then 0.
     pub intermediate_size: usize,
 
     /// `rms_norm_eps`.
@@ -107,7 +109,10 @@ impl TransformersDecoderSection {
             head_dim: section
                 .usize_opt("head_dim")?
                 .unwrap_or(hidden_size / num_attention_heads.max(1)),
-            intermediate_size: section.usize("intermediate_size")?,
+            intermediate_size: match section.usize_opt("num_experts")? {
+                Some(_) => section.usize_opt("intermediate_size")?.unwrap_or(0),
+                None => section.usize("intermediate_size")?,
+            },
             rms_norm_eps: section.f64("rms_norm_eps")?,
             rope_theta,
             rope_type,
