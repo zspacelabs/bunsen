@@ -5393,6 +5393,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4744e383959f0db86ede514b809b1c53251889093803c05267acc7d4e7030d70"
 
 [[package]]
+name = "llama-model-validation"
+version = "0.41.0"
+dependencies = [
+ "bunsen",
+ "bunsen-tool",
+ "burn",
+ "serde",
+ "serde_json",
+ "serial_test",
+ "time",
+ "validation-support",
+]
+
+[[package]]
 name = "llvm-sys"
 version = "231.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5648,6 +5662,7 @@ version = "2.24.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "86886cf6dbf4e614b19c9a1eec9775f021869d7eadde0fc73921a81b90c9b4c9"
 dependencies = [
+ "indexmap",
  "memo-map",
  "serde",
  "serde_json",

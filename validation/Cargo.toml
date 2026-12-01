@@ -93,4 +93,6 @@ serial_test = "4.0.1"
 semver = "1.0.28"
 sha2 = "0.11.0"
 tempfile = "3.27.0"
+# A fixed date for a chat template's `strftime_now` (Llama 3.2's).
+time = "0.3.55"
 ureq = "3.4.2"
