@@ -23,6 +23,7 @@ use crate::{
                 },
             },
             embedding::{
+                RopeScaling,
                 RotaryDirection,
                 RotaryEmbeddingConfig,
                 TokenEmbeddingConfig,
@@ -156,6 +157,12 @@ pub struct Qwen3ContractConfig {
     #[config(default = 1_000_000.0)]
     pub rope_theta: f64,
 
+    /// The rotary embedding's frequency scaling: none, as every Qwen3
+    /// checkpoint ships; `YaRN` at a factor of 4 over a context of 32768
+    /// ([`RopeScaling::yarn`]) is the model cards' recipe for 131072 positions.
+    #[config(default = "RopeScaling::None")]
+    pub rope_scaling: RopeScaling,
+
     /// Whether the output head is the embedding (`transformers`'
     /// `tie_word_embeddings`); otherwise it is a linear map of its own.
     #[config(default = true)]
@@ -200,13 +207,15 @@ pub struct Qwen3ContractConfig {
 }
 
 impl Qwen3ContractConfig {
-    /// The rotary embedding for `seq_len` positions.
+    /// The rotary embedding for `seq_len` positions: the base, scaled by
+    /// [`rope_scaling`](Self::rope_scaling).
     pub fn rotary(
         &self,
         seq_len: usize,
     ) -> RotaryEmbeddingConfig {
         RotaryEmbeddingConfig::new(seq_len, self.head_dim)
             .with_base(self.rope_theta)
+            .with_scaling(self.rope_scaling)
             .with_direction(self.rotary_direction)
     }
 

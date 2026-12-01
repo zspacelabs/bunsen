@@ -47,10 +47,11 @@ pub fn qwen3_config_from_path(path: &Path) -> BunsenResult<Qwen3ContractConfig> 
 /// a Qwen3 is the text model of. `tie_default` is whether the head is tied
 /// when the section does not say.
 ///
-/// The sizes, the norm epsilon, the rotary base and whether the head is tied
-/// come from the section. What bunsen's model fixes is checked: `model_type`
-/// `qwen3` or `qwen3_moe`, `SiLU`, no attention bias, no sliding window, and
-/// the default rotary embedding (no scaling).
+/// The sizes, the norm epsilon, the rotary base and scaling
+/// ([`TransformersConfigJson::rope`]: none as Qwen3 ships, or the `YaRN` its
+/// model cards turn on for long contexts), and whether the head is tied come
+/// from the section. What bunsen's model fixes is checked: `model_type`
+/// `qwen3` or `qwen3_moe`, `SiLU`, no attention bias, and no sliding window.
 ///
 /// A `qwen3_moe` section's experts are [`Qwen3SparseMoeConfig`]'s:
 /// `num_experts` (as the published checkpoints write it; `transformers` 5
@@ -94,7 +95,7 @@ pub fn qwen3_config(
     t.expect_eq("hidden_act", d.hidden_act.as_str(), "silu")?;
     t.expect_eq("attention_bias", d.attention_bias, false)?;
     t.expect_eq("sliding_window", d.sliding_window, None)?;
-    t.expect_eq("rope_parameters.rope_type", d.rope_type.as_str(), "default")?;
+    let (rope_theta, rope_scaling) = t.rope(None, None)?;
     Ok(Qwen3ContractConfig::new(
         t.usize("vocab_size")?,
         d.hidden_size,
@@ -105,7 +106,8 @@ pub fn qwen3_config(
         d.intermediate_size,
     )
     .with_rms_eps(d.rms_norm_eps)
-    .with_rope_theta(d.rope_theta)
+    .with_rope_theta(rope_theta)
+    .with_rope_scaling(rope_scaling)
     .with_tied_head(t.bool_or("tie_word_embeddings", tie_default)?)
     .with_moe(moe))
 }
