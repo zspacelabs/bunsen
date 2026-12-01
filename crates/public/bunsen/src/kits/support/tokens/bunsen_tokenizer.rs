@@ -29,7 +29,14 @@ use crate::{
 /// written for it ([`from_tiktoken_pickle`](Self::from_tiktoken_pickle)):
 /// nanochat's.
 ///
-/// A checkpoint's `tokenizer_config.json`, when given, adds its added tokens
+/// A checkpoint's `tokenizer_config.json`, when given, rebuilds a
+/// `LlamaTokenizer`'s text pipeline as `transformers` 5 builds its backend:
+/// no normalizer, a `Metaspace` pre-tokenizer (prepending `▁` `first`, or
+/// `always` under `legacy`, or `never` without `add_prefix_space`) and its
+/// decoder. Llama 2's `tokenizer.json` writes a normalizer that always
+/// prepends `▁`, which encodes text already opening with a space with one
+/// `▁` more than `transformers` does.
+/// It also adds its added tokens
 /// (`added_tokens_decoder`) that the `tokenizer.json` lacks, at their ids, as
 /// `transformers` loads them: a Qwen3 `-Base` checkpoint's `tokenizer.json`
 /// omits four (`<tool_response>`, `</tool_response>`, `<think>`, `</think>`)
@@ -118,6 +125,9 @@ impl BunsenTokenizer {
             .map_err(|e| tokenizers_error("a tokenizer.json", e))?;
         check_added_ids(&tokenizer, tokenizer_json)?;
         if let Some(config) = tokenizer_config_json {
+            let value: Value = serde_json::from_str(config)
+                .map_err(|e| tokenizers_error("a tokenizer_config.json", e))?;
+            llama_backend(&mut tokenizer, &value)?;
             add_config_tokens(&mut tokenizer, config)?;
         }
         Ok(Self::new(tokenizer))
@@ -246,6 +256,80 @@ fn check_added_ids(
 
 /// Adds the added tokens of `config_json`, a `tokenizer_config.json`, that
 /// `tokenizer` lacks, in id order, each at its id.
+/// The `tokenizer_class`es whose backend `transformers` rebuilds as
+/// [`llama_backend`] does: its `LlamaTokenizer`, and its alias.
+const LLAMA_TOKENIZER_CLASSES: [&str; 2] = ["LlamaTokenizer", "LlamaTokenizerFast"];
+
+/// Rebuilds `tokenizer`'s text pipeline as `transformers` 5's
+/// `LlamaTokenizer` builds its backend, when `config` (a
+/// `tokenizer_config.json`) names that class: no normalizer; a `Metaspace`
+/// pre-tokenizer (`▁` for a space, not split), prepending `▁` `first` (the
+/// default, `legacy: false`), `always` (`legacy: true`), or `never`
+/// (`add_prefix_space: false`); and a decoder of `▁` to a space, byte
+/// fallback, fusing, and one leading space stripped unless
+/// `add_prefix_space` is false. The model (the vocabulary, the merges, the
+/// byte fallback) is the file's. Any other class leaves `tokenizer` as it
+/// is.
+///
+/// # Errors
+/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+/// when `legacy` or `add_prefix_space` is present and not a boolean.
+fn llama_backend(
+    tokenizer: &mut tokenizers::Tokenizer,
+    config: &Value,
+) -> BunsenResult<()> {
+    use tokenizers::{
+        DecoderWrapper,
+        NormalizerWrapper,
+        decoders::{
+            byte_fallback::ByteFallback,
+            fuse::Fuse,
+            sequence::Sequence,
+            strip::Strip,
+        },
+        normalizers::replace::Replace,
+        pre_tokenizers::metaspace::{
+            Metaspace,
+            PrependScheme,
+        },
+    };
+
+    let class = config.get("tokenizer_class").and_then(Value::as_str);
+    if !class.is_some_and(|c| LLAMA_TOKENIZER_CLASSES.contains(&c)) {
+        return Ok(());
+    }
+    let flag = |key: &str, default: bool| match config.get(key) {
+        None | Some(Value::Null) => Ok(default),
+        Some(v) => v.as_bool().ok_or_else(|| {
+            BunsenError::invalid_resource(format!(
+                "a tokenizer_config.json whose `{key}` is not a boolean"
+            ))
+        }),
+    };
+    let add_prefix_space = flag("add_prefix_space", true)?;
+    let legacy = flag("legacy", false)?;
+    let scheme = match (add_prefix_space, legacy) {
+        (false, _) => PrependScheme::Never,
+        (true, false) => PrependScheme::First,
+        (true, true) => PrependScheme::Always,
+    };
+    let replace =
+        Replace::new("▁", " ").map_err(|e| tokenizers_error("the Llama decoder's replace", e))?;
+    let mut decoders: Vec<DecoderWrapper> = vec![
+        replace.into(),
+        ByteFallback::new().into(),
+        Fuse::new().into(),
+    ];
+    if add_prefix_space {
+        decoders.push(Strip::new(' ', 1, 0).into());
+    }
+    tokenizer
+        .with_normalizer(None::<NormalizerWrapper>)
+        .with_pre_tokenizer(Some(Metaspace::new('▁', scheme, false)))
+        .with_decoder(Some(Sequence::new(decoders)));
+    Ok(())
+}
+
 fn add_config_tokens(
     tokenizer: &mut tokenizers::Tokenizer,
     config_json: &str,
@@ -368,6 +452,7 @@ mod tests {
         errors::testing::ErrorMatcher,
         kits::support::tokens::testing::{
             toy_byte_level_json,
+            toy_llama2_json,
             toy_sentencepiece_json,
         },
     };
@@ -453,6 +538,46 @@ mod tests {
         assert!(ids.len() >= 3, "{ids:?}");
         assert_eq!(tok.detokenize(&ids).unwrap(), "hé");
         ErrorMatcher::invalid_resource().assert_err(&tok.detokenize(&[end + 7]));
+    }
+
+    /// A `LlamaTokenizer`'s config rebuilds the pipeline as `transformers`
+    /// does: text already opening with a space gets no second `▁` (`" a"` is
+    /// `▁a`, 6, not `▁▁ a`, 4 5, as the file's own normalizer writes it), and
+    /// decoding strips the one leading space. `add_prefix_space: false`
+    /// prepends nothing; another class leaves the file's pipeline; a flag that
+    /// is not a boolean is refused. The ids are Python `tokenizers`' with
+    /// `transformers`' backend.
+    #[test]
+    fn test_llama_tokenizer_backend() {
+        let file = toy_llama2_json();
+        let config = |extra: &str| format!(r#"{{"tokenizer_class": "LlamaTokenizer"{extra}}}"#);
+        let as_file = BunsenTokenizer::from_json(&file).unwrap();
+        assert_eq!(as_file.encode(" a").unwrap(), [4, 5]);
+        let llama = BunsenTokenizer::from_json_with_config(&file, Some(&config(""))).unwrap();
+        assert_eq!(llama.encode(" a").unwrap(), [6]);
+        assert_eq!(llama.encode("a").unwrap(), [6]);
+        assert_eq!(llama.encode("  a b").unwrap(), [4, 5, 3, 7]);
+        assert_eq!(llama.detokenize(&[4, 5, 3, 7]).unwrap(), " a b");
+        let legacy =
+            BunsenTokenizer::from_json_with_config(&file, Some(&config(r#", "legacy": true"#)))
+                .unwrap();
+        assert_eq!(legacy.encode(" a").unwrap(), [6]);
+        let bare = BunsenTokenizer::from_json_with_config(
+            &file,
+            Some(&config(r#", "add_prefix_space": false"#)),
+        )
+        .unwrap();
+        assert_eq!(bare.encode("a").unwrap(), [5]);
+        let other = BunsenTokenizer::from_json_with_config(
+            &file,
+            Some(r#"{"tokenizer_class": "PreTrainedTokenizerFast"}"#),
+        )
+        .unwrap();
+        assert_eq!(other.encode(" a").unwrap(), [4, 5]);
+        ErrorMatcher::invalid_resource().assert_err(&BunsenTokenizer::from_json_with_config(
+            &file,
+            Some(&config(r#", "legacy": "no""#)),
+        ));
     }
 
     /// A `tokenizer_config.json`'s added tokens that the `tokenizer.json`
