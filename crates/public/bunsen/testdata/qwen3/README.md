@@ -1,7 +1,7 @@
 # Qwen3 fixtures
 
-Two tiny seeded `Qwen3ForCausalLM`s and their answers, used by `kits::language::generation::qwen3`'s
-toy tests: synthetic, random weights and random inputs, written by
+Two tiny seeded `Qwen3ForCausalLM`s and two tiny seeded `Qwen3MoeForCausalLM`s, and their
+answers, used by `kits::language::generation::qwen3`'s toy tests: synthetic, random weights and random inputs, written by
 `transformers`' own implementation, so carrying no licence beyond the
 repository's. And the `config.json` of each checkpoint bunsen pins, copied
 from Qwen's repos (Apache-2.0), which the `hf:` config reader is tested on.
@@ -12,6 +12,10 @@ from Qwen's repos (Apache-2.0), which the `hf:` config reader is tested on.
 | `toy.config.json` | the toy's `config.json` |
 | `toy_untied.safetensors` | the same for a toy whose head is its own (`tie_word_embeddings: false`): its `lm_head.weight` is the head the logits are computed through |
 | `toy_untied.config.json` | the untied toy's `config.json` |
+| `toy_moe.safetensors` | a Qwen3 MoE toy (three layers, the middle one dense; eight experts, two per token, `norm_topk_prob` on), its experts one tensor per expert as `save_pretrained` writes them and the published checkpoints store them; a tied head, with a stray `lm_head.weight` as `toy.safetensors` has; inputs and outputs (`io.*`; `moe0_in` and `moe0`, the first layer's MoE block input and output) |
+| `toy_moe.config.json` | its `config.json` |
+| `toy_moe_unnormalized.safetensors` | the same with `norm_topk_prob` off and a head of its own |
+| `toy_moe_unnormalized.config.json` | its `config.json` |
 | `qwen3-0.6b.config.json` | `Qwen/Qwen3-0.6B` at `c1899de289a04d12100db370d81485cdf75e47ca` |
 | `qwen3-0.6b-base.config.json` | `Qwen/Qwen3-0.6B-Base` at `da87bfb608c14b7cf20ba1ce41287e8de496c0cd` |
 | `qwen3-1.7b.config.json` | `Qwen/Qwen3-1.7B` at `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e` |
@@ -27,5 +31,5 @@ from Qwen's repos (Apache-2.0), which the `hf:` config reader is tested on.
 | `qwen3guard-gen-4b.config.json` | `Qwen/Qwen3Guard-Gen-4B` at `6ec42827da0c1ff11e7a49dc269d2e810d27e108` |
 | `qwen3guard-gen-8b.config.json` | `Qwen/Qwen3Guard-Gen-8B` at `4505cb1a6f1864f21f8b27f7daf1b9a1aab6edbb` |
 
-Regenerate the toys with `tools/gen_qwen3_toy_fixtures.py`; its docstring pins
-the versions used.
+Regenerate the toys with `tools/gen_qwen3_toy_fixtures.py` and the MoE toys with
+`tools/gen_qwen3_moe_toy_fixtures.py`; their docstrings pin the versions used.
