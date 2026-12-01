@@ -86,14 +86,20 @@ pub fn mllama_rekey() -> Rekey {
 /// `transformers`' `MllamaVisionModel` names onto an
 /// [`MllamaVisionModel`](crate::kits::language::generation::mllama::blocks::MllamaVisionModel)'s,
 /// relative to it: the local (`transformer`) and global
-/// (`global_transformer`) layers by [`mllama_vision_layer_rekey`]; the
-/// embeddings, the norms and the patch projection as they are, which the
-/// model names as `transformers` does.
+/// (`global_transformer`) layers by [`mllama_vision_layer_rekey`]; the patch
+/// projection's `patch_embedding.weight` as its
+/// [`PatchEmbed`](crate::blocks::images::patching::patch_embed::PatchEmbed)'s
+/// `projection`; the embeddings and the norms as they are, which the model
+/// names as `transformers` does.
 ///
 /// Normalization parameters keep their `weight` / `bias` spellings, which
 /// [`Rekey::load`] resolves to `gamma` / `beta`.
 pub fn mllama_vision_rekey() -> Rekey {
     Rekey::keep_rest()
+        .exact(
+            "patch_embedding.weight",
+            "patch_embedding.projection.weight",
+        )
         .mount_indexed(
             "transformer.layers.",
             "transformer.layers.",

@@ -17,11 +17,6 @@ use burn::{
         Embedding,
         EmbeddingConfig,
         Initializer,
-        PaddingConfig2d,
-        conv::{
-            Conv2d,
-            Conv2dConfig,
-        },
     },
     prelude::{
         Bool,
@@ -34,6 +29,10 @@ use burn::{
 use crate::{
     blocks::{
         activation::BunsenActivationConfig,
+        images::patching::patch_embed::{
+            PatchEmbed,
+            PatchEmbedConfig,
+        },
         mlp::BunsenMlpConfig,
         norm::{
             BunsenLayerNormConfig,
@@ -222,14 +221,14 @@ impl ModuleInit<MllamaVisionModel> for MllamaVisionConfig {
         let layer_norm =
             || BunsenNormalizationConfig::Layer(BunsenLayerNormConfig::new(d)).try_init(device);
         Ok(MllamaVisionModel {
-            patch_embedding: Conv2dConfig::new(
-                [self.n_channels, d],
-                [self.patch_size, self.patch_size],
+            patch_embedding: PatchEmbedConfig::new(
+                [self.image_size; 2],
+                self.patch_size,
+                self.n_channels,
+                d,
             )
-            .with_stride([self.patch_size, self.patch_size])
-            .with_padding(PaddingConfig2d::Valid)
             .with_bias(false)
-            .init(device),
+            .try_init(device)?,
             class_embedding: Initializer::Normal {
                 mean: 0.0,
                 std: scale,
@@ -389,7 +388,7 @@ impl MllamaPositionEmbedding {
 #[derive(Module, Debug)]
 pub struct MllamaVisionModel {
     /// The patches' projection: `[d, channels, patch, patch]`, no bias.
-    pub patch_embedding: Conv2d,
+    pub patch_embedding: PatchEmbed,
 
     /// The class token, `[d]`, before each tile's patches.
     pub class_embedding: Param<Tensor<1>>,
@@ -520,9 +519,7 @@ impl MllamaVisionModel {
 
         let x = self
             .patch_embedding
-            .forward(pixel_values.reshape([n * tiles, c, h, w]))
-            .flatten::<3>(2, 3)
-            .swap_dims(1, 2);
+            .forward(pixel_values.reshape([n * tiles, c, h, w]));
         let patches = tokens - 1;
         let x = self
             .pre_tile_positional_embedding
