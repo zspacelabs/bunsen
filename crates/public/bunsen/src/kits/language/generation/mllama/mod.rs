@@ -12,11 +12,16 @@
 //!   [`CausalDecoderBlock`](crate::blocks::transformers::decoders::causal::CausalDecoderBlock)
 //!   with a [`tanh_gate`](crate::blocks::transformers::decoders::causal::CausalDecoderBlockConfig::tanh_gate)
 //!   in the global layers).
+//! - [`processor`]: its inputs: the image processor's tiles
+//!   ([`MllamaImageProcessorConfig`](processor::MllamaImageProcessorConfig),
+//!   feature `images` for the pixels) and the cross-attention mask over a
+//!   prompt's image tokens.
 //! - [`interop`]: its checkpoints' ecosystems: [`interop::transformers`], a
 //!   `MllamaForConditionalGeneration`'s `config.json` and state-dict names.
 
 pub mod blocks;
 pub mod interop;
+pub mod processor;
 
 #[cfg(all(test, feature = "store"))]
 mod toy_tests;
