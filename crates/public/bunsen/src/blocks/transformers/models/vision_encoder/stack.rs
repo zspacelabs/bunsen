@@ -37,7 +37,10 @@ use crate::{
 ///
 /// The `ViT` families' is a [`Decoder`](Self::Decoder) stack, `XCiT`'s a
 /// [`CrossCovariance`](Self::CrossCovariance) one.
+// A decoder stack's config outweighs a cross-covariance one's; a model holds
+// one, so the size gap costs nothing worth a box.
 #[derive(Config, Debug)]
+#[allow(clippy::large_enum_variant)]
 pub enum VisionEncoderStackConfig {
     /// Bidirectional, unrotated decoder layers (the position embedding is
     /// absolute), an input norm when the model normalises the tokens before
