@@ -20,6 +20,7 @@ xcit.yml kits
 swin-v1.yml kits
 swin-v2.yml kits
 gemma.yml kits
+llama.yml kits
 nanochat.yml kits
 qwen3.yml kits
 qwen3.5.yml kits

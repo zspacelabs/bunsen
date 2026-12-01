@@ -1,5 +1,6 @@
 //! Chat with bunsen's Qwen3 ([`bunsen::kits::language::generation::qwen3`]),
-//! Gemma ([`bunsen::kits::language::generation::gemma`]) or nanochat
+//! Gemma ([`bunsen::kits::language::generation::gemma`]), Llama
+//! ([`bunsen::kits::language::generation::llama`]) or nanochat
 //! ([`bunsen::kits::language::generation::nanochat`]): what turns a
 //! conversation into the ids the model reads and its ids back into text, and
 //! the driver that holds a conversation on the KV cache.
@@ -9,14 +10,15 @@
 //!   the cache that holds them), over a [`ChatBackend`]: the checkpoint's
 //!   model, and what turns a conversation into its ids and its ids into text
 //!   ([`LmChat`], a stacked language model's: [`Qwen3Chat`], [`GemmaChat`],
-//!   [`Qwen3_5Chat`]). [`send`](ChatSession::send) streams a reply through
+//!   [`LlamaChat`], [`Qwen3_5Chat`]). [`send`](ChatSession::send) streams a
+//!   reply through
 //!   [`decode_cached_observed`](bunsen::kits::support::decoding::decode_cached_observed),
 //!   and prefills only what the cache does not already hold.
 //! - [`search_config`]: the search a checkpoint's generation policy says.
 //! - Every family's tokenizer is a
 //!   [`BunsenTokenizer`](bunsen::kits::support::tokens::BunsenTokenizer):
-//!   Qwen3's and Gemma's from their `tokenizer.json`, nanochat's from its
-//!   `tokenizer.pkl`; a chat holds it as a
+//!   Qwen3's, Gemma's and Llama's from their `tokenizer.json`, nanochat's from
+//!   its `tokenizer.pkl`; a chat holds it as a
 //!   [`Tokenizer`](bunsen::kits::support::tokens::Tokenizer).
 //! - [`ChatTemplate`] and [`ChatMessage`]: a checkpoint's chat template, a
 //!   conversation rendered as `transformers` renders it.
@@ -30,9 +32,9 @@
 //!   defaults, and each family's `default`).
 //!
 //! `bunsen-tool chat` runs them. Its `list`, `fetch`, `run` and `repl` take
-//! a checkpoint of any family by its name; `family qwen3`, `family gemma`
-//! and `family nanochat` have the same commands for one family, its own
-//! default by default, with only the flags that apply to it:
+//! a checkpoint of any family by its name; `family qwen3`, `family gemma`,
+//! `family llama` and `family nanochat` have the same commands for one family,
+//! its own default by default, with only the flags that apply to it:
 //!
 //! ```text
 //! bunsen-tool chat list

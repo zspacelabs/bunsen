@@ -27,3 +27,29 @@ pub fn load_llama_tensors(
 ) -> BunsenResult<NamedTensorsApplied> {
     load_lm_rekeyed(model, tensors, llama_rekey(), dtype)
 }
+
+/// The model of `loaded`'s checkpoint (its `checkpoint`, one file or
+/// shards), built from `config`: the weights in the stored dtype (bf16 from
+/// Llama 3 on) where `policy` and the device allow it, never f16 (Llama 2's
+/// stored dtype), whose range a bf16-trained model's activations exceed.
+///
+/// # Errors
+/// As
+/// [`load_transformers_lm`](crate::kits::support::transformers::interop::load_transformers_lm)
+/// and [`load_llama_tensors`].
+#[cfg(feature = "cache")]
+pub fn load_llama(
+    loaded: &crate::data::resources::LoadedResourceSet,
+    config: &crate::kits::language::generation::llama::LlamaContractConfig,
+    device: &burn::tensor::Device,
+    policy: crate::data::formats::LoadPolicy,
+) -> BunsenResult<LmDecoderModel> {
+    crate::kits::support::transformers::interop::load_transformers_lm(
+        loaded,
+        crate::kits::language::generation::llama::pretrained::CHECKPOINT,
+        config,
+        device,
+        policy,
+        |model, tensors, dtype| load_llama_tensors(model, tensors, Some(dtype)),
+    )
+}
