@@ -165,6 +165,12 @@ pub struct CausalDecoderBlockConfig {
     #[config(default = false)]
     pub layer_scale: bool,
 
+    /// Whether each sublayer's residual is scaled by `tanh(g)` of a learned
+    /// scalar `g` of its own, starting at the given value (a Flamingo-style
+    /// gated residual); `None`, no gate.
+    #[config(default = "None")]
+    pub tanh_gate: Option<f64>,
+
     /// Each sublayer's stochastic depth: the probability of dropping its
     /// residual for a whole sample in training (timm's `drop_path`); 0,
     /// none.
@@ -246,6 +252,7 @@ impl CausalDecoderBlockConfig {
                 self.attn_norm.then(|| self.norm.clone()),
             ))
             .with_layer_scale(self.layer_scale)
+            .with_tanh_gate(self.tanh_gate)
             .with_drop_path(self.drop_path)
             .try_init(self.attn.try_init(layer_index, device)?, d_model, device)?,
             mlp: sandwich(ResidualSublayerConfig::placed(
@@ -253,6 +260,7 @@ impl CausalDecoderBlockConfig {
                 Some(self.norm.clone()),
             ))
             .with_layer_scale(self.layer_scale)
+            .with_tanh_gate(self.tanh_gate)
             .with_drop_path(self.drop_path)
             .try_init(self.mlp.try_init(device)?, d_model, device)?,
             mlp_scale: self
@@ -286,6 +294,9 @@ impl CausalDecoderBlockConfig {
 /// With a [`layer_scale`](CausalDecoderBlockConfig::layer_scale), each
 /// sublayer's residual is scaled per channel by a learned `γ`:
 /// `x = x + γ_attn ⊙ attn(attn_norm(x))`, and the same for the feed-forward.
+/// With a [`tanh_gate`](CausalDecoderBlockConfig::tanh_gate), each is scaled
+/// by `tanh` of a learned scalar of its own:
+/// `x = x + tanh(g_attn) · attn(attn_norm(x))`.
 ///
 /// Its token mixer is attention, or a gated `DeltaNet` ([`TokenMixer`]): a
 /// hybrid stack's linear layers, which carry a
@@ -314,6 +325,8 @@ impl CausalDecoderBlockConfig {
 /// - [`layer_scale`](CausalDecoderBlockConfig::layer_scale): `CaiT`'s
 ///   `LayerScale`, and ZONOS3's codec trunk's `attention_scale` and
 ///   `ffn_scale`.
+/// - [`tanh_gate`](CausalDecoderBlockConfig::tanh_gate): Mllama's vision
+///   encoder's global layers' `gate_attn` and `gate_ffn`.
 #[derive(Module, Debug)]
 pub struct CausalDecoderBlock {
     /// The token-mixer sublayer: its input norm (`pre`), if the block has
@@ -607,7 +620,7 @@ impl CanonicalKeys for CausalDecoderBlock {
         // Each sublayer is a `ResidualSublayer`: its norm is its `pre`, or
         // its `out` after the sum, or its `post` on a res-post-norm block
         // (which has neither); its output norm its `post`, its module its
-        // `branch`, its layer scale its `scale`.
+        // `branch`, its layer scale its `scale`, its gate its `gate`.
         let norm = |out: bool, pre: bool, post: bool| match (out, pre, post) {
             (true, ..) => "out.",
             (false, false, true) => "post.",
@@ -628,6 +641,8 @@ impl CanonicalKeys for CausalDecoderBlock {
         Rekey::keep_rest()
             .exact("attn_layer_scale", "attn.scale")
             .exact("mlp_layer_scale", "mlp.scale")
+            .exact("attn_gate", "attn.gate")
+            .exact("mlp_gate", "mlp.gate")
             .rename("attn_norm.", format!("attn.{attn_norm}"))
             .rename("attn_post_norm.", "attn.post.")
             .rename("attn.", "attn.branch.")
@@ -928,6 +943,33 @@ mod tests {
             rekey.apply("attn.c_q.weight").as_deref(),
             Some("attn.branch.c_q.weight")
         );
+    }
+
+    /// A gate on each sublayer: both get a `[1]` scalar of their own,
+    /// starting at the configured value, at the canonical names `attn_gate`
+    /// and `mlp_gate`; none without it.
+    #[test]
+    #[serial]
+    fn test_tanh_gates() {
+        let device = cpu_device();
+        let config = CausalDecoderBlockConfig::new(
+            CausalSelfAttentionConfig::new(4, 2, 16).into(),
+            crate::blocks::mlp::BunsenGatedMlpConfig::new(16, 24).into(),
+        );
+        let plain = config.init(0, &device);
+        assert!(plain.attn.gate.is_none() && plain.mlp.gate.is_none());
+        let block: CausalDecoderBlock = config.with_tanh_gate(Some(0.25)).init(0, &device);
+        for gate in [&block.attn.gate, &block.mlp.gate] {
+            let gate = gate.as_ref().expect("a gate");
+            assert_eq!(gate.dims(), [1]);
+            gate.val().into_data().assert_eq(
+                &Tensor::<1>::from_floats([0.25], &device).into_data(),
+                false,
+            );
+        }
+        let rekey = block.canonical_rekey();
+        assert_eq!(rekey.apply("attn_gate").as_deref(), Some("attn.gate"));
+        assert_eq!(rekey.apply("mlp_gate").as_deref(), Some("mlp.gate"));
     }
 
     /// With post norms named, `layer_rekey` maps each of the four norms to its
