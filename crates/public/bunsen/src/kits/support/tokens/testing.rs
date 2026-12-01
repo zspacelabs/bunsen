@@ -184,6 +184,42 @@ pub fn toy_sentencepiece_json() -> String {
     .to_string()
 }
 
+/// A toy tokenizer shaped as Llama 2's `tokenizer.json` is written: a
+/// normalizer that always prepends `▁` and turns spaces into `▁`, no
+/// pre-tokenizer, a BPE over `<unk>` 0, `<s>` 1, `</s>` 2, `▁` 3, `▁▁` 4, `a`
+/// 5, `▁a` 6 and `b` 7 (merging `▁ ▁` before `▁ a`), and the `▁`-to-space,
+/// byte-fallback, fuse and strip decoder.
+pub fn toy_llama2_json() -> String {
+    let special = |id: usize, content: &str| {
+        json!({"id": id, "content": content, "single_word": false, "lstrip": false,
+               "rstrip": false, "normalized": false, "special": true})
+    };
+    json!({
+        "version": "1.0",
+        "added_tokens": [special(0, "<unk>"), special(1, "<s>"), special(2, "</s>")],
+        "normalizer": {"type": "Sequence", "normalizers": [
+            {"type": "Prepend", "prepend": "▁"},
+            {"type": "Replace", "pattern": {"String": " "}, "content": "▁"}
+        ]},
+        "pre_tokenizer": null,
+        "post_processor": null,
+        "decoder": {"type": "Sequence", "decoders": [
+            {"type": "Replace", "pattern": {"String": "▁"}, "content": " "},
+            {"type": "ByteFallback"},
+            {"type": "Fuse"},
+            {"type": "Strip", "content": " ", "start": 1, "stop": 0}
+        ]},
+        "model": {
+            "type": "BPE", "dropout": null, "unk_token": "<unk>", "continuing_subword_prefix": null,
+            "end_of_word_suffix": null, "fuse_unk": true, "byte_fallback": true,
+            "ignore_merges": false,
+            "vocab": {"<unk>": 0, "<s>": 1, "</s>": 2, "▁": 3, "▁▁": 4, "a": 5, "▁a": 6, "b": 7},
+            "merges": ["▁ ▁", "▁ a"]
+        }
+    })
+    .to_string()
+}
+
 /// A toy byte-level tokenizer, as Qwen3's `tokenizer.json` is built: GPT-2's
 /// byte alphabet, a few merges (to `hello`, 259, and ` w`), an NFC
 /// normalizer, Qwen's `Split` then `ByteLevel` pre-tokenizer, unused pieces up
