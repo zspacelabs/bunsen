@@ -18,6 +18,11 @@
 //!
 //! `W` is the width the experts run at: the model's, or a latent's.
 //!
+//! A stack larger than one buffer of its device holds (wgpu's 2 GiB) comes
+//! in groups of consecutive experts, each group's pair packed so; every
+//! strategy runs the groups in turn into one sum, and keeps each batch of
+//! its own under the device's buffer size.
+//!
 //! How the rows reach their experts is an [`ExpertDispatchStrategy`]. Every
 //! strategy computes the same function; [`DenseMasked`] is its definition,
 //! and a strategy is accepted by agreeing with it.
@@ -41,37 +46,69 @@ use burn::{
 };
 
 use crate::{
-    burner::tensor::{
-        Widening,
-        WideningScope,
+    burner::{
+        device::max_buffer_bytes,
+        tensor::{
+            Widening,
+            WideningScope,
+        },
     },
     contracts::unpack_shape_contract,
 };
 
-/// A packed stack of `SwiGLU` experts, as [`expert_dispatch`] reads them.
+/// A packed stack of `SwiGLU` experts, as [`expert_dispatch`] reads them: in
+/// groups of consecutive experts, each group's pair packed as the module
+/// docs lay out. A stack one buffer of its device holds is one group
+/// ([`whole`](Self::whole)).
 #[derive(Clone, Debug)]
 pub struct PackedExperts {
-    /// `[E, 2H, W]`: each expert's gate rows, then its up rows.
-    pub gate_up: Tensor<3>,
+    /// Each group's `[E_g, 2H, W]`, in expert order: its experts' gate rows,
+    /// then their up rows.
+    pub gate_up: Vec<Tensor<3>>,
 
-    /// `[E, W, H]`: each expert's down projection.
-    pub down: Tensor<3>,
+    /// Each group's `[E_g, W, H]`, in expert order: its experts' down
+    /// projections.
+    pub down: Vec<Tensor<3>>,
 }
 
 impl PackedExperts {
-    /// The expert count, `E`.
+    /// The experts as one group.
+    pub fn whole(
+        gate_up: Tensor<3>,
+        down: Tensor<3>,
+    ) -> Self {
+        Self {
+            gate_up: vec![gate_up],
+            down: vec![down],
+        }
+    }
+
+    /// The expert count, `E`, over every group.
     pub fn n_experts(&self) -> usize {
-        self.gate_up.dims()[0]
+        self.gate_up.iter().map(|t| t.dims()[0]).sum()
     }
 
     /// The experts' hidden width, `H`.
     pub fn hidden(&self) -> usize {
-        self.down.dims()[2]
+        self.down[0].dims()[2]
     }
 
     /// The width the experts read and write, `W`.
     pub fn width(&self) -> usize {
-        self.down.dims()[1]
+        self.down[0].dims()[1]
+    }
+
+    /// Each group: its first expert, and its pair.
+    fn groups(&self) -> impl Iterator<Item = (usize, &Tensor<3>, &Tensor<3>)> {
+        let mut first = 0;
+        self.gate_up
+            .iter()
+            .zip(&self.down)
+            .map(move |(gate_up, down)| {
+                let at = first;
+                first += gate_up.dims()[0];
+                (at, gate_up, down)
+            })
     }
 
     /// `silu(gate) ⊙ up` of a `[.., 2H]` projection, `[.., H]`.
@@ -105,6 +142,7 @@ pub enum ExpertDispatchStrategy {
     /// largest one's size and the experts' count up, each to a power of two
     /// (into a scratch row, at weight zero), so a shape-keyed autotune sees
     /// recurring shapes; exact, since the padding is sized from the buckets.
+    /// On a device with a buffer cap, the experts run in batches under it.
     /// A prefill's form.
     Bucketed,
 
@@ -163,8 +201,9 @@ impl ExpertDispatchStrategy {
 /// - `[N, W]`.
 ///
 /// # Panics
-/// If the shapes disagree, or (for
-/// [`Bucketed`](ExpertDispatchStrategy::Bucketed)) an id is not an expert.
+/// If the shapes disagree, the groups' pairs disagree in number or in their
+/// experts, or (for [`Bucketed`](ExpertDispatchStrategy::Bucketed)) an id
+/// is not an expert.
 pub fn expert_dispatch(
     x: Tensor<2>,
     ids: Tensor<2, Int>,
@@ -189,9 +228,21 @@ pub fn expert_dispatch(
         &weights.dims(),
         &[("N", n), ("k", k)]
     );
+    assert!(
+        experts.gate_up.len() == experts.down.len()
+            && experts
+                .gate_up
+                .iter()
+                .zip(&experts.down)
+                .all(|(gate_up, down)| gate_up.dims()[0] == down.dims()[0]),
+        "the experts' gate_up and down groups disagree"
+    );
     let y = Widening::F32.around(x.dtype(), |scope| match strategy.resolve(n) {
         ExpertDispatchStrategy::DenseMasked => dense_masked(x, ids, weights, experts, scope),
-        ExpertDispatchStrategy::Bucketed => bucketed(x, ids, weights, experts, scope),
+        ExpertDispatchStrategy::Bucketed => {
+            let cap = max_buffer_bytes(&x.device());
+            bucketed(x, ids, weights, experts, scope, cap)
+        }
         ExpertDispatchStrategy::Gathered | ExpertDispatchStrategy::Auto => {
             gathered(x, ids, weights, experts, scope)
         }
@@ -205,8 +256,9 @@ pub fn expert_dispatch(
     y
 }
 
-/// Every expert on every row, `[E, N, W]`, weighted by the dense routing
-/// matrix and summed in `scope`'s compute dtype.
+/// Every expert on every row, `[E_g, N, W]` group by group, weighted by the
+/// dense routing matrix's columns of the group and summed in `scope`'s
+/// compute dtype.
 fn dense_masked(
     x: Tensor<2>,
     ids: Tensor<2, Int>,
@@ -216,13 +268,6 @@ fn dense_masked(
 ) -> Tensor<2> {
     let [n, w] = unpack_shape_contract!(["N", "W"], &x.dims());
     let (e, h) = (experts.n_experts(), experts.hidden());
-    // [E, N, 2H] -> [E, N, H] -> [E, N, W]
-    let projected = x
-        .unsqueeze::<3>()
-        .expand([e, n, w])
-        .matmul(experts.gate_up.clone().swap_dims(1, 2));
-    let outputs = scope
-        .widen(PackedExperts::activate(projected, h).matmul(experts.down.clone().swap_dims(1, 2)));
     // [N, E]: each row's weights at its chosen experts, zero elsewhere.
     let dense = Tensor::<2>::zeros([n, e], (&weights.device(), scope.compute())).scatter(
         1,
@@ -230,14 +275,34 @@ fn dense_masked(
         scope.widen(weights),
         IndexingUpdateOp::Add,
     );
-    (outputs * dense.swap_dims(0, 1).unsqueeze_dim::<3>(2))
-        .sum_dim(0)
-        .reshape([n, w])
+    let mut y: Option<Tensor<2>> = None;
+    for (first, gate_up, down) in experts.groups() {
+        let eg = gate_up.dims()[0];
+        // [E_g, N, 2H] -> [E_g, N, H] -> [E_g, N, W]
+        let projected = x
+            .clone()
+            .unsqueeze::<3>()
+            .expand([eg, n, w])
+            .matmul(gate_up.clone().swap_dims(1, 2));
+        let outputs =
+            scope.widen(PackedExperts::activate(projected, h).matmul(down.clone().swap_dims(1, 2)));
+        let routed = dense.clone().slice(s![.., first..first + eg]);
+        let part = (outputs * routed.swap_dims(0, 1).unsqueeze_dim::<3>(2))
+            .sum_dim(0)
+            .reshape([n, w]);
+        y = Some(match y {
+            Some(y) => y + part,
+            None => part,
+        });
+    }
+    y.expect("experts in a group")
 }
 
-/// Each row's `k` experts gathered: `[N k, 2H, W]` and `[N k, W, H]`, one
-/// batched matmul each, weighted and summed over `k` in `scope`'s compute
-/// dtype.
+/// Each row's `k` experts gathered, group by group: `[N k, 2H, W]` and
+/// `[N k, W, H]`, one batched matmul each, weighted and summed over `k` in
+/// `scope`'s compute dtype. Of a stack in several groups, each group gathers
+/// every row's ids shifted to it and clamped into it, the weights of the
+/// ids outside it zero: no host read, `G` times the gathers.
 fn gathered(
     x: Tensor<2>,
     ids: Tensor<2, Int>,
@@ -247,43 +312,70 @@ fn gathered(
 ) -> Tensor<2> {
     let [n, w] = unpack_shape_contract!(["N", "W"], &x.dims());
     let [k] = unpack_shape_contract!(["N", "k"], &ids.dims(), &["k"], &[("N", n)]);
-    let h = experts.hidden();
-    let flat = ids.reshape([n * k]);
-    let gate_up = experts.gate_up.clone().select(0, flat.clone());
-    let down = experts.down.clone().select(0, flat);
+    let (e, h) = (experts.n_experts(), experts.hidden());
     // [N k, 1, W]
     let rows = x
         .unsqueeze_dim::<3>(1)
         .expand([n, k, w])
         .reshape([n * k, 1, w]);
-    let projected = rows.matmul(gate_up.swap_dims(1, 2));
-    let outputs = scope.widen(
-        PackedExperts::activate(projected, h)
-            .matmul(down.swap_dims(1, 2))
-            .reshape([n, k, w]),
-    );
-    (outputs * scope.widen(weights).unsqueeze_dim::<3>(2))
-        .sum_dim(1)
-        .reshape([n, w])
+    let weights = scope.widen(weights);
+    let mut y: Option<Tensor<2>> = None;
+    for (first, gate_up, down) in experts.groups() {
+        let eg = gate_up.dims()[0];
+        let (local, weights) = if eg == e {
+            (ids.clone(), weights.clone())
+        } else {
+            let local = ids.clone().sub_scalar(first as i64);
+            let outside = local
+                .clone()
+                .lower_elem(0)
+                .bool_or(local.clone().greater_equal_elem(eg as i64));
+            (
+                local.clamp(0, eg as i64 - 1),
+                weights.clone().mask_fill(outside, 0.0),
+            )
+        };
+        let flat = local.reshape([n * k]);
+        let projected = rows
+            .clone()
+            .matmul(gate_up.clone().select(0, flat.clone()).swap_dims(1, 2));
+        let outputs = scope.widen(
+            PackedExperts::activate(projected, h)
+                .matmul(down.clone().select(0, flat).swap_dims(1, 2))
+                .reshape([n, k, w]),
+        );
+        let part = (outputs * weights.unsqueeze_dim::<3>(2))
+            .sum_dim(1)
+            .reshape([n, w]);
+        y = Some(match y {
+            Some(y) => y + part,
+            None => part,
+        });
+    }
+    y.expect("experts in a group")
 }
 
-/// The rows grouped by expert, all the hit experts run as one batched
-/// matmul: `[E', M, W]`, `M` the largest bucket and `E'` the hit experts'
-/// count, each rounded up to a power of two. The padding reads row 0 and a
-/// zero weight, and is scattered into an `[N + 1, W]` sum's last row, in
-/// `scope`'s compute dtype.
+/// The rows grouped by expert, group by group of the stack, its hit experts
+/// run in batched matmuls: `[E', M, W]`, `M` the batch's largest bucket and
+/// `E'` its hit experts' count, each rounded up to a power of two. The
+/// padding reads row 0 and a zero weight, and is scattered into an
+/// `[N + 1, W]` sum's last row, in `scope`'s compute dtype.
+///
+/// A group's hit experts run in one batch, or, under a buffer cap in bytes
+/// (the device's [`max_buffer_bytes`]), in as few as keep each batch's
+/// activations and gathered weights under it.
 fn bucketed(
     x: Tensor<2>,
     ids: Tensor<2, Int>,
     weights: Tensor<2>,
     experts: &PackedExperts,
     scope: &WideningScope,
+    cap: Option<u64>,
 ) -> Tensor<2> {
     let [n, w] = unpack_shape_contract!(["N", "W"], &x.dims());
     let [k] = unpack_shape_contract!(["N", "k"], &ids.dims(), &["k"], &[("N", n)]);
     let (e, h) = (experts.n_experts(), experts.hidden());
     let device = x.device();
-
     let chosen: Vec<i64> = ids
         .into_data()
         .try_into_vec_as::<i64>()
@@ -297,66 +389,11 @@ fn bucketed(
             .unwrap_or_else(|| panic!("expert id {id} of {e} experts"));
         buckets[id].push(position);
     }
-    let hit: Vec<usize> = (0..e).filter(|&i| !buckets[i].is_empty()).collect();
-    let slots = hit.len().next_power_of_two();
-    let depth = hit
-        .iter()
-        .map(|&i| buckets[i].len())
-        .max()
-        .unwrap_or(1)
-        .next_power_of_two();
-
-    // Per slot and depth: the row read, the row written, the weight's flat
-    // position. Padding reads row 0, writes the scratch row `n`, and weighs
-    // by the appended zero at `n k`.
-    let cells = slots * depth;
-    let (mut reads, mut writes, mut picks) = (
-        Vec::with_capacity(cells),
-        Vec::with_capacity(cells),
-        Vec::with_capacity(cells),
-    );
-    let mut slot_experts = Vec::with_capacity(slots);
-    for slot in 0..slots {
-        let bucket = hit.get(slot).map_or(&[][..], |&i| &buckets[i][..]);
-        slot_experts.push(hit.get(slot).copied().unwrap_or(hit[0]) as i64);
-        for d in 0..depth {
-            match bucket.get(d) {
-                Some(&p) => {
-                    reads.push((p / k) as i64);
-                    writes.push((p / k) as i64);
-                    picks.push(p as i64);
-                }
-                None => {
-                    reads.push(0);
-                    writes.push(n as i64);
-                    picks.push((n * k) as i64);
-                }
-            }
-        }
-    }
     let index = |v: Vec<i64>| {
         let len = v.len();
         Tensor::<1, Int>::from_data(TensorData::new(v, [len]), &device)
     };
-
-    // [E', 2H, W] and [E', W, H]: the stack itself when every expert is hit
-    // in order, else the hit experts gathered.
-    let (gate_up, down) = if slots == e && hit.len() == e {
-        (experts.gate_up.clone(), experts.down.clone())
-    } else {
-        let slot_experts = index(slot_experts);
-        (
-            experts.gate_up.clone().select(0, slot_experts.clone()),
-            experts.down.clone().select(0, slot_experts),
-        )
-    };
-    // [E', M, W]
-    let batch = x.select(0, index(reads)).reshape([slots, depth, w]);
-    let out = PackedExperts::activate(batch.matmul(gate_up.swap_dims(1, 2)), h)
-        .matmul(down.swap_dims(1, 2))
-        .reshape([cells, w]);
-    let out = scope.widen(out);
-
+    // The weights, flat, with a zero at `n k` for the padding.
     let flat_weights = Tensor::cat(
         vec![
             scope.widen(weights).reshape([n * k]),
@@ -364,10 +401,88 @@ fn bucketed(
         ],
         0,
     );
-    let scaled = out * flat_weights.select(0, index(picks)).unsqueeze_dim(1);
-    Tensor::<2>::zeros([n + 1, w], (&device, scope.compute()))
-        .select_assign(0, index(writes), scaled, IndexingUpdateOp::Add)
-        .slice(s![..n])
+    // Bytes of one slot's activations per row of depth, and of its weights.
+    let element = x.dtype().size().max(4);
+    let (slot_row_bytes, slot_weight_bytes) = (2 * h * element, 3 * h * w * element);
+    let mut sum = Tensor::<2>::zeros([n + 1, w], (&device, scope.compute()));
+    for (first, gate_up, down) in experts.groups() {
+        let eg = gate_up.dims()[0];
+        let hit: Vec<usize> = (0..eg)
+            .filter(|&i| !buckets[first + i].is_empty())
+            .collect();
+        let Some(depth) = hit.iter().map(|&i| buckets[first + i].len()).max() else {
+            continue;
+        };
+        let depth = depth.next_power_of_two();
+        let per_batch = cap.map_or(hit.len(), |cap| {
+            let fits = (cap as usize / (depth * slot_row_bytes))
+                .min(cap as usize / slot_weight_bytes)
+                .max(1);
+            // The batch rounds up to a power of two: keep it under the cap.
+            1 << (usize::BITS - 1 - fits.leading_zeros())
+        });
+        for batch in hit.chunks(per_batch) {
+            let slots = batch.len().next_power_of_two();
+            let depth = batch
+                .iter()
+                .map(|&i| buckets[first + i].len())
+                .max()
+                .unwrap_or(1)
+                .next_power_of_two();
+            // Per slot and depth: the row read, the row written, the
+            // weight's flat position. Padding reads row 0, writes the scratch
+            // row `n`, and weighs by the appended zero at `n k`.
+            let cells = slots * depth;
+            let (mut reads, mut writes, mut picks) = (
+                Vec::with_capacity(cells),
+                Vec::with_capacity(cells),
+                Vec::with_capacity(cells),
+            );
+            let mut slot_experts = Vec::with_capacity(slots);
+            for slot in 0..slots {
+                let local = batch.get(slot).copied();
+                let bucket = local.map_or(&[][..], |i| &buckets[first + i][..]);
+                slot_experts.push(local.unwrap_or(batch[0]) as i64);
+                for d in 0..depth {
+                    match bucket.get(d) {
+                        Some(&p) => {
+                            reads.push((p / k) as i64);
+                            writes.push((p / k) as i64);
+                            picks.push(p as i64);
+                        }
+                        None => {
+                            reads.push(0);
+                            writes.push(n as i64);
+                            picks.push((n * k) as i64);
+                        }
+                    }
+                }
+            }
+            // [E', 2H, W] and [E', W, H]: the group itself when every one of
+            // its experts is in the batch in order, else the batch's gathered.
+            let (gate_up, down) = if slots == eg && batch.len() == eg {
+                (gate_up.clone(), down.clone())
+            } else {
+                let slot_experts = index(slot_experts);
+                (
+                    gate_up.clone().select(0, slot_experts.clone()),
+                    down.clone().select(0, slot_experts),
+                )
+            };
+            // [E', M, W]
+            let rows = x.clone().select(0, index(reads)).reshape([slots, depth, w]);
+            let out = PackedExperts::activate(rows.matmul(gate_up.swap_dims(1, 2)), h)
+                .matmul(down.swap_dims(1, 2))
+                .reshape([cells, w]);
+            let scaled = scope.widen(out)
+                * flat_weights
+                    .clone()
+                    .select(0, index(picks))
+                    .unsqueeze_dim(1);
+            sum = sum.select_assign(0, index(writes), scaled, IndexingUpdateOp::Add);
+        }
+    }
+    sum.slice(s![..n])
 }
 
 #[cfg(test)]
@@ -394,10 +509,10 @@ mod tests {
         w: usize,
         device: &Device,
     ) -> PackedExperts {
-        PackedExperts {
-            gate_up: seeded_tensor(1, [e, 2 * h, w], Distribution::Normal(0.0, 0.3), device),
-            down: seeded_tensor(2, [e, w, h], Distribution::Normal(0.0, 0.3), device),
-        }
+        PackedExperts::whole(
+            seeded_tensor(1, [e, 2 * h, w], Distribution::Normal(0.0, 0.3), device),
+            seeded_tensor(2, [e, w, h], Distribution::Normal(0.0, 0.3), device),
+        )
     }
 
     /// `DenseMasked` written out row by row: each chosen expert's `SwiGLU`,
@@ -412,12 +527,11 @@ mod tests {
         let weights = Tensor::<2>::from_data([[0.7f32, 0.3], [0.5, 0.5], [0.1, 0.9]], &device);
 
         let expert = |e: usize, row: Tensor<2>| {
-            let gate_up = experts
-                .gate_up
+            let gate_up = experts.gate_up[0]
                 .clone()
                 .slice(s![e..e + 1])
                 .reshape([2 * h, w]);
-            let down = experts.down.clone().slice(s![e..e + 1]).reshape([w, h]);
+            let down = experts.down[0].clone().slice(s![e..e + 1]).reshape([w, h]);
             let p = row.matmul(gate_up.transpose());
             let act = silu(p.clone().slice(s![.., ..h])) * p.slice(s![.., h..]);
             act.matmul(down.transpose())
@@ -546,6 +660,111 @@ mod tests {
         }
     }
 
+    /// `experts` in groups of `sizes` consecutive experts.
+    fn grouped(
+        experts: &PackedExperts,
+        sizes: &[usize],
+    ) -> PackedExperts {
+        let (mut gate_up, mut down, mut first) = (Vec::new(), Vec::new(), 0);
+        for &size in sizes {
+            gate_up.push(experts.gate_up[0].clone().slice(s![first..first + size]));
+            down.push(experts.down[0].clone().slice(s![first..first + size]));
+            first += size;
+        }
+        PackedExperts { gate_up, down }
+    }
+
+    /// A stack in groups computes the whole stack's values by every
+    /// strategy: groups of one, of two, and uneven ones, a group no row
+    /// chooses among them; many rows and one. On the CPU and on the
+    /// performance device.
+    #[test]
+    #[serial]
+    fn test_groups_are_whole() {
+        let gpu = performance_device();
+        let _memory = DeviceMemoryGuard::new(&gpu);
+        for device in [cpu_device(), gpu.clone()] {
+            let (e, h, w) = (5, 6, 4);
+            let whole = experts(e, h, w, &device);
+            // Expert 4 is never chosen.
+            let ids = Tensor::<2, Int>::from_data(
+                [[0, 1], [0, 2], [3, 0], [0, 1], [2, 0], [1, 3], [0, 2]],
+                &device,
+            );
+            let weights: Tensor<2> =
+                seeded_tensor(7, [7, 2], Distribution::Uniform(0.0, 1.0), &device);
+            let x: Tensor<2> = seeded_tensor(4, [7, w], Distribution::Default, &device);
+            for rows in [7, 1] {
+                let (x, ids, weights) = (
+                    x.clone().slice(s![..rows]),
+                    ids.clone().slice(s![..rows]),
+                    weights.clone().slice(s![..rows]),
+                );
+                let reference = expert_dispatch(
+                    x.clone(),
+                    ids.clone(),
+                    weights.clone(),
+                    &whole,
+                    ExpertDispatchStrategy::DenseMasked,
+                );
+                for sizes in [&[1, 1, 1, 1, 1][..], &[2, 2, 1], &[3, 2], &[4, 1]] {
+                    let experts = grouped(&whole, sizes);
+                    assert_eq!(experts.n_experts(), e);
+                    for strategy in [
+                        ExpertDispatchStrategy::DenseMasked,
+                        ExpertDispatchStrategy::Bucketed,
+                        ExpertDispatchStrategy::Gathered,
+                    ] {
+                        assert_tensors_close(
+                            &expert_dispatch(
+                                x.clone(),
+                                ids.clone(),
+                                weights.clone(),
+                                &experts,
+                                strategy,
+                            ),
+                            &reference,
+                            Tolerance::rel_abs(1e-5, 1e-6),
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// Under a buffer cap too small for a group's hit experts at once,
+    /// `Bucketed` runs them in batches, a slot at a time at the least, to
+    /// the same values.
+    #[test]
+    fn test_capped_buckets_are_whole() {
+        let device = cpu_device();
+        let (e, h, w) = (5, 6, 4);
+        let experts = experts(e, h, w, &device);
+        let ids = Tensor::<2, Int>::from_data(
+            [[0, 1], [0, 2], [3, 0], [0, 1], [2, 0], [1, 3], [0, 2]],
+            &device,
+        );
+        let weights: Tensor<2> = seeded_tensor(7, [7, 2], Distribution::Uniform(0.0, 1.0), &device);
+        let x: Tensor<2> = seeded_tensor(4, [7, w], Distribution::Default, &device);
+        let scope = Widening::F32.scope(x.dtype());
+        let run = |cap| {
+            bucketed(
+                x.clone(),
+                ids.clone(),
+                weights.clone(),
+                &experts,
+                &scope,
+                cap,
+            )
+        };
+        let whole = run(None);
+        // One slot's weights are 3 H W 4 = 288 bytes; its activations at
+        // depth 8 (expert 0's six rows, rounded up), 2 H 4 = 48 a row.
+        for cap in [1, 400, 800, 2000] {
+            assert_tensors_close(&run(Some(cap)), &whole, Tolerance::rel_abs(1e-5, 1e-6));
+        }
+    }
+
     /// `Auto` gathers for a few rows and buckets for more.
     #[test]
     fn test_auto_resolves_by_rows() {
@@ -577,10 +796,10 @@ mod tests {
         assert!(device.supports_dtype(DType::F64));
         let (e, h, w) = (4, 6, 5);
         let packed = experts(e, h, w, &device);
-        let experts = PackedExperts {
-            gate_up: packed.gate_up.cast(DType::F64),
-            down: packed.down.cast(DType::F64),
-        };
+        let experts = PackedExperts::whole(
+            packed.gate_up[0].clone().cast(DType::F64),
+            packed.down[0].clone().cast(DType::F64),
+        );
         let x = seeded_tensor::<2>(3, [3, w], Distribution::Default, &device).cast(DType::F64);
         let chosen = [[0, 2], [3, 0], [2, 1]];
         let ws = [[0.7f64, 0.3], [0.5, 0.5], [0.1, 0.9]];
@@ -588,12 +807,11 @@ mod tests {
         let weights = Tensor::<2>::from_data(ws, (&device, DType::F64));
 
         let expert = |e: usize, row: Tensor<2>| {
-            let gate_up = experts
-                .gate_up
+            let gate_up = experts.gate_up[0]
                 .clone()
                 .slice(s![e..e + 1])
                 .reshape([2 * h, w]);
-            let down = experts.down.clone().slice(s![e..e + 1]).reshape([w, h]);
+            let down = experts.down[0].clone().slice(s![e..e + 1]).reshape([w, h]);
             let p = row.matmul(gate_up.transpose());
             let act = silu(p.clone().slice(s![.., ..h])) * p.slice(s![.., h..]);
             act.matmul(down.transpose())
