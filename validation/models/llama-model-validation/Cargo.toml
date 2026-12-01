@@ -54,6 +54,7 @@ bunsen = { path = "../../../crates/public/bunsen", features = ["testing", "cache
 # The chat tokenizer and template, without the binary's audio capture and
 # publish targets.
 bunsen-tool = { path = "../../../crates/public/bunsen-tool", default-features = false }
+bunsen-test-images = { path = "../../../crates/dev/bunsen-test-images" }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 time = { workspace = true }

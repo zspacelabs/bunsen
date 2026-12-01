@@ -84,3 +84,51 @@ mod bf16 {
         check_row("llama-guard-3-8b");
     }
 }
+
+/// The bf16 decode of a Vision row: its image processed by bunsen, and
+/// `transformers`' prompt decoded through the KV cache, within twice its own
+/// bf16 error (at least 0.5).
+fn check_vision_row(row: &str) {
+    use llama_model_validation::{
+        load_vision_construct,
+        transformers_vision_reference,
+        vision_decode,
+    };
+    let device = Device::cuda(0);
+    let fixture = transformers_vision_reference();
+    let record = &fixture[row];
+    let own = record
+        .bf16
+        .f32_last_logits_max_abs
+        .expect("bf16's own error");
+    let bundle = load_vision_construct(row, &device, LoadPolicy::performance());
+    assert_eq!(
+        bundle.model.language_model.float_dtype(),
+        DType::BF16,
+        "{row}: performance() keeps bf16 where CUDA accelerates it"
+    );
+    let steps = vision_decode(
+        &bundle,
+        record,
+        &record.bf16.ids[..record.bf16.ids.len() - 1],
+        bunsen::ops::transformers::attention::KVCacheStorage::Auto,
+        &device,
+    );
+    check_decode(
+        &format!("{row} bf16 (transformers' own bf16 error {own:.3})"),
+        &record.bf16,
+        &steps,
+        NamedTolerance::new("bf16 logits", 5e-2, (2.0 * own).max(0.5)),
+        BF16_NEAR_TIE,
+    );
+}
+
+mod vision_bf16 {
+    use super::*;
+
+    #[test]
+    #[serial_test::serial]
+    fn llama_3_2_11b_vision_instruct() {
+        check_vision_row("llama-3.2-11b-vision-instruct");
+    }
+}

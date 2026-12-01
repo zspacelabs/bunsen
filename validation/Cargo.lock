@@ -927,6 +927,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "bunsen-test-images"
+version = "0.46.0"
+
+[[package]]
 name = "bunsen-tool"
 version = "0.46.0"
 dependencies = [
@@ -5397,6 +5401,7 @@ name = "llama-model-validation"
 version = "0.41.0"
 dependencies = [
  "bunsen",
+ "bunsen-test-images",
  "bunsen-tool",
  "burn",
  "serde",
