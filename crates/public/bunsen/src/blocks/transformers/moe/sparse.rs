@@ -371,6 +371,84 @@ mod tests {
         }
     }
 
+    /// The first layer's MoE block of each MoE toy (`testdata/qwen3/` and
+    /// `testdata/qwen3_5/`), loaded from the toy's own tensors, is
+    /// `transformers`' over the same input, by every dispatch strategy: the
+    /// Qwen3 toys' experts stored one tensor per expert and stacked at load
+    /// ([`Rekey::stack`]), `norm_topk_prob` on and off; the Qwen3.5 toy's
+    /// packed, with a gated shared expert.
+    ///
+    /// [`Rekey::stack`]: crate::burner::module::Rekey::stack
+    #[cfg(feature = "store")]
+    #[test]
+    #[serial]
+    fn test_sparse_moe_is_transformers() {
+        use crate::{
+            burner::module::Rekey,
+            support::testing::{
+                ToyFixture,
+                assert_io_close,
+                testdata,
+            },
+        };
+
+        let device = cpu_device();
+        let block = Rekey::keep_rest()
+            .stack(
+                "experts.",
+                "experts.gate_up_proj",
+                &["gate_proj.weight", "up_proj.weight"],
+            )
+            .stack("experts.", "experts.down_proj", &["down_proj.weight"])
+            .rename("gate.", "router.gate.");
+        for (file, prefix, width, norm_top_k, shared) in [
+            ("qwen3/toy_moe", "model.layers.0.mlp.", 24, true, None),
+            (
+                "qwen3/toy_moe_unnormalized",
+                "model.layers.0.mlp.",
+                24,
+                false,
+                None,
+            ),
+            (
+                "qwen3_5/toy_moe",
+                "model.language_model.layers.0.mlp.",
+                32,
+                true,
+                Some(24),
+            ),
+        ] {
+            let mut fixture = ToyFixture::load(testdata!(format!("{file}.safetensors")), &device);
+            let mut moe: SparseMoe = SparseMoeConfig::new(
+                TopKRouterConfig::new(width, 8, 2).with_norm_top_k(norm_top_k),
+                ExpertStackConfig::new(8, width, 16),
+            )
+            .with_shared(shared.map(|hidden| SharedExpertConfig::new(hidden).with_gated(true)))
+            .init(&device);
+            let applied = Rekey::drop_rest()
+                .mount(prefix, "", block.clone())
+                .load(&mut moe, fixture.take_weights(), None)
+                .unwrap();
+            assert!(
+                applied
+                    .applied
+                    .contains(&"experts.gate_up_proj".to_string())
+            );
+            for strategy in [
+                ExpertDispatchStrategy::DenseMasked,
+                ExpertDispatchStrategy::Bucketed,
+                ExpertDispatchStrategy::Gathered,
+            ] {
+                moe.experts.strategy = strategy;
+                assert_io_close(
+                    &format!("{file} {strategy:?}"),
+                    moe.forward(fixture.io("moe0_in")),
+                    fixture.io::<3>("moe0"),
+                );
+            }
+        }
+    }
+
     /// A shared expert of no hidden width, experts of another width than the
     /// layer with no latent, or a router over another number of experts than
     /// the stack, are `Illegal`.

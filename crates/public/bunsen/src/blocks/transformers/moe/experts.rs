@@ -90,7 +90,8 @@ impl ModuleInit<ExpertStack> for ExpertStackConfig {
 /// A packed stack of `SwiGLU` experts: `expert_e(x) = down_e · (silu(gate_e ·
 /// x) ⊙ (up_e · x))`, all `E` in two tensors, in the layout `transformers`
 /// packs its experts in (gate rows first). A checkpoint that stores one
-/// tensor per expert stacks them at load.
+/// tensor per expert stacks them at load
+/// ([`Rekey::stack`](crate::burner::module::Rekey::stack)).
 ///
 /// Built by [`ExpertStackConfig`].
 #[derive(Module, Debug)]

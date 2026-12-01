@@ -1,5 +1,8 @@
 //! Loading named tensors into a module.
-use alloc::collections::BTreeSet;
+use alloc::collections::{
+    BTreeMap,
+    BTreeSet,
+};
 
 use burn::{
     store::{
@@ -19,10 +22,16 @@ use crate::{
     burner::{
         module::{
             Rekey,
+            StackPart,
             Target,
             TensorLoadRowSplit,
+            TensorTransform,
         },
-        tensor::split_rows_data,
+        tensor::{
+            concat_rows_data,
+            reshape_data,
+            split_rows_data,
+        },
     },
     errors::{
         BunsenError,
@@ -489,9 +498,20 @@ impl Rekey {
         plan.check()?;
         let mut placed = Vec::new();
         let mut dropped = Vec::new();
+        let mut stacked: BTreeMap<String, Vec<StackedPart>> = BTreeMap::new();
         for (mut tensor, (_, target)) in tensors.into_iter().zip(plan.targets) {
             match target {
                 None => dropped.push(tensor.name),
+                Some(Target {
+                    path,
+                    transform,
+                    part: Some(part),
+                    ..
+                }) => stacked.entry(path).or_default().push(StackedPart {
+                    part,
+                    tensor,
+                    transform,
+                }),
                 Some(Target {
                     path,
                     transform: Some(f),
@@ -509,6 +529,9 @@ impl Rekey {
                 }
             }
         }
+        for (path, parts) in stacked {
+            placed.push(join_stacked(path, parts)?);
+        }
         let mut applied = apply_named_tensors_keeping(
             module,
             placed,
@@ -519,6 +542,86 @@ impl Rekey {
         applied.unused.extend(dropped);
         Ok(applied)
     }
+}
+
+/// One of the tensors a [`Rekey::stack`] joins, with where it sits and the
+/// change its target makes to it.
+struct StackedPart {
+    part: StackPart,
+    tensor: PackTensor,
+    transform: Option<TensorTransform>,
+}
+
+/// `parts`, all of the stacked `path` ([`Rekey::stack`]), as one deferred
+/// tensor: entry by entry along a new first axis, each entry's parts joined
+/// along their first axis in slot order. The parts are read, changed by
+/// their transforms and joined only when the tensor's data is drawn.
+///
+/// # Errors
+/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) when
+/// the parts differ in dtype, an entry's parts differ in their further axes,
+/// or the entries differ in shape.
+fn join_stacked(
+    path: String,
+    mut parts: Vec<StackedPart>,
+) -> BunsenResult<PackTensor> {
+    parts.sort_by_key(|p| p.part);
+    let first = &parts[0].tensor;
+    let dtype = first.dtype;
+    let slots = parts[0].part.slots;
+    let entries = parts.len() / slots;
+    // The first entry's shape, `[rows, ..rest]`, every entry's.
+    let entry: Vec<&PackTensor> = parts[..slots].iter().map(|p| &p.tensor).collect();
+    let rest = &entry[0].shape[1..];
+    let rows: usize = entry.iter().map(|t| t.shape[0]).sum();
+    let refuse = |why: String| {
+        Err(BunsenError::invalid_resource(format!(
+            "{path} stacks {entries} entries of {slots} parts: {why}"
+        )))
+    };
+    for (i, p) in parts.iter().enumerate() {
+        let (shape, model) = (&p.tensor.shape, &entry[i % slots].shape);
+        if p.tensor.dtype != dtype {
+            return refuse(format!(
+                "{} is {:?}, not {dtype:?}",
+                p.tensor.name, p.tensor.dtype
+            ));
+        }
+        if shape[..] != model[..] || &shape[1..] != rest {
+            return refuse(format!(
+                "{} is {:?}, not {:?}",
+                p.tensor.name,
+                shape.as_slice(),
+                model.as_slice()
+            ));
+        }
+    }
+    let mut shape = vec![entries, rows];
+    shape.extend_from_slice(rest);
+    let declared = shape.clone();
+    let parts: Vec<(PackTensor, Option<TensorTransform>)> =
+        parts.into_iter().map(|p| (p.tensor, p.transform)).collect();
+    Ok(burn::store::bridge::deferred(
+        path,
+        dtype,
+        burn::tensor::Shape::from(shape),
+        None,
+        move || {
+            let mut joined = Vec::with_capacity(entries);
+            for entry in parts.chunks(slots) {
+                let mut datas = Vec::with_capacity(slots);
+                for (tensor, transform) in entry {
+                    let data = burn::store::bridge::to_data(tensor)?;
+                    datas.push(match transform {
+                        Some(f) => f(data),
+                        None => data,
+                    });
+                }
+                joined.push(concat_rows_data(datas));
+            }
+            Ok(reshape_data(concat_rows_data(joined), declared.clone()))
+        },
+    ))
 }
 
 #[cfg(test)]
@@ -537,7 +640,10 @@ mod tests {
     use super::*;
     use crate::{
         errors::testing::ErrorMatcher,
-        support::testing::cpu_device,
+        support::testing::{
+            cpu_device,
+            tensor_to_vec_as,
+        },
     };
 
     #[derive(Module, Debug)]
@@ -570,6 +676,68 @@ mod tests {
         value: f32,
     ) -> PackTensor {
         bridge::from_data(TensorData::new(vec![value; n], [n]), name.to_string(), None)
+    }
+
+    /// A `[E, rows, cols]` parameter: an expert stack's, as tests load it.
+    #[derive(Module, Debug)]
+    struct Packed {
+        w: burn::module::Param<Tensor<3>>,
+    }
+
+    /// Per-expert tensors a [`Rekey::stack`] joins load one packed
+    /// parameter: entry by entry, each entry's parts in slot order, read only
+    /// as they are applied. A part of another shape or dtype, or an entry
+    /// missing a part, is refused.
+    #[test]
+    #[serial]
+    fn test_stacked_load() {
+        let device = cpu_device();
+        let rekey = Rekey::drop_rest().stack("experts.", "w", &["gate.weight", "up.weight"]);
+        let part = |e: usize, part: &str, rows: usize, cols: usize| {
+            let value = (10 * e) as f32 + if part == "gate" { 0.0 } else { 1.0 };
+            tensor(&format!("experts.{e}.{part}.weight"), rows, cols, value)
+        };
+        let parts = |up_cols: usize| -> Vec<PackTensor> {
+            (0..3)
+                .flat_map(|e| {
+                    [
+                        part(e, "up", 1, if e == 2 { up_cols } else { 3 }),
+                        part(e, "gate", 2, 3),
+                    ]
+                })
+                .collect()
+        };
+        let packed = || Packed {
+            w: burn::module::Param::from_tensor(Tensor::zeros([3, 3, 3], &device)),
+        };
+
+        let mut module = packed();
+        let applied = rekey.load(&mut module, parts(3), None).unwrap();
+        assert_eq!(applied.applied, ["w"]);
+        let rows: Vec<f32> = tensor_to_vec_as(&module.w.val().slice(burn::tensor::s![.., .., 0]));
+        assert_eq!(rows, [0.0, 0.0, 1.0, 10.0, 10.0, 11.0, 20.0, 20.0, 21.0]);
+
+        ErrorMatcher::invalid_resource()
+            .message_contains("experts.2.up.weight is [1, 4], not [1, 3]")
+            .assert_err(&rekey.load(&mut packed(), parts(4), None));
+        let mut wide = parts(3);
+        let last = wide.pop().unwrap();
+        let data = bridge::into_data(last).unwrap().convert::<f64>();
+        wide.push(bridge::from_data(
+            data,
+            "experts.2.gate.weight".into(),
+            None,
+        ));
+        ErrorMatcher::invalid_resource()
+            .message_contains("is F64")
+            .assert_err(&rekey.load(&mut packed(), wide, None));
+        let missing: Vec<PackTensor> = parts(3)
+            .into_iter()
+            .filter(|t| t.name != "experts.1.up.weight")
+            .collect();
+        ErrorMatcher::invalid_resource()
+            .message_contains("missing an entry or a part")
+            .assert_err(&rekey.load(&mut packed(), missing, None));
     }
 
     /// Tensors are batched in order up to the byte budget; a tensor over the
