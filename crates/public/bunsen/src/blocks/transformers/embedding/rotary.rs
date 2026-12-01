@@ -62,7 +62,8 @@ pub trait RotaryEmbeddingMeta {
 ///   ([`RotaryEmbeddingConfig::table_dtype`]).
 /// - ZONOS3 rotates half inputs in f32 ([`RotaryEmbeddingConfig::widening`]).
 /// - Gemma 3's global table scales its frequencies by [`RopeScaling::Linear`]
-///   at 8.
+///   at 8; Llama 3.1's and 3.2's by [`RopeScaling::NtkByParts`] (factor 8 and
+///   32, over a pretraining context of 8192).
 /// - [`RotaryDirection::Reverse`] is nanochat's convention;
 ///   [`RotaryDirection::Forward`] is the `RoFormer` convention, Llama's and
 ///   Qwen's.
@@ -149,19 +150,74 @@ pub enum RopeScaling {
         /// The factor.
         factor: f64,
     },
+
+    /// NTK-by-parts interpolation (`YaRN`'s paper, Peng et al. 2023), which
+    /// Llama 3.1 and 3.2 extend their context with (`rope_type: llama3`). By
+    /// each frequency's wavelength `λ = 2π / f` against the pretraining
+    /// context `C`, `r = C / λ`: a frequency of `r < low_freq_factor` is
+    /// divided by `factor`, one of `r > high_freq_factor` kept, and one
+    /// between blended, `(1 - γ) f / factor + γ f` with `γ = (r -
+    /// low_freq_factor) / (high_freq_factor - low_freq_factor)`.
+    ///
+    /// Llama 3.1's is a factor of 8 over a context of 8192, its band from 1
+    /// to 4; Llama 3.2's a factor of 32.
+    NtkByParts {
+        /// The factor the low frequencies are divided by.
+        factor: f64,
+
+        /// The ratio `r` under which a frequency is divided.
+        low_freq_factor: f64,
+
+        /// The ratio `r` over which a frequency is kept.
+        high_freq_factor: f64,
+
+        /// The context the model was pretrained on, `C`
+        /// (`original_max_position_embeddings`).
+        original_context: usize,
+    },
 }
 
 impl RopeScaling {
-    /// `inv_freq`, scaled.
-    pub fn scale_inverse_frequencies(
+    /// The inverse frequencies of a rotary of `base` over `rotary_dim`
+    /// dimensions, scaled.
+    pub fn inverse_frequencies(
         self,
-        inv_freq: Tensor<1>,
+        base: f64,
+        rotary_dim: usize,
+        device: &Device,
     ) -> Tensor<1> {
+        let inv_freq = inverse_frequency_table(base, rotary_dim, device);
         match self {
             Self::None => inv_freq,
             Self::Linear { factor } => inv_freq.div_scalar(factor),
+            Self::NtkByParts {
+                factor,
+                low_freq_factor,
+                high_freq_factor,
+                original_context,
+            } => {
+                // r = C / λ = C f / 2π.
+                let ratio = inv_freq
+                    .clone()
+                    .mul_scalar(original_context as f64 / (2.0 * core::f64::consts::PI));
+                let kept = ratio
+                    .sub_scalar(low_freq_factor)
+                    .div_scalar(high_freq_factor - low_freq_factor)
+                    .clamp(0.0, 1.0);
+                blend(inv_freq, kept, factor)
+            }
         }
     }
+}
+
+/// Each inverse frequency `f` between its interpolated value, `f / factor`,
+/// and itself, by its weight `γ` in `kept`: `(1 - γ) f / factor + γ f`.
+fn blend(
+    inv_freq: Tensor<1>,
+    kept: Tensor<1>,
+    factor: f64,
+) -> Tensor<1> {
+    inv_freq.clone().div_scalar(factor) * kept.clone().neg().add_scalar(1.0) + inv_freq * kept
 }
 
 /// The sign convention of a rotary embedding: which way each pair of head
@@ -381,7 +437,7 @@ impl ModuleInit<RotaryEmbedding> for RotaryEmbeddingConfig {
         let freq_matrix = frequency_table_range(
             self.start..self.start + self.seq_len,
             self.scaling
-                .scale_inverse_frequencies(inverse_frequency_table(self.base, rotary_dim, device)),
+                .inverse_frequencies(self.base, rotary_dim, device),
         );
 
         // Rounded on the host, as the reference rounds, and kept as the
@@ -673,6 +729,45 @@ mod tests {
             RotaryEmbeddingConfig::new(1, 2).scaling,
             RopeScaling::None,
             "unscaled by default"
+        );
+    }
+
+    /// NTK-by-parts at Llama 3.1's settings, as `transformers`'
+    /// `_compute_llama3_parameters` computes it, written out in f64: Llama 3.1
+    /// 8B's head (128, base 5e5, factor 8, low 1, high 4, context 8192) has
+    /// frequencies kept, divided and blended among its 64.
+    #[test]
+    fn test_ntk_by_parts_scaling() {
+        let device = cpu_device();
+        let (base, dim) = (500_000.0f64, 128usize);
+        let (factor, low, high, context) = (8.0f64, 1.0f64, 4.0f64, 8192.0f64);
+        let scaling = RopeScaling::NtkByParts {
+            factor,
+            low_freq_factor: low,
+            high_freq_factor: high,
+            original_context: 8192,
+        };
+        let got: Vec<f32> = tensor_to_vec_as(&scaling.inverse_frequencies(base, dim, &device));
+        let (mut kept, mut divided, mut blended) = (0, 0, 0);
+        for (i, got) in got.into_iter().enumerate() {
+            let f = 1.0 / base.powf((2 * i) as f64 / dim as f64);
+            let wavelen = 2.0 * core::f64::consts::PI / f;
+            let expected = if wavelen < context / high {
+                kept += 1;
+                f
+            } else if wavelen > context / low {
+                divided += 1;
+                f / factor
+            } else {
+                blended += 1;
+                let s = (context / wavelen - low) / (high - low);
+                (1.0 - s) * f / factor + s * f
+            };
+            assert_scalar_close(f64::from(got), expected, 1e-6 * expected.max(1e-12));
+        }
+        assert!(
+            kept > 0 && divided > 0 && blended > 0,
+            "{kept} {divided} {blended}"
         );
     }
 
