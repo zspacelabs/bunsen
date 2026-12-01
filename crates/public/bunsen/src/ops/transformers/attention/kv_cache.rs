@@ -255,6 +255,13 @@ pub struct KVCacheConfig {
     /// history of its own, whatever the storage). Empty, no layer has one.
     #[config(default = "Vec::new()")]
     pub layer_windows: Vec<Option<usize>>,
+
+    /// The cross-attention slots ([`KVCache::set_cross_kv`]); `None`, one
+    /// per layer (an encoder-decoder whose every layer attends both ways).
+    /// A stack whose cross-attention layers are layers of their own (no
+    /// self-attention of theirs in the cache) counts them here.
+    #[config(default = "None")]
+    pub cross_layers: Option<usize>,
 }
 
 impl KVCacheConfig {
@@ -385,8 +392,8 @@ impl ModuleInit<KVCache> for KVCacheConfig {
             init_device: device.clone(),
             keys: vec![None; self.n_layers],
             values: vec![None; self.n_layers],
-            cross_keys: vec![None; self.n_layers],
-            cross_values: vec![None; self.n_layers],
+            cross_keys: vec![None; self.cross_layers.unwrap_or(self.n_layers)],
+            cross_values: vec![None; self.cross_layers.unwrap_or(self.n_layers)],
             group: 1,
             window_start: vec![0; self.n_layers],
             layer_windows,

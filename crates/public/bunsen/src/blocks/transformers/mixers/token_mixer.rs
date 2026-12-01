@@ -12,6 +12,10 @@ use burn::{
 use crate::{
     blocks::transformers::{
         attention::{
+            cross_attention::{
+                CrossAttention,
+                CrossAttentionConfig,
+            },
             csa::{
                 CausalSelfAttention,
                 CausalSelfAttentionConfig,
@@ -49,6 +53,33 @@ pub enum TokenMixerConfig {
 
     /// Shifted-window attention over a stage's grid.
     Window(WindowAttentionConfig),
+
+    /// Cross attention onto a source sequence.
+    Cross(CrossAttentionConfig),
+}
+
+/// The cache a [`TokenMixer`] decodes through, which numbers its slot
+/// ([`TokenMixerConfig::try_init`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MixerSlotKind {
+    /// A [`KVCache`](crate::ops::transformers::attention::KVCache)'s layer:
+    /// attention.
+    Kv,
+
+    /// A [`DeltaNetCache`](crate::ops::transformers::linear_attention::DeltaNetCache)'s
+    /// state: a gated `DeltaNet`; and the window attention, which decodes
+    /// through nothing (its slot unused).
+    State,
+
+    /// A [`KVCache`](crate::ops::transformers::attention::KVCache)'s
+    /// cross-attention keys and values: cross attention.
+    Cross,
+}
+
+impl From<CrossAttentionConfig> for TokenMixerConfig {
+    fn from(config: CrossAttentionConfig) -> Self {
+        Self::Cross(config)
+    }
 }
 
 impl From<WindowAttentionConfig> for TokenMixerConfig {
@@ -76,6 +107,16 @@ impl TokenMixerConfig {
             Self::Attention(c) => c.d_model(),
             Self::GatedDeltaNet(c) => c.d_model(),
             Self::Window(c) => c.d_model,
+            Self::Cross(c) => c.d_model,
+        }
+    }
+
+    /// The cache the mixer decodes through.
+    pub fn slot_kind(&self) -> MixerSlotKind {
+        match self {
+            Self::Attention(_) => MixerSlotKind::Kv,
+            Self::GatedDeltaNet(_) | Self::Window(_) => MixerSlotKind::State,
+            Self::Cross(_) => MixerSlotKind::Cross,
         }
     }
 
@@ -83,7 +124,7 @@ impl TokenMixerConfig {
     pub fn as_attention(&self) -> Option<&CausalSelfAttentionConfig> {
         match self {
             Self::Attention(c) => Some(c),
-            Self::GatedDeltaNet(_) | Self::Window(_) => None,
+            Self::GatedDeltaNet(_) | Self::Window(_) | Self::Cross(_) => None,
         }
     }
 
@@ -91,7 +132,7 @@ impl TokenMixerConfig {
     pub fn as_attention_mut(&mut self) -> Option<&mut CausalSelfAttentionConfig> {
         match self {
             Self::Attention(c) => Some(c),
-            Self::GatedDeltaNet(_) | Self::Window(_) => None,
+            Self::GatedDeltaNet(_) | Self::Window(_) | Self::Cross(_) => None,
         }
     }
 
@@ -112,10 +153,12 @@ impl TokenMixerConfig {
     }
 
     /// Initializes the mixer at `slot`: its slot in the decode's cache for
-    /// its kind, a [`KVCache`](crate::ops::transformers::attention::KVCache)'s
-    /// layer for attention, a
+    /// its kind ([`slot_kind`](Self::slot_kind)), a
+    /// [`KVCache`](crate::ops::transformers::attention::KVCache)'s layer for
+    /// attention, a
     /// [`DeltaNetCache`](crate::ops::transformers::linear_attention::DeltaNetCache)'s
-    /// for a gated `DeltaNet`.
+    /// for a gated `DeltaNet`, a `KVCache`'s cross-attention slot for cross
+    /// attention.
     pub fn try_init(
         &self,
         slot: usize,
@@ -125,6 +168,7 @@ impl TokenMixerConfig {
             Self::Attention(c) => TokenMixer::Attention(c.try_init(slot, device)?),
             Self::GatedDeltaNet(c) => TokenMixer::GatedDeltaNet(c.try_init(slot, device)?),
             Self::Window(c) => TokenMixer::Window(c.try_init(slot, device)?),
+            Self::Cross(c) => TokenMixer::Cross(c.try_init(slot, device)?),
         })
     }
 
@@ -143,8 +187,9 @@ impl TokenMixerConfig {
 }
 
 /// A decoder layer's token mixer, what mixes information across positions:
-/// [`CausalSelfAttention`], or a [`GatedDeltaNet`] (a hybrid model's linear
-/// layers).
+/// [`CausalSelfAttention`], a [`GatedDeltaNet`] (a hybrid model's linear
+/// layers), or a [`CrossAttention`] onto a source sequence (an image's
+/// tokens).
 ///
 /// A loader skips enum variants, so a mixer's record paths name its module's
 /// fields alone (`attn.branch.c_q`, `attn.branch.in_proj_qkv`).
@@ -153,8 +198,10 @@ impl TokenMixerConfig {
 ///
 /// ## Discussion
 ///
-/// The [`Window`](TokenMixer::Window) mixer is a Swin Transformer block's
-/// attention.
+/// - The [`Window`](TokenMixer::Window) mixer is a Swin Transformer block's
+///   attention.
+/// - The [`Cross`](TokenMixer::Cross) mixer is Mllama's cross-attention
+///   layers'.
 #[derive(Module, Debug)]
 #[allow(clippy::large_enum_variant)]
 pub enum TokenMixer {
@@ -166,6 +213,15 @@ pub enum TokenMixer {
 
     /// Shifted-window attention over a stage's grid.
     Window(WindowAttention),
+
+    /// Cross attention onto a source sequence.
+    Cross(CrossAttention),
+}
+
+impl From<CrossAttention> for TokenMixer {
+    fn from(attn: CrossAttention) -> Self {
+        Self::Cross(attn)
+    }
 }
 
 impl From<CausalSelfAttention> for TokenMixer {
@@ -187,6 +243,16 @@ impl TokenMixer {
             Self::Attention(m) => m.d_model(),
             Self::GatedDeltaNet(m) => m.d_model(),
             Self::Window(m) => m.d_model(),
+            Self::Cross(m) => m.d_model(),
+        }
+    }
+
+    /// The cache the mixer decodes through.
+    pub fn slot_kind(&self) -> MixerSlotKind {
+        match self {
+            Self::Attention(_) => MixerSlotKind::Kv,
+            Self::GatedDeltaNet(_) | Self::Window(_) => MixerSlotKind::State,
+            Self::Cross(_) => MixerSlotKind::Cross,
         }
     }
 
@@ -194,7 +260,7 @@ impl TokenMixer {
     pub fn as_attention(&self) -> Option<&CausalSelfAttention> {
         match self {
             Self::Attention(m) => Some(m),
-            Self::GatedDeltaNet(_) | Self::Window(_) => None,
+            Self::GatedDeltaNet(_) | Self::Window(_) | Self::Cross(_) => None,
         }
     }
 
@@ -202,7 +268,7 @@ impl TokenMixer {
     pub fn as_attention_mut(&mut self) -> Option<&mut CausalSelfAttention> {
         match self {
             Self::Attention(m) => Some(m),
-            Self::GatedDeltaNet(_) | Self::Window(_) => None,
+            Self::GatedDeltaNet(_) | Self::Window(_) | Self::Cross(_) => None,
         }
     }
 
@@ -225,8 +291,16 @@ impl TokenMixer {
     /// The gated `DeltaNet`, if the mixer is one.
     pub fn as_gated_delta_net(&self) -> Option<&GatedDeltaNet> {
         match self {
-            Self::Attention(_) | Self::Window(_) => None,
+            Self::Attention(_) | Self::Window(_) | Self::Cross(_) => None,
             Self::GatedDeltaNet(m) => Some(m),
+        }
+    }
+
+    /// The cross attention, if the mixer is one.
+    pub fn as_cross(&self) -> Option<&CrossAttention> {
+        match self {
+            Self::Cross(m) => Some(m),
+            Self::Attention(_) | Self::GatedDeltaNet(_) | Self::Window(_) => None,
         }
     }
 
@@ -234,7 +308,7 @@ impl TokenMixer {
     pub fn as_window(&self) -> Option<&WindowAttention> {
         match self {
             Self::Window(m) => Some(m),
-            Self::Attention(_) | Self::GatedDeltaNet(_) => None,
+            Self::Attention(_) | Self::GatedDeltaNet(_) | Self::Cross(_) => None,
         }
     }
 }
@@ -246,6 +320,7 @@ impl InputDTypes for TokenMixer {
             Self::Attention(m) => m.preferred_dtype(),
             Self::GatedDeltaNet(m) => m.preferred_dtype(),
             Self::Window(m) => m.preferred_dtype(),
+            Self::Cross(m) => m.preferred_dtype(),
         }
     }
 }
@@ -260,6 +335,7 @@ impl ResultDType for TokenMixer {
             Self::Attention(m) => m.result_dtype(input),
             Self::GatedDeltaNet(m) => m.result_dtype(input),
             Self::Window(_) => input,
+            Self::Cross(m) => m.result_dtype(input),
         }
     }
 }

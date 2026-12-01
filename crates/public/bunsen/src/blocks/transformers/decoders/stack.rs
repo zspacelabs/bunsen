@@ -49,7 +49,10 @@ use crate::{
             BunsenNormalizationConfig,
         },
         transformers::{
-            attention::csa::AttentionSides,
+            attention::{
+                cross_attention::CrossSides,
+                csa::AttentionSides,
+            },
             decoders::{
                 attn_res::{
                     AttnResRoutes,
@@ -68,6 +71,7 @@ use crate::{
             },
             mixers::{
                 GatedDeltaNetMeta,
+                MixerSlotKind,
                 TokenMixer,
                 TokenMixerConfig,
             },
@@ -123,8 +127,19 @@ pub trait DecoderStackMeta {
     fn layer_windows(&self) -> Vec<Option<usize>>;
 
     /// Whether each layer's token mixer attends (else, it is linear
-    /// attention).
+    /// attention, or cross attention).
     fn layer_attends(&self) -> Vec<bool>;
+
+    /// The cache each layer's token mixer decodes through.
+    fn layer_slot_kinds(&self) -> Vec<MixerSlotKind>;
+
+    /// The cross-attention layers' count: a KV cache's cross-attention slots.
+    fn n_cross_layers(&self) -> usize {
+        self.layer_slot_kinds()
+            .into_iter()
+            .filter(|k| *k == MixerSlotKind::Cross)
+            .count()
+    }
 
     /// The [`KVCacheConfig`] the stack decodes with: its key/value heads,
     /// head width and attention-layer count, at batch 1, `pre_size`
@@ -146,17 +161,22 @@ pub trait DecoderStackMeta {
             } else {
                 windows
             })
+            .with_cross_layers(Some(self.n_cross_layers()))
     }
 }
 
 /// Each layer's slot in the decode's cache for its mixer's kind: the count
 /// of the layers of its kind before it.
-fn mixer_slots(attends: &[bool]) -> Vec<usize> {
-    let mut counts = [0, 0];
-    attends
+fn mixer_slots(kinds: &[MixerSlotKind]) -> Vec<usize> {
+    let mut counts = [0; 3];
+    kinds
         .iter()
-        .map(|&a| {
-            let count = &mut counts[usize::from(a)];
+        .map(|kind| {
+            let count = &mut counts[match kind {
+                MixerSlotKind::Kv => 0,
+                MixerSlotKind::State => 1,
+                MixerSlotKind::Cross => 2,
+            }];
             *count += 1;
             *count - 1
         })
@@ -262,6 +282,10 @@ impl DecoderStackMeta for DecoderStackStructureConfig {
             .map(|l| matches!(l.attn, TokenMixerConfig::Attention(_)))
             .collect()
     }
+
+    fn layer_slot_kinds(&self) -> Vec<MixerSlotKind> {
+        self.layers.iter().map(|l| l.attn.slot_kind()).collect()
+    }
 }
 
 impl ModuleInit<DecoderStack> for DecoderStackStructureConfig {
@@ -354,7 +378,7 @@ impl ModuleInit<DecoderStack> for DecoderStackStructureConfig {
             )
             .into());
         }
-        let slots = mixer_slots(&self.layer_attends());
+        let slots = mixer_slots(&self.layer_slot_kinds());
         Ok(DecoderStack {
             layers: self
                 .layers
@@ -621,6 +645,13 @@ impl DecoderStackMeta for DecoderStack {
             .map(|l| matches!(l.attn.branch, TokenMixer::Attention(_)))
             .collect()
     }
+
+    fn layer_slot_kinds(&self) -> Vec<MixerSlotKind> {
+        self.layers
+            .iter()
+            .map(|l| l.attn.branch.slot_kind())
+            .collect()
+    }
 }
 
 /// A residual-stream mix around a [`DecoderStack`]'s layers:
@@ -665,6 +696,10 @@ pub struct DecoderStackSides {
     /// `[B, T]`, true at the positions that are not padding, which alone
     /// every layer's queries attend to (an encoder's padded batch).
     pub key_valid: Option<Tensor<2, Bool>>,
+
+    /// The cross-attention layers' source and visibility, which each of them
+    /// takes; the other layers take none.
+    pub cross: CrossSides,
 }
 
 /// What a cached decode through a [`DecoderStack`] carries between steps:
@@ -1058,7 +1093,8 @@ impl DecoderStack {
                     && sides.value_embeds.iter().all(Option::is_none)
                     && sides.mix.resid_x0.is_none()
                     && sides.mix.backout.is_none()
-                    && sides.key_valid.is_none(),
+                    && sides.key_valid.is_none()
+                    && sides.cross.is_empty(),
                 "a stack with attention-residual routes takes no side inputs"
             );
             assert!(tap.is_none(), "a stack with routes has no per-layer stream");
@@ -1077,6 +1113,7 @@ impl DecoderStack {
             mut value_embeds,
             mix,
             key_valid,
+            cross,
         } = sides;
         let x = match &self.input_norm {
             Some(norm) => norm.forward(x),
@@ -1101,6 +1138,10 @@ impl DecoderStack {
                     attn: AttentionSides {
                         value_embed,
                         key_valid: key_valid.clone(),
+                    },
+                    cross: match layer.attn.branch.as_cross() {
+                        Some(_) => cross.clone(),
+                        None => CrossSides::default(),
                     },
                 },
             );
@@ -1777,6 +1818,7 @@ mod tests {
                 TokenMixer::Attention(a) => (true, a.layer_index),
                 TokenMixer::GatedDeltaNet(n) => (false, n.layer_index),
                 TokenMixer::Window(w) => (false, w.layer_index),
+                TokenMixer::Cross(c) => (false, c.cross_index),
             })
             .collect();
         assert_eq!(
@@ -1796,6 +1838,181 @@ mod tests {
                 .linear
                 .is_empty()
         );
+    }
+
+    /// A gated cross-attention layer, Mllama's shape: queries that see no
+    /// source token attend to all of it.
+    fn cross_layer() -> CausalDecoderBlockConfig {
+        CausalDecoderBlockConfig::new(
+            crate::blocks::transformers::attention::cross_attention::CrossAttentionConfig::new(
+                4, 2, 16,
+            )
+            .with_head_dim(Some(8))
+            .with_blind_query(
+                crate::blocks::transformers::attention::cross_attention::BlindQuery::AllKeys,
+            )
+            .into(),
+            BunsenGatedMlpConfig::new(16, 32).into(),
+        )
+        .with_tanh_gate(Some(0.5))
+    }
+
+    /// Self, cross, self, cross, self.
+    fn crossed() -> DecoderStackStructureConfig {
+        PatternedStackConfig::new(
+            vec![layer(None), cross_layer()],
+            vec![0, 1, 0, 1, 0],
+            BunsenNormalizationConfig::Rms(RmsNormConfig::new(0)),
+            RotaryEmbeddingConfig::new(0, 8),
+        )
+        .to_structure()
+    }
+
+    /// The cross-attention layers take the cross slots in order, and no KV
+    /// layer: the KV cache holds the three self-attention layers, and two
+    /// cross-attention slots.
+    #[test]
+    #[serial]
+    fn test_cross_slots_and_caches() {
+        let device = cpu_device();
+        let config = crossed();
+        assert_eq!(config.layer_attends(), [true, false, true, false, true]);
+        assert_eq!(config.n_cross_layers(), 2);
+        let stack: DecoderStack = config.init(&device);
+        assert_eq!(stack.layer_slot_kinds(), config.layer_slot_kinds());
+        let slots: Vec<_> = stack
+            .layers
+            .iter()
+            .map(|l| match &l.attn.branch {
+                TokenMixer::Attention(a) => (true, a.layer_index),
+                TokenMixer::Cross(c) => (false, c.cross_index),
+                _ => unreachable!(),
+            })
+            .collect();
+        assert_eq!(
+            slots,
+            [(true, 0), (false, 0), (true, 1), (false, 1), (true, 2)]
+        );
+        use crate::ops::transformers::attention::KVCacheMeta;
+        let mut cache = stack.kv_cache_config(4).init(&device);
+        assert_eq!(cache.n_layers(), 3);
+        let source: Tensor<3> = seeded_tensor(1, [1, 5, 8], Distribution::Default, &device);
+        cache.set_cross_kv(1, source.clone().reshape([1, 1, 5, 8]).repeat_dim(1, 2), {
+            source.reshape([1, 1, 5, 8]).repeat_dim(1, 2)
+        });
+        assert!(cache.cross_kv(1).is_some() && cache.cross_kv(0).is_none());
+    }
+
+    /// With no source, a cross-attention layer is skipped whole: the stack is
+    /// its self-attention layers alone.
+    #[test]
+    #[serial]
+    fn test_cross_layers_without_a_source_are_skipped() {
+        let device = cpu_device();
+        let stack: DecoderStack = crossed().init(&device);
+        let x: Tensor<3> = seeded_tensor(2, [1, 4, 16], Distribution::Default, &device);
+        let r_emb = stack.rotary(4, &device);
+        let got = stack.forward_hidden(x.clone(), &r_emb, None);
+        let mut y = x;
+        for (i, layer) in stack.layers.iter().enumerate() {
+            if layer.attn.branch.as_cross().is_none() {
+                y = layer.forward(y, r_emb.for_layer(i), &mut None);
+            }
+        }
+        assert_tensors_close(&got, &stack.norm.forward(y), Tolerance::default());
+    }
+
+    /// With a source: a query that sees no source token takes no
+    /// feed-forward update in a cross-attention layer, its attention
+    /// update (over every source token) gated as any other; and the cached
+    /// decode (the source given at the prefill, read from the cache after) is
+    /// the uncached pass.
+    #[test]
+    #[serial]
+    fn test_crossed_cached_matches_uncached() {
+        use crate::blocks::transformers::attention::cross_attention::CrossSides;
+        let (device, _memory) = guarded_performance_device();
+        device.seed(11);
+        let stack: DecoderStack = crossed().init(&device);
+        let n = 6;
+        let s = 5;
+        let x: Tensor<3> = seeded_tensor(15, [1, n, 16], Distribution::Default, &device);
+        let source: Tensor<3> = seeded_tensor(16, [1, s, 16], Distribution::Default, &device);
+        // Query 0 sees nothing; queries 1.. see the first three tokens, then
+        // from query 4 on all five.
+        let rows: Vec<[f32; 5]> = (0..n)
+            .map(|q| match q {
+                0 => [0.; 5],
+                1..=3 => [1., 1., 1., 0., 0.],
+                _ => [1.; 5],
+            })
+            .collect();
+        let visible = Tensor::<2>::from_data(
+            burn::tensor::TensorData::new(rows.concat(), [n, s]),
+            &device,
+        )
+        .bool()
+        .unsqueeze::<3>();
+        let r_emb = stack.rotary(n, &device);
+        let sides = |states: Option<Tensor<3>>, from: usize, to: usize| DecoderStackSides {
+            cross: CrossSides {
+                states,
+                visible: Some(visible.clone().slice_dim(1, from..to)),
+            },
+            ..Default::default()
+        };
+        let whole = stack.forward_with_caches(
+            x.clone(),
+            &r_emb,
+            None,
+            None,
+            sides(Some(source.clone()), 0, n),
+        );
+
+        // Query 0, which sees nothing: through each layer by hand, its
+        // cross layers' feed-forward dropped.
+        let first = x.clone().slice_dim(1, 0..1);
+        let mut y = first;
+        for (i, layer) in stack.layers.iter().enumerate() {
+            y = match layer.attn.branch.as_cross() {
+                None => layer.forward(y, &r_emb.for_layer(i).clip_range(0..1), &mut None),
+                Some(attn) => layer.attn.residual_update_with(y, |_, z| {
+                    attn.forward(
+                        z,
+                        &mut None,
+                        CrossSides {
+                            states: Some(source.clone()),
+                            visible: None,
+                        },
+                    )
+                }),
+            };
+        }
+        let tolerance = Tolerance::rel_abs(1e-4, 1e-4);
+        assert_tensors_close(
+            &whole.clone().slice_dim(1, 0..1),
+            &stack.norm.forward(y),
+            tolerance,
+        );
+
+        let mut cache = stack.decode_cache(1, n, KVCacheStorage::Auto, &device);
+        let mut parts = vec![stack.forward_with_caches(
+            x.clone().slice_dim(1, 0..3),
+            &cache.rotary,
+            Some(&mut cache.cache),
+            Some(&mut cache.linear),
+            sides(Some(source), 0, 3),
+        )];
+        for pos in 3..n {
+            parts.push(stack.forward_with_caches(
+                x.clone().slice_dim(1, pos..pos + 1),
+                &cache.rotary,
+                Some(&mut cache.cache),
+                Some(&mut cache.linear),
+                sides(None, pos, pos + 1),
+            ));
+        }
+        assert_tensors_close(&Tensor::cat(parts, 1), &whole, tolerance);
     }
 
     /// A hybrid stack's cached decode, a prefill and then a token at a time,
