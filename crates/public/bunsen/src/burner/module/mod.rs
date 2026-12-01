@@ -25,6 +25,9 @@
 //! - [`Rekey`] &mdash; a checkpoint's tensor names to a module's paths, built
 //!   from rules: a kit routes a checkpoint's prefixes onto its model's fields
 //!   and mounts each block's own map for the checkpoint's format there.
+//! - [`RowChunkedParam`] &mdash; a parameter whole, or in chunks along its
+//!   first axis, each a parameter of its own: what holds a parameter larger
+//!   than one buffer of its device ([`chunk_rows_for`]).
 //! - [`CanonicalKeys`] &mdash; a module's canonical weight names, and the map
 //!   from them onto its record paths: a kit's map lands a checkpoint on the
 //!   canonical names, and [`Rekey::then`] the module's map takes them on.
@@ -172,6 +175,7 @@ mod gate;
 mod has_dtype;
 mod module_init;
 mod rekey;
+mod row_chunked_param;
 mod tensor_load_transforms;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
@@ -185,6 +189,7 @@ pub use gate::*;
 pub use has_dtype::*;
 pub use module_init::*;
 pub use rekey::*;
+pub use row_chunked_param::*;
 pub use tensor_load_transforms::*;
 pub use to_structure_config::*;
 pub use type_mapper::*;

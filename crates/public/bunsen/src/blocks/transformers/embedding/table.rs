@@ -1,33 +1,22 @@
 //! A token table, whole or in row chunks.
 
-use alloc::vec::Vec;
-
 use burn::{
     Tensor,
     config::Config,
-    module::{
-        Module,
-        Param,
-    },
+    module::Param,
     nn::Initializer,
     prelude::{
         Bool,
         Int,
     },
-    tensor::{
-        DType,
-        Device,
-    },
+    tensor::Device,
 };
 
 use crate::{
-    burner::{
-        device::max_buffer_bytes,
-        module::ModuleInit,
-        tensor::{
-            device_float_dtype,
-            param_float_dtype,
-        },
+    burner::module::{
+        ModuleInit,
+        RowChunkedParam,
+        chunk_rows_for,
     },
     errors::{
         BunsenResult,
@@ -111,56 +100,10 @@ impl ModuleInit<TokenTable> for TokenTableConfig {
             Some(rows) => Some(rows),
             None => chunk_rows_for(self.n_rows, self.d_model, device),
         };
-        Ok(match rows {
-            Some(rows) if rows < self.n_rows => TokenTable::Chunked(
-                chunk_bounds(self.n_rows, rows)
-                    .map(|(lo, hi)| self.init_rows(hi - lo, device))
-                    .collect(),
-            ),
-            _ => TokenTable::Whole(self.init_rows(self.n_rows, device)),
-        })
+        Ok(TokenTable::init_rows(self.n_rows, rows, |n| {
+            self.init_rows(n, device)
+        }))
     }
-}
-
-/// The rows per chunk an `[n_rows, d_model]` table needs on `device`, or
-/// `None` when one buffer holds it whole.
-///
-/// The table is sized in float32, or the device's float if wider: a load
-/// may widen a stored half table to float32, never past it. The chunks are as
-/// even as the device's [`max_buffer_bytes`] allows.
-pub fn chunk_rows_for(
-    n_rows: usize,
-    d_model: usize,
-    device: &Device,
-) -> Option<usize> {
-    let element = device_float_dtype(device).size().max(DType::F32.size());
-    chunk_rows_under(n_rows, d_model * element, max_buffer_bytes(device)?)
-}
-
-/// The rows per chunk, as even as `max_bytes` allows, of `n_rows` rows of
-/// `row_bytes` each; `None` when they fit in one.
-fn chunk_rows_under(
-    n_rows: usize,
-    row_bytes: usize,
-    max_bytes: u64,
-) -> Option<usize> {
-    let (n, row) = (n_rows as u64, row_bytes as u64);
-    if n * row <= max_bytes {
-        return None;
-    }
-    let chunks = n.div_ceil((max_bytes / row).max(1));
-    Some(n.div_ceil(chunks) as usize)
-}
-
-/// `(first, past_last)` rows of each chunk of `n_rows` rows in chunks of
-/// `rows` (the last holding the rest).
-fn chunk_bounds(
-    n_rows: usize,
-    rows: usize,
-) -> impl Iterator<Item = (usize, usize)> {
-    (0..n_rows)
-        .step_by(rows)
-        .map(move |lo| (lo, (lo + rows).min(n_rows)))
 }
 
 /// A `[n_rows, d_model]` table: rows looked up by id (a token embedding), or
@@ -168,29 +111,18 @@ fn chunk_bounds(
 ///
 /// Whole, it is one parameter. A table larger than one buffer of its
 /// device holds (a float32 table of a 256k vocabulary, on wgpu's 2 GiB
-/// buffers; [`max_buffer_bytes`]) is chunked: row ranges, in order, each its
-/// own parameter. Either form computes the same values:
-/// [`lookup`](Self::lookup) gathers each row from the chunk that holds it,
-/// and [`unembed`](Self::unembed) projects onto each chunk and joins the
-/// logits.
-///
-/// A store that skips enum variants sees a whole table at its own path, as a
-/// bare parameter (`embedding.weight`), and a chunked one's chunks under it
-/// by index (`embedding.weight.0`, `embedding.weight.1`, ...).
+/// buffers) is chunked by rows ([`RowChunkedParam`], which says how a store
+/// sees it). Either form computes the same values:
+/// [`lookup`](RowChunkedParam::lookup) gathers each row from the chunk that
+/// holds it, and [`unembed`](RowChunkedParam::unembed) projects onto each
+/// chunk and joins the logits.
 ///
 /// Built by [`TokenTableConfig`].
-#[derive(Module, Debug)]
-pub enum TokenTable {
-    /// `[n_rows, d_model]`, one parameter.
-    Whole(Param<Tensor<2>>),
-
-    /// The table's row ranges, in order: `[rows, d_model]` each.
-    Chunked(Vec<Param<Tensor<2>>>),
-}
+pub type TokenTable = RowChunkedParam<2>;
 
 impl TokenTableMeta for TokenTable {
     fn n_rows(&self) -> usize {
-        self.chunk_rows().iter().sum()
+        RowChunkedParam::n_rows(self)
     }
 
     fn d_model(&self) -> usize {
@@ -198,34 +130,8 @@ impl TokenTableMeta for TokenTable {
     }
 }
 
-impl From<Tensor<2>> for TokenTable {
-    fn from(table: Tensor<2>) -> Self {
-        Self::Whole(Param::from_tensor(table))
-    }
-}
-
-impl TokenTable {
-    /// The table's parameters: the one, or its chunks in order.
-    pub fn params(&self) -> &[Param<Tensor<2>>] {
-        match self {
-            Self::Whole(table) => core::slice::from_ref(table),
-            Self::Chunked(chunks) => chunks,
-        }
-    }
-
-    /// The rows of each of [`params`](Self::params).
-    pub fn chunk_rows(&self) -> Vec<usize> {
-        self.params()
-            .iter()
-            .map(|p| p.lazy_shape().dims::<2>()[0])
-            .collect()
-    }
-
-    /// The table's float dtype (its first parameter's).
-    pub fn dtype(&self) -> DType {
-        param_float_dtype(&self.params()[0])
-    }
-
+/// A [`TokenTable`]'s lookup and projection.
+impl RowChunkedParam<2> {
     /// The rows of `ids`.
     ///
     /// # Arguments
@@ -312,7 +218,7 @@ mod tests {
         device: &Device,
     ) -> (TokenTable, TokenTable) {
         let table: Tensor<2> = seeded_tensor(11, [7, 3], Distribution::Default, device);
-        let chunks = chunk_bounds(7, rows)
+        let chunks = crate::burner::module::chunk_bounds(7, rows)
             .map(|(lo, hi)| Param::from_tensor(table.clone().slice(s![lo..hi, ..])))
             .collect();
         (TokenTable::from(table), TokenTable::Chunked(chunks))
@@ -363,49 +269,5 @@ mod tests {
                 .to_string()
                 .contains("a chunk of no rows")
         );
-    }
-
-    /// The CPU holds any table whole. Under wgpu's cap, a float32 table
-    /// over it splits into the fewest even chunks under it; one under it, or
-    /// exactly at it, stays whole; a row over it is a chunk of its own.
-    #[test]
-    fn test_chunk_rows_for() {
-        use crate::burner::device::WGPU_MAX_BUFFER_BYTES as MAX;
-
-        assert_eq!(chunk_rows_for(262208, 2560, &cpu_device()), None);
-        // gemma-3-4b: 2,685,009,920 bytes, two chunks of 131104 rows.
-        assert_eq!(chunk_rows_under(262208, 2560 * 4, MAX), Some(131104));
-        // gemma-2-2b: 2,359,296,000 bytes, two chunks of 128000 rows.
-        assert_eq!(chunk_rows_under(256000, 2304 * 4, MAX), Some(128000));
-        // Qwen3-0.6B: 622,329,856 bytes, whole.
-        assert_eq!(chunk_rows_under(151936, 1024 * 4, MAX), None);
-        assert_eq!(chunk_rows_under(4, 4, 16), None);
-        assert_eq!(chunk_rows_under(5, 4, 16), Some(3));
-        assert_eq!(chunk_rows_under(3, 32, 16), Some(1));
-    }
-
-    /// A store that skips enum variants sees a whole table at its path and
-    /// a chunked one's chunks under it.
-    #[cfg(feature = "store")]
-    #[test]
-    #[serial]
-    fn test_store_paths() {
-        use burn::store::ModuleSnapshot;
-
-        #[derive(Module, Debug)]
-        struct Holder {
-            weight: TokenTable,
-        }
-        let device = cpu_device();
-        let paths = |table: TokenTable| -> Vec<String> {
-            Holder { weight: table }
-                .collect(None, None, true)
-                .into_iter()
-                .map(|t| t.name)
-                .collect()
-        };
-        let (whole, chunked) = whole_and_chunked(3, &device);
-        assert_eq!(paths(whole), ["weight"]);
-        assert_eq!(paths(chunked), ["weight.0", "weight.1", "weight.2"]);
     }
 }
