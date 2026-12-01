@@ -106,7 +106,7 @@ pub fn gemma_config(c: &TransformersConfigJson) -> BunsenResult<GemmaContractCon
     .with_rms_eps(t.f64_opt("rms_norm_eps")?.unwrap_or(1e-6));
 
     if generation == Generation::Gemma {
-        let (theta, scaling) = rope_of(&t, None)?;
+        let (theta, scaling) = t.rope(None, None)?;
         t.expect_eq("rope_scaling", scaling, RopeScaling::None)?;
         return Ok(config.with_rope_theta(theta));
     }
@@ -118,7 +118,7 @@ pub fn gemma_config(c: &TransformersConfigJson) -> BunsenResult<GemmaContractCon
         .with_layer_kinds(layer_kinds(&t, generation, n_layers)?);
     match generation {
         Generation::Gemma2 => {
-            let (theta, scaling) = rope_of(&t, None)?;
+            let (theta, scaling) = t.rope(None, None)?;
             t.expect_eq("rope_scaling", scaling, RopeScaling::None)?;
             Ok(config
                 .with_rope_theta(theta)
@@ -126,10 +126,10 @@ pub fn gemma_config(c: &TransformersConfigJson) -> BunsenResult<GemmaContractCon
                 .with_final_softcap(t.f64_opt("final_logit_softcapping")?))
         }
         _ => {
-            let (theta, scaling) = rope_of(&t, Some("full_attention"))?;
+            let (theta, scaling) = t.rope(Some("full_attention"), None)?;
             let local = match t.section_opt("rope_parameters")? {
                 Some(rope) if rope.section_opt("sliding_attention")?.is_some() => {
-                    let (theta, scaling) = rope_of(&t, Some("sliding_attention"))?;
+                    let (theta, scaling) = t.rope(Some("sliding_attention"), None)?;
                     rope.section("sliding_attention")?.expect_eq(
                         "rope_type",
                         scaling,
@@ -151,46 +151,6 @@ pub fn gemma_config(c: &TransformersConfigJson) -> BunsenResult<GemmaContractCon
                 }))
         }
     }
-}
-
-/// A rotary table's base and scaling: from `rope_parameters` (its `kind`
-/// entry, for a per-kind table), else `rope_theta` and `rope_scaling`.
-fn rope_of(
-    t: &TransformersConfigJson,
-    kind: Option<&str>,
-) -> BunsenResult<(f64, RopeScaling)> {
-    let params = match (t.section_opt("rope_parameters")?, kind) {
-        (Some(rope), Some(kind)) if rope.section_opt(kind)?.is_some() => Some(rope.section(kind)?),
-        (Some(rope), None) => Some(rope),
-        (Some(rope), Some(_)) if rope.f64_opt("rope_theta")?.is_some() => Some(rope),
-        _ => None,
-    };
-    let (theta, scaling) = match &params {
-        Some(p) => (p.f64("rope_theta")?, Some(p.clone())),
-        None => (t.f64("rope_theta")?, t.section_opt("rope_scaling")?),
-    };
-    let scaling = match scaling {
-        None => RopeScaling::None,
-        Some(s) => {
-            let kind = match s.str_opt("rope_type")? {
-                Some(kind) => kind.to_string(),
-                None => s.str_opt("type")?.unwrap_or("default").to_string(),
-            };
-            match kind.as_str() {
-                "default" => RopeScaling::None,
-                "linear" => RopeScaling::Linear {
-                    factor: s.f64("factor")?,
-                },
-                other => {
-                    return Err(BunsenError::unsupported(format!(
-                        "config.json: a rope type of {other:?}; bunsen's Gemma reads \
-                         `default` and `linear`"
-                    )));
-                }
-            }
-        }
-    };
-    Ok((theta, scaling))
 }
 
 /// Each layer's kind: `layer_types`, else `transformers`' pattern for the
