@@ -1,6 +1,9 @@
 //! # Rotary Embedding
 
-use alloc::string::ToString;
+use alloc::{
+    string::ToString,
+    vec::Vec,
+};
 use core::ops::Range;
 
 use burn::{
@@ -16,6 +19,10 @@ use burn::{
         f16,
     },
 };
+// `std` has these float methods inherently; `core` has them through `Float`.
+#[cfg(not(feature = "std"))]
+#[allow(unused_imports)]
+use num_traits::Float;
 
 use crate::{
     burner::{
@@ -175,9 +182,92 @@ pub enum RopeScaling {
         /// (`original_max_position_embeddings`).
         original_context: usize,
     },
+
+    /// `YaRN` (Peng et al. 2023; `rope_type: yarn`): NTK-by-parts with its
+    /// ramp over the dimension index, and an attention factor.
+    ///
+    /// A frequency pair `i` of `d / 2` is kept below the index whose
+    /// wavelength fits `beta_fast` turns into the pretraining context `C`,
+    /// divided by `factor` past the one that fits `beta_slow`, and blended
+    /// between by a linear ramp over `i` (the bounds, at `C d ln(C / 2π β) /
+    /// 2 ln base`, rounded outwards to whole indices when `truncate`). The
+    /// rotary tables are then multiplied by `attention_factor`, which scales
+    /// every attention logit by its square, as `transformers` scales `cos` and
+    /// `sin`.
+    ///
+    /// Qwen3's long-context recipe is a factor of 4 over a context of 32768;
+    /// gpt-oss's a factor of 32 over 4096, untruncated.
+    /// [`RopeScaling::yarn`] has `transformers`' defaults.
+    Yarn {
+        /// The factor the low frequencies are divided by.
+        factor: f64,
+
+        /// The context the model was pretrained on, `C`
+        /// (`original_max_position_embeddings`).
+        original_context: usize,
+
+        /// The turns in `C` under which a frequency is kept (32 by default).
+        beta_fast: f64,
+
+        /// The turns in `C` over which a frequency is divided (1 by default).
+        beta_slow: f64,
+
+        /// Whether the ramp's bounds round outwards to whole indices (by
+        /// default).
+        truncate: bool,
+
+        /// The factor the rotary tables are multiplied by
+        /// ([`yarn_mscale`](RopeScaling::yarn_mscale) of `factor` by default).
+        attention_factor: f64,
+    },
 }
 
 impl RopeScaling {
+    /// `YaRN` at `factor` over a pretraining context of `original_context`,
+    /// at `transformers`' defaults: `beta_fast` 32, `beta_slow` 1,
+    /// truncated, and the attention factor
+    /// [`yarn_mscale(factor, 1.0)`](Self::yarn_mscale).
+    pub fn yarn(
+        factor: f64,
+        original_context: usize,
+    ) -> Self {
+        Self::Yarn {
+            factor,
+            original_context,
+            beta_fast: 32.0,
+            beta_slow: 1.0,
+            truncate: true,
+            attention_factor: Self::yarn_mscale(factor, 1.0),
+        }
+    }
+
+    /// `YaRN`'s magnitude correction at `scale`: `0.1 mscale ln(scale) + 1`,
+    /// or 1 for a `scale` of at most 1 (`transformers`' `get_mscale`). A
+    /// model's attention factor is `yarn_mscale(factor, 1.0)`, or, with
+    /// `DeepSeek`'s `mscale` and `mscale_all_dim`, the ratio
+    /// `yarn_mscale(factor, mscale) / yarn_mscale(factor, mscale_all_dim)`.
+    pub fn yarn_mscale(
+        scale: f64,
+        mscale: f64,
+    ) -> f64 {
+        if scale <= 1.0 {
+            1.0
+        } else {
+            0.1 * mscale * scale.ln() + 1.0
+        }
+    }
+
+    /// The factor the rotary tables are multiplied by: `YaRN`'s attention
+    /// factor, else 1.
+    pub fn attention_factor(self) -> f64 {
+        match self {
+            Self::Yarn {
+                attention_factor, ..
+            } => attention_factor,
+            _ => 1.0,
+        }
+    }
+
     /// The inverse frequencies of a rotary of `base` over `rotary_dim`
     /// dimensions, scaled.
     pub fn inverse_frequencies(
@@ -205,6 +295,39 @@ impl RopeScaling {
                     .div_scalar(high_freq_factor - low_freq_factor)
                     .clamp(0.0, 1.0);
                 blend(inv_freq, kept, factor)
+            }
+            Self::Yarn {
+                factor,
+                original_context,
+                beta_fast,
+                beta_slow,
+                truncate,
+                ..
+            } => {
+                // The pair index whose wavelength fits `turns` turns in C.
+                let d = rotary_dim as f64;
+                let index = |turns: f64| {
+                    d * (original_context as f64 / (turns * 2.0 * core::f64::consts::PI)).ln()
+                        / (2.0 * base.ln())
+                };
+                let (mut low, mut high) = (index(beta_fast), index(beta_slow));
+                if truncate {
+                    (low, high) = (low.floor(), high.ceil());
+                }
+                let (low, mut high) = (low.max(0.0), high.min(d - 1.0));
+                if low == high {
+                    // As `transformers`, against a zero-width ramp.
+                    high += 0.001;
+                }
+                let kept: Vec<f32> = (0..rotary_dim / 2)
+                    .map(|i| 1.0 - ((i as f64 - low) / (high - low)).clamp(0.0, 1.0))
+                    .map(|k| k as f32)
+                    .collect();
+                blend(
+                    inv_freq,
+                    Tensor::<1>::from_floats(kept.as_slice(), device),
+                    factor,
+                )
             }
         }
     }
@@ -453,12 +576,17 @@ impl ModuleInit<RotaryEmbedding> for RotaryEmbeddingConfig {
             Tensor::<2>::from_data(data, (device, DType::from(policy.keep_in)))
         };
 
-        let cos = round(freq_matrix.clone().cos())
+        // `YaRN`'s attention factor scales both tables, before the rounding.
+        let magnitude = |t: Tensor<2>| match self.scaling.attention_factor() {
+            1.0 => t,
+            m => t.mul_scalar(m),
+        };
+        let cos = round(magnitude(freq_matrix.clone().cos()))
             .set_require_grad(false)
             .unsqueeze_dim::<3>(1)
             .unsqueeze_dim(0);
 
-        let sin = round(freq_matrix.sin())
+        let sin = round(magnitude(freq_matrix.sin()))
             .set_require_grad(false)
             .unsqueeze_dim::<3>(1)
             .unsqueeze_dim(0);
@@ -769,6 +897,143 @@ mod tests {
             kept > 0 && divided > 0 && blended > 0,
             "{kept} {divided} {blended}"
         );
+    }
+
+    /// `YaRN`, against `transformers`' own `_compute_yarn_parameters`
+    /// (5.19): at Qwen3's long-context recipe, gpt-oss's untruncated one, and
+    /// a narrow head under `DeepSeek`'s `mscale`, whose ramp bounds clamp. Each
+    /// pins the first and last frequency and every blended one, and the
+    /// attention factor; each keeps, blends and divides.
+    #[test]
+    fn test_yarn_scaling() {
+        let device = cpu_device();
+        #[allow(clippy::type_complexity)]
+        let cases: [(&str, f64, usize, RopeScaling, f64, &[(usize, f64)]); 3] = [
+            (
+                "qwen3",
+                1e6,
+                128,
+                RopeScaling::yarn(4.0, 32768),
+                1.138629436111989,
+                &[
+                    (0, 1.0),
+                    (24, 0.005375321488827467),
+                    (25, 0.004131738096475601),
+                    (26, 0.0031684227287769318),
+                    (27, 0.002423422411084175),
+                    (28, 0.0018482765881344676),
+                    (29, 0.0014051124453544617),
+                    (30, 0.0010643609566614032),
+                    (31, 0.000802959781140089),
+                    (32, 0.0006029411451891065),
+                    (33, 0.0004503235686570406),
+                    (34, 0.00033424055436626077),
+                    (35, 0.0002462583943270147),
+                    (36, 0.0001798411540221423),
+                    (37, 0.00012993148993700743),
+                    (38, 9.262301318813115e-05),
+                    (39, 6.490394298452884e-05),
+                    (63, 3.102344408034696e-07),
+                ],
+            ),
+            (
+                "gpt-oss",
+                150_000.0,
+                64,
+                RopeScaling::Yarn {
+                    factor: 32.0,
+                    original_context: 4096,
+                    beta_fast: 32.0,
+                    beta_slow: 1.0,
+                    truncate: false,
+                    attention_factor: RopeScaling::yarn_mscale(32.0, 1.0),
+                },
+                1.3465735902799727,
+                &[
+                    (0, 1.0),
+                    (9, 0.031705696135759354),
+                    (10, 0.019334999844431877),
+                    (11, 0.011592049151659012),
+                    (12, 0.006794959306716919),
+                    (13, 0.0038603590801358223),
+                    (14, 0.002093792660161853),
+                    (15, 0.00105260219424963),
+                    (16, 0.0004564839182421565),
+                    (17, 0.00012931869423482567),
+                    (31, 3.023511396804679e-07),
+                ],
+            ),
+            (
+                "mscale",
+                10_000.0,
+                16,
+                RopeScaling::Yarn {
+                    factor: 40.0,
+                    original_context: 64,
+                    beta_fast: 32.0,
+                    beta_slow: 1.0,
+                    truncate: true,
+                    attention_factor: RopeScaling::yarn_mscale(40.0, 0.707)
+                        / RopeScaling::yarn_mscale(40.0, 1.0),
+                },
+                0.9210423553163399,
+                &[
+                    (0, 1.0),
+                    (1, 0.2134537249803543),
+                    (2, 0.034999996423721313),
+                    (7, 7.905694474175107e-06),
+                ],
+            ),
+        ];
+        for (name, base, dim, scaling, attention, pins) in cases {
+            assert_scalar_close(scaling.attention_factor(), attention, 1e-12);
+            let got: Vec<f32> = tensor_to_vec_as(&scaling.inverse_frequencies(base, dim, &device));
+            for &(i, expected) in pins {
+                assert_scalar_close(f64::from(got[i]), expected, 2e-6 * expected);
+            }
+            let plain: Vec<f32> =
+                tensor_to_vec_as(&RopeScaling::None.inverse_frequencies(base, dim, &device));
+            let ratios: Vec<f32> = plain.iter().zip(&got).map(|(p, g)| p / g).collect();
+            assert!(
+                ratios.iter().any(|r| (r - 1.0).abs() < 1e-5)
+                    && ratios.iter().any(|r| *r > 1.0 + 1e-3 && *r < 0.999 * 40.0)
+                    && ratios
+                        .iter()
+                        .any(|r| (r / ratios[ratios.len() - 1] - 1.0).abs() < 1e-5),
+                "{name}: {ratios:?}"
+            );
+        }
+    }
+
+    /// `YaRN`'s attention factor multiplies both tables; other scalings
+    /// leave their magnitude alone.
+    #[test]
+    #[serial]
+    fn test_yarn_attention_factor_scales_the_tables() {
+        let device = cpu_device();
+        let yarn = RopeScaling::yarn(4.0, 64);
+        let scaled: RotaryEmbedding = RotaryEmbeddingConfig::new(6, 16)
+            .with_scaling(yarn)
+            .init(&device);
+        let frequencies = crate::ops::embedding::frequency_table(
+            6,
+            yarn.inverse_frequencies(10000.0, 16, &device),
+        );
+        for (table, expected) in [
+            (&scaled.cos, frequencies.clone().cos()),
+            (&scaled.sin, frequencies.sin()),
+        ] {
+            table
+                .clone()
+                .reshape([6, 8])
+                .into_data()
+                .assert_approx_eq::<f32>(
+                    &expected.mul_scalar(yarn.attention_factor()).into_data(),
+                    Tolerance::default(),
+                );
+        }
+        assert_eq!(RopeScaling::Linear { factor: 2.0 }.attention_factor(), 1.0);
+        assert_eq!(RopeScaling::yarn_mscale(1.0, 1.0), 1.0);
     }
 
     /// Tables kept in bf16 hold the exact f32 tables' values rounded to bf16:
