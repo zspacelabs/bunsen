@@ -3,9 +3,15 @@
 use std::path::Path;
 
 use crate::{
-    errors::BunsenResult,
+    errors::{
+        BunsenError,
+        BunsenResult,
+    },
     kits::{
-        language::generation::qwen3::Qwen3ContractConfig,
+        language::generation::qwen3::{
+            Qwen3ContractConfig,
+            Qwen3SparseMoeConfig,
+        },
         support::transformers::interop::{
             TransformersConfigJson,
             TransformersDecoderSection,
@@ -15,13 +21,11 @@ use crate::{
     },
 };
 
-/// The [`Qwen3ContractConfig`] of a `transformers` `Qwen3ForCausalLM`
-/// `config.json`: what an `hf:` repo's geometry is, any dense Qwen3's.
+/// The [`Qwen3ContractConfig`] of a `transformers` `Qwen3ForCausalLM` or
+/// `Qwen3MoeForCausalLM` `config.json`: what an `hf:` repo's geometry is.
 ///
-/// As [`qwen3_config`] over the whole file, which must say `model_type`
-/// `qwen3`: a mixture of experts (`qwen3_moe`) is refused. The head is
-/// untied when the file does not say, as `transformers`' `Qwen3Config`
-/// defaults it.
+/// As [`qwen3_config`] over the whole file. The head is untied when the file
+/// does not say, as `transformers`' `Qwen3Config` defaults it.
 ///
 /// # Errors
 /// As [`config_from_str`] and [`qwen3_config`].
@@ -45,8 +49,15 @@ pub fn qwen3_config_from_path(path: &Path) -> BunsenResult<Qwen3ContractConfig> 
 ///
 /// The sizes, the norm epsilon, the rotary base and whether the head is tied
 /// come from the section. What bunsen's model fixes is checked: `model_type`
-/// `qwen3`, `SiLU`, no attention bias, no sliding window, and the default
-/// rotary embedding (no scaling).
+/// `qwen3` or `qwen3_moe`, `SiLU`, no attention bias, no sliding window, and
+/// the default rotary embedding (no scaling).
+///
+/// A `qwen3_moe` section's experts are [`Qwen3SparseMoeConfig`]'s:
+/// `num_experts` (as the published checkpoints write it; `transformers` 5
+/// writes its alias, `num_local_experts`), `num_experts_per_tok`,
+/// `moe_intermediate_size`, and
+/// `norm_topk_prob`, `decoder_sparse_step` and `mlp_only_layers` at
+/// `transformers`' defaults (off, 1, none) when absent.
 ///
 /// # Errors
 /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
@@ -57,7 +68,28 @@ pub fn qwen3_config(
     t: &TransformersConfigJson,
     tie_default: bool,
 ) -> BunsenResult<Qwen3ContractConfig> {
-    t.expect_str("model_type", "qwen3")?;
+    let moe = match t.str("model_type")? {
+        "qwen3" => None,
+        "qwen3_moe" => Some(
+            Qwen3SparseMoeConfig::new(
+                match t.usize_opt("num_experts")? {
+                    Some(n) => n,
+                    None => t.usize("num_local_experts")?,
+                },
+                t.usize("num_experts_per_tok")?,
+                t.usize("moe_intermediate_size")?,
+            )
+            .with_norm_top_k(t.bool_or("norm_topk_prob", false)?)
+            .with_sparse_step(t.usize_opt("decoder_sparse_step")?.unwrap_or(1))
+            .with_dense_layers(t.usizes_opt("mlp_only_layers")?.unwrap_or_default()),
+        ),
+        other => {
+            return Err(BunsenError::unsupported(format!(
+                "config.json: `model_type` is {other:?}, and only \"qwen3\" and \"qwen3_moe\" \
+                 are supported"
+            )));
+        }
+    };
     let d = TransformersDecoderSection::read(t)?;
     t.expect_eq("hidden_act", d.hidden_act.as_str(), "silu")?;
     t.expect_eq("attention_bias", d.attention_bias, false)?;
@@ -74,5 +106,6 @@ pub fn qwen3_config(
     )
     .with_rms_eps(d.rms_norm_eps)
     .with_rope_theta(d.rope_theta)
-    .with_tied_head(t.bool_or("tie_word_embeddings", tie_default)?))
+    .with_tied_head(t.bool_or("tie_word_embeddings", tie_default)?)
+    .with_moe(moe))
 }

@@ -5,6 +5,9 @@
 //! (`tools/gen_qwen3_toy_fixtures.py`), and an `lm_head.weight` that is not the
 //! embedding, which a tied loader must not read. `toy_untied.safetensors` is
 //! the same with a head of its own, which the logits are computed through.
+//! `toy_moe.safetensors` and `toy_moe_unnormalized.safetensors` are
+//! `Qwen3MoeForCausalLM`s (`tools/gen_qwen3_moe_toy_fixtures.py`), their
+//! experts stored one tensor per expert.
 //! Each geometry comes from its `config.json` through
 //! [`qwen3_config_from_path`], and the weights load through
 //! [`load_qwen3_tensors`], so the loader is under test too.
@@ -36,8 +39,18 @@ use crate::{
         testdata,
     },
 };
-/// The tied toy and the untied one: their names under `testdata/qwen3/`.
-const TOYS: [&str; 2] = ["toy", "toy_untied"];
+/// The toys under `testdata/qwen3/`: a dense one tied and one untied, and
+/// the Qwen3 MoE toys (`tools/gen_qwen3_moe_toy_fixtures.py`), the middle of
+/// their three layers dense, their experts stored one tensor per expert;
+/// `norm_topk_prob` on, tied, and off, untied.
+const TOYS: [&str; 4] = ["toy", "toy_untied", "toy_moe", "toy_moe_unnormalized"];
+
+/// A MoE toy's bf16 bound, over its largest logit. In bf16 a token's routing
+/// can flip: `transformers`' own bf16 run of each MoE toy flips one token's
+/// experts at layer 2 and lands 7.1% (`toy_moe`) and 3.9%
+/// (`toy_moe_unnormalized`) off its float64 run, past the dense toys'
+/// [`BF16_TOY_FRACTION`].
+const BF16_MOE_TOY_FRACTION: f32 = 0.1;
 
 /// The toy `name` under `testdata/qwen3/`, on `device`, its weights loaded.
 fn load_toy(
@@ -98,9 +111,13 @@ fn check_forward(toy: &LmToy) {
     let seq = embeds.dims()[1];
     let r_emb = model.rotary(seq, &toy.device);
 
-    let layer0 =
-        model.decoder.stack.layers[0].forward(embeds.clone(), r_emb.for_layer(0), &mut None);
-    toy.fixture.assert_io("", "layer0", layer0);
+    let layers = &model.decoder.stack.layers;
+    let layer0 = layers[0].forward(embeds.clone(), r_emb.for_layer(0), &mut None);
+    toy.fixture.assert_io("", "layer0", layer0.clone());
+    if toy.fixture.has("layer1") {
+        let layer1 = layers[1].forward(layer0, r_emb.for_layer(1), &mut None);
+        toy.fixture.assert_io("", "layer1", layer1);
+    }
     let hidden = model.forward_hidden(embeds, &r_emb, None);
     toy.fixture.assert_io("", "hidden", hidden.clone());
     toy.fixture.assert_io("", "logits", model.logits(hidden));
@@ -136,18 +153,18 @@ fn test_toy_cached_decode() {
 /// bf16 parameters on an f32 CPU device, as a `LoadPolicy::as_stored` load
 /// places them: the model runs end to end with no mixed op, which burn-flex
 /// refuses, so a missed cast fails here; the logits leave it in f32, and
-/// land near the f32 toy's.
+/// land near the f32 toy's (a MoE toy's within [`BF16_MOE_TOY_FRACTION`]).
 #[test]
 #[serial]
 fn test_toy_mixed_dtype() {
     let device = cpu_device();
     for name in TOYS {
         let toy = load_toy(name, &device);
-        assert_close_to_largest(
-            name,
-            toy.bf16_logits(),
-            toy.fixture.io("logits"),
-            BF16_TOY_FRACTION,
-        );
+        let fraction = if name.contains("moe") {
+            BF16_MOE_TOY_FRACTION
+        } else {
+            BF16_TOY_FRACTION
+        };
+        assert_close_to_largest(name, toy.bf16_logits(), toy.fixture.io("logits"), fraction);
     }
 }
