@@ -24,7 +24,7 @@ fn test_every_row_is_a_prefab() {
     let factory = default_qwen3_5_factory().expect("the qwen3.5 factory");
     let cache = weights_cache();
     let ids = factory.ids();
-    assert_eq!(ids.len(), 9);
+    assert_eq!(ids.len(), 11);
     for id in ids {
         let (_, row) = factory.lookup(&id).unwrap();
         let mut map = ResourceSet::new(row.resource_set().name.clone());

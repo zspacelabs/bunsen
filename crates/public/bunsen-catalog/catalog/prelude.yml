@@ -653,8 +653,8 @@ $contracts:
           - tokenizer_config.json
   qwen3.5-lm:
     $kind: contract
-    $description: "A dense Qwen3.5 checkpoint's text model, as transformers lays it out: its
-      geometry from `config.json`."
+    $description: "A Qwen3.5 checkpoint's text model, dense or a mixture of experts, as transformers
+      lays it out: its geometry from `config.json`."
     $resources:
       chat_template:
         $description: The chat template, as its own file.
