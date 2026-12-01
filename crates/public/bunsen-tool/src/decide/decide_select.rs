@@ -10,6 +10,7 @@ use bunsen_app::catalog::SelectionFlags;
 
 use crate::support::{
     ModelChoice,
+    ModelFit,
     ModelMenu,
 };
 
@@ -37,16 +38,18 @@ pub fn decide_menu() -> BunsenResult<ModelMenu> {
 }
 
 /// The Laya checkpoint `names` (each `--model`) and `flags` (the selection
-/// and preset flags) choose from [`decide_menu`], as [`ModelMenu::choose`]:
-/// a ref (`hf:org/repo`) is itself.
+/// and preset flags) choose from [`decide_menu`], held to `fit`
+/// ([`ModelMenu::with_fit`]), as [`ModelMenu::choose`]: a ref
+/// (`hf:org/repo`) is itself.
 ///
 /// # Errors
 /// As [`ModelMenu::choose`] and [`decide_menu`].
 pub fn choose_decide_model(
     names: &[String],
     flags: &SelectionFlags,
+    fit: Option<ModelFit>,
 ) -> BunsenResult<String> {
-    Ok(match decide_menu()?.choose(names, flags)? {
+    Ok(match decide_menu()?.with_fit(fit).choose(names, flags)? {
         ModelChoice::Ref(name) => name,
         ModelChoice::Build(name) => name.to_string(),
     })
@@ -68,7 +71,7 @@ mod tests {
 
     fn choose_with(argv: &[&str]) -> BunsenResult<String> {
         let Flags { choose } = Flags::try_parse_from([&["flags"], argv].concat()).unwrap();
-        choose_decide_model(&choose.model, &choose.flags(&[])?)
+        choose_decide_model(&choose.model, &choose.flags(&[])?, None)
     }
 
     fn choose(argv: &[&str]) -> String {

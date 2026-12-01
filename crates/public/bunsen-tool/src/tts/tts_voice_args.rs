@@ -32,6 +32,7 @@ use bunsen_app::{
 use crate::{
     support::{
         ChooseArgs,
+        ModelFit,
         with_patch,
         with_presets,
     },
@@ -114,7 +115,8 @@ impl TtsModelArgs {
         let cache = self.cache.init()?;
         let device = self.device.open()?;
         let flags = self.choose.flags(&[])?;
-        let (mut model, family) = choose_tts_model(&self.choose.model, &flags, self.family)?;
+        let fit = ModelFit::for_device(&device, self.precision.load_policy());
+        let (mut model, family) = choose_tts_model(&self.choose.model, &flags, self.family, fit)?;
         if !flags.presets.presets.is_empty() {
             let presets: Vec<&str> = flags.presets.presets.iter().map(String::as_str).collect();
             model = with_presets(&model, &presets)?;

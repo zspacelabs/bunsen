@@ -39,8 +39,12 @@ impl ChatFetchCommand {
             .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         let cache = self.cache.init()?;
         for name in &self.names {
-            let (family, name) =
-                choose_checkpoint(family, std::slice::from_ref(name), &Default::default())?;
+            let (family, name) = choose_checkpoint(
+                family,
+                std::slice::from_ref(name),
+                &Default::default(),
+                None,
+            )?;
             family.fetch(&name, &cache)?;
         }
         Ok(())

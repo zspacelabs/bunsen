@@ -96,6 +96,11 @@ pub struct ChooseArgs {
     ///
     /// `--model list` lists the builds this command chooses among, ranked by
     /// the defaults and any `--select`, `--unset` and preset flags.
+    ///
+    /// Choosing among builds on an open device, the defaults keep only those
+    /// whose weights fit three quarters of its memory (the stage `fits`;
+    /// `--unset fits` lifts it). A build named alone is loaded whatever its
+    /// size.
     #[arg(long = "model", value_name = "NAME")]
     pub model: Vec<String>,
 

@@ -34,6 +34,8 @@ use bunsen_app::{
 };
 
 use crate::support::{
+    DeviceSizeTags,
+    ModelFit,
     builtin_catalog,
     log_choice,
 };
@@ -57,6 +59,9 @@ pub struct ModelMenu {
     pub builds: Vec<ResolvedBuild>,
     /// The default checkpoint's full name.
     pub default: String,
+    /// What a choice must fit, when the device is known
+    /// ([`with_fit`](Self::with_fit)).
+    pub fit: Option<ModelFit>,
 }
 
 /// What `--model` and the selection flags chose.
@@ -97,6 +102,35 @@ impl ModelMenu {
             },
             builds,
             default,
+            fit: None,
+        }
+    }
+
+    /// This menu, its choices held to `fit` ([`ModelFit::stage`], labeled
+    /// `fits`) unless a build is named alone; as it is with `None`, a device
+    /// that reports no memory.
+    pub fn with_fit(
+        mut self,
+        fit: Option<ModelFit>,
+    ) -> Self {
+        if let Some(fit) = fit {
+            self.context.defaults.push(fit.stage());
+            self.fit = Some(fit);
+        }
+        self
+    }
+
+    /// The environment the menu's queries run in: with `tags`, its builds'
+    /// [`DEVICE_GIGABYTES`](crate::support::DEVICE_GIGABYTES).
+    fn env<'a>(
+        &self,
+        stack: &'a bunsen::data::catalog::BunsenCatalogStack,
+        tags: Option<&'a DeviceSizeTags>,
+    ) -> BunsenResult<SelectEnv<'a>> {
+        match tags {
+            Some(tags) => SelectEnv::with_derive(stack, vec![tags])
+                .map_err(|e| BunsenError::policy(e.problem_message())),
+            None => Ok(SelectEnv::new(stack)),
         }
     }
 
@@ -146,7 +180,8 @@ impl ModelMenu {
         }
         let universe = self.universe();
         let stack = builtin_catalog()?;
-        let env = SelectEnv::new(&stack);
+        let tags = self.fit.map(DeviceSizeTags);
+        let env = self.env(&stack, tags.as_ref())?;
         let request = SelectRequest {
             names,
             stages: flags.stages.clone(),
@@ -177,7 +212,8 @@ impl ModelMenu {
     ) -> BunsenResult<String> {
         let universe = self.universe();
         let stack = builtin_catalog()?;
-        let env = SelectEnv::new(&stack);
+        let tags = self.fit.map(DeviceSizeTags);
+        let env = self.env(&stack, tags.as_ref())?;
         let request = SelectRequest {
             stages: flags.stages.clone(),
             ..SelectRequest::default()
