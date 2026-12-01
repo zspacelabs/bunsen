@@ -4,11 +4,15 @@
 //! (`transformers` 4's layout: `vision_model.*`, `multi_modal_projector.*`,
 //! `language_model.model.*`, `language_model.lm_head.weight`):
 //!
-//! - **Config:** [`mllama_vision_config`], a `config.json`'s `vision_config`
-//!   section.
-//! - **Names:** [`mllama_vision_rekey`], the vision encoder's, and
-//!   [`mllama_vision_layer_rekey`], one of its layers'.
-//! - **Loading** (feature `store`): [`load_mllama_vision_tensors`].
+//! - **Config:** [`mllama_config`] (a `config.json`, or a section of one), and
+//!   [`mllama_config_from_str`] / [`mllama_config_from_path`] for a whole file;
+//!   [`mllama_vision_config`] and [`mllama_text_config`], its sections.
+//! - **Names:** [`mllama_rekey`], the whole state dict's;
+//!   [`mllama_vision_rekey`], the vision encoder's;
+//!   [`mllama_vision_layer_rekey`] and [`mllama_text_layer_rekey`], one
+//!   layer's.
+//! - **Loading** (feature `store`): [`load_mllama_tensors`], and
+//!   [`load_mllama_vision_tensors`] for the vision encoder alone.
 
 #[cfg(feature = "store")]
 mod weights;
