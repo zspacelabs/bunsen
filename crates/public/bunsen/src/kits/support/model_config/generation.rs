@@ -36,6 +36,28 @@ pub struct GenerationPolicy {
     /// source. `None`: the model has none (a pretrained model, say), and a
     /// chat driver refuses it.
     pub chat_template: Option<ChatTemplateSource>,
+
+    /// How the chat template reads a message's content: a string (the
+    /// default), or a list of typed parts, as some templates require
+    /// (Llama Guard 3 1B's).
+    pub message_content: MessageContent,
+}
+
+/// How a chat template reads each message's `content`: what a caller of
+/// `transformers`' `apply_chat_template` must pass for it. As a preset patch
+/// writes it, `text` or `parts`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MessageContent {
+    /// A string.
+    #[default]
+    Text,
+
+    /// A list of typed parts, a text message's one part
+    /// `{"type": "text", "text": ...}`: the multimodal form, which a template
+    /// that filters parts by type (`selectattr('type', 'equalto', 'text')`)
+    /// reads, and a string would render empty.
+    Parts,
 }
 
 /// Where a chat model's template comes from: a file the checkpoint carries,
@@ -73,4 +95,25 @@ pub struct SamplingPolicy {
     /// Drop the tokens less likely than this share of the most likely, when
     /// set.
     pub min_p: Option<f64>,
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    /// A policy read without `message_content` reads content as text; a
+    /// patch's `parts` turns parts on; another word is refused.
+    #[test]
+    fn test_message_content() {
+        let policy: GenerationPolicy = serde_json::from_value(json!({})).unwrap();
+        assert_eq!(policy.message_content, MessageContent::Text);
+        let policy: GenerationPolicy =
+            serde_json::from_value(json!({"message_content": "parts"})).unwrap();
+        assert_eq!(policy.message_content, MessageContent::Parts);
+        assert!(
+            serde_json::from_value::<GenerationPolicy>(json!({"message_content": "list"})).is_err()
+        );
+    }
 }

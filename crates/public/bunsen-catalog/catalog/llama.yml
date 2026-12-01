@@ -1158,6 +1158,7 @@ meta:
           generation:
             chat_template:
               file: tokenizer_config
+            message_content: parts
             sampling:
               min_p: null
               temperature: 0.6
