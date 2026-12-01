@@ -170,8 +170,8 @@ fn test_refusals() {
     ErrorMatcher::unsupported()
         .message_contains("use_bidirectional_attention")
         .assert_err(&gemma_config_from_str(&bidirectional));
-    let yarn = GEMMA3_4B.replace(r#""rope_type": "linear""#, r#""rope_type": "yarn""#);
+    let dynamic = GEMMA3_4B.replace(r#""rope_type": "linear""#, r#""rope_type": "dynamic""#);
     ErrorMatcher::unsupported()
-        .message_contains("yarn")
-        .assert_err(&gemma_config_from_str(&yarn));
+        .message_contains("dynamic")
+        .assert_err(&gemma_config_from_str(&dynamic));
 }

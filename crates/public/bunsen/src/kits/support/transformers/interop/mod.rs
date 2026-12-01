@@ -22,6 +22,7 @@ mod config_json;
 mod decoder_section;
 mod generation_config;
 mod layer_keys;
+mod rope;
 mod tokenizer_config;
 
 pub use config_json::*;
