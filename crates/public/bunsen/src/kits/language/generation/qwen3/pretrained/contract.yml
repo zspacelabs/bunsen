@@ -3,7 +3,8 @@
 qwen3-lm:
   $kind: contract
   $description: >-
-    A dense Qwen3 causal LM, as transformers lays it out: its geometry from `config.json`.
+    A Qwen3 causal LM, dense or a mixture of experts, as transformers lays it out: its geometry
+    from `config.json`.
   $resources:
     checkpoint:
       $format: [safetensors, safetensors-index]

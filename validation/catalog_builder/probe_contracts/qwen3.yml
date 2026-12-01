@@ -6,7 +6,8 @@ qwen:
   qwen3:
     $kind: namespace
     $facet: family
-    $description: Qwen's dense Qwen3 language models, as transformers ships them.
+    $description: Qwen's Qwen3 language models, dense and mixtures of experts, as transformers ships
+      them.
     $requires:
       - instruct
       - thinking
@@ -626,6 +627,385 @@ qwen:
           - $file: model-00003-of-00005.safetensors
           - $file: model-00004-of-00005.safetensors
           - $file: model-00005-of-00005.safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+    qwen3-30b-a3b:
+      $kind: build
+      $description: "Qwen3-30B-A3B: a mixture of 128 experts, 3B active; thinking and non-thinking
+        chat."
+      $license: Apache-2.0
+      $origin: https://huggingface.co/Qwen/Qwen3-30B-A3B
+      $template_class: hybrid
+      $contract: qwen3-lm
+      language:
+        - en
+        - zh
+        - "*"
+      parameters: 30000000000
+      $hub:
+        $repo: Qwen/Qwen3-30B-A3B
+        $revision: ad44e777bcd18fa416d9da3bd8f70d33ebb85d39
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $shards:
+          - $file: model-00001-of-00016.safetensors
+          - $file: model-00002-of-00016.safetensors
+          - $file: model-00003-of-00016.safetensors
+          - $file: model-00004-of-00016.safetensors
+          - $file: model-00005-of-00016.safetensors
+          - $file: model-00006-of-00016.safetensors
+          - $file: model-00007-of-00016.safetensors
+          - $file: model-00008-of-00016.safetensors
+          - $file: model-00009-of-00016.safetensors
+          - $file: model-00010-of-00016.safetensors
+          - $file: model-00011-of-00016.safetensors
+          - $file: model-00012-of-00016.safetensors
+          - $file: model-00013-of-00016.safetensors
+          - $file: model-00014-of-00016.safetensors
+          - $file: model-00015-of-00016.safetensors
+          - $file: model-00016-of-00016.safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+    qwen3-30b-a3b-base:
+      $kind: build
+      $description: "Qwen3-30B-A3B-Base: the pretrained mixture of experts, no chat tuning."
+      $license: Apache-2.0
+      $origin: https://huggingface.co/Qwen/Qwen3-30B-A3B-Base
+      $contract: qwen3-lm
+      language:
+        - en
+        - zh
+        - "*"
+      instruct: false
+      reasoning: false
+      parameters: 30000000000
+      $hub:
+        $repo: Qwen/Qwen3-30B-A3B-Base
+        $revision: 1b75feb79f60b8dc6c5bc769a898c206a1c6a4f9
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+      $presets:
+        $axes:
+          thinking:
+            $offers:
+              - no-thinking
+            $default: no-thinking
+        no-thinking:
+          $description: "Answer at once: this model doesn't think."
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $shards:
+          - $file: model-00001-of-00016.safetensors
+          - $file: model-00002-of-00016.safetensors
+          - $file: model-00003-of-00016.safetensors
+          - $file: model-00004-of-00016.safetensors
+          - $file: model-00005-of-00016.safetensors
+          - $file: model-00006-of-00016.safetensors
+          - $file: model-00007-of-00016.safetensors
+          - $file: model-00008-of-00016.safetensors
+          - $file: model-00009-of-00016.safetensors
+          - $file: model-00010-of-00016.safetensors
+          - $file: model-00011-of-00016.safetensors
+          - $file: model-00012-of-00016.safetensors
+          - $file: model-00013-of-00016.safetensors
+          - $file: model-00014-of-00016.safetensors
+          - $file: model-00015-of-00016.safetensors
+          - $file: model-00016-of-00016.safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+    qwen3-30b-a3b-instruct-2507:
+      $kind: build
+      $description: "Qwen3-30B-A3B-Instruct-2507: a mixture of experts; non-thinking chat, 256K
+        context."
+      $license: Apache-2.0
+      $origin: https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507
+      $contract: qwen3-lm
+      $join:
+        - qwen3-2507
+      language:
+        - en
+        - zh
+        - "*"
+      instruct: true
+      reasoning: false
+      parameters: 30000000000
+      $hub:
+        $repo: Qwen/Qwen3-30B-A3B-Instruct-2507
+        $revision: 0d7cf23991f47feeb3a57ecb4c9cee8ea4a17bfe
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+      $presets:
+        $axes:
+          thinking:
+            $offers:
+              - no-thinking
+            $default: no-thinking
+        no-thinking:
+          $description: "Answer at once: this model doesn't think."
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $shards:
+          - $file: model-00001-of-00016.safetensors
+          - $file: model-00002-of-00016.safetensors
+          - $file: model-00003-of-00016.safetensors
+          - $file: model-00004-of-00016.safetensors
+          - $file: model-00005-of-00016.safetensors
+          - $file: model-00006-of-00016.safetensors
+          - $file: model-00007-of-00016.safetensors
+          - $file: model-00008-of-00016.safetensors
+          - $file: model-00009-of-00016.safetensors
+          - $file: model-00010-of-00016.safetensors
+          - $file: model-00011-of-00016.safetensors
+          - $file: model-00012-of-00016.safetensors
+          - $file: model-00013-of-00016.safetensors
+          - $file: model-00014-of-00016.safetensors
+          - $file: model-00015-of-00016.safetensors
+          - $file: model-00016-of-00016.safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+    qwen3-30b-a3b-thinking-2507:
+      $kind: build
+      $description: "Qwen3-30B-A3B-Thinking-2507: a mixture of experts; thinking chat, 256K
+        context."
+      $license: Apache-2.0
+      $origin: https://huggingface.co/Qwen/Qwen3-30B-A3B-Thinking-2507
+      $contract: qwen3-lm
+      $join:
+        - qwen3-2507
+      language:
+        - en
+        - zh
+        - "*"
+      instruct: true
+      reasoning: true
+      parameters: 30000000000
+      $hub:
+        $repo: Qwen/Qwen3-30B-A3B-Thinking-2507
+        $revision: 144afc2f379b542fdd4e85a1fcd5e1f79112d95d
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+      $presets:
+        $axes:
+          thinking:
+            $offers:
+              - thinking
+            $default: thinking
+        thinking:
+          $description: "Think before answering: this model always does."
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $shards:
+          - $file: model-00001-of-00016.safetensors
+          - $file: model-00002-of-00016.safetensors
+          - $file: model-00003-of-00016.safetensors
+          - $file: model-00004-of-00016.safetensors
+          - $file: model-00005-of-00016.safetensors
+          - $file: model-00006-of-00016.safetensors
+          - $file: model-00007-of-00016.safetensors
+          - $file: model-00008-of-00016.safetensors
+          - $file: model-00009-of-00016.safetensors
+          - $file: model-00010-of-00016.safetensors
+          - $file: model-00011-of-00016.safetensors
+          - $file: model-00012-of-00016.safetensors
+          - $file: model-00013-of-00016.safetensors
+          - $file: model-00014-of-00016.safetensors
+          - $file: model-00015-of-00016.safetensors
+          - $file: model-00016-of-00016.safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+    qwen3-coder-30b-a3b-instruct:
+      $kind: build
+      $description: "Qwen3-Coder-30B-A3B-Instruct: a mixture of experts for agentic coding;
+        non-thinking chat, 256K context."
+      $license: Apache-2.0
+      $origin: https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct
+      $contract: qwen3-lm
+      language:
+        - en
+        - zh
+        - "*"
+      instruct: true
+      reasoning: false
+      parameters: 30000000000
+      $hub:
+        $repo: Qwen/Qwen3-Coder-30B-A3B-Instruct
+        $revision: b2cff646eb4bb1d68355c01b18ae02e7cf42d120
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+      $presets:
+        $axes:
+          thinking:
+            $offers:
+              - no-thinking
+            $default: no-thinking
+        no-thinking:
+          $description: "Answer at once: this model doesn't think."
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $shards:
+          - $file: model-00001-of-00016.safetensors
+          - $file: model-00002-of-00016.safetensors
+          - $file: model-00003-of-00016.safetensors
+          - $file: model-00004-of-00016.safetensors
+          - $file: model-00005-of-00016.safetensors
+          - $file: model-00006-of-00016.safetensors
+          - $file: model-00007-of-00016.safetensors
+          - $file: model-00008-of-00016.safetensors
+          - $file: model-00009-of-00016.safetensors
+          - $file: model-00010-of-00016.safetensors
+          - $file: model-00011-of-00016.safetensors
+          - $file: model-00012-of-00016.safetensors
+          - $file: model-00013-of-00016.safetensors
+          - $file: model-00014-of-00016.safetensors
+          - $file: model-00015-of-00016.safetensors
+          - $file: model-00016-of-00016.safetensors
       config:
         $kind: resource
         $file: config.json

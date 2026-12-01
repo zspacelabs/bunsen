@@ -124,6 +124,31 @@ fn test_qwen3_config_from_str() {
             Qwen3ContractConfig::qwen3_8b(),
         ),
         (
+            "qwen3-30b-a3b",
+            config_json!("qwen3-30b-a3b"),
+            Qwen3ContractConfig::qwen3_30b_a3b(),
+        ),
+        (
+            "qwen3-30b-a3b-base",
+            config_json!("qwen3-30b-a3b-base"),
+            Qwen3ContractConfig::qwen3_30b_a3b(),
+        ),
+        (
+            "qwen3-30b-a3b-instruct-2507",
+            config_json!("qwen3-30b-a3b-instruct-2507"),
+            Qwen3ContractConfig::qwen3_30b_a3b_2507(),
+        ),
+        (
+            "qwen3-30b-a3b-thinking-2507",
+            config_json!("qwen3-30b-a3b-thinking-2507"),
+            Qwen3ContractConfig::qwen3_30b_a3b_2507(),
+        ),
+        (
+            "qwen3-coder-30b-a3b-instruct",
+            config_json!("qwen3-coder-30b-a3b-instruct"),
+            Qwen3ContractConfig::qwen3_30b_a3b_2507(),
+        ),
+        (
             "qwen3-4b-saferl",
             config_json!("qwen3-4b-saferl"),
             Qwen3ContractConfig::qwen3_4b(),

@@ -119,8 +119,8 @@ mod tests {
 
     /// On a 24 GB device that loads bf16 widened to f32 (wgpu), the largest
     /// Qwen3 that fits three quarters of it is the 4B (16.1 GB on it), not
-    /// the 8B (32.8 GB); `--unset fits` lifts the bound, and a build named
-    /// alone is chosen whatever its size.
+    /// the 8B (32.8 GB) or the 30B-A3B (122 GB); `--unset fits` lifts the
+    /// bound, and a build named alone is chosen whatever its size.
     #[test]
     fn test_choices_fit_the_device() {
         let card = Some(ModelFit {
@@ -134,11 +134,11 @@ mod tests {
             "{order: {desc: parameters}}",
         ];
         let pick = |argv: &[&str], fit| choose_fitting(None, argv, fit).unwrap().1;
-        assert_eq!(pick(&largest, None), "qwen/qwen3/qwen3-8b");
+        assert_eq!(pick(&largest, None), "qwen/qwen3/qwen3-30b-a3b");
         assert_eq!(pick(&largest, card), "qwen/qwen3/qwen3-4b");
         assert_eq!(
             pick(&[&largest[..], &["--unset", "fits"]].concat(), card),
-            "qwen/qwen3/qwen3-8b"
+            "qwen/qwen3/qwen3-30b-a3b"
         );
         assert_eq!(pick(&["--model", "qwen3-8b"], card), "qwen/qwen3/qwen3-8b");
         // A device that keeps bf16 (cuda) fits the 8B's 16.4 GB.
@@ -242,16 +242,22 @@ mod tests {
         assert!(name.ends_with("-it"), "{name}: a tuned model");
         let (family, _) = choose(None, &["--model", "nanochat-students"]);
         assert_eq!(family, ChatModelFamily::NanoChat);
-        let (_, name) = choose(
-            None,
-            &[
-                "--model",
-                "qwen3",
-                "--select",
-                "{keep: {thinking: {eq: always}}}",
-            ],
-        );
+        // Of the Qwen3s that always think, a 24 GB wgpu card holds the 4B; with
+        // no device to fit, the 30B-A3B (61 GB) is as good a choice.
+        let always = [
+            "--model",
+            "qwen3",
+            "--select",
+            "{keep: {thinking: {eq: always}}}",
+        ];
+        let card = Some(ModelFit {
+            device_bytes: 24_000_000_000,
+            widens_half: true,
+        });
+        let (_, name) = choose_fitting(None, &always, card).unwrap();
         assert_eq!(name, "qwen/qwen3/qwen3-4b-thinking-2507");
+        let (_, name) = choose(None, &always);
+        assert_eq!(name, "qwen/qwen3/qwen3-30b-a3b-thinking-2507");
         let (_, name) = choose(
             None,
             &[

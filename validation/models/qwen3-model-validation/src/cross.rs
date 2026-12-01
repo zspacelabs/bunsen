@@ -2,10 +2,9 @@
 //! and against the generated model step by step over a long decode, through
 //! every [`KVCacheStorage`].
 
-use bunsen::{
-    burner::module::ModuleInit,
-    support::testing::NamedBound,
-};
+use bunsen::burner::module::ModuleInit;
+#[cfg(feature = "reference")]
+use bunsen::support::testing::NamedBound;
 
 use super::*;
 
