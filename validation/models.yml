@@ -194,6 +194,24 @@ crates:
         dtypes: [bf16]
         varies: Llama Guard 3 at 8B, its moderation template reading content as text (14
           categories); bf16 on cuda alone
+      llama-2-7b-chat:
+        size: large
+        gb: 13.5
+        core: true
+        dtypes: [f32]
+        varies: Llama 2 - multi-head attention, the default rotary (a base of 1e4, which its config
+          omits), its 32000-token tokenizer and `[INST]` chat template; stored in f16, which loads
+          in
+          f32 (27 GB), so on the CPU
+        backend: flex
+      llama-2-13b-chat:
+        size: large
+        gb: 26.0
+        core: true
+        dtypes: [f32]
+        varies: Llama 2 at 13B, 40 heads of 40 layers; past a device in f32 (52 GB), on the CPU
+        backend: flex
+        checks: [load, smoke]
 
   qwen3-5:
     package: qwen3-5-model-validation

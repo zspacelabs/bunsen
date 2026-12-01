@@ -58,3 +58,11 @@ fn llama_3_2_3b_instruct() {
 fn llama_guard_3_1b() {
     check_row("llama-guard-3-1b");
 }
+
+/// Llama 2 7B on the CPU: stored in f16, it loads in f32 (27 GB), past a
+/// 24 GB device.
+#[test]
+#[serial_test::serial]
+fn llama_2_7b_chat() {
+    check_row("llama-2-7b-chat");
+}

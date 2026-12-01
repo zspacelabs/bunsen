@@ -51,11 +51,12 @@ fn tokenizer_files(row: &str) -> (PathBuf, PathBuf) {
     )
 }
 
-/// Every text encodes to `transformers`' ids and decodes back to itself;
+/// Every text encodes to `transformers`' ids and decodes to its text as
+/// `transformers` decodes them;
 /// every conversation renders, at [`now`], to `transformers`' text, which
 /// encodes to its ids, its content as text or as parts as the row's presets
 /// say; the row's template is its `tokenizer_config.json`'s; and its stop
-/// tokens include the end of a turn ([`END_OF_TURN`]).
+/// tokens include the end of a turn ([`end_of_turn`]).
 fn check_row(row: &str) {
     let fixture = &chat_reference()[row];
     let (tokenizer, config) = tokenizer_files(row);
@@ -66,12 +67,13 @@ fn check_row(row: &str) {
         .unwrap()
         .config
         .generation;
+    let end_of_turn = end_of_turn(row);
     let end = tok
-        .token_id(END_OF_TURN)
+        .token_id(end_of_turn)
         .expect("the tokenizer spells a turn's end");
     assert!(
         generation.stop_ids.contains(&end),
-        "{row}: stops {:?} lack {END_OF_TURN} ({end})",
+        "{row}: stops {:?} lack {end_of_turn} ({end})",
         generation.stop_ids
     );
     assert_eq!(
@@ -95,7 +97,7 @@ fn check_row(row: &str) {
         assert_eq!(ids, case.ids, "{row}: {:?}", case.text);
         assert_eq!(
             tok.detokenize(&ids).unwrap(),
-            case.text,
+            case.decoded,
             "{row}: {:?}",
             case.text
         );
@@ -150,4 +152,9 @@ fn llama_3_1_8b_instruct() {
 #[test]
 fn llama_guard_3_8b() {
     check_row("llama-guard-3-8b");
+}
+
+#[test]
+fn llama_2_7b_chat() {
+    check_row("llama-2-7b-chat");
 }
