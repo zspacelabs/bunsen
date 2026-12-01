@@ -123,7 +123,10 @@ mod tests {
     fn test_the_generation_presets() {
         use crate::kits::{
             language::generation::llama::pretrained::default_llama_factory,
-            support::model_config::SamplingPolicy,
+            support::model_config::{
+                MessageContent,
+                SamplingPolicy,
+            },
         };
 
         let factory = default_llama_factory().unwrap();
@@ -160,6 +163,20 @@ mod tests {
         let guard = policy("meta/llama-guard-3-8b").unwrap();
         assert_eq!(guard.config.generation.stop_ids, [128001, 128008, 128009]);
         assert_eq!(guard.config.generation.sampling, None);
+
+        // Guard 3 1B's template reads content parts; every other row's, text.
+        for id in factory.ids() {
+            let parts = id.ends_with("llama-guard-3-1b");
+            assert_eq!(
+                policy(&id).unwrap().config.generation.message_content,
+                if parts {
+                    MessageContent::Parts
+                } else {
+                    MessageContent::Text
+                },
+                "{id}"
+            );
+        }
     }
 }
 

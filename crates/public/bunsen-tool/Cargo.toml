@@ -72,8 +72,9 @@ cpal = { workspace = true, optional = true }
 ctrlc = { workspace = true, optional = true }
 log = { workspace = true }
 # Qwen3's chat template renders through `minijinja`, with Python's string
-# methods (`minijinja-contrib`'s `pycompat`).
-minijinja = { version = "2", features = ["json", "loop_controls"] }
+# methods (`minijinja-contrib`'s `pycompat`); a map keeps its keys' order, as
+# a Python dict does (Llama Guard 3's categories).
+minijinja = { version = "2", features = ["json", "loop_controls", "preserve_order"] }
 minijinja-contrib = { version = "2", features = ["pycompat"] }
 rumqttc = { version = "0.25.1", default-features = false, optional = true }
 serde = { workspace = true, features = ["derive"] }

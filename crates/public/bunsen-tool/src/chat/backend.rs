@@ -352,7 +352,10 @@ fn template_of<M>(bundle: &LmConstruct<M>) -> BunsenResult<ChatTemplate> {
         .chat_template
         .as_ref()
         .ok_or_else(|| no_chat_template("the checkpoint"))?;
-    ChatTemplate::from_source(source, |key| bundle.file(key), config)
+    Ok(
+        ChatTemplate::from_source(source, |key| bundle.file(key), config)?
+            .with_message_content(bundle.policy.generation.message_content),
+    )
 }
 
 impl<M: ChatLm> LmChat<M> {

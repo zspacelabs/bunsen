@@ -695,6 +695,10 @@ meta:
         - hi
         - es
         - th
+      $presets:
+        $common:
+          generation:
+            message_content: parts
       parameters: 1500000000
       instruct: true
       $hub:

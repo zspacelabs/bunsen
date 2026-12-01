@@ -10,7 +10,10 @@ use bunsen::{
         BunsenResult,
         sys_at,
     },
-    kits::support::model_config::ChatTemplateSource,
+    kits::support::model_config::{
+        ChatTemplateSource,
+        MessageContent,
+    },
 };
 use minijinja::Environment;
 use serde::Serialize;
@@ -81,11 +84,33 @@ const NAME: &str = "chat";
 /// tokenizer's special tokens (`bos_token`, `eos_token`, `pad_token`,
 /// `unk_token`) as `transformers` passes them: Gemma's opens with
 /// `{{ bos_token }}`. A Qwen3 template reads `enable_thinking` (absent unless
-/// given) and `add_generation_prompt`; it renders no tools here.
+/// given) and `add_generation_prompt`; it renders no tools here. A
+/// message's `content` is a string, or, under
+/// [`MessageContent::Parts`], a list of one text part, as a template that
+/// filters parts by type reads it (Llama Guard 3 1B's).
 #[derive(Debug)]
 pub struct ChatTemplate {
     env: Environment<'static>,
     special_tokens: BTreeMap<String, String>,
+    message_content: MessageContent,
+}
+
+/// A message as a template that reads content parts sees it: its content a
+/// list of one `{"type": "text", "text": ...}` part.
+#[derive(Serialize)]
+struct PartsMessage<'a> {
+    role: &'a str,
+    content: [TextPart<'a>; 1],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reasoning_content: Option<&'a str>,
+}
+
+/// One text part of a [`PartsMessage`].
+#[derive(Serialize)]
+struct TextPart<'a> {
+    #[serde(rename = "type")]
+    kind: &'static str,
+    text: &'a str,
 }
 
 /// A `tokenizer_config.json`'s special tokens, by their template names: each
@@ -207,6 +232,18 @@ impl ChatTemplate {
         }
     }
 
+    /// This template, reading each message's content as `message_content`
+    /// says.
+    pub fn with_message_content(
+        self,
+        message_content: MessageContent,
+    ) -> Self {
+        Self {
+            message_content,
+            ..self
+        }
+    }
+
     /// A template from its Jinja source.
     ///
     /// # Errors
@@ -231,6 +268,7 @@ impl ChatTemplate {
         Ok(Self {
             env,
             special_tokens: BTreeMap::new(),
+            message_content: MessageContent::Text,
         })
     }
 
@@ -252,6 +290,22 @@ impl ChatTemplate {
         enable_thinking: Option<bool>,
     ) -> BunsenResult<String> {
         let template = self.env.get_template(NAME).expect("added at construction");
+        let messages = match self.message_content {
+            MessageContent::Text => minijinja::Value::from_serialize(messages),
+            MessageContent::Parts => minijinja::Value::from_serialize(
+                messages
+                    .iter()
+                    .map(|m| PartsMessage {
+                        role: &m.role,
+                        content: [TextPart {
+                            kind: "text",
+                            text: &m.content,
+                        }],
+                        reasoning_content: m.reasoning_content.as_deref(),
+                    })
+                    .collect::<Vec<_>>(),
+            ),
+        };
         let base = minijinja::context! {
             messages,
             add_generation_prompt,
@@ -346,6 +400,32 @@ mod tests {
         assert!(
             format!("{err:?}").contains("System role not supported"),
             "{err:?}"
+        );
+    }
+
+    /// A map literal iterates in its keys' order, as a Python dict does:
+    /// Llama Guard 3's categories, `S1` to `S13`, not `S1`, `S10`, ...
+    #[test]
+    fn test_maps_keep_their_order() {
+        let template =
+            ChatTemplate::new("{% for k in {'S1': 1, 'S2': 2, 'S10': 3} %}{{ k }} {% endfor %}")
+                .unwrap();
+        assert_eq!(template.render(&[], false, None).unwrap(), "S1 S2 S10 ");
+    }
+
+    /// Under [`MessageContent::Parts`], a template that filters content parts
+    /// by type (Llama Guard 3 1B's shape) reads each message; given strings,
+    /// it reads nothing.
+    #[test]
+    fn test_content_parts() {
+        const PARTS: &str = "{% for m in messages %}{% for c in m['content'] | selectattr('type', 'equalto', 'text') %}{{ m['role'] }}: {{ c['text'] }}\n{% endfor %}{% endfor %}";
+        let messages = [ChatMessage::user("hi"), ChatMessage::assistant("hello")];
+        let template = ChatTemplate::new(PARTS).unwrap();
+        assert_eq!(template.render(&messages, false, None).unwrap(), "");
+        let template = template.with_message_content(MessageContent::Parts);
+        assert_eq!(
+            template.render(&messages, false, None).unwrap(),
+            "user: hi\nassistant: hello\n"
         );
     }
 }

@@ -49,7 +49,9 @@
 //! names (the stop tokens, and the sampling) and, for a chat or guard row,
 //! its `tokenizer_config.json`'s chat template, probed when the catalog is
 //! built. No row thinks: each is fixed at `[no-thinking]`. A pretrained row
-//! has no chat template. An `hf:` repo's files are probed into its base when
+//! has no chat template. Guard 3 1B's template reads each message's content
+//! as a list of typed parts, which its base names
+//! ([`MessageContent::Parts`](crate::kits::support::model_config::MessageContent::Parts)). An `hf:` repo's files are probed into its base when
 //! it loads.
 //!
 //! # Loading

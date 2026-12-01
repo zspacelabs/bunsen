@@ -12,8 +12,9 @@
 //!   presets, then a final patch, each a [merge
 //!   patch](crate::support::merge_patch) over the one before.
 //! - [`GenerationPolicy`]: how a chat model generates (stop tokens, sampling, a
-//!   token cap, the template's kwargs), the call-time half of a chat family's
-//!   config, carried for a driver to read.
+//!   token cap, the template, its kwargs and the form of a message's content),
+//!   the call-time half of a chat family's config, carried for a driver to
+//!   read.
 
 mod generation;
 mod presets;
