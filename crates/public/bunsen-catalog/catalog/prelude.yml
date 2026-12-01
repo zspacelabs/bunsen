@@ -604,6 +604,32 @@ $contracts:
           given.
         $format:
           - tokenizer_config.json
+  llama-lm:
+    $kind: contract
+    $description: "A Llama causal LM, as transformers lays it out (`LlamaForCausalLM`): its geometry
+      from `config.json`."
+    $resources:
+      checkpoint:
+        $description: "The weights: one file, or an index and its shards."
+        $format:
+          - safetensors
+          - safetensors-index
+      config:
+        $description: "transformers' `config.json`: the geometry, and the positions it was trained
+          on."
+        $format:
+          - json
+      generation_config:
+        $description: The stop tokens and the sampling.
+        $format:
+          - generation_config.json
+      tokenizer:
+        $format:
+          - tokenizer.json
+      tokenizer_config:
+        $description: The chat template, and the special tokens.
+        $format:
+          - tokenizer_config.json
   nanochat-lm:
     $kind: contract
     $description: "A nanochat GPT, as upstream's training run writes it: its geometry from the run's

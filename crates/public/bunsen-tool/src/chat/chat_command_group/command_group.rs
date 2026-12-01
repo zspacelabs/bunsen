@@ -16,8 +16,8 @@ use crate::chat::{
 
 /// `bunsen-tool chat`'s commands: `chat <list|fetch|run|repl>` takes a
 /// checkpoint of any family, by its name; `chat family
-/// <qwen3|qwen3.5|gemma|nanochat> <list|fetch|run|repl>` runs one family's,
-/// its own default by default, with only the flags that apply to it.
+/// <qwen3|qwen3.5|gemma|llama|nanochat> <list|fetch|run|repl>` runs one
+/// family's, its own default by default, with only the flags that apply to it.
 #[derive(clap::Args, Debug)]
 pub struct ChatCommandGroup {
     #[clap(subcommand)]

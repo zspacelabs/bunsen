@@ -63,6 +63,7 @@ use bunsen::{
         decision::laya::pretrained::default_laya_factory,
         generation::{
             gemma::pretrained::default_gemma_factory,
+            llama::pretrained::default_llama_factory,
             nanochat::pretrained::default_nanochat_factory,
             qwen3::pretrained::default_qwen3_factory,
             qwen3_5::pretrained::default_qwen3_5_factory,
@@ -183,6 +184,7 @@ pub fn kinds() -> BunsenResult<Vec<Kind>> {
                 Family::of("qwen3", default_qwen3_factory()?),
                 Family::of("qwen3.5", default_qwen3_5_factory()?),
                 Family::of("gemma", default_gemma_factory()?),
+                Family::of("llama", default_llama_factory()?),
                 Family::of("nanochat", default_nanochat_factory()?),
             ],
         },

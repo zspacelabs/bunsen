@@ -107,6 +107,10 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
                     GEMMA_CONTRACT,
                     GEMMA_KIT,
                 },
+                llama::pretrained::{
+                    LLAMA_CONTRACT,
+                    LLAMA_KIT,
+                },
                 nanochat::pretrained::{
                     NANOCHAT_CONTRACT,
                     NANOCHAT_KIT,
@@ -153,6 +157,7 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
         contract(SWIN_V1_KIT, SWIN_V1_CONTRACT),
         contract(SWIN_V2_KIT, SWIN_V2_CONTRACT),
         contract(GEMMA_KIT, GEMMA_CONTRACT),
+        contract(LLAMA_KIT, LLAMA_CONTRACT),
         contract(NANOCHAT_KIT, NANOCHAT_CONTRACT),
         contract(QWEN3_KIT, QWEN3_CONTRACT),
         contract(QWEN3_5_KIT, QWEN3_5_CONTRACT),

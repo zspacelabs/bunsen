@@ -58,7 +58,7 @@ use crate::chat::{
 /// ids it reads and its ids back into text.
 ///
 /// [`LmChat`] is a stacked language model's: [`Qwen3Chat`], [`GemmaChat`],
-/// [`Qwen3_5Chat`].
+/// [`LlamaChat`], [`Qwen3_5Chat`].
 pub trait ChatBackend: Debug + Send + Sync + 'static {
     /// The decode state a session keeps between turns.
     type State: Debug + Send;
@@ -305,6 +305,9 @@ pub type Qwen3Chat = LmChat<LmDecoderModel>;
 
 /// A chat over a loaded Gemma.
 pub type GemmaChat = LmChat<LmDecoderModel>;
+
+/// A chat over a loaded Llama.
+pub type LlamaChat = LmChat<LmDecoderModel>;
 
 /// A chat over a loaded dense Qwen3.5: its decode state carries the linear
 /// layers' states, so a turn whose rendering parts from the last one's
