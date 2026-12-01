@@ -17,6 +17,10 @@ use bunsen::{
         },
         formats::LoadPolicy,
     },
+    errors::{
+        BunsenError,
+        BunsenResult,
+    },
 };
 use burn::tensor::{
     Device,
@@ -95,6 +99,31 @@ impl ModelFit {
             .any(|d| matches!(*d, "bfloat16" | "float16" | "bf16" | "f16"));
         let growth = if half && self.widens_half { 2.0 } else { 1.0 };
         bytes as f64 * growth / 1e9
+    }
+
+    /// Refuses `build` when it does not fit: its
+    /// [`device_gigabytes`](Self::device_gigabytes) over the
+    /// [`budget_gigabytes`](Self::budget_gigabytes). Asked of the build a
+    /// command chose, named or not, before anything is fetched.
+    ///
+    /// # Errors
+    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy), naming the build,
+    /// its size on the device, the budget, and `--ignore-fit`.
+    pub fn check(
+        &self,
+        build: &ResolvedBuild,
+    ) -> BunsenResult<()> {
+        let needs = self.device_gigabytes(build);
+        let budget = self.budget_gigabytes();
+        if needs <= budget {
+            return Ok(());
+        }
+        Err(BunsenError::policy(format!(
+            "{} takes {needs:.1} GB on this device, over the {budget:.1} GB a model may take \
+             (three quarters of its {:.1} GB); --ignore-fit loads it anyway",
+            build.name,
+            self.device_bytes as f64 / 1e9
+        )))
     }
 
     /// The stage that keeps the builds that fit:

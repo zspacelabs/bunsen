@@ -119,8 +119,8 @@ mod tests {
 
     /// On a 24 GB device that loads bf16 widened to f32 (wgpu), the largest
     /// Qwen3 that fits three quarters of it is the 4B (16.1 GB on it), not
-    /// the 8B (32.8 GB) or the 30B-A3B (122 GB); `--unset fits` lifts the
-    /// bound, and a build named alone is chosen whatever its size.
+    /// the 8B (32.8 GB) or the 30B-A3B (122 GB); a build chosen past the
+    /// bound (`--unset fits`), or named alone, that does not fit is refused.
     #[test]
     fn test_choices_fit_the_device() {
         let card = Some(ModelFit {
@@ -134,19 +134,24 @@ mod tests {
             "{order: {desc: parameters}}",
         ];
         let pick = |argv: &[&str], fit| choose_fitting(None, argv, fit).unwrap().1;
+        let refused = |argv: &[&str], fit| {
+            let error = choose_fitting(None, argv, fit).unwrap_err().to_string();
+            assert!(error.contains("--ignore-fit"), "{error}");
+            error
+        };
         assert_eq!(pick(&largest, None), "qwen/qwen3/qwen3-30b-a3b");
         assert_eq!(pick(&largest, card), "qwen/qwen3/qwen3-4b");
-        assert_eq!(
-            pick(&[&largest[..], &["--unset", "fits"]].concat(), card),
-            "qwen/qwen3/qwen3-30b-a3b"
-        );
-        assert_eq!(pick(&["--model", "qwen3-8b"], card), "qwen/qwen3/qwen3-8b");
+        // Chosen past the bound, or named alone, a build too large is refused.
+        let error = refused(&[&largest[..], &["--unset", "fits"]].concat(), card);
+        assert!(error.contains("qwen3-30b-a3b takes 122"), "{error}");
+        refused(&["--model", "qwen3-8b"], card);
         // A device that keeps bf16 (cuda) fits the 8B's 16.4 GB.
         let cuda = card.map(|fit| ModelFit {
             widens_half: false,
             ..fit
         });
         assert_eq!(pick(&largest, cuda), "qwen/qwen3/qwen3-8b");
+        assert_eq!(pick(&["--model", "qwen3-8b"], cuda), "qwen/qwen3/qwen3-8b");
     }
 
     fn choose(

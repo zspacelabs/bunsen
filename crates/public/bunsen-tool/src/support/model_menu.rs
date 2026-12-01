@@ -146,7 +146,9 @@ impl ModelMenu {
     ///   that ref, and takes no stages. `catalog:` is dropped, its rows being
     ///   the builds chosen among;
     /// - anything else is chosen among the builds, the presets `flags` select
-    ///   keeping only the builds that offer them.
+    ///   keeping only the builds that offer them; held to the menu's fit
+    ///   ([`with_fit`](Self::with_fit)), the chosen build refused when it does
+    ///   not fit ([`ModelFit::check`]).
     ///
     /// # Errors
     /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for stages with a
@@ -193,6 +195,11 @@ impl ModelMenu {
             .map_err(|e| BunsenError::policy(e.problem_message()))?;
         let name = chosen.build.name.clone();
         log_choice(&name.to_string(), &run);
+        if let Some(fit) = &self.fit
+            && let Some(build) = self.builds.iter().find(|b| b.name == name)
+        {
+            fit.check(build)?;
+        }
         Ok(ModelChoice::Build(name))
     }
 
