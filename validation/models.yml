@@ -173,6 +173,27 @@ crates:
         dtypes: [f32]
         varies: the untied head and NTK-by-parts at x8; Llama Guard 3's moderation template,
           which reads content parts and lists its categories in order, and its sessions
+      llama-3-8b-instruct:
+        size: large
+        gb: 16.1
+        core: true
+        dtypes: [bf16]
+        varies: Llama 3 at 8B - its rotary unscaled (a base of 5e5), the untied head, Llama 3's
+          chat template; bf16 on cuda alone, too large for float32 on 24 GB
+      llama-3.1-8b-instruct:
+        size: large
+        gb: 16.1
+        core: true
+        dtypes: [bf16]
+        varies: NTK-by-parts at x8 on the 8B geometry, Llama 3.1's chat template (its dated
+          system turn); bf16 on cuda alone
+      llama-guard-3-8b:
+        size: large
+        gb: 16.1
+        core: true
+        dtypes: [bf16]
+        varies: Llama Guard 3 at 8B, its moderation template reading content as text (14
+          categories); bf16 on cuda alone
 
   qwen3-5:
     package: qwen3-5-model-validation

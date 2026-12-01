@@ -136,3 +136,18 @@ fn llama_3_2_1b_instruct() {
 fn llama_guard_3_1b() {
     check_row("llama-guard-3-1b");
 }
+
+#[test]
+fn llama_3_8b_instruct() {
+    check_row("llama-3-8b-instruct");
+}
+
+#[test]
+fn llama_3_1_8b_instruct() {
+    check_row("llama-3.1-8b-instruct");
+}
+
+#[test]
+fn llama_guard_3_8b() {
+    check_row("llama-guard-3-8b");
+}
