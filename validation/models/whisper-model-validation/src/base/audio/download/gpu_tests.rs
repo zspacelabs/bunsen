@@ -5,6 +5,7 @@ use bunsen::support::testing::{
     DeviceTolerance,
     NamedTolerance,
     TestBackend,
+    int_tensor_to_vec,
 };
 use bunsen::{
     kits::{
@@ -33,10 +34,7 @@ use bunsen::{
             SearchConfig,
         },
     },
-    support::testing::{
-        guarded_performance_device,
-        int_tensor_to_vec,
-    },
+    support::testing::guarded_performance_device,
 };
 use burn::Tensor;
 #[cfg(feature = "reference")]
