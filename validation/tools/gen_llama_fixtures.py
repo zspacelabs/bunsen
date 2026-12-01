@@ -10,13 +10,14 @@ Run once; commit the outputs. Regenerating is not part of CI.
 
 - `ROW=HF_DIR`: a bunsen row name and a directory holding that row's pinned files under their
   repo names (`config.json`, the safetensors, `tokenizer.json`, ...), for the rows of `ROWS`,
-  `BF16_ROWS`, `CHAT_ROWS` and `SESSION_ROWS` (revisions as bunsen's rows pin them, from Meta's gated `meta-llama/`
+  `BF16_ROWS`, `SMOKE_ROWS`, `CHAT_ROWS` and `SESSION_ROWS` (revisions as bunsen's rows pin them, from Meta's gated `meta-llama/`
   repos). Each output is written when every row it needs is given.
 
 Pinned versions used to produce the committed fixtures:
     transformers 5.19.0, torch 2.14.1+cpu, numpy 2.5.4, tokenizers 0.23.3, jinja2 3.1.6
 
-Every model runs on the CPU with eager attention, in float32 but `BF16_ROWS`' decodes. No Llama file is written here:
+Every model runs on the CPU with eager attention, in float32 but `BF16_ROWS`' decodes. Llama 2
+is stored in float16, and loads in float32 here as bunsen loads it. No Llama file is written here:
 only ids, texts and logits. Every chat template renders at a fixed date, `NOW` (Llama 3.2's
 templates date their system turn by `strftime_now`, which `transformers` takes from the
 clock; passed as a template argument, the fixed one is used instead), as bunsen's renders
@@ -32,6 +33,10 @@ Outputs, under `validation/models/llama-model-validation/testdata/`:
     `transformers`' own KV cache: the generated `ids`, their `text`, each step's `margins`
     (top-1 minus top-2 logit), and the prefill's last-position logits, `last_logits`
     (recorded as `shape`, `sum`, `abs_sum` and a strided sample).
+`transformers_smoke.json`
+    For each of `SMOKE_ROWS` (Llama 2 13B, 52 GB in float32, which bunsen checks on the CPU):
+    the greedy decode of `SMOKE_NEW_TOKENS` tokens of `PROMPT` in float32, as
+    `transformers.json`'s records are.
 `transformers_bf16.json`
     For each of `BF16_ROWS` (the 8B models, which a 24 GB device holds only in bf16): the
     greedy decode of `PROMPT` in bfloat16, its `last_logits` as float32, and
@@ -39,7 +44,8 @@ Outputs, under `validation/models/llama-model-validation/testdata/`:
     bf16 run's own distance from float32, which bunsen's bf16 run is measured against.
 `chat.json`
     For each of `CHAT_ROWS`: `encode`, `TEXTS` each with the ids `transformers`' fast
-    tokenizer gives it (no special tokens added); and `templates`, the conversations the
+    tokenizer gives it (no special tokens added) and the text it decodes them to (`decoded`:
+    not always the text, as Llama 2's decoder strips one leading space); and `templates`, the conversations the
     row's template accepts, under each `add_generation_prompt`, each with the text
     `apply_chat_template` renders and its ids.
 `chat_replies.json`
@@ -66,10 +72,13 @@ OUT = ROOT / "validation/models/llama-model-validation/testdata"
 N_RECORDED = 2048
 PROMPT = "The lighthouse keeper climbed the stairs every evening, and"
 NEW_TOKENS = 32
-ROWS = ["llama-3.2-1b", "llama-3.2-1b-instruct", "llama-3.2-3b-instruct", "llama-guard-3-1b"]
+ROWS = ["llama-3.2-1b", "llama-3.2-1b-instruct", "llama-3.2-3b-instruct", "llama-guard-3-1b",
+        "llama-2-7b-chat"]
+SMOKE_ROWS = ["llama-2-13b-chat"]
+SMOKE_NEW_TOKENS = 4
 BF16_ROWS = ["llama-3-8b-instruct", "llama-3.1-8b-instruct", "llama-guard-3-8b"]
 CHAT_ROWS = ["llama-3.2-1b-instruct", "llama-guard-3-1b", "llama-3-8b-instruct",
-             "llama-3.1-8b-instruct", "llama-guard-3-8b"]
+             "llama-3.1-8b-instruct", "llama-guard-3-8b", "llama-2-7b-chat"]
 SESSION_ROWS = ["llama-3.2-1b-instruct", "llama-guard-3-1b"]
 CONTENT_PARTS = {"llama-guard-3-1b"}
 NOW = datetime.datetime(2025, 3, 14, 9, 26, 53)
@@ -175,11 +184,13 @@ def decode(model, tok, prompt_ids: list[int], new_tokens: int) -> tuple[dict, np
 
 def main() -> None:
     dirs = {row: pathlib.Path(d) for row, d in (arg.split("=", 1) for arg in sys.argv[1:])}
-    unknown = set(dirs) - set(ROWS + BF16_ROWS + CHAT_ROWS + SESSION_ROWS)
+    unknown = set(dirs) - set(ROWS + BF16_ROWS + SMOKE_ROWS + CHAT_ROWS + SESSION_ROWS)
     assert not unknown, f"not a fixture row: {sorted(unknown)}"
     OUT.mkdir(parents=True, exist_ok=True)
     if all(row in dirs for row in ROWS):
         write_f32(dirs)
+    if all(row in dirs for row in SMOKE_ROWS):
+        write_smoke(dirs)
     if all(row in dirs for row in BF16_ROWS):
         write_bf16(dirs)
     if all(row in dirs for row in CHAT_ROWS):
@@ -199,6 +210,20 @@ def write_f32(dirs: dict) -> None:
         print(row, entry["text"][:80].replace("\n", " "), "| min margin", min(entry["margins"]))
         del model
     (OUT / "transformers.json").write_text(json.dumps(greedy) + "\n")
+
+
+def write_smoke(dirs: dict) -> None:
+    smoke = {}
+    for row in SMOKE_ROWS:
+        tok = AutoTokenizer.from_pretrained(dirs[row])
+        model = load(dirs[row])
+        ids = prompt_ids(tok)
+        entry, _ = decode(model, tok, ids, SMOKE_NEW_TOKENS)
+        smoke[row] = {"prompt": PROMPT, "prompt_ids": ids, **entry}
+        print(row, "smoke:", entry["text"][:80].replace("\n", " "), "| min margin",
+              min(entry["margins"]))
+        del model
+    (OUT / "transformers_smoke.json").write_text(json.dumps(smoke) + "\n")
 
 
 def write_bf16(dirs: dict) -> None:
@@ -225,8 +250,10 @@ def write_chat(dirs: dict) -> None:
     chat = {}
     for row in CHAT_ROWS:
         tok = AutoTokenizer.from_pretrained(dirs[row])
-        encode = [{"text": t, "ids": tok(t, add_special_tokens=False)["input_ids"]}
-                  for t in TEXTS]
+        encode = []
+        for t in TEXTS:
+            ids = tok(t, add_special_tokens=False)["input_ids"]
+            encode.append({"text": t, "ids": ids, "decoded": tok.decode(ids)})
         templates = []
         for name, messages in CONVERSATIONS.items():
             for add in [True, False]:

@@ -2,8 +2,11 @@
 //!
 //! Validates [`bunsen`]'s Llama (`kits::language::generation::llama`) against
 //! `transformers`' own greedy decodes, in float32, of `llama-3.2-1b`,
-//! `llama-3.2-1b-instruct`, `llama-3.2-3b-instruct` and `llama-guard-3-1b`
-//! (the untied head, and NTK-by-parts at a factor of 8 rather than 32); and
+//! `llama-3.2-1b-instruct`, `llama-3.2-3b-instruct`, `llama-guard-3-1b`
+//! (the untied head, and NTK-by-parts at a factor of 8 rather than 32) and
+//! `llama-2-7b-chat` (multi-head, on the CPU: stored in f16, it loads in f32,
+//! 27 GB); of `llama-2-13b-chat`, past a device in f32, by a `load` and a
+//! short `smoke` decode on the CPU (`large::`); and
 //! in bf16, on `--features cuda` (which runs bunsen in bf16 too: in float32
 //! an 8B does not fit a 24 GB device), of `llama-3-8b-instruct`,
 //! `llama-3.1-8b-instruct` and `llama-guard-3-8b`. Every comparison runs
@@ -13,8 +16,8 @@
 //! tokenizer and chat template to `transformers`' (Llama 3.2's template
 //! dating its system turn by `strftime_now`; Llama Guard 3 1B's reading
 //! content parts and listing its categories in order; Llama 3's, 3.1's and
-//! Guard 3 8B's), and the 1B rows' sessions to `transformers`' greedy
-//! replies, turn by turn.
+//! Guard 3 8B's; Llama 2's `[INST]`), and the 1B rows' sessions to
+//! `transformers`' greedy replies, turn by turn.
 //!
 //! ## This crate hosts nothing
 //!
@@ -26,6 +29,8 @@
 //! (`validation/tools/gen_llama_fixtures.py` writes them):
 //!
 //! - `testdata/transformers.json`: the float32 greedy decodes, of [`ROWS`];
+//! - `testdata/transformers_smoke.json`: the short float32 decodes of
+//!   [`SMOKE_ROWS`];
 //! - `testdata/transformers_bf16.json`: the bf16 greedy decodes of
 //!   [`BF16_ROWS`], and how far `transformers`' own bf16 prefill logits are
 //!   from its float32 ones;
@@ -70,12 +75,18 @@ use serde::Deserialize;
 use time::OffsetDateTime;
 
 /// The rows `testdata/transformers.json` holds.
-pub const ROWS: [&str; 4] = [
+pub const ROWS: [&str; 5] = [
     "llama-3.2-1b",
     "llama-3.2-1b-instruct",
     "llama-3.2-3b-instruct",
     "llama-guard-3-1b",
+    "llama-2-7b-chat",
 ];
+
+/// The rows `testdata/transformers_smoke.json` holds: those too large for a
+/// device in float32 and for bf16 (stored in f16, which bunsen widens), each
+/// checked on the CPU by a `load` and a `smoke` check (`large::`).
+pub const SMOKE_ROWS: [&str; 1] = ["llama-2-13b-chat"];
 
 /// The rows held to `transformers` in bf16 on CUDA alone: those too large
 /// for a float32 run on a 24 GB device.
@@ -86,24 +97,39 @@ pub const BF16_ROWS: [&str; 3] = [
 ];
 
 /// The rows `testdata/chat.json` holds: every chat template.
-pub const CHAT_ROWS: [&str; 5] = [
+pub const CHAT_ROWS: [&str; 6] = [
     "llama-3.2-1b-instruct",
     "llama-guard-3-1b",
     "llama-3-8b-instruct",
     "llama-3.1-8b-instruct",
     "llama-guard-3-8b",
+    "llama-2-7b-chat",
 ];
 
 /// The rows `testdata/chat_replies.json` holds: the chat rows a 24 GB device
 /// runs in float32.
 pub const SESSION_ROWS: [&str; 2] = ["llama-3.2-1b-instruct", "llama-guard-3-1b"];
 
-/// `<|begin_of_text|>`, every prompt's first id.
-pub const BEGIN_OF_TEXT: i64 = 128_000;
+/// The id every prompt of `row` opens with: Llama 3's `<|begin_of_text|>`, or
+/// Llama 2's `<s>`.
+pub fn begin_of_text(row: &str) -> i64 {
+    if is_llama_2(row) { 1 } else { 128_000 }
+}
 
-/// `<|eot_id|>`, the end of a turn, which every chat row's stop tokens
-/// include.
-pub const END_OF_TURN: &str = "<|eot_id|>";
+/// The token that ends a turn of `row`, which its stop tokens include: Llama
+/// 3's `<|eot_id|>`, or Llama 2's `</s>`.
+pub fn end_of_turn(row: &str) -> &'static str {
+    if is_llama_2(row) {
+        "</s>"
+    } else {
+        "<|eot_id|>"
+    }
+}
+
+/// Whether `row` is a Llama 2's.
+fn is_llama_2(row: &str) -> bool {
+    row.starts_with("llama-2-")
+}
 
 /// The time every chat template renders at: `transformers` given it as
 /// `strftime_now`, bunsen through
@@ -168,6 +194,11 @@ pub fn transformers_reference() -> BTreeMap<String, GreedyRecord> {
     read("transformers.json")
 }
 
+/// Reads `testdata/transformers_smoke.json`, by row.
+pub fn transformers_smoke_reference() -> BTreeMap<String, GreedyRecord> {
+    read("transformers_smoke.json")
+}
+
 /// Reads `testdata/transformers_bf16.json`, by row.
 pub fn transformers_bf16_reference() -> BTreeMap<String, GreedyRecord> {
     read("transformers_bf16.json")
@@ -193,6 +224,9 @@ pub struct EncodeCase {
     pub text: String,
     /// Its ids, no special tokens added.
     pub ids: Vec<i64>,
+    /// The text `transformers` decodes the ids to: not always the text
+    /// (Llama 2's decoder strips one leading space).
+    pub decoded: String,
 }
 
 /// One conversation, rendered.
@@ -382,6 +416,11 @@ mod chat;
 #[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
 mod greedy;
 
+/// The rows too large for a device in float32, on the CPU: a `load` and a
+/// `smoke` check.
+#[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
+mod large;
+
 /// `bunsen_tool::chat`'s sessions against `transformers`' greedy replies.
 #[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
 mod chat_session;
@@ -391,13 +430,15 @@ mod tests {
     use super::*;
 
     /// The fixtures are self-consistent: every record's samples cover its
-    /// shape, every decode ran its whole budget from `<|begin_of_text|>`,
+    /// shape, every decode ran its whole budget from its first id
+    /// ([`begin_of_text`]),
     /// every bf16 record's own error is bounded, every chat row rendered at
     /// [`now`], and every reply kept to its budget.
     #[test]
     fn test_fixture_integrity() {
         for (fixture, rows) in [
             (transformers_reference(), ROWS.to_vec()),
+            (transformers_smoke_reference(), SMOKE_ROWS.to_vec()),
             (transformers_bf16_reference(), BF16_ROWS.to_vec()),
         ] {
             let mut rows = rows;
@@ -405,7 +446,7 @@ mod tests {
             assert_eq!(fixture.keys().map(String::as_str).collect::<Vec<_>>(), rows);
             for (row, record) in &fixture {
                 assert_eq!(record.ids.len(), record.margins.len(), "{row}");
-                assert_eq!(record.prompt_ids[0], BEGIN_OF_TEXT, "{row}");
+                assert_eq!(record.prompt_ids[0], begin_of_text(row), "{row}");
                 assert_eq!(
                     record.last_logits.samples.len(),
                     record.last_logits.expected_samples(),
@@ -437,7 +478,7 @@ mod tests {
             for case in &record.templates {
                 // Llama Guard 3 8B's template writes a space before it.
                 assert!(
-                    case.ids[..2].contains(&BEGIN_OF_TEXT),
+                    case.ids[..2].contains(&begin_of_text(row)),
                     "{row} {}",
                     case.name
                 );
@@ -453,7 +494,7 @@ mod tests {
                 for reply in &session.replies {
                     assert_eq!(reply.ids.len(), reply.margins.len(), "{row}");
                     assert!(reply.ids.len() <= session.budget, "{row}");
-                    assert_eq!(reply.prompt_ids[0], BEGIN_OF_TEXT, "{row}");
+                    assert_eq!(reply.prompt_ids[0], begin_of_text(row), "{row}");
                 }
             }
         }
