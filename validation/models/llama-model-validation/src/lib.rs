@@ -3,14 +3,18 @@
 //! Validates [`bunsen`]'s Llama (`kits::language::generation::llama`) against
 //! `transformers`' own greedy decodes, in float32, of `llama-3.2-1b`,
 //! `llama-3.2-1b-instruct`, `llama-3.2-3b-instruct` and `llama-guard-3-1b`
-//! (the untied head, and NTK-by-parts at a factor of 8 rather than 32). Every
-//! comparison runs bunsen through its
+//! (the untied head, and NTK-by-parts at a factor of 8 rather than 32); and
+//! in bf16, on `--features cuda` (which runs bunsen in bf16 too: in float32
+//! an 8B does not fit a 24 GB device), of `llama-3-8b-instruct`,
+//! `llama-3.1-8b-instruct` and `llama-guard-3-8b`. Every comparison runs
+//! bunsen through its
 //! [`KVCache`](bunsen::ops::transformers::attention::KVCache), under each
 //! [`KVCacheStorage`]. The chat rows also hold `bunsen_tool::chat`'s
 //! tokenizer and chat template to `transformers`' (Llama 3.2's template
 //! dating its system turn by `strftime_now`; Llama Guard 3 1B's reading
-//! content parts and listing its categories in order), and its sessions to
-//! `transformers`' greedy replies, turn by turn.
+//! content parts and listing its categories in order; Llama 3's, 3.1's and
+//! Guard 3 8B's), and the 1B rows' sessions to `transformers`' greedy
+//! replies, turn by turn.
 //!
 //! ## This crate hosts nothing
 //!
@@ -22,9 +26,13 @@
 //! (`validation/tools/gen_llama_fixtures.py` writes them):
 //!
 //! - `testdata/transformers.json`: the float32 greedy decodes, of [`ROWS`];
+//! - `testdata/transformers_bf16.json`: the bf16 greedy decodes of
+//!   [`BF16_ROWS`], and how far `transformers`' own bf16 prefill logits are
+//!   from its float32 ones;
 //! - `testdata/chat.json`: the tokenizer and chat template of [`CHAT_ROWS`] on
-//!   fixed texts and conversations, rendered at [`NOW`];
-//! - `testdata/chat_replies.json`: their greedy replies in sessions.
+//!   fixed texts and conversations, rendered at [`now`];
+//! - `testdata/chat_replies.json`: the greedy replies of [`SESSION_ROWS`] in
+//!   sessions.
 //!
 //! `cargo validate` (`validation/tools/validate`) runs this crate under a
 //! profile (`validation/models.yml`). Every test of a model has the model's
@@ -69,8 +77,26 @@ pub const ROWS: [&str; 4] = [
     "llama-guard-3-1b",
 ];
 
-/// The rows `testdata/chat.json` and `chat_replies.json` hold.
-pub const CHAT_ROWS: [&str; 2] = ["llama-3.2-1b-instruct", "llama-guard-3-1b"];
+/// The rows held to `transformers` in bf16 on CUDA alone: those too large
+/// for a float32 run on a 24 GB device.
+pub const BF16_ROWS: [&str; 3] = [
+    "llama-3-8b-instruct",
+    "llama-3.1-8b-instruct",
+    "llama-guard-3-8b",
+];
+
+/// The rows `testdata/chat.json` holds: every chat template.
+pub const CHAT_ROWS: [&str; 5] = [
+    "llama-3.2-1b-instruct",
+    "llama-guard-3-1b",
+    "llama-3-8b-instruct",
+    "llama-3.1-8b-instruct",
+    "llama-guard-3-8b",
+];
+
+/// The rows `testdata/chat_replies.json` holds: the chat rows a 24 GB device
+/// runs in float32.
+pub const SESSION_ROWS: [&str; 2] = ["llama-3.2-1b-instruct", "llama-guard-3-1b"];
 
 /// `<|begin_of_text|>`, every prompt's first id.
 pub const BEGIN_OF_TEXT: i64 = 128_000;
@@ -108,6 +134,10 @@ pub const CACHE_CHUNK: usize = 64;
 /// float32 implementations may pick either token there.
 pub const NEAR_TIE: f64 = 0.02;
 
+/// The bf16 counterpart of [`NEAR_TIE`]: two bf16 implementations can each
+/// be bf16's own error from float32, in opposite directions.
+pub const BF16_NEAR_TIE: f64 = 0.5;
+
 /// One greedy decode, through `transformers`' own KV cache.
 #[derive(Debug, Deserialize)]
 pub struct GreedyRecord {
@@ -121,6 +151,10 @@ pub struct GreedyRecord {
     pub margins: Vec<f64>,
     /// The prefill's last-position logits, `[1, vocab]`.
     pub last_logits: TensorRecord,
+    /// For a bf16 record, how far `transformers`' float32 prefill logits are
+    /// from its bf16 ones: bf16's own error.
+    #[serde(default)]
+    pub f32_last_logits_max_abs: Option<f64>,
 }
 
 fn read<T: serde::de::DeserializeOwned>(name: &str) -> T {
@@ -132,6 +166,11 @@ fn read<T: serde::de::DeserializeOwned>(name: &str) -> T {
 /// Reads `testdata/transformers.json`, by row.
 pub fn transformers_reference() -> BTreeMap<String, GreedyRecord> {
     read("transformers.json")
+}
+
+/// Reads `testdata/transformers_bf16.json`, by row.
+pub fn transformers_bf16_reference() -> BTreeMap<String, GreedyRecord> {
+    read("transformers_bf16.json")
 }
 
 /// One row of `testdata/chat.json`.
@@ -236,14 +275,18 @@ pub fn load_construct(
     name: &str,
     device: &Device,
 ) -> std::sync::Arc<LlamaConstruct> {
+    load_construct_with(name, device, LoadPolicy::min_precision(FloatDType::F32))
+}
+
+/// A Llama pretrained by name under `policy`.
+pub fn load_construct_with(
+    name: &str,
+    device: &Device,
+    policy: LoadPolicy,
+) -> std::sync::Arc<LlamaConstruct> {
     bunsen::kits::language::generation::llama::pretrained::default_llama_factory()
         .expect("the llama factory")
-        .load_construct(
-            name,
-            &weights_cache(),
-            device,
-            LoadPolicy::min_precision(FloatDType::F32),
-        )
+        .load_construct(name, &weights_cache(), device, policy)
         .unwrap_or_else(|e| panic!("load {name}: {e}"))
 }
 
@@ -349,22 +392,30 @@ mod tests {
 
     /// The fixtures are self-consistent: every record's samples cover its
     /// shape, every decode ran its whole budget from `<|begin_of_text|>`,
-    /// every chat row rendered at [`now`], and every reply kept to its
-    /// budget.
+    /// every bf16 record's own error is bounded, every chat row rendered at
+    /// [`now`], and every reply kept to its budget.
     #[test]
     fn test_fixture_integrity() {
-        let fixture = transformers_reference();
-        let mut rows = ROWS.to_vec();
-        rows.sort_unstable();
-        assert_eq!(fixture.keys().map(String::as_str).collect::<Vec<_>>(), rows);
-        for (row, record) in &fixture {
-            assert_eq!(record.ids.len(), record.margins.len(), "{row}");
-            assert_eq!(record.prompt_ids[0], BEGIN_OF_TEXT, "{row}");
-            assert_eq!(
-                record.last_logits.samples.len(),
-                record.last_logits.expected_samples(),
-                "{row}"
-            );
+        for (fixture, rows) in [
+            (transformers_reference(), ROWS.to_vec()),
+            (transformers_bf16_reference(), BF16_ROWS.to_vec()),
+        ] {
+            let mut rows = rows;
+            rows.sort_unstable();
+            assert_eq!(fixture.keys().map(String::as_str).collect::<Vec<_>>(), rows);
+            for (row, record) in &fixture {
+                assert_eq!(record.ids.len(), record.margins.len(), "{row}");
+                assert_eq!(record.prompt_ids[0], BEGIN_OF_TEXT, "{row}");
+                assert_eq!(
+                    record.last_logits.samples.len(),
+                    record.last_logits.expected_samples(),
+                    "{row}"
+                );
+            }
+        }
+        for (row, record) in &transformers_bf16_reference() {
+            let gap = record.f32_last_logits_max_abs.expect("bf16's own error");
+            assert!(gap < BF16_NEAR_TIE * 4.0, "{row}: {gap}");
         }
         let chat = chat_reference();
         let mut rows = CHAT_ROWS.to_vec();
@@ -384,10 +435,17 @@ mod tests {
             assert!(!record.encode.is_empty() && !record.templates.is_empty());
             assert_eq!(record.now, iso, "{row}");
             for case in &record.templates {
-                assert_eq!(case.ids[0], BEGIN_OF_TEXT, "{row} {}", case.name);
+                // Llama Guard 3 8B's template writes a space before it.
+                assert!(
+                    case.ids[..2].contains(&BEGIN_OF_TEXT),
+                    "{row} {}",
+                    case.name
+                );
             }
         }
         let replies = chat_replies_reference();
+        let mut rows = SESSION_ROWS.to_vec();
+        rows.sort_unstable();
         assert_eq!(replies.keys().map(String::as_str).collect::<Vec<_>>(), rows);
         for (row, sessions) in &replies {
             assert!(!sessions.is_empty(), "{row}");

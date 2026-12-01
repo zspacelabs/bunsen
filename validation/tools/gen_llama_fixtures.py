@@ -9,14 +9,14 @@ Run once; commit the outputs. Regenerating is not part of CI.
     /tmp/pkvenv/bin/python validation/tools/gen_llama_fixtures.py ROW=HF_DIR...
 
 - `ROW=HF_DIR`: a bunsen row name and a directory holding that row's pinned files under their
-  repo names (`config.json`, the safetensors, `tokenizer.json`, ...), for the rows of `ROWS`
-  and `CHAT_ROWS` (revisions as bunsen's rows pin them, from Meta's gated `meta-llama/`
+  repo names (`config.json`, the safetensors, `tokenizer.json`, ...), for the rows of `ROWS`,
+  `BF16_ROWS`, `CHAT_ROWS` and `SESSION_ROWS` (revisions as bunsen's rows pin them, from Meta's gated `meta-llama/`
   repos). Each output is written when every row it needs is given.
 
 Pinned versions used to produce the committed fixtures:
     transformers 5.19.0, torch 2.14.1+cpu, numpy 2.5.4, tokenizers 0.23.3, jinja2 3.1.6
 
-Every model runs on the CPU in float32 with eager attention. No Llama file is written here:
+Every model runs on the CPU with eager attention, in float32 but `BF16_ROWS`' decodes. No Llama file is written here:
 only ids, texts and logits. Every chat template renders at a fixed date, `NOW` (Llama 3.2's
 templates date their system turn by `strftime_now`, which `transformers` takes from the
 clock; passed as a template argument, the fixed one is used instead), as bunsen's renders
@@ -26,18 +26,24 @@ a list of typed parts (`CONTENT_PARTS`), as bunsen's row names it.
 Outputs, under `validation/models/llama-model-validation/testdata/`:
 
 `transformers.json`
-    For each of `ROWS`: the row's tokenizer encoding `PROMPT` (`<|begin_of_text|>` added, as
-    Llama is trained) to `prompt_ids`, then `NEW_TOKENS` greedy tokens in float32 through
+    For each of `ROWS`: the row's tokenizer encoding `PROMPT` to `prompt_ids`,
+    `<|begin_of_text|>` first, as Llama is trained (`prompt_ids`: added where the tokenizer
+    does not add it, as Llama Guard 3 8B's does not; its chat template writes it), then `NEW_TOKENS` greedy tokens in float32 through
     `transformers`' own KV cache: the generated `ids`, their `text`, each step's `margins`
     (top-1 minus top-2 logit), and the prefill's last-position logits, `last_logits`
     (recorded as `shape`, `sum`, `abs_sum` and a strided sample).
+`transformers_bf16.json`
+    For each of `BF16_ROWS` (the 8B models, which a 24 GB device holds only in bf16): the
+    greedy decode of `PROMPT` in bfloat16, its `last_logits` as float32, and
+    `f32_last_logits_max_abs`, how far the float32 model's prefill logits are from those: a
+    bf16 run's own distance from float32, which bunsen's bf16 run is measured against.
 `chat.json`
     For each of `CHAT_ROWS`: `encode`, `TEXTS` each with the ids `transformers`' fast
     tokenizer gives it (no special tokens added); and `templates`, the conversations the
     row's template accepts, under each `add_generation_prompt`, each with the text
     `apply_chat_template` renders and its ids.
 `chat_replies.json`
-    For each of `CHAT_ROWS`, its `SESSIONS`: conversations of user turns, each answered by
+    For each of `SESSION_ROWS`, its `SESSIONS`: conversations of user turns, each answered by
     `transformers` (CPU, float32) greedily through its own KV cache from the chat-templated
     prompt (generation prompt on), until a stop token or `budget` tokens. The stop tokens are
     the row's `generation_config.json`'s, as bunsen's presets probe them. Each reply: its
@@ -61,7 +67,10 @@ N_RECORDED = 2048
 PROMPT = "The lighthouse keeper climbed the stairs every evening, and"
 NEW_TOKENS = 32
 ROWS = ["llama-3.2-1b", "llama-3.2-1b-instruct", "llama-3.2-3b-instruct", "llama-guard-3-1b"]
-CHAT_ROWS = ["llama-3.2-1b-instruct", "llama-guard-3-1b"]
+BF16_ROWS = ["llama-3-8b-instruct", "llama-3.1-8b-instruct", "llama-guard-3-8b"]
+CHAT_ROWS = ["llama-3.2-1b-instruct", "llama-guard-3-1b", "llama-3-8b-instruct",
+             "llama-3.1-8b-instruct", "llama-guard-3-8b"]
+SESSION_ROWS = ["llama-3.2-1b-instruct", "llama-guard-3-1b"]
 CONTENT_PARTS = {"llama-guard-3-1b"}
 NOW = datetime.datetime(2025, 3, 14, 9, 26, 53)
 
@@ -123,9 +132,9 @@ def record(x) -> dict:
     }
 
 
-def load(hf_dir: pathlib.Path):
+def load(hf_dir: pathlib.Path, dtype=torch.float32):
     return AutoModelForCausalLM.from_pretrained(
-        hf_dir, dtype=torch.float32, attn_implementation="eager").eval()
+        hf_dir, dtype=dtype, attn_implementation="eager").eval()
 
 
 def render(tok, row: str, messages: list[dict], add: bool) -> str:
@@ -138,9 +147,15 @@ def render(tok, row: str, messages: list[dict], add: bool) -> str:
                                    strftime_now=NOW.strftime)
 
 
-def decode(model, tok, prompt_ids: list[int], new_tokens: int) -> dict:
+def prompt_ids(tok) -> list[int]:
+    """`PROMPT`'s ids, `<|begin_of_text|>` first, whether or not the tokenizer adds it."""
+    ids = tok(PROMPT)["input_ids"]
+    return ids if ids[0] == tok.bos_token_id else [tok.bos_token_id] + ids
+
+
+def decode(model, tok, prompt_ids: list[int], new_tokens: int) -> tuple[dict, np.ndarray]:
     """A greedy decode of `new_tokens` from `prompt_ids` through `model`'s own KV cache, and
-    the prefill's last-position logits, as float32."""
+    the prefill's whole last-position logits, as float32."""
     ids, margins = [], []
     with torch.no_grad():
         out = model(input_ids=torch.tensor([prompt_ids]), use_cache=True)
@@ -155,18 +170,21 @@ def decode(model, tok, prompt_ids: list[int], new_tokens: int) -> dict:
                         use_cache=True)
             last, past = out.logits[0, -1].float(), out.past_key_values
     return {"ids": ids, "text": tok.decode(ids), "margins": margins,
-            "last_logits": record(last_logits)}
+            "last_logits": record(last_logits)}, last_logits
 
 
 def main() -> None:
     dirs = {row: pathlib.Path(d) for row, d in (arg.split("=", 1) for arg in sys.argv[1:])}
-    unknown = set(dirs) - set(ROWS + CHAT_ROWS)
+    unknown = set(dirs) - set(ROWS + BF16_ROWS + CHAT_ROWS + SESSION_ROWS)
     assert not unknown, f"not a fixture row: {sorted(unknown)}"
     OUT.mkdir(parents=True, exist_ok=True)
     if all(row in dirs for row in ROWS):
         write_f32(dirs)
+    if all(row in dirs for row in BF16_ROWS):
+        write_bf16(dirs)
     if all(row in dirs for row in CHAT_ROWS):
         write_chat(dirs)
+    if all(row in dirs for row in SESSION_ROWS):
         write_sessions(dirs)
 
 
@@ -175,13 +193,32 @@ def write_f32(dirs: dict) -> None:
     for row in ROWS:
         tok = AutoTokenizer.from_pretrained(dirs[row])
         model = load(dirs[row])
-        prompt_ids = tok(PROMPT)["input_ids"]
-        assert prompt_ids[0] == tok.bos_token_id, f"{row}: <|begin_of_text|> first"
-        entry = decode(model, tok, prompt_ids, NEW_TOKENS)
-        greedy[row] = {"prompt": PROMPT, "prompt_ids": prompt_ids, **entry}
+        ids = prompt_ids(tok)
+        entry, _ = decode(model, tok, ids, NEW_TOKENS)
+        greedy[row] = {"prompt": PROMPT, "prompt_ids": ids, **entry}
         print(row, entry["text"][:80].replace("\n", " "), "| min margin", min(entry["margins"]))
         del model
     (OUT / "transformers.json").write_text(json.dumps(greedy) + "\n")
+
+
+def write_bf16(dirs: dict) -> None:
+    bf16 = {}
+    for row in BF16_ROWS:
+        tok = AutoTokenizer.from_pretrained(dirs[row])
+        ids = prompt_ids(tok)
+        model = load(dirs[row], torch.bfloat16)
+        entry, b16 = decode(model, tok, ids, NEW_TOKENS)
+        del model
+        model = load(dirs[row])
+        with torch.no_grad():
+            f32 = model(input_ids=torch.tensor([ids])).logits[0, -1].float().numpy()
+        del model
+        entry["f32_last_logits_max_abs"] = float(np.abs(f32 - b16[0]).max())
+        bf16[row] = {"prompt": PROMPT, "prompt_ids": ids, **entry}
+        print(row, "bf16:", entry["text"][:80].replace("\n", " "), "| min margin",
+              min(entry["margins"]), "| bf16 vs f32 prefill logits, max abs",
+              entry["f32_last_logits_max_abs"])
+    (OUT / "transformers_bf16.json").write_text(json.dumps(bf16) + "\n")
 
 
 def write_chat(dirs: dict) -> None:
@@ -195,7 +232,7 @@ def write_chat(dirs: dict) -> None:
             for add in [True, False]:
                 try:
                     text = render(tok, row, messages, add)
-                except Exception as e:  # Llama Guard's template refuses a system turn.
+                except Exception as e:  # Llama Guard's templates refuse a system turn.
                     print(row, name, "refused:", e)
                     continue
                 ids = tok(text, add_special_tokens=False)["input_ids"]
@@ -234,7 +271,7 @@ def greedy_reply(model, tok, prompt_ids: list[int], stops: list[int], budget: in
 
 def write_sessions(dirs: dict) -> None:
     replies = {}
-    for row in CHAT_ROWS:
+    for row in SESSION_ROWS:
         hf_dir = pathlib.Path(dirs[row])
         tok = AutoTokenizer.from_pretrained(hf_dir)
         model = load(hf_dir)
