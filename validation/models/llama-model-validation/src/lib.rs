@@ -1,0 +1,403 @@
+//! # Llama cross-check against `transformers`.
+//!
+//! Validates [`bunsen`]'s Llama (`kits::language::generation::llama`) against
+//! `transformers`' own greedy decodes, in float32, of `llama-3.2-1b`,
+//! `llama-3.2-1b-instruct`, `llama-3.2-3b-instruct` and `llama-guard-3-1b`
+//! (the untied head, and NTK-by-parts at a factor of 8 rather than 32). Every
+//! comparison runs bunsen through its
+//! [`KVCache`](bunsen::ops::transformers::attention::KVCache), under each
+//! [`KVCacheStorage`]. The chat rows also hold `bunsen_tool::chat`'s
+//! tokenizer and chat template to `transformers`' (Llama 3.2's template
+//! dating its system turn by `strftime_now`; Llama Guard 3 1B's reading
+//! content parts and listing its categories in order), and its sessions to
+//! `transformers`' greedy replies, turn by turn.
+//!
+//! ## This crate hosts nothing
+//!
+//! The checkpoints come through bunsen's own pinned rows, from Meta's gated
+//! `meta-llama/` repos, fetched at run time into the weights cache by the
+//! tests that read them (feature **`checkpoints`**), which is off by default;
+//! the Hub token's account must have accepted each family's license. No Llama
+//! file is committed here: the fixtures are ids, texts and logits
+//! (`validation/tools/gen_llama_fixtures.py` writes them):
+//!
+//! - `testdata/transformers.json`: the float32 greedy decodes, of [`ROWS`];
+//! - `testdata/chat.json`: the tokenizer and chat template of [`CHAT_ROWS`] on
+//!   fixed texts and conversations, rendered at [`NOW`];
+//! - `testdata/chat_replies.json`: their greedy replies in sessions.
+//!
+//! `cargo validate` (`validation/tools/validate`) runs this crate under a
+//! profile (`validation/models.yml`). Every test of a model has the model's
+//! id in its path (`greedy::llama_3_2_1b`), which is how a profile's filter
+//! keeps or drops it:
+//!
+//! ```sh
+//! cd validation && cargo validate run --profile medium-core --crate llama
+//! ```
+
+#![cfg_attr(not(feature = "checkpoints"), allow(unused))]
+
+use std::collections::BTreeMap;
+
+use bunsen::{
+    blocks::transformers::models::language_decoder::LmKvForwardHidden,
+    burner::module::ModuleInit,
+    data::formats::LoadPolicy,
+    kits::language::generation::llama::LlamaConstruct,
+    ops::transformers::attention::{
+        KVCacheModel,
+        KVCacheStorage,
+    },
+    support::testing::{
+        NamedTolerance,
+        TensorRecord,
+        TestBackend,
+    },
+};
+use burn::{
+    prelude::*,
+    tensor::FloatDType,
+};
+use serde::Deserialize;
+use time::OffsetDateTime;
+
+/// The rows `testdata/transformers.json` holds.
+pub const ROWS: [&str; 4] = [
+    "llama-3.2-1b",
+    "llama-3.2-1b-instruct",
+    "llama-3.2-3b-instruct",
+    "llama-guard-3-1b",
+];
+
+/// The rows `testdata/chat.json` and `chat_replies.json` hold.
+pub const CHAT_ROWS: [&str; 2] = ["llama-3.2-1b-instruct", "llama-guard-3-1b"];
+
+/// `<|begin_of_text|>`, every prompt's first id.
+pub const BEGIN_OF_TEXT: i64 = 128_000;
+
+/// `<|eot_id|>`, the end of a turn, which every chat row's stop tokens
+/// include.
+pub const END_OF_TURN: &str = "<|eot_id|>";
+
+/// The time every chat template renders at: `transformers` given it as
+/// `strftime_now`, bunsen through
+/// [`ChatTemplate::with_now`](bunsen_tool::chat::ChatTemplate::with_now). Its
+/// date is not a template's own fallback ("26 Jul 2024"), so a render that
+/// ignored it would show.
+pub fn now() -> OffsetDateTime {
+    time::Date::from_calendar_date(2025, time::Month::March, 14)
+        .unwrap()
+        .with_hms(9, 26, 53)
+        .unwrap()
+        .assume_utc()
+}
+
+/// Every [`KVCacheStorage`], [`Auto`](KVCacheStorage::Auto) first.
+pub const STORAGES: [KVCacheStorage; 4] = [
+    KVCacheStorage::Auto,
+    KVCacheStorage::Concat,
+    KVCacheStorage::PerLayer,
+    KVCacheStorage::MultiLayer,
+];
+
+/// The positions a validation cache allocates up front, and grows by: small,
+/// so that every decode here grows its cache several times.
+pub const CACHE_CHUNK: usize = 64;
+
+/// The top-1 minus top-2 logit under which a greedy step is a near-tie: two
+/// float32 implementations may pick either token there.
+pub const NEAR_TIE: f64 = 0.02;
+
+/// One greedy decode, through `transformers`' own KV cache.
+#[derive(Debug, Deserialize)]
+pub struct GreedyRecord {
+    /// The prompt's ids, `<|begin_of_text|>` first.
+    pub prompt_ids: Vec<i64>,
+    /// The generated ids.
+    pub ids: Vec<i64>,
+    /// The generated text.
+    pub text: String,
+    /// Each step's top-1 minus top-2 logit.
+    pub margins: Vec<f64>,
+    /// The prefill's last-position logits, `[1, vocab]`.
+    pub last_logits: TensorRecord,
+}
+
+fn read<T: serde::de::DeserializeOwned>(name: &str) -> T {
+    let path = format!("{}/testdata/{name}", env!("CARGO_MANIFEST_DIR"));
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {path}: {e}"));
+    serde_json::from_str(&text).unwrap_or_else(|e| panic!("parse {path}: {e}"))
+}
+
+/// Reads `testdata/transformers.json`, by row.
+pub fn transformers_reference() -> BTreeMap<String, GreedyRecord> {
+    read("transformers.json")
+}
+
+/// One row of `testdata/chat.json`.
+#[derive(Debug, Deserialize)]
+pub struct ChatRecord {
+    /// Texts, and the ids `transformers` encodes them to.
+    pub encode: Vec<EncodeCase>,
+    /// Conversations rendered and encoded.
+    pub templates: Vec<TemplateCase>,
+    /// Whether the row's template read each message's content as parts.
+    pub content_parts: bool,
+    /// The time the templates rendered at, as Python's `isoformat` writes it.
+    pub now: String,
+}
+
+/// One text and its ids.
+#[derive(Debug, Deserialize)]
+pub struct EncodeCase {
+    /// The text.
+    pub text: String,
+    /// Its ids, no special tokens added.
+    pub ids: Vec<i64>,
+}
+
+/// One conversation, rendered.
+#[derive(Debug, Deserialize)]
+pub struct TemplateCase {
+    /// The conversation's name.
+    pub name: String,
+    /// The conversation.
+    pub messages: Vec<MessageCase>,
+    /// Whether the assistant's next turn is opened.
+    pub add_generation_prompt: bool,
+    /// What `apply_chat_template` rendered.
+    pub text: String,
+    /// The text's ids.
+    pub ids: Vec<i64>,
+}
+
+/// One turn of a [`TemplateCase`].
+#[derive(Debug, Deserialize)]
+pub struct MessageCase {
+    /// The role.
+    pub role: String,
+    /// The content.
+    pub content: String,
+}
+
+/// Reads `testdata/chat.json`, by row.
+pub fn chat_reference() -> BTreeMap<String, ChatRecord> {
+    read("chat.json")
+}
+
+/// One session of `testdata/chat_replies.json`.
+#[derive(Debug, Deserialize)]
+pub struct SessionRecord {
+    /// The session's name.
+    pub name: String,
+    /// The most tokens a reply generates.
+    pub budget: usize,
+    /// Each turn and `transformers`' reply.
+    pub replies: Vec<ReplyRecord>,
+}
+
+/// One turn of a [`SessionRecord`].
+#[derive(Debug, Deserialize)]
+pub struct ReplyRecord {
+    /// The user's message.
+    pub user: String,
+    /// The rendered conversation's ids.
+    pub prompt_ids: Vec<i64>,
+    /// The reply's ids, its stop token included.
+    pub ids: Vec<i64>,
+    /// The reply's text, without it.
+    pub text: String,
+    /// Each step's top-1 minus top-2 logit.
+    pub margins: Vec<f64>,
+}
+
+/// Reads `testdata/chat_replies.json`, by row.
+pub fn chat_replies_reference() -> BTreeMap<String, Vec<SessionRecord>> {
+    read("chat_replies.json")
+}
+
+/// The tolerance of a prefill's logits against `transformers`' float32:
+/// relative `1e-2`, absolute `5e-3`.
+///
+/// On CUDA, whose TF32 matmuls round differently: relative `1e-2` and absolute
+/// `5e-2`.
+pub const TRANSFORMERS_LOGITS: NamedTolerance = NamedTolerance::new(
+    "transformers logits",
+    1e-2,
+    5e-3,
+)
+.on_backend(TestBackend::Cuda, 1e-2, 5e-2);
+
+pub use validation_support::weights_cache;
+
+/// A Llama pretrained by name, in f32 at least: what the f32 suites hold to
+/// `transformers` in f32.
+pub fn load_construct(
+    name: &str,
+    device: &Device,
+) -> std::sync::Arc<LlamaConstruct> {
+    bunsen::kits::language::generation::llama::pretrained::default_llama_factory()
+        .expect("the llama factory")
+        .load_construct(
+            name,
+            &weights_cache(),
+            device,
+            LoadPolicy::min_precision(FloatDType::F32),
+        )
+        .unwrap_or_else(|e| panic!("load {name}: {e}"))
+}
+
+/// A bunsen cached decode: a prefill of `prompt`, then one step per token
+/// of `fed`, through the model's cache under `storage`, starting at
+/// [`CACHE_CHUNK`] positions and growing by as many.
+///
+/// # Returns
+/// The `[1, vocab]` logits after the prefill and after each step, one more
+/// row than `fed` has tokens.
+pub fn bunsen_decode(
+    bundle: &LlamaConstruct,
+    prompt: &[i64],
+    fed: &[i64],
+    storage: KVCacheStorage,
+    device: &Device,
+) -> Vec<Tensor<2>> {
+    let model = &bundle.model;
+    let total = prompt.len() + fed.len();
+    let r_emb = model.rotary(total, device);
+    let mut cache = model
+        .kv_cache_config()
+        .with_seq_len(CACHE_CHUNK)
+        .with_chunk_size(CACHE_CHUNK)
+        .with_storage(storage)
+        .init(device);
+    let last = |ids: &[i64], cache: &mut _| {
+        let tokens =
+            Tensor::<2, Int>::from_data(TensorData::new(ids.to_vec(), [1, ids.len()]), device);
+        let hidden = model.forward_hidden(model.embed(tokens), &r_emb, Some(cache));
+        let n = hidden.dims()[1];
+        model
+            .logits(hidden.slice_dim(1, n - 1..n))
+            .squeeze_dim::<2>(1)
+    };
+    let mut out = vec![last(prompt, &mut cache)];
+    for &id in fed {
+        out.push(last(&[id], &mut cache));
+    }
+    assert_eq!(cache.pos(), total);
+    out
+}
+
+/// The greedy token of `[1, vocab]` logits.
+pub fn argmax(logits: &Tensor<2>) -> i64 {
+    logits.clone().argmax(1).into_scalar::<i64>()
+}
+
+/// Holds `steps`, bunsen's decode fed `record`'s tokens, to it: the
+/// prefill's logits within `tolerance` of `transformers`', and each step's
+/// argmax its token, but where `transformers`' margin is under `near_tie`.
+/// Returns how many near-ties parted them.
+pub fn check_decode(
+    what: &str,
+    record: &GreedyRecord,
+    steps: &[Tensor<2>],
+    tolerance: NamedTolerance,
+    near_tie: f64,
+) -> usize {
+    let error = record.last_logits.assert_matches(
+        &format!("{what} prefill logits"),
+        steps[0].clone(),
+        tolerance,
+    );
+    let mut ties = 0;
+    for (k, logits) in steps.iter().enumerate() {
+        let got = argmax(logits);
+        if got != record.ids[k] {
+            assert!(
+                record.margins[k] < near_tie,
+                "{what}, step {k}: {got}, transformers {} by a margin of {}",
+                record.ids[k],
+                record.margins[k]
+            );
+            ties += 1;
+        }
+    }
+    eprintln!(
+        "{what}: prefill logits within {error}; {} of {} tokens agree ({ties} near-ties): {:?}",
+        steps.len() - ties,
+        steps.len(),
+        record.text
+    );
+    ties
+}
+
+/// `bunsen_tool::chat`'s tokenizer and chat template against `transformers`'.
+/// Fetches each row's tokenizer files alone.
+#[cfg(all(test, feature = "checkpoints"))]
+mod chat;
+
+/// bunsen's float32 greedy decodes against `transformers`', for every row.
+#[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
+mod greedy;
+
+/// `bunsen_tool::chat`'s sessions against `transformers`' greedy replies.
+#[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
+mod chat_session;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The fixtures are self-consistent: every record's samples cover its
+    /// shape, every decode ran its whole budget from `<|begin_of_text|>`,
+    /// every chat row rendered at [`now`], and every reply kept to its
+    /// budget.
+    #[test]
+    fn test_fixture_integrity() {
+        let fixture = transformers_reference();
+        let mut rows = ROWS.to_vec();
+        rows.sort_unstable();
+        assert_eq!(fixture.keys().map(String::as_str).collect::<Vec<_>>(), rows);
+        for (row, record) in &fixture {
+            assert_eq!(record.ids.len(), record.margins.len(), "{row}");
+            assert_eq!(record.prompt_ids[0], BEGIN_OF_TEXT, "{row}");
+            assert_eq!(
+                record.last_logits.samples.len(),
+                record.last_logits.expected_samples(),
+                "{row}"
+            );
+        }
+        let chat = chat_reference();
+        let mut rows = CHAT_ROWS.to_vec();
+        rows.sort_unstable();
+        assert_eq!(chat.keys().map(String::as_str).collect::<Vec<_>>(), rows);
+        let now = now();
+        let iso = format!(
+            "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}",
+            now.year(),
+            u8::from(now.month()),
+            now.day(),
+            now.hour(),
+            now.minute(),
+            now.second()
+        );
+        for (row, record) in &chat {
+            assert!(!record.encode.is_empty() && !record.templates.is_empty());
+            assert_eq!(record.now, iso, "{row}");
+            for case in &record.templates {
+                assert_eq!(case.ids[0], BEGIN_OF_TEXT, "{row} {}", case.name);
+            }
+        }
+        let replies = chat_replies_reference();
+        assert_eq!(replies.keys().map(String::as_str).collect::<Vec<_>>(), rows);
+        for (row, sessions) in &replies {
+            assert!(!sessions.is_empty(), "{row}");
+            for session in sessions {
+                for reply in &session.replies {
+                    assert_eq!(reply.ids.len(), reply.margins.len(), "{row}");
+                    assert!(reply.ids.len() <= session.budget, "{row}");
+                    assert_eq!(reply.prompt_ids[0], BEGIN_OF_TEXT, "{row}");
+                }
+            }
+        }
+    }
+}

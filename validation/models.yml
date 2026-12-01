@@ -141,6 +141,39 @@ crates:
           (its table in chunks on wgpu) and bf16 (on cuda alone), chat sessions
           against transformers' replies, Gemma 2's chat template, which refuses a system turn
 
+  llama:
+    package: llama-model-validation
+    features: [checkpoints, gpu-tests]
+    models:
+      llama-3.2-1b-instruct:
+        size: medium
+        gb: 2.5
+        core: true
+        dtypes: [f32]
+        varies: Llama 3.2 at its smallest - grouped-query heads of width 64, NTK-by-parts rotary
+          scaling (x32), the tied head; Llama 3.2's chat template (its system turn dated by
+          `strftime_now`) and its sessions
+      llama-3.2-1b:
+        size: medium
+        gb: 2.5
+        core: false
+        dtypes: [f32]
+        varies: the pretrained model of llama-3.2-1b-instruct's geometry
+      llama-3.2-3b-instruct:
+        size: medium
+        gb: 6.4
+        core: false
+        dtypes: [f32]
+        varies: a wider, deeper geometry of llama-3.2-1b-instruct's architecture, its heads of
+          width 128, two shards
+      llama-guard-3-1b:
+        size: medium
+        gb: 3.0
+        core: true
+        dtypes: [f32]
+        varies: the untied head and NTK-by-parts at x8; Llama Guard 3's moderation template,
+          which reads content parts and lists its categories in order, and its sessions
+
   qwen3-5:
     package: qwen3-5-model-validation
     features: [checkpoints, gpu-tests]
