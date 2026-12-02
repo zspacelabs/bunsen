@@ -1,5 +1,8 @@
 //! # Constructing a Qwen3.5 pretrained
-use burn::tensor::Device;
+use burn::{
+    store::burn_pack::Tensor as PackTensor,
+    tensor::Device,
+};
 
 use super::{
     CHECKPOINT,
@@ -9,7 +12,10 @@ use crate::{
     blocks::transformers::models::language_decoder::LmDecoderModel,
     data::{
         catalog::presets::ResolvedPresetSet,
-        formats::LoadPolicy,
+        formats::{
+            LoadPolicy,
+            NamedTensorsApplied,
+        },
         resources::LoadedResourceSet,
     },
     errors::BunsenResult,
@@ -17,6 +23,7 @@ use crate::{
         language::generation::qwen3_5::{
             Qwen3_5ContractConfig,
             interop::transformers::{
+                check_qwen3_5_tensors,
                 load_qwen3_5,
                 qwen3_5_config,
             },
@@ -78,6 +85,14 @@ impl TransformersLmKit for Qwen3_5ConstructConfig {
     /// has one; its `tokenizer_config.json`'s `eos_token` and
     /// [`END_OF_TEXT`] (the stop tokens, joined) and chat template; and its
     /// `chat_template.jinja`, when it has one; probed into the base.
+    fn check_tensors(
+        config: &Qwen3_5ContractConfig,
+        model: &LmDecoderModel,
+        tensors: Vec<PackTensor>,
+    ) -> BunsenResult<NamedTensorsApplied> {
+        check_qwen3_5_tensors(model, config, tensors)
+    }
+
     fn probed(loaded: &LoadedResourceSet) -> BunsenResult<ResolvedPresetSet> {
         probe_loaded(
             loaded,

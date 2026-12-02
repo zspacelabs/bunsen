@@ -1,5 +1,8 @@
 //! # Constructing a Gemma pretrained
-use burn::tensor::Device;
+use burn::{
+    store::burn_pack::Tensor as PackTensor,
+    tensor::Device,
+};
 
 use super::{
     CHECKPOINT,
@@ -10,7 +13,10 @@ use crate::{
     blocks::transformers::models::language_decoder::LmDecoderModel,
     data::{
         catalog::presets::ResolvedPresetSet,
-        formats::LoadPolicy,
+        formats::{
+            LoadPolicy,
+            NamedTensorsApplied,
+        },
         resources::LoadedResourceSet,
     },
     errors::BunsenResult,
@@ -18,6 +24,7 @@ use crate::{
         language::generation::gemma::{
             GemmaContractConfig,
             interop::transformers::{
+                check_gemma_tensors,
                 gemma_config,
                 load_gemma,
             },
@@ -77,6 +84,14 @@ impl TransformersLmKit for GemmaConstructConfig {
     /// end, which joins the stop tokens) and chat template, when it has one;
     /// and its `chat_template.jinja`, when it has one; probed into the base.
     /// Without a template of its own, it renders with the family's.
+    fn check_tensors(
+        _config: &GemmaContractConfig,
+        model: &LmDecoderModel,
+        tensors: Vec<PackTensor>,
+    ) -> BunsenResult<NamedTensorsApplied> {
+        check_gemma_tensors(model, tensors)
+    }
+
     fn probed(loaded: &LoadedResourceSet) -> BunsenResult<ResolvedPresetSet> {
         probe_loaded(
             loaded,

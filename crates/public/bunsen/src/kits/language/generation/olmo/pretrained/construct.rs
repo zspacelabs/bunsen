@@ -1,5 +1,8 @@
 //! # Constructing an `OLMo` pretrained
-use burn::tensor::Device;
+use burn::{
+    store::burn_pack::Tensor as PackTensor,
+    tensor::Device,
+};
 
 use super::{
     CHECKPOINT,
@@ -10,7 +13,10 @@ use crate::{
     data::{
         builds::CONFIG,
         catalog::presets::ResolvedPresetSet,
-        formats::LoadPolicy,
+        formats::{
+            LoadPolicy,
+            NamedTensorsApplied,
+        },
         resources::LoadedResourceSet,
     },
     errors::BunsenResult,
@@ -18,6 +24,7 @@ use crate::{
         language::generation::olmo::{
             OlmoContractConfig,
             interop::transformers::{
+                check_olmicro_tensors,
                 load_olmicro,
                 olmicro_config,
             },
@@ -74,6 +81,14 @@ impl TransformersLmKit for OlmoConstructConfig {
     /// `generation_config.json` (its `eos_token_id`, the stop token, and the
     /// argmax), as `transformers` derives the generation config of a repo
     /// that has none from the model's; probed into the base.
+    fn check_tensors(
+        _config: &OlmoContractConfig,
+        model: &LmDecoderModel,
+        tensors: Vec<PackTensor>,
+    ) -> BunsenResult<NamedTensorsApplied> {
+        check_olmicro_tensors(model, tensors)
+    }
+
     fn probed(loaded: &LoadedResourceSet) -> BunsenResult<ResolvedPresetSet> {
         probe_loaded(
             loaded,

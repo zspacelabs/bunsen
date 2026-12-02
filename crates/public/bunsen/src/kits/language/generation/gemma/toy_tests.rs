@@ -110,3 +110,18 @@ fn test_toy_mixed_dtype() {
         );
     }
 }
+
+/// Each toy checked from its header alone, as a checkpoint too large to
+/// fetch is: every parameter of the model its loader builds is loaded.
+#[test]
+#[cfg(feature = "cache")]
+fn test_toy_header_check() {
+    use crate::kits::{
+        language::generation::gemma::pretrained::GemmaConstructConfig,
+        support::pretrained::testing::assert_toy_header_checks,
+    };
+
+    for name in TOYS {
+        assert_toy_header_checks::<GemmaConstructConfig>(&testdata!("gemma"), name);
+    }
+}
