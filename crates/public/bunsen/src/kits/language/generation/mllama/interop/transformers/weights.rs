@@ -5,7 +5,10 @@ use burn::{
     tensor::FloatDType,
 };
 
-use super::mllama_vision_rekey;
+use super::{
+    mllama_rekey,
+    mllama_vision_rekey,
+};
 use crate::{
     burner::module::{
         CanonicalKeys,
@@ -13,8 +16,26 @@ use crate::{
     },
     data::formats::NamedTensorsApplied,
     errors::BunsenResult,
-    kits::language::generation::mllama::blocks::MllamaVisionModel,
+    kits::language::generation::mllama::blocks::{
+        Mllama,
+        MllamaVisionModel,
+    },
 };
+
+/// Loads a checkpoint named as the Hub's `MllamaForConditionalGeneration`
+/// into `model`, under [`mllama_rekey`]. Every floating tensor lands in
+/// `dtype`, or, with `None`, in the dtype `model` was built in.
+///
+/// # Errors
+/// As [`Rekey::load`].
+pub fn load_mllama_tensors(
+    model: &mut Mllama,
+    tensors: impl IntoIterator<Item = PackTensor>,
+    dtype: Option<FloatDType>,
+) -> BunsenResult<NamedTensorsApplied> {
+    let rekey = mllama_rekey().then(model.canonical_rekey());
+    rekey.load(model, tensors, dtype)
+}
 
 /// Loads the vision encoder's tensors (`vision_model.*`) of a checkpoint
 /// named as the Hub's `MllamaForConditionalGeneration` into `model`, under
