@@ -301,7 +301,8 @@ pub struct PerceptiveAudioConverterConfig {
 
     // ---- impl ----
     /// How the spectrum is computed: [`DftMatmul`](SpectrumImpl::DftMatmul)
-    /// at any `n_fft` (the default, Whisper's 400), or
+    /// at any `n_fft` (the default, Whisper's 400), [`Fft`](SpectrumImpl::Fft)
+    /// at any `n_fft` by the FFT kernels where the device has them, or
     /// [`Rfft`](SpectrumImpl::Rfft) for a power-of-two `fft_len`.
     #[config(default = "SpectrumImpl::DftMatmul")]
     pub spectrum_impl: SpectrumImpl,

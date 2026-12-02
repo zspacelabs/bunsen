@@ -4,7 +4,6 @@ use alloc::{
     string::ToString,
     vec::Vec,
 };
-use core::f64::consts::PI;
 
 use burn::{
     Tensor,
@@ -29,9 +28,17 @@ use crate::{
         ConstraintError,
         Rule,
     },
-    ops::signal::kernels::window::{
-        SamplingWindowBuilder,
-        StftWindowConfig,
+    ops::signal::{
+        SpectrumImpl,
+        fft::{
+            fallback::irfft_tables,
+            irfft_rows,
+            rfft_bins,
+        },
+        kernels::window::{
+            SamplingWindowBuilder,
+            StftWindowConfig,
+        },
     },
 };
 
@@ -46,6 +53,47 @@ pub trait InverseStftMeta {
     /// The frequency bins a frame holds, `N / 2 + 1`.
     fn n_bins(&self) -> usize {
         self.n_fft() / 2 + 1
+    }
+}
+
+/// How an [`InverseStft`] inverts each frame's spectrum: the inverses of
+/// [`SpectrumImpl`]'s ways but burn's [`Rfft`](SpectrumImpl::Rfft), which has
+/// none.
+#[derive(Config, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum InverseSpectrumImpl {
+    /// A matmul against precomputed [`InverseDftBases`]: any `n_fft`.
+    DftMatmul,
+
+    /// bunsen's [`irfft_rows`]: any `n_fft`. Where the FFT kernels run that
+    /// length on the device the synthesis is built on
+    /// ([`fft_kernels_run`](crate::ops::signal::fft::fft_kernels_run)), it
+    /// runs them, with no bases; elsewhere the synthesis keeps
+    /// [`DftMatmul`](Self::DftMatmul)'s bases and inverts by matmul.
+    Fft,
+}
+
+impl InverseSpectrumImpl {
+    /// Whether a synthesis inverting this way keeps [`InverseDftBases`] for an
+    /// `n_fft`-point transform on `device`, as
+    /// [`SpectrumImpl::keeps_dft_tables`] decides for the forward transform
+    /// computed the same way.
+    pub fn keeps_dft_bases(
+        self,
+        device: &Device,
+        n_fft: usize,
+    ) -> bool {
+        SpectrumImpl::from(self).keeps_dft_tables(device, n_fft)
+    }
+}
+
+impl From<InverseSpectrumImpl> for SpectrumImpl {
+    /// The forward transform computed the same way.
+    fn from(value: InverseSpectrumImpl) -> Self {
+        match value {
+            InverseSpectrumImpl::DftMatmul => Self::DftMatmul,
+            InverseSpectrumImpl::Fft => Self::Fft,
+        }
     }
 }
 
@@ -67,6 +115,10 @@ pub struct InverseStftConfig {
     /// `n_fft / 2` samples.
     #[config(default = true)]
     pub center: bool,
+
+    /// How each frame's spectrum is inverted.
+    #[config(default = "InverseSpectrumImpl::DftMatmul")]
+    pub spectrum_impl: InverseSpectrumImpl,
 }
 
 impl InverseStftMeta for InverseStftConfig {
@@ -111,26 +163,10 @@ impl ModuleInit<InverseStft> for InverseStftConfig {
             )
             .into());
         }
-        let bins = self.n_bins();
-        // irfft: x[t] = Σ_k c_k (Re X_k cos(2π k t / N) - Im X_k sin(2π k t /
-        // N)), c_k = 1 / N for the DC bin and (N even) the Nyquist bin, 2 / N
-        // between.
-        let weight = |k: usize| {
-            if k == 0 || 2 * k == n {
-                1.0 / n as f64
-            } else {
-                2.0 / n as f64
-            }
-        };
-        let mut cos = Vec::with_capacity(bins * n);
-        let mut sin = Vec::with_capacity(bins * n);
-        for k in 0..bins {
-            for t in 0..n {
-                let angle = 2.0 * PI * ((k * t) % n) as f64 / n as f64;
-                cos.push((weight(k) * angle.cos()) as f32);
-                sin.push((-weight(k) * angle.sin()) as f32);
-            }
-        }
+        let bases = self
+            .spectrum_impl
+            .keeps_dft_bases(device, n)
+            .then(|| InverseDftBases::new(n, device));
         let window: Vec<f32> = self
             .window
             .to_vec_window(n)
@@ -138,11 +174,11 @@ impl ModuleInit<InverseStft> for InverseStftConfig {
             .map(|w| w as f32)
             .collect();
         Ok(InverseStft {
-            cos_basis: Tensor::from_data(TensorData::new(cos, [bins, n]), device),
-            sin_basis: Tensor::from_data(TensorData::new(sin, [bins, n]), device),
+            bases,
             window: Tensor::from_data(TensorData::new(window, [n]), device),
             hop: self.hop,
             center: self.center,
+            spectrum_impl: self.spectrum_impl,
         })
     }
 }
@@ -151,8 +187,11 @@ impl ModuleInit<InverseStft> for InverseStftConfig {
 /// computes it, at any FFT size (burn-signal's is power-of-two only).
 ///
 /// Each frame's spectrum is inverted by a real inverse DFT, written as two
-/// matmuls against precomputed cos and sin bases (the imaginary parts of the
-/// DC and Nyquist bins are ignored, as `irfft` ignores them); the frames are
+/// matmuls against precomputed [`InverseDftBases`], or by
+/// [`irfft_rows`](crate::ops::signal::fft::irfft_rows) under
+/// [`Fft`](InverseSpectrumImpl::Fft) where the FFT kernels run on the device
+/// it was built on, which then holds no bases (the imaginary parts of the DC
+/// and Nyquist bins are ignored, as `irfft` ignores them); the frames are
 /// windowed and overlap-added at the hop, and the sum divided by the summed
 /// squared window at each sample. Centred frames drop the first `N / 2`
 /// samples. The tables are bare tensors, not parameters.
@@ -160,11 +199,9 @@ impl ModuleInit<InverseStft> for InverseStftConfig {
 /// Built by [`InverseStftConfig`].
 #[derive(Module, Debug)]
 pub struct InverseStft {
-    /// `[N/2 + 1, N]`: the inverse DFT's cosine basis, bin weights folded in.
-    pub cos_basis: Tensor<2>,
-
-    /// `[N/2 + 1, N]`: its negated sine basis, bin weights folded in.
-    pub sin_basis: Tensor<2>,
+    /// The inverse DFT's bases; `None` under
+    /// [`Fft`](InverseSpectrumImpl::Fft) where the FFT kernels run.
+    pub bases: Option<InverseDftBases>,
 
     /// `[N]`: the synthesis window.
     pub window: Tensor<1>,
@@ -176,6 +213,65 @@ pub struct InverseStft {
     /// Whether the frames are centred.
     #[module(skip)]
     pub center: bool,
+
+    /// How each frame's spectrum is inverted.
+    #[module(skip)]
+    spectrum_impl: InverseSpectrumImpl,
+}
+
+/// The real inverse DFT's `[N/2 + 1, N]` bases, bin weights folded in: an
+/// [`InverseStft`] inverts each frame by matmul against them.
+#[derive(Module, Debug)]
+pub struct InverseDftBases {
+    /// `[N/2 + 1, N]`: the cosine basis.
+    pub cos: Tensor<2>,
+
+    /// `[N/2 + 1, N]`: the negated sine basis.
+    pub sin: Tensor<2>,
+}
+
+impl InverseDftBases {
+    /// The bases of an `n_fft`-point real inverse DFT, on `device`.
+    pub fn new(
+        n_fft: usize,
+        device: &Device,
+    ) -> Self {
+        let shape = [rfft_bins(n_fft), n_fft];
+        let table = |values: Vec<f64>| Tensor::from_data(TensorData::new(values, shape), device);
+        let (cos, sin) = irfft_tables(n_fft);
+        Self {
+            cos: table(cos),
+            sin: table(sin),
+        }
+    }
+}
+
+impl InverseStft {
+    /// How each frame's spectrum is inverted; see
+    /// [`InverseStftConfig::spectrum_impl`].
+    pub fn spectrum_impl(&self) -> InverseSpectrumImpl {
+        self.spectrum_impl
+    }
+
+    /// `[B, F, N]` frames of `[B, K, F]` spectra.
+    fn invert_frames(
+        &self,
+        real: Tensor<3>,
+        imag: Tensor<3>,
+    ) -> Tensor<3> {
+        match &self.bases {
+            Some(InverseDftBases { cos, sin }) => {
+                real.swap_dims(1, 2).matmul(cos.clone().unsqueeze())
+                    + imag.swap_dims(1, 2).matmul(sin.clone().unsqueeze())
+            }
+            None => {
+                let [b, k, f] = real.dims();
+                let n = self.n_fft();
+                let flat = |part: Tensor<3>| part.swap_dims(1, 2).reshape([b * f, k]);
+                irfft_rows(flat(real), flat(imag), n).reshape([b, f, n])
+            }
+        }
+    }
 }
 
 impl InverseStftMeta for InverseStft {
@@ -260,12 +356,7 @@ impl InverseStft {
         );
         assert!(f > 0, "an inverse STFT of no frames");
         // [B, F, N]
-        let frames = real
-            .swap_dims(1, 2)
-            .matmul(self.cos_basis.clone().unsqueeze())
-            + imag
-                .swap_dims(1, 2)
-                .matmul(self.sin_basis.clone().unsqueeze());
+        let frames = self.invert_frames(real, imag);
         let window = self.window.clone().reshape([1, 1, n]);
         let y = overlap_add(frames * window.clone(), hop);
         let envelope = overlap_add(window.square().expand([1, f, n]), hop);
@@ -350,12 +441,7 @@ impl InverseStft {
         assert!(t > 0, "an inverse STFT stream's push of no frames");
         ctx.batch = b;
         ctx.dtype = Some(real.dtype());
-        let frames = real
-            .swap_dims(1, 2)
-            .matmul(self.cos_basis.clone().unsqueeze())
-            + imag
-                .swap_dims(1, 2)
-                .matmul(self.sin_basis.clone().unsqueeze());
+        let frames = self.invert_frames(real, imag);
         let window = self.window.clone().reshape([1, 1, n]);
         let mut y = overlap_add(frames * window.clone(), hop);
         let mut envelope = overlap_add(window.square().expand([1, t, n]), hop);
@@ -499,6 +585,8 @@ pub struct InverseStftStreamContext {
 
 #[cfg(test)]
 mod tests {
+    use core::f64::consts::PI;
+
     use burn::tensor::{
         Distribution,
         Tolerance,
@@ -508,6 +596,7 @@ mod tests {
     use super::*;
     use crate::{
         errors::testing::ErrorMatcher,
+        ops::signal::fft::fft_kernels_run,
         support::testing::{
             REORDER,
             assert_tensors_close,
@@ -579,6 +668,74 @@ mod tests {
             let imag = Tensor::<3>::from_data(TensorData::new(im, [2, bins, frames]), &device);
             let y = istft.istft(real, imag, Some(len));
             assert_tensors_close(&y, &x, REORDER);
+        }
+    }
+
+    /// [`Fft`](InverseSpectrumImpl::Fft) inverts as
+    /// [`DftMatmul`](InverseSpectrumImpl::DftMatmul) does, whole and streamed a
+    /// frame at a time, at ZONOS3's codec head's sizes and at a prime length
+    /// the kernels leave to the bases, on the performance device (the FFT
+    /// kernels with `cube-kernels` and an accelerator but CUDA).
+    #[test]
+    #[serial]
+    fn test_fft_matches_dft_matmul() {
+        let (device, _memory) = guarded_performance_device();
+        for (n, hop) in [(12, 4), (736, 184), (2208, 184), (401, 100)] {
+            let cfg = InverseStftConfig::new(n, hop);
+            let dft: InverseStft = cfg.clone().init(&device);
+            let fft: InverseStft = cfg
+                .with_spectrum_impl(InverseSpectrumImpl::Fft)
+                .init(&device);
+            let bins = rfft_bins(n);
+            let real: Tensor<3> =
+                seeded_tensor(n as u64, [2, bins, 6], Distribution::Default, &device);
+            let imag: Tensor<3> =
+                seeded_tensor(n as u64 + 1, [2, bins, 6], Distribution::Default, &device);
+            assert_eq!(
+                fft.bases.is_none(),
+                fft_kernels_run(&device, n),
+                "n={n}: an Fft synthesis holds bases where the kernels do not run"
+            );
+            let want = dft.istft(real.clone(), imag.clone(), None);
+            let got = fft.istft(real.clone(), imag.clone(), None);
+            got.to_data_as::<f32>()
+                .assert_approx_eq::<f32>(&want.to_data_as::<f32>(), Tolerance::absolute(1e-4));
+
+            // A frame at a time, through the stream.
+            let mut ctx = fft.new_stream_context();
+            let mut parts = Vec::new();
+            for at in 0..6 {
+                parts.extend(fft.istft_stream(
+                    real.clone().slice(s![.., .., at..at + 1]),
+                    imag.clone().slice(s![.., .., at..at + 1]),
+                    &mut ctx,
+                ));
+            }
+            parts.extend(fft.finish_stream(&mut ctx, None));
+            Tensor::cat(parts, 1)
+                .to_data_as::<f32>()
+                .assert_approx_eq::<f32>(&want.to_data_as::<f32>(), Tolerance::absolute(1e-4));
+        }
+    }
+
+    /// A synthesis keeps the bases exactly as an analyzer computed the same
+    /// way keeps its tables.
+    #[test]
+    #[serial]
+    fn the_inverse_keeps_bases_as_the_forward_keeps_tables() {
+        let (device, _memory) = guarded_performance_device();
+        for (inverse, forward) in [
+            (InverseSpectrumImpl::DftMatmul, SpectrumImpl::DftMatmul),
+            (InverseSpectrumImpl::Fft, SpectrumImpl::Fft),
+        ] {
+            assert_eq!(SpectrumImpl::from(inverse), forward);
+            for n in [400, 401, 736] {
+                assert_eq!(
+                    inverse.keeps_dft_bases(&device, n),
+                    forward.keeps_dft_tables(&device, n),
+                    "{inverse:?}, n={n}"
+                );
+            }
         }
     }
 
