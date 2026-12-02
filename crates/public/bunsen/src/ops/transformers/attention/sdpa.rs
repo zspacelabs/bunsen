@@ -81,8 +81,9 @@ pub struct ScaledDotProductAttentionOptions {
 /// - `bias`: optional additive bias, as `[H_b, T_q, T_kv]`: one bias every
 ///   query head shares (`H_b` 1), or one per query head (`H_b` `H_q`).
 /// - `mask`: optional boolean mask, as `[T_q, T_kv]`; `true` means attend.
-/// - `key_valid`: optional per-item key mask, as `[B, T_kv]`; `true` at the
-///   keys that are not padding, which alone are attended to.
+/// - `visible`: optional per-item mask, as `[B, T_q, T_kv]`, or `[B, 1, T_kv]`
+///   for one every query shares (the keys that are not padding); `true` means
+///   attend.
 /// - `config`: attention config.
 ///
 /// # Returns
@@ -93,7 +94,7 @@ pub fn scaled_dot_product_attention(
     v: Tensor<4>,
     bias: Option<Tensor<3>>,
     mask: Option<Tensor<2, Bool>>,
-    key_valid: Option<Tensor<2, Bool>>,
+    visible: Option<Tensor<3, Bool>>,
     config: ScaledDotProductAttentionOptions,
 ) -> Tensor<4> {
     let [b, h_q, _t_q, d] = unpack_shape_contract!(["B", "H_q", "T_q", "D"], &q.dims());
@@ -111,7 +112,7 @@ pub fn scaled_dot_product_attention(
     );
 
     let t_q = q.dims()[2];
-    let attn_weight = sdpa_attn_weight(q, k, bias, mask, key_valid, config);
+    let attn_weight = sdpa_attn_weight(q, k, bias, mask, visible, config);
 
     if config.enable_gqa && h_q != h_kv {
         // Each key/value head's `g` query heads as one `[g T_q, T_k]` block
@@ -141,16 +142,17 @@ pub fn scaled_dot_product_attention(
 /// - `k`: the key tensor, as `[B, H_k, T_k, D]`.
 /// - `bias`: optional additive bias, as `[H_b, T_q, T_k]`, `H_b` 1 or `H_q`.
 /// - `mask`: optional bias mask, as `[T_q, T_k]`.
-/// - `key_valid`: optional per-item key mask, as `[B, T_k]`; `true` at the keys
-///   that are not padding. A query it and the other masks leave no key (a
-///   padding query whose window holds only padding) has a row of zeros.
+/// - `visible`: optional per-item mask, as `[B, T_q, T_k]`, or `[B, 1, T_k]`
+///   for one every query shares (the keys that are not padding); `true` means
+///   attend. A query it and the other masks leave no key (a padding query whose
+///   window holds only padding) has a row of zeros.
 /// - `config`: attention config.
 pub fn sdpa_attn_weight(
     q: Tensor<4>,
     k: Tensor<4>,
     bias: Option<Tensor<3>>,
     mask: Option<Tensor<2, Bool>>,
-    key_valid: Option<Tensor<2, Bool>>,
+    visible: Option<Tensor<3, Bool>>,
     config: ScaledDotProductAttentionOptions,
 ) -> Tensor<4> {
     let [b, h_q, t_q, d] = unpack_shape_contract!(["B", "H_q", "T_q", "D"], &q.dims());
@@ -202,17 +204,24 @@ pub fn sdpa_attn_weight(
         scores
     };
     let mut blind = None;
-    if let Some(valid) = key_valid {
-        #[cfg(any(debug_assertions, test))]
-        crate::contracts::assert_shape_contract_periodically!(
-            ["B", "T_k"],
-            &valid.dims(),
+    if let Some(visible) = visible {
+        let [rows] = unpack_shape_contract!(
+            ["B", "rows", "T_k"],
+            &visible.dims(),
+            &["rows"],
             &[("B", b), ("T_k", t_k)]
         );
-        scores = scores.mask_fill(valid.bool_not().reshape([b, 1, 1, t_k]), f32::NEG_INFINITY);
-        // A query that sees only padding (a padding query whose window holds
-        // no valid key) attends to nothing: its row is zero, not the NaN of
-        // a softmax over no keys, which the next layer's zero weights would
+        assert!(
+            rows == 1 || rows == t_q,
+            "a per-item mask of {rows} query rows over {t_q} queries"
+        );
+        scores = scores.mask_fill(
+            visible.bool_not().reshape([b, 1, rows, t_k]),
+            f32::NEG_INFINITY,
+        );
+        // A query that sees no key (a padding query whose window holds no
+        // valid key) attends to nothing: its row is zero, not the NaN of a
+        // softmax over no keys, which the next layer's zero weights would
         // carry into every query.
         blind = Some(
             scores
@@ -394,7 +403,7 @@ mod tests {
             k.clone(),
             None,
             Some(window.clone()),
-            Some(valid.clone()),
+            Some(valid.clone().unsqueeze_dim(1)),
             config.clone(),
         );
         assert!(!w.clone().is_nan().any().into_scalar::<bool>());
@@ -403,7 +412,15 @@ mod tests {
             let want = if row == 3 { 0.0 } else { 1.0 };
             assert!((sum - want).abs() < 1e-5, "row {row}: {sum}");
         }
-        let y = scaled_dot_product_attention(q, k, v, None, Some(window), Some(valid), config);
+        let y = scaled_dot_product_attention(
+            q,
+            k,
+            v,
+            None,
+            Some(window),
+            Some(valid.unsqueeze_dim(1)),
+            config,
+        );
         assert_eq!(
             y.slice([0..1, 0..1, 3..4, 0..4])
                 .abs()
@@ -427,7 +444,7 @@ mod tests {
             k.clone(),
             None,
             None,
-            Some(valid),
+            Some(valid.unsqueeze_dim(1)),
             ScaledDotProductAttentionOptions::new(),
         );
         // Item 1's last key is padding.
@@ -447,6 +464,47 @@ mod tests {
             &alone,
             Tolerance::default(),
         );
+    }
+
+    /// A per-query mask: each item's query sees its own keys; a row is the
+    /// softmax over its visible keys alone, its hidden keys weigh zero.
+    #[test]
+    fn test_sdpa_per_query_visible() {
+        let device = cpu_device();
+        let shape = [2, 1, 3, 4];
+        let q = seeded_tensor::<4>(1, shape, Distribution::Default, &device);
+        let k = seeded_tensor::<4>(2, shape, Distribution::Default, &device);
+        // Item 0: query i sees keys 0..=i; item 1: every query sees key 2
+        // alone.
+        let visible = Tensor::<3, Int>::from_ints(
+            [
+                [[1, 0, 0], [1, 1, 0], [1, 1, 1]],
+                [[0, 0, 1], [0, 0, 1], [0, 0, 1]],
+            ],
+            &device,
+        )
+        .bool();
+        let w = sdpa_attn_weight(
+            q.clone(),
+            k.clone(),
+            None,
+            None,
+            Some(visible),
+            ScaledDotProductAttentionOptions::new(),
+        );
+        let causal = sdpa_attn_weight(
+            q.clone().slice([0..1]),
+            k.clone().slice([0..1]),
+            None,
+            None,
+            None,
+            ScaledDotProductAttentionOptions::new().with_is_causal(true),
+        );
+        assert_tensors_close(&w.clone().slice([0..1]), &causal, Tolerance::default());
+        let item1: Vec<f32> = w.slice([1..2]).into_data().iter::<f32>().collect();
+        for row in item1.chunks(3) {
+            assert_eq!(row, [0.0, 0.0, 1.0]);
+        }
     }
 
     /// Dropout acts on the attention probabilities, after the softmax, as in

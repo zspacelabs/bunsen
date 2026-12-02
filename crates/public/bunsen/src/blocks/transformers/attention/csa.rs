@@ -1066,7 +1066,15 @@ impl CausalSelfAttention {
                 );
                 heads.attend(q, k, v, self.scale())
             }
-            None => scaled_dot_product_attention(q, k, v, bias, attn_mask, key_valid, cfg),
+            None => scaled_dot_product_attention(
+                q,
+                k,
+                v,
+                bias,
+                attn_mask,
+                key_valid.map(|valid| valid.unsqueeze_dim(1)),
+                cfg,
+            ),
         }
         .swap_dims(1, 2)
         .reshape([
