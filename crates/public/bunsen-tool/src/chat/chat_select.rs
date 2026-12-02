@@ -73,12 +73,13 @@ pub fn choose_checkpoint(
     flags: &SelectionFlags,
     fit: Option<ModelFit>,
 ) -> BunsenResult<(ChatModelFamily, String)> {
-    match chat_menu(family)?.with_fit(fit).choose(names, flags)? {
-        ModelChoice::Ref(name) => Ok((family.unwrap_or(ChatModelFamily::Qwen3), name)),
-        ModelChoice::Build(name) => {
+    let choice = chat_menu(family)?.with_fit(fit).choose(names, flags)?;
+    match &choice {
+        ModelChoice::Ref(name) => Ok((family.unwrap_or(ChatModelFamily::Qwen3), name.clone())),
+        ModelChoice::Build(name, _) => {
             for family in ChatModelFamily::ALL {
-                if family.builds()?.contains(&name) {
-                    return Ok((family, name.to_string()));
+                if family.builds()?.contains(name) {
+                    return Ok((family, choice.spec()));
                 }
             }
             unreachable!("the choice is one of the menu's builds")

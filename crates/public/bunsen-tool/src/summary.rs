@@ -65,6 +65,7 @@ use bunsen::{
             gemma::pretrained::default_gemma_factory,
             llama::pretrained::default_llama_factory,
             nanochat::pretrained::default_nanochat_factory,
+            olmo::pretrained::default_olmo_factory,
             qwen3::pretrained::default_qwen3_factory,
             qwen3_5::pretrained::default_qwen3_5_factory,
         },
@@ -74,9 +75,9 @@ use bunsen_app::cache::human_bytes;
 
 /// The commands that run builds, as `--kind` takes them.
 #[cfg(feature = "speech")]
-const KIND_NAMES: &[&str] = &["asr", "tts", "chat", "decide", "classify"];
+const KIND_NAMES: &[&str] = &["asr", "tts", "chat", "generate", "decide", "classify"];
 #[cfg(not(feature = "speech"))]
-const KIND_NAMES: &[&str] = &["chat", "decide", "classify"];
+const KIND_NAMES: &[&str] = &["chat", "generate", "decide", "classify"];
 
 /// `bunsen-tool summary`'s flags.
 #[derive(clap::Args, Debug)]
@@ -187,6 +188,11 @@ pub fn kinds() -> BunsenResult<Vec<Kind>> {
                 Family::of("llama", default_llama_factory()?),
                 Family::of("nanochat", default_nanochat_factory()?),
             ],
+        },
+        Kind {
+            name: "generate",
+            title: "Text Continuation",
+            families: vec![Family::of("olmo", default_olmo_factory()?)],
         },
         Kind {
             name: "decide",

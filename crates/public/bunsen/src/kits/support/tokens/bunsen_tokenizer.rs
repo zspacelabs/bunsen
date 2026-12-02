@@ -209,8 +209,18 @@ impl BunsenTokenizer {
         tokenizer: &tokenizers::Tokenizer,
         text: &str,
     ) -> BunsenResult<Vec<i64>> {
+        Self::encode_specials(tokenizer, text, false)
+    }
+
+    /// `text`'s ids under `tokenizer`, inside its post-processor's special
+    /// tokens when `specials`.
+    fn encode_specials(
+        tokenizer: &tokenizers::Tokenizer,
+        text: &str,
+        specials: bool,
+    ) -> BunsenResult<Vec<i64>> {
         let encoding = tokenizer
-            .encode(text, false)
+            .encode(text, specials)
             .map_err(|e| tokenizers_error("text the tokenizer cannot encode", e))?;
         Ok(encoding.get_ids().iter().map(|&id| i64::from(id)).collect())
     }
@@ -426,6 +436,16 @@ impl Tokenizer for BunsenTokenizer {
         Self::encode_with(&self.plain, text)
     }
 
+    /// `tokenizer.json`'s post-processor's special tokens around
+    /// [`encode`](Tokenizer::encode)'s ids: Llama's BOS, none for a
+    /// post-processor that adds none.
+    fn encode_document(
+        &self,
+        text: &str,
+    ) -> BunsenResult<Vec<i64>> {
+        Self::encode_specials(&self.tokenizer, text, true)
+    }
+
     fn token_id(
         &self,
         content: &str,
@@ -456,6 +476,31 @@ mod tests {
             toy_sentencepiece_json,
         },
     };
+
+    /// A document is the text inside the post-processor's special tokens:
+    /// a BOS before it under a `TemplateProcessing` that adds one, nothing
+    /// without one.
+    #[test]
+    fn test_encode_document() {
+        let plain = BunsenTokenizer::from_json(&toy_llama2_json()).unwrap();
+        assert_eq!(
+            plain.encode_document("a").unwrap(),
+            plain.encode("a").unwrap()
+        );
+
+        let mut json: Value = serde_json::from_str(&toy_llama2_json()).unwrap();
+        json["post_processor"] = serde_json::json!({
+            "type": "TemplateProcessing",
+            "single": [{"SpecialToken": {"id": "<s>", "type_id": 0}},
+                       {"Sequence": {"id": "A", "type_id": 0}}],
+            "pair": [{"Sequence": {"id": "A", "type_id": 0}},
+                     {"Sequence": {"id": "B", "type_id": 1}}],
+            "special_tokens": {"<s>": {"id": "<s>", "ids": [1], "tokens": ["<s>"]}}
+        });
+        let bos = BunsenTokenizer::from_json(&json.to_string()).unwrap();
+        let ids = bos.encode("a").unwrap();
+        assert_eq!(bos.encode_document("a").unwrap(), [&[1][..], &ids].concat());
+    }
 
     /// A `Qwen2Tokenizer` checkpoint's slow files (the toy byte-level
     /// tokenizer's vocabulary and merges, and its added tokens in a

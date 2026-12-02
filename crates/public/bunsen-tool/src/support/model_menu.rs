@@ -5,6 +5,10 @@ use bunsen::{
         CatalogErrorExt,
         CatalogName,
         ResolvedBuild,
+        revisions::{
+            REVISION_SEP,
+            split_revision,
+        },
         select::{
             choose::{
                 NamedSelection,
@@ -67,11 +71,24 @@ pub struct ModelMenu {
 /// What `--model` and the selection flags chose.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ModelChoice {
-    /// A build of the menu, by its full name.
-    Build(CatalogName),
+    /// A build of the menu, by its full name; at one of its revisions when a
+    /// `--model` named it `row@revision`.
+    Build(CatalogName, Option<String>),
     /// A `provider:ref` of a provider that lists nothing (`hf:org/repo`),
     /// which no build describes.
     Ref(String),
+}
+
+impl ModelChoice {
+    /// The name a factory loads: a build's full name (`row@revision` at a
+    /// revision), or the ref.
+    pub fn spec(&self) -> String {
+        match self {
+            ModelChoice::Build(name, None) => name.to_string(),
+            ModelChoice::Build(name, Some(revision)) => format!("{name}{REVISION_SEP}{revision}"),
+            ModelChoice::Ref(name) => name.clone(),
+        }
+    }
 }
 
 impl ModelMenu {
@@ -148,11 +165,14 @@ impl ModelMenu {
     /// - anything else is chosen among the builds, the presets `flags` select
     ///   keeping only the builds that offer them; held to the menu's fit
     ///   ([`with_fit`](Self::with_fit)), the chosen build refused when it does
-    ///   not fit ([`ModelFit::check`]).
+    ///   not fit ([`ModelFit::check`]);
+    /// - one name `row@revision` chooses as `row` does, then that revision of
+    ///   the build chosen, one its revision table names.
     ///
     /// # Errors
     /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for stages with a
-    /// ref, or [`LIST_MODELS`] among the names; as
+    /// ref, [`LIST_MODELS`] among the names, a revision beside other names,
+    /// or one the chosen build has not; as
     /// [`SelectionContext::choose`], whose errors name the stages that left
     /// nothing; as [`builtin_catalog`].
     pub fn choose(
@@ -177,6 +197,17 @@ impl ModelMenu {
             }
             *only = rest.to_string();
         }
+        let mut revision = None;
+        if names.iter().any(|n| split_revision(n).1.is_some()) {
+            let [only] = names.as_mut_slice() else {
+                return Err(BunsenError::policy(
+                    "a `--model row@revision` names one build, alone",
+                ));
+            };
+            let (row, rev) = split_revision(only);
+            revision = rev.map(str::to_string);
+            *only = row.to_string();
+        }
         if names.is_empty() {
             names.push(DEFAULT_SELECTION.to_string());
         }
@@ -195,12 +226,20 @@ impl ModelMenu {
             .map_err(|e| BunsenError::policy(e.problem_message()))?;
         let name = chosen.build.name.clone();
         log_choice(&name.to_string(), &run);
+        let build = self.builds.iter().find(|b| b.name == name);
         if let Some(fit) = &self.fit
-            && let Some(build) = self.builds.iter().find(|b| b.name == name)
+            && let Some(build) = build
         {
             fit.check(build)?;
         }
-        Ok(ModelChoice::Build(name))
+        if let Some(revision) = &revision
+            && !build.is_some_and(|b| b.revision_names().contains(&revision.as_str()))
+        {
+            return Err(BunsenError::policy(format!(
+                "`{name}` has no revision `{revision}`"
+            )));
+        }
+        Ok(ModelChoice::Build(name, revision))
     }
 
     /// `--model list`: the builds `flags` keep, best first, two lines each
