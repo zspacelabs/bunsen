@@ -37,6 +37,8 @@
 //!   to a waveform, as `torch.istft` computes it, at any FFT size; also as a
 //!   stream of frames, through an [`InverseStftStreamContext`], each sample
 //!   returned once no later frame reaches it.
+//! - **FFT.** [`fft`]: real FFTs of any length, by mixed-radix kernels on
+//!   burn's cube backends and by DFT matmuls elsewhere.
 //! - **Kernels.** [`kernels`]: the coefficient math the operators apply, one
 //!   family to a module, each built on the host and on a device and the two
 //!   cross-tested there. [`kernels::window`]: the analysis windows (Hann,
@@ -63,6 +65,7 @@
 //! [`PerceptiveAudioConverter`]: perceptive_audio::PerceptiveAudioConverter
 //! [`PerceptiveAudioConverterStreamContext`]: perceptive_audio::PerceptiveAudioConverterStreamContext
 
+pub mod fft;
 pub mod kernels;
 pub mod perceptive_audio;
 pub mod resample;

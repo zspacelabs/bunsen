@@ -1,0 +1,546 @@
+//! # Real FFTs of any length
+//!
+//! [`rfft_rows`] and [`irfft_rows`] transform each row of a `[rows, len]`
+//! tensor at any `n_fft`, not only powers of two. They follow the
+//! `numpy.fft.rfft` / `numpy.fft.irfft` conventions: the forward transform is
+//! unnormalized, `X[k] = Σ_n x[n]·e^(-2πikn/n_fft)` over the row zero-padded at
+//! its end to `n_fft`; the inverse divides by `n_fft` and ignores the imaginary
+//! parts of the DC and Nyquist bins.
+//!
+//! ## Kernels and the fallback
+//!
+//! Both are backend extensions (`FftOps`). A build with the opt-in
+//! `cube-kernels` feature and an accelerator feature (`cuda`, `metal`,
+//! `vulkan` or `wgpu`) carries mixed-radix `CubeCL` kernels for burn's cube
+//! backends; every other device, or a build without `cube-kernels`, computes
+//! the same transform as a DFT by matmul against tables built for the call
+//! ([`fallback`], public for callers that want that path, or its tables, by
+//! name). [`has_fft_kernels`] says which path a device takes. The check is
+//! made at run time because a dependent may enable a burn backend, or burn's
+//! fusion, that bunsen was not built for, and an extension called on a backend
+//! without an implementation panics.
+//!
+//! Both paths are differentiable: the backward of each transform is the other.
+
+pub mod fallback;
+
+#[cfg(feature = "cube-kernels")]
+mod cube;
+#[cfg(feature = "cube-kernels")]
+mod extension;
+
+use burn::{
+    backend::{
+        Backend,
+        Dispatch,
+        Slice,
+        TensorMetadata,
+        tensor::FloatTensor,
+    },
+    prelude::*,
+};
+#[cfg(feature = "cube-kernels")]
+pub use extension::FftOps;
+
+use crate::contracts::unpack_shape_contract;
+
+/// The number of one-sided bins of an `n_fft`-point real transform:
+/// `n_fft / 2 + 1`.
+pub fn rfft_bins(n_fft: usize) -> usize {
+    n_fft / 2 + 1
+}
+
+/// Whether bin `k` of an `n_fft`-point real transform is its own mirror: DC,
+/// and Nyquist when `n_fft` is even. Every other bin stands for itself and its
+/// mirror, so an inverse counts it twice.
+pub fn is_edge_bin(
+    k: usize,
+    n_fft: usize,
+) -> bool {
+    k == 0 || 2 * k == n_fft
+}
+
+/// The real and imaginary `[rows, bins]` parts of a `[2, rows, bins]`
+/// spectrum, as [`fallback::rfft`] and `FftOps::fft_rfft` return it.
+///
+/// Burn's backend API has no split or select-along-a-dim, so this is a slice
+/// and a reshape per part.
+///
+/// # Panics
+///
+/// If `spectrum` is not `[2, rows, bins]`.
+pub fn split_complex<B: Backend>(spectrum: FloatTensor<B>) -> (FloatTensor<B>, FloatTensor<B>) {
+    let [rows, bins] = unpack_shape_contract!(
+        ["parts", "rows", "bins"],
+        &spectrum.shape(),
+        &["rows", "bins"],
+        &[("parts", 2)]
+    );
+    let part = |spectrum, part: usize| {
+        let slices = [
+            Slice::from(part..part + 1),
+            Slice::from(0..rows),
+            Slice::from(0..bins),
+        ];
+        B::float_reshape(B::float_slice(spectrum, &slices), Shape::new([rows, bins]))
+    };
+    (part(spectrum.clone(), 0), part(spectrum, 1))
+}
+
+/// The forward transform's arguments, checked as every path that takes them
+/// checks them: a `[rows, len]` signal, `n_fft` at least 1 and at least `len`.
+///
+/// # Returns
+///
+/// `[rows, len]`.
+#[track_caller]
+fn rfft_args(
+    signal: &[usize],
+    n_fft: usize,
+) -> [usize; 2] {
+    let [rows, len] = unpack_shape_contract!(["rows", "len"], signal);
+    assert!(
+        n_fft >= 1 && len <= n_fft,
+        "rfft: n_fft ({n_fft}) must be at least 1 and at least the row length ({len})"
+    );
+    [rows, len]
+}
+
+/// The inverse transform's arguments, checked as every path that takes them
+/// checks them: `n_fft` at least 1, and `[rows, n_fft/2 + 1]` spectra alike.
+///
+/// # Returns
+///
+/// `rows`.
+#[track_caller]
+fn irfft_args(
+    real: &[usize],
+    imag: &[usize],
+    n_fft: usize,
+) -> usize {
+    assert!(n_fft >= 1, "irfft: n_fft must be at least 1");
+    let bins = rfft_bins(n_fft);
+    let [rows] = unpack_shape_contract!(["rows", "bins"], real, &["rows"], &[("bins", bins)]);
+    crate::contracts::assert_shape_contract!(
+        ["rows", "bins"],
+        imag,
+        &[("rows", rows), ("bins", bins)]
+    );
+    rows
+}
+
+/// Whether this build runs the FFT kernels on `device`.
+///
+/// True for a device of one of burn's cube backends (CUDA, Metal, Vulkan,
+/// `wgpu` and the rest), with or without autodiff, in a build with
+/// `cube-kernels`. A cube device needs a cube backend in the build: one of
+/// bunsen's accelerator features, or a burn backend a dependent enables.
+/// Under burn's fusion the kernels also need bunsen's `fusion` feature, which
+/// registers them with it. Elsewhere [`rfft_rows`] and [`irfft_rows`] compute
+/// a DFT by matmul.
+pub fn has_fft_kernels(device: &Device) -> bool {
+    #[cfg(feature = "cube-kernels")]
+    {
+        extension_runs_on(
+            &Dispatch::name(device.as_dispatch()),
+            cfg!(feature = "fusion"),
+        )
+    }
+    #[cfg(not(feature = "cube-kernels"))]
+    {
+        let _ = device;
+        false
+    }
+}
+
+/// Whether [`FftOps`] has an implementation for the dispatch backend named
+/// `name`, which spells its stack (`dispatch<autodiff<fusion<cubecl<..>>>>`):
+/// a cube backend, under fusion only when bunsen's `fusion` feature
+/// (`fusion_registered`) registered the extension with it.
+#[cfg_attr(not(feature = "cube-kernels"), allow(dead_code))]
+fn extension_runs_on(
+    name: &str,
+    fusion_registered: bool,
+) -> bool {
+    name.contains("cubecl<") && (fusion_registered || !name.contains("fusion<"))
+}
+
+/// The one-sided spectrum of each row of a `[rows, len]` real signal,
+/// zero-padded at its end to `n_fft`.
+///
+/// # Returns
+///
+/// The real and imaginary `[rows, n_fft/2 + 1]` parts.
+///
+/// # Panics
+///
+/// If `n_fft` is zero or `len > n_fft`.
+pub fn rfft_rows(
+    signal: Tensor<2>,
+    n_fft: usize,
+) -> (Tensor<2>, Tensor<2>) {
+    let [rows, _] = rfft_args(&signal.dims(), n_fft);
+    let spectrum = match has_fft_kernels(&signal.device()) {
+        #[cfg(feature = "cube-kernels")]
+        true => <Dispatch as FftOps>::fft_rfft(signal.into_dispatch(), n_fft),
+        _ => fallback::rfft::<Dispatch>(signal.into_dispatch(), n_fft),
+    };
+    #[cfg(any(debug_assertions, test))]
+    crate::contracts::assert_shape_contract_periodically!(
+        ["parts", "rows", "bins"],
+        &spectrum.shape(),
+        &[("parts", 2), ("rows", rows), ("bins", rfft_bins(n_fft))]
+    );
+    #[cfg(not(any(debug_assertions, test)))]
+    let _ = rows;
+    let (real, imag) = split_complex::<Dispatch>(spectrum);
+    (Tensor::from_dispatch(real), Tensor::from_dispatch(imag))
+}
+
+/// The `[rows, n_fft]` real signal of each row of a one-sided spectrum: the
+/// inverse of [`rfft_rows`] at the same `n_fft`.
+///
+/// `real` and `imag` are `[rows, n_fft/2 + 1]`. The imaginary parts of the DC
+/// bin, and of the Nyquist bin when `n_fft` is even, are ignored.
+///
+/// # Panics
+///
+/// If `n_fft` is zero, or the spectra are not `[rows, n_fft/2 + 1]` alike.
+pub fn irfft_rows(
+    real: Tensor<2>,
+    imag: Tensor<2>,
+    n_fft: usize,
+) -> Tensor<2> {
+    let rows = irfft_args(&real.dims(), &imag.dims(), n_fft);
+    let signal: Tensor<2> = match has_fft_kernels(&real.device()) {
+        #[cfg(feature = "cube-kernels")]
+        true => Tensor::from_dispatch(<Dispatch as FftOps>::fft_irfft(
+            real.into_dispatch(),
+            imag.into_dispatch(),
+            n_fft,
+        )),
+        _ => Tensor::from_dispatch(fallback::irfft::<Dispatch>(
+            real.into_dispatch(),
+            imag.into_dispatch(),
+            n_fft,
+        )),
+    };
+    #[cfg(any(debug_assertions, test))]
+    crate::contracts::assert_shape_contract_periodically!(
+        ["rows", "n_fft"],
+        &signal.dims(),
+        &[("rows", rows), ("n_fft", n_fft)]
+    );
+    signal
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::support::testing::performance_device;
+
+    /// The extension runs on a cube backend, with or without autodiff, and
+    /// under fusion only when bunsen registered it there; never on the CPU.
+    #[test]
+    fn the_extension_runs_on_the_cube_backends_it_is_registered_with() {
+        for (name, registered, runs) in [
+            ("dispatch<cubecl<wgpu<vulkan>>>", false, true),
+            ("dispatch<autodiff<cubecl<cuda<f32>>>>", false, true),
+            ("dispatch<fusion<cubecl<wgpu<vulkan>>>>", false, false),
+            ("dispatch<fusion<cubecl<wgpu<vulkan>>>>", true, true),
+            ("dispatch<autodiff<fusion<cubecl<cuda<f32>>>>>", true, true),
+            ("dispatch<flex>", true, false),
+            ("dispatch<autodiff<flex>>", false, false),
+        ] {
+            assert_eq!(
+                extension_runs_on(name, registered),
+                runs,
+                "{name}, fusion registered: {registered}"
+            );
+        }
+    }
+
+    /// Whether the test device has the kernels: `cube-kernels` with an
+    /// accelerator feature, which makes `performance_device()` a cube device.
+    const KERNEL_BUILD: bool = cfg!(all(
+        feature = "cube-kernels",
+        any(
+            feature = "cuda",
+            feature = "metal",
+            feature = "vulkan",
+            feature = "wgpu"
+        )
+    ));
+
+    /// The test device takes the extension in a kernel build, so the tests
+    /// below cover it there and the fallback elsewhere.
+    #[test]
+    fn the_test_device_has_the_kernels_exactly_in_an_accelerator_build() {
+        let device = performance_device();
+        assert_eq!(has_fft_kernels(&device), KERNEL_BUILD);
+        assert_eq!(has_fft_kernels(&device.autodiff()), KERNEL_BUILD);
+    }
+
+    /// `2π·(n·k mod n_fft)/n_fft`, in `f64`.
+    fn theta(
+        n: usize,
+        k: usize,
+        n_fft: usize,
+    ) -> f64 {
+        core::f64::consts::TAU * ((n * k) % n_fft) as f64 / n_fft as f64
+    }
+
+    /// `numpy.fft.rfft` of each `len`-sample row of `data`, by direct
+    /// summation in `f64`: the real parts of every row, then the imaginary.
+    fn reference_rfft(
+        data: &[f64],
+        len: usize,
+        n_fft: usize,
+    ) -> (Vec<f64>, Vec<f64>) {
+        data.chunks(len)
+            .flat_map(|row| {
+                (0..rfft_bins(n_fft)).map(move |k| {
+                    row.iter()
+                        .enumerate()
+                        .fold((0.0, 0.0), |(re, im), (n, &x)| {
+                            let angle = theta(n, k, n_fft);
+                            (re + x * angle.cos(), im - x * angle.sin())
+                        })
+                })
+            })
+            .unzip()
+    }
+
+    fn signal(
+        rows: usize,
+        len: usize,
+    ) -> Vec<f64> {
+        (0..rows * len)
+            .map(|i| ((i as f64) * 0.73).sin() + 0.25 * ((i as f64) * 1.9).cos())
+            .collect()
+    }
+
+    /// The largest error the tests allow, per unit of scale. A CUDA test
+    /// device (`cuda` picks it first) gets 10× more: CUDA runs the fallback's
+    /// `f32` matmul at reduced precision, with errors near TF32's `2⁻¹¹` (at
+    /// worst 9.9e-4 here, inverting 400 points on an RTX 5060); `main`'s
+    /// own DFT tests fail on CUDA the same way.
+    const TOLERANCE: f64 = match cfg!(feature = "cuda") {
+        true => 2e-3,
+        false => 2e-4,
+    };
+
+    fn to_vec(tensor: Tensor<2>) -> Vec<f64> {
+        tensor
+            .into_data()
+            .convert::<f64>()
+            .try_to_vec::<f64>()
+            .unwrap()
+    }
+
+    /// The largest absolute difference between `actual` and `expected`.
+    fn max_error(
+        actual: Tensor<2>,
+        expected: &[f64],
+    ) -> f64 {
+        to_vec(actual)
+            .iter()
+            .zip(expected)
+            .map(|(a, e)| (a - e).abs())
+            .fold(0.0, f64::max)
+    }
+
+    fn assert_close(
+        actual: Tensor<2>,
+        expected: &[f64],
+        scale: f64,
+        what: &str,
+    ) {
+        let worst = max_error(actual, expected);
+        assert!(
+            worst <= TOLERANCE * scale,
+            "{what}: max error {worst:e} (scale {scale})"
+        );
+    }
+
+    /// Lengths covering one and several stages, each prime radix the kernels
+    /// meet in bunsen's front ends (2, 3, 5, 23), odd sizes without a Nyquist
+    /// bin, and rows shorter than `n_fft`.
+    const CASES: [(usize, usize); 10] = [
+        (1, 1),
+        (2, 2),
+        (5, 5),
+        (6, 7),
+        (12, 12),
+        (23, 23),
+        (24, 30),
+        (400, 400),
+        (400, 512),
+        (736, 736),
+    ];
+
+    #[test]
+    fn rfft_rows_matches_a_direct_dft() {
+        let device = performance_device();
+        for (len, n_fft) in CASES {
+            let rows = 3;
+            let data = signal(rows, len);
+            let x = Tensor::<2>::from_data(TensorData::new(data.clone(), [rows, len]), &device);
+            let (re, im) = rfft_rows(x, n_fft);
+            let (want_re, want_im) = reference_rfft(&data, len, n_fft);
+            let scale = (len as f64).max(1.0);
+            assert_close(re, &want_re, scale, &format!("re, len={len} n_fft={n_fft}"));
+            assert_close(im, &want_im, scale, &format!("im, len={len} n_fft={n_fft}"));
+        }
+    }
+
+    #[test]
+    fn irfft_rows_inverts_rfft_rows() {
+        let device = performance_device();
+        for (len, n_fft) in CASES {
+            let rows = 2;
+            let data = signal(rows, len);
+            let x = Tensor::<2>::from_data(TensorData::new(data.clone(), [rows, len]), &device);
+            let (re, im) = rfft_rows(x, n_fft);
+            let back = irfft_rows(re, im, n_fft);
+            let want: Vec<f64> = data
+                .chunks(len)
+                .flat_map(|row| {
+                    row.iter()
+                        .copied()
+                        .chain(core::iter::repeat_n(0.0, n_fft - len))
+                })
+                .collect();
+            assert_close(back, &want, 1.0, &format!("len={len} n_fft={n_fft}"));
+        }
+    }
+
+    /// Per-bin loss weights, distinct per bin.
+    fn bin_weights(bins: usize) -> (Vec<f64>, Vec<f64>) {
+        (0..bins)
+            .map(|k| (1.0 + 0.3 * k as f64, 0.5 - 0.2 * k as f64))
+            .unzip()
+    }
+
+    /// The gradient of `Σ c·re + d·im` over `rfft_rows` is
+    /// `dx[n] = Σ_k c[k]·cos θ - d[k]·sin θ`, `θ = 2πkn/n_fft`.
+    #[test]
+    fn rfft_rows_backward_matches_the_analytic_gradient() {
+        let device = performance_device().autodiff();
+        for (len, n_fft) in [(5, 5), (7, 8), (12, 12), (23, 23)] {
+            let bins = rfft_bins(n_fft);
+            let x = Tensor::<2>::from_data(TensorData::new(signal(2, len), [2, len]), &device)
+                .require_grad();
+            let (c, d) = bin_weights(bins);
+            let c_t = Tensor::<2>::from_data(TensorData::new(c.clone(), [1, bins]), &device);
+            let d_t = Tensor::<2>::from_data(TensorData::new(d.clone(), [1, bins]), &device);
+            let (re, im) = rfft_rows(x.clone(), n_fft);
+            let grads = (re * c_t + im * d_t).sum().backward();
+            let row: Vec<f64> = (0..len)
+                .map(|n| {
+                    (0..bins)
+                        .map(|k| c[k] * theta(n, k, n_fft).cos() - d[k] * theta(n, k, n_fft).sin())
+                        .sum()
+                })
+                .collect();
+            let want = [row.clone(), row].concat();
+            assert_close(
+                x.grad(&grads).unwrap(),
+                &want,
+                bins as f64,
+                &format!("len={len} n_fft={n_fft}"),
+            );
+        }
+    }
+
+    /// The gradient of `Σ g·y` over `irfft_rows` is
+    /// `dRe X[k] = w_k/n_fft·Σ_t g[t]·cos θ` and `dIm X[k] = -w_k/n_fft·Σ_t
+    /// g[t]·sin θ`, `w_k` 1 at DC and Nyquist and 2 elsewhere.
+    #[test]
+    fn irfft_rows_backward_matches_the_analytic_gradient() {
+        let device = performance_device().autodiff();
+        for n_fft in [5, 8, 12, 23] {
+            let bins = rfft_bins(n_fft);
+            let (re0, im0) = bin_weights(bins);
+            let re =
+                Tensor::<2>::from_data(TensorData::new(re0, [1, bins]), &device).require_grad();
+            let im =
+                Tensor::<2>::from_data(TensorData::new(im0, [1, bins]), &device).require_grad();
+            let g = signal(1, n_fft);
+            let g_t = Tensor::<2>::from_data(TensorData::new(g.clone(), [1, n_fft]), &device);
+            let grads = (irfft_rows(re.clone(), im.clone(), n_fft) * g_t)
+                .sum()
+                .backward();
+            let (mut want_re, mut want_im) = (Vec::new(), Vec::new());
+            for k in 0..bins {
+                let w = match k == 0 || 2 * k == n_fft {
+                    true => 1.0,
+                    false => 2.0,
+                } / n_fft as f64;
+                let cos_sum: f64 = g
+                    .iter()
+                    .enumerate()
+                    .map(|(t, gt)| gt * theta(t, k, n_fft).cos())
+                    .sum();
+                let sin_sum: f64 = g
+                    .iter()
+                    .enumerate()
+                    .map(|(t, gt)| gt * theta(t, k, n_fft).sin())
+                    .sum();
+                want_re.push(w * cos_sum);
+                want_im.push(-w * sin_sum);
+            }
+            assert_close(
+                re.grad(&grads).unwrap(),
+                &want_re,
+                1.0,
+                &format!("re, n_fft={n_fft}"),
+            );
+            assert_close(
+                im.grad(&grads).unwrap(),
+                &want_im,
+                1.0,
+                &format!("im, n_fft={n_fft}"),
+            );
+        }
+    }
+
+    #[test]
+    fn split_complex_takes_the_real_and_imaginary_planes() {
+        let device = performance_device();
+        let spectrum = Tensor::<3>::from_data(
+            [
+                [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]],
+                [[-1.0, -2.0, -3.0], [-4.0, -5.0, -6.0]],
+            ],
+            &device,
+        );
+        let (re, im) = split_complex::<Dispatch>(spectrum.into_dispatch());
+        let (re, im) = (
+            Tensor::<2>::from_dispatch(re),
+            Tensor::<2>::from_dispatch(im),
+        );
+        assert_eq!(to_vec(re), [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+        assert_eq!(to_vec(im), [-1.0, -2.0, -3.0, -4.0, -5.0, -6.0]);
+    }
+
+    #[test]
+    #[should_panic(expected = "parts")]
+    fn split_complex_rejects_a_spectrum_without_two_planes() {
+        let device = performance_device();
+        let spectrum = Tensor::<3>::zeros([3, 2, 4], &device);
+        let _ = split_complex::<Dispatch>(spectrum.into_dispatch());
+    }
+
+    #[test]
+    fn irfft_rows_ignores_the_dc_and_nyquist_imaginary_parts() {
+        let device = performance_device();
+        let n_fft = 6;
+        let re = Tensor::<2>::from_data([[1.0, 2.0, -1.0, 0.5]], &device);
+        let im = Tensor::<2>::from_data([[0.0, 0.5, 1.5, 0.0]], &device);
+        let im_noisy = Tensor::<2>::from_data([[3.0, 0.5, 1.5, -2.0]], &device);
+        let clean = irfft_rows(re.clone(), im, n_fft).into_data();
+        let noisy = irfft_rows(re, im_noisy, n_fft).into_data();
+        clean.assert_approx_eq::<f32>(&noisy, burn::tensor::Tolerance::absolute(1e-5));
+    }
+}
