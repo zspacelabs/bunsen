@@ -10,7 +10,10 @@ use core::fmt;
 #[cfg(feature = "cache")]
 use crate::data::resources::ResourceCache;
 use crate::{
-    data::catalog::ResolvedBuild,
+    data::catalog::{
+        ResolvedBuild,
+        revisions::REVISION_SEP,
+    },
     errors::BunsenResult,
 };
 
@@ -125,7 +128,8 @@ pub trait BuildProvider: Send + Sync + fmt::Debug {
 
 impl ResolvedBuild {
     /// `provider:ref` for this build in `provider`: the ref the build's full
-    /// name, or the rest of it under a root named for the provider.
+    /// name, or the rest of it under a root named for the provider; a build
+    /// at a revision is `provider:ref@revision`.
     pub fn qualified_id(
         &self,
         provider: &str,
@@ -135,7 +139,10 @@ impl ResolvedBuild {
             .strip_prefix(provider)
             .and_then(|rest| rest.strip_prefix('/'))
             .unwrap_or(&name);
-        format!("{provider}:{reference}")
+        match &self.revision {
+            Some(revision) => format!("{provider}:{reference}{REVISION_SEP}{revision}"),
+            None => format!("{provider}:{reference}"),
+        }
     }
 }
 

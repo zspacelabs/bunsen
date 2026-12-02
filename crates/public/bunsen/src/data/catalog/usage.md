@@ -253,6 +253,12 @@ assert_eq!(build.resources["vocabulary"].set_by.leaf(), "multilingual");
 | `tags` | each tag's value and source, by full name (`TagSource`: `Written` by the build or the class that writes it lowest in the chain, or implied by an `Axis`, a `Facet` or the `Contract`) |
 | `presets` | the folded `ResolvedPresetSet` |
 | `resources`, `args` | the contract's resource slots and argument slots, bound: each slot's resource (or value) and who bound it |
+| `revisions`, `revision` | its `$revisions` table, if any; the revision it is at (`None` for the row) |
+
+A build with `$revisions` can be had at another commit of its repo: `at_revision` is the build at
+one, its repo's files moved to the commit and pinned from the Hub's listing there when one is
+given, and `resolve_revision` fetches that listing once through a resource cache. A build
+provider takes the same as `row@revision` (`qwen3-0.6b@s1`, `row@revision[preset]{patch}`).
 
 ## Presets
 

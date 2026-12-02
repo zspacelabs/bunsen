@@ -27,6 +27,11 @@ use alloc::{
     vec::Vec,
 };
 
+#[cfg(feature = "cache")]
+use crate::{
+    data::resources::ResourceCache,
+    errors::ResultContext,
+};
 use crate::{
     data::{
         catalog::{
@@ -268,6 +273,26 @@ impl ResolvedBuild {
                 .map(|o| Source::Url(hub.tree_url_at(o)))
                 .collect(),
         })
+    }
+
+    /// The build at its revision `revision`, pinned: as
+    /// [`at_revision`](Self::at_revision), with the Hub's listing at the
+    /// commit ([`revision_listing`](Self::revision_listing)) fetched once
+    /// through `cache` and read from there after.
+    ///
+    /// # Errors
+    /// As [`at_revision`](Self::at_revision) and
+    /// [`ResourceCache::hub_listing`], under a frame naming the revision.
+    #[cfg(feature = "cache")]
+    pub fn resolve_revision(
+        &self,
+        revision: &str,
+        cache: &ResourceCache,
+    ) -> BunsenResult<ResolvedBuild> {
+        let listing = cache
+            .hub_listing(&self.revision_listing(revision)?)
+            .with_context(|| format!("{}@{revision}: the Hub's listing", self.name))?;
+        self.at_revision(revision, Some(&listing))
     }
 }
 
