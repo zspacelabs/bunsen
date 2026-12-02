@@ -6,7 +6,10 @@
 //!
 //! - **Config:** [`mllama_config`] (a `config.json`, or a section of one), and
 //!   [`mllama_config_from_str`] / [`mllama_config_from_path`] for a whole file;
-//!   [`mllama_vision_config`] and [`mllama_text_config`], its sections.
+//!   [`mllama_vision_config`] and [`mllama_text_config`], its sections; and
+//!   [`mllama_image_processor_config`] (or
+//!   [`mllama_image_processor_config_from_path`]), a
+//!   `preprocessor_config.json`'s.
 //! - **Names:** [`mllama_rekey`], the whole state dict's;
 //!   [`mllama_vision_rekey`], the vision encoder's;
 //!   [`mllama_vision_layer_rekey`] and [`mllama_text_layer_rekey`], one

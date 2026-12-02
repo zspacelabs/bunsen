@@ -212,6 +212,15 @@ crates:
         varies: Llama 2 at 13B, 40 heads of 40 layers; past a device in f32 (52 GB), on the CPU
         backend: flex
         checks: [load, smoke]
+      llama-3.2-11b-vision-instruct:
+        size: large
+        gb: 21.3
+        core: true
+        dtypes: [bf16]
+        varies: Llama 3.2 Vision (Mllama) - a vision encoder over an image's 4 tiles (its 6432-token
+          attention in row blocks), cross-attention layers onto its tokens behind tanh gates,
+          bunsen's image processor; bf16 on cuda alone (the float32 check, 43 GB, on the CPU by
+          name)
 
   qwen3-5:
     package: qwen3-5-model-validation

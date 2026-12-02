@@ -10,9 +10,12 @@ use crate::{
                 LlamaContractConfig,
                 interop::transformers::LLAMA_DEFAULT_ROPE_THETA,
             },
-            mllama::blocks::{
-                MllamaConfig,
-                MllamaVisionConfig,
+            mllama::{
+                blocks::{
+                    MllamaConfig,
+                    MllamaVisionConfig,
+                },
+                processor::MllamaImageProcessorConfig,
             },
         },
         support::transformers::interop::{
@@ -95,6 +98,81 @@ pub fn mllama_text_config(t: &TransformersConfigJson) -> BunsenResult<LlamaContr
     .with_tied_head(t.bool_or("tie_word_embeddings", false)?))
 }
 
+/// The image processor's settings in a `preprocessor_config.json`.
+#[derive(serde::Deserialize)]
+struct PreprocessorMirror {
+    /// The tile's size.
+    size: TileSize,
+    /// The tiles an image is cut into, at most.
+    max_image_tiles: Option<usize>,
+    /// The scale on a pixel's 8-bit values.
+    rescale_factor: Option<f64>,
+    /// Each channel's mean.
+    image_mean: Option<[f64; 3]>,
+    /// Each channel's standard deviation.
+    image_std: Option<[f64; 3]>,
+    /// The resampling filter, as `PIL` numbers it.
+    resample: Option<u64>,
+}
+
+/// A `preprocessor_config.json`'s `size`.
+#[derive(serde::Deserialize)]
+struct TileSize {
+    /// The tile's height.
+    height: usize,
+    /// The tile's width.
+    width: usize,
+}
+
+/// The [`MllamaImageProcessorConfig`] of a `transformers`
+/// `preprocessor_config.json`: its tile size, its tiles, its rescale factor,
+/// mean and standard deviation, at the processor's defaults where it is
+/// silent. What bunsen's processor fixes is checked: `image_processor_type`
+/// `MllamaImageProcessor`, square tiles, and bilinear resampling (`resample:
+/// 2`), each step done (`do_resize`, `do_pad`, `do_rescale`,
+/// `do_normalize`, `do_convert_rgb`, where it names them).
+///
+/// # Errors
+/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// naming the field, when the file lacks one or does not parse;
+/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
+/// field and its value, for a processor bunsen's is not.
+pub fn mllama_image_processor_config(
+    t: &TransformersConfigJson
+) -> BunsenResult<MllamaImageProcessorConfig> {
+    t.expect_str("image_processor_type", "MllamaImageProcessor")?;
+    for step in [
+        "do_resize",
+        "do_pad",
+        "do_rescale",
+        "do_normalize",
+        "do_convert_rgb",
+    ] {
+        t.expect_eq(step, t.bool_or(step, true)?, true)?;
+    }
+    let m = t.mirror::<PreprocessorMirror>()?;
+    t.expect_eq("size.width", m.size.width, m.size.height)?;
+    t.expect_eq("resample", m.resample.unwrap_or(2), 2)?;
+    let defaults = MllamaImageProcessorConfig::new();
+    Ok(MllamaImageProcessorConfig::new()
+        .with_tile_size(m.size.height)
+        .with_max_tiles(m.max_image_tiles.unwrap_or(defaults.max_tiles))
+        .with_rescale_factor(m.rescale_factor.unwrap_or(defaults.rescale_factor))
+        .with_image_mean(m.image_mean.unwrap_or(defaults.image_mean))
+        .with_image_std(m.image_std.unwrap_or(defaults.image_std)))
+}
+
+/// [`mllama_image_processor_config`] of the `preprocessor_config.json` at
+/// `path`; every error names the file.
+///
+/// # Errors
+/// As [`config_from_path`] and [`mllama_image_processor_config`].
+pub fn mllama_image_processor_config_from_path(
+    path: &Path
+) -> BunsenResult<MllamaImageProcessorConfig> {
+    config_from_path(path, mllama_image_processor_config)
+}
+
 /// The tile arrangements of a vision config.
 #[derive(serde::Deserialize)]
 struct Arrangements {
@@ -143,4 +221,57 @@ pub fn mllama_vision_config(t: &TransformersConfigJson) -> BunsenResult<MllamaVi
         t.expect_eq("vision_output_dim", out, config.d_output())?;
     }
     Ok(config)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        errors::testing::ErrorMatcher,
+        support::testing::testdata,
+    };
+
+    /// Llama 3.2 Vision Instruct's `preprocessor_config.json`, as the Hub
+    /// has it.
+    const INSTRUCT: &str = r#"{
+  "do_convert_rgb": true, "do_normalize": true, "do_pad": true, "do_rescale": true,
+  "do_resize": true,
+  "image_mean": [0.48145466, 0.4578275, 0.40821073],
+  "image_processor_type": "MllamaImageProcessor",
+  "image_std": [0.26862954, 0.26130258, 0.27577711],
+  "max_image_tiles": 4, "resample": 2, "rescale_factor": 0.00392156862745098,
+  "size": {"height": 560, "width": 560}
+}"#;
+
+    /// The Instruct row's processor is the defaults; the pretrained row's
+    /// tiles are 448 pixels; a bicubic one is refused.
+    #[test]
+    fn test_image_processor_config() {
+        let parse = |json: &str| config_from_str(json, mllama_image_processor_config);
+        let c = parse(INSTRUCT).unwrap();
+        assert_eq!((c.tile_size, c.max_tiles), (560, 4));
+        assert_eq!(c.image_mean, MllamaImageProcessorConfig::new().image_mean);
+        let base = parse(&INSTRUCT.replace("560", "448")).unwrap();
+        assert_eq!(base.tile_size, 448);
+        ErrorMatcher::unsupported()
+            .message_contains("resample")
+            .assert_err(&parse(
+                &INSTRUCT.replace("\"resample\": 2", "\"resample\": 3"),
+            ));
+    }
+
+    /// The rows' `config.json`s convert.
+    #[test]
+    fn test_row_configs() {
+        for (row, tokens) in [
+            ("llama-3.2-11b-vision", 1025),
+            ("llama-3.2-11b-vision-instruct", 1601),
+        ] {
+            let c =
+                mllama_config_from_path(&testdata!(format!("mllama/{row}.config.json"))).unwrap();
+            assert_eq!(c.vision.n_tokens(), tokens, "{row}");
+            assert_eq!(c.cross_layers, [3, 8, 13, 18, 23, 28, 33, 38], "{row}");
+            assert_eq!(c.image_token, 128_256, "{row}");
+        }
+    }
 }

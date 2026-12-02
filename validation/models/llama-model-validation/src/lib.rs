@@ -9,7 +9,14 @@
 //! short `smoke` decode on the CPU (`large::`); and
 //! in bf16, on `--features cuda` (which runs bunsen in bf16 too: in float32
 //! an 8B does not fit a 24 GB device), of `llama-3-8b-instruct`,
-//! `llama-3.1-8b-instruct` and `llama-guard-3-8b`. Every comparison runs
+//! `llama-3.1-8b-instruct` and `llama-guard-3-8b`. Llama 3.2 Vision
+//! (`kits::language::generation::mllama`), `llama-3.2-11b-vision-instruct`,
+//! is checked the same way in bf16 on cuda (`vision_bf16::`), and in float32
+//! on the CPU by a check run by name (`vision::`, 43 GB); both feed the model
+//! `transformers`' own pixels (its resized image, which bunsen's processor
+//! turns into them exactly) and hold bunsen's processing of the original
+//! image to `transformers`' within the resampling's rounding, since 40 vision
+//! layers carry a pixel's rounding into the logits. Every comparison runs
 //! bunsen through its
 //! [`KVCache`](bunsen::ops::transformers::attention::KVCache), under each
 //! [`KVCacheStorage`]. The chat rows also hold `bunsen_tool::chat`'s
@@ -34,6 +41,11 @@
 //! - `testdata/transformers_bf16.json`: the bf16 greedy decodes of
 //!   [`BF16_ROWS`], and how far `transformers`' own bf16 prefill logits are
 //!   from its float32 ones;
+//! - `testdata/transformers_vision.json`
+//!   (`validation/tools/gen_mllama_fixtures.py`): the float32 and bf16 greedy
+//!   decodes of [`VISION_ROWS`] from an image and a question, and the
+//!   processor's pixels; with the resized image beside it,
+//!   `testdata/banana.ROW.png`;
 //! - `testdata/chat.json`: the tokenizer and chat template of [`CHAT_ROWS`] on
 //!   fixed texts and conversations, rendered at [`now`];
 //! - `testdata/chat_replies.json`: the greedy replies of [`SESSION_ROWS`] in
@@ -53,10 +65,24 @@
 use std::collections::BTreeMap;
 
 use bunsen::{
-    blocks::transformers::models::language_decoder::LmKvForwardHidden,
+    blocks::transformers::{
+        attention::cross_attention::CrossSides,
+        models::language_decoder::LmKvForwardHidden,
+    },
     burner::module::ModuleInit,
     data::formats::LoadPolicy,
-    kits::language::generation::llama::LlamaConstruct,
+    kits::language::generation::{
+        llama::LlamaConstruct,
+        mllama::{
+            MllamaConstruct,
+            interop::transformers::mllama_image_processor_config_from_path,
+            pretrained::PREPROCESSOR_CONFIG,
+            processor::{
+                MllamaImageInputs,
+                mllama_cross_attention_mask,
+            },
+        },
+    },
     ops::transformers::attention::{
         KVCacheModel,
         KVCacheStorage,
@@ -167,7 +193,9 @@ pub const BF16_NEAR_TIE: f64 = 0.5;
 /// One greedy decode, through `transformers`' own KV cache.
 #[derive(Debug, Deserialize)]
 pub struct GreedyRecord {
-    /// The prompt's ids, `<|begin_of_text|>` first.
+    /// The prompt's ids, `<|begin_of_text|>` first; a Vision decode's are its
+    /// [`VisionRecord`]'s.
+    #[serde(default)]
     pub prompt_ids: Vec<i64>,
     /// The generated ids.
     pub ids: Vec<i64>,
@@ -407,6 +435,196 @@ pub fn check_decode(
     ties
 }
 
+/// The rows `testdata/transformers_vision.json` holds: Llama 3.2 Vision's.
+pub const VISION_ROWS: [&str; 1] = ["llama-3.2-11b-vision-instruct"];
+
+/// Llama 3.2 Vision's image token.
+pub const IMAGE_TOKEN: i64 = 128_256;
+
+/// One Llama 3.2 Vision row's fixture: a user turn of one image and a
+/// question, rendered and processed by `transformers`, and its greedy decodes
+/// in float32 and bf16.
+#[derive(Debug, Deserialize)]
+pub struct VisionRecord {
+    /// The image's file, under `bunsen-test-images`.
+    pub image: String,
+    /// The image as `transformers`' processor resizes it, before its padding
+    /// and normalization: a PNG, under `testdata/`.
+    pub resized_image: String,
+    /// The question asked of it.
+    pub question: String,
+    /// The rendered prompt.
+    pub prompt: String,
+    /// Its ids.
+    pub prompt_ids: Vec<i64>,
+    /// `[1, 1]`: the image's tile arrangement's id.
+    pub aspect_ratio_ids: Vec<Vec<i64>>,
+    /// `[1, 1, max_tiles]`: its tiles.
+    pub aspect_ratio_mask: Vec<Vec<Vec<i64>>>,
+    /// The processor's `pixel_values`.
+    pub pixel_values: TensorRecord,
+    /// The float32 decode.
+    pub f32: GreedyRecord,
+    /// The bf16 decode, and how far its prefill logits are from float32's.
+    pub bf16: GreedyRecord,
+}
+
+/// `testdata/transformers_vision.json`.
+pub fn transformers_vision_reference() -> BTreeMap<String, VisionRecord> {
+    read("transformers_vision.json")
+}
+
+/// bunsen's processor against `transformers`': the pixels within the
+/// resampling's rounding. Each sample within 2 levels of 255, over CLIP's
+/// narrowest standard deviation (0.261): 0.031. The sums within 0.4% of the
+/// pixels' magnitude: a mean error of 0.3 levels (the processor fixtures'
+/// bound, `mllama::processor`'s tests), over a mean magnitude of 1.09 (the
+/// banana's tile). Measured: 0.13%.
+pub const PIXELS: NamedTolerance = NamedTolerance::new("pixels", 4e-3, 0.031);
+
+/// bunsen's processing of `record`'s resized image against `transformers`'
+/// of its image: the same pixels but a float32 rounding (the canvas is the
+/// image's size, so nothing is resampled).
+pub const UNRESIZED_PIXELS: NamedTolerance = NamedTolerance::new("unresized pixels", 1e-6, 1e-6);
+
+/// bunsen's processing of `record`'s image and of its resized image, each
+/// held to `transformers`' processing of the image: the arrangement and tiles
+/// exactly, the pixels within [`PIXELS`] and [`UNRESIZED_PIXELS`]. Returns
+/// the resized image's, `transformers`' pixels, for a check of the model
+/// alone.
+pub fn vision_inputs(
+    bundle: &MllamaConstruct,
+    record: &VisionRecord,
+    device: &Device,
+) -> MllamaImageInputs {
+    let path = &bundle.files[PREPROCESSOR_CONFIG];
+    let processor = mllama_image_processor_config_from_path(path)
+        .unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
+    let file = bunsen_test_images::ALL
+        .iter()
+        .find(|i| i.file == record.image)
+        .unwrap_or_else(|| panic!("no test image {}", record.image));
+    let resized = format!(
+        "{}/testdata/{}",
+        env!("CARGO_MANIFEST_DIR"),
+        record.resized_image
+    );
+    let ints = |t: Tensor<2, Int>| t.into_data().iter::<i64>().collect::<Vec<_>>();
+    let mut inputs = None;
+    for (name, path, tolerance) in [
+        (&record.image, file.path(), PIXELS),
+        (&record.resized_image, resized.into(), UNRESIZED_PIXELS),
+    ] {
+        let image = bunsen::support::images::try_open_image(&path)
+            .unwrap_or_else(|e| panic!("open {}: {e}", path.display()));
+        let processed = processor.process(&[vec![image]], device);
+        assert_eq!(
+            ints(processed.aspect_ratio_ids.clone()),
+            record.aspect_ratio_ids.concat(),
+            "{name}"
+        );
+        assert_eq!(
+            processed
+                .aspect_ratio_mask
+                .clone()
+                .into_data()
+                .iter::<i64>()
+                .collect::<Vec<_>>(),
+            record.aspect_ratio_mask.concat().concat(),
+            "{name}"
+        );
+        let error = record.pixel_values.assert_matches(
+            &format!("{name} pixels"),
+            processed.pixel_values.clone(),
+            tolerance,
+        );
+        eprintln!("{name}: pixels within {error}");
+        inputs = Some(processed);
+    }
+    inputs.expect("the resized image's")
+}
+
+/// bunsen's last-position logits of `record`'s prompt (its image's tokens
+/// projected once, at the prefill, and read from the cross-attention slots
+/// after), then of each of `fed` in turn, through the KV cache: each new
+/// token's cross-attention row the prompt's last, as `transformers`'
+/// `generate` steps it.
+pub fn vision_decode(
+    bundle: &MllamaConstruct,
+    record: &VisionRecord,
+    fed: &[i64],
+    storage: KVCacheStorage,
+    device: &Device,
+) -> Vec<Tensor<2>> {
+    let model = &bundle.model;
+    let inputs = vision_inputs(bundle, record, device);
+    let dtype = model.language_model.float_dtype();
+    let states = model.image_states(
+        inputs.pixel_values.cast(dtype),
+        inputs.aspect_ratio_ids,
+        inputs.aspect_ratio_mask,
+    );
+    let prompt = &record.prompt_ids;
+    let mask = mllama_cross_attention_mask(
+        &[prompt.as_slice()],
+        IMAGE_TOKEN,
+        &inputs.num_tiles,
+        model.vision_model.max_tiles(),
+        device,
+    );
+    let visible = model.cross_visible(mask);
+    let n = prompt.len();
+    let last_row = visible.clone().slice_dim(1, n - 1..n);
+    let total = n + fed.len();
+    let r_emb = model.language_model.rotary(total, device);
+    let mut cache = model
+        .language_model
+        .kv_cache_config()
+        .with_seq_len(CACHE_CHUNK)
+        .with_chunk_size(CACHE_CHUNK)
+        .with_storage(storage)
+        .init(device);
+    let mut last = |ids: &[i64], cross: CrossSides| {
+        let tokens =
+            Tensor::<2, Int>::from_data(TensorData::new(ids.to_vec(), [1, ids.len()]), device);
+        let hidden = model.forward_hidden(tokens, &r_emb, Some(&mut cache), cross);
+        let n = hidden.dims()[1];
+        model
+            .logits(hidden.slice_dim(1, n - 1..n))
+            .squeeze_dim::<2>(1)
+    };
+    let mut out = vec![last(
+        prompt,
+        CrossSides {
+            states: Some(states),
+            visible: Some(visible),
+        },
+    )];
+    for &id in fed {
+        out.push(last(
+            &[id],
+            CrossSides {
+                states: None,
+                visible: Some(last_row.clone()),
+            },
+        ));
+    }
+    assert_eq!(cache.pos(), total);
+    out
+}
+
+/// `name`'s Mllama construct from the weights cache, loaded under `policy`.
+pub fn load_vision_construct(
+    name: &str,
+    device: &Device,
+    policy: LoadPolicy,
+) -> std::sync::Arc<MllamaConstruct> {
+    bunsen::kits::language::generation::mllama::pretrained::default_mllama_factory()
+        .expect("the mllama factory")
+        .load_construct(name, &weights_cache(), device, policy)
+        .unwrap_or_else(|e| panic!("load {name}: {e}"))
+}
+
 /// `bunsen_tool::chat`'s tokenizer and chat template against `transformers`'.
 /// Fetches each row's tokenizer files alone.
 #[cfg(all(test, feature = "checkpoints"))]
@@ -424,6 +642,9 @@ mod large;
 /// `bunsen_tool::chat`'s sessions against `transformers`' greedy replies.
 #[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
 mod chat_session;
+
+#[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
+mod vision;
 
 #[cfg(test)]
 mod tests {
@@ -456,6 +677,33 @@ mod tests {
         }
         for (row, record) in &transformers_bf16_reference() {
             let gap = record.f32_last_logits_max_abs.expect("bf16's own error");
+            assert!(gap < BF16_NEAR_TIE * 4.0, "{row}: {gap}");
+        }
+        let vision = transformers_vision_reference();
+        assert_eq!(
+            vision.keys().map(String::as_str).collect::<Vec<_>>(),
+            VISION_ROWS
+        );
+        for (row, record) in &vision {
+            assert_eq!(record.prompt_ids[0], begin_of_text(row), "{row}");
+            assert!(record.prompt_ids.contains(&IMAGE_TOKEN), "{row}");
+            assert_eq!(
+                record.pixel_values.samples.len(),
+                record.pixel_values.expected_samples(),
+                "{row}"
+            );
+            for decode in [&record.f32, &record.bf16] {
+                assert_eq!(decode.ids.len(), decode.margins.len(), "{row}");
+                assert_eq!(
+                    decode.last_logits.samples.len(),
+                    decode.last_logits.expected_samples(),
+                    "{row}"
+                );
+            }
+            let gap = record
+                .bf16
+                .f32_last_logits_max_abs
+                .expect("bf16's own error");
             assert!(gap < BF16_NEAR_TIE * 4.0, "{row}: {gap}");
         }
         let chat = chat_reference();
