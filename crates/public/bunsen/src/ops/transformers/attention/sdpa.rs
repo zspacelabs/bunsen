@@ -1,5 +1,7 @@
 //! Scaled dot-product attention, as functions.
 
+use alloc::vec::Vec;
+
 use burn::{
     Tensor,
     config::Config,
@@ -67,7 +69,20 @@ pub struct ScaledDotProductAttentionOptions {
     /// and mask (Gemma 2's 50); `None`, none.
     #[config(default = "None")]
     pub softcap: Option<f64>,
+
+    /// The most scores (`B · H_q · rows · T_k` elements) one block of query
+    /// rows builds: past it, the queries run in blocks of rows, each its own
+    /// scores and softmax. Exact, as a query's softmax is its row's alone; it
+    /// bounds the scores' memory (and the widened softmax's) at a long
+    /// sequence's quadratic cost. `None`, one block. Defaults to
+    /// [`DEFAULT_MAX_SCORES`].
+    #[config(default = "Some(DEFAULT_MAX_SCORES)")]
+    pub max_scores: Option<usize>,
 }
+
+/// [`ScaledDotProductAttentionOptions::max_scores`]'s default: `2^27`
+/// scores, 512 MiB in float32.
+pub const DEFAULT_MAX_SCORES: usize = 1 << 27;
 
 /// Computes scaled dot product attention.
 ///
@@ -112,6 +127,13 @@ pub fn scaled_dot_product_attention(
     );
 
     let t_q = q.dims()[2];
+    let t_k = k.dims()[2];
+    if let Some(max) = config.max_scores {
+        let rows = (max / (b * h_q * t_k).max(1)).max(1);
+        if rows < t_q {
+            return sdpa_row_blocks(q, k, v, bias, mask, visible, config, rows);
+        }
+    }
     let attn_weight = sdpa_attn_weight(q, k, bias, mask, visible, config);
 
     if config.enable_gqa && h_q != h_kv {
@@ -126,6 +148,61 @@ pub fn scaled_dot_product_attention(
     }
 
     attn_weight.matmul(v)
+}
+
+/// [`scaled_dot_product_attention`] in blocks of `rows` query rows: each
+/// block's queries against every key, its slice of the bias and masks, and the
+/// causal mask as the block's rows of it.
+#[allow(clippy::too_many_arguments)]
+fn sdpa_row_blocks(
+    q: Tensor<4>,
+    k: Tensor<4>,
+    v: Tensor<4>,
+    bias: Option<Tensor<3>>,
+    mask: Option<Tensor<2, Bool>>,
+    visible: Option<Tensor<3, Bool>>,
+    config: ScaledDotProductAttentionOptions,
+    rows: usize,
+) -> Tensor<4> {
+    let t_q = q.dims()[2];
+    let t_k = k.dims()[2];
+    let device = q.device();
+    let block_config = config.with_is_causal(false).with_max_scores(None);
+    let blocks = (0..t_q)
+        .step_by(rows)
+        .map(|start| {
+            let end = (start + rows).min(t_q);
+            let mut block_mask = mask.as_ref().map(|m| m.clone().slice_dim(0, start..end));
+            if config.is_causal {
+                // `sdpa_bias`'s causal mask, rows `start..end`: query
+                // `start + i` sees keys `0..=start + i`.
+                let causal = Tensor::<2, Int>::ones([end - start, t_k], &device)
+                    .tril(start as i64)
+                    .bool();
+                block_mask = Some(match block_mask {
+                    Some(m) => m.bool_and(causal),
+                    None => causal,
+                });
+            }
+            let block_visible = visible.as_ref().map(|vis| {
+                if vis.dims()[1] == 1 {
+                    vis.clone()
+                } else {
+                    vis.clone().slice_dim(1, start..end)
+                }
+            });
+            scaled_dot_product_attention(
+                q.clone().slice_dim(2, start..end),
+                k.clone(),
+                v.clone(),
+                bias.as_ref().map(|b| b.clone().slice_dim(1, start..end)),
+                block_mask,
+                block_visible,
+                block_config,
+            )
+        })
+        .collect::<Vec<_>>();
+    Tensor::cat(blocks, 2)
 }
 
 /// Builds the Attention Weight for [`scaled_dot_product_attention`].
@@ -504,6 +581,53 @@ mod tests {
         let item1: Vec<f32> = w.slice([1..2]).into_data().iter::<f32>().collect();
         for row in item1.chunks(3) {
             assert_eq!(row, [0.0, 0.0, 1.0]);
+        }
+    }
+
+    /// Row blocks are the whole: under a score budget of a few rows, the
+    /// result is the one-block result, causal, with a per-head bias, a mask,
+    /// per-query and shared per-item masks, and grouped query heads; a
+    /// budget past the scores (or `None`) runs one block.
+    #[test]
+    fn test_sdpa_row_blocks() {
+        let device = cpu_device();
+        let [b, h_q, h_kv, t_q, t_k, d] = [2, 4, 2, 7, 9, 8];
+        let q = seeded_tensor::<4>(1, [b, h_q, t_q, d], Distribution::Default, &device);
+        let k = seeded_tensor::<4>(2, [b, h_kv, t_k, d], Distribution::Default, &device);
+        let v = seeded_tensor::<4>(3, [b, h_kv, t_k, d], Distribution::Default, &device);
+        let bias = seeded_tensor::<3>(4, [h_q, t_q, t_k], Distribution::Default, &device);
+        // Every query sees key 0, so no row is blind.
+        let key_0 = Tensor::<1, Int>::arange(0..t_k as i64, &device).equal_elem(0);
+        let mask = seeded_tensor::<2>(5, [t_q, t_k], Distribution::Default, &device)
+            .greater_elem(-0.5)
+            .bool_or(key_0.clone().unsqueeze::<2>().expand([t_q, t_k]));
+        let per_query = seeded_tensor::<3>(6, [b, t_q, t_k], Distribution::Default, &device)
+            .greater_elem(-0.5)
+            .bool_or(key_0.clone().unsqueeze::<3>().expand([b, t_q, t_k]));
+        let shared = seeded_tensor::<3>(7, [b, 1, t_k], Distribution::Default, &device)
+            .greater_elem(-0.5)
+            .bool_or(key_0.unsqueeze::<3>().expand([b, 1, t_k]));
+        for (causal, visible) in [(true, None), (false, Some(per_query)), (true, Some(shared))] {
+            let attend = |max_scores: Option<usize>| {
+                scaled_dot_product_attention(
+                    q.clone(),
+                    k.clone(),
+                    v.clone(),
+                    Some(bias.clone()),
+                    Some(mask.clone()),
+                    visible.clone(),
+                    ScaledDotProductAttentionOptions::new()
+                        .with_is_causal(causal)
+                        .with_enable_gqa(true)
+                        .with_max_scores(max_scores),
+                )
+            };
+            let whole = attend(None);
+            // 2 rows a block: 4 blocks, the last of 1 row.
+            let blocks = attend(Some(b * h_q * t_k * 2));
+            assert_tensors_close(&blocks, &whole, Tolerance::default());
+            let one = attend(Some(b * h_q * t_k * t_q));
+            assert_tensors_close(&one, &whole, Tolerance::default());
         }
     }
 
