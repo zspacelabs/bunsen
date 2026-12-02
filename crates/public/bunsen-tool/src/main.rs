@@ -84,8 +84,7 @@ enum Command {
     /// checkpoints (`chat list`, `chat fetch`); `chat family` for one family's.
     Chat(Box<ChatCommandGroup>),
 
-    /// A text continued by a language model: a base model's prompt in, its
-    /// continuation out.
+    /// A text continued by a base model: a prompt in, its continuation out.
     ///
     /// Any text family's checkpoint (Olmicro, and its training checkpoints as
     /// `row@revision`; a Llama, Qwen or Gemma), no chat template.
