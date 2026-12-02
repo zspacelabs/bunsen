@@ -6241,6 +6241,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "olmicro-model-validation"
+version = "0.41.0"
+dependencies = [
+ "bunsen",
+ "burn",
+ "serde",
+ "serde_json",
+ "serial_test",
+ "validation-support",
+]
+
+[[package]]
 name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
