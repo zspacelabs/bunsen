@@ -1,0 +1,72 @@
+{
+  "_name_or_path": "",
+  "architectures": [
+    "OlmicroForCausalLM"
+  ],
+  "attention_bias": false,
+  "attention_dropout": 0.0,
+  "auto_map": {
+    "AutoConfig": "configuration_olmicro.OlmicroConfig",
+    "AutoModel": "modeling_olmicro.OlmicroModel",
+    "AutoModelForCausalLM": "modeling_olmicro.OlmicroForCausalLM"
+  },
+  "bos_token_id": null,
+  "chunk_size_feed_forward": 0,
+  "embed_scale": 5.656854249492381,
+  "embedding_norm_eps": 1e-06,
+  "eos_token_id": 1,
+  "head_dim": 8,
+  "hidden_act": "silu",
+  "hidden_size": 32,
+  "id2label": {
+    "0": "LABEL_0",
+    "1": "LABEL_1"
+  },
+  "initializer_range": 0.02,
+  "intermediate_size": 48,
+  "is_encoder_decoder": false,
+  "label2id": {
+    "LABEL_0": 0,
+    "LABEL_1": 1
+  },
+  "layer_types": [
+    "linear_attention",
+    "linear_attention",
+    "linear_attention",
+    "linear_attention",
+    "full_attention",
+    "linear_attention",
+    "linear_attention",
+    "linear_attention",
+    "linear_attention",
+    "full_attention"
+  ],
+  "linear_a_log_max": 16.0,
+  "linear_a_log_min": 0.0,
+  "linear_allow_neg_eigval": true,
+  "linear_conv_kernel_dim": 4,
+  "linear_dt_init_floor": 0.0001,
+  "linear_dt_max": 0.1,
+  "linear_dt_min": 0.001,
+  "linear_key_head_dim": 8,
+  "linear_num_key_heads": 4,
+  "linear_num_value_heads": 4,
+  "linear_value_head_dim": 16,
+  "max_position_embeddings": 512,
+  "model_type": "olmicro",
+  "num_attention_heads": 4,
+  "num_hidden_layers": 10,
+  "num_key_value_heads": 4,
+  "output_attentions": false,
+  "output_hidden_states": false,
+  "pad_token_id": null,
+  "problem_type": null,
+  "return_dict": true,
+  "rms_norm_eps": 1e-06,
+  "rope_parameters": null,
+  "tie_word_embeddings": false,
+  "use_attention_gate": true,
+  "use_cache": true,
+  "use_head_qk_norm": true,
+  "vocab_size": 64
+}

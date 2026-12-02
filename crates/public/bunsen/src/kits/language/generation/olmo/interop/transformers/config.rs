@@ -1,0 +1,147 @@
+//! The config conversion.
+
+use std::path::Path;
+
+use crate::{
+    errors::{
+        BunsenError,
+        BunsenResult,
+    },
+    kits::{
+        language::generation::olmo::{
+            OlmoContractConfig,
+            OlmoLayerKind,
+        },
+        support::transformers::interop::{
+            TransformersConfigJson,
+            config_from_path,
+            config_from_str,
+        },
+    },
+};
+
+/// The [`OlmoContractConfig`] of a `transformers` Olmicro `config.json`
+/// (`model_type` `olmicro`, `OlmicroForCausalLM`; the remote code the
+/// checkpoints carry), with `OlmicroConfig`'s defaults for what it leaves
+/// out: the linear key and value heads the attention's query heads, the
+/// linear key head width the attention's, the value head width twice the
+/// key's, the embedding's scale `√hidden_size`, and the layer kinds
+/// [`OlmoContractConfig::default_layer_kinds`].
+///
+/// The β scale is 2 with `linear_allow_neg_eigval` (its default), else 1.
+///
+/// What bunsen's model fixes is checked: `SiLU`, no attention bias, no
+/// positional encoding (`rope_parameters.rope_theta` and `rope_theta` null
+/// or absent), the per-head QK-norm (`use_head_qk_norm`), the attention's
+/// output gate (`use_attention_gate`), linear value heads a multiple of the
+/// key heads, and `architectures`, when stated, `OlmicroForCausalLM`.
+///
+/// # Errors
+/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// naming the field, when the file lacks one or does not parse;
+/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
+/// field and its value, for a model bunsen's Olmicro is not.
+pub fn olmicro_config(c: &TransformersConfigJson) -> BunsenResult<OlmoContractConfig> {
+    c.expect_str("model_type", "olmicro")?;
+    if let Some(architectures) = c.strs_opt("architectures")? {
+        c.expect_eq(
+            "architectures",
+            architectures,
+            vec!["OlmicroForCausalLM".to_string()],
+        )?;
+    }
+    c.expect_eq("hidden_act", c.str("hidden_act")?, "silu")?;
+    c.expect_eq("attention_bias", c.bool_or("attention_bias", false)?, false)?;
+    let rope_theta = match c.section_opt("rope_parameters")? {
+        Some(rope) => rope.f64_opt("rope_theta")?,
+        None => None,
+    };
+    c.expect_eq(
+        "rope_parameters.rope_theta",
+        rope_theta.or(c.f64_opt("rope_theta")?),
+        None,
+    )?;
+    c.expect_eq(
+        "use_head_qk_norm",
+        c.bool_or("use_head_qk_norm", true)?,
+        true,
+    )?;
+    c.expect_eq(
+        "use_attention_gate",
+        c.bool_or("use_attention_gate", true)?,
+        true,
+    )?;
+
+    let d_model = c.usize("hidden_size")?;
+    let n_layers = c.usize("num_hidden_layers")?;
+    let n_heads = c.usize("num_attention_heads")?;
+    let head_dim = c.usize_opt("head_dim")?.unwrap_or(128);
+    let linear_key_heads = c.usize_opt("linear_num_key_heads")?.unwrap_or(n_heads);
+    let linear_value_heads = c.usize_opt("linear_num_value_heads")?.unwrap_or(n_heads);
+    let linear_key_dim = c.usize_opt("linear_key_head_dim")?.unwrap_or(head_dim);
+    let linear_value_dim = c
+        .usize_opt("linear_value_head_dim")?
+        .unwrap_or(2 * linear_key_dim);
+    c.expect_eq(
+        "linear_num_value_heads % linear_num_key_heads",
+        linear_value_heads % linear_key_heads.max(1),
+        0,
+    )?;
+    let config = OlmoContractConfig::new(
+        c.usize("vocab_size")?,
+        d_model,
+        n_layers,
+        n_heads,
+        c.usize_opt("num_key_value_heads")?.unwrap_or(n_heads),
+        head_dim,
+        c.usize("intermediate_size")?,
+        linear_key_heads,
+        linear_value_heads,
+        linear_key_dim,
+        linear_value_dim,
+    )
+    .with_linear_conv_kernel(c.usize_opt("linear_conv_kernel_dim")?.unwrap_or(4))
+    .with_beta_scale(if c.bool_or("linear_allow_neg_eigval", true)? {
+        2.0
+    } else {
+        1.0
+    })
+    .with_rms_eps(c.f64_opt("rms_norm_eps")?.unwrap_or(1e-6))
+    .with_embed_scale(c.f64_opt("embed_scale")?)
+    .with_embed_norm_eps(c.f64_opt("embedding_norm_eps")?.unwrap_or(1e-6))
+    .with_tied_head(c.bool_or("tie_word_embeddings", false)?);
+    let kinds = match c.strs_opt("layer_types")? {
+        Some(types) => {
+            c.expect_eq("layer_types.len", types.len(), n_layers)?;
+            types
+                .iter()
+                .map(|kind| match kind.as_str() {
+                    "linear_attention" => Ok(OlmoLayerKind::Linear),
+                    "full_attention" => Ok(OlmoLayerKind::Full),
+                    other => Err(BunsenError::unsupported(format!(
+                        "config.json: a layer type of {other:?}"
+                    ))),
+                })
+                .collect::<BunsenResult<_>>()?
+        }
+        None => OlmoContractConfig::default_layer_kinds(n_layers),
+    };
+    Ok(config.with_layer_kinds(kinds))
+}
+
+/// [`olmicro_config`] of a `config.json`'s text.
+///
+/// # Errors
+/// As [`config_from_str`] and [`olmicro_config`].
+pub fn olmicro_config_from_str(json: &str) -> BunsenResult<OlmoContractConfig> {
+    config_from_str(json, olmicro_config)
+}
+
+/// [`olmicro_config`] of the `config.json` at `path`; every error names the
+/// file.
+///
+/// # Errors
+/// As [`config_from_path`] and [`olmicro_config`].
+pub fn olmicro_config_from_path(path: &Path) -> BunsenResult<OlmoContractConfig> {
+    config_from_path(path, olmicro_config)
+}
