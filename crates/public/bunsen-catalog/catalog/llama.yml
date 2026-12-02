@@ -5,8 +5,8 @@ meta:
   $merge: update
   llama:
     $kind: namespace
-    $description: "Meta's Llama 2, 3, 3.1 and 3.2 language models and Llama Guard 3, as transformers
-      ships them. Each repo is gated: accept its license on the Hub."
+    $description: "Meta's Llama 2, 3, 3.1 and 3.2 language models, Llama 3.2 Vision, and Llama Guard
+      3, as transformers ships them. Each repo is gated: accept its license on the Hub."
     $facet: family
     $requires:
       - instruct
@@ -1320,3 +1320,231 @@ meta:
           - $hub:
               $repo: meta-llama/Llama-Guard-3-8B
               $revision: 7327bd9f6efbbe6101dc6cc4736302b3cbb6e425
+    llama-3.2-11b-vision:
+      $kind: build
+      $description: "Llama 3.2 11B Vision: the pretrained model, images (448-pixel tiles) and text
+        in, text out."
+      $template_class: llama
+      $license: Llama 3.2 Community License
+      $origin: https://huggingface.co/meta-llama/Llama-3.2-11B-Vision
+      $contract: mllama-lm
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        generation_config: generation_config
+        preprocessor_config: preprocessor_config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+      instruct: false
+      language:
+        - en
+        - de
+        - fr
+        - it
+        - pt
+        - hi
+        - es
+        - th
+      parameters: 10670220835
+      $presets:
+        $common:
+          generation:
+            message_content: parts
+            sampling: null
+            stop_ids:
+              - 128001
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $sha256: 951fcedc467dc9c55d7a9902b3fd80f9280b65f9cd00ed7ea9822512ebe508c3
+        $size: 89446
+        $dtype: bfloat16
+        $sources:
+          - $hub:
+              $repo: meta-llama/Llama-3.2-11B-Vision
+              $revision: 3f2e93603aaa5dd142f27d34b06dfa2b6e97b8be
+        $shards:
+          - $file: model-00001-of-00005.safetensors
+            $sha256: 20f9ea8006cc17642463a94a916c5b9ad7907aa02ce4891d42d2095c146de2fa
+            $size: 4988395666
+          - $file: model-00002-of-00005.safetensors
+            $sha256: 700ba215225f5e2b16e9d451f2cc9703cfc124ea2a9de8fa8886f7a8911413da
+            $size: 4915919664
+          - $file: model-00003-of-00005.safetensors
+            $sha256: b06cdc33032dfe5f7a9cf61d9dbe388e2af72e952bda75bf2aedac0bbaadb142
+            $size: 4915919704
+          - $file: model-00004-of-00005.safetensors
+            $sha256: 806d7a1d87d0a2d45b2f6c42dddc8b8f2b77bcaf45ac085181d0af74f7492909
+            $size: 4999823980
+          - $file: model-00005-of-00005.safetensors
+            $sha256: c5fefff872f2d7f82ed0498e0b5e7dc10fdd01b051e8be6e41ee3ae4f4fa192d
+            $size: 1465943128
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+        $sha256: a66aeb380bc2cd5424e7f2ad567940e51e725bd2c8ae1707228e75017e6f11a5
+        $size: 5026
+        $sources:
+          - $hub:
+              $repo: meta-llama/Llama-3.2-11B-Vision
+              $revision: 3f2e93603aaa5dd142f27d34b06dfa2b6e97b8be
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+        $sha256: bbeb3ac656ce31599b5192b8442ab7f13a25cf0d72fde82cd01f17895b50ca37
+        $size: 9085825
+        $sources:
+          - $hub:
+              $repo: meta-llama/Llama-3.2-11B-Vision
+              $revision: 3f2e93603aaa5dd142f27d34b06dfa2b6e97b8be
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+        $sha256: dacf545cf678c5c29b652160b59f1df968efc8520175d4cde0ec792a439ae78a
+        $size: 50701
+        $sources:
+          - $hub:
+              $repo: meta-llama/Llama-3.2-11B-Vision
+              $revision: 3f2e93603aaa5dd142f27d34b06dfa2b6e97b8be
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+        $sha256: 82ad4b053a06c475680991951ea256fd36a0d7b2a59cab5d62888980ee4390f0
+        $size: 152
+        $sources:
+          - $hub:
+              $repo: meta-llama/Llama-3.2-11B-Vision
+              $revision: 3f2e93603aaa5dd142f27d34b06dfa2b6e97b8be
+      preprocessor_config:
+        $kind: resource
+        $file: preprocessor_config.json
+        $format: json
+        $sha256: fc144991774264bbf76495005a1485f567aecb0fa9b325ffc9807a83857ed07a
+        $size: 437
+        $sources:
+          - $hub:
+              $repo: meta-llama/Llama-3.2-11B-Vision
+              $revision: 3f2e93603aaa5dd142f27d34b06dfa2b6e97b8be
+    llama-3.2-11b-vision-instruct:
+      $kind: build
+      $description: "Llama 3.2 11B Vision Instruct: dialogue about images (560-pixel tiles) and
+        text."
+      $template_class: llama
+      $license: Llama 3.2 Community License
+      $origin: https://huggingface.co/meta-llama/Llama-3.2-11B-Vision-Instruct
+      $contract: mllama-lm
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        generation_config: generation_config
+        preprocessor_config: preprocessor_config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+      instruct: true
+      language:
+        - en
+        - de
+        - fr
+        - it
+        - pt
+        - hi
+        - es
+        - th
+      parameters: 10670220835
+      $presets:
+        $common:
+          generation:
+            chat_template:
+              file: tokenizer_config
+            message_content: parts
+            sampling:
+              min_p: null
+              temperature: 0.6
+              top_k: null
+              top_p: 0.9
+            stop_ids:
+              - 128001
+              - 128008
+              - 128009
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $sha256: c81a7fb0d03b4516763e5c173a76880eff9e4ad5c5ff5b5240a1563e357bccd5
+        $size: 89446
+        $dtype: bfloat16
+        $sources:
+          - $hub:
+              $repo: meta-llama/Llama-3.2-11B-Vision-Instruct
+              $revision: 9eb2daaa8597bf192a8b0e73f848f3a102794df5
+        $shards:
+          - $file: model-00001-of-00005.safetensors
+            $sha256: d183d799f0476061adc580ccc0a24abba5ab274d610f02e73aff7576e581118c
+            $size: 4992622346
+          - $file: model-00002-of-00005.safetensors
+            $sha256: 51a7afac7fbc248a8b038709ec3fb5bae4e5588ea84130056c8ed4e5a5144b40
+            $size: 4966251712
+          - $file: model-00003-of-00005.safetensors
+            $sha256: 24149e6a1922551067d64d78d8a41ac8393e502d6b64f551a4f73bbacbb5bf90
+            $size: 4915919704
+          - $file: model-00004-of-00005.safetensors
+            $sha256: caf17798db8a5de475bc7580706956032533cd7a9dfb588ad8488229c745bbad
+            $size: 4999823980
+          - $file: model-00005-of-00005.safetensors
+            $sha256: 656566a9aeee1115ca174c16ea3c51a2839b3a7f14cc349805aa0ef5c7433e7b
+            $size: 1465943128
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+        $sha256: db708a72a246253fdf8aa3837a5f0b80ac1960692495ce05cb3101833128e845
+        $size: 5068
+        $sources:
+          - $hub:
+              $repo: meta-llama/Llama-3.2-11B-Vision-Instruct
+              $revision: 9eb2daaa8597bf192a8b0e73f848f3a102794df5
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+        $sha256: bbeb3ac656ce31599b5192b8442ab7f13a25cf0d72fde82cd01f17895b50ca37
+        $size: 9085825
+        $sources:
+          - $hub:
+              $repo: meta-llama/Llama-3.2-11B-Vision-Instruct
+              $revision: 9eb2daaa8597bf192a8b0e73f848f3a102794df5
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+        $sha256: c1bc3f9322fdbcd0a07f7522c3378f0ffd86a8cc5cf8b4e11ee0be110b20a14a
+        $size: 55782
+        $sources:
+          - $hub:
+              $repo: meta-llama/Llama-3.2-11B-Vision-Instruct
+              $revision: 9eb2daaa8597bf192a8b0e73f848f3a102794df5
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+        $sha256: 5488638fbe27ea01a7a013f7f320ae83c364e6bcb839df065155e82325f19a88
+        $size: 215
+        $sources:
+          - $hub:
+              $repo: meta-llama/Llama-3.2-11B-Vision-Instruct
+              $revision: 9eb2daaa8597bf192a8b0e73f848f3a102794df5
+      preprocessor_config:
+        $kind: resource
+        $file: preprocessor_config.json
+        $format: json
+        $sha256: acfe80ff8a9190c2f02424cb4879ed6eeca08704f5233b7f9e73e38c54f7f958
+        $size: 437
+        $sources:
+          - $hub:
+              $repo: meta-llama/Llama-3.2-11B-Vision-Instruct
+              $revision: 9eb2daaa8597bf192a8b0e73f848f3a102794df5
