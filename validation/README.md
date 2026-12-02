@@ -227,6 +227,23 @@ row, since that row holds the same weights, and prints each repo it leaves
 out, with the reason. A row keeps its revision and license pins; `--refresh`
 pins every row again from the Hub.
 
+A build with other revisions (a checkpoint suite's training checkpoints, each a
+branch of its repo) names them with a glob, and has its table written:
+
+```yaml
+    $revisions: { $repo: allenai/olmicro-275m-base, $branches: "stage*" }
+```
+
+```sh
+cargo catalog revisions --kit olmo      # each table's matching branches, pinned to their commits
+cargo catalog update --kit olmo         # then build them
+```
+
+`revisions` writes each table's `$at` (branch name to commit, `main` left out)
+into the source. A revision the table has keeps its commit; `--refresh` pins
+every one again; a branch the Hub no longer lists is an error. A build without
+`$revisions` has no other revisions, and needs none.
+
 ## Timing the decodes: `cargo timing`
 
 Throughput, on demand: never a check, it reports. `cargo timing run` chooses
