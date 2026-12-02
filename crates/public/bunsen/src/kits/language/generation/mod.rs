@@ -14,6 +14,9 @@
 //! - [`nanochat`]: the GPT in karpathy's nanochat, upstream's 2025 and 2026
 //!   models: the community checkpoints of both, loaded from upstream's own
 //!   files, and the corpus it trains on.
+//! - [`olmo`]: Ai2's `OLMo` family: the Olmicro base models, a hybrid of gated
+//!   `DeltaNet` (linear-attention) and gated full-attention layers without
+//!   positions.
 //! - [`qwen3`]: the Qwen3 decoder: the dense Qwen3 checkpoints, and the text
 //!   model of [`speech::asr::qwen3_asr`](crate::kits::speech::asr::qwen3_asr).
 //! - [`qwen3_5`]: the dense Qwen3.5 decoder, a hybrid of gated `DeltaNet`
@@ -32,5 +35,6 @@ pub mod gemma;
 pub mod llama;
 pub mod mllama;
 pub mod nanochat;
+pub mod olmo;
 pub mod qwen3;
 pub mod qwen3_5;

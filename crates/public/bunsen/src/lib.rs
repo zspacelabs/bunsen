@@ -202,7 +202,7 @@
 //!
 //! | Ecosystem | Container | Shared schema and names | Kits |
 //! |---|---|---|---|
-//! | `transformers` | `data::formats::SafetensorsCheckpoint` | `kits::support::transformers::interop`: a `config.json` by field, the `generation_config.json` and `tokenizer_config.json` the catalog's probes read, the Llama and Whisper layer keys | `qwen3`, `qwen3_5`, `gemma`, `modernbert`, `voxtral`, `qwen3_asr`, `parakeet`, `whisper`, `sortformer` (Nemotron) |
+//! | `transformers` | `data::formats::SafetensorsCheckpoint` | `kits::support::transformers::interop`: a `config.json` by field, the `generation_config.json` and `tokenizer_config.json` the catalog's probes read, the Llama and Whisper layer keys | `qwen3`, `qwen3_5`, `olmo`, `gemma`, `modernbert`, `voxtral`, `qwen3_asr`, `parakeet`, `whisper`, `sortformer` (Nemotron) |
 //! | `nemo` | `data::formats::nemo` (the `.nemo` tar) | `kits::speech::support::nemo::interop`: the YAML config sections, the `FastConformer` and encoder keys | `sortformer` (v2) |
 //! | `torch` | `data::formats::read_pytorch_tensors` (`.pt`) | `kits::support::torch::interop`: `nn.TransformerEncoderLayer`'s and `nn.LSTM`'s keys | |
 //! | `openai_whisper` | burn's `PytorchStore` (`.pt`) | | `whisper` |
