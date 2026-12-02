@@ -569,6 +569,7 @@ fn join_stacked(
     let first = &parts[0].tensor;
     let dtype = first.dtype;
     let slots = parts[0].part.slots;
+    let stacked = parts[0].part.stacked;
     let entries = parts.len() / slots;
     // The first entry's shape, `[rows, ..rest]`, every entry's.
     let entry: Vec<&PackTensor> = parts[..slots].iter().map(|p| &p.tensor).collect();
@@ -596,7 +597,11 @@ fn join_stacked(
             ));
         }
     }
-    let mut shape = vec![entries, rows];
+    let mut shape = if stacked {
+        vec![entries, rows]
+    } else {
+        vec![rows]
+    };
     shape.extend_from_slice(rest);
     let declared = shape.clone();
     let parts: Vec<(PackTensor, Option<TensorTransform>)> =
@@ -738,6 +743,87 @@ mod tests {
         ErrorMatcher::invalid_resource()
             .message_contains("missing an entry or a part")
             .assert_err(&rekey.load(&mut packed(), missing, None));
+    }
+
+    /// A linear and a depthwise conv whose parts a checkpoint stores apart
+    /// ([`Rekey::join`]): the parts join along their first axis in the
+    /// checkpoint's layout, then the linear's weight is transposed as any
+    /// `PyTorch` linear's is.
+    #[derive(Module, Debug)]
+    struct Fused {
+        in_proj: Linear,
+        conv: burn::module::Param<Tensor<3>>,
+    }
+
+    #[test]
+    #[serial]
+    fn test_joined_load() {
+        let device = cpu_device();
+        let rekey = Rekey::drop_rest()
+            .join(
+                "in_proj.weight",
+                &["q_proj.weight", "k_proj.weight", "v_proj.weight"],
+            )
+            .join("conv", &["q_conv.weight", "k_conv.weight", "v_conv.weight"]);
+        let ramp = |name: &str, shape: &[usize], base: f32| {
+            let n: usize = shape.iter().product();
+            let data: Vec<f32> = (0..n).map(|i| base + i as f32).collect();
+            bridge::from_data(TensorData::new(data, shape.to_vec()), name.into(), None)
+        };
+        // q and k have 2 rows each, v 4: parts of unequal length.
+        let tensors = vec![
+            ramp("v_proj.weight", &[4, 3], 200.0),
+            ramp("q_proj.weight", &[2, 3], 0.0),
+            ramp("k_proj.weight", &[2, 3], 100.0),
+            ramp("q_conv.weight", &[2, 1, 4], 0.0),
+            ramp("k_conv.weight", &[2, 1, 4], 100.0),
+            ramp("v_conv.weight", &[4, 1, 4], 200.0),
+        ];
+        let mut module = Fused {
+            in_proj: LinearConfig::new(3, 8).with_bias(false).init(&device),
+            conv: burn::module::Param::from_tensor(Tensor::zeros([8, 1, 4], &device)),
+        };
+        let applied = rekey.load(&mut module, tensors, None).unwrap();
+        assert_eq!(applied.applied.len(), 2, "{applied:?}");
+
+        let rows = |shape: [usize; 2], base: f32| {
+            Tensor::<2>::from_floats(
+                TensorData::new(
+                    (0..shape[0] * shape[1])
+                        .map(|i| base + i as f32)
+                        .collect::<Vec<_>>(),
+                    shape,
+                ),
+                &device,
+            )
+        };
+        let fused = Tensor::cat(
+            vec![rows([2, 3], 0.0), rows([2, 3], 100.0), rows([4, 3], 200.0)],
+            0,
+        );
+        module
+            .in_proj
+            .weight
+            .val()
+            .into_data()
+            .assert_eq(&fused.transpose().into_data(), true);
+        let conv: Vec<f32> = tensor_to_vec_as(&module.conv.val().slice(burn::tensor::s![.., 0, 0]));
+        assert_eq!(conv, [0.0, 4.0, 100.0, 104.0, 200.0, 204.0, 208.0, 212.0]);
+
+        let missing = vec![
+            ramp("q_proj.weight", &[2, 3], 0.0),
+            ramp("v_proj.weight", &[4, 3], 200.0),
+        ];
+        ErrorMatcher::invalid_resource()
+            .message_contains("missing an entry or a part")
+            .assert_err(
+                &Rekey::drop_rest()
+                    .join(
+                        "in_proj.weight",
+                        &["q_proj.weight", "k_proj.weight", "v_proj.weight"],
+                    )
+                    .load(&mut module, missing, None),
+            );
     }
 
     /// Tensors are batched in order up to the byte budget; a tensor over the

@@ -149,10 +149,11 @@ pub struct Target {
     pub part: Option<StackPart>,
 }
 
-/// Where one of the tensors a [`Rekey::stack`] joins sits in the parameter
-/// they load: entry `index` along its new first axis, and within that
-/// entry, part `slot` of `slots`, the parts joined along their own first
-/// axis in slot order.
+/// Where one of the tensors a [`Rekey::stack`] or [`Rekey::join`] joins sits
+/// in the parameter they load: entry `index` along its new first axis (a
+/// stack's; a join has one entry, and no new axis), and within that entry,
+/// part `slot` of `slots`, the parts joined along their own first axis in
+/// slot order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct StackPart {
     /// The entry, along the parameter's first axis.
@@ -163,6 +164,11 @@ pub struct StackPart {
 
     /// The parts each entry joins.
     pub slots: usize,
+
+    /// Whether the entries stack along a new first axis ([`Rekey::stack`]);
+    /// `false` for one entry whose parts join along their own first axis
+    /// alone ([`Rekey::join`]).
+    pub stacked: bool,
 }
 
 impl fmt::Debug for Target {
@@ -365,6 +371,7 @@ enum Rule {
     Mount(String, String, Rekey),
     MountIndexed(String, String, Indices, Rekey),
     Stack(String, String, Vec<String>),
+    Join(String, Vec<String>),
     Custom(Arc<dyn Fn(&str) -> Claim + Send + Sync>),
 }
 
@@ -454,6 +461,7 @@ impl Rule {
                 format!("mount_indexed({from:?} -> {to:?}, {indices:?})")
             }
             Rule::Stack(from, to, parts) => format!("stack({from:?}N.{parts:?} -> {to:?})"),
+            Rule::Join(to, parts) => format!("join({parts:?} -> {to:?})"),
             Rule::Custom(_) => "custom".to_string(),
         }
     }
@@ -521,6 +529,19 @@ impl Rule {
                         index: digits.parse().ok()?,
                         slot,
                         slots: parts.len(),
+                        stacked: true,
+                    }),
+                    ..plain(to.clone())
+                }))
+            }
+            Rule::Join(to, parts) => {
+                let slot = parts.iter().position(|part| part == name)?;
+                Some(Some(Target {
+                    part: Some(StackPart {
+                        index: 0,
+                        slot,
+                        slots: parts.len(),
+                        stacked: false,
                     }),
                     ..plain(to.clone())
                 }))
@@ -693,7 +714,8 @@ impl Rekey {
     ///     Some(StackPart {
     ///         index: 3,
     ///         slot: 1,
-    ///         slots: 2
+    ///         slots: 2,
+    ///         stacked: true,
     ///     })
     /// );
     ///
@@ -722,6 +744,57 @@ impl Rekey {
     ) -> Self {
         self.with(Rule::Stack(
             from.into(),
+            to.into(),
+            parts.iter().map(|part| (*part).to_string()).collect(),
+        ))
+    }
+
+    /// Several tensors into one parameter, along their own first axis: each
+    /// of `parts` (a name, relative to this map) is a run of `to`'s rows, in
+    /// the order `parts` lists them. A checkpoint that stores a fused
+    /// projection's parts apart (a gated delta net's `q_proj`, `k_proj`
+    /// and `v_proj`, loading its fused `in_proj_qkv`) loads this way. The parts
+    /// join in the checkpoint's layout, before any adapter (a linear's
+    /// transpose) sees the joined tensor; they may differ in their first axis,
+    /// and must share the rest and their dtype. Every part must be there
+    /// ([`RekeyPlan::check`]).
+    ///
+    /// ```rust
+    /// use bunsen::burner::module::{
+    ///     Rekey,
+    ///     StackPart,
+    /// };
+    ///
+    /// let mixer = Rekey::pass_rest().join(
+    ///     "in_proj_qkv.weight",
+    ///     &["q_proj.weight", "k_proj.weight", "v_proj.weight"],
+    /// );
+    /// let model = Rekey::keep_rest().mount("linear_attn.", "attn.", mixer);
+    ///
+    /// let target = model.target("linear_attn.k_proj.weight").unwrap();
+    /// assert_eq!(target.path, "attn.in_proj_qkv.weight");
+    /// assert_eq!(
+    ///     target.part,
+    ///     Some(StackPart {
+    ///         index: 0,
+    ///         slot: 1,
+    ///         slots: 3,
+    ///         stacked: false,
+    ///     })
+    /// );
+    ///
+    /// // `k_proj` missing: an incomplete join.
+    /// let plan =
+    ///     model.plan(["linear_attn.q_proj.weight", "linear_attn.v_proj.weight"]);
+    /// assert_eq!(plan.incomplete_stacks.len(), 1);
+    /// assert!(plan.check().is_err());
+    /// ```
+    pub fn join(
+        self,
+        to: impl Into<String>,
+        parts: &[&str],
+    ) -> Self {
+        self.with(Rule::Join(
             to.into(),
             parts.iter().map(|part| (*part).to_string()).collect(),
         ))
