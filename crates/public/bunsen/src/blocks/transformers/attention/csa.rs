@@ -32,7 +32,8 @@
 //!   [`position_bias`](CausalSelfAttentionConfig::position_bias)).
 //! - Qwen3.5's `attn_output_gate` is [`AttentionOutputGate::Elementwise`];
 //!   ZONOS3's `gater` (`qwen_gating_style: headwise`) is
-//!   [`AttentionOutputGate::Headwise`].
+//!   [`AttentionOutputGate::Headwise`]; Olmicro's `attn_gate` is
+//!   [`AttentionOutputGate::ElementwiseProjected`].
 
 use alloc::format;
 
@@ -328,6 +329,11 @@ pub enum AttentionOutputGate {
     /// One gate per head, `[B, T, H]`, from a projection of its own, `c_gate`
     /// `[D, H]` without a bias, scaling each head's whole output.
     Headwise,
+
+    /// One gate per output channel, `[B, T, H d]`, from a projection of its
+    /// own, `c_gate` `[D, H d]` without a bias: an
+    /// [`Elementwise`](Self::Elementwise) gate stored apart from the queries.
+    ElementwiseProjected,
 }
 
 /// Where [`CausalSelfAttention`] normalizes its queries and keys, relative to
@@ -540,8 +546,15 @@ impl CausalSelfAttentionConfig {
                     },
                 self.qkv_bias,
             ),
-            c_gate: (self.output_gate == Some(AttentionOutputGate::Headwise))
-                .then(|| linear(self.d_model, self.n_heads, false)),
+            c_gate: match self.output_gate {
+                Some(AttentionOutputGate::Headwise) => {
+                    Some(linear(self.d_model, self.n_heads, false))
+                }
+                Some(AttentionOutputGate::ElementwiseProjected) => {
+                    Some(linear(self.d_model, self.n_heads * head_dim, false))
+                }
+                _ => None,
+            },
             q_norm: norm()?,
             c_k: linear(self.d_model, self.n_kv_heads * head_dim, self.key_bias()),
             k_norm: norm()?,
@@ -641,7 +654,9 @@ pub struct CausalSelfAttention {
     pub c_q: Linear,
 
     /// A [`Headwise`](AttentionOutputGate::Headwise) gate's projection,
-    /// `[D, H]`; `None` without one.
+    /// `[D, H]`, or an
+    /// [`ElementwiseProjected`](AttentionOutputGate::ElementwiseProjected)
+    /// one's, `[D, H d]`; `None` without one.
     pub c_gate: Option<Linear>,
 
     /// Query Normalization; `None` without QK-norm.
@@ -738,9 +753,11 @@ impl CausalSelfAttention {
     /// # Returns
     /// - `[B, H_q, T, head_dim]` queries, `[B, H_kv, T, head_dim]` keys, and
     ///   the gate logits: `[B, T, H_q * head_dim]` under an
-    ///   [`Elementwise`](AttentionOutputGate::Elementwise) gate, `[B, T, H_q]`
-    ///   under a [`Headwise`](AttentionOutputGate::Headwise) one, `None`
-    ///   without a gate.
+    ///   [`Elementwise`](AttentionOutputGate::Elementwise) or
+    ///   [`ElementwiseProjected`](AttentionOutputGate::ElementwiseProjected)
+    ///   gate, `[B, T, H_q]` under a
+    ///   [`Headwise`](AttentionOutputGate::Headwise) one, `None` without a
+    ///   gate.
     fn queries_keys(
         &self,
         input: Tensor<3>,
@@ -755,8 +772,8 @@ impl CausalSelfAttention {
                 let gate = q.clone().slice(s![.., .., .., d..]).reshape([b, t, h * d]);
                 (q.slice(s![.., .., .., ..d]), Some(gate))
             }
-            Some(AttentionOutputGate::Headwise) => {
-                let c_gate = self.c_gate.as_ref().expect("a headwise gate has c_gate");
+            Some(AttentionOutputGate::Headwise | AttentionOutputGate::ElementwiseProjected) => {
+                let c_gate = self.c_gate.as_ref().expect("a projected gate has c_gate");
                 (q.reshape([b, t, h, d]), Some(c_gate.forward(input.clone())))
             }
             None => (q.reshape([b, t, h, d]), None),
@@ -1100,9 +1117,10 @@ impl CausalSelfAttention {
             (self.n_heads() * self.head_dim()) as i32,
         ]);
         let y = match (self.output_gate, gate) {
-            (Some(AttentionOutputGate::Elementwise), Some(gate)) => {
-                y * burn::tensor::activation::sigmoid(gate)
-            }
+            (
+                Some(AttentionOutputGate::Elementwise | AttentionOutputGate::ElementwiseProjected),
+                Some(gate),
+            ) => y * burn::tensor::activation::sigmoid(gate),
             (Some(AttentionOutputGate::Headwise), Some(gate)) => {
                 let (h, d) = (self.n_heads(), self.head_dim());
                 (y.reshape([b, t_q, h, d])
@@ -1640,6 +1658,7 @@ mod tests {
             None,
             Some(AttentionOutputGate::Elementwise),
             Some(AttentionOutputGate::Headwise),
+            Some(AttentionOutputGate::ElementwiseProjected),
         ] {
             let csa: CausalSelfAttention = CausalSelfAttentionConfig::new(4, 2, d_model)
                 .with_output_gate(output_gate)
@@ -1834,6 +1853,52 @@ mod tests {
             .reshape([batch, seq_len, n_heads, d])
             * gate)
             .reshape([batch, seq_len, n_heads * d]);
+        let actual = gated.forward(input.clone(), &r_emb, &mut None);
+        assert_tensors_close(&actual, &expected, ROUNDING);
+        assert_tensors_close(
+            &gated.attention_weights(input.clone(), &r_emb),
+            &plain.attention_weights(input, &r_emb),
+            Tolerance::default(),
+        );
+    }
+
+    /// A projected elementwise gate scales each output channel by its own
+    /// sigmoid, read from the attention's input through `c_gate` `[D, H d]`,
+    /// and leaves the queries and the weights the ungated attention's.
+    #[test]
+    #[serial]
+    fn test_elementwise_projected_output_gate() {
+        let device = cpu_device();
+        let (batch, seq_len, d_model, n_heads, n_kv_heads) = (2, 5, 16, 4, 2);
+        let cfg = CausalSelfAttentionConfig::new(n_heads, n_kv_heads, d_model);
+        let mut gated: CausalSelfAttention = cfg
+            .clone()
+            .with_output_gate(Some(AttentionOutputGate::ElementwiseProjected))
+            .init(0, &device);
+        let d = gated.head_dim();
+        assert_eq!(gated.c_q.weight.dims(), [d_model, n_heads * d]);
+        let c_gate = gated.c_gate.clone().expect("a projected gate's projection");
+        assert_eq!(c_gate.weight.dims(), [d_model, n_heads * d]);
+        assert!(c_gate.bias.is_none());
+
+        let identity = Param::from_tensor(Tensor::<2>::eye(d_model, &device));
+        gated.c_proj.weight = identity.clone();
+        let mut plain: CausalSelfAttention = cfg.init(0, &device);
+        plain.c_q = gated.c_q.clone();
+        plain.c_k = gated.c_k.clone();
+        plain.c_v = gated.c_v.clone();
+        plain.q_norm = gated.q_norm.clone();
+        plain.k_norm = gated.k_norm.clone();
+        plain.c_proj.weight = identity;
+
+        let r_emb = RotaryEmbeddingConfig::new(seq_len, d).init(&device);
+        let input =
+            seeded_tensor::<3>(6, [batch, seq_len, d_model], Distribution::Default, &device);
+        // [B, T, H d]: one gate per output channel.
+        let gate = burn::tensor::activation::sigmoid(
+            input.clone().matmul(c_gate.weight.val().unsqueeze()),
+        );
+        let expected = plain.forward(input.clone(), &r_emb, &mut None) * gate;
         let actual = gated.forward(input.clone(), &r_emb, &mut None);
         assert_tensors_close(&actual, &expected, ROUNDING);
         assert_tensors_close(
