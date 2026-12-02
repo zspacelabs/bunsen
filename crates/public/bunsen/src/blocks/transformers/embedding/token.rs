@@ -23,7 +23,10 @@ use crate::{
     },
     burner::{
         module::ModuleInit,
-        tensor::round_scalar_to_dtype,
+        tensor::{
+            Widening,
+            round_scalar_to_dtype,
+        },
     },
     errors::{
         BunsenResult,
@@ -51,6 +54,8 @@ pub trait TokenEmbeddingMeta {
 /// - `ModernBERT` normalizes each row with a `LayerNorm` without a bias
 ///   ([`TokenEmbeddingConfig::norm`]).
 /// - Gemma scales each row by `√d_model` ([`TokenEmbeddingConfig::scale`]).
+/// - Olmicro scales each row by `√d_model`, then normalizes it with a gain
+///   ([`EmbeddingScaleOrder::BeforeNorm`]).
 #[derive(Config, Debug)]
 pub struct TokenEmbeddingConfig {
     /// The vocabulary: the table's rows.
@@ -70,10 +75,14 @@ pub struct TokenEmbeddingConfig {
     #[config(default = "None")]
     pub norm: Option<BunsenNormalizationConfig>,
 
-    /// A scale on each looked-up row, after any norm (`√d_model`, say);
-    /// `None`, no scale.
+    /// A scale on each looked-up row (`√d_model`, say), before or after any
+    /// norm as [`scale_order`](Self::scale_order) says; `None`, no scale.
     #[config(default = "None")]
     pub scale: Option<f64>,
+
+    /// Where the [`scale`](Self::scale) is applied, relative to the norm.
+    #[config(default = "EmbeddingScaleOrder::AfterNorm")]
+    pub scale_order: EmbeddingScaleOrder,
 
     /// The table's initializer.
     #[config(default = "Initializer::Normal { mean: 0.0, std: 1.0 }")]
@@ -83,6 +92,20 @@ pub struct TokenEmbeddingConfig {
     /// whole unless the device cannot hold it in one buffer.
     #[config(default = "None")]
     pub chunk_rows: Option<usize>,
+}
+
+/// Where a [`TokenEmbedding`] applies its scale, relative to its norm, and
+/// in what precision.
+#[derive(Config, Debug, Copy, PartialEq, Eq)]
+pub enum EmbeddingScaleOrder {
+    /// Normalize, then scale, in the table's dtype: the scale is rounded to
+    /// it first ([`round_scalar_to_dtype`]).
+    AfterNorm,
+
+    /// Scale, then normalize. A half-precision row is scaled in f32 by the
+    /// scale rounded to f32, and the product rounded back to the table's
+    /// dtype, as `transformers` multiplies a tensor by a Python float.
+    BeforeNorm,
 }
 
 impl TokenEmbeddingConfig {
@@ -128,27 +151,29 @@ impl ModuleInit<TokenEmbedding> for TokenEmbeddingConfig {
                 .map(|norm| norm.with_num_features(self.d_model).try_init(device))
                 .transpose()?,
             scale: self.scale,
+            scale_order: self.scale_order,
         })
     }
 }
 
 /// A token embedding: a table's rows looked up by id, then, as configured,
 /// normalized (a parameter-free RMS norm, or a norm with parameters) and
-/// scaled.
+/// scaled, the scale before or after the norm ([`EmbeddingScaleOrder`]).
 ///
 /// The table is `weight`, as in burn's `Embedding`, so a checkpoint's
 /// `embed_tokens.weight` loads as it would there; a table one buffer of the
 /// device cannot hold is chunked ([`TokenTable`]), and loads from the same
-/// tensor. The scale is rounded to the
-/// table's dtype before it is applied, as `transformers` casts it: in
-/// bf16, `√1152` is `34.0`.
+/// tensor. A scale after the norm is rounded to the table's dtype before it
+/// is applied, as `transformers` casts it: in bf16, `√1152` is `34.0`. A
+/// scale before the norm multiplies in f32 at least, unrounded.
 ///
 /// Built by [`TokenEmbeddingConfig`].
 ///
 /// ## Discussion
 ///
-/// The scale's rounding follows `transformers`' Gemma, whose `√d_model`
-/// scale it casts to the table's dtype.
+/// The rounding after the norm follows `transformers`' Gemma, whose
+/// `√d_model` scale it casts to the table's dtype; the order before it,
+/// Olmicro's, whose scale stays a Python float.
 #[derive(Module, Debug)]
 pub struct TokenEmbedding {
     /// `[n_vocab, d_model]`: the table.
@@ -164,6 +189,10 @@ pub struct TokenEmbedding {
     /// The scale on each row, if there is one.
     #[module(skip)]
     pub scale: Option<f64>,
+
+    /// Where the scale is applied, relative to the norm.
+    #[module(skip)]
+    pub scale_order: EmbeddingScaleOrder,
 }
 
 impl TokenEmbeddingMeta for TokenEmbedding {
@@ -177,10 +206,32 @@ impl TokenEmbeddingMeta for TokenEmbedding {
 }
 
 impl TokenEmbedding {
-    /// The scale as applied: rounded to the table's dtype.
+    /// The scale as applied: after the norm, rounded to the table's dtype;
+    /// before it, to the dtype it multiplies in (f32 for a half-precision
+    /// table, else the table's).
     pub fn applied_scale(&self) -> Option<f64> {
-        let dtype = self.weight.dtype();
+        let dtype = match self.scale_order {
+            EmbeddingScaleOrder::AfterNorm => self.weight.dtype(),
+            EmbeddingScaleOrder::BeforeNorm => Widening::F32.compute(self.weight.dtype()),
+        };
         self.scale.map(|scale| round_scalar_to_dtype(scale, dtype))
+    }
+
+    /// `x` scaled, if the scale is applied at `order`; else `x` as it is.
+    fn scale_at(
+        &self,
+        x: Tensor<3>,
+        order: EmbeddingScaleOrder,
+    ) -> Tensor<3> {
+        match self.applied_scale() {
+            Some(scale) if self.scale_order == order => match order {
+                EmbeddingScaleOrder::AfterNorm => x.mul_scalar(scale),
+                EmbeddingScaleOrder::BeforeNorm => {
+                    Widening::F32.around(x.dtype(), |w| w.widen(x).mul_scalar(scale))
+                }
+            },
+            _ => x,
+        }
     }
 
     /// Embeds tokens.
@@ -197,6 +248,7 @@ impl TokenEmbedding {
         #[cfg(any(debug_assertions, test))]
         let [batch, seq] = crate::contracts::unpack_shape_contract!(["batch", "seq"], &ids.dims());
         let x = self.weight.lookup(ids);
+        let x = self.scale_at(x, EmbeddingScaleOrder::BeforeNorm);
         let x = match self.norm_eps {
             Some(eps) => RmsNormOptions::default().with_eps(eps as f32).norm(x),
             None => x,
@@ -205,10 +257,7 @@ impl TokenEmbedding {
             Some(norm) => norm.forward(x),
             None => x,
         };
-        let x = match self.applied_scale() {
-            Some(scale) => x.mul_scalar(scale),
-            None => x,
-        };
+        let x = self.scale_at(x, EmbeddingScaleOrder::AfterNorm);
         #[cfg(any(debug_assertions, test))]
         crate::contracts::assert_shape_contract_periodically!(
             ["batch", "seq", "d_model"],
@@ -284,6 +333,55 @@ mod tests {
         let mut embedding = table(&device);
         embedding.scale = Some(s);
         assert_eq!(embedding.applied_scale(), Some(s as f32 as f64));
+    }
+
+    /// Before the norm, the scale is applied first: with an epsilon, the
+    /// norm no longer cancels it.
+    #[test]
+    #[serial]
+    fn test_scale_then_norm() {
+        let device = cpu_device();
+        let mut embedding = table(&device);
+        embedding.norm_eps = Some(1.0);
+        embedding.scale = Some(2.0);
+        embedding.scale_order = EmbeddingScaleOrder::BeforeNorm;
+        let ids = Tensor::<2, Int>::from_ints([[1]], &device);
+        // [6, -8]: mean square 50, plus the epsilon.
+        let r = (51f32).sqrt();
+        embedding.forward(ids).into_data().assert_approx_eq::<f32>(
+            &TensorData::from([[[6.0 / r, -8.0 / r]]]),
+            Tolerance::default(),
+        );
+    }
+
+    /// Before the norm, a bf16 row is scaled in f32 by the f32 scale, and
+    /// rounded once: `2.375 · √1152` is `80.5` in bf16, where the scale
+    /// rounded to bf16 first (`34.0`, after the norm) makes it `81.0`.
+    #[test]
+    #[serial]
+    fn test_scale_before_the_norm_is_unrounded() {
+        use burn::tensor::DType;
+
+        let s = 1152f64.sqrt();
+        let device = cpu_device();
+        let mut embedding = table(&device);
+        embedding.weight = Tensor::<2>::from_floats([[2.375, 1.0]], &device)
+            .cast(DType::BF16)
+            .into();
+        embedding.scale = Some(s);
+        let ids = Tensor::<2, Int>::from_ints([[0]], &device);
+        let embed = |embedding: &TokenEmbedding| -> Vec<f32> {
+            let y = embedding.forward(ids.clone());
+            assert_eq!(y.dtype(), DType::BF16);
+            y.cast(DType::F32).into_data().try_to_vec::<f32>().unwrap()
+        };
+
+        assert_eq!(embedding.applied_scale(), Some(34.0));
+        assert_eq!(embed(&embedding), [81.0, 34.0]);
+
+        embedding.scale_order = EmbeddingScaleOrder::BeforeNorm;
+        assert_eq!(embedding.applied_scale(), Some(s as f32 as f64));
+        assert_eq!(embed(&embedding), [80.5, 34.0]);
     }
 
     /// A norm with parameters is the seam's on each row, sized to the
