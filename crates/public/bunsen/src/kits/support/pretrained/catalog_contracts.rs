@@ -119,6 +119,10 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
                     NANOCHAT_CONTRACT,
                     NANOCHAT_KIT,
                 },
+                olmo::pretrained::{
+                    OLMO_CONTRACT,
+                    OLMO_KIT,
+                },
                 qwen3::pretrained::{
                     QWEN3_CONTRACT,
                     QWEN3_KIT,
@@ -164,6 +168,7 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
         contract(LLAMA_KIT, LLAMA_CONTRACT),
         contract(MLLAMA_KIT, MLLAMA_CONTRACT),
         contract(NANOCHAT_KIT, NANOCHAT_CONTRACT),
+        contract(OLMO_KIT, OLMO_CONTRACT),
         contract(QWEN3_KIT, QWEN3_CONTRACT),
         contract(QWEN3_5_KIT, QWEN3_5_CONTRACT),
     ];

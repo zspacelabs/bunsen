@@ -27,3 +27,28 @@ pub fn load_olmicro_tensors(
 ) -> BunsenResult<NamedTensorsApplied> {
     load_lm_rekeyed(model, tensors, olmicro_rekey(), dtype)
 }
+
+/// The model of `loaded`'s checkpoint (its `checkpoint`, one file or
+/// shards), built from `config`: the weights in the stored dtype (bf16)
+/// where `policy` and the device allow it, never f16.
+///
+/// # Errors
+/// As
+/// [`load_transformers_lm`](crate::kits::support::transformers::interop::load_transformers_lm)
+/// and [`load_olmicro_tensors`].
+#[cfg(feature = "cache")]
+pub fn load_olmicro(
+    loaded: &crate::data::resources::LoadedResourceSet,
+    config: &crate::kits::language::generation::olmo::OlmoContractConfig,
+    device: &burn::tensor::Device,
+    policy: crate::data::formats::LoadPolicy,
+) -> BunsenResult<LmDecoderModel> {
+    crate::kits::support::transformers::interop::load_transformers_lm(
+        loaded,
+        crate::kits::language::generation::olmo::pretrained::CHECKPOINT,
+        config,
+        device,
+        policy,
+        |model, tensors, dtype| load_olmicro_tensors(model, tensors, Some(dtype)),
+    )
+}

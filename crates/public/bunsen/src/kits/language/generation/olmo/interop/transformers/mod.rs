@@ -7,7 +7,8 @@
 //! - **Config:** [`olmicro_config`] of a parsed `config.json`, and
 //!   [`olmicro_config_from_str`] / [`olmicro_config_from_path`].
 //! - **Names:** [`olmicro_rekey`], its layers by [`olmicro_layer_rekey`].
-//! - **Loading** (feature `store`): `load_olmicro_tensors`.
+//! - **Loading** (feature `store`): `load_olmicro_tensors`; with `cache`,
+//!   `load_olmicro`, a resource set's checkpoint.
 
 #[cfg(feature = "store")]
 mod weights;

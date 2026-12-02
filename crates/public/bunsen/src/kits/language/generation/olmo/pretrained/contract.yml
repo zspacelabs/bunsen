@@ -1,0 +1,21 @@
+# What the olmo kit's loader reads: a transformers Olmicro checkpoint (the remote code its
+# repos carry), its geometry from config.json.
+olmicro-lm:
+  $kind: contract
+  $description: >-
+    An Olmicro causal LM, as its checkpoints' transformers remote code lays it out
+    (`OlmicroForCausalLM`): its geometry from `config.json`.
+  $resources:
+    checkpoint:
+      $format: [safetensors, safetensors-index]
+      $description: "The weights: one file, or an index and its shards."
+    config:
+      $format: [json]
+      $description: >-
+        transformers' `config.json`: the geometry, the positions it was trained on, and the end
+        of the text that stops a decode (`eos_token_id`; the repos have no
+        `generation_config.json`, and transformers derives one from it).
+    tokenizer: { $format: [tokenizer.json] }
+    tokenizer_config:
+      $format: [tokenizer_config.json]
+      $description: "The special tokens."
