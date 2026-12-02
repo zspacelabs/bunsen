@@ -381,6 +381,11 @@ mod chunks;
 #[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
 mod slice;
 
+/// The mixtures of experts too large for this machine's memory, checked from
+/// their checkpoints' headers alone (`header::`), on the CPU.
+#[cfg(all(test, feature = "checkpoints"))]
+mod headers;
+
 #[cfg(test)]
 mod tests {
     use super::*;

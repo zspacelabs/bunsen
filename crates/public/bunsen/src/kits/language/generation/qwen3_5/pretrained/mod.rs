@@ -21,7 +21,11 @@
 //! - `qwen/qwen3.5-27b`, which no card holds in bf16;
 //! - `qwen/qwen3.5-35b-a3b` and its `-base`: the mixture of experts, 256
 //!   experts of which 8 run per token (3B parameters active of 35B), 72 GB in
-//!   bf16, which no card holds (the `qwen3.5-35b-a3b` prefab).
+//!   bf16, which no card holds (the `qwen3.5-35b-a3b` prefab);
+//! - `qwen/qwen3.5-122b-a10b` and `qwen/qwen3.5-397b-a17b`: the larger mixtures
+//!   of experts, 250 and 807 GB in bf16, past a workstation's memory: rows
+//!   whose checkpoints are checked from their shards' headers (the
+//!   `qwen3.5-122b-a10b` and `qwen3.5-397b-a17b` prefabs).
 //!
 //! Then `hf:org/repo` names any Hugging Face repo in a `transformers`
 //! Qwen3.5's layout: its safetensors checkpoint (one file or shards), its
