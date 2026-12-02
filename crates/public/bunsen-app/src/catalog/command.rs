@@ -13,7 +13,10 @@ use super::{
     AliasView,
     DumpFormat,
     inspect::*,
-    resolve::resolve,
+    resolve::{
+        resolve,
+        revisions,
+    },
     select,
     support::*,
     tree,
@@ -85,6 +88,7 @@ impl CatalogCommand {
                 aliases,
                 depth,
             } => tree::tree(out, &stack, root.as_deref(), kinds, *all, *aliases, *depth)?,
+            CatalogAction::Revisions { build } => revisions(out, &stack, build)?,
             CatalogAction::Releases { group } => releases(out, &stack, group)?,
         }
         Ok(())
@@ -105,7 +109,10 @@ pub enum CatalogAction {
 
     /// A build, resolved: chain, memberships, tags, presets, dependencies.
     Resolve {
-        /// The build, by any unambiguous name.
+        /// The build, by any unambiguous name, or `row@revision`.
+        ///
+        /// `row@revision` is the row at one of its other revisions
+        /// (`catalog revisions`).
         build: String,
         #[command(flatten)]
         presets: PresetArgs,
@@ -164,6 +171,15 @@ pub enum CatalogAction {
         /// How many levels below the start to show.
         #[arg(long)]
         depth: Option<usize>,
+    },
+
+    /// A build's other revisions: each one's name and commit.
+    ///
+    /// The commits of its repo it can be had at besides its own, as
+    /// `row@revision`.
+    Revisions {
+        /// The build, by any unambiguous name.
+        build: String,
     },
 
     /// A release group's members, oldest first.
