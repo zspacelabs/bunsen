@@ -10,7 +10,9 @@
 //!   1024-wide model (a [`CausalSelfAttentionConfig`] `head_dim` of 128). Qwen3
 //!   normalizes its queries and keys before the rotary embedding
 //!   ([`QkNormPlacement::BeforeRope`]); `nanochat` after it
-//!   ([`QkNormPlacement::AfterRope`]).
+//!   ([`QkNormPlacement::AfterRope`]). `OLMoE` normalizes each projection over
+//!   its whole width, its heads together, before splitting it into heads
+//!   ([`QkNormPlacement::Projection`]).
 //! - Whisper-family stacks bias their queries and values but not their keys (a
 //!   `key_bias` of `Some(false)` under a `qkv_bias`).
 //! - `ModernBERT`'s `local_attention` of 128 (±64) is a
@@ -184,8 +186,10 @@ pub struct CausalSelfAttentionConfig {
     /// Embedding Size.
     pub d_model: usize,
 
-    /// The query/key normalization (QK-norm), sized to `head_dim` whatever
-    /// feature count it names; `None` normalizes nothing, and builds no norm.
+    /// The query/key normalization (QK-norm), sized whatever feature count it
+    /// names: to `head_dim`, or under [`QkNormPlacement::Projection`] to its
+    /// projection's width (`n_heads * head_dim`, `n_kv_heads * head_dim`);
+    /// `None` normalizes nothing, and builds no norm.
     #[config(default = "Some(BunsenNormalizationConfig::Rms(RmsNormConfig::new(0)))")]
     pub norm: Option<BunsenNormalizationConfig>,
 
@@ -197,8 +201,8 @@ pub struct CausalSelfAttentionConfig {
     #[config(default = "None")]
     pub head_dim: Option<usize>,
 
-    /// Whether the query/key normalization applies before or after the
-    /// rotary embedding.
+    /// Whether the query/key normalization applies to each head, before or
+    /// after the rotary embedding, or to the whole projection.
     #[config(default = "QkNormPlacement::AfterRope")]
     pub qk_norm: QkNormPlacement,
 
@@ -336,18 +340,36 @@ pub enum AttentionOutputGate {
     ElementwiseProjected,
 }
 
-/// Where [`CausalSelfAttention`] normalizes its queries and keys, relative to
-/// the rotary embedding.
+/// Where [`CausalSelfAttention`] normalizes its queries and keys: each head,
+/// relative to the rotary embedding, or the whole projection.
 #[derive(Config, Debug, Copy, PartialEq, Eq)]
 pub enum QkNormPlacement {
-    /// Rotate, then normalize.
+    /// Rotate, then normalize each head.
     AfterRope,
 
-    /// Normalize, then rotate.
+    /// Normalize each head, then rotate.
     BeforeRope,
+
+    /// Normalize the whole projection, every head together over its full
+    /// width (`H * D`), then split it into heads and rotate them.
+    Projection,
 }
 
 impl QkNormPlacement {
+    /// The features a QK-norm of this placement normalizes over, for a
+    /// projection of `heads` heads of `head_dim`: `head_dim`, or under
+    /// [`Projection`](Self::Projection) `heads * head_dim`.
+    pub fn norm_width(
+        self,
+        heads: usize,
+        head_dim: usize,
+    ) -> usize {
+        match self {
+            Self::AfterRope | Self::BeforeRope => head_dim,
+            Self::Projection => heads * head_dim,
+        }
+    }
+
     /// Normalizes and rotates `x`, a `[B, T, H, D]` query or key, in this
     /// order; with no norm, only rotates it.
     pub fn apply(
@@ -362,6 +384,10 @@ impl QkNormPlacement {
         match self {
             Self::AfterRope => norm.forward(r_emb.apply(x)),
             Self::BeforeRope => r_emb.apply(norm.forward(x)),
+            Self::Projection => {
+                let [b, t, h, d] = x.dims();
+                r_emb.apply(norm.forward(x.reshape([b, t, h * d])).reshape([b, t, h, d]))
+            }
         }
     }
 }
@@ -519,10 +545,13 @@ impl CausalSelfAttentionConfig {
     ) -> BunsenResult<CausalSelfAttention> {
         self.try_validate()?;
         let head_dim = self.head_dim();
-        let norm = || {
+        let norm = |heads| {
             self.norm
                 .clone()
-                .map(|n| n.with_num_features(head_dim).try_init(device))
+                .map(|n| {
+                    n.with_num_features(self.qk_norm.norm_width(heads, head_dim))
+                        .try_init(device)
+                })
                 .transpose()
         };
         let linear =
@@ -555,9 +584,9 @@ impl CausalSelfAttentionConfig {
                 }
                 _ => None,
             },
-            q_norm: norm()?,
+            q_norm: norm(self.n_heads)?,
             c_k: linear(self.d_model, self.n_kv_heads * head_dim, self.key_bias()),
-            k_norm: norm()?,
+            k_norm: norm(self.n_kv_heads)?,
             c_v: linear(self.d_model, self.n_kv_heads * head_dim, self.qkv_bias),
             output_norm: self
                 .output_norm
@@ -1694,7 +1723,7 @@ mod tests {
     }
 
     /// Heads wider than `d_model / n_heads` project to and from
-    /// `n_heads * head_dim`; either norm placement keeps the shape.
+    /// `n_heads * head_dim`; every norm placement keeps the shape.
     #[test]
     #[serial]
     fn test_explicit_head_dim() {
@@ -1704,7 +1733,11 @@ mod tests {
             support::testing::cpu_device,
         };
         let device = cpu_device();
-        for placement in [QkNormPlacement::AfterRope, QkNormPlacement::BeforeRope] {
+        for placement in [
+            QkNormPlacement::AfterRope,
+            QkNormPlacement::BeforeRope,
+            QkNormPlacement::Projection,
+        ] {
             let cfg = CausalSelfAttentionConfig::new(2, 1, 12)
                 .with_head_dim(Some(8))
                 .with_qk_norm(placement);
@@ -1906,6 +1939,72 @@ mod tests {
             &plain.attention_weights(input, &r_emb),
             Tolerance::default(),
         );
+    }
+
+    /// Under [`QkNormPlacement::Projection`] the norms span the whole
+    /// projections (`n_heads * head_dim` for the queries, `n_kv_heads *
+    /// head_dim` for the keys), and a query or key is its projection
+    /// RMS-normalized over that width with its gain, then split into heads
+    /// and rotated; per head, the norms stay `head_dim` wide.
+    #[test]
+    #[serial]
+    fn test_projection_qk_norm() {
+        let device = cpu_device();
+        let (batch, seq_len, d_model, n_heads, n_kv_heads, head_dim) = (2, 5, 16, 4, 2, 6);
+        let cfg = CausalSelfAttentionConfig::new(n_heads, n_kv_heads, d_model)
+            .with_head_dim(Some(head_dim))
+            .with_qk_norm(QkNormPlacement::Projection);
+        let mut attn: CausalSelfAttention = cfg.init(0, &device);
+        let rms = |norm: &mut Option<BunsenNormalization>, seed| match norm {
+            Some(BunsenNormalization::Rms(n)) => {
+                n.gamma = Param::from_tensor(seeded_tensor::<1>(
+                    seed,
+                    n.gamma.dims(),
+                    Distribution::Uniform(0.5, 1.5),
+                    &device,
+                ));
+                (n.gamma.val(), n.epsilon)
+            }
+            other => panic!("an RMS QK-norm: {other:?}"),
+        };
+        let (q_gain, q_eps) = rms(&mut attn.q_norm, 3);
+        let (k_gain, k_eps) = rms(&mut attn.k_norm, 4);
+        assert_eq!(q_gain.dims(), [n_heads * head_dim]);
+        assert_eq!(k_gain.dims(), [n_kv_heads * head_dim]);
+
+        let r_emb = RotaryEmbeddingConfig::new(seq_len, head_dim).init(&device);
+        let input =
+            seeded_tensor::<3>(5, [batch, seq_len, d_model], Distribution::Default, &device);
+        let (q, k, _) = attn.queries_keys(input.clone(), &r_emb);
+
+        let expected = |x: Tensor<3>, gain: Tensor<1>, eps: f64, heads: usize| {
+            let scale = (x.clone().square().mean_dim(2) + eps).sqrt();
+            let y = x / scale * gain.unsqueeze::<3>();
+            r_emb
+                .apply(y.reshape([batch, seq_len, heads, head_dim]))
+                .swap_dims(1, 2)
+        };
+        assert_tensors_close(
+            &q,
+            &expected(attn.c_q.forward(input.clone()), q_gain, q_eps, n_heads),
+            Tolerance::default(),
+        );
+        assert_tensors_close(
+            &k,
+            &expected(attn.c_k.forward(input), k_gain, k_eps, n_kv_heads),
+            Tolerance::default(),
+        );
+
+        for placement in [QkNormPlacement::AfterRope, QkNormPlacement::BeforeRope] {
+            let per_head: CausalSelfAttention =
+                cfg.clone().with_qk_norm(placement).init(0, &device);
+            for norm in [&per_head.q_norm, &per_head.k_norm] {
+                match norm {
+                    Some(BunsenNormalization::Rms(n)) => assert_eq!(n.gamma.dims(), [head_dim]),
+                    other => panic!("an RMS QK-norm: {other:?}"),
+                }
+            }
+        }
     }
 
     /// A query gain scales each head's scores by `|g_h|`: head `h`'s weights
