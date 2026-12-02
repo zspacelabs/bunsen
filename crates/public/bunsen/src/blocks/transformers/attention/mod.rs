@@ -99,6 +99,7 @@
 //! [`KVCacheModel::new_kv_cache`]: crate::ops::transformers::attention::KVCacheModel::new_kv_cache
 
 pub mod class_attention;
+pub mod cross_attention;
 pub mod cross_covariance;
 pub mod csa;
 pub mod position_bias;

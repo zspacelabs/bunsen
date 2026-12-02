@@ -17,7 +17,10 @@ use crate::{
     blocks::{
         norm::BunsenNormalizationConfig,
         transformers::{
-            attention::csa::AttentionSides,
+            attention::{
+                cross_attention::CrossSides,
+                csa::AttentionSides,
+            },
             conditioning::{
                 AdaptiveScale,
                 AdaptiveScaleConfig,
@@ -70,6 +73,10 @@ pub struct DecoderSideInputs {
     /// The attention's: the value embedding of a block whose attention has a
     /// value residual, and the key padding.
     pub attn: AttentionSides,
+
+    /// A cross-attention block's: its source, and the source tokens each
+    /// query sees.
+    pub cross: CrossSides,
 }
 
 /// Common meta for [`CausalDecoderBlock`] and [`CausalDecoderBlockConfig`].
@@ -466,13 +473,34 @@ impl CausalDecoderBlock {
             &["B", "T"],
             &[("D", self.d_model())]
         );
-        let DecoderSideInputs { cond, attn } = sides;
+        let DecoderSideInputs { cond, attn, cross } = sides;
+        if let Some(mixer) = self.attn.branch.as_cross()
+            && !mixer.has_source(kv_cache, &cross)
+        {
+            // A cross-attention layer with nothing to attend (a text-only
+            // input) is skipped whole, its feed-forward too.
+            assert!(
+                cross.visible.is_none(),
+                "a cross-attention visibility mask with no source"
+            );
+            return input;
+        }
+        // Under a cross-attention mixer, a query that sees no source token
+        // takes no feed-forward update.
+        let seen = cross.seen_rows();
         let x = self.attn.residual_update_with(input, |mixer, z| {
-            Self::run_mixer(mixer, z, r_emb, kv_cache, linear, attn)
+            Self::run_mixer(mixer, z, r_emb, kv_cache, linear, attn, cross)
         });
-        let y = self
-            .mlp
-            .residual_update_with(x, |mlp, h| self.run_mlp(mlp, h, cond));
+        let y = self.mlp.residual_update_with(x, |mlp, h| {
+            let r = self.run_mlp(mlp, h, cond);
+            match &seen {
+                Some(seen) => {
+                    let dtype = r.dtype();
+                    r * seen.clone().float().cast(dtype)
+                }
+                None => r,
+            }
+        });
         #[cfg(any(debug_assertions, test))]
         crate::contracts::assert_shape_contract_periodically!(
             ["B", "T", "D"],
@@ -516,7 +544,15 @@ impl CausalDecoderBlock {
             &[("D", self.d_model())]
         );
         let r = self.attn.residual(x, |mixer, z| {
-            Self::run_mixer(mixer, z, r_emb, kv_cache, linear, sides)
+            Self::run_mixer(
+                mixer,
+                z,
+                r_emb,
+                kv_cache,
+                linear,
+                sides,
+                CrossSides::default(),
+            )
         });
         #[cfg(any(debug_assertions, test))]
         crate::contracts::assert_shape_contract_periodically!(
@@ -572,9 +608,22 @@ impl CausalDecoderBlock {
         kv_cache: &mut Option<&mut KVCache>,
         linear: Option<&mut DeltaNetCache>,
         sides: AttentionSides,
+        cross: CrossSides,
     ) -> Tensor<3> {
+        assert!(
+            cross.is_empty() || mixer.as_cross().is_some(),
+            "a cross-attention source for a block that does not cross-attend"
+        );
         match mixer {
             TokenMixer::Attention(attn) => attn.forward_with(z, r_emb, kv_cache, sides),
+            TokenMixer::Cross(attn) => {
+                assert!(
+                    sides.value_embed.is_none() && sides.key_valid.is_none(),
+                    "a cross-attention block takes no value embedding or key padding"
+                );
+                let _ = (r_emb, linear);
+                attn.forward(z, kv_cache, cross)
+            }
             TokenMixer::GatedDeltaNet(net) => {
                 assert!(
                     sides.value_embed.is_none() && sides.key_valid.is_none(),
