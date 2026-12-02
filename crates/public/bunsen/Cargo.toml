@@ -289,7 +289,8 @@ flex = ["burn/flex"]
 ## the FFTs by matmul. Does nothing more without `cube-kernels`.
 fusion = ["burn/fusion"]
 ## bunsen's own `CubeCL` kernels for burn's cube backends; opt-in, and not a
-## default: the FFTs of `ops::signal::fft`.
+## default: the FFTs of `ops::signal::fft`, and their kernels, public in
+## `ops::signal::fft::kernel`.
 ##
 ## It needs a cube backend in the build: one of the accelerator features
 ## above, or a burn backend a dependent enables. Without one it does not build
