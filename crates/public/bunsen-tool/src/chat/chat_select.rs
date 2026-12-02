@@ -140,11 +140,17 @@ mod tests {
             assert!(error.contains("--ignore-fit"), "{error}");
             error
         };
-        assert_eq!(pick(&largest, None), "qwen/qwen3/qwen3-30b-a3b");
+        assert_eq!(
+            pick(&largest, None),
+            "qwen/qwen3/qwen3-coder-480b-a35b-instruct"
+        );
         assert_eq!(pick(&largest, card), "qwen/qwen3/qwen3-4b");
         // Chosen past the bound, or named alone, a build too large is refused.
         let error = refused(&[&largest[..], &["--unset", "fits"]].concat(), card);
-        assert!(error.contains("qwen3-30b-a3b takes 122"), "{error}");
+        assert!(
+            error.contains("qwen3-coder-480b-a35b-instruct takes 1920.6 GB"),
+            "{error}"
+        );
         refused(&["--model", "qwen3-8b"], card);
         // A device that keeps bf16 (cuda) fits the 8B's 16.4 GB.
         let cuda = card.map(|fit| ModelFit {

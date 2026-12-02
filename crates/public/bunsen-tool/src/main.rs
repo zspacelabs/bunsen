@@ -365,6 +365,10 @@ mod tests {
         cmd.run_into(bunsen::data::catalog::builtin_stack().unwrap(), &mut out)
             .unwrap();
         let results: Vec<&str> = out.lines().filter(|l| l.starts_with("- name:")).collect();
-        assert_eq!(results, ["- name: qwen/qwen3/qwen3-30b-a3b"], "{out}");
+        assert_eq!(
+            results,
+            ["- name: qwen/qwen3/qwen3-coder-480b-a35b-instruct"],
+            "{out}"
+        );
     }
 }

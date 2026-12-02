@@ -31,6 +31,8 @@ from Qwen's repos (Apache-2.0), which the `hf:` config reader is tested on.
 | `qwen3-30b-a3b-instruct-2507.config.json` | `Qwen/Qwen3-30B-A3B-Instruct-2507` at `0d7cf23991f47feeb3a57ecb4c9cee8ea4a17bfe` |
 | `qwen3-30b-a3b-thinking-2507.config.json` | `Qwen/Qwen3-30B-A3B-Thinking-2507` at `144afc2f379b542fdd4e85a1fcd5e1f79112d95d` |
 | `qwen3-coder-30b-a3b-instruct.config.json` | `Qwen/Qwen3-Coder-30B-A3B-Instruct` at `b2cff646eb4bb1d68355c01b18ae02e7cf42d120` |
+| `qwen3-235b-a22b.config.json` | `Qwen/Qwen3-235B-A22B` at `8efa61729e24bd65b1d152b5ab5409052aa80e65` |
+| `qwen3-coder-480b-a35b-instruct.config.json` | `Qwen/Qwen3-Coder-480B-A35B-Instruct` at `9d90cf8fca1bf7b7acca42d3fc9ae694a2194069` |
 | `qwen3-4b-saferl.config.json` | `Qwen/Qwen3-4B-SafeRL` at `1b95ccb88cabaf284ffb6968719c40ae6cd4085b` |
 | `qwen3guard-gen-0.6b.config.json` | `Qwen/Qwen3Guard-Gen-0.6B` at `fada3b2f655b89601929198343c94cd2f64d93cc` |
 | `qwen3guard-gen-4b.config.json` | `Qwen/Qwen3Guard-Gen-4B` at `6ec42827da0c1ff11e7a49dc269d2e810d27e108` |

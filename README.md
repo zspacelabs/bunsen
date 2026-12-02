@@ -230,6 +230,14 @@ run them.
   Qwen3-Coder-30B-A3B-Instruct: a mixture of experts for agentic coding;
   non-thinking chat, 256K context.
 
+* qwen/qwen3/qwen3-235b-a22b: [470.21 GB bf16; thinking: *thinking|no-thinking]
+  Qwen3-235B-A22B: a mixture of 128 experts, 22B active; thinking and
+  non-thinking chat. 470 GB in bf16.
+
+* qwen/qwen3/qwen3-coder-480b-a35b-instruct: [960.32 GB bf16; thinking: no-thinking]
+  Qwen3-Coder-480B-A35B-Instruct: a mixture of 160 experts, 35B active, for
+  agentic coding; non-thinking chat, 256K context. 960 GB in bf16.
+
 * qwen/qwen3/qwen3-4b-saferl: [8.06 GB bf16; thinking: *thinking|no-thinking]
   Qwen3-4B-SafeRL: Qwen3-4B tuned for safety by reinforcement learning,
   thinking and non-thinking chat.
@@ -287,6 +295,14 @@ run them.
 * qwen/qwen3.5/qwen3.5-35b-a3b-base: [71.92 GB bf16; thinking: no-thinking]
   Qwen3.5-35B-A3B-Base: the pretrained model, no chat tuning (its text
   model).
+
+* qwen/qwen3.5/qwen3.5-122b-a10b: [250.19 GB bf16; thinking: *thinking|no-thinking]
+  Qwen3.5-122B-A10B: a mixture of 256 experts, 10B active; thinking and
+  non-thinking chat (its text model). 250 GB in bf16.
+
+* qwen/qwen3.5/qwen3.5-397b-a17b: [806.81 GB bf16; thinking: *thinking|no-thinking]
+  Qwen3.5-397B-A17B: a mixture of 512 experts, 17B active; thinking and
+  non-thinking chat (its text model). 807 GB in bf16.
 
 # contract: gemma-lm
 # A Gemma 1, 2 or 3 text model, as transformers lays it out: its geometry

@@ -668,7 +668,8 @@ mod tests {
         );
         assert!(!plan.f32 && plan.bf16);
         let filter = plan.nextest_filter(Backend::Cuda);
-        let all = "qwen3_0_6b|qwen3_1_7b|qwen3_4b|qwen3_4b_instruct_2507|qwen3_8b|qwen3_30b_a3b";
+        let all = "qwen3_0_6b|qwen3_1_7b|qwen3_4b|qwen3_4b_instruct_2507|qwen3_8b|qwen3_30b_a3b|\
+                   qwen3_235b_a22b|qwen3_coder_480b_a35b_instruct";
         assert!(
             filter.ends_with(&format!(
                 " - (test(/(^|::)({all})(::|$)/) - binary(cuda_bf16)))"

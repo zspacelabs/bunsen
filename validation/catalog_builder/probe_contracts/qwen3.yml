@@ -1022,6 +1022,478 @@ qwen:
         $kind: resource
         $file: generation_config.json
         $format: generation_config.json
+    qwen3-235b-a22b:
+      $kind: build
+      $description: "Qwen3-235B-A22B: a mixture of 128 experts, 22B active; thinking and
+        non-thinking chat. 470 GB in bf16."
+      $license: Apache-2.0
+      $origin: https://huggingface.co/Qwen/Qwen3-235B-A22B
+      $template_class: hybrid
+      $contract: qwen3-lm
+      language:
+        - en
+        - zh
+        - "*"
+      parameters: 235093634560
+      $hub:
+        $repo: Qwen/Qwen3-235B-A22B
+        $revision: 8efa61729e24bd65b1d152b5ab5409052aa80e65
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $shards:
+          - $file: model-00001-of-00118.safetensors
+          - $file: model-00002-of-00118.safetensors
+          - $file: model-00003-of-00118.safetensors
+          - $file: model-00004-of-00118.safetensors
+          - $file: model-00005-of-00118.safetensors
+          - $file: model-00006-of-00118.safetensors
+          - $file: model-00007-of-00118.safetensors
+          - $file: model-00008-of-00118.safetensors
+          - $file: model-00009-of-00118.safetensors
+          - $file: model-00010-of-00118.safetensors
+          - $file: model-00011-of-00118.safetensors
+          - $file: model-00012-of-00118.safetensors
+          - $file: model-00013-of-00118.safetensors
+          - $file: model-00014-of-00118.safetensors
+          - $file: model-00015-of-00118.safetensors
+          - $file: model-00016-of-00118.safetensors
+          - $file: model-00017-of-00118.safetensors
+          - $file: model-00018-of-00118.safetensors
+          - $file: model-00019-of-00118.safetensors
+          - $file: model-00020-of-00118.safetensors
+          - $file: model-00021-of-00118.safetensors
+          - $file: model-00022-of-00118.safetensors
+          - $file: model-00023-of-00118.safetensors
+          - $file: model-00024-of-00118.safetensors
+          - $file: model-00025-of-00118.safetensors
+          - $file: model-00026-of-00118.safetensors
+          - $file: model-00027-of-00118.safetensors
+          - $file: model-00028-of-00118.safetensors
+          - $file: model-00029-of-00118.safetensors
+          - $file: model-00030-of-00118.safetensors
+          - $file: model-00031-of-00118.safetensors
+          - $file: model-00032-of-00118.safetensors
+          - $file: model-00033-of-00118.safetensors
+          - $file: model-00034-of-00118.safetensors
+          - $file: model-00035-of-00118.safetensors
+          - $file: model-00036-of-00118.safetensors
+          - $file: model-00037-of-00118.safetensors
+          - $file: model-00038-of-00118.safetensors
+          - $file: model-00039-of-00118.safetensors
+          - $file: model-00040-of-00118.safetensors
+          - $file: model-00041-of-00118.safetensors
+          - $file: model-00042-of-00118.safetensors
+          - $file: model-00043-of-00118.safetensors
+          - $file: model-00044-of-00118.safetensors
+          - $file: model-00045-of-00118.safetensors
+          - $file: model-00046-of-00118.safetensors
+          - $file: model-00047-of-00118.safetensors
+          - $file: model-00048-of-00118.safetensors
+          - $file: model-00049-of-00118.safetensors
+          - $file: model-00050-of-00118.safetensors
+          - $file: model-00051-of-00118.safetensors
+          - $file: model-00052-of-00118.safetensors
+          - $file: model-00053-of-00118.safetensors
+          - $file: model-00054-of-00118.safetensors
+          - $file: model-00055-of-00118.safetensors
+          - $file: model-00056-of-00118.safetensors
+          - $file: model-00057-of-00118.safetensors
+          - $file: model-00058-of-00118.safetensors
+          - $file: model-00059-of-00118.safetensors
+          - $file: model-00060-of-00118.safetensors
+          - $file: model-00061-of-00118.safetensors
+          - $file: model-00062-of-00118.safetensors
+          - $file: model-00063-of-00118.safetensors
+          - $file: model-00064-of-00118.safetensors
+          - $file: model-00065-of-00118.safetensors
+          - $file: model-00066-of-00118.safetensors
+          - $file: model-00067-of-00118.safetensors
+          - $file: model-00068-of-00118.safetensors
+          - $file: model-00069-of-00118.safetensors
+          - $file: model-00070-of-00118.safetensors
+          - $file: model-00071-of-00118.safetensors
+          - $file: model-00072-of-00118.safetensors
+          - $file: model-00073-of-00118.safetensors
+          - $file: model-00074-of-00118.safetensors
+          - $file: model-00075-of-00118.safetensors
+          - $file: model-00076-of-00118.safetensors
+          - $file: model-00077-of-00118.safetensors
+          - $file: model-00078-of-00118.safetensors
+          - $file: model-00079-of-00118.safetensors
+          - $file: model-00080-of-00118.safetensors
+          - $file: model-00081-of-00118.safetensors
+          - $file: model-00082-of-00118.safetensors
+          - $file: model-00083-of-00118.safetensors
+          - $file: model-00084-of-00118.safetensors
+          - $file: model-00085-of-00118.safetensors
+          - $file: model-00086-of-00118.safetensors
+          - $file: model-00087-of-00118.safetensors
+          - $file: model-00088-of-00118.safetensors
+          - $file: model-00089-of-00118.safetensors
+          - $file: model-00090-of-00118.safetensors
+          - $file: model-00091-of-00118.safetensors
+          - $file: model-00092-of-00118.safetensors
+          - $file: model-00093-of-00118.safetensors
+          - $file: model-00094-of-00118.safetensors
+          - $file: model-00095-of-00118.safetensors
+          - $file: model-00096-of-00118.safetensors
+          - $file: model-00097-of-00118.safetensors
+          - $file: model-00098-of-00118.safetensors
+          - $file: model-00099-of-00118.safetensors
+          - $file: model-00100-of-00118.safetensors
+          - $file: model-00101-of-00118.safetensors
+          - $file: model-00102-of-00118.safetensors
+          - $file: model-00103-of-00118.safetensors
+          - $file: model-00104-of-00118.safetensors
+          - $file: model-00105-of-00118.safetensors
+          - $file: model-00106-of-00118.safetensors
+          - $file: model-00107-of-00118.safetensors
+          - $file: model-00108-of-00118.safetensors
+          - $file: model-00109-of-00118.safetensors
+          - $file: model-00110-of-00118.safetensors
+          - $file: model-00111-of-00118.safetensors
+          - $file: model-00112-of-00118.safetensors
+          - $file: model-00113-of-00118.safetensors
+          - $file: model-00114-of-00118.safetensors
+          - $file: model-00115-of-00118.safetensors
+          - $file: model-00116-of-00118.safetensors
+          - $file: model-00117-of-00118.safetensors
+          - $file: model-00118-of-00118.safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+    qwen3-coder-480b-a35b-instruct:
+      $kind: build
+      $description: "Qwen3-Coder-480B-A35B-Instruct: a mixture of 160 experts, 35B active, for
+        agentic coding; non-thinking chat, 256K context. 960 GB in bf16."
+      $license: Apache-2.0
+      $origin: https://huggingface.co/Qwen/Qwen3-Coder-480B-A35B-Instruct
+      $contract: qwen3-lm
+      language:
+        - en
+        - zh
+        - "*"
+      instruct: true
+      reasoning: false
+      parameters: 480154875392
+      $hub:
+        $repo: Qwen/Qwen3-Coder-480B-A35B-Instruct
+        $revision: 9d90cf8fca1bf7b7acca42d3fc9ae694a2194069
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+      $presets:
+        $axes:
+          thinking:
+            $offers:
+              - no-thinking
+            $default: no-thinking
+        no-thinking:
+          $description: "Answer at once: this model doesn't think."
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $shards:
+          - $file: model-00001-of-00241.safetensors
+          - $file: model-00002-of-00241.safetensors
+          - $file: model-00003-of-00241.safetensors
+          - $file: model-00004-of-00241.safetensors
+          - $file: model-00005-of-00241.safetensors
+          - $file: model-00006-of-00241.safetensors
+          - $file: model-00007-of-00241.safetensors
+          - $file: model-00008-of-00241.safetensors
+          - $file: model-00009-of-00241.safetensors
+          - $file: model-00010-of-00241.safetensors
+          - $file: model-00011-of-00241.safetensors
+          - $file: model-00012-of-00241.safetensors
+          - $file: model-00013-of-00241.safetensors
+          - $file: model-00014-of-00241.safetensors
+          - $file: model-00015-of-00241.safetensors
+          - $file: model-00016-of-00241.safetensors
+          - $file: model-00017-of-00241.safetensors
+          - $file: model-00018-of-00241.safetensors
+          - $file: model-00019-of-00241.safetensors
+          - $file: model-00020-of-00241.safetensors
+          - $file: model-00021-of-00241.safetensors
+          - $file: model-00022-of-00241.safetensors
+          - $file: model-00023-of-00241.safetensors
+          - $file: model-00024-of-00241.safetensors
+          - $file: model-00025-of-00241.safetensors
+          - $file: model-00026-of-00241.safetensors
+          - $file: model-00027-of-00241.safetensors
+          - $file: model-00028-of-00241.safetensors
+          - $file: model-00029-of-00241.safetensors
+          - $file: model-00030-of-00241.safetensors
+          - $file: model-00031-of-00241.safetensors
+          - $file: model-00032-of-00241.safetensors
+          - $file: model-00033-of-00241.safetensors
+          - $file: model-00034-of-00241.safetensors
+          - $file: model-00035-of-00241.safetensors
+          - $file: model-00036-of-00241.safetensors
+          - $file: model-00037-of-00241.safetensors
+          - $file: model-00038-of-00241.safetensors
+          - $file: model-00039-of-00241.safetensors
+          - $file: model-00040-of-00241.safetensors
+          - $file: model-00041-of-00241.safetensors
+          - $file: model-00042-of-00241.safetensors
+          - $file: model-00043-of-00241.safetensors
+          - $file: model-00044-of-00241.safetensors
+          - $file: model-00045-of-00241.safetensors
+          - $file: model-00046-of-00241.safetensors
+          - $file: model-00047-of-00241.safetensors
+          - $file: model-00048-of-00241.safetensors
+          - $file: model-00049-of-00241.safetensors
+          - $file: model-00050-of-00241.safetensors
+          - $file: model-00051-of-00241.safetensors
+          - $file: model-00052-of-00241.safetensors
+          - $file: model-00053-of-00241.safetensors
+          - $file: model-00054-of-00241.safetensors
+          - $file: model-00055-of-00241.safetensors
+          - $file: model-00056-of-00241.safetensors
+          - $file: model-00057-of-00241.safetensors
+          - $file: model-00058-of-00241.safetensors
+          - $file: model-00059-of-00241.safetensors
+          - $file: model-00060-of-00241.safetensors
+          - $file: model-00061-of-00241.safetensors
+          - $file: model-00062-of-00241.safetensors
+          - $file: model-00063-of-00241.safetensors
+          - $file: model-00064-of-00241.safetensors
+          - $file: model-00065-of-00241.safetensors
+          - $file: model-00066-of-00241.safetensors
+          - $file: model-00067-of-00241.safetensors
+          - $file: model-00068-of-00241.safetensors
+          - $file: model-00069-of-00241.safetensors
+          - $file: model-00070-of-00241.safetensors
+          - $file: model-00071-of-00241.safetensors
+          - $file: model-00072-of-00241.safetensors
+          - $file: model-00073-of-00241.safetensors
+          - $file: model-00074-of-00241.safetensors
+          - $file: model-00075-of-00241.safetensors
+          - $file: model-00076-of-00241.safetensors
+          - $file: model-00077-of-00241.safetensors
+          - $file: model-00078-of-00241.safetensors
+          - $file: model-00079-of-00241.safetensors
+          - $file: model-00080-of-00241.safetensors
+          - $file: model-00081-of-00241.safetensors
+          - $file: model-00082-of-00241.safetensors
+          - $file: model-00083-of-00241.safetensors
+          - $file: model-00084-of-00241.safetensors
+          - $file: model-00085-of-00241.safetensors
+          - $file: model-00086-of-00241.safetensors
+          - $file: model-00087-of-00241.safetensors
+          - $file: model-00088-of-00241.safetensors
+          - $file: model-00089-of-00241.safetensors
+          - $file: model-00090-of-00241.safetensors
+          - $file: model-00091-of-00241.safetensors
+          - $file: model-00092-of-00241.safetensors
+          - $file: model-00093-of-00241.safetensors
+          - $file: model-00094-of-00241.safetensors
+          - $file: model-00095-of-00241.safetensors
+          - $file: model-00096-of-00241.safetensors
+          - $file: model-00097-of-00241.safetensors
+          - $file: model-00098-of-00241.safetensors
+          - $file: model-00099-of-00241.safetensors
+          - $file: model-00100-of-00241.safetensors
+          - $file: model-00101-of-00241.safetensors
+          - $file: model-00102-of-00241.safetensors
+          - $file: model-00103-of-00241.safetensors
+          - $file: model-00104-of-00241.safetensors
+          - $file: model-00105-of-00241.safetensors
+          - $file: model-00106-of-00241.safetensors
+          - $file: model-00107-of-00241.safetensors
+          - $file: model-00108-of-00241.safetensors
+          - $file: model-00109-of-00241.safetensors
+          - $file: model-00110-of-00241.safetensors
+          - $file: model-00111-of-00241.safetensors
+          - $file: model-00112-of-00241.safetensors
+          - $file: model-00113-of-00241.safetensors
+          - $file: model-00114-of-00241.safetensors
+          - $file: model-00115-of-00241.safetensors
+          - $file: model-00116-of-00241.safetensors
+          - $file: model-00117-of-00241.safetensors
+          - $file: model-00118-of-00241.safetensors
+          - $file: model-00119-of-00241.safetensors
+          - $file: model-00120-of-00241.safetensors
+          - $file: model-00121-of-00241.safetensors
+          - $file: model-00122-of-00241.safetensors
+          - $file: model-00123-of-00241.safetensors
+          - $file: model-00124-of-00241.safetensors
+          - $file: model-00125-of-00241.safetensors
+          - $file: model-00126-of-00241.safetensors
+          - $file: model-00127-of-00241.safetensors
+          - $file: model-00128-of-00241.safetensors
+          - $file: model-00129-of-00241.safetensors
+          - $file: model-00130-of-00241.safetensors
+          - $file: model-00131-of-00241.safetensors
+          - $file: model-00132-of-00241.safetensors
+          - $file: model-00133-of-00241.safetensors
+          - $file: model-00134-of-00241.safetensors
+          - $file: model-00135-of-00241.safetensors
+          - $file: model-00136-of-00241.safetensors
+          - $file: model-00137-of-00241.safetensors
+          - $file: model-00138-of-00241.safetensors
+          - $file: model-00139-of-00241.safetensors
+          - $file: model-00140-of-00241.safetensors
+          - $file: model-00141-of-00241.safetensors
+          - $file: model-00142-of-00241.safetensors
+          - $file: model-00143-of-00241.safetensors
+          - $file: model-00144-of-00241.safetensors
+          - $file: model-00145-of-00241.safetensors
+          - $file: model-00146-of-00241.safetensors
+          - $file: model-00147-of-00241.safetensors
+          - $file: model-00148-of-00241.safetensors
+          - $file: model-00149-of-00241.safetensors
+          - $file: model-00150-of-00241.safetensors
+          - $file: model-00151-of-00241.safetensors
+          - $file: model-00152-of-00241.safetensors
+          - $file: model-00153-of-00241.safetensors
+          - $file: model-00154-of-00241.safetensors
+          - $file: model-00155-of-00241.safetensors
+          - $file: model-00156-of-00241.safetensors
+          - $file: model-00157-of-00241.safetensors
+          - $file: model-00158-of-00241.safetensors
+          - $file: model-00159-of-00241.safetensors
+          - $file: model-00160-of-00241.safetensors
+          - $file: model-00161-of-00241.safetensors
+          - $file: model-00162-of-00241.safetensors
+          - $file: model-00163-of-00241.safetensors
+          - $file: model-00164-of-00241.safetensors
+          - $file: model-00165-of-00241.safetensors
+          - $file: model-00166-of-00241.safetensors
+          - $file: model-00167-of-00241.safetensors
+          - $file: model-00168-of-00241.safetensors
+          - $file: model-00169-of-00241.safetensors
+          - $file: model-00170-of-00241.safetensors
+          - $file: model-00171-of-00241.safetensors
+          - $file: model-00172-of-00241.safetensors
+          - $file: model-00173-of-00241.safetensors
+          - $file: model-00174-of-00241.safetensors
+          - $file: model-00175-of-00241.safetensors
+          - $file: model-00176-of-00241.safetensors
+          - $file: model-00177-of-00241.safetensors
+          - $file: model-00178-of-00241.safetensors
+          - $file: model-00179-of-00241.safetensors
+          - $file: model-00180-of-00241.safetensors
+          - $file: model-00181-of-00241.safetensors
+          - $file: model-00182-of-00241.safetensors
+          - $file: model-00183-of-00241.safetensors
+          - $file: model-00184-of-00241.safetensors
+          - $file: model-00185-of-00241.safetensors
+          - $file: model-00186-of-00241.safetensors
+          - $file: model-00187-of-00241.safetensors
+          - $file: model-00188-of-00241.safetensors
+          - $file: model-00189-of-00241.safetensors
+          - $file: model-00190-of-00241.safetensors
+          - $file: model-00191-of-00241.safetensors
+          - $file: model-00192-of-00241.safetensors
+          - $file: model-00193-of-00241.safetensors
+          - $file: model-00194-of-00241.safetensors
+          - $file: model-00195-of-00241.safetensors
+          - $file: model-00196-of-00241.safetensors
+          - $file: model-00197-of-00241.safetensors
+          - $file: model-00198-of-00241.safetensors
+          - $file: model-00199-of-00241.safetensors
+          - $file: model-00200-of-00241.safetensors
+          - $file: model-00201-of-00241.safetensors
+          - $file: model-00202-of-00241.safetensors
+          - $file: model-00203-of-00241.safetensors
+          - $file: model-00204-of-00241.safetensors
+          - $file: model-00205-of-00241.safetensors
+          - $file: model-00206-of-00241.safetensors
+          - $file: model-00207-of-00241.safetensors
+          - $file: model-00208-of-00241.safetensors
+          - $file: model-00209-of-00241.safetensors
+          - $file: model-00210-of-00241.safetensors
+          - $file: model-00211-of-00241.safetensors
+          - $file: model-00212-of-00241.safetensors
+          - $file: model-00213-of-00241.safetensors
+          - $file: model-00214-of-00241.safetensors
+          - $file: model-00215-of-00241.safetensors
+          - $file: model-00216-of-00241.safetensors
+          - $file: model-00217-of-00241.safetensors
+          - $file: model-00218-of-00241.safetensors
+          - $file: model-00219-of-00241.safetensors
+          - $file: model-00220-of-00241.safetensors
+          - $file: model-00221-of-00241.safetensors
+          - $file: model-00222-of-00241.safetensors
+          - $file: model-00223-of-00241.safetensors
+          - $file: model-00224-of-00241.safetensors
+          - $file: model-00225-of-00241.safetensors
+          - $file: model-00226-of-00241.safetensors
+          - $file: model-00227-of-00241.safetensors
+          - $file: model-00228-of-00241.safetensors
+          - $file: model-00229-of-00241.safetensors
+          - $file: model-00230-of-00241.safetensors
+          - $file: model-00231-of-00241.safetensors
+          - $file: model-00232-of-00241.safetensors
+          - $file: model-00233-of-00241.safetensors
+          - $file: model-00234-of-00241.safetensors
+          - $file: model-00235-of-00241.safetensors
+          - $file: model-00236-of-00241.safetensors
+          - $file: model-00237-of-00241.safetensors
+          - $file: model-00238-of-00241.safetensors
+          - $file: model-00239-of-00241.safetensors
+          - $file: model-00240-of-00241.safetensors
+          - $file: model-00241-of-00241.safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
     qwen3-4b-saferl:
       $kind: build
       $description: "Qwen3-4B-SafeRL: Qwen3-4B tuned for safety by reinforcement learning, thinking

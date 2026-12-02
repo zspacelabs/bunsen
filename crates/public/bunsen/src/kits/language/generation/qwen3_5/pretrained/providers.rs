@@ -96,6 +96,8 @@ mod tests {
             "qwen3.5-27b",
             "qwen3.5-35b-a3b",
             "qwen3.5-35b-a3b-base",
+            "qwen3.5-122b-a10b",
+            "qwen3.5-397b-a17b",
         ];
         assert_eq!(
             factory.ids(),

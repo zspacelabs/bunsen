@@ -30,6 +30,10 @@
 //!   of which 8 run per token (3B parameters active of 30B), 61 GB in bf16, 122
 //!   GB in f32: past one device, so a CPU target (the `qwen3-30b-a3b` and
 //!   `qwen3-30b-a3b-2507` prefabs).
+//! - `qwen/qwen3-235b-a22b` and `qwen/qwen3-coder-480b-a35b-instruct`: the
+//!   larger mixtures of experts, 470 and 960 GB in bf16, past a workstation's
+//!   memory: rows whose checkpoints are checked from their shards' headers (the
+//!   `qwen3-235b-a22b` and `qwen3-coder-480b-a35b` prefabs).
 //! - `qwen/qwen3-4b-saferl`: `Qwen3-4B` tuned for safety by reinforcement
 //!   learning, 8.0 GB.
 //! - `qwen/qwen3guard-gen-0.6b`, `qwen/qwen3guard-gen-4b`,

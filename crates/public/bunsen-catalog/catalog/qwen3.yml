@@ -1681,6 +1681,1259 @@ qwen:
           - $hub:
               $repo: Qwen/Qwen3-Coder-30B-A3B-Instruct
               $revision: b2cff646eb4bb1d68355c01b18ae02e7cf42d120
+    qwen3-235b-a22b:
+      $kind: build
+      $description: "Qwen3-235B-A22B: a mixture of 128 experts, 22B active; thinking and
+        non-thinking chat. 470 GB in bf16."
+      $template_class: hybrid
+      $license: Apache-2.0
+      $origin: https://huggingface.co/Qwen/Qwen3-235B-A22B
+      $contract: qwen3-lm
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        generation_config: generation_config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+      language:
+        - en
+        - zh
+        - "*"
+      parameters: 235093634560
+      $presets:
+        $common:
+          generation:
+            chat_template:
+              file: tokenizer_config
+            sampling:
+              min_p: null
+              temperature: 0.6
+              top_k: 20
+              top_p: 0.95
+            stop_ids:
+              - 151645
+              - 151643
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $sha256: 53dd34fac4a29fc7ee58fa9d92c7892ea6884431c3bd3d0dc93def7bbd0b8b78
+        $size: 3332207
+        $dtype: bfloat16
+        $sources:
+          - $hub:
+              $repo: Qwen/Qwen3-235B-A22B
+              $revision: 8efa61729e24bd65b1d152b5ab5409052aa80e65
+        $shards:
+          - $file: model-00001-of-00118.safetensors
+            $sha256: 75eae88411054e9ee9118e041d96d0304531e45a62694414bc4416e438096ace
+            $size: 3993004560
+          - $file: model-00002-of-00118.safetensors
+            $sha256: b89fad4bb1e64f13e4ae03fd22718f2f3ee0a456b8ee88d39b0211a9a8636822
+            $size: 3994081856
+          - $file: model-00003-of-00118.safetensors
+            $sha256: e1aace4cbd700af14716112edb4d2707e1a7b91bd6798eb788d898093e7c2506
+            $size: 3994081856
+          - $file: model-00004-of-00118.safetensors
+            $sha256: ce80ea5ce5eed1f00b2943883730171e902330245837345c1c2f24bfe7b34316
+            $size: 3988822448
+          - $file: model-00005-of-00118.safetensors
+            $sha256: d580693e4c7034b5145c6910c0b51953806f0d95547a170704d538a5130f3772
+            $size: 3994081784
+          - $file: model-00006-of-00118.safetensors
+            $sha256: fae446c060012bf9890af22194f4b933b2383dd7468f305cb4068544a6ec724c
+            $size: 3994081856
+          - $file: model-00007-of-00118.safetensors
+            $sha256: 97f8306de346feb0ac0b084a0334c4db98b8ae5812fb24f6c4212d397093a941
+            $size: 3994081856
+          - $file: model-00008-of-00118.safetensors
+            $sha256: a12aa81dd86b4e999047923595013ffa03103c9c53b8428e0c89573d3406bc0b
+            $size: 3994081856
+          - $file: model-00009-of-00118.safetensors
+            $sha256: 0d98a06270a8154bd02a5801c2a99ec40b15651f5db6a20b6399444b9017a93a
+            $size: 3988822456
+          - $file: model-00010-of-00118.safetensors
+            $sha256: 798124993d5266992176a907e76f4b9c3e6fc2f3ee17a0b3dc6cc6e01fbc6cde
+            $size: 3994081784
+          - $file: model-00011-of-00118.safetensors
+            $sha256: cc5a8f81f5564d0ce28fdcbdbccc9acbda4f473d955529b8f2c06191b0547b0a
+            $size: 3994081856
+          - $file: model-00012-of-00118.safetensors
+            $sha256: 57efa06c74ebb9d463674b3b8905fada9fb51eb08b6b2b98079dcfcdea610e8d
+            $size: 3994081856
+          - $file: model-00013-of-00118.safetensors
+            $sha256: ea074b3e4e4764a8aa88617ada94f70faa11b2902242a072b28454098b03b6ee
+            $size: 3994081944
+          - $file: model-00014-of-00118.safetensors
+            $sha256: 3f0d64859756404e66b3ee63696b6ac1e3d1bd12d3d0b13f56e2658eb002da4b
+            $size: 3988822776
+          - $file: model-00015-of-00118.safetensors
+            $sha256: 1f8e20fb8f2991ff632895da7052e1a2fc1d3dfb4b08cbb4f8f19e212892555d
+            $size: 3994082088
+          - $file: model-00016-of-00118.safetensors
+            $sha256: 5e77ed028c0043b52569019edd6f48b75ce8711a2e9e116f4dc14bdc13a7b7c5
+            $size: 3994082176
+          - $file: model-00017-of-00118.safetensors
+            $sha256: 3222dad8984fa4186b6ad532e33c724620493669e6edbc1842c606972cc56638
+            $size: 3994082176
+          - $file: model-00018-of-00118.safetensors
+            $sha256: 12f2401d9f984192f01d9c6065fae4857f28d47e3aa83cbc3aa765cd044863fc
+            $size: 3994082176
+          - $file: model-00019-of-00118.safetensors
+            $sha256: 89ac32832cdaa0f2661bb67bcf9dc7a189bed2890c831ffacc8d0b7bceb2d04f
+            $size: 3988822776
+          - $file: model-00020-of-00118.safetensors
+            $sha256: 66d149559efc49d3c59398acdf6e379ed9f917a3f766067203c15d7a3423ded1
+            $size: 3994082088
+          - $file: model-00021-of-00118.safetensors
+            $sha256: c19ad22879679d4fdb19632ea3c397a05f2ee963c60e48ad69082b88e18d18d7
+            $size: 3994082168
+          - $file: model-00022-of-00118.safetensors
+            $sha256: 1e8e67642cc6f4fc9dc32e70b0a6452fd375fe83cf95639c177933c3e4290e9d
+            $size: 3994082176
+          - $file: model-00023-of-00118.safetensors
+            $sha256: 7892270496fec53cbd2c17929aa04bcbb6b8ab657d4ee27f1783ad1de367f14a
+            $size: 3994082176
+          - $file: model-00024-of-00118.safetensors
+            $sha256: 062b04307995990987c9cf2073859af1a6169be1185b0c769d3ee5dc902f46d5
+            $size: 3938507240
+          - $file: model-00025-of-00118.safetensors
+            $sha256: e8bfc33a5f0bd9542434a6205258f3a2cd22cdabfdfd6d39e262e41252104efd
+            $size: 3994065488
+          - $file: model-00026-of-00118.safetensors
+            $sha256: a565c263aa17f8d4af389ef2d093e734710e9dcc238a43d7a4aee213bd5900aa
+            $size: 3994082168
+          - $file: model-00027-of-00118.safetensors
+            $sha256: 6bcd52f15b6d48951eacef7334ed350d539b7480e89502bbcbaa9289d948aedb
+            $size: 3994082176
+          - $file: model-00028-of-00118.safetensors
+            $sha256: 18633671294c9ea5555cef3c96a44bf12c37c088f456b7ed39a2bba620d0ea0e
+            $size: 3994082176
+          - $file: model-00029-of-00118.safetensors
+            $sha256: 72751de14395df1524421ebd9f6d13eef5a110b29a0dd4c05877a05fb6e7b05e
+            $size: 3997227600
+          - $file: model-00030-of-00118.safetensors
+            $sha256: 239e308345e8005af5e98a09a3420c746fad2f64951612687ab7dccd0924bc30
+            $size: 3998260320
+          - $file: model-00031-of-00118.safetensors
+            $sha256: 1aa2aef0063200ce05ac1830c2df6e069ff077953b063fd189ec61975a5e82e8
+            $size: 3994082160
+          - $file: model-00032-of-00118.safetensors
+            $sha256: f4ebd2c7d14a450a2b4a97345940a4e1a92d31f3b3b21b3467e423f46315d30c
+            $size: 3994082176
+          - $file: model-00033-of-00118.safetensors
+            $sha256: 073bf0891cfa2b53b7e9de6897b258e2f969081ae739e816223b9dcf4537e239
+            $size: 3994082176
+          - $file: model-00034-of-00118.safetensors
+            $sha256: be12b5da1c226e158d304fcfb525bb9a41f8f23cf135aaa365c8e932a948d4ac
+            $size: 3994082200
+          - $file: model-00035-of-00118.safetensors
+            $sha256: 3122332b5c25225c21d76bd437f01f914ca9050aceb76e56abaf3622a6f781c9
+            $size: 3988822680
+          - $file: model-00036-of-00118.safetensors
+            $sha256: 1cd377ce5dda245b0692363661b4d8860e37763c3d1975161edd36b2ac230abd
+            $size: 3994082152
+          - $file: model-00037-of-00118.safetensors
+            $sha256: 3ac7d27eaddbc322d9a74e3f02a9f1078a76be645f9b9f00bc7f09e6f461d0e4
+            $size: 3994082176
+          - $file: model-00038-of-00118.safetensors
+            $sha256: 1db1b70762854943b6ce3d625fffa4fae0feef49b1b2a6fefa14f8999b6fed76
+            $size: 3994082176
+          - $file: model-00039-of-00118.safetensors
+            $sha256: e79f4b3527e28a6111da88b81941220aac8f36e07565066e64597385220c4fd2
+            $size: 3994082200
+          - $file: model-00040-of-00118.safetensors
+            $sha256: 9acbd0cfe5f2795121199493ed0ef8d8b46de697d80741ae2d5536c51287879b
+            $size: 3988822696
+          - $file: model-00041-of-00118.safetensors
+            $sha256: ac152650f79f6cec82d5206ac1c4463de0ff542b573667b977914be1a3eaf556
+            $size: 3994082152
+          - $file: model-00042-of-00118.safetensors
+            $sha256: 4ebd01dd884d58f2032850b61e26876822009c190d818051414f22a8d0116bec
+            $size: 3994082176
+          - $file: model-00043-of-00118.safetensors
+            $sha256: 9680cf81b058b657ca5183cd9dcee77a4c10296375b959f59ca3f17240d2ba16
+            $size: 3994082176
+          - $file: model-00044-of-00118.safetensors
+            $sha256: 1e7c6b7286ab753ca112e415e5bca14cc00c92717702d3fa7a395d47bf7b0209
+            $size: 3994082192
+          - $file: model-00045-of-00118.safetensors
+            $sha256: 9501e62d7d663fd230b181a3704c0e8012e0fcb8d629b4f8a0ada1837cc6d68b
+            $size: 3988822704
+          - $file: model-00046-of-00118.safetensors
+            $sha256: dcb07ff5fcd3e24c61b8d05d393878ced386fbb41585bf94d8e873c8049c73a6
+            $size: 3994082144
+          - $file: model-00047-of-00118.safetensors
+            $sha256: 3fcda41a1a4b720acbb6c59a96b59684e84c9660e76281c0d2331ad19a54a00a
+            $size: 3994082176
+          - $file: model-00048-of-00118.safetensors
+            $sha256: 23e4c67702e340aeda8c2b6472071361fdb66e5ab1a2dd7963b10dae653dc3a9
+            $size: 3994082176
+          - $file: model-00049-of-00118.safetensors
+            $sha256: 1ebc659014363d70be2a3ecdb40ab4f0586d1b4fe9b42b62731fad4ca27908e7
+            $size: 3994082184
+          - $file: model-00050-of-00118.safetensors
+            $sha256: c7ec7f9b4bce28279fbf2d3f6c15e5b5b6e585dbb1e56e1d40cf4afb50ed22c5
+            $size: 3988822712
+          - $file: model-00051-of-00118.safetensors
+            $sha256: f0ff2ec392661dfd6f360a6ef1f86fa86657d6d9e0b32eb8b09673714cd531ab
+            $size: 3994082136
+          - $file: model-00052-of-00118.safetensors
+            $sha256: 0c3f767ab2b766586aa2078209675a1aa044e3f7c9db3af838cbb635ff67f79e
+            $size: 3994082176
+          - $file: model-00053-of-00118.safetensors
+            $sha256: 77f5087c68d3cf6387270de7f2e82e164e2d61210e271c9684b15b3bb85dddf8
+            $size: 3994082176
+          - $file: model-00054-of-00118.safetensors
+            $sha256: 8c4288ad2881890219d246828d40b6f74dddeb46942182ef944089064bb765da
+            $size: 3994082184
+          - $file: model-00055-of-00118.safetensors
+            $sha256: d25fc3504557d5480c0b38f84e37876ff96a5fec960f09ba14a392cdaf7383b0
+            $size: 3988822728
+          - $file: model-00056-of-00118.safetensors
+            $sha256: bae7efe8b668d9d384168914e734a0df9d13df7da5cc0cbe38c75f0b720b16b3
+            $size: 3994082136
+          - $file: model-00057-of-00118.safetensors
+            $sha256: 1e6a7cb6fbf4e7e4c18c54fb22b4aae76964e5ec32d95b8fb5a9d6234eb3f280
+            $size: 3994082176
+          - $file: model-00058-of-00118.safetensors
+            $sha256: 310f3a69a9cffac77b23bde908679fd7eb41c5e98d7ab2a2f19dec247852cba7
+            $size: 3994082176
+          - $file: model-00059-of-00118.safetensors
+            $sha256: 09fa70af18e1beadbac8ff43723a7b39ecef3b1249cd851c77b8f5361c6924e3
+            $size: 3994082176
+          - $file: model-00060-of-00118.safetensors
+            $sha256: f30c0ff61db8b96b539598bc85ed0da4ceb8626766297b31ebb40423d7e904e9
+            $size: 3988822736
+          - $file: model-00061-of-00118.safetensors
+            $sha256: da2a558b756c5e8b32c1b2e6bfdcca14a62c5856412137c5edac324f26c464cb
+            $size: 3994082128
+          - $file: model-00062-of-00118.safetensors
+            $sha256: 1e0d80e85d6cdf7b4ec57b748bb2bd8d459ad1abdadc8dd18234227b22133a3d
+            $size: 3994082176
+          - $file: model-00063-of-00118.safetensors
+            $sha256: 21f034daee1d4e4b6a67fe110803dce97b45b108924254a1ebe3eb34f40d759b
+            $size: 3994082176
+          - $file: model-00064-of-00118.safetensors
+            $sha256: 34fa5fe3e9f49bc9ce005188bdefcfd9fd28816280905f7061ac8119365f8674
+            $size: 3994082176
+          - $file: model-00065-of-00118.safetensors
+            $sha256: 8a9af5a040ab909538e3e8bf91d5a4932ed106a954ded52dd8db1aa22dd934df
+            $size: 3988822744
+          - $file: model-00066-of-00118.safetensors
+            $sha256: 3eb550803e01c3a7634a52f14c58e55faa305f82d7e8e8ba196a557cbe5e953e
+            $size: 3994082120
+          - $file: model-00067-of-00118.safetensors
+            $sha256: 231fe6af19bd475f06d3d1628807d8459a8f7033c0c5fe69b9deb614d7969686
+            $size: 3994082176
+          - $file: model-00068-of-00118.safetensors
+            $sha256: 97015ab541e6f0a489cfa286a67f0ac4fbd0071ce7f11101465b71c68ffd0928
+            $size: 3994082176
+          - $file: model-00069-of-00118.safetensors
+            $sha256: b4d4014a3dfc14d80293a9cb6cff2bffadc960e4c40fcfa9dc445279adb9e135
+            $size: 3994082176
+          - $file: model-00070-of-00118.safetensors
+            $sha256: c81bb924cf2e806ec1ff7a2351d317aa9de2d9f34f0de0102c856272cda2a51b
+            $size: 3988822752
+          - $file: model-00071-of-00118.safetensors
+            $sha256: dc51c98fc843e00fd0f4f79bfe0e2b1634cb7021d3d845021ac74200759bd0fd
+            $size: 3994082120
+          - $file: model-00072-of-00118.safetensors
+            $sha256: e31d49c44a2667a6cd98e615c513c4a33ed9310f63165856ee957c0cd5841647
+            $size: 3994082176
+          - $file: model-00073-of-00118.safetensors
+            $sha256: a2bbeb7b3dc05d64a13b63c55a45c568350bcef6cd4eaed8d4f4a350517babdb
+            $size: 3994082176
+          - $file: model-00074-of-00118.safetensors
+            $sha256: c8b1cd2d33c424c52550c47813194ced143da8d8c3d2fd298e99fa98e4762787
+            $size: 3994082176
+          - $file: model-00075-of-00118.safetensors
+            $sha256: 34408f0ab290c533df398f1c2bc928d4158d66d447b6f05e6e1cc195f4f900c1
+            $size: 3988822752
+          - $file: model-00076-of-00118.safetensors
+            $sha256: 79e9d8c532fd1e1ef6b6fd1a1c8a86ac473c0a281054e142ce046e1ebdc3c8c3
+            $size: 3994082112
+          - $file: model-00077-of-00118.safetensors
+            $sha256: 54a7e4d84a1d7d00756f0aef4eec086b9cfe4f99e2b44b64cbfd0510ceb69be2
+            $size: 3994082176
+          - $file: model-00078-of-00118.safetensors
+            $sha256: 4cb47e52eed7382d615213a40cb6e1a7a6d0921a78462ff533768b30a87157b1
+            $size: 3994082176
+          - $file: model-00079-of-00118.safetensors
+            $sha256: cdb1b75d83e8351c83ac9a7b66c06e642549df176cb64b71b8d0f48e05f66495
+            $size: 3994082176
+          - $file: model-00080-of-00118.safetensors
+            $sha256: 6831a43b7cc37e6dfd28a6f94a5eda7c0050c12ca48a5e15a822b9aaeada4c6b
+            $size: 3988822760
+          - $file: model-00081-of-00118.safetensors
+            $sha256: fb773bdf512f8c57e14fbf48b1788eda47471bfb1028186d1abcc9efbaed3b2e
+            $size: 3994082112
+          - $file: model-00082-of-00118.safetensors
+            $sha256: e0a1ffe2e29e70bb6b623a8a307807d03eb189d18f26664f513a1c4f3e5791c8
+            $size: 3994082176
+          - $file: model-00083-of-00118.safetensors
+            $sha256: 3ab848ff9d2fd04ae5310420669286be57398d1c9a1fc407e52b7c6aa1c6a6d6
+            $size: 3994082176
+          - $file: model-00084-of-00118.safetensors
+            $sha256: 257f2401ddfe5be15b9cfa17ab6f82b850cd3ad5844c36a496f2da6a12b29a22
+            $size: 3994082176
+          - $file: model-00085-of-00118.safetensors
+            $sha256: e01622df1c2cf87cc0f32d93044207252726734abb9883805ab74a3c9eecea27
+            $size: 3988822768
+          - $file: model-00086-of-00118.safetensors
+            $sha256: 728e9cedfdf92dd48bea83dddd88110c4b2ffa597030268203aae104db21934d
+            $size: 3994082104
+          - $file: model-00087-of-00118.safetensors
+            $sha256: 778d696225d1b4c77dcfd93da6bef3c7ba1da47e71048444023529cfdfeadca8
+            $size: 3994082176
+          - $file: model-00088-of-00118.safetensors
+            $sha256: 1f5b5bd9c1c12dbb33b26eed5cc018d341c3f18cadeef290b4e2e917651ec322
+            $size: 3994082176
+          - $file: model-00089-of-00118.safetensors
+            $sha256: 4b948e1a8113998bff3f95ef0e70f20e0e5bf88d58f1c0d273aa36e66286dba1
+            $size: 3994082176
+          - $file: model-00090-of-00118.safetensors
+            $sha256: 8cd7d34e010b6fa8f0cec68e7848329fbae36a6769f55d7ecd8d8b2ffedb45c2
+            $size: 3988822768
+          - $file: model-00091-of-00118.safetensors
+            $sha256: 06af6182c5e98772ebb4bf86dc6ccd34662db19585b72bf93b423ce025b95d0d
+            $size: 3994082096
+          - $file: model-00092-of-00118.safetensors
+            $sha256: 0e2e784463444d4c471a2e05ddb941a6a2b059095689086b61c5202b5bb55faa
+            $size: 3994082176
+          - $file: model-00093-of-00118.safetensors
+            $sha256: 563cca12e41e730d979ae90f59f093df93fe8ddc51b6daa17dff0f33c2cdf909
+            $size: 3994082176
+          - $file: model-00094-of-00118.safetensors
+            $sha256: 778ca76b4a0fe7df060d97d551bb53ca336cab51f23c7cd53afd0e9b15d20924
+            $size: 3994082176
+          - $file: model-00095-of-00118.safetensors
+            $sha256: ebcb39892d3268bc38f3279f8b83aa305663e63f697d4135dffca5cea6090f42
+            $size: 3988822776
+          - $file: model-00096-of-00118.safetensors
+            $sha256: 9a7afadb0f21809b3473101611faee88ab73ebd814eda222c6dcec887f2920be
+            $size: 3994082088
+          - $file: model-00097-of-00118.safetensors
+            $sha256: 1e733d139bb78c709f87e6ba2362d2cc4b9e31ab5ab9658ce7e52a59520a97c2
+            $size: 3994082176
+          - $file: model-00098-of-00118.safetensors
+            $sha256: f7b19197dc5eaf8317925235d7844f5056f57f270a901f62da0b2ee66621f0ae
+            $size: 3994082176
+          - $file: model-00099-of-00118.safetensors
+            $sha256: 3221eb1c2e1332a78e68ecf58a3eba111a9afd0ba853fe50ffbb69f9f948b2fc
+            $size: 3994082176
+          - $file: model-00100-of-00118.safetensors
+            $sha256: 01a28def81911bbefb005ba9a095f288e80eb337a38b588feeaabf219aa0e4d4
+            $size: 3988822784
+          - $file: model-00101-of-00118.safetensors
+            $sha256: 068c07e8b7887f93ab6593a057bf5f38ab026eb71343fcf5c7929a2ccbe5a44e
+            $size: 3994082088
+          - $file: model-00102-of-00118.safetensors
+            $sha256: 78a19f87fb598aa9542b1dfc8a129942735ad682a59429999a4c6ad2e0cdd381
+            $size: 3994082168
+          - $file: model-00103-of-00118.safetensors
+            $sha256: e1af87d33923b208a158281a51d156037ec9033d079bd9b3492b2bc0675cd2cd
+            $size: 3994082176
+          - $file: model-00104-of-00118.safetensors
+            $sha256: ed0e991a3e9626b9cbbdefdade2ca66880b2ec0a3c8900c360c75fbd4224fbc3
+            $size: 3994082176
+          - $file: model-00105-of-00118.safetensors
+            $sha256: 2685073f9acde8b30b0c033690423d1146eaa1eccf4a70fdd7be62d5fef6965d
+            $size: 3951090272
+          - $file: model-00106-of-00118.safetensors
+            $sha256: b82ce8cc6e70057a4253f138d79b7ac8d23d93f78230fa7141011ce3ab5b9ff1
+            $size: 3994065488
+          - $file: model-00107-of-00118.safetensors
+            $sha256: 5c60bfae749421920580b5d30176ff041c1eac8e80e49487fac1d868db68f90f
+            $size: 3994082168
+          - $file: model-00108-of-00118.safetensors
+            $sha256: dee5f787e31ded1f30bb311dad8d04a167c53dbc06d996eee9975be9e55a9d01
+            $size: 3994082176
+          - $file: model-00109-of-00118.safetensors
+            $sha256: 5badc07297d52306ab69f5b74b19637a9019dec7945930b38307865b6e233773
+            $size: 3994082176
+          - $file: model-00110-of-00118.safetensors
+            $sha256: a5ff362bdc1d0c7e44f483030d3a87c7fffd4890b9906f548182ee2f4d6907a4
+            $size: 3997227600
+          - $file: model-00111-of-00118.safetensors
+            $sha256: a2cef0d006e6a095e11742f9847f7ef991b0cba9698c46fdebbab006e1829413
+            $size: 3998260320
+          - $file: model-00112-of-00118.safetensors
+            $sha256: 42a26c171e0c2ac09b141eee5e94ed104fa0979fc10387aa70d228213d9d8b49
+            $size: 3994082160
+          - $file: model-00113-of-00118.safetensors
+            $sha256: a75db82bb7a318be89515ce2913e9409b4c75fd4ff3917f991462f165eb454f0
+            $size: 3994082176
+          - $file: model-00114-of-00118.safetensors
+            $sha256: c9e3ff32403aa8d69d44bcaa0ad82319000a7f46a331497bedc34bd91828bec8
+            $size: 3994082176
+          - $file: model-00115-of-00118.safetensors
+            $sha256: 3185165781d783ba8d05536e2b26262b61e2afdf16a457adf616e8e725994b20
+            $size: 3994082200
+          - $file: model-00116-of-00118.safetensors
+            $sha256: 05e71962bc4926a16bb606f20e36f019ba3a0d173d4b18d9f829e8107d9b754b
+            $size: 3988822680
+          - $file: model-00117-of-00118.safetensors
+            $sha256: 8af55612c69b0c11b02d3047ba69c7c20225d7489fecb3900f2d8ff004716266
+            $size: 3994082152
+          - $file: model-00118-of-00118.safetensors
+            $sha256: d2fd8742fe746d73a8265dfab8d56d16e524d7c3b25b2a893b876d9d80f2a272
+            $size: 3069225240
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+        $sha256: 0ecd5d6fe6f2db6739e4e36ab06b88ebe7bd013ef31b9583f43796059a2b23a4
+        $size: 965
+        $sources:
+          - $hub:
+              $repo: Qwen/Qwen3-235B-A22B
+              $revision: 8efa61729e24bd65b1d152b5ab5409052aa80e65
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+        $sha256: aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4
+        $size: 11422654
+        $sources:
+          - $hub:
+              $repo: Qwen/Qwen3-235B-A22B
+              $revision: 8efa61729e24bd65b1d152b5ab5409052aa80e65
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+        $sha256: d5d09f07b48c3086c508b30d1c9114bd1189145b74e982a265350c923acd8101
+        $size: 9732
+        $sources:
+          - $hub:
+              $repo: Qwen/Qwen3-235B-A22B
+              $revision: 8efa61729e24bd65b1d152b5ab5409052aa80e65
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+        $sha256: 2325da0f15bb848e018c5ae071b7943332e9f871d6b60e2ed22ca97d4cb993d2
+        $size: 239
+        $sources:
+          - $hub:
+              $repo: Qwen/Qwen3-235B-A22B
+              $revision: 8efa61729e24bd65b1d152b5ab5409052aa80e65
+    qwen3-coder-480b-a35b-instruct:
+      $kind: build
+      $description: "Qwen3-Coder-480B-A35B-Instruct: a mixture of 160 experts, 35B active, for
+        agentic coding; non-thinking chat, 256K context. 960 GB in bf16."
+      $license: Apache-2.0
+      $origin: https://huggingface.co/Qwen/Qwen3-Coder-480B-A35B-Instruct
+      $contract: qwen3-lm
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        generation_config: generation_config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+      instruct: true
+      language:
+        - en
+        - zh
+        - "*"
+      parameters: 480154875392
+      reasoning: false
+      $presets:
+        $common:
+          generation:
+            chat_template:
+              file: tokenizer_config
+            sampling:
+              min_p: null
+              temperature: 0.7
+              top_k: 20
+              top_p: 0.8
+            stop_ids:
+              - 151645
+              - 151643
+        $axes:
+          thinking:
+            $offers:
+              - no-thinking
+            $default: no-thinking
+        no-thinking:
+          $description: "Answer at once: this model doesn't think."
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $sha256: 13a255a76fee790512c2bad6ae84eefc0fa637cd7518358cb6f6fca69f4b39f0
+        $size: 2739247
+        $dtype: bfloat16
+        $sources:
+          - $hub:
+              $repo: Qwen/Qwen3-Coder-480B-A35B-Instruct
+              $revision: 9d90cf8fca1bf7b7acca42d3fc9ae694a2194069
+        $shards:
+          - $file: model-00001-of-00241.safetensors
+            $sha256: 696359183790b186b584590f0a09dbed9a71ac1cf99776090be9b9355257097b
+            $size: 3987218640
+          - $file: model-00002-of-00241.safetensors
+            $sha256: f15136f1864960b643ee0facb4c698bfe20dcd9da2420163310eae607cbca67d
+            $size: 3995090312
+          - $file: model-00003-of-00241.safetensors
+            $sha256: 7bd6a23bb5a0c1c32c7e4afea306d1bed4ba120d1cf92f8ca80498b04e927283
+            $size: 3995090328
+          - $file: model-00004-of-00241.safetensors
+            $sha256: 0b7bef72a61bdb5e64d0d863068bb65b3270c39c741c9089390412731dba0fb8
+            $size: 3995090448
+          - $file: model-00005-of-00241.safetensors
+            $sha256: ba3291e8db1bdd5080f1b8393c06a1c00cc3cf3ea74a116f2ff04865ce2c44ec
+            $size: 3978206784
+          - $file: model-00006-of-00241.safetensors
+            $sha256: 38e134c3eb7e9b0108672d797865420f060e5b8e4a95a548ce29f67455b2748e
+            $size: 3995090320
+          - $file: model-00007-of-00241.safetensors
+            $sha256: 3c6dcab788c6ece9da6055bf7149506ae7926b66a7b3ec7221fe4001c93daac0
+            $size: 3995090344
+          - $file: model-00008-of-00241.safetensors
+            $sha256: eb218233ab8d7c0cc9e69303b52849251f12326c18d65c3da3d5c46eda79553b
+            $size: 3995090448
+          - $file: model-00009-of-00241.safetensors
+            $sha256: 4b0178266bb08753bad9b1a90a02f19b70f2f881dd2035e023ce4497b8c4d251
+            $size: 3978206760
+          - $file: model-00010-of-00241.safetensors
+            $sha256: 9bb58f5c16a5a557b2b6f9a739f7facc8b500d62406c0392f862177871b3a236
+            $size: 3995090320
+          - $file: model-00011-of-00241.safetensors
+            $sha256: bde201697a22d933b7c214ff4267109547f4ad3c527aac6ae6da596252e88511
+            $size: 3995090360
+          - $file: model-00012-of-00241.safetensors
+            $sha256: 68afa2bc64a5d871e828942d04090e2875401acd8958989b0e5895f2aea60a73
+            $size: 3995090440
+          - $file: model-00013-of-00241.safetensors
+            $sha256: efecfffb46905ff8ae2f7150dad70a583d9547c1bcbaf21898977ae6a29f73b1
+            $size: 3978206744
+          - $file: model-00014-of-00241.safetensors
+            $sha256: 0a360907b5fa30e82d0f53efa2d4948fbb8190da47b7a7be8363c2cc70aa4508
+            $size: 3995090312
+          - $file: model-00015-of-00241.safetensors
+            $sha256: 3021af86247ed15068c9d1d2e15d157ef2f0d2d6c04b517588f6f26c2ef29ee9
+            $size: 3995090376
+          - $file: model-00016-of-00241.safetensors
+            $sha256: 75dea6d7e0ea0e9748ca0a4fb8255d7657eb7e477397264c3b382da297785e04
+            $size: 3890125904
+          - $file: model-00017-of-00241.safetensors
+            $sha256: 06c90be752a9047abec50f93205a02f74ab6f92bfd73520b6480f490aa75280c
+            $size: 3988799064
+          - $file: model-00018-of-00241.safetensors
+            $sha256: 1398bceef358a05285f0de48c6d6144f40c803e03ab999763d69c9f3960ce6f9
+            $size: 3995090320
+          - $file: model-00019-of-00241.safetensors
+            $sha256: 15ac812c536dd408f1f287e3d496f4f461aab337918e5f4bb27421de8a0a57c8
+            $size: 3995090392
+          - $file: model-00020-of-00241.safetensors
+            $sha256: 84d80084411562beb050a7b9d931a487b01f31b73b814b11829a3b16992f0b28
+            $size: 3978206864
+          - $file: model-00021-of-00241.safetensors
+            $sha256: ce12a0de36b3a9016972c48762424adebd91e02ad475112c550c71530a403fb2
+            $size: 3995090296
+          - $file: model-00022-of-00241.safetensors
+            $sha256: 9b353e30eeaa4e9c1e526e7ecd69444455f05d5576a6b876f12e6aa17ff4608b
+            $size: 3995090320
+          - $file: model-00023-of-00241.safetensors
+            $sha256: 51067fc9bf28ee5ebfbad19ad43d5fd3df4100c0b9111e4346162ae47527e259
+            $size: 3995090408
+          - $file: model-00024-of-00241.safetensors
+            $sha256: 4947a83eb17460d488ab8c45d10b23908100ccc5646b95c4721cfcf077f2a689
+            $size: 3978206824
+          - $file: model-00025-of-00241.safetensors
+            $sha256: 428ffc8747f788b24b678934dcf4ff2530a103c84fda541e1d02a8450101b644
+            $size: 3995090320
+          - $file: model-00026-of-00241.safetensors
+            $sha256: 65da06755a2c02ef8aef83e1b73e221dac1916c1fdd6b7a1ee6fb9ae17163808
+            $size: 3995090312
+          - $file: model-00027-of-00241.safetensors
+            $sha256: b547a982929374484e8231c4360ffbf40b442137faddd772e6472a8f000ccdaa
+            $size: 3995090424
+          - $file: model-00028-of-00241.safetensors
+            $sha256: a9a09cb7c6d8eaa28716d8de96f03e3e465a5ae61ada4bd6de88bdc3b11fad04
+            $size: 3978206808
+          - $file: model-00029-of-00241.safetensors
+            $sha256: 5737bc3d3183f149a9d59d310b4478b33e056123ecd9f6ade93f01e236947cec
+            $size: 3995090320
+          - $file: model-00030-of-00241.safetensors
+            $sha256: 9c7993bf1396c1fda1d9976f0fb841ed58bc913fbbf85bba87719835e2855686
+            $size: 3995090320
+          - $file: model-00031-of-00241.safetensors
+            $sha256: 3c6ba5c8e28077e419d874932f397c8258f7bccd51bad514766c31b0fb634009
+            $size: 3995090440
+          - $file: model-00032-of-00241.safetensors
+            $sha256: e8c3deb16ba6f30636667733085a31b5ee073f2b36435791cc3c8a4c95bf55e5
+            $size: 3978206792
+          - $file: model-00033-of-00241.safetensors
+            $sha256: 032774e27661175134ba328c5cfd1ccecff4c5f4120667bd4b88f4025b5c4701
+            $size: 3995090312
+          - $file: model-00034-of-00241.safetensors
+            $sha256: f081c85bc9a753da755c51cc6bbca4188a952c4439d74a80e05006bbbf57c199
+            $size: 3995090336
+          - $file: model-00035-of-00241.safetensors
+            $sha256: f773d5d20662dc0cd902fd7589bf77b48be0b403393fac6cd1cd9c21d89e7d65
+            $size: 3995090448
+          - $file: model-00036-of-00241.safetensors
+            $sha256: 82888814641532ff220d91571c0a46c81ea40a1c333b88a91c13caefce19f41b
+            $size: 3978206776
+          - $file: model-00037-of-00241.safetensors
+            $sha256: 62a9b0f7ab5167c67c3bd9bec2194612640b7eb04cf6b8af0036e4e1054abec1
+            $size: 3995090320
+          - $file: model-00038-of-00241.safetensors
+            $sha256: 8eba06af74446d4a41bc959f379652db340519ce9299a98958f8668e13c193b8
+            $size: 3995090352
+          - $file: model-00039-of-00241.safetensors
+            $sha256: bdd1a347b949a57f1bace9fd62af574a8b45fbb5168c8d486d478fa1bdbf0d66
+            $size: 3995090448
+          - $file: model-00040-of-00241.safetensors
+            $sha256: 38c52f38250a3a8f86bc0bbdbfdce987b8375403440913a20f06ee5ae884f0ec
+            $size: 3978206872
+          - $file: model-00041-of-00241.safetensors
+            $sha256: 431d22d56955c52a94fdf39a2ef10dfb6b79686b35eb6728008b4ddac0a952be
+            $size: 3995090448
+          - $file: model-00042-of-00241.safetensors
+            $sha256: 6a5297559a7745d57576df98b66d59c4668f14e612db85a9ba80c8a2ca05a54b
+            $size: 3995090496
+          - $file: model-00043-of-00241.safetensors
+            $sha256: 0c8ad437c376bf5cf71a6a2292e01223de5593ccaa15cde51fb0a286cca505b9
+            $size: 3995090568
+          - $file: model-00044-of-00241.safetensors
+            $sha256: 1ee153e9056f99e2d0a5a944a60b7ad82fc5304b989425f696af23c5a0d1d08f
+            $size: 3978206864
+          - $file: model-00045-of-00241.safetensors
+            $sha256: 441875ccc350e620664172db6a3dac00776f5597bdaf5b753cadd63835aba302
+            $size: 3995090440
+          - $file: model-00046-of-00241.safetensors
+            $sha256: 351db94cc5ebad2aa8140dbfda94163e7db89d5881ceb7a315fe94801b2eb100
+            $size: 3995090512
+          - $file: model-00047-of-00241.safetensors
+            $sha256: f34bd1e83df880cc177aca0ac3dc2bf5c0edad7766175519945e142d4f257fe3
+            $size: 3978207000
+          - $file: model-00048-of-00241.safetensors
+            $sha256: 9261200704b9d6f05ba512fc4f66a02138db0c5189d8511bc99c13447562c79b
+            $size: 3995090416
+          - $file: model-00049-of-00241.safetensors
+            $sha256: f11baf634690eaba0ca7b1637e12e69cd935340e2b2b75feab9ccb9b1b0b064b
+            $size: 3995090448
+          - $file: model-00050-of-00241.safetensors
+            $sha256: ffd777c2dae38580136dc73d24eb5f0cc96461a5da19a7f0f1cec1742e416471
+            $size: 3995090528
+          - $file: model-00051-of-00241.safetensors
+            $sha256: 6ac539b0a6173d7c53d2973246765f158956cbd9c5a92317eb40c27fcd2fb2ce
+            $size: 3978206968
+          - $file: model-00052-of-00241.safetensors
+            $sha256: f8adc68740738bafda9def7807b337eb76c0d66a2e17cbf5f806bb54c9dcedec
+            $size: 3995090432
+          - $file: model-00053-of-00241.safetensors
+            $sha256: a66ccc33893cce89e08c68197f8553ddd6d1dd9702a742b40014dbe6c7665e1a
+            $size: 3995090448
+          - $file: model-00054-of-00241.safetensors
+            $sha256: e67fc2516e7cdedd75b47dda213168df85b82b5d7da0ee23a489753005d71f83
+            $size: 3995090544
+          - $file: model-00055-of-00241.safetensors
+            $sha256: ebae76aafd8c5addff19e83006fc3f865fcb0663f04f2417bc89d1e8e00d3bb1
+            $size: 3978206944
+          - $file: model-00056-of-00241.safetensors
+            $sha256: bff2a2cf0551477047db46117a8b634995f3fb8db29d828a8a7dd4bca26b8bc3
+            $size: 3995090448
+          - $file: model-00057-of-00241.safetensors
+            $sha256: 8ec51ec3ee5719e3429dd79cfb220788a87dc8fbf5e3a1b9ef2c82490aeb80c0
+            $size: 3995090440
+          - $file: model-00058-of-00241.safetensors
+            $sha256: 13500c6f6b489e1a97fbdb71a14422240fa0ce2bc5acdc3ab92247e2284e6411
+            $size: 3995090560
+          - $file: model-00059-of-00241.safetensors
+            $sha256: 61ee413654ea607642c39cd288e42258dbad69c0d2c4b0401832543162cae2eb
+            $size: 3978206928
+          - $file: model-00060-of-00241.safetensors
+            $sha256: c9e6bea79f91f35855224d89634ed95c92d2789a323da03d68910b4452a5d2fb
+            $size: 3995090448
+          - $file: model-00061-of-00241.safetensors
+            $sha256: 280f0860fa946ccb870c6977ef50962384e311027910541d9fb7218c6eb318dd
+            $size: 3995090456
+          - $file: model-00062-of-00241.safetensors
+            $sha256: 5a61cc7cb0be1d9c3dbd7ad7f1eef7175188faf4cd62b5aed8330b3630f1604f
+            $size: 3995090568
+          - $file: model-00063-of-00241.safetensors
+            $sha256: 6b153e5f2c17612b70a852c7e7fe49c1389e35aaa8276ef72eec6141772fdc8a
+            $size: 3978206912
+          - $file: model-00064-of-00241.safetensors
+            $sha256: c9976d83a0243873214b05326f232f80e3bbeabca02a45e06a89bcb210cb09ea
+            $size: 3995090440
+          - $file: model-00065-of-00241.safetensors
+            $sha256: 23141a212b443ee304ff25f126d25517a874ccd675cb999ecc9ff8198207c120
+            $size: 3995090472
+          - $file: model-00066-of-00241.safetensors
+            $sha256: 0ca83470a2393fde4a5fbd429588b0763d9ca76f82ec6d152a7b593be5ded0e8
+            $size: 3995090568
+          - $file: model-00067-of-00241.safetensors
+            $sha256: dab2bbcd174d67d309c1a0865065c99f8ecb807cfa147a24085840ea62c0e7f3
+            $size: 3978206888
+          - $file: model-00068-of-00241.safetensors
+            $sha256: 13bee3cb9630329a1f631e7676078d94767391fddb26ef0438b765c5186c80d9
+            $size: 3995090448
+          - $file: model-00069-of-00241.safetensors
+            $sha256: 3465ab20ee78b3b93e393e766068770c8294fab561bb103535bd8a511d15d3ff
+            $size: 3995090488
+          - $file: model-00070-of-00241.safetensors
+            $sha256: 283a68562bb9a79bc5f9d8b4579bf15b42d90c6f2a4ac1484d7a41415a222726
+            $size: 3995090568
+          - $file: model-00071-of-00241.safetensors
+            $sha256: b4702bf3878738b3bbbd4914974ff1c42eaae4ba1cadc84a24634feb19561994
+            $size: 3978206872
+          - $file: model-00072-of-00241.safetensors
+            $sha256: abb52a618125e52866e7f9b8e0acbd454cbb0b815ba90abe76daee62bf1005e1
+            $size: 3995090448
+          - $file: model-00073-of-00241.safetensors
+            $sha256: 2f3509e6145d808c0a41b3ab4b216632c8461746c870cff2519fc536361c3906
+            $size: 3995090504
+          - $file: model-00074-of-00241.safetensors
+            $sha256: 0a902870be6a4739c812a3ec061c1d936f9623535120a9db6988d704203a365f
+            $size: 3953040840
+          - $file: model-00075-of-00241.safetensors
+            $sha256: 02f66d8c27aa48bfc6a51b7c566071d4304af86829a25f721dfc31c9a642fc10
+            $size: 3988799184
+          - $file: model-00076-of-00241.safetensors
+            $sha256: 76c3b7b8bf025154ac51560c1bdaac8249f24da812567062957eb174e33bfd93
+            $size: 3995090448
+          - $file: model-00077-of-00241.safetensors
+            $sha256: 5cbe83b01807be1316fe23b9ee7ae7c68bc6c787d24ff7de03e6e6218f37731e
+            $size: 3995090520
+          - $file: model-00078-of-00241.safetensors
+            $sha256: 5ec0cc05726c04ca3069fa3ed4d4161719435f3742e35a76d20af8a2163570d0
+            $size: 3978206992
+          - $file: model-00079-of-00241.safetensors
+            $sha256: 63f3055a924e311405d8b2479c413dad18545ea229810e134ecc58ec870d6a16
+            $size: 3995090424
+          - $file: model-00080-of-00241.safetensors
+            $sha256: 700e28909823215cda9a53e3b3cc3e8cc419c3dd09b71006588029a5123708bd
+            $size: 3995090448
+          - $file: model-00081-of-00241.safetensors
+            $sha256: b9b52be2ea35b119292c883410e8f4e12efd7b6b87d2853e3096d11cccf53669
+            $size: 3995090536
+          - $file: model-00082-of-00241.safetensors
+            $sha256: 0f24c4a5fb5d56b16b1b6aaa4fe31040971650479151f37e8b7bf7ac184e6e48
+            $size: 3978206952
+          - $file: model-00083-of-00241.safetensors
+            $sha256: c9ad8d0f0df1073d7a3a99d877bc2d07aee2d81bf68b244fdb758362f91c6bde
+            $size: 3995090440
+          - $file: model-00084-of-00241.safetensors
+            $sha256: a476422f9d36e4183e311342406943e940fc7ea97cea5eb81cf1608a538dc1fe
+            $size: 3995090440
+          - $file: model-00085-of-00241.safetensors
+            $sha256: f5b2dc17e13493e515662b569d85cd08f38ba868900df643612572d18b62861f
+            $size: 3995090552
+          - $file: model-00086-of-00241.safetensors
+            $sha256: 15f7eb1b817bcd1246bf3f175e6f1b24cd7c7edb9de64d9a4422bd3566927d1b
+            $size: 3978206936
+          - $file: model-00087-of-00241.safetensors
+            $sha256: 30bbdd0c2012bee74047a26aeaaacbc97439952fc6980b98b252fb9189895d3c
+            $size: 3995090448
+          - $file: model-00088-of-00241.safetensors
+            $sha256: 9e6f46084a33a352ff3d7559132b713228bf2a17cb0e5ddfc20909e28711d3e6
+            $size: 3995090448
+          - $file: model-00089-of-00241.safetensors
+            $sha256: 2bebaf9c95c1305c6d29a202b19c18d76fbcf026a28ddb92d7813dbb94a8c510
+            $size: 3995090568
+          - $file: model-00090-of-00241.safetensors
+            $sha256: 77369836b5a4e1d779153604d8e42f92c0d1de1521f7d391a9b19c1bd0982b7b
+            $size: 3978206920
+          - $file: model-00091-of-00241.safetensors
+            $sha256: e82120bb2cf674864596a0a409dc08f6650db47ba60d13d4a5c5b57ad384f6ca
+            $size: 3995090440
+          - $file: model-00092-of-00241.safetensors
+            $sha256: cd58a5722ba9328c53c227197e6339309a1ecd3a76939d0c45031f307667285a
+            $size: 3995090464
+          - $file: model-00093-of-00241.safetensors
+            $sha256: 0b44f3b443d4938b6412f042212811ece84ea6cbc53678a2e08fcf7ffdc1561b
+            $size: 3995090568
+          - $file: model-00094-of-00241.safetensors
+            $sha256: e51ef4788cee482a0650a655fb5d9bbaa993d1190cc017d31905f5788bbb6e36
+            $size: 3978206904
+          - $file: model-00095-of-00241.safetensors
+            $sha256: 473a83ab84ec74141121681e185f61d18f6859e82e9b72407e0cd1e467b369a6
+            $size: 3995090448
+          - $file: model-00096-of-00241.safetensors
+            $sha256: 29fd6628263f8f28c9eb0d5e754ce6b0ea26da049bb46838a6e85d3be083c730
+            $size: 3995090480
+          - $file: model-00097-of-00241.safetensors
+            $sha256: 37808c4725bc26f645e7e46136d7fc32670cce6f4f0adcd43844bfce43dafd27
+            $size: 3995090568
+          - $file: model-00098-of-00241.safetensors
+            $sha256: 9bcecf572c3bc8d8611d43b53272abc39d2c1d80c6a28d8065ea8841534f66d6
+            $size: 3978206880
+          - $file: model-00099-of-00241.safetensors
+            $sha256: 82029185fa5c62321f707c7d5dae8513985f55a39248c47ec2938fa5de1b7f70
+            $size: 3995090448
+          - $file: model-00100-of-00241.safetensors
+            $sha256: f58c85638eb1700d286ce3d8ed5149c5907f28e6c11be401acc550d70992ca9d
+            $size: 3995090496
+          - $file: model-00101-of-00241.safetensors
+            $sha256: baa230918d0e9dfefeedff084a8582bbffea17ea5f3cc9922834d36314a88dc5
+            $size: 3995090568
+          - $file: model-00102-of-00241.safetensors
+            $sha256: 619caee8388d8a489658b62e269c7f317c187085ce9824fa331d5d7e3c826fa8
+            $size: 3978206864
+          - $file: model-00103-of-00241.safetensors
+            $sha256: 3818367865fe3c6e3b0f2bd24eca9699d34157dda342bb67900b93a31e8a40ec
+            $size: 3995090440
+          - $file: model-00104-of-00241.safetensors
+            $sha256: 7c836146cbd9f6477407e238030dac5e5012b51ac93f6069dbccdc89cef72947
+            $size: 3995090512
+          - $file: model-00105-of-00241.safetensors
+            $sha256: ad2a048795f09b2eb9bac91152608aa3bbc81eb766401673f83449ad4ed18338
+            $size: 3978207000
+          - $file: model-00106-of-00241.safetensors
+            $sha256: c293c8b176dd8d8f034b33875e9250cc3592f56d1aa63c79fbf2e56f136382d4
+            $size: 3995090416
+          - $file: model-00107-of-00241.safetensors
+            $sha256: bafc7fc078a95c31ca1c0567a09e33569da0b4f6728b4ec4dd673c476dc273f2
+            $size: 3995090448
+          - $file: model-00108-of-00241.safetensors
+            $sha256: c801b2535d1807be6452fbc9ab6a5be093fd8ef49a5dfe2e08b25d9c33e9b153
+            $size: 3995090528
+          - $file: model-00109-of-00241.safetensors
+            $sha256: ab0b66dda2b3bd77cbf346e232c05b39783379d5866067997eedb2e98a299af1
+            $size: 3978206968
+          - $file: model-00110-of-00241.safetensors
+            $sha256: e2f9f5978432aa0fd426d51d3be6f37d7f51a3966b5f52bd95f5fee526f15188
+            $size: 3995090432
+          - $file: model-00111-of-00241.safetensors
+            $sha256: 48413bab39efe552870da670da085cc81e3b1a1b9b3eb6d00fbe94a2fd324463
+            $size: 3995090448
+          - $file: model-00112-of-00241.safetensors
+            $sha256: 68ed14c7d6fadd6b593c428063971c6f98160f7eb520dff28e307d4d6e2260c0
+            $size: 3995090544
+          - $file: model-00113-of-00241.safetensors
+            $sha256: 073d618311354c250613751417e39fd1f5b75dae73442f56309158350bc2ea8e
+            $size: 3978206944
+          - $file: model-00114-of-00241.safetensors
+            $sha256: 72981f92548744bc5506a54cc468dd483d105ec895796d48d82cf65d5d97e2c2
+            $size: 3995090448
+          - $file: model-00115-of-00241.safetensors
+            $sha256: d9f5fbecc4849037e3b296ec1f1abf469b4f32cd6edcd7ed8a96765b7fda9c3b
+            $size: 3995090440
+          - $file: model-00116-of-00241.safetensors
+            $sha256: 5a838ae12f4ea10cb132dab9b0fce791b1bd0d56a005dd4d245e715064f2bb4c
+            $size: 3995090560
+          - $file: model-00117-of-00241.safetensors
+            $sha256: ed7932e3a9a258ac52427c1143a81becb96929336ea46a40b8b519d5c648f267
+            $size: 3978206928
+          - $file: model-00118-of-00241.safetensors
+            $sha256: bf34414b9dc2d7e513f9b0e3913009aff8a1fcdb1dd187d7320401eadff4a16a
+            $size: 3995090448
+          - $file: model-00119-of-00241.safetensors
+            $sha256: 14790fa30178557f326a79541235696f17e9fda75fbc54ba48f28f72165a36c0
+            $size: 3995090456
+          - $file: model-00120-of-00241.safetensors
+            $sha256: 0e92c1f3ab47446fcde7d122088304f7f52c2ac66746eb2b929408c56573a636
+            $size: 3995090568
+          - $file: model-00121-of-00241.safetensors
+            $sha256: 07af65ac9a0fed0b574bc12e8b2c7ce009dccb5d6c6ad28c280689f2e234b3b5
+            $size: 3978206912
+          - $file: model-00122-of-00241.safetensors
+            $sha256: 7996a5053bc52b638a17a9277fd7f25c6c32ec5fbccf87f7fef3fa207a54c319
+            $size: 3995090440
+          - $file: model-00123-of-00241.safetensors
+            $sha256: 75a409a6ac730dd78cb2fae44546907ef7f2ce88706afeddd7b5f1e1f088040d
+            $size: 3995090472
+          - $file: model-00124-of-00241.safetensors
+            $sha256: 31c707f756bd849542b428f146a7271ee8f41f81974e75cc2f356c8860907124
+            $size: 3995090568
+          - $file: model-00125-of-00241.safetensors
+            $sha256: 6ab33ad6d9a82e4351f9b700cba0931c48117ba4db769df9f61419e216fba48f
+            $size: 3978206888
+          - $file: model-00126-of-00241.safetensors
+            $sha256: 174a28d610535277deaa397b16a3106985d6298956de542d774901999ec8f51b
+            $size: 3995090448
+          - $file: model-00127-of-00241.safetensors
+            $sha256: b2f76f7ce05aa1be842a6bec00ef49a27793f019f5bc6a4037d3af2fc3c0a500
+            $size: 3995090488
+          - $file: model-00128-of-00241.safetensors
+            $sha256: a9efb1a5500b2167924aa1f56f0b7f2e18651aee8c1d0b30aadb7160488e534f
+            $size: 3995090568
+          - $file: model-00129-of-00241.safetensors
+            $sha256: 9ab44b0d743e775ca3ed843de7c50e0384fba0bb57f83b26b354c0738bcdca90
+            $size: 3978206872
+          - $file: model-00130-of-00241.safetensors
+            $sha256: a17e527502220a9bda3ec279752001bcfd69f1ec751c793946225ff4066f7ceb
+            $size: 3995090448
+          - $file: model-00131-of-00241.safetensors
+            $sha256: 6e1ab7dc8f748cd122a0a5d848d5a51ffb1864b7dbe028124d5a5bd3d75c67e1
+            $size: 3995090504
+          - $file: model-00132-of-00241.safetensors
+            $sha256: 51ac6029e414127d42dc66fa95179c57fec8ca436f09b478d71e5f07da60ca00
+            $size: 3953040840
+          - $file: model-00133-of-00241.safetensors
+            $sha256: 258e93e5d44b92574fb22f8bcb5fc73f4fd5a0e08bd4bca73f2502ebed3fe66b
+            $size: 3988799184
+          - $file: model-00134-of-00241.safetensors
+            $sha256: 6d091362bf9a57b4ec63d008cb70dc1424da5539b1a202c617c1c833e22337c6
+            $size: 3995090448
+          - $file: model-00135-of-00241.safetensors
+            $sha256: 355338a5cca154d8d1862930ae8bd3201d75bdbc027973b3ff5185dd1a8bb2ed
+            $size: 3995090520
+          - $file: model-00136-of-00241.safetensors
+            $sha256: d92e6e79b9ff8214623f379d99819059d30e6eaed063dfb4422fa9c04293a697
+            $size: 3978206992
+          - $file: model-00137-of-00241.safetensors
+            $sha256: f0010252c5cdfef3b12b14321fe38586950718cbe287122d26e90f34a3876071
+            $size: 3995090424
+          - $file: model-00138-of-00241.safetensors
+            $sha256: a26ec118c0cd9dbe83cbc3faf92ddb98ede1fbf610d6f22a6e52afaab1141567
+            $size: 3995090448
+          - $file: model-00139-of-00241.safetensors
+            $sha256: b791c18dd049302bf2f9363d4aeb7a2ae9727f5732e3aaa0a87df82e2caf8f52
+            $size: 3995090536
+          - $file: model-00140-of-00241.safetensors
+            $sha256: e748fad4c39ab766dd6865e8c6c7166e8401aa6f5f3fb4a3ada93413bc93961d
+            $size: 3978206952
+          - $file: model-00141-of-00241.safetensors
+            $sha256: bc7e6d86868e22739f0eea746c1c4cb110281c98efcd62c0ec86979af9727d8f
+            $size: 3995090440
+          - $file: model-00142-of-00241.safetensors
+            $sha256: aab6b04066fe90f44c36133e300e6ace1d2c889bfc81ca11861653c76cc532c3
+            $size: 3995090440
+          - $file: model-00143-of-00241.safetensors
+            $sha256: b97cf84af69b98e55a01eacef135e11a2ae393d7953e19854a204e5630e361b9
+            $size: 3995090552
+          - $file: model-00144-of-00241.safetensors
+            $sha256: e563e0015876458f9c880f30988323b107d5f16411e9b97567c73e62981f9a52
+            $size: 3978206936
+          - $file: model-00145-of-00241.safetensors
+            $sha256: d53a3d01649ae228df23720c65c1b3917658c7ec0028036b6f00b6404ff1ccb2
+            $size: 3995090448
+          - $file: model-00146-of-00241.safetensors
+            $sha256: 47629ad96474721422398aede96b752b2568ccad15d8fc7079f6c53928d0ce54
+            $size: 3995090448
+          - $file: model-00147-of-00241.safetensors
+            $sha256: ef019c45fa2b4b79ec5114037f83f54d708461920b4bc483ba13b57b74ab756d
+            $size: 3995090568
+          - $file: model-00148-of-00241.safetensors
+            $sha256: 9f7e4bf1663b4dc5f6b297a838239f777224807a25eceee21966bdbe25f6b98d
+            $size: 3978206920
+          - $file: model-00149-of-00241.safetensors
+            $sha256: 812201fb8857faea24d7c76b60d5273a9daabf3eb2ab6e8b2a156971e62530ff
+            $size: 3995090440
+          - $file: model-00150-of-00241.safetensors
+            $sha256: 70bac96b3cd58bd22eb5c1fbec86fd2b9554e326cc9797c348c0c99b987e6ba1
+            $size: 3995090464
+          - $file: model-00151-of-00241.safetensors
+            $sha256: 9bb601c7e4f1bb8bd06553571e5eb72f9336523fab10c31cd879fcfc6150e21e
+            $size: 3995090568
+          - $file: model-00152-of-00241.safetensors
+            $sha256: 973c8f212de3bf80153ce272b50a60f4ee6459d29c34792ed463de6af6e752a3
+            $size: 3978206904
+          - $file: model-00153-of-00241.safetensors
+            $sha256: bad874dc4ece8bcec54451d26bd9d854f35e29b6f505c614bcc98ad5d5957d5a
+            $size: 3995090448
+          - $file: model-00154-of-00241.safetensors
+            $sha256: e1aa38c8d42fa9845fa2e7d123c95e7d8c6d43dbd9e5b4c2f31c2d1e70facded
+            $size: 3995090480
+          - $file: model-00155-of-00241.safetensors
+            $sha256: f1ca644ca0365fa39f358435253603c7c83840505d5dfd4daa8c07844be5c1c1
+            $size: 3995090568
+          - $file: model-00156-of-00241.safetensors
+            $sha256: 03677b231f3a702e54c7ce4c849447e03bf3cfd81b044c4e501cc75d5ec034c8
+            $size: 3978206880
+          - $file: model-00157-of-00241.safetensors
+            $sha256: 94cf464844734cd04df6061f805fb1d06ae6a1e728de1dbdb9ad996479ac18f8
+            $size: 3995090448
+          - $file: model-00158-of-00241.safetensors
+            $sha256: f64469d9793c689575acf4dfe9e49693b497d8f979bab00d0ccb57e00f594ad3
+            $size: 3995090496
+          - $file: model-00159-of-00241.safetensors
+            $sha256: e62901f5827579a97b69ae6401688365f2b478b168900dfceecad3cc76fcbf95
+            $size: 3995090568
+          - $file: model-00160-of-00241.safetensors
+            $sha256: 95e625142e289a509432a1ad62b17b57cd8bb3a530d154dd463ffd35d40a3456
+            $size: 3978206864
+          - $file: model-00161-of-00241.safetensors
+            $sha256: 199e6e6f231821317af5886cbe7e8cad7addcd1e3129f2d95ce2b8881613056f
+            $size: 3995090440
+          - $file: model-00162-of-00241.safetensors
+            $sha256: d244ae98b33c9be506974346ca0f790c5fca7bd1b81c58b6675e5fc6518f9367
+            $size: 3995090512
+          - $file: model-00163-of-00241.safetensors
+            $sha256: 5a3cffa7021d8d95b6665d7a3d5426b2d12a5cd4396dc27383ab7e3bdb9e5aca
+            $size: 3978207000
+          - $file: model-00164-of-00241.safetensors
+            $sha256: 7c47ce76e3496252d7466f3ddfdb3e255e1102763e88c00bb4d61649905d87d7
+            $size: 3995090416
+          - $file: model-00165-of-00241.safetensors
+            $sha256: f1859e540798bb4f87ae17acdefe1a41ae176218f385ea6ce63dbfdda94e7cb2
+            $size: 3995090448
+          - $file: model-00166-of-00241.safetensors
+            $sha256: a9d0d5b5c14c3552cb4b2b5d0b45756d45780dc79fab90e6136bf63057b0406f
+            $size: 3995090528
+          - $file: model-00167-of-00241.safetensors
+            $sha256: 37084eb227ca49783f40231d99affd8d44055d3c6c1ebe86261c00f99062a179
+            $size: 3978206968
+          - $file: model-00168-of-00241.safetensors
+            $sha256: df739351b28992fd9e35620a38f1be0f2b4e9d8ad88dbf04f939e701f38b2014
+            $size: 3995090432
+          - $file: model-00169-of-00241.safetensors
+            $sha256: 7e8a67f4b28b35473726545f6a3f5c0fee653371a097624f6d4408d5dbdcf38c
+            $size: 3995090448
+          - $file: model-00170-of-00241.safetensors
+            $sha256: a8d8fd67b9d49c7bcb5731efbe82eb941afd9e7fef186518ea81d54ddf85bb6d
+            $size: 3995090544
+          - $file: model-00171-of-00241.safetensors
+            $sha256: 0551f3e3c67e16ea898a4518738e7e59e2bbbb2f7ab78eae48aebd34a834389e
+            $size: 3978206944
+          - $file: model-00172-of-00241.safetensors
+            $sha256: c04c3ffd79b1ae6d155303bd0a7c7bf0613b89660da7c6eec20a2cf3ebad5b13
+            $size: 3995090448
+          - $file: model-00173-of-00241.safetensors
+            $sha256: 06c23cb8a64d14149e2beb7f8b1cd6988bdbfdbf413679dda75d72f120df2219
+            $size: 3995090440
+          - $file: model-00174-of-00241.safetensors
+            $sha256: f5675e0f22bcf2547530dbd6900bd9302bb3a8a7ecd185a8651fdfb017e6c1ae
+            $size: 3995090560
+          - $file: model-00175-of-00241.safetensors
+            $sha256: ef6b04f6b2f5e7ecdc0191176a68a5702beb2165ced3b755a1686976bdf96e00
+            $size: 3978206928
+          - $file: model-00176-of-00241.safetensors
+            $sha256: ba264fd5e818de4b6ba54ff227b2ce2be50f4848dc09b254a121402c51ab5844
+            $size: 3995090448
+          - $file: model-00177-of-00241.safetensors
+            $sha256: e2a4bc5c379a2725bccfc9a9ddd37d88edbd2b03f7520886ce4cd073172e89b1
+            $size: 3995090456
+          - $file: model-00178-of-00241.safetensors
+            $sha256: 82f79afb701f2540bec93a097f09fa55b34d9ee298155ffa13ff121c11dceb7f
+            $size: 3995090568
+          - $file: model-00179-of-00241.safetensors
+            $sha256: cd79d6050d50132c5c037f67bf3dddcadf41f989282df9272ee2fac13ed286cd
+            $size: 3978206912
+          - $file: model-00180-of-00241.safetensors
+            $sha256: 00141f2f731aba8d1542d7f747fc8450779c54e888f4301e882c41aa2d882f10
+            $size: 3995090440
+          - $file: model-00181-of-00241.safetensors
+            $sha256: 5e4db3b86a76cfbf41bfd7397a38ab16bfe8180ff5c26e09ebf72bdec21f6ca2
+            $size: 3995090472
+          - $file: model-00182-of-00241.safetensors
+            $sha256: 9647c1abb4d7b969cc256cdabd496b7c51c3e8de47fda6aefe16d0e6bcd7003e
+            $size: 3995090568
+          - $file: model-00183-of-00241.safetensors
+            $sha256: 41481d1a53eb1013d7a6bae9cdbe43cc9b9753591e4b7bac2344459a35053ee8
+            $size: 3978206888
+          - $file: model-00184-of-00241.safetensors
+            $sha256: 0b9129dfb1e0b098fe6f68c07d8567bc8b64aeb9961bef46d345eb7e5a656910
+            $size: 3995090448
+          - $file: model-00185-of-00241.safetensors
+            $sha256: 42beb029c4f6b8b57a8642471550aedffa50c3f120ae65595d3eb37f59f43ed8
+            $size: 3995090488
+          - $file: model-00186-of-00241.safetensors
+            $sha256: 0d3de2c4f46dd2536f3a309b1c088abfd414143fb2eb9ac9877cd952debf80da
+            $size: 3995090568
+          - $file: model-00187-of-00241.safetensors
+            $sha256: 720d791f91940933804a5008bda6ebd45c004f5a3ad547222d3d15db334430a1
+            $size: 3978206872
+          - $file: model-00188-of-00241.safetensors
+            $sha256: 068ee651ca3347040525234b56fb9ef546c155c18a1ee0ce1890d6b66cf4afd5
+            $size: 3995090448
+          - $file: model-00189-of-00241.safetensors
+            $sha256: f707a569ededc967387b25ea959b57d62dc810735ae6f1a3b7052da6134aa667
+            $size: 3995090504
+          - $file: model-00190-of-00241.safetensors
+            $sha256: 14f0e08f68e6896a662df000338a4a69ea51f7a779324831f2f562c537835626
+            $size: 3953040840
+          - $file: model-00191-of-00241.safetensors
+            $sha256: 14853010467816fd494defba413c7131213ec739e88a630f898163367b1e3be5
+            $size: 3988799184
+          - $file: model-00192-of-00241.safetensors
+            $sha256: 76e01646b84dd6be037920eaf4cc3afb721a81c0cb49ea92348110b6f772fb42
+            $size: 3995090448
+          - $file: model-00193-of-00241.safetensors
+            $sha256: d1cd4f0fcc3735f20aab6020d0c8cafc886f6234b1da27860257c5507e63047f
+            $size: 3995090520
+          - $file: model-00194-of-00241.safetensors
+            $sha256: 346db7ece7aa49690f0d0aaf8ee6dd4b17d27d0de72740dfa5a96ad5860aedd1
+            $size: 3978206992
+          - $file: model-00195-of-00241.safetensors
+            $sha256: ddc4f212a8c7d83e1b93957e3629f63395799ba6dfbda86cc78844e1e943cea8
+            $size: 3995090424
+          - $file: model-00196-of-00241.safetensors
+            $sha256: 83817c822090319dbfc7ee32de25a979dac3439f4d6b43fa6d49309e941517e9
+            $size: 3995090448
+          - $file: model-00197-of-00241.safetensors
+            $sha256: 4f046d799f0131515041f8f64b1828fa87812a4be90c2dc51ba24629ddf6f3bc
+            $size: 3995090536
+          - $file: model-00198-of-00241.safetensors
+            $sha256: 0fcd3add57ad983a5684ab509ba0239eeb9d8bcc1d2a8becb22cea7362256ab5
+            $size: 3978206952
+          - $file: model-00199-of-00241.safetensors
+            $sha256: b6669ef25857096b29c8fc26a3e44b2ca995ce3304b57f50b90cb986741c6f11
+            $size: 3995090440
+          - $file: model-00200-of-00241.safetensors
+            $sha256: 0297864636e3569553ee63ac9edafa9ba7f4bbd154f21b55ae9dfd75faaf3f87
+            $size: 3995090440
+          - $file: model-00201-of-00241.safetensors
+            $sha256: e84a619930ff23eac8725ecac3279eb53a34c1270b2d8ce5c96ca9d6a1181687
+            $size: 3995090552
+          - $file: model-00202-of-00241.safetensors
+            $sha256: 8d7701ef03f4ce04699140812d7b52024e25f1d5331f516431c6a70ce4039c4a
+            $size: 3978206936
+          - $file: model-00203-of-00241.safetensors
+            $sha256: 1468b51e64f151ac37e4ba4eebbef083bb0bca1543e6a80eb97e49d1351fb6b5
+            $size: 3995090448
+          - $file: model-00204-of-00241.safetensors
+            $sha256: f98daf3a017c1a929a74cf03df353ec55d79e854b68c2604692679ad5f5d6232
+            $size: 3995090448
+          - $file: model-00205-of-00241.safetensors
+            $sha256: 6a4e185435071360014425fa44460407ec4ca4fca43cdfacadd1c46d114edb9b
+            $size: 3995090568
+          - $file: model-00206-of-00241.safetensors
+            $sha256: e39fe817e26ed077a3e6c29974b84577dee71c2f92411167001e022d02526551
+            $size: 3978206920
+          - $file: model-00207-of-00241.safetensors
+            $sha256: a0047b3c45265151d28ba5d1d073b35b74c43d00caa3155da653622f84267534
+            $size: 3995090440
+          - $file: model-00208-of-00241.safetensors
+            $sha256: b49712461c0cbe0f2af6d83fb774fb0d9c2b69f6f434e2ec68f1efbe60c94ff8
+            $size: 3995090464
+          - $file: model-00209-of-00241.safetensors
+            $sha256: b4e0f726ef4b774442cbdf005829e5855f6dff40658e9d3f7e91b5928ad4cb0a
+            $size: 3995090568
+          - $file: model-00210-of-00241.safetensors
+            $sha256: 0cc3f532a06717540ba09f8957e03a1c1f60c693d039a379a3d128dffd603514
+            $size: 3978206904
+          - $file: model-00211-of-00241.safetensors
+            $sha256: c2fb8c404107a0be20765d53d65e13fefb1f6aad889c662e5dd5ddabd0c188d8
+            $size: 3995090448
+          - $file: model-00212-of-00241.safetensors
+            $sha256: b7afeb0c506c899d9c96ed3b7bba405abdab211d25e9c007b188bea446002035
+            $size: 3995090480
+          - $file: model-00213-of-00241.safetensors
+            $sha256: 62ca1022d10bc515100c271b90389e025d98393324291c98c288dce974a04b37
+            $size: 3995090568
+          - $file: model-00214-of-00241.safetensors
+            $sha256: a5e20e98f2a02811137cfce11090b06478e8a27244f289313a53ffe34b5eca90
+            $size: 3978206880
+          - $file: model-00215-of-00241.safetensors
+            $sha256: b85e813ed49f9eed09b1d895785b66f9c8add332ce54f05fe398aa0e35fd117f
+            $size: 3995090448
+          - $file: model-00216-of-00241.safetensors
+            $sha256: 7bf920470be02ef3146de5074615182fadccd4a120df776156f402ccb3eae948
+            $size: 3995090496
+          - $file: model-00217-of-00241.safetensors
+            $sha256: 3957117252777d9431ed12e72de870e74eb231193a67c07c8ac3b281cc8c98c3
+            $size: 3995090568
+          - $file: model-00218-of-00241.safetensors
+            $sha256: f3643bb105ba0e21915f903e6b79b6c0ae94bf423d7e0d3ca48cf8f25f5aaa4b
+            $size: 3978206864
+          - $file: model-00219-of-00241.safetensors
+            $sha256: 7718d0f080310fefafcdcab117a0fcd0db8d6efd812ac0fbeb05521e97029ad8
+            $size: 3995090440
+          - $file: model-00220-of-00241.safetensors
+            $sha256: 25737d5d183be2469fb5b60166955ef6483b33772ed0e96a6e6fa55767acf346
+            $size: 3995090512
+          - $file: model-00221-of-00241.safetensors
+            $sha256: c8d19bab56f31bce2e920d1835fc254fb93a908723359a12f6d3cbdf696d0441
+            $size: 3978207000
+          - $file: model-00222-of-00241.safetensors
+            $sha256: ab5d17a95ac432f3edca4d7552fde3026cc202c21d49adda3b49208826edfe80
+            $size: 3995090416
+          - $file: model-00223-of-00241.safetensors
+            $sha256: c8642b2295d469252e72d8947991a709e824a03b493ddc32d66323351f7a0912
+            $size: 3995090448
+          - $file: model-00224-of-00241.safetensors
+            $sha256: 5b5221655a11f4415c377229850f9a988f27aa933dbfb317e6aae864a1e9fe8d
+            $size: 3995090528
+          - $file: model-00225-of-00241.safetensors
+            $sha256: 4b3f57b43b901824e98ded998b7988ed1be2cdaefb84eb6c612d37b24d38e5b1
+            $size: 3978206968
+          - $file: model-00226-of-00241.safetensors
+            $sha256: df785a5ca5f9d112ad69ee6db30f4eced3ba30115abe140c20759d7819671564
+            $size: 3995090432
+          - $file: model-00227-of-00241.safetensors
+            $sha256: de10c0cf67342bbdf04b45fc12a0b3746f520d2ea9019ead8f251be9c35f4539
+            $size: 3995090448
+          - $file: model-00228-of-00241.safetensors
+            $sha256: 26094a5d70a36ce004a1ef281549c386ba0dcc1baab251861997e61a8231484f
+            $size: 3995090544
+          - $file: model-00229-of-00241.safetensors
+            $sha256: f06ce97f542503b01f8c1c18e6d312bacc0274384c98baea224354cfa5323a41
+            $size: 3978206944
+          - $file: model-00230-of-00241.safetensors
+            $sha256: cb8b33df7e59a13a786ab671a2379af53c8615a6fe7c8198169c04bb72ebbf65
+            $size: 3995090448
+          - $file: model-00231-of-00241.safetensors
+            $sha256: 5847d688106041645c561a36f7eda05024e2d694e0a945590e6b5331cebde2e4
+            $size: 3995090440
+          - $file: model-00232-of-00241.safetensors
+            $sha256: 23e088ed79fb8cfa5aa8c04aa33fe3c88a6a2c36dca0b181de5ee162254812cb
+            $size: 3995090560
+          - $file: model-00233-of-00241.safetensors
+            $sha256: fb81508a1e9aea1f58839dba999fb1a09f532ac7da17a9e939b69c6968a6e135
+            $size: 3978206928
+          - $file: model-00234-of-00241.safetensors
+            $sha256: 636b0deb83ef2c941229bc2bd00efe78870d1b4b8ab7f10c529667eeb7ec2871
+            $size: 3995090448
+          - $file: model-00235-of-00241.safetensors
+            $sha256: fd1d9bf42b52dc1a4cbcf80cf537b9906963ebbf8a66eb315753a6c736733274
+            $size: 3995090456
+          - $file: model-00236-of-00241.safetensors
+            $sha256: d3ffa113890c3e62f7fab34ba09fe024413c6943af8c82aff5daa8433768a1ed
+            $size: 3995090568
+          - $file: model-00237-of-00241.safetensors
+            $sha256: cde27a196add71dd2ce0b2093c68d238a60726dca250fc5a12d3ee9b96ee7b65
+            $size: 3978206912
+          - $file: model-00238-of-00241.safetensors
+            $sha256: 05cc3a2812e504bb563aac7bd1d48cf943541a60cfe426829af9e30e48c6432e
+            $size: 3995090440
+          - $file: model-00239-of-00241.safetensors
+            $sha256: c59425b5f459c42a04a621f4b0e3c6432a267d44c2d36530e25e0dd3d85c09ec
+            $size: 3995090472
+          - $file: model-00240-of-00241.safetensors
+            $sha256: 6991ccbb84e696ac5c0bd9c0400e7f018cb5102462f36171f796f7ac01d35239
+            $size: 3995090568
+          - $file: model-00241-of-00241.safetensors
+            $sha256: 8ed4fc141fe96d9ee655eeceb8bee5ea48f43a66b05eb0cbda86a88e1988bb1c
+            $size: 2718343048
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+        $sha256: 653230e2dd1c41bd1125d046f00259ed98d6294c75c63969f8890c6e139af7de
+        $size: 994
+        $sources:
+          - $hub:
+              $repo: Qwen/Qwen3-Coder-480B-A35B-Instruct
+              $revision: 9d90cf8fca1bf7b7acca42d3fc9ae694a2194069
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+        $sha256: 19564a48c4f71a2a1b937cce34c737a1e662b171c5f5d7edf641a15cd896f07d
+        $size: 7032399
+        $sources:
+          - $hub:
+              $repo: Qwen/Qwen3-Coder-480B-A35B-Instruct
+              $revision: 9d90cf8fca1bf7b7acca42d3fc9ae694a2194069
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+        $sha256: 60f6e8cb15c98dd07300a3cc465ea662de245d2095e4245616af21b2324db3fc
+        $size: 13055
+        $sources:
+          - $hub:
+              $repo: Qwen/Qwen3-Coder-480B-A35B-Instruct
+              $revision: 9d90cf8fca1bf7b7acca42d3fc9ae694a2194069
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+        $sha256: c99723ab3ba28630d26ae23def77603b540a46924895af5cf234740d3b27b51d
+        $size: 180
+        $sources:
+          - $hub:
+              $repo: Qwen/Qwen3-Coder-480B-A35B-Instruct
+              $revision: 9d90cf8fca1bf7b7acca42d3fc9ae694a2194069
     qwen3-4b-saferl:
       $kind: build
       $description: "Qwen3-4B-SafeRL: Qwen3-4B tuned for safety by reinforcement learning, thinking
