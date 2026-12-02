@@ -340,6 +340,56 @@ presets (the default starred) and aliases; each command's `list` adds licences a
 * gemma/gemma/gemma-7b-it: [17.09 GB bf16; thinking: no-thinking]
   Gemma 7B (Gemma 1), instruction-tuned.
 
+# contract: llama-lm
+# A Llama causal LM, as transformers lays it out (`LlamaForCausalLM`): its
+# geometry from `config.json`.
+# publisher: meta - Meta, Llama's authors.
+
+* meta/llama/llama-2-7b: [13.48 GB f16; thinking: no-thinking]
+  Llama 2 7B: the pretrained model.
+
+* meta/llama/llama-2-7b-chat: [13.48 GB f16; thinking: no-thinking]
+  Llama 2 7B Chat: dialogue, as the `[INST]` turn format.
+
+* meta/llama/llama-2-13b: [26.03 GB f16; thinking: no-thinking]
+  Llama 2 13B: the pretrained model.
+
+* meta/llama/llama-2-13b-chat: [26.03 GB f16; thinking: no-thinking]
+  Llama 2 13B Chat: dialogue, as the `[INST]` turn format.
+
+* meta/llama/llama-3-8b: [16.07 GB bf16; thinking: no-thinking]
+  Llama 3 8B: the pretrained model.
+
+* meta/llama/llama-3-8b-instruct: [16.07 GB bf16; thinking: no-thinking]
+  Llama 3 8B Instruct: dialogue.
+
+* meta/llama/llama-3.1-8b: [16.07 GB bf16; thinking: no-thinking]
+  Llama 3.1 8B: the pretrained model, multilingual, 128K positions.
+
+* meta/llama/llama-3.1-8b-instruct: [16.07 GB bf16; thinking: no-thinking]
+  Llama 3.1 8B Instruct: multilingual dialogue and tool use, 128K
+  positions.
+
+* meta/llama/llama-3.2-1b: [2.48 GB bf16; thinking: no-thinking]
+  Llama 3.2 1B: the pretrained model, multilingual.
+
+* meta/llama/llama-3.2-1b-instruct: [2.48 GB bf16; thinking: no-thinking]
+  Llama 3.2 1B Instruct: multilingual dialogue and tool use.
+
+* meta/llama/llama-3.2-3b: [6.43 GB bf16; thinking: no-thinking]
+  Llama 3.2 3B: the pretrained model, multilingual.
+
+* meta/llama/llama-3.2-3b-instruct: [6.43 GB bf16; thinking: no-thinking]
+  Llama 3.2 3B Instruct: multilingual dialogue and tool use.
+
+* meta/llama/llama-guard-3-1b: [3.01 GB bf16; thinking: no-thinking]
+  Llama Guard 3 1B: safety moderation, rating a prompt or a reply safe or
+  unsafe, with its categories.
+
+* meta/llama/llama-guard-3-8b: [16.07 GB bf16; thinking: no-thinking]
+  Llama Guard 3 8B: safety moderation, rating a prompt or a reply safe or
+  unsafe, with its categories.
+
 # contract: nanochat-lm
 # A nanochat GPT, as upstream's training run writes it: its geometry from
 # the run's `meta_*.json`.
@@ -369,6 +419,34 @@ presets (the default starred) and aliases; each command's `list` adds licences a
 * nitishpandey04/nanochat-d18-sft: [2.05 GB; thinking: no-thinking]
   nitishpandey04's d18 after SFT (step 478): upstream's 2026 model, 702M,
   chat.
+
+# bunsen-tool generate ...
+# Text Continuation
+
+# contract: olmicro-lm
+# An Olmicro causal LM, as its checkpoints' transformers remote code lays
+# it out (`OlmicroForCausalLM`): its geometry from `config.json`.
+# publisher: allenai - Ai2, the Allen Institute for AI, OLMo's authors.
+
+* allenai/olmicro/olmicro-275m-base: [558.1 MB; thinking: no-thinking]
+  Olmicro 275M: the base model, 10 layers of width 640, after its
+  long-context extension.
+
+* allenai/olmicro/olmicro-450m-base: [915.5 MB; thinking: no-thinking]
+  Olmicro 450M: the base model, 15 layers of width 768, after its
+  long-context extension.
+
+* allenai/olmicro/olmicro-810m-base: [1.63 GB; thinking: no-thinking]
+  Olmicro 810M: the base model, 15 layers of width 1024, after its
+  long-context extension.
+
+* allenai/olmicro/olmicro-1.4b-base: [2.85 GB; thinking: no-thinking]
+  Olmicro 1.4B: the base model, 20 layers of width 1280, after its
+  long-context extension.
+
+* allenai/olmicro/olmicro-2.7b-base: [5.38 GB; thinking: no-thinking]
+  Olmicro 2.7B: the base model, 30 layers of width 1536, after its
+  long-context extension.
 
 # bunsen-tool decide ...
 # Typed Decisions
@@ -2722,6 +2800,19 @@ bunsen-tool chat family nanochat run "What is the capital of France?"
 
 `run` answers one prompt; `repl` holds a conversation, prefilling only what the KV cache does not already hold. The
 chat driver is also a library, [`bunsen_tool::chat`](https://docs.rs/bunsen-tool/latest/bunsen_tool/chat/).
+
+## generate: a text continued by a base model
+
+```sh
+bunsen-tool generate "The lighthouse keeper climbed the stairs every evening, and"
+bunsen-tool generate --model olmicro-2.7b-base --device cuda --max-new-tokens 64 --stats "Once upon a time"
+bunsen-tool generate --model olmicro-275m-base@stage1-step0161186 --greedy "Once upon a time"
+```
+
+A base model has no chat template: `generate` encodes the prompt as the model's tokenizer does a document (its BOS,
+for a Llama) and streams the continuation, until a stop token or `--max-new-tokens`. Any text family's checkpoint
+runs (Olmicro by default; a Llama, Qwen or Gemma); a row's training checkpoints are its revisions, `row@revision`
+(`bunsen-tool catalog revisions allenai/olmicro/olmicro-275m-base` lists them).
 
 ## decide: typed questions answered by Laya
 

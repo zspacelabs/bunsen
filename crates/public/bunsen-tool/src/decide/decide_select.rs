@@ -9,7 +9,6 @@ use bunsen::{
 use bunsen_app::catalog::SelectionFlags;
 
 use crate::support::{
-    ModelChoice,
     ModelFit,
     ModelMenu,
 };
@@ -49,10 +48,7 @@ pub fn choose_decide_model(
     flags: &SelectionFlags,
     fit: Option<ModelFit>,
 ) -> BunsenResult<String> {
-    Ok(match decide_menu()?.with_fit(fit).choose(names, flags)? {
-        ModelChoice::Ref(name) => name,
-        ModelChoice::Build(name) => name.to_string(),
-    })
+    Ok(decide_menu()?.with_fit(fit).choose(names, flags)?.spec())
 }
 
 #[cfg(test)]

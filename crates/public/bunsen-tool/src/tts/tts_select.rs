@@ -55,22 +55,23 @@ pub fn choose_tts_model(
     family: Option<TtsFamily>,
     fit: Option<ModelFit>,
 ) -> BunsenResult<(String, TtsFamily)> {
-    match tts_menu(family)?.with_fit(fit).choose(names, flags)? {
+    let choice = tts_menu(family)?.with_fit(fit).choose(names, flags)?;
+    match &choice {
         ModelChoice::Ref(name) => {
             let family = family.ok_or_else(|| {
                 BunsenError::policy(format!(
                     "`{name}` names no family: pass --family (zonos3 or qwen3-tts)"
                 ))
             })?;
-            Ok((name, family))
+            Ok((name.clone(), family))
         }
-        ModelChoice::Build(name) => {
+        ModelChoice::Build(name, _) => {
             let family = tts_builds()?
                 .into_iter()
-                .find(|(n, _)| *n == name)
+                .find(|(n, _)| n == name)
                 .map(|(_, f)| f)
                 .expect("the choice is one of the menu's builds");
-            Ok((name.to_string(), family))
+            Ok((choice.spec(), family))
         }
     }
 }

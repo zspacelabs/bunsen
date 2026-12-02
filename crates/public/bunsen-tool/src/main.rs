@@ -2,8 +2,9 @@
 //! is speech to text, by preset or by model family, and who spoke when;
 //! `bunsen-tool tts` is text to speech with ZONOS3-Mini or Qwen3-TTS;
 //! `bunsen-tool chat` chats with a Qwen3, Qwen3.5, Gemma or nanochat
-//! checkpoint; `bunsen-tool decide` answers typed questions about a context
-//! with a Laya decision model; `bunsen-tool text` normalizes text on its own;
+//! checkpoint; `bunsen-tool generate` continues a text with a base model;
+//! `bunsen-tool decide` answers typed questions about a context with a Laya
+//! decision model; `bunsen-tool text` normalizes text on its own;
 //! `bunsen-tool cache <path|list|clear>` manages
 //! the weights cache every command loads through; `bunsen-tool summary` lists
 //! the builds it runs, in brief; `bunsen-tool catalog` imports
@@ -27,6 +28,7 @@ use bunsen_tool::{
     decide::DecideCommandGroup,
     devices::DevicesCommand,
     embed::EmbedCommandGroup,
+    generate::GenerateCommand,
     summary::SummaryCommand,
     support::did_you_mean,
     text::TextCommandGroup,
@@ -43,7 +45,8 @@ use clap::{
 /// spoke when; `bunsen-tool tts` is text to speech with ZONOS3-Mini or
 /// Qwen3-TTS;
 /// `bunsen-tool chat` chats with a Qwen3, Qwen3.5, Gemma or
-/// nanochat checkpoint; `bunsen-tool decide` answers typed questions about a
+/// nanochat checkpoint; `bunsen-tool generate` continues a text with a base
+/// model; `bunsen-tool decide` answers typed questions about a
 /// context with a Laya decision model; `bunsen-tool classify` and
 /// `bunsen-tool embed` classify images and compute their features with a timm
 /// or torchvision checkpoint; `bunsen-tool text` normalizes text on
@@ -80,6 +83,12 @@ enum Command {
     /// One prompt (`chat run`), a conversation (`chat repl`), and the
     /// checkpoints (`chat list`, `chat fetch`); `chat family` for one family's.
     Chat(Box<ChatCommandGroup>),
+
+    /// A text continued by a base model: a prompt in, its continuation out.
+    ///
+    /// Any text family's checkpoint (Olmicro, and its training checkpoints as
+    /// `row@revision`; a Llama, Qwen or Gemma), no chat template.
+    Generate(Box<GenerateCommand>),
 
     /// Typed questions about a context, answered by a Laya decision model.
     ///
@@ -171,6 +180,7 @@ fn run(args: &Args) -> BunsenResult<()> {
         #[cfg(feature = "speech")]
         Command::Tts(cmd) => cmd.run(),
         Command::Chat(cmd) => cmd.run(),
+        Command::Generate(cmd) => cmd.run(),
         Command::Decide(cmd) => cmd.run(),
         Command::Classify(cmd) => cmd.run(),
         Command::Embed(cmd) => cmd.run(),
