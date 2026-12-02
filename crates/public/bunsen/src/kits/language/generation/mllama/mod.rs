@@ -1,0 +1,22 @@
+//! # Mllama: Llama 3.2 Vision
+//!
+//! Meta's Llama 3.2 Vision (`transformers`' `MllamaForConditionalGeneration`):
+//! a `ViT` over an image's tiles, whose tokens a Llama 3.1 decoder attends to
+//! through gated cross-attention layers interleaved with its own.
+//!
+//! - [`blocks`]: the vision encoder, [`MllamaVisionModel`](blocks::MllamaVisionModel),
+//!   built from a [`MllamaVisionConfig`](blocks::MllamaVisionConfig): each tile
+//!   cut into 14-pixel patches with a class token, gated tile and position
+//!   embeddings, local layers over all of an image's tiles' tokens, then gated
+//!   global ones (each layer a
+//!   [`CausalDecoderBlock`](crate::blocks::transformers::decoders::causal::CausalDecoderBlock)
+//!   with a [`tanh_gate`](crate::blocks::transformers::decoders::causal::CausalDecoderBlockConfig::tanh_gate)
+//!   in the global layers).
+//! - [`interop`]: its checkpoints' ecosystems: [`interop::transformers`], a
+//!   `MllamaForConditionalGeneration`'s `config.json` and state-dict names.
+
+pub mod blocks;
+pub mod interop;
+
+#[cfg(all(test, feature = "store"))]
+mod toy_tests;

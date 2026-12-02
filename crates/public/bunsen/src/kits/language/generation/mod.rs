@@ -9,6 +9,8 @@
 //!
 //! - [`gemma`]: Google's Gemma, generations 1 to 3 (their text models).
 //! - [`llama`]: Meta's Llama decoder, Llama 2 to 3.2 (their text models).
+//! - [`mllama`]: Meta's Llama 3.2 Vision: a vision encoder whose image tokens a
+//!   Llama decoder attends to through gated cross-attention layers.
 //! - [`nanochat`]: the GPT in karpathy's nanochat, upstream's 2025 and 2026
 //!   models: the community checkpoints of both, loaded from upstream's own
 //!   files, and the corpus it trains on.
@@ -28,6 +30,7 @@
 pub mod driver;
 pub mod gemma;
 pub mod llama;
+pub mod mllama;
 pub mod nanochat;
 pub mod qwen3;
 pub mod qwen3_5;
