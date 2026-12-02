@@ -84,8 +84,10 @@ impl Selector {
 /// maps the whole checkpoint onto the module in RAM, every tensor claimed,
 /// no forward; a `smoke` check is a bounded forward or decode of a few
 /// tokens held to a reference of the same few tokens, the full check of a
-/// model too large to check whole. A `model` check is any other test of a
-/// model, against its reference.
+/// model too large to check whole; a `header` check maps the checkpoint
+/// onto the module from its shards' headers alone, nothing loaded, for a
+/// model too large for RAM. A `model` check is any other test of a model,
+/// against its reference.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Check {
@@ -93,11 +95,12 @@ pub enum Check {
     Model,
     Load,
     Smoke,
+    Header,
 }
 
 impl Check {
     /// The kinds a test path's segment names, every one but `model`.
-    pub const SEGMENTED: [Check; 3] = [Check::Driver, Check::Load, Check::Smoke];
+    pub const SEGMENTED: [Check; 4] = [Check::Driver, Check::Load, Check::Smoke, Check::Header];
 
     /// The kind's name, and the segment that marks a test of it (`model`
     /// has no segment: it is a test of a model with none of the others).
@@ -107,6 +110,7 @@ impl Check {
             Check::Model => "model",
             Check::Load => "load",
             Check::Smoke => "smoke",
+            Check::Header => "header",
         }
     }
 
@@ -288,6 +292,7 @@ pub fn choose(
     crates: &[String],
     dtypes: &[Dtype],
 ) -> IndexMap<String, IndexMap<String, bool>> {
+    let checks = profile.checks();
     schedule
         .crates
         .iter()
@@ -299,7 +304,8 @@ pub fn choose(
                 .map(|(model, m)| {
                     let keep = profile.include.iter().any(|s| s.matches(name, model, m))
                         && !profile.deny.iter().any(|s| s.matches(name, model, m))
-                        && m.dtypes.iter().any(|d| dtypes.contains(d));
+                        && m.dtypes.iter().any(|d| dtypes.contains(d))
+                        && m.checks().iter().any(|c| checks.contains(c));
                     (model.clone(), keep)
                 })
                 .collect();
@@ -378,6 +384,23 @@ mod tests {
         assert_eq!(ci.checks(), [Check::Driver]);
         assert_eq!(ci.backend, Some(Backend::Flex));
         assert_eq!(chosen("ci", "whisper"), ["openai/tiny"]);
+        let header = load("header-all", &profiles()).unwrap();
+        assert_eq!(header.checks(), [Check::Header]);
+        assert_eq!(header.backend, Some(Backend::Flex));
+        for krate in schedule().crates.keys() {
+            for model in chosen("header-all", krate) {
+                let spec = &schedule().crates[krate].models[&model];
+                assert!(spec.checks().contains(&Check::Header), "{krate} {model}");
+            }
+        }
+    }
+
+    /// A test's kind is the first kind a segment of its path names.
+    #[test]
+    fn test_check_of() {
+        assert_eq!(Check::of(&["header", "qwen3_235b_a22b"]), Check::Header);
+        assert_eq!(Check::of(&["smoke", "qwen3_30b_a3b"]), Check::Smoke);
+        assert_eq!(Check::of(&["greedy", "qwen3_0_6b"]), Check::Model);
     }
 
     /// A deny removes from what an extended profile chose; selectors take one
@@ -411,6 +434,11 @@ mod tests {
         let large = load("large").unwrap();
         assert!(choose(&schedule(), &large, &[], &[Dtype::Bf16])["qwen3"]["qwen3-8b"]);
         assert!(!choose(&schedule(), &large, &[], &[Dtype::F32])["qwen3"]["qwen3-8b"]);
+        // The 30B's checks are `load` and `smoke`: a profile of the default
+        // kinds does not choose it, one of its kinds does.
+        assert!(!choose(&schedule(), &large, &[], &[Dtype::F32])["qwen3"]["qwen3-30b-a3b"]);
+        let cpu_large = super::load("cpu-large", &profiles()).unwrap();
+        assert!(choose(&schedule(), &cpu_large, &[], &[Dtype::F32])["qwen3"]["qwen3-30b-a3b"]);
         assert_eq!(profile.dtypes(), [Dtype::F32, Dtype::Bf16]);
         assert_eq!(profile.checks(), [Check::Model, Check::Driver]);
         assert!(load("bad").is_err());

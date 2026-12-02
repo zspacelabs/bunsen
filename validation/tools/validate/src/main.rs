@@ -18,7 +18,7 @@
 //! include: [{size: medium, core: true}, {crate: qwen3, model: qwen3-1.7b}]
 //! deny:    [{crate: voxtral}]   # removed from everything included, extended ones too
 //! dtypes:  [f32, bf16]          # `bf16` checks run on cuda alone; default [f32]
-//! checks:  [driver]             # of `model`, `driver`, `load`, `smoke`; default [model, driver]
+//! checks:  [driver]             # of `model`, `driver`, `load`, `smoke`, `header`; default [model, driver]
 //! backend: cuda                 # the default for --backend
 //! ```
 //!
@@ -31,9 +31,12 @@
 //! decode); a *load* check a `load` one (the whole checkpoint mapped onto the
 //! module in RAM, no forward); a *smoke* check a `smoke` one (a bounded
 //! forward or decode of a few tokens, the full check of a model too large to
-//! check whole). Every other test of a model is a *model* check. `checks:
+//! check whole); a *header* check a `header` one (the checkpoint mapped onto
+//! the module from its shards' headers alone, nothing loaded, for a model too
+//! large for RAM). Every other test of a model is a *model* check. `checks:
 //! [driver]` runs the chosen models' driver checks alone, and builds no ONNX
-//! reference, which only a model check needs.
+//! reference, which only a model check needs. A profile chooses a model only
+//! when the model has a kind of check the profile runs.
 //!
 //! A model may pin the backend it is checked on (`backend: flex` in
 //! `models.yml`: the CPU, in f32, for a model too large for a card) and list
