@@ -618,7 +618,9 @@ impl CausalDecoderBlock {
             TokenMixer::Attention(attn) => attn.forward_with(z, r_emb, kv_cache, sides),
             TokenMixer::Cross(attn) => {
                 assert!(
-                    sides.value_embed.is_none() && sides.key_valid.is_none(),
+                    sides.value_embed.is_none()
+                        && sides.key_valid.is_none()
+                        && sides.visible.is_none(),
                     "a cross-attention block takes no value embedding or key padding"
                 );
                 let _ = (r_emb, linear);
@@ -626,7 +628,9 @@ impl CausalDecoderBlock {
             }
             TokenMixer::GatedDeltaNet(net) => {
                 assert!(
-                    sides.value_embed.is_none() && sides.key_valid.is_none(),
+                    sides.value_embed.is_none()
+                        && sides.key_valid.is_none()
+                        && sides.visible.is_none(),
                     "a linear-attention block takes no value embedding or key padding"
                 );
                 assert!(
@@ -637,7 +641,10 @@ impl CausalDecoderBlock {
             }
             TokenMixer::Window(attn) => {
                 assert!(
-                    sides.value_embed.is_none() && sides.key_valid.is_none() && kv_cache.is_none(),
+                    sides.value_embed.is_none()
+                        && sides.key_valid.is_none()
+                        && sides.visible.is_none()
+                        && kv_cache.is_none(),
                     "a window-attention block takes no side inputs and no cache"
                 );
                 let _ = (r_emb, linear);

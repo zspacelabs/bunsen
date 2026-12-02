@@ -697,6 +697,11 @@ pub struct DecoderStackSides {
     /// every layer's queries attend to (an encoder's padded batch).
     pub key_valid: Option<Tensor<2, Bool>>,
 
+    /// `[B, T, T]`, true at the keys each query sees, which every attention
+    /// layer's queries keep to: an encoder's own per-item masking (Mllama's
+    /// vision encoder's, which hides padding from padding alone).
+    pub visible: Option<Tensor<3, Bool>>,
+
     /// The cross-attention layers' source and visibility, which each of them
     /// takes; the other layers take none.
     pub cross: CrossSides,
@@ -1019,10 +1024,33 @@ impl DecoderStack {
             "a stack with attention-residual routes has no per-layer stream"
         );
         let (r_emb, sides) = self.encoder_inputs(&x, lengths);
+        self.forward_layers_with(x, &r_emb, sides)
+    }
+
+    /// [`forward_with`](Self::forward_with), uncached, keeping each layer's
+    /// output on the way: the layer taps of an encoder that masks its input
+    /// itself (`sides`' [`visible`](DecoderStackSides::visible)).
+    ///
+    /// # Returns
+    /// The `[batch, time, d_model]` output, normalized; and each layer's
+    /// `[batch, time, d_model]` output, before the final norm.
+    ///
+    /// # Panics
+    /// As [`encoder_forward_layers`](Self::encoder_forward_layers).
+    pub fn forward_layers_with(
+        &self,
+        x: Tensor<3>,
+        r_emb: &RotarySet,
+        sides: DecoderStackSides,
+    ) -> (Tensor<3>, Vec<Tensor<3>>) {
+        assert!(
+            self.routes.is_none(),
+            "a stack with attention-residual routes has no per-layer stream"
+        );
         #[cfg(any(debug_assertions, test))]
         let shape = x.dims();
         let mut states = Vec::with_capacity(self.layers.len());
-        let y = self.forward_tapped(x, &r_emb, None, None, sides, Some(&mut states));
+        let y = self.forward_tapped(x, r_emb, None, None, sides, Some(&mut states));
         // Every layer's output is the stream's shape.
         #[cfg(any(debug_assertions, test))]
         for state in &states {
@@ -1094,6 +1122,7 @@ impl DecoderStack {
                     && sides.mix.resid_x0.is_none()
                     && sides.mix.backout.is_none()
                     && sides.key_valid.is_none()
+                    && sides.visible.is_none()
                     && sides.cross.is_empty(),
                 "a stack with attention-residual routes takes no side inputs"
             );
@@ -1113,6 +1142,7 @@ impl DecoderStack {
             mut value_embeds,
             mix,
             key_valid,
+            visible,
             cross,
         } = sides;
         let x = match &self.input_norm {
@@ -1138,6 +1168,7 @@ impl DecoderStack {
                     attn: AttentionSides {
                         value_embed,
                         key_valid: key_valid.clone(),
+                        visible: visible.clone(),
                     },
                     cross: match layer.attn.branch.as_cross() {
                         Some(_) => cross.clone(),
@@ -1421,7 +1452,26 @@ mod tests {
         // Padded items: the same masking as `encoder_forward`'s.
         let lengths = [5, 3];
         let (y, _) = stack.encoder_forward_layers(x.clone(), Some(&lengths));
-        assert_tensors_close(&y, &stack.encoder_forward(x, Some(&lengths)), tolerance);
+        assert_tensors_close(
+            &y,
+            &stack.encoder_forward(x.clone(), Some(&lengths)),
+            tolerance,
+        );
+        // The same masking as a per-item visibility, through
+        // `forward_layers_with`: item 1's queries see its first 3 keys.
+        let pairs: Vec<bool> = (0..2 * 5 * 5).map(|i| i < 25 || i % 5 < 3).collect();
+        let visible =
+            Tensor::<3, Bool>::from_data(burn::tensor::TensorData::new(pairs, [2, 5, 5]), &device);
+        let (z, taps) = stack.forward_layers_with(
+            x.clone(),
+            &stack.rotary(5, &device),
+            DecoderStackSides {
+                visible: Some(visible),
+                ..Default::default()
+            },
+        );
+        assert_eq!(taps.len(), 3);
+        assert_tensors_close(&z, &y, tolerance);
     }
 
     /// Routes read each sublayer's update alone, which a post-norm layer

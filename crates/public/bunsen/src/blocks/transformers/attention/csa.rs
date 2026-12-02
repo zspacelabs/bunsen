@@ -164,6 +164,11 @@ pub struct AttentionSides {
     /// `[B, T]`, true at the positions that are not padding: a padding key
     /// is attended to by no query (a padding query's output means nothing).
     pub key_valid: Option<Tensor<2, Bool>>,
+
+    /// `[B, T, T]`, true at the keys each query sees, beside the mask mode's
+    /// and the key padding's: an encoder's own per-item masking, over a whole
+    /// input at once (it takes no KV cache).
+    pub visible: Option<Tensor<3, Bool>>,
 }
 
 /// Config for [`CausalSelfAttention`].
@@ -986,7 +991,12 @@ impl CausalSelfAttention {
         let AttentionSides {
             value_embed,
             key_valid,
+            visible,
         } = sides;
+        assert!(
+            visible.is_none() || kv_cache.is_none(),
+            "a per-item attention mask is an encoder's: it takes no KV cache"
+        );
         let [b, t_q] = unpack_shape_contract!(
             ["B", "T", "D"],
             &input.dims(),
@@ -1061,7 +1071,7 @@ impl CausalSelfAttention {
         let y = match &self.talking_heads {
             Some(heads) => {
                 assert!(
-                    key_valid.is_none(),
+                    key_valid.is_none() && visible.is_none(),
                     "talking heads attend every key: no padding mask"
                 );
                 heads.attend(q, k, v, self.scale())
@@ -1072,7 +1082,14 @@ impl CausalSelfAttention {
                 v,
                 bias,
                 attn_mask,
-                key_valid.map(|valid| valid.unsqueeze_dim(1)),
+                match (key_valid, visible) {
+                    (None, visible) => visible,
+                    (Some(valid), None) => Some(valid.unsqueeze_dim(1)),
+                    (Some(valid), Some(visible)) => {
+                        let shape = visible.shape();
+                        Some(visible.bool_and(valid.unsqueeze_dim::<3>(1).expand(shape)))
+                    }
+                },
                 cfg,
             ),
         }
@@ -1291,6 +1308,70 @@ mod tests {
             None,
             None
         ));
+    }
+
+    /// A per-item `[B, T, T]` mask: a query's output is the softmax over the
+    /// keys it sees alone; with the key padding too, the two intersect.
+    #[test]
+    #[serial]
+    fn test_bidirectional_with_a_visibility_mask() {
+        let device = cpu_device();
+        let (t, d_model, n_heads) = (4, 16, 2);
+        let csa: CausalSelfAttention = CausalSelfAttentionConfig::new(n_heads, n_heads, d_model)
+            .with_norm(None)
+            .with_mask(AttentionMask::Bidirectional)
+            .init(0, &device);
+        let r_emb: RotaryEmbedding = RotaryEmbeddingConfig::new(t, csa.head_dim()).init(&device);
+        let input = seeded_tensor::<3>(4, [1, t, d_model], Distribution::Default, &device);
+        // Positions 2 and 3 are padding, hidden from each other alone (Mllama's
+        // vision encoder's mask): the real queries see every key.
+        let pad = [false, false, true, true];
+        let pairs: Vec<bool> = (0..t * t).map(|i| !(pad[i / t] && pad[i % t])).collect();
+        let visible = Tensor::<3, Bool>::from_data(
+            burn::tensor::TensorData::new(pairs.clone(), [1, t, t]),
+            &device,
+        );
+        let forward = |sides| csa.forward_with(input.clone(), &r_emb, &mut None, sides);
+        let got = forward(AttentionSides {
+            visible: Some(visible.clone()),
+            ..Default::default()
+        });
+        // By hand: the scores, the hidden pairs at -inf, the softmax, the
+        // values.
+        let (q, k, _) = csa.queries_keys(input.clone(), &r_emb);
+        let v = csa.values(input.clone(), None);
+        let hide = visible.clone().bool_not().float().unsqueeze_dim::<4>(1) * -1e9;
+        let w =
+            burn::tensor::activation::softmax(q.matmul(k.swap_dims(2, 3)) * csa.scale() + hide, 3);
+        let want = csa.c_proj.forward(w.matmul(v).swap_dims(1, 2).reshape([
+            1,
+            t,
+            n_heads * csa.head_dim(),
+        ]));
+        assert_tensors_close(&got, &want, Tolerance::default());
+        // The real queries see every key: unmasked, they are the plain pass.
+        let plain = forward(AttentionSides::default());
+        assert_tensors_close(
+            &got.clone().slice_dim(1, 0..2),
+            &plain.slice_dim(1, 0..2),
+            Tolerance::default(),
+        );
+        // With the key padding as well (keys 3 on), query 0 sees keys 0..3.
+        let valid = crate::ops::transformers::attention::length_mask(&[3], t, &device);
+        let both = forward(AttentionSides {
+            key_valid: Some(valid.clone()),
+            visible: Some(visible),
+            ..Default::default()
+        });
+        let padded = forward(AttentionSides {
+            key_valid: Some(valid),
+            ..Default::default()
+        });
+        assert_tensors_close(
+            &both.slice_dim(1, 0..2),
+            &padded.slice_dim(1, 0..2),
+            Tolerance::default(),
+        );
     }
 
     /// A bidirectional attention under a two-sided window: each query's
