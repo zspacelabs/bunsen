@@ -16,6 +16,11 @@
 //! - [`OlmicroContractConfig`]: the policy the model,
 //!   [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel),
 //!   is built from.
+//! - [`OlmoeContractConfig`]: an `OLMoE`'s, Ai2's mixture of experts: every
+//!   layer full attention with a QK-norm over each projection's width
+//!   ([`QkNormPlacement::Projection`](crate::blocks::transformers::attention::csa::QkNormPlacement::Projection)),
+//!   rotated, and a sparse mixture of experts, under pre-norm; also an
+//!   [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel).
 //! - Decoding: the model, with its linear-attention layers, is a
 //!   [`StackedLm`](crate::kits::support::decoding::StackedLm), its decode state
 //!   its stack's
@@ -35,12 +40,14 @@
 //! A tokenizer is not part of the kit; the searches are
 //! [`kits::support::decoding`](crate::kits::support::decoding)'s.
 
-mod contract;
+mod olmicro_contract;
+mod olmoe_contract;
 
 pub mod interop;
 
 pub mod pretrained;
-pub use contract::*;
+pub use olmicro_contract::*;
+pub use olmoe_contract::*;
 #[cfg(feature = "store")]
 pub use pretrained::{
     OlmoConstruct,
