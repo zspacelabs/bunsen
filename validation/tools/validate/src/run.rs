@@ -296,6 +296,16 @@ mod tests {
         assert!(!both.keeps("lib", "smoke::qwen3_0_6b"));
         assert!(large.keeps("lib", "tests::test_fixture_integrity"));
 
+        // So are `header` tests.
+        let header = Choice {
+            checks: &[Check::Header],
+            ..both
+        };
+        assert!(header.keeps("lib", "header::qwen3_235b_a22b"));
+        assert!(!header.keeps("lib", "load::qwen3_0_6b"));
+        assert!(!large.keeps("lib", "header::qwen3_235b_a22b"));
+        assert!(!both.keeps("lib", "header::qwen3_235b_a22b"));
+
         // A second build of the crate runs no fixture check.
         let second = Choice {
             fixtures: false,
