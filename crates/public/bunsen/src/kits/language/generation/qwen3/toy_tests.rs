@@ -168,3 +168,18 @@ fn test_toy_mixed_dtype() {
         assert_close_to_largest(name, toy.bf16_logits(), toy.fixture.io("logits"), fraction);
     }
 }
+
+/// Each toy checked from its header alone, as a checkpoint too large to
+/// fetch is: every parameter of the model its loader builds is loaded.
+#[test]
+#[cfg(feature = "cache")]
+fn test_toy_header_check() {
+    use crate::kits::{
+        language::generation::qwen3::pretrained::Qwen3ConstructConfig,
+        support::pretrained::testing::assert_toy_header_checks,
+    };
+
+    for name in TOYS {
+        assert_toy_header_checks::<Qwen3ConstructConfig>(&testdata!("qwen3"), name);
+    }
+}

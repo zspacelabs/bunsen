@@ -66,3 +66,76 @@ pub fn assert_rows_pinned<C: ConstructInit>(
     }
     rows
 }
+
+/// Asserts that the kit `K`'s toy `name` under `dir` (`{name}.config.json`
+/// and `{name}.safetensors`), checked from its header alone
+/// ([`check_header`](super::check_header)), loads every parameter of the
+/// model the kit's loader builds of it, and that the loader loads it too;
+/// through a cache in a temporary directory, on the CPU.
+///
+/// # Returns
+/// What the check found: every parameter applied, and the tensors left
+/// unused, for the kit's own further checks.
+///
+/// # Panics
+/// When the check or the load fails, or the check applies other than every
+/// parameter.
+#[cfg(feature = "cache")]
+#[track_caller]
+pub fn assert_toy_header_checks<K: super::TransformersLmKit>(
+    dir: &std::path::Path,
+    name: &str,
+) -> crate::data::formats::NamedTensorsApplied {
+    use crate::{
+        burner::module::module_param_shapes,
+        data::{
+            builds::CONFIG,
+            cache::BunsenDiskCacheOptions,
+            formats::LoadPolicy,
+            resources::{
+                Resource,
+                ResourceCache,
+                ResourceCacheOptions,
+                ResourceSet,
+            },
+        },
+        support::testing::cpu_device,
+    };
+
+    let temp = tempfile::tempdir().unwrap();
+    let cache = ResourceCache::new(
+        ResourceCacheOptions::default().with_disk(
+            BunsenDiskCacheOptions::default()
+                .with_cache_dir(Some(temp.path().join("cache")))
+                .without_transfer_observers(),
+        ),
+    )
+    .unwrap();
+    let mut checkpoint = Resource::given(K::CHECKPOINT, dir.join(format!("{name}.safetensors")));
+    checkpoint.format = Some(crate::data::resources::SAFETENSORS.to_string());
+    let map = ResourceSet::new(name)
+        .with_resource(Resource::given(
+            CONFIG,
+            dir.join(format!("{name}.config.json")),
+        ))
+        .with_resource(checkpoint);
+    let device = cpu_device();
+
+    let mut checked = super::check_header::<K>(&map, &cache, &device)
+        .unwrap_or_else(|e| panic!("{name}'s header check: {e:#}"));
+    let loaded = cache.load(&map).unwrap();
+    let (config, _) = super::read_config::<K>(&loaded).unwrap();
+    let model = K::load(&loaded, &config, &device, LoadPolicy::performance())
+        .unwrap_or_else(|e| panic!("{name}'s load: {e:#}"));
+    let mut params: Vec<String> = module_param_shapes(&model)
+        .into_iter()
+        .map(|p| p.path)
+        .collect();
+    params.sort();
+    checked.applied.sort();
+    assert_eq!(
+        checked.applied, params,
+        "{name}: the check applies every parameter"
+    );
+    checked
+}

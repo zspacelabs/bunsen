@@ -11,7 +11,10 @@ use crate::{
     errors::BunsenResult,
     kits::{
         language::generation::qwen3_5::Qwen3_5ContractConfig,
-        support::interop::load_lm_rekeyed,
+        support::interop::{
+            check_lm_rekeyed,
+            load_lm_rekeyed,
+        },
     },
 };
 
@@ -30,6 +33,20 @@ pub fn load_qwen3_5_tensors(
     dtype: Option<FloatDType>,
 ) -> BunsenResult<NamedTensorsApplied> {
     load_lm_rekeyed(model, tensors, qwen3_5_rekey(config), dtype)
+}
+
+/// [`load_qwen3_5_tensors`]'s check from a checkpoint's header: `tensors`
+/// (names, dtypes and shapes, no data) held to `model`, not loaded, as that
+/// load would load them ([`check_lm_rekeyed`]).
+///
+/// # Errors
+/// As [`check_lm_rekeyed`].
+pub fn check_qwen3_5_tensors(
+    model: &LmDecoderModel,
+    config: &Qwen3_5ContractConfig,
+    tensors: impl IntoIterator<Item = PackTensor>,
+) -> BunsenResult<NamedTensorsApplied> {
+    check_lm_rekeyed(model, tensors, qwen3_5_rekey(config))
 }
 
 /// The model of `loaded`'s checkpoint (its `checkpoint`, one file or

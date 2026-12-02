@@ -9,7 +9,10 @@ use crate::{
     blocks::transformers::models::language_decoder::LmDecoderModel,
     data::formats::NamedTensorsApplied,
     errors::BunsenResult,
-    kits::support::interop::load_lm_rekeyed,
+    kits::support::interop::{
+        check_lm_rekeyed,
+        load_lm_rekeyed,
+    },
 };
 
 /// Loads tensors named as `transformers`' `LlamaForCausalLM` state dict into
@@ -26,6 +29,19 @@ pub fn load_llama_tensors(
     dtype: Option<FloatDType>,
 ) -> BunsenResult<NamedTensorsApplied> {
     load_lm_rekeyed(model, tensors, llama_rekey(), dtype)
+}
+
+/// [`load_llama_tensors`]'s check from a checkpoint's header: `tensors` (names,
+/// dtypes and shapes, no data) held to `model`, not loaded, as that load
+/// would load them ([`check_lm_rekeyed`]).
+///
+/// # Errors
+/// As [`check_lm_rekeyed`].
+pub fn check_llama_tensors(
+    model: &LmDecoderModel,
+    tensors: impl IntoIterator<Item = PackTensor>,
+) -> BunsenResult<NamedTensorsApplied> {
+    check_lm_rekeyed(model, tensors, llama_rekey())
 }
 
 /// The model of `loaded`'s checkpoint (its `checkpoint`, one file or
