@@ -681,6 +681,29 @@ $contracts:
         $description: "`tokenizer.pkl`: the pickled tiktoken encoding."
         $format:
           - tiktoken-pickle
+  olmicro-lm:
+    $kind: contract
+    $description: "An Olmicro causal LM, as its checkpoints' transformers remote code lays it out
+      (`OlmicroForCausalLM`): its geometry from `config.json`."
+    $resources:
+      checkpoint:
+        $description: "The weights: one file, or an index and its shards."
+        $format:
+          - safetensors
+          - safetensors-index
+      config:
+        $description: "transformers' `config.json`: the geometry, the positions it was trained on,
+          and the end of the text that stops a decode (`eos_token_id`; the repos have no
+          `generation_config.json`, and transformers derives one from it)."
+        $format:
+          - json
+      tokenizer:
+        $format:
+          - tokenizer.json
+      tokenizer_config:
+        $description: The special tokens.
+        $format:
+          - tokenizer_config.json
   qwen3-lm:
     $kind: contract
     $description: "A Qwen3 causal LM, dense or a mixture of experts, as transformers lays it out:

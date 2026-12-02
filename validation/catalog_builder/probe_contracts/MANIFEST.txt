@@ -22,6 +22,7 @@ swin-v2.yml kits
 gemma.yml kits
 llama.yml kits
 nanochat.yml kits
+olmo.yml kits
 qwen3.yml kits
 qwen3.5.yml kits
 parakeet.yml speech

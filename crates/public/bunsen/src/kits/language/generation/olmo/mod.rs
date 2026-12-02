@@ -23,6 +23,11 @@
 //!   a KV cache for the full-attention layers, and a
 //!   [`DeltaNetState`](crate::ops::transformers::linear_attention::DeltaNetState)
 //!   for each linear one.
+//! - [`OlmoConstruct`]: a model with the positions it was trained on and its
+//!   checkpoint's tokenizer files, unread.
+//! - [`pretrained`] (features `store` and `cache`): the named checkpoints,
+//!   `allenai/olmicro/olmicro-275m-base` the default, their training
+//!   checkpoints as revisions, and the factory that loads one.
 //! - [`interop`]: its checkpoints' ecosystem, [`interop::transformers`]: a
 //!   `transformers` Olmicro's `config.json` and state-dict names, its separate
 //!   query, key and value projections and convolutions joined at load.
@@ -34,7 +39,14 @@ mod contract;
 
 pub mod interop;
 
+pub mod pretrained;
 pub use contract::*;
+#[cfg(feature = "store")]
+pub use pretrained::{
+    OlmoConstruct,
+    TOKENIZER,
+    TOKENIZER_CONFIG,
+};
 
 #[cfg(all(test, feature = "store"))]
 mod toy_tests;
