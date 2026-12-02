@@ -236,11 +236,11 @@ pub struct ConvBlock1d {
 
 impl ConvBlock1dMeta for ConvBlock1d {
     fn in_channels(&self) -> usize {
-        self.conv.weight.dims()[1] * self.groups()
+        self.conv.weight.lazy_shape()[1] * self.groups()
     }
 
     fn out_channels(&self) -> usize {
-        self.conv.weight.dims()[0]
+        self.conv.weight.lazy_shape()[0]
     }
 
     fn groups(&self) -> usize {

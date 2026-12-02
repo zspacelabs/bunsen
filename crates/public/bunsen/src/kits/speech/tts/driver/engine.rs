@@ -68,8 +68,9 @@ impl TtsCapabilities {
     ///
     /// # Errors
     /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for an
-    /// engine that clones none; [`Lookup`](crate::errors::BunsenErrorKind::Lookup)
-    /// for a mode it does not have; [`Illegal`](crate::errors::BunsenErrorKind::Illegal)
+    /// engine that clones none;
+    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a mode it does
+    /// not have; [`Illegal`](crate::errors::BunsenErrorKind::Illegal)
     /// for one `reference` does not satisfy, or none it does, naming the need.
     pub fn clone_mode(
         &self,

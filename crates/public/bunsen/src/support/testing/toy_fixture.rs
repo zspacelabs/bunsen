@@ -101,7 +101,9 @@ impl ToyFixture {
         SafetensorsStore::from_file(path)
             .get_all_tensors()
             .unwrap_or_else(|e| panic!("read the toy fixture {}: {e}", path.display()))
-            .clone()
+            .iter()
+            .map(|(name, tensor)| (name.clone(), tensor.clone().into_pack()))
+            .collect()
     }
 
     /// The device the io tensors are read onto.

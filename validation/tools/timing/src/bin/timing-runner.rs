@@ -433,7 +433,7 @@ fn sample_memory(
     device: &Device,
     memory: &mut Option<Memory>,
 ) {
-    if let Some(usage) = device.memory_pool_usage() {
+    if let Some(usage) = device.measure_memory().map(|report| report.usage) {
         let m = memory.get_or_insert_with(Memory::default);
         m.bytes_in_use = m.bytes_in_use.max(usage.bytes_in_use);
         m.bytes_reserved = m.bytes_reserved.max(usage.bytes_reserved);
