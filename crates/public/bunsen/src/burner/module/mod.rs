@@ -28,6 +28,9 @@
 //! - [`RowChunkedParam`] &mdash; a parameter whole, or in chunks along its
 //!   first axis, each a parameter of its own: what holds a parameter larger
 //!   than one buffer of its device ([`chunk_rows_for`]).
+//! - [`module_param_shapes`] &mdash; every parameter's record path, shape and
+//!   module type, read without initializing a lazy parameter: a model too large
+//!   for memory checked against a checkpoint's header ([`Rekey::check_load`]).
 //! - [`CanonicalKeys`] &mdash; a module's canonical weight names, and the map
 //!   from them onto its record paths: a kit's map lands a checkpoint on the
 //!   canonical names, and [`Rekey::then`] the module's map takes them on.
@@ -174,6 +177,7 @@ mod forward_module;
 mod gate;
 mod has_dtype;
 mod module_init;
+mod param_shapes;
 mod rekey;
 mod row_chunked_param;
 mod tensor_load_transforms;
@@ -188,6 +192,7 @@ pub use forward_module::*;
 pub use gate::*;
 pub use has_dtype::*;
 pub use module_init::*;
+pub use param_shapes::*;
 pub use rekey::*;
 pub use row_chunked_param::*;
 pub use tensor_load_transforms::*;

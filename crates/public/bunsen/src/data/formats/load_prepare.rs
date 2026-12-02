@@ -147,25 +147,7 @@ fn prepare_one(
     types: &BTreeMap<String, String>,
     cast: Option<FloatCast>,
 ) -> BunsenResult<PackTensor> {
-    let param = tensor.name.rsplit('.').next().unwrap_or("").to_string();
-    let prefix = &tensor.name[..tensor.name.len() - param.len()];
-    // A normalization's parameter is held under burn's name, which its
-    // `PyTorch` name is read as.
-    let module_type = types.get(&tensor.name).or_else(|| {
-        let burn_name = match param.as_str() {
-            "weight" => "gamma",
-            "bias" => "beta",
-            _ => return None,
-        };
-        types.get(&format!("{prefix}{burn_name}"))
-    });
-    let (transpose, renamed) = module_type.map_or((false, None), |module_type| {
-        BunsenPyTorchToBurnAdapter::rule(module_type, &param, tensor.shape.len(), tensor.dtype)
-    });
-    let name = match renamed {
-        Some(burn_name) => format!("{prefix}{burn_name}"),
-        None => tensor.name.clone(),
-    };
+    let (transpose, name) = adapted(&tensor.name, tensor.shape.len(), tensor.dtype, types);
     let param_id = tensor.param_id;
     let source = tensor.name.clone();
     let mut data = bridge::into_data(tensor)
@@ -183,4 +165,36 @@ fn prepare_one(
         }
     }
     Ok(bridge::from_data(data, name, param_id))
+}
+
+/// What [`BunsenPyTorchToBurnAdapter`] makes of a tensor named `name`, of
+/// `rank` and `dtype`, in a module whose [`module_types`] are `types`:
+/// whether it is transposed, and the name the module holds it by (a
+/// normalization's `weight` and `bias` as burn's `gamma` and `beta`).
+pub(crate) fn adapted(
+    name: &str,
+    rank: usize,
+    dtype: DType,
+    types: &BTreeMap<String, String>,
+) -> (bool, String) {
+    let param = name.rsplit('.').next().unwrap_or("");
+    let prefix = &name[..name.len() - param.len()];
+    // A normalization's parameter is held under burn's name, which its
+    // `PyTorch` name is read as.
+    let module_type = types.get(name).or_else(|| {
+        let burn_name = match param {
+            "weight" => "gamma",
+            "bias" => "beta",
+            _ => return None,
+        };
+        types.get(&format!("{prefix}{burn_name}"))
+    });
+    let (transpose, renamed) = module_type.map_or((false, None), |module_type| {
+        BunsenPyTorchToBurnAdapter::rule(module_type, param, rank, dtype)
+    });
+    let name = match renamed {
+        Some(burn_name) => format!("{prefix}{burn_name}"),
+        None => name.to_string(),
+    };
+    (transpose, name)
 }
