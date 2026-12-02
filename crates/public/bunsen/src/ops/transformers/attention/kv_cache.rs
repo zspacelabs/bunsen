@@ -693,6 +693,14 @@ impl KVCache {
         self.cross_values[layer] = Some(v);
     }
 
+    /// Drops every layer's cross-attention keys and values: a decode whose
+    /// source is gone (a conversation whose images were taken back), where
+    /// the cross-attention layers then have none to read.
+    pub fn clear_cross_kv(&mut self) {
+        self.cross_keys.fill(None);
+        self.cross_values.fill(None);
+    }
+
     /// `layer`'s cross-attention keys and values, if set:
     /// `[batch / group, heads, cross_len, head_dim]`.
     pub fn cross_kv(
@@ -1725,7 +1733,8 @@ mod tests {
     }
 
     /// The cross-attention store: set per layer, its group taken from the
-    /// batches, read back unchanged, and kept through `reset` and `reorder`.
+    /// batches, read back unchanged, kept through `reset` and `reorder`, and
+    /// dropped by `clear_cross_kv`.
     #[test]
     #[serial]
     fn test_cross_kv_is_set_once_and_kept() {
@@ -1763,6 +1772,8 @@ mod tests {
                 got_k.into_data().assert_eq(&k.clone().into_data(), true);
                 got_v.into_data().assert_eq(&v.clone().into_data(), true);
             }
+            cache.clear_cross_kv();
+            assert!((0..layers).all(|layer| cache.cross_kv(layer).is_none()));
         }
     }
 

@@ -19,11 +19,17 @@
 //! - [`interop`]: its checkpoints' ecosystems: [`interop::transformers`], a
 //!   `MllamaForConditionalGeneration`'s `config.json` and state-dict names, and
 //!   loading it (feature `store`).
+//! - [`decode`]: cached decoding,
+//!   [`MllamaDecodeState`](decode::MllamaDecodeState): the images set once
+//!   ([`Mllama::set_images`](blocks::Mllama::set_images)), a prompt prefilled,
+//!   then a token at a time, as a
+//!   [`CachedLm`](crate::kits::language::generation::driver::CachedLm).
 //! - [`pretrained`] (features `store` and `cache`): the named checkpoints,
 //!   Llama 3.2 11B Vision and its Instruct model (the default), and the factory
 //!   that loads one into an [`MllamaConstruct`].
 
 pub mod blocks;
+pub mod decode;
 pub mod interop;
 pub mod pretrained;
 pub mod processor;
