@@ -49,6 +49,7 @@ mod keyed;
 mod preset;
 mod release;
 mod resource;
+mod revisions;
 mod support;
 mod template_class;
 #[cfg(test)]
@@ -66,5 +67,6 @@ pub use keyed::OrderedNode;
 pub use preset::*;
 pub use release::*;
 pub use resource::*;
+pub use revisions::*;
 pub use template_class::*;
 pub use types::*;

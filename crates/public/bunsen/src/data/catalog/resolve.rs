@@ -18,6 +18,7 @@ use crate::{
             Membership,
             ResourceEntry,
             ResourceSlot,
+            RevisionTable,
         },
         error::{
             CatalogErrorExt,
@@ -35,6 +36,7 @@ use crate::{
             ResolvedPresetSet,
         },
         release_time::ReleaseTime,
+        revisions::check_table,
         stack::BunsenCatalogStack,
         tags::{
             axis_tag_value,
@@ -139,6 +141,11 @@ pub struct ResolvedBuild {
     /// Hub mirror set ([`BunsenCatalogStack::hub_origins`]); the Hub's own
     /// origin when empty.
     pub hub_origins: Vec<String>,
+    /// Its other revisions, as its `$revisions` writes them
+    /// ([`at_revision`](Self::at_revision)).
+    pub revisions: Option<RevisionTable>,
+    /// The revision this is the build at; `None` for the row's own.
+    pub revision: Option<String>,
 }
 
 impl ResolvedBuild {
@@ -167,6 +174,8 @@ impl ResolvedBuild {
             resources: BTreeMap::new(),
             args: BTreeMap::new(),
             hub_origins: Vec::new(),
+            revisions: None,
+            revision: None,
         }
     }
 
@@ -647,6 +656,12 @@ impl BunsenCatalogStack {
             }
         }
 
+        if let Some(table) = &build.revisions {
+            for e in check_table(table, &resources) {
+                report(e);
+            }
+        }
+
         if !errors.is_empty() {
             return Err(catalog_errors(errors));
         }
@@ -666,6 +681,8 @@ impl BunsenCatalogStack {
             resources,
             args,
             hub_origins: self.hub_origins(),
+            revisions: build.revisions.as_deref().cloned(),
+            revision: None,
         })
     }
 
