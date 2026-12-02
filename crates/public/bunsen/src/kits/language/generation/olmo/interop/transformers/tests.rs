@@ -3,8 +3,8 @@ use crate::{
     burner::module::StackPart,
     errors::testing::ErrorMatcher,
     kits::language::generation::olmo::{
-        OlmoContractConfig,
-        OlmoLayerKind,
+        OlmicroContractConfig,
+        OlmicroLayerKind,
     },
 };
 
@@ -175,8 +175,11 @@ fn test_olmicro_config() {
     assert_eq!(c.embed_scale, Some(25.298221281347036));
     assert_eq!(c.applied_embed_scale(), 25.298221281347036);
     assert!(!c.tied_head);
-    assert_eq!(c.layer_kinds, OlmoContractConfig::default_layer_kinds(10));
-    assert_eq!(c.layer_kinds[4], OlmoLayerKind::Full);
+    assert_eq!(
+        c.layer_kinds,
+        OlmicroContractConfig::default_layer_kinds(10)
+    );
+    assert_eq!(c.layer_kinds[4], OlmicroLayerKind::Full);
 }
 
 /// `OlmicroConfig`'s defaults for what a config leaves out: the linear
@@ -203,7 +206,7 @@ fn test_olmicro_config_defaults() {
     assert_eq!(c.beta_scale, 1.0);
     assert_eq!(c.embed_scale, None);
     assert_eq!(c.applied_embed_scale(), 8.0);
-    assert_eq!(c.layer_kinds, OlmoContractConfig::default_layer_kinds(6));
+    assert_eq!(c.layer_kinds, OlmicroContractConfig::default_layer_kinds(6));
 }
 
 /// What the model fixes, refused: rotary positions, a full-width QK-norm,

@@ -45,10 +45,10 @@ use crate::{
     },
 };
 
-/// An `OLMo`-family layer's token mixer (`transformers`' `layer_types`:
+/// An Olmicro layer's token mixer (`transformers`' `layer_types`:
 /// `linear_attention`, `full_attention`).
 #[derive(Config, Copy, Debug, PartialEq, Eq)]
-pub enum OlmoLayerKind {
+pub enum OlmicroLayerKind {
     /// A gated `DeltaNet`: linear attention, with a state in place of a KV
     /// history.
     Linear,
@@ -72,7 +72,7 @@ pub enum OlmoLayerKind {
 ///
 /// Implements [`LmDecoderMeta`].
 #[derive(Config, Debug)]
-pub struct OlmoContractConfig {
+pub struct OlmicroContractConfig {
     /// The token count.
     pub n_vocab: usize,
 
@@ -140,7 +140,7 @@ pub struct OlmoContractConfig {
     /// Each layer's mixer; empty, `OlmicroConfig`'s default
     /// ([`default_layer_kinds`](Self::default_layer_kinds)).
     #[config(default = "Vec::new()")]
-    pub layer_kinds: Vec<OlmoLayerKind>,
+    pub layer_kinds: Vec<OlmicroLayerKind>,
 
     /// Whether the output head is the embedding (`tie_word_embeddings`);
     /// otherwise it is a linear map of its own.
@@ -159,7 +159,7 @@ pub struct OlmoContractConfig {
     pub logits_dtype: Option<FloatDType>,
 }
 
-impl LmDecoderMeta for OlmoContractConfig {
+impl LmDecoderMeta for OlmicroContractConfig {
     fn n_vocab(&self) -> usize {
         self.n_vocab
     }
@@ -181,31 +181,31 @@ impl LmDecoderMeta for OlmoContractConfig {
     }
 }
 
-impl OlmoContractConfig {
+impl OlmicroContractConfig {
     /// `OlmicroConfig`'s layers when it is given no `layer_types`: four
     /// linear to one full, every fifth layer full, and the last full when
     /// that leaves none.
-    pub fn default_layer_kinds(n: usize) -> Vec<OlmoLayerKind> {
-        let mut kinds: Vec<OlmoLayerKind> = (0..n)
+    pub fn default_layer_kinds(n: usize) -> Vec<OlmicroLayerKind> {
+        let mut kinds: Vec<OlmicroLayerKind> = (0..n)
             .map(|i| {
                 if i % 5 == 4 {
-                    OlmoLayerKind::Full
+                    OlmicroLayerKind::Full
                 } else {
-                    OlmoLayerKind::Linear
+                    OlmicroLayerKind::Linear
                 }
             })
             .collect();
-        if !kinds.contains(&OlmoLayerKind::Full)
+        if !kinds.contains(&OlmicroLayerKind::Full)
             && let Some(last) = kinds.last_mut()
         {
-            *last = OlmoLayerKind::Full;
+            *last = OlmicroLayerKind::Full;
         }
         kinds
     }
 
     /// Each layer's mixer: [`layer_kinds`](Self::layer_kinds), or without
     /// them [`default_layer_kinds`](Self::default_layer_kinds).
-    pub fn kinds(&self) -> Vec<OlmoLayerKind> {
+    pub fn kinds(&self) -> Vec<OlmicroLayerKind> {
         if self.layer_kinds.is_empty() {
             Self::default_layer_kinds(self.n_layers)
         } else {
@@ -271,10 +271,10 @@ impl OlmoContractConfig {
     /// norms (peri-norm).
     fn layer(
         &self,
-        kind: OlmoLayerKind,
+        kind: OlmicroLayerKind,
     ) -> CausalDecoderBlockConfig {
         let mixer = match kind {
-            OlmoLayerKind::Full => {
+            OlmicroLayerKind::Full => {
                 CausalSelfAttentionConfig::new(self.n_heads, self.n_kv_heads, self.d_model)
                     .with_head_dim(Some(self.head_dim))
                     .with_norm(Some(self.rms(self.head_dim)))
@@ -282,7 +282,7 @@ impl OlmoContractConfig {
                     .with_softmax_widening(self.softmax_widening)
                     .into()
             }
-            OlmoLayerKind::Linear => GatedDeltaNetConfig::new(
+            OlmicroLayerKind::Linear => GatedDeltaNetConfig::new(
                 self.d_model,
                 self.linear_key_heads,
                 self.linear_value_heads,
@@ -312,7 +312,7 @@ impl OlmoContractConfig {
     pub fn try_stack(&self) -> BunsenResult<PatternedStackConfig> {
         if !self.layer_kinds.is_empty() && self.layer_kinds.len() != self.n_layers {
             return Err(ConstraintError::new(
-                "OlmoContractConfig",
+                "OlmicroContractConfig",
                 "layer_kinds",
                 Rule::Relation {
                     lhs: ("layer_kinds.len".into(), self.layer_kinds.len().to_string()),
@@ -324,14 +324,14 @@ impl OlmoContractConfig {
         }
         Ok(PatternedStackConfig::new(
             vec![
-                self.layer(OlmoLayerKind::Full),
-                self.layer(OlmoLayerKind::Linear),
+                self.layer(OlmicroLayerKind::Full),
+                self.layer(OlmicroLayerKind::Linear),
             ],
             self.kinds()
                 .into_iter()
                 .map(|kind| match kind {
-                    OlmoLayerKind::Full => 0,
-                    OlmoLayerKind::Linear => 1,
+                    OlmicroLayerKind::Full => 0,
+                    OlmicroLayerKind::Linear => 1,
                 })
                 .collect(),
             self.rms(0),
@@ -340,12 +340,12 @@ impl OlmoContractConfig {
     }
 }
 
-/// The language model: [`embedding`](OlmoContractConfig::embedding),
-/// [`head`](OlmoContractConfig::head) and [`try_stack`](OlmoContractConfig::try_stack).
+/// The language model: [`embedding`](OlmicroContractConfig::embedding),
+/// [`head`](OlmicroContractConfig::head) and [`try_stack`](OlmicroContractConfig::try_stack).
 ///
 /// # Errors
-/// As [`try_stack`](OlmoContractConfig::try_stack).
-impl ToStructureConfig for OlmoContractConfig {
+/// As [`try_stack`](OlmicroContractConfig::try_stack).
+impl ToStructureConfig for OlmicroContractConfig {
     type Structure = LmDecoderVariantConfig;
 
     fn try_to_structure(&self) -> BunsenResult<LmDecoderVariantConfig> {
@@ -377,12 +377,12 @@ mod tests {
         support::testing::cpu_device,
     };
 
-    fn config() -> OlmoContractConfig {
-        OlmoContractConfig::new(40, 16, 4, 4, 2, 8, 24, 2, 4, 4, 6).with_layer_kinds(vec![
-            OlmoLayerKind::Linear,
-            OlmoLayerKind::Full,
-            OlmoLayerKind::Linear,
-            OlmoLayerKind::Full,
+    fn config() -> OlmicroContractConfig {
+        OlmicroContractConfig::new(40, 16, 4, 4, 2, 8, 24, 2, 4, 4, 6).with_layer_kinds(vec![
+            OlmicroLayerKind::Linear,
+            OlmicroLayerKind::Full,
+            OlmicroLayerKind::Linear,
+            OlmicroLayerKind::Full,
         ])
     }
 
@@ -445,17 +445,20 @@ mod tests {
     /// that leaves none, as `OlmicroConfig` defaults them.
     #[test]
     fn test_default_layer_kinds() {
-        use OlmoLayerKind::{
+        use OlmicroLayerKind::{
             Full as F,
             Linear as L,
         };
         assert_eq!(
-            OlmoContractConfig::default_layer_kinds(10),
+            OlmicroContractConfig::default_layer_kinds(10),
             [L, L, L, L, F, L, L, L, L, F]
         );
-        assert_eq!(OlmoContractConfig::default_layer_kinds(3), [L, L, F]);
-        let default = OlmoContractConfig::new(40, 16, 7, 4, 2, 8, 24, 2, 4, 4, 6);
-        assert_eq!(default.kinds(), OlmoContractConfig::default_layer_kinds(7));
+        assert_eq!(OlmicroContractConfig::default_layer_kinds(3), [L, L, F]);
+        let default = OlmicroContractConfig::new(40, 16, 7, 4, 2, 8, 24, 2, 4, 4, 6);
+        assert_eq!(
+            default.kinds(),
+            OlmicroContractConfig::default_layer_kinds(7)
+        );
         let slice = default.first_layers(5);
         assert_eq!(slice.layer_kinds, [L, L, L, L, F]);
     }
@@ -465,7 +468,7 @@ mod tests {
     fn test_layer_kinds_must_cover_the_layers() {
         ErrorMatcher::illegal().assert_err(
             &config()
-                .with_layer_kinds(vec![OlmoLayerKind::Full])
+                .with_layer_kinds(vec![OlmicroLayerKind::Full])
                 .try_stack(),
         );
     }

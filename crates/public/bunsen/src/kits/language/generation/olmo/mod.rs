@@ -10,10 +10,10 @@
 //! per-head QK-norm, a sigmoid gate per output channel, and no positional
 //! encoding (`NoPE`). Every layer has a `SwiGLU`, and every sublayer an RMS
 //! norm before and after it (peri-norm); the embedding is scaled, then
-//! normalized. An [`OlmoContractConfig`] builds it as an
+//! normalized. An [`OlmicroContractConfig`] builds it as an
 //! [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel).
 //!
-//! - [`OlmoContractConfig`]: the policy the model,
+//! - [`OlmicroContractConfig`]: the policy the model,
 //!   [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel),
 //!   is built from.
 //! - Decoding: the model, with its linear-attention layers, is a

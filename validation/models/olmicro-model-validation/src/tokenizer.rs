@@ -6,7 +6,7 @@ use bunsen::{
         language::generation::olmo::{
             TOKENIZER,
             TOKENIZER_CONFIG,
-            pretrained::default_olmo_factory,
+            pretrained::default_olmicro_factory,
         },
         support::tokens::{
             BunsenTokenizer,
@@ -25,7 +25,7 @@ use super::*;
 #[test]
 fn olmicro_275m_base() {
     let fixture = tokenizer_reference();
-    let factory = default_olmo_factory().expect("the olmo factory");
+    let factory = default_olmicro_factory().expect("the olmo factory");
     let (_, pretrained) = factory
         .lookup(&fixture.row)
         .unwrap_or_else(|e| panic!("{}: {e}", fixture.row));

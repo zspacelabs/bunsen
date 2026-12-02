@@ -156,7 +156,7 @@ fn test_toy_forward() {
 /// checkpoint, and are its forward that far: `olmicro_toy_gqa`'s first two
 /// (linear, then full) end at `transformers`' first full layer's output.
 ///
-/// [`first_layers`]: crate::kits::language::generation::olmo::OlmoContractConfig::first_layers
+/// [`first_layers`]: crate::kits::language::generation::olmo::OlmicroContractConfig::first_layers
 #[test]
 #[serial]
 fn test_a_slice_is_the_forward_that_far() {
@@ -266,11 +266,11 @@ fn test_toy_mixed_dtype() {
 #[cfg(feature = "cache")]
 fn test_toy_header_check() {
     use crate::kits::{
-        language::generation::olmo::pretrained::OlmoConstructConfig,
+        language::generation::olmo::pretrained::OlmicroConstructConfig,
         support::pretrained::testing::assert_toy_header_checks,
     };
 
     for name in TOYS {
-        assert_toy_header_checks::<OlmoConstructConfig>(&testdata!("olmo"), name);
+        assert_toy_header_checks::<OlmicroConstructConfig>(&testdata!("olmo"), name);
     }
 }

@@ -6,10 +6,10 @@
 //!
 //! # The index
 //!
-//! [`default_olmo_factory`] is the index a caller holds, over two providers.
+//! [`default_olmicro_factory`] is the index a caller holds, over two providers.
 //! First the catalog rows, the built-in catalog's builds of
-//! [`OLMO_CATALOG_CONTRACT`], whose geometries are
-//! [`OlmoContractConfig`](crate::kits::language::generation::olmo::OlmoContractConfig)'s
+//! [`OLMICRO_CATALOG_CONTRACT`], whose geometries are
+//! [`OlmicroContractConfig`](crate::kits::language::generation::olmo::OlmicroContractConfig)'s
 //! prefabs'; each is a `transformers` Olmicro checkpoint in bf16, one
 //! `model.safetensors`, with its `config.json`, `tokenizer.json` and
 //! `tokenizer_config.json`:
@@ -42,7 +42,7 @@
 //! # Loading
 //!
 //! [`load_construct`](crate::data::builds::BuildFactory::load_construct)
-//! resolves a name to a deferred model carrying [`OlmoConstructConfig`],
+//! resolves a name to a deferred model carrying [`OlmicroConstructConfig`],
 //! brings every file local through the cache, and reads the checkpoint into
 //! its geometry through
 //! [`load_olmicro`](super::interop::transformers::load_olmicro).
