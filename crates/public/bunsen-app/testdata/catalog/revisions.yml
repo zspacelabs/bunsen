@@ -1,0 +1,21 @@
+# A build with other revisions: two checkpoints of its repo.
+qwen:
+  $kind: namespace
+  $merge: update
+  qwen3:
+    $kind: namespace
+    $merge: update
+    qwen3-0.6b-ckpts:
+      $kind: build
+      $description: "Qwen3-0.6B, with two training checkpoints."
+      $template_class: hybrid
+      parameters: 600000000
+      $resources:
+        checkpoint: qwen3-0.6b/checkpoint
+        config: qwen3-0.6b/config
+        tokenizer: qwen3-0.6b/tokenizer
+      $revisions:
+        $repo: Qwen/Qwen3-0.6B
+        $at:
+          step100: "2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b"
+          step200: "3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c"

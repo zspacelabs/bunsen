@@ -176,6 +176,9 @@ fn tree_line(
             }
             if let Ok(build) = stack.resolve_build(name) {
                 parts.extend(axes_text(&build.presets.axes));
+                if let Some(table) = &build.revisions {
+                    parts.push(format!("@{} revisions", table.at.len()));
+                }
             }
         }
         CatalogEntry::TemplateClass(_) => {
