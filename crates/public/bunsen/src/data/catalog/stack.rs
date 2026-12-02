@@ -1706,7 +1706,8 @@ fn update(
                 && scope.presets.is_empty()
                 && scope.contract.is_none()
                 && scope.resources.is_empty()
-                && scope.args.is_empty();
+                && scope.args.is_empty()
+                && scope.revisions.is_none();
             if !bare {
                 return Err(catalog_error(
                     CatalogRule::Merge,

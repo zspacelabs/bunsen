@@ -1,4 +1,7 @@
-use alloc::collections::BTreeMap;
+use alloc::{
+    boxed::Box,
+    collections::BTreeMap,
+};
 
 use serde::{
     Deserialize,
@@ -91,6 +94,15 @@ pub struct BuildEntry {
         skip_serializing_if = "Vec::is_empty"
     )]
     pub required_facets: Vec<CatalogRef>,
+
+    /// Its other revisions: commits of its repo it can be had at, by name
+    /// (`row@revision`).
+    #[serde(
+        rename = "$revisions",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub revisions: Option<Box<super::RevisionTable>>,
 
     /// Entries in the build's scope: its own resources, tags and axes.
     #[serde(skip)]

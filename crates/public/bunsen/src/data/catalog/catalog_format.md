@@ -91,7 +91,7 @@ The set of kinds is closed:
 | `namespace` | A plain group: a naming scope, and a membership. |
 | `contract` | A loader's signature, in `$contracts`: `$resources` and `$args` slots, variants nested in it, and `$abstract`. Every build names one, and carries a `contract` tag naming it. |
 | `release` | A group whose members are releases of one sequence. A build joins it as `{$group, $released}`, and `latest` orders the members by time. It holds no children. |
-| `build` | Something we can build. It names a `$template_class` and a `$contract`, and has tags, presets, and the slots it binds. It can hold its own resources, tags and axes. |
+| `build` | Something we can build. It names a `$template_class` and a `$contract`, and has tags, presets, and the slots it binds. It can hold its own resources, tags and axes, and a table of its other `$revisions`. |
 | `template_class` | A preamble that builds inherit along a chain of `$base` classes, ending at `template_class_root`. It may sit in a namespace, but its placement confers no membership. |
 | `tag` | A declared tag, with a `$type`. No tag is undeclared. |
 | `type` | A named type: a `$description` and a `$type` expression. It sits in a namespace or in `$contracts`. |
@@ -116,6 +116,17 @@ many there are. `cargo catalog` pins it, listing each file in `$shards` in index
 `$hub`'s listing; `$unpinned: true` leaves it unpinned, its files had from its places. A
 templated resource's slot is a slot per file to a loader, numbered by the index
 (`shards.00000`). An update matches every field but `$sources`, and adds its new ones first.
+
+**Revisions** are the other commits a build can be had at, a checkpoint suite's training
+checkpoints say: `$revisions: {$repo, $at}` on the build, `$at` mapping each revision's name
+(ASCII letters, digits, `-`, `_`, `.`; not `main`) to a commit. `row@revision` asks for one. The
+build at a revision is the row with every resource that has a `$hub` source in `$repo` moved to
+the commit, its other sources dropped (they serve the row's bytes), and its files pinned from
+the Hub's listing at the commit when it is fetched; a resource from another repo stays as it is.
+**A revision differs from its row only in its files:** its presets, tags, contract, `$args` and
+license are the row's. A resource the listing doesn't pin (a small file) is cached under a name of
+its own, `<resource>@<revision>`. The table is the build's own: an extending occurrence can't
+bring one, and a template class has none.
 
 **Types** are expressions. The primitives are `$` words: `$bool`, `$count`, `$number`,
 `$text`, `$languages` (BCP 47 tags, with `*`) and `$object` (any object, unchecked). The forms
