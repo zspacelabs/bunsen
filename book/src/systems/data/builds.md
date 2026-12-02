@@ -56,7 +56,11 @@ are checked against the build found before anything is fetched, and a kit
 that takes no presets refuses them rather than ignore them
 ([lookup expressions](bunsen::data::builds::BuildFactory#lookup-expressions)).
 Catalog names compare ignoring case, so `Qwen/Qwen3-0.6B` finds
-`qwen/qwen3/qwen3-0.6b`. `hf:` names compare as given, since they are paths
+`qwen/qwen3/qwen3-0.6b`. A catalog row with `$revisions` (a checkpoint
+suite's training checkpoints) is had at one as `row@revision`: the row with
+its repo's files at that commit, pinned from the Hub's listing there, and
+everything else the row's
+([revisions](bunsen::data::catalog::revisions)). `hf:` names compare as given, since they are paths
 in URLs.
 
 There is no process-wide registry. Each kit ships a

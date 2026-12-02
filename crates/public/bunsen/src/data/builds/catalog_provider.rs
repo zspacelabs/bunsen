@@ -6,6 +6,8 @@ use alloc::{
     vec::Vec,
 };
 
+#[cfg(feature = "cache")]
+use crate::data::resources::ResourceCache;
 use crate::{
     data::{
         builds::{
@@ -21,6 +23,7 @@ use crate::{
             ResolvedBuild,
             builtin::find_spelling,
             catalog_error,
+            revisions::split_revision,
         },
     },
     errors::BunsenResult,
@@ -130,11 +133,40 @@ impl BuildProvider for CatalogBuildProvider {
         self.builds.clone()
     }
 
+    /// The build `name` names, as [`find`](Self::find) does; `row@revision`
+    /// is the row at one of its revisions
+    /// ([`ResolvedBuild::at_revision`]), its moved files unpinned.
     fn lookup(
         &self,
         name: &str,
     ) -> BunsenResult<Option<ResolvedBuild>> {
-        Ok(self.find(name)?.cloned())
+        let (name, revision) = split_revision(name);
+        let Some(build) = self.find(name)? else {
+            return Ok(None);
+        };
+        match revision {
+            None => Ok(Some(build.clone())),
+            Some(revision) => build.at_revision(revision, None).map(Some),
+        }
+    }
+
+    /// As [`lookup`](Self::lookup), with a revision's files pinned from the
+    /// Hub's listing at its commit, fetched once into `cache`
+    /// ([`ResolvedBuild::resolve_revision`]).
+    #[cfg(feature = "cache")]
+    fn resolve(
+        &self,
+        name: &str,
+        cache: &ResourceCache,
+    ) -> BunsenResult<Option<ResolvedBuild>> {
+        let (name, revision) = split_revision(name);
+        let Some(build) = self.find(name)? else {
+            return Ok(None);
+        };
+        match revision {
+            None => Ok(Some(build.clone())),
+            Some(revision) => build.resolve_revision(revision, cache).map(Some),
+        }
     }
 }
 
@@ -194,7 +226,10 @@ mod tests {
     use super::*;
     use crate::{
         data::{
-            catalog::testing::fixtures,
+            catalog::{
+                document::RevisionTable,
+                testing::fixtures,
+            },
             resources::Source,
         },
         errors::testing::ErrorMatcher,
@@ -293,5 +328,123 @@ mod tests {
             "timm/resnet34.bt_in1k",
             "an alias resolves to the build it names"
         );
+    }
+
+    const COMMIT_S1: &str = "2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b";
+
+    /// The example `qwen3-0.6b`, given a revision `s1` of its repo.
+    fn qwen_with_revisions(hub_origins: Vec<String>) -> CatalogBuildProvider {
+        let mut build = provider("qwen3-lm")
+            .find("qwen3-0.6b")
+            .unwrap()
+            .unwrap()
+            .clone();
+        build.revisions = Some(RevisionTable {
+            repo: "Qwen/Qwen3-0.6B".into(),
+            at: [("s1".to_string(), COMMIT_S1.to_string())].into(),
+        });
+        build.hub_origins = hub_origins;
+        CatalogBuildProvider::of_builds("examples", "a row with revisions", vec![build])
+    }
+
+    /// `row@revision` is the row at the revision, its moved files unpinned
+    /// until a cache pins them; its id carries the revision; an unknown
+    /// revision is refused, an unknown row is "not here".
+    #[test]
+    fn test_a_revision_lookup() {
+        let qwen = qwen_with_revisions(Vec::new());
+        let at = qwen.lookup("qwen3-0.6b@s1").unwrap().unwrap();
+        assert_eq!(at.revision.as_deref(), Some("s1"));
+        assert_eq!(qwen.id(&at), "examples:qwen/qwen3/qwen3-0.6b@s1");
+        let set = at.resource_set();
+        let checkpoint = set.get("checkpoint").unwrap();
+        assert_eq!(checkpoint.sha256, None);
+        assert_eq!(
+            checkpoint.sources,
+            [Source::Url(format!(
+                "https://huggingface.co/Qwen/Qwen3-0.6B/resolve/{COMMIT_S1}/model.safetensors"
+            ))]
+        );
+        assert_eq!(
+            at.presets,
+            qwen.find("qwen3-0.6b").unwrap().unwrap().presets,
+            "a revision is the row's presets"
+        );
+
+        ErrorMatcher::lookup()
+            .message_contains("has no revision `s9`; it has 1 (s1 .. s1)")
+            .assert_err(&qwen.lookup("qwen3-0.6b@s9"));
+        assert!(qwen.lookup("qwen3-8b@s1").unwrap().is_none());
+    }
+
+    /// Through a cache, against a loopback hub: the listing at the commit
+    /// is fetched once and pins the checkpoint; an offline cache resolves
+    /// the revision again from the cached listing.
+    #[cfg(feature = "fetch")]
+    #[test]
+    fn test_a_revision_resolves_through_the_cache() {
+        use crate::data::{
+            cache::{
+                BunsenDiskCacheOptions,
+                testing::serve_once,
+            },
+            resources::ResourceCacheOptions,
+        };
+
+        const SHA_S1: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+
+        let listing = format!(
+            r#"[
+              {{"type":"file","size":1983,"path":"config.json"}},
+              {{"type":"file","size":135,"path":"model.safetensors",
+                "lfs":{{"oid":"{SHA_S1}","size":3}}}}
+            ]"#
+        );
+        let listing: &'static [u8] = listing.into_bytes().leak();
+        let dir = tempfile::tempdir().unwrap();
+        let cache_at = |offline: bool| {
+            ResourceCache::new(
+                ResourceCacheOptions::default()
+                    .with_disk(
+                        BunsenDiskCacheOptions::default()
+                            .with_cache_dir(Some(dir.path().join("cache")))
+                            .without_transfer_observers(),
+                    )
+                    .with_offline(offline),
+            )
+            .unwrap()
+        };
+        // The server answers one request, whatever the path: the listing.
+        let origin = serve_once("any", listing)
+            .rsplit_once('/')
+            .unwrap()
+            .0
+            .to_string();
+        let qwen = qwen_with_revisions(vec![origin.clone()]);
+
+        let at = qwen
+            .resolve("qwen3-0.6b@s1", &cache_at(false))
+            .unwrap()
+            .unwrap();
+        let set = at.resource_set();
+        let checkpoint = set.get("checkpoint").unwrap();
+        assert_eq!(checkpoint.sha256.as_deref(), Some(SHA_S1));
+        assert_eq!(checkpoint.size, Some(3));
+        assert_eq!(
+            checkpoint.sources,
+            [Source::Url(format!(
+                "{origin}/Qwen/Qwen3-0.6B/resolve/{COMMIT_S1}/model.safetensors"
+            ))]
+        );
+        let config = set.get("config").unwrap();
+        assert_eq!(config.sha256, None, "a small file is not pinned");
+        assert_eq!(config.name, "qwen/qwen3/qwen3-0.6b/config@s1");
+
+        // The server took its one request; the listing is cached.
+        let again = qwen
+            .resolve("qwen3-0.6b@s1", &cache_at(true))
+            .unwrap()
+            .unwrap();
+        assert_eq!(again, at);
     }
 }

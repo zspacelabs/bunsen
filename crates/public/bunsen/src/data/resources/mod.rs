@@ -59,6 +59,8 @@ mod converted;
 mod gc;
 pub mod hub;
 #[cfg(feature = "cache")]
+mod hub_listing;
+#[cfg(feature = "cache")]
 mod loaded;
 mod resource;
 mod resource_set;
