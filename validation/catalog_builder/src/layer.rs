@@ -13,6 +13,10 @@
 //!   its `$sha256`, and takes its `$size` from a `HEAD`. A pin the source
 //!   writes must agree with the one read. A build's safetensors resources take
 //!   their `$dtype` from the build's `config.json`.
+//! - **`$branches` in a build's `$revisions`**: the glob of the repo's branches
+//!   the table's `$at` was written from ([`revisions`](crate::revisions)). A
+//!   table with `$branches` and no `$at` is refused: `cargo catalog revisions`
+//!   writes it.
 //! - **`$probes: [{$probe, $resource, $into, $token?}]` on a build**: each
 //!   probe reads the resource bound to the slot `$resource` and patches the
 //!   build's `$presets`, into `$common` or the presets `$into` names. What
@@ -52,6 +56,7 @@ use crate::{
         config_dtype,
         sha256_of,
     },
+    revisions::BRANCHES,
     tree::*,
 };
 
@@ -561,6 +566,15 @@ fn expand_builds(
                     }
                 }
             }
+            if let Some(table) = get_mut(child, "$revisions")
+                && take(table, BRANCHES).is_some()
+                && get(table, "$at").is_none()
+            {
+                return Err(format!(
+                    "{at}: `$revisions` names `{BRANCHES}` and has no `$at`: `cargo catalog \
+                     revisions` writes it"
+                ));
+            }
             let probes = match take(child, "$probes") {
                 Some(probes) => read_probes(&probes.clone().into_value())
                     .map_err(|e| format!("{at}: `$probes`: {e}"))?,
@@ -895,6 +909,38 @@ o:
         assert_eq!(value(&built, "o/m/config/$size"), CONFIG.len());
         assert!(at(&built, "o/m/config").get("$dtype").is_none());
         assert_eq!(value(&built, "o/vocabulary/$size"), 5);
+    }
+
+    /// A build's `$revisions` passes through, its `$branches` stripped; a
+    /// table that names `$branches` and has no `$at` yet is refused. A build
+    /// with no `$revisions` is untouched.
+    #[test]
+    fn test_revision_tables() {
+        let commit = "2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b";
+        let with = |table: &str| {
+            layer().replace(
+                "    $hub: { $repo: o/m, $revision: abc }\n",
+                &format!("    $hub: {{ $repo: o/m, $revision: abc }}\n    $revisions: {table}\n"),
+            )
+        };
+        let built = build(
+            &fake(),
+            &with(&format!(
+                "{{ $repo: o/m, $branches: \"s*\", $at: {{ s1: \"{commit}\" }} }}"
+            )),
+        )
+        .unwrap();
+        assert_eq!(
+            value(&built, "o/m/$revisions"),
+            serde_json::json!({"$repo": "o/m", "$at": {"s1": commit}})
+        );
+
+        let err = build(&fake(), &with("{ $repo: o/m, $branches: \"s*\" }")).unwrap_err();
+        assert!(err.contains("`cargo catalog revisions` writes it"), "{err}");
+
+        let plain = build(&fake(), &layer()).unwrap();
+        let path: Vec<String> = ["o", "m", "$revisions"].map(str::to_string).into();
+        assert!(node_at(&plain, &path).is_none());
     }
 
     /// Probes patch `$common` and the presets they name; the source's own
