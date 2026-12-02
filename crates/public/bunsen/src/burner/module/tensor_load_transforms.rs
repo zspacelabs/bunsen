@@ -10,7 +10,15 @@ use alloc::{
     vec::Vec,
 };
 
-use burn::tensor::TensorData;
+#[cfg(feature = "store")]
+use burn::store::{
+    bridge,
+    burn_pack::Tensor as PackTensor,
+};
+use burn::tensor::{
+    DType,
+    TensorData,
+};
 
 use crate::burner::tensor::{
     permute_data,
@@ -23,6 +31,11 @@ use crate::burner::tensor::{
 /// `PyTorchToBurnAdapter`).
 pub type TensorTransform = Arc<dyn Fn(TensorData) -> TensorData + Send + Sync>;
 
+/// What a [`TensorTransform`] makes of a tensor's dtype and shape: the
+/// change declared, so a tensor can be changed without being read (a
+/// deferred load, a check of a checkpoint's header alone).
+pub type TensorMetaTransform = Arc<dyn Fn(DType, Vec<usize>) -> (DType, Vec<usize>) + Send + Sync>;
+
 /// A named change to a checkpoint tensor's data as it loads, which a
 /// [`Rekey`](super::Rekey) applies to the paths it
 /// [`transform`](super::Rekey::transform)s.
@@ -30,10 +43,16 @@ pub type TensorTransform = Arc<dyn Fn(TensorData) -> TensorData + Send + Sync>;
 /// The named constructors are what checkpoints ask for; each says what it
 /// does to the data, and a [`RekeyPlan`](super::RekeyPlan) reports it by
 /// that name. [`new`](Self::new) names a change of a block's own.
+///
+/// Each also declares what it makes of a tensor's dtype and shape
+/// ([`meta`](Self::meta)), so a load defers it ([`defer`](Self::defer)) and a
+/// checkpoint's header alone can be checked against a module. A tensor whose
+/// change does not give what it declared fails as its data is drawn.
 #[derive(Clone)]
 pub struct TensorLoadTransform {
     name: String,
     f: TensorTransform,
+    meta: TensorMetaTransform,
 }
 
 impl fmt::Debug for TensorLoadTransform {
@@ -58,7 +77,9 @@ fn f32_values(data: TensorData) -> (Vec<f32>, Vec<usize>) {
 }
 
 impl TensorLoadTransform {
-    /// A load transform named `name` that changes the data by `f`.
+    /// A load transform named `name` that changes the data by `f`, keeping
+    /// its dtype and shape; [`with_meta`](Self::with_meta) declares a change
+    /// to either.
     pub fn new(
         name: impl Into<String>,
         f: impl Fn(TensorData) -> TensorData + Send + Sync + 'static,
@@ -66,7 +87,49 @@ impl TensorLoadTransform {
         Self {
             name: name.into(),
             f: Arc::new(f),
+            meta: Arc::new(|dtype, shape| (dtype, shape)),
         }
+    }
+
+    /// This change, declared to make `meta` of a tensor's dtype and shape.
+    pub fn with_meta(
+        self,
+        meta: impl Fn(DType, Vec<usize>) -> (DType, Vec<usize>) + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            meta: Arc::new(meta),
+            ..self
+        }
+    }
+
+    /// The dtype and shape this change makes of a tensor's `dtype` and
+    /// `shape`.
+    pub fn meta(
+        &self,
+        dtype: DType,
+        shape: Vec<usize>,
+    ) -> (DType, Vec<usize>) {
+        (self.meta)(dtype, shape)
+    }
+
+    /// `tensor`, named `name` and changed, its data still unread: read and
+    /// changed as it is drawn, its dtype and shape the declared
+    /// [`meta`](Self::meta).
+    #[cfg(feature = "store")]
+    pub fn defer(
+        &self,
+        tensor: PackTensor,
+        name: String,
+    ) -> PackTensor {
+        let (dtype, shape) = self.meta(tensor.dtype, tensor.shape.iter().copied().collect());
+        let f = self.f.clone();
+        bridge::map_data(
+            tensor,
+            name,
+            dtype,
+            burn::tensor::Shape::from(shape),
+            move |data| f(data),
+        )
     }
 
     /// What it is called in a report.
@@ -93,9 +156,14 @@ impl TensorLoadTransform {
         next: TensorLoadTransform,
     ) -> Self {
         let (a, b) = (self.f, next.f);
+        let (ma, mb) = (self.meta, next.meta);
         Self {
             name: format!("{} then {}", self.name, next.name),
             f: Arc::new(move |data| b(a(data))),
+            meta: Arc::new(move |dtype, shape| {
+                let (dtype, shape) = ma(dtype, shape);
+                mb(dtype, shape)
+            }),
         }
     }
 
@@ -108,6 +176,7 @@ impl TensorLoadTransform {
             let (values, shape) = f32_values(data);
             TensorData::new(values.into_iter().map(|w| 1.0 + w).collect(), shape)
         })
+        .with_meta(|_, shape| (DType::F32, shape))
     }
 
     /// `w → k · w`, in f32.
@@ -122,6 +191,7 @@ impl TensorLoadTransform {
                 shape,
             )
         })
+        .with_meta(|_, shape| (DType::F32, shape))
     }
 
     /// The same values in `shape`: a tensor stored with unit axes a module
@@ -132,6 +202,7 @@ impl TensorLoadTransform {
     /// When loading a tensor whose element count is not `shape`'s.
     pub fn reshape(shape: impl Into<Vec<usize>>) -> Self {
         let shape = shape.into();
+        let declared = shape.clone();
         Self::new(format!("reshape({shape:?})"), move |data| {
             assert_eq!(
                 data.shape().num_elements(),
@@ -141,11 +212,13 @@ impl TensorLoadTransform {
             );
             reshape_data(data, shape.clone())
         })
+        .with_meta(move |dtype, _| (dtype, declared.clone()))
     }
 
     /// A matrix's transpose: `[a, b]` to `[b, a]`.
     pub fn transpose() -> Self {
         Self::new("transpose", |data| permute_data(data, &[1, 0]))
+            .with_meta(|dtype, shape| (dtype, shape.into_iter().rev().collect()))
     }
 
     /// A `[rows, a · b]` matrix whose columns are in `(a, b)` order, with them
@@ -347,6 +420,9 @@ impl TensorLoadRowSplit {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(feature = "store")]
+    use burn::store::bridge;
+
     use super::*;
 
     fn data(
@@ -452,6 +528,67 @@ mod tests {
         let a = TensorLoadTransform::zero_centered_gain().then(TensorLoadTransform::scale(2.0));
         assert_eq!(a.name(), "zero_centered_gain then scale(2)");
         assert_eq!(values(a.apply(data(&[0.5], &[1]))), [3.0]);
+    }
+
+    /// Each named change declares what it makes of a dtype and a shape, and
+    /// `then` composes the declarations as it composes the changes.
+    #[test]
+    fn test_meta() {
+        let bf16 = DType::BF16;
+        let meta = |t: TensorLoadTransform, shape: &[usize]| t.meta(bf16, shape.to_vec());
+        assert_eq!(
+            meta(TensorLoadTransform::zero_centered_gain(), &[4]),
+            (DType::F32, vec![4])
+        );
+        assert_eq!(
+            meta(TensorLoadTransform::scale(2.0), &[4]),
+            (DType::F32, vec![4])
+        );
+        assert_eq!(
+            meta(TensorLoadTransform::reshape([1, 4, 1]), &[4]),
+            (bf16, vec![1, 4, 1])
+        );
+        assert_eq!(
+            meta(TensorLoadTransform::transpose(), &[2, 3]),
+            (bf16, vec![3, 2])
+        );
+        assert_eq!(
+            meta(TensorLoadTransform::regroup_columns(2, 3), &[4, 6]),
+            (bf16, vec![4, 6])
+        );
+        assert_eq!(
+            meta(TensorLoadTransform::interleaved_to_halves(2), &[4, 6]),
+            (bf16, vec![4, 6])
+        );
+        let both = TensorLoadTransform::transpose().then(TensorLoadTransform::scale(2.0));
+        assert_eq!(meta(both, &[2, 3]), (DType::F32, vec![3, 2]));
+    }
+
+    /// A deferred change renames the tensor and declares its new dtype and
+    /// shape at once, and changes the data as it is drawn; a change that
+    /// gives other than it declared fails then.
+    #[test]
+    #[cfg(feature = "store")]
+    fn test_defer() {
+        let source = || {
+            bridge::from_data(
+                data(&[1.0, 2.0, 3.0, 4.0, 5.0, 6.0], &[2, 3]),
+                "w".into(),
+                None,
+            )
+        };
+        let both = TensorLoadTransform::transpose().then(TensorLoadTransform::scale(2.0));
+        let deferred = both.defer(source(), "v".into());
+        assert_eq!(deferred.name, "v");
+        assert_eq!(deferred.dtype, DType::F32);
+        assert_eq!(deferred.shape.to_vec(), [3, 2]);
+        assert_eq!(
+            values(bridge::into_data(deferred).unwrap()),
+            [2.0, 8.0, 4.0, 10.0, 6.0, 12.0]
+        );
+
+        let liar = TensorLoadTransform::new("liar", |d| d).with_meta(|dtype, _| (dtype, vec![6]));
+        assert!(bridge::into_data(liar.defer(source(), "w".into())).is_err());
     }
 
     /// A `Select` from a string matches that key exactly; `Select::suffix`

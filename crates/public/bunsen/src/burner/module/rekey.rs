@@ -23,7 +23,6 @@ use crate::{
     burner::module::{
         Select,
         TensorLoadTransform,
-        TensorTransform,
     },
     errors::{
         BunsenError,
@@ -138,7 +137,7 @@ pub struct Target {
 
     /// The change to its data, if any: its load transforms', composed in
     /// order.
-    pub transform: Option<TensorTransform>,
+    pub transform: Option<TensorLoadTransform>,
 
     /// The load transforms that make the change, by name, in order.
     pub transform_names: Vec<String>,
@@ -290,11 +289,11 @@ fn chain(
 }
 
 fn compose(
-    first: Option<TensorTransform>,
-    then: Option<TensorTransform>,
-) -> Option<TensorTransform> {
+    first: Option<TensorLoadTransform>,
+    then: Option<TensorLoadTransform>,
+) -> Option<TensorLoadTransform> {
     match (first, then) {
-        (Some(a), Some(b)) => Some(Arc::new(move |data| b(a(data)))),
+        (Some(a), Some(b)) => Some(a.then(b)),
         (a, b) => a.or(b),
     }
 }
@@ -913,7 +912,7 @@ impl Rekey {
             .filter(|(select, _)| select.matches(&target.path))
         {
             trace.transforms.insert(transform_addr(transform));
-            target.transform = compose(target.transform, Some(transform.transform()));
+            target.transform = compose(target.transform, Some(transform.clone()));
             target.transform_names.push(transform.name().to_string());
         }
         target
@@ -1516,7 +1515,10 @@ mod tests {
         let target = model.target("tower.fc1.weight").unwrap();
         assert_eq!(target.path, "encoder.mlp.linear1.weight");
         assert_eq!(target.transform_names, ["scale(2)", "zero_centered_gain"]);
-        let out = (target.transform.unwrap())(TensorData::new(vec![1.0f32, 3.0], [2]));
+        let out = target
+            .transform
+            .unwrap()
+            .apply(TensorData::new(vec![1.0f32, 3.0], [2]));
         // Doubled by the block's, then incremented by the model's.
         assert_eq!(out.try_to_vec::<f32>().unwrap(), vec![3.0, 7.0]);
 
@@ -1602,7 +1604,10 @@ mod tests {
         assert_eq!(t.path, "stack.layers.2.norms.pre.weight");
         assert_eq!(t.transform_names, ["scale(2)", "zero_centered_gain"]);
         // `2 w`, then `1 + (2 w)`.
-        let data = (t.transform.unwrap())(burn::tensor::TensorData::new(vec![0.25f32], [1]));
+        let data = t
+            .transform
+            .unwrap()
+            .apply(burn::tensor::TensorData::new(vec![0.25f32], [1]));
         assert_eq!(data.convert::<f32>().try_into_vec::<f32>().unwrap(), [1.5]);
         assert_eq!(rekey.apply("model.layers.0.rotary.inv_freq"), None);
 
