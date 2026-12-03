@@ -2,10 +2,11 @@
 
 use bunsen::errors::BunsenResult;
 
+#[cfg(feature = "live")]
+use super::asr_kit_live::AsrKitLiveCommand;
 use super::{
     asr_kit_fetch::AsrKitFetchCommand,
     asr_kit_list::AsrKitListCommand,
-    asr_kit_live::AsrKitLiveCommand,
     asr_kit_transcribe::AsrKitTranscribeCommand,
 };
 use crate::asr::{

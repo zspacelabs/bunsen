@@ -2,8 +2,9 @@
 
 use bunsen::errors::BunsenResult;
 
+#[cfg(feature = "live")]
+use super::asr_live::AsrLiveCommand;
 use super::{
-    asr_live::AsrLiveCommand,
     asr_transcribe::AsrTranscribeCommand,
     *,
 };
