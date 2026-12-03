@@ -1,0 +1,78 @@
+//! The 0924 base, which no card holds whole in float32 (27.7 GB), by its
+//! first layers.
+//!
+//! The kit's config cut to [`SLICE_LAYERS`] layers
+//! ([`OlmoeContractConfig::first_layers`]) loads from the whole checkpoint,
+//! reading those layers' tensors alone, and its last layer's output is held
+//! to `transformers`' hidden states there. The whole model's bf16 decode is
+//! `tests/cuda_bf16.rs`'s.
+
+use bunsen::{
+    blocks::transformers::mlp::TransformerFeedForward,
+    data::builds::CONFIG,
+    kits::language::generation::olmo::{
+        OlmoeContractConfig,
+        interop::transformers::{
+            load_olmoe,
+            olmoe_config_from_path,
+        },
+        pretrained::default_olmoe_factory,
+    },
+    support::testing::{
+        DeviceMemoryGuard,
+        performance_device,
+    },
+};
+
+use super::*;
+
+/// `row`'s first layers, loaded from its checkpoint in float32, against
+/// `transformers`' over the same ids: their output within [`SLICE_HIDDEN`].
+fn check_slice(row: &str) {
+    let device = performance_device();
+    let _memory = DeviceMemoryGuard::new(&device);
+    let record = &transformers_slice_reference()[row];
+    let cache = weights_cache();
+    let map = default_olmoe_factory()
+        .unwrap()
+        .resolve(row, &cache)
+        .unwrap()
+        .plan(&cache)
+        .unwrap();
+    let loaded = cache.load(&map).unwrap();
+    let config: OlmoeContractConfig = olmoe_config_from_path(loaded.expect(CONFIG).unwrap())
+        .unwrap()
+        .first_layers(record.layers);
+    let model = load_olmoe(
+        &loaded,
+        &config,
+        &device,
+        LoadPolicy::min_precision(FloatDType::F32),
+    )
+    .unwrap();
+    let layers = &model.decoder.stack.layers;
+    assert_eq!(layers.len(), record.layers);
+    assert!(
+        matches!(layers[0].mlp.branch, TransformerFeedForward::Moe(_)),
+        "{row}: a mixture of experts"
+    );
+    let n = record.prompt_ids.len();
+    let ids =
+        Tensor::<2, Int>::from_data(TensorData::new(record.prompt_ids.clone(), [1, n]), &device);
+    let r_emb = model.rotary(n, &device);
+    let mut x = model.embed(ids);
+    for (i, layer) in layers.iter().enumerate() {
+        x = layer.forward(x, r_emb.for_layer(i), &mut None);
+    }
+    record.hidden.assert_matches(
+        &format!("{row} first {} layers", record.layers),
+        x,
+        SLICE_HIDDEN,
+    );
+}
+
+#[test]
+#[serial_test::serial]
+fn olmoe_1b_7b_0924() {
+    check_slice("olmoe-1b-7b-0924");
+}

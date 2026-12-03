@@ -337,6 +337,56 @@ crates:
         core: false
         dtypes: [f32, bf16]
         varies: olmicro-2.7b-base's last midtraining checkpoint, loaded as its revision
+  olmoe:
+    package: olmoe-model-validation
+    features: [checkpoints, gpu-tests]
+    models:
+      olmoe-1b-7b-0924:
+        size: large
+        gb: 13.9
+        core: true
+        dtypes: [f32, bf16]
+        varies: OLMoE, every layer 64 experts (8 per token) after attention with a QK-norm over
+          each projection's whole width, one tensor per expert on disk; in bf16 the whole model on a
+          card, the only whole mixture of experts there; in f32 its first 12 layers (`slice::`)
+      olmoe-1b-7b-0125:
+        size: large
+        gb: 27.7
+        core: true
+        dtypes: [f32]
+        varies: the 0125 base, f32 on disk, its tokenizer naming two ids apart from 0924's; the
+          whole model in f32 on the CPU (`greedy::`), past a card
+        backend: flex
+      olmoe-1b-7b-0125-instruct:
+        size: large
+        gb: 13.9
+        core: false
+        dtypes: [bf16]
+        varies: the 0125 release's chat model, after RLVR; the whole model in bf16 on a card
+      olmoe-1b-7b-0924-sft:
+        size: small
+        gb: 0.1
+        core: false
+        dtypes: [f32]
+        varies: the 0924 SFT chat model, its shards' headers held to the model (`header::`)
+        backend: flex
+        checks: [header]
+      olmoe-1b-7b-0924-instruct:
+        size: small
+        gb: 0.1
+        core: false
+        dtypes: [f32]
+        varies: the 0924 Instruct chat model, its shards' headers held to the model (`header::`)
+        backend: flex
+        checks: [header]
+      olmoe-1b-7b-0125-dpo:
+        size: small
+        gb: 0.1
+        core: false
+        dtypes: [f32]
+        varies: the 0125 DPO chat model, its shards' headers held to the model (`header::`)
+        backend: flex
+        checks: [header]
   qwen3-5:
     package: qwen3-5-model-validation
     features: [checkpoints, gpu-tests]
