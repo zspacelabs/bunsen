@@ -249,8 +249,8 @@ impl ModelMenu {
     }
 
     /// `--model list`: the builds `flags` keep, best first, two lines each
-    /// (its name, weight when not 1, size, preset axes and aliases; its
-    /// description);
+    /// (its name, weight when not 1, size, preset axes, aliases and license;
+    /// its description);
     /// then the ones a stage left out, with why; then the defaults.
     ///
     /// With no flags, the defaults alone rank them, and what they leave out
@@ -304,6 +304,10 @@ impl ModelMenu {
                     let aliases: Vec<&str> = build.aliases.iter().map(|a| a.leaf()).collect();
                     head.push(format!("aliases: {}", aliases.join(", ")));
                 }
+                head.push(format!(
+                    "license: {}",
+                    build.license.as_deref().unwrap_or("unknown")
+                ));
             }
             line(head.join("  "));
             if let Some(build) = build {
