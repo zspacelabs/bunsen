@@ -1,6 +1,6 @@
 <div class="prose">
 <p>bunsen builds dozens of model families: residual conv nets from ResNet to RegNet; vision transformers from ViT to
-Swin and the image towers of CLIP, SigLIP and DINOv2; language models from nanochat to Gemma 3 and Qwen3.5; and
+Swin and XCiT, and the image towers of CLIP, SigLIP and DINOv2; language models from nanochat to Gemma 3 and Qwen3.5; and
 speech models that recognize (Whisper, Qwen3-ASR, Voxtral Realtime, Parakeet) and synthesize (Qwen3-TTS, ZONOS3).
 Read paper by paper they look like separate architectures, each with its own vocabulary. Read as structure they are
 <b>four generic models</b>, each a small set of <i>sockets</i> into which a family plugs its components, and all
@@ -17,7 +17,8 @@ training recipe.</p>
 <b>I · <a href="algebra.html">Conv nets</a></b>: the residual unit, conv blocks, norms, spatial mixers, channel
 attention, shortcuts, stems and heads; ResNet, ResNeXt, ResNetV2, Res2Net, SKNet, ResNeSt, RegNet.<br>
 <b>II · <a href="tx-algebra.html">Vision transformers</a></b>: patches and tokens, self-attention, the MLP, the
-residual sublayer, windows, merges, pools; ViT, DeiT, the multimodal towers, DINOv2, Swin.<br>
+residual sublayer, windows, cross-covariance attention, class attention, merges, pools; ViT, DeiT, the multimodal
+towers, DINOv2, BEiT, CaiT, XCiT, Swin.<br>
 <b>III · <a href="lm-algebra.html">Language models</a></b>: embeddings and heads, causal attention, rotary positions,
 masks and windows, logit control, feed-forwards, norms, the gated DeltaNet, stream extras, decode state; nanochat,
 Qwen3, Gemma, Qwen3.5, ModernBERT, Laya.<br>

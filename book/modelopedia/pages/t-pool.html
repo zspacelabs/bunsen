@@ -11,7 +11,9 @@ After them comes the same dropout → fc <a href="c-head.html#fc">classifier</a>
 the patch tokens; prefix tokens are left out.</figcaption></figure>
 <ul>
 <li><b>token</b>: the class token's final state{{cite:dosovitskiy2020}}. The class token pools in every layer, by
-attending to the patches, so the "pool" is really spread over the whole depth.</li>
+attending to the patches, so the "pool" is really spread over the whole depth. CaiT and XCiT confine that work to a
+<a href="t-classattn.html">class-attention tail</a> after the stack, and the token pool reads the tail's class
+token.</li>
 <li><b>avg</b> (and <b>max</b>, <b>avgmax</b>): a reduction over the patch tokens, like a conv net's global pool. Swin,
 EVA, BEiT3, AIMv2, SigLIP's <code>gap</code> towers and timm's GAP ViTs use avg. Without a class token, the model saves
 one token and keeps the readout translation-invariant.</li>
@@ -38,9 +40,9 @@ blocks.</p>
 it can go, and the circuits show it in FINAL NORM or POOL NORM:</p>
 <ul>
 <li><b>Before the pool</b>: every token is normalized, then pooled. This is the default for the token pool, and it is
-what Swin and SigLIP's gap towers do.</li>
+what Swin and SigLIP's gap towers do. With a class-attention tail, this norm follows the tail, not the stack.</li>
 <li><b>After the pool</b> (timm's <code>fc_norm</code>): only the pooled vector is normalized. timm's default for the
-reducing pools, used by BEiT3, EVA, the res-post-norm ViT and most of timm's register GAP ViTs.</li>
+reducing pools, used by BEiT, BEiT3, EVA, the res-post-norm ViT and most of timm's register GAP ViTs.</li>
 <li><b>None</b>: C-RADIO's towers have no final norm at all{{cite:ranzinger2024radio}}. What the last block emits goes
 straight to the pool.</li>
 </ul>

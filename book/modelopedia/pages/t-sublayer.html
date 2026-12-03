@@ -1,7 +1,7 @@
 <div class="prose">
 <p>The residual sublayer is to the transformer what the <a href="c-residual.html">residual unit</a> is to the conv nets:
 the combinator that makes depth trainable. An encoder block is two of them in series, one around attention and one
-around the MLP. Most of the architectural changes between transformer families happen not in the branches but in the
+around the MLP (XCiT's block has a <a href="t-xca.html#block">third</a>). Most of the architectural changes between transformer families happen not in the branches but in the
 norms around them.</p>
 </div>
 
@@ -56,8 +56,9 @@ it.</p>
 <section>
 <h2 id="scale">Layer scale</h2>
 <figure class="fig">{{fig:layer_scale}}
-<figcaption><b>A learnt diagonal on each residual.</b> CaiT introduced it to train deeper ViTs{{cite:touvron2021cait}}.
-DeiT III, DINOv2, C-RADIO's base and large towers, and timm's GAP and register baselines all use it.</figcaption></figure>
+<figcaption><b>A learnt diagonal on each residual.</b> <a href="f-cait.html">CaiT</a> introduced it to train deeper
+ViTs{{cite:touvron2021cait}}. BEiT, XCiT, DeiT III, DINOv2, C-RADIO's base and large towers, and timm's GAP and
+register baselines all use it.</figcaption></figure>
 <p>The conv nets had the same idea: initializing the last BN's γ in each residual unit to zero makes every unit start
 as the identity{{cite:goyal2017}}. Layer scale makes that gain an explicit per-channel parameter, separate from any
 norm, so it also works under pre-norm, where the branch ends in a linear projection rather than a norm.</p>
@@ -70,5 +71,6 @@ sublayer's residual is dropped for a whole sample with some probability, ramped 
 the policy's rate at the last. Swin splits that ramp at its stage boundaries. It changes nothing at inference.</p>
 <div class="callout defer"><span class="t">Branches</span>
 <a href="t-attention.html">self-attention</a> · <a href="t-window.html">window attention</a> ·
+<a href="t-xca.html">cross-covariance attention and the local patch interaction</a> ·
 <a href="t-mlp.html">MLP</a></div>
 </section>

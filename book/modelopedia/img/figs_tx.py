@@ -704,25 +704,340 @@ def registers():
     return svg(W, H, o, "Register tokens")
 
 
+# ---------------------------------------------------------------- BEiT, CaiT, XCiT
+
+def talking_heads():
+    W, H = 960, 290
+    o = ""
+    rnd = random.Random(21)
+
+    def maps(x, y, sharp, title, sub):
+        s = text(x + 52, y - 14, title, "ttl")
+        for hd in range(4):
+            ox, oy = x + hd * 9, y + (3 - hd) * 9
+            s += rect(ox - 1, oy - 1, 78, 78, "pill")
+            for r in range(5):
+                ws = [rnd.random() ** (4 if sharp else 1.2) for _ in range(5)]
+                tot = sum(ws)
+                for c in range(5):
+                    a = ws[c] / tot
+                    s += (f'<rect x="{ox+c*15+1}" y="{oy+r*15+1}" width="14" height="14" class="on2" '
+                          f'style="fill-opacity:{min(0.95, 0.1 + a * 1.6):.2f};stroke:none"/>')
+        s += text(x + 52, y + 122, sub[0], "xs") + text(x + 52, y + 135, sub[1], "xs")
+        return s
+
+    o += maps(24, 62, False, "scores", ("h maps of Q Kᵀ / √d,", "one per head"))
+    o += arrow([(136, 110), (166, 110)])
+    o += box(168, 84, 104, 52, "P_l", "attn", "h × h, + bias")
+    o += arrow([(272, 110), (302, 110)])
+    o += maps(306, 62, False, "mixed scores", ("every head's logits are", "a blend of all heads'"))
+    o += arrow([(418, 110), (446, 110)])
+    o += box(448, 88, 84, 44, "softmax", "act", "over the keys")
+    o += arrow([(532, 110), (560, 110)])
+    o += box(562, 84, 104, 52, "P_w", "attn", "h × h, + bias")
+    o += arrow([(666, 110), (694, 110)])
+    o += maps(698, 62, True, "mixed weights", ("no longer rows that sum", "to 1, nor all positive"))
+    o += arrow([(810, 110), (838, 110)])
+    o += box(840, 88, 100, 44, "· V, then W_O", "conv", "as before")
+    o += text(480, 236, "both mixes act on the head axis alone: for one query–key pair, a vector of h numbers goes in and h come out", "sm")
+    o += text(480, 256, "with P_l = P_w = I this is ordinary multi-head attention; the heads' queries, keys and values stay separate either way", "sm")
+    return svg(W, H, o, "Talking-heads attention")
+
+
+def grid_bias():
+    W, H = 960, 310
+    o = ""
+    o += text(150, 22, "tokens: a class token + the whole grid", "ttl")
+    g, cell, x0, y0 = 4, 30, 80, 72
+    o += rect(30, y0, 30, 30, "b io", 3) + text(45, y0 + 15, "cls", "xs")
+    for r in range(g):
+        for c in range(g):
+            cls = "on" if (r, c) == (0, 1) else "on3" if (r, c) == (2, 3) else "cell"
+            o += rect(x0 + c * cell, y0 + r * cell, cell - 1, cell - 1, cls)
+    o += text(x0 + 45, y0 + 15, "q", "xs") + text(x0 + 105, y0 + 75, "k", "xs")
+    o += text(x0 + 60, y0 + g * cell + 16, "a g × g grid; here g = 4", "xs")
+    o += text(x0 + 60, y0 + g * cell + 30, "Δ = k − q = (2, 2)", "xs")
+    # the table
+    o += text(440, 22, "one table per layer, a column per head", "ttl")
+    n, tc, tx, ty = 2 * g - 1, 22, 330, 44
+    for r in range(n):
+        for c in range(n):
+            cls = "on" if (r, c) == (g - 1 + 2, g - 1 + 2) else "cell"
+            o += rect(tx + c * tc, ty + r * tc, tc - 1, tc - 1, cls)
+    o += text(tx + n * tc / 2, ty + n * tc + 14, "(2g−1)² rows: one per offset", "xs")
+    for i, (l, cls) in enumerate([("cls → patch", "b io"), ("patch → cls", "b io"), ("cls → cls", "b io")]):
+        o += rect(tx + n * tc + 24, ty + 30 + i * 30, 90, 22, cls, 3) + text(tx + n * tc + 69, ty + 41 + i * 30, l, "xs")
+    o += text(tx + n * tc + 69, ty + 132, "+ 3 rows for", "xs") + text(tx + n * tc + 69, ty + 145, "the class token", "xs")
+    o += arrow([(204, 150), (322, 160)], hi=True)
+    # the bias matrix
+    o += text(800, 22, "the bias every score gets", "ttl")
+    m, mc, mx, my = 1 + g * g, 10, 716, 50
+    for r in range(m):
+        for c in range(m):
+            if r == 0 and c == 0:
+                cls = "b io"
+            elif r == 0 or c == 0:
+                cls = "b io"
+            else:
+                cls = "on3"
+            o += rect(mx + c * mc, my + r * mc, mc - 1, mc - 1, cls)
+    o += text(mx - 6, my + 8, "cls", "xs", "end") + text(mx + 8, my - 9, "cls", "xs")
+    o += text(mx + m * mc / 2 + 8, my - 9, "keys: patches →", "xs", "start")
+    o += text(mx + m * mc / 2, my + m * mc + 14, "(1 + g²) × (1 + g²), per head", "xs")
+    o += text(mx + m * mc / 2, my + m * mc + 30, "score(q, k) += B[Δ(q, k)]", "mt")
+    o += arrow([(tx + n * tc + 120, 120), (716, 120)])
+    o += text(480, 272, "the grid's entries depend on the offset alone, as in a Swin window, but the window is the whole image;", "sm")
+    o += text(480, 290, "the class token has no place on the grid, so its three kinds of pair get a learnt bias each", "sm")
+    return svg(W, H, o, "A relative position bias over the whole grid")
+
+
+def conv_stem_patch():
+    W, H = 960, 280
+    o = ""
+    o += text(20, 22, "patchify: one conv, kernel = stride = 16", "ttl", "start")
+    o += rect(20, 40, 60, 60, "cell") + text(50, 70, "224²", "xs")
+    o += arrow([(80, 70), (118, 70)])
+    o += box(120, 46, 150, 48, "16×16 conv, s16", "conv", "3 → D, patches don't overlap")
+    o += arrow([(270, 70), (308, 70)])
+    o += rect(310, 55, 30, 30, "b conv", 3) + text(325, 70, "14²", "xs")
+    o += text(360, 70, "tokens, width D", "xs", "start")
+    o += text(20, 132, "conv stem: four 3×3 convs of stride 2 (three for 8-pixel patches)", "ttl", "start")
+    sides = [(60, "224²", "3"), (46, "112²", "D/8"), (36, "56²", "D/4"), (30, "28²", "D/2"), (26, "14²", "D")]
+    x = 20
+    for i, (sd, lab, wd) in enumerate(sides):
+        cy = 190
+        o += rect(x, cy - sd / 2, sd, sd, "cell" if i == 0 else "b conv", 3) + text(x + sd / 2, cy, lab, "xs")
+        o += text(x + sd / 2, cy + 44, wd, "xs")
+        if i < 4:
+            bx = x + sd + 22
+            o += arrow([(x + sd, cy), (bx - 2, cy)])
+            last = i == 3
+            o += box(bx, cy - 24, 112, 48, "3×3 s2 · BN", "conv", "no act" if last else "then GELU")
+            o += arrow([(bx + 112, cy), (bx + 132, cy)])
+            x = bx + 134
+    o += text(x + 40, 190, "tokens, width D", "xs", "start")
+    o += text(20, 234, "width", "xs", "start")
+    o += text(480, 262, "the same stride and the same grid, but each token's receptive field overlaps its neighbours', and the map is built in steps", "sm")
+    return svg(W, H, o, "Patchify versus a conv stem")
+
+
+def fourier_pos():
+    W, H = 960, 280
+    o = ""
+    g, cell, x0, y0 = 6, 24, 30, 50
+    o += text(x0 + g * cell / 2, 26, "the patch grid", "ttl")
+    for r in range(g):
+        for c in range(g):
+            o += rect(x0 + c * cell, y0 + r * cell, cell - 1, cell - 1, "on" if (r, c) == (1, 4) else "cell")
+    o += text(x0 + g * cell / 2, y0 + g * cell + 16, "cell (r, c)", "xs")
+    o += text(x0 + g * cell / 2, y0 + g * cell + 30, "y = 2π r / h,  x = 2π c / w", "xs")
+    o += arrow([(x0 + g * cell + 6, 110), (220, 110)], hi=True)
+    # sinusoids
+    px, pw, ph = 224, 300, 26
+    o += text(px + pw / 2, 26, "sines and cosines at 32 wavelengths per axis", "ttl")
+    for i, f in enumerate([1, 2.4, 6, 14]):
+        yb = 62 + i * 36
+        pts = " L".join(f"{px + t * pw / 120:.1f},{yb - ph / 2 * math.sin(2 * math.pi * f * t / 120):.1f}" for t in range(121))
+        o += f'<path d="M{px},{yb} L{px+pw},{yb}" class="grid"/><path d="M{pts}" class="{"curve" if i % 2 == 0 else "curve2"}"/>'
+    o += text(px + pw / 2, 212, "sin(y / t_j), cos(y / t_j), and the same of x;  t_j = 10000^(2⌊j/2⌋ / 32)", "xs")
+    o += text(px + pw / 2, 226, "a fixed function of the cell: nothing here is learnt", "xs")
+    o += arrow([(px + pw + 8, 110), (px + pw + 40, 110)])
+    o += box(566, 84, 96, 52, "64 features", "io", "32 of y, 32 of x")
+    o += arrow([(662, 110), (690, 110)])
+    o += box(692, 84, 110, 52, "1×1 conv", "conv", "64 → D, learnt")
+    o += arrow([(802, 110), (830, 110)])
+    o += box(832, 84, 108, 52, "+ patch tokens", "norm", "before block 1")
+    o += text(760, 176, "only the projection has weights:", "xs") + text(760, 190, "the encoding of any grid can be computed", "xs")
+    o += text(480, 262, "a position embedding that is computed, not looked up: 2-d sinusoids of the row and the column, projected to the token width", "sm")
+    return svg(W, H, o, "Fourier position encoding")
+
+
+def xca_vs_attn():
+    W, H = 960, 320
+    o = ""
+    rnd = random.Random(3)
+
+    def tokens_matrix(x, y, by_rows):
+        s = ""
+        n, d, cw, ch = 9, 5, 15, 13
+        for r in range(n):
+            for c in range(d):
+                hi = (by_rows and r in (2, 6)) or (not by_rows and c in (1, 3))
+                s += rect(x + c * cw, y + r * ch, cw - 1, ch - 1, "on2" if hi else "cell")
+        s += text(x + d * cw / 2, y - 10, "d channels →", "xs")
+        s += text(x - 8, y + n * ch / 2, "N tokens", "xs", "end")
+        return s
+
+    def heat(x, y, n, cell, cls):
+        s = ""
+        for r in range(n):
+            ws = [rnd.random() ** 3 for _ in range(n)]
+            ws[r] += 0.5
+            tot = sum(ws)
+            for c in range(n):
+                s += (f'<rect x="{x+c*cell}" y="{y+r*cell}" width="{cell-1}" height="{cell-1}" class="{cls}" '
+                      f'style="fill-opacity:{min(0.95, 0.08 + ws[c] / tot * 2):.2f};stroke:none"/>')
+        return s + rect(x - 1, y - 1, n * cell + 1, n * cell + 1, "grid")
+
+    o += text(230, 22, "self-attention: compare rows (tokens)", "ttl")
+    o += tokens_matrix(70, 66, True)
+    o += arrow([(152, 124), (196, 124)])
+    o += heat(200, 62, 9, 14, "on")
+    o += text(263, 204, "Q Kᵀ:  N × N", "mt")
+    o += text(230, 228, "token i's output is a mix of every token's value;", "xs")
+    o += text(230, 242, "score and mix cost N²d: quadratic in the tokens", "xs")
+    o += text(720, 22, "cross-covariance attention: compare columns (channels)", "ttl")
+    o += tokens_matrix(560, 66, False)
+    o += arrow([(642, 124), (686, 124)])
+    o += heat(690, 86, 5, 15, "on2")
+    o += text(727, 180, "Q̂ᵀ K̂:  d × d", "mt")
+    o += text(820, 100, "columns L2-normed", "xs", "start") + text(820, 114, "over the tokens;", "xs", "start")
+    o += text(820, 128, "× a learnt τ per head;", "xs", "start") + text(820, 142, "softmax per channel", "xs", "start")
+    o += text(720, 228, "channel j's output is a mix of the value channels, the same mix at every token;", "xs")
+    o += text(720, 242, "cost N d² / h: linear in the tokens (the heads cut d into h blocks)", "xs")
+    o += text(480, 288, "the same Q, K, V projections, transposed: the map lives between channels, so no token ever reads another token's value", "sm")
+    o += text(480, 306, "directly — only statistics gathered over all of them", "sm")
+    return svg(W, H, o, "Self-attention versus cross-covariance attention")
+
+
+def xca_block():
+    W, H = 960, 330
+    o = ""
+    sx = 60
+    o += arrow([(sx, 34), (sx, 304)], hi=True)
+    o += text(sx - 8, 38, "x", "mt", "end")
+    rows = [("XCA", "attn", "channels ↔ channels, over all tokens", "global statistics, no token-to-token messages"),
+            ("local patch interaction", "conv", "tokens ↔ their 3×3 neighbours, per channel", "the only place tokens exchange values"),
+            ("MLP", "act", "channels ↔ channels, per token", "D → 4D → D, GELU")]
+    for i, (name, k, l1, l2) in enumerate(rows):
+        y = 52 + i * 86
+        o += arrow([(sx, y + 4), (sx + 46, y + 4), (sx + 46, y + 18)], head=False)
+        o += arrow([(sx + 46, y + 18), (sx + 64, y + 18)])
+        o += box(sx + 66, y, 54, 36, "LN", "norm")
+        o += arrow([(sx + 120, y + 18), (sx + 138, y + 18)])
+        o += box(sx + 140, y, 190, 36, name, k)
+        o += arrow([(sx + 330, y + 18), (sx + 348, y + 18)])
+        o += box(sx + 350, y, 44, 36, "γ", "norm")
+        o += arrow([(sx + 394, y + 18), (sx + 420, y + 18), (sx + 420, y + 56), (sx + 11, y + 56)])
+        o += add(sx, y + 56)
+        o += text(sx + 440, y + 12, l1, "sm", "start") + text(sx + 440, y + 28, l2, "xs", "start")
+    # LPI inset
+    ix, iy = 742, 60
+    o += rect(ix - 12, iy - 24, 216, 232, "bg2", 8)
+    o += text(ix + 96, iy - 8, "local patch interaction", "ttl")
+    items = [("tokens → h × w map", "io"), ("3×3 depthwise conv", "conv"), ("GELU", "act"), ("BatchNorm", "norm"),
+             ("3×3 depthwise conv", "conv"), ("map → tokens", "io")]
+    for i, (l, k) in enumerate(items):
+        o += box(ix + 16, iy + 8 + i * 33, 160, 24, l, k, cls_text="xs")
+        if i < 5:
+            o += arrow([(ix + 96, iy + 32 + i * 33), (ix + 96, iy + 40 + i * 33)])
+    o += text(480, 316, "three pre-norm, layer-scaled residuals; the attention and the MLP both act across channels, so the 3×3 convs carry all the spatial mixing", "sm")
+    return svg(W, H, o, "The cross-covariance block")
+
+
+def late_class():
+    W, H = 960, 300
+    o = ""
+
+    def lane(y, title, early):
+        s = text(20, y - 34, title, "ttl", "start")
+        s += _tokens(20, y - 11, (["io"] if early else []) + ["conv"] * 5, s=20, gap=4, labels=(["c"] if early else []) + [""] * 5)
+        s += arrow([(170, y), (196, y)])
+        lab = "class + patches attend together" if early else "patches alone: self-attention + MLP"
+        s += box(198, y - 26, 300, 52, "L encoder blocks", "mix", lab)
+        s += arrow([(498, y), (524, y)])
+        if early:
+            s += box(526, y - 20, 90, 40, "norm", "norm")
+            s += arrow([(616, y), (642, y)])
+            s += box(644, y - 20, 110, 40, "class token", "pool", "the pool")
+            s += arrow([(754, y), (780, y)])
+            s += box(782, y - 20, 70, 40, "fc", "io")
+        else:
+            s += rect(526, y - 46, 26, 26, "b io", 3) + text(539, y - 33, "c", "xs")
+            s += arrow([(539, y - 20), (539, y - 6)], hi=True)
+            s += text(560, y - 34, "the class token joins here", "xs", "start")
+            s += box(526, y - 6, 180, 46, "2 class-attention blocks", "attn", "update the class token", cls_text="xs")
+            s += arrow([(706, y + 17), (724, y + 17)])
+            s += box(726, y - 3, 60, 40, "norm", "norm")
+            s += arrow([(786, y + 17), (804, y + 17)])
+            s += box(806, y - 3, 76, 40, "class token", "pool", cls_text="xs")
+            s += arrow([(882, y + 17), (898, y + 17)])
+            s += box(900, y - 3, 44, 40, "fc", "io")
+        return s
+
+    o += lane(70, "ViT: the class token rides the whole stack", True)
+    o += lane(196, "CaiT, XCiT: the stack sees only patches; the class token is a tail", False)
+    o += text(480, 262, "in a ViT one set of weights must both refine the patches and write the summary; the tail gives the summary its own layers,", "sm")
+    o += text(480, 280, "and the layers before it nothing to do but process the image", "sm")
+    return svg(W, H, o, "A late class token")
+
+
+def class_attention():
+    W, H = 960, 300
+    o = ""
+
+    def panel(x, title, all_tokens):
+        s = text(x + 210, 22, title, "ttl")
+        kinds = ["io"] + ["conv"] * 7
+        tx, ty = x + 40, 190
+        s += _tokens(tx, ty, kinds, s=26, gap=8, labels=["cls"] + [""] * 7)
+        cx = lambda i: tx + i * 34 + 13
+        s += text(tx - 8, ty + 13, "in", "xs", "end")
+        oy = 48
+        if not all_tokens:
+            for i in range(1, 8):
+                s += f'<path d="M{cx(i)},{ty} L{cx(i)},{oy + 28}" class="ar dash" style="stroke-opacity:.45"/>'
+        rnd = random.Random(9 if all_tokens else 5)
+        for i in range(8):
+            s += f'<path d="M{cx(i)},{ty} L{x+210},{126}" class="ar" style="stroke-opacity:{0.25 + 0.75 * rnd.random():.2f}"/>'
+        s += rect(x + 126, 84, 168, 42, "b attn", 6) + text(x + 210, 98, "class attention", "ct") + text(x + 210, 113, "one query: the class token", "xs")
+        s += arrow([(x + 126, 104), (cx(0), 104), (cx(0), 76)], hi=True)
+        s += _tokens(tx, oy, kinds, s=26, gap=8, labels=["cls′"] + [""] * 7)
+        s += text(tx - 8, oy + 13, "out", "xs", "end")
+        if all_tokens:
+            s += text(x + 330, 150, "patches: p + γ₁ ⊙ norm(p)", "xs", "start")
+            s += text(x + 330, 164, "(their residual is their own norm)", "xs", "start")
+            s += text(x + 210, 244, "XCiT: every token changes; the class token's MLP follows a", "xs")
+            s += text(x + 210, 258, "second norm, over every token (tokens_norm) or the class's alone", "xs")
+        else:
+            s += text(x + 330, 150, "patches pass through", "xs", "start")
+            s += text(x + 330, 164, "unchanged", "xs", "start")
+            s += text(x + 210, 244, "CaiT: the patches are read, never written;", "xs")
+            s += text(x + 210, 258, "then cls ← cls + γ₂ ⊙ MLP(norm(cls))", "xs")
+        return s
+
+    o += panel(10, "update the class token alone", False)
+    o += panel(490, "update every token", True)
+    o += text(480, 286, "either way the attention has one query, so it costs N, not N²: an attention pool that is applied a few times", "sm")
+    return svg(W, H, o, "Class attention")
+
+
 # ---------------------------------------------------------------- the transformer board
 
-TX_KIND = dict(backbone="conv", patch="conv", tokens="io", norm_pre="norm", stack="mix", final="norm", pool="pool",
-               pool_norm="norm", head="io", a_pre="norm", a_mix="attn", a_post="norm", a_scale="norm", a_out="norm",
+TX_KIND = dict(backbone="conv", patch="conv", tokens="io", norm_pre="norm", stack="mix", tail="attn", final="norm",
+               pool="pool", pool_norm="norm", head="io", a_pre="norm", a_mix="attn", a_post="norm", a_scale="norm",
+               a_out="norm", l_pre="norm", l_mix="conv", l_post="norm", l_scale="norm", l_out="norm",
                m_pre="norm", m_mlp="act", m_post="norm", m_scale="norm", m_out="norm")
 TX_LINK = dict(backbone="f-vit.html#hybrid", patch="t-patch.html", tokens="t-patch.html#tokens",
-               norm_pre="f-clip.html#clip", stack="tx-algebra.html#board", final="t-pool.html#norms",
+               norm_pre="f-clip.html#clip", stack="tx-algebra.html#board", tail="t-classattn.html",
+               final="t-pool.html#norms",
                pool="t-pool.html", pool_norm="t-pool.html#norms", head="c-head.html#fc",
                a_pre="t-sublayer.html#placement", a_mix="t-attention.html", a_post="t-sublayer.html#placement",
                a_scale="t-sublayer.html#scale", a_out="t-sublayer.html#placement",
+               l_pre="t-sublayer.html#placement", l_mix="t-xca.html#lpi", l_post="t-sublayer.html#placement",
+               l_scale="t-sublayer.html#scale", l_out="t-sublayer.html#placement",
                m_pre="t-sublayer.html#placement", m_mlp="t-mlp.html", m_post="t-sublayer.html#placement",
                m_scale="t-sublayer.html#scale", m_out="t-sublayer.html#placement")
 TX_NAME = dict(backbone="BACKBONE", patch="PATCH EMBED", tokens="TOKENS", norm_pre="NORM PRE", stack="STACK",
-               final="FINAL NORM", pool="POOL", pool_norm="POOL NORM", head="HEAD", a_pre="PRE", a_mix="TOKEN MIXER",
-               a_post="POST", a_scale="LAYER SCALE", a_out="OUT", m_pre="PRE", m_mlp="CHANNEL MIXER (MLP)",
-               m_post="POST", m_scale="LAYER SCALE", m_out="OUT")
+               tail="CLASS TAIL", final="FINAL NORM", pool="POOL", pool_norm="POOL NORM", head="HEAD", a_pre="PRE",
+               a_mix="TOKEN MIXER", a_post="POST", a_scale="LAYER SCALE", a_out="OUT", l_pre="PRE",
+               l_mix="LOCAL MIXER", l_post="POST", l_scale="LAYER SCALE", l_out="OUT", m_pre="PRE",
+               m_mlp="CHANNEL MIXER (MLP)", m_post="POST", m_scale="LAYER SCALE", m_out="OUT")
 TX_CAPTION = dict(TX_NAME, a_pre="attention pre-norm", a_mix="token mixer", a_post="attention post-norm",
-                  a_scale="attention layer scale", a_out="attention out-norm", m_pre="MLP pre-norm", m_mlp="MLP",
-                  m_post="MLP post-norm", m_scale="MLP layer scale", m_out="MLP out-norm")
+                  a_scale="attention layer scale", a_out="attention out-norm", l_pre="local pre-norm",
+                  l_mix="local mixer", l_post="local post-norm", l_scale="local layer scale", l_out="local out-norm",
+                  m_pre="MLP pre-norm", m_mlp="MLP", m_post="MLP post-norm", m_scale="MLP layer scale",
+                  m_out="MLP out-norm")
 
 
 def _chip(x, y, w, h, slot, val, changed):
@@ -745,33 +1060,49 @@ def _chip(x, y, w, h, slot, val, changed):
 
 
 def circuit_tx(spec, changed):
-    W, H = 1040, 430
+    """The transformer board. A spec with a `tail` key gets the wider chassis that has the CLASS TAIL socket; a spec
+    with an `l_mix` key gets a third sublayer row, the local mixer's, between the attention's and the MLP's."""
+    wide, three = "tail" in spec, "l_mix" in spec
+    W = 1144 if wide else 1040
+    H = 556 if three else 430
+    k = (W - 40) / 1000
+
+    def X(v):  # an x of the 1040-wide board, on this one
+        return v if not wide else round(20 + (v - 20) * k, 1)
+
+    def S(w):  # a width, likewise
+        return w if not wide else round(w * k, 1)
+
     o = ""
     my, mh = 26, 62
     wy = my + mh / 2
-    o += f'<path d="M6,{wy} L1034,{wy}" class="wire"/>'
-    macro = [("backbone", 100), ("patch", 116), ("tokens", 126), ("norm_pre", 84), ("stack", 152), ("final", 88),
-             ("pool", 104), ("pool_norm", 88), ("head", 92)]
+    o += f'<path d="M6,{wy} L{W-6},{wy}" class="wire"/>'
+    macro = [("backbone", 100), ("patch", 116), ("tokens", 126), ("norm_pre", 84), ("stack", 152)]
+    macro += [("tail", 96)] if wide else []
+    macro += [("final", 88), ("pool", 104), ("pool_norm", 88), ("head", 92)]
     x, pos = 14, {}
     for slot, w in macro:
         pos[slot] = x
         o += _chip(x, my, w, mh, slot, spec.get(slot), slot in changed)
         x += w + 8
     sx = pos["stack"]
-    o += f'<path d="M{sx},{my+mh} L20,130" class="ar dash"/><path d="M{sx+152},{my+mh} L1020,130" class="ar dash"/>'
-    o += rect(20, 130, 1000, 288, "board", 10)
+    o += (f'<path d="M{sx},{my+mh} L20,130" class="ar dash"/>'
+          f'<path d="M{sx+152},{my+mh} L{W-20},130" class="ar dash"/>')
+    o += rect(20, 130, W - 40, H - 142, "board", 10)
     o += text(36, 148, spec.get("block", "ENCODER BLOCK  ×  L   (two residual sublayers on one stream)"), "caps", "start")
     lay = spec.get("layers", "")
     lw = len(lay) * 6.2 + 70
-    o += rect(1004 - lw, 138, lw, 20, "pill", 10) + text(1004 - lw / 2, 148, f"layers: {lay}", "xs")
+    o += rect(W - 36 - lw, 138, lw, 20, "pill", 10) + text(W - 36 - lw / 2, 148, f"layers: {lay}", "xs")
     if "layers" in changed:
-        o += rect(1001 - lw, 135, lw + 6, 26, "chg", 12)
+        o += rect(W - 39 - lw, 135, lw + 6, 26, "chg", 12)
     h = 60
-    rows = [("a", 206, ["a_pre", "a_mix", "a_post", "a_scale"], "ATTENTION SUBLAYER"),
-            ("m", 332, ["m_pre", "m_mlp", "m_post", "m_scale"], "MLP SUBLAYER")]
+    rows = [("a", ["a_pre", "a_mix", "a_post", "a_scale"], "ATTENTION SUBLAYER")]
+    rows += [("l", ["l_pre", "l_mix", "l_post", "l_scale"], "LOCAL SUBLAYER")] if three else []
+    rows += [("m", ["m_pre", "m_mlp", "m_post", "m_scale"], "MLP SUBLAYER")]
     geo = [(76, 120), (212, 220), (448, 110), (574, 110)]
-    plus_x, out_x, out_w = 722, 752, 104
-    for r, (pfx, sy, slots, label) in enumerate(rows):
+    plus_x, out_x, out_w = X(722), X(752), S(104)
+    for r, (pfx, slots, label) in enumerate(rows):
+        sy = 206 + 126 * r
         y = sy - h / 2
         start = 28 if r == 0 else 36
         o += f'<path d="M{start},{sy} L{plus_x-11},{sy}" class="wire"/>'
@@ -779,18 +1110,19 @@ def circuit_tx(spec, changed):
             o += text(30, sy - 10, "x", "mt", "start")
         o += f'<circle cx="54" cy="{sy}" r="3.5" class="pin"/>'
         o += f'<path d="M54,{sy} L54,{sy+46} L{plus_x},{sy+46} L{plus_x},{sy+11}" class="wire"/>'
-        o += text(388, sy + 56, "identity", "xs")
+        o += text(X(388), sy + 56, "identity", "xs")
         for slot, (gx, gw) in zip(slots, geo):
-            o += _chip(gx, y, gw, h, slot, spec.get(slot), slot in changed)
+            o += _chip(X(gx), y, S(gw), h, slot, spec.get(slot), slot in changed)
         o += add(plus_x, sy)
         o += f'<path d="M{plus_x+11},{sy} L{out_x},{sy}" class="wire"/>'
         oslot = f"{pfx}_out"
         o += _chip(out_x, y, out_w, h, oslot, spec.get(oslot), oslot in changed)
-        o += text(1000, sy + 20, label, "caps", "end")
-        if r == 0:
-            o += f'<path d="M{out_x+out_w},{sy} L1008,{sy} L1008,{sy+58} L36,{sy+58} L36,{rows[1][1]}" class="wire"/>'
+        o += text(W - 40, sy + 20, label, "caps", "end")
+        if r + 1 < len(rows):
+            o += (f'<path d="M{out_x+out_w},{sy} L{W-32},{sy} L{W-32},{sy+58} L36,{sy+58} L36,{sy+126}" '
+                  'class="wire"/>')
         else:
-            o += f'<path d="M{out_x+out_w},{sy} L1010,{sy}" class="wire"/>' + text(1008, sy - 10, "y", "mt", "end")
+            o += f'<path d="M{out_x+out_w},{sy} L{W-30},{sy}" class="wire"/>' + text(W - 32, sy - 10, "y", "mt", "end")
     note = spec.get("note", "")
-    o += text(36, 406, "drop path (train) on each residual before its add" + (f"  ·  {note}" if note else ""), "xs", "start")
+    o += text(36, H - 24, "drop path (train) on each residual before its add" + (f"  ·  {note}" if note else ""), "xs", "start")
     return svg(W, H, o, f"Circuit of {spec.get('name', 'a variant')}")

@@ -61,7 +61,7 @@ PARTS = [
     ("I · Conv families", [img(s) for s in IMETA if s.startswith("f-") and IMETA[s][1] == "Family"
                             and s in ("f-resnet", "f-resnext", "f-resnetv2", "f-res2net", "f-sknet", "f-resnest", "f-regnet")]),
     ("II · Vision transformers", [img("tx-algebra")] + [img(s) for s in IMETA if s.startswith("t-")]),
-    ("II · Vision families", [img(s) for s in ("f-vit", "f-deit", "f-clip", "f-dino", "f-swin")]),
+    ("II · Vision families", [img(s) for s in ("f-vit", "f-deit", "f-clip", "f-dino", "f-beit", "f-cait", "f-xcit", "f-swin")]),
     ("III · Language models", [lng("algebra", "lm-algebra")] + [lng(s, "l-" + s[2:]) for s in LMETA if s.startswith("c-")]),
     ("III · Language families", [lng(s) for s in ("f-nanochat", "f-qwen3", "f-gemma", "f-qwen35", "f-modernbert", "f-laya")]),
     ("IV · Speech", [lng("sp-algebra")] + [lng(s) for s in LMETA if s.startswith("s-")]),
@@ -117,7 +117,7 @@ def atlas_map():
     cols = [
         ("conv net", "algebra.html", [("stem", "conv"), ("stages of units", "mix"), ("pool · head", "pool")], "ResNet … RegNet"),
         ("vision encoder", "tx-algebra.html", [("patches · tokens", "conv"), ("encoder blocks", "mix"), ("token pool · head", "pool")],
-         "ViT · DeiT · DINOv2 · Swin"),
+         "ViT · DeiT · DINOv2 · XCiT · Swin"),
         ("language model", "lm-algebra.html", [("token embedding", "io"), ("decoder layers", "mix"), ("norm · head", "io")],
          "nanochat · Qwen · Gemma · ModernBERT"),
         ("speech model", "sp-algebra.html", [("front end · encoder", "conv"), ("bridge · decoder", "mix"), ("search | codec", "reg")],
@@ -142,6 +142,7 @@ def atlas_map():
 # ------------------------------------------------------------------ cross-links between the halves
 SEE_ALSO = {
     "t-attention": [("l-attention", "causal attention in language models: GQA, the output gate")],
+    "t-xca": [("c-attention", "channel attention in conv nets: the diagonal case"), ("c-conv", "depthwise and grouped convs")],
     "l-attention": [("t-attention", "self-attention in vision encoders"), ("c-attention", "channel attention in conv nets")],
     "t-mlp": [("l-mlp", "feed-forwards in language models: ReLU², SwiGLU, GeGLU")],
     "l-mlp": [("t-mlp", "the MLP in vision encoders")],

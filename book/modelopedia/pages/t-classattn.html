@@ -1,0 +1,59 @@
+<div class="prose">
+<p>Class attention moves the class token to the end of the model. The encoder's stack runs over the patch tokens
+alone. The class token is then put in front of them, and a few class-attention blocks let it read the finished
+patches before the head reads it. CaiT introduced the idea{{cite:touvron2021cait}} and XCiT reuses
+it{{cite:elnouby2021xcit}}. On the board it fills the CLASS TAIL socket, between the stack and the final norm.</p>
+</div>
+
+<section>
+<h2 id="late">A late class token</h2>
+<figure class="fig">{{fig:late_class}}
+<figcaption><b>Early versus late.</b> A ViT's class token is a prefix token from the first block. A tail's class
+token is a learnt vector that first meets the image after the last encoder block.</figcaption></figure>
+<p>CaiT's argument is that a ViT asks one set of weights to do two jobs with one token. Its blocks have to mix the
+patches with each other, and they have to gather a summary of them into the class token, and the two aims pull the
+attention in different directions. Separating them gives a stage of self-attention that only processes patches,
+followed by a stage that only summarizes.</p>
+<p>The tail is two blocks deep in every CaiT and XCiT here. It owns the final norm, which follows its last block, and
+the <a href="t-pool.html#kinds">token pool</a> then reads the class token as usual. Because the class token joins
+late, the <a href="t-patch.html#pos">position embedding</a> never covers it.</p>
+</section>
+
+<section>
+<h2 id="attn">Class attention</h2>
+<p>Class attention is multi-head attention with a single query. The class token's query is scored against the keys
+of every token, itself included, and the values are mixed into one output vector:</p>
+<p class="eq">CA(c, P) = softmax( q<sub>c</sub> Kᵀ / √d<sub>h</sub> ) V,&nbsp;&nbsp; K, V over [c ; P]</p>
+<figure class="fig">{{fig:class_attention}}
+<figcaption><b>One query.</b> Only the class token asks. The patches answer, and are otherwise left alone (CaiT) or
+carried along by their own norm (XCiT).</figcaption></figure>
+<p>With one query the cost is linear in the tokens, where a full attention layer's is quadratic, so the tail is
+cheap however long the sequence. It is an <a href="t-pool.html#map">attention pool</a> in all but name. SigLIP's map
+pool applies one learnt query once. A class-attention tail applies one learnt query a few times, with an MLP between,
+and lets the query's later rounds depend on what its earlier rounds found.</p>
+</section>
+
+<section>
+<h2 id="block">The block, in two forms</h2>
+<p>A class-attention block is two pre-norm residual sublayers with <a href="t-sublayer.html#scale">layer scale</a>,
+like an encoder block: the class attention, then an MLP. The two families differ in what the block writes.</p>
+<ul>
+<li><b>The class token alone</b> (CaiT). The patches are inputs and nothing more. The class token gets the
+attention's output, then its own MLP:
+<span class="math">c ← c + γ<sub>1</sub> ⊙ CA(LN [c ; P])</span>, then
+<span class="math">c ← c + γ<sub>2</sub> ⊙ MLP(LN c)</span>. The patch tokens leave the tail exactly as they
+entered it.</li>
+<li id="all"><b>Every token</b> (XCiT). The attention's residual is defined for the whole sequence: the class token's
+slot holds the attention's output, and each patch's slot holds its own normalized self, so a patch becomes
+<span class="math">p + γ<sub>1</sub> ⊙ LN(p)</span>. A second norm is then applied to the stream itself, over every
+token under <code>tokens_norm</code> and over the class token alone without it, and the class token's MLP is added
+to that.</li>
+</ul>
+<p>The second form is not a different idea. It is how XCiT's reference code writes the block, and the weights depend
+on it, so bunsen's <code>ClassAttentionBlock</code> carries the choice as a setting. The classifier reads the class
+token either way. With a mean pool instead, the choice decides what the patches look like when they are
+averaged.</p>
+<div class="callout defer"><span class="t">Used by</span>
+<a href="f-cait.html">CaiT</a> (class token alone) · <a href="f-xcit.html">XCiT</a> (every token) · followed by
+<a href="t-pool.html">the token pool</a></div>
+</section>

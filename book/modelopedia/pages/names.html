@@ -5,6 +5,7 @@ change <i>design</i> are listed below. Depth digits and size labels are scale.</
 <p class="eq"><span class="n">[attention] base [anti-alias] depth [stem/shortcut] [_cardinality x width d]</span></p>
 <p>The transformers' names follow a second grammar:</p>
 <p class="eq"><span class="n">base _size _patch<i>p</i> [_tower/recipe] [_reg<i>k</i>] [_gap] _image</span></p>
+<p>CaiT and XCiT write the depth after the size, and XCiT its patch as <code>p16</code> or <code>p8</code>.</p>
 </div>
 
 <section>
@@ -53,6 +54,10 @@ change <i>design</i> are listed below. Depth digits and size labels are scale.</
 <tr><td class="mono">gap</td><td>pool</td><td>no class token, mean of the patch tokens</td></tr>
 <tr><td class="mono">rpn</td><td>norm placement</td><td><a href="f-vit.html#rpn">res-post-norm</a> blocks</td></tr>
 <tr><td class="mono">aimv2 · beit3 · radio · eva · flexivit</td><td>several</td><td>the towers of <a href="f-clip.html">CLIP &amp; co.</a> and <a href="f-dino.html">DINOv2 &amp; Registers</a></td></tr>
+<tr><td class="mono">beit · beitv2</td><td>base</td><td><a href="f-beit.html">BEiT</a>: a relative position bias per layer, layer scale, mean pool; v2 is the same encoder</td></tr>
+<tr><td class="mono">cait · xxs24 · s36 · m48</td><td>base, scale</td><td><a href="f-cait.html">CaiT</a>: talking heads and a class-attention tail; size letters and the self-attention depth</td></tr>
+<tr><td class="mono">xcit · nano … large · _12 · _24</td><td>base, scale</td><td><a href="f-xcit.html">XCiT</a>: cross-covariance blocks; size and depth (<code>nano</code> also norms the class token alone in the tail)</td></tr>
+<tr><td class="mono">p16 · p8</td><td>patch embedding</td><td>XCiT's <a href="t-patch.html#convstem">conv stem</a>: four stride-2 convs, or three</td></tr>
 <tr><td class="mono">swin · swin_s3 · swinv2</td><td>base</td><td><a href="f-swin.html">Swin</a> V1; searched windows; V2</td></tr>
 <tr><td class="mono">window7 · window12to24</td><td>token mixer</td><td><a href="t-window.html">window side</a>; pretrained at 12, run at 24</td></tr>
 <tr><td class="mono">_192to384</td><td>image</td><td>pretrained at 192 pixels, fine-tuned at 384</td></tr>
@@ -75,6 +80,10 @@ deep stem + avg-down.</li>
 <li><code>vit_so400m_patch14_siglip_gap_384</code>: SigLIP's shape-optimized tower in 14-pixel patches, its attention pool
 replaced by a mean, at 384 pixels (the 6 pixels past the last whole patch dropped).</li>
 <li><code>vit_large_patch14_reg4_dinov2</code>: DINOv2's ViT-L with four registers.</li>
+<li><code>xcit_small_24_p8_384</code>: XCiT at width 384, 24 cross-covariance blocks, a three-conv stem to 8-pixel
+patches, at 384 pixels: 2304 tokens.</li>
+<li><code>cait_m48_448</code>: CaiT at width 768, 48 self-attention blocks and then its class-attention tail, at 448
+pixels.</li>
 <li><code>swinv2_large_window12to24_192to384</code>: Swin V2-L, pretrained at window 12 and 192 pixels, run at window
 24 and 384.</li>
 </ul>

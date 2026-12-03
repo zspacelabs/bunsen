@@ -1,0 +1,45 @@
+<div class="prose">
+<p>CaiT, <i>Class-Attention in Image Transformers</i>{{cite:touvron2021cait}}, asked why ViTs did not get better
+with depth the way ResNets do, and answered with two changes that have outlived it. <b>Layer scale</b> makes deep
+stacks trainable and is now in half the families of this part. <b>Class attention</b> takes the class token out of
+the stack and gives it a tail of its own. bunsen builds CaiT as the generic vision encoder with that tail
+attached.</p>
+</div>
+
+<section>
+<h2 id="design">CaiT</h2>
+<p><b>Design change.</b> Against the ViT:</p>
+<ul>
+<li><b><a href="t-sublayer.html#scale">Layer scale</a></b>: a learnt per-channel gain on every residual, initialized
+small.</li>
+<li><b>A <a href="t-classattn.html">class-attention tail</a></b>: the stack's blocks see the patch tokens alone. The
+class token joins after the last of them, and two class-attention blocks update it, and only it, from the patches.
+The final norm follows the tail.</li>
+<li><b><a href="t-attention.html#talking">Talking-heads attention</a></b> in the stack's blocks: a learnt mix across
+the heads before the softmax and another after it{{cite:shazeer2020talking}}.</li>
+<li><b>Positions over the patches alone</b>, which follows from the class token joining late.</li>
+</ul>
+<p><b>Why.</b> A DeiT made deeper stops improving, where a ResNet would keep gaining. CaiT traces that to
+optimization, not capacity. Layer scale starts every block close to the identity, with gains of 0.1 for shallow
+models down to 10<sup>−6</sup> for the deepest, so a 48-block model begins training as a nearly linear stack and
+lets each block grow in. The class-attention stage addresses a different problem: a class token inside the stack
+makes the same attention layers serve the patches and the summary at once
+(<a href="t-classattn.html#late">a late class token</a>).</p>
+<p><b>Slot fill.</b> tokens = positions over the patches, no class token yet · mixer = talking-heads attention ·
+layer scale · tail = 2 class-attention blocks, class token alone · final norm = LN, after the tail · pool =
+token.</p>
+<p class="circuit-key">Circuit key: the top row is the chassis, here with its CLASS TAIL socket filled; the board below
+is one encoder block of the stack, drawn as its two residual sublayers. Solid chips are injected components (click
+one for its combinator chapter); dashed sockets are empty, and the wire passes straight through. <b>Δ</b> marks the
+sockets a variant changes relative to its parent.</p>
+{{circuit:cait|The class token leaves TOKENS for the CLASS TAIL; the final norm moves behind the tail; the mixer talks across heads; layer scale in both sublayers.}}
+<figure class="fig">{{fig:late_class}}
+<figcaption><b>Two stages.</b> The names count the first: <code>cait_s24</code> has 24 self-attention blocks and then
+its two class-attention blocks.</figcaption></figure>
+<p><b>Shapes.</b> The ten geometries keep 48 channels per head and vary the width and the depth:
+<code>xxs</code> (192 wide), <code>xs</code> (288), <code>s</code> (384) and <code>m</code> (768), at 24, 36 or 48
+blocks, in 16-pixel patches at 224, 384 or 448 pixels. Those are sizes, not designs.</p>
+<div class="callout defer"><span class="t">Structure deferred to</span>
+<a href="t-classattn.html">class attention</a> · <a href="t-attention.html#talking">talking heads</a> ·
+<a href="t-sublayer.html#scale">layer scale</a> · <a href="t-patch.html#pos">positions over the patches</a></div>
+</section>

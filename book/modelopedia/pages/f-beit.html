@@ -1,0 +1,58 @@
+<div class="prose">
+<p>BEiT{{cite:bao2021beit}} brought BERT's pretraining to images: mask some of the patches and train the encoder to
+predict what was there. Its subject is the training signal. The encoder is a ViT with three changes, and one of them,
+a <b>relative position bias over the whole patch grid</b> in place of a position embedding, is a combinator of its
+own. bunsen builds BEiT and BEiT v2 from timm's fine-tuned classifiers, as the generic vision encoder.</p>
+</div>
+
+<section>
+<h2 id="design">BEiT</h2>
+<p><b>Design change.</b> Against the ViT:</p>
+<ul>
+<li><b>No position embedding.</b> Each layer's attention adds its own learnt
+<a href="t-attention.html#relbias">relative position bias</a> to its scores instead: one table per layer, one column
+per head, indexed by the offset between the query's and the key's patches, with three more rows for pairs that
+involve the class token.</li>
+<li><b>Query and value biases, no key bias.</b> The attention's projections are biased on the query and the value
+only.</li>
+<li><b><a href="t-sublayer.html#scale">Layer scale</a></b> on both residuals of every block.</li>
+<li><b>A mean pool, normalized after.</b> The head reads the mean of the patch tokens, through a norm on the pooled
+vector. The class token is still there, and still attends and is attended to, but nothing reads it.</li>
+</ul>
+<p><b>Why.</b> BEiT's pretraining masks about 40% of the patches and asks the encoder to predict, for each masked
+patch, a discrete <i>visual token</i> from the codebook of a separately trained image tokenizer{{cite:bao2021beit}}.
+Predicting a code rather than pixels keeps the model from spending its capacity on high-frequency detail. The
+classifiers here are those encoders after fine-tuning on ImageNet-22k, ImageNet-1k or both in turn, at 224, 384 and
+512 pixels: 13 of timm's checkpoints over 7 geometries.</p>
+<p>The key bias is dropped for the reason given under <a href="t-attention.html#biases">attention's biases</a>: it
+adds the same amount to every score in a row, and the softmax cancels it. The relative bias has a practical side
+that this book reads into the design: a table indexed by offsets describes a grid of any size once it is resampled,
+and the same pretrained encoder is fine-tuned at three resolutions. The checkpoints carry a table per resolution:
+732 rows at 224 pixels, 2212 at 384 and 3972 at 512.</p>
+<p><b>Slot fill.</b> tokens = class token, no position embedding · mixer = global attention + a grid bias per layer,
+no key bias · layer scale · final norm = none · pool = avg · pool norm = LN.</p>
+<p class="circuit-key">Circuit key: the top row is the chassis; the board below is one encoder block, drawn as its two
+residual sublayers. Solid chips are injected components (click one for its combinator chapter); dashed sockets are
+empty, and the wire passes straight through. <b>Δ</b> marks the sockets a variant changes relative to its parent.</p>
+{{circuit:beit|Positions move from the TOKENS socket into the token mixer, as a bias; layer scale in both sublayers; a mean pool with its norm after it.}}
+<div class="callout defer"><span class="t">Structure deferred to</span>
+<a href="t-attention.html#relbias">relative position bias on global attention</a> ·
+<a href="t-window.html#bias">Swin's window bias</a> · <a href="t-sublayer.html#scale">layer scale</a> ·
+<a href="t-pool.html#norms">the norm after the pool</a></div>
+</section>
+
+<section>
+<h2 id="v2">BEiT v2</h2>
+<p><b>Design change.</b> None in the encoder. <code>beitv2_base_patch16_224</code> and
+<code>beitv2_large_patch16_224</code> build the same tree as their BEiT counterparts, socket for socket, and need no
+circuit of their own.</p>
+<p><b>Why.</b> BEiT v2 changes what the masked patches are predicted as{{cite:peng2022beitv2}}. BEiT's visual tokens
+came from a tokenizer trained to reconstruct pixels. BEiT v2 trains its tokenizer by vector-quantized knowledge
+distillation, to reconstruct the features of a pretrained teacher model, so the codes name semantic content rather
+than appearance. It also adds a pretraining objective on the class token to make it summarize the image. Both are
+changes to the recipe. This book splits families at architecture, so the two generations share a chapter and a
+circuit.</p>
+<div class="callout"><span class="t">Not to be confused with</span>
+<a href="f-clip.html#beit3">BEiT3</a>, a multiway transformer with sub-LN blocks and a learnt position embedding. It
+is a prefab of the ViT policy, and of BEiT's changes it has only the mean pool.</div>
+</section>
