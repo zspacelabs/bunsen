@@ -81,6 +81,8 @@ burn-onnx = "0.22.0"
 onnx-ir = "0.22.0"
 burn-store = { version = "0.22.1", default-features = false }
 document-features = "0.2.12"
+# Maps and sets, as the rest of the tree uses them (not `std::collections`).
+hashbrown = "0.17.0"
 indexmap = "2.14.2"
 # BCP 47 canonicalization, for the catalog builder's `language` tag check.
 icu_locale = "2.4.0"

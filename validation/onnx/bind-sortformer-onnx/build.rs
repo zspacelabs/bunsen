@@ -125,8 +125,7 @@ fn generate_v2_1_reference() {
 ///    `Split` names its sizes.
 #[cfg(feature = "onnx_gen")]
 fn rewrite_for_burn_onnx(model: &mut onnx_ir::ModelProto) {
-    use std::collections::HashMap;
-
+    use hashbrown::HashMap;
     use onnx_ir::{
         AttributeProto,
         AttributeType,
