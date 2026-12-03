@@ -10,10 +10,10 @@ in half the kits it is literally the same matrix.</p>
 <figcaption><b>In and out.</b> Embedding is a row lookup; the head is a matrix product against all rows at once.
 Tied, the score of token <i>v</i> is the dot product of the final state with <i>v</i>'s own embedding.</figcaption></figure>
 <p>An embedding is a lookup, <span class="math">x₀ = E[id]</span>: equivalent to multiplying a one-hot vector by
-<span class="math">E</span>, but costing nothing. Its row count is the vocabulary (50 368 for ModernBERT, 65 536 for
-nanochat d20, 151 936 for Qwen3, 248 320 for Qwen3.5, 256 000 for Gemma 1–2, 262 144 for Gemma 3), which makes it one
+<span class="math">E</span>, but costing nothing. Its row count is the vocabulary (32 000 for Llama 2, 50 368 for
+ModernBERT, 65 536 for nanochat d20, 100 352 for Olmicro, 128 256 for Llama 3, 151 936 for Qwen3, 248 320 for Qwen3.5, 256 000 for Gemma 1–2, 262 144 for Gemma 3), which makes it one
 of the largest single tensors in a small model: Gemma 3 270M spends 168M of its parameters on it. Three optional
-steps follow the lookup, one per family:</p>
+steps follow the lookup:</p>
 <ul>
 <li id="norm"><b>A parameter-free RMS norm</b> (nanochat): <span class="math">x₀ = E[id] / rms(E[id])</span>. The
 stream starts at unit scale whatever the table's rows have grown to, and nanochat 2026 feeds that normalized
@@ -25,7 +25,13 @@ norm, and scaling on the way in lets the same rows start the stream at a scale c
 writes. The scale is
 rounded to the table's dtype before it is applied, as upstream rounds it: in bf16, √1152 becomes 34.0.</li>
 </ul>
-<p>Qwen3 and Qwen3.5 use the plain lookup, as Llama does.</p>
+<p id="order"><b>Scale and norm together.</b> <a href="f-olmicro.html">Olmicro</a> uses two of the steps: it multiplies
+by <span class="math">√D</span> and then applies an RMS norm with a learned gain. The order is part of the
+checkpoint. bunsen's embedding takes it as a setting, scale-then-norm or norm-then-scale, along with the precision
+the scale is applied in: Gemma's is rounded to the table's dtype, and Olmicro's multiplies in f32 and rounds the
+product. An RMS norm divides out any constant factor on its input, so in this order the scale survives only through
+the norm's ε and the rounding. That observation is this book's, not the model card's.</p>
+<p>Llama, Qwen3 and Qwen3.5 use the plain lookup.</p>
 </section>
 
 <section>
@@ -50,9 +56,10 @@ the output embedding is the better-trained of the two, and that sharing it impro
 vocabulary's parameter cost{{cite:press2017}}. Geometrically, tying says that a token is predicted when the final
 state points toward that token's own input vector.</p>
 <p>The kits split by size, for a budget reason. In a small model the table is a large share of the parameters, and
-tying saves it: Gemma (every size), Qwen3 up to 4B, and Qwen3.5 up to 4B are tied. Larger models can afford a head of
-their own, which frees input and output geometry to differ: Qwen3-8B, Qwen3.5-9B and -27B, and nanochat, whose
-training recipe gives the head its own optimizer settings. The circuit board marks a tied head with a dashed arc from
+tying saves it: Gemma (every size), Llama 3.2's 1B and 3B, Qwen3 up to 4B, and Qwen3.5 up to 4B are tied. Larger
+models can afford a head of their own, which frees input and output geometry to differ: Llama 2 and 3 at 7B and up,
+Qwen3-8B, Qwen3.5-9B and -27B, and nanochat, whose training recipe gives the head its own optimizer settings. Size
+is not the whole story: Olmicro's five small models all have a head of their own, and so does Llama Guard 3 1B. The circuit board marks a tied head with a dashed arc from
 HEAD back to EMBED.</p>
 <div class="callout defer"><span class="t">Used by</span>
 every kit · ModernBERT has no head: its user's head reads the hidden states (<a href="f-laya.html">Laya</a>'s scorer)</div>

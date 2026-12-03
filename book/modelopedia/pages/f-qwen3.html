@@ -33,6 +33,9 @@ one for its chapter); dashed sockets are empty. <b>Δ</b> marks the sockets a va
 that the chat template switches on and off.</li>
 <li><b>2507</b> (Qwen3-4B-Instruct-2507, -Thinking-2507) split the two modes into two models and extended the context
 to 256K. The only structural change is the rotary base, raised to 5·10⁶.</li>
+<li><b>Long contexts by YaRN.</b> The model cards extend the other checkpoints past their native 32K by rescaling the
+rotary table (<a href="c-rope.html#yarn">YaRN</a>, a factor of 4). It is a setting in a checkpoint's config, and the
+kit builds the table it names.</li>
 <li><b>Qwen3Guard-Gen</b> (0.6B, 4B, 8B) is Qwen3 tuned to classify a prompt or a reply as Safe, Unsafe or
 Controversial, with categories, by generating the verdict as text{{cite:qwen2025guard}}. <b>Qwen3-4B-SafeRL</b> is
 Qwen3-4B tuned for safety by reinforcement learning.</li>

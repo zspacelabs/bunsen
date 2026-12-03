@@ -1,5 +1,5 @@
 <div class="prose">
-<p>Qwen3.5's linear layers replace attention with a <b>gated DeltaNet</b>{{cite:yang2025}}: a recurrent token mixer
+<p>The linear layers of Qwen3.5 and Olmicro replace attention with a <b>gated DeltaNet</b>{{cite:yang2025}}: a recurrent token mixer
 with a fixed-size state, whose cost per token doesn't grow with the context. This chapter builds it up in three
 steps: linear attention, the delta rule, and the gate. Then it shows the block around the rule.</p>
 </div>
@@ -50,7 +50,8 @@ gated norm; the output projection.</figcaption></figure>
 <li><b>A short causal convolution</b> (4 taps, depthwise) over the projected queries, keys and values, then SiLU.
 It mixes each token with its three predecessors before the rule sees it. That gives the layer cheap local order and
 n-gram features, and is why a DeltaNet layer needs no rotary table.</li>
-<li><b>Write strength and decay from the input.</b> <span class="math">β = σ(W<sub>b</sub>x)</span> per value head;
+<li><b>Write strength and decay from the input.</b> <span class="math">β = σ(W<sub>b</sub>x)</span> per value head
+(Olmicro: <a href="#beta">twice that</a>);
 <span class="math">g = −e<sup>A</sup> · softplus(W<sub>a</sub>x + dt)</span>, so the decay rate is learned per head
 and modulated per token.</li>
 <li><b>More value heads than key heads.</b> Qwen3.5 uses 16 key heads and 16 to 48 value heads, each 128 wide; the
@@ -61,6 +62,23 @@ a fifth projection of the input: the DeltaNet's counterpart of the attention out
 </section>
 
 <section>
+<h2 id="beta">Write strength past one</h2>
+<figure class="fig">{{fig:neg_eigen}}
+<figcaption><b>Overshooting on purpose.</b> With β between 1 and 2 a write carries the stored value past its target.
+Along the key, the state's transition then has a negative eigenvalue.</figcaption></figure>
+<p>Along the direction of a unit key, one write multiplies the stored error by <span class="math">1 − β</span>. With
+<span class="math">β = σ(·)</span> that factor lies between 0 and 1: the state can keep what it has or decay toward
+the new value, and nothing else. Grazzi et al. showed that this is a real limit. A linear recurrence whose
+transitions have only positive eigenvalues cannot compute parity, the simplest task that needs a state to flip, and
+letting the eigenvalues go negative removes the limit{{cite:grazzi2024negeig}}.</p>
+<p>The change to the layer is one constant: <span class="math">β = s·σ(W<sub>b</sub>x)</span> with
+<span class="math">s = 2</span>, so that <span class="math">1 − β</span> ranges over (−1, 1). At
+<span class="math">β = 2</span> a write reflects the stored value through the new one, and two such writes of the
+same value return it to where it began. bunsen's rule carries <span class="math">s</span> as a setting.
+<a href="f-olmicro.html#linear">Olmicro</a> sets it to 2 and Qwen3.5 leaves it at 1.</p>
+</section>
+
+<section>
 <h2 id="hybrid">The hybrid stack</h2>
 <figure class="fig">{{fig:hybrid_stack}}
 <figcaption><b>Three to one.</b> The linear layers do most of the mixing; one attention layer in four keeps exact
@@ -68,7 +86,8 @@ retrieval.</figcaption></figure>
 <p>A fixed-size state cannot recall an arbitrary token from far back, and attention can. So the hybrid keeps a few
 attention layers. With three DeltaNet layers to one attention layer, the KV cache is a quarter of a dense model's,
 and the per-token cost of three layers in four is constant. The design came to Qwen with Qwen3-Next{{cite:qwen2025next}},
-and Qwen3.5 uses it at every size{{cite:qwen2026qwen35}}.</p>
+and Qwen3.5 uses it at every size{{cite:qwen2026qwen35}}. Olmicro's ratio is four to one, so a fifth of its layers
+keep a KV cache{{cite:samaga2026olmicro}}.</p>
 </section>
 
 <section>

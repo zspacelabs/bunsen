@@ -1,7 +1,8 @@
 <div class="prose">
 <p>Each layer is two residual sublayers, and each sublayer has norm sockets around its branch. bunsen's
-<code>ResidualSublayer</code> has four (input, pre, post, out), plus a layer scale and stochastic depth; the language
-kits use two of them. This chapter covers the kind of norm, how its gain is stored, and where it goes.</p>
+<code>ResidualSublayer</code> has four (input, pre, post, out), plus a layer scale, a gate and stochastic depth; the
+language kits use two of the norm sockets. This chapter covers the kind of norm, how its gain is stored, where it
+goes, and the gate.</p>
 </div>
 
 <section>
@@ -13,7 +14,7 @@ leave a vector on a sphere, then apply a learned per-channel gain.</figcaption><
 projects onto the hyperplane orthogonal to the all-ones vector, then onto a sphere. RMSNorm skips the centring and
 divides by the root mean square{{cite:zhang2019rms}}. That is cheaper, and Zhang and Sennrich found that re-centring
 contributes little: scale invariance is what stabilizes training. Every decoder kit uses RMSNorm, at
-ε = 10⁻⁶. ModernBERT and Laya use LayerNorm: ModernBERT's without a bias (in line with its bias-free projections),
+ε = 10⁻⁶ (Llama's checkpoints: 10⁻⁵). ModernBERT and Laya use LayerNorm: ModernBERT's without a bias (in line with its bias-free projections),
 Laya's head with one.</p>
 </section>
 
@@ -40,13 +41,33 @@ identity path from output to input, which is why GPT-2 and every decoder since u
 Pre-norm is the transformer's version of ResNetV2's pre-activation. Every language kit is pre-norm, with two
 variations:</p>
 <ul>
-<li id="sandwich"><b>The sandwich</b> (Gemma 2 and 3): a second norm on the branch's <i>output</i>, before the add:
+<li id="sandwich"><b>The sandwich</b> (Gemma 2 and 3, Olmicro): a second norm on the branch's <i>output</i>, before the add:
 <span class="math">x + norm₂(f(norm₁(x)))</span>. Pre-norm leaves the size of each write free, and the stream grows as
 writes accumulate. The output norm fixes every write's scale. It costs two norms per layer, and Gemma's are
-1 + w, so each sublayer's contribution starts at unit scale.</li>
+1 + w, so each sublayer's contribution starts at unit scale. The layout has since been studied under the name
+Peri-LN{{cite:kim2025periln}}, and Olmicro's is described as peri-norm.</li>
 <li><b>A skipped input norm</b> (ModernBERT): the first layer's attention reads the stream as it is, since the
 embedding's LayerNorm has just normalized it.</li>
 </ul>
+</section>
+
+<section>
+<h2 id="gate">A gate on the residual</h2>
+<figure class="fig">{{fig:tanh_gate}}
+<figcaption><b>One scalar per sublayer.</b> The branch's output is multiplied by tanh of a learnt number before it
+is added to the stream.</figcaption></figure>
+<p>A sublayer can be given a switch. Flamingo's gated layers multiply each branch's output by
+<span class="math">tanh(g)</span>, with <span class="math">g</span> a learnt scalar initialized at
+zero{{cite:alayrac2022flamingo}}. At zero the sublayer contributes nothing and the layer is the identity. As
+<span class="math">g</span> moves, the branch is faded in, and the tanh keeps the factor between −1 and 1.</p>
+<p>The purpose is to add layers to a model that already works. A new layer with ordinary initialization writes noise
+into a stream every later layer was trained to read. A gated one starts invisible. Llama 3.2 Vision's
+<a href="f-mllama.html#cross">cross-attention layers</a> are gated this way on both sublayers, from zero, and its
+vision encoder's last eight layers from <span class="math">π/4</span>.</p>
+<p>It is a cousin of the vision half's <a href="t-sublayer.html#scale">layer scale</a>, which is a learnt gain per
+channel and has no squashing. bunsen's <code>ResidualSublayer</code> has both, and applies the gate after the
+scale. On the board the gate is drawn as a multiplier on the branch's wire, and only on the layers that have
+one.</p>
 </section>
 
 <section>

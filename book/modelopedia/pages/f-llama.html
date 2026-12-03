@@ -1,0 +1,70 @@
+<div class="prose">
+<p>Llama is the decoder the rest of this part is measured against. LLaMA fixed the recipe in
+2023{{cite:touvron2023}}: RMSNorm before each sublayer, a SwiGLU feed-forward, rotary positions and no biases. Every
+generation since has kept the layer and changed its settings. bunsen's Llama kit builds Llama 2, 3, 3.1 and 3.2 and
+Llama Guard 3 from one policy, and the differences between them are a handful of numbers and two switches.</p>
+</div>
+
+<section>
+<h2 id="llama2">Llama 2</h2>
+<p><b>Design.</b> The template, as the <a href="algebra.html#template">algebra chapter</a> draws it. The 7B and 13B
+models the kit covers use full multi-head attention, with as many key and value heads as query heads, each
+<span class="math">D/H</span> = 128 wide. The vocabulary is 32 000 tokens, the rotary base is 10⁴, and the head is a
+projection of its own{{cite:touvron2023b}}.</p>
+<p><b>Why.</b> Llama 2's contribution was a family of openly released chat models, and the paper's architecture
+section is a paragraph: the LLaMA layer, a longer context, and grouped-query attention for its two largest models.
+The 7B and 13B do not group, so they are the template with nothing changed but the ε of their norms.</p>
+<p><b>Slot fill.</b> embed = plain · norms = RMS ε 10⁻⁵, pre-norm · mixer = MHA, head 128 · positions = RoPE 10⁴ ·
+FFN = SwiGLU · head = own.</p>
+<p class="circuit-key">Circuit key: the top row is the chassis; the board below is one layer, drawn as its two
+residual sublayers, with the token mixer opened up in the middle panel. Solid chips are injected components (click
+one for its chapter); dashed sockets are empty. <b>Δ</b> marks the sockets a variant changes relative to its parent.</p>
+{{circuit:llama2|The template itself: multi-head attention at these sizes, and an ε of 10⁻⁵.}}
+</section>
+
+<section>
+<h2 id="llama3">Llama 3</h2>
+<p><b>Design change.</b> <a href="c-attention.html#gqa">Grouped-query attention</a> at every size: the 8B has 32 query
+heads over 8 key and value heads. The vocabulary grows to 128 256 tokens with a new tokenizer, and the rotary base
+rises to 5·10⁵{{cite:grattafiori2024llama3}}. The feed-forward is 3.5 times the width, where Llama 2's was the
+template's 8/3.</p>
+<p><b>Why.</b> Grouping cuts the key–value cache to a quarter, which is what limits a decoder at inference
+(<a href="c-cache.html#kv">the KV cache</a>). The higher base stretches the rotary spectrum so that more pairs stay
+within one turn over a long context (<a href="c-rope.html#base">the base and the spectrum</a>).</p>
+{{circuit:llama3|Grouped queries, a larger vocabulary, and a rotary base fifty times higher.}}
+</section>
+
+<section>
+<h2 id="llama31">Llama 3.1 and 3.2: a rotary table scaled by parts</h2>
+<p><b>Design change.</b> Llama 3 was trained at 8192 tokens. Llama 3.1 extends the context to 128K by rescaling the
+rotary frequencies <a href="c-rope.html#parts">by parts</a>: pairs whose wavelength is a quarter of the trained
+context or less keep their frequency, pairs whose wavelength exceeds it are slowed by a factor of 8, and the pairs
+between are blended. Llama 3.1 8B is otherwise Llama 3 8B, socket for socket.</p>
+<p>Llama 3.2 adds two small models, 1B and 3B, and makes two more changes{{cite:meta2024llama32}}:</p>
+<ul>
+<li><b>A tied head.</b> The 1B and 3B share the head's matrix with the embedding
+(<a href="c-embed.html#tied">tied and untied</a>). With a vocabulary of 128 256 the table is 263M of the 1B's
+parameters, too much to hold twice.</li>
+<li><b>A factor of 32.</b> The same scaling by parts, with the slow pairs slowed four times more.</li>
+</ul>
+<p>The 1B has heads 64 wide, and the 3B's 24 query heads share 8 key and value heads, a 3:1 grouping. Those are
+sizes.</p>
+{{circuit:llama32|Against Llama 3.1: a tied head, a stronger rotary scaling, and smaller shapes.}}
+<p><b>Why.</b> Slowing every pair alike, as <a href="c-rope.html#scaling">position interpolation</a> does, also
+slows the fast pairs, and those are what tell adjacent tokens apart. Scaling by parts touches only the pairs that
+could not have encoded long distances anyway.</p>
+</section>
+
+<section>
+<h2 id="variants">Variants that are not architecture</h2>
+<ul>
+<li><b>Chat and Instruct</b> checkpoints have their pretrained model's geometry. Each generation has its own chat
+template, which is a property of the tokenizer's side, not of the circuit.</li>
+<li><b>Llama Guard 3</b> is Llama tuned to classify prompts and replies against a safety policy. The 8B is Llama 3.1
+8B. The 1B has Llama 3.2 1B's layers, but its head is a projection of its own and its rotary factor is 8.</li>
+</ul>
+<div class="callout defer"><span class="t">Structure deferred to</span>
+<a href="algebra.html#template">the template</a> · <a href="c-attention.html#gqa">GQA</a> ·
+<a href="c-rope.html#parts">rotary scaling by parts</a> · <a href="c-embed.html#tied">tying</a> ·
+<a href="f-mllama.html">Llama 3.2 Vision</a>, which interleaves cross-attention layers into Llama 3.1 8B</div>
+</section>
