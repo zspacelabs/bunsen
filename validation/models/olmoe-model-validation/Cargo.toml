@@ -49,6 +49,8 @@ validation-support = { path = "../../support" }
 burn = { workspace = true }
 # `tokenizer`: the tokenizer reader, `BunsenTokenizer`.
 bunsen = { path = "../../../crates/public/bunsen", features = ["testing", "cache", "tokenizer"] }
+# The chat template's renderer, `bunsen_tool::chat::ChatTemplate`.
+bunsen-tool = { path = "../../../crates/public/bunsen-tool", default-features = false }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 

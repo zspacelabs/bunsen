@@ -42,10 +42,10 @@
 //! 0125 base's f32), with its `config.json`, `generation_config.json`,
 //! `tokenizer.json` and `tokenizer_config.json`:
 //!
-//! - `allenai/olmoe/olmoe-1b-7b-0924`, the base model and the default, and its
-//!   `-sft` and `-instruct`;
+//! - `allenai/olmoe/olmoe-1b-7b-0924`, the base model, and its `-sft` and
+//!   `-instruct`;
 //! - `allenai/olmoe/olmoe-1b-7b-0125`, the base model, and its `-dpo` and
-//!   `-instruct`.
+//!   `-instruct`, the default.
 //!
 //! A repo's other branches are its row's revisions: the 0924 base's
 //! training checkpoints (`step<n>-tokens<m>B`), the 0125 base's stage-2

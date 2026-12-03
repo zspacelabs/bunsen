@@ -31,9 +31,9 @@
 //! - [`OlmoConstruct`]: a model with the positions it was trained on and its
 //!   checkpoint's tokenizer files, unread.
 //! - [`pretrained`] (features `store` and `cache`): the named checkpoints,
-//!   `allenai/olmicro/olmicro-275m-base` and `allenai/olmoe/olmoe-1b-7b-0924`
-//!   the defaults, their other branches as revisions, and the factories that
-//!   load one.
+//!   `allenai/olmicro/olmicro-275m-base` and
+//!   `allenai/olmoe/olmoe-1b-7b-0125-instruct` the defaults, their other
+//!   branches as revisions, and the factories that load one.
 //! - [`interop`]: its checkpoints' ecosystem, [`interop::transformers`]: a
 //!   `transformers` Olmicro's `config.json` and state-dict names, its separate
 //!   query, key and value projections and convolutions joined at load.

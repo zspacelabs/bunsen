@@ -150,17 +150,6 @@ impl Family {
             builds: factory.list().into_iter().map(|(_, b)| b).collect(),
         }
     }
-
-    /// This family with `factory`'s builds after its own: a family one kit
-    /// loads through more than one factory (`olmo`'s Olmicro and `OLMoE`).
-    fn and<H: ConstructInit>(
-        mut self,
-        factory: BuildFactory<H>,
-    ) -> Self {
-        self.builds
-            .extend(factory.list().into_iter().map(|(_, b)| b));
-        self
-    }
 }
 
 /// The commands that run builds, and the families each one loads.
@@ -201,14 +190,13 @@ pub fn kinds() -> BunsenResult<Vec<Kind>> {
                 Family::of("gemma", default_gemma_factory()?),
                 Family::of("llama", default_llama_factory()?),
                 Family::of("nanochat", default_nanochat_factory()?),
+                Family::of("olmo", default_olmoe_factory()?),
             ],
         },
         Kind {
             name: "generate",
             title: "Text Continuation",
-            families: vec![
-                Family::of("olmo", default_olmicro_factory()?).and(default_olmoe_factory()?),
-            ],
+            families: vec![Family::of("olmo", default_olmicro_factory()?)],
         },
         Kind {
             name: "decide",

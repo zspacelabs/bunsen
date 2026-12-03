@@ -31,7 +31,9 @@
 //!   `transformers`' own bf16 prefill logits are from its float32 ones;
 //! - `testdata/transformers_slice.json`: the 0924 base's first layers' output;
 //! - `testdata/tokenizer.json`: texts, and the ids each release's tokenizer
-//!   encodes them to.
+//!   encodes them to;
+//! - `testdata/chat.json`: conversations, as each release's chat template
+//!   renders them, and their ids.
 //!
 //! `cargo validate` (`validation/tools/validate`) runs this crate under a
 //! profile (`validation/models.yml`). Every test of a model has the model's
@@ -88,6 +90,10 @@ pub const SLICE_LAYERS: usize = 12;
 /// The rows whose tokenizers `testdata/tokenizer.json` holds: one of each
 /// release, which name ids 0 and 50279 apart.
 pub const TOKENIZER_ROWS: [&str; 2] = ["olmoe-1b-7b-0924", "olmoe-1b-7b-0125"];
+
+/// The rows `testdata/chat.json` holds: one of each chat template, 0924's
+/// (its SFT's too) and 0125's (its DPO's too), Tulu's.
+pub const CHAT_ROWS: [&str; 2] = ["olmoe-1b-7b-0924-instruct", "olmoe-1b-7b-0125-instruct"];
 
 /// The rows checked from their checkpoints' headers alone.
 pub const HEADER_ROWS: [&str; 3] = [
@@ -179,6 +185,42 @@ pub fn transformers_bf16_reference() -> BTreeMap<String, GreedyRecord> {
 /// Reads `testdata/transformers_slice.json`, by row.
 pub fn transformers_slice_reference() -> BTreeMap<String, SliceRecord> {
     read("transformers_slice.json")
+}
+
+/// One conversation, as a chat template renders it.
+#[derive(Debug, Deserialize)]
+pub struct TemplateCase {
+    /// The conversation's name.
+    pub name: String,
+    /// Its messages.
+    pub messages: Vec<MessageRecord>,
+    /// Whether the render ends with the assistant's turn opened.
+    pub add_generation_prompt: bool,
+    /// `transformers`' render.
+    pub text: String,
+    /// The ids the render encodes to, no special tokens added.
+    pub ids: Vec<i64>,
+}
+
+/// One message of a conversation.
+#[derive(Debug, Deserialize)]
+pub struct MessageRecord {
+    /// `system`, `user` or `assistant`.
+    pub role: String,
+    /// Its text.
+    pub content: String,
+}
+
+/// One row of `testdata/chat.json`.
+#[derive(Debug, Deserialize)]
+pub struct ChatRecord {
+    /// Its renders.
+    pub templates: Vec<TemplateCase>,
+}
+
+/// Reads `testdata/chat.json`, by row.
+pub fn chat_reference() -> BTreeMap<String, ChatRecord> {
+    read("chat.json")
 }
 
 /// Reads `testdata/tokenizer.json`: by row, texts and their ids.
@@ -302,6 +344,11 @@ mod tokenizer;
 #[cfg(all(test, feature = "checkpoints"))]
 mod headers;
 
+/// Each release's chat template, as `bunsen_tool::chat` renders it, against
+/// `transformers`'. Fetches the tokenizer files alone.
+#[cfg(all(test, feature = "checkpoints"))]
+mod chat;
+
 /// bunsen's float32 greedy decode of the 0125 base against `transformers`'.
 #[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
 mod greedy;
@@ -358,5 +405,10 @@ mod tests {
             rows
         );
         assert!(tokenizer.values().all(|cases| !cases.is_empty()));
+        let chat = chat_reference();
+        let mut rows = CHAT_ROWS.to_vec();
+        rows.sort_unstable();
+        assert_eq!(chat.keys().map(String::as_str).collect::<Vec<_>>(), rows);
+        assert!(chat.values().all(|c| c.templates.len() == 8));
     }
 }
