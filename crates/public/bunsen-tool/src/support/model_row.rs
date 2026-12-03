@@ -26,13 +26,14 @@ pub fn print_providers(providers: &[Arc<dyn BuildProvider>]) {
 }
 
 /// One row of a checkpoint `list` (`chat`'s, `decide`'s): its id, aliases,
-/// description and origin, and each file's state in `cache` and path in its
-/// repo; under `urls`, its first source too.
+/// description, license and origin, and each file's state in `cache` and
+/// path in its repo; under `urls`, its first source too.
 ///
 /// ```text
 /// catalog:nanochat-students/rl-d20 (default)
 ///   aliases: nanochat-d20-rl
 ///   nanochat-students' d20 after its RL stage (step 650): upstream's 2025 model, 561M, chat
+///   license: MIT
 ///   origin: https://huggingface.co/nanochat-students/rl-d20
 ///   checkpoint: [cached]
 ///     path: model_000650.pt
@@ -65,6 +66,7 @@ pub fn print_model_row(
     if !dtypes.is_empty() {
         println!("  dtype: {}", dtypes.join(", "));
     }
+    println!("  license: {}", row.license.as_deref().unwrap_or("unknown"));
     if let Some(origin) = &row.origin {
         println!("  origin: {origin}");
     }
