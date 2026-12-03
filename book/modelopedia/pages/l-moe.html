@@ -1,0 +1,92 @@
+<div class="prose">
+<p>A mixture of experts replaces a layer's one feed-forward with many, and a router that sends each token to a few of
+them{{cite:shazeer2017}}. The layer's parameters grow with the number of experts. Its cost per token grows only with
+the number chosen. In the algebra it is a third thing the FEED-FORWARD socket can hold, beside the plain and the
+gated MLP, and nothing else on the board changes: the attention, the norms and the residual stream of a
+mixture-of-experts model are those of its dense sibling.</p>
+</div>
+
+<section>
+<h2 id="idea">Many feed-forwards, a few per token</h2>
+<figure class="fig">{{fig:sparse_moe}}
+<figcaption><b>Route, run, sum.</b> The router scores every expert for this token and picks the best few. Only those
+run. Their outputs are added, each weighted by its score.</figcaption></figure>
+<p>The feed-forward is where most of a transformer's parameters are, and it acts on each position alone
+(<a href="c-mlp.html">the feed-forward</a>). That makes it the natural place to trade parameters for compute. A dense
+layer applies all of its weights to every token. A sparse layer holds <span class="math">E</span> feed-forwards and
+applies <span class="math">k</span> of them, a different <span class="math">k</span> for each token:</p>
+<p class="eq">y = Σ<sub>e ∈ top-k(x)</sub> w<sub>e</sub>(x) · FFN<sub>e</sub>(x)</p>
+<p>Every expert in the kits is a <a href="c-mlp.html#glu">SwiGLU</a> with no biases, narrower than the dense layer it
+replaces. bunsen keeps a layer's experts as one packed stack of weights, <code>ExpertStack</code>, and the layer as
+<code>SparseMoe</code>, a kind of feed-forward that a decoder layer takes like any other.</p>
+</section>
+
+<section>
+<h2 id="router">The router</h2>
+<figure class="fig">{{fig:router_weights}}
+<figcaption><b>Choosing and weighting.</b> One linear map gives a score per expert. The top
+<span class="math">k</span> are run, and the same scores weight their outputs.</figcaption></figure>
+<p>The router is a single bias-free linear map from the layer's input to <span class="math">E</span> logits, with a
+softmax over them. The <span class="math">k</span> experts with the largest scores are chosen. Two things then vary
+between families:</p>
+<ul>
+<li><b>Whether the chosen weights are renormalized.</b> Qwen3 and Qwen3.5 divide the chosen scores by their sum, which
+is the softmax of the chosen logits alone, so the weights always total one. OLMoE uses the scores as they are, so
+the weights total whatever share of the softmax the chosen experts hold.</li>
+<li><b>What steers the choice.</b> A router trained without care sends most tokens to a few experts and starves the
+rest. The load is usually balanced with a term in the training loss, as OLMoE's is, and that leaves no trace in the
+architecture.
+ZONOS3 instead carries a learnt per-expert bias that affects which experts are chosen but not how they are
+weighted{{cite:wang2024lossfree}} (<a href="s-routes.html#moe">routes and experts</a>).</li>
+</ul>
+<p>The choice is hard: an expert outside the top <span class="math">k</span> contributes nothing and is not
+evaluated. The router is the only part of the layer that sees every expert, and it is tiny, a
+<span class="math">D × E</span> matrix.</p>
+</section>
+
+<section>
+<h2 id="shared">A shared expert</h2>
+<p>Some of what a feed-forward does is needed by every token. DeepSeekMoE set aside experts that every token uses,
+beside the routed ones, so that the routed experts need not each relearn the common part{{cite:dai2024deepseekmoe}}.
+Qwen3.5's mixtures have one such <b>shared expert</b>: a SwiGLU at the layer's width that runs on every token, its
+output added to the routed sum. It is <b>gated</b>: a bias-free projection of the layer's input to a single number,
+through a sigmoid, scales the shared expert's output token by token.</p>
+<p class="eq">y = Σ<sub>e ∈ top-k</sub> w<sub>e</sub> · FFN<sub>e</sub>(x) + σ(w<sub>s</sub>ᵀx) · FFN<sub>shared</sub>(x)</p>
+<p>Qwen3's and OLMoE's mixtures have no shared expert.</p>
+</section>
+
+<section>
+<h2 id="latent">Experts in a latent</h2>
+<p>The experts need not work at the stream's width. ZONOS3 projects each token down to a quarter of the width, runs
+its experts there, and projects their weighted sum back up, while the router still reads the full width. Experts a
+quarter as wide are a sixteenth the size, which is how a small model affords 64 of them a layer
+(<a href="s-routes.html#moe">the latent mixture of experts</a>). The language families here run their experts at the
+stream's width.</p>
+</section>
+
+<section>
+<h2 id="budget">Total and active parameters</h2>
+<p>A mixture-of-experts model has two sizes, and its name gives both: <code>30B-A3B</code> is 30 billion parameters
+of which a token activates 3 billion. Nearly all of the total is experts, and the active share of those is
+<span class="math">k/E</span>.</p>
+<div class="tbl-wrap"><table>
+<thead><tr><th>model</th><th>layers × width</th><th>experts <span class="math">E</span></th><th>per token <span class="math">k</span></th><th>expert hidden</th><th>weights</th><th>shared expert</th></tr></thead>
+<tbody>
+<tr><th><a href="f-qwen3.html#moe">Qwen3-30B-A3B</a></th><td>48 × 2048</td><td>128</td><td>8</td><td>768</td><td>renormalized</td><td>—</td></tr>
+<tr><th>Qwen3-235B-A22B</th><td>94 × 4096</td><td>128</td><td>8</td><td>1536</td><td>renormalized</td><td>—</td></tr>
+<tr><th>Qwen3-Coder-480B-A35B</th><td>62 × 6144</td><td>160</td><td>8</td><td>2560</td><td>renormalized</td><td>—</td></tr>
+<tr><th><a href="f-qwen35.html#moe">Qwen3.5-35B-A3B</a></th><td>40 × 2048</td><td>256</td><td>8</td><td>512</td><td>renormalized</td><td>gated, 512</td></tr>
+<tr><th>Qwen3.5-122B-A10B</th><td>48 × 3072</td><td>256</td><td>8</td><td>1024</td><td>renormalized</td><td>gated, 1024</td></tr>
+<tr><th>Qwen3.5-397B-A17B</th><td>60 × 4096</td><td>512</td><td>10</td><td>1024</td><td>renormalized</td><td>gated, 1024</td></tr>
+<tr><th><a href="f-olmoe.html">OLMoE-1B-7B</a></th><td>16 × 2048</td><td>64</td><td>8</td><td>1024</td><td>as scored</td><td>—</td></tr>
+<tr><th><a href="f-zonos3.html">ZONOS3-Mini</a></th><td>11 × 1024</td><td>64</td><td>2</td><td>in a 256 latent</td><td>choice bias</td><td>—</td></tr>
+</tbody></table></div>
+<p>Two trends are visible in the rows. At the same active size, Qwen3.5's mixture has twice the experts of Qwen3's,
+each narrower. And every family keeps <span class="math">k</span>
+near 8 while <span class="math">E</span> grows, so the active fraction falls from an eighth in OLMoE to a fiftieth
+in the largest Qwen3.5.</p>
+<div class="callout defer"><span class="t">Used by</span>
+<a href="f-qwen3.html#moe">Qwen3 MoE</a> · <a href="f-qwen35.html#moe">Qwen3.5 MoE</a> ·
+<a href="f-olmoe.html">OLMoE</a> · <a href="f-zonos3.html">ZONOS3</a> (in a latent) · sits in the FEED-FORWARD socket
+of <a href="c-sublayer.html">the residual sublayer</a></div>
+</section>

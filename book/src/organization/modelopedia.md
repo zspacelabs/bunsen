@@ -10,8 +10,8 @@ and the combinators that fill them, each with its theory and diagrams.
 - **II · Vision transformers**: patches, attention, the residual sublayer, windows, cross-covariance attention,
   class attention and pools; ViT, DeiT, CLIP, SigLIP, DINOv2, BEiT, CaiT, XCiT and Swin.
 - **III · Language models**: rotary positions and their scaling, masks and windows, logit control, cross-attention
-  and gated residuals, the gated DeltaNet; Llama, Llama 3.2 Vision, nanochat, Qwen3, Gemma, Qwen3.5, Olmicro,
-  ModernBERT and Laya.
+  and gated residuals, mixtures of experts, the gated DeltaNet; Llama, Llama 3.2 Vision, nanochat, Qwen3, Gemma,
+  Qwen3.5, Olmicro, OLMoE, ModernBERT and Laya.
 - **IV · Speech**: front ends, audio encoders, bridges, transducers and codecs; Whisper, Qwen3-ASR, Voxtral
   Realtime, Parakeet TDT, Qwen3-TTS and ZONOS3.
 

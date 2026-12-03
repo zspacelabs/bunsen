@@ -27,6 +27,13 @@ it in place of Gemma 2's soft-cap{{cite:gemma2025v3}}. nanochat applies it with 
 query and key is a vector of the same length, and the score is a scaled cosine similarity.</p>
 <p>Where the norm sits relative to RoPE matters only when the norm has a gain: a rotation preserves the RMS, but not
 a per-dimension weighting. With a learned gain, the order must match the checkpoint, and it differs between families.</p>
+<p id="projection"><b>Over the whole projection.</b> <a href="f-olmoe.html">OLMoE</a> has a third placement. Its norm is
+applied to the query projection's entire output, all <span class="math">H·d</span> numbers as one vector with one
+gain of that length, before the output is split into heads, and likewise for the keys. The heads are then rotated.
+The difference from a per-head norm is what is held fixed. A per-head norm gives every head a query of the same
+size. A norm over the projection fixes only the total, so the heads share one budget, and one head's query can be
+large where another's is small. bunsen's attention takes the placement as a setting: after the rotation, before it,
+or over the projection.</p>
 </section>
 
 <section>
@@ -60,6 +67,6 @@ when it adopted QK-norm.</p>
 bf16, as <code>transformers</code> does. With bf16's 8 bits of mantissa, a softmax over tens of thousands of keys
 rounds most small weights to zero, and their sum drifts away from one. Logits leave the head in f32 for the same reason.</p>
 <div class="callout defer"><span class="t">Used by</span>
-QK-norm: nanochat, Qwen3, Gemma 3, Qwen3.5, Olmicro, Llama 3.2 Vision's cross-attention (Llama itself has none) · score scale: Gemma 2–3, nanochat 2026 · soft-caps: Gemma 2 (scores,
+QK-norm: nanochat, Qwen3, Gemma 3, Qwen3.5, Olmicro, OLMoE (over the projection), Llama 3.2 Vision's cross-attention (Llama itself has none) · score scale: Gemma 2–3, nanochat 2026 · soft-caps: Gemma 2 (scores,
 logits), nanochat (logits)</div>
 </section>

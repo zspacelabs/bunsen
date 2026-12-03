@@ -49,7 +49,7 @@ define("generic", None, name="the generic language model",
        vres=("value embedding", ["gated into V"]),
        gate=("σ(W_g x) ⊙ y", ["per channel | per head"]),
        m_pre=("RMS | LN", ["pre-norm"]),
-       m_mlp=("MLP | GLU", ["ReLU² · GELU · SiLU"]),
+       m_mlp=("MLP | GLU | sparse MoE", ["ReLU² · GELU · SiLU"]),
        m_post=("RMS | LN", ["the sandwich"]),
        pattern="FFWWWFDDDFWWWWWFDDDF",
        note="each family below fills these sockets; an empty (dashed) socket passes the wire straight through")
@@ -154,6 +154,16 @@ define("qwen3", "llama", name="Qwen3",
        pattern="F" * 28,
        note="also the text model of Qwen3-ASR and the talker stack of Qwen3-TTS")
 
+define("qwen3-moe", "qwen3", name="Qwen3 MoE (30B-A3B)",
+       stack=("Uniform", ["30B-A3B: 48 × 2048", "32 q / 4 kv heads of 128"]),
+       head=("own projection", ["D → V, no bias"]),
+       tied=False,
+       a_mix=("causal attention", ["GQA 8:1 to 16:1", "head 128 ≠ D / H"]),
+       m_mlp=("sparse MoE", ["128 SwiGLU experts, h = 768", "8 per token · renormalized"], "c-moe.html"),
+       pos=("RoPE", ["θ 10⁶ (2507, Coder: 10⁷)", "rotate-half"]),
+       pattern="F" * 48,
+       note="the experts are 29B of the model's 30B parameters; a token runs 1.8B of them")
+
 # ------------------------------------------------------------------ Gemma
 GRMS = ("RMSNorm, 1 + w", ["pre-norm"])
 GPOST = ("RMSNorm, 1 + w", ["the sandwich"])
@@ -210,6 +220,25 @@ define("qwen35-linear", "qwen35", name="Qwen3.5, DeltaNet layer",
        mask=("causal", ["by recurrence"], "c-deltanet.html#state"),
        gate=("gated RMSNorm", ["w · x̂ · SiLU(z)"], "c-deltanet.html#block"),
        note="the feed-forward sublayer is the full layer's: only the token mixer changes kind")
+
+define("qwen35-moe", "qwen35", name="Qwen3.5 MoE (35B-A3B), full-attention layer",
+       stack=("Patterned (hybrid)", ["35B-A3B: 40 × 2048", "3 DeltaNet : 1 full"]),
+       head=("own projection", ["D → V, no bias"]),
+       tied=False,
+       a_mix=("causal attention", ["16 q / 2 kv heads", "head 256"]),
+       m_mlp=("sparse MoE + shared", ["256 experts, h = 512 · 8 per token", "+ a σ-gated shared SwiGLU"], "c-moe.html#shared"),
+       pattern="DDDF" * 10,
+       note="both kinds of layer take the same feed-forward: the DeltaNet layers' is this mixture too")
+
+# ------------------------------------------------------------------ OLMoE
+define("olmoe", "llama", name="OLMoE (1B-7B)",
+       stack=("Uniform", ["16 × 2048", "vocabulary 50 304"]),
+       layers="RMSNorm ε 1e-5 · SiLU · no biases",
+       a_mix=("causal attention", ["MHA: 16 heads of 128", "(H_kv = H)"]),
+       qk=("RMS over the projection", ["all heads as one vector", "then split, then RoPE"], "c-logits.html#projection"),
+       m_mlp=("sparse MoE", ["64 SwiGLU experts, h = 1024", "8 per token · as scored"], "c-moe.html"),
+       pattern="F" * 16,
+       note="6.4B of the 6.9B parameters are experts; a token runs an eighth of them")
 
 # ------------------------------------------------------------------ Olmicro
 ORMS = ("RMSNorm", ["pre-norm"])

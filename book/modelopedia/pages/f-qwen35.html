@@ -2,7 +2,7 @@
 <p>Qwen3.5 is a hybrid. Three layers in four replace attention with a <a href="c-deltanet.html">gated DeltaNet</a>,
 a linear-attention mixer with a fixed-size state, and the fourth is attention with an output gate. The design came
 to Qwen with Qwen3-Next{{cite:qwen2025next}}. Qwen3.5 uses it for its whole dense line, from 0.8B to
-27B{{cite:qwen2026qwen35}}. In the algebra it is a family with two different token mixers in one stack;
+27B{{cite:qwen2026qwen35}}, and for its <a href="#moe">mixture-of-experts models</a>. In the algebra it is a family with two different token mixers in one stack;
 <a href="f-olmicro.html">Olmicro</a> is the other.</p>
 </div>
 
@@ -45,4 +45,25 @@ attention layer cut the KV cache to a quarter, and keep exact retrieval in the a
 <a href="c-rope.html#partial">partial rotary</a> · <a href="c-cache.html#state">two caches</a></div>
 <p>The released checkpoints are multimodal and also carry a multi-token-prediction head. The kit loads the text model
 and drops both. The 0.8B to 4B models tie their head; the 9B and 27B have their own.</p>
+</section>
+
+<section>
+<h2 id="moe">Qwen3.5 MoE</h2>
+<p><b>Design change.</b> The feed-forward of every layer, DeltaNet and attention alike, is a
+<a href="c-moe.html">sparse mixture of experts</a> with a <a href="c-moe.html#shared">gated shared expert</a>. In
+Qwen3.5-35B-A3B that is 256 routed SwiGLU experts 512 wide, 8 per token with renormalized weights, plus one shared
+SwiGLU of the same width that every token runs, scaled by a sigmoid of a projection of the layer's input. The stack
+keeps its three-to-one hybrid pattern, and the head is a projection of its own.</p>
+<p><b>Why.</b> The hybrid stack made the token mixer cheap, and the mixture does the same for the channel mixer, so
+the two economies compose: a token of Qwen3.5-35B-A3B runs about 3 billion of 35 billion parameters and keeps a KV
+cache for a quarter of its layers{{cite:qwen2026qwen35}}. The shared expert gives the routed experts a common base
+to specialize away from{{cite:dai2024deepseekmoe}}. Reading the gate as a way for a token to lean on that base more
+or less is this book's interpretation.</p>
+{{circuit:qwen35-moe|Against the dense Qwen3.5: one socket, the feed-forward, and a head of its own.}}
+<p><b>Shapes.</b> 35B-A3B is 40 layers of width 2048. 122B-A10B is 48 layers of width 3072 with 256 experts 1024
+wide. 397B-A17B is 60 layers of width 4096 with 512 experts 1024 wide, 10 per token. The DeltaNet layer of each is
+the <a href="#linear">dense family's</a> with the same feed-forward swapped in, so it needs no fourth circuit.</p>
+<div class="callout defer"><span class="t">Structure deferred to</span>
+<a href="c-moe.html">mixtures of experts</a> · <a href="c-moe.html#shared">the shared expert</a> ·
+<a href="c-deltanet.html#hybrid">the hybrid stack</a></div>
 </section>

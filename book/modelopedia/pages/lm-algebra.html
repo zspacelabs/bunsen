@@ -67,7 +67,7 @@ its chapter); dashed sockets are empty.</p>
 <tr><th>positions</th><td>RoPE: its base, how much of the head it covers, its scaling; a short conv; or nothing</td><td><a href="c-rope.html">Rotary positions</a></td></tr>
 <tr><th>mask · window</th><td>causal or bidirectional, with or without a sliding window</td><td><a href="c-mask.html">Masks &amp; windows</a></td></tr>
 <tr><th>values · output gate</th><td>a gated value embedding; a sigmoid gate before W<sub>O</sub></td><td><a href="c-stream.html#values">Values</a>, <a href="c-attention.html#gate">Gate</a></td></tr>
-<tr><th>feed-forward</th><td>a plain MLP (ReLU², ReLU) or a gated one (SwiGLU, GeGLU)</td><td><a href="c-mlp.html">Feed-forward</a></td></tr>
+<tr><th>feed-forward</th><td>a plain MLP (ReLU², ReLU), a gated one (SwiGLU, GeGLU), or a sparse mixture of experts</td><td><a href="c-mlp.html">Feed-forward</a>, <a href="c-moe.html">Mixtures of experts</a></td></tr>
 <tr><th>final · head</th><td>a final norm; the head tied to the table or its own, sliced, soft-capped, in f32</td><td><a href="c-embed.html#head">Head</a></td></tr>
 </tbody></table></div>
 </section>
@@ -89,7 +89,8 @@ generation's settings.</p>
 <figcaption><b>Policy → structure → module.</b> A kit's config speaks its paper's vocabulary. It lowers to a stack
 policy, which unrolls to one block config per layer, which builds the generic model.</figcaption></figure>
 <p>Each kit's config (<code>LlamaContractConfig</code>, <code>GemmaContractConfig</code>, <code>Qwen3ContractConfig</code>,
-<code>Qwen3_5ContractConfig</code>, <code>OlmicroContractConfig</code>, <code>NanoChatGptContractConfig</code>,
+<code>Qwen3_5ContractConfig</code>, <code>OlmicroContractConfig</code>, <code>OlmoeContractConfig</code>,
+<code>NanoChatGptContractConfig</code>,
 <code>ModernBertContractConfig</code>) is a <i>policy</i>: the fields its
 upstream config has, with its defaults. Lowering turns it into a stack in one of two shapes:</p>
 <ul>
@@ -114,7 +115,8 @@ forward and calls the stack's with those paths as side inputs.</p>
 <h2 id="laws">Laws of the algebra</h2>
 <ul>
 <li><b>Mixing is factored.</b> Token mixing (across positions) and channel mixing (within a position) alternate, and
-never happen in the same sublayer. A family's novelty is almost always in one of the two.</li>
+never happen in the same sublayer. A family's novelty is almost always in one of the two. A
+<a href="c-moe.html">mixture of experts</a> changes the channel mixer alone.</li>
 <li><b>Positions live in the mixer.</b> No kit here adds a position vector to the stream. Rotary embeddings act
 inside attention's scores; the DeltaNet's conv and recurrence see order directly. The stream itself carries no
 position. Olmicro takes this to its end and has no positional encoding at all.</li>
