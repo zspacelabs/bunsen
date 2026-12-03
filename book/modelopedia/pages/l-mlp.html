@@ -2,7 +2,8 @@
 <p>The feed-forward is the channel mixer: the same small network applied to each position alone. It holds about two
 thirds of a dense model's non-embedding parameters, and is often read as the model's memory: its first layer's rows
 act as keys that match patterns in the stream, and its second layer's columns as the values written back when they
-fire{{cite:geva2021}}. The kits use two shapes, plain and gated, and four activations.</p>
+fire{{cite:geva2021}}. The kits use two shapes, plain and gated, and four activations. A third filling of the same
+socket, many gated MLPs and a router, has a chapter of its own: <a href="c-moe.html">mixtures of experts</a>.</p>
 </div>
 
 <section>
@@ -29,7 +30,8 @@ beats the plain MLP at equal parameters and compute, and named the variants by t
 To keep the parameter count of a <span class="math">4D</span> plain MLP, the hidden width shrinks to
 <span class="math">8D/3</span>.</p>
 <ul>
-<li><b>SwiGLU</b> (φ = SiLU): Qwen3 and Qwen3.5, as in PaLM and Llama.</li>
+<li><b>SwiGLU</b> (φ = SiLU): Llama, Qwen3, Qwen3.5 and Olmicro, as in PaLM; and every expert of a
+<a href="c-moe.html">mixture</a>.</li>
 <li><b>GeGLU</b> (φ = GELU{{cite:hendrycks2016}}): Gemma, with GELU's tanh approximation, and ModernBERT, with exact
 GELU. Gemma uses a far wider hidden layer than the parity rule: <span class="math">8D</span> in Gemma 1. ModernBERT's
 is narrow (<span class="math">1.5D</span> in base), as befits an encoder tuned for inference speed.</li>

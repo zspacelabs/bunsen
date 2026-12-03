@@ -601,6 +601,91 @@ def neg_eigen():
     return svg(W, H, o, "Write strength and negative eigenvalues")
 
 
+# ================================================================== mixtures of experts
+
+def sparse_moe():
+    W, H = 960, 320
+    o = ""
+    o += box(20, 120, 60, 44, "x", "io", "one token, D")
+    o += f'<path d="M80,142 L104,142 M104,60 L104,262" class="line"/>'
+    o += arrow([(104, 60), (126, 60)])
+    o += box(128, 38, 150, 44, "router", "attn", "D → E scores, softmax")
+    o += arrow([(104, 142), (300, 142)])
+    chosen = {1, 4, 6}
+    ex, ew = 304, 50
+    for e in range(9):
+        on = e in chosen
+        o += rect(ex + e * (ew + 6), 112, ew, 60, "b act" if on else "cell", 4)
+        o += text(ex + e * (ew + 6) + ew / 2, 136, "…" if e == 8 else f"E{e}", "xs")
+        if on:
+            o += text(ex + e * (ew + 6) + ew / 2, 152, "SwiGLU", "xs")
+            cx = ex + e * (ew + 6) + ew / 2
+            o += f'<path d="M{cx},60 L{cx},108" class="ar hi" marker-end="url(#ahh)"/>'
+            o += f'<path d="M{cx},172 L{cx},196" class="ar"/>'
+    o += f'<path d="M278,60 L{ex + 6 * (ew + 6) + ew / 2},60" class="ar hi"/>'
+    o += text(480, 46, "top k of E: each token's own experts", "xs")
+    o += f'<path d="M{ex + ew + 6 + ew / 2},196 L{ex + 6 * (ew + 6) + ew / 2},196" class="ar"/>'
+    o += arrow([(ex + 6 * (ew + 6) + ew / 2, 196), (826, 196), (826, 155)])
+    o += text(560, 210, "Σ wₑ · Eₑ(x): the chosen experts' outputs, weighted by the router", "xs")
+    o += add(826, 142)
+    o += arrow([(837, 142), (870, 142)])
+    o += box(872, 120, 70, 44, "y", "io", "D")
+    o += text(560, 226, "the experts it did not choose are never run", "xs")
+    # shared expert
+    o += arrow([(104, 262), (126, 262)])
+    o += box(128, 240, 150, 44, "shared expert", "act", "SwiGLU, every token")
+    o += arrow([(278, 262), (480, 262)])
+    o += mul(492, 262)
+    o += box(330, 284, 130, 28, "σ(w_s · x): one number", "norm", cls_text="xs")
+    o += f'<path d="M460,298 L492,298 L492,273" class="ar" marker-end="url(#ah)"/>'
+    o += f'<path d="M104,262 L104,298 L330,298" class="line"/>'
+    o += arrow([(503, 262), (826, 262), (826, 153)], dash=True)
+    o += text(680, 252, "added to the routed sum (Qwen3.5: gated; Qwen3, OLMoE: none)", "xs")
+    return svg(W, H, o, "A sparse mixture of experts")
+
+
+def router_weights():
+    W, H = 940, 280
+    o = ""
+    import random
+    rnd = random.Random(12)
+    E, k = 32, 4
+    logits = [rnd.gauss(0, 1.3) for _ in range(E)]
+    m = max(logits)
+    p = [math.exp(l - m) for l in logits]
+    s = sum(p)
+    p = [v / s for v in p]
+    top = sorted(range(E), key=lambda i: -p[i])[:k]
+    x0, bw, yb, sc = 40, 15, 200, 420
+
+    def bars(xo, vals, title, sub):
+        t = text(xo + E * bw / 2, 24, title, "ttl")
+        t += f'<path d="M{xo},{yb} L{xo + E * bw},{yb}" class="line"/>'
+        for i, v in enumerate(vals):
+            h = min(150, v * sc)
+            t += rect(xo + i * bw, yb - h, bw - 3, h, "on" if i in top else "off")
+        t += text(xo + E * bw / 2, yb + 18, sub[0], "xs") + text(xo + E * bw / 2, yb + 32, sub[1], "xs")
+        return t
+
+    kept = sum(p[i] for i in top)
+    o += bars(x0, p, "softmax over all E experts", ("every expert gets a score; the k largest are chosen", f"here the chosen {k} hold {kept:.0%} of the mass"))
+    renorm = [p[i] / kept if i in top else 0 for i in range(E)]
+    plain = [p[i] if i in top else 0 for i in range(E)]
+    xr = 560
+    o += text(xr + 170, 24, "the weights the chosen experts get", "ttl")
+    for row, (vals, lab, who) in enumerate([(plain, "as scored: they sum to less than 1", "OLMoE"),
+                                            (renorm, "renormalized: they sum to 1", "Qwen3, Qwen3.5")]):
+        y = 96 + row * 96
+        o += f'<path d="M{xr},{y} L{xr + 120},{y}" class="line"/>'
+        for j, i in enumerate(top):
+            h = min(60, vals[i] * 130)
+            o += rect(xr + 8 + j * 28, y - h, 20, h, "on")
+        o += text(xr + 136, y - 30, lab, "sm", "start") + text(xr + 136, y - 12, who, "xs", "start")
+    o += arrow([(x0 + E * bw + 8, 120), (xr - 10, 120)])
+    o += text(470, 262, "renormalized, the weights are the softmax of the chosen experts' scores alone; as scored, they keep their share of the whole softmax", "sm")
+    return svg(W, H, o, "Routing weights")
+
+
 # ================================================================== masks & windows
 
 def mask_kinds():

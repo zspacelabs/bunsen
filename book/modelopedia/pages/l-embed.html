@@ -58,7 +58,7 @@ state points toward that token's own input vector.</p>
 <p>The kits split by size, for a budget reason. In a small model the table is a large share of the parameters, and
 tying saves it: Gemma (every size), Llama 3.2's 1B and 3B, Qwen3 up to 4B, and Qwen3.5 up to 4B are tied. Larger
 models can afford a head of their own, which frees input and output geometry to differ: Llama 2 and 3 at 7B and up,
-Qwen3-8B, Qwen3.5-9B and -27B, and nanochat, whose training recipe gives the head its own optimizer settings. Size
+Qwen3-8B, Qwen3.5-9B and -27B, every mixture-of-experts model, and nanochat, whose training recipe gives the head its own optimizer settings. Size
 is not the whole story: Olmicro's five small models all have a head of their own, and so does Llama Guard 3 1B. The circuit board marks a tied head with a dashed arc from
 HEAD back to EMBED.</p>
 <div class="callout defer"><span class="t">Used by</span>

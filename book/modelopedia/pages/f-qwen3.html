@@ -1,7 +1,7 @@
 <div class="prose">
 <p>Qwen3 is the plainest modern decoder in the kits: the Llama template, with one socket filled. It is also the
-most reused: it is the text model of Qwen3-ASR and the talker stack of Qwen3-TTS, and the kit covers every dense
-Qwen3 checkpoint up to 8B{{cite:yang2025qwen3}}.</p>
+most reused: it is the text model of Qwen3-ASR and the talker stack of Qwen3-TTS. The kit covers the dense Qwen3
+checkpoints up to 8B and the family's <a href="#moe">mixture-of-experts models</a>{{cite:yang2025qwen3}}.</p>
 </div>
 
 <section>
@@ -23,6 +23,27 @@ one for its chapter); dashed sockets are empty. <b>Δ</b> marks the sockets a va
 <div class="callout defer"><span class="t">Structure deferred to</span>
 <a href="c-logits.html#qknorm">QK-norm</a> · <a href="c-attention.html#headdim">head width</a> ·
 <a href="c-attention.html#gqa">GQA</a> · <a href="c-embed.html#tied">tying</a></div>
+</section>
+
+<section>
+<h2 id="moe">Qwen3 MoE</h2>
+<p><b>Design change.</b> The feed-forward of every layer is a <a href="c-moe.html">sparse mixture of experts</a>:
+128 SwiGLU experts, 8 chosen per token by a softmax router, their weights renormalized to sum to one. There is no
+shared expert. The attention is Qwen3's, grouped more steeply (8:1 at 30B-A3B, 16:1 at 235B-A22B), and the head is a
+projection of its own.</p>
+<p><b>Why.</b> The mixture buys capacity without paying for it at every token. Qwen3-30B-A3B holds 30 billion
+parameters and runs 3 billion of them on any one token, and the family's flagship in the Qwen3 report,
+Qwen3-235B-A22B, is built the same way{{cite:yang2025qwen3}}. Everything outside the feed-forward is
+unchanged, which is the point of the design: one socket carries the whole difference.</p>
+{{circuit:qwen3-moe|Against the dense Qwen3: the feed-forward becomes a mixture of experts; the head is its own; the heads group more steeply.}}
+<p><b>Shapes.</b> 30B-A3B is 48 layers of width 2048 with experts 768 wide. 235B-A22B is 94 layers of width 4096
+with experts 1536 wide. Qwen3-Coder-480B-A35B is 62 layers of width 6144 with 160 experts 2560 wide, and a rotary
+base of 10⁷, as have the 2507 builds of the 30B and Qwen3-Coder-30B-A3B. <code>transformers</code>' config allows a
+stack that mixes sparse and dense layers, and the kit lowers that as a patterned stack of two kinds, but every
+published model is sparse throughout.</p>
+<div class="callout defer"><span class="t">Structure deferred to</span>
+<a href="c-moe.html">mixtures of experts</a> · <a href="c-moe.html#router">the router</a> ·
+<a href="c-moe.html#budget">total and active parameters</a></div>
 </section>
 
 <section>

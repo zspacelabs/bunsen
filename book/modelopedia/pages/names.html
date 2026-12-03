@@ -104,6 +104,8 @@ and only some of those words are architecture. Speech checkpoints follow the sam
 <td>a new design: the only word that reliably changes the circuit</td><td><b>yes</b></td></tr>
 <tr><td>size</td><td><code>270m</code>, <code>1b</code>, <code>0.6B</code>, <code>27B</code>, <code>d20</code></td>
 <td>width, depth, head counts, window; read from the geometry, never from the name</td><td>no (but see below)</td></tr>
+<tr><td>active size</td><td><code>30B-A3B</code>, <code>1B-7B</code></td>
+<td>a <a href="l-moe.html">mixture of experts</a>: total parameters and the parameters one token runs (OLMoE writes the active size first)</td><td><b>yes</b>: the feed-forward</td></tr>
 <tr><td>pretrained</td><td><code>-Base</code>, <code>-pt</code>, no suffix (Gemma 1–2)</td>
 <td>the model after pretraining, before chat tuning</td><td>no</td></tr>
 <tr><td>tuned</td><td><code>-it</code>, <code>-Instruct</code>, nanochat <code>mid</code>, <code>sft</code>, <code>rl</code></td>
@@ -140,6 +142,9 @@ from <code>810m</code> up. The book treats these as parameters of one circuit, a
 <tr><td><code>Qwen3-0.6B-Base</code></td><td>Qwen3, 0.6B, pretrained only</td><td><a href="f-qwen3.html">Qwen3</a>, tied head</td></tr>
 <tr><td><code>Qwen3-4B-Thinking-2507</code></td><td>Qwen3, 4B, a thinking-only July 2025 refresh</td><td>Qwen3, θ 5·10⁶</td></tr>
 <tr><td><code>Qwen3Guard-Gen-8B</code></td><td>Qwen3-8B tuned to rate prompts and replies Safe, Unsafe or Controversial, generatively</td><td>Qwen3, own head</td></tr>
+<tr><td><code>Qwen3-30B-A3B</code></td><td>Qwen3, 30B in all, 3B active per token</td><td><a href="f-qwen3.html#moe">Qwen3 MoE</a>: 128 experts, 8 per token</td></tr>
+<tr><td><code>Qwen3.5-397B-A17B</code></td><td>Qwen3.5, 397B in all, 17B active</td><td><a href="f-qwen35.html#moe">Qwen3.5 MoE</a>: 512 experts, 10 per token, a shared expert</td></tr>
+<tr><td><code>OLMoE-1B-7B-0125-Instruct</code></td><td>OLMoE, 1B active of 7B, the January 2025 release, instruction-tuned</td><td><a href="f-olmoe.html">OLMoE</a>: 64 experts, 8 per token</td></tr>
 <tr><td><code>Qwen3.5-9B-Base</code></td><td>Qwen3.5, 9B, pretrained; the text model of a multimodal checkpoint</td><td><a href="f-qwen35.html">Qwen3.5</a>, own head</td></tr>
 <tr><td><code>nanochat-students/rl-d20</code></td><td>a community run of nanochat's 2025 model at depth 20, after its RL stage</td><td><a href="f-nanochat.html">nanochat (2025)</a>, 20 × 1280</td></tr>
 <tr><td><code>nanochat-d18-2026</code></td><td>nanochat's 2026 model at depth 18</td><td><a href="f-nanochat.html#v2026">nanochat (2026)</a>, 18 × 1152</td></tr>
