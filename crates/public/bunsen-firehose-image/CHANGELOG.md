@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.47.0](https://github.com/zspacelabs/bunsen/compare/bunsen-firehose-image-v0.46.0...bunsen-firehose-image-v0.47.0) - 2026-12-03
+
+### Other
+
+- release v0.47.0 ([#1163](https://github.com/zspacelabs/bunsen/pull/1163))
+
 ## [0.46.0](https://github.com/zspacelabs/bunsen/compare/bunsen-firehose-image-v0.45.0...bunsen-firehose-image-v0.46.0) - 2026-11-29
 
 ### Added
