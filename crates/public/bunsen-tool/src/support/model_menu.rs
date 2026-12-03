@@ -41,6 +41,7 @@ use crate::support::{
     DeviceSizeTags,
     ModelFit,
     builtin_catalog,
+    choose_fitting,
     log_choice,
 };
 
@@ -173,8 +174,9 @@ impl ModelMenu {
     /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for stages with a
     /// ref, [`LIST_MODELS`] among the names, a revision beside other names,
     /// or one the chosen build has not; as
-    /// [`SelectionContext::choose`], whose errors name the stages that left
-    /// nothing; as [`builtin_catalog`].
+    /// [`choose_fitting`], whose errors name the stages that left nothing
+    /// (and the device's fit, where it removed builds); as
+    /// [`builtin_catalog`].
     pub fn choose(
         &self,
         names: &[String],
@@ -220,10 +222,14 @@ impl ModelMenu {
             stages: flags.stages.clone(),
             ..SelectRequest::default()
         };
-        let (chosen, run) = self
-            .context
-            .choose(&env, Some(&universe), flags.prefix(), &request)
-            .map_err(|e| BunsenError::policy(e.problem_message()))?;
+        let (chosen, run) = choose_fitting(
+            &self.context,
+            &env,
+            &universe,
+            flags.prefix(),
+            &request,
+            self.fit.as_ref(),
+        )?;
         let name = chosen.build.name.clone();
         log_choice(&name.to_string(), &run);
         let build = self.builds.iter().find(|b| b.name == name);

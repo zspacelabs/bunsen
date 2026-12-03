@@ -1,17 +1,30 @@
 //! What a model a command chooses must fit: its device's memory.
 
-use std::collections::BTreeMap;
+use std::{
+    collections::BTreeMap,
+    rc::Rc,
+};
 
 use bunsen::{
     burner::device::device_memory_bytes,
     data::{
         catalog::{
+            CatalogErrorExt,
+            CatalogName,
             ResolvedBuild,
             select::{
+                choose::{
+                    OriginStage,
+                    SelectRequest,
+                    SelectionContext,
+                },
                 query::LabeledStage,
                 state::{
                     DeriveTags,
                     DerivedKey,
+                    SelectBuild,
+                    SelectEnv,
+                    SelectRun,
                 },
             },
         },
@@ -191,6 +204,48 @@ impl ModelFitArgs {
             ModelFit::open(&self.device, self.precision.load_policy())
         }
     }
+}
+
+/// The one build `request` (with `prefix` first) chooses among `universe`,
+/// as [`SelectionContext::choose`] does; when none is left and `fit`'s
+/// [`FITS`] stage removed some, the error says so: the budget, and
+/// `--ignore-fit`.
+///
+/// # Errors
+/// [`Policy`](bunsen::errors::BunsenErrorKind::Policy): the context's
+/// errors ([`SelectionContext::compose`],
+/// [`SelectionContext::run_composed`]), and an empty choice
+/// ([`SelectRun::empty_error`]), as above.
+pub fn choose_fitting(
+    context: &SelectionContext,
+    env: &SelectEnv<'_>,
+    universe: &[CatalogName],
+    prefix: Option<OriginStage>,
+    request: &SelectRequest,
+    fit: Option<&ModelFit>,
+) -> BunsenResult<(Rc<SelectBuild>, SelectRun)> {
+    let policy = |e: BunsenError| BunsenError::policy(e.problem_message());
+    let composed = context
+        .compose(env, prefix, request, true)
+        .map_err(policy)?;
+    let run = context
+        .run_composed(env, Some(universe), &composed)
+        .map_err(policy)?;
+    let Some(first) = run.table.rows.first() else {
+        let mut message = run.empty_error().problem_message();
+        if let Some(fit) = fit
+            && run.dropped_by(FITS) > 0
+        {
+            message.push_str(&format!(
+                "; `{FITS}` keeps the builds within {:.1} GB, three quarters of this device's \
+                 memory; --ignore-fit chooses past it",
+                fit.budget_gigabytes()
+            ));
+        }
+        return Err(BunsenError::policy(message));
+    };
+    let chosen = env.build(&first.entry.path).map_err(policy)?;
+    Ok((chosen, run))
 }
 
 /// The derive step that writes each build's [`DEVICE_GIGABYTES`].

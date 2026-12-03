@@ -205,6 +205,35 @@ mod tests {
         );
     }
 
+    /// On a device too small for every build, the choice's error names the
+    /// `fits` stage, the budget, and `--ignore-fit`.
+    #[test]
+    fn test_nothing_fits_says_so() {
+        let tiny = ModelFit {
+            device_bytes: 100_000_000,
+            widens_half: true,
+        };
+        let flags = Flags::try_parse_from(["flags"])
+            .unwrap()
+            .choose
+            .flags(&[])
+            .unwrap();
+        let error = chat_menu(None)
+            .unwrap()
+            .with_fit(Some(tiny))
+            .choose(&[], &flags)
+            .unwrap_err()
+            .to_string();
+        for part in [
+            "no build is left",
+            "as `fits`",
+            "within 0.0 GB",
+            "--ignore-fit",
+        ] {
+            assert!(error.contains(part), "{part}: {error}");
+        }
+    }
+
     fn choose(
         family: Option<ChatModelFamily>,
         argv: &[&str],
