@@ -21,8 +21,8 @@ use bunsen::{
             gemma::pretrained::default_gemma_factory,
             llama::pretrained::default_llama_factory,
             olmo::pretrained::{
-                DEFAULT_OLMO_MODEL,
-                default_olmo_factory,
+                DEFAULT_OLMICRO_MODEL,
+                default_olmicro_factory,
             },
             qwen3::pretrained::default_qwen3_factory,
             qwen3_5::pretrained::default_qwen3_5_factory,
@@ -106,7 +106,7 @@ impl GenerateFamily {
                 .collect()
         }
         match self {
-            GenerateFamily::Olmo => rows_of(&default_olmo_factory()?),
+            GenerateFamily::Olmo => rows_of(&default_olmicro_factory()?),
             GenerateFamily::Llama => rows_of(&default_llama_factory()?),
             GenerateFamily::Qwen3 => rows_of(&default_qwen3_factory()?),
             GenerateFamily::Qwen3_5 => rows_of(&default_qwen3_5_factory()?),
@@ -122,7 +122,7 @@ impl GenerateFamily {
     pub fn of(name: &str) -> BunsenResult<Option<GenerateFamily>> {
         for family in Self::ALL {
             let found = match family {
-                GenerateFamily::Olmo => default_olmo_factory()?.lookup(name).is_ok(),
+                GenerateFamily::Olmo => default_olmicro_factory()?.lookup(name).is_ok(),
                 GenerateFamily::Llama => default_llama_factory()?.lookup(name).is_ok(),
                 GenerateFamily::Qwen3 => default_qwen3_factory()?.lookup(name).is_ok(),
                 GenerateFamily::Qwen3_5 => default_qwen3_5_factory()?.lookup(name).is_ok(),
@@ -148,7 +148,7 @@ impl GenerateFamily {
         policy: LoadPolicy,
     ) -> BunsenResult<(Arc<LmConstruct<LmDecoderModel>>, BuildSummary)> {
         let loaded = match self {
-            GenerateFamily::Olmo => default_olmo_factory()?.load(name, cache, device, policy)?,
+            GenerateFamily::Olmo => default_olmicro_factory()?.load(name, cache, device, policy)?,
             GenerateFamily::Llama => default_llama_factory()?.load(name, cache, device, policy)?,
             GenerateFamily::Qwen3 => default_qwen3_factory()?.load(name, cache, device, policy)?,
             GenerateFamily::Qwen3_5 => {
@@ -173,7 +173,7 @@ pub fn generate_menu() -> BunsenResult<ModelMenu> {
     Ok(ModelMenu::new(
         "generate",
         GENERATE_DEFAULTS,
-        DEFAULT_OLMO_MODEL,
+        DEFAULT_OLMICRO_MODEL,
         builds,
     ))
 }
@@ -215,7 +215,7 @@ mod tests {
     #[test]
     fn test_the_menu_and_the_families() {
         let menu = generate_menu().unwrap();
-        assert_eq!(menu.default, DEFAULT_OLMO_MODEL);
+        assert_eq!(menu.default, DEFAULT_OLMICRO_MODEL);
         for family in GenerateFamily::ALL {
             let rows = family.rows().unwrap();
             assert!(!rows.is_empty(), "{}", family.name());
@@ -250,7 +250,7 @@ mod tests {
             choose(&["olmicro-275m-base@stage1-step0161186"]).unwrap(),
             "allenai/olmicro/olmicro-275m-base@stage1-step0161186"
         );
-        assert_eq!(choose(&[]).unwrap(), DEFAULT_OLMO_MODEL);
+        assert_eq!(choose(&[]).unwrap(), DEFAULT_OLMICRO_MODEL);
         let err = choose(&["olmicro-275m-base@no-such-step"]).unwrap_err();
         assert!(
             err.to_string().contains("no revision `no-such-step`"),

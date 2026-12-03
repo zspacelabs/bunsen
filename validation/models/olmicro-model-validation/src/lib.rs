@@ -191,7 +191,7 @@ pub fn load_construct_with(
     device: &Device,
     policy: LoadPolicy,
 ) -> std::sync::Arc<OlmoConstruct> {
-    bunsen::kits::language::generation::olmo::pretrained::default_olmo_factory()
+    bunsen::kits::language::generation::olmo::pretrained::default_olmicro_factory()
         .expect("the olmo factory")
         .load_construct(name, &weights_cache(), device, policy)
         .unwrap_or_else(|e| panic!("load {name}: {e}"))

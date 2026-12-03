@@ -22,7 +22,7 @@ use crate::{
     errors::BunsenResult,
     kits::{
         language::generation::olmo::{
-            OlmoContractConfig,
+            OlmicroContractConfig,
             interop::transformers::{
                 check_olmicro_tensors,
                 load_olmicro,
@@ -41,35 +41,35 @@ use crate::{
     },
 };
 
-/// How an `OLMo` pretrained is built: its safetensors checkpoint (one file or
+/// How an Olmicro pretrained is built: its safetensors checkpoint (one file or
 /// shards) read into the geometry its `config.json` gives
 /// ([`olmicro_config`]), or else the prefab its row names, in the dtype the
 /// load policy resolves; bundled with the positions the `config.json` says
 /// it was trained on, and every file of the checkpoint by its key.
 ///
-/// The `OLMo` kit's construct config: its
+/// The `OLMo` kit's Olmicro construct config: its
 /// [`ConstructInit`](crate::data::builds::ConstructInit) hook, by
 /// [`TransformersLmKit`].
-/// [`default_olmo_factory`](super::default_olmo_factory) attaches it; a
+/// [`default_olmicro_factory`](super::default_olmicro_factory) attaches it; a
 /// caller never builds one.
 #[derive(Clone, Debug, Default)]
-pub struct OlmoConstructConfig;
+pub struct OlmicroConstructConfig;
 
-impl TransformersLmKit for OlmoConstructConfig {
-    type Config = OlmoContractConfig;
+impl TransformersLmKit for OlmicroConstructConfig {
+    type Config = OlmicroContractConfig;
     type Model = LmDecoderModel;
 
     const CHECKPOINT: &'static str = CHECKPOINT;
     const KIT: &'static str = OLMO_KIT;
     const NAME: &'static str = "Olmicro";
 
-    fn config(c: &TransformersConfigJson) -> BunsenResult<OlmoContractConfig> {
+    fn config(c: &TransformersConfigJson) -> BunsenResult<OlmicroContractConfig> {
         olmicro_config(c)
     }
 
     fn load(
         loaded: &LoadedResourceSet,
-        config: &OlmoContractConfig,
+        config: &OlmicroContractConfig,
         device: &Device,
         policy: LoadPolicy,
     ) -> BunsenResult<LmDecoderModel> {
@@ -82,7 +82,7 @@ impl TransformersLmKit for OlmoConstructConfig {
     /// argmax), as `transformers` derives the generation config of a repo
     /// that has none from the model's; probed into the base.
     fn check_tensors(
-        _config: &OlmoContractConfig,
+        _config: &OlmicroContractConfig,
         model: &LmDecoderModel,
         tensors: Vec<PackTensor>,
     ) -> BunsenResult<NamedTensorsApplied> {
@@ -104,7 +104,7 @@ mod tests {
     use crate::{
         data::builds::ConstructInit,
         kits::{
-            language::generation::olmo::pretrained::default_olmo_factory,
+            language::generation::olmo::pretrained::default_olmicro_factory,
             support::construct::LmPolicy,
         },
     };
@@ -117,7 +117,7 @@ mod tests {
             "allenai/olmicro/olmicro-275m-base",
             "allenai/olmicro/olmicro-2.7b-base",
         ] {
-            OlmoConstructConfig::for_resource_set(&catalog.build(row).unwrap().resource_set())
+            OlmicroConstructConfig::for_resource_set(&catalog.build(row).unwrap().resource_set())
                 .unwrap();
         }
     }
@@ -127,7 +127,7 @@ mod tests {
     /// row has its presets.
     #[test]
     fn test_the_generation_presets() {
-        let factory = default_olmo_factory().unwrap();
+        let factory = default_olmicro_factory().unwrap();
         for row in [
             "olmicro-275m-base",
             "olmicro-810m-base",

@@ -1,7 +1,7 @@
 //! # `OLMo` pretrained providers and factory
 use alloc::sync::Arc;
 
-use super::OlmoConstructConfig;
+use super::OlmicroConstructConfig;
 use crate::{
     data::builds::{
         BuildFactory,
@@ -27,37 +27,37 @@ pub use crate::data::builds::TOKENIZER_JSON;
 /// [`kit_catalog_contracts`](crate::kits::support::pretrained::catalog_contracts::kit_catalog_contracts).
 pub const OLMO_CONTRACT: &str = include_str!("contract.yml");
 
-/// The contract the kit's loader implements, by its name in the built-in
-/// catalog's `$contracts`: the kit's `catalog:` rows are its builds.
-pub const OLMO_CATALOG_CONTRACT: &str = "olmicro-lm";
+/// The contract the kit's Olmicro loader implements, by its name in the
+/// built-in catalog's `$contracts`: its `catalog:` rows are its builds.
+pub const OLMICRO_CATALOG_CONTRACT: &str = "olmicro-lm";
 
-/// The name [`default_olmo_factory`] loads when a caller names none.
-pub const DEFAULT_OLMO_MODEL: &str = "allenai/olmicro/olmicro-275m-base";
+/// The Olmicro name [`default_olmicro_factory`] loads when a caller names none.
+pub const DEFAULT_OLMICRO_MODEL: &str = "allenai/olmicro/olmicro-275m-base";
 
-/// The `OLMo` kit's compiled-in providers, in search order: the catalog
+/// The `OLMo` kit's compiled-in Olmicro providers, in search order: the catalog
 /// provider, then `hf:org/repo`, a Hugging Face repo in a `transformers`
 /// Olmicro's layout (its safetensors checkpoint, one file or shards, and its
 /// `config.json`), with its
 /// [`TOKENIZER`](crate::kits::support::construct::TOKENIZER) and
 /// [`TOKENIZER_CONFIG`](crate::kits::support::construct::TOKENIZER_CONFIG)
 /// files when it has them.
-pub fn default_olmo_providers() -> Vec<Arc<dyn BuildProvider>> {
+pub fn default_olmicro_providers() -> Vec<Arc<dyn BuildProvider>> {
     vec![
         Arc::new(crate::data::catalog::BuiltinCatalog::expect_provider(
-            OLMO_CATALOG_CONTRACT,
+            OLMICRO_CATALOG_CONTRACT,
         )),
         Arc::new(crate::kits::support::pretrained::transformers_lm_hf_provider(false)),
     ]
 }
 
-/// The `OLMo` kit's factory over [`default_olmo_providers`], building through
-/// [`OlmoConstructConfig`].
+/// The `OLMo` kit's Olmicro factory over [`default_olmicro_providers`],
+/// building through [`OlmicroConstructConfig`].
 ///
 /// # Errors
 /// As [`BuildFactory::with_providers`], if two of the defaults share a
 /// name, which the tests pin they do not.
-pub fn default_olmo_factory() -> BunsenResult<BuildFactory<OlmoConstructConfig>> {
-    BuildFactory::new().with_providers(default_olmo_providers())
+pub fn default_olmicro_factory() -> BunsenResult<BuildFactory<OlmicroConstructConfig>> {
+    BuildFactory::new().with_providers(default_olmicro_providers())
 }
 
 #[cfg(test)]
@@ -78,7 +78,7 @@ mod tests {
     /// training checkpoints as revisions.
     #[test]
     fn test_rows_are_pinned() {
-        let factory = default_olmo_factory().unwrap();
+        let factory = default_olmicro_factory().unwrap();
         crate::kits::support::pretrained::testing::assert_catalog_then_hf(&factory);
         // The builds of the built-in catalog's `olmo.yml` (from
         // `validation/catalog_builder/probe_contracts/olmo.yml`).
@@ -102,7 +102,7 @@ mod tests {
             Some("/allenai/olmicro-"),
         );
         assert_eq!(
-            factory.lookup(DEFAULT_OLMO_MODEL).unwrap().1.name,
+            factory.lookup(DEFAULT_OLMICRO_MODEL).unwrap().1.name,
             "allenai/olmicro/olmicro-275m-base"
         );
     }

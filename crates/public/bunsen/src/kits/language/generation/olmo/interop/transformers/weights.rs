@@ -55,7 +55,7 @@ pub fn check_olmicro_tensors(
 #[cfg(feature = "cache")]
 pub fn load_olmicro(
     loaded: &crate::data::resources::LoadedResourceSet,
-    config: &crate::kits::language::generation::olmo::OlmoContractConfig,
+    config: &crate::kits::language::generation::olmo::OlmicroContractConfig,
     device: &burn::tensor::Device,
     policy: crate::data::formats::LoadPolicy,
 ) -> BunsenResult<LmDecoderModel> {

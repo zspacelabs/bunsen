@@ -65,7 +65,7 @@ use bunsen::{
             gemma::pretrained::default_gemma_factory,
             llama::pretrained::default_llama_factory,
             nanochat::pretrained::default_nanochat_factory,
-            olmo::pretrained::default_olmo_factory,
+            olmo::pretrained::default_olmicro_factory,
             qwen3::pretrained::default_qwen3_factory,
             qwen3_5::pretrained::default_qwen3_5_factory,
         },
@@ -192,7 +192,7 @@ pub fn kinds() -> BunsenResult<Vec<Kind>> {
         Kind {
             name: "generate",
             title: "Text Continuation",
-            families: vec![Family::of("olmo", default_olmo_factory()?)],
+            families: vec![Family::of("olmo", default_olmicro_factory()?)],
         },
         Kind {
             name: "decide",

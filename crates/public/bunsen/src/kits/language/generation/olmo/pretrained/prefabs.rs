@@ -4,12 +4,12 @@ use crate::{
         PrefabTable,
         Prefabs,
     },
-    kits::language::generation::olmo::OlmoContractConfig,
+    kits::language::generation::olmo::OlmicroContractConfig,
 };
 
-/// The prefab geometries, by name: each an [`OlmoContractConfig`] of one
+/// The prefab geometries, by name: each an [`OlmicroContractConfig`] of one
 /// checkpoint.
-impl OlmoContractConfig {
+impl OlmicroContractConfig {
     /// A published Olmicro: 100352 tokens (the Olmo 3 tokenizer's 100278,
     /// padded), heads of width 128, the linear layers' heads the attention's
     /// query heads (key width 128, value width 256), the embedding scaled by
@@ -70,14 +70,14 @@ impl OlmoContractConfig {
     }
 }
 
-/// The `OLMo` prefabs: the geometries bunsen's rows instantiate, by name,
+/// The Olmicro prefabs: the geometries bunsen's rows instantiate, by name,
 /// without weights.
 ///
 /// A pretrained row names its prefab, so a name means a shape before any
 /// bytes are fetched; a row's training checkpoints (its revisions) have its
 /// geometry. The `config.json`s are not committed: the validation crate
 /// checks each prefab against its rows' files.
-impl Prefabs for OlmoContractConfig {
+impl Prefabs for OlmicroContractConfig {
     const PREFABS: PrefabTable<Self> = &[
         ("olmicro-275m", Self::olmicro_275m),
         ("olmicro-450m", Self::olmicro_450m),
@@ -94,35 +94,35 @@ mod tests {
     use crate::{
         blocks::transformers::models::language_decoder::LmDecoderMeta,
         errors::testing::ErrorMatcher,
-        kits::language::generation::olmo::OlmoLayerKind,
+        kits::language::generation::olmo::OlmicroLayerKind,
     };
 
     /// Every prefab is a hybrid of every fifth layer full, its embedding
     /// scaled by √d; the 810M and up group their attention's heads.
     #[test]
     fn test_prefabs() {
-        for (name, prefab) in OlmoContractConfig::PREFABS {
+        for (name, prefab) in OlmicroContractConfig::PREFABS {
             let config = prefab();
             config.try_stack().unwrap();
-            assert_eq!(config.kinds()[4], OlmoLayerKind::Full, "{name}");
-            assert_eq!(config.kinds()[3], OlmoLayerKind::Linear, "{name}");
+            assert_eq!(config.kinds()[4], OlmicroLayerKind::Full, "{name}");
+            assert_eq!(config.kinds()[3], OlmicroLayerKind::Linear, "{name}");
             assert_eq!(
                 config.applied_embed_scale(),
                 (config.d_model as f64).sqrt(),
                 "{name}"
             );
         }
-        let small = OlmoContractConfig::expect_prefab("olmicro-275m");
+        let small = OlmicroContractConfig::expect_prefab("olmicro-275m");
         assert_eq!(
             (small.d_model(), small.n_layers(), small.n_kv_heads()),
             (640, 10, 8)
         );
-        let large = OlmoContractConfig::expect_prefab("olmicro-2.7b");
+        let large = OlmicroContractConfig::expect_prefab("olmicro-2.7b");
         assert_eq!(
             (large.d_model(), large.n_layers(), large.n_kv_heads()),
             (1536, 30, 8)
         );
         assert_eq!(large.d_ff, 12288);
-        ErrorMatcher::lookup().assert_err(&OlmoContractConfig::try_prefab("olmicro-7b"));
+        ErrorMatcher::lookup().assert_err(&OlmicroContractConfig::try_prefab("olmicro-7b"));
     }
 }

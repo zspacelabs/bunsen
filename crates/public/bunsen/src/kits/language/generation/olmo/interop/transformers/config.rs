@@ -9,8 +9,8 @@ use crate::{
     },
     kits::{
         language::generation::olmo::{
-            OlmoContractConfig,
-            OlmoLayerKind,
+            OlmicroContractConfig,
+            OlmicroLayerKind,
         },
         support::transformers::interop::{
             TransformersConfigJson,
@@ -20,13 +20,13 @@ use crate::{
     },
 };
 
-/// The [`OlmoContractConfig`] of a `transformers` Olmicro `config.json`
+/// The [`OlmicroContractConfig`] of a `transformers` Olmicro `config.json`
 /// (`model_type` `olmicro`, `OlmicroForCausalLM`; the remote code the
 /// checkpoints carry), with `OlmicroConfig`'s defaults for what it leaves
 /// out: the linear key and value heads the attention's query heads, the
 /// linear key head width the attention's, the value head width twice the
 /// key's, the embedding's scale `√hidden_size`, and the layer kinds
-/// [`OlmoContractConfig::default_layer_kinds`].
+/// [`OlmicroContractConfig::default_layer_kinds`].
 ///
 /// The β scale is 2 with `linear_allow_neg_eigval` (its default), else 1.
 ///
@@ -41,7 +41,7 @@ use crate::{
 /// naming the field, when the file lacks one or does not parse;
 /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
 /// field and its value, for a model bunsen's Olmicro is not.
-pub fn olmicro_config(c: &TransformersConfigJson) -> BunsenResult<OlmoContractConfig> {
+pub fn olmicro_config(c: &TransformersConfigJson) -> BunsenResult<OlmicroContractConfig> {
     c.expect_str("model_type", "olmicro")?;
     if let Some(architectures) = c.strs_opt("architectures")? {
         c.expect_eq(
@@ -87,7 +87,7 @@ pub fn olmicro_config(c: &TransformersConfigJson) -> BunsenResult<OlmoContractCo
         linear_value_heads % linear_key_heads.max(1),
         0,
     )?;
-    let config = OlmoContractConfig::new(
+    let config = OlmicroContractConfig::new(
         c.usize("vocab_size")?,
         d_model,
         n_layers,
@@ -116,15 +116,15 @@ pub fn olmicro_config(c: &TransformersConfigJson) -> BunsenResult<OlmoContractCo
             types
                 .iter()
                 .map(|kind| match kind.as_str() {
-                    "linear_attention" => Ok(OlmoLayerKind::Linear),
-                    "full_attention" => Ok(OlmoLayerKind::Full),
+                    "linear_attention" => Ok(OlmicroLayerKind::Linear),
+                    "full_attention" => Ok(OlmicroLayerKind::Full),
                     other => Err(BunsenError::unsupported(format!(
                         "config.json: a layer type of {other:?}"
                     ))),
                 })
                 .collect::<BunsenResult<_>>()?
         }
-        None => OlmoContractConfig::default_layer_kinds(n_layers),
+        None => OlmicroContractConfig::default_layer_kinds(n_layers),
     };
     Ok(config.with_layer_kinds(kinds))
 }
@@ -133,7 +133,7 @@ pub fn olmicro_config(c: &TransformersConfigJson) -> BunsenResult<OlmoContractCo
 ///
 /// # Errors
 /// As [`config_from_str`] and [`olmicro_config`].
-pub fn olmicro_config_from_str(json: &str) -> BunsenResult<OlmoContractConfig> {
+pub fn olmicro_config_from_str(json: &str) -> BunsenResult<OlmicroContractConfig> {
     config_from_str(json, olmicro_config)
 }
 
@@ -142,6 +142,6 @@ pub fn olmicro_config_from_str(json: &str) -> BunsenResult<OlmoContractConfig> {
 ///
 /// # Errors
 /// As [`config_from_path`] and [`olmicro_config`].
-pub fn olmicro_config_from_path(path: &Path) -> BunsenResult<OlmoContractConfig> {
+pub fn olmicro_config_from_path(path: &Path) -> BunsenResult<OlmicroContractConfig> {
     config_from_path(path, olmicro_config)
 }
