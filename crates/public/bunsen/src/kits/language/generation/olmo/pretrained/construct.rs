@@ -208,6 +208,37 @@ mod tests {
             assert!(generation.chat_template.is_none(), "{row}");
         }
     }
+
+    /// Every `OLMoE` row stops at its `generation_config.json`'s
+    /// `eos_token_id` (50279, whichever token the release names it), and
+    /// decodes greedily; the chat rows carry their `tokenizer_config.json`'s
+    /// chat template, the base rows none; a revision of a row, its shards
+    /// unpinned until it is resolved, has its row's presets.
+    #[test]
+    fn test_the_olmoe_generation_presets() {
+        use crate::kits::language::generation::olmo::pretrained::default_olmoe_factory;
+
+        let factory = default_olmoe_factory().unwrap();
+        for (row, chat) in [
+            ("olmoe-1b-7b-0924", false),
+            ("olmoe-1b-7b-0924-sft", true),
+            ("olmoe-1b-7b-0924-instruct", true),
+            ("olmoe-1b-7b-0125", false),
+            ("olmoe-1b-7b-0125-dpo", true),
+            ("olmoe-1b-7b-0125-instruct", true),
+            ("olmoe-1b-7b-0924@step10000-tokens41B", false),
+            ("olmoe-1b-7b-0125-instruct@step_40", true),
+        ] {
+            let generation = factory
+                .resolve_presets(row, &LmPolicy::default())
+                .unwrap_or_else(|e| panic!("{row}: {e}"))
+                .config
+                .generation;
+            assert_eq!(generation.stop_ids, [50_279], "{row}");
+            assert!(generation.sampling.is_none(), "{row}");
+            assert_eq!(generation.chat_template.is_some(), chat, "{row}");
+        }
+    }
 }
 
 pub use crate::kits::support::construct::{

@@ -5,6 +5,7 @@ use crate::{
     kits::language::generation::olmo::{
         OlmicroContractConfig,
         OlmicroLayerKind,
+        OlmoeContractConfig,
     },
 };
 
@@ -114,6 +115,11 @@ fn test_olmoe_config() {
     assert!(!moe.norm_top_k);
     assert_eq!((c.rms_eps, c.rope_theta), (1e-5, 10_000.0));
     assert!(!c.tied_head);
+    assert_eq!(
+        format!("{c:?}"),
+        format!("{:?}", OlmoeContractConfig::olmoe_1b_7b()),
+        "the 0924 is the prefab"
+    );
 }
 
 /// `OlmoeConfig`'s defaults for what a config leaves out, and the newer

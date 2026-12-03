@@ -23,6 +23,7 @@ use bunsen::{
             olmo::pretrained::{
                 DEFAULT_OLMICRO_MODEL,
                 default_olmicro_factory,
+                default_olmoe_factory,
             },
             qwen3::pretrained::default_qwen3_factory,
             qwen3_5::pretrained::default_qwen3_5_factory,
@@ -54,7 +55,8 @@ pub const GENERATE_DEFAULTS: &str = "[]";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GenerateFamily {
     /// Ai2's `OLMo` family: the Olmicro base models and their training
-    /// checkpoints.
+    /// checkpoints, and the `OLMoE` mixtures of experts, through the kit's
+    /// two factories (Olmicro's first, which takes `hf:org/repo`).
     Olmo,
 
     /// Meta's Llama.
@@ -106,7 +108,11 @@ impl GenerateFamily {
                 .collect()
         }
         match self {
-            GenerateFamily::Olmo => rows_of(&default_olmicro_factory()?),
+            GenerateFamily::Olmo => {
+                let mut rows = rows_of(&default_olmicro_factory()?)?;
+                rows.extend(rows_of(&default_olmoe_factory()?)?);
+                Ok(rows)
+            }
             GenerateFamily::Llama => rows_of(&default_llama_factory()?),
             GenerateFamily::Qwen3 => rows_of(&default_qwen3_factory()?),
             GenerateFamily::Qwen3_5 => rows_of(&default_qwen3_5_factory()?),
@@ -122,7 +128,10 @@ impl GenerateFamily {
     pub fn of(name: &str) -> BunsenResult<Option<GenerateFamily>> {
         for family in Self::ALL {
             let found = match family {
-                GenerateFamily::Olmo => default_olmicro_factory()?.lookup(name).is_ok(),
+                GenerateFamily::Olmo => {
+                    default_olmicro_factory()?.lookup(name).is_ok()
+                        || default_olmoe_factory()?.lookup(name).is_ok()
+                }
                 GenerateFamily::Llama => default_llama_factory()?.lookup(name).is_ok(),
                 GenerateFamily::Qwen3 => default_qwen3_factory()?.lookup(name).is_ok(),
                 GenerateFamily::Qwen3_5 => default_qwen3_5_factory()?.lookup(name).is_ok(),
@@ -148,7 +157,14 @@ impl GenerateFamily {
         policy: LoadPolicy,
     ) -> BunsenResult<(Arc<LmConstruct<LmDecoderModel>>, BuildSummary)> {
         let loaded = match self {
-            GenerateFamily::Olmo => default_olmicro_factory()?.load(name, cache, device, policy)?,
+            GenerateFamily::Olmo => {
+                let olmicro = default_olmicro_factory()?;
+                if olmicro.lookup(name).is_ok() {
+                    olmicro.load(name, cache, device, policy)?
+                } else {
+                    default_olmoe_factory()?.load(name, cache, device, policy)?
+                }
+            }
             GenerateFamily::Llama => default_llama_factory()?.load(name, cache, device, policy)?,
             GenerateFamily::Qwen3 => default_qwen3_factory()?.load(name, cache, device, policy)?,
             GenerateFamily::Qwen3_5 => {
@@ -226,6 +242,8 @@ mod tests {
         for (name, family) in [
             ("olmicro-275m-base", GenerateFamily::Olmo),
             ("olmicro-275m-base@stage1-step0161186", GenerateFamily::Olmo),
+            ("olmoe-1b-7b-0924", GenerateFamily::Olmo),
+            ("olmoe-1b-7b-0924@step10000-tokens41B", GenerateFamily::Olmo),
             ("llama-2-7b", GenerateFamily::Llama),
             ("qwen3-0.6b", GenerateFamily::Qwen3),
         ] {
@@ -249,6 +267,11 @@ mod tests {
         assert_eq!(
             choose(&["olmicro-275m-base@stage1-step0161186"]).unwrap(),
             "allenai/olmicro/olmicro-275m-base@stage1-step0161186"
+        );
+        assert_eq!(
+            choose(&["olmoe-1b-7b-0924@step10000-tokens41B"]).unwrap(),
+            "allenai/olmoe/olmoe-1b-7b-0924@step10000-tokens41B",
+            "a sharded row's revision"
         );
         assert_eq!(choose(&[]).unwrap(), DEFAULT_OLMICRO_MODEL);
         let err = choose(&["olmicro-275m-base@no-such-step"]).unwrap_err();
