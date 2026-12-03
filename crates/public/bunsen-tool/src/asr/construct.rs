@@ -57,6 +57,7 @@ use crate::{
         DeviceSizeTags,
         ModelFit,
         builtin_catalog,
+        choose_fitting,
         log_choice,
         with_patch,
     },
@@ -647,9 +648,8 @@ impl AsrConstructConfig {
                     bunsen::data::catalog::select::state::StageOrigin::Query,
                 ));
         }
-        let (chosen, run) = context
-            .choose(&env, Some(&universe), None, &request)
-            .map_err(|e| BunsenError::policy(e.problem_message()))?;
+        let (chosen, run) =
+            choose_fitting(&context, &env, &universe, None, &request, fit.as_ref())?;
         if let Some(fit) = &fit {
             fit.check(&chosen.build)?;
         }
@@ -1023,6 +1023,9 @@ mod tests {
         );
         let error = pick(100_000_000).unwrap_err().to_string();
         assert!(error.contains("no build is left"), "{error}");
+        assert!(error.contains("as `fits`"), "{error}");
+        assert!(error.contains("within 0.0 GB"), "{error}");
+        assert!(error.contains("--ignore-fit"), "{error}");
     }
 
     /// What each preset's selection takes, at each quality, in each mode,
