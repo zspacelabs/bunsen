@@ -1,13 +1,11 @@
 //! A load's tensors read and adapted on threads, before burn's apply.
 use alloc::{
-    boxed::Box,
     collections::BTreeMap,
     format,
     string::{
         String,
         ToString,
     },
-    sync::Arc,
     vec::Vec,
 };
 use core::sync::atomic::{
@@ -17,10 +15,8 @@ use core::sync::atomic::{
 use std::sync::Mutex;
 
 use burn::{
+    module::Module,
     store::{
-        ModuleAdapter,
-        ModuleContext,
-        ModuleSnapshot,
         bridge,
         burn_pack::Tensor as PackTensor,
     },
@@ -29,9 +25,12 @@ use burn::{
 
 use super::BunsenPyTorchToBurnAdapter;
 use crate::{
-    burner::tensor::{
-        float_width,
-        transpose_data,
+    burner::{
+        module::module_param_shapes,
+        tensor::{
+            float_width,
+            transpose_data,
+        },
     },
     errors::{
         BunsenError,
@@ -53,35 +52,15 @@ pub fn load_threads() -> usize {
 }
 
 /// The module type each of `module`'s parameter paths sits in, as burn's
-/// apply sees it ([`ModuleContext::module_type`]): `collect`, its adapter
-/// recording the context of every tensor it is handed. Nothing is read.
-pub(crate) fn module_types<M: ModuleSnapshot>(module: &M) -> BTreeMap<String, String> {
-    #[derive(Debug, Clone)]
-    struct Record(Arc<Mutex<BTreeMap<String, String>>>);
-
-    impl ModuleAdapter for Record {
-        fn adapt(
-            &self,
-            tensor: PackTensor,
-            ctx: ModuleContext<'_>,
-        ) -> PackTensor {
-            if let Some(module_type) = ctx.module_type() {
-                self.0
-                    .lock()
-                    .expect("the module types' lock")
-                    .insert(tensor.name.clone(), module_type.to_string());
-            }
-            tensor
-        }
-
-        fn clone_box(&self) -> Box<dyn ModuleAdapter> {
-            Box::new(self.clone())
-        }
-    }
-
-    let seen = Arc::new(Mutex::new(BTreeMap::new()));
-    let _ = module.collect(None, Some(Box::new(Record(seen.clone()))), true);
-    seen.lock().expect("the module types' lock").clone()
+/// apply sees it
+/// ([`ModuleContext::module_type`](burn::store::ModuleContext::module_type)),
+/// read from the module's structure ([`module_param_shapes`]): no lazy
+/// parameter is initialized, and nothing is read.
+pub(crate) fn module_types<M: Module>(module: &M) -> BTreeMap<String, String> {
+    module_param_shapes(module)
+        .into_iter()
+        .filter_map(|p| Some((p.path, p.module_type?)))
+        .collect()
 }
 
 /// How a load casts its floating tensors: to `target`, but a tensor at a
@@ -197,4 +176,110 @@ pub(crate) fn adapted(
         None => name.to_string(),
     };
     (transpose, name)
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::{
+        boxed::Box,
+        sync::Arc,
+    };
+
+    use burn::{
+        module::Module,
+        nn::{
+            Linear,
+            LinearConfig,
+            RmsNorm,
+            RmsNormConfig,
+        },
+        store::{
+            ModuleAdapter,
+            ModuleContext,
+            ModuleSnapshot,
+        },
+        tensor::Device,
+    };
+
+    use super::*;
+    use crate::{
+        blocks::norm::{
+            BunsenLayerNormConfig,
+            BunsenNormalization,
+            BunsenNormalizationConfig,
+        },
+        burner::module::ModuleInit,
+        support::testing::cpu_device,
+    };
+
+    #[derive(Module, Debug)]
+    struct Inner {
+        proj: Linear,
+        norm: BunsenNormalization,
+    }
+
+    #[derive(Module, Debug)]
+    struct Outer {
+        layers: Vec<Inner>,
+        head: Linear,
+        final_norm: RmsNorm,
+    }
+
+    fn outer(device: &Device) -> Outer {
+        Outer {
+            layers: (0..2)
+                .map(|_| Inner {
+                    proj: LinearConfig::new(4, 4).init(device),
+                    norm: BunsenNormalizationConfig::Layer(BunsenLayerNormConfig::new(4))
+                        .init(device),
+                })
+                .collect(),
+            head: LinearConfig::new(4, 3).init(device),
+            final_norm: RmsNormConfig::new(4).init(device),
+        }
+    }
+
+    /// The types burn's apply hands an adapter, recorded from `collect`
+    /// (which initializes every parameter to do so).
+    fn collected_types(module: &Outer) -> BTreeMap<String, String> {
+        #[derive(Debug, Clone)]
+        struct Record(Arc<Mutex<BTreeMap<String, String>>>);
+
+        impl ModuleAdapter for Record {
+            fn adapt(
+                &self,
+                tensor: PackTensor,
+                ctx: ModuleContext<'_>,
+            ) -> PackTensor {
+                if let Some(module_type) = ctx.module_type() {
+                    self.0
+                        .lock()
+                        .unwrap()
+                        .insert(tensor.name.clone(), module_type.to_string());
+                }
+                tensor
+            }
+
+            fn clone_box(&self) -> Box<dyn ModuleAdapter> {
+                Box::new(self.clone())
+            }
+        }
+
+        let seen = Arc::new(Mutex::new(BTreeMap::new()));
+        let _ = module.collect(None, Some(Box::new(Record(seen.clone()))), true);
+        seen.lock().unwrap().clone()
+    }
+
+    /// `module_types` is the types burn's apply sees, an enum's variant's
+    /// inside it included, and initializes no parameter to read them.
+    #[test]
+    fn test_module_types_are_applys() {
+        let device = cpu_device();
+        let model = outer(&device);
+        let types = module_types(&model);
+        assert!(!model.head.weight.is_initialized());
+        assert!(!model.layers[1].proj.weight.is_initialized());
+        assert_eq!(types, collected_types(&model));
+        assert_eq!(types.len(), 11, "{types:?}");
+    }
 }
