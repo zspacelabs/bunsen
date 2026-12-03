@@ -23,10 +23,14 @@ use crate::{
     kits::{
         language::generation::olmo::{
             OlmicroContractConfig,
+            OlmoeContractConfig,
             interop::transformers::{
                 check_olmicro_tensors,
+                check_olmoe_tensors,
                 load_olmicro,
+                load_olmoe,
                 olmicro_config,
+                olmoe_config,
             },
         },
         support::{
@@ -100,6 +104,65 @@ impl TransformersLmKit for OlmicroConstructConfig {
     }
 }
 
+/// How an `OLMoE` pretrained is built: its safetensors checkpoint (one file
+/// or shards) read into the geometry its `config.json` gives
+/// ([`olmoe_config`]), its experts stacked, in the dtype the load policy
+/// resolves; bundled with the positions the `config.json` says it was
+/// trained on, and every file of the checkpoint by its key.
+///
+/// The `OLMo` kit's `OLMoE` construct config: its
+/// [`ConstructInit`](crate::data::builds::ConstructInit) hook, by
+/// [`TransformersLmKit`]. A caller never builds one.
+#[derive(Clone, Debug, Default)]
+pub struct OlmoeConstructConfig;
+
+impl TransformersLmKit for OlmoeConstructConfig {
+    type Config = OlmoeContractConfig;
+    type Model = LmDecoderModel;
+
+    const CHECKPOINT: &'static str = CHECKPOINT;
+    const KIT: &'static str = OLMO_KIT;
+    const NAME: &'static str = "OLMoE";
+
+    fn config(c: &TransformersConfigJson) -> BunsenResult<OlmoeContractConfig> {
+        olmoe_config(c)
+    }
+
+    fn load(
+        loaded: &LoadedResourceSet,
+        config: &OlmoeContractConfig,
+        device: &Device,
+        policy: LoadPolicy,
+    ) -> BunsenResult<LmDecoderModel> {
+        load_olmoe(loaded, config, device, policy)
+    }
+
+    /// `tensors`, a checkpoint's header, held to `model`
+    /// ([`check_olmoe_tensors`]).
+    fn check_tensors(
+        _config: &OlmoeContractConfig,
+        model: &LmDecoderModel,
+        tensors: Vec<PackTensor>,
+    ) -> BunsenResult<NamedTensorsApplied> {
+        check_olmoe_tensors(model, tensors)
+    }
+
+    /// The presets of a checkpoint no row describes, an `hf:` repo's, as the
+    /// catalog builder probes a row's: its `generation_config.json`, when it
+    /// has one (the stop token), and the chat template its
+    /// `tokenizer_config.json` holds, when it has one; probed into the base.
+    fn probed(loaded: &LoadedResourceSet) -> BunsenResult<ResolvedPresetSet> {
+        probe_loaded(
+            loaded,
+            &[
+                ProbeSpec::into_base("generation_config", GENERATION_CONFIG),
+                ProbeSpec::into_base("chat_template", TOKENIZER_CONFIG),
+            ],
+            &ResolvedPresetSet::default(),
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -148,6 +211,7 @@ mod tests {
 }
 
 pub use crate::kits::support::construct::{
+    GENERATION_CONFIG,
     TOKENIZER,
     TOKENIZER_CONFIG,
 };
