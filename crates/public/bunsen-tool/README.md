@@ -2929,13 +2929,103 @@ bunsen-tool chat run --select-help                                              
 inline YAML or JSON, or `file:PATH`) that keep, weigh and order within it; `--unset LABEL` drops one of the command's
 defaults; presets (`--preset`, `--on`, `--off`) apply to the one chosen. `--model list` ranks the builds the command
 chooses among, by the defaults and any of these flags, and shows what they leave out and why; `--select-help` prints
-the language and the command's defaults. `-v` logs the choice and why. `bunsen-tool catalog` browses the catalog
-itself: `tree`, `show`, `resolve`, and `select`, the same pipeline.
+the language and the command's defaults. `-v` logs the choice and why. `bunsen-tool catalog select` runs the same
+pipeline on its own ([The catalog](#the-catalog)).
 
 The defaults keep only the builds whose weights fit three quarters of the device's memory (the stage `fits`: CUDA's,
 Metal's or Vulkan's memory, or the CPU's RAM; plain `wgpu` reports none, and keeps every build), and a build chosen
 past that, named or not, is refused before anything is fetched; `--ignore-fit` loads it anyway. `--model list` and
 `fetch` open the device (`--device`) to hold to the same bound, so they choose what a run on it would.
+
+## The catalog
+
+`bunsen-tool catalog` reads the catalog the other commands choose from. It loads and fetches nothing.
+
+```sh
+bunsen-tool catalog tree allenai                                                 # a namespace, as a directory view
+bunsen-tool catalog show qwen/qwen3                                              # one entry, as declared
+bunsen-tool catalog resolve qwen3-4b --on thinking                               # one build, resolved
+bunsen-tool catalog select qwen/qwen3 --select '{keep: {parameters: {le: 2e9}}}' # the builds a pipeline chooses
+bunsen-tool catalog revisions olmicro-275m-base                                  # a build's other commits
+bunsen-tool catalog releases openai/whisper/large/release                        # a release group, oldest first
+```
+
+Its two queries ask "what is this build?" and "which builds?".
+
+`resolve` takes one build, by any unambiguous name, or as `row@revision`. It prints what a load of that build would
+use:
+
+- its template chain, memberships and contract;
+- each tag, with where it came from (written by an entry, or implied by a facet, an axis or the contract);
+- its axes, presets and files;
+- the document its presets apply.
+
+`--preset`, `--on`, `--off` and `--patch` apply as they do on a command:
+
+```text
+$ bunsen-tool catalog resolve olmicro-275m-base@stage1-step0001000
+allenai/olmicro/olmicro-275m-base@stage1-step0001000  Olmicro 275M: the base model, 10 layers of width 640, ...
+  chain        template_class_root > allenai/olmicro/olmicro
+  contract     olmicro-lm
+  revision     stage1-step0001000: allenai/olmicro-275m-base at a4efcc69465d60cdc51c7f72353e90e65dee8a5e
+  tags
+    parameters                     275493760                    written by allenai/olmicro/olmicro-275m-base
+    thinking                       "never"                      implied by the axis
+  ...
+  resources
+    checkpoint         allenai/olmicro/olmicro-275m-base/checkpoint (model.safetensors)
+```
+
+`select` runs a pipeline of stages over the catalog and prints YAML in four parts:
+
+- `query`: the query it composed;
+- `why`: each stage, the flag it came from and how many builds it dropped;
+- `presets`: the presets applied;
+- `results`: the builds left, in order, each resolved with its weight.
+
+The names are the `from` stage, and `--select`, `--unset`, `--preset`, `--on` and `--off` are the flags the run
+commands take, so a pipeline tried here chooses as it would after `chat run --model`. A command's own defaults
+(such as `fits`) are not applied; `--defaults` stands in for them. `--rank` also lists every build a stage removed,
+and why. `--kind` selects other entries (`template_class`, `namespace`, `resource`), and `--select-help` prints the
+language.
+
+```text
+$ bunsen-tool catalog select qwen/qwen3 --select '[{keep: {parameters: {le: 2e9}}}, {limit: 2}]'
+why:
+- index: 0
+  op: from
+  origin: query
+  dropped: 772
+- index: 1
+  op: keep
+  origin: "--select [{keep: {parameters: {le: 2e9}}}, {limit: 2}]"
+  dropped: 16
+  ...
+results:
+- name: qwen/qwen3/qwen3-0.6b
+  weight: 1.0
+  ...
+```
+
+A row's revisions are the other commits of its repo it can be had at, such as Olmicro's and OLMoE's training
+checkpoints. `revisions` lists them, and `row@revision` names one, to `resolve` or to a run command's `--model`. A
+release group is a line of drop-in updates, and `releases` lists its members by date:
+
+```text
+$ bunsen-tool catalog revisions olmicro-275m-base
+allenai/olmicro/olmicro-275m-base: 212 revisions of allenai/olmicro-275m-base
+  stage1-step0000000       db0d4dcf9141d4ecac7efbab38649c38cf0c2a4f
+  ...
+$ bunsen-tool catalog releases openai/whisper/large/release
+2022-09      openai/whisper/large/large-v1
+2022-12      openai/whisper/large/large-v2
+2023-11-06   openai/whisper/large/large-v3  (latest)
+```
+
+The built-in catalog is a stack of layers: shared ones (`prelude`, `commons`, `hub`, ...), then one for each kit.
+`layers` lists them, and `dump` prints them as declared. `--catalog PATH` (repeatable) imports an extension catalog
+over them for any `catalog` subcommand. An extension can add builds, template classes, groups and resources, and can
+update what the built-in catalog declares, but it can't declare contracts.
 
 ## The weights cache
 
@@ -2943,8 +3033,23 @@ past that, named or not, is refused before anything is fetched; `--ignore-fit` l
 bunsen-tool cache path                          # where it is
 bunsen-tool cache list [NAME]                   # what it holds, and when each file was last used
 bunsen-tool cache clear [NAME] --age 30d --yes  # what has not been used for 30 days
+bunsen-tool cache gc                            # what gc would remove, and why; removes nothing
 bunsen-tool cache gc --max-cache 200G --yes     # what no load needs, then the least used over 200 GB
 ```
+
+Each file is listed under its resource's name in the catalog (`qwen/qwen3/qwen3-4b/checkpoint`). A file pinned at
+several commits, such as a row's revisions, is listed once per pin. `NAME` narrows `list` and `clear` to one of:
+
+- a catalog name at any depth (`qwen`, `openai/whisper/base`);
+- `hf`, or `hf/<org>`, for the Hub repos named as `hf:` that no catalog entry names;
+- `given`, for local paths.
+
+A file's last use is the modification time a load sets. `cache list`, `catalog` and `--model list` load nothing, so
+they change no file's last use. An age (`--age`, `--max-age`) never removes a file whose file system doesn't record
+its last use.
+
+`clear` removes by name and age: `--age` takes only files not loaded for that long (`90m`, `12h`, `30d`, `2w`), and
+`--partial` takes only unfinished downloads. Without `--yes`, it only lists what it would remove.
 
 A language model's first load also keeps a converted copy of its weights, as the load placed them,
 under the build's `converted` name (`qwen/qwen3/qwen3-4b/converted`); later loads read it instead of
@@ -2953,12 +3058,36 @@ checkpoint cleared (`cache clear qwen/qwen3/qwen3-4b/checkpoint`). `--converted-
 and uses no copy; `--converted-weights drop-downloads` removes the checkpoint a load downloaded once
 its copy is saved.
 
-`cache gc` lists what no load needs, each file with its reason, and removes it with `--yes`:
-unfinished downloads; converted copies another bunsen version wrote (a copy's key includes the
-version, so this one never reads them); files not used for `--max-age` (7 days; `none` keeps them);
-a checkpoint not read since the converted copies standing for it were made or last used; then, with
-`--max-cache`, the least recently used until the cache fits. `--keep-shadowed` and
-`--keep-stale-converted` keep those classes.
+### Collecting the cache: `gc`
+
+`cache gc` removes what no load needs. Without `--yes`, it removes nothing: it lists each file it would remove, with
+its reason, then the totals:
+
+```text
+$ bunsen-tool cache gc
+REASON  NAME                                                            FILE                                                  SIZE  FETCHED (UTC)     LAST USED (UTC)   PIN
+aged    mistralai/voxtral/voxtral-mini-4b-realtime-2602/checkpoint      model.safetensors                                  8.86 GB  2026-11-03 06:05  2026-11-23 12:54  e745e4902df6
+aged    torchvision/resnet34/checkpoint                                 resnet34-b627a593.pth                              87.3 MB  2026-11-12 04:55  2026-11-24 16:24  b627a593bcbe
+...
+30 files, 42.57 GB would be removed, keeping 564 files, 428.52 GB; pass --yes to remove them
+```
+
+Each file is given the first of these reasons that holds:
+
+| Reason | What it removes | By default | Kept by |
+|---|---|---|---|
+| `partial` | an unfinished download, or an unfinished converted copy | always | nothing |
+| `stale converted` | a converted copy no load of this bunsen reads (another version's, or one from before copies had manifests), and a manifest whose copy is gone | on | `--keep-stale-converted` |
+| `aged` | a file not loaded within `--max-age` | 7 days (`7d`) | `--max-age none`, or a longer age |
+| `shadowed` | a checkpoint that every current converted copy standing for it is newer than: no load has read it since those copies were made or last used | on | `--keep-shadowed` |
+| `over max cache` | then the least recently used, until the rest fits `--max-cache` (`500M`, `50G`, `1.5T`) | no bound | leaving out `--max-cache` |
+
+- **The default `--max-age` is a week.** `gc` with no flags removes every model not run in the last seven days,
+  however large. To remove only what no load reads (unfinished downloads, stale copies, shadowed checkpoints), pass
+  `--max-age none`, and add `--max-cache` to bound the size.
+- **What `gc` won't touch:** a copy and its manifest are removed together, and `gc` removes only the cache's own
+  files, never those in a local directory that `--model` names.
+- **A removed file comes back:** a later load that needs it fetches it again.
 
 Every fetched file is pinned to a SHA-256 and verified as it lands. `--cache-dir` moves the cache, and `--offline` never
 reaches the network. Every command also takes `--device`, and the commands that load a model `--min-precision f32`, a
