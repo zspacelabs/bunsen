@@ -1,29 +1,36 @@
 //! The preset flags `asr transcribe` and `asr live` share.
 
 use bunsen::{
-    data::builds::LookupExpr,
+    data::{
+        builds::LookupExpr,
+        formats::LoadPolicy,
+    },
     errors::{
         BunsenError,
         BunsenResult,
     },
 };
+use bunsen_app::device::BackendArgs;
 
-use crate::asr::{
-    AsrConstruct,
-    AsrFamily,
-    AsrKit,
-    AsrPreset,
-    DEFAULT_PRESET,
-    Emission,
-    Mode,
-    Need,
-    Quality,
-    Speech,
-    Task,
-    VadArgs,
-    construct_config,
-    lookup,
-    shell_line,
+use crate::{
+    asr::{
+        AsrConstruct,
+        AsrFamily,
+        AsrKit,
+        AsrPreset,
+        DEFAULT_PRESET,
+        Emission,
+        Mode,
+        Need,
+        Quality,
+        Speech,
+        Task,
+        VadArgs,
+        construct_config,
+        lookup,
+        shell_line,
+    },
+    support::ModelFit,
 };
 
 /// The preset, and what the command line changes of it.
@@ -107,6 +114,13 @@ pub struct AsrConstructArgs {
     /// Milliseconds of audio per push, in place of the preset's.
     #[arg(long)]
     pub chunk_ms: Option<usize>,
+
+    /// Run a model whatever its size.
+    ///
+    /// The preset's selection keeps only the models whose weights fit three
+    /// quarters of the device's memory; this keeps every one.
+    #[arg(long)]
+    pub ignore_fit: bool,
 }
 
 /// What the command line asks of the table: a name for it, the need it is
@@ -269,8 +283,28 @@ impl AsrConstructArgs {
         })
     }
 
+    /// What the preset's model must fit on the device `backend` selects,
+    /// loading under `policy` ([`ModelFit::open`]): `None` with
+    /// `--ignore-fit`, or with `--model`, which names the model itself; the
+    /// device is opened only otherwise.
+    ///
+    /// # Errors
+    /// As [`ModelFit::open`].
+    pub fn fit(
+        &self,
+        backend: &BackendArgs,
+        policy: LoadPolicy,
+    ) -> BunsenResult<Option<ModelFit>> {
+        if self.ignore_fit || self.model.is_some() {
+            Ok(None)
+        } else {
+            ModelFit::open(backend, policy)
+        }
+    }
+
     /// The `mode` recipe the preset's selection chooses for the need the
-    /// flags ask for, with the command line over it (`--model` first, then
+    /// flags ask for, its model held to `fit` ([`fit`](Self::fit)), with the
+    /// command line over it (`--model` first, then
     /// the task and `--language` set on it), logged at `INFO` as the need it
     /// serves and the family command it runs.
     ///
@@ -284,10 +318,16 @@ impl AsrConstructArgs {
     pub fn resolve(
         &self,
         mode: Mode,
+        fit: Option<ModelFit>,
     ) -> BunsenResult<AsrConstruct> {
         let asked = self.asked()?;
-        let mut recipe =
-            construct_config().pick(asked.preset, asked.need, mode, self.language.as_deref())?;
+        let mut recipe = construct_config().pick(
+            asked.preset,
+            asked.need,
+            mode,
+            self.language.as_deref(),
+            fit,
+        )?;
         if let Some(model) = &self.model {
             recipe.engine.family = self.family(recipe.engine.family)?;
             recipe.engine.model = model.clone();
@@ -342,7 +382,7 @@ mod tests {
         line: &[&str],
         mode: Mode,
     ) -> BunsenResult<AsrConstruct> {
-        Line::try_parse_from(line).unwrap().args.resolve(mode)
+        Line::try_parse_from(line).unwrap().args.resolve(mode, None)
     }
 
     /// What `line` runs in `mode`: the preset, the need served, the model,

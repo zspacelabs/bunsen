@@ -54,6 +54,8 @@ use crate::{
         VadArgs,
     },
     support::{
+        DeviceSizeTags,
+        ModelFit,
         builtin_catalog,
         log_choice,
         with_patch,
@@ -274,26 +276,29 @@ pub struct SelectionPart {
 }
 
 impl AsrPreset {
-    /// The recipe `mode` runs, for the preset's own need.
+    /// The recipe `mode` runs, for the preset's own need, its model held to
+    /// `fit`.
     ///
     /// # Errors
     /// As [`AsrConstructConfig::pick`].
     pub fn recipe(
         &self,
         mode: Mode,
+        fit: Option<ModelFit>,
     ) -> BunsenResult<AsrRecipe> {
-        construct_config().pick(self, self.need.settled(), mode, None)
+        construct_config().pick(self, self.need.settled(), mode, None, fit)
     }
 
-    /// The recipe `mode` runs, as it is, resolved.
+    /// The recipe `mode` runs, as it is, resolved, its model held to `fit`.
     ///
     /// # Errors
     /// As [`recipe`](Self::recipe) and [`AsrRecipe::resolve`].
     pub fn resolve(
         &self,
         mode: Mode,
+        fit: Option<ModelFit>,
     ) -> BunsenResult<AsrConstruct> {
-        self.recipe(mode)?
+        self.recipe(mode, fit)?
             .resolve(&self.name, self.need, mode, None, None)
     }
 }
@@ -577,12 +582,15 @@ impl AsrConstructConfig {
     /// [`modes`](Self::modes)), a translator kept for a need that translates,
     /// `language` weighed where it is given, and the order last
     /// ([`order`](Self::order), or a quality's or the mode's); the chosen build
-    /// run by its family's recipe for `mode`, its patch over the model. The
+    /// run by its family's recipe for `mode`, its patch over the model. With
+    /// `fit`, the builds are held to the device as every command's choice is
+    /// ([`ModelFit::stage`], labeled `fits`, among the table's defaults). The
     /// choice, and why, is logged at `INFO`.
     ///
     /// # Errors
     /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) when no build is
-    /// left, naming the stages that removed them; as [`asr_builds`];
+    /// left, naming the stages that removed them, or the chosen one does not
+    /// fit ([`ModelFit::check`]); as [`asr_builds`];
     /// [`InvalidResource`](bunsen::errors::BunsenErrorKind::InvalidResource)
     /// for a chosen family the table has no recipe for.
     pub fn pick(
@@ -591,6 +599,7 @@ impl AsrConstructConfig {
         need: Need,
         mode: Mode,
         language: Option<&str>,
+        fit: Option<ModelFit>,
     ) -> BunsenResult<AsrRecipe> {
         let quality = self.qualities.get(&need.quality);
         let in_mode = self.modes.get(&mode);
@@ -616,11 +625,17 @@ impl AsrConstructConfig {
         let builds = asr_builds()?;
         let universe: Vec<CatalogName> = builds.iter().map(|(name, _)| name.clone()).collect();
         let stack = builtin_catalog()?;
-        let steps: Vec<&dyn DeriveTags> = vec![&SpeechTags];
+        let sizes = fit.map(DeviceSizeTags);
+        let mut steps: Vec<&dyn DeriveTags> = vec![&SpeechTags];
+        if let Some(sizes) = &sizes {
+            steps.push(sizes);
+        }
         let env = SelectEnv::with_derive(&stack, steps)
             .map_err(|e| BunsenError::policy(e.problem_message()))?;
+        let mut defaults = self.selection.clone();
+        defaults.extend(fit.map(|fit| fit.stage()));
         let context = SelectionContext {
-            defaults: self.selection.clone(),
+            defaults,
             named: Vec::new(),
         };
         let mut request = SelectRequest::default();
@@ -635,6 +650,9 @@ impl AsrConstructConfig {
         let (chosen, run) = context
             .choose(&env, Some(&universe), None, &request)
             .map_err(|e| BunsenError::policy(e.problem_message()))?;
+        if let Some(fit) = &fit {
+            fit.check(&chosen.build)?;
+        }
         let name = chosen.build.name.clone();
         let family = builds
             .iter()
@@ -956,7 +974,7 @@ mod tests {
     ) -> BunsenResult<AsrConstruct> {
         let preset = lookup(name)?;
         preset
-            .recipe(mode)?
+            .recipe(mode, None)?
             .resolve(&preset.name, preset.need, mode, task, language)
     }
 
@@ -981,6 +999,32 @@ mod tests {
         assert!(lookup("klingon").is_err());
     }
 
+    /// A preset's model is held to the device: on 8 GB that widens bf16
+    /// (a budget of 6.0 GB), `multi` runs the 0.6B (3.2 GB there), not the
+    /// 1.7B (8.2 GB); on 1 GB, Whisper's tiny; on 100 MB nothing fits, and
+    /// the choice says so.
+    #[test]
+    fn test_picks_fit_the_device() {
+        let multi = lookup("multi").unwrap();
+        let pick = |device_bytes| {
+            let fit = ModelFit {
+                device_bytes,
+                widens_half: true,
+            };
+            construct_config().pick(multi, multi.need.settled(), Mode::Offline, None, Some(fit))
+        };
+        assert_eq!(
+            pick(8_000_000_000).unwrap().engine.model,
+            "qwen/qwen3-asr-0.6b"
+        );
+        assert_eq!(
+            pick(1_000_000_000).unwrap().engine.model,
+            "openai/whisper/tiny{beam_size: 5}"
+        );
+        let error = pick(100_000_000).unwrap_err().to_string();
+        assert!(error.contains("no build is left"), "{error}");
+    }
+
     /// What each preset's selection takes, at each quality, in each mode,
     /// among the tagged rows: the lowest published English error rate that
     /// fits, a model of at most 1B parameters live and at `fast`.
@@ -993,7 +1037,7 @@ mod tests {
                 ..preset.need
             };
             let recipe = construct_config()
-                .pick(preset, need.settled(), mode, None)
+                .pick(preset, need.settled(), mode, None, None)
                 .unwrap();
             format!("{} {}", recipe.engine.family.name(), recipe.engine.model)
         };
@@ -1045,7 +1089,7 @@ mod tests {
             ..multi.need
         };
         let recipe = construct_config()
-            .pick(multi, translating, Offline, None)
+            .pick(multi, translating, Offline, None, None)
             .unwrap();
         assert_eq!(
             recipe.engine.model,
@@ -1054,7 +1098,7 @@ mod tests {
 
         // A language not English is not given to an English-only model.
         let recipe = construct_config()
-            .pick(multi, multi.need, Offline, Some("de"))
+            .pick(multi, multi.need, Offline, Some("de"), None)
             .unwrap();
         assert_ne!(recipe.engine.family, AsrFamily::Parakeet);
     }
@@ -1238,7 +1282,7 @@ mod tests {
         }
         for preset in presets() {
             for mode in [Mode::Offline, Mode::Live] {
-                let recipe = preset.recipe(mode).unwrap();
+                let recipe = preset.recipe(mode, None).unwrap();
                 let model = &recipe.engine.model;
                 let looked = match recipe.engine.family {
                     AsrFamily::Parakeet => default_parakeet_factory()

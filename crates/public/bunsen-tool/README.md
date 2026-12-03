@@ -2704,7 +2704,10 @@ changing. `--speech`, `--task`, `--quality` and `--language` choose a preset, or
 | `--preset multi --task translate` | `multi`, translating: Whisper | translate |
 | `--preset en --language de` | an error: `en` hears only English | |
 
-`presets show` prints what a preset runs as the `asr family` command line, and `-v` logs the choice.
+`presets show` prints what a preset runs as the `asr family` command line, and `-v` logs the choice. The model is held
+to the device as every command's is ([Choosing a model](#choosing-a-model)): on a card too small for Qwen3-ASR 1.7B,
+`multi` runs the 0.6B; `--ignore-fit` keeps every model, and `presets list`, `show` and `fetch` take `--device` to choose
+for it.
 
 ### Model families, directly
 

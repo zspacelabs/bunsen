@@ -7,12 +7,34 @@ use bunsen::errors::{
     sys_at,
 };
 
-use crate::asr::{
-    AsrPreset,
-    Mode,
-    construct_config,
-    presets,
+use crate::{
+    asr::{
+        AsrPreset,
+        Mode,
+        construct_config,
+        presets,
+    },
+    support::{
+        ModelFit,
+        ModelFitArgs,
+    },
 };
+
+/// Lists the presets: what each is for, and the model each runs on the
+/// device.
+#[derive(clap::Args, Debug, Default)]
+pub struct AsrPresetsListCommand {
+    /// The device the presets' models are chosen for, as `transcribe` and
+    /// `live` choose them.
+    #[clap(flatten)]
+    pub fit: ModelFitArgs,
+}
+
+impl AsrPresetsListCommand {
+    pub fn run(&self) -> BunsenResult<()> {
+        list(&mut std::io::stdout().lock(), self.fit.fit()?)
+    }
+}
 
 /// A preset's name, and its aliases when it has any.
 pub(super) fn title(preset: &AsrPreset) -> String {
@@ -22,9 +44,12 @@ pub(super) fn title(preset: &AsrPreset) -> String {
     }
 }
 
-/// Writes each preset, and what each of its recipes runs; then the axes
-/// their needs are on.
-pub(super) fn list(out: &mut impl Write) -> BunsenResult<()> {
+/// Writes each preset, and what each of its recipes runs, held to `fit`;
+/// then the axes their needs are on.
+pub(super) fn list(
+    out: &mut impl Write,
+    fit: Option<ModelFit>,
+) -> BunsenResult<()> {
     let w = |e| sys_at("write to", "stdout")(e);
     for (i, preset) in presets().iter().enumerate() {
         if i > 0 {
@@ -33,7 +58,7 @@ pub(super) fn list(out: &mut impl Write) -> BunsenResult<()> {
         writeln!(out, "{}", title(preset)).map_err(w)?;
         writeln!(out, "  {}", preset.description).map_err(w)?;
         for mode in [Mode::Offline, Mode::Live] {
-            let resolved = preset.resolve(mode)?;
+            let resolved = preset.resolve(mode, fit)?;
             writeln!(
                 out,
                 "  {:<11} {} {}",
@@ -64,13 +89,13 @@ mod tests {
     #[test]
     fn test_list() {
         let mut out = Vec::new();
-        list(&mut out).unwrap();
+        list(&mut out, None).unwrap();
         let text = String::from_utf8(out).unwrap();
         assert!(text.starts_with("en (default)\n"), "{text}");
         for preset in presets() {
             for mode in [Mode::Offline, Mode::Live] {
                 assert!(
-                    text.contains(&preset.resolve(mode).unwrap().model),
+                    text.contains(&preset.resolve(mode, None).unwrap().model),
                     "{text}"
                 );
             }

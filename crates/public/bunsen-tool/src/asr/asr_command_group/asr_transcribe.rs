@@ -27,7 +27,10 @@ pub struct AsrTranscribeCommand {
 impl AsrTranscribeCommand {
     pub fn run(&self) -> BunsenResult<()> {
         self.io.init_logging()?;
-        let resolved = self.preset.resolve(Mode::Offline)?;
+        let fit = self
+            .preset
+            .fit(&self.io.device, self.io.precision.load_policy())?;
+        let resolved = self.preset.resolve(Mode::Offline, fit)?;
         let stamp = resolved.stamp();
         with_flags!(resolved.family, flags => self.io.run(
             resolved.family,
