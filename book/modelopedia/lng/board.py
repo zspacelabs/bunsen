@@ -3,7 +3,7 @@
 A spec maps socket -> (title, [params], link?, kind?) or None (an empty socket), plus:
   name     the variant's name
   layers   the pill: norm kind · activation · biases
-  pattern  the stack's layer kinds, one letter per layer: F full, W windowed, D DeltaNet
+  pattern  the stack's layer kinds, one letter per layer: F full, W windowed, D DeltaNet, X cross-attention
   tied     True when the head is the embedding's table
   block    the board's title
   note     a footnote
@@ -11,23 +11,44 @@ A spec maps socket -> (title, [params], link?, kind?) or None (an empty socket),
 from .svgkit import add, esc, rect, svg, text
 
 KIND = dict(embed="io", stream="act", stack="mix", final="norm", head="io",
-            a_pre="norm", a_mix="attn", a_post="norm",
+            a_pre="norm", a_mix="attn", a_post="norm", a_res="act", m_res="act",
             qk="norm", pos="pool", score="attn", mask="io", vres="conv", gate="act",
             m_pre="norm", m_mlp="act", m_post="norm")
 LINK = dict(embed="c-embed.html", stream="c-stream.html", stack="c-mask.html#patterns", final="c-sublayer.html#final",
             head="c-embed.html#head", a_pre="c-sublayer.html#placement", a_mix="c-attention.html",
             a_post="c-sublayer.html#sandwich", qk="c-logits.html#qknorm", pos="c-rope.html", score="c-logits.html",
             mask="c-mask.html", vres="c-stream.html#values", gate="c-attention.html#gate",
-            m_pre="c-sublayer.html#placement", m_mlp="c-mlp.html", m_post="c-sublayer.html#sandwich")
+            m_pre="c-sublayer.html#placement", m_mlp="c-mlp.html", m_post="c-sublayer.html#sandwich",
+            a_res="c-sublayer.html#gate", m_res="c-sublayer.html#gate")
 NAME = dict(embed="EMBED", stream="STREAM EXTRAS", stack="STACK", final="FINAL NORM", head="HEAD",
             a_pre="PRE", a_mix="TOKEN MIXER", a_post="POST", qk="Q/K NORM", pos="POSITIONS", score="SCORES",
-            mask="MASK · WINDOW", vres="VALUES", gate="OUTPUT GATE", m_pre="PRE", m_mlp="FEED-FORWARD", m_post="POST")
+            mask="MASK · WINDOW", vres="VALUES", gate="OUTPUT GATE", m_pre="PRE", m_mlp="FEED-FORWARD", m_post="POST",
+            a_res="RES GATE", m_res="RES GATE")
 CAPTION = dict(NAME, a_pre="mixer pre-norm", a_mix="token mixer", a_post="mixer post-norm", qk="Q/K norm",
                pos="positions", score="scores", mask="mask and window", vres="values", gate="output gate",
                m_pre="feed-forward pre-norm", m_mlp="feed-forward", m_post="feed-forward post-norm",
-               stream="stream extras", stack="stack", final="final norm", embed="embedding", head="head")
-PAT_KIND = dict(F="attn", W="norm", D="act")
-PAT_NAME = dict(F="full / global attention", W="windowed attention", D="gated DeltaNet")
+               stream="stream extras", stack="stack", final="final norm", embed="embedding", head="head",
+               a_res="mixer residual gate", m_res="feed-forward residual gate")
+PAT_KIND = dict(F="attn", W="norm", D="act", X="pool")
+PAT_NAME = dict(F="full / global attention", W="windowed attention", D="gated DeltaNet", X="cross-attention")
+
+
+def _res_gate(x, sy, slot, val, changed):
+    """A gate on a sublayer's residual, drawn as a multiplier on the branch's wire. An ungated sublayer draws nothing."""
+    if val is None:
+        return ""
+    title, params = val[0], val[1]
+    link = val[2] if len(val) > 2 and val[2] else LINK[slot]
+    inner = f'<circle cx="{x}" cy="{sy}" r="10" class="b {KIND[slot]}"/>' + text(x, sy + 1, "×", "ttl")
+    o = text(x, sy - 37, NAME[slot], "caps")
+    o += f'<a href="{link}"><title>{esc(CAPTION[slot])}: {esc(title)}</title>{inner}</a>'
+    o += text(x, sy - 19, title, "xs")
+    for i, p in enumerate(params):
+        o += text(x, sy + 20 + i * 10.5, p, "xs")
+    if changed:
+        o += rect(x - 24, sy - 28, 48, 62, "chg", 8)
+        o += text(x + 38, sy - 37, "Δ", "chgt", "end")
+    return o
 
 
 def _chip(x, y, w, h, slot, val, changed):
@@ -61,7 +82,7 @@ def _pattern(x, y, w, h, pat, changed):
         r, k = divmod(i, per)
         cx, cy = x + 10 + k * cw, y + 26 + r * 19
         o += rect(cx, cy, cw - 3, 15, f"b {PAT_KIND[c]}", 2)
-    kinds = [c for c in "FWD" if c in pat]
+    kinds = [c for c in "FWDX" if c in pat]
     for j, c in enumerate(kinds):
         ly = y + h - 14 - (len(kinds) - 1 - j) * 14
         o += rect(x + 10, ly - 5, 10, 10, f"b {PAT_KIND[c]}", 2) + text(x + 26, ly, PAT_NAME[c], "xs", "start")
@@ -119,6 +140,7 @@ def circuit_lm(spec, changed):
         o += text(600, byp + 9, "identity", "xs")
         for slot, (gx, gw) in zip(slots, geo):
             o += _chip(gx, y, gw, h, slot, spec.get(slot), slot in changed)
+        o += _res_gate(655, sy, f"{pfx}_res", spec.get(f"{pfx}_res"), f"{pfx}_res" in changed)
         o += add(plus_x, sy)
         o += text(1004, sy - 12, label, "caps", "end")
         if r == 0:

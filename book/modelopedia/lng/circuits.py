@@ -5,7 +5,8 @@ Component = (title, [params], link?, kind?); None is an empty socket.
 """
 
 SLOTS = ["embed", "stream", "stack", "final", "head", "tied", "layers", "pattern",
-         "a_pre", "a_mix", "a_post", "qk", "pos", "score", "mask", "vres", "gate", "m_pre", "m_mlp", "m_post",
+         "a_pre", "a_mix", "a_post", "a_res", "qk", "pos", "score", "mask", "vres", "gate", "m_pre", "m_mlp", "m_post",
+         "m_res",
          # the speech board
          "fe", "stem", "enc", "enc_pos", "enc_mask", "proj", "bridge", "cond", "rows", "lm", "lm_ext", "heads", "search",
          "quant", "trunk", "upsample", "vocoder"]
@@ -38,14 +39,15 @@ define("generic", None, name="the generic language model",
        tied=True,
        layers="RMS | LN · activation · biases",
        a_pre=("RMS | LN", ["pre-norm"]),
-       a_mix=("attention | DeltaNet", ["causal or bidirectional", "GQA · or a linear state"]),
+       a_mix=("attention | DeltaNet", ["self or cross · GQA", "or a linear state"]),
        a_post=("RMS | LN", ["the sandwich"]),
+       a_res=("tanh g", ["optional"]), m_res=("tanh g", ["optional"]),
        qk=("RMS per head", ["before | after RoPE"]),
-       pos=("RoPE", ["θ · partial · scaled"]),
+       pos=("RoPE | none", ["θ · partial · scaled"]),
        score=("q·k · s", ["scale · soft-cap"]),
        mask=("causal | bidirectional", ["± a sliding window"]),
        vres=("value embedding", ["gated into V"]),
-       gate=("σ(W_g x) ⊙ y", ["elementwise | headwise"]),
+       gate=("σ(W_g x) ⊙ y", ["per channel | per head"]),
        m_pre=("RMS | LN", ["pre-norm"]),
        m_mlp=("MLP | GLU", ["ReLU² · GELU · SiLU"]),
        m_post=("RMS | LN", ["the sandwich"]),
@@ -71,7 +73,48 @@ define("llama", None, name="the Llama template",
        vres=None, gate=None,
        m_mlp=("SwiGLU", ["h ≈ 8D/3", "no biases"]),
        pattern="F" * 32,
-       note="not a bunsen kit: the 2023 consensus decoder the language kits are read against")
+       note="the 2023 consensus decoder the language kits are read against; the Llama kit builds it at each generation's settings")
+
+# ------------------------------------------------------------------ Llama, the kit
+define("llama2", "llama", name="Llama 2 (7B, 13B)",
+       stack=("Uniform", ["7B: 32 × 4096", "13B: 40 × 5120"]),
+       layers="RMSNorm ε 1e-5 · SiLU · no biases",
+       a_mix=("causal attention", ["MHA (H_kv = H)", "head 128 = D / H"]),
+       pattern="F" * 32,
+       note="a vocabulary of 32 000; the chat checkpoints share the geometry")
+define("llama3", "llama2", name="Llama 3 (8B)",
+       stack=("Uniform", ["8B: 32 × 4096", "vocabulary 128 256"]),
+       a_mix=("causal attention", ["GQA 4:1 · 32 q / 8 kv", "head 128"]),
+       pos=("RoPE", ["θ 5·10⁵ · every dim", "rotate-half"]),
+       note="Llama 3.1 8B and Llama Guard 3 8B are this board with the rotary table scaled by parts, × 8")
+define("llama31", "llama3", name="Llama 3.1 (8B)",
+       pos=("RoPE, scaled by parts", ["θ 5·10⁵ · NTK-by-parts", "× 8 over 8192"], "c-rope.html#parts"),
+       note="")
+define("llama32", "llama31", name="Llama 3.2 (1B, 3B)",
+       stack=("Uniform", ["1B: 16 × 2048", "3B: 28 × 3072"]),
+       head=("tied", ["logits in f32"]),
+       tied=True,
+       a_mix=("causal attention", ["GQA 4:1 (1B) · 3:1 (3B)", "head 64 (1B) · 128 (3B)"]),
+       pos=("RoPE, scaled by parts", ["θ 5·10⁵ · NTK-by-parts", "× 32 over 8192"], "c-rope.html#parts"),
+       pattern="F" * 16,
+       note="Llama Guard 3 1B keeps the 1B's layers, with a head of its own and a factor of 8")
+
+# ------------------------------------------------------------------ Llama 3.2 Vision (Mllama)
+define("mllama", "llama31", name="Llama 3.2 Vision, self-attention layer",
+       block="DECODER LAYER, SELF-ATTENTION KIND  ×  32 of 40",
+       embed=("token table", ["8 rows past the vocabulary:", "the image token first"]),
+       stack=("self + cross layers", ["11B: 40 × 4096", "cross at 3, 8, 13, …, 38"]),
+       head=("own projection", ["the vocabulary's rows only", "no image token"]),
+       pattern="".join("X" if i % 5 == 3 else "F" for i in range(40)),
+       note="the 32 self-attention layers are Llama 3.1 8B's; the vision encoder and its projection feed the other 8")
+define("mllama-cross", "mllama", name="Llama 3.2 Vision, cross-attention layer",
+       block="DECODER LAYER, CROSS-ATTENTION KIND  ×  8 of 40",
+       a_mix=("cross-attention", ["Q: text · K, V: image tokens", "GQA 4:1 · head 128"], "c-attention.html#cross"),
+       a_res=("tanh g", ["g₀ = 0"]), m_res=("tanh g", ["g₀ = 0"]),
+       qk=("RMS per head", ["on q and on k", "learned gain"]),
+       pos=None,
+       mask=("per-token tile mask", ["the image the token follows", "none seen: every key"], "c-attention.html#cross"),
+       note="both residuals start closed: at tanh(0) = 0 the layer is the identity, and the stack is Llama 3.1")
 
 # ------------------------------------------------------------------ nanochat
 NRMS = ("RMSNorm", ["no gain (ones)"])
@@ -167,6 +210,34 @@ define("qwen35-linear", "qwen35", name="Qwen3.5, DeltaNet layer",
        mask=("causal", ["by recurrence"], "c-deltanet.html#state"),
        gate=("gated RMSNorm", ["w · x̂ · SiLU(z)"], "c-deltanet.html#block"),
        note="the feed-forward sublayer is the full layer's: only the token mixer changes kind")
+
+# ------------------------------------------------------------------ Olmicro
+ORMS = ("RMSNorm", ["pre-norm"])
+OPOST = ("RMSNorm", ["peri-norm"])
+define("olmicro", "qwen35", name="Olmicro, full-attention layer",
+       block="DECODER LAYER, FULL KIND  ×  L / 5   (every fifth layer)",
+       embed=("token table × √D → RMS", ["scaled first, then", "a gained RMS norm"], "c-embed.html#order"),
+       stack=("Patterned (hybrid)", ["275M: 10 × 640", "4 DeltaNet : 1 full"]),
+       head=("own projection", ["D → V, no bias"]),
+       tied=False,
+       final=("RMSNorm", ["learned gain"]),
+       layers="RMSNorm ε 1e-6 · SiLU · no biases",
+       a_pre=ORMS, m_pre=ORMS, a_post=OPOST, m_post=OPOST,
+       a_mix=("causal attention", ["8 q / 8 kv to 450M", "16 q / 8 kv above · head 128"]),
+       qk=("RMS per head", ["learned gain"]),
+       pos=None,
+       gate=("σ(W_g x) ⊙ y", ["per channel", "a projection of its own"]),
+       pattern="DDDDF" * 2,
+       note="no positional encoding anywhere: the attention layers see order only through the DeltaNet layers' writes")
+define("olmicro-linear", "olmicro", name="Olmicro, DeltaNet layer",
+       block="DECODER LAYER, LINEAR KIND  ×  4L / 5",
+       a_mix=("gated DeltaNet", ["8 or 16 heads · k 128, v 256", "state 256 × 128 per head"], "c-deltanet.html", "mix"),
+       qk=("L2 per head", ["inside the rule"], "c-deltanet.html#rule"),
+       pos=("short causal conv", ["4 taps, depthwise", "no RoPE"], "c-deltanet.html#block"),
+       score=("the delta rule", ["decay g · write β = 2σ", "no softmax"], "c-deltanet.html#beta"),
+       mask=("causal", ["by recurrence"], "c-deltanet.html#state"),
+       gate=("gated RMSNorm", ["w · x̂ · SiLU(z)"], "c-deltanet.html#block"),
+       note="the feed-forward sublayer and both pairs of norms are the full layer's: only the token mixer changes kind")
 
 # ------------------------------------------------------------------ ModernBERT and Laya
 LN = ("LayerNorm", ["no bias · pre-norm"])

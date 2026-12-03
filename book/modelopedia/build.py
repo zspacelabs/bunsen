@@ -63,7 +63,8 @@ PARTS = [
     ("II · Vision transformers", [img("tx-algebra")] + [img(s) for s in IMETA if s.startswith("t-")]),
     ("II · Vision families", [img(s) for s in ("f-vit", "f-deit", "f-clip", "f-dino", "f-beit", "f-cait", "f-xcit", "f-swin")]),
     ("III · Language models", [lng("algebra", "lm-algebra")] + [lng(s, "l-" + s[2:]) for s in LMETA if s.startswith("c-")]),
-    ("III · Language families", [lng(s) for s in ("f-nanochat", "f-qwen3", "f-gemma", "f-qwen35", "f-modernbert", "f-laya")]),
+    ("III · Language families", [lng(s) for s in ("f-llama", "f-mllama", "f-nanochat", "f-qwen3", "f-gemma", "f-qwen35", "f-olmicro",
+                                              "f-modernbert", "f-laya")]),
     ("IV · Speech", [lng("sp-algebra")] + [lng(s) for s in LMETA if s.startswith("s-")]),
     ("IV · Speech families", [lng(s) for s in ("f-whisper", "f-qwen3asr", "f-voxtral", "f-parakeet", "f-qwen3tts", "f-zonos3")]),
     ("Back matter", [("references", "References", "Back matter", "The papers behind every family and combinator.", "atlas")]),
@@ -119,7 +120,7 @@ def atlas_map():
         ("vision encoder", "tx-algebra.html", [("patches · tokens", "conv"), ("encoder blocks", "mix"), ("token pool · head", "pool")],
          "ViT · DeiT · DINOv2 · XCiT · Swin"),
         ("language model", "lm-algebra.html", [("token embedding", "io"), ("decoder layers", "mix"), ("norm · head", "io")],
-         "nanochat · Qwen · Gemma · ModernBERT"),
+         "Llama · Qwen · Gemma · Olmicro · ModernBERT"),
         ("speech model", "sp-algebra.html", [("front end · encoder", "conv"), ("bridge · decoder", "mix"), ("search | codec", "reg")],
          "Whisper · Parakeet · Qwen3-TTS · ZONOS3"),
     ]
@@ -158,6 +159,8 @@ SEE_ALSO = {
     "s-encoder": [("t-patch", "patch embedding, vision's stem")],
     "s-stem": [("t-patch", "patch embedding, vision's stem"), ("t-merge", "patch merging")],
     "s-codec": [("t-merge", "patch merging, the downward twin of a patch-up")],
+    "f-mllama": [("f-vit", "the ViT its vision encoder is"), ("t-patch", "patch embedding and position embeddings"),
+                 ("s-bridge", "the four ways audio meets text")],
 }
 
 

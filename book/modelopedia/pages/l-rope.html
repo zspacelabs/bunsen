@@ -1,7 +1,8 @@
 <div class="prose">
 <p>Attention by itself is blind to order: permute the keys and values together and every output is unchanged. Every
-decoder kit here tells attention where tokens are with the rotary position embedding (RoPE){{cite:su2021}}, which has
-no parameters, adds nothing to the stream, and makes every score a function of relative position.</p>
+decoder kit here but one tells attention where tokens are with the rotary position embedding
+(RoPE){{cite:su2021}}, which has no parameters, adds nothing to the stream, and makes every score a function of
+relative position. The exception, Olmicro, is at the <a href="#none">end of the chapter</a>.</p>
 </div>
 
 <section>
@@ -32,9 +33,10 @@ known as adjusting the base frequency{{cite:xiong2023}}. The kits trace that tre
 <div class="tbl-wrap"><table>
 <thead><tr><th>θ</th><th>who</th><th>context</th></tr></thead>
 <tbody>
-<tr><td>10⁴</td><td>nanochat 2025, Gemma 1 and 2, Gemma 3's and ModernBERT's local tables</td><td>2K–8K, or a local window</td></tr>
+<tr><td>10⁴</td><td>Llama 2, nanochat 2025, Gemma 1 and 2, Gemma 3's and ModernBERT's local tables</td><td>2K–8K, or a local window</td></tr>
 <tr><td>10⁵</td><td>nanochat 2026</td><td>2K</td></tr>
 <tr><td>1.6·10⁵</td><td>ModernBERT's global table</td><td>8K</td></tr>
+<tr><td>5·10⁵</td><td>Llama 3, 3.1 and 3.2</td><td>8K; 128K once <a href="#parts">scaled by parts</a></td></tr>
 <tr><td>10⁶</td><td>Qwen3, Gemma 3's global table</td><td>32K–128K</td></tr>
 <tr><td>5·10⁶</td><td>Qwen3-4B 2507</td><td>256K</td></tr>
 <tr><td>10⁷</td><td>Qwen3.5</td><td>256K</td></tr>
@@ -75,6 +77,32 @@ recovers most of it{{cite:chen2023pi}}. Gemma 3 4B applies this to its global ta
 </section>
 
 <section>
+<h2 id="parts">Scaling by parts</h2>
+<figure class="fig">{{fig:rope_parts}}
+<figcaption><b>Which pairs are slowed.</b> Linear scaling divides every frequency by the factor. Scaling by parts
+leaves the fast pairs alone and slows only the pairs that are slower than the trained context.</figcaption></figure>
+<p>Linear scaling treats every pair alike, and that is its weakness. The fastest pairs turn every few tokens, and
+they are what lets attention tell a token from its neighbour. Slowing them by 8 blurs exactly the distinctions a
+model uses most. They also had no need of it: a pair that turns many times within the trained context has shown the
+model its whole circle, and any position, however far out, lands on an angle it knows.</p>
+<p><b>NTK-by-parts</b> scaling acts on each pair according to its wavelength
+<span class="math">λ</span> against the trained context <span class="math">C</span>{{cite:peng2023yarn}}. Pairs with
+<span class="math">C/λ</span> above a high threshold are kept. Pairs with <span class="math">C/λ</span> below a low
+threshold, which never completed a turn in training, are divided by the factor, as in linear scaling. Pairs between
+the two are blended. Llama 3.1 uses it with thresholds of 4 and 1 over a trained context of 8192 and a factor of 8,
+and Llama 3.2 with a factor of 32 (<a href="f-llama.html#llama31">Llama 3.1 and 3.2</a>).</p>
+<p id="yarn"><b>YaRN</b> is the method the same paper builds on that scaling{{cite:peng2023yarn}}. It places the blend
+as a linear ramp over the pair index, between the pair that fits 32 turns into the trained context and the pair
+that fits one. It also adds a correction to attention's temperature: the rotary tables are multiplied by
+<span class="math">0.1·ln f + 1</span>, which scales every score by that number squared, since both the query and
+the key pass through the tables. Long contexts spread the softmax over more keys, and the sharper temperature
+compensates. Qwen3's model cards give a YaRN recipe for contexts past the native 32K, a factor of 4 over 32 768
+positions, and the kit reads it from a checkpoint's config when it is there.</p>
+<p>All three are settings of one rotary table: its frequencies are computed once, by whichever rule the config
+names, and the rotation itself is unchanged.</p>
+</section>
+
+<section>
 <h2 id="conventions">Conventions</h2>
 <p>Two choices don't change what RoPE computes, but a checkpoint is trained under one of them, and applying the other
 silently ruins it:</p>
@@ -88,7 +116,20 @@ only on the angle between query and key, so a model is fine either way, but only
 </ul>
 <p>nanochat's 2025 model also kept its rotary tables rounded to bf16, and its checkpoints were trained with those
 rounded angles. The kit reproduces the rounding; the 2026 model computes exact tables.</p>
+</section>
+
+<section>
+<h2 id="none">No positions at all</h2>
+<p>A causal decoder does not strictly need a positional encoding. The causal mask already makes position
+<span class="math">t</span> a function of exactly <span class="math">t</span> tokens, and a stack can learn to
+recover order from that; decoders trained with no positional encoding have been found to generalize to longer
+sequences at least as well as those with one{{cite:kazemnejad2023nope}}. <a href="f-olmicro.html">Olmicro</a> is built
+that way. Its attention layers rotate nothing, and its DeltaNet layers, like Qwen3.5's, take their order from a
+short convolution and a recurrence. bunsen expresses it as a rotary table that rotates no dimensions, so the
+POSITIONS socket on Olmicro's board is empty.</p>
+<p>Llama 3.2 Vision's <a href="c-attention.html#cross">cross-attention layers</a> are unrotated for a different
+reason: their keys are image tokens, which carry positions of their own.</p>
 <div class="callout defer"><span class="t">Used by</span>
-every attention layer in the kits, except Laya's head layers (no positions of their own) ·
-the DeltaNet layers take none</div>
+every self-attention layer in the kits, except Olmicro's and Laya's head layers (no positions of their own) ·
+cross-attention and DeltaNet layers take none</div>
 </section>

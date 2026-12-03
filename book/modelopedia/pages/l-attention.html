@@ -1,5 +1,5 @@
 <div class="prose">
-<p>Attention is the token mixer of every kit but Qwen3.5's linear layers. It lets each position read a weighted mix
+<p>Attention is the token mixer of every layer in the kits but the linear layers of Qwen3.5 and Olmicro. It lets each position read a weighted mix
 of other positions, with weights computed from the content itself. bunsen builds every variant in this part from one
 module, <code>CausalSelfAttention</code>; what separates Qwen3's attention from Gemma 2's or ModernBERT's is config.</p>
 </div>
@@ -37,8 +37,8 @@ and value head across all query heads, which cuts the cache by <span class="math
 Grouped-query attention (GQA) interpolates: <span class="math">H<sub>kv</sub></span> groups, each shared by
 <span class="math">H / H<sub>kv</sub></span> query heads, recovering nearly all of full attention's quality at a
 fraction of its cache{{cite:ainslie2023}}.</p>
-<p>The kits cover the whole range: nanochat and ModernBERT use full MHA; Qwen3 groups 2:1 at 0.6B and 4:1 at 4B and
-8B; Gemma 2 groups 2:1; Gemma 1 2B and Gemma 3 1B are pure MQA (one key/value head); Qwen3.5 groups 4:1 to 6:1 in
+<p>The kits cover the whole range: nanochat, ModernBERT and Llama 2's 7B and 13B use full MHA; Llama 3 groups 4:1;
+Qwen3 groups 2:1 at 0.6B and 4:1 at 4B and 8B; Gemma 2 groups 2:1; Gemma 1 2B and Gemma 3 1B are pure MQA (one key/value head); Qwen3.5 groups 4:1 to 6:1 in
 its attention layers.</p>
 </section>
 
@@ -66,7 +66,36 @@ values, the most effective{{cite:qiu2025}}. They give two reasons. The gate adds
 output projections, which are otherwise one low-rank linear map. And it is input-dependent and sparse, so a head can
 switch itself off. Softmax weights must sum to one, so a head with nothing to say otherwise learns to dump its mass
 on the first token, the <i>attention sink</i> of streaming models{{cite:xiao2024}}; with the gate, sinks largely
-disappear. bunsen also supports a headwise gate (one scalar per head), which no language kit uses.</p>
+disappear.</p>
+<p>The gate has three forms in bunsen, and the first two compute the same thing. Qwen3.5's per-channel gate takes
+its weights from the widened <span class="math">W<sub>Q</sub></span>. <a href="f-olmicro.html">Olmicro</a>'s
+per-channel gate has a bias-free projection of its own, <span class="math">D → H·d</span>, which is how its
+checkpoints store it. A headwise gate, one scalar per head from a <span class="math">D → H</span> projection, scales
+each head's whole output; no language kit uses it.</p>
+</section>
+
+<section>
+<h2 id="cross">Cross-attention</h2>
+<figure class="fig">{{fig:cross_mixer}}
+<figcaption><b>Another sequence's keys.</b> The queries are the decoder's. The keys and values are projections of a
+source the decoder did not produce, and a mask says which part of it each query may read.</figcaption></figure>
+<p>Self-attention's queries, keys and values all come from the layer's own stream. Cross-attention takes its keys
+and values from a different sequence, the <i>source</i>, and is otherwise the same computation: the same heads and
+grouping, the same softmax, the same output projection. It was the original Transformer's link from decoder to
+encoder{{cite:vaswani2017}}, and it is how <a href="f-whisper.html">Whisper</a> reads its audio
+(<a href="s-bridge.html#cross">bridges</a>).</p>
+<p>In the language kits it appears as a token mixer of its own kind, in the same socket as self-attention and the
+DeltaNet. A layer of <a href="f-mllama.html">Llama 3.2 Vision</a> that cross-attends has no self-attention: the
+mixer of that layer <i>is</i> the cross-attention. Three things differ from the self-attention beside it:</p>
+<ul>
+<li><b>No causal mask, and no rotary table.</b> The source is not ordered in the decoder's time. The whole of it is
+available at every step.</li>
+<li><b>A mask per query.</b> Each text token has its own row of permissions over the source. In Llama 3.2 Vision a
+token sees the tiles of the image it follows. A query whose row is empty either outputs zero or, as that model's
+checkpoints expect, attends to the whole source.</li>
+<li><b>The source is fixed during a decode.</b> Its keys and values are projected once and reused at every step
+(<a href="c-cache.html#cross">decoding state</a>).</li>
+</ul>
 <div class="callout defer"><span class="t">Structure deferred to</span>
 <a href="c-rope.html">rotary positions</a> · <a href="c-mask.html">masks &amp; windows</a> ·
 <a href="c-logits.html">QK-norm, score scale, soft-cap</a> · <a href="c-stream.html#values">the value residual</a> ·

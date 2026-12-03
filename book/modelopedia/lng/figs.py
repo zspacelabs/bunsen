@@ -374,6 +374,233 @@ def rope_scaling():
     return svg(W, H, o, "Rotary scaling")
 
 
+def rope_parts():
+    W, H = 900, 330
+    o = ""
+    x0, x1, y0, y1 = 90, 600, 40, 250
+    d, theta, C, f = 128, 5e5, 8192, 8
+    n = d // 2
+    lo, hi = math.log10(1 / f), 0.0
+
+    def X(i):
+        return x0 + (x1 - x0) * i / (n - 1)
+
+    def Y(m):
+        return y1 - (math.log10(m) - lo) / (hi - lo) * (y1 - y0 - 20) - 10
+
+    o += f'<path d="M{x0},{y0} L{x0},{y1} L{x1},{y1}" class="line"/>'
+    for m, lab in [(1, "× 1"), (0.5, "× ½"), (0.25, "× ¼"), (0.125, "× ⅛")]:
+        o += f'<path d="M{x0},{Y(m):.1f} L{x1},{Y(m):.1f}" class="grid"/>' + text(x0 - 8, Y(m), lab, "xs", "end")
+    lam = [2 * math.pi * theta ** (2 * i / d) for i in range(n)]
+    # NTK-by-parts, as Llama 3.1 sets it: by the wavelength's ratio to the context
+    parts = []
+    for l in lam:
+        r = C / l
+        g = min(1.0, max(0.0, (r - 1) / (4 - 1)))
+        parts.append((1 - g) / f + g)
+    # YaRN: a ramp over the pair index between the pairs that fit 32 turns and 1 turn into the context
+    idx = lambda beta: d * math.log(C / (2 * math.pi * beta)) / (2 * math.log(theta))
+    low, high = math.floor(idx(32)), math.ceil(idx(1))
+    yarn = []
+    for i in range(n):
+        ramp = min(1.0, max(0.0, (i - low) / (high - low)))
+        yarn.append((1 - ramp) + ramp / f)
+    path = lambda v: "M" + " L".join(f"{X(i):.1f},{Y(m):.1f}" for i, m in enumerate(v))
+    o += f'<path d="M{x0},{Y(1/f):.1f} L{x1},{Y(1/f):.1f}" class="ar dash"/>'
+    o += f'<path d="{path(yarn)}" class="curve2"/><path d="{path(parts)}" class="curve"/>'
+    edge = next(i for i, l in enumerate(lam) if l > C)
+    o += f'<path d="M{X(edge):.1f},{y0} L{X(edge):.1f},{y1}" class="line" style="stroke-dasharray:2 3"/>'
+    o += text(X(edge), y0 - 10, "wavelength = the trained context", "xs")
+    o += text((x0 + x1) / 2, y1 + 18, "pair index i: fast pairs on the left, slow pairs on the right (head 128, θ 5·10⁵, 8192 trained, factor 8)", "xs")
+    o += text(30, (y0 + y1) / 2, "frequency multiplier", "xs", "middle", f'transform="rotate(-90 30 {(y0 + y1) / 2})"')
+    lx = 630
+    for j, (cls, ttl, l1, l2) in enumerate([
+            ("ar dash", "linear (position interpolation)", "every pair slowed by the factor:", "the fast pairs lose their resolution"),
+            ("curve", "NTK-by-parts (Llama 3.1, 3.2)", "pairs that turn 4 times or more in the", "trained context kept; under once, slowed"),
+            ("curve2", "YaRN", "the same blend, as a ramp over the pair", "index (32 turns to 1), and a logit scale")]):
+        y = 66 + j * 66
+        o += f'<path d="M{lx},{y} L{lx+34},{y}" class="{cls}"/>' + text(lx + 44, y, ttl, "ttl", "start")
+        o += text(lx + 44, y + 17, l1, "xs", "start") + text(lx + 44, y + 30, l2, "xs", "start")
+    o += text(450, 300, "a pair that completes whole turns inside the trained context already encodes position unambiguously, and is left alone;", "sm")
+    o += text(450, 318, "a pair that never completed a turn only ever saw part of its circle, so its positions are interpolated into that part", "sm")
+    return svg(W, H, o, "Rotary scaling by parts")
+
+
+def cross_mixer():
+    W, H = 940, 320
+    o = ""
+    # the source: image tokens
+    o += text(250, 22, "source: image tokens (not the decoder's own stream)", "ttl")
+    for g, (gx, lab) in enumerate([(120, "image 1's tiles"), (300, "image 2's tiles")]):
+        for j in range(6):
+            o += rect(gx + j * 24, 40, 20, 20, f"b {'conv' if g == 0 else 'pool'}", 3)
+        o += text(gx + 70, 74, lab, "xs")
+    o += arrow([(250, 84), (250, 104)])
+    o += box(170, 106, 160, 40, "K, V = W_k s, W_v s", "conv", "projected once per decode")
+    # the stream: text tokens
+    o += text(250, 300, "the decoder's stream: text tokens, with an image token where each image goes", "xs")
+    labels = ["t", "t", "img", "t", "t", "t", "img", "t", "t"]
+    for j, l in enumerate(labels):
+        k = "io" if l == "t" else ("conv" if j == 2 else "pool")
+        o += rect(100 + j * 34, 254, 28, 24, f"b {k}", 3) + text(114 + j * 34, 267, l if l == "t" else "▣", "xs")
+    o += arrow([(250, 250), (250, 226)])
+    o += box(170, 184, 160, 40, "Q = W_q x", "attn", "one query per text token")
+    o += arrow([(250, 184), (250, 150)], hi=True)
+    o += text(346, 166, "softmax(Q Kᵀ / √d + M) V", "mt", "start")
+    # visibility
+    o += text(730, 22, "M: which image tokens a text token sees", "ttl")
+    mx, my, cw, chh = 610, 56, 20, 20
+    for i, l in enumerate(labels):
+        seen = None if i < 2 else (0 if i < 6 else 1)
+        for j in range(12):
+            g = j // 6
+            if seen is None:
+                cls = "on3"
+            elif g == seen:
+                cls = "on2" if g == 0 else "on"
+            else:
+                cls = "cell"
+            o += rect(mx + j * cw, my + i * chh, cw - 1, chh - 1, cls)
+        o += text(mx - 8, my + i * chh + 10, "text" if l == "t" else "image", "xs", "end")
+    o += text(mx + 60, my - 10, "image 1", "xs") + text(mx + 180, my - 10, "image 2", "xs")
+    o += text(mx + 120, my + 9 * chh + 14, "a token sees the image it follows, and no other;", "xs")
+    o += text(mx + 120, my + 9 * chh + 28, "the rows before any image see nothing, and attend to everything", "xs")
+    return svg(W, H, o, "Cross-attention onto image tokens")
+
+
+def tanh_gate():
+    W, H = 900, 250
+    o = ""
+    sx, y = 40, 150
+    o += f'<path d="M{sx},{y} L430,{y}" class="wire"/>' + text(sx, y - 12, "x", "mt", "start")
+    o += f'<circle cx="{sx+30}" cy="{y}" r="3.5" class="pin"/>'
+    o += f'<path d="M{sx+30},{y} L{sx+30},{y-70} L{sx+56},{y-70}" class="wire"/>'
+    o += box(sx + 58, y - 88, 60, 36, "norm", "norm")
+    o += arrow([(sx + 118, y - 70), (sx + 134, y - 70)])
+    o += box(sx + 136, y - 90, 110, 40, "f", "mix", "attention | MLP")
+    o += arrow([(sx + 246, y - 70), (sx + 280, y - 70)])
+    o += mul(sx + 292, y - 70)
+    o += text(sx + 292, y - 96, "tanh(g)", "mt")
+    o += f'<path d="M{sx+303},{y-70} L{sx+340},{y-70} L{sx+340},{y-11}" class="wire"/>'
+    o += add(sx + 340, y)
+    o += text(230, 196, "y = x + tanh(g) · f(norm(x)),   g a learnt scalar per sublayer", "mt")
+    o += text(230, 222, "one number, not a per-channel γ: the whole branch is faded in or out", "xs")
+    # the curve
+    px, pw, py, ph = 520, 330, 40, 150
+    o += f'<path d="M{px},{py+ph/2} L{px+pw},{py+ph/2} M{px+pw/2},{py} L{px+pw/2},{py+ph}" class="grid"/>'
+    pts = " L".join(f"{px + pw * t / 100:.1f},{py + ph / 2 - (ph / 2 - 6) * math.tanh(-3 + 6 * t / 100):.1f}" for t in range(101))
+    o += f'<path d="M{pts}" class="curve"/>'
+    gx = lambda g: px + pw * (g + 3) / 6
+    gy = lambda g: py + ph / 2 - (ph / 2 - 6) * math.tanh(g)
+    for g, lab, dy in [(0.0, "g = 0: closed", 16), (math.pi / 4, "g = π/4: tanh ≈ 0.66", 14)]:
+        o += f'<circle cx="{gx(g):.1f}" cy="{gy(g):.1f}" r="4.5" class="on"/>'
+        o += text(gx(g) + 10, gy(g) + dy, lab, "xs", "start")
+    o += text(px + pw, py + ph / 2 + 12, "g", "mt", "end") + text(px + pw / 2 - 8, py + 6, "1", "xs", "end")
+    o += text(px + pw / 2, 216, "the decoder's cross-attention layers start closed;", "xs")
+    o += text(px + pw / 2, 230, "the vision encoder's global layers start two-thirds open", "xs")
+    return svg(W, H, o, "A tanh-gated residual")
+
+
+def mllama_macro():
+    W, H = 960, 330
+    o = ""
+    o += rect(20, 40, 70, 70, "cell") + f'<path d="M55,40 L55,110 M20,75 L90,75" class="line"/>'
+    o += text(55, 124, "an image, cut in", "xs") + text(55, 137, "up to 4 tiles", "xs")
+    o += arrow([(92, 75), (116, 75)])
+    o += box(118, 46, 150, 58, "vision encoder", "mix", "32 + 8 layers, width 1280")
+    o += arrow([(268, 75), (290, 75)])
+    o += box(292, 50, 120, 50, "6 layers' outputs", "io", "side by side: 7680")
+    o += arrow([(412, 75), (434, 75)])
+    o += box(436, 50, 120, 50, "projection", "conv", "7680 → 4096, biased")
+    o += arrow([(556, 75), (580, 75)])
+    o += box(582, 50, 150, 50, "image tokens", "pool", "1601 per tile")
+    # the decoder
+    o += text(150, 150, "the decoder: 40 layers", "ttl", "start")
+    lx, lw = 40, 21
+    for i in range(40):
+        cross = i % 5 == 3
+        o += rect(lx + i * lw, 210, lw - 4, 40, f"b {'pool' if cross else 'attn'}", 3)
+        if cross:
+            cx = lx + i * lw + (lw - 4) / 2
+            o += f'<path d="M{cx},{170} L{cx},{206}" class="ar" marker-end="url(#ah)"/>'
+    o += f'<path d="M657,100 L657,170 L{lx + 3 * lw + 8},170" class="ar"/>'
+    o += f'<path d="M{lx + 38 * lw + 8.5},170 L657,170" class="ar"/>'
+    o += text(420, 160, "keys and values for every cross-attention layer", "xs")
+    o += arrow([(lx - 20, 230), (lx - 2, 230)]) + text(lx - 22, 216, "text", "xs", "end")
+    o += arrow([(lx + 40 * lw - 2, 230), (lx + 40 * lw + 20, 230)])
+    o += box(lx + 40 * lw + 22, 210, 54, 40, "head", "io")
+    o += rect(40, 272, 14, 14, "b attn", 3) + text(60, 279, "32 self-attention layers: Llama 3.1 8B's, over the text", "xs", "start")
+    o += rect(360, 272, 14, 14, "b pool", 3) + text(380, 279, "8 cross-attention layers, at 3, 8, 13, …, 38: text queries over the image tokens, tanh-gated", "xs", "start")
+    o += text(480, 312, "the image never enters the token sequence: a prompt holds one image token per image, and the cross layers do the reading", "sm")
+    return svg(W, H, o, "Llama 3.2 Vision")
+
+
+def mllama_vision():
+    W, H = 960, 300
+    o = ""
+    items = [(16, 96, "a tile", "io", "560², 3 ch"), (126, 110, "patch embed", "conv", "14×14, no bias"),
+             (250, 124, "+ tile embedding", "norm", "tanh-gated, g₀ = 0"), (388, 96, "class token", "io", "1 + 1600"),
+             (498, 132, "+ positions", "norm", "(1−t)·shared + t·per tile"), (644, 60, "LN", "norm", None)]
+    for i, (x, w, l, k, sub) in enumerate(items):
+        o += box(x, 40, w, 46, l, k, sub)
+        if i + 1 < len(items):
+            o += arrow([(x + w, 63), (items[i + 1][0] - 2, 63)])
+    o += f'<path d="M704,63 L930,63 L930,112 L30,112 L30,150" class="ar" marker-end="url(#ah)"/>'
+    o += text(480, 104, "all of an image's tiles together: 4 × 1608 tokens", "xs")
+    lx, lw = 60, 15
+    taps = {3, 7, 15, 23, 30}
+    for i in range(32):
+        o += rect(lx + i * lw, 152, lw - 3, 34, "on" if i in taps else "b attn", 2)
+        if i in taps:
+            cx = lx + i * lw + (lw - 3) / 2
+            o += f'<path d="M{cx},186 L{cx},236" class="ar hi"/>'
+    o += text(lx + 16 * lw, 142, "32 layers: pre-norm, bidirectional attention, GELU MLP", "xs")
+    gx = lx + 32 * lw + 10
+    o += arrow([(lx + 32 * lw - 2, 169), (gx, 169)])
+    o += box(gx + 2, 152, 40, 34, "LN", "norm")
+    o += arrow([(gx + 42, 169), (gx + 54, 169)])
+    o += box(gx + 56, 152, 104, 34, "+ tile embedding", "norm", cls_text="xs")
+    o += arrow([(gx + 160, 169), (gx + 172, 169)])
+    for i in range(8):
+        o += rect(gx + 174 + i * lw, 152, lw - 3, 34, "b pool", 2)
+    o += text(gx + 174 + 4 * lw, 142, "8 global layers, tanh-gated", "xs")
+    ex = gx + 174 + 8 * lw
+    o += f'<path d="M{ex},169 L{ex+30},169 L{ex+30},236" class="ar hi"/>'
+    o += f'<path d="M{lx + 3 * lw + 6},236 L{ex+30},236" class="ar hi"/>'
+    o += arrow([(480, 236), (480, 252)], hi=True)
+    o += box(380, 254, 200, 34, "concatenate: 6 × 1280 = 7680", "io", cls_text="xs")
+    o += text(760, 262, "layers 3, 7, 15, 23 and 30 are read out", "xs") + text(760, 276, "beside the last global layer", "xs")
+    return svg(W, H, o, "Llama 3.2 Vision's encoder")
+
+
+def neg_eigen():
+    W, H = 900, 250
+    o = ""
+    o += text(250, 22, "what one write does to the value stored at key k", "ttl")
+    cur, tgt = 110, 230
+    o += f'<path d="M{cur},56 L{cur},150 M{tgt},56 L{tgt},150" class="line" style="stroke-dasharray:2 3"/>'
+    o += text(cur, 46, "Sᵀk: what the key returns now", "xs") + text(tgt + 30, 46, "v: the value written", "xs", "start")
+    for j, (b, lab) in enumerate([(0.5, "β = ½: halfway there"), (1.0, "β = 1: overwritten"), (2.0, "β = 2: reflected through v")]):
+        yy, end = 78 + j * 28, cur + b * (tgt - cur)
+        o += f'<circle cx="{cur}" cy="{yy}" r="4" class="dot"/>' + arrow([(cur, yy), (end, yy)], hi=b > 1)
+        o += text(end + 10, yy, lab, "xs", "start")
+    o += text(250, 196, "Sᵀk ← Sᵀk + β (v − Sᵀk): the error left along k is (1 − β) times what it was", "mt")
+    # the eigenvalue line
+    o += text(700, 22, "the transition's eigenvalue along k: 1 − β", "ttl")
+    ax0, ax1, ay = 540, 860, 110
+    o += f'<path d="M{ax0},{ay} L{ax1},{ay}" class="line"/>'
+    X = lambda e: ax0 + (e + 1) / 2 * (ax1 - ax0)
+    o += rect(X(0), ay - 14, X(1) - X(0), 28, "b conv", 3) + text((X(0) + X(1)) / 2, ay, "β = σ ∈ (0, 1)", "xs")
+    o += rect(X(-1), ay - 14, X(0) - X(-1), 28, "b attn", 3) + text((X(-1) + X(0)) / 2, ay, "β = 2σ only", "xs")
+    for e in (-1, 0, 1):
+        o += text(X(e), ay + 28, str(e), "xs")
+    o += text(700, 166, "a positive eigenvalue can only shrink what is stored;", "xs")
+    o += text(700, 180, "a negative one flips its sign each step, which is what", "xs")
+    o += text(700, 194, "a state needs to count parity or track a toggle", "xs")
+    o += text(450, 232, "scaling the write strength's sigmoid by 2 opens the left half of the line (Olmicro's linear_allow_neg_eigval)", "sm")
+    return svg(W, H, o, "Write strength and negative eigenvalues")
+
+
 # ================================================================== masks & windows
 
 def mask_kinds():

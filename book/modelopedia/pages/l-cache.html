@@ -34,9 +34,18 @@ windowed layer drops what it can no longer see.</p>
 <p>A gated DeltaNet layer's state is its matrix <span class="math">S</span> (one 128 × 128 matrix per value head)
 and its convolution's last three inputs, whatever the context length. A hybrid stack keeps two caches side by side.
 Attention layers take consecutive slots in a KV cache, and DeltaNet layers take consecutive slots in a state cache:
-Qwen3.5-0.8B's 6 attention layers index a KV cache 0–5, and its 18 linear layers a state cache 0–17. A KV cache can
+Qwen3.5-0.8B's 6 attention layers index a KV cache 0–5, and its 18 linear layers a state cache 0–17. Olmicro's
+stacks are split the same way, one layer in five to the KV cache. A KV cache can
 be truncated to any earlier position. A recurrent state cannot, because it has folded its whole prefix into one
 matrix; rewinding means restoring a snapshot.</p>
+</section>
+
+<section>
+<h2 id="cross">A fixed source</h2>
+<p>A <a href="c-attention.html#cross">cross-attention</a> layer's keys and values are projections of its source,
+which does not change while the model generates. They are computed once, when the source is set, and kept in slots
+of the KV cache that are never appended to. Llama 3.2 Vision sets its images before the prompt is prefilled, and
+every later step reads the same image keys. Whisper's decoder treats its audio the same way.</p>
 </section>
 
 <section>

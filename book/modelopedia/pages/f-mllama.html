@@ -1,0 +1,81 @@
+<div class="prose">
+<p>Llama 3.2 Vision{{cite:meta2024llama32vision}} gives a Llama 3.1 decoder eyes without changing a single one of
+its layers. A vision encoder turns an image into tokens, and eight new <b>cross-attention layers</b>, placed between
+the decoder's own, let the text read them. Each new layer's residuals pass through a <b>tanh gate</b> that starts
+closed, so the model begins as the text model it was built on. In <code>transformers</code>, and in bunsen's kit, the
+model is called Mllama.</p>
+</div>
+
+<section>
+<h2 id="model">The model</h2>
+<figure class="fig">{{fig:mllama_macro}}
+<figcaption><b>Two towers and a bridge.</b> The vision encoder runs once per image. Its tokens are projected to the
+decoder's width and become the keys and values of every cross-attention layer.</figcaption></figure>
+<p>The decoder has 40 layers. Thirty-two are Llama 3.1 8B's self-attention layers, unchanged. The other eight, at
+positions 3, 8, 13 and so on to 38, hold a cross-attention in place of the self-attention. The image is never
+spliced into the token sequence: a prompt carries a single image token where each image belongs, and that token's
+embedding row is one of eight the table has past the text vocabulary. The head scores the text vocabulary alone.</p>
+<p>This is Flamingo's design{{cite:alayrac2022flamingo}}: keep a pretrained language model intact, interleave
+cross-attention layers that read a vision encoder's output, and gate them so that training starts from the language
+model's behaviour. It is one of two ways a decoder in this book takes in another modality. The other is to
+<a href="s-bridge.html#splice">splice</a> the foreign tokens into the prompt, as Qwen3-ASR does with audio.</p>
+</section>
+
+<section>
+<h2 id="cross">The cross-attention layer</h2>
+<p><b>Design change.</b> Against the self-attention layer beside it:</p>
+<ul>
+<li><b>The token mixer is <a href="c-attention.html#cross">cross-attention</a>.</b> Queries come from the text stream,
+keys and values from the image tokens, with the decoder's grouping of 32 query heads over 8.</li>
+<li><b>QK-norm, and no rotary table.</b> An RMS norm with a learned gain on each query and key head. The image tokens
+carry their own positions, so the scores are not rotated.</li>
+<li><b>A mask per token.</b> A text token sees the tiles of the image it follows and no other image.</li>
+<li><b>Both residuals gated.</b> The attention's output and the feed-forward's are each multiplied by
+<span class="math">tanh(g)</span> of a learnt scalar that starts at zero
+(<a href="c-sublayer.html#gate">the gated residual</a>).</li>
+</ul>
+<p><b>Why.</b> With both gates at zero the layer is exactly the identity, and the 40-layer model computes what Llama
+3.1 computes. Training then opens the gates as far as the image helps. The model card describes the result as an
+adapter trained onto the language model{{cite:meta2024llama32vision}}. The norms on the queries and keys bound the
+scores between two streams that were never trained to share a scale
+(<a href="c-logits.html#qknorm">QK-norm</a>). That last sentence is this book's reading.</p>
+<p>Two cases have no image to read. A text token that comes before any image sees no tile. Its cross-attention
+then attends to every image token, as upstream's mask leaves it, and its feed-forward update in that layer is
+dropped. A prompt with no image at all skips the cross-attention layers entirely.</p>
+<p class="circuit-key">Circuit key: the top row is the chassis; the board below is one layer, drawn as its two
+residual sublayers, with the token mixer opened up in the middle panel. Solid chips are injected components (click
+one for its chapter); dashed sockets are empty. <b>Δ</b> marks the sockets a variant changes relative to its parent.</p>
+{{circuit:mllama|The self-attention kind: Llama 3.1 8B's layer in a longer, patterned stack, with eight more embedding rows.}}
+{{circuit:mllama-cross|The cross kind: the mixer reads another sequence, under QK-norm and a tile mask, and both residuals carry a gate.}}
+</section>
+
+<section>
+<h2 id="vision">The vision encoder</h2>
+<figure class="fig">{{fig:mllama_vision}}
+<figcaption><b>Tiles, two stacks, six read-outs.</b> Every layer attends over all of an image's tiles at once. The
+highlighted layers' outputs are kept and joined to the last layer's, channel-wise.</figcaption></figure>
+<p>The encoder is a ViT of this book's <a href="tx-algebra.html">part II</a>, with the changes that tiling needs. It
+is built from the same decoder blocks as the language models, with a bidirectional mask.</p>
+<ul>
+<li><b>Tiles.</b> An image is resized and cut into at most four square tiles, 560 pixels a side in the Instruct
+model and 448 in the base model. Each tile is cut into 14-pixel patches by a bias-free
+<a href="t-patch.html">patch embedding</a> and gets a class token: 1601 tokens a tile at 560 pixels.</li>
+<li><b>Gated position embeddings.</b> A tile's tokens get a position embedding that blends two tables, one shared by
+every tile and one specific to the tile's place in its arrangement, as
+<span class="math">(1 − tanh g)·shared + tanh g·per-tile</span>. A separate embedding per tile, scaled by
+<span class="math">tanh</span> of its own gate, is added before the stack and again before the global layers. With
+the gates at zero the encoder treats each tile as a separate image.</li>
+<li><b>Two stacks.</b> Thirty-two pre-norm layers (LayerNorm, attention without biases, a GELU MLP), then eight more
+of the same layer with tanh-gated residuals, starting at <span class="math">g = π/4</span>. Upstream calls them the
+local and the global layers.</li>
+<li><b>Several read-outs.</b> The output is the last global layer's tokens with the outputs of five earlier layers
+(3, 7, 15, 23 and 30) set beside them: 6 × 1280 = 7680 channels a token, which one biased linear layer projects to
+the decoder's 4096.</li>
+</ul>
+<p>The encoder pads each tile's tokens to a multiple of 8, and hides padding from padding only: real tokens can
+attend to it. bunsen keeps that mask as upstream has it, because the weights were trained under it.</p>
+<div class="callout defer"><span class="t">Structure deferred to</span>
+<a href="f-llama.html#llama31">Llama 3.1</a> · <a href="c-attention.html#cross">cross-attention</a> ·
+<a href="c-sublayer.html#gate">the tanh-gated residual</a> · <a href="c-logits.html#qknorm">QK-norm</a> ·
+<a href="f-vit.html">ViT</a> · <a href="c-cache.html#cross">cross-attention in the cache</a></div>
+</section>

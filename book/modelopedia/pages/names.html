@@ -100,7 +100,7 @@ and only some of those words are architecture. Speech checkpoints follow the sam
 <div class="tbl-wrap"><table>
 <thead><tr><th>word</th><th>examples</th><th>what it means</th><th>architecture?</th></tr></thead>
 <tbody>
-<tr><td>generation</td><td><code>gemma-2</code>, <code>gemma-3</code>, <code>Qwen3</code> → <code>Qwen3.5</code>, nanochat <code>2026</code></td>
+<tr><td>generation</td><td><code>Llama-2</code> → <code>Llama-3.2</code>, <code>gemma-2</code>, <code>gemma-3</code>, <code>Qwen3</code> → <code>Qwen3.5</code>, nanochat <code>2026</code></td>
 <td>a new design: the only word that reliably changes the circuit</td><td><b>yes</b></td></tr>
 <tr><td>size</td><td><code>270m</code>, <code>1b</code>, <code>0.6B</code>, <code>27B</code>, <code>d20</code></td>
 <td>width, depth, head counts, window; read from the geometry, never from the name</td><td>no (but see below)</td></tr>
@@ -112,13 +112,15 @@ and only some of those words are architecture. Speech checkpoints follow the sam
 <td>whether the model thinks before answering; a template and training matter</td><td>no</td></tr>
 <tr><td>date</td><td><code>2507</code></td><td>a refresh: Qwen3-4B-2507 also raised its rotary base to 5·10⁶ for a 256K context</td>
 <td>one number</td></tr>
-<tr><td>purpose</td><td><code>Qwen3Guard-Gen</code>, <code>SafeRL</code></td><td>the same model tuned for moderation or safety</td><td>no</td></tr>
+<tr><td>modality</td><td><code>-Vision</code></td><td>Llama 3.2 Vision: a vision encoder and cross-attention layers added to the decoder</td><td><b>yes</b></td></tr>
+<tr><td>purpose</td><td><code>Llama-Guard-3</code>, <code>Qwen3Guard-Gen</code>, <code>SafeRL</code></td><td>the same model tuned for moderation or safety</td><td>no</td></tr>
 <tr><td>encoder</td><td><code>ModernBERT-base</code>, <code>mmBERT-base</code></td><td>BERT-style sizes; <code>mm</code> is massively multilingual (a 256k vocabulary)</td><td>the vocabulary only</td></tr>
 </tbody></table></div>
 <p>Size words sometimes carry a real structural choice, because families vary their structure with size. Gemma 1's
 <code>2b</code> uses multi-query attention and <code>7b</code> full multi-head. Qwen3 ties its head to the embedding up
 to 4B and gives <code>8B</code> its own. Gemma 3's <code>4b</code> doubles the window and scales its global rotary
-table. The book treats these as parameters of one circuit, and notes them in the family chapters.</p>
+table. Llama 3.2 ties the head of its <code>1B</code> and <code>3B</code>, and Olmicro groups its attention heads only
+from <code>810m</code> up. The book treats these as parameters of one circuit, and notes them in the family chapters.</p>
 </section>
 
 <section>
@@ -130,6 +132,11 @@ table. The book treats these as parameters of one circuit, and notes them in the
 <tr><td><code>gemma-3-4b-pt</code></td><td>generation 3, 4B, pretrained; the text model of a multimodal checkpoint</td><td>Gemma 3: window 1024, global table × 8</td></tr>
 <tr><td><code>gemma-2-9b</code></td><td>generation 2, 9B, pretrained</td><td><a href="f-gemma.html#gemma2">Gemma 2</a>: 42 layers, soft-caps</td></tr>
 <tr><td><code>gemma-2b</code></td><td>generation 1 (no number), 2B</td><td><a href="f-gemma.html#gemma1">Gemma</a>: MQA</td></tr>
+<tr><td><code>Llama-2-7b-chat</code></td><td>Llama, generation 2, 7B, tuned to chat</td><td><a href="f-llama.html#llama2">Llama 2</a>: MHA, θ 10⁴</td></tr>
+<tr><td><code>Llama-3.2-1B-Instruct</code></td><td>generation 3.2, 1B, instruction-tuned</td><td><a href="f-llama.html#llama31">Llama 3.2</a>: tied head, rotary × 32 by parts</td></tr>
+<tr><td><code>Llama-Guard-3-8B</code></td><td>Llama 3.1 8B tuned to classify content against a safety policy</td><td><a href="f-llama.html#llama31">Llama 3.1</a>, own head</td></tr>
+<tr><td><code>Llama-3.2-11B-Vision-Instruct</code></td><td>generation 3.2, 11B with its vision encoder, instruction-tuned</td><td><a href="f-mllama.html">Llama 3.2 Vision</a>: 560-pixel tiles</td></tr>
+<tr><td><code>olmicro-810m-base</code></td><td>Olmicro, 810M, pretrained only</td><td><a href="f-olmicro.html">Olmicro</a>, 15 × 1024, GQA 2:1</td></tr>
 <tr><td><code>Qwen3-0.6B-Base</code></td><td>Qwen3, 0.6B, pretrained only</td><td><a href="f-qwen3.html">Qwen3</a>, tied head</td></tr>
 <tr><td><code>Qwen3-4B-Thinking-2507</code></td><td>Qwen3, 4B, a thinking-only July 2025 refresh</td><td>Qwen3, θ 5·10⁶</td></tr>
 <tr><td><code>Qwen3Guard-Gen-8B</code></td><td>Qwen3-8B tuned to rate prompts and replies Safe, Unsafe or Controversial, generatively</td><td>Qwen3, own head</td></tr>
