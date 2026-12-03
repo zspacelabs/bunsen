@@ -46,6 +46,12 @@ pub enum ChatFamilySubCommand {
     /// `nanochat-students/rl-d20` by default.
     #[command(name = "nanochat")]
     NanoChat(ChatKitCommandGroup<ChatPlainFlags>),
+
+    /// Ai2's `OLMoE` chat models, 0924 and 0125.
+    ///
+    /// `allenai/olmoe-1b-7b-0125-instruct` by default, or any `hf:org/repo`
+    /// in its layout.
+    Olmo(ChatKitCommandGroup<ChatPlainFlags>),
 }
 
 impl ChatFamilyCommandGroup {
@@ -57,6 +63,7 @@ impl ChatFamilyCommandGroup {
             ChatFamilySubCommand::Gemma(cmd) => cmd.run(ChatModelFamily::Gemma),
             ChatFamilySubCommand::Llama(cmd) => cmd.run(ChatModelFamily::Llama),
             ChatFamilySubCommand::NanoChat(cmd) => cmd.run(ChatModelFamily::NanoChat),
+            ChatFamilySubCommand::Olmo(cmd) => cmd.run(ChatModelFamily::Olmo),
         }
     }
 }

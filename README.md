@@ -431,34 +431,6 @@ run them.
   nitishpandey04's d18 after SFT (step 478): upstream's 2026 model, 702M,
   chat.
 
-# bunsen-tool generate ...
-# Text Continuation
-
-# contract: olmicro-lm
-# An Olmicro causal LM, as its checkpoints' transformers remote code lays
-# it out (`OlmicroForCausalLM`): its geometry from `config.json`.
-# publisher: allenai - Ai2, the Allen Institute for AI, OLMo's authors.
-
-* allenai/olmicro/olmicro-275m-base: [558.1 MB; thinking: no-thinking]
-  Olmicro 275M: the base model, 10 layers of width 640, after its
-  long-context extension.
-
-* allenai/olmicro/olmicro-450m-base: [915.5 MB; thinking: no-thinking]
-  Olmicro 450M: the base model, 15 layers of width 768, after its
-  long-context extension.
-
-* allenai/olmicro/olmicro-810m-base: [1.63 GB; thinking: no-thinking]
-  Olmicro 810M: the base model, 15 layers of width 1024, after its
-  long-context extension.
-
-* allenai/olmicro/olmicro-1.4b-base: [2.85 GB; thinking: no-thinking]
-  Olmicro 1.4B: the base model, 20 layers of width 1280, after its
-  long-context extension.
-
-* allenai/olmicro/olmicro-2.7b-base: [5.38 GB; thinking: no-thinking]
-  Olmicro 2.7B: the base model, 30 layers of width 1536, after its
-  long-context extension.
-
 # contract: olmoe-lm
 # An OLMoE causal LM, as transformers lays it out (`OlmoeForCausalLM`), its
 # experts stored one tensor per expert: its geometry from `config.json`.
@@ -487,6 +459,34 @@ run them.
 * allenai/olmoe/olmoe-1b-7b-0125-instruct: [13.84 GB bf16; thinking: no-thinking]
   OLMoE-1B-7B-0125-Instruct: the 0125 DPO model after RLVR; chat. Its RL
   steps are its revisions.
+
+# bunsen-tool generate ...
+# Text Continuation
+
+# contract: olmicro-lm
+# An Olmicro causal LM, as its checkpoints' transformers remote code lays
+# it out (`OlmicroForCausalLM`): its geometry from `config.json`.
+# publisher: allenai - Ai2, the Allen Institute for AI, OLMo's authors.
+
+* allenai/olmicro/olmicro-275m-base: [558.1 MB; thinking: no-thinking]
+  Olmicro 275M: the base model, 10 layers of width 640, after its
+  long-context extension.
+
+* allenai/olmicro/olmicro-450m-base: [915.5 MB; thinking: no-thinking]
+  Olmicro 450M: the base model, 15 layers of width 768, after its
+  long-context extension.
+
+* allenai/olmicro/olmicro-810m-base: [1.63 GB; thinking: no-thinking]
+  Olmicro 810M: the base model, 15 layers of width 1024, after its
+  long-context extension.
+
+* allenai/olmicro/olmicro-1.4b-base: [2.85 GB; thinking: no-thinking]
+  Olmicro 1.4B: the base model, 20 layers of width 1280, after its
+  long-context extension.
+
+* allenai/olmicro/olmicro-2.7b-base: [5.38 GB; thinking: no-thinking]
+  Olmicro 2.7B: the base model, 30 layers of width 1536, after its
+  long-context extension.
 
 # bunsen-tool decide ...
 # Typed Decisions

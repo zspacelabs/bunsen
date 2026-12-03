@@ -37,6 +37,11 @@ Outputs, under `validation/models/olmoe-model-validation/testdata/`:
     output of its first `SLICE_LAYERS` layers over `PROMPT`'s ids in float32, before the
     final norm (`hidden_states[SLICE_LAYERS]`). bunsen's slice of the same layers is held to
     it.
+`chat.json`
+    For each of `CHAT_ROWS`: each of `CONVERSATIONS` rendered by the row's chat template
+    (its `tokenizer_config.json`'s), with and without the generation prompt, by
+    `apply_chat_template`, and the ids its text encodes to (no special tokens added: the
+    template writes them).
 `tokenizer.json`
     `TEXTS`, and the ids each release's tokenizer (0924's and 0125's, which name two ids
     apart) encodes each to, no special tokens added, checked against the `tokenizers`
@@ -59,6 +64,7 @@ COMMITS = {
     "olmoe-1b-7b-0924": "6d84c48581ece794365f2b8e9cfb043c68ade9c5",
     "olmoe-1b-7b-0125": "9b0c1aa87e34a20052389dce1f0cf01da783f654",
     "olmoe-1b-7b-0125-instruct": "b89a7c4bc24fb9e55ce2543c9458ce0ca5c4650e",
+    "olmoe-1b-7b-0924-instruct": "7f1c97f440f06ce36705e4f2b843edb5925f4498",
 }
 """Each row's `main` commit, as bunsen's catalog pins it (`$hub.$revision`)."""
 
@@ -67,6 +73,26 @@ BF16_ROWS = ["olmoe-1b-7b-0924", "olmoe-1b-7b-0125-instruct"]
 SLICE_ROWS = ["olmoe-1b-7b-0924"]
 SLICE_LAYERS = 12
 TOKENIZER_ROWS = ["olmoe-1b-7b-0924", "olmoe-1b-7b-0125"]
+CHAT_ROWS = ["olmoe-1b-7b-0924-instruct", "olmoe-1b-7b-0125-instruct"]
+"""One row of each chat template: 0924's (its SFT's too) and 0125's (its DPO's too), Tulu's,
+which differ in whitespace."""
+
+CONVERSATIONS = {
+    "one-turn": [{"role": "user", "content": "What is the capital of France?"}],
+    "multi-turn": [
+        {"role": "user", "content": "Name a colour."},
+        {"role": "assistant", "content": "Blue."},
+        {"role": "user", "content": "  And another, please.  "},
+    ],
+    "reply": [
+        {"role": "user", "content": "Name a colour."},
+        {"role": "assistant", "content": "Blue."},
+    ],
+    "system": [
+        {"role": "system", "content": "Answer in one word."},
+        {"role": "user", "content": "What is the capital of France?"},
+    ],
+}
 
 N_RECORDED = 2048
 PROMPT = "The lighthouse keeper climbed the stairs every evening, and"
@@ -195,6 +221,23 @@ def write_tokenizer(dirs: dict) -> None:
     (OUT / "tokenizer.json").write_text(json.dumps(out) + "\n")
 
 
+def write_chat(dirs: dict) -> None:
+    chat = {}
+    for row in CHAT_ROWS:
+        tok = AutoTokenizer.from_pretrained(dirs[row])
+        templates = []
+        for name, messages in CONVERSATIONS.items():
+            for add in [True, False]:
+                text = tok.apply_chat_template(messages, add_generation_prompt=add,
+                                               tokenize=False)
+                ids = tok(text, add_special_tokens=False)["input_ids"]
+                templates.append({"name": name, "messages": messages,
+                                  "add_generation_prompt": add, "text": text, "ids": ids})
+        chat[row] = {"templates": templates}
+        print("chat", row, len(templates), "renders", flush=True)
+    (OUT / "chat.json").write_text(json.dumps(chat, ensure_ascii=False) + "\n")
+
+
 def main() -> None:
     dirs = {row: pathlib.Path(d) for row, d in (arg.split("=", 1) for arg in sys.argv[1:])}
     for row, path in dirs.items():
@@ -202,6 +245,8 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     if all(row in dirs for row in TOKENIZER_ROWS):
         write_tokenizer(dirs)
+    if all(row in dirs for row in CHAT_ROWS):
+        write_chat(dirs)
     if all(row in dirs for row in SLICE_ROWS):
         write_slice(dirs)
     if all(row in dirs for row in F32_ROWS):

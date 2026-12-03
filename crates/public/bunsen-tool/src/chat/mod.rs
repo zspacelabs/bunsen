@@ -33,7 +33,8 @@
 //!
 //! `bunsen-tool chat` runs them. Its `list`, `fetch`, `run` and `repl` take
 //! a checkpoint of any family by its name; `family qwen3`, `family gemma`,
-//! `family llama` and `family nanochat` have the same commands for one family,
+//! `family llama`, `family nanochat` and `family olmo` have the same commands
+//! for one family,
 //! its own default by default, with only the flags that apply to it:
 //!
 //! ```text

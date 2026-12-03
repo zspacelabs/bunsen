@@ -309,6 +309,9 @@ pub type GemmaChat = LmChat<LmDecoderModel>;
 /// A chat over a loaded Llama.
 pub type LlamaChat = LmChat<LmDecoderModel>;
 
+/// A chat over a loaded `OLMoE`.
+pub type OlmoChat = LmChat<LmDecoderModel>;
+
 /// A chat over a loaded dense Qwen3.5: its decode state carries the linear
 /// layers' states, so a turn whose rendering parts from the last one's
 /// prefills the whole conversation again ([`CachedHistory::rewind`]).
