@@ -1,4 +1,4 @@
-"""Build The Modelopedia: one book over bunsen's image, language and speech models.
+"""Build The Bunsen Modelopedia: one book over bunsen's image, language and speech models.
 
 The two halves keep their own figure, circuit and table code as packages (img: conv nets and vision transformers;
 lng: language and speech models). This script owns the page list, the merged bibliography, the unified tree and
@@ -28,7 +28,7 @@ from lng import svgkit as K
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "src" / "modelopedia"
-BOOK = "The Modelopedia"
+BOOK = "The Bunsen Modelopedia"
 TAG = "bunsen's image, language and speech models, as one modular algebra"
 
 # ------------------------------------------------------------------ pages
@@ -170,7 +170,7 @@ def see_also(slug):
         return ""
     title = {p[0]: p[1] for p in FLAT}
     items = " · ".join(f'<a href="{s}.html">{html.escape(title[s])}</a> ({html.escape(why)})' for s, why in SEE_ALSO[slug])
-    return f'<section><div class="callout defer"><span class="t">Elsewhere in the Modelopedia</span>{items}</div></section>'
+    return f'<section><div class="callout defer"><span class="t">Elsewhere in the Bunsen Modelopedia</span>{items}</div></section>'
 
 
 # ------------------------------------------------------------------ placeholders, per half

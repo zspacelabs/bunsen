@@ -20,7 +20,7 @@ device does with each float dtype.
 
 ## Models
 
-[The Modelopedia](https://zspacelabs.ai/bunsen/book/organization/modelopedia.html) reads the architecture of
+[The Bunsen Modelopedia](https://zspacelabs.ai/bunsen/book/organization/modelopedia.html) reads the architecture of
 every model family here as one modular algebra: the generic models, the sockets each family fills, and the
 combinators that fill them.
 

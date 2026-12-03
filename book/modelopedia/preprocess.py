@@ -1,4 +1,4 @@
-"""mdBook preprocessor: builds The Modelopedia into the book's src/modelopedia/ before the renderers run.
+"""mdBook preprocessor: builds The Bunsen Modelopedia into the book's src/modelopedia/ before the renderers run.
 
 mdBook copies every non-Markdown file under src/ into the built book unchanged, so the generated HTML is published
 beside the book at <site>/modelopedia/, and a chapter links to it. The book's chapters pass through untouched.
