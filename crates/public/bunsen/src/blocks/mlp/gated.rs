@@ -201,18 +201,28 @@ mod tests {
     };
 
     /// The config and the module agree on `d_model` and `d_ff`, `bias` puts a
-    /// bias on the projections, and the forward keeps the input's shape.
+    /// bias on the projections, and a zero input leaves only the biases:
+    /// `down(silu(b_gate) * b_up)` at every position.
     #[test]
     #[serial]
     fn test_gated_mlp() {
+        use burn::{
+            nn::Linear,
+            tensor::activation::silu,
+        };
+
         use crate::support::testing::cpu_device;
         let config = BunsenGatedMlpConfig::new(6, 10).with_bias(true);
         let mlp: BunsenGatedMlp = config.init(&cpu_device());
         assert_meta!([config, mlp] agree => d_model, d_ff);
         assert!(mlp.up_proj.bias.is_some());
-        // silu(0) = 0, so a zero input gives the down projection's bias.
         let y = mlp.forward(Tensor::zeros([2, 3, 6], &cpu_device()));
-        assert_eq!(y.dims(), [2, 3, 6]);
+        let bias = |linear: &Linear| linear.bias.as_ref().unwrap().val().reshape([1, 1, 10]);
+        let expected = mlp
+            .down_proj
+            .forward(silu(bias(&mlp.gate_proj)) * bias(&mlp.up_proj))
+            .expand([2, 3, 6]);
+        assert_tensors_close(&y, &expected, ROUNDING);
     }
 
     /// The gated block applies its configured activation to the gate:

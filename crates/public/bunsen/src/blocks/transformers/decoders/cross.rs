@@ -390,7 +390,8 @@ mod tests {
         let d_model = 128;
 
         let cfg = CrossDecoderBlockConfig::new(d_model);
-        let n_heads = cfg.n_heads();
+        // `d_model` over the default `d_head` of 64.
+        let n_heads = 2;
 
         assert_eq!(cfg.d_model(), d_model);
         assert_eq!(cfg.n_heads(), n_heads);
