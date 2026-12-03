@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.47.0](https://github.com/zspacelabs/bunsen/compare/bunsen-catalog-v0.46.0...bunsen-catalog-v0.47.0) - 2026-12-03
+
+### Added
+
+- *(olmo)* the six OLMoE rows, `olmoe-lm`, and their branches as revisions ([#1255](https://github.com/zspacelabs/bunsen/pull/1255))
+- *(qwen)* Qwen3-235B-A22B, Qwen3-Coder-480B-A35B, Qwen3.5-122B-A10B and -397B-A17B rows, header-checked ([#1247](https://github.com/zspacelabs/bunsen/pull/1247))
+- *(olmo)* the five Olmicro rows, their 1707 training checkpoints as revisions ([#1241](https://github.com/zspacelabs/bunsen/pull/1241))
+- *(mllama)* Llama 3.2 11B Vision and Vision Instruct by name ([#1225](https://github.com/zspacelabs/bunsen/pull/1225))
+- *(chat)* a message's content as typed parts, for a template that reads them (Llama Guard 3 1B's) ([#1209](https://github.com/zspacelabs/bunsen/pull/1209))
+- *(llama)* the pretrained Llama checkpoints, Llama 2 to 3.2 and Llama Guard 3, and `chat family llama` ([#1208](https://github.com/zspacelabs/bunsen/pull/1208))
+- *(qwen3)* read a rotary scaling, so the model cards' `YaRN` runs ([#1206](https://github.com/zspacelabs/bunsen/pull/1206))
+- *(qwen3_5)* the Qwen3.5-35B-A3B rows, checked by their first four layers on a card ([#1199](https://github.com/zspacelabs/bunsen/pull/1199))
+- *(qwen3)* the Qwen3-30B-A3B rows, checked on the CPU by `load` and `smoke` ([#1196](https://github.com/zspacelabs/bunsen/pull/1196))
+- *(qwen3)* the Qwen3 kit reads, builds and loads `qwen3_moe` checkpoints ([#1194](https://github.com/zspacelabs/bunsen/pull/1194))
+- *(xcit)* 42 timm hub rows, in the image kits' table, with three validation rows ([#1184](https://github.com/zspacelabs/bunsen/pull/1184))
+- *(xcit)* the `xcit` kit: `XCiT` as the generic vision encoder ([#1183](https://github.com/zspacelabs/bunsen/pull/1183))
+- *(cait)* 10 timm hub rows, in the image kits' table, with three validation rows ([#1176](https://github.com/zspacelabs/bunsen/pull/1176))
+- *(cait)* the `cait` kit: `CaiT` as the generic vision encoder ([#1175](https://github.com/zspacelabs/bunsen/pull/1175))
+- *(beit)* 13 timm hub rows, in the image kits' table, with three validation rows ([#1166](https://github.com/zspacelabs/bunsen/pull/1166))
+- *(beit)* the `beit` kit: `BEiT` and `BEiT` v2 as the generic vision encoder ([#1165](https://github.com/zspacelabs/bunsen/pull/1165))
+
 ## [0.46.0](https://github.com/zspacelabs/bunsen/compare/bunsen-catalog-v0.45.0...bunsen-catalog-v0.46.0) - 2026-11-29
 
 ### Added
