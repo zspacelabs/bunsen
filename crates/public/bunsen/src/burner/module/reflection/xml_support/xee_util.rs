@@ -204,16 +204,15 @@ mod tests {
         }
     }
 
-    /// `pretty_errorvalue` and an `ErrorValue`'s display, message and note
-    /// format without panicking.
+    /// `pretty_errorvalue` reads `XPath Error: CODE: message`, then the
+    /// error's note on its own line.
     #[test]
-    fn test_error() {
+    fn test_pretty_errorvalue() {
         let e = ErrorValue::XPST0003;
-
-        println!("{}", pretty_errorvalue(&e));
-
-        println!("debug:{e:?}, display:{e}");
-        println!("msg: {}", e.message());
-        println!("note: {}", e.note());
+        let pretty = pretty_errorvalue(&e);
+        let (head, note) = pretty.split_once('\n').unwrap();
+        assert_eq!(head, format!("XPath Error: XPST0003: {}", e.message()));
+        assert!(!e.message().is_empty());
+        assert_eq!(note, e.note());
     }
 }

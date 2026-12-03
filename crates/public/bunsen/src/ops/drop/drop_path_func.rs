@@ -118,23 +118,34 @@ mod tests {
         seeded_tensor,
     };
 
-    /// `drop_path` outside training at a zero drop probability keeps the
-    /// input's shape.
+    /// `drop_path` outside training is the identity; in training, its own
+    /// Bernoulli draw keeps or zeroes each row whole, a kept row scaled by
+    /// `1 / keep_prob`.
     #[test]
     fn test_drop_path_wrapper() {
         let device = cpu_device();
+        let x = seeded_tensor::<3>(101, [8, 2, 4], Distribution::Uniform(0.5, 1.0), &device);
 
-        let n = 3;
-        let shape = [n, 2, 4];
+        let res = drop_path(x.clone(), 0.5, false, true);
+        res.to_data().assert_eq(&x.to_data(), true);
 
-        let x = seeded_tensor::<3>(101, shape, Distribution::Uniform(0.0, 1.0), &device);
-
-        // No-op case: not training and drop_prob = 0.0
-        let training = false;
-        let drop_prob = 0.0;
-        let scale_by_keep = false;
-        let res = drop_path(x.clone(), drop_prob, training, scale_by_keep);
-        assert_eq!(res.dims(), x.dims());
+        let res = drop_path(x.clone(), 0.5, true, true);
+        let rows = |t: &Tensor<3>| -> Vec<Vec<f32>> {
+            t.to_data_as::<f32>()
+                .try_into_vec::<f32>()
+                .unwrap()
+                .chunks(8)
+                .map(<[f32]>::to_vec)
+                .collect()
+        };
+        for (got, row) in rows(&res).iter().zip(rows(&x)) {
+            let dropped = got.iter().all(|&v| v == 0.0);
+            let kept = got
+                .iter()
+                .zip(&row)
+                .all(|(&g, &r)| (g - r / 0.5).abs() < 1e-6);
+            assert!(dropped || kept, "{got:?} from {row:?}");
+        }
     }
 
     /// The `[3, 2, 4]` input the `_drop_path_sample` tests drop rows of.
@@ -142,7 +153,8 @@ mod tests {
         seeded_tensor::<3>(102, [3, 2, 4], Distribution::Uniform(0.0, 1.0), device)
     }
 
-    /// Outside training, `_drop_path_sample` returns the input untouched.
+    /// Outside training, `_drop_path_sample` returns the input untouched,
+    /// drawing no mask.
     #[test]
     fn test_drop_path_sample_is_identity_outside_training() {
         let device = cpu_device();
@@ -152,22 +164,14 @@ mod tests {
         let training = false;
         let drop_prob = 0.0;
         let scale_by_keep = false;
-        let res = _drop_path_sample(
-            x.clone(),
-            drop_prob,
-            training,
-            scale_by_keep,
-            |shape, keep_prob, device| {
-                assert_eq!(shape, [3, 1, 1]);
-                assert_eq!(keep_prob, 1.0);
-                Tensor::<3>::from_data([[[1.0]], [[0.0]], [[1.0]]], device)
-            },
-        );
+        let res = _drop_path_sample(x.clone(), drop_prob, training, scale_by_keep, |_, _, _| {
+            unreachable!("nothing can drop, so no mask is drawn")
+        });
         res.to_data().assert_eq(&x.to_data(), true);
     }
 
     /// In training at a zero drop probability, `_drop_path_sample` returns
-    /// the input untouched.
+    /// the input untouched, drawing no mask.
     #[test]
     fn test_drop_path_sample_is_identity_at_zero_drop_prob() {
         let device = cpu_device();
@@ -177,17 +181,9 @@ mod tests {
         let training = true;
         let drop_prob = 0.0;
         let scale_by_keep = false;
-        let res = _drop_path_sample(
-            x.clone(),
-            drop_prob,
-            training,
-            scale_by_keep,
-            |shape, keep_prob, device| {
-                assert_eq!(shape, [3, 1, 1]);
-                assert_eq!(keep_prob, 1.0);
-                Tensor::<3>::from_data([[[1.0]], [[0.0]], [[1.0]]], device)
-            },
-        );
+        let res = _drop_path_sample(x.clone(), drop_prob, training, scale_by_keep, |_, _, _| {
+            unreachable!("nothing can drop, so no mask is drawn")
+        });
         res.to_data().assert_eq(&x.to_data(), true);
     }
 

@@ -457,8 +457,8 @@ mod tests {
     fn test_dilated_forward_shape() {
         let device = cpu_device().autodiff();
 
-        // Dilated, valid-padded block: previously incompatible with the
-        // stride-division contract; now modeled by true conv arithmetic.
+        // Dilated and valid-padded: the output length is the conv's own
+        // arithmetic, `(n - dilation * (kernel - 1) - 1) / stride + 1`.
         let config = ConvBlock1dConfig::new(
             Conv1dConfig::new(2, 4, 3)
                 .with_dilation(2)

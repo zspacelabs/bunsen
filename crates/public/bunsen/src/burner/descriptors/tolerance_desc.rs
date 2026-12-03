@@ -483,16 +483,34 @@ mod tests {
         Ok(())
     }
 
-    /// A `Flex32` desc compares f32 data, accepting a difference within the
-    /// balanced tolerance.
+    /// A `Flex32` desc compares as `f32` does, not as `f16`: across a sweep
+    /// of differences it accepts under `Strict` (whose bound follows the
+    /// dtype) exactly what `f32` accepts, and the sweep holds one that `f16`
+    /// decides the other way.
     #[test]
     fn test_flex32_compares_as_f32() -> BunsenResult<()> {
-        let desc = ToleranceDesc::try_from_dtype(DType::Flex32, TolerancePolicy::Balanced)?;
-        desc.try_assert_tensor_data_approx_eq(
-            &TensorData::from([1.0f32]),
-            &TensorData::from([1.001f32]),
-            true,
-        )
+        let accepts = |desc: &ToleranceDesc, diff: f32| {
+            desc.try_assert_tensor_data_approx_eq(
+                &TensorData::from([1.0f32]),
+                &TensorData::from([1.0f32 + diff]),
+                true,
+            )
+            .is_ok()
+        };
+        let flex = ToleranceDesc::try_from_dtype(DType::Flex32, TolerancePolicy::Strict)?;
+        let f32_desc = ToleranceDesc::of::<f32>(TolerancePolicy::Strict)?;
+        let f16_desc = ToleranceDesc::of::<f16>(TolerancePolicy::Strict)?;
+        let diffs = [1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 1e-1];
+        for diff in diffs {
+            assert_eq!(accepts(&flex, diff), accepts(&f32_desc, diff), "{diff}");
+        }
+        assert!(
+            diffs
+                .iter()
+                .any(|&d| accepts(&f16_desc, d) != accepts(&f32_desc, d)),
+            "the sweep must tell f16 from f32"
+        );
+        Ok(())
     }
 
     /// The desc dispatches at its own recorded dtype: at `f16`, `Strict`

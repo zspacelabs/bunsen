@@ -639,8 +639,10 @@ mod tests {
     fn test_whisper_structure_answers_its_config() {
         let structural = toy_config().to_structure();
 
-        let n_audio_heads = structural.encoder.n_heads();
-        let n_text_heads = structural.decoder.n_heads();
+        // `d_model` over the default `d_head` of 64.
+        let n_audio_heads = TOY_D_MODEL / WHISPER_DEFAULT_D_HEAD;
+        let n_text_heads = TOY_D_MODEL / WHISPER_DEFAULT_D_HEAD;
+        assert_eq!(n_audio_heads, 2);
 
         assert_eq!(structural.n_mels(), TOY_N_MELS);
         assert_eq!(structural.vocab_size(), TOY_VOCAB_SIZE);

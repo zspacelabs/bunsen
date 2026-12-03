@@ -459,8 +459,10 @@ mod tests {
             .expect("reflect end padding yields a tail");
         assert_eq!(tail.dims(), [1, 2, opts.n_mels]);
 
-        // 2999 + 2 == 3001, which is what `librosa` gives with center=True.
-        assert_eq!(2999 + 2, 3001);
+        // In all, `1 + samples / hop` frames: what `librosa` gives with
+        // `center=True` (3001).
+        assert_eq!(mels.dims()[1] + tail.dims()[1], 1 + samples / opts.hop);
+        assert_eq!(1 + samples / opts.hop, 3001);
     }
 
     /// In steady state each chunk yields exactly `samples / hop` frames and

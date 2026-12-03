@@ -144,17 +144,23 @@ mod tests {
     use crate::errors::testing::ErrorMatcher;
 
     /// The construct hook accepts the published realtime row, whose resource
-    /// set holds safetensors weights and a `tekken.json`.
+    /// set holds safetensors weights and a `tekken.json`, and refuses the
+    /// same set with a checkpoint or a vocabulary of another kind.
     #[test]
     fn test_the_hook_takes_safetensors_and_tekken() {
-        VoxtralConstructConfig::for_resource_set(
-            &crate::data::catalog::BuiltinCatalog::get()
-                .unwrap()
-                .build("mistralai/voxtral-mini-4b-realtime-2602")
-                .unwrap()
-                .resource_set(),
-        )
-        .unwrap();
+        let set = crate::data::catalog::BuiltinCatalog::get()
+            .unwrap()
+            .build("mistralai/voxtral-mini-4b-realtime-2602")
+            .unwrap()
+            .resource_set();
+        VoxtralConstructConfig::for_resource_set(&set).unwrap();
+        for (slot, kind) in [(CHECKPOINT, "pytorch"), (VOCABULARY, "sentencepiece")] {
+            let mut other = set.clone();
+            other.resources.get_mut(slot).unwrap().format = Some(kind.into());
+            ErrorMatcher::unsupported()
+                .message_contains(&format!("a `{slot}` of kind Some(\"{kind}\")"))
+                .assert_err(&VoxtralConstructConfig::for_resource_set(&other));
+        }
     }
 
     /// Every row resolves to the default policy, which has no named presets;
