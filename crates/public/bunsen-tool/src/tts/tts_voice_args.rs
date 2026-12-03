@@ -99,7 +99,14 @@ impl TtsModelArgs {
     /// # Errors
     /// As [`ChooseArgs::answer_early`].
     pub fn answer_early(&self) -> BunsenResult<bool> {
-        self.choose.answer_early(|| tts_menu(self.family), &[])
+        self.choose.answer_early(
+            || tts_menu(self.family),
+            || {
+                self.choose
+                    .open_fit(&self.device, self.precision.load_policy())
+            },
+            &[],
+        )
     }
 
     /// The chosen checkpoint, loaded, its driver configured by `driver` for

@@ -172,7 +172,14 @@ impl ChatGenerateFlags {
         family: Option<ChatModelFamily>,
         presets: &[(&str, &str)],
     ) -> BunsenResult<bool> {
-        self.choose.answer_early(|| chat_menu(family), presets)
+        self.choose.answer_early(
+            || chat_menu(family),
+            || {
+                self.choose
+                    .open_fit(&self.device, self.precision.load_policy())
+            },
+            presets,
+        )
     }
 
     /// Opens the device, and loads the checkpoint on it: `family`'s, or

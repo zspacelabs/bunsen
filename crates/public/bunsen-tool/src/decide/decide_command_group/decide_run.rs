@@ -88,7 +88,11 @@ impl DecideRunCommand {
     pub fn run(&self) -> BunsenResult<()> {
         self.logging
             .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
-        if self.choose.answer_early(decide_menu, &[])? {
+        let fit = || {
+            self.choose
+                .open_fit(&self.device, self.precision.load_policy())
+        };
+        if self.choose.answer_early(decide_menu, fit, &[])? {
             return Ok(());
         }
         let request = read_request(self.input.as_deref())?;
