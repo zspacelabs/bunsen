@@ -20,6 +20,10 @@ device does with each float dtype.
 
 ## Models
 
+[The Bunsen Modelopedia](https://zspacelabs.ai/bunsen/book/organization/modelopedia.html) reads the architecture of
+every model family here as one modular algebra: the generic models, the sockets each family fills, and the
+combinators that fill them.
+
 `bunsen-tool summary` lists every model this binary runs, by command, contract and publisher, with its size, dtypes,
 presets (the default starred) and aliases; each command's `list` adds licences and what is cached. As it prints them
 (`cargo make cards` rebuilds this card):

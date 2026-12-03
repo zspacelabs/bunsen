@@ -1,7 +1,7 @@
-# The Modelopedia
+# The Bunsen Modelopedia
 
 The kits' architectures have a book of their own:
-**[The Modelopedia](../modelopedia/index.html)**. It reads every model family bunsen builds, from ResNet and ViT
+**[The Bunsen Modelopedia](../modelopedia/index.html)**. It reads every model family bunsen builds, from ResNet and ViT
 to Llama, Gemma, Qwen3.5, Whisper and ZONOS3, as one modular algebra: four generic models, the sockets each family fills,
 and the combinators that fill them, each with its theory and diagrams.
 
