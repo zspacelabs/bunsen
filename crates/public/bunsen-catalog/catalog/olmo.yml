@@ -2062,3 +2062,880 @@ allenai:
           - $hub:
               $repo: allenai/olmicro-2.7b-base
               $revision: 7a7826f1f95306b8e8f11da69a4ae6905dceab89
+  olmoe:
+    $kind: namespace
+    $description: "Ai2's OLMoE mixtures of experts, 1B parameters active of 7B: every layer 64
+      experts, 8 per token, after attention with a QK-norm over each projection's whole width, as
+      transformers ships them. The 0924 and 0125 releases, each a base model and its chat models."
+    $facet: family
+    $requires:
+      - instruct
+      - thinking
+      - reasoning
+      - language
+      - parameters
+    olmoe:
+      $kind: template_class
+      $description: "The OLMoE models: none of them thinks."
+      reasoning: false
+      $presets:
+        $axes:
+          thinking:
+            $offers:
+              - no-thinking
+            $default: no-thinking
+        no-thinking:
+          $description: "Answer at once: this model doesn't think."
+    olmoe-1b-7b-0924:
+      $kind: build
+      $description: "OLMoE-1B-7B-0924: the base model, a mixture of 64 experts, 8 per token (1.3B
+        parameters active of 6.9B). Its training checkpoints, `step<n>-tokens<m>B`, are its
+        revisions."
+      $template_class: olmoe
+      $license: Apache-2.0
+      $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0924
+      $contract: olmoe-lm
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        generation_config: generation_config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+      $revisions:
+        $repo: allenai/OLMoE-1B-7B-0924
+        $at:
+          step10000-tokens41B: e5642d2d7b37c138775ddf59f685f91788e173b7
+          step100000-tokens419B: 9774e8a4aaeff0b25dd2fa7548ee3d38df7c8600
+          step1000000-tokens4194B: 33d21fb2f1382acb824dcdf25e893f44f3ad57ed
+          step1005000-tokens4215B: e30ec8acb31a25715a6cbaa9ff45d17196373ec4
+          step1010000-tokens4236B: 8076db795b37236d70884f729debc88059df0ae9
+          step1015000-tokens4257B: fb02d77e94ea4124cf40a8c07dc05ae1c5aefe59
+          step1020000-tokens4278B: 2b2c57fbaba8f110e27853657e2ae73c33ccafa8
+          step1025000-tokens4299B: 437a1fad319258143cb1ed1b847391289882d681
+          step1030000-tokens4320B: 1c0786471fab1df783cef408d12910e6dc79c0bd
+          step1035000-tokens4341B: 84fff7926d74991c9b6d4573f97c1fc76e26c6a7
+          step1040000-tokens4362B: df730eeacceaf70a7adf8e6bf6ab7ea849953751
+          step1045000-tokens4383B: 4b320b8a5ce26505940a5b34d690c97dea52c387
+          step105000-tokens440B: 0d30054fdcbc8477e8d5c7de31d6cb368edec67a
+          step1050000-tokens4404B: ac3302ded27d189033e23254f93eeb1203b2bb1b
+          step1055000-tokens4424B: fe247c3463158fe7b82a15515165b1ce6d14584c
+          step1060000-tokens4445B: d6245758bf8565501618aa2dd1895706ac6d20a7
+          step1065000-tokens4466B: d895c6b019482fb3e1e9309af1d4edd8e2daa147
+          step1070000-tokens4487B: ef71f2ac9add4db7c55575e67495149cb8fb82dc
+          step1075000-tokens4508B: 7af1671f8381c090bfe2e313d43a99781a449ffb
+          step1080000-tokens4529B: 9b7ffab50e9d13561e59b3d32ae3cda00513c6db
+          step1085000-tokens4550B: 1178889de8daaea7c49d5f60016166d55a57a397
+          step1090000-tokens4571B: 56c69a2d12f9b4a2ec35645792009c0476483606
+          step1095000-tokens4592B: 0e62d8bb8a882f466aabb7134fac8ac93ed4443f
+          step110000-tokens461B: b0687d68fa23815e49069048bcda692d529b9167
+          step1100000-tokens4613B: 3e1d4f9bf5de6e853f27dd82d68db205d231dfab
+          step1105000-tokens4634B: d4349aa807e2ea33ca36c8b7d7ee716a37b85915
+          step1110000-tokens4655B: f0b48ac657ec993da805270fcb95df480496fec3
+          step1115000-tokens4676B: 279365e55ca722b4c1529c98006cb02ee98fdf9b
+          step1120000-tokens4697B: c009cb9e3eddc69643c768610de490004bbf83f4
+          step1125000-tokens4718B: b7b29376b1ad0c37f10bf21b656352a40d5fbb68
+          step1130000-tokens4739B: 06048350bae91e3d04e7dbdfff7856b9bb1eb92c
+          step1135000-tokens4760B: eb7c4702989e446075157383a9ce61bdccc645ba
+          step1140000-tokens4781B: 71dff45ce94379650475b0778164a7ac6a9b2481
+          step1145000-tokens4802B: 3943fd5a8a646213df1a8589f74c0e641358ff92
+          step115000-tokens482B: eb1c14d56e8a6721686c947752a05911d393bf7f
+          step1150000-tokens4823B: 5c62fe1e95d7bbcf7a2e6c65b2ab86b2cacbba2d
+          step1155000-tokens4844B: ff574892045d8a797503ecb9531bf32bee4cad3e
+          step1160000-tokens4865B: 61efdf73f7c7afbe83703ab669bb86f9124dea32
+          step1165000-tokens4886B: cc03fe992604e589e079bda3d7351cb66a7210bd
+          step1170000-tokens4907B: 841be0ac7725abcceac1f4f135c990256986eb5c
+          step1175000-tokens4928B: e0f1083e6bfcf7f05ff69949c6e3ed5d3faa1e71
+          step1180000-tokens4949B: a0136e1fbcf9d2477aca994a81c1876a498459d2
+          step1185000-tokens4970B: f55a08d89d5c21b45f2e9982a6177df1890233da
+          step1190000-tokens4991B: d94b1d439d93e70898a544b79bbcfa4b5d157bd6
+          step1195000-tokens5012B: 4ce25e067c6b278f2c34a6e76b726790a2a4d611
+          step120000-tokens503B: cecae3d36575569db9b2ccf1eef095af7820f22a
+          step1200000-tokens5033B: b99743a400844e532bec7ce4575d97a3a39dcd4d
+          step1205000-tokens5054B: ccfb01b5ada2bf96cfeb299355238c12df511ee6
+          step1210000-tokens5075B: 515265469dfafa164526eb12b8f4ba733fa9bedd
+          step1215000-tokens5096B: 1fe4242d7fce095cb9240729a21fe06ca011bb91
+          step1220000-tokens5117B: 811a27549703ad99a2f7303da68cc720c242b456
+          step125000-tokens524B: a4f94b6fbf9003f32c0558ae13390ff30156c01b
+          step130000-tokens545B: a5b3feefb497f668a0b3689a94eb76735e460711
+          step135000-tokens566B: 50e9a5aa665449a452d7a6e96bb76ab414a3ae0d
+          step140000-tokens587B: 836470669443edbde8ad92d5b2c83aa768f6086a
+          step145000-tokens608B: 8bb16c27c25528fa4e5a8466fead3f4e3a70f203
+          step15000-tokens62B: 7e6a08024846e9da8c26a68a5d0d5d2182b6b14d
+          step150000-tokens629B: ff29c3a7acbdc368741424bc8ec1ca01bba4ec20
+          step155000-tokens650B: 7ba685e1fa027da45f50868ac87145f03f203070
+          step160000-tokens671B: 8c1e4764f3700faff3696d582ae71b7db296a06a
+          step165000-tokens692B: 30b8bd5acd8d58937b350f74c285c949b2ad2b57
+          step170000-tokens713B: 8c710c39fae491a1b3b4df0729e73caaa002a3e7
+          step175000-tokens734B: ec6e96e4042f69dc0447bd5a8d36aa85f0b8bcde
+          step180000-tokens754B: 969f4461210619a3348d64551f78c6f591b7c453
+          step185000-tokens775B: 0c3471fcbb71cdfddeea6cdc18bbd99d145fb965
+          step190000-tokens796B: 868d1c4b5a1cb8eacf21db5254895e8afb699c80
+          step195000-tokens817B: f88d16123cd2233766b61e99e551a0f95f56ac3d
+          step20000-tokens83B: 2c10f9b2376b3952faaeec9bceb499c6386f1e21
+          step200000-tokens838B: bcc5259812e4f732e1de121894670b2ee91f6307
+          step205000-tokens859B: 2afebeb5de880b3f0250d087ec10c9e47132dcdf
+          step210000-tokens880B: cca8f41a6c68fbee5842434b0ac17ecee168d065
+          step215000-tokens901B: 9d09d4592db8863bb58d089c9480cde1b0378c8f
+          step220000-tokens922B: 6e7bd2dda413da1829437cf6f85075e7f7a5aa38
+          step225000-tokens943B: 74df0a110b8882a6209a4ad65cb062e4aa54fda4
+          step230000-tokens964B: 99099ee2875bda416203a734caa104bb742bf671
+          step235000-tokens985B: dff1d3ebea093b268e5ad66870ced0d770d7fa08
+          step240000-tokens1006B: 3e60f41bb1fc064fa0123db72fa7ff282d6a9c84
+          step245000-tokens1027B: 6ff35013ad99235b621cb7b6c77922bf16a9c797
+          step25000-tokens104B: 9a1652621aead9261ed960984cedc57544566828
+          step250000-tokens1048B: 64060e961bc36ccbff5de271e6efa5e6f10acd2b
+          step255000-tokens1069B: 5ce38078ddfb7aecbbf88bc50a042d552c8537b8
+          step260000-tokens1090B: 0252b1ea4272bec182e6533707b9ac0794ca5d5d
+          step265000-tokens1111B: 5f441602e27c5239efa37310c6c5542ddfa16a0c
+          step270000-tokens1132B: 4bd7a8d89b72edcb2f47c76f4174a343dd0f645f
+          step275000-tokens1153B: 27744cd5430b29407713124f62727bbc7e249086
+          step280000-tokens1174B: 019674fe235bb67adb7151eb13921d68d993c82a
+          step285000-tokens1195B: 16a577f1a1c194bf10fd14cab242025fb11104d9
+          step290000-tokens1216B: 3a627a800ecb02c6af8303ef216025e55cd797eb
+          step295000-tokens1237B: c5098d7ca82150cc0e070aec0a38dfb313a193d3
+          step30000-tokens125B: 39171900923e0c3920fea55ead7f43d82791ae7b
+          step300000-tokens1258B: 0f565c5b1247f1ecc1218b305d3fa07c7e86d2a3
+          step305000-tokens1279B: 628e472ac9b80f95c220e978029ca8b51ebe54b7
+          step310000-tokens1300B: 0c5e62c688c38945845ed2f89ba1dac310da5544
+          step315000-tokens1321B: 2b5a877cb3e7679be0c154d78c0a990f2d2bd324
+          step320000-tokens1342B: 181e864abbda02d17091bbc23abd8ae526c71021
+          step325000-tokens1363B: d3cb9713b20492308028e8fc864d28d1e5c37c91
+          step330000-tokens1384B: 9eecaea6f547872c863cd7c05492b8ba30c1f017
+          step335000-tokens1405B: ee4d4ff01451e1f1fa8640a278add96d822180dd
+          step340000-tokens1426B: 4a17c1d34d56522e2a1a9d3f3c4cd77acef3c95f
+          step345000-tokens1447B: 435a0c759c357ed429b55f9b30457c5a7e4db1a6
+          step35000-tokens146B: 608f483a04570e8dca8d7be3cc0da6ee54dce350
+          step350000-tokens1468B: 2d491b61a01e35f82b64d12463680704f8bfc1f3
+          step355000-tokens1488B: 721af5fb1a88cdaaebb75d9e2f87bffa37e1847a
+          step360000-tokens1509B: b88690587e38a688dbf045fd0b30f2853d972c19
+          step365000-tokens1530B: 428f8feddbef60c6ffeda7b4f5f4995204535836
+          step370000-tokens1551B: e39b1b29f414a78fba80488d80b880c6849450dd
+          step375000-tokens1572B: 52317bb932c6581a528fd5586e6743e1a1d9bc13
+          step380000-tokens1593B: ed06b13d375e24af4a05d61a1efd69360788f18a
+          step385000-tokens1614B: 5cd093f584e342cfe62366fbfcf1a248e312e408
+          step390000-tokens1635B: 9101edc984b8b1d79ee0a3cb365828cb59ba2b63
+          step395000-tokens1656B: bc857932a5e599d86a15673fb65936c12013091d
+          step40000-tokens167B: 43bbd094144e4838e6aa0137dccaeba6659cbebd
+          step400000-tokens1677B: 5f8fba6e30e0d45c1a0f03947b450fd500791b11
+          step405000-tokens1698B: bac44b1609440cd2316ab7c3a4995b713976f0a2
+          step410000-tokens1719B: 409221c209823703b94aca7a46811cd800797657
+          step415000-tokens1740B: 6b019278dd3beb6005268dd72a1285363f3ad171
+          step420000-tokens1761B: 4f326f0c2774d6169bc588604e2ac34cf5c70ff1
+          step425000-tokens1782B: 6f508dbdc24f7e03b5b8ec4b8991f134aad127f6
+          step430000-tokens1803B: dee2077696b3c74be8950f9101ed6d04131923ab
+          step435000-tokens1824B: 666896e391c1c084bb2dcb45411b0e3c6be88303
+          step440000-tokens1845B: 6dea164fe5c40d33ca3b38d63d72035d64a96608
+          step445000-tokens1866B: 8cb3e42cd547cd8d85b45946a2b9110a6941b9a7
+          step45000-tokens188B: 4e9ddce3179e93f6e769566b9f6e9c3fcf305a7c
+          step450000-tokens1887B: 0234b5b5df2569e508b9b47b8e3422e79091fb77
+          step455000-tokens1908B: 1cb4fba5434adc3a4ac4ecc4c76119e5a84e459a
+          step460000-tokens1929B: 473519fb197c45506897776736879d4784ee1e06
+          step465000-tokens1950B: 656b46a25b5080af57b994e09cd3213321ff3452
+          step470000-tokens1971B: 7bed2219406632d3862545056a4aff515f366abd
+          step475000-tokens1992B: 5d538e6c3bc02ca49cee5e6272602082a0ab097d
+          step480000-tokens2013B: 675944529eade0b7aa886ef56eb71e62e9eb249b
+          step485000-tokens2034B: 3c901f1af8899d3973381b11e314ea19ccc4d7d3
+          step490000-tokens2055B: ece21193082c71acca71b1dcfe5dfb31cbfaa738
+          step495000-tokens2076B: 27c2507d8804c4bd5680d0cce4f0e86c2e715d0d
+          step5000-tokens20B: 37c50a5f4d30fba036185f57168ee8df0003f2e0
+          step50000-tokens209B: a4cc2707a1c90cf72a30ea3c50f679680ee290b5
+          step500000-tokens2097B: 847a3441998b90b3b55323eaa47e2ca6a039bb39
+          step505000-tokens2118B: 9952ef6e54111f762e7dedc169efc6cdb3a52b27
+          step510000-tokens2139B: e63456d315e87cd49964f0cc8bb17f9538655942
+          step515000-tokens2160B: 2846b95cf54825210191d756d247b16bb7e37f47
+          step520000-tokens2181B: 7f7bb7ff3e8aec4c97b6165310150527b5875b85
+          step525000-tokens2202B: 0dfb92b300e63bcae783676afa6b76e609d9f1d6
+          step530000-tokens2222B: 5ae23b89d1e19bdf12190457a4757d21224f348e
+          step535000-tokens2243B: a97105e0e97f5e7f60d1a2542d0e456185357f71
+          step540000-tokens2264B: 51f821c3cc40712e3557e739363728b89a60bb23
+          step545000-tokens2285B: feeb8e987a24a7518cffff833c6d3250b02c5d82
+          step55000-tokens230B: 92546f1458a4e48f7b3bf026492a2f33dbf0e488
+          step550000-tokens2306B: 15f0609a96f28fe0f8562289d9c8713da6bb48a9
+          step555000-tokens2327B: 70db05a54a394b7fa67a98b30d22e8265fd3c3df
+          step560000-tokens2348B: 15a4280db9c85b15596ad73942baaf29f730aa69
+          step565000-tokens2369B: 8813f5fd2bdbdf8c1ca511b33e207e0a809ca9c7
+          step570000-tokens2390B: 88e3e79324715d50bee38444a421138cc24947f6
+          step575000-tokens2411B: acde1b739aad91cd8d2eeb057e67841796e9a5db
+          step580000-tokens2432B: 9f352efb49d6ef99acbd35da59d8e87bda761e03
+          step585000-tokens2453B: 5b4e67865304fded9a47e690f0aec7dae19f3166
+          step590000-tokens2474B: 2009ca0815033671286fca282b238c046ad39588
+          step595000-tokens2495B: 8d2d59277df98763e2de2d3569667fff7e8a0546
+          step60000-tokens251B: bf30814d522d9e55f3e041ad44032e79935d7f1e
+          step600000-tokens2516B: f30d62b55159a0c2bfb5623a3ed1190009604d99
+          step605000-tokens2537B: a45413317a55d5379086557d03fc2f342f6a516f
+          step610000-tokens2558B: b881ebac525f96d61b243ea9195fbc6a4088a076
+          step615000-tokens2579B: 42f05ac333666de2a97bec02af65861725a29de0
+          step620000-tokens2600B: 3bad2a435f02773b09ced4ac54210e7127c7bb85
+          step625000-tokens2621B: edcc34f28fe99a1e5b7b579e9fa2a29fae6fef2c
+          step630000-tokens2642B: 3ed251477a8a617821f3f91affbc7ba971ef0408
+          step635000-tokens2663B: b75a07416c84aa92083a9a62e20b8a793026dfa7
+          step640000-tokens2684B: 76e676c735e455cec4e6174ca39a105dc1e32f9e
+          step645000-tokens2705B: 013c2ea265bbd4914ada60c9a028425adb559eee
+          step65000-tokens272B: 175abe47d74c92fbc601741d17ee7f2364425167
+          step650000-tokens2726B: 410c2bffa4b223f7fd7273ed90574ecbbe6c5028
+          step655000-tokens2747B: 7844fd1b4de2a86404dd6205077ee97949be7273
+          step660000-tokens2768B: 78b17d75b5961d119c93d665a758c647f78460d7
+          step665000-tokens2789B: 277b327d92afb67079db5362f10effacf4d448ca
+          step670000-tokens2810B: a50490765c424767abd8f4cfe5a5fbf837511a05
+          step675000-tokens2831B: 5b1512c46c4606e534d9833cebcf90ae0617e8a9
+          step680000-tokens2852B: 462e103a7c74148d48342d9172a114027b7e5d5c
+          step685000-tokens2873B: cc54987622683cdc63299c14c0b3da6c4f9b4ae0
+          step690000-tokens2894B: 97983e1eac500851a033b2aa2ad9f9a050f673f9
+          step695000-tokens2915B: 895b11e77f4a97901788a414cc2a8da210ca70d1
+          step70000-tokens293B: 0b8c269eff09684b537bea56c48a3cedca7e3991
+          step700000-tokens2936B: 01457edb29b7d0967e71dd2c954024bcb8f13216
+          step705000-tokens2956B: c3d77823c034c15823773ba66c1f7836faabea52
+          step710000-tokens2977B: 97a855ed6d991e05faf64108173cfb4a8b804c5e
+          step715000-tokens2998B: 483631faddae21da43eeece9ca552a2185facef2
+          step720000-tokens3019B: 8a1351ebcbc80795e3d5b5a2f363402601736fd6
+          step725000-tokens3040B: 5fd2a45e5c972f28d7bba1d2d65cc96cc9790516
+          step730000-tokens3061B: 1cb02068b325404f58bbd7b7aadcaf55a2df2595
+          step735000-tokens3082B: 3ab9bf79093e08d48303208612c691af5456f73f
+          step740000-tokens3103B: aa8cc4c6fbdcab6bf88c3f89867ad0e90d6936c9
+          step745000-tokens3124B: ce6d53df6d0251af50f6d12de74e7e787656efbb
+          step75000-tokens314B: 111e65bcddb1dc084d05f33713c53d893a2a3e75
+          step750000-tokens3145B: 2978ca95328bb9ad26bfbc3a5fbb68b64333461b
+          step755000-tokens3166B: 007f7dfab2d3901f868ed4cf784f35e5de50ea02
+          step760000-tokens3187B: dc37008cc89738d9e6b0cd00ef32b5dc92a3d478
+          step765000-tokens3208B: 7e4f47b8caeaea4d413099b4c9d39680612f82c1
+          step770000-tokens3229B: 5ec966b9921a0e20d27405a30994bcff621f077b
+          step775000-tokens3250B: 874127f5abce55c12439fadcd6dc39021bb482ad
+          step780000-tokens3271B: bb93e515724ebb63eaa0bef3b7e5a55ca49b1c37
+          step785000-tokens3292B: e1c03ad7643c4791ef2c419f5575daa8eb416c90
+          step790000-tokens3313B: 7ed2de00723797fe61efe9c57cd81488260ea4a4
+          step795000-tokens3334B: ce116cff56836be38cf86feb02c753e98959d782
+          step80000-tokens335B: 480cd06711c721381f5aa86aee537f0af43c3ae3
+          step800000-tokens3355B: 63b9862fa8a69ef30bba090fb9ebad51d28994da
+          step805000-tokens3376B: e8bb95d6b309e26dc8885bb4a5cca49f6d873d79
+          step810000-tokens3397B: 8e7f556023c34f4614a807aaf478d35ec0c8b717
+          step815000-tokens3418B: ce2312914c2add52792f261b9f96538d54fc82b7
+          step820000-tokens3439B: 3e53e9a1029ea935376b63169cdc016403da3145
+          step825000-tokens3460B: 039a665781cd0771a5b8b261f3880d93154b71ab
+          step830000-tokens3481B: 65dbb3ee53b2c9797540e790df2ada0075b0b5db
+          step835000-tokens3502B: 26a7954e56058dc09e7ce1b2525b63dd3f5ce903
+          step840000-tokens3523B: 0e24999d648720f4779b88619674363605ca24d9
+          step845000-tokens3544B: 5f62a046989e9c0cd64cff0b8a90269f24026d43
+          step85000-tokens356B: 03ae45a7c563bff0b890e19782585759e85e24a5
+          step850000-tokens3565B: 777114b99b712afcae96ceffd4a1163de36c0504
+          step855000-tokens3586B: 5aff62bc45cc14b73f8acd391c3b6bc6a6b12899
+          step860000-tokens3607B: 9a5e9945fd831f56a7cdebd5c0bbcf1d84395436
+          step865000-tokens3628B: 0447dd4c51593d60ef603d92d334b934565e3c4e
+          step870000-tokens3649B: d1e3f6af405ba87d4e3c72e602efc0cc8ec01c12
+          step875000-tokens3670B: 24f6f60550f8927984242e2f2a61aa25fbda37d3
+          step880000-tokens3690B: 2598ced69e75e0b31ac0531a582e5020489389a2
+          step885000-tokens3711B: b0ec9bba374721f4cdce0f2456eb404e0cfcb35b
+          step890000-tokens3732B: b428ef505b596b218a4a3034893d069a6bba0deb
+          step895000-tokens3753B: 30255d28077b1679a866959fc7f9569ce98ee86a
+          step90000-tokens377B: dc0bdd020c88c633f8fb83874b116206d58f6e5c
+          step900000-tokens3774B: 3f5734613dec30faad5981f064243558047b92cc
+          step905000-tokens3795B: 4388405f505436aff9f0b71d0071784a033ead6b
+          step910000-tokens3816B: 15bee3d6c79be3776f666d3f47bb5f29a6cbe12f
+          step915000-tokens3837B: 42400008ead8d5856075c7d21e06c75c0e618973
+          step920000-tokens3858B: 6c2757ff66d6c6a14b3372bfabbfec16f0dba77c
+          step925000-tokens3879B: 38eaff6c758ea82a6e3cc205df9e28d736a12eac
+          step930000-tokens3900B: 4a2a10a1dc8a386f4f4ce1b5720a6e779eb835b7
+          step935000-tokens3921B: 69274e2fd650e24bf201ac0dbf70ef8721e7c1bd
+          step940000-tokens3942B: 187c288228895a1320c8b41c970c31479dc91957
+          step945000-tokens3963B: 916711a3ed93081ec725f3550086e97959c35e2e
+          step95000-tokens398B: 1e9ebec965263acfae11dc539f5ab29b38abcc64
+          step950000-tokens3984B: 0c96f8ac377a29fd978479600b0a93f3164714c3
+          step955000-tokens4005B: a08635184887c71ad6e3d0a6617327a516d66c7c
+          step960000-tokens4026B: 74f89fb706c5ad71fe8b70f75bc07482c06ae08e
+          step965000-tokens4047B: f25878f92ce721f904064b00e8ecb88a51023a57
+          step970000-tokens4068B: 4f43e2389696d752da062da6b441f151593b7dbb
+          step975000-tokens4089B: f61bc84c5ff24ac7485088a8a16f2665d94fc096
+          step980000-tokens4110B: 18c6ae837b0f0f7c1bba4c9983593fb3c3366366
+          step985000-tokens4131B: 0fdda5e6e626fd508e2a3842ab75807efd3fc3fb
+          step990000-tokens4152B: 543164421e3b5ffae3a7f32e569a12bf701fc0c1
+          step995000-tokens4173B: 3ee0e481958a95062145c93e4e988e5500911a7d
+      instruct: false
+      language:
+        - en
+      parameters: 6919161856
+      $presets:
+        $common:
+          generation:
+            sampling: null
+            stop_ids:
+              - 50279
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $sha256: 0e2e1e0d8d357ac7af817cff28410c3dbad398f060c517a433e4076b2aae5579
+        $size: 287214
+        $dtype: bfloat16
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0924
+              $revision: 6d84c48581ece794365f2b8e9cfb043c68ade9c5
+        $shards:
+          - $file: model-00001-of-00003.safetensors
+            $sha256: 5e3cff7e367794685c241169072c940d200918617d5e2813f1c387dff52d845e
+            $size: 4997744872
+          - $file: model-00002-of-00003.safetensors
+            $sha256: 15ef5c730ee3cfed7199498788cd2faf337203fc74b529625e7502cdd759f4a7
+            $size: 4997235176
+          - $file: model-00003-of-00003.safetensors
+            $sha256: a9abac4ac1b55c9adabac721a02fa39971f103eea9a65c310972b1246de76e04
+            $size: 3843741912
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+        $sha256: 3643aa880d2f1c9b418156269ae791c73e5612d6b6b6fde0724d927cf89b6335
+        $size: 759
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0924
+              $revision: 6d84c48581ece794365f2b8e9cfb043c68ade9c5
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+        $sha256: a094266ac6c4982efba277bc251349a5a6d6ad37efb39a2a90f53d8be2a40a40
+        $size: 2115417
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0924
+              $revision: 6d84c48581ece794365f2b8e9cfb043c68ade9c5
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+        $sha256: 78a839c7851f14f9fb30e664c2b46166dc0628f2900679e5ec160656f702edff
+        $size: 5372
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0924
+              $revision: 6d84c48581ece794365f2b8e9cfb043c68ade9c5
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+        $sha256: d77272ffaa7e62a904e8e130bb25ab11585bd4a5026e388d6d682e4b82892ce2
+        $size: 120
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0924
+              $revision: 6d84c48581ece794365f2b8e9cfb043c68ade9c5
+    olmoe-1b-7b-0924-sft:
+      $kind: build
+      $description: "OLMoE-1B-7B-0924-SFT: the 0924 base model, instruction-tuned; chat."
+      $template_class: olmoe
+      $license: Apache-2.0
+      $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0924-SFT
+      $contract: olmoe-lm
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        generation_config: generation_config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+      $revisions:
+        $repo: allenai/OLMoE-1B-7B-0924-SFT
+        $at:
+          load-balancing: 9ce583c752f2de57d80d33f6d67360ee53c88f75
+          non-annealed: 864391946adbca773a48e86a909780be5dc188b4
+      instruct: true
+      language:
+        - en
+      parameters: 6919161856
+      $presets:
+        $common:
+          generation:
+            chat_template:
+              file: tokenizer_config
+            sampling: null
+            stop_ids:
+              - 50279
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $sha256: 0e2e1e0d8d357ac7af817cff28410c3dbad398f060c517a433e4076b2aae5579
+        $size: 287214
+        $dtype: bfloat16
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0924-SFT
+              $revision: 215cc4f73147dd68bd11e7a7dcc56bac397f4221
+        $shards:
+          - $file: model-00001-of-00003.safetensors
+            $sha256: 660f006150a625e0b2f6df2bb1344a1d33ba2185fe92dccfffbf3f7494856c6b
+            $size: 4997744872
+          - $file: model-00002-of-00003.safetensors
+            $sha256: 5688cc530e68648e30a86f33a0a682c31e764e54b4feca21e866b9298a50e390
+            $size: 4997235176
+          - $file: model-00003-of-00003.safetensors
+            $sha256: ed7c22a0294829f52e8a6a66571c3acaeb1cc53b0c890075622b21f43ceebe59
+            $size: 3843741912
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+        $sha256: 42ea6f5fe31e9243290ba3c348a4ad615b88a6fbc6e10544e21a87b6dff5da6c
+        $size: 759
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0924-SFT
+              $revision: 215cc4f73147dd68bd11e7a7dcc56bac397f4221
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+        $sha256: a094266ac6c4982efba277bc251349a5a6d6ad37efb39a2a90f53d8be2a40a40
+        $size: 2115417
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0924-SFT
+              $revision: 215cc4f73147dd68bd11e7a7dcc56bac397f4221
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+        $sha256: 52d63b6b818ee69d57b459d8fca6f53fcdf162e35bd5b8373150f30778c3b779
+        $size: 5821
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0924-SFT
+              $revision: 215cc4f73147dd68bd11e7a7dcc56bac397f4221
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+        $sha256: 77cf3f0caaa5e6d6972d910c70ca03f64fc47eccb4374082bdc8fc7b2c524a45
+        $size: 120
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0924-SFT
+              $revision: 215cc4f73147dd68bd11e7a7dcc56bac397f4221
+    olmoe-1b-7b-0924-instruct:
+      $kind: build
+      $description: "OLMoE-1B-7B-0924-Instruct: the 0924 SFT model after DPO; chat. Its KTO and
+        other variants are its revisions."
+      $template_class: olmoe
+      $license: Apache-2.0
+      $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0924-Instruct
+      $contract: olmoe-lm
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        generation_config: generation_config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+      $revisions:
+        $repo: allenai/OLMoE-1B-7B-0924-Instruct
+        $at:
+          kto: 3acfecdccd2a7dec9710e5a45485a3d16b02a672
+          kto10kadam: 3a122d1e293579c597ca3d1be73ef23635dffcef
+          kto10krms: 42c25f491d676154fe1d319d016b69f6d4a46294
+          kto5kadam: a137290f9d323887759e2cb535b61bef46ff3065
+          load-balancing: 8c20df98713ade645d58eac90a7190a0d57cd64d
+          non-annealed: e30e6196230af2bcbe59c4845350c44b4bc69933
+      instruct: true
+      language:
+        - en
+      parameters: 6919161856
+      $presets:
+        $common:
+          generation:
+            chat_template:
+              file: tokenizer_config
+            sampling: null
+            stop_ids:
+              - 50279
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $sha256: 0e2e1e0d8d357ac7af817cff28410c3dbad398f060c517a433e4076b2aae5579
+        $size: 287214
+        $dtype: bfloat16
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0924-Instruct
+              $revision: 7f1c97f440f06ce36705e4f2b843edb5925f4498
+        $shards:
+          - $file: model-00001-of-00003.safetensors
+            $sha256: 6c79ac0487c3f23e8ee3d38752197d1e4a1a39d6c1438ec5fd7862874bb19321
+            $size: 4997744872
+          - $file: model-00002-of-00003.safetensors
+            $sha256: b58ca7a9f28f35d76b56b0ec40fc46c356fd84ccf078083b251a3ad6a2da9a35
+            $size: 4997235176
+          - $file: model-00003-of-00003.safetensors
+            $sha256: e93653ed509223e63eabae6f72ac8ea5a41115c5c7785574b9b2068ca0961c45
+            $size: 3843741912
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+        $sha256: 42ea6f5fe31e9243290ba3c348a4ad615b88a6fbc6e10544e21a87b6dff5da6c
+        $size: 759
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0924-Instruct
+              $revision: 7f1c97f440f06ce36705e4f2b843edb5925f4498
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+        $sha256: b1fb1517c84c6d516ff43adcebe7a1986ce7ed3e2533dc2c22b40337d2d24167
+        $size: 2115598
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0924-Instruct
+              $revision: 7f1c97f440f06ce36705e4f2b843edb5925f4498
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+        $sha256: d3079f9c26a02fd28ee8d9bdfea4e96da7f5e803e06707ec8d1511acaaac7864
+        $size: 5986
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0924-Instruct
+              $revision: 7f1c97f440f06ce36705e4f2b843edb5925f4498
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+        $sha256: 77cf3f0caaa5e6d6972d910c70ca03f64fc47eccb4374082bdc8fc7b2c524a45
+        $size: 120
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0924-Instruct
+              $revision: 7f1c97f440f06ce36705e4f2b843edb5925f4498
+    olmoe-1b-7b-0125:
+      $kind: build
+      $description: "OLMoE-1B-7B-0125: the January 2025 base model, stored in f32. Its stage-2
+        ingredient checkpoints are its revisions."
+      $template_class: olmoe
+      $license: Apache-2.0
+      $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0125
+      $contract: olmoe-lm
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        generation_config: generation_config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+      $revisions:
+        $repo: allenai/OLMoE-1B-7B-0125
+        $at:
+          stage2-ingredient1-step10000-tokens42B: a03e967ccf63c66c6688bfc10283b1a717a92c74
+          stage2-ingredient1-step15000-tokens63B: 10fa0b33dba6050de5b0a7c19399042ae23664b1
+          stage2-ingredient1-step20000-tokens84B: 4eb24082e82cae62f7f0390caddcb734583ece3a
+          stage2-ingredient1-step23842-tokens101B: 52c5963d09af1415013247c1231b22c1367ac23b
+          stage2-ingredient1-step5000-tokens21B: be8a6db5c6891fa8c5f427180885ea72a8713cd4
+          stage2-ingredient2-step10000-tokens42B: 86d23bdedb6572e643f523683b4e71b1cbbbf4ca
+          stage2-ingredient2-step15000-tokens63B: 1d206b91336639912c286361e6c6492107277019
+          stage2-ingredient2-step20000-tokens84B: c5cd0fb2b4a8e7bdae91d519cd95f4fb4306dbdc
+          stage2-ingredient2-step23842-tokens101B: f9910b50b7ed8a9e3f075b29efa03d4ac88d0230
+          stage2-ingredient2-step5000-tokens21B: befa2bf11c07daa454466353fd0eb2a02389986c
+          stage2-ingredient3-step10000-tokens42B: 255122ff04aaee58e9f5456bd8d6ddee69a50823
+          stage2-ingredient3-step15000-tokens63B: 9cda449404d2d94eeb9e2eceddf667334cc16cd3
+          stage2-ingredient3-step20000-tokens84B: ce32e3298a918c482810b9ae344725be920ee880
+          stage2-ingredient3-step23842-tokens101B: 86a26fb31f73c3e5db5232b8e4318c67d7eb6653
+          stage2-ingredient3-step5000-tokens21B: f61f0ac1ef062183a2c882f6241a7bb2834db94c
+      instruct: false
+      language:
+        - en
+      parameters: 6919161856
+      $presets:
+        $common:
+          generation:
+            sampling: null
+            stop_ids:
+              - 50279
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $sha256: 0c1713a6cd423db918a95ec64e2145444d86b19b979075f8326129401ed1cb80
+        $size: 287214
+        $dtype: float32
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0125
+              $revision: 9b0c1aa87e34a20052389dce1f0cf01da783f654
+        $shards:
+          - $file: model-00001-of-00006.safetensors
+            $sha256: df5a700fa91fd94e9d1a7ae523c5ae055f5879778a02ea19758edd37089da1ca
+            $size: 4993992240
+          - $file: model-00002-of-00006.safetensors
+            $sha256: 5f299f21e6de71f5334e937fd51a083bab8cffe55682488219e4082d9558fdba
+            $size: 4992966080
+          - $file: model-00003-of-00006.safetensors
+            $sha256: 4491eb552fd917a6777260f75c88e714f3174fbba7dd69d44b97c4124ddcd56b
+            $size: 4992966080
+          - $file: model-00004-of-00006.safetensors
+            $sha256: 7aeea413752cd17a8e7c343aa436594a8158d279817e4993aa5df4b7c7cfdf22
+            $size: 4992966416
+          - $file: model-00005-of-00006.safetensors
+            $sha256: 18c7f749af753359e10c33a9c5deec688b7155f7c01052937806cd351c52cc38
+            $size: 4992966680
+          - $file: model-00006-of-00006.safetensors
+            $sha256: 299009ba118f5e918de33573a316ad3d3b9236651986fb1a14dc894f55269e67
+            $size: 2711184968
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+        $sha256: 21dc57233d4664eccd9734f5d46563a3716ff88dea5be0d33483fc2df9ce1482
+        $size: 813
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0125
+              $revision: 9b0c1aa87e34a20052389dce1f0cf01da783f654
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+        $sha256: ff3f2a2fc3b88f6f8504650e2ebb8e018bc4206a90eb41f1a9ff351e02e44ff9
+        $size: 3565678
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0125
+              $revision: 9b0c1aa87e34a20052389dce1f0cf01da783f654
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+        $sha256: 4054b570753cfb3a9fa6fe6f8fbcc0dd4e70d9b5976396ec9a28ebeeb682bf91
+        $size: 5402
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0125
+              $revision: 9b0c1aa87e34a20052389dce1f0cf01da783f654
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+        $sha256: b68343a5570728383de17e9177fc51c1315a118dde2b8a4053baeefd02f378ee
+        $size: 115
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0125
+              $revision: 9b0c1aa87e34a20052389dce1f0cf01da783f654
+    olmoe-1b-7b-0125-dpo:
+      $kind: build
+      $description: "OLMoE-1B-7B-0125-DPO: the 0125 base model, instruction-tuned and then DPO'd;
+        chat."
+      $template_class: olmoe
+      $license: Apache-2.0
+      $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0125-DPO
+      $contract: olmoe-lm
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        generation_config: generation_config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+      instruct: true
+      language:
+        - en
+      parameters: 6919161856
+      $presets:
+        $common:
+          generation:
+            chat_template:
+              file: tokenizer_config
+            sampling: null
+            stop_ids:
+              - 50279
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $sha256: 8bb2a79e71774806ed2a01ec54b418a7e93a93a4326bd855c93063c1b7b46e6c
+        $size: 300101
+        $dtype: bfloat16
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0125-DPO
+              $revision: 0f2e2e1bd78f146685c346ac0f797ae146ffa8f9
+        $shards:
+          - $file: model-00001-of-00003.safetensors
+            $sha256: e3ee767383f5acc410c687742f183ebc2dd5999544fb2bcdfbcf1593581026a2
+            $size: 4997744872
+          - $file: model-00002-of-00003.safetensors
+            $sha256: 621d128a9f93adeb0fc8949cdb3f93b34f64984eacb554ae6fd022261ece2ab3
+            $size: 4997235176
+          - $file: model-00003-of-00003.safetensors
+            $sha256: dd627c363695011362e18b7a3632b66a360240a5e24aafe2d07be6fa8ff84d93
+            $size: 3843741912
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+        $sha256: 8e7d276b8d4541e666c5c6581b51f6555104675b8efc3342f1bedb0d18261ded
+        $size: 832
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0125-DPO
+              $revision: 0f2e2e1bd78f146685c346ac0f797ae146ffa8f9
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+        $sha256: d1e645ebd850d79567e531a3c103ac575d8e9cf45fa941420afc584b293438ea
+        $size: 3565064
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0125-DPO
+              $revision: 0f2e2e1bd78f146685c346ac0f797ae146ffa8f9
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+        $sha256: 67ac3cdae4e25e84d5d0f4faadb961dd36341cf04e02c7be90a8fd8e697617eb
+        $size: 6123
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0125-DPO
+              $revision: 0f2e2e1bd78f146685c346ac0f797ae146ffa8f9
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+        $sha256: b5321dddeeb43038a2d93d07d5e1fd0188e0e46a2f3370f056b9f0088f6762a3
+        $size: 120
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0125-DPO
+              $revision: 0f2e2e1bd78f146685c346ac0f797ae146ffa8f9
+    olmoe-1b-7b-0125-instruct:
+      $kind: build
+      $description: "OLMoE-1B-7B-0125-Instruct: the 0125 DPO model after RLVR; chat. Its RL steps
+        are its revisions."
+      $template_class: olmoe
+      $license: Apache-2.0
+      $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0125-Instruct
+      $contract: olmoe-lm
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        generation_config: generation_config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+      $revisions:
+        $repo: allenai/OLMoE-1B-7B-0125-Instruct
+        $at:
+          step_1000: b89a7c4bc24fb9e55ce2543c9458ce0ca5c4650e
+          step_1040: d409452066a82939c0fc7268204e22e1d81204db
+          step_1080: 10e63fe29b5499d148e6b03b1a5b09cbb17ef473
+          step_1120: 75b2abd1b6dc71127a519096fa7876332f64b304
+          step_1160: 51be54a2da19f82db7fc096359e49d0dbd1c0efc
+          step_120: 2b4927c25177fc4412c4c911bf5942993dac4eef
+          step_1200: d0bf724581e6e8121cc563fb8b6d0af9ebf15f3e
+          step_1240: dd1c8953420ddbbe05acd76cbfd7c696c063372b
+          step_1280: cc630925cc9b8bbb3f79fcab368ab4d207696afb
+          step_1320: 448ebaebe24f4e63d03ce4d839dbbf13b2ee0592
+          step_1360: 2ba9b5df1ab91e93b8f0e8a0be37bd1a40e6495e
+          step_1400: 59d9015a8dd86576c9ec1d8442d8fa0ab68677fe
+          step_1440: 0bfb6d33b236f911fef59f84cf72adffc578519e
+          step_1480: c6dc9e2b7d473b2387f1aa3a24217f13a17605aa
+          step_1520: 1af64572c149cde145054610dd891ce3a520d33d
+          step_1560: b04845ea2b5202b72e9e01c63795a7fbb8bd9731
+          step_160: f4f893d65f5f30db3f1bf96ee85e44d91495917b
+          step_1600: 2bff355f74beaef17a9bf6fa727b30649fd0505d
+          step_1640: 5ba5a4df4884b19c440e4b2c74d7dd2942f9ebc3
+          step_1680: 07cbb4b0ff63931c0896065e5c6fe9281eafb05e
+          step_1720: 6e9c349065ceed25cb52106f2b2797deda1ef62f
+          step_1760: 11518bca985e44f3be54ee1220aeeb5ab7a3867d
+          step_200: 2519e124719e1f2acbb7a3d75f53fb46b51793d9
+          step_240: c8cb05625300922a999053afefb8b6dfaaabbe6e
+          step_280: 5b217d7609f9b1136a54935945220632b7cb6172
+          step_320: 5a1ce9d68a7580cdd200ba22d06ad029e1db36e8
+          step_360: cbf8572520e3e927a6cc5016e3c7ebe684ecc88a
+          step_40: 0671aca0f0273cc1bc00f6710e29e492218ce34a
+          step_400: c98bc021b56c0e21fb413f19e44bcbe481575e70
+          step_440: 17bee74c1ae49400317d01ca3b34847c139d64a4
+          step_480: dd1184e65d1f0bf1dea84d4e97451c7f973c1af4
+          step_520: 274d986a0a63918ed5c0f03c1d9d927c848e5019
+          step_560: 6660856db51309e930646080d6afa989e91b5cbd
+          step_600: 8470739af5d33d5402a52e1ae25ed4c5dc48ee01
+          step_640: 4768de9003e777cf2e1dfddcd341164856b219cf
+          step_680: fd58b8ef78c6f2d1acb339834f9d0a2486dfa172
+          step_720: 7bdd69e890399e68afe7cb1b44c0420744f11930
+          step_760: 66ce45f2b3cef56a2599629ce4b88c3d69da3c17
+          step_80: 64345ad814d3c1c45fba43fb26e589d49dd8b886
+          step_800: 301d07557b83fc627c16d470f18fad9624f4dc2e
+          step_840: c7a1a732a9167d814eacd4fc46878b37545222b9
+          step_880: 0027ce6023b283babc4d4600860ac88010091fea
+          step_920: 33c0ff95616a6b42fcd6290f69de0d5671108e6b
+          step_960: 9de725f348d70187e37180e2d816b151d3d3baa2
+      instruct: true
+      language:
+        - en
+      parameters: 6919161856
+      $presets:
+        $common:
+          generation:
+            chat_template:
+              file: tokenizer_config
+            sampling: null
+            stop_ids:
+              - 50279
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $sha256: 0e2e1e0d8d357ac7af817cff28410c3dbad398f060c517a433e4076b2aae5579
+        $size: 287214
+        $dtype: bfloat16
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0125-Instruct
+              $revision: b89a7c4bc24fb9e55ce2543c9458ce0ca5c4650e
+        $shards:
+          - $file: model-00001-of-00003.safetensors
+            $sha256: 61874210ca7c360f43f8c622cecc12441083d40190eae3b56bc9d6e1c0a30c1e
+            $size: 4997744872
+          - $file: model-00002-of-00003.safetensors
+            $sha256: c523a43b8a17269d5fab33395048a83633f4d1d89c1958570cea738e2bbe80c9
+            $size: 4997235176
+          - $file: model-00003-of-00003.safetensors
+            $sha256: 97ae01e3519c52e63a018bca96ab17a89c4cd5cab1c6d742efed0fa5c0e2bb17
+            $size: 3843741912
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+        $sha256: 272998dd7ba4846dcc682f0b5a46144f4bcd9dde8e94d2f17bd8e5cf2f23d6ce
+        $size: 828
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0125-Instruct
+              $revision: b89a7c4bc24fb9e55ce2543c9458ce0ca5c4650e
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+        $sha256: d1e645ebd850d79567e531a3c103ac575d8e9cf45fa941420afc584b293438ea
+        $size: 3565064
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0125-Instruct
+              $revision: b89a7c4bc24fb9e55ce2543c9458ce0ca5c4650e
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+        $sha256: 67ac3cdae4e25e84d5d0f4faadb961dd36341cf04e02c7be90a8fd8e697617eb
+        $size: 6123
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0125-Instruct
+              $revision: b89a7c4bc24fb9e55ce2543c9458ce0ca5c4650e
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+        $sha256: 9d849645be2b0eb25d34fda35037c6236c78329837856b4b22f2f5b61e77c0e5
+        $size: 115
+        $sources:
+          - $hub:
+              $repo: allenai/OLMoE-1B-7B-0125-Instruct
+              $revision: b89a7c4bc24fb9e55ce2543c9458ce0ca5c4650e

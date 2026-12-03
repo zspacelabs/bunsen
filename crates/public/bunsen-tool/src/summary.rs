@@ -65,7 +65,10 @@ use bunsen::{
             gemma::pretrained::default_gemma_factory,
             llama::pretrained::default_llama_factory,
             nanochat::pretrained::default_nanochat_factory,
-            olmo::pretrained::default_olmicro_factory,
+            olmo::pretrained::{
+                default_olmicro_factory,
+                default_olmoe_factory,
+            },
             qwen3::pretrained::default_qwen3_factory,
             qwen3_5::pretrained::default_qwen3_5_factory,
         },
@@ -147,6 +150,17 @@ impl Family {
             builds: factory.list().into_iter().map(|(_, b)| b).collect(),
         }
     }
+
+    /// This family with `factory`'s builds after its own: a family one kit
+    /// loads through more than one factory (`olmo`'s Olmicro and `OLMoE`).
+    fn and<H: ConstructInit>(
+        mut self,
+        factory: BuildFactory<H>,
+    ) -> Self {
+        self.builds
+            .extend(factory.list().into_iter().map(|(_, b)| b));
+        self
+    }
 }
 
 /// The commands that run builds, and the families each one loads.
@@ -192,7 +206,9 @@ pub fn kinds() -> BunsenResult<Vec<Kind>> {
         Kind {
             name: "generate",
             title: "Text Continuation",
-            families: vec![Family::of("olmo", default_olmicro_factory()?)],
+            families: vec![
+                Family::of("olmo", default_olmicro_factory()?).and(default_olmoe_factory()?),
+            ],
         },
         Kind {
             name: "decide",

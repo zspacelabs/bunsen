@@ -464,6 +464,35 @@ presets (the default starred) and aliases; each command's `list` adds licences a
   Olmicro 2.7B: the base model, 30 layers of width 1536, after its
   long-context extension.
 
+# contract: olmoe-lm
+# An OLMoE causal LM, as transformers lays it out (`OlmoeForCausalLM`), its
+# experts stored one tensor per expert: its geometry from `config.json`.
+# publisher: allenai - Ai2, the Allen Institute for AI, OLMo's authors.
+
+* allenai/olmoe/olmoe-1b-7b-0924: [13.84 GB bf16; thinking: no-thinking]
+  OLMoE-1B-7B-0924: the base model, a mixture of 64 experts, 8 per token
+  (1.3B parameters active of 6.9B). Its training checkpoints,
+  `step<n>-tokens<m>B`, are its revisions.
+
+* allenai/olmoe/olmoe-1b-7b-0924-sft: [13.84 GB bf16; thinking: no-thinking]
+  OLMoE-1B-7B-0924-SFT: the 0924 base model, instruction-tuned; chat.
+
+* allenai/olmoe/olmoe-1b-7b-0924-instruct: [13.84 GB bf16; thinking: no-thinking]
+  OLMoE-1B-7B-0924-Instruct: the 0924 SFT model after DPO; chat. Its KTO
+  and other variants are its revisions.
+
+* allenai/olmoe/olmoe-1b-7b-0125: [27.68 GB f32; thinking: no-thinking]
+  OLMoE-1B-7B-0125: the January 2025 base model, stored in f32. Its stage-2
+  ingredient checkpoints are its revisions.
+
+* allenai/olmoe/olmoe-1b-7b-0125-dpo: [13.84 GB bf16; thinking: no-thinking]
+  OLMoE-1B-7B-0125-DPO: the 0125 base model, instruction-tuned and then
+  DPO'd; chat.
+
+* allenai/olmoe/olmoe-1b-7b-0125-instruct: [13.84 GB bf16; thinking: no-thinking]
+  OLMoE-1B-7B-0125-Instruct: the 0125 DPO model after RLVR; chat. Its RL
+  steps are its revisions.
+
 # bunsen-tool decide ...
 # Typed Decisions
 
