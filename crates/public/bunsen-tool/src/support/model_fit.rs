@@ -22,6 +22,7 @@ use bunsen::{
         BunsenResult,
     },
 };
+use bunsen_app::device::BackendArgs;
 use burn::tensor::{
     Device,
     FloatDType,
@@ -74,6 +75,20 @@ impl ModelFit {
                 .resolve(FloatDType::BF16, device, |_| true)
                 .map_or(true, |dtype| dtype != FloatDType::BF16),
         })
+    }
+
+    /// The fit of the device `backend` selects, loading under `policy`, for
+    /// a command that chooses before it loads anything (`--model list`,
+    /// `fetch`): the device is opened only to read its memory.
+    ///
+    /// # Errors
+    /// As [`BackendArgs::open`].
+    pub fn open(
+        backend: &BackendArgs,
+        policy: LoadPolicy,
+    ) -> BunsenResult<Option<Self>> {
+        let device = backend.open()?;
+        Ok(Self::for_device(&device, policy))
     }
 
     /// The most gigabytes a build may take on the device:
@@ -165,6 +180,17 @@ impl DeriveTags for DeviceSizeTags {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An accelerator that reports its memory does in a build with its
+    /// feature, which turns on bunsen's (where the read is compiled).
+    #[cfg(any(feature = "cuda", feature = "metal", feature = "vulkan"))]
+    #[test]
+    fn test_an_accelerator_reports_its_memory() {
+        let fit = ModelFit::open(&BackendArgs::default(), LoadPolicy::performance())
+            .unwrap()
+            .expect("the device's memory");
+        assert!(fit.device_bytes > 0, "{fit:?}");
+    }
 
     /// The budget is three quarters of the device, to a tenth of a gigabyte;
     /// the stage reads it.
