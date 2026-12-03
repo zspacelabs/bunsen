@@ -22,7 +22,10 @@ use bunsen::{
         BunsenResult,
     },
 };
-use bunsen_app::device::BackendArgs;
+use bunsen_app::{
+    device::BackendArgs,
+    precision::MinPrecisionArgs,
+};
 use burn::tensor::{
     Device,
     FloatDType,
@@ -135,7 +138,7 @@ impl ModelFit {
         }
         Err(BunsenError::policy(format!(
             "{} takes {needs:.1} GB on this device, over the {budget:.1} GB a model may take \
-             (three quarters of its {:.1} GB); --ignore-fit loads it anyway",
+             (three quarters of its {:.1} GB); --ignore-fit chooses it anyway",
             build.name,
             self.device_bytes as f64 / 1e9
         )))
@@ -149,6 +152,44 @@ impl ModelFit {
             self.budget_gigabytes()
         ))
         .expect("the fit stage parses")
+    }
+}
+
+/// The device a command that chooses a model without loading it (`fetch`)
+/// holds its choice to, as the run it fetches for would: for
+/// `#[command(flatten)]`.
+#[derive(clap::Args, Debug, Clone, Default)]
+pub struct ModelFitArgs {
+    /// The device the model is for, as a run takes it: opened only to read
+    /// its memory.
+    #[clap(flatten)]
+    pub device: BackendArgs,
+
+    /// The narrowest float the weights would be placed in, as a run takes
+    /// it: what they take on the device.
+    #[clap(flatten)]
+    pub precision: MinPrecisionArgs,
+
+    /// Fetch a model whatever its size.
+    ///
+    /// No `fits` stage, and no refusal of a build larger than three quarters
+    /// of the device's memory; the device is not opened.
+    #[arg(long)]
+    pub ignore_fit: bool,
+}
+
+impl ModelFitArgs {
+    /// What the chosen model must fit ([`ModelFit::open`]); `None` with
+    /// `--ignore-fit`.
+    ///
+    /// # Errors
+    /// As [`ModelFit::open`].
+    pub fn fit(&self) -> BunsenResult<Option<ModelFit>> {
+        if self.ignore_fit {
+            Ok(None)
+        } else {
+            ModelFit::open(&self.device, self.precision.load_policy())
+        }
     }
 }
 

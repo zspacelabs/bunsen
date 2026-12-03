@@ -18,7 +18,6 @@ use bunsen::{
     errors::{
         BunsenError,
         BunsenResult,
-        LookupError,
     },
     kits::{
         speech::tts::{
@@ -119,20 +118,6 @@ impl TtsFamily {
         Ok(match self {
             Self::Zonos3 => default_zonos3_factory()?.providers().to_vec(),
             Self::Qwen3Tts => default_qwen3_tts_factory()?.providers().to_vec(),
-        })
-    }
-
-    /// Whether its factory knows `name`.
-    ///
-    /// # Errors
-    /// As the factory's.
-    pub fn knows(
-        self,
-        name: &str,
-    ) -> BunsenResult<bool> {
-        Ok(match self {
-            Self::Zonos3 => default_zonos3_factory()?.lookup(name).is_ok(),
-            Self::Qwen3Tts => default_qwen3_tts_factory()?.lookup(name).is_ok(),
         })
     }
 
@@ -382,25 +367,6 @@ pub fn tts_builds() -> BunsenResult<Vec<(CatalogName, TtsFamily)>> {
         }
     }
     Ok(builds)
-}
-
-/// The family whose factory knows `model`: a listed build's, by name.
-///
-/// # Errors
-/// [`Lookup`](bunsen::errors::BunsenErrorKind::Lookup), with the families,
-/// for a name no family knows (a provider ref such as `hf:org/repo` names
-/// no family: name it with `--family`).
-pub fn tts_family_of(model: &str) -> BunsenResult<TtsFamily> {
-    for family in TtsFamily::ALL {
-        if family.knows(model)? {
-            return Ok(family);
-        }
-    }
-    Err(BunsenError::lookup(
-        LookupError::missing("TTS checkpoint", model)
-            .with_candidates(TtsFamily::ALL.iter().map(|f| f.name())),
-    )
-    .with_details("a provider ref names no family: pass --family"))
 }
 
 #[cfg(test)]

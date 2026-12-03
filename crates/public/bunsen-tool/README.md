@@ -2929,6 +2929,11 @@ chooses among, by the defaults and any of these flags, and shows what they leave
 the language and the command's defaults. `-v` logs the choice and why. `bunsen-tool catalog` browses the catalog
 itself: `tree`, `show`, `resolve`, and `select`, the same pipeline.
 
+The defaults keep only the builds whose weights fit three quarters of the device's memory (the stage `fits`: CUDA's,
+Metal's or Vulkan's memory, or the CPU's RAM; plain `wgpu` reports none, and keeps every build), and a build chosen
+past that, named or not, is refused before anything is fetched; `--ignore-fit` loads it anyway. `--model list` and
+`fetch` open the device (`--device`) to hold to the same bound, so they choose what a run on it would.
+
 ## The weights cache
 
 ```sh
