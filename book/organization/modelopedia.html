@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>The Modelopedia - The Bunsen Book</title>
+        <title>The Bunsen Modelopedia - The Bunsen Book</title>
 
 
         <!-- Custom HTML head -->
@@ -35,10 +35,10 @@
             const path_to_root = "../";
             const default_light_theme = "rust";
             const default_dark_theme = "ayu";
-            window.path_to_searchindex_js = "../searchindex-ea832be7.js";
+            window.path_to_searchindex_js = "../searchindex-01be3e51.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-ef9ea2f5.js"></script>
+        <script src="../toc-cb0295e5.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -181,18 +181,19 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.4/dist/katex.min.css">
-<h1 id="the-modelopedia"><a class="header" href="#the-modelopedia">The Modelopedia</a></h1>
+<h1 id="the-bunsen-modelopedia"><a class="header" href="#the-bunsen-modelopedia">The Bunsen Modelopedia</a></h1>
 <p>The kits’ architectures have a book of their own:
-<strong><a href="../modelopedia/index.html">The Modelopedia</a></strong>. It reads every model family bunsen builds, from ResNet and ViT
-to Gemma, Qwen3.5, Whisper and ZONOS3, as one modular algebra: four generic models, the sockets each family fills,
+<strong><a href="../modelopedia/index.html">The Bunsen Modelopedia</a></strong>. It reads every model family bunsen builds, from ResNet and ViT
+to Llama, Gemma, Qwen3.5, Whisper and ZONOS3, as one modular algebra: four generic models, the sockets each family fills,
 and the combinators that fill them, each with its theory and diagrams.</p>
 <ul>
 <li><strong>I · Conv nets</strong>: the residual unit, conv blocks, norms, spatial mixers and channel attention; ResNet through
 RegNet.</li>
-<li><strong>II · Vision transformers</strong>: patches, attention, the residual sublayer, windows and pools; ViT, DeiT, CLIP,
-SigLIP, DINOv2 and Swin.</li>
-<li><strong>III · Language models</strong>: rotary positions, masks and windows, logit control, the gated DeltaNet; nanochat,
-Qwen3, Gemma, Qwen3.5, ModernBERT and Laya.</li>
+<li><strong>II · Vision transformers</strong>: patches, attention, the residual sublayer, windows, cross-covariance attention,
+class attention and pools; ViT, DeiT, CLIP, SigLIP, DINOv2, BEiT, CaiT, XCiT and Swin.</li>
+<li><strong>III · Language models</strong>: rotary positions and their scaling, masks and windows, logit control, cross-attention
+and gated residuals, mixtures of experts, the gated DeltaNet; Llama, Llama 3.2 Vision, nanochat, Qwen3, Gemma,
+Qwen3.5, Olmicro, OLMoE, ModernBERT and Laya.</li>
 <li><strong>IV · Speech</strong>: front ends, audio encoders, bridges, transducers and codecs; Whisper, Qwen3-ASR, Voxtral
 Realtime, Parakeet TDT, Qwen3-TTS and ZONOS3.</li>
 </ul>

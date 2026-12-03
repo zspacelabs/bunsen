@@ -35,10 +35,10 @@
             const path_to_root = "../";
             const default_light_theme = "rust";
             const default_dark_theme = "ayu";
-            window.path_to_searchindex_js = "../searchindex-ea832be7.js";
+            window.path_to_searchindex_js = "../searchindex-01be3e51.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-ef9ea2f5.js"></script>
+        <script src="../toc-cb0295e5.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -294,6 +294,29 @@ only when asked: from the Actions tab, or for a pull request with the
 <a href="https://github.com/zspacelabs/bunsen/blob/main/validation/models/whisper-model-validation/README.md#running-it">README</a>
 has the command. Without a backend feature the suite still passes, having
 measured the CPU (<a href="./testing.html#the-silent-cpu-fallback">Testing and backends</a>).</p>
+<h2 id="models-too-large-for-a-device"><a class="header" href="#models-too-large-for-a-device">Models too large for a device</a></h2>
+<p>A checkpoint no card holds (a mixture of experts of 30B parameters or more)
+is checked another way, by kinds of check a test’s path names, as <code>driver</code>
+names a stream driver’s:</p>
+<ul>
+<li>a <code>load</code> check (<code>large::load::qwen3_30b_a3b</code>) maps the whole checkpoint
+onto the module in RAM, every tensor claimed, no forward;</li>
+<li>a <code>smoke</code> check (<code>large::smoke::qwen3_30b_a3b</code>) decodes a few tokens and
+holds them to <code>transformers</code>’ run of the same few tokens, the full check of
+a model too large to check whole;</li>
+<li>a slice check (<code>slice::qwen3_5_35b_a3b</code>) loads a model’s first layers alone
+(<code>Qwen3_5ContractConfig::first_layers</code>), reading only their tensors from
+the whole checkpoint, and holds the last one’s output to <code>transformers</code>’
+run of the same cut, on a card: there the model’s real weights meet the
+backend’s own limits (wgpu’s 2 GiB buffers, past which the experts run in
+groups).</li>
+</ul>
+<p><code>models.yml</code> pins a model that only the CPU holds to it (<code>backend: flex</code>,
+checked in f32 alone) and lists the kinds its tests have (<code>checks: [load, smoke]</code>). A run builds a pinned model’s crate a second time, without a
+backend feature, beside the run’s own build; the <code>cpu-large</code> profile chooses
+every pinned model’s <code>load</code> and <code>smoke</code> checks. The references come from
+<code>transformers</code> on the CPU too, once: its float32 run of <code>Qwen3-30B-A3B</code> peaked
+at 213 GB of RAM.</p>
 <h2 id="validating-a-new-kit"><a class="header" href="#validating-a-new-kit">Validating a new kit</a></h2>
 <p>A kit that claims parity with an upstream implementation gets a crate under
 <code>validation/models/</code>. Its reference and the checkpoint it is compared on

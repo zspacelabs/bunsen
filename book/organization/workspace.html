@@ -35,10 +35,10 @@
             const path_to_root = "../";
             const default_light_theme = "rust";
             const default_dark_theme = "ayu";
-            window.path_to_searchindex_js = "../searchindex-ea832be7.js";
+            window.path_to_searchindex_js = "../searchindex-01be3e51.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-ef9ea2f5.js"></script>
+        <script src="../toc-cb0295e5.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -207,11 +207,11 @@ by release-plz (<a href="../development/release.html">Releasing</a>).</p>
 <tr><th>Crate</th><th>What it is</th></tr>
 </thead>
 <tbody>
-<tr><td><a href="https://docs.rs/bunsen/0.46.0/bunsen/index.html" title="mod bunsen"><code>bunsen</code></a></td><td>The library: contracts, ops, blocks, kits, the pretrained-model machinery, audits. Most users depend on this alone. See <a href="./crate.html">the bunsen crate</a>.</td></tr>
-<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/crates/public/bunsen-contracts-macros"><code>bunsen-contracts-macros</code></a></td><td>The proc macro behind <a href="https://docs.rs/bunsen/0.46.0/bunsen/contracts/index.html#macros-and-methods" title="mod bunsen::contracts"><code>shape_contract!</code></a>. Never a direct dependency; <code>bunsen</code> re-exports it.</td></tr>
-<tr><td><a href="https://docs.rs/bunsen-firehose/0.46.0/bunsen_firehose/index.html" title="mod bunsen_firehose"><code>bunsen-firehose</code></a></td><td>A column-oriented data-processing pipeline that feeds burn’s <code>Batcher</code>. Independent of <code>bunsen</code>. See <a href="../systems/firehose.html">Firehose</a>.</td></tr>
-<tr><td><a href="https://docs.rs/bunsen-firehose-image/0.46.0/bunsen_firehose_image/index.html" title="mod bunsen_firehose_image"><code>bunsen-firehose-image</code></a></td><td>Image operators for firehose: loading, augmentation, conversion to tensor data.</td></tr>
-<tr><td><a href="https://docs.rs/bunsen-arrow-dataloaders/0.46.0/bunsen_arrow_dataloaders/index.html" title="mod bunsen_arrow_dataloaders"><code>bunsen-arrow-dataloaders</code></a></td><td><em>Preview.</em> Parquet shards to tokenized training batches, for language-model training. See <a href="../systems/data/datasets.html">Datasets</a>.</td></tr>
+<tr><td><a href="https://docs.rs/bunsen/0.47.0/bunsen/index.html" title="mod bunsen"><code>bunsen</code></a></td><td>The library: contracts, ops, blocks, kits, the pretrained-model machinery, audits. Most users depend on this alone. See <a href="./crate.html">the bunsen crate</a>.</td></tr>
+<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/crates/public/bunsen-contracts-macros"><code>bunsen-contracts-macros</code></a></td><td>The proc macro behind <a href="https://docs.rs/bunsen/0.47.0/bunsen/contracts/index.html#macros-and-methods" title="mod bunsen::contracts"><code>shape_contract!</code></a>. Never a direct dependency; <code>bunsen</code> re-exports it.</td></tr>
+<tr><td><a href="https://docs.rs/bunsen-firehose/0.47.0/bunsen_firehose/index.html" title="mod bunsen_firehose"><code>bunsen-firehose</code></a></td><td>A column-oriented data-processing pipeline that feeds burn’s <code>Batcher</code>. Independent of <code>bunsen</code>. See <a href="../systems/firehose.html">Firehose</a>.</td></tr>
+<tr><td><a href="https://docs.rs/bunsen-firehose-image/0.47.0/bunsen_firehose_image/index.html" title="mod bunsen_firehose_image"><code>bunsen-firehose-image</code></a></td><td>Image operators for firehose: loading, augmentation, conversion to tensor data.</td></tr>
+<tr><td><a href="https://docs.rs/bunsen-arrow-dataloaders/0.47.0/bunsen_arrow_dataloaders/index.html" title="mod bunsen_arrow_dataloaders"><code>bunsen-arrow-dataloaders</code></a></td><td><em>Preview.</em> Parquet shards to tokenized training batches, for language-model training. See <a href="../systems/data/datasets.html">Datasets</a>.</td></tr>
 <tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/crates/public/bunsen-app"><code>bunsen-app</code></a></td><td>Shared command-line plumbing for bunsen’s binaries: device flags, the precision flags (<code>--min-precision</code>, <code>--init-dtype</code>), logging, shard selection, and the weights cache’s flags and <code>cache</code> commands. The examples and <code>bunsen-tool</code> are built on it.</td></tr>
 <tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/crates/public/bunsen-tool"><code>bunsen-tool</code></a></td><td>A binary, <code>cargo install bunsen-tool</code>: <code>asr</code>, speech to text by preset (<code>en</code>, <code>multi</code>, <code>translate-en</code>) or with Parakeet, Qwen3-ASR, Voxtral Realtime or Whisper directly, each through its <a href="../systems/streaming.html">stream driver</a>, and who spoke when with Sortformer; <code>tts</code>, text to speech with ZONOS3-Mini or Qwen3-TTS; <code>chat</code>, chat with Qwen3, Qwen3.5, Gemma or nanochat, whose driver is also a library (<code>bunsen_tool::chat</code>); <code>decide</code>, typed decisions with Laya; and <code>cache</code> and <code>catalog</code>, over the weights cache and the model catalog.</td></tr>
 </tbody>
@@ -260,6 +260,7 @@ runs turn them on
 </thead>
 <tbody>
 <tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/gemma-model-validation"><code>gemma-model-validation</code></a></td><td>Gemma 2 and 3 against <code>transformers</code>’ own greedy decodes, past each row’s sliding window, at the end of a long conversation and in chat sessions, in float32 and, on CUDA, in bf16.</td></tr>
+<tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/llama-model-validation"><code>llama-model-validation</code></a></td><td>Llama 2, 3, 3.1 and 3.2, Llama Guard 3 and Llama 3.2 Vision against <code>transformers</code>’ own greedy decodes, in float32 and, for the 8B models and the 11B Vision on CUDA, in bf16; and in chat: the tokenizer, the chat templates and sessions.</td></tr>
 <tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/nanochat-model-validation"><code>nanochat-model-validation</code></a></td><td>nanochat against upstream’s own code at the pinned commit of each model, on the community d20 and d18 checkpoints: prefill logits and greedy decodes, in float32 and, on CUDA, in bf16.</td></tr>
 <tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/timm-model-validation"><code>timm-model-validation</code></a></td><td>The timm image families (<code>ResNet</code> first) against timm itself, on <code>ImageNet</code>’s validation images pulled at run time from a gated Hub mirror and never committed: each row’s logits and pooled features on timm’s preprocessed input, and bunsen’s own preprocessing against timm’s.</td></tr>
 <tr><td><a href="https://github.com/zspacelabs/bunsen/tree/main/validation/models/parakeet-model-validation"><code>parakeet-model-validation</code></a></td><td>Parakeet TDT against an independent implementation generated from <code>NeMo</code>’s own ONNX export, stage by stage.</td></tr>

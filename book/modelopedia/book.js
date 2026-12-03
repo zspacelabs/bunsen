@@ -1,4 +1,4 @@
-// The Modelopedia: theme toggle and lineage-tree tools.
+// The Bunsen Modelopedia: theme toggle and lineage-tree tools.
 (function () {
   var root = document.documentElement;
   var btn = document.getElementById('theme');
