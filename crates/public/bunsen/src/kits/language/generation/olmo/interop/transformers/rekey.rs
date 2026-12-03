@@ -1,7 +1,10 @@
 //! The state-dict names.
 
 use crate::{
-    blocks::transformers::decoders::causal::CausalDecoderBlock,
+    blocks::transformers::{
+        decoders::causal::CausalDecoderBlock,
+        moe::sparse::SparseMoe,
+    },
     burner::module::Rekey,
     kits::support::transformers::interop::llama_layer_keys,
 };
@@ -62,6 +65,40 @@ pub fn olmicro_rekey() -> Rekey {
         .mount_indexed("layers.", "stack.layers.", olmicro_layer_rekey())
         .rename("embed_tokens.", "embedding.")
         .rename("embed_norm.", "embedding.norm.")
+        .rename("norm.", "stack.norm.");
+    Rekey::drop_rest()
+        .mount("model.", "", text)
+        .exact("lm_head.weight", "head.proj.weight")
+}
+
+/// `transformers`' `OLMoE` decoder layer names onto a [`CausalDecoderBlock`]'s,
+/// relative to it: pre-norm, Llama's names for the attention and the
+/// sublayers' norms (`input_layernorm`, `post_attention_layernorm`), the
+/// attention's `{q,k}_norm` its QK-norms (each a projection's width); the
+/// sparse `mlp` by [`SparseMoe::expert_rekey`] (its router `gate`, its
+/// experts stored one tensor per expert and stacked at load).
+pub fn olmoe_layer_rekey() -> Rekey {
+    CausalDecoderBlock::layer_rekey(&llama_layer_keys(
+        "input_layernorm",
+        "post_attention_layernorm",
+    ))
+    .mount("mlp.", "mlp.", SparseMoe::expert_rekey())
+}
+
+/// `transformers`' `OlmoeForCausalLM` state-dict names onto the module
+/// paths of a
+/// [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel):
+/// under `model.`, the layers by [`olmoe_layer_rekey`], the embedding's
+/// table (`embed_tokens`) and the final norm; `lm_head.weight`, the head's
+/// projection. Anything else is dropped.
+///
+/// A tied model has no `lm_head` to load: a checkpoint's `lm_head.weight`
+/// is then unused, as `transformers` ties over it under
+/// `tie_word_embeddings`.
+pub fn olmoe_rekey() -> Rekey {
+    let text = Rekey::keep_rest()
+        .mount_indexed("layers.", "stack.layers.", olmoe_layer_rekey())
+        .rename("embed_tokens.", "embedding.")
         .rename("norm.", "stack.norm.");
     Rekey::drop_rest()
         .mount("model.", "", text)

@@ -1,14 +1,17 @@
 //! # The `OLMo` family in `transformers`' names
 //!
 //! A `transformers` Olmicro checkpoint (`OlmicroForCausalLM`, the remote
-//! code its repos carry) as bunsen's
+//! code its repos carry) or `OLMoE` checkpoint (`OlmoeForCausalLM`,
+//! `transformers`' own) as bunsen's
 //! [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel):
 //!
-//! - **Config:** [`olmicro_config`] of a parsed `config.json`, and
-//!   [`olmicro_config_from_str`] / [`olmicro_config_from_path`].
-//! - **Names:** [`olmicro_rekey`], its layers by [`olmicro_layer_rekey`].
-//! - **Loading** (feature `store`): `load_olmicro_tensors`; with `cache`,
-//!   `load_olmicro`, a resource set's checkpoint.
+//! - **Config:** [`olmicro_config`] and [`olmoe_config`] of a parsed
+//!   `config.json`, and their `_from_str` / `_from_path` forms.
+//! - **Names:** [`olmicro_rekey`], its layers by [`olmicro_layer_rekey`];
+//!   [`olmoe_rekey`], its layers by [`olmoe_layer_rekey`], the experts stacked.
+//! - **Loading** (feature `store`): `load_olmicro_tensors` and
+//!   `load_olmoe_tensors`, and their header checks; with `cache`,
+//!   `load_olmicro` and `load_olmoe`, a resource set's checkpoint.
 
 #[cfg(feature = "store")]
 mod weights;
