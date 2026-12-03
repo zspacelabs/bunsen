@@ -33,7 +33,7 @@ circuit.</p>
 position embedding over the patches alone. No distillation.</p>
 <p><b>Why.</b> DeiT III's subject is again training: a simpler three-augmentation recipe, a binary cross-entropy loss,
 simple random crops, and a fresh look at ImageNet-21k pretraining. With it a plain supervised ViT-H trains well and
-matches self-supervised pretraining{{cite:touvron2022deit3}}. Layer scale, from the same group's CaiT, is what keeps the
+matches self-supervised pretraining{{cite:touvron2022deit3}}. Layer scale, from the same group's <a href="f-cait.html">CaiT</a>, is what keeps the
 larger and deeper models stable. A <code>medium</code> shape (width 512) fills the gap between S and B.</p>
 {{circuit:deit3|Layer scale in both sublayers, and positions that no longer cover the class token.}}
 <div class="callout defer"><span class="t">Structure deferred to</span>

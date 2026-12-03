@@ -1,0 +1,76 @@
+<div class="prose">
+<p>Cross-covariance attention (XCA) is XCiT's token mixer{{cite:elnouby2021xcit}}, and it is attention turned on its
+side. <a href="t-attention.html">Self-attention</a> builds an <span class="math">N×N</span> map between tokens.
+XCA builds a <span class="math">d×d</span> map between <i>channels</i>, from the same queries, keys and values, so its
+cost is linear in the token count. What it gives up is the thing attention was for: tokens no longer read each other.
+A small convolution, the local patch interaction, is put beside it to carry values between tokens.</p>
+</div>
+
+<section>
+<h2 id="xca">Attention over channels</h2>
+<p>The projections are self-attention's: each head gets queries, keys and values of width
+<span class="math">d<sub>h</sub> = D/h</span>, an <span class="math">N×d<sub>h</sub></span> matrix each. Self-attention
+compares the rows. XCA compares the columns. Each column of <span class="math">Q</span> and
+<span class="math">K</span> is one channel's values over all the tokens. It is scaled to unit length, and the map is
+the channels' cross-covariance, sharpened by a learnt temperature and normalized by a softmax:</p>
+<p class="eq">A = softmax( τ<sub>h</sub> · Q̂ᵀ K̂ ),&nbsp;&nbsp; XCA(X) = V Aᵀ&nbsp;&nbsp; (per head, then W<sub>O</sub>)</p>
+<figure class="fig">{{fig:xca_vs_attn}}
+<figcaption><b>Rows versus columns.</b> Both maps come from the same three projections. Self-attention's says which
+tokens a token listens to. XCA's says which value channels an output channel is made of, and that recipe is the
+same at every token.</figcaption></figure>
+<ul>
+<li><b>Normalized columns.</b> With unit-length columns every entry of <span class="math">Q̂ᵀK̂</span> is a cosine,
+between −1 and 1, whatever the number of tokens. The paper reports that controlling the norm this way makes training much more stable.</li>
+<li><b>A learnt temperature.</b> Cosines alone would make a nearly flat softmax. Each head has one learnt
+<span class="math">τ<sub>h</sub></span>, starting at 1, that scales them. It is the same device as
+<a href="t-window.html#cosine">Swin V2's cosine attention</a>, applied to channels.</li>
+<li><b>Heads are blocks.</b> The <span class="math">h</span> heads cut the <span class="math">D</span> channels into
+groups of <span class="math">d<sub>h</sub></span>, and channels mix only within their group. The map is block-diagonal,
+which is the grouping of a <a href="c-conv.html#groups">grouped conv</a>.</li>
+</ul>
+</section>
+
+<section>
+<h2 id="cost">Cost, and what it buys</h2>
+<p>The map costs <span class="math">N·D²/h</span> to form and to apply, against self-attention's
+<span class="math">N²·D</span>. The token count enters once. An XCiT in 8-pixel patches at 384 pixels has
+<span class="math">N = 2304</span> tokens, where a self-attention's score maps would have five million entries per
+head. XCA's maps do not grow at all: they are <span class="math">d<sub>h</sub>×d<sub>h</sub></span> at any
+resolution.</p>
+<p>The weights are also independent of <span class="math">N</span> in a second sense. Nothing in the map is indexed by
+position, so a model trained at one resolution runs at another with no table to resample. Only the
+<a href="t-patch.html#fourier">position encoding</a> knows the grid, and XCiT's is computed.</p>
+<p>The price is that XCA is a <i>per-token</i> operation once the map is known: output token <span class="math">i</span>
+is a linear function of value token <span class="math">i</span> alone. The other tokens reach it only through the
+map, as statistics pooled over the whole image. It behaves like a 1×1 conv whose weights are computed from the image,
+close in spirit to <a href="c-attention.html">channel attention</a>, with a full matrix where squeeze-and-excitation
+has a diagonal.</p>
+</section>
+
+<section>
+<h2 id="lpi">The local patch interaction</h2>
+<p>Something has to move information between tokens, and XCiT gives that job to convolution. The local patch
+interaction (LPI) lays the tokens back out on their grid and applies a depthwise 3×3 conv, a GELU, a batch norm and
+a second depthwise 3×3 conv, then flattens the map to tokens again. It is depthwise, so it mixes each channel with
+its own neighbours and leaves all cross-channel mixing to the XCA and the MLP on either side.</p>
+<p>Two 3×3 convs per block reach two tokens in every direction, and the reach grows with depth as it does in a
+ResNet. XCiT is in this sense a conv net for spatial mixing and a transformer for channel mixing. That is this book's
+reading of the design. The paper presents LPI as the explicit communication between patches that XCA lacks.</p>
+</section>
+
+<section>
+<h2 id="block">The cross-covariance block</h2>
+<figure class="fig">{{fig:xca_block}}
+<figcaption><b>Three sublayers.</b> Each is the ordinary pre-norm <a href="t-sublayer.html">residual sublayer</a> with
+a <a href="t-sublayer.html#scale">layer scale</a>. The block needs the grid's shape as well as the tokens, because
+its middle sublayer is a conv.</figcaption></figure>
+<p>An encoder block has two residual sublayers, a token mixer and a channel mixer. The cross-covariance block has
+three, in the order XCA, LPI, MLP. bunsen builds it as a stack of its own, <code>CrossCovarianceStack</code>, beside
+the ordinary stack of encoder blocks: the vision encoder's STACK socket takes either. The stack runs over the patch
+tokens alone, with no class token, because a class token has no place on the grid the LPI convolves. The class token
+arrives afterwards, in a <a href="t-classattn.html">class-attention tail</a>, and the stack has no final norm of its
+own: the tail's norm follows.</p>
+<div class="callout defer"><span class="t">Used by</span>
+<a href="f-xcit.html">XCiT</a> · sits in the STACK socket of <a href="tx-algebra.html#board">the vision encoder</a> ·
+its sublayers are <a href="t-sublayer.html">residual sublayers</a></div>
+</section>

@@ -12,7 +12,7 @@ sockets: TOKENS, LAYER SCALE and, at giant size, the MLP.</p>
 <p><b>Why.</b> DINOv2 trains by self-distillation: a student matches an exponential-moving-average teacher across
 augmented views, at both the image and the patch level, on a curated dataset of 142M
 images{{cite:oquab2023dinov2}}. Its architecture choices are the ones that keep that recipe stable at 1B parameters:
-layer scale from CaiT, and SwiGLU for the giant model.</p>
+layer scale from <a href="f-cait.html">CaiT</a>, and SwiGLU for the giant model.</p>
 <p class="circuit-key">Circuit key: the top row is the chassis; the board below is one encoder block, drawn as its two
 residual sublayers. Solid chips are injected components (click one for its combinator chapter); dashed sockets are
 empty, and the wire passes straight through. <b>Δ</b> marks the sockets a variant changes relative to its parent.</p>

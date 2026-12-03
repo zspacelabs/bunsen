@@ -7,8 +7,8 @@ and the combinators that fill them, each with its theory and diagrams.
 
 - **I · Conv nets**: the residual unit, conv blocks, norms, spatial mixers and channel attention; ResNet through
   RegNet.
-- **II · Vision transformers**: patches, attention, the residual sublayer, windows and pools; ViT, DeiT, CLIP,
-  SigLIP, DINOv2 and Swin.
+- **II · Vision transformers**: patches, attention, the residual sublayer, windows, cross-covariance attention,
+  class attention and pools; ViT, DeiT, CLIP, SigLIP, DINOv2, BEiT, CaiT, XCiT and Swin.
 - **III · Language models**: rotary positions, masks and windows, logit control, the gated DeltaNet; nanochat,
   Qwen3, Gemma, Qwen3.5, ModernBERT and Laya.
 - **IV · Speech**: front ends, audio encoders, bridges, transducers and codecs; Whisper, Qwen3-ASR, Voxtral
