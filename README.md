@@ -14,7 +14,11 @@
   [Installing and first use](https://zspacelabs.ai/bunsen/book/organization/install.html).
 - [The API docs](https://docs.rs/bunsen/latest/bunsen/) document every type and lifecycle, with worked examples.
 
-#### Pretrained Catalog
+#### Models
+
+[The Modelopedia](https://zspacelabs.ai/bunsen/book/organization/modelopedia.html) reads the architecture of
+every model family here as one modular algebra: the generic models, the sockets each family fills, and the
+combinators that fill them.
 
 `bunsen` ships with an extensive catalog of pretrained models, and the caching and loading mechanisms needed to load and
 run them.
