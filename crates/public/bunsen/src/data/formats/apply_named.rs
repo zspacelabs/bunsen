@@ -60,10 +60,17 @@ pub struct NamedTensorsApplied {
 /// normalization `weight` / `bias` read as
 /// `gamma` / `beta`. Enum variants are skipped in paths.
 ///
+/// The module's parameters are read from its structure, so a lazy one is
+/// never initialized: a model built to be loaded holds only what is loaded
+/// into it, and the uploads go in batches, each finished on the device
+/// before the next.
+///
 /// # Errors
 /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) when
 /// a tensor does not fit its parameter, or when a parameter of the module was
 /// not among the tensors; the details list them.
+/// [`Sys`](crate::errors::BunsenErrorKind::Sys) when the device fails a
+/// batch's uploads (out of memory, say).
 pub fn apply_named_tensors<M: ModuleSnapshot>(
     module: &mut M,
     tensors: impl IntoIterator<Item = PackTensor>,
@@ -152,10 +159,12 @@ fn apply_in_batches<M: ModuleSnapshot>(
         }
     }
 
-    let params: Vec<(String, Vec<usize>)> = module
-        .collect(None, None, true)
+    // Read from the module's structure, not burn-store's `collect`, which
+    // initializes every lazy parameter: a model built to be loaded would
+    // first be allocated whole at its init dtype.
+    let params: Vec<(String, Vec<usize>)> = module_param_shapes(module)
         .into_iter()
-        .map(|t| (t.name, t.shape.iter().copied().collect()))
+        .map(|p| (p.path, p.shape))
         .collect();
     let renamed = split_into_chunks(renamed, &params)?;
     let paths: Vec<String> = params.into_iter().map(|(path, _)| path).collect();
@@ -184,8 +193,12 @@ fn apply_in_batches<M: ModuleSnapshot>(
         // is done, but the pool keeps them: hand them back before the next
         // batch, so a load peaks near the model's own size rather than
         // twice it.
+        // A failed upload is reported here, not at the first read of the
+        // parameter it left unwritten.
         for device in &devices {
-            let _ = device.sync();
+            device.sync().map_err(|e| {
+                BunsenError::sys("the device failed to upload a batch of tensors").with_cause(e)
+            })?;
             device.memory_cleanup();
         }
     }
@@ -1143,6 +1156,28 @@ mod tests {
                 keep_no_width,
                 1,
             ));
+    }
+
+    /// A load lists the module's parameters without initializing them: a
+    /// load that fails for lack of `b`'s tensors leaves `b`, built lazily,
+    /// unallocated, and `a` holds what was loaded.
+    #[test]
+    #[serial]
+    fn test_a_load_initializes_no_lazy_parameter() {
+        let device = cpu_device();
+        let mut model = two(&device);
+        assert!(!model.a.weight.is_initialized() && !model.b.weight.is_initialized());
+        ErrorMatcher::invalid_resource()
+            .message_contains("lack 2")
+            .assert_err(&apply_named_tensors(
+                &mut model,
+                vec![tensor("a.weight", 2, 3, 1.0), bias("a.bias", 2, 2.0)],
+                |n| Some(n.to_string()),
+            ));
+        assert!(!model.b.weight.is_initialized());
+        assert!(!model.b.bias.as_ref().unwrap().is_initialized());
+        let loaded: Vec<f32> = tensor_to_vec_as(&model.a.weight.val());
+        assert_eq!(loaded, vec![1.0; 6]);
     }
 
     /// Under a half load, a tensor `keep_width` selects and stored wider
