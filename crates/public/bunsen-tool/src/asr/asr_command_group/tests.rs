@@ -294,7 +294,7 @@ fn test_profile_command_lines_parse() {
             if mode == Mode::Live {
                 continue;
             }
-            let resolved = preset.resolve(mode).unwrap();
+            let resolved = preset.resolve(mode, None).unwrap();
             let mut line = resolved.command_line();
             if mode == Mode::Offline {
                 line.push("a.wav".into());

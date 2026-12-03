@@ -8,18 +8,26 @@ use bunsen::errors::{
 };
 
 use super::asr_presets_list::title;
-use crate::asr::{
-    AsrPreset,
-    Mode,
-    lookup,
-    presets,
-    shell_line,
+use crate::{
+    asr::{
+        AsrPreset,
+        Mode,
+        lookup,
+        presets,
+        shell_line,
+    },
+    support::ModelFitArgs,
 };
 
 /// Shows presets: each recipe, as the `bunsen-tool asr family` command it
-/// runs.
+/// runs on the device.
 #[derive(clap::Args, Debug)]
 pub struct AsrPresetsShowCommand {
+    /// The device the presets' models are chosen for, as `transcribe` and
+    /// `live` choose them.
+    #[clap(flatten)]
+    fit: ModelFitArgs,
+
     /// Presets, by name or alias; every preset when none is named.
     names: Vec<String>,
 }
@@ -34,6 +42,7 @@ impl AsrPresetsShowCommand {
                 .map(|n| lookup(n))
                 .collect::<BunsenResult<_>>()?
         };
+        let fit = self.fit.fit()?;
         let mut out = std::io::stdout().lock();
         let w = |e| sys_at("write to", "stdout")(e);
         for (i, preset) in presets.into_iter().enumerate() {
@@ -43,7 +52,7 @@ impl AsrPresetsShowCommand {
             writeln!(out, "{}", title(preset)).map_err(w)?;
             writeln!(out, "  {}", preset.description).map_err(w)?;
             for mode in [Mode::Offline, Mode::Live] {
-                let resolved = preset.resolve(mode)?;
+                let resolved = preset.resolve(mode, fit)?;
                 writeln!(
                     out,
                     "  {}: {}",
