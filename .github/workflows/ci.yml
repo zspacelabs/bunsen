@@ -294,21 +294,25 @@ jobs:
           rustup target add thumbv7m-none-eabi
           cargo check -p bunsen --no-default-features --target thumbv7m-none-eabi
 
-      # Each feature alone, so a feature that leans on another it does not
-      # name (an import used only under a sibling feature, a gate that names
-      # the wrong one) fails here. Not the backends: they only pass through
-      # to burn, `cuda` pulls in an LLVM-based toolchain, and `metal` builds
-      # only on macOS.
+      # Each feature of `bunsen` and of `bunsen-tool` alone, so a feature that
+      # leans on another it does not name (an import used only under a
+      # sibling feature, a gate that names the wrong one) fails here: as
+      # `bunsen-tool`'s `speech` without `live` did. Not the backends: they
+      # only pass through to burn, `cuda` pulls in an LLVM-based toolchain,
+      # and `metal` builds only on macOS.
       - name: Each feature alone.
         run: |
-          features=$(cargo metadata --no-deps --format-version 1 \
-            | jq -r '.packages[] | select(.name == "bunsen") | .features | keys[]
-                     | select(. != "default"
-                              and (IN("cuda", "metal", "vulkan", "wgpu", "flex") | not))')
-          for feature in $features; do
-            echo "::group::$feature"
-            cargo check -p bunsen --no-default-features --features "$feature"
-            echo "::endgroup::"
+          for crate in bunsen bunsen-tool; do
+            features=$(cargo metadata --no-deps --format-version 1 \
+              | jq -r --arg crate "$crate" \
+                  '.packages[] | select(.name == $crate) | .features | keys[]
+                   | select(. != "default"
+                            and (IN("cuda", "metal", "vulkan", "wgpu", "flex") | not))')
+            for feature in $features; do
+              echo "::group::$crate $feature"
+              cargo check -p "$crate" --no-default-features --features "$feature"
+              echo "::endgroup::"
+            done
           done
 
       # `cargo publish` verifies each crate outside the workspace, with only

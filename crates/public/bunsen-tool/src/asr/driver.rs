@@ -2,11 +2,12 @@
 use std::sync::Arc;
 
 #[cfg(feature = "live")]
-use bunsen::kits::speech::{
-    asr::driver::TranscriptEvent,
-
-    asr::voxtral::driver::VoxtralStreamContext,
-    asr::whisper::driver::WhisperStreamContext,
+use bunsen::kits::speech::asr::{
+    driver::TranscriptEvent,
+    parakeet::driver::ParakeetStreamContext,
+    qwen3_asr::driver::Qwen3AsrStreamContext,
+    voxtral::driver::VoxtralStreamContext,
+    whisper::driver::WhisperStreamContext,
 };
 use bunsen::{
     data::{
@@ -17,14 +18,8 @@ use bunsen::{
     kits::speech::{
         asr::{
             driver::TranscriptSegment,
-            parakeet::driver::{
-                ParakeetStreamContext,
-                ParakeetStreamDriver,
-            },
-            qwen3_asr::driver::{
-                Qwen3AsrStreamContext,
-                Qwen3AsrStreamDriver,
-            },
+            parakeet::driver::ParakeetStreamDriver,
+            qwen3_asr::driver::Qwen3AsrStreamDriver,
             voxtral::driver::VoxtralStreamDriver,
             whisper::driver::WhisperStreamDriver,
         },
