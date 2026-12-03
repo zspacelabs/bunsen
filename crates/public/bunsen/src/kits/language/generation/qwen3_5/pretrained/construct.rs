@@ -80,11 +80,8 @@ impl TransformersLmKit for Qwen3_5ConstructConfig {
         load_qwen3_5(loaded, config, device, policy)
     }
 
-    /// The presets of a checkpoint no row describes, an `hf:` repo's, as the
-    /// catalog builder probes a row's: its `generation_config.json`, when it
-    /// has one; its `tokenizer_config.json`'s `eos_token` and
-    /// [`END_OF_TEXT`] (the stop tokens, joined) and chat template; and its
-    /// `chat_template.jinja`, when it has one; probed into the base.
+    /// `tensors`, a checkpoint's header, held to `model`
+    /// ([`check_qwen3_5_tensors`]).
     fn check_tensors(
         config: &Qwen3_5ContractConfig,
         model: &LmDecoderModel,
@@ -93,6 +90,11 @@ impl TransformersLmKit for Qwen3_5ConstructConfig {
         check_qwen3_5_tensors(model, config, tensors)
     }
 
+    /// The presets of a checkpoint no row describes, an `hf:` repo's, as the
+    /// catalog builder probes a row's: its `generation_config.json`, when it
+    /// has one; its `tokenizer_config.json`'s `eos_token` and
+    /// [`END_OF_TEXT`] (the stop tokens, joined) and chat template; and its
+    /// `chat_template.jinja`, when it has one; probed into the base.
     fn probed(loaded: &LoadedResourceSet) -> BunsenResult<ResolvedPresetSet> {
         probe_loaded(
             loaded,
