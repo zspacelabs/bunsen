@@ -544,8 +544,8 @@ impl HfProvider {
                 })?;
                 checkpoint.shards.push(ResourceShard {
                     file: entry.path.clone(),
-                    sha256,
-                    size: entry.size,
+                    sha256: Some(sha256),
+                    size: Some(entry.size),
                     sources: self
                         .urls(org, repo, &entry.path)
                         .into_iter()

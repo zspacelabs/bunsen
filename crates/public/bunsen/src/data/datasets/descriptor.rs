@@ -179,10 +179,14 @@ impl ShardSetDescriptor {
                 ResourceSource::Url(_) | ResourceSource::LocalDir { .. } => Vec::new(),
             })
             .collect();
-        let digests = if entry.shards.is_empty() {
-            ShardDigests::Unpinned
-        } else {
-            ShardDigests::Table(entry.shards.iter().map(|s| s.sha256.clone()).collect())
+        let digests = match entry
+            .shards
+            .iter()
+            .map(|s| s.sha256.clone())
+            .collect::<Option<Vec<_>>>()
+        {
+            Some(table) if !table.is_empty() => ShardDigests::Table(table),
+            _ => ShardDigests::Unpinned,
         };
         let descriptor = Self {
             name,

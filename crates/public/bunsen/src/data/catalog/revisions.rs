@@ -179,15 +179,17 @@ impl ResolvedBuild {
 
     /// The build at its revision `revision`: each resource had from the
     /// table's repo moved to the revision's commit, its other sources
-    /// dropped, and its files pinned by `listing` (the Hub's listing at the
-    /// commit, which gives an LFS file's sha256 and size), else unpinned.
+    /// dropped, and its files and shards pinned by `listing` (the Hub's
+    /// listing at the commit, which gives an LFS file's sha256 and size), or,
+    /// with no listing, unpinned: what a lookup that fetches nothing needs (a
+    /// row's presets, which family has it), and what
+    /// [`resolve_revision`](Self::resolve_revision) pins before a load.
     ///
     /// # Errors
     /// As [`revision_commit`](Self::revision_commit); and
     /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
-    /// for a sharded resource whose shards the listing does not pin: a shard
-    /// is always pinned
-    /// ([`ResourceShard::sha256`](crate::data::catalog::document::ResourceShard::sha256)).
+    /// for a sharded resource whose shards a `listing` does not pin: a shard
+    /// the commit does not have.
     pub fn at_revision(
         &self,
         revision: &str,
@@ -228,15 +230,15 @@ impl ResolvedBuild {
             entry.size = size;
             for shard in &mut entry.shards {
                 shard.sources.clear();
-                let (sha256, size) = pin_of(&shard.file).ok_or_else(|| {
-                    BunsenError::invalid_resource(format!(
+                let pin = pin_of(&shard.file);
+                if listing.is_some() && pin.is_none() {
+                    return Err(BunsenError::invalid_resource(format!(
                         "{}@{revision}: the Hub's listing at {commit} does not pin the shard {} \
                          of `{slot}`",
                         self.name, shard.file
-                    ))
-                })?;
-                shard.sha256 = sha256;
-                shard.size = size;
+                    )));
+                }
+                (shard.sha256, shard.size) = pin.unzip();
             }
         }
         Ok(out)
@@ -320,6 +322,11 @@ $contracts:
       checkpoint: { $format: [safetensors] }
       config: { $format: [json] }
       tokenizer: { $format: [json] }
+  demo-sharded-lm:
+    $kind: contract
+    $description: "A demo LM in shards."
+    $resources:
+      checkpoint: { $format: [safetensors-index] }
 template_class_root: { $kind: template_class, $description: "The root." }
 "#;
 
@@ -368,6 +375,28 @@ demo:
       $sha256: {SHA_SHARED}
       $sources:
         - $hub: {{ $repo: org/base, $revision: "{COMMIT_MAIN}" }}
+  sharded:
+    $kind: build
+    $description: "A sharded model with checkpoints."
+    $contract: demo-sharded-lm
+    $resources: {{ checkpoint: checkpoint }}
+    $revisions:
+      $repo: org/sharded
+      $at:
+        s1: "{COMMIT_S1}"
+    checkpoint:
+      $kind: resource
+      $file: model.safetensors.index.json
+      $format: safetensors-index
+      $sources:
+        - $hub: {{ $repo: org/sharded, $revision: "{COMMIT_MAIN}" }}
+      $shards:
+        - $file: model-00001-of-00002.safetensors
+          $sha256: {SHA_MAIN}
+          $size: 5
+        - $file: model-00002-of-00002.safetensors
+          $sha256: {SHA_SHARED}
+          $size: 6
 "#
                 ),
             )
@@ -472,6 +501,59 @@ demo:
             [Source::Url(format!(
                 "https://huggingface.co/api/models/org/m/tree/{COMMIT_S2}"
             ))]
+        );
+    }
+
+    /// A sharded row at a revision: with no listing, its shards unpinned,
+    /// each cached under a name of its own (what a lookup of its presets
+    /// needs); with the listing, every shard pinned; a listing without one
+    /// of the row's shards refused.
+    #[test]
+    fn test_a_sharded_revision() {
+        let stack = stack();
+        let build = stack
+            .resolve_build(&stack.find_build("sharded").unwrap())
+            .unwrap();
+
+        let unpinned = build.at_revision("s1", None).unwrap();
+        let shards = &unpinned.resources["checkpoint"].entry.shards;
+        assert!(
+            shards
+                .iter()
+                .all(|s| s.sha256.is_none() && s.size.is_none())
+        );
+        let set = unpinned.resource_set();
+        let shard = set.get("checkpoint.00001").unwrap();
+        assert_eq!(shard.sha256, None);
+        assert_eq!(shard.name, "demo/sharded/checkpoint@s1");
+
+        let listing: Vec<HubEntry> = serde_json::from_value(serde_json::json!([
+            {"type": "file", "path": "model.safetensors.index.json", "size": 40},
+            {"type": "file", "path": "model-00001-of-00002.safetensors", "size": 134,
+             "lfs": {"oid": SHA_S1, "size": 9}},
+            {"type": "file", "path": "model-00002-of-00002.safetensors", "size": 134,
+             "lfs": {"oid": SHA_SHARED, "size": 7}},
+        ]))
+        .unwrap();
+        let pinned = build.at_revision("s1", Some(&listing)).unwrap();
+        let shards = &pinned.resources["checkpoint"].entry.shards;
+        assert_eq!(
+            shards
+                .iter()
+                .map(|s| (s.sha256.as_deref(), s.size))
+                .collect::<Vec<_>>(),
+            [(Some(SHA_S1), Some(9)), (Some(SHA_SHARED), Some(7))]
+        );
+        assert_eq!(
+            pinned.resource_set().get("checkpoint.00002").unwrap().name,
+            "demo/sharded/checkpoint"
+        );
+
+        let err = build.at_revision("s1", Some(&listing[..2])).unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("does not pin the shard model-00002-of-00002.safetensors"),
+            "{err}"
         );
     }
 

@@ -124,8 +124,8 @@ impl ResourceEntry {
                     resource(
                         format!("{slot}.{index:0width$}"),
                         &file,
-                        pinned.map(|s| &s.sha256),
-                        pinned.map(|s| s.size),
+                        pinned.and_then(|s| s.sha256.as_ref()),
+                        pinned.and_then(|s| s.size),
                         &self.format,
                         sources,
                     )
@@ -155,8 +155,8 @@ impl ResourceEntry {
             out.push(resource(
                 format!("{slot}.{:05}", n + 1),
                 &shard.file,
-                Some(&shard.sha256),
-                Some(shard.size),
+                shard.sha256.as_ref(),
+                shard.size,
                 shard_format,
                 sources_of(&mut self.shard_sources(shard), &shard.file),
             ));
