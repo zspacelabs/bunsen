@@ -76,10 +76,8 @@ impl TransformersLmKit for Qwen3ConstructConfig {
         load_qwen3(loaded, config, device, policy)
     }
 
-    /// The presets of a checkpoint no row describes, an `hf:` repo's, as the
-    /// catalog builder probes a row's: its `generation_config.json`, when it
-    /// has one (the stop tokens and sampling), and the chat template its
-    /// `tokenizer_config.json` holds, probed into the base.
+    /// `tensors`, a checkpoint's header, held to `model`
+    /// ([`check_qwen3_tensors`]).
     fn check_tensors(
         _config: &Qwen3ContractConfig,
         model: &LmDecoderModel,
@@ -88,6 +86,10 @@ impl TransformersLmKit for Qwen3ConstructConfig {
         check_qwen3_tensors(model, tensors)
     }
 
+    /// The presets of a checkpoint no row describes, an `hf:` repo's, as the
+    /// catalog builder probes a row's: its `generation_config.json`, when it
+    /// has one (the stop tokens and sampling), and the chat template its
+    /// `tokenizer_config.json` holds, probed into the base.
     fn probed(loaded: &LoadedResourceSet) -> BunsenResult<ResolvedPresetSet> {
         probe_loaded(
             loaded,

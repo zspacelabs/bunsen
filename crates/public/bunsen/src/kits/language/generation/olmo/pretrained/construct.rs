@@ -76,11 +76,8 @@ impl TransformersLmKit for OlmicroConstructConfig {
         load_olmicro(loaded, config, device, policy)
     }
 
-    /// The presets of a checkpoint no row describes, an `hf:` repo's, as the
-    /// catalog builder probes a row's: its `config.json` read as a
-    /// `generation_config.json` (its `eos_token_id`, the stop token, and the
-    /// argmax), as `transformers` derives the generation config of a repo
-    /// that has none from the model's; probed into the base.
+    /// `tensors`, a checkpoint's header, held to `model`
+    /// ([`check_olmicro_tensors`]).
     fn check_tensors(
         _config: &OlmicroContractConfig,
         model: &LmDecoderModel,
@@ -89,6 +86,11 @@ impl TransformersLmKit for OlmicroConstructConfig {
         check_olmicro_tensors(model, tensors)
     }
 
+    /// The presets of a checkpoint no row describes, an `hf:` repo's, as the
+    /// catalog builder probes a row's: its `config.json` read as a
+    /// `generation_config.json` (its `eos_token_id`, the stop token, and the
+    /// argmax), as `transformers` derives the generation config of a repo
+    /// that has none from the model's; probed into the base.
     fn probed(loaded: &LoadedResourceSet) -> BunsenResult<ResolvedPresetSet> {
         probe_loaded(
             loaded,
