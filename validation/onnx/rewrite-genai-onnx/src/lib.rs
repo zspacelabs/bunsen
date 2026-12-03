@@ -12,12 +12,12 @@
 //! onnxruntime's run of the published graph: `qwen3-model-validation` and
 //! `voxtral-model-validation` do.
 
-use std::collections::{
-    BTreeMap,
+use std::collections::BTreeMap;
+
+use hashbrown::{
     HashMap,
     HashSet,
 };
-
 /// The ONNX protos the rewrite reads and writes, as `burn-onnx` parses them.
 pub use onnx_ir;
 use onnx_ir::{
