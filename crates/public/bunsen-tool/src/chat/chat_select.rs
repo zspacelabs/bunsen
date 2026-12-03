@@ -161,6 +161,50 @@ mod tests {
         assert_eq!(pick(&["--model", "qwen3-8b"], cuda), "qwen/qwen3/qwen3-8b");
     }
 
+    /// `--model list` holds to the device as a choice does: on a 24 GB card
+    /// that widens bf16, the thinking Qwen3s it lists are the 4B alone, the
+    /// 30B-A3B left out by `fits`.
+    #[test]
+    fn test_list_fits_the_device() {
+        let card = Some(ModelFit {
+            device_bytes: 24_000_000_000,
+            widens_half: true,
+        });
+        let Flags { choose } =
+            Flags::try_parse_from(["flags", "--select", "{keep: {thinking: {eq: always}}}"])
+                .unwrap();
+        let flags = choose.flags(&[]).unwrap();
+        let list = |fit| chat_menu(None).unwrap().with_fit(fit).list(&flags).unwrap();
+        let kept = |text: &str| -> Vec<String> {
+            text.split("# left out")
+                .next()
+                .unwrap()
+                .lines()
+                .filter(|l| l.starts_with("qwen/"))
+                .map(|l| l.split_whitespace().next().unwrap().to_string())
+                .collect()
+        };
+        let all = list(None);
+        assert_eq!(
+            kept(&all),
+            [
+                "qwen/qwen3/qwen3-30b-a3b-thinking-2507",
+                "qwen/qwen3/qwen3-4b-thinking-2507"
+            ],
+            "{all}"
+        );
+        let fitting = list(card);
+        assert_eq!(
+            kept(&fitting),
+            ["qwen/qwen3/qwen3-4b-thinking-2507"],
+            "{fitting}"
+        );
+        assert!(
+            fitting.contains("qwen3-30b-a3b-thinking-2507: fails"),
+            "{fitting}"
+        );
+    }
+
     fn choose(
         family: Option<ChatModelFamily>,
         argv: &[&str],

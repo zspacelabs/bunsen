@@ -112,7 +112,11 @@ impl GenerateCommand {
     /// # Errors
     /// As choosing, loading and decoding.
     pub fn run(&self) -> BunsenResult<()> {
-        if self.choose.answer_early(generate_menu, &[])? {
+        let fit = || {
+            self.choose
+                .open_fit(&self.device, self.precision.load_policy())
+        };
+        if self.choose.answer_early(generate_menu, fit, &[])? {
             return Ok(());
         }
         let prompt = match &self.prompt {

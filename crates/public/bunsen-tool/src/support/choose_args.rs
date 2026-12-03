@@ -17,10 +17,13 @@ use bunsen::{
         BunsenResult,
     },
 };
-use bunsen_app::catalog::{
-    SelectionFlags,
-    SelectionStageArgs,
-    select_help,
+use bunsen_app::{
+    catalog::{
+        SelectionFlags,
+        SelectionStageArgs,
+        select_help,
+    },
+    device::BackendArgs,
 };
 use burn::tensor::Device;
 use serde_json::{
@@ -100,9 +103,10 @@ pub struct ChooseArgs {
     /// `--model list` lists the builds this command chooses among, ranked by
     /// the defaults and any `--select`, `--unset` and preset flags.
     ///
-    /// On an open device, the defaults keep only the builds whose weights fit
-    /// three quarters of its memory (the stage `fits`), and a build chosen
-    /// over that, named alone or not, is refused before anything is fetched.
+    /// The defaults keep only the builds whose weights fit three quarters of
+    /// the device's memory (the stage `fits`), and a build chosen over that,
+    /// named alone or not, is refused before anything is fetched; `--model
+    /// list` opens the device to hold its list to the same bound.
     /// An `hf:` ref, whose size is not known until it is resolved, is not
     /// checked.
     #[arg(long = "model", value_name = "NAME")]
@@ -140,6 +144,24 @@ impl ChooseArgs {
         }
     }
 
+    /// What the chosen model must fit on the device `backend` selects,
+    /// loading under `policy`, opened only to read its memory
+    /// ([`ModelFit::open`]); `None` with `--ignore-fit`, which opens nothing.
+    ///
+    /// # Errors
+    /// As [`ModelFit::open`].
+    pub fn open_fit(
+        &self,
+        backend: &BackendArgs,
+        policy: LoadPolicy,
+    ) -> BunsenResult<Option<ModelFit>> {
+        if self.ignore_fit {
+            Ok(None)
+        } else {
+            ModelFit::open(backend, policy)
+        }
+    }
+
     /// The selection and preset flags, with `presets` (a command's own preset
     /// flags, each with the flag as written: `("thinking", "--think")`).
     ///
@@ -157,19 +179,22 @@ impl ChooseArgs {
     }
 
     /// Answers `--select-help` (the select language, and `menu`'s defaults
-    /// and named selections) and `--model list` (`menu`'s builds, ranked by
-    /// the flags and `presets`, as [`ModelMenu::list`]), printing to stdout;
-    /// `true` when it answered, and the command is done.
+    /// and named selections) and `--model list` (`menu`'s builds, held to
+    /// `fit` as a run holds them, ranked by the flags and `presets`, as
+    /// [`ModelMenu::list`]), printing to stdout; `true` when it answered,
+    /// and the command is done.
     ///
-    /// `menu` is only made when needed.
+    /// `menu` is only made, and `fit` only asked (it opens the device:
+    /// [`open_fit`](Self::open_fit)), when needed.
     ///
     /// # Errors
     /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for `--model
-    /// list` beside other names; as `menu`, [`flags`](Self::flags) and
-    /// [`ModelMenu::list`].
+    /// list` beside other names; as `menu`, `fit`, [`flags`](Self::flags)
+    /// and [`ModelMenu::list`].
     pub fn answer_early(
         &self,
         menu: impl FnOnce() -> BunsenResult<ModelMenu>,
+        fit: impl FnOnce() -> BunsenResult<Option<ModelFit>>,
         presets: &[(&str, &str)],
     ) -> BunsenResult<bool> {
         if self.stages.select_help {
@@ -181,7 +206,7 @@ impl ChooseArgs {
                 return Err(list_is_alone());
             }
             let flags = self.flags(presets)?;
-            print!("{}", menu()?.list(&flags)?);
+            print!("{}", menu()?.with_fit(fit()?).list(&flags)?);
             return Ok(true);
         }
         Ok(false)
@@ -274,12 +299,25 @@ mod tests {
     }
 
     /// `--model list` takes no other `--model`; otherwise nothing is
-    /// answered early, and the menu isn't made.
+    /// answered early, and neither the menu is made nor the device opened.
     #[test]
     fn test_answer_early() {
         let menu = || -> BunsenResult<ModelMenu> { panic!("not needed") };
-        assert!(!ChooseArgs::default().answer_early(menu, &[]).unwrap());
+        let fit = || -> BunsenResult<Option<ModelFit>> { panic!("not needed") };
+        assert!(!ChooseArgs::default().answer_early(menu, fit, &[]).unwrap());
         let both = Args::try_parse_from(["x", "--model", "list", "--model", "qwen"]).unwrap();
-        assert!(both.choose.answer_early(menu, &[]).is_err());
+        assert!(both.choose.answer_early(menu, fit, &[]).is_err());
+    }
+
+    /// `--ignore-fit` opens no device: its fit is `None` whatever the
+    /// backend.
+    #[test]
+    fn test_ignore_fit_opens_nothing() {
+        let args = Args::try_parse_from(["x", "--ignore-fit"]).unwrap();
+        let fit = args
+            .choose
+            .open_fit(&BackendArgs::default(), LoadPolicy::performance())
+            .unwrap();
+        assert_eq!(fit, None);
     }
 }

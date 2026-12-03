@@ -46,10 +46,12 @@ use bunsen_app::{
         WeightsCacheArgs,
         human_bytes,
     },
+    device::BackendArgs,
     logging::{
         LogArgs,
         LogPolicy,
     },
+    precision::MinPrecisionArgs,
 };
 use log::LevelFilter;
 
@@ -76,6 +78,16 @@ pub struct TtsVoicesCommand {
     #[clap(flatten)]
     choose: ChooseArgs,
 
+    /// The device the checkpoint is chosen for, as `tts run` takes it:
+    /// opened only to read its memory.
+    #[clap(flatten)]
+    device: BackendArgs,
+
+    /// The narrowest float the checkpoint's weights would be placed in, as
+    /// `tts run` takes it: what they take on the device.
+    #[clap(flatten)]
+    precision: MinPrecisionArgs,
+
     /// The family the checkpoint is chosen among, as `tts run` takes it.
     #[arg(long, value_enum)]
     family: Option<TtsFamily>,
@@ -98,12 +110,19 @@ impl TtsVoicesCommand {
     pub fn run(&self) -> BunsenResult<()> {
         self.logging
             .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
-        if self.choose.answer_early(|| tts_menu(self.family), &[])? {
+        let fit = || {
+            self.choose
+                .open_fit(&self.device, self.precision.load_policy())
+        };
+        if self
+            .choose
+            .answer_early(|| tts_menu(self.family), fit, &[])?
+        {
             return Ok(());
         }
         let cache = self.cache.init()?;
         let flags = self.choose.flags(&[])?;
-        let (model, family) = choose_tts_model(&self.choose.model, &flags, self.family, None)?;
+        let (model, family) = choose_tts_model(&self.choose.model, &flags, self.family, fit()?)?;
         let voices = match family {
             TtsFamily::Zonos3 => self.zonos3_voices(&model, &cache)?,
             TtsFamily::Qwen3Tts => self.qwen3_tts_voices(&model, &cache)?,
