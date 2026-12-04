@@ -1,0 +1,64 @@
+# The fast checks of CI's Format and Clippy jobs, as git hooks, for
+# pre-commit (https://pre-commit.com) or prek (https://prek.j178.dev), which
+# reads this file too. `prek install` runs each before a commit that changes
+# the files it checks; `prek run --all-files` runs them all.
+#
+# Each hook runs its CI step's tool, writing the fix where the step only
+# checks (rustfmt, ryl format): fix, stage, commit again. rustfmt runs at a
+# pinned nightly, where CI's runs the latest (below).
+# The rest of CI (clippy, the interop layout, the docs, the tests, the book)
+# takes minutes, and stays in CI and `cargo make ci`.
+#
+# Every hook is `language: system`: it runs the tools CONTRIBUTING.md's
+# development setup installs, at the versions it installs.
+repos:
+  - repo: local
+    hooks:
+      # Format: `cargo +nightly fmt -- --check`, at a pinned nightly. The
+      # unstable options in `rustfmt.toml` (comment wrapping) format
+      # differently across nightlies, and a later run can't undo an earlier
+      # one's wrapping: an older local `nightly` reformats files CI's accepts.
+      # This one formats the tree as CI's did when it was pinned; move the pin
+      # when CI's nightly moves past it. The validation workspace is one of
+      # its own, which `cargo make check-validation` formats.
+      - id: rustfmt
+        name: rustfmt (nightly-2026-11-26)
+        entry: cargo +nightly-2026-11-26 fmt
+        language: system
+        types: [rust]
+        exclude: ^validation/
+        pass_filenames: false
+      - id: rustfmt-validation
+        name: rustfmt (nightly-2026-11-26, validation workspace)
+        entry: cargo +nightly-2026-11-26 fmt --manifest-path validation/Cargo.toml
+        language: system
+        types: [rust]
+        files: ^validation/
+        pass_filenames: false
+      # Format: `ryl format --check .` and `ryl check .` (`.ryl.toml`).
+      - id: ryl-format
+        name: ryl format
+        entry: ryl format .
+        language: system
+        types: [yaml]
+        pass_filenames: false
+      - id: ryl-check
+        name: ryl check
+        entry: ryl check .
+        language: system
+        types: [yaml]
+        pass_filenames: false
+      # Clippy: "Module docs must render".
+      - id: hidden-module-docs
+        name: module docs must render
+        entry: python3 tools/check_hidden_module_docs.py crates validation
+        language: system
+        types: [rust]
+        pass_filenames: false
+      # Clippy: "Lockfiles agree".
+      - id: validation-lock
+        name: lockfiles agree
+        entry: python3 tools/check_validation_lock.py
+        language: system
+        files: (^|/)Cargo\.(lock|toml)$
+        pass_filenames: false
