@@ -283,6 +283,27 @@ impl MapSeq1d {
         format!("{seq_path}.steps.{index}.conv")
     }
 
+    /// [`step_conv_path`](Self::step_conv_path) as a store that keeps enum
+    /// variant names (a burnpack) names it: the step's variant, `Conv`,
+    /// before the convolution, `{seq_path}.steps.{index}.Conv.conv`.
+    ///
+    /// bunsen's own loaders apply tensors without variant names; burn's
+    /// `load_from` a `BurnpackStore` matches them with.
+    ///
+    /// ```
+    /// use bunsen::blocks::maps::MapSeq1d;
+    /// assert_eq!(
+    ///     MapSeq1d::step_conv_store_path("encoder", 1),
+    ///     "encoder.steps.1.Conv.conv"
+    /// );
+    /// ```
+    pub fn step_conv_store_path(
+        seq_path: &str,
+        index: usize,
+    ) -> String {
+        format!("{seq_path}.steps.{index}.Conv.conv")
+    }
+
     /// A checkpoint's flatly named, 1-based convolutions, relative to their
     /// shared name prefix, onto a sequence of conv steps, relative to it:
     /// `{n}.{rest}` is step `n - 1`'s `conv.{rest}`, and `0.{rest}` is
