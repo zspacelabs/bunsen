@@ -15,6 +15,7 @@ models/{model}-model-validation/   each model's cross-checks
 tools/validate/                    `cargo validate`: runs the crates under a profile; its schedule and profile reading is a library too
 tools/timing/                      `cargo timing`: times the kits' decodes on the catalog's checkpoints
 tools/*.py                         every fixture generator: models/*/testdata and the kits' testdata
+tools/agpl/                        the probes and generators that import AGPL-3.0 references; AGPL-3.0 themselves (its LICENSE)
 ```
 
 No command in the bunsen workspace builds anything here. Run a crate from

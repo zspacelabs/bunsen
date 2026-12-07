@@ -2901,3 +2901,8 @@ and fine-tuning, GPT training, and live simulations. The book's
 `bunsen` is distributed under the terms of both the MIT license and the Apache License (Version 2.0).
 See [LICENSE-APACHE](LICENSE-APACHE) and [LICENSE-MIT](LICENSE-MIT) for details. Opening a pull request is assumed to
 signal agreement with these licensing terms.
+
+The one exception is [`validation/tools/agpl/`](validation/tools/agpl/). Its scripts import AGPL-3.0 reference packages
+to probe them and to generate fixtures from them, so they are AGPL-3.0 themselves; that directory's
+[LICENSE](validation/tools/agpl/LICENSE) is the licence's text, and each file carries an SPDX header. They are run by hand,
+never by CI or by any build, and nothing in the published crates imports or derives from them.
