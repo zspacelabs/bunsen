@@ -100,7 +100,7 @@ in one of three ways:
    `timm`'s.
 2. **A part shared by kits.** A layer that a second kit needs moves out of
    the first one. [`ConvBlock1d`](bunsen::blocks::conv::ConvBlock1d) and
-   [`ConvSeq1d`](bunsen::blocks::conv::ConvSeq1d) serve both Whisper and
+   [`MapSeq1d`](bunsen::blocks::maps::MapSeq1d) serve Whisper, Voxtral and
    Silero VAD, and [`BunsenMlp`](bunsen::blocks::mlp::BunsenMlp) serves
    Whisper, NanoChat, Conformer, Swin, Qwen3-TTS's text projection and
    Qwen3-ASR's projector. The language models share their ends:

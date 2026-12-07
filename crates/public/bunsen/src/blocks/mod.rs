@@ -132,11 +132,12 @@
 //!   `BunsenNormalization` (batch, group, layer, RMS and `EvoNorm-S0`), with
 //!   `BunsenLayerNorm` and a gated norm.
 //! - [`conv`]: conv / norm / activation blocks, in 1D and 2D (`ConvBlock1d`,
-//!   `ConvBlock2d`), and 1D sequences of them (`ConvSeq1d`); causal 1-d
-//!   convolutions and upsamplers (`CausalConv1d`, `CausalConvTranspose1d`) and
-//!   a causal `ConvNeXt` block (`CausalConvNext1d`).
+//!   `ConvBlock2d`); causal 1-d convolutions and upsamplers (`CausalConv1d`,
+//!   `CausalConvTranspose1d`) and a causal `ConvNeXt` block
+//!   (`CausalConvNext1d`).
 //! - [`maps`]: steps over a channels-first feature map, run in sequence
-//!   (`MapStep2d`, `MapSeq2d`): conv blocks and max pools.
+//!   (`MapStep1d`, `MapSeq1d`, `MapStep2d`, `MapSeq2d`): conv blocks, and in 2D
+//!   max pools.
 //! - [`signals`]: learned layers over a signal's time axis, the counterpart of
 //!   [`ops::signal`](crate::ops::signal)'s fixed front ends: the frame-rate
 //!   changes `FeatureStacking` (frames stacked and projected),

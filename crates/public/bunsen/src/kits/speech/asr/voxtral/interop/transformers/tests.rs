@@ -20,11 +20,11 @@ fn test_voxtral_realtime_rekey() {
         [
             (
                 "audio_tower.embedder.conv1.weight",
-                Some("audio_tower.stem.blocks.0.conv.weight"),
+                Some("audio_tower.stem.steps.0.conv.weight"),
             ),
             (
                 "audio_tower.embedder.conv2.bias",
-                Some("audio_tower.stem.blocks.1.conv.bias"),
+                Some("audio_tower.stem.steps.1.conv.bias"),
             ),
             (
                 "audio_tower.layers.31.self_attn_layer_norm.weight",

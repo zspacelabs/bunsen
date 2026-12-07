@@ -1,7 +1,7 @@
 //! The state-dict names.
 
 use crate::{
-    blocks::conv::ConvSeq1d,
+    blocks::maps::MapSeq1d,
     burner::module::Rekey,
 };
 
@@ -11,7 +11,7 @@ use crate::{
 /// maps ([`whisper_encoder_layer_rekey`](crate::kits::support::transformers::interop::whisper_encoder_layer_rekey),
 /// [`whisper_decoder_layer_rekey`](crate::kits::support::transformers::interop::whisper_decoder_layer_rekey)), `layers.N` as
 /// `blocks.N`; the two convolutions, `conv1` and `conv2`, the encoder head's
-/// blocks ([`ConvSeq1d::one_based_rekey`]); the positional tables
+/// steps ([`MapSeq1d::one_based_conv_rekey`]); the positional tables
 /// without their `.weight`; `embed_tokens` the token embedding; the final
 /// norms `ln_post` and `ln`; everything else as it is. Anything outside
 /// `model.` (a tied `proj_out.weight`) is dropped.
@@ -26,7 +26,7 @@ pub fn whisper_rekey() -> Rekey {
             .mount(
                 "encoder.conv",
                 "encoder.head.",
-                ConvSeq1d::one_based_rekey(),
+                MapSeq1d::one_based_conv_rekey(),
             )
             .exact(
                 "encoder.embed_positions.weight",
