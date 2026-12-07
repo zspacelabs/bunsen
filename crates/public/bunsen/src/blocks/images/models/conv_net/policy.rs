@@ -33,7 +33,6 @@ use crate::{
                 EcaConfig,
                 SqueezeExciteConfig,
             },
-            drop::drop_block::DropBlock2dConfig,
             mixers::{
                 Res2ConvConfig,
                 SelectiveKernelConfig,
@@ -49,6 +48,7 @@ use crate::{
         },
         maps::{
             ConstantPad2dConfig,
+            MapDrop2dConfig,
             MapResidual2dConfig,
             MapSeq2dConfig,
             MapSeq2dMeta,
@@ -65,13 +65,10 @@ use crate::{
         ResultContext,
         Rule,
     },
-    ops::{
-        conv::{
-            CONV_INTO_RELU_INITIALIZER,
-            Conv2dVariantOptions,
-            build_square_conv2d_padding_config,
-        },
-        drop::DropBlockOptions,
+    ops::conv::{
+        CONV_INTO_RELU_INITIALIZER,
+        Conv2dVariantOptions,
+        build_square_conv2d_padding_config,
     },
 };
 
@@ -500,10 +497,8 @@ impl ConvLayersConfig {
 
     /// A unit's spatial mixer of these layers' [`mixer`](Self::mixer), from
     /// `channels[0]` to `channels[1]`; `is_first` for a unit that strides or
-    /// reshapes (timm's `Bottle2neck.is_first`). Its steps: the mixer and its
-    /// drop-block site ([`drop_block_site`]), after the norm and before the
-    /// activation of a conv block (whose activation then follows it as a
-    /// step), on the output of the others; split attention holds its own.
+    /// reshapes (timm's `Bottle2neck.is_first`). A unit wraps it in its
+    /// drop ([`MapDrop2dConfig`]).
     ///
     /// # Errors
     ///
@@ -517,20 +512,16 @@ impl ConvLayersConfig {
         dilation: usize,
         groups: usize,
         is_first: bool,
-    ) -> BunsenResult<Vec<MapStep2dConfig>> {
+    ) -> BunsenResult<MapStep2dConfig> {
         match self.mixer {
-            ConvMixerKind::Conv => Ok(alloc::vec![
-                MapStep2dConfig::Conv(self.conv(
-                    channels,
-                    kernel_size,
-                    stride,
-                    dilation,
-                    groups,
-                    false
-                )),
-                drop_block_site(),
-                MapStep2dConfig::Act(self.act.clone()),
-            ]),
+            ConvMixerKind::Conv => Ok(MapStep2dConfig::Conv(self.conv(
+                channels,
+                kernel_size,
+                stride,
+                dilation,
+                groups,
+                true,
+            ))),
             ConvMixerKind::Res2 { scale } => {
                 let [c_in, c_out] = channels;
                 if scale == 0 || c_in != c_out || !c_in.is_multiple_of(scale) {
@@ -548,16 +539,13 @@ impl ConvLayersConfig {
                 let convs = (0..scale.saturating_sub(1).max(1))
                     .map(|_| self.conv([width, width], kernel_size, stride, dilation, groups, true))
                     .collect();
-                Ok(alloc::vec![
-                    MapStep2dConfig::Res2(
-                        Res2ConvConfig::new(scale, convs)
-                            .with_hierarchical(!is_first)
-                            .with_pool(
-                                (is_first && scale > 1).then(|| Res2ConvConfig::timm_pool(stride))
-                            )
-                    ),
-                    drop_block_site(),
-                ])
+                Ok(MapStep2dConfig::Res2(
+                    Res2ConvConfig::new(scale, convs)
+                        .with_hierarchical(!is_first)
+                        .with_pool(
+                            (is_first && scale > 1).then(|| Res2ConvConfig::timm_pool(stride)),
+                        ),
+                ))
             }
             ConvMixerKind::SelectiveKernel {
                 kernel_size: kernels,
@@ -592,8 +580,8 @@ impl ConvLayersConfig {
                     )
                     .into());
                 }
-                Ok(alloc::vec![
-                    MapStep2dConfig::SelectiveKernel(SelectiveKernelConfig::timm(
+                Ok(MapStep2dConfig::SelectiveKernel(
+                    SelectiveKernelConfig::timm(
                         channels,
                         kernels,
                         keep_3x3,
@@ -605,9 +593,8 @@ impl ConvLayersConfig {
                         split_input,
                         self.norm.clone(),
                         self.act.clone(),
-                    )),
-                    drop_block_site(),
-                ])
+                    ),
+                ))
             }
             ConvMixerKind::SplitAttn {
                 radix,
@@ -625,20 +612,18 @@ impl ConvLayersConfig {
                     )
                     .into());
                 }
-                Ok(alloc::vec![MapStep2dConfig::SplitAttn(
-                    SplitAttnConfig::timm(
-                        channels,
-                        kernel_size,
-                        stride,
-                        dilation,
-                        groups,
-                        radix,
-                        rd_ratio,
-                        rd_divisor,
-                        self.norm.clone(),
-                        self.act.clone(),
-                    )
-                )])
+                Ok(MapStep2dConfig::SplitAttn(SplitAttnConfig::timm(
+                    channels,
+                    kernel_size,
+                    stride,
+                    dilation,
+                    groups,
+                    radix,
+                    rd_ratio,
+                    rd_divisor,
+                    self.norm.clone(),
+                    self.act.clone(),
+                )))
             }
         }
     }
@@ -664,16 +649,6 @@ impl ConvLayersConfig {
             false => conv,
         }
     }
-}
-
-/// A drop-block site: a drop block step at a probability of 0, the identity
-/// until a model's drop-block setters
-/// ([`with_drop_block_options`](super::ConvNetModel::with_drop_block_options))
-/// give it one.
-pub fn drop_block_site() -> MapStep2dConfig {
-    MapStep2dConfig::DropBlock(DropBlock2dConfig::from(
-        DropBlockOptions::default().with_drop_prob(0.0),
-    ))
 }
 
 /// The stem, as a policy states it: a run of convs, then a pool.
@@ -888,12 +863,12 @@ impl ConvStageContractConfig {
         };
         // The mixer's steps, with the anti-aliasing pool before or after it
         // and the attention after it when it goes there.
-        let place = |mixer: Vec<MapStep2dConfig>| {
+        let place = |mixer: MapStep2dConfig| {
             let mut steps = Vec::new();
             if layers.aa_first {
                 steps.extend(aa.clone());
             }
-            steps.extend(mixer);
+            steps.push(MapStep2dConfig::Drop(MapDrop2dConfig::around(mixer)));
             if !layers.aa_first {
                 steps.extend(aa.clone());
             }
@@ -940,17 +915,14 @@ impl ConvStageContractConfig {
             }
             // The unit's `pre` normalizes the input; each later conv its own.
             ConvUnitKind::PreBasic => {
-                let mut steps = place(alloc::vec![
-                    pre_conv(layers.pre_conv(
-                        [in_channels, mid],
-                        k,
-                        mixer_stride,
-                        first_dilation,
-                        groups,
-                        false,
-                    )),
-                    drop_block_site(),
-                ]);
+                let mut steps = place(pre_conv(layers.pre_conv(
+                    [in_channels, mid],
+                    k,
+                    mixer_stride,
+                    first_dilation,
+                    groups,
+                    false,
+                )));
                 steps.push(pre_conv(layers.pre_conv(
                     [mid, width],
                     k,
@@ -970,17 +942,14 @@ impl ConvStageContractConfig {
                     1,
                     false
                 ))];
-                steps.extend(place(alloc::vec![
-                    pre_conv(layers.pre_conv(
-                        [mid, mid],
-                        k,
-                        mixer_stride,
-                        first_dilation,
-                        groups,
-                        true,
-                    )),
-                    drop_block_site(),
-                ]));
+                steps.extend(place(pre_conv(layers.pre_conv(
+                    [mid, mid],
+                    k,
+                    mixer_stride,
+                    first_dilation,
+                    groups,
+                    true,
+                ))));
                 steps.push(pre_conv(layers.pre_conv([mid, width], 1, 1, 1, 1, true)));
                 steps
             }

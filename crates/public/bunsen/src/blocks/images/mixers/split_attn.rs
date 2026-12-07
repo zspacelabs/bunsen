@@ -30,10 +30,6 @@ use crate::{
             ConvBlock2dConfig,
             ConvBlock2dMeta,
         },
-        images::drop::drop_block::{
-            DropBlock2d,
-            DropBlock2dConfig,
-        },
         norm::BunsenNormalizationConfig,
     },
     burner::module::ModuleInit,
@@ -41,7 +37,6 @@ use crate::{
         BunsenResult,
         ConstraintError,
     },
-    ops::drop::DropBlockOptions,
     support::math::make_divisible,
 };
 
@@ -76,11 +71,6 @@ pub struct SplitAttnConfig {
     /// The attention's second `1x1` conv (biased): the attention width to
     /// `out_channels * radix`.
     pub fc2: Conv2dConfig,
-
-    /// The drop block between the conv's norm and its activation (training
-    /// only); none when `None`.
-    #[config(default = "None")]
-    pub drop_block: Option<DropBlockOptions>,
 }
 
 impl SplitAttnConfig {
@@ -133,7 +123,6 @@ impl SplitAttnConfig {
             ),
             fc1: block(Conv2dConfig::new([out_channels, attn], [1, 1]).with_groups(groups)),
             fc2: Conv2dConfig::new([attn, mid], [1, 1]).with_groups(groups),
-            drop_block: None,
         }
     }
 
@@ -211,11 +200,6 @@ impl ModuleInit<SplitAttn> for SplitAttnConfig {
             conv: self.conv.try_init(device)?,
             fc1: self.fc1.try_init(device)?,
             fc2: self.fc2.init(device),
-            drop_block: self
-                .drop_block
-                .as_ref()
-                .map(|options| DropBlock2dConfig::from(options.clone()).try_init(device))
-                .transpose()?,
             radix: self.radix,
             groups: self.groups,
         })
@@ -239,9 +223,6 @@ pub struct SplitAttn {
 
     /// The attention's second conv.
     pub fc2: Conv2d,
-
-    /// The drop block between the conv's norm and its activation.
-    pub drop_block: Option<DropBlock2d>,
 
     /// The splits.
     #[module(skip)]
@@ -287,10 +268,7 @@ impl SplitAttn {
     where
         F: FnOnce(Tensor<4>) -> Tensor<4>,
     {
-        let x = self.conv.map_forward(input, |x| match &self.drop_block {
-            Some(drop_block) => f(drop_block.forward(x)),
-            None => f(x),
-        });
+        let x = self.conv.map_forward(input, f);
         let [b, rc, h, w] = x.dims();
         let (radix, c) = (self.radix, rc / self.radix);
         let splits = (radix > 1).then(|| x.clone().reshape([b, radix, c, h, w]));

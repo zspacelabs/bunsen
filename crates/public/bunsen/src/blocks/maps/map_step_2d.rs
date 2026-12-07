@@ -57,10 +57,6 @@ use crate::{
                 ChannelAttentionConfig,
                 SqueezeExciteMeta,
             },
-            drop::drop_block::{
-                DropBlock2d,
-                DropBlock2dConfig,
-            },
             mixers::{
                 Res2Conv,
                 Res2ConvConfig,
@@ -73,9 +69,12 @@ use crate::{
         maps::{
             ConstantPad2d,
             ConstantPad2dConfig,
+            MapDrop2d,
+            MapDrop2dConfig,
             MapResidual2d,
             MapResidual2dConfig,
             MapResidual2dMeta,
+            MapSeq2dMeta,
         },
     },
     burner::module::ModuleInit,
@@ -154,9 +153,9 @@ pub enum MapStep2dConfig {
     /// A binomial blur, then a stride.
     Blur(BlurPool2dConfig),
 
-    /// A drop block (training only; the identity at a drop probability of
-    /// 0).
-    DropBlock(DropBlock2dConfig),
+    /// A drop block at the wrapped steps' regularizer site
+    /// ([`MapDrop2d`]).
+    Drop(MapDrop2dConfig),
 
     /// A channel attention: the map's channels gated by the map.
     ChannelAttention(ChannelAttentionConfig),
@@ -303,12 +302,12 @@ impl MapStep2dMeta for MapStep2dConfig {
             Self::SplitAttn(c) => Some(c.in_channels()),
             Self::SelectiveKernel(c) => Some(c.in_channels()),
             Self::Residual(c) => MapResidual2dMeta::in_channels(c),
+            Self::Drop(c) => c.inner.in_channels(),
             Self::Act(_)
             | Self::MaxPool(_)
             | Self::AvgPool(_)
             | Self::Pad(_)
             | Self::Blur(_)
-            | Self::DropBlock(_)
             | Self::ChannelAttention(ChannelAttentionConfig::Eca(_)) => None,
         }
     }
@@ -324,6 +323,7 @@ impl MapStep2dMeta for MapStep2dConfig {
             Self::SplitAttn(c) => c.out_channels(),
             Self::SelectiveKernel(c) => c.out_channels(),
             Self::Residual(c) => MapResidual2dMeta::out_channels_for(c, in_channels),
+            Self::Drop(c) => c.inner.out_channels_for(in_channels),
             _ => in_channels,
         }
     }
@@ -339,11 +339,8 @@ impl MapStep2dMeta for MapStep2dConfig {
             Self::SplitAttn(c) => [c.stride(); 2],
             Self::SelectiveKernel(c) => [c.stride(); 2],
             Self::Residual(c) => MapResidual2dMeta::stride(c),
-            Self::NormAct(_)
-            | Self::Act(_)
-            | Self::Pad(_)
-            | Self::DropBlock(_)
-            | Self::ChannelAttention(_) => [1, 1],
+            Self::Drop(c) => c.inner.stride(),
+            Self::NormAct(_) | Self::Act(_) | Self::Pad(_) | Self::ChannelAttention(_) => [1, 1],
         }
     }
 
@@ -376,9 +373,23 @@ impl MapStep2dMeta for MapStep2dConfig {
             Self::SplitAttn(c) => c.conv.try_output_resolution(input_resolution),
             Self::SelectiveKernel(c) => c.paths[0].try_output_resolution(input_resolution),
             Self::Residual(c) => MapResidual2dMeta::try_output_resolution(c, input_resolution),
-            Self::NormAct(_) | Self::Act(_) | Self::DropBlock(_) | Self::ChannelAttention(_) => {
-                Ok(input_resolution)
-            }
+            Self::Drop(c) => c.inner.try_output_resolution(input_resolution),
+            Self::NormAct(_) | Self::Act(_) | Self::ChannelAttention(_) => Ok(input_resolution),
+        }
+    }
+}
+
+impl MapStep2dConfig {
+    /// The step a drop wraps (the last of its steps, through nested
+    /// sequences of one drop each), or this step when it is not a drop.
+    pub fn dropped_step(&self) -> &Self {
+        match self {
+            Self::Drop(drop) => drop
+                .inner
+                .steps
+                .last()
+                .map_or(self, MapStep2dConfig::dropped_step),
+            step => step,
         }
     }
 }
@@ -397,7 +408,7 @@ impl ModuleInit<MapStep2d> for MapStep2dConfig {
             Self::AvgPool(c) => MapStep2d::AvgPool(c.init()),
             Self::Pad(c) => MapStep2d::Pad(c.init()),
             Self::Blur(c) => MapStep2d::Blur(c.try_init(device)?),
-            Self::DropBlock(c) => MapStep2d::DropBlock(c.try_init(device)?),
+            Self::Drop(c) => MapStep2d::Drop(c.try_init(device)?),
             Self::ChannelAttention(c) => MapStep2d::ChannelAttention(c.try_init(device)?),
             Self::Res2(c) => MapStep2d::Res2(c.try_init(device)?),
             Self::SplitAttn(c) => MapStep2d::SplitAttn(c.try_init(device)?),
@@ -409,8 +420,8 @@ impl ModuleInit<MapStep2d> for MapStep2dConfig {
 
 /// One step of a [`MapSeq2d`](super::MapSeq2d): a conv block (norm after, or
 /// before), a norm and activation, an activation, a pool, a pad, a blur, a
-/// drop block, a channel attention, a spatial mixer, or a residual around an
-/// inner sequence.
+/// channel attention, a spatial mixer, a residual around an inner sequence,
+/// or a drop block at wrapped steps' regularizer site.
 ///
 /// Built by [`MapStep2dConfig`].
 /// Implements [`MapStep2dMeta`].
@@ -442,8 +453,8 @@ pub enum MapStep2d {
     /// A binomial blur, then a stride.
     Blur(BlurPool2d),
 
-    /// A drop block.
-    DropBlock(DropBlock2d),
+    /// A drop block at the wrapped steps' regularizer site.
+    Drop(MapDrop2d),
 
     /// A channel attention.
     ChannelAttention(ChannelAttention),
@@ -472,12 +483,12 @@ impl MapStep2dMeta for MapStep2d {
             Self::SplitAttn(m) => Some(m.in_channels()),
             Self::SelectiveKernel(m) => Some(m.in_channels()),
             Self::Residual(r) => MapResidual2dMeta::in_channels(r),
+            Self::Drop(d) => d.inner.in_channels(),
             Self::Act(_)
             | Self::MaxPool(_)
             | Self::AvgPool(_)
             | Self::Pad(_)
             | Self::Blur(_)
-            | Self::DropBlock(_)
             | Self::ChannelAttention(ChannelAttention::Eca(_)) => None,
         }
     }
@@ -493,6 +504,7 @@ impl MapStep2dMeta for MapStep2d {
             Self::SplitAttn(m) => m.out_channels(),
             Self::SelectiveKernel(m) => m.out_channels(),
             Self::Residual(r) => MapResidual2dMeta::out_channels_for(r, in_channels),
+            Self::Drop(d) => d.inner.out_channels_for(in_channels),
             _ => in_channels,
         }
     }
@@ -508,11 +520,8 @@ impl MapStep2dMeta for MapStep2d {
             Self::SplitAttn(m) => [m.stride(); 2],
             Self::SelectiveKernel(m) => [m.stride(); 2],
             Self::Residual(r) => MapResidual2dMeta::stride(r),
-            Self::NormAct(_)
-            | Self::Act(_)
-            | Self::Pad(_)
-            | Self::DropBlock(_)
-            | Self::ChannelAttention(_) => [1, 1],
+            Self::Drop(d) => d.inner.stride(),
+            Self::NormAct(_) | Self::Act(_) | Self::Pad(_) | Self::ChannelAttention(_) => [1, 1],
         }
     }
 
@@ -545,9 +554,8 @@ impl MapStep2dMeta for MapStep2d {
             Self::SplitAttn(m) => m.conv.try_output_resolution(input_resolution),
             Self::SelectiveKernel(m) => m.paths[0].try_output_resolution(input_resolution),
             Self::Residual(r) => MapResidual2dMeta::try_output_resolution(r, input_resolution),
-            Self::NormAct(_) | Self::Act(_) | Self::DropBlock(_) | Self::ChannelAttention(_) => {
-                Ok(input_resolution)
-            }
+            Self::Drop(d) => d.inner.try_output_resolution(input_resolution),
+            Self::NormAct(_) | Self::Act(_) | Self::ChannelAttention(_) => Ok(input_resolution),
         }
     }
 }
@@ -596,7 +604,7 @@ impl MapStep2d {
             Self::AvgPool(p) => p.forward(input),
             Self::Pad(p) => p.forward(input),
             Self::Blur(b) => b.forward(input),
-            Self::DropBlock(d) => d.forward(input),
+            Self::Drop(d) => d.forward(input),
             Self::ChannelAttention(a) => a.forward(input),
             Self::Res2(m) => m.forward(input),
             Self::SplitAttn(m) => m.forward(input),
@@ -605,23 +613,46 @@ impl MapStep2d {
         }
     }
 
-    /// Sets the step's drop-block sites to `options`: a drop block step's,
-    /// split attention's (between its conv's norm and activation), and those
-    /// of a residual's path, recursively. Other steps are unchanged.
+    /// Applies the step, with `f` run at its regularizer site: between a
+    /// conv block's norm and its activation ([`ConvBlock2d::map_forward`]);
+    /// split attention's conv's, the same; on a pre-activation conv's, a scale
+    /// split's or a selective kernel's output (their `map_forward`s); on any
+    /// other step's output.
+    ///
+    /// # Arguments
+    ///
+    /// - `input`: `[batch, channels, height, width]`.
+    /// - `f`: an endofunction over the map at the site.
+    ///
+    /// # Returns
+    ///
+    /// As [`Self::forward`].
+    pub fn map_forward<F>(
+        &self,
+        input: Tensor<4>,
+        f: F,
+    ) -> Tensor<4>
+    where
+        F: FnOnce(Tensor<4>) -> Tensor<4>,
+    {
+        match self {
+            Self::Conv(b) => b.map_forward(input, f),
+            Self::PreActConv(c) => c.map_forward(input, f),
+            Self::Res2(m) => m.map_forward(input, f),
+            Self::SplitAttn(m) => m.map_forward(input, f),
+            Self::SelectiveKernel(m) => m.map_forward(input, f),
+            other => f(other.forward(input)),
+        }
+    }
+
+    /// Sets the step's drops to `options`: a drop's, and those in a
+    /// residual's path, recursively. Other steps are unchanged.
     pub fn with_drop_block(
         self,
         options: &DropBlockOptions,
     ) -> Self {
         match self {
-            Self::DropBlock(_) => Self::DropBlock(DropBlock2d {
-                options: options.clone(),
-            }),
-            Self::SplitAttn(m) => Self::SplitAttn(SplitAttn {
-                drop_block: Some(DropBlock2d {
-                    options: options.clone(),
-                }),
-                ..m
-            }),
+            Self::Drop(d) => Self::Drop(d.with_options(options)),
             Self::Residual(r) => Self::Residual(MapResidual2d {
                 path: r.path.with_drop_block(options),
                 ..r
@@ -753,8 +784,8 @@ mod tests {
     }
 
     /// A norm-and-activation step takes its norm's channels (any for the
-    /// identity); activations, pools, pads, blurs and drop blocks take any
-    /// and pass them through; a pre-activation conv maps its conv's.
+    /// identity); activations, pools, pads and blurs take any and pass them
+    /// through; a pre-activation conv maps its conv's.
     #[test]
     #[serial]
     fn test_channels() {
@@ -775,7 +806,6 @@ mod tests {
             MapStep2dConfig::Act(BunsenActivationConfig::Relu),
             MapStep2dConfig::Pad(ConstantPad2dConfig::uniform(1, 0.0)),
             MapStep2dConfig::Blur(BlurPool2dConfig::new()),
-            MapStep2dConfig::DropBlock(DropBlock2dConfig::new()),
         ] {
             assert_eq!(any.in_channels(), None);
             assert_eq!(any.out_channels_for(5), 5);
@@ -887,78 +917,103 @@ mod tests {
         }
     }
 
-    /// `with_drop_block` sets every drop-block site: drop block steps, split
-    /// attention's, and those inside a residual's path.
+    /// A conv block's drop sits between its norm and its activation: a
+    /// probability-1 drop with no noise zeroes the block's map there, so the
+    /// activation's output is `act(0)`; a pool's drop sits on its output.
+    #[test]
+    #[serial]
+    fn test_drop_sites() {
+        let device = cpu_device();
+        let x = seeded_tensor::<4>(9, [1, 2, 8, 8], Distribution::Default, &device);
+        let conv = MapStep2dConfig::Conv(
+            ConvBlock2dConfig::new(burn::nn::conv::Conv2dConfig::new([2, 2], [1, 1]))
+                .with_norm(None)
+                .with_act(Some(BunsenActivationConfig::Sigmoid)),
+        );
+        let step: MapStep2d = conv.init(&device);
+        let hooked = step.map_forward(x.clone(), |x| x.zeros_like());
+        hooked.into_data().assert_eq(
+            &Tensor::<4>::full([1, 2, 8, 8], 0.5, &device).into_data(),
+            true,
+        );
+        let pool: MapStep2d = MapStep2dConfig::MaxPool(MaxPool2dConfig::new([2, 2])).init(&device);
+        pool.map_forward(x, |x| x.zeros_like())
+            .into_data()
+            .assert_eq(&Tensor::<4>::zeros([1, 2, 4, 4], &device).into_data(), true);
+    }
+
+    /// A drop's channels and geometry are its steps'; at probability 0 it is
+    /// its steps, even while training; a drop around a drop is refused.
+    #[test]
+    #[serial]
+    fn test_drop() {
+        let device = cpu_device().autodiff();
+        let conv = || {
+            MapStep2dConfig::Conv(
+                ConvBlock2dConfig::new(
+                    burn::nn::conv::Conv2dConfig::new([2, 4], [3, 3])
+                        .with_stride([2, 2])
+                        .with_padding(PaddingConfig2d::Explicit(1, 1, 1, 1)),
+                )
+                .with_norm(None),
+            )
+        };
+        let config = MapStep2dConfig::Drop(MapDrop2dConfig::around(conv()));
+        assert_eq!(config.in_channels(), Some(2));
+        assert_eq!(config.out_channels_for(2), 4);
+        assert_eq!(config.stride(), [2, 2]);
+        assert_eq!(config.try_output_resolution([7, 8]).unwrap(), [4, 4]);
+        let MapStep2d::Drop(drop) = config.init(&device) else {
+            panic!("a drop")
+        };
+        let x = seeded_tensor::<4>(9, [1, 2, 8, 8], Distribution::Default, &device);
+        drop.forward(x.clone())
+            .into_data()
+            .assert_eq(&drop.inner.forward(x).into_data(), true);
+
+        let nested =
+            MapDrop2dConfig::around(MapStep2dConfig::Drop(MapDrop2dConfig::around(conv())));
+        crate::errors::testing::ErrorMatcher::illegal()
+            .message_contains("a drop around a drop")
+            .assert_err(&nested.try_validate());
+    }
+
+    /// `with_drop_block` sets every drop: a sequence's, and those inside a
+    /// residual's path.
     #[test]
     #[serial]
     fn test_with_drop_block() {
-        use crate::blocks::{
-            images::mixers::SplitAttnConfig,
-            maps::{
-                MapResidual2dConfig,
-                MapSeq2d,
-                MapSeq2dConfig,
-            },
+        use crate::blocks::maps::{
+            MapResidual2dConfig,
+            MapSeq2d,
+            MapSeq2dConfig,
         };
-        let off = DropBlockOptions {
-            drop_prob: 0.0,
-            ..DropBlockOptions::default()
-        };
-        let drop = || MapStep2dConfig::DropBlock(DropBlock2dConfig::from(off.clone()));
+        let act = || MapStep2dConfig::Act(BunsenActivationConfig::Relu);
+        let drop = || MapStep2dConfig::Drop(MapDrop2dConfig::around(act()));
         let seq: MapSeq2d = MapSeq2dConfig::new(alloc::vec![
             drop(),
-            MapStep2dConfig::SplitAttn(SplitAttnConfig::timm(
-                [8, 8],
-                3,
-                1,
-                1,
-                1,
-                2,
-                0.25,
-                8,
-                BatchNormConfig::new(0).into(),
-                BunsenActivationConfig::Relu,
-            )),
+            act(),
             MapStep2dConfig::Residual(MapResidual2dConfig::new(MapSeq2dConfig::new(alloc::vec![
                 drop()
             ]))),
         ])
         .init(&cpu_device());
-        let on = DropBlockOptions {
-            drop_prob: 0.25,
-            ..off.clone()
+        let MapStep2d::Drop(first) = &seq.steps[0] else {
+            panic!("a drop")
         };
+        assert_eq!(first.drop.options.drop_prob, 0.0, "off by default");
+        let on = DropBlockOptions::default().with_drop_prob(0.25);
         let seq = seq.with_drop_block(&on);
-        let MapStep2d::DropBlock(first) = &seq.steps[0] else {
-            panic!("a drop block")
+        let MapStep2d::Drop(first) = &seq.steps[0] else {
+            panic!("a drop")
         };
-        assert_eq!(first.options, on);
-        let MapStep2d::SplitAttn(attn) = &seq.steps[1] else {
-            panic!("split attention")
-        };
-        assert_eq!(attn.drop_block.as_ref().unwrap().options, on);
+        assert_eq!(first.drop.options, on);
         let MapStep2d::Residual(residual) = &seq.steps[2] else {
             panic!("a residual")
         };
-        let MapStep2d::DropBlock(inner) = &residual.path.steps[0] else {
-            panic!("a drop block")
+        let MapStep2d::Drop(inner) = &residual.path.steps[0] else {
+            panic!("a drop")
         };
-        assert_eq!(inner.options, on);
-    }
-
-    /// A drop block at probability 0 is the identity, even while training.
-    #[test]
-    #[serial]
-    fn test_drop_block_at_zero_is_identity() {
-        let device = cpu_device().autodiff();
-        let drop = MapStep2dConfig::DropBlock(DropBlock2dConfig::from(DropBlockOptions {
-            drop_prob: 0.0,
-            ..DropBlockOptions::default()
-        }))
-        .init(&device);
-        let x = seeded_tensor::<4>(9, [1, 2, 8, 8], Distribution::Default, &device);
-        drop.forward(x.clone())
-            .into_data()
-            .assert_eq(&x.into_data(), true);
+        assert_eq!(inner.drop.options, on);
     }
 }

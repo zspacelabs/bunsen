@@ -12,14 +12,20 @@
 //!     ceil mode;
 //!   - a constant pad ([`ConstantPad2d`]);
 //!   - a binomial blur that strides ([`BlurPool2d`]);
-//!   - a drop block ([`DropBlock2d`]), the identity outside training;
 //!   - a channel attention ([`ChannelAttention`]);
 //!   - a spatial mixer ([`Res2Conv`], [`SplitAttn`], [`SelectiveKernel`]);
-//!   - a residual around an inner sequence ([`MapResidual2d`]).
+//!   - a residual around an inner sequence ([`MapResidual2d`]);
+//!   - a drop around wrapped steps ([`MapDrop2d`]).
 //!
-//!   [`MapStep2dMeta`] gives a step's channels (a pool, pad, blur, activation
-//!   or drop block takes any and passes them through) and its geometry
-//!   (stride, output resolution).
+//!   [`MapStep2dMeta`] gives a step's channels (a pool, pad, blur or
+//!   activation takes any and passes them through) and its geometry (stride,
+//!   output resolution).
+//!   [`map_forward`](MapStep2d::map_forward) runs a function at the step's
+//!   regularizer site: between a conv block's norm and its activation, else
+//!   on its output.
+//! - [`MapDrop2d`]: a drop block ([`DropBlock2d`]) at its wrapped steps'
+//!   regularizer site, the identity outside training or at a drop probability
+//!   of 0. Its channels and geometry are its steps'.
 //! - [`MapResidual2d`]: `act(shortcut(p) + drop_path(γ ⊙ path(p)))`, where `p`
 //!   is the input after an optional pre-activation, `path` an inner
 //!   [`MapSeq2d`], `γ` an optional per-channel layer scale, and the shortcut
@@ -30,7 +36,7 @@
 //!   step that requires input channels gets the channels the steps before it
 //!   produce. [`forward_taps`](MapSeq2d::forward_taps) returns every step's
 //!   output, and [`with_drop_block`](MapSeq2d::with_drop_block) sets every
-//!   drop-block site.
+//!   drop's options.
 //!
 //! In 1D, [`MapStep1d`] and [`MapSeq1d`] are the same, over a length; their
 //! one step kind is a conv block.
@@ -43,10 +49,10 @@
 //! - A pooling pyramid's chained pools are max pool steps; their taps are
 //!   [`forward_taps`](MapSeq2d::forward_taps).
 //! - A residual unit is a residual step: `ResNet`'s basic and bottleneck units
-//!   are a path of conv steps (the mixer's drop block a step after its norm,
-//!   its activation a step after that), an identity or projection shortcut, and
-//!   an activation after the add; anti-aliasing and channel attention are steps
-//!   where the unit places them. A pre-activation unit has a `pre`.
+//!   are a path of conv steps (the mixer in a drop), an identity or projection
+//!   shortcut, and an activation after the add; anti-aliasing and channel
+//!   attention are steps where the unit places them. A pre-activation unit has
+//!   a `pre`.
 //! - A `ConvNeXt` block is a residual of a depthwise conv with a channel layer
 //!   norm and two `1x1` convs, with a layer scale.
 //! - A conv net's stem pools are short step runs: timm's `MaxPool2dSame` is a
@@ -64,6 +70,7 @@
 //! [`SelectiveKernel`]: crate::blocks::images::mixers::SelectiveKernel
 
 mod constant_pad_2d;
+mod map_drop_2d;
 mod map_residual_2d;
 mod map_seq_1d;
 mod map_seq_2d;
@@ -71,6 +78,7 @@ mod map_step_1d;
 mod map_step_2d;
 
 pub use constant_pad_2d::*;
+pub use map_drop_2d::*;
 pub use map_residual_2d::*;
 pub use map_seq_1d::*;
 pub use map_seq_2d::*;

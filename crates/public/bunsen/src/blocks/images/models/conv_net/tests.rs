@@ -1,4 +1,6 @@
 use alloc::{
+    format,
+    string::String,
     vec,
     vec::Vec,
 };
@@ -91,46 +93,47 @@ fn unit(
     unit
 }
 
-/// Each step's kind, in order.
-fn kinds(seq: &MapSeq2dConfig) -> Vec<&'static str> {
+/// Each step's kind, in order; a drop is `drop:` and its wrapped step's.
+fn kinds(seq: &MapSeq2dConfig) -> Vec<String> {
     seq.steps
         .iter()
         .map(|step| match step {
-            MapStep2dConfig::Conv(_) => "conv",
-            MapStep2dConfig::PreActConv(_) => "preact",
-            MapStep2dConfig::NormAct(_) => "norm_act",
-            MapStep2dConfig::Act(_) => "act",
-            MapStep2dConfig::MaxPool(_) => "max",
-            MapStep2dConfig::AvgPool(_) => "avg",
-            MapStep2dConfig::Pad(_) => "pad",
-            MapStep2dConfig::Blur(_) => "blur",
-            MapStep2dConfig::DropBlock(_) => "drop",
-            MapStep2dConfig::ChannelAttention(_) => "attn",
-            MapStep2dConfig::Res2(_) => "res2",
-            MapStep2dConfig::SplitAttn(_) => "split_attn",
-            MapStep2dConfig::SelectiveKernel(_) => "sk",
-            MapStep2dConfig::Residual(_) => "residual",
+            MapStep2dConfig::Conv(_) => "conv".into(),
+            MapStep2dConfig::PreActConv(_) => "preact".into(),
+            MapStep2dConfig::NormAct(_) => "norm_act".into(),
+            MapStep2dConfig::Act(_) => "act".into(),
+            MapStep2dConfig::MaxPool(_) => "max".into(),
+            MapStep2dConfig::AvgPool(_) => "avg".into(),
+            MapStep2dConfig::Pad(_) => "pad".into(),
+            MapStep2dConfig::Blur(_) => "blur".into(),
+            MapStep2dConfig::Drop(drop) => format!("drop:{}", kinds(&drop.inner).join(",")),
+            MapStep2dConfig::ChannelAttention(_) => "attn".into(),
+            MapStep2dConfig::Res2(_) => "res2".into(),
+            MapStep2dConfig::SplitAttn(_) => "split_attn".into(),
+            MapStep2dConfig::SelectiveKernel(_) => "sk".into(),
+            MapStep2dConfig::Residual(_) => "residual".into(),
         })
         .collect()
 }
 
 /// A unit's convs, the canonical `convs` list: its conv blocks,
-/// pre-activation convs and mixers, in order.
+/// pre-activation convs and mixers, in order, a drop's included.
 fn convs(unit: &MapResidual2dConfig) -> Vec<&MapStep2dConfig> {
-    unit.path
-        .steps
-        .iter()
-        .filter(|step| {
-            matches!(
-                step,
+    fn walk(seq: &MapSeq2dConfig) -> Vec<&MapStep2dConfig> {
+        seq.steps
+            .iter()
+            .flat_map(|step| match step {
+                MapStep2dConfig::Drop(drop) => walk(&drop.inner),
                 MapStep2dConfig::Conv(_)
-                    | MapStep2dConfig::PreActConv(_)
-                    | MapStep2dConfig::Res2(_)
-                    | MapStep2dConfig::SplitAttn(_)
-                    | MapStep2dConfig::SelectiveKernel(_)
-            )
-        })
-        .collect()
+                | MapStep2dConfig::PreActConv(_)
+                | MapStep2dConfig::Res2(_)
+                | MapStep2dConfig::SplitAttn(_)
+                | MapStep2dConfig::SelectiveKernel(_) => vec![step],
+                _ => vec![],
+            })
+            .collect()
+    }
+    walk(&unit.path)
 }
 
 /// A conv step's block.
@@ -162,10 +165,9 @@ fn projection(unit: &MapResidual2dConfig) -> &MapSeq2dConfig {
     projection
 }
 
-/// The basic stage: two `3x3`s, the first the mixer and strided, its
-/// drop-block site and its activation after its norm; the last without an
-/// activation, which follows the add; a projection only where the width or
-/// the size changes.
+/// The basic stage: two `3x3`s, the first the mixer, strided and in its drop;
+/// the last without an activation, which follows the add; a projection only
+/// where the width or the size changes.
 #[test]
 fn test_basic_units_lower_to_resnets() {
     let structure = resnet_like(&[2, 2], 8, ConvUnitKind::Basic).to_structure();
@@ -183,10 +185,10 @@ fn test_basic_units_lower_to_resnets() {
     assert_eq!(kinds(structure.stem_pool.as_ref().unwrap()), ["max"]);
 
     let first = unit(&structure, 0, 0);
-    assert_eq!(kinds(&first.path), ["conv", "drop", "act", "conv"]);
+    assert_eq!(kinds(&first.path), ["drop:conv", "conv"]);
     assert_eq!(
         convs(first).into_iter().map(conv_shape).collect::<Vec<_>>(),
-        [([8, 8], 3, 1, 1, 1, false), ([8, 8], 3, 1, 1, 1, false)]
+        [([8, 8], 3, 1, 1, 1, true), ([8, 8], 3, 1, 1, 1, false)]
     );
     assert!(
         matches!(first.shortcut, MapShortcut2dConfig::Identity),
@@ -197,7 +199,7 @@ fn test_basic_units_lower_to_resnets() {
     let down = unit(&structure, 1, 0);
     assert_eq!(
         convs(down).into_iter().map(conv_shape).collect::<Vec<_>>(),
-        [([8, 16], 3, 2, 1, 1, false), ([16, 16], 3, 1, 1, 1, false)]
+        [([8, 16], 3, 2, 1, 1, true), ([16, 16], 3, 1, 1, 1, false)]
     );
     let shortcut = projection(down);
     assert_eq!(kinds(shortcut), ["conv"]);
@@ -218,12 +220,12 @@ fn test_bottleneck_units_lower_to_resnets() {
     let structure = policy.to_structure();
 
     let first = unit(&structure, 0, 0);
-    assert_eq!(kinds(&first.path), ["conv", "conv", "drop", "act", "conv"]);
+    assert_eq!(kinds(&first.path), ["conv", "drop:conv", "conv"]);
     assert_eq!(
         convs(first).into_iter().map(conv_shape).collect::<Vec<_>>(),
         [
             ([8, 8], 1, 1, 1, 1, true),
-            ([8, 8], 3, 1, 1, 1, false),
+            ([8, 8], 3, 1, 1, 1, true),
             ([8, 32], 1, 1, 1, 1, false)
         ]
     );
@@ -238,7 +240,7 @@ fn test_bottleneck_units_lower_to_resnets() {
         convs(down).into_iter().map(conv_shape).collect::<Vec<_>>(),
         [
             ([32, 16], 1, 1, 1, 1, true),
-            ([16, 16], 3, 2, 1, 2, false),
+            ([16, 16], 3, 2, 1, 2, true),
             ([16, 64], 1, 1, 1, 1, false)
         ]
     );
@@ -564,13 +566,13 @@ fn timm_drop_blocks_2222_at_0_1() -> Vec<DropBlockOptions> {
     ]
 }
 
-/// Each unit's drop-block site's options, in net order.
+/// Each unit's drop's options, in net order.
 fn module_drop_blocks(model: &ConvNetModel) -> Vec<DropBlockOptions> {
     model
         .residuals()
         .flat_map(|unit| &unit.path.steps)
         .filter_map(|step| match step {
-            MapStep2d::DropBlock(drop) => Some(drop.options.clone()),
+            MapStep2d::Drop(drop) => Some(drop.drop.options.clone()),
             _ => None,
         })
         .collect()
@@ -644,13 +646,10 @@ fn test_mixer_attention_lowers_as_regnets() {
     let structure = policy.to_structure();
     for (idx, rd) in [(0, 2), (1, 6)] {
         let unit = unit(&structure, 0, idx);
-        assert_eq!(
-            kinds(&unit.path),
-            ["conv", "conv", "drop", "act", "attn", "conv"]
-        );
+        assert_eq!(kinds(&unit.path), ["conv", "drop:conv", "attn", "conv"]);
         expect_variant!(
             let MapStep2dConfig::ChannelAttention(ChannelAttentionConfig::Se(se)) =
-                &unit.path.steps[4],
+                &unit.path.steps[2],
             "a squeeze-excite",
         );
         assert_eq!((se.channels, se.rd_channels), (24, rd));
@@ -658,7 +657,7 @@ fn test_mixer_attention_lowers_as_regnets() {
     }
 
     let mut wrong = unit(&structure, 0, 0).clone();
-    wrong.path.steps[4] = MapStep2dConfig::ChannelAttention(ChannelAttentionConfig::Se(
+    wrong.path.steps[2] = MapStep2dConfig::ChannelAttention(ChannelAttentionConfig::Se(
         SqueezeExciteConfig::new(8, 2),
     ));
     ErrorMatcher::illegal()
@@ -694,7 +693,7 @@ fn test_preact_units() {
     let unit = unit(&structure, 0, 0);
     assert!(unit.pre.is_some());
     assert!(unit.act.is_none());
-    assert_eq!(kinds(&unit.path), ["preact", "preact", "drop", "preact"]);
+    assert_eq!(kinds(&unit.path), ["preact", "drop:preact", "preact"]);
     let norms: Vec<_> = convs(unit)
         .into_iter()
         .map(|c| match c {
@@ -759,9 +758,9 @@ fn test_resnetv2_pieces() {
     let config = unit(&structure, 0, 0);
     assert!(config.pre.is_some());
     assert!(matches!(config.shortcut, MapShortcut2dConfig::RawIdentity));
-    assert_eq!(kinds(&config.path), ["preact", "drop", "preact"]);
+    assert_eq!(kinds(&config.path), ["drop:preact", "preact"]);
     expect_variant!(
-        let MapStep2dConfig::PreActConv(first) = &config.path.steps[0],
+        let MapStep2dConfig::PreActConv(first) = convs(config)[0],
         "a pre-activation conv",
     );
     assert!(first.norm.is_none() && first.variant.weight_std == Some(1e-8));
@@ -773,10 +772,16 @@ fn test_resnetv2_pieces() {
     // its input.
     let device = cpu_device();
     let mut zeroed: MapResidual2d = config.init(&device);
-    for step in &mut zeroed.path.steps {
+    let zero = |step: &mut MapStep2d| {
         if let MapStep2d::PreActConv(conv) = step {
             conv.conv.weight = conv.conv.weight.clone().map(|w| w.zeros_like());
             conv.variant.weight_std = None;
+        }
+    };
+    for step in &mut zeroed.path.steps {
+        match step {
+            MapStep2d::Drop(drop) => drop.inner.steps.iter_mut().for_each(zero),
+            step => zero(step),
         }
     }
     let x = seeded_tensor::<4>(101, [1, 8, 4, 4], Distribution::Default, &device);
@@ -887,7 +892,7 @@ fn test_res2_mixer() {
     policy.layers.mixer = ConvMixerKind::Res2 { scale: 3 };
     let structure = policy.to_structure();
     let res2 = |unit: &MapResidual2dConfig| {
-        assert_eq!(kinds(&unit.path), ["conv", "res2", "drop", "conv"]);
+        assert_eq!(kinds(&unit.path), ["conv", "drop:res2", "conv"]);
         match convs(unit)[1] {
             MapStep2dConfig::Res2(res2) => res2.clone(),
             other => panic!("a scale split, not {other:?}"),
@@ -936,7 +941,7 @@ fn test_split_attn_mixer_and_avd() {
         let first = unit(&structure, 0, 0);
         assert_eq!(
             kinds(&first.path),
-            ["conv", "split_attn", "conv"],
+            ["conv", "drop:split_attn", "conv"],
             "the first stage doesn't stride"
         );
         let strided = unit(&structure, 1, 0);
@@ -948,8 +953,9 @@ fn test_split_attn_mixer_and_avd() {
         expect_variant!(let MapStep2dConfig::AvgPool(pool) = &strided.path.steps[aa], "an avd pool");
         assert_eq!((pool.kernel_size, pool.strides), ([3, 3], [2, 2]));
         assert!(pool.count_include_pad);
+        assert_eq!(kinds(&strided.path)[mixer], "drop:split_attn");
         expect_variant!(
-            let MapStep2dConfig::SplitAttn(attn) = &strided.path.steps[mixer],
+            let MapStep2dConfig::SplitAttn(attn) = convs(strided)[1],
             "a split attention",
         );
         assert_eq!((attn.radix, attn.stride(), attn.out_channels()), (2, 1, 16));
@@ -995,9 +1001,9 @@ fn test_selective_kernel_mixer() {
 }
 
 /// The canonical names map onto the steps that hold them: the stem's convs,
-/// a stem pool's conv, each unit's convs (counting past the parameter-free
-/// steps), its attention, its projection's conv (past an average pool), and
-/// the pre-pool conv.
+/// a stem pool's conv, each unit's convs (the mixer inside its drop), its
+/// attention, its projection's conv (past an average pool), and the pre-pool
+/// conv.
 #[test]
 #[serial]
 fn test_canonical_names() {
@@ -1016,12 +1022,16 @@ fn test_canonical_names() {
             "stages.0.steps.0.path.steps.0.conv.weight",
         ),
         (
+            "stages.0.units.0.convs.1.conv.weight",
+            "stages.0.steps.0.path.steps.1.inner.steps.0.conv.weight",
+        ),
+        (
             "stages.0.units.0.convs.2.norm.beta",
-            "stages.0.steps.0.path.steps.4.norm.beta",
+            "stages.0.steps.0.path.steps.2.norm.beta",
         ),
         (
             "stages.0.units.0.attn.fc1.weight",
-            "stages.0.steps.0.path.steps.5.fc1.weight",
+            "stages.0.steps.0.path.steps.3.fc1.weight",
         ),
         (
             "stages.1.units.0.shortcut.conv.weight",

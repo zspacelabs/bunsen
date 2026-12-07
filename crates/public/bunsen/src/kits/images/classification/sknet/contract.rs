@@ -131,7 +131,7 @@ mod tests {
         let structure = config.to_structure();
         expect_variant!(
             let MapStep2dConfig::SelectiveKernel(sk) =
-                &structure.units(1).next().unwrap().path.steps[0],
+                structure.units(1).next().unwrap().path.steps[0].dropped_step(),
             "a selective kernel",
         );
         assert_eq!(
