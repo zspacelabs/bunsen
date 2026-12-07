@@ -6,8 +6,11 @@
 //! [`Batch`](BunsenNormalization::Batch),
 //! [`Group`](BunsenNormalization::Group),
 //! [`Layer`](BunsenNormalization::Layer), [`Rms`](BunsenNormalization::Rms),
-//! [`EvoS0`](BunsenNormalization::EvoS0)), each burn's layer (or, for
-//! `EvoNorm-S0`, [`EvoNormS0`], bunsen's), behind one seam that bunsen owns. A
+//! [`EvoS0`](BunsenNormalization::EvoS0), and the channel forms of layer and
+//! RMS, [`ChannelLayer`](BunsenNormalization::ChannelLayer) and
+//! [`ChannelRms`](BunsenNormalization::ChannelRms)), each burn's layer (or,
+//! for `EvoNorm-S0`, [`EvoNormS0`], bunsen's), behind one seam that bunsen
+//! owns. A
 //! block that takes a norm takes a [`BunsenNormalizationConfig`], so a norm's
 //! dtype handling, and later kinds, are bunsen's to change without waiting on
 //! burn's releases.
@@ -25,6 +28,12 @@
 //! - **[`Batch`](BunsenNormalization::Batch) and
 //!   [`Group`](BunsenNormalization::Group) are burn's forwards**, over a
 //!   `[batch, channels, ...]` input: the conv nets' norms.
+//! - **Each kind's features lie on one axis ([`NormAxis`]).** Layer and RMS
+//!   normalize the last axis (a token's features); every other kind, the
+//!   channel forms included, normalizes axis 1 (a map's channels). A conv block
+//!   refuses a last-axis norm
+//!   ([`try_check_channels_first`](BunsenNormalizationConfig::try_check_channels_first)),
+//!   which on a map would normalize over its last spatial axis.
 //! - **The output is the input's dtype**
 //!   ([`ResultDType`](crate::burner::module::ResultDType)).
 //!

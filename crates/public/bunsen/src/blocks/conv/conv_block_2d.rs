@@ -207,7 +207,8 @@ impl ConvBlock2dConfig {
 /// # Errors
 ///
 /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a SAME-padded
-/// conv with padding of its own.
+/// conv with padding of its own, or a last-axis norm
+/// ([`try_check_channels_first`](BunsenNormalizationConfig::try_check_channels_first)).
 impl ModuleInit<ConvBlock2d> for ConvBlock2dConfig {
     fn try_init(
         &self,
@@ -215,6 +216,9 @@ impl ModuleInit<ConvBlock2d> for ConvBlock2dConfig {
     ) -> BunsenResult<ConvBlock2d> {
         self.variant
             .try_check("ConvBlock2dConfig", &self.conv.padding)?;
+        if let Some(norm) = &self.norm {
+            norm.try_check_channels_first("ConvBlock2dConfig", "norm")?;
+        }
         let out_channels = self.out_channels();
         Ok(ConvBlock2d {
             conv: self.conv.init(device),
@@ -440,12 +444,34 @@ mod tests {
 
     use super::*;
     use crate::{
+        blocks::norm::BunsenLayerNormConfig,
         errors::testing::ErrorMatcher,
         support::testing::{
             cpu_device,
             seeded_tensor,
         },
     };
+
+    /// A last-axis norm is refused (it would normalize over the map's width);
+    /// its channel form is built, sized to the output channels.
+    #[test]
+    #[serial]
+    fn test_norm_axis() {
+        let device = cpu_device();
+        let block =
+            |norm| ConvBlock2dConfig::new(Conv2dConfig::new([2, 4], [1, 1])).with_norm(Some(norm));
+        let result: BunsenResult<ConvBlock2d> = block(BunsenNormalizationConfig::Layer(
+            BunsenLayerNormConfig::new(0),
+        ))
+        .try_init(&device);
+        ErrorMatcher::illegal().assert_err(&result);
+        let built: ConvBlock2d = block(BunsenNormalizationConfig::ChannelLayer(
+            BunsenLayerNormConfig::new(0),
+        ))
+        .try_init(&device)
+        .unwrap();
+        assert_eq!(built.norm.unwrap().num_features(), 4);
+    }
 
     /// `match_norm_features` sizes the norm to the conv's output channels, and
     /// the config reports the conv's meta.
