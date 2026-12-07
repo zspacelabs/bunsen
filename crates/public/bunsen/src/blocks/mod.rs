@@ -137,7 +137,7 @@
 //!   (`CausalConvNext1d`).
 //! - [`maps`]: steps over a channels-first feature map, run in sequence
 //!   (`MapStep1d`, `MapSeq1d`, `MapStep2d`, `MapSeq2d`): conv blocks, and in 2D
-//!   max pools.
+//!   norms, activations, pools, pads, blurs and drop blocks.
 //! - [`signals`]: learned layers over a signal's time axis, the counterpart of
 //!   [`ops::signal`](crate::ops::signal)'s fixed front ends: the frame-rate
 //!   changes `FeatureStacking` (frames stacked and projected),

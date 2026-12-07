@@ -67,7 +67,7 @@ pub struct DropBlock2d {
 
 impl DropBlock2d {
     /// When training, applies `drop_block_2d` to the tensor;
-    /// otherwise, is a no-op pass-through.
+    /// otherwise, or at a drop probability of 0, is a no-op pass-through.
     ///
     /// # Arguments
     ///
@@ -80,7 +80,7 @@ impl DropBlock2d {
         &self,
         tensor: Tensor<4>,
     ) -> Tensor<4> {
-        if tensor.device().is_autodiff() {
+        if tensor.device().is_autodiff() && self.options.drop_prob != 0.0 {
             drop_block_2d(tensor.clone(), &self.options)
         } else {
             tensor

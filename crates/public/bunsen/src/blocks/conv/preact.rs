@@ -3,9 +3,12 @@
 use burn::{
     config::Config,
     module::Module,
-    nn::conv::{
-        Conv2d,
-        Conv2dConfig,
+    nn::{
+        PaddingConfig2d,
+        conv::{
+            Conv2d,
+            Conv2dConfig,
+        },
     },
     prelude::Tensor,
     tensor::Device,
@@ -17,6 +20,7 @@ use crate::{
             BunsenActivation,
             BunsenActivationConfig,
         },
+        conv::ConvBlock2dMeta,
         norm::{
             BunsenNormalization,
             BunsenNormalizationConfig,
@@ -117,6 +121,8 @@ impl NormAct {
 /// then the conv (timm's `norm_act_layer` and `create_conv2d`, a
 /// pre-activation bottleneck's `norm{k}` and `conv{k}`). The config of a
 /// [`PreActConv`].
+///
+/// Implements [`ConvBlock2dMeta`].
 #[derive(Config, Debug)]
 pub struct PreActConvConfig {
     /// The conv.
@@ -136,20 +142,37 @@ pub struct PreActConvConfig {
     pub variant: Conv2dVariantOptions,
 }
 
-impl PreActConvConfig {
-    /// The conv's input channels.
-    pub fn in_channels(&self) -> usize {
+impl ConvBlock2dMeta for PreActConvConfig {
+    fn in_channels(&self) -> usize {
         self.conv.channels[0]
     }
 
-    /// The conv's output channels.
-    pub fn out_channels(&self) -> usize {
+    fn out_channels(&self) -> usize {
         self.conv.channels[1]
     }
 
-    /// The conv's stride.
-    pub fn stride(&self) -> usize {
-        self.conv.stride[0]
+    fn groups(&self) -> usize {
+        self.conv.groups
+    }
+
+    fn stride(&self) -> [usize; 2] {
+        self.conv.stride
+    }
+
+    fn kernel_size(&self) -> [usize; 2] {
+        self.conv.kernel_size
+    }
+
+    fn dilation(&self) -> [usize; 2] {
+        self.conv.dilation
+    }
+
+    fn padding(&self) -> PaddingConfig2d {
+        self.conv.padding.clone()
+    }
+
+    fn variant(&self) -> Conv2dVariantOptions {
+        self.variant
     }
 }
 
@@ -183,6 +206,9 @@ impl ModuleInit<PreActConv> for PreActConvConfig {
 }
 
 /// `conv(act(norm(x)))`; built by [`PreActConvConfig`].
+///
+/// Implements [`ConvBlock2dMeta`]: the conv's channels and geometry, its
+/// norm before it rather than after.
 #[derive(Module, Debug)]
 pub struct PreActConv {
     /// The norm over the input.
@@ -199,22 +225,41 @@ pub struct PreActConv {
     pub variant: Conv2dVariantOptions,
 }
 
-impl PreActConv {
-    /// The conv's input channels.
-    pub fn in_channels(&self) -> usize {
+impl ConvBlock2dMeta for PreActConv {
+    fn in_channels(&self) -> usize {
         self.conv.weight.dims()[1] * self.conv.groups
     }
 
-    /// The conv's output channels.
-    pub fn out_channels(&self) -> usize {
+    fn out_channels(&self) -> usize {
         self.conv.weight.dims()[0]
     }
 
-    /// The conv's stride.
-    pub fn stride(&self) -> usize {
-        self.conv.stride[0]
+    fn groups(&self) -> usize {
+        self.conv.groups
     }
 
+    fn stride(&self) -> [usize; 2] {
+        self.conv.stride
+    }
+
+    fn kernel_size(&self) -> [usize; 2] {
+        self.conv.kernel_size
+    }
+
+    fn dilation(&self) -> [usize; 2] {
+        self.conv.dilation
+    }
+
+    fn padding(&self) -> PaddingConfig2d {
+        self.conv.padding.clone()
+    }
+
+    fn variant(&self) -> Conv2dVariantOptions {
+        self.variant
+    }
+}
+
+impl PreActConv {
     /// The input, normalized, activated and convolved, with `f` run on the
     /// conv's output (where a regularizer goes).
     ///

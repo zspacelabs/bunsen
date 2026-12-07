@@ -23,6 +23,8 @@ use crate::{
             ConvBlock2d,
             ConvBlock2dConfig,
             ConvBlock2dMeta,
+            NormAct,
+            NormActConfig,
         },
         images::{
             drop::rate_table::linear_drop_path_rate_schedule,
@@ -41,8 +43,6 @@ use crate::{
                     ConvStemPoolConfig,
                     GlobalPool2d,
                     GlobalPool2dConfig,
-                    NormAct,
-                    NormActConfig,
                 },
             },
         },

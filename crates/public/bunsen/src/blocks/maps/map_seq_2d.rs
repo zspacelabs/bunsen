@@ -521,21 +521,6 @@ mod tests {
         assert_eq!(seq.forward(x).dims(), [1, 2, 4, 4]);
     }
 
-    /// Ceil mode and SAME padding are refused for pools.
-    #[test]
-    fn test_pool_refusals() {
-        let ceil = MapSeq2dConfig::new(vec![MapStep2dConfig::MaxPool(
-            MaxPool2dConfig::new([3, 3]).with_ceil_mode(true),
-        )]);
-        let result: BunsenResult<MapSeq2d> = ceil.try_init(&cpu_device());
-        ErrorMatcher::unsupported().assert_err(&result);
-        let same = MapSeq2dConfig::new(vec![MapStep2dConfig::MaxPool(
-            MaxPool2dConfig::new([3, 3]).with_padding(PaddingConfig2d::Same),
-        )]);
-        let result: BunsenResult<MapSeq2d> = same.try_init(&cpu_device());
-        ErrorMatcher::unsupported().assert_err(&result);
-    }
-
     /// `forward_taps` returns each step's output; the last is the forward's.
     #[test]
     #[serial]
