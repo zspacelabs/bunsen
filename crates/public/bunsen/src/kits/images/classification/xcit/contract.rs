@@ -20,10 +20,7 @@ use crate::{
         activation::BunsenActivationConfig,
         conv::ConvBlock2dConfig,
         images::{
-            models::{
-                classifier_head::ClassifierHeadConfig,
-                conv_net::ConvStemConfig,
-            },
+            models::classifier_head::ClassifierHeadConfig,
             patching::{
                 conv_patch_embed::ConvPatchEmbedConfig,
                 fourier_position::FourierPositionEncodingConfig,
@@ -31,6 +28,7 @@ use crate::{
                 prefix_tokens::PrefixTokensConfig,
             },
         },
+        maps::MapSeq2dConfig,
         mlp::BunsenMlpConfig,
         norm::{
             BunsenLayerNormConfig,
@@ -147,7 +145,7 @@ impl XcitContractConfig {
     /// The conv stem: `log2(patch_size)` `3x3` stride-2 convs, without bias,
     /// widening by twos to the token width, each with a batch norm, a `GELU`
     /// between them.
-    fn stem(&self) -> ConvStemConfig {
+    fn stem(&self) -> MapSeq2dConfig {
         let n = self.patch_size.trailing_zeros() as usize;
         let widths: Vec<usize> = (0..=n)
             .map(|i| match i {
@@ -155,7 +153,7 @@ impl XcitContractConfig {
                 i => self.embed_dim >> (n - i),
             })
             .collect();
-        ConvStemConfig::new(
+        MapSeq2dConfig::convs(
             (0..n)
                 .map(|i| {
                     ConvBlock2dConfig::new(
@@ -272,10 +270,14 @@ mod tests {
 
     use super::*;
     use crate::{
-        blocks::transformers::models::vision_encoder::{
-            VisionEncoderMeta,
-            VisionEncoderModel,
-            VisionPatchEmbed,
+        blocks::{
+            conv::ConvBlock2d,
+            maps::MapStep2d,
+            transformers::models::vision_encoder::{
+                VisionEncoderMeta,
+                VisionEncoderModel,
+                VisionPatchEmbed,
+            },
         },
         burner::module::ModuleInit,
         errors::testing::ErrorMatcher,
@@ -302,14 +304,18 @@ mod tests {
             let VisionPatchEmbed::ConvStem(embed) = &model.patch_embed else {
                 panic!("a conv stem");
             };
-            let outs: Vec<usize> = embed
+            let convs: Vec<&ConvBlock2d> = embed
                 .stem
-                .convs
+                .steps
                 .iter()
-                .map(|c| c.conv.weight.dims()[0])
+                .map(|step| match step {
+                    MapStep2d::Conv(block) => block,
+                    other => panic!("a conv step, not {other:?}"),
+                })
                 .collect();
+            let outs: Vec<usize> = convs.iter().map(|c| c.conv.weight.dims()[0]).collect();
             assert_eq!(outs, widths);
-            assert!(embed.stem.convs.last().unwrap().act.is_none());
+            assert!(convs.last().unwrap().act.is_none());
             assert_eq!(model.patch_embed.patch_size(), patch);
             assert!(model.tokens.fourier_pos.is_some());
             assert!(model.tokens.pos_embed.is_none());

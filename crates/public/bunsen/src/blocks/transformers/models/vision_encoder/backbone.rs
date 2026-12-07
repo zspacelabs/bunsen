@@ -13,7 +13,11 @@ use crate::{
         ConvNetModel,
         ConvNetStructureConfig,
     },
-    burner::module::ModuleInit,
+    burner::module::{
+        CanonicalKeys,
+        ModuleInit,
+        Rekey,
+    },
     errors::{
         BunsenResult,
         ConstraintError,
@@ -91,6 +95,13 @@ impl ModuleInit<VisionBackbone> for VisionBackboneConfig {
             net: self.net.try_init(device).context("the backbone")?,
             image_size: self.image_size,
         })
+    }
+}
+
+/// The net's canonical names, under `net.`.
+impl CanonicalKeys for VisionBackbone {
+    fn canonical_rekey(&self) -> Rekey {
+        Rekey::keep_rest().mount_canonical("net.", &self.net)
     }
 }
 

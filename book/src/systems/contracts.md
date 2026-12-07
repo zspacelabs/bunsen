@@ -112,8 +112,8 @@ cannot make. When you do gate a check:
 
 [`next_interior_3d`](bunsen::sims::conway::ops::next_interior_3d) is a
 small example: a gated unpack of its input and a gated periodic assert of
-its shrunken output. The conv net's
-[`ResidualUnit::forward`](bunsen::blocks::images::models::conv_net::ResidualUnit::forward)
+its shrunken output. A conv block's
+[`ConvBlock2d::map_forward`](bunsen::blocks::conv::ConvBlock2d::map_forward)
 reads its input's dims in its body, so unpacks it always, and asserts its
 output in a gated block.
 

@@ -15,10 +15,9 @@
 //!   per channel.
 //!
 //! Each keeps its upstream's parameter names where the conv net's
-//! conventions allow (`convs.{k}.conv`, `convs.{k}.norm`), and is a kind of
-//! the conv net's
-//! [`ResidualConvConfig`](crate::blocks::images::models::conv_net::ResidualConvConfig)
-//! seam, chosen by its
+//! conventions allow (`convs.{k}.conv`, `convs.{k}.norm`), and is a
+//! [`MapStep2d`](crate::blocks::maps::MapStep2d) kind, which a conv net's
+//! unit holds where its mixer goes, chosen by its
 //! [`ConvMixerKind`](crate::blocks::images::models::conv_net::ConvMixerKind).
 //!
 //! ## Discussion

@@ -15,17 +15,6 @@ use burn::{
 
 use crate::{
     blocks::{
-        activation::{
-            BunsenActivation,
-            BunsenActivationConfig,
-        },
-        conv::{
-            ConvBlock2d,
-            ConvBlock2dConfig,
-            ConvBlock2dMeta,
-            NormAct,
-            NormActConfig,
-        },
         images::{
             drop::rate_table::linear_drop_path_rate_schedule,
             models::{
@@ -34,20 +23,26 @@ use crate::{
                     ClassifierHeadConfig,
                 },
                 conv_net::{
-                    ConvChainMeta,
-                    ConvStage,
-                    ConvStageConfig,
-                    ConvStageMeta,
-                    ConvStem,
-                    ConvStemConfig,
-                    ConvStemPoolConfig,
                     GlobalPool2d,
                     GlobalPool2dConfig,
                 },
             },
         },
+        maps::{
+            MapResidual2d,
+            MapResidual2dConfig,
+            MapSeq2d,
+            MapSeq2dConfig,
+            MapSeq2dMeta,
+            MapStep2d,
+            MapStep2dConfig,
+        },
     },
-    burner::module::ModuleInit,
+    burner::module::{
+        CanonicalKeys,
+        ModuleInit,
+        Rekey,
+    },
     errors::{
         BunsenResult,
         ConstraintError,
@@ -71,84 +66,45 @@ pub trait ConvNetMeta {
     /// The number of stages.
     fn num_stages(&self) -> usize;
 
-    /// The channels of the map the pool reads: the last stage's, or its
-    /// final conv's.
+    /// The channels of the map the pool reads: the last stage's, or the
+    /// pre-pool layer's.
     fn d_features(&self) -> usize;
 
     /// The classes of the head.
     fn num_classes(&self) -> usize;
 }
 
-/// What a conv net applies to its last stage's map before the pool: the
-/// config of a [`ConvFinal`] (timm's `final_conv`).
-///
-/// ## Discussion
-///
-/// [`Act`](Self::Act) is `RegNetV`'s and `RegNetZ`'s final layer,
-/// [`NormAct`](Self::NormAct) `ResNetV2`'s last norm, and [`Conv`](Self::Conv)
-/// `RegNetZ`'s `num_features`.
-#[derive(Config, Debug)]
-pub enum ConvFinalConfig {
-    /// An activation alone (a pre-activation net's, or a linear-output
-    /// net's).
-    Act(BunsenActivationConfig),
-
-    /// A norm and an activation, sized to the last stage (a pre-activation
-    /// net's last norm).
-    NormAct(NormActConfig),
-
-    /// A conv block, widening the features (a `1x1` conv, a norm and an
-    /// activation).
-    Conv(ConvBlock2dConfig),
+/// A net's sequences in order: the stem, its pool, the stages, the pre-pool
+/// layers; each with its field and index.
+fn chain<'a, S: MapSeq2dMeta>(
+    stem: &'a S,
+    stem_pool: Option<&'a S>,
+    stages: &'a [S],
+    pre_pool: Option<&'a S>,
+) -> Vec<(&'static str, usize, &'a S)> {
+    let mut seqs = vec![("stem", 0, stem)];
+    seqs.extend(stem_pool.map(|s| ("stem_pool", 0, s)));
+    seqs.extend(stages.iter().enumerate().map(|(i, s)| ("stages", i, s)));
+    seqs.extend(pre_pool.map(|s| ("pre_pool", 0, s)));
+    seqs
 }
 
-/// A conv net's last layer before the pool; built by [`ConvFinalConfig`].
-/// The variant is not part of a parameter's path: a conv's weight is
-/// `final_conv.conv.weight`.
-#[derive(Module, Debug)]
-// One per net: the variants' size gap costs nothing worth a box.
-#[allow(clippy::large_enum_variant)]
-pub enum ConvFinal {
-    /// An activation.
-    Act(BunsenActivation),
-
-    /// A norm and an activation.
-    NormAct(NormAct),
-
-    /// A conv block.
-    Conv(ConvBlock2d),
+/// The channels out of a chain of sequences, from the stem's.
+fn chain_out_channels<S: MapSeq2dMeta>(seqs: &[(&'static str, usize, &S)]) -> usize {
+    seqs.iter().fold(0, |c, (_, _, s)| {
+        s.in_channels()
+            .or((c != 0).then_some(c))
+            .map_or(c, |c| s.out_channels_for(c))
+    })
 }
 
-impl ConvFinal {
-    /// The map, through the layer.
-    ///
-    /// # Arguments
-    ///
-    /// - `x`: `[batch, channels, height, width]`.
-    ///
-    /// # Returns
-    ///
-    /// `[batch, out_channels, height, width]`: a conv's channels, else the
-    /// input's.
-    pub fn forward(
-        &self,
-        x: Tensor<4>,
-    ) -> Tensor<4> {
-        match self {
-            Self::Act(act) => act.forward(x),
-            Self::NormAct(norm) => norm.forward(x),
-            Self::Conv(block) => block.forward(x),
-        }
-    }
-}
-
-/// [`ConvNetModel`]'s structure: the stem, every stage's resolved units, the
-/// final layer, the global pool and the head.
+/// [`ConvNetModel`]'s structure: the stem, its pool, every stage's steps,
+/// the pre-pool layers, the global pool and the head.
 ///
 /// The structure of the conv net's [Stacked
 /// config](crate::burner::module::ModuleInit#stacked-config):
 /// [`ConvNetContractConfig`](super::ConvNetContractConfig) and the families'
-/// policies lower to it. It is the tree, unit by unit, for building a net no
+/// policies lower to it. It is the tree, step by step, for building a net no
 /// policy names: edit it, then `init` it. `try_init` checks that it chains.
 ///
 /// Implements [`ConvNetMeta`].
@@ -158,17 +114,23 @@ impl ConvFinal {
 /// A net of no stages, a stem alone, is the hybrid `ViT`'s smallest backbone.
 #[derive(Config, Debug)]
 pub struct ConvNetStructureConfig {
-    /// The stem.
-    pub stem: ConvStemConfig,
+    /// The stem's convs.
+    pub stem: MapSeq2dConfig,
 
-    /// The stages, in order.
-    pub stages: Vec<ConvStageConfig>,
-
-    /// The layer between the last stage and the pool; none when `None`.
+    /// The stem's pool; none when `None`.
     #[config(default = "None")]
-    pub final_conv: Option<ConvFinalConfig>,
+    pub stem_pool: Option<MapSeq2dConfig>,
 
-    /// The global pool over the last stage's map.
+    /// The stages, in order: residual steps, the first of each taking the
+    /// stage's stride.
+    pub stages: Vec<MapSeq2dConfig>,
+
+    /// The layers between the last stage and the global pool; none when
+    /// `None`.
+    #[config(default = "None")]
+    pub pre_pool: Option<MapSeq2dConfig>,
+
+    /// The global pool over the pre-pool map.
     #[config(default = "GlobalPool2dConfig::Avg")]
     pub pool: GlobalPool2dConfig,
 
@@ -176,9 +138,20 @@ pub struct ConvNetStructureConfig {
     pub head: ClassifierHeadConfig,
 }
 
+impl ConvNetStructureConfig {
+    fn chain(&self) -> Vec<(&'static str, usize, &MapSeq2dConfig)> {
+        chain(
+            &self.stem,
+            self.stem_pool.as_ref(),
+            &self.stages,
+            self.pre_pool.as_ref(),
+        )
+    }
+}
+
 impl ConvNetMeta for ConvNetStructureConfig {
     fn in_channels(&self) -> usize {
-        self.stem.in_channels()
+        self.stem.in_channels().unwrap_or_default()
     }
 
     fn num_stages(&self) -> usize {
@@ -186,13 +159,7 @@ impl ConvNetMeta for ConvNetStructureConfig {
     }
 
     fn d_features(&self) -> usize {
-        match &self.final_conv {
-            Some(ConvFinalConfig::Conv(block)) => block.out_channels(),
-            _ => self
-                .stages
-                .last()
-                .map_or_else(|| self.stem.out_channels(), ConvChainMeta::out_channels),
-        }
+        chain_out_channels(&self.chain())
     }
 
     fn num_classes(&self) -> usize {
@@ -201,55 +168,49 @@ impl ConvNetMeta for ConvNetStructureConfig {
 }
 
 impl ConvNetStructureConfig {
-    /// Checks the tree: a valid stem, each stage valid (there may be none: a
-    /// stem alone), the stem chaining
-    /// into the first stage, each stage into the next, and the pooled
-    /// features into a head that is not distilled.
+    /// Checks the tree: every sequence valid (there may be no stages: a stem
+    /// alone), the stem fixing the image channels, each sequence chaining
+    /// into the next, and the pooled features into a head that is not
+    /// distilled.
     ///
     /// # Errors
     ///
     /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
-    /// [`ConstraintError`] cause; a stage's own error under a frame naming
+    /// [`ConstraintError`] cause; a sequence's own error under a frame naming
     /// it.
     pub fn try_validate(&self) -> BunsenResult<()> {
         const OWNER: &str = "ConvNetStructureConfig";
-        self.stem.try_validate().context("the stem")?;
-        for (idx, stage) in self.stages.iter().enumerate() {
-            stage
-                .try_validate()
-                .with_context(|| format!("conv net stage {idx} (stages[{idx}])"))?;
+        let seqs = self.chain();
+        for (field, idx, seq) in &seqs {
+            seq.try_validate().with_context(|| match *field {
+                "stages" => format!("conv net stage {idx} (stages[{idx}])"),
+                field => format!("the conv net's {field}"),
+            })?;
         }
-        // The stem is the chain's source; a break names the stage.
-        ConstraintError::check_chain(
-            OWNER,
-            "stages",
-            core::iter::once((0, self.stem.in_channels(), self.stem.out_channels())).chain(
-                self.stages
-                    .iter()
-                    .enumerate()
-                    .map(|(idx, s)| (idx, s.in_channels(), s.out_channels())),
-            ),
-        )?;
-        if let Some(ConvFinalConfig::Conv(block)) = &self.final_conv {
-            let last = self
-                .stages
-                .last()
-                .map_or_else(|| self.stem.out_channels(), ConvChainMeta::out_channels);
-            if block.in_channels() != last {
+        let Some(mut channels) = self.stem.in_channels() else {
+            return Err(ConstraintError::custom(
+                OWNER,
+                "stem",
+                "the stem fixes the image channels (it opens with a conv)",
+            )
+            .into());
+        };
+        for (field, idx, seq) in &seqs {
+            if let Some(required) = seq.in_channels()
+                && required != channels
+            {
                 return Err(ConstraintError::new(
                     OWNER,
-                    "final_conv",
-                    Rule::Relation {
-                        lhs: (
-                            "final_conv in_channels".into(),
-                            format!("{}", block.in_channels()),
-                        ),
-                        op: "==",
-                        rhs: ("the last stage's out_channels".into(), format!("{last}")),
+                    *field,
+                    Rule::Chain {
+                        index: *idx,
+                        out: format!("{channels} channels"),
+                        r#in: format!("{required} channels"),
                     },
                 )
                 .into());
             }
+            channels = seq.out_channels_for(channels);
         }
         let pooled = self.pool.pooled_features(self.d_features());
         if self.head.d_features != pooled {
@@ -269,7 +230,7 @@ impl ConvNetStructureConfig {
         }
         if self.head.distilled {
             return Err(ConstraintError::custom(
-                "ConvNetStructureConfig",
+                OWNER,
                 "head.distilled",
                 "a conv net's head reads one pooled vector, not a distillation token",
             )
@@ -278,36 +239,41 @@ impl ConvNetStructureConfig {
         Ok(())
     }
 
-    /// The last stage's map size for `[height, width]` images: each of the
-    /// stem's convs' own [output
-    /// resolution](ConvBlock2dMeta::try_output_resolution), then each side
-    /// `ceil(side / stride)` through the stem's pool and the stages, as
-    /// [`ConvChainMeta::stride`] states it.
+    /// Stage `stage`'s residual steps (its units), in order.
+    ///
+    /// # Panics
+    ///
+    /// If there is no stage `stage`.
+    pub fn units(
+        &self,
+        stage: usize,
+    ) -> impl Iterator<Item = &MapResidual2dConfig> {
+        self.stages[stage]
+            .steps
+            .iter()
+            .filter_map(|step| match step {
+                MapStep2dConfig::Residual(unit) => Some(unit),
+                _ => None,
+            })
+    }
+
+    /// The pre-pool map's size for `[height, width]` images: the images
+    /// through every sequence's
+    /// [output resolution](MapSeq2dMeta::try_output_resolution).
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for images a stem
-    /// conv's kernel doesn't fit.
+    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for images some
+    /// step's window doesn't fit.
     pub fn try_feature_size(
         &self,
         image_size: [usize; 2],
     ) -> BunsenResult<[usize; 2]> {
-        let size = self
-            .stem
-            .convs
+        self.chain()
             .iter()
-            .try_fold(image_size, |size, conv| conv.try_output_resolution(size))?;
-        let stride = self
-            .stem
-            .pool
-            .as_ref()
-            .map_or(1, ConvStemPoolConfig::stride)
-            * self
-                .stages
-                .iter()
-                .map(ConvChainMeta::stride)
-                .product::<usize>();
-        Ok(size.map(|side| side.div_ceil(stride)))
+            .try_fold(image_size, |size, (_, _, seq)| {
+                seq.try_output_resolution(size)
+            })
     }
 }
 
@@ -361,39 +327,21 @@ impl ModuleInit<ConvNetModel> for ConvNetStructureConfig {
         device: &Device,
     ) -> BunsenResult<ConvNetModel> {
         self.try_validate()?;
+        let seq = |seq: &MapSeq2dConfig| seq.try_init(device);
         Ok(ConvNetModel {
-            stem: self.stem.try_init(device)?,
-            stages: self
-                .stages
-                .iter()
-                .map(|s| s.try_init(device))
-                .collect::<BunsenResult<_>>()?,
-            final_conv: self
-                .final_conv
-                .as_ref()
-                .map(|f| -> BunsenResult<ConvFinal> {
-                    Ok(match f {
-                        ConvFinalConfig::Act(act) => ConvFinal::Act(act.try_init(device)?),
-                        ConvFinalConfig::NormAct(norm) => ConvFinal::NormAct(norm.try_init(
-                            self.stages.last().map_or_else(
-                                || self.stem.out_channels(),
-                                ConvChainMeta::out_channels,
-                            ),
-                            device,
-                        )?),
-                        ConvFinalConfig::Conv(block) => ConvFinal::Conv(block.try_init(device)?),
-                    })
-                })
-                .transpose()?,
+            stem: seq(&self.stem)?,
+            stem_pool: self.stem_pool.as_ref().map(seq).transpose()?,
+            stages: self.stages.iter().map(seq).collect::<BunsenResult<_>>()?,
+            pre_pool: self.pre_pool.as_ref().map(seq).transpose()?,
             pool: self.pool.try_init(device)?,
             head: self.head.try_init(device)?,
         })
     }
 }
 
-/// The generic conv net: a [`ConvStem`], [`ConvStage`]s of
-/// [`ResidualUnit`](super::ResidualUnit)s, a [`GlobalPool2d`] and a
-/// [`ClassifierHead`].
+/// The generic conv net: a stem and its pool, stages of residual steps, the
+/// layers before the pool, a [`GlobalPool2d`] and a [`ClassifierHead`]; each
+/// of the first four a [`MapSeq2d`].
 ///
 /// Every conv-net family is this type, built from its policy.
 /// [`forward`](Self::forward) maps `[batch, in_channels, height, width]`
@@ -402,7 +350,10 @@ impl ModuleInit<ConvNetModel> for ConvNetStructureConfig {
 /// [`pooled_features`](Self::pooled_features) and
 /// [`stage_maps`](Self::stage_maps) are the steps on the way.
 ///
-/// Implements [`ConvNetMeta`].
+/// Implements [`ConvNetMeta`] and [`CanonicalKeys`]: its loaders map
+/// checkpoints onto the canonical names (`stem.convs.{k}`, `stem.pool`,
+/// `stages.{i}.units.{j}.convs.{k}`, `.pre`, `.shortcut`, `.attn`,
+/// `final_conv`, `head.fc`), and the model maps those onto its steps.
 ///
 /// ## Discussion
 ///
@@ -410,25 +361,39 @@ impl ModuleInit<ConvNetModel> for ConvNetStructureConfig {
 /// one, its [`feature_map`](Self::feature_map) at a stride of 32.
 #[derive(Module, Debug)]
 pub struct ConvNetModel {
-    /// The stem.
-    pub stem: ConvStem,
+    /// The stem's convs.
+    pub stem: MapSeq2d,
+
+    /// The stem's pool.
+    pub stem_pool: Option<MapSeq2d>,
 
     /// The stages, in order.
-    pub stages: Vec<ConvStage>,
+    pub stages: Vec<MapSeq2d>,
 
-    /// The layer between the last stage and the pool.
-    pub final_conv: Option<ConvFinal>,
+    /// The layers between the last stage and the global pool.
+    pub pre_pool: Option<MapSeq2d>,
 
-    /// The global pool over the last stage's map.
+    /// The global pool over the pre-pool map.
     pub pool: GlobalPool2d,
 
     /// The classifier head, over the pooled features.
     pub head: ClassifierHead,
 }
 
+impl ConvNetModel {
+    fn chain(&self) -> Vec<(&'static str, usize, &MapSeq2d)> {
+        chain(
+            &self.stem,
+            self.stem_pool.as_ref(),
+            &self.stages,
+            self.pre_pool.as_ref(),
+        )
+    }
+}
+
 impl ConvNetMeta for ConvNetModel {
     fn in_channels(&self) -> usize {
-        self.stem.in_channels()
+        self.stem.in_channels().unwrap_or_default()
     }
 
     fn num_stages(&self) -> usize {
@@ -436,13 +401,7 @@ impl ConvNetMeta for ConvNetModel {
     }
 
     fn d_features(&self) -> usize {
-        match &self.final_conv {
-            Some(ConvFinal::Conv(block)) => block.out_channels(),
-            _ => self
-                .stages
-                .last()
-                .map_or_else(|| self.stem.out_channels(), ConvChainMeta::out_channels),
-        }
+        chain_out_channels(&self.chain())
     }
 
     fn num_classes(&self) -> usize {
@@ -450,8 +409,111 @@ impl ConvNetMeta for ConvNetModel {
     }
 }
 
+/// The index of each step of `seq` that `keep` keeps, in order.
+fn step_indices(
+    seq: &MapSeq2d,
+    keep: impl Fn(&MapStep2d) -> bool,
+) -> Vec<usize> {
+    seq.steps
+        .iter()
+        .enumerate()
+        .filter(|(_, step)| keep(step))
+        .map(|(idx, _)| idx)
+        .collect()
+}
+
+/// Whether a step is a conv of a unit's canonical `convs` list: a conv
+/// block, a pre-activation conv, or a mixer.
+fn is_unit_conv(step: &MapStep2d) -> bool {
+    matches!(
+        step,
+        MapStep2d::Conv(_)
+            | MapStep2d::PreActConv(_)
+            | MapStep2d::Res2(_)
+            | MapStep2d::SplitAttn(_)
+            | MapStep2d::SelectiveKernel(_)
+    )
+}
+
+/// Renames `{from}.` onto `{to}.steps.{idx}.`, `idx` the sequence's first
+/// conv step; names kept when it has none.
+fn rename_to_conv(
+    rekey: Rekey,
+    from: &str,
+    to: &str,
+    seq: Option<&MapSeq2d>,
+) -> Rekey {
+    match seq.and_then(|seq| step_indices(seq, is_unit_conv).first().copied()) {
+        Some(idx) => rekey.rename(format!("{from}."), format!("{to}.steps.{idx}.")),
+        None => rekey,
+    }
+}
+
+/// A residual unit's canonical names onto its steps: `convs.{k}` is the
+/// path's `k`th conv (or mixer), `attn` its channel attention, `shortcut`
+/// the projection's conv, `pre` its own.
+fn unit_canonical_rekey(unit: &MapResidual2d) -> Rekey {
+    let convs = step_indices(&unit.path, is_unit_conv);
+    let attn = step_indices(&unit.path, |s| matches!(s, MapStep2d::ChannelAttention(_)));
+    let rekey = convs
+        .iter()
+        .enumerate()
+        .fold(Rekey::keep_rest(), |rekey, (k, idx)| {
+            rekey.rename(format!("convs.{k}."), format!("path.steps.{idx}."))
+        });
+    let rekey = match attn.first() {
+        Some(idx) => rekey.rename("attn.", format!("path.steps.{idx}.")),
+        None => rekey,
+    };
+    rename_to_conv(rekey, "shortcut", "shortcut", unit.shortcut.as_ref())
+}
+
+impl CanonicalKeys for ConvNetModel {
+    /// The conv net's record layout from before its stages were step
+    /// sequences: `stem.convs.{k}` is the stem's step `k`, `stem.pool` the
+    /// stem pool's conv, `stages.{i}.units.{j}` stage `i`'s step `j` (each
+    /// unit's names onto its residual's steps), and `final_conv` the
+    /// pre-pool step.
+    fn canonical_rekey(&self) -> Rekey {
+        let rekey = Rekey::keep_rest().rename("stem.convs.", "stem.steps.");
+        let rekey = rename_to_conv(rekey, "stem.pool", "stem_pool", self.stem_pool.as_ref());
+        let rekey = match &self.pre_pool {
+            Some(_) => rekey.rename("final_conv.", "pre_pool.steps.0."),
+            None => rekey,
+        };
+        self.stages
+            .iter()
+            .enumerate()
+            .fold(rekey, |rekey, (i, stage)| {
+                stage
+                    .steps
+                    .iter()
+                    .enumerate()
+                    .fold(rekey, |rekey, (j, step)| match step {
+                        MapStep2d::Residual(unit) => rekey.mount(
+                            format!("stages.{i}.units.{j}."),
+                            format!("stages.{i}.steps.{j}."),
+                            unit_canonical_rekey(unit),
+                        ),
+                        _ => rekey,
+                    })
+            })
+    }
+}
+
 impl ConvNetModel {
-    /// The logits: the head over the last stage's map.
+    /// Every stage's residual steps (its units), in order.
+    pub fn residuals(&self) -> impl Iterator<Item = &MapResidual2d> {
+        self.stages
+            .iter()
+            .flat_map(|stage| &stage.steps)
+            .filter_map(|step| match step {
+                MapStep2d::Residual(unit) => Some(unit),
+                _ => None,
+            })
+    }
+
+    /// The logits: the head over the pre-pool map.
     ///
     /// # Arguments
     ///
@@ -493,7 +555,8 @@ impl ConvNetModel {
         )
     }
 
-    /// The last stage's map: the stem, then every stage.
+    /// The pre-pool map: the stem, its pool, every stage, and the pre-pool
+    /// layers.
     ///
     /// # Arguments
     ///
@@ -509,12 +572,10 @@ impl ConvNetModel {
     ) -> Tensor<4> {
         #[cfg(any(debug_assertions, test))]
         let [batch] = self.unpack_images(&images);
-        let x = self.stem.forward(images);
-        let x = self.stages.iter().fold(x, |x, stage| stage.forward(x));
-        let x = match &self.final_conv {
-            Some(final_conv) => final_conv.forward(x),
-            None => x,
-        };
+        let x = self
+            .chain()
+            .iter()
+            .fold(images, |x, (_, _, seq)| seq.forward(x));
         #[cfg(any(debug_assertions, test))]
         crate::contracts::assert_shape_contract_periodically!(
             ["batch", "d_features", _, _],
@@ -572,9 +633,12 @@ impl ConvNetModel {
     ) -> Vec<Tensor<4>> {
         #[cfg(any(debug_assertions, test))]
         let [batch] = self.unpack_images(&images);
-        let stem = self.stem.forward_convs(images);
+        let stem = self.stem.forward(images);
         let mut maps = vec![stem.clone()];
-        let mut x = self.stem.forward_pool(stem);
+        let mut x = match &self.stem_pool {
+            Some(pool) => pool.forward(stem),
+            None => stem,
+        };
         for stage in &self.stages {
             x = stage.forward(x);
             maps.push(x.clone());
@@ -596,21 +660,20 @@ impl ConvNetModel {
         self,
         num_classes: usize,
     ) -> Self {
-        let device = self.stem.convs[0].conv.weight.device();
+        let device = self.devices()[0].clone();
         Self {
             head: self.head.with_classes(num_classes, &device),
             ..self
         }
     }
 
-    /// Applies timm's stochastic-depth schedule to every unit.
+    /// Applies timm's stochastic-depth schedule to every residual step.
     ///
-    /// Unit `i` of the net's `n` gets a drop-path probability of
-    /// `drop_path_rate * i / (n - 1)`, counting every unit of every stage:
-    /// 0 at the first, `drop_path_rate` at the last (and 0 for a net of one
-    /// unit, where timm divides by zero). This is the rule of `make_blocks` in
-    /// timm's `resnet.py`, the linear ramp
-    /// [`linear_drop_path_rate_schedule`] gives.
+    /// Residual step `i` of the net's `n` (counting every stage's) gets a
+    /// drop-path probability of `drop_path_rate * i / (n - 1)`: 0 at the
+    /// first, `drop_path_rate` at the last (and 0 for a net of one, where
+    /// timm divides by zero). This is the rule of `make_blocks` in timm's
+    /// `resnet.py`, the linear ramp [`linear_drop_path_rate_schedule`] gives.
     ///
     /// # Panics
     ///
@@ -620,29 +683,41 @@ impl ConvNetModel {
         drop_path_rate: f64,
     ) -> Self {
         let drop_path_rate = expect_probability(drop_path_rate);
-        let n = self.stages.iter().map(|s| s.len()).sum::<usize>();
+        let n = self
+            .stages
+            .iter()
+            .flat_map(|stage| &stage.steps)
+            .filter(|step| matches!(step, MapStep2d::Residual(_)))
+            .count();
         let mut rates = linear_drop_path_rate_schedule(drop_path_rate, n).into_iter();
         self.map_stages(|stages| {
             stages
                 .into_iter()
-                .map(|stage| {
-                    stage.map_units(&mut |_, unit| {
-                        unit.with_drop_path_prob(rates.next().expect("a rate per unit"))
-                    })
+                .map(|stage| MapSeq2d {
+                    steps: stage
+                        .steps
+                        .into_iter()
+                        .map(|step| match step {
+                            MapStep2d::Residual(unit) => MapStep2d::Residual(
+                                unit.with_drop_path_prob(rates.next().expect("a rate per unit")),
+                            ),
+                            other => other,
+                        })
+                        .collect(),
                 })
                 .collect()
         })
     }
 
-    /// Applies timm's `DropBlock` schedule to every unit of the last two
-    /// stages.
+    /// Applies timm's `DropBlock` schedule to the drop-block sites of the
+    /// last two stages.
     ///
-    /// Every unit of the second-to-last stage gets a [`DropBlockOptions`]
-    /// with `drop_prob`, a block size of 5 and a gamma scale of 0.25; every
-    /// unit of the last stage one with a block size of 3 and a gamma scale
-    /// of 1.0. The other stages get none, and a `drop_prob` of 0 clears every
-    /// unit. On a 4-stage net these are stages 3 and 4, the rule of
-    /// `drop_blocks` in timm's `resnet.py`.
+    /// The second-to-last stage's sites get a [`DropBlockOptions`] with
+    /// `drop_prob`, a block size of 5 and a gamma scale of 0.25; the last
+    /// stage's one with a block size of 3 and a gamma scale of 1.0. The other
+    /// stages' sites are off, and a `drop_prob` of 0 turns every site off. On
+    /// a 4-stage net these are stages 3 and 4, the rule of `drop_blocks` in
+    /// timm's `resnet.py`.
     ///
     /// timm picks stages 3 and 4 by position, so a net without them gets no
     /// `DropBlock` there. This takes the last two stages instead, the same
@@ -675,7 +750,9 @@ impl ConvNetModel {
         self.try_with_stochastic_drop_block(drop_prob).ok_or_panic()
     }
 
-    /// Sets each stage's drop block: `options` has one entry per stage.
+    /// Sets each stage's drop-block sites
+    /// ([`MapSeq2d::with_drop_block`]): `options` has one entry per stage,
+    /// `None` turning its sites off (a drop probability of 0).
     ///
     /// # Panics
     ///
@@ -685,11 +762,12 @@ impl ConvNetModel {
         options: Vec<Option<DropBlockOptions>>,
     ) -> Self {
         assert_eq!(options.len(), self.stages.len(), "one option per stage");
+        let off = DropBlockOptions::default().with_drop_prob(0.0);
         self.map_stages(|stages| {
             stages
                 .into_iter()
                 .zip(options)
-                .map(|(stage, options)| stage.with_drop_block(options))
+                .map(|(stage, options)| stage.with_drop_block(options.as_ref().unwrap_or(&off)))
                 .collect()
         })
     }
@@ -700,7 +778,7 @@ impl ConvNetModel {
         f: F,
     ) -> Self
     where
-        F: FnOnce(Vec<ConvStage>) -> Vec<ConvStage>,
+        F: FnOnce(Vec<MapSeq2d>) -> Vec<MapSeq2d>,
     {
         Self {
             stages: f(self.stages),

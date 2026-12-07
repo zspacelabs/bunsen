@@ -126,9 +126,9 @@ mod tests {
 
     use super::*;
     use crate::{
-        blocks::images::models::conv_net::{
-            ConvChainMeta,
-            ResidualConvConfig,
+        blocks::maps::{
+            MapSeq2dMeta,
+            MapStep2dConfig,
         },
         errors::testing::ErrorMatcher,
         kits::images::classification::resnet::BottleneckPolicyConfig,
@@ -143,18 +143,26 @@ mod tests {
             ResNetContractConfig::new(vec![3, 4, 6, 3], 1000).with_bottleneck(true),
         );
         let structure = config.to_structure();
-        let unit = &structure.stages[1].units[0];
+        let unit = structure.units(1).next().unwrap();
         expect_variant!(
-            let ResidualConvConfig::SplitAttn(attn) = &unit.convs[1],
+            let MapStep2dConfig::SplitAttn(attn) = &unit.path.steps[1],
             "a split attention",
         );
         assert_eq!(
             (attn.radix, attn.stride(), attn.out_channels()),
             (2, 1, 128)
         );
-        assert!(unit.aa.is_some() && !unit.aa_first);
-        assert_eq!(unit.stride(), 2);
-        assert!(structure.stages[0].units[0].aa.is_none());
+        // The `avd` pool takes the stride, after the mixer.
+        assert!(matches!(unit.path.steps[2], MapStep2dConfig::AvgPool(_)));
+        assert_eq!(unit.path.stride(), [2, 2]);
+        let first = structure.units(0).next().unwrap();
+        assert!(
+            !first
+                .path
+                .steps
+                .iter()
+                .any(|s| matches!(s, MapStep2dConfig::AvgPool(_)))
+        );
     }
 
     /// `ResNeSt` needs a `bottleneck_policy`, and takes no anti-aliasing or

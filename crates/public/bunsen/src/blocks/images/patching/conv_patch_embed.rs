@@ -21,15 +21,19 @@ use burn::{
 };
 
 use crate::{
-    blocks::images::{
-        models::conv_net::{
-            ConvChainMeta,
-            ConvStem,
-            ConvStemConfig,
+    blocks::{
+        images::patching::patch_embed::PatchEmbedMeta,
+        maps::{
+            MapSeq2d,
+            MapSeq2dConfig,
+            MapSeq2dMeta,
         },
-        patching::patch_embed::PatchEmbedMeta,
     },
-    burner::module::ModuleInit,
+    burner::module::{
+        CanonicalKeys,
+        ModuleInit,
+        Rekey,
+    },
     contracts::unpack_shape_contract,
     errors::{
         BunsenResult,
@@ -47,8 +51,8 @@ pub struct ConvPatchEmbedConfig {
     /// The `[height, width]` of the images it takes.
     pub input_resolution: [usize; 2],
 
-    /// The convs, in order; the last one's output is the token width.
-    pub stem: ConvStemConfig,
+    /// The stem, a conv first; its output channels are the token width.
+    pub stem: MapSeq2dConfig,
 }
 
 impl PatchEmbedMeta for ConvPatchEmbedConfig {
@@ -57,15 +61,15 @@ impl PatchEmbedMeta for ConvPatchEmbedConfig {
     }
 
     fn d_input(&self) -> usize {
-        self.stem.in_channels()
+        self.stem.in_channels().unwrap_or_default()
     }
 
     fn patch_size(&self) -> usize {
-        self.stem.stride()
+        self.stem.stride()[0]
     }
 
     fn d_output(&self) -> usize {
-        self.stem.out_channels()
+        self.stem.out_channels().unwrap_or_default()
     }
 
     fn enable_patch_norm(&self) -> bool {
@@ -83,7 +87,7 @@ impl ConvPatchEmbedConfig {
     ///
     /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when the stride
     /// leaves a remainder; as the stem's
-    /// [`try_validate`](ConvStemConfig::try_validate).
+    /// [`try_validate`](MapSeq2dMeta::try_validate).
     pub fn try_validate(&self) -> BunsenResult<()> {
         self.stem.try_validate().context("the conv stem")?;
         let [h, w] = self.input_resolution;
@@ -132,8 +136,16 @@ pub struct ConvPatchEmbed {
     #[module(skip)]
     pub input_resolution: [usize; 2],
 
-    /// The convs.
-    pub stem: ConvStem,
+    /// The stem.
+    pub stem: MapSeq2d,
+}
+
+/// The stem's canonical names, from when it held its convs alone:
+/// `stem.convs.{k}` is the stem's step `k`.
+impl CanonicalKeys for ConvPatchEmbed {
+    fn canonical_rekey(&self) -> Rekey {
+        Rekey::keep_rest().rename("stem.convs.", "stem.steps.")
+    }
 }
 
 impl PatchEmbedMeta for ConvPatchEmbed {
@@ -142,15 +154,15 @@ impl PatchEmbedMeta for ConvPatchEmbed {
     }
 
     fn d_input(&self) -> usize {
-        self.stem.in_channels()
+        self.stem.in_channels().unwrap_or_default()
     }
 
     fn patch_size(&self) -> usize {
-        self.stem.stride()
+        self.stem.stride()[0]
     }
 
     fn d_output(&self) -> usize {
-        self.stem.out_channels()
+        self.stem.out_channels().unwrap_or_default()
     }
 
     fn enable_patch_norm(&self) -> bool {
@@ -222,7 +234,7 @@ mod tests {
     fn stem(
         patch: usize,
         d: usize,
-    ) -> ConvStemConfig {
+    ) -> MapSeq2dConfig {
         let n = patch.trailing_zeros() as usize;
         let widths: Vec<usize> = (0..=n)
             .map(|i| match i {
@@ -230,7 +242,7 @@ mod tests {
                 i => d >> (n - i),
             })
             .collect();
-        ConvStemConfig::new(
+        MapSeq2dConfig::convs(
             (0..n)
                 .map(|i| {
                     ConvBlock2dConfig::new(
@@ -275,7 +287,10 @@ mod tests {
         };
 
         use crate::{
-            blocks::norm::BunsenNormalization,
+            blocks::{
+                maps::MapStep2d,
+                norm::BunsenNormalization,
+            },
             support::testing::{
                 ToyFixture,
                 assert_io_close,
@@ -288,7 +303,10 @@ mod tests {
         for patch in [16, 8] {
             let case = format!("p{patch}");
             let mut embed = ConvPatchEmbedConfig::new([32, 32], stem(patch, 32)).init(&device);
-            for (i, block) in embed.stem.convs.iter_mut().enumerate() {
+            for (i, step) in embed.stem.steps.iter_mut().enumerate() {
+                let MapStep2d::Conv(block) = step else {
+                    panic!("a conv step");
+                };
                 // timm's `proj` interleaves the convs with their activations.
                 let k = |name: &str| format!("{case}.embed.proj.{}.{name}", 2 * i);
                 let t1 = |name: &str| fixture.io::<1>(&k(name));

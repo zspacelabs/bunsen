@@ -3,9 +3,9 @@
 use alloc::format;
 
 use crate::{
-    blocks::images::models::conv_net::{
-        ConvNetModel,
-        ConvShortcut,
+    blocks::{
+        images::models::conv_net::ConvNetModel,
+        maps::MapStep2d,
     },
     burner::module::{
         Indices,
@@ -46,14 +46,16 @@ impl ResNetStateLayout {
     /// `downsample.1` and `.2`, the unpooled ones too (their pool is
     /// `nn.Identity`).
     pub fn of(model: &ConvNetModel) -> Self {
-        let avg_down = model
-            .stages
-            .iter()
-            .flat_map(|stage| &stage.units)
-            .filter_map(|unit| unit.shortcut.as_ref())
-            .any(|shortcut: &ConvShortcut| shortcut.pool.is_some());
+        let avg_down = model.residuals().any(|unit| {
+            unit.shortcut.as_ref().is_some_and(|shortcut| {
+                shortcut
+                    .steps
+                    .iter()
+                    .any(|step| matches!(step, MapStep2d::AvgPool(_)))
+            })
+        });
         Self {
-            stem_convs: model.stem.convs.len(),
+            stem_convs: model.stem.steps.len(),
             avg_down,
         }
     }
