@@ -2,7 +2,7 @@
 //!
 //! `testdata/olmo/` holds two tiny seeded `OlmicroForCausalLM`s' weights and
 //! their answers, computed in float64 by the checkpoints' remote code
-//! (`tools/gen_olmicro_toy_fixtures.py`), saved as the published
+//! (`validation/tools/gen_olmicro_toy_fixtures.py`), saved as the published
 //! checkpoints are: `olmicro_toy` (equal attention heads, the default 4:1
 //! pattern over ten layers, β · 2) and `olmicro_toy_gqa` (four query heads to
 //! two key/value heads, twice the linear value heads, an irregular pattern,

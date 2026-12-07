@@ -4,8 +4,8 @@
 //! `Zonos3MiniSpeakerEncoder` (the `-hf` port's, op for op with upstream's
 //! MECT-B2 and ASTP) under the `-hf` file's names, and its answers over a
 //! fixed `[1, 16, 23]` feature map, computed in float64
-//! (`tools/gen_zonos3_speaker_toy_fixtures.py`): the head, each block, the
-//! stage mix, the pooling and the embedding. The geometry comes from
+//! (`validation/tools/gen_zonos3_speaker_toy_fixtures.py`): the head, each
+//! block, the stage mix, the pooling and the embedding. The geometry comes from
 //! `speaker_toy.config.json`'s `speaker_encoder` section, and the weights
 //! load through [`load_zonos3_speaker_tensors`].
 

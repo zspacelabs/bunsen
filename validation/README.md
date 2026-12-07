@@ -14,7 +14,7 @@ catalog_builder/                   `cargo catalog`: builds bunsen's built-in cat
 models/{model}-model-validation/   each model's cross-checks
 tools/validate/                    `cargo validate`: runs the crates under a profile; its schedule and profile reading is a library too
 tools/timing/                      `cargo timing`: times the kits' decodes on the catalog's checkpoints
-tools/*.py                         the fixture generators whose output lands in models/*/testdata
+tools/*.py                         every fixture generator: models/*/testdata and the kits' testdata
 ```
 
 No command in the bunsen workspace builds anything here. Run a crate from

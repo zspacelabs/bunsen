@@ -2,7 +2,7 @@
 //!
 //! `testdata/parakeet/toy.safetensors` holds a tiny seeded `ParakeetForTDT`'s
 //! weights and its answers, computed in float64 by `transformers`
-//! (`tools/gen_parakeet_toy_fixtures.py`). The weights load through
+//! (`validation/tools/gen_parakeet_toy_fixtures.py`). The weights load through
 //! [`load_parakeet_tdt_tensors`], so the loader is under test too.
 
 use burn::prelude::*;

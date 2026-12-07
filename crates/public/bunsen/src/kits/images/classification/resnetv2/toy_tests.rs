@@ -1,15 +1,15 @@
 //! The toy models against timm's own `ResNetV2`.
 //!
 //! `testdata/resnetv2/` holds eight tiny seeded timm `ResNetV2`s and their
-//! answers, computed in float64 (`tools/gen_resnetv2_toy_fixtures.py`, timm's
-//! `timm.models.resnetv2.ResNetV2`), each four stages of one pre-activation
-//! unit: a `BiT` (weight-standardized convs, 32-group norms, the `fixed`
-//! stem), and the same on odd sizes; batch norms on the plain stem; basic
-//! units on a deep stem with average-pool shortcuts; group norms and
-//! `EvoNorm-S0` on that stem; and the hybrid `ViT`'s backbone (not
-//! pre-activation, every conv and the stem's pool SAME-padded), on even and
-//! odd sizes. Each is the [`ResNetV2ContractConfig`] of the
-//! same knobs. The weights, under timm's names, load through
+//! answers, computed in float64
+//! (`validation/tools/gen_resnetv2_toy_fixtures.py`, timm's `timm.models.
+//! resnetv2.ResNetV2`), each four stages of one pre-activation unit: a `BiT`
+//! (weight-standardized convs, 32-group norms, the `fixed` stem), and the same
+//! on odd sizes; batch norms on the plain stem; basic units on a deep stem with
+//! average-pool shortcuts; group norms and `EvoNorm-S0` on that stem; and the
+//! hybrid `ViT`'s backbone (not pre-activation, every conv and the stem's pool
+//! SAME-padded), on even and odd sizes. Each is the [`ResNetV2ContractConfig`]
+//! of the same knobs. The weights, under timm's names, load through
 //! [`load_resnetv2_tensors`]; each stage output, the pooled features and the
 //! logits are checked against timm's.
 

@@ -1,6 +1,6 @@
 # Diarization fixtures
 
-`nemo.json` is what NeMo itself computes, written once by `tools/gen_turn_fixtures.py` (its docstring pins the NeMo
+`nemo.json` is what NeMo itself computes, written once by `validation/tools/gen_turn_fixtures.py` (its docstring pins the NeMo
 commit and the tool versions):
 
 - `turns`: seeded per-speaker probability tracks (float32, 80 ms frames, three speakers) and the speaker turns NeMo's

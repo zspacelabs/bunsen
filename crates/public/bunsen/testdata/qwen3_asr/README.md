@@ -13,5 +13,5 @@ repos (Apache-2.0), which the `hf:` config reader is tested on.
 | `qwen3-asr-0.6b-hf.config.json` | `Qwen/Qwen3-ASR-0.6B-hf`'s `config.json` at `7f1569a48a89f3e3f4dc3a5c9d28bddd903bc76c` (Apache-2.0) |
 | `qwen3-asr-1.7b-hf.config.json` | `Qwen/Qwen3-ASR-1.7B-hf`'s `config.json` at `bcd2b5b7f32b480ab5790554cfa8347f246a14f3` (Apache-2.0) |
 
-Regenerate with `tools/gen_qwen3_asr_toy_fixtures.py`; its docstring pins the
+Regenerate with `validation/tools/gen_qwen3_asr_toy_fixtures.py`; its docstring pins the
 versions used.

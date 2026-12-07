@@ -2,7 +2,7 @@
 
 Three tiny seeded `LlamaForCausalLM`s and their answers, used by
 `kits::language::generation::llama`'s toy tests: synthetic, random weights and random inputs,
-written by `transformers`' own implementation (`tools/gen_llama_toy_fixtures.py`), so carrying
+written by `transformers`' own implementation (`validation/tools/gen_llama_toy_fixtures.py`), so carrying
 no licence beyond the repository's. And the `config.json` of each checkpoint bunsen pins, copied
 from Meta's `meta-llama/` repos (each under its Llama Community License), which the catalog's
 rows are tested against.

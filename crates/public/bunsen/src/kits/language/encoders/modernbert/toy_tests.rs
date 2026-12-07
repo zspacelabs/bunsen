@@ -1,14 +1,14 @@
 //! The toy model against `transformers`' own forward.
 //!
 //! `testdata/modernbert/` holds a tiny seeded `ModernBertModel`'s weights and
-//! its answers, computed in float64 (`tools/gen_modernbert_toy_fixtures.py`):
-//! local layers among global ones with a two-sided window of ±2 against 12
-//! tokens, two rotary bases, random norm gains, and a padded batch, whose
-//! references are each item run alone, unpadded: what padding must not
-//! change. Its geometry comes from its `config.json` through
-//! [`modernbert_config_from_path`], and its weights, `Wqkv` and `Wi`
-//! fused, load through [`load_modernbert_tensors`], so the reader, the
-//! splits and the loader are under test too.
+//! its answers, computed in float64
+//! (`validation/tools/gen_modernbert_toy_fixtures.py`): local layers among
+//! global ones with a two-sided window of ±2 against 12 tokens, two rotary
+//! bases, random norm gains, and a padded batch, whose references are each item
+//! run alone, unpadded: what padding must not change. Its geometry comes from
+//! its `config.json` through [`modernbert_config_from_path`], and its weights,
+//! `Wqkv` and `Wi` fused, load through [`load_modernbert_tensors`], so the
+//! reader, the splits and the loader are under test too.
 
 use burn::prelude::*;
 use serial_test::serial;

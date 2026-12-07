@@ -4,8 +4,8 @@
 //! (2 layers of width 64: a gated `DeltaNet` with the dense `SwiGLU`, then a
 //! global attention with a latent mixture of 4 experts) under the `-hf`
 //! file's names, and the reference's answers over 72 rows, computed in
-//! float64 (`tools/gen_zonos3_toy_fixtures.py`). The geometry comes from
-//! `toy.config.json`'s `lm` section, and the weights load through
+//! float64 (`validation/tools/gen_zonos3_toy_fixtures.py`). The geometry comes
+//! from `toy.config.json`'s `lm` section, and the weights load through
 //! [`load_zonos3_lm_tensors`], so the reader and the loader are under test
 //! too.
 
@@ -148,7 +148,7 @@ fn test_toy_config() {
     let toy = Toy::load();
     let c = &toy.config;
     // Upstream's `TINY`: `toy.config.json`'s `lm` section, written by
-    // `tools/gen_zonos3_toy_fixtures.py`.
+    // `validation/tools/gen_zonos3_toy_fixtures.py`.
     assert_eq!((c.d_model, c.n_layers, c.global_period), (64, 2, 2));
     assert_eq!((c.n_codebooks, c.audio_vocab(), c.text_rows), (10, 18, 21));
     assert_eq!((c.gdn_heads, c.gdn_head_dim), (2, 16));

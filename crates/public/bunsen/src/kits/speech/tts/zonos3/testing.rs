@@ -1,5 +1,5 @@
 //! Testing support for ZONOS3: [`Zonos3Toy`], the toy checkpoint that
-//! `tools/gen_zonos3_toy_fixtures.py` writes (`toy.config.json` and
+//! `validation/tools/gen_zonos3_toy_fixtures.py` writes (`toy.config.json` and
 //! `toy.safetensors`: the language model and the codec), read once and built
 //! into either part; and [`Zonos3SpeakerToy`], the toy speaker encoder
 //! (`speaker_toy.*`).

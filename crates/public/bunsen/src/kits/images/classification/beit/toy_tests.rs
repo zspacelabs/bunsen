@@ -1,8 +1,8 @@
 //! The toy models against timm's own `BEiT`s.
 //!
 //! `testdata/beit/` holds three tiny seeded timm `Beit`s and their answers,
-//! computed in float64 (`tools/gen_beit_toy_fixtures.py`), each on 16x16
-//! images in 4x4 patches, 16 wide, two layers of two heads, pooled by the
+//! computed in float64 (`validation/tools/gen_beit_toy_fixtures.py`), each on
+//! 16x16 images in 4x4 patches, 16 wide, two layers of two heads, pooled by the
 //! patch tokens' mean with layer scale: as timm's checkpoints are built (a
 //! relative position bias per layer); with a position embedding instead; and
 //! headless. Each is the [`BeitContractConfig`] of the same knobs. The

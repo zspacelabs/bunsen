@@ -1,15 +1,16 @@
 //! The toy models against timm's own `ResNeSt`.
 //!
 //! `testdata/resnest/` holds four tiny seeded timm `ResNeSt`s and their
-//! answers, computed in float64 (`tools/gen_resnest_toy_fixtures.py`, timm's
-//! `ResNet` of `ResNestBottleneck`s), each on a deep stem with average-pool
-//! shortcuts, its first stage of two blocks: `resnest50d`'s knobs (radix 2,
-//! the `avd` pool after the mixer), on even and on odd sizes;
-//! `resnest50d_4s2x40d`'s (radix 4 in 2 groups, the pool before the mixer);
-//! and `resnest50d_1s4x24d`'s (radix 1, a sigmoid gate, in 4 groups). Each is
-//! the [`ResNeStContractConfig`] of the same knobs. The weights, under timm's
-//! names, load through [`load_resnest_tensors`]; each stage output, the
-//! pooled features and the logits are checked against timm's.
+//! answers, computed in float64
+//! (`validation/tools/gen_resnest_toy_fixtures.py`, timm's `ResNet` of
+//! `ResNestBottleneck`s), each on a deep stem with average-pool shortcuts, its
+//! first stage of two blocks: `resnest50d`'s knobs (radix 2, the `avd` pool
+//! after the mixer), on even and on odd sizes; `resnest50d_4s2x40d`'s (radix 4
+//! in 2 groups, the pool before the mixer); and `resnest50d_1s4x24d`'s (radix
+//! 1, a sigmoid gate, in 4 groups). Each is the [`ResNeStContractConfig`] of
+//! the same knobs. The weights, under timm's names, load through
+//! [`load_resnest_tensors`]; each stage output, the pooled features and the
+//! logits are checked against timm's.
 
 use serial_test::serial;
 

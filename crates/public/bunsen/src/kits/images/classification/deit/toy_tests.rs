@@ -1,8 +1,8 @@
 //! The toy models against timm's own `DeiT`s.
 //!
 //! `testdata/deit/` holds three tiny seeded timm `DeiT`s and their answers,
-//! computed in float64 (`tools/gen_deit_toy_fixtures.py`), each on 16x16
-//! images in 4x4 patches, 16 wide, two layers of two heads: timm's
+//! computed in float64 (`validation/tools/gen_deit_toy_fixtures.py`), each on
+//! 16x16 images in 4x4 patches, 16 wide, two layers of two heads: timm's
 //! `VisionTransformerDistilled`, with its classifiers and without; and
 //! `DeiT` III's `VisionTransformer`. Each is the [`DeiTContractConfig`] of the
 //! same knobs. The weights, under timm's names, load through the vit kit's

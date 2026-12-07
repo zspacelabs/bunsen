@@ -59,8 +59,8 @@ use crate::{
 };
 
 /// The toy's text ids: the chat specials and roles one id each, the
-/// generator's (`tools/gen_qwen3_tts_toy_fixtures.py`), any other character
-/// `4 + (c mod 30)`.
+/// generator's (`validation/tools/gen_qwen3_tts_toy_fixtures.py`), any other
+/// character `4 + (c mod 30)`.
 const WORDS_TOKENIZER: ToyTokenizer = ToyTokenizer::new(4, 30, 48).with_specials(&WORDS);
 
 const WORDS: [(&str, i64); 5] = [

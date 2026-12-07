@@ -10,13 +10,13 @@ reference implementations; nothing the main workspace runs builds it.
 crates/public/      the published crates (released together, one version)
 crates/dev/         development tooling: upstream bug repros, benches, test audio
 examples/           runnable programs, one per kit or system
-tools/              one-shot fixture generators and repo checks (Python, stdlib-first)
+tools/              repo checks and source generators (Python, stdlib-first)
 
 validation/         a workspace of its own (validation/Cargo.toml, validation/Cargo.lock)
   onnx/             the ONNX references and checkpoints, fetched at build time
   models.yml        the validation schedule: the models the validation crates check, which a profile chooses from
   models/           cross-checks of bunsen models against those references
-  tools/            the fixture generators whose output lands in models/
+  tools/            every fixture generator: the kits' testdata/ and models/*/testdata
 ```
 
 ## Published crates
@@ -85,8 +85,9 @@ how a kit earns trust. See [Validation against reference implementations](../dev
 ## Examples and tools
 
 The [examples](./examples.md) are runnable programs, one or more per kit or
-system. `tools/` holds the Python scripts that generate bunsen's committed
-test fixtures from reference implementations, and the repository checks CI
-runs; `validation/tools/` holds those that generate the validation crates'
-fixtures. Each fixture script is run once by hand, never by CI
-([Validation](../development/validation.md)).
+system. `validation/tools/` holds every Python script that generates a
+committed fixture from a reference implementation: the kits' toy and op
+fixtures under `crates/public/bunsen/testdata/`, and the validation crates'
+fixtures. Each is run once by hand, never by CI
+([Validation](../development/validation.md)). `tools/` holds the repository
+checks CI runs and the scripts that generate Rust source (prefab tables).

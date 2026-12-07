@@ -3,9 +3,9 @@
 //! `testdata/qwen3_tts/toy.safetensors` holds, per prompt mode, the
 //! talker's prefill input, its trailing text, and the codes of upstream's
 //! greedy take of at most 6 codebook-0 tokens
-//! (`tools/gen_qwen3_tts_toy_fixtures.py`): 5 frames, the last token's frame
-//! never completed. A greedy take here, from the same prompt and with the same
-//! processors, is those codes.
+//! (`validation/tools/gen_qwen3_tts_toy_fixtures.py`): 5 frames, the last
+//! token's frame never completed. A greedy take here, from the same prompt and
+//! with the same processors, is those codes.
 
 use burn::prelude::*;
 use serial_test::serial;

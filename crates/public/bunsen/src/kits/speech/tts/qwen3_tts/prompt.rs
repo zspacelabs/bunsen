@@ -529,8 +529,8 @@ mod tests {
 
     /// The toy prompts against `qwen_tts`' own: every mode's prefill rows and
     /// trailing text, as `generate` builds them
-    /// (`tools/gen_qwen3_tts_toy_fixtures.py`), from the same ids, speaker and
-    /// language.
+    /// (`validation/tools/gen_qwen3_tts_toy_fixtures.py`), from the same ids,
+    /// speaker and language.
     #[cfg(all(test, feature = "store"))]
     mod toy {
 

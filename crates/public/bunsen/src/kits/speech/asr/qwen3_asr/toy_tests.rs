@@ -2,8 +2,8 @@
 //!
 //! `testdata/qwen3_asr/toy.safetensors` holds a tiny seeded
 //! `Qwen3ASRForConditionalGeneration`'s weights and its answers, computed in
-//! float64 (`tools/gen_qwen3_asr_toy_fixtures.py`). The weights load through
-//! [`load_qwen3_asr_tensors`], so the loader is under test too.
+//! float64 (`validation/tools/gen_qwen3_asr_toy_fixtures.py`). The weights load
+//! through [`load_qwen3_asr_tensors`], so the loader is under test too.
 
 use core::ops::Range;
 

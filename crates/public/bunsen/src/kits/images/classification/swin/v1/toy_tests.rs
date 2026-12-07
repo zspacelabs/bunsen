@@ -1,14 +1,15 @@
 //! The toy models against timm's own `SwinTransformer`.
 //!
 //! `testdata/swin/` holds five tiny seeded timm `SwinTransformer`s and their
-//! answers, computed in float64 (`tools/gen_swin_v1_toy_fixtures.py`), each
-//! in 4x4 patches, 16 wide, two stages of two blocks (2 and 4 heads), 10
-//! classes: 32x32 images in 4x4 windows; 28x28 images, whose 7x7 grid pads
-//! to whole windows and whose odd side the merge pads; a window per stage,
-//! 4x4 then 2x2; no `qkv` bias; and no classifier. Each is the
-//! [`SwinV1ContractConfig`] of the same knobs. The weights, under timm's
-//! names, load through [`load_swin_tensors`]; each stage's map, the output
-//! tokens, the pooled features and the logits are checked against timm's.
+//! answers, computed in float64
+//! (`validation/tools/gen_swin_v1_toy_fixtures.py`), each in 4x4 patches, 16
+//! wide, two stages of two blocks (2 and 4 heads), 10 classes: 32x32 images in
+//! 4x4 windows; 28x28 images, whose 7x7 grid pads to whole windows and whose
+//! odd side the merge pads; a window per stage, 4x4 then 2x2; no `qkv` bias;
+//! and no classifier. Each is the [`SwinV1ContractConfig`] of the same knobs.
+//! The weights, under timm's names, load through [`load_swin_tensors`]; each
+//! stage's map, the output tokens, the pooled features and the logits are
+//! checked against timm's.
 
 use serial_test::serial;
 

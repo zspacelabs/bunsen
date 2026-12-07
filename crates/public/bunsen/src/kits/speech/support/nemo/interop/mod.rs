@@ -22,7 +22,7 @@
 //!   [`transformer_encoder_layer_rekey`]), `Rekey`s for the loaders.
 //!
 //! The `.nemo` fixture in `testdata/nemo/` is a toy Sortformer v2 that `NeMo`
-//! saved itself, written by `tools/gen_nemo_fixtures.py`.
+//! saved itself, written by `validation/tools/gen_nemo_fixtures.py`.
 
 mod mirrors;
 mod rekey;

@@ -1,7 +1,7 @@
 //! # Parity against `librosa`.
 //!
 //! These compare the converter to fixtures generated once by
-//! `tools/gen_mel_fixtures.py` and committed under
+//! `validation/tools/gen_mel_fixtures.py` and committed under
 //! `testdata/perceptive_audio/`. Nothing here shells out to Python — `librosa`
 //! is not a build or test dependency, and regenerating the fixtures is a
 //! deliberate manual step.

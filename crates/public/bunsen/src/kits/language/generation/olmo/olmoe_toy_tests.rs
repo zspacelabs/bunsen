@@ -1,13 +1,14 @@
 //! The `OLMoE` toy models against `transformers`' own forward.
 //!
 //! `testdata/olmo/` holds two tiny seeded `OlmoeForCausalLM`s' weights and
-//! their answers, computed in float64 (`tools/gen_olmoe_toy_fixtures.py`),
-//! saved as the published checkpoints are, their experts one tensor per
-//! expert: `olmoe_toy` (equal query and key/value heads, `norm_topk_prob`
-//! off, a head of its own) and `olmoe_toy_gqa` (four query heads to two
-//! key/value heads, so the QK-norms' widths differ, `norm_topk_prob` on, a
-//! tied head beside a stray `lm_head.weight`). Each geometry comes from its
-//! `config.json` through [`olmoe_config_from_path`], and the weights load
+//! their answers, computed in float64
+//! (`validation/tools/gen_olmoe_toy_fixtures.py`), saved as the published
+//! checkpoints are, their experts one tensor per expert: `olmoe_toy` (equal
+//! query and key/value heads, `norm_topk_prob` off, a head of its own) and
+//! `olmoe_toy_gqa` (four query heads to two key/value heads, so the QK-norms'
+//! widths differ, `norm_topk_prob` on, a tied head beside a stray
+//! `lm_head.weight`). Each geometry comes from its `config.json` through
+//! [`olmoe_config_from_path`], and the weights load
 //! through [`load_olmoe_tensors`], so the reader and the loader (its expert
 //! stacking) are under test too.
 
@@ -41,10 +42,10 @@ const TOYS: [&str; 2] = ["olmoe_toy", "olmoe_toy_gqa"];
 /// A toy's bf16 bound, over its largest logit, as the Qwen3 MoE toys'.
 ///
 /// The toys' router logits are far enough apart that bf16 routes as float64
-/// does (`tools/gen_olmoe_toy_fixtures.py`'s `MIN_LOGIT_GAP`), so the gap is
-/// rounding alone, and rounding order moves it: `transformers`' own bf16 run
-/// lands 1.3% (`olmoe_toy`) and 2.2% (`olmoe_toy_gqa`) off its float64 one,
-/// and 4.6% on `olmoe_toy_gqa` with only its norms' gain applied in f32;
+/// does (`validation/tools/gen_olmoe_toy_fixtures.py`'s `MIN_LOGIT_GAP`), so
+/// the gap is rounding alone, and rounding order moves it: `transformers`' own
+/// bf16 run lands 1.3% (`olmoe_toy`) and 2.2% (`olmoe_toy_gqa`) off its float64
+/// one, and 4.6% on `olmoe_toy_gqa` with only its norms' gain applied in f32;
 /// bunsen's lands 5.5% on `olmoe_toy_gqa`, past a dense toy's 5%.
 const BF16_MOE_TOY_FRACTION: f32 = 0.1;
 
