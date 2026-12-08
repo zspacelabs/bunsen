@@ -27,12 +27,12 @@ use burn::{
 use crate::{
     blocks::{
         activation::BunsenActivationConfig,
-        conv::{
-            ConvBlock1dConfig,
-            ConvBlock1dMeta,
-            ConvSeq1d,
-            ConvSeq1dConfig,
-            ConvSeq1dMeta,
+        conv::ConvBlock1dConfig,
+        maps::{
+            MapSeq1d,
+            MapSeq1dConfig,
+            MapSeq1dMeta,
+            MapStep1dMeta,
         },
         rnn::lstm::{
             FusedLstm,
@@ -287,7 +287,7 @@ pub fn encoder_config(
     n_freq: usize,
     d_hidden: usize,
     d_bottleneck: usize,
-) -> ConvSeq1dConfig {
+) -> MapSeq1dConfig {
     let block = |in_channels: usize, out_channels: usize, stride: usize| {
         ConvBlock1dConfig::new(
             Conv1dConfig::new(in_channels, out_channels, 3)
@@ -297,7 +297,7 @@ pub fn encoder_config(
         )
         .with_act(Some(BunsenActivationConfig::Relu))
     };
-    ConvSeq1dConfig::new(vec![
+    MapSeq1dConfig::convs(vec![
         block(n_freq, d_hidden, 1),
         block(d_hidden, d_bottleneck, 2),
         block(d_bottleneck, d_bottleneck, 2),
@@ -326,7 +326,7 @@ pub struct SileroVadStructureConfig {
     pub stft: Conv1dConfig,
 
     /// The 4-block `ReLU` conv encoder.
-    pub encoder: ConvSeq1dConfig,
+    pub encoder: MapSeq1dConfig,
 
     /// The config for the LSTM.
     pub lstm: FusedLstmConfig,
@@ -357,11 +357,15 @@ impl SileroVadMeta for SileroVadStructureConfig {
     }
 
     fn d_hidden(&self) -> usize {
-        self.encoder.out_channels()
+        self.encoder.out_channels().unwrap_or_default()
     }
 
     fn d_bottleneck(&self) -> usize {
-        self.encoder.blocks.last().unwrap().in_channels()
+        self.encoder
+            .steps
+            .last()
+            .and_then(|s| s.in_channels())
+            .unwrap_or_default()
     }
 }
 
@@ -377,14 +381,14 @@ impl SileroVadStructureConfig {
         self.encoder.try_validate()?;
 
         let hidden = self.d_hidden();
-        if self.encoder.in_channels() != self.n_freq() {
+        if self.encoder.in_channels() != Some(self.n_freq()) {
             return Err(ConstraintError::new(
                 "SileroVadStructureConfig",
                 "",
                 Rule::Relation {
                     lhs: (
                         "encoder.in_channels".into(),
-                        self.encoder.in_channels().to_string(),
+                        format!("{:?}", self.encoder.in_channels()),
                     ),
                     op: "==",
                     rhs: ("n_freq".into(), self.n_freq().to_string()),
@@ -458,8 +462,8 @@ impl ModuleInit<SileroVad> for SileroVadStructureConfig {
 /// 1. an STFT-style analysis [`Conv1d`] (`1 -> 2 * n_freq` channels), whose
 ///    output halves are combined as `sqrt(real^2 + imag^2)` into `n_freq`
 ///    magnitude bins;
-/// 2. a 4-block `ReLU` [`ConvSeq1d`] encoder producing a `d_hidden`-wide
-///    feature frame;
+/// 2. a 4-block `ReLU` [`MapSeq1d`] encoder producing a `d_hidden`-wide feature
+///    frame;
 /// 3. a single-step LSTM cell (two gate projections: one over the recurrent
 ///    hidden state, one over the encoder feature);
 /// 4. an output head, a `ReLU`, a `1x1` [`Conv1d`] and a sigmoid, producing the
@@ -499,7 +503,7 @@ pub struct SileroVad {
     pub stft: Conv1d,
 
     /// The `ReLU` conv encoder.
-    pub encoder: ConvSeq1d,
+    pub encoder: MapSeq1d,
 
     /// The lstm.
     pub lstm: FusedLstm,
@@ -530,11 +534,15 @@ impl SileroVadMeta for SileroVad {
     }
 
     fn d_hidden(&self) -> usize {
-        self.encoder.out_channels()
+        self.encoder.out_channels().unwrap_or_default()
     }
 
     fn d_bottleneck(&self) -> usize {
-        self.encoder.blocks.last().unwrap().in_channels()
+        self.encoder
+            .steps
+            .last()
+            .and_then(|s| s.in_channels())
+            .unwrap_or_default()
     }
 }
 
@@ -1058,7 +1066,7 @@ mod tests {
             assert_eq!(cfg.stft_kernel(), 256);
             assert_eq!(cfg.stft_stride(), 128);
             assert_eq!(cfg.gate_size(), 512);
-            assert_eq!(cfg.encoder.in_channels(), cfg.n_freq());
+            assert_eq!(cfg.encoder.in_channels(), Some(cfg.n_freq()));
             assert_eq!(cfg.d_hidden(), 128);
             assert_eq!(cfg.d_bottleneck(), 64);
             cfg.try_validate().unwrap();
@@ -1086,7 +1094,7 @@ mod tests {
             assert_eq!(cfg.stft_kernel(), 128);
             assert_eq!(cfg.stft_stride(), 64);
             assert_eq!(cfg.gate_size(), 512);
-            assert_eq!(cfg.encoder.in_channels(), cfg.n_freq());
+            assert_eq!(cfg.encoder.in_channels(), Some(cfg.n_freq()));
             assert_eq!(cfg.d_hidden(), 128);
             assert_eq!(cfg.d_bottleneck(), 64);
             cfg.try_validate().unwrap();

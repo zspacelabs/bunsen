@@ -14,10 +14,11 @@ use burn::{
 use crate::{
     blocks::{
         activation::BunsenActivationConfig,
-        conv::{
-            ConvBlock1dConfig,
-            ConvSeq1d,
-            ConvSeq1dConfig,
+        conv::ConvBlock1dConfig,
+        maps::{
+            MapSeq1d,
+            MapSeq1dConfig,
+            MapStep1d,
         },
         mlp::BunsenGatedMlpConfig,
         norm::BunsenNormalizationConfig,
@@ -241,7 +242,7 @@ impl ToStructureConfig for VoxtralAudioEncoderConfig {
             .with_act(Some(BunsenActivationConfig::Gelu))
         };
         Ok(VoxtralAudioEncoderStructureConfig::new(
-            ConvSeq1dConfig::new(vec![
+            MapSeq1dConfig::convs(vec![
                 conv(self.n_mels, 1),
                 conv(self.d_model, VOXTRAL_STEM_STRIDE),
             ]),
@@ -256,7 +257,7 @@ impl ToStructureConfig for VoxtralAudioEncoderConfig {
 #[derive(Config, Debug)]
 pub struct VoxtralAudioEncoderStructureConfig {
     /// The causal convolution stem: `n_mels -> d_model -> d_model`.
-    pub stem: ConvSeq1dConfig,
+    pub stem: MapSeq1dConfig,
 
     /// The layers, their final norm and their rotary embedding.
     pub stack: DecoderStackStructureConfig,
@@ -302,7 +303,7 @@ impl ModuleInit<VoxtralAudioEncoder> for VoxtralAudioEncoderStructureConfig {
 #[derive(Module, Debug)]
 pub struct VoxtralAudioEncoder {
     /// The causal convolution stem: `n_mels -> d_model -> d_model`.
-    pub stem: ConvSeq1d,
+    pub stem: MapSeq1d,
 
     /// The layers, their final norm and their rotary embedding.
     pub stack: DecoderStack,
@@ -314,7 +315,8 @@ pub struct VoxtralAudioEncoder {
 
 impl VoxtralAudioEncoderMeta for VoxtralAudioEncoder {
     fn n_mels(&self) -> usize {
-        self.stem.blocks[0].conv.weight.dims()[1]
+        let MapStep1d::Conv(first) = &self.stem.steps[0];
+        first.conv.weight.dims()[1]
     }
 
     fn d_model(&self) -> usize {

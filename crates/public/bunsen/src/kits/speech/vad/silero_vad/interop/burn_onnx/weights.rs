@@ -12,7 +12,7 @@ use burn::{
 };
 
 use crate::{
-    blocks::conv::ConvSeq1d,
+    blocks::maps::MapSeq1d,
     burner::module::ModuleInit,
     errors::{
         BunsenError,
@@ -34,10 +34,10 @@ use crate::{
 pub fn burn_onnx_16khz_remapper() -> KeyRemapper {
     KeyRemapper::from_patterns(vec![
         ("conv1d37", "stft".to_string()),
-        ("conv1d38", ConvSeq1d::block_conv_path("encoder", 0)),
-        ("conv1d39", ConvSeq1d::block_conv_path("encoder", 1)),
-        ("conv1d40", ConvSeq1d::block_conv_path("encoder", 2)),
-        ("conv1d41", ConvSeq1d::block_conv_path("encoder", 3)),
+        ("conv1d38", MapSeq1d::step_conv_path("encoder", 0)),
+        ("conv1d39", MapSeq1d::step_conv_path("encoder", 1)),
+        ("conv1d40", MapSeq1d::step_conv_path("encoder", 2)),
+        ("conv1d41", MapSeq1d::step_conv_path("encoder", 3)),
         ("linear13", "lstm.hidden".to_string()),
         ("linear14", "lstm.features".to_string()),
         ("conv1d42", "decoder".to_string()),
@@ -50,10 +50,10 @@ pub fn burn_onnx_16khz_remapper() -> KeyRemapper {
 pub fn burn_onnx_8khz_remapper() -> KeyRemapper {
     KeyRemapper::from_patterns(vec![
         ("conv1d43", "stft".to_string()),
-        ("conv1d44", ConvSeq1d::block_conv_path("encoder", 0)),
-        ("conv1d45", ConvSeq1d::block_conv_path("encoder", 1)),
-        ("conv1d46", ConvSeq1d::block_conv_path("encoder", 2)),
-        ("conv1d47", ConvSeq1d::block_conv_path("encoder", 3)),
+        ("conv1d44", MapSeq1d::step_conv_path("encoder", 0)),
+        ("conv1d45", MapSeq1d::step_conv_path("encoder", 1)),
+        ("conv1d46", MapSeq1d::step_conv_path("encoder", 2)),
+        ("conv1d47", MapSeq1d::step_conv_path("encoder", 3)),
         ("linear15", "lstm.hidden".to_string()),
         ("linear16", "lstm.features".to_string()),
         ("conv1d48", "decoder".to_string()),

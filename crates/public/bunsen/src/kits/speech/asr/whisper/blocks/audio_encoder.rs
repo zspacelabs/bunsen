@@ -21,11 +21,11 @@ use super::WHISPER_DEFAULT_D_HEAD;
 use crate::{
     blocks::{
         activation::BunsenActivationConfig,
-        conv::{
-            ConvBlock1dConfig,
-            ConvSeq1d,
-            ConvSeq1dConfig,
-            ConvSeq1dMeta,
+        conv::ConvBlock1dConfig,
+        maps::{
+            MapSeq1d,
+            MapSeq1dConfig,
+            MapSeq1dMeta,
         },
         mlp::BunsenMlpConfig,
         norm::{
@@ -143,7 +143,7 @@ impl ModuleInit<WhisperAudioEncoder> for WhisperAudioEncoderConfig {
         let pos_ctx = self.max_context / WHISPER_ENCODER_STRIDE;
 
         Ok(WhisperAudioEncoder {
-            head: ConvSeq1dConfig::new(vec![
+            head: MapSeq1dConfig::convs(vec![
                 ConvBlock1dConfig::new(
                     Conv1dConfig::new(self.n_mels, self.d_model, 3)
                         .with_padding(PaddingConfig1d::Explicit(1, 1)),
@@ -209,7 +209,7 @@ impl WhisperAudioEncoderConfig {
 pub struct WhisperAudioEncoder {
     /// The head conv stack; a stride-2 down-sampling sequence of
     /// [`ConvBlock1d`](crate::blocks::conv::ConvBlock1d) modules.
-    pub head: ConvSeq1d,
+    pub head: MapSeq1d,
 
     /// The positional embedding.
     pub positional_embedding: Param<Tensor<2>>,
@@ -221,7 +221,7 @@ pub struct WhisperAudioEncoder {
 
 impl WhisperAudioEncoderMeta for WhisperAudioEncoder {
     fn n_mels(&self) -> usize {
-        self.head.in_channels()
+        self.head.in_channels().unwrap_or_default()
     }
 
     fn d_model(&self) -> usize {

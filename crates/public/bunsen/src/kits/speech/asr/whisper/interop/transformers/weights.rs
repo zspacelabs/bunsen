@@ -170,8 +170,8 @@ mod tests {
     /// The key remappings from bunsen's names to `transformers`': the inverse
     /// of [`whisper_rekey`], for writing a file in that layout.
     const BUNSEN_TO_TRANSFORMERS: &[(&str, &str)] = &[
-        (r"^encoder\.head\.blocks\.0\.conv\.", "encoder.conv1."),
-        (r"^encoder\.head\.blocks\.1\.conv\.", "encoder.conv2."),
+        (r"^encoder\.head\.steps\.0\.conv\.", "encoder.conv1."),
+        (r"^encoder\.head\.steps\.1\.conv\.", "encoder.conv2."),
         (r"\.positional_embedding$", ".embed_positions.weight"),
         (r"\.token_embedding\.", ".embed_tokens."),
         (r"^encoder\.stack\.layers\.(\d+)\.", "encoder.layers.$1."),
@@ -280,11 +280,11 @@ mod tests {
             [
                 (
                     "model.encoder.conv1.weight",
-                    Some("encoder.head.blocks.0.conv.weight"),
+                    Some("encoder.head.steps.0.conv.weight"),
                 ),
                 (
                     "model.encoder.conv2.bias",
-                    Some("encoder.head.blocks.1.conv.bias"),
+                    Some("encoder.head.steps.1.conv.bias"),
                 ),
                 (
                     "model.encoder.embed_positions.weight",

@@ -22,11 +22,9 @@
 //!   depthwise convolution over each channel's past, a norm, a pointwise
 //!   expansion and projection, an optional per-channel layer scale, residual;
 //!   it carries its convolution's state across chunks.
-//! - [`ConvSeq1d`]: blocks run in sequence. Building one
-//!   [validates](ConvSeq1dMeta::try_validate) that the sequence is non-empty
-//!   and that each block's output channels match the next block's input
-//!   channels. A 2D sequence is a [`MapSeq2d`](crate::blocks::maps::MapSeq2d)
-//!   of conv steps.
+//!
+//! Sequences of conv blocks are [`MapSeq1d`](crate::blocks::maps::MapSeq1d)s
+//! and [`MapSeq2d`](crate::blocks::maps::MapSeq2d)s of conv steps.
 //!
 //! ## Lifecycle
 //!
@@ -62,10 +60,8 @@ mod causal_conv_1d;
 mod causal_convnext;
 mod conv_block_1d;
 mod conv_block_2d;
-mod conv_seq_1d;
 
 pub use causal_conv_1d::*;
 pub use causal_convnext::*;
 pub use conv_block_1d::*;
 pub use conv_block_2d::*;
-pub use conv_seq_1d::*;
