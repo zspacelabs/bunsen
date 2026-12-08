@@ -20,12 +20,6 @@ use burn::{
     tensor::Device,
 };
 
-use super::{
-    NormAct,
-    NormActConfig,
-    PreActConv,
-    PreActConvConfig,
-};
 use crate::{
     blocks::{
         activation::{
@@ -36,6 +30,10 @@ use crate::{
             ConvBlock2d,
             ConvBlock2dConfig,
             ConvBlock2dMeta,
+            NormAct,
+            NormActConfig,
+            PreActConv,
+            PreActConvConfig,
         },
         images::{
             anti_alias::{
@@ -182,7 +180,7 @@ impl ConvChainMeta for ResidualConvConfig {
     fn stride(&self) -> usize {
         match self {
             Self::Block(config) => config.stride()[0],
-            Self::PreAct(config) => config.stride(),
+            Self::PreAct(config) => config.stride()[0],
             Self::Res2(config) => config.stride(),
             Self::SplitAttn(config) => config.stride(),
             Self::SelectiveKernel(config) => config.stride(),
@@ -255,7 +253,7 @@ impl ConvChainMeta for ResidualConv {
     fn stride(&self) -> usize {
         match self {
             Self::Block(block) => block.stride()[0],
-            Self::PreAct(conv) => conv.stride(),
+            Self::PreAct(conv) => conv.stride()[0],
             Self::Res2(res2) => res2.stride(),
             Self::SplitAttn(attn) => attn.stride(),
             Self::SelectiveKernel(sk) => sk.stride(),

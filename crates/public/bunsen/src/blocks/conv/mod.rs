@@ -10,6 +10,9 @@
 //!   [`map_forward`](ConvBlock2d::map_forward) runs a caller's function between
 //!   the norm and the activation; the conv net's residual unit uses it to place
 //!   a `DropBlock2d` there.
+//! - [`PreActConv`]: the pre-activation order, a norm and an activation over
+//!   the input, then the conv; and [`NormAct`], a norm and an activation alone
+//!   (a pre-activation unit's first norm). Both refuse a last-axis norm.
 //! - [`CausalConv1d`] / [`CausalConvTranspose1d`]: 1-d convolutions over each
 //!   frame's past, channels first: padded before (zeros or the edge
 //!   [replicated](CausalPadding)) and convolved unpadded; and an upsampler
@@ -60,8 +63,10 @@ mod causal_conv_1d;
 mod causal_convnext;
 mod conv_block_1d;
 mod conv_block_2d;
+mod preact;
 
 pub use causal_conv_1d::*;
 pub use causal_convnext::*;
 pub use conv_block_1d::*;
 pub use conv_block_2d::*;
+pub use preact::*;

@@ -43,8 +43,8 @@
 //! activation after the add. The path's last conv has none of its own. A basic
 //! unit's path is two `3x3` convs, the first the mixer; a bottleneck's a `1x1`,
 //! a `3x3` mixer and a `1x1`. A pre-activation unit normalizes and activates
-//! its input once ([`NormAct`]), read by the path and the shortcut, and each
-//! later conv after its own norm ([`PreActConv`]); it has no activation after
+//! its input once ([`NormAct`](crate::blocks::conv::NormAct)), read by the path and the shortcut, and each
+//! later conv after its own norm ([`PreActConv`](crate::blocks::conv::PreActConv)); it has no activation after
 //! the add. A unit with no residual is its path alone. After the last stage,
 //! the net may have a final layer before the pool ([`ConvFinal`]: an
 //! activation, or a conv block).
@@ -107,7 +107,6 @@
 mod model;
 mod policy;
 mod pool;
-mod preact;
 mod stage;
 mod stem;
 mod unit;
@@ -115,7 +114,6 @@ mod unit;
 pub use model::*;
 pub use policy::*;
 pub use pool::*;
-pub use preact::*;
 pub use stage::*;
 pub use stem::*;
 pub use unit::*;

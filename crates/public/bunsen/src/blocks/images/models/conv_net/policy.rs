@@ -21,7 +21,11 @@ use burn::{
 use crate::{
     blocks::{
         activation::BunsenActivationConfig,
-        conv::ConvBlock2dConfig,
+        conv::{
+            ConvBlock2dConfig,
+            NormActConfig,
+            PreActConvConfig,
+        },
         images::{
             anti_alias::{
                 AntiAliasConfig,
@@ -50,8 +54,6 @@ use crate::{
                     ConvStemPoolConfig,
                     GlobalPool2dConfig,
                     MaxBlurPoolConfig,
-                    NormActConfig,
-                    PreActConvConfig,
                     ResidualConvConfig,
                     ResidualUnitConfig,
                 },
