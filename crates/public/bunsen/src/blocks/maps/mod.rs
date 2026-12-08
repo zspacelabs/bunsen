@@ -15,6 +15,7 @@
 //!   - a channel attention ([`ChannelAttention`]);
 //!   - a spatial mixer ([`Res2Conv`], [`SplitAttn`], [`SelectiveKernel`]);
 //!   - a residual around an inner sequence ([`MapResidual2d`]);
+//!   - an aggregation over a chain of steps ([`MapAggregate2d`]);
 //!   - a drop around wrapped steps ([`MapDrop2d`]).
 //!
 //!   [`MapStep2dMeta`] gives a step's channels (a pool, pad, blur or
@@ -31,6 +32,11 @@
 //!   [`MapSeq2d`], `γ` an optional per-channel layer scale, and the shortcut
 //!   the input, the raw input, a projection (a second sequence, to the path's
 //!   channels at its stride), or none.
+//! - [`MapAggregate2d`]: an entry splits the input into a bypass and a chain's
+//!   input (a conv's channel halves, two projections, or the whole of one conv
+//!   with no bypass); the chain's steps run; the bypass and the chain maps it
+//!   keeps (all of them, from the chain's input on, or the last) are
+//!   concatenated, bypass first or last; and a conv block fuses them.
 //! - [`MapSeq2d`]: steps in order. Building one
 //!   [validates](MapSeq2dMeta::try_validate) that it is non-empty and that each
 //!   step that requires input channels gets the channels the steps before it
@@ -47,7 +53,10 @@
 //! ## Discussion
 //!
 //! - A pooling pyramid's chained pools are max pool steps; their taps are
-//!   [`forward_taps`](MapSeq2d::forward_taps).
+//!   [`forward_taps`](MapSeq2d::forward_taps). A serial pooling pyramid is an
+//!   aggregation of them: a whole entry, keep all.
+//! - A cross-stage block is an aggregation: halves and a chain of residual
+//!   steps, keep all; or two projections, keep last, the chain first.
 //! - A residual unit is a residual step: `ResNet`'s basic and bottleneck units
 //!   are a path of conv steps (the mixer in a drop), an identity or projection
 //!   shortcut, and an activation after the add; anti-aliasing and channel
@@ -70,6 +79,7 @@
 //! [`SelectiveKernel`]: crate::blocks::images::mixers::SelectiveKernel
 
 mod constant_pad_2d;
+mod map_aggregate_2d;
 mod map_drop_2d;
 mod map_residual_2d;
 mod map_seq_1d;
@@ -78,6 +88,7 @@ mod map_step_1d;
 mod map_step_2d;
 
 pub use constant_pad_2d::*;
+pub use map_aggregate_2d::*;
 pub use map_drop_2d::*;
 pub use map_residual_2d::*;
 pub use map_seq_1d::*;
