@@ -89,5 +89,7 @@ system. `validation/tools/` holds every Python script that generates a
 committed fixture from a reference implementation: the kits' toy and op
 fixtures under `crates/public/bunsen/testdata/`, and the validation crates'
 fixtures. Each is run once by hand, never by CI
-([Validation](../development/validation.md)). `tools/` holds the repository
+([Validation](../development/validation.md)). The scripts that import an
+AGPL-3.0 reference sit in `validation/tools/agpl/`, under that licence (the
+directory's own `LICENSE`). `tools/` holds the repository
 checks CI runs and the scripts that generate Rust source (prefab tables).
