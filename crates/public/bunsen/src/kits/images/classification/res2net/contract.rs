@@ -115,7 +115,10 @@ mod tests {
         let structure = config.to_structure();
         let unit = structure.units(1).next().unwrap();
         assert_eq!(unit.path.steps[0].out_channels_for(256), 52 * 4);
-        expect_variant!(let MapStep2dConfig::Res2(res2) = &unit.path.steps[1], "a scale split");
+        expect_variant!(
+            let MapStep2dConfig::Res2(res2) = unit.path.steps[1].dropped_step(),
+            "a scale split",
+        );
         assert_eq!((res2.width(), res2.scale, res2.stride()), (52, 4, 2));
         assert_eq!(unit.path.out_channels(), Some(512));
     }

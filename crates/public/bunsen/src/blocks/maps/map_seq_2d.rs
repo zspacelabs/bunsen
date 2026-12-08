@@ -356,7 +356,35 @@ impl MapSeq2d {
         output
     }
 
-    /// Sets every drop-block site in the sequence to `options`
+    /// Applies the steps in order, with `f` run at the last step's
+    /// regularizer site ([`MapStep2d::map_forward`]).
+    ///
+    /// # Arguments
+    ///
+    /// - `input`: `[batch, channels, height, width]`.
+    /// - `f`: an endofunction over the last step's map at that site.
+    ///
+    /// # Returns
+    ///
+    /// As [`Self::forward`].
+    pub fn map_forward<F>(
+        &self,
+        input: Tensor<4>,
+        f: F,
+    ) -> Tensor<4>
+    where
+        F: FnOnce(Tensor<4>) -> Tensor<4>,
+    {
+        match self.steps.split_last() {
+            Some((last, init)) => {
+                let x = init.iter().fold(input, |x, s| s.forward(x));
+                last.map_forward(x, f)
+            }
+            None => f(input),
+        }
+    }
+
+    /// Sets every drop in the sequence to `options`
     /// ([`MapStep2d::with_drop_block`]).
     pub fn with_drop_block(
         self,

@@ -145,7 +145,7 @@ mod tests {
         let structure = config.to_structure();
         let unit = structure.units(1).next().unwrap();
         expect_variant!(
-            let MapStep2dConfig::SplitAttn(attn) = &unit.path.steps[1],
+            let MapStep2dConfig::SplitAttn(attn) = unit.path.steps[1].dropped_step(),
             "a split attention",
         );
         assert_eq!(

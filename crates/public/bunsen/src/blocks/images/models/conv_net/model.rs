@@ -2,6 +2,7 @@
 
 use alloc::{
     format,
+    string::String,
     vec,
     vec::Vec,
 };
@@ -409,19 +410,6 @@ impl ConvNetMeta for ConvNetModel {
     }
 }
 
-/// The index of each step of `seq` that `keep` keeps, in order.
-fn step_indices(
-    seq: &MapSeq2d,
-    keep: impl Fn(&MapStep2d) -> bool,
-) -> Vec<usize> {
-    seq.steps
-        .iter()
-        .enumerate()
-        .filter(|(_, step)| keep(step))
-        .map(|(idx, _)| idx)
-        .collect()
-}
-
 /// Whether a step is a conv of a unit's canonical `convs` list: a conv
 /// block, a pre-activation conv, or a mixer.
 fn is_unit_conv(step: &MapStep2d) -> bool {
@@ -435,34 +423,61 @@ fn is_unit_conv(step: &MapStep2d) -> bool {
     )
 }
 
-/// Renames `{from}.` onto `{to}.steps.{idx}.`, `idx` the sequence's first
-/// conv step; names kept when it has none.
+/// The record path of each step of `seq` that `keep` keeps, in order, under
+/// `at` (`{at}steps.{idx}.`); a drop's wrapped steps are its own, under
+/// `{at}steps.{idx}.inner.`.
+fn step_paths(
+    seq: &MapSeq2d,
+    at: &str,
+    keep: &impl Fn(&MapStep2d) -> bool,
+) -> Vec<String> {
+    seq.steps
+        .iter()
+        .enumerate()
+        .flat_map(|(idx, step)| match step {
+            MapStep2d::Drop(drop) => {
+                step_paths(&drop.inner, &format!("{at}steps.{idx}.inner."), keep)
+            }
+            step if keep(step) => vec![format!("{at}steps.{idx}.")],
+            _ => vec![],
+        })
+        .collect()
+}
+
+/// Renames `{from}.` onto the path of `seq`'s first conv, under `{to}.`;
+/// names kept when it has none.
 fn rename_to_conv(
     rekey: Rekey,
     from: &str,
     to: &str,
     seq: Option<&MapSeq2d>,
 ) -> Rekey {
-    match seq.and_then(|seq| step_indices(seq, is_unit_conv).first().copied()) {
-        Some(idx) => rekey.rename(format!("{from}."), format!("{to}.steps.{idx}.")),
+    match seq.and_then(|seq| {
+        step_paths(seq, &format!("{to}."), &is_unit_conv)
+            .into_iter()
+            .next()
+    }) {
+        Some(path) => rekey.rename(format!("{from}."), path),
         None => rekey,
     }
 }
 
 /// A residual unit's canonical names onto its steps: `convs.{k}` is the
-/// path's `k`th conv (or mixer), `attn` its channel attention, `shortcut`
-/// the projection's conv, `pre` its own.
+/// path's `k`th conv (or mixer, inside its drop), `attn` its channel
+/// attention, `shortcut` the projection's conv, `pre` its own.
 fn unit_canonical_rekey(unit: &MapResidual2d) -> Rekey {
-    let convs = step_indices(&unit.path, is_unit_conv);
-    let attn = step_indices(&unit.path, |s| matches!(s, MapStep2d::ChannelAttention(_)));
+    let convs = step_paths(&unit.path, "path.", &is_unit_conv);
+    let attn = step_paths(&unit.path, "path.", &|s| {
+        matches!(s, MapStep2d::ChannelAttention(_))
+    });
     let rekey = convs
-        .iter()
+        .into_iter()
         .enumerate()
-        .fold(Rekey::keep_rest(), |rekey, (k, idx)| {
-            rekey.rename(format!("convs.{k}."), format!("path.steps.{idx}."))
+        .fold(Rekey::keep_rest(), |rekey, (k, path)| {
+            rekey.rename(format!("convs.{k}."), path)
         });
-    let rekey = match attn.first() {
-        Some(idx) => rekey.rename("attn.", format!("path.steps.{idx}.")),
+    let rekey = match attn.into_iter().next() {
+        Some(path) => rekey.rename("attn.", path),
         None => rekey,
     };
     rename_to_conv(rekey, "shortcut", "shortcut", unit.shortcut.as_ref())
@@ -709,13 +724,13 @@ impl ConvNetModel {
         })
     }
 
-    /// Applies timm's `DropBlock` schedule to the drop-block sites of the
+    /// Applies timm's `DropBlock` schedule to the drops of the
     /// last two stages.
     ///
-    /// The second-to-last stage's sites get a [`DropBlockOptions`] with
+    /// The second-to-last stage's drops get a [`DropBlockOptions`] with
     /// `drop_prob`, a block size of 5 and a gamma scale of 0.25; the last
     /// stage's one with a block size of 3 and a gamma scale of 1.0. The other
-    /// stages' sites are off, and a `drop_prob` of 0 turns every site off. On
+    /// stages' drops are off, and a `drop_prob` of 0 turns every drop off. On
     /// a 4-stage net these are stages 3 and 4, the rule of `drop_blocks` in
     /// timm's `resnet.py`.
     ///
@@ -750,9 +765,9 @@ impl ConvNetModel {
         self.try_with_stochastic_drop_block(drop_prob).ok_or_panic()
     }
 
-    /// Sets each stage's drop-block sites
+    /// Sets each stage's drops
     /// ([`MapSeq2d::with_drop_block`]): `options` has one entry per stage,
-    /// `None` turning its sites off (a drop probability of 0).
+    /// `None` turning them off (a drop probability of 0).
     ///
     /// # Panics
     ///

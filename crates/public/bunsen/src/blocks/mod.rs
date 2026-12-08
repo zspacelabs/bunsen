@@ -137,8 +137,9 @@
 //!   (`CausalConvNext1d`).
 //! - [`maps`]: steps over a channels-first feature map, run in sequence
 //!   (`MapStep1d`, `MapSeq1d`, `MapStep2d`, `MapSeq2d`): conv blocks, and in 2D
-//!   norms, activations, pools, pads, blurs, drop blocks, channel attentions,
-//!   spatial mixers, and residuals around inner sequences (`MapResidual2d`).
+//!   norms, activations, pools, pads, blurs, channel attentions, spatial
+//!   mixers, residuals around inner sequences (`MapResidual2d`), and drops
+//!   around wrapped steps (`MapDrop2d`).
 //! - [`signals`]: learned layers over a signal's time axis, the counterpart of
 //!   [`ops::signal`](crate::ops::signal)'s fixed front ends: the frame-rate
 //!   changes `FeatureStacking` (frames stacked and projected),

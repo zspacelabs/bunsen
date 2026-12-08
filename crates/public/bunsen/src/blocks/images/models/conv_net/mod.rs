@@ -40,9 +40,10 @@
 //! a shortcut, and an activation after the add.
 //!
 //! - **The path.** It holds the unit's convs, in order. One of them is the
-//!   spatial mixer, the conv that strides. A drop-block site follows the
-//!   mixer's norm: a drop block step, then the mixer's activation as a step of
-//!   its own (split attention holds its own site). The path's last conv has no
+//!   spatial mixer, the conv that strides, wrapped in a drop
+//!   ([`MapDrop2d`](crate::blocks::maps::MapDrop2d)): its drop block applies
+//!   after the mixer's norm, before its activation (split attention's conv's
+//!   too), or on the output of a mixer without one. The path's last conv has no
 //!   activation of its own.
 //! - **Anti-aliasing and attention.** They are steps where the unit places
 //!   them. Anti-aliasing comes after the mixer, or before it; channel attention
@@ -76,7 +77,7 @@
 //! |---|---|---|
 //! | the stem's `k`th conv | `stem.convs.{k}` | `stem.steps.{k}` |
 //! | the stem pool's conv | `stem.pool` | `stem_pool.steps.{k}` |
-//! | stage `i`'s unit `j`: its path's `k`th conv | `stages.{i}.units.{j}.convs.{k}` | `stages.{i}.steps.{j}.path.steps.{s}` |
+//! | stage `i`'s unit `j`: its path's `k`th conv | `stages.{i}.units.{j}.convs.{k}` | `stages.{i}.steps.{j}.path.steps.{s}`; the mixer's `….path.steps.{s}.inner.steps.0` |
 //! | its pre-activation | `….pre.norm` | `….pre.norm` |
 //! | its shortcut's conv | `….shortcut` | `….shortcut.steps.{s}` |
 //! | its channel attention | `….attn` | `….path.steps.{s}` |
@@ -84,7 +85,7 @@
 //! | the classifier | `head.fc` | `head.fc` |
 //!
 //! Here `{s}` is the step's index in its sequence, which counts the
-//! parameter-free steps (pools, activations, drop blocks) too.
+//! parameter-free steps (pools) too.
 //!
 //! ## Seams
 //!

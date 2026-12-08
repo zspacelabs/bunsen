@@ -394,7 +394,7 @@ mod tests {
             .path
             .steps
             .iter()
-            .filter(|s| matches!(s, MapStep2dConfig::PreActConv(_)))
+            .filter(|s| matches!(s.dropped_step(), MapStep2dConfig::PreActConv(_)))
             .count();
         assert_eq!(convs, 2);
     }
