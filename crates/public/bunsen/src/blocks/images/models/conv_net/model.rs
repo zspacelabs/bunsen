@@ -11,7 +11,10 @@ use burn::{
     config::Config,
     module::Module,
     prelude::Tensor,
-    tensor::Device,
+    tensor::{
+        Device,
+        FloatDType,
+    },
 };
 
 use crate::{
@@ -41,8 +44,12 @@ use crate::{
     },
     burner::module::{
         CanonicalKeys,
+        CoercesInput,
+        InputDTypes,
         ModuleInit,
         Rekey,
+        ResultDType,
+        module_float_dtype,
     },
     errors::{
         BunsenResult,
@@ -516,6 +523,31 @@ impl CanonicalKeys for ConvNetModel {
     }
 }
 
+impl InputDTypes for ConvNetModel {
+    /// The dtype its parameters were loaded in (its stem's), and so the one
+    /// it computes in; f32 for a stem with none.
+    fn preferred_dtype(&self) -> FloatDType {
+        module_float_dtype(&self.stem).unwrap_or(FloatDType::F32)
+    }
+}
+
+/// Its image entry points ([`forward`](ConvNetModel::forward),
+/// [`feature_map`](ConvNetModel::feature_map),
+/// [`pooled_features`](ConvNetModel::pooled_features),
+/// [`stage_maps`](ConvNetModel::stage_maps)) cast their images to its
+/// dtype: an f32 batch into a model held in f16 computes in f16.
+impl CoercesInput for ConvNetModel {}
+
+impl ResultDType for ConvNetModel {
+    /// Its own, whatever the input's.
+    fn result_dtype(
+        &self,
+        _input: FloatDType,
+    ) -> FloatDType {
+        self.preferred_dtype()
+    }
+}
+
 impl ConvNetModel {
     /// Every stage's residual steps (its units), in order.
     pub fn residuals(&self) -> impl Iterator<Item = &MapResidual2d> {
@@ -532,7 +564,8 @@ impl ConvNetModel {
     ///
     /// # Arguments
     ///
-    /// - `images`: `[batch, in_channels, height, width]`.
+    /// - `images`: `[batch, in_channels, height, width]`, in any float dtype:
+    ///   cast to the model's ([`CoercesInput`]).
     ///
     /// # Returns
     ///
@@ -575,7 +608,8 @@ impl ConvNetModel {
     ///
     /// # Arguments
     ///
-    /// - `images`: `[batch, in_channels, height, width]`.
+    /// - `images`: `[batch, in_channels, height, width]`, in any float dtype:
+    ///   cast to the model's ([`CoercesInput`]).
     ///
     /// # Returns
     ///
@@ -587,6 +621,7 @@ impl ConvNetModel {
     ) -> Tensor<4> {
         #[cfg(any(debug_assertions, test))]
         let [batch] = self.unpack_images(&images);
+        let images = self.coerce_input(images);
         let x = self
             .chain()
             .iter()
@@ -605,7 +640,8 @@ impl ConvNetModel {
     ///
     /// # Arguments
     ///
-    /// - `images`: `[batch, in_channels, height, width]`.
+    /// - `images`: `[batch, in_channels, height, width]`, in any float dtype:
+    ///   cast to the model's ([`CoercesInput`]).
     ///
     /// # Returns
     ///
@@ -637,7 +673,8 @@ impl ConvNetModel {
     ///
     /// # Arguments
     ///
-    /// - `images`: `[batch, in_channels, height, width]`.
+    /// - `images`: `[batch, in_channels, height, width]`, in any float dtype:
+    ///   cast to the model's ([`CoercesInput`]).
     ///
     /// # Returns
     ///
@@ -648,7 +685,7 @@ impl ConvNetModel {
     ) -> Vec<Tensor<4>> {
         #[cfg(any(debug_assertions, test))]
         let [batch] = self.unpack_images(&images);
-        let stem = self.stem.forward(images);
+        let stem = self.stem.forward(self.coerce_input(images));
         let mut maps = vec![stem.clone()];
         let mut x = match &self.stem_pool {
             Some(pool) => pool.forward(stem),

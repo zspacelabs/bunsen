@@ -1048,3 +1048,34 @@ fn test_canonical_names() {
         assert_eq!(rekey.apply(canonical).as_deref(), Some(path), "{canonical}");
     }
 }
+
+/// The net coerces its images: an f32 batch into a net held in f16 gives
+/// what an f16 batch does, at every entry point, in f16.
+#[test]
+#[serial]
+fn test_the_net_coerces_its_images() {
+    use burn::{
+        module::Module,
+        tensor::DType,
+    };
+
+    use crate::{
+        burner::module::DTypeMapper,
+        support::testing::assert_coerces_input,
+    };
+
+    let device = cpu_device();
+    let model: ConvNetModel = resnet_like(&[1, 1], 8, ConvUnitKind::Basic)
+        .with_final_conv(Some(ConvFinalKind::Conv { width: 16 }))
+        .init(&device);
+    let model = model.map(&mut DTypeMapper::new(DType::F16));
+    let images: Tensor<4> = seeded_tensor(31, [2, 3, 16, 16], Distribution::Default, &device);
+    assert_coerces_input(&model, images.clone(), |m, x| m.forward(x), 0.0);
+    assert_coerces_input(&model, images.clone(), |m, x| m.pooled_features(x), 0.0);
+    assert_coerces_input(
+        &model,
+        images,
+        |m, x| m.stage_maps(x).pop().expect("a stage"),
+        0.0,
+    );
+}
