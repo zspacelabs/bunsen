@@ -4,8 +4,8 @@
 //! `Qwen3TTSForConditionalGeneration` under the model file's names and, per
 //! prompt mode, the talker's prefill input, each decode step's input and its
 //! raw logits at the prefill and at each step, computed in float64
-//! (`tools/gen_qwen3_tts_toy_fixtures.py`); and the first mode's prefill
-//! through the stack. The geometry comes from `toy.config.json`'s
+//! (`validation/tools/gen_qwen3_tts_toy_fixtures.py`); and the first mode's
+//! prefill through the stack. The geometry comes from `toy.config.json`'s
 //! `model.talker_config`, and the weights load through
 //! [`load_talker_tensors`].
 

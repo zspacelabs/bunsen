@@ -2,10 +2,10 @@
 //!
 //! `testdata/qwen3_tts/toy.safetensors` holds, per prompt mode, a greedy
 //! take's codes and the predictor's raw logits for codebooks 1-3 of each
-//! frame (`tools/gen_qwen3_tts_toy_fixtures.py`). Each frame here starts
-//! from the talker's hidden state at the row that chose its codebook 0 and
-//! that codebook's embedding, as upstream's does, and is dictated the take's
-//! codes; its logits are upstream's. The geometry comes from
+//! frame (`validation/tools/gen_qwen3_tts_toy_fixtures.py`). Each frame here
+//! starts from the talker's hidden state at the row that chose its codebook 0
+//! and that codebook's embedding, as upstream's does, and is dictated the
+//! take's codes; its logits are upstream's. The geometry comes from
 //! `toy.config.json`'s `model.talker_config`.
 
 use burn::prelude::*;

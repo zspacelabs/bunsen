@@ -401,7 +401,7 @@ mod tests {
         testdata,
     };
 
-    /// timm's answers (`tools/gen_swin_op_fixtures.py`).
+    /// timm's answers (`validation/tools/gen_swin_op_fixtures.py`).
     fn fixture(device: &Device) -> ToyFixture {
         ToyFixture::load_io(testdata!("swin/window_ops.safetensors"), device)
     }

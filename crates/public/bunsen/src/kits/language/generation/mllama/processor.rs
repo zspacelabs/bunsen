@@ -429,8 +429,8 @@ mod tests {
     }
 
     /// The fixture's synthetic image, as
-    /// `tools/gen_mllama_processor_fixtures.py` draws it: `(7x + 3y, x * y / 5,
-    /// 255 - 2x - y)`, each mod 256.
+    /// `validation/tools/gen_mllama_processor_fixtures.py` draws it: `(7x + 3y,
+    /// x * y / 5, 255 - 2x - y)`, each mod 256.
     #[cfg(feature = "images")]
     fn pattern(
         width: u32,

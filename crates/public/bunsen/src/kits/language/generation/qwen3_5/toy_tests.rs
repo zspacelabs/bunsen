@@ -2,13 +2,13 @@
 //!
 //! `testdata/qwen3_5/` holds two tiny seeded
 //! `Qwen3_5ForConditionalGeneration`s' weights and their answers, computed in
-//! float64 (`tools/gen_qwen3_5_toy_fixtures.py`), saved as the published
-//! checkpoints are (a `text_config`, a vision tower and `mtp.` tensors beside
-//! the text model): `toy` (three linear layers to one full, equal linear key
-//! and value heads, a tied head and a decoy `lm_head.weight`) and `toy_untied`
-//! (linear and full alternating, twice the value heads, one key/value head, a
-//! head of its own), over 72 tokens, past the delta rule's chunk of 64. Each
-//! geometry comes from its `config.json` through
+//! float64 (`validation/tools/gen_qwen3_5_toy_fixtures.py`), saved as the
+//! published checkpoints are (a `text_config`, a vision tower and `mtp.`
+//! tensors beside the text model): `toy` (three linear layers to one full,
+//! equal linear key and value heads, a tied head and a decoy `lm_head.weight`)
+//! and `toy_untied` (linear and full alternating, twice the value heads, one
+//! key/value head, a head of its own), over 72 tokens, past the delta rule's
+//! chunk of 64. Each geometry comes from its `config.json` through
 //! [`qwen3_5_config_from_path`], and the weights load through
 //! [`load_qwen3_5_tensors`], so the reader and the loader are under test
 //! too.
@@ -72,9 +72,9 @@ fn close<const D: usize>(
     assert_io_close_within(what, actual, expected, Tolerance::rel_abs(rel, abs));
 }
 /// The toys: their names under `testdata/qwen3_5/`; the dense ones, and the
-/// Qwen3.5-MoE toys (`tools/gen_qwen3_5_moe_toy_fixtures.py`: the dense
-/// toys' geometry, every feed-forward eight experts, two per token, beside a
-/// gated shared expert, the experts packed as the published checkpoint
+/// Qwen3.5-MoE toys (`validation/tools/gen_qwen3_5_moe_toy_fixtures.py`: the
+/// dense toys' geometry, every feed-forward eight experts, two per token,
+/// beside a gated shared expert, the experts packed as the published checkpoint
 /// stores them).
 const TOYS: [&str; 4] = ["toy", "toy_untied", "toy_moe", "toy_moe_untied"];
 

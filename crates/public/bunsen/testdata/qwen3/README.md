@@ -38,5 +38,5 @@ from Qwen's repos (Apache-2.0), which the `hf:` config reader is tested on.
 | `qwen3guard-gen-4b.config.json` | `Qwen/Qwen3Guard-Gen-4B` at `6ec42827da0c1ff11e7a49dc269d2e810d27e108` |
 | `qwen3guard-gen-8b.config.json` | `Qwen/Qwen3Guard-Gen-8B` at `4505cb1a6f1864f21f8b27f7daf1b9a1aab6edbb` |
 
-Regenerate the toys with `tools/gen_qwen3_toy_fixtures.py` and the MoE toys with
-`tools/gen_qwen3_moe_toy_fixtures.py`; their docstrings pin the versions used.
+Regenerate the toys with `validation/tools/gen_qwen3_toy_fixtures.py` and the MoE toys with
+`validation/tools/gen_qwen3_moe_toy_fixtures.py`; their docstrings pin the versions used.

@@ -3,9 +3,9 @@
 //! `testdata/zonos3/toy.safetensors` holds a two-stage `Zonos3MiniCodec`
 //! (the `-hf` port's, op for op with upstream's) under the `-hf` file's
 //! names, and its answers over 12 frames of 3 codebooks, computed in float32
-//! (`tools/gen_zonos3_toy_fixtures.py`): the latent, each trunk step, both
-//! iSTFT branches (FFT sizes 24 and 72), the mix and the resampled audio.
-//! The geometry comes from `toy.config.json`'s `codec` section, and the
+//! (`validation/tools/gen_zonos3_toy_fixtures.py`): the latent, each trunk
+//! step, both iSTFT branches (FFT sizes 24 and 72), the mix and the resampled
+//! audio. The geometry comes from `toy.config.json`'s `codec` section, and the
 //! weights load through [`load_zonos3_codec_tensors`].
 
 use burn::prelude::*;

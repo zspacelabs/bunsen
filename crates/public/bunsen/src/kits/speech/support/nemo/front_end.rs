@@ -556,7 +556,7 @@ mod tests {
     }
 
     /// `testdata/nemo/front_end.safetensors`
-    /// (`tools/gen_nemo_front_end_fixtures.py`).
+    /// (`validation/tools/gen_nemo_front_end_fixtures.py`).
     #[cfg(feature = "store")]
     fn nemotron_fixture() -> alloc::collections::BTreeMap<String, burn::tensor::TensorData> {
         use burn::store::{

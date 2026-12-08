@@ -1,7 +1,7 @@
 //! The toy model against upstream's own `DecisionModel`.
 //!
 //! `testdata/laya/` holds a tiny seeded Laya's weights and its answers,
-//! computed in float64 (`tools/gen_laya_toy_fixtures.py`, upstream's
+//! computed in float64 (`validation/tools/gen_laya_toy_fixtures.py`, upstream's
 //! `DecisionModel` over a tiny `ModernBertModel`): a 3-option choice and a
 //! yes/no question, padded into one batch, whose references are each prompt
 //! run alone. The encoder's config comes from its `config.json`, and the

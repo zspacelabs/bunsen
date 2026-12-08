@@ -66,7 +66,7 @@ scrambled weight or a wrong activation is off by 100% or more
 
 Some references are not Rust and won't be: `librosa`'s mel filterbanks,
 `openai-whisper`'s decodes. bunsen's tests never call them. A script under
-[`tools/`](https://github.com/zspacelabs/bunsen/tree/main/tools) runs the
+[`validation/tools/`](https://github.com/zspacelabs/bunsen/tree/main/validation/tools) runs the
 reference once and writes its outputs into a `testdata/` directory, and the
 outputs are committed. The Rust tests read the files. Nothing shells out to
 Python, and the reference is not a build or test dependency.

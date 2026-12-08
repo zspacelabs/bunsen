@@ -3,8 +3,8 @@
 //! `testdata/qwen3_tts/toy.safetensors` holds a `Qwen3TTSTokenizerV2Decoder`
 //! at toy sizes under the codec file's names (`decoder.*`), and its answers
 //! over 20 frames of 4 codebooks, computed in float64
-//! (`tools/gen_qwen3_tts_toy_fixtures.py`): the quantizer's latent, the
-//! pre-conv, the transformer, each upsampler and vocoder step, the audio,
+//! (`validation/tools/gen_qwen3_tts_toy_fixtures.py`): the quantizer's latent,
+//! the pre-conv, the transformer, each upsampler and vocoder step, the audio,
 //! and `chunked_decode`'s audio in chunks of 8 frames with 3 of context. The
 //! geometry comes from `toy.config.json`'s `codec.decoder_config`, and the
 //! weights load through [`load_codec_decoder_tensors`].

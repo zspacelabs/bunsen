@@ -1,8 +1,8 @@
 //! The toy models against timm's own `CaiT`s.
 //!
 //! `testdata/cait/` holds three tiny seeded timm `Cait`s and their answers,
-//! computed in float64 (`tools/gen_cait_toy_fixtures.py`), each on 16x16
-//! images in 4x4 patches, 16 wide, two layers of two heads and two
+//! computed in float64 (`validation/tools/gen_cait_toy_fixtures.py`), each on
+//! 16x16 images in 4x4 patches, 16 wide, two layers of two heads and two
 //! class-attention blocks, with layer scale: as timm's checkpoints are built
 //! (the class token's pool); pooled by the patch tokens' mean; and headless.
 //! Each is the [`CaitContractConfig`] of the same knobs. The weights, under

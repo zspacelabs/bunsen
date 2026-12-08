@@ -1,8 +1,8 @@
 //! The toy models against `transformers`' own forward.
 //!
 //! `testdata/gemma/` holds four tiny seeded Gemmas' weights and their
-//! answers, computed in float64 (`tools/gen_gemma_toy_fixtures.py`): two
-//! Gemma 3s (grouped-query and multi-query), a Gemma 2 and a Gemma 1, each
+//! answers, computed in float64 (`validation/tools/gen_gemma_toy_fixtures.py`):
+//! two Gemma 3s (grouped-query and multi-query), a Gemma 2 and a Gemma 1, each
 //! with the features of its generation set to bind (a window of 4 against 16
 //! tokens, a `query_pre_attn_scalar` that is not the head width, a linear
 //! factor on the global table alone, caps of 2 and 3, random norm weights).

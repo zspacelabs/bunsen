@@ -1,10 +1,10 @@
 //! The toy models against timm's own `XCiT`s.
 //!
 //! `testdata/xcit/` holds four tiny seeded timm `Xcit`s and their answers,
-//! computed in float64 (`tools/gen_xcit_toy_fixtures.py`), each on 32x32
-//! images, 32 wide, two layers of four heads and two class-attention blocks,
-//! the batch norms' running statistics seeded: in patches of 16 with the
-//! class token's second norm (as timm's nano checkpoints are built); in
+//! computed in float64 (`validation/tools/gen_xcit_toy_fixtures.py`), each on
+//! 32x32 images, 32 wide, two layers of four heads and two class-attention
+//! blocks, the batch norms' running statistics seeded: in patches of 16 with
+//! the class token's second norm (as timm's nano checkpoints are built); in
 //! patches of 8 with every token's (`tokens_norm`); pooled by the patch
 //! tokens' mean; and headless. Each is the [`XcitContractConfig`] of the
 //! same knobs. The weights, under timm's names, load through

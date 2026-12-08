@@ -3,9 +3,9 @@
 //! `testdata/mllama/toy.safetensors` holds a tiny seeded
 //! `MllamaForConditionalGeneration`'s weights under the Hub checkpoint's
 //! names, and its answers, computed in float64
-//! (`tools/gen_mllama_toy_fixtures.py`): two prompts, each with one image,
-//! 1 x 2 and 2 x 2 tiles of four, prompt 0's after three text tokens that
-//! see no tile. The geometry comes from its `config.json` through
+//! (`validation/tools/gen_mllama_toy_fixtures.py`): two prompts, each with one
+//! image, 1 x 2 and 2 x 2 tiles of four, prompt 0's after three text tokens
+//! that see no tile. The geometry comes from its `config.json` through
 //! [`mllama_config_from_path`] (or its vision section, through
 //! [`mllama_vision_config`]), and the weights load through
 //! [`load_mllama_tensors`] (or [`load_mllama_vision_tensors`]), so the

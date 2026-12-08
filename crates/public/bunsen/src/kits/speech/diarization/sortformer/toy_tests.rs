@@ -3,8 +3,9 @@
 //! `testdata/sortformer/nemotron_toy.safetensors` holds a tiny seeded
 //! `Nemotron3DiarizationForAudioFrameClassification`'s weights and its
 //! answers, stage by stage, computed in float64 by `transformers`
-//! (`tools/gen_nemotron_diar_toy_fixtures.py`). The weights load through
-//! [`load_nemotron_diarization_tensors`], so the loader is under test too.
+//! (`validation/tools/gen_nemotron_diar_toy_fixtures.py`). The weights load
+//! through [`load_nemotron_diarization_tensors`], so the loader is under test
+//! too.
 
 use burn::{
     prelude::*,

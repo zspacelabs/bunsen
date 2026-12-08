@@ -1,6 +1,6 @@
 {
  "runtime": "nemo_toolkit 3.1.0+6f558408d, torch 2.14.1+cpu",
- "source": "tools/gen_nemo_fixtures.py: SortformerEncLabelModel(seed 7).save_to",
+ "source": "validation/tools/gen_nemo_fixtures.py: SortformerEncLabelModel(seed 7).save_to",
  "tensors": {
   "encoder.layers.0.conv.batch_norm.bias": {
    "dtype": "float32",

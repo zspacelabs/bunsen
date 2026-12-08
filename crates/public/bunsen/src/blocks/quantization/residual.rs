@@ -478,8 +478,9 @@ mod tests {
     }
 
     /// The Qwen3-TTS toy codec's split quantizer
-    /// (`tools/gen_qwen3_tts_toy_fixtures.py`) on its codes: one codebook
-    /// first, three after, a code whose usage is under the clamp among them.
+    /// (`validation/tools/gen_qwen3_tts_toy_fixtures.py`) on its codes: one
+    /// codebook first, three after, a code whose usage is under the clamp among
+    /// them.
     #[cfg(feature = "store")]
     #[test]
     #[serial]

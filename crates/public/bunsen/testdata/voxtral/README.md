@@ -12,5 +12,5 @@ beyond the repository's. And one `config.json`, copied from Mistral's repo
 | `toy.json` | the toy's config, and the delays its logits were recorded at |
 | `voxtral-mini-4b-realtime-2602.config.json` | `mistralai/Voxtral-Mini-4B-Realtime-2602`'s `config.json` at `2769294da9567371363522aac9bbcfdd19447add` (Apache-2.0) |
 
-Regenerate with `tools/gen_voxtral_toy_fixtures.py`; its docstring pins the
+Regenerate with `validation/tools/gen_voxtral_toy_fixtures.py`; its docstring pins the
 versions used.

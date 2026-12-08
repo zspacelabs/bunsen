@@ -1,11 +1,11 @@
 //! The toy models against timm's own `SKNet`.
 //!
 //! `testdata/sknet/` holds three tiny seeded timm `SKNet`s and their answers,
-//! computed in float64 (`tools/gen_sknet_toy_fixtures.py`, timm's `ResNet` of
-//! `sknet.py`'s blocks), each on timm's 7x7 stem, its first stage of two
-//! blocks: `skresnet18`'s knobs (basic blocks, the selective kernel their
-//! first conv, the input split across its paths), on even and odd sizes; and
-//! `skresnext50_32x4d`'s (grouped bottlenecks, every path reading the whole
+//! computed in float64 (`validation/tools/gen_sknet_toy_fixtures.py`, timm's
+//! `ResNet` of `sknet.py`'s blocks), each on timm's 7x7 stem, its first stage
+//! of two blocks: `skresnet18`'s knobs (basic blocks, the selective kernel
+//! their first conv, the input split across its paths), on even and odd sizes;
+//! and `skresnext50_32x4d`'s (grouped bottlenecks, every path reading the whole
 //! input). Each is the [`SKNetContractConfig`] of the same knobs. The weights,
 //! under timm's names, load through [`load_sknet_tensors`]; each stage
 //! output, the pooled features and the logits are checked against timm's.

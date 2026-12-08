@@ -3,7 +3,7 @@
 //! `testdata/voxtral/toy.safetensors` holds a tiny seeded
 //! `VoxtralRealtimeForConditionalGeneration`'s weights, under the names the
 //! published checkpoint gives them, and its answers, computed in float64
-//! (`tools/gen_voxtral_toy_fixtures.py`). The weights load through
+//! (`validation/tools/gen_voxtral_toy_fixtures.py`). The weights load through
 //! [`load_voxtral_realtime_tensors`], so the loader is under test too.
 
 use core::ops::Range;

@@ -1,16 +1,16 @@
 //! The toy models against `transformers`' own forward.
 //!
 //! `testdata/llama/` holds three tiny seeded `LlamaForCausalLM`s' weights and
-//! their answers, computed in float64 (`tools/gen_llama_toy_fixtures.py`):
-//! `toy`, Llama 2's shape (multi-head, the default rotary, a head of its
-//! own); `toy_llama3`, Llama 3.2's (grouped-query, Llama 3.1's NTK-by-parts
-//! scaling in all three of its bands, a tied head, and an `lm_head.weight`
-//! that is not the embedding, which a tied loader must not read); and
-//! `toy_yarn`, the same shape under `YaRN` in all three of its bands, its
-//! attention factor scaling the rotary tables, and a head of its own. Each
-//! geometry comes from its `config.json` through [`llama_config_from_path`],
-//! and the weights load through [`load_llama_tensors`], so the loader is
-//! under test too.
+//! their answers, computed in float64
+//! (`validation/tools/gen_llama_toy_fixtures.py`): `toy`, Llama 2's shape
+//! (multi-head, the default rotary, a head of its own); `toy_llama3`, Llama
+//! 3.2's (grouped-query, Llama 3.1's NTK-by-parts scaling in all three of its
+//! bands, a tied head, and an `lm_head.weight` that is not the embedding, which
+//! a tied loader must not read); and `toy_yarn`, the same shape under `YaRN` in
+//! all three of its bands, its attention factor scaling the rotary tables, and
+//! a head of its own. Each geometry comes from its `config.json` through
+//! [`llama_config_from_path`], and the weights load through
+//! [`load_llama_tensors`], so the loader is under test too.
 
 use burn::prelude::*;
 use serial_test::serial;

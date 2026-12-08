@@ -2,13 +2,13 @@
 //!
 //! `testdata/qwen3/toy.safetensors` holds a tiny seeded `Qwen3ForCausalLM`'s
 //! weights and its answers, computed in float64
-//! (`tools/gen_qwen3_toy_fixtures.py`), and an `lm_head.weight` that is not the
-//! embedding, which a tied loader must not read. `toy_untied.safetensors` is
-//! the same with a head of its own, which the logits are computed through.
-//! `toy_moe.safetensors` and `toy_moe_unnormalized.safetensors` are
-//! `Qwen3MoeForCausalLM`s (`tools/gen_qwen3_moe_toy_fixtures.py`), their
-//! experts stored one tensor per expert.
-//! Each geometry comes from its `config.json` through
+//! (`validation/tools/gen_qwen3_toy_fixtures.py`), and an `lm_head.weight` that
+//! is not the embedding, which a tied loader must not read.
+//! `toy_untied.safetensors` is the same with a head of its own, which the
+//! logits are computed through. `toy_moe.safetensors` and
+//! `toy_moe_unnormalized.safetensors` are `Qwen3MoeForCausalLM`s
+//! (`validation/tools/gen_qwen3_moe_toy_fixtures.py`), their experts stored one
+//! tensor per expert. Each geometry comes from its `config.json` through
 //! [`qwen3_config_from_path`], and the weights load through
 //! [`load_qwen3_tensors`], so the loader is under test too.
 
@@ -40,9 +40,9 @@ use crate::{
     },
 };
 /// The toys under `testdata/qwen3/`: a dense one tied and one untied, and
-/// the Qwen3 MoE toys (`tools/gen_qwen3_moe_toy_fixtures.py`), the middle of
-/// their three layers dense, their experts stored one tensor per expert;
-/// `norm_topk_prob` on, tied, and off, untied.
+/// the Qwen3 MoE toys (`validation/tools/gen_qwen3_moe_toy_fixtures.py`), the
+/// middle of their three layers dense, their experts stored one tensor per
+/// expert; `norm_topk_prob` on, tied, and off, untied.
 const TOYS: [&str; 4] = ["toy", "toy_untied", "toy_moe", "toy_moe_unnormalized"];
 
 /// A MoE toy's bf16 bound, over its largest logit. In bf16 a token's routing

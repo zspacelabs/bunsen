@@ -502,8 +502,8 @@ mod tests {
     }
 
     /// `torchaudio.compliance.kaldi.fbank`'s answers, computed in float64
-    /// (`tools/gen_kaldi_fbank_fixtures.py`). A float32 spectrum rounds
-    /// relative to a frame's peak energy, so the quietest bins (about 23
+    /// (`validation/tools/gen_kaldi_fbank_fixtures.py`). A float32 spectrum
+    /// rounds relative to a frame's peak energy, so the quietest bins (about 23
     /// nats below the loudest) carry the error: log features within `2e-3`
     /// absolute, energies within `2e-3` relative. (torchaudio's own float32
     /// run is off by up to `6.6e-4` there; this, measured on wgpu, by
