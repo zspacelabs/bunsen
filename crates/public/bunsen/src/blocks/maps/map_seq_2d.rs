@@ -21,6 +21,8 @@ use crate::{
         activation::BunsenActivationConfig,
         conv::ConvBlock2dConfig,
         maps::{
+            MapDrop2d,
+            MapResidual2d,
             MapStep2d,
             MapStep2dConfig,
             MapStep2dMeta,
@@ -396,6 +398,52 @@ impl MapSeq2d {
                 .into_iter()
                 .map(|s| s.with_drop_block(options))
                 .collect(),
+        }
+    }
+
+    /// The sequence's drops, nested ones included, in forward order
+    /// ([`MapStep2d::collect_drops`]).
+    pub fn drops(&self) -> Vec<&MapDrop2d> {
+        let mut out = Vec::new();
+        self.collect_drops(&mut out);
+        out
+    }
+
+    /// Pushes the sequence's drops onto `out` ([`Self::drops`]).
+    pub fn collect_drops<'a>(
+        &'a self,
+        out: &mut Vec<&'a MapDrop2d>,
+    ) {
+        self.steps.iter().for_each(|s| s.collect_drops(out));
+    }
+
+    /// The sequence's residuals, nested ones included, in forward order
+    /// ([`MapStep2d::collect_residuals`]).
+    pub fn residuals(&self) -> Vec<&MapResidual2d> {
+        let mut out = Vec::new();
+        self.collect_residuals(&mut out);
+        out
+    }
+
+    /// Pushes the sequence's residuals onto `out` ([`Self::residuals`]).
+    pub fn collect_residuals<'a>(
+        &'a self,
+        out: &mut Vec<&'a MapResidual2d>,
+    ) {
+        self.steps.iter().for_each(|s| s.collect_residuals(out));
+    }
+
+    /// The sequence with `f` applied to each of its residuals, in
+    /// [`Self::residuals`]' order ([`MapStep2d::map_residuals`]).
+    pub fn map_residuals<F>(
+        self,
+        f: &mut F,
+    ) -> Self
+    where
+        F: FnMut(MapResidual2d) -> MapResidual2d,
+    {
+        Self {
+            steps: self.steps.into_iter().map(|s| s.map_residuals(f)).collect(),
         }
     }
 

@@ -143,7 +143,7 @@ pub struct MapResidual2dConfig {
     pub layer_scale: Option<f64>,
 
     /// The probability the path is dropped (stochastic depth, training
-    /// only). It applies when there is a shortcut.
+    /// only); above 0 only with a shortcut, which the dropped path leaves.
     #[config(default = 0.0)]
     pub drop_path_prob: f64,
 
@@ -162,7 +162,8 @@ impl MapResidual2dConfig {
     /// Checks the residual's shape: a valid path; a shortcut that keeps the
     /// path's channels and stride (an identity: a path that keeps the
     /// input's); fixed channels for a pre-activation, a layer scale or a
-    /// projection; and a drop-path probability.
+    /// projection; and a drop-path probability, above 0 only with a
+    /// shortcut.
     ///
     /// # Errors
     ///
@@ -240,6 +241,14 @@ impl MapResidual2dConfig {
             MapShortcut2dConfig::PathOnly => {}
         }
         try_probability(self.drop_path_prob).context("drop_path_prob")?;
+        if self.drop_path_prob > 0.0 && matches!(self.shortcut, MapShortcut2dConfig::PathOnly) {
+            return Err(ConstraintError::custom(
+                OWNER,
+                "drop_path_prob",
+                "a path-only residual has no shortcut to leave when its path drops",
+            )
+            .into());
+        }
         Ok(())
     }
 }
@@ -416,17 +425,29 @@ impl MapResidual2d {
         }
     }
 
+    /// Whether the residual has a shortcut, which its path adds to: what a
+    /// dropped path leaves.
+    pub fn has_shortcut(&self) -> bool {
+        self.shortcut_kind != MapShortcutKind::PathOnly
+    }
+
     /// Sets the drop-path probability: a [`DropPath`] for a nonzero one, none
     /// for 0.
     ///
     /// # Panics
     ///
-    /// If `drop_path_prob` is not a probability.
+    /// If `drop_path_prob` is not a probability, or is above 0 on a residual
+    /// without a shortcut ([`Self::has_shortcut`]).
     pub fn with_drop_path_prob(
         self,
         drop_path_prob: f64,
     ) -> Self {
         let drop_path_prob = expect_probability(drop_path_prob);
+        assert!(
+            drop_path_prob == 0.0 || self.has_shortcut(),
+            "a drop path of probability {drop_path_prob} on a path-only residual, which has no \
+             shortcut to leave"
+        );
         let device = self.devices()[0].clone();
         Self {
             drop_path: drop_path_layer(drop_path_prob, &device)
@@ -462,7 +483,10 @@ mod tests {
             },
             norm::BunsenNormalizationConfig,
         },
-        errors::testing::ErrorMatcher,
+        errors::testing::{
+            ErrorMatcher,
+            text,
+        },
         support::testing::{
             cpu_device,
             seeded_tensor,
@@ -605,15 +629,14 @@ mod tests {
         }
     }
 
-    /// With no shortcut the residual is its path, then its activation; a
-    /// drop path does not apply.
+    /// With no shortcut the residual is its path, then its activation, in
+    /// training too. (A drop path on it is refused: `test_refusals`.)
     #[test]
     #[serial]
     fn test_path_only() {
         let device = cpu_device().autodiff();
         let r: MapResidual2d = MapResidual2dConfig::new(pair([4, 8], 2))
             .with_shortcut(MapShortcut2dConfig::PathOnly)
-            .with_drop_path_prob(0.9)
             .with_act(Some(BunsenActivationConfig::Relu))
             .init(&device);
         let x = seeded_tensor::<4>(3, [2, 4, 6, 7], Distribution::Default, &device);
@@ -713,10 +736,31 @@ mod tests {
         );
         illegal(MapResidual2dConfig::new(pools).with_layer_scale(Some(1.0)));
         illegal(MapResidual2dConfig::new(pair([4, 4], 1)).with_drop_path_prob(1.5));
-        // A path the projection changes is fine with no shortcut.
+        // A path the projection changes is fine with no shortcut, but then
+        // has none to leave when it drops.
         MapResidual2dConfig::new(pair([4, 8], 2))
             .with_shortcut(MapShortcut2dConfig::PathOnly)
             .try_validate()
             .unwrap();
+        ErrorMatcher::illegal()
+            .display(text::contains("drop_path_prob"))
+            .assert_err(
+                &MapResidual2dConfig::new(pair([4, 8], 2))
+                    .with_shortcut(MapShortcut2dConfig::PathOnly)
+                    .with_drop_path_prob(0.1)
+                    .try_validate(),
+            );
+    }
+
+    /// A drop path on a path-only residual panics.
+    #[test]
+    #[should_panic(expected = "path-only residual")]
+    fn test_drop_path_needs_a_shortcut() {
+        let device = cpu_device();
+        let residual = MapResidual2dConfig::new(pair([4, 8], 2))
+            .with_shortcut(MapShortcut2dConfig::PathOnly)
+            .init(&device);
+        assert!(!residual.has_shortcut());
+        let _ = residual.with_drop_path_prob(0.1);
     }
 }

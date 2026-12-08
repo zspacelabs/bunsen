@@ -59,10 +59,7 @@ use crate::{
         WithOkOrPanic,
     },
     ops::drop::DropBlockOptions,
-    support::validators::{
-        expect_probability,
-        try_probability,
-    },
+    support::validators::try_probability,
 };
 
 /// The view shared by [`ConvNetStructureConfig`] and [`ConvNetModel`]: what a
@@ -549,15 +546,10 @@ impl ResultDType for ConvNetModel {
 }
 
 impl ConvNetModel {
-    /// Every stage's residual steps (its units), in order.
+    /// Every stage's residuals, nested ones included (an aggregation's
+    /// chain's), in forward order ([`MapSeq2d::residuals`]).
     pub fn residuals(&self) -> impl Iterator<Item = &MapResidual2d> {
-        self.stages
-            .iter()
-            .flat_map(|stage| &stage.steps)
-            .filter_map(|step| match step {
-                MapStep2d::Residual(unit) => Some(unit),
-                _ => None,
-            })
+        self.stages.iter().flat_map(|stage| stage.residuals())
     }
 
     /// The logits: the head over the pre-pool map.
@@ -719,46 +711,69 @@ impl ConvNetModel {
         }
     }
 
-    /// Applies timm's stochastic-depth schedule to every residual step.
+    /// Applies timm's stochastic-depth schedule to every residual with a
+    /// shortcut, nested ones included ([`MapSeq2d::residuals`]: those in an
+    /// aggregation's chain, as `YOLOv8`'s, and in a residual's path).
     ///
-    /// Residual step `i` of the net's `n` (counting every stage's) gets a
-    /// drop-path probability of `drop_path_rate * i / (n - 1)`: 0 at the
-    /// first, `drop_path_rate` at the last (and 0 for a net of one, where
-    /// timm divides by zero). This is the rule of `make_blocks` in timm's
-    /// `resnet.py`, the linear ramp [`linear_drop_path_rate_schedule`] gives.
+    /// Residual `i` of the net's `n` gets a drop-path probability of
+    /// `drop_path_rate * i / (n - 1)`: 0 at the first, `drop_path_rate` at
+    /// the last (and 0 for a net of one, where timm divides by zero). This is
+    /// the rule of `make_blocks` in timm's `resnet.py`, the linear ramp
+    /// [`linear_drop_path_rate_schedule`] gives. A residual without a shortcut
+    /// ([`MapResidual2d::has_shortcut`]) has nothing to leave when its path
+    /// drops, so it takes no rate and is not counted.
+    ///
+    /// # Errors
+    ///
+    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if
+    /// `drop_path_rate` is not a probability, or if it is above 0 and the net
+    /// has no residual with a shortcut.
+    pub fn try_with_stochastic_path_depth(
+        self,
+        drop_path_rate: f64,
+    ) -> BunsenResult<Self> {
+        let drop_path_rate = try_probability(drop_path_rate).context("drop_path_rate")?;
+        let n = self.residuals().filter(|r| r.has_shortcut()).count();
+        if drop_path_rate > 0.0 && n == 0 {
+            return Err(ConstraintError::custom(
+                "ConvNetModel",
+                "drop_path_rate",
+                "the net has no residual with a shortcut to drop a path of",
+            )
+            .into());
+        }
+        if n == 0 {
+            return Ok(self);
+        }
+        let mut rates = linear_drop_path_rate_schedule(drop_path_rate, n).into_iter();
+        Ok(self.map_stages(|stages| {
+            stages
+                .into_iter()
+                .map(|stage| {
+                    stage.map_residuals(&mut |unit| {
+                        if unit.has_shortcut() {
+                            unit.with_drop_path_prob(rates.next().expect("a rate per residual"))
+                        } else {
+                            unit
+                        }
+                    })
+                })
+                .collect()
+        }))
+    }
+
+    /// The panicking twin of
+    /// [`try_with_stochastic_path_depth`](Self::try_with_stochastic_path_depth).
     ///
     /// # Panics
     ///
-    /// If `drop_path_rate` is not a probability.
+    /// As its twin's errors.
     pub fn with_stochastic_path_depth(
         self,
         drop_path_rate: f64,
     ) -> Self {
-        let drop_path_rate = expect_probability(drop_path_rate);
-        let n = self
-            .stages
-            .iter()
-            .flat_map(|stage| &stage.steps)
-            .filter(|step| matches!(step, MapStep2d::Residual(_)))
-            .count();
-        let mut rates = linear_drop_path_rate_schedule(drop_path_rate, n).into_iter();
-        self.map_stages(|stages| {
-            stages
-                .into_iter()
-                .map(|stage| MapSeq2d {
-                    steps: stage
-                        .steps
-                        .into_iter()
-                        .map(|step| match step {
-                            MapStep2d::Residual(unit) => MapStep2d::Residual(
-                                unit.with_drop_path_prob(rates.next().expect("a rate per unit")),
-                            ),
-                            other => other,
-                        })
-                        .collect(),
-                })
-                .collect()
-        })
+        self.try_with_stochastic_path_depth(drop_path_rate)
+            .ok_or_panic()
     }
 
     /// Applies timm's `DropBlock` schedule to the drops of the
@@ -780,13 +795,14 @@ impl ConvNetModel {
     ///
     /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if `drop_prob` is
     /// not a probability, or if it is above 0 and the model has fewer than 2
-    /// stages.
+    /// stages; as
+    /// [`try_with_drop_block_options`](Self::try_with_drop_block_options).
     pub fn try_with_stochastic_drop_block(
         self,
         drop_prob: f64,
     ) -> BunsenResult<Self> {
         let options = standard_drop_block_options(drop_prob, self.stages.len())?;
-        Ok(self.with_drop_block_options(options))
+        self.try_with_drop_block_options(options)
     }
 
     /// The panicking twin of
@@ -802,26 +818,65 @@ impl ConvNetModel {
         self.try_with_stochastic_drop_block(drop_prob).ok_or_panic()
     }
 
-    /// Sets each stage's drops
+    /// Sets each stage's drops, nested ones included
     /// ([`MapSeq2d::with_drop_block`]): `options` has one entry per stage,
     /// `None` turning them off (a drop probability of 0).
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// If `options` does not have one entry per stage.
-    pub fn with_drop_block_options(
+    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if `options` does
+    /// not have one entry per stage, or gives a nonzero drop probability to a
+    /// stage with no drop ([`MapSeq2d::drops`]): a net whose units have no
+    /// drop site, as `YOLOv8`'s, has nowhere to drop blocks.
+    pub fn try_with_drop_block_options(
         self,
         options: Vec<Option<DropBlockOptions>>,
-    ) -> Self {
-        assert_eq!(options.len(), self.stages.len(), "one option per stage");
+    ) -> BunsenResult<Self> {
+        const OWNER: &str = "ConvNetModel";
+        if options.len() != self.stages.len() {
+            return Err(ConstraintError::custom(
+                OWNER,
+                "options",
+                format!(
+                    "one per stage: {} for {} stages",
+                    options.len(),
+                    self.stages.len()
+                ),
+            )
+            .into());
+        }
+        for (idx, (stage, options)) in self.stages.iter().zip(&options).enumerate() {
+            let drops = options.as_ref().is_some_and(|o| o.drop_prob > 0.0);
+            if drops && stage.drops().is_empty() {
+                return Err(ConstraintError::custom(
+                    OWNER,
+                    "options",
+                    format!("stage {idx} has no drop site to drop blocks at"),
+                )
+                .into());
+            }
+        }
         let off = DropBlockOptions::default().with_drop_prob(0.0);
-        self.map_stages(|stages| {
+        Ok(self.map_stages(|stages| {
             stages
                 .into_iter()
                 .zip(options)
                 .map(|(stage, options)| stage.with_drop_block(options.as_ref().unwrap_or(&off)))
                 .collect()
-        })
+        }))
+    }
+
+    /// The panicking twin of
+    /// [`try_with_drop_block_options`](Self::try_with_drop_block_options).
+    ///
+    /// # Panics
+    ///
+    /// As its twin's errors.
+    pub fn with_drop_block_options(
+        self,
+        options: Vec<Option<DropBlockOptions>>,
+    ) -> Self {
+        self.try_with_drop_block_options(options).ok_or_panic()
     }
 
     /// Applies `f` to the stages.

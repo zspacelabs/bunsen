@@ -666,19 +666,92 @@ impl MapStep2d {
     }
 
     /// Sets the step's drops to `options`: a drop's, and those in a
-    /// residual's path or an aggregation's chain, recursively. Other steps
+    /// residual's path, an aggregation's chain or a drop's wrapped steps,
+    /// recursively ([`collect_drops`](Self::collect_drops)'s). Other steps
     /// are unchanged.
     pub fn with_drop_block(
         self,
         options: &DropBlockOptions,
     ) -> Self {
         match self {
-            Self::Drop(d) => Self::Drop(d.with_options(options)),
+            Self::Drop(d) => Self::Drop(
+                MapDrop2d {
+                    inner: d.inner.with_drop_block(options),
+                    ..d
+                }
+                .with_options(options),
+            ),
             Self::Residual(r) => Self::Residual(MapResidual2d {
                 path: r.path.with_drop_block(options),
                 ..r
             }),
             Self::Aggregate(a) => Self::Aggregate(a.with_drop_block(options)),
+            other => other,
+        }
+    }
+
+    /// Pushes the step's drops onto `out`, in forward order: a drop, then
+    /// those in its wrapped steps; those in a residual's path and an
+    /// aggregation's chain.
+    pub fn collect_drops<'a>(
+        &'a self,
+        out: &mut Vec<&'a MapDrop2d>,
+    ) {
+        match self {
+            Self::Drop(d) => {
+                out.push(d);
+                d.inner.collect_drops(out);
+            }
+            Self::Residual(r) => r.path.collect_drops(out),
+            Self::Aggregate(a) => a.chain.collect_drops(out),
+            _ => {}
+        }
+    }
+
+    /// Pushes the step's residuals onto `out`, in forward order: a residual,
+    /// then those in its path; those in an aggregation's chain and in a
+    /// drop's wrapped steps.
+    pub fn collect_residuals<'a>(
+        &'a self,
+        out: &mut Vec<&'a MapResidual2d>,
+    ) {
+        match self {
+            Self::Residual(r) => {
+                out.push(r);
+                r.path.collect_residuals(out);
+            }
+            Self::Aggregate(a) => a.chain.collect_residuals(out),
+            Self::Drop(d) => d.inner.collect_residuals(out),
+            _ => {}
+        }
+    }
+
+    /// The step with `f` applied to each of its residuals, in
+    /// [`collect_residuals`](Self::collect_residuals)' order: a residual
+    /// before those in its path.
+    pub fn map_residuals<F>(
+        self,
+        f: &mut F,
+    ) -> Self
+    where
+        F: FnMut(MapResidual2d) -> MapResidual2d,
+    {
+        match self {
+            Self::Residual(r) => {
+                let r = f(r);
+                Self::Residual(MapResidual2d {
+                    path: r.path.map_residuals(f),
+                    ..r
+                })
+            }
+            Self::Aggregate(a) => Self::Aggregate(MapAggregate2d {
+                chain: a.chain.map_residuals(f),
+                ..a
+            }),
+            Self::Drop(d) => Self::Drop(MapDrop2d {
+                inner: d.inner.map_residuals(f),
+                ..d
+            }),
             other => other,
         }
     }
