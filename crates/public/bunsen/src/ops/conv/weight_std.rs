@@ -7,6 +7,7 @@ use burn::{
     },
     prelude::Tensor,
     tensor::{
+        DType,
         module::conv2d,
         ops::ConvOptions,
     },
@@ -36,13 +37,7 @@ pub fn weight_standardized_conv2d(
     input: Tensor<4>,
     eps: f64,
 ) -> Tensor<4> {
-    let weight = conv.weight.val();
-    let [out_channels, in_per_group, kh, kw] = weight.dims();
-    let flat = weight.reshape([out_channels, in_per_group * kh * kw]);
-    let mean = flat.clone().mean_dim(1);
-    let centered = flat - mean;
-    let var = centered.clone().square().mean_dim(1);
-    let weight = (centered / (var + eps).sqrt()).reshape([out_channels, in_per_group, kh, kw]);
+    let weight = standardized_conv_weight(conv.weight.val(), eps);
 
     let ((top, bottom), (left, right)) = match conv.padding {
         PaddingConfig2d::Explicit(top, left, bottom, right) => ((top, bottom), (left, right)),
@@ -62,6 +57,36 @@ pub fn weight_standardized_conv2d(
             conv.groups,
         ),
     )
+}
+
+/// A conv weight standardized as [`weight_standardized_conv2d`] does: each
+/// output channel's filter shifted to mean 0 and scaled to variance 1 (the
+/// biased variance, `eps` added under the root). Computed in f32, whatever the
+/// weight's dtype; the result has the weight's dtype.
+///
+/// # Arguments
+///
+/// - `weight`: `[out_channels, in_per_group, k_h, k_w]`.
+/// - `eps`: added to each filter's variance.
+///
+/// # Returns
+///
+/// The standardized weight, in `weight`'s shape.
+pub fn standardized_conv_weight(
+    weight: Tensor<4>,
+    eps: f64,
+) -> Tensor<4> {
+    let dtype = weight.dtype();
+    let [out_channels, in_per_group, kh, kw] = weight.dims();
+    let flat = weight
+        .cast(DType::F32)
+        .reshape([out_channels, in_per_group * kh * kw]);
+    let mean = flat.clone().mean_dim(1);
+    let centered = flat - mean;
+    let var = centered.clone().square().mean_dim(1);
+    (centered / (var + eps).sqrt())
+        .reshape([out_channels, in_per_group, kh, kw])
+        .cast(dtype)
 }
 
 #[cfg(test)]

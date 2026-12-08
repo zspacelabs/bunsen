@@ -43,13 +43,17 @@ use timm_model_validation::{
 /// value: `|bunsen - reference| <= absolute + relative * |reference|`, as
 /// `(relative, absolute)`.
 ///
-/// Measured (2026-12-07, card 1): at most 0.41 (`yolov8x-cls`; 0.11 to 0.23
-/// on the others), on logits up to 33 in size, every top class the
-/// reference's. The absolute bound is about 1.5 times the largest. The
-/// reference's own f16 (torch on the CPU) is 0.014 to 0.026 from its
-/// float64: bunsen's f16 on CUDA is 5 to 16 times further, which this check
-/// records and does not explain.
-const F16_LOGITS: (f32, f32) = (0.0, 0.6);
+/// Measured (2026-12-08, card 1): 0.027 to 0.032, on logits up to 33 in
+/// size, every top class the reference's; the reference's own f16 (torch on
+/// the CPU) is 0.014 to 0.026 from its float64. The absolute bound is about
+/// 1.5 times the largest.
+///
+/// It holds because the f16 convs sum in f32
+/// ([`Conv2dVariantOptions::forward`](bunsen::ops::conv::Conv2dVariantOptions::forward)
+/// runs them as `unfold_conv2d` on CUDA): cubecl's direct conv kernel, which
+/// sums in f16, put the same rows at 0.11 to 0.41
+/// (`crates/dev/burn_bug_repro/src/half_conv.rs`).
+const F16_LOGITS: (f32, f32) = (0.0, 0.05);
 
 /// The values of `x` as `f32`s.
 fn host<const D: usize>(x: Tensor<D>) -> Vec<f32> {

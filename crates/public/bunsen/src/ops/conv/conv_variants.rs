@@ -9,16 +9,23 @@ use burn::{
         conv::Conv2d,
     },
     prelude::Tensor,
+    tensor::DType,
 };
 
 use super::{
     get_same_padding,
     pad_same,
+    standardized_conv_weight,
+    unfold_conv2d,
+    unfold_conv2d_supports,
     weight_standardized_conv2d,
 };
-use crate::errors::{
-    BunsenResult,
-    ConstraintError,
+use crate::{
+    burner::device::is_cubecl_device,
+    errors::{
+        BunsenResult,
+        ConstraintError,
+    },
 };
 
 /// timm's conv variants, as one value: how a conv's input is padded and
@@ -89,6 +96,13 @@ impl Conv2dVariantOptions {
 
     /// `conv`'s forward over `input` under the variant.
     ///
+    /// A half-precision (f16, bf16) input on a cubecl device runs as
+    /// [`unfold_conv2d`], when the conv has one group, no dilation, explicit
+    /// (or no) padding and a geometry [`unfold_conv2d_supports`]: the cubecl
+    /// backends' direct conv kernel sums in the half dtype, their matmul in f32
+    /// (`crates/dev/burn_bug_repro/src/half_conv.rs`). Any other conv runs as
+    /// burn's.
+    ///
     /// # Arguments
     ///
     /// - `conv`: the conv; unpadded (`Valid`) under `same_pad`.
@@ -107,11 +121,41 @@ impl Conv2dVariantOptions {
             true => pad_same(input, conv.kernel_size, conv.stride, conv.dilation, 0.0),
             false => input,
         };
+        if let Some(padding) = unfold_padding(conv, &input) {
+            let weight = match self.weight_std {
+                Some(eps) => standardized_conv_weight(conv.weight.val(), eps),
+                None => conv.weight.val(),
+            };
+            let bias = conv.bias.as_ref().map(|bias| bias.val());
+            return unfold_conv2d(input, weight, bias, conv.stride, padding);
+        }
         match self.weight_std {
             Some(eps) => weight_standardized_conv2d(conv, input, eps),
             None => conv.forward(input),
         }
     }
+}
+
+/// The `[(top, bottom), (left, right)]` padding [`unfold_conv2d`] takes for
+/// `conv` over `input`, when [`Conv2dVariantOptions::forward`] runs it so: a
+/// half-precision input on a cubecl device, one group, no dilation, explicit
+/// (or no) padding, and a geometry [`unfold_conv2d_supports`]; `None`
+/// otherwise.
+fn unfold_padding(
+    conv: &Conv2d,
+    input: &Tensor<4>,
+) -> Option<[(usize, usize); 2]> {
+    let padding = match conv.padding {
+        PaddingConfig2d::Explicit(top, left, bottom, right) => [(top, bottom), (left, right)],
+        PaddingConfig2d::Valid => [(0, 0), (0, 0)],
+        PaddingConfig2d::Same => return None,
+    };
+    let runs = matches!(input.dtype(), DType::F16 | DType::BF16)
+        && conv.groups == 1
+        && conv.dilation == [1, 1]
+        && unfold_conv2d_supports(conv.kernel_size, conv.stride)
+        && is_cubecl_device(&input.device());
+    runs.then_some(padding)
 }
 
 #[cfg(test)]
@@ -193,5 +237,57 @@ mod tests {
         let expected = weight_standardized_conv2d(&conv, x.pad((2, 3, 2, 3), 0.0), 1e-8);
         ours.into_data()
             .assert_approx_eq::<f32>(&expected.into_data(), Tolerance::rel_abs(1e-5, 1e-5));
+    }
+
+    /// On a cubecl device that computes in f16, an f16 conv (here 2304 terms
+    /// per output) sums in f32: its error from f32, on the same f16-rounded
+    /// operands, is the matmul's (about 2e-4), not the direct conv kernel's
+    /// (about 6e-3). Weight standardization runs on the same path.
+    #[test]
+    #[serial]
+    fn test_half_conv_sums_in_f32_on_cubecl() {
+        use crate::{
+            burner::dtypes::{
+                DTypeUsage,
+                dtype_usage,
+            },
+            support::testing::performance_device,
+        };
+        let device = performance_device();
+        if !is_cubecl_device(&device)
+            || !dtype_usage(&device, DType::F16).contains(DTypeUsage::Arithmetic)
+        {
+            return;
+        }
+        let conv = Conv2dConfig::new([256, 64], [3, 3])
+            .with_padding(PaddingConfig2d::Explicit(1, 1, 1, 1))
+            .init(&device);
+        let conv = Conv2d {
+            weight: conv.weight.map(|w| w.cast(DType::F16).cast(DType::F32)),
+            ..conv
+        };
+        let x = seeded_tensor::<4>(104, [2, 256, 12, 12], Distribution::Default, &device)
+            .cast(DType::F16)
+            .cast(DType::F32);
+        let half = {
+            use burn::module::Module;
+            conv.clone()
+                .map(&mut crate::burner::module::DTypeMapper::new(DType::F16))
+        };
+        for weight_std in [None, Some(1e-6)] {
+            let variant = Conv2dVariantOptions::new().with_weight_std(weight_std);
+            let expected = variant.forward(&conv, x.clone());
+            let got = variant.forward(&half, x.clone().cast(DType::F16));
+            assert_eq!(got.dtype(), DType::F16);
+            let error = (got.cast(DType::F32) - expected.clone())
+                .abs()
+                .mean()
+                .into_scalar::<f32>()
+                / expected.abs().mean().into_scalar::<f32>();
+            assert!(
+                error < 1e-3,
+                "weight_std {weight_std:?}: relative error {error:.2e}"
+            );
+        }
     }
 }

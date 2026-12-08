@@ -3,6 +3,8 @@
 //! [`max_buffer_bytes`] is the largest buffer a device holds: one tensor's
 //! storage, which a backend may cap below the device's memory. A tensor over
 //! it (a large vocabulary's float32 token table) is stored in pieces.
+//! [`is_cubecl_device`] says whether a device runs cubecl's kernels, for a
+//! workaround that only they need.
 //!
 //! A [`DeviceSession`] is a [`Device`] that is idle when it goes away: on
 //! drop, or [`close`](DeviceSession::close), it waits for the device to
@@ -128,6 +130,19 @@ fn max_buffer_bytes_of(name: &str) -> Option<u64> {
         .then_some(WGPU_MAX_BUFFER_BYTES)
 }
 
+/// Whether `device` runs cubecl's kernels (CUDA, wgpu, Vulkan, Metal), by its
+/// backend's dispatch name; the CPU backend's are its own.
+pub fn is_cubecl_device(device: &Device) -> bool {
+    use burn_backend::Backend;
+    is_cubecl_name(&burn_dispatch::Dispatch::name(device.as_dispatch()))
+}
+
+/// [`is_cubecl_device`] of a backend by its dispatch name
+/// (`dispatch<fusion<cubecl<wgpu<..>>>>`).
+fn is_cubecl_name(name: &str) -> bool {
+    name.contains("cubecl<")
+}
+
 /// The bytes `device` holds for a workload, or `None` where nothing reports
 /// a figure: what a tool sizes the models it chooses against.
 ///
@@ -227,6 +242,14 @@ mod tests {
             None
         );
         assert_eq!(WGPU_MAX_BUFFER_BYTES, (1 << 31) - 4);
+    }
+
+    #[test]
+    fn test_is_cubecl_device() {
+        assert!(!is_cubecl_device(&cpu_device()));
+        assert!(is_cubecl_name("dispatch<fusion<cubecl<wgpu<vulkan>>>>"));
+        assert!(is_cubecl_name("dispatch<cubecl<cuda<f32>>>"));
+        assert!(!is_cubecl_name("dispatch<flex>"));
     }
 
     /// The performance device on wgpu is capped.

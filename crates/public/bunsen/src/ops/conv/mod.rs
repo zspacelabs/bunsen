@@ -41,6 +41,11 @@
 //! - **Patch convolution.** [`patch_conv2d`] runs a `Conv2d` whose stride is
 //!   its kernel (a patch embedding) as one matmul, channels last: as exact as
 //!   the backend's matmul, where a conv kernel may not be.
+//! - **Unfold convolution.** [`unfold_conv2d`] runs any one-group, undilated
+//!   conv as one matmul over its input's unfolded windows (im2col), summed as
+//!   the backend's matmul sums. [`Conv2dVariantOptions`] runs half-precision
+//!   convs on the cubecl backends so, whose direct conv kernel sums in the half
+//!   dtype.
 //! - **Streams.** [`CausalConvStreamContext`], one stream through a causal
 //!   convolution: the inputs a later call still needs, windowed as the whole
 //!   forward is, so the chunking is not observable; [`CausalPadding`], what its
@@ -61,6 +66,7 @@ mod conv_variants;
 mod midpoint_filter;
 mod patch_conv;
 mod same_padding;
+mod unfold_conv;
 mod weight_std;
 
 pub use causal_stream::*;
@@ -70,4 +76,5 @@ pub use conv_variants::*;
 pub use midpoint_filter::*;
 pub use patch_conv::*;
 pub use same_padding::*;
+pub use unfold_conv::*;
 pub use weight_std::*;
