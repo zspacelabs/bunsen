@@ -1325,6 +1325,26 @@ presets (the default starred) and aliases; each command's `list` adds licences a
 * timm/regnetz_040_h.ra3_in1k: [117.1 MB]
   timm's `regnetz_040_h`, its `ra3_in1k` weights.
 
+# contract: yolo-classifier
+# A YOLO image classifier: an Ultralytics release file (a pickled module,
+# its weights in fp16) in the geometry its build states.
+# publisher: ultralytics - Ultralytics, the YOLO releases' publisher.
+
+* ultralytics/yolov8n-cls: [6.3 MB f16]
+  Ultralytics YOLOv8n-cls (nano), an ImageNet-1k classifier.
+
+* ultralytics/yolov8s-cls: [13.6 MB f16]
+  Ultralytics YOLOv8s-cls (small), an ImageNet-1k classifier.
+
+* ultralytics/yolov8m-cls: [35.0 MB f16]
+  Ultralytics YOLOv8m-cls (medium), an ImageNet-1k classifier.
+
+* ultralytics/yolov8l-cls: [75.9 MB f16]
+  Ultralytics YOLOv8l-cls (large), an ImageNet-1k classifier.
+
+* ultralytics/yolov8x-cls: [115.8 MB f16]
+  Ultralytics YOLOv8x-cls (extra-large), an ImageNet-1k classifier.
+
 # contract: vit-classifier
 # A ViT image encoder, or classifier: a timm hub repo's checkpoint
 # (safetensors, or an older repo's PyTorch state dict) and `config.json`.
