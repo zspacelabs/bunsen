@@ -62,6 +62,9 @@
 //!   [`default_sknet_factory`](sknet::pretrained::default_sknet_factory).
 //! - [`swin`]: the Swin Transformer, V1 (with the Swin-S3 geometries) and V2,
 //!   built as the generic staged vision encoder, with timm's hub repos.
+//! - [`yolo`] (preview): Ultralytics' YOLO classifiers, `YOLOv8`'s, built as
+//!   the generic conv net from a generation's layer table at a scale; the
+//!   prefabs of the released geometries.
 //!
 //! [`pretrained`] is every kit's pretrained pathway at once: each kit's
 //! factory, type-erased, as one table a tool loads any image kit's model
@@ -81,3 +84,4 @@ pub mod sknet;
 pub mod swin;
 pub mod vit;
 pub mod xcit;
+pub mod yolo;
