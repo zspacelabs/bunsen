@@ -705,7 +705,7 @@ crates:
       timm/seresnextaa101d_32x8d.sw_in12k_ft_in1k_288:
         size: small
         gb: 0.48
-        core: false
+        core: true
         dtypes: [f32]
         varies: the knobs together (grouped mixers, a deep stem, average-pool shortcuts,
           squeeze-excite, average-pool anti-aliasing), at 288 pixels
@@ -725,7 +725,7 @@ crates:
       timm/vit_base_patch16_224.augreg2_in21k_ft_in1k:
         size: small
         gb: 0.45
-        core: false
+        core: true
         dtypes: [f32]
         varies: ViT-B/16 - the class token's pool, AugReg's in21k pretraining fine-tuned on in1k
       timm/vit_small_patch16_224.augreg_in21k:
@@ -749,7 +749,7 @@ crates:
       timm/vit_base_patch32_clip_224.laion400m_e32:
         size: small
         gb: 0.46
-        core: false
+        core: true
         dtypes: [f32]
         varies: a CLIP image tower - pre-norm, a 512-wide projection head, no labels
       timm/vit_small_patch16_224.dino:
@@ -781,7 +781,7 @@ crates:
       timm/vit_small_patch14_reg4_dinov2.lvd142m:
         size: small
         gb: 0.19
-        core: false
+        core: true
         dtypes: [f32]
         varies: DINOv2 with registers - a headless tower at 518, layer scale
       timm/vit_xsmall_patch16_clip_224.tinyclip_yfcc15m:
@@ -817,7 +817,7 @@ crates:
       timm/vit_base_patch16_siglip_224.webli:
         size: small
         gb: 0.47
-        core: false
+        core: true
         dtypes: [f32]
         varies: SigLIP's attention pool - a latent query over the patch tokens, headless
       timm/vit_base_patch32_siglip_256.v2_webli:
@@ -848,7 +848,7 @@ crates:
       timm/vit_small_r26_s32_224.augreg_in21k_ft_in1k:
         size: small
         gb: 0.15
-        core: false
+        core: true
         dtypes: [f32]
         varies: a hybrid - a non-preact ResNetV2 of four stages, SAME-padded, before 1x1 patches
       timm/vit_base_r50_s16_384.orig_in21k_ft_in1k:
@@ -872,7 +872,7 @@ crates:
       timm/regnety_032.ra_in1k:
         size: small
         gb: 0.18
-        core: false
+        core: true
         dtypes: [f32]
         varies: timm's RegNetY - the squeeze-excite after the mixer
       timm/regnety_008_tv.tv2_in1k:
@@ -926,7 +926,7 @@ crates:
       timm/resnetv2_50x1_bit.goog_in21k_ft_in1k:
         size: small
         gb: 0.2
-        core: false
+        core: true
         dtypes: [f32]
         varies: BiT - weight-standardized convs, group norms, the fixed stem; a fine-tune at 448
       timm/resnetv2_50x1_bit.goog_in21k:
@@ -962,7 +962,7 @@ crates:
       timm/res2net50_26w_4s.in1k:
         size: small
         gb: 0.1
-        core: false
+        core: true
         dtypes: [f32]
         varies: Res2Net's scale split - four hierarchical 26-wide chunks per 64 planes
       timm/res2next50.in1k:
@@ -986,7 +986,7 @@ crates:
       timm/resnest50d.in1k:
         size: small
         gb: 0.11
-        core: false
+        core: true
         dtypes: [f32]
         varies: ResNeSt-50 - radix-2 split attention on the deep stem
       timm/resnest50d_4s2x40d.in1k:
@@ -1004,7 +1004,7 @@ crates:
       timm/skresnet18.ra_in1k:
         size: small
         gb: 0.05
-        core: false
+        core: true
         dtypes: [f32]
         varies: SKNet's selective kernel as a basic block's first conv, its input split
       timm/skresnet34.ra_in1k:
@@ -1028,7 +1028,7 @@ crates:
       timm/deit_base_distilled_patch16_224.fb_in1k:
         size: small
         gb: 0.46
-        core: false
+        core: true
         dtypes: [f32]
         varies: a distilled DeiT - the distillation token and its classifier, averaged with the
           class token's
@@ -1041,7 +1041,7 @@ crates:
       timm/beit_base_patch16_224.in22k_ft_in22k_in1k:
         size: small
         gb: 0.35
-        core: false
+        core: true
         dtypes: [f32]
         varies: BEiT - query and value biases without a key bias, each layer's own relative
           position bias over the patch grid and the class token, no position embedding, the patch
@@ -1061,7 +1061,7 @@ crates:
       timm/cait_xxs24_224.fb_dist_in1k:
         size: small
         gb: 0.05
-        core: false
+        core: true
         dtypes: [f32]
         varies: CaiT - talking-heads attention, the class token joining after the transformer in
           two class-attention blocks that update it alone, the final norm after them
@@ -1080,7 +1080,7 @@ crates:
       timm/xcit_nano_12_p16_224.fb_in1k:
         size: small
         gb: 0.01
-        core: false
+        core: true
         dtypes: [f32]
         varies: XCiT - a conv stem, a Fourier position encoding, attention over channels with a
           local patch interaction over the grid, the class token joining after them in two
@@ -1101,7 +1101,7 @@ crates:
       timm/swin_tiny_patch4_window7_224.ms_in1k:
         size: small
         gb: 0.11
-        core: false
+        core: true
         dtypes: [f32]
         varies: Swin - shifted-window attention, a learnt relative position bias table, pre-norm
           blocks, patch merges normed before their reduction
@@ -1121,7 +1121,7 @@ crates:
       timm/swinv2_tiny_window8_256.ms_in1k:
         size: small
         gb: 0.11
-        core: false
+        core: true
         dtypes: [f32]
         varies: Swin V2 - shifted-window cosine attention, the continuous position bias, res-post
           norms, patch merges between stages
