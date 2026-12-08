@@ -52,14 +52,30 @@ use crate::{
                 BlurPool2dConfig,
                 BlurPool2dMeta,
             },
+            attention::{
+                ChannelAttention,
+                ChannelAttentionConfig,
+                SqueezeExciteMeta,
+            },
             drop::drop_block::{
                 DropBlock2d,
                 DropBlock2dConfig,
+            },
+            mixers::{
+                Res2Conv,
+                Res2ConvConfig,
+                SelectiveKernel,
+                SelectiveKernelConfig,
+                SplitAttn,
+                SplitAttnConfig,
             },
         },
         maps::{
             ConstantPad2d,
             ConstantPad2dConfig,
+            MapResidual2d,
+            MapResidual2dConfig,
+            MapResidual2dMeta,
         },
     },
     burner::module::ModuleInit,
@@ -67,9 +83,12 @@ use crate::{
         BunsenResult,
         ConstraintError,
     },
-    ops::conv::{
-        get_same_padding,
-        pad_same,
+    ops::{
+        conv::{
+            get_same_padding,
+            pad_same,
+        },
+        drop::DropBlockOptions,
     },
 };
 
@@ -105,6 +124,8 @@ pub trait MapStep2dMeta {
 
 /// [`MapStep2d`] Config.
 #[derive(Config, Debug)]
+// A few per sequence: the variants' size gap costs nothing worth a box.
+#[allow(clippy::large_enum_variant)]
 pub enum MapStep2dConfig {
     /// A conv, then a norm and an activation.
     Conv(ConvBlock2dConfig),
@@ -136,6 +157,21 @@ pub enum MapStep2dConfig {
     /// A drop block (training only; the identity at a drop probability of
     /// 0).
     DropBlock(DropBlock2dConfig),
+
+    /// A channel attention: the map's channels gated by the map.
+    ChannelAttention(ChannelAttentionConfig),
+
+    /// A scale split (a spatial mixer).
+    Res2(Res2ConvConfig),
+
+    /// Split attention (a spatial mixer).
+    SplitAttn(SplitAttnConfig),
+
+    /// A selective kernel (a spatial mixer).
+    SelectiveKernel(SelectiveKernelConfig),
+
+    /// A residual around an inner sequence.
+    Residual(MapResidual2dConfig),
 }
 
 /// One axis' pool output length: `size` padded by `before` and `after`,
@@ -262,12 +298,18 @@ impl MapStep2dMeta for MapStep2dConfig {
             Self::Conv(c) => Some(ConvBlock2dMeta::in_channels(c)),
             Self::PreActConv(c) => Some(ConvBlock2dMeta::in_channels(c)),
             Self::NormAct(c) => norm_act_channels(c.norm.num_features()),
+            Self::ChannelAttention(ChannelAttentionConfig::Se(c)) => Some(c.channels),
+            Self::Res2(c) => Some(c.channels()),
+            Self::SplitAttn(c) => Some(c.in_channels()),
+            Self::SelectiveKernel(c) => Some(c.in_channels()),
+            Self::Residual(c) => MapResidual2dMeta::in_channels(c),
             Self::Act(_)
             | Self::MaxPool(_)
             | Self::AvgPool(_)
             | Self::Pad(_)
             | Self::Blur(_)
-            | Self::DropBlock(_) => None,
+            | Self::DropBlock(_)
+            | Self::ChannelAttention(ChannelAttentionConfig::Eca(_)) => None,
         }
     }
 
@@ -278,6 +320,10 @@ impl MapStep2dMeta for MapStep2dConfig {
         match self {
             Self::Conv(c) => ConvBlock2dMeta::out_channels(c),
             Self::PreActConv(c) => ConvBlock2dMeta::out_channels(c),
+            Self::Res2(c) => c.channels(),
+            Self::SplitAttn(c) => c.out_channels(),
+            Self::SelectiveKernel(c) => c.out_channels(),
+            Self::Residual(c) => MapResidual2dMeta::out_channels_for(c, in_channels),
             _ => in_channels,
         }
     }
@@ -289,7 +335,15 @@ impl MapStep2dMeta for MapStep2dConfig {
             Self::MaxPool(c) => c.strides,
             Self::AvgPool(c) => c.strides,
             Self::Blur(c) => [c.stride; 2],
-            Self::NormAct(_) | Self::Act(_) | Self::Pad(_) | Self::DropBlock(_) => [1, 1],
+            Self::Res2(c) => [c.stride(); 2],
+            Self::SplitAttn(c) => [c.stride(); 2],
+            Self::SelectiveKernel(c) => [c.stride(); 2],
+            Self::Residual(c) => MapResidual2dMeta::stride(c),
+            Self::NormAct(_)
+            | Self::Act(_)
+            | Self::Pad(_)
+            | Self::DropBlock(_)
+            | Self::ChannelAttention(_) => [1, 1],
         }
     }
 
@@ -318,7 +372,13 @@ impl MapStep2dMeta for MapStep2dConfig {
             ),
             Self::Pad(c) => Ok(c.init().output_resolution(input_resolution)),
             Self::Blur(c) => blur_resolution(c, input_resolution),
-            Self::NormAct(_) | Self::Act(_) | Self::DropBlock(_) => Ok(input_resolution),
+            Self::Res2(c) => c.convs[0].try_output_resolution(input_resolution),
+            Self::SplitAttn(c) => c.conv.try_output_resolution(input_resolution),
+            Self::SelectiveKernel(c) => c.paths[0].try_output_resolution(input_resolution),
+            Self::Residual(c) => MapResidual2dMeta::try_output_resolution(c, input_resolution),
+            Self::NormAct(_) | Self::Act(_) | Self::DropBlock(_) | Self::ChannelAttention(_) => {
+                Ok(input_resolution)
+            }
         }
     }
 }
@@ -338,13 +398,19 @@ impl ModuleInit<MapStep2d> for MapStep2dConfig {
             Self::Pad(c) => MapStep2d::Pad(c.init()),
             Self::Blur(c) => MapStep2d::Blur(c.try_init(device)?),
             Self::DropBlock(c) => MapStep2d::DropBlock(c.try_init(device)?),
+            Self::ChannelAttention(c) => MapStep2d::ChannelAttention(c.try_init(device)?),
+            Self::Res2(c) => MapStep2d::Res2(c.try_init(device)?),
+            Self::SplitAttn(c) => MapStep2d::SplitAttn(c.try_init(device)?),
+            Self::SelectiveKernel(c) => MapStep2d::SelectiveKernel(c.try_init(device)?),
+            Self::Residual(c) => MapStep2d::Residual(c.try_init(device)?),
         })
     }
 }
 
 /// One step of a [`MapSeq2d`](super::MapSeq2d): a conv block (norm after, or
-/// before), a norm and activation, an activation, a pool, a pad, a blur, or a
-/// drop block.
+/// before), a norm and activation, an activation, a pool, a pad, a blur, a
+/// drop block, a channel attention, a spatial mixer, or a residual around an
+/// inner sequence.
 ///
 /// Built by [`MapStep2dConfig`].
 /// Implements [`MapStep2dMeta`].
@@ -378,6 +444,21 @@ pub enum MapStep2d {
 
     /// A drop block.
     DropBlock(DropBlock2d),
+
+    /// A channel attention.
+    ChannelAttention(ChannelAttention),
+
+    /// A scale split.
+    Res2(Res2Conv),
+
+    /// Split attention.
+    SplitAttn(SplitAttn),
+
+    /// A selective kernel.
+    SelectiveKernel(SelectiveKernel),
+
+    /// A residual around an inner sequence.
+    Residual(MapResidual2d),
 }
 
 impl MapStep2dMeta for MapStep2d {
@@ -386,12 +467,18 @@ impl MapStep2dMeta for MapStep2d {
             Self::Conv(b) => Some(ConvBlock2dMeta::in_channels(b)),
             Self::PreActConv(c) => Some(ConvBlock2dMeta::in_channels(c)),
             Self::NormAct(n) => norm_act_channels(n.norm.num_features()),
+            Self::ChannelAttention(ChannelAttention::Se(se)) => Some(se.channels()),
+            Self::Res2(m) => Some(m.channels()),
+            Self::SplitAttn(m) => Some(m.in_channels()),
+            Self::SelectiveKernel(m) => Some(m.in_channels()),
+            Self::Residual(r) => MapResidual2dMeta::in_channels(r),
             Self::Act(_)
             | Self::MaxPool(_)
             | Self::AvgPool(_)
             | Self::Pad(_)
             | Self::Blur(_)
-            | Self::DropBlock(_) => None,
+            | Self::DropBlock(_)
+            | Self::ChannelAttention(ChannelAttention::Eca(_)) => None,
         }
     }
 
@@ -402,6 +489,10 @@ impl MapStep2dMeta for MapStep2d {
         match self {
             Self::Conv(b) => ConvBlock2dMeta::out_channels(b),
             Self::PreActConv(c) => ConvBlock2dMeta::out_channels(c),
+            Self::Res2(m) => m.channels(),
+            Self::SplitAttn(m) => m.out_channels(),
+            Self::SelectiveKernel(m) => m.out_channels(),
+            Self::Residual(r) => MapResidual2dMeta::out_channels_for(r, in_channels),
             _ => in_channels,
         }
     }
@@ -413,7 +504,15 @@ impl MapStep2dMeta for MapStep2d {
             Self::MaxPool(p) => p.stride,
             Self::AvgPool(p) => p.stride,
             Self::Blur(b) => [b.stride; 2],
-            Self::NormAct(_) | Self::Act(_) | Self::Pad(_) | Self::DropBlock(_) => [1, 1],
+            Self::Res2(m) => [m.stride(); 2],
+            Self::SplitAttn(m) => [m.stride(); 2],
+            Self::SelectiveKernel(m) => [m.stride(); 2],
+            Self::Residual(r) => MapResidual2dMeta::stride(r),
+            Self::NormAct(_)
+            | Self::Act(_)
+            | Self::Pad(_)
+            | Self::DropBlock(_)
+            | Self::ChannelAttention(_) => [1, 1],
         }
     }
 
@@ -442,7 +541,13 @@ impl MapStep2dMeta for MapStep2d {
             ),
             Self::Pad(p) => Ok(p.output_resolution(input_resolution)),
             Self::Blur(b) => blur_resolution(b, input_resolution),
-            Self::NormAct(_) | Self::Act(_) | Self::DropBlock(_) => Ok(input_resolution),
+            Self::Res2(m) => m.convs[0].try_output_resolution(input_resolution),
+            Self::SplitAttn(m) => m.conv.try_output_resolution(input_resolution),
+            Self::SelectiveKernel(m) => m.paths[0].try_output_resolution(input_resolution),
+            Self::Residual(r) => MapResidual2dMeta::try_output_resolution(r, input_resolution),
+            Self::NormAct(_) | Self::Act(_) | Self::DropBlock(_) | Self::ChannelAttention(_) => {
+                Ok(input_resolution)
+            }
         }
     }
 }
@@ -492,6 +597,36 @@ impl MapStep2d {
             Self::Pad(p) => p.forward(input),
             Self::Blur(b) => b.forward(input),
             Self::DropBlock(d) => d.forward(input),
+            Self::ChannelAttention(a) => a.forward(input),
+            Self::Res2(m) => m.forward(input),
+            Self::SplitAttn(m) => m.forward(input),
+            Self::SelectiveKernel(m) => m.forward(input),
+            Self::Residual(r) => r.forward(input),
+        }
+    }
+
+    /// Sets the step's drop-block sites to `options`: a drop block step's,
+    /// split attention's (between its conv's norm and activation), and those
+    /// of a residual's path, recursively. Other steps are unchanged.
+    pub fn with_drop_block(
+        self,
+        options: &DropBlockOptions,
+    ) -> Self {
+        match self {
+            Self::DropBlock(_) => Self::DropBlock(DropBlock2d {
+                options: options.clone(),
+            }),
+            Self::SplitAttn(m) => Self::SplitAttn(SplitAttn {
+                drop_block: Some(DropBlock2d {
+                    options: options.clone(),
+                }),
+                ..m
+            }),
+            Self::Residual(r) => Self::Residual(MapResidual2d {
+                path: r.path.with_drop_block(options),
+                ..r
+            }),
+            other => other,
         }
     }
 }
@@ -713,6 +848,164 @@ mod tests {
                 .unwrap(),
             [4, 4]
         );
+    }
+
+    /// The mixers and channel attentions predict the channels and the
+    /// resolution their forwards produce.
+    #[test]
+    #[serial]
+    fn test_mixer_and_attention_geometry() {
+        use crate::blocks::images::{
+            attention::{
+                EcaConfig,
+                SqueezeExciteConfig,
+            },
+            mixers::{
+                Res2ConvConfig,
+                SelectiveKernelConfig,
+                SplitAttnConfig,
+            },
+        };
+        let device = cpu_device();
+        let bn = || BunsenNormalizationConfig::from(BatchNormConfig::new(0));
+        let relu = BunsenActivationConfig::Relu;
+        for stride in [1, 2] {
+            let res2_conv = ConvBlock2dConfig::new(
+                burn::nn::conv::Conv2dConfig::new([4, 4], [3, 3])
+                    .with_stride([stride, stride])
+                    .with_padding(PaddingConfig2d::Explicit(1, 1, 1, 1))
+                    .with_bias(false),
+            )
+            .with_norm(Some(bn()))
+            .match_norm_features();
+            let res2 = Res2ConvConfig::new(4, alloc::vec![res2_conv; 3])
+                .with_hierarchical(stride == 1)
+                .with_pool((stride != 1).then(|| Res2ConvConfig::timm_pool(stride)));
+            let configs = [
+                (MapStep2dConfig::Res2(res2), Some(16), 16),
+                (
+                    MapStep2dConfig::SplitAttn(SplitAttnConfig::timm(
+                        [8, 16],
+                        3,
+                        stride,
+                        1,
+                        1,
+                        2,
+                        0.25,
+                        8,
+                        bn(),
+                        relu.clone(),
+                    )),
+                    Some(8),
+                    16,
+                ),
+                (
+                    MapStep2dConfig::SelectiveKernel(SelectiveKernelConfig::timm(
+                        [8, 16],
+                        [3, 5],
+                        true,
+                        stride,
+                        1,
+                        1,
+                        0.125,
+                        8,
+                        true,
+                        bn(),
+                        relu.clone(),
+                    )),
+                    Some(8),
+                    16,
+                ),
+                (
+                    MapStep2dConfig::ChannelAttention(ChannelAttentionConfig::Se(
+                        SqueezeExciteConfig::timm(8, 0.25),
+                    )),
+                    Some(8),
+                    8,
+                ),
+                (
+                    MapStep2dConfig::ChannelAttention(ChannelAttentionConfig::Eca(
+                        EcaConfig::timm(8),
+                    )),
+                    None,
+                    8,
+                ),
+            ];
+            for (config, in_channels, out_channels) in configs {
+                let module = step(config.clone());
+                let channels = in_channels.unwrap_or(8);
+                for meta in [&config as &dyn MapStep2dMeta, &module] {
+                    assert_eq!(meta.in_channels(), in_channels, "{config:?}");
+                    assert_eq!(meta.out_channels_for(channels), out_channels, "{config:?}");
+                }
+                let resolution = config.try_output_resolution([7, 8]).unwrap();
+                let x = seeded_tensor::<4>(3, [2, channels, 7, 8], Distribution::Default, &device);
+                assert_eq!(
+                    module.forward(x).dims(),
+                    [2, out_channels, resolution[0], resolution[1]],
+                    "{config:?}"
+                );
+            }
+        }
+    }
+
+    /// `with_drop_block` sets every drop-block site: drop block steps, split
+    /// attention's, and those inside a residual's path.
+    #[test]
+    #[serial]
+    fn test_with_drop_block() {
+        use crate::blocks::{
+            images::mixers::SplitAttnConfig,
+            maps::{
+                MapResidual2dConfig,
+                MapSeq2d,
+                MapSeq2dConfig,
+            },
+        };
+        let off = DropBlockOptions {
+            drop_prob: 0.0,
+            ..DropBlockOptions::default()
+        };
+        let drop = || MapStep2dConfig::DropBlock(DropBlock2dConfig::from(off.clone()));
+        let seq: MapSeq2d = MapSeq2dConfig::new(alloc::vec![
+            drop(),
+            MapStep2dConfig::SplitAttn(SplitAttnConfig::timm(
+                [8, 8],
+                3,
+                1,
+                1,
+                1,
+                2,
+                0.25,
+                8,
+                BatchNormConfig::new(0).into(),
+                BunsenActivationConfig::Relu,
+            )),
+            MapStep2dConfig::Residual(MapResidual2dConfig::new(MapSeq2dConfig::new(alloc::vec![
+                drop()
+            ]))),
+        ])
+        .init(&cpu_device());
+        let on = DropBlockOptions {
+            drop_prob: 0.25,
+            ..off.clone()
+        };
+        let seq = seq.with_drop_block(&on);
+        let MapStep2d::DropBlock(first) = &seq.steps[0] else {
+            panic!("a drop block")
+        };
+        assert_eq!(first.options, on);
+        let MapStep2d::SplitAttn(attn) = &seq.steps[1] else {
+            panic!("split attention")
+        };
+        assert_eq!(attn.drop_block.as_ref().unwrap().options, on);
+        let MapStep2d::Residual(residual) = &seq.steps[2] else {
+            panic!("a residual")
+        };
+        let MapStep2d::DropBlock(inner) = &residual.path.steps[0] else {
+            panic!("a drop block")
+        };
+        assert_eq!(inner.options, on);
     }
 
     /// A drop block at probability 0 is the identity, even while training.

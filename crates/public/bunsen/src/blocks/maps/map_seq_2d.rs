@@ -39,6 +39,7 @@ use crate::{
         ResultContext,
         Rule,
     },
+    ops::drop::DropBlockOptions,
 };
 
 /// [`MapSeq2d`] Meta: the sequence's channels and geometry, folded from its
@@ -353,6 +354,21 @@ impl MapSeq2d {
             ]
         );
         output
+    }
+
+    /// Sets every drop-block site in the sequence to `options`
+    /// ([`MapStep2d::with_drop_block`]).
+    pub fn with_drop_block(
+        self,
+        options: &DropBlockOptions,
+    ) -> Self {
+        Self {
+            steps: self
+                .steps
+                .into_iter()
+                .map(|s| s.with_drop_block(options))
+                .collect(),
+        }
     }
 
     /// Applies the steps in order, returning every step's output.
