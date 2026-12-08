@@ -47,12 +47,16 @@ impl NormActConfig {
     ///
     /// # Errors
     ///
-    /// As the norm's `try_init`.
+    /// As the norm's `try_init`; [`Illegal`](crate::errors::BunsenErrorKind::Illegal)
+    /// for a last-axis norm
+    /// ([`try_check_channels_first`](BunsenNormalizationConfig::try_check_channels_first)).
     pub fn try_init(
         &self,
         channels: usize,
         device: &Device,
     ) -> BunsenResult<NormAct> {
+        self.norm
+            .try_check_channels_first("NormActConfig", "norm")?;
         Ok(NormAct {
             norm: self
                 .norm
@@ -162,6 +166,9 @@ impl ModuleInit<PreActConv> for PreActConvConfig {
     ) -> BunsenResult<PreActConv> {
         self.variant
             .try_check("PreActConvConfig", &self.conv.padding)?;
+        if let Some(norm) = &self.norm {
+            norm.try_check_channels_first("PreActConvConfig", "norm")?;
+        }
         Ok(PreActConv {
             norm: self
                 .norm
