@@ -182,8 +182,38 @@ where
     M: Module,
 {
     let tensors = checkpoint_tensors(loaded, key)?;
+    load_tensors_placed(
+        tensors,
+        || format!("loading {}'s {key}", loaded.map.name),
+        config,
+        device,
+        policy,
+        apply,
+    )
+}
+
+/// The model of `tensors`, already read, built from `config`, loaded by
+/// `apply` at the precision they are stored in, then placed by `policy`:
+/// [`load_checkpoint_placed`] for a checkpoint its kit reads itself (a
+/// state dict under a pickle's top-level key).
+///
+/// # Errors
+/// As the config's [`try_init`](ModuleInit::try_init), `apply` (under the
+/// frame `what` names), and [`LoadPolicy::place`].
+pub fn load_tensors_placed<C, M>(
+    tensors: Vec<PackTensor>,
+    what: impl FnOnce() -> alloc::string::String,
+    config: &C,
+    device: &Device,
+    policy: LoadPolicy,
+    apply: impl FnOnce(&mut M, Vec<PackTensor>) -> BunsenResult<NamedTensorsApplied>,
+) -> BunsenResult<M>
+where
+    C: ModuleInit<M>,
+    M: Module,
+{
     let mut model: M = config.try_init(device)?;
-    apply(&mut model, tensors).with_context(|| format!("loading {}'s {key}", loaded.map.name))?;
+    apply(&mut model, tensors).with_context(what)?;
     policy.place(model, device, |_| true)
 }
 

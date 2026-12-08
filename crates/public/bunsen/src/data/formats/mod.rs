@@ -2,7 +2,9 @@
 //!
 //! A kit's hook reads its checkpoint's own format with the readers here: the
 //! safetensors checkpoint and header ([`SafetensorsCheckpoint`]), the
-//! `PyTorch` reader ([`read_pytorch_tensors`]), MLX's affine-quantized
+//! `PyTorch` reader ([`read_pytorch_tensors`], and
+//! [`read_pytorch_tensors_under`] for a state dict under a pickle's
+//! top-level key), MLX's affine-quantized
 //! tensors ([`mlx`]), `FermionResearch`'s Phonon formats ([`fermion`]),
 //! `NeMo`'s `.nemo` archive ([`nemo`]), and
 //! [`apply_named_tensors`], which loads any of them into a module under a
