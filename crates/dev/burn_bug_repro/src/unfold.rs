@@ -28,21 +28,44 @@
 //! When `size` and `step` share a factor of two the access vectorizes, and the
 //! **outer stride is truncated to a multiple of the line width `v`** —
 //! `(len / v) * v` rather than `len`. Every row after the first is then read
-//! `len % v` elements early.
+//! `len % v` elements early. `v` is the largest power of two dividing both
+//! `size` and `step`, at most 16 bytes of elements
+//! ([`inferred_line_width`]).
 //!
 //! Row 0 is always correct, which is what makes it easy to miss: a batch-1
 //! test passes, and the corruption appears only once a second row exists.
 //!
 //! ## Scope
 //!
-//! From [`sweep`] over 315 configurations (`size` 2..=8, `step` 1..=5,
-//! `num` 2..=4, `tails` 0..=6):
+//! [`sweep`] runs 315 configurations (`size` 2..=8, `step` 1..=5, `num`
+//! 2..=4, tails 0..=6) of one tensor kind ([`UnfoldKind`]: float, int or
+//! bool), one dtype and one [`InputLayout`]; [`sweep_kinds`] runs every dtype
+//! the device stores, in both layouts. burn routes each kind through its own
+//! backend op, so each is its own case. On an RTX 3090 (burn 0.22.1, cubecl
+//! 0.11.3), with packed rows, **every kind and stored dtype reads wrong**, on
+//! wgpu and on CUDA, and exactly where predicted:
 //!
-//! * 42 wrong, **all** with `size` and `step` both even.
-//! * Zero wrong when either is odd — that is `v == 1`, the scalar path.
-//! * Wrong exactly when `tail % v != 0`.
+//! * Wrong exactly when `tail % v != 0`. The tail is the uncovered remainder,
+//!   `len - ((num - 1) * step + size)`.
+//! * So never when `size` or `step` is odd: that is `v == 1`, the scalar path.
+//! * 42 wrong for 1-, 2- and 4-byte dtypes; 36 for 8-byte dtypes, whose 16-byte
+//!   line holds 2 elements. The sweep's largest common factor is 4, so the cap
+//!   shows only on 8-byte dtypes.
 //!
-//! The tail is the uncovered remainder, `len - ((num - 1) * step + size)`.
+//! | kind | wgpu (Vulkan) | CUDA |
+//! |---|---|---|
+//! | float | f64, f32, f16 | f64, f32, f16, bf16 |
+//! | int | i64, i32, u64, u32 | every int dtype |
+//! | bool | `Bool(U32)` | `Bool(U8)` |
+//!
+//! (Each device's stored dtypes; every one reads wrong.)
+//!
+//! On CUDA the layout decides it. A tensor created at rank 2 or more is
+//! allocated pitched, each row starting on an aligned boundary, so rounding
+//! the row down to a whole line changes nothing: every allocated case reads
+//! right. Packed rows, as a reshape of a flat tensor leaves them ([`minimal`]'s
+//! `arange`), read wrong. wgpu does not pitch, so both layouts read wrong
+//! there.
 //!
 //! ## Why the two rules needed separating
 //!
@@ -57,21 +80,41 @@
 //! That distinction matters for anyone fixing it: the outer stride is being
 //! rounded, not substituted.
 
+use bunsen::burner::dtypes::{
+    DTypeUsage,
+    FLOAT_DTYPES,
+    dtype_usage,
+};
 use burn::{
     prelude::*,
-    tensor::Int,
+    tensor::{
+        Bool,
+        DType,
+        Float,
+        FloatDType,
+        Int,
+        IntDType,
+        TensorData,
+        kind::Basic,
+    },
 };
 
-/// The line width inferred for a `(size, step)` pair.
+/// The widest line inferred, in bytes.
+pub const INFERRED_LINE_BYTES: usize = 16;
+
+/// The line width inferred for a `(size, step)` pair of `dtype` elements.
 ///
-/// The largest power of two dividing both. Inferred from observed failures
-/// rather than read out of the runtime, so treat it as a description of the
-/// symptom rather than of the implementation.
+/// The largest power of two dividing both, at most [`INFERRED_LINE_BYTES`] of
+/// elements. Inferred from observed failures rather than read out of the
+/// runtime, so treat it as a description of the symptom rather than of the
+/// implementation.
 pub fn inferred_line_width(
     size: usize,
     step: usize,
+    dtype: DType,
 ) -> usize {
-    1usize << size.trailing_zeros().min(step.trailing_zeros())
+    let common = 1usize << size.trailing_zeros().min(step.trailing_zeros());
+    common.min((INFERRED_LINE_BYTES / dtype.size()).max(1))
 }
 
 /// The minimal failing case.
@@ -165,7 +208,7 @@ pub fn discriminate_truncation_rule(device: &Device) -> i32 {
     got[num * 2]
 }
 
-/// One configuration's verdict, as reported by [`sweep`].
+/// One configuration of the [`sweep`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UnfoldCase {
     /// The window length.
@@ -178,68 +221,297 @@ pub struct UnfoldCase {
     pub num: usize,
     /// Elements of the axis no window reaches.
     pub tail: usize,
-    /// The line width inferred for this pair; see [`inferred_line_width`].
+    /// The line width inferred for this pair and dtype; see
+    /// [`inferred_line_width`].
     pub line_width: usize,
 }
 
 impl UnfoldCase {
+    /// The configurations the [`sweep`] covers, for `dtype`: 315 of them, at
+    /// `size` 2..=8, `step` 1..=5, `num` 2..=4 and tails 0..=6.
+    pub fn all(dtype: DType) -> impl Iterator<Item = Self> {
+        (2..=8usize).flat_map(move |size| {
+            (1..=5usize).flat_map(move |step| {
+                (2..=4usize).flat_map(move |num| {
+                    (0..=6usize).filter_map(move |extra| {
+                        let len = (num - 1) * step + size + extra;
+                        ((len - size) / step + 1 == num).then(|| Self {
+                            size,
+                            step,
+                            len,
+                            num,
+                            tail: len - ((num - 1) * step + size),
+                            line_width: inferred_line_width(size, step, dtype),
+                        })
+                    })
+                })
+            })
+        })
+    }
+
     /// Whether this case matches the predicted failure condition.
     pub fn predicted_wrong(&self) -> bool {
         !self.tail.is_multiple_of(self.line_width)
     }
 }
 
-/// Sweeps a neighbourhood of geometries and returns those that read wrong.
+/// Every [`IntDType`], widest first.
+pub const INT_DTYPES: [IntDType; 8] = [
+    IntDType::I64,
+    IntDType::I32,
+    IntDType::I16,
+    IntDType::I8,
+    IntDType::U64,
+    IntDType::U32,
+    IntDType::U16,
+    IntDType::U8,
+];
+
+/// A tensor kind [`sweep`] reads `unfold` through, and how its elements carry
+/// the flat index each was read from.
 ///
-/// Reports rather than asserts, so it can be run against a candidate fix to
-/// watch the failing set shrink to empty. Compare each entry's
-/// [`predicted_wrong`](UnfoldCase::predicted_wrong) against its presence here:
-/// on an affected backend the two agree exactly.
-pub fn sweep(device: &Device) -> Vec<UnfoldCase> {
-    let mut wrong = Vec::new();
+/// burn routes each kind through its own backend op (`float_unfold`,
+/// `int_unfold`, `bool_unfold`), and a backend may implement them separately
+/// (Flex has one per kind, and per float width). The read that follows is
+/// vectorized by the element's size, so each dtype is its own case too.
+pub trait UnfoldKind: Basic {
+    /// The kind's name, for reports.
+    const NAME: &'static str;
 
-    for size in 2..=8usize {
-        for step in 1..=5usize {
-            for num in 2..=4usize {
-                for extra in 0..=6usize {
-                    let len = (num - 1) * step + size + extra;
-                    if (len - size) / step + 1 != num {
-                        continue;
-                    }
+    /// The dtypes of this kind that `device` stores.
+    fn dtypes(device: &Device) -> Vec<DType>;
 
-                    let rows = 2usize;
-                    let input = Tensor::<1, Int>::arange(0..(rows * len) as i64, device)
-                        .reshape([rows, len]);
-                    let got: Vec<i32> = input
-                        .unfold::<3, _>(1, size, step)
-                        .to_data()
-                        .try_into_vec_as()
-                        .unwrap();
+    /// How many inputs it takes to carry a flat index below `count`.
+    fn planes(count: usize) -> usize;
 
-                    let want: Vec<i32> = (0..rows)
-                        .flat_map(|b| {
-                            (0..num).flat_map(move |i| {
-                                (0..size).map(move |j| (b * len + i * step + j) as i32)
-                            })
-                        })
-                        .collect();
+    /// The input for `plane`, of `shape`: element `i` (flat) is `i`, or for a
+    /// kind too narrow to hold it, the `plane`th bit of `i`.
+    fn encode(
+        shape: &[usize],
+        plane: usize,
+    ) -> TensorData;
+}
 
-                    if got != want {
-                        wrong.push(UnfoldCase {
-                            size,
-                            step,
-                            len,
-                            num,
-                            tail: len - ((num - 1) * step + size),
-                            line_width: inferred_line_width(size, step),
-                        });
-                    }
-                }
+/// The dtypes of `dtypes` that `device` stores.
+fn stored(
+    device: &Device,
+    dtypes: impl IntoIterator<Item = DType>,
+) -> Vec<DType> {
+    dtypes
+        .into_iter()
+        .filter(|&dtype| dtype_usage(device, dtype).contains(DTypeUsage::Storage))
+        .collect()
+}
+
+impl UnfoldKind for Float {
+    const NAME: &'static str = "float";
+
+    /// Less `Flex32`, which is stored as `F32`.
+    fn dtypes(device: &Device) -> Vec<DType> {
+        stored(
+            device,
+            FLOAT_DTYPES
+                .into_iter()
+                .filter(|&dtype| dtype != FloatDType::Flex32)
+                .map(DType::from),
+        )
+    }
+
+    fn planes(_count: usize) -> usize {
+        1
+    }
+
+    /// Exact in every float dtype while the count is at most 256 (bf16's 8-bit
+    /// significand).
+    fn encode(
+        shape: &[usize],
+        _plane: usize,
+    ) -> TensorData {
+        let count = shape.iter().product::<usize>();
+        TensorData::new((0..count).map(|i| i as f32).collect(), shape.to_vec())
+    }
+}
+
+impl UnfoldKind for Int {
+    const NAME: &'static str = "int";
+
+    fn dtypes(device: &Device) -> Vec<DType> {
+        stored(device, INT_DTYPES.map(DType::from))
+    }
+
+    fn planes(_count: usize) -> usize {
+        1
+    }
+
+    /// Exact in every int dtype while the count is at most 128 (i8).
+    fn encode(
+        shape: &[usize],
+        _plane: usize,
+    ) -> TensorData {
+        let count = shape.iter().product::<usize>() as i64;
+        TensorData::new((0..count).collect(), shape.to_vec())
+    }
+}
+
+impl UnfoldKind for Bool {
+    const NAME: &'static str = "bool";
+
+    /// The device's bool dtype: burn creates every bool tensor in it, whatever
+    /// dtype is asked for.
+    fn dtypes(device: &Device) -> Vec<DType> {
+        vec![Tensor::<1, Bool>::from_data(TensorData::from([true]), device).dtype()]
+    }
+
+    fn planes(count: usize) -> usize {
+        (usize::BITS - count.saturating_sub(1).leading_zeros()).max(1) as usize
+    }
+
+    fn encode(
+        shape: &[usize],
+        plane: usize,
+    ) -> TensorData {
+        let count = shape.iter().product::<usize>();
+        TensorData::new(
+            (0..count).map(|i| (i >> plane) & 1 == 1).collect(),
+            shape.to_vec(),
+        )
+    }
+}
+
+/// How the `[rows, len]` input to `unfold` is laid out in memory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InputLayout {
+    /// Created at `[rows * len]` and reshaped: its rows packed end to end, as
+    /// a reshape of a flat tensor leaves them.
+    Packed,
+    /// Created at `[rows, len]`, as the allocator lays it out. CUDA pitches a
+    /// tensor of rank 2 or more, starting each row on an aligned boundary.
+    Allocated,
+}
+
+impl InputLayout {
+    /// Every layout.
+    pub const ALL: [Self; 2] = [Self::Packed, Self::Allocated];
+
+    /// The input for `plane` of kind `K` in `dtype` on `device`, in this
+    /// layout.
+    fn input<K: UnfoldKind>(
+        self,
+        device: &Device,
+        dtype: DType,
+        [rows, len]: [usize; 2],
+        plane: usize,
+    ) -> Tensor<2, K> {
+        match self {
+            Self::Packed => {
+                Tensor::<1, K>::from_data(K::encode(&[rows * len], plane), (device, dtype))
+                    .reshape([rows, len])
+            }
+            Self::Allocated => {
+                Tensor::<2, K>::from_data(K::encode(&[rows, len], plane), (device, dtype))
             }
         }
     }
+}
 
-    wrong
+/// The elements of `data`, each as its bytes.
+fn elements(data: &TensorData) -> Vec<&[u8]> {
+    data.as_bytes().chunks_exact(data.dtype().size()).collect()
+}
+
+/// Whether `[rows, len].unfold(1, size, step)` of kind `K` in `dtype` and
+/// `layout` on `device` reads every window from where it should: compared,
+/// element by element, with the input as read back.
+fn reads_right<K: UnfoldKind>(
+    device: &Device,
+    dtype: DType,
+    layout: InputLayout,
+    [rows, len]: [usize; 2],
+    size: usize,
+    step: usize,
+) -> bool {
+    let num = (len - size) / step + 1;
+    (0..K::planes(rows * len)).all(|plane| {
+        let input = layout.input::<K>(device, dtype, [rows, len], plane);
+        let source = input.to_data();
+        let got = input.unfold::<3, _>(1, size, step).into_data();
+        assert_eq!(
+            source.dtype(),
+            dtype,
+            "the input was not created in its dtype"
+        );
+        assert_eq!(got.dtype(), dtype, "unfold changed the dtype");
+        let (source, got) = (elements(&source), elements(&got));
+        let want = (0..rows).flat_map(|b| {
+            (0..num).flat_map(move |i| (0..size).map(move |j| b * len + i * step + j))
+        });
+        got.len() == rows * num * size && want.zip(got).all(|(i, got)| source[i] == got)
+    })
+}
+
+/// Sweeps a neighbourhood of geometries, unfolding tensors of kind `K` in
+/// `dtype` and `layout`, and returns those that read wrong.
+///
+/// Reports rather than asserts, so it can be run against a candidate fix to
+/// watch the failing set shrink to empty. Compare it with the cases
+/// [`predicted_wrong`](UnfoldCase::predicted_wrong): on an affected backend,
+/// with packed rows, the two are the same set.
+pub fn sweep<K: UnfoldKind>(
+    device: &Device,
+    dtype: DType,
+    layout: InputLayout,
+) -> Vec<UnfoldCase> {
+    UnfoldCase::all(dtype)
+        .filter(|case| {
+            !reads_right::<K>(device, dtype, layout, [2, case.len], case.size, case.step)
+        })
+        .collect()
+}
+
+/// One kind, dtype and layout's [`sweep`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct DTypeSweep {
+    /// The kind's [`UnfoldKind::NAME`].
+    pub kind: &'static str,
+    /// The dtype swept.
+    pub dtype: DType,
+    /// The input's layout.
+    pub layout: InputLayout,
+    /// The configurations that read wrong.
+    pub wrong: Vec<UnfoldCase>,
+}
+
+impl DTypeSweep {
+    /// The cases [`predicted_wrong`](UnfoldCase::predicted_wrong) for this
+    /// dtype.
+    pub fn predicted(&self) -> Vec<UnfoldCase> {
+        UnfoldCase::all(self.dtype)
+            .filter(UnfoldCase::predicted_wrong)
+            .collect()
+    }
+}
+
+/// [`sweep`] over every dtype of `K` that `device` stores, in every
+/// [`InputLayout`].
+pub fn sweep_dtypes<K: UnfoldKind>(device: &Device) -> Vec<DTypeSweep> {
+    K::dtypes(device)
+        .into_iter()
+        .flat_map(|dtype| InputLayout::ALL.map(|layout| (dtype, layout)))
+        .map(|(dtype, layout)| DTypeSweep {
+            kind: K::NAME,
+            dtype,
+            layout,
+            wrong: sweep::<K>(device, dtype, layout),
+        })
+        .collect()
+}
+
+/// [`sweep_dtypes`] over the float, int and bool kinds.
+pub fn sweep_kinds(device: &Device) -> Vec<DTypeSweep> {
+    let mut sweeps = sweep_dtypes::<Float>(device);
+    sweeps.extend(sweep_dtypes::<Int>(device));
+    sweeps.extend(sweep_dtypes::<Bool>(device));
+    sweeps
 }
 
 #[cfg(test)]
@@ -263,6 +535,9 @@ mod tests {
         control_odd_step(&device);
         control_no_tail(&device);
         minimal(&device);
+        for sweep in sweep_kinds(&device) {
+            assert!(sweep.wrong.is_empty(), "{sweep:?}");
+        }
     }
 
     /// The same reproduction against `Flex`, which is unaffected.
@@ -276,7 +551,16 @@ mod tests {
         control_no_tail(&device);
         minimal(&device);
         assert_eq!(discriminate_truncation_rule(&device), 9);
-        assert!(sweep(&device).is_empty());
+        let sweeps = sweep_kinds(&device);
+        for kind in [Float::NAME, Int::NAME, Bool::NAME] {
+            assert!(
+                sweeps.iter().any(|s| s.kind == kind),
+                "no {kind} dtype swept"
+            );
+        }
+        for sweep in sweeps {
+            assert!(sweep.wrong.is_empty(), "{sweep:?}");
+        }
     }
 
     /// Pins the **current** behaviour, so a `CubeCL` fix announces itself here
@@ -287,18 +571,27 @@ mod tests {
     /// gate this would fail on a CPU-only run and report a fix that has not
     /// happened.
     ///
-    /// Asserts only that *something* still reads wrong. Pinning the exact
-    /// count would break on a driver or hardware change that alters
-    /// vectorization without meaning the defect is gone.
+    /// Asserts only that *something* still reads wrong, in each kind and
+    /// dtype, with packed rows: a fix in one kind's path announces itself.
+    /// Pinning the exact count would break on a driver or hardware change
+    /// that alters vectorization without meaning the defect is gone.
     #[test]
     #[cfg(any(feature = "wgpu", feature = "cuda", feature = "metal"))]
     fn test_performance_backend_is_currently_wrong() {
         let device = performance_device();
 
+        let packed = sweep_kinds(&device)
+            .into_iter()
+            .filter(|s| s.layout == InputLayout::Packed);
+        let fixed: Vec<_> = packed
+            .filter(|s| s.wrong.is_empty())
+            .map(|s| format!("{} {:?}", s.kind, s.dtype))
+            .collect();
         assert!(
-            !sweep(&device).is_empty(),
-            "`unfold` now reads every swept configuration correctly — CubeCL \
-             appears to honour the outer stride. Un-ignore \
+            fixed.is_empty(),
+            "`unfold` now reads every swept configuration correctly in \
+             {fixed:?} — CubeCL appears to honour the outer stride there. If \
+             every kind is fixed, un-ignore \
              `test_repro_on_performance_backend`, and re-check the \
              covered-span trims in `MelConverter::frame` and \
              `SlidingStft::analyze`. They are semantically free, so they may \
@@ -307,36 +600,57 @@ mod tests {
         );
     }
 
-    /// Prints the failing set for the performance backend.
+    /// Prints, per kind, dtype and layout, how many configurations read
+    /// wrong and whether they are the predicted set; and the failing set
+    /// wherever it is not.
     ///
     /// Ignored because it is a report, not an assertion.
     #[test]
     #[ignore = "diagnostic report, not an assertion"]
     fn test_report_sweep() {
         let device = performance_device();
-        let wrong = sweep(&device);
+        let sweeps = sweep_kinds(&device);
 
-        eprintln!("{} configurations read wrong", wrong.len());
-        eprintln!("size step  len num tail    v  predicted");
-        for c in &wrong {
+        eprintln!("kind  dtype          layout     wrong  predicted  the predicted set");
+        for s in &sweeps {
             eprintln!(
-                "{:4} {:4} {:4} {:3} {:4} {:4}  {}",
-                c.size,
-                c.step,
-                c.len,
-                c.num,
-                c.tail,
-                c.line_width,
-                c.predicted_wrong(),
+                "{:5} {:14} {:10} {:5}  {:9}  {}",
+                s.kind,
+                format!("{:?}", s.dtype),
+                format!("{:?}", s.layout),
+                s.wrong.len(),
+                s.predicted().len(),
+                s.wrong == s.predicted(),
             );
         }
+        for s in sweeps
+            .iter()
+            .filter(|s| !s.wrong.is_empty() && s.wrong != s.predicted())
+        {
+            eprintln!(
+                "\n{} {:?} {:?}: {} configurations read wrong",
+                s.kind,
+                s.dtype,
+                s.layout,
+                s.wrong.len()
+            );
+            eprintln!("size step  len num tail    v  predicted");
+            for c in &s.wrong {
+                eprintln!(
+                    "{:4} {:4} {:4} {:3} {:4} {:4}  {}",
+                    c.size,
+                    c.step,
+                    c.len,
+                    c.num,
+                    c.tail,
+                    c.line_width,
+                    c.predicted_wrong(),
+                );
+            }
+        }
         eprintln!(
-            "row 1 starts at flat {} (6 = covered-span rule, 8 = truncation rule, 9 = correct)",
+            "\nrow 1 starts at flat {} (6 = covered-span rule, 8 = truncation rule, 9 = correct)",
             discriminate_truncation_rule(&device),
-        );
-        assert!(
-            wrong.iter().all(UnfoldCase::predicted_wrong),
-            "a failure fell outside the predicted condition",
         );
     }
 }
