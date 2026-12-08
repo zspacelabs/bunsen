@@ -130,8 +130,9 @@ representatives up to that size and each `-all` every model up to it.
 `incremental` is medium-core less the five representatives whose cost is a
 variation only they carry: Gemma 3 4B's and Gemma 2's (f32 on the CPU, as their
 tables bind no wgpu buffer), Qwen3.5 4B's, and the ONNX stage-by-stage checks of
-Parakeet's and Qwen3-ASR's base weights. Every kit keeps a row, and every bf16
-check except Gemma 2's stays. The profile file names what each denied row stands
+Parakeet's and Qwen3-ASR's base weights. Every kit with a representative up to
+medium size keeps one (OLMoE's, Llama 3.2 Vision's and Voxtral's are larger),
+and every bf16 check except Gemma 2's stays. The profile file names what each denied row stands
 for. When to run which:
 
 | run | profile |
