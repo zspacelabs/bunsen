@@ -260,11 +260,18 @@ mod tests {
     use super::*;
     use crate::{
         blocks::{
-            images::models::conv_net::ConvNetMeta,
+            images::models::conv_net::{
+                ConvNetMeta,
+                ConvNetModel,
+            },
             maps::MapSeq2dMeta,
         },
+        burner::module::ModuleInit,
         errors::testing::ErrorMatcher,
-        support::testing::expect_variant,
+        support::testing::{
+            cpu_device,
+            expect_variant,
+        },
     };
 
     /// The size rule: widths a multiple of 8 after the cap, repeats rounded
@@ -330,5 +337,35 @@ mod tests {
                     .with_num_classes(0)
                     .try_to_structure(),
             );
+    }
+
+    /// Stochastic depth reaches the residual pairs inside the aggregations'
+    /// chains: a `YOLOv8` n's six, ramped from 0 to the rate in net order.
+    /// `DropBlock` is refused: the classifier has no drop site.
+    #[test]
+    fn test_regularizers_reach_the_aggregations() {
+        let model: ConvNetModel = YoloClassifierContractConfig::new(
+            YoloGeneration::V8,
+            YoloScaleConfig::new(0.33, 0.25, 1024),
+        )
+        .to_structure()
+        .init(&cpu_device());
+        assert_eq!(model.residuals().count(), 6);
+
+        let rates: Vec<f64> = model
+            .clone()
+            .with_stochastic_path_depth(0.1)
+            .residuals()
+            .map(|r| r.drop_path.as_ref().map_or(0.0, |d| d.drop_prob))
+            .collect();
+        let expected = [0.0, 0.02, 0.04, 0.06, 0.08, 0.1];
+        for (got, want) in rates.iter().zip(expected) {
+            assert!((got - want).abs() < 1e-12, "{rates:?}");
+        }
+        assert_eq!(rates.len(), expected.len());
+
+        ErrorMatcher::illegal()
+            .constraint("ConvNetModel", "options")
+            .assert_err(&model.try_with_stochastic_drop_block(0.1));
     }
 }

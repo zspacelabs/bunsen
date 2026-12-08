@@ -11,7 +11,11 @@ use burn::{
         pool::MaxPool2dConfig,
     },
     prelude::Tensor,
-    tensor::Distribution,
+    tensor::{
+        DType,
+        Device,
+        Distribution,
+    },
 };
 use serial_test::serial;
 
@@ -30,6 +34,7 @@ use crate::{
         maps::{
             MapResidual2d,
             MapResidual2dConfig,
+            MapSeq2d,
             MapSeq2dConfig,
             MapSeq2dMeta,
             MapShortcut2dConfig,
@@ -52,6 +57,7 @@ use crate::{
         assert_meta,
         cpu_device,
         expect_variant,
+        performance_device,
         seeded_tensor,
     },
 };
@@ -1078,4 +1084,138 @@ fn test_the_net_coerces_its_images() {
         |m, x| m.stage_maps(x).pop().expect("a stage"),
         0.0,
     );
+}
+
+/// A toy `ResNet` on `device`, plain and with both regularizers on: drop
+/// blocks at 0.5 in the last two stages, drop path ramping to 0.5.
+fn regularized(device: &Device) -> (ConvNetModel, ConvNetModel) {
+    let plain: ConvNetModel = resnet_like(&[1, 1, 1, 1], 8, ConvUnitKind::Basic).init(device);
+    let regularized = plain
+        .clone()
+        .with_stochastic_drop_block(0.5)
+        .with_stochastic_path_depth(0.5);
+    (plain, regularized)
+}
+
+/// The largest absolute difference of two maps.
+fn max_diff(
+    a: &Tensor<2>,
+    b: &Tensor<2>,
+) -> f32 {
+    (a.clone() - b.clone()).abs().max().into_scalar::<f32>()
+}
+
+/// Outside training, drop blocks and drop paths are inert: the regularized
+/// net's logits are the plain one's.
+#[test]
+#[serial]
+fn test_regularizers_are_inert_outside_training() {
+    let device = performance_device();
+    let (plain, regularized) = regularized(&device);
+    let x = seeded_tensor::<4>(31, [4, 3, 64, 64], Distribution::Default, &device);
+    assert_eq!(
+        max_diff(&regularized.forward(x.clone()), &plain.forward(x)),
+        0.0
+    );
+}
+
+/// In training (an autodiff device), the regularized net's logits move off
+/// the plain one's, stay finite, and train: the stem conv's weight gets a
+/// finite, nonzero gradient through the drop sites.
+#[test]
+#[serial]
+fn test_regularizers_drop_in_training() {
+    let device = performance_device().autodiff();
+    let (plain, regularized) = regularized(&device);
+    let x = seeded_tensor::<4>(32, [4, 3, 64, 64], Distribution::Default, &device);
+    device.seed(3);
+    let y = regularized.forward(x.clone());
+    assert!(max_diff(&y, &plain.forward(x)) > 1e-3, "nothing dropped");
+    assert!(y.clone().is_finite().all().into_scalar::<bool>());
+
+    let grads = y.square().mean().backward();
+    let MapStep2d::Conv(stem) = &regularized.stem.steps[0] else {
+        panic!("a conv stem");
+    };
+    let grad = stem
+        .conv
+        .weight
+        .val()
+        .grad(&grads)
+        .expect("the stem's weight has a gradient");
+    assert!(grad.clone().is_finite().all().into_scalar::<bool>());
+    assert!(grad.abs().sum().into_scalar::<f32>() > 0.0);
+}
+
+/// In training in a half dtype, both regularizers keep the net's dtype and
+/// finite logits.
+#[test]
+#[serial]
+fn test_regularizers_train_in_half() {
+    use burn::module::Module;
+
+    use crate::burner::{
+        dtypes::{
+            DTypeUsage,
+            dtype_usage,
+        },
+        module::DTypeMapper,
+    };
+
+    let device = performance_device().autodiff();
+    for dtype in [DType::F16, DType::BF16] {
+        if !dtype_usage(&device, dtype).contains(DTypeUsage::Arithmetic) {
+            continue;
+        }
+        let (_, regularized) = regularized(&device);
+        let half = regularized.map(&mut DTypeMapper::new(dtype));
+        let x = seeded_tensor::<4>(33, [4, 3, 64, 64], Distribution::Default, &device).cast(dtype);
+        device.seed(4);
+        let y = half.forward(x);
+        assert_eq!(y.dtype(), dtype);
+        assert!(
+            y.cast(DType::F32).is_finite().all().into_scalar::<bool>(),
+            "{dtype:?}: non-finite logits"
+        );
+    }
+}
+
+/// A drop-path rate on a net with no residual, or a drop-block rate on stages
+/// with no drop site, is refused rather than ignored.
+#[test]
+#[serial]
+fn test_regularizers_refuse_nets_without_their_sites() {
+    let device = cpu_device();
+    let model: ConvNetModel = resnet_like(&[1, 1], 8, ConvUnitKind::Basic).init(&device);
+    // The units unwrapped into their paths' steps, their drops removed.
+    let bare = model.clone().map_stages(|stages| {
+        stages
+            .into_iter()
+            .map(|stage| MapSeq2d {
+                steps: stage
+                    .steps
+                    .into_iter()
+                    .flat_map(|step| match step {
+                        MapStep2d::Residual(unit) => unit.path.steps,
+                        other => vec![other],
+                    })
+                    .filter(|step| !matches!(step, MapStep2d::Drop(_)))
+                    .collect(),
+            })
+            .collect()
+    });
+    assert_eq!(bare.residuals().count(), 0);
+    ErrorMatcher::illegal()
+        .constraint("ConvNetModel", "drop_path_rate")
+        .assert_err(&bare.clone().try_with_stochastic_path_depth(0.1));
+    ErrorMatcher::illegal()
+        .constraint("ConvNetModel", "options")
+        .assert_err(&bare.clone().try_with_stochastic_drop_block(0.1));
+    // A rate of 0 asks for nothing, and is fine.
+    bare.clone().try_with_stochastic_path_depth(0.0).unwrap();
+    bare.try_with_stochastic_drop_block(0.0).unwrap();
+    // One option per stage.
+    ErrorMatcher::illegal()
+        .constraint("ConvNetModel", "options")
+        .assert_err(&model.try_with_drop_block_options(vec![None]));
 }
