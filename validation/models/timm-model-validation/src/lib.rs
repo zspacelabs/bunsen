@@ -2,6 +2,10 @@
 //!
 //! bunsen's image kits against timm itself, on `ImageNet`'s validation
 //! images. One crate for every timm family, parameterised by catalog row.
+//! The `yolo-cls` kit's rows (`ultralytics/…`) are checked here too, against
+//! the `ultralytics` package: their fixtures come from
+//! `validation/tools/agpl/gen_ultralytics_cls_fixtures.py` (AGPL-3.0), in the
+//! same form, from the same plan.
 //!
 //! The images are `ImageNet`'s own: the first [`IMAGES`] samples of the
 //! validation set's first shard (`timm/imagenet-1k-validation`, from the
@@ -25,7 +29,10 @@
 //!    where its inputs and fixture go.
 //! 2. `python -I validation/tools/gen_timm_fixtures.py plan.json`: timm reads
 //!    the same files, writes each transform's preprocessed inputs into the
-//!    cache and each row's fixture into `testdata/`.
+//!    cache and each row's fixture into `testdata/`. For the `ultralytics/`
+//!    rows, a plan of those rows alone, and
+//!    `validation/tools/agpl/gen_ultralytics_cls_fixtures.py` in the
+//!    `ultralytics` venv.
 //!
 //! Step 2 rewrites a committed fixture only when its numbers change; on
 //! another machine it only fills the cache.
@@ -138,6 +145,11 @@ pub const ROWS: &[&str] = &[
     "timm/swinv2_tiny_window8_256.ms_in1k",
     "timm/swinv2_tiny_window16_256.ms_in1k",
     "timm/swinv2_base_window12to16_192to256.ms_in22k_ft_in1k",
+    "ultralytics/yolov8n-cls",
+    "ultralytics/yolov8s-cls",
+    "ultralytics/yolov8m-cls",
+    "ultralytics/yolov8l-cls",
+    "ultralytics/yolov8x-cls",
 ];
 
 /// How many validation images a fixture covers: the first of the shard.

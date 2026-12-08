@@ -706,3 +706,38 @@ mod timm {
         check_row("timm/swinv2_base_window12to16_192to256.ms_in22k_ft_in1k");
     }
 }
+
+/// The Ultralytics rows, against the `ultralytics` package.
+mod ultralytics {
+    use super::*;
+
+    #[test]
+    #[serial_test::serial]
+    fn yolov8n_cls() {
+        check_row("ultralytics/yolov8n-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolov8s_cls() {
+        check_row("ultralytics/yolov8s-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolov8m_cls() {
+        check_row("ultralytics/yolov8m-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolov8l_cls() {
+        check_row("ultralytics/yolov8l-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolov8x_cls() {
+        check_row("ultralytics/yolov8x-cls");
+    }
+}
