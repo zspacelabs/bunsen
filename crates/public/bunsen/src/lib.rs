@@ -212,6 +212,7 @@
 //! | `nanochat` | `data::formats::read_pytorch_tensors` (`.pt`) | | `nanochat` |
 //! | `laya` | `data::formats::SafetensorsCheckpoint` | | `laya` (its encoder's `config.json` is `modernbert`'s) |
 //! | `torchvision` | `data::formats::read_pytorch_tensors` (`.pt`) | | `resnet` (`timm`'s checkpoints share the names) |
+//! | `ultralytics` | `data::formats::read_pytorch_tensors_under` (`.pt`, a pickled module under `model`) | `kits::images::support::ultralytics::interop`: the layer table's names | |
 //! | `silero_vad` | burn's `SafetensorsStore` | | `silero_vad` |
 //! | `burn_onnx` | burn's `BurnpackStore` (a burnpack of an ONNX graph's nodes) | | `silero_vad` |
 //! | `phonon` | `data::formats::fermion` | | `qwen3_asr`, `parakeet` |

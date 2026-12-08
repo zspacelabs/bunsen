@@ -6,6 +6,9 @@
 //! - [`timm`]: the image kits' shared timm tier: its
 //!   [`interop`](timm::interop), a timm hub repo's `config.json` and the eval
 //!   transform it states.
+//! - [`ultralytics`]: the image kits' shared Ultralytics tier: its
+//!   [`interop`](ultralytics::interop), a release file's pickled module and the
+//!   names its layer table gives each tensor.
 //! - [`transform`]: an image model's eval transform,
 //!   [`ImageEvalTransformConfig`](transform::ImageEvalTransformConfig), with
 //!   timm's settings and size arithmetic, and the tensor half that crops and
@@ -38,3 +41,4 @@ pub mod pretrained;
 pub mod testing;
 pub mod timm;
 pub mod transform;
+pub mod ultralytics;
