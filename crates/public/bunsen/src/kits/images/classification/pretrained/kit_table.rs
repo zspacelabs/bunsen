@@ -47,6 +47,7 @@ use crate::{
             },
             vit::pretrained::default_vit_factory,
             xcit::pretrained::default_xcit_factory,
+            yolo::pretrained::default_yolo_cls_factory,
         },
         support::{
             card::ImageModelCard,
@@ -196,6 +197,7 @@ pub fn image_kit_factories() -> BunsenResult<Vec<Box<dyn ImageKitFactory>>> {
         Box::new(default_resnest_factory()?),
         Box::new(default_sknet_factory()?),
         Box::new(default_regnet_factory()?),
+        Box::new(default_yolo_cls_factory()?),
         Box::new(default_vit_factory()?),
         Box::new(default_deit_factory()?),
         Box::new(default_beit_factory()?),
@@ -269,6 +271,8 @@ mod tests {
             ("hf:timm/resnest14d.mine", "resnest"),
             ("timm/skresnet18.ra_in1k", "sknet"),
             ("hf:timm/skresnext50_32x4d.mine", "sknet"),
+            ("ultralytics/yolov8n-cls", "yolo-cls"),
+            ("yolov8x-cls", "yolo-cls"),
             ("hf:timm/resnet18.mine", "resnet"),
             ("hf:someone/unknown", "resnet"),
         ] {
@@ -284,8 +288,8 @@ mod tests {
         assert_eq!(
             names,
             [
-                "resnet", "resnetv2", "res2net", "resnest", "sknet", "regnet", "vit", "deit",
-                "beit", "cait", "xcit", "swin-v1", "swin-v2"
+                "resnet", "resnetv2", "res2net", "resnest", "sknet", "regnet", "yolo-cls", "vit",
+                "deit", "beit", "cait", "xcit", "swin-v1", "swin-v2"
             ]
         );
         for kit in &kits {

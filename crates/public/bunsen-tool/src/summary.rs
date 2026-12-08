@@ -232,6 +232,10 @@ pub fn kinds() -> BunsenResult<Vec<Kind>> {
                     bunsen::kits::images::classification::regnet::pretrained::default_regnet_factory()?,
                 ),
                 Family::of(
+                    "yolo-cls",
+                    bunsen::kits::images::classification::yolo::pretrained::default_yolo_cls_factory()?,
+                ),
+                Family::of(
                     "vit",
                     bunsen::kits::images::classification::vit::pretrained::default_vit_factory()?,
                 ),

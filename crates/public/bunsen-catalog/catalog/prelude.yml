@@ -572,6 +572,39 @@ $contracts:
       $kind: type
       $description: A `SwinV2ContractConfig`, as it serializes.
       $type: $object
+  yolo-classifier:
+    $kind: contract
+    $description: "A YOLO image classifier: an Ultralytics release file (a pickled module, its
+      weights in fp16) in the geometry its build states."
+    $resources:
+      checkpoint:
+        $description: "The release file: a pickle whose `model` is the pickled classifier."
+        $format:
+          - pytorch fp16
+      label_names:
+        $description: Each synset's lemmas, its readable name.
+        $format:
+          - synset-lemmas
+        $optional: true
+      labels:
+        $description: "The class labels: one `WordNet` synset per class, in class order."
+        $format:
+          - synsets
+        $optional: true
+    $args:
+      eval_transform:
+        $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
+          it serializes."
+        $type: $object
+        $optional: true
+      geometry:
+        $description: The network's generation and scale.
+        $type: geometry
+    geometry:
+      $kind: type
+      $description: "A `YoloClassifierContractConfig`, as it serializes: the loader verifies it
+        against the weights."
+      $type: $object
   gemma-lm:
     $kind: contract
     $description: "A Gemma 1, 2 or 3 text model, as transformers lays it out: its geometry from

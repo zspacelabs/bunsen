@@ -1,0 +1,212 @@
+# The yolo kit's builds: a probe-contract source of the built-in catalog. Ultralytics' released
+# YOLO classifiers, the `ultralytics/assets` release `v8.4.0` files, each checked against its
+# release digest; the geometries are the kit's prefabs, which the probe of each file confirms.
+$description: "The YOLO classifiers bunsen knows by name: Ultralytics' releases."
+yolo:
+  $kind: namespace
+  $facet: family
+  $description: YOLO image models.
+ultralytics:
+  $kind: namespace
+  $facet: publisher
+  $description: Ultralytics, the YOLO releases' publisher.
+  yolov8n-cls:
+    $kind: build
+    $description: Ultralytics YOLOv8n-cls (nano), an ImageNet-1k classifier.
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-classifier
+    $join:
+      - yolo
+    $args:
+      geometry:
+        generation: V8
+        scale:
+          depth: 0.33
+          width: 0.25
+          max_channels: 1024
+        num_classes: 1000
+        in_channels: 3
+        head_width: 1280
+        norm_eps: 0.00001
+        drop_rate: 0.0
+      eval_transform:
+        channels: 3
+        size: [224, 224]
+        interpolation: Bilinear
+        crop_pct: 1.0
+        crop_mode: Center
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+    $resources:
+      checkpoint: checkpoint
+      labels: /imagenet/synsets-1k
+      label_names: /imagenet/lemmas
+    checkpoint:
+      $kind: resource
+      $file: yolov8n-cls.pt
+      $format: pytorch fp16
+      $sha256: 11fa19f2aea79bc960d680a13f82f22105982b325eb9e17a4a5e1a9f8245980a
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolov8s-cls:
+    $kind: build
+    $description: Ultralytics YOLOv8s-cls (small), an ImageNet-1k classifier.
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-classifier
+    $join:
+      - yolo
+    $args:
+      geometry:
+        generation: V8
+        scale:
+          depth: 0.33
+          width: 0.5
+          max_channels: 1024
+        num_classes: 1000
+        in_channels: 3
+        head_width: 1280
+        norm_eps: 0.00001
+        drop_rate: 0.0
+      eval_transform:
+        channels: 3
+        size: [224, 224]
+        interpolation: Bilinear
+        crop_pct: 1.0
+        crop_mode: Center
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+    $resources:
+      checkpoint: checkpoint
+      labels: /imagenet/synsets-1k
+      label_names: /imagenet/lemmas
+    checkpoint:
+      $kind: resource
+      $file: yolov8s-cls.pt
+      $format: pytorch fp16
+      $sha256: 8079e739ded3ce0837ceaade760d6d17d496f38aaa4ed73c3da5b91ee5a9ca3c
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolov8m-cls:
+    $kind: build
+    $description: Ultralytics YOLOv8m-cls (medium), an ImageNet-1k classifier.
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-classifier
+    $join:
+      - yolo
+    $args:
+      geometry:
+        generation: V8
+        scale:
+          depth: 0.67
+          width: 0.75
+          max_channels: 1024
+        num_classes: 1000
+        in_channels: 3
+        head_width: 1280
+        norm_eps: 0.00001
+        drop_rate: 0.0
+      eval_transform:
+        channels: 3
+        size: [224, 224]
+        interpolation: Bilinear
+        crop_pct: 1.0
+        crop_mode: Center
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+    $resources:
+      checkpoint: checkpoint
+      labels: /imagenet/synsets-1k
+      label_names: /imagenet/lemmas
+    checkpoint:
+      $kind: resource
+      $file: yolov8m-cls.pt
+      $format: pytorch fp16
+      $sha256: 864010e833b46be542ed849b2eb0fdacf51e4679dc677c18dcc4505244d08ec1
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolov8l-cls:
+    $kind: build
+    $description: Ultralytics YOLOv8l-cls (large), an ImageNet-1k classifier.
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-classifier
+    $join:
+      - yolo
+    $args:
+      geometry:
+        generation: V8
+        scale:
+          depth: 1.0
+          width: 1.0
+          max_channels: 1024
+        num_classes: 1000
+        in_channels: 3
+        head_width: 1280
+        norm_eps: 0.00001
+        drop_rate: 0.0
+      eval_transform:
+        channels: 3
+        size: [224, 224]
+        interpolation: Bilinear
+        crop_pct: 1.0
+        crop_mode: Center
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+    $resources:
+      checkpoint: checkpoint
+      labels: /imagenet/synsets-1k
+      label_names: /imagenet/lemmas
+    checkpoint:
+      $kind: resource
+      $file: yolov8l-cls.pt
+      $format: pytorch fp16
+      $sha256: d8c5632820bd627110f8dee97fe42edbc30f0f8c097d42bd41a3a83dda20bd84
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolov8x-cls:
+    $kind: build
+    $description: Ultralytics YOLOv8x-cls (extra-large), an ImageNet-1k classifier.
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-classifier
+    $join:
+      - yolo
+    $args:
+      geometry:
+        generation: V8
+        scale:
+          depth: 1.0
+          width: 1.25
+          max_channels: 1024
+        num_classes: 1000
+        in_channels: 3
+        head_width: 1280
+        norm_eps: 0.00001
+        drop_rate: 0.0
+      eval_transform:
+        channels: 3
+        size: [224, 224]
+        interpolation: Bilinear
+        crop_pct: 1.0
+        crop_mode: Center
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+    $resources:
+      checkpoint: checkpoint
+      labels: /imagenet/synsets-1k
+      label_names: /imagenet/lemmas
+    checkpoint:
+      $kind: resource
+      $file: yolov8x-cls.pt
+      $format: pytorch fp16
+      $sha256: 78eee110c8dddafcd5b0b7742eba9a351f117a2f67944c86019bd53138f00954
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
