@@ -25,6 +25,11 @@ cuda = ["burn/cuda", "bunsen/cuda"]
 ## Run the reproductions on Metal.
 metal = ["burn/metal", "bunsen/metal"]
 
+## burn's autotune: the cubecl backends benchmark kernel choices per shape,
+## as an application with burn's default features does. Off by default, as in
+## bunsen's own builds.
+autotune = ["burn/autotune"]
+
 [dependencies]
 # `store`: the `burn-store` defects (`contiguous_gap`, `contiguous_keep_remap`).
 burn = { workspace = true, features = ["store"] }
