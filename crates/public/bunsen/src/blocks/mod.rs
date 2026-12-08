@@ -113,7 +113,7 @@
 //!   set.** The machinery is generic
 //!   ([`CausalDecoderBlock::layer_rekey`](transformers::decoders::causal::CausalDecoderBlock::layer_rekey)
 //!   over a [`DecoderLayerKeys`](transformers::decoders::causal::DecoderLayerKeys),
-//!   `ConvSeq2d::one_based_rekey`); the names an ecosystem gives a block's
+//!   `MapSeq2d::one_based_conv_rekey`); the names an ecosystem gives a block's
 //!   parts (`PyTorch`'s `nn.TransformerEncoderLayer`, for one) are that
 //!   ecosystem's interop's, outside `blocks`. Blocks stay format-free, and an
 //!   ecosystem's names live in one place.
@@ -132,9 +132,11 @@
 //!   `BunsenNormalization` (batch, group, layer, RMS and `EvoNorm-S0`), with
 //!   `BunsenLayerNorm` and a gated norm.
 //! - [`conv`]: conv / norm / activation blocks, in 1D and 2D (`ConvBlock1d`,
-//!   `ConvBlock2d`), and sequences of them (`ConvSeq1d`, `ConvSeq2d`); causal
-//!   1-d convolutions and upsamplers (`CausalConv1d`, `CausalConvTranspose1d`)
-//!   and a causal `ConvNeXt` block (`CausalConvNext1d`).
+//!   `ConvBlock2d`), and 1D sequences of them (`ConvSeq1d`); causal 1-d
+//!   convolutions and upsamplers (`CausalConv1d`, `CausalConvTranspose1d`) and
+//!   a causal `ConvNeXt` block (`CausalConvNext1d`).
+//! - [`maps`]: steps over a channels-first feature map, run in sequence
+//!   (`MapStep2d`, `MapSeq2d`): conv blocks and max pools.
 //! - [`signals`]: learned layers over a signal's time axis, the counterpart of
 //!   [`ops::signal`](crate::ops::signal)'s fixed front ends: the frame-rate
 //!   changes `FeatureStacking` (frames stacked and projected),
@@ -222,6 +224,7 @@ pub mod activation;
 pub mod conv;
 pub mod images;
 pub mod layout;
+pub mod maps;
 pub mod mlp;
 pub mod norm;
 pub mod pooling;

@@ -20,10 +20,10 @@ use burn::{
 use crate::{
     blocks::{
         activation::BunsenActivationConfig,
-        conv::{
-            ConvBlock2dConfig,
-            ConvSeq2d,
-            ConvSeq2dConfig,
+        conv::ConvBlock2dConfig,
+        maps::{
+            MapSeq2d,
+            MapSeq2dConfig,
         },
         mlp::BunsenMlpConfig,
         norm::{
@@ -290,7 +290,7 @@ impl ModuleInit<Qwen3AsrAudioEncoder> for Qwen3AsrAudioEncoderConfig {
             .with_act(Some(s.act.clone()))
         };
         Ok(Qwen3AsrAudioEncoder {
-            stem: ConvSeq2dConfig::new(
+            stem: MapSeq2dConfig::convs(
                 (0..s.convs)
                     .map(|i| conv(if i == 0 { 1 } else { self.conv_channels }))
                     .collect(),
@@ -321,7 +321,7 @@ impl ModuleInit<Qwen3AsrAudioEncoder> for Qwen3AsrAudioEncoderConfig {
 ///
 /// The fields carry the names `transformers`' `Qwen3ASREncoder` gives them,
 /// but for the convolution stem: its `conv2d1`, `conv2d2` and `conv2d3` are
-/// the blocks of [`stem`](Self::stem).
+/// the conv steps of [`stem`](Self::stem).
 ///
 /// Built by [`Qwen3AsrAudioEncoderConfig`].
 /// Implements [`Qwen3AsrAudioEncoderMeta`].
@@ -329,7 +329,7 @@ impl ModuleInit<Qwen3AsrAudioEncoder> for Qwen3AsrAudioEncoderConfig {
 pub struct Qwen3AsrAudioEncoder {
     /// The convolutions, each then its activation (the release's three,
     /// kernel 3, stride 2, GELU): `1 -> conv_channels -> … -> conv_channels`.
-    pub stem: ConvSeq2d,
+    pub stem: MapSeq2d,
 
     /// `conv_channels * freq_out -> d_model` (the release's without a bias).
     pub conv_out: Linear,
@@ -566,7 +566,7 @@ mod tests {
             format!("{:?}", encoder.stem_shape()),
             format!("{:?}", config.stem_shape())
         );
-        assert_eq!(encoder.stem.blocks.len(), 2);
+        assert_eq!(encoder.stem.steps.len(), 2);
         assert!(encoder.conv_out.bias.is_some());
         assert_eq!(encoder.sinusoid_base, 500.0);
         assert_eq!(config.freq_out(), 4, "16 bins through two stride-2 convs");
