@@ -454,10 +454,14 @@ impl VisionEncoderMeta for VisionEncoderModel {
 }
 
 /// The transformer's canonical names under `stack.` (its layers' `attn_norm`,
-/// `attn.c_q`, `mlp.linear1`, …); every other path is its own.
+/// `attn.c_q`, `mlp.linear1`, …), the conv backbone's under `backbone.`, and
+/// a conv stem's under `patch_embed.`; every other path is its own.
 impl CanonicalKeys for VisionEncoderModel {
     fn canonical_rekey(&self) -> Rekey {
-        Rekey::keep_rest().mount_canonical("stack.", &self.stack)
+        Rekey::keep_rest()
+            .mount_canonical("stack.", &self.stack)
+            .mount_canonical("backbone.", &self.backbone)
+            .mount_canonical("patch_embed.", &self.patch_embed)
     }
 }
 

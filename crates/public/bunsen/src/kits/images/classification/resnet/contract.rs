@@ -338,10 +338,15 @@ mod tests {
 
     use super::*;
     use crate::{
-        blocks::images::models::conv_net::{
-            ConvChainMeta,
-            ConvNetMeta,
-            ConvNetModel,
+        blocks::{
+            images::models::conv_net::{
+                ConvNetMeta,
+                ConvNetModel,
+            },
+            maps::{
+                MapSeq2dMeta,
+                MapStep2dConfig,
+            },
         },
         burner::module::ModuleInit,
         data::pretrained::Prefabs,
@@ -375,7 +380,7 @@ mod tests {
         assert_eq!(structure.num_stages(), 4);
         assert_eq!(structure.d_features(), 2048);
         assert_eq!(structure.num_classes(), 1000);
-        let strides: Vec<usize> = structure.stages.iter().map(|s| s.stride()).collect();
+        let strides: Vec<usize> = structure.stages.iter().map(|s| s.stride()[0]).collect();
         assert_eq!(strides, [1, 2, 2, 2]);
     }
 
@@ -437,11 +442,11 @@ mod tests {
         let structure = policy.to_structure();
         assert_eq!(structure.d_features(), 64);
         assert!(matches!(
-            structure.stem.convs[0].act,
-            Some(BunsenActivationConfig::Gelu)
+            &structure.stem.steps[0],
+            MapStep2dConfig::Conv(stem) if matches!(stem.act, Some(BunsenActivationConfig::Gelu))
         ));
         assert!(matches!(
-            structure.stages[1].units[0].act,
+            structure.units(1).next().unwrap().act,
             Some(BunsenActivationConfig::Gelu)
         ));
         let direct: ConvNetModel = policy.init(&device);

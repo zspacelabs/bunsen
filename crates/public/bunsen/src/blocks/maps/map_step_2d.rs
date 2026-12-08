@@ -646,14 +646,7 @@ mod tests {
 
     use super::*;
     use crate::{
-        blocks::{
-            images::models::conv_net::{
-                ConvStemPool,
-                ConvStemPoolConfig,
-                MaxBlurPoolConfig,
-            },
-            norm::BunsenNormalizationConfig,
-        },
+        blocks::norm::BunsenNormalizationConfig,
         ops::drop::DropBlockOptions,
         support::testing::{
             cpu_device,
@@ -740,61 +733,6 @@ mod tests {
         let pool = MapStep2dConfig::MaxPool(MaxPool2dConfig::new([5, 5]));
         crate::errors::testing::ErrorMatcher::illegal()
             .assert_err(&pool.try_output_resolution([4, 9]));
-    }
-
-    /// The SAME max pool, the zero pad before a max pool, and the max pool
-    /// before a blur are the stem pools they stand for, value for value.
-    #[test]
-    #[serial]
-    fn test_steps_match_stem_pools() {
-        let device = cpu_device();
-        let pool3 = || MaxPool2dConfig::new([3, 3]).with_strides([2, 2]);
-        let cases: [(ConvStemPoolConfig, Vec<MapStep2dConfig>); 3] = [
-            (
-                ConvStemPoolConfig::SameMax(pool3()),
-                alloc::vec![MapStep2dConfig::MaxPool(
-                    pool3().with_padding(PaddingConfig2d::Same)
-                )],
-            ),
-            (
-                ConvStemPoolConfig::ZeroPadMax(pool3()),
-                alloc::vec![
-                    MapStep2dConfig::Pad(ConstantPad2dConfig::uniform(1, 0.0)),
-                    MapStep2dConfig::MaxPool(pool3()),
-                ],
-            ),
-            (
-                ConvStemPoolConfig::MaxBlur(MaxBlurPoolConfig::new(
-                    MaxPool2dConfig::new([3, 3])
-                        .with_strides([1, 1])
-                        .with_padding(PaddingConfig2d::Explicit(1, 1, 1, 1)),
-                    BlurPool2dConfig::new(),
-                )),
-                alloc::vec![
-                    MapStep2dConfig::MaxPool(
-                        MaxPool2dConfig::new([3, 3])
-                            .with_strides([1, 1])
-                            .with_padding(PaddingConfig2d::Explicit(1, 1, 1, 1)),
-                    ),
-                    MapStep2dConfig::Blur(BlurPool2dConfig::new()),
-                ],
-            ),
-        ];
-        for (stem, steps) in cases {
-            let stem: ConvStemPool = stem.init(&device);
-            let steps: Vec<MapStep2d> = steps.iter().map(|c| c.init(&device)).collect();
-            for size in [7, 8] {
-                let x = seeded_tensor::<4>(5, [2, 3, size, size], Distribution::Default, &device);
-                let expected = stem.forward(x.clone());
-                let mut resolution = [size, size];
-                let actual = steps.iter().fold(x, |x, s| {
-                    resolution = s.try_output_resolution(resolution).unwrap();
-                    s.forward(x)
-                });
-                assert_eq!(expected.dims()[2..], resolution, "{stem:?}");
-                actual.into_data().assert_eq(&expected.into_data(), true);
-            }
-        }
     }
 
     /// A SAME average pool counts its zero padding, as timm's does: a map of

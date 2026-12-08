@@ -236,7 +236,10 @@ pub fn backend_main(args: &Args) -> BunsenResult<()> {
 
     let resnet: ConvNetModel = match &args.resnet_pretrained {
         Some(pretrained) => {
-            let old_float_type = resnet.stem.convs[0].conv.weight.dtype();
+            let bunsen::blocks::maps::MapStep2d::Conv(stem) = &resnet.stem.steps[0] else {
+                unreachable!("a ResNet's stem opens with a conv");
+            };
+            let old_float_type = stem.conv.weight.dtype();
 
             // The activation swap is this example's own surgery: the
             // deferred model's hook builds from this config rather than

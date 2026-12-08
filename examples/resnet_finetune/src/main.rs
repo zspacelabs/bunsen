@@ -319,7 +319,10 @@ pub fn train(args: &Args) -> BunsenResult<()> {
 
     let model: ConvNetModel = resnet_config.clone().try_init(&device)?;
 
-    let old_float_type = model.stem.convs[0].conv.weight.dtype();
+    let bunsen::blocks::maps::MapStep2d::Conv(stem) = &model.stem.steps[0] else {
+        unreachable!("a ResNet's stem opens with a conv");
+    };
+    let old_float_type = stem.conv.weight.dtype();
 
     // The activation rewrite is this example's own surgery: the deferred
     // model's hook builds from this config rather than the prefab's, and

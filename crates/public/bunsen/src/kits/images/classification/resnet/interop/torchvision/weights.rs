@@ -7,6 +7,7 @@ use super::{
 };
 use crate::{
     blocks::images::models::conv_net::ConvNetModel,
+    burner::module::CanonicalKeys,
     data::formats::NamedTensorsApplied,
     errors::BunsenResult,
 };
@@ -14,7 +15,8 @@ use crate::{
 /// Loads tensors named as torchvision's or timm's `ResNet` state dict into
 /// `model`: [`Rekey::apply_to`](crate::burner::module::Rekey::apply_to) under
 /// [`resnet_rekey`] of the model's own [`ResNetStateLayout`], whose indices
-/// are the checkpoint's own.
+/// are the checkpoint's own, then the model's
+/// [canonical names](crate::burner::module::CanonicalKeys).
 ///
 /// # Errors
 /// As [`Rekey::apply_to`](crate::burner::module::Rekey::apply_to), when the
@@ -23,7 +25,9 @@ pub fn load_resnet_tensors(
     model: &mut ConvNetModel,
     tensors: impl IntoIterator<Item = PackTensor>,
 ) -> BunsenResult<NamedTensorsApplied> {
-    resnet_rekey(ResNetStateLayout::of(model)).apply_to(model, tensors)
+    resnet_rekey(ResNetStateLayout::of(model))
+        .then(model.canonical_rekey())
+        .apply_to(model, tensors)
 }
 
 /// The model of `loaded`'s `PyTorch` checkpoint (its `checkpoint`), built from

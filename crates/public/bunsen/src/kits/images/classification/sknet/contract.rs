@@ -114,10 +114,8 @@ mod tests {
     use crate::{
         blocks::{
             conv::ConvBlock2dMeta,
-            images::models::conv_net::{
-                ConvAaKind,
-                ResidualConvConfig,
-            },
+            images::models::conv_net::ConvAaKind,
+            maps::MapStep2dConfig,
         },
         errors::testing::ErrorMatcher,
         support::testing::expect_variant,
@@ -132,7 +130,8 @@ mod tests {
             .with_rd_divisor(16);
         let structure = config.to_structure();
         expect_variant!(
-            let ResidualConvConfig::SelectiveKernel(sk) = &structure.stages[1].units[0].convs[0],
+            let MapStep2dConfig::SelectiveKernel(sk) =
+                &structure.units(1).next().unwrap().path.steps[0],
             "a selective kernel",
         );
         assert_eq!(

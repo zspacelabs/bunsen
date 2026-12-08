@@ -27,15 +27,13 @@ use crate::{
             PreActConvConfig,
         },
         images::{
-            anti_alias::{
-                AntiAliasConfig,
-                BlurPool2dConfig,
-            },
+            anti_alias::BlurPool2dConfig,
             attention::{
                 ChannelAttentionConfig,
                 EcaConfig,
                 SqueezeExciteConfig,
             },
+            drop::drop_block::DropBlock2dConfig,
             mixers::{
                 Res2ConvConfig,
                 SelectiveKernelConfig,
@@ -44,20 +42,18 @@ use crate::{
             models::{
                 classifier_head::ClassifierHeadConfig,
                 conv_net::{
-                    ConvAttentionPlace,
-                    ConvChainMeta,
-                    ConvFinalConfig,
                     ConvNetStructureConfig,
-                    ConvShortcutConfig,
-                    ConvStageConfig,
-                    ConvStemConfig,
-                    ConvStemPoolConfig,
                     GlobalPool2dConfig,
-                    MaxBlurPoolConfig,
-                    ResidualConvConfig,
-                    ResidualUnitConfig,
                 },
             },
+        },
+        maps::{
+            ConstantPad2dConfig,
+            MapResidual2dConfig,
+            MapSeq2dConfig,
+            MapSeq2dMeta,
+            MapShortcut2dConfig,
+            MapStep2dConfig,
         },
         norm::BunsenNormalizationConfig,
     },
@@ -69,18 +65,21 @@ use crate::{
         ResultContext,
         Rule,
     },
-    ops::conv::{
-        CONV_INTO_RELU_INITIALIZER,
-        Conv2dVariantOptions,
-        build_square_conv2d_padding_config,
+    ops::{
+        conv::{
+            CONV_INTO_RELU_INITIALIZER,
+            Conv2dVariantOptions,
+            build_square_conv2d_padding_config,
+        },
+        drop::DropBlockOptions,
     },
 };
 
 /// The kind of a stage's residual units: the conv path a
 /// [`ConvStageContractConfig`] lowers each unit to.
 ///
-/// Every kind lowers to a [`ResidualUnitConfig`]; the kinds differ in the
-/// path. A kind of another path is added as a variant.
+/// Every kind lowers to a residual step ([`MapResidual2dConfig`]); the kinds
+/// differ in the path. A kind of another path is added as a variant.
 ///
 /// ## Discussion
 ///
@@ -110,8 +109,8 @@ pub enum ConvUnitKind {
     PreBottleneck,
 }
 
-/// A residual unit's shortcut, as a policy names it: what a
-/// [`ConvShortcutConfig`] is built from.
+/// A residual unit's shortcut, as a policy names it: what its projection
+/// ([`MapShortcut2dConfig::Projection`]) is built from.
 ///
 /// ## Discussion
 ///
@@ -123,7 +122,10 @@ pub enum ConvShortcutKind {
     Conv,
 
     /// An average pool, then a `1x1` conv and a norm (timm's `avg_down`):
-    /// [`ConvShortcutConfig::timm_avg_down`].
+    /// at a stride, a `2x2` pool of that stride in ceil mode, its padding not
+    /// counted; at stride 1 in a dilated stage, a `2x2` pool of stride 1 over
+    /// the input padded by one zero row and column at the bottom and right,
+    /// the zeros counted (timm's `AvgPool2dSame`); otherwise none.
     AvgConv,
 
     /// None: a unit that changes the channels or strides has no residual,
@@ -206,28 +208,34 @@ pub enum ConvAaKind {
     /// A `3x3` binomial blur, then the stride (timm's `BlurPool2d`).
     Blur,
 
-    /// A `3x3` average pool of the stride, padded 1, the padding counted
-    /// ([`AntiAliasConfig::avd`]); where a unit strides 2 alone, not where it
-    /// enters a dilated stage.
+    /// A `3x3` average pool of the stride, padded 1, the padding counted;
+    /// where a unit strides 2 alone, not where it enters a dilated stage.
     Avd,
 }
 
 impl ConvAaKind {
-    /// The pool at `stride`.
-    pub fn to_config(
+    /// The pool at `stride`, as a step.
+    pub fn to_step(
         self,
         stride: usize,
-    ) -> AntiAliasConfig {
+    ) -> MapStep2dConfig {
         match self {
-            Self::Avg => AntiAliasConfig::avg(stride),
-            Self::Blur => AntiAliasConfig::blur(stride),
-            Self::Avd => AntiAliasConfig::avd(stride),
+            Self::Avg => MapStep2dConfig::AvgPool(
+                AvgPool2dConfig::new([stride, stride]).with_strides([stride, stride]),
+            ),
+            Self::Blur => MapStep2dConfig::Blur(BlurPool2dConfig::new().with_stride(stride)),
+            Self::Avd => MapStep2dConfig::AvgPool(
+                AvgPool2dConfig::new([3, 3])
+                    .with_strides([stride, stride])
+                    .with_padding(PaddingConfig2d::Explicit(1, 1, 1, 1))
+                    .with_count_include_pad(true),
+            ),
         }
     }
 }
 
-/// A unit's spatial mixer, the conv that strides: what its
-/// [`ResidualConvConfig`] is built as.
+/// A unit's spatial mixer, the conv that strides: the step (or steps) its
+/// path holds there.
 ///
 /// A seam: a kind a unit can't hold is
 /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) there.
@@ -287,8 +295,8 @@ pub enum ConvMixerKind {
     },
 }
 
-/// The layer a policy puts between the last stage and the pool: what a
-/// [`ConvFinalConfig`] is built from.
+/// The layer a policy puts between the last stage and the pool: the steps of
+/// the net's [`pre_pool`](ConvNetStructureConfig::pre_pool).
 ///
 /// ## Discussion
 ///
@@ -346,6 +354,22 @@ pub enum ConvStemPoolKind {
 
     /// No pool.
     None,
+}
+
+/// Where a unit's channel attention applies.
+///
+/// ## Discussion
+///
+/// [`Out`](Self::Out) is `ResNet`'s `se`, after `conv3`;
+/// [`Mixer`](Self::Mixer) is `RegNet`'s, before `conv3`.
+#[derive(Config, Debug, Copy, PartialEq, Eq)]
+pub enum ConvAttentionPlace {
+    /// Over the path's output, before the add.
+    Out,
+
+    /// After the mixer (and its anti-aliasing pool), before the convs that
+    /// follow it.
+    Mixer,
 }
 
 /// The layer choices of a conv net, stated once for the model and replaced
@@ -476,7 +500,10 @@ impl ConvLayersConfig {
 
     /// A unit's spatial mixer of these layers' [`mixer`](Self::mixer), from
     /// `channels[0]` to `channels[1]`; `is_first` for a unit that strides or
-    /// reshapes (timm's `Bottle2neck.is_first`).
+    /// reshapes (timm's `Bottle2neck.is_first`). Its steps: the mixer and its
+    /// drop-block site ([`drop_block_site`]), after the norm and before the
+    /// activation of a conv block (whose activation then follows it as a
+    /// step), on the output of the others; split attention holds its own.
     ///
     /// # Errors
     ///
@@ -490,11 +517,20 @@ impl ConvLayersConfig {
         dilation: usize,
         groups: usize,
         is_first: bool,
-    ) -> BunsenResult<ResidualConvConfig> {
+    ) -> BunsenResult<Vec<MapStep2dConfig>> {
         match self.mixer {
-            ConvMixerKind::Conv => Ok(self
-                .conv(channels, kernel_size, stride, dilation, groups, true)
-                .into()),
+            ConvMixerKind::Conv => Ok(alloc::vec![
+                MapStep2dConfig::Conv(self.conv(
+                    channels,
+                    kernel_size,
+                    stride,
+                    dilation,
+                    groups,
+                    false
+                )),
+                drop_block_site(),
+                MapStep2dConfig::Act(self.act.clone()),
+            ]),
             ConvMixerKind::Res2 { scale } => {
                 let [c_in, c_out] = channels;
                 if scale == 0 || c_in != c_out || !c_in.is_multiple_of(scale) {
@@ -512,10 +548,16 @@ impl ConvLayersConfig {
                 let convs = (0..scale.saturating_sub(1).max(1))
                     .map(|_| self.conv([width, width], kernel_size, stride, dilation, groups, true))
                     .collect();
-                Ok(Res2ConvConfig::new(scale, convs)
-                    .with_hierarchical(!is_first)
-                    .with_pool((is_first && scale > 1).then(|| Res2ConvConfig::timm_pool(stride)))
-                    .into())
+                Ok(alloc::vec![
+                    MapStep2dConfig::Res2(
+                        Res2ConvConfig::new(scale, convs)
+                            .with_hierarchical(!is_first)
+                            .with_pool(
+                                (is_first && scale > 1).then(|| Res2ConvConfig::timm_pool(stride))
+                            )
+                    ),
+                    drop_block_site(),
+                ])
             }
             ConvMixerKind::SelectiveKernel {
                 kernel_size: kernels,
@@ -550,20 +592,22 @@ impl ConvLayersConfig {
                     )
                     .into());
                 }
-                Ok(SelectiveKernelConfig::timm(
-                    channels,
-                    kernels,
-                    keep_3x3,
-                    stride,
-                    dilation,
-                    groups,
-                    rd_ratio,
-                    rd_divisor,
-                    split_input,
-                    self.norm.clone(),
-                    self.act.clone(),
-                )
-                .into())
+                Ok(alloc::vec![
+                    MapStep2dConfig::SelectiveKernel(SelectiveKernelConfig::timm(
+                        channels,
+                        kernels,
+                        keep_3x3,
+                        stride,
+                        dilation,
+                        groups,
+                        rd_ratio,
+                        rd_divisor,
+                        split_input,
+                        self.norm.clone(),
+                        self.act.clone(),
+                    )),
+                    drop_block_site(),
+                ])
             }
             ConvMixerKind::SplitAttn {
                 radix,
@@ -581,19 +625,20 @@ impl ConvLayersConfig {
                     )
                     .into());
                 }
-                Ok(SplitAttnConfig::timm(
-                    channels,
-                    kernel_size,
-                    stride,
-                    dilation,
-                    groups,
-                    radix,
-                    rd_ratio,
-                    rd_divisor,
-                    self.norm.clone(),
-                    self.act.clone(),
-                )
-                .into())
+                Ok(alloc::vec![MapStep2dConfig::SplitAttn(
+                    SplitAttnConfig::timm(
+                        channels,
+                        kernel_size,
+                        stride,
+                        dilation,
+                        groups,
+                        radix,
+                        rd_ratio,
+                        rd_divisor,
+                        self.norm.clone(),
+                        self.act.clone(),
+                    )
+                )])
             }
         }
     }
@@ -619,6 +664,16 @@ impl ConvLayersConfig {
             false => conv,
         }
     }
+}
+
+/// A drop-block site: a drop block step at a probability of 0, the identity
+/// until a model's drop-block setters
+/// ([`with_drop_block_options`](super::ConvNetModel::with_drop_block_options))
+/// give it one.
+pub fn drop_block_site() -> MapStep2dConfig {
+    MapStep2dConfig::DropBlock(DropBlock2dConfig::from(
+        DropBlockOptions::default().with_drop_prob(0.0),
+    ))
 }
 
 /// The stem, as a policy states it: a run of convs, then a pool.
@@ -665,7 +720,7 @@ impl ConvStemContractConfig {
         &self,
         in_channels: usize,
         layers: &ConvLayersConfig,
-    ) -> BunsenResult<ConvStemConfig> {
+    ) -> BunsenResult<ConvStemStructure> {
         if self.widths.is_empty() {
             return Err(ConstraintError::zero_or_empty("ConvStemContractConfig", "widths").into());
         }
@@ -687,38 +742,54 @@ impl ConvStemContractConfig {
                 conv
             })
             .collect();
-        let max = |stride: usize| {
-            MaxPool2dConfig::new([3, 3])
-                .with_strides([stride, stride])
-                .with_padding(PaddingConfig2d::Explicit(1, 1, 1, 1))
+        let max = |stride: usize, padding: PaddingConfig2d| {
+            MapStep2dConfig::MaxPool(
+                MaxPool2dConfig::new([3, 3])
+                    .with_strides([stride, stride])
+                    .with_padding(padding),
+            )
         };
+        let pad1 = || PaddingConfig2d::Explicit(1, 1, 1, 1);
         let pool = match self.pool {
-            ConvStemPoolKind::Max => Some(ConvStemPoolConfig::Max(max(2))),
-            ConvStemPoolKind::Avg => Some(ConvStemPoolConfig::Avg(
+            ConvStemPoolKind::Max => Some(alloc::vec![max(2, pad1())]),
+            ConvStemPoolKind::Avg => Some(alloc::vec![MapStep2dConfig::AvgPool(
                 AvgPool2dConfig::new([2, 2]).with_strides([2, 2]),
-            )),
-            ConvStemPoolKind::MaxBlur => Some(ConvStemPoolConfig::MaxBlur(MaxBlurPoolConfig::new(
-                max(1),
-                BlurPool2dConfig::new(),
-            ))),
-            ConvStemPoolKind::Conv => Some(ConvStemPoolConfig::Conv(layers.conv(
+            )]),
+            ConvStemPoolKind::MaxBlur => Some(alloc::vec![
+                max(1, pad1()),
+                MapStep2dConfig::Blur(BlurPool2dConfig::new()),
+            ]),
+            ConvStemPoolKind::Conv => Some(alloc::vec![MapStep2dConfig::Conv(layers.conv(
                 [channels, channels],
                 3,
                 2,
                 1,
                 1,
                 true,
-            ))),
-            ConvStemPoolKind::ZeroPadMax => Some(ConvStemPoolConfig::ZeroPadMax(
-                MaxPool2dConfig::new([3, 3]).with_strides([2, 2]),
-            )),
-            ConvStemPoolKind::SameMax => Some(ConvStemPoolConfig::SameMax(
-                MaxPool2dConfig::new([3, 3]).with_strides([2, 2]),
-            )),
+            ))]),
+            ConvStemPoolKind::ZeroPadMax => Some(alloc::vec![
+                MapStep2dConfig::Pad(ConstantPad2dConfig::uniform(1, 0.0)),
+                max(2, PaddingConfig2d::Valid),
+            ]),
+            ConvStemPoolKind::SameMax => Some(alloc::vec![max(2, PaddingConfig2d::Same)]),
             ConvStemPoolKind::None => None,
         };
-        Ok(ConvStemConfig { convs, pool })
+        Ok(ConvStemStructure {
+            convs: MapSeq2dConfig::convs(convs),
+            pool: pool.map(MapSeq2dConfig::new),
+        })
     }
+}
+
+/// A stem's structure: its convs, and its pool's steps.
+#[derive(Debug, Clone)]
+pub struct ConvStemStructure {
+    /// The convs, in order: the net's
+    /// [`stem`](ConvNetStructureConfig::stem).
+    pub convs: MapSeq2dConfig,
+
+    /// The pool: the net's [`stem_pool`](ConvNetStructureConfig::stem_pool).
+    pub pool: Option<MapSeq2dConfig>,
 }
 
 /// One stage, as a policy states it: `depth` units of a kind and widths,
@@ -772,14 +843,14 @@ impl ConvStageContractConfig {
         stride: usize,
         first_dilation: usize,
         dilation: usize,
-    ) -> BunsenResult<ResidualUnitConfig> {
+    ) -> BunsenResult<MapResidual2dConfig> {
         let (mid, width, k, groups) = (self.mid_width, self.width, self.kernel_size, self.groups);
         // timm's `use_aa`: the pool takes the stride where a unit strides 2
         // or enters a dilated stage; the mixer keeps stride 1.
         let aa = layers
             .aa
             .filter(|kind| stride == 2 || (*kind != ConvAaKind::Avd && first_dilation != dilation))
-            .map(|kind| kind.to_config(stride));
+            .map(|kind| kind.to_step(stride));
         let mixer_stride = if aa.is_some() { 1 } else { stride };
         let preact = matches!(
             self.unit,
@@ -806,70 +877,117 @@ impl ConvStageContractConfig {
                 )));
             }
         }
-        let (convs, mixer): (Vec<ResidualConvConfig>, usize) = match self.unit {
-            ConvUnitKind::Basic => (
-                alloc::vec![
-                    layers.try_mixer(
+        let attn = |channels: usize| {
+            layers.attn.map(|kind| {
+                MapStep2dConfig::ChannelAttention(kind.to_config(
+                    channels,
+                    in_channels,
+                    &layers.act,
+                ))
+            })
+        };
+        // The mixer's steps, with the anti-aliasing pool before or after it
+        // and the attention after it when it goes there.
+        let place = |mixer: Vec<MapStep2dConfig>| {
+            let mut steps = Vec::new();
+            if layers.aa_first {
+                steps.extend(aa.clone());
+            }
+            steps.extend(mixer);
+            if !layers.aa_first {
+                steps.extend(aa.clone());
+            }
+            if layers.attn_place == ConvAttentionPlace::Mixer {
+                steps.extend(attn(mid));
+            }
+            steps
+        };
+        let conv = |config: ConvBlock2dConfig| MapStep2dConfig::Conv(config);
+        let pre_conv = |config: PreActConvConfig| MapStep2dConfig::PreActConv(config);
+        let mut path: Vec<MapStep2dConfig> = match self.unit {
+            ConvUnitKind::Basic => {
+                let mut steps = place(layers.try_mixer(
+                    [in_channels, mid],
+                    k,
+                    mixer_stride,
+                    first_dilation,
+                    groups,
+                    reshapes,
+                )?);
+                steps.push(conv(layers.conv(
+                    [mid, width],
+                    k,
+                    1,
+                    dilation,
+                    groups,
+                    false,
+                )));
+                steps
+            }
+            ConvUnitKind::Bottleneck => {
+                let mut steps =
+                    alloc::vec![conv(layers.conv([in_channels, mid], 1, 1, 1, 1, true))];
+                steps.extend(place(layers.try_mixer(
+                    [mid, mid],
+                    k,
+                    mixer_stride,
+                    first_dilation,
+                    groups,
+                    reshapes,
+                )?));
+                steps.push(conv(layers.conv([mid, width], 1, 1, 1, 1, false)));
+                steps
+            }
+            // The unit's `pre` normalizes the input; each later conv its own.
+            ConvUnitKind::PreBasic => {
+                let mut steps = place(alloc::vec![
+                    pre_conv(layers.pre_conv(
                         [in_channels, mid],
                         k,
                         mixer_stride,
                         first_dilation,
                         groups,
-                        reshapes
-                    )?,
-                    layers
-                        .conv([mid, width], k, 1, dilation, groups, false)
-                        .into(),
-                ],
-                0,
-            ),
-            ConvUnitKind::Bottleneck => (
-                alloc::vec![
-                    layers.conv([in_channels, mid], 1, 1, 1, 1, true).into(),
-                    layers.try_mixer(
+                        false,
+                    )),
+                    drop_block_site(),
+                ]);
+                steps.push(pre_conv(layers.pre_conv(
+                    [mid, width],
+                    k,
+                    1,
+                    dilation,
+                    groups,
+                    true,
+                )));
+                steps
+            }
+            ConvUnitKind::PreBottleneck => {
+                let mut steps = alloc::vec![pre_conv(layers.pre_conv(
+                    [in_channels, mid],
+                    1,
+                    1,
+                    1,
+                    1,
+                    false
+                ))];
+                steps.extend(place(alloc::vec![
+                    pre_conv(layers.pre_conv(
                         [mid, mid],
                         k,
                         mixer_stride,
                         first_dilation,
                         groups,
-                        reshapes
-                    )?,
-                    layers.conv([mid, width], 1, 1, 1, 1, false).into(),
-                ],
-                1,
-            ),
-            // The unit's `pre` normalizes the input; each later conv its own.
-            ConvUnitKind::PreBasic => (
-                alloc::vec![
-                    layers
-                        .pre_conv(
-                            [in_channels, mid],
-                            k,
-                            mixer_stride,
-                            first_dilation,
-                            groups,
-                            false
-                        )
-                        .into(),
-                    layers
-                        .pre_conv([mid, width], k, 1, dilation, groups, true)
-                        .into(),
-                ],
-                0,
-            ),
-            ConvUnitKind::PreBottleneck => (
-                alloc::vec![
-                    layers
-                        .pre_conv([in_channels, mid], 1, 1, 1, 1, false)
-                        .into(),
-                    layers
-                        .pre_conv([mid, mid], k, mixer_stride, first_dilation, groups, true)
-                        .into(),
-                    layers.pre_conv([mid, width], 1, 1, 1, 1, true).into(),
-                ],
-                1,
-            ),
+                        true,
+                    )),
+                    drop_block_site(),
+                ]));
+                steps.push(pre_conv(layers.pre_conv([mid, width], 1, 1, 1, 1, true)));
+                steps
+            }
         };
+        if layers.attn_place == ConvAttentionPlace::Out {
+            path.extend(attn(width));
+        }
         // A pre-activation shortcut's conv has no norm: its input is normed.
         let shortcut_conv = |stride| {
             let conv = layers.conv([in_channels, width], 1, stride, 1, 1, false);
@@ -879,38 +997,44 @@ impl ConvStageContractConfig {
             }
         };
         let shortcut = match (reshapes, layers.shortcut) {
-            (false, _) | (true, ConvShortcutKind::None) => None,
-            (true, ConvShortcutKind::Conv) => Some(ConvShortcutConfig::conv(shortcut_conv(stride))),
-            (true, ConvShortcutKind::AvgConv) => Some(ConvShortcutConfig::timm_avg_down(
-                shortcut_conv(1),
-                stride,
-                dilation,
-            )),
-        };
-        let residual = !(reshapes && layers.shortcut == ConvShortcutKind::None);
-        Ok(ResidualUnitConfig {
-            convs,
-            mixer,
-            pre: preact.then(|| {
-                NormActConfig::new(layers.norm.clone()).with_act(Some(layers.act.clone()))
-            }),
-            residual,
-            pre_identity: layers.pre_identity,
-            aa,
-            aa_first: layers.aa_first,
-            shortcut,
-            attn: layers.attn.map(|kind| {
-                let channels = match layers.attn_place {
-                    ConvAttentionPlace::Out => width,
-                    ConvAttentionPlace::Mixer => mid,
+            (true, ConvShortcutKind::None) => MapShortcut2dConfig::PathOnly,
+            (true, ConvShortcutKind::Conv) => MapShortcut2dConfig::Projection(
+                MapSeq2dConfig::convs(alloc::vec![shortcut_conv(stride)]),
+            ),
+            (true, ConvShortcutKind::AvgConv) => {
+                let pool = if stride != 1 {
+                    Some(
+                        AvgPool2dConfig::new([2, 2])
+                            .with_strides([stride, stride])
+                            .with_ceil_mode(true)
+                            .with_count_include_pad(false),
+                    )
+                } else if dilation != 1 {
+                    Some(
+                        AvgPool2dConfig::new([2, 2])
+                            .with_strides([1, 1])
+                            .with_padding(PaddingConfig2d::Explicit(0, 0, 1, 1))
+                            .with_count_include_pad(true),
+                    )
+                } else {
+                    None
                 };
-                kind.to_config(channels, in_channels, &layers.act)
-            }),
-            attn_place: layers.attn_place,
-            act: (layers.out_act && !preact).then(|| layers.act.clone()),
-            drop_block: None,
-            drop_path_prob: 0.0,
-        })
+                MapShortcut2dConfig::Projection(MapSeq2dConfig::new(
+                    pool.map(MapStep2dConfig::AvgPool)
+                        .into_iter()
+                        .chain([conv(shortcut_conv(1))])
+                        .collect(),
+                ))
+            }
+            (false, _) if preact && !layers.pre_identity => MapShortcut2dConfig::RawIdentity,
+            (false, _) => MapShortcut2dConfig::Identity,
+        };
+        Ok(MapResidual2dConfig::new(MapSeq2dConfig::new(path))
+            .with_shortcut(shortcut)
+            .with_pre(preact.then(|| {
+                NormActConfig::new(layers.norm.clone()).with_act(Some(layers.act.clone()))
+            }))
+            .with_act((layers.out_act && !preact).then(|| layers.act.clone())))
     }
 }
 
@@ -987,9 +1111,10 @@ impl ToStructureConfig for ConvNetContractConfig {
             .stem
             .try_to_structure(self.in_channels, &self.layers)
             .context("the conv net's stem")?;
-        let mut net_stride = stem.stride();
+        let mut net_stride =
+            stem.convs.stride()[0] * stem.pool.as_ref().map_or(1, |pool| pool.stride()[0]);
         let mut dilation = 1;
-        let mut channels = stem.out_channels();
+        let mut channels = stem.convs.out_channels().unwrap_or_default();
         let mut stages = Vec::with_capacity(self.stages.len());
         for (idx, spec) in self.stages.iter().enumerate() {
             let layers = spec.layers.as_ref().unwrap_or(&self.layers);
@@ -1011,26 +1136,31 @@ impl ToStructureConfig for ConvNetContractConfig {
                 })
                 .collect::<BunsenResult<Vec<_>>>()
                 .with_context(|| format!("conv net stage {idx} (stages[{idx}])"))?;
-            stages.push(ConvStageConfig { units });
+            stages.push(MapSeq2dConfig::new(
+                units.into_iter().map(MapStep2dConfig::Residual).collect(),
+            ));
             channels = spec.width;
         }
-        let final_conv = self.final_conv.map(|kind| match kind {
-            ConvFinalKind::Act => ConvFinalConfig::Act(self.layers.act.clone()),
-            ConvFinalKind::NormAct => ConvFinalConfig::NormAct(
-                NormActConfig::new(self.layers.norm.clone())
-                    .with_act(Some(self.layers.act.clone())),
-            ),
-            ConvFinalKind::Conv { width } => {
-                ConvFinalConfig::Conv(self.layers.conv([channels, width], 1, 1, 1, 1, true))
-            }
+        let pre_pool = self.final_conv.map(|kind| {
+            MapSeq2dConfig::new(alloc::vec![match kind {
+                ConvFinalKind::Act => MapStep2dConfig::Act(self.layers.act.clone()),
+                ConvFinalKind::NormAct => MapStep2dConfig::NormAct(
+                    NormActConfig::new(self.layers.norm.clone().with_num_features(channels))
+                        .with_act(Some(self.layers.act.clone())),
+                ),
+                ConvFinalKind::Conv { width } => {
+                    MapStep2dConfig::Conv(self.layers.conv([channels, width], 1, 1, 1, 1, true))
+                }
+            }])
         });
         if let Some(ConvFinalKind::Conv { width }) = self.final_conv {
             channels = width;
         }
         Ok(ConvNetStructureConfig {
-            stem,
+            stem: stem.convs,
+            stem_pool: stem.pool,
             stages,
-            final_conv,
+            pre_pool,
             pool: self.global_pool,
             head: ClassifierHeadConfig::new(
                 self.global_pool.pooled_features(channels),

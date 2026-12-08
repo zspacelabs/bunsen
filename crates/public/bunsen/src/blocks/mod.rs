@@ -146,8 +146,7 @@
 //!   `SubpixelUpsample1d` (a sub-pixel convolution), `EncoderSubsampling`, an
 //!   encoder front end chosen by config, and the DAC decoder.
 //! - [`images`]: vision blocks.
-//!   - [`images::anti_alias`]: anti-aliased downsampling, `BlurPool2d` and an
-//!     average pool, behind the `AntiAlias` seam.
+//!   - [`images::anti_alias`]: anti-aliased downsampling, `BlurPool2d`.
 //!   - [`images::attention`]: channel attention, `SqueezeExcite` and `Eca`,
 //!     behind the `ChannelAttention` seam.
 //!   - [`images::drop`]: structured drop layers, `DropBlock2d` and `DropPath`,

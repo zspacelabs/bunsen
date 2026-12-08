@@ -6,7 +6,6 @@ use alloc::{
 use burn::{
     nn::{
         PaddingConfig2d,
-        conv::Conv2dConfig,
         pool::MaxPool2dConfig,
     },
     prelude::Tensor,
@@ -22,15 +21,22 @@ use crate::{
             ConvBlock2dConfig,
             ConvBlock2dMeta,
         },
-        images::{
-            anti_alias::AntiAliasConfig,
-            attention::{
-                ChannelAttentionConfig,
-                SqueezeExciteConfig,
-            },
+        images::attention::{
+            ChannelAttentionConfig,
+            SqueezeExciteConfig,
+        },
+        maps::{
+            MapResidual2d,
+            MapResidual2dConfig,
+            MapSeq2dConfig,
+            MapSeq2dMeta,
+            MapShortcut2dConfig,
+            MapStep2d,
+            MapStep2dConfig,
         },
     },
     burner::module::{
+        CanonicalKeys,
         ModuleInit,
         ToStructureConfig,
     },
@@ -41,9 +47,7 @@ use crate::{
     },
     ops::drop::DropBlockOptions,
     support::testing::{
-        ROUNDING,
         assert_meta,
-        assert_tensors_close,
         cpu_device,
         expect_variant,
         seeded_tensor,
@@ -74,10 +78,71 @@ fn resnet_like(
     ConvNetContractConfig::new(ConvStemContractConfig::new(vec![stem]), stages, 7)
 }
 
+/// Stage `stage`'s unit `idx`.
+fn unit(
+    structure: &ConvNetStructureConfig,
+    stage: usize,
+    idx: usize,
+) -> &MapResidual2dConfig {
+    expect_variant!(
+        let MapStep2dConfig::Residual(unit) = &structure.stages[stage].steps[idx],
+        "a residual step",
+    );
+    unit
+}
+
+/// Each step's kind, in order.
+fn kinds(seq: &MapSeq2dConfig) -> Vec<&'static str> {
+    seq.steps
+        .iter()
+        .map(|step| match step {
+            MapStep2dConfig::Conv(_) => "conv",
+            MapStep2dConfig::PreActConv(_) => "preact",
+            MapStep2dConfig::NormAct(_) => "norm_act",
+            MapStep2dConfig::Act(_) => "act",
+            MapStep2dConfig::MaxPool(_) => "max",
+            MapStep2dConfig::AvgPool(_) => "avg",
+            MapStep2dConfig::Pad(_) => "pad",
+            MapStep2dConfig::Blur(_) => "blur",
+            MapStep2dConfig::DropBlock(_) => "drop",
+            MapStep2dConfig::ChannelAttention(_) => "attn",
+            MapStep2dConfig::Res2(_) => "res2",
+            MapStep2dConfig::SplitAttn(_) => "split_attn",
+            MapStep2dConfig::SelectiveKernel(_) => "sk",
+            MapStep2dConfig::Residual(_) => "residual",
+        })
+        .collect()
+}
+
+/// A unit's convs, the canonical `convs` list: its conv blocks,
+/// pre-activation convs and mixers, in order.
+fn convs(unit: &MapResidual2dConfig) -> Vec<&MapStep2dConfig> {
+    unit.path
+        .steps
+        .iter()
+        .filter(|step| {
+            matches!(
+                step,
+                MapStep2dConfig::Conv(_)
+                    | MapStep2dConfig::PreActConv(_)
+                    | MapStep2dConfig::Res2(_)
+                    | MapStep2dConfig::SplitAttn(_)
+                    | MapStep2dConfig::SelectiveKernel(_)
+            )
+        })
+        .collect()
+}
+
+/// A conv step's block.
+fn block(step: &MapStep2dConfig) -> &ConvBlock2dConfig {
+    expect_variant!(let MapStep2dConfig::Conv(block) = step, "a conv block");
+    block
+}
+
 /// A conv block's `[in, out]`, kernel, stride, dilation, groups, and whether
-/// it has an activation.
-fn conv_shape(conv: &ResidualConvConfig) -> ([usize; 2], usize, usize, usize, usize, bool) {
-    expect_variant!(let ResidualConvConfig::Block(block) = conv, "a conv block");
+/// it has an activation of its own.
+fn conv_shape(step: &MapStep2dConfig) -> ([usize; 2], usize, usize, usize, usize, bool) {
+    let block = block(step);
     (
         [block.in_channels(), block.out_channels()],
         block.kernel_size()[0],
@@ -88,14 +153,24 @@ fn conv_shape(conv: &ResidualConvConfig) -> ([usize; 2], usize, usize, usize, us
     )
 }
 
-/// The basic stage: two `3x3`s, the first the mixer and strided; the last
-/// without an activation, which follows the add; a shortcut only where the
-/// width or the size changes.
+/// A unit's projection.
+fn projection(unit: &MapResidual2dConfig) -> &MapSeq2dConfig {
+    expect_variant!(
+        let MapShortcut2dConfig::Projection(projection) = &unit.shortcut,
+        "a projection",
+    );
+    projection
+}
+
+/// The basic stage: two `3x3`s, the first the mixer and strided, its
+/// drop-block site and its activation after its norm; the last without an
+/// activation, which follows the add; a projection only where the width or
+/// the size changes.
 #[test]
 fn test_basic_units_lower_to_resnets() {
     let structure = resnet_like(&[2, 2], 8, ConvUnitKind::Basic).to_structure();
-    assert_eq!(structure.stem.convs.len(), 1);
-    let stem = &structure.stem.convs[0];
+    assert_eq!(kinds(&structure.stem), ["conv"]);
+    let stem = block(&structure.stem.steps[0]);
     assert_eq!(
         (
             stem.in_channels(),
@@ -104,76 +179,70 @@ fn test_basic_units_lower_to_resnets() {
         ),
         (3, 8, 7)
     );
-    assert_eq!(structure.stem.stride(), 4);
+    assert_eq!(structure.stem.stride(), [2, 2]);
+    assert_eq!(kinds(structure.stem_pool.as_ref().unwrap()), ["max"]);
 
-    let first = &structure.stages[0].units[0];
-    assert_eq!(first.mixer, 0);
+    let first = unit(&structure, 0, 0);
+    assert_eq!(kinds(&first.path), ["conv", "drop", "act", "conv"]);
     assert_eq!(
-        first.convs.iter().map(conv_shape).collect::<Vec<_>>(),
-        [([8, 8], 3, 1, 1, 1, true), ([8, 8], 3, 1, 1, 1, false)]
+        convs(first).into_iter().map(conv_shape).collect::<Vec<_>>(),
+        [([8, 8], 3, 1, 1, 1, false), ([8, 8], 3, 1, 1, 1, false)]
     );
     assert!(
-        first.shortcut.is_none(),
+        matches!(first.shortcut, MapShortcut2dConfig::Identity),
         "8 -> 8 at stride 1 is the identity"
     );
     assert!(first.act.is_some());
 
-    let down = &structure.stages[1].units[0];
+    let down = unit(&structure, 1, 0);
     assert_eq!(
-        down.convs.iter().map(conv_shape).collect::<Vec<_>>(),
-        [([8, 16], 3, 2, 1, 1, true), ([16, 16], 3, 1, 1, 1, false)]
+        convs(down).into_iter().map(conv_shape).collect::<Vec<_>>(),
+        [([8, 16], 3, 2, 1, 1, false), ([16, 16], 3, 1, 1, 1, false)]
     );
-    let Some(ConvShortcutConfig {
-        pool: None,
-        block: shortcut,
-    }) = &down.shortcut
-    else {
-        panic!("a strided unit has a conv shortcut");
-    };
-    assert_eq!(
-        (
-            shortcut.in_channels(),
-            shortcut.out_channels(),
-            shortcut.kernel_size()[0],
-            shortcut.stride()[0],
-            shortcut.act.is_some(),
-        ),
-        (8, 16, 1, 2, false)
-    );
-    assert!(structure.stages[1].units[1].shortcut.is_none());
+    let shortcut = projection(down);
+    assert_eq!(kinds(shortcut), ["conv"]);
+    assert_eq!(conv_shape(&shortcut.steps[0]), ([8, 16], 1, 2, 1, 1, false));
+    assert!(matches!(
+        unit(&structure, 1, 1).shortcut,
+        MapShortcut2dConfig::Identity
+    ));
     assert_eq!((structure.d_features(), structure.num_classes()), (16, 7));
 }
 
 /// The bottleneck stage: `1x1`, a `3x3` mixer that strides and groups, and
-/// a `1x1` expand; the first stage's first unit widens, so has a shortcut.
+/// a `1x1` expand; the first stage's first unit widens, so has a projection.
 #[test]
 fn test_bottleneck_units_lower_to_resnets() {
     let mut policy = resnet_like(&[1, 2], 8, ConvUnitKind::Bottleneck);
     policy.stages[1].groups = 2;
     let structure = policy.to_structure();
 
-    let first = &structure.stages[0].units[0];
-    assert_eq!(first.mixer, 1);
+    let first = unit(&structure, 0, 0);
+    assert_eq!(kinds(&first.path), ["conv", "conv", "drop", "act", "conv"]);
     assert_eq!(
-        first.convs.iter().map(conv_shape).collect::<Vec<_>>(),
+        convs(first).into_iter().map(conv_shape).collect::<Vec<_>>(),
         [
             ([8, 8], 1, 1, 1, 1, true),
-            ([8, 8], 3, 1, 1, 1, true),
+            ([8, 8], 3, 1, 1, 1, false),
             ([8, 32], 1, 1, 1, 1, false)
         ]
     );
-    assert!(first.shortcut.is_some(), "8 -> 32 needs a projection");
-
-    let down = &structure.stages[1].units[0];
     assert_eq!(
-        down.convs.iter().map(conv_shape).collect::<Vec<_>>(),
+        kinds(projection(first)),
+        ["conv"],
+        "8 -> 32 needs a projection"
+    );
+
+    let down = unit(&structure, 1, 0);
+    assert_eq!(
+        convs(down).into_iter().map(conv_shape).collect::<Vec<_>>(),
         [
             ([32, 16], 1, 1, 1, 1, true),
-            ([16, 16], 3, 2, 1, 2, true),
+            ([16, 16], 3, 2, 1, 2, false),
             ([16, 64], 1, 1, 1, 1, false)
         ]
     );
-    assert_eq!(structure.stages[1].units[1].in_channels(), 64);
+    assert_eq!(unit(&structure, 1, 1).path.in_channels(), Some(64));
     assert_eq!(structure.d_features(), 64);
 }
 
@@ -187,26 +256,22 @@ fn test_output_stride_dilates() {
     let structure = resnet_like(&[2, 2, 2, 2], 8, ConvUnitKind::Basic)
         .with_output_stride(8)
         .to_structure();
-    let strides: Vec<usize> = structure.stages.iter().map(|s| s.stride()).collect();
+    let strides: Vec<usize> = structure.stages.iter().map(|s| s.stride()[0]).collect();
     assert_eq!(strides, [1, 2, 1, 1]);
-    let dilations = |stage: usize, unit: usize| -> [usize; 2] {
-        let path = &structure.stages[stage].units[unit].convs;
-        [conv_shape(&path[0]).3, conv_shape(&path[1]).3]
+    let dilations = |stage: usize, idx: usize| -> [usize; 2] {
+        let convs = convs(unit(&structure, stage, idx));
+        [conv_shape(convs[0]).3, conv_shape(convs[1]).3]
     };
     assert_eq!(dilations(2, 0), [1, 2]);
     assert_eq!(dilations(2, 1), [2, 2]);
     assert_eq!(dilations(3, 0), [2, 4]);
     assert_eq!(dilations(3, 1), [4, 4]);
     // A 3x3's padding keeps the size at its dilation.
-    expect_variant!(
-        let ResidualConvConfig::Block(block) = &structure.stages[3].units[1].convs[0],
-        "a conv block",
-    );
     assert_eq!(
-        block.conv.padding,
-        burn::nn::PaddingConfig2d::Explicit(4, 4, 4, 4)
+        block(convs(unit(&structure, 3, 1))[0]).conv.padding,
+        PaddingConfig2d::Explicit(4, 4, 4, 4)
     );
-    assert!(structure.stages[2].units[0].shortcut.is_some());
+    assert_eq!(kinds(projection(unit(&structure, 2, 0))), ["conv"]);
 
     let device = cpu_device();
     let model: ConvNetModel = structure.init(&device);
@@ -261,12 +326,14 @@ fn test_forward_shapes() {
 }
 
 /// A stride-2 stage takes an odd size, `ceil(n / 2)` as torch's: a
-/// 40-pixel input's stages are 10, 5 and 3 wide.
+/// 40-pixel input's stages are 10, 5 and 3 wide, as the structure predicts.
 #[test]
 #[serial]
 fn test_odd_stage_sizes() {
     let device = cpu_device();
-    let model: ConvNetModel = resnet_like(&[1, 1, 1], 8, ConvUnitKind::Basic).init(&device);
+    let structure = resnet_like(&[1, 1, 1], 8, ConvUnitKind::Basic).to_structure();
+    assert_eq!(structure.try_feature_size([40, 40]).unwrap(), [3, 3]);
+    let model: ConvNetModel = structure.init(&device);
     let sides: Vec<_> = model
         .stage_maps(Tensor::<4>::zeros([1, 3, 40, 40], &device))
         .iter()
@@ -282,13 +349,38 @@ fn test_a_stem_without_a_pool() {
     let mut policy = resnet_like(&[1], 8, ConvUnitKind::Basic);
     policy.stem.pool = ConvStemPoolKind::None;
     let structure = policy.to_structure();
-    assert!(structure.stem.pool.is_none());
-    assert_eq!(structure.stem.stride(), 2);
+    assert!(structure.stem_pool.is_none());
     let device = cpu_device();
     let model: ConvNetModel = structure.init(&device);
-    assert_eq!(model.stem.stride(), 2);
+    assert!(model.stem_pool.is_none());
     let map = model.feature_map(Tensor::<4>::zeros([1, 3, 32, 32], &device));
     assert_eq!(map.dims(), [1, 8, 16, 16]);
+}
+
+/// The stem pools are steps: max; average; max then blur; a strided conv
+/// block; a zero pad then max; a SAME max.
+#[test]
+#[serial]
+fn test_stem_pools() {
+    let device = cpu_device();
+    for (pool, expected) in [
+        (ConvStemPoolKind::Max, vec!["max"]),
+        (ConvStemPoolKind::Avg, vec!["avg"]),
+        (ConvStemPoolKind::MaxBlur, vec!["max", "blur"]),
+        (ConvStemPoolKind::Conv, vec!["conv"]),
+        (ConvStemPoolKind::ZeroPadMax, vec!["pad", "max"]),
+        (ConvStemPoolKind::SameMax, vec!["max"]),
+    ] {
+        let mut policy = resnet_like(&[1], 8, ConvUnitKind::Basic);
+        policy.stem.pool = pool;
+        let structure = policy.to_structure();
+        let stem_pool = structure.stem_pool.as_ref().unwrap();
+        assert_eq!(kinds(stem_pool), expected, "{pool:?}");
+        assert_eq!(stem_pool.stride(), [2, 2], "{pool:?}");
+        let model: ConvNetModel = structure.init(&device);
+        let map = model.feature_map(Tensor::<4>::zeros([1, 3, 32, 32], &device));
+        assert_eq!(map.dims(), [1, 8, 8, 8], "{pool:?}");
+    }
 }
 
 /// The average-pool shortcut is timm's `downsample_avg`: no pool where the
@@ -301,20 +393,21 @@ fn test_avg_conv_shortcuts_are_timms() {
     let mut policy = resnet_like(&[1, 1, 1], 8, ConvUnitKind::Bottleneck).with_output_stride(8);
     policy.layers.shortcut = ConvShortcutKind::AvgConv;
     let structure = policy.to_structure();
-    let pools: Vec<_> = structure
-        .stages
-        .iter()
+    let pools: Vec<_> = (0..3)
         .map(|stage| {
-            expect_variant!(let Some(shortcut) = &stage.units[0].shortcut, "an avg-conv shortcut");
-            assert_eq!(shortcut.block.stride(), [1, 1]);
-            shortcut.pool.as_ref().map(|p| {
-                (
+            let shortcut = projection(unit(&structure, stage, 0));
+            let conv = shortcut.steps.last().unwrap();
+            assert_eq!(block(conv).stride(), [1, 1]);
+            match &shortcut.steps[..] {
+                [_] => None,
+                [MapStep2dConfig::AvgPool(p), _] => Some((
                     p.strides[0],
                     p.ceil_mode,
                     p.count_include_pad,
                     format!("{:?}", p.padding),
-                )
-            })
+                )),
+                other => panic!("a pool and a conv, not {other:?}"),
+            }
         })
         .collect();
     assert_eq!(
@@ -336,8 +429,8 @@ fn test_avg_conv_shortcuts_are_timms() {
 
 /// A malformed tree is an error from `try_init`, not a panic: a head that
 /// doesn't read the pooled features (a net of no stages pools its stem's),
-/// an empty stage, a stage that does not chain, a mixer past the path, a
-/// widening unit with no shortcut.
+/// an empty stage, stages that do not chain, a widening unit with an identity
+/// shortcut.
 #[test]
 #[serial]
 fn test_try_init_rejects_bad_trees() {
@@ -357,8 +450,8 @@ fn test_try_init_rejects_bad_trees() {
     let empty: BunsenResult<ConvNetModel> =
         resnet_like(&[1, 0], 8, ConvUnitKind::Basic).try_init(&device);
     illegal()
-        .frame_contains("conv net stage 1")
-        .message_contains("ConvStageConfig.units")
+        .frame_contains("stages[1]")
+        .message_contains("MapSeq2d.steps")
         .assert_err(&empty);
 
     let mut unchained = structure.clone();
@@ -367,17 +460,14 @@ fn test_try_init_rejects_bad_trees() {
         .message_contains("ConvNetStructureConfig.stages")
         .assert_err(&init(unchained));
 
-    let mut bad_mixer = structure.clone();
-    bad_mixer.stages[0].units[0].mixer = 2;
-    illegal()
-        .message_contains("ResidualUnitConfig.mixer")
-        .frame_contains("unit 0")
-        .assert_err(&init(bad_mixer));
-
     let mut no_shortcut = structure.clone();
-    no_shortcut.stages[1].units[0].shortcut = None;
+    expect_variant!(
+        let MapStep2dConfig::Residual(widening) = &mut no_shortcut.stages[1].steps[0],
+        "a residual step",
+    );
+    widening.shortcut = MapShortcut2dConfig::Identity;
     illegal()
-        .message_contains("ResidualUnitConfig.shortcut")
+        .message_contains("MapResidual2dConfig.shortcut")
         .assert_err(&init(no_shortcut));
 
     let mut wrong_head = structure;
@@ -405,9 +495,7 @@ const TIMM_DROP_PATH_2222_AT_0_1: [f64; 8] = [
 /// without a `DropPath`.
 fn module_drop_path_probs(model: &ConvNetModel) -> Vec<f64> {
     model
-        .stages
-        .iter()
-        .flat_map(|stage| stage.units.iter())
+        .residuals()
         .map(|unit| unit.drop_path.as_ref().map_or(0.0, |d| d.drop_prob))
         .collect()
 }
@@ -447,10 +535,15 @@ fn test_drop_path_schedules_match_timm() {
     );
 }
 
+/// A drop-block site that is off.
+fn off() -> DropBlockOptions {
+    DropBlockOptions::default().with_drop_prob(0.0)
+}
+
 /// timm's `DropBlock` schedule (`drop_blocks` in `resnet.py`) for a
 /// `[2, 2, 2, 2]` net at 0.1: none in the first two stages; stage 3's units
 /// a block size of 5 and a gamma scale of 0.25, stage 4's 3 and 1.0.
-fn timm_drop_blocks_2222_at_0_1() -> Vec<Option<DropBlockOptions>> {
+fn timm_drop_blocks_2222_at_0_1() -> Vec<DropBlockOptions> {
     let stage3 = DropBlockOptions::default()
         .with_drop_prob(0.1)
         .with_block_size(5)
@@ -460,23 +553,26 @@ fn timm_drop_blocks_2222_at_0_1() -> Vec<Option<DropBlockOptions>> {
         .with_block_size(3)
         .with_gamma_scale(1.0);
     vec![
-        None,
-        None,
-        None,
-        None,
-        Some(stage3.clone()),
-        Some(stage3),
-        Some(stage4.clone()),
-        Some(stage4),
+        off(),
+        off(),
+        off(),
+        off(),
+        stage3.clone(),
+        stage3,
+        stage4.clone(),
+        stage4,
     ]
 }
 
-fn module_drop_blocks(model: &ConvNetModel) -> Vec<Option<DropBlockOptions>> {
+/// Each unit's drop-block site's options, in net order.
+fn module_drop_blocks(model: &ConvNetModel) -> Vec<DropBlockOptions> {
     model
-        .stages
-        .iter()
-        .flat_map(|stage| stage.units.iter())
-        .map(|unit| unit.drop_block.as_ref().map(|d| d.options.clone()))
+        .residuals()
+        .flat_map(|unit| &unit.path.steps)
+        .filter_map(|step| match step {
+            MapStep2d::DropBlock(drop) => Some(drop.options.clone()),
+            _ => None,
+        })
         .collect()
 }
 
@@ -486,6 +582,7 @@ fn module_drop_blocks(model: &ConvNetModel) -> Vec<Option<DropBlockOptions>> {
 fn test_drop_block_schedules_match_timm() {
     let device = cpu_device();
     let model: ConvNetModel = resnet_like(&[2, 2, 2, 2], 8, ConvUnitKind::Basic).init(&device);
+    assert_eq!(module_drop_blocks(&model), vec![off(); 8]);
     let model = model.with_stochastic_drop_block(0.1);
     assert_eq!(module_drop_blocks(&model), timm_drop_blocks_2222_at_0_1());
 
@@ -495,8 +592,8 @@ fn test_drop_block_schedules_match_timm() {
 }
 
 /// With fewer than 2 stages there is no second-to-last stage for the
-/// `DropBlock` schedule: a nonzero rate is an error; a rate of 0 places
-/// nothing.
+/// `DropBlock` schedule: a nonzero rate is an error; a rate of 0 turns every
+/// site off.
 #[test]
 #[serial]
 fn test_drop_block_schedules_reject_one_stage() {
@@ -510,7 +607,7 @@ fn test_drop_block_schedules_reject_one_stage() {
         .assert_err(&model.clone().try_with_stochastic_drop_block(1.5));
 
     let model = model.try_with_stochastic_drop_block(0.0).unwrap();
-    assert_eq!(module_drop_blocks(&model), vec![None, None]);
+    assert_eq!(module_drop_blocks(&model), vec![off(), off()]);
 }
 
 /// The panicking twin panics with a message that names the problem.
@@ -522,9 +619,10 @@ fn test_drop_block_schedule_panics_on_one_stage() {
     let _ = model.with_stochastic_drop_block(0.1);
 }
 
-/// `RegNet`'s attention: a squeeze-excite after the mixer, over the mixer's
-/// channels, its reduction `round(in * se_ratio)` of the unit's input and its
-/// activation the layers'.
+/// `RegNet`'s attention: a squeeze-excite after the mixer's activation,
+/// before the last conv, over the mixer's channels, its reduction
+/// `round(in * se_ratio)` of the unit's input and its activation the
+/// layers'. One of the wrong width breaks the path's chain.
 #[test]
 fn test_mixer_attention_lowers_as_regnets() {
     let mut policy = ConvNetContractConfig::new(
@@ -544,65 +642,29 @@ fn test_mixer_attention_lowers_as_regnets() {
         .with_attn(Some(ConvAttentionKind::SeFromInput { se_ratio: 0.25 }))
         .with_attn_place(ConvAttentionPlace::Mixer);
     let structure = policy.to_structure();
-    for (unit, rd) in structure.stages[0].units.iter().zip([2, 6]) {
-        assert_eq!(unit.attn_place, ConvAttentionPlace::Mixer);
-        expect_variant!(let Some(ChannelAttentionConfig::Se(se)) = &unit.attn, "a squeeze-excite");
+    for (idx, rd) in [(0, 2), (1, 6)] {
+        let unit = unit(&structure, 0, idx);
+        assert_eq!(
+            kinds(&unit.path),
+            ["conv", "conv", "drop", "act", "attn", "conv"]
+        );
+        expect_variant!(
+            let MapStep2dConfig::ChannelAttention(ChannelAttentionConfig::Se(se)) =
+                &unit.path.steps[4],
+            "a squeeze-excite",
+        );
         assert_eq!((se.channels, se.rd_channels), (24, rd));
         assert!(matches!(se.act, BunsenActivationConfig::Silu));
     }
 
-    let mut wrong = structure.stages[0].units[0].clone();
-    wrong.attn = Some(ChannelAttentionConfig::Se(SqueezeExciteConfig::new(8, 2)));
+    let mut wrong = unit(&structure, 0, 0).clone();
+    wrong.path.steps[4] = MapStep2dConfig::ChannelAttention(ChannelAttentionConfig::Se(
+        SqueezeExciteConfig::new(8, 2),
+    ));
     ErrorMatcher::illegal()
-        .message_contains("mixer out_channels")
+        .frame_contains("path")
+        .message_contains("MapSeq2d.steps")
         .assert_err(&wrong.try_validate());
-}
-
-/// A unit's attention after the mixer is the path run with the attention
-/// between the mixer and the last conv.
-#[test]
-#[serial]
-fn test_mixer_attention_forward() {
-    let device = cpu_device();
-    let unit: ResidualUnit = ResidualUnitConfig::new(
-        vec![
-            ConvBlock2dConfig::new(Conv2dConfig::new([4, 6], [1, 1]))
-                .with_norm(None)
-                .with_act(Some(BunsenActivationConfig::Relu))
-                .into(),
-            ConvBlock2dConfig::new(
-                Conv2dConfig::new([6, 6], [3, 3])
-                    .with_padding(burn::nn::PaddingConfig2d::Explicit(1, 1, 1, 1)),
-            )
-            .with_norm(None)
-            .with_act(Some(BunsenActivationConfig::Relu))
-            .into(),
-            ConvBlock2dConfig::new(Conv2dConfig::new([6, 4], [1, 1]))
-                .with_norm(None)
-                .into(),
-        ],
-        1,
-    )
-    .with_attn(Some(ChannelAttentionConfig::Se(SqueezeExciteConfig::new(
-        6, 2,
-    ))))
-    .with_attn_place(ConvAttentionPlace::Mixer)
-    .init(&device);
-    let x = seeded_tensor::<4>(
-        7,
-        [2, 4, 5, 5],
-        burn::tensor::Distribution::Default,
-        &device,
-    );
-    let mut path = x.clone();
-    for (idx, conv) in unit.convs.iter().enumerate() {
-        path = conv.forward(path);
-        if idx == 1 {
-            path = unit.attn.as_ref().unwrap().forward(path);
-        }
-    }
-    let want = burn::tensor::activation::relu(path + x.clone());
-    assert_tensors_close(&unit.forward(x), &want, ROUNDING);
 }
 
 /// A pre-activation bottleneck: the unit's input normed and activated once,
@@ -627,52 +689,48 @@ fn test_preact_units() {
     )
     .with_final_conv(Some(ConvFinalKind::Act));
     let structure = policy.to_structure();
-    let stem = &structure.stem.convs[0];
+    let stem = block(&structure.stem.steps[0]);
     assert!(stem.norm.is_none() && stem.act.is_none());
-    let unit = &structure.stages[0].units[0];
+    let unit = unit(&structure, 0, 0);
     assert!(unit.pre.is_some());
     assert!(unit.act.is_none());
-    let norms: Vec<_> = unit
-        .convs
-        .iter()
+    assert_eq!(kinds(&unit.path), ["preact", "preact", "drop", "preact"]);
+    let norms: Vec<_> = convs(unit)
+        .into_iter()
         .map(|c| match c {
-            ResidualConvConfig::PreAct(conv) => conv.norm.is_some(),
+            MapStep2dConfig::PreActConv(conv) => conv.norm.is_some(),
             other => panic!("a pre-activation conv, not {other:?}"),
         })
         .collect();
     assert_eq!(norms, [false, true, true]);
-    assert!(unit.shortcut.as_ref().unwrap().block.norm.is_none());
-    assert!(matches!(
-        structure.final_conv,
-        Some(ConvFinalConfig::Act(_))
-    ));
+    assert!(block(&projection(unit).steps[0]).norm.is_none());
+    assert_eq!(kinds(structure.pre_pool.as_ref().unwrap()), ["act"]);
     let device = cpu_device();
     let model: ConvNetModel = structure.init(&device);
     let images = Tensor::<4>::zeros([1, 3, 16, 16], &device);
     assert_eq!(model.forward(images).dims(), [1, 5]);
 }
 
-/// A `None` shortcut drops the residual of a unit that changes shape; a unit
-/// with no residual takes no shortcut.
+/// A `None` shortcut drops the residual of a unit that changes shape (its
+/// path alone); the units that keep the shape keep the identity.
 #[test]
 fn test_unshortcut_units() {
     let mut policy = resnet_like(&[1, 1], 8, ConvUnitKind::Bottleneck);
     policy.layers.shortcut = ConvShortcutKind::None;
     let structure = policy.to_structure();
-    let reshaping = &structure.stages[0].units[0];
-    assert!(!reshaping.residual && reshaping.shortcut.is_none());
-    let mut wrong = structure.stages[1].units[0].clone();
-    wrong.shortcut = structure.stages[0].units[0].shortcut.clone().or_else(|| {
-        resnet_like(&[1], 8, ConvUnitKind::Bottleneck)
-            .to_structure()
-            .stages[0]
-            .units[0]
-            .shortcut
-            .clone()
-    });
-    ErrorMatcher::illegal()
-        .message_contains("a unit with no residual has no shortcut")
-        .assert_err(&wrong.try_validate());
+    for stage in 0..2 {
+        assert!(matches!(
+            unit(&structure, stage, 0).shortcut,
+            MapShortcut2dConfig::PathOnly
+        ));
+    }
+    let mut policy = resnet_like(&[2], 8, ConvUnitKind::Basic);
+    policy.layers.shortcut = ConvShortcutKind::None;
+    let structure = policy.to_structure();
+    assert!(matches!(
+        unit(&structure, 0, 1).shortcut,
+        MapShortcut2dConfig::Identity
+    ));
 }
 
 /// `ResNetV2`'s pieces: a pre-activation basic unit (a bare first conv, the
@@ -693,31 +751,30 @@ fn test_resnetv2_pieces() {
     policy.layers.pre_identity = false;
     policy.layers.weight_std = Some(1e-8);
     let structure = policy.to_structure();
-    assert!(matches!(
-        structure.stem.pool,
-        Some(ConvStemPoolConfig::ZeroPadMax(_))
-    ));
-    assert_eq!(structure.stem.convs[0].variant.weight_std, Some(1e-8));
-    let unit = &structure.stages[0].units[0];
-    assert!(unit.pre.is_some() && unit.shortcut.is_none() && !unit.pre_identity);
-    assert_eq!(unit.mixer, 0);
+    assert_eq!(kinds(structure.stem_pool.as_ref().unwrap()), ["pad", "max"]);
+    assert_eq!(
+        block(&structure.stem.steps[0]).variant.weight_std,
+        Some(1e-8)
+    );
+    let config = unit(&structure, 0, 0);
+    assert!(config.pre.is_some());
+    assert!(matches!(config.shortcut, MapShortcut2dConfig::RawIdentity));
+    assert_eq!(kinds(&config.path), ["preact", "drop", "preact"]);
     expect_variant!(
-        let ResidualConvConfig::PreAct(first) = &unit.convs[0],
+        let MapStep2dConfig::PreActConv(first) = &config.path.steps[0],
         "a pre-activation conv",
     );
     assert!(first.norm.is_none() && first.variant.weight_std == Some(1e-8));
-    assert!(matches!(
-        structure.final_conv,
-        Some(ConvFinalConfig::NormAct(_))
-    ));
+    let pre_pool = structure.pre_pool.as_ref().unwrap();
+    assert_eq!(kinds(pre_pool), ["norm_act"]);
+    assert_eq!(pre_pool.in_channels(), Some(8));
 
     // The identity reads the raw input: with every conv zeroed, the unit is
     // its input.
     let device = cpu_device();
-    let unit: ResidualUnit = unit.init(&device);
-    let mut zeroed = unit.clone();
-    for conv in &mut zeroed.convs {
-        if let ResidualConv::PreAct(conv) = conv {
+    let mut zeroed: MapResidual2d = config.init(&device);
+    for step in &mut zeroed.path.steps {
+        if let MapStep2d::PreActConv(conv) = step {
             conv.conv.weight = conv.conv.weight.clone().map(|w| w.zeros_like());
             conv.variant.weight_std = None;
         }
@@ -752,20 +809,19 @@ fn test_same_padded_net() {
     policy.layers.same_pad = true;
     policy.layers.weight_std = Some(1e-8);
     let structure = policy.to_structure();
-    assert!(matches!(
-        structure.stem.pool,
-        Some(ConvStemPoolConfig::SameMax(_))
-    ));
-    let unit = &structure.stages[0].units[0];
-    let blocks = structure.stem.convs.iter().chain(
-        unit.convs
-            .iter()
-            .map(|c| match c {
-                ResidualConvConfig::Block(block) => block,
-                other => panic!("a conv block, not {other:?}"),
-            })
-            .chain(unit.shortcut.as_ref().map(|s| &s.block)),
+    expect_variant!(
+        let [MapStep2dConfig::MaxPool(pool)] = &structure.stem_pool.as_ref().unwrap().steps[..],
+        "a max pool",
     );
+    assert_eq!(pool.padding, PaddingConfig2d::Same);
+    let unit = unit(&structure, 0, 0);
+    let blocks = structure
+        .stem
+        .steps
+        .iter()
+        .chain(convs(unit))
+        .chain(projection(unit).steps.iter())
+        .map(block);
     for block in blocks {
         assert!(block.variant.same_pad && matches!(block.conv.padding, PaddingConfig2d::Valid));
     }
@@ -783,9 +839,12 @@ fn test_same_padded_net() {
 #[serial]
 fn test_same_max_pool_pads_with_neg_infinity() {
     let device = cpu_device();
-    let pool: ConvStemPool =
-        ConvStemPoolConfig::SameMax(MaxPool2dConfig::new([3, 3]).with_strides([2, 2]))
-            .init(&device);
+    let pool: MapStep2d = MapStep2dConfig::MaxPool(
+        MaxPool2dConfig::new([3, 3])
+            .with_strides([2, 2])
+            .with_padding(PaddingConfig2d::Same),
+    )
+    .init(&device);
     let x = Tensor::<4>::ones([1, 2, 6, 5], &device).neg();
     let y = pool.forward(x);
     assert_eq!(y.dims(), [1, 2, 3, 3]);
@@ -827,16 +886,19 @@ fn test_res2_mixer() {
     policy.stages[1].mid_width = 12;
     policy.layers.mixer = ConvMixerKind::Res2 { scale: 3 };
     let structure = policy.to_structure();
-    let res2 = |unit: &ResidualUnitConfig| match &unit.convs[1] {
-        ResidualConvConfig::Res2(res2) => res2.clone(),
-        other => panic!("a scale split, not {other:?}"),
+    let res2 = |unit: &MapResidual2dConfig| {
+        assert_eq!(kinds(&unit.path), ["conv", "res2", "drop", "conv"]);
+        match convs(unit)[1] {
+            MapStep2dConfig::Res2(res2) => res2.clone(),
+            other => panic!("a scale split, not {other:?}"),
+        }
     };
-    let first = res2(&structure.stages[0].units[0]);
+    let first = res2(unit(&structure, 0, 0));
     assert_eq!((first.scale, first.width(), first.convs.len()), (3, 4, 2));
     assert!(!first.hierarchical && first.pool.as_ref().is_some_and(|p| p.strides == [1, 1]));
-    let second = res2(&structure.stages[0].units[1]);
+    let second = res2(unit(&structure, 0, 1));
     assert!(second.hierarchical && second.pool.is_none());
-    let strided = res2(&structure.stages[1].units[0]);
+    let strided = res2(unit(&structure, 1, 0));
     assert!(strided.pool.as_ref().is_some_and(|p| p.strides == [2, 2]));
     let device = cpu_device();
     let model: ConvNetModel = structure.init(&device);
@@ -871,15 +933,23 @@ fn test_split_attn_mixer_and_avd() {
         policy.layers.aa = Some(ConvAaKind::Avd);
         policy.layers.aa_first = aa_first;
         let structure = policy.to_structure();
-        let first = &structure.stages[0].units[0];
-        assert!(first.aa.is_none(), "the first stage doesn't stride");
-        let strided = &structure.stages[1].units[0];
-        assert!(strided.aa_first == aa_first);
-        expect_variant!(let Some(AntiAliasConfig::Avg(pool)) = &strided.aa, "an avd pool");
+        let first = unit(&structure, 0, 0);
+        assert_eq!(
+            kinds(&first.path),
+            ["conv", "split_attn", "conv"],
+            "the first stage doesn't stride"
+        );
+        let strided = unit(&structure, 1, 0);
+        let (aa, mixer) = match aa_first {
+            false => (2, 1),
+            true => (1, 2),
+        };
+        assert_eq!(kinds(&strided.path)[aa], "avg");
+        expect_variant!(let MapStep2dConfig::AvgPool(pool) = &strided.path.steps[aa], "an avd pool");
         assert_eq!((pool.kernel_size, pool.strides), ([3, 3], [2, 2]));
         assert!(pool.count_include_pad);
         expect_variant!(
-            let ResidualConvConfig::SplitAttn(attn) = &strided.convs[1],
+            let MapStep2dConfig::SplitAttn(attn) = &strided.path.steps[mixer],
             "a split attention",
         );
         assert_eq!((attn.radix, attn.stride(), attn.out_channels()), (2, 1, 16));
@@ -896,11 +966,11 @@ fn test_split_attn_mixer_and_avd() {
 #[serial]
 fn test_selective_kernel_mixer() {
     let device = cpu_device();
-    for (unit, idx, split_input) in [
+    for (unit_kind, idx, split_input) in [
         (ConvUnitKind::Basic, 0, true),
         (ConvUnitKind::Bottleneck, 1, false),
     ] {
-        let mut policy = resnet_like(&[1, 1], 16, unit);
+        let mut policy = resnet_like(&[1, 1], 16, unit_kind);
         policy.layers.mixer = ConvMixerKind::SelectiveKernel {
             kernel_size: [3, 5],
             keep_3x3: true,
@@ -909,10 +979,10 @@ fn test_selective_kernel_mixer() {
             split_input,
         };
         let structure = policy.to_structure();
-        let strided = &structure.stages[1].units[0];
+        let strided = unit(&structure, 1, 0);
         expect_variant!(
-            let ResidualConvConfig::SelectiveKernel(sk) = &strided.convs[idx],
-            "{unit:?}: a selective kernel",
+            let MapStep2dConfig::SelectiveKernel(sk) = convs(strided)[idx],
+            "{unit_kind:?}: a selective kernel",
         );
         assert_eq!(
             (sk.stride(), sk.paths.len(), sk.split_input),
@@ -920,6 +990,50 @@ fn test_selective_kernel_mixer() {
         );
         let model: ConvNetModel = structure.init(&device);
         let images = seeded_tensor::<4>(105, [1, 3, 33, 33], Distribution::Default, &device);
-        assert_eq!(model.forward(images).dims(), [1, 7], "{unit:?}");
+        assert_eq!(model.forward(images).dims(), [1, 7], "{unit_kind:?}");
+    }
+}
+
+/// The canonical names map onto the steps that hold them: the stem's convs,
+/// a stem pool's conv, each unit's convs (counting past the parameter-free
+/// steps), its attention, its projection's conv (past an average pool), and
+/// the pre-pool conv.
+#[test]
+#[serial]
+fn test_canonical_names() {
+    let mut policy = resnet_like(&[1, 1], 8, ConvUnitKind::Bottleneck)
+        .with_final_conv(Some(ConvFinalKind::Conv { width: 40 }));
+    policy.stem.pool = ConvStemPoolKind::Conv;
+    policy.layers.shortcut = ConvShortcutKind::AvgConv;
+    policy.layers.attn = Some(ConvAttentionKind::SE);
+    let model: ConvNetModel = policy.init(&cpu_device());
+    let rekey = model.canonical_rekey();
+    for (canonical, path) in [
+        ("stem.convs.0.conv.weight", "stem.steps.0.conv.weight"),
+        ("stem.pool.norm.gamma", "stem_pool.steps.0.norm.gamma"),
+        (
+            "stages.0.units.0.convs.0.conv.weight",
+            "stages.0.steps.0.path.steps.0.conv.weight",
+        ),
+        (
+            "stages.0.units.0.convs.2.norm.beta",
+            "stages.0.steps.0.path.steps.4.norm.beta",
+        ),
+        (
+            "stages.0.units.0.attn.fc1.weight",
+            "stages.0.steps.0.path.steps.5.fc1.weight",
+        ),
+        (
+            "stages.1.units.0.shortcut.conv.weight",
+            "stages.1.steps.0.shortcut.steps.1.conv.weight",
+        ),
+        (
+            "stages.0.units.0.shortcut.norm.gamma",
+            "stages.0.steps.0.shortcut.steps.0.norm.gamma",
+        ),
+        ("final_conv.conv.weight", "pre_pool.steps.0.conv.weight"),
+        ("head.fc.weight", "head.fc.weight"),
+    ] {
+        assert_eq!(rekey.apply(canonical).as_deref(), Some(path), "{canonical}");
     }
 }

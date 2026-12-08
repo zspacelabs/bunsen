@@ -19,7 +19,11 @@ use crate::{
             PatchEmbedMeta,
         },
     },
-    burner::module::ModuleInit,
+    burner::module::{
+        CanonicalKeys,
+        ModuleInit,
+        Rekey,
+    },
     errors::BunsenResult,
 };
 
@@ -136,6 +140,16 @@ pub enum VisionPatchEmbed {
 
     /// A conv stem.
     ConvStem(ConvPatchEmbed),
+}
+
+/// A conv stem's canonical names; a patch conv's paths are its own.
+impl CanonicalKeys for VisionPatchEmbed {
+    fn canonical_rekey(&self) -> Rekey {
+        match self {
+            Self::Patches(_) => Rekey::keep_rest(),
+            Self::ConvStem(embed) => embed.canonical_rekey(),
+        }
+    }
 }
 
 impl PatchEmbedMeta for VisionPatchEmbed {

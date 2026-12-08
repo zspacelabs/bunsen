@@ -2,10 +2,11 @@ use alloc::vec::Vec;
 
 use crate::{
     blocks::{
-        conv::ConvBlock2dMeta,
-        images::models::conv_net::{
-            ConvChainMeta,
-            ConvNetStructureConfig,
+        images::models::conv_net::ConvNetStructureConfig,
+        maps::{
+            MapSeq2dMeta,
+            MapStep2dConfig,
+            MapStep2dMeta,
         },
     },
     burner::module::ToStructureConfig,
@@ -40,20 +41,23 @@ where
             .unwrap_or_else(|e| panic!("{name}: {e}"));
         let ours: Vec<_> = structure
             .stem
-            .convs
+            .steps
             .iter()
-            .map(|c| c.out_channels())
+            .map(|c| c.out_channels_for(0))
             .collect();
         assert_eq!(&ours, stem, "{name}: the stem");
         let ours: Vec<_> = structure
             .stages
             .iter()
             .map(|s| {
-                let unit = &s.units[0];
+                let MapStep2dConfig::Residual(unit) = &s.steps[0] else {
+                    panic!("{name}: a stage of residual steps");
+                };
+                let in_channels = unit.path.in_channels().unwrap_or_default();
                 (
-                    s.units.len(),
-                    unit.out_channels(),
-                    unit.convs[0].out_channels(),
+                    s.steps.len(),
+                    unit.path.out_channels_for(in_channels),
+                    unit.path.steps[0].out_channels_for(in_channels),
                 )
             })
             .collect();
