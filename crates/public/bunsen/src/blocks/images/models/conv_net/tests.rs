@@ -112,6 +112,7 @@ fn kinds(seq: &MapSeq2dConfig) -> Vec<String> {
             MapStep2dConfig::SplitAttn(_) => "split_attn".into(),
             MapStep2dConfig::SelectiveKernel(_) => "sk".into(),
             MapStep2dConfig::Residual(_) => "residual".into(),
+            MapStep2dConfig::Aggregate(_) => "aggregate".into(),
         })
         .collect()
 }

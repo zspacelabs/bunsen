@@ -69,6 +69,9 @@ use crate::{
         maps::{
             ConstantPad2d,
             ConstantPad2dConfig,
+            MapAggregate2d,
+            MapAggregate2dConfig,
+            MapAggregate2dMeta,
             MapDrop2d,
             MapDrop2dConfig,
             MapResidual2d,
@@ -171,6 +174,9 @@ pub enum MapStep2dConfig {
 
     /// A residual around an inner sequence.
     Residual(MapResidual2dConfig),
+
+    /// An aggregation over a chain of steps ([`MapAggregate2d`]).
+    Aggregate(MapAggregate2dConfig),
 }
 
 /// One axis' pool output length: `size` padded by `before` and `after`,
@@ -302,6 +308,7 @@ impl MapStep2dMeta for MapStep2dConfig {
             Self::SplitAttn(c) => Some(c.in_channels()),
             Self::SelectiveKernel(c) => Some(c.in_channels()),
             Self::Residual(c) => MapResidual2dMeta::in_channels(c),
+            Self::Aggregate(c) => Some(MapAggregate2dMeta::in_channels(c)),
             Self::Drop(c) => c.inner.in_channels(),
             Self::Act(_)
             | Self::MaxPool(_)
@@ -323,6 +330,7 @@ impl MapStep2dMeta for MapStep2dConfig {
             Self::SplitAttn(c) => c.out_channels(),
             Self::SelectiveKernel(c) => c.out_channels(),
             Self::Residual(c) => MapResidual2dMeta::out_channels_for(c, in_channels),
+            Self::Aggregate(c) => MapAggregate2dMeta::out_channels(c),
             Self::Drop(c) => c.inner.out_channels_for(in_channels),
             _ => in_channels,
         }
@@ -339,6 +347,7 @@ impl MapStep2dMeta for MapStep2dConfig {
             Self::SplitAttn(c) => [c.stride(); 2],
             Self::SelectiveKernel(c) => [c.stride(); 2],
             Self::Residual(c) => MapResidual2dMeta::stride(c),
+            Self::Aggregate(c) => MapAggregate2dMeta::stride(c),
             Self::Drop(c) => c.inner.stride(),
             Self::NormAct(_) | Self::Act(_) | Self::Pad(_) | Self::ChannelAttention(_) => [1, 1],
         }
@@ -373,6 +382,7 @@ impl MapStep2dMeta for MapStep2dConfig {
             Self::SplitAttn(c) => c.conv.try_output_resolution(input_resolution),
             Self::SelectiveKernel(c) => c.paths[0].try_output_resolution(input_resolution),
             Self::Residual(c) => MapResidual2dMeta::try_output_resolution(c, input_resolution),
+            Self::Aggregate(c) => MapAggregate2dMeta::try_output_resolution(c, input_resolution),
             Self::Drop(c) => c.inner.try_output_resolution(input_resolution),
             Self::NormAct(_) | Self::Act(_) | Self::ChannelAttention(_) => Ok(input_resolution),
         }
@@ -414,6 +424,7 @@ impl ModuleInit<MapStep2d> for MapStep2dConfig {
             Self::SplitAttn(c) => MapStep2d::SplitAttn(c.try_init(device)?),
             Self::SelectiveKernel(c) => MapStep2d::SelectiveKernel(c.try_init(device)?),
             Self::Residual(c) => MapStep2d::Residual(c.try_init(device)?),
+            Self::Aggregate(c) => MapStep2d::Aggregate(c.try_init(device)?),
         })
     }
 }
@@ -421,7 +432,8 @@ impl ModuleInit<MapStep2d> for MapStep2dConfig {
 /// One step of a [`MapSeq2d`](super::MapSeq2d): a conv block (norm after, or
 /// before), a norm and activation, an activation, a pool, a pad, a blur, a
 /// channel attention, a spatial mixer, a residual around an inner sequence,
-/// or a drop block at wrapped steps' regularizer site.
+/// an aggregation over a chain of steps, or a drop block at wrapped steps'
+/// regularizer site.
 ///
 /// Built by [`MapStep2dConfig`].
 /// Implements [`MapStep2dMeta`].
@@ -470,6 +482,9 @@ pub enum MapStep2d {
 
     /// A residual around an inner sequence.
     Residual(MapResidual2d),
+
+    /// An aggregation over a chain of steps.
+    Aggregate(MapAggregate2d),
 }
 
 impl MapStep2dMeta for MapStep2d {
@@ -483,6 +498,7 @@ impl MapStep2dMeta for MapStep2d {
             Self::SplitAttn(m) => Some(m.in_channels()),
             Self::SelectiveKernel(m) => Some(m.in_channels()),
             Self::Residual(r) => MapResidual2dMeta::in_channels(r),
+            Self::Aggregate(a) => Some(MapAggregate2dMeta::in_channels(a)),
             Self::Drop(d) => d.inner.in_channels(),
             Self::Act(_)
             | Self::MaxPool(_)
@@ -504,6 +520,7 @@ impl MapStep2dMeta for MapStep2d {
             Self::SplitAttn(m) => m.out_channels(),
             Self::SelectiveKernel(m) => m.out_channels(),
             Self::Residual(r) => MapResidual2dMeta::out_channels_for(r, in_channels),
+            Self::Aggregate(a) => MapAggregate2dMeta::out_channels(a),
             Self::Drop(d) => d.inner.out_channels_for(in_channels),
             _ => in_channels,
         }
@@ -520,6 +537,7 @@ impl MapStep2dMeta for MapStep2d {
             Self::SplitAttn(m) => [m.stride(); 2],
             Self::SelectiveKernel(m) => [m.stride(); 2],
             Self::Residual(r) => MapResidual2dMeta::stride(r),
+            Self::Aggregate(a) => MapAggregate2dMeta::stride(a),
             Self::Drop(d) => d.inner.stride(),
             Self::NormAct(_) | Self::Act(_) | Self::Pad(_) | Self::ChannelAttention(_) => [1, 1],
         }
@@ -554,6 +572,7 @@ impl MapStep2dMeta for MapStep2d {
             Self::SplitAttn(m) => m.conv.try_output_resolution(input_resolution),
             Self::SelectiveKernel(m) => m.paths[0].try_output_resolution(input_resolution),
             Self::Residual(r) => MapResidual2dMeta::try_output_resolution(r, input_resolution),
+            Self::Aggregate(a) => MapAggregate2dMeta::try_output_resolution(a, input_resolution),
             Self::Drop(d) => d.inner.try_output_resolution(input_resolution),
             Self::NormAct(_) | Self::Act(_) | Self::ChannelAttention(_) => Ok(input_resolution),
         }
@@ -610,6 +629,7 @@ impl MapStep2d {
             Self::SplitAttn(m) => m.forward(input),
             Self::SelectiveKernel(m) => m.forward(input),
             Self::Residual(r) => r.forward(input),
+            Self::Aggregate(a) => a.forward(input),
         }
     }
 
@@ -646,7 +666,8 @@ impl MapStep2d {
     }
 
     /// Sets the step's drops to `options`: a drop's, and those in a
-    /// residual's path, recursively. Other steps are unchanged.
+    /// residual's path or an aggregation's chain, recursively. Other steps
+    /// are unchanged.
     pub fn with_drop_block(
         self,
         options: &DropBlockOptions,
@@ -657,6 +678,7 @@ impl MapStep2d {
                 path: r.path.with_drop_block(options),
                 ..r
             }),
+            Self::Aggregate(a) => Self::Aggregate(a.with_drop_block(options)),
             other => other,
         }
     }
