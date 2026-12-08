@@ -1,7 +1,8 @@
 //! # Vision blocks
 //!
 //! Blocks for image models: anti-aliased downsampling ([`anti_alias`]),
-//! channel attention ([`attention`]), structured
+//! channel attention and self-attention over a map's positions
+//! ([`attention`]), structured
 //! drop layers ([`mod@drop`]), the residual units' spatial mixers
 //! ([`mixers`]), patch embedding ([`patching`]), and whole
 //! models ([`models`]: the generic conv net). The convolution blocks are domain

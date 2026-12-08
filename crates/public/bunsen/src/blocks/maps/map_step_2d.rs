@@ -55,6 +55,9 @@ use crate::{
             attention::{
                 ChannelAttention,
                 ChannelAttentionConfig,
+                SpatialSelfAttention,
+                SpatialSelfAttentionConfig,
+                SpatialSelfAttentionMeta,
                 SqueezeExciteMeta,
             },
             mixers::{
@@ -162,6 +165,9 @@ pub enum MapStep2dConfig {
 
     /// A channel attention: the map's channels gated by the map.
     ChannelAttention(ChannelAttentionConfig),
+
+    /// Self-attention over the map's positions.
+    SpatialAttention(SpatialSelfAttentionConfig),
 
     /// A scale split (a spatial mixer).
     Res2(Res2ConvConfig),
@@ -304,6 +310,7 @@ impl MapStep2dMeta for MapStep2dConfig {
             Self::PreActConv(c) => Some(ConvBlock2dMeta::in_channels(c)),
             Self::NormAct(c) => norm_act_channels(c.norm.num_features()),
             Self::ChannelAttention(ChannelAttentionConfig::Se(c)) => Some(c.channels),
+            Self::SpatialAttention(c) => Some(c.channels()),
             Self::Res2(c) => Some(c.channels()),
             Self::SplitAttn(c) => Some(c.in_channels()),
             Self::SelectiveKernel(c) => Some(c.in_channels()),
@@ -349,7 +356,11 @@ impl MapStep2dMeta for MapStep2dConfig {
             Self::Residual(c) => MapResidual2dMeta::stride(c),
             Self::Aggregate(c) => MapAggregate2dMeta::stride(c),
             Self::Drop(c) => c.inner.stride(),
-            Self::NormAct(_) | Self::Act(_) | Self::Pad(_) | Self::ChannelAttention(_) => [1, 1],
+            Self::NormAct(_)
+            | Self::Act(_)
+            | Self::Pad(_)
+            | Self::ChannelAttention(_)
+            | Self::SpatialAttention(_) => [1, 1],
         }
     }
 
@@ -384,7 +395,10 @@ impl MapStep2dMeta for MapStep2dConfig {
             Self::Residual(c) => MapResidual2dMeta::try_output_resolution(c, input_resolution),
             Self::Aggregate(c) => MapAggregate2dMeta::try_output_resolution(c, input_resolution),
             Self::Drop(c) => c.inner.try_output_resolution(input_resolution),
-            Self::NormAct(_) | Self::Act(_) | Self::ChannelAttention(_) => Ok(input_resolution),
+            Self::NormAct(_)
+            | Self::Act(_)
+            | Self::ChannelAttention(_)
+            | Self::SpatialAttention(_) => Ok(input_resolution),
         }
     }
 }
@@ -420,6 +434,7 @@ impl ModuleInit<MapStep2d> for MapStep2dConfig {
             Self::Blur(c) => MapStep2d::Blur(c.try_init(device)?),
             Self::Drop(c) => MapStep2d::Drop(c.try_init(device)?),
             Self::ChannelAttention(c) => MapStep2d::ChannelAttention(c.try_init(device)?),
+            Self::SpatialAttention(c) => MapStep2d::SpatialAttention(c.try_init(device)?),
             Self::Res2(c) => MapStep2d::Res2(c.try_init(device)?),
             Self::SplitAttn(c) => MapStep2d::SplitAttn(c.try_init(device)?),
             Self::SelectiveKernel(c) => MapStep2d::SelectiveKernel(c.try_init(device)?),
@@ -431,7 +446,8 @@ impl ModuleInit<MapStep2d> for MapStep2dConfig {
 
 /// One step of a [`MapSeq2d`](super::MapSeq2d): a conv block (norm after, or
 /// before), a norm and activation, an activation, a pool, a pad, a blur, a
-/// channel attention, a spatial mixer, a residual around an inner sequence,
+/// channel attention, a self-attention over the map's positions, a spatial
+/// mixer, a residual around an inner sequence,
 /// an aggregation over a chain of steps, or a drop block at wrapped steps'
 /// regularizer site.
 ///
@@ -471,6 +487,9 @@ pub enum MapStep2d {
     /// A channel attention.
     ChannelAttention(ChannelAttention),
 
+    /// Self-attention over the map's positions.
+    SpatialAttention(SpatialSelfAttention),
+
     /// A scale split.
     Res2(Res2Conv),
 
@@ -494,6 +513,7 @@ impl MapStep2dMeta for MapStep2d {
             Self::PreActConv(c) => Some(ConvBlock2dMeta::in_channels(c)),
             Self::NormAct(n) => norm_act_channels(n.norm.num_features()),
             Self::ChannelAttention(ChannelAttention::Se(se)) => Some(se.channels()),
+            Self::SpatialAttention(a) => Some(a.channels()),
             Self::Res2(m) => Some(m.channels()),
             Self::SplitAttn(m) => Some(m.in_channels()),
             Self::SelectiveKernel(m) => Some(m.in_channels()),
@@ -539,7 +559,11 @@ impl MapStep2dMeta for MapStep2d {
             Self::Residual(r) => MapResidual2dMeta::stride(r),
             Self::Aggregate(a) => MapAggregate2dMeta::stride(a),
             Self::Drop(d) => d.inner.stride(),
-            Self::NormAct(_) | Self::Act(_) | Self::Pad(_) | Self::ChannelAttention(_) => [1, 1],
+            Self::NormAct(_)
+            | Self::Act(_)
+            | Self::Pad(_)
+            | Self::ChannelAttention(_)
+            | Self::SpatialAttention(_) => [1, 1],
         }
     }
 
@@ -574,7 +598,10 @@ impl MapStep2dMeta for MapStep2d {
             Self::Residual(r) => MapResidual2dMeta::try_output_resolution(r, input_resolution),
             Self::Aggregate(a) => MapAggregate2dMeta::try_output_resolution(a, input_resolution),
             Self::Drop(d) => d.inner.try_output_resolution(input_resolution),
-            Self::NormAct(_) | Self::Act(_) | Self::ChannelAttention(_) => Ok(input_resolution),
+            Self::NormAct(_)
+            | Self::Act(_)
+            | Self::ChannelAttention(_)
+            | Self::SpatialAttention(_) => Ok(input_resolution),
         }
     }
 }
@@ -625,6 +652,7 @@ impl MapStep2d {
             Self::Blur(b) => b.forward(input),
             Self::Drop(d) => d.forward(input),
             Self::ChannelAttention(a) => a.forward(input),
+            Self::SpatialAttention(a) => a.forward(input),
             Self::Res2(m) => m.forward(input),
             Self::SplitAttn(m) => m.forward(input),
             Self::SelectiveKernel(m) => m.forward(input),

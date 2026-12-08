@@ -114,6 +114,7 @@ fn kinds(seq: &MapSeq2dConfig) -> Vec<String> {
             MapStep2dConfig::Blur(_) => "blur".into(),
             MapStep2dConfig::Drop(drop) => format!("drop:{}", kinds(&drop.inner).join(",")),
             MapStep2dConfig::ChannelAttention(_) => "attn".into(),
+            MapStep2dConfig::SpatialAttention(_) => "spatial_attn".into(),
             MapStep2dConfig::Res2(_) => "res2".into(),
             MapStep2dConfig::SplitAttn(_) => "split_attn".into(),
             MapStep2dConfig::SelectiveKernel(_) => "sk".into(),

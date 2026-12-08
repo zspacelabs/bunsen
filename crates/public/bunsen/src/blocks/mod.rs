@@ -138,8 +138,8 @@
 //! - [`maps`]: steps over a channels-first feature map, run in sequence
 //!   (`MapStep1d`, `MapSeq1d`, `MapStep2d`, `MapSeq2d`): conv blocks, and in 2D
 //!   norms, activations, pools, pads, blurs, channel attentions, spatial
-//!   mixers, residuals around inner sequences (`MapResidual2d`), and drops
-//!   around wrapped steps (`MapDrop2d`).
+//!   self-attentions, spatial mixers, residuals around inner sequences
+//!   (`MapResidual2d`), and drops around wrapped steps (`MapDrop2d`).
 //! - [`signals`]: learned layers over a signal's time axis, the counterpart of
 //!   [`ops::signal`](crate::ops::signal)'s fixed front ends: the frame-rate
 //!   changes `FeatureStacking` (frames stacked and projected),
@@ -149,7 +149,8 @@
 //! - [`images`]: vision blocks.
 //!   - [`images::anti_alias`]: anti-aliased downsampling, `BlurPool2d`.
 //!   - [`images::attention`]: channel attention, `SqueezeExcite` and `Eca`,
-//!     behind the `ChannelAttention` seam.
+//!     behind the `ChannelAttention` seam; and `SpatialSelfAttention`,
+//!     multi-head attention over a map's positions.
 //!   - [`images::drop`]: structured drop layers, `DropBlock2d` and `DropPath`,
 //!     and the drop-path rate tables.
 //!   - [`images::mixers`]: the spatial mixers that take a residual unit's
