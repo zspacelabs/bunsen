@@ -7,7 +7,7 @@ It is a black-box instrument: it loads a released checkpoint and runs it, and wr
 observes as JSON. The YOLO port's spec (`scratch/yolo26/SPEC.md`) is written from these
 observations, not from the package's source.
 
-Two modes, each over one or more checkpoint files:
+Three modes, each over one or more checkpoint files:
 
 - `listing`: the checkpoint's own facts.
   - The pickle's top-level keys, and the version, date and licence that saved it.
@@ -16,13 +16,21 @@ Two modes, each over one or more checkpoint files:
   - Its strides and its class names.
   - Every tensor in the state dict, with its shape and dtype.
   - Every module's kind (a shared instance under each of its names), and the facts its
-    parameters do not carry: each norm's epsilon and momentum, each block's own activation, each
-    conv's stride, padding, dilation and groups.
+    parameters do not carry: each norm's epsilon and momentum, each block's own activation,
+    whether a residual unit adds its input, each conv's stride, padding, dilation and groups,
+    each upsample's scale and mode.
+  - The last layer's own attributes (a detection head's class, bin and level counts, its
+    strides, its bin table), and the class-level switches the pinned package runs it under.
 - `boundaries`: the model run on a fixed seeded input at its training image size, in float32
   and eval mode. For every layer of its layer table, it records the output's shape and
   summary statistics; then the same for the final outputs (a classification model's
-  probabilities and logits). It also records the classification
+  probabilities and logits; any other task's output as it is nested, a detection model's
+  decoded predictions and raw maps). For a classification model it also records the
   preprocessing the package builds for that image size, as the transform's own description.
+- `predict`: the package's own predictor at its defaults over real images (`--images`). Per
+  image: the source size, the input tensor the predictor built (shape and statistics), and the
+  selected detections (corners in source pixels, confidence, class); and the predictor's
+  arguments (image size, thresholds, the detection cap, padding mode).
 
 Pinned versions (the venv `/media/Data/bunsen-tmp/ultralytics/venv`): ultralytics 8.4.228,
 torch 2.15.0 (CPU), Python 3.14. The package's analytics are turned off in its settings
@@ -34,6 +42,11 @@ their published sha256 digests):
     /media/Data/bunsen-tmp/ultralytics/venv/bin/python -I \\
         validation/tools/agpl/probe_ultralytics.py listing --out scratch/yolo26/probe \\
         /media/Data/bunsen-tmp/ultralytics/checkpoints/*-cls.pt
+
+    /media/Data/bunsen-tmp/ultralytics/venv/bin/python -I \\
+        validation/tools/agpl/probe_ultralytics.py predict --out scratch/yolo26/probe \\
+        /media/Data/bunsen-tmp/ultralytics/checkpoints/yolov8?.pt \\
+        --images crates/dev/bunsen-test-images/testdata/*.jpg
 """
 
 import argparse
@@ -59,6 +72,17 @@ def tensor_stats(t: torch.Tensor) -> dict:
     }
 
 
+def stats_tree(value):
+    """Summary statistics of every tensor in an output, keeping its nesting."""
+    if isinstance(value, torch.Tensor):
+        return tensor_stats(value)
+    if isinstance(value, dict):
+        return {str(k): stats_tree(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [stats_tree(v) for v in value]
+    return jsonable(value)
+
+
 def jsonable(value):
     """A JSON-safe rendering of a checkpoint value."""
     if isinstance(value, (str, int, float, bool)) or value is None:
@@ -68,7 +92,11 @@ def jsonable(value):
     if isinstance(value, (list, tuple)):
         return [jsonable(v) for v in value]
     if isinstance(value, torch.Tensor):
-        return {"tensor": list(value.shape), "dtype": str(value.dtype)}
+        record = {"tensor": list(value.shape), "dtype": str(value.dtype)}
+        # A small tensor (a model's strides, a frozen bin table) is a fact: record its values.
+        if value.numel() <= 64:
+            record["values"] = value.detach().flatten().tolist()
+        return record
     return repr(value)
 
 
@@ -89,6 +117,12 @@ def module_facts(model: torch.nn.Module) -> list:
         act = getattr(module, "act", None)
         if isinstance(act, torch.nn.Module):
             entry["act"] = type(act).__name__
+        # A residual unit's switch: whether it adds its input.
+        add = getattr(module, "add", None)
+        if isinstance(add, bool):
+            entry["add"] = add
+        if isinstance(module, torch.nn.Upsample):
+            entry.update({"scale_factor": jsonable(module.scale_factor), "mode": module.mode})
         if isinstance(module, torch.nn.modules.batchnorm._BatchNorm):
             entry["eps"] = module.eps
             entry["momentum"] = module.momentum
@@ -137,6 +171,46 @@ def layer_table(model: torch.nn.Module) -> list:
     return layers
 
 
+def head_facts(head: torch.nn.Module) -> dict:
+    """The last layer's own attributes: its scalar settings and its small tensors.
+
+    A detection head's class count, bin count, level count, strides, and its export and
+    selection switches live here, not in its parameters.
+    """
+    facts = {"kind": type(head).__name__}
+    for name, value in sorted(vars(head).items()):
+        if name.startswith("_") or name == "training":
+            continue
+        if isinstance(value, (str, int, float, bool)) or value is None:
+            facts[name] = value
+        elif isinstance(value, torch.Tensor):
+            facts[name] = jsonable(value)
+        elif isinstance(value, (list, tuple)) and all(
+            isinstance(v, (str, int, float, bool)) for v in value
+        ):
+            facts[name] = list(value)
+    # Settings the pinned package's class supplies where the pickled instance has none: an old
+    # checkpoint's head is run with the class defaults of the code that loads it.
+    for name in dir(type(head)):
+        if name.startswith("_") or name in facts or name in ("training", "dump_patches"):
+            continue
+        value = getattr(type(head), name, None)
+        if isinstance(value, (str, int, float, bool)) and not isinstance(value, type):
+            facts[f"class:{name}"] = value
+    for name, buffer in head.named_buffers(recurse=False):
+        facts[f"buffer:{name}"] = jsonable(buffer)
+    # The binned-distance head's bin values are a parameter of a child (`dfl`) that training never
+    # updates; the checkpoints store every parameter without gradients, so it is named here
+    # rather than found by that flag.
+    bins = getattr(head, "dfl", None)
+    if isinstance(bins, torch.nn.Module):
+        facts["bins"] = {
+            "kind": type(bins).__name__,
+            "params": {name: jsonable(p) for name, p in bins.named_parameters()},
+        }
+    return facts
+
+
 def listing(path: pathlib.Path) -> dict:
     """The `listing` mode's record of one checkpoint."""
     ckpt = load(path)
@@ -159,6 +233,7 @@ def listing(path: pathlib.Path) -> dict:
         "num_names": len(names) if names is not None else None,
         "names_head": jsonable(dict(list(names.items())[:5])) if isinstance(names, dict) else None,
         "layers": layer_table(model),
+        "head": head_facts(model.model[-1]),
         "state_dict": [
             {"name": k, "shape": list(v.shape), "dtype": str(v.dtype).removeprefix("torch.")}
             for k, v in model.state_dict().items()
@@ -182,9 +257,7 @@ def boundaries(path: pathlib.Path, seed: int) -> dict:
                 {
                     "index": i,
                     "kind": type(module).__name__,
-                    "output": tensor_stats(output)
-                    if isinstance(output, torch.Tensor)
-                    else [tensor_stats(o) for o in output if isinstance(o, torch.Tensor)],
+                    "output": stats_tree(output),
                 }
             )
         )
@@ -194,38 +267,106 @@ def boundaries(path: pathlib.Path, seed: int) -> dict:
         out = model(x)
     for hook in hooks:
         hook.remove()
-    # In eval, a classification model returns its probabilities and its logits; record each.
-    outputs = {"output": out} if isinstance(out, torch.Tensor) else {"probabilities": out[0], "logits": out[1]}
-    final = outputs.get("logits", out)
-
-    transform = None
-    try:
-        from ultralytics.data.augment import classify_transforms
-
-        transform = repr(classify_transforms(size=size))
-    except Exception as e:  # noqa: BLE001 - recorded, not raised: the probe reports what it sees
-        transform = f"unavailable: {e!r}"
-    return {
+    # An older pickle has no `task` attribute; its training arguments name the task.
+    task = getattr(model, "task", None) or (ckpt.get("train_args") or {}).get("task")
+    record = {
         "file": path.name,
+        "task": task,
         "input": {"shape": list(x.shape), "seed": seed, "distribution": "uniform [0, 1)"},
         "input_stats": tensor_stats(x),
         "layers": records,
-        "outputs": {name: tensor_stats(t) for name, t in outputs.items()},
-        "top5": torch.topk(final.flatten(), 5).indices.tolist(),
-        "classify_transform": transform,
+    }
+    if task == "classify":
+        # In eval, a classification model returns its probabilities and its logits; record each.
+        outputs = {"probabilities": out[0], "logits": out[1]}
+        record["outputs"] = {name: tensor_stats(t) for name, t in outputs.items()}
+        record["top5"] = torch.topk(out[1].flatten(), 5).indices.tolist()
+        try:
+            from ultralytics.data.augment import classify_transforms
+
+            record["classify_transform"] = repr(classify_transforms(size=size))
+        # Recorded, not raised: the probe reports what it sees.
+        except Exception as e:  # noqa: BLE001
+            record["classify_transform"] = f"unavailable: {e!r}"
+    else:
+        # Other tasks return a nesting of tensors (a detection head: its decoded predictions and
+        # its raw maps per level); record it as it is.
+        record["outputs"] = stats_tree(out)
+    return record
+
+
+def predict(path: pathlib.Path, images: list) -> dict:
+    """The `predict` mode's record of one checkpoint over real images.
+
+    Runs the package's own predictor at its defaults, and records, per image: the source size;
+    the input tensor the predictor built from it (its shape and statistics); the selected
+    detections (corners in source pixels, confidence, class); and the predictor's arguments that
+    shape them.
+    """
+    import numpy as np
+    from PIL import Image
+    from ultralytics import YOLO
+
+    model = YOLO(str(path))
+    results = []
+    for image_path in images:
+        rgb = np.asarray(Image.open(image_path).convert("RGB"))
+        bgr = np.ascontiguousarray(rgb[..., ::-1])
+        [result] = model.predict(bgr, verbose=False)
+        predictor = model.predictor
+        tensor = predictor.preprocess([bgr])
+        boxes = result.boxes
+        results.append(
+            {
+                "image": pathlib.Path(image_path).name,
+                "source_hw": list(rgb.shape[:2]),
+                "input_tensor": tensor_stats(tensor),
+                "detections": [
+                    {"xyxy": xyxy, "conf": conf, "cls": int(cls)}
+                    for xyxy, conf, cls in zip(
+                        boxes.xyxy.tolist(), boxes.conf.tolist(), boxes.cls.tolist()
+                    )
+                ],
+            }
+        )
+    args = vars(model.predictor.args)
+    return {
+        "file": path.name,
+        "predictor": type(model.predictor).__name__,
+        "args": {
+            k: jsonable(args.get(k))
+            for k in (
+                "imgsz", "conf", "iou", "max_det", "agnostic_nms", "classes", "half", "rect",
+                "end2end", "augment",
+            )
+            if k in args
+        },
+        "letterbox": jsonable(
+            {k: v for k, v in vars(getattr(model.predictor, "letterbox", object())).items()
+             if not k.startswith("_")}
+        ) if hasattr(model.predictor, "letterbox") else None,
+        "images": results,
     }
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("mode", choices=["listing", "boundaries"])
+    parser.add_argument("mode", choices=["listing", "boundaries", "predict"])
     parser.add_argument("checkpoints", nargs="+", type=pathlib.Path)
     parser.add_argument("--out", type=pathlib.Path, required=True)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument(
+        "--images", nargs="*", type=pathlib.Path, default=[], help="the `predict` mode's images"
+    )
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     for path in args.checkpoints:
-        record = listing(path) if args.mode == "listing" else boundaries(path, args.seed)
+        if args.mode == "listing":
+            record = listing(path)
+        elif args.mode == "boundaries":
+            record = boundaries(path, args.seed)
+        else:
+            record = predict(path, args.images)
         target = args.out / f"{path.stem}.{args.mode}.json"
         target.write_text(json.dumps(record, indent=1) + "\n")
         print(f"{path.name}: {target}", file=sys.stderr)
