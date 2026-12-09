@@ -8,7 +8,8 @@
 //!   model's layer table, `model.{layer}.{path}`. [`ultralytics_layers_rekey`]
 //!   mounts each layer where a kit's model puts it, and drops the batch norms'
 //!   counters; [`ultralytics_conv_rekey`] is a conv block's names (`conv`, and
-//!   `bn` for its norm).
+//!   `bn` for its norm), and [`ultralytics_step_rekey`] a layer-table step's (a
+//!   conv block, or an aggregation of any shape the YOLO kits build).
 
 #[cfg(feature = "store")]
 mod weights;
