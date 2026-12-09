@@ -6,7 +6,8 @@
 //! (a text continued by a base model: Olmicro, a Llama), `bunsen-tool decide`
 //! (typed questions about a context, answered by a Laya decision model),
 //! `bunsen-tool classify` and `bunsen-tool embed` (image classification and
-//! image features with a timm or torchvision checkpoint),
+//! image features with a timm or torchvision checkpoint), `bunsen-tool detect`
+//! (the objects in images, with a YOLO detector),
 //! `bunsen-tool text` (text normalization on its own), `bunsen-tool cache`
 //! (the weights cache), `bunsen-tool summary` and `bunsen-tool devices`. Its
 //! README is the binary's guide.
@@ -26,6 +27,7 @@
 //!   [`decide::DecideCommandGroup`].
 //! - [`classify`]: image classification; [`classify::ClassifyCommandGroup`].
 //! - [`embed`]: image features; [`embed::EmbedCommandGroup`].
+//! - [`detect`]: object detection; [`detect::DetectCommandGroup`].
 //! - [`generate`]: text continuation with a base model;
 //!   [`generate::GenerateCommand`].
 //! - [`text`]: text normalization on its own; [`text::TextCommandGroup`].
@@ -38,6 +40,7 @@ pub mod asr;
 pub mod chat;
 pub mod classify;
 pub mod decide;
+pub mod detect;
 pub mod devices;
 pub mod embed;
 pub mod generate;

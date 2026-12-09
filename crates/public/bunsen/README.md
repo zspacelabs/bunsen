@@ -2714,6 +2714,29 @@ run them.
 * timm/swinv2_large_window12to24_192to384.ms_in22k_ft_in1k: [814.3 MB]
   timm's `swinv2_large_window12to24_192to384`, its `ms_in22k_ft_in1k`
   weights.
+
+# bunsen-tool detect ...
+# Object Detection
+
+# contract: yolo-detector
+# A YOLO object detector: an Ultralytics release file (a pickled module,
+# its weights in fp16) in the geometry its build states.
+# publisher: ultralytics - Ultralytics, the YOLO releases' publisher.
+
+* ultralytics/yolov8n: [6.5 MB f16]
+  Ultralytics YOLOv8n (nano), a COCO 80-class object detector.
+
+* ultralytics/yolov8s: [22.6 MB f16]
+  Ultralytics YOLOv8s (small), a COCO 80-class object detector.
+
+* ultralytics/yolov8m: [52.1 MB f16]
+  Ultralytics YOLOv8m (medium), a COCO 80-class object detector.
+
+* ultralytics/yolov8l: [87.8 MB f16]
+  Ultralytics YOLOv8l (large), a COCO 80-class object detector.
+
+* ultralytics/yolov8x: [136.9 MB f16]
+  Ultralytics YOLOv8x (extra large), a COCO 80-class object detector.
 ```
 
 <!-- /card -->

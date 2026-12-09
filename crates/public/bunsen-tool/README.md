@@ -2719,6 +2719,29 @@ presets (the default starred) and aliases; each command's `list` adds licences a
 * timm/swinv2_large_window12to24_192to384.ms_in22k_ft_in1k: [814.3 MB]
   timm's `swinv2_large_window12to24_192to384`, its `ms_in22k_ft_in1k`
   weights.
+
+# bunsen-tool detect ...
+# Object Detection
+
+# contract: yolo-detector
+# A YOLO object detector: an Ultralytics release file (a pickled module,
+# its weights in fp16) in the geometry its build states.
+# publisher: ultralytics - Ultralytics, the YOLO releases' publisher.
+
+* ultralytics/yolov8n: [6.5 MB f16]
+  Ultralytics YOLOv8n (nano), a COCO 80-class object detector.
+
+* ultralytics/yolov8s: [22.6 MB f16]
+  Ultralytics YOLOv8s (small), a COCO 80-class object detector.
+
+* ultralytics/yolov8m: [52.1 MB f16]
+  Ultralytics YOLOv8m (medium), a COCO 80-class object detector.
+
+* ultralytics/yolov8l: [87.8 MB f16]
+  Ultralytics YOLOv8l (large), a COCO 80-class object detector.
+
+* ultralytics/yolov8x: [136.9 MB f16]
+  Ultralytics YOLOv8x (extra large), a COCO 80-class object detector.
 ```
 
 <!-- /card -->
@@ -2958,6 +2981,21 @@ refuses (DINO's, MAE's):
 bunsen-tool embed run -o features.safetensors cat.jpg dog.png
 bunsen-tool embed run --model timm/vit_small_patch16_224.dino -o dino.safetensors cat.jpg
 ```
+
+## detect: objects in images with YOLO detectors
+
+`detect run` gives each image file the objects in it, best first: each one's class, its name, its score and its box,
+corners `[x1, y1, x2, y2]` in the image's own pixels. Each image goes through the checkpoint's own eval transform (a
+YOLO detector's letterbox, each side padded to a multiple of 32):
+
+```sh
+bunsen-tool detect run --model ultralytics/yolov8s bus.jpg street.png
+```
+
+`--model` takes a name `detect list` shows (Ultralytics' YOLOv8 detectors, trained on COCO's 80 classes, whose names
+come from the release file); the default is `ultralytics/yolov8n`. `--confidence`, `--overlap` and `--max-detections`
+replace the checkpoint's own selection (0.25, 0.5 and 1000, the reference predictor's). `--format json` prints JSON.
+The release files are AGPL-3.0.
 
 ## text: normalization on its own
 
