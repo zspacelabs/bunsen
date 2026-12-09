@@ -20,7 +20,7 @@ use bunsen::{
             driver::ImageClassifier,
             yolo::pretrained::default_yolo_cls_factory,
         },
-        support::encoder::ImageEncoder,
+        support::encoder::ImagePooledEncoder,
     },
 };
 use burn::{

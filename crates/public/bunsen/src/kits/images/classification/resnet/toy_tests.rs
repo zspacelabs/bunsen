@@ -32,7 +32,7 @@ use crate::{
         GlobalPool2dConfig,
     },
     kits::images::support::{
-        encoder::ImageEncoder,
+        encoder::ImagePooledEncoder,
         testing::{
             ImageToy,
             check_image_toy,
@@ -239,7 +239,7 @@ fn test_catavgmax_toy_is_timms() {
         &device,
     );
     assert_eq!(toy.model.head.d_features, 512);
-    assert_eq!(ImageEncoder::d_features(&toy.model), 512);
+    assert_eq!(ImagePooledEncoder::d_features(&toy.model), 512);
     toy.check();
 }
 
