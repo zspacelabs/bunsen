@@ -349,8 +349,8 @@ impl BunsenNormalization {
     /// `input`'s dtype, but computed in `dtype` where the kind can be:
     /// - a [`Batch`](Self::Batch) norm computes in `dtype` as it is when its
     ///   parameters are placed in `dtype`; else, outside training, with its
-    ///   statistics and affine cast to `dtype` for the call; in training (on
-    ///   an autodiff device), where a step updates its statistics, in its
+    ///   statistics and affine cast to `dtype` for the call; in training (on an
+    ///   autodiff device), where a step updates its statistics, in its
     ///   parameters' dtype;
     /// - any other kind computes in its parameters' dtype ([`Rms`](Self::Rms)
     ///   and [`Layer`](Self::Layer) widen a half input there themselves).
