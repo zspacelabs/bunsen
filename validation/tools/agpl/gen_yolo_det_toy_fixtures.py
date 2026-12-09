@@ -31,6 +31,13 @@ this file.
     per level (the box towers' 64 channels, the class towers' 10, before any decode); `decoded`,
     the package's decoded predictions (`[batch, 4 + classes, points]`, boxes as centre and size in
     input pixels, class scores after a sigmoid).
+- `toy_11_det`: the same, from the YOLO11 detection layer table at depth 0.5, width 0.125 (YOLO11
+  n's rule: the fusion's blocks narrow residual pairs, the last nested), its backbone ending in the
+  pooling aggregation (entry activated, as the YOLO11 checkpoints carry it too) and the attention
+  aggregation; the class towers depthwise. Its taps are layers 4, 6 and 10, its levels 16, 19
+  and 22. `toy_11_det.pt` and `toy_11_det.safetensors`, as above.
+- `toy_11_det_deep`: the same table at depth 1.0, its scale named `l`, so the package nests every
+  cross-stage block's units (YOLO11 m, l and x's rule).
 
 The batch norms' gains, shifts and running statistics are random, so a misplaced norm shows. The
 reference runs in float64 on the rounded weights.
@@ -64,7 +71,7 @@ from toy_fixture import (  # noqa: E402
 OUT = TESTDATA / "yolo"
 
 NORM_EPS = 1e-3
-"""Every batch norm's epsilon in the YOLOv8 detection checkpoints."""
+"""Every batch norm's epsilon in the YOLOv8 and YOLO11 detection checkpoints."""
 
 
 def v8_pooling_aggregation() -> torch.nn.Module:
@@ -109,13 +116,47 @@ V8_DET_HEAD = [
     [[15, 18, 21], 1, "Detect", ["nc"]],
 ]
 
-# The layers whose outputs the fixture keeps: the fusion's taps, and its levels.
-V8_DET_TAPS = [4, 6, 9]
-V8_DET_LEVELS = [15, 18, 21]
+# The YOLO11 detection layer table: YOLO11 classification's stages, the pooling aggregation, the
+# attention aggregation; the fusion's cross-stage blocks residual, the last one nested.
+V11_DET_BACKBONE = [
+    [-1, 1, "Conv", [64, 3, 2]],
+    [-1, 1, "Conv", [128, 3, 2]],
+    [-1, 2, "C3k2", [256, False, 0.25]],
+    [-1, 1, "Conv", [256, 3, 2]],
+    [-1, 2, "C3k2", [512, False, 0.25]],
+    [-1, 1, "Conv", [512, 3, 2]],
+    [-1, 2, "C3k2", [512, True]],
+    [-1, 1, "Conv", [1024, 3, 2]],
+    [-1, 2, "C3k2", [1024, True]],
+    [-1, 1, "SPPF", [1024, 5]],
+    [-1, 2, "C2PSA", [1024]],
+]
+V11_DET_HEAD = [
+    [-1, 1, "nn.Upsample", [None, 2, "nearest"]],
+    [[-1, 6], 1, "Concat", [1]],
+    [-1, 2, "C3k2", [512, False]],
+    [-1, 1, "nn.Upsample", [None, 2, "nearest"]],
+    [[-1, 4], 1, "Concat", [1]],
+    [-1, 2, "C3k2", [256, False]],
+    [-1, 1, "Conv", [256, 3, 2]],
+    [[-1, 13], 1, "Concat", [1]],
+    [-1, 2, "C3k2", [512, False]],
+    [-1, 1, "Conv", [512, 3, 2]],
+    [[-1, 10], 1, "Concat", [1]],
+    [-1, 2, "C3k2", [1024, True]],
+    [[16, 19, 22], 1, "Detect", ["nc"]],
+]
 
-# Each model toy's seed is its position here: a new toy goes at the end.
+# Each table with the layers whose outputs a fixture keeps: the fusion's taps, and its levels.
+V8_DET = dict(backbone=V8_DET_BACKBONE, head=V8_DET_HEAD, taps=[4, 6, 9], levels=[15, 18, 21])
+V11_DET = dict(backbone=V11_DET_BACKBONE, head=V11_DET_HEAD, taps=[4, 6, 10], levels=[16, 19, 22])
+
+# Each model toy's seed is its position here: a new toy goes at the end. `size` names the scale:
+# the package nests every cross-stage block's units at `m`, `l` and `x`.
 MODEL_TOYS = {
-    "toy_v8_det": dict(scale=[0.33, 0.125, 1024], shape=(2, 3, 64, 96)),
+    "toy_v8_det": dict(table=V8_DET, scale=[0.33, 0.125, 1024], shape=(2, 3, 64, 96)),
+    "toy_11_det": dict(table=V11_DET, scale=[0.5, 0.125, 1024], shape=(2, 3, 64, 96)),
+    "toy_11_det_deep": dict(table=V11_DET, scale=[1.0, 0.125, 512], shape=(2, 3, 64, 96), size="l"),
 }
 
 
@@ -135,14 +176,15 @@ def set_norm_eps(model: torch.nn.Module, eps: float) -> None:
             module.eps = eps
 
 
-def v8_detector(scale: list) -> torch.nn.Module:
-    """A YOLOv8 detection model at `scale`, with 10 classes, its pooling entry activated."""
+def detector(table: dict, scale: list, size: str) -> torch.nn.Module:
+    """A detection model from `table` at `scale` (named `size`), with 10 classes, its pooling
+    entry (layer 9) activated."""
     cfg = {
         "nc": 10,
-        "scales": {"toy": scale},
-        "scale": "toy",
-        "backbone": V8_DET_BACKBONE,
-        "head": V8_DET_HEAD,
+        "scales": {size: scale},
+        "scale": size,
+        "backbone": table["backbone"],
+        "head": table["head"],
     }
     model = DetectionModel(cfg, ch=3, nc=10, verbose=False)
     model.model[9].cv1.act = torch.nn.SiLU()
@@ -152,7 +194,10 @@ def v8_detector(scale: list) -> torch.nn.Module:
 def model_toys() -> None:
     """Writes each model toy: its checkpoint and its answers."""
     for i, (name, toy) in enumerate(MODEL_TOYS.items()):
-        model = build(lambda: v8_detector(toy["scale"]), seed=8642 + i)
+        table = toy["table"]
+        model = build(
+            lambda: detector(table, toy["scale"], toy.get("size", "toy")), seed=8642 + i
+        )
         norms = norm_names(model)
         init_weights(model, norm_bias=0.1, is_norm=lambda n: n in norms and n.endswith(".weight"))
         init_running_stats(model)
@@ -173,7 +218,7 @@ def model_toys() -> None:
             layers[index].register_forward_hook(
                 lambda _m, _i, out, key=key: kept.__setitem__(key, out)
             )
-            for prefix, indices in (("tap", V8_DET_TAPS), ("level", V8_DET_LEVELS))
+            for prefix, indices in (("tap", table["taps"]), ("level", table["levels"]))
             for key, index in ((f"{prefix}_{k}", index) for k, index in enumerate(indices))
         ]
         with torch.no_grad():
@@ -181,14 +226,14 @@ def model_toys() -> None:
         # The hooks hold closures, which the checkpoint's pickle cannot.
         for hook in hooks:
             hook.remove()
-        assert len(kept) == len(V8_DET_TAPS) + len(V8_DET_LEVELS), sorted(kept)
+        assert len(kept) == len(table["taps"]) + len(table["levels"]), sorted(kept)
 
         # The head returns its raw maps flattened over every level's points, finest level first,
         # each level row by row; its `feats` are its inputs, the levels. Each level's raw maps are
         # its slice of the points, reshaped back to its grid.
         io = {"images": images, **kept}
         start = 0
-        for k, level in enumerate(V8_DET_LEVELS):
+        for k, _ in enumerate(table["levels"]):
             batch, _, height, width = kept[f"level_{k}"].shape
             points = slice(start, start + height * width)
             for key, flat in (("box", raw["boxes"]), ("class", raw["scores"])):

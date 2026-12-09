@@ -22,10 +22,13 @@ use crate::{
     errors::BunsenResult,
     kits::images::{
         detection::yolo::YoloDetectorContractConfig,
-        support::ultralytics::interop::{
-            ultralytics_conv_rekey,
-            ultralytics_layers_rekey,
-            ultralytics_step_rekey,
+        support::ultralytics::{
+            YoloGeneration,
+            interop::{
+                ultralytics_conv_rekey,
+                ultralytics_layers_rekey,
+                ultralytics_step_rekey,
+            },
         },
     },
 };
@@ -39,13 +42,29 @@ fn tower_rekey() -> Rekey {
         .rename("2.", "steps.2.conv.")
 }
 
+/// A depthwise head tower's names (`YOLO11`'s class towers): its two pairs
+/// of a depthwise and a `1x1` conv block (`0.0`, `0.1`, `1.0`, `1.1`) and
+/// its plain conv (`2`) onto the tower's steps.
+fn depthwise_tower_rekey() -> Rekey {
+    Rekey::keep_rest()
+        .mount("0.0.", "steps.0.", ultralytics_conv_rekey())
+        .mount("0.1.", "steps.1.", ultralytics_conv_rekey())
+        .mount("1.0.", "steps.2.", ultralytics_conv_rekey())
+        .mount("1.1.", "steps.3.", ultralytics_conv_rekey())
+        .rename("2.", "steps.4.conv.")
+}
+
 /// The head's names: the box towers (`cv2.{l}`) onto the box set's, the
-/// class towers (`cv3.{l}`) onto the class set's; the bin table (`dfl`)
-/// dropped (the loader checks it first).
-fn head_rekey() -> Rekey {
+/// class towers (`cv3.{l}`, depthwise from `YOLO11` on) onto the class
+/// set's; the bin table (`dfl`) dropped (the loader checks it first).
+fn head_rekey(generation: YoloGeneration) -> Rekey {
+    let class_tower = match generation {
+        YoloGeneration::V8 => tower_rekey(),
+        _ => depthwise_tower_rekey(),
+    };
     Rekey::keep_rest()
         .mount_indexed("cv2.", "head.sets.0.towers.", tower_rekey())
-        .mount_indexed("cv3.", "head.sets.1.towers.", tower_rekey())
+        .mount_indexed("cv3.", "head.sets.1.towers.", class_tower)
         .mount("dfl.", "", Rekey::drop_rest())
 }
 
@@ -108,7 +127,7 @@ fn layers(config: &YoloDetectorContractConfig) -> BunsenResult<(LayerTable, usiz
         }
     }
     let head = index;
-    layers.push((head, String::new(), head_rekey()));
+    layers.push((head, String::new(), head_rekey(config.generation)));
     Ok((layers, head))
 }
 
@@ -128,6 +147,7 @@ fn layers(config: &YoloDetectorContractConfig) -> BunsenResult<(LayerTable, usiz
 /// | a fusion step's resample | `model.{i}.{conv,bn}` | `fusion.passes.{p}.steps.{s}.resample.steps.0` |
 /// | a fusion step's fuse | `model.{i}.cv1`, `.cv2`, `.m.{u}` | `fusion.passes.{p}.steps.{s}.fuse.steps.0.…` |
 /// | head | `model.{n}.cv2.{l}.{0,1,2}`, `.cv3.{l}.…` | `head.sets.{0,1}.towers.{l}.steps.{0,1,2}` |
+/// | head, `YOLO11`'s class towers | `model.{n}.cv3.{l}.{0.0,0.1,1.0,1.1,2}` | `head.sets.1.towers.{l}.steps.{0,…,4}` |
 ///
 /// # Errors
 ///
