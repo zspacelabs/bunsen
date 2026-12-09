@@ -2,7 +2,7 @@
 //! command, contract and publisher.
 //!
 //! One section per command that runs builds (`asr`, `tts`, `chat`, `decide`,
-//! `classify`);
+//! `classify`, `detect`);
 //! in each, the builds grouped by their contract, then by their publisher (the
 //! first segment of their name), each a line of details and its description
 //! wrapped below it:
@@ -78,9 +78,11 @@ use bunsen_app::cache::human_bytes;
 
 /// The commands that run builds, as `--kind` takes them.
 #[cfg(feature = "speech")]
-const KIND_NAMES: &[&str] = &["asr", "tts", "chat", "generate", "decide", "classify"];
+const KIND_NAMES: &[&str] = &[
+    "asr", "tts", "chat", "generate", "decide", "classify", "detect",
+];
 #[cfg(not(feature = "speech"))]
-const KIND_NAMES: &[&str] = &["chat", "generate", "decide", "classify"];
+const KIND_NAMES: &[&str] = &["chat", "generate", "decide", "classify", "detect"];
 
 /// `bunsen-tool summary`'s flags.
 #[derive(clap::Args, Debug)]
@@ -89,8 +91,9 @@ pub struct SummaryCommand {
     #[arg(long, default_value_t = 75)]
     width: usize,
 
-    /// One command's builds alone: `asr`, `tts`, `chat`, `decide` or
-    /// `classify`.
+    /// One command's builds alone.
+    ///
+    /// `asr`, `tts`, `chat`, `generate`, `decide`, `classify` or `detect`.
     #[arg(long, value_parser = clap::builder::PossibleValuesParser::new(KIND_NAMES))]
     kind: Option<String>,
 }
@@ -264,6 +267,14 @@ pub fn kinds() -> BunsenResult<Vec<Kind>> {
                     bunsen::kits::images::classification::swin::v2::pretrained::default_swin_v2_factory()?,
                 ),
             ],
+        },
+        Kind {
+            name: "detect",
+            title: "Object Detection",
+            families: vec![Family::of(
+                "yolo",
+                bunsen::kits::images::detection::yolo::pretrained::default_yolo_det_factory()?,
+            )],
         },
     ]);
     Ok(kinds)

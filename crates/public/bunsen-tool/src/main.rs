@@ -26,6 +26,7 @@ use bunsen_tool::{
     chat::ChatCommandGroup,
     classify::ClassifyCommandGroup,
     decide::DecideCommandGroup,
+    detect::DetectCommandGroup,
     devices::DevicesCommand,
     embed::EmbedCommandGroup,
     generate::GenerateCommand,
@@ -49,7 +50,8 @@ use clap::{
 /// model; `bunsen-tool decide` answers typed questions about a
 /// context with a Laya decision model; `bunsen-tool classify` and
 /// `bunsen-tool embed` classify images and compute their features with a timm
-/// or torchvision checkpoint; `bunsen-tool text` normalizes text on
+/// or torchvision checkpoint; `bunsen-tool detect` finds the objects in images
+/// with a YOLO detector; `bunsen-tool text` normalizes text on
 /// its own; `bunsen-tool cache` manages the weights
 /// cache every command loads through; `bunsen-tool summary` lists the builds
 /// it runs, in brief; `bunsen-tool devices` lists the backends
@@ -109,6 +111,13 @@ enum Command {
     /// Image files to their pooled features, written as safetensors (`embed
     /// run`).
     Embed(EmbedCommandGroup),
+
+    /// Object detection with a YOLO detector.
+    ///
+    /// Image files to the objects in them, each a class, a score and a box in
+    /// the image's pixels (`detect run`); and the checkpoints (`detect list`,
+    /// `detect fetch`).
+    Detect(DetectCommandGroup),
 
     /// Text normalization on its own: what TTS speaks and WER compares.
     ///
@@ -184,6 +193,7 @@ fn run(args: &Args) -> BunsenResult<()> {
         Command::Decide(cmd) => cmd.run(),
         Command::Classify(cmd) => cmd.run(),
         Command::Embed(cmd) => cmd.run(),
+        Command::Detect(cmd) => cmd.run(),
         Command::Text(cmd) => cmd.run(),
         Command::Cache(cmd) => cmd.run(),
         Command::Catalog(cmd) => cmd.run(bunsen::data::catalog::builtin_stack()?),
@@ -258,6 +268,36 @@ mod tests {
             Args::try_parse_from(argv).unwrap_or_else(|e| panic!("{argv:?}: {e}"));
         }
         assert!(Args::try_parse_from(["bunsen-tool", "classify", "run"]).is_err());
+    }
+
+    /// `detect`'s commands parse.
+    #[test]
+    fn test_detect_parses() {
+        for argv in [
+            &[
+                "bunsen-tool",
+                "detect",
+                "run",
+                "--model",
+                "ultralytics/yolov8s",
+                "--confidence",
+                "0.5",
+                "--overlap",
+                "0.6",
+                "--max-detections",
+                "10",
+                "--format",
+                "json",
+                "bus.jpg",
+                "dog.png",
+            ][..],
+            &["bunsen-tool", "detect", "run", "bus.jpg"],
+            &["bunsen-tool", "detect", "list", "--urls"],
+            &["bunsen-tool", "detect", "fetch", "ultralytics/yolov8n"],
+        ] {
+            Args::try_parse_from(argv).unwrap_or_else(|e| panic!("{argv:?}: {e}"));
+        }
+        assert!(Args::try_parse_from(["bunsen-tool", "detect", "run"]).is_err());
     }
 
     /// `tts`'s commands parse.
