@@ -13,6 +13,7 @@ use bunsen::{
         flatten_levels,
         select_boxes,
     },
+    support::testing::TestBackend,
 };
 use burn::{
     Tensor,
@@ -88,13 +89,15 @@ pub struct Tolerances {
     pub detection: DetectionTolerance,
 }
 
-/// float32, on any backend.
+/// float32, on wgpu (and every backend but CUDA).
 ///
-/// Measured on the rows (2026-12-09, card 1), wgpu and CUDA alike: at most
-/// 1.7e-5 on a raw channel's mean, 3.5e-3 input pixels on a decoded corner
-/// (a point scoring under 0.01), 1.9e-5 on a class score; 1.9e-4 source
-/// pixels on a selected detection's corner and 2.2e-6 on its score, every
-/// detection the reference's. Each bound is about three times the largest.
+/// Measured on the rows (2026-12-09, card 1): at most 1.7e-5 on a raw
+/// channel's mean, 2.2e-3 input pixels on a decoded corner (a point scoring
+/// under 0.01), 1.7e-4 on a class score (`yolo11x`'s goldfish, a point no
+/// selection keeps, scoring 0.35; the reference's own float32 is 6e-5 from its
+/// float64 there; every other row within 3e-5); 1.9e-4 source pixels on a
+/// selected detection's corner and 1.8e-6 on its score, every detection the
+/// reference's. Each bound is about three times the largest.
 pub const F32: Tolerances = Tolerances {
     raw_mean: Tolerance {
         relative: 0.0,
@@ -106,7 +109,7 @@ pub const F32: Tolerances = Tolerances {
     },
     score: Tolerance {
         relative: 0.0,
-        absolute: 5e-5,
+        absolute: 5e-4,
     },
     detection: DetectionTolerance {
         corner: 1e-3,
@@ -114,6 +117,44 @@ pub const F32: Tolerances = Tolerances {
         score: 1e-5,
     },
 };
+
+/// float32 on CUDA, whose TF32 matmuls round to a 10-bit mantissa: the
+/// `YOLO11` rows' attention aggregation runs through them (the `YOLOv8` rows,
+/// all convs, measure as on wgpu).
+///
+/// Measured on the rows (2026-12-09, card 1): at most 1.8e-4 on a raw
+/// channel's mean, 0.075 input pixels on a decoded corner, 2.9e-3 on a class
+/// score (`yolo11x`); 9.8e-3 source pixels on a selected detection's corner
+/// and 1.6e-4 on its score, every detection the reference's. Each bound is
+/// about three times the largest.
+pub const CUDA_F32: Tolerances = Tolerances {
+    raw_mean: Tolerance {
+        relative: 0.0,
+        absolute: 5e-4,
+    },
+    corner: Tolerance {
+        relative: 0.0,
+        absolute: 0.2,
+    },
+    score: Tolerance {
+        relative: 0.0,
+        absolute: 1e-2,
+    },
+    detection: DetectionTolerance {
+        corner: 0.03,
+        min_iou: None,
+        score: 5e-4,
+    },
+};
+
+/// The float32 tolerances of `device`'s backend: [`CUDA_F32`] on CUDA,
+/// [`F32`] elsewhere.
+pub fn f32_tolerances(device: &Device) -> Tolerances {
+    match TestBackend::of(device) {
+        TestBackend::Cuda => CUDA_F32,
+        _ => F32,
+    }
+}
 
 /// How far bunsen's own preprocessing may be from the reference's input:
 /// the mean over every value, and the largest, in `[0, 1]` units. The two

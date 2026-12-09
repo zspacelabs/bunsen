@@ -26,7 +26,7 @@ fn check_row(row: &str) {
     );
     let (model, card) = (&construct.model, &construct.card);
     check_card(row, model, card, &fixture);
-    let tol = F32;
+    let tol = f32_tolerances(&device);
     let inputs = photo_inputs(row, &fixture, &device);
 
     let mut worst = Worst::default();
@@ -100,5 +100,35 @@ mod ultralytics {
     #[serial_test::serial]
     fn yolov8x() {
         check_row("ultralytics/yolov8x");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo11n() {
+        check_row("ultralytics/yolo11n");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo11s() {
+        check_row("ultralytics/yolo11s");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo11l() {
+        check_row("ultralytics/yolo11l");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo11m() {
+        check_row("ultralytics/yolo11m");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo11x() {
+        check_row("ultralytics/yolo11x");
     }
 }
