@@ -13,6 +13,9 @@
 //! grid points, distances to boxes, and selection by suppression on the
 //! device.
 //!
+//! [`masks`] turns a segmenting detector's mask coefficients and prototypes
+//! into each detection's instance mask, cut to its box.
+//!
 //! [`windows`] holds what a windowed vision transformer (Swin) does around
 //! its attention: partitioning a token grid into windows and back, the
 //! stage's window and shift, its cyclic roll, the shifted-window mask, the
@@ -21,6 +24,7 @@
 
 pub mod boxes;
 mod crop;
+pub mod masks;
 mod normalize;
 pub mod windows;
 
