@@ -2,7 +2,11 @@
 
 use burn::{
     config::Config,
-    module::Module,
+    module::{
+        Module,
+        ModuleMapper,
+        Param,
+    },
     nn::{
         PaddingConfig2d,
         conv::{
@@ -14,6 +18,7 @@ use burn::{
     tensor::{
         DType,
         Device,
+        FloatDType,
     },
 };
 
@@ -28,7 +33,10 @@ use crate::{
             BunsenNormalizationConfig,
         },
     },
-    burner::module::ModuleInit,
+    burner::module::{
+        ModuleInit,
+        module_float_dtype,
+    },
     contracts::unpack_shape_contract,
     errors::{
         BunsenResult,
@@ -157,6 +165,17 @@ pub struct ConvBlock2dConfig {
     /// timm's conv variant: SAME padding and weight standardization.
     #[config(default = "Conv2dVariantOptions::new()")]
     pub variant: Conv2dVariantOptions,
+
+    /// The dtype the norm and the activation compute in for a narrower input
+    /// (an f16 or bf16 one): an f32 island. Each op, so computed, rounds to
+    /// the input's dtype once, where in the half dtype each of its steps
+    /// would. `None`: the input's dtype (each op in its parameters' dtype).
+    ///
+    /// The norm computes without casting its parameters when they are placed
+    /// in this dtype ([`ConvBlock2d::widen_norms`]); else it casts them each
+    /// call.
+    #[config(default = "Some(FloatDType::F32)")]
+    pub epilogue_dtype: Option<FloatDType>,
 }
 
 impl ConvBlock2dMeta for ConvBlock2dConfig {
@@ -241,6 +260,7 @@ impl ModuleInit<ConvBlock2d> for ConvBlock2dConfig {
                 .map(|config| config.try_init(device))
                 .transpose()?,
             variant: self.variant,
+            epilogue_dtype: self.epilogue_dtype,
         })
     }
 }
@@ -272,6 +292,11 @@ pub struct ConvBlock2d {
     /// timm's conv variant: SAME padding and weight standardization.
     #[module(skip)]
     pub variant: Conv2dVariantOptions,
+
+    /// The dtype the norm and the activation compute in for a narrower
+    /// input ([`ConvBlock2dConfig::epilogue_dtype`]).
+    #[module(skip)]
+    pub epilogue_dtype: Option<FloatDType>,
 }
 
 impl ConvBlock2dMeta for ConvBlock2d {
@@ -338,7 +363,7 @@ impl ConvBlock2d {
         &self,
         input: Tensor<4>,
     ) -> Tensor<4> {
-        self.map_forward(input, |x| x)
+        self.forward_with(input, None::<fn(Tensor<4>) -> Tensor<4>>)
     }
 
     /// Mapping Forward Pass.
@@ -377,6 +402,20 @@ impl ConvBlock2d {
     where
         F: FnOnce(Tensor<4>) -> Tensor<4>,
     {
+        self.forward_with(input, Some(f))
+    }
+
+    /// [`map_forward`](Self::map_forward), the callback optional: without
+    /// one, an f32-island epilogue runs its norm and activation in one
+    /// region, rounding once.
+    fn forward_with<F>(
+        &self,
+        input: Tensor<4>,
+        f: Option<F>,
+    ) -> Tensor<4>
+    where
+        F: FnOnce(Tensor<4>) -> Tensor<4>,
+    {
         let [batch, in_height, in_width] = unpack_shape_contract!(
             ["batch", "in_channels", "in_height", "in_width"],
             &input.dims(),
@@ -406,25 +445,7 @@ impl ConvBlock2d {
             ]
         );
 
-        // A half-precision block's norm and activation each compute in f32
-        // and round once: in the half dtype, each of their steps rounds.
-        let half = matches!(x.dtype(), DType::F16 | DType::BF16);
-
-        let x = match &self.norm {
-            Some(norm) => norm.forward_widened(x),
-            None => x,
-        };
-
-        let x = f(x);
-
-        let x = match &self.act {
-            Some(act) if half && act.num_params() == 0 => {
-                let dtype = x.dtype();
-                act.forward(x.cast(DType::F32)).cast(dtype)
-            }
-            Some(act) => act.forward(x),
-            None => x,
-        };
+        let x = self.epilogue(x, f);
 
         #[cfg(any(debug_assertions, test))]
         crate::contracts::assert_shape_contract_periodically!(
@@ -439,6 +460,150 @@ impl ConvBlock2d {
         );
 
         x
+    }
+}
+
+impl ConvBlock2d {
+    /// The norm, the callback and the activation over the conv's output `x`.
+    ///
+    /// Under an f32 island ([`epilogue_dtype`](Self::epilogue_dtype) wider
+    /// than `x`), the norm and the activation compute in the island's dtype:
+    /// without a callback, in one region, `x` cast in and the result cast
+    /// back once; around a callback, which takes and gives `x`'s dtype,
+    /// rounding after each. Otherwise each op computes in its parameters'
+    /// dtype, cast to and from `x`'s where they differ.
+    fn epilogue<F>(
+        &self,
+        x: Tensor<4>,
+        f: Option<F>,
+    ) -> Tensor<4>
+    where
+        F: FnOnce(Tensor<4>) -> Tensor<4>,
+    {
+        let dtype = x.dtype();
+        let island = self
+            .epilogue_dtype
+            .map(DType::from)
+            .filter(|&island| float_bits(island) > float_bits(dtype));
+        let at = |x: Tensor<4>, compute: DType| match &self.norm {
+            Some(norm) => norm.forward_at(x, compute),
+            None => x,
+        };
+        match island {
+            Some(island) => {
+                let y = at(x.cast(island), island);
+                let y = match f {
+                    Some(f) => f(y.cast(dtype)).cast(island),
+                    None => y,
+                };
+                self.activate(y).cast(dtype)
+            }
+            None => {
+                let own = self
+                    .norm
+                    .as_ref()
+                    .and_then(module_float_dtype)
+                    .map_or(dtype, DType::from);
+                let x = at(x, own);
+                let x = match f {
+                    Some(f) => f(x),
+                    None => x,
+                };
+                self.activate(x)
+            }
+        }
+    }
+
+    /// The activation over `x`, computed in `x`'s dtype, or, for an
+    /// activation with parameters of another dtype, in theirs.
+    fn activate(
+        &self,
+        x: Tensor<4>,
+    ) -> Tensor<4> {
+        let Some(act) = &self.act else {
+            return x;
+        };
+        match module_float_dtype(act).map(DType::from) {
+            Some(own) if own != x.dtype() => {
+                let dtype = x.dtype();
+                act.forward(x.cast(own)).cast(dtype)
+            }
+            _ => act.forward(x),
+        }
+    }
+
+    /// `module`, every conv block in it with its norm's parameters placed in
+    /// `dtype` where they are narrower: the placement under which an f32
+    /// island ([`ConvBlock2dConfig::epilogue_dtype`]) casts no parameter per
+    /// call. A load's last step, after the policy has placed the model; it
+    /// only widens.
+    ///
+    /// It finds the blocks by type, not by their configs, so a block whose
+    /// epilogue computes in its input's dtype gets its norm widened too: that
+    /// norm then computes in the wider dtype, rounding once.
+    pub fn widen_norms<M: Module>(
+        module: M,
+        dtype: FloatDType,
+    ) -> M {
+        /// Widens the floats under a conv block's `norm` field.
+        struct WidenNorms {
+            dtype: DType,
+            depth: usize,
+        }
+
+        impl ModuleMapper for WidenNorms {
+            fn enter_module(
+                &mut self,
+                name: &str,
+                container_type: &str,
+            ) {
+                if name == "norm" && container_type == "Struct:ConvBlock2d" {
+                    self.depth += 1;
+                }
+            }
+
+            fn exit_module(
+                &mut self,
+                name: &str,
+                container_type: &str,
+            ) {
+                if name == "norm" && container_type == "Struct:ConvBlock2d" {
+                    self.depth -= 1;
+                }
+            }
+
+            fn map_float<const D: usize>(
+                &mut self,
+                param: Param<Tensor<D>>,
+            ) -> Param<Tensor<D>> {
+                if self.depth == 0 {
+                    return param;
+                }
+                let dtype = self.dtype;
+                param.map(|t| {
+                    if float_bits(t.dtype()) < float_bits(dtype) {
+                        t.cast(dtype)
+                    } else {
+                        t
+                    }
+                })
+            }
+        }
+
+        module.map(&mut WidenNorms {
+            dtype: dtype.into(),
+            depth: 0,
+        })
+    }
+}
+
+/// A float dtype's bits; 0 for any other.
+fn float_bits(dtype: DType) -> usize {
+    match dtype {
+        DType::F64 => 64,
+        DType::F32 | DType::Flex32 => 32,
+        DType::F16 | DType::BF16 => 16,
+        _ => 0,
     }
 }
 
@@ -671,20 +836,17 @@ mod tests {
             .assert_err(&padded.try_init(&device));
     }
 
-    /// A half-precision block's epilogue rounds once per op: its norm (a batch
-    /// norm) computed in f32 and rounded to f16, then its activation (a `SiLU`)
-    /// computed in f32 and rounded to f16, value for value; the conv as the
-    /// block runs it.
+    /// A half-precision block under its f32 island (the default): plain
+    /// `forward` normalizes and activates (a batch norm, a `SiLU`) the conv's
+    /// output in f32, rounding once; `map_forward` rounds after the norm too,
+    /// around its callback. The same values whether the norm's parameters
+    /// are placed in f16 or widened to f32 ([`ConvBlock2d::widen_norms`],
+    /// which leaves the conv f16); value for value. Without the island, the
+    /// ops compute in f16.
     #[test]
     #[serial]
-    fn test_half_epilogue_rounds_once_per_op() {
-        use burn::{
-            module::{
-                Param,
-                RunningState,
-            },
-            tensor::DType,
-        };
+    fn test_half_epilogue_f32_island() {
+        use burn::module::RunningState;
 
         use crate::{
             blocks::{
@@ -724,24 +886,71 @@ mod tests {
             norm.running_var = RunningState::new(param(4, |t| t.abs() + 0.1));
             BunsenNormalization::Batch(norm)
         };
-        let config = ConvBlock2dConfig::new(Conv2dConfig::new([4, 8], [3, 3]))
-            .with_act(Some(BunsenActivationConfig::Silu));
-        let block: ConvBlock2d = config.init(&device);
-        let block = ConvBlock2d {
-            conv: block.conv.map(&mut DTypeMapper::new(DType::F16)),
-            norm: Some(norm(DType::F16)),
-            ..block
+        let half_block = |epilogue_dtype: Option<FloatDType>| {
+            let block: ConvBlock2d = ConvBlock2dConfig::new(Conv2dConfig::new([4, 8], [3, 3]))
+                .with_act(Some(BunsenActivationConfig::Silu))
+                .with_epilogue_dtype(epilogue_dtype)
+                .init(&device);
+            // Seeded conv weights, the same in every block.
+            let conv = Conv2d {
+                weight: Param::from_tensor(seeded_tensor::<4>(
+                    6,
+                    [8, 4, 3, 3],
+                    Distribution::Default,
+                    &device,
+                )),
+                bias: Some(Param::from_tensor(seeded_tensor::<1>(
+                    7,
+                    [8],
+                    Distribution::Default,
+                    &device,
+                ))),
+                ..block.conv
+            };
+            ConvBlock2d {
+                conv: conv.map(&mut DTypeMapper::new(DType::F16)),
+                norm: Some(norm(DType::F16)),
+                ..block
+            }
         };
+        let block = half_block(Some(FloatDType::F32));
         let x =
             seeded_tensor::<4>(5, [2, 4, 7, 6], Distribution::Default, &device).cast(DType::F16);
-
         let conv = block.variant.forward(&block.conv, x.clone());
-        let normed = norm(DType::F32)
-            .forward(conv.cast(DType::F32))
-            .cast(DType::F16);
-        let expected = burn::tensor::activation::silu(normed.cast(DType::F32)).cast(DType::F16);
-        let got = block.forward(x);
+        let silu = burn::tensor::activation::silu;
+
+        let normed = norm(DType::F32).forward(conv.clone().cast(DType::F32));
+        let plain = silu(normed.clone()).cast(DType::F16);
+        let rounded = silu(normed.cast(DType::F16).cast(DType::F32)).cast(DType::F16);
+
+        let got = block.forward(x.clone());
         assert_eq!(got.dtype(), DType::F16);
-        assert_eq!(got.into_data(), expected.into_data());
+        assert_eq!(got.into_data(), plain.clone().into_data(), "plain forward");
+        assert_eq!(
+            block.map_forward(x.clone(), |y| y).into_data(),
+            rounded.clone().into_data(),
+            "around a callback"
+        );
+
+        let widened = ConvBlock2d::widen_norms(half_block(Some(FloatDType::F32)), FloatDType::F32);
+        assert_eq!(
+            widened.conv.weight.val().dtype(),
+            DType::F16,
+            "the conv stays"
+        );
+        let BunsenNormalization::Batch(bn) = widened.norm.as_ref().unwrap() else {
+            panic!("a batch norm")
+        };
+        assert_eq!(bn.gamma.val().dtype(), DType::F32);
+        assert_eq!(bn.running_var.value().dtype(), DType::F32);
+        assert_eq!(widened.forward(x.clone()).into_data(), plain.into_data());
+        assert_eq!(
+            widened.map_forward(x.clone(), |y| y).into_data(),
+            rounded.into_data()
+        );
+
+        let native = half_block(None);
+        let expected = silu(norm(DType::F16).forward(conv)).into_data();
+        assert_eq!(native.forward(x).into_data(), expected, "no island");
     }
 }

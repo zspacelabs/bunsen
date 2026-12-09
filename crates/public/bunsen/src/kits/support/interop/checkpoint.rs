@@ -15,6 +15,7 @@ use burn::{
 };
 
 use crate::{
+    blocks::conv::ConvBlock2d,
     burner::module::ModuleInit,
     data::{
         formats::{
@@ -195,7 +196,9 @@ where
 /// The model of `tensors`, already read, built from `config`, loaded by
 /// `apply` at the precision they are stored in, then placed by `policy`:
 /// [`load_checkpoint_placed`] for a checkpoint its kit reads itself (a
-/// state dict under a pickle's top-level key).
+/// state dict under a pickle's top-level key). Its conv blocks' norms are
+/// then placed in f32 where narrower ([`ConvBlock2d::widen_norms`]), so their
+/// f32 epilogues cast no parameter per call.
 ///
 /// # Errors
 /// As the config's [`try_init`](ModuleInit::try_init), `apply` (under the
@@ -214,7 +217,8 @@ where
 {
     let mut model: M = config.try_init(device)?;
     apply(&mut model, tensors).with_context(what)?;
-    policy.place(model, device, |_| true)
+    let model = policy.place(model, device, |_| true)?;
+    Ok(ConvBlock2d::widen_norms(model, FloatDType::F32))
 }
 
 /// The model of `loaded`'s checkpoint under `key`, built from `config` and
