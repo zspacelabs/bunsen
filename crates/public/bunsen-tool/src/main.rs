@@ -282,6 +282,8 @@ mod tests {
                 "0.6",
                 "--max-detections",
                 "10",
+                "--mode",
+                "suppression",
                 "--format",
                 "json",
                 "bus.jpg",
