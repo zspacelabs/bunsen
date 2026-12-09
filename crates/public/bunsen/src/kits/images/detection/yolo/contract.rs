@@ -7,12 +7,16 @@ use alloc::{
     vec,
 };
 
-use burn::config::Config;
+use burn::{
+    config::Config,
+    nn::conv::ConvTranspose2dConfig,
+};
 
 use crate::{
     blocks::{
         images::{
             heads::{
+                PyramidMapHeadConfig,
                 PyramidTowerHeadConfig,
                 PyramidTowerSetConfig,
             },
@@ -37,6 +41,7 @@ use crate::{
     },
     burner::module::ToStructureConfig,
     errors::{
+        BunsenError,
         BunsenResult,
         ConstraintError,
         ResultContext,
@@ -70,6 +75,16 @@ pub const YOLO_ONE_TO_ONE_CLASS_SET: &str = "classes_one_to_one";
 /// The name of a `YOLO26` detector's top-k mode: its second tower sets,
 /// selected by top-k (its default).
 pub const YOLO_TOP_K_MODE: &str = "top-k";
+
+/// The name of a YOLO segmenter's mask-coefficient tower set.
+pub const YOLO_MASK_COEFFICIENT_SET: &str = "mask_coefficients";
+
+/// The name of a `YOLO26` segmenter's second mask-coefficient tower set: the
+/// copy trained one-to-one, for top-k.
+pub const YOLO_ONE_TO_ONE_MASK_COEFFICIENT_SET: &str = "mask_coefficients_one_to_one";
+
+/// The name of a YOLO segmenter's prototype map.
+pub const YOLO_PROTOTYPE_SET: &str = "prototypes";
 
 /// A YOLO object detector's policy: its generation's detection table at a
 /// scale, lowering to the generic dense model's structure
@@ -115,6 +130,18 @@ pub const YOLO_TOP_K_MODE: &str = "top-k";
 ///   [`YOLO_CLASS_SET`]) trained for suppression, the second
 ///   ([`YOLO_ONE_TO_ONE_BOX_SET`], [`YOLO_ONE_TO_ONE_CLASS_SET`]) for top-k.
 ///
+/// A `YOLO26` segmenter (`mask_coefficients` set: `m` coefficients per
+/// detection) adds:
+/// - **Mask-coefficient towers**, two copies like the others
+///   ([`YOLO_MASK_COEFFICIENT_SET`], [`YOLO_ONE_TO_ONE_MASK_COEFFICIENT_SET`]):
+///   two `3x3` conv blocks to `max(c₁ / 4, m)`, a plain biased `1x1` conv to
+///   `m`.
+/// - **A prototype head** ([`YOLO_PROTOTYPE_SET`], a second head, width `p` the
+///   nominal 256 scaled): the coarser levels each through a `1x1` conv block to
+///   `c₁`, upsampled by nearest and added to the finest; a `3x3` conv block to
+///   `p`, another on `p`; a biased transposed conv `2x2` stride 2; a `3x3` conv
+///   block; a `1x1` conv block to `m`: the prototypes, at stride 4.
+///
 /// Every conv block is a bias-free conv, a batch norm at `norm_eps` and a
 /// `SiLU`, but the noted unactivated ones.
 #[derive(Config, Debug)]
@@ -141,6 +168,12 @@ pub struct YoloDetectorContractConfig {
     /// `YOLO26`, whose towers emit the distances themselves.
     #[config(default = 16)]
     pub bins: usize,
+
+    /// A segmenter's mask coefficients per detection (32 for `YOLO26`'s):
+    /// with them, mask-coefficient towers and a prototype head. `None` for a
+    /// detector.
+    #[config(default = "None")]
+    pub mask_coefficients: Option<usize>,
 }
 
 impl YoloDetectorContractConfig {
@@ -154,8 +187,10 @@ impl YoloDetectorContractConfig {
     ///
     /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
     /// generation without a detection table yet; [`Illegal`](crate::errors::BunsenErrorKind::Illegal)
-    /// for a scale of no width, no depth or no cap, nested units, no classes
-    /// or no bins; as the structure's validation.
+    /// for a scale of no width, no depth or no cap, nested units, no classes,
+    /// no bins or no mask coefficients; masks on a generation before `YOLO26`
+    /// (their prototype branch is not lowered yet) are `Unsupported`; as the
+    /// structure's validation.
     pub fn try_to_dense(&self) -> BunsenResult<DensePredictionConfig> {
         const OWNER: &str = "YoloDetectorContractConfig";
         if !(self.scale.width > 0.0 && self.scale.depth > 0.0) || self.scale.max_channels == 0 {
@@ -181,6 +216,17 @@ impl YoloDetectorContractConfig {
             return Err(ConstraintError::zero_or_empty(OWNER, "bins").into());
         }
         let v26 = self.generation == YoloGeneration::V26;
+        if let Some(m) = self.mask_coefficients {
+            if m == 0 {
+                return Err(ConstraintError::zero_or_empty(OWNER, "mask_coefficients").into());
+            }
+            if !v26 {
+                return Err(BunsenError::unsupported(format!(
+                    "masks on {:?}: only YOLO26's prototype branch is lowered",
+                    self.generation
+                )));
+            }
+        }
         if v26 != (self.bins == 1) {
             return Err(ConstraintError::custom(
                 OWNER,
@@ -299,13 +345,52 @@ impl YoloDetectorContractConfig {
             sets.push(box_towers(YOLO_ONE_TO_ONE_BOX_SET));
             sets.push(class_towers(YOLO_ONE_TO_ONE_CLASS_SET));
         }
-        let head = PyramidTowerHeadConfig::new(levels.to_vec(), sets);
+        let mut heads = vec![];
+        if let Some(m) = self.mask_coefficients {
+            let mask_width = (l1 / 4).max(m);
+            let mask_towers = |name: &str| {
+                PyramidTowerSetConfig::new(
+                    name.to_string(),
+                    levels
+                        .iter()
+                        .map(|&l| layers.tower(l, mask_width, m))
+                        .collect(),
+                )
+            };
+            sets.push(mask_towers(YOLO_MASK_COEFFICIENT_SET));
+            sets.push(mask_towers(YOLO_ONE_TO_ONE_MASK_COEFFICIENT_SET));
+            let p = c(256);
+            let convs = |blocks: &[([usize; 2], usize)]| {
+                MapSeq2dConfig::convs(
+                    blocks
+                        .iter()
+                        .map(|&(channels, kernel)| layers.conv(channels, kernel, 1))
+                        .collect(),
+                )
+            };
+            heads.push(DenseHeadConfig::Map(
+                PyramidMapHeadConfig::new(
+                    YOLO_PROTOTYPE_SET.to_string(),
+                    levels.to_vec(),
+                    vec![convs(&[([l2, l1], 1)]), convs(&[([l3, l1], 1)])],
+                    convs(&[([l1, p], 3), ([p, p], 3)]),
+                )
+                .with_upsample(Some(PyramidResampleConfig::Transposed(
+                    ConvTranspose2dConfig::new([p, p], [2, 2]).with_stride([2, 2]),
+                )))
+                .with_post(Some(convs(&[([p, p], 3), ([p, m], 1)]))),
+            ));
+        }
+        heads.insert(
+            0,
+            DenseHeadConfig::Towers(PyramidTowerHeadConfig::new(levels.to_vec(), sets)),
+        );
 
         let structure = DensePredictionConfig::new(
             DenseBackboneConfig::ConvNet(backbone),
             Self::TAPS.to_vec(),
             fusion,
-            vec![DenseHeadConfig::Towers(head)],
+            heads,
         );
         structure.try_validate()?;
         Ok(structure)
@@ -342,6 +427,7 @@ mod tests {
             maps::{
                 MapAggregate2dMeta,
                 MapAggregateEntryConfig,
+                MapSeq2dMeta,
                 MapStep2dConfig,
             },
         },
@@ -547,6 +633,89 @@ mod tests {
         }
     }
 
+    /// A `YOLO26` segmenter at each released size: the mask-coefficient
+    /// towers (two copies) and the prototype head at the release files'
+    /// widths, the prototypes at stride 4.
+    #[test]
+    fn test_26_seg_lowering() {
+        // (size, mask-coefficient tower width, prototype width), as the
+        // release files hold them.
+        let cases = [
+            (YoloDetectorContractConfig::yolo26n(), 32, 64),
+            (YoloDetectorContractConfig::yolo26s(), 32, 128),
+            (YoloDetectorContractConfig::yolo26m(), 64, 256),
+            (YoloDetectorContractConfig::yolo26l(), 64, 256),
+            (YoloDetectorContractConfig::yolo26x(), 96, 384),
+        ];
+        for (config, mask_width, p) in cases {
+            let what = format!("{:?}", config.scale);
+            let structure = config.with_mask_coefficients(Some(32)).to_structure();
+            let levels = structure.fusion.out_channels();
+            assert_eq!(
+                structure.set_names(),
+                vec![
+                    YOLO_BOX_SET,
+                    YOLO_CLASS_SET,
+                    YOLO_ONE_TO_ONE_BOX_SET,
+                    YOLO_ONE_TO_ONE_CLASS_SET,
+                    YOLO_MASK_COEFFICIENT_SET,
+                    YOLO_ONE_TO_ONE_MASK_COEFFICIENT_SET,
+                    YOLO_PROTOTYPE_SET,
+                ],
+                "{what}"
+            );
+            assert_eq!(structure.set_strides()[6], vec![[4, 4]], "{what}");
+            let towers = structure.heads[0].as_towers().expect("towers");
+            for set in [4, 5] {
+                let tower = &towers.sets[set].towers[0];
+                let MapStep2dConfig::Conv(first) = &tower.steps[0] else {
+                    panic!("{what}: a conv block")
+                };
+                assert_eq!(first.conv.channels, [levels[0], mask_width], "{what}");
+                assert_eq!(tower.out_channels_for(levels[0]), 32, "{what}");
+            }
+            let map = structure.heads[1].as_map().expect("a map head");
+            let convs = |seq: &MapSeq2dConfig| -> Vec<([usize; 2], usize)> {
+                seq.steps
+                    .iter()
+                    .map(|step| {
+                        let MapStep2dConfig::Conv(block) = step else {
+                            panic!("{what}: a conv block")
+                        };
+                        (block.conv.channels, block.conv.kernel_size[0])
+                    })
+                    .collect()
+            };
+            assert_eq!(
+                convs(&map.merge[0]),
+                vec![([levels[1], levels[0]], 1)],
+                "{what}"
+            );
+            assert_eq!(
+                convs(&map.merge[1]),
+                vec![([levels[2], levels[0]], 1)],
+                "{what}"
+            );
+            assert_eq!(
+                convs(&map.pre),
+                vec![([levels[0], p], 3), ([p, p], 3)],
+                "{what}"
+            );
+            let Some(PyramidResampleConfig::Transposed(up)) = &map.upsample else {
+                panic!("{what}: a transposed conv")
+            };
+            assert_eq!(
+                (up.channels, up.kernel_size, up.bias),
+                ([p, p], [2, 2], true)
+            );
+            assert_eq!(
+                convs(map.post.as_ref().unwrap()),
+                vec![([p, p], 3), ([p, 32], 1)],
+                "{what}"
+            );
+        }
+    }
+
     #[test]
     fn test_refusals() {
         let v8 = || {
@@ -582,6 +751,17 @@ mod tests {
                     ..v8()
                 }
                 .try_to_dense(),
+            );
+        // Masks: only YOLO26's prototype branch is lowered; never zero.
+        ErrorMatcher::unsupported()
+            .message_contains("only YOLO26")
+            .assert_err(&v8().with_mask_coefficients(Some(32)).try_to_dense());
+        ErrorMatcher::illegal()
+            .constraint("YoloDetectorContractConfig", "mask_coefficients")
+            .assert_err(
+                &YoloDetectorContractConfig::yolo26n()
+                    .with_mask_coefficients(Some(0))
+                    .try_to_dense(),
             );
     }
 }

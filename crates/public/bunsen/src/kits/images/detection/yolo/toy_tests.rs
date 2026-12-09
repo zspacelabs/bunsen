@@ -11,7 +11,9 @@
 //! - `toy_11_det_deep`: `YOLO11`'s at depth 1.0, width 0.125, cap 512, every
 //!   block's units nested (m, l and x's rule);
 //! - `toy_26_det` and `toy_26_det_deep`: `YOLO26`'s, at the same two rules,
-//!   with its second tower copy and its top-k.
+//!   with its second tower copy and its top-k;
+//! - `toy_26_seg`: `toy_26_det` segmenting (8 mask coefficients): both copies'
+//!   coefficient maps, the prototypes, and the top-k rows' masks.
 //!
 //! Each is the [`YoloDetectorContractConfig`] of the same scale; the release
 //! file reads as the kit reads one, widened to f32; the backbone's taps, the
@@ -26,6 +28,7 @@ use alloc::{
 
 use burn::tensor::{
     DType,
+    Int,
     Tensor,
     TensorData,
     activation::sigmoid,
@@ -35,8 +38,11 @@ use serial_test::serial;
 use super::{
     YOLO_BOX_SET,
     YOLO_CLASS_SET,
+    YOLO_MASK_COEFFICIENT_SET,
     YOLO_ONE_TO_ONE_BOX_SET,
     YOLO_ONE_TO_ONE_CLASS_SET,
+    YOLO_ONE_TO_ONE_MASK_COEFFICIENT_SET,
+    YOLO_PROTOTYPE_SET,
     YOLO_SUPPRESSION_MODE,
     YOLO_TOP_K_MODE,
     YoloDetectorContractConfig,
@@ -58,10 +64,13 @@ use crate::{
             interop::read_ultralytics_tensors,
         },
     },
-    ops::images::boxes::{
-        decode_boxes,
-        flatten_levels,
-        select_boxes,
+    ops::images::{
+        boxes::{
+            decode_boxes,
+            flatten_levels,
+            select_boxes,
+        },
+        masks::assemble_masks,
     },
     support::testing::{
         ToyFixture,
@@ -136,10 +145,25 @@ fn test_26_deep_toy_is_the_references() {
     check_toy("toy_26_det_deep", &policy);
 }
 
+/// `YOLO26` segmenting, at n's rule: 8 mask coefficients per detection.
+#[test]
+#[serial]
+fn test_26_seg_toy_is_the_references() {
+    let policy = YoloDetectorContractConfig::new(
+        YoloGeneration::V26,
+        YoloScaleConfig::new(0.5, 0.125, 1024),
+    )
+    .with_num_classes(10)
+    .with_bins(1)
+    .with_mask_coefficients(Some(8));
+    check_toy("toy_26_seg", &policy);
+}
+
 /// The toy `name` (`testdata/yolo/{name}.pt` and `.safetensors`), as
 /// `policy`, against the reference's answers: the taps, the levels, each tower
 /// copy's raw maps, the first copy's decoded predictions, and, for a toy with
-/// a second copy, its top-k rows.
+/// a second copy, its top-k rows; for a segmenting toy, each copy's mask
+/// coefficient maps, the prototypes, and the top-k rows' masks.
 fn check_toy(
     name: &str,
     policy: &YoloDetectorContractConfig,
@@ -161,7 +185,9 @@ fn check_toy(
         loaded
             .unused
             .iter()
-            .all(|n| n.ends_with(".num_batches_tracked") || n.contains(".dfl.")),
+            .all(|n| n.ends_with(".num_batches_tracked")
+                || n.contains(".dfl.")
+                || n.contains(".proto.semseg.")),
         "unused: {:?}",
         loaded.unused
     );
@@ -194,6 +220,36 @@ fn check_toy(
     let boxes = dense.take(YOLO_BOX_SET).unwrap().maps;
     let classes = dense.take(YOLO_CLASS_SET).unwrap().maps;
     let mut copies = vec![("", boxes.clone(), classes.clone())];
+    let masks = fixture.has("mask_0").then(|| {
+        let prototypes = dense.take(YOLO_PROTOTYPE_SET).unwrap();
+        assert_eq!(
+            prototypes.strides,
+            vec![[4, 4]],
+            "the prototypes at stride 4"
+        );
+        let prototypes = prototypes.maps[0].clone();
+        assert_io_close(
+            "prototypes",
+            prototypes.clone(),
+            fixture.io::<4>("prototypes"),
+        );
+        let mut coefficients = vec![];
+        for (suffix, set) in [
+            ("", YOLO_MASK_COEFFICIENT_SET),
+            ("_o2o", YOLO_ONE_TO_ONE_MASK_COEFFICIENT_SET),
+        ] {
+            let maps = dense.take(set).unwrap().maps;
+            for (i, map) in maps.iter().enumerate() {
+                assert_io_close(
+                    &format!("mask{suffix} {i}"),
+                    map.clone(),
+                    fixture.io::<4>(&format!("mask{suffix}_{i}")),
+                );
+            }
+            coefficients.push(flatten_levels(&maps));
+        }
+        (prototypes, coefficients)
+    });
     if fixture.has("box_o2o_0") {
         copies.push((
             "_o2o",
@@ -261,6 +317,51 @@ fn check_toy(
             Tensor::<3>::from_data(TensorData::new(rows, [batch, k, 6]), &device),
             want,
         );
+
+        // The rows' masks: each row's point's second-copy coefficients over its
+        // image's prototypes, cut to the fixture's ordered boxes.
+        if let Some((prototypes, coefficients)) = &masks {
+            let boxes: Tensor<3> = fixture.io("top_k_mask_boxes");
+            let want: Vec<f32> = fixture
+                .io::<4>("top_k_masks")
+                .into_data()
+                .convert::<f32>()
+                .try_into_vec::<f32>()
+                .unwrap();
+            let [_, m, ph, pw] = prototypes.dims();
+            let [height, width] = [64, 96];
+            let (mut set, mut differ) = (0, 0);
+            for (b, image) in selected.iter().enumerate() {
+                let points: Vec<i64> = image.iter().map(|d| d.point as i64).collect();
+                let points = Tensor::<1, Int>::from_data(TensorData::new(points, [k]), &device);
+                let got: Vec<bool> = assemble_masks(
+                    coefficients[1]
+                        .clone()
+                        .narrow(0, b, 1)
+                        .reshape([m as i64, -1])
+                        .select(1, points)
+                        .swap_dims(0, 1),
+                    prototypes.clone().narrow(0, b, 1).reshape([m, ph, pw]),
+                    boxes.clone().narrow(0, b, 1).reshape([k, 4]),
+                    [height, width],
+                )
+                .into_data()
+                .convert::<bool>()
+                .try_into_vec::<bool>()
+                .unwrap();
+                let at = b * k * height * width;
+                for (g, w) in got.iter().zip(&want[at..at + k * height * width]) {
+                    set += usize::from(*w > 0.5);
+                    differ += usize::from(*g != (*w > 0.5));
+                }
+            }
+            assert!(set > 100, "the fixture's masks set pixels ({set})");
+            // A pixel whose logit is within rounding of 0 may land either side.
+            assert!(
+                differ <= set / 200,
+                "{differ} mask pixels differ, of {set} set"
+            );
+        }
     }
 }
 

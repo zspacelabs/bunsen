@@ -57,11 +57,38 @@ fn depthwise_tower_rekey() -> Rekey {
         .rename("2.", "steps.4.conv.")
 }
 
+/// The prototype branch's names (`proto.…`) onto the prototype head's (the
+/// dense model's second): each coarser level's refine (`feat_refine.{i}`)
+/// onto its merge, the fuse and first conv (`feat_fuse`, `cv1`) onto `pre`,
+/// the transposed conv (`upsample`) onto the upsample, the last two convs
+/// (`cv2`, `cv3`) onto `post`; the training-only semantic branch (`semseg`)
+/// dropped.
+fn prototype_rekey() -> Rekey {
+    Rekey::keep_rest()
+        .mount_indexed(
+            "feat_refine.",
+            "heads.1.merge.",
+            Rekey::keep_rest().mount("", "steps.0.", ultralytics_conv_rekey()),
+        )
+        .mount(
+            "feat_fuse.",
+            "heads.1.pre.steps.0.",
+            ultralytics_conv_rekey(),
+        )
+        .mount("cv1.", "heads.1.pre.steps.1.", ultralytics_conv_rekey())
+        .rename("upsample.", "heads.1.upsample.")
+        .mount("cv2.", "heads.1.post.steps.0.", ultralytics_conv_rekey())
+        .mount("cv3.", "heads.1.post.steps.1.", ultralytics_conv_rekey())
+        .mount("semseg.", "", Rekey::drop_rest())
+}
+
 /// The head's names: the box towers (`cv2.{l}`) onto the box set's, the
 /// class towers (`cv3.{l}`, depthwise from `YOLO11` on) onto the class
 /// set's; `YOLO26`'s second copy (`one2one_cv2.{l}`, `one2one_cv3.{l}`) onto
-/// the third and fourth sets; the bin table (`dfl`) dropped (the loader
-/// checks it first; `YOLO26` has none).
+/// the third and fourth sets; a segmenter's mask-coefficient towers
+/// (`cv4.{l}`, `one2one_cv4.{l}`) onto the fifth and sixth, and its
+/// prototype branch ([`prototype_rekey`]); the bin table (`dfl`) dropped (the
+/// loader checks it first; `YOLO26` has none).
 fn head_rekey(generation: YoloGeneration) -> Rekey {
     let class_tower = match generation {
         YoloGeneration::V8 => tower_rekey(),
@@ -72,6 +99,9 @@ fn head_rekey(generation: YoloGeneration) -> Rekey {
         .mount_indexed("cv3.", "heads.0.sets.1.towers.", class_tower.clone())
         .mount_indexed("one2one_cv2.", "heads.0.sets.2.towers.", tower_rekey())
         .mount_indexed("one2one_cv3.", "heads.0.sets.3.towers.", class_tower)
+        .mount_indexed("cv4.", "heads.0.sets.4.towers.", tower_rekey())
+        .mount_indexed("one2one_cv4.", "heads.0.sets.5.towers.", tower_rekey())
+        .mount("proto.", "", prototype_rekey())
         .mount("dfl.", "", Rekey::drop_rest())
 }
 
@@ -161,6 +191,8 @@ fn layers(config: &YoloDetectorContractConfig) -> BunsenResult<(LayerTable, usiz
 /// | head | `model.{n}.cv2.{l}.{0,1,2}`, `.cv3.{l}.…` | `heads.0.sets.{0,1}.towers.{l}.steps.{0,1,2}` |
 /// | head, `YOLO11`'s class towers | `model.{n}.cv3.{l}.{0.0,0.1,1.0,1.1,2}` | `heads.0.sets.1.towers.{l}.steps.{0,…,4}` |
 /// | head, `YOLO26`'s second copy | `model.{n}.one2one_cv2.{l}.…`, `.one2one_cv3.{l}.…` | `heads.0.sets.{2,3}.towers.{l}.…` |
+/// | head, a segmenter's mask coefficients | `model.{n}.cv4.{l}.…`, `.one2one_cv4.{l}.…` | `heads.0.sets.{4,5}.towers.{l}.…` |
+/// | head, a segmenter's prototypes | `model.{n}.proto.feat_refine.{i}`, `.feat_fuse`, `.cv1`, `.upsample`, `.cv2`, `.cv3` | `heads.1.merge.{i}.steps.0`, `heads.1.pre.steps.{0,1}`, `heads.1.upsample`, `heads.1.post.steps.{0,1}` |
 ///
 /// # Errors
 ///

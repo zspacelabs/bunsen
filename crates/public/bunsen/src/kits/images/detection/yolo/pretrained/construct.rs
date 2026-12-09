@@ -18,8 +18,11 @@ use crate::{
         detection::yolo::{
             YOLO_BOX_SET,
             YOLO_CLASS_SET,
+            YOLO_MASK_COEFFICIENT_SET,
             YOLO_ONE_TO_ONE_BOX_SET,
             YOLO_ONE_TO_ONE_CLASS_SET,
+            YOLO_ONE_TO_ONE_MASK_COEFFICIENT_SET,
+            YOLO_PROTOTYPE_SET,
             YOLO_SUPPRESSION_MODE,
             YOLO_TOP_K_MODE,
             YoloDetectorContractConfig,
@@ -31,6 +34,7 @@ use crate::{
         },
         support::{
             card::{
+                DetectionMaskSets,
                 ImageDetectionCard,
                 ImageDetectionMode,
                 ImageModelCard,
@@ -80,18 +84,27 @@ impl YoloDetectorContractConfig {
     ///   (trained one-to-one) selected by top-k, its 1000 best pairs; then
     ///   [`YOLO_SUPPRESSION_MODE`] on the first copy. Both decode their
     ///   distances directly.
+    ///
+    /// A segmenter's modes make masks too: each from its own copy's
+    /// mask-coefficient set over the [`YOLO_PROTOTYPE_SET`].
     pub fn detection_card(&self) -> ImageDetectionCard {
         let decode = BoxDecodeConfig::new(match self.bins {
             1 => BoxDistanceEncoding::Direct,
             bins => BoxDistanceEncoding::Binned(bins),
         });
+        let masks = |coefficients: &str| {
+            self.mask_coefficients.map(|_| DetectionMaskSets {
+                coefficients: coefficients.into(),
+                prototypes: YOLO_PROTOTYPE_SET.into(),
+            })
+        };
         let suppression = ImageDetectionMode {
             name: YOLO_SUPPRESSION_MODE.into(),
             box_set: YOLO_BOX_SET.into(),
             class_set: YOLO_CLASS_SET.into(),
             decode: decode.clone(),
             selection: BoxSelectionConfig::new(),
-            masks: None,
+            masks: masks(YOLO_MASK_COEFFICIENT_SET),
         };
         match self.generation {
             YoloGeneration::V26 => ImageDetectionCard {
@@ -102,7 +115,7 @@ impl YoloDetectorContractConfig {
                         class_set: YOLO_ONE_TO_ONE_CLASS_SET.into(),
                         decode,
                         selection: BoxSelectionConfig::new().with_mode(BoxSelectionMode::TopK),
-                        masks: None,
+                        masks: masks(YOLO_ONE_TO_ONE_MASK_COEFFICIENT_SET),
                     },
                     suppression,
                 ],
