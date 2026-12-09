@@ -50,6 +50,14 @@ pub struct ImagesDetectRunCommand {
     #[arg(long, default_value = DEFAULT_DETECTOR)]
     model: String,
 
+    /// The detection mode: `top-k` or `suppression`.
+    ///
+    /// The checkpoint's default when not given: a YOLO26 detector's is
+    /// `top-k` (its second tower copy), and it has `suppression` (its first);
+    /// the earlier YOLO detectors have only `suppression`.
+    #[arg(long)]
+    mode: Option<String>,
+
     /// The score a detection must be above.
     ///
     /// The checkpoint's own when not given (0.25 for a YOLO detector).
@@ -58,12 +66,12 @@ pub struct ImagesDetectRunCommand {
 
     /// The overlap (`IoU`) above which a box suppresses a weaker one.
     ///
-    /// A box suppresses only boxes of its own class. The checkpoint's own
-    /// when not given (0.5 for a YOLO detector).
+    /// Under suppression; a box suppresses only boxes of its own class. The
+    /// checkpoint's own when not given (0.5 for a YOLO detector).
     #[arg(long)]
     overlap: Option<f64>,
 
-    /// The most detections per image.
+    /// The most detections per image: under top-k, the pairs selected.
     ///
     /// The checkpoint's own when not given (1000 for a YOLO detector).
     #[arg(long)]
@@ -114,9 +122,12 @@ impl ImagesDetectRunCommand {
         let cache = self.cache.init()?;
         let device = self.device.open()?;
         let mut loaded = load_detector(&self.model, &cache, &device, self.precision.load_policy())?;
-        let detection = loaded.card.detection.as_mut().ok_or_else(|| {
+        let mut detection = loaded.card.detection.take().ok_or_else(|| {
             BunsenError::unsupported(format!("{}: a model with no detection decode", self.model))
         })?;
+        if let Some(mode) = &self.mode {
+            detection = detection.try_with_default(mode)?;
+        }
         let selection = &mut detection.default_mode_mut().selection;
         if let Some(confidence) = self.confidence {
             selection.confidence = confidence;
@@ -127,6 +138,7 @@ impl ImagesDetectRunCommand {
         if let Some(max) = self.max_detections {
             selection.max_detections = max;
         }
+        loaded.card.detection = Some(detection);
         let found = try_detect_files(loaded.model.as_ref(), &loaded.card, &self.images, &device)?;
         let results: Vec<ImageObjects> = self
             .images
