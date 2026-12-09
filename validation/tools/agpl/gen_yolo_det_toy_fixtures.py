@@ -13,10 +13,27 @@ this file.
   restores that (`scratch/yolo26/SPEC.md` `[ys_det_blocks]`). Every batch norm's epsilon is the
   checkpoints' 1e-3.
 
-Each holds the block's weights under the package's names, `io.x` (a `[2, 32, 9, 11]` map: odd
-sides, so the pools' padding shows at every edge) and `io.y`, the block's output. The batch
-norms' gains, shifts and running statistics are random, so a misplaced norm shows. The weights
-are rounded to float32, as written, and the reference runs in float64 on them.
+  It holds the block's weights under the package's names, `io.x` (a `[2, 32, 9, 11]` map: odd
+  sides, so the pools' padding shows at every edge) and `io.y`, the block's output, its weights
+  rounded to float32, as written.
+- `toy_v8_det`: a detection model built from the YOLOv8 detection layer table at depth 0.33,
+  width 0.125, as the package builds its released detectors (its pooling entry activated, as
+  above), with 10 classes: a backbone 8 to 128 wide, the fusion's levels 32, 64 and 128 wide, and
+  the tower head (box towers 64 wide, class towers 32). Its input is a `[2, 3, 64, 96]` batch, not
+  square, so the levels are `8x12`, `4x6` and `2x3` and a transposed grid shows. Its weights are
+  rounded to float16, as the release files store theirs. Two files:
+  - `toy_v8_det.pt`: the model as the released checkpoints store theirs, a pickle whose `model` is
+    the pickled module in float16;
+  - `toy_v8_det.safetensors`: the answers (the block tests read their part's weights from the
+    checkpoint), as `io.*`: `images`; `tap_0` to `tap_2`, the backbone
+    outputs the fusion reads (layers 4, 6 and 9); `level_0` to `level_2`, the fusion's outputs
+    (layers 15, 18 and 21); `box_0` to `box_2` and `class_0` to `class_2`, the head's raw maps
+    per level (the box towers' 64 channels, the class towers' 10, before any decode); `decoded`,
+    the package's decoded predictions (`[batch, 4 + classes, points]`, boxes as centre and size in
+    input pixels, class scores after a sigmoid).
+
+The batch norms' gains, shifts and running statistics are random, so a misplaced norm shows. The
+reference runs in float64 on the rounded weights.
 
 Run from the repository root:
 
@@ -33,6 +50,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 import torch  # noqa: E402
 from ultralytics.nn.modules.block import SPPF  # noqa: E402
+from ultralytics.nn.tasks import DetectionModel  # noqa: E402
 
 from toy_fixture import (  # noqa: E402
     TESTDATA,
@@ -56,9 +74,48 @@ def v8_pooling_aggregation() -> torch.nn.Module:
     return block
 
 
-# Each toy's seed is its position here: a new toy goes at the end.
+# Each block toy's seed is its position here: a new toy goes at the end.
 TOYS = {
     "toy_v8_pooling_aggregation": (v8_pooling_aggregation, (2, 32, 9, 11)),
+}
+
+# The YOLOv8 detection layer table: the backbone (its residual units' shortcut on), the fusion's
+# top-down then bottom-up pass (its units' shortcut off), and the tower head on three levels.
+V8_DET_BACKBONE = [
+    [-1, 1, "Conv", [64, 3, 2]],
+    [-1, 1, "Conv", [128, 3, 2]],
+    [-1, 3, "C2f", [128, True]],
+    [-1, 1, "Conv", [256, 3, 2]],
+    [-1, 6, "C2f", [256, True]],
+    [-1, 1, "Conv", [512, 3, 2]],
+    [-1, 6, "C2f", [512, True]],
+    [-1, 1, "Conv", [1024, 3, 2]],
+    [-1, 3, "C2f", [1024, True]],
+    [-1, 1, "SPPF", [1024, 5]],
+]
+V8_DET_HEAD = [
+    [-1, 1, "nn.Upsample", [None, 2, "nearest"]],
+    [[-1, 6], 1, "Concat", [1]],
+    [-1, 3, "C2f", [512]],
+    [-1, 1, "nn.Upsample", [None, 2, "nearest"]],
+    [[-1, 4], 1, "Concat", [1]],
+    [-1, 3, "C2f", [256]],
+    [-1, 1, "Conv", [256, 3, 2]],
+    [[-1, 12], 1, "Concat", [1]],
+    [-1, 3, "C2f", [512]],
+    [-1, 1, "Conv", [512, 3, 2]],
+    [[-1, 9], 1, "Concat", [1]],
+    [-1, 3, "C2f", [1024]],
+    [[15, 18, 21], 1, "Detect", ["nc"]],
+]
+
+# The layers whose outputs the fixture keeps: the fusion's taps, and its levels.
+V8_DET_TAPS = [4, 6, 9]
+V8_DET_LEVELS = [15, 18, 21]
+
+# Each model toy's seed is its position here: a new toy goes at the end.
+MODEL_TOYS = {
+    "toy_v8_det": dict(scale=[0.33, 0.125, 1024], shape=(2, 3, 64, 96)),
 }
 
 
@@ -78,7 +135,74 @@ def set_norm_eps(model: torch.nn.Module, eps: float) -> None:
             module.eps = eps
 
 
+def v8_detector(scale: list) -> torch.nn.Module:
+    """A YOLOv8 detection model at `scale`, with 10 classes, its pooling entry activated."""
+    cfg = {
+        "nc": 10,
+        "scales": {"toy": scale},
+        "scale": "toy",
+        "backbone": V8_DET_BACKBONE,
+        "head": V8_DET_HEAD,
+    }
+    model = DetectionModel(cfg, ch=3, nc=10, verbose=False)
+    model.model[9].cv1.act = torch.nn.SiLU()
+    return model
+
+
+def model_toys() -> None:
+    """Writes each model toy: its checkpoint and its answers."""
+    for i, (name, toy) in enumerate(MODEL_TOYS.items()):
+        model = build(lambda: v8_detector(toy["scale"]), seed=8642 + i)
+        norms = norm_names(model)
+        init_weights(model, norm_bias=0.1, is_norm=lambda n: n in norms and n.endswith(".weight"))
+        init_running_stats(model)
+        # The bin table is fixed, never trained: the values 0..bins, as every release file stores
+        # it. The seeded init drew it at random; restore it.
+        bins = model.model[-1].dfl.conv.weight
+        with torch.no_grad():
+            bins.copy_(torch.arange(bins.numel(), dtype=bins.dtype).view_as(bins))
+        # The release files store float16: the reference runs on the weights rounded to it.
+        model = model.half().double().eval()
+
+        torch.manual_seed(211 + i)
+        images = torch.rand(*toy["shape"], dtype=torch.float64)
+
+        layers = model.model
+        kept = {}
+        hooks = [
+            layers[index].register_forward_hook(
+                lambda _m, _i, out, key=key: kept.__setitem__(key, out)
+            )
+            for prefix, indices in (("tap", V8_DET_TAPS), ("level", V8_DET_LEVELS))
+            for key, index in ((f"{prefix}_{k}", index) for k, index in enumerate(indices))
+        ]
+        with torch.no_grad():
+            decoded, raw = model(images)
+        # The hooks hold closures, which the checkpoint's pickle cannot.
+        for hook in hooks:
+            hook.remove()
+        assert len(kept) == len(V8_DET_TAPS) + len(V8_DET_LEVELS), sorted(kept)
+
+        # The head returns its raw maps flattened over every level's points, finest level first,
+        # each level row by row; its `feats` are its inputs, the levels. Each level's raw maps are
+        # its slice of the points, reshaped back to its grid.
+        io = {"images": images, **kept}
+        start = 0
+        for k, level in enumerate(V8_DET_LEVELS):
+            batch, _, height, width = kept[f"level_{k}"].shape
+            points = slice(start, start + height * width)
+            for key, flat in (("box", raw["boxes"]), ("class", raw["scores"])):
+                io[f"{key}_{k}"] = flat[:, :, points].reshape(batch, -1, height, width)
+            start += height * width
+        assert start == decoded.shape[-1], (start, decoded.shape)
+        io["decoded"] = decoded
+        write(OUT / f"{name}.safetensors", io_tensors(io))
+        torch.save({"model": model.half(), "epoch": -1}, OUT / f"{name}.pt")
+        print(name, {k: tuple(v.shape) for k, v in io.items()})
+
+
 def main() -> None:
+    model_toys()
     for i, (name, (make, shape)) in enumerate(TOYS.items()):
         block = build(make, seed=3579 + i)
         set_norm_eps(block, NORM_EPS)
