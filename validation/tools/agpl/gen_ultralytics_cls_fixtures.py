@@ -33,6 +33,8 @@ Run from the repository root:
         --features checkpoints --bin timm-fixture-plan \\
         ultralytics/yolov8n-cls ultralytics/yolov8s-cls ultralytics/yolov8m-cls \\
         ultralytics/yolov8l-cls ultralytics/yolov8x-cls \\
+        ultralytics/yolo11n-cls ultralytics/yolo11s-cls ultralytics/yolo11m-cls \\
+        ultralytics/yolo11l-cls ultralytics/yolo11x-cls \\
         > /media/Data/bunsen-tmp/ultralytics/plan.json
     /media/Data/bunsen-tmp/ultralytics/venv/bin/python -I \\
         validation/tools/agpl/gen_ultralytics_cls_fixtures.py /media/Data/bunsen-tmp/ultralytics/plan.json

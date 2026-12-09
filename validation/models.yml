@@ -1169,6 +1169,38 @@ crates:
         core: false
         dtypes: [f32, bf16]
         varies: repeats yolov8n-cls at another scale
+      ultralytics/yolo11n-cls:
+        size: small
+        gb: 0.006
+        core: true
+        dtypes: [f32, bf16]
+        varies: YOLO11 classification - narrow residual pairs, nested aggregations in the last two
+          stages, an attention aggregation of spatial self-attention layers
+      ultralytics/yolo11s-cls:
+        size: small
+        gb: 0.014
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo11n-cls at another scale
+      ultralytics/yolo11m-cls:
+        size: small
+        gb: 0.023
+        core: true
+        dtypes: [f32, bf16]
+        varies: YOLO11's m, l and x rule - every cross-stage block's units nested aggregations,
+          widths capped at 512, four attention heads
+      ultralytics/yolo11l-cls:
+        size: small
+        gb: 0.029
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo11m-cls at another scale
+      ultralytics/yolo11x-cls:
+        size: small
+        gb: 0.060
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo11m-cls at another scale
       torchvision/resnet18:
         size: small
         gb: 0.15

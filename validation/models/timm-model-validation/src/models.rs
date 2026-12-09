@@ -740,4 +740,34 @@ mod ultralytics {
     fn yolov8x_cls() {
         check_row("ultralytics/yolov8x-cls");
     }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo11n_cls() {
+        check_row("ultralytics/yolo11n-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo11s_cls() {
+        check_row("ultralytics/yolo11s-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo11m_cls() {
+        check_row("ultralytics/yolo11m-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo11l_cls() {
+        check_row("ultralytics/yolo11l-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo11x_cls() {
+        check_row("ultralytics/yolo11x-cls");
+    }
 }

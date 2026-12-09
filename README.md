@@ -1340,6 +1340,21 @@ run them.
 * ultralytics/yolov8x-cls: [115.8 MB f16]
   Ultralytics YOLOv8x-cls (extra-large), an ImageNet-1k classifier.
 
+* ultralytics/yolo11n-cls: [6.5 MB f16]
+  Ultralytics YOLO11n-cls (nano), an ImageNet-1k classifier.
+
+* ultralytics/yolo11s-cls: [14.4 MB f16]
+  Ultralytics YOLO11s-cls (small), an ImageNet-1k classifier.
+
+* ultralytics/yolo11m-cls: [24.2 MB f16]
+  Ultralytics YOLO11m-cls (medium), an ImageNet-1k classifier.
+
+* ultralytics/yolo11l-cls: [29.3 MB f16]
+  Ultralytics YOLO11l-cls (large), an ImageNet-1k classifier.
+
+* ultralytics/yolo11x-cls: [60.4 MB f16]
+  Ultralytics YOLO11x-cls (extra-large), an ImageNet-1k classifier.
+
 # contract: vit-classifier
 # A ViT image encoder, or classifier: a timm hub repo's checkpoint
 # (safetensors, or an older repo's PyTorch state dict) and `config.json`.
