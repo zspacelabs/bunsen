@@ -29,6 +29,10 @@ pub enum BoxDistanceEncoding {
     /// Each side's distance as a distribution over the values `0..bins`:
     /// `bins` logits per side, softmaxed; the distance is the expectation.
     Binned(usize),
+
+    /// Each side's distance itself: one channel per side, in cells, used as
+    /// it is (no softmax, no cap).
+    Direct,
 }
 
 impl BoxDistanceEncoding {
@@ -36,6 +40,7 @@ impl BoxDistanceEncoding {
     pub fn channels(&self) -> usize {
         match self {
             Self::Binned(bins) => 4 * bins,
+            Self::Direct => 4,
         }
     }
 }
@@ -60,8 +65,7 @@ impl BoxDecodeConfig {
     /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
     /// [`ConstraintError`] cause.
     pub fn try_validate(&self) -> BunsenResult<()> {
-        let BoxDistanceEncoding::Binned(bins) = self.distances;
-        if bins == 0 {
+        if self.distances == BoxDistanceEncoding::Binned(0) {
             return Err(ConstraintError::zero_or_empty("BoxDecodeConfig", "distances").into());
         }
         if !(0.0..=1.0).contains(&self.grid_offset) {
@@ -257,6 +261,7 @@ pub fn decode_boxes(
     let raw = flatten_levels(box_maps).cast(DType::F32);
     let distances = match config.distances {
         BoxDistanceEncoding::Binned(bins) => binned_distances(raw, bins),
+        BoxDistanceEncoding::Direct => raw,
     };
     Ok(distances_to_boxes(distances, centres, point_strides))
 }
@@ -333,6 +338,47 @@ mod tests {
         assert_eq!(
             host(distances_to_boxes(d, centres, strides)),
             vec![-8.0, -12.0, 56.0, 36.0]
+        );
+    }
+
+    /// Direct distances decode as they are: a point's corners are its centre
+    /// less its left and top values and plus its right and bottom ones, in
+    /// its level's cells; a value past 15 cells is not capped.
+    #[test]
+    fn test_direct_distances() {
+        let device = cpu_device();
+        // One level of 1x2 cells at stride 8; then one of 1x1 at stride 16.
+        let fine = Tensor::<4>::from_data(
+            TensorData::new(
+                vec![1.0f32, 2.0, 0.5, 0.25, 1.0, 20.0, 3.0, 0.0],
+                [1, 4, 1, 2],
+            ),
+            &device,
+        );
+        let coarse = Tensor::<4>::from_data(
+            TensorData::new(vec![1.0f32, 1.0, 1.0, 1.0], [1, 4, 1, 1]),
+            &device,
+        );
+        let config = BoxDecodeConfig::new(BoxDistanceEncoding::Direct);
+        assert_eq!(config.distances.channels(), 4);
+        let corners = decode_boxes(&[fine, coarse], &[[8, 8], [16, 16]], &config).unwrap();
+        // Centres: (4, 4) and (12, 4) at stride 8; (8, 8) at stride 16.
+        assert_eq!(
+            host(corners),
+            vec![
+                4.0 - 8.0,
+                12.0 - 16.0,
+                8.0 - 16.0, // x1
+                4.0 - 4.0,
+                4.0 - 2.0,
+                8.0 - 16.0, // y1
+                4.0 + 8.0,
+                12.0 + 160.0,
+                8.0 + 16.0, // x2
+                4.0 + 24.0,
+                4.0 + 0.0,
+                8.0 + 16.0, // y2
+            ]
         );
     }
 
