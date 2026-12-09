@@ -56,7 +56,7 @@ pub struct DetectRunCommand {
     #[arg(long)]
     confidence: Option<f64>,
 
-    /// The overlap (IoU) above which a box suppresses a weaker one.
+    /// The overlap (`IoU`) above which a box suppresses a weaker one.
     ///
     /// A box suppresses only boxes of its own class. The checkpoint's own
     /// when not given (0.5 for a YOLO detector).
