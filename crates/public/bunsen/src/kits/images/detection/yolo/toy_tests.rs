@@ -1,14 +1,20 @@
-//! The toy detector against the reference's own.
+//! The toy detectors against the reference's own.
 //!
-//! `testdata/yolo/toy_v8_det.pt` is a tiny seeded `YOLOv8` detector saved as a
-//! release file is (a pickled module, in float16), and
-//! `toy_v8_det.safetensors` its answers in float64 on those weights
-//! (`validation/tools/agpl/gen_yolo_det_toy_fixtures.py`): `YOLOv8`'s
-//! detection table at depth 0.33, width 0.125, 10 classes, on a `64x96`
-//! batch. It is the [`YoloDetectorContractConfig`] of the same scale; the
-//! release file reads as the kit reads one, widened to f32; the backbone's
-//! taps, the fused levels, each level's raw box and class maps and the
-//! decoded predictions are checked against the reference's.
+//! Each `testdata/yolo/toy_*_det*.pt` is a tiny seeded detector saved as a
+//! release file is (a pickled module, in float16), and its `.safetensors` its
+//! answers in float64 on those weights
+//! (`validation/tools/agpl/gen_yolo_det_toy_fixtures.py`), on a `64x96`
+//! batch, 10 classes:
+//! - `toy_v8_det`: `YOLOv8`'s detection table at depth 0.33, width 0.125;
+//! - `toy_11_det`: `YOLO11`'s at depth 0.5, width 0.125 (n's rule: the fusion's
+//!   blocks narrow residual pairs, the last nested);
+//! - `toy_11_det_deep`: `YOLO11`'s at depth 1.0, width 0.125, cap 512, every
+//!   block's units nested (m, l and x's rule).
+//!
+//! Each is the [`YoloDetectorContractConfig`] of the same scale; the release
+//! file reads as the kit reads one, widened to f32; the backbone's taps, the
+//! fused levels, each level's raw box and class maps and the decoded
+//! predictions are checked against the reference's.
 
 use alloc::{
     format,
@@ -57,7 +63,7 @@ use crate::{
     },
 };
 
-/// The toy's policy: `YOLOv8` at depth 0.33, width 0.125, 10 classes.
+/// The v8 toy's policy: `YOLOv8` at depth 0.33, width 0.125, 10 classes.
 fn toy_policy() -> YoloDetectorContractConfig {
     YoloDetectorContractConfig::new(YoloGeneration::V8, YoloScaleConfig::new(0.33, 0.125, 1024))
         .with_num_classes(10)
@@ -66,11 +72,44 @@ fn toy_policy() -> YoloDetectorContractConfig {
 #[test]
 #[serial]
 fn test_v8_toy_is_the_references() {
+    check_toy("toy_v8_det", &toy_policy());
+}
+
+/// `YOLO11` at n's rule: residual pairs in the fusion, the last block
+/// nested, depthwise class towers.
+#[test]
+#[serial]
+fn test_11_toy_is_the_references() {
+    let policy = YoloDetectorContractConfig::new(
+        YoloGeneration::V11,
+        YoloScaleConfig::new(0.5, 0.125, 1024),
+    )
+    .with_num_classes(10);
+    check_toy("toy_11_det", &policy);
+}
+
+/// `YOLO11` at m, l and x's rule: every cross-stage block nested, two units.
+#[test]
+#[serial]
+fn test_11_deep_toy_is_the_references() {
+    let policy = YoloDetectorContractConfig::new(
+        YoloGeneration::V11,
+        YoloScaleConfig::new(1.0, 0.125, 512).with_nested_units(true),
+    )
+    .with_num_classes(10);
+    check_toy("toy_11_det_deep", &policy);
+}
+
+/// The toy `name` (`testdata/yolo/{name}.pt` and `.safetensors`), as
+/// `policy`, against the reference's answers.
+fn check_toy(
+    name: &str,
+    policy: &YoloDetectorContractConfig,
+) {
     let (device, _memory) = guarded_performance_device();
-    let policy = toy_policy();
     let mut model: DensePredictionModel = policy.to_structure().init(&device);
-    let tensors = read_ultralytics_tensors(&testdata!("yolo/toy_v8_det.pt")).unwrap();
-    let loaded = load_yolo_detector_tensors(&mut model, &policy, tensors, Some(DType::F32))
+    let tensors = read_ultralytics_tensors(&testdata!(format!("yolo/{name}.pt"))).unwrap();
+    let loaded = load_yolo_detector_tensors(&mut model, policy, tensors, Some(DType::F32))
         .expect("load the toy detector");
     let mut expected: Vec<_> = module_param_shapes(&model)
         .into_iter()
@@ -89,7 +128,7 @@ fn test_v8_toy_is_the_references() {
         loaded.unused
     );
 
-    let fixture = ToyFixture::load(testdata!("yolo/toy_v8_det.safetensors"), &device);
+    let fixture = ToyFixture::load(testdata!(format!("yolo/{name}.safetensors")), &device);
     let images: Tensor<4> = fixture.io("images");
     for (i, tap) in model.forward_taps(images.clone()).into_iter().enumerate() {
         assert_io_close(

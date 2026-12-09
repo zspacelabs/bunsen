@@ -1,6 +1,9 @@
 //! The YOLO releases' size rule and layer-table blocks.
 
-use alloc::vec;
+use alloc::{
+    vec,
+    vec::Vec,
+};
 
 use burn::{
     config::Config,
@@ -113,6 +116,76 @@ pub(crate) enum YoloUnit {
     /// Two `3x3` conv blocks on the hidden width, the input not added (a
     /// detection neck's).
     PlainPair,
+}
+
+impl YoloUnit {
+    /// The kind at `scale`: a narrow pair is a nested aggregation where the
+    /// scale nests every block's units; any other kind is itself.
+    pub(crate) fn at(
+        self,
+        scale: &YoloScaleConfig,
+    ) -> Self {
+        match self {
+            YoloUnit::NarrowPair if scale.nested_units => YoloUnit::Nested,
+            kind => kind,
+        }
+    }
+}
+
+/// One stage of a generation's backbone table, in nominal widths and repeats.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct YoloStageRow {
+    /// The strided conv's width.
+    pub(crate) conv: usize,
+
+    /// The cross-stage block's output width.
+    pub(crate) block: usize,
+
+    /// The cross-stage block's units.
+    pub(crate) repeat: usize,
+
+    /// The hidden width's share of the block's width, as `1 / hidden_div`.
+    pub(crate) hidden_div: usize,
+
+    /// The units' kind, at a scale whose units are not all nested.
+    pub(crate) unit: YoloUnit,
+}
+
+/// A generation's backbone table: the stem's nominal width; the four stages;
+/// and the attention aggregation after the last stage's block (its nominal
+/// width and repeat), if any. The classifiers and the detectors share it.
+pub(crate) fn yolo_backbone_table(
+    generation: YoloGeneration
+) -> (usize, [YoloStageRow; 4], Option<(usize, usize)>) {
+    let row = |conv, block, repeat, hidden_div, unit| YoloStageRow {
+        conv,
+        block,
+        repeat,
+        hidden_div,
+        unit,
+    };
+    match generation {
+        YoloGeneration::V8 => (
+            64,
+            [
+                row(128, 128, 3, 2, YoloUnit::WidePair),
+                row(256, 256, 6, 2, YoloUnit::WidePair),
+                row(512, 512, 6, 2, YoloUnit::WidePair),
+                row(1024, 1024, 3, 2, YoloUnit::WidePair),
+            ],
+            None,
+        ),
+        YoloGeneration::V11 | YoloGeneration::V26 => (
+            64,
+            [
+                row(128, 256, 2, 4, YoloUnit::NarrowPair),
+                row(256, 512, 2, 4, YoloUnit::NarrowPair),
+                row(512, 512, 2, 2, YoloUnit::Nested),
+                row(1024, 1024, 2, 2, YoloUnit::Nested),
+            ],
+            Some((1024, 2)),
+        ),
+    }
 }
 
 /// The blocks of a YOLO layer table, as map steps: every conv block a
@@ -257,6 +330,72 @@ impl YoloLayers {
             self.conv([width, width], 3, 1),
             ConvBlock2dConfig::new(Conv2dConfig::new([width, out], [1, 1])).with_act(None),
         ])
+    }
+
+    /// A depthwise conv block on `channels`: a bias-free `3x3` conv with a
+    /// group per channel, padded 1, a batch norm and a `SiLU`.
+    pub(crate) fn depthwise(
+        &self,
+        channels: usize,
+    ) -> ConvBlock2dConfig {
+        let block = self.conv([channels, channels], 3, 1);
+        ConvBlock2dConfig {
+            conv: block.conv.with_groups(channels),
+            ..block
+        }
+    }
+
+    /// A depthwise head tower from `in_channels` to `out`: a depthwise conv
+    /// block and a `1x1` conv block to `width`; a depthwise conv block and a
+    /// `1x1` conv block on `width`; a plain biased `1x1` conv (no norm, no
+    /// activation).
+    pub(crate) fn depthwise_tower(
+        &self,
+        in_channels: usize,
+        width: usize,
+        out: usize,
+    ) -> MapSeq2dConfig {
+        MapSeq2dConfig::convs(vec![
+            self.depthwise(in_channels),
+            self.conv([in_channels, width], 1, 1),
+            self.depthwise(width),
+            self.conv([width, width], 1, 1),
+            ConvBlock2dConfig::new(Conv2dConfig::new([width, out], [1, 1])).with_act(None),
+        ])
+    }
+
+    /// The four stages of a backbone table at `scale`, from the stem's
+    /// `width`: each a strided `3x3` conv block and its cross-stage block,
+    /// the table's units taken at the scale ([`YoloUnit::at`]). Returns the
+    /// stages and each one's output width.
+    pub(crate) fn stages(
+        &self,
+        rows: &[YoloStageRow; 4],
+        scale: &YoloScaleConfig,
+        mut width: usize,
+    ) -> (Vec<MapSeq2dConfig>, [usize; 4]) {
+        let mut widths = [0; 4];
+        let stages = rows
+            .iter()
+            .enumerate()
+            .map(|(idx, row)| {
+                let conv = scale.channels(row.conv);
+                let block = scale.channels(row.block);
+                let steps = vec![
+                    MapStep2dConfig::Conv(self.conv([width, conv], 3, 2)),
+                    self.aggregation(
+                        [conv, block],
+                        block / row.hidden_div,
+                        scale.repeats(row.repeat),
+                        row.unit.at(scale),
+                    ),
+                ];
+                width = block;
+                widths[idx] = block;
+                MapSeq2dConfig::new(steps)
+            })
+            .collect();
+        (stages, widths)
     }
 
     /// The cross-stage aggregation from `in_channels` to `channels` through

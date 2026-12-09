@@ -1,10 +1,7 @@
 // The YOLO classifiers' policy: a generation's layer table at a scale, lowered
 // to the generic conv net.
 
-use alloc::{
-    vec,
-    vec::Vec,
-};
+use alloc::vec;
 
 use burn::config::Config;
 
@@ -18,10 +15,7 @@ use crate::{
             classifier_head::ClassifierHeadConfig,
             conv_net::ConvNetStructureConfig,
         },
-        maps::{
-            MapSeq2dConfig,
-            MapStep2dConfig,
-        },
+        maps::MapSeq2dConfig,
     },
     burner::module::ToStructureConfig,
     errors::{
@@ -31,7 +25,7 @@ use crate::{
     },
     kits::images::support::ultralytics::{
         YoloLayers,
-        YoloUnit,
+        yolo_backbone_table,
     },
 };
 
@@ -92,60 +86,6 @@ pub struct YoloClassifierContractConfig {
     pub drop_rate: f64,
 }
 
-/// One stage of a generation's layer table, in nominal widths and repeats.
-#[derive(Debug, Clone, Copy)]
-struct YoloStageRow {
-    /// The strided conv's width.
-    conv: usize,
-
-    /// The cross-stage block's output width.
-    block: usize,
-
-    /// The cross-stage block's units.
-    repeat: usize,
-
-    /// The hidden width's share of the block's width, as `1 / hidden_div`.
-    hidden_div: usize,
-
-    /// The units' kind, at a scale whose units are not all nested.
-    unit: YoloUnit,
-}
-
-/// A generation's table: the stem's nominal width, the stages, and the
-/// attention aggregation after the last stage's block (nominal width and
-/// repeat), if any.
-fn layer_table(generation: YoloGeneration) -> (usize, [YoloStageRow; 4], Option<(usize, usize)>) {
-    let row = |conv, block, repeat, hidden_div, unit| YoloStageRow {
-        conv,
-        block,
-        repeat,
-        hidden_div,
-        unit,
-    };
-    match generation {
-        YoloGeneration::V8 => (
-            64,
-            [
-                row(128, 128, 3, 2, YoloUnit::WidePair),
-                row(256, 256, 6, 2, YoloUnit::WidePair),
-                row(512, 512, 6, 2, YoloUnit::WidePair),
-                row(1024, 1024, 3, 2, YoloUnit::WidePair),
-            ],
-            None,
-        ),
-        YoloGeneration::V11 | YoloGeneration::V26 => (
-            64,
-            [
-                row(128, 256, 2, 4, YoloUnit::NarrowPair),
-                row(256, 512, 2, 4, YoloUnit::NarrowPair),
-                row(512, 512, 2, 2, YoloUnit::Nested),
-                row(1024, 1024, 2, 2, YoloUnit::Nested),
-            ],
-            Some((1024, 2)),
-        ),
-    }
-}
-
 impl YoloClassifierContractConfig {
     /// The conv net's structure.
     ///
@@ -178,38 +118,17 @@ impl YoloClassifierContractConfig {
         let layers = YoloLayers {
             norm_eps: self.norm_eps,
         };
-        let (stem, rows, attention) = layer_table(self.generation);
+        let (stem, rows, attention) = yolo_backbone_table(self.generation);
         let stem_width = self.scale.channels(stem);
-        let mut width = stem_width;
-        let last = rows.len() - 1;
-        let stages: Vec<MapSeq2dConfig> = rows
-            .iter()
-            .enumerate()
-            .map(|(idx, row)| {
-                let conv = self.scale.channels(row.conv);
-                let block = self.scale.channels(row.block);
-                let kind = match row.unit {
-                    YoloUnit::NarrowPair if self.scale.nested_units => YoloUnit::Nested,
-                    kind => kind,
-                };
-                let mut steps = vec![
-                    MapStep2dConfig::Conv(layers.conv([width, conv], 3, 2)),
-                    layers.aggregation(
-                        [conv, block],
-                        block / row.hidden_div,
-                        self.scale.repeats(row.repeat),
-                        kind,
-                    ),
-                ];
-                width = block;
-                if let (true, Some((nominal, repeat))) = (idx == last, attention) {
-                    let channels = self.scale.channels(nominal);
-                    steps.push(layers.attention_aggregation(channels, self.scale.repeats(repeat)));
-                    width = channels;
-                }
-                MapSeq2dConfig::new(steps)
-            })
-            .collect();
+        let (mut stages, widths) = layers.stages(&rows, &self.scale, stem_width);
+        let mut width = widths[3];
+        if let Some((nominal, repeat)) = attention {
+            let channels = self.scale.channels(nominal);
+            stages[3]
+                .steps
+                .push(layers.attention_aggregation(channels, self.scale.repeats(repeat)));
+            width = channels;
+        }
         let structure = ConvNetStructureConfig::new(
             MapSeq2dConfig::convs(vec![layers.conv([self.in_channels, stem_width], 3, 2)]),
             stages,
@@ -250,7 +169,10 @@ mod tests {
                 ConvNetMeta,
                 ConvNetModel,
             },
-            maps::MapSeq2dMeta,
+            maps::{
+                MapSeq2dMeta,
+                MapStep2dConfig,
+            },
         },
         burner::module::ModuleInit,
         errors::testing::ErrorMatcher,
