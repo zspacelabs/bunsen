@@ -93,6 +93,42 @@ impl YoloClassifierContractConfig {
     pub fn yolo11x_cls() -> Self {
         Self::v11(1.0, 1.5, 512, true)
     }
+
+    /// `YOLO26` at a `YOLO11` prefab's scale: the same table and sizes.
+    fn v26(v11: Self) -> Self {
+        Self {
+            generation: YoloGeneration::V26,
+            ..v11
+        }
+    }
+
+    /// The `yolo26n-cls` prefab: `YOLO26` at depth 0.5, width 0.25.
+    pub fn yolo26n_cls() -> Self {
+        Self::v26(Self::yolo11n_cls())
+    }
+
+    /// The `yolo26s-cls` prefab: `YOLO26` at depth 0.5, width 0.5.
+    pub fn yolo26s_cls() -> Self {
+        Self::v26(Self::yolo11s_cls())
+    }
+
+    /// The `yolo26m-cls` prefab: `YOLO26` at depth 0.5, width 1, a cap of
+    /// 512, nested units.
+    pub fn yolo26m_cls() -> Self {
+        Self::v26(Self::yolo11m_cls())
+    }
+
+    /// The `yolo26l-cls` prefab: `YOLO26` at depth 1, width 1, a cap of 512,
+    /// nested units.
+    pub fn yolo26l_cls() -> Self {
+        Self::v26(Self::yolo11l_cls())
+    }
+
+    /// The `yolo26x-cls` prefab: `YOLO26` at depth 1, width 1.5, a cap of
+    /// 512, nested units.
+    pub fn yolo26x_cls() -> Self {
+        Self::v26(Self::yolo11x_cls())
+    }
 }
 
 impl Prefabs for YoloClassifierContractConfig {
@@ -107,6 +143,11 @@ impl Prefabs for YoloClassifierContractConfig {
         ("yolo11m-cls", Self::yolo11m_cls),
         ("yolo11l-cls", Self::yolo11l_cls),
         ("yolo11x-cls", Self::yolo11x_cls),
+        ("yolo26n-cls", Self::yolo26n_cls),
+        ("yolo26s-cls", Self::yolo26s_cls),
+        ("yolo26m-cls", Self::yolo26m_cls),
+        ("yolo26l-cls", Self::yolo26l_cls),
+        ("yolo26x-cls", Self::yolo26x_cls),
     ];
     const PREFAB_TABLE: &'static str = "yolo-cls";
 }
@@ -139,7 +180,7 @@ mod tests {
     #[test]
     fn test_prefab_tables_are_the_checkpoints() {
         let (f, t) = (false, true);
-        let checkpoints: [CheckpointTable; 10] = [
+        let checkpoints: [CheckpointTable; 15] = [
             (
                 "yolov8n-cls",
                 16,
@@ -241,6 +282,61 @@ mod tests {
             ),
             (
                 "yolo11x-cls",
+                96,
+                [
+                    (192, 384, 2, t),
+                    (384, 768, 2, t),
+                    (768, 768, 2, t),
+                    (768, 768, 2, t),
+                ],
+                Some((768, 2)),
+            ),
+            (
+                "yolo26n-cls",
+                16,
+                [
+                    (32, 64, 1, f),
+                    (64, 128, 1, f),
+                    (128, 128, 1, t),
+                    (256, 256, 1, t),
+                ],
+                Some((256, 1)),
+            ),
+            (
+                "yolo26s-cls",
+                32,
+                [
+                    (64, 128, 1, f),
+                    (128, 256, 1, f),
+                    (256, 256, 1, t),
+                    (512, 512, 1, t),
+                ],
+                Some((512, 1)),
+            ),
+            (
+                "yolo26m-cls",
+                64,
+                [
+                    (128, 256, 1, t),
+                    (256, 512, 1, t),
+                    (512, 512, 1, t),
+                    (512, 512, 1, t),
+                ],
+                Some((512, 1)),
+            ),
+            (
+                "yolo26l-cls",
+                64,
+                [
+                    (128, 256, 2, t),
+                    (256, 512, 2, t),
+                    (512, 512, 2, t),
+                    (512, 512, 2, t),
+                ],
+                Some((512, 2)),
+            ),
+            (
+                "yolo26x-cls",
                 96,
                 [
                     (192, 384, 2, t),

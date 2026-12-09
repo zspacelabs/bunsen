@@ -508,3 +508,253 @@ ultralytics:
       $dtype: float16
       $sources:
         - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26n-cls:
+    $kind: build
+    $description: Ultralytics YOLO26n-cls (nano), an ImageNet-1k classifier.
+    $join:
+      - yolo
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-classifier
+    $resources:
+      checkpoint: checkpoint
+      label_names: /imagenet/lemmas
+      labels: /imagenet/synsets-1k
+    $args:
+      eval_transform:
+        channels: 3
+        crop_mode: Center
+        crop_pct: 1.0
+        interpolation: Bilinear
+        mean:
+          - 0.0
+          - 0.0
+          - 0.0
+        size:
+          - 224
+          - 224
+        std:
+          - 1.0
+          - 1.0
+          - 1.0
+      geometry:
+        drop_rate: 0.0
+        generation: V26
+        head_width: 1280
+        in_channels: 3
+        norm_eps: 0.00001
+        num_classes: 1000
+        scale:
+          depth: 0.5
+          max_channels: 1024
+          nested_units: false
+          width: 0.25
+    checkpoint:
+      $kind: resource
+      $file: yolo26n-cls.pt
+      $format: pytorch fp16
+      $sha256: 0dd6f8dbc448870ac98a3cbb7156f923f7ce21fed3755d4019169ffffd279e81
+      $size: 5786434
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26s-cls:
+    $kind: build
+    $description: Ultralytics YOLO26s-cls (small), an ImageNet-1k classifier.
+    $join:
+      - yolo
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-classifier
+    $resources:
+      checkpoint: checkpoint
+      label_names: /imagenet/lemmas
+      labels: /imagenet/synsets-1k
+    $args:
+      eval_transform:
+        channels: 3
+        crop_mode: Center
+        crop_pct: 1.0
+        interpolation: Bilinear
+        mean:
+          - 0.0
+          - 0.0
+          - 0.0
+        size:
+          - 224
+          - 224
+        std:
+          - 1.0
+          - 1.0
+          - 1.0
+      geometry:
+        drop_rate: 0.0
+        generation: V26
+        head_width: 1280
+        in_channels: 3
+        norm_eps: 0.00001
+        num_classes: 1000
+        scale:
+          depth: 0.5
+          max_channels: 1024
+          nested_units: false
+          width: 0.5
+    checkpoint:
+      $kind: resource
+      $file: yolo26s-cls.pt
+      $format: pytorch fp16
+      $sha256: 816790029d5df3fef358f03c8144b96339d8824ee25577aeda8be0963e5c5f09
+      $size: 13622082
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26m-cls:
+    $kind: build
+    $description: Ultralytics YOLO26m-cls (medium), an ImageNet-1k classifier.
+    $join:
+      - yolo
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-classifier
+    $resources:
+      checkpoint: checkpoint
+      label_names: /imagenet/lemmas
+      labels: /imagenet/synsets-1k
+    $args:
+      eval_transform:
+        channels: 3
+        crop_mode: Center
+        crop_pct: 1.0
+        interpolation: Bilinear
+        mean:
+          - 0.0
+          - 0.0
+          - 0.0
+        size:
+          - 224
+          - 224
+        std:
+          - 1.0
+          - 1.0
+          - 1.0
+      geometry:
+        drop_rate: 0.0
+        generation: V26
+        head_width: 1280
+        in_channels: 3
+        norm_eps: 0.00001
+        num_classes: 1000
+        scale:
+          depth: 0.5
+          max_channels: 512
+          nested_units: true
+          width: 1.0
+    checkpoint:
+      $kind: resource
+      $file: yolo26m-cls.pt
+      $format: pytorch fp16
+      $sha256: 9f6546f33a70d910e2cd6dcca5265c4617b5670b19a1f287c39e99258bade01a
+      $size: 23477398
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26l-cls:
+    $kind: build
+    $description: Ultralytics YOLO26l-cls (large), an ImageNet-1k classifier.
+    $join:
+      - yolo
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-classifier
+    $resources:
+      checkpoint: checkpoint
+      label_names: /imagenet/lemmas
+      labels: /imagenet/synsets-1k
+    $args:
+      eval_transform:
+        channels: 3
+        crop_mode: Center
+        crop_pct: 1.0
+        interpolation: Bilinear
+        mean:
+          - 0.0
+          - 0.0
+          - 0.0
+        size:
+          - 224
+          - 224
+        std:
+          - 1.0
+          - 1.0
+          - 1.0
+      geometry:
+        drop_rate: 0.0
+        generation: V26
+        head_width: 1280
+        in_channels: 3
+        norm_eps: 0.00001
+        num_classes: 1000
+        scale:
+          depth: 1.0
+          max_channels: 512
+          nested_units: true
+          width: 1.0
+    checkpoint:
+      $kind: resource
+      $file: yolo26l-cls.pt
+      $format: pytorch fp16
+      $sha256: 7a3aebb7de6f5d79f0153da627a5f68bd3d7df30e648c0fdb7f9217986ee129e
+      $size: 28535928
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26x-cls:
+    $kind: build
+    $description: Ultralytics YOLO26x-cls (extra-large), an ImageNet-1k classifier.
+    $join:
+      - yolo
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-classifier
+    $resources:
+      checkpoint: checkpoint
+      label_names: /imagenet/lemmas
+      labels: /imagenet/synsets-1k
+    $args:
+      eval_transform:
+        channels: 3
+        crop_mode: Center
+        crop_pct: 1.0
+        interpolation: Bilinear
+        mean:
+          - 0.0
+          - 0.0
+          - 0.0
+        size:
+          - 224
+          - 224
+        std:
+          - 1.0
+          - 1.0
+          - 1.0
+      geometry:
+        drop_rate: 0.0
+        generation: V26
+        head_width: 1280
+        in_channels: 3
+        norm_eps: 0.00001
+        num_classes: 1000
+        scale:
+          depth: 1.0
+          max_channels: 512
+          nested_units: true
+          width: 1.5
+    checkpoint:
+      $kind: resource
+      $file: yolo26x-cls.pt
+      $format: pytorch fp16
+      $sha256: ee88a0c71e9596cdfdbb71892725929cb4489b874d24fb581d20bffe79724386
+      $size: 59610168
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0

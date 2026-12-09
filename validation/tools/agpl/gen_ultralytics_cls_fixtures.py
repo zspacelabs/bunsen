@@ -35,6 +35,8 @@ Run from the repository root:
         ultralytics/yolov8l-cls ultralytics/yolov8x-cls \\
         ultralytics/yolo11n-cls ultralytics/yolo11s-cls ultralytics/yolo11m-cls \\
         ultralytics/yolo11l-cls ultralytics/yolo11x-cls \\
+        ultralytics/yolo26n-cls ultralytics/yolo26s-cls ultralytics/yolo26m-cls \\
+        ultralytics/yolo26l-cls ultralytics/yolo26x-cls \\
         > /media/Data/bunsen-tmp/ultralytics/plan.json
     /media/Data/bunsen-tmp/ultralytics/venv/bin/python -I \\
         validation/tools/agpl/gen_ultralytics_cls_fixtures.py /media/Data/bunsen-tmp/ultralytics/plan.json

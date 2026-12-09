@@ -155,6 +155,11 @@ pub const ROWS: &[&str] = &[
     "ultralytics/yolo11m-cls",
     "ultralytics/yolo11l-cls",
     "ultralytics/yolo11x-cls",
+    "ultralytics/yolo26n-cls",
+    "ultralytics/yolo26s-cls",
+    "ultralytics/yolo26m-cls",
+    "ultralytics/yolo26l-cls",
+    "ultralytics/yolo26x-cls",
 ];
 
 /// How many validation images a fixture covers: the first of the shard.

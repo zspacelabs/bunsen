@@ -1201,6 +1201,37 @@ crates:
         core: false
         dtypes: [f32, bf16]
         varies: repeats yolo11m-cls at another scale
+      ultralytics/yolo26n-cls:
+        size: small
+        gb: 0.006
+        core: true
+        dtypes: [f32, bf16]
+        varies: YOLO26 classification - YOLO26's release files (saved by a newer package) on
+          YOLO11's classification graph
+      ultralytics/yolo26s-cls:
+        size: small
+        gb: 0.014
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo26n-cls at another scale
+      ultralytics/yolo26m-cls:
+        size: small
+        gb: 0.023
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo26n-cls at another scale
+      ultralytics/yolo26l-cls:
+        size: small
+        gb: 0.029
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo26n-cls at another scale
+      ultralytics/yolo26x-cls:
+        size: small
+        gb: 0.060
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo26n-cls at another scale
       torchvision/resnet18:
         size: small
         gb: 0.15
