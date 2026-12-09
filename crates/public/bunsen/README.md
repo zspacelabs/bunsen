@@ -513,7 +513,7 @@ run them.
   Laya, typed decisions: the English model trained on typed questions,
   prompts of 1024 tokens.
 
-# bunsen-tool classify ...
+# bunsen-tool images classify ...
 # Image Classification
 
 # contract: resnet-classifier
@@ -2715,7 +2715,7 @@ run them.
   timm's `swinv2_large_window12to24_192to384`, its `ms_in22k_ft_in1k`
   weights.
 
-# bunsen-tool detect ...
+# bunsen-tool images detect ...
 # Object Detection
 
 # contract: yolo-detector

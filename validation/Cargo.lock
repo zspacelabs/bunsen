@@ -9457,6 +9457,9 @@ name = "validation-support"
 version = "0.41.0"
 dependencies = [
  "bunsen",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
 ]
 
 [[package]]

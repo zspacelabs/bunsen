@@ -518,7 +518,7 @@ presets (the default starred) and aliases; each command's `list` adds licences a
   Laya, typed decisions: the English model trained on typed questions,
   prompts of 1024 tokens.
 
-# bunsen-tool classify ...
+# bunsen-tool images classify ...
 # Image Classification
 
 # contract: resnet-classifier
@@ -2720,7 +2720,7 @@ presets (the default starred) and aliases; each command's `list` adds licences a
   timm's `swinv2_large_window12to24_192to384`, its `ms_in22k_ft_in1k`
   weights.
 
-# bunsen-tool detect ...
+# bunsen-tool images detect ...
 # Object Detection
 
 # contract: yolo-detector
@@ -2962,40 +2962,44 @@ bunsen-tool decide run request.yml
 
 Each result has each option's probability, the most probable (`answer`) and a `confidence`.
 
-## classify and embed: images with timm and torchvision checkpoints
+## images: classification, features and object detection
 
-`classify run` gives each image file its top classes, most probable first, through the checkpoint's own eval
+`bunsen-tool images` has one command per task: `images classify`, `images embed` and `images detect`.
+
+### images classify and images embed
+
+`images classify run` gives each image file its top classes, most probable first, through the checkpoint's own eval
 transform (timm's `pretrained_cfg`: its size, resize filter, crop and normalization), named by its labels:
 
 ```sh
-bunsen-tool classify run --model timm/resnet50.a1_in1k -k 3 cat.jpg dog.png
+bunsen-tool images classify run --model timm/resnet50.a1_in1k -k 3 cat.jpg dog.png
 ```
 
-`--model` takes a catalog name (`classify list` shows them, by family: the ResNets, torchvision's and timm's hub
+`--model` takes a catalog name (`images classify list` shows them, by family: the ResNets, torchvision's and timm's hub
 repos; the ViTs, the DeiTs and the Swins, V1 and V2, timm's) or a timm hub repo, `hf:timm/<repo>`, of any family's
-architectures; the default is `timm/resnet50.a1_in1k`. `--format json` prints JSON. `embed run` writes the images'
-pooled features (the model's pre-logits) as one safetensors file; it also takes the headless towers, which `classify`
-refuses (DINO's, MAE's):
+architectures; the default is `timm/resnet50.a1_in1k`. `--format json` prints JSON. `images embed run` writes the
+images' pooled features (the model's pre-logits) as one safetensors file; it also takes the headless towers, which
+`images classify` refuses (DINO's, MAE's):
 
 ```sh
-bunsen-tool embed run -o features.safetensors cat.jpg dog.png
-bunsen-tool embed run --model timm/vit_small_patch16_224.dino -o dino.safetensors cat.jpg
+bunsen-tool images embed run -o features.safetensors cat.jpg dog.png
+bunsen-tool images embed run --model timm/vit_small_patch16_224.dino -o dino.safetensors cat.jpg
 ```
 
-## detect: objects in images with YOLO detectors
+### images detect
 
-`detect run` gives each image file the objects in it, best first: each one's class, its name, its score and its box,
-corners `[x1, y1, x2, y2]` in the image's own pixels. Each image goes through the checkpoint's own eval transform (a
-YOLO detector's letterbox, each side padded to a multiple of 32):
+`images detect run` gives each image file the objects in it, best first: each one's class, its name, its score and its
+box, corners `[x1, y1, x2, y2]` in the image's own pixels. Each image goes through the checkpoint's own eval transform
+(a YOLO detector's letterbox, each side padded to a multiple of 32):
 
 ```sh
-bunsen-tool detect run --model ultralytics/yolov8s bus.jpg street.png
+bunsen-tool images detect run --model ultralytics/yolov8s bus.jpg street.png
 ```
 
-`--model` takes a name `detect list` shows (Ultralytics' YOLOv8 detectors, trained on COCO's 80 classes, whose names
-come from the release file); the default is `ultralytics/yolov8n`. `--confidence`, `--overlap` and `--max-detections`
-replace the checkpoint's own selection (0.25, 0.5 and 1000, the reference predictor's). `--format json` prints JSON.
-The release files are AGPL-3.0.
+`--model` takes a name `images detect list` shows (Ultralytics' YOLOv8 detectors, trained on COCO's 80 classes, whose
+names come from the release file); the default is `ultralytics/yolov8n`. `--confidence`, `--overlap` and
+`--max-detections` replace the checkpoint's own selection (0.25, 0.5 and 1000, the reference predictor's). `--format
+json` prints JSON. The release files are AGPL-3.0.
 
 ## text: normalization on its own
 

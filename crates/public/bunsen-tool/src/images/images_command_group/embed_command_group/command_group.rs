@@ -1,32 +1,32 @@
-//! The `embed` command group.
+//! The `images embed` command group.
 
 use bunsen::errors::BunsenResult;
 
-use super::embed_run::EmbedRunCommand;
+use super::images_embed_run::ImagesEmbedRunCommand;
 
-/// `bunsen-tool embed`'s commands: image files to their pooled features with
-/// a pretrained image model (`embed run`).
+/// `bunsen-tool images embed`'s commands: image files to their pooled features
+/// with a pretrained image model (`images embed run`).
 #[derive(clap::Args, Debug)]
-pub struct EmbedCommandGroup {
+pub struct ImagesEmbedCommandGroup {
     #[clap(subcommand)]
-    command: EmbedSubCommand,
+    command: ImagesEmbedSubCommand,
 }
 
 #[derive(clap::Subcommand, Debug)]
-pub enum EmbedSubCommand {
+pub enum ImagesEmbedSubCommand {
     /// Image files to their pooled features, as safetensors.
     ///
     /// One `[images, d]` tensor. The features are the model's pre-logits
     /// (timm's `num_features`), each image through the checkpoint's own eval
     /// transform.
-    Run(Box<EmbedRunCommand>),
+    Run(Box<ImagesEmbedRunCommand>),
 }
 
-impl EmbedCommandGroup {
+impl ImagesEmbedCommandGroup {
     /// Runs the command.
     pub fn run(&self) -> BunsenResult<()> {
         match &self.command {
-            EmbedSubCommand::Run(cmd) => cmd.run(),
+            ImagesEmbedSubCommand::Run(cmd) => cmd.run(),
         }
     }
 }

@@ -5,9 +5,9 @@
 //! Qwen3, Qwen3.5, Gemma or nanochat checkpoint), `bunsen-tool generate`
 //! (a text continued by a base model: Olmicro, a Llama), `bunsen-tool decide`
 //! (typed questions about a context, answered by a Laya decision model),
-//! `bunsen-tool classify` and `bunsen-tool embed` (image classification and
-//! image features with a timm or torchvision checkpoint), `bunsen-tool detect`
-//! (the objects in images, with a YOLO detector),
+//! `bunsen-tool images` (image classification, image features and object
+//! detection, one command per task: `images classify`, `images embed`,
+//! `images detect`),
 //! `bunsen-tool text` (text normalization on its own), `bunsen-tool cache`
 //! (the weights cache), `bunsen-tool summary` and `bunsen-tool devices`. Its
 //! README is the binary's guide.
@@ -25,9 +25,8 @@
 //! - [`chat`]: the chat driver; [`chat::ChatCommandGroup`].
 //! - [`decide`]: Laya decisions on typed questions;
 //!   [`decide::DecideCommandGroup`].
-//! - [`classify`]: image classification; [`classify::ClassifyCommandGroup`].
-//! - [`embed`]: image features; [`embed::EmbedCommandGroup`].
-//! - [`detect`]: object detection; [`detect::DetectCommandGroup`].
+//! - [`images`]: image classification, features and object detection;
+//!   [`images::ImagesCommandGroup`].
 //! - [`generate`]: text continuation with a base model;
 //!   [`generate::GenerateCommand`].
 //! - [`text`]: text normalization on its own; [`text::TextCommandGroup`].
@@ -38,12 +37,10 @@
 #[cfg(feature = "speech")]
 pub mod asr;
 pub mod chat;
-pub mod classify;
 pub mod decide;
-pub mod detect;
 pub mod devices;
-pub mod embed;
 pub mod generate;
+pub mod images;
 pub mod summary;
 pub mod support;
 pub mod text;

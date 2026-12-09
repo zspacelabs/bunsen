@@ -22,7 +22,7 @@ use bunsen::{
 };
 use burn::tensor::Device;
 
-/// The checkpoint `classify` and `embed` load when none is named.
+/// The checkpoint `images classify` and `images embed` load when none is named.
 pub const DEFAULT_IMAGE_MODEL: &str = "timm/resnet50.a1_in1k";
 
 /// A loaded image model: the classifier and its card.

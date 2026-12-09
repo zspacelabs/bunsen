@@ -3,7 +3,7 @@
 //!
 //! `f16::` holds the `yolo` kit's detector rows: their release files store
 //! float16, and CUDA accelerates it, so [`LoadPolicy::performance`] keeps
-//! the weights in f16. Each row runs the path `bunsen-tool detect` takes
+//! the weights in f16. Each row runs the path `bunsen-tool images detect` takes
 //! there: its f32 eval input into the f16 model, the box maps decoded in f32.
 //! Its raw maps, decoded best points and detections are held to the
 //! reference's within [`F16`].

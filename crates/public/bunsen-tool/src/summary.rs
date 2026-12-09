@@ -2,7 +2,7 @@
 //! command, contract and publisher.
 //!
 //! One section per command that runs builds (`asr`, `tts`, `chat`, `decide`,
-//! `classify`, `detect`);
+//! `images classify`, `images detect`);
 //! in each, the builds grouped by their contract, then by their publisher (the
 //! first segment of their name), each a line of details and its description
 //! wrapped below it:
@@ -93,7 +93,8 @@ pub struct SummaryCommand {
 
     /// One command's builds alone.
     ///
-    /// `asr`, `tts`, `chat`, `generate`, `decide`, `classify` or `detect`.
+    /// `asr`, `tts`, `chat`, `generate`, `decide`, `classify` (`images
+    /// classify`) or `detect` (`images detect`).
     #[arg(long, value_parser = clap::builder::PossibleValuesParser::new(KIND_NAMES))]
     kind: Option<String>,
 }
@@ -113,11 +114,14 @@ impl SummaryCommand {
     }
 }
 
-/// A command that runs builds, `asr`, `tts`, `chat` or `decide`, and its
+/// A command that runs builds, `asr`, `chat` or `images detect`, and its
 /// families.
 pub struct Kind {
-    /// The command's name.
+    /// The command's name, as `--kind` takes it: its last word (`detect`).
     pub name: &'static str,
+
+    /// The command's path under `bunsen-tool` (`images detect`).
+    pub command: &'static str,
 
     /// What it does, as a title.
     pub title: &'static str,
@@ -164,6 +168,7 @@ pub fn kinds() -> BunsenResult<Vec<Kind>> {
     #[cfg(feature = "speech")]
     kinds.push(Kind {
         name: "asr",
+        command: "asr",
         title: "Automated Speech Recognition",
         families: vec![
             Family::of("parakeet", default_parakeet_factory()?),
@@ -177,6 +182,7 @@ pub fn kinds() -> BunsenResult<Vec<Kind>> {
     #[cfg(feature = "speech")]
     kinds.push(Kind {
         name: "tts",
+        command: "tts",
         title: "Text to Speech",
         families: vec![
             Family::of("zonos3", default_zonos3_factory()?),
@@ -186,6 +192,7 @@ pub fn kinds() -> BunsenResult<Vec<Kind>> {
     kinds.extend([
         Kind {
             name: "chat",
+            command: "chat",
             title: "Chat and Text Generation",
             families: vec![
                 Family::of("qwen3", default_qwen3_factory()?),
@@ -198,16 +205,19 @@ pub fn kinds() -> BunsenResult<Vec<Kind>> {
         },
         Kind {
             name: "generate",
+            command: "generate",
             title: "Text Continuation",
             families: vec![Family::of("olmo", default_olmicro_factory()?)],
         },
         Kind {
             name: "decide",
+            command: "decide",
             title: "Typed Decisions",
             families: vec![Family::of("laya", default_laya_factory()?)],
         },
         Kind {
             name: "classify",
+            command: "images classify",
             title: "Image Classification",
             families: vec![
                 Family::of(
@@ -270,6 +280,7 @@ pub fn kinds() -> BunsenResult<Vec<Kind>> {
         },
         Kind {
             name: "detect",
+            command: "images detect",
             title: "Object Detection",
             families: vec![Family::of(
                 "yolo",
@@ -374,7 +385,7 @@ pub fn summary(
         }
         out.push_str(&format!(
             "# bunsen-tool {} ...\n# {}\n",
-            kind.name, kind.title
+            kind.command, kind.title
         ));
         let listed = kind
             .families
@@ -544,7 +555,7 @@ mod tests {
             assert!(
                 text.contains(&format!(
                     "# bunsen-tool {} ...\n# {}\n",
-                    kind.name, kind.title
+                    kind.command, kind.title
                 )),
                 "{text}"
             );

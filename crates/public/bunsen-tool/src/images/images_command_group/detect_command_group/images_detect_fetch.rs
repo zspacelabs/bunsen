@@ -1,4 +1,4 @@
-//! `detect fetch`.
+//! `images detect fetch`.
 
 use bunsen::errors::BunsenResult;
 use bunsen_app::{
@@ -10,11 +10,11 @@ use bunsen_app::{
 };
 use log::LevelFilter;
 
-use crate::detect::fetch_detector;
+use crate::images::fetch_detector;
 
 /// Fetches checkpoints into the weights cache.
 #[derive(clap::Args, Debug)]
-pub struct DetectFetchCommand {
+pub struct ImagesDetectFetchCommand {
     #[clap(flatten)]
     logging: LogArgs,
 
@@ -26,7 +26,7 @@ pub struct DetectFetchCommand {
     names: Vec<String>,
 }
 
-impl DetectFetchCommand {
+impl ImagesDetectFetchCommand {
     /// Fetches the checkpoints.
     pub fn run(&self) -> BunsenResult<()> {
         self.logging

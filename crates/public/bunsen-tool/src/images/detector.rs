@@ -24,7 +24,7 @@ use bunsen::{
 };
 use burn::tensor::Device;
 
-/// The checkpoint `detect` loads when none is named.
+/// The checkpoint `images detect` loads when none is named.
 pub const DEFAULT_DETECTOR: &str = "ultralytics/yolov8n";
 
 /// A loaded detector: the model and its card.

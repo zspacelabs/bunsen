@@ -1,4 +1,4 @@
-//! `classify list`.
+//! `images detect list`.
 
 use bunsen::errors::BunsenResult;
 use bunsen_app::{
@@ -11,7 +11,11 @@ use bunsen_app::{
 use log::LevelFilter;
 
 use crate::{
-    classify::DEFAULT_IMAGE_MODEL,
+    images::{
+        DEFAULT_DETECTOR,
+        detector_factory,
+        detector_rows,
+    },
     support::{
         print_model_row,
         print_providers,
@@ -20,7 +24,7 @@ use crate::{
 
 /// Lists the checkpoints.
 #[derive(clap::Args, Debug)]
-pub struct ClassifyListCommand {
+pub struct ImagesDetectListCommand {
     #[clap(flatten)]
     logging: LogArgs,
 
@@ -33,7 +37,7 @@ pub struct ClassifyListCommand {
     urls: bool,
 }
 
-impl ClassifyListCommand {
+impl ImagesDetectListCommand {
     /// Prints the checkpoints.
     pub fn run(&self) -> BunsenResult<()> {
         self.logging
@@ -41,14 +45,11 @@ impl ClassifyListCommand {
         let cache = self.cache.init()?;
         println!("cache: {}", cache.cache_dir().display());
         println!();
-        println!("# image checkpoints (the default: {DEFAULT_IMAGE_MODEL})");
-        for kit in bunsen::kits::images::classification::pretrained::image_kit_factories()? {
-            println!();
-            println!("## {}", kit.kit());
-            print_providers(&kit.providers());
-            for (id, row) in &kit.rows()? {
-                print_model_row(&cache, id, row, DEFAULT_IMAGE_MODEL, self.urls);
-            }
+        println!("# detection checkpoints (the default: {DEFAULT_DETECTOR})");
+        println!();
+        print_providers(detector_factory()?.providers());
+        for (id, row) in &detector_rows()? {
+            print_model_row(&cache, id, row, DEFAULT_DETECTOR, self.urls);
         }
         Ok(())
     }

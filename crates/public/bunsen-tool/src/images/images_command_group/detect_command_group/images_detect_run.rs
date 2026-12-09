@@ -1,4 +1,4 @@
-//! `detect run`.
+//! `images detect run`.
 
 use std::path::PathBuf;
 
@@ -22,7 +22,7 @@ use log::LevelFilter;
 use serde::Serialize;
 
 use crate::{
-    detect::{
+    images::{
         DEFAULT_DETECTOR,
         load_detector,
     },
@@ -31,7 +31,7 @@ use crate::{
 
 /// Detects objects in image files.
 #[derive(clap::Args, Debug)]
-pub struct DetectRunCommand {
+pub struct ImagesDetectRunCommand {
     #[clap(flatten)]
     logging: LogArgs,
 
@@ -46,7 +46,7 @@ pub struct DetectRunCommand {
     #[clap(flatten)]
     precision: MinPrecisionArgs,
 
-    /// The checkpoint: a name `detect list` shows.
+    /// The checkpoint: a name `images detect list` shows.
     #[arg(long, default_value = DEFAULT_DETECTOR)]
     model: String,
 
@@ -78,7 +78,7 @@ pub struct DetectRunCommand {
     images: Vec<PathBuf>,
 }
 
-/// One image's detections, as `detect run` prints them.
+/// One image's detections, as `images detect run` prints them.
 #[derive(Debug, Serialize)]
 pub struct ImageObjects {
     /// The image file.
@@ -106,7 +106,7 @@ pub struct DetectedObject {
     pub xyxy: [f32; 4],
 }
 
-impl DetectRunCommand {
+impl ImagesDetectRunCommand {
     /// Detects the images' objects and prints them.
     pub fn run(&self) -> BunsenResult<()> {
         self.logging
