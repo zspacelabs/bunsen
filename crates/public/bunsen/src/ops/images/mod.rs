@@ -9,12 +9,17 @@
 //! eval transform is
 //! [`ImageEvalTransformConfig`](crate::kits::images::support::transform::ImageEvalTransformConfig)'s.
 //!
+//! [`boxes`] turns a dense detector's per-level maps into detections:
+//! grid points, distances to boxes, and selection by suppression on the
+//! device.
+//!
 //! [`windows`] holds what a windowed vision transformer (Swin) does around
 //! its attention: partitioning a token grid into windows and back, the
 //! stage's window and shift, its cyclic roll, the shifted-window mask, the
 //! relative position index and Swin V2's log-spaced coordinate table, and the
 //! `2x2` patch merge's collation.
 
+pub mod boxes;
 mod crop;
 mod normalize;
 pub mod windows;
