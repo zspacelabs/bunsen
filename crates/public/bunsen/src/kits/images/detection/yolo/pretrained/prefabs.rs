@@ -53,6 +53,49 @@ impl YoloDetectorContractConfig {
     pub fn yolov8x() -> Self {
         Self::v8(1.0, 1.25, 512)
     }
+
+    /// A `YOLO11` detector of COCO's 80 classes at the scale `(depth, width,
+    /// max_channels)`; at m, l and x (`nested`) every cross-stage block's
+    /// units are nested aggregations.
+    fn v11(
+        depth: f64,
+        width: f64,
+        max_channels: usize,
+        nested: bool,
+    ) -> Self {
+        Self::new(
+            YoloGeneration::V11,
+            YoloScaleConfig::new(depth, width, max_channels).with_nested_units(nested),
+        )
+    }
+
+    /// The `yolo11n` prefab: `YOLO11` at depth 0.5, width 0.25.
+    pub fn yolo11n() -> Self {
+        Self::v11(0.5, 0.25, 1024, false)
+    }
+
+    /// The `yolo11s` prefab: `YOLO11` at depth 0.5, width 0.5.
+    pub fn yolo11s() -> Self {
+        Self::v11(0.5, 0.5, 1024, false)
+    }
+
+    /// The `yolo11m` prefab: `YOLO11` at depth 0.5, width 1, a cap of 512,
+    /// every block's units nested.
+    pub fn yolo11m() -> Self {
+        Self::v11(0.5, 1.0, 512, true)
+    }
+
+    /// The `yolo11l` prefab: `YOLO11` at depth 1, width 1, a cap of 512,
+    /// every block's units nested.
+    pub fn yolo11l() -> Self {
+        Self::v11(1.0, 1.0, 512, true)
+    }
+
+    /// The `yolo11x` prefab: `YOLO11` at depth 1, width 1.5, a cap of 512,
+    /// every block's units nested.
+    pub fn yolo11x() -> Self {
+        Self::v11(1.0, 1.5, 512, true)
+    }
 }
 
 impl Prefabs for YoloDetectorContractConfig {
@@ -62,6 +105,11 @@ impl Prefabs for YoloDetectorContractConfig {
         ("yolov8m", Self::yolov8m),
         ("yolov8l", Self::yolov8l),
         ("yolov8x", Self::yolov8x),
+        ("yolo11n", Self::yolo11n),
+        ("yolo11s", Self::yolo11s),
+        ("yolo11m", Self::yolo11m),
+        ("yolo11l", Self::yolo11l),
+        ("yolo11x", Self::yolo11x),
     ];
     const PREFAB_TABLE: &'static str = "yolo";
 }
@@ -85,16 +133,22 @@ mod tests {
     type CheckpointTable = (&'static str, usize, [usize; 3], [usize; 3], [usize; 2]);
 
     /// Each prefab's widths are the released checkpoint's (the probe of each
-    /// file, `SPEC.md` `[ys_det_layers]`): the stem, the taps, the levels,
-    /// and the box and class towers' widths.
+    /// file, `SPEC.md` `[ys_det_layers]`, `[ys_det11_layers]`): the stem, the
+    /// taps, the levels, and the box and class towers' widths (a depthwise
+    /// class tower's after its first `1x1` block).
     #[test]
     fn test_prefab_tables_are_the_checkpoints() {
-        let table: [CheckpointTable; 5] = [
+        let table: [CheckpointTable; 10] = [
             ("yolov8n", 16, [64, 128, 256], [64, 128, 256], [64, 80]),
             ("yolov8s", 32, [128, 256, 512], [128, 256, 512], [64, 128]),
             ("yolov8m", 48, [192, 384, 576], [192, 384, 576], [64, 192]),
             ("yolov8l", 64, [256, 512, 512], [256, 512, 512], [64, 256]),
             ("yolov8x", 80, [320, 640, 640], [320, 640, 640], [80, 320]),
+            ("yolo11n", 16, [128, 128, 256], [64, 128, 256], [64, 80]),
+            ("yolo11s", 32, [256, 256, 512], [128, 256, 512], [64, 128]),
+            ("yolo11m", 64, [512, 512, 512], [256, 512, 512], [64, 256]),
+            ("yolo11l", 64, [512, 512, 512], [256, 512, 512], [64, 256]),
+            ("yolo11x", 96, [768, 768, 768], [384, 768, 768], [96, 384]),
         ];
         for (name, stem, taps, levels, [box_width, class_width]) in table {
             let structure = YoloDetectorContractConfig::expect_prefab(name).to_structure();
@@ -106,30 +160,28 @@ mod tests {
             );
             assert_eq!(structure.fusion.in_channels(), taps.to_vec(), "{name}");
             assert_eq!(structure.fusion.out_channels(), levels.to_vec(), "{name}");
-            let towers: Vec<usize> = structure
+            let depthwise = name.starts_with("yolo11");
+            let lens: Vec<usize> = structure
                 .head
                 .sets
                 .iter()
-                .map(|set| {
-                    crate::blocks::maps::MapSeq2dMeta::out_channels(&set.towers[0])
-                        .map(|_| set.towers[0].steps.len())
-                        .unwrap_or(0)
-                })
+                .map(|set| set.towers[0].steps.len())
                 .collect();
-            assert_eq!(towers, vec![3, 3], "{name}");
-            let widths: Vec<usize> = structure
-                .head
-                .sets
-                .iter()
-                .map(|set| {
-                    let crate::blocks::maps::MapStep2dConfig::Conv(first) = &set.towers[0].steps[0]
-                    else {
-                        panic!("a conv");
-                    };
-                    crate::blocks::conv::ConvBlock2dMeta::out_channels(first)
-                })
-                .collect();
-            assert_eq!(widths, vec![box_width, class_width], "{name}");
+            assert_eq!(lens, vec![3, if depthwise { 5 } else { 3 }], "{name}");
+            let width = |set: usize, step: usize| {
+                let crate::blocks::maps::MapStep2dConfig::Conv(block) =
+                    &structure.head.sets[set].towers[0].steps[step]
+                else {
+                    panic!("a conv");
+                };
+                crate::blocks::conv::ConvBlock2dMeta::out_channels(block)
+            };
+            let class_step = usize::from(depthwise);
+            assert_eq!(
+                [width(0, 0), width(1, class_step)],
+                [box_width, class_width],
+                "{name}"
+            );
             assert_eq!(structure.head.out_channels()[0], vec![64; 3], "{name}");
         }
     }

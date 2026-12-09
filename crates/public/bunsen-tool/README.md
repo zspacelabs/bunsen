@@ -2742,6 +2742,21 @@ presets (the default starred) and aliases; each command's `list` adds licences a
 
 * ultralytics/yolov8x: [136.9 MB f16]
   Ultralytics YOLOv8x (extra large), a COCO 80-class object detector.
+
+* ultralytics/yolo11n: [5.6 MB f16]
+  Ultralytics YOLO11n (nano), a COCO 80-class object detector.
+
+* ultralytics/yolo11s: [19.3 MB f16]
+  Ultralytics YOLO11s (small), a COCO 80-class object detector.
+
+* ultralytics/yolo11m: [40.7 MB f16]
+  Ultralytics YOLO11m (medium), a COCO 80-class object detector.
+
+* ultralytics/yolo11l: [51.4 MB f16]
+  Ultralytics YOLO11l (large), a COCO 80-class object detector.
+
+* ultralytics/yolo11x: [114.6 MB f16]
+  Ultralytics YOLO11x (extra-large), a COCO 80-class object detector.
 ```
 
 <!-- /card -->
@@ -2996,8 +3011,8 @@ box, corners `[x1, y1, x2, y2]` in the image's own pixels. Each image goes throu
 bunsen-tool images detect run --model ultralytics/yolov8s bus.jpg street.png
 ```
 
-`--model` takes a name `images detect list` shows (Ultralytics' YOLOv8 detectors, trained on COCO's 80 classes, whose
-names come from the release file); the default is `ultralytics/yolov8n`. `--confidence`, `--overlap` and
+`--model` takes a name `images detect list` shows (Ultralytics' YOLOv8 and YOLO11 detectors, trained on COCO's 80
+classes, whose names come from the release file); the default is `ultralytics/yolov8n`. `--confidence`, `--overlap` and
 `--max-detections` replace the checkpoint's own selection (0.25, 0.5 and 1000, the reference predictor's). `--format
 json` prints JSON. The release files are AGPL-3.0.
 

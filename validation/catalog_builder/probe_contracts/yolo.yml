@@ -826,3 +826,203 @@ ultralytics:
       $dtype: float16
       $sources:
         - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo11n:
+    $kind: build
+    $description: Ultralytics YOLO11n (nano), a COCO 80-class object detector.
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-detector
+    $join:
+      - yolo
+    $args:
+      geometry:
+        generation: V11
+        scale:
+          depth: 0.5
+          width: 0.25
+          max_channels: 1024
+          nested_units: false
+        num_classes: 80
+        in_channels: 3
+        norm_eps: 0.001
+        bins: 16
+      eval_transform:
+        channels: 3
+        size: [640, 640]
+        interpolation: BilinearUnaliased
+        crop_pct: 1.0
+        crop_mode: Letterbox
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+        pad_fill: [0.44705883, 0.44705883, 0.44705883]
+        pad_multiple: 32
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo11n.pt
+      $format: pytorch fp16
+      $sha256: 0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo11s:
+    $kind: build
+    $description: Ultralytics YOLO11s (small), a COCO 80-class object detector.
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-detector
+    $join:
+      - yolo
+    $args:
+      geometry:
+        generation: V11
+        scale:
+          depth: 0.5
+          width: 0.5
+          max_channels: 1024
+          nested_units: false
+        num_classes: 80
+        in_channels: 3
+        norm_eps: 0.001
+        bins: 16
+      eval_transform:
+        channels: 3
+        size: [640, 640]
+        interpolation: BilinearUnaliased
+        crop_pct: 1.0
+        crop_mode: Letterbox
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+        pad_fill: [0.44705883, 0.44705883, 0.44705883]
+        pad_multiple: 32
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo11s.pt
+      $format: pytorch fp16
+      $sha256: 85a76fe86dd8afe384648546b56a7a78580c7cb7b404fc595f97969322d502d5
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo11m:
+    $kind: build
+    $description: Ultralytics YOLO11m (medium), a COCO 80-class object detector.
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-detector
+    $join:
+      - yolo
+    $args:
+      geometry:
+        generation: V11
+        scale:
+          depth: 0.5
+          width: 1.0
+          max_channels: 512
+          nested_units: true
+        num_classes: 80
+        in_channels: 3
+        norm_eps: 0.001
+        bins: 16
+      eval_transform:
+        channels: 3
+        size: [640, 640]
+        interpolation: BilinearUnaliased
+        crop_pct: 1.0
+        crop_mode: Letterbox
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+        pad_fill: [0.44705883, 0.44705883, 0.44705883]
+        pad_multiple: 32
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo11m.pt
+      $format: pytorch fp16
+      $sha256: d5ffc1a674953a08e11a8d21e022781b1b23a19b730afc309290bd9fb5305b95
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo11l:
+    $kind: build
+    $description: Ultralytics YOLO11l (large), a COCO 80-class object detector.
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-detector
+    $join:
+      - yolo
+    $args:
+      geometry:
+        generation: V11
+        scale:
+          depth: 1.0
+          width: 1.0
+          max_channels: 512
+          nested_units: true
+        num_classes: 80
+        in_channels: 3
+        norm_eps: 0.001
+        bins: 16
+      eval_transform:
+        channels: 3
+        size: [640, 640]
+        interpolation: BilinearUnaliased
+        crop_pct: 1.0
+        crop_mode: Letterbox
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+        pad_fill: [0.44705883, 0.44705883, 0.44705883]
+        pad_multiple: 32
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo11l.pt
+      $format: pytorch fp16
+      $sha256: 9ebd0e09d59811db4b1d61e2bc6730649608b1ac47f8dd01e2da6bca7c20023f
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo11x:
+    $kind: build
+    $description: Ultralytics YOLO11x (extra-large), a COCO 80-class object detector.
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-detector
+    $join:
+      - yolo
+    $args:
+      geometry:
+        generation: V11
+        scale:
+          depth: 1.0
+          width: 1.5
+          max_channels: 512
+          nested_units: true
+        num_classes: 80
+        in_channels: 3
+        norm_eps: 0.001
+        bins: 16
+      eval_transform:
+        channels: 3
+        size: [640, 640]
+        interpolation: BilinearUnaliased
+        crop_pct: 1.0
+        crop_mode: Letterbox
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+        pad_fill: [0.44705883, 0.44705883, 0.44705883]
+        pad_multiple: 32
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo11x.pt
+      $format: pytorch fp16
+      $sha256: 7bc158aa95c0ebfdd87f70f01653c1131b93e92522dbe15c228bcd742e773a24
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
