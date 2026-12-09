@@ -11,7 +11,10 @@ use burn::{
         },
     },
     prelude::Tensor,
-    tensor::Device,
+    tensor::{
+        DType,
+        Device,
+    },
 };
 
 use crate::{
@@ -403,14 +406,22 @@ impl ConvBlock2d {
             ]
         );
 
+        // A half-precision block's norm and activation each compute in f32
+        // and round once: in the half dtype, each of their steps rounds.
+        let half = matches!(x.dtype(), DType::F16 | DType::BF16);
+
         let x = match &self.norm {
-            Some(norm) => norm.forward(x),
+            Some(norm) => norm.forward_widened(x),
             None => x,
         };
 
         let x = f(x);
 
         let x = match &self.act {
+            Some(act) if half && act.num_params() == 0 => {
+                let dtype = x.dtype();
+                act.forward(x.cast(DType::F32)).cast(dtype)
+            }
             Some(act) => act.forward(x),
             None => x,
         };
@@ -658,5 +669,79 @@ mod tests {
         ErrorMatcher::illegal()
             .message_contains("a SAME-padded conv pads its input")
             .assert_err(&padded.try_init(&device));
+    }
+
+    /// A half-precision block's epilogue rounds once per op: its norm (a batch
+    /// norm) computed in f32 and rounded to f16, then its activation (a `SiLU`)
+    /// computed in f32 and rounded to f16, value for value; the conv as the
+    /// block runs it.
+    #[test]
+    #[serial]
+    fn test_half_epilogue_rounds_once_per_op() {
+        use burn::{
+            module::{
+                Param,
+                RunningState,
+            },
+            tensor::DType,
+        };
+
+        use crate::{
+            blocks::{
+                activation::BunsenActivationConfig,
+                norm::BunsenNormalization,
+            },
+            burner::{
+                dtypes::{
+                    DTypeUsage,
+                    dtype_usage,
+                },
+                module::DTypeMapper,
+            },
+            support::testing::performance_device,
+        };
+        let device = performance_device();
+        if !dtype_usage(&device, DType::F16).contains(DTypeUsage::Arithmetic) {
+            return;
+        }
+        // A batch norm per dtype, never one cloned and mapped: a clone shares
+        // its running statistics, which a mapper rewrites in place.
+        let norm = |dtype: DType| {
+            let param = |seed: u64, make: fn(Tensor<1>) -> Tensor<1>| {
+                make(seeded_tensor::<1>(
+                    seed,
+                    [8],
+                    Distribution::Default,
+                    &device,
+                ))
+                .cast(DType::F16)
+                .cast(dtype)
+            };
+            let mut norm = BatchNormConfig::new(8).with_epsilon(1e-3).init(&device);
+            norm.gamma = Param::from_tensor(param(1, |t| t + 0.5));
+            norm.beta = Param::from_tensor(param(2, |t| t));
+            norm.running_mean = RunningState::new(param(3, |t| t));
+            norm.running_var = RunningState::new(param(4, |t| t.abs() + 0.1));
+            BunsenNormalization::Batch(norm)
+        };
+        let config = ConvBlock2dConfig::new(Conv2dConfig::new([4, 8], [3, 3]))
+            .with_act(Some(BunsenActivationConfig::Silu));
+        let block: ConvBlock2d = config.init(&device);
+        let block = ConvBlock2d {
+            conv: block.conv.map(&mut DTypeMapper::new(DType::F16)),
+            norm: Some(norm(DType::F16)),
+            ..block
+        };
+        let x =
+            seeded_tensor::<4>(5, [2, 4, 7, 6], Distribution::Default, &device).cast(DType::F16);
+
+        let conv = block.variant.forward(&block.conv, x.clone());
+        let normed = norm(DType::F32)
+            .forward(conv.cast(DType::F32))
+            .cast(DType::F16);
+        let expected = burn::tensor::activation::silu(normed.cast(DType::F32)).cast(DType::F16);
+        let got = block.forward(x);
+        assert_eq!(got.dtype(), DType::F16);
+        assert_eq!(got.into_data(), expected.into_data());
     }
 }
