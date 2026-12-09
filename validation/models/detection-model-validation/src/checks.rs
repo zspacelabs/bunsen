@@ -330,7 +330,11 @@ pub fn check_photo(
     input: Tensor<4>,
     tol: &Tolerances,
 ) -> Worst {
-    let detection = card.detection.as_ref().expect("a detection card");
+    let detection = card
+        .detection
+        .as_ref()
+        .expect("a detection card")
+        .default_mode();
     let device = input.device();
     let mut dense = model.forward_dense(input);
     let box_maps = dense.take(&detection.box_set).expect("the box maps");
@@ -459,7 +463,11 @@ pub fn check_card(
     let labels = card.labels.as_ref().expect("labels");
     let names: Vec<&str> = (0..labels.len()).map(|i| labels.name(i)).collect();
     assert_eq!(names, fixture.names, "{row}: the class names");
-    let detection = card.detection.as_ref().expect("a detection card");
+    let detection = card
+        .detection
+        .as_ref()
+        .expect("a detection card")
+        .default_mode();
     assert_eq!(
         detection.decode.distances.channels(),
         4 * fixture.bins,

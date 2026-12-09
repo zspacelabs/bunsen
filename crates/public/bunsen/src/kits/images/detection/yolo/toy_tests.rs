@@ -9,7 +9,9 @@
 //! - `toy_11_det`: `YOLO11`'s at depth 0.5, width 0.125 (n's rule: the fusion's
 //!   blocks narrow residual pairs, the last nested);
 //! - `toy_11_det_deep`: `YOLO11`'s at depth 1.0, width 0.125, cap 512, every
-//!   block's units nested (m, l and x's rule).
+//!   block's units nested (m, l and x's rule);
+//! - `toy_26_det` and `toy_26_det_deep`: `YOLO26`'s, at the same two rules,
+//!   with its second tower copy and its top-k.
 //!
 //! Each is the [`YoloDetectorContractConfig`] of the same scale; the release
 //! file reads as the kit reads one, widened to f32; the backbone's taps, the
@@ -25,6 +27,7 @@ use alloc::{
 use burn::tensor::{
     DType,
     Tensor,
+    TensorData,
     activation::sigmoid,
 };
 use serial_test::serial;
@@ -32,6 +35,10 @@ use serial_test::serial;
 use super::{
     YOLO_BOX_SET,
     YOLO_CLASS_SET,
+    YOLO_ONE_TO_ONE_BOX_SET,
+    YOLO_ONE_TO_ONE_CLASS_SET,
+    YOLO_SUPPRESSION_MODE,
+    YOLO_TOP_K_MODE,
     YoloDetectorContractConfig,
     interop::ultralytics::load_yolo_detector_tensors,
 };
@@ -54,6 +61,7 @@ use crate::{
     ops::images::boxes::{
         decode_boxes,
         flatten_levels,
+        select_boxes,
     },
     support::testing::{
         ToyFixture,
@@ -100,8 +108,38 @@ fn test_11_deep_toy_is_the_references() {
     check_toy("toy_11_det_deep", &policy);
 }
 
+/// `YOLO26` at n's rule: one bin, a residual pooling aggregation with an
+/// unactivated entry, nested fusion blocks, the last a pair then an attention
+/// layer; two tower copies, the second selected by top-k.
+#[test]
+#[serial]
+fn test_26_toy_is_the_references() {
+    let policy = YoloDetectorContractConfig::new(
+        YoloGeneration::V26,
+        YoloScaleConfig::new(0.5, 0.125, 1024),
+    )
+    .with_num_classes(10)
+    .with_bins(1);
+    check_toy("toy_26_det", &policy);
+}
+
+/// `YOLO26` at m, l and x's rule.
+#[test]
+#[serial]
+fn test_26_deep_toy_is_the_references() {
+    let policy = YoloDetectorContractConfig::new(
+        YoloGeneration::V26,
+        YoloScaleConfig::new(1.0, 0.125, 512).with_nested_units(true),
+    )
+    .with_num_classes(10)
+    .with_bins(1);
+    check_toy("toy_26_det_deep", &policy);
+}
+
 /// The toy `name` (`testdata/yolo/{name}.pt` and `.safetensors`), as
-/// `policy`, against the reference's answers.
+/// `policy`, against the reference's answers: the taps, the levels, each tower
+/// copy's raw maps, the first copy's decoded predictions, and, for a toy with
+/// a second copy, its top-k rows.
 fn check_toy(
     name: &str,
     policy: &YoloDetectorContractConfig,
@@ -145,21 +183,37 @@ fn check_toy(
         );
     }
     let mut dense = model.forward_dense(images);
+    let card = policy.detection_card();
+    let suppression = card
+        .modes
+        .iter()
+        .find(|m| m.name == YOLO_SUPPRESSION_MODE)
+        .expect("a suppression mode");
     let boxes = dense.take(YOLO_BOX_SET).unwrap();
     let classes = dense.take(YOLO_CLASS_SET).unwrap();
-    for (i, (b, c)) in boxes.iter().zip(&classes).enumerate() {
-        assert_io_close(
-            &format!("box {i}"),
-            b.clone(),
-            fixture.io::<4>(&format!("box_{i}")),
-        );
-        assert_io_close(
-            &format!("class {i}"),
-            c.clone(),
-            fixture.io::<4>(&format!("class_{i}")),
-        );
+    let mut copies = vec![("", boxes.clone(), classes.clone())];
+    if fixture.has("box_o2o_0") {
+        copies.push((
+            "_o2o",
+            dense.take(YOLO_ONE_TO_ONE_BOX_SET).unwrap(),
+            dense.take(YOLO_ONE_TO_ONE_CLASS_SET).unwrap(),
+        ));
     }
-    let decoded = decode_boxes(&boxes, &dense.strides, &policy.detection_card().decode).unwrap();
+    for (suffix, copy_boxes, copy_classes) in &copies {
+        for (i, (b, c)) in copy_boxes.iter().zip(copy_classes).enumerate() {
+            assert_io_close(
+                &format!("box{suffix} {i}"),
+                b.clone(),
+                fixture.io::<4>(&format!("box{suffix}_{i}")),
+            );
+            assert_io_close(
+                &format!("class{suffix} {i}"),
+                c.clone(),
+                fixture.io::<4>(&format!("class{suffix}_{i}")),
+            );
+        }
+    }
+    let decoded = decode_boxes(&boxes, &dense.strides, &suppression.decode).unwrap();
     let xy1 = decoded.clone().narrow(1, 0, 2);
     let xy2 = decoded.narrow(1, 2, 2);
     let centre_size = Tensor::cat(vec![(xy1.clone() + xy2.clone()) / 2.0, xy2 - xy1], 1);
@@ -170,6 +224,42 @@ fn check_toy(
         sigmoid(flatten_levels(&classes)),
         want.narrow(1, 4, 10),
     );
+
+    // The top-k of the second copy: the card's default mode, at the toy's `k`
+    // and no threshold, against the head's own selection, row for row.
+    if fixture.has("top_k") {
+        let top_k = card.default_mode();
+        assert_eq!(top_k.name, YOLO_TOP_K_MODE);
+        let (_, o2o_boxes, o2o_classes) = &copies[1];
+        let want: Tensor<3> = fixture.io("top_k");
+        let [batch, k, _] = want.dims();
+        let selected = select_boxes(
+            decode_boxes(o2o_boxes, &dense.strides, &top_k.decode).unwrap(),
+            sigmoid(flatten_levels(o2o_classes)),
+            &top_k
+                .selection
+                .clone()
+                .with_max_detections(k)
+                .with_confidence(0.0),
+        )
+        .unwrap();
+        let rows: Vec<f32> = selected
+            .iter()
+            .flat_map(|image| {
+                assert_eq!(image.len(), k, "every pair scores above 0");
+                image.iter().flat_map(|d| {
+                    let [x1, y1, x2, y2] = d.xyxy;
+                    [x1, y1, x2, y2, d.score, d.class as f32]
+                })
+            })
+            .collect();
+        let device = want.device();
+        assert_io_close(
+            "top-k rows",
+            Tensor::<3>::from_data(TensorData::new(rows, [batch, k, 6]), &device),
+            want,
+        );
+    }
 }
 
 /// A release file whose bin table is not `0..bins` (here: a policy of 8

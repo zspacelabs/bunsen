@@ -116,6 +116,10 @@ pub(crate) enum YoloUnit {
     /// Two `3x3` conv blocks on the hidden width, the input not added (a
     /// detection neck's).
     PlainPair,
+
+    /// A narrow residual pair, then an attention layer, on the hidden width,
+    /// as one unit (`YOLO26`'s last fusion block).
+    PairThenAttention,
 }
 
 impl YoloUnit {
@@ -276,6 +280,7 @@ impl YoloLayers {
             YoloUnit::NarrowPair => self.residual_pair(hidden, hidden / 2),
             YoloUnit::Nested => self.nested(hidden),
             YoloUnit::PlainPair => self.plain_pair(hidden),
+            YoloUnit::PairThenAttention => self.pair_then_attention(hidden),
         }
     }
 
@@ -294,13 +299,35 @@ impl YoloLayers {
         )
     }
 
-    /// The pooling aggregation on `channels`, `YOLOv8`'s: a whole entry `1x1`
-    /// conv block to `h = channels / 2` (activated), a chain of three `5x5`
-    /// stride-1 max pools padded 2, the entry and every pool kept, a `1x1`
-    /// fuse from `4h`.
+    /// A narrow residual pair on `channels`, then an attention layer on
+    /// `channels`, as one step: a sequence that adds nothing around itself
+    /// (a residual step without a shortcut), so an aggregation that keeps
+    /// every unit's output keeps only its end.
+    pub(crate) fn pair_then_attention(
+        &self,
+        channels: usize,
+    ) -> MapStep2dConfig {
+        let [attention, feed_forward] = self.attention_layer(channels);
+        MapStep2dConfig::Residual(
+            MapResidual2dConfig::new(MapSeq2dConfig::new(vec![
+                self.residual_pair(channels, channels / 2),
+                attention,
+                feed_forward,
+            ]))
+            .with_shortcut(MapShortcut2dConfig::PathOnly),
+        )
+    }
+
+    /// The pooling aggregation on `channels`: a whole entry `1x1` conv block
+    /// to `h = channels / 2`, activated when `activated` (`YOLOv8`'s and
+    /// `YOLO11`'s; `YOLO26`'s is not), a chain of three `5x5` stride-1 max
+    /// pools padded 2, the entry and every pool kept, a `1x1` fuse from `4h`;
+    /// its input added to its output when `residual` (`YOLO26`'s).
     pub(crate) fn pooling_aggregation(
         &self,
         channels: usize,
+        activated: bool,
+        residual: bool,
     ) -> MapStep2dConfig {
         let hidden = channels / 2;
         let pool = || {
@@ -310,11 +337,21 @@ impl YoloLayers {
                     .with_padding(PaddingConfig2d::Explicit(2, 2, 2, 2)),
             )
         };
-        MapStep2dConfig::Aggregate(MapAggregate2dConfig::new(
-            MapAggregateEntryConfig::Whole(self.conv([channels, hidden], 1, 1)),
+        let entry = match activated {
+            true => self.conv([channels, hidden], 1, 1),
+            false => self.linear_conv([channels, hidden], 1),
+        };
+        let aggregation = MapStep2dConfig::Aggregate(MapAggregate2dConfig::new(
+            MapAggregateEntryConfig::Whole(entry),
             MapSeq2dConfig::new(vec![pool(), pool(), pool()]),
             self.conv([4 * hidden, channels], 1, 1),
-        ))
+        ));
+        match residual {
+            true => MapStep2dConfig::Residual(MapResidual2dConfig::new(MapSeq2dConfig::new(vec![
+                aggregation,
+            ]))),
+            false => aggregation,
+        }
     }
 
     /// A head tower from `in_channels` to `out`: two `3x3` conv blocks to

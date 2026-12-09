@@ -56,7 +56,9 @@ fn depthwise_tower_rekey() -> Rekey {
 
 /// The head's names: the box towers (`cv2.{l}`) onto the box set's, the
 /// class towers (`cv3.{l}`, depthwise from `YOLO11` on) onto the class
-/// set's; the bin table (`dfl`) dropped (the loader checks it first).
+/// set's; `YOLO26`'s second copy (`one2one_cv2.{l}`, `one2one_cv3.{l}`) onto
+/// the third and fourth sets; the bin table (`dfl`) dropped (the loader
+/// checks it first; `YOLO26` has none).
 fn head_rekey(generation: YoloGeneration) -> Rekey {
     let class_tower = match generation {
         YoloGeneration::V8 => tower_rekey(),
@@ -64,7 +66,9 @@ fn head_rekey(generation: YoloGeneration) -> Rekey {
     };
     Rekey::keep_rest()
         .mount_indexed("cv2.", "head.sets.0.towers.", tower_rekey())
-        .mount_indexed("cv3.", "head.sets.1.towers.", class_tower)
+        .mount_indexed("cv3.", "head.sets.1.towers.", class_tower.clone())
+        .mount_indexed("one2one_cv2.", "head.sets.2.towers.", tower_rekey())
+        .mount_indexed("one2one_cv3.", "head.sets.3.towers.", class_tower)
         .mount("dfl.", "", Rekey::drop_rest())
 }
 
@@ -148,6 +152,7 @@ fn layers(config: &YoloDetectorContractConfig) -> BunsenResult<(LayerTable, usiz
 /// | a fusion step's fuse | `model.{i}.cv1`, `.cv2`, `.m.{u}` | `fusion.passes.{p}.steps.{s}.fuse.steps.0.…` |
 /// | head | `model.{n}.cv2.{l}.{0,1,2}`, `.cv3.{l}.…` | `head.sets.{0,1}.towers.{l}.steps.{0,1,2}` |
 /// | head, `YOLO11`'s class towers | `model.{n}.cv3.{l}.{0.0,0.1,1.0,1.1,2}` | `head.sets.1.towers.{l}.steps.{0,…,4}` |
+/// | head, `YOLO26`'s second copy | `model.{n}.one2one_cv2.{l}.…`, `.one2one_cv3.{l}.…` | `head.sets.{2,3}.towers.{l}.…` |
 ///
 /// # Errors
 ///

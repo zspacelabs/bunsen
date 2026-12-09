@@ -62,7 +62,7 @@ fn check_bin_table(
 
 /// Loads tensors named as a released YOLO detector's state dict into
 /// `model`, built from `config`: the head's bin table checked to be
-/// `0..bins`, then [`Rekey::apply_as`](crate::burner::module::Rekey::apply_as)
+/// `0..bins` (for more than one bin), then [`Rekey::apply_as`](crate::burner::module::Rekey::apply_as)
 /// under [`yolo_detector_rekey`]. Each floating tensor is cast to
 /// `float_dtype`, or keeps the dtype it is stored in when `None`.
 ///
@@ -80,11 +80,14 @@ pub fn load_yolo_detector_tensors(
 ) -> BunsenResult<NamedTensorsApplied> {
     let tensors: Vec<PackTensor> = tensors.into_iter().collect();
     let head = yolo_detector_head_layer(config)?;
-    check_bin_table(
-        &tensors,
-        &format!("{}dfl.conv.weight", ultralytics_layer_prefix(head)),
-        config.bins,
-    )?;
+    // One bin (`YOLO26`'s direct distances): no table to check.
+    if config.bins > 1 {
+        check_bin_table(
+            &tensors,
+            &format!("{}dfl.conv.weight", ultralytics_layer_prefix(head)),
+            config.bins,
+        )?;
+    }
     yolo_detector_rekey(config)?.apply_as(model, tensors, float_dtype)
 }
 

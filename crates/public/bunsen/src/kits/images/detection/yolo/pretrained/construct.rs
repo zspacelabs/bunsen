@@ -1,5 +1,7 @@
 //! # Constructing a pretrained YOLO detector
 
+use alloc::vec;
+
 use burn::tensor::Device;
 
 use crate::{
@@ -16,6 +18,10 @@ use crate::{
         detection::yolo::{
             YOLO_BOX_SET,
             YOLO_CLASS_SET,
+            YOLO_ONE_TO_ONE_BOX_SET,
+            YOLO_ONE_TO_ONE_CLASS_SET,
+            YOLO_SUPPRESSION_MODE,
+            YOLO_TOP_K_MODE,
             YoloDetectorContractConfig,
             interop::ultralytics::load_yolo_detector,
             pretrained::{
@@ -26,6 +32,7 @@ use crate::{
         support::{
             card::{
                 ImageDetectionCard,
+                ImageDetectionMode,
                 ImageModelCard,
             },
             labels::ImageLabelSet,
@@ -34,13 +41,17 @@ use crate::{
                 TimmImageContract,
             },
             timm::interop::TimmModelConfigMirror,
-            ultralytics::interop::read_ultralytics_class_names,
+            ultralytics::{
+                YoloGeneration,
+                interop::read_ultralytics_class_names,
+            },
         },
     },
     ops::images::boxes::{
         BoxDecodeConfig,
         BoxDistanceEncoding,
         BoxSelectionConfig,
+        BoxSelectionMode,
     },
 };
 
@@ -60,16 +71,41 @@ use crate::{
 pub type YoloDetectorConstructConfig = TimmConstructConfig<YoloDetectorContractConfig>;
 
 impl YoloDetectorContractConfig {
-    /// The card's detection decode for this geometry: its box and class
-    /// sets, its bins, and the selection at its defaults (confidence 0.25,
-    /// overlap 0.5, at most 1000 detections: the reference's prediction
-    /// defaults).
+    /// The card's detection modes for this geometry, at the reference's
+    /// prediction defaults (confidence 0.25, overlap 0.5, at most 1000
+    /// detections):
+    /// - `YOLOv8` and `YOLO11`: [`YOLO_SUPPRESSION_MODE`], the box and class
+    ///   sets decoded from their bins, suppressed per class;
+    /// - `YOLO26`: [`YOLO_TOP_K_MODE`] by default, the second copy's sets
+    ///   (trained one-to-one) selected by top-k, its 1000 best pairs; then
+    ///   [`YOLO_SUPPRESSION_MODE`] on the first copy. Both decode their
+    ///   distances directly.
     pub fn detection_card(&self) -> ImageDetectionCard {
-        ImageDetectionCard {
+        let decode = BoxDecodeConfig::new(match self.bins {
+            1 => BoxDistanceEncoding::Direct,
+            bins => BoxDistanceEncoding::Binned(bins),
+        });
+        let suppression = ImageDetectionMode {
+            name: YOLO_SUPPRESSION_MODE.into(),
             box_set: YOLO_BOX_SET.into(),
             class_set: YOLO_CLASS_SET.into(),
-            decode: BoxDecodeConfig::new(BoxDistanceEncoding::Binned(self.bins)),
+            decode: decode.clone(),
             selection: BoxSelectionConfig::new(),
+        };
+        match self.generation {
+            YoloGeneration::V26 => ImageDetectionCard {
+                modes: vec![
+                    ImageDetectionMode {
+                        name: YOLO_TOP_K_MODE.into(),
+                        box_set: YOLO_ONE_TO_ONE_BOX_SET.into(),
+                        class_set: YOLO_ONE_TO_ONE_CLASS_SET.into(),
+                        decode,
+                        selection: BoxSelectionConfig::new().with_mode(BoxSelectionMode::TopK),
+                    },
+                    suppression,
+                ],
+            },
+            _ => ImageDetectionCard::single(suppression),
         }
     }
 }
