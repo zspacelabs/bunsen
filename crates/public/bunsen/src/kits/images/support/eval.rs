@@ -3,7 +3,8 @@
 //! The half of an [`ImageEvalTransformConfig`] that needs the `image` crate
 //! (feature `images`), on [`support::images`](crate::support::images): the
 //! `image` filter for timm's names ([`try_filter_for`]), a resize by them
-//! ([`try_resize_image`]), and the whole transform ([`try_eval_input`],
+//! ([`try_resize_image`]), and the whole transform ([`try_eval_input`], with
+//! where the image landed in the input [`try_eval_input_with_geometry`], and
 //! [`try_load_eval_batch`]).
 
 use std::path::Path;
@@ -25,10 +26,12 @@ use crate::{
     },
     kits::images::support::transform::{
         ImageEvalTransformConfig,
+        ImageGeometry,
         ImageInterpolation,
     },
     support::images::{
         image_to_f32_tensor,
+        resize_image_bilinear_unaliased,
         resize_image_exact,
         try_open_image,
     },
@@ -47,22 +50,29 @@ use crate::{
 ///
 /// # Errors
 /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for `box` and
-/// `hamming`, which `image` does not have.
+/// `hamming`, which `image` does not have, and for
+/// [`BilinearUnaliased`](ImageInterpolation::BilinearUnaliased), which is not
+/// an `image` filter ([`try_resize_image`] resizes with it).
 pub fn try_filter_for(interpolation: ImageInterpolation) -> BunsenResult<FilterType> {
     match interpolation {
         ImageInterpolation::Nearest => Ok(FilterType::Nearest),
         ImageInterpolation::Bilinear => Ok(FilterType::Triangle),
         ImageInterpolation::Bicubic => Ok(FilterType::CatmullRom),
         ImageInterpolation::Lanczos => Ok(FilterType::Lanczos3),
-        ImageInterpolation::Box | ImageInterpolation::Hamming => Err(BunsenError::unsupported(
-            format!("resizing with the {} filter", interpolation.timm_name()),
-        )),
+        ImageInterpolation::Box
+        | ImageInterpolation::Hamming
+        | ImageInterpolation::BilinearUnaliased => Err(BunsenError::unsupported(format!(
+            "an `image` filter for {}",
+            interpolation.timm_name()
+        ))),
     }
 }
 
 /// Resizes `image` to exactly `size` (`[height, width]`) with timm's
-/// `interpolation`; an image already that size is returned as it is, as
-/// torchvision's `Resize` returns it.
+/// `interpolation` (or [`resize_image_bilinear_unaliased`] for
+/// [`BilinearUnaliased`](ImageInterpolation::BilinearUnaliased)); an image
+/// already that size is returned as it is, as torchvision's `Resize` returns
+/// it.
 ///
 /// See the [errors convention](crate::errors#convention-try_x-and-x).
 ///
@@ -75,6 +85,9 @@ pub fn try_resize_image(
 ) -> BunsenResult<DynamicImage> {
     if [image.height() as usize, image.width() as usize] == size {
         return Ok(image.clone());
+    }
+    if interpolation == ImageInterpolation::BilinearUnaliased {
+        return Ok(resize_image_bilinear_unaliased(image, size));
     }
     Ok(resize_image_exact(
         image,
@@ -105,6 +118,26 @@ pub fn try_eval_input(
     image: &DynamicImage,
     device: &Device,
 ) -> BunsenResult<Tensor<3>> {
+    try_eval_input_with_geometry(transform, image, device).map(|(input, _)| input)
+}
+
+/// [`try_eval_input`], and where the image landed in the input
+/// ([`ImageGeometry`]): what maps a detection back to the source image.
+///
+/// See the [errors convention](crate::errors#convention-try_x-and-x).
+///
+/// # Returns
+/// The `[channels, input_h, input_w]` input (the transform's
+/// [`input_size`](ImageEvalTransformConfig::input_size) of the resized
+/// image), and its geometry.
+///
+/// # Errors
+/// As [`try_eval_input`].
+pub fn try_eval_input_with_geometry(
+    transform: &ImageEvalTransformConfig,
+    image: &DynamicImage,
+    device: &Device,
+) -> BunsenResult<(Tensor<3>, ImageGeometry)> {
     transform.try_validate()?;
     if transform.channels != 3 {
         return Err(BunsenError::unsupported(format!(
@@ -113,12 +146,13 @@ pub fn try_eval_input(
         )));
     }
     let rgb = DynamicImage::ImageRgb8(image.to_rgb8());
-    let size = transform.try_resize_size([rgb.height() as usize, rgb.width() as usize])?;
-    let resized = try_resize_image(&rgb, size, transform.interpolation)?;
+    let geometry = transform.try_geometry([rgb.height() as usize, rgb.width() as usize])?;
+    let resized = try_resize_image(&rgb, geometry.resized, transform.interpolation)?;
     let chw = image_to_f32_tensor(&resized, device)
         .permute([2, 0, 1])
         .unsqueeze::<4>();
-    Ok(transform.try_crop_and_normalize(chw)?.squeeze_dim::<3>(0))
+    let input = transform.try_crop_and_normalize(chw)?.squeeze_dim::<3>(0);
+    Ok((input, geometry))
 }
 
 /// The image files at `paths` as one batch of a model's input, each through
