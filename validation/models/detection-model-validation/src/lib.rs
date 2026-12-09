@@ -1,8 +1,8 @@
 //! # Detection model validation
 //!
 //! bunsen's object detectors against the `ultralytics` package: the `yolo`
-//! kit's detector rows (`ultralytics/yolov8n` …), parameterised by catalog
-//! row. Their fixtures come from
+//! kit's detector rows (`ultralytics/yolov8n` …, `ultralytics/yolo11n` …),
+//! parameterised by catalog row. Their fixtures come from
 //! `validation/tools/agpl/gen_ultralytics_det_fixtures.py` (AGPL-3.0).
 //!
 //! The images are the workspace's committed CC0 photos
@@ -60,6 +60,11 @@ pub const ROWS: &[&str] = &[
     "ultralytics/yolov8m",
     "ultralytics/yolov8l",
     "ultralytics/yolov8x",
+    "ultralytics/yolo11n",
+    "ultralytics/yolo11s",
+    "ultralytics/yolo11m",
+    "ultralytics/yolo11l",
+    "ultralytics/yolo11x",
 ];
 
 /// The photos every fixture covers: the workspace's committed ones.

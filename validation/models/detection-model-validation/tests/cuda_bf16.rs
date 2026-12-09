@@ -38,15 +38,17 @@ use detection_model_validation::{
 
 /// How far a row's f16 values may be from the reference's float64 ones.
 ///
-/// Measured (2026-12-09, card 1): at most 0.011 on a raw channel's mean,
-/// 2.8 input pixels on a decoded corner (`yolov8n`, a goldfish point scoring
-/// under 0.3) and 0.017 on a class score; every photo's detections the
-/// reference's, their scores within 0.0025, their corners within 1.3 source
-/// pixels but one: `yolov8s`'s cat, 3.6 pixels off at `IoU` 0.975, a
-/// neighbouring point of a near-equal score winning the suppression. The
-/// reference's own f16 (torch on the CPU) is up to 3.2 input pixels from its
-/// float64 on a decoded corner (`yolov8n`) and 0.009 on a score. The bounds
-/// are about twice the largest; the corner's 1.5 times the reference's own.
+/// Measured (2026-12-09, card 1), each conv block's norm and activation in
+/// f32 (its f32 island, the norms placed in f32 at load) and the grouped
+/// convs summing in f32: at most 0.0094 on a raw channel's mean, 3.9 input
+/// pixels on a decoded corner (`yolo11m`) and 0.105 on a class score at a
+/// best point (`yolo11x`'s goldfish, scoring 0.35; the reference's own f16,
+/// torch on the CPU, is 0.069 there; every other row 0.031 or less). Every
+/// photo's detections are the reference's, their scores within 0.0025, their
+/// corners within 1.3 source pixels but one: `yolo11s`'s cat, a
+/// neighbouring point of a near-equal score winning the suppression, matched
+/// at `IoU` 0.957; and `yolo11x`'s banana scoring 0.2500, the threshold, which
+/// f16 drops. The bounds are about twice the largest.
 const F16: Tolerances = Tolerances {
     raw_mean: Tolerance {
         relative: 0.0,
@@ -54,11 +56,11 @@ const F16: Tolerances = Tolerances {
     },
     corner: Tolerance {
         relative: 0.0,
-        absolute: 5.0,
+        absolute: 8.0,
     },
     score: Tolerance {
         relative: 0.0,
-        absolute: 0.03,
+        absolute: 0.2,
     },
     detection: DetectionTolerance {
         corner: 2.0,
@@ -127,5 +129,35 @@ mod f16 {
     #[serial_test::serial]
     fn yolov8x() {
         check_f16_row("ultralytics/yolov8x");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo11n() {
+        check_f16_row("ultralytics/yolo11n");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo11s() {
+        check_f16_row("ultralytics/yolo11s");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo11l() {
+        check_f16_row("ultralytics/yolo11l");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo11m() {
+        check_f16_row("ultralytics/yolo11m");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo11x() {
+        check_f16_row("ultralytics/yolo11x");
     }
 }

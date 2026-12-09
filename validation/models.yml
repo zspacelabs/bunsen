@@ -1286,6 +1286,38 @@ crates:
         core: false
         dtypes: [f32, bf16]
         varies: repeats yolov8n at another scale
+      ultralytics/yolo11n:
+        size: small
+        gb: 0.006
+        core: true
+        dtypes: [f32, bf16]
+        varies: YOLO11 detection - YOLO11's classifier backbone with the pooling and attention
+          aggregations, a residual fusion (its last block nested), depthwise class towers
+      ultralytics/yolo11s:
+        size: small
+        gb: 0.019
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo11n at another scale
+      ultralytics/yolo11m:
+        size: small
+        gb: 0.041
+        core: true
+        dtypes: [f32, bf16]
+        varies: YOLO11's m, l and x rule in a detector - every cross-stage block nested, the
+          fusion's too, widths capped at 512
+      ultralytics/yolo11l:
+        size: small
+        gb: 0.051
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo11m at another scale
+      ultralytics/yolo11x:
+        size: small
+        gb: 0.115
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo11m at another scale
   laya:
     package: laya-model-validation
     features: [checkpoints, gpu-tests]

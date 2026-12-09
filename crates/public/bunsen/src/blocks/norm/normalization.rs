@@ -347,9 +347,11 @@ impl BunsenNormalization {
 
     /// `input`, normalized as [`forward`](Self::forward) normalizes it, in
     /// `input`'s dtype, but computed in `dtype` where the kind can be:
-    /// - a [`Batch`](Self::Batch) norm, outside training, computes in `dtype`:
-    ///   as it is when its parameters are placed in `dtype`, else with its
-    ///   statistics and affine cast to `dtype` for the call;
+    /// - a [`Batch`](Self::Batch) norm computes in `dtype` as it is when its
+    ///   parameters are placed in `dtype`; else, outside training, with its
+    ///   statistics and affine cast to `dtype` for the call; in training (on an
+    ///   autodiff device), where a step updates its statistics, in its
+    ///   parameters' dtype;
     /// - any other kind computes in its parameters' dtype ([`Rms`](Self::Rms)
     ///   and [`Layer`](Self::Layer) widen a half input there themselves).
     ///
@@ -377,7 +379,10 @@ impl BunsenNormalization {
                 )
                 .cast(in_dtype)
             }
-            Self::Batch(_) => self.forward(input.cast(dtype)).cast(in_dtype),
+            Self::Batch(_) if own == Some(dtype) => self.forward(input.cast(dtype)).cast(in_dtype),
+            // Any other kind; or a batch norm in training whose parameters are
+            // in another dtype, which computes (and updates its statistics) in
+            // theirs.
             _ => match own {
                 Some(own) if own != in_dtype => self.forward(input.cast(own)).cast(in_dtype),
                 _ => self.forward(input),
