@@ -1,9 +1,9 @@
 //! # YOLO detectors
 //!
 //! The object detectors of Ultralytics' YOLO releases, with the checkpoints
-//! they publish: `YOLOv8`'s (`yolov8n` to `yolov8x`), trained on COCO's 80
-//! classes. The kit is a preview: its policy and its names may change until
-//! its rows are validated.
+//! they publish: `YOLOv8`'s (`yolov8n` to `yolov8x`) and `YOLO11`'s
+//! (`yolo11n` to `yolo11x`), trained on COCO's 80 classes. The kit is a
+//! preview: its policy and its names may change until its rows are validated.
 //!
 //! [`pretrained`] names the released geometries:
 //! [`YoloDetectorContractConfig`]'s prefabs, by the release files' names.

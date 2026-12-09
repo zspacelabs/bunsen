@@ -7,9 +7,9 @@
 //! features, both default. Fetching a checkpoint needs `fetch`.
 //!
 //! The geometries are [`YoloDetectorContractConfig`]'s prefabs, by the
-//! release files' names (`yolov8n` to `yolov8x`), each with COCO's 80
-//! classes. The checkpoints are the built-in catalog's builds of
-//! [`YOLO_DET_CATALOG_CONTRACT`] in its `ultralytics` namespace: the
+//! release files' names (`yolov8n` to `yolov8x`, `yolo11n` to `yolo11x`),
+//! each with COCO's 80 classes. The checkpoints are the built-in catalog's
+//! builds of [`YOLO_DET_CATALOG_CONTRACT`] in its `ultralytics` namespace: the
 //! `ultralytics/assets` release `v8.4.0` files, fetched from the release,
 //! each pinned by its digest and stating its geometry and eval transform
 //! (a letterbox); each file carries its class names, which the hook reads.
