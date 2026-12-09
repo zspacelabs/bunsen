@@ -3,9 +3,9 @@
 //!
 //! `f16::` holds the `yolo-cls` kit's rows: their release files store
 //! float16, and CUDA accelerates it, so [`LoadPolicy::performance`] keeps
-//! the weights in f16. Each row runs the path `bunsen-tool classify` takes
-//! there: its f32 eval input into the f16 model. Its logits are held to the
-//! reference's within [`F16_LOGITS`], and its top class to the reference's
+//! the weights in f16. Each row runs the path `bunsen-tool images classify`
+//! takes there: its f32 eval input into the f16 model. Its logits are held to
+//! the reference's within [`F16_LOGITS`], and its top class to the reference's
 //! on every image.
 //!
 //! The device is CUDA's, its default float f32. A test binary of its own, so

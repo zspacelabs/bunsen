@@ -1,4 +1,4 @@
-//! `classify run`.
+//! `images classify run`.
 
 use std::path::PathBuf;
 
@@ -19,7 +19,7 @@ use log::LevelFilter;
 use serde::Serialize;
 
 use crate::{
-    classify::{
+    images::{
         DEFAULT_IMAGE_MODEL,
         load_image_model,
     },
@@ -28,7 +28,7 @@ use crate::{
 
 /// Classifies image files.
 #[derive(clap::Args, Debug)]
-pub struct ClassifyRunCommand {
+pub struct ImagesClassifyRunCommand {
     #[clap(flatten)]
     logging: LogArgs,
 
@@ -43,7 +43,8 @@ pub struct ClassifyRunCommand {
     #[clap(flatten)]
     precision: MinPrecisionArgs,
 
-    /// The checkpoint: a name `classify list` shows, or `hf:timm/<repo>`.
+    /// The checkpoint: a name `images classify list` shows, or
+    /// `hf:timm/<repo>`.
     #[arg(long, default_value = DEFAULT_IMAGE_MODEL)]
     model: String,
 
@@ -60,7 +61,7 @@ pub struct ClassifyRunCommand {
     images: Vec<PathBuf>,
 }
 
-/// One image's top classes, as `classify run` prints them.
+/// One image's top classes, as `images classify run` prints them.
 #[derive(Debug, Serialize)]
 pub struct ImageClasses {
     /// The image file.
@@ -88,7 +89,7 @@ pub struct ClassScore {
     pub synset: Option<String>,
 }
 
-impl ClassifyRunCommand {
+impl ImagesClassifyRunCommand {
     /// Classifies the images and prints their classes.
     pub fn run(&self) -> BunsenResult<()> {
         self.logging
@@ -98,7 +99,7 @@ impl ClassifyRunCommand {
         let loaded = load_image_model(&self.model, &cache, &device, self.precision.load_policy())?;
         if loaded.model.n_classes() == 0 {
             return Err(bunsen::errors::BunsenError::unsupported(format!(
-                "{}: a headless image tower has no classes; `bunsen-tool embed` writes its \
+                "{}: a headless image tower has no classes; `bunsen-tool images embed` writes its \
                  features",
                 self.model
             )));

@@ -1,4 +1,4 @@
-//! `classify fetch`.
+//! `images classify fetch`.
 
 use bunsen::errors::BunsenResult;
 use bunsen_app::{
@@ -10,11 +10,11 @@ use bunsen_app::{
 };
 use log::LevelFilter;
 
-use crate::classify::fetch_image_model;
+use crate::images::fetch_image_model;
 
 /// Fetches checkpoints into the weights cache.
 #[derive(clap::Args, Debug)]
-pub struct ClassifyFetchCommand {
+pub struct ImagesClassifyFetchCommand {
     #[clap(flatten)]
     logging: LogArgs,
 
@@ -26,7 +26,7 @@ pub struct ClassifyFetchCommand {
     names: Vec<String>,
 }
 
-impl ClassifyFetchCommand {
+impl ImagesClassifyFetchCommand {
     /// Fetches the checkpoints.
     pub fn run(&self) -> BunsenResult<()> {
         self.logging

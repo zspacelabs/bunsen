@@ -1,4 +1,4 @@
-//! `embed run`.
+//! `images embed run`.
 
 use std::path::PathBuf;
 
@@ -21,14 +21,14 @@ use bunsen_app::{
 };
 use log::LevelFilter;
 
-use crate::classify::{
+use crate::images::{
     DEFAULT_IMAGE_MODEL,
     load_image_model,
 };
 
 /// Embeds image files.
 #[derive(clap::Args, Debug)]
-pub struct EmbedRunCommand {
+pub struct ImagesEmbedRunCommand {
     #[clap(flatten)]
     logging: LogArgs,
 
@@ -43,7 +43,8 @@ pub struct EmbedRunCommand {
     #[clap(flatten)]
     precision: MinPrecisionArgs,
 
-    /// The checkpoint: a name `classify list` shows, or `hf:timm/<repo>`.
+    /// The checkpoint: a name `images classify list` shows, or
+    /// `hf:timm/<repo>`.
     #[arg(long, default_value = DEFAULT_IMAGE_MODEL)]
     model: String,
 
@@ -59,7 +60,7 @@ pub struct EmbedRunCommand {
     images: Vec<PathBuf>,
 }
 
-impl EmbedRunCommand {
+impl ImagesEmbedRunCommand {
     /// Embeds the images and writes their features.
     pub fn run(&self) -> BunsenResult<()> {
         self.logging
