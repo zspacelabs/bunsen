@@ -2752,6 +2752,21 @@ run them.
 
 * ultralytics/yolo11x: [114.6 MB f16]
   Ultralytics YOLO11x (extra-large), a COCO 80-class object detector.
+
+* ultralytics/yolo26n: [5.5 MB f16]
+  Ultralytics YOLO26n (nano), a COCO 80-class object detector.
+
+* ultralytics/yolo26s: [20.4 MB f16]
+  Ultralytics YOLO26s (small), a COCO 80-class object detector.
+
+* ultralytics/yolo26m: [44.3 MB f16]
+  Ultralytics YOLO26m (medium), a COCO 80-class object detector.
+
+* ultralytics/yolo26l: [53.2 MB f16]
+  Ultralytics YOLO26l (large), a COCO 80-class object detector.
+
+* ultralytics/yolo26x: [118.7 MB f16]
+  Ultralytics YOLO26x (extra-large), a COCO 80-class object detector.
 ```
 
 <!-- /card -->
