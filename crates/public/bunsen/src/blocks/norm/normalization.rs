@@ -345,36 +345,43 @@ impl BunsenNormalization {
         }
     }
 
-    /// `input`, normalized as [`forward`](Self::forward) normalizes it, but a
-    /// [`Batch`](Self::Batch) norm of an f16 or bf16 input, outside training,
-    /// computed in f32 (its statistics and affine cast to match) and rounded
-    /// once to `input`'s dtype. burn's batch norm in a half dtype rounds after
-    /// each of its steps.
+    /// `input`, normalized as [`forward`](Self::forward) normalizes it, in
+    /// `input`'s dtype, but computed in `dtype` where the kind can be:
+    /// - a [`Batch`](Self::Batch) norm, outside training, computes in `dtype`:
+    ///   as it is when its parameters are placed in `dtype`, else with its
+    ///   statistics and affine cast to `dtype` for the call;
+    /// - any other kind computes in its parameters' dtype ([`Rms`](Self::Rms)
+    ///   and [`Layer`](Self::Layer) widen a half input there themselves).
     ///
-    /// The other kinds are [`forward`](Self::forward)'s; [`Rms`](Self::Rms)
-    /// and [`Layer`](Self::Layer) already widen a half input there.
-    pub fn forward_widened<const D: usize>(
+    /// Either way the input is cast to the dtype computed in and the result
+    /// cast back, rounding once: a norm never sees an input of another dtype
+    /// than its parameters', which burn would compute as garbage.
+    pub fn forward_at<const D: usize>(
         &self,
         input: Tensor<D>,
+        dtype: DType,
     ) -> Tensor<D> {
-        let dtype = input.dtype();
+        let in_dtype = input.dtype();
+        let own = crate::burner::module::module_float_dtype(self).map(DType::from);
         match self {
-            Self::Batch(norm)
-                if matches!(dtype, DType::F16 | DType::BF16) && !input.device().is_autodiff() =>
-            {
+            Self::Batch(norm) if !input.device().is_autodiff() && own != Some(dtype) => {
                 let device = input.device();
-                let wide = |t: Tensor<1>| t.to_device(&device).cast(DType::F32);
+                let at = |t: Tensor<1>| t.to_device(&device).cast(dtype);
                 burn::tensor::module::batch_norm(
-                    input.cast(DType::F32),
-                    wide(norm.gamma.val()),
-                    wide(norm.beta.val()),
-                    wide(norm.running_mean.value()),
-                    wide(norm.running_var.value()),
+                    input.cast(dtype),
+                    at(norm.gamma.val()),
+                    at(norm.beta.val()),
+                    at(norm.running_mean.value()),
+                    at(norm.running_var.value()),
                     norm.epsilon,
                 )
-                .cast(dtype)
+                .cast(in_dtype)
             }
-            _ => self.forward(input),
+            Self::Batch(_) => self.forward(input.cast(dtype)).cast(in_dtype),
+            _ => match own {
+                Some(own) if own != in_dtype => self.forward(input.cast(own)).cast(in_dtype),
+                _ => self.forward(input),
+            },
         }
     }
 
@@ -750,13 +757,14 @@ mod tests {
             .assert_err(&odd);
     }
 
-    /// A batch norm of an f16 input, widened, is the f32 batch norm of the
-    /// same f16-rounded operands, rounded to f16 once, value for value; an
-    /// f32 input's is [`forward`](BunsenNormalization::forward)'s. Its
+    /// A batch norm of an f16 input at f32 is the f32 batch norm of the same
+    /// f16-rounded operands, rounded to f16 once, value for value, its
+    /// parameters placed in f16 or in f32; an f32 input's is
+    /// [`forward`](BunsenNormalization::forward)'s. Its
     /// statistics are random, so a misplaced one shows.
     #[test]
     #[serial]
-    fn test_batch_norm_widened_rounds_once() {
+    fn test_batch_norm_at_f32_rounds_once() {
         use burn::{
             module::Param,
             tensor::Distribution,
@@ -803,11 +811,17 @@ mod tests {
             .cast(DType::F32);
 
         let expected = wide.forward(x.clone()).cast(DType::F16);
-        let got = half.forward_widened(x.clone().cast(DType::F16));
+        let got = half.forward_at(x.clone().cast(DType::F16), DType::F32);
         assert_eq!(got.dtype(), DType::F16);
-        assert_eq!(got.into_data(), expected.into_data());
+        assert_eq!(got.into_data(), expected.clone().into_data());
+        // Placed in f32, the same norm computes as it is, rounding once.
         assert_eq!(
-            wide.forward_widened(x.clone()).into_data(),
+            wide.forward_at(x.clone().cast(DType::F16), DType::F32)
+                .into_data(),
+            expected.clone().into_data()
+        );
+        assert_eq!(
+            wide.forward_at(x.clone(), DType::F32).into_data(),
             wide.forward(x).into_data()
         );
     }
