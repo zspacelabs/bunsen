@@ -32,16 +32,16 @@ use crate::{
         Rule,
     },
     kits::images::support::{
-        encoder::ImageEncoder,
+        encoder::ImagePooledEncoder,
         labels::ImageLabelSet,
     },
 };
 
-/// An image classifier: an [`ImageEncoder`] with a head that scores each
+/// An image classifier: an [`ImagePooledEncoder`] with a head that scores each
 /// class.
 ///
-/// Object-safe, as [`ImageEncoder`] is.
-pub trait ImageClassifier: ImageEncoder {
+/// Object-safe, as [`ImagePooledEncoder`] is.
+pub trait ImageClassifier: ImagePooledEncoder {
     /// The number of classes the head scores.
     fn n_classes(&self) -> usize;
 
