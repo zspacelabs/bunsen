@@ -106,8 +106,8 @@ pub fn try_detect(
             .take(name)
             .ok_or_else(|| BunsenError::invalid_resource(format!("the model has no {name:?} maps")))
     };
-    let box_maps = take(&detection.box_set)?;
-    let class_maps = take(&detection.class_set)?;
+    let box_set = take(&detection.box_set)?;
+    let class_maps = take(&detection.class_set)?.maps;
     let classes = class_maps[0].dims()[1];
     if let Some(labels) = &card.labels
         && labels.len() != classes
@@ -123,7 +123,7 @@ pub fn try_detect(
         )
         .into());
     }
-    let boxes = decode_boxes(&box_maps, &dense.strides, &detection.decode)?;
+    let boxes = decode_boxes(&box_set.maps, &box_set.strides, &detection.decode)?;
     let scores = sigmoid(flatten_levels(&class_maps));
     let selected = select_boxes(boxes, scores, &detection.selection)?;
     Ok(selected
@@ -184,13 +184,9 @@ mod tests {
 
         let detection = card.detection.as_ref().unwrap().default_mode();
         let mut dense = model.forward_dense(images);
-        let boxes = decode_boxes(
-            &dense.take("boxes").unwrap(),
-            &dense.strides,
-            &detection.decode,
-        )
-        .unwrap();
-        let scores = sigmoid(flatten_levels(&dense.take("classes").unwrap()));
+        let box_set = dense.take("boxes").unwrap();
+        let boxes = decode_boxes(&box_set.maps, &box_set.strides, &detection.decode).unwrap();
+        let scores = sigmoid(flatten_levels(&dense.take("classes").unwrap().maps));
         let selected = select_boxes(boxes, scores, &detection.selection).unwrap();
         assert_eq!(detections.len(), 2);
         for ((got, want), g) in detections.iter().zip(selected).zip(&geometry) {

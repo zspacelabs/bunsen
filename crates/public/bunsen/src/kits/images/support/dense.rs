@@ -1,4 +1,4 @@
-//! The dense-prediction seam: per-level maps from an image model.
+//! The dense-prediction seam: named sets of maps from an image model.
 
 use alloc::{
     string::String,
@@ -13,25 +13,26 @@ use crate::blocks::images::models::dense_prediction::{
     DensePredictionModel,
 };
 
-/// One named output of a dense model: a raw map per level.
+/// One named output of a dense model: its raw maps, each at its stride (a
+/// tower set's one per level; a prototype set's one at its own).
 #[derive(Debug, Clone)]
 pub struct DenseMapSet {
     /// What the set predicts (`"boxes"`, `"classes"`).
     pub name: String,
 
-    /// Its raw map per level, finest first, `[batch, channels, h_l, w_l]`.
+    /// Its raw maps, finest first, `[batch, channels, h_m, w_m]`.
     pub maps: Vec<Tensor<4>>,
+
+    /// Each map's stride, `[height, width]`: the input's size over its own.
+    pub strides: Vec<[usize; 2]>,
 }
 
-/// A dense model's outputs: named sets of per-level raw maps, and each
-/// level's stride, for a decoder to turn into predictions.
+/// A dense model's outputs: named sets of raw maps, each with its maps'
+/// strides, for a decoder to turn into predictions.
 #[derive(Debug, Clone)]
 pub struct DenseMaps {
     /// The sets, in the model's order.
     pub sets: Vec<DenseMapSet>,
-
-    /// Each level's stride, `[height, width]`, finest first.
-    pub strides: Vec<[usize; 2]>,
 }
 
 impl DenseMaps {
@@ -43,18 +44,19 @@ impl DenseMaps {
         self.sets.iter().find(|s| s.name == name)
     }
 
-    /// The maps of the set named `name`, taken out of the outputs.
+    /// The set named `name`, taken out of the outputs: its maps and their
+    /// strides, which a decoder reads together.
     pub fn take(
         &mut self,
         name: &str,
-    ) -> Option<Vec<Tensor<4>>> {
+    ) -> Option<DenseMapSet> {
         let i = self.sets.iter().position(|s| s.name == name)?;
-        Some(self.sets.remove(i).maps)
+        Some(self.sets.remove(i))
     }
 }
 
-/// An image model that predicts densely: at every position of a feature
-/// pyramid's levels, through named sets of raw maps ([`DenseMaps`]). A
+/// An image model that predicts densely: at every position of its maps,
+/// through named sets of raw maps ([`DenseMaps`]), each at its strides. A
 /// detector is one; what its maps mean is the decoder's, outside the model.
 ///
 /// Object-safe, as [`ImageEncoder`] is, so a tool holds a
@@ -63,8 +65,12 @@ pub trait ImageDensePredictor: ImageEncoder {
     /// The sets' names, in order.
     fn dense_set_names(&self) -> Vec<String>;
 
-    /// Each level's stride, `[height, width]`, finest first.
-    fn dense_strides(&self) -> Vec<[usize; 2]>;
+    /// The strides of the set named `name`'s maps, `[height, width]`;
+    /// `None` for a name of no set.
+    fn dense_set_strides(
+        &self,
+        name: &str,
+    ) -> Option<Vec<[usize; 2]>>;
 
     /// The raw maps of a normalised `[batch, channels, height, width]`
     /// batch; each side a multiple of the coarsest stride.
@@ -74,14 +80,18 @@ pub trait ImageDensePredictor: ImageEncoder {
     ) -> DenseMaps;
 }
 
-/// The generic dense model: its tower head's sets.
+/// The generic dense model: its heads' sets.
 impl ImageDensePredictor for DensePredictionModel {
     fn dense_set_names(&self) -> Vec<String> {
         self.set_names().into_iter().map(String::from).collect()
     }
 
-    fn dense_strides(&self) -> Vec<[usize; 2]> {
-        self.level_strides()
+    fn dense_set_strides(
+        &self,
+        name: &str,
+    ) -> Option<Vec<[usize; 2]>> {
+        let at = self.set_names().iter().position(|n| *n == name)?;
+        self.set_strides().into_iter().nth(at)
     }
 
     fn forward_dense(
@@ -92,12 +102,14 @@ impl ImageDensePredictor for DensePredictionModel {
         let sets = names
             .into_iter()
             .zip(self.forward(images))
-            .map(|(name, maps)| DenseMapSet { name, maps })
+            .zip(self.set_strides())
+            .map(|((name, maps), strides)| DenseMapSet {
+                name,
+                maps,
+                strides,
+            })
             .collect();
-        DenseMaps {
-            sets,
-            strides: self.level_strides(),
-        }
+        DenseMaps { sets }
     }
 }
 
@@ -137,6 +149,7 @@ mod tests {
                     dense_prediction::{
                         DenseBackbone,
                         DenseBackboneConfig,
+                        DenseHeadConfig,
                         DensePredictionConfig,
                     },
                 },
@@ -197,7 +210,7 @@ mod tests {
                     )],
                 )],
             ),
-            PyramidTowerHeadConfig::new(
+            vec![DenseHeadConfig::Towers(PyramidTowerHeadConfig::new(
                 vec![6, 16],
                 vec![
                     PyramidTowerSetConfig::new(
@@ -209,13 +222,14 @@ mod tests {
                         vec![conv([6, 2], 1, 1), conv([16, 2], 1, 1)],
                     ),
                 ],
-            ),
+            ))],
         )
         .init(&cpu_device())
     }
 
     /// The dense outputs are the model's raw maps under their sets' names,
-    /// with the levels' strides; its features are the backbone's last stage.
+    /// each set with its maps' strides (a tower set's the levels'); its
+    /// features are the backbone's last stage.
     #[test]
     #[serial]
     fn test_dense_model_seam() {
@@ -225,15 +239,19 @@ mod tests {
 
         assert_eq!(predictor.input_channels(), 3);
         assert_eq!(predictor.dense_set_names(), vec!["boxes", "classes"]);
-        assert_eq!(predictor.dense_strides(), vec![[4, 4], [8, 8]]);
+        assert_eq!(
+            predictor.dense_set_strides("classes"),
+            Some(vec![[4, 4], [8, 8]])
+        );
+        assert_eq!(predictor.dense_set_strides("masks"), None);
 
         let mut dense = predictor.forward_dense(images.clone());
-        assert_eq!(dense.strides, vec![[4, 4], [8, 8]]);
         let expected = model.forward(images.clone());
         assert_eq!(dense.set("classes").unwrap().maps.len(), 2);
         let boxes = dense.take("boxes").unwrap();
+        assert_eq!(boxes.strides, vec![[4, 4], [8, 8]]);
         assert!(dense.set("boxes").is_none());
-        for (map, want) in boxes.into_iter().zip(&expected[0]) {
+        for (map, want) in boxes.maps.into_iter().zip(&expected[0]) {
             map.into_data()
                 .assert_approx_eq::<f32>(&want.clone().into_data(), Tolerance::default());
         }

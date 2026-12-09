@@ -1,4 +1,4 @@
-//! `DensePredictionModel`: a backbone, a pyramid fusion and a tower head.
+//! `DensePredictionModel`: a backbone, a pyramid fusion and heads.
 
 use alloc::{
     format,
@@ -67,11 +67,124 @@ pub trait DensePredictionMeta {
     /// `[height, width]`, finest first.
     fn level_strides(&self) -> Vec<[usize; 2]>;
 
-    /// The head's tower sets' names, in order.
+    /// The heads' sets' names, in order: each head's, in the heads' order.
     fn set_names(&self) -> Vec<&str>;
 
-    /// Each set's output channels per level: `[set][level]`.
+    /// Each set's output channels per map: `[set][map]`.
     fn out_channels(&self) -> Vec<Vec<usize>>;
+
+    /// Each set's maps' strides, `[height, width]`: `[set][map]`. A tower
+    /// set's are the levels'.
+    fn set_strides(&self) -> Vec<Vec<[usize; 2]>>;
+}
+
+/// [`DenseHead`] Config: one head over the fused levels.
+#[derive(Config, Debug)]
+pub enum DenseHeadConfig {
+    /// Per-level towers, in named sets.
+    Towers(PyramidTowerHeadConfig),
+}
+
+impl DenseHeadConfig {
+    /// The head's towers, when it is a tower head.
+    pub fn as_towers(&self) -> Option<&PyramidTowerHeadConfig> {
+        match self {
+            Self::Towers(c) => Some(c),
+        }
+    }
+
+    /// The level channels the head reads, finest first.
+    fn in_channels(&self) -> Vec<usize> {
+        match self {
+            Self::Towers(c) => c.in_channels(),
+        }
+    }
+
+    /// Its sets' names, in order.
+    fn set_names(&self) -> Vec<&str> {
+        match self {
+            Self::Towers(c) => c.set_names(),
+        }
+    }
+
+    /// Its sets' channels per map.
+    fn out_channels(&self) -> Vec<Vec<usize>> {
+        match self {
+            Self::Towers(c) => PyramidTowerHeadMeta::out_channels(c),
+        }
+    }
+
+    /// Its sets' strides per map, given the levels' `strides`.
+    fn set_strides(
+        &self,
+        strides: &[[usize; 2]],
+    ) -> Vec<Vec<[usize; 2]>> {
+        match self {
+            Self::Towers(c) => c.set_names().iter().map(|_| strides.to_vec()).collect(),
+        }
+    }
+
+    /// Checks it is valid.
+    fn try_validate(&self) -> BunsenResult<()> {
+        match self {
+            Self::Towers(c) => c.try_validate(),
+        }
+    }
+}
+
+impl ModuleInit<DenseHead> for DenseHeadConfig {
+    fn try_init(
+        &self,
+        device: &Device,
+    ) -> BunsenResult<DenseHead> {
+        Ok(match self {
+            Self::Towers(c) => DenseHead::Towers(c.try_init(device)?),
+        })
+    }
+}
+
+/// One head of a [`DensePredictionModel`]: what it predicts from the fused
+/// levels, as named sets of raw maps.
+#[derive(Module, Debug)]
+pub enum DenseHead {
+    /// Per-level towers, in named sets.
+    Towers(PyramidTowerHead),
+}
+
+impl DenseHead {
+    /// Its sets' names, in order.
+    pub fn set_names(&self) -> Vec<&str> {
+        match self {
+            Self::Towers(h) => h.set_names(),
+        }
+    }
+
+    /// Its sets' channels per map.
+    pub fn out_channels(&self) -> Vec<Vec<usize>> {
+        match self {
+            Self::Towers(h) => PyramidTowerHeadMeta::out_channels(h),
+        }
+    }
+
+    /// Its sets' strides per map, given the levels' `strides`.
+    pub fn set_strides(
+        &self,
+        strides: &[[usize; 2]],
+    ) -> Vec<Vec<[usize; 2]>> {
+        match self {
+            Self::Towers(h) => h.set_names().iter().map(|_| strides.to_vec()).collect(),
+        }
+    }
+
+    /// Its raw maps over the fused `levels`, finest first: `[set][map]`.
+    pub fn forward(
+        &self,
+        levels: Vec<Tensor<4>>,
+    ) -> Vec<Vec<Tensor<4>>> {
+        match self {
+            Self::Towers(h) => h.forward(levels),
+        }
+    }
 }
 
 /// [`DenseBackbone`] Config.
@@ -228,14 +341,16 @@ pub struct DensePredictionConfig {
     /// The fusion over the tapped maps.
     pub fusion: PyramidFusionConfig,
 
-    /// The head over the fused levels.
-    pub head: PyramidTowerHeadConfig,
+    /// The heads over the fused levels, in order; their sets' names
+    /// distinct.
+    pub heads: Vec<DenseHeadConfig>,
 }
 
 impl DensePredictionConfig {
     /// Validates the model: each part valid; the taps strictly increasing
     /// within the backbone's feature maps; the tapped maps' channels the
-    /// fusion's inputs, and its outputs the head's.
+    /// fusion's inputs, and its outputs every head's; at least one head, the
+    /// heads' sets' names distinct.
     ///
     /// # Errors
     ///
@@ -282,17 +397,35 @@ impl DensePredictionConfig {
             .into());
         }
         let levels = self.fusion.try_out_channels().context("fusion")?;
-        self.head.try_validate().context("head")?;
-        let head_in = self.head.in_channels();
-        if levels != head_in {
-            return Err(ConstraintError::new(
+        if self.heads.is_empty() {
+            return Err(ConstraintError::zero_or_empty(OWNER, "heads").into());
+        }
+        for (i, head) in self.heads.iter().enumerate() {
+            head.try_validate().with_context(|| format!("heads[{i}]"))?;
+            let head_in = head.in_channels();
+            if levels != head_in {
+                return Err(ConstraintError::new(
+                    OWNER,
+                    format!("heads[{i}].in_channels"),
+                    Rule::Relation {
+                        lhs: ("the fusion's out_channels".into(), format!("{levels:?}")),
+                        op: "==",
+                        rhs: (format!("heads[{i}].in_channels"), format!("{head_in:?}")),
+                    },
+                )
+                .into());
+            }
+        }
+        let names = self.set_names();
+        if let Some(name) = names
+            .iter()
+            .enumerate()
+            .find_map(|(i, n)| names[..i].contains(n).then_some(n))
+        {
+            return Err(ConstraintError::custom(
                 OWNER,
-                "head.in_channels",
-                Rule::Relation {
-                    lhs: ("the fusion's out_channels".into(), format!("{levels:?}")),
-                    op: "==",
-                    rhs: ("head.in_channels".into(), format!("{head_in:?}")),
-                },
+                "heads",
+                format!("two sets are named {name:?}: the heads' sets' names are distinct"),
             )
             .into());
         }
@@ -315,11 +448,19 @@ impl DensePredictionMeta for DensePredictionConfig {
     }
 
     fn set_names(&self) -> Vec<&str> {
-        self.head.set_names()
+        self.heads.iter().flat_map(|h| h.set_names()).collect()
     }
 
     fn out_channels(&self) -> Vec<Vec<usize>> {
-        PyramidTowerHeadMeta::out_channels(&self.head)
+        self.heads.iter().flat_map(|h| h.out_channels()).collect()
+    }
+
+    fn set_strides(&self) -> Vec<Vec<[usize; 2]>> {
+        let strides = self.level_strides();
+        self.heads
+            .iter()
+            .flat_map(|h| h.set_strides(&strides))
+            .collect()
     }
 }
 
@@ -333,15 +474,21 @@ impl ModuleInit<DensePredictionModel> for DensePredictionConfig {
             backbone: self.backbone.try_init(device).context("backbone")?,
             taps: self.taps.clone(),
             fusion: self.fusion.try_init(device).context("fusion")?,
-            head: self.head.try_init(device).context("head")?,
+            heads: self
+                .heads
+                .iter()
+                .enumerate()
+                .map(|(i, h)| h.try_init(device).with_context(|| format!("heads[{i}]")))
+                .collect::<BunsenResult<_>>()?,
         })
     }
 }
 
 /// A dense prediction model: a backbone's feature maps at several strides,
-/// a [`PyramidFusion`] over the tapped ones, and a [`PyramidTowerHead`] over
-/// the fused levels. It returns the head's raw maps; turning them into
-/// predictions (boxes, masks) is a decoder's, outside the model.
+/// a [`PyramidFusion`] over the tapped ones, and heads ([`DenseHead`]) over
+/// the fused levels, each its named sets of raw maps. It returns the heads'
+/// raw maps; turning them into predictions (boxes, masks) is a decoder's,
+/// outside the model.
 ///
 /// Built by [`DensePredictionConfig`].
 /// Implements [`DensePredictionMeta`].
@@ -357,8 +504,8 @@ pub struct DensePredictionModel {
     /// The fusion.
     pub fusion: PyramidFusion,
 
-    /// The head.
-    pub head: PyramidTowerHead,
+    /// The heads, in order.
+    pub heads: Vec<DenseHead>,
 }
 
 impl DensePredictionMeta for DensePredictionModel {
@@ -376,11 +523,19 @@ impl DensePredictionMeta for DensePredictionModel {
     }
 
     fn set_names(&self) -> Vec<&str> {
-        self.head.set_names()
+        self.heads.iter().flat_map(|h| h.set_names()).collect()
     }
 
     fn out_channels(&self) -> Vec<Vec<usize>> {
-        PyramidTowerHeadMeta::out_channels(&self.head)
+        self.heads.iter().flat_map(|h| h.out_channels()).collect()
+    }
+
+    fn set_strides(&self) -> Vec<Vec<[usize; 2]>> {
+        let strides = self.level_strides();
+        self.heads
+            .iter()
+            .flat_map(|h| h.set_strides(&strides))
+            .collect()
     }
 }
 
@@ -417,7 +572,7 @@ impl DensePredictionModel {
             .collect()
     }
 
-    /// The fused levels, finest first: the head's input.
+    /// The fused levels, finest first: the heads' input.
     ///
     /// # Arguments
     ///
@@ -429,7 +584,7 @@ impl DensePredictionModel {
         self.fusion.forward(self.forward_taps(images))
     }
 
-    /// The head's raw maps.
+    /// The heads' raw maps, each head's sets in turn.
     ///
     /// # Arguments
     ///
@@ -439,13 +594,18 @@ impl DensePredictionModel {
     ///
     /// # Returns
     ///
-    /// `[set][level]`: each tower set's raw map per level,
-    /// `[batch, out_channels[set][l], height / stride_l, width / stride_l]`.
+    /// `[set][map]`: each set's raw maps (a tower set's one per level),
+    /// `[batch, out_channels[set][m], height / stride_m, width / stride_m]`
+    /// for the set's [`set_strides`](DensePredictionMeta::set_strides).
     pub fn forward(
         &self,
         images: Tensor<4>,
     ) -> Vec<Vec<Tensor<4>>> {
-        self.head.forward(self.forward_levels(images))
+        let levels = self.forward_levels(images);
+        self.heads
+            .iter()
+            .flat_map(|h| h.forward(levels.clone()))
+            .collect()
     }
 }
 
@@ -527,8 +687,9 @@ mod tests {
         )
     }
 
-    /// Taps 1-3 (8, 16, 32 channels), a top-down pass to 12 and 6, a head
-    /// of 5 box and 2 class channels.
+    /// Taps 1-3 (8, 16, 32 channels), a top-down pass to 12 and 6; two heads:
+    /// towers of 5 box and 2 class channels, and towers of 3 `extra`
+    /// channels.
     fn config() -> DensePredictionConfig {
         let up = |[r#in, out]: [usize; 2]| {
             PyramidStepConfig::new(PyramidResampleConfig::Nearest(2), conv([r#in, out], 1, 1))
@@ -545,19 +706,28 @@ mod tests {
                     vec![up([32 + 16, 12]), up([12 + 8, 6])],
                 )],
             ),
-            PyramidTowerHeadConfig::new(
-                levels.to_vec(),
-                vec![
-                    PyramidTowerSetConfig::new(
-                        "boxes".to_string(),
-                        levels.iter().map(|&c| tower(c, 5)).collect(),
-                    ),
-                    PyramidTowerSetConfig::new(
-                        "classes".to_string(),
-                        levels.iter().map(|&c| tower(c, 2)).collect(),
-                    ),
-                ],
-            ),
+            vec![
+                DenseHeadConfig::Towers(PyramidTowerHeadConfig::new(
+                    levels.to_vec(),
+                    vec![
+                        PyramidTowerSetConfig::new(
+                            "boxes".to_string(),
+                            levels.iter().map(|&c| tower(c, 5)).collect(),
+                        ),
+                        PyramidTowerSetConfig::new(
+                            "classes".to_string(),
+                            levels.iter().map(|&c| tower(c, 2)).collect(),
+                        ),
+                    ],
+                )),
+                DenseHeadConfig::Towers(PyramidTowerHeadConfig::new(
+                    levels.to_vec(),
+                    vec![PyramidTowerSetConfig::new(
+                        "extra".to_string(),
+                        levels.iter().map(|&c| tower(c, 3)).collect(),
+                    )],
+                )),
+            ],
         )
     }
 
@@ -569,13 +739,21 @@ mod tests {
             assert_eq!(meta.in_channels(), 3);
             assert_eq!(meta.taps(), vec![1, 2, 3]);
             assert_eq!(meta.level_strides(), vec![[4, 4], [8, 8], [16, 16]]);
-            assert_eq!(meta.set_names(), vec!["boxes", "classes"]);
-            assert_eq!(meta.out_channels(), vec![vec![5, 5, 5], vec![2, 2, 2]]);
+            assert_eq!(meta.set_names(), vec!["boxes", "classes", "extra"]);
+            assert_eq!(
+                meta.out_channels(),
+                vec![vec![5, 5, 5], vec![2, 2, 2], vec![3, 3, 3]]
+            );
+            assert_eq!(
+                meta.set_strides(),
+                vec![vec![[4, 4], [8, 8], [16, 16]]; 3],
+                "a tower set's strides are the levels'"
+            );
         }
     }
 
-    /// The forward is the head over the fusion over the tapped stage maps,
-    /// each raw map at its level's stride.
+    /// The forward is each head over the fusion over the tapped stage maps,
+    /// the heads' sets in turn, each raw map at its level's stride.
     #[test]
     #[serial]
     fn test_forward_composes() {
@@ -586,7 +764,13 @@ mod tests {
         let DenseBackbone::ConvNet(net) = &model.backbone;
         let maps = net.stage_maps(images.clone());
         let taps: Vec<_> = [1, 2, 3].iter().map(|&t| maps[t].clone()).collect();
-        let expected = model.head.forward(model.fusion.forward(taps));
+        let levels = model.fusion.forward(taps);
+        let expected: Vec<_> = model
+            .heads
+            .iter()
+            .flat_map(|h| h.forward(levels.clone()))
+            .collect();
+        assert_eq!(expected.len(), 3);
 
         let out = model.forward(images);
         for (set, expected) in out.into_iter().zip(expected) {
@@ -601,8 +785,8 @@ mod tests {
     }
 
     /// Empty, out-of-range or unordered taps; taps the fusion does not take;
-    /// a fusion the head does not take; a backbone with a classifier or
-    /// pre-pool layers are `Illegal`.
+    /// no heads, a fusion a head does not take, or two sets of one name; a
+    /// backbone with a classifier or pre-pool layers are `Illegal`.
     #[test]
     fn test_illegal() {
         let with = |f: fn(&mut DensePredictionConfig)| {
@@ -623,9 +807,19 @@ mod tests {
             .constraint("DensePredictionConfig", "fusion.in_channels")
             .assert_err(&with(|c| c.taps = vec![0, 2, 3]));
         ErrorMatcher::illegal()
-            .constraint("DensePredictionConfig", "head.in_channels")
+            .constraint("DensePredictionConfig", "heads[0].in_channels")
             .assert_err(&with(|c| {
                 c.fusion.passes[0].steps[1].fuse = conv([12 + 8, 7], 1, 1);
+            }));
+        ErrorMatcher::illegal()
+            .constraint("DensePredictionConfig", "heads")
+            .assert_err(&with(|c| c.heads.clear()));
+        ErrorMatcher::illegal()
+            .constraint("DensePredictionConfig", "heads")
+            .message_contains("\"boxes\"")
+            .assert_err(&with(|c| {
+                let first = c.heads[0].clone();
+                c.heads.push(first);
             }));
         ErrorMatcher::illegal()
             .constraint("DensePredictionConfig", "backbone.head")

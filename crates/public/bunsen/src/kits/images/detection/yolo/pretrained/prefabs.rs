@@ -217,8 +217,8 @@ mod tests {
             assert_eq!(structure.fusion.out_channels(), levels.to_vec(), "{name}");
             let depthwise = !name.starts_with("yolov8");
             let copies = if name.starts_with("yolo26") { 2 } else { 1 };
-            let lens: Vec<usize> = structure
-                .head
+            let towers = structure.heads[0].as_towers().expect("towers");
+            let lens: Vec<usize> = towers
                 .sets
                 .iter()
                 .map(|set| set.towers[0].steps.len())
@@ -227,7 +227,7 @@ mod tests {
             assert_eq!(lens, copy.repeat(copies), "{name}");
             let width = |set: usize, step: usize| {
                 let crate::blocks::maps::MapStep2dConfig::Conv(block) =
-                    &structure.head.sets[set].towers[0].steps[step]
+                    &towers.sets[set].towers[0].steps[step]
                 else {
                     panic!("a conv");
                 };
@@ -240,11 +240,7 @@ mod tests {
                 "{name}"
             );
             let bins = if name.starts_with("yolo26") { 1 } else { 16 };
-            assert_eq!(
-                structure.head.out_channels()[0],
-                vec![4 * bins; 3],
-                "{name}"
-            );
+            assert_eq!(towers.out_channels()[0], vec![4 * bins; 3], "{name}");
         }
     }
 }

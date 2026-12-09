@@ -25,6 +25,7 @@ use crate::{
                 conv_net::ConvNetStructureConfig,
                 dense_prediction::{
                     DenseBackboneConfig,
+                    DenseHeadConfig,
                     DensePredictionConfig,
                     DensePredictionModel,
                 },
@@ -108,7 +109,7 @@ pub fn toy_detector() -> DensePredictionModel {
                 )],
             )],
         ),
-        PyramidTowerHeadConfig::new(
+        vec![DenseHeadConfig::Towers(PyramidTowerHeadConfig::new(
             vec![6, 16],
             vec![
                 PyramidTowerSetConfig::new(
@@ -120,7 +121,7 @@ pub fn toy_detector() -> DensePredictionModel {
                     vec![plain([6, 3]), plain([16, 3])],
                 ),
             ],
-        ),
+        ))],
     )
     .init(&cpu_device())
 }
