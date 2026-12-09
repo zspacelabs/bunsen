@@ -183,10 +183,11 @@ pub fn fixture_path(row: &str) -> PathBuf {
 }
 
 /// The key of an eval transform's preprocessed inputs: the first 16 hex
-/// digits of the SHA-256 of its JSON. Rows of one transform share inputs.
+/// digits of the SHA-256 of its JSON, its unset fields left out
+/// ([`config_key`](validation_support::config_key)). Rows of one transform
+/// share inputs.
 pub fn input_key(transform: &ImageEvalTransformConfig) -> String {
-    let json = serde_json::to_vec(transform).expect("a transform serializes");
-    hex(&Sha256::digest(&json))[..16].to_string()
+    validation_support::config_key(transform)
 }
 
 /// Lowercase hex.
