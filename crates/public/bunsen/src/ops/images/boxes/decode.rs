@@ -41,7 +41,7 @@ impl BoxDistanceEncoding {
 }
 
 /// How a dense detector's raw box maps decode to boxes.
-#[derive(Config, Debug)]
+#[derive(Config, Debug, PartialEq)]
 pub struct BoxDecodeConfig {
     /// The distance encoding.
     pub distances: BoxDistanceEncoding,

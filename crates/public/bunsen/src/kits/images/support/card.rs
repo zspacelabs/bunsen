@@ -1,9 +1,35 @@
-//! What a pretrained image model comes with: its eval transform and labels.
+//! What a pretrained image model comes with: its eval transform, labels and
+//! decode.
+
+use alloc::string::String;
 
 use super::{
     labels::ImageLabelSet,
     transform::ImageEvalTransformConfig,
 };
+use crate::ops::images::boxes::{
+    BoxDecodeConfig,
+    BoxSelectionConfig,
+};
+
+/// How a dense detector's outputs become detections: which of its
+/// [`DenseMaps`](super::dense::DenseMaps) sets are its boxes and its class
+/// scores, how the boxes decode, and how detections are selected. The class
+/// maps' values are logits: a sigmoid makes each class's score.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ImageDetectionCard {
+    /// The set of raw box maps.
+    pub box_set: String,
+
+    /// The set of raw class maps (logits).
+    pub class_set: String,
+
+    /// How the box maps decode.
+    pub decode: BoxDecodeConfig,
+
+    /// How detections are selected.
+    pub selection: BoxSelectionConfig,
+}
 
 /// The key of a classifier's label set (its synsets) in an image build's
 /// resource set.
@@ -18,7 +44,8 @@ pub const LABEL_NAMES: &str = "label_names";
 pub const EVAL_TRANSFORM: &str = "eval_transform";
 
 /// What a pretrained image model comes with, beside its weights: the eval
-/// transform its images go through, and the labels of its classes.
+/// transform its images go through, the labels of its classes, and, for a
+/// detector, how its outputs become detections.
 ///
 /// A build states them: its [`EVAL_TRANSFORM`] argument, else its timm
 /// `config.json`'s `pretrained_cfg` (bound as `config`), else the transform's
@@ -30,6 +57,9 @@ pub struct ImageModelCard {
 
     /// The classes' labels, when the build binds them.
     pub labels: Option<ImageLabelSet>,
+
+    /// A detector's decode and selection; `None` for other models.
+    pub detection: Option<ImageDetectionCard>,
 }
 
 impl ImageModelCard {
@@ -38,7 +68,16 @@ impl ImageModelCard {
         Self {
             transform,
             labels: None,
+            detection: None,
         }
+    }
+
+    /// The card with `detection`.
+    pub fn with_detection(
+        self,
+        detection: Option<ImageDetectionCard>,
+    ) -> Self {
+        Self { detection, ..self }
     }
 
     /// The card with `labels`.
@@ -92,7 +131,11 @@ impl ImageModelCard {
             }
             None => None,
         };
-        Ok(Self { transform, labels })
+        Ok(Self {
+            transform,
+            labels,
+            detection: None,
+        })
     }
 
     /// The card, checked against a head of `n_classes` classes: its labels,
