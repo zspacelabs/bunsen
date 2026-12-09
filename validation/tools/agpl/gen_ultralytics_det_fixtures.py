@@ -33,7 +33,13 @@ photo, as float32:
 - `detections_<photo>`: the selected detections, `[n, 6]`: corners in source pixels, score,
   class.
 
-Its safetensors metadata holds the row, the input key and each input's SHA-256 (of its float32
+A detector with a second tower copy (YOLO26's) is held in bunsen's default mode for it, top-k on
+the second copy: its raw means, best points and decode are the second copy's (decoded by the
+package, the head's first towers swapped for the second's for one forward), and its detections
+the head's own top-k (`max_det` pairs) above the confidence threshold. `suppression_<photo>`
+holds the first copy's suppressed detections beside them, the predictor's own default.
+
+Its safetensors metadata holds the row, the modes (the fixture's first), the input key and each input's SHA-256 (of its float32
 bytes) and size, the photos' files and sizes, the predictor's arguments, `TOP_K`, the versions
 below, and the release file's own facts: the version that saved it, its class names, its head's
 bins, classes and strides, its batch norms' epsilons, and its activations' kinds.
@@ -114,6 +120,20 @@ def facts(net: torch.nn.Module) -> dict:
     }
 
 
+def second_copy_decoded(net: torch.nn.Module, x: torch.Tensor) -> torch.Tensor:
+    """The head's decoded predictions from its second tower copy: its first copy's towers
+    swapped for the second's for one forward (the package's own decode, of the other towers)."""
+    head = net.model[-1]
+    first = head.cv2, head.cv3
+    head.cv2, head.cv3 = head.one2one_cv2, head.one2one_cv3
+    try:
+        with torch.no_grad():
+            y, _ = net(x)
+    finally:
+        head.cv2, head.cv3 = first
+    return y
+
+
 def sha256(t: torch.Tensor) -> str:
     return hashlib.sha256(t.contiguous().numpy().tobytes()).hexdigest()
 
@@ -165,16 +185,29 @@ def main(plan_path: str) -> None:
         # release's own, pinned by digest in the catalog and checked by bunsen's cache.
         checkpoint = torch.load(row["checkpoint"], map_location="cpu", weights_only=False)
         net = checkpoint["model"].to(torch.float64).eval()
+        head = net.model[-1]
+        # A detector with a second tower copy (YOLO26's): its fixture follows bunsen's default
+        # mode, top-k on the second copy; its suppression on the first is checked beside it.
+        two_copies = hasattr(head, "one2one_cv2")
+        if two_copies:
+            head.end2end = False
         tensors: dict = {}
         found = {}
         for stem, x in batch.items():
+            x64 = x.to(torch.float64)
             with torch.no_grad():
-                y, raw = net(x.to(torch.float64))
-            parts = torch.cat([raw["boxes"][0], raw["scores"][0]], 0)
+                y, raw = net(x64)
+            if two_copies:
+                o2o = raw["one2one"]
+                parts = torch.cat([o2o["boxes"][0], o2o["scores"][0]], 0)
+                mode_y = second_copy_decoded(net, x64)
+            else:
+                parts = torch.cat([raw["boxes"][0], raw["scores"][0]], 0)
+                mode_y = y
             tensors[f"raw_mean_{stem}"] = parts.mean(1)
             tensors[f"raw_mean_abs_{stem}"] = parts.abs().mean(1)
 
-            pred = y[0]
+            pred = mode_y[0]
             best = pred[4:].max(0).values
             top = torch.argsort(best, descending=True, stable=True)[:TOP_K]
             cxcy, wh = pred[:2, top], pred[2:4, top]
@@ -193,9 +226,22 @@ def main(plan_path: str) -> None:
                 end2end=False,
             )
             kept[:, :4] = ops.scale_boxes(x.shape[2:], kept[:, :4], sources[stem].shape)
-            tensors[f"detections_{stem}"] = kept[:, :6]
+            if two_copies:
+                tensors[f"suppression_{stem}"] = kept[:, :6]
+                # The head's own top-k of the second copy, then the predictor's threshold.
+                head.end2end, head.max_det = True, args["max_det"]
+                with torch.no_grad():
+                    out = net(x64)
+                head.end2end = False
+                rows = (out[0] if isinstance(out, (tuple, list)) else out)[0]
+                top_k = rows[rows[:, 4] > args["conf"]].clone()
+                top_k[:, :4] = ops.scale_boxes(x.shape[2:], top_k[:, :4], sources[stem].shape)
+                selected = top_k
+            else:
+                selected = kept
+            tensors[f"detections_{stem}"] = selected[:, :6]
             found[stem] = [
-                (int(c), round(float(s), 3)) for c, s in zip(kept[:, 5], kept[:, 4])
+                (int(c), round(float(s), 3)) for c, s in zip(selected[:, 5], selected[:, 4])
             ]
 
             # The predictor's own float32 run, as a cross-check of the selection path.
@@ -221,6 +267,7 @@ def main(plan_path: str) -> None:
             ),
             "predictor": json.dumps(args),
             "top_k": str(TOP_K),
+            "modes": json.dumps(["top-k", "suppression"] if two_copies else ["suppression"]),
             "saved_by": str(checkpoint.get("version")),
             **facts(net),
             **versions,

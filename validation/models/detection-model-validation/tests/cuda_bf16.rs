@@ -40,15 +40,15 @@ use detection_model_validation::{
 ///
 /// Measured (2026-12-09, card 1), each conv block's norm and activation in
 /// f32 (its f32 island, the norms placed in f32 at load) and the grouped
-/// convs summing in f32: at most 0.0094 on a raw channel's mean, 3.9 input
-/// pixels on a decoded corner (`yolo11m`) and 0.105 on a class score at a
+/// convs summing in f32: at most 0.0094 on a raw channel's mean, 4.6 input
+/// pixels on a decoded corner (`yolo26n`) and 0.105 on a class score at a
 /// best point (`yolo11x`'s goldfish, scoring 0.35; the reference's own f16,
 /// torch on the CPU, is 0.069 there; every other row 0.031 or less). Every
-/// photo's detections are the reference's, their scores within 0.0025, their
-/// corners within 1.3 source pixels but one: `yolo11s`'s cat, a
-/// neighbouring point of a near-equal score winning the suppression, matched
-/// at `IoU` 0.957; and `yolo11x`'s banana scoring 0.2500, the threshold, which
-/// f16 drops. The bounds are about twice the largest.
+/// photo's detections are the reference's, in each mode, their scores within
+/// 0.0081 (`yolo26n`), their corners within 1.3 source pixels but one:
+/// `yolo11s`'s cat, a neighbouring point of a near-equal score winning the
+/// suppression, matched at `IoU` 0.957; and `yolo11x`'s banana scoring 0.2500,
+/// the threshold, which f16 drops. The bounds are about twice the largest.
 const F16: Tolerances = Tolerances {
     raw_mean: Tolerance {
         relative: 0.0,
@@ -56,7 +56,7 @@ const F16: Tolerances = Tolerances {
     },
     corner: Tolerance {
         relative: 0.0,
-        absolute: 8.0,
+        absolute: 10.0,
     },
     score: Tolerance {
         relative: 0.0,
@@ -65,7 +65,7 @@ const F16: Tolerances = Tolerances {
     detection: DetectionTolerance {
         corner: 2.0,
         min_iou: Some(0.95),
-        score: 0.01,
+        score: 0.02,
     },
 };
 
@@ -159,5 +159,35 @@ mod f16 {
     #[serial_test::serial]
     fn yolo11x() {
         check_f16_row("ultralytics/yolo11x");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo26n() {
+        check_f16_row("ultralytics/yolo26n");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo26s() {
+        check_f16_row("ultralytics/yolo26s");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo26l() {
+        check_f16_row("ultralytics/yolo26l");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo26m() {
+        check_f16_row("ultralytics/yolo26m");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo26x() {
+        check_f16_row("ultralytics/yolo26x");
     }
 }

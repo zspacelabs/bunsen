@@ -1318,6 +1318,39 @@ crates:
         core: false
         dtypes: [f32, bf16]
         varies: repeats yolo11m at another scale
+      ultralytics/yolo26n:
+        size: small
+        gb: 0.006
+        core: true
+        dtypes: [f32, bf16]
+        varies: YOLO26 detection - direct distances, a residual pooling aggregation, nested fusion
+          blocks ending in a pair then an attention layer, two tower copies; top-k (its default)
+          and suppression
+      ultralytics/yolo26s:
+        size: small
+        gb: 0.020
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo26n at another scale
+      ultralytics/yolo26m:
+        size: small
+        gb: 0.044
+        core: true
+        dtypes: [f32, bf16]
+        varies: YOLO26's m, l and x rule in a detector - every backbone block nested, widths
+          capped at 512
+      ultralytics/yolo26l:
+        size: small
+        gb: 0.053
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo26m at another scale
+      ultralytics/yolo26x:
+        size: small
+        gb: 0.119
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo26m at another scale
   laya:
     package: laya-model-validation
     features: [checkpoints, gpu-tests]
