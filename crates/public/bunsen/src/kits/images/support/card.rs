@@ -37,6 +37,22 @@ pub struct ImageDetectionMode {
 
     /// How detections are selected.
     pub selection: BoxSelectionConfig,
+
+    /// The sets an instance mask per detection is made from, for a
+    /// segmenting detector; `None` for boxes alone.
+    pub masks: Option<DetectionMaskSets>,
+}
+
+/// A segmenting detector's mask sets: each detection's mask is its point's
+/// coefficients over the prototypes
+/// ([`assemble_masks`](crate::ops::images::masks::assemble_masks)).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DetectionMaskSets {
+    /// The set of per-level mask-coefficient maps (`[batch, c, h_l, w_l]`).
+    pub coefficients: String,
+
+    /// The set of the prototype map: one, `[batch, c, h_p, w_p]`.
+    pub prototypes: String,
 }
 
 /// How a dense detector's outputs become detections: its modes, the first
@@ -282,6 +298,7 @@ mod tests {
             class_set: alloc::format!("{name}-classes"),
             decode: BoxDecodeConfig::new(BoxDistanceEncoding::Direct),
             selection: BoxSelectionConfig::new().with_mode(BoxSelectionMode::TopK),
+            masks: None,
         };
         let card = ImageDetectionCard {
             modes: vec![mode("top-k"), mode("suppression"), mode("other")],
