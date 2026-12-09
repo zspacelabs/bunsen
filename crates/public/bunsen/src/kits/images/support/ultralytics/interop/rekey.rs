@@ -5,7 +5,14 @@ use alloc::{
     string::String,
 };
 
-use crate::burner::module::Rekey;
+use crate::{
+    blocks::maps::{
+        MapAggregate2dConfig,
+        MapAggregateEntryConfig,
+        MapStep2dConfig,
+    },
+    burner::module::Rekey,
+};
 
 /// The prefix of layer `index`'s tensors: `model.{index}.`.
 pub fn ultralytics_layer_prefix(index: usize) -> String {
@@ -53,4 +60,112 @@ pub fn ultralytics_layers_rekey(layers: impl IntoIterator<Item = (usize, String,
         Rekey::keep_rest().drop_suffix(".num_batches_tracked"),
         |rekey, (index, to, sub)| rekey.mount(ultralytics_layer_prefix(index), to, sub),
     )
+}
+
+/// A residual pair's names: its convs (`cv1`, `cv2`) onto its path's
+/// steps.
+fn pair_rekey() -> Rekey {
+    Rekey::keep_rest()
+        .mount("cv1.", "path.steps.0.", ultralytics_conv_rekey())
+        .mount("cv2.", "path.steps.1.", ultralytics_conv_rekey())
+}
+
+/// A spatial attention's names: its fused projection (`qkv`), positional
+/// branch (`pe`) and output projection (`proj`).
+fn attention_rekey() -> Rekey {
+    Rekey::keep_rest()
+        .mount("qkv.", "qkv.", ultralytics_conv_rekey())
+        .mount("pe.", "positional.", ultralytics_conv_rekey())
+        .mount("proj.", "projection.", ultralytics_conv_rekey())
+}
+
+/// An aggregation's names, by its shape:
+/// - an entry of halves: its conv (`cv1`) onto the entry, the fuse (`cv2`) onto
+///   the fuse;
+/// - an entry of two projections (a nested aggregation): the chain's (`cv1`)
+///   and the bypass's (`cv2`) onto the entry's, the fuse (`cv3`) onto the fuse;
+/// - a chain of units (`m.{j}`): a residual pair's convs, or a nested
+///   aggregation's, onto chain step `j`;
+/// - a chain of attention layers (`m.{i}`, each two residual steps): the
+///   attention (`attn`) onto step `2i`'s, the feed-forward's convs (`ffn.0`,
+///   `ffn.1`) onto step `2i + 1`'s path.
+fn aggregation_rekey(agg: &MapAggregate2dConfig) -> Rekey {
+    let rekey = match &agg.entry {
+        MapAggregateEntryConfig::Projections(_) => Rekey::keep_rest()
+            .mount("cv1.", "entry.chain.", ultralytics_conv_rekey())
+            .mount("cv2.", "entry.bypass.", ultralytics_conv_rekey())
+            .mount("cv3.", "fuse.", ultralytics_conv_rekey()),
+        MapAggregateEntryConfig::Halves(_) | MapAggregateEntryConfig::Whole(_) => {
+            Rekey::keep_rest()
+                .mount("cv1.", "entry.", ultralytics_conv_rekey())
+                .mount("cv2.", "fuse.", ultralytics_conv_rekey())
+        }
+    };
+    let attention_layers = matches!(
+        agg.chain.steps.first(),
+        Some(MapStep2dConfig::Residual(r))
+            if matches!(r.path.steps.first(), Some(MapStep2dConfig::SpatialAttention(_)))
+    );
+    if attention_layers {
+        return (0..agg.chain.steps.len() / 2).fold(rekey, |rekey, i| {
+            rekey
+                .mount(
+                    format!("m.{i}.attn."),
+                    format!("chain.steps.{}.path.steps.0.", 2 * i),
+                    attention_rekey(),
+                )
+                .mount(
+                    format!("m.{i}.ffn.0."),
+                    format!("chain.steps.{}.path.steps.0.", 2 * i + 1),
+                    ultralytics_conv_rekey(),
+                )
+                .mount(
+                    format!("m.{i}.ffn.1."),
+                    format!("chain.steps.{}.path.steps.1.", 2 * i + 1),
+                    ultralytics_conv_rekey(),
+                )
+        });
+    }
+    match agg.chain.steps.first() {
+        Some(MapStep2dConfig::Aggregate(nested)) => {
+            rekey.mount_indexed("m.", "chain.steps.", aggregation_rekey(nested))
+        }
+        _ => rekey.mount_indexed("m.", "chain.steps.", pair_rekey()),
+    }
+}
+
+/// A layer-table step's names onto a map step of a YOLO model's: a conv
+/// block's (`conv`, `bn`), or an aggregation's, by its shape:
+/// - an entry of halves or a whole entry: its conv (`cv1`) onto the entry, the
+///   fuse (`cv2`) onto the fuse;
+/// - an entry of two projections (a nested aggregation): the chain's (`cv1`)
+///   and the bypass's (`cv2`) onto the entry's, the fuse (`cv3`) onto the fuse;
+/// - a chain of pairs or nested aggregations (`m.{j}`) onto chain step `j`;
+/// - a chain of attention layers (`m.{i}`): the attention (`attn`) onto step
+///   `2i`'s, the feed-forward's convs (`ffn.0`, `ffn.1`) onto step `2i + 1`'s
+///   path.
+///
+/// ```rust
+/// use bunsen::{
+///     blocks::{
+///         conv::ConvBlock2dConfig,
+///         maps::MapStep2dConfig,
+///     },
+///     kits::images::support::ultralytics::interop::ultralytics_step_rekey,
+/// };
+/// use burn::nn::conv::Conv2dConfig;
+///
+/// let conv = MapStep2dConfig::Conv(ConvBlock2dConfig::new(
+///     Conv2dConfig::new([3, 8], [3, 3]),
+/// ));
+/// assert_eq!(
+///     ultralytics_step_rekey(&conv).apply("bn.weight").as_deref(),
+///     Some("norm.weight")
+/// );
+/// ```
+pub fn ultralytics_step_rekey(step: &MapStep2dConfig) -> Rekey {
+    match step {
+        MapStep2dConfig::Aggregate(agg) => aggregation_rekey(agg),
+        _ => ultralytics_conv_rekey(),
+    }
 }

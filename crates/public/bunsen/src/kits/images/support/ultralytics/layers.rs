@@ -1,0 +1,266 @@
+//! The YOLO releases' size rule and layer-table blocks.
+
+use alloc::vec;
+
+use burn::{
+    config::Config,
+    nn::{
+        BatchNormConfig,
+        PaddingConfig2d,
+        conv::Conv2dConfig,
+    },
+};
+
+use crate::blocks::{
+    activation::BunsenActivationConfig,
+    conv::ConvBlock2dConfig,
+    images::attention::SpatialSelfAttentionConfig,
+    maps::{
+        MapAggregate2dConfig,
+        MapAggregateEntryConfig,
+        MapAggregateKeep,
+        MapAggregateOrder,
+        MapAggregateProjectionsConfig,
+        MapResidual2dConfig,
+        MapSeq2dConfig,
+        MapStep2dConfig,
+    },
+};
+
+/// Which generation's layer tables a YOLO model is built from. The
+/// variants describe the classification tables; a detection kit's tables
+/// extend them.
+#[derive(Config, Debug, Copy, PartialEq, Eq)]
+pub enum YoloGeneration {
+    /// `YOLOv8`: a stem conv, then four stages of a strided conv and a
+    /// cross-stage block of wide residual pairs (repeats `3, 6, 6, 3`,
+    /// nominal widths `128, 256, 512, 1024` on a 64-wide stem).
+    V8,
+
+    /// `YOLO11`: the same stem and strided convs (`128, 256, 512, 1024`);
+    /// each stage's cross-stage block (nominal widths `256, 512, 512, 1024`,
+    /// repeats 2) of narrow residual pairs in the first two stages (hidden a
+    /// quarter of the block's width) and nested aggregations in the last two
+    /// (hidden a half); and, after the last stage's block, an attention
+    /// aggregation (nominal width 1024, repeat 2).
+    V11,
+
+    /// `YOLO26`: `YOLO11`'s classification table, unchanged (its released
+    /// classifiers have `YOLO11`'s layers, arguments and tensor layout).
+    V26,
+}
+
+/// A YOLO model's size: the multiples its generation's nominal depths and
+/// widths are scaled by, and the cap on a nominal width.
+#[derive(Config, Debug, Copy, PartialEq)]
+pub struct YoloScaleConfig {
+    /// The depth multiple: a block of nominal repeat `n > 1` has
+    /// `max(round(n · depth), 1)` units, rounding ties to even; a block of 1
+    /// has 1.
+    pub depth: f64,
+
+    /// The width multiple: a layer of nominal width `c` has
+    /// `ceil(min(c, max_channels) · width / 8) · 8` channels.
+    pub width: f64,
+
+    /// The cap on a nominal width, before the multiple.
+    pub max_channels: usize,
+
+    /// Whether every cross-stage block's units are nested aggregations: the
+    /// rule of `YOLO11`'s and `YOLO26`'s sizes m, l and x. Otherwise only the
+    /// blocks whose table entry asks for them are. `YOLOv8` has none.
+    #[config(default = false)]
+    pub nested_units: bool,
+}
+
+impl YoloScaleConfig {
+    /// The channels of a layer of nominal width `nominal`.
+    pub fn channels(
+        &self,
+        nominal: usize,
+    ) -> usize {
+        let scaled = nominal.min(self.max_channels) as f64 * self.width;
+        (scaled / 8.0).ceil() as usize * 8
+    }
+
+    /// The units of a block of nominal repeat `nominal`.
+    pub fn repeats(
+        &self,
+        nominal: usize,
+    ) -> usize {
+        if nominal > 1 {
+            ((nominal as f64 * self.depth).round_ties_even() as usize).max(1)
+        } else {
+            nominal
+        }
+    }
+}
+
+/// A cross-stage block's units.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum YoloUnit {
+    /// Two `3x3` conv blocks on the hidden width, the input added.
+    WidePair,
+
+    /// Two `3x3` conv blocks through half the hidden width, the input added.
+    NarrowPair,
+
+    /// A nested aggregation of two wide pairs.
+    Nested,
+}
+
+/// The blocks of a YOLO layer table, as map steps: every conv block a
+/// bias-free conv, a batch norm at `norm_eps` and a `SiLU`, padded to keep
+/// its size before its stride.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct YoloLayers {
+    /// The batch norms' epsilon.
+    pub(crate) norm_eps: f64,
+}
+
+impl YoloLayers {
+    /// A conv block: a bias-free `kernel x kernel` conv at `stride`, padded
+    /// `kernel / 2`, a batch norm and a `SiLU`.
+    pub(crate) fn conv(
+        &self,
+        channels: [usize; 2],
+        kernel: usize,
+        stride: usize,
+    ) -> ConvBlock2dConfig {
+        let pad = kernel / 2;
+        ConvBlock2dConfig::new(
+            Conv2dConfig::new(channels, [kernel, kernel])
+                .with_stride([stride, stride])
+                .with_padding(PaddingConfig2d::Explicit(pad, pad, pad, pad))
+                .with_bias(false),
+        )
+        .with_norm(Some(
+            BatchNormConfig::new(0).with_epsilon(self.norm_eps).into(),
+        ))
+        .with_act(Some(BunsenActivationConfig::Silu))
+        .match_norm_features()
+    }
+
+    /// A conv block as [`conv`](Self::conv), without its activation.
+    pub(crate) fn linear_conv(
+        &self,
+        channels: [usize; 2],
+        kernel: usize,
+    ) -> ConvBlock2dConfig {
+        self.conv(channels, kernel, 1).with_act(None)
+    }
+
+    /// A residual pair on `channels` through `mid`: two `3x3` conv blocks,
+    /// the input added after them, nothing after the add.
+    pub(crate) fn residual_pair(
+        &self,
+        channels: usize,
+        mid: usize,
+    ) -> MapStep2dConfig {
+        MapStep2dConfig::Residual(MapResidual2dConfig::new(MapSeq2dConfig::convs(vec![
+            self.conv([channels, mid], 3, 1),
+            self.conv([mid, channels], 3, 1),
+        ])))
+    }
+
+    /// A nested aggregation on `channels`: two `1x1` projections to `g =
+    /// channels / 2` (the chain's input and the bypass), a chain of two wide
+    /// residual pairs on `g`, the last pair's output kept, the chain before
+    /// the bypass, a `1x1` fuse from `2g`.
+    pub(crate) fn nested(
+        &self,
+        channels: usize,
+    ) -> MapStep2dConfig {
+        let g = channels / 2;
+        MapStep2dConfig::Aggregate(
+            MapAggregate2dConfig::new(
+                MapAggregateEntryConfig::Projections(MapAggregateProjectionsConfig::new(
+                    self.conv([channels, g], 1, 1),
+                    self.conv([channels, g], 1, 1),
+                )),
+                MapSeq2dConfig::new(vec![self.residual_pair(g, g), self.residual_pair(g, g)]),
+                self.conv([2 * g, channels], 1, 1),
+            )
+            .with_keep(MapAggregateKeep::Last)
+            .with_order(MapAggregateOrder::ChainFirst),
+        )
+    }
+
+    /// One unit of `kind` on the hidden width `hidden`.
+    pub(crate) fn unit(
+        &self,
+        kind: YoloUnit,
+        hidden: usize,
+    ) -> MapStep2dConfig {
+        match kind {
+            YoloUnit::WidePair => self.residual_pair(hidden, hidden),
+            YoloUnit::NarrowPair => self.residual_pair(hidden, hidden / 2),
+            YoloUnit::Nested => self.nested(hidden),
+        }
+    }
+
+    /// The cross-stage aggregation from `in_channels` to `channels` through
+    /// the hidden width `hidden`, of `units` units of `kind`: an entry `1x1`
+    /// conv to `2 · hidden`, its halves the bypass and the chain's input; the
+    /// chain's input and every unit's output kept, the bypass first; a `1x1`
+    /// fuse from `(2 + units) · hidden` channels.
+    pub(crate) fn aggregation(
+        &self,
+        [in_channels, channels]: [usize; 2],
+        hidden: usize,
+        units: usize,
+        kind: YoloUnit,
+    ) -> MapStep2dConfig {
+        MapStep2dConfig::Aggregate(MapAggregate2dConfig::new(
+            MapAggregateEntryConfig::Halves(self.conv([in_channels, 2 * hidden], 1, 1)),
+            MapSeq2dConfig::new((0..units).map(|_| self.unit(kind, hidden)).collect()),
+            self.conv([(2 + units) * hidden, channels], 1, 1),
+        ))
+    }
+
+    /// An attention layer on `channels`: a residual of a spatial
+    /// self-attention (one head per 64 channels, at least one), then a
+    /// residual of a feed-forward (a `1x1` conv block to twice the width, one
+    /// back without an activation).
+    pub(crate) fn attention_layer(
+        &self,
+        channels: usize,
+    ) -> [MapStep2dConfig; 2] {
+        let residual =
+            |steps| MapStep2dConfig::Residual(MapResidual2dConfig::new(MapSeq2dConfig::new(steps)));
+        [
+            residual(vec![MapStep2dConfig::SpatialAttention(
+                SpatialSelfAttentionConfig::new(channels, (channels / 64).max(1))
+                    .with_norm_eps(self.norm_eps),
+            )]),
+            residual(vec![
+                MapStep2dConfig::Conv(self.conv([channels, 2 * channels], 1, 1)),
+                MapStep2dConfig::Conv(self.linear_conv([2 * channels, channels], 1)),
+            ]),
+        ]
+    }
+
+    /// The attention aggregation on `channels`, of `layers` attention
+    /// layers on the hidden width `h = channels / 2`: an entry `1x1` conv to
+    /// `2h`, its halves the bypass and the chain's input; the last layer's
+    /// output kept, the bypass first; a `1x1` fuse from `2h`.
+    pub(crate) fn attention_aggregation(
+        &self,
+        channels: usize,
+        layers: usize,
+    ) -> MapStep2dConfig {
+        let hidden = channels / 2;
+        MapStep2dConfig::Aggregate(
+            MapAggregate2dConfig::new(
+                MapAggregateEntryConfig::Halves(self.conv([channels, 2 * hidden], 1, 1)),
+                MapSeq2dConfig::new(
+                    (0..layers)
+                        .flat_map(|_| self.attention_layer(hidden))
+                        .collect(),
+                ),
+                self.conv([2 * hidden, channels], 1, 1),
+            )
+            .with_keep(MapAggregateKeep::Last),
+        )
+    }
+}
