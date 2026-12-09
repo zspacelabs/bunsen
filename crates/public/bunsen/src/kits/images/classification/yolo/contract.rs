@@ -19,13 +19,19 @@ use crate::{
     blocks::{
         activation::BunsenActivationConfig,
         conv::ConvBlock2dConfig,
-        images::models::{
-            classifier_head::ClassifierHeadConfig,
-            conv_net::ConvNetStructureConfig,
+        images::{
+            attention::SpatialSelfAttentionConfig,
+            models::{
+                classifier_head::ClassifierHeadConfig,
+                conv_net::ConvNetStructureConfig,
+            },
         },
         maps::{
             MapAggregate2dConfig,
             MapAggregateEntryConfig,
+            MapAggregateKeep,
+            MapAggregateOrder,
+            MapAggregateProjectionsConfig,
             MapResidual2dConfig,
             MapSeq2dConfig,
             MapStep2dConfig,
@@ -43,9 +49,17 @@ use crate::{
 #[derive(Config, Debug, Copy, PartialEq, Eq)]
 pub enum YoloGeneration {
     /// `YOLOv8`: a stem conv, then four stages of a strided conv and a
-    /// cross-stage block of residual pairs (repeats `3, 6, 6, 3`, nominal
-    /// widths `128, 256, 512, 1024` on a 64-wide stem).
+    /// cross-stage block of wide residual pairs (repeats `3, 6, 6, 3`,
+    /// nominal widths `128, 256, 512, 1024` on a 64-wide stem).
     V8,
+
+    /// `YOLO11`: the same stem and strided convs (`128, 256, 512, 1024`);
+    /// each stage's cross-stage block (nominal widths `256, 512, 512, 1024`,
+    /// repeats 2) of narrow residual pairs in the first two stages (hidden a
+    /// quarter of the block's width) and nested aggregations in the last two
+    /// (hidden a half); and, after the last stage's block, an attention
+    /// aggregation (nominal width 1024, repeat 2).
+    V11,
 }
 
 /// A YOLO model's size: the multiples its generation's nominal depths and
@@ -63,6 +77,12 @@ pub struct YoloScaleConfig {
 
     /// The cap on a nominal width, before the multiple.
     pub max_channels: usize,
+
+    /// Whether every cross-stage block's units are nested aggregations: the
+    /// rule of `YOLO11`'s sizes m, l and x. Otherwise only the blocks whose
+    /// table entry asks for them are. `YOLOv8` has none.
+    #[config(default = false)]
+    pub nested_units: bool,
 }
 
 impl YoloScaleConfig {
@@ -95,10 +115,26 @@ impl YoloScaleConfig {
 /// The model is the conv net: a stem of one strided `3x3` conv block; four
 /// stages, each a strided `3x3` conv block and then a cross-stage
 /// aggregation (an entry `1x1` conv whose channel halves are the bypass and
-/// a chain of residual pairs of `3x3` conv blocks, every chain map kept, a
-/// `1x1` fuse); a `1x1` conv block to the head's width before the global
-/// average pool; and a linear head. Every conv block is a bias-free conv, a
-/// batch norm and a `SiLU`, padded to keep its size before its stride.
+/// the chain's input, a chain of units, the chain's input and every unit's
+/// output kept, a `1x1` fuse); a `1x1` conv block to the head's width before
+/// the global average pool; and a linear head. Every conv block is a
+/// bias-free conv, a batch norm and a `SiLU`, padded to keep its size before
+/// its stride; the attention's and the feed-forward's last blocks have no
+/// activation.
+///
+/// The units, by generation ([`YoloGeneration`]):
+/// - a wide residual pair (`YOLOv8`'s): two `3x3` conv blocks on the hidden
+///   width, the input added after them;
+/// - a narrow residual pair: the same through half the hidden width;
+/// - a nested aggregation: two `1x1` projections of the input to half its width
+///   (the chain's input and the bypass), a chain of two wide residual pairs,
+///   its last output kept, the chain's output before the bypass, a `1x1` fuse.
+///
+/// `YOLO11`'s last stage ends in an attention aggregation: halves, a chain
+/// of attention layers (each two residual steps: a spatial self-attention
+/// with one head per 64 channels, then a feed-forward of a `1x1` conv block
+/// to twice the width and one back), the last layer's output kept, the
+/// bypass first, a `1x1` fuse.
 #[derive(Config, Debug)]
 pub struct YoloClassifierContractConfig {
     /// The generation: its layer table.
@@ -129,10 +165,70 @@ pub struct YoloClassifierContractConfig {
     pub drop_rate: f64,
 }
 
-/// A generation's stages: each one's nominal width and nominal repeat.
-fn stage_table(generation: YoloGeneration) -> ([usize; 1], [(usize, usize); 4]) {
+/// A cross-stage block's units.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum YoloUnit {
+    /// Two `3x3` conv blocks on the hidden width, the input added.
+    WidePair,
+
+    /// Two `3x3` conv blocks through half the hidden width, the input added.
+    NarrowPair,
+
+    /// A nested aggregation of two wide pairs.
+    Nested,
+}
+
+/// One stage of a generation's layer table, in nominal widths and repeats.
+#[derive(Debug, Clone, Copy)]
+struct YoloStageRow {
+    /// The strided conv's width.
+    conv: usize,
+
+    /// The cross-stage block's output width.
+    block: usize,
+
+    /// The cross-stage block's units.
+    repeat: usize,
+
+    /// The hidden width's share of the block's width, as `1 / hidden_div`.
+    hidden_div: usize,
+
+    /// The units' kind, at a scale whose units are not all nested.
+    unit: YoloUnit,
+}
+
+/// A generation's table: the stem's nominal width, the stages, and the
+/// attention aggregation after the last stage's block (nominal width and
+/// repeat), if any.
+fn layer_table(generation: YoloGeneration) -> (usize, [YoloStageRow; 4], Option<(usize, usize)>) {
+    let row = |conv, block, repeat, hidden_div, unit| YoloStageRow {
+        conv,
+        block,
+        repeat,
+        hidden_div,
+        unit,
+    };
     match generation {
-        YoloGeneration::V8 => ([64], [(128, 3), (256, 6), (512, 6), (1024, 3)]),
+        YoloGeneration::V8 => (
+            64,
+            [
+                row(128, 128, 3, 2, YoloUnit::WidePair),
+                row(256, 256, 6, 2, YoloUnit::WidePair),
+                row(512, 512, 6, 2, YoloUnit::WidePair),
+                row(1024, 1024, 3, 2, YoloUnit::WidePair),
+            ],
+            None,
+        ),
+        YoloGeneration::V11 => (
+            64,
+            [
+                row(128, 256, 2, 4, YoloUnit::NarrowPair),
+                row(256, 512, 2, 4, YoloUnit::NarrowPair),
+                row(512, 512, 2, 2, YoloUnit::Nested),
+                row(1024, 1024, 2, 2, YoloUnit::Nested),
+            ],
+            Some((1024, 2)),
+        ),
     }
 }
 
@@ -159,34 +255,127 @@ impl YoloClassifierContractConfig {
         .match_norm_features()
     }
 
-    /// A residual pair on `channels`: two `3x3` conv blocks, the input added
-    /// after them, nothing after the add.
+    /// A conv block as [`conv`](Self::conv), without its activation.
+    fn linear_conv(
+        &self,
+        channels: [usize; 2],
+        kernel: usize,
+    ) -> ConvBlock2dConfig {
+        self.conv(channels, kernel, 1).with_act(None)
+    }
+
+    /// A residual pair on `channels` through `mid`: two `3x3` conv blocks,
+    /// the input added after them, nothing after the add.
     fn residual_pair(
         &self,
         channels: usize,
+        mid: usize,
     ) -> MapStep2dConfig {
         MapStep2dConfig::Residual(MapResidual2dConfig::new(MapSeq2dConfig::convs(vec![
-            self.conv([channels, channels], 3, 1),
-            self.conv([channels, channels], 3, 1),
+            self.conv([channels, mid], 3, 1),
+            self.conv([mid, channels], 3, 1),
         ])))
     }
 
-    /// The cross-stage aggregation on `channels`, of `units` residual
-    /// pairs: an entry `1x1` conv to twice the hidden width `h = channels /
-    /// 2`, its halves the bypass and the chain's input; the chain's input
-    /// and every pair's output kept, the bypass first; a `1x1` fuse from
-    /// `(2 + units) · h` channels.
-    fn aggregation(
+    /// A nested aggregation on `channels`: two `1x1` projections to `g =
+    /// channels / 2` (the chain's input and the bypass), a chain of two wide
+    /// residual pairs on `g`, the last pair's output kept, the chain before
+    /// the bypass, a `1x1` fuse from `2g`.
+    fn nested(
         &self,
         channels: usize,
-        units: usize,
     ) -> MapStep2dConfig {
-        let hidden = channels / 2;
+        let g = channels / 2;
+        MapStep2dConfig::Aggregate(
+            MapAggregate2dConfig::new(
+                MapAggregateEntryConfig::Projections(MapAggregateProjectionsConfig::new(
+                    self.conv([channels, g], 1, 1),
+                    self.conv([channels, g], 1, 1),
+                )),
+                MapSeq2dConfig::new(vec![self.residual_pair(g, g), self.residual_pair(g, g)]),
+                self.conv([2 * g, channels], 1, 1),
+            )
+            .with_keep(MapAggregateKeep::Last)
+            .with_order(MapAggregateOrder::ChainFirst),
+        )
+    }
+
+    /// One unit of `kind` on the hidden width `hidden`.
+    fn unit(
+        &self,
+        kind: YoloUnit,
+        hidden: usize,
+    ) -> MapStep2dConfig {
+        match kind {
+            YoloUnit::WidePair => self.residual_pair(hidden, hidden),
+            YoloUnit::NarrowPair => self.residual_pair(hidden, hidden / 2),
+            YoloUnit::Nested => self.nested(hidden),
+        }
+    }
+
+    /// The cross-stage aggregation from `in_channels` to `channels` through
+    /// the hidden width `hidden`, of `units` units of `kind`: an entry `1x1`
+    /// conv to `2 · hidden`, its halves the bypass and the chain's input; the
+    /// chain's input and every unit's output kept, the bypass first; a `1x1`
+    /// fuse from `(2 + units) · hidden` channels.
+    fn aggregation(
+        &self,
+        [in_channels, channels]: [usize; 2],
+        hidden: usize,
+        units: usize,
+        kind: YoloUnit,
+    ) -> MapStep2dConfig {
         MapStep2dConfig::Aggregate(MapAggregate2dConfig::new(
-            MapAggregateEntryConfig::Halves(self.conv([channels, 2 * hidden], 1, 1)),
-            MapSeq2dConfig::new((0..units).map(|_| self.residual_pair(hidden)).collect()),
+            MapAggregateEntryConfig::Halves(self.conv([in_channels, 2 * hidden], 1, 1)),
+            MapSeq2dConfig::new((0..units).map(|_| self.unit(kind, hidden)).collect()),
             self.conv([(2 + units) * hidden, channels], 1, 1),
         ))
+    }
+
+    /// An attention layer on `channels`: a residual of a spatial
+    /// self-attention (one head per 64 channels, at least one), then a
+    /// residual of a feed-forward (a `1x1` conv block to twice the width, one
+    /// back without an activation).
+    fn attention_layer(
+        &self,
+        channels: usize,
+    ) -> [MapStep2dConfig; 2] {
+        let residual =
+            |steps| MapStep2dConfig::Residual(MapResidual2dConfig::new(MapSeq2dConfig::new(steps)));
+        [
+            residual(vec![MapStep2dConfig::SpatialAttention(
+                SpatialSelfAttentionConfig::new(channels, (channels / 64).max(1))
+                    .with_norm_eps(self.norm_eps),
+            )]),
+            residual(vec![
+                MapStep2dConfig::Conv(self.conv([channels, 2 * channels], 1, 1)),
+                MapStep2dConfig::Conv(self.linear_conv([2 * channels, channels], 1)),
+            ]),
+        ]
+    }
+
+    /// The attention aggregation on `channels`, of `layers` attention
+    /// layers on the hidden width `h = channels / 2`: an entry `1x1` conv to
+    /// `2h`, its halves the bypass and the chain's input; the last layer's
+    /// output kept, the bypass first; a `1x1` fuse from `2h`.
+    fn attention_aggregation(
+        &self,
+        channels: usize,
+        layers: usize,
+    ) -> MapStep2dConfig {
+        let hidden = channels / 2;
+        MapStep2dConfig::Aggregate(
+            MapAggregate2dConfig::new(
+                MapAggregateEntryConfig::Halves(self.conv([channels, 2 * hidden], 1, 1)),
+                MapSeq2dConfig::new(
+                    (0..layers)
+                        .flat_map(|_| self.attention_layer(hidden))
+                        .collect(),
+                ),
+                self.conv([2 * hidden, channels], 1, 1),
+            )
+            .with_keep(MapAggregateKeep::Last),
+        )
     }
 
     /// The conv net's structure.
@@ -194,8 +383,8 @@ impl YoloClassifierContractConfig {
     /// # Errors
     ///
     /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a scale of no
-    /// width, no depth or no cap, or no classes; as the structure's
-    /// validation.
+    /// width, no depth or no cap, nested units on a generation without them,
+    /// or no classes; as the structure's validation.
     pub fn try_to_conv_net(&self) -> BunsenResult<ConvNetStructureConfig> {
         const OWNER: &str = "YoloClassifierContractConfig";
         if !(self.scale.width > 0.0 && self.scale.depth > 0.0) || self.scale.max_channels == 0 {
@@ -206,22 +395,47 @@ impl YoloClassifierContractConfig {
             )
             .into());
         }
+        if self.scale.nested_units && self.generation == YoloGeneration::V8 {
+            return Err(ConstraintError::custom(
+                OWNER,
+                "scale",
+                "nested units on YOLOv8, whose cross-stage blocks have none",
+            )
+            .into());
+        }
         if self.num_classes == 0 {
             return Err(ConstraintError::zero_or_empty(OWNER, "num_classes").into());
         }
-        let ([stem], stages) = stage_table(self.generation);
+        let (stem, rows, attention) = layer_table(self.generation);
         let stem_width = self.scale.channels(stem);
         let mut width = stem_width;
-        let stages: Vec<MapSeq2dConfig> = stages
+        let last = rows.len() - 1;
+        let stages: Vec<MapSeq2dConfig> = rows
             .iter()
-            .map(|&(nominal, repeat)| {
-                let channels = self.scale.channels(nominal);
-                let stage = MapSeq2dConfig::new(vec![
-                    MapStep2dConfig::Conv(self.conv([width, channels], 3, 2)),
-                    self.aggregation(channels, self.scale.repeats(repeat)),
-                ]);
-                width = channels;
-                stage
+            .enumerate()
+            .map(|(idx, row)| {
+                let conv = self.scale.channels(row.conv);
+                let block = self.scale.channels(row.block);
+                let kind = match row.unit {
+                    YoloUnit::NarrowPair if self.scale.nested_units => YoloUnit::Nested,
+                    kind => kind,
+                };
+                let mut steps = vec![
+                    MapStep2dConfig::Conv(self.conv([width, conv], 3, 2)),
+                    self.aggregation(
+                        [conv, block],
+                        block / row.hidden_div,
+                        self.scale.repeats(row.repeat),
+                        kind,
+                    ),
+                ];
+                width = block;
+                if let (true, Some((nominal, repeat))) = (idx == last, attention) {
+                    let channels = self.scale.channels(nominal);
+                    steps.push(self.attention_aggregation(channels, self.scale.repeats(repeat)));
+                    width = channels;
+                }
+                MapSeq2dConfig::new(steps)
             })
             .collect();
         let structure = ConvNetStructureConfig::new(
@@ -323,13 +537,20 @@ mod tests {
         );
     }
 
-    /// A scale of no width, or no classes, is `Illegal`.
+    /// A scale of no width, nested units on `YOLOv8`, or no classes, is
+    /// `Illegal`.
     #[test]
     fn test_illegal_policies() {
         let config = |scale| YoloClassifierContractConfig::new(YoloGeneration::V8, scale);
         ErrorMatcher::illegal()
             .constraint("YoloClassifierContractConfig", "scale")
             .assert_err(&config(YoloScaleConfig::new(0.33, 0.0, 1024)).try_to_structure());
+        ErrorMatcher::illegal()
+            .constraint("YoloClassifierContractConfig", "scale")
+            .assert_err(
+                &config(YoloScaleConfig::new(0.33, 0.25, 1024).with_nested_units(true))
+                    .try_to_structure(),
+            );
         ErrorMatcher::illegal()
             .constraint("YoloClassifierContractConfig", "num_classes")
             .assert_err(

@@ -18,14 +18,15 @@ use crate::{
 /// keeps the dtype it is stored in.
 ///
 /// # Errors
-/// As [`Rekey::apply_to`](crate::burner::module::Rekey::apply_to), when the
+/// As [`yolo_classifier_rekey`], when `config` does not lower; as
+/// [`Rekey::apply_to`](crate::burner::module::Rekey::apply_to), when the
 /// checkpoint does not load into the model.
 pub fn load_yolo_classifier_tensors(
     model: &mut ConvNetModel,
     config: &YoloClassifierContractConfig,
     tensors: impl IntoIterator<Item = PackTensor>,
 ) -> BunsenResult<NamedTensorsApplied> {
-    yolo_classifier_rekey(config)
+    yolo_classifier_rekey(config)?
         .then(model.canonical_rekey())
         .apply_to(model, tensors)
 }

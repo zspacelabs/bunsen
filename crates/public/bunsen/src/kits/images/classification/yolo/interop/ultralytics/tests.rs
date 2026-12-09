@@ -10,7 +10,7 @@ use crate::{
 #[test]
 fn test_v8_rekey() {
     assert_rekeys(
-        &yolo_classifier_rekey(&YoloClassifierContractConfig::yolov8n_cls()),
+        &yolo_classifier_rekey(&YoloClassifierContractConfig::yolov8n_cls()).unwrap(),
         [
             ("model.0.conv.weight", "stem.steps.0.conv.weight"),
             ("model.0.bn.bias", "stem.steps.0.norm.bias"),
@@ -37,6 +37,7 @@ fn test_v8_rekey() {
     );
     assert_eq!(
         yolo_classifier_rekey(&YoloClassifierContractConfig::yolov8n_cls())
+            .unwrap()
             .apply("model.2.m.0.cv1.bn.num_batches_tracked"),
         None
     );

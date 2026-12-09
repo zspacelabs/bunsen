@@ -43,10 +43,10 @@ use timm_model_validation::{
 /// value: `|bunsen - reference| <= absolute + relative * |reference|`, as
 /// `(relative, absolute)`.
 ///
-/// Measured (2026-12-08, card 1): 0.027 to 0.032, on logits up to 33 in
-/// size, every top class the reference's; the reference's own f16 (torch on
-/// the CPU) is 0.014 to 0.026 from its float64. The absolute bound is about
-/// 1.5 times the largest.
+/// Measured (2026-12-08, card 1): `YOLOv8` 0.027 to 0.032, on logits up to
+/// 33 in size, and `YOLO11` 0.018 to 0.032, every top class the reference's;
+/// the reference's own f16 (torch on the CPU) is 0.014 to 0.026 from its
+/// float64 on `YOLOv8`. The absolute bound is about 1.5 times the largest.
 ///
 /// It holds because the f16 convs sum in f32
 /// ([`Conv2dVariantOptions::forward`](bunsen::ops::conv::Conv2dVariantOptions::forward)
@@ -161,5 +161,35 @@ mod f16 {
     #[serial_test::serial]
     fn yolov8x_cls() {
         check_f16_row("ultralytics/yolov8x-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo11n_cls() {
+        check_f16_row("ultralytics/yolo11n-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo11s_cls() {
+        check_f16_row("ultralytics/yolo11s-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo11m_cls() {
+        check_f16_row("ultralytics/yolo11m-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo11l_cls() {
+        check_f16_row("ultralytics/yolo11l-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo11x_cls() {
+        check_f16_row("ultralytics/yolo11x-cls");
     }
 }
