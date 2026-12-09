@@ -2,7 +2,8 @@
 # YOLO classifiers (YOLOv8, YOLO11 and YOLO26) and detectors (YOLOv8), the `ultralytics/assets`
 # release `v8.4.0` files, each checked against its release digest; the geometries are the kits'
 # prefabs, which the probe of each file confirms.
-$description: "The YOLO classifiers and detectors bunsen knows by name: Ultralytics' releases."
+$description: "The YOLO classifiers, detectors and instance segmenters bunsen knows by name:
+  Ultralytics' releases."
 yolo:
   $kind: namespace
   $facet: family
@@ -1223,6 +1224,211 @@ ultralytics:
       $file: yolo26x.pt
       $format: pytorch fp16
       $sha256: 9fdd44a31c504547ffb81d2c6d9e6dac3493c8eaa8b0398d3f43bae6c7003e92
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26n-seg:
+    $kind: build
+    $description: Ultralytics YOLO26n-seg (nano), a COCO 80-class instance segmenter.
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-detector
+    $join:
+      - yolo
+    $args:
+      geometry:
+        generation: V26
+        scale:
+          depth: 0.5
+          width: 0.25
+          max_channels: 1024
+          nested_units: false
+        num_classes: 80
+        in_channels: 3
+        norm_eps: 0.001
+        bins: 1
+        mask_coefficients: 32
+      eval_transform:
+        channels: 3
+        size: [640, 640]
+        interpolation: BilinearUnaliased
+        crop_pct: 1.0
+        crop_mode: Letterbox
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+        pad_fill: [0.44705883, 0.44705883, 0.44705883]
+        pad_multiple: 32
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo26n-seg.pt
+      $format: pytorch fp16
+      $sha256: 361fbfabab285c3237700b6bb91d7ecfa602cd945fffda8dbe1242829b71e73f
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26s-seg:
+    $kind: build
+    $description: Ultralytics YOLO26s-seg (small), a COCO 80-class instance segmenter.
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-detector
+    $join:
+      - yolo
+    $args:
+      geometry:
+        generation: V26
+        scale:
+          depth: 0.5
+          width: 0.5
+          max_channels: 1024
+          nested_units: false
+        num_classes: 80
+        in_channels: 3
+        norm_eps: 0.001
+        bins: 1
+        mask_coefficients: 32
+      eval_transform:
+        channels: 3
+        size: [640, 640]
+        interpolation: BilinearUnaliased
+        crop_pct: 1.0
+        crop_mode: Letterbox
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+        pad_fill: [0.44705883, 0.44705883, 0.44705883]
+        pad_multiple: 32
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo26s-seg.pt
+      $format: pytorch fp16
+      $sha256: 3da1d83e31caec96f9300eb4064f4f62882c133c7c264d63dfe61a7c197837a4
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26m-seg:
+    $kind: build
+    $description: Ultralytics YOLO26m-seg (medium), a COCO 80-class instance segmenter.
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-detector
+    $join:
+      - yolo
+    $args:
+      geometry:
+        generation: V26
+        scale:
+          depth: 0.5
+          width: 1.0
+          max_channels: 512
+          nested_units: true
+        num_classes: 80
+        in_channels: 3
+        norm_eps: 0.001
+        bins: 1
+        mask_coefficients: 32
+      eval_transform:
+        channels: 3
+        size: [640, 640]
+        interpolation: BilinearUnaliased
+        crop_pct: 1.0
+        crop_mode: Letterbox
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+        pad_fill: [0.44705883, 0.44705883, 0.44705883]
+        pad_multiple: 32
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo26m-seg.pt
+      $format: pytorch fp16
+      $sha256: 16b636f04e8fb6a325b3370f22dc5e5535ff473e384f4d041fd28d788f6ee9f5
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26l-seg:
+    $kind: build
+    $description: Ultralytics YOLO26l-seg (large), a COCO 80-class instance segmenter.
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-detector
+    $join:
+      - yolo
+    $args:
+      geometry:
+        generation: V26
+        scale:
+          depth: 1.0
+          width: 1.0
+          max_channels: 512
+          nested_units: true
+        num_classes: 80
+        in_channels: 3
+        norm_eps: 0.001
+        bins: 1
+        mask_coefficients: 32
+      eval_transform:
+        channels: 3
+        size: [640, 640]
+        interpolation: BilinearUnaliased
+        crop_pct: 1.0
+        crop_mode: Letterbox
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+        pad_fill: [0.44705883, 0.44705883, 0.44705883]
+        pad_multiple: 32
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo26l-seg.pt
+      $format: pytorch fp16
+      $sha256: 636024306410afa1732692322fba57d22ea2b1c2f07613fcee131a93d7dd380c
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26x-seg:
+    $kind: build
+    $description: Ultralytics YOLO26x-seg (extra-large), a COCO 80-class instance segmenter.
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-detector
+    $join:
+      - yolo
+    $args:
+      geometry:
+        generation: V26
+        scale:
+          depth: 1.0
+          width: 1.5
+          max_channels: 512
+          nested_units: true
+        num_classes: 80
+        in_channels: 3
+        norm_eps: 0.001
+        bins: 1
+        mask_coefficients: 32
+      eval_transform:
+        channels: 3
+        size: [640, 640]
+        interpolation: BilinearUnaliased
+        crop_pct: 1.0
+        crop_mode: Letterbox
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+        pad_fill: [0.44705883, 0.44705883, 0.44705883]
+        pad_multiple: 32
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo26x-seg.pt
+      $format: pytorch fp16
+      $sha256: 92b3de0065766a17180d6219858717dc9d03cdce8a3ca9576c97fd75aabb64f3
       $dtype: float16
       $sources:
         - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0

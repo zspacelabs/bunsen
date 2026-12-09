@@ -432,6 +432,7 @@ mod tests {
             },
         },
         burner::module::ModuleInit,
+        data::pretrained::Prefabs,
         errors::testing::ErrorMatcher,
         support::testing::cpu_device,
     };
@@ -633,7 +634,7 @@ mod tests {
         }
     }
 
-    /// A `YOLO26` segmenter at each released size: the mask-coefficient
+    /// Each `YOLO26` segmenter prefab: the mask-coefficient
     /// towers (two copies) and the prototype head at the release files'
     /// widths, the prototypes at stride 4.
     #[test]
@@ -641,15 +642,14 @@ mod tests {
         // (size, mask-coefficient tower width, prototype width), as the
         // release files hold them.
         let cases = [
-            (YoloDetectorContractConfig::yolo26n(), 32, 64),
-            (YoloDetectorContractConfig::yolo26s(), 32, 128),
-            (YoloDetectorContractConfig::yolo26m(), 64, 256),
-            (YoloDetectorContractConfig::yolo26l(), 64, 256),
-            (YoloDetectorContractConfig::yolo26x(), 96, 384),
+            ("yolo26n-seg", 32, 64),
+            ("yolo26s-seg", 32, 128),
+            ("yolo26m-seg", 64, 256),
+            ("yolo26l-seg", 64, 256),
+            ("yolo26x-seg", 96, 384),
         ];
-        for (config, mask_width, p) in cases {
-            let what = format!("{:?}", config.scale);
-            let structure = config.with_mask_coefficients(Some(32)).to_structure();
+        for (what, mask_width, p) in cases {
+            let structure = YoloDetectorContractConfig::expect_prefab(what).to_structure();
             let levels = structure.fusion.out_channels();
             assert_eq!(
                 structure.set_names(),
