@@ -86,6 +86,27 @@ impl ImageLabelSet {
         Ok(Self { synsets, names })
     }
 
+    /// A label set of plain class names, in class order: each name its own
+    /// id, with no lemmas (`COCO`'s `person`, `bicycle`, …).
+    ///
+    /// # Errors
+    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// for no names, or a blank name.
+    pub fn try_from_names(names: Vec<String>) -> BunsenResult<Self> {
+        if names.is_empty() {
+            return Err(BunsenError::invalid_resource("an empty class-name list"));
+        }
+        if let Some(i) = names.iter().position(|n| n.trim().is_empty()) {
+            return Err(BunsenError::invalid_resource(format!(
+                "a blank class name at {i}"
+            )));
+        }
+        Ok(Self {
+            synsets: names,
+            names: None,
+        })
+    }
+
     /// Reads and parses a synset file, and optionally a lemma file
     /// ([`try_parse`](Self::try_parse)).
     ///
@@ -255,5 +276,21 @@ mod tests {
         assert_eq!(imagenet_subset_for(1000), Some("imagenet-1k"));
         assert_eq!(imagenet_subset_for(21843), Some("imagenet-21k-goog"));
         assert_eq!(imagenet_subset_for(10), None);
+    }
+
+    /// Plain names are their own ids, with no lemmas; none, or a blank one,
+    /// is refused.
+    #[test]
+    fn test_try_from_names() {
+        let labels =
+            ImageLabelSet::try_from_names(vec!["person".to_string(), "bicycle".to_string()])
+                .unwrap();
+        assert_eq!(
+            (labels.len(), labels.name(1), labels.synset(0)),
+            (2, "bicycle", "person")
+        );
+        assert!(!labels.has_names());
+        assert!(ImageLabelSet::try_from_names(vec![]).is_err());
+        assert!(ImageLabelSet::try_from_names(vec!["a".to_string(), " ".to_string()]).is_err());
     }
 }

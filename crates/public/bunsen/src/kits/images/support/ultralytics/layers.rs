@@ -8,6 +8,7 @@ use burn::{
         BatchNormConfig,
         PaddingConfig2d,
         conv::Conv2dConfig,
+        pool::MaxPool2dConfig,
     },
 };
 
@@ -23,6 +24,7 @@ use crate::blocks::{
         MapAggregateProjectionsConfig,
         MapResidual2dConfig,
         MapSeq2dConfig,
+        MapShortcut2dConfig,
         MapStep2dConfig,
     },
 };
@@ -107,6 +109,10 @@ pub(crate) enum YoloUnit {
 
     /// A nested aggregation of two wide pairs.
     Nested,
+
+    /// Two `3x3` conv blocks on the hidden width, the input not added (a
+    /// detection neck's).
+    PlainPair,
 }
 
 /// The blocks of a YOLO layer table, as map steps: every conv block a
@@ -196,7 +202,61 @@ impl YoloLayers {
             YoloUnit::WidePair => self.residual_pair(hidden, hidden),
             YoloUnit::NarrowPair => self.residual_pair(hidden, hidden / 2),
             YoloUnit::Nested => self.nested(hidden),
+            YoloUnit::PlainPair => self.plain_pair(hidden),
         }
+    }
+
+    /// A plain pair on `channels`: two `3x3` conv blocks, the input not
+    /// added (a residual step without a shortcut).
+    pub(crate) fn plain_pair(
+        &self,
+        channels: usize,
+    ) -> MapStep2dConfig {
+        MapStep2dConfig::Residual(
+            MapResidual2dConfig::new(MapSeq2dConfig::convs(vec![
+                self.conv([channels, channels], 3, 1),
+                self.conv([channels, channels], 3, 1),
+            ]))
+            .with_shortcut(MapShortcut2dConfig::PathOnly),
+        )
+    }
+
+    /// The pooling aggregation on `channels`, `YOLOv8`'s: a whole entry `1x1`
+    /// conv block to `h = channels / 2` (activated), a chain of three `5x5`
+    /// stride-1 max pools padded 2, the entry and every pool kept, a `1x1`
+    /// fuse from `4h`.
+    pub(crate) fn pooling_aggregation(
+        &self,
+        channels: usize,
+    ) -> MapStep2dConfig {
+        let hidden = channels / 2;
+        let pool = || {
+            MapStep2dConfig::MaxPool(
+                MaxPool2dConfig::new([5, 5])
+                    .with_strides([1, 1])
+                    .with_padding(PaddingConfig2d::Explicit(2, 2, 2, 2)),
+            )
+        };
+        MapStep2dConfig::Aggregate(MapAggregate2dConfig::new(
+            MapAggregateEntryConfig::Whole(self.conv([channels, hidden], 1, 1)),
+            MapSeq2dConfig::new(vec![pool(), pool(), pool()]),
+            self.conv([4 * hidden, channels], 1, 1),
+        ))
+    }
+
+    /// A head tower from `in_channels` to `out`: two `3x3` conv blocks to
+    /// `width`, then a plain biased `1x1` conv (no norm, no activation).
+    pub(crate) fn tower(
+        &self,
+        in_channels: usize,
+        width: usize,
+        out: usize,
+    ) -> MapSeq2dConfig {
+        MapSeq2dConfig::convs(vec![
+            self.conv([in_channels, width], 3, 1),
+            self.conv([width, width], 3, 1),
+            ConvBlock2dConfig::new(Conv2dConfig::new([width, out], [1, 1])).with_act(None),
+        ])
     }
 
     /// The cross-stage aggregation from `in_channels` to `channels` through

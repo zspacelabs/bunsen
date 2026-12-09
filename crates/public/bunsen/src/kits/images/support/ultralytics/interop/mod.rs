@@ -4,6 +4,8 @@
 //!   file's state dict, read from the pickle's `model` without the package that
 //!   wrote it; with `cache`, `load_ultralytics_placed`, a resource set's
 //!   checkpoint into a model.
+//! - **Class names** (feature `store`): [`read_ultralytics_class_names`], the
+//!   names a release file's pickled model carries, in class order.
 //! - **Names:** a checkpoint names each tensor by its layer's index in the
 //!   model's layer table, `model.{layer}.{path}`. [`ultralytics_layers_rekey`]
 //!   mounts each layer where a kit's model puts it, and drops the batch norms'
@@ -12,8 +14,12 @@
 //!   conv block, or an aggregation of any shape the YOLO kits build).
 
 #[cfg(feature = "store")]
+mod names;
+#[cfg(feature = "store")]
 mod weights;
 
+#[cfg(feature = "store")]
+pub use names::*;
 #[cfg(feature = "store")]
 pub use weights::*;
 

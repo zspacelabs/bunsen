@@ -6,5 +6,7 @@
 //! - [`driver`]: what every detector shares, whatever its kit: images through a
 //!   dense predictor's maps, decoded and selected as its card says, to
 //!   [`Detection`](driver::Detection)s in source pixels.
+//! - [`yolo`]: Ultralytics' YOLO detectors (`YOLOv8`), a preview.
 
 pub mod driver;
+pub mod yolo;
