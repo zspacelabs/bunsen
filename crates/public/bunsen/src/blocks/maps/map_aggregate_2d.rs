@@ -715,3 +715,78 @@ mod tests {
         assert!(err.to_string().contains("12"), "{err}");
     }
 }
+
+/// The aggregation held to the reference's pooling aggregation, on the seeded
+/// toy `validation/tools/agpl/gen_yolo_det_toy_fixtures.py` writes.
+#[cfg(all(test, feature = "store"))]
+mod reference_tests {
+    use alloc::vec;
+
+    use burn::nn::{
+        BatchNormConfig,
+        PaddingConfig2d,
+        conv::Conv2dConfig,
+        pool::MaxPool2dConfig,
+    };
+    use serial_test::serial;
+
+    use super::*;
+    use crate::{
+        blocks::{
+            activation::BunsenActivationConfig,
+            maps::MapStep2dConfig,
+        },
+        burner::module::Rekey,
+        support::testing::{
+            ToyFixture,
+            assert_io_close,
+            performance_device,
+            testdata,
+        },
+    };
+
+    /// A `1x1` conv block, batch norm at the `YOLOv8` detection checkpoints'
+    /// epsilon (`1e-3`), `SiLU`.
+    fn conv(channels: [usize; 2]) -> ConvBlock2dConfig {
+        ConvBlock2dConfig::new(Conv2dConfig::new(channels, [1, 1]).with_bias(false))
+            .with_norm(Some(BatchNormConfig::new(0).with_epsilon(1e-3).into()))
+            .with_act(Some(BunsenActivationConfig::Silu))
+            .match_norm_features()
+    }
+
+    /// `YOLOv8`'s pooling aggregation, 32 channels to 24: a whole entry to 16,
+    /// three chained `5x5` stride-1 max pools padded 2, keep all, a fuse
+    /// from 64. The reference's names: `cv1` the entry, `cv2` the fuse.
+    #[test]
+    #[serial]
+    fn test_pooling_aggregation_is_the_references() {
+        let device = performance_device();
+        let mut fixture = ToyFixture::load(
+            testdata!("yolo/toy_v8_pooling_aggregation.safetensors"),
+            &device,
+        );
+        let pool = || {
+            MapStep2dConfig::MaxPool(
+                MaxPool2dConfig::new([5, 5])
+                    .with_strides([1, 1])
+                    .with_padding(PaddingConfig2d::Explicit(2, 2, 2, 2)),
+            )
+        };
+        let mut agg: MapAggregate2d = MapAggregate2dConfig::new(
+            MapAggregateEntryConfig::Whole(conv([32, 16])),
+            MapSeq2dConfig::new(vec![pool(), pool(), pool()]),
+            conv([64, 24]),
+        )
+        .init(&device);
+        let loaded = Rekey::keep_rest()
+            .rename("cv1.conv.", "entry.conv.")
+            .rename("cv1.bn.", "entry.norm.")
+            .rename("cv2.conv.", "fuse.conv.")
+            .rename("cv2.bn.", "fuse.norm.")
+            .apply_as(&mut agg, fixture.take_weights(), None)
+            .expect("load the reference's weights");
+        assert!(loaded.unused.is_empty(), "unused: {:?}", loaded.unused);
+        let y = agg.forward(fixture.io("x"));
+        assert_io_close("pooling aggregation", y, fixture.io::<4>("y"));
+    }
+}
