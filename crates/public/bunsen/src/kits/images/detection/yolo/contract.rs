@@ -36,7 +36,6 @@ use crate::{
     },
     burner::module::ToStructureConfig,
     errors::{
-        BunsenError,
         BunsenResult,
         ConstraintError,
         ResultContext,
@@ -55,6 +54,21 @@ pub const YOLO_BOX_SET: &str = "boxes";
 
 /// The name of a YOLO detector's class tower set.
 pub const YOLO_CLASS_SET: &str = "classes";
+
+/// The name of a YOLO detector's suppression mode: its box and class sets,
+/// selected by per-class suppression.
+pub const YOLO_SUPPRESSION_MODE: &str = "suppression";
+
+/// The name of a `YOLO26` detector's second box tower set: the copy trained
+/// one-to-one, for top-k.
+pub const YOLO_ONE_TO_ONE_BOX_SET: &str = "boxes_one_to_one";
+
+/// The name of a `YOLO26` detector's second class tower set.
+pub const YOLO_ONE_TO_ONE_CLASS_SET: &str = "classes_one_to_one";
+
+/// The name of a `YOLO26` detector's top-k mode: its second tower sets,
+/// selected by top-k (its default).
+pub const YOLO_TOP_K_MODE: &str = "top-k";
 
 /// A YOLO object detector's policy: its generation's detection table at a
 /// scale, lowering to the generic dense model's structure
@@ -87,11 +101,24 @@ pub const YOLO_CLASS_SET: &str = "classes";
 ///   block to `k`, a depthwise conv block and a `1x1` conv block on `k`, the
 ///   plain conv to the classes.
 ///
+/// For `YOLO26`, `YOLO11`'s, with these changes:
+/// - **Backbone:** the pooling aggregation's entry unactivated, its input added
+///   to its output.
+/// - **Fusion:** every cross-stage block's units nested, at every scale; the
+///   last block one unit (not scaled): a narrow residual pair, then an
+///   attention layer.
+/// - **Head:** one bin (`bins` 1): the box towers emit the four distances
+///   themselves
+///   ([`BoxDistanceEncoding::Direct`](crate::ops::images::boxes::BoxDistanceEncoding::Direct)).
+///   And two copies of the box and class towers: the first ([`YOLO_BOX_SET`],
+///   [`YOLO_CLASS_SET`]) trained for suppression, the second
+///   ([`YOLO_ONE_TO_ONE_BOX_SET`], [`YOLO_ONE_TO_ONE_CLASS_SET`]) for top-k.
+///
 /// Every conv block is a bias-free conv, a batch norm at `norm_eps` and a
-/// `SiLU`.
+/// `SiLU`, but the noted unactivated ones.
 #[derive(Config, Debug)]
 pub struct YoloDetectorContractConfig {
-    /// The generation: its detection table. `YOLOv8` and `YOLO11`, for now.
+    /// The generation: its detection table.
     pub generation: YoloGeneration,
 
     /// The size.
@@ -109,7 +136,8 @@ pub struct YoloDetectorContractConfig {
     #[config(default = 1e-3)]
     pub norm_eps: f64,
 
-    /// The bins of each side's distance.
+    /// The bins of each side's distance: 16 for `YOLOv8` and `YOLO11`; 1 for
+    /// `YOLO26`, whose towers emit the distances themselves.
     #[config(default = 16)]
     pub bins: usize,
 }
@@ -129,12 +157,6 @@ impl YoloDetectorContractConfig {
     /// or no bins; as the structure's validation.
     pub fn try_to_dense(&self) -> BunsenResult<DensePredictionConfig> {
         const OWNER: &str = "YoloDetectorContractConfig";
-        if self.generation == YoloGeneration::V26 {
-            return Err(BunsenError::unsupported(format!(
-                "a {:?} detector: only YOLOv8's and YOLO11's detection tables are built",
-                self.generation
-            )));
-        }
         if !(self.scale.width > 0.0 && self.scale.depth > 0.0) || self.scale.max_channels == 0 {
             return Err(ConstraintError::custom(
                 OWNER,
@@ -157,6 +179,18 @@ impl YoloDetectorContractConfig {
         if self.bins == 0 {
             return Err(ConstraintError::zero_or_empty(OWNER, "bins").into());
         }
+        let v26 = self.generation == YoloGeneration::V26;
+        if v26 != (self.bins == 1) {
+            return Err(ConstraintError::custom(
+                OWNER,
+                "bins",
+                format!(
+                    "{} bins on {:?}: YOLO26 emits its distances directly (1), the others bin them",
+                    self.bins, self.generation
+                ),
+            )
+            .into());
+        }
         let layers = YoloLayers {
             norm_eps: self.norm_eps,
         };
@@ -169,7 +203,9 @@ impl YoloDetectorContractConfig {
         let stem = c(stem);
         let (mut stages, widths) = layers.stages(&rows, scale, stem);
         let mut width = widths[3];
-        stages[3].steps.push(layers.pooling_aggregation(width));
+        stages[3]
+            .steps
+            .push(layers.pooling_aggregation(width, !v26, v26));
         if let Some((nominal, repeat)) = attention {
             width = c(nominal);
             stages[3]
@@ -185,19 +221,24 @@ impl YoloDetectorContractConfig {
 
         // Fusion: top-down to M and the finest level, bottom-up to the rest.
         // `YOLOv8`'s blocks are plain pairs, three at depth 1; `YOLO11`'s
-        // residual, two, the last nested.
-        let (unit, last_unit, repeat) = match self.generation {
-            YoloGeneration::V8 => (YoloUnit::PlainPair, YoloUnit::PlainPair, 3),
-            _ => (YoloUnit::NarrowPair.at(scale), YoloUnit::Nested, 2),
+        // residual, two, the last nested; `YOLO26`'s nested, two, the last
+        // one pair-then-attention unit.
+        let n = |repeat: usize| scale.repeats(repeat);
+        let (unit, last) = match self.generation {
+            YoloGeneration::V8 => ((YoloUnit::PlainPair, n(3)), (YoloUnit::PlainPair, n(3))),
+            YoloGeneration::V11 => (
+                (YoloUnit::NarrowPair.at(scale), n(2)),
+                (YoloUnit::Nested, n(2)),
+            ),
+            YoloGeneration::V26 => ((YoloUnit::Nested, n(2)), (YoloUnit::PairThenAttention, 1)),
         };
-        let n = scale.repeats(repeat);
-        let fuse = |[r#in, out]: [usize; 2], kind: YoloUnit| {
-            MapSeq2dConfig::new(vec![layers.aggregation([r#in, out], out / 2, n, kind)])
+        let fuse = |[r#in, out]: [usize; 2], (kind, units): (YoloUnit, usize)| {
+            MapSeq2dConfig::new(vec![layers.aggregation([r#in, out], out / 2, units, kind)])
         };
         let up = |channels: [usize; 2]| {
             PyramidStepConfig::new(PyramidResampleConfig::Nearest(2), fuse(channels, unit))
         };
-        let down = |[r#in, out]: [usize; 2], channels: [usize; 2], kind: YoloUnit| {
+        let down = |[r#in, out]: [usize; 2], channels: [usize; 2], kind: (YoloUnit, usize)| {
             PyramidStepConfig::new(
                 PyramidResampleConfig::Steps(MapSeq2dConfig::convs(vec![layers.conv(
                     [r#in, out],
@@ -221,7 +262,7 @@ impl YoloDetectorContractConfig {
                     PyramidDirection::BottomUp,
                     vec![
                         down([l1, d0], [d0 + m, l2], unit),
-                        down([l2, d1], [d1 + cc, l3], last_unit),
+                        down([l2, d1], [d1 + cc, l3], last),
                     ],
                 ),
             ],
@@ -231,28 +272,33 @@ impl YoloDetectorContractConfig {
         let levels = [l1, l2, l3];
         let box_width = 16.max(l1 / 4).max(4 * self.bins);
         let class_width = l1.max(self.num_classes.min(100));
-        let head = PyramidTowerHeadConfig::new(
-            levels.to_vec(),
-            vec![
-                PyramidTowerSetConfig::new(
-                    YOLO_BOX_SET.to_string(),
-                    levels
-                        .iter()
-                        .map(|&l| layers.tower(l, box_width, 4 * self.bins))
-                        .collect(),
-                ),
-                PyramidTowerSetConfig::new(
-                    YOLO_CLASS_SET.to_string(),
-                    levels
-                        .iter()
-                        .map(|&l| match self.generation {
-                            YoloGeneration::V8 => layers.tower(l, class_width, self.num_classes),
-                            _ => layers.depthwise_tower(l, class_width, self.num_classes),
-                        })
-                        .collect(),
-                ),
-            ],
-        );
+        let box_towers = |name: &str| {
+            PyramidTowerSetConfig::new(
+                name.to_string(),
+                levels
+                    .iter()
+                    .map(|&l| layers.tower(l, box_width, 4 * self.bins))
+                    .collect(),
+            )
+        };
+        let class_towers = |name: &str| {
+            PyramidTowerSetConfig::new(
+                name.to_string(),
+                levels
+                    .iter()
+                    .map(|&l| match self.generation {
+                        YoloGeneration::V8 => layers.tower(l, class_width, self.num_classes),
+                        _ => layers.depthwise_tower(l, class_width, self.num_classes),
+                    })
+                    .collect(),
+            )
+        };
+        let mut sets = vec![box_towers(YOLO_BOX_SET), class_towers(YOLO_CLASS_SET)];
+        if v26 {
+            sets.push(box_towers(YOLO_ONE_TO_ONE_BOX_SET));
+            sets.push(class_towers(YOLO_ONE_TO_ONE_CLASS_SET));
+        }
+        let head = PyramidTowerHeadConfig::new(levels.to_vec(), sets);
 
         let structure = DensePredictionConfig::new(
             DenseBackboneConfig::ConvNet(backbone),
@@ -294,6 +340,7 @@ mod tests {
             },
             maps::{
                 MapAggregate2dMeta,
+                MapAggregateEntryConfig,
                 MapStep2dConfig,
             },
         },
@@ -391,6 +438,97 @@ mod tests {
         }
     }
 
+    /// `YOLO26` n, s, m and x: the fusion's fuse inputs, the levels, the box
+    /// towers (one bin: 4 channels) and class towers, both copies, as the
+    /// release files have them (`SPEC.md` `[ys_det26_layers]`,
+    /// `[ys_det26_head]`); the pooling aggregation a residual around an
+    /// unactivated entry; the last fusion block one pair-then-attention unit.
+    #[test]
+    fn test_26_lowering() {
+        let cases = [
+            (
+                (0.5, 0.25, 1024, false),
+                [384, 256, 384],
+                [64, 128, 256],
+                [16, 80],
+            ),
+            (
+                (0.5, 0.5, 1024, false),
+                [768, 512, 768],
+                [128, 256, 512],
+                [32, 128],
+            ),
+            (
+                (0.5, 1.0, 512, true),
+                [1024, 1024, 1024],
+                [256, 512, 512],
+                [64, 256],
+            ),
+            (
+                (1.0, 1.5, 512, true),
+                [1536, 1536, 1536],
+                [384, 768, 768],
+                [96, 384],
+            ),
+        ];
+        for ((depth, width, cap, nested), fuse_in, levels, [b, k]) in cases {
+            let what = format!("{depth} {width} {cap}");
+            let config = YoloDetectorContractConfig::new(
+                YoloGeneration::V26,
+                YoloScaleConfig::new(depth, width, cap).with_nested_units(nested),
+            )
+            .with_bins(1);
+            let structure = config.to_structure();
+            assert_eq!(structure.fusion.out_channels(), levels, "{what}");
+            let fuse = |pass: usize, step: usize| {
+                let MapStep2dConfig::Aggregate(agg) =
+                    &structure.fusion.passes[pass].steps[step].fuse.steps[0]
+                else {
+                    panic!("{what}: an aggregation")
+                };
+                agg.clone()
+            };
+            assert_eq!(
+                [
+                    fuse(0, 0).in_channels(),
+                    fuse(0, 1).in_channels(),
+                    fuse(1, 1).in_channels()
+                ],
+                fuse_in,
+                "{what}"
+            );
+            assert!(
+                matches!(fuse(0, 0).chain.steps[0], MapStep2dConfig::Aggregate(_)),
+                "{what}: the fusion's blocks nested"
+            );
+            assert_eq!(fuse(1, 1).chain.steps.len(), 1, "{what}: one last unit");
+            let DenseBackboneConfig::ConvNet(net) = &structure.backbone;
+            let MapStep2dConfig::Residual(pool) = &net.stages[3].steps[2] else {
+                panic!("{what}: a residual pooling aggregation")
+            };
+            let MapStep2dConfig::Aggregate(pool) = &pool.path.steps[0] else {
+                panic!("{what}: an aggregation inside")
+            };
+            let MapAggregateEntryConfig::Whole(entry) = &pool.entry else {
+                panic!("{what}: a whole entry")
+            };
+            assert!(entry.act.is_none(), "{what}: an unactivated entry");
+            assert_eq!(structure.head.sets.len(), 4, "{what}: two copies");
+            let conv = |set: usize, step: usize| {
+                let MapStep2dConfig::Conv(block) = &structure.head.sets[set].towers[0].steps[step]
+                else {
+                    panic!("{what}: a conv block")
+                };
+                block.conv.clone()
+            };
+            for copy in [0, 2] {
+                assert_eq!(conv(copy, 0).channels[1], b, "{what}: box towers");
+                assert_eq!(conv(copy, 2).channels[1], 4, "{what}: one bin");
+                assert_eq!(conv(copy + 1, 1).channels[1], k, "{what}: class towers");
+            }
+        }
+    }
+
     #[test]
     fn test_refusals() {
         let v8 = || {
@@ -399,8 +537,9 @@ mod tests {
                 YoloScaleConfig::new(0.33, 0.25, 1024),
             )
         };
-        ErrorMatcher::unsupported()
-            .message_contains("YOLO11")
+        // YOLO26 emits its distances directly; the others bin them.
+        ErrorMatcher::illegal()
+            .constraint("YoloDetectorContractConfig", "bins")
             .assert_err(
                 &YoloDetectorContractConfig {
                     generation: YoloGeneration::V26,
@@ -408,6 +547,9 @@ mod tests {
                 }
                 .try_to_dense(),
             );
+        ErrorMatcher::illegal()
+            .constraint("YoloDetectorContractConfig", "bins")
+            .assert_err(&v8().with_bins(1).try_to_dense());
         ErrorMatcher::illegal()
             .constraint("YoloDetectorContractConfig", "num_classes")
             .assert_err(&v8().with_num_classes(0).try_to_dense());

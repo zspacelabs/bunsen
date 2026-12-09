@@ -117,7 +117,7 @@ impl ImagesDetectRunCommand {
         let detection = loaded.card.detection.as_mut().ok_or_else(|| {
             BunsenError::unsupported(format!("{}: a model with no detection decode", self.model))
         })?;
-        let selection = &mut detection.selection;
+        let selection = &mut detection.default_mode_mut().selection;
         if let Some(confidence) = self.confidence {
             selection.confidence = confidence;
         }

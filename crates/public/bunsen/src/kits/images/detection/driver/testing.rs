@@ -43,6 +43,7 @@ use crate::{
     kits::images::support::{
         card::{
             ImageDetectionCard,
+            ImageDetectionMode,
             ImageModelCard,
         },
         labels::ImageLabelSet,
@@ -142,12 +143,13 @@ pub fn toy_detector_card() -> ImageModelCard {
     .with_labels(Some(
         ImageLabelSet::try_parse("cat\ndog\nbus\n", None).unwrap(),
     ))
-    .with_detection(Some(ImageDetectionCard {
+    .with_detection(Some(ImageDetectionCard::single(ImageDetectionMode {
+        name: "suppression".to_string(),
         box_set: "boxes".to_string(),
         class_set: "classes".to_string(),
         decode: BoxDecodeConfig::new(BoxDistanceEncoding::Binned(2)),
         selection: BoxSelectionConfig::new()
             .with_confidence(0.1)
             .with_overlap(0.3),
-    }))
+    })))
 }

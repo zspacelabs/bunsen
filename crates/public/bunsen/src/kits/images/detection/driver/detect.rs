@@ -56,8 +56,8 @@ pub struct Detection {
 /// # Arguments
 ///
 /// - `model`: the detector.
-/// - `card`: its card; its [`detection`](ImageModelCard::detection) says which
-///   sets are boxes and classes and how they decode and select.
+/// - `card`: its card; its [`detection`](ImageModelCard::detection)'s default
+///   mode says which sets are boxes and classes and how they decode and select.
 /// - `images`: `[batch, channels, height, width]` model inputs.
 /// - `geometry`: where each image landed in its input.
 ///
@@ -80,9 +80,13 @@ pub fn try_detect(
     images: Tensor<4>,
     geometry: &[ImageGeometry],
 ) -> BunsenResult<Vec<Vec<Detection>>> {
-    let detection = card.detection.as_ref().ok_or_else(|| {
-        BunsenError::unsupported("detecting with a card that has no detection decode")
-    })?;
+    let detection = card
+        .detection
+        .as_ref()
+        .ok_or_else(|| {
+            BunsenError::unsupported("detecting with a card that has no detection decode")
+        })?
+        .default_mode();
     let batch = images.dims()[0];
     if geometry.len() != batch {
         return Err(ConstraintError::new(
@@ -178,7 +182,7 @@ mod tests {
 
         let detections = try_detect(&model, &card, images.clone(), &geometry).unwrap();
 
-        let detection = card.detection.as_ref().unwrap();
+        let detection = card.detection.as_ref().unwrap().default_mode();
         let mut dense = model.forward_dense(images);
         let boxes = decode_boxes(
             &dense.take("boxes").unwrap(),
@@ -223,7 +227,12 @@ mod tests {
             .message_contains("geometries")
             .assert_err(&try_detect(&model, &toy_detector_card(), images(), &[]));
         let mut missing = toy_detector_card();
-        missing.detection.as_mut().unwrap().class_set = "masks".to_string();
+        missing
+            .detection
+            .as_mut()
+            .unwrap()
+            .default_mode_mut()
+            .class_set = "masks".to_string();
         ErrorMatcher::invalid_resource()
             .message_contains("\"masks\"")
             .assert_err(&try_detect(&model, &missing, images(), &geometry));

@@ -38,6 +38,13 @@ this file.
   and 22. `toy_11_det.pt` and `toy_11_det.safetensors`, as above.
 - `toy_11_det_deep`: the same table at depth 1.0, its scale named `l`, so the package nests every
   cross-stage block's units (YOLO11 m, l and x's rule).
+- `toy_26_det` and `toy_26_det_deep`: the same, from the YOLO26 detection layer table (its pooling
+  aggregation's entry unactivated, its input added; the fusion's blocks nested; the last one a pair
+  then an attention layer), with one bin and two copies of the towers. Their answers hold both
+  copies' raw maps per level (`box_*` and `class_*` the first copy's, `box_o2o_*` and `class_o2o_*`
+  the second's), `decoded` (the first copy's), and `top_k`, the head's own top-k selection of the
+  second copy (its 10 best (point, class) pairs, `[batch, 10, 6]`: corners in input pixels, score,
+  class).
 
 The batch norms' gains, shifts and running statistics are random, so a misplaced norm shows. The
 reference runs in float64 on the rounded weights.
@@ -147,9 +154,40 @@ V11_DET_HEAD = [
     [[16, 19, 22], 1, "Detect", ["nc"]],
 ]
 
+# The YOLO26 detection layer table: YOLO11's, the pooling aggregation adding its input, the
+# fusion's blocks nested, the last one a pair then an attention layer.
+V26_DET_BACKBONE = V11_DET_BACKBONE[:9] + [
+    [-1, 1, "SPPF", [1024, 5, 3, True]],
+    [-1, 2, "C2PSA", [1024]],
+]
+V26_DET_HEAD = [
+    [-1, 1, "nn.Upsample", [None, 2, "nearest"]],
+    [[-1, 6], 1, "Concat", [1]],
+    [-1, 2, "C3k2", [512, True]],
+    [-1, 1, "nn.Upsample", [None, 2, "nearest"]],
+    [[-1, 4], 1, "Concat", [1]],
+    [-1, 2, "C3k2", [256, True]],
+    [-1, 1, "Conv", [256, 3, 2]],
+    [[-1, 13], 1, "Concat", [1]],
+    [-1, 2, "C3k2", [512, True]],
+    [-1, 1, "Conv", [512, 3, 2]],
+    [[-1, 10], 1, "Concat", [1]],
+    [-1, 1, "C3k2", [1024, True, 0.5, True]],
+    [[16, 19, 22], 1, "Detect", ["nc"]],
+]
+
 # Each table with the layers whose outputs a fixture keeps: the fusion's taps, and its levels.
 V8_DET = dict(backbone=V8_DET_BACKBONE, head=V8_DET_HEAD, taps=[4, 6, 9], levels=[15, 18, 21])
 V11_DET = dict(backbone=V11_DET_BACKBONE, head=V11_DET_HEAD, taps=[4, 6, 10], levels=[16, 19, 22])
+# YOLO26's pooling entry stays unactivated; its config asks for one bin and the second tower copy.
+V26_DET = dict(
+    backbone=V26_DET_BACKBONE,
+    head=V26_DET_HEAD,
+    taps=[4, 6, 10],
+    levels=[16, 19, 22],
+    activate_pool=False,
+    cfg={"reg_max": 1, "end2end": True},
+)
 
 # Each model toy's seed is its position here: a new toy goes at the end. `size` names the scale:
 # the package nests every cross-stage block's units at `m`, `l` and `x`.
@@ -157,7 +195,12 @@ MODEL_TOYS = {
     "toy_v8_det": dict(table=V8_DET, scale=[0.33, 0.125, 1024], shape=(2, 3, 64, 96)),
     "toy_11_det": dict(table=V11_DET, scale=[0.5, 0.125, 1024], shape=(2, 3, 64, 96)),
     "toy_11_det_deep": dict(table=V11_DET, scale=[1.0, 0.125, 512], shape=(2, 3, 64, 96), size="l"),
+    "toy_26_det": dict(table=V26_DET, scale=[0.5, 0.125, 1024], shape=(2, 3, 64, 96)),
+    "toy_26_det_deep": dict(table=V26_DET, scale=[1.0, 0.125, 512], shape=(2, 3, 64, 96), size="l"),
 }
+
+# How many (point, class) pairs a toy's top-k keeps.
+TOY_TOP_K = 10
 
 
 def norm_names(model: torch.nn.Module) -> set:
@@ -178,16 +221,18 @@ def set_norm_eps(model: torch.nn.Module, eps: float) -> None:
 
 def detector(table: dict, scale: list, size: str) -> torch.nn.Module:
     """A detection model from `table` at `scale` (named `size`), with 10 classes, its pooling
-    entry (layer 9) activated."""
+    entry (layer 9) activated unless the table says not."""
     cfg = {
         "nc": 10,
         "scales": {size: scale},
         "scale": size,
         "backbone": table["backbone"],
         "head": table["head"],
+        **table.get("cfg", {}),
     }
     model = DetectionModel(cfg, ch=3, nc=10, verbose=False)
-    model.model[9].cv1.act = torch.nn.SiLU()
+    if table.get("activate_pool", True):
+        model.model[9].cv1.act = torch.nn.SiLU()
     return model
 
 
@@ -203,9 +248,14 @@ def model_toys() -> None:
         init_running_stats(model)
         # The bin table is fixed, never trained: the values 0..bins, as every release file stores
         # it. The seeded init drew it at random; restore it.
-        bins = model.model[-1].dfl.conv.weight
-        with torch.no_grad():
-            bins.copy_(torch.arange(bins.numel(), dtype=bins.dtype).view_as(bins))
+        head = model.model[-1]
+        if head.reg_max > 1:
+            bins = head.dfl.conv.weight
+            with torch.no_grad():
+                bins.copy_(torch.arange(bins.numel(), dtype=bins.dtype).view_as(bins))
+        # The decoded predictions are the first copy's; the top-k, below, the second's.
+        if hasattr(head, "one2one_cv2"):
+            head.end2end = False
         # The release files store float16: the reference runs on the weights rounded to it.
         model = model.half().double().eval()
 
@@ -223,6 +273,9 @@ def model_toys() -> None:
         ]
         with torch.no_grad():
             decoded, raw = model(images)
+        copies = (
+            {"": raw["one2many"], "_o2o": raw["one2one"]} if "one2one" in raw else {"": raw}
+        )
         # The hooks hold closures, which the checkpoint's pickle cannot.
         for hook in hooks:
             hook.remove()
@@ -236,11 +289,18 @@ def model_toys() -> None:
         for k, _ in enumerate(table["levels"]):
             batch, _, height, width = kept[f"level_{k}"].shape
             points = slice(start, start + height * width)
-            for key, flat in (("box", raw["boxes"]), ("class", raw["scores"])):
-                io[f"{key}_{k}"] = flat[:, :, points].reshape(batch, -1, height, width)
+            for suffix, copy in copies.items():
+                for key, flat in (("box", copy["boxes"]), ("class", copy["scores"])):
+                    io[f"{key}{suffix}_{k}"] = flat[:, :, points].reshape(batch, -1, height, width)
             start += height * width
         assert start == decoded.shape[-1], (start, decoded.shape)
         io["decoded"] = decoded
+        if "_o2o" in copies:
+            head.end2end, head.max_det = True, TOY_TOP_K
+            with torch.no_grad():
+                top = model(images)
+            io["top_k"] = top[0] if isinstance(top, (tuple, list)) else top
+            head.end2end, head.max_det = False, 1000
         write(OUT / f"{name}.safetensors", io_tensors(io))
         torch.save({"model": model.half(), "epoch": -1}, OUT / f"{name}.pt")
         print(name, {k: tuple(v.shape) for k, v in io.items()})
