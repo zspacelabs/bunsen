@@ -135,7 +135,9 @@ reflection = [
 ## from a copy extracted to a temporary directory); and `FermionResearch`'s
 ## Phonon archives (`.bps.tar.zst`, the `fermion/phonon-2` Parakeet TDT
 ## checkpoint, through `ruzstd` and `tar`). Pure Rust throughout. Also the
-## TTS voice files (`TtsVoicePrint`), through `safetensors`.
+## TTS voice files (`TtsVoicePrint`), through `safetensors`; and a `.pt`
+## pickle's non-tensor attributes (a pickled module's), through `uast-pickle`
+## and `zip`.
 store = [
     "std",
     "cache",
@@ -147,6 +149,9 @@ store = [
     "dep:tempfile",
     "dep:ruzstd",
     "dep:safetensors",
+    "dep:uast-core",
+    "dep:uast-pickle",
+    "dep:zip",
 ]
 
 ## Enable features to use with `burn/train`.
@@ -367,6 +372,13 @@ wordchipper = { workspace = true, default-features = false, optional = true }
 tokenizers = { workspace = true, features = ["onig"], optional = true }
 # nanochat's `tokenizer.pkl`, a pickled `tiktoken` `Encoding`, read as data.
 serde-pickle = { workspace = true, optional = true }
+# A checkpoint pickle's non-tensor attributes (an Ultralytics model's class
+# names), which burn's reader drops: the pickle read as an object graph,
+# nothing run (issue #1315 wants burn's reader to give them instead).
+uast-core = { workspace = true, optional = true }
+uast-pickle = { workspace = true, optional = true }
+# The checkpoint's zip archive, around its pickle.
+zip = { workspace = true, optional = true }
 # Zyphra's text normalizer, the one ZONOS3's release normalizes with.
 zyphra-textnorm = { workspace = true, optional = true }
 # `BunsenLanguageTag`'s parser (`kits::support::text`).

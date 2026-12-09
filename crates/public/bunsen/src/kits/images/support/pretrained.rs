@@ -76,6 +76,20 @@ pub trait TimmImageContract:
         device: &Device,
         policy: LoadPolicy,
     ) -> BunsenResult<Self::Model>;
+
+    /// The card the build's resources and arguments state, completed by the
+    /// kit: what the generic reading of a build cannot know (a detector's
+    /// decode, labels in a format of the kit's). By default, as read.
+    ///
+    /// # Errors
+    /// The kit's: a resource that does not read.
+    fn finish_card(
+        &self,
+        card: ImageModelCard,
+        _loaded: &LoadedResourceSet,
+    ) -> BunsenResult<ImageModelCard> {
+        Ok(card)
+    }
 }
 
 /// How a timm image family's pretrained is built: the config the model is
@@ -172,7 +186,8 @@ impl<C: TimmImageContract> ConstructInit for TimmConstructConfig<C> {
         load: LoadPolicy,
     ) -> BunsenResult<Arc<Self::Construct>> {
         let config = self.config_for(model, Some(loaded))?;
-        let card = ImageModelCard::try_from_build(model, loaded)?
+        let card = config
+            .finish_card(ImageModelCard::try_from_build(model, loaded)?, loaded)?
             .try_for_classes(config.num_classes())
             .with_context(|| format!("{}'s labels", model.id()))?;
         let model = C::load(loaded, &config, device, load)?;

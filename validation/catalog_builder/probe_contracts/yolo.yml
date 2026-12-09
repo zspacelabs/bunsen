@@ -1,8 +1,8 @@
-# The yolo kit's builds: a probe-contract source of the built-in catalog. Ultralytics' released
-# YOLO classifiers (YOLOv8, YOLO11 and YOLO26), the `ultralytics/assets` release `v8.4.0` files,
-# each checked against its release digest; the geometries are the kit's prefabs, which the probe of
-# each file confirms.
-$description: "The YOLO classifiers bunsen knows by name: Ultralytics' releases."
+# The yolo kits' builds: a probe-contract source of the built-in catalog. Ultralytics' released
+# YOLO classifiers (YOLOv8, YOLO11 and YOLO26) and detectors (YOLOv8), the `ultralytics/assets`
+# release `v8.4.0` files, each checked against its release digest; the geometries are the kits'
+# prefabs, which the probe of each file confirms.
+$description: "The YOLO classifiers and detectors bunsen knows by name: Ultralytics' releases."
 yolo:
   $kind: namespace
   $facet: family
@@ -623,6 +623,206 @@ ultralytics:
       $file: yolo26x-cls.pt
       $format: pytorch fp16
       $sha256: ee88a0c71e9596cdfdbb71892725929cb4489b874d24fb581d20bffe79724386
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolov8n:
+    $kind: build
+    $description: Ultralytics YOLOv8n (nano), a COCO 80-class object detector.
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-detector
+    $join:
+      - yolo
+    $args:
+      geometry:
+        generation: V8
+        scale:
+          depth: 0.33
+          width: 0.25
+          max_channels: 1024
+          nested_units: false
+        num_classes: 80
+        in_channels: 3
+        norm_eps: 0.001
+        bins: 16
+      eval_transform:
+        channels: 3
+        size: [640, 640]
+        interpolation: BilinearUnaliased
+        crop_pct: 1.0
+        crop_mode: Letterbox
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+        pad_fill: [0.44705883, 0.44705883, 0.44705883]
+        pad_multiple: 32
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolov8n.pt
+      $format: pytorch fp16
+      $sha256: f59b3d833e2ff32e194b5bb8e08d211dc7c5bdf144b90d2c8412c47ccfc83b36
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolov8s:
+    $kind: build
+    $description: Ultralytics YOLOv8s (small), a COCO 80-class object detector.
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-detector
+    $join:
+      - yolo
+    $args:
+      geometry:
+        generation: V8
+        scale:
+          depth: 0.33
+          width: 0.5
+          max_channels: 1024
+          nested_units: false
+        num_classes: 80
+        in_channels: 3
+        norm_eps: 0.001
+        bins: 16
+      eval_transform:
+        channels: 3
+        size: [640, 640]
+        interpolation: BilinearUnaliased
+        crop_pct: 1.0
+        crop_mode: Letterbox
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+        pad_fill: [0.44705883, 0.44705883, 0.44705883]
+        pad_multiple: 32
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolov8s.pt
+      $format: pytorch fp16
+      $sha256: 1f47a78bf100391c2a140b7ac73a1caae18c32779be7d310658112f7ac9aa78a
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolov8m:
+    $kind: build
+    $description: Ultralytics YOLOv8m (medium), a COCO 80-class object detector.
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-detector
+    $join:
+      - yolo
+    $args:
+      geometry:
+        generation: V8
+        scale:
+          depth: 0.67
+          width: 0.75
+          max_channels: 768
+          nested_units: false
+        num_classes: 80
+        in_channels: 3
+        norm_eps: 0.001
+        bins: 16
+      eval_transform:
+        channels: 3
+        size: [640, 640]
+        interpolation: BilinearUnaliased
+        crop_pct: 1.0
+        crop_mode: Letterbox
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+        pad_fill: [0.44705883, 0.44705883, 0.44705883]
+        pad_multiple: 32
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolov8m.pt
+      $format: pytorch fp16
+      $sha256: 5d4a90cdc7a21786cc59cd19778e9eafff836df9e2da32524737c7ee6efe4fe5
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolov8l:
+    $kind: build
+    $description: Ultralytics YOLOv8l (large), a COCO 80-class object detector.
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-detector
+    $join:
+      - yolo
+    $args:
+      geometry:
+        generation: V8
+        scale:
+          depth: 1.0
+          width: 1.0
+          max_channels: 512
+          nested_units: false
+        num_classes: 80
+        in_channels: 3
+        norm_eps: 0.001
+        bins: 16
+      eval_transform:
+        channels: 3
+        size: [640, 640]
+        interpolation: BilinearUnaliased
+        crop_pct: 1.0
+        crop_mode: Letterbox
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+        pad_fill: [0.44705883, 0.44705883, 0.44705883]
+        pad_multiple: 32
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolov8l.pt
+      $format: pytorch fp16
+      $sha256: 64c9115303f6a25575f82200d1b22ec409fa6bd7d08d0313884fc20d919478cd
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolov8x:
+    $kind: build
+    $description: Ultralytics YOLOv8x (extra large), a COCO 80-class object detector.
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-detector
+    $join:
+      - yolo
+    $args:
+      geometry:
+        generation: V8
+        scale:
+          depth: 1.0
+          width: 1.25
+          max_channels: 512
+          nested_units: false
+        num_classes: 80
+        in_channels: 3
+        norm_eps: 0.001
+        bins: 16
+      eval_transform:
+        channels: 3
+        size: [640, 640]
+        interpolation: BilinearUnaliased
+        crop_pct: 1.0
+        crop_mode: Letterbox
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+        pad_fill: [0.44705883, 0.44705883, 0.44705883]
+        pad_multiple: 32
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolov8x.pt
+      $format: pytorch fp16
+      $sha256: 3df4ada6b4dad6d657868f2fdf7faecfb34dcfccf3a25c4b82079064718524c8
       $dtype: float16
       $sources:
         - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0

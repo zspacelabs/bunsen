@@ -1,0 +1,27 @@
+# What the yolo kit's loader reads: a released YOLO detector, and the geometry its layers are laid
+# out in, which a state dict doesn't carry: stated.
+yolo-detector:
+  $kind: contract
+  $description: >-
+    A YOLO object detector: an Ultralytics release file (a pickled module, its weights in fp16) in
+    the geometry its build states.
+  $resources:
+    checkpoint:
+      $format: [pytorch fp16]
+      $description: >-
+        The release file: a pickle whose `model` is the pickled detector, its class names among its
+        attributes.
+  $args:
+    geometry:
+      $type: geometry
+      $description: "The network's generation and scale."
+    eval_transform:
+      $type: $object
+      $optional: true
+      $description: >-
+        The eval transform its images go through: an `ImageEvalTransformConfig`, as it serializes.
+  geometry:
+    $kind: type
+    $description: >-
+      A `YoloDetectorContractConfig`, as it serializes: the loader verifies it against the weights.
+    $type: $object

@@ -33,6 +33,8 @@ mod pytorch;
 #[cfg(feature = "store")]
 mod pytorch_adapter;
 #[cfg(feature = "store")]
+mod pytorch_pickle;
+#[cfg(feature = "store")]
 mod safetensors;
 
 #[cfg(feature = "store")]
@@ -48,5 +50,7 @@ pub use load_prepare::{
 pub use pytorch::*;
 #[cfg(feature = "store")]
 pub use pytorch_adapter::*;
+#[cfg(feature = "store")]
+pub use pytorch_pickle::*;
 #[cfg(feature = "store")]
 pub use safetensors::*;

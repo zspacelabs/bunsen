@@ -871,10 +871,13 @@ dependencies = [
  "tokenizers",
  "tracing",
  "tracing-subscriber",
+ "uast-core",
+ "uast-pickle",
  "ureq 3.5.1",
  "wordchipper",
  "xee-xpath",
  "xot",
+ "zip 9.3.0",
  "zyphra-textnorm",
 ]
 
@@ -4212,7 +4215,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dff5e3018d703f168b00dcefa540a65f1bbc50754ae32f3f5f0e43fe5ee51502"
 dependencies = [
  "icu_calendar",
- "icu_casemap",
+ "icu_casemap 1.5.1",
  "icu_collator 1.5.0",
  "icu_collections 1.5.0",
  "icu_datetime",
@@ -4259,7 +4262,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9ff0c8ae9f8d31b12e27fc385ff9ab1f3cd9b17417c665c49e4ec958c37da75f"
 dependencies = [
  "displaydoc",
- "icu_casemap_data",
+ "icu_casemap_data 1.5.1",
  "icu_collections 1.5.0",
  "icu_locid",
  "icu_properties 1.5.1",
@@ -4269,10 +4272,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "icu_casemap"
+version = "2.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1a6f143e9349267b80ae071a6ec25d4797c45756d8b2671a8b24b7b25b81ab94"
+dependencies = [
+ "icu_casemap_data 2.4.0",
+ "icu_collections 2.4.0",
+ "icu_locale_core",
+ "icu_properties 2.4.0",
+ "icu_provider 2.4.0",
+ "potential_utf",
+ "writeable 0.6.4",
+ "zerovec 0.11.9",
+]
+
+[[package]]
 name = "icu_casemap_data"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "02bd9f6276270c85a5cd54611adbbf94e993ec464a2a86a452a6c565b7ded5d9"
+
+[[package]]
+name = "icu_casemap_data"
+version = "2.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "71a5c321208537711696af55bc2ab5dad939e4f6e0aef92dd6a2555deceedf3a"
 
 [[package]]
 name = "icu_collator"
@@ -4344,6 +4369,7 @@ checksum = "fe090a42a0d3140fed8c63263ed1fecc02422cb2f4bfe55cd8de2de1b8e105dd"
 dependencies = [
  "displaydoc",
  "potential_utf",
+ "serde",
  "utf8_iter",
  "yoke 0.8.4",
  "zerofrom",
@@ -5170,6 +5196,12 @@ name = "khronos_api"
 version = "3.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
+
+[[package]]
+name = "language-tags"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d4345964bb142484797b161f473a503a434de77149dd8c7427788c6e13379388"
 
 [[package]]
 name = "laya-model-validation"
@@ -7366,7 +7398,7 @@ checksum = "8a039e64026e31b6d80d295dd4107a18c1344f2059f09d62ce1cdb8c2cad55fa"
 dependencies = [
  "ahash",
  "enum_dispatch",
- "icu_casemap",
+ "icu_casemap 1.5.1",
  "icu_collections 1.5.0",
  "icu_properties 1.5.1",
 ]
@@ -9111,6 +9143,34 @@ name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
+
+[[package]]
+name = "uast-core"
+version = "0.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9911f19a97ba5bccb39ba9fca07e80de36a879815a0ec72fd0fba22b22b39cd5"
+dependencies = [
+ "icu_casemap 2.4.0",
+ "icu_properties 2.4.0",
+ "language-tags",
+ "serde",
+ "serde_json",
+ "stacker",
+ "unicode-general-category",
+ "unicode-normalization",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "uast-pickle"
+version = "0.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8c1345324db588cb9e0803c9453b20d1fbb61d41beb16b667ba497bd414d74ad"
+dependencies = [
+ "serde",
+ "stacker",
+ "uast-core",
+]
 
 [[package]]
 name = "ucd-trie"
