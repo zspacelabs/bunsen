@@ -1,4 +1,4 @@
-//! Detection selection on the device: confidence, suppression, a cap.
+//! Detection selection on the device: suppression or top-k.
 
 use alloc::{
     format,
@@ -21,15 +21,36 @@ use crate::errors::{
     ConstraintError,
 };
 
-/// How a dense detector's decoded boxes are selected: suppression.
+/// How a selection picks its detections among the candidates.
+#[derive(Config, Debug, Copy, PartialEq, Eq)]
+pub enum BoxSelectionMode {
+    /// Each point its best class; per-class suppression by overlap among the
+    /// points above the confidence threshold. A detector trained with a
+    /// one-to-many assignment (several points per object) needs it.
+    Suppression,
+
+    /// The best (point, class) pairs, as many as `max_detections` or the
+    /// points, whichever is fewer, best first, those above the confidence
+    /// threshold kept; no suppression, and a point may appear under several
+    /// classes. For a detector trained with a one-to-one
+    /// assignment (one point per object).
+    TopK,
+}
+
+/// How a dense detector's decoded boxes are selected: suppression, or
+/// top-k ([`BoxSelectionMode`]).
 #[derive(Config, Debug, PartialEq)]
 pub struct BoxSelectionConfig {
-    /// A point is a candidate when its best class score is above this.
+    /// The selection.
+    #[config(default = "BoxSelectionMode::Suppression")]
+    pub mode: BoxSelectionMode,
+
+    /// A detection is kept when its score is above this.
     #[config(default = 0.25)]
     pub confidence: f64,
 
-    /// A box suppresses a lower-scored box of its class whose `IoU` with it is
-    /// above this.
+    /// Under suppression, a box suppresses a lower-scored box of its class
+    /// whose `IoU` with it is above this.
     #[config(default = 0.5)]
     pub overlap: f64,
 
@@ -37,8 +58,9 @@ pub struct BoxSelectionConfig {
     #[config(default = 1000)]
     pub max_detections: usize,
 
-    /// The candidates per image: the points with the best scores, before the
-    /// confidence threshold. Suppression compares every pair of them, so it
+    /// Under suppression, the candidates per image: the points with the best
+    /// scores, before the confidence threshold. Suppression compares every
+    /// pair of them, so it
     /// costs `candidates²` per image; the selection is exact whenever no
     /// more points than this pass the threshold.
     #[config(default = 1024)]
@@ -121,6 +143,15 @@ pub fn pairwise_iou(boxes: Tensor<3>) -> Tensor<3> {
 /// Selects detections from a dense detector's decoded boxes and class
 /// scores, on the device; only the selection is read back.
 ///
+/// Under [`TopK`](BoxSelectionMode::TopK), the `k` best (point, class) pairs
+/// over every point and class, `k` the fewer of `max_detections` and the
+/// points (as the reference's head counts), best first, those above
+/// `confidence` kept. Computed in two steps, the same selection, ties aside:
+/// the `k` points of the best best-class score, then the `k` best pairs among
+/// them (a pair outside those points cannot outrank `k` pairs inside them).
+///
+/// Under [`Suppression`](BoxSelectionMode::Suppression):
+///
 /// 1. Each point's score is its best class's, and its class that class.
 /// 2. The `candidates` best points per image are taken (fewer when there are
 ///    fewer points), best first; those above `confidence` are candidates.
@@ -170,6 +201,9 @@ pub fn select_boxes(
     let device = boxes.device();
     let boxes = boxes.cast(DType::F32);
     let scores = scores.cast(DType::F32);
+    if config.mode == BoxSelectionMode::TopK {
+        return select_top_k(boxes, scores, config);
+    }
     let k = config.candidates.min(points);
 
     // 1-2: each point's best class, then the `k` best points.
@@ -247,6 +281,71 @@ pub fn select_boxes(
                         score: score[b * k + i],
                         class: class[b * k + i] as usize,
                     }
+                })
+                .collect()
+        })
+        .collect())
+}
+
+/// [`select_boxes`] under [`TopK`](BoxSelectionMode::TopK), on f32 boxes and
+/// scores.
+fn select_top_k(
+    boxes: Tensor<3>,
+    scores: Tensor<3>,
+    config: &BoxSelectionConfig,
+) -> BunsenResult<Vec<Vec<ScoredBox>>> {
+    let [batch, classes, points] = scores.dims();
+    let k = config.max_detections.min(points);
+    // The `k` points of the best best-class score: a full sort, cut to `k`
+    // (burn's top-k does not finish building at a `k` of a thousand on CUDA).
+    let (best, _) = scores.clone().max_dim_with_indices(1);
+    let (_, index): (Tensor<2>, Tensor<2, Int>) = best
+        .reshape([batch, points])
+        .sort_descending_with_indices(1);
+    let index = index.narrow(1, 0, k);
+    // Their `k · classes` pairs, point-major; the `k` best.
+    let pairs = scores
+        .gather(
+            2,
+            index
+                .clone()
+                .reshape([batch, 1, k])
+                .expand([batch, classes, k]),
+        )
+        .swap_dims(1, 2)
+        .reshape([batch, k * classes]);
+    let (score, pair): (Tensor<2>, Tensor<2, Int>) = pairs.sort_descending_with_indices(1);
+    let (score, pair) = (score.narrow(1, 0, k), pair.narrow(1, 0, k));
+    let class = pair.clone().remainder_scalar(classes as i64);
+    let point = index.gather(1, pair.div_scalar(classes as i64));
+    let corners = boxes
+        .swap_dims(1, 2)
+        .gather(1, point.reshape([batch, k, 1]).expand([batch, k, 4]));
+
+    let read = |t: Tensor<2>| -> BunsenResult<Vec<f32>> {
+        t.into_data()
+            .convert::<f32>()
+            .try_into_vec::<f32>()
+            .map_err(|e| BunsenError::internal(format!("the selection: {e:?}")))
+    };
+    let score = read(score)?;
+    let class = read(class.float())?;
+    let corners = read(corners.reshape([batch, 4 * k]))?;
+    let confidence = config.confidence as f32;
+    Ok((0..batch)
+        .map(|b| {
+            (0..k)
+                .map(|i| b * k + i)
+                .take_while(|&i| score[i] > confidence)
+                .map(|i| ScoredBox {
+                    xyxy: [
+                        corners[i * 4],
+                        corners[i * 4 + 1],
+                        corners[i * 4 + 2],
+                        corners[i * 4 + 3],
+                    ],
+                    score: score[i],
+                    class: class[i] as usize,
                 })
                 .collect()
         })
@@ -439,6 +538,83 @@ mod tests {
                 .collect();
             assert_eq!(got, expected, "{config:?}");
             assert!(expected.len() > 3, "the clutter selects several boxes");
+        }
+    }
+
+    /// Top-k: no suppression (two overlapping boxes of a class both kept), a
+    /// point under each class it scores in the best pairs, best first, as many
+    /// pairs as the points (3) or `max_detections`, whichever is fewer.
+    #[test]
+    #[serial]
+    fn test_top_k_by_hand() {
+        let corners = [
+            [0.0, 0.0, 10.0, 10.0],
+            [1.0, 1.0, 11.0, 11.0],
+            [50.0, 50.0, 60.0, 60.0],
+        ];
+        let rows = vec![vec![0.9, 0.8, 0.1], vec![0.7, 0.2, 0.3]];
+        let config = BoxSelectionConfig::new().with_mode(BoxSelectionMode::TopK);
+        let got: Vec<(usize, usize, f32)> = select_boxes(boxes(&corners), scores(&rows), &config)
+            .unwrap()[0]
+            .iter()
+            .map(|d| {
+                let p = corners.iter().position(|c| *c == d.xyxy).unwrap();
+                (p, d.class, d.score)
+            })
+            .collect();
+        assert_eq!(got, vec![(0, 0, 0.9), (1, 0, 0.8), (0, 1, 0.7)]);
+        let capped = select_boxes(
+            boxes(&corners),
+            scores(&rows),
+            &config.clone().with_max_detections(2),
+        )
+        .unwrap();
+        assert_eq!(capped[0].len(), 2);
+        assert_eq!(capped[0][1].score, 0.8);
+    }
+
+    /// On seeded scores (200 points, 7 classes), top-k is the host's top-k
+    /// over every (point, class) pair, cut and thresholded, pair for pair.
+    #[test]
+    #[serial]
+    fn test_top_k_matches_host() {
+        let device = cpu_device();
+        let n = 200;
+        let corners: Vec<[f32; 4]> = (0..n)
+            .map(|i| {
+                let x = i as f32;
+                [x, 0.0, x + 4.0, 4.0]
+            })
+            .collect();
+        let s = seeded_tensor::<2>(11, [7, n], Distribution::Uniform(0.0, 1.0), &device)
+            .into_data()
+            .convert::<f32>()
+            .try_into_vec::<f32>()
+            .unwrap();
+        let rows: Vec<Vec<f32>> = s.chunks(n).map(<[f32]>::to_vec).collect();
+        for (k, confidence) in [(1000, 0.25), (30, 0.25), (50, 0.9)] {
+            let config = BoxSelectionConfig::new()
+                .with_mode(BoxSelectionMode::TopK)
+                .with_max_detections(k)
+                .with_confidence(confidence);
+            let mut pairs: Vec<(f32, usize, usize)> = (0..n)
+                .flat_map(|p| (0..7).map(move |c| (p, c)))
+                .map(|(p, c)| (rows[c][p], p, c))
+                .collect();
+            pairs.sort_by(|a, b| b.0.total_cmp(&a.0));
+            let expected: Vec<(usize, usize)> = pairs
+                .iter()
+                .take(k.min(n))
+                .filter(|(score, _, _)| *score > confidence as f32)
+                .map(|&(_, p, c)| (p, c))
+                .collect();
+            let got: Vec<(usize, usize)> = select_boxes(boxes(&corners), scores(&rows), &config)
+                .unwrap()[0]
+                .iter()
+                .map(|d| (d.xyxy[0] as usize, d.class))
+                .collect();
+            assert_eq!(got, expected, "k {k}, confidence {confidence}");
+            assert!(!expected.is_empty());
         }
     }
 
