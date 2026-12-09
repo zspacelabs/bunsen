@@ -22,7 +22,7 @@ use crate::errors::{
 };
 
 /// How a dense detector's decoded boxes are selected: suppression.
-#[derive(Config, Debug)]
+#[derive(Config, Debug, PartialEq)]
 pub struct BoxSelectionConfig {
     /// A point is a candidate when its best class score is above this.
     #[config(default = 0.25)]
