@@ -9,10 +9,16 @@ use alloc::{
 use burn::{
     config::Config,
     module::Module,
-    nn::interpolate::{
-        Interpolate2d,
-        Interpolate2dConfig,
-        InterpolateMode,
+    nn::{
+        conv::{
+            ConvTranspose2d,
+            ConvTranspose2dConfig,
+        },
+        interpolate::{
+            Interpolate2d,
+            Interpolate2dConfig,
+            InterpolateMode,
+        },
     },
     prelude::Tensor,
     tensor::Device,
@@ -74,6 +80,11 @@ pub enum PyramidResampleConfig {
 
     /// A sequence of steps: a strided conv block, to resample down.
     Steps(MapSeq2dConfig),
+
+    /// A transposed conv: a learned upsample. Its kernel the size of its
+    /// stride, unpadded and undilated, it multiplies the resolution by its
+    /// stride exactly.
+    Transposed(ConvTranspose2dConfig),
 }
 
 impl PyramidResampleConfig {
@@ -85,6 +96,34 @@ impl PyramidResampleConfig {
         match self {
             Self::Nearest(_) => in_channels,
             Self::Steps(steps) => steps.out_channels_for(in_channels),
+            Self::Transposed(c) => c.channels[1],
+        }
+    }
+
+    /// The input channels it requires; `None` when it takes any (a nearest
+    /// upsample).
+    pub fn in_channels(&self) -> Option<usize> {
+        match self {
+            Self::Nearest(_) => None,
+            Self::Steps(steps) => steps.in_channels(),
+            Self::Transposed(c) => Some(c.channels[0]),
+        }
+    }
+
+    /// The factor it multiplies the resolution by, `[height, width]`, when it
+    /// upsamples exactly: a nearest upsample, or a transposed conv whose
+    /// kernel is its stride, unpadded and undilated. `None` otherwise (a
+    /// sequence of steps, or another transposed conv).
+    pub fn upsample_factor(&self) -> Option<[usize; 2]> {
+        match self {
+            Self::Nearest(factor) => (*factor > 0).then_some([*factor, *factor]),
+            Self::Steps(_) => None,
+            Self::Transposed(c) => (c.kernel_size == c.stride
+                && c.padding == [0, 0]
+                && c.padding_out == [0, 0]
+                && c.dilation == [1, 1]
+                && c.stride.iter().all(|&s| s > 0))
+            .then_some(c.stride),
         }
     }
 }
@@ -111,6 +150,7 @@ impl ModuleInit<PyramidResample> for PyramidResampleConfig {
                 )
             }
             Self::Steps(steps) => PyramidResample::Steps(steps.try_init(device)?),
+            Self::Transposed(c) => PyramidResample::Transposed(c.init(device)),
         })
     }
 }
@@ -119,6 +159,8 @@ impl ModuleInit<PyramidResample> for PyramidResampleConfig {
 /// resolution of the level it merges with.
 ///
 /// Built by [`PyramidResampleConfig`].
+// A few per fusion: the variants' size gap costs nothing worth a box.
+#[allow(clippy::large_enum_variant)]
 #[derive(Module, Debug)]
 pub enum PyramidResample {
     /// A nearest-neighbour upsample.
@@ -126,6 +168,9 @@ pub enum PyramidResample {
 
     /// A sequence of steps.
     Steps(MapSeq2d),
+
+    /// A transposed conv.
+    Transposed(ConvTranspose2d),
 }
 
 impl PyramidResample {
@@ -137,6 +182,7 @@ impl PyramidResample {
         match self {
             Self::Nearest(_) => in_channels,
             Self::Steps(steps) => steps.out_channels_for(in_channels),
+            Self::Transposed(conv) => conv.weight.dims()[1] * conv.groups,
         }
     }
 
@@ -148,6 +194,7 @@ impl PyramidResample {
         match self {
             Self::Nearest(up) => up.forward(input),
             Self::Steps(steps) => steps.forward(input),
+            Self::Transposed(conv) => conv.forward(input),
         }
     }
 }
@@ -271,20 +318,20 @@ impl PyramidPassConfig {
             let carried = out[carried_level(self.direction, level)];
             if let PyramidResampleConfig::Steps(steps) = &step.resample {
                 steps.try_validate()?;
-                if let Some(required) = steps.in_channels()
-                    && required != carried
-                {
-                    return Err(ConstraintError::new(
-                        "PyramidPassConfig",
-                        format!("steps[{index}].resample"),
-                        Rule::Chain {
-                            index,
-                            out: format!("{carried} channels"),
-                            r#in: format!("{required} channels"),
-                        },
-                    )
-                    .into());
-                }
+            }
+            if let Some(required) = step.resample.in_channels()
+                && required != carried
+            {
+                return Err(ConstraintError::new(
+                    "PyramidPassConfig",
+                    format!("steps[{index}].resample"),
+                    Rule::Chain {
+                        index,
+                        out: format!("{carried} channels"),
+                        r#in: format!("{required} channels"),
+                    },
+                )
+                .into());
             }
             let concat = step.resample.out_channels_for(carried) + in_channels[level];
             step.fuse.try_validate()?;

@@ -19,7 +19,10 @@ use crate::{
         maps::MapSeq2dConfig,
     },
     burner::module::Rekey,
-    errors::BunsenResult,
+    errors::{
+        BunsenError,
+        BunsenResult,
+    },
     kits::images::{
         detection::yolo::YoloDetectorContractConfig,
         support::ultralytics::{
@@ -124,6 +127,11 @@ fn layers(config: &YoloDetectorContractConfig) -> BunsenResult<(LayerTable, usiz
                 PyramidResampleConfig::Nearest(_) => index += 1,
                 PyramidResampleConfig::Steps(steps) => {
                     seq(&mut layers, &mut index, steps, format!("{at}.resample"));
+                }
+                PyramidResampleConfig::Transposed(_) => {
+                    return Err(BunsenError::unsupported(
+                        "a transposed-conv resample in a YOLO fusion",
+                    ));
                 }
             }
             index += 1;

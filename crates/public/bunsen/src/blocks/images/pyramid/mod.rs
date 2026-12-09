@@ -8,9 +8,9 @@
 //!   top-down (coarsest to finest) or bottom-up; the level it starts from
 //!   passes through, and each later one becomes `fuse(cat(resample(carried),
 //!   level))`, `carried` the neighbouring level's result. A resample is a
-//!   nearest upsample or a sequence of steps (a strided conv block); a fuse is
-//!   a sequence of steps (an aggregation). It returns as many levels as it
-//!   reads, at their resolutions.
+//!   nearest upsample, a transposed conv (a learned upsample) or a sequence of
+//!   steps (a strided conv block); a fuse is a sequence of steps (an
+//!   aggregation). It returns as many levels as it reads, at their resolutions.
 //!
 //! ## Discussion
 //!
