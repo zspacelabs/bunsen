@@ -1,8 +1,10 @@
 //! # Detection model validation
 //!
 //! bunsen's object detectors against the `ultralytics` package: the `yolo`
-//! kit's detector rows (`ultralytics/yolov8n` …, `ultralytics/yolo11n` …),
-//! parameterised by catalog row. Their fixtures come from
+//! kit's detector rows (`ultralytics/yolov8n` …, `ultralytics/yolo11n` …,
+//! `ultralytics/yolo26n` …), parameterised by catalog row. A `YOLO26` row is
+//! held in its default mode, top-k on its second tower copy, and its
+//! suppression on the first beside it. Their fixtures come from
 //! `validation/tools/agpl/gen_ultralytics_det_fixtures.py` (AGPL-3.0).
 //!
 //! The images are the workspace's committed CC0 photos
@@ -65,6 +67,11 @@ pub const ROWS: &[&str] = &[
     "ultralytics/yolo11m",
     "ultralytics/yolo11l",
     "ultralytics/yolo11x",
+    "ultralytics/yolo26n",
+    "ultralytics/yolo26s",
+    "ultralytics/yolo26m",
+    "ultralytics/yolo26l",
+    "ultralytics/yolo26x",
 ];
 
 /// The photos every fixture covers: the workspace's committed ones.
@@ -137,8 +144,13 @@ pub struct PhotoFixture {
     /// Their decoded rows, `[top, 4 + classes]`, row-major: corners in input
     /// pixels, then the class scores.
     pub top_decoded: Vec<f32>,
-    /// The selected detections: corners in source pixels, score, class.
+    /// The selected detections, in the fixture's mode (its first): corners
+    /// in source pixels, score, class.
     pub detections: Vec<[f32; 6]>,
+
+    /// A two-mode detector's suppressed detections (its other mode), as
+    /// `detections`; `None` for a detector of one mode.
+    pub suppression: Option<Vec<[f32; 6]>>,
 }
 
 /// The reference predictor's selection arguments, as the fixture states them.
@@ -169,6 +181,9 @@ pub struct RowFixture {
     pub norm_eps: Vec<f64>,
     /// The predictor's selection arguments.
     pub predictor: PredictorArgs,
+    /// The detection modes the fixture holds, its own first (`top-k`, or
+    /// `suppression`).
+    pub modes: Vec<String>,
     /// Per photo, in [`PHOTOS`]' order.
     pub photos: Vec<PhotoFixture>,
 }
@@ -246,6 +261,17 @@ fn metadata<T: serde::de::DeserializeOwned>(
         .unwrap_or_else(|e| panic!("{}: {key}: {e}", path.display()))
 }
 
+/// Whether a safetensors file's `__metadata__` has the entry `key`.
+fn has_metadata(
+    bytes: &[u8],
+    key: &str,
+) -> bool {
+    safetensors::SafeTensors::read_metadata(bytes)
+        .ok()
+        .and_then(|(_, header)| header.metadata().as_ref().map(|m| m.contains_key(key)))
+        .unwrap_or(false)
+}
+
 /// What the fixture's `photos` metadata says of one photo.
 #[derive(serde::Deserialize)]
 struct PhotoMeta {
@@ -300,6 +326,13 @@ pub fn read_fixture(row: &str) -> RowFixture {
                 top_index: index_tensor(&file, &format!("top_index_{s}"), &path),
                 top_decoded: f32_tensor(&file, &format!("top_decoded_{s}"), &path).0,
                 detections: detections.as_chunks::<6>().0.to_vec(),
+                suppression: file.tensor(&format!("suppression_{s}")).is_ok().then(|| {
+                    f32_tensor(&file, &format!("suppression_{s}"), &path)
+                        .0
+                        .as_chunks::<6>()
+                        .0
+                        .to_vec()
+                }),
             }
         })
         .collect();
@@ -310,6 +343,12 @@ pub fn read_fixture(row: &str) -> RowFixture {
         strides: metadata(&bytes, "strides", &path),
         norm_eps: metadata(&bytes, "norm_eps", &path),
         predictor: metadata(&bytes, "predictor", &path),
+        // Fixtures made before a detector had two modes hold one, suppression.
+        modes: if has_metadata(&bytes, "modes") {
+            metadata(&bytes, "modes", &path)
+        } else {
+            vec!["suppression".to_string()]
+        },
         photos,
     }
 }

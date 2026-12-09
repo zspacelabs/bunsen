@@ -131,4 +131,34 @@ mod ultralytics {
     fn yolo11x() {
         check_row("ultralytics/yolo11x");
     }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo26n() {
+        check_row("ultralytics/yolo26n");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo26s() {
+        check_row("ultralytics/yolo26s");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo26l() {
+        check_row("ultralytics/yolo26l");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo26m() {
+        check_row("ultralytics/yolo26m");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo26x() {
+        check_row("ultralytics/yolo26x");
+    }
 }

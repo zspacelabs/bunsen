@@ -95,9 +95,10 @@ pub struct Tolerances {
 /// channel's mean, 2.2e-3 input pixels on a decoded corner (a point scoring
 /// under 0.01), 1.7e-4 on a class score (`yolo11x`'s goldfish, a point no
 /// selection keeps, scoring 0.35; the reference's own float32 is 6e-5 from its
-/// float64 there; every other row within 3e-5); 1.9e-4 source pixels on a
-/// selected detection's corner and 1.8e-6 on its score, every detection the
-/// reference's. Each bound is about three times the largest.
+/// float64 there; every other row within 3e-5); 3.9e-4 source pixels on a
+/// selected detection's corner (`yolo26m`) and 1.2e-5 on its score
+/// (`yolo26l`'s person, 0.534), every detection the reference's. Each bound
+/// is about three or four times the largest.
 pub const F32: Tolerances = Tolerances {
     raw_mean: Tolerance {
         relative: 0.0,
@@ -114,36 +115,37 @@ pub const F32: Tolerances = Tolerances {
     detection: DetectionTolerance {
         corner: 1e-3,
         min_iou: None,
-        score: 1e-5,
+        score: 5e-5,
     },
 };
 
 /// float32 on CUDA, whose TF32 matmuls round to a 10-bit mantissa: the
-/// `YOLO11` rows' attention aggregation runs through them (the `YOLOv8` rows,
+/// `YOLO11` and `YOLO26` rows' attention runs through them (the `YOLOv8` rows,
 /// all convs, measure as on wgpu).
 ///
-/// Measured on the rows (2026-12-09, card 1): at most 1.8e-4 on a raw
-/// channel's mean, 0.075 input pixels on a decoded corner, 2.9e-3 on a class
-/// score (`yolo11x`); 9.8e-3 source pixels on a selected detection's corner
-/// and 1.6e-4 on its score, every detection the reference's. Each bound is
-/// about three times the largest.
+/// Measured on the rows (2026-12-09, card 1): at most 2.6e-4 on a raw
+/// channel's mean (`yolo26n`), 0.26 input pixels on a decoded corner
+/// (`yolo26m`), 2.9e-3 on a class score (`yolo11x`); 0.05 source pixels on a
+/// selected detection's corner (`yolo26n`) and 9.5e-4 on its score
+/// (`yolo26l`), every detection the reference's. Each bound is about three
+/// times the largest.
 pub const CUDA_F32: Tolerances = Tolerances {
     raw_mean: Tolerance {
         relative: 0.0,
-        absolute: 5e-4,
+        absolute: 1e-3,
     },
     corner: Tolerance {
         relative: 0.0,
-        absolute: 0.2,
+        absolute: 0.75,
     },
     score: Tolerance {
         relative: 0.0,
         absolute: 1e-2,
     },
     detection: DetectionTolerance {
-        corner: 0.03,
+        corner: 0.15,
         min_iou: None,
-        score: 5e-4,
+        score: 3e-3,
     },
 };
 
@@ -443,6 +445,63 @@ pub fn check_photo(
         matched.score,
         matched.iou,
     );
+
+    // A two-mode detector's other mode, suppression on its first copy.
+    let matched = match &photo.suppression {
+        None => matched,
+        Some(reference) => {
+            let mode = card
+                .detection
+                .as_ref()
+                .expect("a detection card")
+                .modes
+                .iter()
+                .find(|m| m.name == "suppression")
+                .expect("a suppression mode");
+            let boxes = decode_boxes(
+                &dense.take(&mode.box_set).expect("the box maps"),
+                &dense.strides,
+                &mode.decode,
+            )
+            .expect("decode");
+            let scores = sigmoid(
+                flatten_levels(&dense.take(&mode.class_set).expect("the class maps"))
+                    .cast(DType::F32),
+            );
+            let [selected] = select_boxes(boxes, scores, &mode.selection)
+                .expect("select")
+                .try_into()
+                .expect("one image");
+            let ours: Vec<[f32; 6]> = selected
+                .iter()
+                .map(|b| {
+                    let [x1, y1, x2, y2] = geometry.input_to_source_xyxy(b.xyxy);
+                    [x1, y1, x2, y2, b.score, b.class as f32]
+                })
+                .collect();
+            let other = match_detections(
+                &format!("{what} (suppression)"),
+                &ours,
+                reference,
+                &tol.detection,
+                mode.selection.confidence as f32,
+            );
+            println!(
+                "{what} (suppression): {} detections ({} reference); detection corner {:.2e} \
+                 score {:.2e} IoU {:.4}",
+                ours.len(),
+                reference.len(),
+                other.corner,
+                other.score,
+                other.iou,
+            );
+            MatchedWorst {
+                corner: matched.corner.max(other.corner),
+                score: matched.score.max(other.score),
+                iou: matched.iou.min(other.iou),
+            }
+        }
+    };
     Worst {
         raw_mean: w1.max(w2),
         corner,
@@ -463,6 +522,14 @@ pub fn check_card(
     let labels = card.labels.as_ref().expect("labels");
     let names: Vec<&str> = (0..labels.len()).map(|i| labels.name(i)).collect();
     assert_eq!(names, fixture.names, "{row}: the class names");
+    assert_eq!(
+        card.detection
+            .as_ref()
+            .expect("a detection card")
+            .mode_names(),
+        fixture.modes,
+        "{row}: the detection modes"
+    );
     let detection = card
         .detection
         .as_ref()
