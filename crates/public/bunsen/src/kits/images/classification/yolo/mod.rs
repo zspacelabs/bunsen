@@ -1,8 +1,10 @@
 //! # YOLO classifiers
 //!
 //! The image classifiers of Ultralytics' YOLO releases, with the checkpoints
-//! they publish: `YOLOv8`'s classifiers (`yolov8n-cls` to `yolov8x-cls`) and
-//! `YOLO11`'s (`yolo11n-cls` to `yolo11x-cls`), trained on `ImageNet`-1k. The
+//! they publish: `YOLOv8`'s classifiers (`yolov8n-cls` to `yolov8x-cls`),
+//! `YOLO11`'s (`yolo11n-cls` to `yolo11x-cls`) and `YOLO26`'s
+//! (`yolo26n-cls` to `yolo26x-cls`, on `YOLO11`'s graph), trained on
+//! `ImageNet`-1k. The
 //! kit is a preview: its policy and its names may change until its rows are
 //! validated.
 //!
@@ -18,9 +20,9 @@
 //! width multiple and a cap on a width), lowered to the conv net's
 //! structure. Each stage is a strided conv block and a cross-stage
 //! aggregation ([`MapAggregate2d`](crate::blocks::maps::MapAggregate2d)) of
-//! residual pairs or, in `YOLO11`, nested aggregations; `YOLO11`'s last stage
-//! ends in an aggregation of attention layers, each a residual of a
-//! [`SpatialSelfAttention`](crate::blocks::images::attention::SpatialSelfAttention)
+//! residual pairs or, in `YOLO11` and `YOLO26`, nested aggregations, whose
+//! last stage ends in an aggregation of attention layers, each a residual of
+//! a [`SpatialSelfAttention`](crate::blocks::images::attention::SpatialSelfAttention)
 //! and one of a feed-forward.
 //!
 //! The model's parameter paths are the conv net's own; [`interop`] maps the

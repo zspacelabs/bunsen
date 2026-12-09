@@ -60,6 +60,10 @@ pub enum YoloGeneration {
     /// (hidden a half); and, after the last stage's block, an attention
     /// aggregation (nominal width 1024, repeat 2).
     V11,
+
+    /// `YOLO26`: `YOLO11`'s classification table, unchanged (its released
+    /// classifiers have `YOLO11`'s layers, arguments and tensor layout).
+    V26,
 }
 
 /// A YOLO model's size: the multiples its generation's nominal depths and
@@ -79,8 +83,8 @@ pub struct YoloScaleConfig {
     pub max_channels: usize,
 
     /// Whether every cross-stage block's units are nested aggregations: the
-    /// rule of `YOLO11`'s sizes m, l and x. Otherwise only the blocks whose
-    /// table entry asks for them are. `YOLOv8` has none.
+    /// rule of `YOLO11`'s and `YOLO26`'s sizes m, l and x. Otherwise only the
+    /// blocks whose table entry asks for them are. `YOLOv8` has none.
     #[config(default = false)]
     pub nested_units: bool,
 }
@@ -219,7 +223,7 @@ fn layer_table(generation: YoloGeneration) -> (usize, [YoloStageRow; 4], Option<
             ],
             None,
         ),
-        YoloGeneration::V11 => (
+        YoloGeneration::V11 | YoloGeneration::V26 => (
             64,
             [
                 row(128, 256, 2, 4, YoloUnit::NarrowPair),
@@ -535,6 +539,23 @@ mod tests {
             (structure.d_features(), structure.num_classes()),
             (1280, 1000)
         );
+    }
+
+    /// `YOLO26` lowers as `YOLO11` does, at every released size.
+    #[test]
+    fn test_v26_is_v11s_table() {
+        for nested in [false, true] {
+            let scale = YoloScaleConfig::new(1.0, 0.25, 512).with_nested_units(nested);
+            let lower = |generation| {
+                format!(
+                    "{:?}",
+                    YoloClassifierContractConfig::new(generation, scale)
+                        .try_to_conv_net()
+                        .unwrap()
+                )
+            };
+            assert_eq!(lower(YoloGeneration::V26), lower(YoloGeneration::V11));
+        }
     }
 
     /// A scale of no width, nested units on `YOLOv8`, or no classes, is
