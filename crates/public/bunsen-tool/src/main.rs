@@ -290,6 +290,19 @@ mod tests {
                 "dog.png",
             ][..],
             &["bunsen-tool", "images", "detect", "run", "bus.jpg"],
+            &[
+                "bunsen-tool",
+                "images",
+                "detect",
+                "run",
+                "--model",
+                "ultralytics/yolo26n-seg",
+                "--masks",
+                "label-map",
+                "--mask-dir",
+                "out",
+                "bus.jpg",
+            ],
             &["bunsen-tool", "images", "detect", "list", "--urls"],
             &[
                 "bunsen-tool",
@@ -302,6 +315,14 @@ mod tests {
             Args::try_parse_from(argv).unwrap_or_else(|e| panic!("{argv:?}: {e}"));
         }
         assert!(Args::try_parse_from(["bunsen-tool", "images", "detect", "run"]).is_err());
+        // `--masks` and `--mask-dir` come together.
+        for flags in [&["--masks", "pngs"][..], &["--mask-dir", "out"]] {
+            let argv = ["bunsen-tool", "images", "detect", "run"]
+                .into_iter()
+                .chain(flags.iter().copied())
+                .chain(["bus.jpg"]);
+            assert!(Args::try_parse_from(argv).is_err(), "{flags:?}");
+        }
     }
 
     /// `tts`'s commands parse.
