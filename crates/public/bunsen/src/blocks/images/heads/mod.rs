@@ -1,13 +1,17 @@
 //! # Dense heads
 //!
-//! Heads that read a feature pyramid and return maps, one per level, for a
-//! decoder outside the model to turn into predictions.
+//! Heads that read a feature pyramid and return maps, for a decoder outside
+//! the model to turn into predictions.
 //!
 //! - [`PyramidTowerHead`]: named tower sets. Each set runs its own tower (a
 //!   [`MapSeq2d`](crate::blocks::maps::MapSeq2d) that keeps its level's
 //!   resolution) on each level, with no weights shared across levels, and
 //!   returns a raw map per level. A detector's head is a box set and a class
-//!   set; masks, keypoints and objectness are further sets.
+//!   set; mask coefficients, keypoints and objectness are further sets.
+//! - [`PyramidMapHead`]: one map. The coarser levels merge into the finest
+//!   (each through its own steps, upsampled by nearest and added); steps, an
+//!   optional exact upsample (nearest, or a transposed conv) and steps follow.
+//!   An instance-segmenting detector's mask prototypes are one.
 //!
 //! ## Discussion
 //!
@@ -15,6 +19,8 @@
 //!   is a box set and a class set. Towers shared across levels, and a shared
 //!   stem before the sets, are not modelled yet.
 
+mod pyramid_map_head;
 mod pyramid_tower_head;
 
+pub use pyramid_map_head::*;
 pub use pyramid_tower_head::*;

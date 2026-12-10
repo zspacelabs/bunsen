@@ -2,6 +2,7 @@
 
 use alloc::{
     format,
+    vec,
     vec::Vec,
 };
 
@@ -19,6 +20,9 @@ use crate::{
     blocks::{
         images::{
             heads::{
+                PyramidMapHead,
+                PyramidMapHeadConfig,
+                PyramidMapHeadMeta,
                 PyramidTowerHead,
                 PyramidTowerHeadConfig,
                 PyramidTowerHeadMeta,
@@ -74,15 +78,31 @@ pub trait DensePredictionMeta {
     fn out_channels(&self) -> Vec<Vec<usize>>;
 
     /// Each set's maps' strides, `[height, width]`: `[set][map]`. A tower
-    /// set's are the levels'.
+    /// set's are the levels'; a map head's one map's is the finest level's
+    /// over its upsample factor.
     fn set_strides(&self) -> Vec<Vec<[usize; 2]>>;
 }
 
+/// A map head's one stride: the finest level's over its upsample `factor`,
+/// when that divides it exactly.
+fn map_stride(
+    finest: [usize; 2],
+    factor: [usize; 2],
+) -> Option<[usize; 2]> {
+    let div = |s: usize, f: usize| (f > 0 && s.is_multiple_of(f)).then(|| s / f);
+    Some([div(finest[0], factor[0])?, div(finest[1], factor[1])?])
+}
+
 /// [`DenseHead`] Config: one head over the fused levels.
+// A few per model: the variants' size gap costs nothing worth a box.
+#[allow(clippy::large_enum_variant)]
 #[derive(Config, Debug)]
 pub enum DenseHeadConfig {
     /// Per-level towers, in named sets.
     Towers(PyramidTowerHeadConfig),
+
+    /// One map, from the levels merged into the finest.
+    Map(PyramidMapHeadConfig),
 }
 
 impl DenseHeadConfig {
@@ -90,13 +110,23 @@ impl DenseHeadConfig {
     pub fn as_towers(&self) -> Option<&PyramidTowerHeadConfig> {
         match self {
             Self::Towers(c) => Some(c),
+            Self::Map(_) => None,
+        }
+    }
+
+    /// The head's map, when it is a map head.
+    pub fn as_map(&self) -> Option<&PyramidMapHeadConfig> {
+        match self {
+            Self::Map(c) => Some(c),
+            Self::Towers(_) => None,
         }
     }
 
     /// The level channels the head reads, finest first.
     fn in_channels(&self) -> Vec<usize> {
         match self {
-            Self::Towers(c) => c.in_channels(),
+            Self::Towers(c) => PyramidTowerHeadMeta::in_channels(c),
+            Self::Map(c) => PyramidMapHeadMeta::in_channels(c),
         }
     }
 
@@ -104,6 +134,7 @@ impl DenseHeadConfig {
     fn set_names(&self) -> Vec<&str> {
         match self {
             Self::Towers(c) => c.set_names(),
+            Self::Map(c) => vec![c.name()],
         }
     }
 
@@ -111,23 +142,27 @@ impl DenseHeadConfig {
     fn out_channels(&self) -> Vec<Vec<usize>> {
         match self {
             Self::Towers(c) => PyramidTowerHeadMeta::out_channels(c),
+            Self::Map(c) => vec![vec![PyramidMapHeadMeta::out_channels(c)]],
         }
     }
 
-    /// Its sets' strides per map, given the levels' `strides`.
+    /// Its sets' strides per map, given the levels' `strides`; `None` when a
+    /// map head's upsample does not divide the finest level's stride.
     fn set_strides(
         &self,
         strides: &[[usize; 2]],
-    ) -> Vec<Vec<[usize; 2]>> {
-        match self {
+    ) -> Option<Vec<Vec<[usize; 2]>>> {
+        Some(match self {
             Self::Towers(c) => c.set_names().iter().map(|_| strides.to_vec()).collect(),
-        }
+            Self::Map(c) => vec![vec![map_stride(strides[0], c.upsample_factor())?]],
+        })
     }
 
     /// Checks it is valid.
     fn try_validate(&self) -> BunsenResult<()> {
         match self {
             Self::Towers(c) => c.try_validate(),
+            Self::Map(c) => c.try_validate(),
         }
     }
 }
@@ -139,16 +174,22 @@ impl ModuleInit<DenseHead> for DenseHeadConfig {
     ) -> BunsenResult<DenseHead> {
         Ok(match self {
             Self::Towers(c) => DenseHead::Towers(c.try_init(device)?),
+            Self::Map(c) => DenseHead::Map(c.try_init(device)?),
         })
     }
 }
 
 /// One head of a [`DensePredictionModel`]: what it predicts from the fused
 /// levels, as named sets of raw maps.
+// A few per model: the variants' size gap costs nothing worth a box.
+#[allow(clippy::large_enum_variant)]
 #[derive(Module, Debug)]
 pub enum DenseHead {
     /// Per-level towers, in named sets.
     Towers(PyramidTowerHead),
+
+    /// One map, from the levels merged into the finest.
+    Map(PyramidMapHead),
 }
 
 impl DenseHead {
@@ -156,6 +197,7 @@ impl DenseHead {
     pub fn set_names(&self) -> Vec<&str> {
         match self {
             Self::Towers(h) => h.set_names(),
+            Self::Map(h) => vec![h.name()],
         }
     }
 
@@ -163,16 +205,26 @@ impl DenseHead {
     pub fn out_channels(&self) -> Vec<Vec<usize>> {
         match self {
             Self::Towers(h) => PyramidTowerHeadMeta::out_channels(h),
+            Self::Map(h) => vec![vec![PyramidMapHeadMeta::out_channels(h)]],
         }
     }
 
     /// Its sets' strides per map, given the levels' `strides`.
+    ///
+    /// # Panics
+    ///
+    /// When a map head's upsample does not divide the finest level's stride,
+    /// which building it from a validated config rules out.
     pub fn set_strides(
         &self,
         strides: &[[usize; 2]],
     ) -> Vec<Vec<[usize; 2]>> {
         match self {
             Self::Towers(h) => h.set_names().iter().map(|_| strides.to_vec()).collect(),
+            Self::Map(h) => vec![vec![
+                map_stride(strides[0], h.upsample_factor())
+                    .expect("the upsample divides the finest stride"),
+            ]],
         }
     }
 
@@ -183,6 +235,7 @@ impl DenseHead {
     ) -> Vec<Vec<Tensor<4>>> {
         match self {
             Self::Towers(h) => h.forward(levels),
+            Self::Map(h) => vec![vec![h.forward(levels)]],
         }
     }
 }
@@ -416,6 +469,20 @@ impl DensePredictionConfig {
                 .into());
             }
         }
+        let strides = self.level_strides();
+        for (i, head) in self.heads.iter().enumerate() {
+            if head.set_strides(&strides).is_none() {
+                return Err(ConstraintError::custom(
+                    OWNER,
+                    format!("heads[{i}]"),
+                    format!(
+                        "the map's upsample does not divide the finest level's stride {:?}",
+                        strides[0]
+                    ),
+                )
+                .into());
+            }
+        }
         let names = self.set_names();
         if let Some(name) = names
             .iter()
@@ -459,7 +526,10 @@ impl DensePredictionMeta for DensePredictionConfig {
         let strides = self.level_strides();
         self.heads
             .iter()
-            .flat_map(|h| h.set_strides(&strides))
+            .flat_map(|h| {
+                h.set_strides(&strides)
+                    .expect("a validated config's upsamples divide the finest stride")
+            })
             .collect()
     }
 }
@@ -620,7 +690,10 @@ mod tests {
         nn::{
             BatchNormConfig,
             PaddingConfig2d,
-            conv::Conv2dConfig,
+            conv::{
+                Conv2dConfig,
+                ConvTranspose2dConfig,
+            },
         },
         tensor::{
             Distribution,
@@ -688,8 +761,9 @@ mod tests {
     }
 
     /// Taps 1-3 (8, 16, 32 channels), a top-down pass to 12 and 6; two heads:
-    /// towers of 5 box and 2 class channels, and towers of 3 `extra`
-    /// channels.
+    /// towers of 5 box and 2 class channels, and a map of 3 `extra` channels
+    /// (the coarser levels merged, a transposed conv to twice the finest
+    /// level's resolution).
     fn config() -> DensePredictionConfig {
         let up = |[r#in, out]: [usize; 2]| {
             PyramidStepConfig::new(PyramidResampleConfig::Nearest(2), conv([r#in, out], 1, 1))
@@ -720,13 +794,17 @@ mod tests {
                         ),
                     ],
                 )),
-                DenseHeadConfig::Towers(PyramidTowerHeadConfig::new(
-                    levels.to_vec(),
-                    vec![PyramidTowerSetConfig::new(
+                DenseHeadConfig::Map(
+                    PyramidMapHeadConfig::new(
                         "extra".to_string(),
-                        levels.iter().map(|&c| tower(c, 3)).collect(),
-                    )],
-                )),
+                        levels.to_vec(),
+                        vec![conv([12, 6], 1, 1), conv([32, 6], 1, 1)],
+                        conv([6, 4], 3, 1),
+                    )
+                    .with_upsample(Some(PyramidResampleConfig::Transposed(
+                        ConvTranspose2dConfig::new([4, 3], [2, 2]).with_stride([2, 2]),
+                    ))),
+                ),
             ],
         )
     }
@@ -742,18 +820,19 @@ mod tests {
             assert_eq!(meta.set_names(), vec!["boxes", "classes", "extra"]);
             assert_eq!(
                 meta.out_channels(),
-                vec![vec![5, 5, 5], vec![2, 2, 2], vec![3, 3, 3]]
+                vec![vec![5, 5, 5], vec![2, 2, 2], vec![3]]
             );
+            let levels = vec![[4, 4], [8, 8], [16, 16]];
             assert_eq!(
                 meta.set_strides(),
-                vec![vec![[4, 4], [8, 8], [16, 16]]; 3],
-                "a tower set's strides are the levels'"
+                vec![levels.clone(), levels, vec![[2, 2]]],
+                "a tower set's strides are the levels'; a map's the finest's over its upsample"
             );
         }
     }
 
     /// The forward is each head over the fusion over the tapped stage maps,
-    /// the heads' sets in turn, each raw map at its level's stride.
+    /// the heads' sets in turn, each raw map at its stride.
     #[test]
     #[serial]
     fn test_forward_composes() {
@@ -773,11 +852,10 @@ mod tests {
         assert_eq!(expected.len(), 3);
 
         let out = model.forward(images);
-        for (set, expected) in out.into_iter().zip(expected) {
-            for ((map, expected), [h, w]) in
-                set.into_iter().zip(expected).zip([[8, 12], [4, 6], [2, 3]])
-            {
-                assert_eq!(map.dims()[2..], [h, w]);
+        for ((set, expected), strides) in out.into_iter().zip(expected).zip(model.set_strides()) {
+            assert_eq!(set.len(), strides.len());
+            for ((map, expected), [sh, sw]) in set.into_iter().zip(expected).zip(strides) {
+                assert_eq!(map.dims()[2..], [32 / sh, 48 / sw]);
                 map.into_data()
                     .assert_approx_eq::<f32>(&expected.into_data(), Tolerance::default());
             }
@@ -814,6 +892,17 @@ mod tests {
         ErrorMatcher::illegal()
             .constraint("DensePredictionConfig", "heads")
             .assert_err(&with(|c| c.heads.clear()));
+        ErrorMatcher::illegal()
+            .constraint("DensePredictionConfig", "heads[1]")
+            .message_contains("does not divide")
+            .assert_err(&with(|c| {
+                let DenseHeadConfig::Map(map) = &mut c.heads[1] else {
+                    panic!("a map head");
+                };
+                map.upsample = Some(PyramidResampleConfig::Transposed(
+                    ConvTranspose2dConfig::new([4, 3], [8, 8]).with_stride([8, 8]),
+                ));
+            }));
         ErrorMatcher::illegal()
             .constraint("DensePredictionConfig", "heads")
             .message_contains("\"boxes\"")
