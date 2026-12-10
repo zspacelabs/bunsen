@@ -77,6 +77,8 @@ use crate::{
             MapAggregate2dMeta,
             MapDrop2d,
             MapDrop2dConfig,
+            MapExpAffine2d,
+            MapExpAffine2dConfig,
             MapResidual2d,
             MapResidual2dConfig,
             MapResidual2dMeta,
@@ -183,6 +185,10 @@ pub enum MapStep2dConfig {
 
     /// An aggregation over a chain of steps ([`MapAggregate2d`]).
     Aggregate(MapAggregate2dConfig),
+
+    /// A per-channel affine, exponentiated, after an optional clamp
+    /// ([`MapExpAffine2d`]).
+    ExpAffine(MapExpAffine2dConfig),
 }
 
 /// One axis' pool output length: `size` padded by `before` and `after`,
@@ -317,6 +323,7 @@ impl MapStep2dMeta for MapStep2dConfig {
             Self::Residual(c) => MapResidual2dMeta::in_channels(c),
             Self::Aggregate(c) => Some(MapAggregate2dMeta::in_channels(c)),
             Self::Drop(c) => c.inner.in_channels(),
+            Self::ExpAffine(c) => Some(c.channels),
             Self::Act(_)
             | Self::MaxPool(_)
             | Self::AvgPool(_)
@@ -360,7 +367,8 @@ impl MapStep2dMeta for MapStep2dConfig {
             | Self::Act(_)
             | Self::Pad(_)
             | Self::ChannelAttention(_)
-            | Self::SpatialAttention(_) => [1, 1],
+            | Self::SpatialAttention(_)
+            | Self::ExpAffine(_) => [1, 1],
         }
     }
 
@@ -398,7 +406,8 @@ impl MapStep2dMeta for MapStep2dConfig {
             Self::NormAct(_)
             | Self::Act(_)
             | Self::ChannelAttention(_)
-            | Self::SpatialAttention(_) => Ok(input_resolution),
+            | Self::SpatialAttention(_)
+            | Self::ExpAffine(_) => Ok(input_resolution),
         }
     }
 }
@@ -440,6 +449,7 @@ impl ModuleInit<MapStep2d> for MapStep2dConfig {
             Self::SelectiveKernel(c) => MapStep2d::SelectiveKernel(c.try_init(device)?),
             Self::Residual(c) => MapStep2d::Residual(c.try_init(device)?),
             Self::Aggregate(c) => MapStep2d::Aggregate(c.try_init(device)?),
+            Self::ExpAffine(c) => MapStep2d::ExpAffine(c.try_init(device)?),
         })
     }
 }
@@ -448,8 +458,8 @@ impl ModuleInit<MapStep2d> for MapStep2dConfig {
 /// before), a norm and activation, an activation, a pool, a pad, a blur, a
 /// channel attention, a self-attention over the map's positions, a spatial
 /// mixer, a residual around an inner sequence,
-/// an aggregation over a chain of steps, or a drop block at wrapped steps'
-/// regularizer site.
+/// an aggregation over a chain of steps, a drop block at wrapped steps'
+/// regularizer site, or a per-channel affine, exponentiated.
 ///
 /// Built by [`MapStep2dConfig`].
 /// Implements [`MapStep2dMeta`].
@@ -504,6 +514,9 @@ pub enum MapStep2d {
 
     /// An aggregation over a chain of steps.
     Aggregate(MapAggregate2d),
+
+    /// A per-channel affine, exponentiated.
+    ExpAffine(MapExpAffine2d),
 }
 
 impl MapStep2dMeta for MapStep2d {
@@ -520,6 +533,7 @@ impl MapStep2dMeta for MapStep2d {
             Self::Residual(r) => MapResidual2dMeta::in_channels(r),
             Self::Aggregate(a) => Some(MapAggregate2dMeta::in_channels(a)),
             Self::Drop(d) => d.inner.in_channels(),
+            Self::ExpAffine(e) => Some(e.channels()),
             Self::Act(_)
             | Self::MaxPool(_)
             | Self::AvgPool(_)
@@ -563,7 +577,8 @@ impl MapStep2dMeta for MapStep2d {
             | Self::Act(_)
             | Self::Pad(_)
             | Self::ChannelAttention(_)
-            | Self::SpatialAttention(_) => [1, 1],
+            | Self::SpatialAttention(_)
+            | Self::ExpAffine(_) => [1, 1],
         }
     }
 
@@ -601,7 +616,8 @@ impl MapStep2dMeta for MapStep2d {
             Self::NormAct(_)
             | Self::Act(_)
             | Self::ChannelAttention(_)
-            | Self::SpatialAttention(_) => Ok(input_resolution),
+            | Self::SpatialAttention(_)
+            | Self::ExpAffine(_) => Ok(input_resolution),
         }
     }
 }
@@ -658,6 +674,7 @@ impl MapStep2d {
             Self::SelectiveKernel(m) => m.forward(input),
             Self::Residual(r) => r.forward(input),
             Self::Aggregate(a) => a.forward(input),
+            Self::ExpAffine(e) => e.forward(input),
         }
     }
 
