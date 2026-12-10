@@ -1421,6 +1421,43 @@ crates:
         core: false
         dtypes: [f32, bf16]
         varies: repeats yolo26m-sem at another scale
+  depth:
+    package: depth-model-validation
+    features: [checkpoints, gpu-tests]
+    models:
+      ultralytics/yolo26n-depth:
+        size: small
+        gb: 0.013
+        core: true
+        dtypes: [f32, bf16]
+        varies: YOLO26 depth estimation - the detector's body, a depth head with its own feature
+          pyramid network (laterals, a corner-aligned bilinear top-down sum), a transposed-conv
+          upsample and a calibrated exp; depth maps through the depth driver at a 768 stretch
+      ultralytics/yolo26s-depth:
+        size: small
+        gb: 0.027
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo26n-depth at another scale
+      ultralytics/yolo26m-depth:
+        size: small
+        gb: 0.047
+        core: true
+        dtypes: [f32, bf16]
+        varies: the medium scale's rule on the depth table - widths capped at 512, nested
+          backbone units
+      ultralytics/yolo26l-depth:
+        size: small
+        gb: 0.056
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo26m-depth at another scale
+      ultralytics/yolo26x-depth:
+        size: small
+        gb: 0.115
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo26m-depth at another scale
   laya:
     package: laya-model-validation
     features: [checkpoints, gpu-tests]
