@@ -315,8 +315,22 @@ mod tests {
             Args::try_parse_from(argv).unwrap_or_else(|e| panic!("{argv:?}: {e}"));
         }
         assert!(Args::try_parse_from(["bunsen-tool", "images", "detect", "run"]).is_err());
-        // `--masks` and `--mask-dir` come together.
-        for flags in [&["--masks", "pngs"][..], &["--mask-dir", "out"]] {
+        Args::try_parse_from([
+            "bunsen-tool",
+            "images",
+            "detect",
+            "run",
+            "--masks",
+            "polygons",
+            "bus.jpg",
+        ])
+        .expect("polygons need no directory");
+        // A mask file needs `--mask-dir`; `--mask-dir` needs `--masks`.
+        for flags in [
+            &["--masks", "pngs"][..],
+            &["--masks", "label-map"],
+            &["--mask-dir", "out"],
+        ] {
             let argv = ["bunsen-tool", "images", "detect", "run"]
                 .into_iter()
                 .chain(flags.iter().copied())

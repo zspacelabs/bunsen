@@ -3052,8 +3052,10 @@ release files are AGPL-3.0.
 A YOLO26 segmenter (`ultralytics/yolo26n-seg` …) also finds each object's mask, under `--masks`, written in
 `--mask-dir`: `--masks pngs` writes a PNG per object (`{image}.{i}.png`, 0 or 255, at the image's size) and names it
 with the object; `--masks label-map` writes one 16-bit PNG per image (`{image}.masks.png`: 0 where no object is, `i + 1`
-where object `i` is, the better object where two overlap). Each object's mask area is printed with it. Without
-`--masks`, a segmenter's masks are not computed:
+where object `i` is, the better object where two overlap); `--masks polygons` writes no files, but prints each object's
+outlines with it, closed loops through pixel corners `[x, y]` (outer boundaries clockwise on screen, holes
+anticlockwise; filled by the nonzero rule, they give back the mask exactly). Each object's mask area is printed with it.
+Without `--masks`, a segmenter's masks are not computed:
 
 ```sh
 bunsen-tool images detect run --model ultralytics/yolo26n-seg --masks pngs --mask-dir masks/ bus.jpg
