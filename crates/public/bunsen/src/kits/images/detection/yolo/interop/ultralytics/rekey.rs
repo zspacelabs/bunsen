@@ -65,10 +65,10 @@ fn head_rekey(generation: YoloGeneration) -> Rekey {
         _ => depthwise_tower_rekey(),
     };
     Rekey::keep_rest()
-        .mount_indexed("cv2.", "head.sets.0.towers.", tower_rekey())
-        .mount_indexed("cv3.", "head.sets.1.towers.", class_tower.clone())
-        .mount_indexed("one2one_cv2.", "head.sets.2.towers.", tower_rekey())
-        .mount_indexed("one2one_cv3.", "head.sets.3.towers.", class_tower)
+        .mount_indexed("cv2.", "heads.0.sets.0.towers.", tower_rekey())
+        .mount_indexed("cv3.", "heads.0.sets.1.towers.", class_tower.clone())
+        .mount_indexed("one2one_cv2.", "heads.0.sets.2.towers.", tower_rekey())
+        .mount_indexed("one2one_cv3.", "heads.0.sets.3.towers.", class_tower)
         .mount("dfl.", "", Rekey::drop_rest())
 }
 
@@ -150,9 +150,9 @@ fn layers(config: &YoloDetectorContractConfig) -> BunsenResult<(LayerTable, usiz
 /// | backbone | `model.{i}.…` | `backbone.stem.steps.0`, `backbone.stages.{k}.steps.{j}` |
 /// | a fusion step's resample | `model.{i}.{conv,bn}` | `fusion.passes.{p}.steps.{s}.resample.steps.0` |
 /// | a fusion step's fuse | `model.{i}.cv1`, `.cv2`, `.m.{u}` | `fusion.passes.{p}.steps.{s}.fuse.steps.0.…` |
-/// | head | `model.{n}.cv2.{l}.{0,1,2}`, `.cv3.{l}.…` | `head.sets.{0,1}.towers.{l}.steps.{0,1,2}` |
-/// | head, `YOLO11`'s class towers | `model.{n}.cv3.{l}.{0.0,0.1,1.0,1.1,2}` | `head.sets.1.towers.{l}.steps.{0,…,4}` |
-/// | head, `YOLO26`'s second copy | `model.{n}.one2one_cv2.{l}.…`, `.one2one_cv3.{l}.…` | `head.sets.{2,3}.towers.{l}.…` |
+/// | head | `model.{n}.cv2.{l}.{0,1,2}`, `.cv3.{l}.…` | `heads.0.sets.{0,1}.towers.{l}.steps.{0,1,2}` |
+/// | head, `YOLO11`'s class towers | `model.{n}.cv3.{l}.{0.0,0.1,1.0,1.1,2}` | `heads.0.sets.1.towers.{l}.steps.{0,…,4}` |
+/// | head, `YOLO26`'s second copy | `model.{n}.one2one_cv2.{l}.…`, `.one2one_cv3.{l}.…` | `heads.0.sets.{2,3}.towers.{l}.…` |
 ///
 /// # Errors
 ///
@@ -176,7 +176,7 @@ fn layers(config: &YoloDetectorContractConfig) -> BunsenResult<(LayerTable, usiz
 /// );
 /// assert_eq!(
 ///     rekey.apply("model.22.cv3.2.2.bias").as_deref(),
-///     Some("head.sets.1.towers.2.steps.2.conv.bias")
+///     Some("heads.0.sets.1.towers.2.steps.2.conv.bias")
 /// );
 /// assert_eq!(rekey.apply("model.22.dfl.conv.weight"), None);
 /// ```

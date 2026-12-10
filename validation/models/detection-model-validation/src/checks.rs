@@ -339,8 +339,9 @@ pub fn check_photo(
         .default_mode();
     let device = input.device();
     let mut dense = model.forward_dense(input);
-    let box_maps = dense.take(&detection.box_set).expect("the box maps");
-    let class_maps = dense.take(&detection.class_set).expect("the class maps");
+    let box_set = dense.take(&detection.box_set).expect("the box maps");
+    let (box_maps, box_strides) = (box_set.maps, box_set.strides);
+    let class_maps = dense.take(&detection.class_set).expect("the class maps").maps;
 
     // The raw maps: each channel's mean and mean absolute value.
     let raw = Tensor::cat(
@@ -368,7 +369,7 @@ pub fn check_photo(
     );
 
     // The decode, at the reference's best points.
-    let boxes = decode_boxes(&box_maps, &dense.strides, &detection.decode).expect("decode");
+    let boxes = decode_boxes(&box_maps, &box_strides, &detection.decode).expect("decode");
     let scores = sigmoid(flatten_levels(&class_maps).cast(DType::F32));
     let index = Tensor::<1, Int>::from_data(
         TensorData::new(
@@ -458,14 +459,11 @@ pub fn check_photo(
                 .iter()
                 .find(|m| m.name == "suppression")
                 .expect("a suppression mode");
-            let boxes = decode_boxes(
-                &dense.take(&mode.box_set).expect("the box maps"),
-                &dense.strides,
-                &mode.decode,
-            )
-            .expect("decode");
+            let box_set = dense.take(&mode.box_set).expect("the box maps");
+            let boxes =
+                decode_boxes(&box_set.maps, &box_set.strides, &mode.decode).expect("decode");
             let scores = sigmoid(
-                flatten_levels(&dense.take(&mode.class_set).expect("the class maps"))
+                flatten_levels(&dense.take(&mode.class_set).expect("the class maps").maps)
                     .cast(DType::F32),
             );
             let [selected] = select_boxes(boxes, scores, &mode.selection)
@@ -553,7 +551,8 @@ pub fn check_card(
         "{row}: the selection is the predictor's"
     );
     let strides: Vec<usize> = model
-        .dense_strides()
+        .dense_set_strides(&detection.box_set)
+        .expect("the box set's strides")
         .iter()
         .map(|[h, w]| {
             assert_eq!(h, w, "{row}: square strides");

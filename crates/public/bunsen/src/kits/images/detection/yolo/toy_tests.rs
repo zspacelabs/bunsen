@@ -189,14 +189,16 @@ fn check_toy(
         .iter()
         .find(|m| m.name == YOLO_SUPPRESSION_MODE)
         .expect("a suppression mode");
-    let boxes = dense.take(YOLO_BOX_SET).unwrap();
-    let classes = dense.take(YOLO_CLASS_SET).unwrap();
+    // Every tower set's maps are at the levels' strides.
+    let strides = dense.set(YOLO_BOX_SET).unwrap().strides.clone();
+    let boxes = dense.take(YOLO_BOX_SET).unwrap().maps;
+    let classes = dense.take(YOLO_CLASS_SET).unwrap().maps;
     let mut copies = vec![("", boxes.clone(), classes.clone())];
     if fixture.has("box_o2o_0") {
         copies.push((
             "_o2o",
-            dense.take(YOLO_ONE_TO_ONE_BOX_SET).unwrap(),
-            dense.take(YOLO_ONE_TO_ONE_CLASS_SET).unwrap(),
+            dense.take(YOLO_ONE_TO_ONE_BOX_SET).unwrap().maps,
+            dense.take(YOLO_ONE_TO_ONE_CLASS_SET).unwrap().maps,
         ));
     }
     for (suffix, copy_boxes, copy_classes) in &copies {
@@ -213,7 +215,7 @@ fn check_toy(
             );
         }
     }
-    let decoded = decode_boxes(&boxes, &dense.strides, &suppression.decode).unwrap();
+    let decoded = decode_boxes(&boxes, &strides, &suppression.decode).unwrap();
     let xy1 = decoded.clone().narrow(1, 0, 2);
     let xy2 = decoded.narrow(1, 2, 2);
     let centre_size = Tensor::cat(vec![(xy1.clone() + xy2.clone()) / 2.0, xy2 - xy1], 1);
@@ -234,7 +236,7 @@ fn check_toy(
         let want: Tensor<3> = fixture.io("top_k");
         let [batch, k, _] = want.dims();
         let selected = select_boxes(
-            decode_boxes(o2o_boxes, &dense.strides, &top_k.decode).unwrap(),
+            decode_boxes(o2o_boxes, &strides, &top_k.decode).unwrap(),
             sigmoid(flatten_levels(o2o_classes)),
             &top_k
                 .selection

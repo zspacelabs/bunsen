@@ -21,6 +21,7 @@ use crate::{
                 conv_net::ConvNetStructureConfig,
                 dense_prediction::{
                     DenseBackboneConfig,
+                    DenseHeadConfig,
                     DensePredictionConfig,
                 },
             },
@@ -304,7 +305,7 @@ impl YoloDetectorContractConfig {
             DenseBackboneConfig::ConvNet(backbone),
             Self::TAPS.to_vec(),
             fusion,
-            head,
+            vec![DenseHeadConfig::Towers(head)],
         );
         structure.try_validate()?;
         Ok(structure)
@@ -363,7 +364,10 @@ mod tests {
         assert_eq!(structure.fusion.out_channels(), vec![64, 128, 256]);
         assert_eq!(structure.level_strides(), vec![[8, 8], [16, 16], [32, 32]]);
         assert_eq!(
-            structure.head.out_channels(),
+            structure.heads[0]
+                .as_towers()
+                .expect("towers")
+                .out_channels(),
             vec![vec![64; 3], vec![80; 3]]
         );
         let model: DensePredictionModel = structure.init(&cpu_device());
@@ -425,14 +429,22 @@ mod tests {
                 "{what}"
             );
             let conv = |set: usize, step: usize| {
-                let MapStep2dConfig::Conv(block) = &structure.head.sets[set].towers[0].steps[step]
+                let MapStep2dConfig::Conv(block) =
+                    &structure.heads[0].as_towers().expect("towers").sets[set].towers[0].steps
+                        [step]
                 else {
                     panic!("{what}: a conv block")
                 };
                 block.conv.clone()
             };
             assert_eq!(conv(0, 0).channels[1], b, "{what}: box towers");
-            assert_eq!(structure.head.sets[1].towers[0].steps.len(), 5, "{what}");
+            assert_eq!(
+                structure.heads[0].as_towers().expect("towers").sets[1].towers[0]
+                    .steps
+                    .len(),
+                5,
+                "{what}"
+            );
             assert_eq!(conv(1, 0).groups, levels[0], "{what}: depthwise");
             assert_eq!(conv(1, 1).channels[1], k, "{what}: class towers");
         }
@@ -513,9 +525,15 @@ mod tests {
                 panic!("{what}: a whole entry")
             };
             assert!(entry.act.is_none(), "{what}: an unactivated entry");
-            assert_eq!(structure.head.sets.len(), 4, "{what}: two copies");
+            assert_eq!(
+                structure.heads[0].as_towers().expect("towers").sets.len(),
+                4,
+                "{what}: two copies"
+            );
             let conv = |set: usize, step: usize| {
-                let MapStep2dConfig::Conv(block) = &structure.head.sets[set].towers[0].steps[step]
+                let MapStep2dConfig::Conv(block) =
+                    &structure.heads[0].as_towers().expect("towers").sets[set].towers[0].steps
+                        [step]
                 else {
                     panic!("{what}: a conv block")
                 };
