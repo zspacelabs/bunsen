@@ -50,6 +50,7 @@ fermion:
           head_dim: 128
           kv_cache_pre_size: 1024
           logits_dtype: F32
+          moe: null
           n_heads: 16
           n_kv_heads: 8
           n_layers: 28
@@ -57,6 +58,7 @@ fermion:
           qk_norm_eps: null
           qk_norm_placement: BeforeRope
           rms_eps: 1.0e-6
+          rope_scaling: None
           rope_theta: 1000000.0
           rotary_direction: Forward
           softmax_widening: F32
@@ -116,6 +118,7 @@ fermion:
           head_dim: 128
           kv_cache_pre_size: 1024
           logits_dtype: F32
+          moe: null
           n_heads: 16
           n_kv_heads: 8
           n_layers: 28
@@ -123,6 +126,7 @@ fermion:
           qk_norm_eps: null
           qk_norm_placement: BeforeRope
           rms_eps: 1.0e-6
+          rope_scaling: None
           rope_theta: 1000000.0
           rotary_direction: Forward
           softmax_widening: F32
@@ -180,6 +184,7 @@ fermion:
           head_dim: 128
           kv_cache_pre_size: 1024
           logits_dtype: F32
+          moe: null
           n_heads: 16
           n_kv_heads: 8
           n_layers: 28
@@ -187,6 +192,7 @@ fermion:
           qk_norm_eps: null
           qk_norm_placement: BeforeRope
           rms_eps: 1.0e-6
+          rope_scaling: None
           rope_theta: 1000000.0
           rotary_direction: Forward
           softmax_widening: F32

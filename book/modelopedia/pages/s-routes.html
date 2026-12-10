@@ -35,8 +35,8 @@ scores all ten codebooks' 4098 entries at once, soft-capped at 15.</p>
 <h2 id="moe">The latent mixture of experts</h2>
 <figure class="fig">{{fig:latent_moe}}
 <figcaption><b>Down, route, up.</b> Two of 64 small experts per token, run in a 256-wide latent.</figcaption></figure>
-<p>A mixture of experts replaces one feed-forward with many, and a router that sends each token to a
-few{{cite:shazeer2017}}. Parameters grow with the expert count, but compute only with the number chosen. ZONOS3's
+<p>A <a href="c-moe.html">mixture of experts</a> replaces one feed-forward with many, and a router that sends each
+token to a few{{cite:shazeer2017}}. Parameters grow with the expert count, but compute only with the number chosen. ZONOS3's
 layer 0 has a dense SwiGLU; layers 1 to 10 each have 64 SwiGLU experts, of which a token uses 2. It runs them in a
 <b>latent</b>: the router reads the full 1024-wide input, but the token is first projected down to 256, the experts
 work at that width, and their weighted output is projected back up. That makes each expert small enough that 64

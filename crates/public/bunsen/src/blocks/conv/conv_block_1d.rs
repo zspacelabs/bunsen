@@ -182,11 +182,19 @@ impl ConvBlock1dConfig {
 
 /// Auto-matches the norm layer input channels
 /// to the conv layer's output channels.
+///
+/// # Errors
+///
+/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a last-axis norm
+/// ([`try_check_channels_first`](crate::blocks::norm::BunsenNormalizationConfig::try_check_channels_first)).
 impl ModuleInit<ConvBlock1d> for ConvBlock1dConfig {
     fn try_init(
         &self,
         device: &Device,
     ) -> BunsenResult<ConvBlock1d> {
+        if let Some(norm) = &self.norm {
+            norm.try_check_channels_first("ConvBlock1dConfig", "norm")?;
+        }
         let out_channels = self.out_channels();
         Ok(ConvBlock1d {
             conv: self.conv.init(device),
@@ -457,8 +465,8 @@ mod tests {
     fn test_dilated_forward_shape() {
         let device = cpu_device().autodiff();
 
-        // Dilated, valid-padded block: previously incompatible with the
-        // stride-division contract; now modeled by true conv arithmetic.
+        // Dilated and valid-padded: the output length is the conv's own
+        // arithmetic, `(n - dilation * (kernel - 1) - 1) / stride + 1`.
         let config = ConvBlock1dConfig::new(
             Conv1dConfig::new(2, 4, 3)
                 .with_dilation(2)

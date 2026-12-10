@@ -41,6 +41,8 @@ use bunsen::{
         },
     },
     kits::images::classification::{
+        beit::BeitContractConfig,
+        cait::CaitContractConfig,
         deit::DeiTContractConfig,
         regnet::RegNetContractConfig,
         res2net::Res2NetContractConfig,
@@ -53,6 +55,7 @@ use bunsen::{
             v2::SwinV2ContractConfig,
         },
         vit::ViTContractConfig,
+        xcit::XcitContractConfig,
     },
 };
 use serde::Deserialize;
@@ -193,6 +196,27 @@ pub fn timm_kits() -> Vec<TimmKit> {
             contract: "deit-classifier",
             join: &["deit"],
             architectures: DeiTContractConfig::prefab_names(),
+            unlabelled: false,
+        },
+        TimmKit {
+            name: "beit",
+            contract: "beit-classifier",
+            join: &["beit"],
+            architectures: BeitContractConfig::prefab_names(),
+            unlabelled: true,
+        },
+        TimmKit {
+            name: "cait",
+            contract: "cait-classifier",
+            join: &["cait"],
+            architectures: CaitContractConfig::prefab_names(),
+            unlabelled: false,
+        },
+        TimmKit {
+            name: "xcit",
+            contract: "xcit-classifier",
+            join: &["xcit"],
+            architectures: XcitContractConfig::prefab_names(),
             unlabelled: false,
         },
         TimmKit {

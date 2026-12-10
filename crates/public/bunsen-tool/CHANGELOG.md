@@ -10,6 +10,41 @@ release (0.41.0), is in [its changelog](https://github.com/zspacelabs/bunsen/blo
 
 ## [Unreleased]
 
+## [0.47.0](https://github.com/zspacelabs/bunsen/compare/bunsen-tool-v0.46.0...bunsen-tool-v0.47.0) - 2026-12-03
+
+### Added
+
+- *(bunsen-tool)* every model listing shows the license, and a load logs it ([#1278](https://github.com/zspacelabs/bunsen/pull/1278))
+- *(bunsen-tool)* an `asr` preset's model is held to the device ([#1265](https://github.com/zspacelabs/bunsen/pull/1265))
+- *(bunsen-tool)* `chat`, `tts` and `decide fetch` choose as their runs do, held to the device ([#1264](https://github.com/zspacelabs/bunsen/pull/1264))
+- *(bunsen-tool)* `--model list` and `tts voices` hold to the device as a run does ([#1263](https://github.com/zspacelabs/bunsen/pull/1263))
+- *(bunsen-tool)* `chat family olmo`, the OLMoE chat models under their Tulu templates ([#1257](https://github.com/zspacelabs/bunsen/pull/1257))
+- *(olmo)* the six OLMoE rows, `olmoe-lm`, and their branches as revisions ([#1255](https://github.com/zspacelabs/bunsen/pull/1255))
+- *(qwen)* Qwen3-235B-A22B, Qwen3-Coder-480B-A35B, Qwen3.5-122B-A10B and -397B-A17B rows, header-checked ([#1247](https://github.com/zspacelabs/bunsen/pull/1247))
+- *(bunsen-tool)* `generate`, a text continued by a base model; `--model row@revision` ([#1243](https://github.com/zspacelabs/bunsen/pull/1243))
+- *(chat)* `strftime_now` in chat templates, as `transformers` provides it ([#1210](https://github.com/zspacelabs/bunsen/pull/1210))
+- *(chat)* a message's content as typed parts, for a template that reads them (Llama Guard 3 1B's) ([#1209](https://github.com/zspacelabs/bunsen/pull/1209))
+- *(llama)* the pretrained Llama checkpoints, Llama 2 to 3.2 and Llama Guard 3, and `chat family llama` ([#1208](https://github.com/zspacelabs/bunsen/pull/1208))
+- *(qwen3_5)* the Qwen3.5-35B-A3B rows, checked by their first four layers on a card ([#1199](https://github.com/zspacelabs/bunsen/pull/1199))
+- *(bunsen-tool)* refuse a model too large for the device, named or not, before fetching it ([#1198](https://github.com/zspacelabs/bunsen/pull/1198))
+- *(qwen3)* the Qwen3-30B-A3B rows, checked on the CPU by `load` and `smoke` ([#1196](https://github.com/zspacelabs/bunsen/pull/1196))
+- *(bunsen-tool)* a model a command chooses, not names, fits three quarters of its device ([#1195](https://github.com/zspacelabs/bunsen/pull/1195))
+- *(xcit)* 42 timm hub rows, in the image kits' table, with three validation rows ([#1184](https://github.com/zspacelabs/bunsen/pull/1184))
+- *(cait)* 10 timm hub rows, in the image kits' table, with three validation rows ([#1176](https://github.com/zspacelabs/bunsen/pull/1176))
+- *(beit)* 13 timm hub rows, in the image kits' table, with three validation rows ([#1166](https://github.com/zspacelabs/bunsen/pull/1166))
+
+### Fixed
+
+- *(bunsen-tool)* an empty choice names the `fits` stage, its budget and `--ignore-fit` ([#1277](https://github.com/zspacelabs/bunsen/pull/1277))
+- *(bunsen-app)* a backend feature turns on bunsen's, so a GPU reports its memory and a chosen model is held to it ([#1262](https://github.com/zspacelabs/bunsen/pull/1262))
+- *(bunsen-tool)* the speech-only build compiles; CI checks each of bunsen-tool's features alone ([#1261](https://github.com/zspacelabs/bunsen/pull/1261))
+
+### Other
+
+- The Bunsen Modelopedia, by its full name, and linked from the READMEs' Models blocks ([#1272](https://github.com/zspacelabs/bunsen/pull/1272))
+- *(bunsen-tool)* the README describes `catalog` and its two queries, and the cache's operations, `gc` most ([#1271](https://github.com/zspacelabs/bunsen/pull/1271))
+- *(olmo)* the kit's Olmicro-only items named `Olmicro…` ([#1250](https://github.com/zspacelabs/bunsen/pull/1250))
+
 ## [0.46.0](https://github.com/zspacelabs/bunsen/compare/bunsen-tool-v0.45.0...bunsen-tool-v0.46.0) - 2026-11-29
 
 ### Added

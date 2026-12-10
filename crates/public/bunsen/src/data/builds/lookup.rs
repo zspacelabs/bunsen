@@ -28,7 +28,9 @@ use crate::{
 /// patch are each optional:
 ///
 /// - `name` runs to the first `[` or `{`: `qwen/qwen3-8b`, `hf:Qwen/Qwen3-4B`.
-///   Names hold neither.
+///   Names hold neither. A catalog row at one of its revisions is
+///   `row@revision`; the provider splits it
+///   ([`revisions`](crate::data::catalog::revisions)).
 /// - The box names presets, comma-separated, in the preset alphabet (ASCII
 ///   letters, digits, `-`, `_`, `.`): `[thinking, yarn-128k]`.
 /// - The patch is a YAML mapping (JSON is YAML), a final merge patch over the

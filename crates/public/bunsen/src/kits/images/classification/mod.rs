@@ -29,6 +29,18 @@
 //!   ones with a distillation token and a second classifier. 16 prefabs, loaded
 //!   from timm's hub repos through
 //!   [`default_deit_factory`](deit::pretrained::default_deit_factory).
+//! - [`beit`]: `BEiT` and `BEiT` v2, `ViT`s whose attention adds a relative
+//!   position bias per layer, built the same way. 7 prefabs, loaded from timm's
+//!   hub repos through
+//!   [`default_beit_factory`](beit::pretrained::default_beit_factory).
+//! - [`cait`]: `CaiT`, `ViT`s with talking-heads attention whose class token
+//!   joins after the transformer, in class-attention layers, built the same
+//!   way. 10 prefabs, loaded from timm's hub repos through
+//!   [`default_cait_factory`](cait::pretrained::default_cait_factory).
+//! - [`xcit`]: `XCiT`, image transformers whose attention mixes channels rather
+//!   than tokens, over a conv stem, their class token joining after the
+//!   transformer, built the same way. 28 prefabs, loaded from timm's hub repos
+//!   through [`default_xcit_factory`](xcit::pretrained::default_xcit_factory).
 //! - [`regnet`]: `RegNetX`, `RegNetY`, `RegNetV` and `RegNetZ`, built as the
 //!   generic conv net, their widths generated from timm's configs; prefabs and
 //!   timm's hub repos, loaded by name through
@@ -50,11 +62,16 @@
 //!   [`default_sknet_factory`](sknet::pretrained::default_sknet_factory).
 //! - [`swin`]: the Swin Transformer, V1 (with the Swin-S3 geometries) and V2,
 //!   built as the generic staged vision encoder, with timm's hub repos.
+//! - [`yolo`] (preview): Ultralytics' YOLO classifiers, `YOLOv8`'s, `YOLO11`'s
+//!   and `YOLO26`'s, built as the generic conv net from a generation's layer
+//!   table at a scale; the prefabs of the released geometries.
 //!
 //! [`pretrained`] is every kit's pretrained pathway at once: each kit's
 //! factory, type-erased, as one table a tool loads any image kit's model
 //! through.
 
+pub mod beit;
+pub mod cait;
 pub mod deit;
 pub mod driver;
 pub mod pretrained;
@@ -66,3 +83,5 @@ pub mod resnetv2;
 pub mod sknet;
 pub mod swin;
 pub mod vit;
+pub mod xcit;
+pub mod yolo;

@@ -376,9 +376,9 @@ mod tests {
     }
 
     /// The Qwen3-TTS toy codec's two upsample stages
-    /// (`tools/gen_qwen3_tts_toy_fixtures.py`): each a causal transposed
-    /// convolution, then a `ConvNeXt` block with a layer scale, channels
-    /// first upstream and here swapped to channels last.
+    /// (`validation/tools/gen_qwen3_tts_toy_fixtures.py`): each a causal
+    /// transposed convolution, then a `ConvNeXt` block with a layer scale,
+    /// channels first upstream and here swapped to channels last.
     #[cfg(feature = "store")]
     #[test]
     #[serial]

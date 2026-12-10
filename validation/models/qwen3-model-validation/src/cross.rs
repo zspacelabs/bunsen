@@ -3,6 +3,8 @@
 //! every [`KVCacheStorage`].
 
 use bunsen::burner::module::ModuleInit;
+#[cfg(feature = "reference")]
+use bunsen::support::testing::NamedBound;
 
 use super::*;
 
@@ -12,8 +14,12 @@ const LONG_DECODE: usize = 48;
 
 /// The largest logit difference [`qwen3_0_6b::tracks_the_reference`] allows
 /// at any step.
+///
+/// On CUDA, whose TF32 matmuls round differently: `5e-2`, about twice the
+/// largest value in validation's cuda f32 pass (2.4e-2).
 #[cfg(feature = "reference")]
-const LONG_DECODE_ATOL: f32 = 5e-3;
+const LONG_DECODE_ATOL: NamedBound =
+    NamedBound::new("long decode logits", 5e-3).on_backend(TestBackend::Cuda, 5e-2);
 
 /// `Qwen3-0.6B`: the checkpoint the export is of.
 mod qwen3_0_6b {
@@ -40,14 +46,14 @@ mod qwen3_0_6b {
         let hidden = model.forward_hidden(model.embed(ids), &r_emb, Some(&mut cache));
         fixture
             .prefill_logits
-            .assert_matches("prefill logits", model.logits(hidden), 1e-2, 2e-3);
+            .assert_matches("prefill logits", model.logits(hidden), ONNX_LOGITS);
 
         let step =
             Tensor::<2, Int>::from_data(TensorData::new(vec![fixture.step_id], [1, 1]), &device);
         let hidden = model.forward_hidden(model.embed(step), &r_emb, Some(&mut cache));
         fixture
             .step_logits
-            .assert_matches("step logits", model.logits(hidden), 1e-2, 2e-3);
+            .assert_matches("step logits", model.logits(hidden), ONNX_LOGITS);
     }
 
     /// Over a greedy decode of [`LONG_DECODE`] steps, through a cache that
@@ -89,9 +95,10 @@ mod qwen3_0_6b {
             let actual = bunsen_decode(&bundle, &fixture.ids, &fed, storage, &device);
             for (step, (a, e)) in actual.iter().zip(&expected).enumerate() {
                 let worst = (a.clone() - e.clone()).abs().max().into_scalar::<f32>();
-                assert!(
-                    worst <= LONG_DECODE_ATOL,
-                    "{storage:?}, step {step}: max |logit difference| {worst}"
+                LONG_DECODE_ATOL.assert_holds(
+                    &format!("{storage:?}, step {step}: max |logit difference|"),
+                    worst as f64,
+                    &device,
                 );
             }
             eprintln!("{storage:?}: {} steps agree", actual.len());

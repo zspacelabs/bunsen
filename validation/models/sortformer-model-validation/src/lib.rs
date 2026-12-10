@@ -44,7 +44,11 @@
 
 #![cfg_attr(not(feature = "checkpoints"), allow(unused))]
 
-use bunsen::support::testing::TensorRecord;
+use bunsen::support::testing::{
+    NamedTolerance,
+    TensorRecord,
+    TestBackend,
+};
 use burn::prelude::*;
 use serde::Deserialize;
 
@@ -323,6 +327,24 @@ pub fn ami_reference_v2() -> AmiReferenceV2 {
     let text = std::fs::read_to_string(path).expect("read the v2 AMI reference fixture");
     serde_json::from_str(&text).expect("parse the v2 AMI reference fixture")
 }
+
+/// The tolerance of the speaker probabilities, against onnxruntime's run of the
+/// published graph: relative `1e-3`, absolute `1e-4`.
+///
+/// On CUDA, whose TF32 matmuls round differently: relative `1e-3` and absolute
+/// `2e-3`, about twice its largest error in validation's cuda f32 pass
+/// (8.8e-4).
+pub const ONNX_PREDS: NamedTolerance =
+    NamedTolerance::new("onnx preds", 1e-3, 1e-4).on_backend(TestBackend::Cuda, 1e-3, 2e-3);
+
+/// The tolerance of the pre-encoder's chunk embeddings, against onnxruntime's
+/// run of the published graph: relative `1e-3`, absolute `1e-3`.
+///
+/// On CUDA, whose TF32 matmuls round differently: relative `1e-3` and absolute
+/// `6e-2`, about twice its largest error in validation's cuda f32 pass
+/// (2.7e-2).
+pub const ONNX_EMBEDDINGS: NamedTolerance =
+    NamedTolerance::new("onnx embeddings", 1e-3, 1e-3).on_backend(TestBackend::Cuda, 1e-3, 6e-2);
 
 #[cfg(feature = "checkpoints")]
 pub use validation_support::weights_cache;

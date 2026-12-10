@@ -16,17 +16,28 @@ use crate::{
             },
             decoders::{
                 causal::CausalDecoderBlockConfig,
-                stack::UniformStackConfig,
+                stack::{
+                    DecoderStackVariantConfig,
+                    PatternedStackConfig,
+                    UniformStackConfig,
+                },
             },
             embedding::{
+                RopeScaling,
                 RotaryDirection,
                 RotaryEmbeddingConfig,
                 TokenEmbeddingConfig,
             },
             head::LmHeadConfig,
+            mlp::TransformerFeedForwardConfig,
             models::language_decoder::{
                 LmDecoderMeta,
                 LmDecoderVariantConfig,
+            },
+            moe::{
+                experts::ExpertStackConfig,
+                router::TopKRouterConfig,
+                sparse::SparseMoeConfig,
             },
         },
     },
@@ -56,8 +67,63 @@ impl KVCacheModel for Qwen3ContractConfig {
     }
 }
 
+/// A Qwen3-MoE's experts: `transformers`' `Qwen3MoeConfig`'s fields beyond
+/// a dense Qwen3's. Layer `i` is sparse unless [`dense_layers`](Self::dense_layers)
+/// holds it, when `i + 1` is a multiple of [`sparse_step`](Self::sparse_step);
+/// the others keep the dense `SwiGLU`.
+#[derive(Config, Debug)]
+pub struct Qwen3SparseMoeConfig {
+    /// The routed experts (`num_experts`).
+    pub n_experts: usize,
+
+    /// The experts each token is routed to (`num_experts_per_tok`).
+    pub top_k: usize,
+
+    /// Each expert's hidden width (`moe_intermediate_size`).
+    pub d_expert: usize,
+
+    /// Whether the chosen experts' weights are renormalized to sum to one
+    /// (`norm_topk_prob`; `transformers`' default is off, every published
+    /// Qwen3-MoE turns it on).
+    #[config(default = false)]
+    pub norm_top_k: bool,
+
+    /// Every `sparse_step`-th layer is sparse (`decoder_sparse_step`).
+    #[config(default = 1)]
+    pub sparse_step: usize,
+
+    /// Layers that stay dense (`mlp_only_layers`).
+    #[config(default = "Vec::new()")]
+    pub dense_layers: Vec<usize>,
+}
+
+impl Qwen3SparseMoeConfig {
+    /// Whether layer `i` is sparse.
+    pub fn is_sparse(
+        &self,
+        i: usize,
+    ) -> bool {
+        !self.dense_layers.contains(&i)
+            && self.n_experts > 0
+            && self.sparse_step > 0
+            && (i + 1).is_multiple_of(self.sparse_step)
+    }
+
+    /// The sparse layers' feed-forward at width `d_model`.
+    pub fn feed_forward(
+        &self,
+        d_model: usize,
+    ) -> SparseMoeConfig {
+        SparseMoeConfig::new(
+            TopKRouterConfig::new(d_model, self.n_experts, self.top_k)
+                .with_norm_top_k(self.norm_top_k),
+            ExpertStackConfig::new(self.n_experts, d_model, self.d_expert),
+        )
+    }
+}
+
 /// Config for [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel): `transformers`' `Qwen3Config`, as far
-/// as a decode needs it.
+/// as a decode needs it, and its `Qwen3MoeConfig` with [`moe`](Self::moe).
 ///
 /// Implements [`LmDecoderMeta`].
 #[derive(Config, Debug)]
@@ -80,7 +146,7 @@ pub struct Qwen3ContractConfig {
     /// The head width.
     pub head_dim: usize,
 
-    /// The feed-forward hidden width.
+    /// The feed-forward hidden width (a Qwen3-MoE's dense layers').
     pub d_ff: usize,
 
     /// The RMS normalization epsilon.
@@ -91,10 +157,20 @@ pub struct Qwen3ContractConfig {
     #[config(default = 1_000_000.0)]
     pub rope_theta: f64,
 
+    /// The rotary embedding's frequency scaling: none, as every Qwen3
+    /// checkpoint ships; `YaRN` at a factor of 4 over a context of 32768
+    /// ([`RopeScaling::yarn`]) is the model cards' recipe for 131072 positions.
+    #[config(default = "RopeScaling::None")]
+    pub rope_scaling: RopeScaling,
+
     /// Whether the output head is the embedding (`transformers`'
     /// `tie_word_embeddings`); otherwise it is a linear map of its own.
     #[config(default = true)]
     pub tied_head: bool,
+
+    /// A Qwen3-MoE's experts; `None`, a dense Qwen3.
+    #[config(default = "None")]
+    pub moe: Option<Qwen3SparseMoeConfig>,
 
     /// The widening attention's softmax runs in. `transformers` runs it in
     /// f32 for a half model (`softmax(..., dtype=torch.float32)`), which
@@ -131,13 +207,15 @@ pub struct Qwen3ContractConfig {
 }
 
 impl Qwen3ContractConfig {
-    /// The rotary embedding for `seq_len` positions.
+    /// The rotary embedding for `seq_len` positions: the base, scaled by
+    /// [`rope_scaling`](Self::rope_scaling).
     pub fn rotary(
         &self,
         seq_len: usize,
     ) -> RotaryEmbeddingConfig {
         RotaryEmbeddingConfig::new(seq_len, self.head_dim)
             .with_base(self.rope_theta)
+            .with_scaling(self.rope_scaling)
             .with_direction(self.rotary_direction)
     }
 
@@ -149,28 +227,71 @@ impl Qwen3ContractConfig {
             .with_logits_dtype(self.logits_dtype)
     }
 
-    /// The decoder stack: `n_layers` alike, each RMS norms, a `SwiGLU`, and
-    /// grouped-query attention with QK-norm
+    /// A decoder layer: RMS norms, grouped-query attention with QK-norm
     /// ([`qk_norm_placement`](Self::qk_norm_placement), the release's before
-    /// the rotary embedding).
-    pub fn stack(&self) -> UniformStackConfig {
-        let norm = |n, eps| BunsenNormalizationConfig::Rms(RmsNormConfig::new(n).with_epsilon(eps));
+    /// the rotary embedding), and a `SwiGLU`, or, `sparse`, the
+    /// [`moe`](Self::moe)'s sparse mixture of experts.
+    ///
+    /// # Panics
+    /// If `sparse` without [`moe`](Self::moe).
+    pub fn layer(
+        &self,
+        sparse: bool,
+    ) -> CausalDecoderBlockConfig {
         let qk_eps = self.qk_norm_eps.unwrap_or(self.rms_eps);
+        let ffn: TransformerFeedForwardConfig = match (sparse, &self.moe) {
+            (false, _) => BunsenGatedMlpConfig::new(self.d_model, self.d_ff).into(),
+            (true, Some(moe)) => moe.feed_forward(self.d_model).into(),
+            (true, None) => panic!("a sparse layer of a dense Qwen3"),
+        };
+        CausalDecoderBlockConfig::new(
+            CausalSelfAttentionConfig::new(self.n_heads, self.n_kv_heads, self.d_model)
+                .with_head_dim(Some(self.head_dim))
+                .with_norm(Some(self.norm(self.head_dim, qk_eps)))
+                .with_qk_norm(self.qk_norm_placement)
+                .with_softmax_widening(self.softmax_widening)
+                .into(),
+            ffn,
+        )
+        .with_norm(self.norm(0, self.rms_eps))
+    }
+
+    /// A dense Qwen3's decoder stack: `n_layers` dense layers alike
+    /// ([`layer`](Self::layer)), whether or not the config has a
+    /// [`moe`](Self::moe).
+    pub fn dense_stack(&self) -> UniformStackConfig {
         UniformStackConfig::new(
             self.n_layers,
-            CausalDecoderBlockConfig::new(
-                CausalSelfAttentionConfig::new(self.n_heads, self.n_kv_heads, self.d_model)
-                    .with_head_dim(Some(self.head_dim))
-                    .with_norm(Some(norm(self.head_dim, qk_eps)))
-                    .with_qk_norm(self.qk_norm_placement)
-                    .with_softmax_widening(self.softmax_widening)
-                    .into(),
-                BunsenGatedMlpConfig::new(self.d_model, self.d_ff).into(),
-            )
-            .with_norm(norm(0, self.rms_eps)),
-            norm(0, self.rms_eps),
+            self.layer(false),
+            self.norm(0, self.rms_eps),
             self.rotary(0),
         )
+    }
+
+    /// The decoder stack: [`dense_stack`](Self::dense_stack), or, a
+    /// Qwen3-MoE, its sparse layers among the dense ones.
+    pub fn stack(&self) -> DecoderStackVariantConfig {
+        match &self.moe {
+            None => self.dense_stack().into(),
+            Some(moe) => PatternedStackConfig::new(
+                vec![self.layer(false), self.layer(true)],
+                (0..self.n_layers)
+                    .map(|i| usize::from(moe.is_sparse(i)))
+                    .collect(),
+                self.norm(0, self.rms_eps),
+                self.rotary(0),
+            )
+            .into(),
+        }
+    }
+
+    /// An RMS norm of width `n` (0: the model's, burn's lazy width).
+    fn norm(
+        &self,
+        n: usize,
+        eps: f64,
+    ) -> BunsenNormalizationConfig {
+        BunsenNormalizationConfig::Rms(RmsNormConfig::new(n).with_epsilon(eps))
     }
 
     /// The token embedding: a plain table, unscaled and unnormalized.
@@ -190,7 +311,7 @@ impl ToStructureConfig for Qwen3ContractConfig {
 
     fn try_to_structure(&self) -> BunsenResult<LmDecoderVariantConfig> {
         Ok(
-            LmDecoderVariantConfig::new(self.embedding(), self.head(), self.stack().into())
+            LmDecoderVariantConfig::new(self.embedding(), self.head(), self.stack())
                 .with_kv_cache_pre_size(self.kv_cache_pre_size),
         )
     }
@@ -230,6 +351,7 @@ mod tests {
     use super::*;
     use crate::{
         blocks::transformers::{
+            embedding::TokenTableMeta,
             head::LmHeadMeta,
             mixers::TokenMixerConfig,
             models::language_decoder::{
@@ -246,10 +368,7 @@ mod tests {
                 decode_cached,
             },
         },
-        ops::{
-            embedding::unembed,
-            transformers::attention::KVCacheStorage,
-        },
+        ops::transformers::attention::KVCacheStorage,
         support::testing::{
             ROUNDING,
             assert_meta,
@@ -278,9 +397,9 @@ mod tests {
         let lm = config.to_structure();
         assert_eq!(lm.kv_cache_pre_size, 64);
         assert_eq!(config.kv_cache_config().seq_len, 64);
-        let stack = config.stack();
+        let layer = config.layer(false);
         expect_variant!(
-            let TokenMixerConfig::Attention(attn) = &stack.layer.attn,
+            let TokenMixerConfig::Attention(attn) = &layer.attn,
             "an attention layer",
         );
         expect_variant!(
@@ -289,7 +408,7 @@ mod tests {
         );
         assert_eq!(qk.epsilon, 1e-3);
         expect_variant!(
-            let BunsenNormalizationConfig::Rms(layer_norm) = &stack.layer.norm,
+            let BunsenNormalizationConfig::Rms(layer_norm) = &layer.norm,
             "an RMS layer norm",
         );
         assert_eq!(layer_norm.epsilon, 1e-5);
@@ -361,14 +480,14 @@ mod tests {
             .with_tied_head(false)
             .init(&device);
         let head = model.decoder.head.proj.as_ref().expect("an untied head");
-        assert_eq!(head.weight.dims(), [12, 40]);
+        assert_eq!((head.weight.n_rows(), head.weight.d_model()), (40, 12));
         assert!(head.bias.is_none());
 
         let tokens = Tensor::<2, Int>::from_data([[1, 5, 7]], &device);
         let hidden = model.forward_hidden(model.embed(tokens), &model.rotary(3, &device), None);
         let logits = model.logits(hidden.clone());
         assert_tensors_close(&logits, &head.forward(hidden.clone()), ROUNDING);
-        let tied = unembed(model.embedding.weight.val(), hidden);
+        let tied = model.embedding.weight.unembed(hidden);
         assert!(
             !logits.all_close(tied, None, None),
             "the logits are not the embedding's"

@@ -137,6 +137,12 @@ pub struct GatedDeltaNetConfig {
     /// The delta rule's options.
     #[config(default = "GatedDeltaRule::default()")]
     pub rule: GatedDeltaRule,
+
+    /// What the write strength's sigmoid is scaled by: β = s · σ(·). 1 keeps
+    /// β in [0, 1]; 2 lets it reach [0, 2], the transition's eigenvalues
+    /// negative (`transformers`' `linear_allow_neg_eigval`, Olmicro's).
+    #[config(default = 1.0)]
+    pub beta_scale: f64,
 }
 
 impl GatedDeltaNetMeta for GatedDeltaNetConfig {
@@ -213,6 +219,7 @@ impl GatedDeltaNetConfig {
             key_dim: self.key_dim,
             value_dim: self.value_dim,
             rule: self.rule,
+            beta_scale: self.beta_scale,
             in_proj_qkv: linear(channels),
             in_proj_z: linear(heads * self.value_dim),
             in_proj_b: linear(heads),
@@ -254,7 +261,7 @@ impl GatedDeltaNetConfig {
 ///
 /// ```text
 /// q, k, v = split(silu(conv(in_proj_qkv(x))))     a causal depthwise conv
-/// β = σ(in_proj_b(x))
+/// β = s · σ(in_proj_b(x))                        s the beta scale, 1 or 2
 /// g = -exp(a_log) · softplus(in_proj_a(x) + dt_bias)
 /// o = delta_rule(q, k, v, g, β)                   q, k repeated to the value heads
 /// y = out_proj(norm(o, in_proj_z(x)))             the gated norm, per value head
@@ -294,6 +301,10 @@ pub struct GatedDeltaNet {
     /// The delta rule's options.
     #[module(skip)]
     pub rule: GatedDeltaRule,
+
+    /// What the write strength's sigmoid is scaled by
+    /// ([`GatedDeltaNetConfig::beta_scale`]).
+    pub beta_scale: f64,
 
     /// The queries', keys' and values' projection, `[D, 2 H_k d_k + H_v d_v]`.
     pub in_proj_qkv: Linear,
@@ -368,6 +379,20 @@ impl ResultDType for GatedDeltaNet {
 }
 
 impl GatedDeltaNet {
+    /// The write strength of each value head at each position, `[B, T, H_v]`:
+    /// `β = s · σ(in_proj_b(x))`, `s` the [`beta_scale`](Self::beta_scale).
+    pub fn beta(
+        &self,
+        x: Tensor<3>,
+    ) -> Tensor<3> {
+        let beta = sigmoid(self.in_proj_b.forward(x));
+        if self.beta_scale == 1.0 {
+            beta
+        } else {
+            beta * self.beta_scale
+        }
+    }
+
     /// Forward pass, from `state` and advancing it.
     ///
     /// # Arguments
@@ -423,7 +448,7 @@ impl GatedDeltaNet {
         );
         let v = mixed.slice(s![.., .., 2 * width..]).reshape([b, t, hv, dv]);
 
-        let beta = sigmoid(self.in_proj_b.forward(x.clone()));
+        let beta = self.beta(x.clone());
         let a = self.in_proj_a.forward(x.clone());
         let w = Widening::F32.scope(a.dtype());
         let g = w.widen(self.a_log.val()).exp().neg().unsqueeze::<3>()
@@ -495,6 +520,33 @@ mod tests {
             .constraint("GatedDeltaNetConfig", "n_value_heads")
             .message_contains("4 is not a multiple of n_key_heads (3)")
             .assert_err(&GatedDeltaNetConfig::new(16, 3, 4, 3, 5).try_init(0, &device));
+    }
+
+    /// The write strength is the sigmoid scaled by the beta scale: 1 by
+    /// default, 2 for Olmicro's negative eigenvalues; the scale reaches the
+    /// output.
+    #[test]
+    #[serial]
+    fn test_beta_scale() {
+        let device = cpu_device();
+        let net = config().init(0, &device);
+        assert_eq!(net.beta_scale, 1.0);
+        let x = seeded_tensor::<3>(7, [1, 6, 16], Distribution::Default, &device);
+        let sigma = sigmoid(net.in_proj_b.forward(x.clone()));
+        assert_tensors_close(&net.beta(x.clone()), &sigma, ROUNDING);
+
+        let mut doubled = net.clone();
+        doubled.beta_scale = 2.0;
+        assert_tensors_close(&doubled.beta(x.clone()), &(sigma * 2.0), ROUNDING);
+        let (one, two) = (net.forward(x.clone(), None), doubled.forward(x, None));
+        assert!(
+            (one - two).abs().max().into_scalar::<f32>() > 1e-4,
+            "the scale changes the output"
+        );
+        assert_eq!(
+            config().with_beta_scale(2.0).init(0, &device).beta_scale,
+            2.0
+        );
     }
 
     /// A prefill in parts through a state, a part of one position (a decode

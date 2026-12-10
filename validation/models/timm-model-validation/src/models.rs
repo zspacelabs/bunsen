@@ -8,13 +8,18 @@ use bunsen::{
     kits::images::support::eval::try_eval_input,
     support::{
         images::try_decode_image,
-        testing::guarded_performance_device,
+        testing::{
+            NamedTolerance,
+            TestBackend,
+            guarded_performance_device,
+        },
     },
 };
 use burn::{
     Tensor,
     tensor::{
         DType,
+        Device,
         FloatDType,
         TensorData,
     },
@@ -23,44 +28,52 @@ use burn::{
 use super::*;
 
 /// How far bunsen's float32 (on wgpu) may be from timm's float64, per
-/// value: `|bunsen - timm| <= ABS + REL * |timm|`. Measured on the rows
-/// (2026-11-26): at most 2.7e-4 on an `ImageNet`-1k logit
+/// value: `|bunsen - timm| <= absolute + relative * |timm|`. Measured on the
+/// rows (2026-11-26): at most 2.7e-4 on an `ImageNet`-1k logit
 /// (`beit3_base_patch16_224.in22k_ft_in1k`, where timm's own float32 is
 /// 1.2e-4 from its float64; a `ResNet`'s at most 3.4e-5) and 2.7e-4 on an
 /// `ImageNet`-12k one, whose logits are larger (`resnetaa50d.sw_in12k`);
 /// 1.9e-4 on a feature (`flexivit_small.1200ep_in1k`; a `ResNet`'s at most
-/// 2.6e-5). `ABS` is twice timm's own float32 error there: timm's float32 is
-/// 9.3e-5 from its float64 on that row's features, on the CPU, and a GPU sums
-/// in another order.
-const ABS: f32 = 2e-4;
-/// See [`ABS`].
-const REL: f32 = 1e-4;
+/// 2.6e-5). The absolute `2e-4` is twice timm's own float32 error there:
+/// timm's float32 is 9.3e-5 from its float64 on that row's features, on the
+/// CPU, and a GPU sums in another order; the relative is `1e-4`.
+///
+/// On CUDA, whose TF32 matmuls round differently: relative `1e-4` and
+/// absolute `2e-2`, about twice its largest error in validation's cuda f32
+/// pass (5.1e-3, a `ResNet`'s logit).
+const TIMM: NamedTolerance =
+    NamedTolerance::new("timm", 1e-4, 2e-4).on_backend(TestBackend::Cuda, 1e-4, 2e-2);
 
 /// How far bunsen's own preprocessing may be from timm's input, on average
 /// over every value, in normalised units: `image`'s resize against `PIL`'s.
 /// Measured on the rows (2026-11-24): 0.0028 to 0.0034.
 const PREPROCESS_MEAN_ABS: f32 = 0.01;
 
-/// The largest `|a - b|`, and whether every value is within the tolerance.
+/// The largest `|a - b|`, and whether every value is within [`TIMM`] on
+/// `device`'s backend.
 fn compare(
     what: &str,
     actual: &[f32],
     expected: &[f32],
+    device: &Device,
 ) {
+    let (rel, abs) = TIMM.rel_abs_on(TestBackend::of(device));
+    let (rel, abs) = (rel as f32, abs as f32);
     assert_eq!(actual.len(), expected.len(), "{what}: lengths");
     let mut worst = 0f32;
     let mut misses = 0usize;
     for (a, e) in actual.iter().zip(expected) {
         let d = (a - e).abs();
         worst = worst.max(d);
-        if d > ABS + REL * e.abs() {
+        if d > abs + rel * e.abs() {
             misses += 1;
         }
     }
     println!("{what}: max |bunsen - timm| = {worst:.3e}");
     assert_eq!(
         misses, 0,
-        "{what}: {misses} values out of tolerance (max {worst:.3e})"
+        "{what}: {misses} values out of {} (max {worst:.3e})",
+        TIMM.name
     );
 }
 
@@ -115,11 +128,12 @@ fn check_row(row: &str) {
     let images = Tensor::<4>::from_data(TensorData::new(inputs.clone(), shape), &device);
 
     let logits = host(model.forward_logits(images.clone()));
-    compare(&format!("{row} logits"), &logits, &fixture.logits);
+    compare(&format!("{row} logits"), &logits, &fixture.logits, &device);
     compare(
         &format!("{row} pre-logits"),
         &host(model.forward_pooled(images)),
         &fixture.pre_logits,
+        &device,
     );
     let ours = top1(&logits, fixture.classes);
     assert_eq!(ours, top1(&fixture.logits, fixture.classes), "{row}: top-1");
@@ -604,6 +618,60 @@ mod timm {
 
     #[test]
     #[serial_test::serial]
+    fn beit_base_patch16_224_in22k_ft_in22k_in1k() {
+        check_row("timm/beit_base_patch16_224.in22k_ft_in22k_in1k");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn beit_base_patch16_384_in22k_ft_in22k_in1k() {
+        check_row("timm/beit_base_patch16_384.in22k_ft_in22k_in1k");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn beitv2_base_patch16_224_in1k_ft_in22k_in1k() {
+        check_row("timm/beitv2_base_patch16_224.in1k_ft_in22k_in1k");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn cait_xxs24_224_fb_dist_in1k() {
+        check_row("timm/cait_xxs24_224.fb_dist_in1k");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn cait_xs24_384_fb_dist_in1k() {
+        check_row("timm/cait_xs24_384.fb_dist_in1k");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn cait_s24_224_fb_dist_in1k() {
+        check_row("timm/cait_s24_224.fb_dist_in1k");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn xcit_nano_12_p16_224_fb_in1k() {
+        check_row("timm/xcit_nano_12_p16_224.fb_in1k");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn xcit_tiny_12_p8_224_fb_dist_in1k() {
+        check_row("timm/xcit_tiny_12_p8_224.fb_dist_in1k");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn xcit_small_24_p16_384_fb_dist_in1k() {
+        check_row("timm/xcit_small_24_p16_384.fb_dist_in1k");
+    }
+
+    #[test]
+    #[serial_test::serial]
     fn swin_tiny_patch4_window7_224_ms_in1k() {
         check_row("timm/swin_tiny_patch4_window7_224.ms_in1k");
     }
@@ -636,5 +704,100 @@ mod timm {
     #[serial_test::serial]
     fn swinv2_base_window12to16_192to256_ms_in22k_ft_in1k() {
         check_row("timm/swinv2_base_window12to16_192to256.ms_in22k_ft_in1k");
+    }
+}
+
+/// The Ultralytics rows, against the `ultralytics` package.
+mod ultralytics {
+    use super::*;
+
+    #[test]
+    #[serial_test::serial]
+    fn yolov8n_cls() {
+        check_row("ultralytics/yolov8n-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolov8s_cls() {
+        check_row("ultralytics/yolov8s-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolov8m_cls() {
+        check_row("ultralytics/yolov8m-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolov8l_cls() {
+        check_row("ultralytics/yolov8l-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolov8x_cls() {
+        check_row("ultralytics/yolov8x-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo11n_cls() {
+        check_row("ultralytics/yolo11n-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo11s_cls() {
+        check_row("ultralytics/yolo11s-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo11m_cls() {
+        check_row("ultralytics/yolo11m-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo11l_cls() {
+        check_row("ultralytics/yolo11l-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo11x_cls() {
+        check_row("ultralytics/yolo11x-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo26n_cls() {
+        check_row("ultralytics/yolo26n-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo26s_cls() {
+        check_row("ultralytics/yolo26s-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo26m_cls() {
+        check_row("ultralytics/yolo26m-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo26l_cls() {
+        check_row("ultralytics/yolo26l-cls");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo26x_cls() {
+        check_row("ultralytics/yolo26x-cls");
     }
 }

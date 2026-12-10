@@ -15,6 +15,9 @@
 //!   transformers (`ViT`, `DeiT`) and the staged ones (Swin V1 and V2), each
 //!   with `timm`'s checkpoints by name.
 //!
+//! - [`detection`]: object detectors' shared driver: a dense predictor's maps
+//!   decoded and selected into boxes in the source image.
+//!
 //! What the kits share sits in [`support`]: the eval transform that turns a
 //! resized image into a model's input.
 //!
@@ -41,4 +44,5 @@
 //! train them.
 
 pub mod classification;
+pub mod detection;
 pub mod support;

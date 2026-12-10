@@ -3,7 +3,12 @@
 //! [`rel_pos::RelPosSelfAttention`] is relative-position self-attention over
 //! a relative-position table; [`window::WindowAttention`] is shifted-window
 //! self-attention over a stage's grid, with its per-head relative position
-//! bias; the rest of this page is about
+//! bias ([`position_bias`], which a [`CausalSelfAttention`] over a grid of
+//! tokens can add too); [`class_attention::ClassAttention`] is a class
+//! token's attention over every token (`CaiT`'s and `XCiT`'s class-attention
+//! blocks); [`talking_heads::TalkingHeads`] mixes a [`CausalSelfAttention`]'s
+//! heads (`CaiT`'s); [`cross_covariance::CrossCovarianceAttention`] attends
+//! over channels, not tokens (`XCiT`'s); the rest of this page is about
 //! [`CausalSelfAttention`], whose
 //! [`AttentionMask`](csa::AttentionMask) makes it a decoder's (causal) or an
 //! encoder's (bidirectional, every key seen, padding keys masked).
@@ -93,6 +98,11 @@
 //! [`NanoChatGpt`]: crate::kits::language::generation::nanochat::NanoChatGpt
 //! [`KVCacheModel::new_kv_cache`]: crate::ops::transformers::attention::KVCacheModel::new_kv_cache
 
+pub mod class_attention;
+pub mod cross_attention;
+pub mod cross_covariance;
 pub mod csa;
+pub mod position_bias;
 pub mod rel_pos;
+pub mod talking_heads;
 pub mod window;

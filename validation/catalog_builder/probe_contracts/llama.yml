@@ -1,0 +1,945 @@
+# The llama kit's builds: a probe-contract source of the built-in catalog.
+$description: The Llama checkpoints bunsen knows by name.
+meta:
+  $kind: namespace
+  $merge: update
+  llama:
+    $kind: namespace
+    $facet: family
+    $description: >-
+      Meta's Llama 2, 3, 3.1 and 3.2 language models, Llama 3.2 Vision, and Llama Guard 3, as
+      transformers ships them. Each repo is gated: accept its license on the Hub.
+    $requires:
+      - instruct
+      - thinking
+      - reasoning
+      - language
+      - parameters
+    llama:
+      $kind: template_class
+      $description: "Meta's Llama models: none of them thinks."
+      reasoning: false
+      $presets:
+        $axes:
+          thinking:
+            $offers:
+              - no-thinking
+            $default: no-thinking
+        no-thinking:
+          $description: "Answer at once: this model doesn't think."
+    llama-guard:
+      $kind: namespace
+      $description: "Llama Guard 3: Llama tuned to moderate prompts and responses."
+    llama-2-7b:
+      $kind: build
+      $description: "Llama 2 7B: the pretrained model."
+      $license: Llama 2 Community License
+      $origin: https://huggingface.co/meta-llama/Llama-2-7b-hf
+      $template_class: llama
+      $contract: llama-lm
+      language:
+        - en
+      parameters: 6740000000
+      instruct: false
+      $hub:
+        $repo: meta-llama/Llama-2-7b-hf
+        $revision: 01c7f73d771dfac7d292323805ebc428287df4f9
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $shards:
+          - $file: model-00001-of-00002.safetensors
+          - $file: model-00002-of-00002.safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+    llama-2-7b-chat:
+      $kind: build
+      $description: "Llama 2 7B Chat: dialogue, as the `[INST]` turn format."
+      $license: Llama 2 Community License
+      $origin: https://huggingface.co/meta-llama/Llama-2-7b-chat-hf
+      $template_class: llama
+      $contract: llama-lm
+      language:
+        - en
+      parameters: 6740000000
+      instruct: true
+      $hub:
+        $repo: meta-llama/Llama-2-7b-chat-hf
+        $revision: f5db02db724555f92da89c216ac04704f23d4590
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $shards:
+          - $file: model-00001-of-00002.safetensors
+          - $file: model-00002-of-00002.safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+    llama-2-13b:
+      $kind: build
+      $description: "Llama 2 13B: the pretrained model."
+      $license: Llama 2 Community License
+      $origin: https://huggingface.co/meta-llama/Llama-2-13b-hf
+      $template_class: llama
+      $contract: llama-lm
+      language:
+        - en
+      parameters: 13020000000
+      instruct: false
+      $hub:
+        $repo: meta-llama/Llama-2-13b-hf
+        $revision: 5c31dfb671ce7cfe2d7bb7c04375e44c55e815b1
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $shards:
+          - $file: model-00001-of-00003.safetensors
+          - $file: model-00002-of-00003.safetensors
+          - $file: model-00003-of-00003.safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+    llama-2-13b-chat:
+      $kind: build
+      $description: "Llama 2 13B Chat: dialogue, as the `[INST]` turn format."
+      $license: Llama 2 Community License
+      $origin: https://huggingface.co/meta-llama/Llama-2-13b-chat-hf
+      $template_class: llama
+      $contract: llama-lm
+      language:
+        - en
+      parameters: 13020000000
+      instruct: true
+      $hub:
+        $repo: meta-llama/Llama-2-13b-chat-hf
+        $revision: a2cb7a712bb6e5e736ca7f8cd98167f81a0b5bd8
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $shards:
+          - $file: model-00001-of-00003.safetensors
+          - $file: model-00002-of-00003.safetensors
+          - $file: model-00003-of-00003.safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+    llama-3-8b:
+      $kind: build
+      $description: "Llama 3 8B: the pretrained model."
+      $license: Meta Llama 3 Community License
+      $origin: https://huggingface.co/meta-llama/Meta-Llama-3-8B
+      $template_class: llama
+      $contract: llama-lm
+      language:
+        - en
+      parameters: 8030000000
+      instruct: false
+      $hub:
+        $repo: meta-llama/Meta-Llama-3-8B
+        $revision: 8cde5ca8380496c9a6cc7ef3a8b46a0372a1d920
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $shards:
+          - $file: model-00001-of-00004.safetensors
+          - $file: model-00002-of-00004.safetensors
+          - $file: model-00003-of-00004.safetensors
+          - $file: model-00004-of-00004.safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+    llama-3-8b-instruct:
+      $kind: build
+      $description: "Llama 3 8B Instruct: dialogue."
+      $license: Meta Llama 3 Community License
+      $origin: https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct
+      $template_class: llama
+      $contract: llama-lm
+      language:
+        - en
+      parameters: 8030000000
+      instruct: true
+      $hub:
+        $repo: meta-llama/Meta-Llama-3-8B-Instruct
+        $revision: 8afb486c1db24fe5011ec46dfbe5b5dccdb575c2
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $shards:
+          - $file: model-00001-of-00004.safetensors
+          - $file: model-00002-of-00004.safetensors
+          - $file: model-00003-of-00004.safetensors
+          - $file: model-00004-of-00004.safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+    llama-3.1-8b:
+      $kind: build
+      $description: "Llama 3.1 8B: the pretrained model, multilingual, 128K positions."
+      $license: Llama 3.1 Community License
+      $origin: https://huggingface.co/meta-llama/Llama-3.1-8B
+      $template_class: llama
+      $contract: llama-lm
+      language:
+        - en
+        - de
+        - fr
+        - it
+        - pt
+        - hi
+        - es
+        - th
+      parameters: 8030000000
+      instruct: false
+      $hub:
+        $repo: meta-llama/Llama-3.1-8B
+        $revision: d04e592bb4f6aa9cfee91e2e20afa771667e1d4b
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $shards:
+          - $file: model-00001-of-00004.safetensors
+          - $file: model-00002-of-00004.safetensors
+          - $file: model-00003-of-00004.safetensors
+          - $file: model-00004-of-00004.safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+    llama-3.1-8b-instruct:
+      $kind: build
+      $description: "Llama 3.1 8B Instruct: multilingual dialogue and tool use, 128K positions."
+      $license: Llama 3.1 Community License
+      $origin: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
+      $template_class: llama
+      $contract: llama-lm
+      language:
+        - en
+        - de
+        - fr
+        - it
+        - pt
+        - hi
+        - es
+        - th
+      parameters: 8030000000
+      instruct: true
+      $hub:
+        $repo: meta-llama/Llama-3.1-8B-Instruct
+        $revision: 0e9e39f249a16976918f6564b8830bc894c89659
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $shards:
+          - $file: model-00001-of-00004.safetensors
+          - $file: model-00002-of-00004.safetensors
+          - $file: model-00003-of-00004.safetensors
+          - $file: model-00004-of-00004.safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+    llama-3.2-1b:
+      $kind: build
+      $description: "Llama 3.2 1B: the pretrained model, multilingual."
+      $license: Llama 3.2 Community License
+      $origin: https://huggingface.co/meta-llama/Llama-3.2-1B
+      $template_class: llama
+      $contract: llama-lm
+      language:
+        - en
+        - de
+        - fr
+        - it
+        - pt
+        - hi
+        - es
+        - th
+      parameters: 1240000000
+      instruct: false
+      $hub:
+        $repo: meta-llama/Llama-3.2-1B
+        $revision: 4e20de362430cd3b72f300e6b0f18e50e7166e08
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors
+        $format: safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+    llama-3.2-1b-instruct:
+      $kind: build
+      $description: "Llama 3.2 1B Instruct: multilingual dialogue and tool use."
+      $license: Llama 3.2 Community License
+      $origin: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct
+      $template_class: llama
+      $contract: llama-lm
+      language:
+        - en
+        - de
+        - fr
+        - it
+        - pt
+        - hi
+        - es
+        - th
+      parameters: 1240000000
+      instruct: true
+      $hub:
+        $repo: meta-llama/Llama-3.2-1B-Instruct
+        $revision: 9213176726f574b556790deb65791e0c5aa438b6
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors
+        $format: safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+    llama-3.2-3b:
+      $kind: build
+      $description: "Llama 3.2 3B: the pretrained model, multilingual."
+      $license: Llama 3.2 Community License
+      $origin: https://huggingface.co/meta-llama/Llama-3.2-3B
+      $template_class: llama
+      $contract: llama-lm
+      language:
+        - en
+        - de
+        - fr
+        - it
+        - pt
+        - hi
+        - es
+        - th
+      parameters: 3210000000
+      instruct: false
+      $hub:
+        $repo: meta-llama/Llama-3.2-3B
+        $revision: 13afe5124825b4f3751f836b40dafda64c1ed062
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $shards:
+          - $file: model-00001-of-00002.safetensors
+          - $file: model-00002-of-00002.safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+    llama-3.2-3b-instruct:
+      $kind: build
+      $description: "Llama 3.2 3B Instruct: multilingual dialogue and tool use."
+      $license: Llama 3.2 Community License
+      $origin: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
+      $template_class: llama
+      $contract: llama-lm
+      language:
+        - en
+        - de
+        - fr
+        - it
+        - pt
+        - hi
+        - es
+        - th
+      parameters: 3210000000
+      instruct: true
+      $hub:
+        $repo: meta-llama/Llama-3.2-3B-Instruct
+        $revision: 0cb88a4f764b7a12671c53f0838cd831a0843b95
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $shards:
+          - $file: model-00001-of-00002.safetensors
+          - $file: model-00002-of-00002.safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+    llama-guard-3-1b:
+      $kind: build
+      $description: "Llama Guard 3 1B: safety moderation, rating a prompt or a reply safe or unsafe,
+        with its categories."
+      $license: Llama 3.2 Community License
+      $origin: https://huggingface.co/meta-llama/Llama-Guard-3-1B
+      $template_class: llama
+      $contract: llama-lm
+      $join:
+        - llama-guard
+      language:
+        - en
+        - de
+        - fr
+        - it
+        - pt
+        - hi
+        - es
+        - th
+      $presets:
+        $common:
+          generation:
+            message_content: parts
+      parameters: 1500000000
+      instruct: true
+      $hub:
+        $repo: meta-llama/Llama-Guard-3-1B
+        $revision: acf7aafa60f0410f8f42b1fa35e077d705892029
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors
+        $format: safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+    llama-guard-3-8b:
+      $kind: build
+      $description: "Llama Guard 3 8B: safety moderation, rating a prompt or a reply safe or unsafe,
+        with its categories."
+      $license: Llama 3.1 Community License
+      $origin: https://huggingface.co/meta-llama/Llama-Guard-3-8B
+      $template_class: llama
+      $contract: llama-lm
+      $join:
+        - llama-guard
+      language:
+        - en
+        - de
+        - fr
+        - it
+        - pt
+        - hi
+        - es
+        - th
+      parameters: 8030000000
+      instruct: true
+      $hub:
+        $repo: meta-llama/Llama-Guard-3-8B
+        $revision: 7327bd9f6efbbe6101dc6cc4736302b3cbb6e425
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $shards:
+          - $file: model-00001-of-00004.safetensors
+          - $file: model-00002-of-00004.safetensors
+          - $file: model-00003-of-00004.safetensors
+          - $file: model-00004-of-00004.safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+    llama-3.2-11b-vision:
+      $kind: build
+      $description: "Llama 3.2 11B Vision: the pretrained model, images (448-pixel tiles) and text
+        in, text out."
+      $license: Llama 3.2 Community License
+      $origin: https://huggingface.co/meta-llama/Llama-3.2-11B-Vision
+      $template_class: llama
+      $contract: mllama-lm
+      language:
+        - en
+        - de
+        - fr
+        - it
+        - pt
+        - hi
+        - es
+        - th
+      $presets:
+        $common:
+          generation:
+            message_content: parts
+      parameters: 10670220835
+      instruct: false
+      $hub:
+        $repo: meta-llama/Llama-3.2-11B-Vision
+        $revision: 3f2e93603aaa5dd142f27d34b06dfa2b6e97b8be
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+        preprocessor_config: preprocessor_config
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $shards:
+          - $file: model-00001-of-00005.safetensors
+          - $file: model-00002-of-00005.safetensors
+          - $file: model-00003-of-00005.safetensors
+          - $file: model-00004-of-00005.safetensors
+          - $file: model-00005-of-00005.safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+      preprocessor_config:
+        $kind: resource
+        $file: preprocessor_config.json
+        $format: json
+    llama-3.2-11b-vision-instruct:
+      $kind: build
+      $description: "Llama 3.2 11B Vision Instruct: dialogue about images (560-pixel tiles) and
+        text."
+      $license: Llama 3.2 Community License
+      $origin: https://huggingface.co/meta-llama/Llama-3.2-11B-Vision-Instruct
+      $template_class: llama
+      $contract: mllama-lm
+      language:
+        - en
+        - de
+        - fr
+        - it
+        - pt
+        - hi
+        - es
+        - th
+      $presets:
+        $common:
+          generation:
+            message_content: parts
+      parameters: 10670220835
+      instruct: true
+      $hub:
+        $repo: meta-llama/Llama-3.2-11B-Vision-Instruct
+        $revision: 9eb2daaa8597bf192a8b0e73f848f3a102794df5
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+        preprocessor_config: preprocessor_config
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $shards:
+          - $file: model-00001-of-00005.safetensors
+          - $file: model-00002-of-00005.safetensors
+          - $file: model-00003-of-00005.safetensors
+          - $file: model-00004-of-00005.safetensors
+          - $file: model-00005-of-00005.safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+      preprocessor_config:
+        $kind: resource
+        $file: preprocessor_config.json
+        $format: json

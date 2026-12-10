@@ -1,12 +1,11 @@
 //! The `presets` command group.
 
-use asr_presets_list::list;
 use bunsen::errors::BunsenResult;
 
 use super::{
     asr_presets_fetch::AsrPresetsFetchCommand,
+    asr_presets_list::AsrPresetsListCommand,
     asr_presets_show::AsrPresetsShowCommand,
-    *,
 };
 
 /// The presets' commands; `list` when none is named.
@@ -20,8 +19,9 @@ pub struct AsrPresetsCommandGroup {
 enum AsrPresetsSubCommand {
     /// List the presets: what each is for, and the model each runs.
     ///
-    /// Each preset's model is listed for files and for the microphone.
-    List,
+    /// Each preset's model is listed for files and for the microphone, as
+    /// it is chosen on the device.
+    List(AsrPresetsListCommand),
 
     /// Show presets: each recipe, as the `bunsen-tool asr family` command it
     /// runs.
@@ -37,7 +37,8 @@ enum AsrPresetsSubCommand {
 impl AsrPresetsCommandGroup {
     pub fn run(&self) -> BunsenResult<()> {
         match &self.action {
-            None | Some(AsrPresetsSubCommand::List) => list(&mut std::io::stdout().lock()),
+            None => AsrPresetsListCommand::default().run(),
+            Some(AsrPresetsSubCommand::List(list)) => list.run(),
             Some(AsrPresetsSubCommand::Show(show)) => show.run(),
             Some(AsrPresetsSubCommand::Fetch(fetch)) => fetch.run(),
         }

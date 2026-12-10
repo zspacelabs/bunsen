@@ -22,7 +22,7 @@ authors = [
 ]
 edition = "2024"
 rust-version = "1.95"
-version = "0.46.0"
+version = "0.47.0"
 repository = "https://github.com/zspacelabs/bunsen"
 license = "MIT or Apache-2.0"
 
@@ -79,6 +79,9 @@ safetensors = "0.8.0"
 # Python pickles that are not tensors: nanochat's `tokenizer.pkl`, a pickled
 # `tiktoken` `Encoding`, read as data without resolving its class.
 serde-pickle = { version = "1.2.0", default-features = false }
+uast-core = "0.1.4"
+uast-pickle = "0.1.4"
+zip = { version = "9.0.4", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 serde-saphyr = { version = "2", default-features = false, features = ["deserialize"] }
 ciborium = "0.2.2"
 

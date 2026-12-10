@@ -10,6 +10,12 @@
 //! layer, and `1 + w` RMS norms. A [`Qwen3_5ContractConfig`] builds it as an
 //! [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel).
 //!
+//! With [`moe`](Qwen3_5ContractConfig::moe), it is `transformers`'
+//! `Qwen3_5MoeTextModel`: every layer's `SwiGLU` a
+//! [`SparseMoe`](crate::blocks::transformers::moe::sparse::SparseMoe), a
+//! top-k router over packed experts beside a gated shared expert
+//! ([`Qwen3_5SparseMoeConfig`]).
+//!
 //! - [`Qwen3_5ContractConfig`]: the policy the model,
 //!   [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel),
 //!   is built from; its prefabs are [`pretrained`]'s.

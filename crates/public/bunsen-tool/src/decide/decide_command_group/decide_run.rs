@@ -88,14 +88,19 @@ impl DecideRunCommand {
     pub fn run(&self) -> BunsenResult<()> {
         self.logging
             .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
-        if self.choose.answer_early(decide_menu, &[])? {
+        let fit = || {
+            self.choose
+                .open_fit(&self.device, self.precision.load_policy())
+        };
+        if self.choose.answer_early(decide_menu, fit, &[])? {
             return Ok(());
         }
         let request = read_request(self.input.as_deref())?;
         let cache = self.cache.init()?;
         let device = self.device.open()?;
         let flags = self.choose.flags(&[])?;
-        let mut model = choose_decide_model(&self.choose.model, &flags)?;
+        let fit = self.choose.fit(&device, self.precision.load_policy());
+        let mut model = choose_decide_model(&self.choose.model, &flags, fit)?;
         if !flags.presets.presets.is_empty() {
             let presets: Vec<&str> = flags.presets.presets.iter().map(String::as_str).collect();
             model = with_presets(&model, &presets)?;

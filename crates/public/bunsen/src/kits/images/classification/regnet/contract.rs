@@ -382,12 +382,18 @@ mod tests {
 
     use super::*;
     use crate::{
-        blocks::images::{
-            attention::ChannelAttentionConfig,
-            models::conv_net::{
-                ConvChainMeta,
-                ConvNetMeta,
-                ConvNetModel,
+        blocks::{
+            images::{
+                attention::ChannelAttentionConfig,
+                models::conv_net::{
+                    ConvNetMeta,
+                    ConvNetModel,
+                },
+            },
+            maps::{
+                MapSeq2dMeta,
+                MapShortcut2dConfig,
+                MapStep2dConfig,
             },
         },
         burner::module::ModuleInit,
@@ -438,20 +444,32 @@ mod tests {
     #[serial]
     fn test_lowering() {
         let structure = x002().to_structure();
-        assert_eq!(structure.stem.convs.len(), 1);
-        assert!(structure.stem.pool.is_none());
-        assert_eq!(structure.stem.stride(), 2);
-        let first = &structure.stages[0].units[0];
-        assert_eq!((first.in_channels(), first.out_channels()), (32, 24));
-        assert!(first.shortcut.is_some());
-        assert!(first.attn.is_none());
-        assert!(structure.stages[2].units[1].shortcut.is_none());
+        assert_eq!(structure.stem.steps.len(), 1);
+        assert!(structure.stem_pool.is_none());
+        assert_eq!(structure.stem.stride(), [2, 2]);
+        let first = structure.units(0).next().unwrap();
+        assert_eq!(
+            (first.path.in_channels(), first.path.out_channels()),
+            (Some(32), Some(24))
+        );
+        assert!(matches!(first.shortcut, MapShortcut2dConfig::Projection(_)));
+        let attn = |step: &MapStep2dConfig| matches!(step, MapStep2dConfig::ChannelAttention(_));
+        assert!(!first.path.steps.iter().any(attn));
+        assert!(matches!(
+            structure.units(2).nth(1).unwrap().shortcut,
+            MapShortcut2dConfig::Identity
+        ));
         assert_eq!(structure.d_features(), 368);
 
         let y = x002().with_se_ratio(0.25).to_structure();
-        let unit = &y.stages[1].units[0];
-        assert_eq!(unit.attn_place, ConvAttentionPlace::Mixer);
-        expect_variant!(let Some(ChannelAttentionConfig::Se(se)) = &unit.attn, "a squeeze-excite");
+        let unit = y.units(1).next().unwrap();
+        // After the mixer: the last conv follows it.
+        let steps = &unit.path.steps;
+        expect_variant!(
+            let MapStep2dConfig::ChannelAttention(ChannelAttentionConfig::Se(se)) =
+                &steps[steps.len() - 2],
+            "a squeeze-excite before the last conv",
+        );
         // Over the 56-wide mixer, reduced to round(24 * 0.25).
         assert_eq!((se.channels, se.rd_channels), (56, 6));
 

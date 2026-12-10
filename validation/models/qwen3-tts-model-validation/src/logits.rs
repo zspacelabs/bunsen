@@ -1,6 +1,11 @@
 //! bunsen's prompt and float32 logits against `qwen_tts`' float32, over
 //! every request's take, dictated upstream's greedy codes.
 
+use bunsen::support::testing::{
+    NamedBound,
+    TestBackend,
+};
+
 use super::*;
 use crate::fixtures::{
     REFERENCE,
@@ -10,19 +15,36 @@ use crate::fixtures::{
 
 /// The reference margin (top-1 minus top-2) under which two float32
 /// implementations may pick either id.
-pub const NEAR_TIE: f32 = 0.02;
+///
+/// On CUDA, whose TF32 matmuls round differently: `2e-1`, about four times the
+/// largest top-8 logit error in validation's cuda f32 pass (3.7e-2): two such
+/// errors close a margin twice as wide, and this is twice that.
+pub const NEAR_TIE: NamedBound =
+    NamedBound::new("near tie", 0.02).on_backend(TestBackend::Cuda, 2e-1);
 
 /// The most a top-8 logit may stray from the reference's. Measured: at most
 /// 1.1e-4 on wgpu, the predictor's.
-pub const LOGIT_ABS: f32 = 5e-4;
+///
+/// On CUDA, whose TF32 matmuls round differently: `8e-2`, about twice the
+/// largest value in validation's cuda f32 pass (3.7e-2).
+pub const LOGIT_ABS: NamedBound =
+    NamedBound::new("top-8 logit", 5e-4).on_backend(TestBackend::Cuda, 8e-2);
 
 /// The most a logit row's sums may stray, relative to its absolute sum.
 /// Measured: at most 4.5e-6.
-pub const SUMS_REL: f64 = 5e-5;
+///
+/// On CUDA, whose TF32 matmuls round differently: `3e-3`, about twice the
+/// largest value in validation's cuda f32 pass (1.4e-3).
+pub const SUMS_REL: NamedBound =
+    NamedBound::new("logit sums", 5e-5).on_backend(TestBackend::Cuda, 3e-3);
 
 /// The most a prompt row's norm, or a sampled prompt value, may stray.
 /// Measured: at most 9.5e-7.
-pub const PROMPT_ABS: f32 = 1e-5;
+///
+/// On CUDA, whose TF32 matmuls round differently: `2e-4`, about twice the
+/// largest value in validation's cuda f32 pass (7.1e-5).
+pub const PROMPT_ABS: NamedBound =
+    NamedBound::new("prompt", 1e-5).on_backend(TestBackend::Cuda, 2e-4);
 
 mod qwen3_tts_12hz_0_6b_customvoice {
     use bunsen::support::testing::guarded_performance_device;
@@ -52,7 +74,7 @@ mod qwen3_tts_12hz_0_6b_customvoice {
                     .zip(want)
                     .map(|(a, b)| (a - b).abs())
                     .fold(0.0, f32::max);
-                assert!(gap <= PROMPT_ABS, "{name}: {what} off by {gap}");
+                PROMPT_ABS.assert_holds(&format!("{name}: {what}"), gap as f64, &device);
                 gap
             };
             let norms = near(
@@ -72,7 +94,8 @@ mod qwen3_tts_12hz_0_6b_customvoice {
                 "trailing norms",
             );
 
-            let [talker, predictor] = compare_logits(&run, &reference, name, NEAR_TIE);
+            let [talker, predictor] =
+                compare_logits(&run, &reference, name, NEAR_TIE.on(&device) as f32);
             for (part, report) in [("talker", &talker), ("predictor", &predictor)] {
                 eprintln!(
                     "{name} {part}: argmax {}/{} differ ({} decided, worst margin {:.4}), \
@@ -85,16 +108,12 @@ mod qwen3_tts_12hz_0_6b_customvoice {
                     report.sums_rel,
                 );
                 assert_eq!(report.argmax_differ_decided, 0, "{name} {part}: {report:?}");
-                assert!(
-                    report.top8_max() <= LOGIT_ABS,
-                    "{name} {part}: top8 {}",
-                    report.top8_max()
+                LOGIT_ABS.assert_holds(
+                    &format!("{name} {part}: top8"),
+                    report.top8_max() as f64,
+                    &device,
                 );
-                assert!(
-                    report.sums_rel <= SUMS_REL,
-                    "{name} {part}: sums {}",
-                    report.sums_rel
-                );
+                SUMS_REL.assert_holds(&format!("{name} {part}: sums"), report.sums_rel, &device);
             }
         }
     }

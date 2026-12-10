@@ -98,6 +98,7 @@ pub mod name;
 pub mod presets;
 pub mod release_time;
 pub mod resolve;
+pub mod revisions;
 pub mod select;
 pub mod stack;
 pub mod tags;

@@ -1,7 +1,10 @@
 //! bunsen's float32 greedy decodes against `transformers`', for every row,
 //! through every [`KVCacheStorage`].
 
-use bunsen::support::testing::DeviceMemoryGuard;
+use bunsen::support::testing::{
+    DeviceMemoryGuard,
+    performance_device,
+};
 
 use super::*;
 
@@ -12,7 +15,7 @@ pub(crate) fn check_row(
     row: &str,
     fixture: &BTreeMap<String, GreedyRecord>,
 ) {
-    let device = f32_device(row);
+    let device = performance_device();
     let _memory = DeviceMemoryGuard::new(&device);
     let record = &fixture[row];
     let bundle = load_construct(row, &device);
@@ -28,7 +31,7 @@ pub(crate) fn check_row(
             &format!("{row} {storage:?}"),
             record,
             &steps,
-            (1e-2, 5e-3),
+            TRANSFORMERS_LOGITS,
             NEAR_TIE,
         );
     }

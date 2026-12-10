@@ -2,7 +2,10 @@
 //! `transformers`': a prefill longer than the window, then a step per token,
 //! through a cache whose sliding layers keep only their window.
 
-use bunsen::support::testing::DeviceMemoryGuard;
+use bunsen::support::testing::{
+    DeviceMemoryGuard,
+    performance_device,
+};
 
 use super::*;
 
@@ -10,7 +13,7 @@ use super::*;
 /// row's window; and the sliding layers' caches dropped what the window
 /// passed.
 fn check_row(row: &str) {
-    let device = f32_device(row);
+    let device = performance_device();
     let _memory = DeviceMemoryGuard::new(&device);
     let fixture = transformers_window_reference();
     let record = &fixture[row];
@@ -37,7 +40,7 @@ fn check_row(row: &str) {
             ),
             record,
             &steps,
-            (1e-2, 5e-3),
+            TRANSFORMERS_LOGITS,
             NEAR_TIE,
         );
     }

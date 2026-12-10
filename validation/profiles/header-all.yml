@@ -1,0 +1,8 @@
+# Every model with a `header` check (`checks: [header]` in models.yml): its
+# checkpoint mapped onto the module from its shards' headers alone, a range
+# request each, nothing loaded and no parameter allocated. For the rows too
+# large for RAM; on the CPU, where the module is built.
+include:
+  - {}
+checks: [header]
+backend: flex

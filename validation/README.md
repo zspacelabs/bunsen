@@ -14,7 +14,8 @@ catalog_builder/                   `cargo catalog`: builds bunsen's built-in cat
 models/{model}-model-validation/   each model's cross-checks
 tools/validate/                    `cargo validate`: runs the crates under a profile; its schedule and profile reading is a library too
 tools/timing/                      `cargo timing`: times the kits' decodes on the catalog's checkpoints
-tools/*.py                         the fixture generators whose output lands in models/*/testdata
+tools/*.py                         every fixture generator: models/*/testdata and the kits' testdata
+tools/agpl/                        the probes and generators that import AGPL-3.0 references; AGPL-3.0 themselves (its LICENSE)
 ```
 
 No command in the bunsen workspace builds anything here. Run a crate from
@@ -93,6 +94,8 @@ bunsen's row name:
 | `reference` | whether its tests need the crate's ONNX reference, the crate's `reference` feature |
 | `dtypes` | what it is checked in: `f32`, `bf16` (on `cuda` alone); a run chooses a model only in one of them, so an `f32` run skips a `bf16`-only model |
 | `varies` | the variation it stands for (`core`), or repeats |
+| `backend` | optional: the backend it is checked on whatever the run's; `flex`, the CPU, for a model too large for a card (checked in `f32` alone) |
+| `checks` | optional: the kinds of check its tests have; default `[model, driver]`. `cargo validate check` holds a model to a test of each kind it names beyond those |
 
 A crate's entry names its `package`, the `features` always on when it runs,
 and its `reference` feature.
@@ -100,8 +103,9 @@ and its `reference` feature.
 ### Profiles: `profiles/*.yml`
 
 A profile chooses models from the validation schedule by **selectors**, each matching a
-model when every key it has does: `crate`, `model`, `size` (one or a list) and
-`core`. What it chooses is everything its `include` selectors match, less
+model when every key it has does: `crate`, `model`, `size` (one or a list),
+`core`, and `backend` (the model's pin; a model with none matches no `backend`
+selector). What it chooses is everything its `include` selectors match, less
 everything its `deny` selectors match, added to what each profile it
 `extends` chooses (a deny removes from those too).
 
@@ -112,7 +116,7 @@ include:
 deny:
   - {crate: voxtral}
 dtypes: [f32, bf16]                    # default [f32]; bf16 runs on cuda alone
-checks: [model, driver]                # the default; `driver` alone builds no ONNX reference
+checks: [model, driver]                # the default; of model, driver, load, smoke; only `model` builds an ONNX reference
 backend: cuda                          # the default for --backend
 ```
 
@@ -120,12 +124,15 @@ The shipped profiles are cumulative: `small-core`, `small-all`,
 `medium-core`, `medium-all`, `large-core` and `large-all`, each `-core` the
 representatives up to that size and each `-all` every model up to it.
 `ci` is the stream drivers on the smallest models, on the CPU: what CI runs.
+`cpu-large` is the models pinned to the CPU (`backend: flex`), their `load` and
+`smoke` checks: the models too large for a card.
 
 `incremental` is medium-core less the five representatives whose cost is a
 variation only they carry: Gemma 3 4B's and Gemma 2's (f32 on the CPU, as their
 tables bind no wgpu buffer), Qwen3.5 4B's, and the ONNX stage-by-stage checks of
-Parakeet's and Qwen3-ASR's base weights. Every kit keeps a row, and every bf16
-check except Gemma 2's stays. The profile file names what each denied row stands
+Parakeet's and Qwen3-ASR's base weights. Every kit with a representative up to
+medium size keeps one (OLMoE's, Llama 3.2 Vision's and Voxtral's are larger),
+and every bf16 check except Gemma 2's stays. The profile file names what each denied row stands
 for. When to run which:
 
 | run | profile |
@@ -136,19 +143,29 @@ for. When to run which:
 `profiles/example-machine.yml` is one machine's. A profile is named by
 `--profile` (a name here, or a path), else `BUNSEN_VALIDATE_PROFILE`.
 
-A **driver** check is a test with a `driver` segment in its path
-(`speech::driver::phonon_2`): a stream driver held to the same model's
-one-shot decode. Every other test of a model is a **model** check: the model
-against its reference. `checks` chooses between them.
+A test's kind of check is a segment of its path. A **driver** check has a
+`driver` segment (`speech::driver::phonon_2`): a stream driver held to the same
+model's one-shot decode. A **load** check has a `load` segment: the whole
+checkpoint mapped onto the module in RAM, every tensor claimed, no forward. A
+**smoke** check has a `smoke` segment: a bounded forward or decode of a few
+tokens held to a reference of the same few tokens, the full check of a model
+too large to check whole. Every other test of a model is a **model** check: the
+model against its reference. `checks` chooses among them.
+
+A run builds a crate once per backend its chosen models are checked on: a model
+pinned to `flex` builds without a backend feature whatever the run's backend,
+beside the crate's other models on the run's. The first build runs the crate's
+tests of no model; `--nextest` runs one invocation per backend.
 
 ### Tests carry their model
 
 Every test of a model has the model's id in its path, as
 a whole segment: `qwen3-0.6b` (or `org/qwen3-0.6b`) is `qwen3_0_6b`, as in
 `greedy::qwen3_0_6b` or `cross::qwen3_0_6b::tracks_the_reference`. A profile's
-run drops the tests of every model it does not choose, and, without `bf16`,
-the `cuda_bf16` test binaries; a test of no model (a fixture check) always
-runs. `cargo validate check` builds the crates and checks that every scheduled
+run drops the tests of every model it does not choose; without `bf16`, the
+`cuda_bf16` test binaries; and without `f32`, every other test of a model, so
+`--dtypes bf16` runs the bf16 checks alone. A test of no model (a fixture
+check) always runs. `cargo validate check` builds the crates and checks that every scheduled
 model has a test, and lists the tests of no model.
 
 A crate's features:
@@ -211,6 +228,23 @@ CLIP projection) has them written too, with no labels. It skips a `tv_in1k` repo
 row, since that row holds the same weights, and prints each repo it leaves
 out, with the reason. A row keeps its revision and license pins; `--refresh`
 pins every row again from the Hub.
+
+A build with other revisions (a checkpoint suite's training checkpoints, each a
+branch of its repo) names them with a glob, and has its table written:
+
+```yaml
+    $revisions: { $repo: allenai/olmicro-275m-base, $branches: "stage*" }
+```
+
+```sh
+cargo catalog revisions --kit olmo      # each table's matching branches, pinned to their commits
+cargo catalog update --kit olmo         # then build them
+```
+
+`revisions` writes each table's `$at` (branch name to commit, `main` left out)
+into the source. A revision the table has keeps its commit; `--refresh` pins
+every one again; a branch the Hub no longer lists is an error. A build without
+`$revisions` has no other revisions, and needs none.
 
 ## Timing the decodes: `cargo timing`
 

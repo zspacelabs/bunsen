@@ -2,7 +2,7 @@
 //! command, contract and publisher.
 //!
 //! One section per command that runs builds (`asr`, `tts`, `chat`, `decide`,
-//! `classify`);
+//! `images classify`, `images detect`);
 //! in each, the builds grouped by their contract, then by their publisher (the
 //! first segment of their name), each a line of details and its description
 //! wrapped below it:
@@ -63,7 +63,12 @@ use bunsen::{
         decision::laya::pretrained::default_laya_factory,
         generation::{
             gemma::pretrained::default_gemma_factory,
+            llama::pretrained::default_llama_factory,
             nanochat::pretrained::default_nanochat_factory,
+            olmo::pretrained::{
+                default_olmicro_factory,
+                default_olmoe_factory,
+            },
             qwen3::pretrained::default_qwen3_factory,
             qwen3_5::pretrained::default_qwen3_5_factory,
         },
@@ -73,9 +78,11 @@ use bunsen_app::cache::human_bytes;
 
 /// The commands that run builds, as `--kind` takes them.
 #[cfg(feature = "speech")]
-const KIND_NAMES: &[&str] = &["asr", "tts", "chat", "decide", "classify"];
+const KIND_NAMES: &[&str] = &[
+    "asr", "tts", "chat", "generate", "decide", "classify", "detect",
+];
 #[cfg(not(feature = "speech"))]
-const KIND_NAMES: &[&str] = &["chat", "decide", "classify"];
+const KIND_NAMES: &[&str] = &["chat", "generate", "decide", "classify", "detect"];
 
 /// `bunsen-tool summary`'s flags.
 #[derive(clap::Args, Debug)]
@@ -84,8 +91,10 @@ pub struct SummaryCommand {
     #[arg(long, default_value_t = 75)]
     width: usize,
 
-    /// One command's builds alone: `asr`, `tts`, `chat`, `decide` or
-    /// `classify`.
+    /// One command's builds alone.
+    ///
+    /// `asr`, `tts`, `chat`, `generate`, `decide`, `classify` (`images
+    /// classify`) or `detect` (`images detect`).
     #[arg(long, value_parser = clap::builder::PossibleValuesParser::new(KIND_NAMES))]
     kind: Option<String>,
 }
@@ -105,11 +114,14 @@ impl SummaryCommand {
     }
 }
 
-/// A command that runs builds, `asr`, `tts`, `chat` or `decide`, and its
+/// A command that runs builds, `asr`, `chat` or `images detect`, and its
 /// families.
 pub struct Kind {
-    /// The command's name.
+    /// The command's name, as `--kind` takes it: its last word (`detect`).
     pub name: &'static str,
+
+    /// The command's path under `bunsen-tool` (`images detect`).
+    pub command: &'static str,
 
     /// What it does, as a title.
     pub title: &'static str,
@@ -156,6 +168,7 @@ pub fn kinds() -> BunsenResult<Vec<Kind>> {
     #[cfg(feature = "speech")]
     kinds.push(Kind {
         name: "asr",
+        command: "asr",
         title: "Automated Speech Recognition",
         families: vec![
             Family::of("parakeet", default_parakeet_factory()?),
@@ -169,6 +182,7 @@ pub fn kinds() -> BunsenResult<Vec<Kind>> {
     #[cfg(feature = "speech")]
     kinds.push(Kind {
         name: "tts",
+        command: "tts",
         title: "Text to Speech",
         families: vec![
             Family::of("zonos3", default_zonos3_factory()?),
@@ -178,21 +192,32 @@ pub fn kinds() -> BunsenResult<Vec<Kind>> {
     kinds.extend([
         Kind {
             name: "chat",
+            command: "chat",
             title: "Chat and Text Generation",
             families: vec![
                 Family::of("qwen3", default_qwen3_factory()?),
                 Family::of("qwen3.5", default_qwen3_5_factory()?),
                 Family::of("gemma", default_gemma_factory()?),
+                Family::of("llama", default_llama_factory()?),
                 Family::of("nanochat", default_nanochat_factory()?),
+                Family::of("olmo", default_olmoe_factory()?),
             ],
         },
         Kind {
+            name: "generate",
+            command: "generate",
+            title: "Text Continuation",
+            families: vec![Family::of("olmo", default_olmicro_factory()?)],
+        },
+        Kind {
             name: "decide",
+            command: "decide",
             title: "Typed Decisions",
             families: vec![Family::of("laya", default_laya_factory()?)],
         },
         Kind {
             name: "classify",
+            command: "images classify",
             title: "Image Classification",
             families: vec![
                 Family::of(
@@ -220,12 +245,28 @@ pub fn kinds() -> BunsenResult<Vec<Kind>> {
                     bunsen::kits::images::classification::regnet::pretrained::default_regnet_factory()?,
                 ),
                 Family::of(
+                    "yolo-cls",
+                    bunsen::kits::images::classification::yolo::pretrained::default_yolo_cls_factory()?,
+                ),
+                Family::of(
                     "vit",
                     bunsen::kits::images::classification::vit::pretrained::default_vit_factory()?,
                 ),
                 Family::of(
                     "deit",
                     bunsen::kits::images::classification::deit::pretrained::default_deit_factory()?,
+                ),
+                Family::of(
+                    "beit",
+                    bunsen::kits::images::classification::beit::pretrained::default_beit_factory()?,
+                ),
+                Family::of(
+                    "cait",
+                    bunsen::kits::images::classification::cait::pretrained::default_cait_factory()?,
+                ),
+                Family::of(
+                    "xcit",
+                    bunsen::kits::images::classification::xcit::pretrained::default_xcit_factory()?,
                 ),
                 Family::of(
                     "swin-v1",
@@ -236,6 +277,15 @@ pub fn kinds() -> BunsenResult<Vec<Kind>> {
                     bunsen::kits::images::classification::swin::v2::pretrained::default_swin_v2_factory()?,
                 ),
             ],
+        },
+        Kind {
+            name: "detect",
+            command: "images detect",
+            title: "Object Detection",
+            families: vec![Family::of(
+                "yolo",
+                bunsen::kits::images::detection::yolo::pretrained::default_yolo_det_factory()?,
+            )],
         },
     ]);
     Ok(kinds)
@@ -335,7 +385,7 @@ pub fn summary(
         }
         out.push_str(&format!(
             "# bunsen-tool {} ...\n# {}\n",
-            kind.name, kind.title
+            kind.command, kind.title
         ));
         let listed = kind
             .families
@@ -505,7 +555,7 @@ mod tests {
             assert!(
                 text.contains(&format!(
                     "# bunsen-tool {} ...\n# {}\n",
-                    kind.name, kind.title
+                    kind.command, kind.title
                 )),
                 "{text}"
             );

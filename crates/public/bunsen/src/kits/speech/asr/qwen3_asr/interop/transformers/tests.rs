@@ -19,11 +19,11 @@ fn test_qwen3_asr_rekey() {
         [
             (
                 "model.audio_tower.conv2d1.weight",
-                Some("audio_tower.stem.blocks.0.conv.weight"),
+                Some("audio_tower.stem.steps.0.conv.weight"),
             ),
             (
                 "model.audio_tower.conv2d3.bias",
-                Some("audio_tower.stem.blocks.2.conv.bias"),
+                Some("audio_tower.stem.steps.2.conv.bias"),
             ),
             (
                 "model.audio_tower.conv_out.weight",

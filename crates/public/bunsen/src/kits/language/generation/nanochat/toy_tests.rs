@@ -4,7 +4,7 @@
 //! `nanochat.gpt.GPT` of one upstream generation, written as upstream's
 //! checkpoint manager writes a checkpoint (`model_000001.pt`,
 //! `meta_000001.json`), and its answers in fp32 (`io.safetensors`;
-//! `tools/gen_nanochat_toy_fixtures.py`). Each loads through
+//! `validation/tools/gen_nanochat_toy_fixtures.py`). Each loads through
 //! [`load_nanochat_gpt_from_paths`], so the generation's detection, its config
 //! and the loader are under test with the model.
 

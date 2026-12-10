@@ -21,6 +21,7 @@ use crate::{
         ConstraintError,
         Rule,
     },
+    ops::conv::patch_conv2d,
 };
 
 /// Common introspection interface for `PatchEmbed` module.
@@ -207,7 +208,7 @@ impl ModuleInit<PatchEmbed> for PatchEmbedConfig {
 /// A patch embedding: a strided `patch_size` conv that cuts an image into
 /// square patches and projects each to a token, then flattens the grid to a
 /// row-major sequence, and optionally normalises each token: timm's
-/// `PatchEmbed`.
+/// `PatchEmbed`. The conv runs as one matmul ([`patch_conv2d`]).
 ///
 /// Built by [`PatchEmbedConfig`].
 ///
@@ -280,10 +281,16 @@ impl PatchEmbed {
         #[cfg(any(debug_assertions, test))]
         let batch = x.dims()[0];
 
-        let x = self.projection.forward(x);
+        // The projection's stride is its kernel: one matmul, as exact as the
+        // backend's (burn's bf16 conv on CUDA is not).
+        let x = patch_conv2d(
+            x,
+            self.projection.weight.val(),
+            self.projection.bias.as_ref().map(|b| b.val()),
+        );
         #[cfg(any(debug_assertions, test))]
         crate::contracts::assert_shape_contract_periodically!(
-            ["batch", "d_output", "patches_height", "patches_width"],
+            ["batch", "patches_height", "patches_width", "d_output"],
             &x.dims(),
             &[
                 ("batch", batch),
@@ -293,8 +300,7 @@ impl PatchEmbed {
             ],
         );
 
-        let x = x.flatten(2, 3);
-        let x = x.swap_dims(1, 2);
+        let x = x.flatten(1, 2);
         #[cfg(any(debug_assertions, test))]
         crate::contracts::assert_shape_contract_periodically!(
             ["batch", "num_patches", "d_output"],

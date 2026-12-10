@@ -112,6 +112,13 @@ build's, and last its own patch, `name{generation: {stop_ids: [1]}}`.
 `bunsen-tool catalog resolve <build>` prints a build's preset set, and
 `bunsen-tool summary` each build's axes, their defaults starred.
 
+A build may also name other revisions of its repo, a checkpoint suite's
+training checkpoints, in a `$revisions` table that `cargo catalog revisions`
+writes from the Hub's branches. `row@revision` is the row at one: its files
+at that commit, everything else the row's.
+`bunsen-tool catalog revisions <build>` lists them, and `catalog resolve
+row@revision` shows one.
+
 ## Choosing a build
 
 The catalog also chooses among builds: a selection is a pipeline of stages

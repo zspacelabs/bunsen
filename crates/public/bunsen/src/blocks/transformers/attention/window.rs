@@ -16,6 +16,10 @@ use alloc::format;
 
 use burn::{
     config::Config,
+    linalg::{
+        Norm,
+        vector_normalize,
+    },
     module::{
         Module,
         Param,
@@ -29,14 +33,9 @@ use burn::{
     prelude::Tensor,
     tensor::{
         Device,
-        Distribution,
         FloatDType,
         Int,
-        activation::{
-            relu,
-            sigmoid,
-            softmax,
-        },
+        activation::softmax,
     },
 };
 // `std` has these float methods inherently; `core` has them through `Float`.
@@ -44,6 +43,10 @@ use burn::{
 #[allow(unused_imports)]
 use num_traits::Float;
 
+use super::position_bias::{
+    RelativePositionBias,
+    RelativePositionBiasConfig,
+};
 use crate::{
     burner::module::InputDTypes,
     contracts::unpack_shape_contract,
@@ -54,7 +57,6 @@ use crate::{
         WithOkOrPanic,
     },
     ops::images::windows::{
-        log_relative_coords_table,
         pad_bottom_right,
         relative_position_index,
         roll_grid,
@@ -65,133 +67,6 @@ use crate::{
         window_reverse,
     },
 };
-
-/// The per-head relative position bias a window's attention adds to its
-/// scores (`[pc_rel_bias]`): the config of a [`RelativePositionBias`].
-///
-/// A seam: each kind is a module of its own.
-#[derive(Config, Debug)]
-pub enum RelativePositionBiasConfig {
-    /// A learnt table, one row per offset of the window, one column per head
-    /// (timm's `relative_position_bias_table`).
-    Table,
-
-    /// A continuous position bias: an MLP (a `hidden`-wide `ReLU`
-    /// layer, then one bias-free output per head) over the window's
-    /// log-spaced offsets, `16 * sigmoid` of its output. The offsets are
-    /// scaled by the `pretrained` window when the weights were trained at
-    /// another (timm's `pretrained_window_size`).
-    Cpb {
-        /// The MLP's hidden width.
-        hidden: usize,
-
-        /// The window the weights were trained at, if not this one.
-        pretrained: Option<[usize; 2]>,
-    },
-}
-
-impl RelativePositionBiasConfig {
-    /// A continuous position bias with a 512-wide MLP, its offsets scaled by
-    /// `pretrained` if given.
-    pub fn cpb(pretrained: Option<[usize; 2]>) -> Self {
-        Self::Cpb {
-            hidden: 512,
-            pretrained,
-        }
-    }
-}
-
-/// A learnt relative position bias table; built by
-/// [`RelativePositionBiasConfig::Table`].
-#[derive(Module, Debug)]
-pub struct RelativePositionBiasTable {
-    /// `[(2 wh - 1) * (2 ww - 1), heads]`.
-    pub table: Param<Tensor<2>>,
-}
-
-/// A continuous position bias MLP; built by
-/// [`RelativePositionBiasConfig::Cpb`].
-///
-/// ## Discussion
-///
-/// This is Swin V2's continuous position bias.
-#[derive(Module, Debug)]
-pub struct ContinuousPositionBias {
-    /// Offsets to the hidden layer (timm's `cpb_mlp.0`).
-    pub linear1: Linear,
-
-    /// The hidden layer to one bias per head, no bias of its own (timm's
-    /// `cpb_mlp.2`).
-    pub linear2: Linear,
-
-    /// The window's log-spaced offsets, `[2 wh - 1, 2 ww - 1, 2]`: a
-    /// constant.
-    #[module(skip)]
-    pub coords: Tensor<3>,
-}
-
-/// A window's per-head relative position bias; built by
-/// [`RelativePositionBiasConfig`].
-// The CPB's two layers outweigh the table's one parameter; a block holds one
-// bias, so the size gap costs nothing worth a box.
-#[derive(Module, Debug)]
-#[allow(clippy::large_enum_variant)]
-pub enum RelativePositionBias {
-    /// A learnt table.
-    Table(RelativePositionBiasTable),
-
-    /// A continuous position bias MLP.
-    Cpb(ContinuousPositionBias),
-}
-
-impl RelativePositionBias {
-    /// Each offset's bias per head, `[offsets, heads]`, in `dtype`.
-    fn offset_table(
-        &self,
-        dtype: FloatDType,
-    ) -> Tensor<2> {
-        match self {
-            Self::Table(t) => t.table.val().cast(dtype),
-            Self::Cpb(c) => {
-                let [rows, cols] = unpack_shape_contract!(
-                    ["rows", "cols", 2],
-                    &c.coords.dims(),
-                    &["rows", "cols"]
-                );
-                let coords = c.coords.clone().cast(dtype).reshape([rows * cols, 2]);
-                let hidden = relu(c.linear1.forward(coords));
-                let bias = sigmoid(c.linear2.forward(hidden)) * 16.0;
-                #[cfg(any(debug_assertions, test))]
-                crate::contracts::assert_shape_contract_periodically!(
-                    ["rows" * "cols", "heads"],
-                    &bias.dims(),
-                    &[
-                        ("rows", rows),
-                        ("cols", cols),
-                        ("heads", c.linear2.weight.dims()[1])
-                    ]
-                );
-                bias
-            }
-        }
-    }
-
-    /// The bias of each query-key pair of a window, per head: `[heads, area,
-    /// area]`, in `dtype`.
-    fn pair_bias(
-        &self,
-        index: &Tensor<2, Int>,
-        dtype: FloatDType,
-    ) -> Tensor<3> {
-        let [area] = unpack_shape_contract!(["area", "area"], &index.dims(), &["area"]);
-        let table = self.offset_table(dtype);
-        let [heads] = unpack_shape_contract!(["offsets", "heads"], &table.dims(), &["heads"]);
-        table
-            .select(0, index.clone().reshape([area * area]))
-            .reshape([area, area, heads])
-            .permute([2, 0, 1])
-    }
-}
 
 /// [`WindowAttention`]'s config: the stage's grid, the target window and
 /// shift, the heads, the biases, the attention kind.
@@ -284,28 +159,8 @@ impl WindowAttentionConfig {
             }
         }
         let (window, shift) = self.window_and_shift();
-        let offsets = (2 * window[0] - 1) * (2 * window[1] - 1);
         let linear = |bias: bool| LinearConfig::new(d, d).with_bias(bias).init(device);
-        let bias = match &self.bias {
-            RelativePositionBiasConfig::Table => {
-                RelativePositionBias::Table(RelativePositionBiasTable {
-                    table: Param::from_tensor(Tensor::random(
-                        [offsets, heads],
-                        Distribution::Normal(0.0, 0.02),
-                        device,
-                    )),
-                })
-            }
-            RelativePositionBiasConfig::Cpb { hidden, pretrained } => {
-                RelativePositionBias::Cpb(ContinuousPositionBias {
-                    linear1: LinearConfig::new(2, *hidden).init(device),
-                    linear2: LinearConfig::new(*hidden, heads)
-                        .with_bias(false)
-                        .init(device),
-                    coords: log_relative_coords_table(window, *pretrained, device),
-                })
-            }
-        };
+        let bias = self.bias.try_init(window, heads, false, device)?;
         Ok(WindowAttention {
             layer_index: slot,
             n_heads: heads,
@@ -397,11 +252,9 @@ pub struct WindowAttention {
     pub attn_drop: Option<Dropout>,
 
     /// The window's relative position index: a constant.
-    #[module(skip)]
     pub index: Tensor<2, Int>,
 
     /// The shifted-window mask: a constant; `None` on an unshifted block.
-    #[module(skip)]
     pub mask: Option<Tensor<3>>,
 }
 
@@ -448,11 +301,10 @@ impl WindowAttention {
         let dtype = FloatDType::from(q.dtype());
         let scores = match &self.logit_scale {
             Some(scale) => {
-                let unit = |t: Tensor<4>| {
-                    let norm = t.clone().powi_scalar(2).sum_dim(3).sqrt().clamp_min(1e-12);
-                    t / norm
-                };
                 let scale = scale.val().cast(dtype).clamp_max(100f64.ln()).exp();
+                // `PyTorch`'s `F.normalize`: unit L2 norm, the norm clamped at
+                // `1e-12`.
+                let unit = |t: Tensor<4>| vector_normalize(t, Norm::L2, 3, 1e-12);
                 unit(q).matmul(unit(k).swap_dims(2, 3)) * scale.unsqueeze::<4>()
             }
             None => (q * (hd as f64).powf(-0.5)).matmul(k.swap_dims(2, 3)),
@@ -557,25 +409,13 @@ mod tests {
         ToyFixture,
         assert_io_close,
         cpu_device,
+        guarded_performance_device,
         testdata,
+        torch_linear,
     };
 
     fn fixture(device: &Device) -> ToyFixture {
         ToyFixture::load_io(testdata!("swin/window_attn.safetensors"), device)
-    }
-
-    /// A linear layer of torch's `[out, in]` weight and its bias.
-    fn linear(
-        weight: Tensor<2>,
-        bias: Option<Tensor<1>>,
-    ) -> Linear {
-        let [out, input] = weight.dims();
-        let mut fc = LinearConfig::new(input, out)
-            .with_bias(bias.is_some())
-            .init(&weight.device());
-        fc.weight = Param::from_tensor(weight.transpose());
-        fc.bias = bias.map(Param::from_tensor);
-        fc
     }
 
     /// The case's attention, its weights timm's.
@@ -602,17 +442,17 @@ mod tests {
         } else {
             (Some(t1("q_bias")), None, Some(t1("v_bias")))
         };
-        attn.c_q = linear(rows(0), qb);
-        attn.c_k = linear(rows(1), kb);
-        attn.c_v = linear(rows(2), vb);
-        attn.c_proj = linear(t2("proj.weight"), Some(t1("proj.bias")));
+        attn.c_q = torch_linear(rows(0), qb);
+        attn.c_k = torch_linear(rows(1), kb);
+        attn.c_v = torch_linear(rows(2), vb);
+        attn.c_proj = torch_linear(t2("proj.weight"), Some(t1("proj.bias")));
         match &mut attn.bias {
             RelativePositionBias::Table(t) => {
                 t.table = Param::from_tensor(t2("relative_position_bias_table"));
             }
             RelativePositionBias::Cpb(c) => {
-                c.linear1 = linear(t2("cpb_mlp.0.weight"), Some(t1("cpb_mlp.0.bias")));
-                c.linear2 = linear(t2("cpb_mlp.2.weight"), None);
+                c.linear1 = torch_linear(t2("cpb_mlp.0.weight"), Some(t1("cpb_mlp.0.bias")));
+                c.linear2 = torch_linear(t2("cpb_mlp.2.weight"), None);
             }
         }
         if has("logit_scale") {
@@ -652,6 +492,31 @@ mod tests {
             assert_eq!([h, w], grid);
             let want: Tensor<4> = fixture.io(&format!("{case}.y"));
             assert_io_close(case, y.reshape([b, h, w, d]), want);
+        }
+    }
+
+    /// The window's constants (its index, its mask, a continuous bias's
+    /// offsets) move with the module. Only a backend feature makes the
+    /// performance device another than the CPU.
+    #[test]
+    fn test_constants_move_with_the_module() {
+        let (device, _memory) = guarded_performance_device();
+        let attn = WindowAttentionConfig::new(16, 2, [8, 8], [4, 4])
+            .with_shifted(true)
+            .with_cosine(true)
+            .with_bias(RelativePositionBiasConfig::cpb(None))
+            .try_init(0, &cpu_device())
+            .unwrap()
+            .to_device(&device);
+        let RelativePositionBias::Cpb(cpb) = &attn.bias else {
+            panic!("a continuous position bias");
+        };
+        for (name, at) in [
+            ("index", attn.index.device()),
+            ("mask", attn.mask.as_ref().unwrap().device()),
+            ("coords", cpb.coords.device()),
+        ] {
+            assert_eq!(at, device, "{name}");
         }
     }
 

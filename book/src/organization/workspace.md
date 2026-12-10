@@ -10,13 +10,13 @@ reference implementations; nothing the main workspace runs builds it.
 crates/public/      the published crates (released together, one version)
 crates/dev/         development tooling: upstream bug repros, benches, test audio
 examples/           runnable programs, one per kit or system
-tools/              one-shot fixture generators and repo checks (Python, stdlib-first)
+tools/              repo checks and source generators (Python, stdlib-first)
 
 validation/         a workspace of its own (validation/Cargo.toml, validation/Cargo.lock)
   onnx/             the ONNX references and checkpoints, fetched at build time
   models.yml        the validation schedule: the models the validation crates check, which a profile chooses from
   models/           cross-checks of bunsen models against those references
-  tools/            the fixture generators whose output lands in models/
+  tools/            every fixture generator: the kits' testdata/ and models/*/testdata
 ```
 
 ## Published crates
@@ -66,6 +66,7 @@ runs turn them on
 | Crate | Validates |
 |---|---|
 | [`gemma-model-validation`](https://github.com/zspacelabs/bunsen/tree/main/validation/models/gemma-model-validation) | Gemma 2 and 3 against `transformers`' own greedy decodes, past each row's sliding window, at the end of a long conversation and in chat sessions, in float32 and, on CUDA, in bf16. |
+| [`llama-model-validation`](https://github.com/zspacelabs/bunsen/tree/main/validation/models/llama-model-validation) | Llama 2, 3, 3.1 and 3.2, Llama Guard 3 and Llama 3.2 Vision against `transformers`' own greedy decodes, in float32 and, for the 8B models and the 11B Vision on CUDA, in bf16; and in chat: the tokenizer, the chat templates and sessions. |
 | [`nanochat-model-validation`](https://github.com/zspacelabs/bunsen/tree/main/validation/models/nanochat-model-validation) | nanochat against upstream's own code at the pinned commit of each model, on the community d20 and d18 checkpoints: prefill logits and greedy decodes, in float32 and, on CUDA, in bf16. |
 | [`timm-model-validation`](https://github.com/zspacelabs/bunsen/tree/main/validation/models/timm-model-validation) | The timm image families (`ResNet` first) against timm itself, on `ImageNet`'s validation images pulled at run time from a gated Hub mirror and never committed: each row's logits and pooled features on timm's preprocessed input, and bunsen's own preprocessing against timm's. |
 | [`parakeet-model-validation`](https://github.com/zspacelabs/bunsen/tree/main/validation/models/parakeet-model-validation) | Parakeet TDT against an independent implementation generated from `NeMo`'s own ONNX export, stage by stage. |
@@ -84,8 +85,11 @@ how a kit earns trust. See [Validation against reference implementations](../dev
 ## Examples and tools
 
 The [examples](./examples.md) are runnable programs, one or more per kit or
-system. `tools/` holds the Python scripts that generate bunsen's committed
-test fixtures from reference implementations, and the repository checks CI
-runs; `validation/tools/` holds those that generate the validation crates'
-fixtures. Each fixture script is run once by hand, never by CI
-([Validation](../development/validation.md)).
+system. `validation/tools/` holds every Python script that generates a
+committed fixture from a reference implementation: the kits' toy and op
+fixtures under `crates/public/bunsen/testdata/`, and the validation crates'
+fixtures. Each is run once by hand, never by CI
+([Validation](../development/validation.md)). The scripts that import an
+AGPL-3.0 reference sit in `validation/tools/agpl/`, under that licence (the
+directory's own `LICENSE`). `tools/` holds the repository
+checks CI runs and the scripts that generate Rust source (prefab tables).

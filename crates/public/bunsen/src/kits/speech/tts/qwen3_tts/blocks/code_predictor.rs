@@ -60,7 +60,7 @@ impl ToStructureConfig for Qwen3TtsCodePredictorConfig {
             self.talker_width,
             self.codebooks,
             self.lm.n_vocab,
-            self.lm.stack(),
+            self.lm.dense_stack(),
         ))
     }
 }

@@ -1,5 +1,8 @@
 //! Loading named tensors into a module.
-use alloc::collections::BTreeSet;
+use alloc::collections::{
+    BTreeMap,
+    BTreeSet,
+};
 
 use burn::{
     store::{
@@ -13,12 +16,22 @@ use burn::{
         TensorData,
     },
 };
+use hashbrown::HashMap;
 
 use crate::{
-    burner::module::{
-        Rekey,
-        Target,
-        TensorLoadRowSplit,
+    burner::{
+        module::{
+            Rekey,
+            StackPart,
+            Target,
+            TensorLoadRowSplit,
+            module_param_shapes,
+        },
+        tensor::{
+            concat_rows_data,
+            reshape_data,
+            split_rows_data,
+        },
     },
     errors::{
         BunsenError,
@@ -47,10 +60,17 @@ pub struct NamedTensorsApplied {
 /// normalization `weight` / `bias` read as
 /// `gamma` / `beta`. Enum variants are skipped in paths.
 ///
+/// The module's parameters are read from its structure, so a lazy one is
+/// never initialized: a model built to be loaded holds only what is loaded
+/// into it, and the uploads go in batches, each finished on the device
+/// before the next.
+///
 /// # Errors
 /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) when
 /// a tensor does not fit its parameter, or when a parameter of the module was
 /// not among the tensors; the details list them.
+/// [`Sys`](crate::errors::BunsenErrorKind::Sys) when the device fails a
+/// batch's uploads (out of memory, say).
 pub fn apply_named_tensors<M: ModuleSnapshot>(
     module: &mut M,
     tensors: impl IntoIterator<Item = PackTensor>,
@@ -139,11 +159,15 @@ fn apply_in_batches<M: ModuleSnapshot>(
         }
     }
 
-    let paths: Vec<String> = module
-        .collect(None, None, true)
+    // Read from the module's structure, not burn-store's `collect`, which
+    // initializes every lazy parameter: a model built to be loaded would
+    // first be allocated whole at its init dtype.
+    let params: Vec<(String, Vec<usize>)> = module_param_shapes(module)
         .into_iter()
-        .map(|t| t.name)
+        .map(|p| (p.path, p.shape))
         .collect();
+    let renamed = split_into_chunks(renamed, &params)?;
+    let paths: Vec<String> = params.into_iter().map(|(path, _)| path).collect();
     let devices = module.devices();
     let types = super::load_prepare::module_types(module);
     let cast = float_dtype.map(|target| super::load_prepare::FloatCast { target, keep_width });
@@ -169,8 +193,12 @@ fn apply_in_batches<M: ModuleSnapshot>(
         // is done, but the pool keeps them: hand them back before the next
         // batch, so a load peaks near the model's own size rather than
         // twice it.
+        // A failed upload is reported here, not at the first read of the
+        // parameter it left unwritten.
         for device in &devices {
-            let _ = device.sync();
+            device.sync().map_err(|e| {
+                BunsenError::sys("the device failed to upload a batch of tensors").with_cause(e)
+            })?;
             device.memory_cleanup();
         }
     }
@@ -203,6 +231,88 @@ fn apply_in_batches<M: ModuleSnapshot>(
     let mut unused: Vec<String> = unmatched.unwrap_or_default().into_iter().collect();
     unused.extend(dropped);
     Ok(NamedTensorsApplied { applied, unused })
+}
+
+/// `tensors`, each one whose path is a chunked parameter's split by rows
+/// into the chunks: a [`TokenTable`] chunked for its device loads from the
+/// one tensor a checkpoint stores. Every other tensor passes as it is.
+///
+/// A path is a chunked parameter's when `params` (the module's paths and
+/// shapes) has none at it, but has `{path}.0`, `{path}.1`, ... in order. The
+/// tensor is read whole, on the host, and split by the chunks' rows, in its
+/// own dtype (the load's cast comes after).
+///
+/// # Errors
+/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) when
+/// such a tensor cannot be read, or its shape is not the chunks' rows, summed,
+/// by their common trailing shape.
+///
+/// [`TokenTable`]: crate::blocks::transformers::embedding::TokenTable
+fn split_into_chunks(
+    tensors: Vec<PackTensor>,
+    params: &[(String, Vec<usize>)],
+) -> BunsenResult<Vec<PackTensor>> {
+    let shapes: HashMap<&str, &[usize]> = params
+        .iter()
+        .map(|(path, shape)| (path.as_str(), shape.as_slice()))
+        .collect();
+    let mut out = Vec::with_capacity(tensors.len());
+    for tensor in tensors {
+        let shape: Vec<usize> = tensor.shape.iter().copied().collect();
+        let Some(rows) = chunk_rows(&tensor.name, &shape, &shapes)? else {
+            out.push(tensor);
+            continue;
+        };
+        let name = tensor.name.clone();
+        let data = burn::store::bridge::into_data(tensor)
+            .map_err(|e| BunsenError::invalid_resource(format!("cannot read {name}: {e:?}")))?;
+        out.extend(
+            split_rows_data(data, &rows)
+                .into_iter()
+                .enumerate()
+                .map(|(i, part)| burn::store::bridge::from_data(part, format!("{name}.{i}"), None)),
+        );
+    }
+    Ok(out)
+}
+
+/// The rows of each chunk a tensor named `name`, of `shape`, splits into:
+/// `None` when `name` is no chunked parameter's path in `shapes` (the
+/// module's paths and shapes), as [`split_into_chunks`] reads them.
+///
+/// # Errors
+/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) when
+/// `shape` is not the chunks' rows, summed, by their common trailing shape.
+fn chunk_rows(
+    name: &str,
+    shape: &[usize],
+    shapes: &HashMap<&str, &[usize]>,
+) -> BunsenResult<Option<Vec<usize>>> {
+    if shapes.contains_key(name) {
+        return Ok(None);
+    }
+    let chunks: Vec<&[usize]> = (0..)
+        .map_while(|i| shapes.get(format!("{name}.{i}").as_str()).copied())
+        .collect();
+    if chunks.is_empty() {
+        return Ok(None);
+    }
+    let rows: Vec<usize> = chunks
+        .iter()
+        .map(|c| c.first().copied().unwrap_or(0))
+        .collect();
+    let fits = !shape.is_empty()
+        && rows.iter().sum::<usize>() == shape[0]
+        && chunks
+            .iter()
+            .all(|c| c.len() == shape.len() && c[1..] == shape[1..]);
+    if !fits {
+        return Err(BunsenError::invalid_resource(format!(
+            "{name} {shape:?} does not split into its {} chunks {chunks:?}",
+            chunks.len()
+        )));
+    }
+    Ok(Some(rows))
 }
 
 /// The most bytes of source tensors one batch of a load uploads before the
@@ -239,8 +349,9 @@ impl Rekey {
     /// map sends it, and its data first changes as the map says
     /// ([`Rekey::transform`]), on the host, before the store's adapter.
     ///
-    /// A transformed tensor is read whole at that point; the others stay as
-    /// lazy as their source.
+    /// Every tensor stays as lazy as its source until it is applied: a
+    /// transformed one is changed, and a stacked one joined, as its data is
+    /// drawn.
     ///
     /// The map is planned over every name first, seeing the module's own paths
     /// ([`Rekey::plan_for`]), and a plan that cannot load as written is refused
@@ -408,46 +519,294 @@ impl Rekey {
         float_dtype: Option<DType>,
         keep_width: fn(&str) -> bool,
     ) -> BunsenResult<NamedTensorsApplied> {
-        let tensors: Vec<PackTensor> = tensors.into_iter().collect();
-        let module_paths = module
-            .collect(None, None, true)
+        let module_paths = module_param_shapes(module)
             .into_iter()
-            .map(|t| t.name)
+            .map(|p| p.path)
             .collect();
-        let plan = self.plan_for(tensors.iter().map(|t| t.name.as_str()), &module_paths);
+        let placed = self.place(&module_paths, tensors)?;
+        let mut applied = apply_named_tensors_keeping(
+            module,
+            placed.tensors,
+            |name| Some(name.to_string()),
+            float_dtype,
+            keep_width,
+        )?;
+        applied.unused.extend(placed.dropped);
+        Ok(applied)
+    }
+
+    /// `tensors` where this map sends them, none of them read: each named by
+    /// its module path and changed as the map says, deferred
+    /// ([`TensorLoadTransform::defer`](crate::burner::module::TensorLoadTransform::defer)),
+    /// a [`Rekey::stack`]'s parts joined into one deferred tensor; with the
+    /// names the map drops. The map is planned over every name first, seeing
+    /// the module's own paths, `module_paths`, and a plan that cannot load as
+    /// written is refused.
+    ///
+    /// # Errors
+    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) as
+    /// [`RekeyPlan::check`](crate::burner::module::RekeyPlan::check) refuses
+    /// the plan, or as a stack's parts do not join.
+    fn place(
+        &self,
+        module_paths: &BTreeSet<String>,
+        tensors: impl IntoIterator<Item = PackTensor>,
+    ) -> BunsenResult<Placed> {
+        let tensors: Vec<PackTensor> = tensors.into_iter().collect();
+        let plan = self.plan_for(tensors.iter().map(|t| t.name.as_str()), module_paths);
         plan.check()?;
         let mut placed = Vec::new();
         let mut dropped = Vec::new();
+        let mut stacked: BTreeMap<String, Vec<StackedPart>> = BTreeMap::new();
         for (mut tensor, (_, target)) in tensors.into_iter().zip(plan.targets) {
             match target {
                 None => dropped.push(tensor.name),
                 Some(Target {
                     path,
-                    transform: Some(f),
+                    transform,
+                    part: Some(part),
                     ..
                 }) => {
-                    let (name, param_id) = (tensor.name.clone(), tensor.param_id);
-                    let data = burn::store::bridge::into_data(tensor).map_err(|e| {
-                        BunsenError::invalid_resource(format!("cannot read {name}: {e:?}"))
-                    })?;
-                    placed.push(burn::store::bridge::from_data(f(data), path, param_id));
+                    let name = tensor.name.clone();
+                    let tensor = match transform {
+                        Some(f) => f.defer(tensor, name),
+                        None => tensor,
+                    };
+                    stacked
+                        .entry(path)
+                        .or_default()
+                        .push(StackedPart { part, tensor });
                 }
+                Some(Target {
+                    path,
+                    transform: Some(f),
+                    ..
+                }) => placed.push(f.defer(tensor, path)),
                 Some(Target { path, .. }) => {
                     tensor.name = path;
                     placed.push(tensor);
                 }
             }
         }
-        let mut applied = apply_named_tensors_keeping(
-            module,
-            placed,
-            |name| Some(name.to_string()),
-            float_dtype,
-            keep_width,
-        )?;
-        applied.unused.extend(dropped);
-        Ok(applied)
+        for (path, parts) in stacked {
+            placed.push(join_stacked(path, parts)?);
+        }
+        Ok(Placed {
+            tensors: placed,
+            dropped,
+        })
     }
+}
+
+impl Rekey {
+    /// What [`Rekey::load`] would do with tensors of these names, dtypes and
+    /// shapes, none of them read: a checkpoint checked against `module` from
+    /// its header alone ([`header_tensors`]), and the module's parameters
+    /// left as they are (a freshly built module's lazy ones never
+    /// allocated).
+    ///
+    /// Each tensor is placed as a load places it (the map's plan checked, its
+    /// transforms' declared dtypes and shapes, a stack's parts joined), then
+    /// adapted as the load's adapter would (a linear weight transposed, a
+    /// norm's `weight` read as `gamma`) and split into a chunked parameter's
+    /// chunks; its shape must be the parameter's. A data type is not checked:
+    /// a load casts floats to the module's.
+    ///
+    /// # Errors
+    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) as
+    /// [`Rekey::load`] refuses the tensors: a refused plan, a tensor whose
+    /// shape is not its parameter's (listed in the details), a parameter no
+    /// tensor loads.
+    pub fn check_load<M: burn::module::Module>(
+        &self,
+        module: &M,
+        tensors: impl IntoIterator<Item = PackTensor>,
+    ) -> BunsenResult<NamedTensorsApplied> {
+        let params = module_param_shapes(module);
+        let module_paths = params.iter().map(|p| p.path.clone()).collect();
+        let placed = self.place(&module_paths, tensors)?;
+        let shapes: HashMap<&str, &[usize]> = params
+            .iter()
+            .map(|p| (p.path.as_str(), p.shape.as_slice()))
+            .collect();
+        let types: BTreeMap<String, String> = params
+            .iter()
+            .filter_map(|p| Some((p.path.clone(), p.module_type.clone()?)))
+            .collect();
+        let mut applied = Vec::new();
+        let mut unused = Vec::new();
+        let mut errors = Vec::new();
+        for tensor in placed.tensors {
+            let shape: Vec<usize> = tensor.shape.iter().copied().collect();
+            let parts: Vec<(String, Vec<usize>)> = match chunk_rows(&tensor.name, &shape, &shapes)?
+            {
+                Some(rows) => rows
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, r)| {
+                        let mut part = shape.clone();
+                        part[0] = r;
+                        (format!("{}.{i}", tensor.name), part)
+                    })
+                    .collect(),
+                None => vec![(tensor.name.clone(), shape)],
+            };
+            for (name, mut shape) in parts {
+                let (transpose, name) =
+                    super::load_prepare::adapted(&name, shape.len(), tensor.dtype, &types);
+                if transpose {
+                    shape.reverse();
+                }
+                match shapes.get(name.as_str()) {
+                    None => unused.push(name),
+                    Some(want) if **want == shape[..] => applied.push(name),
+                    Some(want) => errors.push(format!(
+                        "{name}: the checkpoint's {shape:?}, the module's {want:?}"
+                    )),
+                }
+            }
+        }
+        if !errors.is_empty() {
+            return Err(BunsenError::invalid_resource(format!(
+                "{} tensors do not fit the model",
+                errors.len()
+            ))
+            .with_details(errors.join("\n")));
+        }
+        let loaded: BTreeSet<&str> = applied.iter().map(String::as_str).collect();
+        let missing: Vec<&str> = params
+            .iter()
+            .map(|p| p.path.as_str())
+            .filter(|p| !loaded.contains(p))
+            .collect();
+        if !missing.is_empty() {
+            return Err(BunsenError::invalid_resource(format!(
+                "the tensors lack {} of the model's parameters: {}",
+                missing.len(),
+                missing
+                    .iter()
+                    .take(8)
+                    .copied()
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ))
+            .with_details(missing.join("\n")));
+        }
+        unused.extend(placed.dropped);
+        Ok(NamedTensorsApplied { applied, unused })
+    }
+}
+
+/// Tensors of these names, dtypes and shapes with no data: what
+/// [`Rekey::check_load`] checks a checkpoint's header by. Drawing one's data
+/// is an error.
+pub fn header_tensors(
+    entries: impl IntoIterator<Item = (String, DType, Vec<usize>)>
+) -> Vec<PackTensor> {
+    entries
+        .into_iter()
+        .map(|(name, dtype, shape)| {
+            let what = name.clone();
+            burn::store::bridge::deferred(
+                name,
+                dtype,
+                burn::tensor::Shape::from(shape),
+                None,
+                move || {
+                    Err(burn::store::burn_pack::Error::ValidationError(format!(
+                        "{what}: a header's tensor has no data"
+                    )))
+                },
+            )
+        })
+        .collect()
+}
+
+/// What [`Rekey::place`] makes of a checkpoint's tensors.
+struct Placed {
+    /// The tensors that load, named by their module paths, none read.
+    tensors: Vec<PackTensor>,
+    /// The names the map drops.
+    dropped: Vec<String>,
+}
+
+/// One of the tensors a [`Rekey::stack`] joins, already changed as its
+/// target says (deferred), with where it sits.
+struct StackedPart {
+    part: StackPart,
+    tensor: PackTensor,
+}
+
+/// `parts`, all of the stacked `path` ([`Rekey::stack`]), as one deferred
+/// tensor: entry by entry along a new first axis, each entry's parts joined
+/// along their first axis in slot order. The parts are read, changed by
+/// their transforms and joined only when the tensor's data is drawn.
+///
+/// # Errors
+/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) when
+/// the parts differ in dtype, an entry's parts differ in their further axes,
+/// or the entries differ in shape.
+fn join_stacked(
+    path: String,
+    mut parts: Vec<StackedPart>,
+) -> BunsenResult<PackTensor> {
+    parts.sort_by_key(|p| p.part);
+    let first = &parts[0].tensor;
+    let dtype = first.dtype;
+    let slots = parts[0].part.slots;
+    let stacked = parts[0].part.stacked;
+    let entries = parts.len() / slots;
+    // The first entry's shape, `[rows, ..rest]`, every entry's.
+    let entry: Vec<&PackTensor> = parts[..slots].iter().map(|p| &p.tensor).collect();
+    let rest = &entry[0].shape[1..];
+    let rows: usize = entry.iter().map(|t| t.shape[0]).sum();
+    let refuse = |why: String| {
+        Err(BunsenError::invalid_resource(format!(
+            "{path} stacks {entries} entries of {slots} parts: {why}"
+        )))
+    };
+    for (i, p) in parts.iter().enumerate() {
+        let (shape, model) = (&p.tensor.shape, &entry[i % slots].shape);
+        if p.tensor.dtype != dtype {
+            return refuse(format!(
+                "{} is {:?}, not {dtype:?}",
+                p.tensor.name, p.tensor.dtype
+            ));
+        }
+        if shape[..] != model[..] || &shape[1..] != rest {
+            return refuse(format!(
+                "{} is {:?}, not {:?}",
+                p.tensor.name,
+                shape.as_slice(),
+                model.as_slice()
+            ));
+        }
+    }
+    let mut shape = if stacked {
+        vec![entries, rows]
+    } else {
+        vec![rows]
+    };
+    shape.extend_from_slice(rest);
+    let declared = shape.clone();
+    let parts: Vec<PackTensor> = parts.into_iter().map(|p| p.tensor).collect();
+    Ok(burn::store::bridge::deferred(
+        path,
+        dtype,
+        burn::tensor::Shape::from(shape),
+        None,
+        move || {
+            let mut joined = Vec::with_capacity(entries);
+            for entry in parts.chunks(slots) {
+                let mut datas = Vec::with_capacity(slots);
+                for tensor in entry {
+                    datas.push(burn::store::bridge::to_data(tensor)?);
+                }
+                joined.push(concat_rows_data(datas));
+            }
+            Ok(reshape_data(concat_rows_data(joined), declared.clone()))
+        },
+    ))
 }
 
 #[cfg(test)]
@@ -466,7 +825,10 @@ mod tests {
     use super::*;
     use crate::{
         errors::testing::ErrorMatcher,
-        support::testing::cpu_device,
+        support::testing::{
+            cpu_device,
+            tensor_to_vec_as,
+        },
     };
 
     #[derive(Module, Debug)]
@@ -499,6 +861,217 @@ mod tests {
         value: f32,
     ) -> PackTensor {
         bridge::from_data(TensorData::new(vec![value; n], [n]), name.to_string(), None)
+    }
+
+    /// A `[E, rows, cols]` parameter: an expert stack's, as tests load it.
+    #[derive(Module, Debug)]
+    struct Packed {
+        w: burn::module::Param<Tensor<3>>,
+    }
+
+    /// Per-expert tensors a [`Rekey::stack`] joins load one packed
+    /// parameter: entry by entry, each entry's parts in slot order, read only
+    /// as they are applied. A part of another shape or dtype, or an entry
+    /// missing a part, is refused.
+    #[test]
+    #[serial]
+    fn test_stacked_load() {
+        let device = cpu_device();
+        let rekey = Rekey::drop_rest().stack("experts.", "w", &["gate.weight", "up.weight"]);
+        let part = |e: usize, part: &str, rows: usize, cols: usize| {
+            let value = (10 * e) as f32 + if part == "gate" { 0.0 } else { 1.0 };
+            tensor(&format!("experts.{e}.{part}.weight"), rows, cols, value)
+        };
+        let parts = |up_cols: usize| -> Vec<PackTensor> {
+            (0..3)
+                .flat_map(|e| {
+                    [
+                        part(e, "up", 1, if e == 2 { up_cols } else { 3 }),
+                        part(e, "gate", 2, 3),
+                    ]
+                })
+                .collect()
+        };
+        let packed = || Packed {
+            w: burn::module::Param::from_tensor(Tensor::zeros([3, 3, 3], &device)),
+        };
+
+        let mut module = packed();
+        let applied = rekey.load(&mut module, parts(3), None).unwrap();
+        assert_eq!(applied.applied, ["w"]);
+        let rows: Vec<f32> = tensor_to_vec_as(&module.w.val().slice(burn::tensor::s![.., .., 0]));
+        assert_eq!(rows, [0.0, 0.0, 1.0, 10.0, 10.0, 11.0, 20.0, 20.0, 21.0]);
+
+        ErrorMatcher::invalid_resource()
+            .message_contains("experts.2.up.weight is [1, 4], not [1, 3]")
+            .assert_err(&rekey.load(&mut packed(), parts(4), None));
+        let mut wide = parts(3);
+        let last = wide.pop().unwrap();
+        let data = bridge::into_data(last).unwrap().convert::<f64>();
+        wide.push(bridge::from_data(
+            data,
+            "experts.2.gate.weight".into(),
+            None,
+        ));
+        ErrorMatcher::invalid_resource()
+            .message_contains("is F64")
+            .assert_err(&rekey.load(&mut packed(), wide, None));
+        let missing: Vec<PackTensor> = parts(3)
+            .into_iter()
+            .filter(|t| t.name != "experts.1.up.weight")
+            .collect();
+        ErrorMatcher::invalid_resource()
+            .message_contains("missing an entry or a part")
+            .assert_err(&rekey.load(&mut packed(), missing, None));
+    }
+
+    /// A checkpoint's header alone, checked against a module: what a load
+    /// would apply, nothing read and no parameter initialized; a transform's
+    /// declared shape, a linear weight's transpose and a stack's join are
+    /// the load's. A tensor of another shape, and a parameter no tensor
+    /// loads, are refused as the load refuses them.
+    #[test]
+    #[serial]
+    fn test_check_load() {
+        let device = cpu_device();
+        let module = two(&device);
+        let header = |b_rows: usize| {
+            header_tensors([
+                ("a.weight".to_string(), DType::BF16, vec![2, 3]),
+                ("a.bias".to_string(), DType::BF16, vec![2]),
+                ("b.weight".to_string(), DType::BF16, vec![b_rows, 2]),
+                ("b.bias".to_string(), DType::BF16, vec![1, 4, 1]),
+                ("extra".to_string(), DType::F32, vec![1]),
+            ])
+        };
+        let rekey = Rekey::keep_rest().transform(
+            "b.bias",
+            crate::burner::module::TensorLoadTransform::reshape([4]),
+        );
+
+        let mut checked = rekey.check_load(&module, header(4)).unwrap();
+        checked.applied.sort();
+        assert_eq!(
+            checked.applied,
+            ["a.bias", "a.weight", "b.bias", "b.weight"]
+        );
+        assert_eq!(checked.unused, ["extra"]);
+        assert!(!module.a.weight.is_initialized());
+
+        ErrorMatcher::invalid_resource()
+            .message_contains("1 tensors do not fit the model")
+            .details_contains("b.weight: the checkpoint's [2, 5], the module's [2, 4]")
+            .assert_err(&rekey.check_load(&module, header(5)));
+        let without_a_bias: Vec<PackTensor> = header(4)
+            .into_iter()
+            .filter(|t| t.name != "a.bias")
+            .collect();
+        ErrorMatcher::invalid_resource()
+            .message_contains("lack 1 of the model's parameters: a.bias")
+            .assert_err(&rekey.check_load(&module, without_a_bias));
+
+        let stack = Rekey::drop_rest().stack("experts.", "w", &["gate.weight", "up.weight"]);
+        let packed = Packed {
+            w: burn::module::Param::from_tensor(Tensor::zeros([3, 3, 3], &device)),
+        };
+        let parts = |cols: usize| {
+            header_tensors((0..3).flat_map(|e| {
+                [
+                    (
+                        format!("experts.{e}.gate.weight"),
+                        DType::F32,
+                        vec![2, cols],
+                    ),
+                    (format!("experts.{e}.up.weight"), DType::F32, vec![1, cols]),
+                ]
+            }))
+        };
+        assert_eq!(stack.check_load(&packed, parts(3)).unwrap().applied, ["w"]);
+        ErrorMatcher::invalid_resource()
+            .message_contains("1 tensors do not fit the model")
+            .details_contains("w: the checkpoint's [3, 3, 4], the module's [3, 3, 3]")
+            .assert_err(&stack.check_load(&packed, parts(4)));
+    }
+
+    /// A linear and a depthwise conv whose parts a checkpoint stores apart
+    /// ([`Rekey::join`]): the parts join along their first axis in the
+    /// checkpoint's layout, then the linear's weight is transposed as any
+    /// `PyTorch` linear's is.
+    #[derive(Module, Debug)]
+    struct Fused {
+        in_proj: Linear,
+        conv: burn::module::Param<Tensor<3>>,
+    }
+
+    #[test]
+    #[serial]
+    fn test_joined_load() {
+        let device = cpu_device();
+        let rekey = Rekey::drop_rest()
+            .join(
+                "in_proj.weight",
+                &["q_proj.weight", "k_proj.weight", "v_proj.weight"],
+            )
+            .join("conv", &["q_conv.weight", "k_conv.weight", "v_conv.weight"]);
+        let ramp = |name: &str, shape: &[usize], base: f32| {
+            let n: usize = shape.iter().product();
+            let data: Vec<f32> = (0..n).map(|i| base + i as f32).collect();
+            bridge::from_data(TensorData::new(data, shape.to_vec()), name.into(), None)
+        };
+        // q and k have 2 rows each, v 4: parts of unequal length.
+        let tensors = vec![
+            ramp("v_proj.weight", &[4, 3], 200.0),
+            ramp("q_proj.weight", &[2, 3], 0.0),
+            ramp("k_proj.weight", &[2, 3], 100.0),
+            ramp("q_conv.weight", &[2, 1, 4], 0.0),
+            ramp("k_conv.weight", &[2, 1, 4], 100.0),
+            ramp("v_conv.weight", &[4, 1, 4], 200.0),
+        ];
+        let mut module = Fused {
+            in_proj: LinearConfig::new(3, 8).with_bias(false).init(&device),
+            conv: burn::module::Param::from_tensor(Tensor::zeros([8, 1, 4], &device)),
+        };
+        let applied = rekey.load(&mut module, tensors, None).unwrap();
+        assert_eq!(applied.applied.len(), 2, "{applied:?}");
+
+        let rows = |shape: [usize; 2], base: f32| {
+            Tensor::<2>::from_floats(
+                TensorData::new(
+                    (0..shape[0] * shape[1])
+                        .map(|i| base + i as f32)
+                        .collect::<Vec<_>>(),
+                    shape,
+                ),
+                &device,
+            )
+        };
+        let fused = Tensor::cat(
+            vec![rows([2, 3], 0.0), rows([2, 3], 100.0), rows([4, 3], 200.0)],
+            0,
+        );
+        module
+            .in_proj
+            .weight
+            .val()
+            .into_data()
+            .assert_eq(&fused.transpose().into_data(), true);
+        let conv: Vec<f32> = tensor_to_vec_as(&module.conv.val().slice(burn::tensor::s![.., 0, 0]));
+        assert_eq!(conv, [0.0, 4.0, 100.0, 104.0, 200.0, 204.0, 208.0, 212.0]);
+
+        let missing = vec![
+            ramp("q_proj.weight", &[2, 3], 0.0),
+            ramp("v_proj.weight", &[4, 3], 200.0),
+        ];
+        ErrorMatcher::invalid_resource()
+            .message_contains("missing an entry or a part")
+            .assert_err(
+                &Rekey::drop_rest()
+                    .join(
+                        "in_proj.weight",
+                        &["q_proj.weight", "k_proj.weight", "v_proj.weight"],
+                    )
+                    .load(&mut module, missing, None),
+            );
     }
 
     /// Tensors are batched in order up to the byte budget; a tensor over the
@@ -583,6 +1156,28 @@ mod tests {
                 keep_no_width,
                 1,
             ));
+    }
+
+    /// A load lists the module's parameters without initializing them: a
+    /// load that fails for lack of `b`'s tensors leaves `b`, built lazily,
+    /// unallocated, and `a` holds what was loaded.
+    #[test]
+    #[serial]
+    fn test_a_load_initializes_no_lazy_parameter() {
+        let device = cpu_device();
+        let mut model = two(&device);
+        assert!(!model.a.weight.is_initialized() && !model.b.weight.is_initialized());
+        ErrorMatcher::invalid_resource()
+            .message_contains("lack 2")
+            .assert_err(&apply_named_tensors(
+                &mut model,
+                vec![tensor("a.weight", 2, 3, 1.0), bias("a.bias", 2, 2.0)],
+                |n| Some(n.to_string()),
+            ));
+        assert!(!model.b.weight.is_initialized());
+        assert!(!model.b.bias.as_ref().unwrap().is_initialized());
+        let loaded: Vec<f32> = tensor_to_vec_as(&model.a.weight.val());
+        assert_eq!(loaded, vec![1.0; 6]);
     }
 
     /// Under a half load, a tensor `keep_width` selects and stored wider
@@ -724,5 +1319,93 @@ mod tests {
                 vec![tensor("attn.qkv.weight", 4, 2, 0.0)],
                 &splits,
             ));
+    }
+    /// A tensor whose path is a chunked table's loads into its chunks, row
+    /// range by row range, through the load's cast; a whole table takes the
+    /// same tensor as it is.
+    #[test]
+    #[serial]
+    fn test_a_chunked_table_loads_from_one_tensor() {
+        use crate::{
+            blocks::transformers::embedding::{
+                TokenTable,
+                TokenTableConfig,
+            },
+            burner::module::ModuleInit,
+        };
+
+        #[derive(Module, Debug)]
+        struct Holder {
+            weight: TokenTable,
+        }
+        let device = cpu_device();
+        let values: Vec<f32> = (0..21).map(|v| v as f32).collect();
+        let source = || {
+            let data = TensorData::new(values.clone(), [7, 3]).convert::<burn::tensor::bf16>();
+            bridge::from_data(data, "embed.weight".to_string(), None)
+        };
+        let rekey = |name: &str| Some(name.replace("embed.", ""));
+        let holder = |rows: usize| Holder {
+            weight: TokenTableConfig::new(7, 3)
+                .with_chunk_rows(Some(rows))
+                .init(&device),
+        };
+
+        let mut chunked = holder(3);
+        let applied =
+            apply_named_tensors_as(&mut chunked, [source()], rekey, Some(DType::F32)).unwrap();
+        let mut applied = applied.applied;
+        applied.sort();
+        assert_eq!(applied, ["weight.0", "weight.1", "weight.2"]);
+        let TokenTable::Chunked(chunks) = &chunked.weight else {
+            panic!("a chunked table");
+        };
+        for (chunk, (lo, hi)) in chunks.iter().zip([(0, 3), (3, 6), (6, 7)]) {
+            let rows: Vec<f32> = values[lo * 3..hi * 3].to_vec();
+            chunk
+                .val()
+                .into_data()
+                .assert_eq(&TensorData::new(rows, [hi - lo, 3]), true);
+        }
+
+        let mut whole = holder(7);
+        apply_named_tensors_as(&mut whole, [source()], rekey, Some(DType::F32)).unwrap();
+        assert!(matches!(whole.weight, TokenTable::Whole(_)));
+        assert_eq!(whole.weight.chunk_rows(), [7]);
+    }
+
+    /// A tensor that is not its chunks' rows by their width is refused, by
+    /// name.
+    #[test]
+    #[serial]
+    fn test_a_chunked_table_refuses_another_shape() {
+        use crate::{
+            blocks::transformers::embedding::{
+                TokenTable,
+                TokenTableConfig,
+            },
+            burner::module::ModuleInit,
+        };
+
+        #[derive(Module, Debug)]
+        struct Holder {
+            weight: TokenTable,
+        }
+        let device = cpu_device();
+        let mut holder = Holder {
+            weight: TokenTableConfig::new(7, 3)
+                .with_chunk_rows(Some(3))
+                .init(&device),
+        };
+        for (rows, cols) in [(6, 3), (7, 2)] {
+            ErrorMatcher::invalid_resource()
+                .message_contains("weight [")
+                .message_contains("does not split into its 3 chunks")
+                .assert_err(&apply_named_tensors(
+                    &mut holder,
+                    [tensor("weight", rows, cols, 0.0)],
+                    |n| Some(n.to_string()),
+                ));
+        }
     }
 }

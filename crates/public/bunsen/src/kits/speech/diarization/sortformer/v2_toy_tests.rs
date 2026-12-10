@@ -3,8 +3,8 @@
 //! `testdata/sortformer/v2_toy.safetensors` holds a tiny seeded
 //! `SortformerEncLabelModel` in Sortformer v2's layout, its weights under
 //! `NeMo`'s names, and its answers stage by stage, computed in float64 by
-//! `NeMo` (`tools/gen_sortformer_v2_toy_fixtures.py`). The weights load
-//! through [`load_sortformer_v2_tensors`], so the loader is under test
+//! `NeMo` (`validation/tools/gen_sortformer_v2_toy_fixtures.py`). The weights
+//! load through [`load_sortformer_v2_tensors`], so the loader is under test
 //! too.
 
 use alloc::collections::BTreeMap;

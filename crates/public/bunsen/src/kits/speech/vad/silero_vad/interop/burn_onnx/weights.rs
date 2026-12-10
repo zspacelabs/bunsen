@@ -12,7 +12,7 @@ use burn::{
 };
 
 use crate::{
-    blocks::conv::ConvSeq1d,
+    blocks::maps::MapSeq1d,
     burner::module::ModuleInit,
     errors::{
         BunsenError,
@@ -29,36 +29,48 @@ use crate::{
     },
 };
 
+/// A branch's `burn-onnx` node names onto a [`SileroVad`]'s module paths as
+/// its burnpack names them (enum variants included), from the node index of
+/// its STFT conv (`conv1d{c}`) and of its first LSTM linear (`linear{l}`).
+fn burn_onnx_paths(
+    c: usize,
+    l: usize,
+) -> Vec<(String, String)> {
+    let mut paths = vec![(format!("conv1d{c}"), "stft".to_string())];
+    paths.extend((0..4).map(|i| {
+        (
+            format!("conv1d{}", c + 1 + i),
+            MapSeq1d::step_conv_store_path("encoder", i),
+        )
+    }));
+    paths.extend([
+        (format!("linear{l}"), "lstm.hidden".to_string()),
+        (format!("linear{}", l + 1), "lstm.features".to_string()),
+        (format!("conv1d{}", c + 5), "decoder".to_string()),
+    ]);
+    paths
+}
+
+/// The 16 kHz branch's node names and module paths.
+fn burn_onnx_16khz_paths() -> Vec<(String, String)> {
+    burn_onnx_paths(37, 13)
+}
+
+/// The 8 kHz branch's node names and module paths.
+fn burn_onnx_8khz_paths() -> Vec<(String, String)> {
+    burn_onnx_paths(43, 15)
+}
+
 /// The 16 kHz branch's `burn-onnx` node names onto a [`SileroVad`]'s module
 /// paths.
 pub fn burn_onnx_16khz_remapper() -> KeyRemapper {
-    KeyRemapper::from_patterns(vec![
-        ("conv1d37", "stft".to_string()),
-        ("conv1d38", ConvSeq1d::block_conv_path("encoder", 0)),
-        ("conv1d39", ConvSeq1d::block_conv_path("encoder", 1)),
-        ("conv1d40", ConvSeq1d::block_conv_path("encoder", 2)),
-        ("conv1d41", ConvSeq1d::block_conv_path("encoder", 3)),
-        ("linear13", "lstm.hidden".to_string()),
-        ("linear14", "lstm.features".to_string()),
-        ("conv1d42", "decoder".to_string()),
-    ])
-    .ok_or_panic()
+    KeyRemapper::from_patterns(burn_onnx_16khz_paths()).ok_or_panic()
 }
 
 /// The 8 kHz branch's `burn-onnx` node names onto a [`SileroVad`]'s module
 /// paths.
 pub fn burn_onnx_8khz_remapper() -> KeyRemapper {
-    KeyRemapper::from_patterns(vec![
-        ("conv1d43", "stft".to_string()),
-        ("conv1d44", ConvSeq1d::block_conv_path("encoder", 0)),
-        ("conv1d45", ConvSeq1d::block_conv_path("encoder", 1)),
-        ("conv1d46", ConvSeq1d::block_conv_path("encoder", 2)),
-        ("conv1d47", ConvSeq1d::block_conv_path("encoder", 3)),
-        ("linear15", "lstm.hidden".to_string()),
-        ("linear16", "lstm.features".to_string()),
-        ("conv1d48", "decoder".to_string()),
-    ])
-    .ok_or_panic()
+    KeyRemapper::from_patterns(burn_onnx_8khz_paths()).ok_or_panic()
 }
 
 /// `cfg`'s model, loaded from a burnpack store under `remapper`.
@@ -207,4 +219,44 @@ pub fn load_silero_vad_collection_from_burnpack_path(
         load_silero_vad_16khz_from_burnpack_path(path, device)?,
         load_silero_vad_8khz_from_burnpack_path(path, device)?,
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use serial_test::serial;
+
+    use super::*;
+    use crate::support::testing::cpu_device;
+
+    /// Every remapped path is one of the model's own, as a burnpack store
+    /// names them (enum variants included): a parameter of each branch's model
+    /// starts with it.
+    #[test]
+    #[serial]
+    fn test_remapped_paths_are_the_models() {
+        let device = cpu_device();
+        for (paths, config) in [
+            (
+                burn_onnx_16khz_paths(),
+                SileroVadSignalConfig::standard_16khz(),
+            ),
+            (
+                burn_onnx_8khz_paths(),
+                SileroVadSignalConfig::standard_8khz(),
+            ),
+        ] {
+            let model: SileroVad = config.init(&device);
+            let names: Vec<String> = model
+                .collect(None, None, false)
+                .into_iter()
+                .map(|t| t.name)
+                .collect();
+            for (node, path) in paths {
+                assert!(
+                    names.iter().any(|n| n.starts_with(&format!("{path}."))),
+                    "{node} -> {path}: not among {names:?}"
+                );
+            }
+        }
+    }
 }

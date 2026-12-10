@@ -649,7 +649,7 @@ mod tests {
     }
 
     /// `testdata/diarization/nemo.json`: `NeMo`'s own post-processing of
-    /// seeded tracks (`tools/gen_turn_fixtures.py`).
+    /// seeded tracks (`validation/tools/gen_turn_fixtures.py`).
     #[derive(serde::Deserialize)]
     struct NemoFixture {
         turns: Vec<NemoTurnCase>,

@@ -58,7 +58,7 @@ use crate::chat::{
 /// ids it reads and its ids back into text.
 ///
 /// [`LmChat`] is a stacked language model's: [`Qwen3Chat`], [`GemmaChat`],
-/// [`Qwen3_5Chat`].
+/// [`LlamaChat`], [`Qwen3_5Chat`].
 pub trait ChatBackend: Debug + Send + Sync + 'static {
     /// The decode state a session keeps between turns.
     type State: Debug + Send;
@@ -306,6 +306,12 @@ pub type Qwen3Chat = LmChat<LmDecoderModel>;
 /// A chat over a loaded Gemma.
 pub type GemmaChat = LmChat<LmDecoderModel>;
 
+/// A chat over a loaded Llama.
+pub type LlamaChat = LmChat<LmDecoderModel>;
+
+/// A chat over a loaded `OLMoE`.
+pub type OlmoChat = LmChat<LmDecoderModel>;
+
 /// A chat over a loaded dense Qwen3.5: its decode state carries the linear
 /// layers' states, so a turn whose rendering parts from the last one's
 /// prefills the whole conversation again ([`CachedHistory::rewind`]).
@@ -349,7 +355,10 @@ fn template_of<M>(bundle: &LmConstruct<M>) -> BunsenResult<ChatTemplate> {
         .chat_template
         .as_ref()
         .ok_or_else(|| no_chat_template("the checkpoint"))?;
-    ChatTemplate::from_source(source, |key| bundle.file(key), config)
+    Ok(
+        ChatTemplate::from_source(source, |key| bundle.file(key), config)?
+            .with_message_content(bundle.policy.generation.message_content),
+    )
 }
 
 impl<M: ChatLm> LmChat<M> {

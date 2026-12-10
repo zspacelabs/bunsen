@@ -16,7 +16,8 @@
 //!   ([`dequantize_mlx_affine`](super::mlx::dequantize_mlx_affine)).
 //!
 //! The fixtures in `testdata/fermion/` were written by
-//! `tools/gen_fermion_fixtures.py` with the formats' own readers and writer.
+//! `validation/tools/gen_fermion_fixtures.py` with the formats' own readers and
+//! writer.
 
 mod archive;
 mod five_value;

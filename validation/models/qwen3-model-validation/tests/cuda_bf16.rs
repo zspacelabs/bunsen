@@ -22,6 +22,7 @@ use burn::{
     tensor::DType,
 };
 use qwen3_model_validation::{
+    BF16_LOGITS,
     BF16_NEAR_TIE,
     STORAGES,
     argmax,
@@ -47,7 +48,7 @@ fn check_row(row: &str) {
     let record = &fixture[row];
     let bundle = load_construct_with(row, &device, LoadPolicy::performance());
     assert_eq!(
-        bundle.model.embedding.weight.val().dtype(),
+        bundle.model.embedding.weight.dtype(),
         DType::BF16,
         "{row}: performance() keeps bf16 where CUDA accelerates it"
     );
@@ -72,8 +73,7 @@ fn check_row(row: &str) {
         let error = record.last_logits.assert_matches(
             &format!("{row} {storage:?} bf16 prefill logits"),
             steps[0].clone().cast(DType::F32),
-            5e-2,
-            0.5,
+            BF16_LOGITS,
         );
         let mut ties = 0;
         for (k, logits) in steps.iter().enumerate() {
@@ -124,7 +124,7 @@ fn check_long(row: &str) {
     let reference = &record.bf16;
     let bundle = load_construct_with(row, &device, LoadPolicy::performance());
     assert_eq!(
-        bundle.model.embedding.weight.val().dtype(),
+        bundle.model.embedding.weight.dtype(),
         DType::BF16,
         "{row}: performance() keeps bf16 where CUDA accelerates it"
     );

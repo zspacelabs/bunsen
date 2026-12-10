@@ -50,6 +50,11 @@
 //! multi-turn conversations, which `bunsen_tool::chat`'s sessions are held to.
 //! The generated model is held to the first, so neither a defect in the rewrite
 //! nor one in the ONNX import can pass for a defect in bunsen.
+//!
+//! `testdata/transformers_smoke.json` records `transformers`' short greedy
+//! decode of `Qwen3-30B-A3B`, a mixture of experts too large for a device, in
+//! float32 on the CPU (`gen_qwen3_fixtures.py --smoke`; 213 GB of RAM at its
+//! peak), which bunsen's `smoke::` check holds it to on the CPU.
 
 #![cfg_attr(not(feature = "checkpoints"), allow(unused))]
 
@@ -64,7 +69,11 @@ use bunsen::{
         KVCacheModel,
         KVCacheStorage,
     },
-    support::testing::TensorRecord,
+    support::testing::{
+        NamedTolerance,
+        TensorRecord,
+        TestBackend,
+    },
 };
 use burn::{
     prelude::*,
@@ -126,11 +135,21 @@ pub const NEAR_TIE: f64 = 0.02;
 /// a 24 GB device.
 pub const BF16_ROWS: [&str; 1] = ["qwen3-8b"];
 
+/// The rows `testdata/transformers_smoke.json` holds: the mixtures of
+/// experts too large for a device, checked on the CPU in float32 by a `load`
+/// and a `smoke` check (`large::`).
+pub const SMOKE_ROWS: [&str; 1] = ["qwen3-30b-a3b"];
+
 /// The bf16 counterpart of [`NEAR_TIE`]. `transformers`' own bf16 and
 /// float32 prefill logits differ by up to 0.16 on [`BF16_ROWS`]; two bf16
 /// implementations can each be that far from float32, in opposite
 /// directions, so a step whose margin is under this may go either way.
 pub const BF16_NEAR_TIE: f64 = 0.5;
+
+/// The tolerance of a bf16 prefill's logits against the reference's bf16
+/// logits, on cuda alone: relative `5e-2`, absolute `0.5`, within
+/// [`BF16_NEAR_TIE`]'s reach of two bf16 implementations.
+pub const BF16_LOGITS: NamedTolerance = NamedTolerance::new("bf16 logits", 5e-2, 0.5);
 
 /// The rows `testdata/transformers_long.json` holds, each in float32 and in
 /// bf16.
@@ -205,6 +224,17 @@ pub fn transformers_reference() -> BTreeMap<String, GreedyRecord> {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/transformers.json");
     let text = std::fs::read_to_string(path).expect("read the transformers fixture");
     serde_json::from_str(&text).expect("parse the transformers fixture")
+}
+
+/// Reads `testdata/transformers_smoke.json`, by row: `transformers`' short
+/// greedy decodes in float32 on the CPU, of [`SMOKE_ROWS`].
+pub fn transformers_smoke_reference() -> BTreeMap<String, GreedyRecord> {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/testdata/transformers_smoke.json"
+    );
+    let text = std::fs::read_to_string(path).expect("read the transformers smoke fixture");
+    serde_json::from_str(&text).expect("parse the transformers smoke fixture")
 }
 
 /// Reads `testdata/transformers_bf16.json`, by row: `transformers`' greedy
@@ -362,6 +392,47 @@ pub fn chat_replies_reference() -> BTreeMap<String, Vec<SessionRecord>> {
     serde_json::from_str(&text).expect("parse the chat replies fixture")
 }
 
+/// The tolerance of bunsen's and the generated model's logits, against
+/// onnxruntime's run of the published graph: relative `1e-2`, absolute `2e-3`.
+///
+/// On CUDA, whose TF32 matmuls round differently: relative `1e-2` and absolute
+/// `3e-2`, about twice its largest error in validation's cuda f32 pass
+/// (1.2e-2).
+pub const ONNX_LOGITS: NamedTolerance =
+    NamedTolerance::new("onnx logits", 1e-2, 2e-3).on_backend(TestBackend::Cuda, 1e-2, 3e-2);
+
+/// The tolerance of the generated model's first layer's cache, against
+/// onnxruntime's run of the published graph: relative `1e-3`, absolute `1e-4`.
+///
+/// On CUDA, whose TF32 matmuls round differently: relative `1e-3` and absolute
+/// `8e-2`, about twice its largest error in validation's cuda f32 pass
+/// (3.7e-2).
+pub const ONNX_FIRST_CACHE: NamedTolerance =
+    NamedTolerance::new("onnx first cache", 1e-3, 1e-4).on_backend(TestBackend::Cuda, 1e-3, 8e-2);
+
+/// The tolerance of a deep layer's cache, against onnxruntime's run of the
+/// published graph: the error of every layer below it: relative `1e-2`,
+/// absolute `1e-3`.
+///
+/// On CUDA, whose TF32 matmuls round differently: relative `1e-2` and absolute
+/// `8e-2`, about twice its largest error in validation's cuda f32 pass
+/// (3.9e-2).
+pub const ONNX_DEEP_CACHE: NamedTolerance =
+    NamedTolerance::new("onnx deep cache", 1e-2, 1e-3).on_backend(TestBackend::Cuda, 1e-2, 8e-2);
+
+/// The tolerance of a prefill's logits against `transformers`' float32:
+/// relative `1e-2`, absolute `5e-3`.
+///
+/// On CUDA, whose TF32 matmuls round differently: relative `1e-2` and absolute
+/// `3e-2`, about twice its largest error in validation's cuda f32 pass
+/// (1.5e-2).
+pub const TRANSFORMERS_LOGITS: NamedTolerance = NamedTolerance::new(
+    "transformers logits",
+    1e-2,
+    5e-3,
+)
+.on_backend(TestBackend::Cuda, 1e-2, 3e-2);
+
 pub use validation_support::weights_cache;
 
 /// A Qwen3 pretrained by name, through bunsen's factory and
@@ -464,6 +535,17 @@ mod greedy;
 #[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
 mod long;
 
+/// The mixtures of experts too large for a device, on the CPU in float32:
+/// each [`SMOKE_ROWS`] row's whole checkpoint loaded (`load::`), and a short
+/// greedy decode against `transformers`' (`smoke::`).
+#[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
+mod large;
+
+/// The mixtures of experts too large for this machine's memory, checked from
+/// their checkpoints' headers alone (`header::`), on the CPU.
+#[cfg(all(test, feature = "checkpoints"))]
+mod headers;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -506,6 +588,16 @@ mod tests {
             );
         }
         assert_eq!(greedy["qwen3-0.6b"].lm_head_vs_embed_max_abs, Some(0.0));
+
+        let smoke = transformers_smoke_reference();
+        assert_eq!(
+            smoke.keys().map(String::as_str).collect::<Vec<_>>(),
+            SMOKE_ROWS
+        );
+        for (row, record) in &smoke {
+            assert_eq!(record.ids.len(), record.margins.len(), "{row}");
+            assert_eq!(record.last_logits.shape, [1, N_VOCAB], "{row}");
+        }
 
         let bf16 = transformers_bf16_reference();
         assert_eq!(

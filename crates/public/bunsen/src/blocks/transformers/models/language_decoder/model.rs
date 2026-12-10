@@ -130,7 +130,7 @@ impl LmDecoderModel {
     /// The float dtype the model's weights are held, and computed, in: its
     /// embedding's (without initializing a lazy parameter).
     pub fn float_dtype(&self) -> burn::tensor::DType {
-        crate::burner::tensor::param_float_dtype(&self.embedding.weight)
+        self.embedding.weight.dtype()
     }
 
     /// The rotary tables for positions `0..seq_len`.

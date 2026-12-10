@@ -19,6 +19,12 @@ use burn::store::{
 };
 use serde::Deserialize;
 
+#[cfg(feature = "cache")]
+use crate::data::resources::{
+    Resource,
+    ResourceCache,
+    ResourceSet,
+};
 use crate::{
     data::resources::LoadedResourceSet,
     errors::{
@@ -88,7 +94,20 @@ pub fn safetensors_header(path: &Path) -> BunsenResult<BTreeMap<String, Safetens
     })?;
     let mut header = vec![0u8; len];
     file.read_exact(&mut header).map_err(sys_at("read", path))?;
-    let header: serde_json::Map<String, serde_json::Value> = serde_json::from_slice(&header)
+    header_entries(path, &header)
+}
+
+/// The entries of a safetensors header, `header` (the JSON after the
+/// length prefix), of the file `path` names.
+///
+/// # Errors
+/// [`InvalidResource`](BunsenErrorKind::InvalidResource), with a
+/// [`ParseError`], as [`safetensors_header`].
+fn header_entries(
+    path: &Path,
+    header: &[u8],
+) -> BunsenResult<BTreeMap<String, SafetensorsEntry>> {
+    let header: serde_json::Map<String, serde_json::Value> = serde_json::from_slice(header)
         .map_err(|e| {
             BunsenError::from_cause(
                 BunsenErrorKind::InvalidResource,
@@ -132,6 +151,92 @@ pub fn safetensors_header(path: &Path) -> BunsenResult<BTreeMap<String, Safetens
         entries.insert(name, SafetensorsEntry { dtype, shape });
     }
     Ok(entries)
+}
+
+/// The header of the safetensors resource `res`, read through `cache`
+/// without bringing the file local: its length prefix, then the header,
+/// each a [`read_prefix`](ResourceCache::read_prefix) (for a remote file, a
+/// range request of a few bytes, then of the header's).
+///
+/// # Errors
+/// As [`read_prefix`](ResourceCache::read_prefix);
+/// [`InvalidResource`](BunsenErrorKind::InvalidResource), with a
+/// [`ParseError`], as [`safetensors_header`] refuses a file, under the
+/// resource's name.
+#[cfg(feature = "cache")]
+pub fn read_safetensors_header(
+    cache: &ResourceCache,
+    res: &Resource,
+) -> BunsenResult<BTreeMap<String, SafetensorsEntry>> {
+    let origin = PathBuf::from(&res.name);
+    let prefix = cache.read_prefix(res, 8)?;
+    let Ok(len) = <[u8; 8]>::try_from(prefix.as_slice()) else {
+        return Err(not_safetensors(
+            &origin,
+            "safetensors file",
+            "shorter than its 8-byte length prefix",
+        ));
+    };
+    let len = u64::from_le_bytes(len);
+    if len > MAX_HEADER_LEN {
+        return Err(not_safetensors(
+            &origin,
+            "safetensors file",
+            format!("a header of {len} bytes"),
+        ));
+    }
+    let bytes = cache.read_prefix(res, 8 + len)?;
+    if (bytes.len() as u64) < 8 + len {
+        return Err(not_safetensors(
+            &origin,
+            "safetensors file",
+            format!("a header of {len} bytes, in a file of {}", bytes.len()),
+        ));
+    }
+    header_entries(&origin, &bytes[8..])
+}
+
+/// The headers of the checkpoint under `key` in `map`, merged, its files
+/// not brought local ([`read_safetensors_header`]): the one file keyed
+/// `key`, or the shards keyed `key.<n>` (the index, `key.index`, aside).
+/// What a header check reads of a checkpoint too large to fetch.
+///
+/// # Errors
+/// As [`read_safetensors_header`]; [`ResourceSet::try_get`] when `map` has
+/// nothing under `key`; [`InvalidResource`](BunsenErrorKind::InvalidResource)
+/// for a tensor two shards both hold.
+#[cfg(feature = "cache")]
+pub fn read_checkpoint_headers(
+    cache: &ResourceCache,
+    map: &ResourceSet,
+    key: &str,
+) -> BunsenResult<BTreeMap<String, SafetensorsEntry>> {
+    if let Some(single) = map.get(key) {
+        return read_safetensors_header(cache, single);
+    }
+    let index = format!("{key}.index");
+    let shards: Vec<&Resource> = map
+        .family(key)
+        .resources
+        .into_iter()
+        .filter(|(k, _)| *k != index)
+        .map(|(k, _)| map.get(&k).expect("a key of the family"))
+        .collect();
+    if shards.is_empty() {
+        map.try_get(key)?;
+    }
+    let mut merged = BTreeMap::new();
+    for shard in shards {
+        for (name, entry) in read_safetensors_header(cache, shard)? {
+            if merged.insert(name.clone(), entry).is_some() {
+                return Err(BunsenError::invalid_resource(format!(
+                    "{name} is in more than one shard"
+                ))
+                .context(&shard.name));
+            }
+        }
+    }
+    Ok(merged)
 }
 
 /// An [`InvalidResource`](BunsenErrorKind::InvalidResource) error: the file
@@ -455,6 +560,116 @@ mod tests {
         bytes.extend_from_slice(header.as_bytes());
         bytes.extend_from_slice(data);
         std::fs::write(path, bytes).unwrap();
+    }
+
+    /// A cache with its directory in `dir`.
+    #[cfg(feature = "cache")]
+    fn cache_in(dir: &Path) -> crate::data::resources::ResourceCache {
+        use crate::data::{
+            cache::BunsenDiskCacheOptions,
+            resources::{
+                ResourceCache,
+                ResourceCacheOptions,
+            },
+        };
+        ResourceCache::new(
+            ResourceCacheOptions::default().with_disk(
+                BunsenDiskCacheOptions::default()
+                    .with_cache_dir(Some(dir.join("cache")))
+                    .without_transfer_observers(),
+            ),
+        )
+        .unwrap()
+    }
+
+    /// A checkpoint's headers through the cache, its files not brought
+    /// local: the one file, or every shard's merged (the index aside); a
+    /// tensor two shards hold, and a file shorter than its header says, are
+    /// refused.
+    #[test]
+    #[cfg(feature = "cache")]
+    fn test_checkpoint_headers_through_the_cache() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = cache_in(dir.path());
+        let shard = |name: &str, tensor: &str| {
+            let path = dir.path().join(name);
+            write_safetensors(
+                &path,
+                &format!(r#"{{"{tensor}":{{"dtype":"BF16","shape":[2],"data_offsets":[0,4]}}}}"#),
+                &[0u8; 4],
+            );
+            path
+        };
+        let one = shard("one.safetensors", "a");
+        let map = ResourceSet::new("m").with_resource(Resource::given("checkpoint", &one));
+        let headers = read_checkpoint_headers(&cache, &map, "checkpoint").unwrap();
+        assert_eq!(headers.keys().collect::<Vec<_>>(), ["a"]);
+        assert_eq!(headers["a"].dtype, "BF16");
+
+        let index = dir.path().join("index.json");
+        std::fs::write(&index, "{}").unwrap();
+        let sharded = |second: &str| {
+            ResourceSet::new("m")
+                .with_resource(Resource::given("checkpoint.index", &index))
+                .with_resource(Resource::given("checkpoint.1", &one))
+                .with_resource(Resource::given(
+                    "checkpoint.2",
+                    shard("two.safetensors", second),
+                ))
+        };
+        let headers = read_checkpoint_headers(&cache, &sharded("b"), "checkpoint").unwrap();
+        assert_eq!(headers.keys().collect::<Vec<_>>(), ["a", "b"]);
+        ErrorMatcher::invalid_resource()
+            .message_contains("a is in more than one shard")
+            .assert_err(&read_checkpoint_headers(
+                &cache,
+                &sharded("a"),
+                "checkpoint",
+            ));
+        ErrorMatcher::lookup().assert_err(&read_checkpoint_headers(&cache, &map, "weights"));
+
+        let cut = dir.path().join("cut.safetensors");
+        std::fs::write(&cut, b"\x40\x00\x00\x00\x00\x00\x00\x00{\"a\"").unwrap();
+        ErrorMatcher::invalid_resource()
+            .message_contains("a header of 64 bytes, in a file of 12")
+            .assert_err(&read_safetensors_header(
+                &cache,
+                &Resource::given("checkpoint", &cut),
+            ));
+    }
+
+    /// A remote file's header is two range requests, its length prefix and
+    /// then the header; the file is not brought local.
+    #[test]
+    #[cfg(feature = "fetch")]
+    fn test_a_remote_header_is_read_by_range() {
+        use crate::data::{
+            cache::testing::serve_ranges,
+            resources::{
+                CacheStatus,
+                Source,
+            },
+        };
+        let header = r#"{"w":{"dtype":"F32","shape":[1,2],"data_offsets":[0,8]}}"#;
+        let mut bytes = (header.len() as u64).to_le_bytes().to_vec();
+        bytes.extend_from_slice(header.as_bytes());
+        bytes.extend_from_slice(&[0u8; 8]);
+        let body: &'static [u8] = Box::leak(bytes.into_boxed_slice());
+        let res = Resource {
+            size: None,
+            dtype: None,
+            slot: "checkpoint".into(),
+            file: "remote.safetensors".into(),
+            sha256: None,
+            format: Some(crate::data::resources::SAFETENSORS.into()),
+            name: "test".into(),
+            sources: vec![Source::Url(serve_ranges("remote.safetensors", body, 2))],
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let cache = cache_in(dir.path());
+        let entries = read_safetensors_header(&cache, &res).unwrap();
+        assert_eq!(entries["w"].shape, [1, 2]);
+        assert_eq!(cache.status(&res), CacheStatus::Remote);
     }
 
     /// The header is read without the data; a file that is not

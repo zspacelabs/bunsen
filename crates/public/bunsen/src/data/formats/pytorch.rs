@@ -59,7 +59,34 @@ pub fn pytorch_store_error(path: &Path) -> impl FnOnce(PytorchStoreError) -> Bun
 /// checkpoint, an [`InvalidResource`](BunsenErrorKind::InvalidResource) with
 /// the [`PytorchStoreError`] as its cause.
 pub fn read_pytorch_tensors(path: &Path) -> BunsenResult<Vec<PackTensor>> {
-    Ok(PytorchStore::from_file(path.to_path_buf())
+    read_tensors(PytorchStore::from_file(path.to_path_buf()), path)
+}
+
+/// Every tensor of the `PyTorch` state dict under the top-level `key` of
+/// the pickle at `path` (a training checkpoint's `"model"` or
+/// `"state_dict"`), under its own name, as [`read_pytorch_tensors`] reads
+/// them. A pickled module under `key` reads as its state dict.
+///
+/// # Errors
+/// As [`read_pytorch_tensors`]; a pickle with no `key`, or with something
+/// other than tensors under it, is an
+/// [`InvalidResource`](BunsenErrorKind::InvalidResource).
+pub fn read_pytorch_tensors_under(
+    path: &Path,
+    key: &str,
+) -> BunsenResult<Vec<PackTensor>> {
+    read_tensors(
+        PytorchStore::from_file(path.to_path_buf()).with_top_level_key(key),
+        path,
+    )
+}
+
+/// The tensors `store` reads from `path`, its indices as stored.
+fn read_tensors(
+    store: PytorchStore,
+    path: &Path,
+) -> BunsenResult<Vec<PackTensor>> {
+    Ok(store
         .map_indices_contiguous(false)
         .get_all_tensors()
         .map_err(pytorch_store_error(path))?

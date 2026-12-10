@@ -1,4 +1,4 @@
-# The Modelopedia
+# The Bunsen Modelopedia
 
 An architecture book of bunsen's image, language and speech model families, read as one modular algebra. It is
 hand-built HTML and SVG, not mdBook Markdown, and is published beside the Bunsen Book at `modelopedia/`.

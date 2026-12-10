@@ -133,18 +133,28 @@ pub struct Choice<'a> {
     /// The kinds of check it runs.
     pub checks: &'a [Check],
 
+    /// Whether it runs the float32 checks: a model's tests outside the
+    /// `cuda_bf16` targets.
+    pub f32: bool,
+
     /// Whether it runs the `cuda_bf16` targets.
     pub bf16: bool,
+
+    /// Whether it runs the crate's tests of no model (its fixture checks):
+    /// a crate built twice, for models pinned to another backend, runs them
+    /// once.
+    pub fixtures: bool,
 }
 
-/// The segment that makes a test a driver check.
-pub const DRIVER: &str = "driver";
+/// The test target of a crate's bf16 checks, built on cuda alone.
+pub const BF16_TARGET: &str = "cuda_bf16";
 
 impl Choice<'_> {
     /// Whether the run keeps `test`, of target `target`: not a test of a model
-    /// it does not choose, of a kind of check it does not run, or a bf16 check
-    /// without bf16. A test of no model (a fixture check) is kept unless it is
-    /// a driver check and drivers are not run.
+    /// it does not choose, of a kind of check it does not run ([`Check::of`]
+    /// its segments), a bf16 check without bf16, or a model's float32 check
+    /// without f32. A test of no model (a fixture check) is kept when the
+    /// choice runs fixtures, unless its segments name a kind not run.
     pub fn keeps(
         &self,
         target: &str,
@@ -154,11 +164,18 @@ impl Choice<'_> {
         let has = |model: &str| segments.contains(&segment(model).as_str());
         let of_model = self.models.keys().any(|m| has(m));
         let dropped = self.models.iter().any(|(m, keep)| !keep && has(m));
-        let driver = segments.contains(&DRIVER);
+        let kind_kept = match Check::of(&segments) {
+            Check::Model => !of_model || self.checks.contains(&Check::Model),
+            kind => self.checks.contains(&kind),
+        };
         !dropped
-            && (self.checks.contains(&Check::Model) || !of_model || driver)
-            && (self.checks.contains(&Check::Driver) || !driver)
-            && (self.bf16 || target != "cuda_bf16")
+            && kind_kept
+            && (of_model || self.fixtures)
+            && if target == BF16_TARGET {
+                self.bf16
+            } else {
+                self.f32 || !of_model
+            }
     }
 }
 
@@ -226,7 +243,9 @@ mod tests {
         let both = Choice {
             models: &models,
             checks: &[Check::Model, Check::Driver],
+            f32: true,
             bf16: false,
+            fixtures: true,
         };
         assert!(both.keeps("lib", "greedy::qwen3_0_6b"));
         assert!(!both.keeps("lib", "greedy::qwen3_4b"));
@@ -254,6 +273,46 @@ mod tests {
         assert!(model_checks.keeps("lib", "greedy::qwen3_0_6b"));
         assert!(!model_checks.keeps("lib", "speech::driver::qwen3_0_6b"));
         assert!(model_checks.keeps("cuda_bf16", "bf16::qwen3_0_6b"));
+
+        // bf16 alone: a model's float32 checks are dropped, its fixtures kept.
+        let bf16_alone = Choice {
+            f32: false,
+            ..model_checks
+        };
+        assert!(!bf16_alone.keeps("lib", "greedy::qwen3_0_6b"));
+        assert!(bf16_alone.keeps("lib", "tests::test_fixture_integrity"));
+        assert!(bf16_alone.keeps("cuda_bf16", "bf16::qwen3_0_6b"));
+
+        // `load` and `smoke` tests are their kinds, not model checks.
+        let large = Choice {
+            checks: &[Check::Load, Check::Smoke],
+            ..both
+        };
+        assert!(large.keeps("lib", "load::qwen3_0_6b"));
+        assert!(large.keeps("lib", "smoke::qwen3_0_6b::decodes"));
+        assert!(!large.keeps("lib", "greedy::qwen3_0_6b"));
+        assert!(!large.keeps("lib", "speech::driver::qwen3_0_6b"));
+        assert!(!both.keeps("lib", "load::qwen3_0_6b"));
+        assert!(!both.keeps("lib", "smoke::qwen3_0_6b"));
+        assert!(large.keeps("lib", "tests::test_fixture_integrity"));
+
+        // So are `header` tests.
+        let header = Choice {
+            checks: &[Check::Header],
+            ..both
+        };
+        assert!(header.keeps("lib", "header::qwen3_235b_a22b"));
+        assert!(!header.keeps("lib", "load::qwen3_0_6b"));
+        assert!(!large.keeps("lib", "header::qwen3_235b_a22b"));
+        assert!(!both.keeps("lib", "header::qwen3_235b_a22b"));
+
+        // A second build of the crate runs no fixture check.
+        let second = Choice {
+            fixtures: false,
+            ..both
+        };
+        assert!(second.keeps("lib", "greedy::qwen3_0_6b"));
+        assert!(!second.keeps("lib", "tests::test_fixture_integrity"));
     }
 
     #[test]

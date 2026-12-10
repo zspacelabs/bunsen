@@ -1,5 +1,7 @@
 //! Scaled dot-product attention, as functions.
 
+use alloc::vec::Vec;
+
 use burn::{
     Tensor,
     config::Config,
@@ -67,7 +69,20 @@ pub struct ScaledDotProductAttentionOptions {
     /// and mask (Gemma 2's 50); `None`, none.
     #[config(default = "None")]
     pub softcap: Option<f64>,
+
+    /// The most scores (`B · H_q · rows · T_k` elements) one block of query
+    /// rows builds: past it, the queries run in blocks of rows, each its own
+    /// scores and softmax. Exact, as a query's softmax is its row's alone; it
+    /// bounds the scores' memory (and the widened softmax's) at a long
+    /// sequence's quadratic cost. `None`, one block. Defaults to
+    /// [`DEFAULT_MAX_SCORES`].
+    #[config(default = "Some(DEFAULT_MAX_SCORES)")]
+    pub max_scores: Option<usize>,
 }
+
+/// [`ScaledDotProductAttentionOptions::max_scores`]'s default: `2^27`
+/// scores, 512 MiB in float32.
+pub const DEFAULT_MAX_SCORES: usize = 1 << 27;
 
 /// Computes scaled dot product attention.
 ///
@@ -78,10 +93,12 @@ pub struct ScaledDotProductAttentionOptions {
 /// - `q`: the query tensor, as `[B, H_q, T_q, D]`.
 /// - `k`: the key tensor, as `[B, H_k, T_kv, D]`.
 /// - `v`: the value tensor, as `[B, H_v, T_kv, D]`.
-/// - `bias`: optional additive bias, as `[T_q, T_kv]`.
+/// - `bias`: optional additive bias, as `[H_b, T_q, T_kv]`: one bias every
+///   query head shares (`H_b` 1), or one per query head (`H_b` `H_q`).
 /// - `mask`: optional boolean mask, as `[T_q, T_kv]`; `true` means attend.
-/// - `key_valid`: optional per-item key mask, as `[B, T_kv]`; `true` at the
-///   keys that are not padding, which alone are attended to.
+/// - `visible`: optional per-item mask, as `[B, T_q, T_kv]`, or `[B, 1, T_kv]`
+///   for one every query shares (the keys that are not padding); `true` means
+///   attend.
 /// - `config`: attention config.
 ///
 /// # Returns
@@ -90,9 +107,9 @@ pub fn scaled_dot_product_attention(
     q: Tensor<4>,
     k: Tensor<4>,
     v: Tensor<4>,
-    bias: Option<Tensor<2>>,
+    bias: Option<Tensor<3>>,
     mask: Option<Tensor<2, Bool>>,
-    key_valid: Option<Tensor<2, Bool>>,
+    visible: Option<Tensor<3, Bool>>,
     config: ScaledDotProductAttentionOptions,
 ) -> Tensor<4> {
     let [b, h_q, _t_q, d] = unpack_shape_contract!(["B", "H_q", "T_q", "D"], &q.dims());
@@ -110,7 +127,14 @@ pub fn scaled_dot_product_attention(
     );
 
     let t_q = q.dims()[2];
-    let attn_weight = sdpa_attn_weight(q, k, bias, mask, key_valid, config);
+    let t_k = k.dims()[2];
+    if let Some(max) = config.max_scores {
+        let rows = (max / (b * h_q * t_k).max(1)).max(1);
+        if rows < t_q {
+            return sdpa_row_blocks(q, k, v, bias, mask, visible, config, rows);
+        }
+    }
+    let attn_weight = sdpa_attn_weight(q, k, bias, mask, visible, config);
 
     if config.enable_gqa && h_q != h_kv {
         // Each key/value head's `g` query heads as one `[g T_q, T_k]` block
@@ -126,6 +150,61 @@ pub fn scaled_dot_product_attention(
     attn_weight.matmul(v)
 }
 
+/// [`scaled_dot_product_attention`] in blocks of `rows` query rows: each
+/// block's queries against every key, its slice of the bias and masks, and the
+/// causal mask as the block's rows of it.
+#[allow(clippy::too_many_arguments)]
+fn sdpa_row_blocks(
+    q: Tensor<4>,
+    k: Tensor<4>,
+    v: Tensor<4>,
+    bias: Option<Tensor<3>>,
+    mask: Option<Tensor<2, Bool>>,
+    visible: Option<Tensor<3, Bool>>,
+    config: ScaledDotProductAttentionOptions,
+    rows: usize,
+) -> Tensor<4> {
+    let t_q = q.dims()[2];
+    let t_k = k.dims()[2];
+    let device = q.device();
+    let block_config = config.with_is_causal(false).with_max_scores(None);
+    let blocks = (0..t_q)
+        .step_by(rows)
+        .map(|start| {
+            let end = (start + rows).min(t_q);
+            let mut block_mask = mask.as_ref().map(|m| m.clone().slice_dim(0, start..end));
+            if config.is_causal {
+                // `sdpa_bias`'s causal mask, rows `start..end`: query
+                // `start + i` sees keys `0..=start + i`.
+                let causal = Tensor::<2, Int>::ones([end - start, t_k], &device)
+                    .tril(start as i64)
+                    .bool();
+                block_mask = Some(match block_mask {
+                    Some(m) => m.bool_and(causal),
+                    None => causal,
+                });
+            }
+            let block_visible = visible.as_ref().map(|vis| {
+                if vis.dims()[1] == 1 {
+                    vis.clone()
+                } else {
+                    vis.clone().slice_dim(1, start..end)
+                }
+            });
+            scaled_dot_product_attention(
+                q.clone().slice_dim(2, start..end),
+                k.clone(),
+                v.clone(),
+                bias.as_ref().map(|b| b.clone().slice_dim(1, start..end)),
+                block_mask,
+                block_visible,
+                block_config,
+            )
+        })
+        .collect::<Vec<_>>();
+    Tensor::cat(blocks, 2)
+}
+
 /// Builds the Attention Weight for [`scaled_dot_product_attention`].
 ///
 /// The weight is `softmax(cap(q k^T * scale) + bias)` over the keys, `cap`
@@ -138,18 +217,19 @@ pub fn scaled_dot_product_attention(
 /// # Arguments
 /// - `q`: the query tensor, as `[B, H_q, T_q, D]`.
 /// - `k`: the key tensor, as `[B, H_k, T_k, D]`.
-/// - `bias`: optional additive bias, as `[T_q, T_k]`.
+/// - `bias`: optional additive bias, as `[H_b, T_q, T_k]`, `H_b` 1 or `H_q`.
 /// - `mask`: optional bias mask, as `[T_q, T_k]`.
-/// - `key_valid`: optional per-item key mask, as `[B, T_k]`; `true` at the keys
-///   that are not padding. A query it and the other masks leave no key (a
-///   padding query whose window holds only padding) has a row of zeros.
+/// - `visible`: optional per-item mask, as `[B, T_q, T_k]`, or `[B, 1, T_k]`
+///   for one every query shares (the keys that are not padding); `true` means
+///   attend. A query it and the other masks leave no key (a padding query whose
+///   window holds only padding) has a row of zeros.
 /// - `config`: attention config.
 pub fn sdpa_attn_weight(
     q: Tensor<4>,
     k: Tensor<4>,
-    bias: Option<Tensor<2>>,
+    bias: Option<Tensor<3>>,
     mask: Option<Tensor<2, Bool>>,
-    key_valid: Option<Tensor<2, Bool>>,
+    visible: Option<Tensor<3, Bool>>,
     config: ScaledDotProductAttentionOptions,
 ) -> Tensor<4> {
     let [b, h_q, t_q, d] = unpack_shape_contract!(["B", "H_q", "T_q", "D"], &q.dims());
@@ -201,17 +281,24 @@ pub fn sdpa_attn_weight(
         scores
     };
     let mut blind = None;
-    if let Some(valid) = key_valid {
-        #[cfg(any(debug_assertions, test))]
-        crate::contracts::assert_shape_contract_periodically!(
-            ["B", "T_k"],
-            &valid.dims(),
+    if let Some(visible) = visible {
+        let [rows] = unpack_shape_contract!(
+            ["B", "rows", "T_k"],
+            &visible.dims(),
+            &["rows"],
             &[("B", b), ("T_k", t_k)]
         );
-        scores = scores.mask_fill(valid.bool_not().reshape([b, 1, 1, t_k]), f32::NEG_INFINITY);
-        // A query that sees only padding (a padding query whose window holds
-        // no valid key) attends to nothing: its row is zero, not the NaN of
-        // a softmax over no keys, which the next layer's zero weights would
+        assert!(
+            rows == 1 || rows == t_q,
+            "a per-item mask of {rows} query rows over {t_q} queries"
+        );
+        scores = scores.mask_fill(
+            visible.bool_not().reshape([b, 1, rows, t_k]),
+            f32::NEG_INFINITY,
+        );
+        // A query that sees no key (a padding query whose window holds no
+        // valid key) attends to nothing: its row is zero, not the NaN of a
+        // softmax over no keys, which the next layer's zero weights would
         // carry into every query.
         blind = Some(
             scores
@@ -242,27 +329,29 @@ pub fn sdpa_attn_weight(
 /// - `l`: the query time dimension.
 /// - `s`: the key time dimension.
 /// - `causal`: whether the attention is causal.
-/// - `bias`: optional additive bias, in any float dtype: cast to `dtype`.
-/// - `mask`: optional bias mask.
+/// - `bias`: optional additive bias, `[h, l, s]` (`h` 1, or one per query
+///   head), in any float dtype: cast to `dtype`.
+/// - `mask`: optional bias mask, `[l, s]`.
 /// - `dtype`: the desired dtype of the output tensor.
 /// - `device`: the target device of the bias.
 ///
 /// # Returns
-/// - a `[l, s]` attention bias tensor.
+/// - a `[h, l, s]` attention bias tensor, `h` the bias's heads, or 1 without
+///   one.
 pub fn sdpa_bias(
     l: usize,
     s: usize,
     causal: bool,
-    bias: Option<Tensor<2>>,
+    bias: Option<Tensor<3>>,
     mask: Option<Tensor<2, Bool>>,
     dtype: DType,
     device: &Device,
-) -> Tensor<2> {
+) -> Tensor<3> {
     #[cfg(any(debug_assertions, test))]
     {
         if let Some(bias) = &bias {
             crate::contracts::assert_shape_contract_periodically!(
-                ["l", "s"],
+                ["h", "l", "s"],
                 &bias.dims(),
                 &[("l", l), ("s", s)]
             );
@@ -285,13 +374,14 @@ pub fn sdpa_bias(
             f32::NEG_INFINITY,
         );
     }
-    if let Some(bias) = bias {
-        attn_bias = attn_bias + bias.cast(dtype);
-    }
     if let Some(mask) = mask {
         attn_bias = attn_bias.mask_fill(mask.bool_not(), f32::NEG_INFINITY);
     }
-    attn_bias
+    let attn_bias = attn_bias.unsqueeze::<3>();
+    match bias {
+        Some(bias) => attn_bias + bias.cast(dtype),
+        None => attn_bias,
+    }
 }
 
 #[cfg(test)]
@@ -339,6 +429,37 @@ mod tests {
         );
     }
 
+    /// A per-head bias biases each head's scores by its own row:
+    /// `softmax(q kᵀ · scale + bias_h)`, and one shared bias every head.
+    #[test]
+    fn test_sdpa_attn_weight_per_head_bias() {
+        let device = cpu_device();
+        let shape = [2, 3, 4, 8];
+        let q = seeded_tensor::<4>(3, shape, Distribution::Default, &device);
+        let k = seeded_tensor::<4>(4, shape, Distribution::Default, &device);
+        let per_head = seeded_tensor::<3>(5, [3, 4, 4], Distribution::Default, &device);
+        let scores = q.clone().matmul(k.clone().swap_dims(2, 3)) / 8f64.sqrt();
+        let config = ScaledDotProductAttentionOptions::new();
+        assert_tensors_close(
+            &sdpa_attn_weight(
+                q.clone(),
+                k.clone(),
+                Some(per_head.clone()),
+                None,
+                None,
+                config,
+            ),
+            &softmax(scores.clone() + per_head.unsqueeze(), 3),
+            ROUNDING,
+        );
+        let shared = seeded_tensor::<3>(6, [1, 4, 4], Distribution::Default, &device);
+        assert_tensors_close(
+            &sdpa_attn_weight(q, k, Some(shared.clone()), None, None, config),
+            &softmax(scores + shared.unsqueeze(), 3),
+            ROUNDING,
+        );
+    }
+
     /// A query that the window and the padding leave no key attends to
     /// nothing: its row is zero, not NaN, and every other row is a
     /// distribution.
@@ -359,7 +480,7 @@ mod tests {
             k.clone(),
             None,
             Some(window.clone()),
-            Some(valid.clone()),
+            Some(valid.clone().unsqueeze_dim(1)),
             config.clone(),
         );
         assert!(!w.clone().is_nan().any().into_scalar::<bool>());
@@ -368,7 +489,15 @@ mod tests {
             let want = if row == 3 { 0.0 } else { 1.0 };
             assert!((sum - want).abs() < 1e-5, "row {row}: {sum}");
         }
-        let y = scaled_dot_product_attention(q, k, v, None, Some(window), Some(valid), config);
+        let y = scaled_dot_product_attention(
+            q,
+            k,
+            v,
+            None,
+            Some(window),
+            Some(valid.unsqueeze_dim(1)),
+            config,
+        );
         assert_eq!(
             y.slice([0..1, 0..1, 3..4, 0..4])
                 .abs()
@@ -392,7 +521,7 @@ mod tests {
             k.clone(),
             None,
             None,
-            Some(valid),
+            Some(valid.unsqueeze_dim(1)),
             ScaledDotProductAttentionOptions::new(),
         );
         // Item 1's last key is padding.
@@ -412,6 +541,94 @@ mod tests {
             &alone,
             Tolerance::default(),
         );
+    }
+
+    /// A per-query mask: each item's query sees its own keys; a row is the
+    /// softmax over its visible keys alone, its hidden keys weigh zero.
+    #[test]
+    fn test_sdpa_per_query_visible() {
+        let device = cpu_device();
+        let shape = [2, 1, 3, 4];
+        let q = seeded_tensor::<4>(1, shape, Distribution::Default, &device);
+        let k = seeded_tensor::<4>(2, shape, Distribution::Default, &device);
+        // Item 0: query i sees keys 0..=i; item 1: every query sees key 2
+        // alone.
+        let visible = Tensor::<3, Int>::from_ints(
+            [
+                [[1, 0, 0], [1, 1, 0], [1, 1, 1]],
+                [[0, 0, 1], [0, 0, 1], [0, 0, 1]],
+            ],
+            &device,
+        )
+        .bool();
+        let w = sdpa_attn_weight(
+            q.clone(),
+            k.clone(),
+            None,
+            None,
+            Some(visible),
+            ScaledDotProductAttentionOptions::new(),
+        );
+        let causal = sdpa_attn_weight(
+            q.clone().slice([0..1]),
+            k.clone().slice([0..1]),
+            None,
+            None,
+            None,
+            ScaledDotProductAttentionOptions::new().with_is_causal(true),
+        );
+        assert_tensors_close(&w.clone().slice([0..1]), &causal, Tolerance::default());
+        let item1: Vec<f32> = w.slice([1..2]).into_data().iter::<f32>().collect();
+        for row in item1.chunks(3) {
+            assert_eq!(row, [0.0, 0.0, 1.0]);
+        }
+    }
+
+    /// Row blocks are the whole: under a score budget of a few rows, the
+    /// result is the one-block result, causal, with a per-head bias, a mask,
+    /// per-query and shared per-item masks, and grouped query heads; a
+    /// budget past the scores (or `None`) runs one block.
+    #[test]
+    fn test_sdpa_row_blocks() {
+        let device = cpu_device();
+        let [b, h_q, h_kv, t_q, t_k, d] = [2, 4, 2, 7, 9, 8];
+        let q = seeded_tensor::<4>(1, [b, h_q, t_q, d], Distribution::Default, &device);
+        let k = seeded_tensor::<4>(2, [b, h_kv, t_k, d], Distribution::Default, &device);
+        let v = seeded_tensor::<4>(3, [b, h_kv, t_k, d], Distribution::Default, &device);
+        let bias = seeded_tensor::<3>(4, [h_q, t_q, t_k], Distribution::Default, &device);
+        // Every query sees key 0, so no row is blind.
+        let key_0 = Tensor::<1, Int>::arange(0..t_k as i64, &device).equal_elem(0);
+        let mask = seeded_tensor::<2>(5, [t_q, t_k], Distribution::Default, &device)
+            .greater_elem(-0.5)
+            .bool_or(key_0.clone().unsqueeze::<2>().expand([t_q, t_k]));
+        let per_query = seeded_tensor::<3>(6, [b, t_q, t_k], Distribution::Default, &device)
+            .greater_elem(-0.5)
+            .bool_or(key_0.clone().unsqueeze::<3>().expand([b, t_q, t_k]));
+        let shared = seeded_tensor::<3>(7, [b, 1, t_k], Distribution::Default, &device)
+            .greater_elem(-0.5)
+            .bool_or(key_0.unsqueeze::<3>().expand([b, 1, t_k]));
+        for (causal, visible) in [(true, None), (false, Some(per_query)), (true, Some(shared))] {
+            let attend = |max_scores: Option<usize>| {
+                scaled_dot_product_attention(
+                    q.clone(),
+                    k.clone(),
+                    v.clone(),
+                    Some(bias.clone()),
+                    Some(mask.clone()),
+                    visible.clone(),
+                    ScaledDotProductAttentionOptions::new()
+                        .with_is_causal(causal)
+                        .with_enable_gqa(true)
+                        .with_max_scores(max_scores),
+                )
+            };
+            let whole = attend(None);
+            // 2 rows a block: 4 blocks, the last of 1 row.
+            let blocks = attend(Some(b * h_q * t_k * 2));
+            assert_tensors_close(&blocks, &whole, Tolerance::default());
+            let one = attend(Some(b * h_q * t_k * t_q));
+            assert_tensors_close(&one, &whole, Tolerance::default());
+        }
     }
 
     /// Dropout acts on the attention probabilities, after the softmax, as in
@@ -527,11 +744,12 @@ mod tests {
     }
 
     fn assert_bias(
-        actual: Tensor<2>,
+        actual: Tensor<3>,
         expected: [[f32; S]; L],
     ) {
         let device = actual.device();
         actual
+            .reshape([L, S])
             .to_data()
             .assert_eq(&Tensor::<2>::from_data(expected, &device).to_data(), false);
     }
@@ -573,7 +791,7 @@ mod tests {
                 L,
                 S,
                 false,
-                Some(counting_bias(&device)),
+                Some(counting_bias(&device).unsqueeze()),
                 None,
                 DType::F32,
                 &device,
@@ -597,7 +815,7 @@ mod tests {
                 L,
                 S,
                 false,
-                Some(counting_bias(&device)),
+                Some(counting_bias(&device).unsqueeze()),
                 Some(corner_mask(&device)),
                 DType::F32,
                 &device,
@@ -621,7 +839,7 @@ mod tests {
                 L,
                 S,
                 true,
-                Some(counting_bias(&device)),
+                Some(counting_bias(&device).unsqueeze()),
                 Some(corner_mask(&device)),
                 DType::F32,
                 &device,
@@ -672,7 +890,7 @@ mod tests {
         );
 
         // A bias in another dtype is cast to the softmax's.
-        let bias = Tensor::<2>::zeros([6, 6], &device);
+        let bias = Tensor::<3>::zeros([1, 6, 6], &device);
         let out = scaled_dot_product_attention(
             half(&q),
             half(&k),

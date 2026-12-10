@@ -2,9 +2,11 @@ use bunsen::data::catalog::{
     BunsenCatalogStack,
     CatalogErrorExt,
     CatalogName,
+    ResolvedBuild,
     document::EntryKind,
     presets::PresetSelection,
     resolve::TagSource,
+    revisions::split_revision,
 };
 use serde_json::Value;
 
@@ -20,15 +22,32 @@ pub(super) fn resolve(
     args: &PresetArgs,
     patch: Option<&str>,
 ) -> Result<(), String> {
-    let name = find(stack, query, &[EntryKind::Build])?;
-    let b = stack.resolve_build(&name).map_err(errors)?;
-    emit!(out, "{}  {}", b.name, b.description);
+    let b = build_at(stack, query)?;
+    match &b.revision {
+        Some(revision) => emit!(out, "{}@{revision}  {}", b.name, b.description),
+        None => emit!(out, "{}  {}", b.name, b.description),
+    }
     let chain: Vec<String> = b.template_chain.iter().map(ToString::to_string).collect();
     emit!(out, "  chain        {}", chain.join(" > "));
     let groups: Vec<String> = b.memberships.iter().map(ToString::to_string).collect();
     emit!(out, "  memberships  {}", groups.join(", "));
     if let Some(contract) = b.contract.as_ref().and_then(CatalogName::contract_path) {
         emit!(out, "  contract     {contract}");
+    }
+    if let Some(table) = &b.revisions {
+        let names = b.revision_names();
+        emit!(
+            out,
+            "  revisions    {} of {} ({} .. {})",
+            names.len(),
+            table.repo,
+            names.first().unwrap_or(&""),
+            names.last().unwrap_or(&"")
+        );
+    }
+    if let Some(revision) = &b.revision {
+        let (table, commit) = b.revision_commit(revision).map_err(errors)?;
+        emit!(out, "  revision     {revision}: {} at {commit}", table.repo);
     }
     if let Some(release) = &b.release {
         emit!(
@@ -108,5 +127,44 @@ pub(super) fn resolve(
         .map_err(|e| e.problem_message())?;
     emit!(out, "  applied      {}", applied.applied.join(", "));
     emit!(out, "  document     {}", applied.document);
+    Ok(())
+}
+
+/// The build `query` names (`row`, or `row@revision` for the row at one of
+/// its revisions, its moved files unpinned).
+fn build_at(
+    stack: &BunsenCatalogStack,
+    query: &str,
+) -> Result<ResolvedBuild, String> {
+    let (row, revision) = split_revision(query);
+    let name = find(stack, row, &[EntryKind::Build])?;
+    let build = stack.resolve_build(&name).map_err(errors)?;
+    match revision {
+        None => Ok(build),
+        Some(revision) => build.at_revision(revision, None).map_err(errors),
+    }
+}
+
+/// A build's other revisions, one per line: its name and its commit.
+pub(super) fn revisions(
+    out: &mut String,
+    stack: &BunsenCatalogStack,
+    query: &str,
+) -> Result<(), String> {
+    let name = find(stack, query, &[EntryKind::Build])?;
+    let b = stack.resolve_build(&name).map_err(errors)?;
+    let table = b
+        .revisions
+        .as_ref()
+        .ok_or_else(|| format!("{name} has no other revisions"))?;
+    emit!(
+        out,
+        "{name}: {} revisions of {}",
+        table.at.len(),
+        table.repo
+    );
+    for (revision, commit) in &table.at {
+        emit!(out, "  {revision:<24} {commit}");
+    }
     Ok(())
 }

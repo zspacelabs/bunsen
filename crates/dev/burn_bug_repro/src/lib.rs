@@ -37,6 +37,11 @@
 //! off rather than reporting a fix that has not happened. The CPU-correctness
 //! checks still run.
 //!
+//! The `autotune` feature turns on burn's kernel autotuning, as an application
+//! with burn's default features has it; bunsen's own builds leave it off. A
+//! defect in one kernel can then depend on which kernel wins a shape
+//! (`half_conv`), so a pin that holds only without it is gated off under it.
+//!
 //! ## Standalone reproductions
 //!
 //! A defect that a test harness can't show, such as one that kills the
@@ -50,4 +55,5 @@
 pub mod contiguous_gap;
 pub mod contiguous_keep_remap;
 pub mod empty_reshape;
+pub mod half_conv;
 pub mod unfold;

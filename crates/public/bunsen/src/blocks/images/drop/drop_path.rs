@@ -175,29 +175,46 @@ mod tests {
             .assert_err(&err);
     }
 
-    /// Drop path keeps the input's shape.
+    /// Drop path is the identity on a device that doesn't train; on one that
+    /// does (autodiff), each item is kept whole, scaled by `1 / keep_prob`,
+    /// or zeroed whole.
     #[test]
     #[serial]
     fn test_drop_path() {
-        let device = cpu_device();
-        let drop_prob = 0.5;
-        let scale_by_keep = true;
-
         let config = DropPathConfig {
-            drop_prob,
-            scale_by_keep,
+            drop_prob: 0.5,
+            scale_by_keep: true,
+        };
+        let shape = [8, 3, 4, 5];
+        let items = |t: &Tensor<4>| -> Vec<Vec<f32>> {
+            t.to_data_as::<f32>()
+                .try_into_vec::<f32>()
+                .unwrap()
+                .chunks(3 * 4 * 5)
+                .map(<[f32]>::to_vec)
+                .collect()
         };
 
-        let module = config.init(&device);
+        let device = cpu_device();
+        let input = seeded_tensor::<4>(101, shape, Distribution::Uniform(0.5, 1.0), &device);
+        let output = config.init(&device).forward(input.clone());
+        output.to_data().assert_eq(&input.to_data(), true);
 
-        let input = seeded_tensor::<4>(101, [2, 3, 4, 5], Distribution::Uniform(0.0, 1.0), &device);
-        let output = module.forward(input.clone());
-
-        assert_eq!(input.dims(), output.dims());
+        let device = cpu_device().autodiff();
+        let input = seeded_tensor::<4>(101, shape, Distribution::Uniform(0.5, 1.0), &device);
+        let output = config.init(&device).forward(input.clone());
+        for (got, item) in items(&output).iter().zip(items(&input)) {
+            let dropped = got.iter().all(|&v| v == 0.0);
+            let kept = got
+                .iter()
+                .zip(&item)
+                .all(|(&g, &x)| (g - x / 0.5).abs() < 1e-6);
+            assert!(dropped || kept, "{got:?} from {item:?}");
+        }
     }
 
     /// The config and the module report `drop_prob`, `keep_prob` and
-    /// `scale_by_keep` alike, and the forward keeps the input's shape.
+    /// `scale_by_keep` alike.
     #[test]
     #[serial]
     fn test_droppath_module() {
@@ -212,14 +229,5 @@ mod tests {
         assert_eq!(module.drop_prob(), 0.2);
         assert_eq!(module.keep_prob(), 1.0 - drop_prob);
         assert!(module.scale_by_keep());
-
-        let device = cpu_device();
-        let shape = [2, 3, 4];
-        let x = seeded_tensor::<3>(102, shape, Distribution::Uniform(0.0, 1.0), &device);
-
-        // TODO(crutcher): work out how to enable/disable training mode in
-        // tests.
-        let output = module.forward(x.clone());
-        assert_eq!(x.dims(), output.dims());
     }
 }

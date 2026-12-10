@@ -4,7 +4,10 @@ use crate::{
         PrefabTable,
         Prefabs,
     },
-    kits::language::generation::qwen3_5::Qwen3_5ContractConfig,
+    kits::language::generation::qwen3_5::{
+        Qwen3_5ContractConfig,
+        Qwen3_5SparseMoeConfig,
+    },
 };
 
 /// The prefab geometries, by name: each a [`Qwen3_5ContractConfig`] of one
@@ -69,6 +72,33 @@ impl Qwen3_5ContractConfig {
     pub fn qwen3_5_27b() -> Self {
         Self::published(5120, 64, [24, 4], 17408, 48, false)
     }
+
+    /// `Qwen3.5-35B-A3B`'s geometry, and its `-Base`'s: 40 layers of width
+    /// 2048, 16 query and 2 key/value heads, 32 linear value heads, a head of
+    /// its own; every layer's feed-forward a mixture of 256 experts of width
+    /// 512, 8 per token, beside a shared expert of 512.
+    pub fn qwen3_5_35b_a3b() -> Self {
+        Self::published(2048, 40, [16, 2], 0, 32, false)
+            .with_moe(Some(Qwen3_5SparseMoeConfig::new(256, 8, 512, 512)))
+    }
+
+    /// `Qwen3.5-122B-A10B`'s geometry: 48 layers of width 3072, 32 query and
+    /// 2 key/value heads, 64 linear value heads, a head of its own; every
+    /// layer's feed-forward a mixture of 256 experts of width 1024, 8 per
+    /// token, beside a shared expert of 1024.
+    pub fn qwen3_5_122b_a10b() -> Self {
+        Self::published(3072, 48, [32, 2], 0, 64, false)
+            .with_moe(Some(Qwen3_5SparseMoeConfig::new(256, 8, 1024, 1024)))
+    }
+
+    /// `Qwen3.5-397B-A17B`'s geometry: 60 layers of width 4096, 32 query and
+    /// 2 key/value heads, 64 linear value heads, a head of its own; every
+    /// layer's feed-forward a mixture of 512 experts of width 1024, 10 per
+    /// token, beside a shared expert of 1024.
+    pub fn qwen3_5_397b_a17b() -> Self {
+        Self::published(4096, 60, [32, 2], 0, 64, false)
+            .with_moe(Some(Qwen3_5SparseMoeConfig::new(512, 10, 1024, 1024)))
+    }
 }
 
 /// The Qwen3.5 prefabs: the geometries bunsen's rows instantiate, by name,
@@ -85,6 +115,9 @@ impl Prefabs for Qwen3_5ContractConfig {
         ("qwen3.5-4b", Self::qwen3_5_4b),
         ("qwen3.5-9b", Self::qwen3_5_9b),
         ("qwen3.5-27b", Self::qwen3_5_27b),
+        ("qwen3.5-35b-a3b", Self::qwen3_5_35b_a3b),
+        ("qwen3.5-122b-a10b", Self::qwen3_5_122b_a10b),
+        ("qwen3.5-397b-a17b", Self::qwen3_5_397b_a17b),
     ];
     const PREFAB_TABLE: &'static str = "qwen3.5";
 }
@@ -115,6 +148,10 @@ mod tests {
         let nine = Qwen3_5ContractConfig::expect_prefab("qwen3.5-9b");
         assert_eq!((nine.n_kv_heads(), nine.linear_value_heads), (4, 32));
         assert!(!nine.tied_head);
-        ErrorMatcher::lookup().assert_err(&Qwen3_5ContractConfig::try_prefab("qwen3.5-35b-a3b"));
+        let moe = Qwen3_5ContractConfig::expect_prefab("qwen3.5-35b-a3b");
+        assert_eq!(moe.moe.as_ref().unwrap().n_experts, 256);
+        let large = Qwen3_5ContractConfig::expect_prefab("qwen3.5-397b-a17b");
+        assert_eq!(large.moe.as_ref().unwrap().top_k, 10);
+        ErrorMatcher::lookup().assert_err(&Qwen3_5ContractConfig::try_prefab("qwen3.5-1t"));
     }
 }

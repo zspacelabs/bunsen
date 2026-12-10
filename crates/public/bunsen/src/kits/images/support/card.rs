@@ -1,9 +1,104 @@
-//! What a pretrained image model comes with: its eval transform and labels.
+//! What a pretrained image model comes with: its eval transform, labels and
+//! decode.
+
+use alloc::{
+    string::String,
+    vec,
+    vec::Vec,
+};
 
 use super::{
     labels::ImageLabelSet,
     transform::ImageEvalTransformConfig,
 };
+use crate::ops::images::boxes::{
+    BoxDecodeConfig,
+    BoxSelectionConfig,
+};
+
+/// One way a dense detector's outputs become detections: which of its
+/// [`DenseMaps`](super::dense::DenseMaps) sets are its boxes and its class
+/// scores, how the boxes decode, and how detections are selected. The class
+/// maps' values are logits: a sigmoid makes each class's score.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ImageDetectionMode {
+    /// The mode's name, by which a caller chooses it (`suppression`,
+    /// `top-k`).
+    pub name: String,
+
+    /// The set of raw box maps.
+    pub box_set: String,
+
+    /// The set of raw class maps (logits).
+    pub class_set: String,
+
+    /// How the box maps decode.
+    pub decode: BoxDecodeConfig,
+
+    /// How detections are selected.
+    pub selection: BoxSelectionConfig,
+}
+
+/// How a dense detector's outputs become detections: its modes, the first
+/// the default. A detector trained one way has one; one with a tower copy
+/// per selection (`YOLO26`'s: suppression on one copy, top-k on another) has
+/// one per copy.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ImageDetectionCard {
+    /// The modes, the default first; never empty, the names distinct.
+    pub modes: Vec<ImageDetectionMode>,
+}
+
+impl ImageDetectionCard {
+    /// A card of one mode.
+    pub fn single(mode: ImageDetectionMode) -> Self {
+        Self { modes: vec![mode] }
+    }
+
+    /// The default mode: the first.
+    ///
+    /// # Panics
+    /// For a card of no modes, which no constructor makes.
+    pub fn default_mode(&self) -> &ImageDetectionMode {
+        &self.modes[0]
+    }
+
+    /// The default mode, mutably: a caller adjusting its selection.
+    ///
+    /// # Panics
+    /// As [`default_mode`](Self::default_mode).
+    pub fn default_mode_mut(&mut self) -> &mut ImageDetectionMode {
+        &mut self.modes[0]
+    }
+
+    /// The modes' names, the default first.
+    pub fn mode_names(&self) -> Vec<&str> {
+        self.modes.iter().map(|m| m.name.as_str()).collect()
+    }
+
+    /// The card with the mode `name` its default, the others after it in
+    /// their order.
+    ///
+    /// # Errors
+    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a name of no
+    /// mode, naming the modes there are.
+    pub fn try_with_default(
+        mut self,
+        name: &str,
+    ) -> crate::errors::BunsenResult<Self> {
+        let Some(at) = self.modes.iter().position(|m| m.name == name) else {
+            return Err(crate::errors::ConstraintError::custom(
+                "ImageDetectionCard",
+                "modes",
+                alloc::format!("no mode {name:?}: the modes are {:?}", self.mode_names()),
+            )
+            .into());
+        };
+        let mode = self.modes.remove(at);
+        self.modes.insert(0, mode);
+        Ok(self)
+    }
+}
 
 /// The key of a classifier's label set (its synsets) in an image build's
 /// resource set.
@@ -18,7 +113,8 @@ pub const LABEL_NAMES: &str = "label_names";
 pub const EVAL_TRANSFORM: &str = "eval_transform";
 
 /// What a pretrained image model comes with, beside its weights: the eval
-/// transform its images go through, and the labels of its classes.
+/// transform its images go through, the labels of its classes, and, for a
+/// detector, how its outputs become detections.
 ///
 /// A build states them: its [`EVAL_TRANSFORM`] argument, else its timm
 /// `config.json`'s `pretrained_cfg` (bound as `config`), else the transform's
@@ -30,6 +126,9 @@ pub struct ImageModelCard {
 
     /// The classes' labels, when the build binds them.
     pub labels: Option<ImageLabelSet>,
+
+    /// A detector's decode and selection; `None` for other models.
+    pub detection: Option<ImageDetectionCard>,
 }
 
 impl ImageModelCard {
@@ -38,7 +137,16 @@ impl ImageModelCard {
         Self {
             transform,
             labels: None,
+            detection: None,
         }
+    }
+
+    /// The card with `detection`.
+    pub fn with_detection(
+        self,
+        detection: Option<ImageDetectionCard>,
+    ) -> Self {
+        Self { detection, ..self }
     }
 
     /// The card with `labels`.
@@ -92,7 +200,11 @@ impl ImageModelCard {
             }
             None => None,
         };
-        Ok(Self { transform, labels })
+        Ok(Self {
+            transform,
+            labels,
+            detection: None,
+        })
     }
 
     /// The card, checked against a head of `n_classes` classes: its labels,
@@ -154,6 +266,37 @@ mod tests {
         },
         errors::testing::ErrorMatcher,
     };
+
+    /// A card's first mode is its default; another, named, takes its place,
+    /// the rest keeping their order; a name of no mode is refused, naming the
+    /// modes.
+    #[test]
+    fn test_detection_modes() {
+        use crate::ops::images::boxes::{
+            BoxDistanceEncoding,
+            BoxSelectionMode,
+        };
+        let mode = |name: &str| ImageDetectionMode {
+            name: name.into(),
+            box_set: alloc::format!("{name}-boxes"),
+            class_set: alloc::format!("{name}-classes"),
+            decode: BoxDecodeConfig::new(BoxDistanceEncoding::Direct),
+            selection: BoxSelectionConfig::new().with_mode(BoxSelectionMode::TopK),
+        };
+        let card = ImageDetectionCard {
+            modes: vec![mode("top-k"), mode("suppression"), mode("other")],
+        };
+        assert_eq!(card.default_mode().name, "top-k");
+        assert_eq!(card.mode_names(), vec!["top-k", "suppression", "other"]);
+        let swapped = card.clone().try_with_default("other").unwrap();
+        assert_eq!(swapped.mode_names(), vec!["other", "top-k", "suppression"]);
+        assert_eq!(swapped.default_mode().box_set, "other-boxes");
+        ErrorMatcher::illegal()
+            .message_contains("\"top-k\", \"suppression\", \"other\"")
+            .assert_err(&card.clone().try_with_default("nms"));
+        let single = ImageDetectionCard::single(mode("suppression"));
+        assert_eq!(single.mode_names(), vec!["suppression"]);
+    }
 
     /// Labels must name the head's classes; a card without labels fits any
     /// head.

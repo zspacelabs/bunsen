@@ -482,9 +482,9 @@ impl ToStructureConfig for ViTContractConfig {
             kind => TokenPoolConfig::try_from_kind(kind)?,
         };
         Ok(VisionEncoderStructureConfig::new(
-            patch_embed,
+            patch_embed.into(),
             tokens,
-            stack.try_to_structure()?,
+            stack.try_to_structure()?.into(),
             ClassifierHeadConfig::new(d, self.num_classes)
                 .with_fc_norm(fc_norm.then(|| self.sized_norm()))
                 .with_drop_rate(self.drop_rate),
@@ -502,12 +502,9 @@ mod tests {
     use crate::{
         blocks::{
             images::patching::prefix_tokens::PrefixTokensMeta,
-            transformers::{
-                decoders::stack::DecoderStackMeta,
-                models::vision_encoder::{
-                    VisionEncoderMeta,
-                    VisionEncoderModel,
-                },
+            transformers::models::vision_encoder::{
+                VisionEncoderMeta,
+                VisionEncoderModel,
             },
         },
         burner::module::ModuleInit,
@@ -527,20 +524,23 @@ mod tests {
         assert_eq!(s.grid(), [4, 4]);
         assert_eq!(s.n_prefix(), 1);
         assert_eq!(s.stack.n_layers(), 2);
-        assert!(s.stack.input_norm.is_none());
-        assert!(matches!(s.stack.norm, BunsenNormalizationConfig::Layer(_)));
+        assert!(s.stack.decoder().unwrap().input_norm.is_none());
+        assert!(matches!(
+            s.stack.decoder().unwrap().norm,
+            BunsenNormalizationConfig::Layer(_)
+        ));
         assert!(s.head.fc_norm.is_none());
 
         let avg = tiny().with_global_pool(TokenPoolKind::Avg).to_structure();
         assert!(matches!(
-            avg.stack.norm,
+            avg.stack.decoder().unwrap().norm,
             BunsenNormalizationConfig::Identity
         ));
         assert!(avg.head.fc_norm.is_some());
 
         let clip = tiny().with_clip().to_structure();
-        assert!(clip.stack.input_norm.is_some());
-        match &clip.stack.norm {
+        assert!(clip.stack.decoder().unwrap().input_norm.is_some());
+        match &clip.stack.decoder().unwrap().norm {
             BunsenNormalizationConfig::Layer(norm) => assert_eq!(norm.epsilon, 1e-5),
             other => panic!("{other:?}"),
         }
@@ -559,7 +559,7 @@ mod tests {
             .with_final_norm(false)
             .to_structure();
         assert!(matches!(
-            bare.stack.norm,
+            bare.stack.decoder().unwrap().norm,
             BunsenNormalizationConfig::Identity
         ));
         assert!(bare.head.fc_norm.is_none());
@@ -576,10 +576,26 @@ mod tests {
     fn test_init() {
         let device = cpu_device();
         let model: VisionEncoderModel = tiny().with_clip().init(&device);
-        assert!(model.patch_embed.projection.bias.is_none());
+        assert!(
+            model
+                .patch_embed
+                .patches()
+                .unwrap()
+                .projection
+                .bias
+                .is_none()
+        );
         assert_eq!(model.num_classes(), 5);
         let model: VisionEncoderModel = tiny().init(&device);
-        assert!(model.patch_embed.projection.bias.is_some());
+        assert!(
+            model
+                .patch_embed
+                .patches()
+                .unwrap()
+                .projection
+                .bias
+                .is_some()
+        );
     }
 
     /// A refusal names the broken rule: an image that holds a patch, a width a

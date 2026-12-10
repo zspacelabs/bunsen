@@ -68,6 +68,33 @@ crates:
         dtypes: [bf16]
         varies: the untied output head (`tie_word_embeddings` false); bf16 on cuda alone, too large
           for float32 on 24 GB
+      qwen3-30b-a3b:
+        size: large
+        gb: 61.1
+        core: true
+        dtypes: [f32]
+        varies: a mixture of experts (128 experts, 8 per token), one tensor per expert on disk,
+          stacked at load; past a device, so on the CPU in float32 (122 GB)
+        backend: flex
+        checks: [load, smoke]
+      qwen3-235b-a22b:
+        size: small
+        gb: 0.1
+        core: true
+        dtypes: [f32]
+        varies: a mixture of experts past this machine's memory (470 GB in bf16, 128 experts, 94
+          layers), so its shards' headers alone held to the model (`header::`), on the CPU
+        backend: flex
+        checks: [header]
+      qwen3-coder-480b-a35b-instruct:
+        size: small
+        gb: 0.1
+        core: false
+        dtypes: [f32]
+        varies: a wider mixture of experts (960 GB in bf16, 160 experts, a 6144 width), its
+          headers alone
+        backend: flex
+        checks: [header]
 
   gemma:
     package: gemma-model-validation
@@ -129,9 +156,237 @@ crates:
         core: true
         dtypes: [f32, bf16]
         varies: the instruction-tuned Gemma 2 - its greedy decode and the long conversation in f32
-          (on the CPU, as its table binds no wgpu buffer) and bf16 (on cuda alone), chat sessions
+          (its table in chunks on wgpu) and bf16 (on cuda alone), chat sessions
           against transformers' replies, Gemma 2's chat template, which refuses a system turn
 
+  llama:
+    package: llama-model-validation
+    features: [checkpoints, gpu-tests]
+    models:
+      llama-3.2-1b-instruct:
+        size: medium
+        gb: 2.5
+        core: true
+        dtypes: [f32]
+        varies: Llama 3.2 at its smallest - grouped-query heads of width 64, NTK-by-parts rotary
+          scaling (x32), the tied head; Llama 3.2's chat template (its system turn dated by
+          `strftime_now`) and its sessions
+      llama-3.2-1b:
+        size: medium
+        gb: 2.5
+        core: false
+        dtypes: [f32]
+        varies: the pretrained model of llama-3.2-1b-instruct's geometry
+      llama-3.2-3b-instruct:
+        size: medium
+        gb: 6.4
+        core: false
+        dtypes: [f32]
+        varies: a wider, deeper geometry of llama-3.2-1b-instruct's architecture, its heads of
+          width 128, two shards
+      llama-guard-3-1b:
+        size: medium
+        gb: 3.0
+        core: true
+        dtypes: [f32]
+        varies: the untied head and NTK-by-parts at x8; Llama Guard 3's moderation template,
+          which reads content parts and lists its categories in order, and its sessions
+      llama-3-8b-instruct:
+        size: large
+        gb: 16.1
+        core: true
+        dtypes: [bf16]
+        varies: Llama 3 at 8B - its rotary unscaled (a base of 5e5), the untied head, Llama 3's
+          chat template; bf16 on cuda alone, too large for float32 on 24 GB
+      llama-3.1-8b-instruct:
+        size: large
+        gb: 16.1
+        core: true
+        dtypes: [bf16]
+        varies: NTK-by-parts at x8 on the 8B geometry, Llama 3.1's chat template (its dated
+          system turn); bf16 on cuda alone
+      llama-guard-3-8b:
+        size: large
+        gb: 16.1
+        core: true
+        dtypes: [bf16]
+        varies: Llama Guard 3 at 8B, its moderation template reading content as text (14
+          categories); bf16 on cuda alone
+      llama-2-7b-chat:
+        size: large
+        gb: 13.5
+        core: true
+        dtypes: [f32]
+        varies: Llama 2 - multi-head attention, the default rotary (a base of 1e4, which its config
+          omits), its 32000-token tokenizer and `[INST]` chat template; stored in f16, which loads
+          in
+          f32 (27 GB), so on the CPU
+        backend: flex
+      llama-2-13b-chat:
+        size: large
+        gb: 26.0
+        core: true
+        dtypes: [f32]
+        varies: Llama 2 at 13B, 40 heads of 40 layers; past a device in f32 (52 GB), on the CPU
+        backend: flex
+        checks: [load, smoke]
+      llama-3.2-11b-vision-instruct:
+        size: large
+        gb: 21.3
+        core: true
+        dtypes: [bf16]
+        varies: Llama 3.2 Vision (Mllama) - a vision encoder over an image's 4 tiles (its 6432-token
+          attention in row blocks), cross-attention layers onto its tokens behind tanh gates,
+          bunsen's image processor; bf16 on cuda alone (the float32 check, 43 GB, on the CPU by
+          name)
+
+  olmicro:
+    package: olmicro-model-validation
+    features: [checkpoints, gpu-tests]
+    models:
+      olmicro-275m-base:
+        size: small
+        gb: 0.6
+        core: true
+        dtypes: [f32, bf16]
+        varies: the Olmicro hybrid at its smallest - gated DeltaNet layers with beta doubled, every
+          fifth layer gated full attention (its own projected gate) without positions and with a
+          per-head QK-norm, peri-norm sublayers, the embedding scaled then normalized, the q/k/v
+          projections and convolutions joined at load; a prefill of several delta-rule chunks
+      olmicro-450m-base:
+        size: small
+        gb: 0.9
+        core: false
+        dtypes: [f32, bf16]
+        varies: a wider, deeper geometry of olmicro-275m-base's architecture
+      olmicro-810m-base:
+        size: medium
+        gb: 1.6
+        core: true
+        dtypes: [f32, bf16]
+        varies: grouped-query attention, 16 query to 8 key/value heads
+      olmicro-1.4b-base:
+        size: medium
+        gb: 2.9
+        core: false
+        dtypes: [f32, bf16]
+        varies: a wider, deeper geometry of olmicro-810m-base's architecture
+      olmicro-2.7b-base:
+        size: medium
+        gb: 5.4
+        core: true
+        dtypes: [f32, bf16]
+        varies: the largest and deepest, 30 layers
+      olmicro-275m-base@stage1-step0161186:
+        size: small
+        gb: 0.6
+        core: false
+        dtypes: [f32, bf16]
+        varies: olmicro-275m-base's last pretraining checkpoint, loaded as its revision
+      olmicro-275m-base@stage2-step0038147:
+        size: small
+        gb: 0.6
+        core: false
+        dtypes: [f32, bf16]
+        varies: olmicro-275m-base's last midtraining checkpoint, loaded as its revision
+      olmicro-450m-base@stage1-step0179814:
+        size: small
+        gb: 0.9
+        core: false
+        dtypes: [f32, bf16]
+        varies: olmicro-450m-base's last pretraining checkpoint, loaded as its revision
+      olmicro-450m-base@stage2-step0038147:
+        size: small
+        gb: 0.9
+        core: false
+        dtypes: [f32, bf16]
+        varies: olmicro-450m-base's last midtraining checkpoint, loaded as its revision
+      olmicro-810m-base@stage1-step0269926:
+        size: medium
+        gb: 1.6
+        core: false
+        dtypes: [f32, bf16]
+        varies: olmicro-810m-base's last pretraining checkpoint, loaded as its revision
+      olmicro-810m-base@stage2-step0023842:
+        size: medium
+        gb: 1.6
+        core: false
+        dtypes: [f32, bf16]
+        varies: olmicro-810m-base's last midtraining checkpoint, loaded as its revision
+      olmicro-1.4b-base@stage1-step0308433:
+        size: medium
+        gb: 2.9
+        core: false
+        dtypes: [f32, bf16]
+        varies: olmicro-1.4b-base's last pretraining checkpoint, loaded as its revision
+      olmicro-1.4b-base@stage2-step0011921:
+        size: medium
+        gb: 2.9
+        core: false
+        dtypes: [f32, bf16]
+        varies: olmicro-1.4b-base's last midtraining checkpoint, loaded as its revision
+      olmicro-2.7b-base@stage1-step0604266:
+        size: medium
+        gb: 5.4
+        core: false
+        dtypes: [f32, bf16]
+        varies: olmicro-2.7b-base's last pretraining checkpoint, loaded as its revision
+      olmicro-2.7b-base@stage2-step0011921:
+        size: medium
+        gb: 5.4
+        core: false
+        dtypes: [f32, bf16]
+        varies: olmicro-2.7b-base's last midtraining checkpoint, loaded as its revision
+  olmoe:
+    package: olmoe-model-validation
+    features: [checkpoints, gpu-tests]
+    models:
+      olmoe-1b-7b-0924:
+        size: large
+        gb: 13.9
+        core: true
+        dtypes: [f32, bf16]
+        varies: OLMoE, every layer 64 experts (8 per token) after attention with a QK-norm over
+          each projection's whole width, one tensor per expert on disk; in bf16 the whole model on a
+          card, the only whole mixture of experts there; in f32 its first 12 layers (`slice::`)
+      olmoe-1b-7b-0125:
+        size: large
+        gb: 27.7
+        core: true
+        dtypes: [f32]
+        varies: the 0125 base, f32 on disk, its tokenizer naming two ids apart from 0924's; the
+          whole model in f32 on the CPU (`greedy::`), past a card
+        backend: flex
+      olmoe-1b-7b-0125-instruct:
+        size: large
+        gb: 13.9
+        core: false
+        dtypes: [bf16]
+        varies: the 0125 release's chat model, after RLVR; the whole model in bf16 on a card
+      olmoe-1b-7b-0924-sft:
+        size: small
+        gb: 0.1
+        core: false
+        dtypes: [f32]
+        varies: the 0924 SFT chat model, its shards' headers held to the model (`header::`)
+        backend: flex
+        checks: [header]
+      olmoe-1b-7b-0924-instruct:
+        size: small
+        gb: 0.1
+        core: false
+        dtypes: [f32]
+        varies: the 0924 Instruct chat model, its shards' headers held to the model (`header::`)
+        backend: flex
+        checks: [header]
+      olmoe-1b-7b-0125-dpo:
+        size: small
+        gb: 0.1
+        core: false
+        dtypes: [f32]
+        varies: the 0125 DPO chat model, its shards' headers held to the model (`header::`)
+        backend: flex
+        checks: [header]
   qwen3-5:
     package: qwen3-5-model-validation
     features: [checkpoints, gpu-tests]
@@ -156,13 +411,39 @@ crates:
         core: true
         dtypes: [f32]
         varies: linear value heads twice the key heads (the queries and keys repeated), two shards;
-          on the CPU, as its f32 table binds no wgpu buffer
+          its f32 table in chunks on wgpu
       qwen3.5-9b:
         size: large
         gb: 19.4
         core: true
         dtypes: [bf16]
         varies: the untied head; in bf16 on cuda alone (too large for float32 on 24 GB)
+      qwen3.5-35b-a3b:
+        size: large
+        gb: 71.9
+        core: true
+        dtypes: [f32]
+        varies: a mixture of experts (256 experts, 8 per token, a gated shared expert), packed on
+          disk; no device holds it, so its first 4 layers alone (`slice::`), in float32, its
+          experts in groups past wgpu's 2 GiB buffers
+      qwen3.5-122b-a10b:
+        size: small
+        gb: 0.1
+        core: true
+        dtypes: [f32]
+        varies: a Qwen3.5 mixture of experts past this machine's memory (250 GB in bf16, 256
+          experts), so its shards' headers alone held to the model (`header::`), on the CPU
+        backend: flex
+        checks: [header]
+      qwen3.5-397b-a17b:
+        size: small
+        gb: 0.1
+        core: false
+        dtypes: [f32]
+        varies: the largest Qwen3.5 (807 GB in bf16, 512 experts, 10 per token), its headers
+          alone
+        backend: flex
+        checks: [header]
 
   silero:
     package: silero-model-validation
@@ -424,7 +705,7 @@ crates:
       timm/seresnextaa101d_32x8d.sw_in12k_ft_in1k_288:
         size: small
         gb: 0.48
-        core: false
+        core: true
         dtypes: [f32]
         varies: the knobs together (grouped mixers, a deep stem, average-pool shortcuts,
           squeeze-excite, average-pool anti-aliasing), at 288 pixels
@@ -444,7 +725,7 @@ crates:
       timm/vit_base_patch16_224.augreg2_in21k_ft_in1k:
         size: small
         gb: 0.45
-        core: false
+        core: true
         dtypes: [f32]
         varies: ViT-B/16 - the class token's pool, AugReg's in21k pretraining fine-tuned on in1k
       timm/vit_small_patch16_224.augreg_in21k:
@@ -468,7 +749,7 @@ crates:
       timm/vit_base_patch32_clip_224.laion400m_e32:
         size: small
         gb: 0.46
-        core: false
+        core: true
         dtypes: [f32]
         varies: a CLIP image tower - pre-norm, a 512-wide projection head, no labels
       timm/vit_small_patch16_224.dino:
@@ -500,7 +781,7 @@ crates:
       timm/vit_small_patch14_reg4_dinov2.lvd142m:
         size: small
         gb: 0.19
-        core: false
+        core: true
         dtypes: [f32]
         varies: DINOv2 with registers - a headless tower at 518, layer scale
       timm/vit_xsmall_patch16_clip_224.tinyclip_yfcc15m:
@@ -536,7 +817,7 @@ crates:
       timm/vit_base_patch16_siglip_224.webli:
         size: small
         gb: 0.47
-        core: false
+        core: true
         dtypes: [f32]
         varies: SigLIP's attention pool - a latent query over the patch tokens, headless
       timm/vit_base_patch32_siglip_256.v2_webli:
@@ -567,7 +848,7 @@ crates:
       timm/vit_small_r26_s32_224.augreg_in21k_ft_in1k:
         size: small
         gb: 0.15
-        core: false
+        core: true
         dtypes: [f32]
         varies: a hybrid - a non-preact ResNetV2 of four stages, SAME-padded, before 1x1 patches
       timm/vit_base_r50_s16_384.orig_in21k_ft_in1k:
@@ -591,7 +872,7 @@ crates:
       timm/regnety_032.ra_in1k:
         size: small
         gb: 0.18
-        core: false
+        core: true
         dtypes: [f32]
         varies: timm's RegNetY - the squeeze-excite after the mixer
       timm/regnety_008_tv.tv2_in1k:
@@ -645,7 +926,7 @@ crates:
       timm/resnetv2_50x1_bit.goog_in21k_ft_in1k:
         size: small
         gb: 0.2
-        core: false
+        core: true
         dtypes: [f32]
         varies: BiT - weight-standardized convs, group norms, the fixed stem; a fine-tune at 448
       timm/resnetv2_50x1_bit.goog_in21k:
@@ -681,7 +962,7 @@ crates:
       timm/res2net50_26w_4s.in1k:
         size: small
         gb: 0.1
-        core: false
+        core: true
         dtypes: [f32]
         varies: Res2Net's scale split - four hierarchical 26-wide chunks per 64 planes
       timm/res2next50.in1k:
@@ -705,7 +986,7 @@ crates:
       timm/resnest50d.in1k:
         size: small
         gb: 0.11
-        core: false
+        core: true
         dtypes: [f32]
         varies: ResNeSt-50 - radix-2 split attention on the deep stem
       timm/resnest50d_4s2x40d.in1k:
@@ -723,7 +1004,7 @@ crates:
       timm/skresnet18.ra_in1k:
         size: small
         gb: 0.05
-        core: false
+        core: true
         dtypes: [f32]
         varies: SKNet's selective kernel as a basic block's first conv, its input split
       timm/skresnet34.ra_in1k:
@@ -747,7 +1028,7 @@ crates:
       timm/deit_base_distilled_patch16_224.fb_in1k:
         size: small
         gb: 0.46
-        core: false
+        core: true
         dtypes: [f32]
         varies: a distilled DeiT - the distillation token and its classifier, averaged with the
           class token's
@@ -757,10 +1038,70 @@ crates:
         core: false
         dtypes: [f32]
         varies: DeiT III - the position embedding over the patches alone, layer scale
-      timm/swin_tiny_patch4_window7_224.ms_in1k:
+      timm/beit_base_patch16_224.in22k_ft_in22k_in1k:
+        size: small
+        gb: 0.35
+        core: true
+        dtypes: [f32]
+        varies: BEiT - query and value biases without a key bias, each layer's own relative
+          position bias over the patch grid and the class token, no position embedding, the patch
+          tokens' mean and its norm
+      timm/beit_base_patch16_384.in22k_ft_in22k_in1k:
+        size: small
+        gb: 0.38
+        core: false
+        dtypes: [f32]
+        varies: BEiT at 384 pixels - a 24x24 grid's relative position tables
+      timm/beitv2_base_patch16_224.in1k_ft_in22k_in1k:
+        size: small
+        gb: 0.35
+        core: false
+        dtypes: [f32]
+        varies: BEiT v2 - BEiT's tree, trained another way
+      timm/cait_xxs24_224.fb_dist_in1k:
+        size: small
+        gb: 0.05
+        core: true
+        dtypes: [f32]
+        varies: CaiT - talking-heads attention, the class token joining after the transformer in
+          two class-attention blocks that update it alone, the final norm after them
+      timm/cait_xs24_384.fb_dist_in1k:
         size: small
         gb: 0.11
         core: false
+        dtypes: [f32]
+        varies: CaiT at 384 pixels - six heads' talking-heads mixes over a 24x24 grid
+      timm/cait_s24_224.fb_dist_in1k:
+        size: small
+        gb: 0.19
+        core: false
+        dtypes: [f32]
+        varies: CaiT-S24 - eight heads, 384 wide
+      timm/xcit_nano_12_p16_224.fb_in1k:
+        size: small
+        gb: 0.01
+        core: true
+        dtypes: [f32]
+        varies: XCiT - a conv stem, a Fourier position encoding, attention over channels with a
+          local patch interaction over the grid, the class token joining after them in two
+          class-attention blocks that update every token
+      timm/xcit_tiny_12_p8_224.fb_dist_in1k:
+        size: small
+        gb: 0.03
+        core: false
+        dtypes: [f32]
+        varies: XCiT in patches of 8 - a three-conv stem, a 28x28 grid, every token's norm in the
+          class-attention blocks
+      timm/xcit_small_24_p16_384.fb_dist_in1k:
+        size: small
+        gb: 0.19
+        core: false
+        dtypes: [f32]
+        varies: XCiT-S24 at 384 pixels - 24 layers over a 24x24 grid
+      timm/swin_tiny_patch4_window7_224.ms_in1k:
+        size: small
+        gb: 0.11
+        core: true
         dtypes: [f32]
         varies: Swin - shifted-window attention, a learnt relative position bias table, pre-norm
           blocks, patch merges normed before their reduction
@@ -780,7 +1121,7 @@ crates:
       timm/swinv2_tiny_window8_256.ms_in1k:
         size: small
         gb: 0.11
-        core: false
+        core: true
         dtypes: [f32]
         varies: Swin V2 - shifted-window cosine attention, the continuous position bias, res-post
           norms, patch merges between stages
@@ -797,6 +1138,100 @@ crates:
         dtypes: [f32]
         varies: Swin V2 fine-tuned in larger windows - the position bias scaled by the 12x12
           (last stage 6x6) windows it was pretrained in
+      ultralytics/yolov8n-cls:
+        size: small
+        gb: 0.006
+        core: true
+        dtypes: [f32, bf16]
+        varies: YOLOv8 classification - cross-stage aggregations of residual pairs, a release file's
+          pickled fp16 module, the reference's unnormalized transform
+      ultralytics/yolov8s-cls:
+        size: small
+        gb: 0.014
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolov8n-cls at another scale
+      ultralytics/yolov8m-cls:
+        size: small
+        gb: 0.035
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolov8n-cls at another scale
+      ultralytics/yolov8l-cls:
+        size: small
+        gb: 0.076
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolov8n-cls at another scale
+      ultralytics/yolov8x-cls:
+        size: small
+        gb: 0.116
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolov8n-cls at another scale
+      ultralytics/yolo11n-cls:
+        size: small
+        gb: 0.006
+        core: true
+        dtypes: [f32, bf16]
+        varies: YOLO11 classification - narrow residual pairs, nested aggregations in the last two
+          stages, an attention aggregation of spatial self-attention layers
+      ultralytics/yolo11s-cls:
+        size: small
+        gb: 0.014
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo11n-cls at another scale
+      ultralytics/yolo11m-cls:
+        size: small
+        gb: 0.023
+        core: true
+        dtypes: [f32, bf16]
+        varies: YOLO11's m, l and x rule - every cross-stage block's units nested aggregations,
+          widths capped at 512, four attention heads
+      ultralytics/yolo11l-cls:
+        size: small
+        gb: 0.029
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo11m-cls at another scale
+      ultralytics/yolo11x-cls:
+        size: small
+        gb: 0.060
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo11m-cls at another scale
+      ultralytics/yolo26n-cls:
+        size: small
+        gb: 0.006
+        core: true
+        dtypes: [f32, bf16]
+        varies: YOLO26 classification - YOLO26's release files (saved by a newer package) on
+          YOLO11's classification graph
+      ultralytics/yolo26s-cls:
+        size: small
+        gb: 0.014
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo26n-cls at another scale
+      ultralytics/yolo26m-cls:
+        size: small
+        gb: 0.023
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo26n-cls at another scale
+      ultralytics/yolo26l-cls:
+        size: small
+        gb: 0.029
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo26n-cls at another scale
+      ultralytics/yolo26x-cls:
+        size: small
+        gb: 0.060
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo26n-cls at another scale
       torchvision/resnet18:
         size: small
         gb: 0.15
@@ -815,6 +1250,107 @@ crates:
         core: false
         dtypes: [f32]
         varies: the resnet26 prefab, a timm hub repo
+  detection:
+    package: detection-model-validation
+    features: [checkpoints, gpu-tests]
+    models:
+      ultralytics/yolov8n:
+        size: small
+        gb: 0.007
+        core: true
+        dtypes: [f32, bf16]
+        varies: YOLOv8 detection - the dense model (the classifier's conv net, a top-down then
+          bottom-up pyramid fusion, box and class towers), binned box distances, suppression on the
+          device, the letterbox; class names read from the release file
+      ultralytics/yolov8s:
+        size: small
+        gb: 0.023
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolov8n at another scale
+      ultralytics/yolov8m:
+        size: small
+        gb: 0.052
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolov8n at another scale (widths capped at 768)
+      ultralytics/yolov8l:
+        size: small
+        gb: 0.088
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolov8n at another scale
+      ultralytics/yolov8x:
+        size: small
+        gb: 0.137
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolov8n at another scale
+      ultralytics/yolo11n:
+        size: small
+        gb: 0.006
+        core: true
+        dtypes: [f32, bf16]
+        varies: YOLO11 detection - YOLO11's classifier backbone with the pooling and attention
+          aggregations, a residual fusion (its last block nested), depthwise class towers
+      ultralytics/yolo11s:
+        size: small
+        gb: 0.019
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo11n at another scale
+      ultralytics/yolo11m:
+        size: small
+        gb: 0.041
+        core: true
+        dtypes: [f32, bf16]
+        varies: YOLO11's m, l and x rule in a detector - every cross-stage block nested, the
+          fusion's too, widths capped at 512
+      ultralytics/yolo11l:
+        size: small
+        gb: 0.051
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo11m at another scale
+      ultralytics/yolo11x:
+        size: small
+        gb: 0.115
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo11m at another scale
+      ultralytics/yolo26n:
+        size: small
+        gb: 0.006
+        core: true
+        dtypes: [f32, bf16]
+        varies: YOLO26 detection - direct distances, a residual pooling aggregation, nested fusion
+          blocks ending in a pair then an attention layer, two tower copies; top-k (its default)
+          and suppression
+      ultralytics/yolo26s:
+        size: small
+        gb: 0.020
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo26n at another scale
+      ultralytics/yolo26m:
+        size: small
+        gb: 0.044
+        core: true
+        dtypes: [f32, bf16]
+        varies: YOLO26's m, l and x rule in a detector - every backbone block nested, widths
+          capped at 512
+      ultralytics/yolo26l:
+        size: small
+        gb: 0.053
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo26m at another scale
+      ultralytics/yolo26x:
+        size: small
+        gb: 0.119
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo26m at another scale
   laya:
     package: laya-model-validation
     features: [checkpoints, gpu-tests]

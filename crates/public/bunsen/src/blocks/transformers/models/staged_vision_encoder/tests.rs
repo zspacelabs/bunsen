@@ -21,9 +21,9 @@ use crate::{
             BunsenNormalizationConfig,
         },
         transformers::{
-            attention::window::{
-                RelativePositionBiasConfig,
-                WindowAttentionConfig,
+            attention::{
+                position_bias::RelativePositionBiasConfig,
+                window::WindowAttentionConfig,
             },
             decoders::{
                 causal::CausalDecoderBlockConfig,

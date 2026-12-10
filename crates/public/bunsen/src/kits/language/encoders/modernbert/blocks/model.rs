@@ -415,7 +415,11 @@ mod tests {
     fn test_layer_kinds_must_cover_the_layers() {
         let config = ModernBertContractConfig::new(32, 16, 3, 2, 24)
             .with_layer_kinds(vec![ModernBertLayerKind::Global]);
-        ErrorMatcher::illegal().assert_err(&config.try_stack());
+        ErrorMatcher::illegal()
+            .constraint("ModernBertContractConfig", "layer_kinds")
+            .message_contains("layer_kinds.len (1)")
+            .message_contains("n_layers (3)")
+            .assert_err(&config.try_stack());
     }
 
     /// The heads must divide the width: 3 heads over 16 is `Illegal`.

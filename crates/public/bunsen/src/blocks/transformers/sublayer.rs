@@ -8,8 +8,9 @@
 //! `mlp.branch`, `mlp.post`).
 //!
 //! In the field's terms, the *residual* is the branch's contribution,
-//! `γ ⊙ post(f(pre(x)))` (`γ` a per-channel layer scale, when the sublayer
-//! has one), and the *residual update* is the stream after it,
+//! `tanh(g) · γ ⊙ post(f(pre(x)))` (`γ` a per-channel layer scale and `g` a
+//! scalar gate, when the sublayer has them), and the *residual update* is the
+//! stream after it,
 //! `out(x + residual)`, with `x` the stream after the `input` norm.
 //!
 //! A branch may return more than its residual (an attention's weights): its
@@ -56,7 +57,9 @@ use crate::{
 ///
 /// ## Discussion
 ///
-/// The [`layer_scale`](Self::layer_scale) is `CaiT`'s `LayerScale`.
+/// The [`layer_scale`](Self::layer_scale) is `CaiT`'s `LayerScale`; the
+/// [`tanh_gate`](Self::tanh_gate) is Flamingo's gated residual, Mllama's
+/// cross-attention layers' and its vision encoder's global layers'.
 #[derive(Config, Debug)]
 pub struct ResidualSublayerConfig {
     /// On the stream, before the fork.
@@ -79,6 +82,12 @@ pub struct ResidualSublayerConfig {
     /// `LayerScale`), after `post`; initialized to ones. `false`, no scale.
     #[config(default = false)]
     pub layer_scale: bool,
+
+    /// Whether the residual is scaled by `tanh(g)`, `g` a learned scalar,
+    /// after the layer scale, and where `g` starts: `Some(g0)`, a gate
+    /// initialized to `g0`. `None`, no gate.
+    #[config(default = "None")]
+    pub tanh_gate: Option<f64>,
 
     /// The probability of dropping the residual for a whole sample in
     /// training (stochastic depth, timm's `DropPath`), after the layer
@@ -160,6 +169,9 @@ impl ResidualSublayerConfig {
             scale: self
                 .layer_scale
                 .then(|| Param::from_tensor(Tensor::ones([width], device))),
+            gate: self
+                .tanh_gate
+                .map(|g0| Param::from_tensor(Tensor::full([1], g0, device))),
             drop_path: (self.drop_path > 0.0)
                 .then(|| {
                     DropPathConfig::new()
@@ -195,7 +207,8 @@ impl ResidualSublayerConfig {
 /// 4. `out`, after the add (a post-norm block's).
 ///
 /// An empty slot is the identity, and holds no parameters. A layer scale,
-/// when the sublayer has one, scales the residual per channel after `post`.
+/// when the sublayer has one, scales the residual per channel after `post`;
+/// a gate, when it has one, scales it by `tanh(g)` after that.
 ///
 /// Built by [`ResidualSublayerConfig::init`] around its branch.
 ///
@@ -222,6 +235,10 @@ pub struct ResidualSublayer<M: Module> {
     /// The residual's per-channel layer scale `γ`, `[width]`, if any.
     pub scale: Option<Param<Tensor<1>>>,
 
+    /// The residual's gate `g`, `[1]`, if any: the residual is scaled by
+    /// `tanh(g)`. The checkpoint's scalar, not its `tanh`.
+    pub gate: Option<Param<Tensor<1>>>,
+
     /// The residual's stochastic depth, if any: a no-op in eval.
     pub drop_path: Option<DropPath>,
 }
@@ -246,7 +263,8 @@ impl<M: Module> ResidualSublayer<M> {
         Self::apply(&self.pre, x)
     }
 
-    /// `r` through `post`, then the layer scale and the drop path, if any.
+    /// `r` through `post`, then the layer scale, the gate and the drop path,
+    /// if any.
     fn finish<const D: usize>(
         &self,
         r: Tensor<D>,
@@ -267,14 +285,26 @@ impl<M: Module> ResidualSublayer<M> {
             }
             None => r,
         };
+        let r = match &self.gate {
+            Some(gate) => {
+                #[cfg(any(debug_assertions, test))]
+                crate::contracts::assert_shape_contract_periodically!(
+                    ["one"],
+                    &gate.dims(),
+                    &[("one", 1)]
+                );
+                r * gate.val().tanh().reshape([1; D])
+            }
+            None => r,
+        };
         match &self.drop_path {
             Some(drop) => drop.forward(r),
             None => r,
         }
     }
 
-    /// The residual: `γ ⊙ post(f(branch, pre(x)))`, `x` the stream after
-    /// `input`; `f` runs the branch with whatever else it takes.
+    /// The residual: `tanh(g) · γ ⊙ post(f(branch, pre(x)))`, `x` the stream
+    /// after `input`; `f` runs the branch with whatever else it takes.
     pub fn residual<const D: usize>(
         &self,
         x: Tensor<D>,
@@ -304,9 +334,9 @@ impl<M: Module> ResidualSublayer<M> {
         );
     }
 
-    /// The residual update: `out(x + γ ⊙ post(r))`, with `x` first through
-    /// `input`, and `r` the residual in `f(branch, pre(x))`'s output; the
-    /// output's [`Updated`](BranchOutput::Updated) form, the new stream in the
+    /// The residual update: `out(x + tanh(g) · γ ⊙ post(r))`, with `x` first
+    /// through `input`, and `r` the residual in `f(branch, pre(x))`'s output;
+    /// the output's [`Updated`](BranchOutput::Updated) form, the new stream in the
     /// residual's place.
     pub fn residual_update_with<const D: usize, O: BranchOutput<D>>(
         &self,
@@ -535,6 +565,52 @@ mod tests {
             );
         }
         assert!(sublayer(ResidualSublayerConfig::new()).scale.is_none());
+    }
+
+    /// A gate scales the residual by `tanh(g)`, after the layer scale, in
+    /// the residual and in the update; it starts at the configured `g0`, holds
+    /// `g` itself (not its `tanh`), and is recorded as `gate`.
+    #[test]
+    #[serial]
+    fn test_tanh_gate() {
+        let tol = Tolerance::default();
+        let x = x();
+        let f = |l: &Linear, z: Tensor<2>| l.forward(z);
+        let mut s = sublayer(
+            ResidualSublayerConfig::new()
+                .with_post(rms())
+                .with_layer_scale(true)
+                .with_tanh_gate(Some(0.75)),
+        );
+        let gate = s.gate.as_ref().expect("a gate");
+        assert_eq!(gate.dims(), [1]);
+        gate.val().into_data().assert_eq(
+            &Tensor::<1>::from_floats([0.75], &x.device()).into_data(),
+            false,
+        );
+        let width = x.dims()[1];
+        let gamma: Tensor<1> =
+            seeded_tensor(4, [width], burn::tensor::Distribution::Default, &x.device());
+        s.scale = Some(Param::from_tensor(gamma.clone()));
+        s.gate = Some(Param::from_tensor(Tensor::from_floats([-0.5], &x.device())));
+        let residual =
+            n(&s.post, s.branch.forward(x.clone())) * gamma.unsqueeze::<2>() * (-0.5f64).tanh();
+        assert_tensors_close(&s.residual(x.clone(), f), &residual, tol);
+        assert_tensors_close(
+            &s.residual_update_with(x.clone(), f),
+            &(x.clone() + residual),
+            tol,
+        );
+        #[cfg(feature = "store")]
+        {
+            use burn::store::ModuleSnapshot;
+            assert!(
+                s.collect(None, None, false)
+                    .into_iter()
+                    .any(|t| t.name == "gate")
+            );
+        }
+        assert!(sublayer(ResidualSublayerConfig::new()).gate.is_none());
     }
 
     /// A branch output with a side output: the stream, and what rides along.

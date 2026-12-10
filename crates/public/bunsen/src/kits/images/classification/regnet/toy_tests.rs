@@ -1,8 +1,8 @@
 //! The toy models against timm's own `RegNet`.
 //!
 //! `testdata/regnet/` holds nine tiny seeded timm `RegNet`s and their
-//! answers, computed in float64 (`tools/gen_regnet_toy_fixtures.py`, timm's
-//! `timm.models.regnet.RegNet`), each of a 7-unit `RegNetCfg` (`w0=8`,
+//! answers, computed in float64 (`validation/tools/gen_regnet_toy_fixtures.py`,
+//! timm's `timm.models.regnet.RegNet`), each of a 7-unit `RegNetCfg` (`w0=8`,
 //! `wa=6.0`, `wm=1.5`) that timm's width rule makes four stages: a `RegNetX`;
 //! a `RegNetY`, its squeeze-excite after the mixer; a `_tv` arch's rounding
 //! (groups of 12 under `group_min_ratio=0.9`, which moves the widths); a

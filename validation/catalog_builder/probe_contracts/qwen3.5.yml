@@ -650,3 +650,429 @@ qwen:
         $kind: resource
         $file: chat_template.jinja
         $format: chat_template.jinja
+    qwen3.5-35b-a3b:
+      $kind: build
+      $description: "Qwen3.5-35B-A3B: a mixture of 256 experts, 3B active; thinking and non-thinking
+        chat (its text model); 72 GB in bf16, more than a card holds."
+      $license: Apache-2.0
+      $origin: https://huggingface.co/Qwen/Qwen3.5-35B-A3B
+      $template_class: qwen3.5
+      $contract: qwen3.5-lm
+      language:
+        - en
+        - zh
+        - "*"
+      parameters: 35000000000
+      $hub:
+        $repo: Qwen/Qwen3.5-35B-A3B
+        $revision: 2508b2437e382c605eb0fc52b83f5545960f6b4a
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: tokenizer_config
+          $resource: tokenizer_config
+          $into:
+            - $common
+        - $probe: tokenizer_config
+          $resource: tokenizer_config
+          $into:
+            - $common
+          $token: <|endoftext|>
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: chat_template
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+        chat_template: chat_template
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $shards:
+          - $file: model.safetensors-00001-of-00014.safetensors
+          - $file: model.safetensors-00002-of-00014.safetensors
+          - $file: model.safetensors-00003-of-00014.safetensors
+          - $file: model.safetensors-00004-of-00014.safetensors
+          - $file: model.safetensors-00005-of-00014.safetensors
+          - $file: model.safetensors-00006-of-00014.safetensors
+          - $file: model.safetensors-00007-of-00014.safetensors
+          - $file: model.safetensors-00008-of-00014.safetensors
+          - $file: model.safetensors-00009-of-00014.safetensors
+          - $file: model.safetensors-00010-of-00014.safetensors
+          - $file: model.safetensors-00011-of-00014.safetensors
+          - $file: model.safetensors-00012-of-00014.safetensors
+          - $file: model.safetensors-00013-of-00014.safetensors
+          - $file: model.safetensors-00014-of-00014.safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+      chat_template:
+        $kind: resource
+        $file: chat_template.jinja
+        $format: chat_template.jinja
+    qwen3.5-35b-a3b-base:
+      $kind: build
+      $description: "Qwen3.5-35B-A3B-Base: the pretrained model, no chat tuning (its text model)."
+      $license: Apache-2.0
+      $origin: https://huggingface.co/Qwen/Qwen3.5-35B-A3B-Base
+      $contract: qwen3.5-lm
+      language:
+        - en
+        - zh
+        - "*"
+      instruct: false
+      reasoning: false
+      parameters: 35000000000
+      $hub:
+        $repo: Qwen/Qwen3.5-35B-A3B-Base
+        $revision: 0f0813072d2358973511097385626f21fcb6d422
+      $probes:
+        - $probe: tokenizer_config
+          $resource: tokenizer_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+      $presets:
+        $axes:
+          thinking:
+            $offers:
+              - no-thinking
+            $default: no-thinking
+        no-thinking:
+          $description: "Answer at once: this model doesn't think."
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $shards:
+          - $file: model.safetensors-00001-of-00014.safetensors
+          - $file: model.safetensors-00002-of-00014.safetensors
+          - $file: model.safetensors-00003-of-00014.safetensors
+          - $file: model.safetensors-00004-of-00014.safetensors
+          - $file: model.safetensors-00005-of-00014.safetensors
+          - $file: model.safetensors-00006-of-00014.safetensors
+          - $file: model.safetensors-00007-of-00014.safetensors
+          - $file: model.safetensors-00008-of-00014.safetensors
+          - $file: model.safetensors-00009-of-00014.safetensors
+          - $file: model.safetensors-00010-of-00014.safetensors
+          - $file: model.safetensors-00011-of-00014.safetensors
+          - $file: model.safetensors-00012-of-00014.safetensors
+          - $file: model.safetensors-00013-of-00014.safetensors
+          - $file: model.safetensors-00014-of-00014.safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+    qwen3.5-122b-a10b:
+      $kind: build
+      $description: "Qwen3.5-122B-A10B: a mixture of 256 experts, 10B active; thinking and
+        non-thinking chat (its text model). 250 GB in bf16."
+      $license: Apache-2.0
+      $origin: https://huggingface.co/Qwen/Qwen3.5-122B-A10B
+      $template_class: qwen3.5
+      $contract: qwen3.5-lm
+      language:
+        - en
+        - zh
+        - "*"
+      parameters: 125086497008
+      $hub:
+        $repo: Qwen/Qwen3.5-122B-A10B
+        $revision: dc4d348443bc740c68e2d77492492c11606384d5
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: tokenizer_config
+          $resource: tokenizer_config
+          $into:
+            - $common
+        - $probe: tokenizer_config
+          $resource: tokenizer_config
+          $into:
+            - $common
+          $token: <|endoftext|>
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: chat_template
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+        chat_template: chat_template
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $shards:
+          - $file: model.safetensors-00001-of-00039.safetensors
+          - $file: model.safetensors-00002-of-00039.safetensors
+          - $file: model.safetensors-00003-of-00039.safetensors
+          - $file: model.safetensors-00004-of-00039.safetensors
+          - $file: model.safetensors-00005-of-00039.safetensors
+          - $file: model.safetensors-00006-of-00039.safetensors
+          - $file: model.safetensors-00007-of-00039.safetensors
+          - $file: model.safetensors-00008-of-00039.safetensors
+          - $file: model.safetensors-00009-of-00039.safetensors
+          - $file: model.safetensors-00010-of-00039.safetensors
+          - $file: model.safetensors-00011-of-00039.safetensors
+          - $file: model.safetensors-00012-of-00039.safetensors
+          - $file: model.safetensors-00013-of-00039.safetensors
+          - $file: model.safetensors-00014-of-00039.safetensors
+          - $file: model.safetensors-00015-of-00039.safetensors
+          - $file: model.safetensors-00016-of-00039.safetensors
+          - $file: model.safetensors-00017-of-00039.safetensors
+          - $file: model.safetensors-00018-of-00039.safetensors
+          - $file: model.safetensors-00019-of-00039.safetensors
+          - $file: model.safetensors-00020-of-00039.safetensors
+          - $file: model.safetensors-00021-of-00039.safetensors
+          - $file: model.safetensors-00022-of-00039.safetensors
+          - $file: model.safetensors-00023-of-00039.safetensors
+          - $file: model.safetensors-00024-of-00039.safetensors
+          - $file: model.safetensors-00025-of-00039.safetensors
+          - $file: model.safetensors-00026-of-00039.safetensors
+          - $file: model.safetensors-00027-of-00039.safetensors
+          - $file: model.safetensors-00028-of-00039.safetensors
+          - $file: model.safetensors-00029-of-00039.safetensors
+          - $file: model.safetensors-00030-of-00039.safetensors
+          - $file: model.safetensors-00031-of-00039.safetensors
+          - $file: model.safetensors-00032-of-00039.safetensors
+          - $file: model.safetensors-00033-of-00039.safetensors
+          - $file: model.safetensors-00034-of-00039.safetensors
+          - $file: model.safetensors-00035-of-00039.safetensors
+          - $file: model.safetensors-00036-of-00039.safetensors
+          - $file: model.safetensors-00037-of-00039.safetensors
+          - $file: model.safetensors-00038-of-00039.safetensors
+          - $file: model.safetensors-00039-of-00039.safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+      chat_template:
+        $kind: resource
+        $file: chat_template.jinja
+        $format: chat_template.jinja
+    qwen3.5-397b-a17b:
+      $kind: build
+      $description: "Qwen3.5-397B-A17B: a mixture of 512 experts, 17B active; thinking and
+        non-thinking chat (its text model). 807 GB in bf16."
+      $license: Apache-2.0
+      $origin: https://huggingface.co/Qwen/Qwen3.5-397B-A17B
+      $template_class: qwen3.5
+      $contract: qwen3.5-lm
+      language:
+        - en
+        - zh
+        - "*"
+      parameters: 403397928944
+      $hub:
+        $repo: Qwen/Qwen3.5-397B-A17B
+        $revision: 8472618112abcbd45acbcdc58436aff4233c23f7
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: tokenizer_config
+          $resource: tokenizer_config
+          $into:
+            - $common
+        - $probe: tokenizer_config
+          $resource: tokenizer_config
+          $into:
+            - $common
+          $token: <|endoftext|>
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: chat_template
+          $into:
+            - $common
+      $resources:
+        checkpoint: checkpoint
+        config: config
+        tokenizer: tokenizer
+        tokenizer_config: tokenizer_config
+        generation_config: generation_config
+        chat_template: chat_template
+      checkpoint:
+        $kind: resource
+        $file: model.safetensors.index.json
+        $format: safetensors-index
+        $shards:
+          - $file: model.safetensors-00001-of-00094.safetensors
+          - $file: model.safetensors-00002-of-00094.safetensors
+          - $file: model.safetensors-00003-of-00094.safetensors
+          - $file: model.safetensors-00004-of-00094.safetensors
+          - $file: model.safetensors-00005-of-00094.safetensors
+          - $file: model.safetensors-00006-of-00094.safetensors
+          - $file: model.safetensors-00007-of-00094.safetensors
+          - $file: model.safetensors-00008-of-00094.safetensors
+          - $file: model.safetensors-00009-of-00094.safetensors
+          - $file: model.safetensors-00010-of-00094.safetensors
+          - $file: model.safetensors-00011-of-00094.safetensors
+          - $file: model.safetensors-00012-of-00094.safetensors
+          - $file: model.safetensors-00013-of-00094.safetensors
+          - $file: model.safetensors-00014-of-00094.safetensors
+          - $file: model.safetensors-00015-of-00094.safetensors
+          - $file: model.safetensors-00016-of-00094.safetensors
+          - $file: model.safetensors-00017-of-00094.safetensors
+          - $file: model.safetensors-00018-of-00094.safetensors
+          - $file: model.safetensors-00019-of-00094.safetensors
+          - $file: model.safetensors-00020-of-00094.safetensors
+          - $file: model.safetensors-00021-of-00094.safetensors
+          - $file: model.safetensors-00022-of-00094.safetensors
+          - $file: model.safetensors-00023-of-00094.safetensors
+          - $file: model.safetensors-00024-of-00094.safetensors
+          - $file: model.safetensors-00025-of-00094.safetensors
+          - $file: model.safetensors-00026-of-00094.safetensors
+          - $file: model.safetensors-00027-of-00094.safetensors
+          - $file: model.safetensors-00028-of-00094.safetensors
+          - $file: model.safetensors-00029-of-00094.safetensors
+          - $file: model.safetensors-00030-of-00094.safetensors
+          - $file: model.safetensors-00031-of-00094.safetensors
+          - $file: model.safetensors-00032-of-00094.safetensors
+          - $file: model.safetensors-00033-of-00094.safetensors
+          - $file: model.safetensors-00034-of-00094.safetensors
+          - $file: model.safetensors-00035-of-00094.safetensors
+          - $file: model.safetensors-00036-of-00094.safetensors
+          - $file: model.safetensors-00037-of-00094.safetensors
+          - $file: model.safetensors-00038-of-00094.safetensors
+          - $file: model.safetensors-00039-of-00094.safetensors
+          - $file: model.safetensors-00040-of-00094.safetensors
+          - $file: model.safetensors-00041-of-00094.safetensors
+          - $file: model.safetensors-00042-of-00094.safetensors
+          - $file: model.safetensors-00043-of-00094.safetensors
+          - $file: model.safetensors-00044-of-00094.safetensors
+          - $file: model.safetensors-00045-of-00094.safetensors
+          - $file: model.safetensors-00046-of-00094.safetensors
+          - $file: model.safetensors-00047-of-00094.safetensors
+          - $file: model.safetensors-00048-of-00094.safetensors
+          - $file: model.safetensors-00049-of-00094.safetensors
+          - $file: model.safetensors-00050-of-00094.safetensors
+          - $file: model.safetensors-00051-of-00094.safetensors
+          - $file: model.safetensors-00052-of-00094.safetensors
+          - $file: model.safetensors-00053-of-00094.safetensors
+          - $file: model.safetensors-00054-of-00094.safetensors
+          - $file: model.safetensors-00055-of-00094.safetensors
+          - $file: model.safetensors-00056-of-00094.safetensors
+          - $file: model.safetensors-00057-of-00094.safetensors
+          - $file: model.safetensors-00058-of-00094.safetensors
+          - $file: model.safetensors-00059-of-00094.safetensors
+          - $file: model.safetensors-00060-of-00094.safetensors
+          - $file: model.safetensors-00061-of-00094.safetensors
+          - $file: model.safetensors-00062-of-00094.safetensors
+          - $file: model.safetensors-00063-of-00094.safetensors
+          - $file: model.safetensors-00064-of-00094.safetensors
+          - $file: model.safetensors-00065-of-00094.safetensors
+          - $file: model.safetensors-00066-of-00094.safetensors
+          - $file: model.safetensors-00067-of-00094.safetensors
+          - $file: model.safetensors-00068-of-00094.safetensors
+          - $file: model.safetensors-00069-of-00094.safetensors
+          - $file: model.safetensors-00070-of-00094.safetensors
+          - $file: model.safetensors-00071-of-00094.safetensors
+          - $file: model.safetensors-00072-of-00094.safetensors
+          - $file: model.safetensors-00073-of-00094.safetensors
+          - $file: model.safetensors-00074-of-00094.safetensors
+          - $file: model.safetensors-00075-of-00094.safetensors
+          - $file: model.safetensors-00076-of-00094.safetensors
+          - $file: model.safetensors-00077-of-00094.safetensors
+          - $file: model.safetensors-00078-of-00094.safetensors
+          - $file: model.safetensors-00079-of-00094.safetensors
+          - $file: model.safetensors-00080-of-00094.safetensors
+          - $file: model.safetensors-00081-of-00094.safetensors
+          - $file: model.safetensors-00082-of-00094.safetensors
+          - $file: model.safetensors-00083-of-00094.safetensors
+          - $file: model.safetensors-00084-of-00094.safetensors
+          - $file: model.safetensors-00085-of-00094.safetensors
+          - $file: model.safetensors-00086-of-00094.safetensors
+          - $file: model.safetensors-00087-of-00094.safetensors
+          - $file: model.safetensors-00088-of-00094.safetensors
+          - $file: model.safetensors-00089-of-00094.safetensors
+          - $file: model.safetensors-00090-of-00094.safetensors
+          - $file: model.safetensors-00091-of-00094.safetensors
+          - $file: model.safetensors-00092-of-00094.safetensors
+          - $file: model.safetensors-00093-of-00094.safetensors
+          - $file: model.safetensors-00094-of-00094.safetensors
+      config:
+        $kind: resource
+        $file: config.json
+        $format: json
+      tokenizer:
+        $kind: resource
+        $file: tokenizer.json
+        $format: tokenizer.json
+      tokenizer_config:
+        $kind: resource
+        $file: tokenizer_config.json
+        $format: tokenizer_config.json
+      generation_config:
+        $kind: resource
+        $file: generation_config.json
+        $format: generation_config.json
+      chat_template:
+        $kind: resource
+        $file: chat_template.jinja
+        $format: chat_template.jinja

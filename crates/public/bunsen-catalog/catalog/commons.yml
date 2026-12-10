@@ -48,6 +48,10 @@ silero:
   $kind: namespace
   $description: Silero, snakers4/silero-vad's authors.
   $facet: publisher
+meta:
+  $kind: namespace
+  $description: Meta, Llama's authors.
+  $facet: publisher
 zyphra:
   $kind: namespace
   $description: Zyphra.

@@ -4,7 +4,10 @@ use std::sync::Arc;
 
 use bunsen::{
     kits::support::decoding::SearchConfig,
-    support::testing::DeviceMemoryGuard,
+    support::testing::{
+        DeviceMemoryGuard,
+        performance_device,
+    },
 };
 use bunsen_tool::chat::{
     ChatModel,
@@ -27,7 +30,7 @@ use super::*;
 /// the last prompt's user turn ended, so every turn after the first
 /// prefills from there: less than its whole prompt.
 fn check_row(row: &str) {
-    let device = f32_device(row);
+    let device = performance_device();
     let _memory = DeviceMemoryGuard::new(&device);
     let fixture = chat_replies_reference();
     let chat = Arc::new(ChatModel::new(

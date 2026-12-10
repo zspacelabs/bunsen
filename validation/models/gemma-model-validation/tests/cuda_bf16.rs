@@ -18,6 +18,7 @@
 use bunsen::{
     data::formats::LoadPolicy,
     ops::transformers::attention::KVCacheStorage,
+    support::testing::NamedTolerance,
 };
 use burn::{
     prelude::*,
@@ -41,7 +42,7 @@ fn check_row(row: &str) {
     let own = record.f32_last_logits_max_abs.expect("bf16's own error");
     let bundle = load_construct_with(row, &device, LoadPolicy::performance());
     assert_eq!(
-        bundle.model.embedding.weight.val().dtype(),
+        bundle.model.embedding.weight.dtype(),
         DType::BF16,
         "{row}: performance() keeps bf16 where CUDA accelerates it"
     );
@@ -63,7 +64,7 @@ fn check_row(row: &str) {
             &format!("{row} {storage:?} bf16 (transformers' own bf16 error {own:.3})"),
             record,
             &steps,
-            (5e-2, (2.0 * own).max(0.5)),
+            NamedTolerance::new("bf16 logits", 5e-2, (2.0 * own).max(0.5)),
             BF16_NEAR_TIE,
         );
     }
@@ -96,7 +97,7 @@ fn check_long(row: &str) {
     let reference = &record.bf16;
     let bundle = load_construct_with(row, &device, LoadPolicy::performance());
     assert_eq!(
-        bundle.model.embedding.weight.val().dtype(),
+        bundle.model.embedding.weight.dtype(),
         DType::BF16,
         "{row}: performance() keeps bf16 where CUDA accelerates it"
     );

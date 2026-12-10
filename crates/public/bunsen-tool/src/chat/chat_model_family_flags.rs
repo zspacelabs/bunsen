@@ -24,10 +24,20 @@ use bunsen::{
                 GEMMA_KIT,
                 default_gemma_factory,
             },
+            llama::pretrained::{
+                DEFAULT_LLAMA_MODEL,
+                LLAMA_KIT,
+                default_llama_factory,
+            },
             nanochat::pretrained::{
                 DEFAULT_NANOCHAT_MODEL,
                 NANOCHAT_KIT,
                 default_nanochat_factory,
+            },
+            olmo::pretrained::{
+                DEFAULT_OLMOE_MODEL,
+                OLMO_KIT,
+                default_olmoe_factory,
             },
             qwen3::pretrained::{
                 DEFAULT_QWEN3_MODEL,
@@ -48,7 +58,9 @@ use crate::chat::{
     ChatBackend,
     ChatModel,
     GemmaChat,
+    LlamaChat,
     NanoChatChat,
+    OlmoChat,
     Qwen3_5Chat,
     Qwen3Chat,
     no_chat_template,
@@ -77,7 +89,9 @@ pub enum LoadedChat {
     Qwen3(Arc<ChatModel<Qwen3Chat>>),
     Qwen3_5(Arc<ChatModel<Qwen3_5Chat>>),
     Gemma(Arc<ChatModel<GemmaChat>>),
+    Llama(Arc<ChatModel<LlamaChat>>),
     NanoChat(Arc<ChatModel<NanoChatChat>>),
+    Olmo(Arc<ChatModel<OlmoChat>>),
 }
 
 /// An operation over a loaded chat, whatever its kit:
@@ -104,7 +118,9 @@ impl LoadedChat {
             LoadedChat::Qwen3(chat) => visitor.visit(chat),
             LoadedChat::Qwen3_5(chat) => visitor.visit(chat),
             LoadedChat::Gemma(chat) => visitor.visit(chat),
+            LoadedChat::Llama(chat) => visitor.visit(chat),
             LoadedChat::NanoChat(chat) => visitor.visit(chat),
+            LoadedChat::Olmo(chat) => visitor.visit(chat),
         }
     }
 }
@@ -121,17 +137,25 @@ pub enum ChatModelFamily {
     /// Google's Gemma.
     Gemma,
 
+    /// Meta's Llama.
+    Llama,
+
     /// Andrej Karpathy's nanochat.
     NanoChat,
+
+    /// Ai2's `OLMoE` chat models (the `olmo` kit's).
+    Olmo,
 }
 
 impl ChatModelFamily {
     /// Every family.
-    pub const ALL: [ChatModelFamily; 4] = [
+    pub const ALL: [ChatModelFamily; 6] = [
         ChatModelFamily::Qwen3,
         ChatModelFamily::Qwen3_5,
         ChatModelFamily::Gemma,
+        ChatModelFamily::Llama,
         ChatModelFamily::NanoChat,
+        ChatModelFamily::Olmo,
     ];
 
     /// The family's command name.
@@ -140,7 +164,9 @@ impl ChatModelFamily {
             ChatModelFamily::Qwen3 => "qwen3",
             ChatModelFamily::Qwen3_5 => "qwen3.5",
             ChatModelFamily::Gemma => "gemma",
+            ChatModelFamily::Llama => "llama",
             ChatModelFamily::NanoChat => "nanochat",
+            ChatModelFamily::Olmo => "olmo",
         }
     }
 
@@ -150,7 +176,9 @@ impl ChatModelFamily {
             ChatModelFamily::Qwen3 => DEFAULT_QWEN3_MODEL,
             ChatModelFamily::Qwen3_5 => DEFAULT_QWEN3_5_MODEL,
             ChatModelFamily::Gemma => DEFAULT_GEMMA_MODEL,
+            ChatModelFamily::Llama => DEFAULT_LLAMA_MODEL,
             ChatModelFamily::NanoChat => DEFAULT_NANOCHAT_MODEL,
+            ChatModelFamily::Olmo => DEFAULT_OLMOE_MODEL,
         }
     }
 
@@ -160,7 +188,9 @@ impl ChatModelFamily {
             ChatModelFamily::Qwen3 => QWEN3_KIT,
             ChatModelFamily::Qwen3_5 => QWEN3_5_KIT,
             ChatModelFamily::Gemma => GEMMA_KIT,
+            ChatModelFamily::Llama => LLAMA_KIT,
             ChatModelFamily::NanoChat => NANOCHAT_KIT,
+            ChatModelFamily::Olmo => OLMO_KIT,
         }
     }
 
@@ -179,7 +209,15 @@ impl ChatModelFamily {
                 "hf:org/repo (under `family gemma`): any Hugging Face repo in a \
                  transformers Gemma's layout",
             ),
+            ChatModelFamily::Llama => Some(
+                "hf:org/repo (under `family llama`): any Hugging Face repo in \
+                 transformers' LlamaForCausalLM layout",
+            ),
             ChatModelFamily::NanoChat => None,
+            ChatModelFamily::Olmo => Some(
+                "hf:org/repo (under `family olmo`): any Hugging Face repo in \
+                 transformers' OlmoeForCausalLM layout",
+            ),
         }
     }
 
@@ -192,7 +230,9 @@ impl ChatModelFamily {
             ChatModelFamily::Qwen3 => of(default_qwen3_factory()?),
             ChatModelFamily::Qwen3_5 => of(default_qwen3_5_factory()?),
             ChatModelFamily::Gemma => of(default_gemma_factory()?),
+            ChatModelFamily::Llama => of(default_llama_factory()?),
             ChatModelFamily::NanoChat => of(default_nanochat_factory()?),
+            ChatModelFamily::Olmo => of(default_olmoe_factory()?),
         })
     }
 
@@ -211,7 +251,9 @@ impl ChatModelFamily {
             ChatModelFamily::Qwen3 => rows_of(&default_qwen3_factory()?),
             ChatModelFamily::Qwen3_5 => rows_of(&default_qwen3_5_factory()?),
             ChatModelFamily::Gemma => rows_of(&default_gemma_factory()?),
+            ChatModelFamily::Llama => rows_of(&default_llama_factory()?),
             ChatModelFamily::NanoChat => rows_of(&default_nanochat_factory()?),
+            ChatModelFamily::Olmo => rows_of(&default_olmoe_factory()?),
         }
     }
 
@@ -246,10 +288,24 @@ impl ChatModelFamily {
                 let chat = ChatModel::new(GemmaChat::from_construct(loaded.handle)?);
                 (LoadedChat::Gemma(Arc::new(chat)), loaded.summary)
             }
+            ChatModelFamily::Llama => {
+                let factory = default_llama_factory()?;
+                require_template(&factory, name)?;
+                let loaded = factory.load(name, cache, device, policy)?;
+                let chat = ChatModel::new(LlamaChat::from_construct(loaded.handle)?);
+                (LoadedChat::Llama(Arc::new(chat)), loaded.summary)
+            }
             ChatModelFamily::NanoChat => {
                 let loaded = default_nanochat_factory()?.load(name, cache, device, policy)?;
                 let chat = ChatModel::new(NanoChatChat::from_construct(loaded.handle)?);
                 (LoadedChat::NanoChat(Arc::new(chat)), loaded.summary)
+            }
+            ChatModelFamily::Olmo => {
+                let factory = default_olmoe_factory()?;
+                require_template(&factory, name)?;
+                let loaded = factory.load(name, cache, device, policy)?;
+                let chat = ChatModel::new(OlmoChat::from_construct(loaded.handle)?);
+                (LoadedChat::Olmo(Arc::new(chat)), loaded.summary)
             }
         })
     }
@@ -277,8 +333,18 @@ impl ChatModelFamily {
                 let map = model.plan(cache)?;
                 (model.id(), cache.load(&map)?)
             }
+            ChatModelFamily::Llama => {
+                let model = default_llama_factory()?.resolve(name, cache)?;
+                let map = model.plan(cache)?;
+                (model.id(), cache.load(&map)?)
+            }
             ChatModelFamily::NanoChat => {
                 let model = default_nanochat_factory()?.resolve(name, cache)?;
+                let map = model.plan(cache)?;
+                (model.id(), cache.load(&map)?)
+            }
+            ChatModelFamily::Olmo => {
+                let model = default_olmoe_factory()?.resolve(name, cache)?;
                 let map = model.plan(cache)?;
                 (model.id(), cache.load(&map)?)
             }
@@ -346,7 +412,7 @@ impl ChatModelFamilyFlags for ChatThinkFlags {
     }
 }
 
-/// The flags of a family that does not think (Gemma, nanochat): none.
+/// The flags of a family that does not think (Gemma, Llama, nanochat): none.
 #[derive(clap::Args, Debug)]
 pub struct ChatPlainFlags {}
 
@@ -357,8 +423,9 @@ mod tests {
     use super::*;
 
     /// Every built-in chat checkpoint has a chat template, a pretrained
-    /// Gemma its family's; a lookup's patch that takes it away is refused
-    /// before anything is fetched.
+    /// Gemma its family's; a pretrained Llama or `OLMoE` has none, and is
+    /// refused, as is a lookup whose patch takes a template away, before
+    /// anything is fetched.
     #[test]
     fn test_require_template() {
         let gemma = default_gemma_factory().unwrap();
@@ -373,6 +440,21 @@ mod tests {
         for id in qwen3_5.ids() {
             require_template(&qwen3_5, &id).unwrap_or_else(|e| panic!("{id}: {e}"));
         }
+        let llama = default_llama_factory().unwrap();
+        for id in llama.ids() {
+            // The chat, instruct and guard rows; not the pretrained models.
+            let tuned = ["-chat", "-instruct", "guard-"]
+                .iter()
+                .any(|t| id.contains(t));
+            assert_eq!(require_template(&llama, &id).is_ok(), tuned, "{id}");
+        }
+        let olmoe = default_olmoe_factory().unwrap();
+        for id in olmoe.ids() {
+            // The SFT, DPO and Instruct rows; not the base models.
+            let tuned = ["-sft", "-dpo", "-instruct"].iter().any(|t| id.contains(t));
+            assert_eq!(require_template(&olmoe, &id).is_ok(), tuned, "{id}");
+        }
+        assert!(require_template(&olmoe, DEFAULT_OLMOE_MODEL).is_ok());
         let err =
             require_template(&gemma, "gemma-2b{generation: {chat_template: null}}").unwrap_err();
         assert!(err.to_string().contains("no chat template"), "{err}");

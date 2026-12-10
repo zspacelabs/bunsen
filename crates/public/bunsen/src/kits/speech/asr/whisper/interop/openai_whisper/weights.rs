@@ -13,7 +13,7 @@ use burn::{
 };
 
 use crate::{
-    blocks::conv::ConvSeq1d,
+    blocks::maps::MapSeq1d,
     burner::module::{
         CanonicalKeys,
         ModuleInit,
@@ -64,14 +64,14 @@ fn open_state_dict(path: &Path) -> PytorchStore {
     PytorchStore::from_file(path.clone())
         .map_indices_contiguous(false)
         // PyTorch's 1-based `conv1`/`conv2` map to the 0-based
-        // `ConvSeq1d` blocks of the encoder head.
+        // `MapSeq1d` steps of the encoder head.
         .with_key_remapping(
             r"encoder\.conv1\.",
-            format!("{}.", ConvSeq1d::block_conv_path("encoder.head", 0)),
+            format!("{}.", MapSeq1d::step_conv_path("encoder.head", 0)),
         )
         .with_key_remapping(
             r"encoder\.conv2\.",
-            format!("{}.", ConvSeq1d::block_conv_path("encoder.head", 1)),
+            format!("{}.", MapSeq1d::step_conv_path("encoder.head", 1)),
         )
         // The encoder's attention is a decoder block's (`c_{q,k,v,proj}`);
         // the decoder's, burn's multi-head attention's.
@@ -148,7 +148,7 @@ pub fn whisper_config_from_path(
         }
     };
 
-    let conv1 = shape("encoder.head.blocks.0.conv.weight", 3)?;
+    let conv1 = shape("encoder.head.steps.0.conv.weight", 3)?;
     let (d_model, n_mels) = (conv1[0], conv1[1]);
     let vocab_size = shape("decoder.token_embedding.weight", 2)?[0];
     let max_audio_ctx = shape("encoder.positional_embedding", 2)?[0] * WHISPER_ENCODER_STRIDE;

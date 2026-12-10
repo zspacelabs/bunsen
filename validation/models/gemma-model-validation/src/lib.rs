@@ -58,7 +58,11 @@ use bunsen::{
         KVCacheModel,
         KVCacheStorage,
     },
-    support::testing::TensorRecord,
+    support::testing::{
+        NamedTolerance,
+        TensorRecord,
+        TestBackend,
+    },
 };
 use burn::{
     prelude::*,
@@ -84,24 +88,6 @@ pub const WINDOW_ROWS: [&str; 4] = [
     "gemma-3-4b-pt",
     "gemma-2-2b",
 ];
-
-/// The [`ROWS`] whose float32 checks run on the CPU: their embedding table,
-/// in float32, is larger than the 2 GiB a wgpu buffer binding may hold
-/// (`gemma-3-4b-pt`'s 262208 by 2560, 2.7 GB; Gemma 2's 256000 by 2304,
-/// 2.4 GB), and CUDA's float32 matmuls (TF32 on its tensor cores) are not
-/// exact enough to hold `transformers`' float32 logits to the same
-/// tolerance.
-pub const CPU_ROWS: [&str; 3] = ["gemma-3-4b-pt", "gemma-2-2b", "gemma-2-2b-it"];
-
-/// The device a float32 check of `row` runs on: the CPU for [`CPU_ROWS`],
-/// else the performance device.
-pub fn f32_device(row: &str) -> Device {
-    if CPU_ROWS.contains(&row) {
-        bunsen::support::testing::cpu_device()
-    } else {
-        bunsen::support::testing::performance_device()
-    }
-}
 
 /// The rows held to `transformers` in bf16 on CUDA alone: those too large
 /// for a float32 run on a 24 GB device.
@@ -308,6 +294,19 @@ pub fn chat_replies_reference() -> BTreeMap<String, Vec<SessionRecord>> {
     read("chat_replies.json")
 }
 
+/// The tolerance of a prefill's logits against `transformers`' float32:
+/// relative `1e-2`, absolute `5e-3`.
+///
+/// On CUDA, whose TF32 matmuls round differently: relative `1e-2` and absolute
+/// `5e-2`, about twice its largest error in validation's cuda f32 pass
+/// (2.5e-2).
+pub const TRANSFORMERS_LOGITS: NamedTolerance = NamedTolerance::new(
+    "transformers logits",
+    1e-2,
+    5e-3,
+)
+.on_backend(TestBackend::Cuda, 1e-2, 5e-2);
+
 pub use validation_support::weights_cache;
 
 /// A Gemma pretrained by name, in f32 at least: what the f32 suites hold to
@@ -379,21 +378,20 @@ pub fn argmax(logits: &Tensor<2>) -> i64 {
 }
 
 /// Holds `steps`, bunsen's decode fed `record`'s tokens, to it: the
-/// prefill's logits within `(rel, abs)` of `transformers`', and each step's
+/// prefill's logits within `tolerance` of `transformers`', and each step's
 /// argmax its token, but where `transformers`' margin is under `near_tie`.
 /// Returns how many near-ties parted them.
 pub fn check_decode(
     what: &str,
     record: &GreedyRecord,
     steps: &[Tensor<2>],
-    tolerance: (f64, f64),
+    tolerance: NamedTolerance,
     near_tie: f64,
 ) -> usize {
     let error = record.last_logits.assert_matches(
         &format!("{what} prefill logits"),
         steps[0].clone(),
-        tolerance.0,
-        tolerance.1,
+        tolerance,
     );
     let mut ties = 0;
     for (k, logits) in steps.iter().enumerate() {

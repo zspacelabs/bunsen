@@ -30,8 +30,7 @@ mod qwen3_asr_0_6b {
         fixture.audio_embeds.assert_matches(
             "audio embeds",
             audio.unsqueeze_dim::<3>(0),
-            1e-2,
-            2e-3,
+            ONNX_OUTPUTS,
         );
     }
 
@@ -52,7 +51,7 @@ mod qwen3_asr_0_6b {
         );
         embed
             .inputs_embeds
-            .assert_matches("embeds", lm.embed(ids), 1e-6, 1e-6);
+            .assert_matches("embeds", lm.embed(ids), EMBEDDING_ROWS);
 
         let decoder = &fixture.decoder;
         let seq = decoder.seq;
@@ -61,10 +60,10 @@ mod qwen3_asr_0_6b {
         let hidden = lm.forward_hidden(synthetic_embeds(seq, 0, &device), &r_emb, Some(&mut cache));
         decoder
             .prefill_logits
-            .assert_matches("prefill logits", lm.logits(hidden), 1e-2, 2e-3);
+            .assert_matches("prefill logits", lm.logits(hidden), ONNX_OUTPUTS);
         let hidden = lm.forward_hidden(synthetic_embeds(1, 1, &device), &r_emb, Some(&mut cache));
         decoder
             .step_logits
-            .assert_matches("step logits", lm.logits(hidden), 1e-2, 2e-3);
+            .assert_matches("step logits", lm.logits(hidden), ONNX_OUTPUTS);
     }
 }

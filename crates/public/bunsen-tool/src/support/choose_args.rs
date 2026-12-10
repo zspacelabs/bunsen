@@ -1,4 +1,4 @@
-//! The model-choosing flags: `--model`, the selection flags and `--patch`.
+//! The model-choosing flags: `--model`, selection, `--ignore-fit`, `--patch`.
 use std::rc::Rc;
 
 use bunsen::{
@@ -7,20 +7,27 @@ use bunsen::{
         catalog::{
             BunsenCatalogStack,
             CatalogErrorExt,
+            CatalogName,
             builtin_stack,
+            revisions::split_revision,
             select::state::SelectRun,
         },
+        formats::LoadPolicy,
     },
     errors::{
         BunsenError,
         BunsenResult,
     },
 };
-use bunsen_app::catalog::{
-    SelectionFlags,
-    SelectionStageArgs,
-    select_help,
+use bunsen_app::{
+    catalog::{
+        SelectionFlags,
+        SelectionStageArgs,
+        select_help,
+    },
+    device::BackendArgs,
 };
+use burn::tensor::Device;
 use serde_json::{
     Map,
     Value,
@@ -28,6 +35,7 @@ use serde_json::{
 
 use crate::support::{
     LIST_MODELS,
+    ModelFit,
     ModelMenu,
     list_is_alone,
 };
@@ -69,13 +77,26 @@ pub fn log_choice(
 
 /// Logs, at `INFO`, what a command asked for, `intent` (the lookup
 /// expression its flags made), and the build that answered it: the build's
-/// id, its groups, and the presets its hook applied. Not its resolved
-/// config.
+/// id, its groups, and the presets its hook applied; then its license, where
+/// the catalog knows it ([`catalog_license`]). Not its resolved config.
 pub fn log_build(
     intent: &str,
     build: &BuildSummary,
 ) {
     log::info!("model {intent}: {build}");
+    if let Some(license) = catalog_license(&build.id) {
+        log::info!("  license: {license}");
+    }
+}
+
+/// The license the built-in catalog states for the build a summary's `id`
+/// names (`catalog:qwen/qwen3/qwen3-4b`, or `…@revision`); `None` for an
+/// id no catalog build has (an `hf:` ref, a given set) or one that states
+/// none.
+pub fn catalog_license(id: &str) -> Option<String> {
+    let name = id.strip_prefix("catalog:")?;
+    let name = CatalogName::parse(split_revision(name).0).ok()?;
+    builtin_catalog().ok()?.resolve_build(&name).ok()?.license
 }
 
 /// How a command chooses its model and patches its config, for
@@ -96,8 +117,22 @@ pub struct ChooseArgs {
     ///
     /// `--model list` lists the builds this command chooses among, ranked by
     /// the defaults and any `--select`, `--unset` and preset flags.
+    ///
+    /// The defaults keep only the builds whose weights fit three quarters of
+    /// the device's memory (the stage `fits`), and a build chosen over that,
+    /// named alone or not, is refused before anything is fetched; `--model
+    /// list` opens the device to hold its list to the same bound.
+    /// An `hf:` ref, whose size is not known until it is resolved, is not
+    /// checked.
     #[arg(long = "model", value_name = "NAME")]
     pub model: Vec<String>,
+
+    /// Load a model whatever its size.
+    ///
+    /// No `fits` stage, and no refusal of a build larger than three quarters
+    /// of the device's memory.
+    #[arg(long)]
+    pub ignore_fit: bool,
 
     #[command(flatten)]
     pub stages: SelectionStageArgs,
@@ -110,6 +145,38 @@ pub struct ChooseArgs {
 }
 
 impl ChooseArgs {
+    /// What the chosen model must fit on `device`, loading under `policy`
+    /// ([`ModelFit::for_device`]); `None` with `--ignore-fit`.
+    pub fn fit(
+        &self,
+        device: &Device,
+        policy: LoadPolicy,
+    ) -> Option<ModelFit> {
+        if self.ignore_fit {
+            None
+        } else {
+            ModelFit::for_device(device, policy)
+        }
+    }
+
+    /// What the chosen model must fit on the device `backend` selects,
+    /// loading under `policy`, opened only to read its memory
+    /// ([`ModelFit::open`]); `None` with `--ignore-fit`, which opens nothing.
+    ///
+    /// # Errors
+    /// As [`ModelFit::open`].
+    pub fn open_fit(
+        &self,
+        backend: &BackendArgs,
+        policy: LoadPolicy,
+    ) -> BunsenResult<Option<ModelFit>> {
+        if self.ignore_fit {
+            Ok(None)
+        } else {
+            ModelFit::open(backend, policy)
+        }
+    }
+
     /// The selection and preset flags, with `presets` (a command's own preset
     /// flags, each with the flag as written: `("thinking", "--think")`).
     ///
@@ -127,19 +194,22 @@ impl ChooseArgs {
     }
 
     /// Answers `--select-help` (the select language, and `menu`'s defaults
-    /// and named selections) and `--model list` (`menu`'s builds, ranked by
-    /// the flags and `presets`, as [`ModelMenu::list`]), printing to stdout;
-    /// `true` when it answered, and the command is done.
+    /// and named selections) and `--model list` (`menu`'s builds, held to
+    /// `fit` as a run holds them, ranked by the flags and `presets`, as
+    /// [`ModelMenu::list`]), printing to stdout; `true` when it answered,
+    /// and the command is done.
     ///
-    /// `menu` is only made when needed.
+    /// `menu` is only made, and `fit` only asked (it opens the device:
+    /// [`open_fit`](Self::open_fit)), when needed.
     ///
     /// # Errors
     /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for `--model
-    /// list` beside other names; as `menu`, [`flags`](Self::flags) and
-    /// [`ModelMenu::list`].
+    /// list` beside other names; as `menu`, `fit`, [`flags`](Self::flags)
+    /// and [`ModelMenu::list`].
     pub fn answer_early(
         &self,
         menu: impl FnOnce() -> BunsenResult<ModelMenu>,
+        fit: impl FnOnce() -> BunsenResult<Option<ModelFit>>,
         presets: &[(&str, &str)],
     ) -> BunsenResult<bool> {
         if self.stages.select_help {
@@ -151,7 +221,7 @@ impl ChooseArgs {
                 return Err(list_is_alone());
             }
             let flags = self.flags(presets)?;
-            print!("{}", menu()?.list(&flags)?);
+            print!("{}", menu()?.with_fit(fit()?).list(&flags)?);
             return Ok(true);
         }
         Ok(false)
@@ -192,6 +262,23 @@ mod tests {
     struct Args {
         #[command(flatten)]
         choose: ChooseArgs,
+    }
+
+    /// A catalog build's license is found by its summary's id, a revision
+    /// or not; an id no catalog build has has none.
+    #[test]
+    fn test_catalog_license() {
+        assert_eq!(
+            catalog_license("catalog:qwen/qwen3/qwen3-0.6b").as_deref(),
+            Some("Apache-2.0")
+        );
+        assert_eq!(
+            catalog_license("catalog:qwen/qwen3/qwen3-0.6b@main").as_deref(),
+            Some("Apache-2.0")
+        );
+        assert_eq!(catalog_license("hf:Qwen/Qwen3-0.6B"), None);
+        assert_eq!(catalog_license("catalog:no/such/build"), None);
+        assert_eq!(catalog_license("model.bin"), None);
     }
 
     #[test]
@@ -244,12 +331,25 @@ mod tests {
     }
 
     /// `--model list` takes no other `--model`; otherwise nothing is
-    /// answered early, and the menu isn't made.
+    /// answered early, and neither the menu is made nor the device opened.
     #[test]
     fn test_answer_early() {
         let menu = || -> BunsenResult<ModelMenu> { panic!("not needed") };
-        assert!(!ChooseArgs::default().answer_early(menu, &[]).unwrap());
+        let fit = || -> BunsenResult<Option<ModelFit>> { panic!("not needed") };
+        assert!(!ChooseArgs::default().answer_early(menu, fit, &[]).unwrap());
         let both = Args::try_parse_from(["x", "--model", "list", "--model", "qwen"]).unwrap();
-        assert!(both.choose.answer_early(menu, &[]).is_err());
+        assert!(both.choose.answer_early(menu, fit, &[]).is_err());
+    }
+
+    /// `--ignore-fit` opens no device: its fit is `None` whatever the
+    /// backend.
+    #[test]
+    fn test_ignore_fit_opens_nothing() {
+        let args = Args::try_parse_from(["x", "--ignore-fit"]).unwrap();
+        let fit = args
+            .choose
+            .open_fit(&BackendArgs::default(), LoadPolicy::performance())
+            .unwrap();
+        assert_eq!(fit, None);
     }
 }

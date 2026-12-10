@@ -4,7 +4,7 @@ built from the same algebra. A residual stream is perturbed by a run of branches
 information, and is added back. Only the mixers are new. bunsen builds every family in this half as one of two
 generic models: the <b>vision encoder</b> (ViT and its descendants) and the <b>staged vision encoder</b> (Swin). As in the
 conv half, each family kit is just a policy that fills their slots.</p>
-<p class="eq">model = head ∘ pool ∘ final ∘ stack ∘ norm<sub>pre</sub> ∘ tokens ∘ patch [∘ backbone]</p>
+<p class="eq">model = head ∘ pool ∘ final [∘ tail] ∘ stack ∘ norm<sub>pre</sub> ∘ tokens ∘ patch [∘ backbone]</p>
 </div>
 
 <section>
@@ -56,10 +56,12 @@ part is the token mixer: attention takes its mixing weights from the content rat
 <h2 id="board">The board</h2>
 <p>The transformer chapters draw their variants on a second fixed board. The chassis on top gains the slots the conv
 board had no use for: a backbone (hybrids only), the patch embedding, the prefix tokens and position embedding, a norm
-before the stack, and a norm on either side of the pool. Below the chassis is one encoder block, drawn as its two
+before the stack, a class-attention tail after it (CaiT and XCiT), and a norm on either side of the pool. Below the chassis is one encoder block, drawn as its two
 residual sublayers. Each sublayer has the same five sockets. The norm sockets <i>pre</i>, <i>post</i> and <i>out</i>
 encode norm placement: a variant shows its norm placement by which of them it fills.</p>
-{{circuit:tx-generic|Every socket and the kinds that can fill it. A filled PRE is pre-norm, a filled POST is res-post-norm, a filled OUT is post-norm; the image families here use the first two.}}
+{{circuit:tx-generic|Every socket and the kinds that can fill it. A filled PRE is pre-norm, a filled POST is res-post-norm, a filled OUT is post-norm; the image families here use the first two. A cross-covariance stack's block has a third sublayer, drawn on XCiT's board.}}
+<p>The chassis is drawn with its CLASS TAIL socket only for the families that have a tail. On every other board the
+stack runs straight into the final norm.</p>
 <p>As before, solid chips are injected components and link to their combinator chapter. Dashed sockets are empty
 jumpers, and <b>Δ</b> marks what a variant changes relative to its parent. The shortcut socket of the conv board is gone,
 because in a transformer block it is always the identity.</p>
@@ -71,14 +73,15 @@ because in a transformer block it is always the identity.</p>
 <thead><tr><th>slot</th><th>kinds</th><th>theory</th></tr></thead>
 <tbody>
 <tr><th>backbone</th><td>none · a headless post-activation ResNetV2 (GN + WS, SAME padding)</td><td><a href="f-vit.html#hybrid">Hybrid ViT</a></td></tr>
-<tr><th>patch embedding</th><td>patch size · bias or none · a norm on each token or none</td><td><a href="t-patch.html">Patches</a></td></tr>
+<tr><th>patch embedding</th><td>patch size · bias or none · a norm on each token or none · a conv stem of strided 3×3 convs</td><td><a href="t-patch.html">Patches</a>, <a href="t-patch.html#convstem">conv stem</a></td></tr>
 <tr><th>prefix tokens</th><td>class · distillation · <i>k</i> registers</td><td><a href="t-patch.html#tokens">Tokens</a></td></tr>
-<tr><th>position embedding</th><td>learnt absolute, over the prefix too or the patches alone · none (Swin's relative bias)</td><td><a href="t-patch.html#pos">Positions</a>, <a href="t-window.html#bias">relative bias</a></td></tr>
-<tr><th>token mixer</th><td>global multi-head attention (biases, sub-LN) · shifted-window attention (dot-product or cosine; table or CPB bias)</td><td><a href="t-attention.html">Attention</a>, <a href="t-window.html">Windows</a></td></tr>
+<tr><th>position embedding</th><td>learnt absolute, over the prefix too or the patches alone · a Fourier encoding of the grid · none (a relative bias in the attention: Swin's per window, BEiT's over the grid)</td><td><a href="t-patch.html#pos">Positions</a>, <a href="t-patch.html#fourier">Fourier</a>, <a href="t-window.html#bias">relative bias</a></td></tr>
+<tr><th>token mixer</th><td>global multi-head attention (biases, sub-LN, a grid position bias, talking heads) · shifted-window attention (dot-product or cosine; table or CPB bias) · cross-covariance attention with a local patch interaction</td><td><a href="t-attention.html">Attention</a>, <a href="t-window.html">Windows</a>, <a href="t-xca.html">XCA</a></td></tr>
 <tr><th>channel mixer</th><td>MLP (GELU, QuickGELU, tanh-GELU; ratio; sub-LN) · SwiGLU · packed SwiGLU</td><td><a href="t-mlp.html">MLP</a></td></tr>
 <tr><th>norms</th><td>kind (LayerNorm · RMSNorm, ε) · placement (pre · res-post · post) · norm before the stack</td><td><a href="t-sublayer.html">Sublayer</a></td></tr>
 <tr><th>layer scale</th><td>none · a learnt γ per channel on each residual</td><td><a href="t-sublayer.html#scale">Layer scale</a></td></tr>
-<tr><th>stages</th><td>one isotropic stack · stages opened by patch merges (norm before or after the reduction)</td><td><a href="t-merge.html">Patch merging</a></td></tr>
+<tr><th>stages</th><td>one isotropic stack, of encoder blocks or of cross-covariance blocks · stages opened by patch merges (norm before or after the reduction)</td><td><a href="t-merge.html">Patch merging</a>, <a href="t-xca.html#block">XCA block</a></td></tr>
+<tr><th>class tail</th><td>none · class-attention blocks that bring the class token after the stack, updating it alone or every token</td><td><a href="t-classattn.html">Class attention</a></td></tr>
 <tr><th>pool and its norm</th><td>token · avg · max · avgmax · map · distilled; the final norm before the pool, after it, or none</td><td><a href="t-pool.html">Pools</a></td></tr>
 </tbody></table></div>
 <p>The <a href="index.html#txmatrix">transformer slot matrix</a> on the overview shows which cells each family changes.</p>
@@ -100,7 +103,10 @@ reproduce any convolution's receptive field{{cite:cordonnier2020}}. ViT drops th
 <li><b>Patch merging is a 2×2 stride-2 conv.</b> Space-to-depth (pixel-unshuffle) followed by a 1×1
 projection{{cite:shi2016pixelshuffle}}.</li>
 <li><b>A class token is a pool spread over depth.</b> The class token is a learnt query that takes part in attention in
-every layer. The <a href="t-pool.html#map">attention pool</a> is the same idea applied once, at the end.</li>
+every layer. The <a href="t-pool.html#map">attention pool</a> is the same idea applied once, at the end, and a
+<a href="t-classattn.html">class-attention tail</a> applies it a few times.</li>
+<li><b>Cross-covariance attention is attention transposed.</b> The same projections give a map between channels
+instead of tokens, at a cost linear in the tokens (<a href="t-xca.html">XCA</a>).</li>
 </ul>
 </section>
 
@@ -108,8 +114,10 @@ every layer. The <a href="t-pool.html#map">attention pool</a> is the same idea a
 <h2 id="lowering">From a family's vocabulary to slots</h2>
 <p>This half pushes the conv half's lowering further. ViT, the CLIP towers, SigLIP, DINOv2, AIMv2, BEiT3, C-RADIO and
 the hybrids are all prefabs of <b>one</b> policy, bunsen's <code>ViTContractConfig</code>, which mirrors timm's
-<code>VisionTransformer</code> knobs{{cite:timm}}. DeiT's policy wraps it and adds distillation. Both lower to the
-vision encoder's structure. Swin's policies lower to the staged encoder, whose blocks are the same decoder-block
+<code>VisionTransformer</code> knobs{{cite:timm}}. DeiT's policy wraps it and adds distillation. BEiT's wraps it and
+changes the attention, and CaiT's wraps it and adds talking heads and the class-attention tail. XCiT has a policy of
+its own, because its stem, positions and blocks are all different parts. All of them lower to the vision encoder's
+structure. Swin's policies lower to the staged encoder, whose blocks are the same decoder-block
 combinator with window attention plugged into the token-mixer socket.</p>
 <p>So a "family" on this side is a <i>setting of knobs on one policy</i>. Several of the chapters ahead are therefore
 grouped by lineage and training story, not by kit, and the circuits show exactly which sockets each one changes.</p>

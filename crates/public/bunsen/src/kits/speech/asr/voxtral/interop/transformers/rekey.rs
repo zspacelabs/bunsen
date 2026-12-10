@@ -2,7 +2,7 @@
 
 use crate::{
     blocks::{
-        conv::ConvSeq1d,
+        maps::MapSeq1d,
         transformers::decoders::causal::CausalDecoderBlock,
     },
     burner::module::Rekey,
@@ -37,8 +37,8 @@ pub fn text_layer_rekey_voxtral() -> Rekey {
 /// `model.safetensors` onto a
 /// [`VoxtralRealtime`](crate::kits::speech::asr::voxtral::VoxtralRealtime)'s
 /// module paths: the audio tower's `embedder.conv1` and `conv2` onto its stem's
-/// 0-based [`ConvSeq1d`] blocks ([`ConvSeq1d::one_based_rekey`]), its layers by
-/// [`audio_layer_rekey`]; the projector's `linear_1` onto its stacking's
+/// 0-based [`MapSeq1d`] steps ([`MapSeq1d::one_based_conv_rekey`]), its layers
+/// by [`audio_layer_rekey`]; the projector's `linear_1` onto its stacking's
 /// projection; the text model, under `language_model.model.`, onto its
 /// language model (`language_model.lm.`): its layers by
 /// [`text_layer_rekey_voxtral`], its embedding and final norm; and everything
@@ -53,7 +53,7 @@ pub fn voxtral_realtime_rekey() -> Rekey {
             "audio_tower.",
             "audio_tower.",
             Rekey::keep_rest()
-                .mount("embedder.conv", "stem.", ConvSeq1d::one_based_rekey())
+                .mount("embedder.conv", "stem.", MapSeq1d::one_based_conv_rekey())
                 .mount_indexed("layers.", "stack.layers.", audio_layer_rekey())
                 .rename("norm.", "stack.norm."),
         )

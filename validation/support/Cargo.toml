@@ -16,3 +16,6 @@ workspace = true
 [dependencies]
 # The full default stack, as every validation crate takes it.
 bunsen = { path = "../../crates/public/bunsen" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }

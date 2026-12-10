@@ -371,6 +371,129 @@ $contracts:
       $kind: type
       $description: A `DeiTContractConfig`, as it serializes.
       $type: $object
+  beit-classifier:
+    $kind: contract
+    $description: "A BEiT image classifier: a timm hub repo's checkpoint (safetensors, or an older
+      repo's PyTorch state dict) and `config.json`."
+    $resources:
+      checkpoint:
+        $description: "The state dict: a timm hub repo's `model.safetensors`, or an older repo's
+          `pytorch_model.bin`."
+        $format:
+          - safetensors
+          - pytorch fp32
+      config:
+        $description: "A timm hub repo's `config.json`: its architecture, classes, pool and eval
+          transform."
+        $format:
+          - json
+        $optional: true
+      label_names:
+        $description: Each synset's lemmas, its readable name.
+        $format:
+          - synset-lemmas
+        $optional: true
+      labels:
+        $description: "The class labels: one `WordNet` synset per class, in class order."
+        $format:
+          - synsets
+        $optional: true
+    $args:
+      eval_transform:
+        $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
+          it serializes."
+        $type: $object
+        $optional: true
+      geometry:
+        $description: The network's geometry; without it, `config.json`'s architecture.
+        $type: geometry
+        $optional: true
+    geometry:
+      $kind: type
+      $description: A `BeitContractConfig`, as it serializes.
+      $type: $object
+  cait-classifier:
+    $kind: contract
+    $description: "A CaiT image classifier: a timm hub repo's checkpoint (safetensors, or an older
+      repo's PyTorch state dict) and `config.json`."
+    $resources:
+      checkpoint:
+        $description: "The state dict: a timm hub repo's `model.safetensors`, or an older repo's
+          `pytorch_model.bin`."
+        $format:
+          - safetensors
+          - pytorch fp32
+      config:
+        $description: "A timm hub repo's `config.json`: its architecture, classes, pool and eval
+          transform."
+        $format:
+          - json
+        $optional: true
+      label_names:
+        $description: Each synset's lemmas, its readable name.
+        $format:
+          - synset-lemmas
+        $optional: true
+      labels:
+        $description: "The class labels: one `WordNet` synset per class, in class order."
+        $format:
+          - synsets
+        $optional: true
+    $args:
+      eval_transform:
+        $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
+          it serializes."
+        $type: $object
+        $optional: true
+      geometry:
+        $description: The network's geometry; without it, `config.json`'s architecture.
+        $type: geometry
+        $optional: true
+    geometry:
+      $kind: type
+      $description: A `CaitContractConfig`, as it serializes.
+      $type: $object
+  xcit-classifier:
+    $kind: contract
+    $description: "An XCiT image classifier: a timm hub repo's checkpoint (safetensors, or an older
+      repo's PyTorch state dict) and `config.json`."
+    $resources:
+      checkpoint:
+        $description: "The state dict: a timm hub repo's `model.safetensors`, or an older repo's
+          `pytorch_model.bin`."
+        $format:
+          - safetensors
+          - pytorch fp32
+      config:
+        $description: "A timm hub repo's `config.json`: its architecture, classes, pool and eval
+          transform."
+        $format:
+          - json
+        $optional: true
+      label_names:
+        $description: Each synset's lemmas, its readable name.
+        $format:
+          - synset-lemmas
+        $optional: true
+      labels:
+        $description: "The class labels: one `WordNet` synset per class, in class order."
+        $format:
+          - synsets
+        $optional: true
+    $args:
+      eval_transform:
+        $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
+          it serializes."
+        $type: $object
+        $optional: true
+      geometry:
+        $description: The network's geometry; without it, `config.json`'s architecture.
+        $type: geometry
+        $optional: true
+    geometry:
+      $kind: type
+      $description: A `XcitContractConfig`, as it serializes.
+      $type: $object
   swin-v1-classifier:
     $kind: contract
     $description: "A Swin V1 image classifier: a timm hub repo's checkpoint (safetensors) and
@@ -449,6 +572,63 @@ $contracts:
       $kind: type
       $description: A `SwinV2ContractConfig`, as it serializes.
       $type: $object
+  yolo-classifier:
+    $kind: contract
+    $description: "A YOLO image classifier: an Ultralytics release file (a pickled module, its
+      weights in fp16) in the geometry its build states."
+    $resources:
+      checkpoint:
+        $description: "The release file: a pickle whose `model` is the pickled classifier."
+        $format:
+          - pytorch fp16
+      label_names:
+        $description: Each synset's lemmas, its readable name.
+        $format:
+          - synset-lemmas
+        $optional: true
+      labels:
+        $description: "The class labels: one `WordNet` synset per class, in class order."
+        $format:
+          - synsets
+        $optional: true
+    $args:
+      eval_transform:
+        $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
+          it serializes."
+        $type: $object
+        $optional: true
+      geometry:
+        $description: The network's generation and scale.
+        $type: geometry
+    geometry:
+      $kind: type
+      $description: "A `YoloClassifierContractConfig`, as it serializes: the loader verifies it
+        against the weights."
+      $type: $object
+  yolo-detector:
+    $kind: contract
+    $description: "A YOLO object detector: an Ultralytics release file (a pickled module, its
+      weights in fp16) in the geometry its build states."
+    $resources:
+      checkpoint:
+        $description: "The release file: a pickle whose `model` is the pickled detector, its class
+          names among its attributes."
+        $format:
+          - pytorch fp16
+    $args:
+      eval_transform:
+        $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
+          it serializes."
+        $type: $object
+        $optional: true
+      geometry:
+        $description: The network's generation and scale.
+        $type: geometry
+    geometry:
+      $kind: type
+      $description: "A `YoloDetectorContractConfig`, as it serializes: the loader verifies it
+        against the weights."
+      $type: $object
   gemma-lm:
     $kind: contract
     $description: "A Gemma 1, 2 or 3 text model, as transformers lays it out: its geometry from
@@ -481,6 +661,62 @@ $contracts:
           given.
         $format:
           - tokenizer_config.json
+  llama-lm:
+    $kind: contract
+    $description: "A Llama causal LM, as transformers lays it out (`LlamaForCausalLM`): its geometry
+      from `config.json`."
+    $resources:
+      checkpoint:
+        $description: "The weights: one file, or an index and its shards."
+        $format:
+          - safetensors
+          - safetensors-index
+      config:
+        $description: "transformers' `config.json`: the geometry, and the positions it was trained
+          on."
+        $format:
+          - json
+      generation_config:
+        $description: The stop tokens and the sampling.
+        $format:
+          - generation_config.json
+      tokenizer:
+        $format:
+          - tokenizer.json
+      tokenizer_config:
+        $description: The chat template, and the special tokens.
+        $format:
+          - tokenizer_config.json
+  mllama-lm:
+    $kind: contract
+    $description: "A Llama 3.2 Vision model, as transformers lays it out
+      (`MllamaForConditionalGeneration`): its geometry from `config.json`."
+    $resources:
+      checkpoint:
+        $description: "The weights: one file, or an index and its shards."
+        $format:
+          - safetensors
+          - safetensors-index
+      config:
+        $description: "transformers' `config.json`: the vision and text geometries, and the
+          positions it was trained on."
+        $format:
+          - json
+      generation_config:
+        $description: The stop tokens and the sampling.
+        $format:
+          - generation_config.json
+      preprocessor_config:
+        $description: "transformers' `preprocessor_config.json`: the image processor's tiles."
+        $format:
+          - json
+      tokenizer:
+        $format:
+          - tokenizer.json
+      tokenizer_config:
+        $description: The chat template, and the special tokens.
+        $format:
+          - tokenizer_config.json
   nanochat-lm:
     $kind: contract
     $description: "A nanochat GPT, as upstream's training run writes it: its geometry from the run's
@@ -502,10 +738,59 @@ $contracts:
         $description: "`tokenizer.pkl`: the pickled tiktoken encoding."
         $format:
           - tiktoken-pickle
+  olmicro-lm:
+    $kind: contract
+    $description: "An Olmicro causal LM, as its checkpoints' transformers remote code lays it out
+      (`OlmicroForCausalLM`): its geometry from `config.json`."
+    $resources:
+      checkpoint:
+        $description: "The weights: one file, or an index and its shards."
+        $format:
+          - safetensors
+          - safetensors-index
+      config:
+        $description: "transformers' `config.json`: the geometry, the positions it was trained on,
+          and the end of the text that stops a decode (`eos_token_id`; the repos have no
+          `generation_config.json`, and transformers derives one from it)."
+        $format:
+          - json
+      tokenizer:
+        $format:
+          - tokenizer.json
+      tokenizer_config:
+        $description: The special tokens.
+        $format:
+          - tokenizer_config.json
+  olmoe-lm:
+    $kind: contract
+    $description: "An OLMoE causal LM, as transformers lays it out (`OlmoeForCausalLM`), its experts
+      stored one tensor per expert: its geometry from `config.json`."
+    $resources:
+      checkpoint:
+        $description: "The weights: one file, or an index and its shards."
+        $format:
+          - safetensors
+          - safetensors-index
+      config:
+        $description: "transformers' `config.json`: the geometry, and the positions it was trained
+          on."
+        $format:
+          - json
+      generation_config:
+        $description: The stop token.
+        $format:
+          - generation_config.json
+      tokenizer:
+        $format:
+          - tokenizer.json
+      tokenizer_config:
+        $description: The chat template, and the special tokens.
+        $format:
+          - tokenizer_config.json
   qwen3-lm:
     $kind: contract
-    $description: "A dense Qwen3 causal LM, as transformers lays it out: its geometry from
-      `config.json`."
+    $description: "A Qwen3 causal LM, dense or a mixture of experts, as transformers lays it out:
+      its geometry from `config.json`."
     $resources:
       checkpoint:
         $description: "The weights: one file, or an index and its shards."
@@ -530,8 +815,8 @@ $contracts:
           - tokenizer_config.json
   qwen3.5-lm:
     $kind: contract
-    $description: "A dense Qwen3.5 checkpoint's text model, as transformers lays it out: its
-      geometry from `config.json`."
+    $description: "A Qwen3.5 checkpoint's text model, dense or a mixture of experts, as transformers
+      lays it out: its geometry from `config.json`."
     $resources:
       chat_template:
         $description: The chat template, as its own file.

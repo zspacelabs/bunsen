@@ -38,7 +38,8 @@ offsets a window allows. V2 computes it with a small network over log-spaced off
 <p>Swin has no absolute position embedding. Each head adds <span class="math">B[Δ]</span> to the score of a query–key
 pair with offset <span class="math">Δ</span>, in the spirit of relative position
 representations{{cite:shaw2018}}. The bias depends only on the offset, so it is translation-invariant like a conv
-kernel. The paper found it worth more than an absolute embedding.</p>
+kernel. The paper found it worth more than an absolute embedding. The same table, stretched over the whole patch
+grid of a ViT, is <a href="t-attention.html#relbias">BEiT's position bias</a>.</p>
 <p>A learnt table, though, only knows the offsets it was trained on. Change the window and you have to interpolate the
 table. Swin V2's <b>continuous position bias</b> (CPB) replaces the table with an MLP (2 → 512 → heads, ReLU)
 evaluated at the offsets <span class="math">Δ̂ = sign(Δ)·log(1 + |Δ|)</span>, squashed to

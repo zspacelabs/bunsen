@@ -10,6 +10,9 @@
 //!   [`map_forward`](ConvBlock2d::map_forward) runs a caller's function between
 //!   the norm and the activation; the conv net's residual unit uses it to place
 //!   a `DropBlock2d` there.
+//! - [`PreActConv`]: the pre-activation order, a norm and an activation over
+//!   the input, then the conv; and [`NormAct`], a norm and an activation alone
+//!   (a pre-activation unit's first norm). Both refuse a last-axis norm.
 //! - [`CausalConv1d`] / [`CausalConvTranspose1d`]: 1-d convolutions over each
 //!   frame's past, channels first: padded before (zeros or the edge
 //!   [replicated](CausalPadding)) and convolved unpadded; and an upsampler
@@ -22,10 +25,9 @@
 //!   depthwise convolution over each channel's past, a norm, a pointwise
 //!   expansion and projection, an optional per-channel layer scale, residual;
 //!   it carries its convolution's state across chunks.
-//! - [`ConvSeq1d`] / [`ConvSeq2d`]: blocks run in sequence. Building one
-//!   [validates](ConvSeq2dMeta::try_validate) that the sequence is non-empty
-//!   and that each block's output channels match the next block's input
-//!   channels.
+//!
+//! Sequences of conv blocks are [`MapSeq1d`](crate::blocks::maps::MapSeq1d)s
+//! and [`MapSeq2d`](crate::blocks::maps::MapSeq2d)s of conv steps.
 //!
 //! ## Lifecycle
 //!
@@ -36,7 +38,8 @@
 //!   channels, kernel, stride and the predicted output size
 //!   ([`try_output_resolution`](ConvBlock2dMeta::try_output_resolution),
 //!   computed with [`crate::ops::conv`]) read the same before and after init.
-//!   [`ConvSeq2dMeta`] folds them through a sequence.
+//!   [`MapSeq2dMeta`](crate::blocks::maps::MapSeq2dMeta) folds them through a
+//!   sequence.
 //!
 //! The 1D types follow the same pattern, with lengths in place of
 //! resolutions.
@@ -60,12 +63,10 @@ mod causal_conv_1d;
 mod causal_convnext;
 mod conv_block_1d;
 mod conv_block_2d;
-mod conv_seq_1d;
-mod conv_seq_2d;
+mod preact;
 
 pub use causal_conv_1d::*;
 pub use causal_convnext::*;
 pub use conv_block_1d::*;
 pub use conv_block_2d::*;
-pub use conv_seq_1d::*;
-pub use conv_seq_2d::*;
+pub use preact::*;

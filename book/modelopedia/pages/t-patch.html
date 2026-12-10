@@ -1,7 +1,8 @@
 <div class="prose">
 <p>A transformer works on a set of vectors. To feed it an image, the image has to be cut into tokens, and whatever
 the model should know about <i>where</i> each token came from has to be added explicitly. This chapter covers three
-combinators that do that: the patch embedding, the prefix tokens, and the learnt position embedding.</p>
+combinators that do that: the patch embedding, the prefix tokens, and the position embedding, learnt or
+computed.</p>
 </div>
 
 <section>
@@ -28,6 +29,23 @@ geometry, because its windows must tile the grid.</li>
 </ul>
 <p>On a <a href="f-vit.html#hybrid">hybrid</a>, the patch embedding cuts a conv net's feature map instead of the image,
 usually with <span class="math">p = 1</span>.</p>
+</section>
+
+<section>
+<h2 id="convstem">A conv stem as the patch embedding</h2>
+<p>The patch embedding can also be a short conv net. XCiT's reaches the same stride as a
+<span class="math">p×p</span> patchify with a run of 3×3 convs of stride 2, each followed by a batch norm, with a GELU
+between them{{cite:elnouby2021xcit}}. Three convs make 8-pixel patches and four make 16, and the width doubles at
+each step up to <span class="math">D</span>.</p>
+<figure class="fig">{{fig:conv_stem_patch}}
+<figcaption><b>One conv, or a stem.</b> Both leave a <span class="math">14×14</span> grid of width
+<span class="math">D</span> from a 224-pixel image. The stem's tokens are no longer functions of disjoint
+squares.</figcaption></figure>
+<p>This is the conv half's <a href="c-sampling.html#stems">deep stem</a> standing in the PATCH EMBED socket, and it is
+a lighter version of what a <a href="f-vit.html#hybrid">hybrid</a> does with a whole trunk in the BACKBONE socket.
+The first layers of a ViT have to learn to compare neighbouring patches from nothing. A stem hands them tokens that
+already overlap. bunsen builds it as <code>ConvPatchEmbed</code>, which reports a patch size and a grid exactly as
+a strided patch embedding does, so nothing downstream can tell the two apart.</p>
 </section>
 
 <section>
@@ -63,7 +81,27 @@ resample{{cite:beyer2023flexivit}}.</p>
 <p>The embedding is fixed to one grid. A bunsen ViT runs at the image size its embedding was learnt for; timm's
 resampling for other sizes is not in the kit. Swin has no absolute embedding at all. Its positions enter each
 window's attention as a relative bias, which is one reason it changes resolution more easily.</p>
+</section>
+
+<section>
+<h2 id="fourier">A Fourier position encoding</h2>
+<p>A position embedding need not be learnt. XCiT computes one{{cite:elnouby2021xcit}}: for each cell of the patch
+grid, sines and cosines of its row and of its column at 32 wavelengths each, spaced geometrically as in the original
+Transformer's encoding{{cite:vaswani2017}}. A learnt 1×1 conv projects those 64 features to the token width, and the
+result is added to the patch tokens.</p>
+<figure class="fig">{{fig:fourier_pos}}
+<figcaption><b>Computed, then projected.</b> The rows and columns are scaled to <span class="math">2π</span> over the
+grid's height and width, so the features of a cell depend on where it sits in the image, not on its
+index.</figcaption></figure>
+<p>The only weights are the projection's, and they do not depend on the grid. The encoding of a larger grid is a
+matter of evaluating the same functions at more points, with nothing to interpolate. It covers the patches alone:
+XCiT's class token <a href="t-classattn.html">joins after the stack</a> and never has a position.</p>
+<p>Two families do without any embedding in this socket. Swin's positions enter its windows as a relative bias, and
+<a href="f-beit.html">BEiT</a>'s enter every layer's attention the same way, over the whole grid
+(<a href="t-attention.html#relbias">relative position bias</a>).</p>
 <div class="callout defer"><span class="t">Used by</span>
 <a href="f-vit.html">ViT</a> · <a href="f-deit.html">DeiT</a> · <a href="f-clip.html">CLIP &amp; co.</a> ·
-<a href="f-dino.html">DINOv2</a> · <a href="f-swin.html">Swin</a> (patch embedding only)</div>
+<a href="f-dino.html">DINOv2</a> · <a href="f-swin.html">Swin</a> (patch embedding only) ·
+<a href="f-beit.html">BEiT</a> (no position embedding) · <a href="f-cait.html">CaiT</a> ·
+<a href="f-xcit.html">XCiT</a> (conv stem, Fourier positions)</div>
 </section>

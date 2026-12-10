@@ -28,7 +28,7 @@
   }
  },
  "runtime": "nemo_toolkit 3.1.0+6f558408d, torch 2.14.1+cpu",
- "source": "tools/gen_sortformer_v2_toy_fixtures.py: SortformerEncLabelModel(seed 11), float64",
+ "source": "validation/tools/gen_sortformer_v2_toy_fixtures.py: SortformerEncLabelModel(seed 11), float64",
  "stream": {
   "compressions": 9,
   "geometry": {

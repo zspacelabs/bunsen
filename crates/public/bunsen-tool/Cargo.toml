@@ -58,7 +58,7 @@ burn = { workspace = true }
 # cache every command loads through, `indicatif`'s progress bar on every
 # weights transfer, and the tokenizers every chat family, `decide` and Whisper
 # read text through (`tokenizer`). `speech` adds the speech kits.
-bunsen = { version = "0.46.0", path = "../bunsen", default-features = false, features = [
+bunsen = { version = "0.47.0", path = "../bunsen", default-features = false, features = [
     "kits",
     "store",
     "cache",
@@ -66,19 +66,20 @@ bunsen = { version = "0.46.0", path = "../bunsen", default-features = false, fea
     "tokenizer",
     "images",
 ] }
-bunsen-app = { version = "0.46.0", path = "../bunsen-app" }
+bunsen-app = { version = "0.47.0", path = "../bunsen-app" }
 clap = { workspace = true, features = ["derive"] }
 cpal = { workspace = true, optional = true }
 ctrlc = { workspace = true, optional = true }
 log = { workspace = true }
 # Qwen3's chat template renders through `minijinja`, with Python's string
-# methods (`minijinja-contrib`'s `pycompat`).
-minijinja = { version = "2", features = ["json", "loop_controls"] }
+# methods (`minijinja-contrib`'s `pycompat`); a map keeps its keys' order, as
+# a Python dict does (Llama Guard 3's categories).
+minijinja = { version = "2", features = ["json", "loop_controls", "preserve_order"] }
 minijinja-contrib = { version = "2", features = ["pycompat"] }
 rumqttc = { version = "0.25.1", default-features = false, optional = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
-# `embed run` writes its features as safetensors.
+# `images embed run` writes its features as safetensors.
 safetensors = { workspace = true }
 # "did you mean?" on a failed lookup.
 strsim = { workspace = true }

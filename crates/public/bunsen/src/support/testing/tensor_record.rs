@@ -2,7 +2,11 @@
 use burn::Tensor;
 use serde::Deserialize;
 
-use crate::support::testing::tensor_to_vec_as;
+use crate::support::testing::{
+    NamedTolerance,
+    TestBackend,
+    tensor_to_vec_as,
+};
 
 /// A reference tensor, recorded compactly: its shape, two sums, and every
 /// `stride`-th element of its row-major flattening.
@@ -54,8 +58,14 @@ impl TensorRecord {
         self.worst(&self.values(actual))
     }
 
-    /// Asserts `actual` is the recorded tensor, within `atol + rtol * |x|` per
+    /// Asserts `actual` is the recorded tensor, within `tolerance` on its
+    /// backend: with `tolerance`'s `(rtol, atol)` there
+    /// ([`NamedTolerance::rel_abs_on`]), within `atol + rtol * |x|` per
     /// sample, and within `rtol * abs_sum + atol` on each sum.
+    ///
+    /// With [`TOLERANCE_REPORT_ENV`](super::TOLERANCE_REPORT_ENV) set, the
+    /// comparison of the samples goes into the tolerance report, at the
+    /// caller's location.
     ///
     /// # Returns
     /// The largest absolute sample difference
@@ -64,16 +74,21 @@ impl TensorRecord {
     ///
     /// # Panics
     /// On a different shape, or any value out of tolerance; the message names
-    /// `what`, the worst sample, and its index.
+    /// `what`, the worst sample, its index, and the tolerance.
+    #[track_caller]
     pub fn assert_matches<const D: usize>(
         &self,
         what: &str,
         actual: Tensor<D>,
-        rtol: f64,
-        atol: f64,
+        tolerance: NamedTolerance,
     ) -> SampleError {
         assert_eq!(actual.dims().to_vec(), self.shape, "{what}: shape");
+        let device = actual.device();
+        let backend = TestBackend::of(&device);
+        let (rtol, atol) = tolerance.rel_abs_on(backend);
         let values = self.values(actual);
+        #[cfg(feature = "std")]
+        self.report(&device, &values, rtol, atol);
 
         let mut worst = (0.0f64, 0usize);
         for (k, expected) in self.samples.iter().enumerate() {
@@ -86,10 +101,12 @@ impl TensorRecord {
         let (excess, k) = worst;
         assert!(
             excess <= 0.0,
-            "{what}: sample {k} (element {}) is {} where the reference has {}",
+            "{what}: sample {k} (element {}) is {} where the reference has {} \
+             ({} on {backend:?}: rtol {rtol:e}, atol {atol:e})",
             k * self.stride,
             values[k * self.stride],
             self.samples[k],
+            tolerance.name,
         );
 
         let sum: f64 = values.iter().map(|&v| v as f64).sum();
@@ -97,10 +114,32 @@ impl TensorRecord {
         for (name, got, expected) in [("sum", sum, self.sum), ("abs_sum", abs_sum, self.abs_sum)] {
             assert!(
                 (got - expected).abs() <= rtol * self.abs_sum + atol,
-                "{what}: {name} is {got} where the reference has {expected}",
+                "{what}: {name} is {got} where the reference has {expected} \
+                 ({} on {backend:?}: rtol {rtol:e}, atol {atol:e})",
+                tolerance.name,
             );
         }
         self.worst(&values)
+    }
+
+    /// The samples' comparison, into the tolerance report.
+    #[cfg(feature = "std")]
+    #[track_caller]
+    fn report(
+        &self,
+        device: &burn::tensor::Device,
+        values: &[f32],
+        rtol: f64,
+        atol: f64,
+    ) {
+        let actual: Vec<f32> = values.iter().step_by(self.stride).copied().collect();
+        let expected: Vec<f32> = self.samples.iter().map(|&x| x as f32).collect();
+        super::tolerance_report::record(
+            device,
+            &actual,
+            &expected,
+            burn::tensor::Tolerance::rel_abs(rtol, atol),
+        );
     }
 
     /// `actual`'s values, row-major.
@@ -155,7 +194,10 @@ impl core::fmt::Display for SampleError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::support::testing::cpu_device;
+    use crate::support::testing::{
+        ROUNDING,
+        cpu_device,
+    };
 
     /// A record matches the tensor it describes with no error, and refuses one
     /// scaled by 1%.
@@ -170,11 +212,14 @@ mod tests {
         };
         assert_eq!(record.expected_samples(), 3);
         let tensor = || Tensor::<2>::from_data([[0.0, 1.0, 2.0], [3.0, 4.0, 5.0]], &cpu_device());
-        let exact = record.assert_matches("t", tensor(), 1e-6, 1e-6);
+        let exact = record.assert_matches("t", tensor(), ROUNDING);
         assert_eq!(exact.abs, 0.0);
         let off =
-            std::panic::catch_unwind(|| record.assert_matches("t", tensor() * 1.01, 1e-6, 1e-6));
+            std::panic::catch_unwind(|| record.assert_matches("t", tensor() * 1.01, ROUNDING));
         assert!(off.is_err());
+        // A tolerance is resolved on the tensor's backend.
+        let loose = NamedTolerance::new("t", 1e-6, 1e-6).on_backend(TestBackend::Cpu, 2e-2, 0.0);
+        record.assert_matches("t", tensor() * 1.01, loose);
     }
 
     /// The largest sample difference is measured, at its element; values

@@ -1,0 +1,303 @@
+// The YOLO classifiers' policy: a generation's layer table at a scale, lowered
+// to the generic conv net.
+
+use alloc::vec;
+
+use burn::config::Config;
+
+pub use crate::kits::images::support::ultralytics::{
+    YoloGeneration,
+    YoloScaleConfig,
+};
+use crate::{
+    blocks::{
+        images::models::{
+            classifier_head::ClassifierHeadConfig,
+            conv_net::ConvNetStructureConfig,
+        },
+        maps::MapSeq2dConfig,
+    },
+    burner::module::ToStructureConfig,
+    errors::{
+        BunsenResult,
+        ConstraintError,
+        ResultContext,
+    },
+    kits::images::support::ultralytics::{
+        YoloLayers,
+        yolo_backbone_table,
+    },
+};
+
+/// A YOLO image classifier's policy: its generation's layer table at a
+/// scale, with a classification head, lowering to the generic conv net's
+/// structure ([`ConvNetStructureConfig`]).
+///
+/// The model is the conv net: a stem of one strided `3x3` conv block; four
+/// stages, each a strided `3x3` conv block and then a cross-stage
+/// aggregation (an entry `1x1` conv whose channel halves are the bypass and
+/// the chain's input, a chain of units, the chain's input and every unit's
+/// output kept, a `1x1` fuse); a `1x1` conv block to the head's width before
+/// the global average pool; and a linear head. Every conv block is a
+/// bias-free conv, a batch norm and a `SiLU`, padded to keep its size before
+/// its stride; the attention's and the feed-forward's last blocks have no
+/// activation.
+///
+/// The units, by generation ([`YoloGeneration`]):
+/// - a wide residual pair (`YOLOv8`'s): two `3x3` conv blocks on the hidden
+///   width, the input added after them;
+/// - a narrow residual pair: the same through half the hidden width;
+/// - a nested aggregation: two `1x1` projections of the input to half its width
+///   (the chain's input and the bypass), a chain of two wide residual pairs,
+///   its last output kept, the chain's output before the bypass, a `1x1` fuse.
+///
+/// `YOLO11`'s last stage ends in an attention aggregation: halves, a chain
+/// of attention layers (each two residual steps: a spatial self-attention
+/// with one head per 64 channels, then a feed-forward of a `1x1` conv block
+/// to twice the width and one back), the last layer's output kept, the
+/// bypass first, a `1x1` fuse.
+#[derive(Config, Debug)]
+pub struct YoloClassifierContractConfig {
+    /// The generation: its layer table.
+    pub generation: YoloGeneration,
+
+    /// The size.
+    pub scale: YoloScaleConfig,
+
+    /// The classes.
+    #[config(default = 1000)]
+    pub num_classes: usize,
+
+    /// The image channels.
+    #[config(default = 3)]
+    pub in_channels: usize,
+
+    /// The channels of the conv block before the pool: the head's
+    /// features. Not scaled.
+    #[config(default = 1280)]
+    pub head_width: usize,
+
+    /// The batch norms' epsilon.
+    #[config(default = 1e-5)]
+    pub norm_eps: f64,
+
+    /// The head's dropout before its linear layer (training only).
+    #[config(default = 0.0)]
+    pub drop_rate: f64,
+}
+
+impl YoloClassifierContractConfig {
+    /// The conv net's structure.
+    ///
+    /// # Errors
+    ///
+    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a scale of no
+    /// width, no depth or no cap, nested units on a generation without them,
+    /// or no classes; as the structure's validation.
+    pub fn try_to_conv_net(&self) -> BunsenResult<ConvNetStructureConfig> {
+        const OWNER: &str = "YoloClassifierContractConfig";
+        if !(self.scale.width > 0.0 && self.scale.depth > 0.0) || self.scale.max_channels == 0 {
+            return Err(ConstraintError::custom(
+                OWNER,
+                "scale",
+                "a depth and width multiple above 0, and a cap",
+            )
+            .into());
+        }
+        if self.scale.nested_units && self.generation == YoloGeneration::V8 {
+            return Err(ConstraintError::custom(
+                OWNER,
+                "scale",
+                "nested units on YOLOv8, whose cross-stage blocks have none",
+            )
+            .into());
+        }
+        if self.num_classes == 0 {
+            return Err(ConstraintError::zero_or_empty(OWNER, "num_classes").into());
+        }
+        let layers = YoloLayers {
+            norm_eps: self.norm_eps,
+        };
+        let (stem, rows, attention) = yolo_backbone_table(self.generation);
+        let stem_width = self.scale.channels(stem);
+        let (mut stages, widths) = layers.stages(&rows, &self.scale, stem_width);
+        let mut width = widths[3];
+        if let Some((nominal, repeat)) = attention {
+            let channels = self.scale.channels(nominal);
+            stages[3]
+                .steps
+                .push(layers.attention_aggregation(channels, self.scale.repeats(repeat)));
+            width = channels;
+        }
+        let structure = ConvNetStructureConfig::new(
+            MapSeq2dConfig::convs(vec![layers.conv([self.in_channels, stem_width], 3, 2)]),
+            stages,
+            ClassifierHeadConfig::new(self.head_width, self.num_classes)
+                .with_drop_rate(self.drop_rate),
+        )
+        .with_pre_pool(Some(MapSeq2dConfig::convs(vec![layers.conv(
+            [width, self.head_width],
+            1,
+            1,
+        )])));
+        structure.try_validate()?;
+        Ok(structure)
+    }
+}
+
+impl ToStructureConfig for YoloClassifierContractConfig {
+    type Structure = ConvNetStructureConfig;
+
+    /// The conv net ([`try_to_conv_net`](Self::try_to_conv_net)).
+    ///
+    /// # Errors
+    ///
+    /// As [`try_to_conv_net`](Self::try_to_conv_net), under a frame naming
+    /// the policy.
+    fn try_to_structure(&self) -> BunsenResult<ConvNetStructureConfig> {
+        self.try_to_conv_net()
+            .context("YoloClassifierContractConfig")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        blocks::{
+            images::models::conv_net::{
+                ConvNetMeta,
+                ConvNetModel,
+            },
+            maps::{
+                MapSeq2dMeta,
+                MapStep2dConfig,
+            },
+        },
+        burner::module::ModuleInit,
+        errors::testing::ErrorMatcher,
+        support::testing::{
+            cpu_device,
+            expect_variant,
+        },
+    };
+
+    /// The size rule: widths a multiple of 8 after the cap, repeats rounded
+    /// ties-to-even with a floor of 1, a single block kept single.
+    #[test]
+    fn test_the_size_rule() {
+        let n = YoloScaleConfig::new(0.33, 0.25, 1024);
+        assert_eq!(
+            [64, 128, 256, 512, 1024].map(|c| n.channels(c)),
+            [16, 32, 64, 128, 256]
+        );
+        assert_eq!([1, 3, 6].map(|r| n.repeats(r)), [1, 1, 2]);
+        let m = YoloScaleConfig::new(0.67, 0.75, 768);
+        assert_eq!([64, 1024].map(|c| m.channels(c)), [48, 576]);
+        assert_eq!([3, 6].map(|r| m.repeats(r)), [2, 4]);
+        // 2.5 rounds to 2, as Python's `round` does.
+        assert_eq!(YoloScaleConfig::new(0.5, 1.0, 1024).repeats(5), 2);
+    }
+
+    /// A `YOLOv8` n's tree: a 16-wide stem, stages 32 to 256 wide of 1, 2, 2,
+    /// 1 pairs, a 1280-wide conv before the pool.
+    #[test]
+    fn test_v8n_lowering() {
+        let structure = YoloClassifierContractConfig::new(
+            YoloGeneration::V8,
+            YoloScaleConfig::new(0.33, 0.25, 1024),
+        )
+        .to_structure();
+        assert_eq!(structure.stem.out_channels(), Some(16));
+        let units: Vec<usize> = structure
+            .stages
+            .iter()
+            .map(|stage| {
+                expect_variant!(let MapStep2dConfig::Aggregate(agg) = &stage.steps[1], "an aggregation");
+                agg.chain.steps.len()
+            })
+            .collect();
+        assert_eq!(units, [1, 2, 2, 1]);
+        let widths: Vec<_> = structure.stages.iter().map(|s| s.out_channels()).collect();
+        assert_eq!(widths, [Some(32), Some(64), Some(128), Some(256)]);
+        expect_variant!(
+            let MapStep2dConfig::Aggregate(agg) = &structure.stages[1].steps[1],
+            "an aggregation",
+        );
+        assert_eq!(agg.concat_channels(), 4 * 32);
+        assert_eq!(
+            (structure.d_features(), structure.num_classes()),
+            (1280, 1000)
+        );
+    }
+
+    /// `YOLO26` lowers as `YOLO11` does, at every released size.
+    #[test]
+    fn test_v26_is_v11s_table() {
+        for nested in [false, true] {
+            let scale = YoloScaleConfig::new(1.0, 0.25, 512).with_nested_units(nested);
+            let lower = |generation| {
+                format!(
+                    "{:?}",
+                    YoloClassifierContractConfig::new(generation, scale)
+                        .try_to_conv_net()
+                        .unwrap()
+                )
+            };
+            assert_eq!(lower(YoloGeneration::V26), lower(YoloGeneration::V11));
+        }
+    }
+
+    /// A scale of no width, nested units on `YOLOv8`, or no classes, is
+    /// `Illegal`.
+    #[test]
+    fn test_illegal_policies() {
+        let config = |scale| YoloClassifierContractConfig::new(YoloGeneration::V8, scale);
+        ErrorMatcher::illegal()
+            .constraint("YoloClassifierContractConfig", "scale")
+            .assert_err(&config(YoloScaleConfig::new(0.33, 0.0, 1024)).try_to_structure());
+        ErrorMatcher::illegal()
+            .constraint("YoloClassifierContractConfig", "scale")
+            .assert_err(
+                &config(YoloScaleConfig::new(0.33, 0.25, 1024).with_nested_units(true))
+                    .try_to_structure(),
+            );
+        ErrorMatcher::illegal()
+            .constraint("YoloClassifierContractConfig", "num_classes")
+            .assert_err(
+                &config(YoloScaleConfig::new(0.33, 0.25, 1024))
+                    .with_num_classes(0)
+                    .try_to_structure(),
+            );
+    }
+
+    /// Stochastic depth reaches the residual pairs inside the aggregations'
+    /// chains: a `YOLOv8` n's six, ramped from 0 to the rate in net order.
+    /// `DropBlock` is refused: the classifier has no drop site.
+    #[test]
+    fn test_regularizers_reach_the_aggregations() {
+        let model: ConvNetModel = YoloClassifierContractConfig::new(
+            YoloGeneration::V8,
+            YoloScaleConfig::new(0.33, 0.25, 1024),
+        )
+        .to_structure()
+        .init(&cpu_device());
+        assert_eq!(model.residuals().count(), 6);
+
+        let rates: Vec<f64> = model
+            .clone()
+            .with_stochastic_path_depth(0.1)
+            .residuals()
+            .map(|r| r.drop_path.as_ref().map_or(0.0, |d| d.drop_prob))
+            .collect();
+        let expected = [0.0, 0.02, 0.04, 0.06, 0.08, 0.1];
+        for (got, want) in rates.iter().zip(expected) {
+            assert!((got - want).abs() < 1e-12, "{rates:?}");
+        }
+        assert_eq!(rates.len(), expected.len());
+
+        ErrorMatcher::illegal()
+            .constraint("ConvNetModel", "options")
+            .assert_err(&model.try_with_stochastic_drop_block(0.1));
+    }
+}

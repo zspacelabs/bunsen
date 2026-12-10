@@ -1,7 +1,10 @@
 //! bunsen's float32 greedy decodes against `transformers`', for every row,
 //! through every [`KVCacheStorage`].
 
-use bunsen::support::testing::DeviceMemoryGuard;
+use bunsen::support::testing::{
+    DeviceMemoryGuard,
+    performance_device,
+};
 
 use super::*;
 
@@ -9,7 +12,7 @@ use super::*;
 /// but a near-tie ([`NEAR_TIE`]), and its prefill's last logits are
 /// `transformers`'.
 fn check_row(row: &str) {
-    let device = f32_device(row);
+    let device = performance_device();
     let _memory = DeviceMemoryGuard::new(&device);
     let fixture = transformers_reference();
     let record = &fixture[row];
@@ -26,7 +29,7 @@ fn check_row(row: &str) {
             &format!("{row} {storage:?}"),
             record,
             &steps,
-            (1e-2, 5e-3),
+            TRANSFORMERS_LOGITS,
             NEAR_TIE,
         );
     }

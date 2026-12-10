@@ -12,6 +12,7 @@ use crate::{
         language::generation::qwen3_5::{
             Qwen3_5ContractConfig,
             Qwen3_5LayerKind,
+            Qwen3_5SparseMoeConfig,
         },
         support::transformers::interop::{
             TransformersConfigJson,
@@ -22,10 +23,13 @@ use crate::{
     },
 };
 
-/// The [`Qwen3_5ContractConfig`] of a `transformers` dense Qwen3.5
-/// `config.json`: a `Qwen3_5ForConditionalGeneration`'s (`model_type`
-/// `qwen3_5`, read from its `text_config`; its vision tower is not part of
-/// bunsen's model), or a bare text model's (`qwen3_5_text`).
+/// The [`Qwen3_5ContractConfig`] of a `transformers` Qwen3.5 `config.json`: a
+/// `Qwen3_5ForConditionalGeneration`'s (`model_type` `qwen3_5`, read from its
+/// `text_config`; its vision tower is not part of bunsen's model), or a bare
+/// text model's (`qwen3_5_text`); and their mixtures of experts'
+/// (`qwen3_5_moe`, `qwen3_5_moe_text`), whose experts are
+/// [`Qwen3_5SparseMoeConfig`]'s (`num_experts`, `num_experts_per_tok`,
+/// `moe_intermediate_size`, `shared_expert_intermediate_size`).
 ///
 /// The layer kinds come from `layer_types`, or without them from
 /// `full_attention_interval` (4 by default) as `transformers` derives them;
@@ -44,8 +48,7 @@ use crate::{
 /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
 /// naming the field, when the file lacks one or does not parse;
 /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
-/// field and its value, for a model bunsen's Qwen3.5 is not (a mixture of
-/// experts, `qwen3_5_moe`, among them).
+/// field and its value, for a model bunsen's Qwen3.5 is not.
 pub fn qwen3_5_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3_5ContractConfig> {
     let root = c.clone();
     let tie_default = root.bool_or("tie_word_embeddings", false)?;
@@ -55,12 +58,27 @@ pub fn qwen3_5_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3_5Contrac
             text.expect_str("model_type", "qwen3_5_text")?;
             (text, "Qwen3_5ForConditionalGeneration")
         }
+        "qwen3_5_moe" => {
+            let text = root.section("text_config")?;
+            text.expect_str("model_type", "qwen3_5_moe_text")?;
+            (text, "Qwen3_5MoeForConditionalGeneration")
+        }
         "qwen3_5_text" => (root.clone(), "Qwen3_5ForCausalLM"),
+        "qwen3_5_moe_text" => (root.clone(), "Qwen3_5MoeForCausalLM"),
         other => {
             return Err(BunsenError::unsupported(format!(
-                "config.json: `model_type` is {other:?}, not a dense Qwen3.5"
+                "config.json: `model_type` is {other:?}, not a Qwen3.5"
             )));
         }
+    };
+    let moe = match t.usize_opt("num_experts")? {
+        Some(n_experts) => Some(Qwen3_5SparseMoeConfig::new(
+            n_experts,
+            t.usize("num_experts_per_tok")?,
+            t.usize("moe_intermediate_size")?,
+            t.usize("shared_expert_intermediate_size")?,
+        )),
+        None => None,
     };
     // The tensors sit under the prefix the class lays them out at
     // (`QWEN3_5_TEXT_PREFIXES`); a config whose class is not its model type's
@@ -117,7 +135,8 @@ pub fn qwen3_5_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3_5Contrac
         t.bool_or("attn_output_gate", true)?
             .then_some(AttentionOutputGate::Elementwise),
     )
-    .with_tied_head(t.bool_or("tie_word_embeddings", tie_default)?);
+    .with_tied_head(t.bool_or("tie_word_embeddings", tie_default)?)
+    .with_moe(moe);
     let interval = t
         .usize_opt("full_attention_interval")?
         .unwrap_or(config.full_attention_interval);

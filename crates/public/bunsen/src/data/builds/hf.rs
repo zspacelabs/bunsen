@@ -544,8 +544,8 @@ impl HfProvider {
                 })?;
                 checkpoint.shards.push(ResourceShard {
                     file: entry.path.clone(),
-                    sha256,
-                    size: entry.size,
+                    sha256: Some(sha256),
+                    size: Some(entry.size),
                     sources: self
                         .urls(org, repo, &entry.path)
                         .into_iter()
@@ -653,7 +653,7 @@ impl HfProvider {
     }
 
     /// The repo's file listing, through the cache: fetched once, read from
-    /// there after.
+    /// there after ([`ResourceCache::hub_listing`]).
     #[cfg(feature = "cache")]
     fn listing(
         &self,
@@ -664,20 +664,18 @@ impl HfProvider {
             LookupError,
             LookupProblem,
             ResultContext,
-            sys_at,
         };
 
         let (org, repo) = self.split(name)?;
-        let resource = self.listing_resource(org, repo);
-        let resolved = cache.resolve(&resource);
+        let listing = cache.hub_listing(&self.listing_resource(org, repo));
         // The hub answers 401 to an anonymous caller both for a repo that is
         // not there and for a gated one.
-        let unauthorized = resolved
+        let unauthorized = listing
             .as_ref()
             .err()
             .and_then(|e| e.find::<LookupError>())
             .is_some_and(|l| l.problem == LookupProblem::Unauthorized);
-        let resolved = resolved.with_context(|| {
+        listing.with_context(|| {
             if unauthorized {
                 format!(
                     "{}:{name}: the repo does not exist, or is gated (bunsen fetches anonymously, so a gated repo is unreachable)",
@@ -686,23 +684,6 @@ impl HfProvider {
             } else {
                 format!("{}:{name}: file listing", self.name)
             }
-        })?;
-        let path = &resolved.path;
-        let file = std::fs::File::open(path)
-            .map_err(sys_at("open", path))
-            .with_context(|| format!("{}:{name}: file listing", self.name))?;
-        serde_json::from_reader(std::io::BufReader::new(file)).map_err(|e| {
-            BunsenError::from_cause(
-                BunsenErrorKind::InvalidResource,
-                ParseError::new("Hugging Face file listing")
-                    .at(path.display())
-                    .with_source(e),
-            )
-            .with_details(format!(
-                "the listing is cached unpinned; remove {} to fetch it again",
-                path.display()
-            ))
-            .context(format!("{}:{name}: file listing", self.name))
         })
     }
 }

@@ -52,7 +52,7 @@ resolution or with small patches the <span class="math">N²</span> term takes ov
 family's circuit:</p>
 <ul>
 <li><b>qkv bias</b>: on by default. The MIIL weights, timm's GAP and res-post-norm baselines, and AIMv2 drop it. Swin V2
-keeps biases on the query and value but not on the key (a key bias adds the same amount to every score in a row, and
+and BEiT keep biases on the query and value but not on the key (a key bias adds the same amount to every score in a row, and
 the softmax cancels it).</li>
 <li><b>Output-projection bias</b>: AIMv2, in the style of a language model, has no biases anywhere.</li>
 <li><b>Sub-LN</b>: BEiT3 normalizes the heads' concatenated output before <span class="math">W<sub>O</sub></span>,
@@ -60,7 +60,44 @@ following Magneto's sub-LN for stable deep training{{cite:wang2022magneto}}. It 
 branch, separate from the sublayer's own norms.</li>
 </ul>
 <p>QK-norm and the parallel and differential attention blocks of some recent timm ViTs are not in bunsen's ViT kit yet.</p>
+</section>
+
+<section>
+<h2 id="relbias">A relative position bias</h2>
+<p>Attention's scores can carry position directly. Each head adds a learnt bias
+<span class="math">B[Δ]</span> to the score of a query–key pair, chosen by the offset <span class="math">Δ</span>
+between the two tokens on the patch grid{{cite:shaw2018}}:</p>
+<p class="eq">A = softmax( Q Kᵀ / √d<sub>h</sub> + B )</p>
+<figure class="fig">{{fig:grid_bias}}
+<figcaption><b>A bias over the whole grid.</b> BEiT's table has a row for each of the
+<span class="math">(2g−1)²</span> offsets a <span class="math">g×g</span> grid allows, and three rows for the class
+token, which has no offset. Every layer has its own table.</figcaption></figure>
+<p>This is <a href="t-window.html#bias">Swin's relative position bias</a> with the window opened to the whole image,
+and bunsen builds both from one table type. BEiT uses it <i>instead of</i> a position embedding{{cite:bao2021beit}}:
+its tokens enter the stack with no position at all, and every layer is told the geometry again. On this book's
+reading, two things follow.
+The bias depends on offsets alone, so the attention is translation-equivariant over the grid in the way a conv is.
+And position is no longer mixed into the content of the stream, where later layers would have to keep it apart from
+what the patches show.</p>
+</section>
+
+<section>
+<h2 id="talking">Talking heads</h2>
+<p>The heads of ordinary attention never see each other's scores. Each computes its own map and mixes its own
+values, and they meet only at <span class="math">W<sub>O</sub></span>. Talking-heads attention inserts two small
+learnt linear maps across the head axis, one on the scores before the softmax and one on the weights after
+it{{cite:shazeer2020talking}}:</p>
+<p class="eq">A = P<sub>w</sub> · softmax( P<sub>l</sub> · (Q Kᵀ / √d<sub>h</sub>) ),&nbsp;&nbsp; P<sub>l</sub>, P<sub>w</sub> ∈ ℝ<sup>h×h</sup></p>
+<figure class="fig">{{fig:talking_heads}}
+<figcaption><b>Two mixes across heads.</b> The first lets a head's attention pattern be built from several heads'
+evidence. The second lets a head's values be routed by several heads' patterns.</figcaption></figure>
+<p>The cost is <span class="math">2h²</span> weights and two small matrix products per layer. The gain is that a
+head's map is no longer limited to what its own <span class="math">d<sub>h</sub></span>-wide queries and keys can
+express. <a href="f-cait.html">CaiT</a>'s blocks use it. The mixed weights are no longer a probability distribution:
+a row need not sum to one, and an entry may be negative.</p>
 <div class="callout defer"><span class="t">Variants</span>
 <a href="t-window.html">window attention</a> (local, shifted, with a relative bias) ·
+<a href="t-xca.html">cross-covariance attention</a> (a map over channels, not tokens) ·
+<a href="t-classattn.html">class attention</a> (one query, the class token's) ·
 <a href="t-pool.html#map">attention pooling</a> (one learnt query, once)</div>
 </section>

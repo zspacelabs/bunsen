@@ -97,13 +97,16 @@ pub struct ResourceShard {
     #[serde(rename = "$file")]
     pub file: String,
 
-    /// The shard's SHA-256, in lowercase hex.
-    #[serde(rename = "$sha256")]
-    pub sha256: String,
+    /// The shard's SHA-256, in lowercase hex. A catalog's shards are pinned
+    /// (its validation refuses one that is not); `None` only for a build at
+    /// one of its revisions, looked up without the Hub's listing at the
+    /// commit ([`ResolvedBuild::at_revision`](crate::data::catalog::ResolvedBuild::at_revision)).
+    #[serde(rename = "$sha256", default, skip_serializing_if = "Option::is_none")]
+    pub sha256: Option<String>,
 
-    /// The shard's size in bytes.
-    #[serde(rename = "$size")]
-    pub size: u64,
+    /// The shard's size in bytes; `None` when it is unpinned.
+    #[serde(rename = "$size", default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<u64>,
 
     /// Sources of this shard alone, tried before the resource's place
     /// sources.

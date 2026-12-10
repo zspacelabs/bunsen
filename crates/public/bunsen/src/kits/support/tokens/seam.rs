@@ -51,6 +51,21 @@ pub trait Tokenizer: Detokenizer {
         text: &str,
     ) -> BunsenResult<Vec<i64>>;
 
+    /// Encodes `text` as a whole document: [`encode`](Self::encode)'s ids
+    /// inside the special tokens the tokenizer adds around a text of its own
+    /// (a BOS, say): `transformers`' `tokenizer(text)`, what a base model's
+    /// prompt is. A tokenizer that adds none, the default, is
+    /// [`encode`](Self::encode).
+    ///
+    /// # Errors
+    /// As the encoder.
+    fn encode_document(
+        &self,
+        text: &str,
+    ) -> BunsenResult<Vec<i64>> {
+        self.encode(text)
+    }
+
     /// Encodes `text` as [`encode`](Self::encode) does, but with a special
     /// added token's spelling as text: `transformers`'
     /// `encode_special_tokens`, `tiktoken`'s `encode_ordinary`. An added token

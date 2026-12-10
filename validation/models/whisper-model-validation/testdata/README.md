@@ -85,7 +85,7 @@ The model's real errors, for reference: `fly` → `why`, `in this decade` →
 `validation/tools/gen_speech_fixtures.py` writes every `*.reference.json`. It needs
 `openai-whisper`; the recipe and the pinned
 versions are in the script's docstring. Run once, commit the outputs — as with
-`tools/gen_mel_fixtures.py`, regenerating is not part of CI.
+`validation/tools/gen_mel_fixtures.py`, regenerating is not part of CI.
 
 Running the gated tests needs a checkpoint, which is not in this repository.
 This crate's `build.rs` fetches and caches one under the `download` feature:

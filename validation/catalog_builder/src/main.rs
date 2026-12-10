@@ -5,6 +5,7 @@
 //! cargo catalog check  [--kit K]... [--verify-remote]
 //! cargo catalog update [--kit K]... [--verify-remote]
 //! cargo catalog timm-rows [--kit K]... [--refresh]
+//! cargo catalog revisions [--kit K]... [--refresh]
 //! ```
 //!
 //! The sources are the probe contracts in `probe_contracts/`: a
@@ -37,6 +38,10 @@
 //! Hub ([`timm_rows`]): the repos of its prefabs' names that it can load,
 //! each pinned to a revision. `cargo catalog update --kit K` then builds them.
 //!
+//! `revisions` writes each build's revision table into its source, from the
+//! Hub's branches its `$branches` glob matches ([`revisions`]): a checkpoint
+//! suite's training checkpoints, each pinned to its commit.
+//!
 //! Nothing else in the validation workspace uses this crate: the kits and
 //! their checks read the built catalog, through bunsen.
 
@@ -51,6 +56,7 @@ use clap::{
 pub mod catalog;
 pub mod layer;
 pub mod remote;
+pub mod revisions;
 pub mod timm_rows;
 pub mod tree;
 
@@ -78,6 +84,24 @@ enum Command {
     /// The repos of the kit's prefab names it can load, each pinned to its
     /// revision and card license; a row the source has keeps its pins.
     TimmRows(TimmRowsArgs),
+
+    /// Write the builds' revision tables into their sources, from the Hub.
+    ///
+    /// Each table whose `$revisions` names `$branches`: the repo's branches
+    /// the glob matches, each pinned to its commit; a revision the table has
+    /// keeps its commit.
+    Revisions(RevisionsArgs),
+}
+
+#[derive(Debug, Args)]
+struct RevisionsArgs {
+    /// Write this layer's tables; every layer's when none is named.
+    #[arg(long = "kit", value_name = "K")]
+    kits: Vec<String>,
+
+    /// Pin every revision to its branch's commit now, not only the new ones.
+    #[arg(long)]
+    refresh: bool,
 }
 
 #[derive(Debug, Args)]
@@ -152,6 +176,57 @@ fn timm_rows(
     Ok(true)
 }
 
+/// Writes the revision tables of the layers `args` names into their
+/// sources.
+fn revisions(
+    remote: &dyn remote::Remote,
+    paths: &catalog::Paths,
+    args: &RevisionsArgs,
+) -> Result<bool, String> {
+    let manifest_path = paths.sources.join(catalog::MANIFEST);
+    let manifest = catalog::parse_manifest(
+        &std::fs::read_to_string(&manifest_path)
+            .map_err(|e| format!("read {}: {e}", manifest_path.display()))?,
+    )
+    .map_err(|e| format!("{}: {e}", manifest_path.display()))?;
+    for name in &args.kits {
+        if !manifest.iter().any(|e| e.name() == name) {
+            let names: Vec<_> = manifest.iter().map(catalog::ManifestEntry::name).collect();
+            return Err(format!(
+                "no layer `{name}`; the layers are {}",
+                names.join(", ")
+            ));
+        }
+    }
+    for entry in manifest
+        .iter()
+        .filter(|e| args.kits.is_empty() || args.kits.iter().any(|n| n == e.name()))
+    {
+        let path = paths.sources.join(&entry.file);
+        let text =
+            std::fs::read_to_string(&path).map_err(|e| format!("read {}: {e}", path.display()))?;
+        let generated = revisions::generate(remote, &text, args.refresh)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        if generated.tables.is_empty() {
+            continue;
+        }
+        if generated.text != text {
+            std::fs::write(&path, &generated.text)
+                .map_err(|e| format!("write {}: {e}", path.display()))?;
+        }
+        for (build, count) in &generated.tables {
+            eprintln!("{build}: {count} revisions");
+        }
+        eprintln!(
+            "wrote {} revision tables into {}; `cargo catalog update --kit {}` builds them",
+            generated.tables.len(),
+            path.display(),
+            entry.name()
+        );
+    }
+    Ok(true)
+}
+
 fn run(cli: Cli) -> Result<bool, String> {
     let paths = catalog::Paths::of_checkout();
     let remote = remote::Http::new();
@@ -160,6 +235,7 @@ fn run(cli: Cli) -> Result<bool, String> {
         Command::Check(args) => (args, Some(false)),
         Command::Update(args) => (args, Some(true)),
         Command::TimmRows(args) => return timm_rows(&remote, &paths, args),
+        Command::Revisions(args) => return revisions(&remote, &paths, args),
     };
     let built = catalog::build(&remote, &paths, &args.options())?;
     catalog::write_dir(&built, &paths.built())?;

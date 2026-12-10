@@ -814,8 +814,8 @@ mod tests {
     }
 
     /// The Qwen3-TTS toy codec's convolutions
-    /// (`tools/gen_qwen3_tts_toy_fixtures.py`), each on its own input: the
-    /// pre-conv (`K = 3`) and the vocoder's first (`K = 7`).
+    /// (`validation/tools/gen_qwen3_tts_toy_fixtures.py`), each on its own
+    /// input: the pre-conv (`K = 3`) and the vocoder's first (`K = 7`).
     #[cfg(feature = "store")]
     #[test]
     #[serial]

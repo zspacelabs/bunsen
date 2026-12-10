@@ -1063,7 +1063,7 @@ dependencies = [
 
 [[package]]
 name = "book-snippets"
-version = "0.46.0"
+version = "0.47.0"
 dependencies = [
  "bunsen",
  "burn",
@@ -1159,7 +1159,7 @@ checksum = "72f5acc6cb2ba439de613abc23857ec3d78374d8ed5ac84e9d11336e87da8649"
 
 [[package]]
 name = "bunsen"
-version = "0.46.0"
+version = "0.47.0"
 dependencies = [
  "bunsen",
  "bunsen-catalog",
@@ -1205,16 +1205,19 @@ dependencies = [
  "tokenizers",
  "tracing",
  "tracing-subscriber",
+ "uast-core",
+ "uast-pickle",
  "ureq 3.5.1",
  "wordchipper",
  "xee-xpath",
  "xot",
+ "zip 9.3.0",
  "zyphra-textnorm",
 ]
 
 [[package]]
 name = "bunsen-app"
-version = "0.46.0"
+version = "0.47.0"
 dependencies = [
  "bunsen",
  "burn",
@@ -1232,7 +1235,7 @@ dependencies = [
 
 [[package]]
 name = "bunsen-arrow-dataloaders"
-version = "0.46.0"
+version = "0.47.0"
 dependencies = [
  "arrow",
  "burn",
@@ -1246,14 +1249,14 @@ dependencies = [
 
 [[package]]
 name = "bunsen-catalog"
-version = "0.46.0"
+version = "0.47.0"
 dependencies = [
  "include_dir",
 ]
 
 [[package]]
 name = "bunsen-contracts-macros"
-version = "0.46.0"
+version = "0.47.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1262,7 +1265,7 @@ dependencies = [
 
 [[package]]
 name = "bunsen-fetch"
-version = "0.46.0"
+version = "0.47.0"
 dependencies = [
  "bunsen-fetch",
  "document-features",
@@ -1273,7 +1276,7 @@ dependencies = [
 
 [[package]]
 name = "bunsen-firehose"
-version = "0.46.0"
+version = "0.47.0"
 dependencies = [
  "bunsen",
  "burn",
@@ -1290,7 +1293,7 @@ dependencies = [
 
 [[package]]
 name = "bunsen-firehose-image"
-version = "0.46.0"
+version = "0.47.0"
 dependencies = [
  "bunsen",
  "bunsen-firehose",
@@ -1309,7 +1312,7 @@ dependencies = [
 
 [[package]]
 name = "bunsen-test-audio"
-version = "0.46.0"
+version = "0.47.0"
 dependencies = [
  "bunsen-fetch",
  "sha2 0.11.1",
@@ -1317,14 +1320,14 @@ dependencies = [
 
 [[package]]
 name = "bunsen-test-images"
-version = "0.46.0"
+version = "0.47.0"
 dependencies = [
  "sha2 0.11.1",
 ]
 
 [[package]]
 name = "bunsen-tool"
-version = "0.46.0"
+version = "0.47.0"
 dependencies = [
  "bunsen",
  "bunsen-app",
@@ -1858,7 +1861,7 @@ dependencies = [
 
 [[package]]
 name = "burn_bug_repro"
-version = "0.46.0"
+version = "0.47.0"
 dependencies = [
  "bunsen",
  "burn",
@@ -5139,7 +5142,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dff5e3018d703f168b00dcefa540a65f1bbc50754ae32f3f5f0e43fe5ee51502"
 dependencies = [
  "icu_calendar",
- "icu_casemap",
+ "icu_casemap 1.5.1",
  "icu_collator 1.5.0",
  "icu_collections 1.5.0",
  "icu_datetime",
@@ -5186,7 +5189,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9ff0c8ae9f8d31b12e27fc385ff9ab1f3cd9b17417c665c49e4ec958c37da75f"
 dependencies = [
  "displaydoc",
- "icu_casemap_data",
+ "icu_casemap_data 1.5.1",
  "icu_collections 1.5.0",
  "icu_locid",
  "icu_properties 1.5.1",
@@ -5196,10 +5199,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "icu_casemap"
+version = "2.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1a6f143e9349267b80ae071a6ec25d4797c45756d8b2671a8b24b7b25b81ab94"
+dependencies = [
+ "icu_casemap_data 2.4.0",
+ "icu_collections 2.4.0",
+ "icu_locale_core",
+ "icu_properties 2.4.0",
+ "icu_provider 2.4.0",
+ "potential_utf",
+ "writeable 0.6.4",
+ "zerovec 0.11.9",
+]
+
+[[package]]
 name = "icu_casemap_data"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "02bd9f6276270c85a5cd54611adbbf94e993ec464a2a86a452a6c565b7ded5d9"
+
+[[package]]
+name = "icu_casemap_data"
+version = "2.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "71a5c321208537711696af55bc2ab5dad939e4f6e0aef92dd6a2555deceedf3a"
 
 [[package]]
 name = "icu_collator"
@@ -5271,6 +5296,7 @@ checksum = "fe090a42a0d3140fed8c63263ed1fecc02422cb2f4bfe55cd8de2de1b8e105dd"
 dependencies = [
  "displaydoc",
  "potential_utf",
+ "serde",
  "utf8_iter",
  "yoke 0.8.4",
  "zerofrom",
@@ -6192,7 +6218,7 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
 name = "kv-cache-bench"
-version = "0.46.0"
+version = "0.47.0"
 dependencies = [
  "bunsen",
  "bunsen-app",
@@ -6205,6 +6231,12 @@ name = "lab"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bf36173d4167ed999940f804952e6b08197cae5ad5d572eb4db150ce8ad5d58f"
+
+[[package]]
+name = "language-tags"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d4345964bb142484797b161f473a503a434de77149dd8c7427788c6e13379388"
 
 [[package]]
 name = "lazy_static"
@@ -6781,6 +6813,7 @@ version = "2.24.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "86886cf6dbf4e614b19c9a1eec9775f021869d7eadde0fc73921a81b90c9b4c9"
 dependencies = [
+ "indexmap",
  "memo-map",
  "serde",
  "serde_json",
@@ -8355,7 +8388,7 @@ checksum = "e8cf8e6a8aa66ce33f63993ffc4ea4271eb5b0530a9002db8455ea6050c77bfa"
 
 [[package]]
 name = "pretrained-catalog"
-version = "0.46.0"
+version = "0.47.0"
 dependencies = [
  "bunsen",
  "bunsen-app",
@@ -9141,7 +9174,7 @@ checksum = "8a039e64026e31b6d80d295dd4107a18c1344f2059f09d62ce1cdb8c2cad55fa"
 dependencies = [
  "ahash",
  "enum_dispatch",
- "icu_casemap",
+ "icu_casemap 1.5.1",
  "icu_collections 1.5.0",
  "icu_properties 1.5.1",
 ]
@@ -9913,7 +9946,7 @@ dependencies = [
 
 [[package]]
 name = "silero-bench"
-version = "0.46.0"
+version = "0.47.0"
 dependencies = [
  "bunsen",
  "burn",
@@ -10045,7 +10078,7 @@ checksum = "c4fdfe13e1c42e45f497416afb8dc4e783bf0e25b7be9077c1c77c5fb14cb998"
 
 [[package]]
 name = "source-checks"
-version = "0.46.0"
+version = "0.47.0"
 dependencies = [
  "clap",
  "proc-macro2",
@@ -11292,6 +11325,34 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
+name = "uast-core"
+version = "0.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9911f19a97ba5bccb39ba9fca07e80de36a879815a0ec72fd0fba22b22b39cd5"
+dependencies = [
+ "icu_casemap 2.4.0",
+ "icu_properties 2.4.0",
+ "language-tags",
+ "serde",
+ "serde_json",
+ "stacker",
+ "unicode-general-category",
+ "unicode-normalization",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "uast-pickle"
+version = "0.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8c1345324db588cb9e0803c9453b20d1fbb61d41beb16b667ba497bd414d74ad"
+dependencies = [
+ "serde",
+ "stacker",
+ "uast-core",
+]
+
+[[package]]
 name = "ucd-trie"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -11317,6 +11378,15 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "unicode-normalization"
+version = "0.1.26"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
+dependencies = [
+ "tinyvec",
+]
 
 [[package]]
 name = "unicode-normalization-alignments"

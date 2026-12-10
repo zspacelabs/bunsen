@@ -99,7 +99,14 @@ impl TtsModelArgs {
     /// # Errors
     /// As [`ChooseArgs::answer_early`].
     pub fn answer_early(&self) -> BunsenResult<bool> {
-        self.choose.answer_early(|| tts_menu(self.family), &[])
+        self.choose.answer_early(
+            || tts_menu(self.family),
+            || {
+                self.choose
+                    .open_fit(&self.device, self.precision.load_policy())
+            },
+            &[],
+        )
     }
 
     /// The chosen checkpoint, loaded, its driver configured by `driver` for
@@ -114,7 +121,8 @@ impl TtsModelArgs {
         let cache = self.cache.init()?;
         let device = self.device.open()?;
         let flags = self.choose.flags(&[])?;
-        let (mut model, family) = choose_tts_model(&self.choose.model, &flags, self.family)?;
+        let fit = self.choose.fit(&device, self.precision.load_policy());
+        let (mut model, family) = choose_tts_model(&self.choose.model, &flags, self.family, fit)?;
         if !flags.presets.presets.is_empty() {
             let presets: Vec<&str> = flags.presets.presets.iter().map(String::as_str).collect();
             model = with_presets(&model, &presets)?;

@@ -10,8 +10,8 @@ fn test_silero_vad_rekey() {
         &rekey,
         [
             ("stft_conv.weight", Some("stft.weight")),
-            ("conv1.weight", Some("encoder.blocks.0.conv.weight")),
-            ("conv4.bias", Some("encoder.blocks.3.conv.bias")),
+            ("conv1.weight", Some("encoder.steps.0.conv.weight")),
+            ("conv4.bias", Some("encoder.steps.3.conv.bias")),
             ("lstm_cell.weight_ih", Some("lstm.features.weight")),
             ("lstm_cell.bias_ih", Some("lstm.features.bias")),
             ("lstm_cell.weight_hh", Some("lstm.hidden.weight")),

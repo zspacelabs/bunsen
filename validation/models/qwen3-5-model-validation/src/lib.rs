@@ -56,7 +56,10 @@ use bunsen::{
         },
     },
     ops::transformers::attention::KVCacheStorage,
-    support::testing::TensorRecord,
+    support::testing::{
+        NamedTolerance,
+        TensorRecord,
+    },
 };
 use burn::{
     prelude::*,
@@ -68,26 +71,14 @@ use serde::Deserialize;
 /// in the order the tests run them.
 pub const ROWS: [&str; 3] = ["qwen3.5-0.8b", "qwen3.5-2b", "qwen3.5-4b"];
 
-/// The [`ROWS`] whose float32 checks run on the CPU: their embedding table,
-/// in float32, is larger than the 2 GiB a wgpu buffer binding may hold
-/// (`qwen3.5-4b`'s 248320 by 2560, 2.5 GB), and CUDA's float32 matmuls (TF32
-/// on its tensor cores) are not exact enough to hold `transformers`' float32
-/// logits to the same tolerance.
-pub const CPU_ROWS: [&str; 1] = ["qwen3.5-4b"];
-
-/// The device a float32 check of `row` runs on: the CPU for [`CPU_ROWS`],
-/// else the performance device.
-pub fn f32_device(row: &str) -> Device {
-    if CPU_ROWS.contains(&row) {
-        bunsen::support::testing::cpu_device()
-    } else {
-        bunsen::support::testing::performance_device()
-    }
-}
-
 /// The rows held to `transformers` in bf16 on CUDA alone: those too large
 /// for a float32 run on a 24 GB device.
 pub const BF16_ROWS: [&str; 1] = ["qwen3.5-9b"];
+
+/// The rows `testdata/transformers_slice.json` holds: the mixtures of
+/// experts no device holds whole, checked by their first layers alone
+/// (`slice::`).
+pub const SLICE_ROWS: [&str; 1] = ["qwen3.5-35b-a3b"];
 
 /// The fewest positions the chunk checks' prompt has: several of the delta
 /// rule's chunks of 64.
@@ -147,6 +138,23 @@ pub fn transformers_chunks_reference() -> BTreeMap<String, GreedyRecord> {
 /// Reads `testdata/transformers_bf16.json`, by row.
 pub fn transformers_bf16_reference() -> BTreeMap<String, GreedyRecord> {
     read("transformers_bf16.json")
+}
+
+/// One row's entry in `testdata/transformers_slice.json`: its first layers
+/// alone, run by `transformers` in float32.
+#[derive(Debug, Deserialize)]
+pub struct SliceRecord {
+    /// The prompt's ids.
+    pub prompt_ids: Vec<i64>,
+    /// The layers the slice keeps, from the first.
+    pub layers: usize,
+    /// The last of them's output, before the final norm, `[1, ids, width]`.
+    pub hidden: TensorRecord,
+}
+
+/// Reads `testdata/transformers_slice.json`, by row.
+pub fn transformers_slice_reference() -> BTreeMap<String, SliceRecord> {
+    read("transformers_slice.json")
 }
 
 /// The rows `testdata/chat.json` holds: one of each chat template (the
@@ -242,6 +250,15 @@ pub fn chat_replies_reference() -> BTreeMap<String, Vec<SessionRecord>> {
     read("chat_replies.json")
 }
 
+/// The tolerance of a prefill's logits against `transformers`' float32:
+/// relative `1e-2`, absolute `5e-3`.
+pub const TRANSFORMERS_LOGITS: NamedTolerance =
+    NamedTolerance::new("transformers logits", 1e-2, 5e-3);
+
+/// The tolerance of a slice's hidden states against `transformers`'
+/// float32: relative `1e-2`, absolute `1e-2`.
+pub const SLICE_HIDDEN: NamedTolerance = NamedTolerance::new("slice hidden", 1e-2, 1e-2);
+
 pub use validation_support::weights_cache;
 
 /// A Qwen3.5 pretrained by name, in f32 at least: what the f32 suites hold
@@ -299,21 +316,20 @@ pub fn argmax(logits: &Tensor<2>) -> i64 {
 }
 
 /// Holds `steps`, bunsen's decode fed `record`'s tokens, to it: the
-/// prefill's logits within `(rel, abs)` of `transformers`', and each step's
+/// prefill's logits within `tolerance` of `transformers`', and each step's
 /// argmax its token, but where `transformers`' margin is under `near_tie`.
 /// Returns how many near-ties parted them.
 pub fn check_decode(
     what: &str,
     record: &GreedyRecord,
     steps: &[Tensor<2>],
-    tolerance: (f64, f64),
+    tolerance: NamedTolerance,
     near_tie: f64,
 ) -> usize {
     let error = record.last_logits.assert_matches(
         &format!("{what} prefill logits"),
         steps[0].clone(),
-        tolerance.0,
-        tolerance.1,
+        tolerance,
     );
     let mut ties = 0;
     for (k, logits) in steps.iter().enumerate() {
@@ -360,6 +376,16 @@ mod greedy;
 #[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
 mod chunks;
 
+/// The mixtures of experts no device holds whole, by their first layers
+/// alone, against `transformers`'.
+#[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
+mod slice;
+
+/// The mixtures of experts too large for this machine's memory, checked from
+/// their checkpoints' headers alone (`header::`), on the CPU.
+#[cfg(all(test, feature = "checkpoints"))]
+mod headers;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -369,6 +395,24 @@ mod tests {
     /// several chunks and ends inside one.
     #[test]
     fn test_fixture_integrity() {
+        let slices = transformers_slice_reference();
+        assert_eq!(
+            slices.keys().map(String::as_str).collect::<Vec<_>>(),
+            SLICE_ROWS
+        );
+        for (row, record) in &slices {
+            assert_eq!(
+                record.hidden.shape[..2],
+                [1, record.prompt_ids.len()],
+                "{row}"
+            );
+            assert_eq!(
+                record.hidden.samples.len(),
+                record.hidden.expected_samples(),
+                "{row}"
+            );
+        }
+
         for (fixture, chunks) in [
             (transformers_reference(), false),
             (transformers_chunks_reference(), true),

@@ -1,0 +1,66 @@
+<div class="prose">
+<p>Olmicro is Ai2's family of small research models, five sizes from 275M to 2.7B that share one architecture and
+one training recipe{{cite:samaga2026olmicro}}. It is a hybrid in the manner of <a href="f-qwen35.html">Qwen3.5</a>,
+four gated DeltaNet layers to each attention layer, and it makes five choices Qwen3.5 does not: no positional
+encoding at all, a norm on both sides of every sublayer, a write strength that reaches 2, an output gate with its
+own weights, and an embedding that is scaled before it is normalized. bunsen builds it in the <code>olmo</code>
+kit.</p>
+</div>
+
+<section>
+<h2 id="hybrid">The hybrid stack</h2>
+<p>Every fifth layer is full attention and the rest are <a href="c-deltanet.html">gated DeltaNet</a> layers: 8 and
+2 in the 275M's ten layers, 24 and 6 in the 2.7B's thirty. The two kinds share their norms, their SwiGLU and their
+residual layout, so the family again needs two circuits that differ only inside the token mixer. The stack opens
+with four linear layers, so the stream has passed through four recurrences before the first attention layer reads
+it.</p>
+</section>
+
+<section>
+<h2 id="full">The attention layer</h2>
+<p><b>Design change.</b> Against Qwen3.5's attention layer:</p>
+<ul>
+<li><b>No positional encoding.</b> The queries and keys are not rotated. Nothing in the model is.</li>
+<li><b>Peri-norm.</b> An RMS norm before each branch and another on its output, inside the residual: the
+<a href="c-sublayer.html#sandwich">sandwich</a>. The norms store their gain as applied, not as
+<span class="math">1 + w</span>.</li>
+<li><b>The output gate has its own projection.</b> The gate is the same per-channel sigmoid before
+<span class="math">W<sub>O</sub></span>, but its weights are a matrix of their own, where Qwen3.5 packs them into
+<span class="math">W<sub>Q</sub></span> (<a href="c-attention.html#gate">the output gate</a>).</li>
+<li><b>A scaled, normalized embedding.</b> The table's rows are multiplied by <span class="math">√D</span> and then
+RMS-normalized with a learned gain (<a href="c-embed.html#order">scale order</a>). The head is a projection of its
+own.</li>
+<li><b>Heads of 128</b> with a QK-norm per head. The two smallest models do not group their heads (8 and 8). The
+others group 2:1 (16 and 8).</li>
+</ul>
+<p><b>Why.</b> A decoder with a causal mask and no positional encoding is not blind to order: the mask itself breaks
+the symmetry, and such models have been found to generalize to longer inputs at least as well as those with explicit
+positions{{cite:kazemnejad2023nope}}. In a hybrid there is a second source. The DeltaNet layers are recurrent and
+convolve their inputs, so what they write to the stream depends on order. That the attention layers can rely on
+those writes is this book's reading. The model card states only that the model has no positional encoding. Norms on
+both sides of a sublayer bound what each branch reads and what it writes{{cite:kim2025periln}}.</p>
+<p class="circuit-key">Circuit key: the top row is the chassis; the board below is one layer, drawn as its two
+residual sublayers, with the token mixer opened up in the middle panel. Solid chips are injected components (click
+one for its chapter); dashed sockets are empty. <b>Δ</b> marks the sockets a variant changes relative to its parent.</p>
+{{circuit:olmicro|Against Qwen3.5: the rotary table goes, both POST sockets fill, the gate gets its own weights, and the embedding gains a scale and a norm.}}
+</section>
+
+<section>
+<h2 id="linear">The DeltaNet layer</h2>
+<p><b>Design change.</b> The token mixer is the gated DeltaNet of Qwen3.5, with one change to the rule: the write
+strength is <span class="math">β = 2σ(·)</span>, so it ranges over (0, 2) and not (0, 1)
+(<a href="c-deltanet.html#beta">write strength</a>). Each layer has as many key heads as value heads, 8 or 16, with
+keys 128 wide and values 256, so each head's state is a 256 × 128 matrix.</p>
+<p><b>Why.</b> With β at most 1, a write can move a stored value toward the new one and no further. Past 1 it
+overshoots, and at 2 it reflects the stored value through the new one. In the algebra of the recurrence that makes
+an eigenvalue of the state's transition negative, and a recurrence needs negative eigenvalues to track anything that
+alternates, parity being the simplest case{{cite:grazzi2024negeig}}.</p>
+{{circuit:olmicro-linear|Only the token mixer changes kind; the delta rule's write strength is doubled.}}
+<p><b>Shapes.</b> 275M (10 × 640), 450M (15 × 768), 810M (15 × 1024), 1.4B (20 × 1280) and 2.7B (30 × 1536), all with
+a feed-forward eight times the width and a vocabulary of 100 352. Every intermediate training checkpoint of all five
+is published, and the kit can load any of them, since they share their final model's geometry.</p>
+<div class="callout defer"><span class="t">Structure deferred to</span>
+<a href="c-deltanet.html">the gated DeltaNet</a> · <a href="c-deltanet.html#beta">write strength</a> ·
+<a href="c-attention.html#gate">the output gate</a> · <a href="c-sublayer.html#sandwich">the sandwich</a> ·
+<a href="c-embed.html#order">scale order</a> · <a href="c-cache.html#state">two caches</a></div>
+</section>

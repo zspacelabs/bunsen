@@ -234,7 +234,8 @@ impl BunsenCatalogStack {
 }
 
 impl SelectRun {
-    /// The error for this empty result, with the stages that removed rows.
+    /// The error for this empty result, with the stages that removed rows:
+    /// each one's operation, its label when it has one, and its origin.
     pub fn empty_error(&self) -> BunsenError {
         let stages: Vec<String> = self
             .trace
@@ -242,8 +243,13 @@ impl SelectRun {
             .iter()
             .filter(|s| s.dropped > 0)
             .map(|s| {
+                let label = s
+                    .label
+                    .as_ref()
+                    .map(|l| format!(" as `{l}`"))
+                    .unwrap_or_default();
                 format!(
-                    "stage {} (`{}`, {}) dropped {}",
+                    "stage {} (`{}`{label}, {}) dropped {}",
                     s.index, s.op, s.origin, s.dropped
                 )
             })
@@ -253,6 +259,20 @@ impl SelectRun {
             message.push_str(&format!(": {}", stages.join("; ")));
         }
         query_error(message)
+    }
+
+    /// How many rows the stages labeled `label` removed; 0 when none has
+    /// that label.
+    pub fn dropped_by(
+        &self,
+        label: &str,
+    ) -> usize {
+        self.trace
+            .stages
+            .iter()
+            .filter(|s| s.label.as_deref() == Some(label))
+            .map(|s| s.dropped)
+            .sum()
     }
 }
 
@@ -626,5 +646,28 @@ mod tests {
             "{err}"
         );
         assert!(err.problem_message().contains("defaults"), "{err}");
+    }
+
+    /// The empty choice's error names a labeled stage by its label, and
+    /// `dropped_by` counts what the stages of a label removed.
+    #[test]
+    fn test_an_empty_choice_names_a_labeled_stage() {
+        let stack = fixtures::example_stack().unwrap();
+        let env = SelectEnv::new(&stack);
+        let context = SelectionContext {
+            defaults: stages("[{keep: instruct, as: chat}]"),
+            named: Vec::new(),
+        };
+        let none = SelectRequest::default().name("whisper");
+        let err = context.choose(&env, None, None, &none).unwrap_err();
+        assert!(
+            err.problem_message()
+                .contains("(`keep` as `chat`, defaults)"),
+            "{err}"
+        );
+        let composed = context.compose(&env, None, &none, true).unwrap();
+        let run = context.run_composed(&env, None, &composed).unwrap();
+        assert!(run.dropped_by("chat") > 0, "{:?}", run.trace.stages);
+        assert_eq!(run.dropped_by("no-such-label"), 0);
     }
 }

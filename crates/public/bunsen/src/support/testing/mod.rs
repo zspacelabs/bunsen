@@ -57,11 +57,13 @@
 //! float64 reference). CUDA, whose fast math and TF32 matmuls round
 //! differently, gets its own values, measured over the suite: burn's default
 //! for [`ROUNDING`], and looser ones for [`REORDER`] and [`TOY`]. A test with
-//! a tolerance of its own has no CUDA value, and may fail there; the
-//! validation crates check float32 on wgpu. The tensor assertions resolve a
-//! named tolerance on the tensor's device. A tolerance outside these says
-//! where its number comes from, and a CUDA value is an `on_backend` of a
-//! [`NamedTolerance`].
+//! a tolerance of its own has no CUDA value, and may fail there. The tensor
+//! assertions and [`TensorRecord::assert_matches`] resolve a named tolerance
+//! on the tensor's device. A tolerance outside these says where its number
+//! comes from, and a CUDA value is an `on_backend` of a [`NamedTolerance`]; a
+//! check that reduces its comparison to one number (a maximum gap, a relative
+//! RMS, a near-tie margin) holds it to a [`NamedBound`], per backend the same
+//! way.
 //!
 //! **Tightening a tolerance.** With
 //! [`BUNSEN_TEST_TOLERANCE_REPORT`](TOLERANCE_REPORT_ENV) naming a file, each
@@ -78,13 +80,16 @@
 //! # Toy fixtures
 //!
 //! A kit's toy test checks a tiny seeded model against its reference
-//! implementation's answers, which `tools/toy_fixture.py` writes into one
-//! safetensors file with the weights. [`ToyFixture`] reads the file (the
-//! `store` feature), and [`assert_io_close`] compares at the toy
+//! implementation's answers, which `validation/tools/toy_fixture.py` writes
+//! into one safetensors file with the weights. [`ToyFixture`] reads the file
+//! (the `store` feature), and [`assert_io_close`] compares at the toy
 //! tolerance. A decoder is checked through
 //! [`DecoderToy`](crate::ops::transformers::attention::testing::DecoderToy)
 //! by [`check_decoder_toy`](crate::ops::transformers::attention::testing::check_decoder_toy):
 //! its uncached logits, then a cached decode through every KV cache storage.
+//!
+//! A module test that loads a fixture's state dict by hand builds its torch
+//! `nn.Linear`s with [`torch_linear`] (the `[out, in]` weight transposed).
 //!
 //! # Seeded inputs
 //!
@@ -204,6 +209,7 @@ mod testdata;
 #[cfg(feature = "std")]
 mod tolerance_report;
 mod tolerances;
+mod torch_layers;
 #[cfg(feature = "store")]
 mod toy_fixture;
 
@@ -223,5 +229,6 @@ pub use testdata::*;
 #[cfg(feature = "std")]
 pub use tolerance_report::TOLERANCE_REPORT_ENV;
 pub use tolerances::*;
+pub use torch_layers::*;
 #[cfg(feature = "store")]
 pub use toy_fixture::*;

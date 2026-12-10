@@ -1,15 +1,21 @@
-//! # Prefix tokens and the learnt position embedding
+//! # Prefix tokens and the position embedding
 //!
 //! A vision transformer's learnt tokens before its patch tokens (a class
 //! token, a distillation token, register tokens), and the learnt absolute
 //! position embedding added to the sequence: timm's
-//! `VisionTransformer._pos_embed`.
+//! `VisionTransformer._pos_embed`. A computed
+//! [`FourierPositionEncoding`] of the patch grid may stand in for the learnt
+//! embedding.
 //!
 //! ## Discussion
 //!
-//! The distillation token is `DeiT`'s, in its distilled models.
+//! The distillation token is `DeiT`'s, in its distilled models; the Fourier
+//! position encoding `XCiT`'s.
 
-use alloc::vec::Vec;
+use alloc::{
+    string::ToString,
+    vec::Vec,
+};
 
 use burn::{
     config::Config,
@@ -25,10 +31,16 @@ use burn::{
 };
 
 use crate::{
+    blocks::images::patching::fourier_position::{
+        FourierPositionEncoding,
+        FourierPositionEncodingConfig,
+    },
     burner::module::ModuleInit,
     errors::{
         BunsenResult,
         ConstraintError,
+        ResultContext,
+        Rule,
     },
 };
 
@@ -108,6 +120,12 @@ pub struct PrefixTokensConfig {
     /// `no_embed_class`).
     #[config(default = true)]
     pub embed_prefix: bool,
+
+    /// A Fourier position encoding of the patch grid, added to the patches
+    /// alone; with it, there is no learnt position embedding (`pos_embed`
+    /// `false`). `None`, none.
+    #[config(default = "None")]
+    pub fourier_pos: Option<FourierPositionEncodingConfig>,
 }
 
 impl PrefixTokensMeta for PrefixTokensConfig {
@@ -141,7 +159,9 @@ impl PrefixTokensMeta for PrefixTokensConfig {
 ///
 /// # Errors
 /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a zero width or
-/// no patches.
+/// no patches; for a Fourier position encoding beside a learnt one, or not
+/// over the patches at the token width; as the Fourier encoding's
+/// `try_init`.
 impl ModuleInit<PrefixTokens> for PrefixTokensConfig {
     fn try_init(
         &self,
@@ -153,6 +173,40 @@ impl ModuleInit<PrefixTokens> for PrefixTokensConfig {
             }
         }
         let d = self.d_model;
+        if let Some(fourier) = &self.fourier_pos {
+            if self.pos_embed {
+                return Err(ConstraintError::custom(
+                    "PrefixTokensConfig",
+                    "fourier_pos",
+                    "a Fourier position encoding stands in for the learnt position embedding: \
+                     `pos_embed` must be false",
+                )
+                .into());
+            }
+            let [h, w] = fourier.grid;
+            for (lhs, value, rhs, expected) in [
+                (
+                    "fourier_pos.grid's cells",
+                    h * w,
+                    "n_patches",
+                    self.n_patches,
+                ),
+                ("fourier_pos.d_model", fourier.d_model, "d_model", d),
+            ] {
+                if value != expected {
+                    return Err(ConstraintError::new(
+                        "PrefixTokensConfig",
+                        "fourier_pos",
+                        Rule::Relation {
+                            lhs: (lhs.into(), value.to_string()),
+                            op: "==",
+                            rhs: (rhs.into(), expected.to_string()),
+                        },
+                    )
+                    .into());
+                }
+            }
+        }
         let param = |len: usize, std: f64| {
             Param::from_tensor(Tensor::random(
                 [1, len, d],
@@ -167,6 +221,15 @@ impl ModuleInit<PrefixTokens> for PrefixTokensConfig {
             pos_embed: self.pos_embed_len().map(|len| param(len, 0.02)),
             n_patches: self.n_patches,
             embed_prefix: self.embed_prefix,
+            fourier_pos: self
+                .fourier_pos
+                .as_ref()
+                .map(|fourier| {
+                    fourier
+                        .try_init(device)
+                        .context("the Fourier position encoding")
+                })
+                .transpose()?,
         })
     }
 }
@@ -201,6 +264,9 @@ pub struct PrefixTokens {
 
     /// Whether the position embedding covers the prefix tokens.
     pub embed_prefix: bool,
+
+    /// The Fourier position encoding of the patch grid, if any.
+    pub fourier_pos: Option<FourierPositionEncoding>,
 }
 
 impl PrefixTokensMeta for PrefixTokens {
@@ -214,6 +280,11 @@ impl PrefixTokensMeta for PrefixTokens {
         .into_iter()
         .flatten()
         .map(|p| p.dims()[2])
+        .chain(
+            self.fourier_pos
+                .as_ref()
+                .map(FourierPositionEncoding::d_model),
+        )
         .next()
         .unwrap_or(0)
     }
@@ -268,6 +339,10 @@ impl PrefixTokens {
         let with_prefix = |x: Tensor<3>| match prefix.is_empty() {
             true => x,
             false => Tensor::cat([prefix.clone(), alloc::vec![x]].concat(), 1),
+        };
+        let patches = match &self.fourier_pos {
+            Some(fourier) => patches + fourier.forward(),
+            None => patches,
         };
         match (&self.pos_embed, self.embed_prefix) {
             (None, _) => with_prefix(patches),
@@ -368,6 +443,47 @@ mod tests {
         }
     }
 
+    /// A Fourier position encoding is added to the patches, and is the
+    /// tokens' width; beside a learnt embedding, or not over the patches at
+    /// the width, it is `Illegal`.
+    #[test]
+    fn test_fourier_pos() {
+        let device = cpu_device();
+        let config = PrefixTokensConfig::new(8, 12)
+            .with_class_token(false)
+            .with_pos_embed(false)
+            .with_fourier_pos(Some(FourierPositionEncodingConfig::new([3, 4], 8)));
+        let tokens: PrefixTokens = config.init(&device);
+        assert_meta!([config, tokens] agree => d_model, n_prefix, pos_embed_len);
+        let patches: Tensor<3> = Tensor::zeros([2, 12, 8], &device);
+        let encoding = tokens.fourier_pos.as_ref().unwrap().forward();
+        assert_tensors_close(
+            &tokens.forward(patches),
+            &encoding.expand([2, -1, -1]),
+            IDENTICAL,
+        );
+        let fourier =
+            |grid: [usize; 2], d: usize| Some(FourierPositionEncodingConfig::new(grid, d));
+        for (config, message) in [
+            (
+                config.clone().with_pos_embed(true),
+                "`pos_embed` must be false",
+            ),
+            (
+                config.clone().with_fourier_pos(fourier([4, 4], 8)),
+                "fourier_pos.grid's cells (16) must be == n_patches (12)",
+            ),
+            (
+                config.clone().with_fourier_pos(fourier([3, 4], 6)),
+                "fourier_pos.d_model (6) must be == d_model (8)",
+            ),
+        ] {
+            ErrorMatcher::illegal()
+                .message_contains(message)
+                .assert_err(&config.try_init(&device));
+        }
+    }
+
     /// The class token, then the registers, then the patches; the position
     /// embedding over all of them, or over the patches before the prefix
     /// joins.
@@ -382,6 +498,7 @@ mod tests {
             pos_embed: pos.map(|p| param(p, &device)),
             n_patches: 2,
             embed_prefix,
+            fourier_pos: None,
         };
         assert_tensors_close(
             &tokens(None, true).forward(patches(&device)),
@@ -413,6 +530,7 @@ mod tests {
             pos_embed: None,
             n_patches: 2,
             embed_prefix: true,
+            fourier_pos: None,
         };
         assert_tensors_close(
             &tokens.forward(patches(&device)),

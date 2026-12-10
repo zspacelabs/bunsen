@@ -2,8 +2,9 @@
 //! is speech to text, by preset or by model family, and who spoke when;
 //! `bunsen-tool tts` is text to speech with ZONOS3-Mini or Qwen3-TTS;
 //! `bunsen-tool chat` chats with a Qwen3, Qwen3.5, Gemma or nanochat
-//! checkpoint; `bunsen-tool decide` answers typed questions about a context
-//! with a Laya decision model; `bunsen-tool text` normalizes text on its own;
+//! checkpoint; `bunsen-tool generate` continues a text with a base model;
+//! `bunsen-tool decide` answers typed questions about a context with a Laya
+//! decision model; `bunsen-tool text` normalizes text on its own;
 //! `bunsen-tool cache <path|list|clear>` manages
 //! the weights cache every command loads through; `bunsen-tool summary` lists
 //! the builds it runs, in brief; `bunsen-tool catalog` imports
@@ -23,10 +24,10 @@ use bunsen_tool::{
 };
 use bunsen_tool::{
     chat::ChatCommandGroup,
-    classify::ClassifyCommandGroup,
     decide::DecideCommandGroup,
     devices::DevicesCommand,
-    embed::EmbedCommandGroup,
+    generate::GenerateCommand,
+    images::ImagesCommandGroup,
     summary::SummaryCommand,
     support::did_you_mean,
     text::TextCommandGroup,
@@ -43,10 +44,12 @@ use clap::{
 /// spoke when; `bunsen-tool tts` is text to speech with ZONOS3-Mini or
 /// Qwen3-TTS;
 /// `bunsen-tool chat` chats with a Qwen3, Qwen3.5, Gemma or
-/// nanochat checkpoint; `bunsen-tool decide` answers typed questions about a
-/// context with a Laya decision model; `bunsen-tool classify` and
-/// `bunsen-tool embed` classify images and compute their features with a timm
-/// or torchvision checkpoint; `bunsen-tool text` normalizes text on
+/// nanochat checkpoint; `bunsen-tool generate` continues a text with a base
+/// model; `bunsen-tool decide` answers typed questions about a
+/// context with a Laya decision model; `bunsen-tool images` classifies
+/// images, computes their features and finds the objects in them (`images
+/// classify`, `images embed`, `images detect`); `bunsen-tool text` normalizes
+/// text on
 /// its own; `bunsen-tool cache` manages the weights
 /// cache every command loads through; `bunsen-tool summary` lists the builds
 /// it runs, in brief; `bunsen-tool devices` lists the backends
@@ -81,6 +84,12 @@ enum Command {
     /// checkpoints (`chat list`, `chat fetch`); `chat family` for one family's.
     Chat(Box<ChatCommandGroup>),
 
+    /// A text continued by a base model: a prompt in, its continuation out.
+    ///
+    /// Any text family's checkpoint (Olmicro, and its training checkpoints as
+    /// `row@revision`; a Llama, Qwen or Gemma), no chat template.
+    Generate(Box<GenerateCommand>),
+
     /// Typed questions about a context, answered by a Laya decision model.
     ///
     /// Answered with calibrated probabilities: a request (YAML or JSON) in
@@ -88,18 +97,12 @@ enum Command {
     /// (`decide list`, `decide fetch`).
     Decide(DecideCommandGroup),
 
-    /// Image classification with a timm or torchvision checkpoint.
+    /// Images: classification, features and object detection.
     ///
-    /// Image files to their top classes, each through the checkpoint's own
-    /// eval transform (`classify run`); and the checkpoints (`classify list`,
-    /// `classify fetch`).
-    Classify(ClassifyCommandGroup),
-
-    /// Image features with a timm or torchvision checkpoint.
-    ///
-    /// Image files to their pooled features, written as safetensors (`embed
-    /// run`).
-    Embed(EmbedCommandGroup),
+    /// One command per task: top classes (`images classify`), pooled features
+    /// (`images embed`) and objects (`images detect`), each with its
+    /// checkpoints.
+    Images(ImagesCommandGroup),
 
     /// Text normalization on its own: what TTS speaks and WER compares.
     ///
@@ -171,9 +174,9 @@ fn run(args: &Args) -> BunsenResult<()> {
         #[cfg(feature = "speech")]
         Command::Tts(cmd) => cmd.run(),
         Command::Chat(cmd) => cmd.run(),
+        Command::Generate(cmd) => cmd.run(),
         Command::Decide(cmd) => cmd.run(),
-        Command::Classify(cmd) => cmd.run(),
-        Command::Embed(cmd) => cmd.run(),
+        Command::Images(cmd) => cmd.run(),
         Command::Text(cmd) => cmd.run(),
         Command::Cache(cmd) => cmd.run(),
         Command::Catalog(cmd) => cmd.run(bunsen::data::catalog::builtin_stack()?),
@@ -216,12 +219,14 @@ mod tests {
         }
     }
 
-    /// `classify`'s and `embed`'s commands parse.
+    /// `images classify`'s and `images embed`'s commands parse; the old
+    /// top-level commands are gone.
     #[test]
     fn test_classify_and_embed_parse() {
         for argv in [
             &[
                 "bunsen-tool",
+                "images",
                 "classify",
                 "run",
                 "--model",
@@ -233,11 +238,18 @@ mod tests {
                 "cat.jpg",
                 "dog.png",
             ][..],
-            &["bunsen-tool", "classify", "run", "cat.jpg"],
-            &["bunsen-tool", "classify", "list", "--urls"],
-            &["bunsen-tool", "classify", "fetch", "timm/resnet50.a1_in1k"],
+            &["bunsen-tool", "images", "classify", "run", "cat.jpg"],
+            &["bunsen-tool", "images", "classify", "list", "--urls"],
             &[
                 "bunsen-tool",
+                "images",
+                "classify",
+                "fetch",
+                "timm/resnet50.a1_in1k",
+            ],
+            &[
+                "bunsen-tool",
+                "images",
                 "embed",
                 "run",
                 "-o",
@@ -247,7 +259,49 @@ mod tests {
         ] {
             Args::try_parse_from(argv).unwrap_or_else(|e| panic!("{argv:?}: {e}"));
         }
-        assert!(Args::try_parse_from(["bunsen-tool", "classify", "run"]).is_err());
+        assert!(Args::try_parse_from(["bunsen-tool", "images", "classify", "run"]).is_err());
+        for top in ["classify", "embed", "detect"] {
+            assert!(Args::try_parse_from(["bunsen-tool", top, "run", "cat.jpg"]).is_err());
+        }
+    }
+
+    /// `images detect`'s commands parse.
+    #[test]
+    fn test_detect_parses() {
+        for argv in [
+            &[
+                "bunsen-tool",
+                "images",
+                "detect",
+                "run",
+                "--model",
+                "ultralytics/yolov8s",
+                "--confidence",
+                "0.5",
+                "--overlap",
+                "0.6",
+                "--max-detections",
+                "10",
+                "--mode",
+                "suppression",
+                "--format",
+                "json",
+                "bus.jpg",
+                "dog.png",
+            ][..],
+            &["bunsen-tool", "images", "detect", "run", "bus.jpg"],
+            &["bunsen-tool", "images", "detect", "list", "--urls"],
+            &[
+                "bunsen-tool",
+                "images",
+                "detect",
+                "fetch",
+                "ultralytics/yolov8n",
+            ],
+        ] {
+            Args::try_parse_from(argv).unwrap_or_else(|e| panic!("{argv:?}: {e}"));
+        }
+        assert!(Args::try_parse_from(["bunsen-tool", "images", "detect", "run"]).is_err());
     }
 
     /// `tts`'s commands parse.
@@ -355,6 +409,10 @@ mod tests {
         cmd.run_into(bunsen::data::catalog::builtin_stack().unwrap(), &mut out)
             .unwrap();
         let results: Vec<&str> = out.lines().filter(|l| l.starts_with("- name:")).collect();
-        assert_eq!(results, ["- name: qwen/qwen3/qwen3-8b"], "{out}");
+        assert_eq!(
+            results,
+            ["- name: qwen/qwen3/qwen3-coder-480b-a35b-instruct"],
+            "{out}"
+        );
     }
 }

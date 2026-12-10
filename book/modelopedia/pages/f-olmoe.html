@@ -1,0 +1,40 @@
+<div class="prose">
+<p>OLMoE is Ai2's open mixture-of-experts language model{{cite:muennighoff2024olmoe}}: 6.9 billion parameters, of
+which a token uses 1.3 billion. Its layer is the Llama template with two sockets changed. The feed-forward is a
+<a href="c-moe.html">sparse mixture of experts</a>, and the attention's queries and keys are normalized, in a
+placement no other family here uses. bunsen builds it in the <code>olmo</code> kit, beside
+<a href="f-olmicro.html">Olmicro</a>, with which it shares a name and little else.</p>
+</div>
+
+<section>
+<h2 id="design">OLMoE</h2>
+<p><b>Design change.</b> Against the template:</p>
+<ul>
+<li><b>Every layer's feed-forward is a mixture of 64 experts</b>, 8 per token, each a SwiGLU with a hidden width of
+1024. The router's softmax scores weight the chosen experts as they are, without renormalizing. There is no shared
+expert and no dense layer.</li>
+<li><b>QK-norm over the whole projection.</b> The queries of all 16 heads are normalized together, as one vector of
+2048 numbers with one learned gain, and so are the keys. They are split into heads and rotated afterwards
+(<a href="c-logits.html#projection">QK-norm placements</a>).</li>
+<li><b>Full multi-head attention</b>: 16 heads of 128, with as many key and value heads.</li>
+</ul>
+<p>The rest is the template's: pre-norm RMSNorm at ε = 10⁻⁵, RoPE at θ = 10⁴ over every dimension, a plain
+embedding, and a head of its own. The model is 16 layers of width 2048 over a vocabulary of 50 304.</p>
+<p><b>Why.</b> The paper's subject is the design space of small mixtures of experts, explored in the open: how many
+experts, how many per token, whether to share one, how to route. Its conclusions are the model's settings. Finer
+experts did better, with diminishing returns past 32. A shared expert did slightly worse. Routing in which each
+token picks its experts beat routing in which each expert picks its tokens. QK-norm was kept for stability although
+it cost throughput{{cite:muennighoff2024olmoe}}. The experts are 6.4 billion of the model's 6.9 billion parameters,
+and a token runs an eighth of them.</p>
+<p><b>Slot fill.</b> embed = plain · norms = RMS ε 10⁻⁵, pre-norm · mixer = MHA, head 128, QK-norm over the
+projection, then RoPE 10⁴ · FFN = sparse MoE, 64 experts, 8 per token, weights as scored · head = own.</p>
+<p class="circuit-key">Circuit key: the top row is the chassis; the board below is one layer, drawn as its two
+residual sublayers, with the token mixer opened up in the middle panel. Solid chips are injected components (click
+one for its chapter); dashed sockets are empty. <b>Δ</b> marks the sockets a variant changes relative to its parent.</p>
+{{circuit:olmoe|Two sockets: a QK-norm over the whole projection, and a mixture of experts in the feed-forward.}}
+<p><b>Variants that are not architecture.</b> The kit's six checkpoints are two releases, 0924 and 0125, each as a
+pretrained model and as chat-tuned ones. They share one geometry.</p>
+<div class="callout defer"><span class="t">Structure deferred to</span>
+<a href="c-moe.html">mixtures of experts</a> · <a href="c-moe.html#router">the router</a> ·
+<a href="c-logits.html#projection">QK-norm over the projection</a> · <a href="algebra.html#template">the template</a></div>
+</section>

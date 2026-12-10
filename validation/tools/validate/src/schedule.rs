@@ -5,6 +5,11 @@ use std::path::Path;
 use indexmap::IndexMap;
 use serde::Deserialize;
 
+use crate::profile::{
+    Backend,
+    Check,
+};
+
 /// The validation schedule: the crates, in the file's order.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -56,6 +61,33 @@ pub struct ModelSpec {
 
     /// The variation it stands for, or repeats.
     pub varies: String,
+
+    /// The backend it is checked on whatever the run's: `flex`, the CPU, for
+    /// a model too large for a card. A model pinned to `flex` is checked in
+    /// `f32` alone.
+    #[serde(default)]
+    pub backend: Option<Backend>,
+
+    /// The kinds of check its tests have; `[model, driver]` when not given.
+    #[serde(default)]
+    pub checks: Option<Vec<Check>>,
+}
+
+impl ModelSpec {
+    /// The kinds of check its tests have.
+    pub fn checks(&self) -> Vec<Check> {
+        self.checks
+            .clone()
+            .unwrap_or_else(|| vec![Check::Model, Check::Driver])
+    }
+
+    /// The backend it is checked on in a run on `run`.
+    pub fn backend_in(
+        &self,
+        run: Backend,
+    ) -> Backend {
+        self.backend.unwrap_or(run)
+    }
 }
 
 /// A model's size, by what it fetches: `small` up to ~1 GB, `medium` up to
@@ -97,20 +129,43 @@ impl Dtype {
 
 impl ValidationSchedule {
     /// Reads the validation schedule at `path`.
+    ///
+    /// A model pinned to the CPU (`backend: flex`) and checked in another
+    /// dtype than `f32` is refused.
     pub fn load(path: &Path) -> Result<ValidationSchedule, String> {
         let text =
             std::fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
-        serde_saphyr::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
+        Self::parse(&text).map_err(|e| format!("{}: {e}", path.display()))
+    }
+
+    /// The validation schedule `text` writes, as [`load`](Self::load) reads
+    /// it.
+    pub fn parse(text: &str) -> Result<ValidationSchedule, String> {
+        let schedule: ValidationSchedule =
+            serde_saphyr::from_str(text).map_err(|e| e.to_string())?;
+        for (krate, spec) in &schedule.crates {
+            for (model, m) in &spec.models {
+                if m.backend == Some(Backend::Flex) && m.dtypes != [Dtype::F32] {
+                    return Err(format!(
+                        "{krate} {model} is pinned to flex, the CPU, which checks f32 alone"
+                    ));
+                }
+            }
+        }
+        Ok(schedule)
     }
 }
 
 /// A model id's segment in a test path: its last `/` part, `-` and `.` as
-/// `_` (`qwen3-0.6b` is `qwen3_0_6b`, `openai/base` is `base`).
+/// `_` (`qwen3-0.6b` is `qwen3_0_6b`, `openai/base` is `base`), and the `@`
+/// of a row at a revision as `__` (`m-base@stage1-step1` is
+/// `m_base__stage1_step1`).
 pub fn segment(model: &str) -> String {
     model
         .rsplit('/')
         .next()
         .unwrap_or(model)
+        .replace('@', "__")
         .replace(['-', '.'], "_")
 }
 
@@ -127,6 +182,10 @@ mod tests {
             "voxtral_mini_4b_realtime_2602"
         );
         assert_eq!(segment("sortformer-v2.1"), "sortformer_v2_1");
+        assert_eq!(
+            segment("olmicro-275m-base@stage1-step0100000"),
+            "olmicro_275m_base__stage1_step0100000"
+        );
     }
 
     /// The committed validation schedule reads, and its segments are distinct

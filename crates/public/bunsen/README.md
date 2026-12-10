@@ -14,7 +14,11 @@
   [Installing and first use](https://zspacelabs.ai/bunsen/book/organization/install.html).
 - [The API docs](https://docs.rs/bunsen/latest/bunsen/) document every type and lifecycle, with worked examples.
 
-#### Pretrained Catalog
+#### Models
+
+[The Bunsen Modelopedia](https://zspacelabs.ai/bunsen/book/organization/modelopedia.html) reads the architecture of
+every model family here as one modular algebra: the generic models, the sockets each family fills, and the
+combinators that fill them.
 
 `bunsen` ships with an extensive catalog of pretrained models, and the caching and loading mechanisms needed to load and
 run them.
@@ -177,8 +181,8 @@ run them.
 # Chat and Text Generation
 
 # contract: qwen3-lm
-# A dense Qwen3 causal LM, as transformers lays it out: its geometry from
-# `config.json`.
+# A Qwen3 causal LM, dense or a mixture of experts, as transformers lays it
+# out: its geometry from `config.json`.
 # publisher: qwen - Qwen, Alibaba Cloud's model team.
 
 * qwen/qwen3/qwen3-0.6b: [1.51 GB bf16; thinking: *thinking|no-thinking]
@@ -211,6 +215,33 @@ run them.
 * qwen/qwen3/qwen3-8b-base: [16.39 GB bf16; thinking: no-thinking]
   Qwen3-8B-Base: the pretrained model, no chat tuning.
 
+* qwen/qwen3/qwen3-30b-a3b: [61.08 GB bf16; thinking: *thinking|no-thinking]
+  Qwen3-30B-A3B: a mixture of 128 experts, 3B active; thinking and
+  non-thinking chat.
+
+* qwen/qwen3/qwen3-30b-a3b-base: [61.08 GB bf16; thinking: no-thinking]
+  Qwen3-30B-A3B-Base: the pretrained mixture of experts, no chat tuning.
+
+* qwen/qwen3/qwen3-30b-a3b-instruct-2507: [61.08 GB bf16; thinking: no-thinking]
+  Qwen3-30B-A3B-Instruct-2507: a mixture of experts; non-thinking chat,
+  256K context.
+
+* qwen/qwen3/qwen3-30b-a3b-thinking-2507: [61.08 GB bf16; thinking: thinking]
+  Qwen3-30B-A3B-Thinking-2507: a mixture of experts; thinking chat, 256K
+  context.
+
+* qwen/qwen3/qwen3-coder-30b-a3b-instruct: [61.08 GB bf16; thinking: no-thinking]
+  Qwen3-Coder-30B-A3B-Instruct: a mixture of experts for agentic coding;
+  non-thinking chat, 256K context.
+
+* qwen/qwen3/qwen3-235b-a22b: [470.21 GB bf16; thinking: *thinking|no-thinking]
+  Qwen3-235B-A22B: a mixture of 128 experts, 22B active; thinking and
+  non-thinking chat. 470 GB in bf16.
+
+* qwen/qwen3/qwen3-coder-480b-a35b-instruct: [960.32 GB bf16; thinking: no-thinking]
+  Qwen3-Coder-480B-A35B-Instruct: a mixture of 160 experts, 35B active, for
+  agentic coding; non-thinking chat, 256K context. 960 GB in bf16.
+
 * qwen/qwen3/qwen3-4b-saferl: [8.06 GB bf16; thinking: *thinking|no-thinking]
   Qwen3-4B-SafeRL: Qwen3-4B tuned for safety by reinforcement learning,
   thinking and non-thinking chat.
@@ -228,8 +259,8 @@ run them.
   Unsafe or Controversial, with its categories.
 
 # contract: qwen3.5-lm
-# A dense Qwen3.5 checkpoint's text model, as transformers lays it out: its
-# geometry from `config.json`.
+# A Qwen3.5 checkpoint's text model, dense or a mixture of experts, as
+# transformers lays it out: its geometry from `config.json`.
 # publisher: qwen - Qwen, Alibaba Cloud's model team.
 
 * qwen/qwen3.5/qwen3.5-0.8b: [1.76 GB bf16; thinking: thinking|*no-thinking]
@@ -259,6 +290,23 @@ run them.
 * qwen/qwen3.5/qwen3.5-27b: [55.58 GB bf16; thinking: *thinking|no-thinking]
   Qwen3.5-27B: thinking and non-thinking chat (its text model); 54 GB in
   bf16, more than a card holds.
+
+* qwen/qwen3.5/qwen3.5-35b-a3b: [71.92 GB bf16; thinking: *thinking|no-thinking]
+  Qwen3.5-35B-A3B: a mixture of 256 experts, 3B active; thinking and
+  non-thinking chat (its text model); 72 GB in bf16, more than a card
+  holds.
+
+* qwen/qwen3.5/qwen3.5-35b-a3b-base: [71.92 GB bf16; thinking: no-thinking]
+  Qwen3.5-35B-A3B-Base: the pretrained model, no chat tuning (its text
+  model).
+
+* qwen/qwen3.5/qwen3.5-122b-a10b: [250.19 GB bf16; thinking: *thinking|no-thinking]
+  Qwen3.5-122B-A10B: a mixture of 256 experts, 10B active; thinking and
+  non-thinking chat (its text model). 250 GB in bf16.
+
+* qwen/qwen3.5/qwen3.5-397b-a17b: [806.81 GB bf16; thinking: *thinking|no-thinking]
+  Qwen3.5-397B-A17B: a mixture of 512 experts, 17B active; thinking and
+  non-thinking chat (its text model). 807 GB in bf16.
 
 # contract: gemma-lm
 # A Gemma 1, 2 or 3 text model, as transformers lays it out: its geometry
@@ -307,6 +355,56 @@ run them.
 * gemma/gemma/gemma-7b-it: [17.09 GB bf16; thinking: no-thinking]
   Gemma 7B (Gemma 1), instruction-tuned.
 
+# contract: llama-lm
+# A Llama causal LM, as transformers lays it out (`LlamaForCausalLM`): its
+# geometry from `config.json`.
+# publisher: meta - Meta, Llama's authors.
+
+* meta/llama/llama-2-7b: [13.48 GB f16; thinking: no-thinking]
+  Llama 2 7B: the pretrained model.
+
+* meta/llama/llama-2-7b-chat: [13.48 GB f16; thinking: no-thinking]
+  Llama 2 7B Chat: dialogue, as the `[INST]` turn format.
+
+* meta/llama/llama-2-13b: [26.03 GB f16; thinking: no-thinking]
+  Llama 2 13B: the pretrained model.
+
+* meta/llama/llama-2-13b-chat: [26.03 GB f16; thinking: no-thinking]
+  Llama 2 13B Chat: dialogue, as the `[INST]` turn format.
+
+* meta/llama/llama-3-8b: [16.07 GB bf16; thinking: no-thinking]
+  Llama 3 8B: the pretrained model.
+
+* meta/llama/llama-3-8b-instruct: [16.07 GB bf16; thinking: no-thinking]
+  Llama 3 8B Instruct: dialogue.
+
+* meta/llama/llama-3.1-8b: [16.07 GB bf16; thinking: no-thinking]
+  Llama 3.1 8B: the pretrained model, multilingual, 128K positions.
+
+* meta/llama/llama-3.1-8b-instruct: [16.07 GB bf16; thinking: no-thinking]
+  Llama 3.1 8B Instruct: multilingual dialogue and tool use, 128K
+  positions.
+
+* meta/llama/llama-3.2-1b: [2.48 GB bf16; thinking: no-thinking]
+  Llama 3.2 1B: the pretrained model, multilingual.
+
+* meta/llama/llama-3.2-1b-instruct: [2.48 GB bf16; thinking: no-thinking]
+  Llama 3.2 1B Instruct: multilingual dialogue and tool use.
+
+* meta/llama/llama-3.2-3b: [6.43 GB bf16; thinking: no-thinking]
+  Llama 3.2 3B: the pretrained model, multilingual.
+
+* meta/llama/llama-3.2-3b-instruct: [6.43 GB bf16; thinking: no-thinking]
+  Llama 3.2 3B Instruct: multilingual dialogue and tool use.
+
+* meta/llama/llama-guard-3-1b: [3.01 GB bf16; thinking: no-thinking]
+  Llama Guard 3 1B: safety moderation, rating a prompt or a reply safe or
+  unsafe, with its categories.
+
+* meta/llama/llama-guard-3-8b: [16.07 GB bf16; thinking: no-thinking]
+  Llama Guard 3 8B: safety moderation, rating a prompt or a reply safe or
+  unsafe, with its categories.
+
 # contract: nanochat-lm
 # A nanochat GPT, as upstream's training run writes it: its geometry from
 # the run's `meta_*.json`.
@@ -337,6 +435,63 @@ run them.
   nitishpandey04's d18 after SFT (step 478): upstream's 2026 model, 702M,
   chat.
 
+# contract: olmoe-lm
+# An OLMoE causal LM, as transformers lays it out (`OlmoeForCausalLM`), its
+# experts stored one tensor per expert: its geometry from `config.json`.
+# publisher: allenai - Ai2, the Allen Institute for AI, OLMo's authors.
+
+* allenai/olmoe/olmoe-1b-7b-0924: [13.84 GB bf16; thinking: no-thinking]
+  OLMoE-1B-7B-0924: the base model, a mixture of 64 experts, 8 per token
+  (1.3B parameters active of 6.9B). Its training checkpoints,
+  `step<n>-tokens<m>B`, are its revisions.
+
+* allenai/olmoe/olmoe-1b-7b-0924-sft: [13.84 GB bf16; thinking: no-thinking]
+  OLMoE-1B-7B-0924-SFT: the 0924 base model, instruction-tuned; chat.
+
+* allenai/olmoe/olmoe-1b-7b-0924-instruct: [13.84 GB bf16; thinking: no-thinking]
+  OLMoE-1B-7B-0924-Instruct: the 0924 SFT model after DPO; chat. Its KTO
+  and other variants are its revisions.
+
+* allenai/olmoe/olmoe-1b-7b-0125: [27.68 GB f32; thinking: no-thinking]
+  OLMoE-1B-7B-0125: the January 2025 base model, stored in f32. Its stage-2
+  ingredient checkpoints are its revisions.
+
+* allenai/olmoe/olmoe-1b-7b-0125-dpo: [13.84 GB bf16; thinking: no-thinking]
+  OLMoE-1B-7B-0125-DPO: the 0125 base model, instruction-tuned and then
+  DPO'd; chat.
+
+* allenai/olmoe/olmoe-1b-7b-0125-instruct: [13.84 GB bf16; thinking: no-thinking]
+  OLMoE-1B-7B-0125-Instruct: the 0125 DPO model after RLVR; chat. Its RL
+  steps are its revisions.
+
+# bunsen-tool generate ...
+# Text Continuation
+
+# contract: olmicro-lm
+# An Olmicro causal LM, as its checkpoints' transformers remote code lays
+# it out (`OlmicroForCausalLM`): its geometry from `config.json`.
+# publisher: allenai - Ai2, the Allen Institute for AI, OLMo's authors.
+
+* allenai/olmicro/olmicro-275m-base: [558.1 MB; thinking: no-thinking]
+  Olmicro 275M: the base model, 10 layers of width 640, after its
+  long-context extension.
+
+* allenai/olmicro/olmicro-450m-base: [915.5 MB; thinking: no-thinking]
+  Olmicro 450M: the base model, 15 layers of width 768, after its
+  long-context extension.
+
+* allenai/olmicro/olmicro-810m-base: [1.63 GB; thinking: no-thinking]
+  Olmicro 810M: the base model, 15 layers of width 1024, after its
+  long-context extension.
+
+* allenai/olmicro/olmicro-1.4b-base: [2.85 GB; thinking: no-thinking]
+  Olmicro 1.4B: the base model, 20 layers of width 1280, after its
+  long-context extension.
+
+* allenai/olmicro/olmicro-2.7b-base: [5.38 GB; thinking: no-thinking]
+  Olmicro 2.7B: the base model, 30 layers of width 1536, after its
+  long-context extension.
+
 # bunsen-tool decide ...
 # Typed Decisions
 
@@ -358,7 +513,7 @@ run them.
   Laya, typed decisions: the English model trained on typed questions,
   prompts of 1024 tokens.
 
-# bunsen-tool classify ...
+# bunsen-tool images classify ...
 # Image Classification
 
 # contract: resnet-classifier
@@ -1164,6 +1319,56 @@ run them.
 
 * timm/regnetz_040_h.ra3_in1k: [117.1 MB]
   timm's `regnetz_040_h`, its `ra3_in1k` weights.
+
+# contract: yolo-classifier
+# A YOLO image classifier: an Ultralytics release file (a pickled module,
+# its weights in fp16) in the geometry its build states.
+# publisher: ultralytics - Ultralytics, the YOLO releases' publisher.
+
+* ultralytics/yolov8n-cls: [6.3 MB f16]
+  Ultralytics YOLOv8n-cls (nano), an ImageNet-1k classifier.
+
+* ultralytics/yolov8s-cls: [13.6 MB f16]
+  Ultralytics YOLOv8s-cls (small), an ImageNet-1k classifier.
+
+* ultralytics/yolov8m-cls: [35.0 MB f16]
+  Ultralytics YOLOv8m-cls (medium), an ImageNet-1k classifier.
+
+* ultralytics/yolov8l-cls: [75.9 MB f16]
+  Ultralytics YOLOv8l-cls (large), an ImageNet-1k classifier.
+
+* ultralytics/yolov8x-cls: [115.8 MB f16]
+  Ultralytics YOLOv8x-cls (extra-large), an ImageNet-1k classifier.
+
+* ultralytics/yolo11n-cls: [6.5 MB f16]
+  Ultralytics YOLO11n-cls (nano), an ImageNet-1k classifier.
+
+* ultralytics/yolo11s-cls: [14.4 MB f16]
+  Ultralytics YOLO11s-cls (small), an ImageNet-1k classifier.
+
+* ultralytics/yolo11m-cls: [24.2 MB f16]
+  Ultralytics YOLO11m-cls (medium), an ImageNet-1k classifier.
+
+* ultralytics/yolo11l-cls: [29.3 MB f16]
+  Ultralytics YOLO11l-cls (large), an ImageNet-1k classifier.
+
+* ultralytics/yolo11x-cls: [60.4 MB f16]
+  Ultralytics YOLO11x-cls (extra-large), an ImageNet-1k classifier.
+
+* ultralytics/yolo26n-cls: [6.5 MB f16]
+  Ultralytics YOLO26n-cls (nano), an ImageNet-1k classifier.
+
+* ultralytics/yolo26s-cls: [14.4 MB f16]
+  Ultralytics YOLO26s-cls (small), an ImageNet-1k classifier.
+
+* ultralytics/yolo26m-cls: [24.2 MB f16]
+  Ultralytics YOLO26m-cls (medium), an ImageNet-1k classifier.
+
+* ultralytics/yolo26l-cls: [29.3 MB f16]
+  Ultralytics YOLO26l-cls (large), an ImageNet-1k classifier.
+
+* ultralytics/yolo26x-cls: [60.4 MB f16]
+  Ultralytics YOLO26x-cls (extra-large), an ImageNet-1k classifier.
 
 # contract: vit-classifier
 # A ViT image encoder, or classifier: a timm hub repo's checkpoint
@@ -2193,6 +2398,216 @@ run them.
 * timm/deit3_huge_patch14_224.fb_in22k_ft_in1k: [2.53 GB]
   timm's `deit3_huge_patch14_224`, its `fb_in22k_ft_in1k` weights.
 
+# contract: beit-classifier
+# A BEiT image classifier: a timm hub repo's checkpoint (safetensors, or an
+# older repo's PyTorch state dict) and `config.json`.
+# publisher: timm - pytorch-image-models (timm), Ross Wightman's.
+
+* timm/beit_base_patch16_224.in22k_ft_in22k: [414.0 MB]
+  timm's `beit_base_patch16_224`, its `in22k_ft_in22k` weights.
+
+* timm/beit_base_patch16_224.in22k_ft_in22k_in1k: [350.6 MB]
+  timm's `beit_base_patch16_224`, its `in22k_ft_in22k_in1k` weights.
+
+* timm/beit_base_patch16_384.in22k_ft_in22k_in1k: [379.7 MB]
+  timm's `beit_base_patch16_384`, its `in22k_ft_in22k_in1k` weights.
+
+* timm/beit_large_patch16_224.in22k_ft_in22k: [1.31 GB]
+  timm's `beit_large_patch16_224`, its `in22k_ft_in22k` weights.
+
+* timm/beit_large_patch16_224.in22k_ft_in22k_in1k: [1.23 GB]
+  timm's `beit_large_patch16_224`, its `in22k_ft_in22k_in1k` weights.
+
+* timm/beit_large_patch16_384.in22k_ft_in22k_in1k: [1.28 GB]
+  timm's `beit_large_patch16_384`, its `in22k_ft_in22k_in1k` weights.
+
+* timm/beit_large_patch16_512.in22k_ft_in22k_in1k: [1.43 GB]
+  timm's `beit_large_patch16_512`, its `in22k_ft_in22k_in1k` weights.
+
+* timm/beitv2_base_patch16_224.in1k_ft_in1k: [350.6 MB]
+  timm's `beitv2_base_patch16_224`, its `in1k_ft_in1k` weights.
+
+* timm/beitv2_base_patch16_224.in1k_ft_in22k: [414.0 MB]
+  timm's `beitv2_base_patch16_224`, its `in1k_ft_in22k` weights.
+
+* timm/beitv2_base_patch16_224.in1k_ft_in22k_in1k: [350.6 MB]
+  timm's `beitv2_base_patch16_224`, its `in1k_ft_in22k_in1k` weights.
+
+* timm/beitv2_large_patch16_224.in1k_ft_in1k: [1.23 GB]
+  timm's `beitv2_large_patch16_224`, its `in1k_ft_in1k` weights.
+
+* timm/beitv2_large_patch16_224.in1k_ft_in22k: [1.31 GB]
+  timm's `beitv2_large_patch16_224`, its `in1k_ft_in22k` weights.
+
+* timm/beitv2_large_patch16_224.in1k_ft_in22k_in1k: [1.23 GB]
+  timm's `beitv2_large_patch16_224`, its `in1k_ft_in22k_in1k` weights.
+
+# contract: cait-classifier
+# A CaiT image classifier: a timm hub repo's checkpoint (safetensors, or an
+# older repo's PyTorch state dict) and `config.json`.
+# publisher: timm - pytorch-image-models (timm), Ross Wightman's.
+
+* timm/cait_xxs24_224.fb_dist_in1k: [48.6 MB]
+  timm's `cait_xxs24_224`, its `fb_dist_in1k` weights.
+
+* timm/cait_xxs24_384.fb_dist_in1k: [48.9 MB]
+  timm's `cait_xxs24_384`, its `fb_dist_in1k` weights.
+
+* timm/cait_xxs36_224.fb_dist_in1k: [70.0 MB]
+  timm's `cait_xxs36_224`, its `fb_dist_in1k` weights.
+
+* timm/cait_xxs36_384.fb_dist_in1k: [70.3 MB]
+  timm's `cait_xxs36_384`, its `fb_dist_in1k` weights.
+
+* timm/cait_xs24_384.fb_dist_in1k: [107.5 MB]
+  timm's `cait_xs24_384`, its `fb_dist_in1k` weights.
+
+* timm/cait_s24_224.fb_dist_in1k: [188.5 MB]
+  timm's `cait_s24_224`, its `fb_dist_in1k` weights.
+
+* timm/cait_s24_384.fb_dist_in1k: [189.0 MB]
+  timm's `cait_s24_384`, its `fb_dist_in1k` weights.
+
+* timm/cait_s36_384.fb_dist_in1k: [274.3 MB]
+  timm's `cait_s36_384`, its `fb_dist_in1k` weights.
+
+* timm/cait_m36_384.fb_dist_in1k: [1.09 GB]
+  timm's `cait_m36_384`, its `fb_dist_in1k` weights.
+
+* timm/cait_m48_448.fb_dist_in1k: [1.43 GB]
+  timm's `cait_m48_448`, its `fb_dist_in1k` weights.
+
+# contract: xcit-classifier
+# An XCiT image classifier: a timm hub repo's checkpoint (safetensors, or
+# an older repo's PyTorch state dict) and `config.json`.
+# publisher: timm - pytorch-image-models (timm), Ross Wightman's.
+
+* timm/xcit_nano_12_p16_224.fb_dist_in1k: [13.0 MB]
+  timm's `xcit_nano_12_p16_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_nano_12_p16_224.fb_in1k: [13.0 MB]
+  timm's `xcit_nano_12_p16_224`, its `fb_in1k` weights.
+
+* timm/xcit_nano_12_p16_384.fb_dist_in1k: [13.0 MB]
+  timm's `xcit_nano_12_p16_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_tiny_12_p16_224.fb_dist_in1k: [27.7 MB]
+  timm's `xcit_tiny_12_p16_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_tiny_12_p16_224.fb_in1k: [27.7 MB]
+  timm's `xcit_tiny_12_p16_224`, its `fb_in1k` weights.
+
+* timm/xcit_tiny_12_p16_384.fb_dist_in1k: [27.7 MB]
+  timm's `xcit_tiny_12_p16_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_small_12_p16_224.fb_dist_in1k: [105.8 MB]
+  timm's `xcit_small_12_p16_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_small_12_p16_224.fb_in1k: [105.8 MB]
+  timm's `xcit_small_12_p16_224`, its `fb_in1k` weights.
+
+* timm/xcit_small_12_p16_384.fb_dist_in1k: [105.8 MB]
+  timm's `xcit_small_12_p16_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_tiny_24_p16_224.fb_dist_in1k: [49.3 MB]
+  timm's `xcit_tiny_24_p16_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_tiny_24_p16_224.fb_in1k: [49.3 MB]
+  timm's `xcit_tiny_24_p16_224`, its `fb_in1k` weights.
+
+* timm/xcit_tiny_24_p16_384.fb_dist_in1k: [49.3 MB]
+  timm's `xcit_tiny_24_p16_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_small_24_p16_224.fb_dist_in1k: [191.6 MB]
+  timm's `xcit_small_24_p16_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_small_24_p16_224.fb_in1k: [191.6 MB]
+  timm's `xcit_small_24_p16_224`, its `fb_in1k` weights.
+
+* timm/xcit_small_24_p16_384.fb_dist_in1k: [191.6 MB]
+  timm's `xcit_small_24_p16_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_medium_24_p16_224.fb_dist_in1k: [338.5 MB]
+  timm's `xcit_medium_24_p16_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_medium_24_p16_224.fb_in1k: [338.5 MB]
+  timm's `xcit_medium_24_p16_224`, its `fb_in1k` weights.
+
+* timm/xcit_medium_24_p16_384.fb_dist_in1k: [338.5 MB]
+  timm's `xcit_medium_24_p16_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_large_24_p16_224.fb_dist_in1k: [757.4 MB]
+  timm's `xcit_large_24_p16_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_large_24_p16_224.fb_in1k: [757.4 MB]
+  timm's `xcit_large_24_p16_224`, its `fb_in1k` weights.
+
+* timm/xcit_large_24_p16_384.fb_dist_in1k: [757.4 MB]
+  timm's `xcit_large_24_p16_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_nano_12_p8_224.fb_dist_in1k: [13.0 MB]
+  timm's `xcit_nano_12_p8_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_nano_12_p8_224.fb_in1k: [13.0 MB]
+  timm's `xcit_nano_12_p8_224`, its `fb_in1k` weights.
+
+* timm/xcit_nano_12_p8_384.fb_dist_in1k: [13.0 MB]
+  timm's `xcit_nano_12_p8_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_tiny_12_p8_224.fb_dist_in1k: [27.6 MB]
+  timm's `xcit_tiny_12_p8_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_tiny_12_p8_224.fb_in1k: [27.6 MB]
+  timm's `xcit_tiny_12_p8_224`, its `fb_in1k` weights.
+
+* timm/xcit_tiny_12_p8_384.fb_dist_in1k: [27.6 MB]
+  timm's `xcit_tiny_12_p8_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_small_12_p8_224.fb_dist_in1k: [105.7 MB]
+  timm's `xcit_small_12_p8_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_small_12_p8_224.fb_in1k: [105.7 MB]
+  timm's `xcit_small_12_p8_224`, its `fb_in1k` weights.
+
+* timm/xcit_small_12_p8_384.fb_dist_in1k: [105.7 MB]
+  timm's `xcit_small_12_p8_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_tiny_24_p8_224.fb_dist_in1k: [49.3 MB]
+  timm's `xcit_tiny_24_p8_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_tiny_24_p8_224.fb_in1k: [49.3 MB]
+  timm's `xcit_tiny_24_p8_224`, its `fb_in1k` weights.
+
+* timm/xcit_tiny_24_p8_384.fb_dist_in1k: [49.3 MB]
+  timm's `xcit_tiny_24_p8_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_small_24_p8_224.fb_dist_in1k: [191.4 MB]
+  timm's `xcit_small_24_p8_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_small_24_p8_224.fb_in1k: [191.4 MB]
+  timm's `xcit_small_24_p8_224`, its `fb_in1k` weights.
+
+* timm/xcit_small_24_p8_384.fb_dist_in1k: [191.4 MB]
+  timm's `xcit_small_24_p8_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_medium_24_p8_224.fb_dist_in1k: [338.2 MB]
+  timm's `xcit_medium_24_p8_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_medium_24_p8_224.fb_in1k: [338.2 MB]
+  timm's `xcit_medium_24_p8_224`, its `fb_in1k` weights.
+
+* timm/xcit_medium_24_p8_384.fb_dist_in1k: [338.2 MB]
+  timm's `xcit_medium_24_p8_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_large_24_p8_224.fb_dist_in1k: [756.7 MB]
+  timm's `xcit_large_24_p8_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_large_24_p8_224.fb_in1k: [756.7 MB]
+  timm's `xcit_large_24_p8_224`, its `fb_in1k` weights.
+
+* timm/xcit_large_24_p8_384.fb_dist_in1k: [756.7 MB]
+  timm's `xcit_large_24_p8_384`, its `fb_dist_in1k` weights.
+
 # contract: swin-v1-classifier
 # A Swin V1 image classifier: a timm hub repo's checkpoint (safetensors)
 # and `config.json`.
@@ -2299,6 +2714,59 @@ run them.
 * timm/swinv2_large_window12to24_192to384.ms_in22k_ft_in1k: [814.3 MB]
   timm's `swinv2_large_window12to24_192to384`, its `ms_in22k_ft_in1k`
   weights.
+
+# bunsen-tool images detect ...
+# Object Detection
+
+# contract: yolo-detector
+# A YOLO object detector: an Ultralytics release file (a pickled module,
+# its weights in fp16) in the geometry its build states.
+# publisher: ultralytics - Ultralytics, the YOLO releases' publisher.
+
+* ultralytics/yolov8n: [6.5 MB f16]
+  Ultralytics YOLOv8n (nano), a COCO 80-class object detector.
+
+* ultralytics/yolov8s: [22.6 MB f16]
+  Ultralytics YOLOv8s (small), a COCO 80-class object detector.
+
+* ultralytics/yolov8m: [52.1 MB f16]
+  Ultralytics YOLOv8m (medium), a COCO 80-class object detector.
+
+* ultralytics/yolov8l: [87.8 MB f16]
+  Ultralytics YOLOv8l (large), a COCO 80-class object detector.
+
+* ultralytics/yolov8x: [136.9 MB f16]
+  Ultralytics YOLOv8x (extra large), a COCO 80-class object detector.
+
+* ultralytics/yolo11n: [5.6 MB f16]
+  Ultralytics YOLO11n (nano), a COCO 80-class object detector.
+
+* ultralytics/yolo11s: [19.3 MB f16]
+  Ultralytics YOLO11s (small), a COCO 80-class object detector.
+
+* ultralytics/yolo11m: [40.7 MB f16]
+  Ultralytics YOLO11m (medium), a COCO 80-class object detector.
+
+* ultralytics/yolo11l: [51.4 MB f16]
+  Ultralytics YOLO11l (large), a COCO 80-class object detector.
+
+* ultralytics/yolo11x: [114.6 MB f16]
+  Ultralytics YOLO11x (extra-large), a COCO 80-class object detector.
+
+* ultralytics/yolo26n: [5.5 MB f16]
+  Ultralytics YOLO26n (nano), a COCO 80-class object detector.
+
+* ultralytics/yolo26s: [20.4 MB f16]
+  Ultralytics YOLO26s (small), a COCO 80-class object detector.
+
+* ultralytics/yolo26m: [44.3 MB f16]
+  Ultralytics YOLO26m (medium), a COCO 80-class object detector.
+
+* ultralytics/yolo26l: [53.2 MB f16]
+  Ultralytics YOLO26l (large), a COCO 80-class object detector.
+
+* ultralytics/yolo26x: [118.7 MB f16]
+  Ultralytics YOLO26x (extra-large), a COCO 80-class object detector.
 ```
 
 <!-- /card -->

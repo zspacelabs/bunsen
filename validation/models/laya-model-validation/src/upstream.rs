@@ -15,6 +15,8 @@ use bunsen::{
     },
     support::testing::{
         DeviceMemoryGuard,
+        NamedTolerance,
+        TestBackend,
         performance_device,
     },
 };
@@ -23,15 +25,25 @@ use super::*;
 
 /// The encoder's and the head's float32 tolerance against upstream's: two
 /// float32 implementations of a 28-layer encoder, relative and absolute.
-const ENCODER_TOL: (f64, f64) = (1e-3, 5e-3);
+///
+/// On CUDA, whose TF32 matmuls round differently: relative `1e-3` and absolute
+/// `9e-2`, about twice its largest error in validation's cuda f32 pass
+/// (4.5e-2).
+const ENCODER_TOL: NamedTolerance =
+    NamedTolerance::new("encoder", 1e-3, 5e-3).on_backend(TestBackend::Cuda, 1e-3, 9e-2);
 
 /// The logits' tolerance, relative and absolute: the act head's logits run
 /// to thousands (its first act's probability is 1 to f32), where f32 holds
 /// a few parts in 10^7.
-const LOGITS_TOL: (f64, f64) = (1e-4, 5e-3);
+///
+/// On CUDA, whose TF32 matmuls round differently: relative `7e-4` and
+/// absolute `5e-3`, about twice its largest error in validation's cuda f32
+/// pass (an act logit off by 3.2e-4 of itself).
+const LOGITS_TOL: NamedTolerance =
+    NamedTolerance::new("logits", 1e-4, 5e-3).on_backend(TestBackend::Cuda, 7e-4, 5e-3);
 
 /// The calibrated probabilities' tolerance, absolute.
-const PROBABILITY_TOL: (f64, f64) = (0.0, 1e-3);
+const PROBABILITY_TOL: NamedTolerance = NamedTolerance::new("probabilities", 0.0, 1e-3);
 
 fn int_tensor<const D: usize>(
     values: Vec<i64>,
@@ -41,7 +53,8 @@ fn int_tensor<const D: usize>(
     Tensor::from_data(TensorData::new(values, shape), device)
 }
 
-/// Asserts `got` is `want`, each value within `atol + rtol * |want|`.
+/// Asserts `got` is `want`, each value within `atol + rtol * |want|`, with
+/// `tolerance`'s `(rtol, atol)` on `backend`.
 ///
 /// # Returns
 /// The largest absolute difference.
@@ -49,13 +62,16 @@ fn close(
     what: &str,
     got: &[f64],
     want: &[f64],
-    (rtol, atol): (f64, f64),
+    tolerance: NamedTolerance,
+    backend: TestBackend,
 ) -> f64 {
+    let (rtol, atol) = tolerance.rel_abs_on(backend);
     assert_eq!(got.len(), want.len(), "{what}: length");
     for (g, w) in got.iter().zip(want) {
         assert!(
             (g - w).abs() <= atol + rtol * w.abs(),
-            "{what}: {got:?} where upstream has {want:?}"
+            "{what}: {got:?} where upstream has {want:?} ({} on {backend:?})",
+            tolerance.name
         );
     }
     got.iter()
@@ -81,6 +97,7 @@ fn to_f64(x: Tensor<2>) -> Vec<f64> {
 /// upstream's calibrated probabilities.
 fn check_row(row: &str) {
     let device = performance_device();
+    let backend = TestBackend::of(&device);
     let _memory = DeviceMemoryGuard::new(&device);
     let fixture = upstream_reference();
     let record = &fixture[row];
@@ -120,12 +137,10 @@ fn check_row(row: &str) {
                 .forward(ids.clone(), None)
                 .select(1, int_tensor(rows, [1 + k], &device))
                 .squeeze_dim::<2>(0);
-            let error = expected.encoder.assert_matches(
-                &format!("{what}: encoder"),
-                states,
-                ENCODER_TOL.0,
-                ENCODER_TOL.1,
-            );
+            let error =
+                expected
+                    .encoder
+                    .assert_matches(&format!("{what}: encoder"), states, ENCODER_TOL);
             worst_encoder = worst_encoder.max(error.abs);
 
             let markers = int_tensor(
@@ -142,12 +157,14 @@ fn check_row(row: &str) {
                 &to_f64(out.logits),
                 &expected.logits,
                 LOGITS_TOL,
+                backend,
             ));
             close(
                 &format!("{what}: act logits"),
                 &to_f64(out.act_logits),
                 &expected.act_logits,
                 LOGITS_TOL,
+                backend,
             );
         }
 
@@ -169,12 +186,14 @@ fn check_row(row: &str) {
                 &got,
                 &expected.probabilities,
                 PROBABILITY_TOL,
+                backend,
             ));
             close(
                 &format!("{what}: act probability"),
                 &[answer.act_probability],
                 &[expected.act_probability],
                 PROBABILITY_TOL,
+                backend,
             );
             if answer.kind == LayaQuestionKind::Noul {
                 assert_eq!(answer.probabilities[1].0, "true", "{what}");

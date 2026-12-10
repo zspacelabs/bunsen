@@ -10,10 +10,14 @@ use bunsen::{
         BunsenResult,
         sys_at,
     },
-    kits::support::model_config::ChatTemplateSource,
+    kits::support::model_config::{
+        ChatTemplateSource,
+        MessageContent,
+    },
 };
 use minijinja::Environment;
 use serde::Serialize;
+use time::OffsetDateTime;
 
 /// One turn of a conversation, as a chat template reads it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -81,11 +85,122 @@ const NAME: &str = "chat";
 /// tokenizer's special tokens (`bos_token`, `eos_token`, `pad_token`,
 /// `unk_token`) as `transformers` passes them: Gemma's opens with
 /// `{{ bos_token }}`. A Qwen3 template reads `enable_thinking` (absent unless
-/// given) and `add_generation_prompt`; it renders no tools here.
+/// given) and `add_generation_prompt`; it renders no tools here. It may call
+/// `strftime_now(format)`, which `transformers` provides (Llama 3.1's and
+/// 3.2's date their system turn by it): the date and time now, in UTC, or the
+/// time [`with_now`](Self::with_now) fixes. A
+/// message's `content` is a string, or, under
+/// [`MessageContent::Parts`], a list of one text part, as a template that
+/// filters parts by type reads it (Llama Guard 3 1B's).
 #[derive(Debug)]
 pub struct ChatTemplate {
     env: Environment<'static>,
     special_tokens: BTreeMap<String, String>,
+    message_content: MessageContent,
+}
+
+/// Adds `strftime_now(format)` to `env`: `now()` formatted by Python's
+/// `strftime` directives ([`strftime`]).
+fn add_strftime_now(
+    env: &mut Environment<'static>,
+    now: impl Fn() -> OffsetDateTime + Send + Sync + 'static,
+) {
+    env.add_function(
+        "strftime_now",
+        move |format: String| -> Result<String, minijinja::Error> {
+            strftime(now(), &format)
+                .map_err(|e| minijinja::Error::new(minijinja::ErrorKind::InvalidOperation, e))
+        },
+    );
+}
+
+/// `at` formatted as Python's `strftime` formats it, for the directives a
+/// chat template's date uses: `%d`, `%e`, `%m`, `%y`, `%Y`, `%b`, `%B`,
+/// `%a`, `%A`, `%j`, `%H`, `%I`, `%M`, `%S`, `%p` and `%%`, in the C locale.
+///
+/// # Errors
+/// The directive, when it is another.
+pub fn strftime(
+    at: OffsetDateTime,
+    format: &str,
+) -> Result<String, String> {
+    const MONTHS: [&str; 12] = [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ];
+    const DAYS: [&str; 7] = [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+        "Sunday",
+    ];
+    let month = MONTHS[usize::from(u8::from(at.month())) - 1];
+    let day = DAYS[usize::from(at.weekday().number_days_from_monday())];
+    let hour12 = match at.hour() % 12 {
+        0 => 12,
+        h => h,
+    };
+    let mut out = String::new();
+    let mut chars = format.chars();
+    while let Some(c) = chars.next() {
+        if c != '%' {
+            out.push(c);
+            continue;
+        }
+        let directive = chars.next().ok_or("a format ending in `%`")?;
+        let piece = match directive {
+            'd' => format!("{:02}", at.day()),
+            'e' => format!("{:2}", at.day()),
+            'm' => format!("{:02}", u8::from(at.month())),
+            'y' => format!("{:02}", at.year().rem_euclid(100)),
+            'Y' => at.year().to_string(),
+            'b' => month[..3].to_string(),
+            'B' => month.to_string(),
+            'a' => day[..3].to_string(),
+            'A' => day.to_string(),
+            'j' => format!("{:03}", at.ordinal()),
+            'H' => format!("{:02}", at.hour()),
+            'I' => format!("{hour12:02}"),
+            'M' => format!("{:02}", at.minute()),
+            'S' => format!("{:02}", at.second()),
+            'p' => (if at.hour() < 12 { "AM" } else { "PM" }).to_string(),
+            '%' => "%".to_string(),
+            other => return Err(format!("`strftime_now`: no `%{other}` directive here")),
+        };
+        out.push_str(&piece);
+    }
+    Ok(out)
+}
+
+/// A message as a template that reads content parts sees it: its content a
+/// list of one `{"type": "text", "text": ...}` part.
+#[derive(Serialize)]
+struct PartsMessage<'a> {
+    role: &'a str,
+    content: [TextPart<'a>; 1],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reasoning_content: Option<&'a str>,
+}
+
+/// One text part of a [`PartsMessage`].
+#[derive(Serialize)]
+struct TextPart<'a> {
+    #[serde(rename = "type")]
+    kind: &'static str,
+    text: &'a str,
 }
 
 /// A `tokenizer_config.json`'s special tokens, by their template names: each
@@ -207,6 +322,28 @@ impl ChatTemplate {
         }
     }
 
+    /// This template, reading each message's content as `message_content`
+    /// says.
+    pub fn with_message_content(
+        self,
+        message_content: MessageContent,
+    ) -> Self {
+        Self {
+            message_content,
+            ..self
+        }
+    }
+
+    /// This template, its `strftime_now` reading `now` rather than the
+    /// clock: a render that does not change with the date.
+    pub fn with_now(
+        mut self,
+        now: OffsetDateTime,
+    ) -> Self {
+        add_strftime_now(&mut self.env, move || now);
+        self
+    }
+
     /// A template from its Jinja source.
     ///
     /// # Errors
@@ -226,11 +363,13 @@ impl ChatTemplate {
                 ))
             },
         );
+        add_strftime_now(&mut env, OffsetDateTime::now_utc);
         env.add_template_owned(NAME, source.to_string())
             .map_err(|e| BunsenError::invalid_resource("a chat template").with_cause(e))?;
         Ok(Self {
             env,
             special_tokens: BTreeMap::new(),
+            message_content: MessageContent::Text,
         })
     }
 
@@ -252,6 +391,22 @@ impl ChatTemplate {
         enable_thinking: Option<bool>,
     ) -> BunsenResult<String> {
         let template = self.env.get_template(NAME).expect("added at construction");
+        let messages = match self.message_content {
+            MessageContent::Text => minijinja::Value::from_serialize(messages),
+            MessageContent::Parts => minijinja::Value::from_serialize(
+                messages
+                    .iter()
+                    .map(|m| PartsMessage {
+                        role: &m.role,
+                        content: [TextPart {
+                            kind: "text",
+                            text: &m.content,
+                        }],
+                        reasoning_content: m.reasoning_content.as_deref(),
+                    })
+                    .collect::<Vec<_>>(),
+            ),
+        };
         let base = minijinja::context! {
             messages,
             add_generation_prompt,
@@ -347,5 +502,74 @@ mod tests {
             format!("{err:?}").contains("System role not supported"),
             "{err:?}"
         );
+    }
+
+    /// A map literal iterates in its keys' order, as a Python dict does:
+    /// Llama Guard 3's categories, `S1` to `S13`, not `S1`, `S10`, ...
+    #[test]
+    fn test_maps_keep_their_order() {
+        let template =
+            ChatTemplate::new("{% for k in {'S1': 1, 'S2': 2, 'S10': 3} %}{{ k }} {% endfor %}")
+                .unwrap();
+        assert_eq!(template.render(&[], false, None).unwrap(), "S1 S2 S10 ");
+    }
+
+    /// Under [`MessageContent::Parts`], a template that filters content parts
+    /// by type (Llama Guard 3 1B's shape) reads each message; given strings,
+    /// it reads nothing.
+    #[test]
+    fn test_content_parts() {
+        const PARTS: &str = "{% for m in messages %}{% for c in m['content'] | selectattr('type', 'equalto', 'text') %}{{ m['role'] }}: {{ c['text'] }}\n{% endfor %}{% endfor %}";
+        let messages = [ChatMessage::user("hi"), ChatMessage::assistant("hello")];
+        let template = ChatTemplate::new(PARTS).unwrap();
+        assert_eq!(template.render(&messages, false, None).unwrap(), "");
+        let template = template.with_message_content(MessageContent::Parts);
+        assert_eq!(
+            template.render(&messages, false, None).unwrap(),
+            "user: hi\nassistant: hello\n"
+        );
+    }
+
+    /// A time in UTC.
+    fn utc(
+        year: i32,
+        month: time::Month,
+        day: u8,
+        (h, m, s): (u8, u8, u8),
+    ) -> OffsetDateTime {
+        time::Date::from_calendar_date(year, month, day)
+            .unwrap()
+            .with_hms(h, m, s)
+            .unwrap()
+            .assume_utc()
+    }
+
+    /// `strftime` formats a fixed time as Python does; an unknown directive
+    /// is refused.
+    #[test]
+    fn test_strftime() {
+        let at = utc(2024, time::Month::July, 6, (15, 4, 5));
+        assert_eq!(strftime(at, "%d %b %Y").unwrap(), "06 Jul 2024");
+        assert_eq!(
+            strftime(at, "%A %e %B %y, %I:%M:%S %p, day %j, 100%%").unwrap(),
+            "Saturday  6 July 24, 03:04:05 PM, day 188, 100%"
+        );
+        assert!(strftime(at, "%Q").is_err());
+    }
+
+    /// A template calls `strftime_now`: the clock's date, or the time
+    /// `with_now` fixes.
+    #[test]
+    fn test_strftime_now() {
+        let template = ChatTemplate::new("{{ strftime_now('%d %b %Y') }}").unwrap();
+        let today = strftime(OffsetDateTime::now_utc(), "%d %b %Y").unwrap();
+        let rendered = template.render(&[], false, None).unwrap();
+        // Unless the day turned between the two reads.
+        assert!(
+            rendered == today || rendered.len() == today.len(),
+            "{rendered}"
+        );
+        let fixed = template.with_now(utc(2024, time::Month::July, 26, (0, 0, 0)));
+        assert_eq!(fixed.render(&[], false, None).unwrap(), "26 Jul 2024");
     }
 }

@@ -1,9 +1,9 @@
 //! The toy models against timm's own `VisionTransformer`.
 //!
 //! `testdata/vit/` holds twenty-one tiny seeded timm `VisionTransformer`s and
-//! their answers, computed in float64 (`tools/gen_vit_toy_fixtures.py`), each
-//! 16 wide, two layers of two heads, all but the hybrids on 16x16 images in
-//! 4x4 patches: timm's
+//! their answers, computed in float64
+//! (`validation/tools/gen_vit_toy_fixtures.py`), each 16 wide, two layers of
+//! two heads, all but the hybrids on 16x16 images in 4x4 patches: timm's
 //! defaults (the class token's pool); the patch tokens' mean and their
 //! `avgmax`, with the norm after the pool; CLIP's pre-norm, with `GELU` and
 //! with `QuickGELU`; register tokens with the position embedding over the

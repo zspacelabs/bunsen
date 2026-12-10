@@ -179,11 +179,11 @@ mod tests {
     const DEVICE_ABS: f32 = 2e-5;
 
     /// `torchaudio.transforms.Resample`'s float32 kernels applied exactly
-    /// (`tools/gen_resample_fixtures.py`), down and up, at reduced ratios
-    /// of 3:2, 441:160, 441:320, 2:3 and 160:441. Bit-equal where measured
-    /// (wgpu's host, 2026-11-21); the `1e-6` bound leaves room for another
-    /// platform's `sin` and `cos` in the kernels' last bits. On the device
-    /// ([`resample_tensor`](HannSincResampler::resample_tensor)), the
+    /// (`validation/tools/gen_resample_fixtures.py`), down and up, at reduced
+    /// ratios of 3:2, 441:160, 441:320, 2:3 and 160:441. Bit-equal where
+    /// measured (wgpu's host, 2026-11-21); the `1e-6` bound leaves room for
+    /// another platform's `sin` and `cos` in the kernels' last bits. On the
+    /// device ([`resample_tensor`](HannSincResampler::resample_tensor)), the
     /// kernels and the convolution are in its float.
     #[test]
     #[serial]

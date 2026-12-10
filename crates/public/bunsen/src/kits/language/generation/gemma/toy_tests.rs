@@ -1,8 +1,8 @@
 //! The toy models against `transformers`' own forward.
 //!
 //! `testdata/gemma/` holds four tiny seeded Gemmas' weights and their
-//! answers, computed in float64 (`tools/gen_gemma_toy_fixtures.py`): two
-//! Gemma 3s (grouped-query and multi-query), a Gemma 2 and a Gemma 1, each
+//! answers, computed in float64 (`validation/tools/gen_gemma_toy_fixtures.py`):
+//! two Gemma 3s (grouped-query and multi-query), a Gemma 2 and a Gemma 1, each
 //! with the features of its generation set to bind (a window of 4 against 16
 //! tokens, a `query_pre_attn_scalar` that is not the head width, a linear
 //! factor on the global table alone, caps of 2 and 3, random norm weights).
@@ -108,5 +108,20 @@ fn test_toy_mixed_dtype() {
             toy.fixture.io("logits"),
             BF16_TOY_FRACTION,
         );
+    }
+}
+
+/// Each toy checked from its header alone, as a checkpoint too large to
+/// fetch is: every parameter of the model its loader builds is loaded.
+#[test]
+#[cfg(feature = "cache")]
+fn test_toy_header_check() {
+    use crate::kits::{
+        language::generation::gemma::pretrained::GemmaConstructConfig,
+        support::pretrained::testing::assert_toy_header_checks,
+    };
+
+    for name in TOYS {
+        assert_toy_header_checks::<GemmaConstructConfig>(&testdata!("gemma"), name);
     }
 }

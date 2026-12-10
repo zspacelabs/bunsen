@@ -18,6 +18,7 @@ document-features = { workspace = true }
 [build-dependencies]
 bunsen-fetch = { path = "../../../crates/public/bunsen-fetch", features = ["fetch"] }
 burn-onnx = { workspace = true, optional = true }
+hashbrown = { workspace = true, optional = true }
 onnx-ir = { workspace = true, optional = true }
 
 [lints]
@@ -37,7 +38,7 @@ default = []
 ## `sortformer-model-validation` has something with independent provenance to
 ## disagree with. The export carries the weights of NVIDIA's checkpoint
 ## exactly.
-onnx_gen = ["dep:burn-onnx", "dep:onnx-ir"]
+onnx_gen = ["dep:burn-onnx", "dep:hashbrown", "dep:onnx-ir"]
 
 ## Fetch `Scrybl`'s ONNX export of NVIDIA's streaming Sortformer v2.1 (492 MB,
 ## `NeMo`'s own export at opset 17) and generate a Rust model from it, in

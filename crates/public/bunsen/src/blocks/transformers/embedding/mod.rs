@@ -11,6 +11,8 @@
 //!   layer applies (a local and a global table, say).
 //! - [`TokenEmbedding`] looks tokens up in a table, then, as its
 //!   [`TokenEmbeddingConfig`] says, normalizes and scales them.
+//! - [`TokenTable`] is that table, whole or, when one buffer of the device
+//!   cannot hold it, in row chunks; a tied head projects onto it.
 //! - `testing` (behind the `testing` feature) holds `iota_embedding` and
 //!   `identity_embedding`, burn `Embedding`s with weights you can check by
 //!   hand, as fixtures for tests.
@@ -32,10 +34,12 @@
 
 mod rotary;
 mod rotary_set;
+mod table;
 mod token;
 
 pub use rotary::*;
 pub use rotary_set::*;
+pub use table::*;
 pub use token::*;
 
 #[cfg(any(test, feature = "testing"))]

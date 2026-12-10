@@ -20,6 +20,13 @@
 //! the text model of
 //! [`kits::speech::asr::qwen3_asr`](crate::kits::speech::asr::qwen3_asr).
 //!
+//! With [`moe`](Qwen3ContractConfig::moe), it is `transformers`'
+//! `Qwen3MoeModel`: its layers' `SwiGLU` a
+//! [`SparseMoe`](crate::blocks::transformers::moe::sparse::SparseMoe) (a
+//! top-k router over packed experts), but in the layers
+//! [`Qwen3SparseMoeConfig`] keeps dense. Its checkpoints store the experts
+//! one tensor per expert, stacked at load.
+//!
 //! - [`Qwen3ContractConfig`]: the policy the model,
 //!   [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel),
 //!   is built from; its prefabs are [`pretrained`]'s.
@@ -32,8 +39,8 @@
 //! - [`Qwen3Construct`]: a model with the positions it was trained on and its
 //!   checkpoint's tokenizer and generation files, unread.
 //! - [`interop`]: its checkpoints' ecosystems: [`interop::transformers`], a
-//!   `Qwen3ForCausalLM`'s `config.json` and state-dict names, and loading it
-//!   (feature `store`).
+//!   `Qwen3ForCausalLM`'s or `Qwen3MoeForCausalLM`'s `config.json` and
+//!   state-dict names, and loading it (feature `store`).
 //! - [`pretrained`] (features `store` and `cache`): the named checkpoints,
 //!   `qwen/qwen3-0.6b` the default, and the factory that loads one.
 //!

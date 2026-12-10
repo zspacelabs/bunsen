@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the dense Qwen3.5 reference fixtures.
+"""Generate the Qwen3.5 reference fixtures.
 
 Run once; commit the outputs. Regenerating is not part of CI.
 
@@ -40,6 +40,12 @@ Outputs, under `validation/models/qwen3-5-model-validation/testdata/`:
     greedy decode of `PROMPT` in bfloat16, its `last_logits` as float32, and
     `f32_last_logits_max_abs`, how far the float32 model's prefill logits are from those: a
     bf16 run's own distance from float32, which bunsen's bf16 run is measured against.
+`transformers_slice.json`
+    For each of `SLICE_ROWS` (`qwen3.5-35b-a3b`, a mixture of experts no device holds whole):
+    its first `SLICE_LAYERS` layers alone (`Qwen3_5MoeForConditionalGeneration` with
+    `num_hidden_layers` and `layer_types` cut to them, the eager experts' loop), in float32 on
+    the CPU, over `PROMPT`'s ids: the last of those layers' output, `hidden`, before the final
+    norm. bunsen's slice of the same layers is held to it.
 """
 
 import json
@@ -49,7 +55,12 @@ import sys
 
 import numpy as np
 import torch
-from transformers import AutoTokenizer, Qwen3_5ForConditionalGeneration
+from transformers import (
+    AutoConfig,
+    AutoTokenizer,
+    Qwen3_5ForConditionalGeneration,
+    Qwen3_5MoeForConditionalGeneration,
+)
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "validation/models/qwen3-5-model-validation/testdata"
@@ -59,6 +70,8 @@ PROMPT = "The lighthouse keeper climbed the stairs every evening, and"
 NEW_TOKENS = 32
 ROWS = ["qwen3.5-0.8b", "qwen3.5-2b", "qwen3.5-4b"]
 BF16_ROWS = ["qwen3.5-9b"]
+SLICE_ROWS = ["qwen3.5-35b-a3b"]
+SLICE_LAYERS = 4
 CHUNKS_MIN_POSITIONS = 200
 CHUNKS_NEW_TOKENS = 16
 CHUNKS_SEED = 20261106
@@ -127,13 +140,15 @@ def chunks_prompt(tok) -> list[int]:
 
 def main() -> None:
     dirs = {row: pathlib.Path(d) for row, d in (arg.split("=", 1) for arg in sys.argv[1:])}
-    unknown = set(dirs) - set(ROWS + BF16_ROWS)
+    unknown = set(dirs) - set(ROWS + BF16_ROWS + SLICE_ROWS)
     assert not unknown, f"not a fixture row: {sorted(unknown)}"
     OUT.mkdir(parents=True, exist_ok=True)
     if all(row in dirs for row in ROWS):
         write_f32(dirs)
     if all(row in dirs for row in BF16_ROWS):
         write_bf16(dirs)
+    if all(row in dirs for row in SLICE_ROWS):
+        write_slice(dirs)
 
 
 def write_f32(dirs: dict) -> None:
@@ -174,6 +189,37 @@ def write_bf16(dirs: dict) -> None:
               "| bf16 vs f32 prefill logits, max abs", entry["f32_last_logits_max_abs"],
               flush=True)
     (OUT / "transformers_bf16.json").write_text(json.dumps(bf16) + "\n")
+
+
+def write_slice(dirs: dict) -> None:
+    slices = {}
+    for row in SLICE_ROWS:
+        tok = AutoTokenizer.from_pretrained(dirs[row])
+        prompt_ids = tok(PROMPT)["input_ids"]
+        config = AutoConfig.from_pretrained(dirs[row])
+        text = config.text_config
+        text.layer_types = text.layer_types[:SLICE_LAYERS]
+        text.num_hidden_layers = SLICE_LAYERS
+        for c in (config, text):
+            c._experts_implementation = "eager"
+        model = Qwen3_5MoeForConditionalGeneration.from_pretrained(
+            dirs[row], config=config, dtype=torch.float32, attn_implementation="eager"
+        ).eval()
+        layers = model.model.language_model.layers
+        assert len(layers) == SLICE_LAYERS
+        out = {}
+        layers[-1].register_forward_hook(
+            lambda _m, _i, o: out.__setitem__("hidden", o[0] if isinstance(o, tuple) else o)
+        )
+        with torch.no_grad():
+            model.model.language_model(input_ids=torch.tensor([prompt_ids]))
+        hidden = out["hidden"].float().numpy()
+        del model
+        slices[row] = {"prompt": PROMPT, "prompt_ids": prompt_ids, "layers": SLICE_LAYERS,
+                       "hidden": record(hidden)}
+        print(row, f"first {SLICE_LAYERS} layers: hidden max abs", float(np.abs(hidden).max()),
+              flush=True)
+    (OUT / "transformers_slice.json").write_text(json.dumps(slices) + "\n")
 
 
 if __name__ == "__main__":

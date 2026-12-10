@@ -1,14 +1,16 @@
 //! # The generic conv net
 //!
-//! [`ConvNetModel`]: a [`ConvStem`], [`ConvStage`]s of [`ResidualUnit`]s, a
-//! [`GlobalPool2d`], and the image models'
+//! [`ConvNetModel`]: a stem, its pool, stages of residual steps, the layers
+//! before the pool, a [`GlobalPool2d`], and the image models'
 //! [`ClassifierHead`](crate::blocks::images::models::classifier_head::ClassifierHead).
-//! It is the one model type of the residual conv-net
-//! families: each family's model is a `ConvNetModel`, built from its own
-//! policy config. The idea is timm's `byobnet` (a model is a stem,
+//! The stem, its pool, each stage and the pre-pool layers are each a
+//! [`MapSeq2d`](crate::blocks::maps::MapSeq2d) of
+//! [`blocks::maps`](crate::blocks::maps) steps. It is the one model type of the
+//! residual conv-net families: each family's model is a `ConvNetModel`, built
+//! from its own policy config. The idea is timm's `byobnet` (a model is a stem,
 //! stage specs and a head, with the layer choices stated once), in bunsen's
-//! own types: a unit's kind and every slot are enums of configs and modules,
-//! never strings or generics.
+//! own types: every kind and slot is an enum of configs and modules, never
+//! strings or generics.
 //!
 //! ## Lifecycle
 //!
@@ -21,79 +23,92 @@
 //!    classes and pool. A family's policy lowers to it, in its own terms.
 //! 2. [`to_structure`](crate::burner::module::ToStructureConfig::to_structure)
 //!    resolves every unit, once: strides past the output stride become
-//!    dilation, each unit kind becomes its conv path. The result is a
-//!    [`ConvNetStructureConfig`]: the stem's convs, every unit's
-//!    [`ResidualUnitConfig`], the pool and the head.
+//!    dilation, and each unit kind becomes its residual step. The result is a
+//!    [`ConvNetStructureConfig`]: the stem's sequences, every stage's steps,
+//!    the pre-pool layers, the pool and the head.
 //! 3. `init` builds the [`ConvNetModel`], from the structure or the policy
 //!    (through the blanket [`ModuleInit`](crate::burner::module::ModuleInit)),
 //!    checking that the tree chains.
 //!
 //! [`ConvNetMeta`] answers the same questions of the structure and the
-//! model, as [`ConvChainMeta`] (every link: the stem, a stage, a unit and its
-//! parts) and [`ConvStageMeta`] do
-//! of their parts.
+//! model.
 //!
 //! ## The residual unit
 //!
-//! Every unit kind ([`ConvUnitKind`]) is one [`ResidualUnit`]: a path of
-//! [`ResidualConv`]s, one of them the spatial mixer (the conv that strides;
-//! a drop block follows its norm), a channel attention when the policy names
-//! one (over the path's output, or after the mixer: [`ConvAttentionPlace`]), a
-//! [`ConvShortcut`] when the path changes the channels or the size, and an
-//! activation after the add. The path's last conv has none of its own. A basic
-//! unit's path is two `3x3` convs, the first the mixer; a bottleneck's a `1x1`,
-//! a `3x3` mixer and a `1x1`. A pre-activation unit normalizes and activates
-//! its input once ([`NormAct`]), read by the path and the shortcut, and each
-//! later conv after its own norm ([`PreActConv`]); it has no activation after
-//! the add. A unit with no residual is its path alone. After the last stage,
-//! the net may have a final layer before the pool ([`ConvFinal`]: an
-//! activation, or a conv block).
+//! Every unit kind ([`ConvUnitKind`]) lowers to one residual step
+//! ([`MapResidual2d`](crate::blocks::maps::MapResidual2d)): a path of steps,
+//! a shortcut, and an activation after the add.
+//!
+//! - **The path.** It holds the unit's convs, in order. One of them is the
+//!   spatial mixer, the conv that strides, wrapped in a drop
+//!   ([`MapDrop2d`](crate::blocks::maps::MapDrop2d)): its drop block applies
+//!   after the mixer's norm, before its activation (split attention's conv's
+//!   too), or on the output of a mixer without one. The path's last conv has no
+//!   activation of its own.
+//! - **Anti-aliasing and attention.** They are steps where the unit places
+//!   them. Anti-aliasing comes after the mixer, or before it; channel attention
+//!   comes after the mixer, or at the path's end ([`ConvAttentionPlace`]).
+//! - **The shortcut.** It is a projection when the path changes the channels or
+//!   the size: a `1x1` conv and a norm, or an average pool and then those.
+//!   Otherwise it is the identity.
+//! - **The basic and bottleneck kinds.** A basic unit's path is two `3x3`
+//!   convs, the first the mixer; a bottleneck's is a `1x1`, a `3x3` mixer and a
+//!   `1x1`.
+//! - **The pre-activation kinds.**
+//!   - The unit normalizes and activates its input once (its `pre`). The path
+//!     and a projection read the result, and an identity reads either the
+//!     result or the raw input.
+//!   - Each later conv follows its own norm
+//!     ([`PreActConv`](crate::blocks::conv::PreActConv)).
+//!   - There is no activation after the add.
+//! - **A unit with no residual** is its path alone.
+//!
+//! After the last stage, the net may have pre-pool layers ([`ConvFinalKind`]:
+//! an activation, a norm and activation, or a conv block).
 //!
 //! ## Parameter paths
 //!
-//! The paths are the model's own, not an upstream's; each family's interop
-//! rekeys its checkpoints onto them. An enum's variant is not part of a
-//! path.
+//! The paths are the model's own, not an upstream's. Each family's interop
+//! maps its checkpoints onto the conv net's canonical names, and the model's
+//! [`CanonicalKeys`](crate::burner::module::CanonicalKeys) map those onto
+//! these paths. An enum's variant is not part of a path.
 //!
-//! | part | path |
-//! |---|---|
-//! | the stem's `k`th conv and its norm | `stem.convs.{k}.conv`, `stem.convs.{k}.norm` |
-//! | stage `i`'s unit `j`: its path's `k`th conv | `stages.{i}.units.{j}.convs.{k}.conv`, `….norm` |
-//! | its pre-activation | `stages.{i}.units.{j}.pre.norm` |
-//! | its shortcut | `stages.{i}.units.{j}.shortcut.conv`, `….norm` |
-//! | its channel attention | `stages.{i}.units.{j}.attn` (`.fc1`, `.fc2`; `.conv`) |
-//! | the final conv | `final_conv.conv`, `final_conv.norm` |
-//! | the classifier | `head.fc` |
+//! | part | canonical name | path |
+//! |---|---|---|
+//! | the stem's `k`th conv | `stem.convs.{k}` | `stem.steps.{k}` |
+//! | the stem pool's conv | `stem.pool` | `stem_pool.steps.{k}` |
+//! | stage `i`'s unit `j`: its path's `k`th conv | `stages.{i}.units.{j}.convs.{k}` | `stages.{i}.steps.{j}.path.steps.{s}`; the mixer's `….path.steps.{s}.inner.steps.0` |
+//! | its pre-activation | `….pre.norm` | `….pre.norm` |
+//! | its shortcut's conv | `….shortcut` | `….shortcut.steps.{s}` |
+//! | its channel attention | `….attn` | `….path.steps.{s}` |
+//! | the pre-pool layer | `final_conv` | `pre_pool.steps.0` |
+//! | the classifier | `head.fc` | `head.fc` |
+//!
+//! Here `{s}` is the step's index in its sequence, which counts the
+//! parameter-free steps (pools) too.
 //!
 //! ## Seams
 //!
-//! Each slot is an enum config and an enum module, a kind a module of its
-//! own ([`blocks`' rule](crate::blocks#design-rules)); a kind not built yet is
-//! added as a variant whose lowering is
+//! Each policy slot is an enum; a kind not built yet is added as a variant
+//! whose lowering is
 //! [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported):
 //!
 //! - the unit kind: [`ConvUnitKind`] (basic, bottleneck, and their
 //!   pre-activation forms), each conv optionally weight-standardized
 //!   ([`ConvLayersConfig::weight_std`]) and SAME-padded
 //!   ([`ConvLayersConfig::same_pad`]);
-//! - a path's conv: [`ResidualConvConfig`] (a conv block, a pre-activation
-//!   conv, a spatial mixer of [`mixers`](crate::blocks::images::mixers));
-//! - the mixer: [`ConvMixerKind`] (a conv; a scale split, whose branches are
-//!   `convs.{k}` inside the mixer's conv; split attention, `conv`, `fc1`,
-//!   `fc2`; a selective kernel, `paths.{k}`, `reduce`, `select`, a basic unit's
-//!   first conv too);
+//! - the mixer: [`ConvMixerKind`] (a conv; a scale split; split attention; a
+//!   selective kernel);
 //! - the shortcut: [`ConvShortcutKind`] (a conv and a norm; an average pool,
-//!   then a conv and a norm; none, and no residual), lowering to one
-//!   [`ConvShortcutConfig`], an optional pool before a conv block;
-//! - the channel attention: [`ConvAttentionKind`] /
-//!   [`ChannelAttentionConfig`](crate::blocks::images::attention::ChannelAttentionConfig)
-//!   (squeeze-excite, ECA, a squeeze-excite of the unit's input), and its
+//!   then a conv and a norm; none, and no residual);
+//! - the channel attention: [`ConvAttentionKind`] (squeeze-excite, ECA, a
+//!   squeeze-excite sized from the unit's input), and its
 //!   [`ConvAttentionPlace`];
-//! - the stem's pool: [`ConvStemPoolKind`] / [`ConvStemPoolConfig`] (max,
-//!   average, max then blur, a strided conv, a zero pad then max, a SAME pad
-//!   then max, none);
-//! - the final layer: [`ConvFinalKind`] / [`ConvFinalConfig`] (an activation, a
-//!   norm and activation, a conv block);
+//! - the anti-aliasing: [`ConvAaKind`] (average, blur, `avd`);
+//! - the stem's pool: [`ConvStemPoolKind`] (max, average, max then blur, a
+//!   strided conv, a zero pad then max, a SAME max, none);
+//! - the pre-pool layer: [`ConvFinalKind`] (an activation, a norm and
+//!   activation, a conv block);
 //! - the global pool: [`GlobalPool2dConfig`] (average, max, their mean, their
 //!   concatenation).
 //!
@@ -107,18 +122,10 @@
 mod model;
 mod policy;
 mod pool;
-mod preact;
-mod stage;
-mod stem;
-mod unit;
 
 pub use model::*;
 pub use policy::*;
 pub use pool::*;
-pub use preact::*;
-pub use stage::*;
-pub use stem::*;
-pub use unit::*;
 
 #[cfg(test)]
 mod tests;

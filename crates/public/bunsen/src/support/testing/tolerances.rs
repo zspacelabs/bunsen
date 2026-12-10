@@ -156,6 +156,94 @@ impl DeviceTolerance for NamedTolerance {
     }
 }
 
+/// A largest allowed measurement (an error, a gap, a margin) with a name, a
+/// reason in its doc, and a value per backend: one value everywhere unless
+/// an override names a backend.
+///
+/// The scalar counterpart of [`NamedTolerance`], for a check that reduces
+/// its comparison to one number first (a maximum gap, a relative RMS, a
+/// near-tie margin), and for the same reason: a bound tight where the
+/// backend holds it and looser where its arithmetic differs, instead of a
+/// list of expected failures.
+#[derive(Clone, Copy, Debug)]
+pub struct NamedBound {
+    /// What the bound is for, in a failure message or a doc.
+    pub name: &'static str,
+    /// The value on every backend without an override.
+    pub value: f64,
+    overrides: [Option<f64>; 4],
+}
+
+impl NamedBound {
+    /// `value` on every backend.
+    pub const fn new(
+        name: &'static str,
+        value: f64,
+    ) -> Self {
+        Self {
+            name,
+            value,
+            overrides: [None; 4],
+        }
+    }
+
+    /// The same, but `value` on `backend`.
+    pub const fn on_backend(
+        mut self,
+        backend: TestBackend,
+        value: f64,
+    ) -> Self {
+        self.overrides[backend.index()] = Some(value);
+        self
+    }
+
+    /// The value on `backend`.
+    pub const fn value_on(
+        &self,
+        backend: TestBackend,
+    ) -> f64 {
+        match self.overrides[backend.index()] {
+            Some(value) => value,
+            None => self.value,
+        }
+    }
+
+    /// The value on `device`'s backend.
+    pub fn on(
+        &self,
+        device: &Device,
+    ) -> f64 {
+        self.value_on(TestBackend::of(device))
+    }
+
+    /// Asserts `measured` is at most the bound on `device`'s backend.
+    ///
+    /// With [`TOLERANCE_REPORT_ENV`](super::TOLERANCE_REPORT_ENV) set, the
+    /// check goes into the tolerance report, at the caller's location.
+    ///
+    /// # Panics
+    ///
+    /// When it is over (or NaN); the message names `what`, the measurement,
+    /// the bound and the backend.
+    #[track_caller]
+    pub fn assert_holds(
+        &self,
+        what: &str,
+        measured: f64,
+        device: &Device,
+    ) {
+        let backend = TestBackend::of(device);
+        let bound = self.value_on(backend);
+        #[cfg(feature = "std")]
+        super::tolerance_report::record_bound(device, self.name, bound, measured);
+        assert!(
+            measured <= bound,
+            "{what}: {measured:e} is over {} on {backend:?} ({bound:e})",
+            self.name,
+        );
+    }
+}
+
 /// burn's `Tolerance::default()` (`balanced`): relative `0.5%`, absolute
 /// `1e-5`, the model tests' tolerance and the CUDA fallback of the tight ones.
 const BALANCED: (f64, f64) = (0.005, 1e-5);
@@ -241,5 +329,21 @@ mod tests {
         );
         let plain = Tolerance::<f32>::absolute(1e-3);
         assert_eq!(show(plain.on(&cpu_device())), show(plain));
+    }
+
+    /// A bound's override applies to its backend alone, and a measurement
+    /// over the bound (or NaN) fails.
+    #[test]
+    fn test_bounds() {
+        let bound = NamedBound::new("gap", 1e-4).on_backend(TestBackend::Cuda, 1e-3);
+        assert_eq!(bound.value_on(TestBackend::Cpu), 1e-4);
+        assert_eq!(bound.value_on(TestBackend::Cuda), 1e-3);
+        let device = cpu_device();
+        assert_eq!(bound.on(&device), 1e-4);
+        bound.assert_holds("t", 1e-4, &device);
+        for over in [2e-4, f64::NAN] {
+            let held = std::panic::catch_unwind(|| bound.assert_holds("t", over, &device));
+            assert!(held.is_err(), "{over}");
+        }
     }
 }

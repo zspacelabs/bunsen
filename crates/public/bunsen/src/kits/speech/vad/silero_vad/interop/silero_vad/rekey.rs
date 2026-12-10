@@ -1,7 +1,7 @@
 //! The state-dict names.
 
 use crate::{
-    blocks::conv::ConvSeq1d,
+    blocks::maps::MapSeq1d,
     burner::module::Rekey,
 };
 
@@ -13,7 +13,7 @@ use crate::{
 /// | upstream | bunsen |
 /// |---|---|
 /// | `stft_conv` | `stft` |
-/// | `conv1` … `conv4` | `encoder.blocks.0` … `3.conv`, by [`ConvSeq1d::one_based_rekey`] |
+/// | `conv1` … `conv4` | `encoder.steps.0` … `3.conv`, by [`MapSeq1d::one_based_conv_rekey`] |
 /// | `lstm_cell` (an `nn.LSTMCell`) | `lstm`, by [`lstm_cell_rekey`](crate::kits::support::torch::interop::lstm_cell_rekey) |
 /// | `final_conv` | `decoder` |
 pub fn silero_vad_rekey() -> Rekey {
@@ -25,5 +25,5 @@ pub fn silero_vad_rekey() -> Rekey {
             "lstm.",
             crate::kits::support::torch::interop::lstm_cell_rekey(),
         )
-        .mount("conv", "encoder.", ConvSeq1d::one_based_rekey())
+        .mount("conv", "encoder.", MapSeq1d::one_based_conv_rekey())
 }

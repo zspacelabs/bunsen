@@ -266,6 +266,22 @@ impl TransformersConfigJson {
             .ok_or_else(|| self.missing(name, "an array of non-negative integers"))
     }
 
+    /// The array of non-negative integers at `name`, or `None` when it is
+    /// absent or `null`.
+    ///
+    /// # Errors
+    /// As [`section`](Self::section), for a field that is present and not
+    /// such an array.
+    pub fn usizes_opt(
+        &self,
+        name: &str,
+    ) -> BunsenResult<Option<Vec<usize>>> {
+        match self.get(name) {
+            None => Ok(None),
+            Some(_) => self.usizes(name).map(Some),
+        }
+    }
+
     /// Requires the string at `name` to be `expected`.
     ///
     /// # Errors

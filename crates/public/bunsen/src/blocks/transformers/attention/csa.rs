@@ -10,7 +10,9 @@
 //!   1024-wide model (a [`CausalSelfAttentionConfig`] `head_dim` of 128). Qwen3
 //!   normalizes its queries and keys before the rotary embedding
 //!   ([`QkNormPlacement::BeforeRope`]); `nanochat` after it
-//!   ([`QkNormPlacement::AfterRope`]).
+//!   ([`QkNormPlacement::AfterRope`]). `OLMoE` normalizes each projection over
+//!   its whole width, its heads together, before splitting it into heads
+//!   ([`QkNormPlacement::Projection`]).
 //! - Whisper-family stacks bias their queries and values but not their keys (a
 //!   `key_bias` of `Some(false)` under a `qkv_bias`).
 //! - `ModernBERT`'s `local_attention` of 128 (±64) is a
@@ -24,9 +26,16 @@
 //!   [`output_norm`](CausalSelfAttentionConfig::output_norm).
 //! - ZONOS3's `temp` is a
 //!   [`query_gain`](CausalSelfAttentionConfig::query_gain).
+//! - `CaiT`'s attention mixes its heads' scores before the softmax and their
+//!   weights after it
+//!   ([`talking_heads`](CausalSelfAttentionConfig::talking_heads)).
+//! - `BEiT`'s attention adds a per-head relative position bias over its patch
+//!   grid and class token (a
+//!   [`position_bias`](CausalSelfAttentionConfig::position_bias)).
 //! - Qwen3.5's `attn_output_gate` is [`AttentionOutputGate::Elementwise`];
 //!   ZONOS3's `gater` (`qwen_gating_style: headwise`) is
-//!   [`AttentionOutputGate::Headwise`].
+//!   [`AttentionOutputGate::Headwise`]; Olmicro's `attn_gate` is
+//!   [`AttentionOutputGate::ElementwiseProjected`].
 
 use alloc::format;
 
@@ -53,6 +62,10 @@ use burn::{
         FloatDType,
     },
 };
+// `std` has these float methods inherently; `core` has them through `Float`.
+#[cfg(not(feature = "std"))]
+#[allow(unused_imports)]
+use num_traits::Float;
 
 use crate::{
     blocks::{
@@ -60,7 +73,16 @@ use crate::{
             BunsenNormalization,
             BunsenNormalizationConfig,
         },
-        transformers::embedding::RotaryEmbedding,
+        transformers::{
+            attention::{
+                position_bias::{
+                    GridPositionBias,
+                    GridPositionBiasConfig,
+                },
+                talking_heads::TalkingHeads,
+            },
+            embedding::RotaryEmbedding,
+        },
     },
     burner::{
         module::ModuleInit,
@@ -145,6 +167,11 @@ pub struct AttentionSides {
     /// `[B, T]`, true at the positions that are not padding: a padding key
     /// is attended to by no query (a padding query's output means nothing).
     pub key_valid: Option<Tensor<2, Bool>>,
+
+    /// `[B, T, T]`, true at the keys each query sees, beside the mask mode's
+    /// and the key padding's: an encoder's own per-item masking, over a whole
+    /// input at once (it takes no KV cache).
+    pub visible: Option<Tensor<3, Bool>>,
 }
 
 /// Config for [`CausalSelfAttention`].
@@ -159,8 +186,10 @@ pub struct CausalSelfAttentionConfig {
     /// Embedding Size.
     pub d_model: usize,
 
-    /// The query/key normalization (QK-norm), sized to `head_dim` whatever
-    /// feature count it names; `None` normalizes nothing, and builds no norm.
+    /// The query/key normalization (QK-norm), sized whatever feature count it
+    /// names: to `head_dim`, or under [`QkNormPlacement::Projection`] to its
+    /// projection's width (`n_heads * head_dim`, `n_kv_heads * head_dim`);
+    /// `None` normalizes nothing, and builds no norm.
     #[config(default = "Some(BunsenNormalizationConfig::Rms(RmsNormConfig::new(0)))")]
     pub norm: Option<BunsenNormalizationConfig>,
 
@@ -172,8 +201,8 @@ pub struct CausalSelfAttentionConfig {
     #[config(default = "None")]
     pub head_dim: Option<usize>,
 
-    /// Whether the query/key normalization applies before or after the
-    /// rotary embedding.
+    /// Whether the query/key normalization applies to each head, before or
+    /// after the rotary embedding, or to the whole projection.
     #[config(default = "QkNormPlacement::AfterRope")]
     pub qk_norm: QkNormPlacement,
 
@@ -251,6 +280,20 @@ pub struct CausalSelfAttentionConfig {
     /// builds none.
     #[config(default = false)]
     pub query_gain: bool,
+
+    /// A per-head relative position bias over a fixed grid of tokens, added to
+    /// the scores ([`GridPositionBias`]); the attention then runs over exactly
+    /// the grid's tokens, without a KV cache. `None` adds none.
+    #[config(default = "None")]
+    pub position_bias: Option<GridPositionBiasConfig>,
+
+    /// Talking-heads attention: the heads' scaled scores mixed across heads
+    /// before the softmax, and its weights after it ([`TalkingHeads`]). It
+    /// takes a bidirectional mask without a window, the same heads for the
+    /// keys and values as for the queries, and no soft-cap or position bias.
+    /// `false` mixes none.
+    #[config(default = false)]
+    pub talking_heads: bool,
 }
 
 /// Config of a [`CausalSelfAttention`]'s value residual:
@@ -290,20 +333,43 @@ pub enum AttentionOutputGate {
     /// One gate per head, `[B, T, H]`, from a projection of its own, `c_gate`
     /// `[D, H]` without a bias, scaling each head's whole output.
     Headwise,
+
+    /// One gate per output channel, `[B, T, H d]`, from a projection of its
+    /// own, `c_gate` `[D, H d]` without a bias: an
+    /// [`Elementwise`](Self::Elementwise) gate stored apart from the queries.
+    ElementwiseProjected,
 }
 
-/// Where [`CausalSelfAttention`] normalizes its queries and keys, relative to
-/// the rotary embedding.
+/// Where [`CausalSelfAttention`] normalizes its queries and keys: each head,
+/// relative to the rotary embedding, or the whole projection.
 #[derive(Config, Debug, Copy, PartialEq, Eq)]
 pub enum QkNormPlacement {
-    /// Rotate, then normalize.
+    /// Rotate, then normalize each head.
     AfterRope,
 
-    /// Normalize, then rotate.
+    /// Normalize each head, then rotate.
     BeforeRope,
+
+    /// Normalize the whole projection, every head together over its full
+    /// width (`H * D`), then split it into heads and rotate them.
+    Projection,
 }
 
 impl QkNormPlacement {
+    /// The features a QK-norm of this placement normalizes over, for a
+    /// projection of `heads` heads of `head_dim`: `head_dim`, or under
+    /// [`Projection`](Self::Projection) `heads * head_dim`.
+    pub fn norm_width(
+        self,
+        heads: usize,
+        head_dim: usize,
+    ) -> usize {
+        match self {
+            Self::AfterRope | Self::BeforeRope => head_dim,
+            Self::Projection => heads * head_dim,
+        }
+    }
+
     /// Normalizes and rotates `x`, a `[B, T, H, D]` query or key, in this
     /// order; with no norm, only rotates it.
     pub fn apply(
@@ -318,6 +384,10 @@ impl QkNormPlacement {
         match self {
             Self::AfterRope => norm.forward(r_emb.apply(x)),
             Self::BeforeRope => r_emb.apply(norm.forward(x)),
+            Self::Projection => {
+                let [b, t, h, d] = x.dims();
+                r_emb.apply(norm.forward(x.reshape([b, t, h * d])).reshape([b, t, h, d]))
+            }
         }
     }
 }
@@ -422,6 +492,26 @@ impl CausalSelfAttentionConfig {
                 .into());
             }
         }
+        if self.talking_heads {
+            let conflict = [
+                (self.mask != AttentionMask::Bidirectional, "mask"),
+                (self.sliding_window.is_some(), "sliding_window"),
+                (self.n_kv_heads != self.n_heads, "n_kv_heads"),
+                (self.attn_softcap.is_some(), "attn_softcap"),
+                (self.position_bias.is_some(), "position_bias"),
+            ]
+            .into_iter()
+            .find_map(|(conflict, field)| conflict.then_some(field));
+            if let Some(field) = conflict {
+                return Err(ConstraintError::custom(
+                    OWNER,
+                    field,
+                    "talking heads take a bidirectional mask without a window, as many key and \
+                     value heads as query heads, and no soft-cap or position bias",
+                )
+                .into());
+            }
+        }
         if let Some(vr) = &self.value_residual
             && !(1..=self.d_model).contains(&vr.gate_channels)
         {
@@ -455,10 +545,13 @@ impl CausalSelfAttentionConfig {
     ) -> BunsenResult<CausalSelfAttention> {
         self.try_validate()?;
         let head_dim = self.head_dim();
-        let norm = || {
+        let norm = |heads| {
             self.norm
                 .clone()
-                .map(|n| n.with_num_features(head_dim).try_init(device))
+                .map(|n| {
+                    n.with_num_features(self.qk_norm.norm_width(heads, head_dim))
+                        .try_init(device)
+                })
                 .transpose()
         };
         let linear =
@@ -482,11 +575,18 @@ impl CausalSelfAttentionConfig {
                     },
                 self.qkv_bias,
             ),
-            c_gate: (self.output_gate == Some(AttentionOutputGate::Headwise))
-                .then(|| linear(self.d_model, self.n_heads, false)),
-            q_norm: norm()?,
+            c_gate: match self.output_gate {
+                Some(AttentionOutputGate::Headwise) => {
+                    Some(linear(self.d_model, self.n_heads, false))
+                }
+                Some(AttentionOutputGate::ElementwiseProjected) => {
+                    Some(linear(self.d_model, self.n_heads * head_dim, false))
+                }
+                _ => None,
+            },
+            q_norm: norm(self.n_heads)?,
             c_k: linear(self.d_model, self.n_kv_heads * head_dim, self.key_bias()),
-            k_norm: norm()?,
+            k_norm: norm(self.n_kv_heads)?,
             c_v: linear(self.d_model, self.n_kv_heads * head_dim, self.qkv_bias),
             output_norm: self
                 .output_norm
@@ -513,6 +613,14 @@ impl CausalSelfAttentionConfig {
             query_gain: self
                 .query_gain
                 .then(|| Param::from_tensor(Tensor::ones([self.n_heads], device))),
+            position_bias: self
+                .position_bias
+                .as_ref()
+                .map(|p| p.try_init(self.n_heads, device))
+                .transpose()?,
+            talking_heads: self
+                .talking_heads
+                .then(|| TalkingHeads::init(self.n_heads, device)),
         })
     }
 
@@ -575,7 +683,9 @@ pub struct CausalSelfAttention {
     pub c_q: Linear,
 
     /// A [`Headwise`](AttentionOutputGate::Headwise) gate's projection,
-    /// `[D, H]`; `None` without one.
+    /// `[D, H]`, or an
+    /// [`ElementwiseProjected`](AttentionOutputGate::ElementwiseProjected)
+    /// one's, `[D, H d]`; `None` without one.
     pub c_gate: Option<Linear>,
 
     /// Query Normalization; `None` without QK-norm.
@@ -616,6 +726,14 @@ pub struct CausalSelfAttention {
     /// The per-head query gain `[H]`, applied as `|g|` after the QK-norm
     /// ([`CausalSelfAttentionConfig::query_gain`]); `None` without one.
     pub query_gain: Option<Param<Tensor<1>>>,
+
+    /// The per-head relative position bias over a grid of tokens
+    /// ([`CausalSelfAttentionConfig::position_bias`]); `None` without one.
+    pub position_bias: Option<GridPositionBias>,
+
+    /// The head mixes of talking-heads attention
+    /// ([`CausalSelfAttentionConfig::talking_heads`]); `None` without them.
+    pub talking_heads: Option<TalkingHeads>,
 }
 
 impl CausalSelfAttentionMeta for CausalSelfAttention {
@@ -664,9 +782,11 @@ impl CausalSelfAttention {
     /// # Returns
     /// - `[B, H_q, T, head_dim]` queries, `[B, H_kv, T, head_dim]` keys, and
     ///   the gate logits: `[B, T, H_q * head_dim]` under an
-    ///   [`Elementwise`](AttentionOutputGate::Elementwise) gate, `[B, T, H_q]`
-    ///   under a [`Headwise`](AttentionOutputGate::Headwise) one, `None`
-    ///   without a gate.
+    ///   [`Elementwise`](AttentionOutputGate::Elementwise) or
+    ///   [`ElementwiseProjected`](AttentionOutputGate::ElementwiseProjected)
+    ///   gate, `[B, T, H_q]` under a
+    ///   [`Headwise`](AttentionOutputGate::Headwise) one, `None` without a
+    ///   gate.
     fn queries_keys(
         &self,
         input: Tensor<3>,
@@ -681,8 +801,8 @@ impl CausalSelfAttention {
                 let gate = q.clone().slice(s![.., .., .., d..]).reshape([b, t, h * d]);
                 (q.slice(s![.., .., .., ..d]), Some(gate))
             }
-            Some(AttentionOutputGate::Headwise) => {
-                let c_gate = self.c_gate.as_ref().expect("a headwise gate has c_gate");
+            Some(AttentionOutputGate::Headwise | AttentionOutputGate::ElementwiseProjected) => {
+                let c_gate = self.c_gate.as_ref().expect("a projected gate has c_gate");
                 (q.reshape([b, t, h, d]), Some(c_gate.forward(input.clone())))
             }
             None => (q.reshape([b, t, h, d]), None),
@@ -702,6 +822,13 @@ impl CausalSelfAttention {
             .apply(k, self.k_norm.as_ref(), r_emb)
             .swap_dims(1, 2);
         (q, k, gate)
+    }
+
+    /// The scores' scale: [`score_scale`](CausalSelfAttentionConfig::score_scale),
+    /// else `1 / sqrt(head_dim)`.
+    fn scale(&self) -> f64 {
+        self.score_scale
+            .unwrap_or_else(|| 1.0 / (self.head_dim() as f64).sqrt())
     }
 
     /// The attention's own sdpa options: the head grouping, the softmax's
@@ -791,6 +918,27 @@ impl CausalSelfAttention {
         visible
     }
 
+    /// The position bias of `t_q` queries over `t_kv` keys, `[heads, t_q,
+    /// t_kv]`, in `dtype`; `None` without one.
+    ///
+    /// # Panics
+    ///
+    /// When the queries or the keys are not the bias's grid's tokens.
+    fn grid_bias(
+        &self,
+        t_q: usize,
+        t_kv: usize,
+        dtype: FloatDType,
+    ) -> Option<Tensor<3>> {
+        let bias = self.position_bias.as_ref()?;
+        let n = bias.n_tokens();
+        assert!(
+            t_q == n && t_kv == n,
+            "a position bias over {n} tokens attends {t_q} queries over {t_kv} keys"
+        );
+        Some(bias.pair_bias(dtype))
+    }
+
     /// The attention weights an uncached [`forward`](Self::forward) of
     /// `input` applies: per query head, `softmax(q k^T / sqrt(head_dim))`
     /// over the keys at and before each query, within the sliding window when
@@ -819,15 +967,19 @@ impl CausalSelfAttention {
         let _ = b;
         let (q, k, _) = self.queries_keys(input, r_emb);
         let visible = self.uncached_visible(t, &q.device());
-        let weights = sdpa_attn_weight(
-            q,
-            k,
-            None,
-            visible.clone(),
-            None,
-            self.sdpa_config()
-                .with_is_causal(visible.is_none() && self.mask == AttentionMask::Causal),
-        );
+        let bias = self.grid_bias(t, t, FloatDType::from(q.dtype()));
+        let weights = match &self.talking_heads {
+            Some(heads) => heads.weights(q, k, self.scale()),
+            None => sdpa_attn_weight(
+                q,
+                k,
+                bias,
+                visible.clone(),
+                None,
+                self.sdpa_config()
+                    .with_is_causal(visible.is_none() && self.mask == AttentionMask::Causal),
+            ),
+        };
         #[cfg(any(debug_assertions, test))]
         crate::contracts::assert_shape_contract_periodically!(
             ["B", "H", "T", "T"],
@@ -885,7 +1037,12 @@ impl CausalSelfAttention {
         let AttentionSides {
             value_embed,
             key_valid,
+            visible,
         } = sides;
+        assert!(
+            visible.is_none() || kv_cache.is_none(),
+            "a per-item attention mask is an encoder's: it takes no KV cache"
+        );
         let [b, t_q] = unpack_shape_contract!(
             ["B", "T", "D"],
             &input.dims(),
@@ -955,18 +1112,44 @@ impl CausalSelfAttention {
         };
 
         let cfg = self.sdpa_config().with_is_causal(is_causal);
+        let bias = self.grid_bias(t_q, t_kv, FloatDType::from(q.dtype()));
 
-        let y = scaled_dot_product_attention(q, k, v, None, attn_mask, key_valid, cfg)
-            .swap_dims(1, 2)
-            .reshape([
-                b as i32,
-                t_q as i32,
-                (self.n_heads() * self.head_dim()) as i32,
-            ]);
-        let y = match (self.output_gate, gate) {
-            (Some(AttentionOutputGate::Elementwise), Some(gate)) => {
-                y * burn::tensor::activation::sigmoid(gate)
+        let y = match &self.talking_heads {
+            Some(heads) => {
+                assert!(
+                    key_valid.is_none() && visible.is_none(),
+                    "talking heads attend every key: no padding mask"
+                );
+                heads.attend(q, k, v, self.scale())
             }
+            None => scaled_dot_product_attention(
+                q,
+                k,
+                v,
+                bias,
+                attn_mask,
+                match (key_valid, visible) {
+                    (None, visible) => visible,
+                    (Some(valid), None) => Some(valid.unsqueeze_dim(1)),
+                    (Some(valid), Some(visible)) => {
+                        let shape = visible.shape();
+                        Some(visible.bool_and(valid.unsqueeze_dim::<3>(1).expand(shape)))
+                    }
+                },
+                cfg,
+            ),
+        }
+        .swap_dims(1, 2)
+        .reshape([
+            b as i32,
+            t_q as i32,
+            (self.n_heads() * self.head_dim()) as i32,
+        ]);
+        let y = match (self.output_gate, gate) {
+            (
+                Some(AttentionOutputGate::Elementwise | AttentionOutputGate::ElementwiseProjected),
+                Some(gate),
+            ) => y * burn::tensor::activation::sigmoid(gate),
             (Some(AttentionOutputGate::Headwise), Some(gate)) => {
                 let (h, d) = (self.n_heads(), self.head_dim());
                 (y.reshape([b, t_q, h, d])
@@ -1172,6 +1355,70 @@ mod tests {
             None,
             None
         ));
+    }
+
+    /// A per-item `[B, T, T]` mask: a query's output is the softmax over the
+    /// keys it sees alone; with the key padding too, the two intersect.
+    #[test]
+    #[serial]
+    fn test_bidirectional_with_a_visibility_mask() {
+        let device = cpu_device();
+        let (t, d_model, n_heads) = (4, 16, 2);
+        let csa: CausalSelfAttention = CausalSelfAttentionConfig::new(n_heads, n_heads, d_model)
+            .with_norm(None)
+            .with_mask(AttentionMask::Bidirectional)
+            .init(0, &device);
+        let r_emb: RotaryEmbedding = RotaryEmbeddingConfig::new(t, csa.head_dim()).init(&device);
+        let input = seeded_tensor::<3>(4, [1, t, d_model], Distribution::Default, &device);
+        // Positions 2 and 3 are padding, hidden from each other alone (Mllama's
+        // vision encoder's mask): the real queries see every key.
+        let pad = [false, false, true, true];
+        let pairs: Vec<bool> = (0..t * t).map(|i| !(pad[i / t] && pad[i % t])).collect();
+        let visible = Tensor::<3, Bool>::from_data(
+            burn::tensor::TensorData::new(pairs.clone(), [1, t, t]),
+            &device,
+        );
+        let forward = |sides| csa.forward_with(input.clone(), &r_emb, &mut None, sides);
+        let got = forward(AttentionSides {
+            visible: Some(visible.clone()),
+            ..Default::default()
+        });
+        // By hand: the scores, the hidden pairs at -inf, the softmax, the
+        // values.
+        let (q, k, _) = csa.queries_keys(input.clone(), &r_emb);
+        let v = csa.values(input.clone(), None);
+        let hide = visible.clone().bool_not().float().unsqueeze_dim::<4>(1) * -1e9;
+        let w =
+            burn::tensor::activation::softmax(q.matmul(k.swap_dims(2, 3)) * csa.scale() + hide, 3);
+        let want = csa.c_proj.forward(w.matmul(v).swap_dims(1, 2).reshape([
+            1,
+            t,
+            n_heads * csa.head_dim(),
+        ]));
+        assert_tensors_close(&got, &want, Tolerance::default());
+        // The real queries see every key: unmasked, they are the plain pass.
+        let plain = forward(AttentionSides::default());
+        assert_tensors_close(
+            &got.clone().slice_dim(1, 0..2),
+            &plain.slice_dim(1, 0..2),
+            Tolerance::default(),
+        );
+        // With the key padding as well (keys 3 on), query 0 sees keys 0..3.
+        let valid = crate::ops::transformers::attention::length_mask(&[3], t, &device);
+        let both = forward(AttentionSides {
+            key_valid: Some(valid.clone()),
+            visible: Some(visible),
+            ..Default::default()
+        });
+        let padded = forward(AttentionSides {
+            key_valid: Some(valid),
+            ..Default::default()
+        });
+        assert_tensors_close(
+            &both.slice_dim(1, 0..2),
+            &padded.slice_dim(1, 0..2),
+            Tolerance::default(),
+        );
     }
 
     /// A bidirectional attention under a two-sided window: each query's
@@ -1440,6 +1687,7 @@ mod tests {
             None,
             Some(AttentionOutputGate::Elementwise),
             Some(AttentionOutputGate::Headwise),
+            Some(AttentionOutputGate::ElementwiseProjected),
         ] {
             let csa: CausalSelfAttention = CausalSelfAttentionConfig::new(4, 2, d_model)
                 .with_output_gate(output_gate)
@@ -1475,7 +1723,7 @@ mod tests {
     }
 
     /// Heads wider than `d_model / n_heads` project to and from
-    /// `n_heads * head_dim`; either norm placement keeps the shape.
+    /// `n_heads * head_dim`; every norm placement keeps the shape.
     #[test]
     #[serial]
     fn test_explicit_head_dim() {
@@ -1485,7 +1733,11 @@ mod tests {
             support::testing::cpu_device,
         };
         let device = cpu_device();
-        for placement in [QkNormPlacement::AfterRope, QkNormPlacement::BeforeRope] {
+        for placement in [
+            QkNormPlacement::AfterRope,
+            QkNormPlacement::BeforeRope,
+            QkNormPlacement::Projection,
+        ] {
             let cfg = CausalSelfAttentionConfig::new(2, 1, 12)
                 .with_head_dim(Some(8))
                 .with_qk_norm(placement);
@@ -1643,6 +1895,118 @@ mod tests {
         );
     }
 
+    /// A projected elementwise gate scales each output channel by its own
+    /// sigmoid, read from the attention's input through `c_gate` `[D, H d]`,
+    /// and leaves the queries and the weights the ungated attention's.
+    #[test]
+    #[serial]
+    fn test_elementwise_projected_output_gate() {
+        let device = cpu_device();
+        let (batch, seq_len, d_model, n_heads, n_kv_heads) = (2, 5, 16, 4, 2);
+        let cfg = CausalSelfAttentionConfig::new(n_heads, n_kv_heads, d_model);
+        let mut gated: CausalSelfAttention = cfg
+            .clone()
+            .with_output_gate(Some(AttentionOutputGate::ElementwiseProjected))
+            .init(0, &device);
+        let d = gated.head_dim();
+        assert_eq!(gated.c_q.weight.dims(), [d_model, n_heads * d]);
+        let c_gate = gated.c_gate.clone().expect("a projected gate's projection");
+        assert_eq!(c_gate.weight.dims(), [d_model, n_heads * d]);
+        assert!(c_gate.bias.is_none());
+
+        let identity = Param::from_tensor(Tensor::<2>::eye(d_model, &device));
+        gated.c_proj.weight = identity.clone();
+        let mut plain: CausalSelfAttention = cfg.init(0, &device);
+        plain.c_q = gated.c_q.clone();
+        plain.c_k = gated.c_k.clone();
+        plain.c_v = gated.c_v.clone();
+        plain.q_norm = gated.q_norm.clone();
+        plain.k_norm = gated.k_norm.clone();
+        plain.c_proj.weight = identity;
+
+        let r_emb = RotaryEmbeddingConfig::new(seq_len, d).init(&device);
+        let input =
+            seeded_tensor::<3>(6, [batch, seq_len, d_model], Distribution::Default, &device);
+        // [B, T, H d]: one gate per output channel.
+        let gate = burn::tensor::activation::sigmoid(
+            input.clone().matmul(c_gate.weight.val().unsqueeze()),
+        );
+        let expected = plain.forward(input.clone(), &r_emb, &mut None) * gate;
+        let actual = gated.forward(input.clone(), &r_emb, &mut None);
+        assert_tensors_close(&actual, &expected, ROUNDING);
+        assert_tensors_close(
+            &gated.attention_weights(input.clone(), &r_emb),
+            &plain.attention_weights(input, &r_emb),
+            Tolerance::default(),
+        );
+    }
+
+    /// Under [`QkNormPlacement::Projection`] the norms span the whole
+    /// projections (`n_heads * head_dim` for the queries, `n_kv_heads *
+    /// head_dim` for the keys), and a query or key is its projection
+    /// RMS-normalized over that width with its gain, then split into heads
+    /// and rotated; per head, the norms stay `head_dim` wide.
+    #[test]
+    #[serial]
+    fn test_projection_qk_norm() {
+        let device = cpu_device();
+        let (batch, seq_len, d_model, n_heads, n_kv_heads, head_dim) = (2, 5, 16, 4, 2, 6);
+        let cfg = CausalSelfAttentionConfig::new(n_heads, n_kv_heads, d_model)
+            .with_head_dim(Some(head_dim))
+            .with_qk_norm(QkNormPlacement::Projection);
+        let mut attn: CausalSelfAttention = cfg.init(0, &device);
+        let rms = |norm: &mut Option<BunsenNormalization>, seed| match norm {
+            Some(BunsenNormalization::Rms(n)) => {
+                n.gamma = Param::from_tensor(seeded_tensor::<1>(
+                    seed,
+                    n.gamma.dims(),
+                    Distribution::Uniform(0.5, 1.5),
+                    &device,
+                ));
+                (n.gamma.val(), n.epsilon)
+            }
+            other => panic!("an RMS QK-norm: {other:?}"),
+        };
+        let (q_gain, q_eps) = rms(&mut attn.q_norm, 3);
+        let (k_gain, k_eps) = rms(&mut attn.k_norm, 4);
+        assert_eq!(q_gain.dims(), [n_heads * head_dim]);
+        assert_eq!(k_gain.dims(), [n_kv_heads * head_dim]);
+
+        let r_emb = RotaryEmbeddingConfig::new(seq_len, head_dim).init(&device);
+        let input =
+            seeded_tensor::<3>(5, [batch, seq_len, d_model], Distribution::Default, &device);
+        let (q, k, _) = attn.queries_keys(input.clone(), &r_emb);
+
+        let expected = |x: Tensor<3>, gain: Tensor<1>, eps: f64, heads: usize| {
+            let scale = (x.clone().square().mean_dim(2) + eps).sqrt();
+            let y = x / scale * gain.unsqueeze::<3>();
+            r_emb
+                .apply(y.reshape([batch, seq_len, heads, head_dim]))
+                .swap_dims(1, 2)
+        };
+        assert_tensors_close(
+            &q,
+            &expected(attn.c_q.forward(input.clone()), q_gain, q_eps, n_heads),
+            Tolerance::default(),
+        );
+        assert_tensors_close(
+            &k,
+            &expected(attn.c_k.forward(input), k_gain, k_eps, n_kv_heads),
+            Tolerance::default(),
+        );
+
+        for placement in [QkNormPlacement::AfterRope, QkNormPlacement::BeforeRope] {
+            let per_head: CausalSelfAttention =
+                cfg.clone().with_qk_norm(placement).init(0, &device);
+            for norm in [&per_head.q_norm, &per_head.k_norm] {
+                match norm {
+                    Some(BunsenNormalization::Rms(n)) => assert_eq!(n.gamma.dims(), [head_dim]),
+                    other => panic!("an RMS QK-norm: {other:?}"),
+                }
+            }
+        }
+    }
+
     /// A query gain scales each head's scores by `|g_h|`: head `h`'s weights
     /// are those of the ungained attention with its scores scaled by
     /// `|g_h| / sqrt(d)`, a negative gain as its absolute value; the output
@@ -1782,5 +2146,37 @@ mod tests {
             &full,
             Tolerance::default(),
         );
+    }
+
+    /// Talking heads take a bidirectional mask over the query heads, with no
+    /// window, soft-cap or position bias.
+    #[test]
+    fn test_talking_heads_conflicts_are_illegal() {
+        let base = || {
+            CausalSelfAttentionConfig::new(4, 4, 16)
+                .with_mask(AttentionMask::Bidirectional)
+                .with_talking_heads(true)
+        };
+        assert!(base().try_validate().is_ok());
+        for (config, field) in [
+            (base().with_mask(AttentionMask::Causal), "mask"),
+            (base().with_sliding_window(Some(3)), "sliding_window"),
+            (
+                CausalSelfAttentionConfig::new(4, 2, 16)
+                    .with_mask(AttentionMask::Bidirectional)
+                    .with_talking_heads(true),
+                "n_kv_heads",
+            ),
+            (base().with_attn_softcap(Some(50.0)), "attn_softcap"),
+            (
+                base().with_position_bias(Some(GridPositionBiasConfig::new([2, 2]))),
+                "position_bias",
+            ),
+        ] {
+            ErrorMatcher::illegal()
+                .message_contains(field)
+                .message_contains("talking heads take")
+                .assert_err(&config.try_validate());
+        }
     }
 }

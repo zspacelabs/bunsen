@@ -1,5 +1,8 @@
 //! # Constructing a Gemma pretrained
-use burn::tensor::Device;
+use burn::{
+    store::burn_pack::Tensor as PackTensor,
+    tensor::Device,
+};
 
 use super::{
     CHECKPOINT,
@@ -10,7 +13,10 @@ use crate::{
     blocks::transformers::models::language_decoder::LmDecoderModel,
     data::{
         catalog::presets::ResolvedPresetSet,
-        formats::LoadPolicy,
+        formats::{
+            LoadPolicy,
+            NamedTensorsApplied,
+        },
         resources::LoadedResourceSet,
     },
     errors::BunsenResult,
@@ -18,6 +24,7 @@ use crate::{
         language::generation::gemma::{
             GemmaContractConfig,
             interop::transformers::{
+                check_gemma_tensors,
                 gemma_config,
                 load_gemma,
             },
@@ -68,6 +75,16 @@ impl TransformersLmKit for GemmaConstructConfig {
         policy: LoadPolicy,
     ) -> BunsenResult<LmDecoderModel> {
         load_gemma(loaded, config, device, policy)
+    }
+
+    /// `tensors`, a checkpoint's header, held to `model`
+    /// ([`check_gemma_tensors`]).
+    fn check_tensors(
+        _config: &GemmaContractConfig,
+        model: &LmDecoderModel,
+        tensors: Vec<PackTensor>,
+    ) -> BunsenResult<NamedTensorsApplied> {
+        check_gemma_tensors(model, tensors)
     }
 
     /// The presets of a checkpoint no row describes, an `hf:` repo's, as the

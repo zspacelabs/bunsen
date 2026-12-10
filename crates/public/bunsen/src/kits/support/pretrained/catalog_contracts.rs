@@ -41,48 +41,70 @@ pub struct KitCatalogContract {
 /// a fixed order.
 pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
     use crate::kits::{
-        images::classification::{
-            deit::pretrained::{
-                DEIT_CONTRACT,
-                DEIT_KIT,
-            },
-            regnet::pretrained::{
-                REGNET_CONTRACT,
-                REGNET_KIT,
-            },
-            res2net::pretrained::{
-                RES2NET_CONTRACT,
-                RES2NET_KIT,
-            },
-            resnest::pretrained::{
-                RESNEST_CONTRACT,
-                RESNEST_KIT,
-            },
-            resnet::pretrained::{
-                RESNET_CONTRACT,
-                RESNET_KIT,
-            },
-            resnetv2::pretrained::{
-                RESNETV2_CONTRACT,
-                RESNETV2_KIT,
-            },
-            sknet::pretrained::{
-                SKNET_CONTRACT,
-                SKNET_KIT,
-            },
-            swin::{
-                v1::pretrained::{
-                    SWIN_V1_CONTRACT,
-                    SWIN_V1_KIT,
+        images::{
+            classification::{
+                beit::pretrained::{
+                    BEIT_CONTRACT,
+                    BEIT_KIT,
                 },
-                v2::pretrained::{
-                    SWIN_V2_CONTRACT,
-                    SWIN_V2_KIT,
+                cait::pretrained::{
+                    CAIT_CONTRACT,
+                    CAIT_KIT,
+                },
+                deit::pretrained::{
+                    DEIT_CONTRACT,
+                    DEIT_KIT,
+                },
+                regnet::pretrained::{
+                    REGNET_CONTRACT,
+                    REGNET_KIT,
+                },
+                res2net::pretrained::{
+                    RES2NET_CONTRACT,
+                    RES2NET_KIT,
+                },
+                resnest::pretrained::{
+                    RESNEST_CONTRACT,
+                    RESNEST_KIT,
+                },
+                resnet::pretrained::{
+                    RESNET_CONTRACT,
+                    RESNET_KIT,
+                },
+                resnetv2::pretrained::{
+                    RESNETV2_CONTRACT,
+                    RESNETV2_KIT,
+                },
+                sknet::pretrained::{
+                    SKNET_CONTRACT,
+                    SKNET_KIT,
+                },
+                swin::{
+                    v1::pretrained::{
+                        SWIN_V1_CONTRACT,
+                        SWIN_V1_KIT,
+                    },
+                    v2::pretrained::{
+                        SWIN_V2_CONTRACT,
+                        SWIN_V2_KIT,
+                    },
+                },
+                vit::pretrained::{
+                    VIT_CONTRACT,
+                    VIT_KIT,
+                },
+                xcit::pretrained::{
+                    XCIT_CONTRACT,
+                    XCIT_KIT,
+                },
+                yolo::pretrained::{
+                    YOLO_CLS_CONTRACT,
+                    YOLO_CLS_KIT,
                 },
             },
-            vit::pretrained::{
-                VIT_CONTRACT,
-                VIT_KIT,
+            detection::yolo::pretrained::{
+                YOLO_DET_CONTRACT,
+                YOLO_DET_KIT,
             },
         },
         language::{
@@ -95,9 +117,21 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
                     GEMMA_CONTRACT,
                     GEMMA_KIT,
                 },
+                llama::pretrained::{
+                    LLAMA_CONTRACT,
+                    LLAMA_KIT,
+                },
+                mllama::pretrained::{
+                    MLLAMA_CONTRACT,
+                    MLLAMA_KIT,
+                },
                 nanochat::pretrained::{
                     NANOCHAT_CONTRACT,
                     NANOCHAT_KIT,
+                },
+                olmo::pretrained::{
+                    OLMO_CONTRACT,
+                    OLMO_KIT,
                 },
                 qwen3::pretrained::{
                     QWEN3_CONTRACT,
@@ -135,10 +169,18 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
         contract(SKNET_KIT, SKNET_CONTRACT),
         contract(VIT_KIT, VIT_CONTRACT),
         contract(DEIT_KIT, DEIT_CONTRACT),
+        contract(BEIT_KIT, BEIT_CONTRACT),
+        contract(CAIT_KIT, CAIT_CONTRACT),
+        contract(XCIT_KIT, XCIT_CONTRACT),
         contract(SWIN_V1_KIT, SWIN_V1_CONTRACT),
         contract(SWIN_V2_KIT, SWIN_V2_CONTRACT),
+        contract(YOLO_CLS_KIT, YOLO_CLS_CONTRACT),
+        contract(YOLO_DET_KIT, YOLO_DET_CONTRACT),
         contract(GEMMA_KIT, GEMMA_CONTRACT),
+        contract(LLAMA_KIT, LLAMA_CONTRACT),
+        contract(MLLAMA_KIT, MLLAMA_CONTRACT),
         contract(NANOCHAT_KIT, NANOCHAT_CONTRACT),
+        contract(OLMO_KIT, OLMO_CONTRACT),
         contract(QWEN3_KIT, QWEN3_CONTRACT),
         contract(QWEN3_5_KIT, QWEN3_5_CONTRACT),
     ];

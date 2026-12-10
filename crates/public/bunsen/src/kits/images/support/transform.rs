@@ -27,8 +27,9 @@ pub const IMAGENET_DEFAULT_STD: [f32; 3] = [0.229, 0.224, 0.225];
 
 /// The resampling filter an image is resized with, named as timm names it.
 ///
-/// The filters are `PIL`'s: each is antialiased, its support widened by the
-/// downscale ratio.
+/// The filters but one are `PIL`'s: each is antialiased, its support widened
+/// by the downscale ratio. [`BilinearUnaliased`](Self::BilinearUnaliased) is
+/// not, and timm has no name for it.
 #[derive(Config, Debug, Copy, PartialEq, Eq)]
 pub enum ImageInterpolation {
     /// Nearest neighbour.
@@ -43,6 +44,13 @@ pub enum ImageInterpolation {
     Box,
     /// A Hamming-windowed filter.
     Hamming,
+    /// A linear filter without antialiasing: each output pixel samples the
+    /// input at its centre's position (half-pixel centres, the edges
+    /// clamped) from the four nearest pixels, at any scale, rounded back to
+    /// 8 bits. `OpenCV`'s linear resize, and torch's bilinear interpolation
+    /// with `antialias=False`. timm has no such filter: its name,
+    /// `bilinear_unaliased`, is bunsen's.
+    BilinearUnaliased,
 }
 
 impl ImageInterpolation {
@@ -55,6 +63,7 @@ impl ImageInterpolation {
             Self::Lanczos => "lanczos",
             Self::Box => "box",
             Self::Hamming => "hamming",
+            Self::BilinearUnaliased => "bilinear_unaliased",
         }
     }
 
@@ -68,6 +77,7 @@ impl ImageInterpolation {
             Self::Lanczos,
             Self::Box,
             Self::Hamming,
+            Self::BilinearUnaliased,
         ]
         .into_iter()
         .find(|f| f.timm_name() == name)
@@ -88,6 +98,14 @@ pub enum ImageCropMode {
     /// then pad to the crop with the mean colour, and crop the centre. No
     /// image is lost at a `crop_pct` of 1.
     Border,
+    /// Fit the image inside the size, keeping the aspect ratio (each side
+    /// times `min(size_h / h, size_w / w)`, rounded half to even); then pad
+    /// it, centred, with the [`pad_fill`](ImageEvalTransformConfig::pad_fill):
+    /// to the size, or each side only to the next multiple of
+    /// [`pad_multiple`](ImageEvalTransformConfig::pad_multiple). An odd pad
+    /// puts its extra pixel after the image. No image is lost; a detector's
+    /// input.
+    Letterbox,
 }
 
 /// An image model's eval transform, as timm's `transforms_imagenet_eval`
@@ -145,6 +163,57 @@ pub struct ImageEvalTransformConfig {
     /// The normalisation standard deviation, per channel.
     #[config(default = "IMAGENET_DEFAULT_STD.to_vec()")]
     pub std: Vec<f32>,
+
+    /// [`Letterbox`](ImageCropMode::Letterbox)'s padding colour, per channel,
+    /// in `[0, 1]` pixels; the [`border_fill`](Self::border_fill) when
+    /// `None`.
+    #[config(default = "None")]
+    pub pad_fill: Option<Vec<f32>>,
+
+    /// [`Letterbox`](ImageCropMode::Letterbox) pads each side only to the
+    /// next multiple of this, not to the size: an input no larger than the
+    /// fitted image needs.
+    #[config(default = "None")]
+    pub pad_multiple: Option<usize>,
+}
+
+/// Where an eval transform put an image in the model's input: its size
+/// there, and the offset of its top-left corner. It maps a position in the
+/// input back to the source image.
+///
+/// Returned with the input by
+/// [`ImageEvalTransformConfig::try_geometry`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ImageGeometry {
+    /// The source image's `[height, width]`.
+    pub source: [usize; 2],
+
+    /// The resized image's `[height, width]`.
+    pub resized: [usize; 2],
+
+    /// Where the resized image's top-left pixel lands in the input,
+    /// `[y, x]`: positive for padding, negative for a crop.
+    pub offset: [i64; 2],
+
+    /// The model input's `[height, width]`.
+    pub input: [usize; 2],
+}
+
+impl ImageGeometry {
+    /// Corners `x1, y1, x2, y2` in input pixels, in source pixels: less the
+    /// offset, over the resized-to-source ratio on each axis, clipped to the
+    /// source image.
+    pub fn input_to_source_xyxy(
+        &self,
+        xyxy: [f32; 4],
+    ) -> [f32; 4] {
+        let [src_h, src_w] = self.source.map(|v| v as f64);
+        let [res_h, res_w] = self.resized.map(|v| v as f64);
+        let [off_y, off_x] = self.offset.map(|v| v as f64);
+        let x = |v: f32| ((f64::from(v) - off_x) / (res_w / src_w)).clamp(0.0, src_w) as f32;
+        let y = |v: f32| ((f64::from(v) - off_y) / (res_h / src_h)).clamp(0.0, src_h) as f32;
+        [x(xyxy[0]), y(xyxy[1]), x(xyxy[2]), y(xyxy[3])]
+    }
 }
 
 impl ImageEvalTransformConfig {
@@ -173,6 +242,8 @@ impl ImageEvalTransformConfig {
     /// - [`Squash`](ImageCropMode::Squash): the scale size.
     /// - [`Border`](ImageCropMode::Border): both sides over the larger ratio,
     ///   rounded half to even.
+    /// - [`Letterbox`](ImageCropMode::Letterbox): both sides times the smaller
+    ///   of `scale / side`, rounded half to even, at least 1.
     ///
     /// See the [errors convention](crate::errors#convention-try_x-and-x);
     /// [`resize_size`](Self::resize_size) is the panicking twin.
@@ -214,6 +285,10 @@ impl ImageEvalTransformConfig {
             ImageCropMode::Center => keep_ratio(0.0),
             ImageCropMode::Squash => scale,
             ImageCropMode::Border => keep_ratio(1.0),
+            ImageCropMode::Letterbox => {
+                let r = (scale[0] as f64 / height as f64).min(scale[1] as f64 / width as f64);
+                [height, width].map(|side| ((side as f64 * r).round_ties_even() as usize).max(1))
+            }
         })
     }
 
@@ -230,6 +305,46 @@ impl ImageEvalTransformConfig {
         self.try_resize_size(image).ok_or_panic()
     }
 
+    /// The `[height, width]` the transform makes of an image resized to
+    /// `resized`: the [`size`](Self::size), or in
+    /// [`Letterbox`](ImageCropMode::Letterbox) mode with a
+    /// [`pad_multiple`](Self::pad_multiple), each side rounded up to it.
+    pub fn input_size(
+        &self,
+        resized: [usize; 2],
+    ) -> [usize; 2] {
+        match (self.crop_mode, self.pad_multiple) {
+            (ImageCropMode::Letterbox, Some(m)) => resized.map(|side| side.div_ceil(m) * m),
+            _ => self.size,
+        }
+    }
+
+    /// Where an `image` (`[height, width]`) lands in the model's input.
+    ///
+    /// # Errors
+    /// As [`try_resize_size`](Self::try_resize_size).
+    pub fn try_geometry(
+        &self,
+        image: [usize; 2],
+    ) -> BunsenResult<ImageGeometry> {
+        let resized = self.try_resize_size(image)?;
+        let input = self.input_size(resized);
+        let offset = [0, 1].map(|axis| {
+            let (side, out) = (resized[axis], input[axis]);
+            if side <= out {
+                ((out - side) / 2) as i64
+            } else {
+                -(crate::ops::images::center_crop_offset(side, out) as i64)
+            }
+        });
+        Ok(ImageGeometry {
+            source: image,
+            resized,
+            offset,
+            input,
+        })
+    }
+
     /// The padding colour of [`Border`](ImageCropMode::Border) mode, per
     /// channel, in `[0, 1]` pixels: timm's `round(255 * mean)`, as an 8-bit
     /// value scaled back.
@@ -240,10 +355,12 @@ impl ImageEvalTransformConfig {
             .collect()
     }
 
-    /// The second half of the transform: crops the resized images to
-    /// [`size`](Self::size) at torchvision's offsets (padding with 0 where a
-    /// side is short, or with the [`border_fill`](Self::border_fill) in
-    /// [`Border`](ImageCropMode::Border) mode), then normalises them.
+    /// The second half of the transform: crops the resized images to their
+    /// [`input_size`](Self::input_size) at torchvision's offsets (padding
+    /// with 0 where a side is short, with the
+    /// [`border_fill`](Self::border_fill) in [`Border`](ImageCropMode::Border)
+    /// mode, with the [`pad_fill`](Self::pad_fill) in
+    /// [`Letterbox`](ImageCropMode::Letterbox) mode), then normalises them.
     ///
     /// See the [errors convention](crate::errors#convention-try_x-and-x);
     /// [`crop_and_normalize`](Self::crop_and_normalize) is the panicking twin.
@@ -254,7 +371,7 @@ impl ImageEvalTransformConfig {
     ///   its own.
     ///
     /// # Returns
-    /// The `[batch, channels, size_h, size_w]` model input.
+    /// The `[batch, channels, input_h, input_w]` model input.
     ///
     /// # Errors
     /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when the images'
@@ -284,9 +401,12 @@ impl ImageEvalTransformConfig {
         }
         let fill = match self.crop_mode {
             ImageCropMode::Border => self.border_fill(),
+            ImageCropMode::Letterbox => self.pad_fill.clone().unwrap_or_else(|| self.border_fill()),
             ImageCropMode::Center | ImageCropMode::Squash => vec![0.0; channels],
         };
-        let cropped = try_center_crop_or_pad(resized, self.size, &fill)?;
+        let [_, _, height, width] = resized.dims();
+        let size = self.input_size([height, width]);
+        let cropped = try_center_crop_or_pad(resized, size, &fill)?;
         try_normalize(cropped, &self.mean, &self.std)
     }
 
@@ -323,6 +443,25 @@ impl ImageEvalTransformConfig {
         }
         if self.size.contains(&0) {
             return Err(ConstraintError::zero_or_empty("ImageEvalTransformConfig", "size").into());
+        }
+        if self.pad_multiple == Some(0) {
+            return Err(
+                ConstraintError::zero_or_empty("ImageEvalTransformConfig", "pad_multiple").into(),
+            );
+        }
+        if let Some(fill) = &self.pad_fill
+            && fill.len() != self.channels
+        {
+            return Err(ConstraintError::new(
+                "ImageEvalTransformConfig",
+                "pad_fill",
+                Rule::Relation {
+                    lhs: ("pad_fill.len()".into(), fill.len().to_string()),
+                    op: "==",
+                    rhs: ("channels".into(), self.channels.to_string()),
+                },
+            )
+            .into());
         }
         for (field, len) in [("mean", self.mean.len()), ("std", self.std.len())] {
             if len != self.channels {
@@ -482,6 +621,98 @@ mod tests {
         }
     }
 
+    /// A detector's letterbox at 640: no antialiasing, grey 114, `[0, 1]`
+    /// pixels, each side padded to a multiple of 32.
+    fn letterbox() -> ImageEvalTransformConfig {
+        ImageEvalTransformConfig::new()
+            .with_size([640, 640])
+            .with_crop_pct(1.0)
+            .with_crop_mode(ImageCropMode::Letterbox)
+            .with_interpolation(ImageInterpolation::BilinearUnaliased)
+            .with_mean(vec![0.0; 3])
+            .with_std(vec![1.0; 3])
+            .with_pad_fill(Some(vec![114.0 / 255.0; 3]))
+            .with_pad_multiple(Some(32))
+    }
+
+    /// Letterbox multiplies each side by the fit ratio and rounds half to
+    /// even (`342 · 1.25 = 427.5` is 428), upscaling as it downscales.
+    #[test]
+    fn test_letterbox_fits_by_multiplying() {
+        let t = letterbox();
+        assert_eq!(t.resize_size([342, 512]), [428, 640]);
+        assert_eq!(t.resize_size([340, 512]), [425, 640]);
+        assert_eq!(t.resize_size([512, 341]), [640, 426]);
+        assert_eq!(t.resize_size([1280, 1280]), [640, 640]);
+    }
+
+    /// Each side pads to the next multiple of 32, or to the size without a
+    /// multiple; an odd pad puts its extra pixel after the image.
+    #[test]
+    fn test_letterbox_geometry() {
+        let t = letterbox();
+        let g = t.try_geometry([340, 512]).unwrap();
+        assert_eq!(g.resized, [425, 640]);
+        assert_eq!(g.input, [448, 640]);
+        assert_eq!(g.offset, [11, 0]);
+        let square = t
+            .clone()
+            .with_pad_multiple(None)
+            .try_geometry([340, 512])
+            .unwrap();
+        assert_eq!((square.input, square.offset), ([640, 640], [107, 0]));
+        // A crop's offset is negative.
+        let center = ImageEvalTransformConfig::new()
+            .try_geometry([256, 256])
+            .unwrap();
+        assert_eq!((center.resized, center.offset), ([256, 256], [-16, -16]));
+    }
+
+    /// Boxes go back less the pad, over each axis' own resized-to-source
+    /// ratio, clipped to the source.
+    #[test]
+    fn test_input_to_source_xyxy() {
+        let g = letterbox().try_geometry([342, 512]).unwrap();
+        // 428 / 342 down, 640 / 512 across; the pad is 10 above.
+        let [x1, y1, x2, y2] = g.input_to_source_xyxy([10.0, 20.0, 650.0, 438.0]);
+        assert_eq!(x1, 8.0);
+        assert!((y1 - 10.0 * 342.0 / 428.0).abs() < 1e-4, "{y1}");
+        assert_eq!((x2, y2), (512.0, 342.0));
+    }
+
+    /// The letterbox pads with its fill to its input size.
+    #[test]
+    fn test_letterbox_pads_with_its_fill() {
+        let device = cpu_device();
+        let t = letterbox()
+            .with_channels(1)
+            .with_mean(vec![0.0])
+            .with_std(vec![1.0]);
+        let t = t.with_pad_fill(Some(vec![0.5])).with_pad_multiple(Some(4));
+        let out = t.crop_and_normalize(Tensor::<4>::ones([1, 1, 2, 3], &device));
+        let want = Tensor::<4>::from_floats(
+            [[[
+                [0.5, 0.5, 0.5, 0.5],
+                [1.0, 1.0, 1.0, 0.5],
+                [1.0, 1.0, 1.0, 0.5],
+                [0.5, 0.5, 0.5, 0.5],
+            ]]],
+            &device,
+        );
+        out.to_data().assert_eq(&want.to_data(), true);
+    }
+
+    /// A pad multiple of 0, or a fill of the wrong length, is `Illegal`.
+    #[test]
+    fn test_letterbox_refusals() {
+        ErrorMatcher::illegal()
+            .message_contains("pad_multiple")
+            .assert_err(&letterbox().with_pad_multiple(Some(0)).try_validate());
+        ErrorMatcher::illegal()
+            .message_contains("pad_fill")
+            .assert_err(&letterbox().with_pad_fill(Some(vec![0.5])).try_validate());
+    }
+
     /// Every interpolation's timm name reads back as itself; a name no
     /// interpolation has reads as `None`.
     #[test]
@@ -493,6 +724,7 @@ mod tests {
             ImageInterpolation::Lanczos,
             ImageInterpolation::Box,
             ImageInterpolation::Hamming,
+            ImageInterpolation::BilinearUnaliased,
         ] {
             assert_eq!(ImageInterpolation::from_timm_name(f.timm_name()), Some(f));
         }

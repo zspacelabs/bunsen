@@ -23,6 +23,9 @@ fn test_text_layer_rekey() {
             ("self_attn.k_norm.weight", "attn.k_norm.weight"),
             ("mlp.gate_proj.weight", "mlp.gate_proj.weight"),
             ("mlp.down_proj.weight", "mlp.down_proj.weight"),
+            ("mlp.gate.weight", "mlp.router.gate.weight"),
+            ("mlp.experts.7.up_proj.weight", "mlp.experts.gate_up_proj"),
+            ("mlp.experts.7.down_proj.weight", "mlp.experts.down_proj"),
         ],
     );
 }
@@ -121,6 +124,31 @@ fn test_qwen3_config_from_str() {
             Qwen3ContractConfig::qwen3_8b(),
         ),
         (
+            "qwen3-30b-a3b",
+            config_json!("qwen3-30b-a3b"),
+            Qwen3ContractConfig::qwen3_30b_a3b(),
+        ),
+        (
+            "qwen3-30b-a3b-base",
+            config_json!("qwen3-30b-a3b-base"),
+            Qwen3ContractConfig::qwen3_30b_a3b(),
+        ),
+        (
+            "qwen3-30b-a3b-instruct-2507",
+            config_json!("qwen3-30b-a3b-instruct-2507"),
+            Qwen3ContractConfig::qwen3_30b_a3b_2507(),
+        ),
+        (
+            "qwen3-30b-a3b-thinking-2507",
+            config_json!("qwen3-30b-a3b-thinking-2507"),
+            Qwen3ContractConfig::qwen3_30b_a3b_2507(),
+        ),
+        (
+            "qwen3-coder-30b-a3b-instruct",
+            config_json!("qwen3-coder-30b-a3b-instruct"),
+            Qwen3ContractConfig::qwen3_30b_a3b_2507(),
+        ),
+        (
             "qwen3-4b-saferl",
             config_json!("qwen3-4b-saferl"),
             Qwen3ContractConfig::qwen3_4b(),
@@ -146,21 +174,21 @@ fn test_qwen3_config_from_str() {
     }
 }
 
-/// A model bunsen's Qwen3 is not (a MoE, a yarn rope) is `Unsupported`, by
-/// the field that says so.
+/// A model bunsen's Qwen3 is not (Qwen3-Next, a rope scaling bunsen does
+/// not read) is `Unsupported`, by the field that says so.
 #[test]
 fn test_qwen3_config_refuses_other_models() {
     let small = config_json!("qwen3-0.6b");
     for (from, to, field) in [
         (
             "\"model_type\": \"qwen3\"",
-            "\"model_type\": \"qwen3_moe\"",
+            "\"model_type\": \"qwen3_next\"",
             "model_type",
         ),
         (
             "\"rope_scaling\": null",
-            "\"rope_scaling\": {\"rope_type\": \"yarn\", \"factor\": 4.0}",
-            "rope_type",
+            "\"rope_scaling\": {\"rope_type\": \"dynamic\", \"factor\": 4.0}",
+            "dynamic",
         ),
     ] {
         assert!(small.contains(from), "{from}");
@@ -168,6 +196,29 @@ fn test_qwen3_config_refuses_other_models() {
             .message_contains(field)
             .assert_err(&qwen3_config_from_str(&small.replace(from, to)));
     }
+}
+
+/// The model cards' long-context recipe, `YaRN` at a factor of 4 over
+/// 32768 positions, as they write it into `config.json`: the rotary of the
+/// config, and of its stack, carries it.
+#[test]
+fn test_qwen3_config_reads_yarn() {
+    let small = config_json!("qwen3-0.6b");
+    let long = small.replace(
+        "\"rope_scaling\": null",
+        "\"rope_scaling\": {\"rope_type\": \"yarn\", \"factor\": 4.0, \
+         \"original_max_position_embeddings\": 32768}",
+    );
+    assert_ne!(long, small);
+    let config = qwen3_config_from_str(&long).unwrap();
+    let yarn = crate::blocks::transformers::embedding::RopeScaling::yarn(4.0, 32768);
+    assert_eq!(config.rope_scaling, yarn);
+    assert_eq!(config.rotary(8).scaling, yarn);
+    assert_eq!(config.dense_stack().rotary.scaling, yarn);
+    assert_eq!(
+        qwen3_config_from_str(&small).unwrap().rope_scaling,
+        crate::blocks::transformers::embedding::RopeScaling::None
+    );
 }
 
 /// A sliding window in force is `Unsupported`; `use_sliding_window: false`
@@ -199,4 +250,55 @@ fn test_qwen3_config_reads_an_untied_head() {
         assert!(!config.tied_head);
         assert_eq!(config.d_model, 1024, "the rest as it was");
     }
+}
+
+/// A `qwen3_moe` config reads its experts, `transformers`' defaults for the
+/// optional fields (`norm_topk_prob` off, every layer sparse); its expert
+/// count under either name; one without it is `InvalidResource`.
+#[test]
+fn test_qwen3_config_reads_a_moe() {
+    let toy = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/testdata/qwen3/toy_moe.config.json"
+    ));
+    let config = qwen3_config_from_str(toy).unwrap();
+    let moe = config.moe.as_ref().unwrap();
+    assert_eq!(
+        (moe.n_experts, moe.top_k, moe.d_expert, moe.norm_top_k),
+        (8, 2, 16, true)
+    );
+    assert_eq!(
+        (moe.sparse_step, moe.dense_layers.as_slice()),
+        (1, &[1][..])
+    );
+    assert_eq!(
+        (0..3).map(|i| moe.is_sparse(i)).collect::<Vec<_>>(),
+        [true, false, true]
+    );
+    assert_eq!(config.d_ff, 48);
+
+    let mut json: serde_json::Value = serde_json::from_str(toy).unwrap();
+    let fields = json.as_object_mut().unwrap();
+    for name in ["norm_topk_prob", "decoder_sparse_step", "mlp_only_layers"] {
+        fields.remove(name);
+    }
+    let bare = qwen3_config_from_str(&json.to_string()).unwrap();
+    let moe = bare.moe.unwrap();
+    assert!(!moe.norm_top_k && moe.dense_layers.is_empty() && moe.is_sparse(1));
+    let fields = json.as_object_mut().unwrap();
+    let n = fields.remove("num_local_experts").unwrap();
+    ErrorMatcher::invalid_resource()
+        .message_contains("num_local_experts")
+        .assert_err(&qwen3_config_from_str(&json.to_string()));
+    json.as_object_mut()
+        .unwrap()
+        .insert("num_experts".into(), n);
+    assert_eq!(
+        qwen3_config_from_str(&json.to_string())
+            .unwrap()
+            .moe
+            .unwrap()
+            .n_experts,
+        8
+    );
 }

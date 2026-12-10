@@ -1134,10 +1134,21 @@ impl BunsenCatalogStack {
                     if !files.insert(shard.file.as_str()) {
                         bad(format!("the file `{}` is listed twice", shard.file));
                     }
-                    if !is_sha256(&shard.sha256) {
+                    match &shard.sha256 {
+                        Some(sha256) if is_sha256(sha256) => {}
+                        Some(sha256) => bad(format!(
+                            "the shard `{}`: `{sha256}` is not a lowercase hex SHA-256",
+                            shard.file
+                        )),
+                        None => bad(format!(
+                            "the shard `{}` has no `$sha256`: a catalog's shards are pinned",
+                            shard.file
+                        )),
+                    }
+                    if shard.size.is_none() {
                         bad(format!(
-                            "the shard `{}`: `{}` is not a lowercase hex SHA-256",
-                            shard.file, shard.sha256
+                            "the shard `{}` has no `$size`: a catalog's shards are pinned",
+                            shard.file
                         ));
                     }
                     for source in &shard.sources {
@@ -1706,7 +1717,8 @@ fn update(
                 && scope.presets.is_empty()
                 && scope.contract.is_none()
                 && scope.resources.is_empty()
-                && scope.args.is_empty();
+                && scope.args.is_empty()
+                && scope.revisions.is_none();
             if !bare {
                 return Err(catalog_error(
                     CatalogRule::Merge,
@@ -2491,8 +2503,9 @@ local:
         assert_eq!(sharded.size, Some(27000));
     }
 
-    /// A shard needs a source, a pin, and a size; a resource's path stays
-    /// relative.
+    /// A shard needs a source, a pin, and a size (a catalog's shards are
+    /// pinned, whatever a build at a revision unpins); a resource's path
+    /// stays relative.
     #[test]
     fn test_bad_shards_are_refused() {
         // A shard needs a source, a pin and a size; a path stays relative.
@@ -2520,7 +2533,17 @@ bad-shards:
         let sizeless = refused(
             "p: { $kind: resource, $file: i.json, $format: f, $sources: [{ $base_url: \"https://x\" }], $shards: [{ $file: a, $sha256: \"5000000000000000000000000000000000000000000000000000000000000004\" }] }\n",
         );
-        assert!(sizeless.mentions("missing field `$size`"), "{sizeless}");
+        assert!(
+            sizeless.mentions("the shard `a` has no `$size`: a catalog's shards are pinned"),
+            "{sizeless}"
+        );
+        let unpinned = refused(
+            "p: { $kind: resource, $file: i.json, $format: f, $sources: [{ $base_url: \"https://x\" }], $shards: [{ $file: a, $size: 1 }] }\n",
+        );
+        assert!(
+            unpinned.mentions("the shard `a` has no `$sha256`: a catalog's shards are pinned"),
+            "{unpinned}"
+        );
         let rooted = refused(
             "p: { $kind: resource, $file: /etc/passwd, $format: f, $sources: [{ $url: \"https://x\" }] }\n",
         );

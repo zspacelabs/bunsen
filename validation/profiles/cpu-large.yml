@@ -1,0 +1,7 @@
+# The models too large for a card, pinned to the CPU (`backend: flex` in
+# models.yml): each one's `load` check (the whole checkpoint mapped onto the
+# module in RAM) and `smoke` check (a few tokens against a reference), in f32.
+include:
+  - { backend: flex }
+checks: [load, smoke]
+backend: flex

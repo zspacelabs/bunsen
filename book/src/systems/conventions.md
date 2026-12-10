@@ -140,7 +140,7 @@ The crate's Stacked families show the variations:
   which lowers to
   [`ConvNetStructureConfig`](bunsen::blocks::images::models::conv_net::ConvNetStructureConfig).
   Inside it, each slot is an enum, such as
-  [`ResidualConvConfig`](bunsen::blocks::images::models::conv_net::ResidualConvConfig):
+  [`MapStep2dConfig`](bunsen::blocks::maps::MapStep2dConfig):
   one contract with an implementation per kind, and the enum, not its
   callers, dispatches each method to the variant it holds.
 - **Silero VAD** has two chained policies.

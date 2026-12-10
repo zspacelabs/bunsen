@@ -49,6 +49,7 @@ use crate::{
     },
     support::{
         ChooseArgs,
+        ModelFit,
         with_patch,
         with_presets,
     },
@@ -150,14 +151,16 @@ impl ChatGenerateFlags {
     /// The checkpoint these flags choose, with `presets` (the family flags'
     /// own, such as `--think`'s) among the presets, its family, and every
     /// preset to apply: within `family` (its default when nothing is named),
-    /// or outside `family` across every family ([`choose_checkpoint`]).
+    /// or outside `family` across every family ([`choose_checkpoint`]); held to
+    /// `fit`, the device's, when the device is open.
     pub(super) fn checkpoint(
         &self,
         family: Option<ChatModelFamily>,
         presets: &[(&str, &str)],
+        fit: Option<ModelFit>,
     ) -> BunsenResult<(ChatModelFamily, String, Vec<String>)> {
         let flags = self.choose.flags(presets)?;
-        let (family, name) = choose_checkpoint(family, &self.choose.model, &flags)?;
+        let (family, name) = choose_checkpoint(family, &self.choose.model, &flags, fit)?;
         Ok((family, name, flags.presets.presets))
     }
 
@@ -169,7 +172,14 @@ impl ChatGenerateFlags {
         family: Option<ChatModelFamily>,
         presets: &[(&str, &str)],
     ) -> BunsenResult<bool> {
-        self.choose.answer_early(|| chat_menu(family), presets)
+        self.choose.answer_early(
+            || chat_menu(family),
+            || {
+                self.choose
+                    .open_fit(&self.device, self.precision.load_policy())
+            },
+            presets,
+        )
     }
 
     /// Opens the device, and loads the checkpoint on it: `family`'s, or
@@ -189,7 +199,8 @@ impl ChatGenerateFlags {
         if let Some(seed) = self.seed {
             device.seed(seed);
         }
-        let (family, mut name, presets) = self.checkpoint(family, presets)?;
+        let fit = self.choose.fit(&device, self.precision.load_policy());
+        let (family, mut name, presets) = self.checkpoint(family, presets, fit)?;
         if !presets.is_empty() {
             let presets: Vec<&str> = presets.iter().map(String::as_str).collect();
             name = with_presets(&name, &presets)?;
@@ -499,7 +510,7 @@ mod tests {
     fn test_checkpoint() {
         let Args { flags } = Args::try_parse_from(["run"]).unwrap();
         assert_eq!(
-            flags.checkpoint(None, &[]).unwrap(),
+            flags.checkpoint(None, &[], None).unwrap(),
             (
                 ChatModelFamily::Qwen3,
                 DEFAULT_QWEN3_MODEL.to_string(),
@@ -508,7 +519,7 @@ mod tests {
         );
         assert_eq!(
             flags
-                .checkpoint(Some(ChatModelFamily::NanoChat), &[])
+                .checkpoint(Some(ChatModelFamily::NanoChat), &[], None)
                 .unwrap(),
             (
                 ChatModelFamily::NanoChat,
@@ -528,16 +539,16 @@ mod tests {
         let no_think = [("no-thinking", "--no-think")];
 
         let (family, _, presets) = flags
-            .checkpoint(Some(ChatModelFamily::Qwen3_5), &think)
+            .checkpoint(Some(ChatModelFamily::Qwen3_5), &think, None)
             .unwrap();
         assert_eq!(family, ChatModelFamily::Qwen3_5);
         assert_eq!(presets, ["thinking"]);
-        let (family, _, presets) = flags.checkpoint(None, &no_think).unwrap();
+        let (family, _, presets) = flags.checkpoint(None, &no_think, None).unwrap();
         assert_eq!(family, ChatModelFamily::Qwen3);
         assert_eq!(presets, ["no-thinking"]);
         assert!(
             flags
-                .checkpoint(Some(ChatModelFamily::NanoChat), &think)
+                .checkpoint(Some(ChatModelFamily::NanoChat), &think, None)
                 .is_err()
         );
     }

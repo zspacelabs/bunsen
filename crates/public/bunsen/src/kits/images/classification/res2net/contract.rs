@@ -94,9 +94,10 @@ mod tests {
 
     use super::*;
     use crate::{
-        blocks::images::models::conv_net::{
-            ConvChainMeta,
-            ResidualConvConfig,
+        blocks::maps::{
+            MapSeq2dMeta,
+            MapStep2dConfig,
+            MapStep2dMeta,
         },
         errors::testing::ErrorMatcher,
         kits::images::classification::resnet::BottleneckPolicyConfig,
@@ -112,11 +113,14 @@ mod tests {
                 .with_bottleneck_policy(Some(BottleneckPolicyConfig::new().with_base_width(26))),
         );
         let structure = config.to_structure();
-        let unit = &structure.stages[1].units[0];
-        assert_eq!(unit.convs[0].out_channels(), 52 * 4);
-        expect_variant!(let ResidualConvConfig::Res2(res2) = &unit.convs[1], "a scale split");
+        let unit = structure.units(1).next().unwrap();
+        assert_eq!(unit.path.steps[0].out_channels_for(256), 52 * 4);
+        expect_variant!(
+            let MapStep2dConfig::Res2(res2) = unit.path.steps[1].dropped_step(),
+            "a scale split",
+        );
         assert_eq!((res2.width(), res2.scale, res2.stride()), (52, 4, 2));
-        assert_eq!(unit.out_channels(), 512);
+        assert_eq!(unit.path.out_channels(), Some(512));
     }
 
     /// `Res2Net` builds bottleneck units only: a `ResNet` with no

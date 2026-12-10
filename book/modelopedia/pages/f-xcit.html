@@ -1,0 +1,50 @@
+<div class="prose">
+<p>XCiT, the <i>Cross-Covariance Image Transformer</i>{{cite:elnouby2021xcit}}, keeps the transformer's block
+structure and replaces what is inside it. Its attention mixes channels and costs a linear amount in the tokens. Its
+tokens talk to each other through 3×3 convs. Its patches come from a conv stem, its positions from sinusoids, and
+its class token from CaiT's tail. bunsen builds it as the generic vision encoder with a cross-covariance stack in
+the STACK socket.</p>
+</div>
+
+<section>
+<h2 id="design">XCiT</h2>
+<p><b>Design change.</b> Against CaiT, whose layer scale and class-attention tail it keeps:</p>
+<ul>
+<li><b><a href="t-xca.html">Cross-covariance attention</a></b> in place of self-attention: a
+<span class="math">d<sub>h</sub>×d<sub>h</sub></span> map between each head's channels, from L2-normalized queries
+and keys and a learnt temperature per head.</li>
+<li><b>A third sublayer</b>, the <a href="t-xca.html#lpi">local patch interaction</a>, between the attention and the
+MLP: two depthwise 3×3 convs over the token grid.</li>
+<li><b>A <a href="t-patch.html#convstem">conv-stem patch embedding</a></b>: 3×3 stride-2 convs with batch norms,
+three of them for 8-pixel patches and four for 16.</li>
+<li><b>A <a href="t-patch.html#fourier">Fourier position encoding</a></b> of the patch grid, in place of a learnt
+embedding.</li>
+<li><b>A tail that updates every token</b>: the <a href="t-classattn.html#all">second form</a> of the
+class-attention block.</li>
+</ul>
+<p><b>Why.</b> Self-attention's <span class="math">N²</span> cost is what kept ViTs at 16-pixel patches and modest
+resolutions, and away from dense prediction. XCiT removes the quadratic term without windows: the attention map is
+between channels, so it has the same size at any resolution, and the 8-pixel-patch models here run 784 tokens at 224
+pixels and 2304 at 384. Mixing between tokens then has to come from somewhere, and the block's convs supply it. The
+conv stem and the computed positions fit the same aim, an encoder with nothing in it that is tied to one grid.</p>
+<p><b>Slot fill.</b> patch = conv stem · tokens = Fourier positions over the patches · stack = cross-covariance
+blocks (XCA, LPI, MLP; pre-norm, layer scale) · tail = 2 class-attention blocks, every token · final norm = LN,
+after the tail · pool = token.</p>
+<p class="circuit-key">Circuit key: the top row is the chassis; the board below is one cross-covariance block, drawn as
+its three residual sublayers. Solid chips are injected components (click one for its combinator chapter); dashed
+sockets are empty, and the wire passes straight through. <b>Δ</b> marks the sockets a variant changes relative to
+its parent, which for XCiT is CaiT.</p>
+{{circuit:xcit|A conv stem, computed positions, a stack of three-sublayer blocks whose attention is over channels, and a tail that rewrites every token.}}
+<figure class="fig">{{fig:xca_block}}
+<figcaption><b>Who mixes what.</b> Two of the three sublayers act across channels. Only the middle one moves values
+between tokens.</figcaption></figure>
+<p><b>Shapes and names.</b> <code>xcit_small_12_p16_224</code> reads as size, depth, patch and image. The sizes are
+<code>nano</code> (128 wide), <code>tiny</code> (192), <code>small</code> (384), <code>medium</code> (512) and
+<code>large</code> (768), at 12 or 24 blocks, in patches of 16 or 8, at 224 or 384 pixels: 28 geometries. One of
+those words is structural. The <code>nano</code> models normalize the class token alone before the tail's MLP, and
+every other size normalizes every token (<code>tokens_norm</code>).</p>
+<div class="callout defer"><span class="t">Structure deferred to</span>
+<a href="t-xca.html">cross-covariance attention</a> · <a href="t-xca.html#lpi">local patch interaction</a> ·
+<a href="t-patch.html#convstem">conv stem</a> · <a href="t-patch.html#fourier">Fourier positions</a> ·
+<a href="t-classattn.html">class attention</a> · <a href="t-sublayer.html#scale">layer scale</a></div>
+</section>

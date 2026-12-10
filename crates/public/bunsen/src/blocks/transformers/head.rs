@@ -9,10 +9,7 @@ use burn::{
         Module,
         Param,
     },
-    nn::{
-        Linear,
-        LinearConfig,
-    },
+    nn::Initializer,
     tensor::{
         DType,
         Device,
@@ -21,13 +18,16 @@ use burn::{
 };
 
 use crate::{
+    blocks::transformers::embedding::{
+        TokenTable,
+        TokenTableConfig,
+    },
     burner::module::ModuleInit,
     errors::{
         BunsenResult,
         ConstraintError,
         Rule,
     },
-    ops::embedding::unembed,
 };
 
 /// Common meta for [`LmHead`] and [`LmHeadConfig`].
@@ -74,6 +74,12 @@ pub struct LmHeadConfig {
     /// The dtype the logits leave in; `None`, the hidden state's.
     #[config(default = "None")]
     pub logits_dtype: Option<FloatDType>,
+
+    /// The rows per chunk of a projection of its own
+    /// ([`TokenTableConfig::chunk_rows`]); `None`, whole unless the device
+    /// cannot hold it in one buffer.
+    #[config(default = "None")]
+    pub chunk_rows: Option<usize>,
 }
 
 impl LmHeadMeta for LmHeadConfig {
@@ -83,6 +89,37 @@ impl LmHeadMeta for LmHeadConfig {
 
     fn is_tied(&self) -> bool {
         self.tied
+    }
+}
+
+/// The initializer of a head's own projection: burn's `Linear`'s, Kaiming
+/// uniform with a gain of `1 / √3`.
+const PROJECTION_INIT: Initializer = Initializer::KaimingUniform {
+    gain: 0.577_350_269_189_625_8,
+    fan_out_only: false,
+};
+
+impl LmHeadConfig {
+    /// A projection of its own, drawn as burn's `Linear` draws its weight and
+    /// bias.
+    fn projection(
+        &self,
+        device: &Device,
+    ) -> BunsenResult<LmProjection> {
+        Ok(LmProjection {
+            weight: TokenTableConfig::new(self.n_rows, self.d_model)
+                .with_chunk_rows(self.chunk_rows)
+                .with_initializer(PROJECTION_INIT)
+                .try_init(device)?,
+            bias: self.bias.then(|| {
+                PROJECTION_INIT.init_with(
+                    [self.n_rows],
+                    Some(self.d_model),
+                    Some(self.n_rows),
+                    device,
+                )
+            }),
+        })
     }
 }
 
@@ -106,11 +143,7 @@ impl ModuleInit<LmHead> for LmHeadConfig {
             .into());
         }
         Ok(LmHead {
-            proj: (!self.tied).then(|| {
-                LinearConfig::new(self.d_model, self.n_rows)
-                    .with_bias(self.bias)
-                    .init(device)
-            }),
+            proj: (!self.tied).then(|| self.projection(device)).transpose()?,
             n_rows: self.n_rows,
             softcap: self.softcap,
             vocab: self.vocab,
@@ -121,9 +154,9 @@ impl ModuleInit<LmHead> for LmHeadConfig {
 
 /// A language model's head: the hidden state to logits over the vocabulary.
 ///
-/// - The projection is its own ([`proj`](Self::proj), a `Linear`), or tied: the
-///   token embedding's table, transposed, which [`forward`](Self::forward) is
-///   handed.
+/// - The projection is its own ([`proj`](Self::proj), an [`LmProjection`]), or
+///   tied: the token embedding's table, transposed, which
+///   [`forward`](Self::forward) is handed.
 /// - The logits are then sliced to the vocabulary (a table padded past it),
 ///   soft-capped (`c · tanh(logits / c)`), and cast to the logits' dtype, each
 ///   as configured.
@@ -132,7 +165,7 @@ impl ModuleInit<LmHead> for LmHeadConfig {
 #[derive(Module, Debug)]
 pub struct LmHead {
     /// The projection of its own; `None`, tied.
-    pub proj: Option<Linear>,
+    pub proj: Option<LmProjection>,
 
     /// The projection's rows.
     #[module(skip)]
@@ -149,6 +182,42 @@ pub struct LmHead {
     /// The logits' dtype.
     #[module(skip)]
     pub logits_dtype: Option<FloatDType>,
+}
+
+/// A head's projection of its own: `hidden · weightᵀ`, plus a bias if it
+/// has one, onto `[n_rows, d_model]` rows.
+///
+/// The weight is a [`TokenTable`], laid out as `transformers`' `lm_head` (an
+/// `nn.Linear`, whose weight is `[n_rows, d_model]`) stores it, and chunked
+/// when one buffer of the device cannot hold it. Its paths are a `Linear`'s
+/// (`weight`, `bias`); it is not one, so a load does not transpose it.
+#[derive(Module, Debug)]
+pub struct LmProjection {
+    /// `[n_rows, d_model]`.
+    pub weight: TokenTable,
+
+    /// `[n_rows]`, if it has one.
+    pub bias: Option<Param<Tensor<1>>>,
+}
+
+impl LmProjection {
+    /// The logits.
+    ///
+    /// # Arguments
+    /// * `hidden` - `[batch, seq, d_model]`.
+    ///
+    /// # Returns
+    /// `[batch, seq, n_rows]`.
+    pub fn forward(
+        &self,
+        hidden: Tensor<3>,
+    ) -> Tensor<3> {
+        let y = self.weight.unembed(hidden);
+        match &self.bias {
+            Some(bias) => y + bias.val().unsqueeze::<3>(),
+            None => y,
+        }
+    }
 }
 
 impl LmHeadMeta for LmHead {
@@ -177,7 +246,7 @@ impl LmHead {
     pub fn forward(
         &self,
         hidden: Tensor<3>,
-        table: Option<&Param<Tensor<2>>>,
+        table: Option<&TokenTable>,
     ) -> Tensor<3> {
         let [batch, seq] = crate::contracts::unpack_shape_contract!(
             ["batch", "seq", "d_model"],
@@ -188,10 +257,9 @@ impl LmHead {
         let _ = (batch, seq);
         let y = match &self.proj {
             Some(proj) => proj.forward(hidden),
-            None => unembed(
-                table.expect("a tied head is handed its token table").val(),
-                hidden,
-            ),
+            None => table
+                .expect("a tied head is handed its token table")
+                .unembed(hidden),
         };
         let y = match self.vocab {
             Some(vocab) if vocab < y.dims()[2] => y.slice_dim(2, 0..vocab),
@@ -226,20 +294,21 @@ mod tests {
     use super::*;
     use crate::{
         errors::testing::ErrorMatcher,
+        ops::embedding::unembed,
         support::testing::{
+            ROUNDING,
             assert_tensors_close,
             cpu_device,
             seeded_tensor,
         },
     };
 
-    fn table(device: &Device) -> Param<Tensor<2>> {
-        Param::from_tensor(seeded_tensor::<2>(
-            1,
-            [12, 4],
-            Distribution::Default,
-            device,
-        ))
+    fn table_tensor(device: &Device) -> Tensor<2> {
+        seeded_tensor::<2>(1, [12, 4], Distribution::Default, device)
+    }
+
+    fn table(device: &Device) -> TokenTable {
+        table_tensor(device).into()
     }
 
     fn hidden(device: &Device) -> Tensor<3> {
@@ -257,7 +326,7 @@ mod tests {
         let (table, hidden) = (table(&device), hidden(&device));
         assert_tensors_close(
             &head.forward(hidden.clone(), Some(&table)),
-            &unembed(table.val(), hidden),
+            &unembed(table_tensor(&device), hidden),
             Tolerance::default(),
         );
     }
@@ -282,6 +351,31 @@ mod tests {
         );
     }
 
+    /// A projection in chunks, bias and all, is the whole projection.
+    #[test]
+    #[serial]
+    fn test_own_chunked() {
+        let device = cpu_device();
+        let head: LmHead = LmHeadConfig::new(4, 12)
+            .with_tied(false)
+            .with_bias(true)
+            .with_chunk_rows(Some(5))
+            .init(&device);
+        let proj = head.proj.as_ref().expect("its own projection");
+        assert_eq!(proj.weight.chunk_rows(), [5, 5, 2]);
+        let rows: Vec<Tensor<2>> = proj.weight.params().iter().map(|p| p.val()).collect();
+        let whole = LmProjection {
+            weight: Tensor::cat(rows, 0).into(),
+            bias: proj.bias.clone(),
+        };
+        let hidden = hidden(&device);
+        assert_tensors_close(
+            &head.forward(hidden.clone(), None),
+            &whole.forward(hidden),
+            ROUNDING,
+        );
+    }
+
     /// The slice keeps the first `vocab` logits, then the soft-cap bounds
     /// them by `c`, then they leave in the logits' dtype.
     #[test]
@@ -299,7 +393,7 @@ mod tests {
         let logits = head.forward(hidden.clone(), Some(&table));
         assert_eq!(logits.dims(), [2, 3, 10]);
         assert_eq!(logits.dtype(), DType::F32);
-        let raw = unembed(table.val(), hidden).slice_dim(2, 0..10);
+        let raw = unembed(table_tensor(&device), hidden).slice_dim(2, 0..10);
         assert!(
             raw.clone().abs().max().into_scalar::<f32>() > cap as f32,
             "the cap binds"

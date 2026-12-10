@@ -5,6 +5,10 @@ use bunsen::{
         CatalogErrorExt,
         CatalogName,
         ResolvedBuild,
+        revisions::{
+            REVISION_SEP,
+            split_revision,
+        },
         select::{
             choose::{
                 NamedSelection,
@@ -34,7 +38,10 @@ use bunsen_app::{
 };
 
 use crate::support::{
+    DeviceSizeTags,
+    ModelFit,
     builtin_catalog,
+    choose_fitting,
     log_choice,
 };
 
@@ -57,16 +64,32 @@ pub struct ModelMenu {
     pub builds: Vec<ResolvedBuild>,
     /// The default checkpoint's full name.
     pub default: String,
+    /// What a choice must fit, when the device is known
+    /// ([`with_fit`](Self::with_fit)).
+    pub fit: Option<ModelFit>,
 }
 
 /// What `--model` and the selection flags chose.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ModelChoice {
-    /// A build of the menu, by its full name.
-    Build(CatalogName),
+    /// A build of the menu, by its full name; at one of its revisions when a
+    /// `--model` named it `row@revision`.
+    Build(CatalogName, Option<String>),
     /// A `provider:ref` of a provider that lists nothing (`hf:org/repo`),
     /// which no build describes.
     Ref(String),
+}
+
+impl ModelChoice {
+    /// The name a factory loads: a build's full name (`row@revision` at a
+    /// revision), or the ref.
+    pub fn spec(&self) -> String {
+        match self {
+            ModelChoice::Build(name, None) => name.to_string(),
+            ModelChoice::Build(name, Some(revision)) => format!("{name}{REVISION_SEP}{revision}"),
+            ModelChoice::Ref(name) => name.clone(),
+        }
+    }
 }
 
 impl ModelMenu {
@@ -97,6 +120,35 @@ impl ModelMenu {
             },
             builds,
             default,
+            fit: None,
+        }
+    }
+
+    /// This menu, its choices held to `fit` ([`ModelFit::stage`], labeled
+    /// `fits`) unless a build is named alone; as it is with `None`, a device
+    /// that reports no memory.
+    pub fn with_fit(
+        mut self,
+        fit: Option<ModelFit>,
+    ) -> Self {
+        if let Some(fit) = fit {
+            self.context.defaults.push(fit.stage());
+            self.fit = Some(fit);
+        }
+        self
+    }
+
+    /// The environment the menu's queries run in: with `tags`, its builds'
+    /// [`DEVICE_GIGABYTES`](crate::support::DEVICE_GIGABYTES).
+    fn env<'a>(
+        &self,
+        stack: &'a bunsen::data::catalog::BunsenCatalogStack,
+        tags: Option<&'a DeviceSizeTags>,
+    ) -> BunsenResult<SelectEnv<'a>> {
+        match tags {
+            Some(tags) => SelectEnv::with_derive(stack, vec![tags])
+                .map_err(|e| BunsenError::policy(e.problem_message())),
+            None => Ok(SelectEnv::new(stack)),
         }
     }
 
@@ -112,13 +164,19 @@ impl ModelMenu {
     ///   that ref, and takes no stages. `catalog:` is dropped, its rows being
     ///   the builds chosen among;
     /// - anything else is chosen among the builds, the presets `flags` select
-    ///   keeping only the builds that offer them.
+    ///   keeping only the builds that offer them; held to the menu's fit
+    ///   ([`with_fit`](Self::with_fit)), the chosen build refused when it does
+    ///   not fit ([`ModelFit::check`]);
+    /// - one name `row@revision` chooses as `row` does, then that revision of
+    ///   the build chosen, one its revision table names.
     ///
     /// # Errors
     /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for stages with a
-    /// ref, or [`LIST_MODELS`] among the names; as
-    /// [`SelectionContext::choose`], whose errors name the stages that left
-    /// nothing; as [`builtin_catalog`].
+    /// ref, [`LIST_MODELS`] among the names, a revision beside other names,
+    /// or one the chosen build has not; as
+    /// [`choose_fitting`], whose errors name the stages that left nothing
+    /// (and the device's fit, where it removed builds); as
+    /// [`builtin_catalog`].
     pub fn choose(
         &self,
         names: &[String],
@@ -141,29 +199,58 @@ impl ModelMenu {
             }
             *only = rest.to_string();
         }
+        let mut revision = None;
+        if names.iter().any(|n| split_revision(n).1.is_some()) {
+            let [only] = names.as_mut_slice() else {
+                return Err(BunsenError::policy(
+                    "a `--model row@revision` names one build, alone",
+                ));
+            };
+            let (row, rev) = split_revision(only);
+            revision = rev.map(str::to_string);
+            *only = row.to_string();
+        }
         if names.is_empty() {
             names.push(DEFAULT_SELECTION.to_string());
         }
         let universe = self.universe();
         let stack = builtin_catalog()?;
-        let env = SelectEnv::new(&stack);
+        let tags = self.fit.map(DeviceSizeTags);
+        let env = self.env(&stack, tags.as_ref())?;
         let request = SelectRequest {
             names,
             stages: flags.stages.clone(),
             ..SelectRequest::default()
         };
-        let (chosen, run) = self
-            .context
-            .choose(&env, Some(&universe), flags.prefix(), &request)
-            .map_err(|e| BunsenError::policy(e.problem_message()))?;
+        let (chosen, run) = choose_fitting(
+            &self.context,
+            &env,
+            &universe,
+            flags.prefix(),
+            &request,
+            self.fit.as_ref(),
+        )?;
         let name = chosen.build.name.clone();
         log_choice(&name.to_string(), &run);
-        Ok(ModelChoice::Build(name))
+        let build = self.builds.iter().find(|b| b.name == name);
+        if let Some(fit) = &self.fit
+            && let Some(build) = build
+        {
+            fit.check(build)?;
+        }
+        if let Some(revision) = &revision
+            && !build.is_some_and(|b| b.revision_names().contains(&revision.as_str()))
+        {
+            return Err(BunsenError::policy(format!(
+                "`{name}` has no revision `{revision}`"
+            )));
+        }
+        Ok(ModelChoice::Build(name, revision))
     }
 
     /// `--model list`: the builds `flags` keep, best first, two lines each
-    /// (its name, weight when not 1, size, preset axes and aliases; its
-    /// description);
+    /// (its name, weight when not 1, size, preset axes, aliases and license;
+    /// its description);
     /// then the ones a stage left out, with why; then the defaults.
     ///
     /// With no flags, the defaults alone rank them, and what they leave out
@@ -177,7 +264,8 @@ impl ModelMenu {
     ) -> BunsenResult<String> {
         let universe = self.universe();
         let stack = builtin_catalog()?;
-        let env = SelectEnv::new(&stack);
+        let tags = self.fit.map(DeviceSizeTags);
+        let env = self.env(&stack, tags.as_ref())?;
         let request = SelectRequest {
             stages: flags.stages.clone(),
             ..SelectRequest::default()
@@ -216,6 +304,10 @@ impl ModelMenu {
                     let aliases: Vec<&str> = build.aliases.iter().map(|a| a.leaf()).collect();
                     head.push(format!("aliases: {}", aliases.join(", ")));
                 }
+                head.push(format!(
+                    "license: {}",
+                    build.license.as_deref().unwrap_or("unknown")
+                ));
             }
             line(head.join("  "));
             if let Some(build) = build {

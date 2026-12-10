@@ -312,7 +312,7 @@ mod tests {
     }
 
     /// `testdata/diarization/nemo.json`: `NeMo`'s md-eval scores of seeded
-    /// turns (`tools/gen_turn_fixtures.py`).
+    /// turns (`validation/tools/gen_turn_fixtures.py`).
     #[derive(serde::Deserialize)]
     struct NemoFixture {
         der: Vec<NemoDerCase>,

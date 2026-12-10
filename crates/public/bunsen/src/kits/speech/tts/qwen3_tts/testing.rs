@@ -1,6 +1,6 @@
 //! Testing support for Qwen3-TTS: [`Qwen3TtsToy`], the toy checkpoint that
-//! `tools/gen_qwen3_tts_toy_fixtures.py` writes (`toy.config.json` and
-//! `toy.safetensors`), read once and built into any of its parts.
+//! `validation/tools/gen_qwen3_tts_toy_fixtures.py` writes (`toy.config.json`
+//! and `toy.safetensors`), read once and built into any of its parts.
 
 use alloc::{
     string::String,

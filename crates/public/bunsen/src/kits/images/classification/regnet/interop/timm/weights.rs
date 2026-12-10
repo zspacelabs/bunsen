@@ -5,13 +5,15 @@ use burn::store::burn_pack::Tensor as PackTensor;
 use super::regnet_rekey;
 use crate::{
     blocks::images::models::conv_net::ConvNetModel,
+    burner::module::CanonicalKeys,
     data::formats::NamedTensorsApplied,
     errors::BunsenResult,
 };
 
 /// Loads tensors named as timm's `RegNet` state dict into `model`:
 /// [`Rekey::apply_to`](crate::burner::module::Rekey::apply_to) under
-/// [`regnet_rekey`].
+/// [`regnet_rekey`], then the
+/// model\'s [canonical names](crate::burner::module::CanonicalKeys).
 ///
 /// # Errors
 /// As [`Rekey::apply_to`](crate::burner::module::Rekey::apply_to), when the
@@ -20,7 +22,9 @@ pub fn load_regnet_tensors(
     model: &mut ConvNetModel,
     tensors: impl IntoIterator<Item = PackTensor>,
 ) -> BunsenResult<NamedTensorsApplied> {
-    regnet_rekey().apply_to(model, tensors)
+    regnet_rekey()
+        .then(model.canonical_rekey())
+        .apply_to(model, tensors)
 }
 
 /// The model of `loaded`'s timm safetensors checkpoint (its `checkpoint`),

@@ -2,13 +2,13 @@
 //!
 //! `testdata/qwen3_5/` holds two tiny seeded
 //! `Qwen3_5ForConditionalGeneration`s' weights and their answers, computed in
-//! float64 (`tools/gen_qwen3_5_toy_fixtures.py`), saved as the published
-//! checkpoints are (a `text_config`, a vision tower and `mtp.` tensors beside
-//! the text model): `toy` (three linear layers to one full, equal linear key
-//! and value heads, a tied head and a decoy `lm_head.weight`) and `toy_untied`
-//! (linear and full alternating, twice the value heads, one key/value head, a
-//! head of its own), over 72 tokens, past the delta rule's chunk of 64. Each
-//! geometry comes from its `config.json` through
+//! float64 (`validation/tools/gen_qwen3_5_toy_fixtures.py`), saved as the
+//! published checkpoints are (a `text_config`, a vision tower and `mtp.`
+//! tensors beside the text model): `toy` (three linear layers to one full,
+//! equal linear key and value heads, a tied head and a decoy `lm_head.weight`)
+//! and `toy_untied` (linear and full alternating, twice the value heads, one
+//! key/value head, a head of its own), over 72 tokens, past the delta rule's
+//! chunk of 64. Each geometry comes from its `config.json` through
 //! [`qwen3_5_config_from_path`], and the weights load through
 //! [`load_qwen3_5_tensors`], so the reader and the loader are under test
 //! too.
@@ -71,8 +71,12 @@ fn close<const D: usize>(
     let (rel, abs) = TOLERANCE;
     assert_io_close_within(what, actual, expected, Tolerance::rel_abs(rel, abs));
 }
-/// The toys: their names under `testdata/qwen3_5/`.
-const TOYS: [&str; 2] = ["toy", "toy_untied"];
+/// The toys: their names under `testdata/qwen3_5/`; the dense ones, and the
+/// Qwen3.5-MoE toys (`validation/tools/gen_qwen3_5_moe_toy_fixtures.py`: the
+/// dense toys' geometry, every feed-forward eight experts, two per token,
+/// beside a gated shared expert, the experts packed as the published checkpoint
+/// stores them).
+const TOYS: [&str; 4] = ["toy", "toy_untied", "toy_moe", "toy_moe_untied"];
 
 /// The toy `name` under `testdata/qwen3_5/`, on `device`, its weights loaded.
 fn load_toy(
@@ -163,6 +167,34 @@ fn test_toy_forward() {
     }
 }
 
+/// A toy's first layers alone ([`first_layers`]) load from its whole
+/// checkpoint, and are its forward that far: `toy_moe_untied`'s first two
+/// (linear, then full) end at `transformers`' first full layer's output.
+///
+/// [`first_layers`]: crate::kits::language::generation::qwen3_5::Qwen3_5ContractConfig::first_layers
+#[test]
+#[serial]
+fn test_a_slice_is_the_forward_that_far() {
+    let device = cpu_device();
+    let dir = testdata!("qwen3_5");
+    let name = "toy_moe_untied";
+    let config = qwen3_5_config_from_path(&dir.join(format!("{name}.config.json")))
+        .unwrap()
+        .first_layers(2);
+    let mut fixture = ToyFixture::load(dir.join(format!("{name}.safetensors")), &device);
+    let mut model: LmDecoderModel = config.init(&device);
+    let applied = load_qwen3_5_tensors(&mut model, &config, fixture.take_weights(), None).unwrap();
+    assert!(applied.unused.iter().any(|n| n.contains("layers.3.")));
+    assert_eq!(model.decoder.stack.layers.len(), 2);
+    let embeds = model.embed(fixture.ids());
+    let r_emb = model.rotary(embeds.dims()[1], &device);
+    let mut x = embeds;
+    for (i, layer) in model.decoder.stack.layers.iter().enumerate() {
+        x = layer.forward(x, r_emb.for_layer(i), &mut None);
+    }
+    close(&format!("{name} first two layers"), x, fixture.io("full0"));
+}
+
 /// A prefill and then one step per token, through a decode state under every
 /// KV storage, is `transformers`' uncached forward: each step's logits are
 /// the forward's at that position. The prefill runs the delta rule a chunk at
@@ -206,9 +238,15 @@ fn check_cached_decode(
 
 /// How far `transformers`' own forward of each toy in bf16 lands from its
 /// float64 logits (the largest absolute difference; `toy`'s logits reach
-/// 3.7, `toy_untied`'s 4.0): the toys' random recurrences amplify bf16's
-/// rounding, so a fixed share of the logits is no bound.
-const TRANSFORMERS_BF16_GAP: [(&str, f32); 2] = [("toy", 1.40), ("toy_untied", 0.44)];
+/// 3.7, `toy_untied`'s 4.0, the MoE toys' 4.0 and 3.8): the toys' random
+/// recurrences amplify bf16's rounding, so a fixed share of the logits is no
+/// bound.
+const TRANSFORMERS_BF16_GAP: [(&str, f32); 4] = [
+    ("toy", 1.40),
+    ("toy_untied", 0.44),
+    ("toy_moe", 1.56),
+    ("toy_moe_untied", 1.59),
+];
 
 /// bf16 parameters on an f32 CPU device, as a `LoadPolicy::as_stored` load
 /// places them: the model runs end to end with no mixed op, which burn-flex
@@ -233,5 +271,20 @@ fn test_toy_mixed_dtype() {
             gap <= bound,
             "{name}: bf16 logits {gap} from f32, over {bound}"
         );
+    }
+}
+
+/// Each toy checked from its header alone, as a checkpoint too large to
+/// fetch is: every parameter of the model its loader builds is loaded.
+#[test]
+#[cfg(feature = "cache")]
+fn test_toy_header_check() {
+    use crate::kits::{
+        language::generation::qwen3_5::pretrained::Qwen3_5ConstructConfig,
+        support::pretrained::testing::assert_toy_header_checks,
+    };
+
+    for name in TOYS {
+        assert_toy_header_checks::<Qwen3_5ConstructConfig>(&testdata!("qwen3_5"), name);
     }
 }

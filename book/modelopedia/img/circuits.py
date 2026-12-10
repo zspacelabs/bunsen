@@ -7,8 +7,8 @@ marked Δ in its figure. Component = (title, [params], link?, kind?).
 SLOTS = ["stem", "stages", "final", "pool", "head", "layers", "pre", "conv0", "mixer", "aa", "attn_mix", "conv2",
          "attn_out", "shortcut", "out_act", "order", "tap",
          # the transformer board
-         "backbone", "patch", "tokens", "norm_pre", "stack", "pool_norm", "a_pre", "a_mix", "a_post", "a_scale",
-         "a_out", "m_pre", "m_mlp", "m_post", "m_scale", "m_out"]
+         "backbone", "patch", "tokens", "norm_pre", "stack", "tail", "pool_norm", "a_pre", "a_mix", "a_post", "a_scale",
+         "a_out", "l_pre", "l_mix", "l_post", "l_scale", "l_out", "m_pre", "m_mlp", "m_post", "m_scale", "m_out"]
 
 C = {}  # key -> (spec, parent key or None)
 
@@ -164,16 +164,17 @@ define("regnetz", "regnety", name="RegNetZ",
 LN = ("LayerNorm", ["ε 1e-6"])
 define("tx-generic", None, board="tx", name="the generic vision encoder",
        backbone=("conv net", ["headless ResNetV2", "(hybrids only)"]),
-       patch=("patch embed", ["p×p conv, stride p", "± bias · ± norm"]),
-       tokens=("prefix + pos", ["cls · dist · regs", "learnt positions"]),
+       patch=("patch embed", ["p×p conv, stride p", "| a conv stem"]),
+       tokens=("prefix + pos", ["cls · dist · regs", "learnt | Fourier pos"]),
        norm_pre=("norm", ["CLIP's ln_pre"]),
-       stack=("stack | stages", ["L blocks, or", "merges + d₁…d₄"]),
-       final=("norm", ["after the stack"]),
+       stack=("stack | stages", ["L blocks | XCA layers", "| merges + d₁…d₄"]),
+       tail=("class attention", ["the class token,", "joining late"]),
+       final=("norm", ["after stack or tail"]),
        pool=("token pool", ["token · avg · max", "map · distilled"]),
        pool_norm=("norm", ["after the pool"]),
        head=("classifier", ["dropout → fc", "(+ fc_dist)"]),
        layers="norm kind · ε · activation · biases",
-       a_pre=("norm", ["pre-norm"]), a_mix=("token mixer", ["global attention", "| window attention"]),
+       a_pre=("norm", ["pre-norm"]), a_mix=("token mixer", ["global · window attention", "| cross-covariance"]),
        a_post=("norm", ["res-post-norm"]), a_scale=("γ", ["per channel"]), a_out=("norm", ["post-norm"]),
        m_pre=("norm", ["pre-norm"]), m_mlp=("MLP", ["Mlp | SwiGLU", "| packed SwiGLU"]),
        m_post=("norm", ["res-post-norm"]), m_scale=("γ", ["per channel"]), m_out=("norm", ["post-norm"]))
@@ -284,3 +285,26 @@ define("swinv2", "swin", name="Swin Transformer V2",
        stack=("4 stages", ["[2, 2, 6, 2] · C→8C", "merge: 4C→2C → LN"], "t-merge.html"),
        a_pre=None, a_post=SLN, m_pre=None, m_post=SLN,
        a_mix=("window attention", ["cosine · learned scale", "CPB-MLP · log offsets"], "t-window.html"))
+
+# ------------------------------------------------------------------ BEiT, CaiT, XCiT
+define("beit", "vit", name="BEiT / BEiT v2",
+       tokens=("cls, no positions", ["1 class token", "no position embedding"]),
+       final=None,
+       pool=("avg", ["mean of patches"]), pool_norm=("LayerNorm", ["after the pool"]),
+       a_mix=("self-attention", ["+ B[Δ]: a table per layer", "q, v bias · no k bias"], "t-attention.html#relbias"),
+       a_scale=("γ", ["layer scale"]), m_scale=("γ", ["layer scale"]))
+define("cait", "vit", name="CaiT",
+       tokens=("positions only", ["patches alone", "no class token yet"]),
+       tail=("class attention", ["cls joins · 2 blocks", "update cls alone"], "t-classattn.html"),
+       final=("LayerNorm", ["after the tail"]),
+       a_mix=("self-attention", ["talking heads:", "mix scores · weights"], "t-attention.html#talking"),
+       a_scale=("γ", ["layer scale"]), m_scale=("γ", ["layer scale"]))
+define("xcit", "cait", name="XCiT",
+       block="CROSS-COVARIANCE BLOCK  ×  L   (three residual sublayers on one stream)",
+       patch=("conv stem", ["3×3 s2 convs + BN", "×3 (p8) | ×4 (p16)"], "t-patch.html#convstem"),
+       tokens=("Fourier positions", ["patches alone", "sin/cos → 1×1 conv"], "t-patch.html#fourier"),
+       stack=("XCA stack", ["L uniform blocks", "D wide · h heads"], "t-xca.html#block"),
+       tail=("class attention", ["cls joins · 2 blocks", "every token updated"], "t-classattn.html#all"),
+       a_mix=("XCA", ["attention over channels", "d×d per head · learnt τ"], "t-xca.html"),
+       l_pre=LN, l_mix=("local patch interaction", ["3×3 dw → GELU → BN → 3×3 dw"], "t-xca.html#lpi"),
+       l_post=None, l_scale=("γ", ["layer scale"]), l_out=None)

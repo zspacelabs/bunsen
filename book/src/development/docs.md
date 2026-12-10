@@ -119,9 +119,9 @@ anything public. The build runs `cargo doc` itself, so the first run is
 slow. The release workflow makes the `book-release` build and publishes
 it ([Releasing](./release.md)); run it locally only to preview that.
 
-### The Modelopedia
+### The Bunsen Modelopedia
 
-[The Modelopedia](../organization/modelopedia.md), the architecture book of
+[The Bunsen Modelopedia](../organization/modelopedia.md), the architecture book of
 the kits, is hand-built HTML and SVG, not chapters of this book. Its sources
 are in `book/modelopedia/` (its `README.md` maps them). An mdBook
 preprocessor, `modelopedia/preprocess.py`, regenerates it into

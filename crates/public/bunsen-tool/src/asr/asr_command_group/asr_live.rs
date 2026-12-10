@@ -27,7 +27,10 @@ pub struct AsrLiveCommand {
 impl AsrLiveCommand {
     pub fn run(&self) -> BunsenResult<()> {
         self.io.init_logging()?;
-        let resolved = self.preset.resolve(Mode::Live)?;
+        let fit = self
+            .preset
+            .fit(&self.io.device, self.io.precision.load_policy())?;
+        let resolved = self.preset.resolve(Mode::Live, fit)?;
         with_flags!(resolved.family, flags => self.io.run(
             resolved.family,
             &resolved.model,

@@ -16,7 +16,7 @@ use super::{
 
 /// The revision of the converted-weights layout: part of every key, so a
 /// change to how weights are converted retires every copy made before it.
-pub const CONVERTED_WEIGHTS_REVISION: u32 = 1;
+pub const CONVERTED_WEIGHTS_REVISION: u32 = 5;
 
 /// The directory segment, under a build's name, its converted copies are in:
 /// `resources/<build>/converted/<key>/<kit>.bpk`.

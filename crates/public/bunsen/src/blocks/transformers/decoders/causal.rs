@@ -17,7 +17,10 @@ use crate::{
     blocks::{
         norm::BunsenNormalizationConfig,
         transformers::{
-            attention::csa::AttentionSides,
+            attention::{
+                cross_attention::CrossSides,
+                csa::AttentionSides,
+            },
             conditioning::{
                 AdaptiveScale,
                 AdaptiveScaleConfig,
@@ -70,6 +73,10 @@ pub struct DecoderSideInputs {
     /// The attention's: the value embedding of a block whose attention has a
     /// value residual, and the key padding.
     pub attn: AttentionSides,
+
+    /// A cross-attention block's: its source, and the source tokens each
+    /// query sees.
+    pub cross: CrossSides,
 }
 
 /// Common meta for [`CausalDecoderBlock`] and [`CausalDecoderBlockConfig`].
@@ -165,6 +172,12 @@ pub struct CausalDecoderBlockConfig {
     #[config(default = false)]
     pub layer_scale: bool,
 
+    /// Whether each sublayer's residual is scaled by `tanh(g)` of a learned
+    /// scalar `g` of its own, starting at the given value (a Flamingo-style
+    /// gated residual); `None`, no gate.
+    #[config(default = "None")]
+    pub tanh_gate: Option<f64>,
+
     /// Each sublayer's stochastic depth: the probability of dropping its
     /// residual for a whole sample in training (timm's `drop_path`); 0,
     /// none.
@@ -246,6 +259,7 @@ impl CausalDecoderBlockConfig {
                 self.attn_norm.then(|| self.norm.clone()),
             ))
             .with_layer_scale(self.layer_scale)
+            .with_tanh_gate(self.tanh_gate)
             .with_drop_path(self.drop_path)
             .try_init(self.attn.try_init(layer_index, device)?, d_model, device)?,
             mlp: sandwich(ResidualSublayerConfig::placed(
@@ -253,6 +267,7 @@ impl CausalDecoderBlockConfig {
                 Some(self.norm.clone()),
             ))
             .with_layer_scale(self.layer_scale)
+            .with_tanh_gate(self.tanh_gate)
             .with_drop_path(self.drop_path)
             .try_init(self.mlp.try_init(device)?, d_model, device)?,
             mlp_scale: self
@@ -286,6 +301,9 @@ impl CausalDecoderBlockConfig {
 /// With a [`layer_scale`](CausalDecoderBlockConfig::layer_scale), each
 /// sublayer's residual is scaled per channel by a learned `γ`:
 /// `x = x + γ_attn ⊙ attn(attn_norm(x))`, and the same for the feed-forward.
+/// With a [`tanh_gate`](CausalDecoderBlockConfig::tanh_gate), each is scaled
+/// by `tanh` of a learned scalar of its own:
+/// `x = x + tanh(g_attn) · attn(attn_norm(x))`.
 ///
 /// Its token mixer is attention, or a gated `DeltaNet` ([`TokenMixer`]): a
 /// hybrid stack's linear layers, which carry a
@@ -314,6 +332,8 @@ impl CausalDecoderBlockConfig {
 /// - [`layer_scale`](CausalDecoderBlockConfig::layer_scale): `CaiT`'s
 ///   `LayerScale`, and ZONOS3's codec trunk's `attention_scale` and
 ///   `ffn_scale`.
+/// - [`tanh_gate`](CausalDecoderBlockConfig::tanh_gate): Mllama's vision
+///   encoder's global layers' `gate_attn` and `gate_ffn`.
 #[derive(Module, Debug)]
 pub struct CausalDecoderBlock {
     /// The token-mixer sublayer: its input norm (`pre`), if the block has
@@ -453,13 +473,34 @@ impl CausalDecoderBlock {
             &["B", "T"],
             &[("D", self.d_model())]
         );
-        let DecoderSideInputs { cond, attn } = sides;
+        let DecoderSideInputs { cond, attn, cross } = sides;
+        if let Some(mixer) = self.attn.branch.as_cross()
+            && !mixer.has_source(kv_cache, &cross)
+        {
+            // A cross-attention layer with nothing to attend (a text-only
+            // input) is skipped whole, its feed-forward too.
+            assert!(
+                cross.visible.is_none(),
+                "a cross-attention visibility mask with no source"
+            );
+            return input;
+        }
+        // Under a cross-attention mixer, a query that sees no source token
+        // takes no feed-forward update.
+        let seen = cross.seen_rows();
         let x = self.attn.residual_update_with(input, |mixer, z| {
-            Self::run_mixer(mixer, z, r_emb, kv_cache, linear, attn)
+            Self::run_mixer(mixer, z, r_emb, kv_cache, linear, attn, cross)
         });
-        let y = self
-            .mlp
-            .residual_update_with(x, |mlp, h| self.run_mlp(mlp, h, cond));
+        let y = self.mlp.residual_update_with(x, |mlp, h| {
+            let r = self.run_mlp(mlp, h, cond);
+            match &seen {
+                Some(seen) => {
+                    let dtype = r.dtype();
+                    r * seen.clone().float().cast(dtype)
+                }
+                None => r,
+            }
+        });
         #[cfg(any(debug_assertions, test))]
         crate::contracts::assert_shape_contract_periodically!(
             ["B", "T", "D"],
@@ -503,7 +544,15 @@ impl CausalDecoderBlock {
             &[("D", self.d_model())]
         );
         let r = self.attn.residual(x, |mixer, z| {
-            Self::run_mixer(mixer, z, r_emb, kv_cache, linear, sides)
+            Self::run_mixer(
+                mixer,
+                z,
+                r_emb,
+                kv_cache,
+                linear,
+                sides,
+                CrossSides::default(),
+            )
         });
         #[cfg(any(debug_assertions, test))]
         crate::contracts::assert_shape_contract_periodically!(
@@ -559,12 +608,29 @@ impl CausalDecoderBlock {
         kv_cache: &mut Option<&mut KVCache>,
         linear: Option<&mut DeltaNetCache>,
         sides: AttentionSides,
+        cross: CrossSides,
     ) -> Tensor<3> {
+        assert!(
+            cross.is_empty() || mixer.as_cross().is_some(),
+            "a cross-attention source for a block that does not cross-attend"
+        );
         match mixer {
             TokenMixer::Attention(attn) => attn.forward_with(z, r_emb, kv_cache, sides),
+            TokenMixer::Cross(attn) => {
+                assert!(
+                    sides.value_embed.is_none()
+                        && sides.key_valid.is_none()
+                        && sides.visible.is_none(),
+                    "a cross-attention block takes no value embedding or key padding"
+                );
+                let _ = (r_emb, linear);
+                attn.forward(z, kv_cache, cross)
+            }
             TokenMixer::GatedDeltaNet(net) => {
                 assert!(
-                    sides.value_embed.is_none() && sides.key_valid.is_none(),
+                    sides.value_embed.is_none()
+                        && sides.key_valid.is_none()
+                        && sides.visible.is_none(),
                     "a linear-attention block takes no value embedding or key padding"
                 );
                 assert!(
@@ -575,7 +641,10 @@ impl CausalDecoderBlock {
             }
             TokenMixer::Window(attn) => {
                 assert!(
-                    sides.value_embed.is_none() && sides.key_valid.is_none() && kv_cache.is_none(),
+                    sides.value_embed.is_none()
+                        && sides.key_valid.is_none()
+                        && sides.visible.is_none()
+                        && kv_cache.is_none(),
                     "a window-attention block takes no side inputs and no cache"
                 );
                 let _ = (r_emb, linear);
@@ -607,7 +676,7 @@ impl CanonicalKeys for CausalDecoderBlock {
         // Each sublayer is a `ResidualSublayer`: its norm is its `pre`, or
         // its `out` after the sum, or its `post` on a res-post-norm block
         // (which has neither); its output norm its `post`, its module its
-        // `branch`, its layer scale its `scale`.
+        // `branch`, its layer scale its `scale`, its gate its `gate`.
         let norm = |out: bool, pre: bool, post: bool| match (out, pre, post) {
             (true, ..) => "out.",
             (false, false, true) => "post.",
@@ -628,6 +697,8 @@ impl CanonicalKeys for CausalDecoderBlock {
         Rekey::keep_rest()
             .exact("attn_layer_scale", "attn.scale")
             .exact("mlp_layer_scale", "mlp.scale")
+            .exact("attn_gate", "attn.gate")
+            .exact("mlp_gate", "mlp.gate")
             .rename("attn_norm.", format!("attn.{attn_norm}"))
             .rename("attn_post_norm.", "attn.post.")
             .rename("attn.", "attn.branch.")
@@ -928,6 +999,33 @@ mod tests {
             rekey.apply("attn.c_q.weight").as_deref(),
             Some("attn.branch.c_q.weight")
         );
+    }
+
+    /// A gate on each sublayer: both get a `[1]` scalar of their own,
+    /// starting at the configured value, at the canonical names `attn_gate`
+    /// and `mlp_gate`; none without it.
+    #[test]
+    #[serial]
+    fn test_tanh_gates() {
+        let device = cpu_device();
+        let config = CausalDecoderBlockConfig::new(
+            CausalSelfAttentionConfig::new(4, 2, 16).into(),
+            crate::blocks::mlp::BunsenGatedMlpConfig::new(16, 24).into(),
+        );
+        let plain = config.init(0, &device);
+        assert!(plain.attn.gate.is_none() && plain.mlp.gate.is_none());
+        let block: CausalDecoderBlock = config.with_tanh_gate(Some(0.25)).init(0, &device);
+        for gate in [&block.attn.gate, &block.mlp.gate] {
+            let gate = gate.as_ref().expect("a gate");
+            assert_eq!(gate.dims(), [1]);
+            gate.val().into_data().assert_eq(
+                &Tensor::<1>::from_floats([0.25], &device).into_data(),
+                false,
+            );
+        }
+        let rekey = block.canonical_rekey();
+        assert_eq!(rekey.apply("attn_gate").as_deref(), Some("attn.gate"));
+        assert_eq!(rekey.apply("mlp_gate").as_deref(), Some("mlp.gate"));
     }
 
     /// With post norms named, `layer_rekey` maps each of the four norms to its

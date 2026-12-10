@@ -1,8 +1,8 @@
 //! The toy models against timm's own `ResNet`.
 //!
 //! `testdata/resnet/` holds fifteen tiny seeded timm `ResNet`s and their
-//! answers, computed in float64 (`tools/gen_resnet_toy_fixtures.py`, timm's
-//! `timm.models.resnet.ResNet`), each four stages of one block: on its
+//! answers, computed in float64 (`validation/tools/gen_resnet_toy_fixtures.py`,
+//! timm's `timm.models.resnet.ResNet`), each four stages of one block: on its
 //! 64-wide 7x7 stem, one of basic blocks and one of bottlenecks at timm's
 //! `channels=(8, 16, 32, 64)`, one of bottlenecks at 32 planes with timm's
 //! group norm, and one of grouped bottlenecks (`ResNeXt`'s); then, on odd
@@ -32,7 +32,7 @@ use crate::{
         GlobalPool2dConfig,
     },
     kits::images::support::{
-        encoder::ImageEncoder,
+        encoder::ImagePooledEncoder,
         testing::{
             ImageToy,
             check_image_toy,
@@ -239,7 +239,7 @@ fn test_catavgmax_toy_is_timms() {
         &device,
     );
     assert_eq!(toy.model.head.d_features, 512);
-    assert_eq!(ImageEncoder::d_features(&toy.model), 512);
+    assert_eq!(ImagePooledEncoder::d_features(&toy.model), 512);
     toy.check();
 }
 

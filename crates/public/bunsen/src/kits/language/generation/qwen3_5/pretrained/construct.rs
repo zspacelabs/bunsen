@@ -1,5 +1,8 @@
 //! # Constructing a Qwen3.5 pretrained
-use burn::tensor::Device;
+use burn::{
+    store::burn_pack::Tensor as PackTensor,
+    tensor::Device,
+};
 
 use super::{
     CHECKPOINT,
@@ -9,7 +12,10 @@ use crate::{
     blocks::transformers::models::language_decoder::LmDecoderModel,
     data::{
         catalog::presets::ResolvedPresetSet,
-        formats::LoadPolicy,
+        formats::{
+            LoadPolicy,
+            NamedTensorsApplied,
+        },
         resources::LoadedResourceSet,
     },
     errors::BunsenResult,
@@ -17,6 +23,7 @@ use crate::{
         language::generation::qwen3_5::{
             Qwen3_5ContractConfig,
             interop::transformers::{
+                check_qwen3_5_tensors,
                 load_qwen3_5,
                 qwen3_5_config,
             },
@@ -71,6 +78,16 @@ impl TransformersLmKit for Qwen3_5ConstructConfig {
         policy: LoadPolicy,
     ) -> BunsenResult<LmDecoderModel> {
         load_qwen3_5(loaded, config, device, policy)
+    }
+
+    /// `tensors`, a checkpoint's header, held to `model`
+    /// ([`check_qwen3_5_tensors`]).
+    fn check_tensors(
+        config: &Qwen3_5ContractConfig,
+        model: &LmDecoderModel,
+        tensors: Vec<PackTensor>,
+    ) -> BunsenResult<NamedTensorsApplied> {
+        check_qwen3_5_tensors(model, config, tensors)
     }
 
     /// The presets of a checkpoint no row describes, an `hf:` repo's, as the

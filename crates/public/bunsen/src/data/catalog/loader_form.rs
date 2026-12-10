@@ -33,14 +33,27 @@ impl ResolvedBuild {
     /// its sources made concrete (a base URL joined to the file's path, a Hub
     /// repo's file at each of its [`hub_origins`](Self::hub_origins) in order,
     /// a local dir resolved from its templates, now).
+    ///
+    /// A build at a revision ([`at_revision`](Self::at_revision)) names its
+    /// set `row@revision`, and each of its unpinned resources
+    /// `<resource>@<revision>`.
     pub fn resource_set(&self) -> ResourceSet {
-        let mut set = ResourceSet::new(self.name.to_string());
+        // A build at a revision is named `row@revision`; an unpinned file of
+        // it is cached under a name of its own, as the cache keeps one
+        // unpinned copy per name.
+        let at = self.revision.as_deref().map(|r| format!("@{r}"));
+        let mut set = ResourceSet::new(format!("{}{}", self.name, at.as_deref().unwrap_or("")));
         set.description = self.description.clone();
         set.license = self.license.clone();
         set.origin = self.origin.clone();
         for (slot, bound) in &self.resources {
             let name = bound.resource.to_string();
-            for resource in bound.entry.to_resources(slot, &name, &self.hub_origins) {
+            for mut resource in bound.entry.to_resources(slot, &name, &self.hub_origins) {
+                if let Some(at) = &at
+                    && resource.sha256.is_none()
+                {
+                    resource.name.push_str(at);
+                }
                 set = set.with_resource(resource);
             }
         }
@@ -111,8 +124,8 @@ impl ResourceEntry {
                     resource(
                         format!("{slot}.{index:0width$}"),
                         &file,
-                        pinned.map(|s| &s.sha256),
-                        pinned.map(|s| s.size),
+                        pinned.and_then(|s| s.sha256.as_ref()),
+                        pinned.and_then(|s| s.size),
                         &self.format,
                         sources,
                     )
@@ -142,8 +155,8 @@ impl ResourceEntry {
             out.push(resource(
                 format!("{slot}.{:05}", n + 1),
                 &shard.file,
-                Some(&shard.sha256),
-                Some(shard.size),
+                shard.sha256.as_ref(),
+                shard.size,
                 shard_format,
                 sources_of(&mut self.shard_sources(shard), &shard.file),
             ));

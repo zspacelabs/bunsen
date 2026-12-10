@@ -9,6 +9,7 @@ use crate::{
     chat::ChatModelFamily,
     support::{
         ModelChoice,
+        ModelFit,
         ModelMenu,
     },
 };
@@ -59,9 +60,10 @@ pub fn chat_menu(family: Option<ChatModelFamily>) -> BunsenResult<ModelMenu> {
 }
 
 /// The checkpoint `names` (each `--model`) and `flags` (the selection and
-/// preset flags) choose from [`chat_menu`], as [`ModelMenu::choose`], and
-/// its family: a ref (`hf:org/repo`) is of `family`, or across families
-/// Qwen3's, as no build describes it.
+/// preset flags) choose from [`chat_menu`], held to `fit`
+/// ([`ModelMenu::with_fit`]), as [`ModelMenu::choose`], and its family: a
+/// ref (`hf:org/repo`) is of `family`, or across families Qwen3's, as no
+/// build describes it.
 ///
 /// # Errors
 /// As [`ModelMenu::choose`] and [`chat_menu`].
@@ -69,13 +71,15 @@ pub fn choose_checkpoint(
     family: Option<ChatModelFamily>,
     names: &[String],
     flags: &SelectionFlags,
+    fit: Option<ModelFit>,
 ) -> BunsenResult<(ChatModelFamily, String)> {
-    match chat_menu(family)?.choose(names, flags)? {
-        ModelChoice::Ref(name) => Ok((family.unwrap_or(ChatModelFamily::Qwen3), name)),
-        ModelChoice::Build(name) => {
+    let choice = chat_menu(family)?.with_fit(fit).choose(names, flags)?;
+    match &choice {
+        ModelChoice::Ref(name) => Ok((family.unwrap_or(ChatModelFamily::Qwen3), name.clone())),
+        ModelChoice::Build(name, _) => {
             for family in ChatModelFamily::ALL {
-                if family.builds()?.contains(&name) {
-                    return Ok((family, name.to_string()));
+                if family.builds()?.contains(name) {
+                    return Ok((family, choice.spec()));
                 }
             }
             unreachable!("the choice is one of the menu's builds")
@@ -101,8 +105,133 @@ mod tests {
         family: Option<ChatModelFamily>,
         argv: &[&str],
     ) -> BunsenResult<(ChatModelFamily, String)> {
+        choose_fitting(family, argv, None)
+    }
+
+    /// [`choose_with`], held to `fit`.
+    fn choose_fitting(
+        family: Option<ChatModelFamily>,
+        argv: &[&str],
+        fit: Option<ModelFit>,
+    ) -> BunsenResult<(ChatModelFamily, String)> {
         let Flags { choose } = Flags::try_parse_from([&["flags"], argv].concat()).unwrap();
-        choose_checkpoint(family, &choose.model, &choose.flags(&[])?)
+        choose_checkpoint(family, &choose.model, &choose.flags(&[])?, fit)
+    }
+
+    /// On a 24 GB device that loads bf16 widened to f32 (wgpu), the largest
+    /// Qwen3 that fits three quarters of it is the 4B (16.1 GB on it), not
+    /// the 8B (32.8 GB) or the 30B-A3B (122 GB); a build chosen past the
+    /// bound (`--unset fits`), or named alone, that does not fit is refused.
+    #[test]
+    fn test_choices_fit_the_device() {
+        let card = Some(ModelFit {
+            device_bytes: 24_000_000_000,
+            widens_half: true,
+        });
+        let largest = [
+            "--model",
+            "qwen/qwen3",
+            "--select",
+            "{order: {desc: parameters}}",
+        ];
+        let pick = |argv: &[&str], fit| choose_fitting(None, argv, fit).unwrap().1;
+        let refused = |argv: &[&str], fit| {
+            let error = choose_fitting(None, argv, fit).unwrap_err().to_string();
+            assert!(error.contains("--ignore-fit"), "{error}");
+            error
+        };
+        assert_eq!(
+            pick(&largest, None),
+            "qwen/qwen3/qwen3-coder-480b-a35b-instruct"
+        );
+        assert_eq!(pick(&largest, card), "qwen/qwen3/qwen3-4b");
+        // Chosen past the bound, or named alone, a build too large is refused.
+        let error = refused(&[&largest[..], &["--unset", "fits"]].concat(), card);
+        assert!(
+            error.contains("qwen3-coder-480b-a35b-instruct takes 1920.6 GB"),
+            "{error}"
+        );
+        refused(&["--model", "qwen3-8b"], card);
+        // A device that keeps bf16 (cuda) fits the 8B's 16.4 GB.
+        let cuda = card.map(|fit| ModelFit {
+            widens_half: false,
+            ..fit
+        });
+        assert_eq!(pick(&largest, cuda), "qwen/qwen3/qwen3-8b");
+        assert_eq!(pick(&["--model", "qwen3-8b"], cuda), "qwen/qwen3/qwen3-8b");
+    }
+
+    /// `--model list` holds to the device as a choice does: on a 24 GB card
+    /// that widens bf16, the thinking Qwen3s it lists are the 4B alone, the
+    /// 30B-A3B left out by `fits`.
+    #[test]
+    fn test_list_fits_the_device() {
+        let card = Some(ModelFit {
+            device_bytes: 24_000_000_000,
+            widens_half: true,
+        });
+        let Flags { choose } =
+            Flags::try_parse_from(["flags", "--select", "{keep: {thinking: {eq: always}}}"])
+                .unwrap();
+        let flags = choose.flags(&[]).unwrap();
+        let list = |fit| chat_menu(None).unwrap().with_fit(fit).list(&flags).unwrap();
+        let kept = |text: &str| -> Vec<String> {
+            text.split("# left out")
+                .next()
+                .unwrap()
+                .lines()
+                .filter(|l| l.starts_with("qwen/"))
+                .map(|l| l.split_whitespace().next().unwrap().to_string())
+                .collect()
+        };
+        let all = list(None);
+        assert_eq!(
+            kept(&all),
+            [
+                "qwen/qwen3/qwen3-30b-a3b-thinking-2507",
+                "qwen/qwen3/qwen3-4b-thinking-2507"
+            ],
+            "{all}"
+        );
+        let fitting = list(card);
+        assert_eq!(
+            kept(&fitting),
+            ["qwen/qwen3/qwen3-4b-thinking-2507"],
+            "{fitting}"
+        );
+        assert!(
+            fitting.contains("qwen3-30b-a3b-thinking-2507: fails"),
+            "{fitting}"
+        );
+    }
+
+    /// On a device too small for every build, the choice's error names the
+    /// `fits` stage, the budget, and `--ignore-fit`.
+    #[test]
+    fn test_nothing_fits_says_so() {
+        let tiny = ModelFit {
+            device_bytes: 100_000_000,
+            widens_half: true,
+        };
+        let flags = Flags::try_parse_from(["flags"])
+            .unwrap()
+            .choose
+            .flags(&[])
+            .unwrap();
+        let error = chat_menu(None)
+            .unwrap()
+            .with_fit(Some(tiny))
+            .choose(&[], &flags)
+            .unwrap_err()
+            .to_string();
+        for part in [
+            "no build is left",
+            "as `fits`",
+            "within 0.0 GB",
+            "--ignore-fit",
+        ] {
+            assert!(error.contains(part), "{part}: {error}");
+        }
     }
 
     fn choose(
@@ -198,16 +327,22 @@ mod tests {
         assert!(name.ends_with("-it"), "{name}: a tuned model");
         let (family, _) = choose(None, &["--model", "nanochat-students"]);
         assert_eq!(family, ChatModelFamily::NanoChat);
-        let (_, name) = choose(
-            None,
-            &[
-                "--model",
-                "qwen3",
-                "--select",
-                "{keep: {thinking: {eq: always}}}",
-            ],
-        );
+        // Of the Qwen3s that always think, a 24 GB wgpu card holds the 4B; with
+        // no device to fit, the 30B-A3B (61 GB) is as good a choice.
+        let always = [
+            "--model",
+            "qwen3",
+            "--select",
+            "{keep: {thinking: {eq: always}}}",
+        ];
+        let card = Some(ModelFit {
+            device_bytes: 24_000_000_000,
+            widens_half: true,
+        });
+        let (_, name) = choose_fitting(None, &always, card).unwrap();
         assert_eq!(name, "qwen/qwen3/qwen3-4b-thinking-2507");
+        let (_, name) = choose(None, &always);
+        assert_eq!(name, "qwen/qwen3/qwen3-30b-a3b-thinking-2507");
         let (_, name) = choose(
             None,
             &[

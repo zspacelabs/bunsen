@@ -1,14 +1,15 @@
 //! The toy models against timm's own `Res2Net`.
 //!
 //! `testdata/res2net/` holds four tiny seeded timm `Res2Net`s and their
-//! answers, computed in float64 (`tools/gen_res2net_toy_fixtures.py`, timm's
-//! `ResNet` of `Bottle2neck`s) at `(8, 16, 32, 64)` planes, some stages of
-//! two blocks so the hierarchical branches run: `res2net50_26w_4s`'s knobs;
-//! `Res2NeXt`'s grouped branches at three chunks; `res2net50d`'s deep stem
-//! and average-pool shortcuts at two chunks, on odd sizes; and eight chunks.
-//! Each is the [`Res2NetContractConfig`] of the same knobs. The weights,
-//! under timm's names, load through [`load_res2net_tensors`]; each stage
-//! output, the pooled features and the logits are checked against timm's.
+//! answers, computed in float64
+//! (`validation/tools/gen_res2net_toy_fixtures.py`, timm's `ResNet` of
+//! `Bottle2neck`s) at `(8, 16, 32, 64)` planes, some stages of two blocks so
+//! the hierarchical branches run: `res2net50_26w_4s`'s knobs; `Res2NeXt`'s
+//! grouped branches at three chunks; `res2net50d`'s deep stem and average-pool
+//! shortcuts at two chunks, on odd sizes; and eight chunks. Each is the
+//! [`Res2NetContractConfig`] of the same knobs. The weights, under timm's
+//! names, load through [`load_res2net_tensors`]; each stage output, the pooled
+//! features and the logits are checked against timm's.
 
 use serial_test::serial;
 

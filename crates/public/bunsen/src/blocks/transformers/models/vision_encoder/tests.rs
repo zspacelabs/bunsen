@@ -33,15 +33,24 @@ use crate::{
         },
         pooling::LatentAttentionPoolConfig,
         transformers::{
-            attention::csa::{
-                AttentionMask,
-                CausalSelfAttentionConfig,
+            attention::{
+                class_attention::ClassAttentionConfig,
+                cross_covariance::CrossCovarianceAttentionConfig,
+                csa::{
+                    AttentionMask,
+                    CausalSelfAttentionConfig,
+                },
             },
             decoders::{
                 causal::CausalDecoderBlockConfig,
                 stack::UniformStackConfig,
             },
             embedding::RotaryEmbeddingConfig,
+            encoders::cross_covariance::{
+                CrossCovarianceBlockConfig,
+                CrossCovarianceStackConfig,
+                LocalPatchInteractionConfig,
+            },
             models::vision_encoder::TokenPoolConfig,
         },
     },
@@ -97,12 +106,145 @@ fn tiny(
     )
     .to_structure();
     VisionEncoderStructureConfig::new(
-        PatchEmbedConfig::new([16, 16], 4, 3, d),
+        PatchEmbedConfig::new([16, 16], 4, 3, d).into(),
         tokens,
-        stack,
+        stack.into(),
         ClassifierHeadConfig::new(d, 5).with_fc_norm(fc_norm.then(|| norm(d))),
     )
     .with_pool(TokenPoolConfig::try_from_kind(pool).unwrap())
+}
+
+/// [`tiny`] with a class-attention tail of two `update` blocks after the
+/// transformer: no prefix tokens before it, and the stack's final norm the
+/// tail's.
+fn tiny_tail(update: ClassAttentionUpdate) -> VisionEncoderStructureConfig {
+    let d = 8;
+    let mut config = tiny(TokenPoolKind::Token, 0);
+    config.tokens = PrefixTokensConfig::new(d, 16).with_class_token(false);
+    config.stack.decoder_mut().unwrap().norm = BunsenNormalizationConfig::Identity;
+    let block = ClassAttentionBlockConfig::new(
+        ClassAttentionConfig::new(d, 2),
+        BunsenMlpConfig::expansion(d, 4)
+            .with_act(BunsenActivationConfig::Gelu)
+            .with_bias(true)
+            .into(),
+        norm(d),
+    )
+    .with_update(update);
+    config.with_class_tail(Some(ClassAttentionTailConfig::new(
+        vec![block.clone(), block],
+        norm(d),
+    )))
+}
+
+/// A class-attention tail's class token leads the output tokens: one prefix
+/// token there, none in the transformer's; the layer maps are the
+/// transformer's, and the grid map takes either.
+#[test]
+#[serial]
+fn test_class_tail() {
+    let device = cpu_device();
+    for update in [
+        ClassAttentionUpdate::ClassOnly,
+        ClassAttentionUpdate::AllTokens { tokens_norm: true },
+    ] {
+        let config = tiny_tail(update);
+        let model: VisionEncoderModel = config.init(&device);
+        assert_meta!([config, model] agree => n_prefix, d_model, num_classes);
+        assert_eq!(model.n_prefix(), 1);
+        let images: Tensor<4> = seeded_tensor(3, [2, 3, 16, 16], Distribution::Default, &device);
+        assert_eq!(model.forward(images.clone()).dims(), [2, 5]);
+        let tokens = model.feature_tokens(images.clone());
+        assert_eq!(tokens.dims(), [2, 1 + 16, 8]);
+        assert_eq!(model.grid_map(tokens).dims(), [2, 8, 4, 4]);
+        let maps = model.layer_maps(images);
+        assert_eq!(maps.len(), 2);
+        assert_eq!(maps[1].dims(), [2, 8, 4, 4]);
+    }
+}
+
+/// A tail of no blocks, or of blocks of two widths, is `Illegal`.
+#[test]
+fn test_class_tail_refusals() {
+    let device = cpu_device();
+    let mut tail = tiny_tail(ClassAttentionUpdate::ClassOnly)
+        .class_tail
+        .unwrap();
+    let mut empty = tail.clone();
+    empty.layers.clear();
+    ErrorMatcher::illegal()
+        .message_contains("layers")
+        .assert_err(&ModuleInit::<ClassAttentionTail>::try_init(&empty, &device));
+    tail.layers[1].attn.d_model = 6;
+    tail.layers[1].mlp = BunsenMlpConfig::expansion(6, 4).into();
+    ErrorMatcher::illegal()
+        .message_contains("a block's d_model (6) must be == the first's (8)")
+        .assert_err(&ModuleInit::<ClassAttentionTail>::try_init(&tail, &device));
+}
+
+/// [`tiny_tail`] of `XCiT`'s `tokens_norm` blocks, its transformer a
+/// cross-covariance stack of two blocks over the 4x4 grid.
+fn tiny_cross_covariance() -> VisionEncoderStructureConfig {
+    let d = 8;
+    let mut config = tiny_tail(ClassAttentionUpdate::AllTokens { tokens_norm: true });
+    config.stack = CrossCovarianceStackConfig::uniform(
+        2,
+        CrossCovarianceBlockConfig::new(
+            CrossCovarianceAttentionConfig::new(d, 2),
+            LocalPatchInteractionConfig::new(d),
+            BunsenMlpConfig::expansion(d, 4)
+                .with_act(BunsenActivationConfig::Gelu)
+                .with_bias(true)
+                .into(),
+            norm(d),
+        ),
+    )
+    .into();
+    config
+}
+
+/// A cross-covariance stack runs over the patch grid: the class token is
+/// the tail's, the layer maps are its blocks', and its names are its own
+/// under `stack.`. Prefix tokens before it are `Illegal`.
+#[test]
+#[serial]
+fn test_cross_covariance_stack() {
+    let device = cpu_device();
+    let config = tiny_cross_covariance();
+    let model: VisionEncoderModel = config.init(&device);
+    assert_meta!([config, model] agree => n_prefix, d_model, n_layers, num_classes);
+    assert!(model.stack.decoder().is_none());
+    let images: Tensor<4> = seeded_tensor(3, [2, 3, 16, 16], Distribution::Default, &device);
+    assert_eq!(model.forward(images.clone()).dims(), [2, 5]);
+    assert_eq!(model.feature_tokens(images.clone()).dims(), [2, 1 + 16, 8]);
+    let maps = model.layer_maps(images);
+    assert_eq!(maps.len(), 2);
+    assert_eq!(maps[1].dims(), [2, 8, 4, 4]);
+    #[cfg(feature = "store")]
+    {
+        use burn::store::ModuleSnapshot;
+        // As a load sees them: the enums' variants are not in the paths.
+        let names: Vec<String> = model
+            .collect(None, None, true)
+            .into_iter()
+            .map(|t| t.name)
+            .collect();
+        for name in [
+            "stack.layers.0.attn.branch.temperature",
+            "stack.layers.1.local.branch.conv1.weight",
+            "stack.layers.1.local.scale",
+        ] {
+            assert!(names.iter().any(|n| n == name), "{name} in {names:?}");
+        }
+    }
+
+    let mut prefixed = tiny_cross_covariance().with_class_tail(None);
+    prefixed.tokens = prefixed.tokens.with_class_token(true);
+    ErrorMatcher::illegal()
+        .message_contains("a cross-covariance stack runs over the patch grid alone")
+        .assert_err(&ModuleInit::<VisionEncoderModel>::try_init(
+            &prefixed, &device,
+        ));
 }
 
 /// The steps' shapes, and the meta of the config and the model agree.
@@ -145,12 +287,19 @@ fn test_steps_compose() {
     let model: VisionEncoderModel = tiny(TokenPoolKind::Token, 1).init(&device);
     let images: Tensor<4> = seeded_tensor(2, [2, 3, 16, 16], Distribution::Default, &device);
     let tolerance = Tolerance::rel_abs(1e-5, 1e-5);
-    let (_, states) = model
+    let states = model
         .stack
-        .encoder_forward_layers(model.embed(images.clone()), None);
+        .layer_outputs(model.embed(images.clone()), model.grid());
     let tokens = model.feature_tokens(images.clone());
     assert_tensors_close(
-        &model.grid_map(model.stack.norm.forward(states[1].clone())),
+        &model.grid_map(
+            model
+                .stack
+                .decoder()
+                .unwrap()
+                .norm
+                .forward(states[1].clone()),
+        ),
         &model.grid_map(tokens.clone()),
         tolerance,
     );
@@ -216,7 +365,7 @@ fn test_disagreeing_parts_are_illegal() {
     config.head.distilled = true;
     illegal(config, "a Token pool with a head that is distilled");
     let mut config = tiny(TokenPoolKind::Token, 0);
-    config.patch_embed = PatchEmbedConfig::new([18, 16], 4, 3, 8);
+    config.patch_embed = PatchEmbedConfig::new([18, 16], 4, 3, 8).into();
     illegal(
         config,
         "input_resolution: 18 is not a multiple of patch_size (4)",
@@ -229,6 +378,23 @@ fn test_disagreeing_parts_are_illegal() {
     illegal(
         config,
         "pool: the attention's d_model (6) must be == the stack's d_model (8)",
+    );
+
+    let mut config = tiny_tail(ClassAttentionUpdate::ClassOnly);
+    config.tokens = PrefixTokensConfig::new(8, 16);
+    illegal(
+        config,
+        "a class-attention tail brings the class token, after the transformer: the prefix \
+         tokens have 1, and must have none",
+    );
+    let mut config = tiny_tail(ClassAttentionUpdate::ClassOnly);
+    for layer in &mut config.class_tail.as_mut().unwrap().layers {
+        layer.attn.d_model = 6;
+        layer.mlp = BunsenMlpConfig::expansion(6, 4).into();
+    }
+    illegal(
+        config,
+        "class_tail: d_model (6) must be == the stack's d_model (8)",
     );
 }
 
@@ -269,7 +435,7 @@ fn test_backbone() {
         .to_structure()
     };
     let mut config = tiny(TokenPoolKind::Token, 0);
-    config.patch_embed = PatchEmbedConfig::new([8, 8], 2, 6, 8);
+    config.patch_embed = PatchEmbedConfig::new([8, 8], 2, 6, 8).into();
     config.backbone = Some(VisionBackboneConfig::new(net(0), [30, 32]));
     assert_eq!(config.in_channels(), 3);
     assert_eq!(config.image_size(), [30, 32]);

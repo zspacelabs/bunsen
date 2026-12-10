@@ -17,36 +17,48 @@ use burn::{
         Linear,
         LinearConfig,
     },
-    tensor::Device,
+    tensor::{
+        Device,
+        activation::sigmoid,
+    },
 };
 
 use crate::{
-    blocks::transformers::moe::{
-        experts::{
-            ExpertStack,
-            ExpertStackConfig,
-            ExpertStackMeta,
+    blocks::{
+        mlp::{
+            BunsenGatedMlp,
+            BunsenGatedMlpConfig,
         },
-        router::{
-            RouterChoice,
-            TopKRouter,
-            TopKRouterConfig,
-            TopKRouterMeta,
+        transformers::moe::{
+            experts::{
+                ExpertStack,
+                ExpertStackConfig,
+                ExpertStackMeta,
+            },
+            router::{
+                RouterChoice,
+                TopKRouter,
+                TopKRouterConfig,
+                TopKRouterMeta,
+            },
         },
     },
-    burner::module::ModuleInit,
+    burner::module::{
+        ModuleInit,
+        Rekey,
+    },
     contracts::unpack_shape_contract,
     errors::{
-        BunsenError,
         BunsenResult,
         ConstraintError,
         Rule,
     },
 };
 
-/// A shared expert's config: an always-on feed-forward beside the routed
-/// experts. Not built: a [`SparseMoeConfig`] with one is refused as
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported).
+/// A shared expert's config: an always-on `SwiGLU` feed-forward at the
+/// layer's width, beside the routed experts, its output added to theirs;
+/// scaled, when gated, by `sigmoid(gate · x)`, a bias-free `D -> 1`
+/// projection of the layer's input.
 ///
 /// ## Discussion
 ///
@@ -78,7 +90,8 @@ pub struct SparseMoeConfig {
     #[config(default = "None")]
     pub latent: Option<usize>,
 
-    /// A shared expert; `None`, none.
+    /// A shared expert, at the layer's width (a latent's or not); `None`,
+    /// none.
     #[config(default = "None")]
     pub shared: Option<SharedExpertConfig>,
 }
@@ -92,18 +105,13 @@ impl SparseMoeConfig {
 
 impl ModuleInit<SparseMoe> for SparseMoeConfig {
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
-    /// shared expert; [`Illegal`](crate::errors::BunsenErrorKind::Illegal)
-    /// when the router and the experts disagree on the expert count, or the
-    /// experts' width is not the latent's (the layer's without one); as the
-    /// router's own.
+    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when the router and the experts disagree on the expert count, or the
+    /// experts' width is not the latent's (the layer's without one), or a
+    /// shared expert's hidden width is 0; as the router's own.
     fn try_init(
         &self,
         device: &Device,
     ) -> BunsenResult<SparseMoe> {
-        if self.shared.is_some() {
-            return Err(BunsenError::unsupported("a shared expert"));
-        }
         let width = self.d_model();
         let expert_width = self.latent.unwrap_or(width);
         if self.experts.width() != expert_width {
@@ -143,12 +151,29 @@ impl ModuleInit<SparseMoe> for SparseMoeConfig {
             )
             .into());
         }
+        if self
+            .shared
+            .as_ref()
+            .is_some_and(|shared| shared.hidden == 0)
+        {
+            return Err(ConstraintError::zero_or_empty("SparseMoeConfig", "shared.hidden").into());
+        }
         let linear = |d_in, d_out| LinearConfig::new(d_in, d_out).with_bias(false).init(device);
         Ok(SparseMoe {
             router: self.router.try_init(device)?,
             experts: self.experts.try_init(device)?,
             latent_down: self.latent.map(|l| linear(width, l)),
             latent_up: self.latent.map(|l| linear(l, width)),
+            shared_expert: self
+                .shared
+                .as_ref()
+                .map(|shared| BunsenGatedMlpConfig::new(width, shared.hidden).try_init(device))
+                .transpose()?,
+            shared_expert_gate: self
+                .shared
+                .as_ref()
+                .filter(|shared| shared.gated)
+                .map(|_| linear(width, 1)),
         })
     }
 }
@@ -156,12 +181,14 @@ impl ModuleInit<SparseMoe> for SparseMoeConfig {
 /// A sparse mixture-of-experts feed-forward: each position routed to its
 /// `k` experts, run through the dispatch seam
 /// ([`ExpertStack::forward`]), weighted and summed; in a latent when there
-/// is one.
+/// is one; plus a shared expert's output when there is one.
 ///
 /// ```text
 /// (ids, w) = router(x)
 /// y = up(experts(down(x), ids, w))     (a latent)
 /// y = experts(x, ids, w)               (none)
+/// y += shared(x)                       (a shared expert)
+/// y += sigmoid(gate(x)) * shared(x)    (a gated one)
 /// ```
 ///
 /// Built by [`SparseMoeConfig`].
@@ -178,9 +205,34 @@ pub struct SparseMoe {
 
     /// The projection out of the latent, `[L, D]`, if there is one.
     pub latent_up: Option<Linear>,
+
+    /// The shared expert, if there is one.
+    pub shared_expert: Option<BunsenGatedMlp>,
+
+    /// The shared expert's gate, `[D, 1]`, if it is gated.
+    pub shared_expert_gate: Option<Linear>,
 }
 
 impl SparseMoe {
+    /// The names a state dict gives a sparse mixture of experts' tensors,
+    /// relative to it, onto its paths: `gate` the router's projection; the
+    /// experts one tensor per expert (`experts.{e}.{gate,up,down}_proj.weight`)
+    /// stacked into the packed weights ([`Rekey::stack`]), or packed already
+    /// (`experts.gate_up_proj`, `experts.down_proj`) as they are; a shared
+    /// expert (`shared_expert.{gate,up,down}_proj`, `shared_expert_gate`) as
+    /// it is. Any other name passes to the map it is mounted in, so a dense
+    /// layer's names (`gate_proj`, ...) pass through one mounted over both.
+    pub fn expert_rekey() -> Rekey {
+        Rekey::pass_rest()
+            .stack(
+                "experts.",
+                "experts.gate_up_proj",
+                &["gate_proj.weight", "up_proj.weight"],
+            )
+            .stack("experts.", "experts.down_proj", &["down_proj.weight"])
+            .exact("gate.weight", "router.gate.weight")
+    }
+
     /// The layer's width.
     pub fn d_model(&self) -> usize {
         self.router.width()
@@ -212,17 +264,27 @@ impl SparseMoe {
             &["B", "T", "D"],
             &[("D", self.d_model())]
         );
-        let rows = x.reshape([b * t, d]);
-        let choice = self.router.forward(rows.clone());
+        let x = x.reshape([b * t, d]);
+        let choice = self.router.forward(x.clone());
         let rows = match &self.latent_down {
-            Some(down) => down.forward(rows),
-            None => rows,
+            Some(down) => down.forward(x.clone()),
+            None => x.clone(),
         };
         let y = self
             .experts
             .forward(rows, choice.ids.clone(), choice.weights.clone());
         let y = match &self.latent_up {
             Some(up) => up.forward(y),
+            None => y,
+        };
+        let y = match &self.shared_expert {
+            Some(shared) => {
+                let out = shared.forward(x.clone());
+                y + match &self.shared_expert_gate {
+                    Some(gate) => sigmoid(gate.forward(x)) * out,
+                    None => out,
+                }
+            }
             None => y,
         };
         (y.reshape([b, t, d]), choice)
@@ -296,7 +358,117 @@ mod tests {
         }
     }
 
-    /// A shared expert is `Unsupported`; experts of another width than the
+    /// A shared expert adds its output, at the layer's width, to the routed
+    /// experts'; a gated one scales it by `sigmoid` of its gate over the
+    /// layer's input first.
+    #[test]
+    #[serial]
+    fn test_shared_expert_is_its_parts() {
+        let device = cpu_device();
+        let config = SparseMoeConfig::new(
+            TopKRouterConfig::new(8, 5, 2),
+            ExpertStackConfig::new(5, 8, 12),
+        );
+        let routed: SparseMoe = config.clone().init(&device);
+        let x: Tensor<3> = seeded_tensor(3, [2, 3, 8], Distribution::Default, &device);
+        let rows = x.clone().reshape([6, 8]);
+        for gated in [false, true] {
+            let mut moe: SparseMoe = config
+                .clone()
+                .with_shared(Some(SharedExpertConfig::new(10).with_gated(gated)))
+                .init(&device);
+            assert_eq!(moe.shared_expert_gate.is_some(), gated);
+            moe.router = routed.router.clone();
+            moe.experts = routed.experts.clone();
+            let shared = moe.shared_expert.as_ref().unwrap().forward(rows.clone());
+            let shared = match &moe.shared_expert_gate {
+                Some(gate) => sigmoid(gate.forward(rows.clone())) * shared,
+                None => shared,
+            };
+            assert_tensors_close(
+                &moe.forward(x.clone()),
+                &(routed.forward(x.clone()) + shared.reshape([2, 3, 8])),
+                ROUNDING,
+            );
+        }
+    }
+
+    /// The first layer's MoE block of each MoE toy (`testdata/qwen3/` and
+    /// `testdata/qwen3_5/`), loaded from the toy's own tensors into a whole
+    /// expert stack and into one in groups of three, is `transformers`' over
+    /// the same input, by every dispatch strategy: the
+    /// Qwen3 toys' experts stored one tensor per expert and stacked at load
+    /// ([`Rekey::stack`]), `norm_topk_prob` on and off; the Qwen3.5 toy's
+    /// packed, with a gated shared expert.
+    ///
+    /// [`Rekey::stack`]: crate::burner::module::Rekey::stack
+    #[cfg(feature = "store")]
+    #[test]
+    #[serial]
+    fn test_sparse_moe_is_transformers() {
+        use crate::support::testing::{
+            ToyFixture,
+            assert_io_close,
+            testdata,
+        };
+
+        let device = cpu_device();
+        let block = Rekey::keep_rest().mount("", "", SparseMoe::expert_rekey());
+        for (file, prefix, width, norm_top_k, shared) in [
+            ("qwen3/toy_moe", "model.layers.0.mlp.", 24, true, None),
+            (
+                "qwen3/toy_moe_unnormalized",
+                "model.layers.0.mlp.",
+                24,
+                false,
+                None,
+            ),
+            (
+                "qwen3_5/toy_moe",
+                "model.language_model.layers.0.mlp.",
+                32,
+                true,
+                Some(24),
+            ),
+        ] {
+            for per_group in [None, Some(3)] {
+                let mut fixture =
+                    ToyFixture::load(testdata!(format!("{file}.safetensors")), &device);
+                let mut moe: SparseMoe = SparseMoeConfig::new(
+                    TopKRouterConfig::new(width, 8, 2).with_norm_top_k(norm_top_k),
+                    ExpertStackConfig::new(8, width, 16).with_experts_per_group(per_group),
+                )
+                .with_shared(shared.map(|hidden| SharedExpertConfig::new(hidden).with_gated(true)))
+                .init(&device);
+                let applied = Rekey::drop_rest()
+                    .mount(prefix, "", block.clone())
+                    .load(&mut moe, fixture.take_weights(), None)
+                    .unwrap();
+                assert_eq!(
+                    moe.experts.gate_up_proj.chunk_rows(),
+                    match per_group {
+                        Some(_) => vec![3, 3, 2],
+                        None => vec![8],
+                    }
+                );
+                assert!(applied.unused.iter().all(|name| !name.starts_with(prefix)));
+                for strategy in [
+                    ExpertDispatchStrategy::DenseMasked,
+                    ExpertDispatchStrategy::Bucketed,
+                    ExpertDispatchStrategy::Gathered,
+                ] {
+                    moe.experts.strategy = strategy;
+                    assert_io_close(
+                        &format!("{file} {per_group:?} {strategy:?}"),
+                        moe.forward(fixture.io("moe0_in")),
+                        fixture.io::<3>("moe0"),
+                    );
+                }
+            }
+        }
+    }
+
+    /// A shared expert of no hidden width, experts of another width than the
     /// layer with no latent, or a router over another number of experts than
     /// the stack, are `Illegal`.
     #[test]
@@ -308,12 +480,14 @@ mod tests {
             ExpertStackConfig::new(4, 6, 12),
         )
         .with_latent(Some(6));
-        ErrorMatcher::unsupported().assert_err(
-            &base
-                .clone()
-                .with_shared(Some(SharedExpertConfig::new(16)))
-                .try_init(&device),
-        );
+        ErrorMatcher::illegal()
+            .constraint("SparseMoeConfig", "shared.hidden")
+            .assert_err(
+                &base
+                    .clone()
+                    .with_shared(Some(SharedExpertConfig::new(0)))
+                    .try_init(&device),
+            );
         ErrorMatcher::illegal()
             .message_contains("the experts' width (6) must be == the layer's width (8)")
             .assert_err(&base.clone().with_latent(None).try_init(&device));

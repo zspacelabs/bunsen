@@ -11,12 +11,16 @@ use burn::{
     store::{
         BurnpackStore,
         ModuleSnapshot,
+        burn_pack::Tensor as PackTensor,
     },
     tensor::Device,
 };
 
 use crate::{
-    burner::module::ModuleInit,
+    burner::{
+        descriptors::dtype_from_str,
+        module::ModuleInit,
+    },
     data::{
         builds::{
             BuildRef,
@@ -24,9 +28,15 @@ use crate::{
             ConstructInit,
         },
         catalog::presets::ResolvedPresetSet,
-        formats::LoadPolicy,
+        formats::{
+            LoadPolicy,
+            NamedTensorsApplied,
+            header_tensors,
+            read_checkpoint_headers,
+        },
         resources::{
             LoadedResourceSet,
+            ResourceCache,
             ResourceSet,
             SAFETENSORS,
             SAFETENSORS_INDEX,
@@ -108,6 +118,67 @@ pub trait TransformersLmKit: Default {
     /// # Errors
     /// As [`probe_loaded`](crate::kits::support::pretrained::probe_loaded).
     fn probed(loaded: &LoadedResourceSet) -> BunsenResult<ResolvedPresetSet>;
+
+    /// A checkpoint's tensors, `tensors` (names, dtypes and shapes, no data:
+    /// [`header_tensors`](crate::data::formats::header_tensors)), held to
+    /// `model`, built from `config` and not loaded, as the kit's loader
+    /// would load them ([`Rekey::check_load`](crate::burner::module::Rekey::check_load)):
+    /// what [`check_header`] checks a checkpoint by.
+    ///
+    /// # Errors
+    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// kit whose loader is not checked so (the default); as
+    /// [`Rekey::check_load`](crate::burner::module::Rekey::check_load).
+    fn check_tensors(
+        config: &Self::Config,
+        model: &Self::Model,
+        tensors: Vec<PackTensor>,
+    ) -> BunsenResult<NamedTensorsApplied> {
+        let _ = (config, model, tensors);
+        Err(BunsenError::unsupported(format!(
+            "{}: no header check of its checkpoints",
+            Self::NAME
+        )))
+    }
+}
+
+/// What loading `map`'s checkpoint into the kit `K`'s model would do,
+/// checked from the checkpoint's headers alone: `map`'s `config.json`
+/// brought local, the model it gives built on `device` and not loaded (its
+/// lazy parameters never allocated), each of the checkpoint's files' headers
+/// read without bringing the file local (a range request each,
+/// [`read_checkpoint_headers`]), and the tensors they describe held to the
+/// model as the kit's loader would load them
+/// ([`TransformersLmKit::check_tensors`]).
+///
+/// So a checkpoint too large for the machine is checked for every tensor
+/// claimed, every parameter loaded, and every shape right.
+///
+/// # Errors
+/// As the cache's load of `config.json`, the kit's config conversion,
+/// [`read_checkpoint_headers`] and [`TransformersLmKit::check_tensors`];
+/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for a
+/// map without a `config.json`, or a tensor of an element type bunsen does
+/// not name.
+pub fn check_header<K: TransformersLmKit>(
+    map: &ResourceSet,
+    cache: &ResourceCache,
+    device: &Device,
+) -> BunsenResult<NamedTensorsApplied> {
+    let config = ResourceSet::new(map.name.clone()).with_resource(map.try_get(CONFIG)?.clone());
+    let (config, _) = read_config::<K>(&cache.load(&config)?)?;
+    let model: K::Model = config.try_init(device)?;
+    let tensors = read_checkpoint_headers(cache, map, K::CHECKPOINT)?
+        .into_iter()
+        .map(|(name, entry)| {
+            let dtype = dtype_from_str(&entry.dtype).map_err(|e| {
+                BunsenError::invalid_resource(format!("{name}: a tensor of {}", entry.dtype))
+                    .with_cause(e)
+            })?;
+            Ok((name, dtype, entry.shape))
+        })
+        .collect::<BunsenResult<Vec<_>>>()?;
+    K::check_tensors(&config, &model, header_tensors(tensors))
 }
 
 impl<K: TransformersLmKit> ConstructInit for K {
@@ -204,7 +275,7 @@ impl<K: TransformersLmKit> ConstructInit for K {
 }
 
 /// The model config and the trained positions of `loaded`'s `config.json`.
-fn read_config<K: TransformersLmKit>(
+pub(super) fn read_config<K: TransformersLmKit>(
     loaded: &LoadedResourceSet
 ) -> BunsenResult<(K::Config, Option<usize>)> {
     let Some(part) = loaded.get(CONFIG) else {

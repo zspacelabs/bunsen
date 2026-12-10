@@ -307,15 +307,21 @@ mod tests {
         blocks::{
             conv::ConvBlock2dMeta,
             images::models::conv_net::{
-                ConvChainMeta,
                 ConvNetMeta,
                 ConvNetModel,
-                ConvStemPoolConfig,
+            },
+            maps::{
+                MapSeq2dMeta,
+                MapShortcut2dConfig,
+                MapStep2dConfig,
             },
         },
         burner::module::ModuleInit,
         errors::testing::ErrorMatcher,
-        support::testing::cpu_device,
+        support::testing::{
+            cpu_device,
+            expect_variant,
+        },
     };
 
     /// timm's `resnetv2_50x1_bit`.
@@ -340,11 +346,16 @@ mod tests {
         assert_eq!(x3.stage_widths()[0], (768, 192));
 
         let structure = bit50().to_structure();
-        assert_eq!(structure.stem.stride(), 4);
-        let unit = &structure.stages[0].units[1];
-        assert!(unit.pre.is_some() && unit.shortcut.is_none() && !unit.pre_identity);
-        assert!(structure.stages[1].units[0].shortcut.is_some());
-        assert!(structure.final_conv.is_some());
+        assert_eq!(structure.stem.stride(), [2, 2]);
+        assert_eq!(structure.stem_pool.as_ref().unwrap().stride(), [2, 2]);
+        let unit = structure.units(0).nth(1).unwrap();
+        assert!(unit.pre.is_some());
+        assert!(matches!(unit.shortcut, MapShortcut2dConfig::RawIdentity));
+        assert!(matches!(
+            structure.units(1).next().unwrap().shortcut,
+            MapShortcut2dConfig::Projection(_)
+        ));
+        assert!(structure.pre_pool.is_some());
         assert_eq!(structure.d_features(), 2048);
 
         let device = cpu_device();
@@ -368,12 +379,24 @@ mod tests {
         let structure = config.to_structure();
         let widths: Vec<_> = structure
             .stem
-            .convs
+            .steps
             .iter()
-            .map(|c| c.out_channels())
+            .map(|c| {
+                expect_variant!(let MapStep2dConfig::Conv(c) = c, "a conv");
+                c.out_channels()
+            })
             .collect();
         assert_eq!(widths, [32, 32, 64]);
-        assert_eq!(structure.stages[0].units[0].convs.len(), 2);
+        let convs = structure
+            .units(0)
+            .next()
+            .unwrap()
+            .path
+            .steps
+            .iter()
+            .filter(|s| matches!(s.dropped_step(), MapStep2dConfig::PreActConv(_)))
+            .count();
+        assert_eq!(convs, 2);
     }
 
     /// The hybrid `ViT`'s backbone (timm's `_resnetv2((3, 4, 9))`): a normed
@@ -389,17 +412,22 @@ mod tests {
             .with_same_pad(true)
             .with_preact(false);
         let structure = r50.to_structure();
-        let stem = &structure.stem.convs[0];
+        expect_variant!(let MapStep2dConfig::Conv(stem) = &structure.stem.steps[0], "a conv");
         assert!(stem.norm.is_some() && stem.act.is_some() && stem.variant.same_pad);
-        assert!(matches!(
-            structure.stem.pool,
-            Some(ConvStemPoolConfig::SameMax(_))
-        ));
-        let unit = &structure.stages[1].units[0];
+        expect_variant!(
+            let [MapStep2dConfig::MaxPool(pool)] = &structure.stem_pool.as_ref().unwrap().steps[..],
+            "a max pool",
+        );
+        assert_eq!(pool.padding, burn::nn::PaddingConfig2d::Same);
+        let unit = structure.units(1).next().unwrap();
         assert!(unit.pre.is_none() && unit.act.is_some());
-        let shortcut = &unit.shortcut.as_ref().unwrap().block;
+        expect_variant!(
+            let MapShortcut2dConfig::Projection(projection) = &unit.shortcut,
+            "a projection",
+        );
+        expect_variant!(let MapStep2dConfig::Conv(shortcut) = &projection.steps[0], "a conv");
         assert!(shortcut.norm.is_some() && shortcut.act.is_none() && shortcut.variant.same_pad);
-        assert!(structure.final_conv.is_none());
+        assert!(structure.pre_pool.is_none());
         assert_eq!(structure.d_features(), 1024);
         assert_eq!(structure.try_feature_size([384, 384]).unwrap(), [24, 24]);
 

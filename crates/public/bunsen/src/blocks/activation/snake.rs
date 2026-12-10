@@ -289,7 +289,7 @@ mod tests {
     }
 
     /// The Qwen3-TTS toy codec's last `SnakeBeta` (`decoder.decoder.3`, by
-    /// `tools/gen_qwen3_tts_toy_fixtures.py`), on its own input.
+    /// `validation/tools/gen_qwen3_tts_toy_fixtures.py`), on its own input.
     #[cfg(feature = "store")]
     #[test]
     #[serial]

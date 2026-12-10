@@ -2,10 +2,9 @@
 
 use bunsen::errors::BunsenResult;
 
-use super::{
-    asr_diarize_live::AsrDiarizeLiveCommand,
-    asr_diarize_run::AsrDiarizeRunCommand,
-};
+#[cfg(feature = "live")]
+use super::asr_diarize_live::AsrDiarizeLiveCommand;
+use super::asr_diarize_run::AsrDiarizeRunCommand;
 use crate::asr::{
     AsrKit,
     AsrKitFetchCommand,

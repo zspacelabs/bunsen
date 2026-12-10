@@ -32,10 +32,10 @@ use crate::{
 /// A loaded image toy: a tiny model of a kit's policy, its weights read from
 /// a fixture, and the reference's answers in the same fixture.
 ///
-/// A fixture (`tools/gen_*_toy_fixtures.py`) holds the input `images`, every
-/// intermediate the reference returns (`stage_{k}` for a staged model,
-/// `layer_{k}` for a plain vision transformer), the unpooled `features` of a
-/// transformer, the `pooled` features and the `logits`.
+/// A fixture (`validation/tools/gen_*_toy_fixtures.py`) holds the input
+/// `images`, every intermediate the reference returns (`stage_{k}` for a staged
+/// model, `layer_{k}` for a plain vision transformer), the unpooled `features`
+/// of a transformer, the `pooled` features and the `logits`.
 pub struct ImageToy<M> {
     /// The toy's name, its fixture's file stem: the label of every failure.
     pub name: String,

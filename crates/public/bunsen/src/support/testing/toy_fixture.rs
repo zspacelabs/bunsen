@@ -27,7 +27,7 @@ use burn::{
 /// model's weights (the rest, under their checkpoint names), read onto a
 /// device.
 ///
-/// `tools/toy_fixture.py` writes them.
+/// `validation/tools/toy_fixture.py` writes them.
 pub struct ToyFixture {
     io: BTreeMap<String, PackTensor>,
     weights: Vec<PackTensor>,

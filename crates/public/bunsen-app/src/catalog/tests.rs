@@ -585,3 +585,47 @@ fn test_stage_line() {
     let stages = parse_stages("{as: tuned, keep: instruct}").unwrap();
     assert_eq!(stage_line(&stages[0]), "{keep: instruct, as: tuned}");
 }
+
+/// A build's other revisions: `revisions` lists them, `resolve row@rev`
+/// is the row at one, and `tree` counts them on the build's line.
+#[test]
+fn test_revisions() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/testdata/catalog/revisions.yml"
+    );
+    let listed = cli(&format!("--catalog {path} revisions qwen3-0.6b-ckpts")).unwrap();
+    assert!(
+        listed.contains("qwen/qwen3/qwen3-0.6b-ckpts: 2 revisions of Qwen/Qwen3-0.6B"),
+        "{listed}"
+    );
+    assert!(
+        listed.contains("step200                  3c3c3c3c"),
+        "{listed}"
+    );
+
+    let row = cli(&format!("--catalog {path} resolve qwen3-0.6b-ckpts")).unwrap();
+    assert!(
+        row.contains("revisions    2 of Qwen/Qwen3-0.6B (step100 .. step200)"),
+        "{row}"
+    );
+    let at = cli(&format!(
+        "--catalog {path} resolve qwen3-0.6b-ckpts@step100"
+    ))
+    .unwrap();
+    assert!(
+        at.starts_with("qwen/qwen3/qwen3-0.6b-ckpts@step100  "),
+        "{at}"
+    );
+    assert!(
+        at.contains("revision     step100: Qwen/Qwen3-0.6B at 2b2b2b2b"),
+        "{at}"
+    );
+    let err = cli(&format!("--catalog {path} resolve qwen3-0.6b-ckpts@step9")).unwrap_err();
+    assert!(err.contains("has no revision `step9`"), "{err}");
+
+    let tree = cli(&format!("--catalog {path} tree qwen3")).unwrap();
+    assert!(tree.contains("@2 revisions"), "{tree}");
+    let none = cli("revisions qwen3-0.6b").unwrap_err();
+    assert!(none.contains("has no other revisions"), "{none}");
+}

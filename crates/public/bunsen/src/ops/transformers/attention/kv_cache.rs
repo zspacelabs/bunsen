@@ -255,6 +255,13 @@ pub struct KVCacheConfig {
     /// history of its own, whatever the storage). Empty, no layer has one.
     #[config(default = "Vec::new()")]
     pub layer_windows: Vec<Option<usize>>,
+
+    /// The cross-attention slots ([`KVCache::set_cross_kv`]); `None`, one
+    /// per layer (an encoder-decoder whose every layer attends both ways).
+    /// A stack whose cross-attention layers are layers of their own (no
+    /// self-attention of theirs in the cache) counts them here.
+    #[config(default = "None")]
+    pub cross_layers: Option<usize>,
 }
 
 impl KVCacheConfig {
@@ -385,8 +392,8 @@ impl ModuleInit<KVCache> for KVCacheConfig {
             init_device: device.clone(),
             keys: vec![None; self.n_layers],
             values: vec![None; self.n_layers],
-            cross_keys: vec![None; self.n_layers],
-            cross_values: vec![None; self.n_layers],
+            cross_keys: vec![None; self.cross_layers.unwrap_or(self.n_layers)],
+            cross_values: vec![None; self.cross_layers.unwrap_or(self.n_layers)],
             group: 1,
             window_start: vec![0; self.n_layers],
             layer_windows,
@@ -684,6 +691,14 @@ impl KVCache {
         self.group = group;
         self.cross_keys[layer] = Some(k);
         self.cross_values[layer] = Some(v);
+    }
+
+    /// Drops every layer's cross-attention keys and values: a decode whose
+    /// source is gone (a conversation whose images were taken back), where
+    /// the cross-attention layers then have none to read.
+    pub fn clear_cross_kv(&mut self) {
+        self.cross_keys.fill(None);
+        self.cross_values.fill(None);
     }
 
     /// `layer`'s cross-attention keys and values, if set:
@@ -1718,7 +1733,8 @@ mod tests {
     }
 
     /// The cross-attention store: set per layer, its group taken from the
-    /// batches, read back unchanged, and kept through `reset` and `reorder`.
+    /// batches, read back unchanged, kept through `reset` and `reorder`, and
+    /// dropped by `clear_cross_kv`.
     #[test]
     #[serial]
     fn test_cross_kv_is_set_once_and_kept() {
@@ -1756,6 +1772,8 @@ mod tests {
                 got_k.into_data().assert_eq(&k.clone().into_data(), true);
                 got_v.into_data().assert_eq(&v.clone().into_data(), true);
             }
+            cache.clear_cross_kv();
+            assert!((0..layers).all(|layer| cache.cross_kv(layer).is_none()));
         }
     }
 

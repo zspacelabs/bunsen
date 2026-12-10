@@ -1,4 +1,4 @@
-"""Build The Modelopedia: one book over bunsen's image, language and speech models.
+"""Build The Bunsen Modelopedia: one book over bunsen's image, language and speech models.
 
 The two halves keep their own figure, circuit and table code as packages (img: conv nets and vision transformers;
 lng: language and speech models). This script owns the page list, the merged bibliography, the unified tree and
@@ -28,7 +28,7 @@ from lng import svgkit as K
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "src" / "modelopedia"
-BOOK = "The Modelopedia"
+BOOK = "The Bunsen Modelopedia"
 TAG = "bunsen's image, language and speech models, as one modular algebra"
 
 # ------------------------------------------------------------------ pages
@@ -61,9 +61,10 @@ PARTS = [
     ("I · Conv families", [img(s) for s in IMETA if s.startswith("f-") and IMETA[s][1] == "Family"
                             and s in ("f-resnet", "f-resnext", "f-resnetv2", "f-res2net", "f-sknet", "f-resnest", "f-regnet")]),
     ("II · Vision transformers", [img("tx-algebra")] + [img(s) for s in IMETA if s.startswith("t-")]),
-    ("II · Vision families", [img(s) for s in ("f-vit", "f-deit", "f-clip", "f-dino", "f-swin")]),
+    ("II · Vision families", [img(s) for s in ("f-vit", "f-deit", "f-clip", "f-dino", "f-beit", "f-cait", "f-xcit", "f-swin")]),
     ("III · Language models", [lng("algebra", "lm-algebra")] + [lng(s, "l-" + s[2:]) for s in LMETA if s.startswith("c-")]),
-    ("III · Language families", [lng(s) for s in ("f-nanochat", "f-qwen3", "f-gemma", "f-qwen35", "f-modernbert", "f-laya")]),
+    ("III · Language families", [lng(s) for s in ("f-llama", "f-mllama", "f-nanochat", "f-qwen3", "f-gemma", "f-qwen35", "f-olmicro",
+                                              "f-olmoe", "f-modernbert", "f-laya")]),
     ("IV · Speech", [lng("sp-algebra")] + [lng(s) for s in LMETA if s.startswith("s-")]),
     ("IV · Speech families", [lng(s) for s in ("f-whisper", "f-qwen3asr", "f-voxtral", "f-parakeet", "f-qwen3tts", "f-zonos3")]),
     ("Back matter", [("references", "References", "Back matter", "The papers behind every family and combinator.", "atlas")]),
@@ -117,9 +118,9 @@ def atlas_map():
     cols = [
         ("conv net", "algebra.html", [("stem", "conv"), ("stages of units", "mix"), ("pool · head", "pool")], "ResNet … RegNet"),
         ("vision encoder", "tx-algebra.html", [("patches · tokens", "conv"), ("encoder blocks", "mix"), ("token pool · head", "pool")],
-         "ViT · DeiT · DINOv2 · Swin"),
+         "ViT · DeiT · DINOv2 · XCiT · Swin"),
         ("language model", "lm-algebra.html", [("token embedding", "io"), ("decoder layers", "mix"), ("norm · head", "io")],
-         "nanochat · Qwen · Gemma · ModernBERT"),
+         "Llama · Qwen · Gemma · Olmicro · ModernBERT"),
         ("speech model", "sp-algebra.html", [("front end · encoder", "conv"), ("bridge · decoder", "mix"), ("search | codec", "reg")],
          "Whisper · Parakeet · Qwen3-TTS · ZONOS3"),
     ]
@@ -142,9 +143,11 @@ def atlas_map():
 # ------------------------------------------------------------------ cross-links between the halves
 SEE_ALSO = {
     "t-attention": [("l-attention", "causal attention in language models: GQA, the output gate")],
+    "t-xca": [("c-attention", "channel attention in conv nets: the diagonal case"), ("c-conv", "depthwise and grouped convs")],
     "l-attention": [("t-attention", "self-attention in vision encoders"), ("c-attention", "channel attention in conv nets")],
     "t-mlp": [("l-mlp", "feed-forwards in language models: ReLU², SwiGLU, GeGLU")],
     "l-mlp": [("t-mlp", "the MLP in vision encoders")],
+    "l-moe": [("s-routes", "ZONOS3's latent mixture of experts")],
     "t-sublayer": [("l-sublayer", "the same sublayer in language models: RMSNorm, 1 + w, the sandwich"),
                    ("c-residual", "the conv residual unit it descends from")],
     "l-sublayer": [("t-sublayer", "all four norm slots, layer scale and drop path"), ("c-residual", "the conv residual unit")],
@@ -157,6 +160,8 @@ SEE_ALSO = {
     "s-encoder": [("t-patch", "patch embedding, vision's stem")],
     "s-stem": [("t-patch", "patch embedding, vision's stem"), ("t-merge", "patch merging")],
     "s-codec": [("t-merge", "patch merging, the downward twin of a patch-up")],
+    "f-mllama": [("f-vit", "the ViT its vision encoder is"), ("t-patch", "patch embedding and position embeddings"),
+                 ("s-bridge", "the four ways audio meets text")],
 }
 
 
@@ -165,7 +170,7 @@ def see_also(slug):
         return ""
     title = {p[0]: p[1] for p in FLAT}
     items = " · ".join(f'<a href="{s}.html">{html.escape(title[s])}</a> ({html.escape(why)})' for s, why in SEE_ALSO[slug])
-    return f'<section><div class="callout defer"><span class="t">Elsewhere in the Modelopedia</span>{items}</div></section>'
+    return f'<section><div class="callout defer"><span class="t">Elsewhere in the Bunsen Modelopedia</span>{items}</div></section>'
 
 
 # ------------------------------------------------------------------ placeholders, per half

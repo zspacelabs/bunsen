@@ -272,6 +272,42 @@ pub fn relative_position_index(
     index
 }
 
+/// [`relative_position_index`] with a class token before the window's
+/// tokens, timm's `BEiT` `gen_relative_position_index`: the window's pairs as
+/// there, and three more rows of a table that has them, after its `(2 wh - 1)
+/// x (2 ww - 1)` offsets (`n` rows in all): `n - 3` for the class token's
+/// query to every key, `n - 2` for every query to the class token's key, and
+/// `n - 1` for the class token to itself.
+///
+/// # Returns
+///
+/// `[window_area + 1, window_area + 1]`.
+pub fn relative_position_index_with_class_token(
+    window: [usize; 2],
+    device: &Device,
+) -> Tensor<2, Int> {
+    let [wh, ww] = window;
+    let area = wh * ww;
+    let n = ((2 * wh - 1) * (2 * ww - 1) + 3) as i64;
+    let mut values = Vec::with_capacity((area + 1) * (area + 1));
+    for q in 0..=area {
+        for k in 0..=area {
+            values.push(match (q, k) {
+                (0, 0) => n - 1,
+                (0, _) => n - 3,
+                (_, 0) => n - 2,
+                _ => {
+                    let (q, k) = (q - 1, k - 1);
+                    let dy = (q / ww) as i64 - (k / ww) as i64 + wh as i64 - 1;
+                    let dx = (q % ww) as i64 - (k % ww) as i64 + ww as i64 - 1;
+                    dy * (2 * ww as i64 - 1) + dx
+                }
+            });
+        }
+    }
+    Tensor::from_data(TensorData::new(values, [area + 1, area + 1]), device)
+}
+
 /// Swin V2's log-spaced relative coordinate table, timm's
 /// `relative_coords_table`: each offset `(dy, dx)` of a window, scaled to
 /// `[-8, 8]` by the pretraining window (or the window, without one), then
@@ -358,18 +394,16 @@ mod tests {
     use crate::support::testing::{
         IDENTICAL,
         ROUNDING,
+        ToyFixture,
         assert_tensors_close,
         cpu_device,
         tensor_to_vec_as,
         testdata,
     };
 
-    /// timm's answers (`tools/gen_swin_op_fixtures.py`).
-    fn fixture(device: &Device) -> crate::support::testing::ToyFixture {
-        crate::support::testing::ToyFixture::load_io(
-            testdata!("swin/window_ops.safetensors"),
-            device,
-        )
+    /// timm's answers (`validation/tools/gen_swin_op_fixtures.py`).
+    fn fixture(device: &Device) -> ToyFixture {
+        ToyFixture::load_io(testdata!("swin/window_ops.safetensors"), device)
     }
 
     /// The partition is timm's.
@@ -435,6 +469,19 @@ mod tests {
         let fixture = fixture(&device);
         for window in [[3, 4], [7, 7]] {
             let index = relative_position_index(window, &device).float();
+            let name = format!("index.w{}x{}", window[0], window[1]);
+            assert_tensors_close(&index, &fixture.io::<2>(&name), IDENTICAL);
+        }
+    }
+
+    /// The index with a class token is timm's `BEiT`'s, on square and
+    /// non-square windows.
+    #[test]
+    fn test_relative_position_index_with_class_token() {
+        let device = cpu_device();
+        let fixture = ToyFixture::load_io(testdata!("beit/attention.safetensors"), &device);
+        for window in [[3, 4], [2, 2]] {
+            let index = relative_position_index_with_class_token(window, &device).float();
             let name = format!("index.w{}x{}", window[0], window[1]);
             assert_tensors_close(&index, &fixture.io::<2>(&name), IDENTICAL);
         }

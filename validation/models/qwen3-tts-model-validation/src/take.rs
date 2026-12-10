@@ -23,11 +23,44 @@ use bunsen::kits::speech::tts::{
 };
 
 use super::*;
-use crate::fixtures::{
-    FRAMES,
-    REFERENCE,
-    REQUESTS,
+use crate::{
+    fixtures::{
+        CODE_GROUPS,
+        FRAMES,
+        REFERENCE,
+        REQUESTS,
+    },
+    logits::NEAR_TIE,
 };
+
+/// The first code of `name`'s reference take, in frame order (each frame's
+/// codebook 0, then 1 to 15), whose reference margin is under `near_tie`:
+/// where two implementations may first part. The frames' count of codes if
+/// there is none.
+///
+/// The margins are the raw logits' (`talker.margin`, `predictor.margin`),
+/// before the talker's repetition penalty: a penalty that narrows a margin
+/// can only make a take part before this code, a failure, never hide one.
+fn first_near_tie(
+    reference: &FixtureFile,
+    name: &str,
+    near_tie: f32,
+) -> usize {
+    let talker = reference.floats(&format!("{name}.talker.margin"));
+    let predictor = reference.floats(&format!("{name}.predictor.margin"));
+    let groups = CODE_GROUPS - 1;
+    (0..FRAMES * CODE_GROUPS)
+        .find(|&i| {
+            let (frame, code) = (i / CODE_GROUPS, i % CODE_GROUPS);
+            let margin = if code == 0 {
+                talker[frame]
+            } else {
+                predictor[frame * groups + code - 1]
+            };
+            margin < near_tie
+        })
+        .unwrap_or(FRAMES * CODE_GROUPS)
+}
 
 mod qwen3_tts_12hz_0_6b_customvoice {
     use bunsen::support::testing::guarded_performance_device;
@@ -36,7 +69,10 @@ mod qwen3_tts_12hz_0_6b_customvoice {
     use super::*;
 
     /// Every request's greedy take (the release's repetition penalty, the
-    /// argmax for both samplers) is upstream's: its frames, code for code.
+    /// argmax for both samplers) is upstream's: its frames, code for code, up
+    /// to the reference's first near tie on the backend ([`NEAR_TIE`],
+    /// [`first_near_tie`]), past which two implementations may part. On a
+    /// backend that holds the whole take, it is upstream's throughout.
     /// The TTS engine lays out each request's prompt as upstream does: its
     /// chat-wrapped ids, speaker and language rows, and placement.
     #[test]
@@ -90,16 +126,28 @@ mod qwen3_tts_12hz_0_6b_customvoice {
                 .model
                 .generate_codes(&prompt, &construct.prompt, &greedy);
             let expected = reference_codes(&reference, name);
-            let agree = take
-                .frames
+            let ours: Vec<u32> = take.frames.iter().flatten().copied().collect();
+            let theirs: Vec<u32> = expected.iter().flatten().copied().collect();
+            let agree = ours.iter().zip(&theirs).filter(|(a, b)| a == b).count();
+            let parted = ours
                 .iter()
-                .flatten()
-                .zip(expected.iter().flatten())
-                .filter(|(a, b)| a == b)
-                .count();
-            eprintln!("{name}: {agree}/{} codes agree", FRAMES * 16);
-            assert_eq!(take.frames, expected, "{name}");
-            assert_eq!(take.stop, TtsStop::Budget, "{name}");
+                .zip(&theirs)
+                .position(|(a, b)| a != b)
+                .or((ours.len() != theirs.len()).then(|| ours.len().min(theirs.len())));
+            let tie = first_near_tie(&reference, name, NEAR_TIE.on(&device) as f32);
+            eprintln!(
+                "{name}: {agree}/{} codes agree; parted at {parted:?}, first near tie at {tie}",
+                FRAMES * CODE_GROUPS
+            );
+            match parted {
+                None => assert_eq!(take.stop, TtsStop::Budget, "{name}"),
+                Some(at) => assert!(
+                    at >= tie,
+                    "{name}: code {at} (frame {}) parts from the reference before its first near \
+                     tie, code {tie}",
+                    at / CODE_GROUPS
+                ),
+            }
         }
     }
 }

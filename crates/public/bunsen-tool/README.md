@@ -20,6 +20,10 @@ device does with each float dtype.
 
 ## Models
 
+[The Bunsen Modelopedia](https://zspacelabs.ai/bunsen/book/organization/modelopedia.html) reads the architecture of
+every model family here as one modular algebra: the generic models, the sockets each family fills, and the
+combinators that fill them.
+
 `bunsen-tool summary` lists every model this binary runs, by command, contract and publisher, with its size, dtypes,
 presets (the default starred) and aliases; each command's `list` adds licences and what is cached. As it prints them
 (`cargo make cards` rebuilds this card):
@@ -182,8 +186,8 @@ presets (the default starred) and aliases; each command's `list` adds licences a
 # Chat and Text Generation
 
 # contract: qwen3-lm
-# A dense Qwen3 causal LM, as transformers lays it out: its geometry from
-# `config.json`.
+# A Qwen3 causal LM, dense or a mixture of experts, as transformers lays it
+# out: its geometry from `config.json`.
 # publisher: qwen - Qwen, Alibaba Cloud's model team.
 
 * qwen/qwen3/qwen3-0.6b: [1.51 GB bf16; thinking: *thinking|no-thinking]
@@ -216,6 +220,33 @@ presets (the default starred) and aliases; each command's `list` adds licences a
 * qwen/qwen3/qwen3-8b-base: [16.39 GB bf16; thinking: no-thinking]
   Qwen3-8B-Base: the pretrained model, no chat tuning.
 
+* qwen/qwen3/qwen3-30b-a3b: [61.08 GB bf16; thinking: *thinking|no-thinking]
+  Qwen3-30B-A3B: a mixture of 128 experts, 3B active; thinking and
+  non-thinking chat.
+
+* qwen/qwen3/qwen3-30b-a3b-base: [61.08 GB bf16; thinking: no-thinking]
+  Qwen3-30B-A3B-Base: the pretrained mixture of experts, no chat tuning.
+
+* qwen/qwen3/qwen3-30b-a3b-instruct-2507: [61.08 GB bf16; thinking: no-thinking]
+  Qwen3-30B-A3B-Instruct-2507: a mixture of experts; non-thinking chat,
+  256K context.
+
+* qwen/qwen3/qwen3-30b-a3b-thinking-2507: [61.08 GB bf16; thinking: thinking]
+  Qwen3-30B-A3B-Thinking-2507: a mixture of experts; thinking chat, 256K
+  context.
+
+* qwen/qwen3/qwen3-coder-30b-a3b-instruct: [61.08 GB bf16; thinking: no-thinking]
+  Qwen3-Coder-30B-A3B-Instruct: a mixture of experts for agentic coding;
+  non-thinking chat, 256K context.
+
+* qwen/qwen3/qwen3-235b-a22b: [470.21 GB bf16; thinking: *thinking|no-thinking]
+  Qwen3-235B-A22B: a mixture of 128 experts, 22B active; thinking and
+  non-thinking chat. 470 GB in bf16.
+
+* qwen/qwen3/qwen3-coder-480b-a35b-instruct: [960.32 GB bf16; thinking: no-thinking]
+  Qwen3-Coder-480B-A35B-Instruct: a mixture of 160 experts, 35B active, for
+  agentic coding; non-thinking chat, 256K context. 960 GB in bf16.
+
 * qwen/qwen3/qwen3-4b-saferl: [8.06 GB bf16; thinking: *thinking|no-thinking]
   Qwen3-4B-SafeRL: Qwen3-4B tuned for safety by reinforcement learning,
   thinking and non-thinking chat.
@@ -233,8 +264,8 @@ presets (the default starred) and aliases; each command's `list` adds licences a
   Unsafe or Controversial, with its categories.
 
 # contract: qwen3.5-lm
-# A dense Qwen3.5 checkpoint's text model, as transformers lays it out: its
-# geometry from `config.json`.
+# A Qwen3.5 checkpoint's text model, dense or a mixture of experts, as
+# transformers lays it out: its geometry from `config.json`.
 # publisher: qwen - Qwen, Alibaba Cloud's model team.
 
 * qwen/qwen3.5/qwen3.5-0.8b: [1.76 GB bf16; thinking: thinking|*no-thinking]
@@ -264,6 +295,23 @@ presets (the default starred) and aliases; each command's `list` adds licences a
 * qwen/qwen3.5/qwen3.5-27b: [55.58 GB bf16; thinking: *thinking|no-thinking]
   Qwen3.5-27B: thinking and non-thinking chat (its text model); 54 GB in
   bf16, more than a card holds.
+
+* qwen/qwen3.5/qwen3.5-35b-a3b: [71.92 GB bf16; thinking: *thinking|no-thinking]
+  Qwen3.5-35B-A3B: a mixture of 256 experts, 3B active; thinking and
+  non-thinking chat (its text model); 72 GB in bf16, more than a card
+  holds.
+
+* qwen/qwen3.5/qwen3.5-35b-a3b-base: [71.92 GB bf16; thinking: no-thinking]
+  Qwen3.5-35B-A3B-Base: the pretrained model, no chat tuning (its text
+  model).
+
+* qwen/qwen3.5/qwen3.5-122b-a10b: [250.19 GB bf16; thinking: *thinking|no-thinking]
+  Qwen3.5-122B-A10B: a mixture of 256 experts, 10B active; thinking and
+  non-thinking chat (its text model). 250 GB in bf16.
+
+* qwen/qwen3.5/qwen3.5-397b-a17b: [806.81 GB bf16; thinking: *thinking|no-thinking]
+  Qwen3.5-397B-A17B: a mixture of 512 experts, 17B active; thinking and
+  non-thinking chat (its text model). 807 GB in bf16.
 
 # contract: gemma-lm
 # A Gemma 1, 2 or 3 text model, as transformers lays it out: its geometry
@@ -312,6 +360,56 @@ presets (the default starred) and aliases; each command's `list` adds licences a
 * gemma/gemma/gemma-7b-it: [17.09 GB bf16; thinking: no-thinking]
   Gemma 7B (Gemma 1), instruction-tuned.
 
+# contract: llama-lm
+# A Llama causal LM, as transformers lays it out (`LlamaForCausalLM`): its
+# geometry from `config.json`.
+# publisher: meta - Meta, Llama's authors.
+
+* meta/llama/llama-2-7b: [13.48 GB f16; thinking: no-thinking]
+  Llama 2 7B: the pretrained model.
+
+* meta/llama/llama-2-7b-chat: [13.48 GB f16; thinking: no-thinking]
+  Llama 2 7B Chat: dialogue, as the `[INST]` turn format.
+
+* meta/llama/llama-2-13b: [26.03 GB f16; thinking: no-thinking]
+  Llama 2 13B: the pretrained model.
+
+* meta/llama/llama-2-13b-chat: [26.03 GB f16; thinking: no-thinking]
+  Llama 2 13B Chat: dialogue, as the `[INST]` turn format.
+
+* meta/llama/llama-3-8b: [16.07 GB bf16; thinking: no-thinking]
+  Llama 3 8B: the pretrained model.
+
+* meta/llama/llama-3-8b-instruct: [16.07 GB bf16; thinking: no-thinking]
+  Llama 3 8B Instruct: dialogue.
+
+* meta/llama/llama-3.1-8b: [16.07 GB bf16; thinking: no-thinking]
+  Llama 3.1 8B: the pretrained model, multilingual, 128K positions.
+
+* meta/llama/llama-3.1-8b-instruct: [16.07 GB bf16; thinking: no-thinking]
+  Llama 3.1 8B Instruct: multilingual dialogue and tool use, 128K
+  positions.
+
+* meta/llama/llama-3.2-1b: [2.48 GB bf16; thinking: no-thinking]
+  Llama 3.2 1B: the pretrained model, multilingual.
+
+* meta/llama/llama-3.2-1b-instruct: [2.48 GB bf16; thinking: no-thinking]
+  Llama 3.2 1B Instruct: multilingual dialogue and tool use.
+
+* meta/llama/llama-3.2-3b: [6.43 GB bf16; thinking: no-thinking]
+  Llama 3.2 3B: the pretrained model, multilingual.
+
+* meta/llama/llama-3.2-3b-instruct: [6.43 GB bf16; thinking: no-thinking]
+  Llama 3.2 3B Instruct: multilingual dialogue and tool use.
+
+* meta/llama/llama-guard-3-1b: [3.01 GB bf16; thinking: no-thinking]
+  Llama Guard 3 1B: safety moderation, rating a prompt or a reply safe or
+  unsafe, with its categories.
+
+* meta/llama/llama-guard-3-8b: [16.07 GB bf16; thinking: no-thinking]
+  Llama Guard 3 8B: safety moderation, rating a prompt or a reply safe or
+  unsafe, with its categories.
+
 # contract: nanochat-lm
 # A nanochat GPT, as upstream's training run writes it: its geometry from
 # the run's `meta_*.json`.
@@ -342,6 +440,63 @@ presets (the default starred) and aliases; each command's `list` adds licences a
   nitishpandey04's d18 after SFT (step 478): upstream's 2026 model, 702M,
   chat.
 
+# contract: olmoe-lm
+# An OLMoE causal LM, as transformers lays it out (`OlmoeForCausalLM`), its
+# experts stored one tensor per expert: its geometry from `config.json`.
+# publisher: allenai - Ai2, the Allen Institute for AI, OLMo's authors.
+
+* allenai/olmoe/olmoe-1b-7b-0924: [13.84 GB bf16; thinking: no-thinking]
+  OLMoE-1B-7B-0924: the base model, a mixture of 64 experts, 8 per token
+  (1.3B parameters active of 6.9B). Its training checkpoints,
+  `step<n>-tokens<m>B`, are its revisions.
+
+* allenai/olmoe/olmoe-1b-7b-0924-sft: [13.84 GB bf16; thinking: no-thinking]
+  OLMoE-1B-7B-0924-SFT: the 0924 base model, instruction-tuned; chat.
+
+* allenai/olmoe/olmoe-1b-7b-0924-instruct: [13.84 GB bf16; thinking: no-thinking]
+  OLMoE-1B-7B-0924-Instruct: the 0924 SFT model after DPO; chat. Its KTO
+  and other variants are its revisions.
+
+* allenai/olmoe/olmoe-1b-7b-0125: [27.68 GB f32; thinking: no-thinking]
+  OLMoE-1B-7B-0125: the January 2025 base model, stored in f32. Its stage-2
+  ingredient checkpoints are its revisions.
+
+* allenai/olmoe/olmoe-1b-7b-0125-dpo: [13.84 GB bf16; thinking: no-thinking]
+  OLMoE-1B-7B-0125-DPO: the 0125 base model, instruction-tuned and then
+  DPO'd; chat.
+
+* allenai/olmoe/olmoe-1b-7b-0125-instruct: [13.84 GB bf16; thinking: no-thinking]
+  OLMoE-1B-7B-0125-Instruct: the 0125 DPO model after RLVR; chat. Its RL
+  steps are its revisions.
+
+# bunsen-tool generate ...
+# Text Continuation
+
+# contract: olmicro-lm
+# An Olmicro causal LM, as its checkpoints' transformers remote code lays
+# it out (`OlmicroForCausalLM`): its geometry from `config.json`.
+# publisher: allenai - Ai2, the Allen Institute for AI, OLMo's authors.
+
+* allenai/olmicro/olmicro-275m-base: [558.1 MB; thinking: no-thinking]
+  Olmicro 275M: the base model, 10 layers of width 640, after its
+  long-context extension.
+
+* allenai/olmicro/olmicro-450m-base: [915.5 MB; thinking: no-thinking]
+  Olmicro 450M: the base model, 15 layers of width 768, after its
+  long-context extension.
+
+* allenai/olmicro/olmicro-810m-base: [1.63 GB; thinking: no-thinking]
+  Olmicro 810M: the base model, 15 layers of width 1024, after its
+  long-context extension.
+
+* allenai/olmicro/olmicro-1.4b-base: [2.85 GB; thinking: no-thinking]
+  Olmicro 1.4B: the base model, 20 layers of width 1280, after its
+  long-context extension.
+
+* allenai/olmicro/olmicro-2.7b-base: [5.38 GB; thinking: no-thinking]
+  Olmicro 2.7B: the base model, 30 layers of width 1536, after its
+  long-context extension.
+
 # bunsen-tool decide ...
 # Typed Decisions
 
@@ -363,7 +518,7 @@ presets (the default starred) and aliases; each command's `list` adds licences a
   Laya, typed decisions: the English model trained on typed questions,
   prompts of 1024 tokens.
 
-# bunsen-tool classify ...
+# bunsen-tool images classify ...
 # Image Classification
 
 # contract: resnet-classifier
@@ -1169,6 +1324,56 @@ presets (the default starred) and aliases; each command's `list` adds licences a
 
 * timm/regnetz_040_h.ra3_in1k: [117.1 MB]
   timm's `regnetz_040_h`, its `ra3_in1k` weights.
+
+# contract: yolo-classifier
+# A YOLO image classifier: an Ultralytics release file (a pickled module,
+# its weights in fp16) in the geometry its build states.
+# publisher: ultralytics - Ultralytics, the YOLO releases' publisher.
+
+* ultralytics/yolov8n-cls: [6.3 MB f16]
+  Ultralytics YOLOv8n-cls (nano), an ImageNet-1k classifier.
+
+* ultralytics/yolov8s-cls: [13.6 MB f16]
+  Ultralytics YOLOv8s-cls (small), an ImageNet-1k classifier.
+
+* ultralytics/yolov8m-cls: [35.0 MB f16]
+  Ultralytics YOLOv8m-cls (medium), an ImageNet-1k classifier.
+
+* ultralytics/yolov8l-cls: [75.9 MB f16]
+  Ultralytics YOLOv8l-cls (large), an ImageNet-1k classifier.
+
+* ultralytics/yolov8x-cls: [115.8 MB f16]
+  Ultralytics YOLOv8x-cls (extra-large), an ImageNet-1k classifier.
+
+* ultralytics/yolo11n-cls: [6.5 MB f16]
+  Ultralytics YOLO11n-cls (nano), an ImageNet-1k classifier.
+
+* ultralytics/yolo11s-cls: [14.4 MB f16]
+  Ultralytics YOLO11s-cls (small), an ImageNet-1k classifier.
+
+* ultralytics/yolo11m-cls: [24.2 MB f16]
+  Ultralytics YOLO11m-cls (medium), an ImageNet-1k classifier.
+
+* ultralytics/yolo11l-cls: [29.3 MB f16]
+  Ultralytics YOLO11l-cls (large), an ImageNet-1k classifier.
+
+* ultralytics/yolo11x-cls: [60.4 MB f16]
+  Ultralytics YOLO11x-cls (extra-large), an ImageNet-1k classifier.
+
+* ultralytics/yolo26n-cls: [6.5 MB f16]
+  Ultralytics YOLO26n-cls (nano), an ImageNet-1k classifier.
+
+* ultralytics/yolo26s-cls: [14.4 MB f16]
+  Ultralytics YOLO26s-cls (small), an ImageNet-1k classifier.
+
+* ultralytics/yolo26m-cls: [24.2 MB f16]
+  Ultralytics YOLO26m-cls (medium), an ImageNet-1k classifier.
+
+* ultralytics/yolo26l-cls: [29.3 MB f16]
+  Ultralytics YOLO26l-cls (large), an ImageNet-1k classifier.
+
+* ultralytics/yolo26x-cls: [60.4 MB f16]
+  Ultralytics YOLO26x-cls (extra-large), an ImageNet-1k classifier.
 
 # contract: vit-classifier
 # A ViT image encoder, or classifier: a timm hub repo's checkpoint
@@ -2198,6 +2403,216 @@ presets (the default starred) and aliases; each command's `list` adds licences a
 * timm/deit3_huge_patch14_224.fb_in22k_ft_in1k: [2.53 GB]
   timm's `deit3_huge_patch14_224`, its `fb_in22k_ft_in1k` weights.
 
+# contract: beit-classifier
+# A BEiT image classifier: a timm hub repo's checkpoint (safetensors, or an
+# older repo's PyTorch state dict) and `config.json`.
+# publisher: timm - pytorch-image-models (timm), Ross Wightman's.
+
+* timm/beit_base_patch16_224.in22k_ft_in22k: [414.0 MB]
+  timm's `beit_base_patch16_224`, its `in22k_ft_in22k` weights.
+
+* timm/beit_base_patch16_224.in22k_ft_in22k_in1k: [350.6 MB]
+  timm's `beit_base_patch16_224`, its `in22k_ft_in22k_in1k` weights.
+
+* timm/beit_base_patch16_384.in22k_ft_in22k_in1k: [379.7 MB]
+  timm's `beit_base_patch16_384`, its `in22k_ft_in22k_in1k` weights.
+
+* timm/beit_large_patch16_224.in22k_ft_in22k: [1.31 GB]
+  timm's `beit_large_patch16_224`, its `in22k_ft_in22k` weights.
+
+* timm/beit_large_patch16_224.in22k_ft_in22k_in1k: [1.23 GB]
+  timm's `beit_large_patch16_224`, its `in22k_ft_in22k_in1k` weights.
+
+* timm/beit_large_patch16_384.in22k_ft_in22k_in1k: [1.28 GB]
+  timm's `beit_large_patch16_384`, its `in22k_ft_in22k_in1k` weights.
+
+* timm/beit_large_patch16_512.in22k_ft_in22k_in1k: [1.43 GB]
+  timm's `beit_large_patch16_512`, its `in22k_ft_in22k_in1k` weights.
+
+* timm/beitv2_base_patch16_224.in1k_ft_in1k: [350.6 MB]
+  timm's `beitv2_base_patch16_224`, its `in1k_ft_in1k` weights.
+
+* timm/beitv2_base_patch16_224.in1k_ft_in22k: [414.0 MB]
+  timm's `beitv2_base_patch16_224`, its `in1k_ft_in22k` weights.
+
+* timm/beitv2_base_patch16_224.in1k_ft_in22k_in1k: [350.6 MB]
+  timm's `beitv2_base_patch16_224`, its `in1k_ft_in22k_in1k` weights.
+
+* timm/beitv2_large_patch16_224.in1k_ft_in1k: [1.23 GB]
+  timm's `beitv2_large_patch16_224`, its `in1k_ft_in1k` weights.
+
+* timm/beitv2_large_patch16_224.in1k_ft_in22k: [1.31 GB]
+  timm's `beitv2_large_patch16_224`, its `in1k_ft_in22k` weights.
+
+* timm/beitv2_large_patch16_224.in1k_ft_in22k_in1k: [1.23 GB]
+  timm's `beitv2_large_patch16_224`, its `in1k_ft_in22k_in1k` weights.
+
+# contract: cait-classifier
+# A CaiT image classifier: a timm hub repo's checkpoint (safetensors, or an
+# older repo's PyTorch state dict) and `config.json`.
+# publisher: timm - pytorch-image-models (timm), Ross Wightman's.
+
+* timm/cait_xxs24_224.fb_dist_in1k: [48.6 MB]
+  timm's `cait_xxs24_224`, its `fb_dist_in1k` weights.
+
+* timm/cait_xxs24_384.fb_dist_in1k: [48.9 MB]
+  timm's `cait_xxs24_384`, its `fb_dist_in1k` weights.
+
+* timm/cait_xxs36_224.fb_dist_in1k: [70.0 MB]
+  timm's `cait_xxs36_224`, its `fb_dist_in1k` weights.
+
+* timm/cait_xxs36_384.fb_dist_in1k: [70.3 MB]
+  timm's `cait_xxs36_384`, its `fb_dist_in1k` weights.
+
+* timm/cait_xs24_384.fb_dist_in1k: [107.5 MB]
+  timm's `cait_xs24_384`, its `fb_dist_in1k` weights.
+
+* timm/cait_s24_224.fb_dist_in1k: [188.5 MB]
+  timm's `cait_s24_224`, its `fb_dist_in1k` weights.
+
+* timm/cait_s24_384.fb_dist_in1k: [189.0 MB]
+  timm's `cait_s24_384`, its `fb_dist_in1k` weights.
+
+* timm/cait_s36_384.fb_dist_in1k: [274.3 MB]
+  timm's `cait_s36_384`, its `fb_dist_in1k` weights.
+
+* timm/cait_m36_384.fb_dist_in1k: [1.09 GB]
+  timm's `cait_m36_384`, its `fb_dist_in1k` weights.
+
+* timm/cait_m48_448.fb_dist_in1k: [1.43 GB]
+  timm's `cait_m48_448`, its `fb_dist_in1k` weights.
+
+# contract: xcit-classifier
+# An XCiT image classifier: a timm hub repo's checkpoint (safetensors, or
+# an older repo's PyTorch state dict) and `config.json`.
+# publisher: timm - pytorch-image-models (timm), Ross Wightman's.
+
+* timm/xcit_nano_12_p16_224.fb_dist_in1k: [13.0 MB]
+  timm's `xcit_nano_12_p16_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_nano_12_p16_224.fb_in1k: [13.0 MB]
+  timm's `xcit_nano_12_p16_224`, its `fb_in1k` weights.
+
+* timm/xcit_nano_12_p16_384.fb_dist_in1k: [13.0 MB]
+  timm's `xcit_nano_12_p16_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_tiny_12_p16_224.fb_dist_in1k: [27.7 MB]
+  timm's `xcit_tiny_12_p16_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_tiny_12_p16_224.fb_in1k: [27.7 MB]
+  timm's `xcit_tiny_12_p16_224`, its `fb_in1k` weights.
+
+* timm/xcit_tiny_12_p16_384.fb_dist_in1k: [27.7 MB]
+  timm's `xcit_tiny_12_p16_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_small_12_p16_224.fb_dist_in1k: [105.8 MB]
+  timm's `xcit_small_12_p16_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_small_12_p16_224.fb_in1k: [105.8 MB]
+  timm's `xcit_small_12_p16_224`, its `fb_in1k` weights.
+
+* timm/xcit_small_12_p16_384.fb_dist_in1k: [105.8 MB]
+  timm's `xcit_small_12_p16_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_tiny_24_p16_224.fb_dist_in1k: [49.3 MB]
+  timm's `xcit_tiny_24_p16_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_tiny_24_p16_224.fb_in1k: [49.3 MB]
+  timm's `xcit_tiny_24_p16_224`, its `fb_in1k` weights.
+
+* timm/xcit_tiny_24_p16_384.fb_dist_in1k: [49.3 MB]
+  timm's `xcit_tiny_24_p16_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_small_24_p16_224.fb_dist_in1k: [191.6 MB]
+  timm's `xcit_small_24_p16_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_small_24_p16_224.fb_in1k: [191.6 MB]
+  timm's `xcit_small_24_p16_224`, its `fb_in1k` weights.
+
+* timm/xcit_small_24_p16_384.fb_dist_in1k: [191.6 MB]
+  timm's `xcit_small_24_p16_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_medium_24_p16_224.fb_dist_in1k: [338.5 MB]
+  timm's `xcit_medium_24_p16_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_medium_24_p16_224.fb_in1k: [338.5 MB]
+  timm's `xcit_medium_24_p16_224`, its `fb_in1k` weights.
+
+* timm/xcit_medium_24_p16_384.fb_dist_in1k: [338.5 MB]
+  timm's `xcit_medium_24_p16_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_large_24_p16_224.fb_dist_in1k: [757.4 MB]
+  timm's `xcit_large_24_p16_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_large_24_p16_224.fb_in1k: [757.4 MB]
+  timm's `xcit_large_24_p16_224`, its `fb_in1k` weights.
+
+* timm/xcit_large_24_p16_384.fb_dist_in1k: [757.4 MB]
+  timm's `xcit_large_24_p16_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_nano_12_p8_224.fb_dist_in1k: [13.0 MB]
+  timm's `xcit_nano_12_p8_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_nano_12_p8_224.fb_in1k: [13.0 MB]
+  timm's `xcit_nano_12_p8_224`, its `fb_in1k` weights.
+
+* timm/xcit_nano_12_p8_384.fb_dist_in1k: [13.0 MB]
+  timm's `xcit_nano_12_p8_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_tiny_12_p8_224.fb_dist_in1k: [27.6 MB]
+  timm's `xcit_tiny_12_p8_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_tiny_12_p8_224.fb_in1k: [27.6 MB]
+  timm's `xcit_tiny_12_p8_224`, its `fb_in1k` weights.
+
+* timm/xcit_tiny_12_p8_384.fb_dist_in1k: [27.6 MB]
+  timm's `xcit_tiny_12_p8_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_small_12_p8_224.fb_dist_in1k: [105.7 MB]
+  timm's `xcit_small_12_p8_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_small_12_p8_224.fb_in1k: [105.7 MB]
+  timm's `xcit_small_12_p8_224`, its `fb_in1k` weights.
+
+* timm/xcit_small_12_p8_384.fb_dist_in1k: [105.7 MB]
+  timm's `xcit_small_12_p8_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_tiny_24_p8_224.fb_dist_in1k: [49.3 MB]
+  timm's `xcit_tiny_24_p8_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_tiny_24_p8_224.fb_in1k: [49.3 MB]
+  timm's `xcit_tiny_24_p8_224`, its `fb_in1k` weights.
+
+* timm/xcit_tiny_24_p8_384.fb_dist_in1k: [49.3 MB]
+  timm's `xcit_tiny_24_p8_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_small_24_p8_224.fb_dist_in1k: [191.4 MB]
+  timm's `xcit_small_24_p8_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_small_24_p8_224.fb_in1k: [191.4 MB]
+  timm's `xcit_small_24_p8_224`, its `fb_in1k` weights.
+
+* timm/xcit_small_24_p8_384.fb_dist_in1k: [191.4 MB]
+  timm's `xcit_small_24_p8_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_medium_24_p8_224.fb_dist_in1k: [338.2 MB]
+  timm's `xcit_medium_24_p8_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_medium_24_p8_224.fb_in1k: [338.2 MB]
+  timm's `xcit_medium_24_p8_224`, its `fb_in1k` weights.
+
+* timm/xcit_medium_24_p8_384.fb_dist_in1k: [338.2 MB]
+  timm's `xcit_medium_24_p8_384`, its `fb_dist_in1k` weights.
+
+* timm/xcit_large_24_p8_224.fb_dist_in1k: [756.7 MB]
+  timm's `xcit_large_24_p8_224`, its `fb_dist_in1k` weights.
+
+* timm/xcit_large_24_p8_224.fb_in1k: [756.7 MB]
+  timm's `xcit_large_24_p8_224`, its `fb_in1k` weights.
+
+* timm/xcit_large_24_p8_384.fb_dist_in1k: [756.7 MB]
+  timm's `xcit_large_24_p8_384`, its `fb_dist_in1k` weights.
+
 # contract: swin-v1-classifier
 # A Swin V1 image classifier: a timm hub repo's checkpoint (safetensors)
 # and `config.json`.
@@ -2304,6 +2719,59 @@ presets (the default starred) and aliases; each command's `list` adds licences a
 * timm/swinv2_large_window12to24_192to384.ms_in22k_ft_in1k: [814.3 MB]
   timm's `swinv2_large_window12to24_192to384`, its `ms_in22k_ft_in1k`
   weights.
+
+# bunsen-tool images detect ...
+# Object Detection
+
+# contract: yolo-detector
+# A YOLO object detector: an Ultralytics release file (a pickled module,
+# its weights in fp16) in the geometry its build states.
+# publisher: ultralytics - Ultralytics, the YOLO releases' publisher.
+
+* ultralytics/yolov8n: [6.5 MB f16]
+  Ultralytics YOLOv8n (nano), a COCO 80-class object detector.
+
+* ultralytics/yolov8s: [22.6 MB f16]
+  Ultralytics YOLOv8s (small), a COCO 80-class object detector.
+
+* ultralytics/yolov8m: [52.1 MB f16]
+  Ultralytics YOLOv8m (medium), a COCO 80-class object detector.
+
+* ultralytics/yolov8l: [87.8 MB f16]
+  Ultralytics YOLOv8l (large), a COCO 80-class object detector.
+
+* ultralytics/yolov8x: [136.9 MB f16]
+  Ultralytics YOLOv8x (extra large), a COCO 80-class object detector.
+
+* ultralytics/yolo11n: [5.6 MB f16]
+  Ultralytics YOLO11n (nano), a COCO 80-class object detector.
+
+* ultralytics/yolo11s: [19.3 MB f16]
+  Ultralytics YOLO11s (small), a COCO 80-class object detector.
+
+* ultralytics/yolo11m: [40.7 MB f16]
+  Ultralytics YOLO11m (medium), a COCO 80-class object detector.
+
+* ultralytics/yolo11l: [51.4 MB f16]
+  Ultralytics YOLO11l (large), a COCO 80-class object detector.
+
+* ultralytics/yolo11x: [114.6 MB f16]
+  Ultralytics YOLO11x (extra-large), a COCO 80-class object detector.
+
+* ultralytics/yolo26n: [5.5 MB f16]
+  Ultralytics YOLO26n (nano), a COCO 80-class object detector.
+
+* ultralytics/yolo26s: [20.4 MB f16]
+  Ultralytics YOLO26s (small), a COCO 80-class object detector.
+
+* ultralytics/yolo26m: [44.3 MB f16]
+  Ultralytics YOLO26m (medium), a COCO 80-class object detector.
+
+* ultralytics/yolo26l: [53.2 MB f16]
+  Ultralytics YOLO26l (large), a COCO 80-class object detector.
+
+* ultralytics/yolo26x: [118.7 MB f16]
+  Ultralytics YOLO26x (extra-large), a COCO 80-class object detector.
 ```
 
 <!-- /card -->
@@ -2343,7 +2811,10 @@ changing. `--speech`, `--task`, `--quality` and `--language` choose a preset, or
 | `--preset multi --task translate` | `multi`, translating: Whisper | translate |
 | `--preset en --language de` | an error: `en` hears only English | |
 
-`presets show` prints what a preset runs as the `asr family` command line, and `-v` logs the choice.
+`presets show` prints what a preset runs as the `asr family` command line, and `-v` logs the choice. The model is held
+to the device as every command's is ([Choosing a model](#choosing-a-model)): on a card too small for Qwen3-ASR 1.7B,
+`multi` runs the 0.6B; `--ignore-fit` keeps every model, and `presets list`, `show` and `fetch` take `--device` to choose
+for it.
 
 ### Model families, directly
 
@@ -2473,17 +2944,32 @@ bunsen-tool tts run --voice-reference ada.voice-ref -o out.wav "..."         # b
 
 A stock voice's name wins over a voice file's: name a cloned voice so that it differs from the model's (`tts voices`).
 
-## chat: Qwen3, Qwen3.5, Gemma and nanochat
+## chat: Qwen3, Qwen3.5, Gemma, Llama, nanochat and OLMoE
 
 ```sh
 bunsen-tool chat run --no-think "What is the capital of France?"
 bunsen-tool chat repl --model qwen3-4b-instruct-2507 --stats
 bunsen-tool chat run --model gemma-3-270m-it "What is the capital of France?"
 bunsen-tool chat family nanochat run "What is the capital of France?"
+bunsen-tool chat family olmo run --device cuda "What is the capital of France?"
 ```
 
 `run` answers one prompt; `repl` holds a conversation, prefilling only what the KV cache does not already hold. The
 chat driver is also a library, [`bunsen_tool::chat`](https://docs.rs/bunsen-tool/latest/bunsen_tool/chat/).
+
+## generate: a text continued by a base model
+
+```sh
+bunsen-tool generate "The lighthouse keeper climbed the stairs every evening, and"
+bunsen-tool generate --model olmicro-2.7b-base --device cuda --max-new-tokens 64 --stats "Once upon a time"
+bunsen-tool generate --model olmicro-275m-base@stage1-step0161186 --greedy "Once upon a time"
+bunsen-tool generate --model olmoe-1b-7b-0924@step10000-tokens41B --device cuda "Once upon a time"
+```
+
+A base model has no chat template: `generate` encodes the prompt as the model's tokenizer does a document (its BOS,
+for a Llama) and streams the continuation, until a stop token or `--max-new-tokens`. Any text family's checkpoint
+runs (Olmicro by default; an OLMoE, a Llama, Qwen or Gemma); a row's training checkpoints are its revisions, `row@revision`
+(`bunsen-tool catalog revisions allenai/olmicro/olmicro-275m-base` lists them).
 
 ## decide: typed questions answered by Laya
 
@@ -2506,25 +2992,46 @@ bunsen-tool decide run request.yml
 
 Each result has each option's probability, the most probable (`answer`) and a `confidence`.
 
-## classify and embed: images with timm and torchvision checkpoints
+## images: classification, features and object detection
 
-`classify run` gives each image file its top classes, most probable first, through the checkpoint's own eval
+`bunsen-tool images` has one command per task: `images classify`, `images embed` and `images detect`.
+
+### images classify and images embed
+
+`images classify run` gives each image file its top classes, most probable first, through the checkpoint's own eval
 transform (timm's `pretrained_cfg`: its size, resize filter, crop and normalization), named by its labels:
 
 ```sh
-bunsen-tool classify run --model timm/resnet50.a1_in1k -k 3 cat.jpg dog.png
+bunsen-tool images classify run --model timm/resnet50.a1_in1k -k 3 cat.jpg dog.png
 ```
 
-`--model` takes a catalog name (`classify list` shows them, by family: the ResNets, torchvision's and timm's hub
+`--model` takes a catalog name (`images classify list` shows them, by family: the ResNets, torchvision's and timm's hub
 repos; the ViTs, the DeiTs and the Swins, V1 and V2, timm's) or a timm hub repo, `hf:timm/<repo>`, of any family's
-architectures; the default is `timm/resnet50.a1_in1k`. `--format json` prints JSON. `embed run` writes the images'
-pooled features (the model's pre-logits) as one safetensors file; it also takes the headless towers, which `classify`
-refuses (DINO's, MAE's):
+architectures; the default is `timm/resnet50.a1_in1k`. `--format json` prints JSON. `images embed run` writes the
+images' pooled features (the model's pre-logits) as one safetensors file; it also takes the headless towers, which
+`images classify` refuses (DINO's, MAE's):
 
 ```sh
-bunsen-tool embed run -o features.safetensors cat.jpg dog.png
-bunsen-tool embed run --model timm/vit_small_patch16_224.dino -o dino.safetensors cat.jpg
+bunsen-tool images embed run -o features.safetensors cat.jpg dog.png
+bunsen-tool images embed run --model timm/vit_small_patch16_224.dino -o dino.safetensors cat.jpg
 ```
+
+### images detect
+
+`images detect run` gives each image file the objects in it, best first: each one's class, its name, its score and its
+box, corners `[x1, y1, x2, y2]` in the image's own pixels. Each image goes through the checkpoint's own eval transform
+(a YOLO detector's letterbox, each side padded to a multiple of 32):
+
+```sh
+bunsen-tool images detect run --model ultralytics/yolov8s bus.jpg street.png
+```
+
+`--model` takes a name `images detect list` shows (Ultralytics' YOLOv8, YOLO11 and YOLO26 detectors, trained on COCO's
+80 classes, whose names come from the release file); the default is `ultralytics/yolov8n`. A YOLO26 detector has two
+modes, `--mode top-k` (its default: the best pairs of its second, one-to-one tower copy, no suppression) and `--mode
+suppression` (its first copy, as YOLOv8's and YOLO11's only mode). `--confidence`, `--overlap` and `--max-detections`
+replace the mode's own selection (0.25, 0.5 and 1000, the reference predictor's). `--format json` prints JSON. The
+release files are AGPL-3.0.
 
 ## text: normalization on its own
 
@@ -2550,8 +3057,103 @@ bunsen-tool chat run --select-help                                              
 inline YAML or JSON, or `file:PATH`) that keep, weigh and order within it; `--unset LABEL` drops one of the command's
 defaults; presets (`--preset`, `--on`, `--off`) apply to the one chosen. `--model list` ranks the builds the command
 chooses among, by the defaults and any of these flags, and shows what they leave out and why; `--select-help` prints
-the language and the command's defaults. `-v` logs the choice and why. `bunsen-tool catalog` browses the catalog
-itself: `tree`, `show`, `resolve`, and `select`, the same pipeline.
+the language and the command's defaults. `-v` logs the choice and why. `bunsen-tool catalog select` runs the same
+pipeline on its own ([The catalog](#the-catalog)).
+
+The defaults keep only the builds whose weights fit three quarters of the device's memory (the stage `fits`: CUDA's,
+Metal's or Vulkan's memory, or the CPU's RAM; plain `wgpu` reports none, and keeps every build), and a build chosen
+past that, named or not, is refused before anything is fetched; `--ignore-fit` loads it anyway. `--model list` and
+`fetch` open the device (`--device`) to hold to the same bound, so they choose what a run on it would.
+
+## The catalog
+
+`bunsen-tool catalog` reads the catalog the other commands choose from. It loads and fetches nothing.
+
+```sh
+bunsen-tool catalog tree allenai                                                 # a namespace, as a directory view
+bunsen-tool catalog show qwen/qwen3                                              # one entry, as declared
+bunsen-tool catalog resolve qwen3-4b --on thinking                               # one build, resolved
+bunsen-tool catalog select qwen/qwen3 --select '{keep: {parameters: {le: 2e9}}}' # the builds a pipeline chooses
+bunsen-tool catalog revisions olmicro-275m-base                                  # a build's other commits
+bunsen-tool catalog releases openai/whisper/large/release                        # a release group, oldest first
+```
+
+Its two queries ask "what is this build?" and "which builds?".
+
+`resolve` takes one build, by any unambiguous name, or as `row@revision`. It prints what a load of that build would
+use:
+
+- its template chain, memberships and contract;
+- each tag, with where it came from (written by an entry, or implied by a facet, an axis or the contract);
+- its axes, presets and files;
+- the document its presets apply.
+
+`--preset`, `--on`, `--off` and `--patch` apply as they do on a command:
+
+```text
+$ bunsen-tool catalog resolve olmicro-275m-base@stage1-step0001000
+allenai/olmicro/olmicro-275m-base@stage1-step0001000  Olmicro 275M: the base model, 10 layers of width 640, ...
+  chain        template_class_root > allenai/olmicro/olmicro
+  contract     olmicro-lm
+  revision     stage1-step0001000: allenai/olmicro-275m-base at a4efcc69465d60cdc51c7f72353e90e65dee8a5e
+  tags
+    parameters                     275493760                    written by allenai/olmicro/olmicro-275m-base
+    thinking                       "never"                      implied by the axis
+  ...
+  resources
+    checkpoint         allenai/olmicro/olmicro-275m-base/checkpoint (model.safetensors)
+```
+
+`select` runs a pipeline of stages over the catalog and prints YAML in four parts:
+
+- `query`: the query it composed;
+- `why`: each stage, the flag it came from and how many builds it dropped;
+- `presets`: the presets applied;
+- `results`: the builds left, in order, each resolved with its weight.
+
+The names are the `from` stage, and `--select`, `--unset`, `--preset`, `--on` and `--off` are the flags the run
+commands take, so a pipeline tried here chooses as it would after `chat run --model`. A command's own defaults
+(such as `fits`) are not applied; `--defaults` stands in for them. `--rank` also lists every build a stage removed,
+and why. `--kind` selects other entries (`template_class`, `namespace`, `resource`), and `--select-help` prints the
+language.
+
+```text
+$ bunsen-tool catalog select qwen/qwen3 --select '[{keep: {parameters: {le: 2e9}}}, {limit: 2}]'
+why:
+- index: 0
+  op: from
+  origin: query
+  dropped: 772
+- index: 1
+  op: keep
+  origin: "--select [{keep: {parameters: {le: 2e9}}}, {limit: 2}]"
+  dropped: 16
+  ...
+results:
+- name: qwen/qwen3/qwen3-0.6b
+  weight: 1.0
+  ...
+```
+
+A row's revisions are the other commits of its repo it can be had at, such as Olmicro's and OLMoE's training
+checkpoints. `revisions` lists them, and `row@revision` names one, to `resolve` or to a run command's `--model`. A
+release group is a line of drop-in updates, and `releases` lists its members by date:
+
+```text
+$ bunsen-tool catalog revisions olmicro-275m-base
+allenai/olmicro/olmicro-275m-base: 212 revisions of allenai/olmicro-275m-base
+  stage1-step0000000       db0d4dcf9141d4ecac7efbab38649c38cf0c2a4f
+  ...
+$ bunsen-tool catalog releases openai/whisper/large/release
+2022-09      openai/whisper/large/large-v1
+2022-12      openai/whisper/large/large-v2
+2023-11-06   openai/whisper/large/large-v3  (latest)
+```
+
+The built-in catalog is a stack of layers: shared ones (`prelude`, `commons`, `hub`, ...), then one for each kit.
+`layers` lists them, and `dump` prints them as declared. `--catalog PATH` (repeatable) imports an extension catalog
+over them for any `catalog` subcommand. An extension can add builds, template classes, groups and resources, and can
+update what the built-in catalog declares, but it can't declare contracts.
 
 ## The weights cache
 
@@ -2559,8 +3161,23 @@ itself: `tree`, `show`, `resolve`, and `select`, the same pipeline.
 bunsen-tool cache path                          # where it is
 bunsen-tool cache list [NAME]                   # what it holds, and when each file was last used
 bunsen-tool cache clear [NAME] --age 30d --yes  # what has not been used for 30 days
+bunsen-tool cache gc                            # what gc would remove, and why; removes nothing
 bunsen-tool cache gc --max-cache 200G --yes     # what no load needs, then the least used over 200 GB
 ```
+
+Each file is listed under its resource's name in the catalog (`qwen/qwen3/qwen3-4b/checkpoint`). A file pinned at
+several commits, such as a row's revisions, is listed once per pin. `NAME` narrows `list` and `clear` to one of:
+
+- a catalog name at any depth (`qwen`, `openai/whisper/base`);
+- `hf`, or `hf/<org>`, for the Hub repos named as `hf:` that no catalog entry names;
+- `given`, for local paths.
+
+A file's last use is the modification time a load sets. `cache list`, `catalog` and `--model list` load nothing, so
+they change no file's last use. An age (`--age`, `--max-age`) never removes a file whose file system doesn't record
+its last use.
+
+`clear` removes by name and age: `--age` takes only files not loaded for that long (`90m`, `12h`, `30d`, `2w`), and
+`--partial` takes only unfinished downloads. Without `--yes`, it only lists what it would remove.
 
 A language model's first load also keeps a converted copy of its weights, as the load placed them,
 under the build's `converted` name (`qwen/qwen3/qwen3-4b/converted`); later loads read it instead of
@@ -2569,12 +3186,36 @@ checkpoint cleared (`cache clear qwen/qwen3/qwen3-4b/checkpoint`). `--converted-
 and uses no copy; `--converted-weights drop-downloads` removes the checkpoint a load downloaded once
 its copy is saved.
 
-`cache gc` lists what no load needs, each file with its reason, and removes it with `--yes`:
-unfinished downloads; converted copies another bunsen version wrote (a copy's key includes the
-version, so this one never reads them); files not used for `--max-age` (7 days; `none` keeps them);
-a checkpoint not read since the converted copies standing for it were made or last used; then, with
-`--max-cache`, the least recently used until the cache fits. `--keep-shadowed` and
-`--keep-stale-converted` keep those classes.
+### Collecting the cache: `gc`
+
+`cache gc` removes what no load needs. Without `--yes`, it removes nothing: it lists each file it would remove, with
+its reason, then the totals:
+
+```text
+$ bunsen-tool cache gc
+REASON  NAME                                                            FILE                                                  SIZE  FETCHED (UTC)     LAST USED (UTC)   PIN
+aged    mistralai/voxtral/voxtral-mini-4b-realtime-2602/checkpoint      model.safetensors                                  8.86 GB  2026-11-03 06:05  2026-11-23 12:54  e745e4902df6
+aged    torchvision/resnet34/checkpoint                                 resnet34-b627a593.pth                              87.3 MB  2026-11-12 04:55  2026-11-24 16:24  b627a593bcbe
+...
+30 files, 42.57 GB would be removed, keeping 564 files, 428.52 GB; pass --yes to remove them
+```
+
+Each file is given the first of these reasons that holds:
+
+| Reason | What it removes | By default | Kept by |
+|---|---|---|---|
+| `partial` | an unfinished download, or an unfinished converted copy | always | nothing |
+| `stale converted` | a converted copy no load of this bunsen reads (another version's, or one from before copies had manifests), and a manifest whose copy is gone | on | `--keep-stale-converted` |
+| `aged` | a file not loaded within `--max-age` | 7 days (`7d`) | `--max-age none`, or a longer age |
+| `shadowed` | a checkpoint that every current converted copy standing for it is newer than: no load has read it since those copies were made or last used | on | `--keep-shadowed` |
+| `over max cache` | then the least recently used, until the rest fits `--max-cache` (`500M`, `50G`, `1.5T`) | no bound | leaving out `--max-cache` |
+
+- **The default `--max-age` is a week.** `gc` with no flags removes every model not run in the last seven days,
+  however large. To remove only what no load reads (unfinished downloads, stale copies, shadowed checkpoints), pass
+  `--max-age none`, and add `--max-cache` to bound the size.
+- **What `gc` won't touch:** a copy and its manifest are removed together, and `gc` removes only the cache's own
+  files, never those in a local directory that `--model` names.
+- **A removed file comes back:** a later load that needs it fetches it again.
 
 Every fetched file is pinned to a SHA-256 and verified as it lands. `--cache-dir` moves the cache, and `--offline` never
 reaches the network. Every command also takes `--device`, and the commands that load a model `--min-precision f32`, a
