@@ -91,6 +91,7 @@ impl YoloDetectorContractConfig {
             class_set: YOLO_CLASS_SET.into(),
             decode: decode.clone(),
             selection: BoxSelectionConfig::new(),
+            masks: None,
         };
         match self.generation {
             YoloGeneration::V26 => ImageDetectionCard {
@@ -101,6 +102,7 @@ impl YoloDetectorContractConfig {
                         class_set: YOLO_ONE_TO_ONE_CLASS_SET.into(),
                         decode,
                         selection: BoxSelectionConfig::new().with_mode(BoxSelectionMode::TopK),
+                        masks: None,
                     },
                     suppression,
                 ],
