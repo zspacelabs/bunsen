@@ -116,8 +116,12 @@ impl MapExpAffine2d {
             Some([low, high]) => input.clamp(low, high),
             None => input,
         };
-        let scale = self.scale.val().reshape([1, channels, 1, 1]);
-        let shift = self.shift.val().reshape([1, channels, 1, 1]);
+        // The calibration meets the input in the input's dtype: a load may
+        // keep it wider than the activations, and a mixed op is refused (or,
+        // on some backends, silently wrong).
+        let dtype = x.dtype();
+        let scale = self.scale.val().cast(dtype).reshape([1, channels, 1, 1]);
+        let shift = self.shift.val().cast(dtype).reshape([1, channels, 1, 1]);
         (x * scale + shift).exp()
     }
 }
@@ -127,6 +131,7 @@ mod tests {
     use alloc::vec;
 
     use burn::tensor::{
+        DType,
         Distribution,
         TensorData,
         Tolerance,
@@ -165,6 +170,24 @@ mod tests {
             let want = (scale * x.clamp(-1.0, 0.5) + shift).exp();
             assert!((y - want).abs() <= 1e-6 * want, "{k}: {y} vs {want}");
         }
+    }
+
+    /// An f32 calibration meets an f16 input in f16: no mixed op, the output
+    /// f16 and within f16's rounding of the f32 result.
+    #[test]
+    #[serial]
+    fn test_f32_calibration_with_half_input() {
+        let device = cpu_device();
+        let mut step: MapExpAffine2d = MapExpAffine2dConfig::new(2).init(&device);
+        step.scale = Param::from_data(TensorData::new(vec![1.0f32, 0.5], [2]), &device);
+        step.shift = Param::from_data(TensorData::new(vec![0.25f32, -0.5], [2]), &device);
+        let x = seeded_tensor::<4>(5, [1, 2, 3, 3], Distribution::Normal(0.0, 1.0), &device);
+        let reference = step.forward(x.clone());
+        let half = step.forward(x.cast(DType::F16));
+        assert_eq!(half.dtype(), DType::F16);
+        half.cast(DType::F32)
+            .into_data()
+            .assert_approx_eq::<f32>(&reference.into_data(), Tolerance::rel_abs(5e-3, 1e-3));
     }
 
     /// Unclamped and freshly built, it is the plain `exp`.
