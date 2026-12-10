@@ -4,9 +4,16 @@
 
 use bunsen::{
     blocks::images::models::dense_prediction::DensePredictionModel,
-    kits::images::support::{
-        card::ImageModelCard,
-        dense::ImageDensePredictor,
+    kits::images::{
+        detection::driver::{
+            InstanceMask,
+            try_detect,
+        },
+        support::{
+            card::ImageModelCard,
+            dense::ImageDensePredictor,
+            transform::ImageGeometry,
+        },
     },
     ops::images::boxes::{
         decode_boxes,
@@ -28,6 +35,7 @@ use burn::{
 
 use crate::{
     PhotoFixture,
+    ReferenceMask,
     RowFixture,
     input_key,
     inputs_path,
@@ -87,6 +95,8 @@ pub struct Tolerances {
     pub score: Tolerance,
     /// A selected detection.
     pub detection: DetectionTolerance,
+    /// The smallest `IoU` of a matched detection's mask with the reference's.
+    pub mask_iou: f64,
 }
 
 /// float32, on wgpu (and every backend but CUDA).
@@ -97,8 +107,9 @@ pub struct Tolerances {
 /// selection keeps, scoring 0.35; the reference's own float32 is 6e-5 from its
 /// float64 there; every other row within 3e-5); 3.9e-4 source pixels on a
 /// selected detection's corner (`yolo26m`) and 1.2e-5 on its score
-/// (`yolo26l`'s person, 0.534), every detection the reference's. Each bound
-/// is about three or four times the largest.
+/// (`yolo26l`'s person, 0.534), every detection the reference's. The
+/// segmenters' masks: at least 0.999992 `IoU` (`yolo26l-seg`), a few pixels
+/// of a mask. Each bound is about three or four times the largest.
 pub const F32: Tolerances = Tolerances {
     raw_mean: Tolerance {
         relative: 0.0,
@@ -117,6 +128,7 @@ pub const F32: Tolerances = Tolerances {
         min_iou: None,
         score: 5e-5,
     },
+    mask_iou: 0.99997,
 };
 
 /// float32 on CUDA, whose TF32 matmuls round to a 10-bit mantissa: the
@@ -127,8 +139,8 @@ pub const F32: Tolerances = Tolerances {
 /// channel's mean (`yolo26n`), 0.26 input pixels on a decoded corner
 /// (`yolo26m`), 2.9e-3 on a class score (`yolo11x`); 0.05 source pixels on a
 /// selected detection's corner (`yolo26n`) and 9.5e-4 on its score
-/// (`yolo26l`), every detection the reference's. Each bound is about three
-/// times the largest.
+/// (`yolo26l`), every detection the reference's; masks at least 0.99976
+/// `IoU` (`yolo26l-seg`). Each bound is about three times the largest.
 pub const CUDA_F32: Tolerances = Tolerances {
     raw_mean: Tolerance {
         relative: 0.0,
@@ -147,6 +159,7 @@ pub const CUDA_F32: Tolerances = Tolerances {
         min_iou: None,
         score: 3e-3,
     },
+    mask_iou: 0.999,
 };
 
 /// The float32 tolerances of `device`'s backend: [`CUDA_F32`] on CUDA,
@@ -210,6 +223,8 @@ pub struct Worst {
     pub detection_score: f32,
     /// A matched detection's `IoU` with the reference's: the smallest.
     pub detection_iou: f32,
+    /// A matched detection's mask's `IoU` with the reference's: the smallest.
+    pub mask_iou: f64,
 }
 
 impl Default for Worst {
@@ -221,6 +236,7 @@ impl Default for Worst {
             detection_corner: 0.0,
             detection_score: 0.0,
             detection_iou: 1.0,
+            mask_iou: 1.0,
         }
     }
 }
@@ -238,6 +254,7 @@ impl Worst {
             detection_corner: self.detection_corner.max(other.detection_corner),
             detection_score: self.detection_score.max(other.detection_score),
             detection_iou: self.detection_iou.min(other.detection_iou),
+            mask_iou: self.mask_iou.min(other.mask_iou),
         }
     }
 }
@@ -278,12 +295,28 @@ pub fn match_detections(
     tolerance: &DetectionTolerance,
     conf: f32,
 ) -> MatchedWorst {
+    match_detection_pairs(what, ours, reference, tolerance, conf).0
+}
+
+/// [`match_detections`], with the matched pairs: `(reference, ours)`
+/// indices.
+///
+/// # Panics
+/// As [`match_detections`].
+pub fn match_detection_pairs(
+    what: &str,
+    ours: &[[f32; 6]],
+    reference: &[[f32; 6]],
+    tolerance: &DetectionTolerance,
+    conf: f32,
+) -> (MatchedWorst, Vec<(usize, usize)>) {
+    let mut pairs = Vec::new();
     let mut taken = vec![false; ours.len()];
     let mut worst = MatchedWorst {
         iou: 1.0,
         ..Default::default()
     };
-    for r in reference {
+    for (at, r) in reference.iter().enumerate() {
         let found = ours
             .iter()
             .enumerate()
@@ -301,6 +334,7 @@ pub fn match_detections(
         match found {
             Some((i, corner, score, iou)) => {
                 taken[i] = true;
+                pairs.push((at, i));
                 worst.corner = worst.corner.max(corner);
                 worst.score = worst.score.max(score);
                 worst.iou = worst.iou.min(iou);
@@ -317,7 +351,93 @@ pub fn match_detections(
             "{what}: bunsen's {o:?} has no match in {reference:?}"
         );
     }
-    worst
+    (worst, pairs)
+}
+
+/// The `IoU` of bunsen's mask and the reference's, over the window holding
+/// both.
+pub fn mask_iou(
+    ours: &InstanceMask,
+    reference: &ReferenceMask,
+) -> f64 {
+    let ([oy, ox], [oh, ow]) = (ours.origin, ours.size);
+    let ([ry, rx], [rh, rw]) = (reference.origin, reference.size);
+    let window = [
+        oy.min(ry),
+        ox.min(rx),
+        (oy + oh).max(ry + rh),
+        (ox + ow).max(rx + rw),
+    ];
+    reference.iou_with(|y, x| ours.get(y, x), window)
+}
+
+/// A mode's detections through the detection driver, `card`'s default mode
+/// on `input`: each as `x1, y1, x2, y2, score, class` in source pixels, and
+/// its mask.
+pub fn driver_detections(
+    model: &dyn ImageDensePredictor,
+    card: &ImageModelCard,
+    input: Tensor<4>,
+    geometry: &ImageGeometry,
+) -> (Vec<[f32; 6]>, Vec<InstanceMask>) {
+    let [detections] = try_detect(model, card, input, core::slice::from_ref(geometry))
+        .expect("detect")
+        .try_into()
+        .expect("one image");
+    detections
+        .into_iter()
+        .map(|d| {
+            let [x1, y1, x2, y2] = d.xyxy;
+            (
+                [x1, y1, x2, y2, d.score, d.class as f32],
+                d.mask.expect("a segmenter's detection has a mask"),
+            )
+        })
+        .unzip()
+}
+
+/// A segmenter's mode on one photo: its detections through the driver
+/// against the reference's, and each matched one's mask; the worst match and
+/// the smallest mask `IoU`.
+///
+/// # Panics
+/// When a detection is unmatched (as [`match_detections`]), or a matched
+/// mask's `IoU` is under `tol.mask_iou`.
+#[allow(clippy::too_many_arguments)]
+fn check_segmenter_mode(
+    what: &str,
+    model: &dyn ImageDensePredictor,
+    card: &ImageModelCard,
+    input: Tensor<4>,
+    geometry: &ImageGeometry,
+    reference: &[[f32; 6]],
+    masks: &[ReferenceMask],
+    tol: &Tolerances,
+) -> (MatchedWorst, f64, usize) {
+    let mode = card
+        .detection
+        .as_ref()
+        .expect("a detection card")
+        .default_mode();
+    let (ours, our_masks) = driver_detections(model, card, input, geometry);
+    let (matched, pairs) = match_detection_pairs(
+        what,
+        &ours,
+        reference,
+        &tol.detection,
+        mode.selection.confidence as f32,
+    );
+    let mut worst = 1f64;
+    for (r, o) in pairs {
+        let iou = mask_iou(&our_masks[o], &masks[r]);
+        assert!(
+            iou >= tol.mask_iou,
+            "{what}: detection {r}'s mask (class {}) is {iou:.4} IoU with the reference's",
+            reference[r][5]
+        );
+        worst = worst.min(iou);
+    }
+    (matched, worst, ours.len())
 }
 
 /// One photo through `model`: its raw means, decoded best points and
@@ -338,10 +458,15 @@ pub fn check_photo(
         .expect("a detection card")
         .default_mode();
     let device = input.device();
+    let segmenter = photo.masks.is_some();
+    let driver_input = segmenter.then(|| input.clone());
     let mut dense = model.forward_dense(input);
     let box_set = dense.take(&detection.box_set).expect("the box maps");
     let (box_maps, box_strides) = (box_set.maps, box_set.strides);
-    let class_maps = dense.take(&detection.class_set).expect("the class maps").maps;
+    let class_maps = dense
+        .take(&detection.class_set)
+        .expect("the class maps")
+        .maps;
 
     // The raw maps: each channel's mean and mean absolute value.
     let raw = Tensor::cat(
@@ -367,6 +492,53 @@ pub fn check_photo(
         "{what}: raw channel means out (max {:.3e})",
         w1.max(w2)
     );
+
+    // A segmenter's mask coefficients (the mode's copy) and prototypes, as
+    // the raw maps.
+    let mut raw_worst = w1.max(w2);
+    if let Some(stats) = &photo.mask_stats {
+        let sets = detection
+            .masks
+            .as_ref()
+            .expect("a segmenter's mode has mask sets");
+        let coefficients = flatten_levels(
+            &dense
+                .take(&sets.coefficients)
+                .expect("the coefficient maps")
+                .maps,
+        )
+        .cast(DType::F32);
+        let prototypes = dense.set(&sets.prototypes).expect("the prototypes").maps[0]
+            .clone()
+            .cast(DType::F32)
+            .flatten::<3>(2, 3);
+        for (name, actual, expected) in [
+            (
+                "coefficient means",
+                host(coefficients.clone().mean_dim(2)),
+                &stats.coefficient_mean,
+            ),
+            (
+                "coefficient mean magnitudes",
+                host(coefficients.abs().mean_dim(2)),
+                &stats.coefficient_mean_abs,
+            ),
+            (
+                "prototype means",
+                host(prototypes.clone().mean_dim(2)),
+                &stats.prototype_mean,
+            ),
+            (
+                "prototype mean magnitudes",
+                host(prototypes.abs().mean_dim(2)),
+                &stats.prototype_mean_abs,
+            ),
+        ] {
+            let (w, m) = compare(&actual, expected, tol.raw_mean);
+            assert_eq!(m, 0, "{what}: {name} out (max {w:.3e})");
+            raw_worst = raw_worst.max(w);
+        }
+    }
 
     // The decode, at the reference's best points.
     let boxes = decode_boxes(&box_maps, &box_strides, &detection.decode).expect("decode");
@@ -414,6 +586,59 @@ pub fn check_photo(
         .try_geometry(photo.source_hw)
         .expect("the geometry");
     assert_eq!(geometry.input, photo.input_hw, "{what}: the input size");
+    // A segmenter's detections come through the driver, each with its mask,
+    // a detection of an empty mask dropped as the reference drops it.
+    if let (Some(input), Some(masks)) = (driver_input, &photo.masks) {
+        let (matched, iou, n) = check_segmenter_mode(
+            what,
+            model,
+            card,
+            input.clone(),
+            &geometry,
+            &photo.detections,
+            masks,
+            tol,
+        );
+        let mut suppression = card.clone();
+        suppression.detection = card.detection.clone().map(|d| {
+            d.try_with_default("suppression")
+                .expect("a suppression mode")
+        });
+        let (other, other_iou, other_n) = check_segmenter_mode(
+            &format!("{what} (suppression)"),
+            model,
+            &suppression,
+            input,
+            &geometry,
+            photo
+                .suppression
+                .as_deref()
+                .expect("the suppressed detections"),
+            photo.suppression_masks.as_deref().expect("their masks"),
+            tol,
+        );
+        println!(
+            "{what}: {n} detections ({} reference), suppression {other_n} ({}); raw \
+             {raw_worst:.2e}, corner {corner:.2e}, score {score:.2e}, detection corner {:.2e} \
+             score {:.2e} IoU {:.4}, mask IoU {:.4}",
+            photo.detections.len(),
+            photo.suppression.as_ref().map_or(0, Vec::len),
+            matched.corner.max(other.corner),
+            matched.score.max(other.score),
+            matched.iou.min(other.iou),
+            iou.min(other_iou),
+        );
+        return Worst {
+            raw_mean: raw_worst,
+            corner,
+            score,
+            detection_corner: matched.corner.max(other.corner),
+            detection_score: matched.score.max(other.score),
+            detection_iou: matched.iou.min(other.iou),
+            mask_iou: iou.min(other_iou),
+        };
+    }
+
     let [selected] = select_boxes(boxes, scores, &detection.selection)
         .expect("select")
         .try_into()
@@ -507,6 +732,7 @@ pub fn check_photo(
         detection_corner: matched.corner,
         detection_score: matched.score,
         detection_iou: matched.iou,
+        mask_iou: 1.0,
     }
 }
 

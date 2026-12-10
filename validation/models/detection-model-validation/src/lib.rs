@@ -2,10 +2,11 @@
 //!
 //! bunsen's object detectors against the `ultralytics` package: the `yolo`
 //! kit's detector rows (`ultralytics/yolov8n` …, `ultralytics/yolo11n` …,
-//! `ultralytics/yolo26n` …), parameterised by catalog row. A `YOLO26` row is
-//! held in its default mode, top-k on its second tower copy, and its
-//! suppression on the first beside it. Their fixtures come from
-//! `validation/tools/agpl/gen_ultralytics_det_fixtures.py` (AGPL-3.0).
+//! `ultralytics/yolo26n` …) and segmenter rows (`ultralytics/yolo26n-seg` …),
+//! parameterised by catalog row. A `YOLO26` row is held in its default mode,
+//! top-k on its second tower copy, and its suppression on the first beside
+//! it; a segmenter's detections carry their masks in both. Their fixtures come
+//! from `validation/tools/agpl/gen_ultralytics_det_fixtures.py` (AGPL-3.0).
 //!
 //! The images are the workspace's committed CC0 photos
 //! ([`bunsen_test_images::ALL`]): a dog, a cat, a pizza, a bus and bananas
@@ -39,7 +40,10 @@
 //! each channel's mean and mean absolute value over every point; its decoded
 //! boxes and class scores at the reference's best points; and its
 //! detections, through the card's selection and back to the photo's pixels,
-//! against the reference's as a set. bunsen's own preprocessing of the same
+//! against the reference's as a set. A segmenter's mask coefficients and
+//! prototypes are held as its raw maps are, and its detections come through
+//! the driver, each matched detection's mask against the reference's by
+//! `IoU`. bunsen's own preprocessing of the same
 //! photo is held to the reference's input: the same size, and the pixels at
 //! a tolerance, so a decoder difference never hides in the model check.
 
@@ -72,6 +76,11 @@ pub const ROWS: &[&str] = &[
     "ultralytics/yolo26m",
     "ultralytics/yolo26l",
     "ultralytics/yolo26x",
+    "ultralytics/yolo26n-seg",
+    "ultralytics/yolo26s-seg",
+    "ultralytics/yolo26m-seg",
+    "ultralytics/yolo26l-seg",
+    "ultralytics/yolo26x-seg",
 ];
 
 /// The photos every fixture covers: the workspace's committed ones.
@@ -151,6 +160,76 @@ pub struct PhotoFixture {
     /// A two-mode detector's suppressed detections (its other mode), as
     /// `detections`; `None` for a detector of one mode.
     pub suppression: Option<Vec<[f32; 6]>>,
+
+    /// A segmenter's mask-coefficient and prototype statistics; `None` for a
+    /// detector.
+    pub mask_stats: Option<MaskStats>,
+
+    /// A segmenter's masks of `detections`, in order; `None` for a detector.
+    pub masks: Option<Vec<ReferenceMask>>,
+
+    /// A two-mode segmenter's masks of `suppression`, in order.
+    pub suppression_masks: Option<Vec<ReferenceMask>>,
+}
+
+/// A segmenter's statistics on a photo, for its fixture's mode's copy.
+#[derive(Debug, Clone)]
+pub struct MaskStats {
+    /// Each mask-coefficient channel's mean over every point.
+    pub coefficient_mean: Vec<f32>,
+    /// Each mask-coefficient channel's mean absolute value.
+    pub coefficient_mean_abs: Vec<f32>,
+    /// Each prototype's mean over its map.
+    pub prototype_mean: Vec<f32>,
+    /// Each prototype's mean absolute value.
+    pub prototype_mean_abs: Vec<f32>,
+}
+
+/// One of the reference's instance masks, in its input's pixels: the
+/// bounding window of its set pixels and the window's pixels, row-major.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReferenceMask {
+    /// The window's top-left pixel, `[y, x]`.
+    pub origin: [usize; 2],
+    /// The window's `[height, width]`.
+    pub size: [usize; 2],
+    /// The window's pixels.
+    pub bits: Vec<bool>,
+}
+
+impl ReferenceMask {
+    /// Whether input pixel `(y, x)` is set.
+    pub fn get(
+        &self,
+        y: usize,
+        x: usize,
+    ) -> bool {
+        let ([y0, x0], [h, w]) = (self.origin, self.size);
+        (y0..y0 + h).contains(&y) && (x0..x0 + w).contains(&x) && self.bits[(y - y0) * w + x - x0]
+    }
+
+    /// The `IoU` of this mask and `other` (a pixel test, over `window`, a
+    /// `[y0, x0, y1, x1)` span holding both masks' set pixels).
+    pub fn iou_with(
+        &self,
+        other: impl Fn(usize, usize) -> bool,
+        window: [usize; 4],
+    ) -> f64 {
+        let [y0, x0, y1, x1] = window;
+        let (mut inter, mut union) = (0usize, 0usize);
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let (a, b) = (self.get(y, x), other(y, x));
+                inter += usize::from(a && b);
+                union += usize::from(a || b);
+            }
+        }
+        if union == 0 {
+            1.0
+        } else {
+            inter as f64 / union as f64
+        }
+    }
 }
 
 /// The reference predictor's selection arguments, as the fixture states them.
@@ -184,6 +263,8 @@ pub struct RowFixture {
     /// The detection modes the fixture holds, its own first (`top-k`, or
     /// `suppression`).
     pub modes: Vec<String>,
+    /// A segmenter's mask coefficients per detection; 0 for a detector.
+    pub masks: usize,
     /// Per photo, in [`PHOTOS`]' order.
     pub photos: Vec<PhotoFixture>,
 }
@@ -240,6 +321,55 @@ fn index_tensor(
         .0
         .iter()
         .map(|b| usize::try_from(i64::from_le_bytes(*b)).expect("an index"))
+        .collect()
+}
+
+/// A tensor of a safetensors file, of `dtype`, its raw bytes (borrowed from
+/// the file's buffer).
+fn raw_tensor<'data>(
+    file: &safetensors::SafeTensors<'data>,
+    name: &str,
+    dtype: safetensors::Dtype,
+    path: &Path,
+) -> &'data [u8] {
+    let view = file
+        .tensor(name)
+        .unwrap_or_else(|e| panic!("{}: {name}: {e}", path.display()));
+    assert_eq!(view.dtype(), dtype, "{}: {name}", path.display());
+    view.data()
+}
+
+/// A mode's reference masks of a photo, under `prefix` (`""` or
+/// `"suppression_"`): each window's bit-packed pixels.
+fn read_masks(
+    file: &safetensors::SafeTensors<'_>,
+    prefix: &str,
+    stem: &str,
+    path: &Path,
+) -> Vec<ReferenceMask> {
+    let bits = raw_tensor(
+        file,
+        &format!("{prefix}mask_bits_{stem}"),
+        safetensors::Dtype::U8,
+        path,
+    );
+    let windows = index_tensor(file, &format!("{prefix}mask_windows_{stem}"), path);
+    let offsets = index_tensor(file, &format!("{prefix}mask_offsets_{stem}"), path);
+    windows
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(offsets.windows(2))
+        .map(|(&[y0, x0, h, w], span)| {
+            let bytes = &bits[span[0]..span[1]];
+            ReferenceMask {
+                origin: [y0, x0],
+                size: [h, w],
+                bits: (0..h * w)
+                    .map(|i| bytes[i / 8] & (0x80 >> (i % 8)) != 0)
+                    .collect(),
+            }
+        })
         .collect()
 }
 
@@ -333,6 +463,33 @@ pub fn read_fixture(row: &str) -> RowFixture {
                         .0
                         .to_vec()
                 }),
+                mask_stats: file
+                    .tensor(&format!("mask_mean_{s}"))
+                    .is_ok()
+                    .then(|| MaskStats {
+                        coefficient_mean: f32_tensor(&file, &format!("mask_mean_{s}"), &path).0,
+                        coefficient_mean_abs: f32_tensor(
+                            &file,
+                            &format!("mask_mean_abs_{s}"),
+                            &path,
+                        )
+                        .0,
+                        prototype_mean: f32_tensor(&file, &format!("proto_mean_{s}"), &path).0,
+                        prototype_mean_abs: f32_tensor(
+                            &file,
+                            &format!("proto_mean_abs_{s}"),
+                            &path,
+                        )
+                        .0,
+                    }),
+                masks: file
+                    .tensor(&format!("mask_bits_{s}"))
+                    .is_ok()
+                    .then(|| read_masks(&file, "", s, &path)),
+                suppression_masks: file
+                    .tensor(&format!("suppression_mask_bits_{s}"))
+                    .is_ok()
+                    .then(|| read_masks(&file, "suppression_", s, &path)),
             }
         })
         .collect();
@@ -348,6 +505,12 @@ pub fn read_fixture(row: &str) -> RowFixture {
             metadata(&bytes, "modes", &path)
         } else {
             vec!["suppression".to_string()]
+        },
+        // Fixtures made before the segmenters hold no masks.
+        masks: if has_metadata(&bytes, "masks") {
+            metadata(&bytes, "masks", &path)
+        } else {
+            0
         },
         photos,
     }
@@ -462,6 +625,26 @@ mod tests {
                 );
                 assert_eq!(photo.input_sha256.len(), 64, "{what}");
                 assert!(photo.input_hw.iter().all(|s| s % 32 == 0), "{what}");
+                let segments = row.ends_with("-seg");
+                assert_eq!(fixture.masks, if segments { 32 } else { 0 }, "{what}");
+                assert_eq!(photo.mask_stats.is_some(), segments, "{what}");
+                if let Some(stats) = &photo.mask_stats {
+                    assert_eq!(stats.coefficient_mean.len(), 32, "{what}");
+                    assert_eq!(stats.prototype_mean_abs.len(), 32, "{what}");
+                }
+                assert_eq!(
+                    photo.masks.as_ref().map(Vec::len),
+                    segments.then_some(photo.detections.len()),
+                    "{what}: a mask per detection"
+                );
+                assert_eq!(
+                    photo.suppression_masks.as_ref().map(Vec::len),
+                    segments.then(|| photo.suppression.as_ref().map_or(0, Vec::len)),
+                    "{what}: a mask per suppressed detection"
+                );
+                for mask in photo.masks.iter().chain(&photo.suppression_masks).flatten() {
+                    assert!(mask.bits.iter().any(|&b| b), "{what}: an empty mask");
+                }
             }
         }
     }

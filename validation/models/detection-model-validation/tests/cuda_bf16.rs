@@ -48,7 +48,11 @@ use detection_model_validation::{
 /// 0.0081 (`yolo26n`), their corners within 1.3 source pixels but one:
 /// `yolo11s`'s cat, a neighbouring point of a near-equal score winning the
 /// suppression, matched at `IoU` 0.957; and `yolo11x`'s banana scoring 0.2500,
-/// the threshold, which f16 drops. The bounds are about twice the largest.
+/// the threshold, which f16 drops. The segmenters' masks are at least 0.9959
+/// `IoU` with the reference's (`yolo26n-seg`'s dog; a mask's edge where its
+/// logits cross 0 within f16's error), every detection the reference's in
+/// each mode. The bounds are about twice the largest; the masks' about three
+/// times its shortfall.
 const F16: Tolerances = Tolerances {
     raw_mean: Tolerance {
         relative: 0.0,
@@ -67,6 +71,7 @@ const F16: Tolerances = Tolerances {
         min_iou: Some(0.95),
         score: 0.02,
     },
+    mask_iou: 0.985,
 };
 
 /// `row` loaded under [`LoadPolicy::performance`] on CUDA computes in f16,
@@ -97,7 +102,7 @@ fn check_f16_row(row: &str) {
     println!("{row} f16: worst {worst:?}");
 }
 
-/// The `yolo` kit's detector rows, in f16.
+/// The `yolo` kit's detector and segmenter rows, in f16.
 mod f16 {
     use super::*;
 
@@ -189,5 +194,34 @@ mod f16 {
     #[serial_test::serial]
     fn yolo26x() {
         check_f16_row("ultralytics/yolo26x");
+    }
+    #[test]
+    #[serial_test::serial]
+    fn yolo26n_seg() {
+        check_f16_row("ultralytics/yolo26n-seg");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo26s_seg() {
+        check_f16_row("ultralytics/yolo26s-seg");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo26m_seg() {
+        check_f16_row("ultralytics/yolo26m-seg");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo26l_seg() {
+        check_f16_row("ultralytics/yolo26l-seg");
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn yolo26x_seg() {
+        check_f16_row("ultralytics/yolo26x-seg");
     }
 }

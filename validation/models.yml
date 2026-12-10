@@ -1351,6 +1351,39 @@ crates:
         core: false
         dtypes: [f32, bf16]
         varies: repeats yolo26m at another scale
+      ultralytics/yolo26n-seg:
+        size: small
+        gb: 0.007
+        core: true
+        dtypes: [f32, bf16]
+        varies: YOLO26 instance segmentation - mask-coefficient towers (two copies) and a
+          prototype head (a merged pyramid, a transposed-conv upsample); masks through the driver
+          in both modes
+      ultralytics/yolo26s-seg:
+        size: small
+        gb: 0.023
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo26n-seg at another scale
+      ultralytics/yolo26m-seg:
+        size: small
+        gb: 0.055
+        core: true
+        dtypes: [f32, bf16]
+        varies: YOLO26's m, l and x rule in a segmenter - widths capped at 512, wider coefficient
+          towers
+      ultralytics/yolo26l-seg:
+        size: small
+        gb: 0.064
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo26m-seg at another scale
+      ultralytics/yolo26x-seg:
+        size: small
+        gb: 0.142
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo26m-seg at another scale
   laya:
     package: laya-model-validation
     features: [checkpoints, gpu-tests]
