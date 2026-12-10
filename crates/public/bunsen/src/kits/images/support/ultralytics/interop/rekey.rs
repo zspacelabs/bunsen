@@ -2,17 +2,36 @@
 
 use alloc::{
     format,
-    string::String,
+    string::{
+        String,
+        ToString,
+    },
+    vec,
+    vec::Vec,
 };
 
 use crate::{
-    blocks::maps::{
-        MapAggregate2dConfig,
-        MapAggregateEntryConfig,
-        MapShortcut2dConfig,
-        MapStep2dConfig,
+    blocks::{
+        images::{
+            models::dense_prediction::{
+                DenseBackboneConfig,
+                DensePredictionConfig,
+            },
+            pyramid::PyramidResampleConfig,
+        },
+        maps::{
+            MapAggregate2dConfig,
+            MapAggregateEntryConfig,
+            MapSeq2dConfig,
+            MapShortcut2dConfig,
+            MapStep2dConfig,
+        },
     },
     burner::module::Rekey,
+    errors::{
+        BunsenError,
+        BunsenResult,
+    },
 };
 
 /// The prefix of layer `index`'s tensors: `model.{index}.`.
@@ -61,6 +80,79 @@ pub fn ultralytics_layers_rekey(layers: impl IntoIterator<Item = (usize, String,
         Rekey::keep_rest().drop_suffix(".num_batches_tracked"),
         |rekey, (index, to, sub)| rekey.mount(ultralytics_layer_prefix(index), to, sub),
     )
+}
+
+/// A checkpoint's layers: each layer's index, the path its names mount at,
+/// and its names ([`ultralytics_layers_rekey`]'s input).
+pub type UltralyticsLayerTable = Vec<(usize, String, Rekey)>;
+
+/// A released YOLO dense model's layers below its head, for `structure`'s
+/// backbone and fusion; and the head's layer index, the next.
+///
+/// The checkpoint numbers its layers in order: the backbone (layer 0 the
+/// stem's conv, then each stage's steps); then each fusion step's three
+/// layers (its resample, which a nearest upsample has no weights for; its
+/// concat; its fuse).
+///
+/// | layers | ultralytics | bunsen |
+/// |---|---|---|
+/// | backbone | `model.{i}.…` | `backbone.stem.steps.0`, `backbone.stages.{k}.steps.{j}` |
+/// | a fusion step's resample | `model.{i}.{conv,bn}` | `fusion.passes.{p}.steps.{s}.resample.steps.0` |
+/// | a fusion step's fuse | `model.{i}.cv1`, `.cv2`, `.m.{u}` | `fusion.passes.{p}.steps.{s}.fuse.steps.0.…` |
+///
+/// # Errors
+///
+/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+/// transposed-conv resample in the fusion (no release has one).
+pub fn ultralytics_dense_layers(
+    structure: &DensePredictionConfig
+) -> BunsenResult<(UltralyticsLayerTable, usize)> {
+    let DenseBackboneConfig::ConvNet(net) = &structure.backbone;
+    let mut layers = vec![(
+        0,
+        "backbone.stem.steps.0.".to_string(),
+        ultralytics_conv_rekey(),
+    )];
+    for (k, stage) in net.stages.iter().enumerate() {
+        for (j, step) in stage.steps.iter().enumerate() {
+            layers.push((
+                layers.len(),
+                format!("backbone.stages.{k}.steps.{j}."),
+                ultralytics_step_rekey(step),
+            ));
+        }
+    }
+    // Each fusion step is three layers: its resample, its concat, its fuse.
+    let mut index = layers.len();
+    let seq = |layers: &mut UltralyticsLayerTable, index: &mut usize, seq: &MapSeq2dConfig, at| {
+        for (j, step) in seq.steps.iter().enumerate() {
+            layers.push((
+                *index,
+                format!("{at}.steps.{j}."),
+                ultralytics_step_rekey(step),
+            ));
+            *index += 1;
+        }
+    };
+    for (p, pass) in structure.fusion.passes.iter().enumerate() {
+        for (s, step) in pass.steps.iter().enumerate() {
+            let at = format!("fusion.passes.{p}.steps.{s}");
+            match &step.resample {
+                PyramidResampleConfig::Nearest(_) => index += 1,
+                PyramidResampleConfig::Steps(steps) => {
+                    seq(&mut layers, &mut index, steps, format!("{at}.resample"));
+                }
+                PyramidResampleConfig::Transposed(_) => {
+                    return Err(BunsenError::unsupported(
+                        "a transposed-conv resample in a YOLO fusion",
+                    ));
+                }
+            }
+            index += 1;
+            seq(&mut layers, &mut index, &step.fuse, format!("{at}.fuse"));
+        }
+    }
+    Ok((layers, index))
 }
 
 /// A residual pair's names: its convs (`cv1`, `cv2`) onto its path's

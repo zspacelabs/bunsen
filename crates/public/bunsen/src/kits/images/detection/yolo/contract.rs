@@ -20,22 +20,12 @@ use crate::{
                 PyramidTowerHeadConfig,
                 PyramidTowerSetConfig,
             },
-            models::{
-                classifier_head::ClassifierHeadConfig,
-                conv_net::ConvNetStructureConfig,
-                dense_prediction::{
-                    DenseBackboneConfig,
-                    DenseHeadConfig,
-                    DensePredictionConfig,
-                },
+            models::dense_prediction::{
+                DenseBackboneConfig,
+                DenseHeadConfig,
+                DensePredictionConfig,
             },
-            pyramid::{
-                PyramidDirection,
-                PyramidFusionConfig,
-                PyramidPassConfig,
-                PyramidResampleConfig,
-                PyramidStepConfig,
-            },
+            pyramid::PyramidResampleConfig,
         },
         maps::MapSeq2dConfig,
     },
@@ -47,11 +37,11 @@ use crate::{
         ResultContext,
     },
     kits::images::support::ultralytics::{
+        YOLO_TAPS,
+        YoloBody,
         YoloGeneration,
         YoloLayers,
         YoloScaleConfig,
-        YoloUnit,
-        yolo_backbone_table,
     },
 };
 
@@ -179,7 +169,7 @@ pub struct YoloDetectorContractConfig {
 impl YoloDetectorContractConfig {
     /// The backbone's feature maps the fusion reads: its last three stages'
     /// outputs (the stem's is map 0).
-    pub const TAPS: [usize; 3] = [2, 3, 4];
+    pub const TAPS: [usize; 3] = YOLO_TAPS;
 
     /// The dense model's structure.
     ///
@@ -193,22 +183,6 @@ impl YoloDetectorContractConfig {
     /// structure's validation.
     pub fn try_to_dense(&self) -> BunsenResult<DensePredictionConfig> {
         const OWNER: &str = "YoloDetectorContractConfig";
-        if !(self.scale.width > 0.0 && self.scale.depth > 0.0) || self.scale.max_channels == 0 {
-            return Err(ConstraintError::custom(
-                OWNER,
-                "scale",
-                "a depth and width multiple above 0, and a cap",
-            )
-            .into());
-        }
-        if self.scale.nested_units && self.generation == YoloGeneration::V8 {
-            return Err(ConstraintError::custom(
-                OWNER,
-                "scale",
-                "nested units on YOLOv8, whose cross-stage blocks have none",
-            )
-            .into());
-        }
         if self.num_classes == 0 {
             return Err(ConstraintError::zero_or_empty(OWNER, "num_classes").into());
         }
@@ -243,80 +217,14 @@ impl YoloDetectorContractConfig {
         };
         let scale = &self.scale;
         let c = |nominal: usize| scale.channels(nominal);
-
-        // Backbone: the classifier's stages, the last ending in the pooling
-        // aggregation, then any attention aggregation.
-        let (stem, rows, attention) = yolo_backbone_table(self.generation);
-        let stem = c(stem);
-        let (mut stages, widths) = layers.stages(&rows, scale, stem);
-        let mut width = widths[3];
-        stages[3]
-            .steps
-            .push(layers.pooling_aggregation(width, !v26, v26));
-        if let Some((nominal, repeat)) = attention {
-            width = c(nominal);
-            stages[3]
-                .steps
-                .push(layers.attention_aggregation(width, scale.repeats(repeat)));
-        }
-        let backbone = ConvNetStructureConfig::new(
-            MapSeq2dConfig::convs(vec![layers.conv([self.in_channels, stem], 3, 2)]),
-            stages,
-            ClassifierHeadConfig::new(width, 0),
-        );
-        let taps = [widths[1], widths[2], width];
-
-        // Fusion: top-down to M and the finest level, bottom-up to the rest.
-        // `YOLOv8`'s blocks are plain pairs, three at depth 1; `YOLO11`'s
-        // residual, two, the last nested; `YOLO26`'s nested, two, the last
-        // one pair-then-attention unit.
-        let n = |repeat: usize| scale.repeats(repeat);
-        let (unit, last) = match self.generation {
-            YoloGeneration::V8 => ((YoloUnit::PlainPair, n(3)), (YoloUnit::PlainPair, n(3))),
-            YoloGeneration::V11 => (
-                (YoloUnit::NarrowPair.at(scale), n(2)),
-                (YoloUnit::Nested, n(2)),
-            ),
-            YoloGeneration::V26 => ((YoloUnit::Nested, n(2)), (YoloUnit::PairThenAttention, 1)),
-        };
-        let fuse = |[r#in, out]: [usize; 2], (kind, units): (YoloUnit, usize)| {
-            MapSeq2dConfig::new(vec![layers.aggregation([r#in, out], out / 2, units, kind)])
-        };
-        let up = |channels: [usize; 2]| {
-            PyramidStepConfig::new(PyramidResampleConfig::Nearest(2), fuse(channels, unit))
-        };
-        let down = |[r#in, out]: [usize; 2], channels: [usize; 2], kind: (YoloUnit, usize)| {
-            PyramidStepConfig::new(
-                PyramidResampleConfig::Steps(MapSeq2dConfig::convs(vec![layers.conv(
-                    [r#in, out],
-                    3,
-                    2,
-                )])),
-                fuse(channels, kind),
-            )
-        };
-        let [a, b, cc] = taps;
-        let (m, l1, l2, l3) = (c(512), c(256), c(512), c(1024));
-        let (d0, d1) = (c(256), c(512));
-        let fusion = PyramidFusionConfig::new(
-            taps.to_vec(),
-            vec![
-                PyramidPassConfig::new(
-                    PyramidDirection::TopDown,
-                    vec![up([cc + b, m]), up([m + a, l1])],
-                ),
-                PyramidPassConfig::new(
-                    PyramidDirection::BottomUp,
-                    vec![
-                        down([l1, d0], [d0 + m, l2], unit),
-                        down([l2, d1], [d1 + cc, l3], last),
-                    ],
-                ),
-            ],
-        );
+        let YoloBody {
+            backbone,
+            fusion,
+            levels,
+        } = layers.try_body(OWNER, self.generation, scale, self.in_channels, true)?;
+        let [l1, l2, l3] = levels;
 
         // Head.
-        let levels = [l1, l2, l3];
         let box_width = 16.max(l1 / 4).max(4 * self.bins);
         let class_width = l1.max(self.num_classes.min(100));
         let box_towers = |name: &str| {

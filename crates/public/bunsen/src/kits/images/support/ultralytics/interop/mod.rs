@@ -12,6 +12,8 @@
 //!   counters; [`ultralytics_conv_rekey`] is a conv block's names (`conv`, and
 //!   `bn` for its norm), and [`ultralytics_step_rekey`] a layer-table step's (a
 //!   conv block, or an aggregation of any shape the YOLO kits build).
+//!   [`ultralytics_dense_layers`] is a dense model's table below its head: the
+//!   backbone's steps, then the fusion's.
 
 #[cfg(feature = "store")]
 mod names;
