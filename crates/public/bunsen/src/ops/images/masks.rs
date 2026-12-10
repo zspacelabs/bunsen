@@ -115,6 +115,7 @@ mod tests {
     use crate::support::testing::{
         cpu_device,
         seeded_tensor,
+        torch_bilinear_resize,
     };
 
     fn host<const R: usize>(t: Tensor<R>) -> Vec<f32> {
@@ -129,34 +130,6 @@ mod tests {
             .convert::<bool>()
             .try_into_vec::<bool>()
             .unwrap()
-    }
-
-    /// Half-pixel bilinear on the host, as torch's `interpolate` computes it
-    /// with `align_corners=False`: source `(dst + 0.5) · in / out - 0.5`,
-    /// floored at 0, between its two neighbours (the last edge-clamped).
-    fn host_bilinear(
-        map: &[f32],
-        [ih, iw]: [usize; 2],
-        [oh, ow]: [usize; 2],
-    ) -> Vec<f32> {
-        let source = |dst: usize, input: usize, output: usize| {
-            let s = ((dst as f32 + 0.5) * input as f32 / output as f32 - 0.5).max(0.0);
-            let i0 = (s.floor() as usize).min(input - 1);
-            let i1 = (i0 + 1).min(input - 1);
-            (i0, i1, s - i0 as f32)
-        };
-        let mut out = Vec::with_capacity(oh * ow);
-        for y in 0..oh {
-            let (y0, y1, ly) = source(y, ih, oh);
-            for x in 0..ow {
-                let (x0, x1, lx) = source(x, iw, ow);
-                let at = |yy: usize, xx: usize| map[yy * iw + xx];
-                let top = at(y0, x0) * (1.0 - lx) + at(y0, x1) * lx;
-                let bottom = at(y1, x0) * (1.0 - lx) + at(y1, x1) * lx;
-                out.push(top * (1.0 - ly) + bottom * ly);
-            }
-        }
-        out
     }
 
     /// On seeded coefficients and prototypes, each mask is the host's: the
@@ -189,7 +162,7 @@ mod tests {
             let logits: Vec<f32> = (0..ph * pw)
                 .map(|q| (0..c).map(|j| k[i * c + j] * p[j * ph * pw + q]).sum())
                 .collect();
-            let resized = host_bilinear(&logits, [ph, pw], [h, w]);
+            let resized = torch_bilinear_resize(&logits, [ph, pw], [h, w]);
             for y in 0..h {
                 for x in 0..w {
                     let logit = resized[y * w + x];
