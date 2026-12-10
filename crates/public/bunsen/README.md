@@ -2767,6 +2767,22 @@ run them.
 
 * ultralytics/yolo26x: [118.7 MB f16]
   Ultralytics YOLO26x (extra-large), a COCO 80-class object detector.
+
+* ultralytics/yolo26n-seg: [6.7 MB f16]
+  Ultralytics YOLO26n-seg (nano), a COCO 80-class instance segmenter.
+
+* ultralytics/yolo26s-seg: [23.5 MB f16]
+  Ultralytics YOLO26s-seg (small), a COCO 80-class instance segmenter.
+
+* ultralytics/yolo26m-seg: [54.8 MB f16]
+  Ultralytics YOLO26m-seg (medium), a COCO 80-class instance segmenter.
+
+* ultralytics/yolo26l-seg: [63.7 MB f16]
+  Ultralytics YOLO26l-seg (large), a COCO 80-class instance segmenter.
+
+* ultralytics/yolo26x-seg: [142.1 MB f16]
+  Ultralytics YOLO26x-seg (extra-large), a COCO 80-class instance
+  segmenter.
 ```
 
 <!-- /card -->

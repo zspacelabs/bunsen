@@ -15,6 +15,9 @@ use crate::{
 };
 
 impl YoloDetectorContractConfig {
+    /// The `YOLO26` segmenters' mask coefficients per detection.
+    const V26_MASK_COEFFICIENTS: usize = 32;
+
     /// A `YOLOv8` detector of COCO's 80 classes at the scale `(depth,
     /// width, max_channels)`.
     fn v8(
@@ -141,6 +144,32 @@ impl YoloDetectorContractConfig {
     pub fn yolo26x() -> Self {
         Self::v26(1.0, 1.5, 512, true)
     }
+
+    /// The `yolo26n-seg` prefab: `yolo26n` segmenting, 32 mask
+    /// coefficients.
+    pub fn yolo26n_seg() -> Self {
+        Self::yolo26n().with_mask_coefficients(Some(Self::V26_MASK_COEFFICIENTS))
+    }
+
+    /// The `yolo26s-seg` prefab: `yolo26s` segmenting.
+    pub fn yolo26s_seg() -> Self {
+        Self::yolo26s().with_mask_coefficients(Some(Self::V26_MASK_COEFFICIENTS))
+    }
+
+    /// The `yolo26m-seg` prefab: `yolo26m` segmenting.
+    pub fn yolo26m_seg() -> Self {
+        Self::yolo26m().with_mask_coefficients(Some(Self::V26_MASK_COEFFICIENTS))
+    }
+
+    /// The `yolo26l-seg` prefab: `yolo26l` segmenting.
+    pub fn yolo26l_seg() -> Self {
+        Self::yolo26l().with_mask_coefficients(Some(Self::V26_MASK_COEFFICIENTS))
+    }
+
+    /// The `yolo26x-seg` prefab: `yolo26x` segmenting.
+    pub fn yolo26x_seg() -> Self {
+        Self::yolo26x().with_mask_coefficients(Some(Self::V26_MASK_COEFFICIENTS))
+    }
 }
 
 impl Prefabs for YoloDetectorContractConfig {
@@ -160,6 +189,11 @@ impl Prefabs for YoloDetectorContractConfig {
         ("yolo26m", Self::yolo26m),
         ("yolo26l", Self::yolo26l),
         ("yolo26x", Self::yolo26x),
+        ("yolo26n-seg", Self::yolo26n_seg),
+        ("yolo26s-seg", Self::yolo26s_seg),
+        ("yolo26m-seg", Self::yolo26m_seg),
+        ("yolo26l-seg", Self::yolo26l_seg),
+        ("yolo26x-seg", Self::yolo26x_seg),
     ];
     const PREFAB_TABLE: &'static str = "yolo";
 }
