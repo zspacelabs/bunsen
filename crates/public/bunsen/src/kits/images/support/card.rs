@@ -125,6 +125,20 @@ pub struct ImageSegmentationCard {
     pub class_set: String,
 }
 
+/// How a depth model's outputs become depth maps: which of its
+/// [`DenseMaps`](super::dense::DenseMaps) sets holds its depth, and how its
+/// reference resizes it to the source
+/// ([`maps_to_source`](crate::ops::images::source_maps::maps_to_source)).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImageDepthCard {
+    /// The set of the depth map: one, `[batch, 1, h, w]`, in metres.
+    pub depth_set: String,
+
+    /// Whether the resizes to the input and the source align corners (rather
+    /// than place half-pixel centres).
+    pub align_corners: bool,
+}
+
 /// The key of a classifier's label set (its synsets) in an image build's
 /// resource set.
 pub const LABELS: &str = "labels";
@@ -158,6 +172,9 @@ pub struct ImageModelCard {
 
     /// A semantic segmenter's class maps; `None` for other models.
     pub segmentation: Option<ImageSegmentationCard>,
+
+    /// A depth model's depth maps; `None` for other models.
+    pub depth: Option<ImageDepthCard>,
 }
 
 impl ImageModelCard {
@@ -168,6 +185,7 @@ impl ImageModelCard {
             labels: None,
             detection: None,
             segmentation: None,
+            depth: None,
         }
     }
 
@@ -188,6 +206,14 @@ impl ImageModelCard {
             segmentation,
             ..self
         }
+    }
+
+    /// The card with `depth`.
+    pub fn with_depth(
+        self,
+        depth: Option<ImageDepthCard>,
+    ) -> Self {
+        Self { depth, ..self }
     }
 
     /// The card with `labels`.
@@ -246,6 +272,7 @@ impl ImageModelCard {
             labels,
             detection: None,
             segmentation: None,
+            depth: None,
         })
     }
 
