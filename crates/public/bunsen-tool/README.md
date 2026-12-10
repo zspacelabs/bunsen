@@ -3049,6 +3049,16 @@ suppression` (its first copy, as YOLOv8's and YOLO11's only mode). `--confidence
 replace the mode's own selection (0.25, 0.5 and 1000, the reference predictor's). `--format json` prints JSON. The
 release files are AGPL-3.0.
 
+A YOLO26 segmenter (`ultralytics/yolo26n-seg` …) also finds each object's mask, under `--masks`, written in
+`--mask-dir`: `--masks pngs` writes a PNG per object (`{image}.{i}.png`, 0 or 255, at the image's size) and names it
+with the object; `--masks label-map` writes one 16-bit PNG per image (`{image}.masks.png`: 0 where no object is, `i + 1`
+where object `i` is, the better object where two overlap). Each object's mask area is printed with it. Without
+`--masks`, a segmenter's masks are not computed:
+
+```sh
+bunsen-tool images detect run --model ultralytics/yolo26n-seg --masks pngs --mask-dir masks/ bus.jpg
+```
+
 ## text: normalization on its own
 
 ```sh

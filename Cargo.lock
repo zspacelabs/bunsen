@@ -1347,6 +1347,7 @@ dependencies = [
  "clap",
  "cpal",
  "ctrlc",
+ "image",
  "log",
  "minijinja",
  "minijinja-contrib",

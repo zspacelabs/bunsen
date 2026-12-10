@@ -2,6 +2,8 @@
 
 use alloc::vec::Vec;
 
+use crate::kits::images::support::transform::ImageGeometry;
+
 /// A detection's instance mask, in its frame's pixels (the model input's, as
 /// the driver makes it): the pixels of a span holding every set pixel (its
 /// box's; outside it, nothing is set), row by row.
@@ -79,6 +81,45 @@ impl InstanceMask {
         !self.bits.iter().any(|&b| b)
     }
 
+    /// The mask in its source image's pixels, from a mask in the model
+    /// input's (`geometry` the image's): each source pixel takes the input
+    /// pixel under its centre (nearest), through the resize and the offset;
+    /// a source pixel whose input pixel falls outside the input is unset.
+    pub fn to_source(
+        &self,
+        geometry: &ImageGeometry,
+    ) -> Self {
+        let [src_h, src_w] = geometry.source;
+        let scale = |axis: usize| geometry.resized[axis] as f64 / geometry.source[axis] as f64;
+        // The input pixel under source pixel `s`'s centre, on `axis`.
+        let to_input = |s: usize, axis: usize| {
+            ((s as f64 + 0.5) * scale(axis)).floor() as i64 + geometry.offset[axis]
+        };
+        // The source pixels whose centres land in input pixels `lo..hi`.
+        let range = |lo: usize, hi: usize, axis: usize, len: usize| {
+            let back = |i: usize| (i as f64 - geometry.offset[axis] as f64) / scale(axis) - 0.5;
+            let start = (back(lo).ceil().max(0.0) as usize).min(len);
+            let end = ((back(hi).ceil().max(0.0)) as usize).min(len).max(start);
+            (start, end - start)
+        };
+        let ([y0, x0], [h, w]) = (self.origin, self.size);
+        let (sy, sh) = range(y0, y0 + h, 0, src_h);
+        let (sx, sw) = range(x0, x0 + w, 1, src_w);
+        let bits = (sy..sy + sh)
+            .flat_map(|y| (sx..sx + sw).map(move |x| (y, x)))
+            .map(|(y, x)| {
+                let (iy, ix) = (to_input(y, 0), to_input(x, 1));
+                iy >= 0 && ix >= 0 && self.get(iy as usize, ix as usize)
+            })
+            .collect();
+        Self {
+            frame: geometry.source,
+            origin: [sy, sx],
+            size: [sh, sw],
+            bits,
+        }
+    }
+
     /// The mask over its whole frame, row-major: `frame[0] · frame[1]`
     /// pixels.
     pub fn to_dense(&self) -> Vec<bool> {
@@ -122,5 +163,41 @@ mod tests {
         assert_eq!(empty.size, [2, 0]);
         assert!(empty.is_empty());
         assert_eq!(empty.to_dense(), vec![false; 20]);
+    }
+
+    /// A mask in a letterboxed input maps to its source pixel for pixel: each
+    /// source pixel is the input pixel under its centre; a source the input's
+    /// size, unpadded, maps to itself.
+    #[test]
+    fn test_to_source() {
+        let geometry = ImageGeometry {
+            source: [20, 30],
+            resized: [16, 24],
+            offset: [4, 4],
+            input: [24, 32],
+        };
+        let dense: Vec<bool> = (0..24 * 32).map(|i| (i * 7 + i / 32) % 5 < 2).collect();
+        let mask = InstanceMask::from_dense(&dense, [24, 32], [6.5, 5.0, 25.0, 19.2]);
+        let source = mask.to_source(&geometry);
+        assert_eq!(source.frame, [20, 30]);
+        let mut set = 0;
+        for y in 0..20 {
+            for x in 0..30 {
+                let iy = ((y as f64 + 0.5) * 16.0 / 20.0).floor() as usize + 4;
+                let ix = ((x as f64 + 0.5) * 24.0 / 30.0).floor() as usize + 4;
+                assert_eq!(source.get(y, x), mask.get(iy, ix), "({y}, {x})");
+                set += usize::from(source.get(y, x));
+            }
+        }
+        assert_eq!(set, source.area());
+        assert!(set > 0);
+
+        let same = ImageGeometry {
+            source: [24, 32],
+            resized: [24, 32],
+            offset: [0, 0],
+            input: [24, 32],
+        };
+        assert_eq!(mask.to_source(&same).to_dense(), mask.to_dense());
     }
 }
