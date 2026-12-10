@@ -106,6 +106,10 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
                 YOLO_DET_CONTRACT,
                 YOLO_DET_KIT,
             },
+            segmentation::yolo::pretrained::{
+                YOLO_SEM_CONTRACT,
+                YOLO_SEM_KIT,
+            },
         },
         language::{
             decision::laya::pretrained::{
@@ -176,6 +180,7 @@ pub fn kit_catalog_contracts() -> Vec<KitCatalogContract> {
         contract(SWIN_V2_KIT, SWIN_V2_CONTRACT),
         contract(YOLO_CLS_KIT, YOLO_CLS_CONTRACT),
         contract(YOLO_DET_KIT, YOLO_DET_CONTRACT),
+        contract(YOLO_SEM_KIT, YOLO_SEM_CONTRACT),
         contract(GEMMA_KIT, GEMMA_CONTRACT),
         contract(LLAMA_KIT, LLAMA_CONTRACT),
         contract(MLLAMA_KIT, MLLAMA_CONTRACT),

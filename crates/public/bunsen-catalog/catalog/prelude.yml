@@ -629,6 +629,30 @@ $contracts:
       $description: "A `YoloDetectorContractConfig`, as it serializes: the loader verifies it
         against the weights."
       $type: $object
+  yolo-semantic-segmenter:
+    $kind: contract
+    $description: "A YOLO semantic segmenter: an Ultralytics release file (a pickled module, its
+      weights in fp16) in the geometry its build states."
+    $resources:
+      checkpoint:
+        $description: "The release file: a pickle whose `model` is the pickled segmenter, its class
+          names among its attributes."
+        $format:
+          - pytorch fp16
+    $args:
+      eval_transform:
+        $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
+          it serializes."
+        $type: $object
+        $optional: true
+      geometry:
+        $description: The network's generation and scale.
+        $type: geometry
+    geometry:
+      $kind: type
+      $description: "A `YoloSemanticSegmenterContractConfig`, as it serializes: the loader verifies
+        it against the weights."
+      $type: $object
   gemma-lm:
     $kind: contract
     $description: "A Gemma 1, 2 or 3 text model, as transformers lays it out: its geometry from

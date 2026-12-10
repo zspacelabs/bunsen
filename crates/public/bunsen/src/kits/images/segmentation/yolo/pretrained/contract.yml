@@ -1,0 +1,28 @@
+# What the yolo-sem kit's loader reads: a released YOLO semantic segmenter, and the geometry its
+# layers are laid out in, which a state dict doesn't carry: stated.
+yolo-semantic-segmenter:
+  $kind: contract
+  $description: >-
+    A YOLO semantic segmenter: an Ultralytics release file (a pickled module, its weights in fp16)
+    in the geometry its build states.
+  $resources:
+    checkpoint:
+      $format: [pytorch fp16]
+      $description: >-
+        The release file: a pickle whose `model` is the pickled segmenter, its class names among
+        its attributes.
+  $args:
+    geometry:
+      $type: geometry
+      $description: "The network's generation and scale."
+    eval_transform:
+      $type: $object
+      $optional: true
+      $description: >-
+        The eval transform its images go through: an `ImageEvalTransformConfig`, as it serializes.
+  geometry:
+    $kind: type
+    $description: >-
+      A `YoloSemanticSegmenterContractConfig`, as it serializes: the loader verifies it against the
+      weights.
+    $type: $object
