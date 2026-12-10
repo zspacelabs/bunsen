@@ -81,8 +81,8 @@ pub struct PyramidMapHeadConfig {
     /// The steps over the merged finest level, at its resolution.
     pub pre: MapSeq2dConfig,
 
-    /// An exact upsample after `pre` (a nearest one, or a transposed conv
-    /// whose kernel is its stride).
+    /// An exact upsample after `pre` (a nearest one, an interpolation by
+    /// whole factors, or a transposed conv whose kernel is its stride).
     #[config(default = "None")]
     pub upsample: Option<PyramidResampleConfig>,
 
@@ -171,8 +171,8 @@ impl PyramidMapHeadConfig {
                 return Err(ConstraintError::custom(
                     OWNER,
                     "upsample",
-                    "an exact upsample: a nearest one, or a transposed conv whose kernel is its \
-                     stride, unpadded and undilated",
+                    "an exact upsample: a nearest one, an interpolation by whole factors, or a \
+                     transposed conv whose kernel is its stride, unpadded and undilated",
                 )
                 .into());
             }
