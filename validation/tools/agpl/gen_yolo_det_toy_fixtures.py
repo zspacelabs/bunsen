@@ -63,6 +63,16 @@ this file.
   (`[2, 50, 60]`, class indices; the logits resized to the input, cut to the content, resized to
   the source, arg-maxed, as its predictor does, in float32) and `class_map_margin`, each pixel's
   best logit less its runner-up there (a test skips the near ties).
+- `toy_26_depth`: a depth model from the YOLO26 depth layer table at depth 0.5, width 0.125: the
+  detection table's backbone and both passes, and the depth head on the three levels at a width of
+  32 (the releases' 256 is not scaled): its laterals, its top-down sum with corner-aligned bilinear
+  upsampling and refinements, its output convs with the transposed upsample, the clamp and the
+  calibration, set to `a` 0.875, `b` 0.25 (the releases' identity `a` would hide a swap). Its
+  answers: `images`, `tap_0` to `tap_2` (layers 4, 6 and 10), `level_0` to `level_2` (layers 16,
+  19 and 22), `depth` (`[2, 1, 16, 24]`, stride 4, metres), and the package's depth map of each
+  image as a `50x60` source stretched into the `64x96` input: `depth_map` (`[2, 50, 60]`; the map
+  resized to the input, then to the source, bilinearly with aligned corners, as its predictor
+  does, in float32).
 
 The batch norms' gains, shifts and running statistics are random, so a misplaced norm shows. The
 reference runs in float64 on the rounded weights.
@@ -83,6 +93,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import torch  # noqa: E402
 from ultralytics.nn.modules.block import SPPF  # noqa: E402
 from ultralytics.nn.tasks import (  # noqa: E402
+    DepthModel,
     DetectionModel,
     SegmentationModel,
     SemanticSegmentationModel,
@@ -247,6 +258,26 @@ SEMANTIC_TOYS = {
 
 # The source size a semantic toy's class map is of: letterboxed into the toy's input.
 SEMANTIC_SOURCE = (50, 60)
+
+# The YOLO26 depth table: the detection table's backbone and both passes, the depth head on the
+# three levels, at a toy's width.
+V26_DEPTH = dict(
+    backbone=V26_DET_BACKBONE,
+    head=V26_DET_HEAD[:-1] + [[[16, 19, 22], 1, "Depth", [32]]],
+    taps=[4, 6, 10],
+    levels=[16, 19, 22],
+)
+
+# The depth toys, seeded after the semantic toys.
+DEPTH_TOYS = {
+    "toy_26_depth": dict(table=V26_DEPTH, scale=[0.5, 0.125, 1024], shape=(2, 3, 64, 96)),
+}
+
+# The source size a depth toy's map is of: stretched into the toy's input.
+DEPTH_SOURCE = (50, 60)
+
+# The depth toys' calibration, `exp(a * log_depth + b)`: exact in float16.
+DEPTH_CALIBRATION = (0.875, 0.25)
 
 # How many (point, class) pairs a toy's top-k keeps.
 TOY_TOP_K = 10
@@ -452,9 +483,73 @@ def semantic_toys() -> None:
         print(name, {k: tuple(v.shape) for k, v in io.items()})
 
 
+def depth_toys() -> None:
+    """Writes each depth toy: its checkpoint and its answers."""
+    import torch.nn.functional as F
+
+    for i, (name, toy) in enumerate(DEPTH_TOYS.items()):
+        table = toy["table"]
+        cfg = {
+            "nc": 1,
+            "scales": {"toy": toy["scale"]},
+            "scale": "toy",
+            "backbone": table["backbone"],
+            "head": table["head"],
+        }
+        model = build(
+            lambda: DepthModel(cfg, ch=3, verbose=False),
+            seed=8642 + len(MODEL_TOYS) + len(SEMANTIC_TOYS) + i,
+        )
+        norms = norm_names(model)
+        init_weights(model, norm_bias=0.1, is_norm=lambda n: n in norms and n.endswith(".weight"))
+        init_running_stats(model)
+        head = model.model[-1]
+        head.cal_a.fill_(DEPTH_CALIBRATION[0])
+        head.cal_b.fill_(DEPTH_CALIBRATION[1])
+        # The release files store float16: the reference runs on the weights rounded to it.
+        model = model.half().double().eval()
+
+        torch.manual_seed(211 + len(MODEL_TOYS) + len(SEMANTIC_TOYS) + i)
+        images = torch.rand(*toy["shape"], dtype=torch.float64)
+
+        kept = {}
+        hooks = [
+            model.model[index].register_forward_hook(
+                lambda _m, _i, out, key=key: kept.__setitem__(key, out)
+            )
+            for prefix, indices in (("tap", table["taps"]), ("level", table["levels"]))
+            for key, index in ((f"{prefix}_{k}", index) for k, index in enumerate(indices))
+        ]
+        with torch.no_grad():
+            depth = model(images)
+        for hook in hooks:
+            hook.remove()
+        assert len(kept) == len(table["taps"]) + len(table["levels"]), sorted(kept)
+        with torch.no_grad():
+            log_depth = head.log_depth([kept[f"level_{k}"] for k in range(3)])
+        clamped = float(((log_depth <= -4.0) | (log_depth >= 5.0)).double().mean())
+
+        # The predictor's depth map, in float32: the map to the input's size, then to the
+        # source's, each bilinear with aligned corners.
+        resized = F.interpolate(
+            depth.float(), images.shape[2:], mode="bilinear", align_corners=True
+        )
+        source = F.interpolate(resized, DEPTH_SOURCE, mode="bilinear", align_corners=True)
+        io = {
+            "images": images,
+            **kept,
+            "depth": depth,
+            "depth_map": source[:, 0].double(),
+        }
+        write(OUT / f"{name}.safetensors", io_tensors(io))
+        torch.save({"model": model.half(), "epoch": -1}, OUT / f"{name}.pt")
+        print(name, {k: tuple(v.shape) for k, v in io.items()}, "clamped", clamped)
+
+
 def main() -> None:
     model_toys()
     semantic_toys()
+    depth_toys()
     for i, (name, (make, shape)) in enumerate(TOYS.items()):
         block = build(make, seed=3579 + i)
         set_norm_eps(block, NORM_EPS)
