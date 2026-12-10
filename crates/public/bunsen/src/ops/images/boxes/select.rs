@@ -110,6 +110,11 @@ pub struct ScoredBox {
 
     /// The class.
     pub class: usize,
+
+    /// The point it was predicted at: its index into the flattened levels
+    /// ([`flatten_levels`](super::flatten_levels)), where a further set's
+    /// prediction for it (its mask coefficients) is read.
+    pub point: usize,
 }
 
 /// Every pair's intersection over union.
@@ -217,9 +222,10 @@ pub fn select_boxes(
     let (score, index): (Tensor<2>, Tensor<2, Int>) = best.sort_descending_with_indices(1);
     let (score, index) = (score.narrow(1, 0, k), index.narrow(1, 0, k));
     let class = class.gather(1, index.clone());
-    let corners = boxes
-        .swap_dims(1, 2)
-        .gather(1, index.reshape([batch, k, 1]).expand([batch, k, 4]));
+    let corners = boxes.swap_dims(1, 2).gather(
+        1,
+        index.clone().reshape([batch, k, 1]).expand([batch, k, 4]),
+    );
     let candidate: Tensor<2, Bool> = score.clone().greater_elem(config.confidence);
 
     // 3: `suppresses[b, i, j]`: candidate `i`, better than `j`, of `j`'s
@@ -268,6 +274,7 @@ pub fn select_boxes(
     let kept = read(kept.float())?;
     let score = read(score)?;
     let class = read(class.float())?;
+    let point = read_indices(index)?;
     let corners = read(corners.reshape([batch, 4 * k]))?;
     Ok((0..batch)
         .map(|b| {
@@ -280,11 +287,22 @@ pub fn select_boxes(
                         xyxy: [c[0], c[1], c[2], c[3]],
                         score: score[b * k + i],
                         class: class[b * k + i] as usize,
+                        point: point[b * k + i],
                     }
                 })
                 .collect()
         })
         .collect())
+}
+
+/// Point indices, read back.
+fn read_indices(indices: Tensor<2, Int>) -> BunsenResult<Vec<usize>> {
+    indices
+        .into_data()
+        .convert::<i64>()
+        .try_into_vec::<i64>()
+        .map(|v| v.into_iter().map(|i| i as usize).collect())
+        .map_err(|e| BunsenError::internal(format!("the selection's points: {e:?}")))
 }
 
 /// [`select_boxes`] under [`TopK`](BoxSelectionMode::TopK), on f32 boxes and
@@ -318,9 +336,10 @@ fn select_top_k(
     let (score, pair) = (score.narrow(1, 0, k), pair.narrow(1, 0, k));
     let class = pair.clone().remainder_scalar(classes as i64);
     let point = index.gather(1, pair.div_scalar(classes as i64));
-    let corners = boxes
-        .swap_dims(1, 2)
-        .gather(1, point.reshape([batch, k, 1]).expand([batch, k, 4]));
+    let corners = boxes.swap_dims(1, 2).gather(
+        1,
+        point.clone().reshape([batch, k, 1]).expand([batch, k, 4]),
+    );
 
     let read = |t: Tensor<2>| -> BunsenResult<Vec<f32>> {
         t.into_data()
@@ -330,6 +349,7 @@ fn select_top_k(
     };
     let score = read(score)?;
     let class = read(class.float())?;
+    let point = read_indices(point)?;
     let corners = read(corners.reshape([batch, 4 * k]))?;
     let confidence = config.confidence as f32;
     Ok((0..batch)
@@ -346,6 +366,7 @@ fn select_top_k(
                     ],
                     score: score[i],
                     class: class[i] as usize,
+                    point: point[i],
                 })
                 .collect()
         })
@@ -532,8 +553,8 @@ mod tests {
             let got: Vec<(usize, usize)> = out[0]
                 .iter()
                 .map(|d| {
-                    let p = corners.iter().position(|c| *c == d.xyxy).unwrap();
-                    (p, d.class)
+                    assert_eq!(corners[d.point], d.xyxy, "a box is its point's");
+                    (d.point, d.class)
                 })
                 .collect();
             assert_eq!(got, expected, "{config:?}");
@@ -558,8 +579,8 @@ mod tests {
             .unwrap()[0]
             .iter()
             .map(|d| {
-                let p = corners.iter().position(|c| *c == d.xyxy).unwrap();
-                (p, d.class, d.score)
+                assert_eq!(corners[d.point], d.xyxy, "a box is its point's");
+                (d.point, d.class, d.score)
             })
             .collect();
         assert_eq!(got, vec![(0, 0, 0.9), (1, 0, 0.8), (0, 1, 0.7)]);
@@ -611,7 +632,10 @@ mod tests {
             let got: Vec<(usize, usize)> = select_boxes(boxes(&corners), scores(&rows), &config)
                 .unwrap()[0]
                 .iter()
-                .map(|d| (d.xyxy[0] as usize, d.class))
+                .map(|d| {
+                    assert_eq!(corners[d.point], d.xyxy, "a box is its point's");
+                    (d.point, d.class)
+                })
                 .collect();
             assert_eq!(got, expected, "k {k}, confidence {confidence}");
             assert!(!expected.is_empty());
