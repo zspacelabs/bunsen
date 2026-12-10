@@ -17,7 +17,10 @@ use crate::{
                 DenseBackboneConfig,
                 DensePredictionConfig,
             },
-            pyramid::PyramidResampleConfig,
+            pyramid::{
+                PyramidMerge,
+                PyramidResampleConfig,
+            },
         },
         maps::{
             MapAggregate2dConfig,
@@ -134,6 +137,9 @@ pub fn ultralytics_dense_layers(
             *index += 1;
         }
     };
+    if !structure.fusion.laterals.is_empty() {
+        return Err(BunsenError::unsupported("laterals in a YOLO fusion"));
+    }
     for (p, pass) in structure.fusion.passes.iter().enumerate() {
         for (s, step) in pass.steps.iter().enumerate() {
             let at = format!("fusion.passes.{p}.steps.{s}");
@@ -142,11 +148,16 @@ pub fn ultralytics_dense_layers(
                 PyramidResampleConfig::Steps(steps) => {
                     seq(&mut layers, &mut index, steps, format!("{at}.resample"));
                 }
-                PyramidResampleConfig::Transposed(_) => {
+                PyramidResampleConfig::Transposed(_) | PyramidResampleConfig::Interpolate(_) => {
                     return Err(BunsenError::unsupported(
-                        "a transposed-conv resample in a YOLO fusion",
+                        "a resample other than nearest or steps in a YOLO fusion",
                     ));
                 }
+            }
+            if step.merge != PyramidMerge::Concat {
+                return Err(BunsenError::unsupported(
+                    "a merge other than a concatenation in a YOLO fusion",
+                ));
             }
             index += 1;
             seq(&mut layers, &mut index, &step.fuse, format!("{at}.fuse"));

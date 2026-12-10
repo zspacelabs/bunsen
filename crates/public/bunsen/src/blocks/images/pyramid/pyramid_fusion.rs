@@ -23,6 +23,10 @@ use burn::{
     prelude::Tensor,
     tensor::Device,
 };
+// `std` has these float methods inherently; `core` has them through `Float`.
+#[cfg(not(feature = "std"))]
+#[allow(unused_imports)]
+use num_traits::Float;
 
 use crate::{
     blocks::maps::{
@@ -85,6 +89,12 @@ pub enum PyramidResampleConfig {
     /// stride, unpadded and undilated, it multiplies the resolution by its
     /// stride exactly.
     Transposed(ConvTranspose2dConfig),
+
+    /// An interpolation by a scale factor (each output side `floor(side ·
+    /// factor)`), in any mode and either alignment: a bilinear upsample with
+    /// corner alignment, as DPT's fusion's. It sets the factor, not an output
+    /// size.
+    Interpolate(Interpolate2dConfig),
 }
 
 impl PyramidResampleConfig {
@@ -94,29 +104,36 @@ impl PyramidResampleConfig {
         in_channels: usize,
     ) -> usize {
         match self {
-            Self::Nearest(_) => in_channels,
+            Self::Nearest(_) | Self::Interpolate(_) => in_channels,
             Self::Steps(steps) => steps.out_channels_for(in_channels),
             Self::Transposed(c) => c.channels[1],
         }
     }
 
-    /// The input channels it requires; `None` when it takes any (a nearest
-    /// upsample).
+    /// The input channels it requires; `None` when it takes any (an
+    /// interpolation).
     pub fn in_channels(&self) -> Option<usize> {
         match self {
-            Self::Nearest(_) => None,
+            Self::Nearest(_) | Self::Interpolate(_) => None,
             Self::Steps(steps) => steps.in_channels(),
             Self::Transposed(c) => Some(c.channels[0]),
         }
     }
 
     /// The factor it multiplies the resolution by, `[height, width]`, when it
-    /// upsamples exactly: a nearest upsample, or a transposed conv whose
-    /// kernel is its stride, unpadded and undilated. `None` otherwise (a
-    /// sequence of steps, or another transposed conv).
+    /// upsamples exactly: a nearest upsample, an interpolation by whole
+    /// factors of at least 1, or a transposed conv whose kernel is its stride,
+    /// unpadded and undilated. `None` otherwise (a sequence of steps, another
+    /// interpolation or transposed conv).
     pub fn upsample_factor(&self) -> Option<[usize; 2]> {
         match self {
             Self::Nearest(factor) => (*factor > 0).then_some([*factor, *factor]),
+            Self::Interpolate(c) => match (c.output_size, c.scale_factor) {
+                (None, Some(factor)) if factor.iter().all(|&f| f >= 1.0 && f.fract() == 0.0) => {
+                    Some(factor.map(|f| f as usize))
+                }
+                _ => None,
+            },
             Self::Steps(_) => None,
             Self::Transposed(c) => (c.kernel_size == c.stride
                 && c.padding == [0, 0]
@@ -151,6 +168,18 @@ impl ModuleInit<PyramidResample> for PyramidResampleConfig {
             }
             Self::Steps(steps) => PyramidResample::Steps(steps.try_init(device)?),
             Self::Transposed(c) => PyramidResample::Transposed(c.init(device)),
+            Self::Interpolate(c) => {
+                let positive = c.scale_factor.is_some_and(|f| f.iter().all(|&f| f > 0.0));
+                if c.output_size.is_some() || !positive {
+                    return Err(ConstraintError::custom(
+                        "PyramidResampleConfig",
+                        "Interpolate",
+                        "a scale factor above 0 on each axis, and no output size",
+                    )
+                    .into());
+                }
+                PyramidResample::Interpolate(c.clone().init())
+            }
         })
     }
 }
@@ -171,6 +200,9 @@ pub enum PyramidResample {
 
     /// A transposed conv.
     Transposed(ConvTranspose2d),
+
+    /// An interpolation by a scale factor.
+    Interpolate(Interpolate2d),
 }
 
 impl PyramidResample {
@@ -180,7 +212,7 @@ impl PyramidResample {
         in_channels: usize,
     ) -> usize {
         match self {
-            Self::Nearest(_) => in_channels,
+            Self::Nearest(_) | Self::Interpolate(_) => in_channels,
             Self::Steps(steps) => steps.out_channels_for(in_channels),
             Self::Transposed(conv) => conv.weight.dims()[1] * conv.groups,
         }
@@ -192,23 +224,39 @@ impl PyramidResample {
         input: Tensor<4>,
     ) -> Tensor<4> {
         match self {
-            Self::Nearest(up) => up.forward(input),
+            Self::Nearest(up) | Self::Interpolate(up) => up.forward(input),
             Self::Steps(steps) => steps.forward(input),
             Self::Transposed(conv) => conv.forward(input),
         }
     }
 }
 
+/// How a [`PyramidStep`] joins the resampled carried level to its own.
+#[derive(Config, Debug, Copy, PartialEq, Eq)]
+pub enum PyramidMerge {
+    /// Concatenated along the channels, the carried level first: `fuse`
+    /// takes the sum of their channels.
+    Concat,
+
+    /// Added: the two must have the same channels, which `fuse` takes. A
+    /// feature pyramid network's top-down sum.
+    Add,
+}
+
 /// [`PyramidStep`] Config: one level's update in a pass,
-/// `fuse(cat(resample(carried), level))`.
+/// `fuse(merge(resample(carried), level))`.
 #[derive(Config, Debug)]
 pub struct PyramidStepConfig {
     /// The resample of the carried level, to this level's resolution.
     pub resample: PyramidResampleConfig,
 
-    /// The steps over the concatenation of the resampled carried level and
-    /// this level, in that order.
+    /// The steps over the merge of the resampled carried level and this
+    /// level.
     pub fuse: MapSeq2dConfig,
+
+    /// How the two join.
+    #[config(default = "PyramidMerge::Concat")]
+    pub merge: PyramidMerge,
 }
 
 impl ModuleInit<PyramidStep> for PyramidStepConfig {
@@ -219,12 +267,13 @@ impl ModuleInit<PyramidStep> for PyramidStepConfig {
         Ok(PyramidStep {
             resample: self.resample.try_init(device).context("resample")?,
             fuse: self.fuse.try_init(device).context("fuse")?,
+            merge: self.merge,
         })
     }
 }
 
 /// One level's update in a [`PyramidPass`]: the carried level resampled,
-/// concatenated before this level, and fused.
+/// merged with this level (concatenated before it, or added), and fused.
 ///
 /// Built by [`PyramidStepConfig`].
 #[derive(Module, Debug)]
@@ -232,19 +281,24 @@ pub struct PyramidStep {
     /// The resample of the carried level.
     pub resample: PyramidResample,
 
-    /// The steps over the concatenation.
+    /// The steps over the merge.
     pub fuse: MapSeq2d,
+
+    /// How the two join.
+    #[module(skip)]
+    pub merge: PyramidMerge,
 }
 
 impl PyramidStep {
-    /// `fuse(cat(resample(carried), level))`.
+    /// `fuse(merge(resample(carried), level))`.
     ///
     /// # Arguments
     ///
     /// - `carried`: the neighbouring level's result, `[batch, carried_channels,
     ///   h, w]`.
     /// - `level`: this level, `[batch, channels, height, width]`; the resampled
-    ///   carried level must have its resolution.
+    ///   carried level must have its resolution, and for an
+    ///   [`Add`](PyramidMerge::Add) its channels.
     ///
     /// # Returns
     ///
@@ -265,7 +319,10 @@ impl PyramidStep {
             &carried.dims(),
             &[("batch", batch), ("height", height), ("width", width)]
         );
-        self.fuse.forward(Tensor::cat(vec![carried, level], 1))
+        self.fuse.forward(match self.merge {
+            PyramidMerge::Concat => Tensor::cat(vec![carried, level], 1),
+            PyramidMerge::Add => carried + level,
+        })
     }
 }
 
@@ -290,7 +347,8 @@ impl PyramidPassConfig {
     /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
     /// [`ConstraintError`] cause: a step count other than one less than the
     /// levels, a resample's steps that do not take the carried level's
-    /// channels, or a fuse that does not take the concatenation's.
+    /// channels, an [`Add`](PyramidMerge::Add) of unequal channels, or a fuse
+    /// that does not take the merge's.
     pub fn try_out_channels(
         &self,
         in_channels: &[usize],
@@ -333,23 +391,42 @@ impl PyramidPassConfig {
                 )
                 .into());
             }
-            let concat = step.resample.out_channels_for(carried) + in_channels[level];
+            let resampled = step.resample.out_channels_for(carried);
+            let merged = match step.merge {
+                PyramidMerge::Concat => resampled + in_channels[level],
+                PyramidMerge::Add if resampled == in_channels[level] => resampled,
+                PyramidMerge::Add => {
+                    return Err(ConstraintError::new(
+                        "PyramidPassConfig",
+                        format!("steps[{index}].merge"),
+                        Rule::Relation {
+                            lhs: (
+                                "the resampled carried level's channels".into(),
+                                format!("{resampled}"),
+                            ),
+                            op: "==",
+                            rhs: ("the level's".into(), format!("{}", in_channels[level])),
+                        },
+                    )
+                    .into());
+                }
+            };
             step.fuse.try_validate()?;
             if let Some(required) = step.fuse.in_channels()
-                && required != concat
+                && required != merged
             {
                 return Err(ConstraintError::new(
                     "PyramidPassConfig",
                     format!("steps[{index}].fuse"),
                     Rule::Chain {
                         index,
-                        out: format!("{concat} channels"),
+                        out: format!("{merged} channels"),
                         r#in: format!("{required} channels"),
                     },
                 )
                 .into());
             }
-            out[level] = step.fuse.out_channels_for(concat);
+            out[level] = step.fuse.out_channels_for(merged);
         }
         Ok(out)
     }
@@ -460,11 +537,18 @@ pub struct PyramidFusionConfig {
 
     /// The passes, in order; each reads the one before's levels.
     pub passes: Vec<PyramidPassConfig>,
+
+    /// Each level's own steps before the passes (a feature pyramid network's
+    /// lateral convs), finest first, at its resolution; none when empty.
+    #[config(default = "Vec::new()")]
+    pub laterals: Vec<MapSeq2dConfig>,
 }
 
 impl PyramidFusionConfig {
-    /// Validates the fusion: at least one level and one pass, and each pass's
-    /// steps chaining by channels from the levels it reads.
+    /// Validates the fusion: at least one level and one pass; no laterals or
+    /// one per level, each taking its level's channels and keeping its
+    /// resolution (stride 1); and each pass's steps chaining by channels from
+    /// the levels it reads.
     ///
     /// # Errors
     ///
@@ -490,6 +574,50 @@ impl PyramidFusionConfig {
             return Err(ConstraintError::zero_or_empty("PyramidFusionConfig", "passes").into());
         }
         let mut channels = self.in_channels.clone();
+        if !self.laterals.is_empty() {
+            if self.laterals.len() != channels.len() {
+                return Err(ConstraintError::new(
+                    "PyramidFusionConfig",
+                    "laterals",
+                    Rule::Relation {
+                        lhs: ("laterals".into(), format!("{}", self.laterals.len())),
+                        op: "==",
+                        rhs: ("levels".into(), format!("{}", channels.len())),
+                    },
+                )
+                .into());
+            }
+            for (i, (lateral, channels)) in self.laterals.iter().zip(&mut channels).enumerate() {
+                let field = || format!("laterals[{i}]");
+                lateral.try_validate().with_context(field)?;
+                if let Some(required) = lateral.in_channels()
+                    && required != *channels
+                {
+                    return Err(ConstraintError::new(
+                        "PyramidFusionConfig",
+                        field(),
+                        Rule::Relation {
+                            lhs: ("the level's channels".into(), format!("{channels}")),
+                            op: "==",
+                            rhs: ("in_channels".into(), format!("{required}")),
+                        },
+                    )
+                    .into());
+                }
+                if lateral.stride() != [1, 1] {
+                    return Err(ConstraintError::custom(
+                        "PyramidFusionConfig",
+                        field(),
+                        format!(
+                            "stride {:?}: it keeps its level's resolution (stride [1, 1])",
+                            lateral.stride()
+                        ),
+                    )
+                    .into());
+                }
+                *channels = lateral.out_channels_for(*channels);
+            }
+        }
         for (i, pass) in self.passes.iter().enumerate() {
             channels = pass
                 .try_out_channels(&channels)
@@ -519,6 +647,12 @@ impl ModuleInit<PyramidFusion> for PyramidFusionConfig {
         device: &Device,
     ) -> BunsenResult<PyramidFusion> {
         let out_channels = self.try_out_channels()?;
+        let laterals = self
+            .laterals
+            .iter()
+            .enumerate()
+            .map(|(i, l)| l.try_init(device).with_context(|| format!("laterals[{i}]")))
+            .collect::<BunsenResult<Vec<_>>>()?;
         let passes = self
             .passes
             .iter()
@@ -528,16 +662,17 @@ impl ModuleInit<PyramidFusion> for PyramidFusionConfig {
         Ok(PyramidFusion {
             in_channels: self.in_channels.clone(),
             out_channels,
+            laterals,
             passes,
         })
     }
 }
 
 /// A feature pyramid's levels (maps of decreasing resolution, finest first)
-/// mixed along passes: each pass walks the levels top-down or bottom-up,
-/// updating each level from the neighbour it came from
-/// ([`PyramidPass`]). It returns as many levels as it reads, each at its
-/// input resolution.
+/// mixed along passes, after any per-level laterals: each pass walks the
+/// levels top-down or bottom-up, updating each level from the neighbour it
+/// came from ([`PyramidPass`]). It returns as many levels as it reads, each
+/// at its input resolution.
 ///
 /// Built by [`PyramidFusionConfig`].
 /// Implements [`PyramidFusionMeta`].
@@ -550,6 +685,9 @@ pub struct PyramidFusion {
     /// The output levels' channels, finest first.
     #[module(skip)]
     pub out_channels: Vec<usize>,
+
+    /// Each level's own steps before the passes; none when empty.
+    pub laterals: Vec<MapSeq2d>,
 
     /// The passes, in order.
     pub passes: Vec<PyramidPass>,
@@ -566,7 +704,7 @@ impl PyramidFusionMeta for PyramidFusion {
 }
 
 impl PyramidFusion {
-    /// Applies the passes in order.
+    /// Applies the laterals, then the passes in order.
     ///
     /// # Arguments
     ///
@@ -595,6 +733,15 @@ impl PyramidFusion {
                 &[("channels", channels)]
             );
         }
+        let levels = if self.laterals.is_empty() {
+            levels
+        } else {
+            levels
+                .into_iter()
+                .zip(&self.laterals)
+                .map(|(x, lateral)| lateral.forward(x))
+                .collect()
+        };
         self.passes
             .iter()
             .fold(levels, |levels, pass| pass.forward(levels))
@@ -626,6 +773,8 @@ mod tests {
         support::testing::{
             cpu_device,
             seeded_tensor,
+            tensor_to_vec_as,
+            torch_bilinear_resize_corners,
         },
     };
 
@@ -758,6 +907,142 @@ mod tests {
             let (plane, row, col) = (k / 24, (k / 6) % 4, k % 6);
             assert_eq!(*value, x[plane * 6 + (row / 2) * 3 + col / 2], "at {k}");
         }
+    }
+
+    /// A bilinear interpolation by 2, corner-aligned.
+    fn bilinear_corners() -> PyramidResampleConfig {
+        PyramidResampleConfig::Interpolate(
+            Interpolate2dConfig::new()
+                .with_scale_factor(Some([2.0, 2.0]))
+                .with_mode(InterpolateMode::Linear)
+                .with_align_corners(true),
+        )
+    }
+
+    /// A corner-aligned bilinear upsample is torch's: each plane as
+    /// `interpolate(align_corners=True)` resizes it.
+    #[test]
+    #[serial]
+    fn test_interpolate_corner_aligned() {
+        let config = bilinear_corners();
+        assert_eq!(config.upsample_factor(), Some([2, 2]));
+        assert_eq!(
+            (config.in_channels(), config.out_channels_for(3)),
+            (None, 3)
+        );
+        let up: PyramidResample = config.init(&cpu_device());
+        let x = level(4, 3, 4);
+        let y = up.forward(x.clone());
+        assert_eq!(y.dims(), [2, 3, 8, 12]);
+        let x = tensor_to_vec_as::<f32, 4>(&x);
+        let y = tensor_to_vec_as::<f32, 4>(&y);
+        for (plane, (x, y)) in x.chunks(24).zip(y.chunks(96)).enumerate() {
+            let want = torch_bilinear_resize_corners(x, [4, 6], [8, 12]);
+            for (k, (a, e)) in y.iter().zip(&want).enumerate() {
+                assert!((a - e).abs() < 1e-5, "plane {plane}, {k}: {a} vs {e}");
+            }
+        }
+    }
+
+    /// Laterals, then a top-down pass that adds: a feature pyramid network.
+    /// Each level is first its lateral's; the coarsest passes the pass; each
+    /// finer one is `fuse(resample(carried) + lateral(level))`.
+    #[test]
+    #[serial]
+    fn test_laterals_and_add() {
+        let step = || {
+            PyramidStepConfig::new(bilinear_corners(), conv([5, 5], 3, 1))
+                .with_merge(PyramidMerge::Add)
+        };
+        let config = PyramidFusionConfig::new(
+            vec![4, 6, 8],
+            vec![PyramidPassConfig::new(
+                PyramidDirection::TopDown,
+                vec![step(), step()],
+            )],
+        )
+        .with_laterals(vec![
+            conv([4, 5], 1, 1),
+            conv([6, 5], 1, 1),
+            conv([8, 5], 1, 1),
+        ]);
+        assert_eq!(config.out_channels(), vec![5, 5, 5]);
+        let fusion: PyramidFusion = config.init(&cpu_device());
+        let [a, b, c] = [level(1, 4, 8), level(2, 6, 4), level(3, 8, 2)];
+
+        let lat = &fusion.laterals;
+        let td = &fusion.passes[0].steps;
+        let l2 = lat[2].forward(c.clone());
+        let l1 = td[0]
+            .fuse
+            .forward(td[0].resample.forward(l2.clone()) + lat[1].forward(b.clone()));
+        let l0 = td[1]
+            .fuse
+            .forward(td[1].resample.forward(l1.clone()) + lat[0].forward(a.clone()));
+
+        let out = fusion.forward(vec![a, b, c]);
+        for (actual, expected) in out.into_iter().zip([l0, l1, l2]) {
+            actual
+                .into_data()
+                .assert_approx_eq::<f32>(&expected.into_data(), Tolerance::default());
+        }
+    }
+
+    /// Laterals of the wrong count, channels or stride, an add of unequal
+    /// channels, and an interpolation by an output size or no factor are
+    /// `Illegal`.
+    #[test]
+    fn test_illegal_laterals_and_merges() {
+        let pass = |merge| {
+            PyramidPassConfig::new(
+                PyramidDirection::TopDown,
+                vec![
+                    PyramidStepConfig::new(bilinear_corners(), conv([5, 5], 1, 1))
+                        .with_merge(merge),
+                    PyramidStepConfig::new(bilinear_corners(), conv([5, 5], 1, 1))
+                        .with_merge(merge),
+                ],
+            )
+        };
+        let fusion = |laterals| {
+            PyramidFusionConfig::new(vec![4, 6, 8], vec![pass(PyramidMerge::Add)])
+                .with_laterals(laterals)
+        };
+        let to5 = |c: usize| conv([c, 5], 1, 1);
+
+        ErrorMatcher::illegal()
+            .constraint("PyramidFusionConfig", "laterals")
+            .assert_err(&fusion(vec![to5(4), to5(6)]).try_validate());
+        ErrorMatcher::illegal()
+            .constraint("PyramidFusionConfig", "laterals[1]")
+            .assert_err(&fusion(vec![to5(4), to5(7), to5(8)]).try_validate());
+        ErrorMatcher::illegal()
+            .constraint("PyramidFusionConfig", "laterals[2]")
+            .assert_err(&fusion(vec![to5(4), to5(6), conv([8, 5], 3, 2)]).try_validate());
+        ErrorMatcher::illegal()
+            .constraint("PyramidPassConfig", "steps[0].merge")
+            .assert_err(
+                &PyramidFusionConfig::new(vec![4, 6, 8], vec![pass(PyramidMerge::Add)])
+                    .try_validate(),
+            );
+
+        let sized = PyramidResampleConfig::Interpolate(
+            Interpolate2dConfig::new().with_output_size(Some([4, 4])),
+        );
+        assert_eq!(sized.upsample_factor(), None);
+        ErrorMatcher::illegal()
+            .constraint("PyramidResampleConfig", "Interpolate")
+            .assert_err(&ModuleInit::<PyramidResample>::try_init(
+                &sized,
+                &cpu_device(),
+            ));
+        let unset = PyramidResampleConfig::Interpolate(Interpolate2dConfig::new());
+        ErrorMatcher::illegal()
+            .constraint("PyramidResampleConfig", "Interpolate")
+            .assert_err(&ModuleInit::<PyramidResample>::try_init(
+                &unset,
+                &cpu_device(),
+            ));
     }
 
     /// A pass with the wrong step count, a resample or fuse on the wrong

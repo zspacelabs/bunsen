@@ -76,3 +76,46 @@ pub fn torch_bilinear_resize(
     }
     out
 }
+
+/// A `[height, width]` map, row-major, resized on the host as torch's
+/// `interpolate(mode="bilinear", align_corners=True)` resizes it: output
+/// pixel `d` reads source position `d · (in - 1) / (out - 1)` (0 for an
+/// output side of 1), between its two neighbours, so the corner pixels of
+/// input and output coincide. A test's reference for a device resize.
+///
+/// ```
+/// use bunsen::support::testing::torch_bilinear_resize_corners;
+///
+/// // `[0, 3]` to 4 reads positions 0, 1/3, 2/3 and 1.
+/// let out = torch_bilinear_resize_corners(&[0.0, 3.0], [1, 2], [1, 4]);
+/// assert_eq!(out, vec![0.0, 1.0, 2.0, 3.0]);
+/// ```
+pub fn torch_bilinear_resize_corners(
+    map: &[f32],
+    [ih, iw]: [usize; 2],
+    [oh, ow]: [usize; 2],
+) -> alloc::vec::Vec<f32> {
+    let source = |dst: usize, input: usize, output: usize| {
+        let scale = if output > 1 {
+            (input - 1) as f64 / (output - 1) as f64
+        } else {
+            0.0
+        };
+        let s = dst as f64 * scale;
+        let i0 = (s.floor() as usize).min(input - 1);
+        let i1 = (i0 + 1).min(input - 1);
+        (i0, i1, (s - i0 as f64) as f32)
+    };
+    let mut out = alloc::vec::Vec::with_capacity(oh * ow);
+    for y in 0..oh {
+        let (y0, y1, ly) = source(y, ih, oh);
+        for x in 0..ow {
+            let (x0, x1, lx) = source(x, iw, ow);
+            let at = |yy: usize, xx: usize| map[yy * iw + xx];
+            let top = at(y0, x0) * (1.0 - lx) + at(y0, x1) * lx;
+            let bottom = at(y1, x0) * (1.0 - lx) + at(y1, x1) * lx;
+            out.push(top * (1.0 - ly) + bottom * ly);
+        }
+    }
+    out
+}
