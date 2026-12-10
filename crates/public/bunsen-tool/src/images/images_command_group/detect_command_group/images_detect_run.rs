@@ -88,18 +88,23 @@ pub struct ImagesDetectRunCommand {
     #[arg(long)]
     max_detections: Option<usize>,
 
-    /// A segmenter's instance masks, written in `--mask-dir`.
+    /// A segmenter's instance masks: files, or outlines printed.
     ///
-    /// `pngs`: `{image}.{i}.png`, object `i`'s mask, 0 or 255, at the image's
-    /// size. `label-map`: `{image}.masks.png`, 16-bit, 0 where no object is,
-    /// `i + 1` where object `i` is (the better object where two overlap).
-    /// Each object's mask area, in pixels, is printed with it. Without this
-    /// flag a segmenter's masks are not computed.
-    #[arg(long, value_enum, requires = "mask_dir")]
+    /// `pngs`: `{image}.{i}.png` in `--mask-dir`, object `i`'s mask, 0 or 255,
+    /// at the image's size. `label-map`: `{image}.masks.png` in `--mask-dir`,
+    /// 16-bit, 0 where no object is, `i + 1` where object `i` is (the better
+    /// object where two overlap). `polygons`: each object's outlines printed
+    /// with it, closed loops through pixel corners `[x, y]` (its outer
+    /// boundaries clockwise on screen, its holes anticlockwise; filled by the
+    /// nonzero rule, the mask). Each object's mask area, in pixels, is printed
+    /// with it. Without this flag a segmenter's masks are not computed.
+    #[arg(long, value_enum)]
     masks: Option<MaskOutput>,
 
     /// The directory the mask files go in; made if missing.
-    #[arg(long, requires = "masks")]
+    ///
+    /// Required by `--masks pngs` and `--masks label-map`.
+    #[arg(long, requires = "masks", required_if_eq_any([("masks", "pngs"), ("masks", "label-map")]))]
     mask_dir: Option<PathBuf>,
 
     /// The results' format: YAML, or JSON on one line.
@@ -120,6 +125,9 @@ pub enum MaskOutput {
     /// A 16-bit PNG per image: 0 where no object is, `i + 1` where object
     /// `i` is.
     LabelMap,
+
+    /// Each object's outline polygons, printed with it.
+    Polygons,
 }
 
 /// One image's detections, as `images detect run` prints them.
@@ -160,6 +168,11 @@ pub struct DetectedObject {
     /// Its mask's area, in the image's pixels, under `--masks`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub area: Option<usize>,
+
+    /// Its mask's outlines, under `--masks polygons`: closed loops of pixel
+    /// corners `[x, y]` ([`InstanceMask::outlines`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub outline: Option<Vec<Vec<[usize; 2]>>>,
 }
 
 /// A mask's pixels as an image of `frame` (`[height, width]`), each pixel
@@ -258,6 +271,11 @@ impl ImagesDetectRunCommand {
         let Some(dir) = &self.mask_dir else {
             return Ok(None);
         };
+        if self.masks == Some(MaskOutput::Polygons) {
+            return Err(BunsenError::illegal(
+                "--mask-dir with --masks polygons, which writes no files",
+            ));
+        }
         let mut stems = BTreeSet::new();
         for image in &self.images {
             let stem = mask_stem(image);
@@ -290,8 +308,14 @@ impl ImagesDetectRunCommand {
                 xyxy: d.xyxy,
                 mask: None,
                 area: d.mask.as_ref().map(InstanceMask::area),
+                outline: None,
             })
             .collect();
+        if self.masks == Some(MaskOutput::Polygons) {
+            for (d, object) in detections.iter().zip(&mut objects) {
+                object.outline = d.mask.as_ref().map(InstanceMask::outlines);
+            }
+        }
         if let (Some(output), Some(dir)) = (self.masks, mask_dir) {
             let frames: Vec<&InstanceMask> = detections
                 .iter()
@@ -331,6 +355,7 @@ impl ImagesDetectRunCommand {
                     write_png(map, &path)?;
                     masks = Some(path.display().to_string());
                 }
+                MaskOutput::Polygons => unreachable!("polygons write no files"),
             }
         }
         Ok(ImageObjects {

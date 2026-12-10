@@ -1,6 +1,9 @@
 //! A detection's instance mask.
 
-use alloc::vec::Vec;
+use alloc::{
+    collections::BTreeMap,
+    vec::Vec,
+};
 
 use crate::kits::images::support::transform::ImageGeometry;
 
@@ -120,6 +123,90 @@ impl InstanceMask {
         }
     }
 
+    /// The mask's outlines, in its frame's pixel corners, `[x, y]`: every
+    /// boundary between a set and an unset pixel (outside the frame counts as
+    /// unset), as closed loops, each with its set pixels on its right (an
+    /// object's outer boundary runs clockwise on screen; a hole's,
+    /// anticlockwise). Two set pixels touching only at a corner share a loop,
+    /// as 8-connected. A loop's vertices are its corners: where it turns; its
+    /// last vertex joins its first.
+    ///
+    /// Filling the loops by the nonzero winding rule gives back the mask
+    /// exactly.
+    pub fn outlines(&self) -> Vec<Vec<[usize; 2]>> {
+        // The directed edges, each from a corner, by the direction it runs:
+        // 0 right, 1 down, 2 left, 3 up (y grows down).
+        const STEP: [[i64; 2]; 4] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+        let mut edges: BTreeMap<[usize; 2], Vec<usize>> = BTreeMap::new();
+        let ([y0, x0], [h, w]) = (self.origin, self.size);
+        let set = |y: i64, x: i64| y >= 0 && x >= 0 && self.get(y as usize, x as usize);
+        for y in y0..y0 + h {
+            for x in x0..x0 + w {
+                if !self.get(y, x) {
+                    continue;
+                }
+                let (yi, xi) = (y as i64, x as i64);
+                // Each side open to an unset neighbour, run with the pixel on
+                // the right: top rightward, right side down, bottom leftward,
+                // left side up.
+                for (open, from, dir) in [
+                    (!set(yi - 1, xi), [x, y], 0),
+                    (!set(yi, xi + 1), [x + 1, y], 1),
+                    (!set(yi + 1, xi), [x + 1, y + 1], 2),
+                    (!set(yi, xi - 1), [x, y + 1], 3),
+                ] {
+                    if open {
+                        edges.entry(from).or_default().push(dir);
+                    }
+                }
+            }
+        }
+        let mut loops = Vec::new();
+        // Each loop starts at the least corner left (its leftmost, then
+        // topmost): an extreme corner of a closed rectilinear loop, so a turn,
+        // and no corner two edges leave.
+        while let Some((&start, dirs)) = edges.iter().next() {
+            let mut dir = dirs[0];
+            let mut at = start;
+            let mut corners = Vec::new();
+            let mut last = None;
+            loop {
+                // Take `dir` from `at`.
+                let out = edges
+                    .get_mut(&at)
+                    .expect("an edge leaves each corner reached");
+                let i = out.iter().position(|&d| d == dir).expect("the edge chosen");
+                out.swap_remove(i);
+                if out.is_empty() {
+                    edges.remove(&at);
+                }
+                if last != Some(dir) {
+                    corners.push(at);
+                }
+                last = Some(dir);
+                let [dx, dy] = STEP[dir];
+                at = [(at[0] as i64 + dx) as usize, (at[1] as i64 + dy) as usize];
+                // Where two edges leave (two pixels touching at a corner),
+                // turn left: the loop keeps the two together.
+                match edges.get(&at) {
+                    None => break,
+                    Some(out) => {
+                        let left = (dir + 3) % 4;
+                        dir = if out.contains(&left) {
+                            left
+                        } else if out.contains(&dir) {
+                            dir
+                        } else {
+                            (dir + 1) % 4
+                        };
+                    }
+                }
+            }
+            loops.push(corners);
+        }
+        loops
+    }
+
     /// The mask over its whole frame, row-major: `frame[0] · frame[1]`
     /// pixels.
     pub fn to_dense(&self) -> Vec<bool> {
@@ -163,6 +250,93 @@ mod tests {
         assert_eq!(empty.size, [2, 0]);
         assert!(empty.is_empty());
         assert_eq!(empty.to_dense(), vec![false; 20]);
+    }
+
+    /// Whether pixel `(y, x)`'s centre is inside `loops` by the nonzero
+    /// winding rule: the signed count of the loops' vertical edges to its
+    /// right, down counting one way and up the other.
+    fn inside(
+        loops: &[Vec<[usize; 2]>],
+        y: usize,
+        x: usize,
+    ) -> bool {
+        let (cy, cx) = (y as f64 + 0.5, x as f64 + 0.5);
+        let mut winding = 0i64;
+        for corners in loops {
+            for (i, &[ax, ay]) in corners.iter().enumerate() {
+                let [bx, by] = corners[(i + 1) % corners.len()];
+                if ax == bx && (ax as f64) > cx {
+                    let (lo, hi) = (ay.min(by) as f64, ay.max(by) as f64);
+                    if lo < cy && cy < hi {
+                        winding += if by > ay { 1 } else { -1 };
+                    }
+                }
+            }
+        }
+        winding != 0
+    }
+
+    /// A single pixel is one clockwise square; a ring is an outer loop and a
+    /// hole; two pixels touching at a corner share one loop; and on seeded
+    /// masks the loops fill back to the mask, vertices only where they turn.
+    #[test]
+    fn test_outlines() {
+        let one = InstanceMask::from_dense(
+            &(0..12).map(|i| i == 5).collect::<Vec<_>>(),
+            [3, 4],
+            [0.0, 0.0, 4.0, 3.0],
+        );
+        assert_eq!(one.outlines(), vec![vec![[1, 1], [2, 1], [2, 2], [1, 2]]]);
+
+        let ring: Vec<bool> = (0..25)
+            .map(|i| {
+                let (y, x) = (i / 5, i % 5);
+                (1..4).contains(&y) && (1..4).contains(&x) && (y, x) != (2, 2)
+            })
+            .collect();
+        let ring = InstanceMask::from_dense(&ring, [5, 5], [0.0, 0.0, 5.0, 5.0]);
+        let loops = ring.outlines();
+        assert_eq!(loops.len(), 2, "{loops:?}");
+        assert!(loops.iter().all(|l| l.len() == 4));
+
+        let diagonal = InstanceMask::from_dense(
+            &(0..9).map(|i| i == 0 || i == 4).collect::<Vec<_>>(),
+            [3, 3],
+            [0.0, 0.0, 3.0, 3.0],
+        );
+        assert_eq!(diagonal.outlines().len(), 1, "8-connected: one loop");
+
+        for seed in 0..20u64 {
+            let mut state = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            let dense: Vec<bool> = (0..9 * 11)
+                .map(|_| {
+                    state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+                    (state >> 33) % 5 < 2
+                })
+                .collect();
+            let mask = InstanceMask::from_dense(&dense, [9, 11], [1.0, 0.5, 10.2, 8.0]);
+            let loops = mask.outlines();
+            for y in 0..9 {
+                for x in 0..11 {
+                    assert_eq!(
+                        inside(&loops, y, x),
+                        mask.get(y, x),
+                        "seed {seed} ({y}, {x})"
+                    );
+                }
+            }
+            for corners in &loops {
+                for (i, &[ax, ay]) in corners.iter().enumerate() {
+                    let [bx, by] = corners[(i + 1) % corners.len()];
+                    let [cx, cy] = corners[(i + 2) % corners.len()];
+                    assert!(ax == bx || ay == by, "axis-aligned");
+                    let straight = (ax == bx && bx == cx) || (ay == by && by == cy);
+                    assert!(!straight, "seed {seed}: {:?} is no turn", [bx, by]);
+                }
+            }
+        }
     }
 
     /// A mask in a letterboxed input maps to its source pixel for pixel: each
