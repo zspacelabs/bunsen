@@ -1,0 +1,199 @@
+//! `MapExpAffine2d`: a map's per-channel affine, exponentiated.
+
+use alloc::format;
+
+use burn::{
+    config::Config,
+    module::{
+        Initializer,
+        Module,
+        Param,
+    },
+    prelude::Tensor,
+    tensor::Device,
+};
+
+use crate::{
+    burner::module::ModuleInit,
+    errors::{
+        BunsenResult,
+        ConstraintError,
+    },
+};
+
+/// [`MapExpAffine2d`] Config: the channels, and an optional clamp of the
+/// input.
+#[derive(Config, Debug)]
+pub struct MapExpAffine2dConfig {
+    /// The map's channels: one scale and one shift each.
+    pub channels: usize,
+
+    /// The `[low, high]` the input is clamped to before the affine; none
+    /// when unset.
+    #[config(default = "None")]
+    pub clamp: Option<[f64; 2]>,
+}
+
+impl ModuleInit<MapExpAffine2d> for MapExpAffine2dConfig {
+    /// Builds the step: scale 1, shift 0 (the plain `exp`).
+    ///
+    /// # Errors
+    ///
+    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for no channels,
+    /// or a clamp whose low end is above its high end (or not a number).
+    fn try_init(
+        &self,
+        device: &Device,
+    ) -> BunsenResult<MapExpAffine2d> {
+        const OWNER: &str = "MapExpAffine2dConfig";
+        if self.channels == 0 {
+            return Err(ConstraintError::zero_or_empty(OWNER, "channels").into());
+        }
+        if let Some([low, high]) = self.clamp
+            && low
+                .partial_cmp(&high)
+                .is_none_or(core::cmp::Ordering::is_gt)
+        {
+            return Err(ConstraintError::custom(
+                OWNER,
+                "clamp",
+                format!("[{low}, {high}]: a low end at most the high end"),
+            )
+            .into());
+        }
+        Ok(MapExpAffine2d {
+            scale: Initializer::Ones.init([self.channels], device),
+            shift: Initializer::Zeros.init([self.channels], device),
+            clamp: self.clamp,
+        })
+    }
+}
+
+/// `exp(scale · clamp(x) + shift)`, per channel: a log-space regression's
+/// output, its calibration the scale and shift. YOLO26's depth head reads its
+/// log-depth this way, clamped to `[-4, 5]`.
+///
+/// Built by [`MapExpAffine2dConfig`].
+#[derive(Module, Debug)]
+pub struct MapExpAffine2d {
+    /// Each channel's scale.
+    pub scale: Param<Tensor<1>>,
+
+    /// Each channel's shift.
+    pub shift: Param<Tensor<1>>,
+
+    /// The `[low, high]` the input is clamped to; none when unset.
+    #[module(skip)]
+    pub clamp: Option<[f64; 2]>,
+}
+
+impl MapExpAffine2d {
+    /// The map's channels.
+    pub fn channels(&self) -> usize {
+        self.scale.dims()[0]
+    }
+
+    /// Applies the step.
+    ///
+    /// # Arguments
+    ///
+    /// - `input`: `[batch, channels, height, width]`.
+    ///
+    /// # Returns
+    ///
+    /// `[batch, channels, height, width]`, positive.
+    pub fn forward(
+        &self,
+        input: Tensor<4>,
+    ) -> Tensor<4> {
+        let channels = self.channels();
+        crate::contracts::assert_shape_contract!(
+            ["batch", "channels", "height", "width"],
+            &input.dims(),
+            &[("channels", channels)]
+        );
+        let x = match self.clamp {
+            Some([low, high]) => input.clamp(low, high),
+            None => input,
+        };
+        let scale = self.scale.val().reshape([1, channels, 1, 1]);
+        let shift = self.shift.val().reshape([1, channels, 1, 1]);
+        (x * scale + shift).exp()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec;
+
+    use burn::tensor::{
+        Distribution,
+        TensorData,
+        Tolerance,
+    };
+    use serial_test::serial;
+
+    use super::*;
+    use crate::{
+        errors::testing::ErrorMatcher,
+        support::testing::{
+            cpu_device,
+            seeded_tensor,
+            tensor_to_vec_as,
+        },
+    };
+
+    /// Each value is `exp(scale_c · clamp(x) + shift_c)`, its channel's.
+    #[test]
+    #[serial]
+    fn test_forward() {
+        let device = cpu_device();
+        let mut step: MapExpAffine2d = MapExpAffine2dConfig::new(2)
+            .with_clamp(Some([-1.0, 0.5]))
+            .init(&device);
+        step.scale = Param::from_data(TensorData::new(vec![1.0f32, 2.0], [2]), &device);
+        step.shift = Param::from_data(TensorData::new(vec![0.0f32, -0.25], [2]), &device);
+        let x = seeded_tensor::<4>(3, [2, 2, 3, 4], Distribution::Normal(0.0, 2.0), &device);
+        let y = step.forward(x.clone());
+        let (x, y) = (
+            tensor_to_vec_as::<f32, 4>(&x),
+            tensor_to_vec_as::<f32, 4>(&y),
+        );
+        for (k, (x, y)) in x.iter().zip(&y).enumerate() {
+            let channel = (k / 12) % 2;
+            let [scale, shift] = [[1.0, 0.0], [2.0, -0.25]][channel];
+            let want = (scale * x.clamp(-1.0, 0.5) + shift).exp();
+            assert!((y - want).abs() <= 1e-6 * want, "{k}: {y} vs {want}");
+        }
+    }
+
+    /// Unclamped and freshly built, it is the plain `exp`.
+    #[test]
+    #[serial]
+    fn test_identity_calibration() {
+        let device = cpu_device();
+        let step: MapExpAffine2d = MapExpAffine2dConfig::new(3).init(&device);
+        let x = seeded_tensor::<4>(4, [1, 3, 2, 2], Distribution::Default, &device);
+        step.forward(x.clone())
+            .into_data()
+            .assert_approx_eq::<f32>(&x.exp().into_data(), Tolerance::default());
+    }
+
+    /// No channels, and a reversed clamp, are `Illegal`.
+    #[test]
+    fn test_illegal() {
+        let device = cpu_device();
+        ErrorMatcher::illegal()
+            .constraint("MapExpAffine2dConfig", "channels")
+            .assert_err(&ModuleInit::<MapExpAffine2d>::try_init(
+                &MapExpAffine2dConfig::new(0),
+                &device,
+            ));
+        ErrorMatcher::illegal()
+            .constraint("MapExpAffine2dConfig", "clamp")
+            .assert_err(&ModuleInit::<MapExpAffine2d>::try_init(
+                &MapExpAffine2dConfig::new(1).with_clamp(Some([1.0, -1.0])),
+                &device,
+            ));
+    }
+}
