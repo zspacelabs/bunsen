@@ -2,17 +2,10 @@
 
 use burn::{
     Tensor,
-    tensor::{
-        DType,
-        Int,
-        module::interpolate,
-        ops::{
-            InterpolateMode,
-            InterpolateOptions,
-        },
-    },
+    tensor::Int,
 };
 
+use super::source_maps::maps_to_source;
 use crate::contracts::unpack_shape_contract;
 
 /// The most resized logits one chunk of classes holds, in elements (1 GiB of
@@ -31,6 +24,8 @@ pub const CLASS_MAP_CHUNK_ELEMENTS: usize = 1 << 28;
 ///    none);
 /// 4. each pixel's class is the arg-max over the classes. A model of one class
 ///    gives 1 where its logit is above 0, else 0.
+///
+/// Steps 1-3 are [`maps_to_source`]'s, half-pixel.
 ///
 /// Computed in f32 whatever the logits' dtype, in chunks of classes of at
 /// most [`CLASS_MAP_CHUNK_ELEMENTS`] resized logits, the running maximum
@@ -73,39 +68,18 @@ fn class_map_in_chunks(
     size: [usize; 2],
     per_chunk: usize,
 ) -> Tensor<2, Int> {
-    let [classes, h, w] = unpack_shape_contract!(["classes", "h", "w"], &logits.dims());
+    let [classes] = unpack_shape_contract!(["classes", "h", "w"], &logits.dims(), &["classes"]);
     let [height, width] = size;
     assert!(classes > 0, "class_map: no classes");
-    assert!(height > 0 && width > 0, "class_map: empty size {size:?}");
-    for axis in 0..2 {
-        assert!(
-            content_size[axis] > 0 && content_offset[axis] + content_size[axis] <= input[axis],
-            "class_map: content {content_size:?} at {content_offset:?} outside the input {input:?}"
-        );
-    }
-
-    let resize = |x: Tensor<4>, to: [usize; 2]| {
-        let [_, _, xh, xw] = x.dims();
-        if [xh, xw] == to {
-            return x;
-        }
-        interpolate(
-            x,
-            InterpolateOptions::new(InterpolateMode::Bilinear)
-                .with_align_corners(false)
-                .with_output_size(to),
-        )
-    };
     let chunk_logits = |first: usize, count: usize| -> Tensor<3> {
-        let chunk = logits
-            .clone()
-            .narrow(0, first, count)
-            .cast(DType::F32)
-            .reshape([1, count, h, w]);
-        let chunk = resize(chunk, input)
-            .narrow(2, content_offset[0], content_size[0])
-            .narrow(3, content_offset[1], content_size[1]);
-        resize(chunk, size).reshape([count, height, width])
+        maps_to_source(
+            logits.clone().narrow(0, first, count),
+            input,
+            content_offset,
+            content_size,
+            size,
+            false,
+        )
     };
 
     if classes == 1 {
