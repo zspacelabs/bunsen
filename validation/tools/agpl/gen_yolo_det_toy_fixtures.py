@@ -53,6 +53,16 @@ this file.
   its predictor assembles them, in float32). An untrained head's direct distances make boxes whose
   corners cross, which crop every mask empty; the masks are cropped to `top_k_mask_boxes`
   instead, each row's box with its corners ordered on each axis.
+- `toy_26_sem`: a semantic segmentation model from the YOLO26 semantic layer table at depth 0.5,
+  width 0.125, 10 classes: the detection table's backbone and top-down pass only, and the class
+  head on the finest level (a 3x3 conv block, a biased 1x1 conv to the classes; its training-only
+  auxiliary head on the middle level is built and never run). Its answers: `images`, `tap_0` to
+  `tap_2` (layers 4, 6 and 10), `level_0` to `level_2` (layers 16, 13 and 10: the finest first,
+  the coarsest the backbone's last tap), `logits` (`[2, 10, 8, 12]`), and the package's class map
+  of each image as a `50x60` source letterboxed into the `64x96` input: `class_map`
+  (`[2, 50, 60]`, class indices; the logits resized to the input, cut to the content, resized to
+  the source, arg-maxed, as its predictor does, in float32) and `class_map_margin`, each pixel's
+  best logit less its runner-up there (a test skips the near ties).
 
 The batch norms' gains, shifts and running statistics are random, so a misplaced norm shows. The
 reference runs in float64 on the rounded weights.
@@ -72,7 +82,11 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 import torch  # noqa: E402
 from ultralytics.nn.modules.block import SPPF  # noqa: E402
-from ultralytics.nn.tasks import DetectionModel, SegmentationModel  # noqa: E402
+from ultralytics.nn.tasks import (  # noqa: E402
+    DetectionModel,
+    SegmentationModel,
+    SemanticSegmentationModel,
+)
 from ultralytics.utils import ops  # noqa: E402
 
 from toy_fixture import (  # noqa: E402
@@ -216,6 +230,23 @@ MODEL_TOYS = {
     "toy_26_det_deep": dict(table=V26_DET, scale=[1.0, 0.125, 512], shape=(2, 3, 64, 96), size="l"),
     "toy_26_seg": dict(table=V26_SEG, scale=[0.5, 0.125, 1024], shape=(2, 3, 64, 96)),
 }
+
+# The YOLO26 semantic segmentation table: the detection table's backbone and top-down pass, the
+# class head on the finest level (its auxiliary head on the middle one).
+V26_SEM = dict(
+    backbone=V26_DET_BACKBONE,
+    head=V26_DET_HEAD[:6] + [[[16, 13], 1, "SemanticSegment", ["nc"]]],
+    taps=[4, 6, 10],
+    levels=[16, 13, 10],
+)
+
+# The semantic toys, seeded after the model toys.
+SEMANTIC_TOYS = {
+    "toy_26_sem": dict(table=V26_SEM, scale=[0.5, 0.125, 1024], shape=(2, 3, 64, 96)),
+}
+
+# The source size a semantic toy's class map is of: letterboxed into the toy's input.
+SEMANTIC_SOURCE = (50, 60)
 
 # How many (point, class) pairs a toy's top-k keeps.
 TOY_TOP_K = 10
@@ -362,8 +393,68 @@ def model_toys() -> None:
         print(name, {k: tuple(v.shape) for k, v in io.items()})
 
 
+def semantic_toys() -> None:
+    """Writes each semantic toy: its checkpoint and its answers."""
+    import torch.nn.functional as F
+
+    for i, (name, toy) in enumerate(SEMANTIC_TOYS.items()):
+        table = toy["table"]
+        cfg = {
+            "nc": 10,
+            "scales": {"toy": toy["scale"]},
+            "scale": "toy",
+            "backbone": table["backbone"],
+            "head": table["head"],
+        }
+        model = build(
+            lambda: SemanticSegmentationModel(cfg, ch=3, nc=10, verbose=False),
+            seed=8642 + len(MODEL_TOYS) + i,
+        )
+        norms = norm_names(model)
+        init_weights(model, norm_bias=0.1, is_norm=lambda n: n in norms and n.endswith(".weight"))
+        init_running_stats(model)
+        # The release files store float16: the reference runs on the weights rounded to it.
+        model = model.half().double().eval()
+
+        torch.manual_seed(211 + len(MODEL_TOYS) + i)
+        images = torch.rand(*toy["shape"], dtype=torch.float64)
+
+        kept = {}
+        hooks = [
+            model.model[index].register_forward_hook(
+                lambda _m, _i, out, key=key: kept.__setitem__(key, out)
+            )
+            for prefix, indices in (("tap", table["taps"]), ("level", table["levels"]))
+            for key, index in ((f"{prefix}_{k}", index) for k, index in enumerate(indices))
+        ]
+        with torch.no_grad():
+            logits = model(images)
+        for hook in hooks:
+            hook.remove()
+        assert len(kept) == len(table["taps"]) + len(table["levels"]), sorted(kept)
+
+        # The predictor's class map, in float32: the logits to the input's size, then cut to the
+        # source's span in the letterbox and resized to it; each pixel's best class.
+        resized = F.interpolate(
+            logits.float(), images.shape[2:], mode="bilinear", align_corners=False
+        )
+        source = ops.scale_masks(resized, SEMANTIC_SOURCE)
+        top = source.topk(2, dim=1).values
+        io = {
+            "images": images,
+            **kept,
+            "logits": logits,
+            "class_map": source.argmax(1).double(),
+            "class_map_margin": (top[:, 0] - top[:, 1]).double(),
+        }
+        write(OUT / f"{name}.safetensors", io_tensors(io))
+        torch.save({"model": model.half(), "epoch": -1}, OUT / f"{name}.pt")
+        print(name, {k: tuple(v.shape) for k, v in io.items()})
+
+
 def main() -> None:
     model_toys()
+    semantic_toys()
     for i, (name, (make, shape)) in enumerate(TOYS.items()):
         block = build(make, seed=3579 + i)
         set_norm_eps(block, NORM_EPS)
