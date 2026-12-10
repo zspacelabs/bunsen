@@ -106,7 +106,6 @@ impl ModuleInit<PyramidResample> for PyramidResampleConfig {
                     Interpolate2dConfig::new()
                         .with_scale_factor(Some([factor, factor]))
                         .with_mode(InterpolateMode::Nearest)
-                        .with_align_corners(false)
                         .init(),
                 )
             }
