@@ -1,10 +1,10 @@
 # The yolo kits' builds: a probe-contract source of the built-in catalog. Ultralytics' released
-# YOLO classifiers (YOLOv8, YOLO11 and YOLO26), detectors (YOLOv8, YOLO11 and YOLO26), and
-# instance and semantic segmenters (YOLO26), the `ultralytics/assets` release `v8.4.0` files, each
-# checked against its release digest; the geometries are the kits' prefabs, which the probe of
-# each file confirms.
-$description: "The YOLO classifiers, detectors, and instance and semantic segmenters bunsen knows by
-  name: Ultralytics' releases."
+# YOLO classifiers (YOLOv8, YOLO11 and YOLO26), detectors (YOLOv8, YOLO11 and YOLO26), instance
+# and semantic segmenters (YOLO26), and depth estimators (YOLO26), the `ultralytics/assets` release
+# `v8.4.0` files, each checked against its release digest; the geometries are the kits' prefabs,
+# which the probe of each file confirms.
+$description: "The YOLO classifiers, detectors, instance and semantic segmenters, and depth
+  estimators bunsen knows by name: Ultralytics' releases."
 yolo:
   $kind: namespace
   $facet: family
@@ -1625,6 +1625,196 @@ ultralytics:
       $file: yolo26x-sem.pt
       $format: pytorch fp16
       $sha256: eae8ff0d95bf96863c59c40bade61037870c7a39f2c53a8c49fd1b5022ed331d
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26n-depth:
+    $kind: build
+    $description: Ultralytics YOLO26n-depth (nano), a monocular depth estimator, in metres.
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-depth-estimator
+    $join:
+      - yolo
+    $args:
+      geometry:
+        generation: V26
+        scale:
+          depth: 0.5
+          width: 0.25
+          max_channels: 1024
+          nested_units: false
+        head_width: 256
+        clamp: [-4.0, 5.0]
+        in_channels: 3
+        norm_eps: 0.001
+      eval_transform:
+        channels: 3
+        size: [768, 768]
+        interpolation: BilinearUnaliased
+        crop_pct: 1.0
+        crop_mode: Squash
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo26n-depth.pt
+      $format: pytorch fp16
+      $sha256: befed1b8561d8b2eaa66274b070cdfc9c44853bda6d6d62a04759f9383af74e9
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26s-depth:
+    $kind: build
+    $description: Ultralytics YOLO26s-depth (small), a monocular depth estimator, in metres.
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-depth-estimator
+    $join:
+      - yolo
+    $args:
+      geometry:
+        generation: V26
+        scale:
+          depth: 0.5
+          width: 0.5
+          max_channels: 1024
+          nested_units: false
+        head_width: 256
+        clamp: [-4.0, 5.0]
+        in_channels: 3
+        norm_eps: 0.001
+      eval_transform:
+        channels: 3
+        size: [768, 768]
+        interpolation: BilinearUnaliased
+        crop_pct: 1.0
+        crop_mode: Squash
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo26s-depth.pt
+      $format: pytorch fp16
+      $sha256: 0ab8fa24504a5efa8dd8dd46870c25146ebd22508c64f5e29656e17c59bc24dd
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26m-depth:
+    $kind: build
+    $description: Ultralytics YOLO26m-depth (medium), a monocular depth estimator, in metres.
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-depth-estimator
+    $join:
+      - yolo
+    $args:
+      geometry:
+        generation: V26
+        scale:
+          depth: 0.5
+          width: 1.0
+          max_channels: 512
+          nested_units: true
+        head_width: 256
+        clamp: [-4.0, 5.0]
+        in_channels: 3
+        norm_eps: 0.001
+      eval_transform:
+        channels: 3
+        size: [768, 768]
+        interpolation: BilinearUnaliased
+        crop_pct: 1.0
+        crop_mode: Squash
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo26m-depth.pt
+      $format: pytorch fp16
+      $sha256: c0ff310571f0f159436e95a2a4fa3f8c40e1fbf36fac66a211347bd189990165
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26l-depth:
+    $kind: build
+    $description: Ultralytics YOLO26l-depth (large), a monocular depth estimator, in metres.
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-depth-estimator
+    $join:
+      - yolo
+    $args:
+      geometry:
+        generation: V26
+        scale:
+          depth: 1.0
+          width: 1.0
+          max_channels: 512
+          nested_units: true
+        head_width: 256
+        clamp: [-4.0, 5.0]
+        in_channels: 3
+        norm_eps: 0.001
+      eval_transform:
+        channels: 3
+        size: [768, 768]
+        interpolation: BilinearUnaliased
+        crop_pct: 1.0
+        crop_mode: Squash
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo26l-depth.pt
+      $format: pytorch fp16
+      $sha256: 8d6210f3d17c7633cd3fbf02436265d9006cd72a67f4b43c08e762397aa3ad7e
+      $dtype: float16
+      $sources:
+        - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
+  yolo26x-depth:
+    $kind: build
+    $description: Ultralytics YOLO26x-depth (extra-large), a monocular depth estimator, in metres.
+    $license: agpl-3.0
+    $origin: https://github.com/ultralytics/ultralytics
+    $contract: yolo-depth-estimator
+    $join:
+      - yolo
+    $args:
+      geometry:
+        generation: V26
+        scale:
+          depth: 1.0
+          width: 1.5
+          max_channels: 512
+          nested_units: true
+        head_width: 256
+        clamp: [-4.0, 5.0]
+        in_channels: 3
+        norm_eps: 0.001
+      eval_transform:
+        channels: 3
+        size: [768, 768]
+        interpolation: BilinearUnaliased
+        crop_pct: 1.0
+        crop_mode: Squash
+        mean: [0.0, 0.0, 0.0]
+        std: [1.0, 1.0, 1.0]
+    $resources:
+      checkpoint: checkpoint
+    checkpoint:
+      $kind: resource
+      $file: yolo26x-depth.pt
+      $format: pytorch fp16
+      $sha256: a01d5e38f66db8617720d7765ef6228343e75c49b2790fbeb10316c5b8db817c
       $dtype: float16
       $sources:
         - $base_url: https://github.com/ultralytics/assets/releases/download/v8.4.0
