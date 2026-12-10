@@ -503,10 +503,7 @@ mod tests {
             conv::Conv2dConfig,
             pool::MaxPool2dConfig,
         },
-        tensor::{
-            Distribution,
-            Tolerance,
-        },
+        tensor::Distribution,
     };
     use serial_test::serial;
 
@@ -521,7 +518,10 @@ mod tests {
         },
         errors::testing::ErrorMatcher,
         support::testing::{
+            ROUNDING,
+            assert_tensors_close,
             cpu_device,
+            expect_variant,
             seeded_tensor,
         },
     };
@@ -563,15 +563,6 @@ mod tests {
         )
     }
 
-    fn assert_close(
-        actual: Tensor<4>,
-        expected: Tensor<4>,
-    ) {
-        actual
-            .into_data()
-            .assert_approx_eq::<f32>(&expected.into_data(), Tolerance::default());
-    }
-
     /// Halves, keep all, bypass first: `fuse(cat(a, b, u1(b), u2(u1(b))))`
     /// for `[a, b]` the entry's halves.
     #[test]
@@ -586,9 +577,7 @@ mod tests {
         let agg: MapAggregate2d = config.init(&cpu_device());
         let x = input(6);
 
-        let MapAggregateEntry::Halves(entry) = &agg.entry else {
-            panic!("halves");
-        };
+        expect_variant!(let MapAggregateEntry::Halves(entry) = &agg.entry);
         let y = entry.forward(x.clone());
         let a = y.clone().narrow(1, 0, 4);
         let b = y.narrow(1, 4, 4);
@@ -596,7 +585,7 @@ mod tests {
         let u2 = agg.chain.steps[1].forward(u1.clone());
         let expected = agg.fuse.forward(Tensor::cat(vec![a, b, u1, u2], 1));
 
-        assert_close(agg.forward(x), expected);
+        assert_tensors_close(&agg.forward(x), &expected, ROUNDING);
         assert_eq!(
             (MapAggregate2dMeta::in_channels(&agg), agg.out_channels()),
             (6, 5)
@@ -621,14 +610,12 @@ mod tests {
         let agg: MapAggregate2d = config.init(&cpu_device());
         let x = input(6);
 
-        let MapAggregateEntry::Projections(p) = &agg.entry else {
-            panic!("projections");
-        };
+        expect_variant!(let MapAggregateEntry::Projections(p) = &agg.entry);
         let chain = agg.chain.forward(p.chain.forward(x.clone()));
         let bypass = p.bypass.forward(x.clone());
         let expected = agg.fuse.forward(Tensor::cat(vec![chain, bypass], 1));
 
-        assert_close(agg.forward(x), expected);
+        assert_tensors_close(&agg.forward(x), &expected, ROUNDING);
     }
 
     /// A whole entry, a chain of stride-1 max pools, keep all (a serial
@@ -652,15 +639,13 @@ mod tests {
         let agg: MapAggregate2d = config.init(&cpu_device());
         let x = input(6);
 
-        let MapAggregateEntry::Whole(entry) = &agg.entry else {
-            panic!("whole");
-        };
+        expect_variant!(let MapAggregateEntry::Whole(entry) = &agg.entry);
         let c = entry.forward(x.clone());
         let mut parts = vec![c.clone()];
         parts.extend(agg.chain.forward_taps(c));
         let expected = agg.fuse.forward(Tensor::cat(parts, 1));
 
-        assert_close(agg.forward(x.clone()), expected);
+        assert_tensors_close(&agg.forward(x.clone()), &expected, ROUNDING);
         assert_eq!(
             agg.try_output_resolution([6, 7]).unwrap(),
             [6, 7],
@@ -740,7 +725,7 @@ mod reference_tests {
         support::testing::{
             ToyFixture,
             assert_io_close,
-            performance_device,
+            guarded_performance_device,
             testdata,
         },
     };
@@ -760,7 +745,7 @@ mod reference_tests {
     #[test]
     #[serial]
     fn test_pooling_aggregation_is_the_references() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let mut fixture = ToyFixture::load(
             testdata!("yolo/toy_v8_pooling_aggregation.safetensors"),
             &device,

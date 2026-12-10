@@ -163,6 +163,17 @@ impl TransformersLmKit for OlmoeConstructConfig {
     }
 }
 
+pub use crate::kits::support::construct::{
+    GENERATION_CONFIG,
+    TOKENIZER,
+    TOKENIZER_CONFIG,
+};
+
+/// An `OLMo`-family model, the positions it was trained on, and its
+/// checkpoint's other files, unread: what a pretrained loads to
+/// ([`LmConstruct`]).
+pub type OlmoConstruct = LmConstruct<LmDecoderModel>;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -240,14 +251,3 @@ mod tests {
         }
     }
 }
-
-pub use crate::kits::support::construct::{
-    GENERATION_CONFIG,
-    TOKENIZER,
-    TOKENIZER_CONFIG,
-};
-
-/// An `OLMo`-family model, the positions it was trained on, and its
-/// checkpoint's other files, unread: what a pretrained loads to
-/// ([`LmConstruct`]).
-pub type OlmoConstruct = LmConstruct<LmDecoderModel>;

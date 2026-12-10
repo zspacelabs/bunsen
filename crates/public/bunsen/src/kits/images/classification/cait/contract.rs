@@ -182,26 +182,26 @@ mod tests {
     /// them, or with other prefix tokens or a pool's norm, is `Illegal`.
     #[test]
     fn test_refusals() {
-        for (vit, message) in [
+        for (vit, field) in [
             (
                 tiny()
                     .with_class_token(false)
                     .with_global_pool(TokenPoolKind::Avg),
-                "brings one class token",
+                "vit.class_token",
             ),
-            (tiny().with_reg_tokens(2), "brings one class token"),
-            (tiny().with_final_norm(false), "the final norm follows"),
+            (tiny().with_reg_tokens(2), "vit.class_token"),
+            (tiny().with_final_norm(false), "vit.final_norm"),
             (
                 tiny().with_global_pool(TokenPoolKind::Avg),
-                "the final norm follows",
+                "vit.final_norm",
             ),
         ] {
             ErrorMatcher::illegal()
-                .message_contains(message)
+                .constraint("CaitContractConfig", field)
                 .assert_err(&CaitContractConfig::new(vit).try_to_structure());
         }
         ErrorMatcher::illegal()
-            .message_contains("class_depth")
+            .constraint("CaitContractConfig", "class_depth")
             .assert_err(
                 &CaitContractConfig::new(tiny())
                     .with_class_depth(0)

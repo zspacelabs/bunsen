@@ -695,10 +695,7 @@ mod tests {
                 ConvTranspose2dConfig,
             },
         },
-        tensor::{
-            Distribution,
-            Tolerance,
-        },
+        tensor::Distribution,
     };
     use serial_test::serial;
 
@@ -721,6 +718,8 @@ mod tests {
         },
         errors::testing::ErrorMatcher,
         support::testing::{
+            ROUNDING,
+            assert_tensors_close,
             cpu_device,
             seeded_tensor,
         },
@@ -856,8 +855,7 @@ mod tests {
             assert_eq!(set.len(), strides.len());
             for ((map, expected), [sh, sw]) in set.into_iter().zip(expected).zip(strides) {
                 assert_eq!(map.dims()[2..], [32 / sh, 48 / sw]);
-                map.into_data()
-                    .assert_approx_eq::<f32>(&expected.into_data(), Tolerance::default());
+                assert_tensors_close(&map, &expected, ROUNDING);
             }
         }
     }

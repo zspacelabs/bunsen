@@ -145,6 +145,8 @@ mod tests {
     use crate::{
         errors::testing::ErrorMatcher,
         support::testing::{
+            ROUNDING,
+            assert_tensors_close,
             cpu_device,
             seeded_tensor,
             tensor_to_vec_as,
@@ -188,9 +190,9 @@ mod tests {
         let reference = step.forward(x.clone());
         let half = step.forward(x.cast(DType::F16));
         assert_eq!(half.dtype(), DType::F16);
-        half.cast(DType::F32)
-            .into_data()
-            .assert_approx_eq::<f32>(&reference.into_data(), Tolerance::rel_abs(5e-3, 1e-3));
+        // f16 keeps 11 bits of significand: an input rounded by up to `5e-4`
+        // relative moves `exp` of it by up to `5e-4 · |x|` relative.
+        assert_tensors_close(&half, &reference, Tolerance::rel_abs(5e-3, 1e-3));
     }
 
     /// Unclamped and freshly built, it is the plain `exp`.
@@ -200,9 +202,7 @@ mod tests {
         let device = cpu_device();
         let step: MapExpAffine2d = MapExpAffine2dConfig::new(3).init(&device);
         let x = seeded_tensor::<4>(4, [1, 3, 2, 2], Distribution::Default, &device);
-        step.forward(x.clone())
-            .into_data()
-            .assert_approx_eq::<f32>(&x.exp().into_data(), Tolerance::default());
+        assert_tensors_close(&step.forward(x.clone()), &x.exp(), ROUNDING);
     }
 
     /// No channels, and a reversed clamp, are `Illegal`.

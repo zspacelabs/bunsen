@@ -97,11 +97,10 @@ mod tests {
 
     use super::*;
     use crate::support::testing::{
-        performance_device,
+        guarded_performance_device,
         seeded_tensor,
         tensor_to_vec_as,
         torch_bilinear_resize,
-        torch_bilinear_resize_corners,
     };
 
     /// The host's: each map resized to the input, cut to the content,
@@ -115,11 +114,7 @@ mod tests {
         size: [usize; 2],
         align_corners: bool,
     ) -> Vec<f32> {
-        let resize = if align_corners {
-            torch_bilinear_resize_corners
-        } else {
-            torch_bilinear_resize
-        };
+        let resize = |map: &[f32], from, to| torch_bilinear_resize(map, from, to, align_corners);
         (0..channels)
             .flat_map(|c| {
                 let resized = resize(&maps[c * h * w..][..h * w], [h, w], input);
@@ -137,7 +132,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_maps_to_source_is_the_hosts() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let dims = [2, 6, 8];
         let maps = seeded_tensor::<3>(5, dims, Distribution::Normal(0.0, 1.0), &device);
         let host_maps = tensor_to_vec_as::<f32, 3>(&maps);
@@ -170,9 +165,10 @@ mod tests {
 
     /// A content span past the input's edge is refused.
     #[test]
+    #[serial]
     #[should_panic(expected = "outside the input")]
     fn test_the_content_must_fit() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let maps = Tensor::<3>::zeros([2, 3, 4], &device);
         maps_to_source(maps, [24, 32], [10, 0], [16, 32], [4, 4], true);
     }

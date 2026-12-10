@@ -385,8 +385,10 @@ mod tests {
 
     use super::*;
     use crate::support::testing::{
+        assert_close_to_vec,
         cpu_device,
         seeded_tensor,
+        tensor_to_vec_as,
     };
 
     fn boxes(rows: &[[f32; 4]]) -> Tensor<3> {
@@ -410,16 +412,9 @@ mod tests {
             [1.0, 1.0, 3.0, 3.0],
             [5.0, 5.0, 6.0, 6.0],
         ]);
-        let iou = pairwise_iou(b.swap_dims(1, 2));
-        let iou = iou
-            .into_data()
-            .convert::<f32>()
-            .try_into_vec::<f32>()
-            .unwrap();
+        let iou = tensor_to_vec_as::<f32, _>(&pairwise_iou(b.swap_dims(1, 2)));
         let expected = [1.0, 1.0 / 7.0, 0.0, 1.0 / 7.0, 1.0, 0.0, 0.0, 0.0, 1.0];
-        for (a, e) in iou.iter().zip(expected) {
-            assert!((a - e).abs() < 1e-6, "{iou:?}");
-        }
+        assert_close_to_vec(&iou, &expected, 1e-6);
     }
 
     /// A chain: box 0 suppresses box 1, which would have suppressed box 2;
@@ -517,16 +512,8 @@ mod tests {
         let n = 200;
         let xy = seeded_tensor::<2>(7, [n, 2], Distribution::Uniform(0.0, 40.0), &device);
         let wh = seeded_tensor::<2>(8, [n, 2], Distribution::Uniform(4.0, 16.0), &device);
-        let xy = xy
-            .into_data()
-            .convert::<f32>()
-            .try_into_vec::<f32>()
-            .unwrap();
-        let wh = wh
-            .into_data()
-            .convert::<f32>()
-            .try_into_vec::<f32>()
-            .unwrap();
+        let xy = tensor_to_vec_as::<f32, _>(&xy);
+        let wh = tensor_to_vec_as::<f32, _>(&wh);
         let corners: Vec<[f32; 4]> = (0..n)
             .map(|i| {
                 let (x, y, w, h) = (xy[2 * i], xy[2 * i + 1], wh[2 * i], wh[2 * i + 1]);
@@ -534,11 +521,7 @@ mod tests {
             })
             .collect();
         let s = seeded_tensor::<2>(9, [3, n], Distribution::Uniform(0.0, 1.0), &device);
-        let s = s
-            .into_data()
-            .convert::<f32>()
-            .try_into_vec::<f32>()
-            .unwrap();
+        let s = tensor_to_vec_as::<f32, _>(&s);
         let rows: Vec<Vec<f32>> = s.chunks(n).map(<[f32]>::to_vec).collect();
 
         for config in [
@@ -607,11 +590,12 @@ mod tests {
                 [x, 0.0, x + 4.0, 4.0]
             })
             .collect();
-        let s = seeded_tensor::<2>(11, [7, n], Distribution::Uniform(0.0, 1.0), &device)
-            .into_data()
-            .convert::<f32>()
-            .try_into_vec::<f32>()
-            .unwrap();
+        let s = tensor_to_vec_as::<f32, _>(&seeded_tensor::<2>(
+            11,
+            [7, n],
+            Distribution::Uniform(0.0, 1.0),
+            &device,
+        ));
         let rows: Vec<Vec<f32>> = s.chunks(n).map(<[f32]>::to_vec).collect();
         for (k, confidence) in [(1000, 0.25), (30, 0.25), (50, 0.9)] {
             let config = BoxSelectionConfig::new()

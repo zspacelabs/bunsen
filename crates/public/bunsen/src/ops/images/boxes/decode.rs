@@ -268,17 +268,13 @@ pub fn decode_boxes(
 
 #[cfg(test)]
 mod tests {
-    use burn::tensor::Tolerance;
-
     use super::*;
-    use crate::support::testing::cpu_device;
-
-    fn host<const D: usize>(t: Tensor<D>) -> Vec<f32> {
-        t.into_data()
-            .convert::<f32>()
-            .try_into_vec::<f32>()
-            .unwrap()
-    }
+    use crate::support::testing::{
+        ROUNDING,
+        assert_tensor_close_to_vec,
+        cpu_device,
+        tensor_to_vec_as,
+    };
 
     /// Points run finest level first, each row by row, at their cells'
     /// centres times the level's stride.
@@ -289,14 +285,14 @@ mod tests {
             grid_points(&[[2, 3], [1, 2]], &[[8, 8], [16, 16]], 0.5, &device).unwrap();
         assert_eq!(centres.dims(), [1, 2, 8]);
         assert_eq!(
-            host(centres),
+            tensor_to_vec_as::<f32, _>(&centres),
             vec![
                 4.0, 12.0, 20.0, 4.0, 12.0, 20.0, 8.0, 24.0, // x
                 4.0, 4.0, 4.0, 12.0, 12.0, 12.0, 8.0, 8.0, // y
             ]
         );
         assert_eq!(
-            host(strides),
+            tensor_to_vec_as::<f32, _>(&strides),
             vec![
                 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 16.0, 16.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 16.0, 16.0
             ]
@@ -317,10 +313,7 @@ mod tests {
         logits[13] = 100.0;
         let raw = Tensor::<3>::from_data(TensorData::new(logits, [1, 16, 1]), &device);
         let d = binned_distances(raw, 4);
-        d.into_data().assert_approx_eq::<f32>(
-            &TensorData::new(vec![3.0f32, 0.0, 1.5, 1.0], [1, 4, 1]),
-            Tolerance::default(),
-        );
+        assert_tensor_close_to_vec(&d, &[3.0, 0.0, 1.5, 1.0], ROUNDING);
     }
 
     /// Corners are the point minus left and top, plus right and bottom,
@@ -336,7 +329,7 @@ mod tests {
         // The point is (8, 4): x1 = 8 - 16, y1 = 4 - 16, x2 = 8 + 48, y2 = 4 +
         // 32.
         assert_eq!(
-            host(distances_to_boxes(d, centres, strides)),
+            tensor_to_vec_as::<f32, _>(&distances_to_boxes(d, centres, strides)),
             vec![-8.0, -12.0, 56.0, 36.0]
         );
     }
@@ -364,7 +357,7 @@ mod tests {
         let corners = decode_boxes(&[fine, coarse], &[[8, 8], [16, 16]], &config).unwrap();
         // Centres: (4, 4) and (12, 4) at stride 8; (8, 8) at stride 16.
         assert_eq!(
-            host(corners),
+            tensor_to_vec_as::<f32, _>(&corners),
             vec![
                 4.0 - 8.0,
                 12.0 - 16.0,
@@ -409,7 +402,7 @@ mod reference_tests {
     use crate::support::testing::{
         ToyFixture,
         assert_io_close,
-        performance_device,
+        guarded_performance_device,
         testdata,
     };
 
@@ -419,7 +412,7 @@ mod reference_tests {
     #[test]
     #[serial]
     fn test_decode_is_the_references() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let fixture = ToyFixture::load(testdata!("yolo/toy_v8_det.safetensors"), &device);
         let maps = |key: &str| -> Vec<Tensor<4>> {
             (0..3).map(|i| fixture.io(&format!("{key}_{i}"))).collect()

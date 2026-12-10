@@ -7,6 +7,7 @@ use crate::{
         OlmicroLayerKind,
         OlmoeContractConfig,
     },
+    support::testing::assert_config_eq,
 };
 
 /// Each `OLMoE` checkpoint name's module path: the pre-norm's two norms, the
@@ -115,10 +116,10 @@ fn test_olmoe_config() {
     assert!(!moe.norm_top_k);
     assert_eq!((c.rms_eps, c.rope_theta), (1e-5, 10_000.0));
     assert!(!c.tied_head);
-    assert_eq!(
-        format!("{c:?}"),
-        format!("{:?}", OlmoeContractConfig::olmoe_1b_7b()),
-        "the 0924 is the prefab"
+    assert_config_eq(
+        "the 0924 is the prefab",
+        &c,
+        &OlmoeContractConfig::olmoe_1b_7b(),
     );
 }
 

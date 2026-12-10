@@ -241,6 +241,7 @@ mod tests {
             maps::MapSeq2dMeta,
         },
         errors::testing::ErrorMatcher,
+        support::testing::expect_variant,
     };
 
     /// `YOLO26` at n's scale: both passes; a depth head of width 256 over the
@@ -254,9 +255,10 @@ mod tests {
         let structure = policy.try_to_dense().unwrap();
         assert_eq!(structure.fusion.passes.len(), 2);
         assert_eq!(structure.fusion.out_channels(), [64, 128, 256]);
-        let [DenseHeadConfig::Map(head)] = structure.heads.as_slice() else {
-            panic!("one map head");
-        };
+        expect_variant!(
+            let [DenseHeadConfig::Map(head)] = structure.heads.as_slice(),
+            "one map head",
+        );
         assert_eq!(head.name(), YOLO_DEPTH_SET);
         assert_eq!(head.in_channels(), [64, 128, 256]);
         assert_eq!(head.try_fused_channels().unwrap(), [256, 256, 256]);
@@ -296,13 +298,13 @@ mod tests {
         let v26 = YoloDepthEstimatorContractConfig::new(YoloGeneration::V26, scale);
         for width in [0, 30] {
             ErrorMatcher::illegal()
-                .message_contains("head_width")
+                .constraint("YoloDepthEstimatorContractConfig", "head_width")
                 .assert_err(&v26.clone().with_head_width(width).try_to_dense());
         }
         let mut no_width = v26;
         no_width.scale = YoloScaleConfig::new(0.0, 0.25, 1024);
         ErrorMatcher::illegal()
-            .message_contains("scale")
+            .constraint("YoloDepthEstimatorContractConfig", "scale")
             .assert_err(&no_width.try_to_dense());
     }
 }

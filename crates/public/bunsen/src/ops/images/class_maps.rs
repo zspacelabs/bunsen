@@ -118,8 +118,8 @@ mod tests {
 
     use super::*;
     use crate::support::testing::{
+        guarded_performance_device,
         int_tensor_to_vec,
-        performance_device,
         seeded_tensor,
         tensor_to_vec_as,
         torch_bilinear_resize,
@@ -138,11 +138,12 @@ mod tests {
     ) -> Vec<(usize, f32)> {
         let maps: Vec<Vec<f32>> = (0..classes)
             .map(|c| {
-                let resized = torch_bilinear_resize(&logits[c * h * w..][..h * w], [h, w], input);
+                let resized =
+                    torch_bilinear_resize(&logits[c * h * w..][..h * w], [h, w], input, false);
                 let cut: Vec<f32> = (0..ch)
                     .flat_map(|y| resized[(oy + y) * input[1] + ox..][..cw].to_vec())
                     .collect();
-                torch_bilinear_resize(&cut, [ch, cw], size)
+                torch_bilinear_resize(&cut, [ch, cw], size, false)
             })
             .collect();
         (0..size[0] * size[1])
@@ -166,7 +167,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_class_map_is_the_hosts() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let dims = [5, 6, 8];
         let (input, offset, content, size) = ([24, 32], [4, 0], [16, 32], [20, 12]);
         let logits = seeded_tensor::<3>(3, dims, Distribution::Normal(0.0, 1.0), &device);
@@ -206,7 +207,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_one_class_is_its_sign() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let logits = seeded_tensor::<3>(4, [1, 6, 8], Distribution::Normal(0.0, 1.0), &device);
         let host = tensor_to_vec_as::<f32, 3>(&logits);
         let got = int_tensor_to_vec(&class_map(logits, [6, 8], [0, 0], [6, 8], [6, 8]));
@@ -216,9 +217,10 @@ mod tests {
 
     /// A content span past the input's edge is refused.
     #[test]
+    #[serial]
     #[should_panic(expected = "outside the input")]
     fn test_the_content_must_fit() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let logits = Tensor::<3>::zeros([2, 3, 4], &device);
         class_map(logits, [24, 32], [10, 0], [16, 32], [4, 4]);
     }

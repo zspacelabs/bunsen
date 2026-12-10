@@ -468,10 +468,7 @@ mod tests {
                 InterpolateMode,
             },
         },
-        tensor::{
-            Distribution,
-            Tolerance,
-        },
+        tensor::Distribution,
     };
     use serial_test::serial;
 
@@ -493,7 +490,10 @@ mod tests {
         },
         errors::testing::ErrorMatcher,
         support::testing::{
+            ROUNDING,
+            assert_tensors_close,
             cpu_device,
+            expect_variant,
             seeded_tensor,
         },
     };
@@ -570,13 +570,12 @@ mod tests {
         let merged = levels[0].clone()
             + repeat(head.merge[0].forward(levels[1].clone()), 2)
             + repeat(head.merge[1].forward(levels[2].clone()), 4);
-        head.forward_merged(levels.clone())
-            .into_data()
-            .assert_approx_eq::<f32>(&merged.clone().into_data(), Tolerance::default());
+        assert_tensors_close(&head.forward_merged(levels.clone()), &merged, ROUNDING);
 
-        let PyramidResample::Transposed(up) = head.upsample.as_ref().unwrap() else {
-            panic!("a transposed conv");
-        };
+        expect_variant!(
+            let PyramidResample::Transposed(up) = head.upsample.as_ref().unwrap(),
+            "a transposed conv",
+        );
         let expected = head
             .post
             .as_ref()
@@ -584,8 +583,7 @@ mod tests {
             .forward(up.forward(head.pre.forward(merged)));
         let out = head.forward(levels);
         assert_eq!(out.dims(), [2, 3, 16, 24]);
-        out.into_data()
-            .assert_approx_eq::<f32>(&expected.into_data(), Tolerance::default());
+        assert_tensors_close(&out, &expected, ROUNDING);
     }
 
     /// Three levels (4, 6, 8 channels) through a feature pyramid network of
@@ -655,8 +653,7 @@ mod tests {
         );
         let out = head.forward(levels);
         assert_eq!(out.dims(), [2, 2, 16, 24]);
-        out.into_data()
-            .assert_approx_eq::<f32>(&expected.into_data(), Tolerance::default());
+        assert_tensors_close(&out, &expected, ROUNDING);
     }
 
     /// A fusion on other levels than the head's, and a merge or `pre` on the

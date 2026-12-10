@@ -466,10 +466,7 @@ mod tests {
             conv::Conv2dConfig,
             pool::MaxPool2dConfig,
         },
-        tensor::{
-            Distribution,
-            Tolerance,
-        },
+        tensor::Distribution,
     };
     use serial_test::serial;
 
@@ -488,6 +485,8 @@ mod tests {
             text,
         },
         support::testing::{
+            IDENTICAL,
+            assert_tensors_close,
             cpu_device,
             seeded_tensor,
         },
@@ -656,9 +655,10 @@ mod tests {
             .with_layer_scale(Some(1e-6))
             .init(&device);
         let scale = r.scale.as_ref().expect("a layer scale");
-        scale.val().into_data().assert_approx_eq::<f32>(
-            &Tensor::<1>::full([4], 1e-6, &device).into_data(),
-            Tolerance::absolute(1e-12),
+        assert_tensors_close(
+            &scale.val(),
+            &Tensor::<1>::full([4], 1e-6, &device),
+            IDENTICAL,
         );
         let gamma = seeded_tensor::<1>(5, [4], Distribution::Default, &device);
         r.scale = Some(Param::from_tensor(gamma.clone()));
