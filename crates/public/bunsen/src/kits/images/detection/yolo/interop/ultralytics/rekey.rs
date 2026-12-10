@@ -1,36 +1,19 @@
 //! The state-dict names.
 
-use alloc::{
-    format,
-    string::{
-        String,
-        ToString,
-    },
-    vec,
-    vec::Vec,
-};
+use alloc::string::String;
 
 use crate::{
-    blocks::{
-        images::{
-            models::dense_prediction::DenseBackboneConfig,
-            pyramid::PyramidResampleConfig,
-        },
-        maps::MapSeq2dConfig,
-    },
     burner::module::Rekey,
-    errors::{
-        BunsenError,
-        BunsenResult,
-    },
+    errors::BunsenResult,
     kits::images::{
         detection::yolo::YoloDetectorContractConfig,
         support::ultralytics::{
             YoloGeneration,
             interop::{
+                UltralyticsLayerTable,
                 ultralytics_conv_rekey,
+                ultralytics_dense_layers,
                 ultralytics_layers_rekey,
-                ultralytics_step_rekey,
             },
         },
     },
@@ -115,60 +98,10 @@ pub fn yolo_detector_head_layer(config: &YoloDetectorContractConfig) -> BunsenRe
     Ok(layers(config)?.1)
 }
 
-/// A checkpoint's layers: each layer's index, the path its names mount
-/// at, and its names.
-type LayerTable = Vec<(usize, String, Rekey)>;
-
 /// The layer table: each layer's index, path and names; and the head's
 /// index.
-fn layers(config: &YoloDetectorContractConfig) -> BunsenResult<(LayerTable, usize)> {
-    let structure = config.try_to_dense()?;
-    let DenseBackboneConfig::ConvNet(net) = &structure.backbone;
-    let mut layers = vec![(
-        0,
-        "backbone.stem.steps.0.".to_string(),
-        ultralytics_conv_rekey(),
-    )];
-    for (k, stage) in net.stages.iter().enumerate() {
-        for (j, step) in stage.steps.iter().enumerate() {
-            layers.push((
-                layers.len(),
-                format!("backbone.stages.{k}.steps.{j}."),
-                ultralytics_step_rekey(step),
-            ));
-        }
-    }
-    // Each fusion step is three layers: its resample, its concat, its fuse.
-    let mut index = layers.len();
-    let seq = |layers: &mut Vec<_>, index: &mut usize, seq: &MapSeq2dConfig, at| {
-        for (j, step) in seq.steps.iter().enumerate() {
-            layers.push((
-                *index,
-                format!("{at}.steps.{j}."),
-                ultralytics_step_rekey(step),
-            ));
-            *index += 1;
-        }
-    };
-    for (p, pass) in structure.fusion.passes.iter().enumerate() {
-        for (s, step) in pass.steps.iter().enumerate() {
-            let at = format!("fusion.passes.{p}.steps.{s}");
-            match &step.resample {
-                PyramidResampleConfig::Nearest(_) => index += 1,
-                PyramidResampleConfig::Steps(steps) => {
-                    seq(&mut layers, &mut index, steps, format!("{at}.resample"));
-                }
-                PyramidResampleConfig::Transposed(_) => {
-                    return Err(BunsenError::unsupported(
-                        "a transposed-conv resample in a YOLO fusion",
-                    ));
-                }
-            }
-            index += 1;
-            seq(&mut layers, &mut index, &step.fuse, format!("{at}.fuse"));
-        }
-    }
-    let head = index;
+fn layers(config: &YoloDetectorContractConfig) -> BunsenResult<(UltralyticsLayerTable, usize)> {
+    let (mut layers, head) = ultralytics_dense_layers(&config.try_to_dense()?)?;
     layers.push((head, String::new(), head_rekey(config.generation)));
     Ok((layers, head))
 }
@@ -178,10 +111,8 @@ fn layers(config: &YoloDetectorContractConfig) -> BunsenResult<(LayerTable, usiz
 /// [`DensePredictionModel`](crate::blocks::images::models::dense_prediction::DensePredictionModel)'s
 /// paths, the batch norms' counters and the head's bin table dropped.
 ///
-/// The checkpoint numbers its layers in order: the backbone (layer 0 the
-/// stem's conv, then each stage's steps); then each fusion step's three
-/// layers (its resample, which a nearest upsample has no weights for; its
-/// concat; its fuse); then the head.
+/// The checkpoint numbers its layers in order: the backbone and the fusion
+/// ([`ultralytics_dense_layers`]), then the head.
 ///
 /// | layers | ultralytics | bunsen |
 /// |---|---|---|
