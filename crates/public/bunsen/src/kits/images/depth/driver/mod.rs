@@ -1,0 +1,24 @@
+//! # The depth-estimation driver
+//!
+//! What every depth model shares, whatever its kit. A depth model is an
+//! [`ImageDensePredictor`](crate::kits::images::support::dense::ImageDensePredictor);
+//! its card's [`ImageDepthCard`](crate::kits::images::support::card::ImageDepthCard)
+//! names its depth set and how its reference resizes it.
+//!
+//! - [`try_estimate_depth`]: a batch of model inputs, with each image's
+//!   [`ImageGeometry`](crate::kits::images::support::transform::ImageGeometry),
+//!   to a [`DepthMap`] per source image: the model's map resized to the input,
+//!   cut to the image, resized to the source
+//!   ([`maps_to_source`](crate::ops::images::source_maps::maps_to_source)).
+//! - `try_estimate_depth_files` (feature `images`): image files through the
+//!   card's eval transform, one at a time, to their depth maps.
+
+mod estimate;
+#[cfg(feature = "images")]
+mod estimate_files;
+#[cfg(feature = "testing")]
+pub mod testing;
+
+pub use estimate::*;
+#[cfg(feature = "images")]
+pub use estimate_files::*;

@@ -1,0 +1,9 @@
+//! # Depth estimation
+//!
+//! Image models that estimate each pixel's distance from the camera.
+//!
+//! - [`driver`]: what every depth model shares, whatever its kit: images
+//!   through a dense predictor's depth map to a [`DepthMap`](driver::DepthMap)
+//!   per source image, in metres.
+
+pub mod driver;
