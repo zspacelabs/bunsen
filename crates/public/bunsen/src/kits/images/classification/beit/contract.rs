@@ -8,7 +8,6 @@ use crate::{
         mixers::TokenMixerConfig,
         models::vision_encoder::{
             VisionEncoderMeta,
-            VisionEncoderStackConfig,
             VisionEncoderStructureConfig,
         },
     },
@@ -77,9 +76,7 @@ impl ToStructureConfig for BeitContractConfig {
         let bias = self
             .rel_pos_bias
             .then(|| GridPositionBiasConfig::new(structure.grid()).with_class_token(true));
-        let VisionEncoderStackConfig::Decoder(stack) = &mut structure.stack else {
-            unreachable!("a ViT's transformer is a decoder stack");
-        };
+        let stack = structure.stack.try_decoder_mut()?;
         for layer in &mut stack.layers {
             if let TokenMixerConfig::Attention(attn) = &mut layer.attn {
                 attn.key_bias = Some(false);

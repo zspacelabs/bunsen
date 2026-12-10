@@ -236,7 +236,7 @@ fn pool_padding(
     }
 }
 
-/// A pool's output resolution.
+/// A pool's output resolution; a zero kernel or stride refused.
 fn pool_resolution(
     padding: &PaddingConfig2d,
     kernel: [usize; 2],
@@ -245,6 +245,12 @@ fn pool_resolution(
     ceil_mode: bool,
     input_resolution: [usize; 2],
 ) -> BunsenResult<[usize; 2]> {
+    if kernel.contains(&0) {
+        return Err(ConstraintError::zero_or_empty("MapStep2d", "pool.kernel_size").into());
+    }
+    if stride.contains(&0) {
+        return Err(ConstraintError::zero_or_empty("MapStep2d", "pool.strides").into());
+    }
     let pads = pool_padding(padding, kernel, stride, dilation, input_resolution);
     let mut out = [0; 2];
     for d in 0..2 {
@@ -435,7 +441,18 @@ impl ModuleInit<MapStep2d> for MapStep2dConfig {
         Ok(match self {
             Self::Conv(c) => MapStep2d::Conv(c.try_init(device)?),
             Self::PreActConv(c) => MapStep2d::PreActConv(c.try_init(device)?),
-            Self::NormAct(c) => MapStep2d::NormAct(c.try_init(c.norm.num_features(), device)?),
+            Self::NormAct(c) => {
+                // The identity has no features; any other norm states its own.
+                let features = c.norm.num_features();
+                if features == 0 && c.norm.axis().is_some() {
+                    return Err(ConstraintError::zero_or_empty(
+                        "MapStep2dConfig",
+                        "NormAct.norm.num_features",
+                    )
+                    .into());
+                }
+                MapStep2d::NormAct(c.try_init(features, device)?)
+            }
             Self::Act(c) => MapStep2d::Act(c.try_init(device)?),
             Self::MaxPool(c) => MapStep2d::MaxPool(c.init()),
             Self::AvgPool(c) => MapStep2d::AvgPool(c.init()),
@@ -904,6 +921,35 @@ mod tests {
         let pool = MapStep2dConfig::MaxPool(MaxPool2dConfig::new([5, 5]));
         crate::errors::testing::ErrorMatcher::illegal()
             .assert_err(&pool.try_output_resolution([4, 9]));
+    }
+
+    /// A pool of a zero kernel or stride is refused, not divided by.
+    #[test]
+    fn test_pool_zero_kernel_or_stride() {
+        let zero_kernel = MapStep2dConfig::MaxPool(MaxPool2dConfig::new([0, 3]));
+        crate::errors::testing::ErrorMatcher::illegal()
+            .constraint("MapStep2d", "pool.kernel_size")
+            .assert_err(&zero_kernel.try_output_resolution([8, 8]));
+        let zero_stride =
+            MapStep2dConfig::AvgPool(AvgPool2dConfig::new([2, 2]).with_strides([2, 0]));
+        crate::errors::testing::ErrorMatcher::illegal()
+            .constraint("MapStep2d", "pool.strides")
+            .assert_err(&zero_stride.try_output_resolution([8, 8]));
+    }
+
+    /// A norm-and-activation step whose norm states no features is refused
+    /// at init, unless the norm is the identity, which has none.
+    #[test]
+    #[serial]
+    fn test_norm_act_of_no_features() {
+        let device = cpu_device();
+        let unset = MapStep2dConfig::NormAct(NormActConfig::new(BatchNormConfig::new(0).into()));
+        crate::errors::testing::ErrorMatcher::illegal()
+            .constraint("MapStep2dConfig", "NormAct.norm.num_features")
+            .assert_err(&unset.try_init(&device));
+        let identity =
+            MapStep2dConfig::NormAct(NormActConfig::new(BunsenNormalizationConfig::Identity));
+        assert!(identity.try_init(&device).is_ok());
     }
 
     /// A SAME average pool counts its zero padding, as timm's does: a map of

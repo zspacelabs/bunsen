@@ -26,7 +26,10 @@ use crate::{
         ModuleInit,
         Rekey,
     },
-    errors::BunsenResult,
+    errors::{
+        BunsenResult,
+        ConstraintError,
+    },
 };
 
 /// A vision encoder's transformer: the config of a [`VisionEncoderStack`].
@@ -97,6 +100,22 @@ impl VisionEncoderStackConfig {
             Self::Decoder(stack) => Some(stack),
             Self::CrossCovariance(_) => None,
         }
+    }
+
+    /// The decoder stack, to change: what a policy that adjusts a `ViT`'s
+    /// layers takes.
+    ///
+    /// # Errors
+    /// A [`ConstraintError`] when the stack is not a decoder stack.
+    pub fn try_decoder_mut(&mut self) -> BunsenResult<&mut DecoderStackStructureConfig> {
+        self.decoder_mut().ok_or_else(|| {
+            ConstraintError::custom(
+                "VisionEncoderStackConfig",
+                "stack",
+                "a decoder stack, which a cross-covariance stack is not",
+            )
+            .into()
+        })
     }
 }
 
