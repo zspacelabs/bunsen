@@ -32,9 +32,8 @@ use crate::blocks::{
     },
 };
 
-/// Which generation's layer tables a YOLO model is built from. The
-/// variants describe the classification tables; a detection kit's tables
-/// extend them.
+/// Which generation's layer tables a YOLO model is built from: its backbone,
+/// and the detection, semantic segmentation and depth tables built on it.
 #[derive(Config, Debug, Copy, PartialEq, Eq)]
 pub enum YoloGeneration {
     /// `YOLOv8`: a stem conv, then four stages of a strided conv and a

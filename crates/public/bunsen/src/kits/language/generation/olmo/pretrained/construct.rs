@@ -47,7 +47,7 @@ use crate::{
 
 /// How an Olmicro pretrained is built: its safetensors checkpoint (one file or
 /// shards) read into the geometry its `config.json` gives
-/// ([`olmicro_config`]), or else the prefab its row names, in the dtype the
+/// ([`olmicro_config`]), in the dtype the
 /// load policy resolves; bundled with the positions the `config.json` says
 /// it was trained on, and every file of the checkpoint by its key.
 ///

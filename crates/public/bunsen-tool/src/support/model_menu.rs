@@ -1,7 +1,10 @@
+//! [`ModelMenu`]: the builds a command chooses its model among.
+
 use std::fmt::Write as _;
 
 use bunsen::{
     data::catalog::{
+        BunsenCatalogStack,
         CatalogErrorExt,
         CatalogName,
         ResolvedBuild,
@@ -142,7 +145,7 @@ impl ModelMenu {
     /// [`DEVICE_GIGABYTES`](crate::support::DEVICE_GIGABYTES).
     fn env<'a>(
         &self,
-        stack: &'a bunsen::data::catalog::BunsenCatalogStack,
+        stack: &'a BunsenCatalogStack,
         tags: Option<&'a DeviceSizeTags>,
     ) -> BunsenResult<SelectEnv<'a>> {
         match tags {

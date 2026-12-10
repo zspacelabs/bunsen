@@ -339,7 +339,8 @@ pub struct ImageModelConstruct<M> {
     /// The model, its weights loaded.
     pub model: M,
 
-    /// The model's eval transform and labels.
+    /// The model's card: its eval transform, its labels, and its task's
+    /// decode (a detector's, a segmenter's, a depth model's), if any.
     pub card: ImageModelCard,
 }
 
