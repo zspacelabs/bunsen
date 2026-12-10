@@ -132,10 +132,11 @@ enum Command {
     /// The builds this binary runs, in brief: by command, contract and
     /// publisher.
     ///
-    /// One section per command that runs builds (`asr`, `chat`, `decide`); in
-    /// each, the builds by contract, then by publisher, each by its full name
-    /// with its size, dtypes, preset axes (the default starred) and aliases,
-    /// and its description wrapped below it.
+    /// One section per command that runs builds (`asr`, `tts`, `chat`,
+    /// `generate`, `decide`, and `images classify`, `detect`, `segment` and
+    /// `depth`); in each, the builds by contract, then by publisher, each by
+    /// its full name with its size, dtypes, preset axes (the default starred)
+    /// and aliases, and its description wrapped below it.
     Summary(SummaryCommand),
 
     /// The backends this build can run on and their default devices, as YAML or
