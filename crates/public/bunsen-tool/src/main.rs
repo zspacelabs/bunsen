@@ -47,9 +47,10 @@ use clap::{
 /// nanochat checkpoint; `bunsen-tool generate` continues a text with a base
 /// model; `bunsen-tool decide` answers typed questions about a
 /// context with a Laya decision model; `bunsen-tool images` classifies
-/// images, computes their features, finds the objects in them and labels
-/// their pixels (`images classify`, `images embed`, `images detect`, `images
-/// segment`); `bunsen-tool text` normalizes
+/// images, computes their features, finds the objects in them, labels their
+/// pixels and estimates their depth (`images classify`, `images embed`,
+/// `images detect`, `images segment`, `images depth`); `bunsen-tool text`
+/// normalizes
 /// text on
 /// its own; `bunsen-tool cache` manages the weights
 /// cache every command loads through; `bunsen-tool summary` lists the builds
@@ -98,11 +99,12 @@ enum Command {
     /// (`decide list`, `decide fetch`).
     Decide(DecideCommandGroup),
 
-    /// Images: classification, features, objects and pixel classes.
+    /// Images: classification, features, objects, pixel classes and depth.
     ///
     /// One command per task: top classes (`images classify`), pooled features
-    /// (`images embed`), objects (`images detect`) and a class per pixel
-    /// (`images segment`), each with its checkpoints.
+    /// (`images embed`), objects (`images detect`), a class per pixel (`images
+    /// segment`) and a depth per pixel (`images depth`), each with its
+    /// checkpoints.
     Images(ImagesCommandGroup),
 
     /// Text normalization on its own: what TTS speaks and WER compares.
@@ -261,7 +263,7 @@ mod tests {
             Args::try_parse_from(argv).unwrap_or_else(|e| panic!("{argv:?}: {e}"));
         }
         assert!(Args::try_parse_from(["bunsen-tool", "images", "classify", "run"]).is_err());
-        for top in ["classify", "embed", "detect", "segment"] {
+        for top in ["classify", "embed", "detect", "segment", "depth"] {
             assert!(Args::try_parse_from(["bunsen-tool", top, "run", "cat.jpg"]).is_err());
         }
     }
@@ -379,6 +381,49 @@ mod tests {
                 .into_iter()
                 .chain(flags.iter().copied())
                 .chain(["street.jpg"]);
+            assert!(Args::try_parse_from(argv).is_err(), "{flags:?}");
+        }
+    }
+
+    /// `images depth`'s commands parse; `--maps` and `--map-dir` need each
+    /// other.
+    #[test]
+    fn test_depth_parses() {
+        for argv in [
+            &[
+                "bunsen-tool",
+                "images",
+                "depth",
+                "run",
+                "--model",
+                "ultralytics/yolo26s-depth",
+                "--maps",
+                "png16,raw,color",
+                "--map-dir",
+                "out",
+                "--format",
+                "json",
+                "room.jpg",
+                "bus.png",
+            ][..],
+            &["bunsen-tool", "images", "depth", "run", "room.jpg"],
+            &["bunsen-tool", "images", "depth", "list", "--urls"],
+            &[
+                "bunsen-tool",
+                "images",
+                "depth",
+                "fetch",
+                "ultralytics/yolo26n-depth",
+            ],
+        ] {
+            Args::try_parse_from(argv).unwrap_or_else(|e| panic!("{argv:?}: {e}"));
+        }
+        assert!(Args::try_parse_from(["bunsen-tool", "images", "depth", "run"]).is_err());
+        for flags in [&["--maps", "color"][..], &["--map-dir", "out"]] {
+            let argv = ["bunsen-tool", "images", "depth", "run"]
+                .into_iter()
+                .chain(flags.iter().copied())
+                .chain(["room.jpg"]);
             assert!(Args::try_parse_from(argv).is_err(), "{flags:?}");
         }
     }

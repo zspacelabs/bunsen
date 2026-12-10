@@ -296,6 +296,15 @@ pub fn kinds() -> BunsenResult<Vec<Kind>> {
                 bunsen::kits::images::segmentation::yolo::pretrained::default_yolo_sem_factory()?,
             )],
         },
+        Kind {
+            name: "depth",
+            command: "images depth",
+            title: "Depth Estimation",
+            families: vec![Family::of(
+                "yolo-depth",
+                bunsen::kits::images::depth::yolo::pretrained::default_yolo_depth_factory()?,
+            )],
+        },
     ]);
     Ok(kinds)
 }
