@@ -56,9 +56,22 @@ mod tests {
         kits::images::detection::yolo::YoloDetectorContractConfig,
     };
 
-    /// Every row is `ultralytics/{prefab}`: it states its prefab's geometry,
-    /// and is the release file of its name, fp16, pinned, AGPL-3.0 (its
-    /// class names are the file's own).
+    /// `value` with every object's `null` fields removed, as the catalog
+    /// writes an optional field it does not set.
+    fn without_nulls(value: serde_json::Value) -> serde_json::Value {
+        match value {
+            serde_json::Value::Object(map) => map
+                .into_iter()
+                .filter(|(_, v)| !v.is_null())
+                .map(|(k, v)| (k, without_nulls(v)))
+                .collect(),
+            other => other,
+        }
+    }
+
+    /// Every row is `ultralytics/{prefab}`: it states its prefab's geometry
+    /// (its unset optional fields absent), and is the release file of its
+    /// name, fp16, pinned, AGPL-3.0 (its class names are the file's own).
     #[test]
     fn test_every_row_is_a_pinned_release_file_of_its_prefab() {
         let factory = default_yolo_det_factory().unwrap();
@@ -80,7 +93,10 @@ mod tests {
             let geometry = &row.args.get(GEOMETRY).expect("a stated geometry").value;
             assert_eq!(
                 *geometry,
-                serde_json::to_value(YoloDetectorContractConfig::expect_prefab(prefab)).unwrap(),
+                without_nulls(
+                    serde_json::to_value(YoloDetectorContractConfig::expect_prefab(prefab))
+                        .unwrap()
+                ),
                 "{name}"
             );
             let checkpoint = map.get(CHECKPOINT).unwrap();

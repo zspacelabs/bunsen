@@ -45,6 +45,14 @@ this file.
   the second's), `decoded` (the first copy's), and `top_k`, the head's own top-k selection of the
   second copy (its 10 best (point, class) pairs, `[batch, 10, 6]`: corners in input pixels, score,
   class).
+- `toy_26_seg`: `toy_26_det`'s table with the YOLO26 segmentation head (8 mask coefficients, the
+  prototype branch at the nominal 256 scaled, 32): its answers add each copy's raw mask-coefficient
+  maps per level (`mask_*`, `mask_o2o_*`), `prototypes` (`[batch, 8, 16, 24]`, stride 4), and
+  `top_k_masks`, the package's masks for the `top_k` rows (`[batch, 10, 64, 96]`, 0 or 1: the
+  rows' coefficients over the prototypes, resized to the input, above 0, cropped to the boxes; as
+  its predictor assembles them, in float32). An untrained head's direct distances make boxes whose
+  corners cross, which crop every mask empty; the masks are cropped to `top_k_mask_boxes`
+  instead, each row's box with its corners ordered on each axis.
 
 The batch norms' gains, shifts and running statistics are random, so a misplaced norm shows. The
 reference runs in float64 on the rounded weights.
@@ -64,7 +72,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 import torch  # noqa: E402
 from ultralytics.nn.modules.block import SPPF  # noqa: E402
-from ultralytics.nn.tasks import DetectionModel  # noqa: E402
+from ultralytics.nn.tasks import DetectionModel, SegmentationModel  # noqa: E402
+from ultralytics.utils import ops  # noqa: E402
 
 from toy_fixture import (  # noqa: E402
     TESTDATA,
@@ -189,6 +198,14 @@ V26_DET = dict(
     cfg={"reg_max": 1, "end2end": True},
 )
 
+# The YOLO26 segmentation table: the detection table, its head the segmentation head (8 mask
+# coefficients for a small toy; the prototype branch at the nominal 256).
+V26_SEG = dict(
+    V26_DET,
+    head=V26_DET_HEAD[:-1] + [[[16, 19, 22], 1, "Segment26", ["nc", 8, 256]]],
+    segment=True,
+)
+
 # Each model toy's seed is its position here: a new toy goes at the end. `size` names the scale:
 # the package nests every cross-stage block's units at `m`, `l` and `x`.
 MODEL_TOYS = {
@@ -197,6 +214,7 @@ MODEL_TOYS = {
     "toy_11_det_deep": dict(table=V11_DET, scale=[1.0, 0.125, 512], shape=(2, 3, 64, 96), size="l"),
     "toy_26_det": dict(table=V26_DET, scale=[0.5, 0.125, 1024], shape=(2, 3, 64, 96)),
     "toy_26_det_deep": dict(table=V26_DET, scale=[1.0, 0.125, 512], shape=(2, 3, 64, 96), size="l"),
+    "toy_26_seg": dict(table=V26_SEG, scale=[0.5, 0.125, 1024], shape=(2, 3, 64, 96)),
 }
 
 # How many (point, class) pairs a toy's top-k keeps.
@@ -230,7 +248,8 @@ def detector(table: dict, scale: list, size: str) -> torch.nn.Module:
         "head": table["head"],
         **table.get("cfg", {}),
     }
-    model = DetectionModel(cfg, ch=3, nc=10, verbose=False)
+    kind = SegmentationModel if table.get("segment") else DetectionModel
+    model = kind(cfg, ch=3, nc=10, verbose=False)
     if table.get("activate_pool", True):
         model.model[9].cv1.act = torch.nn.SiLU()
     return model
@@ -273,6 +292,10 @@ def model_toys() -> None:
         ]
         with torch.no_grad():
             decoded, raw = model(images)
+        # A segmenter's decoded output carries its prototypes beside the predictions.
+        prototypes = None
+        if table.get("segment"):
+            decoded, prototypes = decoded
         copies = (
             {"": raw["one2many"], "_o2o": raw["one2one"]} if "one2one" in raw else {"": raw}
         )
@@ -290,16 +313,49 @@ def model_toys() -> None:
             batch, _, height, width = kept[f"level_{k}"].shape
             points = slice(start, start + height * width)
             for suffix, copy in copies.items():
-                for key, flat in (("box", copy["boxes"]), ("class", copy["scores"])):
+                maps = [("box", copy["boxes"]), ("class", copy["scores"])]
+                if prototypes is not None:
+                    maps.append(("mask", copy["mask_coefficient"]))
+                for key, flat in maps:
                     io[f"{key}{suffix}_{k}"] = flat[:, :, points].reshape(batch, -1, height, width)
             start += height * width
         assert start == decoded.shape[-1], (start, decoded.shape)
         io["decoded"] = decoded
+        if prototypes is not None:
+            io["prototypes"] = prototypes
         if "_o2o" in copies:
             head.end2end, head.max_det = True, TOY_TOP_K
             with torch.no_grad():
                 top = model(images)
-            io["top_k"] = top[0] if isinstance(top, (tuple, list)) else top
+            top = top[0] if isinstance(top, (tuple, list)) else top
+            if prototypes is not None:
+                # The rows carry their mask coefficients after the box, score and class; the
+                # predictor assembles their masks at the input's size, in float32.
+                rows, protos = top
+                io["top_k"] = rows[..., :6]
+                corners = rows[..., :4]
+                boxes = torch.cat(
+                    [
+                        torch.minimum(corners[..., :2], corners[..., 2:]),
+                        torch.maximum(corners[..., :2], corners[..., 2:]),
+                    ],
+                    -1,
+                )
+                io["top_k_mask_boxes"] = boxes
+                io["top_k_masks"] = torch.stack(
+                    [
+                        ops.process_mask(
+                            protos[b].float(),
+                            rows[b, :, 6:].float(),
+                            boxes[b].float(),
+                            images.shape[2:],
+                            upsample=True,
+                        ).double()
+                        for b in range(rows.shape[0])
+                    ]
+                )
+            else:
+                io["top_k"] = top
             head.end2end, head.max_det = False, 1000
         write(OUT / f"{name}.safetensors", io_tensors(io))
         torch.save({"model": model.half(), "epoch": -1}, OUT / f"{name}.pt")
