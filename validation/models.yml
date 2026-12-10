@@ -1384,6 +1384,43 @@ crates:
         core: false
         dtypes: [f32, bf16]
         varies: repeats yolo26m-seg at another scale
+  segmentation:
+    package: segmentation-model-validation
+    features: [checkpoints, gpu-tests]
+    models:
+      ultralytics/yolo26n-sem:
+        size: small
+        gb: 0.003
+        core: true
+        dtypes: [f32, bf16]
+        varies: YOLO26 semantic segmentation - the detector's backbone and top-down pass, a class
+          map head on the finest level, class maps through the segmentation driver (resize, cut,
+          resize, arg-max) at a 1024 letterbox
+      ultralytics/yolo26s-sem:
+        size: small
+        gb: 0.013
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo26n-sem at another scale
+      ultralytics/yolo26m-sem:
+        size: small
+        gb: 0.029
+        core: true
+        dtypes: [f32, bf16]
+        varies: YOLO26's m, l and x rule in a semantic segmenter - widths capped at 512, nested
+          backbone units
+      ultralytics/yolo26l-sem:
+        size: small
+        gb: 0.036
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo26m-sem at another scale
+      ultralytics/yolo26x-sem:
+        size: small
+        gb: 0.081
+        core: false
+        dtypes: [f32, bf16]
+        varies: repeats yolo26m-sem at another scale
   laya:
     package: laya-model-validation
     features: [checkpoints, gpu-tests]
