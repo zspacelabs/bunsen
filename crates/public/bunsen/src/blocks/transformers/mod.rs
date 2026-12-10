@@ -27,8 +27,9 @@
 //!   [`DecoderStack`](decoders::stack::DecoderStack) (pre- or post-norm, with
 //!   rotary positions or none, windowed or not); and
 //!   [`ConformerEncoderConfig`](encoders::conformer::ConformerEncoderConfig),
-//!   the `FastConformer`. [`EncoderTransformer`](encoders::EncoderTransformer)
-//!   is any of their stacks, chosen by config.
+//!   the Conformer encoder.
+//!   [`EncoderTransformer`](encoders::EncoderTransformer) is any of their
+//!   stacks, chosen by config.
 //! - [`mixers`]: [`TokenMixer`](mixers::TokenMixer), a decoder layer's token
 //!   mixer: causal self-attention, or a
 //!   [`GatedDeltaNet`](mixers::GatedDeltaNet), the linear attention of a hybrid

@@ -3,40 +3,36 @@
 //! [`VisionEncoderModel`]: an optional conv [`VisionBackbone`], a
 //! [`VisionPatchEmbed`] (a strided
 //! [`PatchEmbed`](crate::blocks::images::patching::patch_embed::PatchEmbed),
-//! or `XCiT`'s conv stem,
+//! or a conv stem,
 //! [`ConvPatchEmbed`](crate::blocks::images::patching::conv_patch_embed::ConvPatchEmbed)),
 //! [`PrefixTokens`](crate::blocks::images::patching::prefix_tokens::PrefixTokens)
 //! (the class, distillation and register tokens, and the learnt position
 //! embedding), a [`VisionEncoderStack`] (a bidirectional
 //! [`DecoderStack`](crate::blocks::transformers::decoders::stack::DecoderStack),
-//! or `XCiT`'s
+//! or a
 //! [`CrossCovarianceStack`](crate::blocks::transformers::encoders::cross_covariance::CrossCovarianceStack)),
-//! a [`ClassAttentionTail`] for `CaiT` and `XCiT`, a [`TokenPool`], and the
-//! image models'
+//! an optional [`ClassAttentionTail`], a [`TokenPool`], and the image models'
 //! [`ClassifierHead`](crate::blocks::images::models::classifier_head::ClassifierHead).
-//! It has the shape of timm's `VisionTransformer`, and is built from a
-//! family's policy.
+//! It is built from a family's policy.
 //!
 //! ## The forward
 //!
-//! As timm's `forward_features` and `forward_head`:
+//! The features, then the head:
 //!
 //! 1. the patch embedding cuts the image into patches, one token each; a
-//!    hybrid's conv backbone runs first (timm's `HybridEmbed`), and the patch
-//!    embedding cuts its last map;
+//!    hybrid's conv backbone runs first, and the patch embedding cuts its last
+//!    map;
 //! 2. the prefix tokens go before them, and the position embedding is added
 //!    (over the prefix too, or the patches alone);
-//! 3. the transformer: a decoder stack's input norm (timm's `norm_pre`), its
-//!    pre-norm layers (attention over every token, then an MLP; layer scale on
-//!    each), and its final norm; or a cross-covariance stack's blocks over the
-//!    patch grid; a class-attention tail then puts its class token before the
-//!    output tokens and runs its blocks and its norm (timm's `forward_cls`, the
-//!    final norm after it);
+//! 3. the transformer: a decoder stack's input norm, its pre-norm layers
+//!    (attention over every token, then an MLP; layer scale on each), and its
+//!    final norm; or a cross-covariance stack's blocks over the patch grid; a
+//!    class-attention tail then puts its class token before the output tokens
+//!    and runs its blocks and its norm (the final norm after it);
 //! 4. the pool (the class token, a reduction of the patch tokens, or the mean
-//!    of the class and distillation tokens), the head's norm (timm's `fc_norm`,
-//!    which replaces the final norm), and the classifier, none on a headless
-//!    model; a distilled head classifies its two tokens apart and averages the
-//!    logits.
+//!    of the class and distillation tokens), the head's norm (which replaces
+//!    the final norm), and the classifier, none on a headless model; a
+//!    distilled head classifies its two tokens apart and averages the logits.
 //!
 //! ## Parameter paths
 //!
@@ -57,6 +53,13 @@
 //! It is the one model type of the `ViT` families: a `ViT` is a
 //! `VisionEncoderModel`, built from its family's policy. CLIP's input norm is
 //! the transformer's input norm (`norm_pre`).
+//!
+//! The model has the shape of timm's `VisionTransformer`; the forward is its
+//! `forward_features` and `forward_head`. A hybrid's backbone is timm's
+//! `HybridEmbed`; the decoder stack's input norm is timm's `norm_pre`; the
+//! class-attention tail (`CaiT`'s and `XCiT`'s) is timm's `forward_cls`; the
+//! head's norm is timm's `fc_norm`. `XCiT` cuts its patches with the conv stem
+//! and runs the cross-covariance stack.
 
 mod backbone;
 mod class_tail;

@@ -195,23 +195,25 @@ impl WindowAttentionConfig {
     }
 }
 
-/// Shifted-window self-attention over a stage's fixed grid, as timm's
-/// `SwinTransformer[V2]Block._attn` and its `WindowAttention`: the
+/// Shifted-window self-attention over a stage's fixed grid: the
 /// tokens rolled back by the shift, padded to whole windows, cut into
 /// windows; multi-head attention within each window, with a per-head
 /// relative position bias and, on a shifted block, the mask that keeps the
 /// rolled-in regions apart; the windows put back, unpadded, rolled forward.
 ///
-/// Its projections are `c_q`, `c_k`, `c_v` (timm's fused `qkv`, split on
-/// load, with timm's separate `q_bias` / `v_bias` where it has them) and
-/// `c_proj` (timm's `proj`).
+/// Its projections are `c_q`, `c_k`, `c_v` and `c_proj`.
 ///
 /// Built by [`WindowAttentionConfig`].
 ///
 /// ## Discussion
 ///
-/// This is a Swin Transformer block's attention; Swin V2's keeps its query
-/// and value biases apart from the fused `qkv`, as `q_bias` / `v_bias`.
+/// This is a Swin Transformer block's attention, timm's
+/// `SwinTransformer[V2]Block._attn` and its `WindowAttention`; Swin V2's keeps
+/// its query and value biases apart from the fused `qkv`, as `q_bias` /
+/// `v_bias`. `c_q`, `c_k`, `c_v` are timm's fused `qkv`, split on load (with
+/// the separate `q_bias` / `v_bias` where it has them), and `c_proj` is its
+/// `proj`. The attention within each window is timm's
+/// `WindowAttention.forward`.
 #[derive(Module, Debug)]
 pub struct WindowAttention {
     /// The layer's index in its stack.
@@ -271,7 +273,7 @@ impl WindowAttention {
         self.c_q.weight.dims()[0]
     }
 
-    /// Attention within each window, timm's `WindowAttention.forward`.
+    /// Attention within each window.
     ///
     /// # Arguments
     ///

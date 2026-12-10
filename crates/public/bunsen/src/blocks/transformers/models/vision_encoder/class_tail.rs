@@ -45,10 +45,14 @@ use crate::{
 
 /// What a [`ClassAttentionBlock`] updates: the class token alone, or every
 /// token.
+///
+/// ## Discussion
+///
+/// [`ClassOnly`](Self::ClassOnly) is `CaiT`'s `LayerScaleBlockClassAttn`;
+/// [`AllTokens`](Self::AllTokens) is `XCiT`'s `ClassAttentionBlock`.
 #[derive(Config, Debug, Copy, PartialEq, Eq)]
 pub enum ClassAttentionUpdate {
-    /// The class token alone; the patch tokens pass through (`CaiT`'s
-    /// `LayerScaleBlockClassAttn`):
+    /// The class token alone; the patch tokens pass through:
     ///
     /// ```text
     /// c = c + γ1 ⊙ attn(norm1([c; p]))
@@ -56,7 +60,7 @@ pub enum ClassAttentionUpdate {
     /// ```
     ClassOnly,
 
-    /// Every token (`XCiT`'s `ClassAttentionBlock`): the patch tokens take
+    /// Every token: the patch tokens take
     /// their normalized selves as the attention's residual, then the second
     /// norm (on every token with `tokens_norm`, else the class token's alone)
     /// is the stream the class token's MLP adds to, its patches the
@@ -90,8 +94,7 @@ pub struct ClassAttentionBlockConfig {
     #[config(default = "ClassAttentionUpdate::ClassOnly")]
     pub update: ClassAttentionUpdate,
 
-    /// Whether each residual has a per-channel layer scale (timm's
-    /// `gamma_1`, `gamma_2`).
+    /// Whether each residual has a per-channel layer scale.
     #[config(default = true)]
     pub layer_scale: bool,
 }
@@ -142,24 +145,31 @@ impl ModuleInit<ClassAttentionBlock> for ClassAttentionBlockConfig {
 /// then its feed-forward, each residual and layer-scaled, updating the
 /// tokens as its [`update`](Self::update) says. Built by
 /// [`ClassAttentionBlockConfig`].
+///
+/// ## Discussion
+///
+/// timm names the fields `norm1` ([`attn_norm`](Self::attn_norm)), `gamma_1`
+/// ([`attn_layer_scale`](Self::attn_layer_scale)), `norm2`
+/// ([`mlp_norm`](Self::mlp_norm)) and `gamma_2`
+/// ([`mlp_layer_scale`](Self::mlp_layer_scale)).
 #[derive(Module, Debug)]
 pub struct ClassAttentionBlock {
-    /// The attention's input norm (timm's `norm1`).
+    /// The attention's input norm.
     pub attn_norm: BunsenNormalization,
 
     /// The class token's attention.
     pub attn: ClassAttention,
 
-    /// The attention residual's layer scale (timm's `gamma_1`), if any.
+    /// The attention residual's layer scale, if any.
     pub attn_layer_scale: Option<Param<Tensor<1>>>,
 
-    /// The feed-forward's norm (timm's `norm2`).
+    /// The feed-forward's norm.
     pub mlp_norm: BunsenNormalization,
 
     /// The class token's feed-forward.
     pub mlp: TransformerFeedForward,
 
-    /// The feed-forward residual's layer scale (timm's `gamma_2`), if any.
+    /// The feed-forward residual's layer scale, if any.
     pub mlp_layer_scale: Option<Param<Tensor<1>>>,
 
     /// What the block updates.
@@ -250,7 +260,7 @@ pub struct ClassAttentionTailConfig {
     /// The blocks, in order.
     pub layers: Vec<ClassAttentionBlockConfig>,
 
-    /// The norm over every token after the last block (timm's `norm`).
+    /// The norm over every token after the last block.
     pub norm: BunsenNormalizationConfig,
 }
 
@@ -313,20 +323,23 @@ impl ModuleInit<ClassAttentionTail> for ClassAttentionTailConfig {
 
 /// The class-attention tail of a vision encoder: its class token, put
 /// before the transformer's output tokens, through [`ClassAttentionBlock`]s,
-/// then a norm over every token (timm's `forward_cls` and `norm`). Built by
-/// [`ClassAttentionTailConfig`].
+/// then a norm over every token. Built by [`ClassAttentionTailConfig`].
 ///
 /// ## Discussion
 ///
 /// `CaiT` and `XCiT` put their class token in here, after the transformer,
 /// not before it: `CaiT`'s blocks update the class token alone, `XCiT`'s
 /// every token ([`ClassAttentionUpdate`]).
+///
+/// The tail is timm's `forward_cls` and `norm`; timm names the fields
+/// `cls_token`, `blocks_token_only` (`CaiT`) or `cls_attn_blocks` (`XCiT`)
+/// for [`layers`](Self::layers), and `norm`.
 #[derive(Module, Debug)]
 pub struct ClassAttentionTail {
-    /// The class token, `[1, 1, d_model]` (timm's `cls_token`).
+    /// The class token, `[1, 1, d_model]`.
     pub cls_token: Param<Tensor<3>>,
 
-    /// The blocks (timm's `blocks_token_only`, `cls_attn_blocks`).
+    /// The blocks.
     pub layers: Vec<ClassAttentionBlock>,
 
     /// The norm over every token after the last block.

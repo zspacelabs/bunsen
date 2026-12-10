@@ -133,6 +133,12 @@ impl DecoderLayerKeys {
 }
 
 /// Config for [`CausalDecoderBlock`].
+///
+/// ## Discussion
+///
+/// The [`layer_scale`](Self::layer_scale) is timm's `LayerScale`, the
+/// [`tanh_gate`](Self::tanh_gate) Flamingo's gated residual, and the
+/// [`drop_path`](Self::drop_path) timm's `drop_path`.
 #[derive(Config, Debug)]
 pub struct CausalDecoderBlockConfig {
     /// The token mixer's config: causal self-attention (a
@@ -168,19 +174,18 @@ pub struct CausalDecoderBlockConfig {
     pub post_norms: bool,
 
     /// Whether each sublayer's residual is scaled per channel by a learned
-    /// layer scale before it is added (timm's `LayerScale`).
+    /// layer scale before it is added.
     #[config(default = false)]
     pub layer_scale: bool,
 
     /// Whether each sublayer's residual is scaled by `tanh(g)` of a learned
-    /// scalar `g` of its own, starting at the given value (a Flamingo-style
-    /// gated residual); `None`, no gate.
+    /// scalar `g` of its own, starting at the given value (a gated
+    /// residual); `None`, no gate.
     #[config(default = "None")]
     pub tanh_gate: Option<f64>,
 
     /// Each sublayer's stochastic depth: the probability of dropping its
-    /// residual for a whole sample in training (timm's `drop_path`); 0,
-    /// none.
+    /// residual for a whole sample in training; 0, none.
     #[config(default = 0.0)]
     pub drop_path: f64,
 

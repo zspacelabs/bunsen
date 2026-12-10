@@ -79,6 +79,11 @@ pub trait RotaryEmbeddingMeta {
 ///   reference's, `DeepSeek`'s (`rope_interleave`) and ZONOS3's.
 /// - Whisper's audio encoder, whose input carries absolute positions, attends
 ///   under an [`unrotated`](RotaryEmbeddingConfig::unrotated) rotary.
+/// - `transformers` spreads the frequencies over `head_dim *
+///   partial_rotary_factor`, as [`rotary_dim`](Self::rotary_dim) does over its
+///   dimensions; it casts `cos` and `sin` to `x.dtype`, as
+///   [`apply`](RotaryEmbedding::apply) casts the tables to its input's dtype;
+///   and it rotates in the input's dtype, as [`Widening::NONE`] does.
 #[derive(Config, Debug)]
 pub struct RotaryEmbeddingConfig {
     /// Sequence Length: the positions the table covers, from
@@ -91,10 +96,9 @@ pub struct RotaryEmbeddingConfig {
     pub head_dim: usize,
 
     /// The leading head dimensions rotated, `[..rotary_dim]`; the rest,
-    /// `[rotary_dim..]`, pass through unrotated (partial rotary: a
-    /// `partial_rotary_factor` of 0.25 rotates 64 of 256). The frequencies
-    /// are spread over `rotary_dim`, as `transformers`' are over
-    /// `head_dim * partial_rotary_factor`. `None` rotates all of
+    /// `[rotary_dim..]`, pass through unrotated (partial rotary: a quarter
+    /// of 256 rotates 64). The frequencies are spread over `rotary_dim`.
+    /// `None` rotates all of
     /// `head_dim`; `Some(0)` rotates none, an attention without rotary
     /// positions ([`unrotated`](Self::unrotated)). It must be even and at
     /// most `head_dim`.
@@ -121,15 +125,13 @@ pub struct RotaryEmbeddingConfig {
     /// without the dtype (wgpu has no bf16), a narrower one's rounded values
     /// are kept in f32, which holds them exactly, and a wider one is not
     /// kept ([`RotaryTableDTypePolicy`]).
-    /// [`apply`](RotaryEmbedding::apply) casts them to its input's dtype, as
-    /// `transformers` casts `cos` and `sin` to `x.dtype`.
+    /// [`apply`](RotaryEmbedding::apply) casts them to its input's dtype.
     #[config(default = "None")]
     pub table_dtype: Option<FloatDType>,
 
     /// The dtype the rotation runs in, from the input's: the input and the
     /// tables widened, the rotated dimensions narrowed back to the input's
-    /// dtype. [`Widening::NONE`] rotates in the input's dtype, as
-    /// `transformers` does.
+    /// dtype. [`Widening::NONE`] rotates in the input's dtype.
     #[config(default = "Widening::NONE")]
     pub widening: Widening,
 
@@ -144,30 +146,44 @@ pub struct RotaryEmbeddingConfig {
     pub start: usize,
 }
 
-/// How a rotary embedding's frequencies are scaled, as `transformers`'
-/// `rope_type` (`rope_scaling` in older configs) says.
+/// How a rotary embedding's frequencies are scaled for a longer context.
+///
+/// ## Discussion
+///
+/// - The kinds are `transformers`' `rope_type` (`rope_scaling` in older
+///   configs): `default` is [`None`](Self::None), `linear`
+///   [`Linear`](Self::Linear), `llama3` [`NtkByParts`](Self::NtkByParts) and
+///   `yarn` [`Yarn`](Self::Yarn). An `original_context` is its
+///   `original_max_position_embeddings`.
+/// - NTK-by-parts interpolation is from `YaRN`'s paper (Peng et al. 2023), and
+///   Llama 3.1 and 3.2 extend their context with it: Llama 3.1's is a factor of
+///   8 over a context of 8192, its band from 1 to 4; Llama 3.2's a factor of
+///   32.
+/// - `YaRN` is Peng et al.'s (2023). Its attention factor multiplies the tables
+///   as `transformers` scales `cos` and `sin`. Qwen3's long-context recipe is a
+///   factor of 4 over a context of 32768; gpt-oss's a factor of 32 over 4096,
+///   untruncated.
+/// - [`yarn`](Self::yarn)'s defaults are `transformers`', and
+///   [`yarn_mscale`](Self::yarn_mscale) is its `get_mscale`. `DeepSeek`'s
+///   `mscale` and `mscale_all_dim` are the two magnitudes of
+///   [`yarn_mscale`](Self::yarn_mscale)'s ratio.
 #[derive(Config, Copy, Debug, PartialEq)]
 pub enum RopeScaling {
-    /// None: `rope_type: default`.
+    /// None.
     None,
 
-    /// Every inverse frequency divided by `factor` (`rope_type: linear`):
-    /// the positions stretched `factor` times.
+    /// Every inverse frequency divided by `factor`: the positions stretched
+    /// `factor` times.
     Linear {
         /// The factor.
         factor: f64,
     },
 
-    /// NTK-by-parts interpolation (`YaRN`'s paper, Peng et al. 2023), which
-    /// Llama 3.1 and 3.2 extend their context with (`rope_type: llama3`). By
-    /// each frequency's wavelength `λ = 2π / f` against the pretraining
-    /// context `C`, `r = C / λ`: a frequency of `r < low_freq_factor` is
-    /// divided by `factor`, one of `r > high_freq_factor` kept, and one
-    /// between blended, `(1 - γ) f / factor + γ f` with `γ = (r -
+    /// NTK-by-parts interpolation. By each frequency's wavelength `λ = 2π / f`
+    /// against the pretraining context `C`, `r = C / λ`: a frequency of `r <
+    /// low_freq_factor` is divided by `factor`, one of `r > high_freq_factor`
+    /// kept, and one between blended, `(1 - γ) f / factor + γ f` with `γ = (r -
     /// low_freq_factor) / (high_freq_factor - low_freq_factor)`.
-    ///
-    /// Llama 3.1's is a factor of 8 over a context of 8192, its band from 1
-    /// to 4; Llama 3.2's a factor of 32.
     NtkByParts {
         /// The factor the low frequencies are divided by.
         factor: f64,
@@ -178,13 +194,12 @@ pub enum RopeScaling {
         /// The ratio `r` over which a frequency is kept.
         high_freq_factor: f64,
 
-        /// The context the model was pretrained on, `C`
-        /// (`original_max_position_embeddings`).
+        /// The context the model was pretrained on, `C`.
         original_context: usize,
     },
 
-    /// `YaRN` (Peng et al. 2023; `rope_type: yarn`): NTK-by-parts with its
-    /// ramp over the dimension index, and an attention factor.
+    /// `YaRN`: NTK-by-parts with its ramp over the dimension index, and an
+    /// attention factor.
     ///
     /// A frequency pair `i` of `d / 2` is kept below the index whose
     /// wavelength fits `beta_fast` turns into the pretraining context `C`,
@@ -192,18 +207,13 @@ pub enum RopeScaling {
     /// between by a linear ramp over `i` (the bounds, at `C d ln(C / 2π β) /
     /// 2 ln base`, rounded outwards to whole indices when `truncate`). The
     /// rotary tables are then multiplied by `attention_factor`, which scales
-    /// every attention logit by its square, as `transformers` scales `cos` and
-    /// `sin`.
-    ///
-    /// Qwen3's long-context recipe is a factor of 4 over a context of 32768;
-    /// gpt-oss's a factor of 32 over 4096, untruncated.
-    /// [`RopeScaling::yarn`] has `transformers`' defaults.
+    /// every attention logit by its square. [`RopeScaling::yarn`] builds one
+    /// at the usual defaults.
     Yarn {
         /// The factor the low frequencies are divided by.
         factor: f64,
 
-        /// The context the model was pretrained on, `C`
-        /// (`original_max_position_embeddings`).
+        /// The context the model was pretrained on, `C`.
         original_context: usize,
 
         /// The turns in `C` under which a frequency is kept (32 by default).
@@ -224,8 +234,8 @@ pub enum RopeScaling {
 
 impl RopeScaling {
     /// `YaRN` at `factor` over a pretraining context of `original_context`,
-    /// at `transformers`' defaults: `beta_fast` 32, `beta_slow` 1,
-    /// truncated, and the attention factor
+    /// at the usual defaults: `beta_fast` 32, `beta_slow` 1, truncated, and
+    /// the attention factor
     /// [`yarn_mscale(factor, 1.0)`](Self::yarn_mscale).
     pub fn yarn(
         factor: f64,
@@ -242,10 +252,10 @@ impl RopeScaling {
     }
 
     /// `YaRN`'s magnitude correction at `scale`: `0.1 mscale ln(scale) + 1`,
-    /// or 1 for a `scale` of at most 1 (`transformers`' `get_mscale`). A
-    /// model's attention factor is `yarn_mscale(factor, 1.0)`, or, with
-    /// `DeepSeek`'s `mscale` and `mscale_all_dim`, the ratio
-    /// `yarn_mscale(factor, mscale) / yarn_mscale(factor, mscale_all_dim)`.
+    /// or 1 for a `scale` of at most 1. A model's attention factor is
+    /// `yarn_mscale(factor, 1.0)`, or, with a magnitude `m` for the tables
+    /// and `m_all` for every dimension, the ratio
+    /// `yarn_mscale(factor, m) / yarn_mscale(factor, m_all)`.
     pub fn yarn_mscale(
         scale: f64,
         mscale: f64,
@@ -349,13 +359,16 @@ fn blend(
 /// The two halves of a head, `x1` and `x2`, are a pair per frequency. A
 /// checkpoint is trained under one convention; applying the other rotates
 /// every position backwards.
+///
+/// ## Discussion
+///
+/// [`Forward`](Self::Forward) is `transformers`' `rotate_half`.
 #[derive(Config, Copy, Debug, PartialEq, Eq)]
 pub enum RotaryDirection {
     /// `y1 = x1 cos + x2 sin`, `y2 = x2 cos - x1 sin`.
     Reverse,
 
-    /// `y1 = x1 cos - x2 sin`, `y2 = x2 cos + x1 sin`: `transformers`'
-    /// `rotate_half`.
+    /// `y1 = x1 cos - x2 sin`, `y2 = x2 cos + x1 sin`.
     Forward,
 }
 
@@ -407,10 +420,13 @@ impl RotaryDirection {
 /// Both pair the `i`-th frequency with the `i`-th pair; they differ only in
 /// where the pair sits in the head. A checkpoint is trained under one layout,
 /// and its query and key projections' rows are laid out for it.
+///
+/// ## Discussion
+///
+/// [`Halves`](Self::Halves) is `transformers`' `rotate_half`.
 #[derive(Config, Copy, Debug, PartialEq, Eq)]
 pub enum RotaryPairLayout {
-    /// Pair `i` is `(i, i + R/2)`: the head's first half against its second,
-    /// `transformers`' `rotate_half`.
+    /// Pair `i` is `(i, i + R/2)`: the head's first half against its second.
     Halves,
 
     /// Pair `i` is `(2i, 2i + 1)`: adjacent dimensions, the head read as

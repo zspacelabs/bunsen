@@ -106,10 +106,14 @@ impl ModuleInit<ConformerConvolution> for ConformerConvolutionConfig {
 ///
 /// Pointwise convolution to twice the width, GLU over the channels, a
 /// depthwise convolution with its norm (batch) and activation (`SiLU`), and a
-/// pointwise convolution back: Gulati et al. (2020), figure 2.
+/// pointwise convolution back.
 ///
 /// Built by [`ConformerConvolutionConfig`].
 /// Implements [`ConformerConvolutionMeta`].
+///
+/// ## Discussion
+///
+/// This is the convolution module of Gulati et al. (2020), figure 2.
 #[derive(Module, Debug)]
 pub struct ConformerConvolution {
     /// `d_model -> 2 * d_model`, kernel 1.

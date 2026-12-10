@@ -70,10 +70,13 @@ impl ModuleInit<MapExpAffine2d> for MapExpAffine2dConfig {
 }
 
 /// `exp(scale · clamp(x) + shift)`, per channel: a log-space regression's
-/// output, its calibration the scale and shift. YOLO26's depth head reads its
-/// log-depth this way, clamped to `[-4, 5]`.
+/// output, its calibration the scale and shift.
 ///
 /// Built by [`MapExpAffine2dConfig`].
+///
+/// ## Discussion
+///
+/// YOLO26's depth head reads its log-depth this way, clamped to `[-4, 5]`.
 #[derive(Module, Debug)]
 pub struct MapExpAffine2d {
     /// Each channel's scale.

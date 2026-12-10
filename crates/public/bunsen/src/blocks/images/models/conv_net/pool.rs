@@ -15,26 +15,30 @@ use crate::{
     errors::BunsenResult,
 };
 
-/// The global pool over a feature map, timm's `SelectAdaptivePool2d`
-/// kinds: the config of a [`GlobalPool2d`].
+/// The global pool over a feature map: the config of a [`GlobalPool2d`].
+///
+/// ## Discussion
+///
+/// The kinds are timm's `SelectAdaptivePool2d` kinds, which timm names `avg`,
+/// `max`, `avgmax` and `catavgmax`; [`from_timm`](Self::from_timm) reads
+/// those names.
 #[derive(Config, Debug, Copy, PartialEq, Eq)]
 pub enum GlobalPool2dConfig {
-    /// The mean over each channel's map (timm's `avg`).
+    /// The mean over each channel's map.
     Avg,
 
-    /// The max over each channel's map (timm's `max`).
+    /// The max over each channel's map.
     Max,
 
-    /// The mean of the two (timm's `avgmax`).
+    /// The mean of the two.
     AvgMax,
 
-    /// The two, concatenated: twice the channels, the means first (timm's
-    /// `catavgmax`).
+    /// The two, concatenated: twice the channels, the means first.
     CatAvgMax,
 }
 
 impl GlobalPool2dConfig {
-    /// The kind timm names `name` (`avg`, `max`, `avgmax`, `catavgmax`).
+    /// The kind named `name` (`avg`, `max`, `avgmax`, `catavgmax`).
     pub fn from_timm(name: &str) -> Option<Self> {
         Some(match name {
             "avg" => Self::Avg,

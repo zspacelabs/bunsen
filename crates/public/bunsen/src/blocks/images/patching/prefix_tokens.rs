@@ -2,15 +2,15 @@
 //!
 //! A vision transformer's learnt tokens before its patch tokens (a class
 //! token, a distillation token, register tokens), and the learnt absolute
-//! position embedding added to the sequence: timm's
-//! `VisionTransformer._pos_embed`. A computed
+//! position embedding added to the sequence. A computed
 //! [`FourierPositionEncoding`] of the patch grid may stand in for the learnt
 //! embedding.
 //!
 //! ## Discussion
 //!
 //! The distillation token is `DeiT`'s, in its distilled models; the Fourier
-//! position encoding `XCiT`'s.
+//! position encoding `XCiT`'s. The prefix and the position embedding are
+//! timm's `VisionTransformer._pos_embed`.
 
 use alloc::{
     string::ToString,
@@ -62,8 +62,8 @@ pub trait PrefixTokensMeta {
     fn reg_tokens(&self) -> usize;
 
     /// Whether the position embedding covers the prefix tokens as well as
-    /// the patches (timm's default), or only the patches (timm's
-    /// `no_embed_class`). `None` when there is no position embedding.
+    /// the patches, or only the patches. `None` when there is no position
+    /// embedding.
     fn embed_prefix(&self) -> Option<bool>;
 
     /// The tokens before the patch grid: the class token, the distillation
@@ -88,6 +88,14 @@ pub trait PrefixTokensMeta {
 /// Config for [`PrefixTokens`].
 ///
 /// Implements [`PrefixTokensMeta`].
+///
+/// ## Discussion
+///
+/// The fields are timm's: `class_token`, `reg_tokens`, `pos_embed` (`'learn'`
+/// against `'none'`), and `embed_prefix` (true is timm's default, false its
+/// `no_embed_class`); a distillation token is timm's
+/// `VisionTransformerDistilled`. [`try_init`](ModuleInit::try_init)
+/// initialises the tokens as timm does.
 #[derive(Config, Debug)]
 pub struct PrefixTokensConfig {
     /// The token width.
@@ -97,27 +105,24 @@ pub struct PrefixTokensConfig {
     /// size.
     pub n_patches: usize,
 
-    /// Whether a class token leads the sequence (timm's `class_token`).
+    /// Whether a class token leads the sequence.
     #[config(default = true)]
     pub class_token: bool,
 
-    /// Whether a distillation token follows the class token (timm's
-    /// `VisionTransformerDistilled`).
+    /// Whether a distillation token follows the class token.
     #[config(default = false)]
     pub dist_token: bool,
 
-    /// The register tokens after the class token (timm's `reg_tokens`).
+    /// The register tokens after the class token.
     #[config(default = 0)]
     pub reg_tokens: usize,
 
-    /// Whether there is a learnt position embedding (timm's `pos_embed`
-    /// `'learn'`, against `'none'`).
+    /// Whether there is a learnt position embedding.
     #[config(default = true)]
     pub pos_embed: bool,
 
-    /// Whether the position embedding covers the prefix tokens too (timm's
-    /// default), or only the patches, the prefix joining after it (timm's
-    /// `no_embed_class`).
+    /// Whether the position embedding covers the prefix tokens too, or only
+    /// the patches, the prefix joining after it.
     #[config(default = true)]
     pub embed_prefix: bool,
 
@@ -154,7 +159,7 @@ impl PrefixTokensMeta for PrefixTokensConfig {
     }
 }
 
-/// The tokens, initialised as timm does: the prefix tokens near zero, the
+/// The tokens, initialised: the prefix tokens near zero, the
 /// position embedding at `std` 0.02.
 ///
 /// # Errors
@@ -237,13 +242,17 @@ impl ModuleInit<PrefixTokens> for PrefixTokensConfig {
 /// A vision transformer's prefix tokens and its learnt absolute position
 /// embedding: [`forward`](Self::forward) puts the class token and the
 /// register tokens before the patch tokens and adds the position embedding,
-/// as timm's `VisionTransformer._pos_embed` does at the model's own size.
+/// at the model's own size.
 ///
-/// The parameters keep timm's shapes and names: `cls_token` and
-/// `dist_token` `[1, 1, d]`, `reg_token` `[1, reg_tokens, d]`, `pos_embed`
-/// `[1, len, d]`.
+/// The parameters are `cls_token` and `dist_token` `[1, 1, d]`, `reg_token`
+/// `[1, reg_tokens, d]`, `pos_embed` `[1, len, d]`.
 ///
 /// Built by [`PrefixTokensConfig`]; implements [`PrefixTokensMeta`].
+///
+/// ## Discussion
+///
+/// [`forward`](Self::forward) is timm's `VisionTransformer._pos_embed`; the
+/// parameters keep timm's shapes and names.
 #[derive(Module, Debug)]
 pub struct PrefixTokens {
     /// The class token, `[1, 1, d]`.

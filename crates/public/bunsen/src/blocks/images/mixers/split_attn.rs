@@ -40,23 +40,30 @@ use crate::{
     support::math::make_divisible,
 };
 
-/// Split attention, the config of a [`SplitAttn`] (timm's `SplitAttn`,
-/// "Splat").
+/// Split attention, the config of a [`SplitAttn`].
 ///
 /// A grouped conv widens the input to `radix` splits of `out_channels`, each
-/// split a group of its own ([`conv`](Self::conv), its norm and activation:
-/// timm's `conv`, `bn0`, `act0`). The splits' sum, averaged over the map,
-/// goes through a `1x1` conv down to the attention width, a norm and the
-/// activation ([`fc1`](Self::fc1): `fc1`, `bn1`, `act1`), and a `1x1` conv
-/// back to every split's channels ([`fc2`](Self::fc2)). A softmax across the
-/// splits of each channel (a sigmoid at a `radix` of 1) weighs them, and the
-/// output is their weighted sum: `out_channels` wide.
+/// split a group of its own ([`conv`](Self::conv), its norm and activation).
+/// The splits' sum, averaged over the map, goes through a `1x1` conv down to
+/// the attention width, a norm and the activation ([`fc1`](Self::fc1)), and a
+/// `1x1` conv back to every split's channels ([`fc2`](Self::fc2)). A softmax
+/// across the splits of each channel (a sigmoid at a `radix` of 1) weighs
+/// them, and the output is their weighted sum: `out_channels` wide.
+///
+/// ## Discussion
+///
+/// timm's `SplitAttn` ("Splat"), which [`timm`](Self::timm) builds. timm names
+/// [`conv`](Self::conv)'s parts `conv`, `bn0`, `act0`, and
+/// [`fc1`](Self::fc1)'s `fc1`, `bn1`, `act1`; [`radix`](Self::radix),
+/// [`groups`](Self::groups), `rd_ratio` and `rd_divisor` are its names too.
+/// The attention width's floor of 32 and rounding limit of 0.9 are timm's
+/// own.
 #[derive(Config, Debug)]
 pub struct SplitAttnConfig {
-    /// The splits (timm's `radix`).
+    /// The splits.
     pub radix: usize,
 
-    /// The groups of each split (timm's `groups`): the conv's groups are
+    /// The groups of each split: the conv's groups are
     /// `groups * radix`, the attention's `groups`.
     pub groups: usize,
 
@@ -74,13 +81,13 @@ pub struct SplitAttnConfig {
 }
 
 impl SplitAttnConfig {
-    /// timm's `SplitAttn` from `in_channels` to `out_channels`: a `kernel_size`
-    /// conv at `stride` and `dilation` (padded by the dilation), `radix`
-    /// splits of `groups` groups, `norm` and `act` after the conv and the
-    /// first attention conv, and an attention width of
+    /// The split attention from `in_channels` to `out_channels`: a
+    /// `kernel_size` conv at `stride` and `dilation` (padded by the
+    /// dilation), `radix` splits of `groups` groups, `norm` and `act` after
+    /// the conv and the first attention conv, and an attention width of
     /// `make_divisible(in_channels * radix * rd_ratio, rd_divisor)`, at least
-    /// 32 (timm's `rd_ratio`, `rd_divisor`; the floor of 32 and the rounding
-    /// limit of 0.9 are timm's own, not knobs).
+    /// 32 (the floor of 32 and the rounding limit of 0.9 are fixed, not
+    /// knobs).
     #[allow(clippy::too_many_arguments)]
     pub fn timm(
         channels: [usize; 2],
@@ -212,7 +219,8 @@ impl ModuleInit<SplitAttn> for SplitAttnConfig {
 ///
 /// This is `ResNeSt`'s split attention
 /// ([arXiv:2004.08955](https://arxiv.org/abs/2004.08955)); its
-/// [`groups`](SplitAttnConfig::groups) is `ResNeSt`'s `cardinality`.
+/// [`groups`](SplitAttnConfig::groups) is `ResNeSt`'s `cardinality`. timm
+/// places its `drop_block` where [`map_forward`](Self::map_forward) runs `f`.
 #[derive(Module, Debug)]
 pub struct SplitAttn {
     /// The grouped conv, its norm and activation.
@@ -250,7 +258,7 @@ impl SplitAttn {
     }
 
     /// The split attention, with `f` run on the conv's normalized output,
-    /// before its activation (where timm's `drop_block` goes).
+    /// before its activation (where a regularizer goes).
     ///
     /// # Arguments
     ///

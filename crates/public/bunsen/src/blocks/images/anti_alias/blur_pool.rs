@@ -25,21 +25,29 @@ use crate::{
 };
 
 /// The view shared by [`BlurPool2dConfig`] and [`BlurPool2d`].
+///
+/// ## Discussion
+///
+/// The side is 3 or 5 in timm's nets; the padding is timm's `get_padding`.
 pub trait BlurPool2dMeta {
-    /// The blur's side: 3 or 5 in timm's nets.
+    /// The blur's side.
     fn filt_size(&self) -> usize;
 
     /// The stride after the blur.
     fn stride(&self) -> usize;
 
     /// The reflect padding on each side: `((stride - 1) + (filt_size - 1)) /
-    /// 2`, timm's `get_padding`.
+    /// 2`.
     fn padding(&self) -> usize {
         (self.stride() - 1 + (self.filt_size() - 1)) / 2
     }
 }
 
-/// The config of a [`BlurPool2d`]; timm's `BlurPool2d` defaults.
+/// The config of a [`BlurPool2d`]: a side of 3 and a stride of 2 by default.
+///
+/// ## Discussion
+///
+/// The defaults are timm's `BlurPool2d`'s.
 #[derive(Config, Debug)]
 pub struct BlurPool2dConfig {
     /// The blur's side, at least 2.
@@ -91,8 +99,12 @@ impl ModuleInit<BlurPool2d> for BlurPool2dConfig {
     }
 }
 
-/// A binomial blur of each channel, then a stride: timm's `BlurPool2d` with
-/// its default reflect padding. It has no parameters.
+/// A binomial blur of each channel, reflect-padded, then a stride. It has no
+/// parameters.
+///
+/// ## Discussion
+///
+/// timm's `BlurPool2d` with its default reflect padding.
 #[derive(Module, Debug)]
 pub struct BlurPool2d {
     /// The blur's side.

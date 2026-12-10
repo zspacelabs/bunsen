@@ -40,26 +40,34 @@ use crate::{
     support::math::make_divisible,
 };
 
-/// A selective kernel, the config of a [`SelectiveKernel`] (timm's
-/// `SelectiveKernel` and `SelectiveKernelAttn`).
+/// A selective kernel, the config of a [`SelectiveKernel`].
 ///
-/// Each path is a conv block of its own receptive field ([`paths`](Self::paths):
-/// timm's are `3x3` convs dilated 1 and 2, its `[3, 5]` kernels kept `3x3`),
-/// over the whole input or, under [`split_input`](Self::split_input), its own
-/// share of the channels. The paths' sum, averaged over the map, goes through
-/// a `1x1` conv down to the attention width, a norm and the activation
-/// ([`reduce`](Self::reduce): timm's `fc_reduce`, `bn`, `act`), and a `1x1`
-/// conv to every path's channels ([`select`](Self::select): `fc_select`). A
+/// Each path is a conv block of its own receptive field
+/// ([`paths`](Self::paths)), over the whole input or, under
+/// [`split_input`](Self::split_input), its own share of the channels. The
+/// paths' sum, averaged over the map, goes through a `1x1` conv down to the
+/// attention width, a norm and the activation ([`reduce`](Self::reduce)), and
+/// a `1x1` conv to every path's channels ([`select`](Self::select)). A
 /// softmax across the paths of each channel weighs them, and the output is
 /// their weighted sum.
+///
+/// ## Discussion
+///
+/// timm's `SelectiveKernel` and `SelectiveKernelAttn`, which
+/// [`timm`](Self::timm) builds. timm's paths are `3x3` convs dilated 1 and 2,
+/// its `[3, 5]` kernels kept `3x3`. timm names [`reduce`](Self::reduce)'s
+/// parts `fc_reduce`, `bn`, `act`, and [`select`](Self::select) `fc_select`;
+/// [`split_input`](Self::split_input), `kernel_size`, `keep_3x3`, `rd_ratio`
+/// and `rd_divisor` are its names too. The padding is timm's `get_padding`,
+/// and the rounding limit of 0.9 is timm's own.
 #[derive(Config, Debug)]
 pub struct SelectiveKernelConfig {
     /// The paths: each `in_channels` (or its share, under `split_input`) to
     /// `out_channels`, all of one stride.
     pub paths: Vec<ConvBlock2dConfig>,
 
-    /// Whether the input's channels split evenly across the paths (timm's
-    /// `split_input`); else every path reads all of them.
+    /// Whether the input's channels split evenly across the paths; else every
+    /// path reads all of them.
     pub split_input: bool,
 
     /// The attention's reduction: a `1x1` conv (no bias), its norm and its
@@ -72,15 +80,15 @@ pub struct SelectiveKernelConfig {
 }
 
 impl SelectiveKernelConfig {
-    /// timm's `SelectiveKernel` from `channels[0]` to `channels[1]`: a path
-    /// per kernel of `kernel_size` (timm's `[3, 5]`), each kept `3x3` and
+    /// The selective kernel from `channels[0]` to `channels[1]`: a path per
+    /// kernel of `kernel_size` (`[3, 5]` for two paths), each kept `3x3` and
     /// dilated `dilation * (k - 1) / 2` under `keep_3x3` (else `k x k`,
-    /// dilated `dilation`), padded as timm's `get_padding`, at `stride`, in
-    /// `min(out_channels, groups)` groups; the paths' and the attention's norm
-    /// and activation `norm` and `act`; the input split across the paths under
-    /// `split_input`; and an attention width of
-    /// `make_divisible(out_channels * rd_ratio, rd_divisor)` (timm's
-    /// `rd_ratio`, `rd_divisor`; the rounding limit of 0.9 is timm's own).
+    /// dilated `dilation`), padded `((stride - 1) + d * (k - 1)) / 2` on each
+    /// side for its dilation `d`, at `stride`, in `min(out_channels, groups)`
+    /// groups; the paths' and the attention's norm and activation `norm` and
+    /// `act`; the input split across the paths under `split_input`; and an
+    /// attention width of `make_divisible(out_channels * rd_ratio,
+    /// rd_divisor)`, its rounding limit 0.9.
     #[allow(clippy::too_many_arguments)]
     pub fn timm(
         channels: [usize; 2],

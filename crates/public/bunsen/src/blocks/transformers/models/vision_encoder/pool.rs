@@ -27,8 +27,8 @@ use crate::{
     },
 };
 
-/// The kind of pool over a vision transformer's tokens, timm's
-/// `global_pool`: what a policy and a catalog row name. A
+/// The kind of pool over a vision transformer's tokens: what a policy and a
+/// catalog row name. A
 /// [`TokenPoolConfig`] builds the pool.
 ///
 /// The reducing kinds and the attention pool take the patch tokens alone,
@@ -38,34 +38,40 @@ use crate::{
 ///
 /// - [`Distilled`](Self::Distilled) is `DeiT`'s distilled models' pool.
 /// - [`Map`](Self::Map) is `SigLIP`'s.
+///
+/// The kind is timm's `global_pool`, its names `token`
+/// ([`Token`](Self::Token)), `avg`, `max`, `avgmax` and `map`
+/// ([`Map`](Self::Map)), which [`from_timm`](Self::from_timm) reads; the
+/// distilled pool is timm's `VisionTransformerDistilled`. timm's `fc_norm`
+/// default, which [`timm_fc_norm`](Self::timm_fc_norm) gives, normalises
+/// after a reducing pool rather than before it.
 #[derive(Config, Debug, Copy, PartialEq, Eq)]
 pub enum TokenPoolKind {
-    /// The class token, the sequence's first (timm's `token`).
+    /// The class token, the sequence's first.
     Token,
 
-    /// The mean of the patch tokens (timm's `avg`).
+    /// The mean of the patch tokens.
     Avg,
 
-    /// The max of the patch tokens (timm's `max`).
+    /// The max of the patch tokens.
     Max,
 
-    /// The mean of the two (timm's `avgmax`).
+    /// The mean of the two.
     AvgMax,
 
     /// The class and distillation tokens, the first two: their mean pooled,
-    /// each through its own classifier, the two logits averaged (timm's
-    /// `VisionTransformerDistilled`).
+    /// each through its own classifier, the two logits averaged.
     Distilled,
 
     /// A learned query's attention over the patch tokens, a
-    /// [`LatentAttentionPool`] (timm's `map`): the one kind with
-    /// parameters.
+    /// [`LatentAttentionPool`]: the one kind with parameters.
     Map,
 }
 
 impl TokenPoolKind {
-    /// The kind timm names `name` (`token`, `avg`, `max`, `avgmax`, `map`);
-    /// `None` for a kind the head doesn't build (`prr`, `''`).
+    /// The kind of the upstream pool name `name` (`token`, `avg`, `max`,
+    /// `avgmax`, `map`); `None` for a kind the head doesn't build (`prr`,
+    /// `''`).
     pub fn from_timm(name: &str) -> Option<Self> {
         Some(match name {
             "token" => Self::Token,
@@ -77,8 +83,8 @@ impl TokenPoolKind {
         })
     }
 
-    /// Whether timm normalises after this pool rather than before it: its
-    /// `fc_norm` default, on for the reducing pools.
+    /// Whether the upstream default normalises after this pool rather than
+    /// before it: on for the reducing pools.
     pub fn timm_fc_norm(self) -> bool {
         matches!(self, Self::Avg | Self::Max | Self::AvgMax)
     }

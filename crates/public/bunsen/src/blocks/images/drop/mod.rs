@@ -13,8 +13,8 @@
 //!   (re-exported in [`drop_block`]), whose block size is a
 //!   [`SizeSpec`](crate::ops::drop::SizeSpec) per axis.
 //!
-//!   `DropBlock` ([Ghiasi et al., 2018](https://arxiv.org/pdf/1810.12890.pdf))
-//!   drops contiguous blocks of activations instead of independent pixels.
+//!   `DropBlock` drops contiguous blocks of activations instead of
+//!   independent pixels.
 //!   For convnets this is a much stronger regularizer than plain dropout:
 //!   adjacent pixels are highly correlated, so dropping independent ones
 //!   barely removes information.
@@ -24,16 +24,20 @@
 //!   [`with_skip`](drop_path::DropPath::with_skip) runs a residual branch under
 //!   it.
 //!
-//!   Stochastic depth ([Huang et al., 2016](https://arxiv.org/abs/1603.09382))
-//!   zeroes the entire residual branch for a sample, with some probability, so
+//!   Stochastic depth zeroes the entire residual branch for a sample, with
+//!   some probability, so
 //!   the network sees a shorter effective depth on each training step.
 //! - [`rate_table`] configures a stack of `DropPath` layers:
 //!   [`linear_drop_path_rate_schedule`](rate_table::linear_drop_path_rate_schedule)
-//!   ramps the drop rate linearly from 0 over the depth, as `timm` does, and
+//!   ramps the drop rate linearly from 0 over the depth, and
 //!   [`DropPathRateDepthTable`](rate_table::DropPathRateDepthTable) splits that
 //!   ramp across stages of given depths.
 //!
 //! ## Discussion
+//!
+//! `DropBlock` is [Ghiasi et al., 2018](https://arxiv.org/pdf/1810.12890.pdf);
+//! stochastic depth is [Huang et al., 2016](https://arxiv.org/abs/1603.09382).
+//! The linear ramp is timm's.
 //!
 //! Swin Transformer V2 ramps its drop-path rate linearly from 0 over the depth,
 //! as [`linear_drop_path_rate_schedule`](rate_table::linear_drop_path_rate_schedule)

@@ -1,4 +1,4 @@
-//! [`DacDecoder`]: DAC's decoder, its blocks and residual units, and their configs.
+//! [`DacDecoder`]: a vocoder's decoder, its blocks and residual units, and their configs.
 
 use alloc::{
     format,
@@ -87,7 +87,11 @@ pub trait DacResidualUnitMeta {
     fn pointwise_kernel(&self) -> usize;
 }
 
-/// Config for [`DacResidualUnit`]; the default taps are DAC's.
+/// Config for [`DacResidualUnit`].
+///
+/// ## Discussion
+///
+/// The default taps are DAC's.
 #[derive(Config, Debug)]
 pub struct DacResidualUnitConfig {
     /// The channels, `C`.
@@ -138,7 +142,7 @@ impl ModuleInit<DacResidualUnit> for DacResidualUnitConfig {
     }
 }
 
-/// A DAC residual unit: `SnakeBeta`, a dilated causal convolution,
+/// A residual unit: `SnakeBeta`, a dilated causal convolution,
 /// `SnakeBeta`, a (pointwise) convolution, and the input added.
 ///
 /// Built by [`DacResidualUnitConfig`].
@@ -314,11 +318,15 @@ impl ModuleInit<DacDecoderBlock> for DacDecoderBlockConfig {
     }
 }
 
-/// A DAC decoder block: `SnakeBeta`, a causal transposed convolution
-/// upsampling by `r` (DAC's kernel `2 r`) and halving the width, then
-/// residual units (DAC's of dilation 1, 3 and 9).
+/// A decoder block: `SnakeBeta`, a causal transposed convolution upsampling
+/// by `r` and halving the width, then residual units.
 ///
 /// Built by [`DacDecoderBlockConfig`].
+///
+/// ## Discussion
+///
+/// DAC's upsampler has a kernel of `2 r`, and its residual units are of
+/// dilation 1, 3 and 9.
 #[derive(Module, Debug)]
 pub struct DacDecoderBlock {
     /// The activation before the upsampler.
@@ -521,10 +529,14 @@ impl ModuleInit<DacDecoder> for DacDecoderConfig {
     }
 }
 
-/// DAC's decoder, a vocoder: a causal convolution into its width, its
-/// blocks, then `SnakeBeta` and a causal convolution to one channel.
+/// A vocoder's decoder: a causal convolution into its width, its blocks,
+/// then `SnakeBeta` and a causal convolution to one channel.
 ///
 /// Built by [`DacDecoderConfig`].
+///
+/// ## Discussion
+///
+/// This is DAC's decoder.
 #[derive(Module, Debug)]
 pub struct DacDecoder {
     /// `[L, V]`.

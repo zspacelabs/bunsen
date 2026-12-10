@@ -35,7 +35,11 @@ use crate::{
 };
 
 /// A norm and an activation over a map, no conv: the config of a
-/// [`NormAct`] (timm's `BatchNormAct2d`, a pre-activation unit's first norm).
+/// [`NormAct`] (a pre-activation unit's first norm).
+///
+/// ## Discussion
+///
+/// timm's `BatchNormAct2d`.
 #[derive(Config, Debug)]
 pub struct NormActConfig {
     /// The norm; its feature count is set to `channels` at init.
@@ -118,11 +122,15 @@ impl NormAct {
 }
 
 /// A pre-activation conv: an optional norm and activation over its input,
-/// then the conv (timm's `norm_act_layer` and `create_conv2d`, a
-/// pre-activation bottleneck's `norm{k}` and `conv{k}`). The config of a
-/// [`PreActConv`].
+/// then the conv. The config of a [`PreActConv`].
 ///
 /// Implements [`ConvBlock2dMeta`].
+///
+/// ## Discussion
+///
+/// timm's `norm_act_layer` and `create_conv2d`, a pre-activation
+/// bottleneck's `norm{k}` and `conv{k}`. The [`variant`](Self::variant)
+/// carries timm's conv variants: SAME padding and weight standardization.
 #[derive(Config, Debug)]
 pub struct PreActConvConfig {
     /// The conv.
@@ -137,7 +145,7 @@ pub struct PreActConvConfig {
     #[config(default = "None")]
     pub act: Option<BunsenActivationConfig>,
 
-    /// timm's conv variant: SAME padding and weight standardization.
+    /// The conv variant: SAME padding and weight standardization.
     #[config(default = "Conv2dVariantOptions::new()")]
     pub variant: Conv2dVariantOptions,
 }
@@ -220,7 +228,7 @@ pub struct PreActConv {
     /// The conv.
     pub conv: Conv2d,
 
-    /// timm's conv variant: SAME padding and weight standardization.
+    /// The conv variant: SAME padding and weight standardization.
     #[module(skip)]
     pub variant: Conv2dVariantOptions,
 }

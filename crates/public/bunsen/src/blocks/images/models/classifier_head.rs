@@ -1,16 +1,17 @@
 //! # The classifier head
 //!
-//! [`ClassifierHead`]: what every image model does after its pool, timm's
-//! `forward_head` past the pool: a norm on the pooled features (timm's
-//! `fc_norm`), a dropout, and a classifier, none on a headless model; for a
-//! distilled model, a second classifier on its distillation token, the two
-//! logits averaged. The pool is the model's own (a conv net's over a map, a
+//! [`ClassifierHead`]: what every image model does after its pool: a norm on
+//! the pooled features, a dropout, and a classifier, none on a headless model;
+//! for a distilled model, a second classifier on its distillation token, the
+//! two logits averaged. The pool is the model's own (a conv net's over a map, a
 //! vision transformer's over tokens); the head reads its `[batch, d_features]`
 //! output.
 //!
 //! ## Discussion
 //!
-//! The distilled head, with its distillation token's classifier, is `DeiT`'s.
+//! The head is timm's `forward_head` past the pool; its norm is timm's
+//! `fc_norm`. The distilled head, with its distillation token's classifier,
+//! is `DeiT`'s.
 
 use burn::{
     config::Config,
@@ -40,27 +41,32 @@ use crate::{
 
 /// [`ClassifierHead`]'s config: the pooled width, the classes, the norm, the
 /// dropout, and whether it is distilled.
+///
+/// ## Discussion
+///
+/// timm names these settings: a `num_classes` of 0 is its identity head;
+/// [`fc_norm`](Self::fc_norm) is its `fc_norm`,
+/// [`drop_rate`](Self::drop_rate) its `drop_rate`, and
+/// [`distilled`](Self::distilled) adds its `head_dist`.
 #[derive(Config, Debug)]
 pub struct ClassifierHeadConfig {
     /// The width of the pooled features it reads.
     pub d_features: usize,
 
     /// The classes; 0 for a headless model, whose output is its pooled
-    /// features (timm's identity head).
+    /// features.
     pub num_classes: usize,
 
-    /// The norm on the pooled features (timm's `fc_norm`), its width the
-    /// features'; `None` for none.
+    /// The norm on the pooled features, its width the features'; `None` for
+    /// none.
     #[config(default = "None")]
     pub fc_norm: Option<BunsenNormalizationConfig>,
 
-    /// The dropout before the classifier (timm's `drop_rate`; training
-    /// only).
+    /// The dropout before the classifier (training only).
     #[config(default = 0.0)]
     pub drop_rate: f64,
 
-    /// Whether a second classifier reads a distillation token (timm's
-    /// `head_dist`).
+    /// Whether a second classifier reads a distillation token.
     #[config(default = false)]
     pub distilled: bool,
 }
@@ -113,23 +119,30 @@ impl ModuleInit<ClassifierHead> for ClassifierHeadConfig {
 ///
 /// The parameter paths are `fc`, `fc_norm` and `fc_dist`, under the model's
 /// `head`.
+///
+/// ## Discussion
+///
+/// timm names [`fc_norm`](Self::fc_norm) `fc_norm`, [`fc`](Self::fc) `head`
+/// (a conv net's `fc`), and [`fc_dist`](Self::fc_dist) `head_dist`.
+/// [`pre_logits`](Self::pre_logits) is timm's
+/// `forward_head(..., pre_logits=True)` but for the dropout, a no-op in eval;
+/// [`forward_distilled`](Self::forward_distilled) is timm's
+/// `VisionTransformerDistilled` head.
 #[derive(Module, Debug)]
 pub struct ClassifierHead {
     /// The width of the pooled features it reads.
     pub d_features: usize,
 
-    /// The norm on the pooled features (timm's `fc_norm`).
+    /// The norm on the pooled features.
     pub fc_norm: Option<BunsenNormalization>,
 
     /// The dropout before the classifier, when its rate is not 0.
     pub drop: Option<Dropout>,
 
-    /// The classifier (timm's `head`, a conv net's `fc`); `None` for a
-    /// headless model.
+    /// The classifier; `None` for a headless model.
     pub fc: Option<Linear>,
 
-    /// A distilled head's classifier on the distillation token (timm's
-    /// `head_dist`).
+    /// A distilled head's classifier on the distillation token.
     pub fc_dist: Option<Linear>,
 }
 
@@ -153,9 +166,8 @@ impl ClassifierHead {
         self.fc_dist.is_some()
     }
 
-    /// The pooled features through the norm: the classifier's input (timm's
-    /// `forward_head(..., pre_logits=True)`, but for the dropout, a no-op in
-    /// eval).
+    /// The pooled features through the norm: the classifier's input, before
+    /// the dropout.
     ///
     /// # Arguments
     ///
@@ -246,7 +258,7 @@ impl ClassifierHead {
 
     /// A distilled head's logits: the mean of the classifier over the class
     /// token and the distillation classifier over the distillation token,
-    /// each through the dropout (timm's `VisionTransformerDistilled`).
+    /// each through the dropout.
     ///
     /// # Arguments
     ///

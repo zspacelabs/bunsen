@@ -59,7 +59,9 @@ use crate::{
 ///
 /// The [`layer_scale`](Self::layer_scale) is `CaiT`'s `LayerScale`; the
 /// [`tanh_gate`](Self::tanh_gate) is Flamingo's gated residual, Mllama's
-/// cross-attention layers' and its vision encoder's global layers'.
+/// cross-attention layers' and its vision encoder's global layers'. timm
+/// names the layer scale `LayerScale` and the [`drop_path`](Self::drop_path)
+/// `DropPath`.
 #[derive(Config, Debug)]
 pub struct ResidualSublayerConfig {
     /// On the stream, before the fork.
@@ -78,8 +80,8 @@ pub struct ResidualSublayerConfig {
     #[config(default = "None")]
     pub out: Option<BunsenNormalizationConfig>,
 
-    /// Whether the residual is scaled per channel by a learned `γ` (timm's
-    /// `LayerScale`), after `post`; initialized to ones. `false`, no scale.
+    /// Whether the residual is scaled per channel by a learned `γ`, after
+    /// `post`; initialized to ones. `false`, no scale.
     #[config(default = false)]
     pub layer_scale: bool,
 
@@ -90,7 +92,7 @@ pub struct ResidualSublayerConfig {
     pub tanh_gate: Option<f64>,
 
     /// The probability of dropping the residual for a whole sample in
-    /// training (stochastic depth, timm's `DropPath`), after the layer
+    /// training (stochastic depth), after the layer
     /// scale; 0, none.
     #[config(default = 0.0)]
     pub drop_path: f64,
@@ -102,15 +104,15 @@ pub struct ResidualSublayerConfig {
 /// ## Discussion
 ///
 /// - [`Pre`](Self::Pre) is Whisper's and Qwen3-ASR's.
-/// - [`Post`](Self::Post) is the original Transformer's, and Sortformer v2's.
+/// - [`Post`](Self::Post) is the original Transformer's, and Sortformer v2's;
+///   `NeMo`'s `TransformerEncoder` without `pre_ln`.
 /// - [`ResPost`](Self::ResPost) is Swin V2's res-post-norm.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum NormPlacement {
     /// Before the sublayer, inside its residual: `x + f(norm(x))`.
     Pre,
 
-    /// After the residual sum: `norm(x + f(x))`; `NeMo`'s
-    /// `TransformerEncoder` without `pre_ln`.
+    /// After the residual sum: `norm(x + f(x))`.
     Post,
 
     /// After the branch, inside the residual: `x + norm(f(x))`, the

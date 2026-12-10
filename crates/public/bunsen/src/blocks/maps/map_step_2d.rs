@@ -130,6 +130,13 @@ pub trait MapStep2dMeta {
 }
 
 /// [`MapStep2d`] Config.
+///
+/// ## Discussion
+///
+/// The SAME-padded pools are timm's: [`MaxPool`](Self::MaxPool) pads as
+/// `MaxPool2dSame` does, [`AvgPool`](Self::AvgPool) as `AvgPool2dSame` does.
+/// The pools' ceil-mode rule, a last partial window counted unless it starts
+/// in the end padding, is torch's.
 #[derive(Config, Debug)]
 // A few per sequence: the variants' size gap costs nothing worth a box.
 #[allow(clippy::large_enum_variant)]
@@ -147,12 +154,11 @@ pub enum MapStep2dConfig {
     /// An activation.
     Act(BunsenActivationConfig),
 
-    /// A max pool. SAME padding pads `-inf` as timm's `MaxPool2dSame` does,
-    /// for `ceil(size / stride)` outputs.
+    /// A max pool. SAME padding pads `-inf`, for `ceil(size / stride)`
+    /// outputs.
     MaxPool(MaxPool2dConfig),
 
-    /// An average pool. SAME padding pads zeros, which count, as timm's
-    /// `AvgPool2dSame` does.
+    /// An average pool. SAME padding pads zeros, which count.
     AvgPool(AvgPool2dConfig),
 
     /// A constant pad.
@@ -193,8 +199,8 @@ pub enum MapStep2dConfig {
 
 /// One axis' pool output length: `size` padded by `before` and `after`,
 /// windows of `kernel` taps `dilation` apart, `stride` apart; in ceil mode a
-/// last partial window counts unless it starts in the end padding (torch's
-/// rule). `None` when no window fits.
+/// last partial window counts unless it starts in the end padding. `None` when
+/// no window fits.
 fn pool_output_length(
     size: usize,
     kernel: usize,

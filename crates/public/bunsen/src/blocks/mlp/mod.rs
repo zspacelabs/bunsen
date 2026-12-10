@@ -7,11 +7,14 @@
 //!   `PositionWiseFeedForward`.
 //! - [`BunsenGatedMlp`]: `down(act(gate(x)) * up(x))` (`SwiGLU`, `GeGLU`),
 //!   built from a [`BunsenGatedMlpConfig`], over the last axis of any rank. The
-//!   general form of burn's `SwiGlu`; its fields carry the names `transformers`
-//!   gives them.
+//!   general form of burn's `SwiGlu`.
 //!
 //! A transformer's feed-forward sublayer is
 //! [`transformers::mlp`](super::transformers::mlp)'s, built on these.
+//!
+//! ## Discussion
+//!
+//! [`BunsenGatedMlp`]'s fields carry the names `transformers` gives them.
 
 mod gated;
 mod plain;

@@ -36,6 +36,10 @@ pub trait EcaMeta {
 }
 
 /// The config of an [`Eca`].
+///
+/// ## Discussion
+///
+/// [`timm`](Self::timm) builds timm's `EcaModule`.
 #[derive(Config, Debug)]
 pub struct EcaConfig {
     /// The conv's kernel across the channels: odd.
@@ -43,7 +47,7 @@ pub struct EcaConfig {
 }
 
 impl EcaConfig {
-    /// timm's `EcaModule` of `channels`: the kernel is
+    /// The block of `channels`: the kernel is
     /// `t = int(|log2(channels) + 1| / 2)`, made odd (`t + 1` when even), at
     /// least 3 (the paper's `gamma` 2 and `beta` 1).
     pub fn timm(channels: usize) -> Self {

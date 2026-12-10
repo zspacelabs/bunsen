@@ -282,7 +282,7 @@ impl ConvNetStructureConfig {
     }
 }
 
-/// The `DropBlock` schedule of timm's `drop_blocks` (`resnet.py`), one entry
+/// The standard `DropBlock` schedule, one entry
 /// per stage of a net of `num_stages`: the second-to-last stage gets a block
 /// size of 5 and a gamma scale of 0.25, the last a block size of 3 and a
 /// gamma scale of 1.0, and the others none. A `drop_prob` of 0 gives none.
@@ -364,6 +364,22 @@ impl ModuleInit<ConvNetModel> for ConvNetStructureConfig {
 ///
 /// A `ResNet` is one: the `ResNet` kit's `ResNetContractConfig::init` returns
 /// one, its [`feature_map`](Self::feature_map) at a stride of 32.
+///
+/// [`stage_maps`](Self::stage_maps) is timm's `feature_info`. The two
+/// schedules are timm's, from its `resnet.py`:
+///
+/// - [`try_with_stochastic_path_depth`](Self::try_with_stochastic_path_depth)
+///   is the stochastic-depth rule of `make_blocks`. timm divides by zero on a
+///   net of one residual, where this gives 0.
+/// - [`try_with_stochastic_drop_block`](Self::try_with_stochastic_drop_block)
+///   is the rule of `drop_blocks`. timm picks stages 3 and 4 by position, so a
+///   net without them gets no `DropBlock` there; this takes the last two stages
+///   instead, the same stages on a 4-stage net, and rejects a nonzero
+///   `drop_prob` on a net with fewer than 2 stages rather than ignore it.
+///
+/// A residual nested in an aggregation's chain, as in `YOLOv8`, takes a
+/// drop-path rate too; a net whose units have no drop site, as `YOLOv8`'s,
+/// has nowhere to drop blocks.
 #[derive(Module, Debug)]
 pub struct ConvNetModel {
     /// The stem's convs.
@@ -660,8 +676,8 @@ impl ConvNetModel {
         pooled
     }
 
-    /// The feature maps by stage, timm's `feature_info`: the stem's convs
-    /// (before its pool), then each stage's output.
+    /// The feature maps by stage: the stem's convs (before its pool), then
+    /// each stage's output.
     ///
     /// # Arguments
     ///
@@ -711,14 +727,13 @@ impl ConvNetModel {
         }
     }
 
-    /// Applies timm's stochastic-depth schedule to every residual with a
+    /// Applies the linear stochastic-depth schedule to every residual with a
     /// shortcut, nested ones included ([`MapSeq2d::residuals`]: those in an
-    /// aggregation's chain, as `YOLOv8`'s, and in a residual's path).
+    /// aggregation's chain, and in a residual's path).
     ///
     /// Residual `i` of the net's `n` gets a drop-path probability of
     /// `drop_path_rate * i / (n - 1)`: 0 at the first, `drop_path_rate` at
-    /// the last (and 0 for a net of one, where timm divides by zero). This is
-    /// the rule of `make_blocks` in timm's `resnet.py`, the linear ramp
+    /// the last (and 0 for a net of one). This is the linear ramp
     /// [`linear_drop_path_rate_schedule`] gives. A residual without a shortcut
     /// ([`MapResidual2d::has_shortcut`]) has nothing to leave when its path
     /// drops, so it takes no rate and is not counted.
@@ -776,20 +791,18 @@ impl ConvNetModel {
             .ok_or_panic()
     }
 
-    /// Applies timm's `DropBlock` schedule to the drops of the
+    /// Applies the standard `DropBlock` schedule to the drops of the
     /// last two stages.
     ///
     /// The second-to-last stage's drops get a [`DropBlockOptions`] with
     /// `drop_prob`, a block size of 5 and a gamma scale of 0.25; the last
     /// stage's one with a block size of 3 and a gamma scale of 1.0. The other
     /// stages' drops are off, and a `drop_prob` of 0 turns every drop off. On
-    /// a 4-stage net these are stages 3 and 4, the rule of `drop_blocks` in
-    /// timm's `resnet.py`.
+    /// a 4-stage net these are stages 3 and 4.
     ///
-    /// timm picks stages 3 and 4 by position, so a net without them gets no
-    /// `DropBlock` there. This takes the last two stages instead, the same
-    /// stages on a 4-stage net, and rejects a nonzero `drop_prob` on a net
-    /// with fewer than 2 stages rather than ignore it.
+    /// The stages are the last two, not fixed positions, and a nonzero
+    /// `drop_prob` on a net with fewer than 2 stages is rejected rather than
+    /// ignored.
     ///
     /// # Errors
     ///
@@ -827,7 +840,7 @@ impl ConvNetModel {
     /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if `options` does
     /// not have one entry per stage, or gives a nonzero drop probability to a
     /// stage with no drop ([`MapSeq2d::drops`]): a net whose units have no
-    /// drop site, as `YOLOv8`'s, has nowhere to drop blocks.
+    /// drop site has nowhere to drop blocks.
     pub fn try_with_drop_block_options(
         self,
         options: Vec<Option<DropBlockOptions>>,

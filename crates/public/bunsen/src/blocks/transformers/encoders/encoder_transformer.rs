@@ -108,11 +108,14 @@ impl ModuleInit<EncoderTransformer> for EncoderTransformerConfig {
 /// before.
 ///
 /// The variant is not part of its tensors' paths for the loaders bunsen
-/// uses (they skip enum variants, as `transformers` and `NeMo` checkpoints
-/// do), so a model's keys are the chosen stack's.
+/// uses (they skip enum variants), so a model's keys are the chosen stack's.
 ///
 /// Built by [`EncoderTransformerConfig`].
 /// Implements [`EncoderTransformerMeta`].
+///
+/// ## Discussion
+///
+/// `transformers` and `NeMo` checkpoints name no variant either.
 #[derive(Module, Debug)]
 #[allow(clippy::large_enum_variant)]
 pub enum EncoderTransformer {

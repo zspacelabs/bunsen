@@ -29,8 +29,7 @@ use crate::{
     },
 };
 
-/// A scale split, the config of a [`Res2Conv`] (timm's `Bottle2neck`, its
-/// `convs`, `bns` and `pool`).
+/// A scale split, the config of a [`Res2Conv`].
 ///
 /// The input's `width * scale` channels split into `scale` chunks of `width`.
 /// Each of the first `scale - 1` (one, at a `scale` of 1) goes through its
@@ -38,6 +37,14 @@ use crate::{
 /// [`hierarchical`](Self::hierarchical); the last chunk passes through, or
 /// through [`pool`](Self::pool). The outputs concatenate back to
 /// `width * scale`.
+///
+/// ## Discussion
+///
+/// timm's `Bottle2neck`, its `convs`, `bns` and `pool`.
+/// [`hierarchical`](Self::hierarchical) is the negation of timm's `is_first`;
+/// timm's [`pool`](Self::pool) is `AvgPool2d(3, stride, padding=1)`, which
+/// [`timm_pool`](Self::timm_pool) builds. timm's branch pool counts its
+/// padding (`nn.AvgPool2d`'s default), which the original weights need.
 #[derive(Config, Debug)]
 pub struct Res2ConvConfig {
     /// The chunks.
@@ -48,21 +55,20 @@ pub struct Res2ConvConfig {
     pub convs: Vec<ConvBlock2dConfig>,
 
     /// Whether each branch after the first adds the previous branch's output
-    /// to its chunk: `false` in a unit that strides or reshapes (timm's
-    /// `is_first`), where the chunks are convolved apart.
+    /// to its chunk: `false` in a unit that strides or reshapes, where the
+    /// chunks are convolved apart.
     #[config(default = true)]
     pub hierarchical: bool,
 
-    /// The pool over the last chunk, of the convs' stride (timm's
-    /// `AvgPool2d(3, stride, padding=1)`, in a unit that strides or
-    /// reshapes); none passes it through.
+    /// The pool over the last chunk, of the convs' stride (in a unit that
+    /// strides or reshapes); none passes it through.
     #[config(default = "None")]
     pub pool: Option<AvgPool2dConfig>,
 }
 
 impl Res2ConvConfig {
-    /// timm's branch pool at `stride`: a `3x3` average, padded 1, the padding
-    /// counted (`nn.AvgPool2d`'s default, which the original weights need).
+    /// The branch pool at `stride`: a `3x3` average, padded 1, the padding
+    /// counted.
     pub fn timm_pool(stride: usize) -> AvgPool2dConfig {
         AvgPool2dConfig::new([3, 3])
             .with_strides([stride, stride])
@@ -182,7 +188,8 @@ impl ModuleInit<Res2Conv> for Res2ConvConfig {
 /// ## Discussion
 ///
 /// This is `Res2Net`'s scale split
-/// ([arXiv:1904.01169](https://arxiv.org/abs/1904.01169)).
+/// ([arXiv:1904.01169](https://arxiv.org/abs/1904.01169)). timm places its
+/// `drop_block` where [`map_forward`](Self::map_forward) runs `f`.
 #[derive(Module, Debug)]
 pub struct Res2Conv {
     /// The branch convs.
@@ -217,7 +224,7 @@ impl Res2Conv {
     }
 
     /// The split, with `f` run on the concatenated output (where a
-    /// regularizer goes: timm's `drop_block`).
+    /// regularizer goes).
     ///
     /// # Arguments
     ///

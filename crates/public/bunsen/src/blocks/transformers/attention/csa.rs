@@ -175,6 +175,10 @@ pub struct AttentionSides {
 }
 
 /// Config for [`CausalSelfAttention`].
+///
+/// ## Discussion
+///
+/// [`output_norm`](Self::output_norm) is timm's `scale_norm`.
 #[derive(Config, Debug)]
 pub struct CausalSelfAttentionConfig {
     /// Number of Heads.
@@ -268,7 +272,7 @@ pub struct CausalSelfAttentionConfig {
 
     /// A norm on the attention's output, after the gate and before the output
     /// projection, sized to `n_heads * head_dim` whatever feature count it
-    /// names (timm's `scale_norm`); `None` builds none.
+    /// names; `None` builds none.
     #[config(default = "None")]
     pub output_norm: Option<BunsenNormalizationConfig>,
 

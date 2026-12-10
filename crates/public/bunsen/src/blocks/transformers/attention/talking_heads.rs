@@ -28,12 +28,16 @@ use burn::{
 use crate::contracts::unpack_shape_contract;
 
 /// The head mixes of talking-heads attention; built by [`TalkingHeads::init`].
+///
+/// ## Discussion
+///
+/// The fields keep timm's names, `proj_l` and `proj_w`.
 #[derive(Module, Debug)]
 pub struct TalkingHeads {
-    /// The mix of the scaled scores, before the softmax (timm's `proj_l`).
+    /// The mix of the scaled scores, before the softmax.
     pub proj_l: Linear,
 
-    /// The mix of the softmax's weights (timm's `proj_w`).
+    /// The mix of the softmax's weights.
     pub proj_w: Linear,
 }
 
