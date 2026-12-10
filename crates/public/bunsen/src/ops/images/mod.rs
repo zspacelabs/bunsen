@@ -13,6 +13,10 @@
 //! grid points, distances to boxes, and selection by suppression on the
 //! device.
 //!
+//! [`class_maps`] turns a semantic segmenter's logits into a class per source
+//! pixel: resized to the input, cut to the image's content, resized to the
+//! source, arg-maxed.
+//!
 //! [`masks`] turns a segmenting detector's mask coefficients and prototypes
 //! into each detection's instance mask, cut to its box.
 //!
@@ -23,6 +27,7 @@
 //! `2x2` patch merge's collation.
 
 pub mod boxes;
+pub mod class_maps;
 mod crop;
 pub mod masks;
 mod normalize;

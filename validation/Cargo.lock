@@ -942,6 +942,7 @@ dependencies = [
  "bunsen-app",
  "burn",
  "clap",
+ "image",
  "log",
  "minijinja",
  "minijinja-contrib",
