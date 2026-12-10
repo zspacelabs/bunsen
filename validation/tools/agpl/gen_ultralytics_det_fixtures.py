@@ -39,6 +39,18 @@ package, the head's first towers swapped for the second's for one forward), and 
 the head's own top-k (`max_det` pairs) above the confidence threshold. `suppression_<photo>`
 holds the first copy's suppressed detections beside them, the predictor's own default.
 
+A segmenter (YOLO26-seg's) adds, per photo, for its mode's copy: `mask_mean_<photo>` and
+`mask_mean_abs_<photo>`, each mask-coefficient channel's statistics over every point;
+`proto_mean_<photo>` and `proto_mean_abs_<photo>`, each prototype's over its map. Each mode's
+detections carry their masks, as the predictor assembles them (`process_mask` at the input's
+size, in float32: the rows' coefficients over the prototypes, resized, above 0, cropped to the
+box), a detection whose mask is empty dropped as the predictor drops it. A mode's masks are
+`mask_bits_<photo>` (uint8: each mask's window of input pixels, the bounding window of its set
+pixels, row-major, bit-packed most significant bit first, each mask's bytes in turn),
+`mask_windows_<photo>` (int64 `[n, 4]`: the window's top, left, height and width) and
+`mask_offsets_<photo>` (int64 `[n + 1]`: each mask's first byte, then the end); the suppression
+mode's under `suppression_` likewise.
+
 Its safetensors metadata holds the row, the modes (the fixture's first), the input key and each input's SHA-256 (of its float32
 bytes) and size, the photos' files and sizes, the predictor's arguments, `TOP_K`, the versions
 below, and the release file's own facts: the version that saved it, its class names, its head's
@@ -64,6 +76,7 @@ import pathlib
 import sys
 
 import cv2
+import numpy as np
 import torch
 import ultralytics
 from safetensors.torch import save_file
@@ -124,14 +137,48 @@ def second_copy_decoded(net: torch.nn.Module, x: torch.Tensor) -> torch.Tensor:
     """The head's decoded predictions from its second tower copy: its first copy's towers
     swapped for the second's for one forward (the package's own decode, of the other towers)."""
     head = net.model[-1]
-    first = head.cv2, head.cv3
-    head.cv2, head.cv3 = head.one2one_cv2, head.one2one_cv3
+    names = ["cv2", "cv3"] + (["cv4"] if hasattr(head, "one2one_cv4") else [])
+    first = [getattr(head, n) for n in names]
+    for n in names:
+        setattr(head, n, getattr(head, f"one2one_{n}"))
     try:
         with torch.no_grad():
             y, _ = net(x)
     finally:
-        head.cv2, head.cv3 = first
-    return y
+        for n, module in zip(names, first):
+            setattr(head, n, module)
+    return y[0] if isinstance(y, tuple) else y
+
+
+def masks_of(proto: torch.Tensor, rows: torch.Tensor, shape) -> torch.Tensor:
+    """The predictor's masks for `rows` (`[n, 6 + nm]`, boxes in input pixels): `process_mask`
+    at the input's size, in float32 as the predictor runs it; `[n, h, w]` of 0 or 1."""
+    if rows.shape[0] == 0:
+        return torch.zeros((0, *shape), dtype=torch.uint8)
+    return ops.process_mask(
+        proto.float(), rows[:, 6:].float(), rows[:, :4].float(), shape, upsample=True
+    )
+
+
+def mask_records(prefix: str, stem: str, masks: torch.Tensor) -> dict:
+    """A mode's masks as the fixture stores them: each its set pixels' bounding window,
+    bit-packed (most significant bit first), with the windows and byte offsets."""
+    bits, windows, offsets = [], [], [0]
+    for mask in masks.numpy().astype(bool):
+        ys, xs = np.nonzero(mask)
+        y0, x0 = int(ys.min()), int(xs.min())
+        h, w = int(ys.max()) - y0 + 1, int(xs.max()) - x0 + 1
+        packed = np.packbits(mask[y0 : y0 + h, x0 : x0 + w].reshape(-1))
+        bits.append(packed)
+        windows.append([y0, x0, h, w])
+        offsets.append(offsets[-1] + len(packed))
+    return {
+        f"{prefix}mask_bits_{stem}": torch.from_numpy(
+            np.concatenate(bits) if bits else np.zeros(0, np.uint8)
+        ),
+        f"{prefix}mask_windows_{stem}": torch.tensor(windows, dtype=torch.int64).reshape(-1, 4),
+        f"{prefix}mask_offsets_{stem}": torch.tensor(offsets, dtype=torch.int64),
+    }
 
 
 def sha256(t: torch.Tensor) -> str:
@@ -189,6 +236,8 @@ def main(plan_path: str) -> None:
         # A detector with a second tower copy (YOLO26's): its fixture follows bunsen's default
         # mode, top-k on the second copy; its suppression on the first is checked beside it.
         two_copies = hasattr(head, "one2one_cv2")
+        segments = hasattr(head, "proto")
+        classes = int(head.nc)
         if two_copies:
             head.end2end = False
         tensors: dict = {}
@@ -197,24 +246,36 @@ def main(plan_path: str) -> None:
             x64 = x.to(torch.float64)
             with torch.no_grad():
                 y, raw = net(x64)
+            proto = None
+            if segments:
+                y, proto = y
+                tensors[f"proto_mean_{stem}"] = proto[0].mean((1, 2))
+                tensors[f"proto_mean_abs_{stem}"] = proto[0].abs().mean((1, 2))
             if two_copies:
-                o2o = raw["one2one"]
-                parts = torch.cat([o2o["boxes"][0], o2o["scores"][0]], 0)
+                copy = raw["one2one"]
                 mode_y = second_copy_decoded(net, x64)
             else:
-                parts = torch.cat([raw["boxes"][0], raw["scores"][0]], 0)
+                copy = raw
                 mode_y = y
+            parts = torch.cat([copy["boxes"][0], copy["scores"][0]], 0)
             tensors[f"raw_mean_{stem}"] = parts.mean(1)
             tensors[f"raw_mean_abs_{stem}"] = parts.abs().mean(1)
+            if segments:
+                coefficients = copy["mask_coefficient"][0]
+                tensors[f"mask_mean_{stem}"] = coefficients.mean(1)
+                tensors[f"mask_mean_abs_{stem}"] = coefficients.abs().mean(1)
 
             pred = mode_y[0]
-            best = pred[4:].max(0).values
+            scores = pred[4 : 4 + classes]
+            best = scores.max(0).values
             top = torch.argsort(best, descending=True, stable=True)[:TOP_K]
             cxcy, wh = pred[:2, top], pred[2:4, top]
             xyxy = torch.cat([cxcy - wh / 2, cxcy + wh / 2], 0)
             tensors[f"top_index_{stem}"] = top.to(torch.int64)
-            tensors[f"top_decoded_{stem}"] = torch.cat([xyxy, pred[4:, top]], 0).T
+            tensors[f"top_decoded_{stem}"] = torch.cat([xyxy, scores[:, top]], 0).T
 
+            # A segmenter's rows carry their mask coefficients after the class: `nc` says
+            # where the classes end.
             [kept] = nms.non_max_suppression(
                 y.clone(),
                 args["conf"],
@@ -222,23 +283,41 @@ def main(plan_path: str) -> None:
                 None,
                 args["agnostic_nms"],
                 max_det=args["max_det"],
-                nc=0,
+                nc=classes if segments else 0,
                 end2end=False,
             )
+            in_shape = tuple(x.shape[2:])
+            if segments:
+                masks = masks_of(proto[0], kept, in_shape)
+                keep = masks.amax((-2, -1)) > 0
+                kept, masks = kept[keep], masks[keep]
+                suppression_masks = masks
             kept[:, :4] = ops.scale_boxes(x.shape[2:], kept[:, :4], sources[stem].shape)
             if two_copies:
                 tensors[f"suppression_{stem}"] = kept[:, :6]
+                if segments:
+                    tensors.update(mask_records("suppression_", stem, suppression_masks))
                 # The head's own top-k of the second copy, then the predictor's threshold.
                 head.end2end, head.max_det = True, args["max_det"]
                 with torch.no_grad():
                     out = net(x64)
                 head.end2end = False
-                rows = (out[0] if isinstance(out, (tuple, list)) else out)[0]
+                out = out[0] if isinstance(out, (tuple, list)) else out
+                if segments:
+                    out, top_proto = out
+                rows = out[0]
                 top_k = rows[rows[:, 4] > args["conf"]].clone()
+                if segments:
+                    masks = masks_of(top_proto[0], top_k, in_shape)
+                    keep = masks.amax((-2, -1)) > 0
+                    top_k, masks = top_k[keep], masks[keep]
+                    tensors.update(mask_records("", stem, masks))
                 top_k[:, :4] = ops.scale_boxes(x.shape[2:], top_k[:, :4], sources[stem].shape)
                 selected = top_k
             else:
                 selected = kept
+                if segments:
+                    tensors.update(mask_records("", stem, suppression_masks))
             tensors[f"detections_{stem}"] = selected[:, :6]
             found[stem] = [
                 (int(c), round(float(s), 3)) for c, s in zip(selected[:, 5], selected[:, 4])
@@ -249,7 +328,7 @@ def main(plan_path: str) -> None:
             assert len(result.boxes) == len(kept), (row["row"], stem, len(result.boxes))
 
         tensors = {
-            k: (v if v.dtype == torch.int64 else v.to(torch.float32)).contiguous()
+            k: (v if v.dtype in (torch.int64, torch.uint8) else v.to(torch.float32)).contiguous()
             for k, v in tensors.items()
         }
         batch_shas = inputs[key][1]
@@ -269,6 +348,8 @@ def main(plan_path: str) -> None:
             "top_k": str(TOP_K),
             "modes": json.dumps(["top-k", "suppression"] if two_copies else ["suppression"]),
             "saved_by": str(checkpoint.get("version")),
+            # A segmenter's mask coefficients; a detector's fixture has no entry.
+            **({"masks": str(int(head.nm))} if segments else {}),
             **facts(net),
             **versions,
         }
