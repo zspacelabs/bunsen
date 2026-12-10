@@ -492,9 +492,9 @@ name = "bind-parakeet-onnx"
 version = "0.41.0"
 dependencies = [
  "bunsen-fetch",
- "burn",
+ "burn 0.23.0-pre.2",
  "burn-onnx",
- "burn-store",
+ "burn-store 0.23.0-pre.2",
  "document-features",
 ]
 
@@ -503,9 +503,9 @@ name = "bind-qwen3-asr-onnx"
 version = "0.41.0"
 dependencies = [
  "bunsen-fetch",
- "burn",
+ "burn 0.23.0-pre.2",
  "burn-onnx",
- "burn-store",
+ "burn-store 0.23.0-pre.2",
  "document-features",
 ]
 
@@ -514,9 +514,9 @@ name = "bind-qwen3-onnx"
 version = "0.41.0"
 dependencies = [
  "bunsen-fetch",
- "burn",
+ "burn 0.23.0-pre.2",
  "burn-onnx",
- "burn-store",
+ "burn-store 0.23.0-pre.2",
  "document-features",
  "rewrite-genai-onnx",
 ]
@@ -526,9 +526,9 @@ name = "bind-silero-onnx"
 version = "0.41.0"
 dependencies = [
  "bunsen-fetch",
- "burn",
+ "burn 0.23.0-pre.2",
  "burn-onnx",
- "burn-store",
+ "burn-store 0.23.0-pre.2",
  "document-features",
 ]
 
@@ -537,9 +537,9 @@ name = "bind-sortformer-onnx"
 version = "0.41.0"
 dependencies = [
  "bunsen-fetch",
- "burn",
+ "burn 0.23.0-pre.2",
  "burn-onnx",
- "burn-store",
+ "burn-store 0.23.0-pre.2",
  "document-features",
  "hashbrown 0.17.1",
  "onnx-ir",
@@ -550,9 +550,9 @@ name = "bind-voxtral-onnx"
 version = "0.41.0"
 dependencies = [
  "bunsen-fetch",
- "burn",
+ "burn 0.23.0-pre.2",
  "burn-onnx",
- "burn-store",
+ "burn-store 0.23.0-pre.2",
  "document-features",
  "rewrite-genai-onnx",
 ]
@@ -562,9 +562,9 @@ name = "bind-whisper-onnx"
 version = "0.41.0"
 dependencies = [
  "bunsen-fetch",
- "burn",
+ "burn 0.23.0-pre.2",
  "burn-onnx",
- "burn-store",
+ "burn-store 0.23.0-pre.2",
  "document-features",
 ]
 
@@ -826,9 +826,9 @@ dependencies = [
  "bunsen-catalog",
  "bunsen-contracts-macros",
  "bunsen-fetch",
- "burn",
- "burn-backend",
- "burn-dispatch",
+ "burn 0.23.0-pre.3",
+ "burn-backend 0.23.0-pre.3",
+ "burn-dispatch 0.23.0-pre.3",
  "dashmap",
  "directories-next",
  "document-features",
@@ -874,7 +874,7 @@ name = "bunsen-app"
 version = "0.47.0"
 dependencies = [
  "bunsen",
- "burn",
+ "burn 0.23.0-pre.3",
  "clap",
  "document-features",
  "env_logger",
@@ -928,7 +928,7 @@ version = "0.47.0"
 dependencies = [
  "bunsen",
  "bunsen-app",
- "burn",
+ "burn 0.23.0-pre.3",
  "clap",
  "log",
  "minijinja",
@@ -946,15 +946,30 @@ name = "burn"
 version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
- "burn-core",
- "burn-linalg",
- "burn-nn",
- "burn-optim",
- "burn-signal",
- "burn-std",
- "burn-store",
+ "burn-core 0.23.0-pre.2",
+ "burn-linalg 0.23.0-pre.2",
+ "burn-nn 0.23.0-pre.2",
+ "burn-optim 0.23.0-pre.2",
+ "burn-signal 0.23.0-pre.2",
+ "burn-std 0.23.0-pre.2",
+ "burn-store 0.23.0-pre.2",
+ "burn-vision 0.23.0-pre.2",
+]
+
+[[package]]
+name = "burn"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "burn-core 0.23.0-pre.3",
+ "burn-linalg 0.23.0-pre.3",
+ "burn-nn 0.23.0-pre.3",
+ "burn-optim 0.23.0-pre.3",
+ "burn-signal 0.23.0-pre.3",
+ "burn-std 0.23.0-pre.3",
+ "burn-store 0.23.0-pre.3",
  "burn-train",
- "burn-vision",
+ "burn-vision 0.23.0-pre.3",
 ]
 
 [[package]]
@@ -962,8 +977,23 @@ name = "burn-autodiff"
 version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
- "burn-backend",
- "burn-std",
+ "burn-backend 0.23.0-pre.2",
+ "burn-std 0.23.0-pre.2",
+ "derive-new",
+ "hashbrown 0.17.1",
+ "num-traits",
+ "parking_lot 0.13.0",
+ "portable-atomic",
+ "spin 0.12.3",
+]
+
+[[package]]
+name = "burn-autodiff"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "burn-backend 0.23.0-pre.3",
+ "burn-std 0.23.0-pre.3",
  "derive-new",
  "hashbrown 0.17.1",
  "num-traits",
@@ -977,7 +1007,26 @@ name = "burn-backend"
 version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
- "burn-std",
+ "burn-std 0.23.0-pre.2",
+ "cubecl",
+ "derive-new",
+ "enumset",
+ "hashbrown 0.17.1",
+ "log",
+ "num-traits",
+ "oneshot",
+ "rand 0.10.3",
+ "rand_distr",
+ "serde",
+ "spin 0.12.3",
+]
+
+[[package]]
+name = "burn-backend"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "burn-std 0.23.0-pre.3",
  "cubecl",
  "derive-new",
  "enumset",
@@ -1002,25 +1051,64 @@ dependencies = [
 ]
 
 [[package]]
+name = "burn-backend-extension"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
+]
+
+[[package]]
 name = "burn-core"
 version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
- "burn-backend",
- "burn-backend-extension",
- "burn-cpu",
- "burn-cuda",
+ "burn-backend 0.23.0-pre.2",
+ "burn-backend-extension 0.23.0-pre.2",
+ "burn-cpu 0.23.0-pre.2",
+ "burn-cuda 0.23.0-pre.2",
+ "burn-derive 0.23.0-pre.2",
+ "burn-dispatch 0.23.0-pre.2",
+ "burn-fusion 0.23.0-pre.2",
+ "burn-instrument 0.23.0-pre.2",
+ "burn-ir 0.23.0-pre.2",
+ "burn-pack 0.23.0-pre.2",
+ "burn-rocm 0.23.0-pre.2",
+ "burn-std 0.23.0-pre.2",
+ "burn-tensor 0.23.0-pre.2",
+ "burn-wgpu 0.23.0-pre.2",
+ "derive-new",
+ "half",
+ "hashbrown 0.17.1",
+ "log",
+ "num-traits",
+ "rand 0.10.3",
+ "regex",
+ "serde",
+ "serde_json",
+ "spin 0.12.3",
+]
+
+[[package]]
+name = "burn-core"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "burn-backend 0.23.0-pre.3",
+ "burn-backend-extension 0.23.0-pre.3",
+ "burn-cpu 0.23.0-pre.3",
+ "burn-cuda 0.23.0-pre.3",
  "burn-dataset",
- "burn-derive",
- "burn-dispatch",
- "burn-fusion",
- "burn-instrument",
- "burn-ir",
- "burn-pack",
- "burn-rocm",
- "burn-std",
- "burn-tensor",
- "burn-wgpu",
+ "burn-derive 0.23.0-pre.3",
+ "burn-dispatch 0.23.0-pre.3",
+ "burn-instrument 0.23.0-pre.3",
+ "burn-pack 0.23.0-pre.3",
+ "burn-rocm 0.23.0-pre.3",
+ "burn-std 0.23.0-pre.3",
+ "burn-tensor 0.23.0-pre.3",
+ "burn-wgpu 0.23.0-pre.3",
  "derive-new",
  "half",
  "hashbrown 0.17.1",
@@ -1038,9 +1126,19 @@ name = "burn-cpu"
 version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
- "burn-backend",
- "burn-cubecl",
- "burn-fusion",
+ "burn-backend 0.23.0-pre.2",
+ "burn-cubecl 0.23.0-pre.2",
+ "burn-fusion 0.23.0-pre.2",
+ "cubecl",
+]
+
+[[package]]
+name = "burn-cpu"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "burn-backend 0.23.0-pre.3",
+ "burn-cubecl 0.23.0-pre.3",
  "cubecl",
 ]
 
@@ -1049,14 +1147,34 @@ name = "burn-cubecl"
 version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
- "burn-backend",
- "burn-cubecl-fusion",
- "burn-fusion",
- "burn-ir",
- "burn-std",
+ "burn-backend 0.23.0-pre.2",
+ "burn-cubecl-fusion 0.23.0-pre.2",
+ "burn-fusion 0.23.0-pre.2",
+ "burn-ir 0.23.0-pre.2",
+ "burn-std 0.23.0-pre.2",
  "cubecl",
  "cubecl-common",
- "cubek",
+ "cubek 0.4.0-pre.2",
+ "derive-new",
+ "futures-lite",
+ "log",
+ "serde",
+ "text_placeholder",
+]
+
+[[package]]
+name = "burn-cubecl"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "burn-backend 0.23.0-pre.3",
+ "burn-cubecl-fusion 0.23.0-pre.3",
+ "burn-fusion 0.23.0-pre.3",
+ "burn-ir 0.23.0-pre.3",
+ "burn-std 0.23.0-pre.3",
+ "cubecl",
+ "cubecl-common",
+ "cubek 0.4.0-pre.3",
  "derive-new",
  "futures-lite",
  "log",
@@ -1069,13 +1187,31 @@ name = "burn-cubecl-fusion"
 version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
- "burn-backend",
- "burn-fusion",
- "burn-ir",
- "burn-std",
+ "burn-backend 0.23.0-pre.2",
+ "burn-fusion 0.23.0-pre.2",
+ "burn-ir 0.23.0-pre.2",
+ "burn-std 0.23.0-pre.2",
  "ciborium",
  "cubecl",
- "cubek",
+ "cubek 0.4.0-pre.2",
+ "derive-new",
+ "hashbrown 0.17.1",
+ "serde",
+ "spin 0.12.3",
+]
+
+[[package]]
+name = "burn-cubecl-fusion"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "burn-backend 0.23.0-pre.3",
+ "burn-fusion 0.23.0-pre.3",
+ "burn-ir 0.23.0-pre.3",
+ "burn-std 0.23.0-pre.3",
+ "ciborium",
+ "cubecl",
+ "cubek 0.4.0-pre.3",
  "derive-new",
  "hashbrown 0.17.1",
  "serde",
@@ -1087,16 +1223,26 @@ name = "burn-cuda"
 version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
- "burn-backend",
- "burn-cubecl",
- "burn-fusion",
+ "burn-backend 0.23.0-pre.2",
+ "burn-cubecl 0.23.0-pre.2",
+ "burn-fusion 0.23.0-pre.2",
+ "cubecl",
+]
+
+[[package]]
+name = "burn-cuda"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "burn-backend 0.23.0-pre.3",
+ "burn-cubecl 0.23.0-pre.3",
  "cubecl",
 ]
 
 [[package]]
 name = "burn-dataset"
-version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
 dependencies = [
  "csv",
  "derive-new",
@@ -1116,7 +1262,20 @@ name = "burn-derive"
 version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
- "burn-einsum",
+ "burn-einsum 0.23.0-pre.2",
+ "derive-new",
+ "proc-macro-crate",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
+]
+
+[[package]]
+name = "burn-derive"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "burn-einsum 0.23.0-pre.3",
  "derive-new",
  "proc-macro-crate",
  "proc-macro2",
@@ -1129,13 +1288,28 @@ name = "burn-dispatch"
 version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
- "burn-autodiff",
- "burn-backend",
- "burn-backend-extension",
- "burn-cubecl",
- "burn-flex",
+ "burn-autodiff 0.23.0-pre.2",
+ "burn-backend 0.23.0-pre.2",
+ "burn-backend-extension 0.23.0-pre.2",
+ "burn-cubecl 0.23.0-pre.2",
+ "burn-flex 0.23.0-pre.2",
  "burn-remote",
- "burn-router",
+ "burn-router 0.23.0-pre.2",
+ "paste",
+ "portable-atomic",
+]
+
+[[package]]
+name = "burn-dispatch"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "burn-autodiff 0.23.0-pre.3",
+ "burn-backend 0.23.0-pre.3",
+ "burn-backend-extension 0.23.0-pre.3",
+ "burn-cubecl 0.23.0-pre.3",
+ "burn-flex 0.23.0-pre.3",
+ "burn-router 0.23.0-pre.3",
  "paste",
  "portable-atomic",
 ]
@@ -1146,23 +1320,42 @@ version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 
 [[package]]
+name = "burn-einsum"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+
+[[package]]
 name = "burn-flex"
 version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
- "aligned-vec",
- "burn-backend",
- "burn-ir",
- "burn-std",
+ "burn-backend 0.23.0-pre.2",
+ "burn-ir 0.23.0-pre.2",
+ "burn-std 0.23.0-pre.2",
  "bytemuck",
  "gemm",
  "half",
  "libm",
- "macerator",
  "num-traits",
  "once_cell",
  "portable-atomic",
- "rayon",
+]
+
+[[package]]
+name = "burn-flex"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "burn-backend 0.23.0-pre.3",
+ "burn-ir 0.23.0-pre.3",
+ "burn-std 0.23.0-pre.3",
+ "bytemuck",
+ "gemm",
+ "half",
+ "libm",
+ "num-traits",
+ "once_cell",
+ "portable-atomic",
 ]
 
 [[package]]
@@ -1170,9 +1363,24 @@ name = "burn-fusion"
 version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
- "burn-backend",
- "burn-ir",
- "burn-std",
+ "burn-backend 0.23.0-pre.2",
+ "burn-ir 0.23.0-pre.2",
+ "burn-std 0.23.0-pre.2",
+ "derive-new",
+ "hashbrown 0.17.1",
+ "log",
+ "serde",
+ "spin 0.12.3",
+]
+
+[[package]]
+name = "burn-fusion"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "burn-backend 0.23.0-pre.3",
+ "burn-ir 0.23.0-pre.3",
+ "burn-std 0.23.0-pre.3",
  "derive-new",
  "hashbrown 0.17.1",
  "log",
@@ -1185,10 +1393,24 @@ name = "burn-instrument"
 version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
- "burn-fusion",
- "burn-instrument-macros",
- "burn-ir",
- "burn-tensor",
+ "burn-fusion 0.23.0-pre.2",
+ "burn-instrument-macros 0.23.0-pre.2",
+ "burn-ir 0.23.0-pre.2",
+ "burn-tensor 0.23.0-pre.2",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "burn-instrument"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "burn-fusion 0.23.0-pre.3",
+ "burn-instrument-macros 0.23.0-pre.3",
+ "burn-ir 0.23.0-pre.3",
+ "burn-tensor 0.23.0-pre.3",
  "cubecl",
  "cubecl-common",
  "serde",
@@ -1207,14 +1429,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "burn-instrument-macros"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
+]
+
+[[package]]
 name = "burn-ir"
 version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
- "burn-backend",
- "burn-std",
+ "burn-backend 0.23.0-pre.2",
+ "burn-std 0.23.0-pre.2",
  "hashbrown 0.17.1",
  "serde",
+]
+
+[[package]]
+name = "burn-ir"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "burn-backend 0.23.0-pre.3",
+ "burn-derive 0.23.0-pre.3",
+ "burn-std 0.23.0-pre.3",
+ "hashbrown 0.17.1",
+ "serde",
+ "strum_macros 0.28.0",
 ]
 
 [[package]]
@@ -1222,11 +1467,23 @@ name = "burn-linalg"
 version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
- "burn-autodiff",
- "burn-core",
- "burn-cubecl",
- "burn-fusion",
- "burn-std",
+ "burn-core 0.23.0-pre.2",
+ "burn-fusion 0.23.0-pre.2",
+ "burn-std 0.23.0-pre.2",
+ "gemm",
+ "num-traits",
+]
+
+[[package]]
+name = "burn-linalg"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "burn-autodiff 0.23.0-pre.3",
+ "burn-core 0.23.0-pre.3",
+ "burn-cubecl 0.23.0-pre.3",
+ "burn-fusion 0.23.0-pre.3",
+ "burn-std 0.23.0-pre.3",
  "gemm",
  "num-traits",
 ]
@@ -1236,8 +1493,18 @@ name = "burn-nn"
 version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
- "burn-core",
- "burn-linalg",
+ "burn-core 0.23.0-pre.2",
+ "burn-linalg 0.23.0-pre.2",
+ "num-traits",
+]
+
+[[package]]
+name = "burn-nn"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "burn-core 0.23.0-pre.3",
+ "burn-linalg 0.23.0-pre.3",
  "num-traits",
 ]
 
@@ -1247,9 +1514,9 @@ version = "0.23.0-pre.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bd945203dbdc32dbf1881891fbd24dee9176417cdb2dd0876227a98eac8674cf"
 dependencies = [
- "burn",
- "burn-pack",
- "burn-store",
+ "burn 0.23.0-pre.2",
+ "burn-pack 0.23.0-pre.2",
+ "burn-store 0.23.0-pre.2",
  "clap",
  "derive-new",
  "log",
@@ -1267,9 +1534,24 @@ name = "burn-optim"
 version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
- "burn-core",
- "burn-derive",
- "burn-pack",
+ "burn-core 0.23.0-pre.2",
+ "burn-derive 0.23.0-pre.2",
+ "burn-pack 0.23.0-pre.2",
+ "derive-new",
+ "hashbrown 0.17.1",
+ "log",
+ "num-traits",
+ "serde",
+]
+
+[[package]]
+name = "burn-optim"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "burn-core 0.23.0-pre.3",
+ "burn-derive 0.23.0-pre.3",
+ "burn-pack 0.23.0-pre.3",
  "derive-new",
  "hashbrown 0.17.1",
  "log",
@@ -1282,7 +1564,18 @@ name = "burn-pack"
 version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
- "burn-std",
+ "burn-std 0.23.0-pre.2",
+ "byteorder",
+ "ciborium",
+ "serde",
+]
+
+[[package]]
+name = "burn-pack"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "burn-std 0.23.0-pre.3",
  "byteorder",
  "ciborium",
  "serde",
@@ -1293,11 +1586,11 @@ name = "burn-remote"
 version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
- "burn-backend",
- "burn-fusion",
- "burn-ir",
- "burn-router",
- "burn-std",
+ "burn-backend 0.23.0-pre.2",
+ "burn-fusion 0.23.0-pre.2",
+ "burn-ir 0.23.0-pre.2",
+ "burn-router 0.23.0-pre.2",
+ "burn-std 0.23.0-pre.2",
  "bytes",
  "futures-util",
  "gloo-timers",
@@ -1315,9 +1608,19 @@ name = "burn-rocm"
 version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
- "burn-backend",
- "burn-cubecl",
- "burn-fusion",
+ "burn-backend 0.23.0-pre.2",
+ "burn-cubecl 0.23.0-pre.2",
+ "burn-fusion 0.23.0-pre.2",
+ "cubecl",
+]
+
+[[package]]
+name = "burn-rocm"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "burn-backend 0.23.0-pre.3",
+ "burn-cubecl 0.23.0-pre.3",
  "cubecl",
 ]
 
@@ -1326,10 +1629,10 @@ name = "burn-router"
 version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
- "burn-backend",
- "burn-fusion",
- "burn-ir",
- "burn-std",
+ "burn-backend 0.23.0-pre.2",
+ "burn-fusion 0.23.0-pre.2",
+ "burn-ir 0.23.0-pre.2",
+ "burn-std 0.23.0-pre.2",
  "hashbrown 0.17.1",
  "log",
  "portable-atomic",
@@ -1338,16 +1641,44 @@ dependencies = [
 ]
 
 [[package]]
+name = "burn-router"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "burn-backend 0.23.0-pre.3",
+ "burn-ir 0.23.0-pre.3",
+ "burn-std 0.23.0-pre.3",
+ "hashbrown 0.17.1",
+ "log",
+ "portable-atomic",
+ "spin 0.12.3",
+]
+
+[[package]]
 name = "burn-signal"
 version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
- "burn-autodiff",
- "burn-core",
- "burn-cubecl",
- "burn-flex",
- "burn-fusion",
- "burn-std",
+ "burn-autodiff 0.23.0-pre.2",
+ "burn-core 0.23.0-pre.2",
+ "burn-cubecl 0.23.0-pre.2",
+ "burn-flex 0.23.0-pre.2",
+ "burn-fusion 0.23.0-pre.2",
+ "burn-std 0.23.0-pre.2",
+ "libm",
+]
+
+[[package]]
+name = "burn-signal"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "burn-autodiff 0.23.0-pre.3",
+ "burn-core 0.23.0-pre.3",
+ "burn-cubecl 0.23.0-pre.3",
+ "burn-flex 0.23.0-pre.3",
+ "burn-fusion 0.23.0-pre.3",
+ "burn-std 0.23.0-pre.3",
  "libm",
 ]
 
@@ -1377,12 +1708,54 @@ dependencies = [
 ]
 
 [[package]]
+name = "burn-std"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "ahash",
+ "bytemuck",
+ "bytes",
+ "cubecl-common",
+ "cubecl-environment",
+ "cubecl-zspace",
+ "data-encoding",
+ "derive-new",
+ "half",
+ "hashbrown 0.17.1",
+ "num-traits",
+ "rand 0.10.3",
+ "rand_distr",
+ "serde",
+ "smallvec",
+ "spin 0.12.3",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
 name = "burn-store"
 version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
- "burn-core",
- "burn-pack",
+ "burn-core 0.23.0-pre.2",
+ "burn-pack 0.23.0-pre.2",
+ "byteorder",
+ "bytes",
+ "half",
+ "hashbrown 0.17.1",
+ "memmap2",
+ "regex",
+ "safetensors",
+ "textdistance",
+]
+
+[[package]]
+name = "burn-store"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "burn-core 0.23.0-pre.3",
+ "burn-pack 0.23.0-pre.3",
  "byteorder",
  "bytes",
  "half",
@@ -1399,11 +1772,27 @@ name = "burn-tensor"
 version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
- "burn-backend",
- "burn-derive",
- "burn-dispatch",
- "burn-einsum",
- "burn-std",
+ "burn-backend 0.23.0-pre.2",
+ "burn-derive 0.23.0-pre.2",
+ "burn-dispatch 0.23.0-pre.2",
+ "burn-einsum 0.23.0-pre.2",
+ "burn-std 0.23.0-pre.2",
+ "colored",
+ "derive-new",
+ "num-traits",
+ "serde",
+]
+
+[[package]]
+name = "burn-tensor"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "burn-backend 0.23.0-pre.3",
+ "burn-derive 0.23.0-pre.3",
+ "burn-dispatch 0.23.0-pre.3",
+ "burn-einsum 0.23.0-pre.3",
+ "burn-std 0.23.0-pre.3",
  "colored",
  "derive-new",
  "num-traits",
@@ -1412,22 +1801,20 @@ dependencies = [
 
 [[package]]
 name = "burn-train"
-version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
 dependencies = [
  "async-channel",
- "burn-core",
- "burn-flex",
- "burn-optim",
- "burn-std",
+ "burn-core 0.23.0-pre.3",
+ "burn-optim 0.23.0-pre.3",
+ "burn-std 0.23.0-pre.3",
  "derive-new",
  "log",
  "rand 0.10.3",
- "rstest",
  "serde",
  "thiserror 2.0.21",
- "tracing-appender",
  "tracing-core",
+ "tracing-log",
  "tracing-subscriber",
 ]
 
@@ -1438,10 +1825,28 @@ source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241
 dependencies = [
  "aligned-vec",
  "bon",
- "burn-core",
- "burn-cubecl",
- "burn-fusion",
- "burn-std",
+ "burn-core 0.23.0-pre.2",
+ "burn-fusion 0.23.0-pre.2",
+ "burn-std 0.23.0-pre.2",
+ "bytemuck",
+ "derive-new",
+ "image",
+ "macerator",
+ "ndarray",
+ "num-traits",
+ "serde",
+]
+
+[[package]]
+name = "burn-vision"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "aligned-vec",
+ "bon",
+ "burn-core 0.23.0-pre.3",
+ "burn-cubecl 0.23.0-pre.3",
+ "burn-std 0.23.0-pre.3",
  "bytemuck",
  "cubecl",
  "derive-new",
@@ -1457,9 +1862,19 @@ name = "burn-wgpu"
 version = "0.23.0-pre.2"
 source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
 dependencies = [
- "burn-backend",
- "burn-cubecl",
- "burn-fusion",
+ "burn-backend 0.23.0-pre.2",
+ "burn-cubecl 0.23.0-pre.2",
+ "burn-fusion 0.23.0-pre.2",
+ "cubecl",
+]
+
+[[package]]
+name = "burn-wgpu"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
+dependencies = [
+ "burn-backend 0.23.0-pre.3",
+ "burn-cubecl 0.23.0-pre.3",
  "cubecl",
 ]
 
@@ -2526,20 +2941,42 @@ version = "0.4.0-pre.2"
 source = "git+https://github.com/tracel-ai/cubek?rev=62e2c02fd8659f9d78a8d45ddd437fa8e31df4ec#62e2c02fd8659f9d78a8d45ddd437fa8e31df4ec"
 dependencies = [
  "cubecl",
- "cubek-attention",
- "cubek-attention-backward",
- "cubek-convolution",
- "cubek-fft",
- "cubek-interpolate",
- "cubek-matmul",
- "cubek-microkernel",
- "cubek-pool",
- "cubek-quant",
- "cubek-random",
- "cubek-reduce",
- "cubek-rms-norm",
- "cubek-std",
- "cubek-swiglu",
+ "cubek-attention 0.4.0-pre.2",
+ "cubek-attention-backward 0.4.0-pre.2",
+ "cubek-convolution 0.4.0-pre.2",
+ "cubek-fft 0.4.0-pre.2",
+ "cubek-interpolate 0.4.0-pre.2",
+ "cubek-matmul 0.4.0-pre.2",
+ "cubek-microkernel 0.4.0-pre.2",
+ "cubek-pool 0.4.0-pre.2",
+ "cubek-quant 0.4.0-pre.2",
+ "cubek-random 0.4.0-pre.2",
+ "cubek-reduce 0.4.0-pre.2",
+ "cubek-rms-norm 0.4.0-pre.2",
+ "cubek-std 0.4.0-pre.2",
+ "cubek-swiglu 0.4.0-pre.2",
+]
+
+[[package]]
+name = "cubek"
+version = "0.4.0-pre.3"
+source = "git+https://github.com/tracel-ai/cubek?rev=4d8f85b00bcf2de3709de944c2824dc2ecdce8ed#4d8f85b00bcf2de3709de944c2824dc2ecdce8ed"
+dependencies = [
+ "cubecl",
+ "cubek-attention 0.4.0-pre.3",
+ "cubek-attention-backward 0.4.0-pre.3",
+ "cubek-convolution 0.4.0-pre.3",
+ "cubek-fft 0.4.0-pre.3",
+ "cubek-interpolate 0.4.0-pre.3",
+ "cubek-matmul 0.4.0-pre.3",
+ "cubek-microkernel 0.4.0-pre.3",
+ "cubek-pool 0.4.0-pre.3",
+ "cubek-quant 0.4.0-pre.3",
+ "cubek-random 0.4.0-pre.3",
+ "cubek-reduce 0.4.0-pre.3",
+ "cubek-rms-norm 0.4.0-pre.3",
+ "cubek-std 0.4.0-pre.3",
+ "cubek-swiglu 0.4.0-pre.3",
 ]
 
 [[package]]
@@ -2550,9 +2987,24 @@ dependencies = [
  "bytemuck",
  "cubecl",
  "cubecl-common",
- "cubek-matmul",
- "cubek-microkernel",
- "cubek-std",
+ "cubek-matmul 0.4.0-pre.2",
+ "cubek-microkernel 0.4.0-pre.2",
+ "cubek-std 0.4.0-pre.2",
+ "half",
+ "serde",
+]
+
+[[package]]
+name = "cubek-attention"
+version = "0.4.0-pre.3"
+source = "git+https://github.com/tracel-ai/cubek?rev=4d8f85b00bcf2de3709de944c2824dc2ecdce8ed#4d8f85b00bcf2de3709de944c2824dc2ecdce8ed"
+dependencies = [
+ "bytemuck",
+ "cubecl",
+ "cubecl-common",
+ "cubek-matmul 0.4.0-pre.3",
+ "cubek-microkernel 0.4.0-pre.3",
+ "cubek-std 0.4.0-pre.3",
  "half",
  "serde",
 ]
@@ -2563,9 +3015,21 @@ version = "0.4.0-pre.2"
 source = "git+https://github.com/tracel-ai/cubek?rev=62e2c02fd8659f9d78a8d45ddd437fa8e31df4ec#62e2c02fd8659f9d78a8d45ddd437fa8e31df4ec"
 dependencies = [
  "cubecl",
- "cubek-matmul",
- "cubek-microkernel",
- "cubek-std",
+ "cubek-matmul 0.4.0-pre.2",
+ "cubek-microkernel 0.4.0-pre.2",
+ "cubek-std 0.4.0-pre.2",
+ "serde",
+]
+
+[[package]]
+name = "cubek-attention-backward"
+version = "0.4.0-pre.3"
+source = "git+https://github.com/tracel-ai/cubek?rev=4d8f85b00bcf2de3709de944c2824dc2ecdce8ed#4d8f85b00bcf2de3709de944c2824dc2ecdce8ed"
+dependencies = [
+ "cubecl",
+ "cubek-matmul 0.4.0-pre.3",
+ "cubek-microkernel 0.4.0-pre.3",
+ "cubek-std 0.4.0-pre.3",
  "serde",
 ]
 
@@ -2578,9 +3042,25 @@ dependencies = [
  "cubecl",
  "cubecl-common",
  "cubecl-ir",
- "cubek-matmul",
- "cubek-microkernel",
- "cubek-std",
+ "cubek-matmul 0.4.0-pre.2",
+ "cubek-microkernel 0.4.0-pre.2",
+ "cubek-std 0.4.0-pre.2",
+ "half",
+ "serde",
+]
+
+[[package]]
+name = "cubek-convolution"
+version = "0.4.0-pre.3"
+source = "git+https://github.com/tracel-ai/cubek?rev=4d8f85b00bcf2de3709de944c2824dc2ecdce8ed#4d8f85b00bcf2de3709de944c2824dc2ecdce8ed"
+dependencies = [
+ "bytemuck",
+ "cubecl",
+ "cubecl-common",
+ "cubecl-ir",
+ "cubek-matmul 0.4.0-pre.3",
+ "cubek-microkernel 0.4.0-pre.3",
+ "cubek-std 0.4.0-pre.3",
  "half",
  "serde",
 ]
@@ -2595,14 +3075,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "cubek-fft"
+version = "0.4.0-pre.3"
+source = "git+https://github.com/tracel-ai/cubek?rev=4d8f85b00bcf2de3709de944c2824dc2ecdce8ed#4d8f85b00bcf2de3709de944c2824dc2ecdce8ed"
+dependencies = [
+ "cubecl",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "cubek-interpolate"
 version = "0.4.0-pre.2"
 source = "git+https://github.com/tracel-ai/cubek?rev=62e2c02fd8659f9d78a8d45ddd437fa8e31df4ec#62e2c02fd8659f9d78a8d45ddd437fa8e31df4ec"
 dependencies = [
  "cubecl",
  "cubecl-common",
- "cubek-microkernel",
- "cubek-std",
+ "cubek-microkernel 0.4.0-pre.2",
+ "cubek-std 0.4.0-pre.2",
+ "half",
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "cubek-interpolate"
+version = "0.4.0-pre.3"
+source = "git+https://github.com/tracel-ai/cubek?rev=4d8f85b00bcf2de3709de944c2824dc2ecdce8ed#4d8f85b00bcf2de3709de944c2824dc2ecdce8ed"
+dependencies = [
+ "cubecl",
+ "cubecl-common",
+ "cubek-microkernel 0.4.0-pre.3",
+ "cubek-std 0.4.0-pre.3",
  "half",
  "serde",
  "thiserror 2.0.21",
@@ -2616,9 +3119,24 @@ dependencies = [
  "cubecl",
  "cubecl-common",
  "cubecl-environment",
- "cubek-microkernel",
- "cubek-quant",
- "cubek-std",
+ "cubek-microkernel 0.4.0-pre.2",
+ "cubek-quant 0.4.0-pre.2",
+ "cubek-std 0.4.0-pre.2",
+ "half",
+ "serde",
+]
+
+[[package]]
+name = "cubek-matmul"
+version = "0.4.0-pre.3"
+source = "git+https://github.com/tracel-ai/cubek?rev=4d8f85b00bcf2de3709de944c2824dc2ecdce8ed#4d8f85b00bcf2de3709de944c2824dc2ecdce8ed"
+dependencies = [
+ "cubecl",
+ "cubecl-common",
+ "cubecl-environment",
+ "cubek-microkernel 0.4.0-pre.3",
+ "cubek-quant 0.4.0-pre.3",
+ "cubek-std 0.4.0-pre.3",
  "half",
  "serde",
 ]
@@ -2629,7 +3147,17 @@ version = "0.4.0-pre.2"
 source = "git+https://github.com/tracel-ai/cubek?rev=62e2c02fd8659f9d78a8d45ddd437fa8e31df4ec#62e2c02fd8659f9d78a8d45ddd437fa8e31df4ec"
 dependencies = [
  "cubecl",
- "cubek-std",
+ "cubek-std 0.4.0-pre.2",
+ "serde",
+]
+
+[[package]]
+name = "cubek-microkernel"
+version = "0.4.0-pre.3"
+source = "git+https://github.com/tracel-ai/cubek?rev=4d8f85b00bcf2de3709de944c2824dc2ecdce8ed#4d8f85b00bcf2de3709de944c2824dc2ecdce8ed"
+dependencies = [
+ "cubecl",
+ "cubek-std 0.4.0-pre.3",
  "serde",
 ]
 
@@ -2640,8 +3168,20 @@ source = "git+https://github.com/tracel-ai/cubek?rev=62e2c02fd8659f9d78a8d45ddd4
 dependencies = [
  "cubecl",
  "cubecl-common",
- "cubek-microkernel",
- "cubek-std",
+ "cubek-microkernel 0.4.0-pre.2",
+ "cubek-std 0.4.0-pre.2",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "cubek-pool"
+version = "0.4.0-pre.3"
+source = "git+https://github.com/tracel-ai/cubek?rev=4d8f85b00bcf2de3709de944c2824dc2ecdce8ed#4d8f85b00bcf2de3709de944c2824dc2ecdce8ed"
+dependencies = [
+ "cubecl",
+ "cubecl-common",
+ "cubek-microkernel 0.4.0-pre.3",
+ "cubek-std 0.4.0-pre.3",
  "thiserror 2.0.21",
 ]
 
@@ -2652,7 +3192,19 @@ source = "git+https://github.com/tracel-ai/cubek?rev=62e2c02fd8659f9d78a8d45ddd4
 dependencies = [
  "cubecl",
  "cubecl-common",
- "cubek-std",
+ "cubek-std 0.4.0-pre.2",
+ "half",
+ "serde",
+]
+
+[[package]]
+name = "cubek-quant"
+version = "0.4.0-pre.3"
+source = "git+https://github.com/tracel-ai/cubek?rev=4d8f85b00bcf2de3709de944c2824dc2ecdce8ed#4d8f85b00bcf2de3709de944c2824dc2ecdce8ed"
+dependencies = [
+ "cubecl",
+ "cubecl-common",
+ "cubek-std 0.4.0-pre.3",
  "half",
  "serde",
 ]
@@ -2665,8 +3217,24 @@ dependencies = [
  "cubecl",
  "cubecl-common",
  "cubecl-environment",
- "cubek-microkernel",
- "cubek-std",
+ "cubek-microkernel 0.4.0-pre.2",
+ "cubek-std 0.4.0-pre.2",
+ "half",
+ "num-traits",
+ "rand 0.10.3",
+ "serde",
+]
+
+[[package]]
+name = "cubek-random"
+version = "0.4.0-pre.3"
+source = "git+https://github.com/tracel-ai/cubek?rev=4d8f85b00bcf2de3709de944c2824dc2ecdce8ed#4d8f85b00bcf2de3709de944c2824dc2ecdce8ed"
+dependencies = [
+ "cubecl",
+ "cubecl-common",
+ "cubecl-environment",
+ "cubek-microkernel 0.4.0-pre.3",
+ "cubek-std 0.4.0-pre.3",
  "half",
  "num-traits",
  "rand 0.10.3",
@@ -2679,8 +3247,21 @@ version = "0.4.0-pre.2"
 source = "git+https://github.com/tracel-ai/cubek?rev=62e2c02fd8659f9d78a8d45ddd437fa8e31df4ec#62e2c02fd8659f9d78a8d45ddd437fa8e31df4ec"
 dependencies = [
  "cubecl",
- "cubek-microkernel",
- "cubek-std",
+ "cubek-microkernel 0.4.0-pre.2",
+ "cubek-std 0.4.0-pre.2",
+ "half",
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "cubek-reduce"
+version = "0.4.0-pre.3"
+source = "git+https://github.com/tracel-ai/cubek?rev=4d8f85b00bcf2de3709de944c2824dc2ecdce8ed#4d8f85b00bcf2de3709de944c2824dc2ecdce8ed"
+dependencies = [
+ "cubecl",
+ "cubek-microkernel 0.4.0-pre.3",
+ "cubek-std 0.4.0-pre.3",
  "half",
  "serde",
  "thiserror 2.0.21",
@@ -2692,9 +3273,21 @@ version = "0.4.0-pre.2"
 source = "git+https://github.com/tracel-ai/cubek?rev=62e2c02fd8659f9d78a8d45ddd437fa8e31df4ec#62e2c02fd8659f9d78a8d45ddd437fa8e31df4ec"
 dependencies = [
  "cubecl",
- "cubek-matmul",
- "cubek-microkernel",
- "cubek-std",
+ "cubek-matmul 0.4.0-pre.2",
+ "cubek-microkernel 0.4.0-pre.2",
+ "cubek-std 0.4.0-pre.2",
+ "serde",
+]
+
+[[package]]
+name = "cubek-rms-norm"
+version = "0.4.0-pre.3"
+source = "git+https://github.com/tracel-ai/cubek?rev=4d8f85b00bcf2de3709de944c2824dc2ecdce8ed#4d8f85b00bcf2de3709de944c2824dc2ecdce8ed"
+dependencies = [
+ "cubecl",
+ "cubek-matmul 0.4.0-pre.3",
+ "cubek-microkernel 0.4.0-pre.3",
+ "cubek-std 0.4.0-pre.3",
  "serde",
 ]
 
@@ -2711,14 +3304,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "cubek-std"
+version = "0.4.0-pre.3"
+source = "git+https://github.com/tracel-ai/cubek?rev=4d8f85b00bcf2de3709de944c2824dc2ecdce8ed#4d8f85b00bcf2de3709de944c2824dc2ecdce8ed"
+dependencies = [
+ "cubecl",
+ "cubecl-common",
+ "cubecl-environment",
+ "cubecl-ir",
+ "log",
+ "serde",
+]
+
+[[package]]
 name = "cubek-swiglu"
 version = "0.4.0-pre.2"
 source = "git+https://github.com/tracel-ai/cubek?rev=62e2c02fd8659f9d78a8d45ddd437fa8e31df4ec#62e2c02fd8659f9d78a8d45ddd437fa8e31df4ec"
 dependencies = [
  "cubecl",
- "cubek-matmul",
- "cubek-microkernel",
- "cubek-std",
+ "cubek-matmul 0.4.0-pre.2",
+ "cubek-microkernel 0.4.0-pre.2",
+ "cubek-std 0.4.0-pre.2",
+ "serde",
+]
+
+[[package]]
+name = "cubek-swiglu"
+version = "0.4.0-pre.3"
+source = "git+https://github.com/tracel-ai/cubek?rev=4d8f85b00bcf2de3709de944c2824dc2ecdce8ed#4d8f85b00bcf2de3709de944c2824dc2ecdce8ed"
+dependencies = [
+ "cubecl",
+ "cubek-matmul 0.4.0-pre.3",
+ "cubek-microkernel 0.4.0-pre.3",
+ "cubek-std 0.4.0-pre.3",
  "serde",
 ]
 
@@ -2971,7 +3589,7 @@ version = "0.41.0"
 dependencies = [
  "bunsen",
  "bunsen-test-images",
- "burn",
+ "burn 0.23.0-pre.2",
  "safetensors",
  "serde",
  "serde_json",
@@ -3593,12 +4211,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cd417de3d1d015fc3bfd2b1ea46dfc7bab72ef86f1cc7cc9c78e728b34a6d1fd"
 
 [[package]]
-name = "futures-timer"
-version = "3.0.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "af43fadb8a98512d547e37b4e92e0ced13e205c061b87b4623eff01d918d6968"
-
-[[package]]
 name = "futures-util"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3677,7 +4289,6 @@ dependencies = [
  "paste",
  "pulp",
  "raw-cpuid",
- "rayon",
  "seq-macro",
  "sysctl",
 ]
@@ -3696,7 +4307,6 @@ dependencies = [
  "num-traits",
  "paste",
  "raw-cpuid",
- "rayon",
  "seq-macro",
 ]
 
@@ -3736,7 +4346,7 @@ version = "0.41.0"
 dependencies = [
  "bunsen",
  "bunsen-tool",
- "burn",
+ "burn 0.23.0-pre.2",
  "serde",
  "serde_json",
  "serial_test",
@@ -5119,7 +5729,7 @@ name = "laya-model-validation"
 version = "0.41.0"
 dependencies = [
  "bunsen",
- "burn",
+ "burn 0.23.0-pre.2",
  "serde",
  "serde_json",
  "serial_test",
@@ -5347,7 +5957,7 @@ dependencies = [
  "bunsen",
  "bunsen-test-images",
  "bunsen-tool",
- "burn",
+ "burn 0.23.0-pre.2",
  "serde",
  "serde_json",
  "serial_test",
@@ -5777,7 +6387,7 @@ version = "0.41.0"
 dependencies = [
  "bunsen",
  "bunsen-tool",
- "burn",
+ "burn 0.23.0-pre.2",
  "serde",
  "serde_json",
  "serial_test",
@@ -6193,7 +6803,7 @@ name = "olmicro-model-validation"
 version = "0.41.0"
 dependencies = [
  "bunsen",
- "burn",
+ "burn 0.23.0-pre.2",
  "serde",
  "serde_json",
  "serial_test",
@@ -6206,7 +6816,7 @@ version = "0.41.0"
 dependencies = [
  "bunsen",
  "bunsen-tool",
- "burn",
+ "burn 0.23.0-pre.2",
  "serde",
  "serde_json",
  "serial_test",
@@ -6269,7 +6879,7 @@ version = "0.23.0-pre.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a7d5f663cae55be5d8aaf9884c6f77a94d385f4dc9a718c34789bf141083fe95"
 dependencies = [
- "burn-tensor",
+ "burn-tensor 0.23.0-pre.2",
  "bytemuck",
  "bytes",
  "derive-new",
@@ -6338,7 +6948,7 @@ dependencies = [
  "bind-parakeet-onnx",
  "bunsen",
  "bunsen-test-audio",
- "burn",
+ "burn 0.23.0-pre.2",
  "serde",
  "serde_json",
  "serial_test",
@@ -6830,8 +7440,8 @@ checksum = "d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea"
 
 [[package]]
 name = "pytorch-reader"
-version = "0.23.0-pre.2"
-source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
+version = "0.23.0-pre.3"
+source = "git+https://github.com/skewballfox/burn?rev=6bc2878a737e1fdda2bf75f1979497543dc0370a#6bc2878a737e1fdda2bf75f1979497543dc0370a"
 dependencies = [
  "byteorder",
  "crc32fast",
@@ -6881,7 +7491,7 @@ version = "0.41.0"
 dependencies = [
  "bunsen",
  "bunsen-tool",
- "burn",
+ "burn 0.23.0-pre.2",
  "serde",
  "serde_json",
  "serial_test",
@@ -6895,7 +7505,7 @@ dependencies = [
  "bind-qwen3-asr-onnx",
  "bunsen",
  "bunsen-test-audio",
- "burn",
+ "burn 0.23.0-pre.2",
  "serde",
  "serde_json",
  "serial_test",
@@ -6909,7 +7519,7 @@ dependencies = [
  "bind-qwen3-onnx",
  "bunsen",
  "bunsen-tool",
- "burn",
+ "burn 0.23.0-pre.2",
  "serde",
  "serde_json",
  "serial_test",
@@ -6922,7 +7532,7 @@ version = "0.41.0"
 dependencies = [
  "bunsen",
  "bunsen-test-audio",
- "burn",
+ "burn 0.23.0-pre.2",
  "serde",
  "serde_json",
  "serial_test",
@@ -7326,12 +7936,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "relative-path"
-version = "1.9.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ba39f3699c378cd8970968dcbff9c43159ea4cfbd88d43c00b22f2ef10a435d2"
-
-[[package]]
 name = "renderdoc-sys"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7398,35 +8002,6 @@ checksum = "18bd8a37d17a58532776dcdf6041ce64929adca78e8489d5cacbafe99229d3e1"
 dependencies = [
  "bytemuck",
  "byteorder",
-]
-
-[[package]]
-name = "rstest"
-version = "0.29.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1493d41b35c0ca33433425bd25fc76f9595f2d6031727bc54a86317d73974f05"
-dependencies = [
- "futures-timer",
- "futures-util",
- "rstest_macros",
-]
-
-[[package]]
-name = "rstest_macros"
-version = "0.29.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "05c7b2f315394a42e73034681345115eaa5ee454617c3f7bf802dab2a5c02f6c"
-dependencies = [
- "cfg-if",
- "glob",
- "proc-macro-crate",
- "proc-macro2",
- "quote",
- "regex",
- "relative-path",
- "rustc_version",
- "syn 3.0.9",
- "unicode-ident",
 ]
 
 [[package]]
@@ -7811,9 +8386,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "itoa",
  "memchr",
@@ -7942,7 +8517,7 @@ dependencies = [
  "bind-silero-onnx",
  "bunsen",
  "bunsen-test-audio",
- "burn",
+ "burn 0.23.0-pre.2",
  "serde_json",
  "serial_test",
  "validation-support",
@@ -8027,7 +8602,7 @@ dependencies = [
  "bind-sortformer-onnx",
  "bunsen",
  "bunsen-test-audio",
- "burn",
+ "burn 0.23.0-pre.2",
  "serde",
  "serde_json",
  "serial_test",
@@ -8492,9 +9067,9 @@ name = "timing"
 version = "0.41.0"
 dependencies = [
  "bunsen",
- "burn",
- "burn-backend",
- "burn-dispatch",
+ "burn 0.23.0-pre.2",
+ "burn-backend 0.23.0-pre.2",
+ "burn-dispatch 0.23.0-pre.2",
  "clap",
  "cubecl-common",
  "indexmap",
@@ -8508,7 +9083,7 @@ name = "timm-model-validation"
 version = "0.41.0"
 dependencies = [
  "bunsen",
- "burn",
+ "burn 0.23.0-pre.2",
  "safetensors",
  "serde",
  "serde_json",
@@ -9312,7 +9887,7 @@ dependencies = [
  "bind-voxtral-onnx",
  "bunsen",
  "bunsen-test-audio",
- "burn",
+ "burn 0.23.0-pre.2",
  "serde",
  "serde_json",
  "serial_test",
@@ -9639,7 +10214,7 @@ dependencies = [
  "bind-whisper-onnx",
  "bunsen",
  "bunsen-test-audio",
- "burn",
+ "burn 0.23.0-pre.2",
  "serde",
  "serde_json",
  "serial_test",
@@ -10396,7 +10971,7 @@ version = "0.41.0"
 dependencies = [
  "bunsen",
  "bunsen-test-audio",
- "burn",
+ "burn 0.23.0-pre.2",
  "serde",
  "serde_json",
  "serial_test",
@@ -10436,3 +11011,13 @@ dependencies = [
  "fancy-regex 0.20.2",
  "regex",
 ]
+
+[[patch.unused]]
+name = "burn-dataset"
+version = "0.23.0-pre.2"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
+
+[[patch.unused]]
+name = "burn-train"
+version = "0.23.0-pre.2"
+source = "git+https://github.com/skewballfox/burn?rev=b72f80871cc4df5d8868da7241010ebbd418e43b#b72f80871cc4df5d8868da7241010ebbd418e43b"
