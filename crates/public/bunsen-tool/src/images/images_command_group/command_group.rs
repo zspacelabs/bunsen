@@ -6,8 +6,9 @@ use super::*;
 
 /// `bunsen-tool images`'s commands, one per task: `images classify
 /// <run|list|fetch>` (top classes), `images embed run` (pooled features),
-/// `images detect <run|list|fetch>` (objects) and `images segment
-/// <run|list|fetch>` (a class per pixel).
+/// `images detect <run|list|fetch>` (objects), `images segment
+/// <run|list|fetch>` (a class per pixel) and `images depth <run|list|fetch>`
+/// (a depth per pixel).
 #[derive(clap::Args, Debug)]
 pub struct ImagesCommandGroup {
     #[clap(subcommand)]
@@ -42,6 +43,13 @@ pub enum ImagesSubCommand {
     /// class map images (`images segment run`); and the checkpoints (`images
     /// segment list`, `images segment fetch`).
     Segment(ImagesSegmentCommandGroup),
+
+    /// Depth estimation with a YOLO depth estimator.
+    ///
+    /// Image files to a depth per pixel in metres, summarised per image and
+    /// written as depth map files (`images depth run`); and the checkpoints
+    /// (`images depth list`, `images depth fetch`).
+    Depth(ImagesDepthCommandGroup),
 }
 
 impl ImagesCommandGroup {
@@ -52,6 +60,7 @@ impl ImagesCommandGroup {
             ImagesSubCommand::Embed(cmd) => cmd.run(),
             ImagesSubCommand::Detect(cmd) => cmd.run(),
             ImagesSubCommand::Segment(cmd) => cmd.run(),
+            ImagesSubCommand::Depth(cmd) => cmd.run(),
         }
     }
 }

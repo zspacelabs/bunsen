@@ -2815,6 +2815,33 @@ presets (the default starred) and aliases; each command's `list` adds licences a
 * ultralytics/yolo26x-sem: [80.8 MB f16]
   Ultralytics YOLO26x-sem (extra-large), a Cityscapes 19-class semantic
   segmenter.
+
+# bunsen-tool images depth ...
+# Depth Estimation
+
+# contract: yolo-depth-estimator
+# A YOLO depth estimator: an Ultralytics release file (a pickled module,
+# its weights in fp16) in the geometry its build states.
+# publisher: ultralytics - Ultralytics, the YOLO releases' publisher.
+
+* ultralytics/yolo26n-depth: [13.0 MB f16]
+  Ultralytics YOLO26n-depth (nano), a monocular depth estimator, in metres.
+
+* ultralytics/yolo26s-depth: [26.8 MB f16]
+  Ultralytics YOLO26s-depth (small), a monocular depth estimator, in
+  metres.
+
+* ultralytics/yolo26m-depth: [46.9 MB f16]
+  Ultralytics YOLO26m-depth (medium), a monocular depth estimator, in
+  metres.
+
+* ultralytics/yolo26l-depth: [55.9 MB f16]
+  Ultralytics YOLO26l-depth (large), a monocular depth estimator, in
+  metres.
+
+* ultralytics/yolo26x-depth: [114.6 MB f16]
+  Ultralytics YOLO26x-depth (extra-large), a monocular depth estimator, in
+  metres.
 ```
 
 <!-- /card -->
@@ -3035,9 +3062,10 @@ bunsen-tool decide run request.yml
 
 Each result has each option's probability, the most probable (`answer`) and a `confidence`.
 
-## images: classification, features, objects and pixel classes
+## images: classification, features, objects, pixel classes and depth
 
-`bunsen-tool images` has one command per task: `images classify`, `images embed`, `images detect` and `images segment`.
+`bunsen-tool images` has one command per task: `images classify`, `images embed`, `images detect`, `images segment`
+and `images depth`.
 
 ### images classify and images embed
 
@@ -3106,6 +3134,24 @@ map files in `--map-dir`, any of: `index` (`{image}.classes.png`, each pixel its
 classes), `color` (`{image}.colors.png`, each class a colour of a palette whose colours are printed with the classes)
 and `overlay` (`{image}.overlay.png`, those colours blended half over the image). `--format json` prints JSON. The
 release files are AGPL-3.0.
+
+### images depth
+
+`images depth run` estimates each pixel's depth in each image file, in metres, and prints each image's size and its
+depths: the least, the greatest, the mean and the median. Each image goes through the checkpoint's own eval transform (a
+YOLO depth estimator's stretch to 768x768, each axis on its own), and its depth map comes back at the image's own size:
+
+```sh
+bunsen-tool images depth run room.jpg
+bunsen-tool images depth run --maps png16,color --map-dir depth/ room.jpg bus.png
+```
+
+`--model` takes a name `images depth list` shows (Ultralytics' YOLO26 depth estimators); the default is
+`ultralytics/yolo26n-depth`. `--maps` writes depth map files in `--map-dir`, any of: `png16` (`{image}.depth.png`, a
+16-bit greyscale PNG, the image's printed range scaled to the whole range of the PNG, near dark), `raw`
+(`{image}.depth.safetensors`, the depths in metres as the f32 tensor `depth`, `[height, width]`) and `color`
+(`{image}.depth.color.png`, a preview by inverse depth, near bright and warm, far dark and cool). `--format json`
+prints JSON. The release files are AGPL-3.0.
 
 ## text: normalization on its own
 

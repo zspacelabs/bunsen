@@ -2810,6 +2810,33 @@ run them.
 * ultralytics/yolo26x-sem: [80.8 MB f16]
   Ultralytics YOLO26x-sem (extra-large), a Cityscapes 19-class semantic
   segmenter.
+
+# bunsen-tool images depth ...
+# Depth Estimation
+
+# contract: yolo-depth-estimator
+# A YOLO depth estimator: an Ultralytics release file (a pickled module,
+# its weights in fp16) in the geometry its build states.
+# publisher: ultralytics - Ultralytics, the YOLO releases' publisher.
+
+* ultralytics/yolo26n-depth: [13.0 MB f16]
+  Ultralytics YOLO26n-depth (nano), a monocular depth estimator, in metres.
+
+* ultralytics/yolo26s-depth: [26.8 MB f16]
+  Ultralytics YOLO26s-depth (small), a monocular depth estimator, in
+  metres.
+
+* ultralytics/yolo26m-depth: [46.9 MB f16]
+  Ultralytics YOLO26m-depth (medium), a monocular depth estimator, in
+  metres.
+
+* ultralytics/yolo26l-depth: [55.9 MB f16]
+  Ultralytics YOLO26l-depth (large), a monocular depth estimator, in
+  metres.
+
+* ultralytics/yolo26x-depth: [114.6 MB f16]
+  Ultralytics YOLO26x-depth (extra-large), a monocular depth estimator, in
+  metres.
 ```
 
 <!-- /card -->
