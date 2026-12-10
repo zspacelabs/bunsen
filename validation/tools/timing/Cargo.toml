@@ -40,10 +40,11 @@ burn = { workspace = true }
 # `Dispatch::name`, which names the backend stack a run timed on
 # (`dispatch<fusion<cubecl<...>>>`); the versions burn uses, so cargo unifies
 # them.
-burn-backend = { version = "0.22.1", default-features = false }
-burn-dispatch = { version = "0.22.1", default-features = false }
+burn-backend = { version = "0.23.0-pre.2", default-features = false }
+burn-dispatch = { version = "0.23.0-pre.2", default-features = false }
 # The duration statistics of cubecl's benchmarks (`BenchmarkComputations`).
-cubecl-common = { version = "0.11.3", default-features = false, features = ["std"] }
+# As burn names it, so the cubecl patch in `validation/Cargo.toml` reaches it.
+cubecl-common = { git = "https://github.com/tracel-ai/cubecl", rev = "027e0455ec362bd49d9d02ee5998968b7db11e84", default-features = false, features = ["std"] }
 clap = { workspace = true, features = ["derive", "env"] }
 indexmap = { workspace = true }
 serde = { workspace = true, features = ["derive"] }

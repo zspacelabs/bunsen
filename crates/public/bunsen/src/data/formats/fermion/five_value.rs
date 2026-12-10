@@ -319,7 +319,7 @@ mod tests {
 
         for tensor in &tensors {
             let ours = bridge::to_data(tensor).unwrap();
-            let theirs = bridge::to_data(&expected[&tensor.name]).unwrap();
+            let theirs = expected[&tensor.name].to_data().unwrap();
             let mut theirs_shape = theirs.shape().to_vec();
             if tensor.name.contains("pointwise_conv") {
                 theirs_shape.push(1);

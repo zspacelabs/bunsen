@@ -137,12 +137,11 @@ mod tests {
         use burn::store::{
             ModuleStore,
             SafetensorsStore,
-            bridge,
         };
         let path = crate::support::testing::testdata!("fermion/mlx_affine.safetensors");
         let mut store = SafetensorsStore::from_file(path);
         let all = store.get_all_tensors().unwrap().clone();
-        let get = |k: &str| bridge::to_data(&all[k]).unwrap();
+        let get = |k: &str| all[k].to_data().unwrap();
         for (name, bits, group) in [("b4g64", 4, 64), ("b6g128", 6, 128), ("b8g64", 8, 64)] {
             let words: Vec<u32> = get(&format!("{name}.weight")).try_to_vec::<u32>().unwrap();
             let scales: Vec<f32> = get(&format!("{name}.scales"))

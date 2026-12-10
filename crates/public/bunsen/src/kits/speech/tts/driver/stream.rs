@@ -204,8 +204,8 @@ impl TtsSpeech {
     }
 }
 
-/// [`TtsSynthesizer::stream`](super::TtsSynthesizer::stream)'s default: the request synthesized whole at
-/// the first pull, then said as events.
+/// [`TtsSynthesizer::stream`](super::TtsSynthesizer::stream)'s default: the
+/// request synthesized whole at the first pull, then said as events.
 pub(crate) struct TtsWholeSpeechStream {
     pub(crate) sample_rate: u32,
     pub(crate) events: VecDeque<TtsEvent>,
@@ -360,7 +360,8 @@ impl<E: TtsEngine> TtsSpeechStream for TtsDriverStream<'_, E> {
     }
 }
 
-/// [`TtsSynthesizer::stream`](super::TtsSynthesizer::stream) for a driver: its own stream.
+/// [`TtsSynthesizer::stream`](super::TtsSynthesizer::stream) for a driver: its
+/// own stream.
 pub(crate) fn driver_speech_stream<'a, E: TtsEngine>(
     driver: &'a TtsDriver<E>,
     request: &TtsRequest,

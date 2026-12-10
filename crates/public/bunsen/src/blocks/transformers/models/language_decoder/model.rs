@@ -59,7 +59,9 @@ pub trait LmDecoderMeta {
 }
 
 /// A decoder-only language model: a [`TokenEmbedding`] and an
-/// [`LmStackDecoder`] (a [`DecoderStack`](crate::blocks::transformers::decoders::stack::DecoderStack) and an [`LmHead`](crate::blocks::transformers::head::LmHead), tied to the
+/// [`LmStackDecoder`] (a
+/// [`DecoderStack`](crate::blocks::transformers::decoders::stack::DecoderStack)
+/// and an [`LmHead`](crate::blocks::transformers::head::LmHead), tied to the
 /// embedding or its own); what a named model's kit wraps, with the kit's
 /// config, weights and quirks.
 ///

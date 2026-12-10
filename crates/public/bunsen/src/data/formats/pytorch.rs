@@ -6,6 +6,7 @@ use burn::store::{
     ModuleStore,
     PytorchStore,
     PytorchStoreError,
+    StoreTensor,
     burn_pack::Tensor as PackTensor,
     pytorch::PytorchError,
 };
@@ -91,6 +92,7 @@ fn read_tensors(
         .map_err(pytorch_store_error(path))?
         .values()
         .cloned()
+        .map(StoreTensor::into_pack)
         .collect())
 }
 

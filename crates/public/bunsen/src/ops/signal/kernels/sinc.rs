@@ -8,8 +8,9 @@
 //! In the sinc's own units, `t = fc · u` (its zero crossings at the
 //! integers), the kernel is `sinc(t) · taper(t / zero_crossings)`.
 //!
-//! The rate converters in [`ops::signal::resample`](crate::ops::signal::resample)
-//! differ in how they place the kernel, not in the kernel:
+//! The rate converters in
+//! [`ops::signal::resample`](crate::ops::signal::resample) differ in how they
+//! place the kernel, not in the kernel:
 //! [`HannSincResampler`](crate::ops::signal::resample::HannSincResampler)
 //! (`torchaudio`'s `sinc_interp_hann`) tabulates it under Hann at each output
 //! phase of a reduced ratio ([`SincPhaseTable::torchaudio`]);

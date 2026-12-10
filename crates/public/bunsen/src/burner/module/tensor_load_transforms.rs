@@ -124,12 +124,13 @@ impl TensorLoadTransform {
         let (dtype, shape) = self.meta(tensor.dtype, tensor.shape.iter().copied().collect());
         let f = self.f.clone();
         bridge::map_data(
-            tensor,
+            tensor.into(),
             name,
             dtype,
             burn::tensor::Shape::from(shape),
             move |data| f(data),
         )
+        .into_pack()
     }
 
     /// What it is called in a report.

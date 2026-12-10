@@ -63,7 +63,8 @@ pub trait TensorDataCheckExt {
 
     /// Try-Asserts element equality.
     ///
-    /// [`TensorData::assert_eq_elem`] with a [`Result`].
+    /// The element comparison of [`TensorData::assert_eq`] (burn's private
+    /// `check_eq_elem`), with a [`Result`].
     ///
     /// # Errors
     /// [`Policy`](crate::errors::BunsenErrorKind::Policy), with a
@@ -134,11 +135,9 @@ impl TensorDataCheckExt for TensorData {
                 };
 
                 // Data equality mostly depends on input quantization type, but
-                // we also check the scale layout
-                if q.value == q_other.value
-                    && q.block_size() == q_other.block_size()
-                    && q.scale_dtype() == q_other.scale_dtype()
-                {
+                // we also check the scale layout: every level's block size and
+                // dtype
+                if q.value == q_other.value && q.levels().eq(q_other.levels()) {
                     self.try_assert_eq_elem::<i8>(other)
                 } else {
                     Err(ValueMismatch::Quantization {
@@ -276,42 +275,40 @@ fn values_result(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::errors::testing::{
-        ErrorMatcher,
-        predicate,
+    use crate::errors::{
+        BunsenErrorKind,
+        testing::{
+            ErrorMatcher,
+            predicate,
+        },
     };
 
-    /// `try_assert_eq` ignores a dtype difference unless strict, then refuses
-    /// it as a `Policy` error naming both dtypes.
     #[test]
     fn test_try_assert_eq_dtype() {
         let a = TensorData::from([1.0f32]);
         let b = TensorData::from([1.0f64]);
         a.try_assert_eq(&b, false).unwrap();
-        ErrorMatcher::policy()
+        ErrorMatcher::kind(BunsenErrorKind::Policy)
             .message_eq("data types differ: F32 != F64")
             .assert_err(&a.try_assert_eq(&b, true));
     }
 
-    /// `try_assert_eq` refuses a shape difference, naming both shapes.
     #[test]
     fn test_try_assert_eq_shape() {
         let a = TensorData::from([1.0f32, 2.0]);
         let b = TensorData::from([[1.0f32, 2.0]]);
-        ErrorMatcher::policy()
+        ErrorMatcher::kind(BunsenErrorKind::Policy)
             .message_eq("shapes differ: [2] != [1, 2]")
             .assert_err(&a.try_assert_eq(&b, true));
     }
 
-    /// A value mismatch counts every differing value but lists at most five,
-    /// saying how many more there are.
     #[test]
     fn test_try_assert_eq_lists_five_values() {
         let a = TensorData::from([0.0f32; 7]);
         let b = TensorData::from([1.0f32; 7]);
         let five = TensorData::from([1.0f32, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0]);
 
-        ErrorMatcher::policy()
+        ErrorMatcher::kind(BunsenErrorKind::Policy)
             .message_eq("7 of 7 values differ")
             .details_contains("position 4: 0 != 1\n... and 2 more")
             .cause(predicate("five listed", |m: &ValueMismatch| {
@@ -324,13 +321,11 @@ mod tests {
         assert!(!e.details().unwrap().contains("more"), "{e:#}");
     }
 
-    /// `try_assert_approx_eq` refuses a value outside tolerance, counting and
-    /// listing it.
     #[test]
     fn test_try_assert_approx_eq() {
         let a = TensorData::from([1.0f32, 2.0]);
         let b = TensorData::from([1.0f32, 2.5]);
-        ErrorMatcher::policy()
+        ErrorMatcher::kind(BunsenErrorKind::Policy)
             .message_eq("1 of 2 values differ")
             .details_contains("position 1: 2 != 2.5")
             .assert_err(&a.try_assert_approx_eq(&b, Tolerance::<f32>::balanced(), true));

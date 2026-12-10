@@ -85,8 +85,9 @@ impl TtsRecordArgs {
     /// device's own rate; its path.
     ///
     /// # Errors
-    /// As opening and running the capture; [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal)
-    /// when nothing was captured; the WAV's write.
+    /// As opening and running the capture;
+    /// [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal) when nothing was
+    /// captured; the WAV's write.
     pub fn record(
         &self,
         dir: &Path,

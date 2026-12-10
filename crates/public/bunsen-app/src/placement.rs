@@ -14,7 +14,8 @@
 //!
 //! Pinning is Linux's (`sched_setaffinity`, the topology from
 //! `/sys/devices/system/cpu`). Elsewhere, `auto` and `all` leave the threads
-//! where they are, and a list is [`Unsupported`](bunsen::errors::BunsenErrorKind::Unsupported).
+//! where they are, and a list is
+//! [`Unsupported`](bunsen::errors::BunsenErrorKind::Unsupported).
 use std::{
     fmt,
     str::FromStr,
@@ -161,9 +162,11 @@ impl Placement {
     /// it is.
     ///
     /// # Errors
-    /// For a list: [`Unsupported`](bunsen::errors::BunsenErrorKind::Unsupported) off Linux;
-    /// [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal) when it names no CPU the process
-    /// may use; [`Sys`](bunsen::errors::BunsenErrorKind::Sys) when the host refuses.
+    /// For a list:
+    /// [`Unsupported`](bunsen::errors::BunsenErrorKind::Unsupported) off Linux;
+    /// [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal) when it names no
+    /// CPU the process may use; [`Sys`](bunsen::errors::BunsenErrorKind::Sys)
+    /// when the host refuses.
     pub fn apply(
         &self,
         accelerated: bool,
