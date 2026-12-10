@@ -2783,6 +2783,33 @@ run them.
 * ultralytics/yolo26x-seg: [142.1 MB f16]
   Ultralytics YOLO26x-seg (extra-large), a COCO 80-class instance
   segmenter.
+
+# bunsen-tool images segment ...
+# Semantic Segmentation
+
+# contract: yolo-semantic-segmenter
+# A YOLO semantic segmenter: an Ultralytics release file (a pickled module,
+# its weights in fp16) in the geometry its build states.
+# publisher: ultralytics - Ultralytics, the YOLO releases' publisher.
+
+* ultralytics/yolo26n-sem: [3.5 MB f16]
+  Ultralytics YOLO26n-sem (nano), a Cityscapes 19-class semantic segmenter.
+
+* ultralytics/yolo26s-sem: [13.3 MB f16]
+  Ultralytics YOLO26s-sem (small), a Cityscapes 19-class semantic
+  segmenter.
+
+* ultralytics/yolo26m-sem: [28.9 MB f16]
+  Ultralytics YOLO26m-sem (medium), a Cityscapes 19-class semantic
+  segmenter.
+
+* ultralytics/yolo26l-sem: [36.2 MB f16]
+  Ultralytics YOLO26l-sem (large), a Cityscapes 19-class semantic
+  segmenter.
+
+* ultralytics/yolo26x-sem: [80.8 MB f16]
+  Ultralytics YOLO26x-sem (extra-large), a Cityscapes 19-class semantic
+  segmenter.
 ```
 
 <!-- /card -->

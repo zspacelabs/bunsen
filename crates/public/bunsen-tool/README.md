@@ -2788,6 +2788,33 @@ presets (the default starred) and aliases; each command's `list` adds licences a
 * ultralytics/yolo26x-seg: [142.1 MB f16]
   Ultralytics YOLO26x-seg (extra-large), a COCO 80-class instance
   segmenter.
+
+# bunsen-tool images segment ...
+# Semantic Segmentation
+
+# contract: yolo-semantic-segmenter
+# A YOLO semantic segmenter: an Ultralytics release file (a pickled module,
+# its weights in fp16) in the geometry its build states.
+# publisher: ultralytics - Ultralytics, the YOLO releases' publisher.
+
+* ultralytics/yolo26n-sem: [3.5 MB f16]
+  Ultralytics YOLO26n-sem (nano), a Cityscapes 19-class semantic segmenter.
+
+* ultralytics/yolo26s-sem: [13.3 MB f16]
+  Ultralytics YOLO26s-sem (small), a Cityscapes 19-class semantic
+  segmenter.
+
+* ultralytics/yolo26m-sem: [28.9 MB f16]
+  Ultralytics YOLO26m-sem (medium), a Cityscapes 19-class semantic
+  segmenter.
+
+* ultralytics/yolo26l-sem: [36.2 MB f16]
+  Ultralytics YOLO26l-sem (large), a Cityscapes 19-class semantic
+  segmenter.
+
+* ultralytics/yolo26x-sem: [80.8 MB f16]
+  Ultralytics YOLO26x-sem (extra-large), a Cityscapes 19-class semantic
+  segmenter.
 ```
 
 <!-- /card -->
@@ -3008,9 +3035,9 @@ bunsen-tool decide run request.yml
 
 Each result has each option's probability, the most probable (`answer`) and a `confidence`.
 
-## images: classification, features and object detection
+## images: classification, features, objects and pixel classes
 
-`bunsen-tool images` has one command per task: `images classify`, `images embed` and `images detect`.
+`bunsen-tool images` has one command per task: `images classify`, `images embed`, `images detect` and `images segment`.
 
 ### images classify and images embed
 
@@ -3060,6 +3087,25 @@ Without `--masks`, a segmenter's masks are not computed:
 ```sh
 bunsen-tool images detect run --model ultralytics/yolo26n-seg --masks pngs --mask-dir masks/ bus.jpg
 ```
+
+### images segment
+
+`images segment run` labels every pixel of each image file with a class, and prints each image's size and the classes
+in it, largest first: each one's index, its name, its pixel count and its share of the image. Each image goes through
+the checkpoint's own eval transform (a YOLO segmenter's letterbox to 1024, each side padded to a multiple of 32), and
+its class map comes back at the image's own size:
+
+```sh
+bunsen-tool images segment run street.jpg
+bunsen-tool images segment run --maps index,overlay --map-dir maps/ street.jpg bus.png
+```
+
+`--model` takes a name `images segment list` shows (Ultralytics' YOLO26 semantic segmenters, trained on Cityscapes' 19
+street classes, whose names come from the release file); the default is `ultralytics/yolo26n-sem`. `--maps` writes class
+map files in `--map-dir`, any of: `index` (`{image}.classes.png`, each pixel its class index, 8-bit; 16-bit past 256
+classes), `color` (`{image}.colors.png`, each class a colour of a palette whose colours are printed with the classes)
+and `overlay` (`{image}.overlay.png`, those colours blended half over the image). `--format json` prints JSON. The
+release files are AGPL-3.0.
 
 ## text: normalization on its own
 

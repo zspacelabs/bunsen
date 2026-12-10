@@ -287,6 +287,15 @@ pub fn kinds() -> BunsenResult<Vec<Kind>> {
                 bunsen::kits::images::detection::yolo::pretrained::default_yolo_det_factory()?,
             )],
         },
+        Kind {
+            name: "segment",
+            command: "images segment",
+            title: "Semantic Segmentation",
+            families: vec![Family::of(
+                "yolo-sem",
+                bunsen::kits::images::segmentation::yolo::pretrained::default_yolo_sem_factory()?,
+            )],
+        },
     ]);
     Ok(kinds)
 }
