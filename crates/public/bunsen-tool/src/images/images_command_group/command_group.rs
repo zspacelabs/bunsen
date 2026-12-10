@@ -5,8 +5,9 @@ use bunsen::errors::BunsenResult;
 use super::*;
 
 /// `bunsen-tool images`'s commands, one per task: `images classify
-/// <run|list|fetch>` (top classes), `images embed run` (pooled features) and
-/// `images detect <run|list|fetch>` (objects).
+/// <run|list|fetch>` (top classes), `images embed run` (pooled features),
+/// `images detect <run|list|fetch>` (objects) and `images segment
+/// <run|list|fetch>` (a class per pixel).
 #[derive(clap::Args, Debug)]
 pub struct ImagesCommandGroup {
     #[clap(subcommand)]
@@ -34,6 +35,13 @@ pub enum ImagesSubCommand {
     /// the image's pixels (`images detect run`); and the checkpoints (`images
     /// detect list`, `images detect fetch`).
     Detect(ImagesDetectCommandGroup),
+
+    /// Semantic segmentation with a YOLO segmenter.
+    ///
+    /// Image files to a class per pixel, summarised per image and written as
+    /// class map images (`images segment run`); and the checkpoints (`images
+    /// segment list`, `images segment fetch`).
+    Segment(ImagesSegmentCommandGroup),
 }
 
 impl ImagesCommandGroup {
@@ -43,6 +51,7 @@ impl ImagesCommandGroup {
             ImagesSubCommand::Classify(cmd) => cmd.run(),
             ImagesSubCommand::Embed(cmd) => cmd.run(),
             ImagesSubCommand::Detect(cmd) => cmd.run(),
+            ImagesSubCommand::Segment(cmd) => cmd.run(),
         }
     }
 }
