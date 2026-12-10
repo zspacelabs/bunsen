@@ -42,7 +42,7 @@ pub struct DecideFetchCommand {
 impl DecideFetchCommand {
     pub fn run(&self) -> BunsenResult<()> {
         self.logging
-            .init(LogPolicy::new(LevelFilter::Info, LevelFilter::Info))?;
+            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         let cache = self.cache.init()?;
         let factory = default_laya_factory()?;
         let fit = self.fit.fit()?;

@@ -30,7 +30,7 @@ impl ImagesDetectFetchCommand {
     /// Fetches the checkpoints.
     pub fn run(&self) -> BunsenResult<()> {
         self.logging
-            .init(LogPolicy::new(LevelFilter::Info, LevelFilter::Info))?;
+            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         let cache = self.cache.init()?;
         for name in &self.names {
             let (id, loaded) = fetch_detector(name, &cache)?;
