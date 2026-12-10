@@ -1,0 +1,308 @@
+// The YOLO depth estimators' policy: a generation's depth table at a scale,
+// lowered to the generic dense model.
+
+use alloc::{
+    format,
+    string::ToString,
+    vec,
+};
+
+use burn::{
+    config::Config,
+    nn::{
+        conv::{
+            Conv2dConfig,
+            ConvTranspose2dConfig,
+        },
+        interpolate::{
+            Interpolate2dConfig,
+            InterpolateMode,
+        },
+    },
+};
+
+use crate::{
+    blocks::{
+        conv::ConvBlock2dConfig,
+        images::{
+            heads::PyramidMapHeadConfig,
+            models::dense_prediction::{
+                DenseBackboneConfig,
+                DenseHeadConfig,
+                DensePredictionConfig,
+            },
+            pyramid::{
+                PyramidDirection,
+                PyramidFusionConfig,
+                PyramidMerge,
+                PyramidPassConfig,
+                PyramidResampleConfig,
+                PyramidStepConfig,
+            },
+        },
+        maps::{
+            MapExpAffine2dConfig,
+            MapSeq2dConfig,
+            MapStep2dConfig,
+        },
+    },
+    burner::module::ToStructureConfig,
+    errors::{
+        BunsenError,
+        BunsenResult,
+        ConstraintError,
+        ResultContext,
+    },
+    kits::images::support::{
+        card::ImageDepthCard,
+        ultralytics::{
+            YOLO_TAPS,
+            YoloBody,
+            YoloGeneration,
+            YoloLayers,
+            YoloScaleConfig,
+        },
+    },
+};
+
+/// The name of a YOLO depth estimator's depth map.
+pub const YOLO_DEPTH_SET: &str = "depth";
+
+/// A YOLO depth estimator's policy: its generation's depth table at a scale,
+/// lowered to the generic dense model's structure
+/// ([`DensePredictionConfig`]).
+///
+/// The model, for `YOLO26` (the one generation released):
+/// - **Backbone and fusion:** the `YOLO26` detector's
+///   ([`YoloDetectorContractConfig`](crate::kits::images::detection::yolo::YoloDetectorContractConfig)),
+///   both passes: three levels at strides 8, 16 and 32.
+/// - **Head:** a map head, [`YOLO_DEPTH_SET`], at stride 4, of width `c`
+///   ([`head_width`](Self::head_width)):
+///   1. a feature pyramid network of its own: each level through a `1x1` conv
+///      block to `c` (its lateral); from the coarsest, the running map
+///      upsampled `x2` bilinearly with aligned corners, added to the next finer
+///      lateral, and refined by two `3x3` conv blocks;
+///   2. on the finest: a `3x3` conv block to `c / 2`; a transposed conv (kernel
+///      2, stride 2, biased) to `c / 2`; a `3x3` conv block to `c / 4`; a plain
+///      biased `1x1` conv to one channel;
+///   3. the log-depth clamped to [`clamp`](Self::clamp), then `exp(a · x + b)`,
+///      `a` and `b` the release file's calibration: metres.
+///
+/// Every conv block is a bias-free conv, a batch norm at `norm_eps` and a
+/// `SiLU`.
+#[derive(Config, Debug)]
+pub struct YoloDepthEstimatorContractConfig {
+    /// The generation: its depth table.
+    pub generation: YoloGeneration,
+
+    /// The size.
+    pub scale: YoloScaleConfig,
+
+    /// The head's width `c`, at every size: a multiple of 4.
+    #[config(default = 256)]
+    pub head_width: usize,
+
+    /// The `[low, high]` the log-depth is clamped to.
+    #[config(default = "[-4.0, 5.0]")]
+    pub clamp: [f64; 2],
+
+    /// The image channels.
+    #[config(default = 3)]
+    pub in_channels: usize,
+
+    /// The batch norms' epsilon.
+    #[config(default = 1e-3)]
+    pub norm_eps: f64,
+}
+
+impl YoloDepthEstimatorContractConfig {
+    /// The dense model's structure.
+    ///
+    /// # Errors
+    ///
+    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// generation before `YOLO26` (none released a depth estimator);
+    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a scale of no
+    /// width, no depth or no cap, or a head width that is not a positive
+    /// multiple of 4; as the structure's validation.
+    pub fn try_to_dense(&self) -> BunsenResult<DensePredictionConfig> {
+        const OWNER: &str = "YoloDepthEstimatorContractConfig";
+        if self.generation != YoloGeneration::V26 {
+            return Err(BunsenError::unsupported(format!(
+                "a depth estimator on {:?}: only YOLO26's table is lowered",
+                self.generation
+            )));
+        }
+        let c = self.head_width;
+        if c == 0 || !c.is_multiple_of(4) {
+            return Err(ConstraintError::custom(
+                OWNER,
+                "head_width",
+                format!("{c}: a positive multiple of 4"),
+            )
+            .into());
+        }
+        let layers = YoloLayers {
+            norm_eps: self.norm_eps,
+        };
+        let YoloBody {
+            backbone,
+            fusion,
+            levels,
+        } = layers.try_body(OWNER, self.generation, &self.scale, self.in_channels, true)?;
+
+        let refine = || {
+            PyramidStepConfig::new(
+                PyramidResampleConfig::Interpolate(
+                    Interpolate2dConfig::new()
+                        .with_scale_factor(Some([2.0, 2.0]))
+                        .with_mode(InterpolateMode::Linear)
+                        .with_align_corners(true),
+                ),
+                MapSeq2dConfig::convs(vec![layers.conv([c, c], 3, 1), layers.conv([c, c], 3, 1)]),
+            )
+            .with_merge(PyramidMerge::Add)
+        };
+        let head_fusion = PyramidFusionConfig::new(
+            levels.to_vec(),
+            vec![PyramidPassConfig::new(
+                PyramidDirection::TopDown,
+                vec![refine(), refine()],
+            )],
+        )
+        .with_laterals(
+            levels
+                .iter()
+                .map(|&width| MapSeq2dConfig::convs(vec![layers.conv([width, c], 1, 1)]))
+                .collect(),
+        );
+        let mut post = MapSeq2dConfig::convs(vec![
+            layers.conv([c / 2, c / 4], 3, 1),
+            ConvBlock2dConfig::new(Conv2dConfig::new([c / 4, 1], [1, 1])).with_act(None),
+        ]);
+        post.steps.push(MapStep2dConfig::ExpAffine(
+            MapExpAffine2dConfig::new(1).with_clamp(Some(self.clamp)),
+        ));
+        let head = PyramidMapHeadConfig::new(
+            YOLO_DEPTH_SET.to_string(),
+            levels.to_vec(),
+            vec![],
+            MapSeq2dConfig::convs(vec![layers.conv([c, c / 2], 3, 1)]),
+        )
+        .with_fusion(Some(head_fusion))
+        .with_upsample(Some(PyramidResampleConfig::Transposed(
+            ConvTranspose2dConfig::new([c / 2, c / 2], [2, 2]).with_stride([2, 2]),
+        )))
+        .with_post(Some(post));
+        let structure = DensePredictionConfig::new(
+            DenseBackboneConfig::ConvNet(backbone),
+            YOLO_TAPS.to_vec(),
+            fusion,
+            vec![DenseHeadConfig::Map(head)],
+        );
+        structure.try_validate()?;
+        Ok(structure)
+    }
+
+    /// The card's depth data: the depth in [`YOLO_DEPTH_SET`], resized to the
+    /// source with aligned corners.
+    pub fn depth_card(&self) -> ImageDepthCard {
+        ImageDepthCard {
+            depth_set: YOLO_DEPTH_SET.to_string(),
+            align_corners: true,
+        }
+    }
+}
+
+impl ToStructureConfig for YoloDepthEstimatorContractConfig {
+    type Structure = DensePredictionConfig;
+
+    /// The dense model ([`try_to_dense`](Self::try_to_dense)).
+    ///
+    /// # Errors
+    ///
+    /// As [`try_to_dense`](Self::try_to_dense), under a frame naming the
+    /// policy.
+    fn try_to_structure(&self) -> BunsenResult<DensePredictionConfig> {
+        self.try_to_dense()
+            .context("YoloDepthEstimatorContractConfig")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        blocks::{
+            images::{
+                heads::PyramidMapHeadMeta,
+                pyramid::PyramidFusionMeta,
+            },
+            maps::MapSeq2dMeta,
+        },
+        errors::testing::ErrorMatcher,
+    };
+
+    /// `YOLO26` at n's scale: both passes; a depth head of width 256 over the
+    /// levels' 64, 128 and 256 channels, one channel out at stride 4.
+    #[test]
+    fn test_26_depth_lowering() {
+        let policy = YoloDepthEstimatorContractConfig::new(
+            YoloGeneration::V26,
+            YoloScaleConfig::new(0.5, 0.25, 1024),
+        );
+        let structure = policy.try_to_dense().unwrap();
+        assert_eq!(structure.fusion.passes.len(), 2);
+        assert_eq!(structure.fusion.out_channels(), [64, 128, 256]);
+        let [DenseHeadConfig::Map(head)] = structure.heads.as_slice() else {
+            panic!("one map head");
+        };
+        assert_eq!(head.name(), YOLO_DEPTH_SET);
+        assert_eq!(head.in_channels(), [64, 128, 256]);
+        assert_eq!(head.try_fused_channels().unwrap(), [256, 256, 256]);
+        let fusion = head.fusion.as_ref().unwrap();
+        assert_eq!(fusion.laterals.len(), 3);
+        assert_eq!(fusion.passes[0].steps.len(), 2);
+        assert!(head.merge.is_empty());
+        assert_eq!(head.pre.out_channels_for(256), 128);
+        assert_eq!(head.out_channels(), 1);
+        assert_eq!(head.upsample_factor(), [2, 2]);
+        assert!(matches!(
+            head.post.as_ref().unwrap().steps.last(),
+            Some(MapStep2dConfig::ExpAffine(e)) if e.clamp == Some([-4.0, 5.0])
+        ));
+        assert_eq!(
+            policy.depth_card(),
+            ImageDepthCard {
+                depth_set: "depth".to_string(),
+                align_corners: true,
+            }
+        );
+    }
+
+    /// Before `YOLO26`, no table; a head width not a multiple of 4, or no
+    /// scale: refused.
+    #[test]
+    fn test_refusals() {
+        let scale = YoloScaleConfig::new(0.5, 0.25, 1024);
+        for generation in [YoloGeneration::V8, YoloGeneration::V11] {
+            ErrorMatcher::unsupported()
+                .message_contains("only YOLO26")
+                .assert_err(
+                    &YoloDepthEstimatorContractConfig::new(generation, scale.clone())
+                        .try_to_dense(),
+                );
+        }
+        let v26 = YoloDepthEstimatorContractConfig::new(YoloGeneration::V26, scale);
+        for width in [0, 30] {
+            ErrorMatcher::illegal()
+                .message_contains("head_width")
+                .assert_err(&v26.clone().with_head_width(width).try_to_dense());
+        }
+        let mut no_width = v26;
+        no_width.scale = YoloScaleConfig::new(0.0, 0.25, 1024);
+        ErrorMatcher::illegal()
+            .message_contains("scale")
+            .assert_err(&no_width.try_to_dense());
+    }
+}
