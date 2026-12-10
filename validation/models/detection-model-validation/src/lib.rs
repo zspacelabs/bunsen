@@ -30,8 +30,8 @@
 //!    writes the preprocessed inputs into the cache and each row's fixture into
 //!    `testdata/`.
 //!
-//! Step 2 rewrites a committed fixture only when its numbers change; on
-//! another machine it only fills the cache.
+//! Step 2 rewrites every committed fixture it covers (`git diff` shows which
+//! changed); on another machine it only fills the cache.
 //!
 //! ## The checks
 //!
@@ -92,11 +92,13 @@ pub fn photo_stem(photo: &ImageFixture) -> &'static str {
 }
 
 /// A row's segment in a test path and its fixture's name: its last `/`
-/// part, `-` and `.` as `_`, as `cargo validate` maps a model id.
+/// part, `-` and `.` as `_` and a revision's `@` as `__`, as `cargo validate`
+/// maps a model id.
 pub fn segment(row: &str) -> String {
     row.rsplit('/')
         .next()
         .unwrap_or(row)
+        .replace('@', "__")
         .replace(['-', '.'], "_")
 }
 
