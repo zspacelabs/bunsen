@@ -18,6 +18,9 @@
 //! - [`detection`]: object detectors' shared driver: a dense predictor's maps
 //!   decoded and selected into boxes in the source image.
 //!
+//! - [`segmentation`]: semantic segmenters' shared driver: a dense predictor's
+//!   class logits to a class per source pixel.
+//!
 //! What the kits share sits in [`support`]: the eval transform that turns a
 //! resized image into a model's input.
 //!
@@ -45,4 +48,5 @@
 
 pub mod classification;
 pub mod detection;
+pub mod segmentation;
 pub mod support;

@@ -116,6 +116,15 @@ impl ImageDetectionCard {
     }
 }
 
+/// How a semantic segmenter's outputs become class maps: which of its
+/// [`DenseMaps`](super::dense::DenseMaps) sets holds its per-class logits
+/// ([`class_map`](crate::ops::images::class_maps::class_map)).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImageSegmentationCard {
+    /// The set of the class-logit map: one, `[batch, classes, h, w]`.
+    pub class_set: String,
+}
+
 /// The key of a classifier's label set (its synsets) in an image build's
 /// resource set.
 pub const LABELS: &str = "labels";
@@ -130,7 +139,8 @@ pub const EVAL_TRANSFORM: &str = "eval_transform";
 
 /// What a pretrained image model comes with, beside its weights: the eval
 /// transform its images go through, the labels of its classes, and, for a
-/// detector, how its outputs become detections.
+/// detector or a semantic segmenter, how its outputs become detections or
+/// class maps.
 ///
 /// A build states them: its [`EVAL_TRANSFORM`] argument, else its timm
 /// `config.json`'s `pretrained_cfg` (bound as `config`), else the transform's
@@ -145,6 +155,9 @@ pub struct ImageModelCard {
 
     /// A detector's decode and selection; `None` for other models.
     pub detection: Option<ImageDetectionCard>,
+
+    /// A semantic segmenter's class maps; `None` for other models.
+    pub segmentation: Option<ImageSegmentationCard>,
 }
 
 impl ImageModelCard {
@@ -154,6 +167,7 @@ impl ImageModelCard {
             transform,
             labels: None,
             detection: None,
+            segmentation: None,
         }
     }
 
@@ -163,6 +177,17 @@ impl ImageModelCard {
         detection: Option<ImageDetectionCard>,
     ) -> Self {
         Self { detection, ..self }
+    }
+
+    /// The card with `segmentation`.
+    pub fn with_segmentation(
+        self,
+        segmentation: Option<ImageSegmentationCard>,
+    ) -> Self {
+        Self {
+            segmentation,
+            ..self
+        }
     }
 
     /// The card with `labels`.
@@ -220,6 +245,7 @@ impl ImageModelCard {
             transform,
             labels,
             detection: None,
+            segmentation: None,
         })
     }
 
