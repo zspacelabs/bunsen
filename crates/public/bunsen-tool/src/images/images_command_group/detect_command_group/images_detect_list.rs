@@ -24,13 +24,11 @@ impl ImagesDetectListCommand {
     /// Prints the checkpoints.
     pub fn run(&self) -> BunsenResult<()> {
         self.list.run(|| {
-            let factory = detector_factory()?;
-            Ok(vec![ListSection {
-                title: "detection".to_string(),
-                default: DEFAULT_DETECTOR.to_string(),
-                providers: factory.providers().to_vec(),
-                rows: factory.rows()?,
-            }])
+            Ok(vec![ListSection::of(
+                "detection",
+                DEFAULT_DETECTOR,
+                &detector_factory()?,
+            )?])
         })
     }
 }

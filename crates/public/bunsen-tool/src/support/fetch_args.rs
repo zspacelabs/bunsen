@@ -4,10 +4,7 @@ use std::io::Write;
 
 use bunsen::{
     data::{
-        builds::{
-            BuildFactory,
-            ConstructInit,
-        },
+        builds::KitFactory,
         cache::verify_sha256,
         catalog::ResolvedBuild,
         resources::{
@@ -158,9 +155,9 @@ pub fn check_fit(
 /// `factory`'s fetch of `name`, held to `fit` ([`check_fit`]).
 ///
 /// # Errors
-/// As [`check_fit`] and [`BuildFactory::fetch`].
-pub fn fetch_fitting<H: ConstructInit>(
-    factory: &BuildFactory<H>,
+/// As [`check_fit`] and [`KitFactory::fetch`].
+pub fn fetch_fitting(
+    factory: &dyn KitFactory,
     name: &str,
     fit: Option<ModelFit>,
     cache: &ResourceCache,
