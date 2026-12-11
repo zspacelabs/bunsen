@@ -34,10 +34,14 @@ use serde_json::{
 };
 
 use crate::support::{
+    IgnoreFitArgs,
     LIST_MODELS,
+    ModelChoice,
     ModelFit,
     ModelMenu,
     list_is_alone,
+    with_patch,
+    with_presets,
 };
 
 /// The built-in catalog's stack, imported once per thread: what the
@@ -99,6 +103,20 @@ pub fn catalog_license(id: &str) -> Option<String> {
     builtin_catalog().ok()?.resolve_build(&name).ok()?.license
 }
 
+/// What [`ChooseArgs::choose`] chose.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Chosen {
+    /// The menu's choice: a build, or a ref no build describes.
+    pub choice: ModelChoice,
+
+    /// The presets chosen, `--preset`s and a command's own preset flags.
+    pub presets: Vec<String>,
+
+    /// The lookup expression that loads it: the choice's name with
+    /// [`presets`](Self::presets) and the `--patch`es on it.
+    pub spec: String,
+}
+
 /// How a command chooses its model and patches its config, for
 /// `#[command(flatten)]`.
 ///
@@ -127,12 +145,9 @@ pub struct ChooseArgs {
     #[arg(long = "model", value_name = "NAME")]
     pub model: Vec<String>,
 
-    /// Load a model whatever its size.
-    ///
-    /// No `fits` stage, and no refusal of a build larger than three quarters
-    /// of the device's memory.
-    #[arg(long)]
-    pub ignore_fit: bool,
+    /// `--ignore-fit`.
+    #[command(flatten)]
+    pub ignore: IgnoreFitArgs,
 
     #[command(flatten)]
     pub stages: SelectionStageArgs,
@@ -152,11 +167,7 @@ impl ChooseArgs {
         device: &Device,
         policy: LoadPolicy,
     ) -> Option<ModelFit> {
-        if self.ignore_fit {
-            None
-        } else {
-            ModelFit::for_device(device, policy)
-        }
+        self.ignore.fit(device, policy)
     }
 
     /// What the chosen model must fit on the device `backend` selects,
@@ -170,11 +181,7 @@ impl ChooseArgs {
         backend: &BackendArgs,
         policy: LoadPolicy,
     ) -> BunsenResult<Option<ModelFit>> {
-        if self.ignore_fit {
-            Ok(None)
-        } else {
-            ModelFit::open(backend, policy)
-        }
+        self.ignore.open_fit(backend, policy)
     }
 
     /// The selection and preset flags, with `presets` (a command's own preset
@@ -227,6 +234,54 @@ impl ChooseArgs {
         Ok(false)
     }
 
+    /// [`answer_early`](Self::answer_early), its fit the device `backend`
+    /// selects, loading under `policy`, opened only when needed
+    /// ([`open_fit`](Self::open_fit)).
+    ///
+    /// # Errors
+    /// As [`answer_early`](Self::answer_early).
+    pub fn answer_early_on(
+        &self,
+        menu: impl FnOnce() -> BunsenResult<ModelMenu>,
+        backend: &BackendArgs,
+        policy: LoadPolicy,
+        presets: &[(&str, &str)],
+    ) -> BunsenResult<bool> {
+        self.answer_early(menu, || self.open_fit(backend, policy), presets)
+    }
+
+    /// The model these flags choose from `menu`, held to `fit`, with
+    /// `presets` among the preset flags ([`flags`](Self::flags),
+    /// [`ModelMenu::choose`]); and the lookup expression that loads it, the
+    /// choice's name with the chosen presets and the `--patch`es on it.
+    ///
+    /// # Errors
+    /// As [`flags`](Self::flags), [`ModelMenu::choose`],
+    /// [`patch`](Self::patch), [`with_presets`] and [`with_patch`].
+    pub fn choose(
+        &self,
+        menu: ModelMenu,
+        presets: &[(&str, &str)],
+        fit: Option<ModelFit>,
+    ) -> BunsenResult<Chosen> {
+        let flags = self.flags(presets)?;
+        let choice = menu.with_fit(fit).choose(&self.model, &flags)?;
+        let presets = flags.presets.presets;
+        let mut spec = choice.spec();
+        if !presets.is_empty() {
+            let names: Vec<&str> = presets.iter().map(String::as_str).collect();
+            spec = with_presets(&spec, &names)?;
+        }
+        if let Some(patch) = self.patch()? {
+            spec = with_patch(&spec, &patch)?;
+        }
+        Ok(Chosen {
+            choice,
+            presets,
+            spec,
+        })
+    }
+
     /// The `--patch`es merged in order; `None` without any.
     ///
     /// # Errors
@@ -257,12 +312,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-
-    #[derive(clap::Parser, Debug)]
-    struct Args {
-        #[command(flatten)]
-        choose: ChooseArgs,
-    }
+    use crate::support::testing::choose_args;
 
     /// A catalog build's license is found by its summary's id, a revision
     /// or not; an id no catalog build has has none.
@@ -283,8 +333,7 @@ mod tests {
 
     #[test]
     fn test_flags() {
-        let args = Args::try_parse_from([
-            "x",
+        let choose = choose_args(&[
             "--model",
             "qwen",
             "--select",
@@ -295,14 +344,13 @@ mod tests {
             "{vad: {keep: null}}",
             "--off",
             "thinking",
-        ])
-        .unwrap();
-        assert_eq!(args.choose.model, ["qwen"]);
+        ]);
+        assert_eq!(choose.model, ["qwen"]);
         assert_eq!(
-            args.choose.patch().unwrap(),
+            choose.patch().unwrap(),
             Some(json!({"beam_size": 1, "vad": {}}))
         );
-        let flags = args.choose.flags(&[("thinking-extra", "--think")]).unwrap();
+        let flags = choose.flags(&[("thinking-extra", "--think")]).unwrap();
         assert_eq!(flags.stages.len(), 1);
         assert_eq!(flags.presets.presets, ["no-thinking", "thinking-extra"]);
         assert_eq!(ChooseArgs::default().patch().unwrap(), None);
@@ -337,17 +385,15 @@ mod tests {
         let menu = || -> BunsenResult<ModelMenu> { panic!("not needed") };
         let fit = || -> BunsenResult<Option<ModelFit>> { panic!("not needed") };
         assert!(!ChooseArgs::default().answer_early(menu, fit, &[]).unwrap());
-        let both = Args::try_parse_from(["x", "--model", "list", "--model", "qwen"]).unwrap();
-        assert!(both.choose.answer_early(menu, fit, &[]).is_err());
+        let both = choose_args(&["--model", "list", "--model", "qwen"]);
+        assert!(both.answer_early(menu, fit, &[]).is_err());
     }
 
     /// `--ignore-fit` opens no device: its fit is `None` whatever the
     /// backend.
     #[test]
     fn test_ignore_fit_opens_nothing() {
-        let args = Args::try_parse_from(["x", "--ignore-fit"]).unwrap();
-        let fit = args
-            .choose
+        let fit = choose_args(&["--ignore-fit"])
             .open_fit(&BackendArgs::default(), LoadPolicy::performance())
             .unwrap();
         assert_eq!(fit, None);

@@ -30,7 +30,10 @@ use crate::{
         lookup,
         shell_line,
     },
-    support::ModelFit,
+    support::{
+        IgnoreFitArgs,
+        ModelFit,
+    },
 };
 
 /// The preset, and what the command line changes of it.
@@ -115,12 +118,10 @@ pub struct AsrConstructArgs {
     #[arg(long)]
     pub chunk_ms: Option<usize>,
 
-    /// Run a model whatever its size.
-    ///
-    /// The preset's selection keeps only the models whose weights fit three
-    /// quarters of the device's memory; this keeps every one.
-    #[arg(long)]
-    pub ignore_fit: bool,
+    /// `--ignore-fit`: the preset's selection keeps only the models whose
+    /// weights fit three quarters of the device's memory without it.
+    #[clap(flatten)]
+    pub ignore: IgnoreFitArgs,
 }
 
 /// What the command line asks of the table: a name for it, the need it is
@@ -295,10 +296,10 @@ impl AsrConstructArgs {
         backend: &BackendArgs,
         policy: LoadPolicy,
     ) -> BunsenResult<Option<ModelFit>> {
-        if self.ignore_fit || self.model.is_some() {
+        if self.model.is_some() {
             Ok(None)
         } else {
-            ModelFit::open(backend, policy)
+            self.ignore.open_fit(backend, policy)
         }
     }
 

@@ -21,6 +21,7 @@ mod model_menu;
 mod model_row;
 mod output_format;
 mod presets;
+pub mod testing;
 mod value;
 
 #[cfg(feature = "live")]

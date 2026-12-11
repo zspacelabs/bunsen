@@ -42,14 +42,12 @@ use crate::{
         ChatVisitor,
         LoadedChat,
         chat_menu,
-        choose_checkpoint,
         search_config,
     },
     support::{
         ChooseArgs,
+        Chosen,
         ModelFit,
-        with_patch,
-        with_presets,
     },
 };
 
@@ -142,10 +140,9 @@ impl ChatGenerateFlags {
         family: Option<ChatModelFamily>,
         presets: &[(&str, &str)],
         fit: Option<ModelFit>,
-    ) -> BunsenResult<(ChatModelFamily, String, Vec<String>)> {
-        let flags = self.choose.flags(presets)?;
-        let (family, name) = choose_checkpoint(family, &self.choose.model, &flags, fit)?;
-        Ok((family, name, flags.presets.presets))
+    ) -> BunsenResult<(ChatModelFamily, Chosen)> {
+        let chosen = self.choose.choose(chat_menu(family)?, presets, fit)?;
+        Ok((ChatModelFamily::of_choice(family, &chosen.choice)?, chosen))
     }
 
     /// Answers `--select-help` and `--model list` over `family`'s menu (every
@@ -156,12 +153,10 @@ impl ChatGenerateFlags {
         family: Option<ChatModelFamily>,
         presets: &[(&str, &str)],
     ) -> BunsenResult<bool> {
-        self.choose.answer_early(
+        self.choose.answer_early_on(
             || chat_menu(family),
-            || {
-                self.choose
-                    .open_fit(&self.run.device, self.run.load_policy())
-            },
+            &self.run.device,
+            self.run.load_policy(),
             presets,
         )
     }
@@ -187,16 +182,9 @@ impl ChatGenerateFlags {
             device.seed(seed);
         }
         let fit = self.choose.fit(&device, policy);
-        let (family, mut name, presets) = self.checkpoint(family, presets, fit)?;
-        if !presets.is_empty() {
-            let presets: Vec<&str> = presets.iter().map(String::as_str).collect();
-            name = with_presets(&name, &presets)?;
-        }
-        if let Some(patch) = self.choose.patch()? {
-            name = with_patch(&name, &patch)?;
-        }
-        let (chat, build) = family.load(&name, &cache, &device, policy)?;
-        Ok((device, chat, name, build))
+        let (family, chosen) = self.checkpoint(family, presets, fit)?;
+        let (chat, build) = family.load(&chosen.spec, &cache, &device, policy)?;
+        Ok((device, chat, chosen.spec, build))
     }
 
     /// The session config these flags and `family`'s give, over `chat`'s
@@ -496,8 +484,12 @@ mod tests {
     #[test]
     fn test_checkpoint() {
         let Args { flags } = Args::try_parse_from(["run"]).unwrap();
+        let checkpoint = |family| {
+            let (family, chosen) = flags.checkpoint(family, &[], None).unwrap();
+            (family, chosen.spec, chosen.presets)
+        };
         assert_eq!(
-            flags.checkpoint(None, &[], None).unwrap(),
+            checkpoint(None),
             (
                 ChatModelFamily::Qwen3,
                 DEFAULT_QWEN3_MODEL.to_string(),
@@ -505,9 +497,7 @@ mod tests {
             )
         );
         assert_eq!(
-            flags
-                .checkpoint(Some(ChatModelFamily::NanoChat), &[], None)
-                .unwrap(),
+            checkpoint(Some(ChatModelFamily::NanoChat)),
             (
                 ChatModelFamily::NanoChat,
                 DEFAULT_NANOCHAT_MODEL.to_string(),
@@ -525,14 +515,15 @@ mod tests {
         let think = [("thinking", "--think")];
         let no_think = [("no-thinking", "--no-think")];
 
-        let (family, _, presets) = flags
+        let (family, chosen) = flags
             .checkpoint(Some(ChatModelFamily::Qwen3_5), &think, None)
             .unwrap();
         assert_eq!(family, ChatModelFamily::Qwen3_5);
-        assert_eq!(presets, ["thinking"]);
-        let (family, _, presets) = flags.checkpoint(None, &no_think, None).unwrap();
+        assert_eq!(chosen.presets, ["thinking"]);
+        assert!(chosen.spec.ends_with("[thinking]"), "{}", chosen.spec);
+        let (family, chosen) = flags.checkpoint(None, &no_think, None).unwrap();
         assert_eq!(family, ChatModelFamily::Qwen3);
-        assert_eq!(presets, ["no-thinking"]);
+        assert_eq!(chosen.presets, ["no-thinking"]);
         assert!(
             flags
                 .checkpoint(Some(ChatModelFamily::NanoChat), &think, None)

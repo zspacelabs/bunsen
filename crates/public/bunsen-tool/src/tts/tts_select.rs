@@ -43,12 +43,11 @@ pub fn tts_menu(family: Option<TtsFamily>) -> BunsenResult<ModelMenu> {
 
 /// The TTS checkpoint `names` (each `--model`) and `flags` (the selection
 /// and preset flags) choose from [`tts_menu`], held to `fit`
-/// ([`ModelMenu::with_fit`]), as [`ModelMenu::choose`], and its family: a ref
-/// (`hf:org/repo`) is of `family`, which it needs.
+/// ([`ModelMenu::with_fit`]), as [`ModelMenu::choose`], and its family
+/// ([`TtsFamily::of_choice`]).
 ///
 /// # Errors
-/// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for a ref without a
-/// family; as [`ModelMenu::choose`] and [`tts_menu`].
+/// As [`ModelMenu::choose`], [`tts_menu`] and [`TtsFamily::of_choice`].
 pub fn choose_tts_model(
     names: &[String],
     flags: &SelectionFlags,
@@ -56,39 +55,40 @@ pub fn choose_tts_model(
     fit: Option<ModelFit>,
 ) -> BunsenResult<(String, TtsFamily)> {
     let choice = tts_menu(family)?.with_fit(fit).choose(names, flags)?;
-    match &choice {
-        ModelChoice::Ref(name) => {
-            let family = family.ok_or_else(|| {
+    Ok((choice.spec(), TtsFamily::of_choice(family, &choice)?))
+}
+
+impl TtsFamily {
+    /// The family of `choice`, made from `family`'s menu (every family's
+    /// without): its build's, or for a ref (`hf:org/repo`), which no build
+    /// describes, `family`, which it needs.
+    ///
+    /// # Errors
+    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for a ref without a
+    /// family; as [`tts_builds`].
+    pub fn of_choice(
+        family: Option<TtsFamily>,
+        choice: &ModelChoice,
+    ) -> BunsenResult<TtsFamily> {
+        match choice {
+            ModelChoice::Ref(name) => family.ok_or_else(|| {
                 BunsenError::policy(format!(
                     "`{name}` names no family: pass --family (zonos3 or qwen3-tts)"
                 ))
-            })?;
-            Ok((name.clone(), family))
-        }
-        ModelChoice::Build(name, _) => {
-            let family = tts_builds()?
+            }),
+            ModelChoice::Build(name, _) => Ok(tts_builds()?
                 .into_iter()
                 .find(|(n, _)| n == name)
                 .map(|(_, f)| f)
-                .expect("the choice is one of the menu's builds");
-            Ok((choice.spec(), family))
+                .expect("the choice is one of the menu's builds")),
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use clap::Parser;
-
     use super::*;
-    use crate::support::ChooseArgs;
-
-    /// A stand-in for `tts run`'s selection flags.
-    #[derive(clap::Parser, Debug)]
-    struct Flags {
-        #[command(flatten)]
-        choose: ChooseArgs,
-    }
+    use crate::support::testing::choose_args;
 
     fn choose(argv: &[&str]) -> (String, TtsFamily) {
         choose_in(argv, None)
@@ -98,7 +98,7 @@ mod tests {
         argv: &[&str],
         family: Option<TtsFamily>,
     ) -> (String, TtsFamily) {
-        let Flags { choose } = Flags::try_parse_from([&["flags"], argv].concat()).unwrap();
+        let choose = choose_args(argv);
         choose_tts_model(&choose.model, &choose.flags(&[]).unwrap(), family, None).unwrap()
     }
 

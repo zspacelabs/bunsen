@@ -53,20 +53,11 @@ pub fn choose_decide_model(
 
 #[cfg(test)]
 mod tests {
-    use clap::Parser;
-
     use super::*;
-    use crate::support::ChooseArgs;
-
-    /// A stand-in for `decide run`'s selection flags.
-    #[derive(clap::Parser, Debug)]
-    struct Flags {
-        #[command(flatten)]
-        choose: ChooseArgs,
-    }
+    use crate::support::testing::choose_args;
 
     fn choose_with(argv: &[&str]) -> BunsenResult<String> {
-        let Flags { choose } = Flags::try_parse_from([&["flags"], argv].concat()).unwrap();
+        let choose = choose_args(argv);
         choose_decide_model(&choose.model, &choose.flags(&[])?, None)
     }
 

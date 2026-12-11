@@ -36,8 +36,6 @@ use crate::{
         ChooseArgs,
         log_build,
         text_or_stdin,
-        with_patch,
-        with_presets,
     },
 };
 
@@ -98,11 +96,12 @@ impl GenerateCommand {
     pub fn run(&self) -> BunsenResult<()> {
         self.run
             .init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
-        let fit = || {
-            self.choose
-                .open_fit(&self.run.device, self.run.load_policy())
-        };
-        if self.choose.answer_early(generate_menu, fit, &[])? {
+        if self.choose.answer_early_on(
+            generate_menu,
+            &self.run.device,
+            self.run.load_policy(),
+            &[],
+        )? {
             return Ok(());
         }
         let prompt = text_or_stdin(self.prompt.as_deref())?;
@@ -114,24 +113,16 @@ impl GenerateCommand {
         if let Some(seed) = self.seed {
             device.seed(seed);
         }
-        let flags = self.choose.flags(&[])?;
-        let fit = self.choose.fit(&device, policy);
-        let mut name = generate_menu()?
-            .with_fit(fit)
-            .choose(&self.choose.model, &flags)?
-            .spec();
-        // The family is the chosen row's, asked before presets and a patch
-        // join the name: a lookup checks them, and a preset the row lacks
-        // would read as no family at all.
-        let family = GenerateFamily::of(&name)?
-            .ok_or_else(|| BunsenError::policy(format!("{name}: no text family's checkpoint")))?;
-        let presets: Vec<&str> = flags.presets.presets.iter().map(String::as_str).collect();
-        if !presets.is_empty() {
-            name = with_presets(&name, &presets)?;
-        }
-        if let Some(patch) = self.choose.patch()? {
-            name = with_patch(&name, &patch)?;
-        }
+        let chosen = self
+            .choose
+            .choose(generate_menu()?, &[], self.choose.fit(&device, policy))?;
+        // The family is the chosen row's, asked of its bare name: a lookup
+        // checks the presets and the patch, and a preset the row lacks would
+        // read as no family at all.
+        let row = chosen.choice.spec();
+        let family = GenerateFamily::of(&row)?
+            .ok_or_else(|| BunsenError::policy(format!("{row}: no text family's checkpoint")))?;
+        let name = chosen.spec;
         let (bundle, build) = family.load(&name, &cache, &device, policy)?;
         log_build(&name, &build);
         let model = text_model(bundle)?;
