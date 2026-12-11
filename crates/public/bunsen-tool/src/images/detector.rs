@@ -3,7 +3,6 @@
 use bunsen::{
     data::{
         builds::BuildFactory,
-        catalog::ResolvedBuild,
         formats::LoadPolicy,
         resources::{
             LoadedResourceSet,
@@ -47,14 +46,6 @@ pub struct LoadedDetector {
 /// When the factory doesn't build.
 pub fn detector_factory() -> BunsenResult<BuildFactory<YoloDetectorConstructConfig>> {
     default_yolo_det_factory()
-}
-
-/// The detectors bunsen knows by name: each row's id and build, in order.
-///
-/// # Errors
-/// When the factory doesn't build, or a listed id doesn't look up.
-pub fn detector_rows() -> BunsenResult<Vec<(String, ResolvedBuild)>> {
-    detector_factory()?.rows()
 }
 
 /// The checkpoint `name`, loaded on `device` under `policy`.

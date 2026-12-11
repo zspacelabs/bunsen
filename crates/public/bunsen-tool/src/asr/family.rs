@@ -117,9 +117,6 @@ pub struct AsrFamilyListing {
 
     /// Every provider, in search order.
     pub providers: Vec<Arc<dyn BuildProvider>>,
-
-    /// The providers that list nothing.
-    pub unlisted: Vec<String>,
 }
 
 /// A loaded model of one family.
@@ -287,18 +284,9 @@ impl AsrKit {
     /// What the kit's factory offers.
     pub fn listing(self) -> BunsenResult<AsrFamilyListing> {
         fn split<H: ConstructInit>(factory: BuildFactory<H>) -> AsrFamilyListing {
-            let rows = factory.list();
-            let listed: Vec<&str> = rows.iter().map(|(p, _)| p.as_str()).collect();
-            let unlisted = factory
-                .providers()
-                .iter()
-                .map(|p| p.name().to_string())
-                .filter(|p| !listed.contains(&p.as_str()))
-                .collect();
             AsrFamilyListing {
-                rows,
+                rows: factory.list(),
                 providers: factory.providers().to_vec(),
-                unlisted,
             }
         }
         Ok(match self {

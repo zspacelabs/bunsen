@@ -48,7 +48,12 @@ pub fn default_llama_providers() -> Vec<Arc<dyn BuildProvider>> {
         Arc::new(crate::data::catalog::BuiltinCatalog::expect_provider(
             LLAMA_CATALOG_CONTRACT,
         )),
-        Arc::new(crate::kits::support::pretrained::transformers_lm_hf_provider(false)),
+        Arc::new(
+            crate::kits::support::pretrained::transformers_lm_hf_provider(
+                false,
+                "transformers' `LlamaForCausalLM` layout",
+            ),
+        ),
     ]
 }
 

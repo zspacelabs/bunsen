@@ -1,19 +1,11 @@
 //! `tts list`.
 
 use bunsen::errors::BunsenResult;
-use bunsen_app::{
-    cache::WeightsCacheArgs,
-    logging::{
-        LogArgs,
-        LogPolicy,
-    },
-};
-use log::LevelFilter;
 
 use crate::{
     support::{
-        print_model_row,
-        print_providers,
+        ListArgs,
+        ListSection,
     },
     tts::TtsFamily,
 };
@@ -22,35 +14,23 @@ use crate::{
 #[derive(clap::Args, Debug)]
 pub struct TtsListCommand {
     #[clap(flatten)]
-    logging: LogArgs,
-
-    #[clap(flatten)]
-    cache: WeightsCacheArgs,
-
-    /// Also print each file's first source, where it is fetched from (as
-    /// `url: ...`).
-    #[arg(long)]
-    urls: bool,
+    list: ListArgs,
 }
 
 impl TtsListCommand {
     pub fn run(&self) -> BunsenResult<()> {
-        self.logging
-            .init(LogPolicy::new(LevelFilter::Info, LevelFilter::Info))?;
-        let cache = self.cache.init()?;
-        println!("cache: {}", cache.cache_dir().display());
-        println!();
-        for (i, family) in TtsFamily::ALL.into_iter().enumerate() {
-            if i > 0 {
-                println!();
-            }
-            let default = family.default_model();
-            println!("# {} checkpoints (the default: {default})", family.name());
-            print_providers(&family.providers()?);
-            for (id, row) in family.rows()? {
-                print_model_row(&cache, &id, &row, default, self.urls);
-            }
-        }
-        Ok(())
+        self.list.run(|| {
+            TtsFamily::ALL
+                .into_iter()
+                .map(|family| {
+                    Ok(ListSection {
+                        title: family.name().to_string(),
+                        default: family.default_model().to_string(),
+                        providers: family.providers()?,
+                        rows: family.rows()?,
+                    })
+                })
+                .collect()
+        })
     }
 }

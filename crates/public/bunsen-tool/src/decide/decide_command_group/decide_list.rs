@@ -7,48 +7,29 @@ use bunsen::{
         default_laya_factory,
     },
 };
-use bunsen_app::{
-    cache::WeightsCacheArgs,
-    logging::{
-        LogArgs,
-        LogPolicy,
-    },
-};
-use log::LevelFilter;
 
 use crate::support::{
-    print_model_row,
-    print_providers,
+    ListArgs,
+    ListSection,
 };
 
 /// Lists the checkpoints.
 #[derive(clap::Args, Debug)]
 pub struct DecideListCommand {
     #[clap(flatten)]
-    logging: LogArgs,
-
-    #[clap(flatten)]
-    cache: WeightsCacheArgs,
-
-    /// Also print each file's first source, where it is fetched from (as
-    /// `url: ...`).
-    #[arg(long)]
-    urls: bool,
+    list: ListArgs,
 }
 
 impl DecideListCommand {
     pub fn run(&self) -> BunsenResult<()> {
-        self.logging
-            .init(LogPolicy::new(LevelFilter::Info, LevelFilter::Info))?;
-        let cache = self.cache.init()?;
-        println!("cache: {}", cache.cache_dir().display());
-        println!();
-        println!("# laya checkpoints (the default: {DEFAULT_LAYA_MODEL})");
-        let factory = default_laya_factory()?;
-        print_providers(factory.providers());
-        for (id, row) in factory.rows()? {
-            print_model_row(&cache, &id, &row, DEFAULT_LAYA_MODEL, self.urls);
-        }
-        Ok(())
+        self.list.run(|| {
+            let factory = default_laya_factory()?;
+            Ok(vec![ListSection {
+                title: "laya".to_string(),
+                default: DEFAULT_LAYA_MODEL.to_string(),
+                providers: factory.providers().to_vec(),
+                rows: factory.rows()?,
+            }])
+        })
     }
 }

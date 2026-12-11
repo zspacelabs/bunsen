@@ -53,7 +53,12 @@ pub fn default_gemma_providers() -> Vec<Arc<dyn BuildProvider>> {
         Arc::new(crate::data::catalog::BuiltinCatalog::expect_provider(
             GEMMA_CATALOG_CONTRACT,
         )),
-        Arc::new(crate::kits::support::pretrained::transformers_lm_hf_provider(true)),
+        Arc::new(
+            crate::kits::support::pretrained::transformers_lm_hf_provider(
+                true,
+                "a `transformers` Gemma's layout",
+            ),
+        ),
     ]
 }
 

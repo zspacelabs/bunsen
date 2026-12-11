@@ -51,7 +51,12 @@ pub fn default_olmicro_providers() -> Vec<Arc<dyn BuildProvider>> {
         Arc::new(crate::data::catalog::BuiltinCatalog::expect_provider(
             OLMICRO_CATALOG_CONTRACT,
         )),
-        Arc::new(crate::kits::support::pretrained::transformers_lm_hf_provider(false)),
+        Arc::new(
+            crate::kits::support::pretrained::transformers_lm_hf_provider(
+                false,
+                "a `transformers` Olmicro's layout",
+            ),
+        ),
     ]
 }
 
@@ -86,7 +91,12 @@ pub fn default_olmoe_providers() -> Vec<Arc<dyn BuildProvider>> {
         Arc::new(crate::data::catalog::BuiltinCatalog::expect_provider(
             OLMOE_CATALOG_CONTRACT,
         )),
-        Arc::new(crate::kits::support::pretrained::transformers_lm_hf_provider(false)),
+        Arc::new(
+            crate::kits::support::pretrained::transformers_lm_hf_provider(
+                false,
+                "transformers' `OlmoeForCausalLM` layout",
+            ),
+        ),
     ]
 }
 
