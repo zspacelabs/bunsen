@@ -113,24 +113,12 @@ mod tests {
 
     use super::*;
     use crate::support::testing::{
+        bool_tensor_to_vec,
         cpu_device,
         seeded_tensor,
+        tensor_to_vec_as,
         torch_bilinear_resize,
     };
-
-    fn host<const R: usize>(t: Tensor<R>) -> Vec<f32> {
-        t.into_data()
-            .convert::<f32>()
-            .try_into_vec::<f32>()
-            .unwrap()
-    }
-
-    fn host_bool(t: Tensor<3, Bool>) -> Vec<bool> {
-        t.into_data()
-            .convert::<bool>()
-            .try_into_vec::<bool>()
-            .unwrap()
-    }
 
     /// On seeded coefficients and prototypes, each mask is the host's: the
     /// logits combined, resized half-pixel bilinearly, above 0, and inside its
@@ -154,15 +142,18 @@ mod tests {
 
         let masks = assemble_masks(coefficients.clone(), prototypes.clone(), boxes, [h, w]);
         assert_eq!(masks.dims(), [n, h, w]);
-        let got = host_bool(masks);
+        let got = bool_tensor_to_vec(&masks);
 
-        let (k, p) = (host(coefficients), host(prototypes));
+        let (k, p) = (
+            tensor_to_vec_as::<f32, _>(&coefficients),
+            tensor_to_vec_as::<f32, _>(&prototypes),
+        );
         let mut checked = 0;
         for (i, [x1, y1, x2, y2]) in corners.iter().copied().enumerate() {
             let logits: Vec<f32> = (0..ph * pw)
                 .map(|q| (0..c).map(|j| k[i * c + j] * p[j * ph * pw + q]).sum())
                 .collect();
-            let resized = torch_bilinear_resize(&logits, [ph, pw], [h, w]);
+            let resized = torch_bilinear_resize(&logits, [ph, pw], [h, w], false);
             for y in 0..h {
                 for x in 0..w {
                     let logit = resized[y * w + x];

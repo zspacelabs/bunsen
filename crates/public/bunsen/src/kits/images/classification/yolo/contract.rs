@@ -177,6 +177,7 @@ mod tests {
         burner::module::ModuleInit,
         errors::testing::ErrorMatcher,
         support::testing::{
+            assert_close_to_vec,
             cpu_device,
             expect_variant,
         },
@@ -290,11 +291,7 @@ mod tests {
             .residuals()
             .map(|r| r.drop_path.as_ref().map_or(0.0, |d| d.drop_prob))
             .collect();
-        let expected = [0.0, 0.02, 0.04, 0.06, 0.08, 0.1];
-        for (got, want) in rates.iter().zip(expected) {
-            assert!((got - want).abs() < 1e-12, "{rates:?}");
-        }
-        assert_eq!(rates.len(), expected.len());
+        assert_close_to_vec(&rates, &[0.0, 0.02, 0.04, 0.06, 0.08, 0.1], 1e-12);
 
         ErrorMatcher::illegal()
             .constraint("ConvNetModel", "options")

@@ -126,10 +126,7 @@ mod tests {
             PaddingConfig2d,
             conv::Conv2dConfig,
         },
-        tensor::{
-            Distribution,
-            Tolerance,
-        },
+        tensor::Distribution,
     };
     use serial_test::serial;
 
@@ -166,7 +163,10 @@ mod tests {
         burner::module::ModuleInit,
         kits::images::support::encoder::ImageFeatures,
         support::testing::{
+            ROUNDING,
+            assert_tensors_close,
             cpu_device,
+            expect_variant,
             seeded_tensor,
         },
     };
@@ -252,17 +252,18 @@ mod tests {
         assert_eq!(boxes.strides, vec![[4, 4], [8, 8]]);
         assert!(dense.set("boxes").is_none());
         for (map, want) in boxes.maps.into_iter().zip(&expected[0]) {
-            map.into_data()
-                .assert_approx_eq::<f32>(&want.clone().into_data(), Tolerance::default());
+            assert_tensors_close(&map, want, ROUNDING);
         }
 
         let DenseBackbone::ConvNet(net) = &model.backbone;
-        let ImageFeatures::Spatial(features) = predictor.forward_features(images.clone()) else {
-            panic!("a map");
-        };
-        features.into_data().assert_approx_eq::<f32>(
-            &net.stage_maps(images.clone()).pop().unwrap().into_data(),
-            Tolerance::default(),
+        expect_variant!(
+            let ImageFeatures::Spatial(features) = predictor.forward_features(images.clone()),
+            "a map",
+        );
+        assert_tensors_close(
+            &features,
+            &net.stage_maps(images.clone()).pop().unwrap(),
+            ROUNDING,
         );
         assert_eq!(predictor.forward_intermediates(images).len(), 3);
     }

@@ -323,10 +323,7 @@ mod tests {
             PaddingConfig2d,
             conv::Conv2dConfig,
         },
-        tensor::{
-            Distribution,
-            Tolerance,
-        },
+        tensor::Distribution,
     };
     use serial_test::serial;
 
@@ -338,6 +335,8 @@ mod tests {
         },
         errors::testing::ErrorMatcher,
         support::testing::{
+            ROUNDING,
+            assert_tensors_close,
             cpu_device,
             seeded_tensor,
         },
@@ -404,10 +403,7 @@ mod tests {
             for ((tower, level), map) in set.towers.iter().zip(&levels).zip(maps) {
                 let [b, _, h, w] = level.dims();
                 assert_eq!(map.dims(), [b, tower.out_channels_for(0), h, w]);
-                map.into_data().assert_approx_eq::<f32>(
-                    &tower.forward(level.clone()).into_data(),
-                    Tolerance::default(),
-                );
+                assert_tensors_close(&map, &tower.forward(level.clone()), ROUNDING);
             }
         }
     }
@@ -490,7 +486,7 @@ mod reference_tests {
         support::testing::{
             ToyFixture,
             assert_io_close,
-            performance_device,
+            guarded_performance_device,
             testdata,
         },
     };
@@ -541,7 +537,7 @@ mod reference_tests {
     #[test]
     #[serial]
     fn test_head_is_the_references() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let fixture = ToyFixture::load(testdata!("yolo/toy_v8_det.safetensors"), &device);
         let levels = [32, 64, 128];
         let mut head: PyramidTowerHead = PyramidTowerHeadConfig::new(

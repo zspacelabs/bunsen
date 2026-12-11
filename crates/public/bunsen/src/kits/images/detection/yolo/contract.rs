@@ -342,7 +342,10 @@ mod tests {
         burner::module::ModuleInit,
         data::pretrained::Prefabs,
         errors::testing::ErrorMatcher,
-        support::testing::cpu_device,
+        support::testing::{
+            cpu_device,
+            expect_variant,
+        },
     };
 
     /// `YOLOv8` n: taps 64, 128, 256 at strides 8, 16, 32; levels 64, 128,
@@ -411,11 +414,11 @@ mod tests {
             let structure = config.to_structure();
             assert_eq!(structure.fusion.out_channels(), levels, "{what}");
             let fuse_input = |pass: usize, step: usize| {
-                let MapStep2dConfig::Aggregate(agg) =
-                    &structure.fusion.passes[pass].steps[step].fuse.steps[0]
-                else {
-                    panic!("{what}: an aggregation")
-                };
+                let fuse = &structure.fusion.passes[pass].steps[step].fuse;
+                expect_variant!(
+                    let MapStep2dConfig::Aggregate(agg) = &fuse.steps[0],
+                    "{what}: an aggregation",
+                );
                 agg.in_channels()
             };
             assert_eq!(
@@ -424,12 +427,11 @@ mod tests {
                 "{what}"
             );
             let conv = |set: usize, step: usize| {
-                let MapStep2dConfig::Conv(block) =
-                    &structure.heads[0].as_towers().expect("towers").sets[set].towers[0].steps
-                        [step]
-                else {
-                    panic!("{what}: a conv block")
-                };
+                let tower = &structure.heads[0].as_towers().expect("towers").sets[set].towers[0];
+                expect_variant!(
+                    let MapStep2dConfig::Conv(block) = &tower.steps[step],
+                    "{what}: a conv block",
+                );
                 block.conv.clone()
             };
             assert_eq!(conv(0, 0).channels[1], b, "{what}: box towers");
@@ -488,11 +490,11 @@ mod tests {
             let structure = config.to_structure();
             assert_eq!(structure.fusion.out_channels(), levels, "{what}");
             let fuse = |pass: usize, step: usize| {
-                let MapStep2dConfig::Aggregate(agg) =
-                    &structure.fusion.passes[pass].steps[step].fuse.steps[0]
-                else {
-                    panic!("{what}: an aggregation")
-                };
+                let fuse = &structure.fusion.passes[pass].steps[step].fuse;
+                expect_variant!(
+                    let MapStep2dConfig::Aggregate(agg) = &fuse.steps[0],
+                    "{what}: an aggregation",
+                );
                 agg.clone()
             };
             assert_eq!(
@@ -510,15 +512,18 @@ mod tests {
             );
             assert_eq!(fuse(1, 1).chain.steps.len(), 1, "{what}: one last unit");
             let DenseBackboneConfig::ConvNet(net) = &structure.backbone;
-            let MapStep2dConfig::Residual(pool) = &net.stages[3].steps[2] else {
-                panic!("{what}: a residual pooling aggregation")
-            };
-            let MapStep2dConfig::Aggregate(pool) = &pool.path.steps[0] else {
-                panic!("{what}: an aggregation inside")
-            };
-            let MapAggregateEntryConfig::Whole(entry) = &pool.entry else {
-                panic!("{what}: a whole entry")
-            };
+            expect_variant!(
+                let MapStep2dConfig::Residual(pool) = &net.stages[3].steps[2],
+                "{what}: a residual pooling aggregation",
+            );
+            expect_variant!(
+                let MapStep2dConfig::Aggregate(pool) = &pool.path.steps[0],
+                "{what}: an aggregation inside",
+            );
+            expect_variant!(
+                let MapAggregateEntryConfig::Whole(entry) = &pool.entry,
+                "{what}: a whole entry",
+            );
             assert!(entry.act.is_none(), "{what}: an unactivated entry");
             assert_eq!(
                 structure.heads[0].as_towers().expect("towers").sets.len(),
@@ -526,12 +531,11 @@ mod tests {
                 "{what}: two copies"
             );
             let conv = |set: usize, step: usize| {
-                let MapStep2dConfig::Conv(block) =
-                    &structure.heads[0].as_towers().expect("towers").sets[set].towers[0].steps
-                        [step]
-                else {
-                    panic!("{what}: a conv block")
-                };
+                let tower = &structure.heads[0].as_towers().expect("towers").sets[set].towers[0];
+                expect_variant!(
+                    let MapStep2dConfig::Conv(block) = &tower.steps[step],
+                    "{what}: a conv block",
+                );
                 block.conv.clone()
             };
             for copy in [0, 2] {
@@ -576,9 +580,10 @@ mod tests {
             let towers = structure.heads[0].as_towers().expect("towers");
             for set in [4, 5] {
                 let tower = &towers.sets[set].towers[0];
-                let MapStep2dConfig::Conv(first) = &tower.steps[0] else {
-                    panic!("{what}: a conv block")
-                };
+                expect_variant!(
+                    let MapStep2dConfig::Conv(first) = &tower.steps[0],
+                    "{what}: a conv block",
+                );
                 assert_eq!(first.conv.channels, [levels[0], mask_width], "{what}");
                 assert_eq!(tower.out_channels_for(levels[0]), 32, "{what}");
             }
@@ -587,9 +592,10 @@ mod tests {
                 seq.steps
                     .iter()
                     .map(|step| {
-                        let MapStep2dConfig::Conv(block) = step else {
-                            panic!("{what}: a conv block")
-                        };
+                        expect_variant!(
+                            let MapStep2dConfig::Conv(block) = step,
+                            "{what}: a conv block",
+                        );
                         (block.conv.channels, block.conv.kernel_size[0])
                     })
                     .collect()
@@ -609,9 +615,10 @@ mod tests {
                 vec![([levels[0], p], 3), ([p, p], 3)],
                 "{what}"
             );
-            let Some(PyramidResampleConfig::Transposed(up)) = &map.upsample else {
-                panic!("{what}: a transposed conv")
-            };
+            expect_variant!(
+                let Some(PyramidResampleConfig::Transposed(up)) = &map.upsample,
+                "{what}: a transposed conv",
+            );
             assert_eq!(
                 (up.channels, up.kernel_size, up.bias),
                 ([p, p], [2, 2], true)

@@ -756,10 +756,7 @@ mod tests {
             PaddingConfig2d,
             conv::Conv2dConfig,
         },
-        tensor::{
-            Distribution,
-            Tolerance,
-        },
+        tensor::Distribution,
     };
     use serial_test::serial;
 
@@ -771,10 +768,12 @@ mod tests {
         },
         errors::testing::ErrorMatcher,
         support::testing::{
+            ROUNDING,
+            assert_tensors_close,
             cpu_device,
             seeded_tensor,
             tensor_to_vec_as,
-            torch_bilinear_resize_corners,
+            torch_bilinear_resize,
         },
     };
 
@@ -884,9 +883,7 @@ mod tests {
         let out = fusion.forward(vec![a, b, c]);
         assert_eq!(out.len(), 3);
         for (actual, expected) in out.into_iter().zip([l0, l1, l2]) {
-            actual
-                .into_data()
-                .assert_approx_eq::<f32>(&expected.into_data(), Tolerance::default());
+            assert_tensors_close(&actual, &expected, ROUNDING);
         }
     }
 
@@ -937,7 +934,7 @@ mod tests {
         let x = tensor_to_vec_as::<f32, 4>(&x);
         let y = tensor_to_vec_as::<f32, 4>(&y);
         for (plane, (x, y)) in x.chunks(24).zip(y.chunks(96)).enumerate() {
-            let want = torch_bilinear_resize_corners(x, [4, 6], [8, 12]);
+            let want = torch_bilinear_resize(x, [4, 6], [8, 12], true);
             for (k, (a, e)) in y.iter().zip(&want).enumerate() {
                 assert!((a - e).abs() < 1e-5, "plane {plane}, {k}: {a} vs {e}");
             }
@@ -982,9 +979,7 @@ mod tests {
 
         let out = fusion.forward(vec![a, b, c]);
         for (actual, expected) in out.into_iter().zip([l0, l1, l2]) {
-            actual
-                .into_data()
-                .assert_approx_eq::<f32>(&expected.into_data(), Tolerance::default());
+            assert_tensors_close(&actual, &expected, ROUNDING);
         }
     }
 
@@ -1114,7 +1109,7 @@ mod reference_tests {
         support::testing::{
             ToyFixture,
             assert_io_close,
-            performance_device,
+            guarded_performance_device,
             testdata,
         },
     };
@@ -1210,7 +1205,7 @@ mod reference_tests {
     #[test]
     #[serial]
     fn test_fusion_is_the_references() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let fixture = ToyFixture::load(testdata!("yolo/toy_v8_det.safetensors"), &device);
         let mut fusion: PyramidFusion = toy_fusion().init(&device);
 

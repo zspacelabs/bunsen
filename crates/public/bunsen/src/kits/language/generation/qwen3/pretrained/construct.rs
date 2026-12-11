@@ -102,6 +102,20 @@ impl TransformersLmKit for Qwen3ConstructConfig {
     }
 }
 
+pub use crate::kits::support::construct::{
+    GENERATION_CONFIG,
+    TOKENIZER,
+    TOKENIZER_CONFIG,
+};
+
+/// A Qwen3 model, the positions it was trained on, and its checkpoint's
+/// other files, unread: what a pretrained loads to
+/// ([`LmConstruct`]).
+///
+/// [`default_qwen3_factory`](super::default_qwen3_factory)
+/// builds one from a name.
+pub type Qwen3Construct = LmConstruct<LmDecoderModel>;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -202,17 +216,3 @@ mod tests {
         }
     }
 }
-
-pub use crate::kits::support::construct::{
-    GENERATION_CONFIG,
-    TOKENIZER,
-    TOKENIZER_CONFIG,
-};
-
-/// A Qwen3 model, the positions it was trained on, and its checkpoint's
-/// other files, unread: what a pretrained loads to
-/// ([`LmConstruct`]).
-///
-/// [`default_qwen3_factory`](super::default_qwen3_factory)
-/// builds one from a name.
-pub type Qwen3Construct = LmConstruct<LmDecoderModel>;

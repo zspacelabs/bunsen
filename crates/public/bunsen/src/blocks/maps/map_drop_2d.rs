@@ -174,7 +174,7 @@ mod tests {
         },
         ops::drop::drop_block_2d,
         support::testing::{
-            performance_device,
+            guarded_performance_device,
             seeded_tensor,
         },
     };
@@ -208,7 +208,8 @@ mod tests {
     #[test]
     #[serial]
     fn test_drops_at_the_conv_blocks_regularizer_site() {
-        let device = performance_device().autodiff();
+        let (device, _memory) = guarded_performance_device();
+        let device = device.autodiff();
         let drop: MapDrop2d = MapDrop2dConfig::around(conv())
             .with_options(dropping())
             .init(&device);
@@ -244,7 +245,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_is_inert_outside_training() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let drop: MapDrop2d = MapDrop2dConfig::around(conv())
             .with_options(dropping())
             .init(&device);
@@ -261,8 +262,9 @@ mod tests {
     /// around a residual whose path holds a drop. `drops` and `residuals`
     /// find them in forward order.
     #[test]
+    #[serial]
     fn test_setters_reach_nested_drops() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let inner = MapStep2dConfig::Drop(MapDrop2dConfig::around(conv()));
         let residual =
             MapStep2dConfig::Residual(MapResidual2dConfig::new(MapSeq2dConfig::new(vec![inner])));

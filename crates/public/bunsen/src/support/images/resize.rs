@@ -6,6 +6,8 @@ use image::{
     imageops::FilterType,
 };
 
+use crate::support::math::bilinear_taps;
+
 /// Resizes `image` to exactly `size` (`[height, width]`) with `filter`,
 /// ignoring its aspect ratio.
 ///
@@ -18,30 +20,6 @@ pub fn resize_image_exact(
 ) -> DynamicImage {
     let [height, width] = size;
     image.resize_exact(width as u32, height as u32, filter)
-}
-
-/// One axis' linear taps: for each output index, the two input indices and
-/// the second's weight. The output pixel's centre maps to
-/// `(i + 0.5) · in / out - 0.5` in the input; below 0 it takes the first
-/// pixel, past the last the last (the edges clamped).
-fn linear_taps(
-    input: usize,
-    output: usize,
-) -> Vec<(usize, usize, f32)> {
-    let scale = input as f64 / output as f64;
-    (0..output)
-        .map(|i| {
-            let pos = ((i as f64 + 0.5) * scale - 0.5).max(0.0);
-            let lo = (pos.floor() as usize).min(input - 1);
-            let hi = (lo + 1).min(input - 1);
-            let weight = if lo == hi {
-                0.0
-            } else {
-                (pos - lo as f64) as f32
-            };
-            (lo, hi, weight)
-        })
-        .collect()
 }
 
 /// Resizes `image` to exactly `size` (`[height, width]`) linearly, without
@@ -63,7 +41,10 @@ pub fn resize_image_bilinear_unaliased(
         in_w > 0 && in_h > 0 && out_h > 0 && out_w > 0,
         "resizing {in_h}x{in_w} to {out_h}x{out_w}: an empty side"
     );
-    let (rows, cols) = (linear_taps(in_h, out_h), linear_taps(in_w, out_w));
+    let (rows, cols) = (
+        bilinear_taps(in_h, out_h, false),
+        bilinear_taps(in_w, out_w, false),
+    );
     let pixel = |x: usize, y: usize, c: usize| f32::from(rgb.get_pixel(x as u32, y as u32)[c]);
     let out = RgbImage::from_fn(out_w as u32, out_h as u32, |x, y| {
         let (y0, y1, wy) = rows[y as usize];

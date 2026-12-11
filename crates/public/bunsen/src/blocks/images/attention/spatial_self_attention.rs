@@ -231,9 +231,11 @@ pub struct SpatialSelfAttention {
     pub projection: ConvBlock2d,
 
     /// The heads.
+    #[module(skip)]
     pub heads: usize,
 
     /// Each head's query and key width.
+    #[module(skip)]
     pub key_dim: usize,
 }
 
@@ -375,7 +377,7 @@ mod reference_tests {
         support::testing::{
             ToyFixture,
             assert_io_close,
-            performance_device,
+            guarded_performance_device,
             testdata,
         },
     };
@@ -409,7 +411,7 @@ mod reference_tests {
     #[test]
     #[serial]
     fn test_attention_is_the_references() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let mut fixture =
             ToyFixture::load(testdata!("yolo/toy_spatial_attention.safetensors"), &device);
         let mut attn: SpatialSelfAttention = SpatialSelfAttentionConfig::new(128, 2).init(&device);
@@ -428,7 +430,7 @@ mod reference_tests {
     #[test]
     #[serial]
     fn test_attention_layer_is_two_residual_steps() {
-        let device = performance_device();
+        let (device, _memory) = guarded_performance_device();
         let mut fixture =
             ToyFixture::load(testdata!("yolo/toy_attention_layer.safetensors"), &device);
         let ffn = |[c, out]: [usize; 2], act: Option<BunsenActivationConfig>| {

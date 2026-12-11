@@ -168,6 +168,7 @@ mod tests {
             pyramid::PyramidDirection,
         },
         errors::testing::ErrorMatcher,
+        support::testing::expect_variant,
     };
 
     /// `YOLO26` at n's scale: one top-down pass of two steps, a class head
@@ -186,9 +187,10 @@ mod tests {
         );
         assert_eq!(structure.fusion.passes[0].steps.len(), 2);
         assert_eq!(structure.fusion.try_out_channels().unwrap(), [64, 128, 256]);
-        let [DenseHeadConfig::Map(head)] = structure.heads.as_slice() else {
-            panic!("one map head");
-        };
+        expect_variant!(
+            let [DenseHeadConfig::Map(head)] = structure.heads.as_slice(),
+            "one map head",
+        );
         assert_eq!(head.name(), YOLO_SEMANTIC_CLASS_SET);
         assert_eq!(head.in_channels(), [64, 128, 256]);
         assert!(head.merge.is_empty());
@@ -210,12 +212,12 @@ mod tests {
         }
         let v26 = YoloSemanticSegmenterContractConfig::new(YoloGeneration::V26, scale);
         ErrorMatcher::illegal()
-            .message_contains("num_classes")
+            .constraint("YoloSemanticSegmenterContractConfig", "num_classes")
             .assert_err(&v26.clone().with_num_classes(0).try_to_dense());
         let mut no_width = v26;
         no_width.scale = YoloScaleConfig::new(0.0, 0.25, 1024);
         ErrorMatcher::illegal()
-            .message_contains("scale")
+            .constraint("YoloSemanticSegmenterContractConfig", "scale")
             .assert_err(&no_width.try_to_dense());
     }
 }

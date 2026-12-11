@@ -148,7 +148,7 @@ mod tests {
     #[test]
     fn test_a_bias_without_a_class_token_is_illegal() {
         ErrorMatcher::illegal()
-            .message_contains("rows for the class token")
+            .constraint("BeitContractConfig", "vit.class_token")
             .assert_err(
                 &BeitContractConfig::new(tiny().with_class_token(false)).try_to_structure(),
             );

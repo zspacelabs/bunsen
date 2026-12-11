@@ -102,6 +102,20 @@ impl TransformersLmKit for LlamaConstructConfig {
     }
 }
 
+pub use crate::kits::support::construct::{
+    GENERATION_CONFIG,
+    TOKENIZER,
+    TOKENIZER_CONFIG,
+};
+
+/// A Llama model, the positions it was trained on, and its checkpoint's
+/// other files, unread: what a pretrained loads to
+/// ([`LmConstruct`]).
+///
+/// [`default_llama_factory`](super::default_llama_factory)
+/// builds one from a name.
+pub type LlamaConstruct = LmConstruct<LmDecoderModel>;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -196,17 +210,3 @@ mod tests {
         }
     }
 }
-
-pub use crate::kits::support::construct::{
-    GENERATION_CONFIG,
-    TOKENIZER,
-    TOKENIZER_CONFIG,
-};
-
-/// A Llama model, the positions it was trained on, and its checkpoint's
-/// other files, unread: what a pretrained loads to
-/// ([`LmConstruct`]).
-///
-/// [`default_llama_factory`](super::default_llama_factory)
-/// builds one from a name.
-pub type LlamaConstruct = LmConstruct<LmDecoderModel>;
