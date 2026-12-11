@@ -7,16 +7,15 @@ use bunsen::{
         BunsenError,
         BunsenResult,
     },
-    kits::images::{
-        classification::pretrained::DEFAULT_IMAGE_CLASSIFIER_MODEL,
-        support::eval::try_load_eval_batch,
-    },
+    kits::images::support::eval::try_load_eval_batch,
 };
 use bunsen_app::run::ModelRun;
 
 use crate::images::{
+    ImageTask,
     load_image_model,
     output::{
+        ImagesRun,
         ImagesRunArgs,
         write_f32_safetensors,
     },
@@ -27,11 +26,6 @@ use crate::images::{
 pub struct ImagesEmbedRunCommand {
     #[clap(flatten)]
     run: ImagesRunArgs,
-
-    /// The checkpoint: a name `images classify list` shows, or
-    /// `hf:timm/<repo>`.
-    #[arg(long, default_value = DEFAULT_IMAGE_CLASSIFIER_MODEL)]
-    model: String,
 
     /// The safetensors file to write.
     ///
@@ -44,12 +38,19 @@ pub struct ImagesEmbedRunCommand {
 impl ImagesEmbedRunCommand {
     /// Embeds the images and writes their features.
     pub fn run(&self) -> BunsenResult<()> {
-        let ModelRun {
-            cache,
-            device,
-            policy,
-        } = self.run.start()?;
-        let loaded = load_image_model(&self.model, &cache, &device, policy)?;
+        let Some(ImagesRun {
+            run:
+                ModelRun {
+                    cache,
+                    device,
+                    policy,
+                },
+            model,
+        }) = self.run.start(ImageTask::Classify)?
+        else {
+            return Ok(());
+        };
+        let loaded = load_image_model(&model, &cache, &device, policy)?;
         let batch = try_load_eval_batch(&loaded.card.transform, &self.run.images, &device)?;
         let features = loaded
             .model
@@ -77,7 +78,7 @@ impl ImagesEmbedRunCommand {
                     "images",
                     serde_json::to_string(&images).expect("paths serialize"),
                 ),
-                ("model", self.model.clone()),
+                ("model", model.clone()),
             ],
         )?;
         println!("{n} x {d} features: {}", self.output.display());

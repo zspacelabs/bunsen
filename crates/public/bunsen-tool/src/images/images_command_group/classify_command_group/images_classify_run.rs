@@ -2,18 +2,19 @@
 
 use bunsen::{
     errors::BunsenResult,
-    kits::images::classification::{
-        driver::classify_files,
-        pretrained::DEFAULT_IMAGE_CLASSIFIER_MODEL,
-    },
+    kits::images::classification::driver::classify_files,
 };
 use bunsen_app::run::ModelRun;
 use serde::Serialize;
 
 use crate::{
     images::{
+        ImageTask,
         load_image_model,
-        output::ImagesRunArgs,
+        output::{
+            ImagesRun,
+            ImagesRunArgs,
+        },
     },
     support::Format,
 };
@@ -23,11 +24,6 @@ use crate::{
 pub struct ImagesClassifyRunCommand {
     #[clap(flatten)]
     run: ImagesRunArgs,
-
-    /// The checkpoint: a name `images classify list` shows, or
-    /// `hf:timm/<repo>`.
-    #[arg(long, default_value = DEFAULT_IMAGE_CLASSIFIER_MODEL)]
-    model: String,
 
     /// How many classes to print per image.
     #[arg(short, long, default_value_t = 5)]
@@ -69,17 +65,24 @@ pub struct ClassScore {
 impl ImagesClassifyRunCommand {
     /// Classifies the images and prints their classes.
     pub fn run(&self) -> BunsenResult<()> {
-        let ModelRun {
-            cache,
-            device,
-            policy,
-        } = self.run.start()?;
-        let loaded = load_image_model(&self.model, &cache, &device, policy)?;
+        let Some(ImagesRun {
+            run:
+                ModelRun {
+                    cache,
+                    device,
+                    policy,
+                },
+            model,
+        }) = self.run.start(ImageTask::Classify)?
+        else {
+            return Ok(());
+        };
+        let loaded = load_image_model(&model, &cache, &device, policy)?;
         if loaded.model.n_classes() == 0 {
             return Err(bunsen::errors::BunsenError::unsupported(format!(
                 "{}: a headless image tower has no classes; `bunsen-tool images embed` writes its \
                  features",
-                self.model
+                model
             )));
         }
         let top = classify_files(

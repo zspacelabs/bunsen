@@ -39,6 +39,7 @@ use bunsen::{
 
 use crate::support::{
     ModelFit,
+    ModelMenu,
     fetch_fitting,
 };
 
@@ -60,7 +61,39 @@ pub enum ImageTask {
     Depth,
 }
 
+/// The selection stages every image choice but a build named alone goes
+/// through: none, so `--model` and `--select` alone choose.
+pub const IMAGES_DEFAULTS: &str = "[]";
+
 impl ImageTask {
+    /// The task's name, its command's (`images detect`).
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Classify => "classify",
+            Self::Detect => "detect",
+            Self::Segment => "segment",
+            Self::Depth => "depth",
+        }
+    }
+
+    /// The task's menu: every kit's builds, [`IMAGES_DEFAULTS`], and
+    /// `default`, [`default_model`](Self::default_model).
+    ///
+    /// # Errors
+    /// As [`kits`](Self::kits) and their rows.
+    pub fn menu(self) -> BunsenResult<ModelMenu> {
+        let mut builds = Vec::new();
+        for kit in self.kits()? {
+            builds.extend(kit.rows()?.into_iter().map(|(_, row)| (row, ())));
+        }
+        Ok(ModelMenu::new(
+            format!("images {}", self.name()),
+            IMAGES_DEFAULTS,
+            self.default_model(),
+            builds,
+        ))
+    }
+
     /// The checkpoint the task's run loads when none is named.
     pub fn default_model(self) -> &'static str {
         match self {

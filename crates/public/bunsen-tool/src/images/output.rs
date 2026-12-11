@@ -33,28 +33,67 @@ use safetensors::{
     tensor::TensorView,
 };
 
-/// An image run's flags beside its `--model`, for `#[command(flatten)]`:
-/// the run's and the image files.
+use crate::{
+    images::ImageTask,
+    support::ChooseArgs,
+};
+
+/// An image run's flags, for `#[command(flatten)]`: the run's, the model's
+/// choice, and the image files.
 #[derive(clap::Args, Debug)]
 pub struct ImagesRunArgs {
     /// Logging, the cache, the device and the load floor.
     #[clap(flatten)]
     pub run: ModelRunArgs,
 
+    /// The checkpoint, chosen among the task's builds by `--model` and
+    /// `--select`; the task's default when nothing is named.
+    #[clap(flatten)]
+    pub choose: ChooseArgs,
+
     /// The image files (JPEG, PNG or GIF).
-    #[arg(required = true)]
     pub images: Vec<PathBuf>,
 }
 
+/// What an image run loads with: the run, and the model chosen.
+pub struct ImagesRun {
+    /// The cache, the device and the load policy.
+    pub run: ModelRun,
+
+    /// The chosen checkpoint's lookup expression.
+    pub model: String,
+}
+
 impl ImagesRunArgs {
-    /// Starts the run: logging at `Warn`, then the cache and the device
-    /// ([`ModelRunArgs::start`]).
+    /// Starts the run for `task`: logging at `Warn`; `--select-help` and
+    /// `--model list` answered over the task's menu ([`ImageTask::menu`]),
+    /// `None` when they were; else the cache and the device, and the model
+    /// the flags choose, held to the device.
     ///
     /// # Errors
-    /// As [`ModelRunArgs::start`].
-    pub fn start(&self) -> BunsenResult<ModelRun> {
+    /// [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal) for a run with no
+    /// image file; as [`ModelRunArgs::open`] and [`ChooseArgs::choose`].
+    pub fn start(
+        &self,
+        task: ImageTask,
+    ) -> BunsenResult<Option<ImagesRun>> {
         self.run
-            .start(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))
+            .init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+        if self.choose.answer_early_on(
+            || task.menu(),
+            &self.run.device,
+            self.run.load_policy(),
+            &[],
+        )? {
+            return Ok(None);
+        }
+        if self.images.is_empty() {
+            return Err(BunsenError::illegal("no image file to run on"));
+        }
+        let run = self.run.open()?;
+        let fit = self.choose.fit(&run.device, run.policy);
+        let model = self.choose.choose(task.menu()?, &[], fit)?.spec;
+        Ok(Some(ImagesRun { run, model }))
     }
 }
 

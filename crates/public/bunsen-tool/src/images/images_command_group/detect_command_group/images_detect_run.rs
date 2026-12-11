@@ -10,13 +10,10 @@ use bunsen::{
         BunsenError,
         BunsenResult,
     },
-    kits::images::detection::{
-        driver::{
-            Detection,
-            InstanceMask,
-            try_detect_files,
-        },
-        yolo::pretrained::DEFAULT_YOLO_DET_MODEL,
+    kits::images::detection::driver::{
+        Detection,
+        InstanceMask,
+        try_detect_files,
     },
 };
 use bunsen_app::run::ModelRun;
@@ -27,6 +24,7 @@ use crate::{
         ImageTask,
         load_dense_model,
         output::{
+            ImagesRun,
             ImagesRunArgs,
             OutputDir,
             write_png,
@@ -40,10 +38,6 @@ use crate::{
 pub struct ImagesDetectRunCommand {
     #[clap(flatten)]
     run: ImagesRunArgs,
-
-    /// The checkpoint: a name `images detect list` shows.
-    #[arg(long, default_value = DEFAULT_YOLO_DET_MODEL)]
-    model: String,
 
     /// The detection mode: `top-k` or `suppression`.
     ///
@@ -186,14 +180,21 @@ fn paint<P: Copy>(
 impl ImagesDetectRunCommand {
     /// Detects the images' objects and prints them.
     pub fn run(&self) -> BunsenResult<()> {
-        let ModelRun {
-            cache,
-            device,
-            policy,
-        } = self.run.start()?;
-        let mut loaded = load_dense_model(ImageTask::Detect, &self.model, &cache, &device, policy)?;
+        let Some(ImagesRun {
+            run:
+                ModelRun {
+                    cache,
+                    device,
+                    policy,
+                },
+            model,
+        }) = self.run.start(ImageTask::Detect)?
+        else {
+            return Ok(());
+        };
+        let mut loaded = load_dense_model(ImageTask::Detect, &model, &cache, &device, policy)?;
         let mut detection = loaded.card.detection.take().ok_or_else(|| {
-            BunsenError::unsupported(format!("{}: a model with no detection decode", self.model))
+            BunsenError::unsupported(format!("{}: a model with no detection decode", model))
         })?;
         if let Some(mode) = &self.mode {
             detection = detection.try_with_default(mode)?;
@@ -205,7 +206,7 @@ impl ImagesDetectRunCommand {
             Some(_) if mode.masks.is_none() => {
                 return Err(BunsenError::unsupported(format!(
                     "{}'s {} mode makes no masks: a segmenter's does",
-                    self.model, mode.name
+                    model, mode.name
                 )));
             }
             Some(_) => {}
