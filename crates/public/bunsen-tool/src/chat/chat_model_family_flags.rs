@@ -238,22 +238,13 @@ impl ChatModelFamily {
 
     /// The family's checkpoints by name: each row, by its id.
     pub fn rows(self) -> BunsenResult<Vec<(String, ResolvedBuild)>> {
-        fn rows_of<H: ConstructInit>(
-            factory: &BuildFactory<H>
-        ) -> BunsenResult<Vec<(String, ResolvedBuild)>> {
-            factory
-                .ids()
-                .into_iter()
-                .map(|id| Ok((id.clone(), factory.lookup(&id)?.1)))
-                .collect()
-        }
         match self {
-            ChatModelFamily::Qwen3 => rows_of(&default_qwen3_factory()?),
-            ChatModelFamily::Qwen3_5 => rows_of(&default_qwen3_5_factory()?),
-            ChatModelFamily::Gemma => rows_of(&default_gemma_factory()?),
-            ChatModelFamily::Llama => rows_of(&default_llama_factory()?),
-            ChatModelFamily::NanoChat => rows_of(&default_nanochat_factory()?),
-            ChatModelFamily::Olmo => rows_of(&default_olmoe_factory()?),
+            ChatModelFamily::Qwen3 => default_qwen3_factory()?.rows(),
+            ChatModelFamily::Qwen3_5 => default_qwen3_5_factory()?.rows(),
+            ChatModelFamily::Gemma => default_gemma_factory()?.rows(),
+            ChatModelFamily::Llama => default_llama_factory()?.rows(),
+            ChatModelFamily::NanoChat => default_nanochat_factory()?.rows(),
+            ChatModelFamily::Olmo => default_olmoe_factory()?.rows(),
         }
     }
 
@@ -318,36 +309,12 @@ impl ChatModelFamily {
         cache: &ResourceCache,
     ) -> BunsenResult<()> {
         let (id, loaded) = match self {
-            ChatModelFamily::Qwen3 => {
-                let model = default_qwen3_factory()?.resolve(name, cache)?;
-                let map = model.plan(cache)?;
-                (model.id(), cache.load(&map)?)
-            }
-            ChatModelFamily::Qwen3_5 => {
-                let model = default_qwen3_5_factory()?.resolve(name, cache)?;
-                let map = model.plan(cache)?;
-                (model.id(), cache.load(&map)?)
-            }
-            ChatModelFamily::Gemma => {
-                let model = default_gemma_factory()?.resolve(name, cache)?;
-                let map = model.plan(cache)?;
-                (model.id(), cache.load(&map)?)
-            }
-            ChatModelFamily::Llama => {
-                let model = default_llama_factory()?.resolve(name, cache)?;
-                let map = model.plan(cache)?;
-                (model.id(), cache.load(&map)?)
-            }
-            ChatModelFamily::NanoChat => {
-                let model = default_nanochat_factory()?.resolve(name, cache)?;
-                let map = model.plan(cache)?;
-                (model.id(), cache.load(&map)?)
-            }
-            ChatModelFamily::Olmo => {
-                let model = default_olmoe_factory()?.resolve(name, cache)?;
-                let map = model.plan(cache)?;
-                (model.id(), cache.load(&map)?)
-            }
+            ChatModelFamily::Qwen3 => default_qwen3_factory()?.fetch(name, cache)?,
+            ChatModelFamily::Qwen3_5 => default_qwen3_5_factory()?.fetch(name, cache)?,
+            ChatModelFamily::Gemma => default_gemma_factory()?.fetch(name, cache)?,
+            ChatModelFamily::Llama => default_llama_factory()?.fetch(name, cache)?,
+            ChatModelFamily::NanoChat => default_nanochat_factory()?.fetch(name, cache)?,
+            ChatModelFamily::Olmo => default_olmoe_factory()?.fetch(name, cache)?,
         };
         println!("{id}:");
         for (key, part) in loaded.iter() {

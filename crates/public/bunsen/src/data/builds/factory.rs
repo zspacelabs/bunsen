@@ -34,7 +34,10 @@ use crate::{
             presets::PresetSelection,
         },
         formats::LoadPolicy,
-        resources::ResourceCache,
+        resources::{
+            LoadedResourceSet,
+            ResourceCache,
+        },
         support::not_found,
     },
     errors::{
@@ -263,6 +266,36 @@ impl<H: ConstructInit> BuildFactory<H> {
     /// Every listed id, `provider:ref`: the "did you mean" list.
     pub fn ids(&self) -> Vec<String> {
         self.providers.iter().flat_map(|p| p.ids()).collect()
+    }
+
+    /// Every listed build by its id (`provider:ref`), in [`ids`](Self::ids)
+    /// order: what a listing prints.
+    ///
+    /// # Errors
+    /// As [`lookup`](Self::lookup), for a provider whose listed id it then
+    /// refuses.
+    pub fn rows(&self) -> BunsenResult<Vec<(String, ResolvedBuild)>> {
+        self.ids()
+            .into_iter()
+            .map(|id| Ok((id.clone(), self.lookup(&id)?.1)))
+            .collect()
+    }
+
+    /// Brings the files of the build `spec` names into `cache`, building
+    /// nothing: [`resolve`](Self::resolve), its plan, and the cache's load.
+    /// Returns the build's id and what the cache holds for it.
+    ///
+    /// # Errors
+    /// As [`resolve`](Self::resolve), [`DeferredBuild::plan`] and
+    /// [`ResourceCache::load`].
+    pub fn fetch(
+        &self,
+        spec: &str,
+        cache: &ResourceCache,
+    ) -> BunsenResult<(String, LoadedResourceSet)> {
+        let build = self.resolve(spec, cache)?;
+        let plan = build.plan(cache)?;
+        Ok((build.id(), cache.load(&plan)?))
     }
 
     /// The build `spec` names, with its provider's name.
@@ -1160,6 +1193,36 @@ l:
                 "catalog:b/tiny",
             ]
         );
+    }
+
+    /// `rows` is every listed id with its build, in `ids` order.
+    #[test]
+    fn test_rows_key_each_build_by_its_id() {
+        let factory = factory();
+        let rows = factory.rows().unwrap();
+        let ids: Vec<&str> = rows.iter().map(|(id, _)| id.as_str()).collect();
+        assert_eq!(ids, factory.ids());
+        for (id, build) in &rows {
+            assert_eq!(*build, factory.lookup(id).unwrap().1);
+        }
+    }
+
+    /// `fetch` brings a build's files into the cache, building nothing, and
+    /// names the build by its id.
+    #[test]
+    fn test_fetch_loads_the_files_and_names_the_build() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = offline_cache(dir.path());
+        let (file, on_disk) = on_disk_catalog(dir.path());
+        let factory = BuildFactory::<CheckpointPath>::new()
+            .with_providers([well_known(), on_disk])
+            .unwrap();
+
+        let (id, loaded) = factory.fetch("l/ckpt", &cache).unwrap();
+        assert_eq!(id, "disk:l/ckpt");
+        let checkpoint = loaded.get("checkpoint").unwrap();
+        assert_eq!(checkpoint.path, file);
+        assert_eq!(checkpoint.provenance, Provenance::LocalDir);
     }
 
     /// A catalog compares names ignoring case, and hands the build back

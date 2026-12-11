@@ -50,12 +50,7 @@ pub fn depth_estimator_factory() -> BunsenResult<BuildFactory<YoloDepthEstimator
 /// # Errors
 /// When the factory doesn't build, or a listed id doesn't look up.
 pub fn depth_estimator_rows() -> BunsenResult<Vec<(String, ResolvedBuild)>> {
-    let factory = depth_estimator_factory()?;
-    factory
-        .ids()
-        .into_iter()
-        .map(|id| Ok((id.clone(), factory.lookup(&id)?.1)))
-        .collect()
+    depth_estimator_factory()?.rows()
 }
 
 /// The checkpoint `name`, loaded on `device` under `policy`.
@@ -88,7 +83,5 @@ pub fn fetch_depth_estimator(
     name: &str,
     cache: &ResourceCache,
 ) -> BunsenResult<(String, LoadedResourceSet)> {
-    let model = depth_estimator_factory()?.resolve(name, cache)?;
-    let map = model.plan(cache)?;
-    Ok((model.id().to_string(), cache.load(&map)?))
+    depth_estimator_factory()?.fetch(name, cache)
 }

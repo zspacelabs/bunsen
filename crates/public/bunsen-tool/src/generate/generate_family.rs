@@ -6,11 +6,7 @@ use bunsen::{
     blocks::transformers::models::language_decoder::LmDecoderModel,
     burner::device::DeviceSession,
     data::{
-        builds::{
-            BuildFactory,
-            BuildSummary,
-            ConstructInit,
-        },
+        builds::BuildSummary,
         catalog::ResolvedBuild,
         formats::LoadPolicy,
         resources::ResourceCache,
@@ -98,25 +94,16 @@ impl GenerateFamily {
     /// # Errors
     /// As the family's factory.
     pub fn rows(self) -> BunsenResult<Vec<(String, ResolvedBuild)>> {
-        fn rows_of<H: ConstructInit>(
-            factory: &BuildFactory<H>
-        ) -> BunsenResult<Vec<(String, ResolvedBuild)>> {
-            factory
-                .ids()
-                .into_iter()
-                .map(|id| Ok((id.clone(), factory.lookup(&id)?.1)))
-                .collect()
-        }
         match self {
             GenerateFamily::Olmo => {
-                let mut rows = rows_of(&default_olmicro_factory()?)?;
-                rows.extend(rows_of(&default_olmoe_factory()?)?);
+                let mut rows = default_olmicro_factory()?.rows()?;
+                rows.extend(default_olmoe_factory()?.rows()?);
                 Ok(rows)
             }
-            GenerateFamily::Llama => rows_of(&default_llama_factory()?),
-            GenerateFamily::Qwen3 => rows_of(&default_qwen3_factory()?),
-            GenerateFamily::Qwen3_5 => rows_of(&default_qwen3_5_factory()?),
-            GenerateFamily::Gemma => rows_of(&default_gemma_factory()?),
+            GenerateFamily::Llama => default_llama_factory()?.rows(),
+            GenerateFamily::Qwen3 => default_qwen3_factory()?.rows(),
+            GenerateFamily::Qwen3_5 => default_qwen3_5_factory()?.rows(),
+            GenerateFamily::Gemma => default_gemma_factory()?.rows(),
         }
     }
 
