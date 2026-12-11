@@ -1,25 +1,17 @@
 //! `images classify run`.
 
-use std::path::PathBuf;
-
 use bunsen::{
     errors::BunsenResult,
     kits::images::classification::driver::classify_files,
 };
-use bunsen_app::{
-    logging::LogPolicy,
-    run::{
-        ModelRun,
-        ModelRunArgs,
-    },
-};
-use log::LevelFilter;
+use bunsen_app::run::ModelRun;
 use serde::Serialize;
 
 use crate::{
     images::{
         DEFAULT_IMAGE_MODEL,
         load_image_model,
+        output::ImagesRunArgs,
     },
     support::Format,
 };
@@ -28,7 +20,7 @@ use crate::{
 #[derive(clap::Args, Debug)]
 pub struct ImagesClassifyRunCommand {
     #[clap(flatten)]
-    run: ModelRunArgs,
+    run: ImagesRunArgs,
 
     /// The checkpoint: a name `images classify list` shows, or
     /// `hf:timm/<repo>`.
@@ -42,10 +34,6 @@ pub struct ImagesClassifyRunCommand {
     /// The results' format: YAML, or JSON on one line.
     #[arg(long, value_enum, default_value_t = Format::Yml)]
     format: Format,
-
-    /// The image files (JPEG, PNG or GIF).
-    #[arg(required = true)]
-    images: Vec<PathBuf>,
 }
 
 /// One image's top classes, as `images classify run` prints them.
@@ -83,9 +71,7 @@ impl ImagesClassifyRunCommand {
             cache,
             device,
             policy,
-        } = self
-            .run
-            .start(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+        } = self.run.start()?;
         let loaded = load_image_model(&self.model, &cache, &device, policy)?;
         if loaded.model.n_classes() == 0 {
             return Err(bunsen::errors::BunsenError::unsupported(format!(
@@ -97,11 +83,12 @@ impl ImagesClassifyRunCommand {
         let top = classify_files(
             loaded.model.as_ref(),
             &loaded.card,
-            &self.images,
+            &self.run.images,
             self.k,
             &device,
         )?;
         let results: Vec<ImageClasses> = self
+            .run
             .images
             .iter()
             .zip(top)
