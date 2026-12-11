@@ -27,7 +27,6 @@ use crate::{
         AsrFamily,
         AsrSpeakerArgs,
         Driver,
-        FamilyFlags,
         Stream,
         Streaming,
         publish::{
@@ -37,6 +36,7 @@ use crate::{
             Publisher,
             statements,
         },
+        whisper::WhisperFlags,
     },
     support::{
         CaptureArgs,
@@ -78,13 +78,13 @@ impl AsrLiveIo {
             .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))
     }
 
-    /// Transcribes the microphone with `model` of `family` under `flags`,
-    /// streamed as `streaming` says.
-    pub fn run<F: FamilyFlags>(
+    /// Transcribes the microphone with `model` of `family` (`whisper`'s flags
+    /// for Whisper), streamed as `streaming` says.
+    pub fn run(
         &self,
         family: AsrFamily,
         model: &str,
-        flags: &F,
+        whisper: &WhisperFlags,
         streaming: &Streaming,
     ) -> BunsenResult<()> {
         let Some(capture) = self.capture.open()? else {
@@ -98,9 +98,9 @@ impl AsrLiveIo {
 
         let device = self.device.open()?;
         // The options come from the command line.
-        let cache = ResourceCache::new(flags.cache_options(self.cache.options())).as_policy()?;
+        let cache = ResourceCache::new(whisper.cache_options(self.cache.options())).as_policy()?;
         let policy = self.precision.load_policy();
-        let (loaded, build) = family.load(model, flags, &cache, &device, policy)?;
+        let (loaded, build) = family.load(model, whisper, &cache, &device, policy)?;
         log_build(model, &build);
         eprintln!("# {build}");
         let speakers = self.speakers.diarizer(&cache, &device, policy)?;

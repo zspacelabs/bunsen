@@ -32,7 +32,6 @@ use crate::{
         AsrFamily,
         AsrSpeakerArgs,
         Driver,
-        FamilyFlags,
         Stamp,
         Streaming,
         publish::{
@@ -41,6 +40,7 @@ use crate::{
             PublishArgs,
             statements,
         },
+        whisper::WhisperFlags,
     },
     support::log_build,
 };
@@ -79,14 +79,15 @@ impl AsrTranscribeIo {
             .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))
     }
 
-    /// Transcribes the files with `model` of `family` under `flags`, streamed
+    /// Transcribes the files with `model` of `family` (`whisper`'s flags for
+    /// Whisper), streamed
     /// as `streaming` says, publishing each file's statements, then its
     /// transcript with `stamp`, what chose them.
-    pub fn run<F: FamilyFlags>(
+    pub fn run(
         &self,
         family: AsrFamily,
         model: &str,
-        flags: &F,
+        whisper: &WhisperFlags,
         streaming: &Streaming,
         stamp: Option<&Stamp>,
     ) -> BunsenResult<()> {
@@ -97,9 +98,9 @@ impl AsrTranscribeIo {
             .init(Clock::Offset, self.speakers.diarize.is_some())?;
         let device = self.device.open()?;
         // The options come from the command line.
-        let cache = ResourceCache::new(flags.cache_options(self.cache.options())).as_policy()?;
+        let cache = ResourceCache::new(whisper.cache_options(self.cache.options())).as_policy()?;
         let policy = self.precision.load_policy();
-        let (loaded, build) = family.load(model, flags, &cache, &device, policy)?;
+        let (loaded, build) = family.load(model, whisper, &cache, &device, policy)?;
         log_build(model, &build);
         let speakers = self.speakers.diarizer(&cache, &device, policy)?;
 

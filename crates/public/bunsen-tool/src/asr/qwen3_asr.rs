@@ -27,11 +27,6 @@ use crate::asr::{
     stream,
 };
 
-/// Qwen3-ASR's own transcription flags: none. The policy is the model's, its
-/// presets and patch resolved (`--model '<name>{window_seconds: 20}'`).
-#[derive(clap::Args, Debug, Default)]
-pub struct Qwen3AsrFlags {}
-
 /// The driver for `construct` under its policy and `emission`.
 ///
 /// # Errors

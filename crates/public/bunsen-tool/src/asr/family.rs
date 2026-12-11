@@ -18,7 +18,6 @@ use bunsen::{
         resources::{
             LoadedResourceSet,
             ResourceCache,
-            ResourceCacheOptions,
         },
     },
     errors::{
@@ -69,11 +68,9 @@ use bunsen::{
 use burn::tensor::Device;
 
 use crate::{
-    asr::{
-        parakeet::ParakeetFlags,
-        qwen3_asr::Qwen3AsrFlags,
-        voxtral::VoxtralFlags,
-        whisper,
+    asr::whisper::{
+        self,
+        WhisperFlags,
     },
     support::{
         ModelFit,
@@ -192,13 +189,13 @@ impl AsrFamily {
 
     /// Loads `spec` through `cache`, and logs its info card at `INFO`:
     /// a row of the family's factory, or for Whisper a checkpoint's path,
-    /// with `flags`' `--vocab` over it. Also returns the build that answered
-    /// `spec`, for the command to report
+    /// with `whisper`'s `--vocab` over it (the other families read no flags).
+    /// Also returns the build that answered `spec`, for the command to report
     /// ([`log_build`](crate::support::log_build)).
-    pub fn load<F: FamilyFlags>(
+    pub fn load(
         self,
         spec: &str,
-        flags: &F,
+        whisper: &WhisperFlags,
         cache: &ResourceCache,
         device: &Device,
         policy: LoadPolicy,
@@ -239,7 +236,7 @@ impl AsrFamily {
             ),
             AsrFamily::Whisper => split(
                 load_logged(
-                    whisper::resolve(spec, flags.whisper(), cache)?,
+                    whisper::resolve(spec, Some(whisper), cache)?,
                     cache,
                     device,
                     policy,
@@ -354,65 +351,6 @@ pub fn load_logged<H: ConstructInit>(
     log::info!("  device: {device:?}; loaded in {:.1?}", t0.elapsed());
     Ok(loaded)
 }
-
-/// A family's own transcription flags: paths, not policy.
-pub trait FamilyFlags: std::fmt::Debug {
-    /// Whisper's, when these are Whisper's.
-    fn whisper(&self) -> Option<&whisper::WhisperFlags> {
-        None
-    }
-
-    /// The cache options these flags call for, over `options`.
-    fn cache_options(
-        &self,
-        options: ResourceCacheOptions,
-    ) -> ResourceCacheOptions {
-        match self.whisper() {
-            Some(whisper) => whisper.cache_options(options),
-            None => options,
-        }
-    }
-}
-
-impl FamilyFlags for whisper::WhisperFlags {
-    fn whisper(&self) -> Option<&whisper::WhisperFlags> {
-        Some(self)
-    }
-}
-
-impl FamilyFlags for ParakeetFlags {}
-
-impl FamilyFlags for Qwen3AsrFlags {}
-
-impl FamilyFlags for VoxtralFlags {}
-
-/// `$body` with `$flags` the family `$family`'s own flags: `$whisper`
-/// (a [`WhisperFlags`](crate::asr::whisper::WhisperFlags)) for Whisper, the
-/// others' defaults, as no other family has any. A macro, as each family's
-/// flags are their own type.
-macro_rules! with_flags {
-    ($family:expr, $whisper:expr, $flags:ident => $body:expr) => {
-        match $family {
-            $crate::asr::AsrFamily::Parakeet => {
-                let $flags = $crate::asr::parakeet::ParakeetFlags::default();
-                $body
-            }
-            $crate::asr::AsrFamily::Qwen3Asr => {
-                let $flags = $crate::asr::qwen3_asr::Qwen3AsrFlags::default();
-                $body
-            }
-            $crate::asr::AsrFamily::Voxtral => {
-                let $flags = $crate::asr::voxtral::VoxtralFlags::default();
-                $body
-            }
-            $crate::asr::AsrFamily::Whisper => {
-                let $flags = $whisper.clone();
-                $body
-            }
-        }
-    };
-}
-pub(crate) use with_flags;
 
 #[cfg(test)]
 mod tests {
