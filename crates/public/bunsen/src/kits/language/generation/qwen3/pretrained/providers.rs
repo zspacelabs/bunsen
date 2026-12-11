@@ -45,7 +45,7 @@ pub const DEFAULT_QWEN3_MODEL: &str = "qwen/qwen3/qwen3-0.6b";
 /// [`TOKENIZER_CONFIG`](crate::kits::support::construct::TOKENIZER_CONFIG) and [`GENERATION_CONFIG`](crate::kits::support::construct::GENERATION_CONFIG) files when it has them.
 pub fn default_qwen3_providers() -> Vec<Arc<dyn BuildProvider>> {
     vec![
-        Arc::new(crate::data::catalog::BuiltinCatalog::expect_provider(
+        Arc::new(crate::data::catalog::ProcessCatalog::expect_provider(
             QWEN3_CATALOG_CONTRACT,
         )),
         Arc::new(

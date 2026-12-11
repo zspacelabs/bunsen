@@ -14,7 +14,10 @@ use std::process::ExitCode;
 use bunsen::errors::BunsenResult;
 use bunsen_app::{
     cache::CacheCommand,
-    catalog::CatalogCommand,
+    catalog::{
+        CatalogCommand,
+        CatalogExtArgs,
+    },
 };
 #[cfg(feature = "speech")]
 use bunsen_tool::speech;
@@ -46,9 +49,16 @@ use clap::{
 /// through; `bunsen-tool summary` lists the builds it runs, in brief;
 /// `bunsen-tool devices` lists the backends and their devices; `bunsen-tool
 /// catalog` browses, resolves and selects over the model catalog.
+///
+/// `--catalog-ext-path` and `--catalog-ext-yaml`, before the command, extend
+/// the catalog every command reads: a model outside the built-in catalog is a
+/// build of an extension.
 #[derive(Parser, Debug)]
 #[command(author, version)]
 struct Args {
+    #[command(flatten)]
+    catalog_ext: CatalogExtArgs,
+
     #[clap(subcommand)]
     command: Command,
 }
@@ -94,10 +104,11 @@ enum Command {
     /// `hf/openai`).
     Cache(CacheCommand),
 
-    /// The built-in model catalog: browse it, resolve builds, select them.
+    /// The model catalog: browse it, resolve builds, select them.
     ///
-    /// bunsen's built-in catalog, with any `--catalog` extensions imported over
-    /// it in order: the state as a directory view (`tree`), each catalog as
+    /// bunsen's built-in catalog, with any `--catalog-ext-path` and
+    /// `--catalog-ext-yaml` extensions imported over it, as every command
+    /// reads it: the state as a directory view (`tree`), each catalog as
     /// written (`dump`), one entry (`show`), a resolved build (`resolve`), and
     /// selection pipelines, each stage explained (`select`).
     Catalog(CatalogCommand),
@@ -145,6 +156,8 @@ fn main() -> ExitCode {
 /// Runs the command `args`.
 fn run(args: &Args) -> BunsenResult<()> {
     bunsen_app::logging::add_target_prefix(env!("CARGO_CRATE_NAME"));
+    // Before anything reads the catalog: every load sees the extensions.
+    args.catalog_ext.install()?;
     match &args.command {
         Command::Images(cmd) => cmd.run(),
         Command::Language(cmd) => cmd.run(),
@@ -152,7 +165,7 @@ fn run(args: &Args) -> BunsenResult<()> {
         Command::Speech(cmd) => cmd.run(),
         Command::Text(cmd) => cmd.run(),
         Command::Cache(cmd) => cmd.run(),
-        Command::Catalog(cmd) => cmd.run(bunsen::data::catalog::builtin_stack()?),
+        Command::Catalog(cmd) => cmd.run(bunsen::data::catalog::process_stack()?),
         Command::Summary(cmd) => cmd.run(),
         Command::Devices(cmd) => cmd.run(),
     }

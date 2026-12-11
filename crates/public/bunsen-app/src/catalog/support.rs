@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use bunsen::{
     data::catalog::{
         BunsenCatalogStack,
@@ -27,17 +25,6 @@ pub(super) fn errors(e: BunsenError) -> String {
     } else {
         lines
     }
-}
-
-/// `base` with each of `extensions` imported over it, in order.
-pub(super) fn extend(
-    mut stack: BunsenCatalogStack,
-    extensions: &[PathBuf],
-) -> Result<BunsenCatalogStack, String> {
-    for path in extensions {
-        stack.push_file(path).map_err(errors)?;
-    }
-    Ok(stack)
 }
 
 pub(super) fn parse_kind(kind: &str) -> Result<EntryKind, String> {

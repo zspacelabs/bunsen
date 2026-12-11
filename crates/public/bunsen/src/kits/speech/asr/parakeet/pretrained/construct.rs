@@ -162,7 +162,7 @@ mod tests {
     #[test]
     fn test_the_hook_follows_the_kind() {
         let nvidia = ParakeetConstructConfig::for_resource_set(
-            &crate::data::catalog::BuiltinCatalog::get()
+            &crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build("nvidia/parakeet-tdt-0.6b-v3")
                 .unwrap()
@@ -172,7 +172,7 @@ mod tests {
         assert_eq!(nvidia.reader, ParakeetReader::Safetensors);
 
         let phonon = ParakeetConstructConfig::for_resource_set(
-            &crate::data::catalog::BuiltinCatalog::get()
+            &crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build("fermion/phonon-2")
                 .unwrap()

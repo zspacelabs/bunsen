@@ -28,7 +28,7 @@ mod value;
 pub use audio_devices::*;
 pub use build_log::*;
 pub use bunsen::data::catalog::{
-    builtin::builtin_catalog,
+    process::process_catalog,
     select::menu::*,
 };
 pub use bunsen_app::{

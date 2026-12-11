@@ -190,7 +190,7 @@ mod tests {
             "nvidia/sortformer/sortformer-v2"
         );
         for family in [SortformerFamily::Nemotron, SortformerFamily::SortformerV2] {
-            crate::data::catalog::BuiltinCatalog::get()
+            crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .template_presets(family.template_class())
                 .unwrap();

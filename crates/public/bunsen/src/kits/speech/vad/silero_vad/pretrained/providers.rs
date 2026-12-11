@@ -40,7 +40,7 @@ pub const SILERO_CATALOG_CONTRACT: &str = "silero-vad";
 /// revision of `snakers4/silero-vad`.
 pub fn default_silero_providers() -> Vec<Arc<dyn BuildProvider>> {
     let providers: Vec<Arc<dyn BuildProvider>> = vec![Arc::new(
-        crate::data::catalog::BuiltinCatalog::expect_provider(SILERO_CATALOG_CONTRACT),
+        crate::data::catalog::ProcessCatalog::expect_provider(SILERO_CATALOG_CONTRACT),
     )];
     providers
 }
@@ -80,7 +80,7 @@ mod tests {
     /// short names.
     #[test]
     fn test_the_upstream_row_is_pinned_and_named() {
-        let map = crate::data::catalog::BuiltinCatalog::get()
+        let map = crate::data::catalog::ProcessCatalog::get()
             .unwrap()
             .build("vad-16k")
             .unwrap()

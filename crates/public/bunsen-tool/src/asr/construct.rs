@@ -56,9 +56,9 @@ use crate::{
     support::{
         DeviceSizeTags,
         ModelFit,
-        builtin_catalog,
         choose_fitting,
         log_choice,
+        process_catalog,
     },
 };
 
@@ -643,7 +643,7 @@ impl AsrConstructConfig {
 
         let builds = asr_builds()?;
         let universe: Vec<CatalogName> = builds.iter().map(|(name, _)| name.clone()).collect();
-        let stack = builtin_catalog()?;
+        let stack = process_catalog()?;
         let sizes = fit.map(DeviceSizeTags);
         let mut steps: Vec<&dyn DeriveTags> = vec![&SpeechTags];
         if let Some(sizes) = &sizes {
@@ -1144,7 +1144,7 @@ mod tests {
         assert_eq!(family("fermion/phonon-2"), AsrFamily::Parakeet);
         assert_eq!(family("openai/whisper/tiny"), AsrFamily::Whisper);
 
-        let stack = builtin_catalog().unwrap();
+        let stack = process_catalog().unwrap();
         let tags = |name: &str| {
             let name = CatalogName::parse(name).unwrap();
             SpeechTags::of(&stack.resolve_build(&name).unwrap())

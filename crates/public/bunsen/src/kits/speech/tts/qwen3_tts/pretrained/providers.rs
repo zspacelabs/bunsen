@@ -60,7 +60,7 @@ pub const DEFAULT_QWEN3_TTS_MODEL: &str = "qwen/qwen3-tts/qwen3-tts-12hz-0.6b-cu
 /// Qwen3-TTS's compiled-in providers: the catalog provider.
 pub fn default_qwen3_tts_providers() -> Vec<Arc<dyn BuildProvider>> {
     vec![Arc::new(
-        crate::data::catalog::BuiltinCatalog::expect_provider(QWEN3_TTS_CATALOG_CONTRACT),
+        crate::data::catalog::ProcessCatalog::expect_provider(QWEN3_TTS_CATALOG_CONTRACT),
     )]
 }
 

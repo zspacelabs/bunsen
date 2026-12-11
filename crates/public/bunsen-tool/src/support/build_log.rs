@@ -4,7 +4,7 @@ use bunsen::data::{
     builds::BuildSummary,
     catalog::{
         CatalogName,
-        builtin::builtin_catalog,
+        process::process_catalog,
         revisions::split_revision,
     },
 };
@@ -30,7 +30,7 @@ pub fn log_build(
 pub fn catalog_license(id: &str) -> Option<String> {
     let name = id.strip_prefix("catalog:")?;
     let name = CatalogName::parse(split_revision(name).0).ok()?;
-    builtin_catalog().ok()?.resolve_build(&name).ok()?.license
+    process_catalog().ok()?.resolve_build(&name).ok()?.license
 }
 
 #[cfg(test)]

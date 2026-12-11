@@ -639,12 +639,12 @@ N` keeps the first N.
 
 ```sh
 bunsen-tool catalog select <names> <flags>
-bunsen-tool catalog --catalog local.yml select <names> <flags>
+bunsen-tool catalog --catalog-ext-path local.yml select <names> <flags>
 ```
 
-`bunsen-tool catalog` runs over the built-in catalog, and the dev crate's `pretrained-catalog` runs
-the same commands over the example catalogs, without the model kits; `--catalog` imports an
-extension over either. It stands in for a tool that chooses builds, and takes the stages the same
+`bunsen-tool catalog` runs over the process catalog (the built-in one and its extensions), and the dev
+crate's `pretrained-catalog` runs the same commands over the example catalogs, without the model kits;
+`--catalog-ext-path` and `--catalog-ext-yaml` import extensions over either. It stands in for a tool that chooses builds, and takes the stages the same
 way the tools' `--select` does: the names are one `from`, then each `--select`'s stages, then each
 `--unset`. `--on`, `--off` and `--preset` are the presets the tool applies, and the prefix that
 keeps only the builds that can take them.

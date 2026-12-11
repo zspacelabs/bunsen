@@ -52,7 +52,7 @@ pub const DEFAULT_QWEN3_ASR_MODEL: &str = "fermion/phonon-1";
 /// `tokenizer.json` as the vocabulary).
 pub fn default_qwen3_asr_providers() -> Vec<Arc<dyn BuildProvider>> {
     vec![
-        Arc::new(crate::data::catalog::BuiltinCatalog::expect_provider(
+        Arc::new(crate::data::catalog::ProcessCatalog::expect_provider(
             QWEN3_ASR_CATALOG_CONTRACT,
         )),
         Arc::new(HfProvider::new().with_extra_file(VOCABULARY, "tokenizer.json", TOKENIZER_JSON)),

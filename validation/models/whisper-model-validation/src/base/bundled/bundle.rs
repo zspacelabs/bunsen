@@ -14,9 +14,9 @@ use bunsen::{
         },
         cache::BunsenDiskCacheOptions,
         catalog::{
-            BuiltinCatalog,
             BunsenCatalog,
             CatalogName,
+            ProcessCatalog,
             builtin_stack,
         },
         resources::{
@@ -80,7 +80,7 @@ pub fn bundled_vocabulary(ids: &WhisperSpecialIds) -> TiktokenRanks {
 /// `openai/whisper/base`'s checkpoint alone, as a resource set: the
 /// built-in catalog's resource `openai/whisper/base/checkpoint`.
 pub fn base_checkpoint() -> ResourceSet {
-    bunsen::data::catalog::BuiltinCatalog::get()
+    bunsen::data::catalog::ProcessCatalog::get()
         .unwrap()
         .resource("openai/whisper/base/checkpoint", CHECKPOINT)
         .unwrap()
@@ -100,7 +100,7 @@ pub const BUNDLE: &str = "whisper-bundle";
 /// an update must match in every field but `$sources`.
 pub fn bundle_layer() -> BunsenCatalog {
     let stack = builtin_stack().unwrap();
-    let base = BuiltinCatalog::get()
+    let base = ProcessCatalog::get()
         .unwrap()
         .build("openai/whisper/base")
         .unwrap();

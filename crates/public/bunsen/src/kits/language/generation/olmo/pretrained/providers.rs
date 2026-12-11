@@ -48,7 +48,7 @@ pub const DEFAULT_OLMICRO_MODEL: &str = "allenai/olmicro/olmicro-275m-base";
 /// files when it has them.
 pub fn default_olmicro_providers() -> Vec<Arc<dyn BuildProvider>> {
     vec![
-        Arc::new(crate::data::catalog::BuiltinCatalog::expect_provider(
+        Arc::new(crate::data::catalog::ProcessCatalog::expect_provider(
             OLMICRO_CATALOG_CONTRACT,
         )),
         Arc::new(
@@ -89,7 +89,7 @@ pub const DEFAULT_OLMOE_MODEL: &str = "allenai/olmoe/olmoe-1b-7b-0125-instruct";
 /// files when it has them.
 pub fn default_olmoe_providers() -> Vec<Arc<dyn BuildProvider>> {
     vec![
-        Arc::new(crate::data::catalog::BuiltinCatalog::expect_provider(
+        Arc::new(crate::data::catalog::ProcessCatalog::expect_provider(
             OLMOE_CATALOG_CONTRACT,
         )),
         Arc::new(

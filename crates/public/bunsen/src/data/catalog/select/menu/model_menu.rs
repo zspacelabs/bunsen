@@ -24,7 +24,7 @@ use crate::{
             CatalogErrorExt,
             CatalogName,
             ResolvedBuild,
-            builtin::builtin_catalog,
+            process::process_catalog,
             revisions::{
                 REVISION_SEP,
                 split_revision,
@@ -193,7 +193,7 @@ impl<K: Copy> ModelMenu<K> {
     /// or one the chosen build has not; as
     /// [`choose_fitting`], whose errors name the stages that left nothing
     /// (and the device's fit, where it removed builds); as
-    /// [`builtin_catalog`].
+    /// [`process_catalog`].
     pub fn choose(
         &self,
         names: &[String],
@@ -231,7 +231,7 @@ impl<K: Copy> ModelMenu<K> {
             names.push(DEFAULT_SELECTION.to_string());
         }
         let universe = self.universe();
-        let stack = builtin_catalog()?;
+        let stack = process_catalog()?;
         let tags = self.fit.map(DeviceSizeTags);
         let env = self.env(&stack, tags.as_ref())?;
         let request = SelectRequest {
@@ -279,13 +279,13 @@ impl<K: Copy> ModelMenu<K> {
     /// is what `--unset` can bring back.
     ///
     /// # Errors
-    /// As [`SelectionContext::rank`], and [`builtin_catalog`].
+    /// As [`SelectionContext::rank`], and [`process_catalog`].
     pub fn list(
         &self,
         flags: &SelectionFlags,
     ) -> BunsenResult<String> {
         let universe = self.universe();
-        let stack = builtin_catalog()?;
+        let stack = process_catalog()?;
         let tags = self.fit.map(DeviceSizeTags);
         let env = self.env(&stack, tags.as_ref())?;
         let request = SelectRequest {

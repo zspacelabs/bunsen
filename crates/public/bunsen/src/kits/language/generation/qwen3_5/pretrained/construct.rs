@@ -127,7 +127,7 @@ mod tests {
     #[test]
     fn test_the_hook_follows_the_kind() {
         Qwen3_5ConstructConfig::for_resource_set(
-            &crate::data::catalog::BuiltinCatalog::get()
+            &crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build("qwen/qwen3.5-0.8b")
                 .unwrap()
@@ -135,14 +135,14 @@ mod tests {
         )
         .unwrap();
         Qwen3_5ConstructConfig::for_resource_set(
-            &crate::data::catalog::BuiltinCatalog::get()
+            &crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build("qwen/qwen3.5-9b")
                 .unwrap()
                 .resource_set(),
         )
         .unwrap();
-        let mut gguf = crate::data::catalog::BuiltinCatalog::get()
+        let mut gguf = crate::data::catalog::ProcessCatalog::get()
             .unwrap()
             .build("qwen/qwen3.5-0.8b")
             .unwrap()

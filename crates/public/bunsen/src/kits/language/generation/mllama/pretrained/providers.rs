@@ -37,7 +37,7 @@ pub const DEFAULT_MLLAMA_MODEL: &str = "meta/llama/llama-3.2-11b-vision-instruct
 /// files when it has them.
 pub fn default_mllama_providers() -> Vec<Arc<dyn BuildProvider>> {
     vec![
-        Arc::new(crate::data::catalog::BuiltinCatalog::expect_provider(
+        Arc::new(crate::data::catalog::ProcessCatalog::expect_provider(
             MLLAMA_CATALOG_CONTRACT,
         )),
         Arc::new(

@@ -28,7 +28,7 @@ pub const YOLO_CLS_CATALOG_CONTRACT: &str = "yolo-classifier";
 /// states.
 pub fn default_yolo_cls_providers() -> Vec<Arc<dyn BuildProvider>> {
     vec![Arc::new(
-        crate::data::catalog::BuiltinCatalog::expect_provider(YOLO_CLS_CATALOG_CONTRACT),
+        crate::data::catalog::ProcessCatalog::expect_provider(YOLO_CLS_CATALOG_CONTRACT),
     )]
 }
 

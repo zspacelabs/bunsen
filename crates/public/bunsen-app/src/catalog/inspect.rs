@@ -5,17 +5,21 @@ use bunsen::data::catalog::{
     lookup::SEARCHABLE,
 };
 
-use super::support::*;
+use super::{
+    CatalogExtArgs,
+    support::*,
+};
 
 pub(super) fn layers(
     out: &mut String,
     stack: &BunsenCatalogStack,
 ) {
     for (i, layer) in stack.layers().iter().enumerate() {
-        let path = layer
-            .path()
-            .map(|p| p.display().to_string())
-            .unwrap_or_else(|| "(built in)".into());
+        let path = match layer.path() {
+            Some(path) => path.display().to_string(),
+            None if CatalogExtArgs::is_inline_label(layer.label()) => "(--catalog-ext-yaml)".into(),
+            None => "(built in)".into(),
+        };
         emit!(
             out,
             "{i:>2}  {:<14} {:>3} occurrences  {path}",

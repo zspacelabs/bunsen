@@ -116,7 +116,7 @@ mod tests {
             "laya/laya-typed-decisions",
         ] {
             LayaConstructConfig::for_resource_set(
-                &crate::data::catalog::BuiltinCatalog::get()
+                &crate::data::catalog::ProcessCatalog::get()
                     .unwrap()
                     .build(name)
                     .unwrap()
@@ -124,7 +124,7 @@ mod tests {
             )
             .unwrap();
         }
-        let mut other = crate::data::catalog::BuiltinCatalog::get()
+        let mut other = crate::data::catalog::ProcessCatalog::get()
             .unwrap()
             .build("laya/laya")
             .unwrap()

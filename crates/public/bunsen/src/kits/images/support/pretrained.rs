@@ -275,7 +275,7 @@ pub fn timm_providers(
     catalog_contract: &str
 ) -> alloc::vec::Vec<Arc<dyn crate::data::builds::BuildProvider>> {
     alloc::vec![
-        Arc::new(crate::data::catalog::BuiltinCatalog::expect_provider(
+        Arc::new(crate::data::catalog::ProcessCatalog::expect_provider(
             catalog_contract
         )),
         Arc::new(crate::data::builds::HfProvider::new()),

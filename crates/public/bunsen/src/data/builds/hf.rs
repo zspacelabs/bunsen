@@ -184,8 +184,8 @@ fn missing_shards(
 /// # Mirrors
 ///
 /// A listing and every file are tried at each of the provider's origins in
-/// order: the built-in catalog's Hub mirror set
-/// ([`BuiltinCatalog::hub_origins`](crate::data::catalog::BuiltinCatalog::hub_origins)),
+/// order: the process catalog's Hub mirror set
+/// ([`ProcessCatalog::hub_origins`](crate::data::catalog::ProcessCatalog::hub_origins)),
 /// the builds of the `hf-mirror` contract, unless
 /// [`with_origins`](Self::with_origins) names others. A file is pinned and
 /// cached the same whichever origin served it.
@@ -255,9 +255,9 @@ impl Default for HfProvider {
 
 impl HfProvider {
     /// `hf`, at [`HUB_MAIN`], the checkpoint under `checkpoint`, at the
-    /// built-in catalog's Hub mirror set ([`HUB_ORIGIN`] when it names none).
+    /// process catalog's Hub mirror set ([`HUB_ORIGIN`] when it names none).
     pub fn new() -> Self {
-        let origins = crate::data::catalog::BuiltinCatalog::get()
+        let origins = crate::data::catalog::ProcessCatalog::get()
             .map(|catalog| catalog.hub_origins().to_vec())
             .unwrap_or_default();
         Self {

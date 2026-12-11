@@ -3559,9 +3559,13 @@ $ bunsen-tool catalog releases openai/whisper/large/release
 ```
 
 The built-in catalog is a stack of layers: shared ones (`prelude`, `commons`, `hub`, ...), then one for each kit.
-`layers` lists them, and `dump` prints them as declared. `--catalog PATH` (repeatable) imports an extension catalog
-over them for any `catalog` subcommand. An extension can add builds, template classes, groups and resources, and can
-update what the built-in catalog declares, but it can't declare contracts.
+`layers` lists them, and `dump` prints them as declared.
+
+`--catalog-ext-path PATH` and `--catalog-ext-yaml TEXT` (each repeatable, before the command) import
+extension catalogs over them: the files first, then the texts, each in order. Every command reads the extended
+catalog, so `catalog` shows what a run loads, and a model outside the built-in catalog runs as a build of an
+extension. An extension can add builds, template classes, groups and resources, and can update or replace what the
+built-in catalog declares, but it can't declare contracts.
 
 ## The weights cache
 

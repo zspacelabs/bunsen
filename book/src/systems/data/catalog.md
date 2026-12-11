@@ -41,10 +41,12 @@ The catalog bunsen ships is
 [`bunsen-catalog`](https://github.com/zspacelabs/bunsen/tree/main/crates/public/bunsen-catalog):
 the prelude (the vocabulary and the contracts), the commons (the
 publishers), the Hub's mirrors, the datasets, and a layer per kit, each with the bunsen feature
-it needs. [`BuiltinCatalog::get`](bunsen::data::catalog::BuiltinCatalog::get)
-imports and resolves it once in a process; its
-[`build`](bunsen::data::catalog::BuiltinCatalog::build) is what a name
-means, and its [`provider`](bunsen::data::catalog::BuiltinCatalog::provider)
+it needs. A process reads it as its process catalog, with any extensions
+the program installed over it (below).
+[`ProcessCatalog::get`](bunsen::data::catalog::ProcessCatalog::get)
+imports and resolves that once in a process; its
+[`build`](bunsen::data::catalog::ProcessCatalog::build) is what a name
+means, and its [`provider`](bunsen::data::catalog::ProcessCatalog::provider)
 is a kit's `catalog:` provider.
 
 The layers are built, not hand-written. `cargo catalog`, in the validation
@@ -143,3 +145,12 @@ resources with local-dir sources, so the same name loads from the shipped
 files. `whisper-model-validation` builds its bundle's layer that way, and
 loads `openai/whisper/base` through two factories, with the layer and
 without it.
+
+A program extends its own process catalog by installing the layers before
+anything reads it
+([`install_catalog_extensions`](bunsen::data::catalog::install_catalog_extensions)):
+every kit's provider, every menu and every helper load then sees them.
+`bunsen-tool` takes them as `--catalog-ext-path PATH` and
+`--catalog-ext-yaml TEXT`, each repeatable, before the command; the
+files import first, then the texts. A model outside the built-in catalog
+loads as a build of such a layer.

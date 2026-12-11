@@ -51,8 +51,8 @@
 //!
 //! None of these knows a hook, or which resource is the model: the function
 //! that loads a kit's models is the kit's, and it supplies the hook. A kit's
-//! builds are data: the builds of the kit's contract in the built-in catalog
-//! ([`catalog`](crate::data::catalog)), which a [`CatalogBuildProvider`]
+//! builds are data: the builds of the kit's contract in the process catalog
+//! ([`ProcessCatalog`](crate::data::catalog::ProcessCatalog)), which a [`CatalogBuildProvider`]
 //! serves named in full (`qwen/qwen3/qwen3-0.6b`).
 //!
 //! ## Providers
@@ -62,11 +62,13 @@
 //! Two are in use:
 //!
 //! - `catalog:` ([`CATALOG`]) is a [`CatalogBuildProvider`]: the builds of the
-//!   kit's contract in the built-in catalog, and in any extension layer
-//!   imported over it. `catalog:openai/whisper/tiny` is the build; a bare
-//!   `openai/tiny`, or `tiny`, finds it too. Files a deployment ships are such
-//!   a layer: an update of the builds' resources that adds the files as
-//!   local-dir sources, so the same name loads them.
+//!   kit's contract in the process catalog: the built-in catalog, and any
+//!   extension a program installs over it
+//!   ([`install_catalog_extensions`](crate::data::catalog::install_catalog_extensions)).
+//!   `catalog:openai/whisper/tiny` is the build; a bare `openai/tiny`, or
+//!   `tiny`, finds it too. Files a deployment ships are such a layer: an update
+//!   of the builds' resources that adds the files as local-dir sources, so the
+//!   same name loads them.
 //! - `hf:` ([`HF`]) is an [`HfProvider`]: a Hugging Face repo, by `org/repo`,
 //!   answered with a build named `hf/<org>/<repo>`. It lists nothing and never
 //!   answers a bare name.

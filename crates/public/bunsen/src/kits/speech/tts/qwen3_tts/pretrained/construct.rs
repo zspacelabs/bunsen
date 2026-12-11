@@ -188,7 +188,7 @@ mod tests {
     /// that lacks a part.
     #[test]
     fn test_the_hook_follows_the_map() {
-        let catalog = crate::data::catalog::BuiltinCatalog::get().unwrap();
+        let catalog = crate::data::catalog::ProcessCatalog::get().unwrap();
         for name in [
             "qwen3-tts-12hz-0.6b-customvoice",
             "qwen3-tts-12hz-1.7b-customvoice",

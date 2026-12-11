@@ -115,7 +115,7 @@ mod tests {
     /// format (`gguf`) is `Unsupported`.
     #[test]
     fn test_the_hook_follows_the_kind() {
-        let mut row = crate::data::catalog::BuiltinCatalog::get()
+        let mut row = crate::data::catalog::ProcessCatalog::get()
             .unwrap()
             .build("meta/llama-3.2-11b-vision-instruct")
             .unwrap()

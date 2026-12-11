@@ -31,7 +31,7 @@ pub const DEFAULT_YOLO_DEPTH_MODEL: &str = "ultralytics/yolo26n-depth";
 /// states.
 pub fn default_yolo_depth_providers() -> Vec<Arc<dyn BuildProvider>> {
     vec![Arc::new(
-        crate::data::catalog::BuiltinCatalog::expect_provider(YOLO_DEPTH_CATALOG_CONTRACT),
+        crate::data::catalog::ProcessCatalog::expect_provider(YOLO_DEPTH_CATALOG_CONTRACT),
     )]
 }
 

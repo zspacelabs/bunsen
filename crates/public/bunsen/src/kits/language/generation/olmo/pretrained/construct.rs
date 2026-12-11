@@ -188,7 +188,7 @@ mod tests {
     /// A small and a large row's resources pick the hook.
     #[test]
     fn test_the_hook_follows_the_kind() {
-        let catalog = crate::data::catalog::BuiltinCatalog::get().unwrap();
+        let catalog = crate::data::catalog::ProcessCatalog::get().unwrap();
         for row in [
             "allenai/olmicro/olmicro-275m-base",
             "allenai/olmicro/olmicro-2.7b-base",

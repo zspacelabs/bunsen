@@ -383,7 +383,7 @@ template_class_root: {{ $kind: template_class, $description: "The root." }}
     /// The built-in mirror set is the Hub's own origin first.
     #[test]
     fn test_the_builtin_mirror_set_starts_at_the_hub() {
-        let catalog = crate::data::catalog::BuiltinCatalog::get().unwrap();
+        let catalog = crate::data::catalog::ProcessCatalog::get().unwrap();
         assert_eq!(
             catalog.hub_origins().first().map(String::as_str),
             Some(crate::data::resources::hub::HUB_ORIGIN)

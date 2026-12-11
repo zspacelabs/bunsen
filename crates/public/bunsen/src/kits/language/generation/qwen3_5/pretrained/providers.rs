@@ -45,7 +45,7 @@ pub const DEFAULT_QWEN3_5_MODEL: &str = "qwen/qwen3.5/qwen3.5-0.8b";
 /// [`GENERATION_CONFIG`](crate::kits::support::construct::GENERATION_CONFIG) and [`CHAT_TEMPLATE`](crate::kits::support::construct::CHAT_TEMPLATE) files when it has them.
 pub fn default_qwen3_5_providers() -> Vec<Arc<dyn BuildProvider>> {
     vec![
-        Arc::new(crate::data::catalog::BuiltinCatalog::expect_provider(
+        Arc::new(crate::data::catalog::ProcessCatalog::expect_provider(
             QWEN3_5_CATALOG_CONTRACT,
         )),
         Arc::new(

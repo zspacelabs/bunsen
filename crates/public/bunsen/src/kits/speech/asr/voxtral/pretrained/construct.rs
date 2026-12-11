@@ -148,7 +148,7 @@ mod tests {
     /// same set with a checkpoint or a vocabulary of another kind.
     #[test]
     fn test_the_hook_takes_safetensors_and_tekken() {
-        let set = crate::data::catalog::BuiltinCatalog::get()
+        let set = crate::data::catalog::ProcessCatalog::get()
             .unwrap()
             .build("mistralai/voxtral-mini-4b-realtime-2602")
             .unwrap()
