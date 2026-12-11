@@ -14,7 +14,8 @@
 //!   streams a reply through
 //!   [`decode_cached_observed`](bunsen::kits::support::decoding::decode_cached_observed),
 //!   and prefills only what the cache does not already hold.
-//! - [`search_config`]: the search a checkpoint's generation policy says.
+//! - [`search_config`]: the search a checkpoint's generation policy says;
+//!   [`SamplingArgs`], the flags over it, and `--stats`.
 //! - Every family's tokenizer is a
 //!   [`BunsenTokenizer`](bunsen::kits::support::tokens::BunsenTokenizer):
 //!   Qwen3's, Qwen3.5's, Gemma's, Llama's and `OLMoE`'s from their
@@ -53,6 +54,7 @@ mod chat_select;
 mod generation;
 mod nanochat_chat;
 mod nanochat_layout;
+mod sampling_args;
 mod session;
 mod template;
 
@@ -63,5 +65,6 @@ pub use chat_select::*;
 pub use generation::*;
 pub use nanochat_chat::*;
 pub use nanochat_layout::*;
+pub use sampling_args::*;
 pub use session::*;
 pub use template::*;
