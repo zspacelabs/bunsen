@@ -10,7 +10,7 @@ goes, and the gate.</p>
 <figure class="fig">{{fig:norm_geometry}}
 <figcaption><b>Two projections.</b> LayerNorm removes the mean and the scale; RMSNorm removes only the scale. Both
 leave a vector on a sphere, then apply a learned per-channel gain.</figcaption></figure>
-<p>LayerNorm subtracts each vector's mean and divides by its standard deviation{{cite:ba2016}}. Geometrically, it
+<p>LayerNorm subtracts each vector's mean and divides by its standard deviation{{cite:ba2016ln}}. Geometrically, it
 projects onto the hyperplane orthogonal to the all-ones vector, then onto a sphere. RMSNorm skips the centring and
 divides by the root mean square{{cite:zhang2019rms}}. That is cheaper, and Zhang and Sennrich found that re-centring
 contributes little: scale invariance is what stabilizes training. Every decoder kit uses RMSNorm, at

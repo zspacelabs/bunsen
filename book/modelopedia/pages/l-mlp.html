@@ -26,13 +26,13 @@ exactly zero for negative inputs, so the hidden layer is sparse, and smooth at t
 <p>A gated linear unit computes <span class="math">(φ(x W<sub>gate</sub>) ⊙ x W<sub>up</sub>) W<sub>down</sub></span>:
 two parallel projections to the hidden width, one through an activation, multiplied elementwise. The idea came from
 gated convolutional language models{{cite:dauphin2017}}; Shazeer showed that in the transformer's feed-forward it
-beats the plain MLP at equal parameters and compute, and named the variants by their activation{{cite:shazeer2020}}.
+beats the plain MLP at equal parameters and compute, and named the variants by their activation{{cite:shazeer2020glu}}.
 To keep the parameter count of a <span class="math">4D</span> plain MLP, the hidden width shrinks to
 <span class="math">8D/3</span>.</p>
 <ul>
 <li><b>SwiGLU</b> (φ = SiLU): Llama, Qwen3, Qwen3.5 and Olmicro, as in PaLM; and every expert of a
 <a href="c-moe.html">mixture</a>.</li>
-<li><b>GeGLU</b> (φ = GELU{{cite:hendrycks2016}}): Gemma, with GELU's tanh approximation, and ModernBERT, with exact
+<li><b>GeGLU</b> (φ = GELU{{cite:hendrycks2016gelu}}): Gemma, with GELU's tanh approximation, and ModernBERT, with exact
 GELU. Gemma uses a far wider hidden layer than the parity rule: <span class="math">8D</span> in Gemma 1. ModernBERT's
 is narrow (<span class="math">1.5D</span> in base), as befits an encoder tuned for inference speed.</li>
 </ul>

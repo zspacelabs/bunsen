@@ -1,23 +1,12 @@
-"""Build the book: wrap each page fragment in the shared shell.
-
-Fragments live in pages/<slug>.html. Placeholders:
-  {{fig:name}}           an SVG from figs.py
-  {{cite:key[,key]}}     a numbered citation (per page), linked to references.html
-  {{tree}} {{matrix}} {{refs}}  generated blocks
-  {{regnet:depth,w0,wa,wm}}     RegNet width-rule figure
-Run:  python3 build.py   (writes ../*.html)
+"""The conv-net and vision-transformer half's generated blocks: the page list, the lineage trees and the slot
+matrices. ../build.py renders the pages.
 """
 import html
-import re
-from pathlib import Path
 
 from . import circuits
 from . import figs
 from . import figs_tx
-from .refs import REFS
 
-HERE = Path(__file__).parent
-OUT = HERE.parent
 
 PARTS = [
     ("Orientation", [
@@ -75,8 +64,6 @@ PARTS = [
         ("references", "References", "Back matter", "The papers behind each family and combinator."),
     ]),
 ]
-FLAT = [p for _, ps in PARTS for p in ps]
-TITLE = {p[0]: p[1] for p in FLAT}
 
 
 # --------------------------------------------------------------------- tree
@@ -208,8 +195,6 @@ TX_TREE = N("Vision transformers", "", "every family below is one generic vision
     ], flags="kit"),
 ])
 
-TREE = N("Residual image models", "", "two generic models, one residual algebra", "algebra.html", ["res"],
-         [CONV_TREE, TX_TREE])
 
 
 def chips(keys):
@@ -229,14 +214,6 @@ def tree_node(n, depth=0):
         kids = "".join(tree_node(k, depth + 1) for k in n["kids"])
         return f'<li data-s="{search}"><details open><summary>{label}</summary><ul>{kids}</ul></details></li>'
     return f'<li data-s="{search}">{label}</li>'
-
-
-def tree():
-    return (
-        '<div class="tree-tools"><button data-act="open">expand all</button><button data-act="close">collapse all</button>'
-        '<input type="search" placeholder="filter: e.g. attention, registers, 2019" aria-label="filter the tree"></div>'
-        f'<ul class="tree" id="lineage">{tree_node(TREE)}</ul>'
-    )
 
 
 # --------------------------------------------------------------------- matrix
@@ -299,146 +276,3 @@ def matrix(which=""):
         tds = "".join(f'<td>{html.escape(c) if c != "—" else "<span style=opacity:.4>—</span>"}</td>' for c in cells)
         rows.append(f'<tr><th><a href="{href}">{name}</a></th>{tds}</tr>')
     return f'<div class="tbl-wrap"><table><thead><tr><th>design</th>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
-
-
-# --------------------------------------------------------------------- page shell
-def nav(here):
-    parts = []
-    for part, pages in PARTS:
-        items = "".join(
-            f'<li><a href="{s}.html"{" class=here" if s == here else ""}>{t if s != "index" else "Overview"}</a></li>'
-            for s, t, *_ in pages)
-        parts.append(f"<h4>{part}</h4><ol>{items}</ol>")
-    return "".join(parts)
-
-
-def mobile_nav():
-    items = "".join(f'<li><a href="{s}.html">{t if s != "index" else "Overview"}</a></li>' for s, t, *_ in FLAT)
-    return f'<details class="mobile-nav"><summary>The Residual Lineage — contents</summary><ol>{items}</ol></details>'
-
-
-SHELL = """<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title}</title>
-<meta name="description" content="{lede}">
-<link rel="stylesheet" href="style.css">
-<script>try{{var t=localStorage.getItem('rl-theme');if(t)document.documentElement.dataset.theme=t;}}catch(e){{}}</script>
-</head>
-<body>
-{mobile}
-<div class="layout">
-<nav class="side" aria-label="Book contents">
-<a class="brand" href="index.html">The Residual Lineage</a>
-<div class="tag">Residual image models, conv and transformer, as modular algebra</div>
-{nav}
-<div class="theme"><button type="button" id="theme">toggle theme</button></div>
-</nav>
-<main>
-<header class="page"><div class="kicker">{kicker}</div><h1>{h1}</h1><p class="lede">{lede}</p></header>
-{body}
-{pagerefs}
-{pager}
-</main>
-</div>
-<script src="book.js"></script>
-</body>
-</html>
-"""
-
-
-def venue(k):
-    _, y, _, v, _ = REFS[k]
-    return v if str(y) in v else f"{v}, {y}"
-
-
-def render_refs_page():
-    items = []
-    for k, (a, y, t, v, u) in sorted(REFS.items(), key=lambda kv: (kv[1][1], kv[1][0])):
-        items.append(f'<li id="{k}"><b>{html.escape(t)}</b>. {html.escape(a.rstrip("."))}. <i>{html.escape(venue(k))}</i>. '
-                     f'<a href="{u}">{html.escape(u)}</a> <span class="k">[{k}]</span></li>')
-    return f'<ol class="refs">{"".join(items)}</ol>'
-
-
-def build_page(i, slug, title, kicker, lede):
-    src = (HERE / "pages" / f"{slug}.html").read_text()
-    cited = []
-
-    def cite(m):
-        keys = [k.strip() for k in m.group(1).split(",")]
-        links = []
-        for k in keys:
-            if k not in REFS:
-                raise KeyError(f"{slug}: unknown citation {k}")
-            if k not in cited:
-                cited.append(k)
-            n = cited.index(k) + 1
-            links.append(f'<a href="#ref-{n}" title="{html.escape(REFS[k][2])} ({REFS[k][1]})">{n}</a>')
-        return f'<sup class="cite">[{",".join(links)}]</sup>'
-
-    def fig(m):
-        mod = figs_tx if hasattr(figs_tx, m.group(1)) else figs
-        return getattr(mod, m.group(1))()
-
-    def regnet(m):
-        d, w0, wa, wm = m.group(1).split(",")
-        s, _ = figs.regnet_widths((int(d), int(w0), float(wa), float(wm)))
-        return s
-
-    def circuit(m):
-        key, _, note = m.group(1).partition("|")
-        spec, parent = circuits.C[key]
-        ch = circuits.changed(key)
-        tx = spec.get("board") == "tx"
-        extra = {"layers": "Layer choices", "order": "Socket order", "tap": "Shortcut tap"}
-
-        def cname(c):
-            if c in extra:
-                return extra[c]
-            if tx:
-                n = figs_tx.TX_CAPTION[c]
-                return n[0].upper() + n[1:] if not n.isupper() else n.title()
-            return figs.SLOT_NAME[c].title()
-        names = [cname(c) for c in circuits.SLOTS if c in ch]
-        cap = f"<b>{html.escape(spec['name'])}.</b> "
-        if parent:
-            cap += f"Δ vs {html.escape(circuits.C[parent][0]['name'])}: {', '.join(names) or 'none'}. "
-        cap += note.strip()
-        board = figs_tx.circuit_tx(spec, ch) if tx else figs.circuit(spec, ch)
-        return f'<figure class="fig circuit" id="circuit-{key}">{board}<figcaption>{cap}</figcaption></figure>'
-
-    body = src
-    body = re.sub(r"\{\{circuit:([a-z0-9-]+(?:\|[^}]*)?)\}\}", circuit, body)
-    body = re.sub(r"\{\{fig:([a-z0-9_]+)\}\}", fig, body)
-    body = re.sub(r"\{\{regnet:([0-9.,]+)\}\}", regnet, body)
-    body = body.replace("{{tree}}", tree()).replace("{{matrix}}", matrix()).replace("{{matrix:tx}}", matrix("tx"))
-    body = body.replace("{{refs}}", render_refs_page())
-    body = re.sub(r"\{\{cite:([a-z0-9_, ]+)\}\}", cite, body)
-    pagerefs = ""
-    if cited:
-        lis = "".join(
-            f'<li id="ref-{n+1}">{html.escape(REFS[k][0].rstrip("."))}. <a href="references.html#{k}">{html.escape(REFS[k][2])}</a>. '
-            f'{html.escape(venue(k))}. <a href="{REFS[k][4]}">↗</a></li>'
-            for n, k in enumerate(cited))
-        pagerefs = f'<section><h2>Cited on this page</h2><ol class="refs-page">{lis}</ol></section>'
-    prev = FLAT[i - 1] if i > 0 else None
-    nxt = FLAT[i + 1] if i + 1 < len(FLAT) else None
-    pager = '<div class="pager">'
-    pager += f'<a href="{prev[0]}.html"><span class="d">← previous</span>{prev[1]}</a>' if prev else "<span></span>"
-    pager += f'<a href="{nxt[0]}.html" style="text-align:right"><span class="d">next →</span>{nxt[1]}</a>' if nxt else ""
-    pager += "</div>"
-    page_title = title if slug == "index" else f"{title} · Residual Lineage"
-    out = SHELL.format(title=html.escape(page_title), lede=html.escape(lede), mobile=mobile_nav(), nav=nav(slug),
-                       kicker=kicker, h1=html.escape(title), body=body, pagerefs=pagerefs, pager=pager)
-    (OUT / f"{slug}.html").write_text(out)
-    left = re.findall(r"\{\{[^}]*\}\}", out)
-    if left:
-        raise ValueError(f"{slug}: unresolved {left}")
-
-
-if __name__ == "__main__":
-    for i, (slug, title, kicker, lede) in enumerate(FLAT):
-        build_page(i, slug, title, kicker, lede)
-        print("built", slug)

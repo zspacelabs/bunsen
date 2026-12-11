@@ -1,0 +1,1151 @@
+# The bibliography: the Bunsen Modelopedia's `{{cite:key}}` and the rustdoc citations share these keys.
+#
+# One table per work, sorted by key, one key per URL. A key is `<first author><year>[<suffix>]` for a paper.
+
+[ainslie2023]
+authors = "J. Ainslie, J. Lee-Thorp, M. de Jong, Y. Zemlyanskiy, F. Lebrón, S. Sanghai"
+year = 2023
+title = "GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints"
+venue = "EMNLP 2023"
+url = "https://arxiv.org/abs/2305.13245"
+
+[alabdulmohsin2023]
+authors = "I. Alabdulmohsin, X. Zhai, A. Kolesnikov, L. Beyer"
+year = 2023
+title = "Getting ViT in Shape: Scaling Laws for Compute-Optimal Model Design"
+venue = "NeurIPS 2023"
+url = "https://arxiv.org/abs/2305.13035"
+
+[alayrac2022flamingo]
+authors = "J.-B. Alayrac, J. Donahue, P. Luc, et al."
+year = 2022
+title = "Flamingo: a Visual Language Model for Few-Shot Learning"
+venue = "NeurIPS 2022"
+url = "https://arxiv.org/abs/2204.14198"
+
+[ba2016ln]
+authors = "J. L. Ba, J. R. Kiros, G. E. Hinton"
+year = 2016
+title = "Layer Normalization"
+venue = "arXiv"
+url = "https://arxiv.org/abs/1607.06450"
+
+[bao2021beit]
+authors = "H. Bao, L. Dong, S. Piao, F. Wei"
+year = 2021
+title = "BEiT: BERT Pre-Training of Image Transformers"
+venue = "ICLR 2022"
+url = "https://arxiv.org/abs/2106.08254"
+
+[bello2016]
+authors = "I. Bello, H. Pham, Q. V. Le, M. Norouzi, S. Bengio"
+year = 2016
+title = "Neural Combinatorial Optimization with Reinforcement Learning"
+venue = "ICLR 2017 workshop"
+url = "https://arxiv.org/abs/1611.09940"
+
+[bello2021]
+authors = "I. Bello, W. Fedus, X. Du, E. D. Cubuk, A. Srinivas, T.-Y. Lin, J. Shlens, B. Zoph"
+year = 2021
+title = "Revisiting ResNets: Improved Training and Scaling Strategies"
+venue = "NeurIPS 2021"
+url = "https://arxiv.org/abs/2103.07579"
+
+[beltagy2020]
+authors = "I. Beltagy, M. E. Peters, A. Cohan"
+year = 2020
+title = "Longformer: The Long-Document Transformer"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2004.05150"
+
+[beyer2023flexivit]
+authors = "L. Beyer, P. Izmailov, A. Kolesnikov, et al."
+year = 2023
+title = "FlexiViT: One Model for All Patch Sizes"
+venue = "CVPR 2023"
+url = "https://arxiv.org/abs/2212.08013"
+
+[beyer2024paligemma]
+authors = "L. Beyer, A. Steiner, A. S. Pinto, et al."
+year = 2024
+title = "PaliGemma: A versatile 3B VLM for transfer"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2407.07726"
+
+[chen2017deeplab]
+authors = "L.-C. Chen, G. Papandreou, I. Kokkinos, K. Murphy, A. L. Yuille"
+year = 2017
+title = "DeepLab: Semantic Image Segmentation with Deep Convolutional Nets, Atrous Convolution, and Fully Connected CRFs"
+venue = "TPAMI 2017"
+url = "https://arxiv.org/abs/1606.00915"
+
+[chen2018ode]
+authors = "R. T. Q. Chen, Y. Rubanova, J. Bettencourt, D. Duvenaud"
+year = 2018
+title = "Neural Ordinary Differential Equations"
+venue = "NeurIPS 2018"
+url = "https://arxiv.org/abs/1806.07366"
+
+[chen2021s3]
+authors = "M. Chen, K. Wu, B. Ni, et al."
+year = 2021
+title = "Searching the Search Space of Vision Transformers"
+venue = "NeurIPS 2021"
+url = "https://arxiv.org/abs/2111.14725"
+
+[chen2023pi]
+authors = "S. Chen, S. Wong, L. Chen, Y. Tian"
+year = 2023
+title = "Extending Context Window of Large Language Models via Positional Interpolation"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2306.15595"
+
+[child2019]
+authors = "R. Child, S. Gray, A. Radford, I. Sutskever"
+year = 2019
+title = "Generating Long Sequences with Sparse Transformers"
+venue = "arXiv"
+url = "https://arxiv.org/abs/1904.10509"
+
+[chowdhery2022]
+authors = "A. Chowdhery, S. Narang, J. Devlin, et al."
+year = 2022
+title = "PaLM: Scaling Language Modeling with Pathways"
+venue = "JMLR 2023"
+url = "https://arxiv.org/abs/2204.02311"
+
+[copet2023]
+authors = "J. Copet, F. Kreuk, I. Gat, et al."
+year = 2023
+title = "Simple and Controllable Music Generation"
+venue = "NeurIPS 2023"
+url = "https://arxiv.org/abs/2306.05284"
+
+[cordonnier2020]
+authors = "J.-B. Cordonnier, A. Loukas, M. Jaggi"
+year = 2020
+title = "On the Relationship between Self-Attention and Convolutional Layers"
+venue = "ICLR 2020"
+url = "https://arxiv.org/abs/1911.03584"
+
+[dai2019]
+authors = "Z. Dai, Z. Yang, Y. Yang, J. Carbonell, Q. V. Le, R. Salakhutdinov"
+year = 2019
+title = "Transformer-XL: Attentive Language Models Beyond a Fixed-Length Context"
+venue = "ACL 2019"
+url = "https://arxiv.org/abs/1901.02860"
+
+[dai2024deepseekmoe]
+authors = "D. Dai, C. Deng, C. Zhao, et al."
+year = 2024
+title = "DeepSeekMoE: Towards Ultimate Expert Specialization in Mixture-of-Experts Language Models"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2401.06066"
+
+[dao2024]
+authors = "T. Dao, A. Gu"
+year = 2024
+title = "Transformers are SSMs: Generalized Models and Efficient Algorithms Through Structured State Space Duality"
+venue = "ICML 2024"
+url = "https://arxiv.org/abs/2405.21060"
+
+[darcet2024registers]
+authors = "T. Darcet, M. Oquab, J. Mairal, P. Bojanowski"
+year = 2024
+title = "Vision Transformers Need Registers"
+venue = "ICLR 2024"
+url = "https://arxiv.org/abs/2309.16588"
+
+[dauphin2017]
+authors = "Y. N. Dauphin, A. Fan, M. Auli, D. Grangier"
+year = 2017
+title = "Language Modeling with Gated Convolutional Networks"
+venue = "ICML 2017"
+url = "https://arxiv.org/abs/1612.08083"
+
+[defossez2022]
+authors = "A. Défossez, J. Copet, G. Synnaeve, Y. Adi"
+year = 2022
+title = "High Fidelity Neural Audio Compression"
+venue = "TMLR 2023"
+url = "https://arxiv.org/abs/2210.13438"
+
+[defossez2024]
+authors = "A. Défossez, L. Mazaré, M. Orsini, et al."
+year = 2024
+title = "Moshi: a speech-text foundation model for real-time dialogue"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2410.00037"
+
+[dehghani2023]
+authors = "M. Dehghani, J. Djolonga, B. Mustafa, et al."
+year = 2023
+title = "Scaling Vision Transformers to 22 Billion Parameters"
+venue = "ICML 2023"
+url = "https://arxiv.org/abs/2302.05442"
+
+[devlin2019]
+authors = "J. Devlin, M.-W. Chang, K. Lee, K. Toutanova"
+year = 2019
+title = "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding"
+venue = "NAACL 2019"
+url = "https://arxiv.org/abs/1810.04805"
+
+[dollar2021]
+authors = "P. Dollár, M. Singh, R. Girshick"
+year = 2021
+title = "Fast and Accurate Model Scaling"
+venue = "CVPR 2021"
+url = "https://arxiv.org/abs/2103.06877"
+
+[dosovitskiy2020]
+authors = "A. Dosovitskiy, L. Beyer, A. Kolesnikov, et al."
+year = 2020
+title = "An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale"
+venue = "ICLR 2021"
+url = "https://arxiv.org/abs/2010.11929"
+
+[elfwing2017]
+authors = "S. Elfwing, E. Uchibe, K. Doya"
+year = 2017
+title = "Sigmoid-Weighted Linear Units for Neural Network Function Approximation in Reinforcement Learning"
+venue = "Neural Networks 2018"
+url = "https://arxiv.org/abs/1702.03118"
+
+[elhage2021]
+authors = "N. Elhage, N. Nanda, C. Olsson, et al."
+year = 2021
+title = "A Mathematical Framework for Transformer Circuits"
+venue = "Transformer Circuits Thread"
+url = "https://transformer-circuits.pub/2021/framework/index.html"
+
+[elnouby2021xcit]
+authors = "A. El-Nouby, H. Touvron, M. Caron, et al."
+year = 2021
+title = "XCiT: Cross-Covariance Image Transformers"
+venue = "NeurIPS 2021"
+url = "https://arxiv.org/abs/2106.09681"
+
+[fang2023eva]
+authors = "Y. Fang, W. Wang, B. Xie, et al."
+year = 2023
+title = "EVA: Exploring the Limits of Masked Visual Representation Learning at Scale"
+venue = "CVPR 2023"
+url = "https://arxiv.org/abs/2211.07636"
+
+[fini2024aimv2]
+authors = "E. Fini, M. Shukor, X. Li, et al."
+year = 2024
+title = "Multimodal Autoregressive Pre-training of Large Vision Encoders"
+venue = "CVPR 2025"
+url = "https://arxiv.org/abs/2411.14402"
+
+[gao2019res2]
+authors = "S.-H. Gao, M.-M. Cheng, K. Zhao, X.-Y. Zhang, M.-H. Yang, P. Torr"
+year = 2019
+title = "Res2Net: A New Multi-scale Backbone Architecture"
+venue = "TPAMI 2019"
+url = "https://arxiv.org/abs/1904.01169"
+
+[gemma2024]
+authors = "Gemma Team"
+year = 2024
+title = "Gemma: Open Models Based on Gemini Research and Technology"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2403.08295"
+
+[gemma2024v2]
+authors = "Gemma Team"
+year = 2024
+title = "Gemma 2: Improving Open Language Models at a Practical Size"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2408.00118"
+
+[gemma2025v3]
+authors = "Gemma Team"
+year = 2025
+title = "Gemma 3 Technical Report"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2503.19786"
+
+[geva2021]
+authors = "M. Geva, R. Schuster, J. Berant, O. Levy"
+year = 2021
+title = "Transformer Feed-Forward Layers Are Key-Value Memories"
+venue = "EMNLP 2021"
+url = "https://arxiv.org/abs/2012.14913"
+
+[ghiasi2018]
+authors = "G. Ghiasi, T.-Y. Lin, Q. V. Le"
+year = 2018
+title = "DropBlock: A Regularization Method for Convolutional Networks"
+venue = "NeurIPS 2018"
+url = "https://arxiv.org/abs/1810.12890"
+
+[goyal2017]
+authors = "P. Goyal, P. Dollár, R. Girshick, et al."
+year = 2017
+title = "Accurate, Large Minibatch SGD: Training ImageNet in 1 Hour"
+venue = "arXiv"
+url = "https://arxiv.org/abs/1706.02677"
+
+[goyal2021seer]
+authors = "P. Goyal, M. Caron, B. Lefaudeux, et al."
+year = 2021
+title = "Self-supervised Pretraining of Visual Features in the Wild"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2103.01988"
+
+[grattafiori2024llama3]
+authors = "A. Grattafiori, A. Dubey, A. Jauhri, et al."
+year = 2024
+title = "The Llama 3 Herd of Models"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2407.21783"
+
+[graves2006]
+authors = "A. Graves, S. Fernández, F. Gomez, J. Schmidhuber"
+year = 2006
+title = "Connectionist Temporal Classification: Labelling Unsegmented Sequence Data with Recurrent Neural Networks"
+venue = "ICML 2006"
+url = "https://www.cs.toronto.edu/~graves/icml_2006.pdf"
+
+[graves2012]
+authors = "A. Graves"
+year = 2012
+title = "Sequence Transduction with Recurrent Neural Networks"
+venue = "ICML 2012 workshop"
+url = "https://arxiv.org/abs/1211.3711"
+
+[grazzi2024negeig]
+authors = "R. Grazzi, J. Siems, A. Zela, J. K. H. Franke, F. Hutter, M. Pontil"
+year = 2024
+title = "Unlocking State-Tracking in Linear RNNs Through Negative Eigenvalues"
+venue = "ICLR 2025"
+url = "https://arxiv.org/abs/2411.12537"
+
+[gulati2020]
+authors = "A. Gulati, J. Qin, C.-C. Chiu, et al."
+year = 2020
+title = "Conformer: Convolution-augmented Transformer for Speech Recognition"
+venue = "Interspeech 2020"
+url = "https://arxiv.org/abs/2005.08100"
+
+[guo2017]
+authors = "C. Guo, G. Pleiss, Y. Sun, K. Q. Weinberger"
+year = 2017
+title = "On Calibration of Modern Neural Networks"
+venue = "ICML 2017"
+url = "https://arxiv.org/abs/1706.04599"
+
+[he2016]
+authors = "K. He, X. Zhang, S. Ren, J. Sun"
+year = 2016
+title = "Deep Residual Learning for Image Recognition"
+venue = "CVPR 2016"
+url = "https://arxiv.org/abs/1512.03385"
+
+[he2016id]
+authors = "K. He, X. Zhang, S. Ren, J. Sun"
+year = 2016
+title = "Identity Mappings in Deep Residual Networks"
+venue = "ECCV 2016"
+url = "https://arxiv.org/abs/1603.05027"
+
+[he2019tricks]
+authors = "T. He, Z. Zhang, H. Zhang, Z. Zhang, J. Xie, M. Li"
+year = 2019
+title = "Bag of Tricks for Image Classification with Convolutional Neural Networks"
+venue = "CVPR 2019"
+url = "https://arxiv.org/abs/1812.01187"
+
+[hendrycks2016gelu]
+authors = "D. Hendrycks, K. Gimpel"
+year = 2016
+title = "Gaussian Error Linear Units (GELUs)"
+venue = "arXiv"
+url = "https://arxiv.org/abs/1606.08415"
+
+[henry2020]
+authors = "A. Henry, P. R. Dachapally, S. Pawar, Y. Chen"
+year = 2020
+title = "Query-Key Normalization for Transformers"
+venue = "Findings of EMNLP 2020"
+url = "https://arxiv.org/abs/2010.04245"
+
+[hinton2015]
+authors = "G. Hinton, O. Vinyals, J. Dean"
+year = 2015
+title = "Distilling the Knowledge in a Neural Network"
+venue = "NeurIPS 2014 DL workshop"
+url = "https://arxiv.org/abs/1503.02531"
+
+[hochreiter1997]
+authors = "S. Hochreiter, J. Schmidhuber"
+year = 1997
+title = "Long Short-Term Memory"
+venue = "Neural Computation 1997"
+url = "https://www.bioinf.jku.at/publications/older/2604.pdf"
+
+[holtzman2020]
+authors = "A. Holtzman, J. Buys, L. Du, M. Forbes, Y. Choi"
+year = 2020
+title = "The Curious Case of Neural Text Degeneration"
+venue = "ICLR 2020"
+url = "https://arxiv.org/abs/1904.09751"
+
+[hu2018]
+authors = "J. Hu, L. Shen, G. Sun"
+year = 2018
+title = "Squeeze-and-Excitation Networks"
+venue = "CVPR 2018"
+url = "https://arxiv.org/abs/1709.01507"
+
+[huang2016]
+authors = "G. Huang, Y. Sun, Z. Liu, D. Sedra, K. Weinberger"
+year = 2016
+title = "Deep Networks with Stochastic Depth"
+venue = "ECCV 2016"
+url = "https://arxiv.org/abs/1603.09382"
+
+[ioffe2015]
+authors = "S. Ioffe, C. Szegedy"
+year = 2015
+title = "Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift"
+venue = "ICML 2015"
+url = "https://arxiv.org/abs/1502.03167"
+
+[jiang2023]
+authors = "A. Q. Jiang, A. Sablayrolles, A. Mensch, et al."
+year = 2023
+title = "Mistral 7B"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2310.06825"
+
+[jordan2024]
+authors = "K. Jordan, et al."
+year = 2024
+title = "modded-nanogpt: NanoGPT (124M) speedrun"
+venue = "GitHub"
+url = "https://github.com/KellerJordan/modded-nanogpt"
+
+[karpathy2025]
+authors = "A. Karpathy"
+year = 2025
+title = "nanochat: the best ChatGPT that $100 can buy"
+venue = "GitHub"
+url = "https://github.com/karpathy/nanochat"
+
+[katharopoulos2020]
+authors = "A. Katharopoulos, A. Vyas, N. Pappas, F. Fleuret"
+year = 2020
+title = "Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention"
+venue = "ICML 2020"
+url = "https://arxiv.org/abs/2006.16236"
+
+[kazemnejad2023nope]
+authors = "A. Kazemnejad, I. Padhi, K. N. Ramamurthy, P. Das, S. Reddy"
+year = 2023
+title = "The Impact of Positional Encoding on Length Generalization in Transformers"
+venue = "NeurIPS 2023"
+url = "https://arxiv.org/abs/2305.19466"
+
+[kim2025periln]
+authors = "J. Kim, B. Lee, C. Park, et al."
+year = 2025
+title = "Peri-LN: Revisiting Normalization Layer in the Transformer Architecture"
+venue = "ICML 2025"
+url = "https://arxiv.org/abs/2502.02732"
+
+[kolesnikov2020]
+authors = "A. Kolesnikov, L. Beyer, X. Zhai, J. Puigcerver, J. Yung, S. Gelly, N. Houlsby"
+year = 2020
+title = "Big Transfer (BiT): General Visual Representation Learning"
+venue = "ECCV 2020"
+url = "https://arxiv.org/abs/1912.11370"
+
+[krizhevsky2012]
+authors = "A. Krizhevsky, I. Sutskever, G. E. Hinton"
+year = 2012
+title = "ImageNet Classification with Deep Convolutional Neural Networks"
+venue = "NeurIPS 2012"
+url = "https://papers.nips.cc/paper/4824-imagenet-classification-with-deep-convolutional-neural-networks"
+
+[kumar2023]
+authors = "R. Kumar, P. Seetharaman, A. Luebs, I. Kumar, K. Kumar"
+year = 2023
+title = "High-Fidelity Audio Compression with Improved RVQGAN"
+venue = "NeurIPS 2023"
+url = "https://arxiv.org/abs/2306.06546"
+
+[laya2025]
+authors = "ConvAI Innovations"
+year = 2025
+title = "Laya: an open decision model"
+venue = "Hugging Face"
+url = "https://huggingface.co/convaiinnovations/laya"
+
+[lee2022rq]
+authors = "D. Lee, C. Kim, S. Kim, M. Cho, W.-S. Han"
+year = 2022
+title = "Autoregressive Image Generation using Residual Quantization"
+venue = "CVPR 2022"
+url = "https://arxiv.org/abs/2203.01941"
+
+[lee2023bigvgan]
+authors = "S. Lee, W. Ping, B. Ginsburg, B. Catanzaro, S. Yoon"
+year = 2023
+title = "BigVGAN: A Universal Neural Vocoder with Large-Scale Training"
+venue = "ICLR 2023"
+url = "https://arxiv.org/abs/2206.04658"
+
+[li2019sk]
+authors = "X. Li, W. Wang, X. Hu, J. Yang"
+year = 2019
+title = "Selective Kernel Networks"
+venue = "CVPR 2019"
+url = "https://arxiv.org/abs/1903.06586"
+
+[lin2013nin]
+authors = "M. Lin, Q. Chen, S. Yan"
+year = 2013
+title = "Network In Network"
+venue = "ICLR 2014"
+url = "https://arxiv.org/abs/1312.4400"
+
+[liu2020evo]
+authors = "H. Liu, A. Brock, K. Simonyan, Q. V. Le"
+year = 2020
+title = "Evolving Normalization-Activation Layers"
+venue = "NeurIPS 2020"
+url = "https://arxiv.org/abs/2004.02967"
+
+[liu2021swin]
+authors = "Z. Liu, Y. Lin, Y. Cao, et al."
+year = 2021
+title = "Swin Transformer: Hierarchical Vision Transformer using Shifted Windows"
+venue = "ICCV 2021"
+url = "https://arxiv.org/abs/2103.14030"
+
+[liu2022convnext]
+authors = "Z. Liu, H. Mao, C.-Y. Wu, C. Feichtenhofer, T. Darrell, S. Xie"
+year = 2022
+title = "A ConvNet for the 2020s"
+venue = "CVPR 2022"
+url = "https://arxiv.org/abs/2201.03545"
+
+[liu2022swinv2]
+authors = "Z. Liu, H. Hu, Y. Lin, et al."
+year = 2022
+title = "Swin Transformer V2: Scaling Up Capacity and Resolution"
+venue = "CVPR 2022"
+url = "https://arxiv.org/abs/2111.09883"
+
+[marone2025]
+authors = "M. Marone, O. Weller, W. Fleshman, E. Yang, D. Lawrie, B. Van Durme"
+year = 2025
+title = "mmBERT: A Modern Multilingual Encoder with Annealed Language Learning"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2509.06888"
+
+[meta2024llama32]
+authors = "Meta"
+year = 2024
+title = "Llama 3.2 model cards"
+venue = "Hugging Face"
+url = "https://huggingface.co/meta-llama/Llama-3.2-1B"
+
+[meta2024llama32vision]
+authors = "Meta"
+year = 2024
+title = "Llama 3.2 Vision model cards"
+venue = "Hugging Face"
+url = "https://huggingface.co/meta-llama/Llama-3.2-11B-Vision"
+
+[mistral2026voxtral]
+authors = "Mistral AI"
+year = 2026
+title = "Voxtral-Mini-4B-Realtime-2602 model card"
+venue = "Hugging Face"
+url = "https://huggingface.co/mistralai/Voxtral-Mini-4B-Realtime-2602"
+
+[muennighoff2024olmoe]
+authors = "N. Muennighoff, L. Soldaini, D. Groeneveld, et al."
+year = 2024
+title = "OLMoE: Open Mixture-of-Experts Language Models"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2409.02060"
+
+[nair2010]
+authors = "V. Nair, G. E. Hinton"
+year = 2010
+title = "Rectified Linear Units Improve Restricted Boltzmann Machines"
+venue = "ICML 2010"
+url = "https://www.cs.toronto.edu/~hinton/absps/reluICML.pdf"
+
+[okabe2018]
+authors = "K. Okabe, T. Koshinaka, K. Shinoda"
+year = 2018
+title = "Attentive Statistics Pooling for Deep Speaker Embedding"
+venue = "Interspeech 2018"
+url = "https://arxiv.org/abs/1803.10963"
+
+[oquab2023dinov2]
+authors = "M. Oquab, T. Darcet, T. Moutakanni, et al."
+year = 2023
+title = "DINOv2: Learning Robust Visual Features without Supervision"
+venue = "TMLR 2024"
+url = "https://arxiv.org/abs/2304.07193"
+
+[pagliardini2024]
+authors = "M. Pagliardini, A. Mohtashami, F. Fleuret, M. Jaggi"
+year = 2024
+title = "DenseFormer: Enhancing Information Flow in Transformers via Depth Weighted Averaging"
+venue = "NeurIPS 2024"
+url = "https://arxiv.org/abs/2402.02622"
+
+[parakeet2025]
+authors = "NVIDIA"
+year = 2025
+title = "parakeet-tdt-0.6b-v3 model card"
+venue = "Hugging Face"
+url = "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3"
+
+[peebles2023]
+authors = "W. Peebles, S. Xie"
+year = 2023
+title = "Scalable Diffusion Models with Transformers"
+venue = "ICCV 2023"
+url = "https://arxiv.org/abs/2212.09748"
+
+[peng2022beitv2]
+authors = "Z. Peng, L. Dong, H. Bao, Q. Ye, F. Wei"
+year = 2022
+title = "BEiT v2: Masked Image Modeling with Vector-Quantized Visual Tokenizers"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2208.06366"
+
+[peng2023yarn]
+authors = "B. Peng, J. Quesnelle, H. Fan, E. Shippole"
+year = 2023
+title = "YaRN: Efficient Context Window Extension of Large Language Models"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2309.00071"
+
+[perez2018]
+authors = "E. Perez, F. Strub, H. de Vries, V. Dumoulin, A. Courville"
+year = 2018
+title = "FiLM: Visual Reasoning with a General Conditioning Layer"
+venue = "AAAI 2018"
+url = "https://arxiv.org/abs/1709.07871"
+
+[pope2022]
+authors = "R. Pope, S. Douglas, A. Chowdhery, et al."
+year = 2022
+title = "Efficiently Scaling Transformer Inference"
+venue = "MLSys 2023"
+url = "https://arxiv.org/abs/2211.05102"
+
+[press2017]
+authors = "O. Press, L. Wolf"
+year = 2017
+title = "Using the Output Embedding to Improve Language Models"
+venue = "EACL 2017"
+url = "https://arxiv.org/abs/1608.05859"
+
+[puigcerver2024]
+authors = "J. Puigcerver, C. Riquelme, B. Mustafa, N. Houlsby"
+year = 2024
+title = "From Sparse to Soft Mixtures of Experts"
+venue = "ICLR 2024"
+url = "https://arxiv.org/abs/2308.00951"
+
+[qiao2019]
+authors = "S. Qiao, H. Wang, C. Liu, W. Shen, A. Yuille"
+year = 2019
+title = "Micro-Batch Training with Batch-Channel Normalization and Weight Standardization"
+venue = "arXiv"
+url = "https://arxiv.org/abs/1903.10520"
+
+[qiu2025]
+authors = "Z. Qiu, Z. Wang, B. Zheng, et al."
+year = 2025
+title = "Gated Attention for Large Language Models: Non-linearity, Sparsity, and Attention-Sink-Free"
+venue = "NeurIPS 2025"
+url = "https://arxiv.org/abs/2505.06708"
+
+[qwen2025asr]
+authors = "Qwen Team"
+year = 2025
+title = "Qwen3-ASR model cards"
+venue = "Hugging Face"
+url = "https://huggingface.co/Qwen/Qwen3-ASR-0.6B-hf"
+
+[qwen2025guard]
+authors = "Qwen Team"
+year = 2025
+title = "Qwen3Guard model cards"
+venue = "Hugging Face"
+url = "https://huggingface.co/Qwen/Qwen3Guard-Gen-0.6B"
+
+[qwen2025next]
+authors = "Qwen Team"
+year = 2025
+title = "Qwen3-Next model cards"
+venue = "Hugging Face"
+url = "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct"
+
+[qwen2025tts]
+authors = "Qwen Team"
+year = 2025
+title = "Qwen3-TTS model cards"
+venue = "Hugging Face"
+url = "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice"
+
+[qwen2026qwen35]
+authors = "Qwen Team"
+year = 2026
+title = "Qwen3.5 model cards"
+venue = "Hugging Face"
+url = "https://huggingface.co/Qwen/Qwen3.5-0.8B"
+
+[radford2018]
+authors = "A. Radford, K. Narasimhan, T. Salimans, I. Sutskever"
+year = 2018
+title = "Improving Language Understanding by Generative Pre-Training"
+venue = "OpenAI technical report"
+url = "https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf"
+
+[radford2019]
+authors = "A. Radford, J. Wu, R. Child, D. Luan, D. Amodei, I. Sutskever"
+year = 2019
+title = "Language Models are Unsupervised Multitask Learners"
+venue = "OpenAI technical report"
+url = "https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf"
+
+[radford2021clip]
+authors = "A. Radford, J. W. Kim, C. Hallacy, et al."
+year = 2021
+title = "Learning Transferable Visual Models From Natural Language Supervision"
+venue = "ICML 2021"
+url = "https://arxiv.org/abs/2103.00020"
+
+[radford2022]
+authors = "A. Radford, J. W. Kim, T. Xu, G. Brockman, C. McLeavey, I. Sutskever"
+year = 2022
+title = "Robust Speech Recognition via Large-Scale Weak Supervision"
+venue = "ICML 2023"
+url = "https://arxiv.org/abs/2212.04356"
+
+[radosavovic2020]
+authors = "I. Radosavovic, R. P. Kosaraju, R. Girshick, K. He, P. Dollár"
+year = 2020
+title = "Designing Network Design Spaces"
+venue = "CVPR 2020"
+url = "https://arxiv.org/abs/2003.13678"
+
+[ramachandran2017]
+authors = "P. Ramachandran, B. Zoph, Q. V. Le"
+year = 2017
+title = "Searching for Activation Functions"
+venue = "arXiv"
+url = "https://arxiv.org/abs/1710.05941"
+
+[ranzinger2024radio]
+authors = "M. Ranzinger, G. Heinrich, J. Kautz, P. Molchanov"
+year = 2024
+title = "AM-RADIO: Agglomerative Vision Foundation Model — Reduce All Domains Into One"
+venue = "CVPR 2024"
+url = "https://arxiv.org/abs/2312.06709"
+
+[rekesh2023]
+authors = "D. Rekesh, N. R. Koluguri, S. Kriman, et al."
+year = 2023
+title = "Fast Conformer with Linearly Scalable Attention for Efficient Speech Recognition"
+venue = "ASRU 2023"
+url = "https://arxiv.org/abs/2305.05084"
+
+[samaga2026olmicro]
+authors = "Y. Samaga, S. Malik, M. Morgan, et al."
+year = 2026
+title = "Olmicro: Scaling Down to Accelerate the Science of Language Models"
+venue = "Allen Institute for AI technical report"
+url = "https://allenai.org/papers/olmicro"
+
+[sandler2018]
+authors = "M. Sandler, A. Howard, M. Zhu, A. Zhmoginov, L.-C. Chen"
+year = 2018
+title = "MobileNetV2: Inverted Residuals and Linear Bottlenecks"
+venue = "CVPR 2018"
+url = "https://arxiv.org/abs/1801.04381"
+
+[schlag2021]
+authors = "I. Schlag, K. Irie, J. Schmidhuber"
+year = 2021
+title = "Linear Transformers Are Secretly Fast Weight Programmers"
+venue = "ICML 2021"
+url = "https://arxiv.org/abs/2102.11174"
+
+[shaw2018]
+authors = "P. Shaw, J. Uszkoreit, A. Vaswani"
+year = 2018
+title = "Self-Attention with Relative Position Representations"
+venue = "NAACL 2018"
+url = "https://arxiv.org/abs/1803.02155"
+
+[shazeer2017]
+authors = "N. Shazeer, A. Mirhoseini, K. Maziarz, et al."
+year = 2017
+title = "Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer"
+venue = "ICLR 2017"
+url = "https://arxiv.org/abs/1701.06538"
+
+[shazeer2019]
+authors = "N. Shazeer"
+year = 2019
+title = "Fast Transformer Decoding: One Write-Head is All You Need"
+venue = "arXiv"
+url = "https://arxiv.org/abs/1911.02150"
+
+[shazeer2020glu]
+authors = "N. Shazeer"
+year = 2020
+title = "GLU Variants Improve Transformer"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2002.05202"
+
+[shazeer2020talking]
+authors = "N. Shazeer, Z. Lan, Y. Cheng, N. Ding, L. Hou"
+year = 2020
+title = "Talking-Heads Attention"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2003.02436"
+
+[shi2016pixelshuffle]
+authors = "W. Shi, J. Caballero, F. Huszár, et al."
+year = 2016
+title = "Real-Time Single Image and Video Super-Resolution Using an Efficient Sub-Pixel Convolutional Neural Network"
+venue = "CVPR 2016"
+url = "https://arxiv.org/abs/1609.05158"
+
+[simonyan2014]
+authors = "K. Simonyan, A. Zisserman"
+year = 2014
+title = "Very Deep Convolutional Networks for Large-Scale Image Recognition"
+venue = "ICLR 2015"
+url = "https://arxiv.org/abs/1409.1556"
+
+[singh2022swag]
+authors = "M. Singh, L. Gustafson, A. Adcock, et al."
+year = 2022
+title = "Revisiting Weakly Supervised Pre-Training of Visual Perception Models"
+venue = "CVPR 2022"
+url = "https://arxiv.org/abs/2201.08371"
+
+[siuzdak2023]
+authors = "H. Siuzdak"
+year = 2023
+title = "Vocos: Closing the gap between time-domain and Fourier-based neural vocoders for high-quality audio synthesis"
+venue = "ICLR 2024"
+url = "https://arxiv.org/abs/2306.00814"
+
+[so2021]
+authors = "D. R. So, W. Mańke, H. Liu, Z. Dai, N. Shazeer, Q. V. Le"
+year = 2021
+title = "Primer: Searching for Efficient Transformers for Language Modeling"
+venue = "NeurIPS 2021"
+url = "https://arxiv.org/abs/2109.08668"
+
+[srivastava2014]
+authors = "N. Srivastava, G. Hinton, A. Krizhevsky, I. Sutskever, R. Salakhutdinov"
+year = 2014
+title = "Dropout: A Simple Way to Prevent Neural Networks from Overfitting"
+venue = "JMLR 15"
+url = "https://jmlr.org/papers/v15/srivastava14a.html"
+
+[srivastava2015]
+authors = "R. K. Srivastava, K. Greff, J. Schmidhuber"
+year = 2015
+title = "Highway Networks"
+venue = "ICML 2015 DL workshop"
+url = "https://arxiv.org/abs/1505.00387"
+
+[steiner2021]
+authors = "A. Steiner, A. Kolesnikov, X. Zhai, et al."
+year = 2021
+title = "How to train your ViT? Data, Augmentation, and Regularization in Vision Transformers"
+venue = "TMLR 2022"
+url = "https://arxiv.org/abs/2106.10270"
+
+[su2021]
+authors = "J. Su, Y. Lu, S. Pan, A. Murtadha, B. Wen, Y. Liu"
+year = 2021
+title = "RoFormer: Enhanced Transformer with Rotary Position Embedding"
+venue = "Neurocomputing 2024"
+url = "https://arxiv.org/abs/2104.09864"
+
+[szegedy2016]
+authors = "C. Szegedy, V. Vanhoucke, S. Ioffe, J. Shlens, Z. Wojna"
+year = 2016
+title = "Rethinking the Inception Architecture for Computer Vision"
+venue = "CVPR 2016"
+url = "https://arxiv.org/abs/1512.00567"
+
+[timm]
+authors = "R. Wightman"
+year = 2019
+title = "PyTorch Image Models (timm)"
+venue = "GitHub"
+url = "https://github.com/huggingface/pytorch-image-models"
+
+[touvron2021cait]
+authors = "H. Touvron, M. Cord, A. Sablayrolles, G. Synnaeve, H. Jégou"
+year = 2021
+title = "Going deeper with Image Transformers"
+venue = "ICCV 2021"
+url = "https://arxiv.org/abs/2103.17239"
+
+[touvron2021deit]
+authors = "H. Touvron, M. Cord, M. Douze, F. Massa, A. Sablayrolles, H. Jégou"
+year = 2021
+title = "Training data-efficient image transformers & distillation through attention"
+venue = "ICML 2021"
+url = "https://arxiv.org/abs/2012.12877"
+
+[touvron2022deit3]
+authors = "H. Touvron, M. Cord, H. Jégou"
+year = 2022
+title = "DeiT III: Revenge of the ViT"
+venue = "ECCV 2022"
+url = "https://arxiv.org/abs/2204.07118"
+
+[touvron2023]
+authors = "H. Touvron, T. Lavril, G. Izacard, et al."
+year = 2023
+title = "LLaMA: Open and Efficient Foundation Language Models"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2302.13971"
+
+[touvron2023b]
+authors = "H. Touvron, L. Martin, K. Stone, et al."
+year = 2023
+title = "Llama 2: Open Foundation and Fine-Tuned Chat Models"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2307.09288"
+
+[vaswani2017]
+authors = "A. Vaswani, N. Shazeer, N. Parmar, J. Uszkoreit, L. Jones, A. N. Gomez, Ł. Kaiser, I. Polosukhin"
+year = 2017
+title = "Attention Is All You Need"
+venue = "NeurIPS 2017"
+url = "https://arxiv.org/abs/1706.03762"
+
+[veit2016]
+authors = "A. Veit, M. Wilber, S. Belongie"
+year = 2016
+title = "Residual Networks Behave Like Ensembles of Relatively Shallow Networks"
+venue = "NeurIPS 2016"
+url = "https://arxiv.org/abs/1605.06431"
+
+[wang2020eca]
+authors = "Q. Wang, B. Wu, P. Zhu, P. Li, W. Zuo, Q. Hu"
+year = 2020
+title = "ECA-Net: Efficient Channel Attention for Deep Convolutional Neural Networks"
+venue = "CVPR 2020"
+url = "https://arxiv.org/abs/1910.03151"
+
+[wang2022beit3]
+authors = "W. Wang, H. Bao, L. Dong, et al."
+year = 2022
+title = "Image as a Foreign Language: BEiT Pretraining for All Vision and Vision-Language Tasks"
+venue = "CVPR 2023"
+url = "https://arxiv.org/abs/2208.10442"
+
+[wang2022magneto]
+authors = "H. Wang, S. Ma, S. Huang, et al."
+year = 2022
+title = "Foundation Transformers"
+venue = "ICML 2023"
+url = "https://arxiv.org/abs/2210.06423"
+
+[wang2024lossfree]
+authors = "L. Wang, H. Gao, C. Zhao, X. Sun, D. Dai"
+year = 2024
+title = "Auxiliary-Loss-Free Load Balancing Strategy for Mixture-of-Experts"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2408.15664"
+
+[warner2024]
+authors = "B. Warner, A. Chaffin, B. Clavié, et al."
+year = 2024
+title = "Smarter, Better, Faster, Longer: A Modern Bidirectional Encoder for Fast, Memory Efficient, and Long Context Finetuning and Inference"
+venue = "ACL 2025"
+url = "https://arxiv.org/abs/2412.13663"
+
+[widrow1960]
+authors = "B. Widrow, M. E. Hoff"
+year = 1960
+title = "Adaptive Switching Circuits"
+venue = "IRE WESCON Convention Record 1960"
+url = "https://isl.stanford.edu/~widrow/papers/c1960adaptiveswitching.pdf"
+
+[wightman2021]
+authors = "R. Wightman, H. Touvron, H. Jégou"
+year = 2021
+title = "ResNet strikes back: An improved training procedure in timm"
+venue = "NeurIPS 2021 workshop"
+url = "https://arxiv.org/abs/2110.00476"
+
+[wortsman2023]
+authors = "M. Wortsman, P. J. Liu, L. Xiao, et al."
+year = 2023
+title = "Small-scale proxies for large-scale Transformer training instabilities"
+venue = "ICLR 2024"
+url = "https://arxiv.org/abs/2309.14322"
+
+[wu2018gn]
+authors = "Y. Wu, K. He"
+year = 2018
+title = "Group Normalization"
+venue = "ECCV 2018"
+url = "https://arxiv.org/abs/1803.08494"
+
+[xiao2024]
+authors = "G. Xiao, Y. Tian, B. Chen, S. Han, M. Lewis"
+year = 2024
+title = "Efficient Streaming Language Models with Attention Sinks"
+venue = "ICLR 2024"
+url = "https://arxiv.org/abs/2309.17453"
+
+[xie2017]
+authors = "S. Xie, R. Girshick, P. Dollár, Z. Tu, K. He"
+year = 2017
+title = "Aggregated Residual Transformations for Deep Neural Networks"
+venue = "CVPR 2017"
+url = "https://arxiv.org/abs/1611.05431"
+
+[xiong2020]
+authors = "R. Xiong, Y. Yang, D. He, et al."
+year = 2020
+title = "On Layer Normalization in the Transformer Architecture"
+venue = "ICML 2020"
+url = "https://arxiv.org/abs/2002.04745"
+
+[xiong2023]
+authors = "W. Xiong, J. Liu, I. Molybog, et al."
+year = 2023
+title = "Effective Long-Context Scaling of Foundation Models"
+venue = "NAACL 2024"
+url = "https://arxiv.org/abs/2309.16039"
+
+[xu2023tdt]
+authors = "H. Xu, F. Jia, S. Majumdar, H. Huang, S. Watanabe, B. Ginsburg"
+year = 2023
+title = "Efficient Sequence Transduction by Jointly Predicting Tokens and Durations"
+venue = "ICML 2023"
+url = "https://arxiv.org/abs/2304.06795"
+
+[yang2024]
+authors = "S. Yang, B. Wang, Y. Zhang, Y. Shen, Y. Kim"
+year = 2024
+title = "Parallelizing Linear Transformers with the Delta Rule over Sequence Length"
+venue = "NeurIPS 2024"
+url = "https://arxiv.org/abs/2406.06484"
+
+[yang2024qwen2]
+authors = "A. Yang, B. Yang, B. Hui, et al."
+year = 2024
+title = "Qwen2 Technical Report"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2407.10671"
+
+[yang2025]
+authors = "S. Yang, J. Kautz, A. Hatamizadeh"
+year = 2025
+title = "Gated Delta Networks: Improving Mamba2 with Delta Rule"
+venue = "ICLR 2025"
+url = "https://arxiv.org/abs/2412.06464"
+
+[yang2025qwen3]
+authors = "A. Yang, A. Li, B. Yang, et al."
+year = 2025
+title = "Qwen3 Technical Report"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2505.09388"
+
+[yu2016]
+authors = "F. Yu, V. Koltun"
+year = 2016
+title = "Multi-Scale Context Aggregation by Dilated Convolutions"
+venue = "ICLR 2016"
+url = "https://arxiv.org/abs/1511.07122"
+
+[zagoruyko2016]
+authors = "S. Zagoruyko, N. Komodakis"
+year = 2016
+title = "Wide Residual Networks"
+venue = "BMVC 2016"
+url = "https://arxiv.org/abs/1605.07146"
+
+[zeghidour2021]
+authors = "N. Zeghidour, A. Luebs, A. Omran, J. Skoglund, M. Tagliasacchi"
+year = 2021
+title = "SoundStream: An End-to-End Neural Audio Codec"
+venue = "IEEE/ACM TASLP 2022"
+url = "https://arxiv.org/abs/2107.03312"
+
+[zhai2022scaling]
+authors = "X. Zhai, A. Kolesnikov, N. Houlsby, L. Beyer"
+year = 2022
+title = "Scaling Vision Transformers"
+venue = "CVPR 2022"
+url = "https://arxiv.org/abs/2106.04560"
+
+[zhai2023siglip]
+authors = "X. Zhai, B. Mustafa, A. Kolesnikov, L. Beyer"
+year = 2023
+title = "Sigmoid Loss for Language Image Pre-Training"
+venue = "ICCV 2023"
+url = "https://arxiv.org/abs/2303.15343"
+
+[zhang2019aa]
+authors = "R. Zhang"
+year = 2019
+title = "Making Convolutional Networks Shift-Invariant Again"
+venue = "ICML 2019"
+url = "https://arxiv.org/abs/1904.11486"
+
+[zhang2019rms]
+authors = "B. Zhang, R. Sennrich"
+year = 2019
+title = "Root Mean Square Layer Normalization"
+venue = "NeurIPS 2019"
+url = "https://arxiv.org/abs/1910.07467"
+
+[zhang2020resnest]
+authors = "H. Zhang, C. Wu, Z. Zhang, et al."
+year = 2020
+title = "ResNeSt: Split-Attention Networks"
+venue = "CVPR 2022 workshops"
+url = "https://arxiv.org/abs/2004.08955"
+
+[zhou2024]
+authors = "Z. Zhou, T. Wu, Z. Jiang, Z. Lan"
+year = 2024
+title = "Value Residual Learning For Alleviating Attention Concentration In Transformers"
+venue = "arXiv"
+url = "https://arxiv.org/abs/2410.17897"
+
+[ziyin2020]
+authors = "L. Ziyin, T. Hartwig, M. Ueda"
+year = 2020
+title = "Neural Networks Fail to Learn Periodic Functions and How to Fix It"
+venue = "NeurIPS 2020"
+url = "https://arxiv.org/abs/2006.08195"
+
+[zyphra2026zonos3]
+authors = "Zyphra"
+year = 2026
+title = "ZONOS3-Mini model card"
+venue = "Hugging Face"
+url = "https://huggingface.co/Zyphra/ZONOS3-Mini-hf"
