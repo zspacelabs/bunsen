@@ -1,12 +1,15 @@
-//! `source-checks`: layout rules of the repository's source that the
-//! compiler can't check.
+//! `source-checks`: rules of the repository's source that the compiler can't
+//! check.
 //!
 //! Run from the repository root; CI runs each check in its Clippy job.
 //!
 //! - `interop`: in `bunsen::kits`, external-format code (upstream mirrors,
 //!   rekeys and loaders, `store`-gated code) lives in `interop` modules
 //!   ([`interop`]).
+//! - `doc-links`: the Bunsen Modelopedia's bibliography and concept registry
+//!   hold together, and the registry module is current ([`doc_links`]).
 
+pub mod doc_links;
 pub mod interop;
 
 use std::process::ExitCode;
@@ -16,7 +19,7 @@ use clap::{
     Subcommand,
 };
 
-/// Checks the source layout that the compiler can't.
+/// Checks the repository's source where the compiler can't.
 #[derive(Debug, Parser)]
 #[command(version)]
 pub struct Cli {
@@ -32,12 +35,19 @@ pub enum Command {
     ///
     /// Fails on any finding.
     Interop(interop::InteropArgs),
+
+    /// The modelopedia's bibliography and concept registry hold together.
+    ///
+    /// Fails on any finding, or on a registry module out of date; `--write`
+    /// rewrites that instead.
+    DocLinks(doc_links::DocLinksArgs),
 }
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let result = match cli.command {
         Command::Interop(args) => interop::run(&args),
+        Command::DocLinks(args) => doc_links::run(&args),
     };
     match result {
         Ok(true) => ExitCode::SUCCESS,

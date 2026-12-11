@@ -1,0 +1,691 @@
+# The concept registry: per concept, its Bunsen Modelopedia page, its key citations (keys of
+# references.toml), and the bunsen items that realise it. The only file that maps concepts to code.
+#
+# One table per page but the overview and the references, in the book's page order. A concept id
+# names the concept, not a page or a type, and outlives both; rustdoc links to it as `[mp:<id>]`.
+# `items` are paths from the crate root, public, most central first; a module is an item.
+# `cargo make doc-links` writes the registry module from it, whose intra-doc links fail
+# `cargo doc` on an item a rename left behind.
+
+# Orientation
+
+[model_names]
+page = "names"
+cites = ["timm"]
+items = [
+    "bunsen::kits::images::classification::pretrained",
+    "bunsen::kits::support::pretrained",
+]
+
+# I · Conv nets
+
+[conv_net_algebra]
+page = "algebra"
+cites = ["he2016id", "simonyan2014", "xie2017"]
+items = [
+    "bunsen::blocks::images::models::conv_net",
+    "bunsen::blocks::images::models::conv_net::ConvNetModel",
+    "bunsen::blocks::images::models::conv_net::ConvNetContractConfig",
+    "bunsen::blocks::maps",
+]
+
+[convolution]
+page = "c-conv"
+cites = ["krizhevsky2012", "xie2017", "yu2016"]
+items = [
+    "bunsen::blocks::conv::ConvBlock2d",
+    "bunsen::blocks::activation::BunsenActivation",
+    "bunsen::ops::conv::weight_standardized_conv2d",
+]
+
+[normalization]
+page = "c-norm"
+cites = ["ioffe2015", "wu2018gn", "qiao2019"]
+items = [
+    "bunsen::blocks::norm::BunsenNormalization",
+    "bunsen::blocks::norm::EvoNormS0",
+    "bunsen::ops::conv::weight_standardized_conv2d",
+]
+
+[residual_unit]
+page = "c-residual"
+cites = ["he2016", "he2016id"]
+items = [
+    "bunsen::blocks::maps::MapResidual2d",
+    "bunsen::blocks::conv::PreActConv",
+]
+
+[unit_kinds]
+page = "c-units"
+cites = ["he2016", "sandler2018", "he2016id"]
+items = [
+    "bunsen::blocks::images::models::conv_net::ConvUnitKind",
+]
+
+[shortcut]
+page = "c-shortcut"
+cites = ["he2016", "he2019tricks"]
+items = [
+    "bunsen::blocks::images::models::conv_net::ConvShortcutKind",
+    "bunsen::blocks::maps::MapShortcutKind",
+]
+
+[channel_attention]
+page = "c-attention"
+cites = ["hu2018", "wang2020eca"]
+items = [
+    "bunsen::blocks::images::attention::ChannelAttention",
+    "bunsen::blocks::images::attention::SqueezeExcite",
+    "bunsen::blocks::images::attention::Eca",
+    "bunsen::blocks::images::models::conv_net::ConvAttentionPlace",
+]
+
+[scale_split]
+page = "c-res2"
+cites = ["gao2019res2"]
+items = [
+    "bunsen::blocks::images::mixers::Res2Conv",
+]
+
+[split_attention]
+page = "c-splitattn"
+cites = ["zhang2020resnest"]
+items = [
+    "bunsen::blocks::images::mixers::SplitAttn",
+]
+
+[selective_kernel]
+page = "c-sk"
+cites = ["li2019sk"]
+items = [
+    "bunsen::blocks::images::mixers::SelectiveKernel",
+]
+
+[stems_and_downsampling]
+page = "c-sampling"
+cites = ["he2019tricks", "zhang2019aa"]
+items = [
+    "bunsen::blocks::images::models::conv_net::ConvStemContractConfig",
+    "bunsen::blocks::images::models::conv_net::ConvAaKind",
+    "bunsen::blocks::images::anti_alias::BlurPool2d",
+]
+
+[structured_dropout]
+page = "c-drop"
+cites = ["huang2016", "ghiasi2018"]
+items = [
+    "bunsen::blocks::images::drop",
+    "bunsen::blocks::images::drop::drop_path::DropPath",
+    "bunsen::blocks::images::drop::drop_block::DropBlock2d",
+]
+
+[classifier_head]
+page = "c-head"
+cites = ["lin2013nin", "he2016id"]
+items = [
+    "bunsen::blocks::images::models::classifier_head::ClassifierHead",
+    "bunsen::blocks::images::models::conv_net::GlobalPool2d",
+    "bunsen::blocks::images::models::conv_net::ConvFinalKind",
+]
+
+# I · Conv families
+
+[resnet]
+page = "f-resnet"
+cites = ["he2016", "he2019tricks"]
+items = [
+    "bunsen::kits::images::classification::resnet",
+    "bunsen::kits::images::classification::resnet::ResNetContractConfig",
+]
+
+[resnext]
+page = "f-resnext"
+cites = ["xie2017", "zagoruyko2016"]
+items = [
+    "bunsen::kits::images::classification::resnet",  # ResNeXt and Wide ResNet are ResNet-kit prefabs
+]
+
+[resnetv2]
+page = "f-resnetv2"
+cites = ["he2016id", "kolesnikov2020"]
+items = [
+    "bunsen::kits::images::classification::resnetv2",
+    "bunsen::kits::images::classification::resnetv2::ResNetV2ContractConfig",
+]
+
+[res2net]
+page = "f-res2net"
+cites = ["gao2019res2"]
+items = [
+    "bunsen::kits::images::classification::res2net",
+]
+
+[sknet]
+page = "f-sknet"
+cites = ["li2019sk"]
+items = [
+    "bunsen::kits::images::classification::sknet",
+]
+
+[resnest]
+page = "f-resnest"
+cites = ["zhang2020resnest"]
+items = [
+    "bunsen::kits::images::classification::resnest",
+]
+
+[regnet]
+page = "f-regnet"
+cites = ["radosavovic2020", "dollar2021"]
+items = [
+    "bunsen::kits::images::classification::regnet",
+    "bunsen::kits::images::classification::regnet::RegNetContractConfig",
+]
+
+# II · Vision transformers
+
+[vision_transformer_algebra]
+page = "tx-algebra"
+cites = ["dosovitskiy2020", "liu2021swin"]
+items = [
+    "bunsen::blocks::transformers::models::vision_encoder",
+    "bunsen::blocks::transformers::models::vision_encoder::VisionEncoderModel",
+    "bunsen::blocks::transformers::models::staged_vision_encoder",
+    "bunsen::blocks::transformers::decoders::causal::CausalDecoderBlock",
+]
+
+[patch_embedding]
+page = "t-patch"
+cites = ["dosovitskiy2020", "elnouby2021xcit", "darcet2024registers"]
+items = [
+    "bunsen::blocks::images::patching",
+    "bunsen::blocks::images::patching::patch_embed::PatchEmbed",
+    "bunsen::blocks::images::patching::conv_patch_embed::ConvPatchEmbed",
+    "bunsen::blocks::images::patching::prefix_tokens::PrefixTokens",
+    "bunsen::blocks::images::patching::fourier_position::FourierPositionEncoding",
+]
+
+[self_attention]
+page = "t-attention"
+cites = ["vaswani2017", "dosovitskiy2020", "shaw2018"]
+items = [
+    "bunsen::blocks::transformers::attention::csa::CausalSelfAttention",
+    "bunsen::blocks::transformers::attention::position_bias::RelativePositionBias",
+    "bunsen::blocks::transformers::attention::talking_heads::TalkingHeads",
+]
+
+[mlp]
+page = "t-mlp"
+cites = ["hendrycks2016gelu", "shazeer2020glu"]
+items = [
+    "bunsen::blocks::transformers::mlp::TransformerFeedForward",
+    "bunsen::blocks::mlp::BunsenMlp",
+    "bunsen::blocks::mlp::BunsenGatedMlp",
+]
+
+[residual_sublayer]
+page = "t-sublayer"
+cites = ["ba2016ln", "xiong2020", "touvron2021cait"]
+items = [
+    "bunsen::blocks::transformers::sublayer::ResidualSublayer",
+    "bunsen::blocks::transformers::sublayer::NormPlacement",
+    "bunsen::blocks::images::drop::drop_path::DropPath",
+]
+
+[window_attention]
+page = "t-window"
+cites = ["liu2021swin", "liu2022swinv2"]
+items = [
+    "bunsen::blocks::transformers::attention::window::WindowAttention",
+    "bunsen::blocks::transformers::attention::position_bias::ContinuousPositionBias",
+]
+
+[cross_covariance_attention]
+page = "t-xca"
+cites = ["elnouby2021xcit"]
+items = [
+    "bunsen::blocks::transformers::encoders::cross_covariance::CrossCovarianceStack",
+    "bunsen::blocks::transformers::attention::cross_covariance::CrossCovarianceAttention",
+    "bunsen::blocks::transformers::encoders::cross_covariance::LocalPatchInteraction",
+]
+
+[class_attention]
+page = "t-classattn"
+cites = ["touvron2021cait"]
+items = [
+    "bunsen::blocks::transformers::models::vision_encoder::ClassAttentionTail",
+    "bunsen::blocks::transformers::models::vision_encoder::ClassAttentionBlock",
+    "bunsen::blocks::transformers::attention::class_attention::ClassAttention",
+]
+
+[patch_merging]
+page = "t-merge"
+cites = ["liu2021swin"]
+items = [
+    "bunsen::blocks::images::patching::patch_merge::PatchMerge",
+    "bunsen::blocks::transformers::models::staged_vision_encoder::VisionStage",
+]
+
+[token_pooling]
+page = "t-pool"
+cites = ["dosovitskiy2020", "zhai2022scaling"]
+items = [
+    "bunsen::blocks::transformers::models::vision_encoder::TokenPool",
+    "bunsen::blocks::transformers::models::vision_encoder::TokenPoolKind",
+    "bunsen::blocks::pooling::LatentAttentionPool",
+]
+
+# II · Vision families
+
+[vit]
+page = "f-vit"
+cites = ["dosovitskiy2020", "steiner2021"]
+items = [
+    "bunsen::kits::images::classification::vit",
+    "bunsen::kits::images::classification::vit::ViTContractConfig",
+]
+
+[deit]
+page = "f-deit"
+cites = ["touvron2021deit", "touvron2022deit3"]
+items = [
+    "bunsen::kits::images::classification::deit",
+]
+
+[clip]
+page = "f-clip"
+cites = ["radford2021clip", "zhai2023siglip"]
+items = [
+    "bunsen::kits::images::classification::vit",  # CLIP, SigLIP, EVA, BEiT3, AIMv2 are ViT-kit prefabs
+]
+
+[dinov2]
+page = "f-dino"
+cites = ["oquab2023dinov2", "darcet2024registers"]
+items = [
+    "bunsen::kits::images::classification::vit",  # DINOv2, registers, C-RADIO are ViT-kit prefabs
+]
+
+[beit]
+page = "f-beit"
+cites = ["bao2021beit", "peng2022beitv2"]
+items = [
+    "bunsen::kits::images::classification::beit",
+]
+
+[cait]
+page = "f-cait"
+cites = ["touvron2021cait"]
+items = [
+    "bunsen::kits::images::classification::cait",
+]
+
+[xcit]
+page = "f-xcit"
+cites = ["elnouby2021xcit"]
+items = [
+    "bunsen::kits::images::classification::xcit",
+]
+
+[swin]
+page = "f-swin"
+cites = ["liu2021swin", "liu2022swinv2"]
+items = [
+    "bunsen::kits::images::classification::swin",
+    "bunsen::kits::images::classification::swin::v1",
+    "bunsen::kits::images::classification::swin::v2",
+]
+
+# III · Language models
+
+[language_model_algebra]
+page = "lm-algebra"
+cites = ["radford2018", "vaswani2017", "elhage2021"]
+items = [
+    "bunsen::blocks::transformers::models::language_decoder",
+    "bunsen::blocks::transformers::models::language_decoder::LmDecoderModel",
+    "bunsen::blocks::transformers::decoders::stack::DecoderStack",
+    "bunsen::blocks::transformers::decoders::causal::CausalDecoderBlock",
+]
+
+[embedding_and_head]
+page = "l-embed"
+cites = ["press2017"]
+items = [
+    "bunsen::blocks::transformers::embedding::TokenEmbedding",
+    "bunsen::blocks::transformers::head::LmHead",
+]
+
+[causal_self_attention]
+page = "l-attention"
+cites = ["vaswani2017", "shazeer2019", "ainslie2023"]
+items = [
+    "bunsen::blocks::transformers::attention::csa::CausalSelfAttention",
+    "bunsen::blocks::transformers::attention::csa::AttentionOutputGate",
+    "bunsen::blocks::transformers::attention::cross_attention::CrossAttention",
+]
+
+[rotary_positions]
+page = "l-rope"
+cites = ["su2021", "chen2023pi", "peng2023yarn"]
+items = [
+    "bunsen::blocks::transformers::embedding::RotaryEmbedding",
+    "bunsen::blocks::transformers::embedding::RopeScaling",
+    "bunsen::blocks::transformers::embedding::RotarySet",
+]
+
+[attention_masks]
+page = "l-mask"
+cites = ["child2019", "beltagy2020", "devlin2019"]
+items = [
+    "bunsen::blocks::transformers::attention::csa::AttentionMask",
+    "bunsen::blocks::transformers::decoders::stack::PatternedStackConfig",
+]
+
+[logit_control]
+page = "l-logits"
+cites = ["dehghani2023", "henry2020", "wortsman2023"]
+items = [
+    "bunsen::blocks::transformers::attention::csa::QkNormPlacement",
+    "bunsen::ops::transformers::attention::ScaledDotProductAttentionOptions",
+    "bunsen::blocks::transformers::head::LmHead",
+]
+
+[feed_forward]
+page = "l-mlp"
+cites = ["vaswani2017", "shazeer2020glu", "dauphin2017"]
+items = [
+    "bunsen::blocks::transformers::mlp::TransformerFeedForward",
+    "bunsen::blocks::mlp::BunsenGatedMlp",
+    "bunsen::blocks::mlp::BunsenMlp",
+]
+
+[sparse_moe]
+page = "l-moe"
+cites = ["shazeer2017", "dai2024deepseekmoe", "wang2024lossfree"]
+items = [
+    "bunsen::blocks::transformers::moe::sparse::SparseMoe",
+    "bunsen::blocks::transformers::moe::experts::ExpertStack",
+    "bunsen::blocks::transformers::moe::router::TopKRouter",
+    "bunsen::ops::transformers::moe::PackedExperts",
+]
+
+[sublayer_norms]
+page = "l-sublayer"
+cites = ["ba2016ln", "zhang2019rms", "xiong2020"]
+items = [
+    "bunsen::blocks::transformers::sublayer::ResidualSublayer",
+    "bunsen::blocks::transformers::sublayer::NormPlacement",
+    "bunsen::blocks::norm::BunsenNormalization",
+]
+
+[gated_deltanet]
+page = "l-deltanet"
+cites = ["yang2025", "schlag2021", "yang2024"]
+items = [
+    "bunsen::blocks::transformers::mixers::GatedDeltaNet",
+    "bunsen::ops::transformers::linear_attention::GatedDeltaRule",
+    "bunsen::ops::transformers::linear_attention::DeltaNetState",
+]
+
+[residual_stream_extras]
+page = "l-stream"
+cites = ["karpathy2025", "jordan2024", "zhou2024"]
+items = [
+    "bunsen::blocks::transformers::decoders::stack::DecoderStackResidualMix",
+    "bunsen::blocks::transformers::decoders::stack::DecoderStackSides",
+    "bunsen::blocks::transformers::attention::csa::AttentionSides",
+    "bunsen::kits::language::generation::nanochat::NanoChatGpt",
+]
+
+[decoding_state]
+page = "l-cache"
+cites = ["pope2022", "holtzman2020"]
+items = [
+    "bunsen::ops::transformers::attention::KVCache",
+    "bunsen::blocks::transformers::decoders::stack::DecoderStackCache",
+    "bunsen::ops::transformers::linear_attention::DeltaNetCache",
+    "bunsen::kits::support::decoding",
+]
+
+# III · Language families
+
+[llama]
+page = "f-llama"
+cites = ["touvron2023", "touvron2023b", "grattafiori2024llama3"]
+items = [
+    "bunsen::kits::language::generation::llama",
+    "bunsen::kits::language::generation::llama::LlamaContractConfig",
+]
+
+[mllama]
+page = "f-mllama"
+cites = ["meta2024llama32vision", "alayrac2022flamingo"]
+items = [
+    "bunsen::kits::language::generation::mllama",
+    "bunsen::kits::language::generation::mllama::blocks::Mllama",
+]
+
+[nanochat]
+page = "f-nanochat"
+cites = ["karpathy2025", "radford2019"]
+items = [
+    "bunsen::kits::language::generation::nanochat",
+    "bunsen::kits::language::generation::nanochat::NanoChatGpt",
+]
+
+[qwen3]
+page = "f-qwen3"
+cites = ["yang2025qwen3"]
+items = [
+    "bunsen::kits::language::generation::qwen3",
+    "bunsen::kits::language::generation::qwen3::Qwen3ContractConfig",
+]
+
+[gemma]
+page = "f-gemma"
+cites = ["gemma2024", "gemma2024v2", "gemma2025v3"]
+items = [
+    "bunsen::kits::language::generation::gemma",
+    "bunsen::kits::language::generation::gemma::GemmaContractConfig",
+]
+
+[qwen3_5]
+page = "f-qwen35"
+cites = ["qwen2026qwen35", "qwen2025next"]
+items = [
+    "bunsen::kits::language::generation::qwen3_5",
+    "bunsen::kits::language::generation::qwen3_5::Qwen3_5ContractConfig",
+]
+
+[olmicro]
+page = "f-olmicro"
+cites = ["samaga2026olmicro"]
+items = [
+    "bunsen::kits::language::generation::olmo",
+    "bunsen::kits::language::generation::olmo::OlmicroContractConfig",
+]
+
+[olmoe]
+page = "f-olmoe"
+cites = ["muennighoff2024olmoe"]
+items = [
+    "bunsen::kits::language::generation::olmo",
+    "bunsen::kits::language::generation::olmo::OlmoeContractConfig",
+]
+
+[modernbert]
+page = "f-modernbert"
+cites = ["warner2024", "marone2025"]
+items = [
+    "bunsen::kits::language::encoders::modernbert",
+    "bunsen::kits::language::encoders::modernbert::ModernBertModel",
+]
+
+[laya]
+page = "f-laya"
+cites = ["laya2025"]
+items = [
+    "bunsen::kits::language::decision::laya",
+    "bunsen::kits::language::decision::laya::LayaModel",
+]
+
+# IV · Speech
+
+[speech_algebra]
+page = "sp-algebra"
+cites = []
+items = [
+    "bunsen::kits::speech",
+    "bunsen::blocks::transformers::decoders::stack::DecoderStack",
+    "bunsen::blocks::transformers::decoders::causal::CausalDecoderBlock",
+]
+
+[log_mel_front_end]
+page = "s-frontend"
+cites = ["radford2022"]
+items = [
+    "bunsen::kits::speech::support::log_mel",
+    "bunsen::kits::speech::support::nemo::front_end::NemoMelFrontEnd",
+    "bunsen::kits::speech::support::LevelStatistic",
+    "bunsen::ops::signal::kernels::mel",
+]
+
+[audio_stem]
+page = "s-stem"
+cites = ["radford2022", "rekesh2023"]
+items = [
+    "bunsen::blocks::signals::EncoderSubsampling",
+    "bunsen::blocks::signals::DwStridingSubsampling",
+    "bunsen::blocks::signals::FeatureStacking",
+]
+
+[audio_encoder]
+page = "s-encoder"
+cites = []
+items = [
+    "bunsen::blocks::transformers::encoders::SubsampledEncoder",
+    "bunsen::blocks::transformers::encoders::EncoderTransformer",
+    "bunsen::blocks::transformers::decoders::stack::DecoderStack",
+    "bunsen::blocks::transformers::attention::csa::AttentionMask",
+]
+
+[conformer]
+page = "s-conformer"
+cites = ["gulati2020", "dai2019", "rekesh2023"]
+items = [
+    "bunsen::blocks::transformers::encoders::conformer",
+    "bunsen::blocks::transformers::encoders::conformer::ConformerBlock",
+    "bunsen::blocks::transformers::encoders::conformer::ConformerConvolution",
+    "bunsen::blocks::transformers::attention::rel_pos::RelPosSelfAttention",
+]
+
+[audio_bridge]
+page = "s-bridge"
+cites = ["vaswani2017", "peebles2023", "perez2018"]
+items = [
+    "bunsen::blocks::transformers::decoders::cross::CrossDecoderBlock",
+    "bunsen::blocks::transformers::conditioning::AdaptiveScale",
+    "bunsen::kits::speech::asr::voxtral::blocks::VoxtralProjector",
+    "bunsen::kits::speech::asr::parakeet::blocks::TdtJoint",
+]
+
+[transducer]
+page = "s-transducer"
+cites = ["graves2012", "xu2023tdt", "graves2006"]
+items = [
+    "bunsen::kits::speech::asr::parakeet::blocks::TdtJoint",
+    "bunsen::kits::speech::asr::parakeet::blocks::TdtPredictionNetwork",
+    "bunsen::kits::speech::asr::parakeet::TdtGreedyDecoderConfig",
+]
+
+[neural_codec]
+page = "s-codec"
+cites = ["zeghidour2021", "defossez2022", "kumar2023"]
+items = [
+    "bunsen::blocks::quantization::ResidualVectorQuantizer",
+    "bunsen::blocks::quantization::SplitResidualVectorQuantizer",
+    "bunsen::blocks::signals::DacDecoder",
+    "bunsen::kits::speech::tts::qwen3_tts::blocks::Qwen3TtsCodecDecoder",
+    "bunsen::kits::speech::tts::zonos3::blocks::Zonos3Codec",
+    "bunsen::ops::signal::InverseStft",
+]
+
+[code_language_models]
+page = "s-codes"
+cites = ["copet2023", "lee2022rq"]
+items = [
+    "bunsen::blocks::transformers::decoders::depth::DepthDecoder",
+    "bunsen::kits::speech::tts::zonos3::prompt::shear",
+    "bunsen::kits::support::decoding::CodeSampler",
+]
+
+[residual_routes]
+page = "s-routes"
+cites = ["pagliardini2024", "shazeer2017", "wang2024lossfree"]
+items = [
+    "bunsen::blocks::transformers::decoders::attn_res::AttnResRoutes",
+    "bunsen::ops::transformers::attn_res::attn_res_route",
+    "bunsen::blocks::transformers::moe::sparse::SparseMoe",
+    "bunsen::blocks::transformers::moe::router::ChoiceBias",
+]
+
+[speech_streaming]
+page = "s-stream"
+cites = []
+items = [
+    "bunsen::kits::speech::asr::driver::AsrStreamDriver",
+    "bunsen::kits::speech::asr::driver::EmissionPolicy",
+    "bunsen::kits::speech::support::StreamingFeatures",
+]
+
+# IV · Speech families
+
+[whisper]
+page = "f-whisper"
+cites = ["radford2022"]
+items = [
+    "bunsen::kits::speech::asr::whisper",
+    "bunsen::kits::speech::asr::whisper::Whisper",
+]
+
+[qwen3_asr]
+page = "f-qwen3asr"
+cites = ["qwen2025asr"]
+items = [
+    "bunsen::kits::speech::asr::qwen3_asr",
+    "bunsen::kits::speech::asr::qwen3_asr::Qwen3Asr",
+]
+
+[voxtral_realtime]
+page = "f-voxtral"
+cites = ["mistral2026voxtral"]
+items = [
+    "bunsen::kits::speech::asr::voxtral",
+    "bunsen::kits::speech::asr::voxtral::VoxtralRealtime",
+]
+
+[parakeet]
+page = "f-parakeet"
+cites = ["parakeet2025", "xu2023tdt", "rekesh2023"]
+items = [
+    "bunsen::kits::speech::asr::parakeet",
+    "bunsen::kits::speech::asr::parakeet::ParakeetTdt",
+]
+
+[qwen3_tts]
+page = "f-qwen3tts"
+cites = ["qwen2025tts"]
+items = [
+    "bunsen::kits::speech::tts::qwen3_tts",
+    "bunsen::kits::speech::tts::qwen3_tts::blocks::Qwen3TtsModel",
+]
+
+[zonos3]
+page = "f-zonos3"
+cites = ["zyphra2026zonos3"]
+items = [
+    "bunsen::kits::speech::tts::zonos3",
+    "bunsen::kits::speech::tts::zonos3::blocks::Zonos3Lm",
+    "bunsen::kits::speech::tts::zonos3::blocks::Zonos3SpeakerEncoder",
+]

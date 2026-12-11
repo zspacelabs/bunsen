@@ -6,6 +6,10 @@ hand-built HTML and SVG, not mdBook Markdown, and is published beside the Bunsen
 - `pages/`: one HTML fragment per page, with placeholders: `{{fig:name}}`, `{{circuit:key|note}}`,
   `{{cite:key}}`, `{{tree}}`, `{{matrix:…}}`, `{{refs}}`, `{{regnet:…}}`.
 - `references.toml`: the bibliography, one table per work, which `{{cite:key}}` names. Python's `tomllib` reads it.
+- `concepts.toml`: the concept registry, one table per page: its key citations and the bunsen items that
+  realise it, the only file that maps the book's concepts to code. `cargo make doc-links` writes what follows
+  from it (the `#[cfg(doc)]` module `bunsen::modelopedia_registry`, whose intra-doc links fail `cargo doc` on a
+  renamed item), and CI's `source-checks doc-links` holds both files together.
 - `build.py`: the page list, the lineage tree and overview, and the page shell.
 - `img/`: conv nets and vision transformers: figures (`figs.py`, `figs_tx.py`), variant circuits
   (`circuits.py`), and the tree and slot matrices (`build.py`).

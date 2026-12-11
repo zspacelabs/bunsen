@@ -60,6 +60,11 @@ dependencies = ["ensure-ryl"]
 command = "ryl"
 args = ["format", "."]
 
+[tasks.doc-links]
+description = "Rewrite what follows the modelopedia's bibliography and concept registry (`book/modelopedia/*.toml`)"
+command = "cargo"
+args = ["run", "-q", "-p", "source-checks", "--", "doc-links", "--write"]
+
 [tasks.clippy]
 description = "Lint (treat warnings as errors)"
 command = "cargo"
