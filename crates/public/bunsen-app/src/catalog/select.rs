@@ -195,22 +195,9 @@ fn read_selection(
     }
     let mut presets = PresetSelection::default();
     let mut preset_flags = Vec::new();
-    for preset in &args.presets.presets {
-        presets.presets.push(preset.clone());
-        preset_flags.push(format!("--preset {preset}"));
-    }
-    for (id, on, axes) in [
-        ("on", true, &args.presets.on),
-        ("off", false, &args.presets.off),
-    ] {
-        for axis in axes {
-            let flag = format!("--{id} {axis}");
-            let member = stack
-                .bool_axis_member(axis, on)
-                .map_err(|e| format!("`{flag}`: {}", e.problem_message()))?;
-            presets.presets.push(member);
-            preset_flags.push(flag);
-        }
+    for (preset, flag) in args.presets.named(stack).map_err(errors)? {
+        presets.presets.push(preset);
+        preset_flags.push(flag);
     }
     Ok(SelectionFlags {
         stages,

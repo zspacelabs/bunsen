@@ -31,6 +31,7 @@ mod support;
 
 mod command;
 mod inspect;
+mod preset_args;
 mod resolve;
 mod select;
 mod tree;
@@ -38,8 +39,8 @@ mod tree;
 pub use command::{
     CatalogAction,
     CatalogCommand,
-    PresetArgs,
 };
+pub use preset_args::PresetArgs;
 pub use select::{
     SelectArgs,
     SelectionFlags,
