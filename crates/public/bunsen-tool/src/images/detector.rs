@@ -24,6 +24,11 @@ use bunsen::{
 };
 use burn::tensor::Device;
 
+use crate::support::{
+    ModelFit,
+    fetch_fitting,
+};
+
 /// The checkpoint `images detect` loads when none is named.
 pub const DEFAULT_DETECTOR: &str = "ultralytics/yolov8n";
 
@@ -72,15 +77,15 @@ pub fn load_detector(
     })
 }
 
-/// The checkpoint `name`'s files, fetched into `cache`: its id, and the
-/// loaded set.
+/// The checkpoint `name`'s files, fetched into `cache`, held to `fit`
+/// ([`fetch_fitting`]): its id, and the loaded set.
 ///
 /// # Errors
-/// When the factory doesn't build; as resolving, planning and loading the
-/// build.
+/// When the factory doesn't build; as [`fetch_fitting`].
 pub fn fetch_detector(
     name: &str,
+    fit: Option<ModelFit>,
     cache: &ResourceCache,
 ) -> BunsenResult<(String, LoadedResourceSet)> {
-    detector_factory()?.fetch(name, cache)
+    fetch_fitting(&detector_factory()?, name, fit, cache)
 }

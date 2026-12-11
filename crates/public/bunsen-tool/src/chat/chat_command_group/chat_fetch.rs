@@ -1,21 +1,13 @@
 //! `chat fetch`.
 
 use bunsen::errors::BunsenResult;
-use bunsen_app::{
-    cache::WeightsCacheArgs,
-    logging::{
-        LevelFilter,
-        LogArgs,
-        LogPolicy,
-    },
-};
 
 use crate::{
     chat::{
         ChatModelFamily,
         choose_checkpoint,
     },
-    support::ModelFitArgs,
+    support::FetchArgs,
 };
 
 /// Fetches checkpoints into the weights cache.
@@ -26,13 +18,7 @@ use crate::{
 #[derive(clap::Args, Debug)]
 pub struct ChatFetchCommand {
     #[clap(flatten)]
-    logging: LogArgs,
-
-    #[clap(flatten)]
-    cache: WeightsCacheArgs,
-
-    #[clap(flatten)]
-    fit: ModelFitArgs,
+    fetch: FetchArgs,
 
     /// Checkpoints, each as `--model` takes one (`list` shows the names).
     #[arg(required = true)]
@@ -45,15 +31,10 @@ impl ChatFetchCommand {
         &self,
         family: Option<ChatModelFamily>,
     ) -> BunsenResult<()> {
-        self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
-        let cache = self.cache.init()?;
-        let fit = self.fit.fit()?;
-        for name in &self.names {
+        self.fetch.run(&self.names, |name, fit, cache| {
             let (family, name) =
-                choose_checkpoint(family, std::slice::from_ref(name), &Default::default(), fit)?;
-            family.fetch(&name, &cache)?;
-        }
-        Ok(())
+                choose_checkpoint(family, &[name.to_string()], &Default::default(), fit)?;
+            family.fetch(&name, cache)
+        })
     }
 }

@@ -14,7 +14,10 @@ use bunsen::{
         },
         catalog::ResolvedBuild,
         formats::LoadPolicy,
-        resources::ResourceCache,
+        resources::{
+            LoadedResourceSet,
+            ResourceCache,
+        },
     },
     errors::BunsenResult,
     kits::{
@@ -301,26 +304,24 @@ impl ChatModelFamily {
         })
     }
 
-    /// Brings every file of `name` into `cache`, and prints where each one
-    /// is.
+    /// Brings every file of `name` into `cache`: the build's id, and what
+    /// the cache holds for it.
+    ///
+    /// # Errors
+    /// As the factory's [`fetch`](bunsen::data::builds::BuildFactory::fetch).
     pub fn fetch(
         self,
         name: &str,
         cache: &ResourceCache,
-    ) -> BunsenResult<()> {
-        let (id, loaded) = match self {
-            ChatModelFamily::Qwen3 => default_qwen3_factory()?.fetch(name, cache)?,
-            ChatModelFamily::Qwen3_5 => default_qwen3_5_factory()?.fetch(name, cache)?,
-            ChatModelFamily::Gemma => default_gemma_factory()?.fetch(name, cache)?,
-            ChatModelFamily::Llama => default_llama_factory()?.fetch(name, cache)?,
-            ChatModelFamily::NanoChat => default_nanochat_factory()?.fetch(name, cache)?,
-            ChatModelFamily::Olmo => default_olmoe_factory()?.fetch(name, cache)?,
-        };
-        println!("{id}:");
-        for (key, part) in loaded.iter() {
-            println!("  {key}: {}", part.path.display());
+    ) -> BunsenResult<(String, LoadedResourceSet)> {
+        match self {
+            ChatModelFamily::Qwen3 => default_qwen3_factory()?.fetch(name, cache),
+            ChatModelFamily::Qwen3_5 => default_qwen3_5_factory()?.fetch(name, cache),
+            ChatModelFamily::Gemma => default_gemma_factory()?.fetch(name, cache),
+            ChatModelFamily::Llama => default_llama_factory()?.fetch(name, cache),
+            ChatModelFamily::NanoChat => default_nanochat_factory()?.fetch(name, cache),
+            ChatModelFamily::Olmo => default_olmoe_factory()?.fetch(name, cache),
         }
-        Ok(())
     }
 }
 

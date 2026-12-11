@@ -24,6 +24,11 @@ use bunsen::{
 };
 use burn::tensor::Device;
 
+use crate::support::{
+    ModelFit,
+    fetch_fitting,
+};
+
 /// The checkpoint `images depth` loads when none is named.
 pub const DEFAULT_DEPTH_ESTIMATOR: &str = "ultralytics/yolo26n-depth";
 
@@ -73,15 +78,15 @@ pub fn load_depth_estimator(
     })
 }
 
-/// The checkpoint `name`'s files, fetched into `cache`: its id, and the
-/// loaded set.
+/// The checkpoint `name`'s files, fetched into `cache`, held to `fit`
+/// ([`fetch_fitting`]): its id, and the loaded set.
 ///
 /// # Errors
-/// When the factory doesn't build; as resolving, planning and loading the
-/// build.
+/// When the factory doesn't build; as [`fetch_fitting`].
 pub fn fetch_depth_estimator(
     name: &str,
+    fit: Option<ModelFit>,
     cache: &ResourceCache,
 ) -> BunsenResult<(String, LoadedResourceSet)> {
-    depth_estimator_factory()?.fetch(name, cache)
+    fetch_fitting(&depth_estimator_factory()?, name, fit, cache)
 }

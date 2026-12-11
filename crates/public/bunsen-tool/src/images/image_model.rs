@@ -22,6 +22,11 @@ use bunsen::{
 };
 use burn::tensor::Device;
 
+use crate::support::{
+    ModelFit,
+    check_fit,
+};
+
 /// The checkpoint `images classify` and `images embed` load when none is named.
 pub const DEFAULT_IMAGE_MODEL: &str = "timm/resnet50.a1_in1k";
 
@@ -53,15 +58,18 @@ pub fn load_image_model(
 }
 
 /// The checkpoint `name`'s files, fetched into `cache` through its kit's
-/// factory: its id, and the loaded set.
+/// factory, held to `fit` ([`check_fit`]): its id, and the loaded set.
 ///
 /// # Errors
-/// When a kit's factory doesn't build; as resolving, planning and loading
-/// the build.
+/// When a kit's factory doesn't build; as [`check_fit`], and resolving,
+/// planning and loading the build.
 pub fn fetch_image_model(
     name: &str,
+    fit: Option<ModelFit>,
     cache: &ResourceCache,
 ) -> BunsenResult<(String, LoadedResourceSet)> {
     let kits = image_kit_factories()?;
-    image_kit_for(&kits, name).fetch(name, cache)
+    let kit = image_kit_for(&kits, name);
+    check_fit(fit, kit.lookup(name))?;
+    kit.fetch(name, cache)
 }

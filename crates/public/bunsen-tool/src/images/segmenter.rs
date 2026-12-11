@@ -24,6 +24,11 @@ use bunsen::{
 };
 use burn::tensor::Device;
 
+use crate::support::{
+    ModelFit,
+    fetch_fitting,
+};
+
 /// The checkpoint `images segment` loads when none is named.
 pub const DEFAULT_SEGMENTER: &str = "ultralytics/yolo26n-sem";
 
@@ -73,15 +78,15 @@ pub fn load_segmenter(
     })
 }
 
-/// The checkpoint `name`'s files, fetched into `cache`: its id, and the
-/// loaded set.
+/// The checkpoint `name`'s files, fetched into `cache`, held to `fit`
+/// ([`fetch_fitting`]): its id, and the loaded set.
 ///
 /// # Errors
-/// When the factory doesn't build; as resolving, planning and loading the
-/// build.
+/// When the factory doesn't build; as [`fetch_fitting`].
 pub fn fetch_segmenter(
     name: &str,
+    fit: Option<ModelFit>,
     cache: &ResourceCache,
 ) -> BunsenResult<(String, LoadedResourceSet)> {
-    segmenter_factory()?.fetch(name, cache)
+    fetch_fitting(&segmenter_factory()?, name, fit, cache)
 }
