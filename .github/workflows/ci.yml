@@ -102,6 +102,10 @@ jobs:
       # (`crates/dev/source-checks`); any finding fails.
       - name: Interop layout
         run: cargo run -q -p source-checks -- interop
+      # The modelopedia's bibliography and concept registry hold together, and
+      # what follows them is current (`cargo make doc-links` rewrites it).
+      - name: Doc links
+        run: cargo run -q -p source-checks -- doc-links
 
   book:
     name: Book

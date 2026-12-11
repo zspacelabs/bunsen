@@ -78,6 +78,8 @@ uast-pickle = "0.1.4"
 zip = { version = "9.0.4", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 serde-saphyr = { version = "2", default-features = false, features = ["deserialize"] }
 ciborium = "0.2.2"
+# The Bunsen Modelopedia's bibliography and concept registry (`crates/dev/source-checks`).
+toml = "1.2.0"
 
 dashmap = "6.2.1"
 

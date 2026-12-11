@@ -250,6 +250,13 @@ pub mod data;
 pub mod errors;
 #[cfg(feature = "kits")]
 pub mod kits;
+// The Bunsen Modelopedia's concept registry, as intra-doc links that `cargo
+// doc` checks; `cargo make doc-links` writes it from
+// `book/modelopedia/concepts.toml`. Its items include the speech kits and the
+// `store`-gated loaders.
+#[cfg(all(doc, feature = "speech", feature = "store"))]
+#[doc(hidden)]
+pub mod modelopedia_registry;
 pub mod ops;
 pub mod prelude;
 pub mod rust_ext;

@@ -1,6 +1,7 @@
 # The bibliography: the Bunsen Modelopedia's `{{cite:key}}` and the rustdoc citations share these keys.
 #
 # One table per work, sorted by key, one key per URL. A key is `<first author><year>[<suffix>]` for a paper.
+# `source-checks doc-links` holds it to that, and to every work being cited.
 
 [ainslie2023]
 authors = "J. Ainslie, J. Lee-Thorp, M. de Jong, Y. Zemlyanskiy, F. Lebrón, S. Sanghai"
