@@ -20,13 +20,11 @@ use bunsen::{
     },
 };
 use bunsen_app::{
-    cache::WeightsCacheArgs,
-    device::BackendArgs,
-    logging::{
-        LogArgs,
-        LogPolicy,
+    logging::LogPolicy,
+    run::{
+        ModelRun,
+        ModelRunArgs,
     },
-    precision::MinPrecisionArgs,
 };
 use log::LevelFilter;
 use serde::Serialize;
@@ -43,18 +41,7 @@ use crate::{
 #[derive(clap::Args, Debug)]
 pub struct ImagesDepthRunCommand {
     #[clap(flatten)]
-    logging: LogArgs,
-
-    #[clap(flatten)]
-    cache: WeightsCacheArgs,
-
-    /// The device.
-    #[clap(flatten)]
-    device: BackendArgs,
-
-    /// The narrowest float the checkpoint's weights are placed in.
-    #[clap(flatten)]
-    precision: MinPrecisionArgs,
+    run: ModelRunArgs,
 
     /// The checkpoint: a name `images depth list` shows.
     #[arg(long, default_value = DEFAULT_DEPTH_ESTIMATOR)]
@@ -250,12 +237,14 @@ fn write_raw(
 impl ImagesDepthRunCommand {
     /// Estimates the images' depth and prints its range.
     pub fn run(&self) -> BunsenResult<()> {
-        self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
-        let cache = self.cache.init()?;
-        let device = self.device.open()?;
-        let loaded =
-            load_depth_estimator(&self.model, &cache, &device, self.precision.load_policy())?;
+        let ModelRun {
+            cache,
+            device,
+            policy,
+        } = self
+            .run
+            .start(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+        let loaded = load_depth_estimator(&self.model, &cache, &device, policy)?;
         let map_dir = self.map_dir()?;
         let maps =
             try_estimate_depth_files(loaded.model.as_ref(), &loaded.card, &self.images, &device)?;

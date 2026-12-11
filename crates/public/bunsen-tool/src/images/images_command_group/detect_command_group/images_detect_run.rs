@@ -21,13 +21,11 @@ use bunsen::{
     },
 };
 use bunsen_app::{
-    cache::WeightsCacheArgs,
-    device::BackendArgs,
-    logging::{
-        LogArgs,
-        LogPolicy,
+    logging::LogPolicy,
+    run::{
+        ModelRun,
+        ModelRunArgs,
     },
-    precision::MinPrecisionArgs,
 };
 use log::LevelFilter;
 use serde::Serialize;
@@ -44,18 +42,7 @@ use crate::{
 #[derive(clap::Args, Debug)]
 pub struct ImagesDetectRunCommand {
     #[clap(flatten)]
-    logging: LogArgs,
-
-    #[clap(flatten)]
-    cache: WeightsCacheArgs,
-
-    /// The device.
-    #[clap(flatten)]
-    device: BackendArgs,
-
-    /// The narrowest float the checkpoint's weights are placed in.
-    #[clap(flatten)]
-    precision: MinPrecisionArgs,
+    run: ModelRunArgs,
 
     /// The checkpoint: a name `images detect list` shows.
     #[arg(long, default_value = DEFAULT_DETECTOR)]
@@ -219,11 +206,14 @@ fn write_png(
 impl ImagesDetectRunCommand {
     /// Detects the images' objects and prints them.
     pub fn run(&self) -> BunsenResult<()> {
-        self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
-        let cache = self.cache.init()?;
-        let device = self.device.open()?;
-        let mut loaded = load_detector(&self.model, &cache, &device, self.precision.load_policy())?;
+        let ModelRun {
+            cache,
+            device,
+            policy,
+        } = self
+            .run
+            .start(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+        let mut loaded = load_detector(&self.model, &cache, &device, policy)?;
         let mut detection = loaded.card.detection.take().ok_or_else(|| {
             BunsenError::unsupported(format!("{}: a model with no detection decode", self.model))
         })?;

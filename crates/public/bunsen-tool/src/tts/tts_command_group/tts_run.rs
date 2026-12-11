@@ -1,7 +1,6 @@
 //! `tts run`.
 
 use std::{
-    io::Read,
     path::PathBuf,
     time::{
         Instant,
@@ -14,7 +13,6 @@ use bunsen::{
     errors::{
         BunsenError,
         BunsenResult,
-        sys_at,
     },
     kits::{
         speech::tts::{
@@ -36,25 +34,22 @@ use bunsen::{
     },
     support::audio::save_wav_mono,
 };
-use bunsen_app::logging::{
-    LogArgs,
-    LogPolicy,
-};
+use bunsen_app::logging::LogPolicy;
 use log::LevelFilter;
 
-use crate::tts::{
-    TtsFamily,
-    TtsLoaded,
-    TtsModelArgs,
-    read_voice_file,
+use crate::{
+    support::text_or_stdin,
+    tts::{
+        TtsFamily,
+        TtsLoaded,
+        TtsModelArgs,
+        read_voice_file,
+    },
 };
 
 /// Speaks a text, to a WAV file.
 #[derive(clap::Args, Debug)]
 pub struct TtsRunCommand {
-    #[clap(flatten)]
-    logging: LogArgs,
-
     /// The checkpoint, and how it loads.
     #[clap(flatten)]
     model: TtsModelArgs,
@@ -194,8 +189,9 @@ impl TtsRunCommand {
     /// Speaks the text; first, `--select-help` and `--model list`
     /// ([`TtsModelArgs::answer_early`](crate::tts::TtsModelArgs::answer_early)).
     pub fn run(&self) -> BunsenResult<()> {
-        self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+        self.model
+            .run
+            .init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         if self.model.answer_early()? {
             return Ok(());
         }
@@ -337,15 +333,8 @@ impl TtsRunCommand {
     /// [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal) for no text; a
     /// read's failure.
     fn read_text(&self) -> BunsenResult<String> {
-        let text = if self.text.is_empty() {
-            let mut text = String::new();
-            std::io::stdin()
-                .read_to_string(&mut text)
-                .map_err(sys_at("read", "stdin"))?;
-            text
-        } else {
-            self.text.join(" ")
-        };
+        let words = (!self.text.is_empty()).then(|| self.text.join(" "));
+        let text = text_or_stdin(words.as_deref())?;
         if text.trim().is_empty() {
             return Err(BunsenError::illegal("no text to speak"));
         }

@@ -7,13 +7,11 @@ use bunsen::{
     kits::images::classification::driver::classify_files,
 };
 use bunsen_app::{
-    cache::WeightsCacheArgs,
-    device::BackendArgs,
-    logging::{
-        LogArgs,
-        LogPolicy,
+    logging::LogPolicy,
+    run::{
+        ModelRun,
+        ModelRunArgs,
     },
-    precision::MinPrecisionArgs,
 };
 use log::LevelFilter;
 use serde::Serialize;
@@ -30,18 +28,7 @@ use crate::{
 #[derive(clap::Args, Debug)]
 pub struct ImagesClassifyRunCommand {
     #[clap(flatten)]
-    logging: LogArgs,
-
-    #[clap(flatten)]
-    cache: WeightsCacheArgs,
-
-    /// The device.
-    #[clap(flatten)]
-    device: BackendArgs,
-
-    /// The narrowest float the checkpoint's weights are placed in.
-    #[clap(flatten)]
-    precision: MinPrecisionArgs,
+    run: ModelRunArgs,
 
     /// The checkpoint: a name `images classify list` shows, or
     /// `hf:timm/<repo>`.
@@ -92,11 +79,14 @@ pub struct ClassScore {
 impl ImagesClassifyRunCommand {
     /// Classifies the images and prints their classes.
     pub fn run(&self) -> BunsenResult<()> {
-        self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
-        let cache = self.cache.init()?;
-        let device = self.device.open()?;
-        let loaded = load_image_model(&self.model, &cache, &device, self.precision.load_policy())?;
+        let ModelRun {
+            cache,
+            device,
+            policy,
+        } = self
+            .run
+            .start(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+        let loaded = load_image_model(&self.model, &cache, &device, policy)?;
         if loaded.model.n_classes() == 0 {
             return Err(bunsen::errors::BunsenError::unsupported(format!(
                 "{}: a headless image tower has no classes; `bunsen-tool images embed` writes its \

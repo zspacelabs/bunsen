@@ -11,6 +11,8 @@
 //!   accelerated device's threads pinned under one L3 cache by default.
 //! - [`precision`]: `--min-precision`, a floor under a loaded model's dtypes,
 //!   and `--init-dtype`, the dtype a program creates its own tensors in.
+//! - [`run`]: a model run's flags (logging, cache, device, load floor) as one
+//!   group, and the run they open.
 //! - [`shards`]: dataset shard selection and fetch policy.
 //!
 //! An example's backend features forward here (`wgpu = ["bunsen-app/wgpu"]`),
@@ -25,4 +27,5 @@ pub mod device;
 pub mod logging;
 pub mod placement;
 pub mod precision;
+pub mod run;
 pub mod shards;

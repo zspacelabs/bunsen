@@ -23,10 +23,9 @@ use bunsen::{
         TtsVoiceReference,
     },
 };
-use bunsen_app::{
-    cache::WeightsCacheArgs,
-    device::BackendArgs,
-    precision::MinPrecisionArgs,
+use bunsen_app::run::{
+    ModelRun,
+    ModelRunArgs,
 };
 
 use crate::{
@@ -49,18 +48,9 @@ pub const TTS_VOICE_FILE_SUFFIX: &str = ".voice.safetensors";
 /// The flags that choose a TTS checkpoint and load it.
 #[derive(clap::Args, Debug)]
 pub struct TtsModelArgs {
+    /// Logging, the cache, the device and the load floor.
     #[clap(flatten)]
-    pub cache: WeightsCacheArgs,
-
-    /// The device. A model loads at the precision it ships in where the
-    /// device accelerates it, else in f32 (`LoadPolicy::performance`);
-    /// `--min-precision` puts a floor under that.
-    #[clap(flatten)]
-    pub device: BackendArgs,
-
-    /// The narrowest float the checkpoint's weights are placed in.
-    #[clap(flatten)]
-    pub precision: MinPrecisionArgs,
+    pub run: ModelRunArgs,
 
     /// The checkpoint, chosen among every TTS family's builds by `--model`
     /// and `--select`; the default checkpoint when nothing is named.
@@ -103,7 +93,7 @@ impl TtsModelArgs {
             || tts_menu(self.family),
             || {
                 self.choose
-                    .open_fit(&self.device, self.precision.load_policy())
+                    .open_fit(&self.run.device, self.run.load_policy())
             },
             &[],
         )
@@ -118,10 +108,13 @@ impl TtsModelArgs {
         &self,
         driver: impl FnOnce(TtsFamily) -> BunsenResult<TtsDriverConfig>,
     ) -> BunsenResult<TtsLoaded> {
-        let cache = self.cache.init()?;
-        let device = self.device.open()?;
+        let ModelRun {
+            cache,
+            device,
+            policy,
+        } = self.run.open()?;
         let flags = self.choose.flags(&[])?;
-        let fit = self.choose.fit(&device, self.precision.load_policy());
+        let fit = self.choose.fit(&device, policy);
         let (mut model, family) = choose_tts_model(&self.choose.model, &flags, self.family, fit)?;
         if !flags.presets.presets.is_empty() {
             let presets: Vec<&str> = flags.presets.presets.iter().map(String::as_str).collect();
@@ -134,7 +127,7 @@ impl TtsModelArgs {
             &model,
             &cache,
             &device,
-            self.precision.load_policy(),
+            policy,
             driver(family)?,
             &self.family_flags,
         )?;

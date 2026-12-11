@@ -9,10 +9,7 @@ use bunsen::{
         TtsVoiceReference,
     },
 };
-use bunsen_app::logging::{
-    LogArgs,
-    LogPolicy,
-};
+use bunsen_app::logging::LogPolicy;
 use log::LevelFilter;
 
 use crate::tts::{
@@ -23,9 +20,6 @@ use crate::tts::{
 /// Builds one checkpoint's voice file from a voice reference.
 #[derive(clap::Args, Debug)]
 pub struct TtsBuildVoiceCommand {
-    #[clap(flatten)]
-    logging: LogArgs,
-
     /// The voice reference (`tts collect-voice` makes one).
     pub reference_dir: PathBuf,
 
@@ -54,8 +48,9 @@ impl TtsBuildVoiceCommand {
     /// As [`TtsVoiceReference::read_dir`], the model's load and `build_voice`,
     /// and the voice's write.
     pub fn run(&self) -> BunsenResult<()> {
-        self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+        self.model
+            .run
+            .init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         if self.model.answer_early()? {
             return Ok(());
         }

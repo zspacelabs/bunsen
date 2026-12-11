@@ -1,11 +1,6 @@
 //! `chat run`.
 
-use std::io::Read;
-
-use bunsen::errors::{
-    BunsenResult,
-    sys_at,
-};
+use bunsen::errors::BunsenResult;
 
 use crate::{
     chat::{
@@ -13,7 +8,10 @@ use crate::{
         ChatModelFamily,
         ChatModelFamilyFlags,
     },
-    support::log_build,
+    support::{
+        log_build,
+        text_or_stdin,
+    },
 };
 
 /// Answers one prompt; `F` is the family's own generation flags.
@@ -40,16 +38,7 @@ impl<F: ChatModelFamilyFlags> ChatRunCommand<F> {
         if self.flags.answer_early(family, &self.family.presets())? {
             return Ok(());
         }
-        let prompt = match &self.prompt {
-            Some(prompt) => prompt.clone(),
-            None => {
-                let mut text = String::new();
-                std::io::stdin()
-                    .read_to_string(&mut text)
-                    .map_err(sys_at("read", "stdin"))?;
-                text
-            }
-        };
+        let prompt = text_or_stdin(self.prompt.as_deref())?;
         let prompt = prompt.trim_end();
         let (device, chat, model, build) = self.flags.load(family, &self.family.presets())?;
         log_build(&model, &build);
