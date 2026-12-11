@@ -1,4 +1,4 @@
-//! `decide list`.
+//! `language decide list`.
 
 use bunsen::{
     errors::BunsenResult,

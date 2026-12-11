@@ -1,4 +1,4 @@
-//! Speech to text, and who spoke when, as `bunsen-tool asr` runs them.
+//! Speech to text, and who spoke when, as `bunsen-tool speech` runs them.
 //!
 //! - [`AsrConstruct`] and [`AsrConstructConfig`]: presets, a model chosen by
 //!   what it is for (the task, the speech, the latency) rather than by which
@@ -14,7 +14,8 @@
 //!   and speaker turns.
 //! - [`publish`]: where a transcript goes (stdout, a file, a webhook, an MQTT
 //!   broker), and in which form (text, JSON lines, RTTM).
-//! - [`AsrCommandGroup`]: the `asr` command tree.
+//! - [`AsrCommandGroup`] and [`AsrDiarizeCommandGroup`]: the `speech
+//!   transcribe` and `speech diarize` command trees.
 
 mod asr_command_group;
 mod construct;

@@ -1,4 +1,4 @@
-//! `tts clone`.
+//! `speech speak clone`.
 
 use std::path::PathBuf;
 
@@ -19,7 +19,8 @@ use crate::tts::{
     TtsVoiceOutArgs,
 };
 
-/// Clones a voice from clips: `tts collect-voice`, then `tts build-voice`.
+/// Clones a voice from clips: `speech speak collect-voice`, then `speech speak
+/// build-voice`.
 #[derive(clap::Args, Debug)]
 pub struct TtsCloneCommand {
     /// The reference directory to make, new or empty.

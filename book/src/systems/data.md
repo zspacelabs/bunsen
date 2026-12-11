@@ -59,9 +59,9 @@ reads, checks and queries the catalog. Each family's `list` shows its
 builds, their presets, and where each one's files stand, and its `fetch`
 brings a model's resources local. Every `--model` takes a lookup expression,
 and `--preset` adds to its box; a name no provider has fails with the names
-nearest it, as "did you mean?"; `bunsen-tool asr family whisper inspect`
+nearest it, as "did you mean?"; `bunsen-tool speech transcribe inspect`
 checks a checkpoint against the geometry its build states, and
-`bunsen-tool asr family whisper prefabs` lists the geometries;
+`bunsen-tool speech transcribe prefabs` lists the geometries;
 `bunsen-tool cache` lists and clears what the cache holds.
 [Loading builds](./data/builds.md) explains how Whisper's builds, prefabs
 and resources fit together.

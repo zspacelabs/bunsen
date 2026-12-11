@@ -1,38 +1,70 @@
 use clap::Parser;
 
-use super::command_group::AsrSubCommand;
-use crate::asr::{
-    Mode,
-    presets,
-    shell_line,
+use crate::{
+    asr::{
+        AsrFamily,
+        Mode,
+        presets,
+        shell_line,
+        whisper::WhisperFlags,
+    },
+    speech::SpeechCommandGroup,
 };
 
-/// `asr`'s commands alone, as `bunsen-tool asr` parses them.
+/// `speech`'s commands alone, as `bunsen-tool speech` parses them.
 #[derive(clap::Parser, Debug)]
 struct Args {
-    #[clap(subcommand)]
-    command: AsrSubCommand,
+    #[command(flatten)]
+    speech: SpeechCommandGroup,
 }
 
-/// Each family parses its own `list` and `transcribe`.
+/// `argv` after `speech`, parsed.
+fn parse(argv: &[&str]) -> Result<Args, clap::Error> {
+    Args::try_parse_from([&["speech"], argv].concat())
+}
+
+const FAMILIES: [&str; 4] = ["parakeet", "qwen3-asr", "voxtral", "whisper"];
+
+/// `transcribe` lists and runs each family's models under `--family`; the
+/// family subgroups are gone.
 #[test]
-fn test_families_parse() {
-    for family in ["parakeet", "qwen3-asr", "voxtral", "whisper"] {
-        Args::try_parse_from(["asr", "family", family, "list"]).unwrap();
-        Args::try_parse_from(["asr", "family", family, "transcribe", "a.wav"]).unwrap();
+fn test_transcribe_families_parse() {
+    parse(&["transcribe", "list"]).unwrap();
+    for family in FAMILIES {
+        parse(&["transcribe", "list", "--family", family]).unwrap();
+        parse(&["transcribe", "run", "--family", family, "a.wav"]).unwrap();
+        assert!(parse(&["transcribe", "family", family, "transcribe", "a.wav"]).is_err());
     }
-    assert!(Args::try_parse_from(["asr", "silero", "list"]).is_err());
-    // The diarizer: its presets and its outputs, one at a time.
-    Args::try_parse_from(["asr", "diarize", "list"]).unwrap();
-    Args::try_parse_from([
-        "asr",
+    assert!(parse(&["transcribe", "list", "--family", "silero"]).is_err());
+    // `--family` names the model in place of a preset's need.
+    for flag in [
+        &["--preset", "en"][..],
+        &["--speech", "en"],
+        &["--task", "translate"],
+        &["--quality", "fast"],
+        &["--language", "de"],
+    ] {
+        let argv = [
+            &["transcribe", "run", "--family", "whisper"],
+            flag,
+            &["a.wav"],
+        ]
+        .concat();
+        assert!(parse(&argv).is_err(), "{flag:?}");
+    }
+}
+
+/// `diarize`'s commands: its presets and its outputs, one at a time.
+#[test]
+fn test_diarize_parses() {
+    parse(&["diarize", "list"]).unwrap();
+    parse(&[
         "diarize",
         "fetch",
         "nvidia/sortformer/nemotron-3-diarization",
     ])
     .unwrap();
-    Args::try_parse_from([
-        "asr",
+    parse(&[
         "diarize",
         "run",
         "--preset",
@@ -44,46 +76,55 @@ fn test_families_parse() {
     // Its latency and post-processing are the model's presets, not flags.
     for flag in ["--latency", "--postprocess"] {
         assert!(
-            Args::try_parse_from(["asr", "diarize", "run", flag, "low", "a.wav"]).is_err(),
+            parse(&["diarize", "run", flag, "low", "a.wav"]).is_err(),
             "{flag}"
         );
     }
-    assert!(Args::try_parse_from(["asr", "diarize", "run", "--rttm", "--json", "a.wav"]).is_err());
-    assert!(Args::try_parse_from(["asr", "diarize", "run"]).is_err());
-    assert!(Args::try_parse_from(["asr", "diarize", "transcribe", "a.wav"]).is_err());
-    // Every family diarizes: `--diarize` alone is the default model, and
-    // never takes the file that follows it.
-    for family in ["parakeet", "qwen3-asr", "voxtral", "whisper"] {
-        let Args { command: parsed } =
-            Args::try_parse_from(["asr", "family", family, "transcribe", "--diarize", "a.wav"])
-                .unwrap();
+    assert!(parse(&["diarize", "run", "--rttm", "--json", "a.wav"]).is_err());
+    assert!(parse(&["diarize", "run"]).is_err());
+    assert!(parse(&["diarize", "transcribe", "a.wav"]).is_err());
+}
+
+/// Every family diarizes: `--diarize` alone is the default model, and never
+/// takes the file that follows it.
+#[test]
+fn test_every_family_diarizes() {
+    for family in FAMILIES {
+        let parsed = parse(&[
+            "transcribe",
+            "run",
+            "--family",
+            family,
+            "--diarize",
+            "a.wav",
+        ])
+        .unwrap();
         let debug = format!("{parsed:?}");
         assert!(
             debug.contains("nvidia/sortformer/nemotron-3-diarization"),
             "{debug}"
         );
         assert!(debug.contains("\"a.wav\""), "{debug}");
-        Args::try_parse_from([
-            "asr",
-            "family",
-            family,
+        parse(&[
             "transcribe",
+            "run",
+            "--family",
+            family,
             "--diarize=nvidia/sortformer/nemotron-3-diarization[very-low]",
             "--rttm",
             "a.wav",
         ])
         .unwrap();
         assert!(
-            Args::try_parse_from(["asr", "family", family, "transcribe", "--rttm", "a.wav"])
-                .is_err(),
+            parse(&["transcribe", "run", "--family", family, "--rttm", "a.wav"]).is_err(),
             "{family}: --rttm without --diarize"
         );
         assert!(
-            Args::try_parse_from([
-                "asr",
-                "family",
-                family,
+            parse(&[
                 "transcribe",
+                "run",
+                "--family",
+                family,
                 "--diarize",
                 "--diarize-latency",
                 "low",
@@ -93,14 +134,19 @@ fn test_families_parse() {
             "{family}: --diarize-latency"
         );
     }
-    // Whisper's own: its paths, a checkpoint path, inspect and prefabs;
-    // its policy is the model's (`--model 'openai/whisper/tiny{timestamps:
-    // true}'`).
-    Args::try_parse_from([
-        "asr",
-        "family",
-        "whisper",
+}
+
+/// Whisper's own: its paths, a checkpoint path, `inspect` and `prefabs`; its
+/// policy is the model's (`--model 'openai/whisper/tiny{timestamps: true}'`).
+/// Its paths parse on any family's command, and are refused on another
+/// family's model when it runs.
+#[test]
+fn test_whisper_flags() {
+    parse(&[
         "transcribe",
+        "run",
+        "--family",
+        "whisper",
         "--vocab",
         "v.tiktoken",
         "--upstream-cache-dir",
@@ -110,13 +156,30 @@ fn test_families_parse() {
         "a.wav",
     ])
     .unwrap();
-    Args::try_parse_from(["asr", "family", "whisper", "inspect", "openai/whisper/tiny"]).unwrap();
-    Args::try_parse_from(["asr", "family", "whisper", "prefabs"]).unwrap();
-    assert!(Args::try_parse_from(["asr", "family", "parakeet", "inspect", "x"]).is_err());
-    // The policy flags are gone from every family.
+    parse(&["transcribe", "inspect", "openai/whisper/tiny"]).unwrap();
+    parse(&["transcribe", "prefabs"]).unwrap();
+
+    let none = WhisperFlags::default();
+    let vocab = WhisperFlags {
+        vocab: Some("v.tiktoken".into()),
+        ..Default::default()
+    };
+    for family in AsrFamily::ALL {
+        none.check_family(family).unwrap();
+    }
+    vocab.check_family(AsrFamily::Whisper).unwrap();
+    let error = vocab.check_family(AsrFamily::Parakeet).unwrap_err();
+    assert!(
+        error.to_string().contains("--vocab is Whisper's"),
+        "{error}"
+    );
+}
+
+/// The policy flags are gone from every family: each family's policy is its
+/// model's patch.
+#[test]
+fn test_policy_is_the_models() {
     for (family, flag) in [
-        ("whisper", "--language=de"),
-        ("whisper", "--task=translate"),
         ("whisper", "--beam-size=1"),
         ("whisper", "--timestamps"),
         ("whisper", "--max-tokens=100"),
@@ -126,25 +189,49 @@ fn test_families_parse() {
         ("qwen3-asr", "--window-seconds=20"),
         ("voxtral", "--window-seconds=20"),
         ("voxtral", "--delay-ms=960"),
+        ("parakeet", "--batch=2"),
     ] {
         assert!(
-            Args::try_parse_from(["asr", "family", family, "transcribe", flag, "a.wav"]).is_err(),
+            parse(&["transcribe", "run", "--family", family, flag, "a.wav"]).is_err(),
             "{family} {flag}"
         );
     }
-    // Every family fetches, at least one name.
-    for family in ["parakeet", "qwen3-asr", "voxtral", "whisper"] {
-        Args::try_parse_from(["asr", "family", family, "fetch", "--verify", "a", "b"]).unwrap();
-        assert!(Args::try_parse_from(["asr", "family", family, "fetch"]).is_err());
-    }
-    // Every family listens live, under any emission.
-    #[cfg(feature = "live")]
-    for family in ["parakeet", "qwen3-asr", "voxtral", "whisper"] {
-        Args::try_parse_from([
-            "asr",
-            "family",
+    parse(&[
+        "transcribe",
+        "run",
+        "--family",
+        "parakeet",
+        "--model",
+        "fermion/phonon-2{window_seconds: 20}",
+        "a.wav",
+    ])
+    .unwrap();
+}
+
+/// `fetch` takes at least one name, of `--family` or the family that lists
+/// it; every family takes an emission, and listens live under any.
+#[test]
+fn test_fetch_emission_and_live() {
+    parse(&["transcribe", "fetch", "--verify", "a", "b"]).unwrap();
+    assert!(parse(&["transcribe", "fetch"]).is_err());
+    for family in FAMILIES {
+        parse(&["transcribe", "fetch", "--family", family, "--verify", "a"]).unwrap();
+        parse(&[
+            "transcribe",
+            "run",
+            "--family",
             family,
+            "--emission",
+            "conservative",
+            "a.wav",
+        ])
+        .unwrap();
+        #[cfg(feature = "live")]
+        parse(&[
+            "transcribe",
             "live",
+            "--family",
+            family,
             "--emission",
             "drafting",
             "--chunk-ms",
@@ -154,62 +241,15 @@ fn test_families_parse() {
         ])
         .unwrap();
     }
-    // Every family takes an emission.
-    for family in ["parakeet", "qwen3-asr", "voxtral", "whisper"] {
-        Args::try_parse_from([
-            "asr",
-            "family",
-            family,
-            "transcribe",
-            "--emission",
-            "conservative",
-            "a.wav",
-        ])
-        .unwrap();
-    }
-    // Each family's flags are its own; its policy is its model's patch.
-    Args::try_parse_from([
-        "asr",
-        "family",
-        "parakeet",
-        "transcribe",
-        "--model",
-        "fermion/phonon-2{window_seconds: 20}",
-        "a.wav",
-    ])
-    .unwrap();
-    assert!(
-        Args::try_parse_from([
-            "asr",
-            "family",
-            "parakeet",
-            "transcribe",
-            "--batch",
-            "2",
-            "a.wav"
-        ])
-        .is_err()
-    );
-    assert!(
-        Args::try_parse_from([
-            "asr",
-            "family",
-            "parakeet",
-            "transcribe",
-            "--language",
-            "en",
-            "a.wav"
-        ])
-        .is_err()
-    );
 }
-/// The presets' commands parse; the families are under `family` alone.
+
+/// The presets' commands parse.
 #[test]
-fn test_profiles_parse() {
-    Args::try_parse_from(["asr", "transcribe", "a.wav"]).unwrap();
-    Args::try_parse_from([
-        "asr",
+fn test_presets_parse() {
+    parse(&["transcribe", "run", "a.wav"]).unwrap();
+    parse(&[
         "transcribe",
+        "run",
         "--preset",
         "multi",
         "--language",
@@ -224,11 +264,11 @@ fn test_profiles_parse() {
         "b.wav",
     ])
     .unwrap();
-    assert!(Args::try_parse_from(["asr", "transcribe"]).is_err());
+    assert!(parse(&["transcribe", "run"]).is_err());
     // The slots: the engine's model and the VAD.
-    Args::try_parse_from([
-        "asr",
+    parse(&[
         "transcribe",
+        "run",
         "--model",
         "fermion/phonon-1",
         "--vad",
@@ -236,21 +276,21 @@ fn test_profiles_parse() {
         "a.wav",
     ])
     .unwrap();
-    Args::try_parse_from([
-        "asr",
-        "family",
-        "whisper",
+    parse(&[
         "transcribe",
+        "run",
+        "--family",
+        "whisper",
         "--vad",
         "silero/vad-16k[silero]",
         "a.wav",
     ])
     .unwrap();
     // `--opt` is gone: a model's settings are its expression's.
-    assert!(Args::try_parse_from(["asr", "transcribe", "--opt", "beam-size=1", "a.wav"]).is_err());
+    assert!(parse(&["transcribe", "run", "--opt", "beam-size=1", "a.wav"]).is_err());
     #[cfg(feature = "live")]
-    Args::try_parse_from([
-        "asr",
+    parse(&[
+        "transcribe",
         "live",
         "--preset",
         "translate-en",
@@ -267,27 +307,18 @@ fn test_profiles_parse() {
         &["presets", "show", "en", "multi"],
         &["presets", "fetch", "--verify", "en"],
     ] {
-        let mut full = vec!["asr"];
-        full.extend_from_slice(argv);
-        Args::try_parse_from(full).unwrap();
+        parse(&[&["transcribe"], argv].concat()).unwrap();
     }
-    assert!(Args::try_parse_from(["asr", "presets", "fetch"]).is_err());
-    // `presets` and `--profile` are gone, with no alias.
-    assert!(Args::try_parse_from(["asr", "profiles"]).is_err());
-    assert!(Args::try_parse_from(["asr", "transcribe", "--profile", "en", "a.wav"]).is_err());
-    // The families moved under `family`.
-    for family in ["parakeet", "qwen3-asr", "voxtral", "whisper"] {
-        assert!(
-            Args::try_parse_from(["asr", family, "transcribe", "a.wav"]).is_err(),
-            "{family}"
-        );
-    }
+    assert!(parse(&["transcribe", "presets", "fetch"]).is_err());
+    // `profiles` and `--profile` are gone, with no alias.
+    assert!(parse(&["transcribe", "profiles"]).is_err());
+    assert!(parse(&["transcribe", "run", "--profile", "en", "a.wav"]).is_err());
 }
 
-/// Each recipe's family command line, as `presets show` prints it,
-/// parses as that command.
+/// Each recipe's family command line, as `presets show` prints it, parses
+/// as that command: `--family`'s.
 #[test]
-fn test_profile_command_lines_parse() {
+fn test_preset_command_lines_parse() {
     for preset in presets() {
         for mode in [Mode::Offline, Mode::Live] {
             #[cfg(not(feature = "live"))]
@@ -299,12 +330,13 @@ fn test_profile_command_lines_parse() {
             if mode == Mode::Offline {
                 line.push("a.wav".into());
             }
-            // `bunsen-tool asr ...`: `asr`'s own parser takes `asr` as the
-            // program name, so the line parses from its second word.
-            assert_eq!(line[..2], ["bunsen-tool", "asr"]);
-            let Args { command } = Args::try_parse_from(&line[1..])
+            // `bunsen-tool speech ...`: `speech`'s own parser takes `speech`
+            // as the program name, so the line parses from its second word.
+            assert_eq!(line[..3], ["bunsen-tool", "speech", "transcribe"]);
+            let parsed = Args::try_parse_from(&line[1..])
                 .unwrap_or_else(|e| panic!("{}: {e}", shell_line(&line)));
-            assert!(matches!(&command, AsrSubCommand::Family(_)), "{command:?}");
+            let debug = format!("{parsed:?}");
+            assert!(debug.contains("family: Some("), "{debug}");
         }
     }
 }

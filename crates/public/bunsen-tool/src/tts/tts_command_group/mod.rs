@@ -1,4 +1,4 @@
-//! `bunsen-tool tts`: the command group.
+//! `bunsen-tool speech speak`: the command group.
 
 mod tts_build_voice;
 mod tts_clone;

@@ -1,4 +1,4 @@
-//! `asr family <family> list` and `asr diarize list`.
+//! `speech diarize list`.
 
 use bunsen::errors::BunsenResult;
 

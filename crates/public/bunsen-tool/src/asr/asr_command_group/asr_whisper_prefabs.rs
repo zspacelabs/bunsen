@@ -1,4 +1,4 @@
-//! `asr family whisper prefabs`.
+//! `speech transcribe prefabs`.
 
 use bunsen::{
     data::pretrained::Prefabs,

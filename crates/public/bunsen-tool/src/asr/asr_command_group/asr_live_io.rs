@@ -1,4 +1,4 @@
-//! `asr family <family> live`, and what `asr live` shares.
+//! [`AsrLiveIo`]: what `speech transcribe live` listens to and runs on.
 
 use bunsen::{
     data::resources::ResourceCache,
@@ -13,7 +13,6 @@ use bunsen::{
 };
 use bunsen_app::{
     cache::WeightsCacheArgs,
-    catalog::PresetArgs,
     device::BackendArgs,
     logging::{
         LevelFilter,
@@ -28,11 +27,9 @@ use crate::{
         AsrFamily,
         AsrSpeakerArgs,
         Driver,
-        Emission,
         FamilyFlags,
         Stream,
         Streaming,
-        VadArgs,
         publish::{
             Clock,
             Event,
@@ -43,65 +40,12 @@ use crate::{
     },
     support::{
         CaptureArgs,
-        builtin_catalog,
         log_build,
     },
 };
 
-/// Transcribes the microphone, as it speaks, through the family's stream
-/// driver.
-///
-/// The host's default input device (or `--input-device`) is opened at the
-/// model's rate when it offers that, and at its own default rate
-/// otherwise, resampled here. The capture callback hands its buffers,
-/// downmixed to mono, to the main thread, which batches them into pushes,
-/// anchors the stream's clock at each push's capture time, and publishes
-/// what the driver emits (`--publish`): each decode's statements, by default
-/// a line each on stdout, and, under `--emission drafting`, a draft of the
-/// speech so far, on stderr and redrawn in place on a terminal. Times are
-/// the wall clock's: the stream's start is when capture began. Ctrl-C, or
-/// `--seconds`, ends the stream
-/// cleanly: the speech past the last commit is decoded before the process
-/// exits.
-#[derive(clap::Args, Debug)]
-pub struct AsrKitLiveCommand<F: clap::Args> {
-    /// The model, as a lookup expression; the family's default when omitted.
-    ///
-    /// The expression also names its presets and patches its policy
-    /// (`'openai/small[translate]{beam_size: 1}'`): `list` shows the names
-    /// and presets. Whisper also takes a checkpoint's path.
-    #[arg(long, value_name = "EXPR")]
-    pub model: Option<String>,
-
-    #[clap(flatten)]
-    pub presets: PresetArgs,
-
-    /// When to decode.
-    ///
-    /// A microphone has no end, so by default each speech region is decoded
-    /// as it closes.
-    #[arg(long, value_enum, default_value_t = Emission::Conservative)]
-    pub emission: Emission,
-
-    /// Milliseconds of audio per push.
-    ///
-    /// The capture callbacks, which arrive every few milliseconds, are
-    /// batched to this.
-    #[arg(long, default_value_t = 250)]
-    pub chunk_ms: usize,
-
-    #[clap(flatten)]
-    pub vad: VadArgs,
-
-    #[clap(flatten)]
-    pub flags: F,
-
-    #[clap(flatten)]
-    pub io: AsrLiveIo,
-}
-
-/// What `live` listens to and runs on, whichever model it runs: the options
-/// a family's command and a preset's share.
+/// What `speech transcribe live` listens to and runs on, whichever model it
+/// runs.
 #[derive(clap::Args, Debug)]
 pub struct AsrLiveIo {
     #[clap(flatten)]
@@ -125,26 +69,6 @@ pub struct AsrLiveIo {
 
     #[clap(flatten)]
     pub capture: CaptureArgs,
-}
-
-impl<F: clap::Args + FamilyFlags> AsrKitLiveCommand<F> {
-    pub fn run(
-        &self,
-        family: AsrFamily,
-    ) -> BunsenResult<()> {
-        self.io.init_logging()?;
-        let model = self.presets.apply(
-            &*builtin_catalog()?,
-            self.model.as_deref().unwrap_or(family.default_model()),
-        )?;
-        let model = model.as_str();
-        let streaming = Streaming {
-            emission: self.emission,
-            vad: self.vad.slot(self.emission)?,
-            chunk_ms: self.chunk_ms,
-        };
-        self.io.run(family, model, &self.flags, &streaming)
-    }
 }
 
 impl AsrLiveIo {

@@ -12,13 +12,12 @@ use super::{
     tts_voices::TtsVoicesCommand,
 };
 
-/// `bunsen-tool tts`'s commands: text to speech with every TTS family's
-/// checkpoints (ZONOS3-Mini, Qwen3-TTS). `tts run` speaks a text in a voice
-/// to a WAV file or a speaker; `tts voices` lists a checkpoint's stock
-/// voices; `tts list` and `tts fetch` are the checkpoints'. Cloning is in two
-/// steps: `tts collect-voice` makes a model-free reference from clips, `tts
-/// build-voice` makes a checkpoint's voice file from a reference; `tts clone`
-/// does both.
+/// `bunsen-tool speech speak`'s commands: text to speech with every TTS
+/// family's checkpoints (ZONOS3-Mini, Qwen3-TTS). `run` speaks a text in a
+/// voice to a WAV file or a speaker; `voices` lists a checkpoint's stock
+/// voices; `list` and `fetch` are the checkpoints'. Cloning is in two steps:
+/// `collect-voice` makes a model-free reference from clips, `build-voice`
+/// makes a checkpoint's voice file from a reference; `clone` does both.
 #[derive(clap::Args, Debug)]
 pub struct TtsCommandGroup {
     #[clap(subcommand)]
@@ -61,8 +60,8 @@ pub enum TtsSubCommand {
     /// Builds one checkpoint's voice file from a voice reference.
     ///
     /// The checkpoint's encoder reads the reference's clips (resampled and
-    /// mixed as it was trained) into a voice of its own tensors, which `tts run
-    /// --voice-file` (or `--voice NAME --voice-dir DIR`) speaks in.
+    /// mixed as it was trained) into a voice of its own tensors, which `speech
+    /// speak run --voice-file` (or `--voice NAME --voice-dir DIR`) speaks in.
     BuildVoice(Box<TtsBuildVoiceCommand>),
 
     /// Clones a voice from reference clips: `collect-voice`, then

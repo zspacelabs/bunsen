@@ -35,7 +35,12 @@ pub fn tts_menu(family: Option<TtsFamily>) -> BunsenResult<ModelMenu<TtsFamily>>
         }
     }
     let default = family.map_or(DEFAULT_ZONOS3_MODEL, TtsFamily::default_model);
-    Ok(ModelMenu::new("tts", TTS_DEFAULTS, default, builds))
+    Ok(ModelMenu::new(
+        "speech speak",
+        TTS_DEFAULTS,
+        default,
+        builds,
+    ))
 }
 
 /// The TTS checkpoint `names` (each `--model`) and `flags` (the selection

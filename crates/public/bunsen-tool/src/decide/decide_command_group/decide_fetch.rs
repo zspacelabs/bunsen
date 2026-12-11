@@ -1,4 +1,4 @@
-//! `decide fetch`.
+//! `language decide fetch`.
 
 use bunsen::{
     errors::BunsenResult,
@@ -12,9 +12,9 @@ use crate::{
 
 /// Fetches checkpoints into the weights cache.
 ///
-/// Each name chooses as `decide run --model` does, held to the device a run
-/// would load it on: a name of several builds the one that fits, a build too
-/// large for it refused (`--ignore-fit` fetches it anyway).
+/// Each name chooses as `language decide run --model` does, held to the device
+/// a run would load it on: a name of several builds the one that fits, a build
+/// too large for it refused (`--ignore-fit` fetches it anyway).
 #[derive(clap::Args, Debug)]
 pub struct DecideFetchCommand {
     #[clap(flatten)]

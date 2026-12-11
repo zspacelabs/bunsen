@@ -1,4 +1,4 @@
-//! `asr diarize live`.
+//! `speech diarize live`.
 
 use bunsen::{
     errors::BunsenResult,

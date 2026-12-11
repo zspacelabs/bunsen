@@ -31,25 +31,24 @@
 //!   built-in catalog (or one family's) ([`chat_menu`]: the builds, the
 //!   defaults, and each family's `default`).
 //!
-//! `bunsen-tool chat` runs them. Its `list`, `fetch`, `run` and `repl` take
-//! a checkpoint of any family by its name; `family qwen3`, `family gemma`,
-//! `family llama`, `family nanochat` and `family olmo` have the same commands
-//! for one family,
-//! its own default by default, with only the flags that apply to it:
+//! `bunsen-tool language chat` runs them. Its `list`, `fetch`, `run` and
+//! `repl` take a checkpoint of any family by its name, or with `--family`
+//! (`qwen3`, `qwen3.5`, `gemma`, `llama`, `nanochat`, `olmo`) one family's,
+//! its own default by default:
 //!
 //! ```text
-//! bunsen-tool chat list
+//! bunsen-tool language chat list
 //! bunsen-tool cache list qwen3
-//! bunsen-tool chat run --device wgpu --no-think "What is the capital of France?"
-//! bunsen-tool chat repl --device wgpu --model qwen3-4b-instruct-2507 --stats
-//! bunsen-tool chat family nanochat list --urls
-//! bunsen-tool chat family nanochat repl --device cuda
+//! bunsen-tool language chat run --device wgpu --no-think "What is the capital of France?"
+//! bunsen-tool language chat repl --device wgpu --model qwen3-4b-instruct-2507 --stats
+//! bunsen-tool language chat list --family nanochat --urls
+//! bunsen-tool language chat repl --family nanochat --device cuda
 //! ```
 
 mod backend;
 mod chat_command_group;
-mod chat_model_family_flags;
 mod chat_select;
+mod chat_think_flags;
 mod generation;
 mod lm_family;
 mod nanochat_chat;
@@ -60,8 +59,8 @@ mod template;
 
 pub use backend::*;
 pub use chat_command_group::*;
-pub use chat_model_family_flags::*;
 pub use chat_select::*;
+pub use chat_think_flags::*;
 pub use generation::*;
 pub use lm_family::*;
 pub use nanochat_chat::*;

@@ -1,4 +1,4 @@
-//! The flags `chat run` and `chat repl` share.
+//! The flags `language chat run` and `language chat repl` share.
 
 use std::{
     io::{
@@ -32,10 +32,10 @@ use crate::{
     chat::{
         ChatMessage,
         ChatModel,
-        ChatModelFamilyFlags,
         ChatReply,
         ChatSession,
         ChatSessionConfig,
+        ChatThinkFlags,
         LmFamily,
         SamplingArgs,
         chat_menu,
@@ -54,10 +54,16 @@ pub struct ChatGenerateFlags {
     #[clap(flatten)]
     run: ModelRunArgs,
 
-    /// The checkpoint, chosen among the family's builds (outside `family`,
-    /// every chat family's) by `--model` and `--select`, the presets
-    /// keeping only the builds that offer them. The family's default when
-    /// nothing is named; an `hf:org/repo` outside `family` is a Qwen3.
+    /// The family `--model` chooses among; every family when omitted.
+    ///
+    /// Its default checkpoint when nothing is named; names an
+    /// `hf:org/repo`'s family, which its `config.json` says otherwise.
+    #[arg(long, value_enum)]
+    pub family: Option<LmFamily>,
+
+    /// The checkpoint, chosen among `--family`'s builds (every chat family's
+    /// without it) by `--model` and `--select`, the presets keeping only the
+    /// builds that offer them. The family's default when nothing is named.
     #[clap(flatten)]
     choose: ChooseArgs,
 
@@ -189,18 +195,18 @@ impl ChatGenerateFlags {
     }
 
     /// Sends `user`, streaming the reply to stdout (its thinking only when
-    /// `family`'s flags show it), and reports it under `--stats`: `model`,
+    /// `think` shows it), and reports it under `--stats`: `model`,
     /// the lookup expression loaded, on a line of its own, then the reply's
     /// numbers.
     fn reply(
         &self,
         session: &mut ChatSession,
-        family: &impl ChatModelFamilyFlags,
+        think: &ChatThinkFlags,
         model: &str,
         user: &str,
     ) -> BunsenResult<ChatReply> {
         let mut out = std::io::stdout().lock();
-        let mut hidden = ChatThinkingFilter::new(family.hide_thinking());
+        let mut hidden = ChatThinkingFilter::new(think.hide_thinking());
         let mut failed = None;
         let reply = session.send(user, &mut |delta| {
             let shown = hidden.push(delta);
@@ -225,13 +231,13 @@ impl ChatGenerateFlags {
     pub(super) fn run_once(
         &self,
         chat: &Arc<ChatModel>,
-        family: &impl ChatModelFamilyFlags,
+        think: &ChatThinkFlags,
         device: &DeviceSession,
         model: &str,
         prompt: &str,
     ) -> BunsenResult<()> {
         let mut session = self.session(chat, self.config(chat), device);
-        self.reply(&mut session, family, model, prompt)?;
+        self.reply(&mut session, think, model, prompt)?;
         Ok(())
     }
 
@@ -240,7 +246,7 @@ impl ChatGenerateFlags {
     pub(super) fn converse(
         &self,
         chat: &Arc<ChatModel>,
-        family: &impl ChatModelFamilyFlags,
+        think: &ChatThinkFlags,
         device: &DeviceSession,
         model: &str,
     ) -> BunsenResult<()> {
@@ -260,7 +266,7 @@ impl ChatGenerateFlags {
                     eprintln!("[a new conversation]");
                 }
                 user => {
-                    self.reply(&mut session, family, model, user)?;
+                    self.reply(&mut session, think, model, user)?;
                 }
             }
         }
@@ -328,7 +334,8 @@ mod tests {
 
     use super::*;
 
-    /// The flags alone, as `chat run` and `chat repl` flatten them.
+    /// The flags alone, as `language chat run` and `language chat repl` flatten
+    /// them.
     #[derive(clap::Parser, Debug)]
     struct Args {
         #[clap(flatten)]

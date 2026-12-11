@@ -1,4 +1,4 @@
-//! `asr presets`: the command group.
+//! `speech transcribe presets`: the command group.
 
 mod asr_presets_fetch;
 mod asr_presets_list;

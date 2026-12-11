@@ -1,4 +1,4 @@
-//! The `decide` command group.
+//! The `language decide` command group.
 
 use bunsen::errors::BunsenResult;
 
@@ -8,11 +8,10 @@ use super::{
     decide_run::DecideRunCommand,
 };
 
-/// `bunsen-tool decide`'s commands: typed questions about a context,
-/// answered with calibrated probabilities by a Laya decision model. `decide
-/// run` reads a request (YAML or JSON: a `context` and its `choices`) and
-/// writes one result per choice; `decide list` and `decide fetch` are its
-/// checkpoints'.
+/// `bunsen-tool language decide`'s commands: typed questions about a
+/// context, answered with calibrated probabilities by a Laya decision model.
+/// `run` reads a request (YAML or JSON: a `context` and its `choices`) and
+/// writes one result per choice; `list` and `fetch` are its checkpoints'.
 #[derive(clap::Args, Debug)]
 pub struct DecideCommandGroup {
     #[clap(subcommand)]

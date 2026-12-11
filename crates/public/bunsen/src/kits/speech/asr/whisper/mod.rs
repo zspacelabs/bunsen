@@ -60,11 +60,11 @@
 //!
 //! # Example
 //!
-//! The default pathway, as `bunsen-tool asr family whisper` walks it, over any
-//! backend: a cache, the factory, a construct by name, a driver over it, and a
-//! context fed a stream. The first run fetches `openai/base` (145 MB,
-//! digest-checked) and its vocabulary into the cache; later runs find them
-//! there.
+//! The default pathway, as `bunsen-tool speech transcribe --family whisper`
+//! walks it, over any backend: a cache, the factory, a construct by name, a
+//! driver over it, and a context fed a stream. The first run fetches
+//! `openai/base` (145 MB, digest-checked) and its vocabulary into the cache;
+//! later runs find them there.
 //!
 //! ```rust,no_run
 //! # #[cfg(feature = "store")] {

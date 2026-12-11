@@ -21,7 +21,7 @@ Run once; commit the outputs. Regenerating is not part of CI.
         /tmp/nanochat-2025 /tmp/nanochat-2026 CACHE_ROOT
 
 `CACHE_ROOT` is a bunsen weights cache holding the rows (`BUNSEN_CACHE_DIR`, or the user's
-cache directory, after the validation tests or `bunsen-tool chat fetch` fetched them): the
+cache directory, after the validation tests or `bunsen-tool language chat fetch` fetched them): the
 rows' files under `resources/<name>/<sha256>/<file>`.
 
 Pinned versions used to produce the committed fixtures:

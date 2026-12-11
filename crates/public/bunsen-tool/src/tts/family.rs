@@ -1,4 +1,4 @@
-//! The TTS families `bunsen-tool tts` serves.
+//! The TTS families `bunsen-tool speech speak` serves.
 
 use std::{
     collections::BTreeMap,

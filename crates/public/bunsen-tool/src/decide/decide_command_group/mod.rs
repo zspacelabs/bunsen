@@ -1,4 +1,4 @@
-//! `bunsen-tool decide`: the command group.
+//! `bunsen-tool language decide`: the command group.
 
 mod decide_fetch;
 mod decide_list;

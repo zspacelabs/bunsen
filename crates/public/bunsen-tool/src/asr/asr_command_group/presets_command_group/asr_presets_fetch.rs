@@ -1,4 +1,4 @@
-//! `asr presets fetch`.
+//! `speech transcribe presets fetch`.
 
 use bunsen::{
     errors::BunsenResult,

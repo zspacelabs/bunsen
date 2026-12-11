@@ -78,12 +78,13 @@ use crate::chat::{
 /// A language model family: one kit of bunsen's table, or the `OLMo` kit's
 /// two entries (Olmicro's base models and `OLMoE`). Chat runs every family;
 /// generate, those that continue text ([`generates`](Self::generates)).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LmFamily {
     /// Qwen's Qwen3.
     Qwen3,
 
     /// Qwen's Qwen3.5.
+    #[value(name = "qwen3.5")]
     Qwen3_5,
 
     /// Google's Gemma.
@@ -93,6 +94,7 @@ pub enum LmFamily {
     Llama,
 
     /// Andrej Karpathy's nanochat.
+    #[value(name = "nanochat")]
     NanoChat,
 
     /// Ai2's `OLMo` family: the Olmicro base models and the `OLMoE` mixtures
@@ -117,7 +119,7 @@ impl LmFamily {
         Self::ALL.into_iter().find(|f| f.name() == name)
     }
 
-    /// The family's name, its command's.
+    /// The family's name, as `--family` takes it.
     pub fn name(self) -> &'static str {
         match self {
             LmFamily::Qwen3 => "qwen3",
@@ -215,7 +217,7 @@ impl LmFamily {
         let kit = lm_kit_for_architectures(&kits, &architectures).ok_or_else(|| {
             BunsenError::policy(format!(
                 "{name}: its config.json names {architectures:?}, which no language kit builds; \
-                 name the family (`chat family <family>`)"
+                 name the family (`--family <family>`)"
             ))
         })?;
         Self::ALL

@@ -29,7 +29,7 @@ pub fn decide_menu() -> BunsenResult<ModelMenu> {
         .map(|(_, row)| (row, ()))
         .collect();
     Ok(ModelMenu::new(
-        "decide",
+        "language decide",
         DECIDE_DEFAULTS,
         DEFAULT_LAYA_MODEL,
         builds,

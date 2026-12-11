@@ -1,4 +1,4 @@
-//! Text to speech, as `bunsen-tool tts` runs it: every TTS family's
+//! Text to speech, as `bunsen-tool speech speak` runs it: every TTS family's
 //! checkpoints ([`TtsFamily`]: ZONOS3-Mini and Qwen3-TTS) through the shared
 //! [TTS driver](bunsen::kits::speech::tts::driver).
 //!

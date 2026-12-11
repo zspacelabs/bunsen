@@ -82,7 +82,7 @@ use crate::{
 };
 
 /// A model family: one kit, its factory, and its default model.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AsrFamily {
     /// NVIDIA's Parakeet TDT.
     Parakeet,
@@ -150,6 +150,20 @@ impl AsrFamily {
         AsrFamily::Voxtral,
         AsrFamily::Whisper,
     ];
+
+    /// The families whose kits list `name` ([`AsrKit::lists`]).
+    ///
+    /// # Errors
+    /// As [`AsrKit::lists`].
+    pub fn listing(name: &str) -> BunsenResult<Vec<AsrFamily>> {
+        let mut families = Vec::new();
+        for family in AsrFamily::ALL {
+            if AsrKit::Asr(family).lists(name)? {
+                families.push(family);
+            }
+        }
+        Ok(families)
+    }
 
     /// The family whose command name is `name`.
     pub fn from_name(name: &str) -> Option<AsrFamily> {
@@ -372,11 +386,12 @@ impl FamilyFlags for Qwen3AsrFlags {}
 
 impl FamilyFlags for VoxtralFlags {}
 
-/// `$body` with `$flags` the family `$family`'s own flags: their defaults, as
-/// a preset sets no paths. A macro, as each family's flags are their own
-/// type.
+/// `$body` with `$flags` the family `$family`'s own flags: `$whisper`
+/// (a [`WhisperFlags`](crate::asr::whisper::WhisperFlags)) for Whisper, the
+/// others' defaults, as no other family has any. A macro, as each family's
+/// flags are their own type.
 macro_rules! with_flags {
-    ($family:expr, $flags:ident => $body:expr) => {
+    ($family:expr, $whisper:expr, $flags:ident => $body:expr) => {
         match $family {
             $crate::asr::AsrFamily::Parakeet => {
                 let $flags = $crate::asr::parakeet::ParakeetFlags::default();
@@ -391,7 +406,7 @@ macro_rules! with_flags {
                 $body
             }
             $crate::asr::AsrFamily::Whisper => {
-                let $flags = $crate::asr::whisper::WhisperFlags::default();
+                let $flags = $whisper.clone();
                 $body
             }
         }

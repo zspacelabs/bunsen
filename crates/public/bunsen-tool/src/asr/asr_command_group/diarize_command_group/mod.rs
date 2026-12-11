@@ -1,4 +1,4 @@
-//! `asr diarize`: the command group.
+//! `speech diarize`: the command group.
 
 mod asr_diarize_args;
 #[cfg(feature = "live")]

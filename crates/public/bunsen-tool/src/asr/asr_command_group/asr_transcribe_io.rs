@@ -1,4 +1,4 @@
-//! `asr family <family> transcribe`, and what `asr transcribe` shares.
+//! [`AsrTranscribeIo`]: what `speech transcribe run` reads and prints.
 
 use std::{
     path::PathBuf,
@@ -18,7 +18,6 @@ use bunsen::{
 };
 use bunsen_app::{
     cache::WeightsCacheArgs,
-    catalog::PresetArgs,
     device::BackendArgs,
     logging::{
         LevelFilter,
@@ -33,11 +32,9 @@ use crate::{
         AsrFamily,
         AsrSpeakerArgs,
         Driver,
-        Emission,
         FamilyFlags,
         Stamp,
         Streaming,
-        VadArgs,
         publish::{
             Clock,
             Event,
@@ -45,55 +42,10 @@ use crate::{
             statements,
         },
     },
-    support::{
-        builtin_catalog,
-        log_build,
-    },
+    support::log_build,
 };
 
-/// Transcribes audio files.
-///
-/// Each file is decoded at the model's rate (16 kHz, mono) and streamed
-/// through the family's stream driver, about a second a push. `--model`
-/// names a row of `list`, or `hf:org/repo` for a Hugging Face repo in
-/// `transformers`' layout; the model's info card, and after each transcript
-/// how long it took, are logged at `INFO` (`-v`).
-#[derive(clap::Args, Debug)]
-pub struct AsrKitTranscribeCommand<F: clap::Args> {
-    /// The model, as a lookup expression; the family's default when omitted.
-    ///
-    /// The expression also names its presets and patches its policy
-    /// (`'openai/small[translate]{beam_size: 1}'`): `list` shows the names
-    /// and presets. Whisper also takes a checkpoint's path.
-    #[arg(long, value_name = "EXPR")]
-    pub model: Option<String>,
-
-    #[clap(flatten)]
-    pub presets: PresetArgs,
-
-    /// When to decode.
-    #[arg(long, value_enum, default_value_t = Emission::Offline)]
-    pub emission: Emission,
-
-    /// Milliseconds of audio per push.
-    ///
-    /// Each file is fed to the driver as a live loop would feed it, in pieces
-    /// of this.
-    #[arg(long, default_value_t = 1000)]
-    pub chunk_ms: usize,
-
-    #[clap(flatten)]
-    pub vad: VadArgs,
-
-    #[clap(flatten)]
-    pub flags: F,
-
-    #[clap(flatten)]
-    pub io: AsrTranscribeIo,
-}
-
-/// What `transcribe` reads and prints, whichever model it runs: the
-/// options a family's command and a preset's share.
+/// What `speech transcribe run` reads and prints, whichever model it runs.
 #[derive(clap::Args, Debug)]
 pub struct AsrTranscribeIo {
     #[clap(flatten)]
@@ -118,26 +70,6 @@ pub struct AsrTranscribeIo {
     /// The audio files.
     #[arg(required = true)]
     pub files: Vec<PathBuf>,
-}
-
-impl<F: clap::Args + FamilyFlags> AsrKitTranscribeCommand<F> {
-    pub fn run(
-        &self,
-        family: AsrFamily,
-    ) -> BunsenResult<()> {
-        self.io.init_logging()?;
-        let model = self.presets.apply(
-            &*builtin_catalog()?,
-            self.model.as_deref().unwrap_or(family.default_model()),
-        )?;
-        let model = model.as_str();
-        let streaming = Streaming {
-            emission: self.emission,
-            vad: self.vad.slot(self.emission)?,
-            chunk_ms: self.chunk_ms,
-        };
-        self.io.run(family, model, &self.flags, &streaming, None)
-    }
 }
 
 impl AsrTranscribeIo {

@@ -1,4 +1,4 @@
-//! `asr family whisper inspect`.
+//! `speech transcribe inspect`.
 
 use bunsen::{
     data::{

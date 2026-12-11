@@ -1,4 +1,4 @@
-# The ASR construct: what `bunsen-tool asr transcribe` and `asr live` run,
+# The ASR construct: what `bunsen-tool speech transcribe run` and `speech transcribe live` run,
 # by what the speech is for rather than which model does it. Embedded in the
 # binary and read once (`construct::catalog`).
 #

@@ -33,8 +33,8 @@ pub fn chat_menu(family: Option<LmFamily>) -> BunsenResult<ModelMenu<LmFamily>> 
         builds.extend(family.rows()?.into_iter().map(|(_, row)| (row, family)));
     }
     let command = match family {
-        Some(family) => format!("chat family {}", family.name()),
-        None => "chat".to_string(),
+        Some(family) => format!("language chat --family {}", family.name()),
+        None => "language chat".to_string(),
     };
     let default = family.unwrap_or(LmFamily::Qwen3).default_model();
     Ok(ModelMenu::new(command, CHAT_DEFAULTS, default, builds))
@@ -368,7 +368,7 @@ mod tests {
         let menu = chat_menu(None).unwrap();
         let all = menu.list(&SelectionFlags::default()).unwrap();
         let total = menu.builds.len();
-        assert!(all.starts_with("# chat: "), "{all}");
+        assert!(all.starts_with("# language chat: "), "{all}");
         assert!(all.contains(&format!(" of {total} builds")), "{all}");
         assert!(
             all.contains(&format!("{} (default)", LmFamily::Qwen3.default_model())),
@@ -385,7 +385,7 @@ mod tests {
         assert!(
             one.list(&SelectionFlags::default())
                 .unwrap()
-                .starts_with("# chat family gemma: ")
+                .starts_with("# language chat --family gemma: ")
         );
     }
 }

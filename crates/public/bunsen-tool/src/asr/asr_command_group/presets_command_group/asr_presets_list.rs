@@ -1,4 +1,4 @@
-//! `asr presets list`.
+//! `speech transcribe presets list`.
 
 use std::io::Write;
 
@@ -61,7 +61,7 @@ pub(super) fn list(
             let resolved = preset.resolve(mode, fit)?;
             writeln!(
                 out,
-                "  {:<11} {} {}",
+                "  {:<5} {} {}",
                 format!("{}:", mode.command()),
                 resolved.family.name(),
                 resolved.model
@@ -101,12 +101,12 @@ mod tests {
             }
         }
         assert!(
-            text.contains("  live:       qwen3-asr qwen/qwen3-asr-0.6b\n"),
+            text.contains("  live: qwen3-asr qwen/qwen3-asr-0.6b\n"),
             "{text}"
         );
         assert!(
             text.contains(
-                "  transcribe: whisper openai/whisper/large/large-v3[translate]{beam_size: 5}\n"
+                "  run:  whisper openai/whisper/large/large-v3[translate]{beam_size: 5}\n"
             ),
             "{text}"
         );

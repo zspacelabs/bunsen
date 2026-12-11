@@ -1,4 +1,4 @@
-//! The preset flags `asr transcribe` and `asr live` share.
+//! The model-choosing flags `speech transcribe run` and `live` share.
 
 use bunsen::{
     data::{
@@ -16,7 +16,6 @@ use crate::{
     asr::{
         AsrConstruct,
         AsrFamily,
-        AsrKit,
         AsrPreset,
         DEFAULT_PRESET,
         Emission,
@@ -24,6 +23,8 @@ use crate::{
         Need,
         Quality,
         Speech,
+        Stamp,
+        Streaming,
         Task,
         VadArgs,
         construct_config,
@@ -36,9 +37,11 @@ use crate::{
     },
 };
 
-/// The preset, and what the command line changes of it.
+/// The preset, and what the command line changes of it; or, with
+/// `--family`, a family's model by name.
 ///
-/// How the flags choose, in order (the README has them as a table):
+/// How the flags choose without `--family`, in order (the README has them as
+/// a table):
 ///
 /// 1. `--language` implies `--speech`, by the construct's `language` table:
 ///    `en` is `en`, any other code `multi`. A `--speech` that does not hear it
@@ -59,14 +62,32 @@ use crate::{
 /// The task, unless a translating preset or `--task translate` asks
 /// otherwise, is `transcribe`; the need served, its task the one the model
 /// runs, is logged and recorded by `--json`.
+///
+/// With `--family`, no preset is consulted: the family's default model runs,
+/// or `--model`'s, decoded as [`Mode::family_emission`] and
+/// [`Mode::family_chunk_ms`] say unless `--emission` and `--chunk-ms` do.
 #[derive(clap::Args, Debug)]
 pub struct AsrConstructArgs {
     /// The preset, by name or alias: `presets` lists them, and what each runs.
     ///
     /// Without it, `--speech`, `--task`, `--quality` and `--language` choose
-    /// the model, over `default`'s; with it, they may only adjust it.
+    /// the model, over `default`'s; with it, they may only adjust it. A
+    /// catalog preset goes in `--model`'s expression
+    /// (`'openai/small[translate]'`).
     #[arg(long = "preset", value_name = "PRESET")]
     pub preset: Option<String>,
+
+    /// The family to run, in place of a preset: its default model, or
+    /// `--model`'s.
+    ///
+    /// Names an `hf:org/repo`'s family, and the family among several that
+    /// list `--model`. `list` shows each family's models.
+    #[arg(
+        long,
+        value_enum,
+        conflicts_with_all = ["preset", "speech", "task", "quality", "language"]
+    )]
+    pub family: Option<AsrFamily>,
 
     /// What the speech is; `--language` implies it.
     ///
@@ -101,9 +122,9 @@ pub struct AsrConstructArgs {
 
     /// The model, as a lookup expression, in place of the preset's.
     ///
-    /// For example `'openai/small[translate]{beam_size: 1}'`. The
-    /// family that lists it runs, the preset's when it does; a name no family
-    /// lists (`hf:`, a path) runs in the preset's.
+    /// For example `'openai/small[translate]{beam_size: 1}'`. The family
+    /// that lists it runs (`--family`'s, with it), the preset's when it does;
+    /// a name no family lists (`hf:`, a path) runs in the preset's.
     #[arg(long, value_name = "EXPR")]
     pub model: Option<String>,
 
@@ -111,10 +132,16 @@ pub struct AsrConstructArgs {
     pub vad: VadArgs,
 
     /// When to decode, in place of the preset's.
+    ///
+    /// Under `--family`, `offline` for files and `conservative` for the
+    /// microphone by default.
     #[arg(long, value_enum)]
     pub emission: Option<Emission>,
 
     /// Milliseconds of audio per push, in place of the preset's.
+    ///
+    /// Under `--family`, 1000 for files and 250 for the microphone by
+    /// default.
     #[arg(long)]
     pub chunk_ms: Option<usize>,
 
@@ -122,6 +149,23 @@ pub struct AsrConstructArgs {
     /// weights fit three quarters of the device's memory without it.
     #[clap(flatten)]
     pub ignore: IgnoreFitArgs,
+}
+
+/// What a transcribe command runs: the family and model, how it streams,
+/// and, when a preset chose them, what `--json` records of it.
+#[derive(Debug)]
+pub struct AsrRun {
+    /// The family whose model runs.
+    pub family: AsrFamily,
+
+    /// The model, as a lookup expression.
+    pub model: String,
+
+    /// How the audio streams through it.
+    pub streaming: Streaming,
+
+    /// The preset and the need it served; none under `--family`.
+    pub stamp: Option<Stamp>,
 }
 
 /// What the command line asks of the table: a name for it, the need it is
@@ -173,7 +217,7 @@ impl AsrConstructArgs {
     /// As [`LookupExpr::parse`]
     /// on `--model`; [`Policy`](bunsen::errors::BunsenErrorKind::Policy)
     /// when more than one other family lists it.
-    fn family(
+    fn listing_family(
         &self,
         picked: AsrFamily,
     ) -> BunsenResult<AsrFamily> {
@@ -181,16 +225,11 @@ impl AsrConstructArgs {
             return Ok(picked);
         };
         let name = LookupExpr::parse(model)?.name;
-        if AsrKit::Asr(picked).lists(&name)? {
+        let listing = AsrFamily::listing(&name)?;
+        if listing.contains(&picked) {
             return Ok(picked);
         }
-        let mut others = Vec::new();
-        for family in AsrFamily::ALL {
-            if family != picked && AsrKit::Asr(family).lists(&name)? {
-                others.push(family);
-            }
-        }
-        match others.as_slice() {
+        match listing.as_slice() {
             [] => Ok(picked),
             [family] => {
                 log::info!(
@@ -204,7 +243,7 @@ impl AsrConstructArgs {
             many => {
                 let names: Vec<&str> = many.iter().map(|f| f.name()).collect();
                 Err(BunsenError::policy(format!(
-                    "--model {model}: {} each list it; `asr family <family>` names one",
+                    "--model {model}: {} each list it; `--family` names one",
                     names.join(" and ")
                 )))
             }
@@ -286,8 +325,8 @@ impl AsrConstructArgs {
 
     /// What the preset's model must fit on the device `backend` selects,
     /// loading under `policy` ([`open_model_fit`](bunsen_app::choose::open_model_fit)): `None` with
-    /// `--ignore-fit`, or with `--model`, which names the model itself; the
-    /// device is opened only otherwise.
+    /// `--ignore-fit`, or with `--model` or `--family`, which name the model
+    /// themselves; the device is opened only otherwise.
     ///
     /// # Errors
     /// As [`open_model_fit`](bunsen_app::choose::open_model_fit).
@@ -296,11 +335,47 @@ impl AsrConstructArgs {
         backend: &BackendArgs,
         policy: LoadPolicy,
     ) -> BunsenResult<Option<ModelFit>> {
-        if self.model.is_some() {
+        if self.model.is_some() || self.family.is_some() {
             Ok(None)
         } else {
             self.ignore.open_fit(backend, policy)
         }
+    }
+
+    /// What runs in `mode`: under `--family`, its model by name, streamed as
+    /// the flags or `mode` say; otherwise the preset's recipe, its model held
+    /// to `fit` ([`resolve`](Self::resolve)), with its stamp.
+    ///
+    /// # Errors
+    /// As [`resolve`](Self::resolve), and [`VadArgs::slot`].
+    pub fn choose(
+        &self,
+        mode: Mode,
+        fit: Option<ModelFit>,
+    ) -> BunsenResult<AsrRun> {
+        let Some(family) = self.family else {
+            let resolved = self.resolve(mode, fit)?;
+            return Ok(AsrRun {
+                family: resolved.family,
+                model: resolved.model.clone(),
+                streaming: resolved.streaming(),
+                stamp: Some(resolved.stamp()),
+            });
+        };
+        let emission = self.emission.unwrap_or(mode.family_emission());
+        Ok(AsrRun {
+            family,
+            model: self
+                .model
+                .clone()
+                .unwrap_or_else(|| family.default_model().to_string()),
+            streaming: Streaming {
+                emission,
+                vad: self.vad.slot(emission)?,
+                chunk_ms: self.chunk_ms.unwrap_or(mode.family_chunk_ms()),
+            },
+            stamp: None,
+        })
     }
 
     /// The `mode` recipe the preset's selection chooses for the need the
@@ -330,7 +405,7 @@ impl AsrConstructArgs {
             fit,
         )?;
         if let Some(model) = &self.model {
-            recipe.engine.family = self.family(recipe.engine.family)?;
+            recipe.engine.family = self.listing_family(recipe.engine.family)?;
             recipe.engine.model = model.clone();
         }
         let mut resolved = recipe.resolve(
@@ -393,7 +468,7 @@ mod tests {
         mode: Mode,
     ) -> BunsenResult<(String, String, String, Task)> {
         let r = resolve(line, mode)?;
-        crate::asr::with_flags!(r.family, _flags => ());
+        crate::asr::with_flags!(r.family, crate::asr::whisper::WhisperFlags::default(), _flags => ());
         assert_eq!(r.need.task, r.task(), "{line:?}");
         Ok((
             r.preset.clone(),
