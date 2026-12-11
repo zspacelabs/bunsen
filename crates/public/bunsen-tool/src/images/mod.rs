@@ -25,11 +25,14 @@
 //! - [`load_depth_estimator`]: a depth estimator by name, as an
 //!   [`ImageDensePredictor`](bunsen::kits::images::support::dense::ImageDensePredictor)
 //!   and its card. [`fetch_depth_estimator`] fetches one's files.
+//! - [`output`]: the run commands' shared flags
+//!   ([`ImagesRunArgs`](output::ImagesRunArgs)) and the files they write.
 
 mod depth_estimator;
 mod detector;
 mod image_model;
 mod images_command_group;
+pub mod output;
 mod segmenter;
 
 pub use depth_estimator::*;

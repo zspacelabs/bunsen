@@ -1,18 +1,14 @@
 //! `images detect run`.
 
-use std::{
-    collections::BTreeSet,
-    path::{
-        Path,
-        PathBuf,
-    },
+use std::path::{
+    Path,
+    PathBuf,
 };
 
 use bunsen::{
     errors::{
         BunsenError,
         BunsenResult,
-        sys_at,
     },
     kits::images::detection::driver::{
         Detection,
@@ -20,20 +16,18 @@ use bunsen::{
         try_detect_files,
     },
 };
-use bunsen_app::{
-    logging::LogPolicy,
-    run::{
-        ModelRun,
-        ModelRunArgs,
-    },
-};
-use log::LevelFilter;
+use bunsen_app::run::ModelRun;
 use serde::Serialize;
 
 use crate::{
     images::{
         DEFAULT_DETECTOR,
         load_detector,
+        output::{
+            ImagesRunArgs,
+            OutputDir,
+            write_png,
+        },
     },
     support::Format,
 };
@@ -42,7 +36,7 @@ use crate::{
 #[derive(clap::Args, Debug)]
 pub struct ImagesDetectRunCommand {
     #[clap(flatten)]
-    run: ModelRunArgs,
+    run: ImagesRunArgs,
 
     /// The checkpoint: a name `images detect list` shows.
     #[arg(long, default_value = DEFAULT_DETECTOR)]
@@ -97,10 +91,6 @@ pub struct ImagesDetectRunCommand {
     /// The results' format: YAML, or JSON on one line.
     #[arg(long, value_enum, default_value_t = Format::Yml)]
     format: Format,
-
-    /// The image files (JPEG, PNG or GIF).
-    #[arg(required = true)]
-    images: Vec<PathBuf>,
 }
 
 /// How `images detect run` writes a segmenter's masks.
@@ -190,19 +180,6 @@ fn paint<P: Copy>(
     }
 }
 
-/// Encodes `image` as a PNG and writes it at `path`.
-fn write_png(
-    image: impl Into<image::DynamicImage>,
-    path: &Path,
-) -> BunsenResult<()> {
-    let mut png = Vec::new();
-    image
-        .into()
-        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
-        .map_err(|e| BunsenError::internal(format!("encoding {}: {e}", path.display())))?;
-    std::fs::write(path, png).map_err(sys_at("write", path))
-}
-
 impl ImagesDetectRunCommand {
     /// Detects the images' objects and prints them.
     pub fn run(&self) -> BunsenResult<()> {
@@ -210,9 +187,7 @@ impl ImagesDetectRunCommand {
             cache,
             device,
             policy,
-        } = self
-            .run
-            .start(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+        } = self.run.start()?;
         let mut loaded = load_detector(&self.model, &cache, &device, policy)?;
         let mut detection = loaded.card.detection.take().ok_or_else(|| {
             BunsenError::unsupported(format!("{}: a model with no detection decode", self.model))
@@ -244,40 +219,33 @@ impl ImagesDetectRunCommand {
             selection.max_detections = max;
         }
         loaded.card.detection = Some(detection);
-        let found = try_detect_files(loaded.model.as_ref(), &loaded.card, &self.images, &device)?;
+        let found = try_detect_files(
+            loaded.model.as_ref(),
+            &loaded.card,
+            &self.run.images,
+            &device,
+        )?;
         let results = self
+            .run
             .images
             .iter()
             .zip(found)
-            .map(|(image, detections)| self.image_objects(image, detections, mask_dir.as_deref()))
+            .map(|(image, detections)| self.image_objects(image, detections, mask_dir.as_ref()))
             .collect::<BunsenResult<Vec<_>>>()?;
         print!("{}", self.format.render(&results, "the detections")?);
         Ok(())
     }
 
-    /// The mask directory, made, when masks are written; refuses images of
-    /// one file stem, whose mask files would collide.
-    fn mask_dir(&self) -> BunsenResult<Option<PathBuf>> {
-        let Some(dir) = &self.mask_dir else {
-            return Ok(None);
-        };
-        if self.masks == Some(MaskOutput::Polygons) {
+    /// The mask directory, made, when masks are written
+    /// ([`OutputDir::try_open`]); refuses it with `--masks polygons`, which
+    /// writes no files.
+    fn mask_dir(&self) -> BunsenResult<Option<OutputDir>> {
+        if self.mask_dir.is_some() && self.masks == Some(MaskOutput::Polygons) {
             return Err(BunsenError::illegal(
                 "--mask-dir with --masks polygons, which writes no files",
             ));
         }
-        let mut stems = BTreeSet::new();
-        for image in &self.images {
-            let stem = mask_stem(image);
-            if !stems.insert(stem.clone()) {
-                return Err(BunsenError::illegal(format!(
-                    "two images are named {stem:?}: their mask files in {} would collide",
-                    dir.display()
-                )));
-            }
-        }
-        std::fs::create_dir_all(dir).map_err(sys_at("create", dir))?;
-        Ok(Some(dir.clone()))
+        OutputDir::try_open(self.mask_dir.as_deref(), &self.run.images, "mask files")
     }
 
     /// One image's printed objects, its mask files written under `--masks`.
@@ -285,9 +253,8 @@ impl ImagesDetectRunCommand {
         &self,
         image: &Path,
         detections: Vec<Detection>,
-        mask_dir: Option<&Path>,
+        mask_dir: Option<&OutputDir>,
     ) -> BunsenResult<ImageObjects> {
-        let stem = mask_stem(image);
         let mut masks = None;
         let mut objects: Vec<DetectedObject> = detections
             .iter()
@@ -318,7 +285,7 @@ impl ImagesDetectRunCommand {
             match output {
                 MaskOutput::Pngs => {
                     for (i, (mask, object)) in frames.iter().zip(&mut objects).enumerate() {
-                        let path = dir.join(format!("{stem}.{i}.png"));
+                        let path = dir.file(image, &format!(".{i}.png"));
                         let [h, w] = mask.frame;
                         let pixels = image::GrayImage::from_raw(
                             w as u32,
@@ -337,7 +304,7 @@ impl ImagesDetectRunCommand {
                     for (i, mask) in frames.iter().enumerate().rev() {
                         paint(&mut pixels, mask, i as u16 + 1);
                     }
-                    let path = dir.join(format!("{stem}.masks.png"));
+                    let path = dir.file(image, ".masks.png");
                     let map = image::ImageBuffer::<image::Luma<u16>, _>::from_raw(
                         w as u32, h as u32, pixels,
                     )
@@ -354,13 +321,6 @@ impl ImagesDetectRunCommand {
             objects,
         })
     }
-}
-
-/// An image's name in its mask files: its file stem.
-fn mask_stem(image: &Path) -> String {
-    image
-        .file_stem()
-        .map_or_else(|| "image".to_string(), |s| s.to_string_lossy().into_owned())
 }
 
 /// The frame of an image's masks: their shared one, or (no objects) the
@@ -448,6 +408,5 @@ mod tests {
             image::open(&labels).unwrap().into_luma16().into_raw(),
             values
         );
-        assert_eq!(mask_stem(Path::new("a/bus.jpg")), "bus");
     }
 }

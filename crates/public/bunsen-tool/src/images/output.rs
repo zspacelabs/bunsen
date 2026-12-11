@@ -1,0 +1,217 @@
+//! What the image run commands share: their flags beside `--model`
+//! ([`ImagesRunArgs`]), and the files they write (PNGs, f32 safetensors, an
+//! output directory of one file per image).
+
+use std::{
+    collections::{
+        BTreeSet,
+        HashMap,
+    },
+    path::{
+        Path,
+        PathBuf,
+    },
+};
+
+use bunsen::errors::{
+    BunsenError,
+    BunsenResult,
+    sys_at,
+};
+use bunsen_app::{
+    logging::{
+        LevelFilter,
+        LogPolicy,
+    },
+    run::{
+        ModelRun,
+        ModelRunArgs,
+    },
+};
+use safetensors::{
+    Dtype,
+    tensor::TensorView,
+};
+
+/// An image run's flags beside its `--model`, for `#[command(flatten)]`:
+/// the run's and the image files.
+#[derive(clap::Args, Debug)]
+pub struct ImagesRunArgs {
+    /// Logging, the cache, the device and the load floor.
+    #[clap(flatten)]
+    pub run: ModelRunArgs,
+
+    /// The image files (JPEG, PNG or GIF).
+    #[arg(required = true)]
+    pub images: Vec<PathBuf>,
+}
+
+impl ImagesRunArgs {
+    /// Starts the run: logging at `Warn`, then the cache and the device
+    /// ([`ModelRunArgs::start`]).
+    ///
+    /// # Errors
+    /// As [`ModelRunArgs::start`].
+    pub fn start(&self) -> BunsenResult<ModelRun> {
+        self.run
+            .start(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))
+    }
+}
+
+/// An image's name in the files written for it: its file stem (`image`
+/// without one).
+pub fn image_stem(image: &Path) -> String {
+    image
+        .file_stem()
+        .map_or_else(|| "image".to_string(), |s| s.to_string_lossy().into_owned())
+}
+
+/// The directory a run writes each image's files in, as
+/// `{image stem}{suffix}`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OutputDir {
+    /// The directory.
+    pub dir: PathBuf,
+}
+
+impl OutputDir {
+    /// `dir`, made if missing, for `images`' `what` (`map files`); `None`
+    /// without a `dir`.
+    ///
+    /// # Errors
+    /// [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal) for two images of
+    /// one file stem, whose files would collide; the directory's creation.
+    pub fn try_open(
+        dir: Option<&Path>,
+        images: &[PathBuf],
+        what: &str,
+    ) -> BunsenResult<Option<OutputDir>> {
+        let Some(dir) = dir else {
+            return Ok(None);
+        };
+        let mut stems = BTreeSet::new();
+        for image in images {
+            let stem = image_stem(image);
+            if !stems.insert(stem.clone()) {
+                return Err(BunsenError::illegal(format!(
+                    "two images are named {stem:?}: their {what} in {} would collide",
+                    dir.display()
+                )));
+            }
+        }
+        std::fs::create_dir_all(dir).map_err(sys_at("create", dir))?;
+        Ok(Some(OutputDir {
+            dir: dir.to_path_buf(),
+        }))
+    }
+
+    /// The file `{image stem}{suffix}` in the directory.
+    pub fn file(
+        &self,
+        image: &Path,
+        suffix: &str,
+    ) -> PathBuf {
+        self.dir.join(format!("{}{suffix}", image_stem(image)))
+    }
+}
+
+/// Encodes `image` as a PNG and writes it at `path`.
+///
+/// # Errors
+/// [`Internal`](bunsen::errors::BunsenErrorKind::Internal) when the image
+/// doesn't encode; the write's failure.
+pub fn write_png(
+    image: impl Into<image::DynamicImage>,
+    path: &Path,
+) -> BunsenResult<()> {
+    let mut png = Vec::new();
+    image
+        .into()
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .map_err(|e| BunsenError::internal(format!("encoding {}: {e}", path.display())))?;
+    std::fs::write(path, png).map_err(sys_at("write", path))
+}
+
+/// Writes one f32 tensor, `name` of `shape`, at `path` as safetensors, with
+/// `metadata`.
+///
+/// # Errors
+/// [`Internal`](bunsen::errors::BunsenErrorKind::Internal) when `values`
+/// is not `shape`'s; the write's failure.
+pub fn write_f32_safetensors(
+    path: &Path,
+    name: &str,
+    shape: Vec<usize>,
+    values: &[f32],
+    metadata: &[(&str, String)],
+) -> BunsenResult<()> {
+    let bytes: Vec<u8> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
+    let view = TensorView::new(Dtype::F32, shape, &bytes)
+        .map_err(|e| BunsenError::internal(format!("{name}: {e}")))?;
+    let metadata: HashMap<String, String> = metadata
+        .iter()
+        .map(|(key, value)| (key.to_string(), value.clone()))
+        .collect();
+    let file = safetensors::serialize([(name, view)], Some(metadata))
+        .map_err(|e| BunsenError::internal(format!("{name}: {e}")))?;
+    std::fs::write(path, file).map_err(sys_at("write", path))
+}
+
+#[cfg(test)]
+mod tests {
+    use bunsen::errors::testing::ErrorMatcher;
+
+    use super::*;
+
+    /// The directory is made; each image's file is its stem and the suffix;
+    /// two images of one stem are refused.
+    #[test]
+    fn test_output_dir() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("maps");
+        let images = [PathBuf::from("a/cat.jpg"), PathBuf::from("b/dog.png")];
+        assert_eq!(
+            OutputDir::try_open(None, &images, "map files").unwrap(),
+            None
+        );
+        let out = OutputDir::try_open(Some(&dir), &images, "map files")
+            .unwrap()
+            .unwrap();
+        assert!(dir.is_dir());
+        assert_eq!(
+            out.file(&images[0], ".depth.png"),
+            dir.join("cat.depth.png")
+        );
+        ErrorMatcher::illegal()
+            .message_contains("their map files in")
+            .assert_err(&OutputDir::try_open(
+                Some(&dir),
+                &[PathBuf::from("a/cat.jpg"), PathBuf::from("b/cat.png")],
+                "map files",
+            ));
+    }
+
+    /// The tensor reads back with its shape, values and metadata.
+    #[test]
+    fn test_write_f32_safetensors() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("t.safetensors");
+        write_f32_safetensors(
+            &path,
+            "depth",
+            vec![2, 2],
+            &[1.0, 2.0, 3.0, 4.0],
+            &[("unit", "m".into())],
+        )
+        .unwrap();
+        let bytes = std::fs::read(&path).unwrap();
+        let (_, header) = safetensors::SafeTensors::read_metadata(&bytes).unwrap();
+        assert_eq!(header.metadata().as_ref().unwrap()["unit"], "m");
+        let tensors = safetensors::SafeTensors::deserialize(&bytes).unwrap();
+        let depth = tensors.tensor("depth").unwrap();
+        assert_eq!(depth.shape(), [2, 2]);
+        assert_eq!(depth.dtype(), Dtype::F32);
+        assert_eq!(depth.data().len(), 16);
+        assert!(write_f32_safetensors(&path, "depth", vec![3], &[1.0], &[]).is_err());
+    }
+}

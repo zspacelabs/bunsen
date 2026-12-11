@@ -12,27 +12,25 @@ use bunsen::{
     errors::{
         BunsenError,
         BunsenResult,
-        sys_at,
     },
     kits::images::depth::driver::{
         DepthMap,
         try_estimate_depth_files,
     },
 };
-use bunsen_app::{
-    logging::LogPolicy,
-    run::{
-        ModelRun,
-        ModelRunArgs,
-    },
-};
-use log::LevelFilter;
+use bunsen_app::run::ModelRun;
 use serde::Serialize;
 
 use crate::{
     images::{
         DEFAULT_DEPTH_ESTIMATOR,
         load_depth_estimator,
+        output::{
+            ImagesRunArgs,
+            OutputDir,
+            write_f32_safetensors,
+            write_png,
+        },
     },
     support::Format,
 };
@@ -41,7 +39,7 @@ use crate::{
 #[derive(clap::Args, Debug)]
 pub struct ImagesDepthRunCommand {
     #[clap(flatten)]
-    run: ModelRunArgs,
+    run: ImagesRunArgs,
 
     /// The checkpoint: a name `images depth list` shows.
     #[arg(long, default_value = DEFAULT_DEPTH_ESTIMATOR)]
@@ -65,10 +63,6 @@ pub struct ImagesDepthRunCommand {
     /// The results' format: YAML, or JSON on one line.
     #[arg(long, value_enum, default_value_t = Format::Yml)]
     format: Format,
-
-    /// The image files (JPEG, PNG or GIF).
-    #[arg(required = true)]
-    images: Vec<PathBuf>,
 }
 
 /// A depth map file `images depth run` writes.
@@ -199,41 +193,6 @@ fn color(
     image::RgbImage::from_raw(w as u32, h as u32, pixels).expect("a map's pixels")
 }
 
-/// Encodes `image` as a PNG and writes it at `path`.
-fn write_png(
-    image: impl Into<image::DynamicImage>,
-    path: &Path,
-) -> BunsenResult<()> {
-    let mut png = Vec::new();
-    image
-        .into()
-        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
-        .map_err(|e| BunsenError::internal(format!("encoding {}: {e}", path.display())))?;
-    std::fs::write(path, png).map_err(sys_at("write", path))
-}
-
-/// Writes `map`'s depths at `path`, as safetensors: the f32 tensor `depth`,
-/// `[height, width]`, in metres; its metadata the image and the model.
-fn write_raw(
-    map: &DepthMap,
-    image: &Path,
-    model: &str,
-    path: &Path,
-) -> BunsenResult<()> {
-    let bytes: Vec<u8> = map.values.iter().flat_map(|v| v.to_le_bytes()).collect();
-    let view =
-        safetensors::tensor::TensorView::new(safetensors::Dtype::F32, map.size.to_vec(), &bytes)
-            .map_err(|e| BunsenError::internal(format!("the depth map: {e}")))?;
-    let metadata = std::collections::HashMap::from([
-        ("image".to_string(), image.display().to_string()),
-        ("model".to_string(), model.to_string()),
-        ("unit".to_string(), "m".to_string()),
-    ]);
-    let file = safetensors::serialize([("depth", view)], Some(metadata))
-        .map_err(|e| BunsenError::internal(format!("the depth map: {e}")))?;
-    std::fs::write(path, file).map_err(sys_at("write", path))
-}
-
 impl ImagesDepthRunCommand {
     /// Estimates the images' depth and prints its range.
     pub fn run(&self) -> BunsenResult<()> {
@@ -241,41 +200,24 @@ impl ImagesDepthRunCommand {
             cache,
             device,
             policy,
-        } = self
-            .run
-            .start(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+        } = self.run.start()?;
         let loaded = load_depth_estimator(&self.model, &cache, &device, policy)?;
-        let map_dir = self.map_dir()?;
-        let maps =
-            try_estimate_depth_files(loaded.model.as_ref(), &loaded.card, &self.images, &device)?;
+        let map_dir = OutputDir::try_open(self.map_dir.as_deref(), &self.run.images, "map files")?;
+        let maps = try_estimate_depth_files(
+            loaded.model.as_ref(),
+            &loaded.card,
+            &self.run.images,
+            &device,
+        )?;
         let results = self
+            .run
             .images
             .iter()
             .zip(maps)
-            .map(|(image, map)| self.image_depth(image, &map, map_dir.as_deref()))
+            .map(|(image, map)| self.image_depth(image, &map, map_dir.as_ref()))
             .collect::<BunsenResult<Vec<_>>>()?;
         print!("{}", self.format.render(&results, "the depth maps")?);
         Ok(())
-    }
-
-    /// The map directory, made, when maps are written; refuses images of one
-    /// file stem, whose map files would collide.
-    fn map_dir(&self) -> BunsenResult<Option<PathBuf>> {
-        let Some(dir) = &self.map_dir else {
-            return Ok(None);
-        };
-        let mut stems = BTreeSet::new();
-        for image in &self.images {
-            let stem = map_stem(image);
-            if !stems.insert(stem.clone()) {
-                return Err(BunsenError::illegal(format!(
-                    "two images are named {stem:?}: their map files in {} would collide",
-                    dir.display()
-                )));
-            }
-        }
-        std::fs::create_dir_all(dir).map_err(sys_at("create", dir))?;
-        Ok(Some(dir.clone()))
     }
 
     /// One image's printed depth, its map files written under `--maps`.
@@ -283,27 +225,36 @@ impl ImagesDepthRunCommand {
         &self,
         image: &Path,
         map: &DepthMap,
-        map_dir: Option<&Path>,
+        map_dir: Option<&OutputDir>,
     ) -> BunsenResult<ImageDepth> {
         let summary = summarize(map)?;
         let kinds: BTreeSet<DepthOutput> = self.maps.iter().copied().collect();
         let mut written = vec![];
         if let Some(dir) = map_dir {
-            let stem = map_stem(image);
             for kind in &kinds {
                 let path = match kind {
                     DepthOutput::Png16 => {
-                        let path = dir.join(format!("{stem}.depth.png"));
+                        let path = dir.file(image, ".depth.png");
                         write_png(png16(map, &summary), &path)?;
                         path
                     }
                     DepthOutput::Raw => {
-                        let path = dir.join(format!("{stem}.depth.safetensors"));
-                        write_raw(map, image, &self.model, &path)?;
+                        let path = dir.file(image, ".depth.safetensors");
+                        write_f32_safetensors(
+                            &path,
+                            "depth",
+                            map.size.to_vec(),
+                            &map.values,
+                            &[
+                                ("image", image.display().to_string()),
+                                ("model", self.model.clone()),
+                                ("unit", "m".to_string()),
+                            ],
+                        )?;
                         path
                     }
                     DepthOutput::Color => {
-                        let path = dir.join(format!("{stem}.depth.color.png"));
+                        let path = dir.file(image, ".depth.color.png");
                         write_png(color(map, &summary), &path)?;
                         path
                     }
@@ -318,13 +269,6 @@ impl ImagesDepthRunCommand {
             maps: written,
         })
     }
-}
-
-/// An image's name in its map files: its file stem.
-fn map_stem(image: &Path) -> String {
-    image
-        .file_stem()
-        .map_or_else(|| "image".to_string(), |s| s.to_string_lossy().into_owned())
 }
 
 #[cfg(test)]
@@ -401,7 +345,7 @@ mod tests {
             vec![0, 21845, 65535, 21845, 0, 43690]
         );
         let raw = dir.path().join("m.depth.safetensors");
-        write_raw(&m, Path::new("m.jpg"), "a/b", &raw).unwrap();
+        write_f32_safetensors(&raw, "depth", m.size.to_vec(), &m.values, &[]).unwrap();
         let bytes = std::fs::read(&raw).unwrap();
         let file = safetensors::SafeTensors::deserialize(&bytes).unwrap();
         let depth = file.tensor("depth").unwrap();
@@ -414,6 +358,5 @@ mod tests {
             .map(|b| f32::from_le_bytes(*b))
             .collect();
         assert_eq!(values, m.values);
-        assert_eq!(map_stem(Path::new("a/bus.jpg")), "bus");
     }
 }

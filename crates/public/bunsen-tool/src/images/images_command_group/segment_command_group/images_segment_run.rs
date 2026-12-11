@@ -12,7 +12,6 @@ use bunsen::{
     errors::{
         BunsenError,
         BunsenResult,
-        sys_at,
     },
     kits::images::{
         segmentation::driver::{
@@ -22,20 +21,18 @@ use bunsen::{
         support::labels::ImageLabelSet,
     },
 };
-use bunsen_app::{
-    logging::LogPolicy,
-    run::{
-        ModelRun,
-        ModelRunArgs,
-    },
-};
-use log::LevelFilter;
+use bunsen_app::run::ModelRun;
 use serde::Serialize;
 
 use crate::{
     images::{
         DEFAULT_SEGMENTER,
         load_segmenter,
+        output::{
+            ImagesRunArgs,
+            OutputDir,
+            write_png,
+        },
     },
     support::Format,
 };
@@ -44,7 +41,7 @@ use crate::{
 #[derive(clap::Args, Debug)]
 pub struct ImagesSegmentRunCommand {
     #[clap(flatten)]
-    run: ModelRunArgs,
+    run: ImagesRunArgs,
 
     /// The checkpoint: a name `images segment list` shows.
     #[arg(long, default_value = DEFAULT_SEGMENTER)]
@@ -67,10 +64,6 @@ pub struct ImagesSegmentRunCommand {
     /// The results' format: YAML, or JSON on one line.
     #[arg(long, value_enum, default_value_t = Format::Yml)]
     format: Format,
-
-    /// The image files (JPEG, PNG or GIF).
-    #[arg(required = true)]
-    images: Vec<PathBuf>,
 }
 
 /// A class map file `images segment run` writes.
@@ -172,19 +165,6 @@ fn class_shares(
         .collect()
 }
 
-/// Encodes `image` as a PNG and writes it at `path`.
-fn write_png(
-    image: impl Into<image::DynamicImage>,
-    path: &Path,
-) -> BunsenResult<()> {
-    let mut png = Vec::new();
-    image
-        .into()
-        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
-        .map_err(|e| BunsenError::internal(format!("encoding {}: {e}", path.display())))?;
-    std::fs::write(path, png).map_err(sys_at("write", path))
-}
-
 /// `map`'s pixels as palette colours.
 fn color_map(map: &ClassMap) -> image::RgbImage {
     let [h, w] = map.size;
@@ -217,42 +197,26 @@ impl ImagesSegmentRunCommand {
             cache,
             device,
             policy,
-        } = self
-            .run
-            .start(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+        } = self.run.start()?;
         let loaded = load_segmenter(&self.model, &cache, &device, policy)?;
-        let map_dir = self.map_dir()?;
-        let maps = try_segment_files(loaded.model.as_ref(), &loaded.card, &self.images, &device)?;
+        let map_dir = OutputDir::try_open(self.map_dir.as_deref(), &self.run.images, "map files")?;
+        let maps = try_segment_files(
+            loaded.model.as_ref(),
+            &loaded.card,
+            &self.run.images,
+            &device,
+        )?;
         let results = self
+            .run
             .images
             .iter()
             .zip(maps)
             .map(|(image, map)| {
-                self.image_classes(image, &map, loaded.card.labels.as_ref(), map_dir.as_deref())
+                self.image_classes(image, &map, loaded.card.labels.as_ref(), map_dir.as_ref())
             })
             .collect::<BunsenResult<Vec<_>>>()?;
         print!("{}", self.format.render(&results, "the class maps")?);
         Ok(())
-    }
-
-    /// The map directory, made, when maps are written; refuses images of one
-    /// file stem, whose map files would collide.
-    fn map_dir(&self) -> BunsenResult<Option<PathBuf>> {
-        let Some(dir) = &self.map_dir else {
-            return Ok(None);
-        };
-        let mut stems = BTreeSet::new();
-        for image in &self.images {
-            let stem = map_stem(image);
-            if !stems.insert(stem.clone()) {
-                return Err(BunsenError::illegal(format!(
-                    "two images are named {stem:?}: their map files in {} would collide",
-                    dir.display()
-                )));
-            }
-        }
-        std::fs::create_dir_all(dir).map_err(sys_at("create", dir))?;
-        Ok(Some(dir.clone()))
     }
 
     /// One image's printed classes, its map files written under `--maps`.
@@ -261,18 +225,17 @@ impl ImagesSegmentRunCommand {
         image: &Path,
         map: &ClassMap,
         labels: Option<&ImageLabelSet>,
-        map_dir: Option<&Path>,
+        map_dir: Option<&OutputDir>,
     ) -> BunsenResult<ImageClassMap> {
         let kinds: BTreeSet<MapOutput> = self.maps.iter().copied().collect();
         let colors = kinds.contains(&MapOutput::Color) || kinds.contains(&MapOutput::Overlay);
         let mut written = vec![];
         if let Some(dir) = map_dir {
-            let stem = map_stem(image);
             let [h, w] = map.size;
             for kind in &kinds {
                 let path = match kind {
                     MapOutput::Index => {
-                        let path = dir.join(format!("{stem}.classes.png"));
+                        let path = dir.file(image, ".classes.png");
                         if map.classes <= 256 {
                             let pixels = map.indices.iter().map(|&i| i as u8).collect();
                             write_png(
@@ -293,12 +256,12 @@ impl ImagesSegmentRunCommand {
                         path
                     }
                     MapOutput::Color => {
-                        let path = dir.join(format!("{stem}.colors.png"));
+                        let path = dir.file(image, ".colors.png");
                         write_png(color_map(map), &path)?;
                         path
                     }
                     MapOutput::Overlay => {
-                        let path = dir.join(format!("{stem}.overlay.png"));
+                        let path = dir.file(image, ".overlay.png");
                         let source = image::open(image)
                             .map_err(|e| {
                                 BunsenError::invalid_resource(format!("{}: {e}", image.display()))
@@ -318,13 +281,6 @@ impl ImagesSegmentRunCommand {
             classes: class_shares(map, labels, colors),
         })
     }
-}
-
-/// An image's name in its map files: its file stem.
-fn map_stem(image: &Path) -> String {
-    image
-        .file_stem()
-        .map_or_else(|| "image".to_string(), |s| s.to_string_lossy().into_owned())
 }
 
 #[cfg(test)]
@@ -388,6 +344,5 @@ mod tests {
             blended.get_pixel(2, 0).0,
             palette_color(0).map(|c| c.div_ceil(2))
         );
-        assert_eq!(map_stem(Path::new("a/bus.jpg")), "bus");
     }
 }
