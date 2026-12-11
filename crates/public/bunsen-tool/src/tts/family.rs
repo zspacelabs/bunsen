@@ -7,7 +7,11 @@ use std::{
 
 use bunsen::{
     data::{
-        builds::BuildProvider,
+        builds::{
+            BuildFactory,
+            BuildProvider,
+            ConstructInit,
+        },
         catalog::{
             CatalogName,
             resolve::ResolvedBuild,
@@ -99,15 +103,24 @@ impl TtsFamily {
         }
     }
 
-    /// Its factory's listed rows, by provider.
+    /// Its factory's checkpoints by name: each row, by its id.
     ///
     /// # Errors
     /// As the factory's.
     pub fn rows(self) -> BunsenResult<Vec<(String, ResolvedBuild)>> {
-        Ok(match self {
-            Self::Zonos3 => default_zonos3_factory()?.list(),
-            Self::Qwen3Tts => default_qwen3_tts_factory()?.list(),
-        })
+        fn rows_of<H: ConstructInit>(
+            factory: &BuildFactory<H>
+        ) -> BunsenResult<Vec<(String, ResolvedBuild)>> {
+            factory
+                .ids()
+                .into_iter()
+                .map(|id| Ok((id.clone(), factory.lookup(&id)?.1)))
+                .collect()
+        }
+        match self {
+            Self::Zonos3 => rows_of(&default_zonos3_factory()?),
+            Self::Qwen3Tts => rows_of(&default_qwen3_tts_factory()?),
+        }
     }
 
     /// Its factory's providers, in search order.

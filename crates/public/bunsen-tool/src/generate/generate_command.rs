@@ -112,6 +112,8 @@ impl GenerateCommand {
     /// # Errors
     /// As choosing, loading and decoding.
     pub fn run(&self) -> BunsenResult<()> {
+        self.logging
+            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         let fit = || {
             self.choose
                 .open_fit(&self.device, self.precision.load_policy())
@@ -129,8 +131,6 @@ impl GenerateCommand {
                 text
             }
         };
-        self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         let cache = self.cache.init()?;
         let device = self.device.open()?;
         if let Some(seed) = self.seed {
@@ -143,6 +143,11 @@ impl GenerateCommand {
             .with_fit(fit)
             .choose(&self.choose.model, &flags)?
             .spec();
+        // The family is the chosen row's, asked before presets and a patch
+        // join the name: a lookup checks them, and a preset the row lacks
+        // would read as no family at all.
+        let family = GenerateFamily::of(&name)?
+            .ok_or_else(|| BunsenError::policy(format!("{name}: no text family's checkpoint")))?;
         let presets: Vec<&str> = flags.presets.presets.iter().map(String::as_str).collect();
         if !presets.is_empty() {
             name = with_presets(&name, &presets)?;
@@ -150,8 +155,6 @@ impl GenerateCommand {
         if let Some(patch) = self.choose.patch()? {
             name = with_patch(&name, &patch)?;
         }
-        let family = GenerateFamily::of(&name)?
-            .ok_or_else(|| BunsenError::policy(format!("{name}: no text family's checkpoint")))?;
         let (bundle, build) = family.load(&name, &cache, &device, policy)?;
         log_build(&name, &build);
         let model = text_model(bundle)?;

@@ -47,8 +47,8 @@ impl TtsListCommand {
             let default = family.default_model();
             println!("# {} checkpoints (the default: {default})", family.name());
             print_providers(&family.providers()?);
-            for (_, row) in family.rows()? {
-                print_model_row(&cache, &row.name.to_string(), &row, default, self.urls);
+            for (id, row) in family.rows()? {
+                print_model_row(&cache, &id, &row, default, self.urls);
             }
         }
         Ok(())

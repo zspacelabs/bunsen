@@ -49,7 +49,7 @@ pub struct TtsFetchCommand {
 impl TtsFetchCommand {
     pub fn run(&self) -> BunsenResult<()> {
         self.logging
-            .init(LogPolicy::new(LevelFilter::Info, LevelFilter::Info))?;
+            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         let cache = self.cache.init()?;
         let fit = self.fit.fit()?;
         for name in &self.names {
