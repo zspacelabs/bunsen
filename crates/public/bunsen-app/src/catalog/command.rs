@@ -12,6 +12,7 @@ use clap::Subcommand;
 use super::{
     AliasView,
     DumpFormat,
+    PresetArgs,
     inspect::*,
     resolve::{
         resolve,
@@ -78,7 +79,7 @@ impl CatalogCommand {
                 build,
                 presets,
                 patch,
-            } => resolve(out, &stack, build, presets, patch.as_deref())?,
+            } => resolve(out, &stack, build, presets, patch)?,
             CatalogAction::Select(args) => select::select(out, &stack, (**args).clone())?,
             CatalogAction::Dump { format } => tree::dump(out, &stack, *format)?,
             CatalogAction::Tree {
@@ -117,8 +118,10 @@ pub enum CatalogAction {
         #[command(flatten)]
         presets: PresetArgs,
         /// A merge patch applied after the presets (YAML or JSON).
+        ///
+        /// Repeatable, merged in order.
         #[arg(long)]
-        patch: Option<String>,
+        patch: Vec<String>,
     },
 
     /// Select builds through a pipeline of stages, printed as YAML.
@@ -187,19 +190,4 @@ pub enum CatalogAction {
         /// The release group, by any unambiguous name.
         group: String,
     },
-}
-
-/// The preset flags: the presets to apply, by name or by a bool axis's
-/// member.
-#[derive(clap::Args, Clone, Debug, Default)]
-pub struct PresetArgs {
-    /// A preset to select; repeatable.
-    #[arg(long = "preset", value_name = "NAME")]
-    pub(super) presets: Vec<String>,
-    /// Select the positive member of a bool axis (`--on thinking`).
-    #[arg(long = "on", value_name = "AXIS")]
-    pub(super) on: Vec<String>,
-    /// Select the negative member of a bool axis (`--off thinking`).
-    #[arg(long = "off", value_name = "AXIS")]
-    pub(super) off: Vec<String>,
 }

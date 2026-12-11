@@ -1,7 +1,7 @@
 //! What the command trees share: the model menu a command chooses among
 //! and `--model list` ([`ModelMenu`]), a lookup expression with presets or a
 //! patch added, a row's presets and a checkpoint's row as the listings print
-//! them ([`print_model_row`]), the `--preset` flags, the `--format` choice
+//! them ([`print_model_row`]), the `--format` choice
 //! ([`Format`]), an ordered document for it to render ([`Value`]), "did you
 //! mean?" on a failed lookup ([`did_you_mean`]), and a command's text from an
 //! argument, a file or stdin ([`text_or_stdin`], [`file_or_stdin`]); with

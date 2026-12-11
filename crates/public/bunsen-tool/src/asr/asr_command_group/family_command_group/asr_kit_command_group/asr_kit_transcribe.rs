@@ -18,6 +18,7 @@ use bunsen::{
 };
 use bunsen_app::{
     cache::WeightsCacheArgs,
+    catalog::PresetArgs,
     device::BackendArgs,
     logging::{
         LevelFilter,
@@ -45,7 +46,7 @@ use crate::{
         },
     },
     support::{
-        PresetArgs,
+        builtin_catalog,
         log_build,
     },
 };
@@ -125,9 +126,10 @@ impl<F: clap::Args + FamilyFlags> AsrKitTranscribeCommand<F> {
         family: AsrFamily,
     ) -> BunsenResult<()> {
         self.io.init_logging()?;
-        let model = self
-            .presets
-            .apply(self.model.as_deref().unwrap_or(family.default_model()))?;
+        let model = self.presets.apply(
+            &*builtin_catalog()?,
+            self.model.as_deref().unwrap_or(family.default_model()),
+        )?;
         let model = model.as_str();
         let streaming = Streaming {
             emission: self.emission,

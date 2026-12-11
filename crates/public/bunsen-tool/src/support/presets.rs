@@ -3,10 +3,7 @@ use bunsen::{
         builds::LookupExpr,
         catalog::presets::ResolvedPresetSet,
     },
-    errors::{
-        BunsenError,
-        BunsenResult,
-    },
+    errors::BunsenResult,
     support::merge_patch,
 };
 
@@ -90,41 +87,4 @@ pub fn preset_lines(set: &ResolvedPresetSet) -> Vec<String> {
         lines.extend(loose.into_iter().map(member));
     }
     lines
-}
-
-/// A model's presets on the command line, for `#[command(flatten)]`:
-/// `--preset`, a comma list or repeated, joining the box of the model's
-/// lookup expression.
-#[derive(clap::Args, Debug, Clone, Default)]
-pub struct PresetArgs {
-    /// The model's presets, joining its expression's box.
-    ///
-    /// A comma list, or the flag repeated (`--preset translate --preset
-    /// ...`). The model's `list` shows the presets it has.
-    #[arg(long = "preset", value_name = "PRESET", value_delimiter = ',')]
-    pub presets: Vec<String>,
-}
-
-impl PresetArgs {
-    /// `model` with the presets joined to its box; `model` as it is without
-    /// any.
-    ///
-    /// # Errors
-    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) when `model` is a
-    /// checkpoint file, which has no presets; as [`with_presets`].
-    pub fn apply(
-        &self,
-        model: &str,
-    ) -> BunsenResult<String> {
-        if self.presets.is_empty() {
-            return Ok(model.to_string());
-        }
-        if std::path::Path::new(model).is_file() {
-            return Err(BunsenError::policy(format!(
-                "--preset names a model's presets; the checkpoint file {model} has none"
-            )));
-        }
-        let presets: Vec<&str> = self.presets.iter().map(String::as_str).collect();
-        with_presets(model, &presets)
-    }
 }
