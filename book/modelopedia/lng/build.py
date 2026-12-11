@@ -1,25 +1,14 @@
-"""Build the book: wrap each page fragment in the shared shell.
-
-Fragments live in pages/<slug>.html. Placeholders:
-  {{fig:name}}             an SVG from figs.py
-  {{circuit:key|note}}     a variant's circuit board (board.py, circuits.py)
-  {{cite:key[,key]}}       a numbered citation (per page), linked to references.html
-  {{tree}} {{matrix}} {{refs}}  generated blocks
-Run:  python3 build.py   (writes ../*.html)
+"""The language and speech half's generated blocks: the page list, the lineage tree, the slot matrices, the
+circuit boards and the page shell. ../build.py renders the pages.
 """
 import html
-import re
-from pathlib import Path
 
 from . import board
 from . import board_sp
 from . import circuits
 from . import figs
 from . import figs_sp
-from .refs import REFS
 
-HERE = Path(__file__).parent
-OUT = HERE.parent
 BOOK = "The Residual Stream"
 
 PARTS = [
@@ -91,7 +80,6 @@ PARTS = [
         ("references", "References", "Back matter", "The papers behind each family and combinator."),
     ]),
 ]
-FLAT = [p for _, ps in PARTS for p in ps]
 
 
 # --------------------------------------------------------------------- tree
@@ -244,14 +232,6 @@ def tree_node(n):
     return f'<li data-s="{search}">{label}</li>'
 
 
-def tree():
-    return (
-        '<div class="tree-tools"><button data-act="open">expand all</button><button data-act="close">collapse all</button>'
-        '<input type="search" placeholder="filter: e.g. window, QK-norm, 2025" aria-label="filter the tree"></div>'
-        f'<ul class="tree" id="lineage">{tree_node(TREE)}</ul>'
-    )
-
-
 # --------------------------------------------------------------------- matrix
 SLOTS = [("embed · head", "c-embed.html"), ("token mixer", "c-attention.html"), ("positions", "c-rope.html"),
          ("QK · scores", "c-logits.html"), ("mask · windows", "c-mask.html"), ("feed-forward", "c-mlp.html"),
@@ -340,21 +320,6 @@ def matrix(which=""):
 
 
 # --------------------------------------------------------------------- page shell
-def nav(here):
-    parts = []
-    for part, pages in PARTS:
-        items = "".join(
-            f'<li><a href="{s}.html"{" class=here" if s == here else ""}>{t if s != "index" else "Overview"}</a></li>'
-            for s, t, *_ in pages)
-        parts.append(f"<h4>{part}</h4><ol>{items}</ol>")
-    return "".join(parts)
-
-
-def mobile_nav():
-    items = "".join(f'<li><a href="{s}.html">{t if s != "index" else "Overview"}</a></li>' for s, t, *_ in FLAT)
-    return f'<details class="mobile-nav"><summary>{BOOK} — contents</summary><ol>{items}</ol></details>'
-
-
 SHELL = """<!doctype html>
 <html lang="en">
 <head>
@@ -387,19 +352,6 @@ SHELL = """<!doctype html>
 """
 
 
-def venue(k):
-    _, y, _, v, _ = REFS[k]
-    return v if str(y) in v else f"{v}, {y}"
-
-
-def render_refs_page():
-    items = []
-    for k, (a, y, t, v, u) in sorted(REFS.items(), key=lambda kv: (kv[1][1], kv[1][0])):
-        items.append(f'<li id="{k}"><b>{html.escape(t)}</b>. {html.escape(a.rstrip("."))}. <i>{html.escape(venue(k))}</i>. '
-                     f'<a href="{u}">{html.escape(u)}</a> <span class="k">[{k}]</span></li>')
-    return f'<ol class="refs">{"".join(items)}</ol>'
-
-
 def circuit(m):
     key, _, note = m.group(1).partition("|")
     spec, parent = circuits.C[key]
@@ -417,51 +369,3 @@ def circuit(m):
         cap += f"Δ vs {html.escape(circuits.C[parent][0]['name'])}: {', '.join(names) or 'none'}. "
     cap += note.strip()
     return f'<figure class="fig circuit" id="circuit-{key}">{(board_sp.circuit_sp if sp else board.circuit_lm)(spec, ch)}<figcaption>{cap}</figcaption></figure>'
-
-
-def build_page(i, slug, title, kicker, lede):
-    src = (HERE / "pages" / f"{slug}.html").read_text()
-    cited = []
-
-    def cite(m):
-        links = []
-        for k in [k.strip() for k in m.group(1).split(",")]:
-            if k not in REFS:
-                raise KeyError(f"{slug}: unknown citation {k}")
-            if k not in cited:
-                cited.append(k)
-            n = cited.index(k) + 1
-            links.append(f'<a href="#ref-{n}" title="{html.escape(REFS[k][2])} ({REFS[k][1]})">{n}</a>')
-        return f'<sup class="cite">[{",".join(links)}]</sup>'
-
-    body = src
-    body = re.sub(r"\{\{circuit:([a-z0-9-]+(?:\|[^}]*)?)\}\}", circuit, body)
-    body = re.sub(r"\{\{fig:([a-z0-9_]+)\}\}", lambda m: getattr(figs_sp if hasattr(figs_sp, m.group(1)) else figs, m.group(1))(), body)
-    body = body.replace("{{tree}}", tree()).replace("{{matrix}}", matrix()).replace("{{matrix:sp}}", matrix("sp")).replace("{{refs}}", render_refs_page())
-    body = re.sub(r"\{\{cite:([a-z0-9_, ]+)\}\}", cite, body)
-    pagerefs = ""
-    if cited:
-        lis = "".join(
-            f'<li id="ref-{n+1}">{html.escape(REFS[k][0].rstrip("."))}. <a href="references.html#{k}">{html.escape(REFS[k][2])}</a>. '
-            f'{html.escape(venue(k))}. <a href="{REFS[k][4]}">↗</a></li>'
-            for n, k in enumerate(cited))
-        pagerefs = f'<section><h2>Cited on this page</h2><ol class="refs-page">{lis}</ol></section>'
-    prev = FLAT[i - 1] if i > 0 else None
-    nxt = FLAT[i + 1] if i + 1 < len(FLAT) else None
-    pager = '<div class="pager">'
-    pager += f'<a href="{prev[0]}.html"><span class="d">← previous</span>{prev[1]}</a>' if prev else "<span></span>"
-    pager += f'<a href="{nxt[0]}.html" style="text-align:right"><span class="d">next →</span>{nxt[1]}</a>' if nxt else ""
-    pager += "</div>"
-    page_title = title if slug == "index" else f"{title} · {BOOK}"
-    out = SHELL.format(title=html.escape(page_title), lede=html.escape(lede), mobile=mobile_nav(), nav=nav(slug),
-                       book=BOOK, kicker=kicker, h1=html.escape(title), body=body, pagerefs=pagerefs, pager=pager)
-    (OUT / f"{slug}.html").write_text(out)
-    left = re.findall(r"\{\{[^}]*\}\}", out)
-    if left:
-        raise ValueError(f"{slug}: unresolved {left}")
-
-
-if __name__ == "__main__":
-    for i, (slug, title, kicker, lede) in enumerate(FLAT):
-        build_page(i, slug, title, kicker, lede)
-        print("built", slug)
