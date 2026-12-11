@@ -34,8 +34,8 @@
 //!    `validation/tools/agpl/gen_ultralytics_cls_fixtures.py` in the
 //!    `ultralytics` venv.
 //!
-//! Step 2 rewrites a committed fixture only when its numbers change; on
-//! another machine it only fills the cache.
+//! Step 2 rewrites every committed fixture it covers (`git diff` shows which
+//! changed); on another machine it only fills the cache.
 //!
 //! ## The checks
 //!
@@ -166,12 +166,13 @@ pub const ROWS: &[&str] = &[
 pub const IMAGES: usize = 8;
 
 /// A row's segment in a test path and its fixture's name: its last `/`
-/// part, `-` and `.` as `_` (`timm/resnet50.a1_in1k` is `resnet50_a1_in1k`),
-/// as `cargo validate` maps a model id.
+/// part, `-` and `.` as `_` (`timm/resnet50.a1_in1k` is `resnet50_a1_in1k`)
+/// and a revision's `@` as `__`, as `cargo validate` maps a model id.
 pub fn segment(row: &str) -> String {
     row.rsplit('/')
         .next()
         .unwrap_or(row)
+        .replace('@', "__")
         .replace(['-', '.'], "_")
 }
 

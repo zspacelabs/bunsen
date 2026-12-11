@@ -50,7 +50,8 @@ const TIMM: NamedTolerance =
 const PREPROCESS_MEAN_ABS: f32 = 0.01;
 
 /// The largest `|a - b|`, and whether every value is within [`TIMM`] on
-/// `device`'s backend.
+/// `device`'s backend; a NaN on either side is a miss, and the largest
+/// difference infinite.
 fn compare(
     what: &str,
     actual: &[f32],
@@ -64,6 +65,11 @@ fn compare(
     let mut misses = 0usize;
     for (a, e) in actual.iter().zip(expected) {
         let d = (a - e).abs();
+        if d.is_nan() {
+            worst = f32::INFINITY;
+            misses += 1;
+            continue;
+        }
         worst = worst.max(d);
         if d > abs + rel * e.abs() {
             misses += 1;
