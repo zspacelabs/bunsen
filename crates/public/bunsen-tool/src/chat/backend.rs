@@ -5,11 +5,6 @@ use std::{
 };
 
 use bunsen::{
-    blocks::transformers::models::language_decoder::{
-        LmDecoderMeta,
-        LmDecoderModel,
-        LmDecoderOps,
-    },
     errors::{
         BunsenError,
         BunsenResult,
@@ -17,12 +12,14 @@ use bunsen::{
     kits::{
         language::generation::driver::{
             CachedHistory,
-            CachedLm,
             DynCachedLm,
             DynLmState,
         },
         support::{
-            construct::LmConstruct,
+            construct::{
+                TOKENIZER,
+                TOKENIZER_CONFIG,
+            },
             decoding::{
                 LogitFilter,
                 SuppressTokens,
@@ -136,19 +133,6 @@ pub struct ChatParts {
     pub generation: GenerationPolicy,
 }
 
-/// A language model a chat drives: a [`CachedLm`], with its meta and its
-/// forward-free API, and the [`ChatParts`] its checkpoint's files give.
-pub trait ChatLm:
-    CachedLm + LmDecoderMeta + LmDecoderOps + Debug + Send + Sync + Sized + 'static
-{
-    /// The tokenizer, renderer and generation policy a chat over `bundle`
-    /// reads through.
-    ///
-    /// # Errors
-    /// The kit's: a checkpoint without the files they are read from.
-    fn chat_parts(bundle: &LmConstruct<Self>) -> BunsenResult<ChatParts>;
-}
-
 /// The [`ChatParts`] of a `transformers` checkpoint: its `tokenizer.json`
 /// and `tokenizer_config.json` ([`BunsenTokenizer`]), and the chat template
 /// and stop tokens its presets resolved to: its own template where it has
@@ -158,30 +142,22 @@ pub trait ChatLm:
 /// [`InvalidResource`](bunsen::errors::BunsenErrorKind::InvalidResource)
 /// when the checkpoint lacks `tokenizer.json` or `tokenizer_config.json`, or
 /// its policy names no chat template; as each file's reader.
-pub fn template_chat_parts<M>(bundle: &LmConstruct<M>) -> BunsenResult<ChatParts> {
+pub fn template_chat_parts(model: &dyn DynCachedLm) -> BunsenResult<ChatParts> {
     let tokenizer = BunsenTokenizer::from_files(
-        bundle
-            .tokenizer()
+        model
+            .file(TOKENIZER)
             .ok_or_else(|| missing("tokenizer.json"))?,
         Some(
-            bundle
-                .tokenizer_config()
+            model
+                .file(TOKENIZER_CONFIG)
                 .ok_or_else(|| missing("tokenizer_config.json"))?,
         ),
     )?;
     Ok(ChatParts {
         tokenizer: Arc::new(tokenizer),
-        renderer: Arc::new(template_of(bundle)?),
-        generation: bundle.policy.generation.clone(),
+        renderer: Arc::new(template_of(model)?),
+        generation: model.policy().generation.clone(),
     })
-}
-
-/// Qwen3, Gemma and Qwen3.5 all run on the one language decoder, and read
-/// their chat parts from the checkpoint's template.
-impl ChatLm for LmDecoderModel {
-    fn chat_parts(bundle: &LmConstruct<Self>) -> BunsenResult<ChatParts> {
-        template_chat_parts(bundle)
-    }
 }
 
 /// A loaded language model with what a conversation needs around it: its
@@ -228,35 +204,31 @@ pub fn no_chat_template(name: &str) -> BunsenError {
 /// The chat template `bundle`'s policy names
 /// ([`GenerationPolicy::chat_template`]), its special tokens its
 /// `tokenizer_config.json`'s.
-fn template_of<M>(bundle: &LmConstruct<M>) -> BunsenResult<ChatTemplate> {
-    let config = bundle
-        .tokenizer_config()
+fn template_of(model: &dyn DynCachedLm) -> BunsenResult<ChatTemplate> {
+    let config = model
+        .file(TOKENIZER_CONFIG)
         .ok_or_else(|| missing("tokenizer_config.json"))?;
-    let source = bundle
-        .policy
-        .generation
+    let generation = &model.policy().generation;
+    let source = generation
         .chat_template
         .as_ref()
         .ok_or_else(|| no_chat_template("the checkpoint"))?;
     Ok(
-        ChatTemplate::from_source(source, |key| bundle.file(key), config)?
-            .with_message_content(bundle.policy.generation.message_content),
+        ChatTemplate::from_source(source, |key| model.file(key), config)?
+            .with_message_content(generation.message_content),
     )
 }
 
 impl LmChat {
-    /// A chat over `bundle`, through `parts`.
+    /// A chat over `model`, through `parts`.
     ///
     /// # Errors
     /// [`InvalidResource`](bunsen::errors::BunsenErrorKind::InvalidResource)
     /// when the generation policy names no stop token.
-    pub fn new<M: ChatLm>(
-        bundle: Arc<LmConstruct<M>>,
+    pub fn new(
+        model: Arc<dyn DynCachedLm>,
         parts: ChatParts,
-    ) -> BunsenResult<Self>
-    where
-        M::State: Send + 'static,
-    {
+    ) -> BunsenResult<Self> {
         let ChatParts {
             tokenizer,
             renderer,
@@ -266,25 +238,22 @@ impl LmChat {
             return Err(missing("a stop token (no generation_config.json)"));
         }
         Ok(Self {
-            unspelled: unspelled(bundle.model.n_logits(), tokenizer.as_ref()),
-            model: bundle,
+            unspelled: unspelled(model.n_logits(), tokenizer.as_ref()),
+            model,
             tokenizer,
             renderer,
             generation,
         })
     }
 
-    /// A chat over a loaded model, through the parts its files give
-    /// ([`ChatLm::chat_parts`]).
+    /// A chat over a `transformers` checkpoint, through its template's
+    /// parts ([`template_chat_parts`]).
     ///
     /// # Errors
-    /// As [`ChatLm::chat_parts`] and [`new`](Self::new).
-    pub fn from_construct<M: ChatLm>(bundle: Arc<LmConstruct<M>>) -> BunsenResult<Self>
-    where
-        M::State: Send + 'static,
-    {
-        let parts = M::chat_parts(&bundle)?;
-        Self::new(bundle, parts)
+    /// As [`template_chat_parts`] and [`new`](Self::new).
+    pub fn with_template(model: Arc<dyn DynCachedLm>) -> BunsenResult<Self> {
+        let parts = template_chat_parts(model.as_ref())?;
+        Self::new(model, parts)
     }
 
     /// The tokenizer.

@@ -16,12 +16,12 @@ use bunsen::{
     kits::{
         language::generation::driver::{
             CachedHistory,
+            DynCachedLm,
             DynLmState,
             StopStrings,
             TextStream,
         },
         support::{
-            construct::LmConstruct,
             decoding::{
                 SearchConfig,
                 decode_cached_observed,
@@ -37,7 +37,6 @@ use burn::{
 };
 
 use crate::chat::{
-    ChatLm,
     ChatMessage,
     LmChat,
     search_config,
@@ -56,16 +55,13 @@ pub struct ChatModel {
 }
 
 impl ChatModel {
-    /// A chat over a loaded checkpoint, from the tokenizer, template and
-    /// generation files it carries ([`LmChat::from_construct`]).
+    /// A chat over a loaded `transformers` checkpoint, from the tokenizer,
+    /// template and generation files it carries ([`LmChat::with_template`]).
     ///
     /// # Errors
-    /// As [`LmChat::from_construct`].
-    pub fn from_construct<M: ChatLm>(bundle: Arc<LmConstruct<M>>) -> BunsenResult<Self>
-    where
-        M::State: Send + 'static,
-    {
-        Ok(Self::new(LmChat::from_construct(bundle)?))
+    /// As [`LmChat::with_template`].
+    pub fn with_template(model: Arc<dyn DynCachedLm>) -> BunsenResult<Self> {
+        Ok(Self::new(LmChat::with_template(model)?))
     }
 
     /// A chat over `backend`.
@@ -467,7 +463,7 @@ mod tests {
             std::fs::write(&path, body).unwrap();
             bundle = bundle.with_file(key, path);
         }
-        Arc::new(ChatModel::from_construct(Arc::new(bundle)).unwrap())
+        Arc::new(ChatModel::with_template(Arc::new(bundle)).unwrap())
     }
 
     /// Two turns: each reply streams as it is decoded, joins the

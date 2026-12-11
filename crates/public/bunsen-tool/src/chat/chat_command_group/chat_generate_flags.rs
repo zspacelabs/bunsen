@@ -32,11 +32,11 @@ use crate::{
     chat::{
         ChatMessage,
         ChatModel,
-        ChatModelFamily,
         ChatModelFamilyFlags,
         ChatReply,
         ChatSession,
         ChatSessionConfig,
+        LmFamily,
         SamplingArgs,
         chat_menu,
         search_config,
@@ -110,12 +110,12 @@ impl ChatGenerateFlags {
     /// `fit`, the device's, when the device is open.
     pub(super) fn checkpoint(
         &self,
-        family: Option<ChatModelFamily>,
+        family: Option<LmFamily>,
         presets: &[(&str, &str)],
         fit: Option<ModelFit>,
-    ) -> BunsenResult<(ChatModelFamily, Chosen)> {
+    ) -> BunsenResult<(Option<LmFamily>, Chosen)> {
         let chosen = self.choose.choose(chat_menu(family)?, presets, fit)?;
-        Ok((ChatModelFamily::of_choice(family, &chosen.choice)?, chosen))
+        Ok((LmFamily::of_choice(family, &chosen.choice)?, chosen))
     }
 
     /// Answers `--select-help` and `--model list` over `family`'s menu (every
@@ -123,7 +123,7 @@ impl ChatGenerateFlags {
     /// [`ChooseArgs::answer_early`]; `true` when it answered.
     pub(super) fn answer_early(
         &self,
-        family: Option<ChatModelFamily>,
+        family: Option<LmFamily>,
         presets: &[(&str, &str)],
     ) -> BunsenResult<bool> {
         self.choose.answer_early_on(
@@ -141,7 +141,7 @@ impl ChatGenerateFlags {
     /// it, for a command to report ([`log_build`](crate::support::log_build)).
     pub(super) fn load(
         &self,
-        family: Option<ChatModelFamily>,
+        family: Option<LmFamily>,
         presets: &[(&str, &str)],
     ) -> BunsenResult<(DeviceSession, Arc<ChatModel>, String, BuildSummary)> {
         self.run
@@ -154,7 +154,8 @@ impl ChatGenerateFlags {
         self.sampling.seed_device(&device);
         let fit = self.choose.fit(&device, policy);
         let (family, chosen) = self.checkpoint(family, presets, fit)?;
-        let (chat, build) = family.load(&chosen.spec, &cache, &device, policy)?;
+        let family = LmFamily::or_of_ref(family, &chosen.choice.spec(), &cache)?;
+        let (chat, build) = family.chat(&chosen.spec, &cache, &device, policy)?;
         Ok((device, chat, chosen.spec, build))
     }
 
@@ -363,15 +364,15 @@ mod tests {
         assert_eq!(
             checkpoint(None),
             (
-                ChatModelFamily::Qwen3,
+                Some(LmFamily::Qwen3),
                 DEFAULT_QWEN3_MODEL.to_string(),
                 Vec::new()
             )
         );
         assert_eq!(
-            checkpoint(Some(ChatModelFamily::NanoChat)),
+            checkpoint(Some(LmFamily::NanoChat)),
             (
-                ChatModelFamily::NanoChat,
+                Some(LmFamily::NanoChat),
                 DEFAULT_NANOCHAT_MODEL.to_string(),
                 Vec::new()
             )
@@ -388,17 +389,17 @@ mod tests {
         let no_think = [("no-thinking", "--no-think")];
 
         let (family, chosen) = flags
-            .checkpoint(Some(ChatModelFamily::Qwen3_5), &think, None)
+            .checkpoint(Some(LmFamily::Qwen3_5), &think, None)
             .unwrap();
-        assert_eq!(family, ChatModelFamily::Qwen3_5);
+        assert_eq!(family, Some(LmFamily::Qwen3_5));
         assert_eq!(chosen.presets, ["thinking"]);
         assert!(chosen.spec.ends_with("[thinking]"), "{}", chosen.spec);
         let (family, chosen) = flags.checkpoint(None, &no_think, None).unwrap();
-        assert_eq!(family, ChatModelFamily::Qwen3);
+        assert_eq!(family, Some(LmFamily::Qwen3));
         assert_eq!(chosen.presets, ["no-thinking"]);
         assert!(
             flags
-                .checkpoint(Some(ChatModelFamily::NanoChat), &think, None)
+                .checkpoint(Some(LmFamily::NanoChat), &think, None)
                 .is_err()
         );
     }

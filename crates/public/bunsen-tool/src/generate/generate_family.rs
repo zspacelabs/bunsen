@@ -3,29 +3,17 @@
 use std::sync::Arc;
 
 use bunsen::{
-    blocks::transformers::models::language_decoder::LmDecoderModel,
-    burner::device::DeviceSession,
-    data::{
-        builds::BuildSummary,
-        catalog::ResolvedBuild,
-        formats::LoadPolicy,
-        resources::ResourceCache,
-    },
     errors::BunsenResult,
     kits::{
         language::generation::{
-            gemma::pretrained::default_gemma_factory,
-            llama::pretrained::default_llama_factory,
-            olmo::pretrained::{
-                DEFAULT_OLMICRO_MODEL,
-                default_olmicro_factory,
-                default_olmoe_factory,
-            },
-            qwen3::pretrained::default_qwen3_factory,
-            qwen3_5::pretrained::default_qwen3_5_factory,
+            driver::DynCachedLm,
+            olmo::pretrained::DEFAULT_OLMICRO_MODEL,
         },
         support::{
-            construct::LmConstruct,
+            construct::{
+                TOKENIZER,
+                TOKENIZER_CONFIG,
+            },
             tokens::BunsenTokenizer,
         },
     },
@@ -36,6 +24,7 @@ use crate::{
         ChatModel,
         ChatParts,
         LmChat,
+        LmFamily,
     },
     generate::PlainText,
     support::ModelMenu,
@@ -45,132 +34,15 @@ use crate::{
 /// none, so `--model` and `--select` alone choose.
 pub const GENERATE_DEFAULTS: &str = "[]";
 
-/// A kit whose checkpoints continue text: each a
-/// [`LmDecoderModel`](bunsen::blocks::transformers::models::language_decoder::LmDecoderModel)
-/// built by its factory.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum GenerateFamily {
-    /// Ai2's `OLMo` family: the Olmicro base models and their training
-    /// checkpoints, and the `OLMoE` mixtures of experts, through the kit's
-    /// two factories (Olmicro's first, which takes `hf:org/repo`).
-    Olmo,
-
-    /// Meta's Llama.
-    Llama,
-
-    /// Qwen's Qwen3.
-    Qwen3,
-
-    /// Qwen's dense Qwen3.5.
-    Qwen3_5,
-
-    /// Google's Gemma.
-    Gemma,
-}
-
-impl GenerateFamily {
-    /// Every family, in the order a name is looked up in them.
-    pub const ALL: [GenerateFamily; 5] = [
-        GenerateFamily::Olmo,
-        GenerateFamily::Llama,
-        GenerateFamily::Qwen3,
-        GenerateFamily::Qwen3_5,
-        GenerateFamily::Gemma,
-    ];
-
-    /// The family's name.
-    pub fn name(self) -> &'static str {
-        match self {
-            GenerateFamily::Olmo => "olmo",
-            GenerateFamily::Llama => "llama",
-            GenerateFamily::Qwen3 => "qwen3",
-            GenerateFamily::Qwen3_5 => "qwen3.5",
-            GenerateFamily::Gemma => "gemma",
-        }
-    }
-
-    /// The family's checkpoints by name: each row, by its id.
-    ///
-    /// # Errors
-    /// As the family's factory.
-    pub fn rows(self) -> BunsenResult<Vec<(String, ResolvedBuild)>> {
-        match self {
-            GenerateFamily::Olmo => {
-                let mut rows = default_olmicro_factory()?.rows()?;
-                rows.extend(default_olmoe_factory()?.rows()?);
-                Ok(rows)
-            }
-            GenerateFamily::Llama => default_llama_factory()?.rows(),
-            GenerateFamily::Qwen3 => default_qwen3_factory()?.rows(),
-            GenerateFamily::Qwen3_5 => default_qwen3_5_factory()?.rows(),
-            GenerateFamily::Gemma => default_gemma_factory()?.rows(),
-        }
-    }
-
-    /// The family whose factory knows `name` (a row, an alias, a row's
-    /// revision, `hf:org/repo` for the first, Olmo); `None` when none does.
-    ///
-    /// # Errors
-    /// As the families' factories.
-    pub fn of(name: &str) -> BunsenResult<Option<GenerateFamily>> {
-        for family in Self::ALL {
-            let found = match family {
-                GenerateFamily::Olmo => {
-                    default_olmicro_factory()?.lookup(name).is_ok()
-                        || default_olmoe_factory()?.lookup(name).is_ok()
-                }
-                GenerateFamily::Llama => default_llama_factory()?.lookup(name).is_ok(),
-                GenerateFamily::Qwen3 => default_qwen3_factory()?.lookup(name).is_ok(),
-                GenerateFamily::Qwen3_5 => default_qwen3_5_factory()?.lookup(name).is_ok(),
-                GenerateFamily::Gemma => default_gemma_factory()?.lookup(name).is_ok(),
-            };
-            if found {
-                return Ok(Some(family));
-            }
-        }
-        Ok(None)
-    }
-
-    /// Loads `name` on `device` under `policy`, through `cache`; with the
-    /// build that answered it.
-    ///
-    /// # Errors
-    /// As the family's factory.
-    pub fn load(
-        self,
-        name: &str,
-        cache: &ResourceCache,
-        device: &DeviceSession,
-        policy: LoadPolicy,
-    ) -> BunsenResult<(Arc<LmConstruct<LmDecoderModel>>, BuildSummary)> {
-        let loaded = match self {
-            GenerateFamily::Olmo => {
-                let olmicro = default_olmicro_factory()?;
-                if olmicro.lookup(name).is_ok() {
-                    olmicro.load(name, cache, device, policy)?
-                } else {
-                    default_olmoe_factory()?.load(name, cache, device, policy)?
-                }
-            }
-            GenerateFamily::Llama => default_llama_factory()?.load(name, cache, device, policy)?,
-            GenerateFamily::Qwen3 => default_qwen3_factory()?.load(name, cache, device, policy)?,
-            GenerateFamily::Qwen3_5 => {
-                default_qwen3_5_factory()?.load(name, cache, device, policy)?
-            }
-            GenerateFamily::Gemma => default_gemma_factory()?.load(name, cache, device, policy)?,
-        };
-        Ok((loaded.handle, loaded.summary))
-    }
-}
-
-/// The checkpoints `generate` chooses among: every family's builds, the
-/// defaults [`GENERATE_DEFAULTS`], and `default`, `OLMo`'s default.
+/// The checkpoints `generate` chooses among: the builds of every family
+/// that continues text ([`LmFamily::generates`]), the defaults
+/// [`GENERATE_DEFAULTS`], and `default`, Olmicro's 275M.
 ///
 /// # Errors
-/// As [`GenerateFamily::rows`].
+/// As [`LmFamily::rows`].
 pub fn generate_menu() -> BunsenResult<ModelMenu> {
     let mut builds = Vec::new();
-    for family in GenerateFamily::ALL {
+    for family in LmFamily::ALL.into_iter().filter(|f| f.generates()) {
         builds.extend(family.rows()?.into_iter().map(|(_, row)| row));
     }
     Ok(ModelMenu::new(
@@ -189,52 +61,57 @@ pub fn generate_menu() -> BunsenResult<ModelMenu> {
 /// [`InvalidResource`](bunsen::errors::BunsenErrorKind::InvalidResource)
 /// for a checkpoint without its tokenizer files or a stop token; as the
 /// tokenizer.
-pub fn text_model(bundle: Arc<LmConstruct<LmDecoderModel>>) -> BunsenResult<Arc<ChatModel>> {
+pub fn text_model(model: Arc<dyn DynCachedLm>) -> BunsenResult<Arc<ChatModel>> {
     let missing = |what: &str| {
         bunsen::errors::BunsenError::invalid_resource(format!("a checkpoint without {what}"))
     };
     let tokenizer = BunsenTokenizer::from_files(
-        bundle
-            .tokenizer()
+        model
+            .file(TOKENIZER)
             .ok_or_else(|| missing("tokenizer.json"))?,
-        bundle.tokenizer_config(),
+        model.file(TOKENIZER_CONFIG),
     )?;
     let parts = ChatParts {
         tokenizer: Arc::new(tokenizer),
         renderer: Arc::new(PlainText),
-        generation: bundle.policy.generation.clone(),
+        generation: model.policy().generation.clone(),
     };
-    Ok(Arc::new(ChatModel::new(LmChat::new(bundle, parts)?)))
+    Ok(Arc::new(ChatModel::new(LmChat::new(model, parts)?)))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// The menu holds every family's rows, `OLMo`'s 275M its default; a row and
-    /// a revision of it are `OLMo`'s, another kit's row its own.
+    /// The menu holds every family's rows but nanochat's, `OLMo`'s 275M its
+    /// default; a row, and a revision of it, choose their family.
     #[test]
     fn test_the_menu_and_the_families() {
         let menu = generate_menu().unwrap();
         assert_eq!(menu.default, DEFAULT_OLMICRO_MODEL);
-        for family in GenerateFamily::ALL {
+        for family in LmFamily::ALL.into_iter().filter(|f| f.generates()) {
             let rows = family.rows().unwrap();
             assert!(!rows.is_empty(), "{}", family.name());
             for (_, row) in rows {
                 assert!(menu.builds.iter().any(|b| b.name == row.name));
             }
         }
+        let flags = crate::support::ChooseArgs::default().flags(&[]).unwrap();
         for (name, family) in [
-            ("olmicro-275m-base", GenerateFamily::Olmo),
-            ("olmicro-275m-base@stage1-step0161186", GenerateFamily::Olmo),
-            ("olmoe-1b-7b-0924", GenerateFamily::Olmo),
-            ("olmoe-1b-7b-0924@step10000-tokens41B", GenerateFamily::Olmo),
-            ("llama-2-7b", GenerateFamily::Llama),
-            ("qwen3-0.6b", GenerateFamily::Qwen3),
+            ("olmicro-275m-base", LmFamily::Olmo),
+            ("olmicro-275m-base@stage1-step0161186", LmFamily::Olmo),
+            ("olmoe-1b-7b-0924", LmFamily::Olmo),
+            ("olmoe-1b-7b-0924@step10000-tokens41B", LmFamily::Olmo),
+            ("llama-2-7b", LmFamily::Llama),
+            ("qwen3-0.6b", LmFamily::Qwen3),
         ] {
-            assert_eq!(GenerateFamily::of(name).unwrap(), Some(family), "{name}");
+            let choice = menu.choose(&[name.to_string()], &flags).unwrap();
+            assert_eq!(
+                LmFamily::of_choice(None, &choice).unwrap(),
+                Some(family),
+                "{name}"
+            );
         }
-        assert_eq!(GenerateFamily::of("no-such-model").unwrap(), None);
     }
 
     /// `--model row@revision` chooses the row at that revision, one its table

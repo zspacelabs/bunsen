@@ -6,7 +6,7 @@ use bunsen::{
 use bunsen_app::catalog::SelectionFlags;
 
 use crate::{
-    chat::ChatModelFamily,
+    chat::LmFamily,
     support::{
         ModelChoice,
         ModelFit,
@@ -20,12 +20,7 @@ use crate::{
 pub const CHAT_DEFAULTS: &str =
     "[{keep: instruct, as: instruct}, {weigh: {by: [{release: latest}]}, as: latest}]";
 
-impl ChatModelFamily {
-    /// The family whose command name is `name`.
-    pub fn from_name(name: &str) -> Option<ChatModelFamily> {
-        ChatModelFamily::ALL.into_iter().find(|f| f.name() == name)
-    }
-
+impl LmFamily {
     /// The family's listed checkpoints, by their full names in the
     /// built-in catalog: what the chat commands choose among.
     ///
@@ -38,14 +33,14 @@ impl ChatModelFamily {
 
 /// The chat commands' menu, within `family` or across every family: its
 /// builds, [`CHAT_DEFAULTS`], and `default`, the family's default checkpoint
-/// ([`ChatModelFamily::default_model`]), or across families Qwen3's.
+/// ([`LmFamily::default_model`]), or across families Qwen3's.
 ///
 /// # Errors
-/// As [`ChatModelFamily::rows`].
-pub fn chat_menu(family: Option<ChatModelFamily>) -> BunsenResult<ModelMenu> {
-    let families: Vec<ChatModelFamily> = match family {
+/// As [`LmFamily::rows`].
+pub fn chat_menu(family: Option<LmFamily>) -> BunsenResult<ModelMenu> {
+    let families: Vec<LmFamily> = match family {
         Some(family) => vec![family],
-        None => ChatModelFamily::ALL.to_vec(),
+        None => LmFamily::ALL.to_vec(),
     };
     let mut builds = Vec::new();
     for family in families {
@@ -55,49 +50,65 @@ pub fn chat_menu(family: Option<ChatModelFamily>) -> BunsenResult<ModelMenu> {
         Some(family) => format!("chat family {}", family.name()),
         None => "chat".to_string(),
     };
-    let default = family.unwrap_or(ChatModelFamily::Qwen3).default_model();
+    let default = family.unwrap_or(LmFamily::Qwen3).default_model();
     Ok(ModelMenu::new(command, CHAT_DEFAULTS, default, builds))
 }
 
 /// The checkpoint `names` (each `--model`) and `flags` (the selection and
 /// preset flags) choose from [`chat_menu`], held to `fit`
 /// ([`ModelMenu::with_fit`]), as [`ModelMenu::choose`], and its family
-/// ([`ChatModelFamily::of_choice`]).
+/// ([`LmFamily::of_choice`]).
 ///
 /// # Errors
-/// As [`ModelMenu::choose`], [`chat_menu`] and
-/// [`ChatModelFamily::of_choice`].
+/// As [`ModelMenu::choose`], [`chat_menu`] and [`LmFamily::of_choice`].
 pub fn choose_checkpoint(
-    family: Option<ChatModelFamily>,
+    family: Option<LmFamily>,
     names: &[String],
     flags: &SelectionFlags,
     fit: Option<ModelFit>,
-) -> BunsenResult<(ChatModelFamily, String)> {
+) -> BunsenResult<(Option<LmFamily>, String)> {
     let choice = chat_menu(family)?.with_fit(fit).choose(names, flags)?;
-    Ok((ChatModelFamily::of_choice(family, &choice)?, choice.spec()))
+    Ok((LmFamily::of_choice(family, &choice)?, choice.spec()))
 }
 
-impl ChatModelFamily {
+impl LmFamily {
     /// The family of `choice`, made from `family`'s menu (every family's
-    /// outside `family`): its build's, or for a ref (`hf:org/repo`), which no
-    /// build describes, `family`, or across families Qwen3's.
+    /// outside `family`): its build's; for a ref (`hf:org/repo`), which no
+    /// build describes, `family`, or `None` outside one: the repo's
+    /// `config.json` says ([`of_ref`](Self::of_ref)).
     ///
     /// # Errors
     /// As [`builds`](Self::builds).
     pub fn of_choice(
-        family: Option<ChatModelFamily>,
+        family: Option<LmFamily>,
         choice: &ModelChoice,
-    ) -> BunsenResult<ChatModelFamily> {
+    ) -> BunsenResult<Option<LmFamily>> {
         match choice {
-            ModelChoice::Ref(_) => Ok(family.unwrap_or(ChatModelFamily::Qwen3)),
+            ModelChoice::Ref(_) => Ok(family),
             ModelChoice::Build(name, _) => {
-                for family in ChatModelFamily::ALL {
+                for family in LmFamily::ALL {
                     if family.builds()?.contains(name) {
-                        return Ok(family);
+                        return Ok(Some(family));
                     }
                 }
                 unreachable!("the choice is one of the menu's builds")
             }
+        }
+    }
+
+    /// `family`, or the family of `name`, a ref, from its repo
+    /// ([`of_ref`](Self::of_ref)).
+    ///
+    /// # Errors
+    /// As [`of_ref`](Self::of_ref).
+    pub fn or_of_ref(
+        family: Option<LmFamily>,
+        name: &str,
+        cache: &bunsen::data::resources::ResourceCache,
+    ) -> BunsenResult<LmFamily> {
+        match family {
+            Some(family) => Ok(family),
+            None => Self::of_ref(name, cache),
         }
     }
 }
@@ -111,18 +122,18 @@ mod tests {
     };
 
     fn choose_with(
-        family: Option<ChatModelFamily>,
+        family: Option<LmFamily>,
         argv: &[&str],
-    ) -> BunsenResult<(ChatModelFamily, String)> {
+    ) -> BunsenResult<(Option<LmFamily>, String)> {
         choose_fitting(family, argv, None)
     }
 
     /// [`choose_with`], held to `fit`.
     fn choose_fitting(
-        family: Option<ChatModelFamily>,
+        family: Option<LmFamily>,
         argv: &[&str],
         fit: Option<ModelFit>,
-    ) -> BunsenResult<(ChatModelFamily, String)> {
+    ) -> BunsenResult<(Option<LmFamily>, String)> {
         let choose = choose_args(argv);
         choose_checkpoint(family, &choose.model, &choose.flags(&[])?, fit)
     }
@@ -232,9 +243,9 @@ mod tests {
     }
 
     fn choose(
-        family: Option<ChatModelFamily>,
+        family: Option<LmFamily>,
         argv: &[&str],
-    ) -> (ChatModelFamily, String) {
+    ) -> (Option<LmFamily>, String) {
         choose_with(family, argv).unwrap()
     }
 
@@ -242,17 +253,17 @@ mod tests {
     /// families, Qwen3's.
     #[test]
     fn test_defaults() {
-        for family in ChatModelFamily::ALL {
+        for family in LmFamily::ALL {
             assert_eq!(
                 choose(Some(family), &[]),
-                (family, family.default_model().to_string())
+                (Some(family), family.default_model().to_string())
             );
         }
         assert_eq!(
             choose(None, &[]),
             (
-                ChatModelFamily::Qwen3,
-                ChatModelFamily::Qwen3.default_model().to_string()
+                Some(LmFamily::Qwen3),
+                LmFamily::Qwen3.default_model().to_string()
             )
         );
     }
@@ -261,48 +272,49 @@ mod tests {
     /// itself, of its family, across families and within its own.
     #[test]
     fn test_every_row_is_its_own() {
-        for family in ChatModelFamily::ALL {
+        for family in LmFamily::ALL {
             for (_, row) in family.rows().unwrap() {
                 let full = row.name.to_string();
                 for name in [full.as_str(), row.name.leaf()] {
                     assert_eq!(
                         choose(None, &["--model", name]),
-                        (family, full.clone()),
+                        (Some(family), full.clone()),
                         "{name}"
                     );
                     assert_eq!(
                         choose(Some(family), &["--model", name]),
-                        (family, full.clone()),
+                        (Some(family), full.clone()),
                         "{name}"
                     );
                 }
                 for alias in &row.aliases {
                     let alias = alias.leaf();
-                    assert_eq!(choose(None, &["--model", alias]).0, family, "{alias}");
+                    assert_eq!(choose(None, &["--model", alias]).0, Some(family), "{alias}");
                 }
             }
         }
         assert_eq!(
             choose(None, &["--model", "catalog:gemma/gemma/gemma-2-2b-it"]).0,
-            ChatModelFamily::Gemma
+            Some(LmFamily::Gemma)
         );
     }
 
-    /// An `hf:` repo is its ref, of the family the command is in, else
-    /// Qwen3's, and takes no `--select`.
+    /// An `hf:` repo is its ref, of the family the command is in; outside
+    /// one, its family is read from the repo when it loads (`None` here). It
+    /// takes no `--select`.
     #[test]
     fn test_hub_repos_pass_through() {
         assert_eq!(
             choose(None, &["--model", "hf:Qwen/Qwen3-0.6B"]),
-            (ChatModelFamily::Qwen3, "hf:Qwen/Qwen3-0.6B".to_string())
+            (None, "hf:Qwen/Qwen3-0.6B".to_string())
         );
         assert_eq!(
             choose(
-                Some(ChatModelFamily::Gemma),
+                Some(LmFamily::Gemma),
                 &["--model", "hf:unsloth/gemma-3-1b-it"]
             ),
             (
-                ChatModelFamily::Gemma,
+                Some(LmFamily::Gemma),
                 "hf:unsloth/gemma-3-1b-it".to_string()
             )
         );
@@ -320,10 +332,10 @@ mod tests {
     #[test]
     fn test_selections() {
         let (family, name) = choose(None, &["--model", "gemma"]);
-        assert_eq!(family, ChatModelFamily::Gemma);
+        assert_eq!(family, Some(LmFamily::Gemma));
         assert!(name.ends_with("-it"), "{name}: a tuned model");
         let (family, _) = choose(None, &["--model", "nanochat-students"]);
-        assert_eq!(family, ChatModelFamily::NanoChat);
+        assert_eq!(family, Some(LmFamily::NanoChat));
         // Of the Qwen3s that always think, a 24 GB wgpu card holds the 4B; with
         // no device to fit, the 30B-A3B (61 GB) is as good a choice.
         let always = [
@@ -363,14 +375,14 @@ mod tests {
         ] {
             let (family, _) = choose(None, argv);
             assert!(
-                matches!(family, ChatModelFamily::Qwen3 | ChatModelFamily::Qwen3_5),
+                matches!(family, Some(LmFamily::Qwen3 | LmFamily::Qwen3_5)),
                 "{argv:?}"
             );
         }
-        let (family, name) = choose(Some(ChatModelFamily::Qwen3_5), &["--off", "thinking"]);
-        assert_eq!(family, ChatModelFamily::Qwen3_5);
-        assert_eq!(name, ChatModelFamily::Qwen3_5.default_model());
-        assert!(choose_with(Some(ChatModelFamily::NanoChat), &["--on", "thinking"]).is_err());
+        let (family, name) = choose(Some(LmFamily::Qwen3_5), &["--off", "thinking"]);
+        assert_eq!(family, Some(LmFamily::Qwen3_5));
+        assert_eq!(name, LmFamily::Qwen3_5.default_model());
+        assert!(choose_with(Some(LmFamily::NanoChat), &["--on", "thinking"]).is_err());
     }
 
     /// `--model list` ranks the menu: every build, the defaults' left-outs
@@ -383,10 +395,7 @@ mod tests {
         assert!(all.starts_with("# chat: "), "{all}");
         assert!(all.contains(&format!(" of {total} builds")), "{all}");
         assert!(
-            all.contains(&format!(
-                "{} (default)",
-                ChatModelFamily::Qwen3.default_model()
-            )),
+            all.contains(&format!("{} (default)", LmFamily::Qwen3.default_model())),
             "{all}"
         );
         assert!(all.contains("# left out: "), "{all}");
@@ -394,9 +403,9 @@ mod tests {
         let choose = choose_args(&["--select", "{from: gemma}", "--unset", "instruct"]);
         let gemma = menu.list(&choose.flags(&[]).unwrap()).unwrap();
         let kept = gemma.lines().next().unwrap();
-        let count = ChatModelFamily::Gemma.builds().unwrap().len();
+        let count = LmFamily::Gemma.builds().unwrap().len();
         assert!(kept.contains(&format!(": {count} of {total}")), "{gemma}");
-        let one = chat_menu(Some(ChatModelFamily::Gemma)).unwrap();
+        let one = chat_menu(Some(LmFamily::Gemma)).unwrap();
         assert!(
             one.list(&SelectionFlags::default())
                 .unwrap()

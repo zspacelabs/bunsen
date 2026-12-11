@@ -4,9 +4,9 @@ use bunsen::errors::BunsenResult;
 
 use super::chat_kit_command_group::ChatKitCommandGroup;
 use crate::chat::{
-    ChatModelFamily,
     ChatPlainFlags,
     ChatThinkFlags,
+    LmFamily,
 };
 
 /// The model families' commands.
@@ -58,12 +58,12 @@ impl ChatFamilyCommandGroup {
     /// Runs the family's command.
     pub fn run(&self) -> BunsenResult<()> {
         match &self.family {
-            ChatFamilySubCommand::Qwen3(cmd) => cmd.run(ChatModelFamily::Qwen3),
-            ChatFamilySubCommand::Qwen3_5(cmd) => cmd.run(ChatModelFamily::Qwen3_5),
-            ChatFamilySubCommand::Gemma(cmd) => cmd.run(ChatModelFamily::Gemma),
-            ChatFamilySubCommand::Llama(cmd) => cmd.run(ChatModelFamily::Llama),
-            ChatFamilySubCommand::NanoChat(cmd) => cmd.run(ChatModelFamily::NanoChat),
-            ChatFamilySubCommand::Olmo(cmd) => cmd.run(ChatModelFamily::Olmo),
+            ChatFamilySubCommand::Qwen3(cmd) => cmd.run(LmFamily::Qwen3),
+            ChatFamilySubCommand::Qwen3_5(cmd) => cmd.run(LmFamily::Qwen3_5),
+            ChatFamilySubCommand::Gemma(cmd) => cmd.run(LmFamily::Gemma),
+            ChatFamilySubCommand::Llama(cmd) => cmd.run(LmFamily::Llama),
+            ChatFamilySubCommand::NanoChat(cmd) => cmd.run(LmFamily::NanoChat),
+            ChatFamilySubCommand::Olmo(cmd) => cmd.run(LmFamily::Olmo),
         }
     }
 }

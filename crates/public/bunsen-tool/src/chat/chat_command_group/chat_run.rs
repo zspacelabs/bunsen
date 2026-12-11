@@ -5,8 +5,8 @@ use bunsen::errors::BunsenResult;
 use crate::{
     chat::{
         ChatGenerateFlags,
-        ChatModelFamily,
         ChatModelFamilyFlags,
+        LmFamily,
     },
     support::{
         log_build,
@@ -33,7 +33,7 @@ impl<F: ChatModelFamilyFlags> ChatRunCommand<F> {
     /// ([`ChooseArgs::answer_early`](crate::support::ChooseArgs::answer_early)).
     pub fn run(
         &self,
-        family: Option<ChatModelFamily>,
+        family: Option<LmFamily>,
     ) -> BunsenResult<()> {
         if self.flags.answer_early(family, &self.family.presets())? {
             return Ok(());

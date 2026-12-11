@@ -3,7 +3,6 @@
 use std::io::Write;
 
 use bunsen::errors::{
-    BunsenError,
     BunsenResult,
     sys_at,
 };
@@ -21,11 +20,11 @@ use bunsen_app::{
 use crate::{
     chat::{
         ChatSessionConfig,
+        LmFamily,
         SamplingArgs,
         search_config,
     },
     generate::{
-        GenerateFamily,
         generate_menu,
         text_model,
     },
@@ -91,13 +90,12 @@ impl GenerateCommand {
         // The family is the chosen row's, asked of its bare name: a lookup
         // checks the presets and the patch, and a preset the row lacks would
         // read as no family at all.
-        let row = chosen.choice.spec();
-        let family = GenerateFamily::of(&row)?
-            .ok_or_else(|| BunsenError::policy(format!("{row}: no text family's checkpoint")))?;
+        let family = LmFamily::of_choice(None, &chosen.choice)?;
+        let family = LmFamily::or_of_ref(family, &chosen.choice.spec(), &cache)?;
         let name = chosen.spec;
-        let (bundle, build) = family.load(&name, &cache, &device, policy)?;
+        let (model, build) = family.load(&name, &cache, &device, policy)?;
         log_build(&name, &build);
-        let model = text_model(bundle)?;
+        let model = text_model(model)?;
 
         let defaults = search_config(model.generation());
         let search = self.sampling.search(defaults);

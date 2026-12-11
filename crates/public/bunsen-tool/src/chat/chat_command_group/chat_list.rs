@@ -3,7 +3,7 @@
 use bunsen::errors::BunsenResult;
 
 use crate::{
-    chat::ChatModelFamily,
+    chat::LmFamily,
     support::{
         ListArgs,
         ListSection,
@@ -23,7 +23,7 @@ impl ChatListCommand {
     /// [`ListArgs::run`](crate::support::ListArgs::run) does.
     pub fn run(
         &self,
-        families: &[ChatModelFamily],
+        families: &[LmFamily],
     ) -> BunsenResult<()> {
         self.list.run(|| {
             families

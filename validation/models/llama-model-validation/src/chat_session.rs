@@ -35,7 +35,7 @@ fn check_row(row: &str) {
     let _memory = DeviceMemoryGuard::new(&device);
     let fixture = chat_replies_reference();
     let bundle = load_construct(row, &device);
-    let parts = template_chat_parts(&bundle).unwrap();
+    let parts = template_chat_parts(bundle.as_ref()).unwrap();
     let template = ChatTemplate::from_file(bundle.tokenizer_config().unwrap())
         .unwrap()
         .with_message_content(parts.generation.message_content)
