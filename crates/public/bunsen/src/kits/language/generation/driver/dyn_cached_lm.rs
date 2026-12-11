@@ -8,6 +8,7 @@ use core::{
         Debug,
     },
 };
+use std::path::Path;
 
 use burn::{
     Tensor,
@@ -28,7 +29,10 @@ use crate::{
         LmDecoderOps,
     },
     kits::support::{
-        construct::LmConstruct,
+        construct::{
+            LmConstruct,
+            LmPolicy,
+        },
         decoding::CachedStep,
     },
     ops::transformers::attention::KVCacheStorage,
@@ -139,6 +143,16 @@ pub trait DynCachedLm: Debug + Send + Sync {
 
     /// The positions the checkpoint was trained on, when it says.
     fn trained_context(&self) -> Option<usize>;
+
+    /// The checkpoint's file under `key`, local, when it has it
+    /// ([`LmConstruct::file`]): its tokenizer's, its template's.
+    fn file(
+        &self,
+        key: &str,
+    ) -> Option<&Path>;
+
+    /// How it is run: what its presets resolved to.
+    fn policy(&self) -> &LmPolicy;
 }
 
 impl<M> DynCachedLm for LmConstruct<M>
@@ -211,6 +225,17 @@ where
 
     fn trained_context(&self) -> Option<usize> {
         self.max_positions
+    }
+
+    fn file(
+        &self,
+        key: &str,
+    ) -> Option<&Path> {
+        LmConstruct::file(self, key)
+    }
+
+    fn policy(&self) -> &LmPolicy {
+        &self.policy
     }
 }
 
