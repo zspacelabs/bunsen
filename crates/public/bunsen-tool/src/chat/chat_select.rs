@@ -1,8 +1,5 @@
 //! How the chat commands choose a checkpoint, on the catalog pipeline.
-use bunsen::{
-    data::catalog::CatalogName,
-    errors::BunsenResult,
-};
+use bunsen::errors::BunsenResult;
 use bunsen_app::catalog::SelectionFlags;
 
 use crate::{
@@ -20,31 +17,20 @@ use crate::{
 pub const CHAT_DEFAULTS: &str =
     "[{keep: instruct, as: instruct}, {weigh: {by: [{release: latest}]}, as: latest}]";
 
-impl LmFamily {
-    /// The family's listed checkpoints, by their full names in the
-    /// built-in catalog: what the chat commands choose among.
-    ///
-    /// # Errors
-    /// As [`rows`](Self::rows).
-    pub fn builds(self) -> BunsenResult<Vec<CatalogName>> {
-        Ok(self.rows()?.into_iter().map(|(_, row)| row.name).collect())
-    }
-}
-
 /// The chat commands' menu, within `family` or across every family: its
 /// builds, [`CHAT_DEFAULTS`], and `default`, the family's default checkpoint
 /// ([`LmFamily::default_model`]), or across families Qwen3's.
 ///
 /// # Errors
 /// As [`LmFamily::rows`].
-pub fn chat_menu(family: Option<LmFamily>) -> BunsenResult<ModelMenu> {
+pub fn chat_menu(family: Option<LmFamily>) -> BunsenResult<ModelMenu<LmFamily>> {
     let families: Vec<LmFamily> = match family {
         Some(family) => vec![family],
         None => LmFamily::ALL.to_vec(),
     };
     let mut builds = Vec::new();
     for family in families {
-        builds.extend(family.rows()?.into_iter().map(|(_, row)| row));
+        builds.extend(family.rows()?.into_iter().map(|(_, row)| (row, family)));
     }
     let command = match family {
         Some(family) => format!("chat family {}", family.name()),
@@ -60,7 +46,7 @@ pub fn chat_menu(family: Option<LmFamily>) -> BunsenResult<ModelMenu> {
 /// ([`LmFamily::of_choice`]).
 ///
 /// # Errors
-/// As [`ModelMenu::choose`], [`chat_menu`] and [`LmFamily::of_choice`].
+/// As [`ModelMenu::choose`] and [`chat_menu`].
 pub fn choose_checkpoint(
     family: Option<LmFamily>,
     names: &[String],
@@ -68,7 +54,7 @@ pub fn choose_checkpoint(
     fit: Option<ModelFit>,
 ) -> BunsenResult<(Option<LmFamily>, String)> {
     let choice = chat_menu(family)?.with_fit(fit).choose(names, flags)?;
-    Ok((LmFamily::of_choice(family, &choice)?, choice.spec()))
+    Ok((LmFamily::of_choice(family, &choice), choice.spec()))
 }
 
 impl LmFamily {
@@ -76,23 +62,13 @@ impl LmFamily {
     /// outside `family`): its build's; for a ref (`hf:org/repo`), which no
     /// build describes, `family`, or `None` outside one: the repo's
     /// `config.json` says ([`of_ref`](Self::of_ref)).
-    ///
-    /// # Errors
-    /// As [`builds`](Self::builds).
     pub fn of_choice(
         family: Option<LmFamily>,
-        choice: &ModelChoice,
-    ) -> BunsenResult<Option<LmFamily>> {
+        choice: &ModelChoice<LmFamily>,
+    ) -> Option<LmFamily> {
         match choice {
-            ModelChoice::Ref(_) => Ok(family),
-            ModelChoice::Build(name, _) => {
-                for family in LmFamily::ALL {
-                    if family.builds()?.contains(name) {
-                        return Ok(Some(family));
-                    }
-                }
-                unreachable!("the choice is one of the menu's builds")
-            }
+            ModelChoice::Ref(_) => family,
+            ModelChoice::Build(_, _, family) => Some(*family),
         }
     }
 
@@ -403,7 +379,7 @@ mod tests {
         let choose = choose_args(&["--select", "{from: gemma}", "--unset", "instruct"]);
         let gemma = menu.list(&choose.flags(&[]).unwrap()).unwrap();
         let kept = gemma.lines().next().unwrap();
-        let count = LmFamily::Gemma.builds().unwrap().len();
+        let count = LmFamily::Gemma.rows().unwrap().len();
         assert!(kept.contains(&format!(": {count} of {total}")), "{gemma}");
         let one = chat_menu(Some(LmFamily::Gemma)).unwrap();
         assert!(

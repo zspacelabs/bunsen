@@ -8,10 +8,7 @@ use std::{
 use bunsen::{
     data::{
         builds::BuildProvider,
-        catalog::{
-            CatalogName,
-            resolve::ResolvedBuild,
-        },
+        catalog::resolve::ResolvedBuild,
         formats::LoadPolicy,
         resources::{
             LoadedResourceSet,
@@ -343,20 +340,6 @@ impl TtsFamilyArgs {
         }
         Ok(values)
     }
-}
-
-/// Every TTS family's listed builds, each with its family.
-///
-/// # Errors
-/// As the factories'.
-pub fn tts_builds() -> BunsenResult<Vec<(CatalogName, TtsFamily)>> {
-    let mut builds = Vec::new();
-    for family in TtsFamily::ALL {
-        for (_, row) in family.rows()? {
-            builds.push((row.name, family));
-        }
-    }
-    Ok(builds)
 }
 
 #[cfg(test)]

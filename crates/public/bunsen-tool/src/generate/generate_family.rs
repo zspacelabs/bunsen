@@ -40,10 +40,10 @@ pub const GENERATE_DEFAULTS: &str = "[]";
 ///
 /// # Errors
 /// As [`LmFamily::rows`].
-pub fn generate_menu() -> BunsenResult<ModelMenu> {
+pub fn generate_menu() -> BunsenResult<ModelMenu<LmFamily>> {
     let mut builds = Vec::new();
     for family in LmFamily::ALL.into_iter().filter(|f| f.generates()) {
-        builds.extend(family.rows()?.into_iter().map(|(_, row)| row));
+        builds.extend(family.rows()?.into_iter().map(|(_, row)| (row, family)));
     }
     Ok(ModelMenu::new(
         "generate",
@@ -106,11 +106,7 @@ mod tests {
             ("qwen3-0.6b", LmFamily::Qwen3),
         ] {
             let choice = menu.choose(&[name.to_string()], &flags).unwrap();
-            assert_eq!(
-                LmFamily::of_choice(None, &choice).unwrap(),
-                Some(family),
-                "{name}"
-            );
+            assert_eq!(LmFamily::of_choice(None, &choice), Some(family), "{name}");
         }
     }
 

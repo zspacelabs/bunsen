@@ -54,16 +54,19 @@ pub const LIST_MODELS: &str = "list";
 /// command without `--model` stands on.
 pub const DEFAULT_SELECTION: &str = "default";
 
-/// What a command chooses its model among: the builds it can run, and the
-/// selection context (its defaults, and [`DEFAULT_SELECTION`]).
+/// What a command chooses its model among: the builds it can run, each with
+/// its kind `K` (a chat build's family, say; `()` for a menu of one kind),
+/// and the selection context (its defaults, and [`DEFAULT_SELECTION`]).
 #[derive(Clone, Debug)]
-pub struct ModelMenu {
+pub struct ModelMenu<K = ()> {
     /// The command, for the listing's heading (`chat`, `tts`).
     pub command: String,
     /// The defaults and the named selections.
     pub context: SelectionContext,
     /// The builds it chooses among, in listing order.
     pub builds: Vec<ResolvedBuild>,
+    /// Each build's kind, in the builds' order.
+    pub kinds: Vec<K>,
     /// The default checkpoint's full name.
     pub default: String,
     /// What a choice must fit, when the device is known
@@ -73,30 +76,32 @@ pub struct ModelMenu {
 
 /// What `--model` and the selection flags chose.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ModelChoice {
+pub enum ModelChoice<K = ()> {
     /// A build of the menu, by its full name; at one of its revisions when a
-    /// `--model` named it `row@revision`.
-    Build(CatalogName, Option<String>),
+    /// `--model` named it `row@revision`; and its kind.
+    Build(CatalogName, Option<String>, K),
     /// A `provider:ref` of a provider that lists nothing (`hf:org/repo`),
     /// which no build describes.
     Ref(String),
 }
 
-impl ModelChoice {
+impl<K> ModelChoice<K> {
     /// The name a factory loads: a build's full name (`row@revision` at a
     /// revision), or the ref.
     pub fn spec(&self) -> String {
         match self {
-            ModelChoice::Build(name, None) => name.to_string(),
-            ModelChoice::Build(name, Some(revision)) => format!("{name}{REVISION_SEP}{revision}"),
+            ModelChoice::Build(name, None, _) => name.to_string(),
+            ModelChoice::Build(name, Some(revision), _) => {
+                format!("{name}{REVISION_SEP}{revision}")
+            }
             ModelChoice::Ref(name) => name.clone(),
         }
     }
 }
 
-impl ModelMenu {
-    /// The menu of `command` over `builds`: `defaults` (a YAML list of
-    /// stages) apply to every choice but a build named alone, and
+impl<K: Copy> ModelMenu<K> {
+    /// The menu of `command` over `builds`, each with its kind: `defaults` (a
+    /// YAML list of stages) apply to every choice but a build named alone, and
     /// [`DEFAULT_SELECTION`] is `default`.
     ///
     /// # Panics
@@ -105,9 +110,10 @@ impl ModelMenu {
         command: impl Into<String>,
         defaults: &str,
         default: impl Into<String>,
-        builds: Vec<ResolvedBuild>,
+        builds: Vec<(ResolvedBuild, K)>,
     ) -> Self {
         let default = default.into();
+        let (builds, kinds) = builds.into_iter().unzip();
         let defaults: Vec<LabeledStage> =
             serde_saphyr::from_str(defaults).expect("a menu's defaults are stages");
         Self {
@@ -121,6 +127,7 @@ impl ModelMenu {
                 }],
             },
             builds,
+            kinds,
             default,
             fit: None,
         }
@@ -183,7 +190,7 @@ impl ModelMenu {
         &self,
         names: &[String],
         flags: &SelectionFlags,
-    ) -> BunsenResult<ModelChoice> {
+    ) -> BunsenResult<ModelChoice<K>> {
         let mut names = names.to_vec();
         if names.iter().any(|n| n == LIST_MODELS) {
             return Err(list_is_alone());
@@ -234,7 +241,12 @@ impl ModelMenu {
         )?;
         let name = chosen.build.name.clone();
         log_choice(&name.to_string(), &run);
-        let build = self.builds.iter().find(|b| b.name == name);
+        let index = self
+            .builds
+            .iter()
+            .position(|b| b.name == name)
+            .expect("the choice is one of the menu's builds");
+        let build = Some(&self.builds[index]);
         if let Some(fit) = &self.fit
             && let Some(build) = build
         {
@@ -247,7 +259,7 @@ impl ModelMenu {
                 "`{name}` has no revision `{revision}`"
             )));
         }
-        Ok(ModelChoice::Build(name, revision))
+        Ok(ModelChoice::Build(name, revision, self.kinds[index]))
     }
 
     /// `--model list`: the builds `flags` keep, best first, two lines each

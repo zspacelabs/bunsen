@@ -105,9 +105,9 @@ pub fn catalog_license(id: &str) -> Option<String> {
 
 /// What [`ChooseArgs::choose`] chose.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Chosen {
-    /// The menu's choice: a build, or a ref no build describes.
-    pub choice: ModelChoice,
+pub struct Chosen<K = ()> {
+    /// The menu's choice: a build and its kind, or a ref no build describes.
+    pub choice: ModelChoice<K>,
 
     /// The presets chosen, `--preset`s and a command's own preset flags.
     pub presets: Vec<String>,
@@ -213,9 +213,9 @@ impl ChooseArgs {
     /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for `--model
     /// list` beside other names; as `menu`, `fit`, [`flags`](Self::flags)
     /// and [`ModelMenu::list`].
-    pub fn answer_early(
+    pub fn answer_early<K: Copy>(
         &self,
-        menu: impl FnOnce() -> BunsenResult<ModelMenu>,
+        menu: impl FnOnce() -> BunsenResult<ModelMenu<K>>,
         fit: impl FnOnce() -> BunsenResult<Option<ModelFit>>,
         presets: &[(&str, &str)],
     ) -> BunsenResult<bool> {
@@ -240,9 +240,9 @@ impl ChooseArgs {
     ///
     /// # Errors
     /// As [`answer_early`](Self::answer_early).
-    pub fn answer_early_on(
+    pub fn answer_early_on<K: Copy>(
         &self,
-        menu: impl FnOnce() -> BunsenResult<ModelMenu>,
+        menu: impl FnOnce() -> BunsenResult<ModelMenu<K>>,
         backend: &BackendArgs,
         policy: LoadPolicy,
         presets: &[(&str, &str)],
@@ -258,12 +258,12 @@ impl ChooseArgs {
     /// # Errors
     /// As [`flags`](Self::flags), [`ModelMenu::choose`],
     /// [`patch`](Self::patch), [`with_presets`] and [`with_patch`].
-    pub fn choose(
+    pub fn choose<K: Copy>(
         &self,
-        menu: ModelMenu,
+        menu: ModelMenu<K>,
         presets: &[(&str, &str)],
         fit: Option<ModelFit>,
-    ) -> BunsenResult<Chosen> {
+    ) -> BunsenResult<Chosen<K>> {
         let flags = self.flags(presets)?;
         let choice = menu.with_fit(fit).choose(&self.model, &flags)?;
         let presets = flags.presets.presets;
