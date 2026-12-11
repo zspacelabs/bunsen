@@ -124,11 +124,11 @@ impl ModelFit {
         let Some(bytes) = resources.size() else {
             return 0.0;
         };
-        let half = resources
-            .dtypes()
-            .iter()
-            .any(|d| matches!(*d, "bfloat16" | "float16" | "bf16" | "f16"));
-        let growth = if half && self.widens_half { 2.0 } else { 1.0 };
+        let growth = if resources.is_half_precision() && self.widens_half {
+            2.0
+        } else {
+            1.0
+        };
         bytes as f64 * growth / 1e9
     }
 

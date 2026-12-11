@@ -51,22 +51,21 @@ pub fn print_model_row(
     } else {
         ""
     };
+    let facts = row.facts();
     println!();
     println!("{id}{default}");
-    if !row.aliases.is_empty() {
-        let aliases: Vec<&str> = row.aliases.iter().map(|a| a.leaf()).collect();
-        println!("  aliases: {}", aliases.join(", "));
+    if !facts.aliases.is_empty() {
+        println!("  aliases: {}", facts.aliases.join(", "));
     }
     println!("  {}", row.description);
-    let resources = row.resource_set();
-    if let Some(size) = resources.size() {
+    if let Some(size) = facts.size {
         println!("  size: {}", human_bytes(size));
     }
-    let dtypes = resources.dtypes();
-    if !dtypes.is_empty() {
-        println!("  dtype: {}", dtypes.join(", "));
+    if !facts.dtypes.is_empty() {
+        println!("  dtype: {}", facts.dtypes.join(", "));
     }
-    println!("  license: {}", row.license.as_deref().unwrap_or("unknown"));
+    println!("  license: {}", facts.license.unwrap_or("unknown"));
+    let resources = row.resource_set();
     if let Some(origin) = &row.origin {
         println!("  origin: {origin}");
     }

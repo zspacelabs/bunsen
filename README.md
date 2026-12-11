@@ -82,13 +82,13 @@ run them.
 # tiktoken vocabulary.
 # publisher: openai - OpenAI.
 
-* openai/whisper/large/large-v1: [3.09 GB f16; task: *transcribe|translate]
+* openai/whisper/large/large-v1: [3.09 GB f16; {task: *transcribe|translate}]
   1550 M parameters, multilingual.
 
-* openai/whisper/large/large-v2: [3.09 GB f16; task: *transcribe|translate]
+* openai/whisper/large/large-v2: [3.09 GB f16; {task: *transcribe|translate}]
   1550 M parameters, multilingual.
 
-* openai/whisper/large/large-v3: [3.09 GB f16; task: *transcribe|translate]
+* openai/whisper/large/large-v3: [3.09 GB f16; {task: *transcribe|translate}]
   - large
   1550 M parameters, multilingual, 128 mels.
 
@@ -99,25 +99,25 @@ run them.
 * openai/whisper/tiny.en: [76.4 MB f16]
   39 M parameters, English-only.
 
-* openai/whisper/tiny: [76.4 MB f16; task: *transcribe|translate]
+* openai/whisper/tiny: [76.4 MB f16; {task: *transcribe|translate}]
   39 M parameters, multilingual.
 
 * openai/whisper/base.en: [146.1 MB f16]
   74 M parameters, English-only.
 
-* openai/whisper/base: [146.1 MB f16; task: *transcribe|translate]
+* openai/whisper/base: [146.1 MB f16; {task: *transcribe|translate}]
   74 M parameters, multilingual.
 
 * openai/whisper/small.en: [484.5 MB f16]
   244 M parameters, English-only.
 
-* openai/whisper/small: [484.4 MB f16; task: *transcribe|translate]
+* openai/whisper/small: [484.4 MB f16; {task: *transcribe|translate}]
   244 M parameters, multilingual.
 
 * openai/whisper/medium.en: [1.53 GB f16]
   769 M parameters, English-only.
 
-* openai/whisper/medium: [1.53 GB f16; task: *transcribe|translate]
+* openai/whisper/medium: [1.53 GB f16; {task: *transcribe|translate}]
   769 M parameters, multilingual.
 
 # contract: sortformer-diarizer
@@ -125,16 +125,16 @@ run them.
 # config, or transformers' safetensors.
 # publisher: nvidia - NVIDIA.
 
-* nvidia/sortformer/nemotron-3-diarization: [397.0 MB f32; latency: ultra-low|very-low|*low|offline; postprocess: *none|dihard3|callhome]
+* nvidia/sortformer/nemotron-3-diarization: [397.0 MB f32; {latency: ultra-low|very-low|*low|offline, postprocess: *none|dihard3|callhome}]
   Nemotron-3-Diarization: 100 M parameters, up to 8 speakers, 10 ms frames,
   streaming.
 
-* nvidia/sortformer/diar_streaming_sortformer_4spk-v2: [471.4 MB f32; latency: ultra-low|*low|high|offline; postprocess: *none|dihard3|callhome]
+* nvidia/sortformer/diar_streaming_sortformer_4spk-v2: [471.4 MB f32; {latency: ultra-low|*low|high|offline, postprocess: *none|dihard3|callhome}]
   - sortformer-v2
   Streaming Sortformer v2: 117 M parameters, up to 4 speakers, 80 ms
   frames.
 
-* nvidia/sortformer/diar_streaming_sortformer_4spk-v2.1: [471.4 MB f32; latency: ultra-low|*low|high|offline; postprocess: *none|dihard3|callhome]
+* nvidia/sortformer/diar_streaming_sortformer_4spk-v2.1: [471.4 MB f32; {latency: ultra-low|*low|high|offline, postprocess: *none|dihard3|callhome}]
   - sortformer-v2.1
   Streaming Sortformer v2.1: 117 M parameters, up to 4 speakers, 80 ms
   frames.
@@ -143,7 +143,7 @@ run them.
 # The Silero voice-activity detector at 16 kHz: upstream's state dict.
 # publisher: silero - Silero, snakers4/silero-vad's authors.
 
-* silero/silero_vad/vad-16k: [1.2 MB f32; vad-policy: *silero|faster-whisper]
+* silero/silero_vad/vad-16k: [1.2 MB f32; {vad-policy: *silero|faster-whisper}]
   Silero VAD, the 16 kHz model, from upstream's safetensors.
 
 # bunsen-tool tts ...
@@ -185,76 +185,76 @@ run them.
 # out: its geometry from `config.json`.
 # publisher: qwen - Qwen, Alibaba Cloud's model team.
 
-* qwen/qwen3/qwen3-0.6b: [1.51 GB bf16; thinking: *thinking|no-thinking]
+* qwen/qwen3/qwen3-0.6b: [1.51 GB bf16; {thinking: *thinking|no-thinking}]
   Qwen3-0.6B: thinking and non-thinking chat.
 
-* qwen/qwen3/qwen3-0.6b-base: [1.20 GB bf16; thinking: no-thinking]
+* qwen/qwen3/qwen3-0.6b-base: [1.20 GB bf16; {thinking: no-thinking}]
   Qwen3-0.6B-Base: the pretrained model, no chat tuning.
 
-* qwen/qwen3/qwen3-1.7b: [4.07 GB bf16; thinking: *thinking|no-thinking]
+* qwen/qwen3/qwen3-1.7b: [4.07 GB bf16; {thinking: *thinking|no-thinking}]
   Qwen3-1.7B: thinking and non-thinking chat.
 
-* qwen/qwen3/qwen3-1.7b-base: [3.45 GB bf16; thinking: no-thinking]
+* qwen/qwen3/qwen3-1.7b-base: [3.45 GB bf16; {thinking: no-thinking}]
   Qwen3-1.7B-Base: the pretrained model, no chat tuning.
 
-* qwen/qwen3/qwen3-4b: [8.06 GB bf16; thinking: *thinking|no-thinking]
+* qwen/qwen3/qwen3-4b: [8.06 GB bf16; {thinking: *thinking|no-thinking}]
   Qwen3-4B: thinking and non-thinking chat.
 
-* qwen/qwen3/qwen3-4b-base: [8.05 GB bf16; thinking: no-thinking]
+* qwen/qwen3/qwen3-4b-base: [8.05 GB bf16; {thinking: no-thinking}]
   Qwen3-4B-Base: the pretrained model, no chat tuning.
 
-* qwen/qwen3/qwen3-4b-instruct-2507: [8.06 GB bf16; thinking: no-thinking]
+* qwen/qwen3/qwen3-4b-instruct-2507: [8.06 GB bf16; {thinking: no-thinking}]
   Qwen3-4B-Instruct-2507: non-thinking chat, 256K context.
 
-* qwen/qwen3/qwen3-4b-thinking-2507: [8.06 GB bf16; thinking: thinking]
+* qwen/qwen3/qwen3-4b-thinking-2507: [8.06 GB bf16; {thinking: thinking}]
   Qwen3-4B-Thinking-2507: thinking chat, 256K context.
 
-* qwen/qwen3/qwen3-8b: [16.39 GB bf16; thinking: *thinking|no-thinking]
+* qwen/qwen3/qwen3-8b: [16.39 GB bf16; {thinking: *thinking|no-thinking}]
   Qwen3-8B: thinking and non-thinking chat.
 
-* qwen/qwen3/qwen3-8b-base: [16.39 GB bf16; thinking: no-thinking]
+* qwen/qwen3/qwen3-8b-base: [16.39 GB bf16; {thinking: no-thinking}]
   Qwen3-8B-Base: the pretrained model, no chat tuning.
 
-* qwen/qwen3/qwen3-30b-a3b: [61.08 GB bf16; thinking: *thinking|no-thinking]
+* qwen/qwen3/qwen3-30b-a3b: [61.08 GB bf16; {thinking: *thinking|no-thinking}]
   Qwen3-30B-A3B: a mixture of 128 experts, 3B active; thinking and
   non-thinking chat.
 
-* qwen/qwen3/qwen3-30b-a3b-base: [61.08 GB bf16; thinking: no-thinking]
+* qwen/qwen3/qwen3-30b-a3b-base: [61.08 GB bf16; {thinking: no-thinking}]
   Qwen3-30B-A3B-Base: the pretrained mixture of experts, no chat tuning.
 
-* qwen/qwen3/qwen3-30b-a3b-instruct-2507: [61.08 GB bf16; thinking: no-thinking]
+* qwen/qwen3/qwen3-30b-a3b-instruct-2507: [61.08 GB bf16; {thinking: no-thinking}]
   Qwen3-30B-A3B-Instruct-2507: a mixture of experts; non-thinking chat,
   256K context.
 
-* qwen/qwen3/qwen3-30b-a3b-thinking-2507: [61.08 GB bf16; thinking: thinking]
+* qwen/qwen3/qwen3-30b-a3b-thinking-2507: [61.08 GB bf16; {thinking: thinking}]
   Qwen3-30B-A3B-Thinking-2507: a mixture of experts; thinking chat, 256K
   context.
 
-* qwen/qwen3/qwen3-coder-30b-a3b-instruct: [61.08 GB bf16; thinking: no-thinking]
+* qwen/qwen3/qwen3-coder-30b-a3b-instruct: [61.08 GB bf16; {thinking: no-thinking}]
   Qwen3-Coder-30B-A3B-Instruct: a mixture of experts for agentic coding;
   non-thinking chat, 256K context.
 
-* qwen/qwen3/qwen3-235b-a22b: [470.21 GB bf16; thinking: *thinking|no-thinking]
+* qwen/qwen3/qwen3-235b-a22b: [470.21 GB bf16; {thinking: *thinking|no-thinking}]
   Qwen3-235B-A22B: a mixture of 128 experts, 22B active; thinking and
   non-thinking chat. 470 GB in bf16.
 
-* qwen/qwen3/qwen3-coder-480b-a35b-instruct: [960.32 GB bf16; thinking: no-thinking]
+* qwen/qwen3/qwen3-coder-480b-a35b-instruct: [960.32 GB bf16; {thinking: no-thinking}]
   Qwen3-Coder-480B-A35B-Instruct: a mixture of 160 experts, 35B active, for
   agentic coding; non-thinking chat, 256K context. 960 GB in bf16.
 
-* qwen/qwen3/qwen3-4b-saferl: [8.06 GB bf16; thinking: *thinking|no-thinking]
+* qwen/qwen3/qwen3-4b-saferl: [8.06 GB bf16; {thinking: *thinking|no-thinking}]
   Qwen3-4B-SafeRL: Qwen3-4B tuned for safety by reinforcement learning,
   thinking and non-thinking chat.
 
-* qwen/qwen3/qwen3guard-gen-0.6b: [1.51 GB bf16; thinking: no-thinking]
+* qwen/qwen3/qwen3guard-gen-0.6b: [1.51 GB bf16; {thinking: no-thinking}]
   Qwen3Guard-Gen-0.6B: safety moderation, rating a prompt or a reply Safe,
   Unsafe or Controversial, with its categories.
 
-* qwen/qwen3/qwen3guard-gen-4b: [8.83 GB bf16; thinking: no-thinking]
+* qwen/qwen3/qwen3guard-gen-4b: [8.83 GB bf16; {thinking: no-thinking}]
   Qwen3Guard-Gen-4B: safety moderation, rating a prompt or a reply Safe,
   Unsafe or Controversial, with its categories.
 
-* qwen/qwen3/qwen3guard-gen-8b: [16.39 GB bf16; thinking: no-thinking]
+* qwen/qwen3/qwen3guard-gen-8b: [16.39 GB bf16; {thinking: no-thinking}]
   Qwen3Guard-Gen-8B: safety moderation, rating a prompt or a reply Safe,
   Unsafe or Controversial, with its categories.
 
@@ -263,48 +263,48 @@ run them.
 # transformers lays it out: its geometry from `config.json`.
 # publisher: qwen - Qwen, Alibaba Cloud's model team.
 
-* qwen/qwen3.5/qwen3.5-0.8b: [1.76 GB bf16; thinking: thinking|*no-thinking]
+* qwen/qwen3.5/qwen3.5-0.8b: [1.76 GB bf16; {thinking: thinking|*no-thinking}]
   Qwen3.5-0.8B: thinking and non-thinking chat (its text model).
 
-* qwen/qwen3.5/qwen3.5-0.8b-base: [1.76 GB bf16; thinking: no-thinking]
+* qwen/qwen3.5/qwen3.5-0.8b-base: [1.76 GB bf16; {thinking: no-thinking}]
   Qwen3.5-0.8B-Base: the pretrained model, no chat tuning (its text model).
 
-* qwen/qwen3.5/qwen3.5-2b: [4.56 GB bf16; thinking: thinking|*no-thinking]
+* qwen/qwen3.5/qwen3.5-2b: [4.56 GB bf16; {thinking: thinking|*no-thinking}]
   Qwen3.5-2B: thinking and non-thinking chat (its text model).
 
-* qwen/qwen3.5/qwen3.5-2b-base: [4.56 GB bf16; thinking: no-thinking]
+* qwen/qwen3.5/qwen3.5-2b-base: [4.56 GB bf16; {thinking: no-thinking}]
   Qwen3.5-2B-Base: the pretrained model, no chat tuning (its text model).
 
-* qwen/qwen3.5/qwen3.5-4b: [9.33 GB bf16; thinking: *thinking|no-thinking]
+* qwen/qwen3.5/qwen3.5-4b: [9.33 GB bf16; {thinking: *thinking|no-thinking}]
   Qwen3.5-4B: thinking and non-thinking chat (its text model).
 
-* qwen/qwen3.5/qwen3.5-4b-base: [9.33 GB bf16; thinking: no-thinking]
+* qwen/qwen3.5/qwen3.5-4b-base: [9.33 GB bf16; {thinking: no-thinking}]
   Qwen3.5-4B-Base: the pretrained model, no chat tuning (its text model).
 
-* qwen/qwen3.5/qwen3.5-9b: [19.32 GB bf16; thinking: *thinking|no-thinking]
+* qwen/qwen3.5/qwen3.5-9b: [19.32 GB bf16; {thinking: *thinking|no-thinking}]
   Qwen3.5-9B: thinking and non-thinking chat (its text model).
 
-* qwen/qwen3.5/qwen3.5-9b-base: [19.32 GB bf16; thinking: no-thinking]
+* qwen/qwen3.5/qwen3.5-9b-base: [19.32 GB bf16; {thinking: no-thinking}]
   Qwen3.5-9B-Base: the pretrained model, no chat tuning (its text model).
 
-* qwen/qwen3.5/qwen3.5-27b: [55.58 GB bf16; thinking: *thinking|no-thinking]
+* qwen/qwen3.5/qwen3.5-27b: [55.58 GB bf16; {thinking: *thinking|no-thinking}]
   Qwen3.5-27B: thinking and non-thinking chat (its text model); 54 GB in
   bf16, more than a card holds.
 
-* qwen/qwen3.5/qwen3.5-35b-a3b: [71.92 GB bf16; thinking: *thinking|no-thinking]
+* qwen/qwen3.5/qwen3.5-35b-a3b: [71.92 GB bf16; {thinking: *thinking|no-thinking}]
   Qwen3.5-35B-A3B: a mixture of 256 experts, 3B active; thinking and
   non-thinking chat (its text model); 72 GB in bf16, more than a card
   holds.
 
-* qwen/qwen3.5/qwen3.5-35b-a3b-base: [71.92 GB bf16; thinking: no-thinking]
+* qwen/qwen3.5/qwen3.5-35b-a3b-base: [71.92 GB bf16; {thinking: no-thinking}]
   Qwen3.5-35B-A3B-Base: the pretrained model, no chat tuning (its text
   model).
 
-* qwen/qwen3.5/qwen3.5-122b-a10b: [250.19 GB bf16; thinking: *thinking|no-thinking]
+* qwen/qwen3.5/qwen3.5-122b-a10b: [250.19 GB bf16; {thinking: *thinking|no-thinking}]
   Qwen3.5-122B-A10B: a mixture of 256 experts, 10B active; thinking and
   non-thinking chat (its text model). 250 GB in bf16.
 
-* qwen/qwen3.5/qwen3.5-397b-a17b: [806.81 GB bf16; thinking: *thinking|no-thinking]
+* qwen/qwen3.5/qwen3.5-397b-a17b: [806.81 GB bf16; {thinking: *thinking|no-thinking}]
   Qwen3.5-397B-A17B: a mixture of 512 experts, 17B active; thinking and
   non-thinking chat (its text model). 807 GB in bf16.
 
@@ -313,46 +313,46 @@ run them.
 # from `config.json`.
 # publisher: gemma - Google's Gemma models, from their unsloth/ mirrors.
 
-* gemma/gemma/gemma-3-270m: [570.8 MB bf16; thinking: no-thinking]
+* gemma/gemma/gemma-3-270m: [570.8 MB bf16; {thinking: no-thinking}]
   Gemma 3 270M: the pretrained model.
 
-* gemma/gemma/gemma-3-270m-it: [570.8 MB bf16; thinking: no-thinking]
+* gemma/gemma/gemma-3-270m-it: [570.8 MB bf16; {thinking: no-thinking}]
   Gemma 3 270M, instruction-tuned.
 
-* gemma/gemma/gemma-3-1b-pt: [2.03 GB bf16; thinking: no-thinking]
+* gemma/gemma/gemma-3-1b-pt: [2.03 GB bf16; {thinking: no-thinking}]
   Gemma 3 1B: the pretrained model.
 
-* gemma/gemma/gemma-3-1b-it: [2.03 GB bf16; thinking: no-thinking]
+* gemma/gemma/gemma-3-1b-it: [2.03 GB bf16; {thinking: no-thinking}]
   Gemma 3 1B, instruction-tuned.
 
-* gemma/gemma/gemma-3-4b-pt: [8.63 GB bf16; thinking: no-thinking]
+* gemma/gemma/gemma-3-4b-pt: [8.63 GB bf16; {thinking: no-thinking}]
   Gemma 3 4B: the pretrained model's text model.
 
-* gemma/gemma/gemma-3-4b-it: [8.63 GB bf16; thinking: no-thinking]
+* gemma/gemma/gemma-3-4b-it: [8.63 GB bf16; {thinking: no-thinking}]
   Gemma 3 4B, instruction-tuned: its text model.
 
-* gemma/gemma/gemma-2-2b: [5.25 GB bf16; thinking: no-thinking]
+* gemma/gemma/gemma-2-2b: [5.25 GB bf16; {thinking: no-thinking}]
   Gemma 2 2B: the pretrained model, stored in f32.
 
-* gemma/gemma/gemma-2-2b-it: [5.25 GB bf16; thinking: no-thinking]
+* gemma/gemma/gemma-2-2b-it: [5.25 GB bf16; {thinking: no-thinking}]
   Gemma 2 2B, instruction-tuned.
 
-* gemma/gemma/gemma-2-9b: [18.52 GB bf16; thinking: no-thinking]
+* gemma/gemma/gemma-2-9b: [18.52 GB bf16; {thinking: no-thinking}]
   Gemma 2 9B: the pretrained model.
 
-* gemma/gemma/gemma-2-9b-it: [18.50 GB bf16; thinking: no-thinking]
+* gemma/gemma/gemma-2-9b-it: [18.50 GB bf16; {thinking: no-thinking}]
   Gemma 2 9B, instruction-tuned.
 
-* gemma/gemma/gemma-2b: [5.03 GB bf16; thinking: no-thinking]
+* gemma/gemma/gemma-2b: [5.03 GB bf16; {thinking: no-thinking}]
   Gemma 2B (Gemma 1): the pretrained model.
 
-* gemma/gemma/gemma-2b-it: [5.03 GB bf16; thinking: no-thinking]
+* gemma/gemma/gemma-2b-it: [5.03 GB bf16; {thinking: no-thinking}]
   Gemma 2B (Gemma 1), instruction-tuned.
 
-* gemma/gemma/gemma-7b: [17.11 GB bf16; thinking: no-thinking]
+* gemma/gemma/gemma-7b: [17.11 GB bf16; {thinking: no-thinking}]
   Gemma 7B (Gemma 1): the pretrained model.
 
-* gemma/gemma/gemma-7b-it: [17.09 GB bf16; thinking: no-thinking]
+* gemma/gemma/gemma-7b-it: [17.09 GB bf16; {thinking: no-thinking}]
   Gemma 7B (Gemma 1), instruction-tuned.
 
 # contract: llama-lm
@@ -360,48 +360,48 @@ run them.
 # geometry from `config.json`.
 # publisher: meta - Meta, Llama's authors.
 
-* meta/llama/llama-2-7b: [13.48 GB f16; thinking: no-thinking]
+* meta/llama/llama-2-7b: [13.48 GB f16; {thinking: no-thinking}]
   Llama 2 7B: the pretrained model.
 
-* meta/llama/llama-2-7b-chat: [13.48 GB f16; thinking: no-thinking]
+* meta/llama/llama-2-7b-chat: [13.48 GB f16; {thinking: no-thinking}]
   Llama 2 7B Chat: dialogue, as the `[INST]` turn format.
 
-* meta/llama/llama-2-13b: [26.03 GB f16; thinking: no-thinking]
+* meta/llama/llama-2-13b: [26.03 GB f16; {thinking: no-thinking}]
   Llama 2 13B: the pretrained model.
 
-* meta/llama/llama-2-13b-chat: [26.03 GB f16; thinking: no-thinking]
+* meta/llama/llama-2-13b-chat: [26.03 GB f16; {thinking: no-thinking}]
   Llama 2 13B Chat: dialogue, as the `[INST]` turn format.
 
-* meta/llama/llama-3-8b: [16.07 GB bf16; thinking: no-thinking]
+* meta/llama/llama-3-8b: [16.07 GB bf16; {thinking: no-thinking}]
   Llama 3 8B: the pretrained model.
 
-* meta/llama/llama-3-8b-instruct: [16.07 GB bf16; thinking: no-thinking]
+* meta/llama/llama-3-8b-instruct: [16.07 GB bf16; {thinking: no-thinking}]
   Llama 3 8B Instruct: dialogue.
 
-* meta/llama/llama-3.1-8b: [16.07 GB bf16; thinking: no-thinking]
+* meta/llama/llama-3.1-8b: [16.07 GB bf16; {thinking: no-thinking}]
   Llama 3.1 8B: the pretrained model, multilingual, 128K positions.
 
-* meta/llama/llama-3.1-8b-instruct: [16.07 GB bf16; thinking: no-thinking]
+* meta/llama/llama-3.1-8b-instruct: [16.07 GB bf16; {thinking: no-thinking}]
   Llama 3.1 8B Instruct: multilingual dialogue and tool use, 128K
   positions.
 
-* meta/llama/llama-3.2-1b: [2.48 GB bf16; thinking: no-thinking]
+* meta/llama/llama-3.2-1b: [2.48 GB bf16; {thinking: no-thinking}]
   Llama 3.2 1B: the pretrained model, multilingual.
 
-* meta/llama/llama-3.2-1b-instruct: [2.48 GB bf16; thinking: no-thinking]
+* meta/llama/llama-3.2-1b-instruct: [2.48 GB bf16; {thinking: no-thinking}]
   Llama 3.2 1B Instruct: multilingual dialogue and tool use.
 
-* meta/llama/llama-3.2-3b: [6.43 GB bf16; thinking: no-thinking]
+* meta/llama/llama-3.2-3b: [6.43 GB bf16; {thinking: no-thinking}]
   Llama 3.2 3B: the pretrained model, multilingual.
 
-* meta/llama/llama-3.2-3b-instruct: [6.43 GB bf16; thinking: no-thinking]
+* meta/llama/llama-3.2-3b-instruct: [6.43 GB bf16; {thinking: no-thinking}]
   Llama 3.2 3B Instruct: multilingual dialogue and tool use.
 
-* meta/llama/llama-guard-3-1b: [3.01 GB bf16; thinking: no-thinking]
+* meta/llama/llama-guard-3-1b: [3.01 GB bf16; {thinking: no-thinking}]
   Llama Guard 3 1B: safety moderation, rating a prompt or a reply safe or
   unsafe, with its categories.
 
-* meta/llama/llama-guard-3-8b: [16.07 GB bf16; thinking: no-thinking]
+* meta/llama/llama-guard-3-8b: [16.07 GB bf16; {thinking: no-thinking}]
   Llama Guard 3 8B: safety moderation, rating a prompt or a reply safe or
   unsafe, with its categories.
 
@@ -410,28 +410,28 @@ run them.
 # the run's `meta_*.json`.
 # publisher: nanochat-students - nanochat-students, who publish nanochat training runs.
 
-* nanochat-students/base-d20: [2.08 GB bf16; thinking: no-thinking]
+* nanochat-students/base-d20: [2.08 GB bf16; {thinking: no-thinking}]
   - nanochat-d20-base
   nanochat-students' d20 after pretraining (step 21400): upstream's 2025
   model, 561M, base.
 
-* nanochat-students/mid-d20: [2.08 GB bf16; thinking: no-thinking]
+* nanochat-students/mid-d20: [2.08 GB bf16; {thinking: no-thinking}]
   - nanochat-d20-mid
   nanochat-students' d20 after midtraining (step 765): upstream's 2025
   model, 561M, chat format.
 
-* nanochat-students/rl-d20: [2.08 GB bf16; thinking: no-thinking]
+* nanochat-students/rl-d20: [2.08 GB bf16; {thinking: no-thinking}]
   - nanochat-d20-rl
   nanochat-students' d20 after its RL stage (step 650): upstream's 2025
   model, 561M, chat.
 
 # publisher: nitishpandey04 - nitishpandey04, who publishes nanochat training runs.
 
-* nitishpandey04/nanochat-d18-base: [2.05 GB; thinking: no-thinking]
+* nitishpandey04/nanochat-d18-base: [2.05 GB; {thinking: no-thinking}]
   nitishpandey04's d18 after pretraining (step 3712): upstream's 2026
   model, 702M, base.
 
-* nitishpandey04/nanochat-d18-sft: [2.05 GB; thinking: no-thinking]
+* nitishpandey04/nanochat-d18-sft: [2.05 GB; {thinking: no-thinking}]
   nitishpandey04's d18 after SFT (step 478): upstream's 2026 model, 702M,
   chat.
 
@@ -440,27 +440,27 @@ run them.
 # experts stored one tensor per expert: its geometry from `config.json`.
 # publisher: allenai - Ai2, the Allen Institute for AI, OLMo's authors.
 
-* allenai/olmoe/olmoe-1b-7b-0924: [13.84 GB bf16; thinking: no-thinking]
+* allenai/olmoe/olmoe-1b-7b-0924: [13.84 GB bf16; {thinking: no-thinking}]
   OLMoE-1B-7B-0924: the base model, a mixture of 64 experts, 8 per token
   (1.3B parameters active of 6.9B). Its training checkpoints,
   `step<n>-tokens<m>B`, are its revisions.
 
-* allenai/olmoe/olmoe-1b-7b-0924-sft: [13.84 GB bf16; thinking: no-thinking]
+* allenai/olmoe/olmoe-1b-7b-0924-sft: [13.84 GB bf16; {thinking: no-thinking}]
   OLMoE-1B-7B-0924-SFT: the 0924 base model, instruction-tuned; chat.
 
-* allenai/olmoe/olmoe-1b-7b-0924-instruct: [13.84 GB bf16; thinking: no-thinking]
+* allenai/olmoe/olmoe-1b-7b-0924-instruct: [13.84 GB bf16; {thinking: no-thinking}]
   OLMoE-1B-7B-0924-Instruct: the 0924 SFT model after DPO; chat. Its KTO
   and other variants are its revisions.
 
-* allenai/olmoe/olmoe-1b-7b-0125: [27.68 GB f32; thinking: no-thinking]
+* allenai/olmoe/olmoe-1b-7b-0125: [27.68 GB f32; {thinking: no-thinking}]
   OLMoE-1B-7B-0125: the January 2025 base model, stored in f32. Its stage-2
   ingredient checkpoints are its revisions.
 
-* allenai/olmoe/olmoe-1b-7b-0125-dpo: [13.84 GB bf16; thinking: no-thinking]
+* allenai/olmoe/olmoe-1b-7b-0125-dpo: [13.84 GB bf16; {thinking: no-thinking}]
   OLMoE-1B-7B-0125-DPO: the 0125 base model, instruction-tuned and then
   DPO'd; chat.
 
-* allenai/olmoe/olmoe-1b-7b-0125-instruct: [13.84 GB bf16; thinking: no-thinking]
+* allenai/olmoe/olmoe-1b-7b-0125-instruct: [13.84 GB bf16; {thinking: no-thinking}]
   OLMoE-1B-7B-0125-Instruct: the 0125 DPO model after RLVR; chat. Its RL
   steps are its revisions.
 
@@ -472,25 +472,279 @@ run them.
 # it out (`OlmicroForCausalLM`): its geometry from `config.json`.
 # publisher: allenai - Ai2, the Allen Institute for AI, OLMo's authors.
 
-* allenai/olmicro/olmicro-275m-base: [558.1 MB; thinking: no-thinking]
+* allenai/olmicro/olmicro-275m-base: [558.1 MB; {thinking: no-thinking}]
   Olmicro 275M: the base model, 10 layers of width 640, after its
   long-context extension.
 
-* allenai/olmicro/olmicro-450m-base: [915.5 MB; thinking: no-thinking]
+* allenai/olmicro/olmicro-450m-base: [915.5 MB; {thinking: no-thinking}]
   Olmicro 450M: the base model, 15 layers of width 768, after its
   long-context extension.
 
-* allenai/olmicro/olmicro-810m-base: [1.63 GB; thinking: no-thinking]
+* allenai/olmicro/olmicro-810m-base: [1.63 GB; {thinking: no-thinking}]
   Olmicro 810M: the base model, 15 layers of width 1024, after its
   long-context extension.
 
-* allenai/olmicro/olmicro-1.4b-base: [2.85 GB; thinking: no-thinking]
+* allenai/olmicro/olmicro-1.4b-base: [2.85 GB; {thinking: no-thinking}]
   Olmicro 1.4B: the base model, 20 layers of width 1280, after its
   long-context extension.
 
-* allenai/olmicro/olmicro-2.7b-base: [5.38 GB; thinking: no-thinking]
+* allenai/olmicro/olmicro-2.7b-base: [5.38 GB; {thinking: no-thinking}]
   Olmicro 2.7B: the base model, 30 layers of width 1536, after its
   long-context extension.
+
+# contract: olmoe-lm
+# An OLMoE causal LM, as transformers lays it out (`OlmoeForCausalLM`), its
+# experts stored one tensor per expert: its geometry from `config.json`.
+# publisher: allenai - Ai2, the Allen Institute for AI, OLMo's authors.
+
+* allenai/olmoe/olmoe-1b-7b-0924: [13.84 GB bf16; {thinking: no-thinking}]
+  OLMoE-1B-7B-0924: the base model, a mixture of 64 experts, 8 per token
+  (1.3B parameters active of 6.9B). Its training checkpoints,
+  `step<n>-tokens<m>B`, are its revisions.
+
+* allenai/olmoe/olmoe-1b-7b-0924-sft: [13.84 GB bf16; {thinking: no-thinking}]
+  OLMoE-1B-7B-0924-SFT: the 0924 base model, instruction-tuned; chat.
+
+* allenai/olmoe/olmoe-1b-7b-0924-instruct: [13.84 GB bf16; {thinking: no-thinking}]
+  OLMoE-1B-7B-0924-Instruct: the 0924 SFT model after DPO; chat. Its KTO
+  and other variants are its revisions.
+
+* allenai/olmoe/olmoe-1b-7b-0125: [27.68 GB f32; {thinking: no-thinking}]
+  OLMoE-1B-7B-0125: the January 2025 base model, stored in f32. Its stage-2
+  ingredient checkpoints are its revisions.
+
+* allenai/olmoe/olmoe-1b-7b-0125-dpo: [13.84 GB bf16; {thinking: no-thinking}]
+  OLMoE-1B-7B-0125-DPO: the 0125 base model, instruction-tuned and then
+  DPO'd; chat.
+
+* allenai/olmoe/olmoe-1b-7b-0125-instruct: [13.84 GB bf16; {thinking: no-thinking}]
+  OLMoE-1B-7B-0125-Instruct: the 0125 DPO model after RLVR; chat. Its RL
+  steps are its revisions.
+
+# contract: llama-lm
+# A Llama causal LM, as transformers lays it out (`LlamaForCausalLM`): its
+# geometry from `config.json`.
+# publisher: meta - Meta, Llama's authors.
+
+* meta/llama/llama-2-7b: [13.48 GB f16; {thinking: no-thinking}]
+  Llama 2 7B: the pretrained model.
+
+* meta/llama/llama-2-7b-chat: [13.48 GB f16; {thinking: no-thinking}]
+  Llama 2 7B Chat: dialogue, as the `[INST]` turn format.
+
+* meta/llama/llama-2-13b: [26.03 GB f16; {thinking: no-thinking}]
+  Llama 2 13B: the pretrained model.
+
+* meta/llama/llama-2-13b-chat: [26.03 GB f16; {thinking: no-thinking}]
+  Llama 2 13B Chat: dialogue, as the `[INST]` turn format.
+
+* meta/llama/llama-3-8b: [16.07 GB bf16; {thinking: no-thinking}]
+  Llama 3 8B: the pretrained model.
+
+* meta/llama/llama-3-8b-instruct: [16.07 GB bf16; {thinking: no-thinking}]
+  Llama 3 8B Instruct: dialogue.
+
+* meta/llama/llama-3.1-8b: [16.07 GB bf16; {thinking: no-thinking}]
+  Llama 3.1 8B: the pretrained model, multilingual, 128K positions.
+
+* meta/llama/llama-3.1-8b-instruct: [16.07 GB bf16; {thinking: no-thinking}]
+  Llama 3.1 8B Instruct: multilingual dialogue and tool use, 128K
+  positions.
+
+* meta/llama/llama-3.2-1b: [2.48 GB bf16; {thinking: no-thinking}]
+  Llama 3.2 1B: the pretrained model, multilingual.
+
+* meta/llama/llama-3.2-1b-instruct: [2.48 GB bf16; {thinking: no-thinking}]
+  Llama 3.2 1B Instruct: multilingual dialogue and tool use.
+
+* meta/llama/llama-3.2-3b: [6.43 GB bf16; {thinking: no-thinking}]
+  Llama 3.2 3B: the pretrained model, multilingual.
+
+* meta/llama/llama-3.2-3b-instruct: [6.43 GB bf16; {thinking: no-thinking}]
+  Llama 3.2 3B Instruct: multilingual dialogue and tool use.
+
+* meta/llama/llama-guard-3-1b: [3.01 GB bf16; {thinking: no-thinking}]
+  Llama Guard 3 1B: safety moderation, rating a prompt or a reply safe or
+  unsafe, with its categories.
+
+* meta/llama/llama-guard-3-8b: [16.07 GB bf16; {thinking: no-thinking}]
+  Llama Guard 3 8B: safety moderation, rating a prompt or a reply safe or
+  unsafe, with its categories.
+
+# contract: qwen3-lm
+# A Qwen3 causal LM, dense or a mixture of experts, as transformers lays it
+# out: its geometry from `config.json`.
+# publisher: qwen - Qwen, Alibaba Cloud's model team.
+
+* qwen/qwen3/qwen3-0.6b: [1.51 GB bf16; {thinking: *thinking|no-thinking}]
+  Qwen3-0.6B: thinking and non-thinking chat.
+
+* qwen/qwen3/qwen3-0.6b-base: [1.20 GB bf16; {thinking: no-thinking}]
+  Qwen3-0.6B-Base: the pretrained model, no chat tuning.
+
+* qwen/qwen3/qwen3-1.7b: [4.07 GB bf16; {thinking: *thinking|no-thinking}]
+  Qwen3-1.7B: thinking and non-thinking chat.
+
+* qwen/qwen3/qwen3-1.7b-base: [3.45 GB bf16; {thinking: no-thinking}]
+  Qwen3-1.7B-Base: the pretrained model, no chat tuning.
+
+* qwen/qwen3/qwen3-4b: [8.06 GB bf16; {thinking: *thinking|no-thinking}]
+  Qwen3-4B: thinking and non-thinking chat.
+
+* qwen/qwen3/qwen3-4b-base: [8.05 GB bf16; {thinking: no-thinking}]
+  Qwen3-4B-Base: the pretrained model, no chat tuning.
+
+* qwen/qwen3/qwen3-4b-instruct-2507: [8.06 GB bf16; {thinking: no-thinking}]
+  Qwen3-4B-Instruct-2507: non-thinking chat, 256K context.
+
+* qwen/qwen3/qwen3-4b-thinking-2507: [8.06 GB bf16; {thinking: thinking}]
+  Qwen3-4B-Thinking-2507: thinking chat, 256K context.
+
+* qwen/qwen3/qwen3-8b: [16.39 GB bf16; {thinking: *thinking|no-thinking}]
+  Qwen3-8B: thinking and non-thinking chat.
+
+* qwen/qwen3/qwen3-8b-base: [16.39 GB bf16; {thinking: no-thinking}]
+  Qwen3-8B-Base: the pretrained model, no chat tuning.
+
+* qwen/qwen3/qwen3-30b-a3b: [61.08 GB bf16; {thinking: *thinking|no-thinking}]
+  Qwen3-30B-A3B: a mixture of 128 experts, 3B active; thinking and
+  non-thinking chat.
+
+* qwen/qwen3/qwen3-30b-a3b-base: [61.08 GB bf16; {thinking: no-thinking}]
+  Qwen3-30B-A3B-Base: the pretrained mixture of experts, no chat tuning.
+
+* qwen/qwen3/qwen3-30b-a3b-instruct-2507: [61.08 GB bf16; {thinking: no-thinking}]
+  Qwen3-30B-A3B-Instruct-2507: a mixture of experts; non-thinking chat,
+  256K context.
+
+* qwen/qwen3/qwen3-30b-a3b-thinking-2507: [61.08 GB bf16; {thinking: thinking}]
+  Qwen3-30B-A3B-Thinking-2507: a mixture of experts; thinking chat, 256K
+  context.
+
+* qwen/qwen3/qwen3-coder-30b-a3b-instruct: [61.08 GB bf16; {thinking: no-thinking}]
+  Qwen3-Coder-30B-A3B-Instruct: a mixture of experts for agentic coding;
+  non-thinking chat, 256K context.
+
+* qwen/qwen3/qwen3-235b-a22b: [470.21 GB bf16; {thinking: *thinking|no-thinking}]
+  Qwen3-235B-A22B: a mixture of 128 experts, 22B active; thinking and
+  non-thinking chat. 470 GB in bf16.
+
+* qwen/qwen3/qwen3-coder-480b-a35b-instruct: [960.32 GB bf16; {thinking: no-thinking}]
+  Qwen3-Coder-480B-A35B-Instruct: a mixture of 160 experts, 35B active, for
+  agentic coding; non-thinking chat, 256K context. 960 GB in bf16.
+
+* qwen/qwen3/qwen3-4b-saferl: [8.06 GB bf16; {thinking: *thinking|no-thinking}]
+  Qwen3-4B-SafeRL: Qwen3-4B tuned for safety by reinforcement learning,
+  thinking and non-thinking chat.
+
+* qwen/qwen3/qwen3guard-gen-0.6b: [1.51 GB bf16; {thinking: no-thinking}]
+  Qwen3Guard-Gen-0.6B: safety moderation, rating a prompt or a reply Safe,
+  Unsafe or Controversial, with its categories.
+
+* qwen/qwen3/qwen3guard-gen-4b: [8.83 GB bf16; {thinking: no-thinking}]
+  Qwen3Guard-Gen-4B: safety moderation, rating a prompt or a reply Safe,
+  Unsafe or Controversial, with its categories.
+
+* qwen/qwen3/qwen3guard-gen-8b: [16.39 GB bf16; {thinking: no-thinking}]
+  Qwen3Guard-Gen-8B: safety moderation, rating a prompt or a reply Safe,
+  Unsafe or Controversial, with its categories.
+
+# contract: qwen3.5-lm
+# A Qwen3.5 checkpoint's text model, dense or a mixture of experts, as
+# transformers lays it out: its geometry from `config.json`.
+# publisher: qwen - Qwen, Alibaba Cloud's model team.
+
+* qwen/qwen3.5/qwen3.5-0.8b: [1.76 GB bf16; {thinking: thinking|*no-thinking}]
+  Qwen3.5-0.8B: thinking and non-thinking chat (its text model).
+
+* qwen/qwen3.5/qwen3.5-0.8b-base: [1.76 GB bf16; {thinking: no-thinking}]
+  Qwen3.5-0.8B-Base: the pretrained model, no chat tuning (its text model).
+
+* qwen/qwen3.5/qwen3.5-2b: [4.56 GB bf16; {thinking: thinking|*no-thinking}]
+  Qwen3.5-2B: thinking and non-thinking chat (its text model).
+
+* qwen/qwen3.5/qwen3.5-2b-base: [4.56 GB bf16; {thinking: no-thinking}]
+  Qwen3.5-2B-Base: the pretrained model, no chat tuning (its text model).
+
+* qwen/qwen3.5/qwen3.5-4b: [9.33 GB bf16; {thinking: *thinking|no-thinking}]
+  Qwen3.5-4B: thinking and non-thinking chat (its text model).
+
+* qwen/qwen3.5/qwen3.5-4b-base: [9.33 GB bf16; {thinking: no-thinking}]
+  Qwen3.5-4B-Base: the pretrained model, no chat tuning (its text model).
+
+* qwen/qwen3.5/qwen3.5-9b: [19.32 GB bf16; {thinking: *thinking|no-thinking}]
+  Qwen3.5-9B: thinking and non-thinking chat (its text model).
+
+* qwen/qwen3.5/qwen3.5-9b-base: [19.32 GB bf16; {thinking: no-thinking}]
+  Qwen3.5-9B-Base: the pretrained model, no chat tuning (its text model).
+
+* qwen/qwen3.5/qwen3.5-27b: [55.58 GB bf16; {thinking: *thinking|no-thinking}]
+  Qwen3.5-27B: thinking and non-thinking chat (its text model); 54 GB in
+  bf16, more than a card holds.
+
+* qwen/qwen3.5/qwen3.5-35b-a3b: [71.92 GB bf16; {thinking: *thinking|no-thinking}]
+  Qwen3.5-35B-A3B: a mixture of 256 experts, 3B active; thinking and
+  non-thinking chat (its text model); 72 GB in bf16, more than a card
+  holds.
+
+* qwen/qwen3.5/qwen3.5-35b-a3b-base: [71.92 GB bf16; {thinking: no-thinking}]
+  Qwen3.5-35B-A3B-Base: the pretrained model, no chat tuning (its text
+  model).
+
+* qwen/qwen3.5/qwen3.5-122b-a10b: [250.19 GB bf16; {thinking: *thinking|no-thinking}]
+  Qwen3.5-122B-A10B: a mixture of 256 experts, 10B active; thinking and
+  non-thinking chat (its text model). 250 GB in bf16.
+
+* qwen/qwen3.5/qwen3.5-397b-a17b: [806.81 GB bf16; {thinking: *thinking|no-thinking}]
+  Qwen3.5-397B-A17B: a mixture of 512 experts, 17B active; thinking and
+  non-thinking chat (its text model). 807 GB in bf16.
+
+# contract: gemma-lm
+# A Gemma 1, 2 or 3 text model, as transformers lays it out: its geometry
+# from `config.json`.
+# publisher: gemma - Google's Gemma models, from their unsloth/ mirrors.
+
+* gemma/gemma/gemma-3-270m: [570.8 MB bf16; {thinking: no-thinking}]
+  Gemma 3 270M: the pretrained model.
+
+* gemma/gemma/gemma-3-270m-it: [570.8 MB bf16; {thinking: no-thinking}]
+  Gemma 3 270M, instruction-tuned.
+
+* gemma/gemma/gemma-3-1b-pt: [2.03 GB bf16; {thinking: no-thinking}]
+  Gemma 3 1B: the pretrained model.
+
+* gemma/gemma/gemma-3-1b-it: [2.03 GB bf16; {thinking: no-thinking}]
+  Gemma 3 1B, instruction-tuned.
+
+* gemma/gemma/gemma-3-4b-pt: [8.63 GB bf16; {thinking: no-thinking}]
+  Gemma 3 4B: the pretrained model's text model.
+
+* gemma/gemma/gemma-3-4b-it: [8.63 GB bf16; {thinking: no-thinking}]
+  Gemma 3 4B, instruction-tuned: its text model.
+
+* gemma/gemma/gemma-2-2b: [5.25 GB bf16; {thinking: no-thinking}]
+  Gemma 2 2B: the pretrained model, stored in f32.
+
+* gemma/gemma/gemma-2-2b-it: [5.25 GB bf16; {thinking: no-thinking}]
+  Gemma 2 2B, instruction-tuned.
+
+* gemma/gemma/gemma-2-9b: [18.52 GB bf16; {thinking: no-thinking}]
+  Gemma 2 9B: the pretrained model.
+
+* gemma/gemma/gemma-2-9b-it: [18.50 GB bf16; {thinking: no-thinking}]
+  Gemma 2 9B, instruction-tuned.
+
+* gemma/gemma/gemma-2b: [5.03 GB bf16; {thinking: no-thinking}]
+  Gemma 2B (Gemma 1): the pretrained model.
+
+* gemma/gemma/gemma-2b-it: [5.03 GB bf16; {thinking: no-thinking}]
+  Gemma 2B (Gemma 1), instruction-tuned.
+
+* gemma/gemma/gemma-7b: [17.11 GB bf16; {thinking: no-thinking}]
+  Gemma 7B (Gemma 1): the pretrained model.
+
+* gemma/gemma/gemma-7b-it: [17.09 GB bf16; {thinking: no-thinking}]
+  Gemma 7B (Gemma 1), instruction-tuned.
 
 # bunsen-tool decide ...
 # Typed Decisions

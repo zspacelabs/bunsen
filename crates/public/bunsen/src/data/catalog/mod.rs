@@ -128,5 +128,8 @@ pub use name::{
     CatalogName,
     CatalogRef,
 };
-pub use resolve::ResolvedBuild;
+pub use resolve::{
+    BuildFacts,
+    ResolvedBuild,
+};
 pub use stack::BunsenCatalogStack;

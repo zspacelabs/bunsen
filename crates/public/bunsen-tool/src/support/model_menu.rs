@@ -35,7 +35,6 @@ use bunsen_app::{
     cache::human_bytes,
     catalog::{
         SelectionFlags,
-        axes_text,
         stage_line,
     },
 };
@@ -299,10 +298,8 @@ impl ModelMenu {
             }
             let build = row(name);
             if let Some(build) = build {
-                if let Some(size) = build.resource_set().size() {
-                    head.push(human_bytes(size));
-                }
-                head.extend(axes_text(&build.presets.axes));
+                head.extend(build.facts().size.map(human_bytes));
+                head.extend(build.presets.axes_line());
                 if !build.aliases.is_empty() {
                     let aliases: Vec<&str> = build.aliases.iter().map(|a| a.leaf()).collect();
                     head.push(format!("aliases: {}", aliases.join(", ")));

@@ -112,26 +112,10 @@ fn description(entry: &CatalogEntry) -> Option<&str> {
     }
 }
 
-/// Axis uses, `{axis: default|other, ..}`: the default first, then the
-/// rest of what the use offers; `None` without any.
+/// Axis uses, `{axis: *default|other, ..}`, as
+/// [`ResolvedAxisUse::line`] writes them; `None` without any.
 pub fn axes_text(axes: &[ResolvedAxisUse]) -> Option<String> {
-    if axes.is_empty() {
-        return None;
-    }
-    let uses: Vec<String> = axes
-        .iter()
-        .map(|a| {
-            let mut offers = vec![a.default.as_str()];
-            offers.extend(
-                a.offers
-                    .iter()
-                    .map(String::as_str)
-                    .filter(|o| *o != a.default),
-            );
-            format!("{}: {}", a.axis.name.leaf(), offers.join("|"))
-        })
-        .collect();
-    Some(format!("{{{}}}", uses.join(", ")))
+    ResolvedAxisUse::line(axes)
 }
 
 /// An alias's name as a build's line shows it: its leaf when it sits in
@@ -175,7 +159,7 @@ fn tree_line(
                 parts.push(aliases.join(", "));
             }
             if let Ok(build) = stack.resolve_build(name) {
-                parts.extend(axes_text(&build.presets.axes));
+                parts.extend(build.presets.axes_line());
                 if let Some(table) = &build.revisions {
                     parts.push(format!("@{} revisions", table.at.len()));
                 }
@@ -183,7 +167,7 @@ fn tree_line(
         }
         CatalogEntry::TemplateClass(_) => {
             if let Ok(class) = stack.resolve_template_class(name) {
-                parts.extend(axes_text(&class.presets.axes));
+                parts.extend(class.presets.axes_line());
             }
         }
         CatalogEntry::Resource(r) => {

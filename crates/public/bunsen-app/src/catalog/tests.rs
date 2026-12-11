@@ -350,7 +350,7 @@ fn test_tree() {
     assert!(out.contains("└── qwen3: Qwen3."), "{out}");
     assert!(
         out.contains(
-            "qwen3-0.6b: {thinking: thinking|no-thinking} Qwen3-0.6B: hybrid-thinking chat."
+            "qwen3-0.6b: {thinking: *thinking|no-thinking} Qwen3-0.6B: hybrid-thinking chat."
         ),
         "{out}"
     );
@@ -415,7 +415,7 @@ fn test_tree_shows_aliases() {
     let out = cli(&format!("--catalog {path} tree")).unwrap();
     // On the build's line, and as entries where they sit.
     assert!(
-        out.contains("large-v3: newest, large {task: transcribe|translate} Whisper large-v3."),
+        out.contains("large-v3: newest, large {task: *transcribe|translate} Whisper large-v3."),
         "{out}"
     );
     assert!(

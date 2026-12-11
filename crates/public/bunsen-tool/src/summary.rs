@@ -486,15 +486,10 @@ fn header(
 /// A build's details: its size and dtypes, and its presets
 /// ([`presets_details`]).
 fn build_details(build: &ResolvedBuild) -> String {
-    let resources = build.resource_set();
+    let facts = build.facts();
     let mut parts = Vec::new();
-    let mut files: Vec<String> = resources.size().map(human_bytes).into_iter().collect();
-    files.extend(
-        resources
-            .dtypes()
-            .into_iter()
-            .map(|d| short_dtype(d).to_string()),
-    );
+    let mut files: Vec<String> = facts.size.map(human_bytes).into_iter().collect();
+    files.extend(facts.dtypes);
     if !files.is_empty() {
         parts.push(files.join(" "));
     }
@@ -502,28 +497,10 @@ fn build_details(build: &ResolvedBuild) -> String {
     parts.join("; ")
 }
 
-/// Each axis, `{axis}: {member}|..`, its default starred when it offers more
-/// than one; then the presets on no axis, `+{preset}`, starred when they
-/// apply unless selected over.
+/// Its axes on one line ([`ResolvedPresetSet::axes_line`]); then the presets
+/// on no axis, `+{preset}`, starred when they apply unless selected over.
 fn presets_details(set: &ResolvedPresetSet) -> Vec<String> {
-    let mut parts: Vec<String> = set
-        .axes
-        .iter()
-        .map(|a| {
-            let members: Vec<String> = a
-                .offers
-                .iter()
-                .map(|m| {
-                    if !a.is_fixed() && *m == a.default {
-                        format!("*{m}")
-                    } else {
-                        m.clone()
-                    }
-                })
-                .collect();
-            format!("{}: {}", a.axis.name.leaf(), members.join("|"))
-        })
-        .collect();
+    let mut parts: Vec<String> = set.axes_line().into_iter().collect();
     let other: Vec<String> = set
         .presets
         .iter()
@@ -541,17 +518,6 @@ fn presets_details(set: &ResolvedPresetSet) -> Vec<String> {
         parts.push(other.join(" "));
     }
     parts
-}
-
-/// The usual short name of a dtype (`bf16` for `bfloat16`).
-fn short_dtype(dtype: &str) -> &str {
-    match dtype {
-        "float64" => "f64",
-        "float32" => "f32",
-        "float16" => "f16",
-        "bfloat16" => "bf16",
-        other => other,
-    }
 }
 
 /// `text`'s words in lines of at most `width` characters, a longer word on
