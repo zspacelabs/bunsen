@@ -84,6 +84,18 @@ pub struct ResourceSet {
     pub resources: BTreeMap<String, Resource>,
 }
 
+/// The usual short name of a dtype as a resource declares it (`bf16` for
+/// `bfloat16`, `f32` for `float32`); a name it doesn't know, as it is.
+pub fn short_dtype(dtype: &str) -> &str {
+    match dtype {
+        "float64" => "f64",
+        "float32" => "f32",
+        "float16" => "f16",
+        "bfloat16" => "bf16",
+        other => other,
+    }
+}
+
 impl ResourceSet {
     /// An empty resource set called `name`.
     pub fn new(name: impl Into<String>) -> Self {
@@ -138,6 +150,15 @@ impl ResourceSet {
             }
         }
         dtypes
+    }
+
+    /// Whether any resource is in a half-precision float (`bf16`, `f16`,
+    /// [`short_dtype`]): a checkpoint that loads widened where the device has
+    /// no half dtype.
+    pub fn is_half_precision(&self) -> bool {
+        self.dtypes()
+            .iter()
+            .any(|d| matches!(short_dtype(d), "bf16" | "f16"))
     }
 
     /// Every key, in key order.
@@ -480,6 +501,29 @@ mod tests {
         assert_eq!(sized.dtypes(), ["bfloat16"]);
         sized.resources.get_mut("vocabulary").unwrap().dtype = Some("float32".to_string());
         assert_eq!(sized.dtypes(), ["bfloat16", "float32"]);
+    }
+
+    /// A bundle is half-precision when any resource's dtype is `bf16` or
+    /// `f16`, by either spelling; short names are the usual ones.
+    #[test]
+    fn test_is_half_precision() {
+        let map = checkpoint().fuse(vocabulary(), Fuse::Strict).unwrap();
+        assert!(!map.is_half_precision());
+        let with = |dtype: &str| {
+            let mut set = sized();
+            for r in set.resources.values_mut() {
+                r.dtype = Some(dtype.to_string());
+            }
+            set
+        };
+        for dtype in ["bf16", "bfloat16", "f16", "float16"] {
+            assert!(with(dtype).is_half_precision(), "{dtype}");
+        }
+        assert!(!with("float32").is_half_precision());
+        assert_eq!(
+            ["float64", "float32", "float16", "bfloat16", "int8"].map(short_dtype),
+            ["f64", "f32", "f16", "bf16", "int8"]
+        );
     }
 
     /// A strict fuse takes the union and keeps the left resource set's name;

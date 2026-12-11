@@ -10,38 +10,41 @@ use alloc::collections::{
 use serde_json::Value;
 
 use crate::{
-    data::catalog::{
-        document::{
-            ArgSlot,
-            CatalogEntry,
-            EntryKind,
-            Membership,
-            ResourceEntry,
-            ResourceSlot,
-            RevisionTable,
+    data::{
+        catalog::{
+            document::{
+                ArgSlot,
+                CatalogEntry,
+                EntryKind,
+                Membership,
+                ResourceEntry,
+                ResourceSlot,
+                RevisionTable,
+            },
+            error::{
+                CatalogErrorExt,
+                CatalogRule,
+                catalog_error,
+                catalog_errors,
+            },
+            name::{
+                CatalogName,
+                CatalogRef,
+                check_segment,
+            },
+            presets::{
+                PresetLink,
+                ResolvedPresetSet,
+            },
+            release_time::ReleaseTime,
+            revisions::check_table,
+            stack::BunsenCatalogStack,
+            tags::{
+                axis_tag_value,
+                check_value,
+            },
         },
-        error::{
-            CatalogErrorExt,
-            CatalogRule,
-            catalog_error,
-            catalog_errors,
-        },
-        name::{
-            CatalogName,
-            CatalogRef,
-            check_segment,
-        },
-        presets::{
-            PresetLink,
-            ResolvedPresetSet,
-        },
-        release_time::ReleaseTime,
-        revisions::check_table,
-        stack::BunsenCatalogStack,
-        tags::{
-            axis_tag_value,
-            check_value,
-        },
+        resources::short_dtype,
     },
     errors::{
         BunsenError,
@@ -148,7 +151,40 @@ pub struct ResolvedBuild {
     pub revision: Option<String>,
 }
 
+/// What a listing says of a build beside its name and description: its
+/// size, dtypes, aliases and license ([`ResolvedBuild::facts`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BuildFacts<'a> {
+    /// Its files' bytes, when every one is known.
+    pub size: Option<u64>,
+
+    /// Its files' distinct dtypes, by their short names
+    /// ([`short_dtype`]).
+    pub dtypes: Vec<String>,
+
+    /// Its aliases, by their leaves.
+    pub aliases: Vec<&'a str>,
+
+    /// Its license, where the catalog states one.
+    pub license: Option<&'a str>,
+}
+
 impl ResolvedBuild {
+    /// Its [`BuildFacts`]: what a listing says of it.
+    pub fn facts(&self) -> BuildFacts<'_> {
+        let resources = self.resource_set();
+        BuildFacts {
+            size: resources.size(),
+            dtypes: resources
+                .dtypes()
+                .into_iter()
+                .map(|d| short_dtype(d).to_string())
+                .collect(),
+            aliases: self.aliases.iter().map(|a| a.leaf()).collect(),
+            license: self.license.as_deref(),
+        }
+    }
+
     /// A build no catalog declares, named `name`: what a provider that
     /// makes its builds itself answers with (an `hf:` repo's), its
     /// resources and the rest filled in after. It has no aliases, chain,
