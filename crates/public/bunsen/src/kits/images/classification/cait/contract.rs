@@ -14,7 +14,6 @@ use crate::{
             models::vision_encoder::{
                 ClassAttentionBlockConfig,
                 ClassAttentionTailConfig,
-                VisionEncoderStackConfig,
                 VisionEncoderStructureConfig,
             },
         },
@@ -95,9 +94,7 @@ impl ToStructureConfig for CaitContractConfig {
             return Err(ConstraintError::zero_or_empty("CaitContractConfig", "class_depth").into());
         }
         let mut structure = vit.try_to_structure()?;
-        let VisionEncoderStackConfig::Decoder(stack) = &mut structure.stack else {
-            unreachable!("a ViT's transformer is a decoder stack");
-        };
+        let stack = structure.stack.try_decoder_mut()?;
         for layer in &mut stack.layers {
             if let TokenMixerConfig::Attention(attn) = &mut layer.attn {
                 attn.talking_heads = true;

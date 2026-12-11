@@ -89,12 +89,13 @@ pub struct Detection {
 ///
 /// - [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a card
 ///   with no detection data;
-/// - [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a geometry per
-///   image of another count, or labels of another class count;
+/// - [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a detection card
+///   of no modes, a geometry per image of another count, or labels of another
+///   class count;
 /// - [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for a
-///   model without the card's sets, or mask sets that do not agree (a prototype
-///   set of other than one map, or of another channel count than the
-///   coefficients');
+///   model without the card's sets, a class set of no maps, or mask sets that
+///   do not agree (a prototype set of other than one map, or of another channel
+///   count than the coefficients');
 /// - the decode's and the selection's.
 pub fn try_detect(
     model: &dyn ImageDensePredictor,
@@ -108,7 +109,7 @@ pub fn try_detect(
         .ok_or_else(|| {
             BunsenError::unsupported("detecting with a card that has no detection decode")
         })?
-        .default_mode();
+        .try_default_mode()?;
     let batch = images.dims()[0];
     if geometry.len() != batch {
         return Err(ConstraintError::new(
@@ -138,7 +139,15 @@ pub fn try_detect(
         )),
         None => None,
     };
-    let classes = class_maps[0].dims()[1];
+    let classes = class_maps
+        .first()
+        .ok_or_else(|| {
+            BunsenError::invalid_resource(format!(
+                "the model's {:?} class set holds no maps",
+                detection.class_set
+            ))
+        })?
+        .dims()[1];
     if let Some(labels) = &card.labels
         && labels.len() != classes
     {

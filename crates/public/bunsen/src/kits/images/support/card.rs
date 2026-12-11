@@ -11,9 +11,16 @@ use super::{
     labels::ImageLabelSet,
     transform::ImageEvalTransformConfig,
 };
-use crate::ops::images::boxes::{
-    BoxDecodeConfig,
-    BoxSelectionConfig,
+use crate::{
+    errors::{
+        BunsenResult,
+        ConstraintError,
+        WithOkOrPanic,
+    },
+    ops::images::boxes::{
+        BoxDecodeConfig,
+        BoxSelectionConfig,
+    },
 };
 
 /// One way a dense detector's outputs become detections: which of its
@@ -73,18 +80,39 @@ impl ImageDetectionCard {
 
     /// The default mode: the first.
     ///
+    /// # Errors
+    /// A [`ConstraintError`] on `modes` for a card of none, which no
+    /// constructor makes (the field is public).
+    pub fn try_default_mode(&self) -> BunsenResult<&ImageDetectionMode> {
+        self.modes
+            .first()
+            .ok_or_else(|| ConstraintError::zero_or_empty("ImageDetectionCard", "modes").into())
+    }
+
+    /// The default mode: the first.
+    ///
     /// # Panics
-    /// For a card of no modes, which no constructor makes.
+    /// As [`try_default_mode`](Self::try_default_mode) errs.
     pub fn default_mode(&self) -> &ImageDetectionMode {
-        &self.modes[0]
+        self.try_default_mode().ok_or_panic()
+    }
+
+    /// The default mode, mutably: a caller adjusting its selection.
+    ///
+    /// # Errors
+    /// As [`try_default_mode`](Self::try_default_mode).
+    pub fn try_default_mode_mut(&mut self) -> BunsenResult<&mut ImageDetectionMode> {
+        self.modes
+            .first_mut()
+            .ok_or_else(|| ConstraintError::zero_or_empty("ImageDetectionCard", "modes").into())
     }
 
     /// The default mode, mutably: a caller adjusting its selection.
     ///
     /// # Panics
-    /// As [`default_mode`](Self::default_mode).
+    /// As [`try_default_mode`](Self::try_default_mode) errs.
     pub fn default_mode_mut(&mut self) -> &mut ImageDetectionMode {
-        &mut self.modes[0]
+        self.try_default_mode_mut().ok_or_panic()
     }
 
     /// The modes' names, the default first.
@@ -366,6 +394,13 @@ mod tests {
             .assert_err(&card.clone().try_with_default("nms"));
         let single = ImageDetectionCard::single(mode("suppression"));
         assert_eq!(single.mode_names(), vec!["suppression"]);
+        let mut empty = ImageDetectionCard { modes: vec![] };
+        ErrorMatcher::illegal()
+            .constraint("ImageDetectionCard", "modes")
+            .assert_err(&empty.try_default_mode());
+        ErrorMatcher::illegal()
+            .constraint("ImageDetectionCard", "modes")
+            .assert_err(&empty.try_default_mode_mut());
     }
 
     /// Labels must name the head's classes; a card without labels fits any
