@@ -6,8 +6,10 @@
 //!
 //! ## Discussion
 //!
-//! Based upon [DropBlock (Ghiasi et al., 2018)](https://arxiv.org/pdf/1810.12890.pdf);
+//! Based upon [DropBlock (Ghiasi et al., 2018)][ref:ghiasi2018];
 //! inspired also by the `python-image-models` implementation.
+//!
+//! [ref:ghiasi2018]: https://arxiv.org/abs/1810.12890
 
 use burn::{
     config::Config,
@@ -60,8 +62,10 @@ impl ModuleInit<DropBlock2d> for DropBlock2dConfig {
 ///
 /// ## Discussion
 ///
-/// Based upon [DropBlock (Ghiasi et al., 2018)](https://arxiv.org/pdf/1810.12890.pdf);
+/// Based upon [DropBlock (Ghiasi et al., 2018)][ref:ghiasi2018];
 /// inspired also by the `python-image-models` implementation.
+///
+/// [ref:ghiasi2018]: https://arxiv.org/abs/1810.12890
 #[derive(Module, Debug)]
 pub struct DropBlock2d {
     /// The options for the drop block algorithm.

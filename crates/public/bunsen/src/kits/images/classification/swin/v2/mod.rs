@@ -1,6 +1,6 @@
 //! # Swin Transformer V2
 //!
-//! Swin Transformer V2 ([arXiv:2111.09883](https://arxiv.org/abs/2111.09883)),
+//! Swin Transformer V2 ([Liu et al. 2022][ref:liu2022swinv2]),
 //! with the checkpoints `timm` publishes. V2 changes V1's block to train
 //! stably at larger sizes: scaled cosine attention with a learned logit
 //! scale, a continuous relative position bias computed by a small MLP over
@@ -85,6 +85,8 @@
 //!     .is_err()
 //! );
 //! ```
+//!
+//! [ref:liu2022swinv2]: https://arxiv.org/abs/2111.09883
 
 pub mod pretrained;
 

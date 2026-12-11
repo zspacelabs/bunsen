@@ -507,12 +507,33 @@ title = "Selective Kernel Networks"
 venue = "CVPR 2019"
 url = "https://arxiv.org/abs/1903.06586"
 
+[li2020gfl]
+authors = "X. Li, W. Wang, L. Wu, S. Chen, X. Hu, J. Li, J. Tang, J. Yang"
+year = 2020
+title = "Generalized Focal Loss: Learning Qualified and Distributed Bounding Boxes for Dense Object Detection"
+venue = "NeurIPS 2020"
+url = "https://arxiv.org/abs/2006.04388"
+
 [lin2013nin]
 authors = "M. Lin, Q. Chen, S. Yan"
 year = 2013
 title = "Network In Network"
 venue = "ICLR 2014"
 url = "https://arxiv.org/abs/1312.4400"
+
+[lin2017fpn]
+authors = "T.-Y. Lin, P. Dollár, R. Girshick, K. He, B. Hariharan, S. Belongie"
+year = 2017
+title = "Feature Pyramid Networks for Object Detection"
+venue = "CVPR 2017"
+url = "https://arxiv.org/abs/1612.03144"
+
+[liu2018panet]
+authors = "S. Liu, L. Qi, H. Qin, J. Shi, J. Jia"
+year = 2018
+title = "Path Aggregation Network for Instance Segmentation"
+venue = "CVPR 2018"
+url = "https://arxiv.org/abs/1803.01534"
 
 [liu2020evo]
 authors = "H. Liu, A. Brock, K. Simonyan, Q. V. Le"
@@ -892,6 +913,13 @@ title = "Rethinking the Inception Architecture for Computer Vision"
 venue = "CVPR 2016"
 url = "https://arxiv.org/abs/1512.00567"
 
+[tian2019fcos]
+authors = "Z. Tian, C. Shen, H. Chen, T. He"
+year = 2019
+title = "FCOS: Fully Convolutional One-Stage Object Detection"
+venue = "ICCV 2019"
+url = "https://arxiv.org/abs/1904.01355"
+
 [timm]
 authors = "R. Wightman"
 year = 2019
@@ -1129,6 +1157,13 @@ year = 2020
 title = "ResNeSt: Split-Attention Networks"
 venue = "CVPR 2022 workshops"
 url = "https://arxiv.org/abs/2004.08955"
+
+[zheng2022cluster]
+authors = "Z. Zheng, P. Wang, D. Ren, W. Liu, R. Ye, Q. Hu, W. Zuo"
+year = 2022
+title = "Enhancing Geometric Factors in Model Learning and Inference for Object Detection and Instance Segmentation"
+venue = "IEEE Transactions on Cybernetics 2022"
+url = "https://arxiv.org/abs/2005.03572"
 
 [zhou2024]
 authors = "Z. Zhou, T. Wu, Z. Jiang, Z. Lan"

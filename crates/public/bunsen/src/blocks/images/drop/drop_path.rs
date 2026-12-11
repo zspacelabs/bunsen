@@ -6,11 +6,13 @@
 //!
 //! ## Discussion
 //!
-//! Paper: Deep Networks with Stochastic Depth (Huang et al., 2016,
-//! <https://arxiv.org/abs/1603.09382>).
+//! Paper: [Deep Networks with Stochastic Depth][ref:huang2016] (Huang et al.,
+//! 2016).
 //!
 //! Inspired by the python implementation from the timm library:
 //! <https://github.com/huggingface/pytorch-image-models/blob/main/timm/layers/drop.py>
+//!
+//! [ref:huang2016]: https://arxiv.org/abs/1603.09382
 
 use burn::{
     config::Config,

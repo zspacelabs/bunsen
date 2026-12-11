@@ -82,9 +82,11 @@ impl ModuleInit<EvoNormS0> for EvoNormS0Config {
 ///
 /// ## Discussion
 ///
-/// `EvoNorm-S0` is from [arXiv:2004.02967](https://arxiv.org/abs/2004.02967).
+/// `EvoNorm-S0` is from [Liu et al. 2020][ref:liu2020evo].
 /// This is timm's `EvoNorm2dS0`, and its init (gain and sigmoid scale ones,
 /// shift zeros) is timm's.
+///
+/// [ref:liu2020evo]: https://arxiv.org/abs/2004.02967
 #[derive(Module, Debug)]
 pub struct EvoNormS0 {
     /// The gain, `[channels]`.

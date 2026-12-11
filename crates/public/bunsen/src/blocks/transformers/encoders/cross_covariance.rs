@@ -20,9 +20,11 @@
 //! ## Discussion
 //!
 //! This is `XCiT`'s `XCABlock` and its `blocks`
-//! ([arXiv:2106.09681](https://arxiv.org/abs/2106.09681)). timm runs the
+//! ([El-Nouby et al. 2021][ref:elnouby2021xcit]). timm runs the
 //! sublayers in the order attention, local, feed-forward, with the layer
 //! scales `gamma1`, `gamma3`, `gamma2`.
+//!
+//! [ref:elnouby2021xcit]: https://arxiv.org/abs/2106.09681
 
 use alloc::{
     string::ToString,

@@ -1,6 +1,6 @@
 //! # `CaiT`
 //!
-//! `CaiT` ([arXiv:2103.17239](https://arxiv.org/abs/2103.17239)), "going
+//! `CaiT` ([Touvron et al. 2021][ref:touvron2021cait]), "going
 //! deeper with image transformers", with the checkpoints `timm` publishes:
 //! image transformers whose class token joins only after the transformer,
 //! in a few class-attention layers.
@@ -25,6 +25,8 @@
 //! transformer and updates it alone
 //! ([`ClassAttentionTail`](crate::blocks::transformers::models::vision_encoder::ClassAttentionTail)).
 //! The checkpoints are timm's `Cait` state dicts ([`interop`]).
+//!
+//! [ref:touvron2021cait]: https://arxiv.org/abs/2103.17239
 
 pub mod pretrained;
 

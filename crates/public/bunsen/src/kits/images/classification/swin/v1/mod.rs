@@ -1,13 +1,13 @@
 //! # Swin Transformer (V1)
 //!
-//! The Swin Transformer ([arXiv:2103.14030](https://arxiv.org/abs/2103.14030)),
+//! The Swin Transformer ([Liu et al. 2021][ref:liu2021swin]),
 //! with the checkpoints `timm` publishes: shifted-window self-attention with
 //! a learnt relative position bias table, in pre-norm blocks, over a grid
 //! that each stage after the first halves (a patch merge, normed before its
 //! reduction) and widens. The width, the depths and heads, the window and the
 //! image size name the variant: `swin_tiny_patch4_window7_224` to
 //! `swin_large_patch4_window12_384`, and the Swin-S3 geometries
-//! ([arXiv:2111.14725](https://arxiv.org/abs/2111.14725)), a window per
+//! ([Chen et al. 2021][ref:chen2021s3]), a window per
 //! stage (`swin_s3_tiny_224`).
 //!
 //! [`pretrained`] turns names into loaded models.
@@ -74,6 +74,9 @@
 //! assert_eq!(model.num_classes(), 10);
 //! assert_eq!(model.stage_grids(), [[8, 8], [4, 4]]);
 //! ```
+//!
+//! [ref:chen2021s3]: https://arxiv.org/abs/2111.14725
+//! [ref:liu2021swin]: https://arxiv.org/abs/2103.14030
 
 pub mod pretrained;
 

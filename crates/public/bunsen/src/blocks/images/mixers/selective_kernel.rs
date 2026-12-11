@@ -242,7 +242,9 @@ impl ModuleInit<SelectiveKernel> for SelectiveKernelConfig {
 /// ## Discussion
 ///
 /// This is `SKNet`'s selective kernel
-/// ([arXiv:1903.06586](https://arxiv.org/abs/1903.06586)).
+/// ([Li et al. 2019][ref:li2019sk]).
+///
+/// [ref:li2019sk]: https://arxiv.org/abs/1903.06586
 #[derive(Module, Debug)]
 pub struct SelectiveKernel {
     /// The paths.

@@ -1,7 +1,7 @@
 //! # `ResNet`
 //!
 //! The `ResNet` family of image classifiers
-//! ([arXiv:1512.03385](https://arxiv.org/abs/1512.03385)), with the
+//! ([He et al. 2016][ref:he2016]), with the
 //! checkpoints torchvision and `timm` publish. A residual network is a
 //! stem, a run of stages of residual blocks, and a classifier head; the
 //! depth of each stage, its width, whether its blocks are basic or
@@ -91,6 +91,8 @@
 //! * per-stage unit kinds (`test_resnet`)
 //! * `senet154`'s halved first convs and `3x3` shortcuts
 //! * the pruned ECA nets' per-conv widths (`ecaresnet50d_pruned`)
+//!
+//! [ref:he2016]: https://arxiv.org/abs/1512.03385
 
 pub mod pretrained;
 

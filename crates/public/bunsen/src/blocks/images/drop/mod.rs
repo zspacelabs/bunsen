@@ -35,8 +35,8 @@
 //!
 //! ## Discussion
 //!
-//! `DropBlock` is [Ghiasi et al., 2018](https://arxiv.org/pdf/1810.12890.pdf);
-//! stochastic depth is [Huang et al., 2016](https://arxiv.org/abs/1603.09382).
+//! `DropBlock` is [Ghiasi et al., 2018][ref:ghiasi2018];
+//! stochastic depth is [Huang et al., 2016][ref:huang2016].
 //! The linear ramp is timm's.
 //!
 //! Swin Transformer V2 ramps its drop-path rate linearly from 0 over the depth,
@@ -44,6 +44,9 @@
 //! does.
 //!
 //! [`Dropout`]: burn::nn::Dropout
+//!
+//! [ref:ghiasi2018]: https://arxiv.org/abs/1810.12890
+//! [ref:huang2016]: https://arxiv.org/abs/1603.09382
 
 pub mod drop_block;
 pub mod drop_path;

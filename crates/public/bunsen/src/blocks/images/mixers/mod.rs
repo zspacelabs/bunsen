@@ -19,15 +19,19 @@
 //!
 //! ## Discussion
 //!
-//! - [`Res2Conv`] is `Res2Net`'s scale split ([arXiv:1904.01169](https://arxiv.org/abs/1904.01169)),
-//!   timm's `Bottle2neck`'s `convs`.
-//! - [`SplitAttn`] is `ResNeSt`'s split attention ([arXiv:2004.08955](https://arxiv.org/abs/2004.08955)),
-//!   timm's `SplitAttn`.
-//! - [`SelectiveKernel`] is `SKNet`'s selective kernel ([arXiv:1903.06586](https://arxiv.org/abs/1903.06586)),
-//!   timm's `SelectiveKernel`.
+//! - [`Res2Conv`] is `Res2Net`'s scale split ([Gao et al.
+//!   2019][ref:gao2019res2]), timm's `Bottle2neck`'s `convs`.
+//! - [`SplitAttn`] is `ResNeSt`'s split attention ([Zhang et al.
+//!   2020][ref:zhang2020resnest]), timm's `SplitAttn`.
+//! - [`SelectiveKernel`] is `SKNet`'s selective kernel ([Li et al.
+//!   2019][ref:li2019sk]), timm's `SelectiveKernel`.
 //!
 //! The parameter names (`convs.{k}.conv`, `convs.{k}.norm`) are timm's where
 //! the conv net's conventions allow.
+//!
+//! [ref:gao2019res2]: https://arxiv.org/abs/1904.01169
+//! [ref:li2019sk]: https://arxiv.org/abs/1903.06586
+//! [ref:zhang2020resnest]: https://arxiv.org/abs/2004.08955
 
 mod res2;
 mod selective_kernel;

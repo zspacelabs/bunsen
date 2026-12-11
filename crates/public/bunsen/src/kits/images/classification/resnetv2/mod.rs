@@ -1,8 +1,8 @@
 //! # `ResNetV2`
 //!
 //! The pre-activation `ResNet` (`ResNetV2`,
-//! [arXiv:1603.05027](https://arxiv.org/abs/1603.05027)) and Big Transfer
-//! (`BiT`, [arXiv:1912.11370](https://arxiv.org/abs/1912.11370)), with the
+//! [He et al. 2016][ref:he2016id]) and Big Transfer
+//! (`BiT`, [Kolesnikov et al. 2020][ref:kolesnikov2020]), with the
 //! checkpoints `timm` publishes: Google's `BiT` towers (`ImageNet`-21k, and
 //! their 1k fine-tunes at 448-480) and timm's own `ResNetV2`s. A `ResNetV2`
 //! normalizes and activates each unit's input before its convs, not after;
@@ -37,6 +37,9 @@
 //!
 //! * the non-pre-activation `ResNetV2` (`preact=False`, `stem_type='same'`),
 //!   the hybrid `ViT`s' backbone, which has no hub weights of its own
+//!
+//! [ref:he2016id]: https://arxiv.org/abs/1603.05027
+//! [ref:kolesnikov2020]: https://arxiv.org/abs/1912.11370
 
 pub mod pretrained;
 

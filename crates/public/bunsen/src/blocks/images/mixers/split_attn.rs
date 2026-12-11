@@ -218,9 +218,11 @@ impl ModuleInit<SplitAttn> for SplitAttnConfig {
 /// ## Discussion
 ///
 /// This is `ResNeSt`'s split attention
-/// ([arXiv:2004.08955](https://arxiv.org/abs/2004.08955)); its
+/// ([Zhang et al. 2020][ref:zhang2020resnest]); its
 /// [`groups`](SplitAttnConfig::groups) is `ResNeSt`'s `cardinality`. timm
 /// places its `drop_block` where [`map_forward`](Self::map_forward) runs `f`.
+///
+/// [ref:zhang2020resnest]: https://arxiv.org/abs/2004.08955
 #[derive(Module, Debug)]
 pub struct SplitAttn {
     /// The grouped conv, its norm and activation.

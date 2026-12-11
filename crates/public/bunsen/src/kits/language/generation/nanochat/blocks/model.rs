@@ -890,7 +890,9 @@ impl NanoChatGpt {
 
     /// Calculates the estimated FLOPs per token for the model.
     ///
-    /// Ref: <https://arxiv.org/abs/2204.02311>
+    /// Ref: [Chowdhery et al. 2022][ref:chowdhery2022]
+    ///
+    /// [ref:chowdhery2022]: https://arxiv.org/abs/2204.02311
     pub fn estimate_flops_per_token(&self) -> usize {
         let nparams = self.num_params();
         let nparams_embedding = self.lm.embedding.num_params()
