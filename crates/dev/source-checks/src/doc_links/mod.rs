@@ -10,14 +10,21 @@
 //!   page, its key citations, and the bunsen items that realise it. The only
 //!   file that maps concepts to code.
 //!
-//! The check fails on a finding in either file, and on a registry module out
-//! of date with the registry ([`registry_module`]): a `#[cfg(doc)]` module in
-//! bunsen whose docs intra-doc-link every registry item, so `cargo doc` fails
-//! on a rename that missed the registry. `--write` rewrites what is out of
-//! date instead.
+//! The crates' docs cite them by link labels ([`doc_comments`]): a concept's
+//! page as `[mp:<concept>]` (or a section of it, `[mp:<concept>/<section>]`),
+//! a work as `[ref:<key>]`, each defined at the end of the doc comment that
+//! uses it, by this tool alone.
+//!
+//! The check fails on a finding in either file; on a label that names no
+//! concept, section anchor or work; and on what is out of date with them: a
+//! doc comment's definitions, or the registry module ([`registry_module`]), a
+//! `#[cfg(doc)]` module in bunsen whose docs intra-doc-link every registry
+//! item, so `cargo doc` fails on a rename that missed the registry. `--write`
+//! rewrites what is out of date instead.
 
 pub mod bibliography;
 pub mod check;
+pub mod doc_comments;
 pub mod registry;
 pub mod registry_module;
 
