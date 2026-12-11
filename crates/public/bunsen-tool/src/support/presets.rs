@@ -1,46 +1,4 @@
-use bunsen::{
-    data::{
-        builds::LookupExpr,
-        catalog::presets::ResolvedPresetSet,
-    },
-    errors::BunsenResult,
-    support::merge_patch,
-};
-
-/// `model`, a lookup expression, with `presets` added to its box.
-///
-/// # Errors
-/// As [`LookupExpr::parse`].
-pub fn with_presets(
-    model: &str,
-    presets: &[&str],
-) -> BunsenResult<String> {
-    let mut expr = LookupExpr::parse(model)?;
-    expr.selection
-        .presets
-        .extend(presets.iter().map(|p| p.to_string()));
-    Ok(expr.to_string())
-}
-
-/// `model`, a lookup expression, with `patch` merged over its patch
-/// (RFC 7386: a `null` removes a key).
-///
-/// # Errors
-/// As [`LookupExpr::parse`].
-pub fn with_patch(
-    model: &str,
-    patch: &serde_json::Value,
-) -> BunsenResult<String> {
-    let mut expr = LookupExpr::parse(model)?;
-    let mut merged = expr
-        .selection
-        .patch
-        .take()
-        .unwrap_or_else(|| serde_json::json!({}));
-    merge_patch::apply(&mut merged, patch);
-    expr.selection.patch = Some(merged);
-    Ok(expr.to_string())
-}
+use bunsen::data::catalog::presets::ResolvedPresetSet;
 
 /// A row's presets, as the listings print them under the row: each axis
 /// with its description, then its members with theirs, the default marked;

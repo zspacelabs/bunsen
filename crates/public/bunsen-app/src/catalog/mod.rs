@@ -36,6 +36,10 @@ mod resolve;
 mod select;
 mod tree;
 
+pub use bunsen::data::catalog::select::{
+    menu::SelectionFlags,
+    query::stage_line,
+};
 pub use command::{
     CatalogAction,
     CatalogCommand,
@@ -43,11 +47,9 @@ pub use command::{
 pub use preset_args::PresetArgs;
 pub use select::{
     SelectArgs,
-    SelectionFlags,
     SelectionStageArgs,
     parse_stages,
     select_help,
-    stage_line,
 };
 pub use tree::{
     AliasView,

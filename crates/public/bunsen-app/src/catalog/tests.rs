@@ -550,7 +550,9 @@ fn test_selection_flags_flatten_into_a_command() {
         "{drop: qwen3-0.6b-base}",
     ])
     .unwrap();
-    let flags = SelectionFlags::read(&stack, &tool.stages)
+    let flags = tool
+        .stages
+        .flags(&stack)
         .unwrap()
         .with_preset("thinking-extra", "--think");
     let ops: Vec<&str> = flags.stages.iter().map(|s| s.stage.stage.op()).collect();
@@ -561,11 +563,11 @@ fn test_selection_flags_flatten_into_a_command() {
     assert!(flags.prefix().is_some());
 
     let bare = Tool::try_parse_from(["tool"]).unwrap();
-    let none = SelectionFlags::read(&stack, &bare.stages).unwrap();
+    let none = bare.stages.flags(&stack).unwrap();
     assert!(none.is_empty() && none.prefix().is_none());
 
     let bad = Tool::try_parse_from(["tool", "--on", "no-such-axis"]).unwrap();
-    assert!(SelectionFlags::read(&stack, &bad.stages).is_err());
+    assert!(bad.stages.flags(&stack).is_err());
 }
 
 /// A stage on one line reads back as itself, its label last.

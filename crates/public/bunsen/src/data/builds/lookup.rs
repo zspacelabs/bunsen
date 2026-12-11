@@ -138,6 +138,33 @@ impl LookupExpr {
             selection: PresetSelection { presets, patch },
         })
     }
+
+    /// This expression with `presets` added to its box.
+    pub fn with_presets<S: AsRef<str>>(
+        mut self,
+        presets: &[S],
+    ) -> Self {
+        self.selection
+            .presets
+            .extend(presets.iter().map(|p| p.as_ref().to_string()));
+        self
+    }
+
+    /// This expression with `patch` merged over its patch (RFC 7386: a
+    /// `null` removes a key).
+    pub fn with_patch(
+        mut self,
+        patch: &Value,
+    ) -> Self {
+        let mut merged = self
+            .selection
+            .patch
+            .take()
+            .unwrap_or_else(|| Value::Object(serde_json::Map::new()));
+        crate::support::merge_patch::apply(&mut merged, patch);
+        self.selection.patch = Some(merged);
+        self
+    }
 }
 
 impl fmt::Display for LookupExpr {

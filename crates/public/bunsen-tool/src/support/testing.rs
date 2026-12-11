@@ -1,27 +1,10 @@
-//! Test helpers for the commands' model choice: a command's [`ChooseArgs`]
-//! from its flags, and the card the fit tests hold choices to.
+//! Test helpers for the commands' model choice: a command's
+//! [`ChooseArgs`](crate::support::ChooseArgs) from its flags, and the card the
+//! fit tests hold choices to.
 
-use clap::Parser;
+pub use bunsen_app::choose::testing::choose_args;
 
-use crate::support::{
-    ChooseArgs,
-    ModelFit,
-};
-
-/// The [`ChooseArgs`] `argv` (the flags alone, no program name) parse to,
-/// as in a command that flattens them.
-///
-/// # Panics
-/// If the flags do not parse.
-pub fn choose_args(argv: &[&str]) -> ChooseArgs {
-    #[derive(Parser, Debug)]
-    struct Flags {
-        #[command(flatten)]
-        choose: ChooseArgs,
-    }
-    let argv = std::iter::once("flags").chain(argv.iter().copied());
-    Flags::try_parse_from(argv).unwrap().choose
-}
+use crate::support::ModelFit;
 
 /// A 24 GB card that loads a half-precision checkpoint widened to f32, as
 /// wgpu does.

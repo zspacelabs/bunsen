@@ -1,16 +1,18 @@
-//! The model-choosing flags: `--model`, selection, `--ignore-fit`, `--patch`.
-use std::rc::Rc;
+//! [`ChooseArgs`]: the model-choosing flags, and what they chose.
 
 use bunsen::{
     data::{
-        builds::BuildSummary,
+        builds::LookupExpr,
         catalog::{
-            BunsenCatalogStack,
-            CatalogErrorExt,
-            CatalogName,
-            builtin_stack,
-            revisions::split_revision,
-            select::state::SelectRun,
+            builtin::builtin_catalog,
+            select::menu::{
+                LIST_MODELS,
+                ModelChoice,
+                ModelFit,
+                ModelMenu,
+                SelectionFlags,
+                list_is_alone,
+            },
         },
         formats::LoadPolicy,
     },
@@ -19,89 +21,20 @@ use bunsen::{
         BunsenResult,
     },
 };
-use bunsen_app::{
-    catalog::{
-        SelectionFlags,
-        SelectionStageArgs,
-        select_help,
-    },
-    device::BackendArgs,
-};
 use burn::tensor::Device;
 use serde_json::{
     Map,
     Value,
 };
 
-use crate::support::{
-    IgnoreFitArgs,
-    LIST_MODELS,
-    ModelChoice,
-    ModelFit,
-    ModelMenu,
-    list_is_alone,
-    with_patch,
-    with_presets,
+use crate::{
+    catalog::{
+        SelectionStageArgs,
+        select_help,
+    },
+    choose::IgnoreFitArgs,
+    device::BackendArgs,
 };
-
-/// The built-in catalog's stack, imported once per thread: what the
-/// commands choose among. (A stack is not `Sync`, so it is not shared across
-/// threads.)
-///
-/// # Errors
-/// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) if the built-in
-/// catalog doesn't load, which would be a bug in the built catalog.
-pub fn builtin_catalog() -> BunsenResult<Rc<BunsenCatalogStack>> {
-    thread_local! {
-        static STACK: Result<Rc<BunsenCatalogStack>, String> =
-            builtin_stack().map(Rc::new).map_err(|e| e.problem_message());
-    }
-    STACK.with(|s| s.clone().map_err(BunsenError::policy))
-}
-
-/// Logs, at `INFO`, the build `run` chose and why: each stage that removed
-/// builds, with the flag or default it came from.
-pub fn log_choice(
-    chosen: &str,
-    run: &SelectRun,
-) {
-    let why: Vec<String> = run
-        .trace
-        .stages
-        .iter()
-        .filter(|s| s.dropped > 0)
-        .map(|s| format!("`{}` ({}) dropped {}", s.op, s.origin, s.dropped))
-        .collect();
-    if why.is_empty() {
-        log::info!("chose {chosen}");
-    } else {
-        log::info!("chose {chosen}: {}", why.join("; "));
-    }
-}
-
-/// Logs, at `INFO`, what a command asked for, `intent` (the lookup
-/// expression its flags made), and the build that answered it: the build's
-/// id, its groups, and the presets its hook applied; then its license, where
-/// the catalog knows it ([`catalog_license`]). Not its resolved config.
-pub fn log_build(
-    intent: &str,
-    build: &BuildSummary,
-) {
-    log::info!("model {intent}: {build}");
-    if let Some(license) = catalog_license(&build.id) {
-        log::info!("  license: {license}");
-    }
-}
-
-/// The license the built-in catalog states for the build a summary's `id`
-/// names (`catalog:qwen/qwen3/qwen3-4b`, or `…@revision`); `None` for an
-/// id no catalog build has (an `hf:` ref, a given set) or one that states
-/// none.
-pub fn catalog_license(id: &str) -> Option<String> {
-    let name = id.strip_prefix("catalog:")?;
-    let name = CatalogName::parse(split_revision(name).0).ok()?;
-    builtin_catalog().ok()?.resolve_build(&name).ok()?.license
-}
 
 /// What [`ChooseArgs::choose`] chose.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -172,10 +105,10 @@ impl ChooseArgs {
 
     /// What the chosen model must fit on the device `backend` selects,
     /// loading under `policy`, opened only to read its memory
-    /// ([`ModelFit::open`]); `None` with `--ignore-fit`, which opens nothing.
+    /// ([`open_model_fit`](crate::choose::open_model_fit)); `None` with `--ignore-fit`, which opens nothing.
     ///
     /// # Errors
-    /// As [`ModelFit::open`].
+    /// As [`open_model_fit`](crate::choose::open_model_fit).
     pub fn open_fit(
         &self,
         backend: &BackendArgs,
@@ -188,12 +121,12 @@ impl ChooseArgs {
     /// flags, each with the flag as written: `("thinking", "--think")`).
     ///
     /// # Errors
-    /// As [`SelectionFlags::read`] and [`builtin_catalog`].
+    /// As [`SelectionStageArgs::flags`] and [`builtin_catalog`].
     pub fn flags(
         &self,
         presets: &[(&str, &str)],
     ) -> BunsenResult<SelectionFlags> {
-        let mut flags = SelectionFlags::read(&*builtin_catalog()?, &self.stages)?;
+        let mut flags = self.stages.flags(&*builtin_catalog()?)?;
         for (preset, flag) in presets {
             flags = flags.with_preset(*preset, *flag);
         }
@@ -257,7 +190,7 @@ impl ChooseArgs {
     ///
     /// # Errors
     /// As [`flags`](Self::flags), [`ModelMenu::choose`],
-    /// [`patch`](Self::patch), [`with_presets`] and [`with_patch`].
+    /// [`patch`](Self::patch), [`LookupExpr::with_presets`] and [`LookupExpr::with_patch`].
     pub fn choose<K: Copy>(
         &self,
         menu: ModelMenu<K>,
@@ -270,10 +203,10 @@ impl ChooseArgs {
         let mut spec = choice.spec();
         if !presets.is_empty() {
             let names: Vec<&str> = presets.iter().map(String::as_str).collect();
-            spec = with_presets(&spec, &names)?;
+            spec = LookupExpr::parse(&spec)?.with_presets(&names).to_string();
         }
         if let Some(patch) = self.patch()? {
-            spec = with_patch(&spec, &patch)?;
+            spec = LookupExpr::parse(&spec)?.with_patch(&patch).to_string();
         }
         Ok(Chosen {
             choice,
@@ -312,24 +245,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::support::testing::choose_args;
-
-    /// A catalog build's license is found by its summary's id, a revision
-    /// or not; an id no catalog build has has none.
-    #[test]
-    fn test_catalog_license() {
-        assert_eq!(
-            catalog_license("catalog:qwen/qwen3/qwen3-0.6b").as_deref(),
-            Some("Apache-2.0")
-        );
-        assert_eq!(
-            catalog_license("catalog:qwen/qwen3/qwen3-0.6b@main").as_deref(),
-            Some("Apache-2.0")
-        );
-        assert_eq!(catalog_license("hf:Qwen/Qwen3-0.6B"), None);
-        assert_eq!(catalog_license("catalog:no/such/build"), None);
-        assert_eq!(catalog_license("model.bin"), None);
-    }
+    use crate::choose::testing::choose_args;
 
     #[test]
     fn test_flags() {

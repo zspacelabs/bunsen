@@ -77,6 +77,21 @@ pub fn builtin_layers() -> BunsenResult<Vec<(bunsen_catalog::CatalogFile, bool)>
         .collect()
 }
 
+/// The built-in catalog's stack, imported once per thread: what the
+/// commands choose among. (A stack is not `Sync`, so it is not shared across
+/// threads.)
+///
+/// # Errors
+/// [`Policy`](crate::errors::BunsenErrorKind::Policy) if the built-in
+/// catalog doesn't load, which would be a bug in the built catalog.
+pub fn builtin_catalog() -> BunsenResult<alloc::rc::Rc<BunsenCatalogStack>> {
+    std::thread_local! {
+        static STACK: Result<alloc::rc::Rc<BunsenCatalogStack>, alloc::string::String> =
+            builtin_stack().map(alloc::rc::Rc::new).map_err(|e| crate::data::catalog::CatalogErrorExt::problem_message(&e));
+    }
+    STACK.with(|s| s.clone().map_err(crate::errors::BunsenError::policy))
+}
+
 /// The built-in catalog, as a stack: each of its layers this build of
 /// bunsen has the feature for, in order.
 ///
