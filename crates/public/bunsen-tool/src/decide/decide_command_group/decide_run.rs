@@ -33,16 +33,11 @@ use burn::tensor::Device;
 use log::LevelFilter;
 
 use crate::{
-    decide::{
-        choose_decide_model,
-        decide_menu,
-    },
+    decide::decide_menu,
     support::{
         ChooseArgs,
         Format,
         file_or_stdin,
-        with_patch,
-        with_presets,
     },
 };
 
@@ -71,11 +66,12 @@ impl DecideRunCommand {
     pub fn run(&self) -> BunsenResult<()> {
         self.run
             .init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
-        let fit = || {
-            self.choose
-                .open_fit(&self.run.device, self.run.load_policy())
-        };
-        if self.choose.answer_early(decide_menu, fit, &[])? {
+        if self.choose.answer_early_on(
+            decide_menu,
+            &self.run.device,
+            self.run.load_policy(),
+            &[],
+        )? {
             return Ok(());
         }
         let request = read_request(self.input.as_deref())?;
@@ -84,16 +80,10 @@ impl DecideRunCommand {
             device,
             policy,
         } = self.run.open()?;
-        let flags = self.choose.flags(&[])?;
-        let fit = self.choose.fit(&device, policy);
-        let mut model = choose_decide_model(&self.choose.model, &flags, fit)?;
-        if !flags.presets.presets.is_empty() {
-            let presets: Vec<&str> = flags.presets.presets.iter().map(String::as_str).collect();
-            model = with_presets(&model, &presets)?;
-        }
-        if let Some(patch) = self.choose.patch()? {
-            model = with_patch(&model, &patch)?;
-        }
+        let model = self
+            .choose
+            .choose(decide_menu()?, &[], self.choose.fit(&device, policy))?
+            .spec;
         let construct = default_laya_factory()?.load_construct(&model, &cache, &device, policy)?;
         let answers = decide(&construct, &request, &device)?;
         print!("{}", self.format.render(&answers, "the results")?);

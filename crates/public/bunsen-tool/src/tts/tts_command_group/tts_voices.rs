@@ -110,19 +110,21 @@ impl TtsVoicesCommand {
     pub fn run(&self) -> BunsenResult<()> {
         self.logging
             .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
-        let fit = || {
-            self.choose
-                .open_fit(&self.device, self.precision.load_policy())
-        };
+        let policy = self.precision.load_policy();
         if self
             .choose
-            .answer_early(|| tts_menu(self.family), fit, &[])?
+            .answer_early_on(|| tts_menu(self.family), &self.device, policy, &[])?
         {
             return Ok(());
         }
         let cache = self.cache.init()?;
         let flags = self.choose.flags(&[])?;
-        let (model, family) = choose_tts_model(&self.choose.model, &flags, self.family, fit()?)?;
+        let (model, family) = choose_tts_model(
+            &self.choose.model,
+            &flags,
+            self.family,
+            self.choose.open_fit(&self.device, policy)?,
+        )?;
         let voices = match family {
             TtsFamily::Zonos3 => self.zonos3_voices(&model, &cache)?,
             TtsFamily::Qwen3Tts => self.qwen3_tts_voices(&model, &cache)?,

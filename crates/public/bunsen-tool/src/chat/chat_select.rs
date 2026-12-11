@@ -61,12 +61,12 @@ pub fn chat_menu(family: Option<ChatModelFamily>) -> BunsenResult<ModelMenu> {
 
 /// The checkpoint `names` (each `--model`) and `flags` (the selection and
 /// preset flags) choose from [`chat_menu`], held to `fit`
-/// ([`ModelMenu::with_fit`]), as [`ModelMenu::choose`], and its family: a
-/// ref (`hf:org/repo`) is of `family`, or across families Qwen3's, as no
-/// build describes it.
+/// ([`ModelMenu::with_fit`]), as [`ModelMenu::choose`], and its family
+/// ([`ChatModelFamily::of_choice`]).
 ///
 /// # Errors
-/// As [`ModelMenu::choose`] and [`chat_menu`].
+/// As [`ModelMenu::choose`], [`chat_menu`] and
+/// [`ChatModelFamily::of_choice`].
 pub fn choose_checkpoint(
     family: Option<ChatModelFamily>,
     names: &[String],
@@ -74,32 +74,41 @@ pub fn choose_checkpoint(
     fit: Option<ModelFit>,
 ) -> BunsenResult<(ChatModelFamily, String)> {
     let choice = chat_menu(family)?.with_fit(fit).choose(names, flags)?;
-    match &choice {
-        ModelChoice::Ref(name) => Ok((family.unwrap_or(ChatModelFamily::Qwen3), name.clone())),
-        ModelChoice::Build(name, _) => {
-            for family in ChatModelFamily::ALL {
-                if family.builds()?.contains(name) {
-                    return Ok((family, choice.spec()));
+    Ok((ChatModelFamily::of_choice(family, &choice)?, choice.spec()))
+}
+
+impl ChatModelFamily {
+    /// The family of `choice`, made from `family`'s menu (every family's
+    /// outside `family`): its build's, or for a ref (`hf:org/repo`), which no
+    /// build describes, `family`, or across families Qwen3's.
+    ///
+    /// # Errors
+    /// As [`builds`](Self::builds).
+    pub fn of_choice(
+        family: Option<ChatModelFamily>,
+        choice: &ModelChoice,
+    ) -> BunsenResult<ChatModelFamily> {
+        match choice {
+            ModelChoice::Ref(_) => Ok(family.unwrap_or(ChatModelFamily::Qwen3)),
+            ModelChoice::Build(name, _) => {
+                for family in ChatModelFamily::ALL {
+                    if family.builds()?.contains(name) {
+                        return Ok(family);
+                    }
                 }
+                unreachable!("the choice is one of the menu's builds")
             }
-            unreachable!("the choice is one of the menu's builds")
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use clap::Parser;
-
     use super::*;
-    use crate::support::ChooseArgs;
-
-    /// A stand-in for a chat command's selection flags.
-    #[derive(clap::Parser, Debug)]
-    struct Flags {
-        #[command(flatten)]
-        choose: ChooseArgs,
-    }
+    use crate::support::testing::{
+        card_24gb,
+        choose_args,
+    };
 
     fn choose_with(
         family: Option<ChatModelFamily>,
@@ -114,7 +123,7 @@ mod tests {
         argv: &[&str],
         fit: Option<ModelFit>,
     ) -> BunsenResult<(ChatModelFamily, String)> {
-        let Flags { choose } = Flags::try_parse_from([&["flags"], argv].concat()).unwrap();
+        let choose = choose_args(argv);
         choose_checkpoint(family, &choose.model, &choose.flags(&[])?, fit)
     }
 
@@ -124,10 +133,7 @@ mod tests {
     /// bound (`--unset fits`), or named alone, that does not fit is refused.
     #[test]
     fn test_choices_fit_the_device() {
-        let card = Some(ModelFit {
-            device_bytes: 24_000_000_000,
-            widens_half: true,
-        });
+        let card = Some(card_24gb());
         let largest = [
             "--model",
             "qwen/qwen3",
@@ -166,13 +172,8 @@ mod tests {
     /// 30B-A3B left out by `fits`.
     #[test]
     fn test_list_fits_the_device() {
-        let card = Some(ModelFit {
-            device_bytes: 24_000_000_000,
-            widens_half: true,
-        });
-        let Flags { choose } =
-            Flags::try_parse_from(["flags", "--select", "{keep: {thinking: {eq: always}}}"])
-                .unwrap();
+        let card = Some(card_24gb());
+        let choose = choose_args(&["--select", "{keep: {thinking: {eq: always}}}"]);
         let flags = choose.flags(&[]).unwrap();
         let list = |fit| chat_menu(None).unwrap().with_fit(fit).list(&flags).unwrap();
         let kept = |text: &str| -> Vec<String> {
@@ -213,11 +214,7 @@ mod tests {
             device_bytes: 100_000_000,
             widens_half: true,
         };
-        let flags = Flags::try_parse_from(["flags"])
-            .unwrap()
-            .choose
-            .flags(&[])
-            .unwrap();
+        let flags = choose_args(&[]).flags(&[]).unwrap();
         let error = chat_menu(None)
             .unwrap()
             .with_fit(Some(tiny))
@@ -335,10 +332,7 @@ mod tests {
             "--select",
             "{keep: {thinking: {eq: always}}}",
         ];
-        let card = Some(ModelFit {
-            device_bytes: 24_000_000_000,
-            widens_half: true,
-        });
+        let card = Some(card_24gb());
         let (_, name) = choose_fitting(None, &always, card).unwrap();
         assert_eq!(name, "qwen/qwen3/qwen3-4b-thinking-2507");
         let (_, name) = choose(None, &always);
@@ -397,9 +391,7 @@ mod tests {
         );
         assert!(all.contains("# left out: "), "{all}");
         assert!(all.contains("(by defaults)"), "{all}");
-        let Flags { choose } =
-            Flags::try_parse_from(["flags", "--select", "{from: gemma}", "--unset", "instruct"])
-                .unwrap();
+        let choose = choose_args(&["--select", "{from: gemma}", "--unset", "instruct"]);
         let gemma = menu.list(&choose.flags(&[]).unwrap()).unwrap();
         let kept = gemma.lines().next().unwrap();
         let count = ChatModelFamily::Gemma.builds().unwrap().len();

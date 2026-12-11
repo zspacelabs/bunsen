@@ -168,6 +168,52 @@ impl ModelFit {
     }
 }
 
+/// `--ignore-fit`, for `#[command(flatten)]`: whether a chosen model is held
+/// to the device's memory.
+#[derive(clap::Args, Debug, Clone, Copy, Default)]
+pub struct IgnoreFitArgs {
+    /// Choose a model whatever its size.
+    ///
+    /// No `fits` stage, and no refusal of a build larger than three quarters
+    /// of the device's memory; the device is not opened to read it.
+    #[arg(long)]
+    pub ignore_fit: bool,
+}
+
+impl IgnoreFitArgs {
+    /// What a model must fit on `device`, loading under `policy`
+    /// ([`ModelFit::for_device`]); `None` with `--ignore-fit`.
+    pub fn fit(
+        &self,
+        device: &Device,
+        policy: LoadPolicy,
+    ) -> Option<ModelFit> {
+        if self.ignore_fit {
+            None
+        } else {
+            ModelFit::for_device(device, policy)
+        }
+    }
+
+    /// What a model must fit on the device `backend` selects, loading under
+    /// `policy`, opened only to read its memory ([`ModelFit::open`]); `None`
+    /// with `--ignore-fit`, which opens nothing.
+    ///
+    /// # Errors
+    /// As [`ModelFit::open`].
+    pub fn open_fit(
+        &self,
+        backend: &BackendArgs,
+        policy: LoadPolicy,
+    ) -> BunsenResult<Option<ModelFit>> {
+        if self.ignore_fit {
+            Ok(None)
+        } else {
+            ModelFit::open(backend, policy)
+        }
+    }
+}
+
 /// The device a command that chooses a model without loading it (`fetch`)
 /// holds its choice to, as the run it fetches for would: for
 /// `#[command(flatten)]`.
@@ -183,12 +229,9 @@ pub struct ModelFitArgs {
     #[clap(flatten)]
     pub precision: MinPrecisionArgs,
 
-    /// Fetch a model whatever its size.
-    ///
-    /// No `fits` stage, and no refusal of a build larger than three quarters
-    /// of the device's memory; the device is not opened.
-    #[arg(long)]
-    pub ignore_fit: bool,
+    /// `--ignore-fit`.
+    #[clap(flatten)]
+    pub ignore: IgnoreFitArgs,
 }
 
 impl ModelFitArgs {
@@ -198,11 +241,8 @@ impl ModelFitArgs {
     /// # Errors
     /// As [`ModelFit::open`].
     pub fn fit(&self) -> BunsenResult<Option<ModelFit>> {
-        if self.ignore_fit {
-            Ok(None)
-        } else {
-            ModelFit::open(&self.device, self.precision.load_policy())
-        }
+        self.ignore
+            .open_fit(&self.device, self.precision.load_policy())
     }
 }
 
@@ -276,6 +316,7 @@ impl DeriveTags for DeviceSizeTags {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::support::testing::card_24gb;
 
     /// An accelerator that reports its memory does in a build with its
     /// feature, which turns on bunsen's (where the read is compiled).
@@ -292,10 +333,7 @@ mod tests {
     /// the stage reads it.
     #[test]
     fn test_budget_and_stage() {
-        let fit = ModelFit {
-            device_bytes: 24_000_000_000,
-            widens_half: true,
-        };
+        let fit = card_24gb();
         assert_eq!(fit.budget_gigabytes(), 18.0);
         let stage = serde_json::to_string(&fit.stage()).unwrap();
         assert!(

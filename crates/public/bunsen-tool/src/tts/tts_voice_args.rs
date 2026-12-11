@@ -29,15 +29,10 @@ use bunsen_app::run::{
 };
 
 use crate::{
-    support::{
-        ChooseArgs,
-        with_patch,
-        with_presets,
-    },
+    support::ChooseArgs,
     tts::{
         TtsFamily,
         TtsFamilyArgs,
-        choose_tts_model,
         tts_menu,
     },
 };
@@ -89,12 +84,10 @@ impl TtsModelArgs {
     /// # Errors
     /// As [`ChooseArgs::answer_early`].
     pub fn answer_early(&self) -> BunsenResult<bool> {
-        self.choose.answer_early(
+        self.choose.answer_early_on(
             || tts_menu(self.family),
-            || {
-                self.choose
-                    .open_fit(&self.run.device, self.run.load_policy())
-            },
+            &self.run.device,
+            self.run.load_policy(),
             &[],
         )
     }
@@ -113,16 +106,13 @@ impl TtsModelArgs {
             device,
             policy,
         } = self.run.open()?;
-        let flags = self.choose.flags(&[])?;
-        let fit = self.choose.fit(&device, policy);
-        let (mut model, family) = choose_tts_model(&self.choose.model, &flags, self.family, fit)?;
-        if !flags.presets.presets.is_empty() {
-            let presets: Vec<&str> = flags.presets.presets.iter().map(String::as_str).collect();
-            model = with_presets(&model, &presets)?;
-        }
-        if let Some(patch) = self.choose.patch()? {
-            model = with_patch(&model, &patch)?;
-        }
+        let chosen = self.choose.choose(
+            tts_menu(self.family)?,
+            &[],
+            self.choose.fit(&device, policy),
+        )?;
+        let family = TtsFamily::of_choice(self.family, &chosen.choice)?;
+        let model = chosen.spec;
         let synthesizer = family.load(
             &model,
             &cache,
