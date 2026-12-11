@@ -10,10 +10,13 @@ use bunsen::{
         BunsenError,
         BunsenResult,
     },
-    kits::images::detection::driver::{
-        Detection,
-        InstanceMask,
-        try_detect_files,
+    kits::images::detection::{
+        driver::{
+            Detection,
+            InstanceMask,
+            try_detect_files,
+        },
+        yolo::pretrained::DEFAULT_YOLO_DET_MODEL,
     },
 };
 use bunsen_app::run::ModelRun;
@@ -21,8 +24,8 @@ use serde::Serialize;
 
 use crate::{
     images::{
-        DEFAULT_DETECTOR,
-        load_detector,
+        ImageTask,
+        load_dense_model,
         output::{
             ImagesRunArgs,
             OutputDir,
@@ -39,7 +42,7 @@ pub struct ImagesDetectRunCommand {
     run: ImagesRunArgs,
 
     /// The checkpoint: a name `images detect list` shows.
-    #[arg(long, default_value = DEFAULT_DETECTOR)]
+    #[arg(long, default_value = DEFAULT_YOLO_DET_MODEL)]
     model: String,
 
     /// The detection mode: `top-k` or `suppression`.
@@ -188,7 +191,7 @@ impl ImagesDetectRunCommand {
             device,
             policy,
         } = self.run.start()?;
-        let mut loaded = load_detector(&self.model, &cache, &device, policy)?;
+        let mut loaded = load_dense_model(ImageTask::Detect, &self.model, &cache, &device, policy)?;
         let mut detection = loaded.card.detection.take().ok_or_else(|| {
             BunsenError::unsupported(format!("{}: a model with no detection decode", self.model))
         })?;

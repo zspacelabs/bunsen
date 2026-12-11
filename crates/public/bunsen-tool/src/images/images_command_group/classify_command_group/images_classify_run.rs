@@ -2,14 +2,16 @@
 
 use bunsen::{
     errors::BunsenResult,
-    kits::images::classification::driver::classify_files,
+    kits::images::classification::{
+        driver::classify_files,
+        pretrained::DEFAULT_IMAGE_CLASSIFIER_MODEL,
+    },
 };
 use bunsen_app::run::ModelRun;
 use serde::Serialize;
 
 use crate::{
     images::{
-        DEFAULT_IMAGE_MODEL,
         load_image_model,
         output::ImagesRunArgs,
     },
@@ -24,7 +26,7 @@ pub struct ImagesClassifyRunCommand {
 
     /// The checkpoint: a name `images classify list` shows, or
     /// `hf:timm/<repo>`.
-    #[arg(long, default_value = DEFAULT_IMAGE_MODEL)]
+    #[arg(long, default_value = DEFAULT_IMAGE_CLASSIFIER_MODEL)]
     model: String,
 
     /// How many classes to print per image.

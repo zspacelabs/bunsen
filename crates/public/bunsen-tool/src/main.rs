@@ -271,163 +271,104 @@ mod tests {
         }
     }
 
-    /// `images detect`'s commands parse.
+    /// The dense image tasks' commands parse: each one's run (with its own
+    /// flags, and bare), `list --urls` and `fetch`; a run needs an image, and
+    /// each output file flag needs its directory and the directory its files.
     #[test]
-    fn test_detect_parses() {
+    fn test_dense_tasks_parse() {
+        // (task, a run's own flags, a fetched model, flags refused alone)
+        let tasks: [(&str, &[&str], &str, &[&[&str]]); 3] = [
+            (
+                "detect",
+                &[
+                    "--model",
+                    "ultralytics/yolov8s",
+                    "--confidence",
+                    "0.5",
+                    "--overlap",
+                    "0.6",
+                    "--max-detections",
+                    "10",
+                    "--mode",
+                    "suppression",
+                ],
+                "ultralytics/yolov8n",
+                &[
+                    &["--masks", "pngs"],
+                    &["--masks", "label-map"],
+                    &["--mask-dir", "out"],
+                ],
+            ),
+            (
+                "segment",
+                &[
+                    "--model",
+                    "ultralytics/yolo26s-sem",
+                    "--maps",
+                    "index,overlay",
+                    "--map-dir",
+                    "out",
+                ],
+                "ultralytics/yolo26n-sem",
+                &[&["--maps", "color"], &["--map-dir", "out"]],
+            ),
+            (
+                "depth",
+                &[
+                    "--model",
+                    "ultralytics/yolo26s-depth",
+                    "--maps",
+                    "png16,raw,color",
+                    "--map-dir",
+                    "out",
+                ],
+                "ultralytics/yolo26n-depth",
+                &[&["--maps", "color"], &["--map-dir", "out"]],
+            ),
+        ];
+        let parse = |argv: Vec<&str>| Args::try_parse_from(argv);
+        for (task, flags, model, refused) in tasks {
+            let head = vec!["bunsen-tool", "images", task];
+            for argv in [
+                [
+                    &head[..],
+                    &["run"],
+                    flags,
+                    &["--format", "json", "a.jpg", "b.png"],
+                ]
+                .concat(),
+                [&head[..], &["run", "a.jpg"]].concat(),
+                [&head[..], &["list", "--urls"]].concat(),
+                [&head[..], &["fetch", model]].concat(),
+            ] {
+                parse(argv.clone()).unwrap_or_else(|e| panic!("{argv:?}: {e}"));
+            }
+            assert!(parse([&head[..], &["run"]].concat()).is_err(), "{task}");
+            for alone in refused {
+                let argv = [&head[..], &["run"], alone, &["a.jpg"]].concat();
+                assert!(parse(argv).is_err(), "{task} {alone:?}");
+            }
+        }
+        // A detector's segmentation masks: a label map in a directory, or
+        // polygons, which need none.
         for argv in [
             &[
-                "bunsen-tool",
-                "images",
-                "detect",
-                "run",
-                "--model",
-                "ultralytics/yolov8s",
-                "--confidence",
-                "0.5",
-                "--overlap",
-                "0.6",
-                "--max-detections",
-                "10",
-                "--mode",
-                "suppression",
-                "--format",
-                "json",
-                "bus.jpg",
-                "dog.png",
-            ][..],
-            &["bunsen-tool", "images", "detect", "run", "bus.jpg"],
-            &[
-                "bunsen-tool",
-                "images",
-                "detect",
-                "run",
                 "--model",
                 "ultralytics/yolo26n-seg",
                 "--masks",
                 "label-map",
                 "--mask-dir",
                 "out",
-                "bus.jpg",
-            ],
-            &["bunsen-tool", "images", "detect", "list", "--urls"],
-            &[
-                "bunsen-tool",
-                "images",
-                "detect",
-                "fetch",
-                "ultralytics/yolov8n",
-            ],
-        ] {
-            Args::try_parse_from(argv).unwrap_or_else(|e| panic!("{argv:?}: {e}"));
-        }
-        assert!(Args::try_parse_from(["bunsen-tool", "images", "detect", "run"]).is_err());
-        Args::try_parse_from([
-            "bunsen-tool",
-            "images",
-            "detect",
-            "run",
-            "--masks",
-            "polygons",
-            "bus.jpg",
-        ])
-        .expect("polygons need no directory");
-        // A mask file needs `--mask-dir`; `--mask-dir` needs `--masks`.
-        for flags in [
-            &["--masks", "pngs"][..],
-            &["--masks", "label-map"],
-            &["--mask-dir", "out"],
-        ] {
-            let argv = ["bunsen-tool", "images", "detect", "run"]
-                .into_iter()
-                .chain(flags.iter().copied())
-                .chain(["bus.jpg"]);
-            assert!(Args::try_parse_from(argv).is_err(), "{flags:?}");
-        }
-    }
-
-    /// `images segment`'s commands parse; `--maps` and `--map-dir` need each
-    /// other.
-    #[test]
-    fn test_segment_parses() {
-        for argv in [
-            &[
-                "bunsen-tool",
-                "images",
-                "segment",
-                "run",
-                "--model",
-                "ultralytics/yolo26s-sem",
-                "--maps",
-                "index,overlay",
-                "--map-dir",
-                "out",
-                "--format",
-                "json",
-                "street.jpg",
-                "bus.png",
             ][..],
-            &["bunsen-tool", "images", "segment", "run", "street.jpg"],
-            &["bunsen-tool", "images", "segment", "list", "--urls"],
-            &[
-                "bunsen-tool",
-                "images",
-                "segment",
-                "fetch",
-                "ultralytics/yolo26n-sem",
-            ],
+            &["--masks", "polygons"],
         ] {
-            Args::try_parse_from(argv).unwrap_or_else(|e| panic!("{argv:?}: {e}"));
-        }
-        assert!(Args::try_parse_from(["bunsen-tool", "images", "segment", "run"]).is_err());
-        for flags in [&["--maps", "color"][..], &["--map-dir", "out"]] {
-            let argv = ["bunsen-tool", "images", "segment", "run"]
-                .into_iter()
-                .chain(flags.iter().copied())
-                .chain(["street.jpg"]);
-            assert!(Args::try_parse_from(argv).is_err(), "{flags:?}");
-        }
-    }
-
-    /// `images depth`'s commands parse; `--maps` and `--map-dir` need each
-    /// other.
-    #[test]
-    fn test_depth_parses() {
-        for argv in [
-            &[
-                "bunsen-tool",
-                "images",
-                "depth",
-                "run",
-                "--model",
-                "ultralytics/yolo26s-depth",
-                "--maps",
-                "png16,raw,color",
-                "--map-dir",
-                "out",
-                "--format",
-                "json",
-                "room.jpg",
-                "bus.png",
-            ][..],
-            &["bunsen-tool", "images", "depth", "run", "room.jpg"],
-            &["bunsen-tool", "images", "depth", "list", "--urls"],
-            &[
-                "bunsen-tool",
-                "images",
-                "depth",
-                "fetch",
-                "ultralytics/yolo26n-depth",
-            ],
-        ] {
-            Args::try_parse_from(argv).unwrap_or_else(|e| panic!("{argv:?}: {e}"));
-        }
-        assert!(Args::try_parse_from(["bunsen-tool", "images", "depth", "run"]).is_err());
-        for flags in [&["--maps", "color"][..], &["--map-dir", "out"]] {
-            let argv = ["bunsen-tool", "images", "depth", "run"]
-                .into_iter()
-                .chain(flags.iter().copied())
-                .chain(["room.jpg"]);
-            assert!(Args::try_parse_from(argv).is_err(), "{flags:?}");
+            let argv = [
+                &["bunsen-tool", "images", "detect", "run"],
+                argv,
+                &["bus.jpg"],
+            ]
+            .concat();
+            parse(argv.clone()).unwrap_or_else(|e| panic!("{argv:?}: {e}"));
         }
     }
 

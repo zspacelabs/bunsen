@@ -14,9 +14,12 @@ use bunsen::{
         BunsenResult,
     },
     kits::images::{
-        segmentation::driver::{
-            ClassMap,
-            try_segment_files,
+        segmentation::{
+            driver::{
+                ClassMap,
+                try_segment_files,
+            },
+            yolo::pretrained::DEFAULT_YOLO_SEM_MODEL,
         },
         support::labels::ImageLabelSet,
     },
@@ -26,8 +29,8 @@ use serde::Serialize;
 
 use crate::{
     images::{
-        DEFAULT_SEGMENTER,
-        load_segmenter,
+        ImageTask,
+        load_dense_model,
         output::{
             ImagesRunArgs,
             OutputDir,
@@ -44,7 +47,7 @@ pub struct ImagesSegmentRunCommand {
     run: ImagesRunArgs,
 
     /// The checkpoint: a name `images segment list` shows.
-    #[arg(long, default_value = DEFAULT_SEGMENTER)]
+    #[arg(long, default_value = DEFAULT_YOLO_SEM_MODEL)]
     model: String,
 
     /// The class map files to write, in `--map-dir`: any of them.
@@ -198,7 +201,7 @@ impl ImagesSegmentRunCommand {
             device,
             policy,
         } = self.run.start()?;
-        let loaded = load_segmenter(&self.model, &cache, &device, policy)?;
+        let loaded = load_dense_model(ImageTask::Segment, &self.model, &cache, &device, policy)?;
         let map_dir = OutputDir::try_open(self.map_dir.as_deref(), &self.run.images, "map files")?;
         let maps = try_segment_files(
             loaded.model.as_ref(),

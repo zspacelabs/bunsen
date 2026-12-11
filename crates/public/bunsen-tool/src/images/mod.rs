@@ -12,31 +12,25 @@
 //!     the checkpoints ([`ImagesSegmentCommandGroup`]).
 //!   - `images depth <run|list|fetch>`: image files to a depth per pixel, and
 //!     the checkpoints ([`ImagesDepthCommandGroup`]).
+//! - [`ImageTask`]: the tasks with checkpoints, each over its kits' table in
+//!   bunsen; its `list` and `fetch` ([`ImagesModelListCommand`],
+//!   [`ImagesModelFetchCommand`]) and its run's default read the table.
 //! - [`load_image_model`]: a checkpoint by name, as an
 //!   [`ImageClassifier`](bunsen::kits::images::classification::driver::ImageClassifier)
 //!   and its card, whatever its kit; `classify` and `embed` load through it.
-//!   [`fetch_image_model`] fetches one's files.
-//! - [`load_detector`]: a detector by name, as an
-//!   [`ImageDensePredictor`](bunsen::kits::images::support::dense::ImageDensePredictor)
-//!   and its card. [`fetch_detector`] fetches one's files.
-//! - [`load_segmenter`]: a semantic segmenter by name, as an
-//!   [`ImageDensePredictor`](bunsen::kits::images::support::dense::ImageDensePredictor)
-//!   and its card. [`fetch_segmenter`] fetches one's files.
-//! - [`load_depth_estimator`]: a depth estimator by name, as an
-//!   [`ImageDensePredictor`](bunsen::kits::images::support::dense::ImageDensePredictor)
-//!   and its card. [`fetch_depth_estimator`] fetches one's files.
+//! - [`load_dense_model`]: a detector, segmenter or depth estimator by name, as
+//!   an [`ImageDensePredictor`](bunsen::kits::images::support::dense::ImageDensePredictor)
+//!   and its card, whatever its kit.
 //! - [`output`]: the run commands' shared flags
 //!   ([`ImagesRunArgs`](output::ImagesRunArgs)) and the files they write.
 
-mod depth_estimator;
-mod detector;
+mod dense_model;
 mod image_model;
+mod image_task;
 mod images_command_group;
 pub mod output;
-mod segmenter;
 
-pub use depth_estimator::*;
-pub use detector::*;
+pub use dense_model::*;
 pub use image_model::*;
+pub use image_task::*;
 pub use images_command_group::*;
-pub use segmenter::*;

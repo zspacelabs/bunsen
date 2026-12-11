@@ -2,10 +2,11 @@
 
 use bunsen::errors::BunsenResult;
 
-use super::{
-    images_depth_fetch::ImagesDepthFetchCommand,
-    images_depth_list::ImagesDepthListCommand,
-    images_depth_run::ImagesDepthRunCommand,
+use super::images_depth_run::ImagesDepthRunCommand;
+use crate::images::{
+    ImageTask,
+    ImagesModelFetchCommand,
+    ImagesModelListCommand,
 };
 
 /// `bunsen-tool images depth`'s commands: image files to a depth per pixel
@@ -30,10 +31,10 @@ pub enum ImagesDepthSubCommand {
     ///
     /// Each one's origin, and each of its files' path and whether it is
     /// cached.
-    List(ImagesDepthListCommand),
+    List(ImagesModelListCommand),
 
     /// Brings every file of the named checkpoints into the weights cache.
-    Fetch(ImagesDepthFetchCommand),
+    Fetch(ImagesModelFetchCommand),
 }
 
 impl ImagesDepthCommandGroup {
@@ -41,8 +42,8 @@ impl ImagesDepthCommandGroup {
     pub fn run(&self) -> BunsenResult<()> {
         match &self.command {
             ImagesDepthSubCommand::Run(cmd) => cmd.run(),
-            ImagesDepthSubCommand::List(cmd) => cmd.run(),
-            ImagesDepthSubCommand::Fetch(cmd) => cmd.run(),
+            ImagesDepthSubCommand::List(cmd) => cmd.run(ImageTask::Depth),
+            ImagesDepthSubCommand::Fetch(cmd) => cmd.run(ImageTask::Depth),
         }
     }
 }

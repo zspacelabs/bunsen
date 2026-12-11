@@ -5,7 +5,11 @@
 //! - [`driver`]: what every depth model shares, whatever its kit: images
 //!   through a dense predictor's depth map to a [`DepthMap`](driver::DepthMap)
 //!   per source image, in metres.
+//! - [`pretrained`]: the depth kits' table,
+//!   [`depth_kit_factories`](pretrained::depth_kit_factories) (feature
+//!   `store`).
 //! - [`yolo`]: Ultralytics' YOLO depth estimators (`YOLO26`'s), a preview.
 
 pub mod driver;
+pub mod pretrained;
 pub mod yolo;

@@ -1,6 +1,7 @@
 //! [`KitFactory`]: a kit's pretrained pathway, type-erased.
 
 use alloc::{
+    boxed::Box,
     string::String,
     sync::Arc,
     vec::Vec,
@@ -12,6 +13,7 @@ use crate::{
             BuildFactory,
             BuildProvider,
             BuildRef,
+            CATALOG,
             ConstructInit,
         },
         catalog::ResolvedBuild,
@@ -76,6 +78,20 @@ pub trait KitFactory {
         name: &str,
         cache: &ResourceCache,
     ) -> BunsenResult<(String, LoadedResourceSet)>;
+}
+
+/// The kit among `kits` whose catalog names `name`; `None` when none does
+/// (a hub ref, an unknown name), for the caller's own fallback.
+pub fn kit_named<'k, K: KitFactory + ?Sized>(
+    kits: &'k [Box<K>],
+    name: &str,
+) -> Option<&'k K> {
+    kits.iter()
+        .find(|kit| {
+            kit.lookup(name)
+                .is_ok_and(|(provider, _)| provider == CATALOG)
+        })
+        .map(Box::as_ref)
 }
 
 impl<H: ConstructInit> KitFactory for BuildFactory<H> {
