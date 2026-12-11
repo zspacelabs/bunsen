@@ -17,8 +17,8 @@ use crate::{
         },
         support::{
             pretrained::{
-                TimmConstructConfig,
-                TimmImageContract,
+                ImageConstructConfig,
+                ImageKitContract,
             },
             timm::interop::TimmModelConfigMirror,
         },
@@ -38,16 +38,16 @@ use crate::{
 /// is what a given path needs; else from the geometry the build states;
 /// else, for a timm hub repo, from its `config.json`
 /// ([`resnetv2_contract_config`]): its architecture, classes and pool.
-pub type ResNetV2ConstructConfig = TimmConstructConfig<ResNetV2ContractConfig>;
+pub type ResNetV2ConstructConfig = ImageConstructConfig<ResNetV2ContractConfig>;
 
-impl TimmImageContract for ResNetV2ContractConfig {
+impl ImageKitContract for ResNetV2ContractConfig {
     type Model = ConvNetModel;
 
     const CONSTRUCT: &'static str = "ResNetV2ConstructConfig";
     const KIT: &'static str = RESNETV2_KIT;
 
-    fn num_classes(&self) -> usize {
-        self.num_classes
+    fn num_classes(&self) -> Option<usize> {
+        Some(self.num_classes)
     }
 
     fn from_timm_config(config: &TimmModelConfigMirror) -> BunsenResult<Self> {

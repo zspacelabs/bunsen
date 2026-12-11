@@ -13,8 +13,8 @@ use crate::{
         },
         support::{
             pretrained::{
-                TimmConstructConfig,
-                TimmImageContract,
+                ImageConstructConfig,
+                ImageKitContract,
             },
             timm::interop::TimmModelConfigMirror,
         },
@@ -38,16 +38,16 @@ use crate::{
 /// config on the deferred model's `hook`, then load it;
 /// `examples/resnet_tiny` swaps the activation this way before the
 /// weights land.
-pub type ResNetConstructConfig = TimmConstructConfig<ResNetContractConfig>;
+pub type ResNetConstructConfig = ImageConstructConfig<ResNetContractConfig>;
 
-impl TimmImageContract for ResNetContractConfig {
+impl ImageKitContract for ResNetContractConfig {
     type Model = ConvNetModel;
 
     const CONSTRUCT: &'static str = "ResNetConstructConfig";
     const KIT: &'static str = RESNET_KIT;
 
-    fn num_classes(&self) -> usize {
-        self.num_classes
+    fn num_classes(&self) -> Option<usize> {
+        Some(self.num_classes)
     }
 
     fn from_timm_config(config: &TimmModelConfigMirror) -> BunsenResult<Self> {

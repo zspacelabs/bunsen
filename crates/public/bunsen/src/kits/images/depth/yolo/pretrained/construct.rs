@@ -8,10 +8,7 @@ use crate::{
         formats::LoadPolicy,
         resources::LoadedResourceSet,
     },
-    errors::{
-        BunsenError,
-        BunsenResult,
-    },
+    errors::BunsenResult,
     kits::images::{
         depth::yolo::{
             YoloDepthEstimatorContractConfig,
@@ -21,10 +18,9 @@ use crate::{
         support::{
             card::ImageModelCard,
             pretrained::{
-                TimmConstructConfig,
-                TimmImageContract,
+                ImageConstructConfig,
+                ImageKitContract,
             },
-            timm::interop::TimmModelConfigMirror,
         },
     },
 };
@@ -40,29 +36,17 @@ use crate::{
 ///
 /// The config comes from [`with_config`](Self::with_config), which wins;
 /// else from the geometry the build states. Every row states one.
-pub type YoloDepthEstimatorConstructConfig = TimmConstructConfig<YoloDepthEstimatorContractConfig>;
+pub type YoloDepthEstimatorConstructConfig = ImageConstructConfig<YoloDepthEstimatorContractConfig>;
 
-impl TimmImageContract for YoloDepthEstimatorContractConfig {
+impl ImageKitContract for YoloDepthEstimatorContractConfig {
     type Model = DensePredictionModel;
 
     const CONSTRUCT: &'static str = "YoloDepthEstimatorConstructConfig";
     const KIT: &'static str = YOLO_DEPTH_KIT;
 
-    /// One: the depth map's channel.
-    fn num_classes(&self) -> usize {
-        1
-    }
-
-    /// No timm hub repo holds a YOLO depth estimator.
-    ///
-    /// # Errors
-    /// Always [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported).
-    fn from_timm_config(config: &TimmModelConfigMirror) -> BunsenResult<Self> {
-        Err(BunsenError::unsupported(format!(
-            "the yolo-depth kit reads no timm `config.json` (architecture `{}`): its rows state \
-             their geometry",
-            config.architecture
-        )))
+    /// None: a depth map has no class head.
+    fn num_classes(&self) -> Option<usize> {
+        None
     }
 
     fn load(

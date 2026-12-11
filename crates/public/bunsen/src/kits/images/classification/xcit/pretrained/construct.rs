@@ -17,8 +17,8 @@ use crate::{
         },
         support::{
             pretrained::{
-                TimmConstructConfig,
-                TimmImageContract,
+                ImageConstructConfig,
+                ImageKitContract,
             },
             timm::interop::TimmModelConfigMirror,
         },
@@ -38,16 +38,16 @@ use crate::{
 /// is what a given path needs; else from the geometry the build states;
 /// else, for a timm hub repo, from its `config.json`
 /// ([`xcit_contract_config`]): its architecture, classes, pool and size.
-pub type XcitConstructConfig = TimmConstructConfig<XcitContractConfig>;
+pub type XcitConstructConfig = ImageConstructConfig<XcitContractConfig>;
 
-impl TimmImageContract for XcitContractConfig {
+impl ImageKitContract for XcitContractConfig {
     type Model = VisionEncoderModel;
 
     const CONSTRUCT: &'static str = "XcitConstructConfig";
     const KIT: &'static str = XCIT_KIT;
 
-    fn num_classes(&self) -> usize {
-        self.num_classes
+    fn num_classes(&self) -> Option<usize> {
+        Some(self.num_classes)
     }
 
     fn from_timm_config(config: &TimmModelConfigMirror) -> BunsenResult<Self> {

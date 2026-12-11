@@ -43,8 +43,8 @@ use crate::{
         support::{
             card::ImageModelCard,
             pretrained::{
-                TimmConstructConfig,
-                TimmImageContract,
+                ImageConstructConfig,
+                ImageKitContract,
             },
         },
     },
@@ -73,9 +73,9 @@ pub trait ImageKitFactory: KitFactory {
     ) -> BunsenResult<(Box<dyn ImageClassifier>, ImageModelCard)>;
 }
 
-impl<C> ImageKitFactory for BuildFactory<TimmConstructConfig<C>>
+impl<C> ImageKitFactory for BuildFactory<ImageConstructConfig<C>>
 where
-    C: TimmImageContract + Prefabs,
+    C: ImageKitContract + Prefabs,
     C::Model: ImageClassifier + Clone + 'static,
 {
     fn architectures(&self) -> Vec<&'static str> {
