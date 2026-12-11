@@ -47,6 +47,11 @@ use crate::{
 
 /// [`CrossCovarianceAttention`]'s config: the width, the heads, the
 /// projections' biases.
+///
+/// ## Discussion
+///
+/// [`try_init`](ModuleInit::try_init) sets the temperatures at one, as timm
+/// does.
 #[derive(Config, Debug)]
 pub struct CrossCovarianceAttentionConfig {
     /// The token width.
@@ -62,7 +67,7 @@ pub struct CrossCovarianceAttentionConfig {
 }
 
 impl ModuleInit<CrossCovarianceAttention> for CrossCovarianceAttentionConfig {
-    /// Builds the attention, its temperatures at one (timm's).
+    /// Builds the attention, its temperatures at one.
     ///
     /// # Errors
     ///
@@ -102,12 +107,17 @@ impl ModuleInit<CrossCovarianceAttention> for CrossCovarianceAttentionConfig {
     }
 }
 
-/// Cross-covariance attention (timm's `XCA`): each head's channels attend to
-/// each other, over every token.
+/// Cross-covariance attention: each head's channels attend to each other,
+/// over every token.
 ///
-/// Its projections are `c_q`, `c_k`, `c_v` and `c_proj` (timm's fused `qkv`,
-/// split, and `proj`), and its per-head `temperature` keeps timm's
-/// `[n_heads, 1, 1]`. Built by [`CrossCovarianceAttentionConfig`].
+/// Its projections are `c_q`, `c_k`, `c_v` and `c_proj`, and its per-head
+/// `temperature` is `[n_heads, 1, 1]`. Built by
+/// [`CrossCovarianceAttentionConfig`].
+///
+/// ## Discussion
+///
+/// This is timm's `XCA`: `c_q`, `c_k`, `c_v` are its fused `qkv`, split, and
+/// `c_proj` its `proj`; `temperature` keeps its shape.
 #[derive(Module, Debug)]
 pub struct CrossCovarianceAttention {
     /// The query projection.

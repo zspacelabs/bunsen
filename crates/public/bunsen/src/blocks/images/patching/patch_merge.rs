@@ -1,14 +1,15 @@
 //! # Patch merging
 //!
-//! [`PatchMerge`]: a staged vision transformer's downsample between stages,
-//! timm's `PatchMerging`: each `2x2` block of the token grid as one token of
+//! [`PatchMerge`]: a staged vision transformer's downsample between stages:
+//! each `2x2` block of the token grid as one token of
 //! four times the channels, reduced to the next stage's width, and normed
 //! (before the reduction, or after it).
 //!
 //! ## Discussion
 //!
 //! This is the Swin Transformer's patch merging: Swin V1 norms before the
-//! reduction, Swin V2 after it, and both double the width.
+//! reduction, Swin V2 after it, and both double the width. It is timm's
+//! `PatchMerging`.
 
 use burn::{
     config::Config,
@@ -103,14 +104,14 @@ impl ModuleInit<PatchMerge> for PatchMergeConfig {
     }
 }
 
-/// A staged vision transformer's patch merge, timm's `PatchMerging`.
+/// A staged vision transformer's patch merge.
 /// Its parameters are `reduction` (no bias) and `norm`.
 ///
 /// Built by [`PatchMergeConfig`].
 ///
 /// ## Discussion
 ///
-/// This is the Swin Transformer's `PatchMerging`; Swin V1 sets
+/// This is the Swin Transformer's `PatchMerging`, timm's; Swin V1 sets
 /// [`norm_first`](Self::norm_first), Swin V2 does not.
 #[derive(Module, Debug)]
 pub struct PatchMerge {

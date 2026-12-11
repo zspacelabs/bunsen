@@ -71,7 +71,7 @@ pub trait ConvBlock2dMeta {
     /// Returns the padding configuration.
     fn padding(&self) -> PaddingConfig2d;
 
-    /// timm's conv variant: SAME padding and weight standardization.
+    /// The conv variant: SAME padding and weight standardization.
     fn variant(&self) -> Conv2dVariantOptions;
 
     /// Predicts the output resolution for a given input resolution.
@@ -150,6 +150,11 @@ pub trait ConvBlock2dMeta {
 ///
 /// Auto-matches the norm layer input channels
 /// to the conv layer's output channels.
+///
+/// ## Discussion
+///
+/// The [`variant`](Self::variant) carries timm's conv variants: SAME padding
+/// and weight standardization.
 #[derive(Config, Debug)]
 pub struct ConvBlock2dConfig {
     /// The [`Conv2d`] config.
@@ -162,7 +167,7 @@ pub struct ConvBlock2dConfig {
     #[config(default = "Some(BunsenActivationConfig::Relu)")]
     pub act: Option<BunsenActivationConfig>,
 
-    /// timm's conv variant: SAME padding and weight standardization.
+    /// The conv variant: SAME padding and weight standardization.
     #[config(default = "Conv2dVariantOptions::new()")]
     pub variant: Conv2dVariantOptions,
 
@@ -278,6 +283,11 @@ impl ModuleInit<ConvBlock2d> for ConvBlock2dConfig {
 /// Implements [`ConvBlock2dMeta`].
 ///
 /// Built by [`ConvBlock2dConfig`].
+///
+/// ## Discussion
+///
+/// The [`variant`](Self::variant) carries timm's conv variants: SAME padding
+/// and weight standardization.
 #[derive(Module, Debug)]
 pub struct ConvBlock2d {
     /// Internal Conv2d layer.
@@ -289,7 +299,7 @@ pub struct ConvBlock2d {
     /// Activation layer.
     pub act: Option<BunsenActivation>,
 
-    /// timm's conv variant: SAME padding and weight standardization.
+    /// The conv variant: SAME padding and weight standardization.
     #[module(skip)]
     pub variant: Conv2dVariantOptions,
 

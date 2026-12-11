@@ -187,10 +187,15 @@ pub struct LmHead {
 /// A head's projection of its own: `hidden · weightᵀ`, plus a bias if it
 /// has one, onto `[n_rows, d_model]` rows.
 ///
-/// The weight is a [`TokenTable`], laid out as `transformers`' `lm_head` (an
-/// `nn.Linear`, whose weight is `[n_rows, d_model]`) stores it, and chunked
-/// when one buffer of the device cannot hold it. Its paths are a `Linear`'s
-/// (`weight`, `bias`); it is not one, so a load does not transpose it.
+/// The weight is a [`TokenTable`], `[n_rows, d_model]` as a checkpoint
+/// stores an output projection, and chunked when one buffer of the device
+/// cannot hold it. Its paths are a `Linear`'s (`weight`, `bias`); it is not
+/// one, so a load does not transpose it.
+///
+/// ## Discussion
+///
+/// The layout is `transformers`' `lm_head`'s, an `nn.Linear`, whose weight is
+/// `[n_rows, d_model]`.
 #[derive(Module, Debug)]
 pub struct LmProjection {
     /// `[n_rows, d_model]`.

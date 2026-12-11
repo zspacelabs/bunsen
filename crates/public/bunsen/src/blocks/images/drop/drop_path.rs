@@ -1,14 +1,16 @@
 //! [`DropPath`]: stochastic depth as a module.
 //!
+//! The tensor operation is
+//! [`ops::drop::drop_path`](crate::ops::drop::drop_path); [`DropPath`] holds
+//! its settings and decides when it runs.
+//!
+//! ## Discussion
+//!
 //! Paper: Deep Networks with Stochastic Depth (Huang et al., 2016,
 //! <https://arxiv.org/abs/1603.09382>).
 //!
 //! Inspired by the python implementation from the timm library:
 //! <https://github.com/huggingface/pytorch-image-models/blob/main/timm/layers/drop.py>
-//!
-//! The tensor operation is
-//! [`ops::drop::drop_path`](crate::ops::drop::drop_path); [`DropPath`] holds
-//! its settings and decides when it runs.
 
 use burn::{
     config::Config,

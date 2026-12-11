@@ -5,10 +5,10 @@
 //! self-attention over a stage's grid, with its per-head relative position
 //! bias ([`position_bias`], which a [`CausalSelfAttention`] over a grid of
 //! tokens can add too); [`class_attention::ClassAttention`] is a class
-//! token's attention over every token (`CaiT`'s and `XCiT`'s class-attention
-//! blocks); [`talking_heads::TalkingHeads`] mixes a [`CausalSelfAttention`]'s
-//! heads (`CaiT`'s); [`cross_covariance::CrossCovarianceAttention`] attends
-//! over channels, not tokens (`XCiT`'s); the rest of this page is about
+//! token's attention over every token; [`talking_heads::TalkingHeads`] mixes
+//! a [`CausalSelfAttention`]'s heads;
+//! [`cross_covariance::CrossCovarianceAttention`] attends over channels, not
+//! tokens; the rest of this page is about
 //! [`CausalSelfAttention`], whose
 //! [`AttentionMask`](csa::AttentionMask) makes it a decoder's (causal) or an
 //! encoder's (bidirectional, every key seen, padding keys masked).
@@ -83,6 +83,9 @@
 //!   self-attention, the Conformer's.
 //! - [`window::WindowAttention`] is a Swin Transformer block's shifted-window
 //!   self-attention.
+//! - [`class_attention::ClassAttention`] is `CaiT`'s and `XCiT`'s
+//!   class-attention blocks' attention; [`talking_heads::TalkingHeads`] is
+//!   `CaiT`'s; [`cross_covariance::CrossCovarianceAttention`] is `XCiT`'s.
 //! - The [`NanoChatGpt`] kit stacks [`CausalSelfAttention`]; the Whisper kit
 //!   ([`crate::kits::speech::asr::whisper`]) runs on the [`MultiHeadAttention`]
 //!   stack.

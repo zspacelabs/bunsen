@@ -51,13 +51,18 @@ use crate::{
 };
 
 /// What a [`CrossAttention`] query that sees no source token attends to.
+///
+/// ## Discussion
+///
+/// [`AllKeys`](Self::AllKeys) is `transformers`' Mllama, whose mask zeroes a
+/// fully masked row's bias.
 #[derive(Config, Copy, Debug, PartialEq, Eq)]
 pub enum BlindQuery {
     /// Nothing: its output is zero.
     Silent,
 
-    /// Every source token, as if it saw them all: `transformers`' Mllama,
-    /// whose mask zeroes a fully masked row's bias.
+    /// Every source token, as if it saw them all: a fully masked row's bias
+    /// is zeroed.
     AllKeys,
 }
 

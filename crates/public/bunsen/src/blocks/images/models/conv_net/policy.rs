@@ -84,25 +84,27 @@ use crate::{
 /// `BasicBlock` and `Bottleneck`, [`PreBasic`](Self::PreBasic) is
 /// `ResNetV2`'s, and [`PreBottleneck`](Self::PreBottleneck) is `RegNetV`'s
 /// `PreBottleneck`. Further families add kinds: `CSPNet`'s dark unit, for one.
+/// timm names the kinds `BasicBlock`, `Bottleneck`, `PreActBasic` and
+/// `PreBottleneck`.
 #[derive(Config, Debug, Copy, PartialEq, Eq)]
 pub enum ConvUnitKind {
     /// Two `kxk` convs, `in -> mid -> width`; the first strides and is the
-    /// mixer (timm's `BasicBlock`).
+    /// mixer.
     Basic,
 
     /// A `1x1` reduce, a `kxk` mixer (grouped; it strides) and a `1x1`
-    /// expand, `in -> mid -> mid -> width` (timm's `Bottleneck`).
+    /// expand, `in -> mid -> mid -> width`.
     Bottleneck,
 
     /// [`Basic`](Self::Basic)'s two convs, pre-activated as
-    /// [`PreBottleneck`](Self::PreBottleneck) is (timm's `PreActBasic`).
+    /// [`PreBottleneck`](Self::PreBottleneck) is.
     PreBasic,
 
     /// [`Bottleneck`](Self::Bottleneck)'s convs, pre-activated: the unit's
     /// input normalized and activated once, read by the path and the
     /// shortcut, then each later conv after its own norm and activation; no
     /// norm on a conv's output and no activation after the add, and a
-    /// shortcut conv with no norm (timm's `PreBottleneck`).
+    /// shortcut conv with no norm.
     PreBottleneck,
 }
 
@@ -113,16 +115,19 @@ pub enum ConvUnitKind {
 ///
 /// [`AvgConv`](Self::AvgConv) is the shortcut of the `ResNet-D` variants, and
 /// [`None`](Self::None) is `RegNetZ`'s `downsample=None`.
+/// [`Conv`](Self::Conv) is torchvision's `downsample`, and
+/// [`AvgConv`](Self::AvgConv) timm's `avg_down`, its stride-1 pool timm's
+/// `AvgPool2dSame`.
 #[derive(Config, Debug, Copy, PartialEq, Eq)]
 pub enum ConvShortcutKind {
-    /// A strided `1x1` conv and a norm (torchvision's `downsample`).
+    /// A strided `1x1` conv and a norm.
     Conv,
 
-    /// An average pool, then a `1x1` conv and a norm (timm's `avg_down`):
+    /// An average pool, then a `1x1` conv and a norm:
     /// at a stride, a `2x2` pool of that stride in ceil mode, its padding not
     /// counted; at stride 1 in a dilated stage, a `2x2` pool of stride 1 over
     /// the input padded by one zero row and column at the bottom and right,
-    /// the zeros counted (timm's `AvgPool2dSame`); otherwise none.
+    /// the zeros counted; otherwise none.
     AvgConv,
 
     /// None: a unit that changes the channels or strides has no residual,
@@ -136,18 +141,20 @@ pub enum ConvShortcutKind {
 /// ## Discussion
 ///
 /// `ResNet-RS`'s attention is [`Se`](Self::Se) at a `rd_ratio` of 1/4, and
-/// [`SeFromInput`](Self::SeFromInput) is `RegNet`'s `SEModule`.
+/// [`SeFromInput`](Self::SeFromInput) is `RegNet`'s `SEModule`. timm's `'se'`
+/// is [`Se`](Self::Se) at 1/16 ([`SE`](Self::SE)), and its `'eca'` is
+/// [`Eca`](Self::Eca).
 #[derive(Config, Debug, Copy, PartialEq)]
 pub enum ConvAttentionKind {
     /// Squeeze-and-excitation, its reduction `rd_ratio` of the channels in 8s
-    /// ([`SqueezeExciteConfig::timm`]): timm's `'se'` is 1/16.
+    /// ([`SqueezeExciteConfig::timm`]).
     Se {
         /// The reduction's share of the channels.
         rd_ratio: f64,
     },
 
     /// Efficient channel attention, its kernel from the channels
-    /// ([`EcaConfig::timm`]): timm's `'eca'`.
+    /// ([`EcaConfig::timm`]).
     Eca,
 
     /// Squeeze-and-excitation whose reduction is `round(in_channels *
@@ -160,7 +167,7 @@ pub enum ConvAttentionKind {
 }
 
 impl ConvAttentionKind {
-    /// timm's `'se'`: a reduction of 1/16.
+    /// Squeeze-and-excitation with a reduction of 1/16.
     pub const SE: Self = Self::Se {
         rd_ratio: 1.0 / 16.0,
     };
@@ -189,20 +196,22 @@ impl ConvAttentionKind {
     }
 }
 
-/// A unit's anti-aliased downsampling, as a policy names it (timm's
-/// `aa_layer`): where a unit strides 2, or enters a dilated stage, its mixer
+/// A unit's anti-aliased downsampling, as a policy names it: where a unit
+/// strides 2, or enters a dilated stage, its mixer
 /// keeps stride 1 and this pool, after the mixer's activation, takes the
 /// stride.
 ///
 /// ## Discussion
 ///
-/// [`Avd`](Self::Avd) is `ResNeSt`'s `avd`.
+/// [`Avd`](Self::Avd) is `ResNeSt`'s `avd`. The kind is timm's `aa_layer`:
+/// [`Avg`](Self::Avg) its `nn.AvgPool2d`, [`Blur`](Self::Blur) its
+/// `BlurPool2d`.
 #[derive(Config, Debug, Copy, PartialEq, Eq)]
 pub enum ConvAaKind {
-    /// An average pool of the stride (timm's `nn.AvgPool2d`).
+    /// An average pool of the stride.
     Avg,
 
-    /// A `3x3` binomial blur, then the stride (timm's `BlurPool2d`).
+    /// A `3x3` binomial blur, then the stride.
     Blur,
 
     /// A `3x3` average pool of the stride, padded 1, the padding counted;
@@ -243,6 +252,12 @@ impl ConvAaKind {
 /// `Res2Net`'s scale split, [`SplitAttn`](Self::SplitAttn) `ResNeSt`'s split
 /// attention, and [`SelectiveKernel`](Self::SelectiveKernel) `SKNet`'s
 /// selective kernel.
+///
+/// The fields carry timm's names: [`Res2`](Self::Res2)'s `scale`;
+/// [`SplitAttn`](Self::SplitAttn)'s `radix`, `rd_ratio` (timm's 0.25) and
+/// `rd_divisor` (timm's 8); [`SelectiveKernel`](Self::SelectiveKernel)'s
+/// `kernel_size` (timm's `[3, 5]`), `keep_3x3`, `rd_ratio` (timm's 1/16),
+/// `rd_divisor` (timm's 8) and `split_input`.
 #[derive(Config, Debug, Copy, PartialEq)]
 pub enum ConvMixerKind {
     /// One conv block (a `kxk` conv).
@@ -254,7 +269,7 @@ pub enum ConvMixerKind {
     /// strides or reshapes, the branches are apart and the last chunk is
     /// pooled ([`Res2ConvConfig::timm_pool`]).
     Res2 {
-        /// The chunks (timm's `scale`).
+        /// The chunks.
         scale: usize,
     },
 
@@ -263,12 +278,11 @@ pub enum ConvMixerKind {
     /// groups, the layers' norm and activation, its attention width
     /// `rd_ratio` of the splits' input in `rd_divisor`s.
     SplitAttn {
-        /// The splits (timm's `radix`).
+        /// The splits.
         radix: usize,
-        /// The attention width's share of the splits' input (timm's
-        /// `rd_ratio`, 0.25).
+        /// The attention width's share of the splits' input.
         rd_ratio: f64,
-        /// The attention width's divisor (timm's `rd_divisor`, 8).
+        /// The attention width's divisor.
         rd_divisor: usize,
     },
 
@@ -277,17 +291,16 @@ pub enum ConvMixerKind {
     /// layers' norm and activation, an attention `rd_ratio` of the channels in
     /// `rd_divisor`s.
     SelectiveKernel {
-        /// The paths' kernels (timm's `kernel_size`, `[3, 5]`).
+        /// The paths' kernels.
         kernel_size: [usize; 2],
-        /// Whether each kernel is kept `3x3` and dilated to its reach instead
-        /// (timm's `keep_3x3`).
+        /// Whether each kernel is kept `3x3` and dilated to its reach
+        /// instead.
         keep_3x3: bool,
-        /// The attention width's share of the channels (timm's `rd_ratio`,
-        /// 1/16).
+        /// The attention width's share of the channels.
         rd_ratio: f64,
-        /// The attention width's divisor (timm's `rd_divisor`, 8).
+        /// The attention width's divisor.
         rd_divisor: usize,
-        /// Whether the input splits across the paths (timm's `split_input`).
+        /// Whether the input splits across the paths.
         split_input: bool,
     },
 }
@@ -325,6 +338,8 @@ pub enum ConvFinalKind {
 /// - [`ZeroPadMax`](Self::ZeroPadMax) is `BiT`'s `fixed` stem, and
 ///   [`SameMax`](Self::SameMax) the hybrid `ViT`'s `same` stem.
 /// - [`Conv`](Self::Conv) is `ResNet-RS`'s.
+/// - timm names [`SameMax`](Self::SameMax)'s pool `MaxPool2dSame`, and
+///   [`Conv`](Self::Conv) its `replace_stem_pool`.
 #[derive(Config, Debug, Copy, PartialEq, Eq)]
 pub enum ConvStemPoolKind {
     /// A `3x3` max pool, stride 2, padding 1.
@@ -342,11 +357,11 @@ pub enum ConvStemPoolKind {
     ZeroPadMax,
 
     /// A `3x3` max pool of stride 2 over the input SAME-padded from its own
-    /// size with `-inf` (timm's `MaxPool2dSame`).
+    /// size with `-inf`.
     SameMax,
 
     /// A `3x3` conv of stride 2 that keeps the channels, its norm and its
-    /// activation (timm's `replace_stem_pool`).
+    /// activation.
     Conv,
 
     /// No pool.
@@ -382,6 +397,10 @@ pub enum ConvAttentionPlace {
 ///   the pre-activated input, `ResNetV2`'s the raw one.
 /// - [`same_pad`](Self::same_pad) is the hybrid `ViT`'s backbone's.
 /// - [`aa_first`](Self::aa_first) is `ResNeSt`'s `avd_first`.
+/// - [`weight_std`](Self::weight_std) is timm's `StdConv2d`;
+///   [`same_pad`](Self::same_pad) is its `Conv2dSame`, and `StdConv2dSame` with
+///   [`weight_std`](Self::weight_std).
+/// - A scale split's `is_first` unit is timm's `Bottle2neck.is_first`.
 #[derive(Config, Debug)]
 pub struct ConvLayersConfig {
     /// The norm after each conv; its feature count is matched to the conv.
@@ -415,8 +434,7 @@ pub struct ConvLayersConfig {
     #[config(default = true)]
     pub out_act: bool,
 
-    /// Each conv's weight standardization, by this `eps` (timm's
-    /// `StdConv2d`); none when `None`.
+    /// Each conv's weight standardization, by this `eps`; none when `None`.
     #[config(default = "None")]
     pub weight_std: Option<f64>,
 
@@ -426,8 +444,7 @@ pub struct ConvLayersConfig {
     pub pre_identity: bool,
 
     /// Whether each conv SAME-pads its input from its own size, the conv
-    /// itself unpadded (timm's `Conv2dSame`, and `StdConv2dSame` with
-    /// [`weight_std`](Self::weight_std)).
+    /// itself unpadded.
     #[config(default = false)]
     pub same_pad: bool,
 
@@ -497,7 +514,7 @@ impl ConvLayersConfig {
 
     /// A unit's spatial mixer of these layers' [`mixer`](Self::mixer), from
     /// `channels[0]` to `channels[1]`; `is_first` for a unit that strides or
-    /// reshapes (timm's `Bottle2neck.is_first`). A unit wraps it in its
+    /// reshapes. A unit wraps it in its
     /// drop ([`MapDrop2dConfig`]).
     ///
     /// # Errors
@@ -1018,16 +1035,18 @@ impl ConvStageContractConfig {
 /// [`ModuleInit`](crate::burner::module::ModuleInit). A family's policy
 /// lowers to this one, in its own terms.
 ///
-/// The lowering is timm's: the stem's stride (its conv's and its pool's)
-/// starts the net's; each stage's stride multiplies it until it reaches
+/// The lowering: the stem's stride (its conv's and its pool's) starts the
+/// net's; each stage's stride multiplies it until it reaches
 /// `output_stride`, past which a stage's stride becomes dilation. A stage's
 /// first unit takes the stride, the stage's input channels, and the dilation
-/// before the stage (`resnet.py`'s `first_dilation`); the others take none,
-/// the stage's width, and the stage's dilation.
+/// before the stage; the others take none, the stage's width, and the
+/// stage's dilation.
 ///
 /// ## Discussion
 ///
 /// `ResNetContractConfig`, the `ResNet` kit's policy, lowers to this one.
+/// The lowering is timm's; the first unit's dilation is `resnet.py`'s
+/// `first_dilation`. [`drop_rate`](Self::drop_rate) is timm's `drop_rate`.
 #[derive(Config, Debug)]
 pub struct ConvNetContractConfig {
     /// The stem.
@@ -1059,8 +1078,7 @@ pub struct ConvNetContractConfig {
     #[config(default = "GlobalPool2dConfig::Avg")]
     pub global_pool: GlobalPool2dConfig,
 
-    /// The dropout before the classifier (timm's `drop_rate`; training
-    /// only).
+    /// The dropout before the classifier (training only).
     #[config(default = 0.0)]
     pub drop_rate: f64,
 }

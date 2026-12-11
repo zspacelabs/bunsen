@@ -7,10 +7,9 @@
 //! [`MapSeq2d`](crate::blocks::maps::MapSeq2d) of
 //! [`blocks::maps`](crate::blocks::maps) steps. It is the one model type of the
 //! residual conv-net families: each family's model is a `ConvNetModel`, built
-//! from its own policy config. The idea is timm's `byobnet` (a model is a stem,
-//! stage specs and a head, with the layer choices stated once), in bunsen's
-//! own types: every kind and slot is an enum of configs and modules, never
-//! strings or generics.
+//! from its own policy config. A model is a stem, stage specs and a head,
+//! with the layer choices stated once, and every kind and slot is an enum of
+//! configs and modules, never strings or generics.
 //!
 //! ## Lifecycle
 //!
@@ -114,6 +113,8 @@
 //!
 //! ## Discussion
 //!
+//! - The idea is timm's `byobnet` (a model is a stem, stage specs and a head),
+//!   in bunsen's own types.
 //! - A `ResNet` is a `ConvNetModel`, built from `ResNetContractConfig`.
 //! - The mixers are `Res2Net`'s scale split, `ResNeSt`'s split attention and
 //!   `SKNet`'s selective kernel; the squeeze-excite of the unit's input is

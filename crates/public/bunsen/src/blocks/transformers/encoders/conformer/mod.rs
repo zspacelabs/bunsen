@@ -1,6 +1,6 @@
 //! # Conformer blocks
 //!
-//! The parts of the Conformer in its `FastConformer` form:
+//! The parts of a Conformer encoder:
 //!
 //! - [`ConformerEncoderConfig`]: the encoder, as a policy that lowers to a
 //!   [`SubsampledEncoderConfig`](crate::blocks::transformers::encoders::SubsampledEncoderConfig):

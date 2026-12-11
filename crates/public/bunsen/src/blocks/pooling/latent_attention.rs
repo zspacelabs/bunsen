@@ -47,6 +47,10 @@ use crate::{
 };
 
 /// The config of a [`LatentAttentionPool`].
+///
+/// ## Discussion
+///
+/// [`try_init`](ModuleInit::try_init) draws the latent query as timm does.
 #[derive(Config, Debug)]
 pub struct LatentAttentionPoolConfig {
     /// The width of the tokens, the query and the pooled vector.
@@ -64,7 +68,7 @@ pub struct LatentAttentionPoolConfig {
 
 impl ModuleInit<LatentAttentionPool> for LatentAttentionPoolConfig {
     /// The pool, its latent query drawn from a normal of standard deviation
-    /// `d_model^-0.5` (timm's init).
+    /// `d_model^-0.5`.
     ///
     /// # Errors
     ///
@@ -127,17 +131,18 @@ impl ModuleInit<LatentAttentionPool> for LatentAttentionPoolConfig {
 /// A learned query's attention over a sequence: the query attends over the
 /// tokens, its biased `query`, `key`, `value` and `output` projections
 /// those of a [`MultiHeadAttention`], then `x + mlp(norm(x))`, the query's
-/// one output token the pooled vector. timm's `AttentionPoolLatent` with one
-/// latent (`global_pool='map'`).
+/// one output token the pooled vector.
 ///
 /// Built by [`LatentAttentionPoolConfig`].
 ///
 /// ## Discussion
 ///
-/// This is `SigLIP`'s multi-head attention pooling.
+/// This is `SigLIP`'s multi-head attention pooling: timm's
+/// `AttentionPoolLatent` with one latent (`global_pool='map'`), its query
+/// timm's `latent`.
 #[derive(Module, Debug)]
 pub struct LatentAttentionPool {
-    /// The query, `[1, 1, d_model]` (timm's `latent`).
+    /// The query, `[1, 1, d_model]`.
     pub latent: Param<Tensor<3>>,
 
     /// The attention of the query over the tokens.

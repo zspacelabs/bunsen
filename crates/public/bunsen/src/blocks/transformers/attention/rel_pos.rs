@@ -1,8 +1,12 @@
 //! # Relative-position self-attention
 //!
-//! [`RelPosSelfAttention`], Transformer-XL's, built by
-//! [`RelPosSelfAttentionConfig`]; the attention of the
+//! [`RelPosSelfAttention`], built by [`RelPosSelfAttentionConfig`]; the
+//! attention of the
 //! [`ConformerBlock`](crate::blocks::transformers::encoders::conformer::ConformerBlock).
+//!
+//! ## Discussion
+//!
+//! The attention is Transformer-XL's.
 use burn::{
     Tensor,
     config::Config,
@@ -115,8 +119,8 @@ impl ModuleInit<RelPosSelfAttention> for RelPosSelfAttentionConfig {
     }
 }
 
-/// Multi-head self-attention with Transformer-XL relative positions
-/// (Dai et al. 2019, section 3.3): the Conformer's attention.
+/// Multi-head self-attention with relative positions, a content and a
+/// position bias per head: the Conformer's attention.
 ///
 /// The score of query `i` against key `j` is the sum of a content term and a
 /// position term,
@@ -132,6 +136,11 @@ impl ModuleInit<RelPosSelfAttention> for RelPosSelfAttentionConfig {
 ///
 /// Built by [`RelPosSelfAttentionConfig`].
 /// Implements [`RelPosSelfAttentionMeta`].
+///
+/// ## Discussion
+///
+/// The relative positions are Transformer-XL's (Dai et al. 2019, section
+/// 3.3).
 #[derive(Module, Debug)]
 pub struct RelPosSelfAttention {
     /// The query projection.

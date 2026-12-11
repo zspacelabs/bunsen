@@ -126,6 +126,10 @@ pub struct ChoiceBias {
 }
 
 /// Config for [`TopKRouter`].
+///
+/// ## Discussion
+///
+/// [`norm_top_k`](Self::norm_top_k) is `transformers`' `norm_topk_prob`.
 #[derive(Config, Debug)]
 pub struct TopKRouterConfig {
     /// The width the router reads.
@@ -149,9 +153,9 @@ pub struct TopKRouterConfig {
     #[config(default = "None")]
     pub choice_bias: Option<ChoiceBias>,
 
-    /// Whether the chosen experts' weights are renormalized to sum to one
-    /// (`transformers`' `norm_topk_prob`). Under a softmax score, the weights
-    /// are then the softmax of the chosen logits alone.
+    /// Whether the chosen experts' weights are renormalized to sum to one.
+    /// Under a softmax score, the weights are then the softmax of the chosen
+    /// logits alone.
     #[config(default = true)]
     pub norm_top_k: bool,
 

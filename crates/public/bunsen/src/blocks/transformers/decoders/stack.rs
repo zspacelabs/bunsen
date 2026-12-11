@@ -677,7 +677,9 @@ pub struct DecoderStackResidualMix {
 ///
 /// ## Discussion
 ///
-/// Voxtral's delay is a [`cond`](Self::cond).
+/// Voxtral's delay is a [`cond`](Self::cond). Mllama's vision encoder masks
+/// its own items through [`visible`](Self::visible), hiding padding from
+/// padding alone.
 #[derive(Debug, Default)]
 pub struct DecoderStackSides {
     /// The condition every layer with an
@@ -698,8 +700,7 @@ pub struct DecoderStackSides {
     pub key_valid: Option<Tensor<2, Bool>>,
 
     /// `[B, T, T]`, true at the keys each query sees, which every attention
-    /// layer's queries keep to: an encoder's own per-item masking (Mllama's
-    /// vision encoder's, which hides padding from padding alone).
+    /// layer's queries keep to: an encoder's own per-item masking.
     pub visible: Option<Tensor<3, Bool>>,
 
     /// The cross-attention layers' source and visibility, which each of them

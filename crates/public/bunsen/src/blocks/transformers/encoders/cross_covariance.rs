@@ -141,9 +141,13 @@ impl ModuleInit<LocalPatchInteraction> for LocalPatchInteractionConfig {
     }
 }
 
-/// The local patch interaction (timm's `LPI`): a depthwise conv over the
-/// token grid, the activation, the norm, a second depthwise conv. Built by
+/// The local patch interaction: a depthwise conv over the token grid, the
+/// activation, the norm, a second depthwise conv. Built by
 /// [`LocalPatchInteractionConfig`].
+///
+/// ## Discussion
+///
+/// This is timm's `LPI`; it names the [`norm`](Self::norm) `bn`.
 #[derive(Module, Debug)]
 pub struct LocalPatchInteraction {
     /// The first depthwise conv.
@@ -152,7 +156,7 @@ pub struct LocalPatchInteraction {
     /// The activation.
     pub act: BunsenActivation,
 
-    /// The norm (timm's `bn`).
+    /// The norm.
     pub norm: BunsenNormalization,
 
     /// The second depthwise conv.
@@ -193,6 +197,10 @@ impl LocalPatchInteraction {
 }
 
 /// [`CrossCovarianceBlock`]'s config.
+///
+/// ## Discussion
+///
+/// timm names the layer scales `gamma1`, `gamma3`, `gamma2`.
 #[derive(Config, Debug)]
 pub struct CrossCovarianceBlockConfig {
     /// The attention over channels.
@@ -207,8 +215,7 @@ pub struct CrossCovarianceBlockConfig {
     /// The three sublayers' pre-norms, sized to the width at init.
     pub norm: BunsenNormalizationConfig,
 
-    /// Whether each residual has a per-channel layer scale (timm's
-    /// `gamma1`, `gamma3`, `gamma2`).
+    /// Whether each residual has a per-channel layer scale.
     #[config(default = true)]
     pub layer_scale: bool,
 }
@@ -257,18 +264,25 @@ impl ModuleInit<CrossCovarianceBlock> for CrossCovarianceBlockConfig {
     }
 }
 
-/// A cross-covariance block (timm's `XCABlock`): the attention over
-/// channels, the local patch interaction, the feed-forward, each a pre-norm,
-/// layer-scaled residual. Built by [`CrossCovarianceBlockConfig`].
+/// A cross-covariance block: the attention over channels, the local patch
+/// interaction, the feed-forward, each a pre-norm, layer-scaled residual.
+/// Built by [`CrossCovarianceBlockConfig`].
+///
+/// ## Discussion
+///
+/// This is timm's `XCABlock`. Its sublayers are timm's `norm1`, `attn`,
+/// `gamma1` ([`attn`](Self::attn)); `norm3`, `local_mp`, `gamma3`
+/// ([`local`](Self::local)); and `norm2`, `mlp`, `gamma2`
+/// ([`mlp`](Self::mlp)).
 #[derive(Module, Debug)]
 pub struct CrossCovarianceBlock {
-    /// The attention (timm's `norm1`, `attn`, `gamma1`).
+    /// The attention.
     pub attn: ResidualSublayer<CrossCovarianceAttention>,
 
-    /// The local patch interaction (timm's `norm3`, `local_mp`, `gamma3`).
+    /// The local patch interaction.
     pub local: ResidualSublayer<LocalPatchInteraction>,
 
-    /// The feed-forward (timm's `norm2`, `mlp`, `gamma2`).
+    /// The feed-forward.
     pub mlp: ResidualSublayer<TransformerFeedForward>,
 }
 
@@ -380,8 +394,12 @@ impl ModuleInit<CrossCovarianceStack> for CrossCovarianceStackConfig {
     }
 }
 
-/// A stack of [`CrossCovarianceBlock`]s over a token grid (timm's `XCiT`
-/// `blocks`). Built by [`CrossCovarianceStackConfig`].
+/// A stack of [`CrossCovarianceBlock`]s over a token grid. Built by
+/// [`CrossCovarianceStackConfig`].
+///
+/// ## Discussion
+///
+/// This is timm's `XCiT` `blocks`.
 #[derive(Module, Debug)]
 pub struct CrossCovarianceStack {
     /// The blocks, in order.

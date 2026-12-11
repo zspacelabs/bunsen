@@ -16,8 +16,8 @@
 //! burn's releases.
 //!
 //! - **Half inputs compute in f32.** [`Rms`](BunsenNormalization::Rms)
-//!   normalizes an f16 or bf16 input in f32 and narrows it before the gain, as
-//!   `transformers` does; burn's `RmsNorm` divides in the input's dtype.
+//!   normalizes an f16 or bf16 input in f32 and narrows it before the gain;
+//!   burn's `RmsNorm` divides in the input's dtype.
 //!   [`Layer`](BunsenNormalization::Layer) normalizes a half input in f32 and
 //!   narrows the result; burn's `LayerNorm` widens f16 alone, as bf16 has f32's
 //!   range.
@@ -47,6 +47,11 @@
 //! so a config's serde form and a native record's keys are burn's. bunsen's
 //! loaders skip enum variants, so a loaded tensor's path names no variant
 //! either way.
+//!
+//! ## Discussion
+//!
+//! [`Rms`](BunsenNormalization::Rms)'s narrowing before the gain is
+//! `transformers`'.
 
 mod evo_norm;
 mod gated_norm;

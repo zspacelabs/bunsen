@@ -345,7 +345,9 @@ impl VisionStage {
 ///
 /// ## Discussion
 ///
-/// This is timm's Swin Transformer (V1 and V2) shape.
+/// This is timm's Swin Transformer (V1 and V2) shape:
+/// [`feature_tokens`](Self::feature_tokens) is timm's `forward_features`,
+/// [`stage_maps`](Self::stage_maps) its `forward_intermediates`.
 #[derive(Module, Debug)]
 pub struct StagedVisionEncoderModel {
     /// The patch embedding.
@@ -457,7 +459,7 @@ impl StagedVisionEncoderModel {
         )
     }
 
-    /// The last stage's tokens, normed (timm's `forward_features`).
+    /// The last stage's tokens, normed.
     ///
     /// # Arguments
     ///
@@ -515,8 +517,7 @@ impl StagedVisionEncoderModel {
         pooled
     }
 
-    /// Each stage's output as a map, timm's `forward_intermediates` (no final
-    /// norm).
+    /// Each stage's output as a map (no final norm).
     ///
     /// # Returns
     ///

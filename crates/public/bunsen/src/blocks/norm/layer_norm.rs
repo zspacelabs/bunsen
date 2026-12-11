@@ -68,9 +68,14 @@ impl ModuleInit<LayerNorm> for BunsenLayerNormConfig {
 /// under bunsen's forward.
 ///
 /// It is named `LayerNorm`, as burn's is, because burn-store's adapters
-/// recognize a layer norm by its type's name (`Struct:LayerNorm`): the
-/// `PyTorch` adapter maps a checkpoint's `weight` and `bias` onto `gamma` and
-/// `beta`, and the half-precision adapter can leave it out.
+/// recognize a layer norm by its type's name (`Struct:LayerNorm`): an adapter
+/// maps a checkpoint's names for the gain and bias onto `gamma` and `beta`,
+/// and the half-precision adapter can leave it out.
+///
+/// ## Discussion
+///
+/// burn-store's `PyTorch` adapter maps `PyTorch`'s `weight` and `bias` onto
+/// `gamma` and `beta`.
 #[derive(Module, Debug)]
 pub struct LayerNorm {
     /// The gain, `[d_model]`.

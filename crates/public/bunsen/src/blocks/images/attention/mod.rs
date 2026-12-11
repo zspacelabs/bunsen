@@ -7,17 +7,14 @@
 //! spatial means. Each is a kind of the [`ChannelAttention`] seam, the
 //! attention slot of a conv net's residual unit:
 //!
-//! - [`SqueezeExcite`]: a `1x1` conv down to a reduction, an activation, and
-//!   a `1x1` conv back (Squeeze-and-Excitation,
-//!   [arXiv:1709.01507](https://arxiv.org/abs/1709.01507); timm's
-//!   `SEModule`).
+//! - [`SqueezeExcite`]: a `1x1` conv down to a reduction, an activation, and a
+//!   `1x1` conv back (squeeze-and-excitation).
 //! - [`Eca`]: one `1d` conv across the channels, its kernel sized from their
-//!   count (ECA-Net, [arXiv:1910.03151](https://arxiv.org/abs/1910.03151);
-//!   timm's `EcaModule`).
+//!   count (efficient channel attention).
 //!
-//! The configs size themselves as timm's do from a channel count
+//! The configs size themselves from a channel count
 //! ([`SqueezeExciteConfig::timm`], [`EcaConfig::timm`]); their parameters
-//! are named as timm's (`fc1`, `fc2`; `conv`).
+//! are `fc1`, `fc2` and `conv`.
 //!
 //! ## Spatial self-attention
 //!
@@ -27,6 +24,15 @@
 //! positions, a depthwise-conv positional branch over the values, and a
 //! normed `1x1` projection. It is a step kind of a map sequence
 //! ([`MapStep2d::SpatialAttention`](crate::blocks::maps::MapStep2d::SpatialAttention)).
+//!
+//! ## Discussion
+//!
+//! [`SqueezeExcite`] is Squeeze-and-Excitation
+//! ([arXiv:1709.01507](https://arxiv.org/abs/1709.01507)), timm's `SEModule`;
+//! [`Eca`] is ECA-Net's
+//! ([arXiv:1910.03151](https://arxiv.org/abs/1910.03151)), timm's
+//! `EcaModule`. The channel-attention configs size themselves as timm's do,
+//! and their parameters carry timm's names (`fc1`, `fc2`; `conv`).
 
 mod channel_attention;
 mod eca;

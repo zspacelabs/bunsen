@@ -58,18 +58,23 @@ use crate::{
 /// a window of tokens: the config of a [`RelativePositionBias`].
 ///
 /// A seam: each kind is a module of its own.
+///
+/// ## Discussion
+///
+/// timm names the [`Table`](Self::Table) `relative_position_bias_table`, and
+/// the [`Cpb`](Self::Cpb) kind's `pretrained` window
+/// `pretrained_window_size`.
 #[derive(Config, Debug)]
 pub enum RelativePositionBiasConfig {
     /// A learnt table, one row per offset of the window (and three more
-    /// with a class token), one column per head (timm's
-    /// `relative_position_bias_table`).
+    /// with a class token), one column per head.
     Table,
 
     /// A continuous position bias: an MLP (a `hidden`-wide `ReLU`
     /// layer, then one bias-free output per head) over the window's
     /// log-spaced offsets, `16 * sigmoid` of its output. The offsets are
     /// scaled by the `pretrained` window when the weights were trained at
-    /// another (timm's `pretrained_window_size`).
+    /// another.
     Cpb {
         /// The MLP's hidden width.
         hidden: usize,
@@ -148,14 +153,15 @@ pub struct RelativePositionBiasTable {
 ///
 /// ## Discussion
 ///
-/// This is Swin V2's continuous position bias.
+/// This is Swin V2's continuous position bias. timm names the layers
+/// `cpb_mlp.0` ([`linear1`](Self::linear1)) and `cpb_mlp.2`
+/// ([`linear2`](Self::linear2)).
 #[derive(Module, Debug)]
 pub struct ContinuousPositionBias {
-    /// Offsets to the hidden layer (timm's `cpb_mlp.0`).
+    /// Offsets to the hidden layer.
     pub linear1: Linear,
 
-    /// The hidden layer to one bias per head, no bias of its own (timm's
-    /// `cpb_mlp.2`).
+    /// The hidden layer to one bias per head, no bias of its own.
     pub linear2: Linear,
 
     /// The window's log-spaced offsets, `[2 wh - 1, 2 ww - 1, 2]`: a

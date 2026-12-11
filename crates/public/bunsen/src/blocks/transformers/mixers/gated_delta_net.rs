@@ -108,6 +108,12 @@ pub trait GatedDeltaNetMeta {
 }
 
 /// Config for [`GatedDeltaNet`].
+///
+/// ## Discussion
+///
+/// [`conv_kernel`](Self::conv_kernel) is `transformers`'
+/// `linear_conv_kernel_dim`. A [`beta_scale`](Self::beta_scale) of 2 is
+/// `transformers`' `linear_allow_neg_eigval`, and Olmicro's.
 #[derive(Config, Debug)]
 pub struct GatedDeltaNetConfig {
     /// The size of the input and output.
@@ -125,7 +131,7 @@ pub struct GatedDeltaNetConfig {
     /// The width of each value head.
     pub value_dim: usize,
 
-    /// The convolution's taps (`transformers`' `linear_conv_kernel_dim`).
+    /// The convolution's taps.
     #[config(default = 4)]
     pub conv_kernel: usize,
 
@@ -140,7 +146,7 @@ pub struct GatedDeltaNetConfig {
 
     /// What the write strength's sigmoid is scaled by: β = s · σ(·). 1 keeps
     /// β in [0, 1]; 2 lets it reach [0, 2], the transition's eigenvalues
-    /// negative (`transformers`' `linear_allow_neg_eigval`, Olmicro's).
+    /// negative.
     #[config(default = 1.0)]
     pub beta_scale: f64,
 }

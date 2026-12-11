@@ -89,11 +89,16 @@ impl ModuleInit<ClassAttention> for ClassAttentionConfig {
     }
 }
 
-/// The class token's attention over every token (timm's `ClassAttn`): its
-/// one query is the first token's; its keys and values every token's.
+/// The class token's attention over every token: its one query is the first
+/// token's; its keys and values every token's.
 ///
-/// Its projections are `c_q`, `c_k`, `c_v` and `c_proj` (timm's `q`, `k`,
-/// `v` and `proj`). Built by [`ClassAttentionConfig`].
+/// Its projections are `c_q`, `c_k`, `c_v` and `c_proj`. Built by
+/// [`ClassAttentionConfig`].
+///
+/// ## Discussion
+///
+/// This is timm's `ClassAttn`; it names the projections `q`, `k`, `v` and
+/// `proj`.
 #[derive(Module, Debug)]
 pub struct ClassAttention {
     /// The attention heads.

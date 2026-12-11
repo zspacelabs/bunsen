@@ -78,9 +78,11 @@ pub trait PatchEmbedMeta {
 ///
 /// - `norm`: a Swin's patch norm is a `LayerNorm`; a `ViT`'s patch embedding
 ///   has none.
-/// - `bias`: CLIP's `ViT` is pre-norm, and its projection has no bias.
-/// - `allow_remainder`: a `ViT` built by timm allows a remainder; a Swin
-///   refuses one.
+/// - `bias`: timm's `PatchEmbed` has one; CLIP's `ViT` is pre-norm, and its
+///   projection has no bias.
+/// - `allow_remainder`: a `ViT` built by timm allows a remainder, the conv
+///   dropping the pixels past the last whole patch as timm's `PatchEmbed` does;
+///   a Swin refuses one.
 #[derive(Config, Debug)]
 pub struct PatchEmbedConfig {
     /// Input resolution (height, width).
@@ -100,15 +102,15 @@ pub struct PatchEmbedConfig {
     #[config(default = "None")]
     norm: Option<BunsenNormalizationConfig>,
 
-    /// Whether the projection has a bias. timm's `PatchEmbed` has one,
-    /// except under a pre-norm vision transformer, which normalises the
-    /// tokens before the first block.
+    /// Whether the projection has a bias: as a rule it has one, except under
+    /// a pre-norm vision transformer, which normalises the tokens before the
+    /// first block.
     #[config(default = true)]
     bias: bool,
 
     /// Whether a side may be other than a whole number of patches, the conv
-    /// dropping the pixels past the last whole patch (timm's `PatchEmbed`);
-    /// `false`, such a geometry is refused.
+    /// dropping the pixels past the last whole patch; `false`, such a
+    /// geometry is refused.
     #[config(default = false)]
     allow_remainder: bool,
 }
@@ -207,14 +209,14 @@ impl ModuleInit<PatchEmbed> for PatchEmbedConfig {
 
 /// A patch embedding: a strided `patch_size` conv that cuts an image into
 /// square patches and projects each to a token, then flattens the grid to a
-/// row-major sequence, and optionally normalises each token: timm's
-/// `PatchEmbed`. The conv runs as one matmul ([`patch_conv2d`]).
+/// row-major sequence, and optionally normalises each token. The conv runs
+/// as one matmul ([`patch_conv2d`]).
 ///
 /// Built by [`PatchEmbedConfig`].
 ///
 /// ## Discussion
 ///
-/// This is a `ViT`'s stem, and a Swin's, with the norm.
+/// This is a `ViT`'s stem, and a Swin's, with the norm: timm's `PatchEmbed`.
 #[derive(Module, Debug)]
 pub struct PatchEmbed {
     /// Input resolution (height, width).

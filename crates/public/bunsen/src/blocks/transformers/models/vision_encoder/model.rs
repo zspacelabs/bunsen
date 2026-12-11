@@ -106,7 +106,8 @@ pub trait VisionEncoderMeta {
 /// ## Discussion
 ///
 /// The `ViT` kit's policy, `ViTContractConfig`, lowers to it; the hybrid
-/// `ViT`'s conv net is its [`backbone`](Self::backbone).
+/// `ViT`'s conv net is its [`backbone`](Self::backbone). `CaiT` and `XCiT`
+/// have a [`class_tail`](Self::class_tail).
 #[derive(Config, Debug)]
 pub struct VisionEncoderStructureConfig {
     /// The patch embedding: over the images, or the backbone's map; a
@@ -135,10 +136,9 @@ pub struct VisionEncoderStructureConfig {
     #[config(default = "None")]
     pub backbone: Option<VisionBackboneConfig>,
 
-    /// The class-attention tail after the transformer (`CaiT`'s, `XCiT`'s):
-    /// its class token joins the output tokens there, so the prefix tokens
-    /// have none, and its norm is the final one (the stack's is then
-    /// `Identity`). `None` has none.
+    /// The class-attention tail after the transformer: its class token joins
+    /// the output tokens there, so the prefix tokens have none, and its norm
+    /// is the final one (the stack's is then `Identity`). `None` has none.
     #[config(default = "None")]
     pub class_tail: Option<ClassAttentionTailConfig>,
 }
@@ -372,8 +372,8 @@ impl ModuleInit<VisionEncoderModel> for VisionEncoderStructureConfig {
 /// The generic vision encoder: a [`VisionPatchEmbed`] (after a
 /// [`VisionBackbone`], for a hybrid), [`PrefixTokens`] with the learnt position
 /// embedding, a [`VisionEncoderStack`] (bidirectional decoder layers, or
-/// cross-covariance blocks), a [`ClassAttentionTail`] for `CaiT` and `XCiT`, a
-/// [`TokenPool`] and a [`ClassifierHead`]: timm's `VisionTransformer`.
+/// cross-covariance blocks), an optional [`ClassAttentionTail`], a
+/// [`TokenPool`] and a [`ClassifierHead`].
 ///
 /// [`forward`](Self::forward) maps `[batch, in_channels, height, width]`
 /// images to `[batch, num_classes]` logits;
@@ -388,7 +388,12 @@ impl ModuleInit<VisionEncoderModel> for VisionEncoderStructureConfig {
 ///
 /// ## Discussion
 ///
-/// Every `ViT` family is this type, built from its policy.
+/// Every `ViT` family is this type, built from its policy; `CaiT` and `XCiT`
+/// have the class-attention tail. It is timm's `VisionTransformer`:
+/// [`feature_tokens`](Self::feature_tokens) is timm's `forward_features`,
+/// [`pooled_features`](Self::pooled_features) its
+/// `forward_head(..., pre_logits=True)`, and [`layer_maps`](Self::layer_maps)
+/// its `forward_intermediates`.
 #[derive(Module, Debug)]
 pub struct VisionEncoderModel {
     /// The conv backbone before the patch embedding, if any.
@@ -566,7 +571,7 @@ impl VisionEncoderModel {
         self.tokens.forward(self.patch_embed.forward(x))
     }
 
-    /// The output tokens, normalised (timm's `forward_features`): the
+    /// The output tokens, normalised: the
     /// transformer's, then a class-attention tail's, its class token first.
     ///
     /// # Arguments
@@ -588,8 +593,7 @@ impl VisionEncoderModel {
         }
     }
 
-    /// The pooled features, the classifier's input (timm's
-    /// `forward_head(..., pre_logits=True)`).
+    /// The pooled features, the classifier's input.
     ///
     /// # Arguments
     ///
@@ -617,8 +621,8 @@ impl VisionEncoderModel {
     }
 
     /// Each transformer layer's output as a map over the patch grid, its
-    /// prefix tokens left out: timm's `forward_intermediates` (no final norm;
-    /// a class-attention tail's blocks are not among them).
+    /// prefix tokens left out (no final norm; a class-attention tail's blocks
+    /// are not among them).
     ///
     /// # Arguments
     ///

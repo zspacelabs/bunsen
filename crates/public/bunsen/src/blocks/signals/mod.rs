@@ -6,14 +6,14 @@
 //! whole factor:
 //!
 //! - [`FeatureStacking`]: `factor` consecutive frames stacked into one and
-//!   projected, a learned downsampling (`NeMo`'s `FeatureStacking` pre-encode).
+//!   projected, a learned downsampling.
 //! - [`DwStridingSubsampling`]: depthwise-striding convolutions, `2^n_stages`
 //!   over time, onto `d_model`.
 //! - [`SubpixelUpsample1d`]: a convolution to `factor` times the channels, each
-//!   frame's channels then split into `factor` frames, a learned upsampling
-//!   (sub-pixel convolution, Shi et al. 2016).
+//!   frame's channels then split into `factor` frames, a learned upsampling (a
+//!   sub-pixel convolution).
 //!
-//! And the waveform out of frames: [`DacDecoder`], DAC's decoder, a
+//! And the waveform out of frames: [`DacDecoder`], a vocoder's decoder: a
 //! convolution into its width, blocks that each upsample by a factor through
 //! a causal transposed convolution and run residual units of `SnakeBeta` and
 //! dilated causal convolutions ([`DacDecoderBlock`], [`DacResidualUnit`]), and
@@ -28,7 +28,9 @@
 //!
 //! ## Discussion
 //!
+//! - [`FeatureStacking`] is `NeMo`'s `FeatureStacking` pre-encode.
 //! - [`DwStridingSubsampling`] is the `FastConformer`'s subsampling.
+//! - [`SubpixelUpsample1d`] is the sub-pixel convolution of Shi et al. (2016).
 //! - [`DacDecoder`] is the decoder of DAC (Descript Audio Codec, Kumar et al.
 //!   2023), and Qwen3-TTS's codec vocoder.
 //! - `Nemotron-3-Diarization` stacks 10 ms mel frames into 80 ms encoder frames

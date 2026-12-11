@@ -6,13 +6,13 @@
 //!   standard deviation over time, the pooling of speaker encoders (ASTP's form
 //!   and a form with a global context and a centered deviation, by config).
 //! - [`LatentAttentionPool`]: a learned query's attention over the tokens, then
-//!   an MLP: a vision transformer's attention pooling (timm's
-//!   `AttentionPoolLatent`).
+//!   an MLP: a vision transformer's attention pooling.
 //!
 //! ## Discussion
 //!
 //! The global-context form of [`AttentiveStatsPooling`] is ECAPA-TDNN's, and
-//! [`LatentAttentionPool`] is `SigLIP`'s multi-head attention pooling.
+//! [`LatentAttentionPool`] is `SigLIP`'s multi-head attention pooling, timm's
+//! `AttentionPoolLatent`.
 
 mod attentive_stats;
 mod latent_attention;
