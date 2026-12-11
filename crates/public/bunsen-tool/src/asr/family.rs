@@ -7,17 +7,13 @@ use std::{
 use bunsen::{
     data::{
         builds::{
-            BuildFactory,
-            BuildProvider,
             BuildSummary,
             ConstructInit,
             DeferredBuild,
+            KitFactory,
             Loaded,
         },
-        catalog::{
-            ResolvedBuild,
-            lookup::LeafMatch,
-        },
+        catalog::lookup::LeafMatch,
         formats::LoadPolicy,
         resources::{
             LoadedResourceSet,
@@ -25,20 +21,26 @@ use bunsen::{
             ResourceCacheOptions,
         },
     },
-    errors::BunsenResult,
+    errors::{
+        BunsenError,
+        BunsenResult,
+    },
     kits::speech::{
         asr::{
             parakeet::{
                 ParakeetConstruct,
                 pretrained::{
                     DEFAULT_PARAKEET_MODEL,
+                    PARAKEET_KIT,
                     default_parakeet_factory,
                 },
             },
+            pretrained::asr_kit_factories,
             qwen3_asr::{
                 Qwen3AsrConstruct,
                 pretrained::{
                     DEFAULT_QWEN3_ASR_MODEL,
+                    QWEN3_ASR_KIT,
                     default_qwen3_asr_factory,
                 },
             },
@@ -46,17 +48,21 @@ use bunsen::{
                 VoxtralConstruct,
                 pretrained::{
                     DEFAULT_VOXTRAL_MODEL,
+                    VOXTRAL_KIT,
                     default_voxtral_factory,
                 },
             },
             whisper::{
                 WhisperConstruct,
-                pretrained::default_whisper_factory,
+                pretrained::WHISPER_KIT,
             },
         },
-        diarization::sortformer::pretrained::{
-            DEFAULT_SORTFORMER_MODEL,
-            default_sortformer_factory,
+        diarization::{
+            pretrained::diarizer_kit_factories,
+            sortformer::pretrained::{
+                DEFAULT_SORTFORMER_MODEL,
+                SORTFORMER_KIT,
+            },
         },
     },
 };
@@ -106,17 +112,6 @@ impl From<AsrFamily> for AsrKit {
     fn from(family: AsrFamily) -> Self {
         AsrKit::Asr(family)
     }
-}
-
-/// What a family's factory offers: its listed rows, with their providers,
-/// and the providers that list nothing but resolve a ref (`hf`).
-#[derive(Clone, Debug)]
-pub struct AsrFamilyListing {
-    /// The listed rows, by provider.
-    pub rows: Vec<(String, ResolvedBuild)>,
-
-    /// Every provider, in search order.
-    pub providers: Vec<Arc<dyn BuildProvider>>,
 }
 
 /// A loaded model of one family.
@@ -265,13 +260,14 @@ impl AsrKit {
     /// takes them.
     ///
     /// # Errors
-    /// As [`listing`](Self::listing).
+    /// As [`kit`](Self::kit) and its rows.
     pub fn lists(
         self,
         name: &str,
     ) -> BunsenResult<bool> {
-        let listing = self.listing()?;
-        Ok(listing.rows.iter().any(|(provider, row)| {
+        let rows = self.kit()?.rows()?;
+        Ok(rows.iter().any(|(id, row)| {
+            let provider = id.split_once(':').map_or(id.as_str(), |(p, _)| p);
             let bare = match name.split_once(':') {
                 Some((p, bare)) if p.eq_ignore_ascii_case(provider) => bare,
                 Some(_) => return false,
@@ -281,21 +277,22 @@ impl AsrKit {
         }))
     }
 
-    /// What the kit's factory offers.
-    pub fn listing(self) -> BunsenResult<AsrFamilyListing> {
-        fn split<H: ConstructInit>(factory: BuildFactory<H>) -> AsrFamilyListing {
-            AsrFamilyListing {
-                rows: factory.list(),
-                providers: factory.providers().to_vec(),
-            }
-        }
-        Ok(match self {
-            AsrKit::Asr(AsrFamily::Parakeet) => split(default_parakeet_factory()?),
-            AsrKit::Asr(AsrFamily::Qwen3Asr) => split(default_qwen3_asr_factory()?),
-            AsrKit::Asr(AsrFamily::Voxtral) => split(default_voxtral_factory()?),
-            AsrKit::Asr(AsrFamily::Whisper) => split(default_whisper_factory()?),
-            AsrKit::Diarizer => split(default_sortformer_factory()?),
-        })
+    /// Its kit's entry in bunsen's tables ([`asr_kit_factories`],
+    /// [`diarizer_kit_factories`]): its providers, rows and fetch.
+    ///
+    /// # Errors
+    /// When a kit's factory doesn't build.
+    pub fn kit(self) -> BunsenResult<Box<dyn KitFactory>> {
+        let (kits, name) = match self {
+            AsrKit::Asr(AsrFamily::Whisper) => (asr_kit_factories()?, WHISPER_KIT),
+            AsrKit::Asr(AsrFamily::Parakeet) => (asr_kit_factories()?, PARAKEET_KIT),
+            AsrKit::Asr(AsrFamily::Qwen3Asr) => (asr_kit_factories()?, QWEN3_ASR_KIT),
+            AsrKit::Asr(AsrFamily::Voxtral) => (asr_kit_factories()?, VOXTRAL_KIT),
+            AsrKit::Diarizer => (diarizer_kit_factories()?, SORTFORMER_KIT),
+        };
+        kits.into_iter()
+            .find(|kit| kit.kit() == name)
+            .ok_or_else(|| BunsenError::internal(format!("no speech kit {name}")))
     }
 
     /// Brings every resource of `name` into `cache`, fetching what is not
@@ -312,21 +309,7 @@ impl AsrKit {
         fit: Option<ModelFit>,
         cache: &ResourceCache,
     ) -> BunsenResult<(String, LoadedResourceSet)> {
-        match self {
-            AsrKit::Asr(AsrFamily::Parakeet) => {
-                fetch_fitting(&default_parakeet_factory()?, name, fit, cache)
-            }
-            AsrKit::Asr(AsrFamily::Qwen3Asr) => {
-                fetch_fitting(&default_qwen3_asr_factory()?, name, fit, cache)
-            }
-            AsrKit::Asr(AsrFamily::Voxtral) => {
-                fetch_fitting(&default_voxtral_factory()?, name, fit, cache)
-            }
-            AsrKit::Asr(AsrFamily::Whisper) => {
-                fetch_fitting(&default_whisper_factory()?, name, fit, cache)
-            }
-            AsrKit::Diarizer => fetch_fitting(&default_sortformer_factory()?, name, fit, cache),
-        }
+        fetch_fitting(self.kit()?.as_ref(), name, fit, cache)
     }
 }
 

@@ -26,12 +26,12 @@ pub const TTS_DEFAULTS: &str = "[{weigh: {by: [{release: latest}]}, as: latest}]
 /// without one, [`DEFAULT_ZONOS3_MODEL`].
 ///
 /// # Errors
-/// As [`TtsFamily::rows`].
+/// As [`TtsFamily::kit`] and its rows.
 pub fn tts_menu(family: Option<TtsFamily>) -> BunsenResult<ModelMenu<TtsFamily>> {
     let mut builds = Vec::new();
     for f in TtsFamily::ALL {
         if family.is_none_or(|family| family == f) {
-            builds.extend(f.rows()?.into_iter().map(|(_, row)| (row, f)));
+            builds.extend(f.kit()?.rows()?.into_iter().map(|(_, row)| (row, f)));
         }
     }
     let default = family.map_or(DEFAULT_ZONOS3_MODEL, TtsFamily::default_model);
@@ -109,7 +109,7 @@ mod tests {
                 choose_in(&[], Some(family)),
                 (family.default_model().to_string(), family)
             );
-            for (_, row) in family.rows().unwrap() {
+            for (_, row) in family.kit().unwrap().rows().unwrap() {
                 let name = row.name.to_string();
                 assert_eq!(choose(&["--model", &name]), (name.clone(), family));
             }

@@ -24,17 +24,11 @@ impl AsrKitListCommand {
         kit: AsrKit,
     ) -> BunsenResult<()> {
         self.list.run(|| {
-            let listing = kit.listing()?;
-            Ok(vec![ListSection {
-                title: kit.name().to_string(),
-                default: kit.default_model().to_string(),
-                providers: listing.providers,
-                rows: listing
-                    .rows
-                    .into_iter()
-                    .map(|(provider, row)| (format!("{provider}:{}", row.name), row))
-                    .collect(),
-            }])
+            Ok(vec![ListSection::of(
+                kit.name(),
+                kit.default_model(),
+                kit.kit()?.as_ref(),
+            )?])
         })
     }
 }

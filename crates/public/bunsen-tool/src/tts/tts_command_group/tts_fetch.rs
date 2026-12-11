@@ -37,7 +37,7 @@ impl TtsFetchCommand {
         self.fetch.run(&self.names, |name, fit, cache| {
             let (model, family) =
                 choose_tts_model(&[name.to_string()], &Default::default(), self.family, fit)?;
-            family.fetch(&model, cache)
+            family.kit()?.fetch(&model, cache)
         })
     }
 }

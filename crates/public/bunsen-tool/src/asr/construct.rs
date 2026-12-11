@@ -737,13 +737,13 @@ impl DeriveTags for SpeechTags {
 /// what the presets choose among.
 ///
 /// # Errors
-/// As [`AsrKit::listing`], and
+/// As [`AsrKit::kit`] and its rows, and
 /// [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal) for a row whose name
 /// is not a catalog name.
 pub fn asr_builds() -> BunsenResult<Vec<(CatalogName, AsrFamily)>> {
     let mut builds = Vec::new();
     for family in AsrFamily::ALL {
-        for (_, row) in AsrKit::Asr(family).listing()?.rows {
+        for (_, row) in AsrKit::Asr(family).kit()?.rows()? {
             builds.push((row.name, family));
         }
     }
@@ -1310,12 +1310,10 @@ mod tests {
             let Some(tasks) = &engine.tasks else {
                 continue;
             };
-            let listing = AsrKit::Asr(*family).listing().unwrap();
+            let rows = AsrKit::Asr(*family).kit().unwrap().rows().unwrap();
             for preset in tasks.presets.values() {
                 assert!(
-                    listing
-                        .rows
-                        .iter()
+                    rows.iter()
                         .any(|(_, row)| row.presets.get(preset).is_some()),
                     "{} {preset}",
                     family.name()
