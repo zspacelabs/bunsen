@@ -2,13 +2,10 @@
 
 use std::io::Write;
 
-use bunsen::{
-    errors::{
-        BunsenError,
-        BunsenResult,
-        sys_at,
-    },
-    kits::support::decoding::SearchConfig,
+use bunsen::errors::{
+    BunsenError,
+    BunsenResult,
+    sys_at,
 };
 use bunsen_app::{
     logging::{
@@ -25,6 +22,7 @@ use crate::{
     chat::{
         ChatBackend,
         ChatSessionConfig,
+        SamplingArgs,
         search_config,
     },
     generate::{
@@ -56,31 +54,8 @@ pub struct GenerateCommand {
     #[arg(long, default_value_t = 128)]
     max_new_tokens: usize,
 
-    /// Decode greedily, whatever the checkpoint's generation defaults say.
-    #[arg(long)]
-    greedy: bool,
-
-    /// The sampling temperature, over the checkpoint's.
-    #[arg(long)]
-    temperature: Option<f64>,
-
-    /// Sample from the top-k tokens only, over the checkpoint's.
-    #[arg(long)]
-    top_k: Option<usize>,
-
-    /// Sample from the top-p nucleus only, over the checkpoint's.
-    #[arg(long)]
-    top_p: Option<f64>,
-
-    /// Seed the device's random numbers, for a repeatable sampled
-    /// continuation.
-    #[arg(long)]
-    seed: Option<u64>,
-
-    /// Print the model and the continuation's token counts and speeds, to
-    /// stderr.
-    #[arg(long)]
-    stats: bool,
+    #[clap(flatten)]
+    sampling: SamplingArgs,
 
     /// The text to continue; stdin when omitted.
     prompt: Option<String>,
@@ -110,9 +85,7 @@ impl GenerateCommand {
             device,
             policy,
         } = self.run.open()?;
-        if let Some(seed) = self.seed {
-            device.seed(seed);
-        }
+        self.sampling.seed_device(&device);
         let chosen = self
             .choose
             .choose(generate_menu()?, &[], self.choose.fit(&device, policy))?;
@@ -128,16 +101,7 @@ impl GenerateCommand {
         let model = text_model(bundle)?;
 
         let defaults = search_config(model.generation());
-        let search = if self.greedy {
-            SearchConfig::new()
-        } else {
-            SearchConfig {
-                temperature: self.temperature.unwrap_or(defaults.temperature),
-                top_k: self.top_k.or(defaults.top_k),
-                top_p: self.top_p.or(defaults.top_p),
-                ..defaults
-            }
-        };
+        let search = self.sampling.search(defaults);
         let config = ChatSessionConfig::new()
             .with_max_new_tokens(self.max_new_tokens)
             .with_search(Some(search));
@@ -153,21 +117,8 @@ impl GenerateCommand {
         if let Some(e) = failed {
             return Err(sys_at("write to", "stdout")(e));
         }
-        if self.stats {
-            let rate = |n: usize, t: std::time::Duration| n as f64 / t.as_secs_f64().max(1e-9);
-            eprintln!("[model {name}]");
-            eprintln!(
-                "[{:?}; prompt {} tokens in {:.2} s ({:.0} tok/s); continuation {} tokens in {:.2} s ({:.1} tok/s); {:?}]",
-                model.backend().float_dtype(),
-                reply.prompt_tokens,
-                reply.prefill_time.as_secs_f64(),
-                rate(reply.prefilled_tokens, reply.prefill_time),
-                reply.ids.len(),
-                reply.decode_time.as_secs_f64(),
-                rate(reply.ids.len(), reply.decode_time),
-                reply.stop,
-            );
-        }
+        self.sampling
+            .print_stats(&name, model.backend().float_dtype(), &reply, "continuation");
         drop(session);
         drop(model);
         device.close()

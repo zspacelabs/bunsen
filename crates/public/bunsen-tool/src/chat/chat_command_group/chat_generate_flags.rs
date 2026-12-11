@@ -14,7 +14,6 @@ use bunsen::{
         BunsenResult,
         sys_at,
     },
-    kits::support::decoding::SearchConfig,
     ops::transformers::attention::KVCacheStorage,
 };
 use bunsen_app::{
@@ -41,6 +40,7 @@ use crate::{
         ChatSessionConfig,
         ChatVisitor,
         LoadedChat,
+        SamplingArgs,
         chat_menu,
         search_config,
     },
@@ -72,25 +72,8 @@ pub struct ChatGenerateFlags {
     #[arg(long, default_value_t = 1024)]
     max_new_tokens: usize,
 
-    /// Decode greedily, whatever the checkpoint's generation defaults say.
-    #[arg(long)]
-    greedy: bool,
-
-    /// The sampling temperature, over the checkpoint's.
-    #[arg(long)]
-    temperature: Option<f64>,
-
-    /// Sample from the top-k tokens only, over the checkpoint's.
-    #[arg(long)]
-    top_k: Option<usize>,
-
-    /// Sample from the top-p nucleus only, over the checkpoint's.
-    #[arg(long)]
-    top_p: Option<f64>,
-
-    /// Seed the device's random numbers, for a repeatable sampled reply.
-    #[arg(long)]
-    seed: Option<u64>,
+    #[clap(flatten)]
+    sampling: SamplingArgs,
 
     /// The positions the KV cache holds; the checkpoint's trained length by
     /// default.
@@ -100,13 +83,6 @@ pub struct ChatGenerateFlags {
     /// How the KV cache stores its history.
     #[arg(long, value_enum, default_value_t = ChatKvStorage::Auto)]
     kv_storage: ChatKvStorage,
-
-    /// Print the model and the reply's token counts and speeds, to stderr.
-    ///
-    /// After each reply: the model's lookup expression (its name and presets)
-    /// on a line of its own, then the counts and speeds.
-    #[arg(long)]
-    stats: bool,
 }
 
 /// `--kv-storage`.
@@ -178,9 +154,7 @@ impl ChatGenerateFlags {
             device,
             policy,
         } = self.run.open()?;
-        if let Some(seed) = self.seed {
-            device.seed(seed);
-        }
+        self.sampling.seed_device(&device);
         let fit = self.choose.fit(&device, policy);
         let (family, chosen) = self.checkpoint(family, presets, fit)?;
         let (chat, build) = family.load(&chosen.spec, &cache, &device, policy)?;
@@ -194,16 +168,7 @@ impl ChatGenerateFlags {
         chat: &ChatModel<B>,
     ) -> ChatSessionConfig {
         let defaults = search_config(chat.generation());
-        let search = if self.greedy {
-            SearchConfig::new()
-        } else {
-            SearchConfig {
-                temperature: self.temperature.unwrap_or(defaults.temperature),
-                top_k: self.top_k.or(defaults.top_k),
-                top_p: self.top_p.or(defaults.top_p),
-                ..defaults
-            }
-        };
+        let search = self.sampling.search(defaults);
         ChatSessionConfig::new()
             .with_max_new_tokens(self.max_new_tokens)
             .with_search(Some(search))
@@ -252,22 +217,8 @@ impl ChatGenerateFlags {
         if let Some(e) = failed {
             return Err(sys_at("write to", "stdout")(e));
         }
-        if self.stats {
-            let rate = |n: usize, t: std::time::Duration| n as f64 / t.as_secs_f64().max(1e-9);
-            eprintln!("[model {model}]");
-            eprintln!(
-                "[{:?}; prompt {} tokens, {} prefilled in {:.2} s ({:.0} tok/s); reply {} tokens in {:.2} s ({:.1} tok/s); {:?}]",
-                session.model().float_dtype(),
-                reply.prompt_tokens,
-                reply.prefilled_tokens,
-                reply.prefill_time.as_secs_f64(),
-                rate(reply.prefilled_tokens, reply.prefill_time),
-                reply.ids.len(),
-                reply.decode_time.as_secs_f64(),
-                rate(reply.ids.len(), reply.decode_time),
-                reply.stop,
-            );
-        }
+        self.sampling
+            .print_stats(model, session.model().float_dtype(), &reply, "reply");
         Ok(reply)
     }
 
