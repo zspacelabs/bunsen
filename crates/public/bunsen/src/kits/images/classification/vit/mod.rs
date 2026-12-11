@@ -1,7 +1,7 @@
 //! # `ViT`
 //!
 //! The Vision Transformer family of image models
-//! ([arXiv:2010.11929](https://arxiv.org/abs/2010.11929)), with the
+//! ([Dosovitskiy et al. 2020][ref:dosovitskiy2020]), with the
 //! checkpoints `timm` publishes. A `ViT` cuts an image into square patches,
 //! embeds each as a token, puts a class token (and register tokens) before
 //! them, adds a learnt position embedding, runs a transformer encoder over
@@ -54,6 +54,8 @@
 //!   (`ParallelScalingBlock`, `DiffParallelScalingBlock`) and differential
 //!   attention
 //! * QK-norm
+//!
+//! [ref:dosovitskiy2020]: https://arxiv.org/abs/2010.11929
 
 pub mod pretrained;
 

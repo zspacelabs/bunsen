@@ -1,7 +1,7 @@
 //! # `BEiT`
 //!
-//! `BEiT` ([arXiv:2106.08254](https://arxiv.org/abs/2106.08254)) and
-//! `BEiT` v2 ([arXiv:2208.06366](https://arxiv.org/abs/2208.06366)), with
+//! `BEiT` ([Bao et al. 2021][ref:bao2021beit]) and
+//! `BEiT` v2 ([Peng et al. 2022][ref:peng2022beitv2]), with
 //! the checkpoints `timm` publishes: image transformers pretrained by
 //! masked image modelling, then fine-tuned to classify. `BEiT` v2 is the
 //! same tree, trained another way.
@@ -26,6 +26,9 @@
 //! ([`position_bias`](crate::blocks::transformers::attention::position_bias)),
 //! where a `ViT` adds a position embedding. The checkpoints are timm's `Beit`
 //! state dicts ([`interop`]).
+//!
+//! [ref:bao2021beit]: https://arxiv.org/abs/2106.08254
+//! [ref:peng2022beitv2]: https://arxiv.org/abs/2208.06366
 
 pub mod pretrained;
 

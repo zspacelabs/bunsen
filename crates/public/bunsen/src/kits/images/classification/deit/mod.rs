@@ -1,8 +1,8 @@
 //! # `DeiT`
 //!
 //! The Data-efficient Image Transformers
-//! ([arXiv:2012.12877](https://arxiv.org/abs/2012.12877)) and `DeiT` III
-//! ([arXiv:2204.07118](https://arxiv.org/abs/2204.07118)), with the
+//! ([Touvron et al. 2021][ref:touvron2021deit]) and `DeiT` III
+//! ([Touvron et al. 2022][ref:touvron2022deit3]), with the
 //! checkpoints `timm` publishes. A `DeiT` is a `ViT` trained on `ImageNet`
 //! alone: the plain ones are timm's `ViT`s of their sizes; the distilled
 //! ones put a distillation token after the class token and a second
@@ -25,6 +25,9 @@
 //! ([`ViTContractConfig`](crate::kits::images::classification::vit::ViTContractConfig)),
 //! and whether it is distilled. The checkpoints are timm's `ViT` state
 //! dicts, which the vit kit's interop reads ([`interop`]).
+//!
+//! [ref:touvron2021deit]: https://arxiv.org/abs/2012.12877
+//! [ref:touvron2022deit3]: https://arxiv.org/abs/2204.07118
 
 pub mod pretrained;
 

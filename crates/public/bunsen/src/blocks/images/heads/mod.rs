@@ -22,9 +22,11 @@
 //!
 //! ## Discussion
 //!
-//! - A decoupled anchor-free detection head (FCOS, [arXiv:1904.01355](https://arxiv.org/abs/1904.01355))
-//!   is a box set and a class set. Towers shared across levels, and a shared
-//!   stem before the sets, are not modelled yet.
+//! - A decoupled anchor-free detection head (FCOS, [Tian et al.
+//!   2019][ref:tian2019fcos]) is a box set and a class set. Towers shared
+//!   across levels, and a shared stem before the sets, are not modelled yet.
+//!
+//! [ref:tian2019fcos]: https://arxiv.org/abs/1904.01355
 
 mod pyramid_map_head;
 mod pyramid_tower_head;

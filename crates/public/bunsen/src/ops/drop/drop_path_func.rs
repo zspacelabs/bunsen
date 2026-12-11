@@ -21,8 +21,8 @@ use crate::support::validators;
 /// The [`DropPath`] module wraps this, passing `training` from whether
 /// autodiff is enabled.
 ///
-/// Paper: Deep Networks with Stochastic Depth (Huang et al., 2016,
-/// <https://arxiv.org/abs/1603.09382>).
+/// Paper: [Deep Networks with Stochastic Depth][ref:huang2016] (Huang et al.,
+/// 2016).
 ///
 /// # Arguments
 ///
@@ -40,6 +40,8 @@ use crate::support::validators;
 /// If `drop_prob` is not in `[0, 1]`.
 ///
 /// [`DropPath`]: crate::blocks::images::drop::drop_path::DropPath
+///
+/// [ref:huang2016]: https://arxiv.org/abs/1603.09382
 #[must_use]
 pub fn drop_path<const D: usize>(
     x: Tensor<D>,

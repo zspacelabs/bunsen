@@ -28,11 +28,14 @@
 //! ## Discussion
 //!
 //! [`SqueezeExcite`] is Squeeze-and-Excitation
-//! ([arXiv:1709.01507](https://arxiv.org/abs/1709.01507)), timm's `SEModule`;
+//! ([Hu et al. 2018][ref:hu2018]), timm's `SEModule`;
 //! [`Eca`] is ECA-Net's
-//! ([arXiv:1910.03151](https://arxiv.org/abs/1910.03151)), timm's
+//! ([Wang et al. 2020][ref:wang2020eca]), timm's
 //! `EcaModule`. The channel-attention configs size themselves as timm's do,
 //! and their parameters carry timm's names (`fc1`, `fc2`; `conv`).
+//!
+//! [ref:hu2018]: https://arxiv.org/abs/1709.01507
+//! [ref:wang2020eca]: https://arxiv.org/abs/1910.03151
 
 mod channel_attention;
 mod eca;

@@ -8,9 +8,11 @@
 //!
 //! ## Discussion
 //!
-//! This is `CaiT`'s `TalkingHeadAttn` (Shazeer et al., *Talking-Heads
-//! Attention*, [arXiv:2003.02436](https://arxiv.org/abs/2003.02436)): its
+//! This is `CaiT`'s `TalkingHeadAttn` (*Talking-Heads Attention*,
+//! [Shazeer et al. 2020][ref:shazeer2020talking]): its
 //! `proj_l` mixes the scaled scores, `proj_w` the softmax's weights.
+//!
+//! [ref:shazeer2020talking]: https://arxiv.org/abs/2003.02436
 
 use burn::{
     module::Module,

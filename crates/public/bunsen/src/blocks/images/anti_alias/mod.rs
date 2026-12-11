@@ -16,10 +16,12 @@
 //! ## Discussion
 //!
 //! The method is "Making Convolutional Networks Shift-Invariant Again"
-//! ([arXiv:1904.11486](https://arxiv.org/abs/1904.11486)). [`BlurPool2d`] is
+//! ([Zhang 2019][ref:zhang2019aa]). [`BlurPool2d`] is
 //! timm's `BlurPool2d`; the average pool is timm's `nn.AvgPool2d` as
 //! `aa_layer`. timm keeps the blur's filter as a non-persistent buffer, so no
 //! checkpoint carries it.
+//!
+//! [ref:zhang2019aa]: https://arxiv.org/abs/1904.11486
 
 mod blur_pool;
 

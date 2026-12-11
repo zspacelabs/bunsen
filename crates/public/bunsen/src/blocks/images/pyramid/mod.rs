@@ -19,11 +19,13 @@
 //! ## Discussion
 //!
 //! - A feature pyramid network's top-down path, and a path-aggregation
-//!   network's top-down then bottom-up paths (FPN,
-//!   [arXiv:1612.03144](https://arxiv.org/abs/1612.03144); `PANet`,
-//!   [arXiv:1803.01534](https://arxiv.org/abs/1803.01534)), are pass lists:
-//!   FPN's 1x1 lateral convs are the laterals, its top-down sum a pass whose
-//!   steps add.
+//!   network's top-down then bottom-up paths (FPN, [Lin et al.
+//!   2017][ref:lin2017fpn]; `PANet`, [Liu et al. 2018][ref:liu2018panet]), are
+//!   pass lists: FPN's 1x1 lateral convs are the laterals, its top-down sum a
+//!   pass whose steps add.
+//!
+//! [ref:lin2017fpn]: https://arxiv.org/abs/1612.03144
+//! [ref:liu2018panet]: https://arxiv.org/abs/1803.01534
 
 mod pyramid_fusion;
 

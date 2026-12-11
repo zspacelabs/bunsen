@@ -188,8 +188,10 @@ impl ModuleInit<Res2Conv> for Res2ConvConfig {
 /// ## Discussion
 ///
 /// This is `Res2Net`'s scale split
-/// ([arXiv:1904.01169](https://arxiv.org/abs/1904.01169)). timm places its
+/// ([Gao et al. 2019][ref:gao2019res2]). timm places its
 /// `drop_block` where [`map_forward`](Self::map_forward) runs `f`.
+///
+/// [ref:gao2019res2]: https://arxiv.org/abs/1904.01169
 #[derive(Module, Debug)]
 pub struct Res2Conv {
     /// The branch convs.

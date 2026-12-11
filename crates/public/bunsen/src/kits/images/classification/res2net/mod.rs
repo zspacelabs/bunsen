@@ -1,6 +1,6 @@
 //! # `Res2Net`
 //!
-//! `Res2Net` ([arXiv:1904.01169](https://arxiv.org/abs/1904.01169)) and
+//! `Res2Net` ([Gao et al. 2019][ref:gao2019res2]) and
 //! `Res2NeXt`, with the checkpoints `timm` publishes: the authors'
 //! `ImageNet`-1k weights. A `Res2Net` is a `ResNet` whose bottlenecks split
 //! their middle channels into `scale` chunks and convolve them in a
@@ -27,6 +27,8 @@
 //!
 //! The model's parameter paths are the conv net's own; [`interop`] maps
 //! timm's names onto them ([`res2net_rekey`](interop::timm::res2net_rekey)).
+//!
+//! [ref:gao2019res2]: https://arxiv.org/abs/1904.01169
 
 pub mod pretrained;
 

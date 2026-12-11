@@ -10,8 +10,10 @@
 //!
 //! ## Discussion
 //!
-//! This is `XCiT`'s `XCA` ([arXiv:2106.09681](https://arxiv.org/abs/2106.09681),
+//! This is `XCiT`'s `XCA` ([El-Nouby et al. 2021][ref:elnouby2021xcit],
 //! §3.2).
+//!
+//! [ref:elnouby2021xcit]: https://arxiv.org/abs/2106.09681
 
 use burn::{
     config::Config,

@@ -1,6 +1,6 @@
 //! # `XCiT`
 //!
-//! `XCiT` ([arXiv:2106.09681](https://arxiv.org/abs/2106.09681)),
+//! `XCiT` ([El-Nouby et al. 2021][ref:elnouby2021xcit]),
 //! cross-covariance image transformers, with the checkpoints `timm`
 //! publishes: image transformers whose attention mixes channels rather than
 //! tokens, with a local patch interaction over the grid for the tokens, and
@@ -27,6 +27,8 @@
 //! updates every token
 //! ([`ClassAttentionTail`](crate::blocks::transformers::models::vision_encoder::ClassAttentionTail)).
 //! The checkpoints are timm's `Xcit` state dicts ([`interop`]).
+//!
+//! [ref:elnouby2021xcit]: https://arxiv.org/abs/2106.09681
 
 pub mod pretrained;
 
