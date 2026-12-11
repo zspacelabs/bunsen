@@ -1,10 +1,11 @@
 //! `bunsen-tool`: bunsen's models on the command line. `bunsen-tool asr`
 //! is speech to text, by preset or by model family, and who spoke when;
 //! `bunsen-tool tts` is text to speech with ZONOS3-Mini or Qwen3-TTS;
-//! `bunsen-tool chat` chats with a Qwen3, Qwen3.5, Gemma or nanochat
-//! checkpoint; `bunsen-tool generate` continues a text with a base model;
-//! `bunsen-tool decide` answers typed questions about a context with a Laya
-//! decision model; `bunsen-tool text` normalizes text on its own;
+//! `bunsen-tool chat` chats with a Qwen3, Qwen3.5, Gemma, Llama, nanochat or
+//! `OLMoE` checkpoint; `bunsen-tool generate` continues a text with a base
+//! model; `bunsen-tool decide` answers typed questions about a context with a
+//! Laya decision model; `bunsen-tool images` runs the image tasks; `bunsen-tool
+//! text` normalizes text on its own;
 //! `bunsen-tool cache <path|list|clear>` manages
 //! the weights cache every command loads through; `bunsen-tool summary` lists
 //! the builds it runs, in brief; `bunsen-tool catalog` imports
@@ -43,8 +44,8 @@ use clap::{
 /// `bunsen-tool asr` is speech to text, by preset or by model family, and who
 /// spoke when; `bunsen-tool tts` is text to speech with ZONOS3-Mini or
 /// Qwen3-TTS;
-/// `bunsen-tool chat` chats with a Qwen3, Qwen3.5, Gemma or
-/// nanochat checkpoint; `bunsen-tool generate` continues a text with a base
+/// `bunsen-tool chat` chats with a Qwen3, Qwen3.5, Gemma, Llama, nanochat or
+/// `OLMoE` checkpoint; `bunsen-tool generate` continues a text with a base
 /// model; `bunsen-tool decide` answers typed questions about a
 /// context with a Laya decision model; `bunsen-tool images` classifies
 /// images, computes their features, finds the objects in them, labels their
@@ -80,7 +81,8 @@ enum Command {
     #[cfg(feature = "speech")]
     Tts(tts::TtsCommandGroup),
 
-    /// Chat with a Qwen3, Qwen3.5, Gemma or nanochat checkpoint.
+    /// Chat with a Qwen3, Qwen3.5, Gemma, Llama, nanochat or `OLMoE`
+    /// checkpoint.
     ///
     /// One prompt (`chat run`), a conversation (`chat repl`), and the
     /// checkpoints (`chat list`, `chat fetch`); `chat family` for one family's.

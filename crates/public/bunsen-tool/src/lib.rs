@@ -1,13 +1,14 @@
 //! # bunsen-tool
 //!
 //! `bunsen-tool` is bunsen's models on the command line: `bunsen-tool asr`
-//! (speech to text, and who spoke when), `bunsen-tool chat` (chat with a
-//! Qwen3, Qwen3.5, Gemma or nanochat checkpoint), `bunsen-tool generate`
-//! (a text continued by a base model: Olmicro, a Llama), `bunsen-tool decide`
+//! (speech to text, and who spoke when), `bunsen-tool tts` (text to speech),
+//! `bunsen-tool chat` (chat with a Qwen3, Qwen3.5, Gemma, Llama, nanochat or
+//! `OLMoE` checkpoint), `bunsen-tool generate` (a text continued by a base
+//! model: Olmicro, `OLMoE`, a Llama, Qwen or Gemma), `bunsen-tool decide`
 //! (typed questions about a context, answered by a Laya decision model),
-//! `bunsen-tool images` (image classification, image features and object
-//! detection, one command per task: `images classify`, `images embed`,
-//! `images detect`),
+//! `bunsen-tool images` (one command per task: `images classify`, `images
+//! embed`, `images detect` with instance masks, `images segment`, `images
+//! depth`),
 //! `bunsen-tool text` (text normalization on its own), `bunsen-tool cache`
 //! (the weights cache), `bunsen-tool summary` and `bunsen-tool devices`. Its
 //! README is the binary's guide.
@@ -25,8 +26,8 @@
 //! - [`chat`]: the chat driver; [`chat::ChatCommandGroup`].
 //! - [`decide`]: Laya decisions on typed questions;
 //!   [`decide::DecideCommandGroup`].
-//! - [`images`]: image classification, features and object detection;
-//!   [`images::ImagesCommandGroup`].
+//! - [`images`]: image classification, features, object detection, semantic
+//!   segmentation and depth; [`images::ImagesCommandGroup`].
 //! - [`generate`]: text continuation with a base model;
 //!   [`generate::GenerateCommand`].
 //! - [`text`]: text normalization on its own; [`text::TextCommandGroup`].

@@ -43,7 +43,7 @@ use crate::{
 
 /// How a Gemma pretrained is built: its safetensors checkpoint (one file or
 /// shards) read into the geometry its `config.json` gives
-/// ([`gemma_config`]), or else the prefab its row names, in
+/// ([`gemma_config`]), in
 /// the dtype the load policy resolves; bundled with the positions the
 /// `config.json` says it was trained on, and every file of the checkpoint by
 /// its key.

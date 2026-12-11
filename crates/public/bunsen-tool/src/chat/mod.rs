@@ -10,16 +10,16 @@
 //!   the cache that holds them), over a [`ChatBackend`]: the checkpoint's
 //!   model, and what turns a conversation into its ids and its ids into text
 //!   ([`LmChat`], a stacked language model's: [`Qwen3Chat`], [`GemmaChat`],
-//!   [`LlamaChat`], [`Qwen3_5Chat`]). [`send`](ChatSession::send) streams a
-//!   reply through
+//!   [`LlamaChat`], [`Qwen3_5Chat`], [`OlmoChat`]). [`send`](ChatSession::send)
+//!   streams a reply through
 //!   [`decode_cached_observed`](bunsen::kits::support::decoding::decode_cached_observed),
 //!   and prefills only what the cache does not already hold.
 //! - [`search_config`]: the search a checkpoint's generation policy says.
 //! - Every family's tokenizer is a
 //!   [`BunsenTokenizer`](bunsen::kits::support::tokens::BunsenTokenizer):
-//!   Qwen3's, Gemma's and Llama's from their `tokenizer.json`, nanochat's from
-//!   its `tokenizer.pkl`; a chat holds it as a
-//!   [`Tokenizer`](bunsen::kits::support::tokens::Tokenizer).
+//!   Qwen3's, Qwen3.5's, Gemma's, Llama's and `OLMoE`'s from their
+//!   `tokenizer.json`, nanochat's from its `tokenizer.pkl`; a chat holds it as
+//!   a [`Tokenizer`](bunsen::kits::support::tokens::Tokenizer).
 //! - [`ChatTemplate`] and [`ChatMessage`]: a checkpoint's chat template, a
 //!   conversation rendered as `transformers` renders it.
 //! - [`NanoChatChat`] and [`NanoChatLayout`]: a nanochat checkpoint's chat,

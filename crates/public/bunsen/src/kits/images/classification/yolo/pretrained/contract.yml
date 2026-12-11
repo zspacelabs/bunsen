@@ -1,4 +1,4 @@
-# What the yolo kit's loader reads: a released YOLO classifier, and the geometry its layers are
+# What the yolo-cls kit's loader reads: a released YOLO classifier, and the geometry its layers are
 # laid out in, which a state dict doesn't carry: stated.
 yolo-classifier:
   $kind: contract
