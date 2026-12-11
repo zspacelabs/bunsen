@@ -30,7 +30,6 @@ use bunsen_app::{
 
 use crate::{
     chat::{
-        ChatBackend,
         ChatMessage,
         ChatModel,
         ChatModelFamily,
@@ -38,8 +37,6 @@ use crate::{
         ChatReply,
         ChatSession,
         ChatSessionConfig,
-        ChatVisitor,
-        LoadedChat,
         SamplingArgs,
         chat_menu,
         search_config,
@@ -146,7 +143,7 @@ impl ChatGenerateFlags {
         &self,
         family: Option<ChatModelFamily>,
         presets: &[(&str, &str)],
-    ) -> BunsenResult<(DeviceSession, LoadedChat, String, BuildSummary)> {
+    ) -> BunsenResult<(DeviceSession, Arc<ChatModel>, String, BuildSummary)> {
         self.run
             .init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         let ModelRun {
@@ -163,9 +160,9 @@ impl ChatGenerateFlags {
 
     /// The session config these flags and `family`'s give, over `chat`'s
     /// defaults.
-    fn config<B: ChatBackend>(
+    fn config(
         &self,
-        chat: &ChatModel<B>,
+        chat: &ChatModel,
     ) -> ChatSessionConfig {
         let defaults = search_config(chat.generation());
         let search = self.sampling.search(defaults);
@@ -177,12 +174,12 @@ impl ChatGenerateFlags {
     }
 
     /// A session over `chat`, opened with the system prompt.
-    fn session<B: ChatBackend>(
+    fn session(
         &self,
-        chat: &Arc<ChatModel<B>>,
+        chat: &Arc<ChatModel>,
         config: ChatSessionConfig,
         device: &DeviceSession,
-    ) -> ChatSession<B> {
+    ) -> ChatSession {
         let mut session = chat.session(config, device);
         if let Some(system) = &self.system {
             session.push(ChatMessage::system(system.clone()));
@@ -194,9 +191,9 @@ impl ChatGenerateFlags {
     /// `family`'s flags show it), and reports it under `--stats`: `model`,
     /// the lookup expression loaded, on a line of its own, then the reply's
     /// numbers.
-    fn reply<B: ChatBackend>(
+    fn reply(
         &self,
-        session: &mut ChatSession<B>,
+        session: &mut ChatSession,
         family: &impl ChatModelFamilyFlags,
         model: &str,
         user: &str,
@@ -226,42 +223,7 @@ impl ChatGenerateFlags {
     /// once.
     pub(super) fn run_once(
         &self,
-        chat: &LoadedChat,
-        family: &impl ChatModelFamilyFlags,
-        device: &DeviceSession,
-        model: &str,
-        prompt: &str,
-    ) -> BunsenResult<()> {
-        chat.visit(RunOnce {
-            flags: self,
-            family,
-            device,
-            model,
-            prompt,
-        })
-    }
-
-    /// Holds a conversation on stdin with `chat`, `model` the lookup
-    /// expression loaded.
-    pub(super) fn converse(
-        &self,
-        chat: &LoadedChat,
-        family: &impl ChatModelFamilyFlags,
-        device: &DeviceSession,
-        model: &str,
-    ) -> BunsenResult<()> {
-        chat.visit(Converse {
-            flags: self,
-            family,
-            device,
-            model,
-        })
-    }
-
-    /// Answers `prompt` with `model`, the lookup expression loaded, once.
-    fn run_once_with<B: ChatBackend>(
-        &self,
-        chat: &Arc<ChatModel<B>>,
+        chat: &Arc<ChatModel>,
         family: &impl ChatModelFamilyFlags,
         device: &DeviceSession,
         model: &str,
@@ -272,11 +234,11 @@ impl ChatGenerateFlags {
         Ok(())
     }
 
-    /// Holds a conversation on stdin with `model`, the lookup expression
-    /// loaded.
-    fn converse_with<B: ChatBackend>(
+    /// Holds a conversation on stdin with `chat`, `model` the lookup
+    /// expression loaded.
+    pub(super) fn converse(
         &self,
-        chat: &Arc<ChatModel<B>>,
+        chat: &Arc<ChatModel>,
         family: &impl ChatModelFamilyFlags,
         device: &DeviceSession,
         model: &str,
@@ -302,47 +264,6 @@ impl ChatGenerateFlags {
             }
         }
         Ok(())
-    }
-}
-
-/// [`ChatGenerateFlags::run_once`] over a typed model.
-struct RunOnce<'a, F> {
-    flags: &'a ChatGenerateFlags,
-    family: &'a F,
-    device: &'a DeviceSession,
-    model: &'a str,
-    prompt: &'a str,
-}
-
-impl<F: ChatModelFamilyFlags> ChatVisitor for RunOnce<'_, F> {
-    type Output = BunsenResult<()>;
-
-    fn visit<B: ChatBackend>(
-        self,
-        chat: &Arc<ChatModel<B>>,
-    ) -> Self::Output {
-        self.flags
-            .run_once_with(chat, self.family, self.device, self.model, self.prompt)
-    }
-}
-
-/// [`ChatGenerateFlags::converse`] over a typed model.
-struct Converse<'a, F> {
-    flags: &'a ChatGenerateFlags,
-    family: &'a F,
-    device: &'a DeviceSession,
-    model: &'a str,
-}
-
-impl<F: ChatModelFamilyFlags> ChatVisitor for Converse<'_, F> {
-    type Output = BunsenResult<()>;
-
-    fn visit<B: ChatBackend>(
-        self,
-        chat: &Arc<ChatModel<B>>,
-    ) -> Self::Output {
-        self.flags
-            .converse_with(chat, self.family, self.device, self.model)
     }
 }
 

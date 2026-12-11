@@ -21,22 +21,9 @@ use crate::chat::{
     ChatMessage,
     ChatParts,
     ChatRenderer,
-    LmChat,
     NanoChatLayout,
     backend::missing,
 };
-
-/// A chat over a loaded nanochat: its tokenizer (its `tokenizer.pkl`, as a
-/// [`BunsenTokenizer`]), its conversation layout ([`NanoChatLayout`]), and
-/// upstream's chat defaults. A reply never chooses an id the tokenizer cannot
-/// spell.
-///
-/// nanochat's checkpoints carry no generation config: its sampling is the
-/// kit's policy
-/// ([`nanochat_default_policy`](bunsen::kits::language::generation::nanochat::nanochat_default_policy),
-/// upstream's chat scripts'), and a reply ends at its tokenizer's
-/// `<|assistant_end|>` or `<|bos|>`. It has no thinking switch.
-pub type NanoChatChat = LmChat<NanoChatGpt>;
 
 /// nanochat's parts: its `tokenizer.pkl`, its layout, and the kit's policy
 /// with the layout's stop tokens.

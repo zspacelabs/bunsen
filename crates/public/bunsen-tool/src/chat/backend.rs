@@ -18,11 +18,12 @@ use bunsen::{
         language::generation::driver::{
             CachedHistory,
             CachedLm,
+            DynCachedLm,
+            DynLmState,
         },
         support::{
             construct::LmConstruct,
             decoding::{
-                CachedStep,
                 LogitFilter,
                 SuppressTokens,
             },
@@ -52,108 +53,6 @@ use crate::chat::{
     ChatMessage,
     ChatTemplate,
 };
-
-/// A checkpoint a [`ChatModel`](crate::chat::ChatModel) holds a conversation
-/// with: its model, as a cached step, and what turns a conversation into the
-/// ids it reads and its ids back into text.
-///
-/// [`LmChat`] is a stacked language model's: [`Qwen3Chat`], [`GemmaChat`],
-/// [`LlamaChat`], [`Qwen3_5Chat`].
-pub trait ChatBackend: Debug + Send + Sync + 'static {
-    /// The decode state a session keeps between turns.
-    type State: Debug + Send;
-
-    /// The model, stepped one token at a time.
-    type Model: CachedStep<State = Self::State>;
-
-    /// The model.
-    fn model(&self) -> &Self::Model;
-
-    /// The prompt for the assistant's next turn of `messages`: the ids the
-    /// model reads. `enable_thinking` is a thinking switch, for a checkpoint
-    /// that has one.
-    ///
-    /// # Errors
-    /// As the checkpoint's renderer.
-    fn render(
-        &self,
-        messages: &[ChatMessage],
-        enable_thinking: Option<bool>,
-    ) -> BunsenResult<Vec<i64>>;
-
-    /// Where, in the prompt [`render`](Self::render) gives for `messages`,
-    /// the decode state should be [snapshot](Self::snapshot): the end of the
-    /// conversation before the assistant's turn opens, where the next turn's
-    /// rendering will part from what the state holds (a template that
-    /// drops a reply's thinking parts inside it). `None` (the default) for a
-    /// backend whose state rewinds to any position, or a prompt that does
-    /// not split there.
-    ///
-    /// # Errors
-    /// As the checkpoint's renderer.
-    fn snapshot_point(
-        &self,
-        _messages: &[ChatMessage],
-        _enable_thinking: Option<bool>,
-    ) -> BunsenResult<Option<usize>> {
-        Ok(None)
-    }
-
-    /// Keeps `state` as it is now, for a later [`rewind`](Self::rewind) to
-    /// go back to; a no-op by default.
-    fn snapshot(
-        &self,
-        _state: &mut Self::State,
-    ) {
-    }
-
-    /// What turns the reply's ids into text.
-    fn detokenizer(&self) -> Arc<dyn Detokenizer>;
-
-    /// The checkpoint's generation policy: the stop tokens, and the
-    /// sampling and template kwargs a reply uses unless told otherwise.
-    fn generation(&self) -> &GenerationPolicy;
-
-    /// Filters every reply's logits pass before the search chooses: ids the
-    /// tokenizer cannot spell, say.
-    fn filters(&self) -> Vec<Arc<dyn LogitFilter>>;
-
-    /// The positions the checkpoint was trained on, when it says.
-    fn trained_context(&self) -> Option<usize>;
-
-    /// The float dtype the model's weights are held, and computed, in.
-    fn float_dtype(&self) -> DType;
-
-    /// A decode state for one row of at most `positions` positions.
-    fn decode_state(
-        &self,
-        positions: usize,
-        storage: KVCacheStorage,
-        device: &Device,
-    ) -> Self::State;
-
-    /// Rewinds `state`, whose cache holds `history`, to the prefix it shares
-    /// with `next` ([`CachedHistory::rewind`]), and returns the rest of
-    /// `next`: what is left to prefill.
-    fn rewind<'a>(
-        &self,
-        history: &mut CachedHistory,
-        state: &mut Self::State,
-        next: &'a [i64],
-        device: &Device,
-    ) -> &'a [i64];
-
-    /// Runs `ids` through the model into `state`, after what it holds.
-    ///
-    /// # Returns
-    /// `[1, vocab]`, the logits that follow.
-    fn prefill(
-        &self,
-        ids: &[i64],
-        state: &mut Self::State,
-        device: &Device,
-    ) -> Tensor<2>;
-}
 
 /// `ids` as a `[1, len]` tensor on `device`.
 pub fn row(
@@ -286,36 +185,20 @@ impl ChatLm for LmDecoderModel {
 }
 
 /// A loaded language model with what a conversation needs around it: its
-/// tokenizer, its renderer and its generation policy ([`ChatParts`]).
+/// tokenizer, its renderer and its generation policy ([`ChatParts`]), the
+/// model type-erased ([`DynCachedLm`]): one chat over any kit's model.
 ///
 /// A model's head may be wider than its tokenizer (Qwen3's 151936 rows over
 /// 151669 tokens; Gemma 3 4B's 262208 over 262144); a reply never chooses an
 /// id the tokenizer cannot spell.
 #[derive(Debug)]
-pub struct LmChat<M> {
-    bundle: Arc<LmConstruct<M>>,
+pub struct LmChat {
+    model: Arc<dyn DynCachedLm>,
     tokenizer: Arc<dyn Tokenizer>,
     renderer: Arc<dyn ChatRenderer>,
     generation: GenerationPolicy,
     unspelled: Arc<dyn LogitFilter>,
 }
-
-/// A chat over a loaded Qwen3.
-pub type Qwen3Chat = LmChat<LmDecoderModel>;
-
-/// A chat over a loaded Gemma.
-pub type GemmaChat = LmChat<LmDecoderModel>;
-
-/// A chat over a loaded Llama.
-pub type LlamaChat = LmChat<LmDecoderModel>;
-
-/// A chat over a loaded `OLMoE`.
-pub type OlmoChat = LmChat<LmDecoderModel>;
-
-/// A chat over a loaded dense Qwen3.5: its decode state carries the linear
-/// layers' states, so a turn whose rendering parts from the last one's
-/// prefills the whole conversation again ([`CachedHistory::rewind`]).
-pub type Qwen3_5Chat = LmChat<LmDecoderModel>;
 
 /// The filter that keeps a reply off the ids of a head `n_vocab` wide that
 /// `tokenizer` cannot spell: a head may be wider than its tokenizer.
@@ -361,16 +244,19 @@ fn template_of<M>(bundle: &LmConstruct<M>) -> BunsenResult<ChatTemplate> {
     )
 }
 
-impl<M: ChatLm> LmChat<M> {
+impl LmChat {
     /// A chat over `bundle`, through `parts`.
     ///
     /// # Errors
     /// [`InvalidResource`](bunsen::errors::BunsenErrorKind::InvalidResource)
     /// when the generation policy names no stop token.
-    pub fn new(
+    pub fn new<M: ChatLm>(
         bundle: Arc<LmConstruct<M>>,
         parts: ChatParts,
-    ) -> BunsenResult<Self> {
+    ) -> BunsenResult<Self>
+    where
+        M::State: Send + 'static,
+    {
         let ChatParts {
             tokenizer,
             renderer,
@@ -381,7 +267,7 @@ impl<M: ChatLm> LmChat<M> {
         }
         Ok(Self {
             unspelled: unspelled(bundle.model.n_logits(), tokenizer.as_ref()),
-            bundle,
+            model: bundle,
             tokenizer,
             renderer,
             generation,
@@ -393,14 +279,12 @@ impl<M: ChatLm> LmChat<M> {
     ///
     /// # Errors
     /// As [`ChatLm::chat_parts`] and [`new`](Self::new).
-    pub fn from_construct(bundle: Arc<LmConstruct<M>>) -> BunsenResult<Self> {
+    pub fn from_construct<M: ChatLm>(bundle: Arc<LmConstruct<M>>) -> BunsenResult<Self>
+    where
+        M::State: Send + 'static,
+    {
         let parts = M::chat_parts(&bundle)?;
         Self::new(bundle, parts)
-    }
-
-    /// The model and its files.
-    pub fn bundle(&self) -> &Arc<LmConstruct<M>> {
-        &self.bundle
     }
 
     /// The tokenizer.
@@ -412,20 +296,19 @@ impl<M: ChatLm> LmChat<M> {
     pub fn renderer(&self) -> &Arc<dyn ChatRenderer> {
         &self.renderer
     }
-}
 
-impl<M: ChatLm> ChatBackend for LmChat<M>
-where
-    M::State: Debug + Send,
-{
-    type Model = M;
-    type State = M::State;
-
-    fn model(&self) -> &M {
-        &self.bundle.model
+    /// The model, stepped one token at a time.
+    pub fn model(&self) -> &dyn DynCachedLm {
+        self.model.as_ref()
     }
 
-    fn render(
+    /// The prompt for the assistant's next turn of `messages`: the ids the
+    /// model reads. `enable_thinking` is a thinking switch, for a checkpoint
+    /// that has one.
+    ///
+    /// # Errors
+    /// As the checkpoint's renderer.
+    pub fn render(
         &self,
         messages: &[ChatMessage],
         enable_thinking: Option<bool>,
@@ -434,74 +317,97 @@ where
             .render_prompt(self.tokenizer.as_ref(), messages, enable_thinking)
     }
 
-    /// For a model whose state cannot rewind to any position (one with
-    /// linear-attention layers): the length of the conversation rendered
-    /// without the assistant's turn opening, where the prompt is that and
-    /// more.
-    fn snapshot_point(
+    /// Where, in the prompt [`render`](Self::render) gives for `messages`,
+    /// the decode state should be [snapshot](Self::snapshot): for a model
+    /// whose state cannot rewind to any position (one with linear-attention
+    /// layers), the length of the conversation rendered without the
+    /// assistant's turn opening, where the prompt is that and more. `None`
+    /// for a model whose state rewinds anywhere, or a prompt that does not
+    /// split there.
+    ///
+    /// # Errors
+    /// As the checkpoint's renderer.
+    pub fn snapshot_point(
         &self,
         messages: &[ChatMessage],
         enable_thinking: Option<bool>,
     ) -> BunsenResult<Option<usize>> {
-        if self.bundle.model.rewinds_anywhere() {
+        if self.model.rewinds_anywhere() {
             return Ok(None);
         }
         self.renderer
             .closed_len(self.tokenizer.as_ref(), messages, enable_thinking)
     }
 
-    fn snapshot(
+    /// Keeps `state` as it is now, for a later [`rewind`](Self::rewind) to
+    /// go back to.
+    pub fn snapshot(
         &self,
-        state: &mut M::State,
+        state: &mut DynLmState,
     ) {
-        CachedLm::snapshot(&self.bundle.model, state);
+        self.model.snapshot(state);
     }
 
-    fn detokenizer(&self) -> Arc<dyn Detokenizer> {
+    /// What turns the reply's ids into text.
+    pub fn detokenizer(&self) -> Arc<dyn Detokenizer> {
         self.tokenizer.clone()
     }
 
-    fn generation(&self) -> &GenerationPolicy {
+    /// The checkpoint's generation policy: the stop tokens, and the
+    /// sampling and template kwargs a reply uses unless told otherwise.
+    pub fn generation(&self) -> &GenerationPolicy {
         &self.generation
     }
 
-    fn filters(&self) -> Vec<Arc<dyn LogitFilter>> {
+    /// Filters every reply's logits pass before the search chooses: ids the
+    /// tokenizer cannot spell.
+    pub fn filters(&self) -> Vec<Arc<dyn LogitFilter>> {
         vec![self.unspelled.clone()]
     }
 
-    fn trained_context(&self) -> Option<usize> {
-        self.bundle.max_positions
+    /// The positions the checkpoint was trained on, when it says.
+    pub fn trained_context(&self) -> Option<usize> {
+        self.model.trained_context()
     }
 
-    fn float_dtype(&self) -> DType {
-        LmDecoderOps::float_dtype(&self.bundle.model)
+    /// The float dtype the model's weights are held, and computed, in.
+    pub fn float_dtype(&self) -> DType {
+        self.model.float_dtype()
     }
 
-    fn decode_state(
+    /// A decode state for one row of at most `positions` positions.
+    pub fn decode_state(
         &self,
         positions: usize,
         storage: KVCacheStorage,
         device: &Device,
-    ) -> M::State {
-        CachedLm::decode_state(&self.bundle.model, 1, positions, storage, device)
+    ) -> DynLmState {
+        self.model.decode_state(1, positions, storage, device)
     }
 
-    fn rewind<'a>(
+    /// Rewinds `state`, whose cache holds `history`, to the prefix it shares
+    /// with `next` ([`CachedHistory::rewind`]), and returns the rest of
+    /// `next`: what is left to prefill.
+    pub fn rewind<'a>(
         &self,
         history: &mut CachedHistory,
-        state: &mut M::State,
+        state: &mut DynLmState,
         next: &'a [i64],
         device: &Device,
     ) -> &'a [i64] {
-        CachedLm::rewind(&self.bundle.model, history, state, next, device)
+        self.model.rewind(history, state, next, device)
     }
 
-    fn prefill(
+    /// Runs `ids` through the model into `state`, after what it holds.
+    ///
+    /// # Returns
+    /// `[1, vocab]`, the logits that follow.
+    pub fn prefill(
         &self,
         ids: &[i64],
-        state: &mut M::State,
+        state: &mut DynLmState,
         device: &Device,
     ) -> Tensor<2> {
-        self.bundle.model.prefill_ids(row(ids, device), state)
+        self.model.prefill_ids(row(ids, device), state)
     }
 }

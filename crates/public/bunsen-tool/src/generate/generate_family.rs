@@ -189,9 +189,7 @@ pub fn generate_menu() -> BunsenResult<ModelMenu> {
 /// [`InvalidResource`](bunsen::errors::BunsenErrorKind::InvalidResource)
 /// for a checkpoint without its tokenizer files or a stop token; as the
 /// tokenizer.
-pub fn text_model(
-    bundle: Arc<LmConstruct<LmDecoderModel>>
-) -> BunsenResult<Arc<ChatModel<LmChat<LmDecoderModel>>>> {
+pub fn text_model(bundle: Arc<LmConstruct<LmDecoderModel>>) -> BunsenResult<Arc<ChatModel>> {
     let missing = |what: &str| {
         bunsen::errors::BunsenError::invalid_resource(format!("a checkpoint without {what}"))
     };

@@ -20,7 +20,6 @@ use bunsen_app::{
 
 use crate::{
     chat::{
-        ChatBackend,
         ChatSessionConfig,
         SamplingArgs,
         search_config,

@@ -14,15 +14,14 @@ use bunsen::{
         BunsenResult,
     },
     kits::{
-        language::generation::{
-            driver::{
-                CachedHistory,
-                StopStrings,
-                TextStream,
-            },
-            qwen3::Qwen3Construct,
+        language::generation::driver::{
+            CachedHistory,
+            DynLmState,
+            StopStrings,
+            TextStream,
         },
         support::{
+            construct::LmConstruct,
             decoding::{
                 SearchConfig,
                 decode_cached_observed,
@@ -38,9 +37,9 @@ use burn::{
 };
 
 use crate::chat::{
-    ChatBackend,
+    ChatLm,
     ChatMessage,
-    Qwen3Chat,
+    LmChat,
     search_config,
 };
 
@@ -49,33 +48,33 @@ use crate::chat::{
 pub const DEFAULT_CONTEXT: usize = 8192;
 
 /// A loaded checkpoint with what a conversation needs around it, its
-/// [`ChatBackend`] (Qwen3's, [`Qwen3Chat`], unless named): the shared,
-/// immutable half of a chat. [`session`](Self::session) opens any number of
-/// [`ChatSession`]s over one.
+/// [`LmChat`], of any kit's model: the shared, immutable half of a chat.
+/// [`session`](Self::session) opens any number of [`ChatSession`]s over one.
 #[derive(Debug)]
-pub struct ChatModel<B: ChatBackend = Qwen3Chat> {
-    backend: B,
+pub struct ChatModel {
+    backend: LmChat,
 }
 
-impl ChatModel<Qwen3Chat> {
-    /// A chat over a loaded Qwen3 checkpoint, from the tokenizer, template
-    /// and generation files it carries ([`Qwen3Chat::from_construct`]).
+impl ChatModel {
+    /// A chat over a loaded checkpoint, from the tokenizer, template and
+    /// generation files it carries ([`LmChat::from_construct`]).
     ///
     /// # Errors
-    /// As [`Qwen3Chat::from_construct`].
-    pub fn from_construct(bundle: Arc<Qwen3Construct>) -> BunsenResult<Self> {
-        Ok(Self::new(Qwen3Chat::from_construct(bundle)?))
+    /// As [`LmChat::from_construct`].
+    pub fn from_construct<M: ChatLm>(bundle: Arc<LmConstruct<M>>) -> BunsenResult<Self>
+    where
+        M::State: Send + 'static,
+    {
+        Ok(Self::new(LmChat::from_construct(bundle)?))
     }
-}
 
-impl<B: ChatBackend> ChatModel<B> {
     /// A chat over `backend`.
-    pub fn new(backend: B) -> Self {
+    pub fn new(backend: LmChat) -> Self {
         Self { backend }
     }
 
     /// The checkpoint, and what reads and writes its ids.
-    pub fn backend(&self) -> &B {
+    pub fn backend(&self) -> &LmChat {
         &self.backend
     }
 
@@ -95,7 +94,7 @@ impl<B: ChatBackend> ChatModel<B> {
         self: &Arc<Self>,
         config: ChatSessionConfig,
         device: &Device,
-    ) -> ChatSession<B> {
+    ) -> ChatSession {
         let context = config
             .context
             .or(self.backend.trained_context())
@@ -213,19 +212,19 @@ impl ChatReply {
 /// ([`CachedHistory`]), so a turn's prefill is its new messages, and
 /// whatever of the last reply the template re-renders.
 #[derive(Debug)]
-pub struct ChatSession<B: ChatBackend = Qwen3Chat> {
-    model: Arc<ChatModel<B>>,
+pub struct ChatSession {
+    model: Arc<ChatModel>,
     config: ChatSessionConfig,
     context: usize,
     device: Device,
     messages: Vec<ChatMessage>,
-    state: B::State,
+    state: DynLmState,
     history: CachedHistory,
 }
 
-impl<B: ChatBackend> ChatSession<B> {
+impl ChatSession {
     /// The chat this session holds a conversation with.
-    pub fn model(&self) -> &Arc<ChatModel<B>> {
+    pub fn model(&self) -> &Arc<ChatModel> {
         &self.model
     }
 
@@ -420,6 +419,7 @@ mod tests {
         burner::module::ModuleInit,
         kits::{
             language::generation::qwen3::{
+                Qwen3Construct,
                 Qwen3ContractConfig,
                 TOKENIZER,
                 TOKENIZER_CONFIG,

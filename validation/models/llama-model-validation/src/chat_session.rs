@@ -14,7 +14,7 @@ use bunsen_tool::chat::{
     ChatParts,
     ChatSessionConfig,
     ChatTemplate,
-    LlamaChat,
+    LmChat,
     StopReason,
     template_chat_parts,
 };
@@ -44,7 +44,7 @@ fn check_row(row: &str) {
         renderer: Arc::new(template),
         ..parts
     };
-    let chat = Arc::new(ChatModel::new(LlamaChat::new(bundle, parts).unwrap()));
+    let chat = Arc::new(ChatModel::new(LmChat::new(bundle, parts).unwrap()));
 
     for session_record in &fixture[row] {
         let config = ChatSessionConfig::new()

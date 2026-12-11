@@ -58,14 +58,7 @@ use bunsen::{
 };
 
 use crate::chat::{
-    ChatBackend,
     ChatModel,
-    GemmaChat,
-    LlamaChat,
-    NanoChatChat,
-    OlmoChat,
-    Qwen3_5Chat,
-    Qwen3Chat,
     no_chat_template,
 };
 
@@ -84,47 +77,6 @@ pub fn require_template<H: ConstructInit>(
     match resolved.config.generation.chat_template {
         Some(_) => Ok(()),
         None => Err(no_chat_template(name)),
-    }
-}
-
-/// A loaded chat, of whichever kit its checkpoint is.
-pub enum LoadedChat {
-    Qwen3(Arc<ChatModel<Qwen3Chat>>),
-    Qwen3_5(Arc<ChatModel<Qwen3_5Chat>>),
-    Gemma(Arc<ChatModel<GemmaChat>>),
-    Llama(Arc<ChatModel<LlamaChat>>),
-    NanoChat(Arc<ChatModel<NanoChatChat>>),
-    Olmo(Arc<ChatModel<OlmoChat>>),
-}
-
-/// An operation over a loaded chat, whatever its kit:
-/// [`LoadedChat::visit`] hands it the typed model.
-pub trait ChatVisitor {
-    /// What the operation gives.
-    type Output;
-
-    /// Runs the operation over `chat`.
-    fn visit<B: ChatBackend>(
-        self,
-        chat: &Arc<ChatModel<B>>,
-    ) -> Self::Output;
-}
-
-impl LoadedChat {
-    /// Runs `visitor` over the typed model: the one place a loaded chat's
-    /// kit is matched.
-    pub fn visit<V: ChatVisitor>(
-        &self,
-        visitor: V,
-    ) -> V::Output {
-        match self {
-            LoadedChat::Qwen3(chat) => visitor.visit(chat),
-            LoadedChat::Qwen3_5(chat) => visitor.visit(chat),
-            LoadedChat::Gemma(chat) => visitor.visit(chat),
-            LoadedChat::Llama(chat) => visitor.visit(chat),
-            LoadedChat::NanoChat(chat) => visitor.visit(chat),
-            LoadedChat::Olmo(chat) => visitor.visit(chat),
-        }
     }
 }
 
@@ -232,47 +184,59 @@ impl ChatModelFamily {
         cache: &ResourceCache,
         device: &DeviceSession,
         policy: LoadPolicy,
-    ) -> BunsenResult<(LoadedChat, BuildSummary)> {
+    ) -> BunsenResult<(Arc<ChatModel>, BuildSummary)> {
         Ok(match self {
             ChatModelFamily::Qwen3 => {
                 let factory = default_qwen3_factory()?;
                 require_template(&factory, name)?;
                 let loaded = factory.load(name, cache, device, policy)?;
-                let chat = ChatModel::from_construct(loaded.handle)?;
-                (LoadedChat::Qwen3(Arc::new(chat)), loaded.summary)
+                (
+                    Arc::new(ChatModel::from_construct(loaded.handle)?),
+                    loaded.summary,
+                )
             }
             ChatModelFamily::Qwen3_5 => {
                 let factory = default_qwen3_5_factory()?;
                 require_template(&factory, name)?;
                 let loaded = factory.load(name, cache, device, policy)?;
-                let chat = ChatModel::new(Qwen3_5Chat::from_construct(loaded.handle)?);
-                (LoadedChat::Qwen3_5(Arc::new(chat)), loaded.summary)
+                (
+                    Arc::new(ChatModel::from_construct(loaded.handle)?),
+                    loaded.summary,
+                )
             }
             ChatModelFamily::Gemma => {
                 let factory = default_gemma_factory()?;
                 require_template(&factory, name)?;
                 let loaded = factory.load(name, cache, device, policy)?;
-                let chat = ChatModel::new(GemmaChat::from_construct(loaded.handle)?);
-                (LoadedChat::Gemma(Arc::new(chat)), loaded.summary)
+                (
+                    Arc::new(ChatModel::from_construct(loaded.handle)?),
+                    loaded.summary,
+                )
             }
             ChatModelFamily::Llama => {
                 let factory = default_llama_factory()?;
                 require_template(&factory, name)?;
                 let loaded = factory.load(name, cache, device, policy)?;
-                let chat = ChatModel::new(LlamaChat::from_construct(loaded.handle)?);
-                (LoadedChat::Llama(Arc::new(chat)), loaded.summary)
+                (
+                    Arc::new(ChatModel::from_construct(loaded.handle)?),
+                    loaded.summary,
+                )
             }
             ChatModelFamily::NanoChat => {
                 let loaded = default_nanochat_factory()?.load(name, cache, device, policy)?;
-                let chat = ChatModel::new(NanoChatChat::from_construct(loaded.handle)?);
-                (LoadedChat::NanoChat(Arc::new(chat)), loaded.summary)
+                (
+                    Arc::new(ChatModel::from_construct(loaded.handle)?),
+                    loaded.summary,
+                )
             }
             ChatModelFamily::Olmo => {
                 let factory = default_olmoe_factory()?;
                 require_template(&factory, name)?;
                 let loaded = factory.load(name, cache, device, policy)?;
-                let chat = ChatModel::new(OlmoChat::from_construct(loaded.handle)?);
-                (LoadedChat::Olmo(Arc::new(chat)), loaded.summary)
+                (
+                    Arc::new(ChatModel::from_construct(loaded.handle)?),
+                    loaded.summary,
+                )
             }
         })
     }

@@ -15,16 +15,20 @@
 //!   so a multi-turn session prefills only what changed.
 //! - [`CachedLm`]: a language model a driver decodes by token ids, whatever its
 //!   forward: its decode state, its prefill, its rewind to a [`CachedHistory`].
+//! - [`DynCachedLm`]: a loaded [`CachedLm`], type-erased, its decode state
+//!   boxed ([`DynLmState`]): one driver over any kit's model.
 //!
 //! The searches a driver runs are
 //! [`kits::support::decoding`](crate::kits::support::decoding)'s.
 
 mod cached_history;
 mod cached_lm;
+mod dyn_cached_lm;
 mod stop_strings;
 mod text_stream;
 
 pub use cached_history::*;
 pub use cached_lm::*;
+pub use dyn_cached_lm::*;
 pub use stop_strings::*;
 pub use text_stream::*;
