@@ -46,8 +46,7 @@ impl DecideListCommand {
         println!("# laya checkpoints (the default: {DEFAULT_LAYA_MODEL})");
         let factory = default_laya_factory()?;
         print_providers(factory.providers());
-        for id in factory.ids() {
-            let (_, row) = factory.lookup(&id)?;
+        for (id, row) in factory.rows()? {
             print_model_row(&cache, &id, &row, DEFAULT_LAYA_MODEL, self.urls);
         }
         Ok(())

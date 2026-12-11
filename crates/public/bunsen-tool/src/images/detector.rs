@@ -49,12 +49,7 @@ pub fn detector_factory() -> BunsenResult<BuildFactory<YoloDetectorConstructConf
 /// # Errors
 /// When the factory doesn't build, or a listed id doesn't look up.
 pub fn detector_rows() -> BunsenResult<Vec<(String, ResolvedBuild)>> {
-    let factory = detector_factory()?;
-    factory
-        .ids()
-        .into_iter()
-        .map(|id| Ok((id.clone(), factory.lookup(&id)?.1)))
-        .collect()
+    detector_factory()?.rows()
 }
 
 /// The checkpoint `name`, loaded on `device` under `policy`.
@@ -87,7 +82,5 @@ pub fn fetch_detector(
     name: &str,
     cache: &ResourceCache,
 ) -> BunsenResult<(String, LoadedResourceSet)> {
-    let model = detector_factory()?.resolve(name, cache)?;
-    let map = model.plan(cache)?;
-    Ok((model.id().to_string(), cache.load(&map)?))
+    detector_factory()?.fetch(name, cache)
 }

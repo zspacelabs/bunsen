@@ -50,12 +50,7 @@ pub fn segmenter_factory() -> BunsenResult<BuildFactory<YoloSemanticSegmenterCon
 /// # Errors
 /// When the factory doesn't build, or a listed id doesn't look up.
 pub fn segmenter_rows() -> BunsenResult<Vec<(String, ResolvedBuild)>> {
-    let factory = segmenter_factory()?;
-    factory
-        .ids()
-        .into_iter()
-        .map(|id| Ok((id.clone(), factory.lookup(&id)?.1)))
-        .collect()
+    segmenter_factory()?.rows()
 }
 
 /// The checkpoint `name`, loaded on `device` under `policy`.
@@ -88,7 +83,5 @@ pub fn fetch_segmenter(
     name: &str,
     cache: &ResourceCache,
 ) -> BunsenResult<(String, LoadedResourceSet)> {
-    let model = segmenter_factory()?.resolve(name, cache)?;
-    let map = model.plan(cache)?;
-    Ok((model.id().to_string(), cache.load(&map)?))
+    segmenter_factory()?.fetch(name, cache)
 }

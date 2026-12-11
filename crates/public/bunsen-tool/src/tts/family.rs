@@ -7,11 +7,7 @@ use std::{
 
 use bunsen::{
     data::{
-        builds::{
-            BuildFactory,
-            BuildProvider,
-            ConstructInit,
-        },
+        builds::BuildProvider,
         catalog::{
             CatalogName,
             resolve::ResolvedBuild,
@@ -108,18 +104,9 @@ impl TtsFamily {
     /// # Errors
     /// As the factory's.
     pub fn rows(self) -> BunsenResult<Vec<(String, ResolvedBuild)>> {
-        fn rows_of<H: ConstructInit>(
-            factory: &BuildFactory<H>
-        ) -> BunsenResult<Vec<(String, ResolvedBuild)>> {
-            factory
-                .ids()
-                .into_iter()
-                .map(|id| Ok((id.clone(), factory.lookup(&id)?.1)))
-                .collect()
-        }
         match self {
-            Self::Zonos3 => rows_of(&default_zonos3_factory()?),
-            Self::Qwen3Tts => rows_of(&default_qwen3_tts_factory()?),
+            Self::Zonos3 => default_zonos3_factory()?.rows(),
+            Self::Qwen3Tts => default_qwen3_tts_factory()?.rows(),
         }
     }
 
@@ -143,24 +130,15 @@ impl TtsFamily {
         name: &str,
         cache: &ResourceCache,
     ) -> BunsenResult<(String, Vec<(String, std::path::PathBuf)>)> {
-        let fetched = |id: String, map| -> BunsenResult<_> {
-            let loaded = cache.load(&map)?;
-            let parts = loaded
-                .iter()
-                .map(|(key, part)| (key.to_string(), part.path.clone()))
-                .collect();
-            Ok((id, parts))
+        let (id, loaded) = match self {
+            Self::Zonos3 => default_zonos3_factory()?.fetch(name, cache)?,
+            Self::Qwen3Tts => default_qwen3_tts_factory()?.fetch(name, cache)?,
         };
-        match self {
-            Self::Zonos3 => {
-                let model = default_zonos3_factory()?.resolve(name, cache)?;
-                fetched(model.id().to_string(), model.plan(cache)?)
-            }
-            Self::Qwen3Tts => {
-                let model = default_qwen3_tts_factory()?.resolve(name, cache)?;
-                fetched(model.id().to_string(), model.plan(cache)?)
-            }
-        }
+        let parts = loaded
+            .iter()
+            .map(|(key, part)| (key.to_string(), part.path.clone()))
+            .collect();
+        Ok((id, parts))
     }
 
     /// `model` loaded on `device` under `policy`, and its driver over it,

@@ -48,10 +48,8 @@ impl DecideFetchCommand {
         let fit = self.fit.fit()?;
         for name in &self.names {
             let name = choose_decide_model(std::slice::from_ref(name), &Default::default(), fit)?;
-            let model = factory.resolve(&name, &cache)?;
-            let map = model.plan(&cache)?;
-            let loaded = cache.load(&map)?;
-            println!("{}:", model.id());
+            let (id, loaded) = factory.fetch(&name, &cache)?;
+            println!("{id}:");
             for (key, part) in loaded.iter() {
                 println!("  {key}: {}", part.path.display());
             }

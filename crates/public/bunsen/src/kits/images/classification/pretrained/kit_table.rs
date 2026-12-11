@@ -2,10 +2,7 @@
 
 use alloc::{
     boxed::Box,
-    string::{
-        String,
-        ToString,
-    },
+    string::String,
     sync::Arc,
     vec,
     vec::Vec,
@@ -141,10 +138,7 @@ where
     }
 
     fn rows(&self) -> BunsenResult<Vec<(String, ResolvedBuild)>> {
-        self.ids()
-            .into_iter()
-            .map(|id| Ok((id.clone(), BuildFactory::lookup(self, &id)?.1)))
-            .collect()
+        BuildFactory::rows(self)
     }
 
     fn lookup(
@@ -167,9 +161,7 @@ where
         name: &str,
         cache: &ResourceCache,
     ) -> BunsenResult<(String, LoadedResourceSet)> {
-        let model = BuildFactory::resolve(self, name, cache)?;
-        let map = model.plan(cache)?;
-        Ok((model.id().to_string(), cache.load(&map)?))
+        BuildFactory::fetch(self, name, cache)
     }
 
     fn load(

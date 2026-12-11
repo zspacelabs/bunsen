@@ -358,10 +358,8 @@ pub fn fetch_with<H: ConstructInit>(
 ) -> BunsenResult<()> {
     let w = |e| sys_at("write to", "stdout")(e);
     for name in names {
-        let model = factory.resolve(name, cache)?;
-        let map = model.plan(cache)?;
-        let loaded = cache.load(&map)?;
-        writeln!(out, "{}:", model.id()).map_err(w)?;
+        let (id, loaded) = factory.fetch(name, cache)?;
+        writeln!(out, "{id}:").map_err(w)?;
         for (key, part) in loaded.iter() {
             writeln!(
                 out,
@@ -371,7 +369,7 @@ pub fn fetch_with<H: ConstructInit>(
             )
             .map_err(w)?;
             if verify {
-                match map.get(key).and_then(|r| r.sha256.as_deref()) {
+                match loaded.map.get(key).and_then(|r| r.sha256.as_deref()) {
                     Some(sha256) => {
                         verify_sha256(&part.path, sha256)?;
                         writeln!(out, "    sha256 {sha256} ok").map_err(w)?;
