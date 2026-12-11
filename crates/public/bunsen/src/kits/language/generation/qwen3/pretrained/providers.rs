@@ -48,7 +48,12 @@ pub fn default_qwen3_providers() -> Vec<Arc<dyn BuildProvider>> {
         Arc::new(crate::data::catalog::BuiltinCatalog::expect_provider(
             QWEN3_CATALOG_CONTRACT,
         )),
-        Arc::new(crate::kits::support::pretrained::transformers_lm_hf_provider(false)),
+        Arc::new(
+            crate::kits::support::pretrained::transformers_lm_hf_provider(
+                false,
+                "transformers' `Qwen3ForCausalLM` (or `Qwen3MoeForCausalLM`) layout",
+            ),
+        ),
     ]
 }
 

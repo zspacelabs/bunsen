@@ -3,7 +3,6 @@
 use bunsen::{
     data::{
         builds::BuildFactory,
-        catalog::ResolvedBuild,
         formats::LoadPolicy,
         resources::{
             LoadedResourceSet,
@@ -47,15 +46,6 @@ pub struct LoadedSegmenter {
 /// When the factory doesn't build.
 pub fn segmenter_factory() -> BunsenResult<BuildFactory<YoloSemanticSegmenterConstructConfig>> {
     default_yolo_sem_factory()
-}
-
-/// The semantic segmenters bunsen knows by name: each row's id and build, in
-/// order.
-///
-/// # Errors
-/// When the factory doesn't build, or a listed id doesn't look up.
-pub fn segmenter_rows() -> BunsenResult<Vec<(String, ResolvedBuild)>> {
-    segmenter_factory()?.rows()
 }
 
 /// The checkpoint `name`, loaded on `device` under `policy`.

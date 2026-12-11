@@ -313,8 +313,12 @@ fn bundle<K: TransformersLmKit>(
 /// [`GENERATION_CONFIG`](crate::kits::support::construct::GENERATION_CONFIG)
 /// files when it has them, and its
 /// [`CHAT_TEMPLATE`](crate::kits::support::construct::CHAT_TEMPLATE) file
-/// under `chat_template`.
-pub fn transformers_lm_hf_provider(chat_template: bool) -> crate::data::builds::HfProvider {
+/// under `chat_template`; its repos in `layout`, as a listing says it
+/// ([`HfProvider::with_layout`](crate::data::builds::HfProvider::with_layout)).
+pub fn transformers_lm_hf_provider(
+    chat_template: bool,
+    layout: &str,
+) -> crate::data::builds::HfProvider {
     use crate::{
         data::builds::{
             CHAT_TEMPLATE_JINJA,
@@ -331,6 +335,7 @@ pub fn transformers_lm_hf_provider(chat_template: bool) -> crate::data::builds::
         },
     };
     let provider = HfProvider::new()
+        .with_layout(layout)
         .with_extra_file(TOKENIZER, TOKENIZER_JSON, TOKENIZER_JSON)
         .with_extra_file(
             TOKENIZER_CONFIG,

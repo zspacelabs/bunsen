@@ -3,7 +3,6 @@
 use bunsen::{
     data::{
         builds::BuildFactory,
-        catalog::ResolvedBuild,
         formats::LoadPolicy,
         resources::{
             LoadedResourceSet,
@@ -47,15 +46,6 @@ pub struct LoadedDepthEstimator {
 /// When the factory doesn't build.
 pub fn depth_estimator_factory() -> BunsenResult<BuildFactory<YoloDepthEstimatorConstructConfig>> {
     default_yolo_depth_factory()
-}
-
-/// The depth estimators bunsen knows by name: each row's id and build, in
-/// order.
-///
-/// # Errors
-/// When the factory doesn't build, or a listed id doesn't look up.
-pub fn depth_estimator_rows() -> BunsenResult<Vec<(String, ResolvedBuild)>> {
-    depth_estimator_factory()?.rows()
 }
 
 /// The checkpoint `name`, loaded on `device` under `policy`.

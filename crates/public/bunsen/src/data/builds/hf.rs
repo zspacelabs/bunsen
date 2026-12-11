@@ -210,6 +210,15 @@ pub struct HfProvider {
     /// The one-file checkpoints a repo without a safetensors checkpoint may
     /// hold instead, in preference order: a `.nemo`, say.
     pub archive_checkpoints: Vec<HfArchiveCheckpoint>,
+
+    /// The layout a repo's files must be in, as a listing says it
+    /// (`transformers' Qwen3ForCausalLM layout`); `None`, any the kit reads
+    /// ([`with_layout`](Self::with_layout)).
+    pub layout: Option<String>,
+
+    /// What [`description`](BuildProvider::description) says: the provider,
+    /// with its [`layout`](Self::layout).
+    description: String,
 }
 
 /// A one-file checkpoint an [`HfProvider`] row takes when the repo has no
@@ -262,7 +271,34 @@ impl HfProvider {
             checkpoint_key: CHECKPOINT.to_string(),
             extra_files: Vec::new(),
             archive_checkpoints: Vec::new(),
+            layout: None,
+            description: Self::describe(None),
         }
+    }
+
+    /// Repos in `layout` alone, as a listing says it (`transformers'
+    /// Qwen3ForCausalLM layout`): what a kit reads, which the provider's
+    /// description names.
+    pub fn with_layout(
+        mut self,
+        layout: impl Into<String>,
+    ) -> Self {
+        let layout = layout.into();
+        self.description = Self::describe(Some(&layout));
+        self.layout = Some(layout);
+        self
+    }
+
+    /// The description of a provider of repos in `layout`, or in any.
+    fn describe(layout: Option<&str>) -> String {
+        let repo = match layout {
+            Some(layout) => format!("any repo in {layout}"),
+            None => "a repo".to_string(),
+        };
+        format!(
+            "Hugging Face repos by ref: `hf:org/repo` is {repo}, its safetensors checkpoint at a \
+             revision, pinned by the hub's listing; lists nothing"
+        )
     }
 
     /// Repos at one origin alone, a mirror of the Hub, which serves the same
@@ -694,7 +730,7 @@ impl BuildProvider for HfProvider {
     }
 
     fn description(&self) -> &str {
-        "Hugging Face repos by ref: `hf:org/repo` is its safetensors checkpoint at a revision, pinned by the hub's listing; lists nothing"
+        &self.description
     }
 
     fn origin(&self) -> Option<&str> {
@@ -794,6 +830,27 @@ mod tests {
     const TINY_SHA: &str = "7ebd0e69e78190ff5b1b2e6c7c0a6a9b1a4e2f0f0b3d2c1a9f8e7d6c5b4a3f2e";
     const SHARD_1: &str = "1111111111111111111111111111111111111111111111111111111111111111";
     const SHARD_2: &str = "2222222222222222222222222222222222222222222222222222222222222222";
+
+    /// A layout joins the description; without one, a repo is any.
+    #[test]
+    fn test_with_layout_describes_the_repos() {
+        let any = HfProvider::new();
+        assert!(
+            any.description().contains("`hf:org/repo` is a repo, "),
+            "{}",
+            any.description()
+        );
+        assert_eq!(any.layout, None);
+        let qwen3 = HfProvider::new().with_layout("transformers' `Qwen3ForCausalLM` layout");
+        assert!(
+            qwen3
+                .description()
+                .contains("`hf:org/repo` is any repo in transformers' `Qwen3ForCausalLM` layout, "),
+            "{}",
+            qwen3.description()
+        );
+        assert!(qwen3.description().ends_with("; lists nothing"));
+    }
 
     /// A single-file repo: the checkpoint pinned by its LFS digest, the
     /// config along, nothing else of the repo.
