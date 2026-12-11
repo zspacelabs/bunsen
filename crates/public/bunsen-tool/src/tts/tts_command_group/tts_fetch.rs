@@ -1,17 +1,9 @@
 //! `tts fetch`.
 
 use bunsen::errors::BunsenResult;
-use bunsen_app::{
-    cache::WeightsCacheArgs,
-    logging::{
-        LogArgs,
-        LogPolicy,
-    },
-};
-use log::LevelFilter;
 
 use crate::{
-    support::ModelFitArgs,
+    support::FetchArgs,
     tts::{
         TtsFamily,
         choose_tts_model,
@@ -26,13 +18,7 @@ use crate::{
 #[derive(clap::Args, Debug)]
 pub struct TtsFetchCommand {
     #[clap(flatten)]
-    logging: LogArgs,
-
-    #[clap(flatten)]
-    cache: WeightsCacheArgs,
-
-    #[clap(flatten)]
-    fit: ModelFitArgs,
+    fetch: FetchArgs,
 
     /// The family the names are chosen among.
     ///
@@ -48,23 +34,10 @@ pub struct TtsFetchCommand {
 
 impl TtsFetchCommand {
     pub fn run(&self) -> BunsenResult<()> {
-        self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
-        let cache = self.cache.init()?;
-        let fit = self.fit.fit()?;
-        for name in &self.names {
-            let (model, family) = choose_tts_model(
-                std::slice::from_ref(name),
-                &Default::default(),
-                self.family,
-                fit,
-            )?;
-            let (id, parts) = family.fetch(&model, &cache)?;
-            println!("{id}:");
-            for (key, path) in parts {
-                println!("  {key}: {}", path.display());
-            }
-        }
-        Ok(())
+        self.fetch.run(&self.names, |name, fit, cache| {
+            let (model, family) =
+                choose_tts_model(&[name.to_string()], &Default::default(), self.family, fit)?;
+            family.fetch(&model, cache)
+        })
     }
 }

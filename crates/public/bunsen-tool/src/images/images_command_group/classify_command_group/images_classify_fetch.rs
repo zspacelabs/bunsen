@@ -1,25 +1,17 @@
 //! `images classify fetch`.
 
 use bunsen::errors::BunsenResult;
-use bunsen_app::{
-    cache::WeightsCacheArgs,
-    logging::{
-        LogArgs,
-        LogPolicy,
-    },
-};
-use log::LevelFilter;
 
-use crate::images::fetch_image_model;
+use crate::{
+    images::fetch_image_model,
+    support::FetchArgs,
+};
 
 /// Fetches checkpoints into the weights cache.
 #[derive(clap::Args, Debug)]
 pub struct ImagesClassifyFetchCommand {
     #[clap(flatten)]
-    logging: LogArgs,
-
-    #[clap(flatten)]
-    cache: WeightsCacheArgs,
+    fetch: FetchArgs,
 
     /// Checkpoint names, as `--model` takes them (`list` shows them).
     #[arg(required = true)]
@@ -29,16 +21,6 @@ pub struct ImagesClassifyFetchCommand {
 impl ImagesClassifyFetchCommand {
     /// Fetches the checkpoints.
     pub fn run(&self) -> BunsenResult<()> {
-        self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
-        let cache = self.cache.init()?;
-        for name in &self.names {
-            let (id, loaded) = fetch_image_model(name, &cache)?;
-            println!("{id}:");
-            for (key, part) in loaded.iter() {
-                println!("  {key}: {}", part.path.display());
-            }
-        }
-        Ok(())
+        self.fetch.run(&self.names, fetch_image_model)
     }
 }

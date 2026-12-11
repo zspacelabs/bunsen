@@ -1,6 +1,5 @@
 //! The model families and kits, and loading a model with its info card.
 use std::{
-    io::Write,
     sync::Arc,
     time::Instant,
 };
@@ -15,21 +14,18 @@ use bunsen::{
             DeferredBuild,
             Loaded,
         },
-        cache::verify_sha256,
         catalog::{
             ResolvedBuild,
             lookup::LeafMatch,
         },
         formats::LoadPolicy,
         resources::{
+            LoadedResourceSet,
             ResourceCache,
             ResourceCacheOptions,
         },
     },
-    errors::{
-        BunsenResult,
-        sys_at,
-    },
+    errors::BunsenResult,
     kits::speech::{
         asr::{
             parakeet::{
@@ -66,11 +62,17 @@ use bunsen::{
 };
 use burn::tensor::Device;
 
-use crate::asr::{
-    parakeet::ParakeetFlags,
-    qwen3_asr::Qwen3AsrFlags,
-    voxtral::VoxtralFlags,
-    whisper,
+use crate::{
+    asr::{
+        parakeet::ParakeetFlags,
+        qwen3_asr::Qwen3AsrFlags,
+        voxtral::VoxtralFlags,
+        whisper,
+    },
+    support::{
+        ModelFit,
+        fetch_fitting,
+    },
 };
 
 /// A model family: one kit, its factory, and its default model.
@@ -308,80 +310,36 @@ impl AsrKit {
         })
     }
 
-    /// Brings every resource of each of `names` into `cache`, fetching what
-    /// is not local, and writes where each one is to `out`.
-    ///
-    /// # Arguments
-    /// * `verify` - re-hash each pinned file once it is local, the cached ones
-    ///   included.
+    /// Brings every resource of `name` into `cache`, fetching what is not
+    /// local, held to `fit` ([`fetch_fitting`]): the build's id, and what the
+    /// cache holds for it. A path's plan takes the vocabulary its
+    /// checkpoint's layout selects, and a name's checkpoint must scan as its
+    /// prefab.
     ///
     /// # Errors
-    /// As the kit's factory resolving a name, its plan, and the cache's
-    /// load; [`DigestMismatch`](bunsen::errors::DigestMismatch) when a file
-    /// verified does not hash to its pin.
+    /// As [`fetch_fitting`].
     pub fn fetch(
         self,
-        names: &[String],
+        name: &str,
+        fit: Option<ModelFit>,
         cache: &ResourceCache,
-        verify: bool,
-        out: &mut impl Write,
-    ) -> BunsenResult<()> {
+    ) -> BunsenResult<(String, LoadedResourceSet)> {
         match self {
             AsrKit::Asr(AsrFamily::Parakeet) => {
-                fetch_with(default_parakeet_factory()?, names, cache, verify, out)
+                fetch_fitting(&default_parakeet_factory()?, name, fit, cache)
             }
             AsrKit::Asr(AsrFamily::Qwen3Asr) => {
-                fetch_with(default_qwen3_asr_factory()?, names, cache, verify, out)
+                fetch_fitting(&default_qwen3_asr_factory()?, name, fit, cache)
             }
             AsrKit::Asr(AsrFamily::Voxtral) => {
-                fetch_with(default_voxtral_factory()?, names, cache, verify, out)
+                fetch_fitting(&default_voxtral_factory()?, name, fit, cache)
             }
             AsrKit::Asr(AsrFamily::Whisper) => {
-                fetch_with(default_whisper_factory()?, names, cache, verify, out)
+                fetch_fitting(&default_whisper_factory()?, name, fit, cache)
             }
-            AsrKit::Diarizer => {
-                fetch_with(default_sortformer_factory()?, names, cache, verify, out)
-            }
+            AsrKit::Diarizer => fetch_fitting(&default_sortformer_factory()?, name, fit, cache),
         }
     }
-}
-
-/// [`AsrKit::fetch`] through one kit's factory: each name's plan (a
-/// path's vocabulary is the one its checkpoint's layout selects, and a
-/// name's checkpoint must scan as its prefab), then every resource of it.
-pub fn fetch_with<H: ConstructInit>(
-    factory: BuildFactory<H>,
-    names: &[String],
-    cache: &ResourceCache,
-    verify: bool,
-    out: &mut impl Write,
-) -> BunsenResult<()> {
-    let w = |e| sys_at("write to", "stdout")(e);
-    for name in names {
-        let (id, loaded) = factory.fetch(name, cache)?;
-        writeln!(out, "{id}:").map_err(w)?;
-        for (key, part) in loaded.iter() {
-            writeln!(
-                out,
-                "  {key}: {} ({})",
-                part.path.display(),
-                part.provenance
-            )
-            .map_err(w)?;
-            if verify {
-                match loaded.map.get(key).and_then(|r| r.sha256.as_deref()) {
-                    Some(sha256) => {
-                        verify_sha256(&part.path, sha256)?;
-                        writeln!(out, "    sha256 {sha256} ok").map_err(w)?;
-                    }
-                    None => {
-                        writeln!(out, "    (unpinned; no digest to verify against)").map_err(w)?
-                    }
-                }
-            }
-        }
-    }
-    Ok(())
 }
 
 /// Loads `deferred` under `policy`, logging what it is and where its files
@@ -488,7 +446,6 @@ mod tests {
         }
         .init()
         .unwrap();
-        let mut out = Vec::new();
         for kit in [
             AsrKit::Asr(AsrFamily::Parakeet),
             AsrKit::Asr(AsrFamily::Qwen3Asr),
@@ -496,9 +453,9 @@ mod tests {
             AsrKit::Asr(AsrFamily::Whisper),
             AsrKit::Diarizer,
         ] {
-            let unknown = kit.fetch(&["no/such-model".into()], &cache, false, &mut out);
+            let unknown = kit.fetch("no/such-model", None, &cache);
             assert!(unknown.is_err(), "{}", kit.name());
-            let known = kit.fetch(&[kit.default_model().into()], &cache, false, &mut out);
+            let known = kit.fetch(kit.default_model(), None, &cache);
             assert!(known.is_err(), "{} fetched offline", kit.name());
         }
         assert!(cache.cached_files(&Default::default()).unwrap().is_empty());

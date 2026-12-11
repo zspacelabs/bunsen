@@ -13,7 +13,10 @@ use bunsen::{
             resolve::ResolvedBuild,
         },
         formats::LoadPolicy,
-        resources::ResourceCache,
+        resources::{
+            LoadedResourceSet,
+            ResourceCache,
+        },
     },
     errors::{
         BunsenError,
@@ -121,24 +124,20 @@ impl TtsFamily {
         })
     }
 
-    /// Every file of `name` brought into `cache`: each key and its path.
+    /// Brings every file of `name` into `cache`: the build's id, and what
+    /// the cache holds for it.
     ///
     /// # Errors
-    /// As the factory's and the cache's.
+    /// As the factory's [`fetch`](bunsen::data::builds::BuildFactory::fetch).
     pub fn fetch(
         self,
         name: &str,
         cache: &ResourceCache,
-    ) -> BunsenResult<(String, Vec<(String, std::path::PathBuf)>)> {
-        let (id, loaded) = match self {
-            Self::Zonos3 => default_zonos3_factory()?.fetch(name, cache)?,
-            Self::Qwen3Tts => default_qwen3_tts_factory()?.fetch(name, cache)?,
-        };
-        let parts = loaded
-            .iter()
-            .map(|(key, part)| (key.to_string(), part.path.clone()))
-            .collect();
-        Ok((id, parts))
+    ) -> BunsenResult<(String, LoadedResourceSet)> {
+        match self {
+            Self::Zonos3 => default_zonos3_factory()?.fetch(name, cache),
+            Self::Qwen3Tts => default_qwen3_tts_factory()?.fetch(name, cache),
+        }
     }
 
     /// `model` loaded on `device` under `policy`, and its driver over it,

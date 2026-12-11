@@ -1,16 +1,11 @@
 //! `asr family <family> fetch` and `asr diarize fetch`.
 
 use bunsen::errors::BunsenResult;
-use bunsen_app::{
-    cache::WeightsCacheArgs,
-    logging::{
-        LevelFilter,
-        LogArgs,
-        LogPolicy,
-    },
-};
 
-use crate::asr::AsrKit;
+use crate::{
+    asr::AsrKit,
+    support::FetchArgs,
+};
 
 /// Brings every file of the named models into the weights cache, fetching
 /// what is not local, and prints where each one is: a deployment that
@@ -18,14 +13,7 @@ use crate::asr::AsrKit;
 #[derive(clap::Args, Debug)]
 pub struct AsrKitFetchCommand {
     #[clap(flatten)]
-    pub logging: LogArgs,
-
-    #[clap(flatten)]
-    pub cache: WeightsCacheArgs,
-
-    /// Re-hash each pinned file once it is local, the cached ones included.
-    #[arg(long)]
-    pub verify: bool,
+    fetch: FetchArgs,
 
     /// Model names, as `--model` takes them (`list` shows them).
     #[arg(required = true)]
@@ -37,14 +25,7 @@ impl AsrKitFetchCommand {
         &self,
         kit: AsrKit,
     ) -> BunsenResult<()> {
-        self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
-        let cache = self.cache.init()?;
-        kit.fetch(
-            &self.names,
-            &cache,
-            self.verify,
-            &mut std::io::stdout().lock(),
-        )
+        self.fetch
+            .run(&self.names, |name, fit, cache| kit.fetch(name, fit, cache))
     }
 }

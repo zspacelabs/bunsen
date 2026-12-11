@@ -4,14 +4,6 @@ use bunsen::{
     errors::BunsenResult,
     kits::speech::vad::silero_vad::pretrained::default_silero_factory,
 };
-use bunsen_app::{
-    cache::WeightsCacheArgs,
-    logging::{
-        LevelFilter,
-        LogArgs,
-        LogPolicy,
-    },
-};
 
 use crate::{
     asr::{
@@ -20,10 +12,13 @@ use crate::{
         Emission,
         Mode,
         construct_config,
-        fetch_with,
         lookup,
     },
-    support::ModelFitArgs,
+    support::{
+        FetchArgs,
+        fetch_fitting,
+        print_fetched,
+    },
 };
 
 /// Brings every file the named presets run into the weights cache, and
@@ -33,17 +28,7 @@ use crate::{
 #[derive(clap::Args, Debug)]
 pub struct AsrPresetsFetchCommand {
     #[clap(flatten)]
-    logging: LogArgs,
-
-    #[clap(flatten)]
-    cache: WeightsCacheArgs,
-
-    #[clap(flatten)]
-    fit: ModelFitArgs,
-
-    /// Re-hash each pinned file once it is local, the cached ones included.
-    #[arg(long)]
-    verify: bool,
+    fetch: FetchArgs,
 
     /// Presets, by name or alias (`presets` lists them).
     #[arg(required = true)]
@@ -52,10 +37,7 @@ pub struct AsrPresetsFetchCommand {
 
 impl AsrPresetsFetchCommand {
     pub fn run(&self) -> BunsenResult<()> {
-        self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
-        let cache = self.cache.init()?;
-        let fit = self.fit.fit()?;
+        let (cache, fit) = self.fetch.open()?;
         let mut models: Vec<(AsrFamily, String)> = Vec::new();
         let mut vad = false;
         for name in &self.names {
@@ -69,18 +51,16 @@ impl AsrPresetsFetchCommand {
                 vad |= recipe.emission != Emission::Offline;
             }
         }
+        // The presets chose the models, held to the fit already.
         let mut out = std::io::stdout().lock();
         for (family, model) in models {
-            AsrKit::Asr(family).fetch(&[model], &cache, self.verify, &mut out)?;
+            let (id, loaded) = AsrKit::Asr(family).fetch(&model, None, &cache)?;
+            print_fetched(&mut out, &id, &loaded, self.fetch.verify)?;
         }
         if vad {
-            fetch_with(
-                default_silero_factory()?,
-                &[construct_config().vad.clone()],
-                &cache,
-                self.verify,
-                &mut out,
-            )?;
+            let vad_model = &construct_config().vad;
+            let (id, loaded) = fetch_fitting(&default_silero_factory()?, vad_model, None, &cache)?;
+            print_fetched(&mut out, &id, &loaded, self.fetch.verify)?;
         }
         Ok(())
     }

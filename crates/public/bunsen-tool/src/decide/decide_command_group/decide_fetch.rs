@@ -4,18 +4,10 @@ use bunsen::{
     errors::BunsenResult,
     kits::language::decision::laya::pretrained::default_laya_factory,
 };
-use bunsen_app::{
-    cache::WeightsCacheArgs,
-    logging::{
-        LogArgs,
-        LogPolicy,
-    },
-};
-use log::LevelFilter;
 
 use crate::{
     decide::choose_decide_model,
-    support::ModelFitArgs,
+    support::FetchArgs,
 };
 
 /// Fetches checkpoints into the weights cache.
@@ -26,13 +18,7 @@ use crate::{
 #[derive(clap::Args, Debug)]
 pub struct DecideFetchCommand {
     #[clap(flatten)]
-    logging: LogArgs,
-
-    #[clap(flatten)]
-    cache: WeightsCacheArgs,
-
-    #[clap(flatten)]
-    fit: ModelFitArgs,
+    fetch: FetchArgs,
 
     /// Checkpoint names, as `--model` takes them (`list` shows them).
     #[arg(required = true)]
@@ -41,19 +27,10 @@ pub struct DecideFetchCommand {
 
 impl DecideFetchCommand {
     pub fn run(&self) -> BunsenResult<()> {
-        self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
-        let cache = self.cache.init()?;
         let factory = default_laya_factory()?;
-        let fit = self.fit.fit()?;
-        for name in &self.names {
-            let name = choose_decide_model(std::slice::from_ref(name), &Default::default(), fit)?;
-            let (id, loaded) = factory.fetch(&name, &cache)?;
-            println!("{id}:");
-            for (key, part) in loaded.iter() {
-                println!("  {key}: {}", part.path.display());
-            }
-        }
-        Ok(())
+        self.fetch.run(&self.names, |name, fit, cache| {
+            let name = choose_decide_model(&[name.to_string()], &Default::default(), fit)?;
+            factory.fetch(&name, cache)
+        })
     }
 }
