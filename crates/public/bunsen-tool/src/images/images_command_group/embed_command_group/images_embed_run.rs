@@ -11,13 +11,11 @@ use bunsen::{
     kits::images::support::eval::try_load_eval_batch,
 };
 use bunsen_app::{
-    cache::WeightsCacheArgs,
-    device::BackendArgs,
-    logging::{
-        LogArgs,
-        LogPolicy,
+    logging::LogPolicy,
+    run::{
+        ModelRun,
+        ModelRunArgs,
     },
-    precision::MinPrecisionArgs,
 };
 use log::LevelFilter;
 
@@ -30,18 +28,7 @@ use crate::images::{
 #[derive(clap::Args, Debug)]
 pub struct ImagesEmbedRunCommand {
     #[clap(flatten)]
-    logging: LogArgs,
-
-    #[clap(flatten)]
-    cache: WeightsCacheArgs,
-
-    /// The device.
-    #[clap(flatten)]
-    device: BackendArgs,
-
-    /// The narrowest float the checkpoint's weights are placed in.
-    #[clap(flatten)]
-    precision: MinPrecisionArgs,
+    run: ModelRunArgs,
 
     /// The checkpoint: a name `images classify list` shows, or
     /// `hf:timm/<repo>`.
@@ -63,11 +50,14 @@ pub struct ImagesEmbedRunCommand {
 impl ImagesEmbedRunCommand {
     /// Embeds the images and writes their features.
     pub fn run(&self) -> BunsenResult<()> {
-        self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
-        let cache = self.cache.init()?;
-        let device = self.device.open()?;
-        let loaded = load_image_model(&self.model, &cache, &device, self.precision.load_policy())?;
+        let ModelRun {
+            cache,
+            device,
+            policy,
+        } = self
+            .run
+            .start(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+        let loaded = load_image_model(&self.model, &cache, &device, policy)?;
         let batch = try_load_eval_batch(&loaded.card.transform, &self.images, &device)?;
         let features = loaded
             .model

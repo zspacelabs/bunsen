@@ -1,11 +1,8 @@
 //! `decide run`.
 
-use std::{
-    io::Read,
-    path::{
-        Path,
-        PathBuf,
-    },
+use std::path::{
+    Path,
+    PathBuf,
 };
 
 use bunsen::{
@@ -26,13 +23,11 @@ use bunsen::{
     },
 };
 use bunsen_app::{
-    cache::WeightsCacheArgs,
-    device::BackendArgs,
-    logging::{
-        LogArgs,
-        LogPolicy,
+    logging::LogPolicy,
+    run::{
+        ModelRun,
+        ModelRunArgs,
     },
-    precision::MinPrecisionArgs,
 };
 use burn::tensor::Device;
 use log::LevelFilter;
@@ -45,6 +40,7 @@ use crate::{
     support::{
         ChooseArgs,
         Format,
+        file_or_stdin,
         with_patch,
         with_presets,
     },
@@ -54,20 +50,7 @@ use crate::{
 #[derive(clap::Args, Debug)]
 pub struct DecideRunCommand {
     #[clap(flatten)]
-    logging: LogArgs,
-
-    #[clap(flatten)]
-    cache: WeightsCacheArgs,
-
-    /// The device. The checkpoint loads at the precision it ships in (f16)
-    /// where the device accelerates it, else in f32
-    /// (`LoadPolicy::performance`); `--min-precision` puts a floor under that.
-    #[clap(flatten)]
-    device: BackendArgs,
-
-    /// The narrowest float the checkpoint's weights are placed in.
-    #[clap(flatten)]
-    precision: MinPrecisionArgs,
+    run: ModelRunArgs,
 
     /// The checkpoint, chosen among Laya's builds by `--model` and
     /// `--select`; the default checkpoint when nothing is named.
@@ -86,20 +69,23 @@ impl DecideRunCommand {
     /// Answers the request; first, `--select-help` and `--model list`
     /// ([`ChooseArgs::answer_early`]).
     pub fn run(&self) -> BunsenResult<()> {
-        self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+        self.run
+            .init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         let fit = || {
             self.choose
-                .open_fit(&self.device, self.precision.load_policy())
+                .open_fit(&self.run.device, self.run.load_policy())
         };
         if self.choose.answer_early(decide_menu, fit, &[])? {
             return Ok(());
         }
         let request = read_request(self.input.as_deref())?;
-        let cache = self.cache.init()?;
-        let device = self.device.open()?;
+        let ModelRun {
+            cache,
+            device,
+            policy,
+        } = self.run.open()?;
         let flags = self.choose.flags(&[])?;
-        let fit = self.choose.fit(&device, self.precision.load_policy());
+        let fit = self.choose.fit(&device, policy);
         let mut model = choose_decide_model(&self.choose.model, &flags, fit)?;
         if !flags.presets.presets.is_empty() {
             let presets: Vec<&str> = flags.presets.presets.iter().map(String::as_str).collect();
@@ -108,12 +94,7 @@ impl DecideRunCommand {
         if let Some(patch) = self.choose.patch()? {
             model = with_patch(&model, &patch)?;
         }
-        let construct = default_laya_factory()?.load_construct(
-            &model,
-            &cache,
-            &device,
-            self.precision.load_policy(),
-        )?;
+        let construct = default_laya_factory()?.load_construct(&model, &cache, &device, policy)?;
         let answers = decide(&construct, &request, &device)?;
         print!("{}", self.format.render(&answers, "the results")?);
         Ok(())
@@ -126,19 +107,7 @@ impl DecideRunCommand {
 /// [`InvalidResource`](bunsen::errors::BunsenErrorKind::InvalidResource) for
 /// a document that is not a request; a read's failure.
 fn read_request(path: Option<&Path>) -> BunsenResult<LayaRequest> {
-    let (text, source) = match path {
-        Some(path) => (
-            std::fs::read_to_string(path).map_err(sys_at("read", path))?,
-            path.display().to_string(),
-        ),
-        None => {
-            let mut text = String::new();
-            std::io::stdin()
-                .read_to_string(&mut text)
-                .map_err(sys_at("read", "stdin"))?;
-            (text, "stdin".to_string())
-        }
-    };
+    let (text, source) = file_or_stdin(path)?;
     parse_request(&text).map_err(|e| e.context(source))
 }
 

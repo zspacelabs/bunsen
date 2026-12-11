@@ -18,17 +18,15 @@ use bunsen::{
     ops::transformers::attention::KVCacheStorage,
 };
 use bunsen_app::{
-    cache::WeightsCacheArgs,
-    device::{
-        BackendArgs,
-        DeviceSession,
-    },
+    device::DeviceSession,
     logging::{
         LevelFilter,
-        LogArgs,
         LogPolicy,
     },
-    precision::MinPrecisionArgs,
+    run::{
+        ModelRun,
+        ModelRunArgs,
+    },
 };
 
 use crate::{
@@ -59,21 +57,7 @@ use crate::{
 #[derive(clap::Args, Debug)]
 pub struct ChatGenerateFlags {
     #[clap(flatten)]
-    logging: LogArgs,
-
-    #[clap(flatten)]
-    cache: WeightsCacheArgs,
-
-    /// The device. The checkpoint loads at the precision it ships in where
-    /// the device accelerates it, else in f32: Qwen3's bf16 on cuda and
-    /// metal, f32 on vulkan, wgpu and the CPU (`LoadPolicy::performance`);
-    /// `--min-precision` puts a floor under that.
-    #[clap(flatten)]
-    device: BackendArgs,
-
-    /// The narrowest float the checkpoint's weights are placed in.
-    #[clap(flatten)]
-    precision: MinPrecisionArgs,
+    run: ModelRunArgs,
 
     /// The checkpoint, chosen among the family's builds (outside `family`,
     /// every chat family's) by `--model` and `--select`, the presets
@@ -176,7 +160,7 @@ impl ChatGenerateFlags {
             || chat_menu(family),
             || {
                 self.choose
-                    .open_fit(&self.device, self.precision.load_policy())
+                    .open_fit(&self.run.device, self.run.load_policy())
             },
             presets,
         )
@@ -192,14 +176,17 @@ impl ChatGenerateFlags {
         family: Option<ChatModelFamily>,
         presets: &[(&str, &str)],
     ) -> BunsenResult<(DeviceSession, LoadedChat, String, BuildSummary)> {
-        self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
-        let cache = self.cache.init()?;
-        let device = self.device.open()?;
+        self.run
+            .init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+        let ModelRun {
+            cache,
+            device,
+            policy,
+        } = self.run.open()?;
         if let Some(seed) = self.seed {
             device.seed(seed);
         }
-        let fit = self.choose.fit(&device, self.precision.load_policy());
+        let fit = self.choose.fit(&device, policy);
         let (family, mut name, presets) = self.checkpoint(family, presets, fit)?;
         if !presets.is_empty() {
             let presets: Vec<&str> = presets.iter().map(String::as_str).collect();
@@ -208,7 +195,7 @@ impl ChatGenerateFlags {
         if let Some(patch) = self.choose.patch()? {
             name = with_patch(&name, &patch)?;
         }
-        let (chat, build) = family.load(&name, &cache, &device, self.precision.load_policy())?;
+        let (chat, build) = family.load(&name, &cache, &device, policy)?;
         Ok((device, chat, name, build))
     }
 

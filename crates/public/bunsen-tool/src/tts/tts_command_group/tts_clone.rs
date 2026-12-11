@@ -6,10 +6,7 @@ use bunsen::{
     errors::BunsenResult,
     kits::speech::tts::driver::TtsVoiceReference,
 };
-use bunsen_app::logging::{
-    LogArgs,
-    LogPolicy,
-};
+use bunsen_app::logging::LogPolicy;
 use log::LevelFilter;
 
 use super::{
@@ -25,9 +22,6 @@ use crate::tts::{
 /// Clones a voice from clips: `tts collect-voice`, then `tts build-voice`.
 #[derive(clap::Args, Debug)]
 pub struct TtsCloneCommand {
-    #[clap(flatten)]
-    logging: LogArgs,
-
     /// The reference directory to make, new or empty.
     ///
     /// The voice can be built again from it, for another checkpoint.
@@ -62,8 +56,9 @@ impl TtsCloneCommand {
     /// # Errors
     /// As [`TtsVoiceReference::collect`] and [`build_voice_file`].
     pub fn run(&self) -> BunsenResult<()> {
-        self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+        self.model
+            .run
+            .init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         if self.model.answer_early()? {
             return Ok(());
         }

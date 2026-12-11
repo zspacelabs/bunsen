@@ -1,9 +1,6 @@
 //! `generate`.
 
-use std::io::{
-    Read,
-    Write,
-};
+use std::io::Write;
 
 use bunsen::{
     errors::{
@@ -14,14 +11,14 @@ use bunsen::{
     kits::support::decoding::SearchConfig,
 };
 use bunsen_app::{
-    cache::WeightsCacheArgs,
-    device::BackendArgs,
     logging::{
         LevelFilter,
-        LogArgs,
         LogPolicy,
     },
-    precision::MinPrecisionArgs,
+    run::{
+        ModelRun,
+        ModelRunArgs,
+    },
 };
 
 use crate::{
@@ -38,6 +35,7 @@ use crate::{
     support::{
         ChooseArgs,
         log_build,
+        text_or_stdin,
         with_patch,
         with_presets,
     },
@@ -47,21 +45,7 @@ use crate::{
 #[derive(clap::Args, Debug)]
 pub struct GenerateCommand {
     #[clap(flatten)]
-    logging: LogArgs,
-
-    #[clap(flatten)]
-    cache: WeightsCacheArgs,
-
-    /// The device. The checkpoint loads at the precision it ships in where
-    /// the device accelerates it, else in f32: bf16 on cuda and metal, f32 on
-    /// vulkan, wgpu and the CPU (`LoadPolicy::performance`); `--min-precision`
-    /// puts a floor under that.
-    #[clap(flatten)]
-    device: BackendArgs,
-
-    /// The narrowest float the checkpoint's weights are placed in.
-    #[clap(flatten)]
-    precision: MinPrecisionArgs,
+    run: ModelRunArgs,
 
     /// The checkpoint, chosen among every text family's builds by `--model`
     /// and `--select`: a row, or a row's training checkpoint as
@@ -112,31 +96,24 @@ impl GenerateCommand {
     /// # Errors
     /// As choosing, loading and decoding.
     pub fn run(&self) -> BunsenResult<()> {
-        self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+        self.run
+            .init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         let fit = || {
             self.choose
-                .open_fit(&self.device, self.precision.load_policy())
+                .open_fit(&self.run.device, self.run.load_policy())
         };
         if self.choose.answer_early(generate_menu, fit, &[])? {
             return Ok(());
         }
-        let prompt = match &self.prompt {
-            Some(prompt) => prompt.clone(),
-            None => {
-                let mut text = String::new();
-                std::io::stdin()
-                    .read_to_string(&mut text)
-                    .map_err(sys_at("read", "stdin"))?;
-                text
-            }
-        };
-        let cache = self.cache.init()?;
-        let device = self.device.open()?;
+        let prompt = text_or_stdin(self.prompt.as_deref())?;
+        let ModelRun {
+            cache,
+            device,
+            policy,
+        } = self.run.open()?;
         if let Some(seed) = self.seed {
             device.seed(seed);
         }
-        let policy = self.precision.load_policy();
         let flags = self.choose.flags(&[])?;
         let fit = self.choose.fit(&device, policy);
         let mut name = generate_menu()?

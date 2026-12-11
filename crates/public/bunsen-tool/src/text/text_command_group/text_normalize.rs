@@ -1,17 +1,13 @@
 //! `text normalize`.
 
 use std::{
-    io::{
-        Read,
-        Write,
-    },
+    io::Write,
     path::PathBuf,
 };
 
 use bunsen::{
     errors::{
         BunsenResult,
-        sys_at,
         sys_op,
     },
     kits::support::text::{
@@ -26,6 +22,8 @@ use bunsen_app::logging::{
     LogPolicy,
 };
 use log::LevelFilter;
+
+use crate::support::file_or_stdin;
 
 /// Normalizes a text, to stdout.
 #[derive(clap::Args, Debug)]
@@ -75,17 +73,10 @@ impl TextNormalizeCommand {
 
     /// The text: `--file`'s, the arguments, or stdin.
     fn read_text(&self) -> BunsenResult<String> {
-        if let Some(path) = &self.file {
-            return std::fs::read_to_string(path).map_err(sys_at("read", path));
+        if self.file.is_some() || self.text.is_empty() {
+            return Ok(file_or_stdin(self.file.as_deref())?.0);
         }
-        if !self.text.is_empty() {
-            return Ok(self.text.join(" "));
-        }
-        let mut text = String::new();
-        std::io::stdin()
-            .read_to_string(&mut text)
-            .map_err(sys_at("read", "stdin"))?;
-        Ok(text)
+        Ok(self.text.join(" "))
     }
 
     /// The normalizers, one stage each, in order.
