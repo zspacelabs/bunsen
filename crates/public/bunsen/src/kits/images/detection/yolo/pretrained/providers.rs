@@ -23,6 +23,9 @@ pub const YOLO_DET_CONTRACT: &str = include_str!("contract.yml");
 /// catalog's `$contracts`: the kit's `catalog:` rows are its builds.
 pub const YOLO_DET_CATALOG_CONTRACT: &str = "yolo-detector";
 
+/// The detector a caller loads when it names none.
+pub const DEFAULT_YOLO_DET_MODEL: &str = "ultralytics/yolov8n";
+
 /// The kit's compiled-in providers: the catalog provider of its rows
 /// (`ultralytics/yolov8n`), each a release file in the geometry it states.
 pub fn default_yolo_det_providers() -> Vec<Arc<dyn BuildProvider>> {

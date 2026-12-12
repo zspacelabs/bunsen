@@ -1,6 +1,7 @@
 //! The pretrained pathway the image kits share: timm's and Ultralytics'.
 
 use alloc::{
+    boxed::Box,
     format,
     sync::Arc,
 };
@@ -11,14 +12,18 @@ use burn::tensor::Device;
 use crate::{
     data::{
         builds::{
+            BuildFactory,
             BuildRef,
             CONFIG,
             ConstructInit,
             GEOMETRY,
+            KitFactory,
+            kit_named,
         },
         formats::LoadPolicy,
         resources::{
             LoadedResourceSet,
+            ResourceCache,
             ResourceSet,
         },
     },
@@ -34,6 +39,7 @@ use crate::{
             ImageModelCard,
             ImageModelConstruct,
         },
+        dense::ImageDensePredictor,
         timm::interop::{
             TimmModelConfigMirror,
             timm_model_config_from_path,
@@ -207,6 +213,58 @@ impl<C: ImageKitContract> ConstructInit for ImageConstructConfig<C> {
         let model = C::load(loaded, &config, device, load)?;
         Ok(Arc::new(ImageModelConstruct { model, card }))
     }
+}
+
+/// One dense prediction kit's pretrained pathway, type-erased: a
+/// [`KitFactory`] that loads its checkpoints as any kit's
+/// [`ImageDensePredictor`]. A detection, segmentation or depth kit's
+/// factory is one; each task's table lists its kits
+/// ([`detector_kit_factories`](crate::kits::images::detection::pretrained::detector_kit_factories),
+/// [`segmenter_kit_factories`](crate::kits::images::segmentation::pretrained::segmenter_kit_factories),
+/// [`depth_kit_factories`](crate::kits::images::depth::pretrained::depth_kit_factories)).
+pub trait DensePredictorKitFactory: KitFactory {
+    /// The checkpoint `name`, loaded on `device` under `policy`: the model as
+    /// any kit's dense predictor, and its card.
+    ///
+    /// # Errors
+    /// As [`BuildFactory::load_construct`].
+    fn load(
+        &self,
+        name: &str,
+        cache: &ResourceCache,
+        device: &Device,
+        policy: LoadPolicy,
+    ) -> BunsenResult<(Box<dyn ImageDensePredictor>, ImageModelCard)>;
+}
+
+impl<C> DensePredictorKitFactory for BuildFactory<ImageConstructConfig<C>>
+where
+    C: ImageKitContract,
+    C::Model: ImageDensePredictor + Clone + 'static,
+{
+    fn load(
+        &self,
+        name: &str,
+        cache: &ResourceCache,
+        device: &Device,
+        policy: LoadPolicy,
+    ) -> BunsenResult<(Box<dyn ImageDensePredictor>, ImageModelCard)> {
+        let construct = Arc::unwrap_or_clone(self.load_construct(name, cache, device, policy)?);
+        Ok((Box::new(construct.model), construct.card))
+    }
+}
+
+/// The kit a checkpoint name loads through, among `kits`: the one whose
+/// catalog names it ([`kit_named`]); else the first, whose factory then says
+/// what it is missing.
+///
+/// # Panics
+/// When `kits` is empty.
+pub fn dense_kit_for<'k>(
+    kits: &'k [Box<dyn DensePredictorKitFactory>],
+    name: &str,
+) -> &'k dyn DensePredictorKitFactory {
+    kit_named(kits, name).unwrap_or_else(|| kits.first().expect("a dense kit").as_ref())
 }
 
 /// A timm image kit's compiled-in providers, in search order: the built-in

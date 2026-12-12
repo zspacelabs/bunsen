@@ -13,9 +13,12 @@ use bunsen::{
         BunsenError,
         BunsenResult,
     },
-    kits::images::depth::driver::{
-        DepthMap,
-        try_estimate_depth_files,
+    kits::images::depth::{
+        driver::{
+            DepthMap,
+            try_estimate_depth_files,
+        },
+        yolo::pretrained::DEFAULT_YOLO_DEPTH_MODEL,
     },
 };
 use bunsen_app::run::ModelRun;
@@ -23,8 +26,8 @@ use serde::Serialize;
 
 use crate::{
     images::{
-        DEFAULT_DEPTH_ESTIMATOR,
-        load_depth_estimator,
+        ImageTask,
+        load_dense_model,
         output::{
             ImagesRunArgs,
             OutputDir,
@@ -42,7 +45,7 @@ pub struct ImagesDepthRunCommand {
     run: ImagesRunArgs,
 
     /// The checkpoint: a name `images depth list` shows.
-    #[arg(long, default_value = DEFAULT_DEPTH_ESTIMATOR)]
+    #[arg(long, default_value = DEFAULT_YOLO_DEPTH_MODEL)]
     model: String,
 
     /// The depth map files to write, in `--map-dir`: any of them.
@@ -201,7 +204,7 @@ impl ImagesDepthRunCommand {
             device,
             policy,
         } = self.run.start()?;
-        let loaded = load_depth_estimator(&self.model, &cache, &device, policy)?;
+        let loaded = load_dense_model(ImageTask::Depth, &self.model, &cache, &device, policy)?;
         let map_dir = OutputDir::try_open(self.map_dir.as_deref(), &self.run.images, "map files")?;
         let maps = try_estimate_depth_files(
             loaded.model.as_ref(),

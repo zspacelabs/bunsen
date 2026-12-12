@@ -23,6 +23,9 @@ pub const YOLO_DEPTH_CONTRACT: &str = include_str!("contract.yml");
 /// catalog's `$contracts`: the kit's `catalog:` rows are its builds.
 pub const YOLO_DEPTH_CATALOG_CONTRACT: &str = "yolo-depth-estimator";
 
+/// The depth estimator a caller loads when it names none.
+pub const DEFAULT_YOLO_DEPTH_MODEL: &str = "ultralytics/yolo26n-depth";
+
 /// The kit's compiled-in providers: the catalog provider of its rows
 /// (`ultralytics/yolo26n-depth`), each a release file in the geometry it
 /// states.

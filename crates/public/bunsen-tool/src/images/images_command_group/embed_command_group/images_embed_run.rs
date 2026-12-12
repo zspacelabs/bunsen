@@ -7,12 +7,14 @@ use bunsen::{
         BunsenError,
         BunsenResult,
     },
-    kits::images::support::eval::try_load_eval_batch,
+    kits::images::{
+        classification::pretrained::DEFAULT_IMAGE_CLASSIFIER_MODEL,
+        support::eval::try_load_eval_batch,
+    },
 };
 use bunsen_app::run::ModelRun;
 
 use crate::images::{
-    DEFAULT_IMAGE_MODEL,
     load_image_model,
     output::{
         ImagesRunArgs,
@@ -28,7 +30,7 @@ pub struct ImagesEmbedRunCommand {
 
     /// The checkpoint: a name `images classify list` shows, or
     /// `hf:timm/<repo>`.
-    #[arg(long, default_value = DEFAULT_IMAGE_MODEL)]
+    #[arg(long, default_value = DEFAULT_IMAGE_CLASSIFIER_MODEL)]
     model: String,
 
     /// The safetensors file to write.

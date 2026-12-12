@@ -14,6 +14,7 @@ use crate::{
         builds::{
             BuildFactory,
             KitFactory,
+            kit_named,
         },
         formats::LoadPolicy,
         pretrained::Prefabs,
@@ -94,6 +95,9 @@ where
     }
 }
 
+/// The image classifier a caller loads when it names none.
+pub const DEFAULT_IMAGE_CLASSIFIER_MODEL: &str = "timm/resnet50.a1_in1k";
+
 /// Every image classification kit's factory, in the order a listing shows
 /// them: the conv nets, then the transformers. A new kit is one entry here.
 ///
@@ -130,11 +134,8 @@ pub fn image_kit_for<'k>(
     kits: &'k [Box<dyn ImageKitFactory>],
     name: &str,
 ) -> &'k dyn ImageKitFactory {
-    if let Some(kit) = kits.iter().find(|kit| {
-        kit.lookup(name)
-            .is_ok_and(|(provider, _)| provider == "catalog")
-    }) {
-        return kit.as_ref();
+    if let Some(kit) = kit_named(kits, name) {
+        return kit;
     }
     let repo = name.rsplit('/').next().unwrap_or(name);
     let architecture = repo.split('.').next().unwrap_or(repo);

@@ -23,6 +23,9 @@ pub const YOLO_SEM_CONTRACT: &str = include_str!("contract.yml");
 /// catalog's `$contracts`: the kit's `catalog:` rows are its builds.
 pub const YOLO_SEM_CATALOG_CONTRACT: &str = "yolo-semantic-segmenter";
 
+/// The semantic segmenter a caller loads when it names none.
+pub const DEFAULT_YOLO_SEM_MODEL: &str = "ultralytics/yolo26n-sem";
+
 /// The kit's compiled-in providers: the catalog provider of its rows
 /// (`ultralytics/yolo26n-sem`), each a release file in the geometry it
 /// states.
