@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.48.0](https://github.com/zspacelabs/bunsen/compare/bunsen-fetch-v0.47.0...bunsen-fetch-v0.48.0) - 2026-12-12
+
+### Added
+
+- *(catalog)* `catalog-build`: a catalog layer built from its source, in bunsen ([#1407](https://github.com/zspacelabs/bunsen/pull/1407))
+
 ## [0.46.0](https://github.com/zspacelabs/bunsen/compare/bunsen-fetch-v0.45.0...bunsen-fetch-v0.46.0) - 2026-11-29
 
 ### Added
