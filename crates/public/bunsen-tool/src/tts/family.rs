@@ -7,13 +7,9 @@ use std::{
 
 use bunsen::{
     data::{
-        builds::BuildProvider,
-        catalog::resolve::ResolvedBuild,
+        builds::KitFactory,
         formats::LoadPolicy,
-        resources::{
-            LoadedResourceSet,
-            ResourceCache,
-        },
+        resources::ResourceCache,
     },
     errors::{
         BunsenError,
@@ -26,6 +22,7 @@ use bunsen::{
                 TtsDriverConfig,
                 TtsSynthesizer,
             },
+            pretrained::tts_kit_factories,
             qwen3_tts::{
                 driver::{
                     Qwen3TtsEngine,
@@ -33,6 +30,7 @@ use bunsen::{
                 },
                 pretrained::{
                     DEFAULT_QWEN3_TTS_MODEL,
+                    QWEN3_TTS_KIT,
                     default_qwen3_tts_factory,
                 },
                 prompt::Qwen3TtsTextPlacement,
@@ -45,6 +43,7 @@ use bunsen::{
                 },
                 pretrained::{
                     DEFAULT_ZONOS3_MODEL,
+                    ZONOS3_KIT,
                     default_zonos3_factory,
                 },
             },
@@ -99,42 +98,20 @@ impl TtsFamily {
         }
     }
 
-    /// Its factory's checkpoints by name: each row, by its id.
+    /// Its kit's entry in bunsen's table ([`tts_kit_factories`]): its
+    /// providers, rows and fetch.
     ///
     /// # Errors
-    /// As the factory's.
-    pub fn rows(self) -> BunsenResult<Vec<(String, ResolvedBuild)>> {
-        match self {
-            Self::Zonos3 => default_zonos3_factory()?.rows(),
-            Self::Qwen3Tts => default_qwen3_tts_factory()?.rows(),
-        }
-    }
-
-    /// Its factory's providers, in search order.
-    ///
-    /// # Errors
-    /// As the factory's.
-    pub fn providers(self) -> BunsenResult<Vec<Arc<dyn BuildProvider>>> {
-        Ok(match self {
-            Self::Zonos3 => default_zonos3_factory()?.providers().to_vec(),
-            Self::Qwen3Tts => default_qwen3_tts_factory()?.providers().to_vec(),
-        })
-    }
-
-    /// Brings every file of `name` into `cache`: the build's id, and what
-    /// the cache holds for it.
-    ///
-    /// # Errors
-    /// As the factory's [`fetch`](bunsen::data::builds::BuildFactory::fetch).
-    pub fn fetch(
-        self,
-        name: &str,
-        cache: &ResourceCache,
-    ) -> BunsenResult<(String, LoadedResourceSet)> {
-        match self {
-            Self::Zonos3 => default_zonos3_factory()?.fetch(name, cache),
-            Self::Qwen3Tts => default_qwen3_tts_factory()?.fetch(name, cache),
-        }
+    /// When a kit's factory doesn't build.
+    pub fn kit(self) -> BunsenResult<Box<dyn KitFactory>> {
+        let name = match self {
+            Self::Zonos3 => ZONOS3_KIT,
+            Self::Qwen3Tts => QWEN3_TTS_KIT,
+        };
+        tts_kit_factories()?
+            .into_iter()
+            .find(|kit| kit.kit() == name)
+            .ok_or_else(|| BunsenError::internal(format!("no TTS kit {name}")))
     }
 
     /// `model` loaded on `device` under `policy`, and its driver over it,

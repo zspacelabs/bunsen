@@ -23,12 +23,11 @@ impl TtsListCommand {
             TtsFamily::ALL
                 .into_iter()
                 .map(|family| {
-                    Ok(ListSection {
-                        title: family.name().to_string(),
-                        default: family.default_model().to_string(),
-                        providers: family.providers()?,
-                        rows: family.rows()?,
-                    })
+                    ListSection::of(
+                        family.name(),
+                        family.default_model(),
+                        family.kit()?.as_ref(),
+                    )
                 })
                 .collect()
         })

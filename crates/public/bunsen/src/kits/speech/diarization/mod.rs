@@ -17,11 +17,16 @@
 //!   and short-gap filters), streamed or over a whole recording.
 //! - [`RttmSegment`]: turns as NIST RTTM lines, written and read.
 //!
+//! The diarizer kits' table is [`pretrained`]
+//! ([`diarizer_kit_factories`](pretrained::diarizer_kit_factories), feature
+//! `store`).
+//!
 //! The diarizer kit is [`sortformer`], NVIDIA's Sortformer.
 //!
 //! A diarizer's activity and its turns are on the stream's sample clock: a
 //! turn's times are seconds from the first frame the filter saw.
 
+pub mod pretrained;
 pub mod sortformer;
 
 mod activity;
