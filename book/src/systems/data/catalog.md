@@ -123,7 +123,7 @@ row@revision` shows one.
 
 The catalog also chooses among builds: a selection is a pipeline of stages
 over the builds a command may pick from, which keep, weigh and order them by
-their tags ([`select`](bunsen::data::catalog::select)). `bunsen-tool chat`'s
+their tags ([`select`](bunsen::data::catalog::select)). `bunsen-tool language chat`'s
 `--model` and `--select` (stages in the select language; `--select-help`
 prints it) are stages, `--model list` ranks the builds the command chooses
 among, and `--think` is a shortcut into a build's presets: it keeps only the

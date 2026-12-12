@@ -1,4 +1,4 @@
-//! `tts fetch`.
+//! `speech speak fetch`.
 
 use bunsen::errors::BunsenResult;
 
@@ -12,9 +12,9 @@ use crate::{
 
 /// Fetches checkpoints into the weights cache.
 ///
-/// Each name chooses as `tts run --model` does, held to the device a run
-/// would load it on: a name of several builds the one that fits, a build too
-/// large for it refused (`--ignore-fit` fetches it anyway).
+/// Each name chooses as `speech speak run --model` does, held to the device a
+/// run would load it on: a name of several builds the one that fits, a build
+/// too large for it refused (`--ignore-fit` fetches it anyway).
 #[derive(clap::Args, Debug)]
 pub struct TtsFetchCommand {
     #[clap(flatten)]

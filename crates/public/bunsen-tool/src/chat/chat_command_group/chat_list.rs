@@ -1,4 +1,4 @@
-//! `chat list`.
+//! `language chat list`.
 
 use bunsen::errors::BunsenResult;
 
@@ -10,21 +10,25 @@ use crate::{
     },
 };
 
-/// Lists checkpoints: every family's under `chat list`, one family's under
-/// `chat family <family> list`.
+/// Lists checkpoints, by family.
 #[derive(clap::Args, Debug)]
 pub struct ChatListCommand {
     #[clap(flatten)]
     list: ListArgs,
+
+    /// The family whose checkpoints are listed; every family's when omitted.
+    #[arg(long, value_enum)]
+    family: Option<LmFamily>,
 }
 
 impl ChatListCommand {
-    /// Prints each of `families`' checkpoints, as
+    /// Prints `--family`'s checkpoints, or every family's, as
     /// [`ListArgs::run`](crate::support::ListArgs::run) does.
-    pub fn run(
-        &self,
-        families: &[LmFamily],
-    ) -> BunsenResult<()> {
+    pub fn run(&self) -> BunsenResult<()> {
+        let families = match self.family {
+            Some(family) => vec![family],
+            None => LmFamily::ALL.to_vec(),
+        };
         self.list.run(|| {
             families
                 .iter()

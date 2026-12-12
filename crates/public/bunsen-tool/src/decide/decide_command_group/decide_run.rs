@@ -1,4 +1,4 @@
-//! `decide run`.
+//! `language decide run`.
 
 use std::path::{
     Path,

@@ -1,4 +1,4 @@
-//! The `chat` command group.
+//! The `language chat` command group.
 
 use bunsen::errors::BunsenResult;
 
@@ -7,17 +7,11 @@ use super::{
     chat_list::ChatListCommand,
     chat_repl::ChatReplCommand,
     chat_run::ChatRunCommand,
-    *,
-};
-use crate::chat::{
-    ChatThinkFlags,
-    LmFamily,
 };
 
-/// `bunsen-tool chat`'s commands: `chat <list|fetch|run|repl>` takes a
-/// checkpoint of any family, by its name; `chat family
-/// <qwen3|qwen3.5|gemma|llama|nanochat> <list|fetch|run|repl>` runs one
-/// family's, its own default by default, with only the flags that apply to it.
+/// `bunsen-tool language chat`'s commands: `<list|fetch|run|repl>`, over a
+/// checkpoint of any family by its name, or with `--family`, one family's,
+/// its own default by default.
 #[derive(clap::Args, Debug)]
 pub struct ChatCommandGroup {
     #[clap(subcommand)]
@@ -26,7 +20,7 @@ pub struct ChatCommandGroup {
 
 #[derive(clap::Subcommand, Debug)]
 pub(super) enum ChatSubCommand {
-    /// The checkpoints bunsen knows by name, every family's.
+    /// The checkpoints bunsen knows by name, by family.
     ///
     /// Each one's origin, and each of its files' path in its repo and whether
     /// it is cached.
@@ -34,36 +28,30 @@ pub(super) enum ChatSubCommand {
 
     /// Brings every file of the named checkpoints into the weights cache.
     ///
-    /// Each name is its own family's.
+    /// Each name is its own family's, or `--family`'s.
     Fetch(ChatFetchCommand),
 
     /// Answers one prompt, from the command line or stdin.
     ///
-    /// The checkpoint is the one `--model` names, of whichever family.
-    Run(ChatRunCommand<ChatThinkFlags>),
+    /// The checkpoint is the one `--model` names, of whichever family, or
+    /// `--family`'s default.
+    Run(Box<ChatRunCommand>),
 
     /// Holds a conversation on stdin: `/reset` starts over, `/quit` leaves.
     ///
-    /// The checkpoint is the one `--model` names, of whichever family; end of
-    /// input leaves too.
-    Repl(ChatReplCommand<ChatThinkFlags>),
-
-    /// The model families, each with its own `list`, `fetch`, `run` and `repl`.
-    ///
-    /// Each has its own default checkpoint, and only the flags that apply to
-    /// it.
-    Family(ChatFamilyCommandGroup),
+    /// The checkpoint is the one `--model` names, of whichever family, or
+    /// `--family`'s default; end of input leaves too.
+    Repl(Box<ChatReplCommand>),
 }
 
 impl ChatCommandGroup {
     /// Runs the command.
     pub fn run(&self) -> BunsenResult<()> {
         match &self.command {
-            ChatSubCommand::List(cmd) => cmd.run(&LmFamily::ALL),
-            ChatSubCommand::Fetch(cmd) => cmd.run(None),
-            ChatSubCommand::Run(cmd) => cmd.run(None),
-            ChatSubCommand::Repl(cmd) => cmd.run(None),
-            ChatSubCommand::Family(cmd) => cmd.run(),
+            ChatSubCommand::List(cmd) => cmd.run(),
+            ChatSubCommand::Fetch(cmd) => cmd.run(),
+            ChatSubCommand::Run(cmd) => cmd.run(),
+            ChatSubCommand::Repl(cmd) => cmd.run(),
         }
     }
 }

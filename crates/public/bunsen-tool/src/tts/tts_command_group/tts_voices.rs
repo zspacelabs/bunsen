@@ -1,4 +1,4 @@
-//! `tts voices`.
+//! `speech speak voices`.
 
 use std::io::{
     BufRead,
@@ -74,21 +74,22 @@ pub struct TtsVoicesCommand {
     #[clap(flatten)]
     cache: WeightsCacheArgs,
 
-    /// The checkpoint, chosen as `tts run` chooses it.
+    /// The checkpoint, chosen as `speech speak run` chooses it.
     #[clap(flatten)]
     choose: ChooseArgs,
 
-    /// The device the checkpoint is chosen for, as `tts run` takes it:
+    /// The device the checkpoint is chosen for, as `speech speak run` takes it:
     /// opened only to read its memory.
     #[clap(flatten)]
     device: BackendArgs,
 
     /// The narrowest float the checkpoint's weights would be placed in, as
-    /// `tts run` takes it: what they take on the device.
+    /// `speech speak run` takes it: what they take on the device.
     #[clap(flatten)]
     precision: MinPrecisionArgs,
 
-    /// The family the checkpoint is chosen among, as `tts run` takes it.
+    /// The family the checkpoint is chosen among, as `speech speak run` takes
+    /// it.
     #[arg(long, value_enum)]
     family: Option<TtsFamily>,
 

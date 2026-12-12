@@ -1,4 +1,4 @@
-//! `asr diarize run`.
+//! `speech diarize run`.
 
 use std::{
     path::PathBuf,

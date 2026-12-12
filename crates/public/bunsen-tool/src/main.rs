@@ -1,15 +1,13 @@
-//! `bunsen-tool`: bunsen's models on the command line. `bunsen-tool asr`
-//! is speech to text, by preset or by model family, and who spoke when;
-//! `bunsen-tool tts` is text to speech with ZONOS3-Mini or Qwen3-TTS;
-//! `bunsen-tool chat` chats with a Qwen3, Qwen3.5, Gemma, Llama, nanochat or
-//! `OLMoE` checkpoint; `bunsen-tool generate` continues a text with a base
-//! model; `bunsen-tool decide` answers typed questions about a context with a
-//! Laya decision model; `bunsen-tool images` runs the image tasks; `bunsen-tool
-//! text` normalizes text on its own;
-//! `bunsen-tool cache <path|list|clear>` manages
-//! the weights cache every command loads through; `bunsen-tool summary` lists
-//! the builds it runs, in brief; `bunsen-tool catalog` imports
-//! build catalogs, and dumps, browses, resolves and selects over them.
+//! `bunsen-tool`: bunsen's models on the command line, a command group per
+//! kit area: `bunsen-tool images` runs the image tasks; `bunsen-tool language`
+//! chats, continues a text with a base model, and answers typed questions
+//! about a context; `bunsen-tool speech` transcribes, says who spoke when, and
+//! speaks a text. Beside them, the utilities: `bunsen-tool text` normalizes
+//! text on its own; `bunsen-tool cache <path|list|clear>` manages the weights
+//! cache every command loads through; `bunsen-tool summary` lists the builds
+//! it runs, in brief; `bunsen-tool devices` lists the backends and their
+//! devices; `bunsen-tool catalog` imports build catalogs, and dumps, browses,
+//! resolves and selects over them.
 
 use std::process::ExitCode;
 
@@ -19,16 +17,11 @@ use bunsen_app::{
     catalog::CatalogCommand,
 };
 #[cfg(feature = "speech")]
+use bunsen_tool::speech;
 use bunsen_tool::{
-    asr,
-    tts,
-};
-use bunsen_tool::{
-    chat::ChatCommandGroup,
-    decide::DecideCommandGroup,
     devices::DevicesCommand,
-    generate::GenerateCommand,
     images::ImagesCommandGroup,
+    language::LanguageCommandGroup,
     summary::SummaryCommand,
     support::did_you_mean,
     text::TextCommandGroup,
@@ -41,23 +34,18 @@ use clap::{
 
 /// bunsen's models on the command line.
 ///
-/// `bunsen-tool asr` is speech to text, by preset or by model family, and who
-/// spoke when; `bunsen-tool tts` is text to speech with ZONOS3-Mini or
-/// Qwen3-TTS;
-/// `bunsen-tool chat` chats with a Qwen3, Qwen3.5, Gemma, Llama, nanochat or
-/// `OLMoE` checkpoint; `bunsen-tool generate` continues a text with a base
-/// model; `bunsen-tool decide` answers typed questions about a
-/// context with a Laya decision model; `bunsen-tool images` classifies
-/// images, computes their features, finds the objects in them, labels their
-/// pixels and estimates their depth (`images classify`, `images embed`,
-/// `images detect`, `images segment`, `images depth`); `bunsen-tool text`
-/// normalizes
-/// text on
-/// its own; `bunsen-tool cache` manages the weights
-/// cache every command loads through; `bunsen-tool summary` lists the builds
-/// it runs, in brief; `bunsen-tool devices` lists the backends
-/// and their devices; `bunsen-tool catalog` browses, resolves and selects over
-/// the model catalog.
+/// A command group per kit area: `bunsen-tool images` classifies images,
+/// computes their features, finds the objects in them, labels their pixels and
+/// estimates their depth; `bunsen-tool language` chats with a Qwen3, Qwen3.5,
+/// Gemma, Llama, nanochat or `OLMoE` checkpoint, continues a text with a base
+/// model, and answers typed questions about a context with a Laya decision
+/// model; `bunsen-tool speech` transcribes speech, by preset or by model
+/// family, says who spoke when, and speaks a text with ZONOS3-Mini or
+/// Qwen3-TTS. Beside them, the utilities: `bunsen-tool text` normalizes text on
+/// its own; `bunsen-tool cache` manages the weights cache every command loads
+/// through; `bunsen-tool summary` lists the builds it runs, in brief;
+/// `bunsen-tool devices` lists the backends and their devices; `bunsen-tool
+/// catalog` browses, resolves and selects over the model catalog.
 #[derive(Parser, Debug)]
 #[command(author, version)]
 struct Args {
@@ -67,47 +55,30 @@ struct Args {
 
 #[derive(clap::Subcommand, Debug)]
 enum Command {
-    /// Speech to text, by preset or by model family, and who spoke when.
-    ///
-    /// By preset (`asr transcribe`, `asr live`) or by model family (`asr
-    /// family`), and who spoke when (`asr diarize`).
-    #[cfg(feature = "speech")]
-    Asr(asr::AsrCommandGroup),
-
-    /// Text to speech with ZONOS3-Mini or Qwen3-TTS.
-    ///
-    /// A text spoken to a WAV file or a speaker (`tts run`), the stock voices
-    /// (`tts voices`), and the checkpoints (`tts list`, `tts fetch`).
-    #[cfg(feature = "speech")]
-    Tts(tts::TtsCommandGroup),
-
-    /// Chat with a Qwen3, Qwen3.5, Gemma, Llama, nanochat or `OLMoE`
-    /// checkpoint.
-    ///
-    /// One prompt (`chat run`), a conversation (`chat repl`), and the
-    /// checkpoints (`chat list`, `chat fetch`); `chat family` for one family's.
-    Chat(Box<ChatCommandGroup>),
-
-    /// A text continued by a base model: a prompt in, its continuation out.
-    ///
-    /// Any text family's checkpoint (Olmicro, and its training checkpoints as
-    /// `row@revision`; a Llama, Qwen or Gemma), no chat template.
-    Generate(Box<GenerateCommand>),
-
-    /// Typed questions about a context, answered by a Laya decision model.
-    ///
-    /// Answered with calibrated probabilities: a request (YAML or JSON) in
-    /// (`decide run`), one result per question out; and the checkpoints
-    /// (`decide list`, `decide fetch`).
-    Decide(DecideCommandGroup),
-
     /// Images: classification, features, objects, pixel classes and depth.
     ///
-    /// One command per task: top classes (`images classify`), pooled features
-    /// (`images embed`), objects (`images detect`), a class per pixel (`images
-    /// segment`) and a depth per pixel (`images depth`), each with its
-    /// checkpoints.
+    /// One command group per task: top classes (`images classify`), pooled
+    /// features (`images embed`), objects (`images detect`), a class per pixel
+    /// (`images segment`) and a depth per pixel (`images depth`), each with
+    /// its checkpoints.
     Images(ImagesCommandGroup),
+
+    /// Language models: chat, text continuation and typed decisions.
+    ///
+    /// One command group per task: a chat (`language chat`), a text continued
+    /// by a base model (`language generate`), and typed questions about a
+    /// context answered by a Laya decision model (`language decide`), each with
+    /// its checkpoints.
+    Language(Box<LanguageCommandGroup>),
+
+    /// Speech: to text, who spoke when, and from text.
+    ///
+    /// One command group per task: speech to text, by a preset or a family's
+    /// model (`speech transcribe`), who spoke when (`speech diarize`), and text
+    /// to speech with ZONOS3-Mini or Qwen3-TTS (`speech speak`), each with its
+    /// models.
+    #[cfg(feature = "speech")]
+    Speech(Box<speech::SpeechCommandGroup>),
 
     /// Text normalization on its own: what TTS speaks and WER compares.
     ///
@@ -175,14 +146,10 @@ fn main() -> ExitCode {
 fn run(args: &Args) -> BunsenResult<()> {
     bunsen_app::logging::add_target_prefix(env!("CARGO_CRATE_NAME"));
     match &args.command {
-        #[cfg(feature = "speech")]
-        Command::Asr(cmd) => cmd.run(),
-        #[cfg(feature = "speech")]
-        Command::Tts(cmd) => cmd.run(),
-        Command::Chat(cmd) => cmd.run(),
-        Command::Generate(cmd) => cmd.run(),
-        Command::Decide(cmd) => cmd.run(),
         Command::Images(cmd) => cmd.run(),
+        Command::Language(cmd) => cmd.run(),
+        #[cfg(feature = "speech")]
+        Command::Speech(cmd) => cmd.run(),
         Command::Text(cmd) => cmd.run(),
         Command::Cache(cmd) => cmd.run(),
         Command::Catalog(cmd) => cmd.run(bunsen::data::catalog::builtin_stack()?),
@@ -203,12 +170,14 @@ mod tests {
         Args::command().debug_assert();
     }
 
-    /// `decide`'s commands parse.
+    /// `language`'s commands parse: `decide`'s, `generate`'s and `chat`'s;
+    /// the old top-level commands are gone.
     #[test]
-    fn test_decide_parses() {
+    fn test_language_parses() {
         for argv in [
             &[
                 "bunsen-tool",
+                "language",
                 "decide",
                 "run",
                 "--model",
@@ -217,11 +186,51 @@ mod tests {
                 "json",
                 "req.yml",
             ][..],
-            &["bunsen-tool", "decide", "run"],
-            &["bunsen-tool", "decide", "list", "--urls"],
-            &["bunsen-tool", "decide", "fetch", "laya"],
+            &["bunsen-tool", "language", "decide", "run"],
+            &["bunsen-tool", "language", "decide", "list", "--urls"],
+            &["bunsen-tool", "language", "decide", "fetch", "laya"],
+            &["bunsen-tool", "language", "generate", "run", "Once"],
+            &[
+                "bunsen-tool",
+                "language",
+                "generate",
+                "run",
+                "--family",
+                "llama",
+                "Once",
+            ],
+            &[
+                "bunsen-tool",
+                "language",
+                "generate",
+                "list",
+                "--family",
+                "olmo",
+            ],
+            &[
+                "bunsen-tool",
+                "language",
+                "generate",
+                "fetch",
+                "olmicro-275m-base",
+            ],
+            &["bunsen-tool", "language", "chat", "run", "hi"],
+            &[
+                "bunsen-tool",
+                "language",
+                "chat",
+                "list",
+                "--family",
+                "qwen3",
+            ],
         ] {
             Args::try_parse_from(argv).unwrap_or_else(|e| panic!("{argv:?}: {e}"));
+        }
+        for old in ["decide", "generate", "chat"] {
+            assert!(
+                Args::try_parse_from(["bunsen-tool", old, "list"]).is_err(),
+                "{old}"
+            );
         }
     }
 
@@ -383,14 +392,16 @@ mod tests {
         }
     }
 
-    /// `tts`'s commands parse.
+    /// `speech speak`'s commands parse, and `speech transcribe`'s and
+    /// `speech diarize`'s list; the old top-level commands are gone.
     #[cfg(feature = "speech")]
     #[test]
-    fn test_tts_parses() {
+    fn test_speech_parses() {
         for argv in [
             &[
                 "bunsen-tool",
-                "tts",
+                "speech",
+                "speak",
                 "run",
                 "--voice",
                 "Cillian",
@@ -401,13 +412,29 @@ mod tests {
                 "Hello",
                 "there.",
             ][..],
-            &["bunsen-tool", "tts", "run", "--out", "out.wav"],
-            &["bunsen-tool", "tts", "list", "--urls"],
-            &["bunsen-tool", "tts", "voices", "--yes"],
-            &["bunsen-tool", "tts", "run", "--play", "hi"],
-            &["bunsen-tool", "tts", "fetch", "zonos3-mini"],
+            &["bunsen-tool", "speech", "speak", "run", "--out", "out.wav"],
+            &["bunsen-tool", "speech", "speak", "list", "--urls"],
+            &["bunsen-tool", "speech", "speak", "voices", "--yes"],
+            &["bunsen-tool", "speech", "speak", "run", "--play", "hi"],
+            &["bunsen-tool", "speech", "speak", "fetch", "zonos3-mini"],
+            &[
+                "bunsen-tool",
+                "speech",
+                "speak",
+                "list",
+                "--family",
+                "qwen3-tts",
+            ],
+            &["bunsen-tool", "speech", "transcribe", "list"],
+            &["bunsen-tool", "speech", "diarize", "list"],
         ] {
             Args::try_parse_from(argv).unwrap_or_else(|e| panic!("{argv:?}: {e}"));
+        }
+        for old in ["asr", "tts"] {
+            assert!(
+                Args::try_parse_from(["bunsen-tool", old, "list"]).is_err(),
+                "{old}"
+            );
         }
     }
 

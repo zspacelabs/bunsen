@@ -2,26 +2,27 @@ use clap::Parser;
 
 use super::command_group::ChatSubCommand;
 
-/// `chat`'s commands alone, as `bunsen-tool chat` parses them.
+/// `chat`'s commands alone, as `bunsen-tool language chat` parses them.
 #[derive(clap::Parser, Debug)]
 struct Args {
     #[clap(subcommand)]
     command: ChatSubCommand,
 }
 
-/// Thinking is Qwen3's: its family and the family-agnostic commands
-/// take the flags, nanochat's does not.
+/// Every command takes `--family`, and the thinking flags, which choose
+/// among the builds that offer the presets; the family subgroups are gone.
 #[test]
-fn test_family_flags() {
+fn test_family_and_thinking_flags() {
     let parse = |args: &[&str]| Args::try_parse_from([&["chat"], args].concat());
     assert!(parse(&["run", "--think", "hi"]).is_ok());
-    assert!(parse(&["family", "qwen3", "run", "--no-think", "hi"]).is_ok());
-    assert!(parse(&["family", "nanochat", "run", "hi"]).is_ok());
-    assert!(parse(&["family", "gemma", "run", "hi"]).is_ok());
-    assert!(parse(&["family", "qwen3.5", "run", "--think", "hi"]).is_ok());
-    assert!(parse(&["family", "gemma", "run", "--think", "hi"]).is_err());
-    assert!(parse(&["family", "nanochat", "run", "--think", "hi"]).is_err());
-    assert!(parse(&["family", "nanochat", "repl", "--show-thinking"]).is_err());
+    assert!(parse(&["run", "--family", "qwen3", "--no-think", "hi"]).is_ok());
+    assert!(parse(&["run", "--family", "qwen3.5", "--think", "hi"]).is_ok());
+    assert!(parse(&["run", "--family", "nanochat", "hi"]).is_ok());
+    assert!(parse(&["repl", "--family", "gemma", "--show-thinking"]).is_ok());
     assert!(parse(&["repl", "--no-think"]).is_ok());
+    assert!(parse(&["list", "--family", "olmo", "--urls"]).is_ok());
+    assert!(parse(&["fetch", "--family", "llama", "a"]).is_ok());
+    assert!(parse(&["run", "--family", "phi", "hi"]).is_err());
+    assert!(parse(&["family", "qwen3", "run", "hi"]).is_err());
     assert!(parse(&["chat"]).is_err(), "the conversation is `repl`");
 }

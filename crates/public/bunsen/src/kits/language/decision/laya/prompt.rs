@@ -333,8 +333,8 @@ pub fn build_prompt(
 }
 
 /// A decision request: a state, and the questions about it, each answered
-/// in turn ([`LayaModel::decide`]); what `bunsen-tool decide` reads, as YAML
-/// or JSON.
+/// in turn ([`LayaModel::decide`]); what `bunsen-tool language decide` reads,
+/// as YAML or JSON.
 ///
 /// ```yaml
 /// context: "the call failed twice"

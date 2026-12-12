@@ -89,8 +89,8 @@ pub struct Streaming {
 pub struct VadArgs {
     /// The VAD that finds the speech regions, as a lookup expression.
     ///
-    /// For example `silero/vad-16k[silero]`; `asr presets list`'s when
-    /// omitted. Only with an emission that finds them: an error with
+    /// For example `silero/vad-16k[silero]`; `speech transcribe presets list`'s
+    /// when omitted. Only with an emission that finds them: an error with
     /// `--emission offline`.
     #[arg(long, value_name = "EXPR")]
     pub vad: Option<String>,

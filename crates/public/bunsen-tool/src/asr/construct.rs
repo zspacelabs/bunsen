@@ -74,11 +74,30 @@ pub enum Mode {
 }
 
 impl Mode {
-    /// The command that runs this recipe, a preset's or a family's.
+    /// The `speech transcribe` command that runs this recipe.
     pub fn command(self) -> &'static str {
         match self {
-            Mode::Offline => "transcribe",
+            Mode::Offline => "run",
             Mode::Live => "live",
+        }
+    }
+
+    /// When to decode under `--family`, which consults no preset: once, at
+    /// a file's end; or, for a microphone, which has no end, as each speech
+    /// region closes.
+    pub fn family_emission(self) -> Emission {
+        match self {
+            Mode::Offline => Emission::Offline,
+            Mode::Live => Emission::Conservative,
+        }
+    }
+
+    /// Milliseconds of audio per push under `--family`: about a second of a
+    /// file, or a quarter second of the microphone's capture.
+    pub fn family_chunk_ms(self) -> usize {
+        match self {
+            Mode::Offline => 1000,
+            Mode::Live => 250,
         }
     }
 }
@@ -177,11 +196,11 @@ impl Need {
     }
 }
 
-/// One way to run a family: what `bunsen-tool asr family <family>
-/// transcribe|live` would be given. The engine's model is a lookup
+/// One way to run a family: what `bunsen-tool speech transcribe <run|live>
+/// --family <family>` would be given. The engine's model is a lookup
 /// expression, its presets and patch included
 /// (`openai/large-v3[translate]{beam_size: 5}`), so a recipe is always a
-/// command `bunsen-tool asr family` runs.
+/// command `bunsen-tool speech transcribe --family` runs.
 #[derive(Clone, Debug)]
 pub struct AsrRecipe {
     /// The engine slot: the family that runs, and its model.
@@ -871,14 +890,16 @@ impl AsrConstruct {
             .map_or(Task::Transcribe, |tasks| tasks.read(&self.model))
     }
 
-    /// The `bunsen-tool asr family` command this runs, word by word.
+    /// The `bunsen-tool speech transcribe --family` command this runs, word
+    /// by word.
     pub fn command_line(&self) -> Vec<String> {
         let mut line: Vec<String> = [
             "bunsen-tool",
-            "asr",
-            "family",
-            self.family.name(),
+            "speech",
+            "transcribe",
             self.mode.command(),
+            "--family",
+            self.family.name(),
             "--model",
             &self.model,
             "--emission",
@@ -1205,7 +1226,8 @@ mod tests {
         let r = resolve("translate-en", Mode::Live, None, None).unwrap();
         assert_eq!(
             shell_line(&r.command_line()),
-            "bunsen-tool asr family whisper live --model 'openai/whisper/tiny[translate]{beam_size: 1}' \
+            "bunsen-tool speech transcribe live --family whisper \
+             --model 'openai/whisper/tiny[translate]{beam_size: 1}' \
              --emission conservative --chunk-ms 250 --vad 'silero/vad-16k[faster-whisper]'"
         );
         assert_eq!(

@@ -1,14 +1,14 @@
 //! `bunsen-tool summary`: the builds this binary can run, in brief: by
 //! command, contract and publisher.
 //!
-//! One section per command that runs builds ([`SummaryKind`]: `asr`, `tts`,
-//! `chat`, `generate`, `decide`, and `images classify`, `detect`, `segment`
-//! and `depth`); in each, the builds grouped by their contract, then by their
-//! publisher (the first segment of their name), each a line of details and its
-//! description wrapped below it:
+//! One section per command that runs builds ([`SummaryKind`]: `images
+//! classify`, `detect`, `segment` and `depth`, `language chat`, `generate` and
+//! `decide`, and `speech transcribe`, `diarize` and `speak`); in each, the
+//! builds grouped by their contract, then by their publisher (the first segment
+//! of their name), each a line of details and its description wrapped below it:
 //!
 //! ```text
-//! # bunsen-tool asr ...
+//! # bunsen-tool speech transcribe ...
 //! # Automated Speech Recognition
 //!
 //! # contract: parakeet-asr
@@ -70,18 +70,6 @@ use crate::chat::LmFamily;
 /// A command that runs builds, as `--kind` names it: its last word.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SummaryKind {
-    /// `asr`.
-    #[cfg(feature = "speech")]
-    Asr,
-    /// `tts`.
-    #[cfg(feature = "speech")]
-    Tts,
-    /// `chat`.
-    Chat,
-    /// `generate`.
-    Generate,
-    /// `decide`.
-    Decide,
     /// `images classify`.
     Classify,
     /// `images detect`.
@@ -90,39 +78,58 @@ pub enum SummaryKind {
     Segment,
     /// `images depth`.
     Depth,
+    /// `language chat`.
+    Chat,
+    /// `language generate`.
+    Generate,
+    /// `language decide`.
+    Decide,
+    /// `speech transcribe`, with the VADs it finds speech regions with.
+    #[cfg(feature = "speech")]
+    Transcribe,
+    /// `speech diarize`.
+    #[cfg(feature = "speech")]
+    Diarize,
+    /// `speech speak`.
+    #[cfg(feature = "speech")]
+    Speak,
 }
 
 impl SummaryKind {
     /// Every kind this build has, in the summary's order: [`kinds`] lists
     /// them so.
     pub const ALL: &'static [Self] = &[
-        #[cfg(feature = "speech")]
-        Self::Asr,
-        #[cfg(feature = "speech")]
-        Self::Tts,
-        Self::Chat,
-        Self::Generate,
-        Self::Decide,
         Self::Classify,
         Self::Detect,
         Self::Segment,
         Self::Depth,
+        Self::Chat,
+        Self::Generate,
+        Self::Decide,
+        #[cfg(feature = "speech")]
+        Self::Transcribe,
+        #[cfg(feature = "speech")]
+        Self::Diarize,
+        #[cfg(feature = "speech")]
+        Self::Speak,
     ];
 
     /// The kind's name, as `--kind` takes it (`detect`).
     pub fn name(self) -> &'static str {
         match self {
-            #[cfg(feature = "speech")]
-            Self::Asr => "asr",
-            #[cfg(feature = "speech")]
-            Self::Tts => "tts",
-            Self::Chat => "chat",
-            Self::Generate => "generate",
-            Self::Decide => "decide",
             Self::Classify => "classify",
             Self::Detect => "detect",
             Self::Segment => "segment",
             Self::Depth => "depth",
+            Self::Chat => "chat",
+            Self::Generate => "generate",
+            Self::Decide => "decide",
+            #[cfg(feature = "speech")]
+            Self::Transcribe => "transcribe",
+            #[cfg(feature = "speech")]
+            Self::Diarize => "diarize",
+            #[cfg(feature = "speech")]
+            Self::Speak => "speak",
         }
     }
 }
@@ -230,47 +237,11 @@ pub fn kinds() -> BunsenResult<Vec<Kind>> {
         }
         Ok(families)
     };
-    let mut kinds = Vec::new();
-    #[cfg(feature = "speech")]
-    {
-        let mut asr = Family::each(asr_kit_factories()?)?;
-        asr.extend(Family::each(diarizer_kit_factories()?)?);
-        asr.extend(Family::each(vad_kit_factories()?)?);
-        kinds.push(Kind {
-            kind: SummaryKind::Asr,
-            command: "asr",
-            title: "Automated Speech Recognition",
-            families: asr,
-        });
-        kinds.push(Kind {
-            kind: SummaryKind::Tts,
-            command: "tts",
-            title: "Text to Speech",
-            families: Family::each(tts_kit_factories()?)?,
-        });
-    }
     let dense = |kits: Vec<Box<dyn DensePredictorKitFactory>>| -> BunsenResult<Vec<Family>> {
         kits.iter().map(|kit| Family::of(kit.as_ref())).collect()
     };
+    let mut kinds = Vec::new();
     kinds.extend([
-        Kind {
-            kind: SummaryKind::Chat,
-            command: "chat",
-            title: "Chat and Text Generation",
-            families: lm_families(|_| true)?,
-        },
-        Kind {
-            kind: SummaryKind::Generate,
-            command: "generate",
-            title: "Text Continuation",
-            families: lm_families(LmFamily::generates)?,
-        },
-        Kind {
-            kind: SummaryKind::Decide,
-            command: "decide",
-            title: "Typed Decisions",
-            families: Family::each(decision_kit_factories()?)?,
-        },
         Kind {
             kind: SummaryKind::Classify,
             command: "images classify",
@@ -298,7 +269,48 @@ pub fn kinds() -> BunsenResult<Vec<Kind>> {
             title: "Depth Estimation",
             families: dense(depth_kit_factories()?)?,
         },
+        Kind {
+            kind: SummaryKind::Chat,
+            command: "language chat",
+            title: "Chat and Text Generation",
+            families: lm_families(|_| true)?,
+        },
+        Kind {
+            kind: SummaryKind::Generate,
+            command: "language generate",
+            title: "Text Continuation",
+            families: lm_families(LmFamily::generates)?,
+        },
+        Kind {
+            kind: SummaryKind::Decide,
+            command: "language decide",
+            title: "Typed Decisions",
+            families: Family::each(decision_kit_factories()?)?,
+        },
     ]);
+    #[cfg(feature = "speech")]
+    {
+        let mut transcribe = Family::each(asr_kit_factories()?)?;
+        transcribe.extend(Family::each(vad_kit_factories()?)?);
+        kinds.push(Kind {
+            kind: SummaryKind::Transcribe,
+            command: "speech transcribe",
+            title: "Automated Speech Recognition",
+            families: transcribe,
+        });
+        kinds.push(Kind {
+            kind: SummaryKind::Diarize,
+            command: "speech diarize",
+            title: "Speaker Diarization",
+            families: Family::each(diarizer_kit_factories()?)?,
+        });
+        kinds.push(Kind {
+            kind: SummaryKind::Speak,
+            command: "speech speak",
+            title: "Text to Speech",
+            families: Family::each(tts_kit_factories()?)?,
+        });
+    }
     Ok(kinds)
 }
 

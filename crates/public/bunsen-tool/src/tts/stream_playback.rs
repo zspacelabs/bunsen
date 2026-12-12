@@ -1,4 +1,4 @@
-//! Speech played as it is synthesized, for `tts run --stream --play`.
+//! Speech played as it is synthesized, for `speech speak run --stream --play`.
 
 use std::{
     collections::VecDeque,

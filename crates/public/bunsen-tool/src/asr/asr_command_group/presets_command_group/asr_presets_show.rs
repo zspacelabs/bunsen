@@ -1,4 +1,4 @@
-//! `asr presets show`.
+//! `speech transcribe presets show`.
 
 use std::io::Write;
 
@@ -19,8 +19,8 @@ use crate::{
     support::ModelFitArgs,
 };
 
-/// Shows presets: each recipe, as the `bunsen-tool asr family` command it
-/// runs on the device.
+/// Shows presets: each recipe, as the `--family` command it runs on the
+/// device.
 #[derive(clap::Args, Debug)]
 pub struct AsrPresetsShowCommand {
     /// The device the presets' models are chosen for, as `transcribe` and

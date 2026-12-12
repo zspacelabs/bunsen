@@ -1,4 +1,4 @@
-//! `tts build-voice`.
+//! `speech speak build-voice`.
 
 use std::path::PathBuf;
 
@@ -20,7 +20,7 @@ use crate::tts::{
 /// Builds one checkpoint's voice file from a voice reference.
 #[derive(clap::Args, Debug)]
 pub struct TtsBuildVoiceCommand {
-    /// The voice reference (`tts collect-voice` makes one).
+    /// The voice reference (`speech speak collect-voice` makes one).
     pub reference_dir: PathBuf,
 
     /// The checkpoint the voice is for.

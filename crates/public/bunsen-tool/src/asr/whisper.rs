@@ -17,6 +17,7 @@ use bunsen::{
         },
     },
     errors::{
+        BunsenError,
         BunsenResult,
         ResultContext,
     },
@@ -41,6 +42,7 @@ use bunsen::{
 use burn::tensor::Device;
 
 use crate::asr::{
+    AsrFamily,
     Emission,
     Segment,
     Transcript,
@@ -52,7 +54,8 @@ use crate::asr::{
 /// Whisper's own transcription flags: paths, not policy. The policy is the
 /// model's, its presets and patch resolved
 /// (`--model 'openai/small[translate]{beam_size: 1}'`).
-#[derive(clap::Args, Debug, Default)]
+#[derive(clap::Args, Clone, Debug, Default)]
+#[command(next_help_heading = "Whisper")]
 pub struct WhisperFlags {
     /// A vocabulary file, in place of the one the checkpoint's layout selects.
     ///
@@ -69,6 +72,34 @@ pub struct WhisperFlags {
 }
 
 impl WhisperFlags {
+    /// These flags for a model of `family`: Whisper's own, so an error on
+    /// another family's model when any is given.
+    ///
+    /// # Errors
+    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) when `family` is not
+    /// Whisper and `--vocab` or `--upstream-cache-dir` is given.
+    pub fn check_family(
+        &self,
+        family: AsrFamily,
+    ) -> BunsenResult<()> {
+        let given: Vec<&str> = [
+            (self.vocab.is_some(), "--vocab"),
+            (self.upstream_cache_dir.is_some(), "--upstream-cache-dir"),
+        ]
+        .into_iter()
+        .filter_map(|(given, flag)| given.then_some(flag))
+        .collect();
+        if family == AsrFamily::Whisper || given.is_empty() {
+            return Ok(());
+        }
+        Err(BunsenError::policy(format!(
+            "{} {} Whisper's, and the model is a {} model",
+            given.join(" and "),
+            if given.len() == 1 { "is" } else { "are" },
+            family.name()
+        )))
+    }
+
     /// `options`, with `--upstream-cache-dir` as `openai-whisper`'s cache.
     pub fn cache_options(
         &self,

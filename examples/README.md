@@ -1,10 +1,9 @@
 # Bunsen examples
 
 Runnable programs, one or more per kit or system. They are not published, and CI builds all of them. The book's
-[Examples](https://zspacelabs.ai/bunsen/book/organization/examples.html) page says what each one shows and how to
-choose a device; each example's own README says how to run it.
-[`bunsen-tool`](../crates/public/bunsen-tool) (`bunsen-tool asr`: speech to text across model families) is a published binary rather
-than an example.
+[Examples](https://zspacelabs.ai/bunsen/book/organization/examples.html) page says what each one shows and how to choose
+a device; each example's own README says how to run it. [`bunsen-tool`](../crates/public/bunsen-tool) (bunsen's models
+on the command line: `images`, `language` and `speech`) is a published binary rather than an example.
 
 - [`conway`](conway): Conway's Game of Life in 2D and 3D, with `visual` and `benchmark` subcommands.
   Uses `sims::conway`, `support::geometry::GridShape2D` and `zspace::ravel_dims`.

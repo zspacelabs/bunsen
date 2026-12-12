@@ -23,8 +23,7 @@ enum AsrPresetsSubCommand {
     /// it is chosen on the device.
     List(AsrPresetsListCommand),
 
-    /// Show presets: each recipe, as the `bunsen-tool asr family` command it
-    /// runs.
+    /// Show presets: each recipe, as the `--family` command it runs.
     Show(AsrPresetsShowCommand),
 
     /// Bring every file the named presets run into the weights cache.

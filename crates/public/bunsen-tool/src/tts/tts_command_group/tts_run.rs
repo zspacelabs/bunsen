@@ -1,4 +1,4 @@
-//! `tts run`.
+//! `speech speak run`.
 
 use std::{
     path::PathBuf,
@@ -56,7 +56,7 @@ pub struct TtsRunCommand {
 
     /// The voice the speech is in.
     ///
-    /// A stock voice (`tts voices` lists them), else a voice file in
+    /// A stock voice (`speech speak voices` lists them), else a voice file in
     /// `--voice-dir`.
     ///
     /// The model's default voice when omitted: ZONOS3's Savannah; Qwen3-TTS
@@ -66,12 +66,12 @@ pub struct TtsRunCommand {
 
     /// A voice directory, for `--voice` names that are not stock voices.
     ///
-    /// `--voice NAME` is its `NAME.voice.safetensors` (`tts build-voice
-    /// --voice-dir` writes them).
+    /// `--voice NAME` is its `NAME.voice.safetensors` (`speech speak
+    /// build-voice --voice-dir` writes them).
     #[arg(long)]
     voice_dir: Option<PathBuf>,
 
-    /// A voice file to speak in (`tts build-voice` makes one), in place of
+    /// A voice file to speak in (`build-voice` makes one), in place of
     /// `--voice`.
     #[arg(long, conflicts_with_all = ["voice", "describe", "voice_reference"])]
     voice_file: Option<PathBuf>,

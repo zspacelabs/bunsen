@@ -1,4 +1,4 @@
-//! `tts collect-voice`.
+//! `speech speak collect-voice`.
 
 #[cfg(feature = "live")]
 use std::path::Path;
@@ -69,7 +69,7 @@ pub struct TtsRecordArgs {
 
     /// The input device to record from, by a substring of its id or name.
     ///
-    /// The host's default input device when omitted; `asr live
+    /// The host's default input device when omitted; `speech transcribe live
     /// --list-devices` lists them.
     #[arg(long, requires = "record")]
     pub input_device: Option<String>,

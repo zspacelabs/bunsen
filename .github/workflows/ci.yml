@@ -78,7 +78,7 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal --component clippy
           echo "rustc=$(rustc +stable --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
-      # `bunsen-tool asr live` captures through `cpal`, whose Linux backend
+      # `bunsen-tool speech transcribe live` captures through `cpal`, whose Linux backend
       # links ALSA.
       - run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       # The caches as in the `test` job, which explains them. Clippy compiles
@@ -192,7 +192,7 @@ jobs:
           rustup toolchain install stable --profile minimal
           echo "rustc=$(rustc +stable --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
 
-      # `bunsen-tool asr live` captures through `cpal`, whose Linux backend
+      # `bunsen-tool speech transcribe live` captures through `cpal`, whose Linux backend
       # links ALSA.
       - name: Install ALSA headers
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev

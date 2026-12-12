@@ -1,4 +1,4 @@
-//! A take played on an output device, for `tts run --play`.
+//! A take played on an output device, for `speech speak run --play`.
 
 use std::{
     sync::{

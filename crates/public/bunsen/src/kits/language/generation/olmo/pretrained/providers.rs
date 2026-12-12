@@ -75,7 +75,8 @@ pub fn default_olmicro_factory() -> BunsenResult<BuildFactory<OlmicroConstructCo
 pub const OLMOE_CATALOG_CONTRACT: &str = "olmoe-lm";
 
 /// The `OLMoE` name [`default_olmoe_factory`] loads when a caller names none:
-/// the 0125 release's chat model, what `bunsen-tool chat family olmo` runs.
+/// the 0125 release's chat model, what `bunsen-tool language chat --family
+/// olmo` runs.
 pub const DEFAULT_OLMOE_MODEL: &str = "allenai/olmoe/olmoe-1b-7b-0125-instruct";
 
 /// The `OLMo` kit's compiled-in `OLMoE` providers, in search order: the

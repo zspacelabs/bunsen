@@ -1,4 +1,4 @@
-//! `generate`.
+//! `language generate run`.
 
 use std::io::Write;
 
@@ -37,14 +37,22 @@ use crate::{
 
 /// Continues a text with a language model, from the command line or stdin.
 #[derive(clap::Args, Debug)]
-pub struct GenerateCommand {
+pub struct GenerateRunCommand {
     #[clap(flatten)]
     run: ModelRunArgs,
 
-    /// The checkpoint, chosen among every text family's builds by `--model`
+    /// The family `--model` chooses among; every text family when omitted.
+    ///
+    /// Its default checkpoint when nothing is named (`olmo`'s, Olmicro's
+    /// 275M); names an `hf:org/repo`'s family, which its `config.json` says
+    /// otherwise.
+    #[arg(long, value_enum)]
+    family: Option<LmFamily>,
+
+    /// The checkpoint, chosen among the text families' builds by `--model`
     /// and `--select`: a row, or a row's training checkpoint as
     /// `row@revision` (`olmicro-275m-base@stage1-step0161186`). Olmicro's
-    /// 275M when nothing is named; an `hf:org/repo` is an Olmicro.
+    /// 275M when nothing is named.
     #[clap(flatten)]
     choose: ChooseArgs,
 
@@ -59,7 +67,7 @@ pub struct GenerateCommand {
     prompt: Option<String>,
 }
 
-impl GenerateCommand {
+impl GenerateRunCommand {
     /// Continues the prompt with the checkpoint `--model` names, streaming the
     /// continuation to stdout; first, `--select-help` and `--model list`
     /// ([`ChooseArgs::answer_early`]).
@@ -70,7 +78,7 @@ impl GenerateCommand {
         self.run
             .init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         if self.choose.answer_early_on(
-            generate_menu,
+            || generate_menu(self.family),
             &self.run.device,
             self.run.load_policy(),
             &[],
@@ -84,13 +92,15 @@ impl GenerateCommand {
             policy,
         } = self.run.open()?;
         self.sampling.seed_device(&device);
-        let chosen = self
-            .choose
-            .choose(generate_menu()?, &[], self.choose.fit(&device, policy))?;
+        let chosen = self.choose.choose(
+            generate_menu(self.family)?,
+            &[],
+            self.choose.fit(&device, policy),
+        )?;
         // The family is the chosen row's, asked of its bare name: a lookup
         // checks the presets and the patch, and a preset the row lacks would
         // read as no family at all.
-        let family = LmFamily::of_choice(None, &chosen.choice);
+        let family = LmFamily::of_choice(self.family, &chosen.choice);
         let family = LmFamily::or_of_ref(family, &chosen.choice.spec(), &cache)?;
         let name = chosen.spec;
         let (model, build) = family.load(&name, &cache, &device, policy)?;

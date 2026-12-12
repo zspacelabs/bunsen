@@ -1,4 +1,4 @@
-//! `asr family <family> fetch` and `asr diarize fetch`.
+//! `speech diarize fetch`.
 
 use bunsen::errors::BunsenResult;
 
