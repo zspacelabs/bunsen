@@ -200,6 +200,17 @@ audio = [
     "dep:symphonia",
 ]
 
+## A catalog layer built from its source
+## (`kits::support::pretrained::catalog_build`): each build's Hub repo listed
+## and its files pinned, its checkpoints' dtypes read, and the kits' probes
+## run. The catalog builder builds the built-in catalog this way, and a tool
+## probes a remote with it. Canonicalizes language tags with ICU's locale data.
+catalog-build = [
+    "fetch",
+    "kits",
+    "dep:icu_locale",
+]
+
 ## Image files, `support::images`: decoding them (`image`: JPEG, PNG and GIF),
 ## resizing them with one of `image`'s filters, their pixels as a tensor. With
 ## `kits`, also an image model's eval transform from a file to its input
@@ -383,6 +394,7 @@ zip = { workspace = true, optional = true }
 zyphra-textnorm = { workspace = true, optional = true }
 # `BunsenLanguageTag`'s parser (`kits::support::text`).
 icu_locale_core = { workspace = true, optional = true }
+icu_locale = { workspace = true, optional = true }
 
 
 [dev-dependencies]

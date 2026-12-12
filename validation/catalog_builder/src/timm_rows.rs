@@ -43,27 +43,28 @@ use bunsen::{
             HubRepo,
         },
     },
-    kits::images::classification::{
-        beit::BeitContractConfig,
-        cait::CaitContractConfig,
-        deit::DeiTContractConfig,
-        regnet::RegNetContractConfig,
-        res2net::Res2NetContractConfig,
-        resnest::ResNeStContractConfig,
-        resnet::ResNetContractConfig,
-        resnetv2::ResNetV2ContractConfig,
-        sknet::SKNetContractConfig,
-        swin::{
-            v1::SwinV1ContractConfig,
-            v2::SwinV2ContractConfig,
+    kits::{
+        images::classification::{
+            beit::BeitContractConfig,
+            cait::CaitContractConfig,
+            deit::DeiTContractConfig,
+            regnet::RegNetContractConfig,
+            res2net::Res2NetContractConfig,
+            resnest::ResNeStContractConfig,
+            resnet::ResNetContractConfig,
+            resnetv2::ResNetV2ContractConfig,
+            sknet::SKNetContractConfig,
+            swin::{
+                v1::SwinV1ContractConfig,
+                v2::SwinV2ContractConfig,
+            },
+            vit::ViTContractConfig,
+            xcit::XcitContractConfig,
         },
-        vit::ViTContractConfig,
-        xcit::XcitContractConfig,
+        support::pretrained::catalog_build::CatalogRemote,
     },
 };
 use serde::Deserialize;
-
-use crate::remote::Remote;
 
 /// The line that opens a source's generated rows, at the timm namespace's
 /// indent.
@@ -362,7 +363,7 @@ struct Sibling {
 /// # Errors
 /// A page that can't be fetched or read.
 pub fn listed_tags(
-    remote: &dyn Remote,
+    remote: &dyn CatalogRemote,
     architecture: &str,
 ) -> Result<Vec<String>, String> {
     let prefix = format!("{TIMM_ORG}/{architecture}.");
@@ -371,7 +372,7 @@ pub fn listed_tags(
     ));
     let mut tags = Vec::new();
     while let Some(page) = url {
-        let (body, next) = remote.get_page(&page)?;
+        let (body, next) = remote.get_page(&page).map_err(|e| e.to_string())?;
         let models: Vec<ListedModel> = serde_json::from_slice(&body)
             .map_err(|e| format!("{page}: not a model listing: {e}"))?;
         tags.extend(
@@ -441,14 +442,14 @@ fn existing_rows(source: &OrderedNode) -> Result<BTreeMap<String, TimmRow>, Stri
 /// A new row for `timm/<architecture>.<tag>`, pinned from the Hub, or why it
 /// is not one.
 fn new_row(
-    remote: &dyn Remote,
+    remote: &dyn CatalogRemote,
     kit: &TimmKit,
     architecture: &str,
     tag: &str,
 ) -> Result<Result<TimmRow, String>, String> {
     let repo = format!("{TIMM_ORG}/{architecture}.{tag}");
     let url = format!("{HUB_ORIGIN}/api/models/{repo}");
-    let info: ModelInfo = serde_json::from_slice(&remote.get(&url)?)
+    let info: ModelInfo = serde_json::from_slice(&remote.get(&url).map_err(|e| e.to_string())?)
         .map_err(|e| format!("{url}: not a model's info: {e}"))?;
     let has = |file: &str| info.siblings.iter().any(|s| s.rfilename == file);
     let Some(&(checkpoint, _)) = CHECKPOINTS.iter().find(|(file, _)| has(file)) else {
@@ -469,8 +470,9 @@ fn new_row(
     };
     let pinned = HubRepo::new(&repo, &info.sha);
     let config_url = pinned.file_url("config.json");
-    let config: serde_json::Value = serde_json::from_slice(&remote.get(&config_url)?)
-        .map_err(|e| format!("{config_url}: not JSON: {e}"))?;
+    let config: serde_json::Value =
+        serde_json::from_slice(&remote.get(&config_url).map_err(|e| e.to_string())?)
+            .map_err(|e| format!("{config_url}: not JSON: {e}"))?;
     let classes = config
         .get("num_classes")
         .and_then(serde_json::Value::as_u64);
@@ -500,7 +502,7 @@ fn new_row(
 /// answer that can't be fetched or read, or a row of the source the Hub no
 /// longer lists.
 pub fn generate(
-    remote: &dyn Remote,
+    remote: &dyn CatalogRemote,
     kit: &TimmKit,
     source_text: &str,
     refresh: bool,
@@ -583,8 +585,9 @@ fn splice(
 
 #[cfg(test)]
 mod tests {
+    use bunsen::kits::support::pretrained::catalog_build::testing::FakeRemote;
+
     use super::*;
-    use crate::remote::testing::FakeRemote;
 
     /// A kit of two architectures.
     fn kit() -> TimmKit {

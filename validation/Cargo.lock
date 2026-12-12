@@ -848,6 +848,7 @@ dependencies = [
  "flate2",
  "hashbrown 0.17.1",
  "hound",
+ "icu_locale",
  "icu_locale_core",
  "image",
  "indicatif",
@@ -1615,12 +1616,9 @@ dependencies = [
  "bunsen",
  "bunsen-fetch",
  "clap",
- "icu_locale",
  "ryl",
  "serde",
  "serde_json",
- "sha2 0.11.1",
- "ureq 3.5.1",
 ]
 
 [[package]]

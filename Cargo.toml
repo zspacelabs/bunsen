@@ -57,6 +57,9 @@ zyphra-textnorm = "0.3.1"
 
 # Language tags (BCP 47 with Unicode extensions); no locale data.
 icu_locale_core = { version = "2.4.0", default-features = false, features = ["alloc"] }
+# Language tags canonicalized, with ICU's compiled locale data: a catalog
+# layer's build (`bunsen`'s `catalog-build`).
+icu_locale = "2.4.0"
 
 rand = "0.10.3"
 burn = { version = "0.22.1", default-features = false }

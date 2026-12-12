@@ -314,6 +314,103 @@ pub fn fetch_prefix(
     Ok(prefix)
 }
 
+/// One page of a paged API (the Hub's tree listing): the body of `url`, up
+/// to `limit` bytes, and the URL of the next page when the response links
+/// one (`Link: <…>; rel="next"`, [`next_link`]). Nothing is written to disk
+/// and no observer is told: a page is a listing, not a file.
+///
+/// # Errors
+/// [`FetchError::Failure`] for the network side, a body over `limit` among
+/// them, and [`FetchError::BadUrl`], as [`fetch_file`].
+pub fn fetch_page(
+    url: &str,
+    limit: u64,
+) -> Result<(Vec<u8>, Option<String>), FetchError> {
+    let mut response = get(url, None)?;
+    let next = response
+        .headers()
+        .get("link")
+        .and_then(|l| l.to_str().ok())
+        .and_then(next_link);
+    let body = response
+        .body_mut()
+        .with_config()
+        .limit(limit)
+        .read_to_vec()
+        .map_err(|e| FetchFailure::Transport {
+            url: url.to_string(),
+            source: Arc::new(e),
+        })?;
+    Ok((body, next))
+}
+
+/// Every page of `url`, in order: [`fetch_page`], then each page its
+/// response links next.
+///
+/// # Errors
+/// As [`fetch_page`], for the first page that fails.
+pub fn fetch_pages(
+    url: &str,
+    limit: u64,
+) -> Result<Vec<Vec<u8>>, FetchError> {
+    let mut pages = Vec::new();
+    let mut next = Some(url.to_string());
+    while let Some(url) = next {
+        let (body, link) = fetch_page(&url, limit)?;
+        pages.push(body);
+        next = link;
+    }
+    Ok(pages)
+}
+
+/// The size of what is at `url`, from a `HEAD`'s `Content-Length`, when the
+/// server says. The response is asked for uncompressed: a compressed
+/// response's length is not the file's.
+///
+/// # Errors
+/// [`FetchError::Failure`] for the network side, and
+/// [`FetchError::BadUrl`], as [`fetch_file`].
+pub fn fetch_size(url: &str) -> Result<Option<u64>, FetchError> {
+    let request = ureq::head(url).header("Accept-Encoding", "identity");
+    let response = send(request, url)?;
+    Ok(response
+        .headers()
+        .get("content-length")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse().ok()))
+}
+
+/// The lowercase hex SHA-256 of what is at `url`, streamed: nothing is
+/// written to disk or held whole.
+///
+/// # Errors
+/// [`FetchError::Failure`] for the network side, and
+/// [`FetchError::BadUrl`], as [`fetch_file`].
+pub fn fetch_sha256(url: &str) -> Result<String, FetchError> {
+    let mut response = get(url, None)?;
+    crate::sha256_of_reader(response.body_mut().as_reader()).map_err(|e| {
+        FetchFailure::Transport {
+            url: url.to_string(),
+            source: Arc::new(ureq::Error::from(e)),
+        }
+        .into()
+    })
+}
+
+/// The `rel="next"` target of a `Link` header's value, if it has one.
+pub fn next_link(link: &str) -> Option<String> {
+    link.split(',').find_map(|part| {
+        let (target, params) = part.split_once(';')?;
+        params.contains("rel=\"next\"").then(|| {
+            target
+                .trim()
+                .trim_start_matches('<')
+                .trim_end_matches('>')
+                .to_string()
+        })
+    })
+}
+
 /// A `GET` of `url`, of its first `prefix` bytes when set, up to its
 /// response headers: an error status is a [`FetchFailure::Status`]. A Hub
 /// URL carries the user's token ([`hub_authorization`](crate::hub_authorization)).
@@ -322,12 +419,22 @@ fn get(
     prefix: Option<u64>,
 ) -> Result<ureq::http::Response<ureq::Body>, FetchError> {
     let mut request = ureq::get(url);
+    if let Some(len) = prefix {
+        request = request.header("Range", format!("bytes=0-{}", len - 1));
+    }
+    send(request, url)
+}
+
+/// Sends `request` for `url`, up to its response headers: an error status
+/// is a [`FetchFailure::Status`]. A Hub URL carries the user's token
+/// ([`hub_authorization`](crate::hub_authorization)).
+fn send(
+    mut request: ureq::RequestBuilder<ureq::typestate::WithoutBody>,
+    url: &str,
+) -> Result<ureq::http::Response<ureq::Body>, FetchError> {
     // The user's token, to the Hub alone; dropped on any redirect.
     if let Some(authorization) = crate::hub_authorization(url) {
         request = request.header("Authorization", authorization);
-    }
-    if let Some(len) = prefix {
-        request = request.header("Range", format!("bytes=0-{}", len - 1));
     }
     let response = match request.config().http_status_as_error(false).build().call() {
         Ok(response) => response,
@@ -450,6 +557,7 @@ mod tests {
         refused_url,
         serve_once,
         serve_once_declaring,
+        serve_pages,
         serve_ranges,
         serve_status,
     };
@@ -558,5 +666,49 @@ mod tests {
             fetch_prefix(&refused_url("f.bin"), 3).unwrap_err(),
             FetchError::Failure(FetchFailure::Transport { .. })
         ));
+    }
+
+    /// The pages of a paged listing are read in order, each linking the
+    /// next; a page over the limit fails.
+    #[test]
+    fn test_fetch_pages_follows_next_links() {
+        static PAGES: [&[u8]; 3] = [b"[1]", b"[2]", b"[3]"];
+        let pages = fetch_pages(&serve_pages("tree", &PAGES), 1 << 10).unwrap();
+        assert_eq!(pages, [b"[1]".to_vec(), b"[2]".to_vec(), b"[3]".to_vec()]);
+
+        let err = fetch_page(&serve_once("big", b"abcdef"), 3).unwrap_err();
+        assert!(
+            matches!(err, FetchError::Failure(FetchFailure::Transport { .. })),
+            "{err}"
+        );
+    }
+
+    /// A file's size from a `HEAD`, and its digest streamed from a `GET`.
+    #[test]
+    fn test_fetch_size_and_sha256() {
+        assert_eq!(fetch_size(&serve_once("abc", b"abc")).unwrap(), Some(3));
+        assert_eq!(
+            fetch_sha256(&serve_once("abc", b"abc")).unwrap(),
+            ABC_SHA256
+        );
+        let err = fetch_size(&serve_status("gone", 404)).unwrap_err();
+        assert!(matches!(
+            err,
+            FetchError::Failure(FetchFailure::Status { status: 404, .. })
+        ));
+    }
+
+    /// A `Link` header's `rel="next"` target, among others or alone.
+    #[test]
+    fn test_next_link() {
+        assert_eq!(
+            next_link(r#"<https://h/a?cursor=x>; rel="next""#).as_deref(),
+            Some("https://h/a?cursor=x")
+        );
+        assert_eq!(
+            next_link(r#"<https://h/p>; rel="prev", <https://h/n>; rel="next""#).as_deref(),
+            Some("https://h/n")
+        );
+        assert_eq!(next_link(r#"<https://h/p>; rel="prev""#), None);
     }
 }

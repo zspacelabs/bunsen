@@ -251,7 +251,7 @@ pub fn fetch_prefix(
 /// A `bunsen_fetch` failure, sorted into bunsen's kinds: the network side
 /// through [`FetchFailure`], the local disk through
 /// [`sys_at`](crate::errors::sys_at).
-fn fetch_error(e: bunsen_fetch::FetchError) -> BunsenError {
+pub(crate) fn fetch_error(e: bunsen_fetch::FetchError) -> BunsenError {
     use bunsen_fetch::{
         FetchError,
         FetchFailure as Leaf,
