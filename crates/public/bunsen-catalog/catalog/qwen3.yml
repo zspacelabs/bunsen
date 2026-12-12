@@ -15,11 +15,24 @@ qwen:
       - reasoning
       - language
       - parameters
+    common:
+      $kind: template_class
+      $description: "Every Qwen3 checkpoint: its generation config and chat template, probed."
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
     hybrid:
       $kind: template_class
       $description: >-
         The Qwen3 chat models that think or answer at once, as the chat template's
         `enable_thinking` says.
+      $base: common
       instruct: true
       reasoning: true
       $presets:
@@ -140,6 +153,7 @@ qwen:
     qwen3-0.6b-base:
       $kind: build
       $description: "Qwen3-0.6B-Base: the pretrained model, no chat tuning."
+      $template_class: common
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-0.6B-Base
       $contract: qwen3-lm
@@ -315,6 +329,7 @@ qwen:
     qwen3-1.7b-base:
       $kind: build
       $description: "Qwen3-1.7B-Base: the pretrained model, no chat tuning."
+      $template_class: common
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-1.7B-Base
       $contract: qwen3-lm
@@ -493,6 +508,7 @@ qwen:
     qwen3-4b-base:
       $kind: build
       $description: "Qwen3-4B-Base: the pretrained model, no chat tuning."
+      $template_class: common
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-4B-Base
       $contract: qwen3-lm
@@ -591,6 +607,7 @@ qwen:
       $description: "Qwen3-4B-Instruct-2507: non-thinking chat, 256K context."
       $join:
         - qwen3-2507
+      $template_class: common
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
       $contract: qwen3-lm
@@ -693,6 +710,7 @@ qwen:
       $description: "Qwen3-4B-Thinking-2507: thinking chat, 256K context."
       $join:
         - qwen3-2507
+      $template_class: common
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
       $contract: qwen3-lm
@@ -891,6 +909,7 @@ qwen:
     qwen3-8b-base:
       $kind: build
       $description: "Qwen3-8B-Base: the pretrained model, no chat tuning."
+      $template_class: common
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-8B-Base
       $contract: qwen3-lm
@@ -1125,6 +1144,7 @@ qwen:
     qwen3-30b-a3b-base:
       $kind: build
       $description: "Qwen3-30B-A3B-Base: the pretrained mixture of experts, no chat tuning."
+      $template_class: common
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-30B-A3B-Base
       $contract: qwen3-lm
@@ -1263,6 +1283,7 @@ qwen:
         context."
       $join:
         - qwen3-2507
+      $template_class: common
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507
       $contract: qwen3-lm
@@ -1405,6 +1426,7 @@ qwen:
         context."
       $join:
         - qwen3-2507
+      $template_class: common
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-30B-A3B-Thinking-2507
       $contract: qwen3-lm
@@ -1545,6 +1567,7 @@ qwen:
       $kind: build
       $description: "Qwen3-Coder-30B-A3B-Instruct: a mixture of experts for agentic coding;
         non-thinking chat, 256K context."
+      $template_class: common
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct
       $contract: qwen3-lm
@@ -2123,6 +2146,7 @@ qwen:
       $kind: build
       $description: "Qwen3-Coder-480B-A35B-Instruct: a mixture of 160 experts, 35B active, for
         agentic coding; non-thinking chat, 256K context. 960 GB in bf16."
+      $template_class: common
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-Coder-480B-A35B-Instruct
       $contract: qwen3-lm
@@ -3033,6 +3057,7 @@ qwen:
         or Controversial, with its categories."
       $join:
         - qwen3guard
+      $template_class: common
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3Guard-Gen-0.6B
       $contract: qwen3-lm
@@ -3122,6 +3147,7 @@ qwen:
         or Controversial, with its categories."
       $join:
         - qwen3guard
+      $template_class: common
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3Guard-Gen-4B
       $contract: qwen3-lm
@@ -3221,6 +3247,7 @@ qwen:
         or Controversial, with its categories."
       $join:
         - qwen3guard
+      $template_class: common
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3Guard-Gen-8B
       $contract: qwen3-lm

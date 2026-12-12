@@ -20,6 +20,11 @@ allenai:
       - parameters
     olmicro:
       $kind: template_class
+      $probes:
+        - $probe: generation_config
+          $resource: config
+          $into:
+            - $common
       $description: "The Olmicro base models: they continue text, and none of them thinks."
       instruct: false
       reasoning: false
@@ -261,11 +266,6 @@ allenai:
           stage3-step0040000: "154f39e92979e73585a4b5138fe7c3a246e90334"
           stage3-step0045000: "0a1c8defd226376f94e3d5b1b26e851d91b779e9"
           stage3-step0047684: "0e740b0f1f8aff6dd8b7e400bfdd962eae46b9c0"
-      $probes:
-        - $probe: generation_config
-          $resource: config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -535,11 +535,6 @@ allenai:
           stage3-step0040000: "b333878e4d2ae01309374d6a57bb76e00970a8cc"
           stage3-step0045000: "d884c9fe2f88748f54646f3c67d9b25d2fd3dd4a"
           stage3-step0047684: "9b6f257af147f3eaa12c4efd66b77450677a3d32"
-      $probes:
-        - $probe: generation_config
-          $resource: config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -879,11 +874,6 @@ allenai:
           stage3-step0015000: "16e532b7a90d27bfe5dd0b712d8f853cb5b6bbbe"
           stage3-step0020000: "8b014320f018687a645b22bb556f3f78163c5721"
           stage3-step0023842: "32301af8e6dfb9fe669fac5ed6d8937ed9670837"
-      $probes:
-        - $probe: generation_config
-          $resource: config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -1250,11 +1240,6 @@ allenai:
           stage3-step0015000: "41d04513e74dd1ad02f5687bca4728d7a972b21b"
           stage3-step0020000: "25737f7b70c333da88eacf260fb667bd9cc3248c"
           stage3-step0023842: "d7850a6d6ec8e11556d12e6ab2eed2537ae9792c"
-      $probes:
-        - $probe: generation_config
-          $resource: config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -1932,11 +1917,6 @@ allenai:
           stage3-step0022000: "a8bbf0800e5ca58bb295ba4b51c2abfaa8ec82e2"
           stage3-step0023000: "a571dc1c40735d1fd6db7efad20b84cc53929c55"
           stage3-step0023842: "1de10b378c168962b4370c8bb4f80abc2795d965"
-      $probes:
-        - $probe: generation_config
-          $resource: config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -1973,6 +1953,11 @@ allenai:
       - parameters
     olmoe:
       $kind: template_class
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
       $description: "The OLMoE models: none of them thinks."
       reasoning: false
       $presets:
@@ -1983,6 +1968,19 @@ allenai:
             $default: no-thinking
         no-thinking:
           $description: "Answer at once: this model doesn't think."
+    olmoe-chat:
+      $kind: template_class
+      $description: "The chat-tuned OLMoE models: each with its own chat template."
+      $base: olmoe
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
     olmoe-1b-7b-0924:
       $kind: build
       $description: "OLMoE-1B-7B-0924: the base model, a mixture of 64 experts, 8 per token (1.3B
@@ -2247,11 +2245,6 @@ allenai:
           step985000-tokens4131B: "0fdda5e6e626fd508e2a3842ab75807efd3fc3fb"
           step990000-tokens4152B: "543164421e3b5ffae3a7f32e569a12bf701fc0c1"
           step995000-tokens4173B: "3ee0e481958a95062145c93e4e988e5500911a7d"
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -2287,7 +2280,7 @@ allenai:
       $description: "OLMoE-1B-7B-0924-SFT: the 0924 base model, instruction-tuned; chat."
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0924-SFT
-      $template_class: olmoe
+      $template_class: olmoe-chat
       $contract: olmoe-lm
       language:
         - en
@@ -2302,15 +2295,6 @@ allenai:
         $at:
           load-balancing: "9ce583c752f2de57d80d33f6d67360ee53c88f75"
           non-annealed: "864391946adbca773a48e86a909780be5dc188b4"
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -2347,7 +2331,7 @@ allenai:
         other variants are its revisions."
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0924-Instruct
-      $template_class: olmoe
+      $template_class: olmoe-chat
       $contract: olmoe-lm
       language:
         - en
@@ -2366,15 +2350,6 @@ allenai:
           kto5kadam: "a137290f9d323887759e2cb535b61bef46ff3065"
           load-balancing: "8c20df98713ade645d58eac90a7190a0d57cd64d"
           non-annealed: "e30e6196230af2bcbe59c4845350c44b4bc69933"
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -2439,11 +2414,6 @@ allenai:
           stage2-ingredient3-step20000-tokens84B: "ce32e3298a918c482810b9ae344725be920ee880"
           stage2-ingredient3-step23842-tokens101B: "86a26fb31f73c3e5db5232b8e4318c67d7eb6653"
           stage2-ingredient3-step5000-tokens21B: "f61f0ac1ef062183a2c882f6241a7bb2834db94c"
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -2483,7 +2453,7 @@ allenai:
         chat."
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0125-DPO
-      $template_class: olmoe
+      $template_class: olmoe-chat
       $contract: olmoe-lm
       language:
         - en
@@ -2492,15 +2462,6 @@ allenai:
       $hub:
         $repo: allenai/OLMoE-1B-7B-0125-DPO
         $revision: 0f2e2e1bd78f146685c346ac0f797ae146ffa8f9
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -2537,7 +2498,7 @@ allenai:
         are its revisions."
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0125-Instruct
-      $template_class: olmoe
+      $template_class: olmoe-chat
       $contract: olmoe-lm
       language:
         - en
@@ -2594,15 +2555,6 @@ allenai:
           step_880: "0027ce6023b283babc4d4600860ac88010091fea"
           step_920: "33c0ff95616a6b42fcd6290f69de0d5671108e6b"
           step_960: "9de725f348d70187e37180e2d816b151d3d3baa2"
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config

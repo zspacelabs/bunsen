@@ -17,6 +17,28 @@ qwen:
       - parameters
     qwen3.5:
       $kind: template_class
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: tokenizer_config
+          $resource: tokenizer_config
+          $into:
+            - $common
+        - $probe: tokenizer_config
+          $resource: tokenizer_config
+          $into:
+            - $common
+          $token: <|endoftext|>
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: chat_template
+          $into:
+            - $common
       $description: "The Qwen3.5 chat models that think before answering unless the chat template's
         `enable_thinking` is false: the 4B and up."
       instruct: true
@@ -56,6 +78,28 @@ qwen:
                 min_p: 0.0
     qwen3.5-small:
       $kind: template_class
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: tokenizer_config
+          $resource: tokenizer_config
+          $into:
+            - $common
+        - $probe: tokenizer_config
+          $resource: tokenizer_config
+          $into:
+            - $common
+          $token: <|endoftext|>
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: chat_template
+          $into:
+            - $common
       $description: "The small Qwen3.5 chat models, which answer at once unless the chat template's
         `enable_thinking` is true: the 0.8B and 2B."
       instruct: true
@@ -93,6 +137,18 @@ qwen:
                 top_p: 1.0
                 top_k: 20
                 min_p: 0.0
+    qwen3.5-base:
+      $kind: template_class
+      $description: "The Qwen3.5 base models: pretrained, no chat tuning."
+      $probes:
+        - $probe: tokenizer_config
+          $resource: tokenizer_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
     qwen3.5-0.8b:
       $kind: build
       $description: "Qwen3.5-0.8B: thinking and non-thinking chat (its text model)."
@@ -108,24 +164,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-0.8B
         $revision: 2fc06364715b967f1860aea9cf38778875588b17
-      $probes:
-        - $probe: tokenizer_config
-          $resource: tokenizer_config
-          $into:
-            - $common
-        - $probe: tokenizer_config
-          $resource: tokenizer_config
-          $into:
-            - $common
-          $token: <|endoftext|>
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: chat_template
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -156,6 +194,7 @@ qwen:
         $format: chat_template.jinja
     qwen3.5-0.8b-base:
       $kind: build
+      $template_class: qwen3.5-base
       $description: "Qwen3.5-0.8B-Base: the pretrained model, no chat tuning (its text model)."
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
@@ -170,15 +209,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-0.8B-Base
         $revision: dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68
-      $probes:
-        - $probe: tokenizer_config
-          $resource: tokenizer_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -225,24 +255,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-2B
         $revision: 15852e8c16360a2fea060d615a32b45270f8a8fc
-      $probes:
-        - $probe: tokenizer_config
-          $resource: tokenizer_config
-          $into:
-            - $common
-        - $probe: tokenizer_config
-          $resource: tokenizer_config
-          $into:
-            - $common
-          $token: <|endoftext|>
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: chat_template
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -273,6 +285,7 @@ qwen:
         $format: chat_template.jinja
     qwen3.5-2b-base:
       $kind: build
+      $template_class: qwen3.5-base
       $description: "Qwen3.5-2B-Base: the pretrained model, no chat tuning (its text model)."
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-2B-Base
@@ -287,15 +300,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-2B-Base
         $revision: b1485b2fa6dfa1287294f269f5fb618e03d52d7c
-      $probes:
-        - $probe: tokenizer_config
-          $resource: tokenizer_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -342,24 +346,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-4B
         $revision: 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a
-      $probes:
-        - $probe: tokenizer_config
-          $resource: tokenizer_config
-          $into:
-            - $common
-        - $probe: tokenizer_config
-          $resource: tokenizer_config
-          $into:
-            - $common
-          $token: <|endoftext|>
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: chat_template
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -391,6 +377,7 @@ qwen:
         $format: chat_template.jinja
     qwen3.5-4b-base:
       $kind: build
+      $template_class: qwen3.5-base
       $description: "Qwen3.5-4B-Base: the pretrained model, no chat tuning (its text model)."
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-4B-Base
@@ -405,15 +392,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-4B-Base
         $revision: 1001bb4d826a52d1f399e183466143f4da7b741b
-      $probes:
-        - $probe: tokenizer_config
-          $resource: tokenizer_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -461,24 +439,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-9B
         $revision: c202236235762e1c871ad0ccb60c8ee5ba337b9a
-      $probes:
-        - $probe: tokenizer_config
-          $resource: tokenizer_config
-          $into:
-            - $common
-        - $probe: tokenizer_config
-          $resource: tokenizer_config
-          $into:
-            - $common
-          $token: <|endoftext|>
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: chat_template
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -512,6 +472,7 @@ qwen:
         $format: chat_template.jinja
     qwen3.5-9b-base:
       $kind: build
+      $template_class: qwen3.5-base
       $description: "Qwen3.5-9B-Base: the pretrained model, no chat tuning (its text model)."
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-9B-Base
@@ -526,15 +487,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-9B-Base
         $revision: 68c46c4b3498877f3ef123c856ecfde50c39f404
-      $probes:
-        - $probe: tokenizer_config
-          $resource: tokenizer_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -585,28 +537,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-27B
         $revision: fc05daec18b0a78c049392ed2e771dde82bdf654
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: tokenizer_config
-          $resource: tokenizer_config
-          $into:
-            - $common
-        - $probe: tokenizer_config
-          $resource: tokenizer_config
-          $into:
-            - $common
-          $token: <|endoftext|>
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: chat_template
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -666,28 +596,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-35B-A3B
         $revision: 2508b2437e382c605eb0fc52b83f5545960f6b4a
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: tokenizer_config
-          $resource: tokenizer_config
-          $into:
-            - $common
-        - $probe: tokenizer_config
-          $resource: tokenizer_config
-          $into:
-            - $common
-          $token: <|endoftext|>
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: chat_template
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -736,6 +644,7 @@ qwen:
         $format: chat_template.jinja
     qwen3.5-35b-a3b-base:
       $kind: build
+      $template_class: qwen3.5-base
       $description: "Qwen3.5-35B-A3B-Base: the pretrained model, no chat tuning (its text model)."
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-35B-A3B-Base
@@ -750,15 +659,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-35B-A3B-Base
         $revision: 0f0813072d2358973511097385626f21fcb6d422
-      $probes:
-        - $probe: tokenizer_config
-          $resource: tokenizer_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -819,28 +719,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-122B-A10B
         $revision: dc4d348443bc740c68e2d77492492c11606384d5
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: tokenizer_config
-          $resource: tokenizer_config
-          $into:
-            - $common
-        - $probe: tokenizer_config
-          $resource: tokenizer_config
-          $into:
-            - $common
-          $token: <|endoftext|>
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: chat_template
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -928,28 +806,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-397B-A17B
         $revision: 8472618112abcbd45acbcdc58436aff4233c23f7
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: tokenizer_config
-          $resource: tokenizer_config
-          $into:
-            - $common
-        - $probe: tokenizer_config
-          $resource: tokenizer_config
-          $into:
-            - $common
-          $token: <|endoftext|>
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: chat_template
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config

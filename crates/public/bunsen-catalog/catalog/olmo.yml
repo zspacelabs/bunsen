@@ -20,6 +20,11 @@ allenai:
     olmicro:
       $kind: template_class
       $description: "The Olmicro base models: they continue text, and none of them thinks."
+      $probes:
+        - $probe: generation_config
+          $resource: config
+          $into:
+            - $common
       instruct: false
       reasoning: false
       $presets:
@@ -2077,6 +2082,11 @@ allenai:
     olmoe:
       $kind: template_class
       $description: "The OLMoE models: none of them thinks."
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
       reasoning: false
       $presets:
         $axes:
@@ -2086,6 +2096,19 @@ allenai:
             $default: no-thinking
         no-thinking:
           $description: "Answer at once: this model doesn't think."
+    olmoe-chat:
+      $kind: template_class
+      $description: "The chat-tuned OLMoE models: each with its own chat template."
+      $base: olmoe
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
     olmoe-1b-7b-0924:
       $kind: build
       $description: "OLMoE-1B-7B-0924: the base model, a mixture of 64 experts, 8 per token (1.3B
@@ -2422,7 +2445,7 @@ allenai:
     olmoe-1b-7b-0924-sft:
       $kind: build
       $description: "OLMoE-1B-7B-0924-SFT: the 0924 base model, instruction-tuned; chat."
-      $template_class: olmoe
+      $template_class: olmoe-chat
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0924-SFT
       $contract: olmoe-lm
@@ -2514,7 +2537,7 @@ allenai:
       $kind: build
       $description: "OLMoE-1B-7B-0924-Instruct: the 0924 SFT model after DPO; chat. Its KTO and
         other variants are its revisions."
-      $template_class: olmoe
+      $template_class: olmoe-chat
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0924-Instruct
       $contract: olmoe-lm
@@ -2722,7 +2745,7 @@ allenai:
       $kind: build
       $description: "OLMoE-1B-7B-0125-DPO: the 0125 base model, instruction-tuned and then DPO'd;
         chat."
-      $template_class: olmoe
+      $template_class: olmoe-chat
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0125-DPO
       $contract: olmoe-lm
@@ -2809,7 +2832,7 @@ allenai:
       $kind: build
       $description: "OLMoE-1B-7B-0125-Instruct: the 0125 DPO model after RLVR; chat. Its RL steps
         are its revisions."
-      $template_class: olmoe
+      $template_class: olmoe-chat
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0125-Instruct
       $contract: olmoe-lm

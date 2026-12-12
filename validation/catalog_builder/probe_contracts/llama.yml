@@ -17,6 +17,11 @@ meta:
       - parameters
     llama:
       $kind: template_class
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
       $description: "Meta's Llama models: none of them thinks."
       reasoning: false
       $presets:
@@ -27,6 +32,19 @@ meta:
             $default: no-thinking
         no-thinking:
           $description: "Answer at once: this model doesn't think."
+    llama-chat:
+      $kind: template_class
+      $description: "The chat-tuned Llama models: each with its own chat template."
+      $base: llama
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
     llama-guard:
       $kind: namespace
       $description: "Llama Guard 3: Llama tuned to moderate prompts and responses."
@@ -44,11 +62,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-2-7b-hf
         $revision: 01c7f73d771dfac7d292323805ebc428287df4f9
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -83,7 +96,7 @@ meta:
       $description: "Llama 2 7B Chat: dialogue, as the `[INST]` turn format."
       $license: Llama 2 Community License
       $origin: https://huggingface.co/meta-llama/Llama-2-7b-chat-hf
-      $template_class: llama
+      $template_class: llama-chat
       $contract: llama-lm
       language:
         - en
@@ -92,15 +105,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-2-7b-chat-hf
         $revision: f5db02db724555f92da89c216ac04704f23d4590
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -144,11 +148,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-2-13b-hf
         $revision: 5c31dfb671ce7cfe2d7bb7c04375e44c55e815b1
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -184,7 +183,7 @@ meta:
       $description: "Llama 2 13B Chat: dialogue, as the `[INST]` turn format."
       $license: Llama 2 Community License
       $origin: https://huggingface.co/meta-llama/Llama-2-13b-chat-hf
-      $template_class: llama
+      $template_class: llama-chat
       $contract: llama-lm
       language:
         - en
@@ -193,15 +192,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-2-13b-chat-hf
         $revision: a2cb7a712bb6e5e736ca7f8cd98167f81a0b5bd8
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -246,11 +236,6 @@ meta:
       $hub:
         $repo: meta-llama/Meta-Llama-3-8B
         $revision: 8cde5ca8380496c9a6cc7ef3a8b46a0372a1d920
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -287,7 +272,7 @@ meta:
       $description: "Llama 3 8B Instruct: dialogue."
       $license: Meta Llama 3 Community License
       $origin: https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct
-      $template_class: llama
+      $template_class: llama-chat
       $contract: llama-lm
       language:
         - en
@@ -296,15 +281,6 @@ meta:
       $hub:
         $repo: meta-llama/Meta-Llama-3-8B-Instruct
         $revision: 8afb486c1db24fe5011ec46dfbe5b5dccdb575c2
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -357,11 +333,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-3.1-8B
         $revision: d04e592bb4f6aa9cfee91e2e20afa771667e1d4b
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -398,7 +369,7 @@ meta:
       $description: "Llama 3.1 8B Instruct: multilingual dialogue and tool use, 128K positions."
       $license: Llama 3.1 Community License
       $origin: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-      $template_class: llama
+      $template_class: llama-chat
       $contract: llama-lm
       language:
         - en
@@ -414,15 +385,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-3.1-8B-Instruct
         $revision: 0e9e39f249a16976918f6564b8830bc894c89659
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -475,11 +437,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-3.2-1B
         $revision: 4e20de362430cd3b72f300e6b0f18e50e7166e08
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -511,7 +468,7 @@ meta:
       $description: "Llama 3.2 1B Instruct: multilingual dialogue and tool use."
       $license: Llama 3.2 Community License
       $origin: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct
-      $template_class: llama
+      $template_class: llama-chat
       $contract: llama-lm
       language:
         - en
@@ -527,15 +484,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-3.2-1B-Instruct
         $revision: 9213176726f574b556790deb65791e0c5aa438b6
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -583,11 +531,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-3.2-3B
         $revision: 13afe5124825b4f3751f836b40dafda64c1ed062
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -622,7 +565,7 @@ meta:
       $description: "Llama 3.2 3B Instruct: multilingual dialogue and tool use."
       $license: Llama 3.2 Community License
       $origin: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
-      $template_class: llama
+      $template_class: llama-chat
       $contract: llama-lm
       language:
         - en
@@ -638,15 +581,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-3.2-3B-Instruct
         $revision: 0cb88a4f764b7a12671c53f0838cd831a0843b95
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -682,7 +616,7 @@ meta:
         with its categories."
       $license: Llama 3.2 Community License
       $origin: https://huggingface.co/meta-llama/Llama-Guard-3-1B
-      $template_class: llama
+      $template_class: llama-chat
       $contract: llama-lm
       $join:
         - llama-guard
@@ -704,15 +638,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-Guard-3-1B
         $revision: acf7aafa60f0410f8f42b1fa35e077d705892029
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -745,7 +670,7 @@ meta:
         with its categories."
       $license: Llama 3.1 Community License
       $origin: https://huggingface.co/meta-llama/Llama-Guard-3-8B
-      $template_class: llama
+      $template_class: llama-chat
       $contract: llama-lm
       $join:
         - llama-guard
@@ -763,15 +688,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-Guard-3-8B
         $revision: 7327bd9f6efbbe6101dc6cc4736302b3cbb6e425
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -829,11 +745,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-3.2-11B-Vision
         $revision: 3f2e93603aaa5dd142f27d34b06dfa2b6e97b8be
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config
@@ -877,7 +788,7 @@ meta:
         text."
       $license: Llama 3.2 Community License
       $origin: https://huggingface.co/meta-llama/Llama-3.2-11B-Vision-Instruct
-      $template_class: llama
+      $template_class: llama-chat
       $contract: mllama-lm
       language:
         - en
@@ -897,15 +808,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-3.2-11B-Vision-Instruct
         $revision: 9eb2daaa8597bf192a8b0e73f848f3a102794df5
-      $probes:
-        - $probe: generation_config
-          $resource: generation_config
-          $into:
-            - $common
-        - $probe: chat_template
-          $resource: tokenizer_config
-          $into:
-            - $common
       $resources:
         checkpoint: checkpoint
         config: config

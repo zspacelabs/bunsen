@@ -19,6 +19,28 @@ qwen:
       $kind: template_class
       $description: "The Qwen3.5 chat models that think before answering unless the chat template's
         `enable_thinking` is false: the 4B and up."
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: tokenizer_config
+          $resource: tokenizer_config
+          $into:
+            - $common
+        - $probe: tokenizer_config
+          $resource: tokenizer_config
+          $into:
+            - $common
+          $token: <|endoftext|>
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: chat_template
+          $into:
+            - $common
       instruct: true
       reasoning: true
       $presets:
@@ -58,6 +80,28 @@ qwen:
       $kind: template_class
       $description: "The small Qwen3.5 chat models, which answer at once unless the chat template's
         `enable_thinking` is true: the 0.8B and 2B."
+      $probes:
+        - $probe: generation_config
+          $resource: generation_config
+          $into:
+            - $common
+        - $probe: tokenizer_config
+          $resource: tokenizer_config
+          $into:
+            - $common
+        - $probe: tokenizer_config
+          $resource: tokenizer_config
+          $into:
+            - $common
+          $token: <|endoftext|>
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: chat_template
+          $into:
+            - $common
       instruct: true
       reasoning: true
       $presets:
@@ -93,6 +137,18 @@ qwen:
                 top_p: 1.0
               template_kwargs:
                 enable_thinking: false
+    qwen3.5-base:
+      $kind: template_class
+      $description: "The Qwen3.5 base models: pretrained, no chat tuning."
+      $probes:
+        - $probe: tokenizer_config
+          $resource: tokenizer_config
+          $into:
+            - $common
+        - $probe: chat_template
+          $resource: tokenizer_config
+          $into:
+            - $common
     qwen3.5-0.8b:
       $kind: build
       $description: "Qwen3.5-0.8B: thinking and non-thinking chat (its text model)."
@@ -177,6 +233,7 @@ qwen:
     qwen3.5-0.8b-base:
       $kind: build
       $description: "Qwen3.5-0.8B-Base: the pretrained model, no chat tuning (its text model)."
+      $template_class: qwen3.5-base
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
       $contract: qwen3.5-lm
@@ -335,6 +392,7 @@ qwen:
     qwen3.5-2b-base:
       $kind: build
       $description: "Qwen3.5-2B-Base: the pretrained model, no chat tuning (its text model)."
+      $template_class: qwen3.5-base
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-2B-Base
       $contract: qwen3.5-lm
@@ -496,6 +554,7 @@ qwen:
     qwen3.5-4b-base:
       $kind: build
       $description: "Qwen3.5-4B-Base: the pretrained model, no chat tuning (its text model)."
+      $template_class: qwen3.5-base
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-4B-Base
       $contract: qwen3.5-lm
@@ -666,6 +725,7 @@ qwen:
     qwen3.5-9b-base:
       $kind: build
       $description: "Qwen3.5-9B-Base: the pretrained model, no chat tuning (its text model)."
+      $template_class: qwen3.5-base
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-9B-Base
       $contract: qwen3.5-lm
@@ -1017,6 +1077,7 @@ qwen:
     qwen3.5-35b-a3b-base:
       $kind: build
       $description: "Qwen3.5-35B-A3B-Base: the pretrained model, no chat tuning (its text model)."
+      $template_class: qwen3.5-base
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-35B-A3B-Base
       $contract: qwen3.5-lm
