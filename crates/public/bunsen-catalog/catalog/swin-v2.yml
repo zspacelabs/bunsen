@@ -6,11 +6,9 @@ timm:
   swinv2_tiny_window16_256.ms_in1k:
     $kind: build
     $description: timm's `swinv2_tiny_window16_256`, its `ms_in1k` weights.
-    $join:
-      - swin-v2
+    $template_class: /swin-v2/swinv2_tiny_window16_256
     $license: mit
     $origin: https://huggingface.co/timm/swinv2_tiny_window16_256.ms_in1k
-    $contract: swin-v2-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -39,11 +37,9 @@ timm:
   swinv2_tiny_window8_256.ms_in1k:
     $kind: build
     $description: timm's `swinv2_tiny_window8_256`, its `ms_in1k` weights.
-    $join:
-      - swin-v2
+    $template_class: /swin-v2/swinv2_tiny_window8_256
     $license: mit
     $origin: https://huggingface.co/timm/swinv2_tiny_window8_256.ms_in1k
-    $contract: swin-v2-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -72,11 +68,9 @@ timm:
   swinv2_small_window16_256.ms_in1k:
     $kind: build
     $description: timm's `swinv2_small_window16_256`, its `ms_in1k` weights.
-    $join:
-      - swin-v2
+    $template_class: /swin-v2/swinv2_small_window16_256
     $license: mit
     $origin: https://huggingface.co/timm/swinv2_small_window16_256.ms_in1k
-    $contract: swin-v2-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -105,11 +99,9 @@ timm:
   swinv2_small_window8_256.ms_in1k:
     $kind: build
     $description: timm's `swinv2_small_window8_256`, its `ms_in1k` weights.
-    $join:
-      - swin-v2
+    $template_class: /swin-v2/swinv2_small_window8_256
     $license: mit
     $origin: https://huggingface.co/timm/swinv2_small_window8_256.ms_in1k
-    $contract: swin-v2-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -138,11 +130,9 @@ timm:
   swinv2_base_window16_256.ms_in1k:
     $kind: build
     $description: timm's `swinv2_base_window16_256`, its `ms_in1k` weights.
-    $join:
-      - swin-v2
+    $template_class: /swin-v2/swinv2_base_window16_256
     $license: mit
     $origin: https://huggingface.co/timm/swinv2_base_window16_256.ms_in1k
-    $contract: swin-v2-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -171,11 +161,9 @@ timm:
   swinv2_base_window8_256.ms_in1k:
     $kind: build
     $description: timm's `swinv2_base_window8_256`, its `ms_in1k` weights.
-    $join:
-      - swin-v2
+    $template_class: /swin-v2/swinv2_base_window8_256
     $license: mit
     $origin: https://huggingface.co/timm/swinv2_base_window8_256.ms_in1k
-    $contract: swin-v2-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -204,11 +192,9 @@ timm:
   swinv2_base_window12_192.ms_in22k:
     $kind: build
     $description: timm's `swinv2_base_window12_192`, its `ms_in22k` weights.
-    $join:
-      - swin-v2
+    $template_class: /swin-v2/swinv2_base_window12_192
     $license: mit
     $origin: https://huggingface.co/timm/swinv2_base_window12_192.ms_in22k
-    $contract: swin-v2-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -235,11 +221,9 @@ timm:
   swinv2_base_window12to16_192to256.ms_in22k_ft_in1k:
     $kind: build
     $description: timm's `swinv2_base_window12to16_192to256`, its `ms_in22k_ft_in1k` weights.
-    $join:
-      - swin-v2
+    $template_class: /swin-v2/swinv2_base_window12to16_192to256
     $license: mit
     $origin: https://huggingface.co/timm/swinv2_base_window12to16_192to256.ms_in22k_ft_in1k
-    $contract: swin-v2-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -268,11 +252,9 @@ timm:
   swinv2_base_window12to24_192to384.ms_in22k_ft_in1k:
     $kind: build
     $description: timm's `swinv2_base_window12to24_192to384`, its `ms_in22k_ft_in1k` weights.
-    $join:
-      - swin-v2
+    $template_class: /swin-v2/swinv2_base_window12to24_192to384
     $license: mit
     $origin: https://huggingface.co/timm/swinv2_base_window12to24_192to384.ms_in22k_ft_in1k
-    $contract: swin-v2-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -301,11 +283,9 @@ timm:
   swinv2_large_window12_192.ms_in22k:
     $kind: build
     $description: timm's `swinv2_large_window12_192`, its `ms_in22k` weights.
-    $join:
-      - swin-v2
+    $template_class: /swin-v2/swinv2_large_window12_192
     $license: mit
     $origin: https://huggingface.co/timm/swinv2_large_window12_192.ms_in22k
-    $contract: swin-v2-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -332,11 +312,9 @@ timm:
   swinv2_large_window12to16_192to256.ms_in22k_ft_in1k:
     $kind: build
     $description: timm's `swinv2_large_window12to16_192to256`, its `ms_in22k_ft_in1k` weights.
-    $join:
-      - swin-v2
+    $template_class: /swin-v2/swinv2_large_window12to16_192to256
     $license: mit
     $origin: https://huggingface.co/timm/swinv2_large_window12to16_192to256.ms_in22k_ft_in1k
-    $contract: swin-v2-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -365,11 +343,9 @@ timm:
   swinv2_large_window12to24_192to384.ms_in22k_ft_in1k:
     $kind: build
     $description: timm's `swinv2_large_window12to24_192to384`, its `ms_in22k_ft_in1k` weights.
-    $join:
-      - swin-v2
+    $template_class: /swin-v2/swinv2_large_window12to24_192to384
     $license: mit
     $origin: https://huggingface.co/timm/swinv2_large_window12to24_192to384.ms_in22k_ft_in1k
-    $contract: swin-v2-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -399,3 +375,463 @@ swin-v2:
   $kind: namespace
   $description: Swin Transformer V2 ImageNet classifiers.
   $facet: family
+  swinv2_base_window12_192:
+    $kind: template_class
+    $description: timm's `swinv2_base_window12_192`.
+    $join:
+      - /swin-v2
+    $contract: swin-v2-classifier
+    $args:
+      geometry:
+        attn_drop_rate: 0.0
+        depths:
+          - 2
+          - 2
+          - 18
+          - 2
+        drop_path_rate: 0.0
+        drop_rate: 0.0
+        embed_dim: 128
+        global_pool: Avg
+        image_size: 192
+        in_channels: 3
+        mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 0.00001
+        num_classes: 1000
+        num_heads:
+          - 4
+          - 8
+          - 16
+          - 32
+        patch_size: 4
+        pretrained_window_sizes: []
+        qkv_bias: true
+        window_size: 12
+    architecture: swinv2_base_window12_192
+  swinv2_base_window12to16_192to256:
+    $kind: template_class
+    $description: timm's `swinv2_base_window12to16_192to256`.
+    $join:
+      - /swin-v2
+    $contract: swin-v2-classifier
+    $args:
+      geometry:
+        attn_drop_rate: 0.0
+        depths:
+          - 2
+          - 2
+          - 18
+          - 2
+        drop_path_rate: 0.0
+        drop_rate: 0.0
+        embed_dim: 128
+        global_pool: Avg
+        image_size: 256
+        in_channels: 3
+        mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 0.00001
+        num_classes: 1000
+        num_heads:
+          - 4
+          - 8
+          - 16
+          - 32
+        patch_size: 4
+        pretrained_window_sizes:
+          - 12
+          - 12
+          - 12
+          - 6
+        qkv_bias: true
+        window_size: 16
+    architecture: swinv2_base_window12to16_192to256
+  swinv2_base_window12to24_192to384:
+    $kind: template_class
+    $description: timm's `swinv2_base_window12to24_192to384`.
+    $join:
+      - /swin-v2
+    $contract: swin-v2-classifier
+    $args:
+      geometry:
+        attn_drop_rate: 0.0
+        depths:
+          - 2
+          - 2
+          - 18
+          - 2
+        drop_path_rate: 0.0
+        drop_rate: 0.0
+        embed_dim: 128
+        global_pool: Avg
+        image_size: 384
+        in_channels: 3
+        mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 0.00001
+        num_classes: 1000
+        num_heads:
+          - 4
+          - 8
+          - 16
+          - 32
+        patch_size: 4
+        pretrained_window_sizes:
+          - 12
+          - 12
+          - 12
+          - 6
+        qkv_bias: true
+        window_size: 24
+    architecture: swinv2_base_window12to24_192to384
+  swinv2_base_window16_256:
+    $kind: template_class
+    $description: timm's `swinv2_base_window16_256`.
+    $join:
+      - /swin-v2
+    $contract: swin-v2-classifier
+    $args:
+      geometry:
+        attn_drop_rate: 0.0
+        depths:
+          - 2
+          - 2
+          - 18
+          - 2
+        drop_path_rate: 0.0
+        drop_rate: 0.0
+        embed_dim: 128
+        global_pool: Avg
+        image_size: 256
+        in_channels: 3
+        mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 0.00001
+        num_classes: 1000
+        num_heads:
+          - 4
+          - 8
+          - 16
+          - 32
+        patch_size: 4
+        pretrained_window_sizes: []
+        qkv_bias: true
+        window_size: 16
+    architecture: swinv2_base_window16_256
+  swinv2_base_window8_256:
+    $kind: template_class
+    $description: timm's `swinv2_base_window8_256`.
+    $join:
+      - /swin-v2
+    $contract: swin-v2-classifier
+    $args:
+      geometry:
+        attn_drop_rate: 0.0
+        depths:
+          - 2
+          - 2
+          - 18
+          - 2
+        drop_path_rate: 0.0
+        drop_rate: 0.0
+        embed_dim: 128
+        global_pool: Avg
+        image_size: 256
+        in_channels: 3
+        mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 0.00001
+        num_classes: 1000
+        num_heads:
+          - 4
+          - 8
+          - 16
+          - 32
+        patch_size: 4
+        pretrained_window_sizes: []
+        qkv_bias: true
+        window_size: 8
+    architecture: swinv2_base_window8_256
+  swinv2_large_window12_192:
+    $kind: template_class
+    $description: timm's `swinv2_large_window12_192`.
+    $join:
+      - /swin-v2
+    $contract: swin-v2-classifier
+    $args:
+      geometry:
+        attn_drop_rate: 0.0
+        depths:
+          - 2
+          - 2
+          - 18
+          - 2
+        drop_path_rate: 0.0
+        drop_rate: 0.0
+        embed_dim: 192
+        global_pool: Avg
+        image_size: 192
+        in_channels: 3
+        mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 0.00001
+        num_classes: 1000
+        num_heads:
+          - 6
+          - 12
+          - 24
+          - 48
+        patch_size: 4
+        pretrained_window_sizes: []
+        qkv_bias: true
+        window_size: 12
+    architecture: swinv2_large_window12_192
+  swinv2_large_window12to16_192to256:
+    $kind: template_class
+    $description: timm's `swinv2_large_window12to16_192to256`.
+    $join:
+      - /swin-v2
+    $contract: swin-v2-classifier
+    $args:
+      geometry:
+        attn_drop_rate: 0.0
+        depths:
+          - 2
+          - 2
+          - 18
+          - 2
+        drop_path_rate: 0.0
+        drop_rate: 0.0
+        embed_dim: 192
+        global_pool: Avg
+        image_size: 256
+        in_channels: 3
+        mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 0.00001
+        num_classes: 1000
+        num_heads:
+          - 6
+          - 12
+          - 24
+          - 48
+        patch_size: 4
+        pretrained_window_sizes:
+          - 12
+          - 12
+          - 12
+          - 6
+        qkv_bias: true
+        window_size: 16
+    architecture: swinv2_large_window12to16_192to256
+  swinv2_large_window12to24_192to384:
+    $kind: template_class
+    $description: timm's `swinv2_large_window12to24_192to384`.
+    $join:
+      - /swin-v2
+    $contract: swin-v2-classifier
+    $args:
+      geometry:
+        attn_drop_rate: 0.0
+        depths:
+          - 2
+          - 2
+          - 18
+          - 2
+        drop_path_rate: 0.0
+        drop_rate: 0.0
+        embed_dim: 192
+        global_pool: Avg
+        image_size: 384
+        in_channels: 3
+        mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 0.00001
+        num_classes: 1000
+        num_heads:
+          - 6
+          - 12
+          - 24
+          - 48
+        patch_size: 4
+        pretrained_window_sizes:
+          - 12
+          - 12
+          - 12
+          - 6
+        qkv_bias: true
+        window_size: 24
+    architecture: swinv2_large_window12to24_192to384
+  swinv2_small_window16_256:
+    $kind: template_class
+    $description: timm's `swinv2_small_window16_256`.
+    $join:
+      - /swin-v2
+    $contract: swin-v2-classifier
+    $args:
+      geometry:
+        attn_drop_rate: 0.0
+        depths:
+          - 2
+          - 2
+          - 18
+          - 2
+        drop_path_rate: 0.0
+        drop_rate: 0.0
+        embed_dim: 96
+        global_pool: Avg
+        image_size: 256
+        in_channels: 3
+        mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 0.00001
+        num_classes: 1000
+        num_heads:
+          - 3
+          - 6
+          - 12
+          - 24
+        patch_size: 4
+        pretrained_window_sizes: []
+        qkv_bias: true
+        window_size: 16
+    architecture: swinv2_small_window16_256
+  swinv2_small_window8_256:
+    $kind: template_class
+    $description: timm's `swinv2_small_window8_256`.
+    $join:
+      - /swin-v2
+    $contract: swin-v2-classifier
+    $args:
+      geometry:
+        attn_drop_rate: 0.0
+        depths:
+          - 2
+          - 2
+          - 18
+          - 2
+        drop_path_rate: 0.0
+        drop_rate: 0.0
+        embed_dim: 96
+        global_pool: Avg
+        image_size: 256
+        in_channels: 3
+        mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 0.00001
+        num_classes: 1000
+        num_heads:
+          - 3
+          - 6
+          - 12
+          - 24
+        patch_size: 4
+        pretrained_window_sizes: []
+        qkv_bias: true
+        window_size: 8
+    architecture: swinv2_small_window8_256
+  swinv2_tiny_window16_256:
+    $kind: template_class
+    $description: timm's `swinv2_tiny_window16_256`.
+    $join:
+      - /swin-v2
+    $contract: swin-v2-classifier
+    $args:
+      geometry:
+        attn_drop_rate: 0.0
+        depths:
+          - 2
+          - 2
+          - 6
+          - 2
+        drop_path_rate: 0.0
+        drop_rate: 0.0
+        embed_dim: 96
+        global_pool: Avg
+        image_size: 256
+        in_channels: 3
+        mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 0.00001
+        num_classes: 1000
+        num_heads:
+          - 3
+          - 6
+          - 12
+          - 24
+        patch_size: 4
+        pretrained_window_sizes: []
+        qkv_bias: true
+        window_size: 16
+    architecture: swinv2_tiny_window16_256
+  swinv2_tiny_window8_256:
+    $kind: template_class
+    $description: timm's `swinv2_tiny_window8_256`.
+    $join:
+      - /swin-v2
+    $contract: swin-v2-classifier
+    $args:
+      geometry:
+        attn_drop_rate: 0.0
+        depths:
+          - 2
+          - 2
+          - 6
+          - 2
+        drop_path_rate: 0.0
+        drop_rate: 0.0
+        embed_dim: 96
+        global_pool: Avg
+        image_size: 256
+        in_channels: 3
+        mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 0.00001
+        num_classes: 1000
+        num_heads:
+          - 3
+          - 6
+          - 12
+          - 24
+        patch_size: 4
+        pretrained_window_sizes: []
+        qkv_bias: true
+        window_size: 8
+    architecture: swinv2_tiny_window8_256

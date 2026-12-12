@@ -54,6 +54,15 @@ impl ImageKitContract for BeitContractConfig {
         beit_contract_config(config)
     }
 
+    fn with_timm_config(
+        self,
+        config: &TimmModelConfigMirror,
+    ) -> BunsenResult<Self> {
+        crate::kits::images::classification::beit::interop::timm::with_beit_timm_config(
+            self, config,
+        )
+    }
+
     fn load(
         loaded: &LoadedResourceSet,
         config: &Self,

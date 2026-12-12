@@ -7,12 +7,10 @@ timm:
   # BEGIN `cargo catalog timm-rows`: generated, don't edit by hand.
   resnest14d.gluon_in1k:
     $kind: build
+    $template_class: /resnest/resnest14d
     $description: "timm's `resnest14d`, its `gluon_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnest14d.gluon_in1k
-    $contract: resnest-classifier
-    $join:
-      - resnest
     $hub:
       $repo: timm/resnest14d.gluon_in1k
       $revision: b4997ec7e30ee4b3ecfb21d2282ef477d73fc19c
@@ -31,12 +29,10 @@ timm:
       $format: json
   resnest26d.gluon_in1k:
     $kind: build
+    $template_class: /resnest/resnest26d
     $description: "timm's `resnest26d`, its `gluon_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnest26d.gluon_in1k
-    $contract: resnest-classifier
-    $join:
-      - resnest
     $hub:
       $repo: timm/resnest26d.gluon_in1k
       $revision: 6a408c271bcc4b91b1c291dac18b09ca2e638554
@@ -55,12 +51,10 @@ timm:
       $format: json
   resnest50d.in1k:
     $kind: build
+    $template_class: /resnest/resnest50d
     $description: "timm's `resnest50d`, its `in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnest50d.in1k
-    $contract: resnest-classifier
-    $join:
-      - resnest
     $hub:
       $repo: timm/resnest50d.in1k
       $revision: 2239b0d822126dee3bc7a5357514de35b8f42092
@@ -79,12 +73,10 @@ timm:
       $format: json
   resnest50d_1s4x24d.in1k:
     $kind: build
+    $template_class: /resnest/resnest50d_1s4x24d
     $description: "timm's `resnest50d_1s4x24d`, its `in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnest50d_1s4x24d.in1k
-    $contract: resnest-classifier
-    $join:
-      - resnest
     $hub:
       $repo: timm/resnest50d_1s4x24d.in1k
       $revision: bcaf737fc26a7baea451b4cdae4f2c47f8aee648
@@ -103,12 +95,10 @@ timm:
       $format: json
   resnest50d_4s2x40d.in1k:
     $kind: build
+    $template_class: /resnest/resnest50d_4s2x40d
     $description: "timm's `resnest50d_4s2x40d`, its `in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnest50d_4s2x40d.in1k
-    $contract: resnest-classifier
-    $join:
-      - resnest
     $hub:
       $repo: timm/resnest50d_4s2x40d.in1k
       $revision: cdfec832f0f257ad4373c0b574b7110b6a2022b5
@@ -127,12 +117,10 @@ timm:
       $format: json
   resnest101e.in1k:
     $kind: build
+    $template_class: /resnest/resnest101e
     $description: "timm's `resnest101e`, its `in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnest101e.in1k
-    $contract: resnest-classifier
-    $join:
-      - resnest
     $hub:
       $repo: timm/resnest101e.in1k
       $revision: 413e271a57554b667337bfc20d2805cdc4c34037
@@ -151,12 +139,10 @@ timm:
       $format: json
   resnest200e.in1k:
     $kind: build
+    $template_class: /resnest/resnest200e
     $description: "timm's `resnest200e`, its `in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnest200e.in1k
-    $contract: resnest-classifier
-    $join:
-      - resnest
     $hub:
       $repo: timm/resnest200e.in1k
       $revision: 607f5119b08d5135dc46a219923f7e7906f441d9
@@ -175,12 +161,10 @@ timm:
       $format: json
   resnest269e.in1k:
     $kind: build
+    $template_class: /resnest/resnest269e
     $description: "timm's `resnest269e`, its `in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnest269e.in1k
-    $contract: resnest-classifier
-    $join:
-      - resnest
     $hub:
       $repo: timm/resnest269e.in1k
       $revision: 0da459c4750f6bff08a293d2c5bdb8a3295a18a1
@@ -202,3 +186,372 @@ resnest:
   $kind: namespace
   $facet: family
   $description: ResNeSt ImageNet classifiers.
+
+  resnest101e:
+    $kind: template_class
+    $description: "timm's `resnest101e`."
+    $contract: resnest-classifier
+    $join: [/resnest]
+    architecture: resnest101e
+    $args:
+      geometry:
+        avd: true
+        avd_first: false
+        radix: 2
+        rd_divisor: 8
+        rd_ratio: 0.25
+        resnet:
+          act: Relu
+          anti_alias: null
+          attention: null
+          avg_down: true
+          bottleneck_policy:
+            base_width: 64
+            cardinality: 1
+            pinch_factor: 4
+          channels:
+            - 64
+            - 128
+            - 256
+            - 512
+          conv_stem_width: 64
+          drop_rate: 0.0
+          global_pool: Avg
+          in_channels: 3
+          layers:
+            - 3
+            - 4
+            - 23
+            - 3
+          norm:
+            Batch:
+              epsilon: 1.0e-05
+              momentum: 0.1
+              num_features: 0
+          num_classes: 1000
+          output_stride: 32
+          replace_stem_pool: false
+          stem_type: Deep
+          stem_width: 64
+  resnest14d:
+    $kind: template_class
+    $description: "timm's `resnest14d`."
+    $contract: resnest-classifier
+    $join: [/resnest]
+    architecture: resnest14d
+    $args:
+      geometry:
+        avd: true
+        avd_first: false
+        radix: 2
+        rd_divisor: 8
+        rd_ratio: 0.25
+        resnet:
+          act: Relu
+          anti_alias: null
+          attention: null
+          avg_down: true
+          bottleneck_policy:
+            base_width: 64
+            cardinality: 1
+            pinch_factor: 4
+          channels:
+            - 64
+            - 128
+            - 256
+            - 512
+          conv_stem_width: 64
+          drop_rate: 0.0
+          global_pool: Avg
+          in_channels: 3
+          layers:
+            - 1
+            - 1
+            - 1
+            - 1
+          norm:
+            Batch:
+              epsilon: 1.0e-05
+              momentum: 0.1
+              num_features: 0
+          num_classes: 1000
+          output_stride: 32
+          replace_stem_pool: false
+          stem_type: Deep
+          stem_width: 32
+  resnest200e:
+    $kind: template_class
+    $description: "timm's `resnest200e`."
+    $contract: resnest-classifier
+    $join: [/resnest]
+    architecture: resnest200e
+    $args:
+      geometry:
+        avd: true
+        avd_first: false
+        radix: 2
+        rd_divisor: 8
+        rd_ratio: 0.25
+        resnet:
+          act: Relu
+          anti_alias: null
+          attention: null
+          avg_down: true
+          bottleneck_policy:
+            base_width: 64
+            cardinality: 1
+            pinch_factor: 4
+          channels:
+            - 64
+            - 128
+            - 256
+            - 512
+          conv_stem_width: 64
+          drop_rate: 0.0
+          global_pool: Avg
+          in_channels: 3
+          layers:
+            - 3
+            - 24
+            - 36
+            - 3
+          norm:
+            Batch:
+              epsilon: 1.0e-05
+              momentum: 0.1
+              num_features: 0
+          num_classes: 1000
+          output_stride: 32
+          replace_stem_pool: false
+          stem_type: Deep
+          stem_width: 64
+  resnest269e:
+    $kind: template_class
+    $description: "timm's `resnest269e`."
+    $contract: resnest-classifier
+    $join: [/resnest]
+    architecture: resnest269e
+    $args:
+      geometry:
+        avd: true
+        avd_first: false
+        radix: 2
+        rd_divisor: 8
+        rd_ratio: 0.25
+        resnet:
+          act: Relu
+          anti_alias: null
+          attention: null
+          avg_down: true
+          bottleneck_policy:
+            base_width: 64
+            cardinality: 1
+            pinch_factor: 4
+          channels:
+            - 64
+            - 128
+            - 256
+            - 512
+          conv_stem_width: 64
+          drop_rate: 0.0
+          global_pool: Avg
+          in_channels: 3
+          layers:
+            - 3
+            - 30
+            - 48
+            - 8
+          norm:
+            Batch:
+              epsilon: 1.0e-05
+              momentum: 0.1
+              num_features: 0
+          num_classes: 1000
+          output_stride: 32
+          replace_stem_pool: false
+          stem_type: Deep
+          stem_width: 64
+  resnest26d:
+    $kind: template_class
+    $description: "timm's `resnest26d`."
+    $contract: resnest-classifier
+    $join: [/resnest]
+    architecture: resnest26d
+    $args:
+      geometry:
+        avd: true
+        avd_first: false
+        radix: 2
+        rd_divisor: 8
+        rd_ratio: 0.25
+        resnet:
+          act: Relu
+          anti_alias: null
+          attention: null
+          avg_down: true
+          bottleneck_policy:
+            base_width: 64
+            cardinality: 1
+            pinch_factor: 4
+          channels:
+            - 64
+            - 128
+            - 256
+            - 512
+          conv_stem_width: 64
+          drop_rate: 0.0
+          global_pool: Avg
+          in_channels: 3
+          layers:
+            - 2
+            - 2
+            - 2
+            - 2
+          norm:
+            Batch:
+              epsilon: 1.0e-05
+              momentum: 0.1
+              num_features: 0
+          num_classes: 1000
+          output_stride: 32
+          replace_stem_pool: false
+          stem_type: Deep
+          stem_width: 32
+  resnest50d:
+    $kind: template_class
+    $description: "timm's `resnest50d`."
+    $contract: resnest-classifier
+    $join: [/resnest]
+    architecture: resnest50d
+    $args:
+      geometry:
+        avd: true
+        avd_first: false
+        radix: 2
+        rd_divisor: 8
+        rd_ratio: 0.25
+        resnet:
+          act: Relu
+          anti_alias: null
+          attention: null
+          avg_down: true
+          bottleneck_policy:
+            base_width: 64
+            cardinality: 1
+            pinch_factor: 4
+          channels:
+            - 64
+            - 128
+            - 256
+            - 512
+          conv_stem_width: 64
+          drop_rate: 0.0
+          global_pool: Avg
+          in_channels: 3
+          layers:
+            - 3
+            - 4
+            - 6
+            - 3
+          norm:
+            Batch:
+              epsilon: 1.0e-05
+              momentum: 0.1
+              num_features: 0
+          num_classes: 1000
+          output_stride: 32
+          replace_stem_pool: false
+          stem_type: Deep
+          stem_width: 32
+  resnest50d_1s4x24d:
+    $kind: template_class
+    $description: "timm's `resnest50d_1s4x24d`."
+    $contract: resnest-classifier
+    $join: [/resnest]
+    architecture: resnest50d_1s4x24d
+    $args:
+      geometry:
+        avd: true
+        avd_first: true
+        radix: 1
+        rd_divisor: 8
+        rd_ratio: 0.25
+        resnet:
+          act: Relu
+          anti_alias: null
+          attention: null
+          avg_down: true
+          bottleneck_policy:
+            base_width: 24
+            cardinality: 4
+            pinch_factor: 4
+          channels:
+            - 64
+            - 128
+            - 256
+            - 512
+          conv_stem_width: 64
+          drop_rate: 0.0
+          global_pool: Avg
+          in_channels: 3
+          layers:
+            - 3
+            - 4
+            - 6
+            - 3
+          norm:
+            Batch:
+              epsilon: 1.0e-05
+              momentum: 0.1
+              num_features: 0
+          num_classes: 1000
+          output_stride: 32
+          replace_stem_pool: false
+          stem_type: Deep
+          stem_width: 32
+  resnest50d_4s2x40d:
+    $kind: template_class
+    $description: "timm's `resnest50d_4s2x40d`."
+    $contract: resnest-classifier
+    $join: [/resnest]
+    architecture: resnest50d_4s2x40d
+    $args:
+      geometry:
+        avd: true
+        avd_first: true
+        radix: 4
+        rd_divisor: 8
+        rd_ratio: 0.25
+        resnet:
+          act: Relu
+          anti_alias: null
+          attention: null
+          avg_down: true
+          bottleneck_policy:
+            base_width: 40
+            cardinality: 2
+            pinch_factor: 4
+          channels:
+            - 64
+            - 128
+            - 256
+            - 512
+          conv_stem_width: 64
+          drop_rate: 0.0
+          global_pool: Avg
+          in_channels: 3
+          layers:
+            - 3
+            - 4
+            - 6
+            - 3
+          norm:
+            Batch:
+              epsilon: 1.0e-05
+              momentum: 0.1
+              num_features: 0
+          num_classes: 1000
+          output_stride: 32
+          replace_stem_pool: false
+          stem_type: Deep
+          stem_width: 32

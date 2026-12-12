@@ -22,6 +22,20 @@ use crate::{
 pub fn deit_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<DeiTContractConfig> {
     let contract: DeiTContractConfig =
         crate::kits::images::support::timm::interop::timm_prefab(config, "deit")?;
+    with_deit_timm_config(contract, config)
+}
+
+/// `contract`, an architecture's geometry, with a timm `config.json`'s
+/// per-weights settings onto it: its `ViT` tower's classes, pool and input size.
+/// The architecture's geometry is its template class's, in the catalog.
+///
+/// # Errors
+/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a setting
+/// the kit can't take.
+pub fn with_deit_timm_config(
+    contract: DeiTContractConfig,
+    config: &TimmModelConfigMirror,
+) -> BunsenResult<DeiTContractConfig> {
     Ok(DeiTContractConfig {
         vit: with_timm_config(contract.vit, config)?,
         ..contract

@@ -5,6 +5,3072 @@ resnet:
   $kind: namespace
   $facet: family
   $description: ResNet ImageNet-1k classifiers.
+  ecaresnet101d:
+    $kind: template_class
+    $description: "timm's `ecaresnet101d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: ecaresnet101d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: Eca
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 23
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  ecaresnet200d:
+    $kind: template_class
+    $description: "timm's `ecaresnet200d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: ecaresnet200d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: Eca
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 24
+          - 36
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  ecaresnet269d:
+    $kind: template_class
+    $description: "timm's `ecaresnet269d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: ecaresnet269d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: Eca
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 30
+          - 48
+          - 8
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  ecaresnet26t:
+    $kind: template_class
+    $description: "timm's `ecaresnet26t`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: ecaresnet26t
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: Eca
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 2
+          - 2
+          - 2
+          - 2
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Tiered
+        stem_width: 32
+  ecaresnet50d:
+    $kind: template_class
+    $description: "timm's `ecaresnet50d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: ecaresnet50d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: Eca
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 6
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  ecaresnet50t:
+    $kind: template_class
+    $description: "timm's `ecaresnet50t`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: ecaresnet50t
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: Eca
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 6
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Tiered
+        stem_width: 32
+  ecaresnetlight:
+    $kind: template_class
+    $description: "timm's `ecaresnetlight`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: ecaresnetlight
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: Eca
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 1
+          - 1
+          - 11
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  ecaresnext26t_32x4d:
+    $kind: template_class
+    $description: "timm's `ecaresnext26t_32x4d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: ecaresnext26t_32x4d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: Eca
+        avg_down: true
+        bottleneck_policy:
+          base_width: 4
+          cardinality: 32
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 2
+          - 2
+          - 2
+          - 2
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Tiered
+        stem_width: 32
+  ecaresnext50t_32x4d:
+    $kind: template_class
+    $description: "timm's `ecaresnext50t_32x4d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: ecaresnext50t_32x4d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: Eca
+        avg_down: true
+        bottleneck_policy:
+          base_width: 4
+          cardinality: 32
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 6
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Tiered
+        stem_width: 32
+  resnet101:
+    $kind: template_class
+    $description: "timm's `resnet101`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnet101
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: false
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 23
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  resnet101c:
+    $kind: template_class
+    $description: "timm's `resnet101c`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnet101c
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: false
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 23
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  resnet101d:
+    $kind: template_class
+    $description: "timm's `resnet101d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnet101d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 23
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  resnet101s:
+    $kind: template_class
+    $description: "timm's `resnet101s`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnet101s
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: false
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 23
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 64
+  resnet10t:
+    $kind: template_class
+    $description: "timm's `resnet10t`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnet10t
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: true
+        bottleneck_policy: null
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 1
+          - 1
+          - 1
+          - 1
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Tiered
+        stem_width: 32
+  resnet14t:
+    $kind: template_class
+    $description: "timm's `resnet14t`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnet14t
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 1
+          - 1
+          - 1
+          - 1
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Tiered
+        stem_width: 32
+  resnet152:
+    $kind: template_class
+    $description: "timm's `resnet152`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnet152
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: false
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 8
+          - 36
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  resnet152c:
+    $kind: template_class
+    $description: "timm's `resnet152c`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnet152c
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: false
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 8
+          - 36
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  resnet152d:
+    $kind: template_class
+    $description: "timm's `resnet152d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnet152d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 8
+          - 36
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  resnet152s:
+    $kind: template_class
+    $description: "timm's `resnet152s`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnet152s
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: false
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 8
+          - 36
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 64
+  resnet18:
+    $kind: template_class
+    $description: "timm's `resnet18`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnet18
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: false
+        bottleneck_policy: null
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 2
+          - 2
+          - 2
+          - 2
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  resnet18d:
+    $kind: template_class
+    $description: "timm's `resnet18d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnet18d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: true
+        bottleneck_policy: null
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 2
+          - 2
+          - 2
+          - 2
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  resnet200d:
+    $kind: template_class
+    $description: "timm's `resnet200d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnet200d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 24
+          - 36
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  resnet26:
+    $kind: template_class
+    $description: "timm's `resnet26`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnet26
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: false
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 2
+          - 2
+          - 2
+          - 2
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  resnet26d:
+    $kind: template_class
+    $description: "timm's `resnet26d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnet26d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 2
+          - 2
+          - 2
+          - 2
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  resnet26t:
+    $kind: template_class
+    $description: "timm's `resnet26t`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnet26t
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 2
+          - 2
+          - 2
+          - 2
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Tiered
+        stem_width: 32
+  resnet34:
+    $kind: template_class
+    $description: "timm's `resnet34`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnet34
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: false
+        bottleneck_policy: null
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 6
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  resnet34d:
+    $kind: template_class
+    $description: "timm's `resnet34d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnet34d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: true
+        bottleneck_policy: null
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 6
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  resnet50:
+    $kind: template_class
+    $description: "timm's `resnet50`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnet50
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: false
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 6
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  resnet50_gn:
+    $kind: template_class
+    $description: "timm's `resnet50_gn`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnet50_gn
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: false
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 6
+          - 3
+        norm:
+          Group:
+            affine: true
+            epsilon: 1.0e-05
+            num_channels: 0
+            num_groups: 32
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  resnet50c:
+    $kind: template_class
+    $description: "timm's `resnet50c`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnet50c
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: false
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 6
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  resnet50d:
+    $kind: template_class
+    $description: "timm's `resnet50d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnet50d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 6
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  resnet50s:
+    $kind: template_class
+    $description: "timm's `resnet50s`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnet50s
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: false
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 6
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 64
+  resnet50t:
+    $kind: template_class
+    $description: "timm's `resnet50t`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnet50t
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 6
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Tiered
+        stem_width: 32
+  resnetaa101d:
+    $kind: template_class
+    $description: "timm's `resnetaa101d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnetaa101d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: Avg
+        attention: null
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 23
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  resnetaa34d:
+    $kind: template_class
+    $description: "timm's `resnetaa34d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnetaa34d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: Avg
+        attention: null
+        avg_down: true
+        bottleneck_policy: null
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 6
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  resnetaa50:
+    $kind: template_class
+    $description: "timm's `resnetaa50`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnetaa50
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: Avg
+        attention: null
+        avg_down: false
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 6
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  resnetaa50d:
+    $kind: template_class
+    $description: "timm's `resnetaa50d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnetaa50d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: Avg
+        attention: null
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 6
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  resnetblur101d:
+    $kind: template_class
+    $description: "timm's `resnetblur101d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnetblur101d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: Blur
+        attention: null
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 23
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  resnetblur18:
+    $kind: template_class
+    $description: "timm's `resnetblur18`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnetblur18
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: Blur
+        attention: null
+        avg_down: false
+        bottleneck_policy: null
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 2
+          - 2
+          - 2
+          - 2
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  resnetblur50:
+    $kind: template_class
+    $description: "timm's `resnetblur50`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnetblur50
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: Blur
+        attention: null
+        avg_down: false
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 6
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  resnetblur50d:
+    $kind: template_class
+    $description: "timm's `resnetblur50d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnetblur50d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: Blur
+        attention: null
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 6
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  resnetrs101:
+    $kind: template_class
+    $description: "timm's `resnetrs101`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnetrs101
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention:
+          Se:
+            rd_ratio: 0.25
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 23
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: true
+        stem_type: Deep
+        stem_width: 32
+  resnetrs152:
+    $kind: template_class
+    $description: "timm's `resnetrs152`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnetrs152
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention:
+          Se:
+            rd_ratio: 0.25
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 8
+          - 36
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: true
+        stem_type: Deep
+        stem_width: 32
+  resnetrs200:
+    $kind: template_class
+    $description: "timm's `resnetrs200`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnetrs200
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention:
+          Se:
+            rd_ratio: 0.25
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 24
+          - 36
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: true
+        stem_type: Deep
+        stem_width: 32
+  resnetrs270:
+    $kind: template_class
+    $description: "timm's `resnetrs270`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnetrs270
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention:
+          Se:
+            rd_ratio: 0.25
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 4
+          - 29
+          - 53
+          - 4
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: true
+        stem_type: Deep
+        stem_width: 32
+  resnetrs350:
+    $kind: template_class
+    $description: "timm's `resnetrs350`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnetrs350
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention:
+          Se:
+            rd_ratio: 0.25
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 4
+          - 36
+          - 72
+          - 4
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: true
+        stem_type: Deep
+        stem_width: 32
+  resnetrs420:
+    $kind: template_class
+    $description: "timm's `resnetrs420`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnetrs420
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention:
+          Se:
+            rd_ratio: 0.25
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 4
+          - 44
+          - 87
+          - 4
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: true
+        stem_type: Deep
+        stem_width: 32
+  resnetrs50:
+    $kind: template_class
+    $description: "timm's `resnetrs50`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnetrs50
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention:
+          Se:
+            rd_ratio: 0.25
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 6
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: true
+        stem_type: Deep
+        stem_width: 32
+  resnext101_32x16d:
+    $kind: template_class
+    $description: "timm's `resnext101_32x16d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnext101_32x16d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: false
+        bottleneck_policy:
+          base_width: 16
+          cardinality: 32
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 23
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  resnext101_32x32d:
+    $kind: template_class
+    $description: "timm's `resnext101_32x32d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnext101_32x32d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: false
+        bottleneck_policy:
+          base_width: 32
+          cardinality: 32
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 23
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  resnext101_32x4d:
+    $kind: template_class
+    $description: "timm's `resnext101_32x4d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnext101_32x4d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: false
+        bottleneck_policy:
+          base_width: 4
+          cardinality: 32
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 23
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  resnext101_32x8d:
+    $kind: template_class
+    $description: "timm's `resnext101_32x8d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnext101_32x8d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: false
+        bottleneck_policy:
+          base_width: 8
+          cardinality: 32
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 23
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  resnext101_64x4d:
+    $kind: template_class
+    $description: "timm's `resnext101_64x4d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnext101_64x4d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: false
+        bottleneck_policy:
+          base_width: 4
+          cardinality: 64
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 23
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  resnext50_32x4d:
+    $kind: template_class
+    $description: "timm's `resnext50_32x4d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnext50_32x4d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: false
+        bottleneck_policy:
+          base_width: 4
+          cardinality: 32
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 6
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  resnext50d_32x4d:
+    $kind: template_class
+    $description: "timm's `resnext50d_32x4d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: resnext50d_32x4d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: true
+        bottleneck_policy:
+          base_width: 4
+          cardinality: 32
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 6
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  seresnet101:
+    $kind: template_class
+    $description: "timm's `seresnet101`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: seresnet101
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention:
+          Se:
+            rd_ratio: 0.0625
+        avg_down: false
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 23
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  seresnet152:
+    $kind: template_class
+    $description: "timm's `seresnet152`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: seresnet152
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention:
+          Se:
+            rd_ratio: 0.0625
+        avg_down: false
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 8
+          - 36
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  seresnet152d:
+    $kind: template_class
+    $description: "timm's `seresnet152d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: seresnet152d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention:
+          Se:
+            rd_ratio: 0.0625
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 8
+          - 36
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  seresnet18:
+    $kind: template_class
+    $description: "timm's `seresnet18`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: seresnet18
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention:
+          Se:
+            rd_ratio: 0.0625
+        avg_down: false
+        bottleneck_policy: null
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 2
+          - 2
+          - 2
+          - 2
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  seresnet200d:
+    $kind: template_class
+    $description: "timm's `seresnet200d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: seresnet200d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention:
+          Se:
+            rd_ratio: 0.0625
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 24
+          - 36
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  seresnet269d:
+    $kind: template_class
+    $description: "timm's `seresnet269d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: seresnet269d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention:
+          Se:
+            rd_ratio: 0.0625
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 30
+          - 48
+          - 8
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  seresnet34:
+    $kind: template_class
+    $description: "timm's `seresnet34`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: seresnet34
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention:
+          Se:
+            rd_ratio: 0.0625
+        avg_down: false
+        bottleneck_policy: null
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 6
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  seresnet50:
+    $kind: template_class
+    $description: "timm's `seresnet50`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: seresnet50
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention:
+          Se:
+            rd_ratio: 0.0625
+        avg_down: false
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 6
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  seresnet50t:
+    $kind: template_class
+    $description: "timm's `seresnet50t`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: seresnet50t
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention:
+          Se:
+            rd_ratio: 0.0625
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 6
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Tiered
+        stem_width: 32
+  seresnetaa50d:
+    $kind: template_class
+    $description: "timm's `seresnetaa50d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: seresnetaa50d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: Avg
+        attention:
+          Se:
+            rd_ratio: 0.0625
+        avg_down: true
+        bottleneck_policy:
+          base_width: 64
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 6
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  seresnext101_32x4d:
+    $kind: template_class
+    $description: "timm's `seresnext101_32x4d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: seresnext101_32x4d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention:
+          Se:
+            rd_ratio: 0.0625
+        avg_down: false
+        bottleneck_policy:
+          base_width: 4
+          cardinality: 32
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 23
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  seresnext101_32x8d:
+    $kind: template_class
+    $description: "timm's `seresnext101_32x8d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: seresnext101_32x8d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention:
+          Se:
+            rd_ratio: 0.0625
+        avg_down: false
+        bottleneck_policy:
+          base_width: 8
+          cardinality: 32
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 23
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  seresnext101_64x4d:
+    $kind: template_class
+    $description: "timm's `seresnext101_64x4d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: seresnext101_64x4d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention:
+          Se:
+            rd_ratio: 0.0625
+        avg_down: false
+        bottleneck_policy:
+          base_width: 4
+          cardinality: 64
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 23
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  seresnext101d_32x8d:
+    $kind: template_class
+    $description: "timm's `seresnext101d_32x8d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: seresnext101d_32x8d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention:
+          Se:
+            rd_ratio: 0.0625
+        avg_down: true
+        bottleneck_policy:
+          base_width: 8
+          cardinality: 32
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 23
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  seresnext26d_32x4d:
+    $kind: template_class
+    $description: "timm's `seresnext26d_32x4d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: seresnext26d_32x4d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention:
+          Se:
+            rd_ratio: 0.0625
+        avg_down: true
+        bottleneck_policy:
+          base_width: 4
+          cardinality: 32
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 2
+          - 2
+          - 2
+          - 2
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  seresnext26t_32x4d:
+    $kind: template_class
+    $description: "timm's `seresnext26t_32x4d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: seresnext26t_32x4d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention:
+          Se:
+            rd_ratio: 0.0625
+        avg_down: true
+        bottleneck_policy:
+          base_width: 4
+          cardinality: 32
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 2
+          - 2
+          - 2
+          - 2
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Tiered
+        stem_width: 32
+  seresnext50_32x4d:
+    $kind: template_class
+    $description: "timm's `seresnext50_32x4d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: seresnext50_32x4d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention:
+          Se:
+            rd_ratio: 0.0625
+        avg_down: false
+        bottleneck_policy:
+          base_width: 4
+          cardinality: 32
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 6
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  seresnextaa101d_32x8d:
+    $kind: template_class
+    $description: "timm's `seresnextaa101d_32x8d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: seresnextaa101d_32x8d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: Avg
+        attention:
+          Se:
+            rd_ratio: 0.0625
+        avg_down: true
+        bottleneck_policy:
+          base_width: 8
+          cardinality: 32
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 23
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 32
+  seresnextaa201d_32x8d:
+    $kind: template_class
+    $description: "timm's `seresnextaa201d_32x8d`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: seresnextaa201d_32x8d
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: Avg
+        attention:
+          Se:
+            rd_ratio: 0.0625
+        avg_down: true
+        bottleneck_policy:
+          base_width: 8
+          cardinality: 32
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 24
+          - 36
+          - 4
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Deep
+        stem_width: 64
+  wide_resnet101_2:
+    $kind: template_class
+    $description: "timm's `wide_resnet101_2`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: wide_resnet101_2
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: false
+        bottleneck_policy:
+          base_width: 128
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 23
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
+  wide_resnet50_2:
+    $kind: template_class
+    $description: "timm's `wide_resnet50_2`."
+    $contract: resnet-classifier
+    $join: [/resnet]
+    architecture: wide_resnet50_2
+    $args:
+      geometry:
+        act: Relu
+        anti_alias: null
+        attention: null
+        avg_down: false
+        bottleneck_policy:
+          base_width: 128
+          cardinality: 1
+          pinch_factor: 4
+        channels:
+          - 64
+          - 128
+          - 256
+          - 512
+        conv_stem_width: 64
+        drop_rate: 0.0
+        global_pool: Avg
+        in_channels: 3
+        layers:
+          - 3
+          - 4
+          - 6
+          - 3
+        norm:
+          Batch:
+            epsilon: 1.0e-05
+            momentum: 0.1
+            num_features: 0
+        num_classes: 1000
+        output_stride: 32
+        replace_stem_pool: false
+        stem_type: Single
+        stem_width: 64
 torchvision:
   $kind: namespace
   $merge: update
@@ -318,12 +3384,10 @@ timm:
   # BEGIN `cargo catalog timm-rows`: generated, don't edit by hand.
   resnet18.a1_in1k:
     $kind: build
+    $template_class: /resnet/resnet18
     $description: "timm's `resnet18`, its `a1_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet18.a1_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet18.a1_in1k
       $revision: 491b427b45c94c7fb0e78b5474cc919aff584bbf
@@ -342,12 +3406,10 @@ timm:
       $format: json
   resnet18.a2_in1k:
     $kind: build
+    $template_class: /resnet/resnet18
     $description: "timm's `resnet18`, its `a2_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet18.a2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet18.a2_in1k
       $revision: 6057ab6ef7651565db624006be4ba963d377a3f8
@@ -366,12 +3428,10 @@ timm:
       $format: json
   resnet18.a3_in1k:
     $kind: build
+    $template_class: /resnet/resnet18
     $description: "timm's `resnet18`, its `a3_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet18.a3_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet18.a3_in1k
       $revision: 033fbbcc3d67744ed61e1028b131bd7dea9397d5
@@ -390,12 +3450,10 @@ timm:
       $format: json
   resnet18.fb_ssl_yfcc100m_ft_in1k:
     $kind: build
+    $template_class: /resnet/resnet18
     $description: "timm's `resnet18`, its `fb_ssl_yfcc100m_ft_in1k` weights."
     $license: cc-by-nc-4.0
     $origin: https://huggingface.co/timm/resnet18.fb_ssl_yfcc100m_ft_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet18.fb_ssl_yfcc100m_ft_in1k
       $revision: 4c1b99f18c9f9999b350674d00e5d26050ffcd2f
@@ -414,12 +3472,10 @@ timm:
       $format: json
   resnet18.fb_swsl_ig1b_ft_in1k:
     $kind: build
+    $template_class: /resnet/resnet18
     $description: "timm's `resnet18`, its `fb_swsl_ig1b_ft_in1k` weights."
     $license: cc-by-nc-4.0
     $origin: https://huggingface.co/timm/resnet18.fb_swsl_ig1b_ft_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet18.fb_swsl_ig1b_ft_in1k
       $revision: 0735a88fd5754d7617f635af11750e777b61ebbe
@@ -438,12 +3494,10 @@ timm:
       $format: json
   resnet18.gluon_in1k:
     $kind: build
+    $template_class: /resnet/resnet18
     $description: "timm's `resnet18`, its `gluon_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet18.gluon_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet18.gluon_in1k
       $revision: 1b8a730b0ac192facb36e0cdbe91d3c89c43f966
@@ -462,12 +3516,10 @@ timm:
       $format: json
   resnet26.bt_in1k:
     $kind: build
+    $template_class: /resnet/resnet26
     $description: "timm's `resnet26`, its `bt_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet26.bt_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet26.bt_in1k
       $revision: 76ee10a47c8d677cfce096a8ff2c813d0c29b739
@@ -486,12 +3538,10 @@ timm:
       $format: json
   resnet34.a1_in1k:
     $kind: build
+    $template_class: /resnet/resnet34
     $description: "timm's `resnet34`, its `a1_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet34.a1_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet34.a1_in1k
       $revision: 0e8757122c4c09b15fb9300c0fd09b3fe89e28bf
@@ -510,12 +3560,10 @@ timm:
       $format: json
   resnet34.a2_in1k:
     $kind: build
+    $template_class: /resnet/resnet34
     $description: "timm's `resnet34`, its `a2_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet34.a2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet34.a2_in1k
       $revision: 1b642855ffc80277d323a15e71a972cdf368a875
@@ -534,12 +3582,10 @@ timm:
       $format: json
   resnet34.a3_in1k:
     $kind: build
+    $template_class: /resnet/resnet34
     $description: "timm's `resnet34`, its `a3_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet34.a3_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet34.a3_in1k
       $revision: f9c3e47e45fb092532a7e2120c6212e191dd1b06
@@ -558,12 +3604,10 @@ timm:
       $format: json
   resnet34.bt_in1k:
     $kind: build
+    $template_class: /resnet/resnet34
     $description: "timm's `resnet34`, its `bt_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet34.bt_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet34.bt_in1k
       $revision: d8ef89ebcdbfdf4ce555688d810f034f783ded3f
@@ -582,12 +3626,10 @@ timm:
       $format: json
   resnet34.gluon_in1k:
     $kind: build
+    $template_class: /resnet/resnet34
     $description: "timm's `resnet34`, its `gluon_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet34.gluon_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet34.gluon_in1k
       $revision: 1873e4c7055931d23d688a2cfb32843eecdddf40
@@ -606,12 +3648,10 @@ timm:
       $format: json
   resnet34.ra4_e3600_r224_in1k:
     $kind: build
+    $template_class: /resnet/resnet34
     $description: "timm's `resnet34`, its `ra4_e3600_r224_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet34.ra4_e3600_r224_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet34.ra4_e3600_r224_in1k
       $revision: 3d148ac100644e64a44c430675df721acddd3300
@@ -630,12 +3670,10 @@ timm:
       $format: json
   resnet50.a1_in1k:
     $kind: build
+    $template_class: /resnet/resnet50
     $description: "timm's `resnet50`, its `a1_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet50.a1_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50.a1_in1k
       $revision: 767268603ca0cb0bfe326fa87277f19c419566ef
@@ -654,12 +3692,10 @@ timm:
       $format: json
   resnet50.a1h_in1k:
     $kind: build
+    $template_class: /resnet/resnet50
     $description: "timm's `resnet50`, its `a1h_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet50.a1h_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50.a1h_in1k
       $revision: 2bc5f6616f8403ae2d0e91c52295aa8edf0cb3e9
@@ -678,12 +3714,10 @@ timm:
       $format: json
   resnet50.a2_in1k:
     $kind: build
+    $template_class: /resnet/resnet50
     $description: "timm's `resnet50`, its `a2_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet50.a2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50.a2_in1k
       $revision: 4763e1e1a518b3347d09f85eeefe56129a9892cb
@@ -702,12 +3736,10 @@ timm:
       $format: json
   resnet50.a3_in1k:
     $kind: build
+    $template_class: /resnet/resnet50
     $description: "timm's `resnet50`, its `a3_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet50.a3_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50.a3_in1k
       $revision: 722bfcfbc32f6ec5317d46f215fac0fd1b4d937b
@@ -726,12 +3758,10 @@ timm:
       $format: json
   resnet50.am_in1k:
     $kind: build
+    $template_class: /resnet/resnet50
     $description: "timm's `resnet50`, its `am_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet50.am_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50.am_in1k
       $revision: 6a3491fe3d6dc532a815285100037c5083df942d
@@ -750,12 +3780,10 @@ timm:
       $format: json
   resnet50.b1k_in1k:
     $kind: build
+    $template_class: /resnet/resnet50
     $description: "timm's `resnet50`, its `b1k_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet50.b1k_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50.b1k_in1k
       $revision: 6bce720c49202fbfb3e9e1c15f56036d6e365133
@@ -774,12 +3802,10 @@ timm:
       $format: json
   resnet50.b2k_in1k:
     $kind: build
+    $template_class: /resnet/resnet50
     $description: "timm's `resnet50`, its `b2k_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet50.b2k_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50.b2k_in1k
       $revision: 3128284f574d96912285de089ba59be1d11f9a1b
@@ -798,12 +3824,10 @@ timm:
       $format: json
   resnet50.bt_in1k:
     $kind: build
+    $template_class: /resnet/resnet50
     $description: "timm's `resnet50`, its `bt_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet50.bt_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50.bt_in1k
       $revision: aa0fac925cd0672ecc98af905bbe5eed794452a2
@@ -822,12 +3846,10 @@ timm:
       $format: json
   resnet50.c1_in1k:
     $kind: build
+    $template_class: /resnet/resnet50
     $description: "timm's `resnet50`, its `c1_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet50.c1_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50.c1_in1k
       $revision: 382b32d93a91b4200a307d7eb21f1977ebb5e339
@@ -846,12 +3868,10 @@ timm:
       $format: json
   resnet50.c2_in1k:
     $kind: build
+    $template_class: /resnet/resnet50
     $description: "timm's `resnet50`, its `c2_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet50.c2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50.c2_in1k
       $revision: ef5fede7ce222a7a9dcd4b1e83ee846ad64ff46a
@@ -870,12 +3890,10 @@ timm:
       $format: json
   resnet50.d_in1k:
     $kind: build
+    $template_class: /resnet/resnet50
     $description: "timm's `resnet50`, its `d_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet50.d_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50.d_in1k
       $revision: d8b3b9232fa9893637a3d8fac2bec18ff44880c5
@@ -894,12 +3912,10 @@ timm:
       $format: json
   resnet50.fb_ssl_yfcc100m_ft_in1k:
     $kind: build
+    $template_class: /resnet/resnet50
     $description: "timm's `resnet50`, its `fb_ssl_yfcc100m_ft_in1k` weights."
     $license: cc-by-nc-4.0
     $origin: https://huggingface.co/timm/resnet50.fb_ssl_yfcc100m_ft_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50.fb_ssl_yfcc100m_ft_in1k
       $revision: 2bfbb0e194aa59bf9f8c88d3fd3719ed3b7420a5
@@ -918,12 +3934,10 @@ timm:
       $format: json
   resnet50.fb_swsl_ig1b_ft_in1k:
     $kind: build
+    $template_class: /resnet/resnet50
     $description: "timm's `resnet50`, its `fb_swsl_ig1b_ft_in1k` weights."
     $license: cc-by-nc-4.0
     $origin: https://huggingface.co/timm/resnet50.fb_swsl_ig1b_ft_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50.fb_swsl_ig1b_ft_in1k
       $revision: db15d80e1377d8389fa2ab973174175dd36b8a57
@@ -942,12 +3956,10 @@ timm:
       $format: json
   resnet50.gluon_in1k:
     $kind: build
+    $template_class: /resnet/resnet50
     $description: "timm's `resnet50`, its `gluon_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet50.gluon_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50.gluon_in1k
       $revision: fff995788d629710a4f95fa1ff5b33577deb8360
@@ -966,12 +3978,10 @@ timm:
       $format: json
   resnet50.ra_in1k:
     $kind: build
+    $template_class: /resnet/resnet50
     $description: "timm's `resnet50`, its `ra_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet50.ra_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50.ra_in1k
       $revision: 202e161aaf576f3a396ed6fe5016be6f6502f72f
@@ -990,12 +4000,10 @@ timm:
       $format: json
   resnet50.ram_in1k:
     $kind: build
+    $template_class: /resnet/resnet50
     $description: "timm's `resnet50`, its `ram_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet50.ram_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50.ram_in1k
       $revision: 6e2446dfff2a12859ab4c1b2dc5cb3d95fccab8f
@@ -1014,12 +4022,10 @@ timm:
       $format: json
   resnet50.tv2_in1k:
     $kind: build
+    $template_class: /resnet/resnet50
     $description: "timm's `resnet50`, its `tv2_in1k` weights."
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/resnet50.tv2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50.tv2_in1k
       $revision: 10eea9779fc8a753af919714889bd7f60fba412d
@@ -1038,12 +4044,10 @@ timm:
       $format: json
   resnet50_gn.a1h_in1k:
     $kind: build
+    $template_class: /resnet/resnet50_gn
     $description: "timm's `resnet50_gn`, its `a1h_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet50_gn.a1h_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50_gn.a1h_in1k
       $revision: b5b1dcfc1a526af275ec440b8d697c66c90a98b1
@@ -1062,12 +4066,10 @@ timm:
       $format: json
   resnet101.a1_in1k:
     $kind: build
+    $template_class: /resnet/resnet101
     $description: "timm's `resnet101`, its `a1_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet101.a1_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet101.a1_in1k
       $revision: d90ce63ac1b05b22614f11dcea68fcedfc2c4dee
@@ -1086,12 +4088,10 @@ timm:
       $format: json
   resnet101.a1h_in1k:
     $kind: build
+    $template_class: /resnet/resnet101
     $description: "timm's `resnet101`, its `a1h_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet101.a1h_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet101.a1h_in1k
       $revision: 31c8dd57af17e8f4a74423ce917e37a3f8d71175
@@ -1110,12 +4110,10 @@ timm:
       $format: json
   resnet101.a2_in1k:
     $kind: build
+    $template_class: /resnet/resnet101
     $description: "timm's `resnet101`, its `a2_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet101.a2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet101.a2_in1k
       $revision: 1f70f21ae9c0e5bc61f22a183b531c19d1cd50cd
@@ -1134,12 +4132,10 @@ timm:
       $format: json
   resnet101.a3_in1k:
     $kind: build
+    $template_class: /resnet/resnet101
     $description: "timm's `resnet101`, its `a3_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet101.a3_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet101.a3_in1k
       $revision: 966bb12c9949ad556574b542c5bab6f8ed126abb
@@ -1158,12 +4154,10 @@ timm:
       $format: json
   resnet101.gluon_in1k:
     $kind: build
+    $template_class: /resnet/resnet101
     $description: "timm's `resnet101`, its `gluon_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet101.gluon_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet101.gluon_in1k
       $revision: 413e721af17b121382b679bfd30c82b6aef8117e
@@ -1182,12 +4176,10 @@ timm:
       $format: json
   resnet101.tv2_in1k:
     $kind: build
+    $template_class: /resnet/resnet101
     $description: "timm's `resnet101`, its `tv2_in1k` weights."
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/resnet101.tv2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet101.tv2_in1k
       $revision: 44a5ace9ddbc5b02b1b143716fa1b34f653bd402
@@ -1206,12 +4198,10 @@ timm:
       $format: json
   resnet152.a1_in1k:
     $kind: build
+    $template_class: /resnet/resnet152
     $description: "timm's `resnet152`, its `a1_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet152.a1_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet152.a1_in1k
       $revision: 5529f135ee86e1bff01db5688add74a2c27ee16a
@@ -1230,12 +4220,10 @@ timm:
       $format: json
   resnet152.a1h_in1k:
     $kind: build
+    $template_class: /resnet/resnet152
     $description: "timm's `resnet152`, its `a1h_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet152.a1h_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet152.a1h_in1k
       $revision: 394d5cec41d60cbe669afd3e09cee61693582595
@@ -1254,12 +4242,10 @@ timm:
       $format: json
   resnet152.a2_in1k:
     $kind: build
+    $template_class: /resnet/resnet152
     $description: "timm's `resnet152`, its `a2_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet152.a2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet152.a2_in1k
       $revision: 0dc4bf0217930faceceaa1ada812bc59399cd2be
@@ -1278,12 +4264,10 @@ timm:
       $format: json
   resnet152.a3_in1k:
     $kind: build
+    $template_class: /resnet/resnet152
     $description: "timm's `resnet152`, its `a3_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet152.a3_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet152.a3_in1k
       $revision: 5317c8e5b69ca1bfbbd9ef85564d7171bcbd2c70
@@ -1302,12 +4286,10 @@ timm:
       $format: json
   resnet152.gluon_in1k:
     $kind: build
+    $template_class: /resnet/resnet152
     $description: "timm's `resnet152`, its `gluon_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet152.gluon_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet152.gluon_in1k
       $revision: 4cc922df0d51d2712377ea08956b6067d90814e2
@@ -1326,12 +4308,10 @@ timm:
       $format: json
   resnet152.tv2_in1k:
     $kind: build
+    $template_class: /resnet/resnet152
     $description: "timm's `resnet152`, its `tv2_in1k` weights."
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/resnet152.tv2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet152.tv2_in1k
       $revision: 17aab365d074e5e307e0ad7395c4962dac98626d
@@ -1350,12 +4330,10 @@ timm:
       $format: json
   resnet10t.c3_in1k:
     $kind: build
+    $template_class: /resnet/resnet10t
     $description: "timm's `resnet10t`, its `c3_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet10t.c3_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet10t.c3_in1k
       $revision: fef8ff3dffd046f1951abf71d0a48ec16a7d52d3
@@ -1374,12 +4352,10 @@ timm:
       $format: json
   resnet14t.c3_in1k:
     $kind: build
+    $template_class: /resnet/resnet14t
     $description: "timm's `resnet14t`, its `c3_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet14t.c3_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet14t.c3_in1k
       $revision: 15ea3e684c1f0556386e3164b03eb789d0e856f2
@@ -1398,12 +4374,10 @@ timm:
       $format: json
   resnet18d.ra2_in1k:
     $kind: build
+    $template_class: /resnet/resnet18d
     $description: "timm's `resnet18d`, its `ra2_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet18d.ra2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet18d.ra2_in1k
       $revision: ad962375b19d6416bf7e99bfcad25c9510a3d96c
@@ -1422,12 +4396,10 @@ timm:
       $format: json
   resnet18d.ra4_e3600_r224_in1k:
     $kind: build
+    $template_class: /resnet/resnet18d
     $description: "timm's `resnet18d`, its `ra4_e3600_r224_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet18d.ra4_e3600_r224_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet18d.ra4_e3600_r224_in1k
       $revision: 9b2a213faf0d05ebffb311dc2cba19aed3a7d005
@@ -1446,12 +4418,10 @@ timm:
       $format: json
   resnet26d.bt_in1k:
     $kind: build
+    $template_class: /resnet/resnet26d
     $description: "timm's `resnet26d`, its `bt_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet26d.bt_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet26d.bt_in1k
       $revision: 56e8d0a94adb195dfff8525f3eac6b5f415d4444
@@ -1470,12 +4440,10 @@ timm:
       $format: json
   resnet26t.ra2_in1k:
     $kind: build
+    $template_class: /resnet/resnet26t
     $description: "timm's `resnet26t`, its `ra2_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet26t.ra2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet26t.ra2_in1k
       $revision: 3dbfc891fe1d40740d8d5586227bd64c3664383c
@@ -1494,12 +4462,10 @@ timm:
       $format: json
   resnet34d.ra2_in1k:
     $kind: build
+    $template_class: /resnet/resnet34d
     $description: "timm's `resnet34d`, its `ra2_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet34d.ra2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet34d.ra2_in1k
       $revision: a5413743ca8b64733faaab21d68820b410c66acb
@@ -1518,12 +4484,10 @@ timm:
       $format: json
   resnet50c.gluon_in1k:
     $kind: build
+    $template_class: /resnet/resnet50c
     $description: "timm's `resnet50c`, its `gluon_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet50c.gluon_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50c.gluon_in1k
       $revision: 7faf81817979eb5149ce3ece8eabe15ced808821
@@ -1542,12 +4506,10 @@ timm:
       $format: json
   resnet50d.a1_in1k:
     $kind: build
+    $template_class: /resnet/resnet50d
     $description: "timm's `resnet50d`, its `a1_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet50d.a1_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50d.a1_in1k
       $revision: e5d6d66ed7d06ab0b5953943bf50e8cf86402c8a
@@ -1566,12 +4528,10 @@ timm:
       $format: json
   resnet50d.a2_in1k:
     $kind: build
+    $template_class: /resnet/resnet50d
     $description: "timm's `resnet50d`, its `a2_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet50d.a2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50d.a2_in1k
       $revision: e6fe10a5dc97fd393494e28163f94fd564fc1734
@@ -1590,12 +4550,10 @@ timm:
       $format: json
   resnet50d.a3_in1k:
     $kind: build
+    $template_class: /resnet/resnet50d
     $description: "timm's `resnet50d`, its `a3_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet50d.a3_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50d.a3_in1k
       $revision: ec3a00f2c039542078d2d103e6bb5852e9865923
@@ -1614,12 +4572,10 @@ timm:
       $format: json
   resnet50d.gluon_in1k:
     $kind: build
+    $template_class: /resnet/resnet50d
     $description: "timm's `resnet50d`, its `gluon_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet50d.gluon_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50d.gluon_in1k
       $revision: 2dd38bb67a3fde6ac7a896ca7f9a3a3062d94dd2
@@ -1638,12 +4594,10 @@ timm:
       $format: json
   resnet50d.ra2_in1k:
     $kind: build
+    $template_class: /resnet/resnet50d
     $description: "timm's `resnet50d`, its `ra2_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet50d.ra2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50d.ra2_in1k
       $revision: ea1a9b5ed97c7ca1b1401a81bbf9a19c9044797b
@@ -1662,12 +4616,10 @@ timm:
       $format: json
   resnet50d.ra4_e3600_r224_in1k:
     $kind: build
+    $template_class: /resnet/resnet50d
     $description: "timm's `resnet50d`, its `ra4_e3600_r224_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet50d.ra4_e3600_r224_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50d.ra4_e3600_r224_in1k
       $revision: d290f1767ed0184a5b00390951f7543f16358029
@@ -1686,12 +4638,10 @@ timm:
       $format: json
   resnet50s.gluon_in1k:
     $kind: build
+    $template_class: /resnet/resnet50s
     $description: "timm's `resnet50s`, its `gluon_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet50s.gluon_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet50s.gluon_in1k
       $revision: cfad52e070708abfd8af97646f42b5aecd788c29
@@ -1710,12 +4660,10 @@ timm:
       $format: json
   resnet101c.gluon_in1k:
     $kind: build
+    $template_class: /resnet/resnet101c
     $description: "timm's `resnet101c`, its `gluon_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet101c.gluon_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet101c.gluon_in1k
       $revision: 3e0c5fa83e10bcbcc146118b59eed5fa70436450
@@ -1734,12 +4682,10 @@ timm:
       $format: json
   resnet101d.gluon_in1k:
     $kind: build
+    $template_class: /resnet/resnet101d
     $description: "timm's `resnet101d`, its `gluon_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet101d.gluon_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet101d.gluon_in1k
       $revision: 462c1a037fd2994eeaa9833cc31c2a142b45f0ff
@@ -1758,12 +4704,10 @@ timm:
       $format: json
   resnet101d.ra2_in1k:
     $kind: build
+    $template_class: /resnet/resnet101d
     $description: "timm's `resnet101d`, its `ra2_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet101d.ra2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet101d.ra2_in1k
       $revision: 9c18a027a2598c4a84f0de9aa81601a81fe08f51
@@ -1782,12 +4726,10 @@ timm:
       $format: json
   resnet101s.gluon_in1k:
     $kind: build
+    $template_class: /resnet/resnet101s
     $description: "timm's `resnet101s`, its `gluon_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet101s.gluon_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet101s.gluon_in1k
       $revision: d22a5724a07d2e87b1491825c635150f993b9d97
@@ -1806,12 +4748,10 @@ timm:
       $format: json
   resnet152c.gluon_in1k:
     $kind: build
+    $template_class: /resnet/resnet152c
     $description: "timm's `resnet152c`, its `gluon_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet152c.gluon_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet152c.gluon_in1k
       $revision: 99791a8607186845da4beb8e5efcec5060489f0a
@@ -1830,12 +4770,10 @@ timm:
       $format: json
   resnet152d.gluon_in1k:
     $kind: build
+    $template_class: /resnet/resnet152d
     $description: "timm's `resnet152d`, its `gluon_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet152d.gluon_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet152d.gluon_in1k
       $revision: 895a0b29d0523503f1885fb10300180862097a59
@@ -1854,12 +4792,10 @@ timm:
       $format: json
   resnet152d.ra2_in1k:
     $kind: build
+    $template_class: /resnet/resnet152d
     $description: "timm's `resnet152d`, its `ra2_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet152d.ra2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet152d.ra2_in1k
       $revision: 8576e9b58ef04c598a10078ed4a2f25c52ef86be
@@ -1878,12 +4814,10 @@ timm:
       $format: json
   resnet152s.gluon_in1k:
     $kind: build
+    $template_class: /resnet/resnet152s
     $description: "timm's `resnet152s`, its `gluon_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet152s.gluon_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet152s.gluon_in1k
       $revision: 34e4f1ca667c0fffe1a96ef831f677b7c80fae7c
@@ -1902,12 +4836,10 @@ timm:
       $format: json
   resnet200d.ra2_in1k:
     $kind: build
+    $template_class: /resnet/resnet200d
     $description: "timm's `resnet200d`, its `ra2_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnet200d.ra2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnet200d.ra2_in1k
       $revision: 1c92d12387fd99d4985a457a55d68f05e9d1bc53
@@ -1926,12 +4858,10 @@ timm:
       $format: json
   resnext50d_32x4d.bt_in1k:
     $kind: build
+    $template_class: /resnet/resnext50d_32x4d
     $description: "timm's `resnext50d_32x4d`, its `bt_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnext50d_32x4d.bt_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext50d_32x4d.bt_in1k
       $revision: 041d48a668ca9af6895528bb0084800d02e25a4b
@@ -1950,12 +4880,10 @@ timm:
       $format: json
   resnext50_32x4d.a1_in1k:
     $kind: build
+    $template_class: /resnet/resnext50_32x4d
     $description: "timm's `resnext50_32x4d`, its `a1_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnext50_32x4d.a1_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext50_32x4d.a1_in1k
       $revision: 66acc2732d36914f187675aaa616dbd2d1b97937
@@ -1974,12 +4902,10 @@ timm:
       $format: json
   resnext50_32x4d.a1h_in1k:
     $kind: build
+    $template_class: /resnet/resnext50_32x4d
     $description: "timm's `resnext50_32x4d`, its `a1h_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnext50_32x4d.a1h_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext50_32x4d.a1h_in1k
       $revision: cc736cb0940158d05966023116d90fca4c38dae3
@@ -1998,12 +4924,10 @@ timm:
       $format: json
   resnext50_32x4d.a2_in1k:
     $kind: build
+    $template_class: /resnet/resnext50_32x4d
     $description: "timm's `resnext50_32x4d`, its `a2_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnext50_32x4d.a2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext50_32x4d.a2_in1k
       $revision: e9554a0e40655375535241e390bd33be8784a6b7
@@ -2022,12 +4946,10 @@ timm:
       $format: json
   resnext50_32x4d.a3_in1k:
     $kind: build
+    $template_class: /resnet/resnext50_32x4d
     $description: "timm's `resnext50_32x4d`, its `a3_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnext50_32x4d.a3_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext50_32x4d.a3_in1k
       $revision: f107a882a9cb303754dd11ef25cebbe324596c7e
@@ -2046,12 +4968,10 @@ timm:
       $format: json
   resnext50_32x4d.fb_ssl_yfcc100m_ft_in1k:
     $kind: build
+    $template_class: /resnet/resnext50_32x4d
     $description: "timm's `resnext50_32x4d`, its `fb_ssl_yfcc100m_ft_in1k` weights."
     $license: cc-by-nc-4.0
     $origin: https://huggingface.co/timm/resnext50_32x4d.fb_ssl_yfcc100m_ft_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext50_32x4d.fb_ssl_yfcc100m_ft_in1k
       $revision: e001d74365c46e50e4d892b97bac199cc0f6c8a6
@@ -2070,12 +4990,10 @@ timm:
       $format: json
   resnext50_32x4d.fb_swsl_ig1b_ft_in1k:
     $kind: build
+    $template_class: /resnet/resnext50_32x4d
     $description: "timm's `resnext50_32x4d`, its `fb_swsl_ig1b_ft_in1k` weights."
     $license: cc-by-nc-4.0
     $origin: https://huggingface.co/timm/resnext50_32x4d.fb_swsl_ig1b_ft_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext50_32x4d.fb_swsl_ig1b_ft_in1k
       $revision: deb9b46444dd91a148cd8a9d8c79d34c269de530
@@ -2094,12 +5012,10 @@ timm:
       $format: json
   resnext50_32x4d.gluon_in1k:
     $kind: build
+    $template_class: /resnet/resnext50_32x4d
     $description: "timm's `resnext50_32x4d`, its `gluon_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnext50_32x4d.gluon_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext50_32x4d.gluon_in1k
       $revision: 35e7ba6f5050c80fb9e14e9ff13988ab0e262e1d
@@ -2118,12 +5034,10 @@ timm:
       $format: json
   resnext50_32x4d.ra_in1k:
     $kind: build
+    $template_class: /resnet/resnext50_32x4d
     $description: "timm's `resnext50_32x4d`, its `ra_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnext50_32x4d.ra_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext50_32x4d.ra_in1k
       $revision: 5f3db49db76b4ccb53aa11ad65f41647e8063426
@@ -2142,12 +5056,10 @@ timm:
       $format: json
   resnext50_32x4d.tv2_in1k:
     $kind: build
+    $template_class: /resnet/resnext50_32x4d
     $description: "timm's `resnext50_32x4d`, its `tv2_in1k` weights."
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/resnext50_32x4d.tv2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext50_32x4d.tv2_in1k
       $revision: 901373104eff38dfca3b18533a0a0b61759aa71d
@@ -2166,12 +5078,10 @@ timm:
       $format: json
   resnext50_32x4d.tv_in1k:
     $kind: build
+    $template_class: /resnet/resnext50_32x4d
     $description: "timm's `resnext50_32x4d`, its `tv_in1k` weights."
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/resnext50_32x4d.tv_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext50_32x4d.tv_in1k
       $revision: 6af7026b6fb49698c349bc0ab0a66e31c6f942b3
@@ -2190,12 +5100,10 @@ timm:
       $format: json
   resnext101_32x4d.fb_ssl_yfcc100m_ft_in1k:
     $kind: build
+    $template_class: /resnet/resnext101_32x4d
     $description: "timm's `resnext101_32x4d`, its `fb_ssl_yfcc100m_ft_in1k` weights."
     $license: cc-by-nc-4.0
     $origin: https://huggingface.co/timm/resnext101_32x4d.fb_ssl_yfcc100m_ft_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext101_32x4d.fb_ssl_yfcc100m_ft_in1k
       $revision: 86efcb752c32b4eb9a58ffcc1af93e2ad6205fee
@@ -2214,12 +5122,10 @@ timm:
       $format: json
   resnext101_32x4d.fb_swsl_ig1b_ft_in1k:
     $kind: build
+    $template_class: /resnet/resnext101_32x4d
     $description: "timm's `resnext101_32x4d`, its `fb_swsl_ig1b_ft_in1k` weights."
     $license: cc-by-nc-4.0
     $origin: https://huggingface.co/timm/resnext101_32x4d.fb_swsl_ig1b_ft_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext101_32x4d.fb_swsl_ig1b_ft_in1k
       $revision: 0a264bc3e8ee68bb9b93c360128ec14884e153a8
@@ -2238,12 +5144,10 @@ timm:
       $format: json
   resnext101_32x4d.gluon_in1k:
     $kind: build
+    $template_class: /resnet/resnext101_32x4d
     $description: "timm's `resnext101_32x4d`, its `gluon_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnext101_32x4d.gluon_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext101_32x4d.gluon_in1k
       $revision: 3daf423f5bf524acd41b67452f7e18e233259c27
@@ -2262,12 +5166,10 @@ timm:
       $format: json
   resnext101_32x8d.fb_ssl_yfcc100m_ft_in1k:
     $kind: build
+    $template_class: /resnet/resnext101_32x8d
     $description: "timm's `resnext101_32x8d`, its `fb_ssl_yfcc100m_ft_in1k` weights."
     $license: cc-by-nc-4.0
     $origin: https://huggingface.co/timm/resnext101_32x8d.fb_ssl_yfcc100m_ft_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext101_32x8d.fb_ssl_yfcc100m_ft_in1k
       $revision: 661a0e624043a51a3be90f00ab43d256df29ea33
@@ -2286,12 +5188,10 @@ timm:
       $format: json
   resnext101_32x8d.fb_swsl_ig1b_ft_in1k:
     $kind: build
+    $template_class: /resnet/resnext101_32x8d
     $description: "timm's `resnext101_32x8d`, its `fb_swsl_ig1b_ft_in1k` weights."
     $license: cc-by-nc-4.0
     $origin: https://huggingface.co/timm/resnext101_32x8d.fb_swsl_ig1b_ft_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext101_32x8d.fb_swsl_ig1b_ft_in1k
       $revision: 8ca4941bd0ce274ef73843d899cf098d899b6dbc
@@ -2310,12 +5210,10 @@ timm:
       $format: json
   resnext101_32x8d.fb_wsl_ig1b_ft_in1k:
     $kind: build
+    $template_class: /resnet/resnext101_32x8d
     $description: "timm's `resnext101_32x8d`, its `fb_wsl_ig1b_ft_in1k` weights."
     $license: cc-by-nc-4.0
     $origin: https://huggingface.co/timm/resnext101_32x8d.fb_wsl_ig1b_ft_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext101_32x8d.fb_wsl_ig1b_ft_in1k
       $revision: 95470a4cd42cafbd03cb3e4494dfbdb6abdd33c7
@@ -2334,12 +5232,10 @@ timm:
       $format: json
   resnext101_32x8d.tv2_in1k:
     $kind: build
+    $template_class: /resnet/resnext101_32x8d
     $description: "timm's `resnext101_32x8d`, its `tv2_in1k` weights."
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/resnext101_32x8d.tv2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext101_32x8d.tv2_in1k
       $revision: 88de244be8a67e99eda1d0538cf92ba0f63f21b3
@@ -2358,12 +5254,10 @@ timm:
       $format: json
   resnext101_32x8d.tv_in1k:
     $kind: build
+    $template_class: /resnet/resnext101_32x8d
     $description: "timm's `resnext101_32x8d`, its `tv_in1k` weights."
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/resnext101_32x8d.tv_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext101_32x8d.tv_in1k
       $revision: d92e95e07fb02fb6fcc15bfef8c5d93177142263
@@ -2382,12 +5276,10 @@ timm:
       $format: json
   resnext101_32x16d.fb_ssl_yfcc100m_ft_in1k:
     $kind: build
+    $template_class: /resnet/resnext101_32x16d
     $description: "timm's `resnext101_32x16d`, its `fb_ssl_yfcc100m_ft_in1k` weights."
     $license: cc-by-nc-4.0
     $origin: https://huggingface.co/timm/resnext101_32x16d.fb_ssl_yfcc100m_ft_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext101_32x16d.fb_ssl_yfcc100m_ft_in1k
       $revision: 14969cffdd55b68cbaf7bc0015c2e8a92cf17e32
@@ -2406,12 +5298,10 @@ timm:
       $format: json
   resnext101_32x16d.fb_swsl_ig1b_ft_in1k:
     $kind: build
+    $template_class: /resnet/resnext101_32x16d
     $description: "timm's `resnext101_32x16d`, its `fb_swsl_ig1b_ft_in1k` weights."
     $license: cc-by-nc-4.0
     $origin: https://huggingface.co/timm/resnext101_32x16d.fb_swsl_ig1b_ft_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext101_32x16d.fb_swsl_ig1b_ft_in1k
       $revision: 75f95458079dc29720a1bd64f9ab251f7a9e463c
@@ -2430,12 +5320,10 @@ timm:
       $format: json
   resnext101_32x16d.fb_wsl_ig1b_ft_in1k:
     $kind: build
+    $template_class: /resnet/resnext101_32x16d
     $description: "timm's `resnext101_32x16d`, its `fb_wsl_ig1b_ft_in1k` weights."
     $license: cc-by-nc-4.0
     $origin: https://huggingface.co/timm/resnext101_32x16d.fb_wsl_ig1b_ft_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext101_32x16d.fb_wsl_ig1b_ft_in1k
       $revision: 1f0e8cc77aaa56e8f5d50f7cfbcccf2c9f238420
@@ -2454,12 +5342,10 @@ timm:
       $format: json
   resnext101_32x32d.fb_wsl_ig1b_ft_in1k:
     $kind: build
+    $template_class: /resnet/resnext101_32x32d
     $description: "timm's `resnext101_32x32d`, its `fb_wsl_ig1b_ft_in1k` weights."
     $license: cc-by-nc-4.0
     $origin: https://huggingface.co/timm/resnext101_32x32d.fb_wsl_ig1b_ft_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext101_32x32d.fb_wsl_ig1b_ft_in1k
       $revision: 1435fe904837522e91575df89b9f14931b5d586d
@@ -2478,12 +5364,10 @@ timm:
       $format: json
   resnext101_64x4d.c1_in1k:
     $kind: build
+    $template_class: /resnet/resnext101_64x4d
     $description: "timm's `resnext101_64x4d`, its `c1_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnext101_64x4d.c1_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext101_64x4d.c1_in1k
       $revision: b9a1fa854465996578f277986d5cb901ab0455d2
@@ -2502,12 +5386,10 @@ timm:
       $format: json
   resnext101_64x4d.gluon_in1k:
     $kind: build
+    $template_class: /resnet/resnext101_64x4d
     $description: "timm's `resnext101_64x4d`, its `gluon_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnext101_64x4d.gluon_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext101_64x4d.gluon_in1k
       $revision: 169e4f76c3d62ed7fa007218b514a779e5e37c6f
@@ -2526,12 +5408,10 @@ timm:
       $format: json
   resnext101_64x4d.tv_in1k:
     $kind: build
+    $template_class: /resnet/resnext101_64x4d
     $description: "timm's `resnext101_64x4d`, its `tv_in1k` weights."
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/resnext101_64x4d.tv_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnext101_64x4d.tv_in1k
       $revision: 0440bb7d9039ec38c1da24a33bd79c3d5cc5d742
@@ -2550,12 +5430,10 @@ timm:
       $format: json
   wide_resnet50_2.racm_in1k:
     $kind: build
+    $template_class: /resnet/wide_resnet50_2
     $description: "timm's `wide_resnet50_2`, its `racm_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/wide_resnet50_2.racm_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/wide_resnet50_2.racm_in1k
       $revision: 30f73aceaaa1911830a9795b83ab1908dba18719
@@ -2574,12 +5452,10 @@ timm:
       $format: json
   wide_resnet50_2.tv2_in1k:
     $kind: build
+    $template_class: /resnet/wide_resnet50_2
     $description: "timm's `wide_resnet50_2`, its `tv2_in1k` weights."
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/wide_resnet50_2.tv2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/wide_resnet50_2.tv2_in1k
       $revision: ffb9dc0ac74364ad268e066aa4aea75089bf383d
@@ -2598,12 +5474,10 @@ timm:
       $format: json
   wide_resnet50_2.tv_in1k:
     $kind: build
+    $template_class: /resnet/wide_resnet50_2
     $description: "timm's `wide_resnet50_2`, its `tv_in1k` weights."
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/wide_resnet50_2.tv_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/wide_resnet50_2.tv_in1k
       $revision: 343c5fa59ca8a131e0cdf42144a641b36a0387c2
@@ -2622,12 +5496,10 @@ timm:
       $format: json
   wide_resnet101_2.tv2_in1k:
     $kind: build
+    $template_class: /resnet/wide_resnet101_2
     $description: "timm's `wide_resnet101_2`, its `tv2_in1k` weights."
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/wide_resnet101_2.tv2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/wide_resnet101_2.tv2_in1k
       $revision: ccee496e52d4a776a118bf242c6627033fb1a0fd
@@ -2646,12 +5518,10 @@ timm:
       $format: json
   wide_resnet101_2.tv_in1k:
     $kind: build
+    $template_class: /resnet/wide_resnet101_2
     $description: "timm's `wide_resnet101_2`, its `tv_in1k` weights."
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/wide_resnet101_2.tv_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/wide_resnet101_2.tv_in1k
       $revision: bc795a74ee598c070c08c538e99c6be1244d1cf0
@@ -2670,12 +5540,10 @@ timm:
       $format: json
   ecaresnet26t.ra2_in1k:
     $kind: build
+    $template_class: /resnet/ecaresnet26t
     $description: "timm's `ecaresnet26t`, its `ra2_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/ecaresnet26t.ra2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/ecaresnet26t.ra2_in1k
       $revision: ab90506b283999a8fe6f795c3150e32c7688d791
@@ -2694,12 +5562,10 @@ timm:
       $format: json
   ecaresnet50d.miil_in1k:
     $kind: build
+    $template_class: /resnet/ecaresnet50d
     $description: "timm's `ecaresnet50d`, its `miil_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/ecaresnet50d.miil_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/ecaresnet50d.miil_in1k
       $revision: 4efee002ab0e2c26b7a360115f079e96af5f26ab
@@ -2718,12 +5584,10 @@ timm:
       $format: json
   ecaresnet50t.a1_in1k:
     $kind: build
+    $template_class: /resnet/ecaresnet50t
     $description: "timm's `ecaresnet50t`, its `a1_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/ecaresnet50t.a1_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/ecaresnet50t.a1_in1k
       $revision: 018a583ee04990d47ef911b79a2f6f5e1296be57
@@ -2742,12 +5606,10 @@ timm:
       $format: json
   ecaresnet50t.a2_in1k:
     $kind: build
+    $template_class: /resnet/ecaresnet50t
     $description: "timm's `ecaresnet50t`, its `a2_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/ecaresnet50t.a2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/ecaresnet50t.a2_in1k
       $revision: 423ada53ae64522930bfdfee125570a6ac718db8
@@ -2766,12 +5628,10 @@ timm:
       $format: json
   ecaresnet50t.a3_in1k:
     $kind: build
+    $template_class: /resnet/ecaresnet50t
     $description: "timm's `ecaresnet50t`, its `a3_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/ecaresnet50t.a3_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/ecaresnet50t.a3_in1k
       $revision: 2adbaff5de7ba241400b9e55aad77fbd09c2c3ca
@@ -2790,12 +5650,10 @@ timm:
       $format: json
   ecaresnet50t.ra2_in1k:
     $kind: build
+    $template_class: /resnet/ecaresnet50t
     $description: "timm's `ecaresnet50t`, its `ra2_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/ecaresnet50t.ra2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/ecaresnet50t.ra2_in1k
       $revision: 6875a28e2b3790b9b9552d228103444c81d9a837
@@ -2814,12 +5672,10 @@ timm:
       $format: json
   ecaresnetlight.miil_in1k:
     $kind: build
+    $template_class: /resnet/ecaresnetlight
     $description: "timm's `ecaresnetlight`, its `miil_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/ecaresnetlight.miil_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/ecaresnetlight.miil_in1k
       $revision: 94c94fb99d32543d71a46834779c17dfa0d13f02
@@ -2838,12 +5694,10 @@ timm:
       $format: json
   ecaresnet101d.miil_in1k:
     $kind: build
+    $template_class: /resnet/ecaresnet101d
     $description: "timm's `ecaresnet101d`, its `miil_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/ecaresnet101d.miil_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/ecaresnet101d.miil_in1k
       $revision: 3276922432d0827568f3cdeba65877f6a823edd8
@@ -2862,12 +5716,10 @@ timm:
       $format: json
   ecaresnet269d.ra2_in1k:
     $kind: build
+    $template_class: /resnet/ecaresnet269d
     $description: "timm's `ecaresnet269d`, its `ra2_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/ecaresnet269d.ra2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/ecaresnet269d.ra2_in1k
       $revision: 669138fafd572b4e75e4f8bf896ea04e35fd4365
@@ -2886,12 +5738,10 @@ timm:
       $format: json
   seresnet50.a1_in1k:
     $kind: build
+    $template_class: /resnet/seresnet50
     $description: "timm's `seresnet50`, its `a1_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/seresnet50.a1_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/seresnet50.a1_in1k
       $revision: 23f3482ee9acc4f51a2668a7cdf255fbd9420417
@@ -2910,12 +5760,10 @@ timm:
       $format: json
   seresnet50.a2_in1k:
     $kind: build
+    $template_class: /resnet/seresnet50
     $description: "timm's `seresnet50`, its `a2_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/seresnet50.a2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/seresnet50.a2_in1k
       $revision: 4cb9eed48ee840f525bb27706323a2181934b16f
@@ -2934,12 +5782,10 @@ timm:
       $format: json
   seresnet50.a3_in1k:
     $kind: build
+    $template_class: /resnet/seresnet50
     $description: "timm's `seresnet50`, its `a3_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/seresnet50.a3_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/seresnet50.a3_in1k
       $revision: 2f8f89ee003a38daa98e8b4981af7dc75c98c4b5
@@ -2958,12 +5804,10 @@ timm:
       $format: json
   seresnet50.ra2_in1k:
     $kind: build
+    $template_class: /resnet/seresnet50
     $description: "timm's `seresnet50`, its `ra2_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/seresnet50.ra2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/seresnet50.ra2_in1k
       $revision: 8118272381463a53463a4f6e34af166bffc83555
@@ -2982,12 +5826,10 @@ timm:
       $format: json
   seresnet152d.ra2_in1k:
     $kind: build
+    $template_class: /resnet/seresnet152d
     $description: "timm's `seresnet152d`, its `ra2_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/seresnet152d.ra2_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/seresnet152d.ra2_in1k
       $revision: 21b10468a7b8f5d8d5cce9e507bf039da5018f8c
@@ -3006,12 +5848,10 @@ timm:
       $format: json
   seresnext26d_32x4d.bt_in1k:
     $kind: build
+    $template_class: /resnet/seresnext26d_32x4d
     $description: "timm's `seresnext26d_32x4d`, its `bt_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/seresnext26d_32x4d.bt_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/seresnext26d_32x4d.bt_in1k
       $revision: 1214c4b9e7470f613b1ffb1f3c0243ce2736b925
@@ -3030,12 +5870,10 @@ timm:
       $format: json
   seresnext26t_32x4d.bt_in1k:
     $kind: build
+    $template_class: /resnet/seresnext26t_32x4d
     $description: "timm's `seresnext26t_32x4d`, its `bt_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/seresnext26t_32x4d.bt_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/seresnext26t_32x4d.bt_in1k
       $revision: ef0f8cf34c7e34291d01a562d4aca427c6017880
@@ -3054,12 +5892,10 @@ timm:
       $format: json
   seresnext50_32x4d.gluon_in1k:
     $kind: build
+    $template_class: /resnet/seresnext50_32x4d
     $description: "timm's `seresnext50_32x4d`, its `gluon_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/seresnext50_32x4d.gluon_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/seresnext50_32x4d.gluon_in1k
       $revision: cb41d23a8af1094da524975aec8385ad9432c48d
@@ -3078,12 +5914,10 @@ timm:
       $format: json
   seresnext50_32x4d.racm_in1k:
     $kind: build
+    $template_class: /resnet/seresnext50_32x4d
     $description: "timm's `seresnext50_32x4d`, its `racm_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/seresnext50_32x4d.racm_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/seresnext50_32x4d.racm_in1k
       $revision: bd177a1b5fae627fa96737365dc89f840a9bfa8c
@@ -3102,12 +5936,10 @@ timm:
       $format: json
   seresnext101_32x4d.gluon_in1k:
     $kind: build
+    $template_class: /resnet/seresnext101_32x4d
     $description: "timm's `seresnext101_32x4d`, its `gluon_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/seresnext101_32x4d.gluon_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/seresnext101_32x4d.gluon_in1k
       $revision: 6418daeeeda128efbaef21093351a731fb9149dd
@@ -3126,12 +5958,10 @@ timm:
       $format: json
   seresnext101_32x8d.ah_in1k:
     $kind: build
+    $template_class: /resnet/seresnext101_32x8d
     $description: "timm's `seresnext101_32x8d`, its `ah_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/seresnext101_32x8d.ah_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/seresnext101_32x8d.ah_in1k
       $revision: 5d5e51a01e4a4f848db9e6d67910f0d72cbbfb42
@@ -3150,12 +5980,10 @@ timm:
       $format: json
   seresnext101d_32x8d.ah_in1k:
     $kind: build
+    $template_class: /resnet/seresnext101d_32x8d
     $description: "timm's `seresnext101d_32x8d`, its `ah_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/seresnext101d_32x8d.ah_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/seresnext101d_32x8d.ah_in1k
       $revision: f3a2b0118f124c8c603191326c17f5198b06319a
@@ -3174,12 +6002,10 @@ timm:
       $format: json
   seresnext101_64x4d.gluon_in1k:
     $kind: build
+    $template_class: /resnet/seresnext101_64x4d
     $description: "timm's `seresnext101_64x4d`, its `gluon_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/seresnext101_64x4d.gluon_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/seresnext101_64x4d.gluon_in1k
       $revision: d5c03bddf85df71edbb36eb5888cf05a09b30918
@@ -3198,12 +6024,10 @@ timm:
       $format: json
   resnetblur50.bt_in1k:
     $kind: build
+    $template_class: /resnet/resnetblur50
     $description: "timm's `resnetblur50`, its `bt_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnetblur50.bt_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnetblur50.bt_in1k
       $revision: 4d300d8cb3b3bc153a8707d6b994cb5e175544d9
@@ -3222,12 +6046,10 @@ timm:
       $format: json
   resnetaa50.a1h_in1k:
     $kind: build
+    $template_class: /resnet/resnetaa50
     $description: "timm's `resnetaa50`, its `a1h_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnetaa50.a1h_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnetaa50.a1h_in1k
       $revision: aabcfa4d7b6e2e3f07409bc23e342dd635c5acb8
@@ -3246,12 +6068,10 @@ timm:
       $format: json
   resnetaa50d.d_in12k:
     $kind: build
+    $template_class: /resnet/resnetaa50d
     $description: "timm's `resnetaa50d`, its `d_in12k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnetaa50d.d_in12k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnetaa50d.d_in12k
       $revision: 1879d4e9cca4208d175f4b8edaa779f64a439e4a
@@ -3270,12 +6090,10 @@ timm:
       $format: json
   resnetaa50d.sw_in12k:
     $kind: build
+    $template_class: /resnet/resnetaa50d
     $description: "timm's `resnetaa50d`, its `sw_in12k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnetaa50d.sw_in12k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnetaa50d.sw_in12k
       $revision: b9fbc6e532931882197a1f81ea405fd99b65a5ad
@@ -3294,12 +6112,10 @@ timm:
       $format: json
   resnetaa50d.sw_in12k_ft_in1k:
     $kind: build
+    $template_class: /resnet/resnetaa50d
     $description: "timm's `resnetaa50d`, its `sw_in12k_ft_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnetaa50d.sw_in12k_ft_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnetaa50d.sw_in12k_ft_in1k
       $revision: 0ba245cc30dbfce7e8520feae98775b180af041f
@@ -3318,12 +6134,10 @@ timm:
       $format: json
   resnetaa101d.sw_in12k:
     $kind: build
+    $template_class: /resnet/resnetaa101d
     $description: "timm's `resnetaa101d`, its `sw_in12k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnetaa101d.sw_in12k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnetaa101d.sw_in12k
       $revision: a7604a5fb5081b036aa6b75f79a75c02d993ec6c
@@ -3342,12 +6156,10 @@ timm:
       $format: json
   resnetaa101d.sw_in12k_ft_in1k:
     $kind: build
+    $template_class: /resnet/resnetaa101d
     $description: "timm's `resnetaa101d`, its `sw_in12k_ft_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnetaa101d.sw_in12k_ft_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnetaa101d.sw_in12k_ft_in1k
       $revision: dd5d4a2aa33a4556bc7e1f919a4b979647816aeb
@@ -3366,12 +6178,10 @@ timm:
       $format: json
   seresnextaa101d_32x8d.ah_in1k:
     $kind: build
+    $template_class: /resnet/seresnextaa101d_32x8d
     $description: "timm's `seresnextaa101d_32x8d`, its `ah_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/seresnextaa101d_32x8d.ah_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/seresnextaa101d_32x8d.ah_in1k
       $revision: 917ba31e83798907d54b7521a3c931b10a92cf94
@@ -3390,12 +6200,10 @@ timm:
       $format: json
   seresnextaa101d_32x8d.sw_in12k:
     $kind: build
+    $template_class: /resnet/seresnextaa101d_32x8d
     $description: "timm's `seresnextaa101d_32x8d`, its `sw_in12k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/seresnextaa101d_32x8d.sw_in12k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/seresnextaa101d_32x8d.sw_in12k
       $revision: 2f20a6bab37d39096c4dfa31aad0f2a14c50913e
@@ -3414,12 +6222,10 @@ timm:
       $format: json
   seresnextaa101d_32x8d.sw_in12k_ft_in1k:
     $kind: build
+    $template_class: /resnet/seresnextaa101d_32x8d
     $description: "timm's `seresnextaa101d_32x8d`, its `sw_in12k_ft_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/seresnextaa101d_32x8d.sw_in12k_ft_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/seresnextaa101d_32x8d.sw_in12k_ft_in1k
       $revision: 40c4f0d35b1e395c6e52258adf11bf4d61adfdd0
@@ -3438,12 +6244,10 @@ timm:
       $format: json
   seresnextaa101d_32x8d.sw_in12k_ft_in1k_288:
     $kind: build
+    $template_class: /resnet/seresnextaa101d_32x8d
     $description: "timm's `seresnextaa101d_32x8d`, its `sw_in12k_ft_in1k_288` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/seresnextaa101d_32x8d.sw_in12k_ft_in1k_288
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/seresnextaa101d_32x8d.sw_in12k_ft_in1k_288
       $revision: b2a5bc10c1beaf79eea9470ba39bf86712cce3ad
@@ -3462,12 +6266,10 @@ timm:
       $format: json
   seresnextaa201d_32x8d.sw_in12k:
     $kind: build
+    $template_class: /resnet/seresnextaa201d_32x8d
     $description: "timm's `seresnextaa201d_32x8d`, its `sw_in12k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/seresnextaa201d_32x8d.sw_in12k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/seresnextaa201d_32x8d.sw_in12k
       $revision: 376664e0f3ce24a55b7a0099264c0194c601c484
@@ -3486,12 +6288,10 @@ timm:
       $format: json
   seresnextaa201d_32x8d.sw_in12k_ft_in1k_384:
     $kind: build
+    $template_class: /resnet/seresnextaa201d_32x8d
     $description: "timm's `seresnextaa201d_32x8d`, its `sw_in12k_ft_in1k_384` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/seresnextaa201d_32x8d.sw_in12k_ft_in1k_384
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/seresnextaa201d_32x8d.sw_in12k_ft_in1k_384
       $revision: 0caab200d18c73533ddf243f37ab495a25929a00
@@ -3510,12 +6310,10 @@ timm:
       $format: json
   resnetrs50.tf_in1k:
     $kind: build
+    $template_class: /resnet/resnetrs50
     $description: "timm's `resnetrs50`, its `tf_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnetrs50.tf_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnetrs50.tf_in1k
       $revision: 1b66548e7ab48b61705c11b3df4968da59048b93
@@ -3534,12 +6332,10 @@ timm:
       $format: json
   resnetrs101.tf_in1k:
     $kind: build
+    $template_class: /resnet/resnetrs101
     $description: "timm's `resnetrs101`, its `tf_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnetrs101.tf_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnetrs101.tf_in1k
       $revision: d1a8d390d7e4592806412cbb21c173a32a0e90f3
@@ -3558,12 +6354,10 @@ timm:
       $format: json
   resnetrs152.tf_in1k:
     $kind: build
+    $template_class: /resnet/resnetrs152
     $description: "timm's `resnetrs152`, its `tf_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnetrs152.tf_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnetrs152.tf_in1k
       $revision: 7407e1efa10f0e7dc2cbed26b43d851cb9bc6dde
@@ -3582,12 +6376,10 @@ timm:
       $format: json
   resnetrs200.tf_in1k:
     $kind: build
+    $template_class: /resnet/resnetrs200
     $description: "timm's `resnetrs200`, its `tf_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnetrs200.tf_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnetrs200.tf_in1k
       $revision: 97ab648651cbf3a4593b5e9bb5f0247be2494573
@@ -3606,12 +6398,10 @@ timm:
       $format: json
   resnetrs270.tf_in1k:
     $kind: build
+    $template_class: /resnet/resnetrs270
     $description: "timm's `resnetrs270`, its `tf_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnetrs270.tf_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnetrs270.tf_in1k
       $revision: 08bd657bdde3ee65932ea71c05fb3153d9336716
@@ -3630,12 +6420,10 @@ timm:
       $format: json
   resnetrs350.tf_in1k:
     $kind: build
+    $template_class: /resnet/resnetrs350
     $description: "timm's `resnetrs350`, its `tf_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnetrs350.tf_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnetrs350.tf_in1k
       $revision: 173e8a6452b99d49e819ec9df33023c71abef75f
@@ -3654,12 +6442,10 @@ timm:
       $format: json
   resnetrs420.tf_in1k:
     $kind: build
+    $template_class: /resnet/resnetrs420
     $description: "timm's `resnetrs420`, its `tf_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/resnetrs420.tf_in1k
-    $contract: resnet-classifier
-    $join:
-      - resnet
     $hub:
       $repo: timm/resnetrs420.tf_in1k
       $revision: c6f57fb3af4d3247f72a8b9110f939ffb638b5c0

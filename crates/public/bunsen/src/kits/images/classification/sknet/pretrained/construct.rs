@@ -54,6 +54,15 @@ impl ImageKitContract for SKNetContractConfig {
         sknet_contract_config(config)
     }
 
+    fn with_timm_config(
+        self,
+        config: &TimmModelConfigMirror,
+    ) -> BunsenResult<Self> {
+        crate::kits::images::classification::sknet::interop::timm::with_sknet_timm_config(
+            self, config,
+        )
+    }
+
     fn load(
         loaded: &LoadedResourceSet,
         config: &Self,

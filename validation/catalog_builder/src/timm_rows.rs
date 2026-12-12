@@ -267,7 +267,6 @@ impl TimmRow {
         kit: &TimmKit,
     ) -> String {
         let name = self.name();
-        let join: String = kit.join.iter().map(|j| format!("      - {j}\n")).collect();
         let format = CHECKPOINTS
             .iter()
             .find(|(file, _)| *file == self.checkpoint)
@@ -278,12 +277,11 @@ impl TimmRow {
         format!(
             "  {name}:
     $kind: build
+    $template_class: /{kit}/{arch}
     $description: \"timm's `{arch}`, its `{tag}` weights.\"
     $license: {license}
     $origin: {HUB_ORIGIN}/{TIMM_ORG}/{name}
-    $contract: {contract}
-    $join:
-{join}    $hub:
+    $hub:
       $repo: {TIMM_ORG}/{name}
       $revision: {revision}
     $resources:
@@ -301,7 +299,7 @@ impl TimmRow {
             arch = self.architecture,
             tag = self.tag,
             license = self.license,
-            contract = kit.contract,
+            kit = kit.name,
             revision = self.revision,
             checkpoint = self.checkpoint,
         )

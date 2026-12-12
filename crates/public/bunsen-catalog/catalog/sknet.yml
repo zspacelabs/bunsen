@@ -6,11 +6,9 @@ timm:
   skresnet18.ra_in1k:
     $kind: build
     $description: timm's `skresnet18`, its `ra_in1k` weights.
-    $join:
-      - sknet
+    $template_class: /sknet/skresnet18
     $license: apache-2.0
     $origin: https://huggingface.co/timm/skresnet18.ra_in1k
-    $contract: sknet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -39,11 +37,9 @@ timm:
   skresnet34.ra_in1k:
     $kind: build
     $description: timm's `skresnet34`, its `ra_in1k` weights.
-    $join:
-      - sknet
+    $template_class: /sknet/skresnet34
     $license: apache-2.0
     $origin: https://huggingface.co/timm/skresnet34.ra_in1k
-    $contract: sknet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -72,11 +68,9 @@ timm:
   skresnext50_32x4d.ra_in1k:
     $kind: build
     $description: timm's `skresnext50_32x4d`, its `ra_in1k` weights.
-    $join:
-      - sknet
+    $template_class: /sknet/skresnext50_32x4d
     $license: apache-2.0
     $origin: https://huggingface.co/timm/skresnext50_32x4d.ra_in1k
-    $contract: sknet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -106,3 +100,144 @@ sknet:
   $kind: namespace
   $description: Selective Kernel Network ImageNet classifiers.
   $facet: family
+  skresnet18:
+    $kind: template_class
+    $description: timm's `skresnet18`.
+    $join:
+      - /sknet
+    $contract: sknet-classifier
+    $args:
+      geometry:
+        keep_3x3: true
+        kernel_size:
+          - 3
+          - 5
+        rd_divisor: 16
+        rd_ratio: 0.125
+        resnet:
+          act: Relu
+          anti_alias: null
+          attention: null
+          avg_down: false
+          bottleneck_policy: null
+          channels:
+            - 64
+            - 128
+            - 256
+            - 512
+          conv_stem_width: 64
+          drop_rate: 0.0
+          global_pool: Avg
+          in_channels: 3
+          layers:
+            - 2
+            - 2
+            - 2
+            - 2
+          norm:
+            Batch:
+              epsilon: 0.00001
+              momentum: 0.1
+              num_features: 0
+          num_classes: 1000
+          output_stride: 32
+          replace_stem_pool: false
+          stem_type: Single
+          stem_width: 64
+        split_input: true
+    architecture: skresnet18
+  skresnet34:
+    $kind: template_class
+    $description: timm's `skresnet34`.
+    $join:
+      - /sknet
+    $contract: sknet-classifier
+    $args:
+      geometry:
+        keep_3x3: true
+        kernel_size:
+          - 3
+          - 5
+        rd_divisor: 16
+        rd_ratio: 0.125
+        resnet:
+          act: Relu
+          anti_alias: null
+          attention: null
+          avg_down: false
+          bottleneck_policy: null
+          channels:
+            - 64
+            - 128
+            - 256
+            - 512
+          conv_stem_width: 64
+          drop_rate: 0.0
+          global_pool: Avg
+          in_channels: 3
+          layers:
+            - 3
+            - 4
+            - 6
+            - 3
+          norm:
+            Batch:
+              epsilon: 0.00001
+              momentum: 0.1
+              num_features: 0
+          num_classes: 1000
+          output_stride: 32
+          replace_stem_pool: false
+          stem_type: Single
+          stem_width: 64
+        split_input: true
+    architecture: skresnet34
+  skresnext50_32x4d:
+    $kind: template_class
+    $description: timm's `skresnext50_32x4d`.
+    $join:
+      - /sknet
+    $contract: sknet-classifier
+    $args:
+      geometry:
+        keep_3x3: true
+        kernel_size:
+          - 3
+          - 5
+        rd_divisor: 32
+        rd_ratio: 0.0625
+        resnet:
+          act: Relu
+          anti_alias: null
+          attention: null
+          avg_down: false
+          bottleneck_policy:
+            base_width: 4
+            cardinality: 32
+            pinch_factor: 4
+          channels:
+            - 64
+            - 128
+            - 256
+            - 512
+          conv_stem_width: 64
+          drop_rate: 0.0
+          global_pool: Avg
+          in_channels: 3
+          layers:
+            - 3
+            - 4
+            - 6
+            - 3
+          norm:
+            Batch:
+              epsilon: 0.00001
+              momentum: 0.1
+              num_features: 0
+          num_classes: 1000
+          output_stride: 32
+          replace_stem_pool: false
+          stem_type: Single
+          stem_width: 64
+        split_input: false
+    architecture: skresnext50_32x4d

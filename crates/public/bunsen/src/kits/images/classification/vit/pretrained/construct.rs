@@ -54,6 +54,13 @@ impl ImageKitContract for ViTContractConfig {
         vit_contract_config(config)
     }
 
+    fn with_timm_config(
+        self,
+        config: &TimmModelConfigMirror,
+    ) -> BunsenResult<Self> {
+        crate::kits::images::classification::vit::interop::timm::with_timm_config(self, config)
+    }
+
     fn load(
         loaded: &LoadedResourceSet,
         config: &Self,

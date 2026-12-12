@@ -7,12 +7,10 @@ timm:
   # BEGIN `cargo catalog timm-rows`: generated, don't edit by hand.
   xcit_nano_12_p16_224.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_nano_12_p16_224
     $description: "timm's `xcit_nano_12_p16_224`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_nano_12_p16_224.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_nano_12_p16_224.fb_dist_in1k
       $revision: 621eefa447a264fd3ea0d55ae771f7ba84c58727
@@ -31,12 +29,10 @@ timm:
       $format: json
   xcit_nano_12_p16_224.fb_in1k:
     $kind: build
+    $template_class: /xcit/xcit_nano_12_p16_224
     $description: "timm's `xcit_nano_12_p16_224`, its `fb_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_nano_12_p16_224.fb_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_nano_12_p16_224.fb_in1k
       $revision: b181b4623913d78fd0927601c36e40b9d8bc74ce
@@ -55,12 +51,10 @@ timm:
       $format: json
   xcit_nano_12_p16_384.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_nano_12_p16_384
     $description: "timm's `xcit_nano_12_p16_384`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_nano_12_p16_384.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_nano_12_p16_384.fb_dist_in1k
       $revision: 16a239626ce970a2b584598d90612024832678ec
@@ -79,12 +73,10 @@ timm:
       $format: json
   xcit_tiny_12_p16_224.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_tiny_12_p16_224
     $description: "timm's `xcit_tiny_12_p16_224`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_tiny_12_p16_224.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_tiny_12_p16_224.fb_dist_in1k
       $revision: 3c507a9b72e2da2d88af90cf2ac903e03ebcd1bc
@@ -103,12 +95,10 @@ timm:
       $format: json
   xcit_tiny_12_p16_224.fb_in1k:
     $kind: build
+    $template_class: /xcit/xcit_tiny_12_p16_224
     $description: "timm's `xcit_tiny_12_p16_224`, its `fb_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_tiny_12_p16_224.fb_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_tiny_12_p16_224.fb_in1k
       $revision: 060449891838eaf301bdb3673e3daaf58e0370de
@@ -127,12 +117,10 @@ timm:
       $format: json
   xcit_tiny_12_p16_384.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_tiny_12_p16_384
     $description: "timm's `xcit_tiny_12_p16_384`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_tiny_12_p16_384.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_tiny_12_p16_384.fb_dist_in1k
       $revision: 1b92f0c048ada8b0841e3e62a5163d5ffcf8b70e
@@ -151,12 +139,10 @@ timm:
       $format: json
   xcit_small_12_p16_224.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_small_12_p16_224
     $description: "timm's `xcit_small_12_p16_224`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_small_12_p16_224.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_small_12_p16_224.fb_dist_in1k
       $revision: e067ce08e3d34a10bbc14b26dc1d0b48298d13a3
@@ -175,12 +161,10 @@ timm:
       $format: json
   xcit_small_12_p16_224.fb_in1k:
     $kind: build
+    $template_class: /xcit/xcit_small_12_p16_224
     $description: "timm's `xcit_small_12_p16_224`, its `fb_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_small_12_p16_224.fb_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_small_12_p16_224.fb_in1k
       $revision: 1848977783cf4642d01534cb22107f337af0a3a1
@@ -199,12 +183,10 @@ timm:
       $format: json
   xcit_small_12_p16_384.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_small_12_p16_384
     $description: "timm's `xcit_small_12_p16_384`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_small_12_p16_384.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_small_12_p16_384.fb_dist_in1k
       $revision: 8cf0f4e93f598a1ef8c07e9aeb341254ff8007cf
@@ -223,12 +205,10 @@ timm:
       $format: json
   xcit_tiny_24_p16_224.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_tiny_24_p16_224
     $description: "timm's `xcit_tiny_24_p16_224`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_tiny_24_p16_224.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_tiny_24_p16_224.fb_dist_in1k
       $revision: 46bcb37cb381e0d2fc87374fc38350d1b36076e6
@@ -247,12 +227,10 @@ timm:
       $format: json
   xcit_tiny_24_p16_224.fb_in1k:
     $kind: build
+    $template_class: /xcit/xcit_tiny_24_p16_224
     $description: "timm's `xcit_tiny_24_p16_224`, its `fb_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_tiny_24_p16_224.fb_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_tiny_24_p16_224.fb_in1k
       $revision: 053bdaaab32d3bc4d1b5f4ae45ee87be71a96e85
@@ -271,12 +249,10 @@ timm:
       $format: json
   xcit_tiny_24_p16_384.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_tiny_24_p16_384
     $description: "timm's `xcit_tiny_24_p16_384`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_tiny_24_p16_384.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_tiny_24_p16_384.fb_dist_in1k
       $revision: aaa5c38e728575898502dffc075d83f0386c2f02
@@ -295,12 +271,10 @@ timm:
       $format: json
   xcit_small_24_p16_224.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_small_24_p16_224
     $description: "timm's `xcit_small_24_p16_224`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_small_24_p16_224.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_small_24_p16_224.fb_dist_in1k
       $revision: 498104731a9c5e88f6c7051afd938e8a4f30646e
@@ -319,12 +293,10 @@ timm:
       $format: json
   xcit_small_24_p16_224.fb_in1k:
     $kind: build
+    $template_class: /xcit/xcit_small_24_p16_224
     $description: "timm's `xcit_small_24_p16_224`, its `fb_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_small_24_p16_224.fb_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_small_24_p16_224.fb_in1k
       $revision: 05549830152b9db75d481cffb3599b7bc08eea03
@@ -343,12 +315,10 @@ timm:
       $format: json
   xcit_small_24_p16_384.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_small_24_p16_384
     $description: "timm's `xcit_small_24_p16_384`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_small_24_p16_384.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_small_24_p16_384.fb_dist_in1k
       $revision: 9af6748fb36be3abcb371eaa9b885681f9419351
@@ -367,12 +337,10 @@ timm:
       $format: json
   xcit_medium_24_p16_224.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_medium_24_p16_224
     $description: "timm's `xcit_medium_24_p16_224`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_medium_24_p16_224.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_medium_24_p16_224.fb_dist_in1k
       $revision: fb359b1427d7fc89781b15d3f1a715dabc26e4b6
@@ -391,12 +359,10 @@ timm:
       $format: json
   xcit_medium_24_p16_224.fb_in1k:
     $kind: build
+    $template_class: /xcit/xcit_medium_24_p16_224
     $description: "timm's `xcit_medium_24_p16_224`, its `fb_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_medium_24_p16_224.fb_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_medium_24_p16_224.fb_in1k
       $revision: d9e30b1ceb676e058f1dd6687dcfdcda76358d4b
@@ -415,12 +381,10 @@ timm:
       $format: json
   xcit_medium_24_p16_384.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_medium_24_p16_384
     $description: "timm's `xcit_medium_24_p16_384`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_medium_24_p16_384.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_medium_24_p16_384.fb_dist_in1k
       $revision: ea8193382b7c0b8b3b60f8456a99958a81b3a04b
@@ -439,12 +403,10 @@ timm:
       $format: json
   xcit_large_24_p16_224.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_large_24_p16_224
     $description: "timm's `xcit_large_24_p16_224`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_large_24_p16_224.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_large_24_p16_224.fb_dist_in1k
       $revision: f7cd090519959cd05f4c693b22e420ebbec8ebe8
@@ -463,12 +425,10 @@ timm:
       $format: json
   xcit_large_24_p16_224.fb_in1k:
     $kind: build
+    $template_class: /xcit/xcit_large_24_p16_224
     $description: "timm's `xcit_large_24_p16_224`, its `fb_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_large_24_p16_224.fb_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_large_24_p16_224.fb_in1k
       $revision: 8da9adc07246f15ce5a0750219db1d12cb35314d
@@ -487,12 +447,10 @@ timm:
       $format: json
   xcit_large_24_p16_384.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_large_24_p16_384
     $description: "timm's `xcit_large_24_p16_384`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_large_24_p16_384.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_large_24_p16_384.fb_dist_in1k
       $revision: b9dd7591749326b60d0bcedb1d7a49b1501614ff
@@ -511,12 +469,10 @@ timm:
       $format: json
   xcit_nano_12_p8_224.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_nano_12_p8_224
     $description: "timm's `xcit_nano_12_p8_224`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_nano_12_p8_224.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_nano_12_p8_224.fb_dist_in1k
       $revision: 04c653559bfb903ef466570666a97ffc68bc5f33
@@ -535,12 +491,10 @@ timm:
       $format: json
   xcit_nano_12_p8_224.fb_in1k:
     $kind: build
+    $template_class: /xcit/xcit_nano_12_p8_224
     $description: "timm's `xcit_nano_12_p8_224`, its `fb_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_nano_12_p8_224.fb_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_nano_12_p8_224.fb_in1k
       $revision: 90b0b5ab7460e745be235f050222f28706ea7818
@@ -559,12 +513,10 @@ timm:
       $format: json
   xcit_nano_12_p8_384.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_nano_12_p8_384
     $description: "timm's `xcit_nano_12_p8_384`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_nano_12_p8_384.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_nano_12_p8_384.fb_dist_in1k
       $revision: 97318b67ccc2f5734b3183a50a7dd30b6033bb7e
@@ -583,12 +535,10 @@ timm:
       $format: json
   xcit_tiny_12_p8_224.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_tiny_12_p8_224
     $description: "timm's `xcit_tiny_12_p8_224`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_tiny_12_p8_224.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_tiny_12_p8_224.fb_dist_in1k
       $revision: 354e0f31f2baab93f5cdb8b47162c246dc5b9859
@@ -607,12 +557,10 @@ timm:
       $format: json
   xcit_tiny_12_p8_224.fb_in1k:
     $kind: build
+    $template_class: /xcit/xcit_tiny_12_p8_224
     $description: "timm's `xcit_tiny_12_p8_224`, its `fb_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_tiny_12_p8_224.fb_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_tiny_12_p8_224.fb_in1k
       $revision: a33ee1fb2af50a48b7c857ac36255713095c1b93
@@ -631,12 +579,10 @@ timm:
       $format: json
   xcit_tiny_12_p8_384.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_tiny_12_p8_384
     $description: "timm's `xcit_tiny_12_p8_384`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_tiny_12_p8_384.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_tiny_12_p8_384.fb_dist_in1k
       $revision: e0fb2bcbcefba9a540d05e0ec5bddd59cb047ada
@@ -655,12 +601,10 @@ timm:
       $format: json
   xcit_small_12_p8_224.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_small_12_p8_224
     $description: "timm's `xcit_small_12_p8_224`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_small_12_p8_224.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_small_12_p8_224.fb_dist_in1k
       $revision: 2a5e6b795353c81288db1c36f5cd24154e6906b8
@@ -679,12 +623,10 @@ timm:
       $format: json
   xcit_small_12_p8_224.fb_in1k:
     $kind: build
+    $template_class: /xcit/xcit_small_12_p8_224
     $description: "timm's `xcit_small_12_p8_224`, its `fb_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_small_12_p8_224.fb_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_small_12_p8_224.fb_in1k
       $revision: b0dffb3d192a38cd986e77567e4b77292e7067f6
@@ -703,12 +645,10 @@ timm:
       $format: json
   xcit_small_12_p8_384.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_small_12_p8_384
     $description: "timm's `xcit_small_12_p8_384`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_small_12_p8_384.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_small_12_p8_384.fb_dist_in1k
       $revision: 851bb72993728549b1071918452b9c171548727d
@@ -727,12 +667,10 @@ timm:
       $format: json
   xcit_tiny_24_p8_224.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_tiny_24_p8_224
     $description: "timm's `xcit_tiny_24_p8_224`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_tiny_24_p8_224.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_tiny_24_p8_224.fb_dist_in1k
       $revision: e5e405b47145551f2d177ba4ea1f604b5dbc856b
@@ -751,12 +689,10 @@ timm:
       $format: json
   xcit_tiny_24_p8_224.fb_in1k:
     $kind: build
+    $template_class: /xcit/xcit_tiny_24_p8_224
     $description: "timm's `xcit_tiny_24_p8_224`, its `fb_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_tiny_24_p8_224.fb_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_tiny_24_p8_224.fb_in1k
       $revision: 337c26d02811c94d8a34eb3284d7b20296300e25
@@ -775,12 +711,10 @@ timm:
       $format: json
   xcit_tiny_24_p8_384.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_tiny_24_p8_384
     $description: "timm's `xcit_tiny_24_p8_384`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_tiny_24_p8_384.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_tiny_24_p8_384.fb_dist_in1k
       $revision: 23fab1b58b3df2aeb8be61ea768466acacb1da8e
@@ -799,12 +733,10 @@ timm:
       $format: json
   xcit_small_24_p8_224.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_small_24_p8_224
     $description: "timm's `xcit_small_24_p8_224`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_small_24_p8_224.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_small_24_p8_224.fb_dist_in1k
       $revision: 6b0253d20a23bb2238cb7961061786036b8f0e1b
@@ -823,12 +755,10 @@ timm:
       $format: json
   xcit_small_24_p8_224.fb_in1k:
     $kind: build
+    $template_class: /xcit/xcit_small_24_p8_224
     $description: "timm's `xcit_small_24_p8_224`, its `fb_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_small_24_p8_224.fb_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_small_24_p8_224.fb_in1k
       $revision: 253df11b896f33689e1eec3d4be79f6d692a5632
@@ -847,12 +777,10 @@ timm:
       $format: json
   xcit_small_24_p8_384.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_small_24_p8_384
     $description: "timm's `xcit_small_24_p8_384`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_small_24_p8_384.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_small_24_p8_384.fb_dist_in1k
       $revision: b7d93cd9f560fd57fe19bac649a5e0d71d6d0311
@@ -871,12 +799,10 @@ timm:
       $format: json
   xcit_medium_24_p8_224.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_medium_24_p8_224
     $description: "timm's `xcit_medium_24_p8_224`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_medium_24_p8_224.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_medium_24_p8_224.fb_dist_in1k
       $revision: 4123761d8de986c560f28521153cdff09a83f276
@@ -895,12 +821,10 @@ timm:
       $format: json
   xcit_medium_24_p8_224.fb_in1k:
     $kind: build
+    $template_class: /xcit/xcit_medium_24_p8_224
     $description: "timm's `xcit_medium_24_p8_224`, its `fb_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_medium_24_p8_224.fb_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_medium_24_p8_224.fb_in1k
       $revision: c1a02574bb6ea8a1039dd24b2a9f0b189baa5b5b
@@ -919,12 +843,10 @@ timm:
       $format: json
   xcit_medium_24_p8_384.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_medium_24_p8_384
     $description: "timm's `xcit_medium_24_p8_384`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_medium_24_p8_384.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_medium_24_p8_384.fb_dist_in1k
       $revision: 2d90ccdbe0ceb9c0664b42df0c00df9bd28d1559
@@ -943,12 +865,10 @@ timm:
       $format: json
   xcit_large_24_p8_224.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_large_24_p8_224
     $description: "timm's `xcit_large_24_p8_224`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_large_24_p8_224.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_large_24_p8_224.fb_dist_in1k
       $revision: 25362d535d5ae153f49dc422c8d9cf8040be382f
@@ -967,12 +887,10 @@ timm:
       $format: json
   xcit_large_24_p8_224.fb_in1k:
     $kind: build
+    $template_class: /xcit/xcit_large_24_p8_224
     $description: "timm's `xcit_large_24_p8_224`, its `fb_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_large_24_p8_224.fb_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_large_24_p8_224.fb_in1k
       $revision: a7bfe9335b169cae36d8d39b562533c446ce7772
@@ -991,12 +909,10 @@ timm:
       $format: json
   xcit_large_24_p8_384.fb_dist_in1k:
     $kind: build
+    $template_class: /xcit/xcit_large_24_p8_384
     $description: "timm's `xcit_large_24_p8_384`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/xcit_large_24_p8_384.fb_dist_in1k
-    $contract: xcit-classifier
-    $join:
-      - xcit
     $hub:
       $repo: timm/xcit_large_24_p8_384.fb_dist_in1k
       $revision: 929fd1fbeca8859b16b200833db3ddac33a216f5
@@ -1018,3 +934,592 @@ xcit:
   $kind: namespace
   $facet: family
   $description: XCiT ImageNet classifiers.
+
+  xcit_large_24_p16_224:
+    $kind: template_class
+    $description: "timm's `xcit_large_24_p16_224`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_large_24_p16_224
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 24
+        embed_dim: 768
+        global_pool: Token
+        image_size: 224
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 16
+        patch_size: 16
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: true
+  xcit_large_24_p16_384:
+    $kind: template_class
+    $description: "timm's `xcit_large_24_p16_384`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_large_24_p16_384
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 24
+        embed_dim: 768
+        global_pool: Token
+        image_size: 384
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 16
+        patch_size: 16
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: true
+  xcit_large_24_p8_224:
+    $kind: template_class
+    $description: "timm's `xcit_large_24_p8_224`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_large_24_p8_224
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 24
+        embed_dim: 768
+        global_pool: Token
+        image_size: 224
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 16
+        patch_size: 8
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: true
+  xcit_large_24_p8_384:
+    $kind: template_class
+    $description: "timm's `xcit_large_24_p8_384`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_large_24_p8_384
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 24
+        embed_dim: 768
+        global_pool: Token
+        image_size: 384
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 16
+        patch_size: 8
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: true
+  xcit_medium_24_p16_224:
+    $kind: template_class
+    $description: "timm's `xcit_medium_24_p16_224`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_medium_24_p16_224
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 24
+        embed_dim: 512
+        global_pool: Token
+        image_size: 224
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 8
+        patch_size: 16
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: true
+  xcit_medium_24_p16_384:
+    $kind: template_class
+    $description: "timm's `xcit_medium_24_p16_384`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_medium_24_p16_384
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 24
+        embed_dim: 512
+        global_pool: Token
+        image_size: 384
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 8
+        patch_size: 16
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: true
+  xcit_medium_24_p8_224:
+    $kind: template_class
+    $description: "timm's `xcit_medium_24_p8_224`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_medium_24_p8_224
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 24
+        embed_dim: 512
+        global_pool: Token
+        image_size: 224
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 8
+        patch_size: 8
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: true
+  xcit_medium_24_p8_384:
+    $kind: template_class
+    $description: "timm's `xcit_medium_24_p8_384`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_medium_24_p8_384
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 24
+        embed_dim: 512
+        global_pool: Token
+        image_size: 384
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 8
+        patch_size: 8
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: true
+  xcit_nano_12_p16_224:
+    $kind: template_class
+    $description: "timm's `xcit_nano_12_p16_224`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_nano_12_p16_224
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 12
+        embed_dim: 128
+        global_pool: Token
+        image_size: 224
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 4
+        patch_size: 16
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: false
+  xcit_nano_12_p16_384:
+    $kind: template_class
+    $description: "timm's `xcit_nano_12_p16_384`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_nano_12_p16_384
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 12
+        embed_dim: 128
+        global_pool: Token
+        image_size: 384
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 4
+        patch_size: 16
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: false
+  xcit_nano_12_p8_224:
+    $kind: template_class
+    $description: "timm's `xcit_nano_12_p8_224`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_nano_12_p8_224
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 12
+        embed_dim: 128
+        global_pool: Token
+        image_size: 224
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 4
+        patch_size: 8
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: false
+  xcit_nano_12_p8_384:
+    $kind: template_class
+    $description: "timm's `xcit_nano_12_p8_384`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_nano_12_p8_384
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 12
+        embed_dim: 128
+        global_pool: Token
+        image_size: 384
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 4
+        patch_size: 8
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: false
+  xcit_small_12_p16_224:
+    $kind: template_class
+    $description: "timm's `xcit_small_12_p16_224`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_small_12_p16_224
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 12
+        embed_dim: 384
+        global_pool: Token
+        image_size: 224
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 8
+        patch_size: 16
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: true
+  xcit_small_12_p16_384:
+    $kind: template_class
+    $description: "timm's `xcit_small_12_p16_384`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_small_12_p16_384
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 12
+        embed_dim: 384
+        global_pool: Token
+        image_size: 384
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 8
+        patch_size: 16
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: true
+  xcit_small_12_p8_224:
+    $kind: template_class
+    $description: "timm's `xcit_small_12_p8_224`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_small_12_p8_224
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 12
+        embed_dim: 384
+        global_pool: Token
+        image_size: 224
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 8
+        patch_size: 8
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: true
+  xcit_small_12_p8_384:
+    $kind: template_class
+    $description: "timm's `xcit_small_12_p8_384`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_small_12_p8_384
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 12
+        embed_dim: 384
+        global_pool: Token
+        image_size: 384
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 8
+        patch_size: 8
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: true
+  xcit_small_24_p16_224:
+    $kind: template_class
+    $description: "timm's `xcit_small_24_p16_224`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_small_24_p16_224
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 24
+        embed_dim: 384
+        global_pool: Token
+        image_size: 224
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 8
+        patch_size: 16
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: true
+  xcit_small_24_p16_384:
+    $kind: template_class
+    $description: "timm's `xcit_small_24_p16_384`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_small_24_p16_384
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 24
+        embed_dim: 384
+        global_pool: Token
+        image_size: 384
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 8
+        patch_size: 16
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: true
+  xcit_small_24_p8_224:
+    $kind: template_class
+    $description: "timm's `xcit_small_24_p8_224`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_small_24_p8_224
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 24
+        embed_dim: 384
+        global_pool: Token
+        image_size: 224
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 8
+        patch_size: 8
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: true
+  xcit_small_24_p8_384:
+    $kind: template_class
+    $description: "timm's `xcit_small_24_p8_384`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_small_24_p8_384
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 24
+        embed_dim: 384
+        global_pool: Token
+        image_size: 384
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 8
+        patch_size: 8
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: true
+  xcit_tiny_12_p16_224:
+    $kind: template_class
+    $description: "timm's `xcit_tiny_12_p16_224`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_tiny_12_p16_224
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 12
+        embed_dim: 192
+        global_pool: Token
+        image_size: 224
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 4
+        patch_size: 16
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: true
+  xcit_tiny_12_p16_384:
+    $kind: template_class
+    $description: "timm's `xcit_tiny_12_p16_384`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_tiny_12_p16_384
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 12
+        embed_dim: 192
+        global_pool: Token
+        image_size: 384
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 4
+        patch_size: 16
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: true
+  xcit_tiny_12_p8_224:
+    $kind: template_class
+    $description: "timm's `xcit_tiny_12_p8_224`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_tiny_12_p8_224
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 12
+        embed_dim: 192
+        global_pool: Token
+        image_size: 224
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 4
+        patch_size: 8
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: true
+  xcit_tiny_12_p8_384:
+    $kind: template_class
+    $description: "timm's `xcit_tiny_12_p8_384`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_tiny_12_p8_384
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 12
+        embed_dim: 192
+        global_pool: Token
+        image_size: 384
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 4
+        patch_size: 8
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: true
+  xcit_tiny_24_p16_224:
+    $kind: template_class
+    $description: "timm's `xcit_tiny_24_p16_224`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_tiny_24_p16_224
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 24
+        embed_dim: 192
+        global_pool: Token
+        image_size: 224
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 4
+        patch_size: 16
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: true
+  xcit_tiny_24_p16_384:
+    $kind: template_class
+    $description: "timm's `xcit_tiny_24_p16_384`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_tiny_24_p16_384
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 24
+        embed_dim: 192
+        global_pool: Token
+        image_size: 384
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 4
+        patch_size: 16
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: true
+  xcit_tiny_24_p8_224:
+    $kind: template_class
+    $description: "timm's `xcit_tiny_24_p8_224`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_tiny_24_p8_224
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 24
+        embed_dim: 192
+        global_pool: Token
+        image_size: 224
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 4
+        patch_size: 8
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: true
+  xcit_tiny_24_p8_384:
+    $kind: template_class
+    $description: "timm's `xcit_tiny_24_p8_384`."
+    $contract: xcit-classifier
+    $join: [/xcit]
+    architecture: xcit_tiny_24_p8_384
+    $args:
+      geometry:
+        class_depth: 2
+        depth: 24
+        embed_dim: 192
+        global_pool: Token
+        image_size: 384
+        in_channels: 3
+        mlp_ratio: 4.0
+        num_classes: 1000
+        num_heads: 4
+        patch_size: 8
+        pos_embed: true
+        qkv_bias: true
+        tokens_norm: true
