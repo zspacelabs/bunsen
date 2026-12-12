@@ -14,12 +14,9 @@ use bunsen::{
         BunsenResult,
     },
     kits::images::{
-        segmentation::{
-            driver::{
-                ClassMap,
-                try_segment_files,
-            },
-            yolo::pretrained::DEFAULT_YOLO_SEM_MODEL,
+        segmentation::driver::{
+            ClassMap,
+            try_segment_files,
         },
         support::labels::ImageLabelSet,
     },
@@ -32,6 +29,7 @@ use crate::{
         ImageTask,
         load_dense_model,
         output::{
+            ImagesRun,
             ImagesRunArgs,
             OutputDir,
             write_png,
@@ -45,10 +43,6 @@ use crate::{
 pub struct ImagesSegmentRunCommand {
     #[clap(flatten)]
     run: ImagesRunArgs,
-
-    /// The checkpoint: a name `images segment list` shows.
-    #[arg(long, default_value = DEFAULT_YOLO_SEM_MODEL)]
-    model: String,
 
     /// The class map files to write, in `--map-dir`: any of them.
     ///
@@ -196,12 +190,19 @@ fn overlay(
 impl ImagesSegmentRunCommand {
     /// Segments the images and prints their classes.
     pub fn run(&self) -> BunsenResult<()> {
-        let ModelRun {
-            cache,
-            device,
-            policy,
-        } = self.run.start()?;
-        let loaded = load_dense_model(ImageTask::Segment, &self.model, &cache, &device, policy)?;
+        let Some(ImagesRun {
+            run:
+                ModelRun {
+                    cache,
+                    device,
+                    policy,
+                },
+            model,
+        }) = self.run.start(ImageTask::Segment)?
+        else {
+            return Ok(());
+        };
+        let loaded = load_dense_model(ImageTask::Segment, &model, &cache, &device, policy)?;
         let map_dir = OutputDir::try_open(self.map_dir.as_deref(), &self.run.images, "map files")?;
         let maps = try_segment_files(
             loaded.model.as_ref(),

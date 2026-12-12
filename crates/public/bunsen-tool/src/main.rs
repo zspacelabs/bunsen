@@ -265,15 +265,26 @@ mod tests {
         ] {
             Args::try_parse_from(argv).unwrap_or_else(|e| panic!("{argv:?}: {e}"));
         }
-        assert!(Args::try_parse_from(["bunsen-tool", "images", "classify", "run"]).is_err());
+        // The image files are checked when the run starts, after `--model list`
+        // and `--select-help`, which need none.
+        Args::try_parse_from([
+            "bunsen-tool",
+            "images",
+            "classify",
+            "run",
+            "--model",
+            "list",
+        ])
+        .unwrap();
         for top in ["classify", "embed", "detect", "segment", "depth"] {
             assert!(Args::try_parse_from(["bunsen-tool", top, "run", "cat.jpg"]).is_err());
         }
     }
 
     /// The dense image tasks' commands parse: each one's run (with its own
-    /// flags, and bare), `list --urls` and `fetch`; a run needs an image, and
-    /// each output file flag needs its directory and the directory its files.
+    /// flags, bare, and `--model list` with no image), `list --urls` and
+    /// `fetch`; each output file flag needs its directory and the directory
+    /// its files.
     #[test]
     fn test_dense_tasks_parse() {
         // (task, a run's own flags, a fetched model, flags refused alone)
@@ -343,7 +354,7 @@ mod tests {
             ] {
                 parse(argv.clone()).unwrap_or_else(|e| panic!("{argv:?}: {e}"));
             }
-            assert!(parse([&head[..], &["run"]].concat()).is_err(), "{task}");
+            parse([&head[..], &["run", "--model", "list"]].concat()).unwrap();
             for alone in refused {
                 let argv = [&head[..], &["run"], alone, &["a.jpg"]].concat();
                 assert!(parse(argv).is_err(), "{task} {alone:?}");
