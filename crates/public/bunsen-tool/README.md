@@ -37,6 +37,49 @@ presets (the default starred) and aliases; each command's `list` adds licences a
 # bunsen-tool asr ...
 # Automated Speech Recognition
 
+# contract: whisper-asr
+# An OpenAI Whisper checkpoint, as openai-whisper saves it, and its
+# tiktoken vocabulary.
+# publisher: openai - OpenAI.
+
+* openai/whisper/large/large-v1: [3.09 GB f16; {task: *transcribe|translate}]
+  1550 M parameters, multilingual.
+
+* openai/whisper/large/large-v2: [3.09 GB f16; {task: *transcribe|translate}]
+  1550 M parameters, multilingual.
+
+* openai/whisper/large/large-v3: [3.09 GB f16; {task: *transcribe|translate}]
+  - large
+  1550 M parameters, multilingual, 128 mels.
+
+* openai/whisper/large/large-v3-turbo: [1.62 GB f16]
+  - turbo
+  809 M parameters, multilingual, 128 mels, four-layer decoder.
+
+* openai/whisper/tiny.en: [76.4 MB f16]
+  39 M parameters, English-only.
+
+* openai/whisper/tiny: [76.4 MB f16; {task: *transcribe|translate}]
+  39 M parameters, multilingual.
+
+* openai/whisper/base.en: [146.1 MB f16]
+  74 M parameters, English-only.
+
+* openai/whisper/base: [146.1 MB f16; {task: *transcribe|translate}]
+  74 M parameters, multilingual.
+
+* openai/whisper/small.en: [484.5 MB f16]
+  244 M parameters, English-only.
+
+* openai/whisper/small: [484.4 MB f16; {task: *transcribe|translate}]
+  244 M parameters, multilingual.
+
+* openai/whisper/medium.en: [1.53 GB f16]
+  769 M parameters, English-only.
+
+* openai/whisper/medium: [1.53 GB f16; {task: *transcribe|translate}]
+  769 M parameters, multilingual.
+
 # contract: parakeet-asr
 # A Parakeet TDT speech recognizer: a Phonon-2 archive, or transformers'
 # safetensors and its tokenizer.
@@ -81,49 +124,6 @@ presets (the default starred) and aliases; each command's `list` adds licences a
 * mistralai/voxtral/voxtral-mini-4b-realtime-2602: [8.87 GB bf16]
   - voxtral-mini-4b-realtime
   Voxtral-Mini-4B-Realtime-2602: 4.4 B parameters, 13 languages, streaming.
-
-# contract: whisper-asr
-# An OpenAI Whisper checkpoint, as openai-whisper saves it, and its
-# tiktoken vocabulary.
-# publisher: openai - OpenAI.
-
-* openai/whisper/large/large-v1: [3.09 GB f16; {task: *transcribe|translate}]
-  1550 M parameters, multilingual.
-
-* openai/whisper/large/large-v2: [3.09 GB f16; {task: *transcribe|translate}]
-  1550 M parameters, multilingual.
-
-* openai/whisper/large/large-v3: [3.09 GB f16; {task: *transcribe|translate}]
-  - large
-  1550 M parameters, multilingual, 128 mels.
-
-* openai/whisper/large/large-v3-turbo: [1.62 GB f16]
-  - turbo
-  809 M parameters, multilingual, 128 mels, four-layer decoder.
-
-* openai/whisper/tiny.en: [76.4 MB f16]
-  39 M parameters, English-only.
-
-* openai/whisper/tiny: [76.4 MB f16; {task: *transcribe|translate}]
-  39 M parameters, multilingual.
-
-* openai/whisper/base.en: [146.1 MB f16]
-  74 M parameters, English-only.
-
-* openai/whisper/base: [146.1 MB f16; {task: *transcribe|translate}]
-  74 M parameters, multilingual.
-
-* openai/whisper/small.en: [484.5 MB f16]
-  244 M parameters, English-only.
-
-* openai/whisper/small: [484.4 MB f16; {task: *transcribe|translate}]
-  244 M parameters, multilingual.
-
-* openai/whisper/medium.en: [1.53 GB f16]
-  769 M parameters, English-only.
-
-* openai/whisper/medium: [1.53 GB f16; {task: *transcribe|translate}]
-  769 M parameters, multilingual.
 
 # contract: sortformer-diarizer
 # A Sortformer speaker diarizer: a `.nemo` archive, which carries its
@@ -440,38 +440,6 @@ presets (the default starred) and aliases; each command's `list` adds licences a
   nitishpandey04's d18 after SFT (step 478): upstream's 2026 model, 702M,
   chat.
 
-# contract: olmoe-lm
-# An OLMoE causal LM, as transformers lays it out (`OlmoeForCausalLM`), its
-# experts stored one tensor per expert: its geometry from `config.json`.
-# publisher: allenai - Ai2, the Allen Institute for AI, OLMo's authors.
-
-* allenai/olmoe/olmoe-1b-7b-0924: [13.84 GB bf16; {thinking: no-thinking}]
-  OLMoE-1B-7B-0924: the base model, a mixture of 64 experts, 8 per token
-  (1.3B parameters active of 6.9B). Its training checkpoints,
-  `step<n>-tokens<m>B`, are its revisions.
-
-* allenai/olmoe/olmoe-1b-7b-0924-sft: [13.84 GB bf16; {thinking: no-thinking}]
-  OLMoE-1B-7B-0924-SFT: the 0924 base model, instruction-tuned; chat.
-
-* allenai/olmoe/olmoe-1b-7b-0924-instruct: [13.84 GB bf16; {thinking: no-thinking}]
-  OLMoE-1B-7B-0924-Instruct: the 0924 SFT model after DPO; chat. Its KTO
-  and other variants are its revisions.
-
-* allenai/olmoe/olmoe-1b-7b-0125: [27.68 GB f32; {thinking: no-thinking}]
-  OLMoE-1B-7B-0125: the January 2025 base model, stored in f32. Its stage-2
-  ingredient checkpoints are its revisions.
-
-* allenai/olmoe/olmoe-1b-7b-0125-dpo: [13.84 GB bf16; {thinking: no-thinking}]
-  OLMoE-1B-7B-0125-DPO: the 0125 base model, instruction-tuned and then
-  DPO'd; chat.
-
-* allenai/olmoe/olmoe-1b-7b-0125-instruct: [13.84 GB bf16; {thinking: no-thinking}]
-  OLMoE-1B-7B-0125-Instruct: the 0125 DPO model after RLVR; chat. Its RL
-  steps are its revisions.
-
-# bunsen-tool generate ...
-# Text Continuation
-
 # contract: olmicro-lm
 # An Olmicro causal LM, as its checkpoints' transformers remote code lays
 # it out (`OlmicroForCausalLM`): its geometry from `config.json`.
@@ -526,55 +494,8 @@ presets (the default starred) and aliases; each command's `list` adds licences a
   OLMoE-1B-7B-0125-Instruct: the 0125 DPO model after RLVR; chat. Its RL
   steps are its revisions.
 
-# contract: llama-lm
-# A Llama causal LM, as transformers lays it out (`LlamaForCausalLM`): its
-# geometry from `config.json`.
-# publisher: meta - Meta, Llama's authors.
-
-* meta/llama/llama-2-7b: [13.48 GB f16; {thinking: no-thinking}]
-  Llama 2 7B: the pretrained model.
-
-* meta/llama/llama-2-7b-chat: [13.48 GB f16; {thinking: no-thinking}]
-  Llama 2 7B Chat: dialogue, as the `[INST]` turn format.
-
-* meta/llama/llama-2-13b: [26.03 GB f16; {thinking: no-thinking}]
-  Llama 2 13B: the pretrained model.
-
-* meta/llama/llama-2-13b-chat: [26.03 GB f16; {thinking: no-thinking}]
-  Llama 2 13B Chat: dialogue, as the `[INST]` turn format.
-
-* meta/llama/llama-3-8b: [16.07 GB bf16; {thinking: no-thinking}]
-  Llama 3 8B: the pretrained model.
-
-* meta/llama/llama-3-8b-instruct: [16.07 GB bf16; {thinking: no-thinking}]
-  Llama 3 8B Instruct: dialogue.
-
-* meta/llama/llama-3.1-8b: [16.07 GB bf16; {thinking: no-thinking}]
-  Llama 3.1 8B: the pretrained model, multilingual, 128K positions.
-
-* meta/llama/llama-3.1-8b-instruct: [16.07 GB bf16; {thinking: no-thinking}]
-  Llama 3.1 8B Instruct: multilingual dialogue and tool use, 128K
-  positions.
-
-* meta/llama/llama-3.2-1b: [2.48 GB bf16; {thinking: no-thinking}]
-  Llama 3.2 1B: the pretrained model, multilingual.
-
-* meta/llama/llama-3.2-1b-instruct: [2.48 GB bf16; {thinking: no-thinking}]
-  Llama 3.2 1B Instruct: multilingual dialogue and tool use.
-
-* meta/llama/llama-3.2-3b: [6.43 GB bf16; {thinking: no-thinking}]
-  Llama 3.2 3B: the pretrained model, multilingual.
-
-* meta/llama/llama-3.2-3b-instruct: [6.43 GB bf16; {thinking: no-thinking}]
-  Llama 3.2 3B Instruct: multilingual dialogue and tool use.
-
-* meta/llama/llama-guard-3-1b: [3.01 GB bf16; {thinking: no-thinking}]
-  Llama Guard 3 1B: safety moderation, rating a prompt or a reply safe or
-  unsafe, with its categories.
-
-* meta/llama/llama-guard-3-8b: [16.07 GB bf16; {thinking: no-thinking}]
-  Llama Guard 3 8B: safety moderation, rating a prompt or a reply safe or
-  unsafe, with its categories.
+# bunsen-tool generate ...
+# Text Continuation
 
 # contract: qwen3-lm
 # A Qwen3 causal LM, dense or a mixture of experts, as transformers lays it
@@ -750,6 +671,110 @@ presets (the default starred) and aliases; each command's `list` adds licences a
 
 * gemma/gemma/gemma-7b-it: [17.09 GB bf16; {thinking: no-thinking}]
   Gemma 7B (Gemma 1), instruction-tuned.
+
+# contract: llama-lm
+# A Llama causal LM, as transformers lays it out (`LlamaForCausalLM`): its
+# geometry from `config.json`.
+# publisher: meta - Meta, Llama's authors.
+
+* meta/llama/llama-2-7b: [13.48 GB f16; {thinking: no-thinking}]
+  Llama 2 7B: the pretrained model.
+
+* meta/llama/llama-2-7b-chat: [13.48 GB f16; {thinking: no-thinking}]
+  Llama 2 7B Chat: dialogue, as the `[INST]` turn format.
+
+* meta/llama/llama-2-13b: [26.03 GB f16; {thinking: no-thinking}]
+  Llama 2 13B: the pretrained model.
+
+* meta/llama/llama-2-13b-chat: [26.03 GB f16; {thinking: no-thinking}]
+  Llama 2 13B Chat: dialogue, as the `[INST]` turn format.
+
+* meta/llama/llama-3-8b: [16.07 GB bf16; {thinking: no-thinking}]
+  Llama 3 8B: the pretrained model.
+
+* meta/llama/llama-3-8b-instruct: [16.07 GB bf16; {thinking: no-thinking}]
+  Llama 3 8B Instruct: dialogue.
+
+* meta/llama/llama-3.1-8b: [16.07 GB bf16; {thinking: no-thinking}]
+  Llama 3.1 8B: the pretrained model, multilingual, 128K positions.
+
+* meta/llama/llama-3.1-8b-instruct: [16.07 GB bf16; {thinking: no-thinking}]
+  Llama 3.1 8B Instruct: multilingual dialogue and tool use, 128K
+  positions.
+
+* meta/llama/llama-3.2-1b: [2.48 GB bf16; {thinking: no-thinking}]
+  Llama 3.2 1B: the pretrained model, multilingual.
+
+* meta/llama/llama-3.2-1b-instruct: [2.48 GB bf16; {thinking: no-thinking}]
+  Llama 3.2 1B Instruct: multilingual dialogue and tool use.
+
+* meta/llama/llama-3.2-3b: [6.43 GB bf16; {thinking: no-thinking}]
+  Llama 3.2 3B: the pretrained model, multilingual.
+
+* meta/llama/llama-3.2-3b-instruct: [6.43 GB bf16; {thinking: no-thinking}]
+  Llama 3.2 3B Instruct: multilingual dialogue and tool use.
+
+* meta/llama/llama-guard-3-1b: [3.01 GB bf16; {thinking: no-thinking}]
+  Llama Guard 3 1B: safety moderation, rating a prompt or a reply safe or
+  unsafe, with its categories.
+
+* meta/llama/llama-guard-3-8b: [16.07 GB bf16; {thinking: no-thinking}]
+  Llama Guard 3 8B: safety moderation, rating a prompt or a reply safe or
+  unsafe, with its categories.
+
+# contract: olmicro-lm
+# An Olmicro causal LM, as its checkpoints' transformers remote code lays
+# it out (`OlmicroForCausalLM`): its geometry from `config.json`.
+# publisher: allenai - Ai2, the Allen Institute for AI, OLMo's authors.
+
+* allenai/olmicro/olmicro-275m-base: [558.1 MB; {thinking: no-thinking}]
+  Olmicro 275M: the base model, 10 layers of width 640, after its
+  long-context extension.
+
+* allenai/olmicro/olmicro-450m-base: [915.5 MB; {thinking: no-thinking}]
+  Olmicro 450M: the base model, 15 layers of width 768, after its
+  long-context extension.
+
+* allenai/olmicro/olmicro-810m-base: [1.63 GB; {thinking: no-thinking}]
+  Olmicro 810M: the base model, 15 layers of width 1024, after its
+  long-context extension.
+
+* allenai/olmicro/olmicro-1.4b-base: [2.85 GB; {thinking: no-thinking}]
+  Olmicro 1.4B: the base model, 20 layers of width 1280, after its
+  long-context extension.
+
+* allenai/olmicro/olmicro-2.7b-base: [5.38 GB; {thinking: no-thinking}]
+  Olmicro 2.7B: the base model, 30 layers of width 1536, after its
+  long-context extension.
+
+# contract: olmoe-lm
+# An OLMoE causal LM, as transformers lays it out (`OlmoeForCausalLM`), its
+# experts stored one tensor per expert: its geometry from `config.json`.
+# publisher: allenai - Ai2, the Allen Institute for AI, OLMo's authors.
+
+* allenai/olmoe/olmoe-1b-7b-0924: [13.84 GB bf16; {thinking: no-thinking}]
+  OLMoE-1B-7B-0924: the base model, a mixture of 64 experts, 8 per token
+  (1.3B parameters active of 6.9B). Its training checkpoints,
+  `step<n>-tokens<m>B`, are its revisions.
+
+* allenai/olmoe/olmoe-1b-7b-0924-sft: [13.84 GB bf16; {thinking: no-thinking}]
+  OLMoE-1B-7B-0924-SFT: the 0924 base model, instruction-tuned; chat.
+
+* allenai/olmoe/olmoe-1b-7b-0924-instruct: [13.84 GB bf16; {thinking: no-thinking}]
+  OLMoE-1B-7B-0924-Instruct: the 0924 SFT model after DPO; chat. Its KTO
+  and other variants are its revisions.
+
+* allenai/olmoe/olmoe-1b-7b-0125: [27.68 GB f32; {thinking: no-thinking}]
+  OLMoE-1B-7B-0125: the January 2025 base model, stored in f32. Its stage-2
+  ingredient checkpoints are its revisions.
+
+* allenai/olmoe/olmoe-1b-7b-0125-dpo: [13.84 GB bf16; {thinking: no-thinking}]
+  OLMoE-1B-7B-0125-DPO: the 0125 base model, instruction-tuned and then
+  DPO'd; chat.
+
+* allenai/olmoe/olmoe-1b-7b-0125-instruct: [13.84 GB bf16; {thinking: no-thinking}]
+  OLMoE-1B-7B-0125-Instruct: the 0125 DPO model after RLVR; chat. Its RL
+  steps are its revisions.
 
 # bunsen-tool decide ...
 # Typed Decisions

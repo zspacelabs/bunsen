@@ -27,25 +27,14 @@
 
 #[cfg(feature = "speech")]
 use bunsen::kits::speech::{
-    asr::{
-        parakeet::pretrained::default_parakeet_factory,
-        qwen3_asr::pretrained::default_qwen3_asr_factory,
-        voxtral::pretrained::default_voxtral_factory,
-        whisper::pretrained::default_whisper_factory,
-    },
-    diarization::sortformer::pretrained::default_sortformer_factory,
-    tts::{
-        qwen3_tts::pretrained::default_qwen3_tts_factory,
-        zonos3::pretrained::default_zonos3_factory,
-    },
-    vad::silero_vad::pretrained::default_silero_factory,
+    asr::pretrained::asr_kit_factories,
+    diarization::pretrained::diarizer_kit_factories,
+    tts::pretrained::tts_kit_factories,
+    vad::pretrained::vad_kit_factories,
 };
 use bunsen::{
     data::{
-        builds::{
-            BuildFactory,
-            ConstructInit,
-        },
+        builds::KitFactory,
         catalog::{
             BunsenCatalogStack,
             CatalogName,
@@ -61,32 +50,22 @@ use bunsen::{
     },
     kits::{
         images::{
-            classification::pretrained::{
-                ImageKitFactory,
-                image_kit_factories,
-            },
-            depth::yolo::pretrained::default_yolo_depth_factory,
-            detection::yolo::pretrained::default_yolo_det_factory,
-            segmentation::yolo::pretrained::default_yolo_sem_factory,
+            classification::pretrained::image_kit_factories,
+            depth::pretrained::depth_kit_factories,
+            detection::pretrained::detector_kit_factories,
+            segmentation::pretrained::segmenter_kit_factories,
+            support::pretrained::DensePredictorKitFactory,
         },
         language::{
-            decision::laya::pretrained::default_laya_factory,
-            generation::{
-                gemma::pretrained::default_gemma_factory,
-                llama::pretrained::default_llama_factory,
-                nanochat::pretrained::default_nanochat_factory,
-                olmo::pretrained::{
-                    default_olmicro_factory,
-                    default_olmoe_factory,
-                },
-                qwen3::pretrained::default_qwen3_factory,
-                qwen3_5::pretrained::default_qwen3_5_factory,
-            },
+            decision::pretrained::decision_kit_factories,
+            generation::pretrained::lm_kit_factories,
         },
     },
 };
 use bunsen_app::cache::human_bytes;
 use clap::builder::PossibleValue;
+
+use crate::chat::LmFamily;
 
 /// A command that runs builds, as `--kind` names it: its last word.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -215,23 +194,8 @@ pub struct Family {
 }
 
 impl Family {
-    fn of<H: ConstructInit>(
-        name: &'static str,
-        factory: BuildFactory<H>,
-    ) -> Self {
-        Self {
-            name,
-            description: factory
-                .providers()
-                .first()
-                .map(|p| p.description().to_string())
-                .unwrap_or_default(),
-            builds: factory.list().into_iter().map(|(_, b)| b).collect(),
-        }
-    }
-
-    /// An image classification kit's builds, under its kit name.
-    fn of_image_kit(kit: &dyn ImageKitFactory) -> BunsenResult<Self> {
+    /// A kit's builds, under its kit name.
+    fn of(kit: &dyn KitFactory) -> BunsenResult<Self> {
         Ok(Self {
             name: kit.kit(),
             description: kit
@@ -242,6 +206,11 @@ impl Family {
             builds: kit.rows()?.into_iter().map(|(_, b)| b).collect(),
         })
     }
+
+    /// Each of `kits`' families, in order.
+    fn each(kits: Vec<Box<dyn KitFactory>>) -> BunsenResult<Vec<Self>> {
+        kits.iter().map(|kit| Self::of(kit.as_ref())).collect()
+    }
 }
 
 /// The commands that run builds, and the families each one loads.
@@ -249,63 +218,58 @@ impl Family {
 /// # Errors
 /// As a family's default factory, if two of its providers share a name.
 pub fn kinds() -> BunsenResult<Vec<Kind>> {
+    let lm_families = |runs: fn(LmFamily) -> bool| -> BunsenResult<Vec<Family>> {
+        let mut families = Vec::new();
+        for kit in lm_kit_factories()? {
+            if LmFamily::ALL
+                .into_iter()
+                .any(|f| f.kit() == kit.kit() && runs(f))
+            {
+                families.push(Family::of(kit.as_ref())?);
+            }
+        }
+        Ok(families)
+    };
     let mut kinds = Vec::new();
     #[cfg(feature = "speech")]
-    kinds.push(Kind {
-        kind: SummaryKind::Asr,
-        command: "asr",
-        title: "Automated Speech Recognition",
-        families: vec![
-            Family::of("parakeet", default_parakeet_factory()?),
-            Family::of("qwen3-asr", default_qwen3_asr_factory()?),
-            Family::of("voxtral", default_voxtral_factory()?),
-            Family::of("whisper", default_whisper_factory()?),
-            Family::of("sortformer", default_sortformer_factory()?),
-            Family::of("silero-vad", default_silero_factory()?),
-        ],
-    });
-    #[cfg(feature = "speech")]
-    kinds.push(Kind {
-        kind: SummaryKind::Tts,
-        command: "tts",
-        title: "Text to Speech",
-        families: vec![
-            Family::of("zonos3", default_zonos3_factory()?),
-            Family::of("qwen3-tts", default_qwen3_tts_factory()?),
-        ],
-    });
+    {
+        let mut asr = Family::each(asr_kit_factories()?)?;
+        asr.extend(Family::each(diarizer_kit_factories()?)?);
+        asr.extend(Family::each(vad_kit_factories()?)?);
+        kinds.push(Kind {
+            kind: SummaryKind::Asr,
+            command: "asr",
+            title: "Automated Speech Recognition",
+            families: asr,
+        });
+        kinds.push(Kind {
+            kind: SummaryKind::Tts,
+            command: "tts",
+            title: "Text to Speech",
+            families: Family::each(tts_kit_factories()?)?,
+        });
+    }
+    let dense = |kits: Vec<Box<dyn DensePredictorKitFactory>>| -> BunsenResult<Vec<Family>> {
+        kits.iter().map(|kit| Family::of(kit.as_ref())).collect()
+    };
     kinds.extend([
         Kind {
             kind: SummaryKind::Chat,
             command: "chat",
             title: "Chat and Text Generation",
-            families: vec![
-                Family::of("qwen3", default_qwen3_factory()?),
-                Family::of("qwen3.5", default_qwen3_5_factory()?),
-                Family::of("gemma", default_gemma_factory()?),
-                Family::of("llama", default_llama_factory()?),
-                Family::of("nanochat", default_nanochat_factory()?),
-                Family::of("olmo", default_olmoe_factory()?),
-            ],
+            families: lm_families(|_| true)?,
         },
         Kind {
             kind: SummaryKind::Generate,
             command: "generate",
             title: "Text Continuation",
-            families: vec![
-                Family::of("olmo", default_olmicro_factory()?),
-                Family::of("olmo", default_olmoe_factory()?),
-                Family::of("llama", default_llama_factory()?),
-                Family::of("qwen3", default_qwen3_factory()?),
-                Family::of("qwen3.5", default_qwen3_5_factory()?),
-                Family::of("gemma", default_gemma_factory()?),
-            ],
+            families: lm_families(LmFamily::generates)?,
         },
         Kind {
             kind: SummaryKind::Decide,
             command: "decide",
             title: "Typed Decisions",
-            families: vec![Family::of("laya", default_laya_factory()?)],
+            families: Family::each(decision_kit_factories()?)?,
         },
         Kind {
             kind: SummaryKind::Classify,
@@ -313,26 +277,26 @@ pub fn kinds() -> BunsenResult<Vec<Kind>> {
             title: "Image Classification",
             families: image_kit_factories()?
                 .iter()
-                .map(|kit| Family::of_image_kit(kit.as_ref()))
+                .map(|kit| Family::of(kit.as_ref()))
                 .collect::<BunsenResult<_>>()?,
         },
         Kind {
             kind: SummaryKind::Detect,
             command: "images detect",
             title: "Object Detection",
-            families: vec![Family::of("yolo", default_yolo_det_factory()?)],
+            families: dense(detector_kit_factories()?)?,
         },
         Kind {
             kind: SummaryKind::Segment,
             command: "images segment",
             title: "Semantic Segmentation",
-            families: vec![Family::of("yolo-sem", default_yolo_sem_factory()?)],
+            families: dense(segmenter_kit_factories()?)?,
         },
         Kind {
             kind: SummaryKind::Depth,
             command: "images depth",
             title: "Depth Estimation",
-            families: vec![Family::of("yolo-depth", default_yolo_depth_factory()?)],
+            families: dense(depth_kit_factories()?)?,
         },
     ]);
     Ok(kinds)

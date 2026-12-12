@@ -14,7 +14,10 @@
 //! And the models:
 //!
 //! - [`silero_vad`]: the Silero voice-activity detector.
+//! - [`pretrained`]: the voice-activity kits' table,
+//!   [`vad_kit_factories`](pretrained::vad_kit_factories) (feature `store`).
 
+pub mod pretrained;
 pub mod silero_vad;
 
 mod activity;
