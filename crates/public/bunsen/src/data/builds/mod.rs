@@ -262,6 +262,8 @@ mod factory;
 mod hf;
 #[cfg(feature = "cache")]
 mod init;
+#[cfg(all(feature = "cache", feature = "kits"))]
+mod kit_factory;
 #[cfg(feature = "cache")]
 mod lookup;
 mod providers;
@@ -276,6 +278,8 @@ pub use factory::*;
 pub use hf::*;
 #[cfg(feature = "cache")]
 pub use init::*;
+#[cfg(all(feature = "cache", feature = "kits"))]
+pub use kit_factory::*;
 #[cfg(feature = "cache")]
 pub use lookup::*;
 pub use providers::*;

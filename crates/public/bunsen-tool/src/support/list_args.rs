@@ -4,7 +4,10 @@ use std::sync::Arc;
 
 use bunsen::{
     data::{
-        builds::BuildProvider,
+        builds::{
+            BuildProvider,
+            KitFactory,
+        },
         catalog::ResolvedBuild,
     },
     errors::BunsenResult,
@@ -54,6 +57,26 @@ pub struct ListSection {
 
     /// Its listed builds, each by its id (`provider:ref`).
     pub rows: Vec<(String, ResolvedBuild)>,
+}
+
+impl ListSection {
+    /// `kit`'s section, titled `title`: its providers and rows, `default` the
+    /// name its commands load when none is given.
+    ///
+    /// # Errors
+    /// As [`KitFactory::rows`].
+    pub fn of(
+        title: impl Into<String>,
+        default: impl Into<String>,
+        kit: &dyn KitFactory,
+    ) -> BunsenResult<Self> {
+        Ok(Self {
+            title: title.into(),
+            default: default.into(),
+            providers: kit.providers(),
+            rows: kit.rows()?,
+        })
+    }
 }
 
 impl ListArgs {

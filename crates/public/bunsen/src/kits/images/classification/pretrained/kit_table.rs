@@ -2,7 +2,6 @@
 
 use alloc::{
     boxed::Box,
-    string::String,
     sync::Arc,
     vec,
     vec::Vec,
@@ -14,16 +13,11 @@ use crate::{
     data::{
         builds::{
             BuildFactory,
-            BuildProvider,
-            BuildRef,
+            KitFactory,
         },
-        catalog::resolve::ResolvedBuild,
         formats::LoadPolicy,
         pretrained::Prefabs,
-        resources::{
-            LoadedResourceSet,
-            ResourceCache,
-        },
+        resources::ResourceCache,
     },
     errors::BunsenResult,
     kits::images::{
@@ -56,55 +50,14 @@ use crate::{
     },
 };
 
-/// One image classification kit's pretrained pathway, type-erased: what a
-/// tool needs to list a kit's checkpoints and load one, whatever its model.
+/// One image classification kit's pretrained pathway, type-erased: a
+/// [`KitFactory`] that also names the kit's architectures and loads its
+/// checkpoints as any kit's classifier.
 ///
 /// Every kit's [`BuildFactory`] is one ([`image_kit_factories`] lists them).
-pub trait ImageKitFactory {
-    /// The kit's name: its rows' `kit` tag.
-    fn kit(&self) -> &'static str;
-
+pub trait ImageKitFactory: KitFactory {
     /// The kit's architectures, by timm's names: its prefabs'.
     fn architectures(&self) -> Vec<&'static str>;
-
-    /// The factory's providers, in search order.
-    fn providers(&self) -> Vec<Arc<dyn BuildProvider>>;
-
-    /// The factory's rows, by id, in order.
-    ///
-    /// # Errors
-    /// When a listed id doesn't look up.
-    fn rows(&self) -> BunsenResult<Vec<(String, ResolvedBuild)>>;
-
-    /// The provider that names `name`, and its build.
-    ///
-    /// # Errors
-    /// As [`BuildFactory::lookup`].
-    fn lookup(
-        &self,
-        name: &str,
-    ) -> BunsenResult<(String, ResolvedBuild)>;
-
-    /// The build `name` resolves to through the factory.
-    ///
-    /// # Errors
-    /// As [`BuildFactory::resolve`].
-    fn resolve(
-        &self,
-        name: &str,
-        cache: &ResourceCache,
-    ) -> BunsenResult<BuildRef>;
-
-    /// The checkpoint `name`'s files, fetched into `cache`: its id, and the
-    /// loaded set.
-    ///
-    /// # Errors
-    /// As resolving, planning and loading the build.
-    fn fetch(
-        &self,
-        name: &str,
-        cache: &ResourceCache,
-    ) -> BunsenResult<(String, LoadedResourceSet)>;
 
     /// The checkpoint `name`, loaded on `device` under `policy`: the model as
     /// any kit's classifier, and its card.
@@ -125,43 +78,8 @@ where
     C: TimmImageContract + Prefabs,
     C::Model: ImageClassifier + Clone + 'static,
 {
-    fn kit(&self) -> &'static str {
-        C::KIT
-    }
-
     fn architectures(&self) -> Vec<&'static str> {
         C::prefab_names()
-    }
-
-    fn providers(&self) -> Vec<Arc<dyn BuildProvider>> {
-        BuildFactory::providers(self).to_vec()
-    }
-
-    fn rows(&self) -> BunsenResult<Vec<(String, ResolvedBuild)>> {
-        BuildFactory::rows(self)
-    }
-
-    fn lookup(
-        &self,
-        name: &str,
-    ) -> BunsenResult<(String, ResolvedBuild)> {
-        BuildFactory::lookup(self, name)
-    }
-
-    fn resolve(
-        &self,
-        name: &str,
-        cache: &ResourceCache,
-    ) -> BunsenResult<BuildRef> {
-        Ok(BuildFactory::resolve(self, name, cache)?.model)
-    }
-
-    fn fetch(
-        &self,
-        name: &str,
-        cache: &ResourceCache,
-    ) -> BunsenResult<(String, LoadedResourceSet)> {
-        BuildFactory::fetch(self, name, cache)
     }
 
     fn load(
