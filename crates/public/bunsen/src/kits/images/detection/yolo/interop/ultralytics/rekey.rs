@@ -130,13 +130,17 @@ fn layers(config: &YoloDetectorContractConfig) -> BunsenResult<(UltralyticsLayer
 /// As [`YoloDetectorContractConfig::try_to_dense`].
 ///
 /// ```rust
-/// use bunsen::kits::images::detection::yolo::{
-///     YoloDetectorContractConfig,
-///     interop::ultralytics::yolo_detector_rekey,
+/// use bunsen::{
+///     data::catalog::build_geometry,
+///     kits::images::detection::yolo::{
+///         YoloDetectorContractConfig,
+///         interop::ultralytics::yolo_detector_rekey,
+///     },
 /// };
 ///
-/// let rekey =
-///     yolo_detector_rekey(&YoloDetectorContractConfig::yolov8n()).unwrap();
+/// let config: YoloDetectorContractConfig =
+///     build_geometry("ultralytics/yolov8n")?;
+/// let rekey = yolo_detector_rekey(&config)?;
 /// assert_eq!(
 ///     rekey.apply("model.9.cv1.bn.weight").as_deref(),
 ///     Some("backbone.stages.3.steps.2.entry.norm.weight")
@@ -150,6 +154,7 @@ fn layers(config: &YoloDetectorContractConfig) -> BunsenResult<(UltralyticsLayer
 ///     Some("heads.0.sets.1.towers.2.steps.2.conv.bias")
 /// );
 /// assert_eq!(rekey.apply("model.22.dfl.conv.weight"), None);
+/// # Ok::<(), bunsen::errors::BunsenError>(())
 /// ```
 pub fn yolo_detector_rekey(config: &YoloDetectorContractConfig) -> BunsenResult<Rekey> {
     Ok(ultralytics_layers_rekey(layers(config)?.0))

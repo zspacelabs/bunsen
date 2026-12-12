@@ -18,7 +18,7 @@
 //!
 //! - [`Qwen3_5ContractConfig`]: the policy the model,
 //!   [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel),
-//!   is built from; its prefabs are [`pretrained`]'s.
+//!   is built from; [`pretrained`]'s builds read it from their `config.json`.
 //! - Decoding: the model, with its linear-attention layers, is a
 //!   [`StackedLm`](crate::kits::support::decoding::StackedLm), its decode state
 //!   its stack's

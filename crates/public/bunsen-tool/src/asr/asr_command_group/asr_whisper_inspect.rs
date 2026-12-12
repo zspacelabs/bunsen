@@ -34,9 +34,10 @@ use bunsen_app::{
 
 use crate::asr::whisper;
 
-/// Scans a Whisper checkpoint and checks it against its prefab: its
-/// resources and where each stands, the geometry it promised, and the one
-/// its tensors' shapes say. No backend is involved; nothing is built.
+/// Scans a Whisper checkpoint and checks it against its build's stated
+/// geometry: its resources and where each stands, the geometry its build
+/// states, and the one its tensors' shapes say. No backend is involved;
+/// nothing is built.
 #[derive(clap::Args, Debug)]
 pub struct AsrWhisperInspectCommand {
     #[clap(flatten)]
@@ -91,10 +92,7 @@ impl AsrWhisperInspectCommand {
 
         let promised: Option<WhisperGeometry> = model.model.stated(GEOMETRY)?;
         if let Some(geometry) = &promised {
-            match geometry.prefab() {
-                Some(prefab) => println!("geometry: prefab {prefab}"),
-                None => println!("geometry: stated"),
-            }
+            println!("geometry: stated");
             println!("  {geometry:?}");
         }
 
@@ -110,8 +108,8 @@ impl AsrWhisperInspectCommand {
             println!("{key}: {} ({})", part.path.display(), part.provenance);
         }
 
-        // A named model whose checkpoint does not scan as its prefab is a
-        // `GeometryMismatch` from `scan`; report it as the finding it is
+        // A named model whose checkpoint does not scan as its stated geometry
+        // is a `GeometryMismatch` from `scan`; report it as the finding it is
         // rather than a failure. Any other error is a failure.
         let cfg = match model.scan(&loaded) {
             Ok(cfg) => cfg,
@@ -126,10 +124,8 @@ impl AsrWhisperInspectCommand {
         println!("  heads: {}", geometry.n_heads());
         println!("  front end: {:?}", cfg.front_end);
 
-        match (&promised, geometry.prefab()) {
-            (Some(_), _) => println!("  matches the stated geometry"),
-            (None, Some(prefab)) => println!("  geometry is prefab {}", prefab),
-            (None, None) => println!("  geometry matches no built-in prefab"),
+        if promised.is_some() {
+            println!("  matches the stated geometry");
         }
 
         // A row declares its vocabulary, listed above; a path has only the

@@ -251,10 +251,9 @@ pub struct WhisperConstructConfig {
     /// head size, the front end and the token layout).
     pub defaults: WhisperScanDefaults,
 
-    /// The geometry the checkpoint must scan to, overriding what a row's
-    /// prefab promises. `None`, the default, expects the prefab's geometry
-    /// when the model was named, and accepts whatever is found when it was
-    /// given.
+    /// The geometry the checkpoint must scan to, overriding the one a row
+    /// states. `None`, the default, expects the row's geometry when the model
+    /// was named, and accepts whatever is found when it was given.
     pub expected: Option<WhisperGeometry>,
 }
 
@@ -305,8 +304,8 @@ impl WhisperConstructConfig {
     }
 
     /// The geometry `model` must scan to: the explicit one, else the one
-    /// its row states ([`GEOMETRY`]), else its prefab's when it names one,
-    /// else none. A given bundle promises nothing.
+    /// its row states ([`GEOMETRY`]), else none. A given bundle promises
+    /// nothing.
     ///
     /// # Errors
     /// As [`BuildRef::stated`], when the row's geometry doesn't read as

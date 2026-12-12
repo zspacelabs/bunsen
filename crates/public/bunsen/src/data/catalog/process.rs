@@ -28,6 +28,7 @@ use std::path::{
 
 use crate::{
     data::{
+        builds::GEOMETRY,
         catalog::{
             BunsenCatalog,
             BunsenCatalogStack,
@@ -258,6 +259,30 @@ pub fn architecture_names(contract: &str) -> BunsenResult<Vec<String>> {
         .into_iter()
         .map(|a| a.name.to_string())
         .collect())
+}
+
+/// The geometry the process catalog's build `name` states as its
+/// [`GEOMETRY`] argument, as `C`: the shape a build of a contract that takes
+/// its geometry as an argument (Whisper's, Qwen3-ASR's `stated`) is built
+/// in. `name` is any spelling [`ProcessCatalog::build`] answers.
+///
+/// # Errors
+/// As [`ProcessCatalog::build`];
+/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a build
+/// that states no geometry;
+/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for a
+/// geometry that doesn't read as `C`.
+pub fn build_geometry<C: serde::de::DeserializeOwned>(name: &str) -> BunsenResult<C> {
+    let build = ProcessCatalog::get()?.build(name)?;
+    let arg = build.args.get(GEOMETRY).ok_or_else(|| {
+        BunsenError::unsupported(format!("{}: it states no geometry", build.name))
+    })?;
+    serde_json::from_value(arg.value.clone()).map_err(|e| {
+        BunsenError::invalid_resource(format!(
+            "{}: its geometry doesn't read as the kit's: {e}",
+            build.name
+        ))
+    })
 }
 
 /// The process catalog, resolved once in a process: every build with its

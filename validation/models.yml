@@ -1249,7 +1249,7 @@ crates:
         gb: 0.17
         core: false
         dtypes: [f32]
-        varies: the resnet26 prefab, a timm hub repo
+        varies: the resnet26 architecture, a timm hub repo
   detection:
     package: detection-model-validation
     features: [checkpoints, gpu-tests]

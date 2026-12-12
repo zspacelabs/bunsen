@@ -9,8 +9,8 @@
 //! `voices.safetensors`.
 //!
 //! [`Zonos3ConstructConfig`] reads them into a
-//! [`Zonos3Construct`](super::Zonos3Construct). The kit has no prefab map:
-//! the geometry is `config.json`'s.
+//! [`Zonos3Construct`](super::Zonos3Construct). The geometry is
+//! `config.json`'s.
 //!
 //! The whole module needs the `store` and `cache` features, both default.
 

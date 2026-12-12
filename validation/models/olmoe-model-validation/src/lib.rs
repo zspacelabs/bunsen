@@ -330,10 +330,10 @@ pub fn check_decode(
     ties
 }
 
-/// Every row's checkpoint `config.json` against the kit's prefab. Fetches
-/// the configs alone.
+/// Every row's checkpoint `config.json`: one geometry. Fetches the configs
+/// alone.
 #[cfg(all(test, feature = "checkpoints"))]
-mod prefabs;
+mod configs;
 
 /// bunsen's tokenizer against `transformers`', each release's. Fetches the
 /// tokenizer files alone.

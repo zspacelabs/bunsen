@@ -55,14 +55,17 @@ fn head_rekey() -> Rekey {
 /// As [`YoloClassifierContractConfig::try_to_conv_net`].
 ///
 /// ```rust
-/// use bunsen::kits::images::classification::yolo::{
-///     YoloClassifierContractConfig,
-///     interop::ultralytics::yolo_classifier_rekey,
+/// use bunsen::{
+///     data::catalog::build_geometry,
+///     kits::images::classification::yolo::{
+///         YoloClassifierContractConfig,
+///         interop::ultralytics::yolo_classifier_rekey,
+///     },
 /// };
 ///
-/// let rekey =
-///     yolo_classifier_rekey(&YoloClassifierContractConfig::yolov8n_cls())
-///         .unwrap();
+/// let config: YoloClassifierContractConfig =
+///     build_geometry("ultralytics/yolov8n-cls")?;
+/// let rekey = yolo_classifier_rekey(&config)?;
 /// assert_eq!(
 ///     rekey.apply("model.4.m.1.cv2.bn.running_mean").as_deref(),
 ///     Some("stages.1.steps.1.chain.steps.1.path.steps.1.norm.running_mean")
@@ -71,6 +74,7 @@ fn head_rekey() -> Rekey {
 ///     rekey.apply("model.9.linear.weight").as_deref(),
 ///     Some("head.fc.weight")
 /// );
+/// # Ok::<(), bunsen::errors::BunsenError>(())
 /// ```
 pub fn yolo_classifier_rekey(config: &YoloClassifierContractConfig) -> BunsenResult<Rekey> {
     let structure = config.try_to_conv_net()?;

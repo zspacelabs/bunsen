@@ -1,17 +1,16 @@
 //! # Pretrained Llama models
 //!
 //! From a model's name to a loaded [`LlamaConstruct`],
-//! through the data layer's pretrained machinery
-//! ([`data::pretrained`](crate::data::pretrained)). The whole module needs the
+//! through the data layer's build machinery
+//! ([`data::builds`](crate::data::builds)). The whole module needs the
 //! `store` and `cache` features.
 //!
 //! # The index
 //!
 //! [`default_llama_factory`] is the index a caller holds, over two providers.
 //! First the catalog rows, the built-in catalog's builds of
-//! [`LLAMA_CATALOG_CONTRACT`], whose geometries are
-//! [`LlamaContractConfig`](crate::kits::language::generation::llama::LlamaContractConfig)'s
-//! prefabs'; each is a `transformers` checkpoint from Meta's `meta-llama/`
+//! [`LLAMA_CATALOG_CONTRACT`], each read into a
+//! [`LlamaContractConfig`](crate::kits::language::generation::llama::LlamaContractConfig) from its `config.json`; each is a `transformers` checkpoint from Meta's `meta-llama/`
 //! repos, its `config.json`, `tokenizer.json`, `tokenizer_config.json` and
 //! `generation_config.json`. Each repo is gated: its license must be accepted
 //! on the Hugging Face Hub, by the account whose token the fetch sends.
@@ -66,7 +65,6 @@
 
 #[cfg(feature = "store")]
 mod construct;
-mod prefabs;
 #[cfg(feature = "store")]
 mod providers;
 

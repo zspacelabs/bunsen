@@ -4,7 +4,7 @@
 
 use bunsen::{
     data::{
-        pretrained::Prefabs,
+        catalog::build_geometry,
         resources::{
             Provenance,
             ResourceCache,
@@ -12,7 +12,7 @@ use bunsen::{
         },
     },
     kits::speech::asr::whisper::{
-        WhisperApiConfig,
+        WhisperGeometry,
         WhisperMeta,
         pretrained::{
             CHECKPOINT,
@@ -58,7 +58,7 @@ fn test_hf_whisper_tiny_is_openai_tiny() {
         Provenance::Cached | Provenance::Downloaded
     ));
     let hf = loaded.handle;
-    let tiny = WhisperApiConfig::expect_prefab("tiny").geometry();
+    let tiny: WhisperGeometry = build_geometry("openai/whisper/tiny").unwrap();
     assert_eq!(hf.model.n_mels(), tiny.n_mels);
     assert_eq!(hf.model.vocab_size(), tiny.vocab_size);
     assert_eq!(hf.model.d_model(), tiny.d_model);

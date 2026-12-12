@@ -1,6 +1,7 @@
 use super::*;
 use crate::{
     burner::module::testing::assert_rekeys,
+    data::catalog::build_geometry,
     errors::testing::ErrorMatcher,
     kits::speech::asr::qwen3_asr::{
         Qwen3AsrConfig,
@@ -78,7 +79,7 @@ fn test_qwen3_asr_rekey() {
     );
 }
 
-/// `Qwen3-ASR-0.6B-hf`'s `config.json` is the built-in geometry;
+/// `Qwen3-ASR-0.6B-hf`'s `config.json` is the geometry Phonon-1 states;
 /// `Qwen3-ASR-1.7B-hf`'s is the larger model's; a model bunsen's is not
 /// is refused by the field that says so.
 #[test]
@@ -90,14 +91,15 @@ fn test_qwen3_asr_config_from_str() {
         "/testdata/qwen3_asr/qwen3-asr-0.6b-hf.config.json"
     ));
     let config = qwen3_asr_config_from_str(small).unwrap();
-    assert_config_eq("the config", &config, &Qwen3AsrConfig::qwen3_asr_0_6b());
+    // Phonon-1 re-packs `Qwen3-ASR-0.6B`'s weights, in its geometry.
+    let phonon: Qwen3AsrConfig = build_geometry("fermion/phonon-1").unwrap();
+    assert_config_eq("the config", &config, &phonon);
 
     let large = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/testdata/qwen3_asr/qwen3-asr-1.7b-hf.config.json"
     ));
     let config = qwen3_asr_config_from_str(large).unwrap();
-    assert_config_eq("the config", &config, &Qwen3AsrConfig::qwen3_asr_1_7b());
     assert_eq!(config.d_audio(), 1024);
     assert_eq!(config.audio.n_layers(), 24);
     assert_eq!(config.d_text(), 2048);

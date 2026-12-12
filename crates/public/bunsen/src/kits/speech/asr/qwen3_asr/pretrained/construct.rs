@@ -79,8 +79,8 @@ impl Qwen3AsrReader {
 
 /// How a Qwen3-ASR pretrained is built: its checkpoint read by the
 /// [`Qwen3AsrReader`] its `kind` names, into the geometry its `config.json`
-/// gives ([`qwen3_asr_config_from_path`](transformers::qwen3_asr_config_from_path)), or else the prefab its row
-/// names (`qwen3-asr-0.6b` when it names none), in the device's float dtype,
+/// gives ([`qwen3_asr_config_from_path`](transformers::qwen3_asr_config_from_path)), or else the one its row
+/// states ([`GEOMETRY`]), in the device's float dtype,
 /// with its vocabulary, behind a front end of the model's mel count and the
 /// default prompt and decoder.
 ///

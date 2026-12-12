@@ -52,58 +52,30 @@ mod tests {
 
     use super::*;
     use crate::{
-        data::{
-            builds::GEOMETRY,
-            pretrained::Prefabs,
-        },
+        data::builds::GEOMETRY,
         kits::images::detection::yolo::YoloDetectorContractConfig,
     };
 
-    /// `value` with every object's `null` fields removed, as the catalog
-    /// writes an optional field it does not set.
-    fn without_nulls(value: serde_json::Value) -> serde_json::Value {
-        match value {
-            serde_json::Value::Object(map) => map
-                .into_iter()
-                .filter(|(_, v)| !v.is_null())
-                .map(|(k, v)| (k, without_nulls(v)))
-                .collect(),
-            other => other,
-        }
-    }
-
-    /// Every row is `ultralytics/{prefab}`: it states its prefab's geometry
-    /// (its unset optional fields absent), and is the release file of its
+    /// Every row is `ultralytics/{name}`: it states a geometry that reads as
+    /// the kit's config, and is the release file of its
     /// name, fp16, pinned, AGPL-3.0 (its class names are the file's own).
     #[test]
-    fn test_every_row_is_a_pinned_release_file_of_its_prefab() {
+    fn test_every_row_is_a_pinned_release_file_with_a_stated_geometry() {
         let factory = default_yolo_det_factory().unwrap();
         let rows = factory.list();
-        let names: Vec<String> = rows.iter().map(|(_, row)| row.name.to_string()).collect();
-        assert_eq!(
-            names,
-            YoloDetectorContractConfig::prefab_names()
-                .iter()
-                .map(|p| format!("ultralytics/{p}"))
-                .collect::<Vec<_>>()
-        );
+        assert_eq!(rows.len(), 20);
         for (_, row) in &rows {
             let name = &row.name;
-            let prefab = name.segments()[1].as_str();
+            assert_eq!(name.segments()[0], "ultralytics", "{name}");
+            let leaf = name.leaf();
             let map = &row.resource_set();
             map.validate().unwrap();
             assert_eq!(map.keys(), [CHECKPOINT], "{name}");
             let geometry = &row.args.get(GEOMETRY).expect("a stated geometry").value;
-            assert_eq!(
-                *geometry,
-                without_nulls(
-                    serde_json::to_value(YoloDetectorContractConfig::expect_prefab(prefab))
-                        .unwrap()
-                ),
-                "{name}"
-            );
+            serde_json::from_value::<YoloDetectorContractConfig>(geometry.clone())
+                .unwrap_or_else(|e| panic!("{name}: {e}"));
             let checkpoint = map.get(CHECKPOINT).unwrap();
-            assert_eq!(checkpoint.file, format!("{prefab}.pt"));
+            assert_eq!(checkpoint.file, format!("{leaf}.pt"));
             assert_eq!(checkpoint.format.as_deref(), Some("pytorch"));
             assert!(checkpoint.sha256.is_some(), "{name}: pinned");
             assert_eq!(row.license.as_deref(), Some("agpl-3.0"), "{name}");

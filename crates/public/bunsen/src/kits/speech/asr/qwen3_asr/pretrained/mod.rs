@@ -2,7 +2,7 @@
 //!
 //! From a model's name to a loaded
 //! [`Qwen3AsrConstruct`](super::Qwen3AsrConstruct), through the data layer's
-//! pretrained machinery ([`data::pretrained`](crate::data::pretrained)). The
+//! build machinery ([`data::builds`](crate::data::builds)). The
 //! whole module needs the `store` and `cache` features, the Phonon
 //! archive reader among them.
 //!
@@ -11,9 +11,9 @@
 //! [`default_qwen3_asr_factory`] is the index a caller holds, over two
 //! providers. First the catalog rows, the built-in catalog's builds of
 //! [`QWEN3_ASR_CATALOG_CONTRACT`]: a Phonon-1 archive's row states its
-//! geometry, one of
-//! [`Qwen3AsrConfig`](crate::kits::speech::asr::qwen3_asr::Qwen3AsrConfig)'s
-//! prefabs; a base model's carries its `config.json` and
+//! geometry, a
+//! [`Qwen3AsrConfig`](crate::kits::speech::asr::qwen3_asr::Qwen3AsrConfig);
+//! a base model's carries its `config.json` and
 //! `processor_config.json`:
 //!
 //! - `fermion/phonon-1` (`phonon-1`): `FermionResearch`'s Phonon-1, an English
@@ -26,8 +26,7 @@
 //!   and embedding `bf16`.
 //! - `qwen/qwen3-asr-0.6b` (`qwen3-asr-0.6b`): the base model, `transformers`'
 //!   1.6 GB `bf16` `model.safetensors` and its `tokenizer.json`.
-//! - `qwen/qwen3-asr-1.7b` (`qwen3-asr-1.7b`): the 1.7B model, 4.1 GB `bf16`,
-//!   the `qwen3-asr-1.7b` prefab.
+//! - `qwen/qwen3-asr-1.7b` (`qwen3-asr-1.7b`): the 1.7B model, 4.1 GB `bf16`.
 //!
 //! Then `hf:org/repo` names any Hugging Face repo in
 //! `transformers`' `Qwen3ASRForConditionalGeneration` layout: its
@@ -50,7 +49,6 @@
 //! `config.json` gives or the row states; a build with neither is refused.
 
 mod construct;
-mod prefabs;
 mod providers;
 
 pub use construct::*;

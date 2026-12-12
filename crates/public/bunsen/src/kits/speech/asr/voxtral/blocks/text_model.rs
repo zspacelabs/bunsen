@@ -117,13 +117,6 @@ pub struct VoxtralTextConfig {
 }
 
 impl VoxtralTextConfig {
-    /// `Voxtral-Mini-4B-Realtime-2602`'s (`Ministral-3-3B`'s geometry):
-    /// 131072 tokens, 26 layers of width 3072, 32 query and 8 key/value heads
-    /// of 128, a 9216-wide feed-forward, an 8192-position window.
-    pub fn voxtral_mini_4b_realtime() -> Self {
-        Self::new(131_072, 3072, 26, 32, 8, 128, 9216)
-    }
-
     /// The attention window, in positions, if any.
     pub fn sliding_window(&self) -> Option<usize> {
         self.sliding_window

@@ -197,17 +197,6 @@ pub struct Qwen3AsrAudioEncoderConfig {
 }
 
 impl Qwen3AsrAudioEncoderConfig {
-    /// `Qwen3-ASR-0.6B`'s: 128 mels, 18 layers of width 896 with 14 heads and
-    /// a 3584-wide feed-forward, a 480-channel stem.
-    pub fn qwen3_asr_0_6b() -> Self {
-        Self::new(128, 896, 14, 3584, 18, 480)
-    }
-
-    /// `Qwen3-ASR-1.7B`'s audio tower.
-    pub fn qwen3_asr_1_7b() -> Self {
-        Self::new(128, 1024, 16, 4096, 24, 480)
-    }
-
     /// The frequency bins left after the stem.
     pub fn freq_out(&self) -> usize {
         self.stem.out_len(self.n_mels)
@@ -528,7 +517,9 @@ mod tests {
         assert_eq!(stem.out_len(1), 1);
         assert_eq!(stem.out_len(0), 0);
         assert_eq!(stem.frames_per_output(), 8);
-        let config = Qwen3AsrAudioEncoderConfig::qwen3_asr_0_6b();
+        // `Qwen3-ASR-0.6B`'s: 128 mels, 18 layers of width 896 with 14 heads
+        // and a 3584-wide feed-forward, a 480-channel stem.
+        let config = Qwen3AsrAudioEncoderConfig::new(128, 896, 14, 3584, 18, 480);
         assert_eq!(config.freq_out(), 16);
         assert_eq!(config.chunk_out(), 13);
         assert_eq!(config.window_frames(), 104);

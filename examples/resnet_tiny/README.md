@@ -10,8 +10,8 @@ the `swin_tiny` example, sharing the same data-loading machinery.
 ## Bunsen features exercised
 
 - `bunsen::kits::images::classification::resnet` — the `ResNet` model; its `pretrained`
-  module has the prefab geometries (`ResNetContractConfig::resnet18()` and its siblings, listed by `Prefabs`), and
-  `default_resnet_factory` for an optional pretrained checkpoint.
+  module has `default_resnet_factory`, for an optional pretrained checkpoint.
+- `bunsen::data::catalog` — `architecture_geometry`, an architecture class's geometry (`--resnet-architecture`).
 - `bunsen::burner::module` — `ToStructureConfig` / `ModuleInit` for module init
   and `DTypeMapper` for dtype mapping.
 - `bunsen::data::resources::ResourceCache` — the digest-pinned cache a

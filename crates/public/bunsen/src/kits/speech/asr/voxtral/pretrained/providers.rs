@@ -70,13 +70,9 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
-    use crate::{
-        data::pretrained::Prefabs,
-        kits::speech::asr::voxtral::VoxtralRealtimeConfig,
-    };
 
-    /// The row is pinned, states a prefab's geometry, and answers by its
-    /// qualified, short and aliased names.
+    /// The row is pinned, states a geometry that reads as a config, and
+    /// answers by its qualified, short and aliased names.
     #[test]
     fn test_rows_are_pinned_and_named() {
         let map = crate::data::catalog::ProcessCatalog::get()
@@ -105,18 +101,12 @@ mod tests {
         ] {
             let (_, row) = factory.lookup(spec).unwrap();
             assert_eq!(row.name, DEFAULT_VOXTRAL_MODEL, "{spec}");
-            // Its geometry is stated, reads as a config, and is a prefab's.
+            // Its geometry is stated, and reads as a config.
             let geometry = &row.args[crate::data::builds::GEOMETRY].value;
             serde_json::from_value::<crate::kits::speech::asr::voxtral::VoxtralRealtimeConfig>(
                 geometry.clone(),
             )
             .unwrap();
-            assert!(
-                VoxtralRealtimeConfig::PREFABS
-                    .iter()
-                    .any(|(_, prefab)| serde_json::to_value(prefab()).unwrap() == *geometry),
-                "{spec}: its geometry is no prefab's"
-            );
         }
     }
 

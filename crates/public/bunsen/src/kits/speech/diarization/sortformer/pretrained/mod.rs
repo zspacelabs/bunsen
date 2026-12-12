@@ -2,8 +2,8 @@
 //!
 //! From a model's name to a loaded
 //! [`SortformerConstruct`](super::SortformerConstruct), through the data
-//! layer's pretrained machinery
-//! ([`data::pretrained`](crate::data::pretrained)). The whole module needs the
+//! layer's build machinery
+//! ([`data::builds`](crate::data::builds)). The whole module needs the
 //! `store` and `cache` features.
 //!
 //! # The index

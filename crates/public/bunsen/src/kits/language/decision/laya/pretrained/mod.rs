@@ -1,8 +1,8 @@
 //! # Pretrained Laya models
 //!
 //! From a model's name to a loaded [`LayaConstruct`](super::LayaConstruct),
-//! through the data layer's pretrained machinery
-//! ([`data::pretrained`](crate::data::pretrained)). The whole module needs the
+//! through the data layer's build machinery
+//! ([`data::builds`](crate::data::builds)). The whole module needs the
 //! `store` and `cache` features.
 //!
 //! # The index

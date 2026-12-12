@@ -17,7 +17,6 @@ one before:
 | [`catalog`](bunsen::data::catalog) | what there is to build, as data: a layered catalog of contracts, builds, resources, tags and presets | [The catalog](./data/catalog.md) |
 | [`formats`](bunsen::data::formats) | reading the files: safetensors, `PyTorch`, MLX, the Phonon formats | [Formats](./data/formats.md) |
 | [`builds`](bunsen::data::builds) | a name to a model: providers, the factory, the kit's hook | [Loading builds](./data/builds.md) |
-| [`pretrained`](bunsen::data::pretrained) | the kits' prefabs, geometries by name | [Loading builds](./data/builds.md) |
 | [`datasets`](bunsen::data::datasets) | dataset shard sets | [Datasets](./data/datasets.md) |
 
 The kits show three sizes of the same machinery.
@@ -60,8 +59,7 @@ builds, their presets, and where each one's files stand, and its `fetch`
 brings a model's resources local. Every `--model` takes a lookup expression,
 and `--preset` adds to its box; a name no provider has fails with the names
 nearest it, as "did you mean?"; `bunsen-tool speech transcribe inspect`
-checks a checkpoint against the geometry its build states, and
-`bunsen-tool speech transcribe prefabs` lists the geometries;
+checks a checkpoint against the geometry its build states;
 `bunsen-tool cache` lists and clears what the cache holds.
-[Loading builds](./data/builds.md) explains how Whisper's builds, prefabs
-and resources fit together.
+[Loading builds](./data/builds.md) explains how Whisper's builds,
+geometries and resources fit together.

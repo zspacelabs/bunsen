@@ -33,7 +33,6 @@ use crate::{
         speech::asr::voxtral::{
             VoxtralConstruct,
             VoxtralPolicy,
-            VoxtralRealtimeConfig,
             interop::{
                 mistral_common::voxtral_token_layout_config,
                 transformers::{
@@ -52,9 +51,9 @@ use crate::{
 
 /// How a Voxtral Realtime pretrained is built: its safetensors checkpoint
 /// read into the geometry its `config.json` gives
-/// ([`voxtral_realtime_config_from_path`]), or else the prefab its row names
-/// (`voxtral-mini-4b-realtime-2602` when it names none), in the device's
-/// float dtype; its `tekken.json` read as the vocabulary
+/// ([`voxtral_realtime_config_from_path`]), or else the one its row states
+/// ([`GEOMETRY`]), in the device's float dtype (a build with neither is
+/// refused); its `tekken.json` read as the vocabulary
 /// ([`TekkenVocabulary`](crate::kits::support::tokens::TekkenVocabulary)) and
 /// as the stream's layout ([`voxtral_token_layout_config`]: the
 /// delay it names, 480 ms for the published model); behind a front end of the
@@ -121,9 +120,12 @@ impl ConstructInit for VoxtralConstructConfig {
 
         let config = match loaded.get(CONFIG) {
             Some(part) => voxtral_realtime_config_from_path(&part.path)?,
-            None => model
-                .stated(GEOMETRY)?
-                .unwrap_or_else(VoxtralRealtimeConfig::voxtral_mini_4b_realtime),
+            None => model.stated(GEOMETRY)?.ok_or_else(|| {
+                BunsenError::invalid_resource(format!(
+                    "{}: a Voxtral build with neither a `{CONFIG}` nor a stated `{GEOMETRY}`",
+                    model.id()
+                ))
+            })?,
         };
         let voxtral = load_voxtral_realtime(loaded, &config, device, load)?;
         let policy = resolve_ref_presets(

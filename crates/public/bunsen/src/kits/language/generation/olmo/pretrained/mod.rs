@@ -1,7 +1,7 @@
 //! # Pretrained `OLMo`-family models
 //!
 //! From a model's name to a loaded [`OlmoConstruct`], through the data
-//! layer's pretrained machinery ([`data::pretrained`](crate::data::pretrained)).
+//! layer's build machinery ([`data::builds`](crate::data::builds)).
 //! The whole module needs the `store` and `cache` features.
 //!
 //! # The indexes
@@ -12,9 +12,8 @@
 //!
 //! [`default_olmicro_factory`] is the index a caller holds, over two providers.
 //! First the catalog rows, the built-in catalog's builds of
-//! [`OLMICRO_CATALOG_CONTRACT`], whose geometries are
-//! [`OlmicroContractConfig`](crate::kits::language::generation::olmo::OlmicroContractConfig)'s
-//! prefabs'; each is a `transformers` Olmicro checkpoint in bf16, one
+//! [`OLMICRO_CATALOG_CONTRACT`], each read into a
+//! [`OlmicroContractConfig`](crate::kits::language::generation::olmo::OlmicroContractConfig) from its `config.json`; each is a `transformers` Olmicro checkpoint in bf16, one
 //! `model.safetensors`, with its `config.json`, `tokenizer.json` and
 //! `tokenizer_config.json`:
 //!
@@ -36,9 +35,8 @@
 //!
 //! [`default_olmoe_factory`] is the index of the `OLMoE` mixtures of
 //! experts, the built-in catalog's builds of [`OLMOE_CATALOG_CONTRACT`],
-//! whose geometry is
-//! [`OlmoeContractConfig`](crate::kits::language::generation::olmo::OlmoeContractConfig)'s
-//! one prefab; each a `transformers` `OLMoE` checkpoint in shards (bf16, the
+//! each read into an
+//! [`OlmoeContractConfig`](crate::kits::language::generation::olmo::OlmoeContractConfig) from its `config.json`; each a `transformers` `OLMoE` checkpoint in shards (bf16, the
 //! 0125 base's f32), with its `config.json`, `generation_config.json`,
 //! `tokenizer.json` and `tokenizer_config.json`:
 //!
@@ -80,7 +78,6 @@
 
 #[cfg(feature = "store")]
 mod construct;
-mod prefabs;
 #[cfg(feature = "store")]
 mod providers;
 

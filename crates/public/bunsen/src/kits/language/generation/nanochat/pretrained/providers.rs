@@ -58,20 +58,15 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
-    use crate::{
-        data::pretrained::Prefabs,
-        kits::language::generation::nanochat::{
-            CHECKPOINT,
-            META,
-            NanoChatGptContractConfig,
-            TOKEN_BYTES,
-            TOKENIZER,
-            interop::nanochat::{
-                NanoChatGeneration,
-                NanoChatMetaMirror,
-            },
+    use crate::kits::language::generation::nanochat::{
+        CHECKPOINT,
+        META,
+        TOKEN_BYTES,
+        TOKENIZER,
+        interop::nanochat::{
+            NanoChatGeneration,
+            NanoChatMetaMirror,
         },
-        support::testing::config_eq,
     };
 
     /// The kit's rows, `(group, name, alias)`: the builds of the built-in
@@ -120,9 +115,9 @@ mod tests {
     }
 
     /// Each row's meta, committed under `testdata/nanochat/meta/` at the
-    /// row's digest, is the geometry of a prefab.
+    /// row's digest, is the pinned one and reads as the kit's config.
     #[test]
-    fn test_rows_match_their_prefabs() {
+    fn test_the_committed_configs_are_the_pinned_ones() {
         let factory = default_nanochat_factory().unwrap();
         for (_, name, _) in ROWS {
             let (_, row) = factory.lookup(name).unwrap();
@@ -139,13 +134,7 @@ mod tests {
                 Some(_) => NanoChatGeneration::Upstream2026,
                 None => NanoChatGeneration::Upstream2025,
             };
-            let config = meta.gpt_config(generation);
-            assert!(
-                NanoChatGptContractConfig::PREFABS
-                    .iter()
-                    .any(|(_, prefab)| config_eq(&prefab(), &config)),
-                "{name}: its meta is no prefab's geometry"
-            );
+            meta.gpt_config(generation);
         }
     }
 

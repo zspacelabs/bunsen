@@ -78,24 +78,6 @@ pub struct Qwen3AsrConfig {
     pub projector_activation: BunsenActivationConfig,
 }
 
-impl Qwen3AsrConfig {
-    /// `Qwen/Qwen3-ASR-0.6B`, and `FermionResearch`'s Phonon-1 builds of it.
-    pub fn qwen3_asr_0_6b() -> Self {
-        Self::new(
-            Qwen3AsrAudioEncoderConfig::qwen3_asr_0_6b(),
-            Qwen3ContractConfig::qwen3_0_6b(),
-        )
-    }
-
-    /// `Qwen/Qwen3-ASR-1.7B`.
-    pub fn qwen3_asr_1_7b() -> Self {
-        Self::new(
-            Qwen3AsrAudioEncoderConfig::qwen3_asr_1_7b(),
-            Qwen3ContractConfig::qwen3_1_7b(),
-        )
-    }
-}
-
 impl Qwen3AsrMeta for Qwen3AsrConfig {
     fn audio_token(&self) -> usize {
         self.audio_token

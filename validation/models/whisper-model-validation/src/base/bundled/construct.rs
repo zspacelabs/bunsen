@@ -8,7 +8,7 @@ use bunsen::{
             BuildRef,
             ConstructInit,
         },
-        pretrained::Prefabs,
+        catalog::build_geometry,
         resources::{
             Fuse,
             LoadedResourceSet,
@@ -25,7 +25,6 @@ use bunsen::{
         },
     },
     kits::speech::asr::whisper::{
-        WhisperApiConfig,
         WhisperGeometry,
         WhisperMeta,
         interop::WhisperScanDefaults,
@@ -63,8 +62,9 @@ fn loaded(path: &std::path::Path) -> LoadedResourceSet {
         .unwrap()
 }
 
-fn geometry_of(prefab: &str) -> WhisperGeometry {
-    WhisperApiConfig::expect_prefab(prefab).geometry()
+/// The geometry the built-in catalog's `openai/whisper/{name}` states.
+fn geometry_of(name: &str) -> WhisperGeometry {
+    build_geometry(&format!("openai/whisper/{name}")).unwrap()
 }
 
 /// `openai/base` loads whole from the bundle's directory: the model, a
@@ -170,7 +170,7 @@ fn test_plan_accepts_a_bundled_rows_vocabulary() {
 /// given one promises nothing, and an explicit expectation wins over
 /// both.
 #[test]
-fn test_plan_checks_the_prefab_a_name_promises() {
+fn test_plan_checks_the_geometry_a_name_promises() {
     let cache = offline_cache();
     let base_pt = bind_whisper_onnx::base_pt();
     let given = BuildRef::from(base_checkpoint());
@@ -210,17 +210,17 @@ fn test_plan_checks_the_prefab_a_name_promises() {
 }
 
 /// The bundled checkpoint is `openai/base`; scanning it must agree with
-/// the `base` prefab, which is what pins the prefab table to a real
-/// file.
+/// the geometry the catalog's `openai/whisper/base` states, which is what
+/// pins that row to a real file.
 #[test]
-fn test_the_bundled_base_scans_as_the_base_prefab() {
+fn test_the_bundled_base_scans_as_its_rows_geometry() {
     let model = resolve_model("openai/base").unwrap();
     let cfg = WhisperConstructConfig::new()
         .scan(&model, &loaded(bind_whisper_onnx::base_pt()))
         .unwrap();
 
     let geometry = cfg.geometry();
-    assert_eq!(geometry.prefab(), Some("base"));
+    assert_eq!(geometry, geometry_of("base"));
     assert_eq!(geometry.n_heads(), 8);
 }
 

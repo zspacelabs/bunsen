@@ -180,12 +180,12 @@ pub struct Args {
     #[arg(long)]
     validation_root: String,
 
-    /// Resnet Model Config
+    /// The `ResNet` architecture, by its catalog class's name.
     #[arg(long, default_value = "resnet34")]
-    resnet_prefab: String,
+    resnet_architecture: String,
 
-    /// Pretrained weights for the prefab, as the resnet factory names them:
-    /// `torchvision/resnet34`, `timm/resnet34_a1`, or a path to a
+    /// Pretrained weights for the architecture, as the resnet factory names
+    /// them: `torchvision/resnet34`, `timm/resnet34_a1`, or a path to a
     /// checkpoint.
     // #[arg(long, default_value = "torchvision/resnet34")]
     #[arg(long, default_value = None)]
@@ -235,7 +235,7 @@ pub fn backend_main(args: &Args) -> BunsenResult<()> {
 
     let contract = architecture_geometry::<ResNetContractConfig>(
         RESNET_CATALOG_CONTRACT,
-        &args.resnet_prefab,
+        &args.resnet_architecture,
     )?
     .with_act(BunsenActivationConfig::Gelu);
     let resnet: ConvNetModel = contract.to_structure().try_init(&device)?;
@@ -249,7 +249,7 @@ pub fn backend_main(args: &Args) -> BunsenResult<()> {
 
             // The activation swap is this example's own surgery: the
             // deferred model's hook builds from this config rather than
-            // the prefab's, and the checkpoint is read into that model.
+            // the row's, and the checkpoint is read into that model.
             let cache = ResourceCache::new(ResourceCacheOptions::default())?;
             let mut model = default_resnet_factory()?.resolve(pretrained, &cache)?;
             model.config = model.config.with_config(contract.clone());

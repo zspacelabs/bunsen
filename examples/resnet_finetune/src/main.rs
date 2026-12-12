@@ -229,7 +229,7 @@ mod local {
         pub train_percentage: u8,
         pub batch_size: usize,
         pub num_epochs: usize,
-        pub resnet_prefab: String,
+        pub resnet_architecture: String,
         pub resnet_pretrained: String,
         pub drop_block_prob: f64,
         pub drop_path_prob: f64,
@@ -288,7 +288,7 @@ pub fn train(args: &Args) -> BunsenResult<()> {
     let stated = model_ref.config.config_for(&model_ref.model, None)?;
     let stated_value =
         serde_json::to_value(&stated).map_err(|e| BunsenError::invalid_resource(e.to_string()))?;
-    let resnet_prefab = catalog_architectures(RESNET_CATALOG_CONTRACT)?
+    let resnet_architecture = catalog_architectures(RESNET_CATALOG_CONTRACT)?
         .into_iter()
         .find(|a| {
             serde_json::from_value::<ResNetContractConfig>(a.geometry.clone())
@@ -338,7 +338,7 @@ pub fn train(args: &Args) -> BunsenResult<()> {
     let old_float_type = stem.conv.weight.dtype();
 
     // The activation rewrite is this example's own surgery: the deferred
-    // model's hook builds from this config rather than the prefab's, and
+    // model's hook builds from this config rather than the row's, and
     // the checkpoint is read into that model.
     model_ref.config = model_ref.config.with_config(resnet_config.clone());
     let loaded = model_ref
@@ -375,7 +375,7 @@ pub fn train(args: &Args) -> BunsenResult<()> {
         train_percentage: args.train_percentage,
         batch_size: args.batch_size,
         num_epochs: args.num_epochs,
-        resnet_prefab: resnet_prefab.clone(),
+        resnet_architecture: resnet_architecture.clone(),
         resnet_pretrained: resnet_pretrained.clone(),
         drop_block_prob: args.drop_block_prob,
         drop_path_prob: args.stochastic_depth_prob,

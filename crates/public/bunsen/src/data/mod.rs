@@ -21,7 +21,6 @@
 //!   name over a resource set; providers answer names with rows, a
 //!   [`BuildFactory`] dispatches a spec to them, and the kit's
 //!   [`ConstructInit`] hook builds from the files the cache brought local.
-//! - [`pretrained`]: the kits' prefabs (a geometry by name) and tags.
 //! - [`datasets`]: dataset shard sets, numbered files. A [`ShardSetDescriptor`]
 //!   names a family of files (`shard_00000.parquet`, ...), and a [`ShardSet`]
 //!   binds one to a directory and brings shards in through the disk cache.
@@ -78,9 +77,9 @@
 //!   [`try_init`](crate::data::builds::ConstructInit::try_init). The result is
 //!   a [`Loaded`] handle.
 //!
-//! Prefabs sit beside this pathway. A kit's config names its geometries
-//! ([`Prefabs`]), and a build states the geometry it is built in
-//! ([`BuildRef::stated`]), which a kit's tests check against its prefabs.
+//! A model's geometry is its build's: stated as an argument
+//! ([`BuildRef::stated`]), inherited from its template class, or read from
+//! a file the build binds (a `config.json`). No table names shapes.
 //!
 //! Shards take a shorter path: a dataset's build becomes a
 //! [`ShardSetDescriptor`], a [`ShardSet`] binds it to a directory, and its
@@ -93,7 +92,8 @@
 //! its compiled-in providers. There is no process-wide registry.
 //!
 //! - [`default_resnet_factory`] is the simple case: a catalog provider of
-//!   `torchvision` and `timm` checkpoints, each row naming its prefab.
+//!   `torchvision` and `timm` checkpoints, each row stating its geometry or
+//!   inheriting its architecture class's.
 //! - [`default_whisper_factory`] is the full one: the catalog provider, then
 //!   `hf:org/repo`.
 //! - [`default_silero_factory`] has one catalog row, `silero/vad-16k`,
@@ -140,7 +140,6 @@
 //! [`SafetensorsCheckpoint`]: crate::data::formats::SafetensorsCheckpoint
 //! [`ShardSet`]: datasets::ShardSet
 //! [`ShardSetDescriptor`]: datasets::ShardSetDescriptor
-//! [`Prefabs`]: pretrained::Prefabs
 //! [`default_resnet_factory`]: crate::kits::images::classification::resnet::pretrained::default_resnet_factory
 //! [`default_silero_factory`]: crate::kits::speech::vad::silero_vad::pretrained::default_silero_factory
 //! [`default_whisper_factory`]: crate::kits::speech::asr::whisper::pretrained::default_whisper_factory
@@ -155,8 +154,6 @@ pub mod builds;
 pub mod catalog;
 
 pub mod formats;
-
-pub mod pretrained;
 
 pub mod resources;
 

@@ -309,8 +309,8 @@ impl AsrKit {
     /// Brings every resource of `name` into `cache`, fetching what is not
     /// local, held to `fit` ([`fetch_fitting`]): the build's id, and what the
     /// cache holds for it. A path's plan takes the vocabulary its
-    /// checkpoint's layout selects, and a name's checkpoint must scan as its
-    /// prefab.
+    /// checkpoint's layout selects, and a name's checkpoint must scan as the
+    /// geometry its build states.
     ///
     /// # Errors
     /// As [`fetch_fitting`].

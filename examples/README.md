@@ -10,7 +10,7 @@ on the command line: `images`, `language` and `speech`) is a published binary ra
 - [`lbm2d_vis`](lbm2d_vis): a D2Q9 lattice-Boltzmann fluid simulation, rendered live.
   Uses `sims::lbm::d2q9` and `support::geometry::GridShape2D`.
 - [`resnet_finetune`](resnet_finetune): fine-tunes a pretrained ResNet for multi-label classification, with model
-  surgery. Uses `kits::images::classification::resnet::pretrained` (`default_resnet_factory`, and `ResNetContractConfig`'s prefabs),
+  surgery. Uses `kits::images::classification::resnet::pretrained` (`default_resnet_factory`), `data::catalog` (the architecture classes),
   `data::resources::ResourceCache` and `burner::module` (`ModuleInit`, `DTypeMapper`).
 - [`resnet_tiny`](resnet_tiny): trains a ResNet on CINIC-10 through a firehose image pipeline, optionally from a
   pretrained checkpoint. Uses `kits::images::classification::resnet`, `data::resources::ResourceCache`, `burner::module`

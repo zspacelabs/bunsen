@@ -155,13 +155,6 @@ pub struct VoxtralAudioEncoderConfig {
 }
 
 impl VoxtralAudioEncoderConfig {
-    /// `Voxtral-Mini-4B-Realtime-2602`'s: 128 mels, 32 layers of width 1280
-    /// with 32 heads of 64, a 5120-wide feed-forward, a 750-frame (15 s)
-    /// window.
-    pub fn voxtral_mini_4b_realtime() -> Self {
-        Self::new(128, 1280, 32, 64, 5120, 32)
-    }
-
     /// The layer stack: `n_layers` alike, after the stem.
     pub fn stack(&self) -> UniformStackConfig {
         let norm = BunsenNormalizationConfig::Rms(RmsNormConfig::new(0).with_epsilon(self.rms_eps));
@@ -464,12 +457,16 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::{
-        ROUNDING,
-        assert_meta,
-        assert_tensors_close,
-        cpu_device,
-        seeded_tensor,
+    use crate::{
+        data::catalog::build_geometry,
+        kits::speech::asr::voxtral::blocks::VoxtralRealtimeConfig,
+        support::testing::{
+            ROUNDING,
+            assert_meta,
+            assert_tensors_close,
+            cpu_device,
+            seeded_tensor,
+        },
     };
 
     fn toy() -> VoxtralAudioEncoderConfig {
@@ -504,9 +501,14 @@ mod tests {
         let sized: VoxtralAudioEncoder = toy().with_kv_cache_pre_size(64).init(&cpu_device());
         assert_eq!(sized.kv_cache_config().seq_len, 64);
 
-        let preset = VoxtralAudioEncoderConfig::voxtral_mini_4b_realtime();
-        assert_eq!(preset.sliding_window(), Some(750));
-        assert_eq!(preset.rope_theta, 1_000_000.0);
+        // The catalog's Voxtral Realtime row's.
+        let published = build_geometry::<VoxtralRealtimeConfig>(
+            "mistralai/voxtral/voxtral-mini-4b-realtime-2602",
+        )
+        .unwrap()
+        .audio;
+        assert_eq!(published.sliding_window(), Some(750));
+        assert_eq!(published.rope_theta, 1_000_000.0);
     }
 
     /// The stem halves the frame rate and is causal: a frame's output does

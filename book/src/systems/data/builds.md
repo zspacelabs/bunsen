@@ -5,14 +5,16 @@ A kit loads a model by name through
 dispatches a spec to them, and the kit's hook builds from the files the
 cache brings local.
 
-## Prefabs, builds and resources
+## Geometries, builds and resources
 
 Three things are kept apart, because they vary independently:
 
-- A **prefab** is a geometry by name, with no weights, so a name means a
-  shape before anything is fetched. A kit's prefabs are constructors on its
-  config (`WhisperApiConfig::tiny_en()`), listed by
-  [`Prefabs`](bunsen::data::pretrained::Prefabs).
+- A **geometry** is a model's shape, with no weights. A build states it
+  (Whisper's), inherits it from a template class (a timm architecture
+  class), or binds a file it is read from (an LM's `config.json`), so a name
+  means a shape before the weights are fetched. No table in code names
+  shapes: [`build_geometry`](bunsen::data::catalog::build_geometry) reads a
+  build's stated one.
 - A **build**, a [`ResolvedBuild`](bunsen::data::catalog::ResolvedBuild), is
   what the catalog says one model is: its name and aliases, its tags and
   presets, the geometry it states, and the resources its contract's slots are
@@ -20,8 +22,8 @@ Three things are kept apart, because they vary independently:
 - A **resource**, a [`Resource`](bunsen::data::resources::Resource), is one
   file ([Resources and the cache](./resources.md)).
 
-A build states its geometry rather than naming a prefab, and a kit's tests
-check that every stated geometry is a prefab's. One file can serve many
+A checkpoint is checked against its build's geometry before its weights
+load (Whisper's scan, the LM kits' `config.json`). One file can serve many
 builds: Whisper's two vocabulary files serve its twelve checkpoints, each a
 resource the builds bind. Builds and resources know nothing about how a
 model is built: that is the kit's business ([builds and

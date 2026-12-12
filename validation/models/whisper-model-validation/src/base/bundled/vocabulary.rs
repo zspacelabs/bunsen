@@ -2,7 +2,7 @@
 
 use bunsen::{
     data::{
-        pretrained::Prefabs,
+        catalog::build_geometry,
         resources::{
             CacheStatus,
             Provenance,
@@ -10,7 +10,7 @@ use bunsen::{
     },
     kits::{
         speech::asr::whisper::{
-            WhisperApiConfig,
+            WhisperGeometry,
             blocks::WhisperTokenLayoutConfig,
             driver::{
                 WhisperSpecialIds,
@@ -31,8 +31,10 @@ use super::{
     offline_cache,
 };
 
-fn ids_of(prefab: &str) -> WhisperSpecialIds {
-    let cfg = WhisperApiConfig::expect_prefab(prefab);
+/// The token layout of the built-in catalog's `openai/whisper/{name}`.
+fn ids_of(name: &str) -> WhisperSpecialIds {
+    let geometry: WhisperGeometry = build_geometry(&format!("openai/whisper/{name}")).unwrap();
+    let cfg = geometry.to_api_config();
     *cfg.token_layout
         .policy_for_vocab(cfg.vocab_size)
         .unwrap()
@@ -44,12 +46,12 @@ fn ids_of(prefab: &str) -> WhisperSpecialIds {
 #[test]
 fn test_bundled_vocabularies_resolve_offline() {
     let cache = offline_cache();
-    for prefab in ["tiny", "tiny.en"] {
-        let ids = ids_of(prefab);
+    for name in ["tiny", "tiny.en"] {
+        let ids = ids_of(name);
         let vocabulary = WhisperVocabulary::for_layout(&ids);
         let map = vocabulary.resource_set();
         let r = map.try_get(VOCABULARY).unwrap();
-        assert_eq!(cache.status(r), CacheStatus::Cached, "{prefab}");
+        assert_eq!(cache.status(r), CacheStatus::Cached, "{name}");
         let resolved = cache.resolve(r).unwrap();
         assert_eq!(resolved.provenance, Provenance::Cached);
         assert_eq!(resolved.path, bundled_vocabulary_path(&ids));
@@ -57,7 +59,7 @@ fn test_bundled_vocabularies_resolve_offline() {
         let ranks = vocabulary.load(&cache).unwrap();
         // The layout's first special id is the rank count: 50257 for
         // `multilingual.tiktoken`, 50256 for `gpt2.tiktoken`.
-        assert_eq!(ranks.len(), ids.n_base, "{prefab}");
+        assert_eq!(ranks.len(), ids.n_base, "{name}");
     }
 }
 

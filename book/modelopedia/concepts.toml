@@ -142,7 +142,7 @@ items = [
 page = "f-resnext"
 cites = ["xie2017", "zagoruyko2016"]
 items = [
-    "bunsen::kits::images::classification::resnet",  # ResNeXt and Wide ResNet are ResNet-kit prefabs
+    "bunsen::kits::images::classification::resnet",  # ResNeXt and Wide ResNet are ResNet-kit architecture classes
 ]
 
 [resnetv2]
@@ -296,14 +296,14 @@ items = [
 page = "f-clip"
 cites = ["radford2021clip", "zhai2023siglip"]
 items = [
-    "bunsen::kits::images::classification::vit",  # CLIP, SigLIP, EVA, BEiT3, AIMv2 are ViT-kit prefabs
+    "bunsen::kits::images::classification::vit",  # CLIP, SigLIP, EVA, BEiT3, AIMv2 are ViT-kit architecture classes
 ]
 
 [dinov2]
 page = "f-dino"
 cites = ["oquab2023dinov2", "darcet2024registers"]
 items = [
-    "bunsen::kits::images::classification::vit",  # DINOv2, registers, C-RADIO are ViT-kit prefabs
+    "bunsen::kits::images::classification::vit",  # DINOv2, registers, C-RADIO are ViT-kit architecture classes
 ]
 
 [beit]

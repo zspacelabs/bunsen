@@ -6,11 +6,16 @@ use crate::{
     kits::language::generation::qwen3_5::Qwen3_5ContractConfig,
 };
 
+/// `Qwen3.5-0.8B`'s geometry, as its `config.json` gives it.
+fn qwen3_5_0_8b() -> Qwen3_5ContractConfig {
+    qwen3_5_config_from_str(QWEN3_5_0_8B).unwrap()
+}
+
 /// The checkpoints' names land on the model's canonical names, the
 /// vision tower and the prediction head dropped.
 #[test]
 fn test_qwen3_5_rekey() {
-    let rekey = qwen3_5_rekey(&Qwen3_5ContractConfig::qwen3_5_0_8b());
+    let rekey = qwen3_5_rekey(&qwen3_5_0_8b());
     assert_rekeys(
         &rekey,
         [
@@ -66,7 +71,7 @@ fn test_qwen3_5_rekey() {
 /// and everything else, as stored.
 #[test]
 fn test_zero_centered_norms() {
-    let rekey = qwen3_5_rekey(&Qwen3_5ContractConfig::qwen3_5_0_8b());
+    let rekey = qwen3_5_rekey(&qwen3_5_0_8b());
     let transformed = |name: &str| {
         rekey
             .target(name)
@@ -89,8 +94,7 @@ fn test_zero_centered_norms() {
         assert!(!transformed(name), "{name}: as stored");
     }
 
-    let as_stored =
-        qwen3_5_rekey(&Qwen3_5ContractConfig::qwen3_5_0_8b().with_zero_centered_norms(false));
+    let as_stored = qwen3_5_rekey(&qwen3_5_0_8b().with_zero_centered_norms(false));
     for name in [
         "model.language_model.layers.0.input_layernorm.weight",
         "model.language_model.layers.3.self_attn.q_norm.weight",
