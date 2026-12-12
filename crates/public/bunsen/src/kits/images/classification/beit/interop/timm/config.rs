@@ -23,6 +23,20 @@ use crate::{
 /// architecture the kit has no prefab of; as [`with_timm_config`].
 pub fn beit_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<BeitContractConfig> {
     let contract: BeitContractConfig = timm_prefab(config, "beit")?;
+    with_beit_timm_config(contract, config)
+}
+
+/// `contract`, an architecture's geometry, with a timm `config.json`'s
+/// per-weights settings onto it: its `ViT` tower's classes, pool and input size.
+/// The architecture's geometry is its template class's, in the catalog.
+///
+/// # Errors
+/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a setting
+/// the kit can't take.
+pub fn with_beit_timm_config(
+    contract: BeitContractConfig,
+    config: &TimmModelConfigMirror,
+) -> BunsenResult<BeitContractConfig> {
     Ok(BeitContractConfig {
         vit: with_timm_config(contract.vit, config)?,
         ..contract

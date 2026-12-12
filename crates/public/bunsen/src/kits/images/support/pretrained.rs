@@ -82,6 +82,27 @@ pub trait ImageKitContract:
         )))
     }
 
+    /// `self`, an architecture's geometry (a build's template class's), with
+    /// a timm `config.json`'s per-weights settings onto it: its classes, its
+    /// pool, and for the kits that take one, its input size. By default,
+    /// refused, as [`from_timm_config`](Self::from_timm_config) is: a kit
+    /// with timm rows implements both.
+    ///
+    /// # Errors
+    /// The kit's: a setting it can't take; by default,
+    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported).
+    fn with_timm_config(
+        self,
+        config: &TimmModelConfigMirror,
+    ) -> BunsenResult<Self> {
+        Err(BunsenError::unsupported(format!(
+            "the {} kit reads no timm `config.json` (architecture `{}`): its rows state their \
+             geometry",
+            Self::KIT,
+            config.architecture
+        )))
+    }
+
     /// The model of `loaded`'s checkpoint, built from `config`.
     ///
     /// # Errors
@@ -150,7 +171,9 @@ impl<C: ImageKitContract> ImageConstructConfig<C> {
     }
 
     /// The config `model` is built from: the explicit one, else the
-    /// geometry the build states, else its loaded timm `config.json`'s.
+    /// geometry the build states (its template class's, for a timm row),
+    /// with its loaded timm `config.json`'s per-weights settings onto it
+    /// when it has one, else that `config.json`'s architecture's.
     ///
     /// # Errors
     /// As [`ImageKitContract::from_timm_config`];
@@ -166,7 +189,12 @@ impl<C: ImageKitContract> ImageConstructConfig<C> {
             return Ok(config.clone());
         }
         if let Some(config) = model.stated(GEOMETRY)? {
-            return Ok(config);
+            return match loaded.and_then(|l| l.get(CONFIG)) {
+                Some(timm) => {
+                    C::with_timm_config(config, &timm_model_config_from_path(&timm.path)?)
+                }
+                None => Ok(config),
+            };
         }
         if let Some(timm) = loaded.and_then(|l| l.get(CONFIG)) {
             return C::from_timm_config(&timm_model_config_from_path(&timm.path)?);

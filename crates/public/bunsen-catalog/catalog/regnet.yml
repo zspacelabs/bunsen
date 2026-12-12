@@ -6,11 +6,9 @@ timm:
   regnetx_002.pycls_in1k:
     $kind: build
     $description: timm's `regnetx_002`, its `pycls_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnetx_002
     $license: mit
     $origin: https://huggingface.co/timm/regnetx_002.pycls_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -39,11 +37,9 @@ timm:
   regnetx_004.pycls_in1k:
     $kind: build
     $description: timm's `regnetx_004`, its `pycls_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnetx_004
     $license: mit
     $origin: https://huggingface.co/timm/regnetx_004.pycls_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -72,11 +68,9 @@ timm:
   regnetx_004_tv.tv2_in1k:
     $kind: build
     $description: timm's `regnetx_004_tv`, its `tv2_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnetx_004_tv
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/regnetx_004_tv.tv2_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -105,11 +99,9 @@ timm:
   regnetx_006.pycls_in1k:
     $kind: build
     $description: timm's `regnetx_006`, its `pycls_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnetx_006
     $license: mit
     $origin: https://huggingface.co/timm/regnetx_006.pycls_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -138,11 +130,9 @@ timm:
   regnetx_008.pycls_in1k:
     $kind: build
     $description: timm's `regnetx_008`, its `pycls_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnetx_008
     $license: mit
     $origin: https://huggingface.co/timm/regnetx_008.pycls_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -171,11 +161,9 @@ timm:
   regnetx_008.tv2_in1k:
     $kind: build
     $description: timm's `regnetx_008`, its `tv2_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnetx_008
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/regnetx_008.tv2_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -204,11 +192,9 @@ timm:
   regnetx_016.pycls_in1k:
     $kind: build
     $description: timm's `regnetx_016`, its `pycls_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnetx_016
     $license: mit
     $origin: https://huggingface.co/timm/regnetx_016.pycls_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -237,11 +223,9 @@ timm:
   regnetx_016.tv2_in1k:
     $kind: build
     $description: timm's `regnetx_016`, its `tv2_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnetx_016
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/regnetx_016.tv2_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -270,11 +254,9 @@ timm:
   regnetx_032.pycls_in1k:
     $kind: build
     $description: timm's `regnetx_032`, its `pycls_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnetx_032
     $license: mit
     $origin: https://huggingface.co/timm/regnetx_032.pycls_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -303,11 +285,9 @@ timm:
   regnetx_032.tv2_in1k:
     $kind: build
     $description: timm's `regnetx_032`, its `tv2_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnetx_032
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/regnetx_032.tv2_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -336,11 +316,9 @@ timm:
   regnetx_040.pycls_in1k:
     $kind: build
     $description: timm's `regnetx_040`, its `pycls_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnetx_040
     $license: mit
     $origin: https://huggingface.co/timm/regnetx_040.pycls_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -369,11 +347,9 @@ timm:
   regnetx_064.pycls_in1k:
     $kind: build
     $description: timm's `regnetx_064`, its `pycls_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnetx_064
     $license: mit
     $origin: https://huggingface.co/timm/regnetx_064.pycls_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -402,11 +378,9 @@ timm:
   regnetx_080.pycls_in1k:
     $kind: build
     $description: timm's `regnetx_080`, its `pycls_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnetx_080
     $license: mit
     $origin: https://huggingface.co/timm/regnetx_080.pycls_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -435,11 +409,9 @@ timm:
   regnetx_080.tv2_in1k:
     $kind: build
     $description: timm's `regnetx_080`, its `tv2_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnetx_080
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/regnetx_080.tv2_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -468,11 +440,9 @@ timm:
   regnetx_120.pycls_in1k:
     $kind: build
     $description: timm's `regnetx_120`, its `pycls_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnetx_120
     $license: mit
     $origin: https://huggingface.co/timm/regnetx_120.pycls_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -501,11 +471,9 @@ timm:
   regnetx_160.pycls_in1k:
     $kind: build
     $description: timm's `regnetx_160`, its `pycls_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnetx_160
     $license: mit
     $origin: https://huggingface.co/timm/regnetx_160.pycls_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -534,11 +502,9 @@ timm:
   regnetx_160.tv2_in1k:
     $kind: build
     $description: timm's `regnetx_160`, its `tv2_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnetx_160
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/regnetx_160.tv2_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -567,11 +533,9 @@ timm:
   regnetx_320.pycls_in1k:
     $kind: build
     $description: timm's `regnetx_320`, its `pycls_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnetx_320
     $license: mit
     $origin: https://huggingface.co/timm/regnetx_320.pycls_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -600,11 +564,9 @@ timm:
   regnetx_320.tv2_in1k:
     $kind: build
     $description: timm's `regnetx_320`, its `tv2_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnetx_320
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/regnetx_320.tv2_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -633,11 +595,9 @@ timm:
   regnety_002.pycls_in1k:
     $kind: build
     $description: timm's `regnety_002`, its `pycls_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_002
     $license: mit
     $origin: https://huggingface.co/timm/regnety_002.pycls_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -666,11 +626,9 @@ timm:
   regnety_004.pycls_in1k:
     $kind: build
     $description: timm's `regnety_004`, its `pycls_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_004
     $license: mit
     $origin: https://huggingface.co/timm/regnety_004.pycls_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -699,11 +657,9 @@ timm:
   regnety_004.tv2_in1k:
     $kind: build
     $description: timm's `regnety_004`, its `tv2_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_004
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/regnety_004.tv2_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -732,11 +688,9 @@ timm:
   regnety_006.pycls_in1k:
     $kind: build
     $description: timm's `regnety_006`, its `pycls_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_006
     $license: mit
     $origin: https://huggingface.co/timm/regnety_006.pycls_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -765,11 +719,9 @@ timm:
   regnety_008.pycls_in1k:
     $kind: build
     $description: timm's `regnety_008`, its `pycls_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_008
     $license: mit
     $origin: https://huggingface.co/timm/regnety_008.pycls_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -798,11 +750,9 @@ timm:
   regnety_008_tv.tv2_in1k:
     $kind: build
     $description: timm's `regnety_008_tv`, its `tv2_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_008_tv
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/regnety_008_tv.tv2_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -831,11 +781,9 @@ timm:
   regnety_016.pycls_in1k:
     $kind: build
     $description: timm's `regnety_016`, its `pycls_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_016
     $license: mit
     $origin: https://huggingface.co/timm/regnety_016.pycls_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -864,11 +812,9 @@ timm:
   regnety_016.tv2_in1k:
     $kind: build
     $description: timm's `regnety_016`, its `tv2_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_016
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/regnety_016.tv2_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -897,11 +843,9 @@ timm:
   regnety_032.pycls_in1k:
     $kind: build
     $description: timm's `regnety_032`, its `pycls_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_032
     $license: mit
     $origin: https://huggingface.co/timm/regnety_032.pycls_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -930,11 +874,9 @@ timm:
   regnety_032.ra_in1k:
     $kind: build
     $description: timm's `regnety_032`, its `ra_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_032
     $license: apache-2.0
     $origin: https://huggingface.co/timm/regnety_032.ra_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -963,11 +905,9 @@ timm:
   regnety_032.tv2_in1k:
     $kind: build
     $description: timm's `regnety_032`, its `tv2_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_032
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/regnety_032.tv2_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -996,11 +936,9 @@ timm:
   regnety_040.pycls_in1k:
     $kind: build
     $description: timm's `regnety_040`, its `pycls_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_040
     $license: mit
     $origin: https://huggingface.co/timm/regnety_040.pycls_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1029,11 +967,9 @@ timm:
   regnety_040.ra3_in1k:
     $kind: build
     $description: timm's `regnety_040`, its `ra3_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_040
     $license: apache-2.0
     $origin: https://huggingface.co/timm/regnety_040.ra3_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1062,11 +998,9 @@ timm:
   regnety_064.pycls_in1k:
     $kind: build
     $description: timm's `regnety_064`, its `pycls_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_064
     $license: mit
     $origin: https://huggingface.co/timm/regnety_064.pycls_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1095,11 +1029,9 @@ timm:
   regnety_064.ra3_in1k:
     $kind: build
     $description: timm's `regnety_064`, its `ra3_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_064
     $license: apache-2.0
     $origin: https://huggingface.co/timm/regnety_064.ra3_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1128,11 +1060,9 @@ timm:
   regnety_080.pycls_in1k:
     $kind: build
     $description: timm's `regnety_080`, its `pycls_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_080
     $license: mit
     $origin: https://huggingface.co/timm/regnety_080.pycls_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1161,11 +1091,9 @@ timm:
   regnety_080.ra3_in1k:
     $kind: build
     $description: timm's `regnety_080`, its `ra3_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_080
     $license: apache-2.0
     $origin: https://huggingface.co/timm/regnety_080.ra3_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1194,11 +1122,9 @@ timm:
   regnety_080_tv.tv2_in1k:
     $kind: build
     $description: timm's `regnety_080_tv`, its `tv2_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_080_tv
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/regnety_080_tv.tv2_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1227,11 +1153,9 @@ timm:
   regnety_120.pycls_in1k:
     $kind: build
     $description: timm's `regnety_120`, its `pycls_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_120
     $license: mit
     $origin: https://huggingface.co/timm/regnety_120.pycls_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1260,11 +1184,9 @@ timm:
   regnety_120.sw_in12k:
     $kind: build
     $description: timm's `regnety_120`, its `sw_in12k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_120
     $license: apache-2.0
     $origin: https://huggingface.co/timm/regnety_120.sw_in12k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1293,11 +1215,9 @@ timm:
   regnety_120.sw_in12k_ft_in1k:
     $kind: build
     $description: timm's `regnety_120`, its `sw_in12k_ft_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_120
     $license: apache-2.0
     $origin: https://huggingface.co/timm/regnety_120.sw_in12k_ft_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1326,11 +1246,9 @@ timm:
   regnety_160.deit_in1k:
     $kind: build
     $description: timm's `regnety_160`, its `deit_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_160
     $license: apache-2.0
     $origin: https://huggingface.co/timm/regnety_160.deit_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1359,11 +1277,9 @@ timm:
   regnety_160.lion_in12k_ft_in1k:
     $kind: build
     $description: timm's `regnety_160`, its `lion_in12k_ft_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_160
     $license: apache-2.0
     $origin: https://huggingface.co/timm/regnety_160.lion_in12k_ft_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1392,11 +1308,9 @@ timm:
   regnety_160.pycls_in1k:
     $kind: build
     $description: timm's `regnety_160`, its `pycls_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_160
     $license: mit
     $origin: https://huggingface.co/timm/regnety_160.pycls_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1425,11 +1339,9 @@ timm:
   regnety_160.sw_in12k:
     $kind: build
     $description: timm's `regnety_160`, its `sw_in12k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_160
     $license: apache-2.0
     $origin: https://huggingface.co/timm/regnety_160.sw_in12k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1458,11 +1370,9 @@ timm:
   regnety_160.sw_in12k_ft_in1k:
     $kind: build
     $description: timm's `regnety_160`, its `sw_in12k_ft_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_160
     $license: apache-2.0
     $origin: https://huggingface.co/timm/regnety_160.sw_in12k_ft_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1491,11 +1401,9 @@ timm:
   regnety_160.swag_ft_in1k:
     $kind: build
     $description: timm's `regnety_160`, its `swag_ft_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_160
     $license: cc-by-nc-4.0
     $origin: https://huggingface.co/timm/regnety_160.swag_ft_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1524,11 +1432,9 @@ timm:
   regnety_160.swag_lc_in1k:
     $kind: build
     $description: timm's `regnety_160`, its `swag_lc_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_160
     $license: cc-by-nc-4.0
     $origin: https://huggingface.co/timm/regnety_160.swag_lc_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1557,11 +1463,9 @@ timm:
   regnety_160.tv2_in1k:
     $kind: build
     $description: timm's `regnety_160`, its `tv2_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_160
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/regnety_160.tv2_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1590,11 +1494,9 @@ timm:
   regnety_320.pycls_in1k:
     $kind: build
     $description: timm's `regnety_320`, its `pycls_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_320
     $license: mit
     $origin: https://huggingface.co/timm/regnety_320.pycls_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1623,11 +1525,9 @@ timm:
   regnety_320.seer:
     $kind: build
     $description: timm's `regnety_320`, its `seer` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_320
     $license: other
     $origin: https://huggingface.co/timm/regnety_320.seer
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1654,11 +1554,9 @@ timm:
   regnety_320.seer_ft_in1k:
     $kind: build
     $description: timm's `regnety_320`, its `seer_ft_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_320
     $license: other
     $origin: https://huggingface.co/timm/regnety_320.seer_ft_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1687,11 +1585,9 @@ timm:
   regnety_320.swag_ft_in1k:
     $kind: build
     $description: timm's `regnety_320`, its `swag_ft_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_320
     $license: cc-by-nc-4.0
     $origin: https://huggingface.co/timm/regnety_320.swag_ft_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1720,11 +1616,9 @@ timm:
   regnety_320.swag_lc_in1k:
     $kind: build
     $description: timm's `regnety_320`, its `swag_lc_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_320
     $license: cc-by-nc-4.0
     $origin: https://huggingface.co/timm/regnety_320.swag_lc_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1753,11 +1647,9 @@ timm:
   regnety_320.tv2_in1k:
     $kind: build
     $description: timm's `regnety_320`, its `tv2_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_320
     $license: bsd-3-clause
     $origin: https://huggingface.co/timm/regnety_320.tv2_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1786,11 +1678,9 @@ timm:
   regnety_640.seer:
     $kind: build
     $description: timm's `regnety_640`, its `seer` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_640
     $license: other
     $origin: https://huggingface.co/timm/regnety_640.seer
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1817,11 +1707,9 @@ timm:
   regnety_640.seer_ft_in1k:
     $kind: build
     $description: timm's `regnety_640`, its `seer_ft_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_640
     $license: other
     $origin: https://huggingface.co/timm/regnety_640.seer_ft_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1850,11 +1738,9 @@ timm:
   regnety_1280.seer:
     $kind: build
     $description: timm's `regnety_1280`, its `seer` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_1280
     $license: other
     $origin: https://huggingface.co/timm/regnety_1280.seer
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1881,11 +1767,9 @@ timm:
   regnety_1280.seer_ft_in1k:
     $kind: build
     $description: timm's `regnety_1280`, its `seer_ft_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_1280
     $license: other
     $origin: https://huggingface.co/timm/regnety_1280.seer_ft_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1914,11 +1798,9 @@ timm:
   regnety_1280.swag_ft_in1k:
     $kind: build
     $description: timm's `regnety_1280`, its `swag_ft_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_1280
     $license: cc-by-nc-4.0
     $origin: https://huggingface.co/timm/regnety_1280.swag_ft_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1947,11 +1829,9 @@ timm:
   regnety_1280.swag_lc_in1k:
     $kind: build
     $description: timm's `regnety_1280`, its `swag_lc_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_1280
     $license: cc-by-nc-4.0
     $origin: https://huggingface.co/timm/regnety_1280.swag_lc_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -1980,11 +1860,9 @@ timm:
   regnety_2560.seer_ft_in1k:
     $kind: build
     $description: timm's `regnety_2560`, its `seer_ft_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnety_2560
     $license: other
     $origin: https://huggingface.co/timm/regnety_2560.seer_ft_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -2013,11 +1891,9 @@ timm:
   regnetv_040.ra3_in1k:
     $kind: build
     $description: timm's `regnetv_040`, its `ra3_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnetv_040
     $license: apache-2.0
     $origin: https://huggingface.co/timm/regnetv_040.ra3_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -2046,11 +1922,9 @@ timm:
   regnetv_064.ra3_in1k:
     $kind: build
     $description: timm's `regnetv_064`, its `ra3_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnetv_064
     $license: apache-2.0
     $origin: https://huggingface.co/timm/regnetv_064.ra3_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -2079,11 +1953,9 @@ timm:
   regnetz_040.ra3_in1k:
     $kind: build
     $description: timm's `regnetz_040`, its `ra3_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnetz_040
     $license: apache-2.0
     $origin: https://huggingface.co/timm/regnetz_040.ra3_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -2112,11 +1984,9 @@ timm:
   regnetz_040_h.ra3_in1k:
     $kind: build
     $description: timm's `regnetz_040_h`, its `ra3_in1k` weights.
-    $join:
-      - regnet
+    $template_class: /regnet/regnetz_040_h
     $license: apache-2.0
     $origin: https://huggingface.co/timm/regnetz_040_h.ra3_in1k
-    $contract: regnet-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -2146,3 +2016,989 @@ regnet:
   $kind: namespace
   $description: RegNetX and RegNetY ImageNet classifiers and the SEER trunks.
   $facet: family
+  regnetv_040:
+    $kind: template_class
+    $description: timm's `regnetv_040`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Silu
+        bottle_ratio: 1.0
+        depth: 22
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 64
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: true
+        quant: 8
+        se_ratio: 0.25
+        stem_width: 32
+        w0: 96
+        wa: 31.41
+        wm: 2.24
+    architecture: regnetv_040
+  regnetv_064:
+    $kind: template_class
+    $description: timm's `regnetv_064`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Silu
+        bottle_ratio: 1.0
+        depth: 25
+        downsample: Avg
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 72
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: true
+        quant: 8
+        se_ratio: 0.25
+        stem_width: 32
+        w0: 112
+        wa: 33.22
+        wm: 2.27
+    architecture: regnetv_064
+  regnetx_002:
+    $kind: template_class
+    $description: timm's `regnetx_002`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 13
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 8
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.0
+        stem_width: 32
+        w0: 24
+        wa: 36.44
+        wm: 2.49
+    architecture: regnetx_002
+  regnetx_004:
+    $kind: template_class
+    $description: timm's `regnetx_004`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 22
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 16
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.0
+        stem_width: 32
+        w0: 24
+        wa: 24.48
+        wm: 2.54
+    architecture: regnetx_004
+  regnetx_004_tv:
+    $kind: template_class
+    $description: timm's `regnetx_004_tv`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 22
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.9
+        group_size: 16
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.0
+        stem_width: 32
+        w0: 24
+        wa: 24.48
+        wm: 2.54
+    architecture: regnetx_004_tv
+  regnetx_006:
+    $kind: template_class
+    $description: timm's `regnetx_006`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 16
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 24
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.0
+        stem_width: 32
+        w0: 48
+        wa: 36.97
+        wm: 2.24
+    architecture: regnetx_006
+  regnetx_008:
+    $kind: template_class
+    $description: timm's `regnetx_008`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 16
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 16
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.0
+        stem_width: 32
+        w0: 56
+        wa: 35.73
+        wm: 2.28
+    architecture: regnetx_008
+  regnetx_016:
+    $kind: template_class
+    $description: timm's `regnetx_016`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 18
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 24
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.0
+        stem_width: 32
+        w0: 80
+        wa: 34.01
+        wm: 2.25
+    architecture: regnetx_016
+  regnetx_032:
+    $kind: template_class
+    $description: timm's `regnetx_032`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 25
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 48
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.0
+        stem_width: 32
+        w0: 88
+        wa: 26.31
+        wm: 2.25
+    architecture: regnetx_032
+  regnetx_040:
+    $kind: template_class
+    $description: timm's `regnetx_040`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 23
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 40
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.0
+        stem_width: 32
+        w0: 96
+        wa: 38.65
+        wm: 2.43
+    architecture: regnetx_040
+  regnetx_064:
+    $kind: template_class
+    $description: timm's `regnetx_064`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 17
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 56
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.0
+        stem_width: 32
+        w0: 184
+        wa: 60.83
+        wm: 2.07
+    architecture: regnetx_064
+  regnetx_080:
+    $kind: template_class
+    $description: timm's `regnetx_080`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 23
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 120
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.0
+        stem_width: 32
+        w0: 80
+        wa: 49.56
+        wm: 2.88
+    architecture: regnetx_080
+  regnetx_120:
+    $kind: template_class
+    $description: timm's `regnetx_120`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 19
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 112
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.0
+        stem_width: 32
+        w0: 168
+        wa: 73.36
+        wm: 2.37
+    architecture: regnetx_120
+  regnetx_160:
+    $kind: template_class
+    $description: timm's `regnetx_160`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 22
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 128
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.0
+        stem_width: 32
+        w0: 216
+        wa: 55.59
+        wm: 2.1
+    architecture: regnetx_160
+  regnetx_320:
+    $kind: template_class
+    $description: timm's `regnetx_320`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 23
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 168
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.0
+        stem_width: 32
+        w0: 320
+        wa: 69.86
+        wm: 2.0
+    architecture: regnetx_320
+  regnety_002:
+    $kind: template_class
+    $description: timm's `regnety_002`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 13
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 8
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.25
+        stem_width: 32
+        w0: 24
+        wa: 36.44
+        wm: 2.49
+    architecture: regnety_002
+  regnety_004:
+    $kind: template_class
+    $description: timm's `regnety_004`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 16
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 8
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.25
+        stem_width: 32
+        w0: 48
+        wa: 27.89
+        wm: 2.09
+    architecture: regnety_004
+  regnety_006:
+    $kind: template_class
+    $description: timm's `regnety_006`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 15
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 16
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.25
+        stem_width: 32
+        w0: 48
+        wa: 32.54
+        wm: 2.32
+    architecture: regnety_006
+  regnety_008:
+    $kind: template_class
+    $description: timm's `regnety_008`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 14
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 16
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.25
+        stem_width: 32
+        w0: 56
+        wa: 38.84
+        wm: 2.4
+    architecture: regnety_008
+  regnety_008_tv:
+    $kind: template_class
+    $description: timm's `regnety_008_tv`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 14
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.9
+        group_size: 16
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.25
+        stem_width: 32
+        w0: 56
+        wa: 38.84
+        wm: 2.4
+    architecture: regnety_008_tv
+  regnety_016:
+    $kind: template_class
+    $description: timm's `regnety_016`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 27
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 24
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.25
+        stem_width: 32
+        w0: 48
+        wa: 20.71
+        wm: 2.65
+    architecture: regnety_016
+  regnety_032:
+    $kind: template_class
+    $description: timm's `regnety_032`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 21
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 24
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.25
+        stem_width: 32
+        w0: 80
+        wa: 42.63
+        wm: 2.66
+    architecture: regnety_032
+  regnety_040:
+    $kind: template_class
+    $description: timm's `regnety_040`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 22
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 64
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.25
+        stem_width: 32
+        w0: 96
+        wa: 31.41
+        wm: 2.24
+    architecture: regnety_040
+  regnety_064:
+    $kind: template_class
+    $description: timm's `regnety_064`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 25
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 72
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.25
+        stem_width: 32
+        w0: 112
+        wa: 33.22
+        wm: 2.27
+    architecture: regnety_064
+  regnety_080:
+    $kind: template_class
+    $description: timm's `regnety_080`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 17
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 56
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.25
+        stem_width: 32
+        w0: 192
+        wa: 76.82
+        wm: 2.19
+    architecture: regnety_080
+  regnety_080_tv:
+    $kind: template_class
+    $description: timm's `regnety_080_tv`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 17
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.9
+        group_size: 56
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.25
+        stem_width: 32
+        w0: 192
+        wa: 76.82
+        wm: 2.19
+    architecture: regnety_080_tv
+  regnety_120:
+    $kind: template_class
+    $description: timm's `regnety_120`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 19
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 112
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.25
+        stem_width: 32
+        w0: 168
+        wa: 73.36
+        wm: 2.37
+    architecture: regnety_120
+  regnety_1280:
+    $kind: template_class
+    $description: timm's `regnety_1280`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 27
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 264
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.25
+        stem_width: 32
+        w0: 456
+        wa: 160.83
+        wm: 2.52
+    architecture: regnety_1280
+  regnety_160:
+    $kind: template_class
+    $description: timm's `regnety_160`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 18
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 112
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.25
+        stem_width: 32
+        w0: 200
+        wa: 106.23
+        wm: 2.48
+    architecture: regnety_160
+  regnety_2560:
+    $kind: template_class
+    $description: timm's `regnety_2560`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 27
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 373
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.25
+        stem_width: 32
+        w0: 640
+        wa: 230.83
+        wm: 2.53
+    architecture: regnety_2560
+  regnety_320:
+    $kind: template_class
+    $description: timm's `regnety_320`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 20
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 232
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.25
+        stem_width: 32
+        w0: 232
+        wa: 115.89
+        wm: 2.53
+    architecture: regnety_320
+  regnety_640:
+    $kind: template_class
+    $description: timm's `regnety_640`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Relu
+        bottle_ratio: 1.0
+        depth: 20
+        downsample: Conv1x1
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 328
+        in_channels: 3
+        linear_out: false
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.25
+        stem_width: 32
+        w0: 352
+        wa: 147.48
+        wm: 2.4
+    architecture: regnety_640
+  regnetz_040:
+    $kind: template_class
+    $description: timm's `regnetz_040`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Silu
+        bottle_ratio: 4.0
+        depth: 28
+        downsample: None
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 8
+        in_channels: 3
+        linear_out: true
+        num_classes: 1000
+        num_features: 0
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.25
+        stem_width: 32
+        w0: 48
+        wa: 14.5
+        wm: 2.226
+    architecture: regnetz_040
+  regnetz_040_h:
+    $kind: template_class
+    $description: timm's `regnetz_040_h`.
+    $join:
+      - /regnet
+    $contract: regnet-classifier
+    $args:
+      geometry:
+        act: Silu
+        bottle_ratio: 4.0
+        depth: 28
+        downsample: None
+        drop_rate: 0.0
+        global_pool: Avg
+        group_min_ratio: 0.0
+        group_size: 8
+        in_channels: 3
+        linear_out: true
+        num_classes: 1000
+        num_features: 1536
+        output_stride: 32
+        preact: false
+        quant: 8
+        se_ratio: 0.25
+        stem_width: 32
+        w0: 48
+        wa: 14.5
+        wm: 2.226
+    architecture: regnetz_040_h

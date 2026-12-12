@@ -1245,6 +1245,11 @@ parameters:
     the total parameter count, tied weights counted once, as the publisher states
     it.
   $type: $count
+architecture:
+  $kind: tag
+  $description: "the architecture its geometry is, by its upstream's name (timm's `resnet50`): what
+    a probe finds its template class by."
+  $type: $text
 active_parameters:
   $kind: tag
   $description: the parameters active per token, for a mixture of experts.

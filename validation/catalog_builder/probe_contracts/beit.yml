@@ -7,12 +7,10 @@ timm:
   # BEGIN `cargo catalog timm-rows`: generated, don't edit by hand.
   beit_base_patch16_224.in22k_ft_in22k:
     $kind: build
+    $template_class: /beit/beit_base_patch16_224
     $description: "timm's `beit_base_patch16_224`, its `in22k_ft_in22k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/beit_base_patch16_224.in22k_ft_in22k
-    $contract: beit-classifier
-    $join:
-      - beit
     $hub:
       $repo: timm/beit_base_patch16_224.in22k_ft_in22k
       $revision: 9b9827a7c99ab763a12630f2f7d913763cff4152
@@ -29,12 +27,10 @@ timm:
       $format: json
   beit_base_patch16_224.in22k_ft_in22k_in1k:
     $kind: build
+    $template_class: /beit/beit_base_patch16_224
     $description: "timm's `beit_base_patch16_224`, its `in22k_ft_in22k_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/beit_base_patch16_224.in22k_ft_in22k_in1k
-    $contract: beit-classifier
-    $join:
-      - beit
     $hub:
       $repo: timm/beit_base_patch16_224.in22k_ft_in22k_in1k
       $revision: b3bf22e110de4332c9df8fe98497bdfe15ef5098
@@ -53,12 +49,10 @@ timm:
       $format: json
   beit_base_patch16_384.in22k_ft_in22k_in1k:
     $kind: build
+    $template_class: /beit/beit_base_patch16_384
     $description: "timm's `beit_base_patch16_384`, its `in22k_ft_in22k_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/beit_base_patch16_384.in22k_ft_in22k_in1k
-    $contract: beit-classifier
-    $join:
-      - beit
     $hub:
       $repo: timm/beit_base_patch16_384.in22k_ft_in22k_in1k
       $revision: 982da264d54e96afd1465eb6a5c3f227ae138222
@@ -77,12 +71,10 @@ timm:
       $format: json
   beit_large_patch16_224.in22k_ft_in22k:
     $kind: build
+    $template_class: /beit/beit_large_patch16_224
     $description: "timm's `beit_large_patch16_224`, its `in22k_ft_in22k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/beit_large_patch16_224.in22k_ft_in22k
-    $contract: beit-classifier
-    $join:
-      - beit
     $hub:
       $repo: timm/beit_large_patch16_224.in22k_ft_in22k
       $revision: 2ce07d91a2ad39191fb308f3273a84f635296cc8
@@ -99,12 +91,10 @@ timm:
       $format: json
   beit_large_patch16_224.in22k_ft_in22k_in1k:
     $kind: build
+    $template_class: /beit/beit_large_patch16_224
     $description: "timm's `beit_large_patch16_224`, its `in22k_ft_in22k_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/beit_large_patch16_224.in22k_ft_in22k_in1k
-    $contract: beit-classifier
-    $join:
-      - beit
     $hub:
       $repo: timm/beit_large_patch16_224.in22k_ft_in22k_in1k
       $revision: e41b49db5900f826cc2af0f67ece2835c744b184
@@ -123,12 +113,10 @@ timm:
       $format: json
   beit_large_patch16_384.in22k_ft_in22k_in1k:
     $kind: build
+    $template_class: /beit/beit_large_patch16_384
     $description: "timm's `beit_large_patch16_384`, its `in22k_ft_in22k_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/beit_large_patch16_384.in22k_ft_in22k_in1k
-    $contract: beit-classifier
-    $join:
-      - beit
     $hub:
       $repo: timm/beit_large_patch16_384.in22k_ft_in22k_in1k
       $revision: 9c8b408006b25d9eb72c4b88f9690c23f7ed8154
@@ -147,12 +135,10 @@ timm:
       $format: json
   beit_large_patch16_512.in22k_ft_in22k_in1k:
     $kind: build
+    $template_class: /beit/beit_large_patch16_512
     $description: "timm's `beit_large_patch16_512`, its `in22k_ft_in22k_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/beit_large_patch16_512.in22k_ft_in22k_in1k
-    $contract: beit-classifier
-    $join:
-      - beit
     $hub:
       $repo: timm/beit_large_patch16_512.in22k_ft_in22k_in1k
       $revision: 2c9ec16633453d003e4916db97fd7551f26b6059
@@ -171,12 +157,10 @@ timm:
       $format: json
   beitv2_base_patch16_224.in1k_ft_in1k:
     $kind: build
+    $template_class: /beit/beitv2_base_patch16_224
     $description: "timm's `beitv2_base_patch16_224`, its `in1k_ft_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/beitv2_base_patch16_224.in1k_ft_in1k
-    $contract: beit-classifier
-    $join:
-      - beit
     $hub:
       $repo: timm/beitv2_base_patch16_224.in1k_ft_in1k
       $revision: 6b0aa6017bfba02455aab9acb8913d58fd6d31e1
@@ -195,12 +179,10 @@ timm:
       $format: json
   beitv2_base_patch16_224.in1k_ft_in22k:
     $kind: build
+    $template_class: /beit/beitv2_base_patch16_224
     $description: "timm's `beitv2_base_patch16_224`, its `in1k_ft_in22k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/beitv2_base_patch16_224.in1k_ft_in22k
-    $contract: beit-classifier
-    $join:
-      - beit
     $hub:
       $repo: timm/beitv2_base_patch16_224.in1k_ft_in22k
       $revision: db3a37523700d6507b4973ce0898d55216530c68
@@ -217,12 +199,10 @@ timm:
       $format: json
   beitv2_base_patch16_224.in1k_ft_in22k_in1k:
     $kind: build
+    $template_class: /beit/beitv2_base_patch16_224
     $description: "timm's `beitv2_base_patch16_224`, its `in1k_ft_in22k_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/beitv2_base_patch16_224.in1k_ft_in22k_in1k
-    $contract: beit-classifier
-    $join:
-      - beit
     $hub:
       $repo: timm/beitv2_base_patch16_224.in1k_ft_in22k_in1k
       $revision: 74ae649d4b577efcd55ae7257ad3867c99f173d5
@@ -241,12 +221,10 @@ timm:
       $format: json
   beitv2_large_patch16_224.in1k_ft_in1k:
     $kind: build
+    $template_class: /beit/beitv2_large_patch16_224
     $description: "timm's `beitv2_large_patch16_224`, its `in1k_ft_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/beitv2_large_patch16_224.in1k_ft_in1k
-    $contract: beit-classifier
-    $join:
-      - beit
     $hub:
       $repo: timm/beitv2_large_patch16_224.in1k_ft_in1k
       $revision: 49c7d09757bda4d77bad77b854145b9fc774267a
@@ -265,12 +243,10 @@ timm:
       $format: json
   beitv2_large_patch16_224.in1k_ft_in22k:
     $kind: build
+    $template_class: /beit/beitv2_large_patch16_224
     $description: "timm's `beitv2_large_patch16_224`, its `in1k_ft_in22k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/beitv2_large_patch16_224.in1k_ft_in22k
-    $contract: beit-classifier
-    $join:
-      - beit
     $hub:
       $repo: timm/beitv2_large_patch16_224.in1k_ft_in22k
       $revision: 6212825a19f1db54fe207d5ec0aeb1a7ef6527f5
@@ -287,12 +263,10 @@ timm:
       $format: json
   beitv2_large_patch16_224.in1k_ft_in22k_in1k:
     $kind: build
+    $template_class: /beit/beitv2_large_patch16_224
     $description: "timm's `beitv2_large_patch16_224`, its `in1k_ft_in22k_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/beitv2_large_patch16_224.in1k_ft_in22k_in1k
-    $contract: beit-classifier
-    $join:
-      - beit
     $hub:
       $repo: timm/beitv2_large_patch16_224.in1k_ft_in22k_in1k
       $revision: 2eea1bdc1f3c168287811d04cb4f7a159439c9a0
@@ -314,3 +288,298 @@ beit:
   $kind: namespace
   $facet: family
   $description: BEiT and BEiT v2 ImageNet classifiers.
+
+  beit_base_patch16_224:
+    $kind: template_class
+    $description: "timm's `beit_base_patch16_224`."
+    $contract: beit-classifier
+    $join: [/beit]
+    architecture: beit_base_patch16_224
+    $args:
+      geometry:
+        abs_pos_embed: false
+        rel_pos_bias: true
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 12
+          drop_rate: 0.0
+          embed_dim: 768
+          embed_norm: false
+          fc_norm: null
+          final_norm: true
+          global_pool: Avg
+          image_size: 224
+          in_channels: 3
+          layer_scale: true
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: false
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-06
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 12
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+  beit_base_patch16_384:
+    $kind: template_class
+    $description: "timm's `beit_base_patch16_384`."
+    $contract: beit-classifier
+    $join: [/beit]
+    architecture: beit_base_patch16_384
+    $args:
+      geometry:
+        abs_pos_embed: false
+        rel_pos_bias: true
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 12
+          drop_rate: 0.0
+          embed_dim: 768
+          embed_norm: false
+          fc_norm: null
+          final_norm: true
+          global_pool: Avg
+          image_size: 384
+          in_channels: 3
+          layer_scale: true
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: false
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-06
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 12
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+  beit_large_patch16_224:
+    $kind: template_class
+    $description: "timm's `beit_large_patch16_224`."
+    $contract: beit-classifier
+    $join: [/beit]
+    architecture: beit_large_patch16_224
+    $args:
+      geometry:
+        abs_pos_embed: false
+        rel_pos_bias: true
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 24
+          drop_rate: 0.0
+          embed_dim: 1024
+          embed_norm: false
+          fc_norm: null
+          final_norm: true
+          global_pool: Avg
+          image_size: 224
+          in_channels: 3
+          layer_scale: true
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: false
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-06
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 16
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+  beit_large_patch16_384:
+    $kind: template_class
+    $description: "timm's `beit_large_patch16_384`."
+    $contract: beit-classifier
+    $join: [/beit]
+    architecture: beit_large_patch16_384
+    $args:
+      geometry:
+        abs_pos_embed: false
+        rel_pos_bias: true
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 24
+          drop_rate: 0.0
+          embed_dim: 1024
+          embed_norm: false
+          fc_norm: null
+          final_norm: true
+          global_pool: Avg
+          image_size: 384
+          in_channels: 3
+          layer_scale: true
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: false
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-06
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 16
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+  beit_large_patch16_512:
+    $kind: template_class
+    $description: "timm's `beit_large_patch16_512`."
+    $contract: beit-classifier
+    $join: [/beit]
+    architecture: beit_large_patch16_512
+    $args:
+      geometry:
+        abs_pos_embed: false
+        rel_pos_bias: true
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 24
+          drop_rate: 0.0
+          embed_dim: 1024
+          embed_norm: false
+          fc_norm: null
+          final_norm: true
+          global_pool: Avg
+          image_size: 512
+          in_channels: 3
+          layer_scale: true
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: false
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-06
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 16
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+  beitv2_base_patch16_224:
+    $kind: template_class
+    $description: "timm's `beitv2_base_patch16_224`."
+    $contract: beit-classifier
+    $join: [/beit]
+    architecture: beitv2_base_patch16_224
+    $args:
+      geometry:
+        abs_pos_embed: false
+        rel_pos_bias: true
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 12
+          drop_rate: 0.0
+          embed_dim: 768
+          embed_norm: false
+          fc_norm: null
+          final_norm: true
+          global_pool: Avg
+          image_size: 224
+          in_channels: 3
+          layer_scale: true
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: false
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-06
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 12
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+  beitv2_large_patch16_224:
+    $kind: template_class
+    $description: "timm's `beitv2_large_patch16_224`."
+    $contract: beit-classifier
+    $join: [/beit]
+    architecture: beitv2_large_patch16_224
+    $args:
+      geometry:
+        abs_pos_embed: false
+        rel_pos_bias: true
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 24
+          drop_rate: 0.0
+          embed_dim: 1024
+          embed_norm: false
+          fc_norm: null
+          final_norm: true
+          global_pool: Avg
+          image_size: 224
+          in_channels: 3
+          layer_scale: true
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: false
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-06
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 16
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false

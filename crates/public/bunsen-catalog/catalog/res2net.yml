@@ -6,11 +6,9 @@ timm:
   res2net50_14w_8s.in1k:
     $kind: build
     $description: timm's `res2net50_14w_8s`, its `in1k` weights.
-    $join:
-      - res2net
+    $template_class: /res2net/res2net50_14w_8s
     $license: unknown
     $origin: https://huggingface.co/timm/res2net50_14w_8s.in1k
-    $contract: res2net-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -39,11 +37,9 @@ timm:
   res2net50_26w_4s.in1k:
     $kind: build
     $description: timm's `res2net50_26w_4s`, its `in1k` weights.
-    $join:
-      - res2net
+    $template_class: /res2net/res2net50_26w_4s
     $license: unknown
     $origin: https://huggingface.co/timm/res2net50_26w_4s.in1k
-    $contract: res2net-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -72,11 +68,9 @@ timm:
   res2net50_26w_6s.in1k:
     $kind: build
     $description: timm's `res2net50_26w_6s`, its `in1k` weights.
-    $join:
-      - res2net
+    $template_class: /res2net/res2net50_26w_6s
     $license: unknown
     $origin: https://huggingface.co/timm/res2net50_26w_6s.in1k
-    $contract: res2net-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -105,11 +99,9 @@ timm:
   res2net50_26w_8s.in1k:
     $kind: build
     $description: timm's `res2net50_26w_8s`, its `in1k` weights.
-    $join:
-      - res2net
+    $template_class: /res2net/res2net50_26w_8s
     $license: unknown
     $origin: https://huggingface.co/timm/res2net50_26w_8s.in1k
-    $contract: res2net-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -138,11 +130,9 @@ timm:
   res2net50_48w_2s.in1k:
     $kind: build
     $description: timm's `res2net50_48w_2s`, its `in1k` weights.
-    $join:
-      - res2net
+    $template_class: /res2net/res2net50_48w_2s
     $license: unknown
     $origin: https://huggingface.co/timm/res2net50_48w_2s.in1k
-    $contract: res2net-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -171,11 +161,9 @@ timm:
   res2net50d.in1k:
     $kind: build
     $description: timm's `res2net50d`, its `in1k` weights.
-    $join:
-      - res2net
+    $template_class: /res2net/res2net50d
     $license: unknown
     $origin: https://huggingface.co/timm/res2net50d.in1k
-    $contract: res2net-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -204,11 +192,9 @@ timm:
   res2next50.in1k:
     $kind: build
     $description: timm's `res2next50`, its `in1k` weights.
-    $join:
-      - res2net
+    $template_class: /res2net/res2next50
     $license: unknown
     $origin: https://huggingface.co/timm/res2next50.in1k
-    $contract: res2net-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -237,11 +223,9 @@ timm:
   res2net101_26w_4s.in1k:
     $kind: build
     $description: timm's `res2net101_26w_4s`, its `in1k` weights.
-    $join:
-      - res2net
+    $template_class: /res2net/res2net101_26w_4s
     $license: unknown
     $origin: https://huggingface.co/timm/res2net101_26w_4s.in1k
-    $contract: res2net-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -270,11 +254,9 @@ timm:
   res2net101d.in1k:
     $kind: build
     $description: timm's `res2net101d`, its `in1k` weights.
-    $join:
-      - res2net
+    $template_class: /res2net/res2net101d
     $license: unknown
     $origin: https://huggingface.co/timm/res2net101d.in1k
-    $contract: res2net-classifier
     $resources:
       checkpoint: checkpoint
       config: config
@@ -304,3 +286,390 @@ res2net:
   $kind: namespace
   $description: Res2Net and Res2NeXt ImageNet classifiers.
   $facet: family
+  res2net101_26w_4s:
+    $kind: template_class
+    $description: timm's `res2net101_26w_4s`.
+    $join:
+      - /res2net
+    $contract: res2net-classifier
+    $args:
+      geometry:
+        resnet:
+          act: Relu
+          anti_alias: null
+          attention: null
+          avg_down: false
+          bottleneck_policy:
+            base_width: 26
+            cardinality: 1
+            pinch_factor: 4
+          channels:
+            - 64
+            - 128
+            - 256
+            - 512
+          conv_stem_width: 64
+          drop_rate: 0.0
+          global_pool: Avg
+          in_channels: 3
+          layers:
+            - 3
+            - 4
+            - 23
+            - 3
+          norm:
+            Batch:
+              epsilon: 0.00001
+              momentum: 0.1
+              num_features: 0
+          num_classes: 1000
+          output_stride: 32
+          replace_stem_pool: false
+          stem_type: Single
+          stem_width: 64
+        scale: 4
+    architecture: res2net101_26w_4s
+  res2net101d:
+    $kind: template_class
+    $description: timm's `res2net101d`.
+    $join:
+      - /res2net
+    $contract: res2net-classifier
+    $args:
+      geometry:
+        resnet:
+          act: Relu
+          anti_alias: null
+          attention: null
+          avg_down: true
+          bottleneck_policy:
+            base_width: 26
+            cardinality: 1
+            pinch_factor: 4
+          channels:
+            - 64
+            - 128
+            - 256
+            - 512
+          conv_stem_width: 64
+          drop_rate: 0.0
+          global_pool: Avg
+          in_channels: 3
+          layers:
+            - 3
+            - 4
+            - 23
+            - 3
+          norm:
+            Batch:
+              epsilon: 0.00001
+              momentum: 0.1
+              num_features: 0
+          num_classes: 1000
+          output_stride: 32
+          replace_stem_pool: false
+          stem_type: Deep
+          stem_width: 32
+        scale: 4
+    architecture: res2net101d
+  res2net50_14w_8s:
+    $kind: template_class
+    $description: timm's `res2net50_14w_8s`.
+    $join:
+      - /res2net
+    $contract: res2net-classifier
+    $args:
+      geometry:
+        resnet:
+          act: Relu
+          anti_alias: null
+          attention: null
+          avg_down: false
+          bottleneck_policy:
+            base_width: 14
+            cardinality: 1
+            pinch_factor: 4
+          channels:
+            - 64
+            - 128
+            - 256
+            - 512
+          conv_stem_width: 64
+          drop_rate: 0.0
+          global_pool: Avg
+          in_channels: 3
+          layers:
+            - 3
+            - 4
+            - 6
+            - 3
+          norm:
+            Batch:
+              epsilon: 0.00001
+              momentum: 0.1
+              num_features: 0
+          num_classes: 1000
+          output_stride: 32
+          replace_stem_pool: false
+          stem_type: Single
+          stem_width: 64
+        scale: 8
+    architecture: res2net50_14w_8s
+  res2net50_26w_4s:
+    $kind: template_class
+    $description: timm's `res2net50_26w_4s`.
+    $join:
+      - /res2net
+    $contract: res2net-classifier
+    $args:
+      geometry:
+        resnet:
+          act: Relu
+          anti_alias: null
+          attention: null
+          avg_down: false
+          bottleneck_policy:
+            base_width: 26
+            cardinality: 1
+            pinch_factor: 4
+          channels:
+            - 64
+            - 128
+            - 256
+            - 512
+          conv_stem_width: 64
+          drop_rate: 0.0
+          global_pool: Avg
+          in_channels: 3
+          layers:
+            - 3
+            - 4
+            - 6
+            - 3
+          norm:
+            Batch:
+              epsilon: 0.00001
+              momentum: 0.1
+              num_features: 0
+          num_classes: 1000
+          output_stride: 32
+          replace_stem_pool: false
+          stem_type: Single
+          stem_width: 64
+        scale: 4
+    architecture: res2net50_26w_4s
+  res2net50_26w_6s:
+    $kind: template_class
+    $description: timm's `res2net50_26w_6s`.
+    $join:
+      - /res2net
+    $contract: res2net-classifier
+    $args:
+      geometry:
+        resnet:
+          act: Relu
+          anti_alias: null
+          attention: null
+          avg_down: false
+          bottleneck_policy:
+            base_width: 26
+            cardinality: 1
+            pinch_factor: 4
+          channels:
+            - 64
+            - 128
+            - 256
+            - 512
+          conv_stem_width: 64
+          drop_rate: 0.0
+          global_pool: Avg
+          in_channels: 3
+          layers:
+            - 3
+            - 4
+            - 6
+            - 3
+          norm:
+            Batch:
+              epsilon: 0.00001
+              momentum: 0.1
+              num_features: 0
+          num_classes: 1000
+          output_stride: 32
+          replace_stem_pool: false
+          stem_type: Single
+          stem_width: 64
+        scale: 6
+    architecture: res2net50_26w_6s
+  res2net50_26w_8s:
+    $kind: template_class
+    $description: timm's `res2net50_26w_8s`.
+    $join:
+      - /res2net
+    $contract: res2net-classifier
+    $args:
+      geometry:
+        resnet:
+          act: Relu
+          anti_alias: null
+          attention: null
+          avg_down: false
+          bottleneck_policy:
+            base_width: 26
+            cardinality: 1
+            pinch_factor: 4
+          channels:
+            - 64
+            - 128
+            - 256
+            - 512
+          conv_stem_width: 64
+          drop_rate: 0.0
+          global_pool: Avg
+          in_channels: 3
+          layers:
+            - 3
+            - 4
+            - 6
+            - 3
+          norm:
+            Batch:
+              epsilon: 0.00001
+              momentum: 0.1
+              num_features: 0
+          num_classes: 1000
+          output_stride: 32
+          replace_stem_pool: false
+          stem_type: Single
+          stem_width: 64
+        scale: 8
+    architecture: res2net50_26w_8s
+  res2net50_48w_2s:
+    $kind: template_class
+    $description: timm's `res2net50_48w_2s`.
+    $join:
+      - /res2net
+    $contract: res2net-classifier
+    $args:
+      geometry:
+        resnet:
+          act: Relu
+          anti_alias: null
+          attention: null
+          avg_down: false
+          bottleneck_policy:
+            base_width: 48
+            cardinality: 1
+            pinch_factor: 4
+          channels:
+            - 64
+            - 128
+            - 256
+            - 512
+          conv_stem_width: 64
+          drop_rate: 0.0
+          global_pool: Avg
+          in_channels: 3
+          layers:
+            - 3
+            - 4
+            - 6
+            - 3
+          norm:
+            Batch:
+              epsilon: 0.00001
+              momentum: 0.1
+              num_features: 0
+          num_classes: 1000
+          output_stride: 32
+          replace_stem_pool: false
+          stem_type: Single
+          stem_width: 64
+        scale: 2
+    architecture: res2net50_48w_2s
+  res2net50d:
+    $kind: template_class
+    $description: timm's `res2net50d`.
+    $join:
+      - /res2net
+    $contract: res2net-classifier
+    $args:
+      geometry:
+        resnet:
+          act: Relu
+          anti_alias: null
+          attention: null
+          avg_down: true
+          bottleneck_policy:
+            base_width: 26
+            cardinality: 1
+            pinch_factor: 4
+          channels:
+            - 64
+            - 128
+            - 256
+            - 512
+          conv_stem_width: 64
+          drop_rate: 0.0
+          global_pool: Avg
+          in_channels: 3
+          layers:
+            - 3
+            - 4
+            - 6
+            - 3
+          norm:
+            Batch:
+              epsilon: 0.00001
+              momentum: 0.1
+              num_features: 0
+          num_classes: 1000
+          output_stride: 32
+          replace_stem_pool: false
+          stem_type: Deep
+          stem_width: 32
+        scale: 4
+    architecture: res2net50d
+  res2next50:
+    $kind: template_class
+    $description: timm's `res2next50`.
+    $join:
+      - /res2net
+    $contract: res2net-classifier
+    $args:
+      geometry:
+        resnet:
+          act: Relu
+          anti_alias: null
+          attention: null
+          avg_down: false
+          bottleneck_policy:
+            base_width: 4
+            cardinality: 8
+            pinch_factor: 4
+          channels:
+            - 64
+            - 128
+            - 256
+            - 512
+          conv_stem_width: 64
+          drop_rate: 0.0
+          global_pool: Avg
+          in_channels: 3
+          layers:
+            - 3
+            - 4
+            - 6
+            - 3
+          norm:
+            Batch:
+              epsilon: 0.00001
+              momentum: 0.1
+              num_features: 0
+          num_classes: 1000
+          output_stride: 32
+          replace_stem_pool: false
+          stem_type: Single
+          stem_width: 64
+        scale: 4
+    architecture: res2next50

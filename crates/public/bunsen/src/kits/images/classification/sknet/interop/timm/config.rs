@@ -17,11 +17,23 @@ use crate::{
 /// architecture the kit has no prefab of, a headless model (0 classes), or a
 /// pool the head doesn't build (`''`).
 pub fn sknet_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<SKNetContractConfig> {
-    use crate::kits::images::support::timm::interop::{
-        timm_conv_global_pool,
-        timm_prefab,
-    };
-    let mut contract: SKNetContractConfig = timm_prefab(config, "sknet")?;
+    let contract: SKNetContractConfig =
+        crate::kits::images::support::timm::interop::timm_prefab(config, "sknet")?;
+    with_sknet_timm_config(contract, config)
+}
+
+/// `contract`, an architecture's geometry, with a timm `config.json`'s
+/// per-weights settings onto it: its classes and its pool. The architecture's
+/// geometry is its template class's, in the catalog.
+///
+/// # Errors
+/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a setting
+/// the kit can't take.
+pub fn with_sknet_timm_config(
+    mut contract: SKNetContractConfig,
+    config: &TimmModelConfigMirror,
+) -> BunsenResult<SKNetContractConfig> {
+    use crate::kits::images::support::timm::interop::timm_conv_global_pool;
     if let Some(pool) = timm_conv_global_pool(config, "sknet")? {
         contract.resnet.global_pool = pool;
     }
