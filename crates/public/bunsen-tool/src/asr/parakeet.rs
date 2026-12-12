@@ -28,11 +28,6 @@ use crate::asr::{
     stream,
 };
 
-/// Parakeet's own transcription flags: none. The policy is the model's, its
-/// presets and patch resolved (`--model '<name>{window_seconds: 20}'`).
-#[derive(clap::Args, Debug, Default)]
-pub struct ParakeetFlags {}
-
 /// The driver for `construct` under its policy and `emission`.
 ///
 /// # Errors

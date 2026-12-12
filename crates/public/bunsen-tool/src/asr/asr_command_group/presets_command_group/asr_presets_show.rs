@@ -6,6 +6,10 @@ use bunsen::errors::{
     BunsenResult,
     sys_at,
 };
+use bunsen_app::logging::{
+    LogArgs,
+    LogPolicy,
+};
 
 use super::asr_presets_list::title;
 use crate::{
@@ -23,6 +27,10 @@ use crate::{
 /// device.
 #[derive(clap::Args, Debug)]
 pub struct AsrPresetsShowCommand {
+    /// The log levels.
+    #[clap(flatten)]
+    logging: LogArgs,
+
     /// The device the presets' models are chosen for, as `transcribe` and
     /// `live` choose them.
     #[clap(flatten)]
@@ -34,6 +42,7 @@ pub struct AsrPresetsShowCommand {
 
 impl AsrPresetsShowCommand {
     pub fn run(&self) -> BunsenResult<()> {
+        self.logging.init(LogPolicy::default())?;
         let presets: Vec<&AsrPreset> = if self.names.is_empty() {
             presets().iter().collect()
         } else {

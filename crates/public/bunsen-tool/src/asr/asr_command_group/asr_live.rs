@@ -7,7 +7,6 @@ use crate::asr::{
     AsrLiveIo,
     Mode,
     whisper::WhisperFlags,
-    with_flags,
 };
 
 /// Transcribes the microphone, as it speaks, with a preset's model for the
@@ -49,11 +48,7 @@ impl AsrLiveCommand {
             .fit(&self.io.device, self.io.precision.load_policy())?;
         let run = self.preset.choose(Mode::Live, fit)?;
         self.whisper.check_family(run.family)?;
-        with_flags!(run.family, self.whisper, flags => self.io.run(
-            run.family,
-            &run.model,
-            &flags,
-            &run.streaming,
-        ))
+        self.io
+            .run(run.family, &run.model, &self.whisper, &run.streaming)
     }
 }

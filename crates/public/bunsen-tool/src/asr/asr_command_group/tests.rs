@@ -306,6 +306,10 @@ fn test_presets_parse() {
         &["presets", "show"],
         &["presets", "show", "en", "multi"],
         &["presets", "fetch", "--verify", "en"],
+        // Every command takes the logging flags.
+        &["presets", "list", "-v", "--ts"],
+        &["presets", "show", "-q", "en"],
+        &["presets", "fetch", "-v", "en"],
     ] {
         parse(&[&["transcribe"], argv].concat()).unwrap();
     }

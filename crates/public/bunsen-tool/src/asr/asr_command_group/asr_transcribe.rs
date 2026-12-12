@@ -7,7 +7,6 @@ use crate::asr::{
     AsrTranscribeIo,
     Mode,
     whisper::WhisperFlags,
-    with_flags,
 };
 
 /// Transcribes audio files with a preset's model for files, or with
@@ -40,12 +39,12 @@ impl AsrTranscribeCommand {
             .fit(&self.io.device, self.io.precision.load_policy())?;
         let run = self.preset.choose(Mode::Offline, fit)?;
         self.whisper.check_family(run.family)?;
-        with_flags!(run.family, self.whisper, flags => self.io.run(
+        self.io.run(
             run.family,
             &run.model,
-            &flags,
+            &self.whisper,
             &run.streaming,
             run.stamp.as_ref(),
-        ))
+        )
     }
 }

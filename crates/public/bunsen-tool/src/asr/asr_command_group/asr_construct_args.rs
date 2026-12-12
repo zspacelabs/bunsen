@@ -462,13 +462,12 @@ mod tests {
     }
 
     /// What `line` runs in `mode`: the preset, the need served, the model,
-    /// and the task the model runs; the family's flags parse.
+    /// and the task the model runs.
     fn ran(
         line: &[&str],
         mode: Mode,
     ) -> BunsenResult<(String, String, String, Task)> {
         let r = resolve(line, mode)?;
-        crate::asr::with_flags!(r.family, crate::asr::whisper::WhisperFlags::default(), _flags => ());
         assert_eq!(r.need.task, r.task(), "{line:?}");
         Ok((
             r.preset.clone(),

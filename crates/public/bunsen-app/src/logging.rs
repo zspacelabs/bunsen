@@ -120,7 +120,7 @@ impl LogPolicy {
 ///    ...
 /// }
 /// ```
-#[derive(clap::Args, Debug)]
+#[derive(clap::Args, Debug, Default)]
 pub struct LogArgs {
     /// Silence log messages.
     #[clap(short, long)]
