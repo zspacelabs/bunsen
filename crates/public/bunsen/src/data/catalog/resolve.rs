@@ -779,7 +779,7 @@ impl BunsenCatalogStack {
                 }
             }
         }
-        let memberships = self.group_closure(joined);
+        let memberships = self.membership_closure(Vec::new(), joined);
         let links: Vec<PresetLink<'_>> = chain
             .iter()
             .map(|l| PresetLink {

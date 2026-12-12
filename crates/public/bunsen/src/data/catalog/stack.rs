@@ -518,14 +518,22 @@ impl BunsenCatalogStack {
         &self,
         entry: EntryRef<'_>,
     ) -> Vec<CatalogName> {
+        let (scope, mut joins) = self.direct_groups_split(entry);
+        joins.splice(0..0, scope);
+        joins
+    }
+
+    /// [`direct_groups`](Self::direct_groups), split: the naming scope, when
+    /// it is a group, and the groups the entry joins.
+    pub(crate) fn direct_groups_split(
+        &self,
+        entry: EntryRef<'_>,
+    ) -> (Option<CatalogName>, Vec<CatalogName>) {
+        let scope = entry
+            .name()
+            .scope()
+            .filter(|scope| self.declaration(scope).is_some_and(|d| d.kind().is_group()));
         let mut out = Vec::new();
-        if let Some(scope) = entry.name().scope()
-            && self
-                .declaration(&scope)
-                .is_some_and(|d| d.kind().is_group())
-        {
-            out.push(scope);
-        }
         let mut join = |from: &CatalogName, refs: &mut dyn Iterator<Item = &CatalogRef>| {
             for r in refs {
                 if let Some(d) = self.resolve_ref(from, r)
@@ -548,27 +556,57 @@ impl BunsenCatalogStack {
             }
             _ => {}
         }
-        out
+        (scope, out)
     }
 
-    /// The membership closure of the groups `start`: each, and every group
-    /// it is in, transitively.
-    pub(crate) fn group_closure(
+    /// Every group reached from `naming`, the groups an entry is in by its
+    /// naming scope, and `joined`, the groups it joins. A group reached by
+    /// naming brings its own naming scope and its joins; a group reached by a
+    /// join brings its joins, but not its naming scope: joining a family
+    /// (`qwen/qwen3`) doesn't make a member of its publisher (`qwen`).
+    pub(crate) fn membership_closure(
         &self,
-        start: Vec<CatalogName>,
+        naming: Vec<CatalogName>,
+        joined: Vec<CatalogName>,
     ) -> BTreeSet<CatalogName> {
         let mut seen = BTreeSet::new();
-        let mut todo = start;
-        while let Some(name) = todo.pop() {
+        let mut climbed = BTreeSet::new();
+        let mut todo: Vec<(CatalogName, bool)> = naming
+            .into_iter()
+            .map(|n| (n, true))
+            .chain(joined.into_iter().map(|n| (n, false)))
+            .collect();
+        while let Some((name, by_naming)) = todo.pop() {
             let Some(decl) = self.declaration(&name) else {
                 continue;
             };
-            if !decl.kind().is_group() || !seen.insert(name) {
+            if !decl.kind().is_group() {
                 continue;
             }
-            todo.extend(self.direct_groups(decl));
+            let first = seen.insert(name.clone());
+            let climb = by_naming && climbed.insert(name);
+            if !first && !climb {
+                continue;
+            }
+            let (scope, joins) = self.direct_groups_split(decl);
+            if first {
+                todo.extend(joins.into_iter().map(|n| (n, false)));
+            }
+            if climb && let Some(scope) = scope {
+                todo.push((scope, true));
+            }
         }
         seen
+    }
+
+    /// The groups `entry` is in: its naming scope's, and its joins'
+    /// ([`membership_closure`](Self::membership_closure)).
+    pub(crate) fn memberships_of(
+        &self,
+        entry: EntryRef<'_>,
+    ) -> BTreeSet<CatalogName> {
+        let (scope, joins) = self.direct_groups_split(entry);
+        self.membership_closure(scope.into_iter().collect(), joins)
     }
 
     /// Every group the build `name` is in.
@@ -577,7 +615,7 @@ impl BunsenCatalogStack {
         name: &CatalogName,
     ) -> BTreeSet<CatalogName> {
         match self.declaration(name) {
-            Some(decl) => self.group_closure(self.direct_groups(decl)),
+            Some(decl) => self.memberships_of(decl),
             None => BTreeSet::new(),
         }
     }
@@ -1536,7 +1574,7 @@ impl BunsenCatalogStack {
         let Some(facet) = self.group_facet(entry) else {
             return Vec::new();
         };
-        let mut above = self.group_closure(self.direct_groups(entry));
+        let mut above = self.memberships_of(entry);
         above.remove(entry.name());
         above
             .iter()
@@ -1884,6 +1922,43 @@ mod tests {
         );
         let in_families = stack.builds_in_facet(&n("family"));
         assert_eq!(in_families.len(), stack.of_kind(EntryKind::Build).len());
+    }
+
+    /// A build that joins a family from another publisher's namespace is in
+    /// that family and its own publisher, not the family's publisher: a
+    /// join doesn't climb the joined group's naming scope.
+    #[test]
+    fn test_a_join_does_not_climb_the_joined_groups_scope() {
+        let mut stack = fixtures::example_stack().unwrap();
+        stack
+            .push_yaml(
+                "acme",
+                r#"
+acme:
+  $kind: namespace
+  $facet: publisher
+  $description: "Acme."
+  tiny:
+    $kind: build
+    $description: "A Qwen3, by Acme."
+    $template_class: /qwen/qwen3/hybrid
+    $join: [/qwen/qwen3]
+    $resources: { checkpoint: /qwen/qwen3/qwen3-0.6b/checkpoint, config: /qwen/qwen3/qwen3-0.6b/config, tokenizer: /qwen/qwen3/qwen3-0.6b/tokenizer }
+    parameters: 600000000
+"#,
+            )
+            .unwrap();
+        assert_eq!(
+            stack
+                .build_memberships(&n("acme/tiny"))
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            ["acme", "qwen/qwen3"]
+        );
+        let build = stack.resolve_build(&n("acme/tiny")).unwrap();
+        assert_eq!(build.tag("publisher"), Some(&serde_json::json!("acme")));
+        assert_eq!(build.tag("family"), Some(&serde_json::json!("qwen/qwen3")));
     }
 
     /// An entry's occurrences fall through the layers that touch it, the

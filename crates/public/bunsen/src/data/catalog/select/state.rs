@@ -373,7 +373,7 @@ impl SelectEnv<'_> {
             ),
             kind => {
                 let within = if kind.is_group() {
-                    self.stack.group_closure(self.stack.direct_groups(decl))
+                    self.stack.memberships_of(decl)
                 } else {
                     let mut scopes = BTreeSet::new();
                     let mut scope = name.scope();
