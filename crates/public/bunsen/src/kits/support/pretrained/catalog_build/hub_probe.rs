@@ -75,6 +75,13 @@ pub struct HubProbeRequest {
     /// Tag values, over the class's and the computed ones (`language`,
     /// `parameters`), in order.
     pub tags: Vec<(String, Value)>,
+
+    /// Slots bound to the repo's files by hand, `(slot, path)`, over the
+    /// files the slots' formats would pick.
+    pub files: Vec<(String, String)>,
+
+    /// The contract's argument slots, bound: `$args` (`geometry`, say).
+    pub args: Vec<(String, Value)>,
 }
 
 /// A Hub repo, at the commit its revision resolves to, as a probe reads it:
@@ -253,8 +260,21 @@ impl<'a> HubProbe<'a> {
         let mut resources = Vec::new();
         let mut slots = Vec::new();
         let lineage = self.stack.contract_lineage(&contract);
+        for (slot, _) in &request.files {
+            if !lineage.iter().any(|(_, c)| c.resources.contains_key(slot)) {
+                return Err(BunsenError::policy(format!(
+                    "`--file {slot}=…`: `{}` has no slot `{slot}`",
+                    request.contract
+                )));
+            }
+        }
         for (slot, spec) in lineage.iter().flat_map(|(_, c)| c.resources.iter()) {
-            match self.slot_resource(slot, &spec.formats)? {
+            let given = request
+                .files
+                .iter()
+                .find(|(s, _)| s == slot)
+                .map(|(_, f)| f.as_str());
+            match self.slot_resource(slot, &spec.formats, given)? {
                 Some(resource) => {
                     slots.push((slot.clone(), str_node(slot)));
                     resources.push((slot.clone(), resource));
@@ -276,7 +296,11 @@ impl<'a> HubProbe<'a> {
         }
 
         let mut tags: Vec<(String, Value)> = vec![("language".into(), serde_json::json!(["*"]))];
-        if let Some(parameters) = self.parameters()? {
+        let checkpoint = resources
+            .iter()
+            .find(|(slot, _)| slot == "checkpoint")
+            .map(|(_, node)| node);
+        if let Some(parameters) = self.parameters(checkpoint)? {
             tags.push(("parameters".into(), Value::from(parameters)));
         }
         for (tag, value) in &request.tags {
@@ -314,7 +338,15 @@ impl<'a> HubProbe<'a> {
             ));
         }
         for (tag, value) in tags {
-            build.push((tag, OrderedNode::Scalar(value)));
+            build.push((tag, OrderedNode::from_serialize(&value)?));
+        }
+        if !request.args.is_empty() {
+            let args = request
+                .args
+                .iter()
+                .map(|(k, v)| Ok((k.clone(), OrderedNode::from_serialize(v)?)))
+                .collect::<BunsenResult<Vec<_>>>()?;
+            build.push(("$args".into(), OrderedNode::Map(args)));
         }
         build.push((
             "$hub".into(),
@@ -371,63 +403,134 @@ impl<'a> HubProbe<'a> {
         Ok(kin)
     }
 
-    /// The resource for `slot`, from the repo's files: one of `formats`'
-    /// files, the first the repo holds; `None` when it holds none.
+    /// The resource for `slot`: the file `given` names, else the one file
+    /// of the repo's that the first of `formats` to take any takes (a
+    /// checkpoint's shards aside, which their index names); `None` when no
+    /// format takes any.
+    ///
+    /// Where a format takes several, the file named for the slot
+    /// (`config.json` for `config`) is it, else the one named `model` (the
+    /// Hub's weights); several still are an error naming them.
     fn slot_resource(
         &self,
         slot: &str,
         formats: &[String],
+        given: Option<&str>,
     ) -> BunsenResult<Option<OrderedNode>> {
-        for format in formats {
-            match format.as_str() {
-                "safetensors" if self.has(SAFETENSORS) => {
-                    return Ok(Some(resource_node(SAFETENSORS, format, None)));
-                }
-                "safetensors-index" if self.has(SAFETENSORS_INDEX) => {
-                    let shards = self.shards()?;
-                    return Ok(Some(resource_node(SAFETENSORS_INDEX, format, Some(shards))));
-                }
-                "safetensors" | "safetensors-index" => {}
-                other => {
-                    let file = if other == "json" {
-                        format!("{slot}.json")
-                    } else if other.contains('.') {
-                        other.to_string()
-                    } else {
-                        continue;
-                    };
-                    if self.has(&file) {
-                        return Ok(Some(resource_node(&file, format, None)));
-                    }
+        let declared = formats
+            .iter()
+            .map(|f| self.stack.expect_format(f))
+            .collect::<BunsenResult<Vec<_>>>()?;
+        let takes = || {
+            formats
+                .iter()
+                .map(|f| format!("`{f}`"))
+                .collect::<Vec<_>>()
+                .join(" or ")
+        };
+        if let Some(file) = given {
+            if !self.has(file) {
+                return Err(BunsenError::policy(format!(
+                    "`--file {slot}={file}`: {} has no `{file}`",
+                    self.repo.repo
+                )));
+            }
+            let format = declared.iter().find(|f| f.takes(file)).ok_or_else(|| {
+                BunsenError::policy(format!(
+                    "`--file {slot}={file}`: the slot takes {}, and none takes `{file}`",
+                    takes()
+                ))
+            })?;
+            return self.resource_for(file, format).map(Some);
+        }
+        let mut sharded = BTreeSet::new();
+        for index in self
+            .listing
+            .keys()
+            .filter(|p| p.ends_with(".safetensors.index.json"))
+        {
+            sharded.extend(self.shards(index)?);
+        }
+        for format in declared {
+            let candidates: Vec<&String> = self
+                .listing
+                .keys()
+                .filter(|p| format.takes(p) && !sharded.contains(*p))
+                .collect();
+            let stem = |p: &str| {
+                let name = p.rsplit('/').next().unwrap_or(p);
+                name.split('.').next().unwrap_or(name).to_string()
+            };
+            let pick = candidates
+                .iter()
+                .find(|p| stem(p) == slot)
+                .or_else(|| candidates.iter().find(|p| stem(p) == "model"))
+                .or_else(|| (candidates.len() == 1).then(|| &candidates[0]));
+            match pick {
+                Some(file) => return self.resource_for(file, format).map(Some),
+                None if candidates.is_empty() => {}
+                None => {
+                    return Err(BunsenError::policy(format!(
+                        "{}: the slot `{slot}` could be any of {} (`{}`): name one with \
+                         `--file {slot}=PATH`",
+                        self.repo.repo,
+                        candidates
+                            .iter()
+                            .map(|c| format!("`{c}`"))
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                        format.name
+                    )));
                 }
             }
         }
         Ok(None)
     }
 
-    /// The shards a safetensors index names, in order.
-    fn shards(&self) -> BunsenResult<Vec<String>> {
+    /// The resource for `file`, in `format`: an index's with its shards.
+    fn resource_for(
+        &self,
+        file: &str,
+        format: &crate::data::catalog::document::FormatEntry,
+    ) -> BunsenResult<OrderedNode> {
+        let shards = match format.name.as_str() {
+            "safetensors-index" => Some(self.shards(file)?),
+            _ => None,
+        };
+        Ok(resource_node(file, &format.name, shards))
+    }
+
+    /// The shards the safetensors index `index` names, in order.
+    fn shards(
+        &self,
+        index: &str,
+    ) -> BunsenResult<Vec<String>> {
         #[derive(Deserialize)]
         struct Index {
             weight_map: BTreeMap<String, String>,
         }
-        let bytes = self.file(SAFETENSORS_INDEX)?;
-        let index: Index = serde_json::from_slice(&bytes).map_err(|e| {
-            BunsenError::invalid_resource(format!("{SAFETENSORS_INDEX}: not an index: {e}"))
-        })?;
+        let bytes = self.file(index)?;
+        let index: Index = serde_json::from_slice(&bytes)
+            .map_err(|e| BunsenError::invalid_resource(format!("{index}: not an index: {e}")))?;
         let shards: BTreeSet<String> = index.weight_map.into_values().collect();
         Ok(shards.into_iter().collect())
     }
 
-    /// The parameters of the repo's safetensors checkpoint, from its
-    /// headers' shapes; `None` when it has none.
-    fn parameters(&self) -> BunsenResult<Option<u64>> {
-        let files = if self.has(SAFETENSORS) {
-            vec![SAFETENSORS.to_string()]
-        } else if self.has(SAFETENSORS_INDEX) {
-            self.shards()?
-        } else {
+    /// The parameters of `checkpoint`, a bound resource, from its
+    /// safetensors headers' shapes; `None` when it is no safetensors file
+    /// or index.
+    fn parameters(
+        &self,
+        checkpoint: Option<&OrderedNode>,
+    ) -> BunsenResult<Option<u64>> {
+        let Some(checkpoint) = checkpoint else {
             return Ok(None);
+        };
+        let file = checkpoint.string_field("$file")?.to_string();
+        let files = match checkpoint.string_field("$format")? {
+            "safetensors" => vec![file],
+            "safetensors-index" => self.shards(&file)?,
+            _ => return Ok(None),
         };
         let mut total = 0u64;
         for file in files {
@@ -443,12 +546,6 @@ impl<'a> HubProbe<'a> {
         Ok(Some(total))
     }
 }
-
-/// A single-file safetensors checkpoint.
-const SAFETENSORS: &str = "model.safetensors";
-
-/// A sharded safetensors checkpoint's index.
-const SAFETENSORS_INDEX: &str = "model.safetensors.index.json";
 
 /// The template classes and families a contract's builds are of.
 #[derive(Default)]
@@ -536,24 +633,28 @@ mod tests {
 
     /// A Qwen3 repo on a fake Hub, at `COMMIT`.
     fn remote() -> FakeRemote {
+        remote_with(&[])
+    }
+
+    /// [`remote`], its repo holding `extra` too.
+    fn remote_with(extra: &[(&str, &'static [u8])]) -> FakeRemote {
         let repo = HubRepo::new("Acme/Qwen3-Tiny", COMMIT);
         let weights: &'static [u8] = Box::leak(checkpoint().into_boxed_slice());
-        let mut remote = FakeRemote::default().with_repo(
-            &repo,
-            &[
-                ("config.json", br#"{"torch_dtype": "bfloat16"}"#),
-                ("tokenizer.json", b"{}"),
-                (
-                    "tokenizer_config.json",
-                    br#"{"chat_template": "{{ messages }}"}"#,
-                ),
-                (
-                    "generation_config.json",
-                    br#"{"eos_token_id": [7], "temperature": 0.6}"#,
-                ),
-            ],
-            &[("model.safetensors", weights)],
-        );
+        let mut small: Vec<(&str, &[u8])> = extra.to_vec();
+        small.extend_from_slice(&[
+            ("config.json", br#"{"torch_dtype": "bfloat16"}"#),
+            ("tokenizer.json", b"{}"),
+            (
+                "tokenizer_config.json",
+                br#"{"chat_template": "{{ messages }}"}"#,
+            ),
+            (
+                "generation_config.json",
+                br#"{"eos_token_id": [7], "temperature": 0.6}"#,
+            ),
+        ]);
+        let mut remote =
+            FakeRemote::default().with_repo(&repo, &small, &[("model.safetensors", weights)]);
         remote.bodies.insert(
             HubRepo::new("Acme/Qwen3-Tiny", "main").info_url_at(HUB_ORIGIN),
             format!(r#"{{"sha": "{COMMIT}", "cardData": {{"license": "apache-2.0"}}}}"#)
@@ -653,5 +754,57 @@ mod tests {
             })
             .unwrap_err();
         assert!(err.to_string().contains("`publisher/build`"), "{err}");
+    }
+
+    /// A slot two files of its format could fill, neither named for it,
+    /// needs `--file`; `--file` binds the slot to a file its formats take,
+    /// and refuses one they don't or the repo lacks; `--arg` binds an
+    /// argument slot.
+    #[test]
+    fn test_files_and_args() {
+        let stack = builtin_stack().unwrap();
+        // More JSON files the `config` slot's `json` format takes.
+        let remote = remote_with(&[("other.json", b"{}"), ("more.json", b"{}")]);
+        let probe = HubProbe::open(&remote, &stack, "Acme/Qwen3-Tiny", "main").unwrap();
+        // `config.json` is named for the slot, so it still binds.
+        probe.build(&request()).unwrap();
+
+        let refused = |files: Vec<(&str, &str)>| {
+            probe
+                .build(&HubProbeRequest {
+                    files: files
+                        .into_iter()
+                        .map(|(a, b)| (a.to_string(), b.to_string()))
+                        .collect(),
+                    ..request()
+                })
+                .unwrap_err()
+                .to_string()
+        };
+        assert!(refused(vec![("config", "missing.json")]).contains("has no `missing.json`"));
+        assert!(
+            refused(vec![("config", "model.safetensors")]).contains("none takes"),
+            "a file the slot's formats don't take"
+        );
+        assert!(refused(vec![("nope", "config.json")]).contains("has no slot `nope`"));
+        let layer = probe
+            .build(&HubProbeRequest {
+                files: vec![("config".into(), "other.json".into())],
+                ..request()
+            })
+            .unwrap();
+        let config = layer
+            .at(&["acme".into(), "qwen3-tiny".into(), "config".into()])
+            .unwrap();
+        assert_eq!(config.string_field("$file").unwrap(), "other.json");
+
+        let layer = probe
+            .build(&HubProbeRequest {
+                args: vec![("geometry".into(), serde_json::json!({"layers": 4}))],
+                ..request()
+            })
+            .unwrap_err();
+        // `qwen3-lm` takes no arguments: the import refuses one.
+        assert!(format!("{layer:#}").contains("geometry"), "{layer:#}");
     }
 }
