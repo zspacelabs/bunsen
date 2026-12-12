@@ -7,12 +7,10 @@ timm:
   # BEGIN `cargo catalog timm-rows`: generated, don't edit by hand.
   cait_xxs24_224.fb_dist_in1k:
     $kind: build
+    $template_class: /cait/cait_xxs24_224
     $description: "timm's `cait_xxs24_224`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/cait_xxs24_224.fb_dist_in1k
-    $contract: cait-classifier
-    $join:
-      - cait
     $hub:
       $repo: timm/cait_xxs24_224.fb_dist_in1k
       $revision: 9ad79270f9b75b6d9f2afb74a94e38046eae7f83
@@ -31,12 +29,10 @@ timm:
       $format: json
   cait_xxs24_384.fb_dist_in1k:
     $kind: build
+    $template_class: /cait/cait_xxs24_384
     $description: "timm's `cait_xxs24_384`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/cait_xxs24_384.fb_dist_in1k
-    $contract: cait-classifier
-    $join:
-      - cait
     $hub:
       $repo: timm/cait_xxs24_384.fb_dist_in1k
       $revision: bc066d9a207893cd2bdc8eabcae5177268862b80
@@ -55,12 +51,10 @@ timm:
       $format: json
   cait_xxs36_224.fb_dist_in1k:
     $kind: build
+    $template_class: /cait/cait_xxs36_224
     $description: "timm's `cait_xxs36_224`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/cait_xxs36_224.fb_dist_in1k
-    $contract: cait-classifier
-    $join:
-      - cait
     $hub:
       $repo: timm/cait_xxs36_224.fb_dist_in1k
       $revision: 9bcb1760a744875ae18af7256a910bf4940b1d8c
@@ -79,12 +73,10 @@ timm:
       $format: json
   cait_xxs36_384.fb_dist_in1k:
     $kind: build
+    $template_class: /cait/cait_xxs36_384
     $description: "timm's `cait_xxs36_384`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/cait_xxs36_384.fb_dist_in1k
-    $contract: cait-classifier
-    $join:
-      - cait
     $hub:
       $repo: timm/cait_xxs36_384.fb_dist_in1k
       $revision: a537e19ff2d95fad366c8e75375bc1efc1998286
@@ -103,12 +95,10 @@ timm:
       $format: json
   cait_xs24_384.fb_dist_in1k:
     $kind: build
+    $template_class: /cait/cait_xs24_384
     $description: "timm's `cait_xs24_384`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/cait_xs24_384.fb_dist_in1k
-    $contract: cait-classifier
-    $join:
-      - cait
     $hub:
       $repo: timm/cait_xs24_384.fb_dist_in1k
       $revision: 151e9c01f3377b496481c77d07e53a7ddeeaec28
@@ -127,12 +117,10 @@ timm:
       $format: json
   cait_s24_224.fb_dist_in1k:
     $kind: build
+    $template_class: /cait/cait_s24_224
     $description: "timm's `cait_s24_224`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/cait_s24_224.fb_dist_in1k
-    $contract: cait-classifier
-    $join:
-      - cait
     $hub:
       $repo: timm/cait_s24_224.fb_dist_in1k
       $revision: c5a28e40a114b1075123e87f0edeb5fdd7252659
@@ -151,12 +139,10 @@ timm:
       $format: json
   cait_s24_384.fb_dist_in1k:
     $kind: build
+    $template_class: /cait/cait_s24_384
     $description: "timm's `cait_s24_384`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/cait_s24_384.fb_dist_in1k
-    $contract: cait-classifier
-    $join:
-      - cait
     $hub:
       $repo: timm/cait_s24_384.fb_dist_in1k
       $revision: 2a84b98a6e6f62dd2f315ff6bfc29a35d0e071ac
@@ -175,12 +161,10 @@ timm:
       $format: json
   cait_s36_384.fb_dist_in1k:
     $kind: build
+    $template_class: /cait/cait_s36_384
     $description: "timm's `cait_s36_384`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/cait_s36_384.fb_dist_in1k
-    $contract: cait-classifier
-    $join:
-      - cait
     $hub:
       $repo: timm/cait_s36_384.fb_dist_in1k
       $revision: 45a3ae5a10e0993b38f9739f5498539d8593b12f
@@ -199,12 +183,10 @@ timm:
       $format: json
   cait_m36_384.fb_dist_in1k:
     $kind: build
+    $template_class: /cait/cait_m36_384
     $description: "timm's `cait_m36_384`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/cait_m36_384.fb_dist_in1k
-    $contract: cait-classifier
-    $join:
-      - cait
     $hub:
       $repo: timm/cait_m36_384.fb_dist_in1k
       $revision: 986728e11ce819a60948a90c63fcce59638302e0
@@ -223,12 +205,10 @@ timm:
       $format: json
   cait_m48_448.fb_dist_in1k:
     $kind: build
+    $template_class: /cait/cait_m48_448
     $description: "timm's `cait_m48_448`, its `fb_dist_in1k` weights."
     $license: apache-2.0
     $origin: https://huggingface.co/timm/cait_m48_448.fb_dist_in1k
-    $contract: cait-classifier
-    $join:
-      - cait
     $hub:
       $repo: timm/cait_m48_448.fb_dist_in1k
       $revision: fa9c91dfd61e97cf65cdc05652ccc3ba214e07fb
@@ -250,3 +230,424 @@ cait:
   $kind: namespace
   $facet: family
   $description: CaiT ImageNet classifiers.
+
+  cait_m36_384:
+    $kind: template_class
+    $description: "timm's `cait_m36_384`."
+    $contract: cait-classifier
+    $join: [/cait]
+    architecture: cait_m36_384
+    $args:
+      geometry:
+        class_depth: 2
+        class_mlp_ratio: 4.0
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 36
+          drop_rate: 0.0
+          embed_dim: 768
+          embed_norm: false
+          fc_norm: false
+          final_norm: true
+          global_pool: Token
+          image_size: 384
+          in_channels: 3
+          layer_scale: true
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: false
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-06
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 16
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+  cait_m48_448:
+    $kind: template_class
+    $description: "timm's `cait_m48_448`."
+    $contract: cait-classifier
+    $join: [/cait]
+    architecture: cait_m48_448
+    $args:
+      geometry:
+        class_depth: 2
+        class_mlp_ratio: 4.0
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 48
+          drop_rate: 0.0
+          embed_dim: 768
+          embed_norm: false
+          fc_norm: false
+          final_norm: true
+          global_pool: Token
+          image_size: 448
+          in_channels: 3
+          layer_scale: true
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: false
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-06
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 16
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+  cait_s24_224:
+    $kind: template_class
+    $description: "timm's `cait_s24_224`."
+    $contract: cait-classifier
+    $join: [/cait]
+    architecture: cait_s24_224
+    $args:
+      geometry:
+        class_depth: 2
+        class_mlp_ratio: 4.0
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 24
+          drop_rate: 0.0
+          embed_dim: 384
+          embed_norm: false
+          fc_norm: false
+          final_norm: true
+          global_pool: Token
+          image_size: 224
+          in_channels: 3
+          layer_scale: true
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: false
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-06
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 8
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+  cait_s24_384:
+    $kind: template_class
+    $description: "timm's `cait_s24_384`."
+    $contract: cait-classifier
+    $join: [/cait]
+    architecture: cait_s24_384
+    $args:
+      geometry:
+        class_depth: 2
+        class_mlp_ratio: 4.0
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 24
+          drop_rate: 0.0
+          embed_dim: 384
+          embed_norm: false
+          fc_norm: false
+          final_norm: true
+          global_pool: Token
+          image_size: 384
+          in_channels: 3
+          layer_scale: true
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: false
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-06
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 8
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+  cait_s36_384:
+    $kind: template_class
+    $description: "timm's `cait_s36_384`."
+    $contract: cait-classifier
+    $join: [/cait]
+    architecture: cait_s36_384
+    $args:
+      geometry:
+        class_depth: 2
+        class_mlp_ratio: 4.0
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 36
+          drop_rate: 0.0
+          embed_dim: 384
+          embed_norm: false
+          fc_norm: false
+          final_norm: true
+          global_pool: Token
+          image_size: 384
+          in_channels: 3
+          layer_scale: true
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: false
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-06
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 8
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+  cait_xs24_384:
+    $kind: template_class
+    $description: "timm's `cait_xs24_384`."
+    $contract: cait-classifier
+    $join: [/cait]
+    architecture: cait_xs24_384
+    $args:
+      geometry:
+        class_depth: 2
+        class_mlp_ratio: 4.0
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 24
+          drop_rate: 0.0
+          embed_dim: 288
+          embed_norm: false
+          fc_norm: false
+          final_norm: true
+          global_pool: Token
+          image_size: 384
+          in_channels: 3
+          layer_scale: true
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: false
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-06
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 6
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+  cait_xxs24_224:
+    $kind: template_class
+    $description: "timm's `cait_xxs24_224`."
+    $contract: cait-classifier
+    $join: [/cait]
+    architecture: cait_xxs24_224
+    $args:
+      geometry:
+        class_depth: 2
+        class_mlp_ratio: 4.0
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 24
+          drop_rate: 0.0
+          embed_dim: 192
+          embed_norm: false
+          fc_norm: false
+          final_norm: true
+          global_pool: Token
+          image_size: 224
+          in_channels: 3
+          layer_scale: true
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: false
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-06
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 4
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+  cait_xxs24_384:
+    $kind: template_class
+    $description: "timm's `cait_xxs24_384`."
+    $contract: cait-classifier
+    $join: [/cait]
+    architecture: cait_xxs24_384
+    $args:
+      geometry:
+        class_depth: 2
+        class_mlp_ratio: 4.0
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 24
+          drop_rate: 0.0
+          embed_dim: 192
+          embed_norm: false
+          fc_norm: false
+          final_norm: true
+          global_pool: Token
+          image_size: 384
+          in_channels: 3
+          layer_scale: true
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: false
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-06
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 4
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+  cait_xxs36_224:
+    $kind: template_class
+    $description: "timm's `cait_xxs36_224`."
+    $contract: cait-classifier
+    $join: [/cait]
+    architecture: cait_xxs36_224
+    $args:
+      geometry:
+        class_depth: 2
+        class_mlp_ratio: 4.0
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 36
+          drop_rate: 0.0
+          embed_dim: 192
+          embed_norm: false
+          fc_norm: false
+          final_norm: true
+          global_pool: Token
+          image_size: 224
+          in_channels: 3
+          layer_scale: true
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: false
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-06
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 4
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false
+  cait_xxs36_384:
+    $kind: template_class
+    $description: "timm's `cait_xxs36_384`."
+    $contract: cait-classifier
+    $join: [/cait]
+    architecture: cait_xxs36_384
+    $args:
+      geometry:
+        class_depth: 2
+        class_mlp_ratio: 4.0
+        vit:
+          act: Gelu
+          backbone: null
+          class_token: true
+          depth: 36
+          drop_rate: 0.0
+          embed_dim: 192
+          embed_norm: false
+          fc_norm: false
+          final_norm: true
+          global_pool: Token
+          image_size: 384
+          in_channels: 3
+          layer_scale: true
+          mlp_layer: Mlp
+          mlp_ratio: 4.0
+          no_embed_class: false
+          norm:
+            Layer:
+              bias: true
+              d_model: 0
+              epsilon: 1.0e-06
+          norm_placement: Pre
+          num_classes: 1000
+          num_heads: 4
+          patch_size: 16
+          pre_norm: false
+          proj_bias: true
+          qkv_bias: true
+          reg_tokens: 0
+          scale_attn_norm: false
+          scale_mlp_norm: false

@@ -57,6 +57,15 @@ impl ImageKitContract for SwinV2ContractConfig {
         swin_v2_contract_config(config)
     }
 
+    fn with_timm_config(
+        self,
+        config: &TimmModelConfigMirror,
+    ) -> BunsenResult<Self> {
+        crate::kits::images::classification::swin::v2::interop::timm::with_swin_v2_timm_config(
+            self, config,
+        )
+    }
+
     fn load(
         loaded: &LoadedResourceSet,
         config: &Self,
