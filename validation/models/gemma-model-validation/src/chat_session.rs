@@ -12,7 +12,7 @@ use bunsen::{
 use bunsen_tool::chat::{
     ChatModel,
     ChatSessionConfig,
-    GemmaChat,
+    LmChat,
     StopReason,
 };
 
@@ -30,7 +30,7 @@ fn check_row(row: &str) {
     let _memory = DeviceMemoryGuard::new(&device);
     let fixture = chat_replies_reference();
     let chat = Arc::new(ChatModel::new(
-        GemmaChat::from_construct(load_construct(row, &device)).unwrap(),
+        LmChat::from_construct(load_construct(row, &device)).unwrap(),
     ));
 
     for session_record in &fixture[row] {

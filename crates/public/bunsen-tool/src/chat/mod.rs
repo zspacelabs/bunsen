@@ -7,11 +7,11 @@
 //!
 //! - [`ChatModel`] and [`ChatSession`]: the shared, immutable half of a chat (a
 //!   loaded checkpoint and its files) and one conversation (its messages and
-//!   the cache that holds them), over a [`ChatBackend`]: the checkpoint's
-//!   model, and what turns a conversation into its ids and its ids into text
-//!   ([`LmChat`], a stacked language model's: [`Qwen3Chat`], [`GemmaChat`],
-//!   [`LlamaChat`], [`Qwen3_5Chat`], [`OlmoChat`]). [`send`](ChatSession::send)
-//!   streams a reply through
+//!   the cache that holds them), over an [`LmChat`]: the checkpoint's model,
+//!   type-erased
+//!   ([`DynCachedLm`](bunsen::kits::language::generation::driver::DynCachedLm)),
+//!   whatever its kit, and what turns a conversation into its ids and its ids
+//!   into text. [`send`](ChatSession::send) streams a reply through
 //!   [`decode_cached_observed`](bunsen::kits::support::decoding::decode_cached_observed),
 //!   and prefills only what the cache does not already hold.
 //! - [`search_config`]: the search a checkpoint's generation policy says;
@@ -23,9 +23,8 @@
 //!   a [`Tokenizer`](bunsen::kits::support::tokens::Tokenizer).
 //! - [`ChatTemplate`] and [`ChatMessage`]: a checkpoint's chat template, a
 //!   conversation rendered as `transformers` renders it.
-//! - [`NanoChatChat`] and [`NanoChatLayout`]: a nanochat checkpoint's chat,
-//!   through its tokenizer, and upstream's conversation layout, as upstream
-//!   renders it.
+//! - [`NanoChatLayout`]: a nanochat checkpoint's chat, through its tokenizer,
+//!   and upstream's conversation layout, as upstream renders it.
 //!
 //! - [`choose_checkpoint`]: the checkpoint a command chooses, by its `--model`s
 //!   and its selection and preset flags, among every family's builds in the
@@ -63,7 +62,6 @@ pub use chat_command_group::*;
 pub use chat_model_family_flags::*;
 pub use chat_select::*;
 pub use generation::*;
-pub use nanochat_chat::*;
 pub use nanochat_layout::*;
 pub use sampling_args::*;
 pub use session::*;
