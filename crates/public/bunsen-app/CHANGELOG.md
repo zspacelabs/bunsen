@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.48.0](https://github.com/zspacelabs/bunsen/compare/bunsen-app-v0.47.0...bunsen-app-v0.48.0) - 2026-12-12
+
+### Added
+
+- *(catalog)* [**breaking**] the process catalog, and `--catalog-ext-path` / `--catalog-ext-yaml` ([#1405](https://github.com/zspacelabs/bunsen/pull/1405))
+- *(bunsen-app)* [**breaking**] one `PresetArgs`; `--preset a,b` and `--on`/`--off` everywhere ([#1384](https://github.com/zspacelabs/bunsen/pull/1384))
+- *(bunsen-app)* `ModelRunArgs`, a model run's four flag groups as one ([#1382](https://github.com/zspacelabs/bunsen/pull/1382))
+
+### Other
+
+- *(bunsen-tool)* [**breaking**] Whisper's flags are the only ASR family flags ([#1404](https://github.com/zspacelabs/bunsen/pull/1404))
+- *(bunsen)* [**breaking**] model selection's clap-free half in core, its flags in `bunsen-app` ([#1402](https://github.com/zspacelabs/bunsen/pull/1402))
+- *(bunsen)* [**breaking**] one rendering of a build's presets, facts and dtypes ([#1388](https://github.com/zspacelabs/bunsen/pull/1388))
+
 ## [0.47.0](https://github.com/zspacelabs/bunsen/compare/bunsen-app-v0.46.0...bunsen-app-v0.47.0) - 2026-12-03
 
 ### Added

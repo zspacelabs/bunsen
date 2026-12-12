@@ -59,7 +59,7 @@ burn = { workspace = true }
 # weights transfer, the tokenizers every chat family, `decide` and Whisper
 # read text through (`tokenizer`), and `catalog-build`, which `probe` builds
 # an extension with. `speech` adds the speech kits.
-bunsen = { version = "0.47.0", path = "../bunsen", default-features = false, features = [
+bunsen = { version = "0.48.0", path = "../bunsen", default-features = false, features = [
     "kits",
     "store",
     "cache",
@@ -68,7 +68,7 @@ bunsen = { version = "0.47.0", path = "../bunsen", default-features = false, fea
     "images",
     "catalog-build",
 ] }
-bunsen-app = { version = "0.47.0", path = "../bunsen-app" }
+bunsen-app = { version = "0.48.0", path = "../bunsen-app" }
 clap = { workspace = true, features = ["derive"] }
 cpal = { workspace = true, optional = true }
 ctrlc = { workspace = true, optional = true }
