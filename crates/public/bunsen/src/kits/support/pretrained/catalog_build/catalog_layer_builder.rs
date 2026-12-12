@@ -20,7 +20,9 @@ use super::{
 use crate::{
     data::{
         catalog::{
+            BunsenCatalogStack,
             CatalogErrorExt,
+            CatalogName,
             document::OrderedNode,
         },
         resources::hub::{
@@ -75,9 +77,16 @@ const COMMON: &str = "$common";
 ///   probe reads the resource bound to the slot `$resource` and patches the
 ///   build's `$presets`, into `$common` or the presets `$into` names. What
 ///   probes find accumulates ([`accumulate_probed`]), and the source's own
-///   patches are laid over it as merge patches.
+///   patches are laid over it as merge patches. A build that states none runs
+///   its template class's: the nearest in the class's chain that states any,
+///   which the layer keeps (a tool probes a build of the class with them). A
+///   class's probe of a slot the build binds no resource to is skipped: the
+///   build doesn't ship that file.
 pub struct CatalogLayerBuilder<'a> {
     remote: &'a dyn CatalogRemote,
+    /// The layers below, where a build's template class is looked up when
+    /// the source doesn't hold it.
+    base: Option<&'a BunsenCatalogStack>,
     verify_remote: bool,
     /// The Hub mirror set the layers below declare, tried in order for every
     /// Hub listing and file; the Hub's own origin when empty.
@@ -92,6 +101,12 @@ pub struct CatalogLayerBuilder<'a> {
 struct PendingBuild {
     path: Vec<String>,
     probes: Vec<ProbeSpec>,
+    /// The template class it names, when it states no probes of its own:
+    /// its probes are the class's.
+    class: Option<String>,
+    /// Whether its probes are its class's: one of a slot it binds no
+    /// resource to is skipped (the file is one this build doesn't ship).
+    from_class: bool,
 }
 
 impl<'a> CatalogLayerBuilder<'a> {
@@ -103,11 +118,22 @@ impl<'a> CatalogLayerBuilder<'a> {
     ) -> Self {
         Self {
             remote,
+            base: None,
             verify_remote,
             origins: Vec::new(),
             listings: BTreeMap::new(),
             fetched: BTreeMap::new(),
         }
+    }
+
+    /// The builder, over the layers `base`: a build whose template class
+    /// isn't in its source takes the class's probes from there.
+    pub fn with_base(
+        mut self,
+        base: &'a BunsenCatalogStack,
+    ) -> Self {
+        self.base = Some(base);
+        self
     }
 
     /// The builder, fetching from the Hub mirror set `origins` in order.
@@ -181,6 +207,12 @@ impl<'a> CatalogLayerBuilder<'a> {
 
         let mut pending = Vec::new();
         expand_builds(&mut source, &mut Vec::new(), &mut pending)?;
+        for build in &mut pending {
+            if let Some(class) = build.class.take() {
+                build.probes = class_probes(&source, &build.path, &class, self.base)
+                    .map_err(|e| format!("{}: {e}", build.path.join("/")))?;
+            }
+        }
         self.fill_resources(&mut source, &mut Vec::new())?;
         for build in &pending {
             self.finish_build(&mut source, build)
@@ -456,6 +488,9 @@ impl<'a> CatalogLayerBuilder<'a> {
         if !pending.probes.is_empty() {
             let probes = builtin_probes();
             for spec in &pending.probes {
+                if pending.from_class && !binds(root, &pending.path, &spec.slot) {
+                    continue;
+                }
                 let at = format!("the {} probe of `{}`", spec.probe, spec.slot);
                 let bytes = self
                     .slot_bytes(root, &pending.path, &spec.slot)
@@ -576,10 +611,15 @@ fn expand_builds(
         }
         path.push(key.clone());
         let at = path.join("/");
-        for builder_key in ["$hub", "$probes"] {
-            if child.kind() != Some("build") && child.get(builder_key).is_some() {
-                return Err(format!("{at}: only a build writes `{builder_key}`"));
-            }
+        if child.kind() != Some("build") && child.get("$hub").is_some() {
+            return Err(format!("{at}: only a build writes `$hub`"));
+        }
+        if !matches!(child.kind(), Some("build" | "template_class"))
+            && child.get("$probes").is_some()
+        {
+            return Err(format!(
+                "{at}: only a build or a template class writes `$probes`"
+            ));
         }
         if child.kind() == Some("build") {
             if let Some(hub) = child.take("$hub") {
@@ -604,14 +644,24 @@ fn expand_builds(
                      revisions` writes it"
                 ));
             }
-            let probes = match child.take("$probes") {
-                Some(probes) => read_probes(&probes.clone().into_value())
-                    .map_err(|e| format!("{at}: `$probes`: {e}"))?,
-                None => Vec::new(),
+            let (probes, class) = match child.take("$probes") {
+                Some(probes) => (
+                    read_probes(&probes.clone().into_value())
+                        .map_err(|e| format!("{at}: `$probes`: {e}"))?,
+                    None,
+                ),
+                None => (
+                    Vec::new(),
+                    child
+                        .string_opt("$template_class")
+                        .map_err(|e| format!("{at}: {}", e.problem_message()))?,
+                ),
             };
             pending.push(PendingBuild {
                 path: path.clone(),
                 probes,
+                from_class: class.is_some(),
+                class,
             });
         }
         expand_builds(child, path, pending)?;
@@ -621,46 +671,97 @@ fn expand_builds(
 }
 
 fn read_probes(value: &Value) -> Result<Vec<ProbeSpec>, String> {
-    let Value::Array(items) = value else {
-        return Err("a list of probes".into());
+    serde_json::from_value(value.clone()).map_err(|e| e.to_string())
+}
+
+/// Whether the build at `build` binds a resource to `slot`.
+fn binds(
+    root: &OrderedNode,
+    build: &[String],
+    slot: &str,
+) -> bool {
+    root.at(build)
+        .and_then(|b| b.get("$resources"))
+        .and_then(|r| r.get(slot))
+        .is_some()
+}
+
+/// The probes of the class `class` names from the build at `build`: those of
+/// the nearest class in its chain that states any. A class is looked up from
+/// the build's scope outward, in `root`, else in `base`.
+fn class_probes(
+    root: &OrderedNode,
+    build: &[String],
+    class: &str,
+    base: Option<&BunsenCatalogStack>,
+) -> Result<Vec<ProbeSpec>, String> {
+    let mut scope = build[..build.len().saturating_sub(1)].to_vec();
+    let mut reference = class.to_string();
+    // A chain is short; a cycle is the stack's to refuse.
+    for _ in 0..64 {
+        let Some((path, node)) = find_class(root, &scope, &reference) else {
+            return Ok(base_class_probes(base, &scope, &reference));
+        };
+        if let Some(probes) = node.get("$probes") {
+            return read_probes(&probes.clone().into_value())
+                .map_err(|e| format!("`{}`: `$probes`: {e}", path.join("/")));
+        }
+        match node.string_opt("$base") {
+            Ok(Some(next)) => {
+                scope = path[..path.len() - 1].to_vec();
+                reference = next;
+            }
+            _ => return Ok(Vec::new()),
+        }
+    }
+    Ok(Vec::new())
+}
+
+/// The template class `reference` names from `scope`, in `root`: its path
+/// and node, looked up from `scope` outward.
+fn find_class<'n>(
+    root: &'n OrderedNode,
+    scope: &[String],
+    reference: &str,
+) -> Option<(Vec<String>, &'n OrderedNode)> {
+    let segments: Vec<String> = reference
+        .trim_start_matches('/')
+        .split('/')
+        .map(str::to_string)
+        .collect();
+    (0..=scope.len()).rev().find_map(|depth| {
+        let mut path = scope[..depth].to_vec();
+        path.extend(segments.iter().cloned());
+        root.at(&path)
+            .filter(|node| node.kind() == Some("template_class"))
+            .map(|node| (path, node))
+    })
+}
+
+/// The probes of the class `reference` names from `scope`, in `base`, from
+/// `scope` outward; none when `base` has no such class.
+fn base_class_probes(
+    base: Option<&BunsenCatalogStack>,
+    scope: &[String],
+    reference: &str,
+) -> Vec<ProbeSpec> {
+    let Some(stack) = base else {
+        return Vec::new();
     };
-    items
-        .iter()
-        .map(|item| {
-            let Value::Object(fields) = item else {
-                return Err("a probe is a map".to_string());
-            };
-            for key in fields.keys() {
-                if !["$probe", "$resource", "$into", "$token"].contains(&key.as_str()) {
-                    return Err(format!(
-                        "`{key}`: a probe writes `$probe`, `$resource`, `$into` and `$token`"
-                    ));
-                }
+    let reference = reference.trim_start_matches('/');
+    (0..=scope.len())
+        .rev()
+        .find_map(|depth| {
+            let mut name = scope[..depth].join("/");
+            if !name.is_empty() {
+                name.push('/');
             }
-            let text = |key: &str| {
-                fields
-                    .get(key)
-                    .and_then(Value::as_str)
-                    .map(str::to_string)
-                    .ok_or_else(|| format!("a probe writes `{key}`"))
-            };
-            let into: Vec<String> =
-                serde_json::from_value(fields.get("$into").cloned().unwrap_or(Value::Null))
-                    .map_err(|_| "`$into` is a list of `$common` and preset names".to_string())?;
-            if into.is_empty() {
-                return Err("`$into` names at least one place".into());
-            }
-            Ok(ProbeSpec {
-                probe: text("$probe")?,
-                slot: text("$resource")?,
-                into,
-                token: fields
-                    .get("$token")
-                    .and_then(Value::as_str)
-                    .map(str::to_string),
-            })
+            name.push_str(reference);
+            let name = CatalogName::parse(&name).ok()?;
+            stack.resolve_template_class(&name).ok()
         })
-        .collect()
+        .map(|class| class.probes)
+        .unwrap_or_default()
 }
 
 fn hub_repo(value: &Value) -> Result<HubRepo, String> {
@@ -941,6 +1042,95 @@ o:
         assert_eq!(value(&built, "o/m/config/$size"), CONFIG.len());
         assert!(at(&built, "o/m/config").get("$dtype").is_none());
         assert_eq!(value(&built, "o/vocabulary/$size"), 5);
+    }
+
+    /// The layer with the build's probes moved to a template class `c` it
+    /// names, which `$base`s `root`.
+    fn class_layer() -> String {
+        layer()
+            .replace(
+                "    $probes:\n      - { $probe: generation_config, $resource: generation_config, $into: [$common, thinking] }\n",
+                "    $template_class: c\n",
+            )
+            .replace(
+                "  vocabulary:\n",
+                "  root: { $kind: template_class, $description: Root. }\n  c:\n    $kind: template_class\n    $description: C.\n    $base: root\n    $probes:\n      - { $probe: generation_config, $resource: generation_config, $into: [$common, thinking] }\n  vocabulary:\n",
+            )
+    }
+
+    /// A build that states no probes runs its template class's, found from
+    /// its scope; the class keeps them in the layer. A class that states
+    /// none takes its base's.
+    #[test]
+    fn test_a_build_runs_its_class_probes() {
+        let own = build(&fake(), &layer()).unwrap();
+        let classed = build(&fake(), &class_layer()).unwrap();
+        assert_eq!(value(&classed, "o/m/$presets"), value(&own, "o/m/$presets"));
+        assert_eq!(
+            value(&classed, "o/c/$probes")[0]["$probe"],
+            "generation_config"
+        );
+
+        let based = class_layer()
+            .replace("    $template_class: c\n", "    $template_class: d\n")
+            .replace(
+                "  vocabulary:\n",
+                "  d: { $kind: template_class, $description: D., $base: c }\n  vocabulary:\n",
+            );
+        let built = build(&fake(), &based).unwrap();
+        assert_eq!(value(&built, "o/m/$presets"), value(&own, "o/m/$presets"));
+    }
+
+    /// A class's probe of a slot the build binds no resource to is skipped;
+    /// a build's own is refused.
+    #[test]
+    fn test_a_class_probe_of_an_unbound_slot_is_skipped() {
+        let extra =
+            "      - { $probe: chat_template, $resource: tokenizer_config, $into: [$common] }\n";
+        let classed = class_layer().replace(
+            "      - { $probe: generation_config, $resource: generation_config, $into: [$common, thinking] }\n  vocabulary:",
+            &format!("      - {{ $probe: generation_config, $resource: generation_config, $into: [$common, thinking] }}\n{extra}  vocabulary:"),
+        );
+        assert_ne!(classed, class_layer());
+        let own = build(&fake(), &layer()).unwrap();
+        let built = build(&fake(), &classed).unwrap();
+        assert_eq!(value(&built, "o/m/$presets"), value(&own, "o/m/$presets"));
+
+        let stated = layer().replace(
+            "      - { $probe: generation_config, $resource: generation_config, $into: [$common, thinking] }\n    $presets",
+            &format!("      - {{ $probe: generation_config, $resource: generation_config, $into: [$common, thinking] }}\n{extra}    $presets"),
+        );
+        assert_ne!(stated, layer());
+        let err = build(&fake(), &stated).unwrap_err();
+        assert!(
+            err.contains("binds no resource to the slot `tokenizer_config`"),
+            "{err}"
+        );
+    }
+
+    /// A class the source doesn't hold is looked up in the layers below.
+    #[test]
+    fn test_a_class_probes_from_the_layers_below() {
+        let mut base = crate::data::catalog::testing::fixtures::example_stack().unwrap();
+        base.push_yaml(
+            "base",
+            "o:\n  $kind: namespace\n  $description: O.\n  c:\n    $kind: template_class\n    $description: C.\n    $probes:\n      - { $probe: generation_config, $resource: generation_config, $into: [$common, thinking] }\n",
+        )
+        .unwrap();
+        let source = class_layer().replace(
+            "  root: { $kind: template_class, $description: Root. }\n  c:\n    $kind: template_class\n    $description: C.\n    $base: root\n    $probes:\n      - { $probe: generation_config, $resource: generation_config, $into: [$common, thinking] }\n",
+            "",
+        );
+        let own = build(&fake(), &layer()).unwrap();
+        let built = CatalogLayerBuilder::new(&fake(), false)
+            .with_base(&base)
+            .build(OrderedNode::from_yaml(&source).unwrap(), None)
+            .unwrap();
+        assert_eq!(value(&built, "o/m/$presets"), value(&own, "o/m/$presets"));
+
+        // Without the layers below, the class has no probes to run.
+        let bare = build(&fake(), &source).unwrap();
+        assert_ne!(value(&bare, "o/m/$presets"), value(&own, "o/m/$presets"));
     }
 
     /// A build's `$revisions` passes through, its `$branches` stripped; a

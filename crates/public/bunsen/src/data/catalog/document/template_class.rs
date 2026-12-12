@@ -10,6 +10,7 @@ use crate::data::catalog::{
     document::{
         MergeMode,
         PresetSetEntry,
+        ProbeSpec,
     },
     name::CatalogRef,
 };
@@ -56,6 +57,12 @@ pub struct TemplateClassEntry {
     /// Presets, applied over the base class's.
     #[serde(skip)]
     pub presets: PresetSetEntry,
+
+    /// The probes the builder runs over each build of the class that states
+    /// none of its own, and a tool runs over a build it probes. They replace
+    /// the base class's.
+    #[serde(rename = "$probes", default, skip_serializing_if = "Vec::is_empty")]
+    pub probes: Vec<ProbeSpec>,
 
     /// The contract, by its name in `$contracts`. It overrides the base
     /// class's.
