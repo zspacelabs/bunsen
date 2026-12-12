@@ -35,7 +35,8 @@ pub const GEMMA_CONTRACT: &str = include_str!("contract.yml");
 /// catalog's `$contracts`: the kit's `catalog:` rows are its builds.
 pub const GEMMA_CATALOG_CONTRACT: &str = "gemma-lm";
 
-/// The built-in catalog's template class every Gemma build is of, and an
+/// The built-in catalog's template class at the root of every Gemma build's
+/// chain (the instruction-tuned ones' `gemma-chat` bases on it), and an
 /// `hf:` repo's presets lie over: its own chat template where it has one,
 /// else bunsen's rendering of Gemma's turn format.
 pub const GEMMA_TEMPLATE_CLASS: &str = "gemma/gemma/gemma";
