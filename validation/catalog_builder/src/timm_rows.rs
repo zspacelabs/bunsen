@@ -3,13 +3,13 @@
 //! timm publishes each set of weights as a Hub repo named for its
 //! architecture and its tag, `timm/<arch>.<tag>`
 //! (`timm/resnet50.a1_in1k`). A kit that loads timm's repos builds an
-//! architecture from its prefab of the same name, so the rows it can load are
-//! the repos of its prefabs' names. This module writes those rows into the
-//! kit's probe-contract source, between the [`BEGIN`] and [`END`] lines,
-//! never by hand:
+//! architecture from its template class of the same name, so the rows it can
+//! load are the repos of its classes' architectures. This module writes those
+//! rows into the kit's probe-contract source, between the [`BEGIN`] and [`END`]
+//! lines, never by hand:
 //!
-//! - every repo the Hub lists for each of the kit's architectures, in prefab
-//!   order, then by tag;
+//! - every repo the Hub lists for each of the kit's architectures (its family's
+//!   classes that name one, in its source), in class order, then by tag;
 //! - one that has a checkpoint in timm's layout ([`CHECKPOINTS`]: a
 //!   `model.safetensors`, else an older repo's `pytorch_model.bin`) and a
 //!   `config.json` whose head has an `ImageNet` label set's class count
@@ -37,32 +37,12 @@ use bunsen::{
             CatalogErrorExt,
             document::OrderedNode,
         },
-        pretrained::Prefabs,
         resources::hub::{
             HUB_ORIGIN,
             HubRepo,
         },
     },
-    kits::{
-        images::classification::{
-            beit::BeitContractConfig,
-            cait::CaitContractConfig,
-            deit::DeiTContractConfig,
-            regnet::RegNetContractConfig,
-            res2net::Res2NetContractConfig,
-            resnest::ResNeStContractConfig,
-            resnet::ResNetContractConfig,
-            resnetv2::ResNetV2ContractConfig,
-            sknet::SKNetContractConfig,
-            swin::{
-                v1::SwinV1ContractConfig,
-                v2::SwinV2ContractConfig,
-            },
-            vit::ViTContractConfig,
-            xcit::XcitContractConfig,
-        },
-        support::pretrained::catalog_build::CatalogRemote,
-    },
+    kits::support::pretrained::catalog_build::CatalogRemote,
 };
 use serde::Deserialize;
 
@@ -120,9 +100,6 @@ pub struct TimmKit {
     /// The namespaces its builds join.
     pub join: &'static [&'static str],
 
-    /// The architectures it builds, by timm's names: its prefabs'.
-    pub architectures: Vec<&'static str>,
-
     /// Whether a row may have a head no label set fits: none (a headless
     /// tower), or a projection (CLIP's). Such a row binds no labels.
     pub unlabelled: bool,
@@ -142,91 +119,78 @@ pub fn timm_kits() -> Vec<TimmKit> {
             name: "resnet",
             contract: "resnet-classifier",
             join: &["resnet"],
-            architectures: ResNetContractConfig::prefab_names(),
             unlabelled: false,
         },
         TimmKit {
             name: "regnet",
             contract: "regnet-classifier",
             join: &["regnet"],
-            architectures: RegNetContractConfig::prefab_names(),
             unlabelled: true,
         },
         TimmKit {
             name: "resnetv2",
             contract: "resnetv2-classifier",
             join: &["resnetv2"],
-            architectures: ResNetV2ContractConfig::prefab_names(),
             unlabelled: false,
         },
         TimmKit {
             name: "res2net",
             contract: "res2net-classifier",
             join: &["res2net"],
-            architectures: Res2NetContractConfig::prefab_names(),
             unlabelled: false,
         },
         TimmKit {
             name: "resnest",
             contract: "resnest-classifier",
             join: &["resnest"],
-            architectures: ResNeStContractConfig::prefab_names(),
             unlabelled: false,
         },
         TimmKit {
             name: "sknet",
             contract: "sknet-classifier",
             join: &["sknet"],
-            architectures: SKNetContractConfig::prefab_names(),
             unlabelled: false,
         },
         TimmKit {
             name: "vit",
             contract: "vit-classifier",
             join: &["vit"],
-            architectures: ViTContractConfig::prefab_names(),
             unlabelled: true,
         },
         TimmKit {
             name: "deit",
             contract: "deit-classifier",
             join: &["deit"],
-            architectures: DeiTContractConfig::prefab_names(),
             unlabelled: false,
         },
         TimmKit {
             name: "beit",
             contract: "beit-classifier",
             join: &["beit"],
-            architectures: BeitContractConfig::prefab_names(),
             unlabelled: true,
         },
         TimmKit {
             name: "cait",
             contract: "cait-classifier",
             join: &["cait"],
-            architectures: CaitContractConfig::prefab_names(),
             unlabelled: false,
         },
         TimmKit {
             name: "xcit",
             contract: "xcit-classifier",
             join: &["xcit"],
-            architectures: XcitContractConfig::prefab_names(),
             unlabelled: false,
         },
         TimmKit {
             name: "swin-v1",
             contract: "swin-v1-classifier",
             join: &["swin-v1"],
-            architectures: SwinV1ContractConfig::prefab_names(),
             unlabelled: true,
         },
         TimmKit {
             name: "swin-v2",
             contract: "swin-v2-classifier",
             join: &["swin-v2"],
-            architectures: SwinV2ContractConfig::prefab_names(),
             unlabelled: true,
         },
     ]
@@ -493,6 +457,24 @@ fn new_row(
     }))
 }
 
+/// The architectures `kit` builds, by timm's names: the template classes of
+/// its family namespace in `source` that name one (`architecture`).
+pub fn source_architectures(
+    source: &OrderedNode,
+    kit: &TimmKit,
+) -> Vec<String> {
+    source
+        .get(kit.name)
+        .map(|family| {
+            family
+                .children()
+                .filter(|(_, c)| c.kind() == Some("template_class"))
+                .filter_map(|(_, c)| c.string_opt("architecture").ok().flatten())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// `source_text` with `kit`'s generated rows written from the Hub.
 ///
 /// # Errors
@@ -512,9 +494,10 @@ pub fn generate(
         .map(|ns| ns.children().map(|(name, _)| name).collect())
         .unwrap_or_default();
 
+    let architectures = source_architectures(&source, kit);
     let mut rows = Vec::new();
     let mut skipped = Vec::new();
-    for &architecture in &kit.architectures {
+    for architecture in architectures.iter().map(String::as_str) {
         for tag in listed_tags(remote, architecture)? {
             let repo = format!("{TIMM_ORG}/{architecture}.{tag}");
             let name = format!("{architecture}.{tag}");
@@ -587,19 +570,20 @@ mod tests {
 
     use super::*;
 
-    /// A kit of two architectures.
+    /// The resnet kit.
     fn kit() -> TimmKit {
-        TimmKit {
-            architectures: vec!["resnet18", "resnet50"],
-            ..timm_kits().remove(0)
-        }
+        timm_kits().remove(0)
     }
 
-    /// The source: a torchvision `resnet18`, one generated row, an alias of
-    /// it after the generated rows.
+    /// The source: the classes of two architectures, a torchvision
+    /// `resnet18`, one generated row, an alias of it after the generated rows.
     fn source(row: &str) -> String {
         format!(
-            "torchvision:
+            "resnet:
+  $kind: namespace
+  resnet18: {{ $kind: template_class, architecture: resnet18 }}
+  resnet50: {{ $kind: template_class, architecture: resnet50 }}
+torchvision:
   $kind: namespace
   resnet18:
     $kind: build

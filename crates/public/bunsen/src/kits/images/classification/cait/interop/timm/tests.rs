@@ -3,7 +3,6 @@ use alloc::format;
 use super::*;
 use crate::{
     burner::module::testing::assert_rekeys,
-    data::pretrained::Prefabs,
     errors::testing::ErrorMatcher,
     kits::images::{
         classification::cait::CaitContractConfig,
@@ -32,12 +31,19 @@ fn config(
     .unwrap()
 }
 
-/// Each prefab is a timm architecture of its name; the classes are the
-/// config's; an `avg` pool lowers too, without a pool's norm.
+/// Each architecture class is a timm architecture of its name; the classes are
+/// the config's; an `avg` pool lowers too, without a pool's norm.
 #[test]
-fn test_prefab_architectures_map() {
-    for name in CaitContractConfig::prefab_names() {
-        let mut want = CaitContractConfig::expect_prefab(name);
+fn test_architecture_classes_map() {
+    for name in crate::data::catalog::architecture_names("cait-classifier")
+        .unwrap()
+        .iter()
+    {
+        let mut want = crate::data::catalog::architecture_geometry::<CaitContractConfig>(
+            "cait-classifier",
+            &name,
+        )
+        .unwrap();
         want.vit.num_classes = 10;
         assert_config_eq(
             name,
@@ -49,7 +55,7 @@ fn test_prefab_architectures_map() {
     assert!(!avg.vit.uses_fc_norm());
     crate::burner::module::ToStructureConfig::try_to_structure(&avg).unwrap();
     ErrorMatcher::unsupported()
-        .message_contains("timm's vit_base_patch16_224: the cait kit builds")
+        .message_contains("no `cait-classifier` architecture")
         .assert_err(&cait_contract_config(&config(
             "vit_base_patch16_224",
             1000,

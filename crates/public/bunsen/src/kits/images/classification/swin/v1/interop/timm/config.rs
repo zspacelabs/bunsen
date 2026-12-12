@@ -11,20 +11,23 @@ use crate::{
     },
 };
 
-/// The [`SwinV1ContractConfig`] a timm `config.json` describes: the prefab of
-/// its architecture's name (`swin_tiny_patch4_window7_224`, …), with its class
+/// The [`SwinV1ContractConfig`] a timm `config.json` describes: the geometry of
+/// its architecture's class (`swin_tiny_patch4_window7_224`, …), with its class
 /// count, its pool and its input size.
 ///
 /// # Errors
 /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for an
-/// architecture the kit has no prefab of, a pool the head doesn't build, or
-/// an input that isn't square or has other channels than the
+/// architecture the kit has no architecture class of, a pool the head doesn't
+/// build, or an input that isn't square or has other channels than the
 /// architecture's.
 pub fn swin_v1_contract_config(
     config: &TimmModelConfigMirror
 ) -> BunsenResult<SwinV1ContractConfig> {
     let contract: SwinV1ContractConfig =
-        crate::kits::images::support::timm::interop::timm_prefab(config, "swin v1")?;
+        crate::kits::images::support::timm::interop::timm_architecture(
+            config,
+            "swin-v1-classifier",
+        )?;
     with_swin_v1_timm_config(contract, config)
 }
 

@@ -41,6 +41,7 @@ pub type YoloDepthEstimatorConstructConfig = ImageConstructConfig<YoloDepthEstim
 impl ImageKitContract for YoloDepthEstimatorContractConfig {
     type Model = DensePredictionModel;
 
+    const CATALOG_CONTRACT: &'static str = super::YOLO_DEPTH_CATALOG_CONTRACT;
     const CONSTRUCT: &'static str = "YoloDepthEstimatorConstructConfig";
     const KIT: &'static str = YOLO_DEPTH_KIT;
 

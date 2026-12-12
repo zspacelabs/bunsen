@@ -43,6 +43,7 @@ pub type BeitConstructConfig = ImageConstructConfig<BeitContractConfig>;
 impl ImageKitContract for BeitContractConfig {
     type Model = VisionEncoderModel;
 
+    const CATALOG_CONTRACT: &'static str = super::BEIT_CATALOG_CONTRACT;
     const CONSTRUCT: &'static str = "BeitConstructConfig";
     const KIT: &'static str = BEIT_KIT;
 

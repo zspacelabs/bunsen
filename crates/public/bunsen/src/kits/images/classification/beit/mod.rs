@@ -6,11 +6,11 @@
 //! masked image modelling, then fine-tuned to classify. `BEiT` v2 is the
 //! same tree, trained another way.
 //!
-//! [`pretrained`] turns names into loaded models. [`BeitContractConfig`]'s
-//! prefabs name the 7 geometries, by timm's architecture names
-//! (`beit_base_patch16_224` to `beit_large_patch16_512`,
-//! `beitv2_base_patch16_224`, `beitv2_large_patch16_224`), and
-//! [`default_beit_factory`](pretrained::default_beit_factory) loads timm's
+//! [`pretrained`] turns names into loaded models. The built-in catalog's
+//! architecture classes, each a [`BeitContractConfig`], name the 7 geometries,
+//! by timm's architecture names (`beit_base_patch16_224` to
+//! `beit_large_patch16_512`, `beitv2_base_patch16_224`,
+//! `beitv2_large_patch16_224`), and [`default_beit_factory`](pretrained::default_beit_factory) loads timm's
 //! hub repos of them (`timm/beit_base_patch16_224.in22k_ft_in22k_in1k`).
 //!
 //! # The model

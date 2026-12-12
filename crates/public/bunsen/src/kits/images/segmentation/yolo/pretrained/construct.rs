@@ -47,6 +47,7 @@ pub type YoloSemanticSegmenterConstructConfig =
 impl ImageKitContract for YoloSemanticSegmenterContractConfig {
     type Model = DensePredictionModel;
 
+    const CATALOG_CONTRACT: &'static str = super::YOLO_SEM_CATALOG_CONTRACT;
     const CONSTRUCT: &'static str = "YoloSemanticSegmenterConstructConfig";
     const KIT: &'static str = YOLO_SEM_KIT;
 

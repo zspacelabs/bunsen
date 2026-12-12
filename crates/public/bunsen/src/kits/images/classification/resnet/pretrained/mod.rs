@@ -2,13 +2,13 @@
 //!
 //! From a model's name to a loaded model, through the data layer's
 //! pretrained machinery ([`data::pretrained`](crate::data::pretrained)).
-//! The prefab map is always here: a geometry needs no features. The tables,
+//! The tables,
 //! the hook and the factory need the `store` and `cache` features,
 //! both default. Fetching a checkpoint needs `fetch`.
 //!
 //! The geometries are
 //! [`ResNetContractConfig`](crate::kits::images::classification::resnet::ResNetContractConfig)'
-//! s prefabs: 76
+//! s architecture classes: 76
 //! [`ResNetContractConfig`](super::ResNetContractConfig)s by timm's
 //! architecture names (`resnet18` to `resnet152`, `resnet50_gn`, the deep-
 //! and tiered-stem C, D, S and T variants, the `ResNeXt`s, the wide
@@ -21,9 +21,9 @@
 //! `ImageNet`-12k's for five timm repos:
 //!
 //! - `torchvision`: the reference `ImageNet` weights, five rows. Each states
-//!   the prefab geometry it instantiates and its eval transform, and is one
-//!   `.pth` file under torchvision's base URL, pinned to its digest.
-//! - `timm`: 140 timm hub repos of the prefabs' architectures
+//!   the architecture class geometry it instantiates and its eval transform,
+//!   and is one `.pth` file under torchvision's base URL, pinned to its digest.
+//! - `timm`: 140 timm hub repos of the architectures of its classes
 //!   (`timm/resnet50.a1_in1k`), written by the catalog builder's `timm-rows`:
 //!   the `ResNet` Strikes Back recipes, timm's own, torchvision's (v1 for the
 //!   architectures with no `torchvision` row, and v2), Gluon's, and Facebook's
@@ -39,13 +39,13 @@
 //!
 //! A timm hub repo the catalog does not name loads as `hf:timm/<repo>`
 //! (`hf:timm/resnet50.a1_in1k`): its `model.safetensors`, and its
-//! `config.json`, whose architecture is the prefab of its name
-//! ([`resnet_contract_config`](super::interop::timm::resnet_contract_config))
+//! `config.json`, whose architecture is the geometry of its architecture's
+//! class ([`resnet_contract_config`](super::interop::timm::resnet_contract_config))
 //! and whose `pretrained_cfg` is the card's eval transform.
 //!
 //! [`default_resnet_factory`] is the index, and [`ResNetConstructConfig`] its
-//! hook: it builds the model from the row's prefab, reads the checkpoint
-//! into it with [`load_resnet`](super::interop::torchvision::load_resnet),
+//! hook: it builds the model from the row's architecture class, reads the
+//! checkpoint into it with [`load_resnet`](super::interop::torchvision::load_resnet),
 //! and reads the row's
 //! [`ImageModelCard`](crate::kits::images::support::card::ImageModelCard):
 //! the eval transform it states and the labels it binds (`ImageNet`-1k's,
@@ -67,7 +67,7 @@
 //!         images::models::conv_net::ConvNetModel,
 //!     },
 //!     data::{
-//!         pretrained::Prefabs,
+//!         catalog::architecture_geometry,
 //!         resources::{
 //!             ResourceCache,
 //!             ResourceCacheOptions,
@@ -83,8 +83,11 @@
 //! let device = cpu_device();
 //! let cache = ResourceCache::new(ResourceCacheOptions::default())?;
 //!
-//! let config = ResNetContractConfig::expect_prefab("resnet18")
-//!     .with_act(BunsenActivationConfig::Gelu);
+//! let config = architecture_geometry::<ResNetContractConfig>(
+//!     "resnet-classifier",
+//!     "resnet18",
+//! )?
+//! .with_act(BunsenActivationConfig::Gelu);
 //!
 //! let mut model =
 //!     default_resnet_factory()?.resolve("timm/resnet18_a1", &cache)?;
@@ -105,7 +108,6 @@
 
 #[cfg(feature = "store")]
 mod construct;
-mod prefabs;
 #[cfg(feature = "store")]
 mod providers;
 

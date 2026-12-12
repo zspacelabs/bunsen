@@ -131,8 +131,13 @@ pub use name::{
     CatalogRef,
 };
 pub use process::{
+    ARCHITECTURE,
+    CatalogArchitecture,
     CatalogExtension,
     ProcessCatalog,
+    architecture_geometry,
+    architecture_names,
+    catalog_architectures,
     install_catalog_extensions,
     process_catalog,
     process_stack,

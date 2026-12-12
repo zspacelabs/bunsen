@@ -4,7 +4,6 @@ use super::*;
 use crate::{
     blocks::transformers::models::vision_encoder::TokenPoolKind,
     burner::module::testing::assert_rekeys,
-    data::pretrained::Prefabs,
     errors::testing::ErrorMatcher,
     kits::images::{
         classification::vit::ViTContractConfig,
@@ -43,18 +42,25 @@ fn pooled_config(
     .unwrap()
 }
 
-/// Each prefab is a timm architecture of its name; the classes and the
-/// size are the config's.
+/// Each architecture class is a timm architecture of its name; the classes and
+/// the size are the config's.
 #[test]
-fn test_prefab_architectures_map() {
-    for name in ViTContractConfig::prefab_names() {
-        let mut want = ViTContractConfig::expect_prefab(name);
+fn test_architecture_classes_map() {
+    for name in crate::data::catalog::architecture_names("vit-classifier")
+        .unwrap()
+        .iter()
+    {
+        let mut want = crate::data::catalog::architecture_geometry::<ViTContractConfig>(
+            "vit-classifier",
+            &name,
+        )
+        .unwrap();
         want.num_classes = 21843;
         let pool = match want.global_pool {
             TokenPoolKind::Token => "token",
             TokenPoolKind::Avg => "avg",
             TokenPoolKind::Map => "map",
-            other => panic!("{name}: a {other:?} prefab"),
+            other => panic!("{name}: a {other:?} architecture class"),
         };
         assert_config_eq(
             name,

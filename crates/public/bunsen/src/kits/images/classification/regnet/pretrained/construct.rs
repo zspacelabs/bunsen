@@ -43,6 +43,7 @@ pub type RegNetConstructConfig = ImageConstructConfig<RegNetContractConfig>;
 impl ImageKitContract for RegNetContractConfig {
     type Model = ConvNetModel;
 
+    const CATALOG_CONTRACT: &'static str = super::REGNET_CATALOG_CONTRACT;
     const CONSTRUCT: &'static str = "RegNetConstructConfig";
     const KIT: &'static str = REGNET_KIT;
 

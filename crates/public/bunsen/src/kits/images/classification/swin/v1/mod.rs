@@ -11,11 +11,11 @@
 //! stage (`swin_s3_tiny_224`).
 //!
 //! [`pretrained`] turns names into loaded models.
-//! [`SwinV1ContractConfig`]'s prefabs name the 9 geometries, by timm's
-//! architecture names, and
-//! [`default_swin_v1_factory`](pretrained::default_swin_v1_factory) is the
+//! The built-in catalog's architecture classes, each a
+//! [`SwinV1ContractConfig`], name the 9 geometries, by timm's architecture
+//! names, and [`default_swin_v1_factory`](pretrained::default_swin_v1_factory) is the
 //! index of the timm hub repos (`timm/swin_tiny_patch4_window7_224.ms_in1k`),
-//! and loads any other of the prefabs' architectures as `hf:timm/<repo>`.
+//! and loads any other of the architectures of its classes as `hf:timm/<repo>`.
 //!
 //! # The model
 //!

@@ -8,17 +8,17 @@ use crate::{
     },
 };
 
-/// The [`SKNetContractConfig`] a timm `config.json` describes: the prefab
-/// of its architecture's name (`skresnet18`, …), with its class count
+/// The [`SKNetContractConfig`] a timm `config.json` describes: the geometry of
+/// its architecture's class (`skresnet18`, …), with its class count
 /// and its global pool.
 ///
 /// # Errors
 /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for an
-/// architecture the kit has no prefab of, a headless model (0 classes), or a
-/// pool the head doesn't build (`''`).
+/// architecture the kit has no architecture class of, a headless model (0
+/// classes), or a pool the head doesn't build (`''`).
 pub fn sknet_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<SKNetContractConfig> {
     let contract: SKNetContractConfig =
-        crate::kits::images::support::timm::interop::timm_prefab(config, "sknet")?;
+        crate::kits::images::support::timm::interop::timm_architecture(config, "sknet-classifier")?;
     with_sknet_timm_config(contract, config)
 }
 

@@ -1,7 +1,7 @@
 //! # `RegNet` as timm publishes it
 //!
 //! A timm hub repo's `RegNet` (`timm/regnety_032.ra_in1k`): its `config.json`
-//! names the architecture, one of the kit's prefabs, and its
+//! names the architecture, one of the kit's architecture classes, and its
 //! `model.safetensors` holds timm's `RegNet` state dict.
 //!
 //! - **Conversion:** [`regnet_contract_config`], a timm `config.json` as the

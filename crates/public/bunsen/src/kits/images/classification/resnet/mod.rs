@@ -14,9 +14,9 @@
 //! `resnetblur50`, …), and the `ResNet-RS`s (`resnetrs50`, …).
 //!
 //! [`pretrained`] turns names into loaded models.
-//! [`ResNetContractConfig`]'s prefabs name the 76 geometries, by timm's
-//! architecture names, and
-//! [`default_resnet_factory`](pretrained::default_resnet_factory) is the
+//! The built-in catalog's architecture classes, each a
+//! [`ResNetContractConfig`], name the 76 geometries, by timm's architecture
+//! names, and [`default_resnet_factory`](pretrained::default_resnet_factory) is the
 //! index of 145 torchvision and `timm` checkpoints: `torchvision/resnet50`,
 //! `timm/resnet50.a1_in1k`, or a bare `resnet50`.
 //!
@@ -42,7 +42,7 @@
 //! let device = cpu_device();
 //! let cache = ResourceCache::new(ResourceCacheOptions::default())?;
 //!
-//! // `torchvision/resnet18` names its prefab, which the factory's hook
+//! // `torchvision/resnet18` names its architecture class, which the factory's hook
 //! // builds from.
 //! let loaded = default_resnet_factory()?.load(
 //!     "torchvision/resnet18",
