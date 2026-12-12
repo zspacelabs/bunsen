@@ -22,7 +22,7 @@ use bunsen::{
     },
     data::{
         builds::GEOMETRY,
-        pretrained::Prefabs,
+        catalog::catalog_architectures,
         resources::{
             ResourceCache,
             ResourceCacheOptions,
@@ -36,7 +36,10 @@ use bunsen::{
     },
     kits::images::classification::resnet::{
         ResNetContractConfig,
-        pretrained::default_resnet_factory,
+        pretrained::{
+            RESNET_CATALOG_CONTRACT,
+            default_resnet_factory,
+        },
     },
 };
 use bunsen_app::device::{
@@ -263,12 +266,14 @@ pub fn train(args: &Args) -> BunsenResult<()> {
     if args.pretrained == "list" {
         println!("Available pretrained models:");
         let builds = factory.list();
-        for (name, prefab) in ResNetContractConfig::PREFABS {
-            let cfg = prefab();
-            println!("* \"{name}\"");
+        for architecture in catalog_architectures(RESNET_CATALOG_CONTRACT)? {
+            let cfg: ResNetContractConfig =
+                serde_json::from_value(architecture.geometry.clone())
+                    .map_err(|e| BunsenError::invalid_resource(e.to_string()))?;
+            println!("* \"{}\"", architecture.name);
             println!("{cfg:?}");
 
-            // The builds that state the prefab's geometry.
+            // The builds that state the architecture's geometry.
             for (provider, build) in &builds {
                 let stated = build.args.get(GEOMETRY).map(|a| &a.value);
                 if stated.is_some_and(|g| same_geometry(g, &cfg)) {
@@ -281,13 +286,21 @@ pub fn train(args: &Args) -> BunsenResult<()> {
     let cache = ResourceCache::new(ResourceCacheOptions::default())?;
     let mut model_ref = factory.resolve(&args.pretrained, &cache)?;
     let stated = model_ref.config.config_for(&model_ref.model, None)?;
-    let resnet_prefab = ResNetContractConfig::find_prefab(|p| {
-        serde_json::to_value(&stated).is_ok_and(|g| same_geometry(&g, p))
-    })
-    .map(str::to_string)
-    .ok_or_else(|| {
-        BunsenError::policy(format!("{}: its geometry is no prefab's", model_ref.id()))
-    })?;
+    let stated_value =
+        serde_json::to_value(&stated).map_err(|e| BunsenError::invalid_resource(e.to_string()))?;
+    let resnet_prefab = catalog_architectures(RESNET_CATALOG_CONTRACT)?
+        .into_iter()
+        .find(|a| {
+            serde_json::from_value::<ResNetContractConfig>(a.geometry.clone())
+                .is_ok_and(|g| same_geometry(&stated_value, &g))
+        })
+        .map(|a| a.name)
+        .ok_or_else(|| {
+            BunsenError::policy(format!(
+                "{}: its geometry is no architecture class's",
+                model_ref.id()
+            ))
+        })?;
     let resnet_pretrained = model_ref.id();
 
     // Remove existing artifacts before to get an accurate learner summary

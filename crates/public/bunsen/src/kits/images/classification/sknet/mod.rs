@@ -8,12 +8,12 @@
 //! their sum, so each unit selects its kernel size.
 //!
 //! [`pretrained`] turns names into loaded models.
-//! [`SKNetContractConfig`]'s prefabs name the geometries, by timm's
-//! architecture names, generated from timm's own entrypoints
-//! (`tools/gen_resnet_kin_prefabs.py`), and
+//! The built-in catalog's architecture classes, each a [`SKNetContractConfig`],
+//! name the geometries, by timm's architecture names, generated from timm's own
+//! entrypoints (`tools/gen_resnet_kin_prefabs.py`), and
 //! [`default_sknet_factory`](pretrained::default_sknet_factory) is the index
 //! of timm's hub repos (`timm/skresnet18.ra_in1k`), and loads any other of the
-//! prefabs' architectures as `hf:timm/<repo>`.
+//! architectures of its classes as `hf:timm/<repo>`.
 //!
 //! # The model
 //!

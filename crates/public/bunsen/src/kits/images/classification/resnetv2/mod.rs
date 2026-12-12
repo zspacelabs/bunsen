@@ -9,12 +9,12 @@
 //! `BiT` adds weight standardization to every conv and group norms.
 //!
 //! [`pretrained`] turns names into loaded models.
-//! [`ResNetV2ContractConfig`]'s prefabs name the geometries, by timm's
-//! architecture names, generated from timm's own entrypoints
-//! (`tools/gen_resnetv2_prefabs.py`), and
-//! [`default_resnetv2_factory`](pretrained::default_resnetv2_factory) is the
+//! The built-in catalog's architecture classes, each a
+//! [`ResNetV2ContractConfig`], name the geometries, by timm's architecture
+//! names, generated from timm's own entrypoints
+//! (`tools/gen_resnetv2_prefabs.py`), and [`default_resnetv2_factory`](pretrained::default_resnetv2_factory) is the
 //! index of timm's hub repos (`timm/resnetv2_50x1_bit.goog_in21k_ft_in1k`),
-//! and loads any other of the prefabs' architectures as `hf:timm/<repo>`.
+//! and loads any other of the architectures of its classes as `hf:timm/<repo>`.
 //!
 //! # The model
 //!

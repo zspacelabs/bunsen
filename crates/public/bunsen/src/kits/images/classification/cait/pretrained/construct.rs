@@ -43,6 +43,7 @@ pub type CaitConstructConfig = ImageConstructConfig<CaitContractConfig>;
 impl ImageKitContract for CaitContractConfig {
     type Model = VisionEncoderModel;
 
+    const CATALOG_CONTRACT: &'static str = super::CAIT_CATALOG_CONTRACT;
     const CONSTRUCT: &'static str = "CaitConstructConfig";
     const KIT: &'static str = CAIT_KIT;
 

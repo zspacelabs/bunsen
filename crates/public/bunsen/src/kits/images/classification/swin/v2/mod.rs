@@ -10,11 +10,11 @@
 //! `swinv2_tiny_window8_256` to `swinv2_large_window12to24_192to384`.
 //!
 //! [`pretrained`] turns names into loaded models.
-//! [`SwinV2ContractConfig`]'s prefabs name the 12 geometries, by timm's
-//! architecture names, and
-//! [`default_swin_v2_factory`](pretrained::default_swin_v2_factory) is the
+//! The built-in catalog's architecture classes, each a
+//! [`SwinV2ContractConfig`], name the 12 geometries, by timm's architecture
+//! names, and [`default_swin_v2_factory`](pretrained::default_swin_v2_factory) is the
 //! index of the timm hub repos (`timm/swinv2_tiny_window8_256.ms_in1k`), and
-//! loads any other of the prefabs' architectures as `hf:timm/<repo>`.
+//! loads any other of the architectures of its classes as `hf:timm/<repo>`.
 //!
 //! # The model
 //!

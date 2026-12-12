@@ -43,6 +43,7 @@ pub type ResNetV2ConstructConfig = ImageConstructConfig<ResNetV2ContractConfig>;
 impl ImageKitContract for ResNetV2ContractConfig {
     type Model = ConvNetModel;
 
+    const CATALOG_CONTRACT: &'static str = super::RESNETV2_CATALOG_CONTRACT;
     const CONSTRUCT: &'static str = "ResNetV2ConstructConfig";
     const KIT: &'static str = RESNETV2_KIT;
 

@@ -1,7 +1,6 @@
 use super::*;
 use crate::{
     burner::module::testing::assert_rekeys,
-    data::pretrained::Prefabs,
     errors::testing::ErrorMatcher,
     kits::images::{
         classification::regnet::RegNetContractConfig,
@@ -26,13 +25,20 @@ fn config(
     .unwrap()
 }
 
-/// Each prefab is a timm architecture of its name; the class count is
-/// the config's, 0 for a trunk.
+/// Each architecture class is a timm architecture of its name; the class count
+/// is the config's, 0 for a trunk.
 #[test]
-fn test_prefab_architectures_map() {
-    for name in RegNetContractConfig::prefab_names() {
+fn test_architecture_classes_map() {
+    for name in crate::data::catalog::architecture_names("regnet-classifier")
+        .unwrap()
+        .iter()
+    {
         for classes in [0, 11821] {
-            let mut want = RegNetContractConfig::expect_prefab(name);
+            let mut want = crate::data::catalog::architecture_geometry::<RegNetContractConfig>(
+                "regnet-classifier",
+                &name,
+            )
+            .unwrap();
             want.num_classes = classes;
             assert_config_eq(
                 name,

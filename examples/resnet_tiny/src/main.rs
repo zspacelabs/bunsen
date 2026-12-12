@@ -20,7 +20,7 @@ use bunsen::{
         ToStructureConfig,
     },
     data::{
-        pretrained::Prefabs,
+        catalog::architecture_geometry,
         resources::{
             ResourceCache,
             ResourceCacheOptions,
@@ -33,7 +33,10 @@ use bunsen::{
     },
     kits::images::classification::resnet::{
         ResNetContractConfig,
-        pretrained::default_resnet_factory,
+        pretrained::{
+            RESNET_CATALOG_CONTRACT,
+            default_resnet_factory,
+        },
     },
 };
 use bunsen_app::device::{
@@ -230,8 +233,11 @@ pub fn backend_main(args: &Args) -> BunsenResult<()> {
 
     device.seed(args.seed);
 
-    let contract = ResNetContractConfig::try_prefab(&args.resnet_prefab)?
-        .with_act(BunsenActivationConfig::Gelu);
+    let contract = architecture_geometry::<ResNetContractConfig>(
+        RESNET_CATALOG_CONTRACT,
+        &args.resnet_prefab,
+    )?
+    .with_act(BunsenActivationConfig::Gelu);
     let resnet: ConvNetModel = contract.to_structure().try_init(&device)?;
 
     let resnet: ConvNetModel = match &args.resnet_pretrained {

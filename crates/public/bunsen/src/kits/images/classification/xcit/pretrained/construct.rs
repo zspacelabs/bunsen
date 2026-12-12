@@ -43,6 +43,7 @@ pub type XcitConstructConfig = ImageConstructConfig<XcitContractConfig>;
 impl ImageKitContract for XcitContractConfig {
     type Model = VisionEncoderModel;
 
+    const CATALOG_CONTRACT: &'static str = super::XCIT_CATALOG_CONTRACT;
     const CONSTRUCT: &'static str = "XcitConstructConfig";
     const KIT: &'static str = XCIT_KIT;
 

@@ -1,8 +1,8 @@
 //! # `ResNetV2` as timm publishes it
 //!
 //! A timm hub repo's `ResNetV2` (`timm/resnetv2_50x1_bit.goog_in21k_ft_in1k`):
-//! its `config.json` names the architecture, one of the kit's prefabs, and its
-//! `model.safetensors` holds timm's `ResNetV2` state dict.
+//! its `config.json` names the architecture, one of the kit's architecture
+//! classes, and its `model.safetensors` holds timm's `ResNetV2` state dict.
 //!
 //! - **Conversion:** [`resnetv2_contract_config`], a timm `config.json` as the
 //!   [`ResNetV2ContractConfig`](crate::kits::images::classification::resnetv2::ResNetV2ContractConfig)

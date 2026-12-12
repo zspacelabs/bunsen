@@ -12,22 +12,22 @@ use crate::{
         classification::xcit::XcitContractConfig,
         support::timm::interop::{
             TimmModelConfigMirror,
-            timm_prefab,
+            timm_architecture,
         },
     },
 };
 
-/// The [`XcitContractConfig`] a timm `config.json` describes: the prefab of
-/// its architecture's name (`xcit_small_12_p16_224`, …), with the config's
+/// The [`XcitContractConfig`] a timm `config.json` describes: the geometry of
+/// its architecture's class (`xcit_small_12_p16_224`, …), with the config's
 /// classes (0 for a headless tower), its pool, and its input size.
 ///
 /// # Errors
 /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for an
-/// architecture the kit has no prefab of, a pool other than the class
-/// token's or the patch tokens' mean, or an input that isn't square or has
-/// other channels than the architecture's.
+/// architecture the kit has no architecture class of, a pool other than the
+/// class token's or the patch tokens' mean, or an input that isn't square or
+/// has other channels than the architecture's.
 pub fn xcit_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<XcitContractConfig> {
-    let contract: XcitContractConfig = timm_prefab(config, "xcit")?;
+    let contract: XcitContractConfig = timm_architecture(config, "xcit-classifier")?;
     with_xcit_timm_config(contract, config)
 }
 

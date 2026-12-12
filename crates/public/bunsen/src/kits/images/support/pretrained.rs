@@ -59,6 +59,11 @@ pub trait ImageKitContract:
     /// The kit's name: its rows' `kit` tag.
     const KIT: &'static str;
 
+    /// The build-catalog contract its builds are of (`resnet-classifier`):
+    /// whose template classes name the architectures it builds
+    /// ([`catalog_architectures`](crate::data::catalog::catalog_architectures)).
+    const CATALOG_CONTRACT: &'static str;
+
     /// The kit's construct config, by name, for its errors.
     const CONSTRUCT: &'static str;
 
@@ -66,9 +71,9 @@ pub trait ImageKitContract:
     /// `None` for a model with no class head (a depth estimator).
     fn num_classes(&self) -> Option<usize>;
 
-    /// The config of a timm `config.json`: its architecture's prefab, with
-    /// its classes, pool and input onto it. By default, refused: a kit whose
-    /// models no timm hub repo holds, whose rows state their geometry.
+    /// The config of a timm `config.json`: its architecture's class's geometry,
+    /// with its classes, pool and input onto it. By default, refused: a kit
+    /// whose models no timm hub repo holds, whose rows state their geometry.
     ///
     /// # Errors
     /// The kit's: an architecture it doesn't build, a setting it can't take;
@@ -338,7 +343,6 @@ pub mod testing {
                 CONFIG,
             },
             catalog::resolve::ResolvedBuild,
-            pretrained::Prefabs,
         },
         kits::images::support::card::{
             LABEL_NAMES,
@@ -358,7 +362,7 @@ pub mod testing {
     }
 
     /// Asserts that `factory` lists `n_rows` rows, each a timm hub repo of an
-    /// architecture `C` has a prefab of (`timm/{arch}.{tag}`), its
+    /// architecture `C` has a class of (`timm/{arch}.{tag}`), its
     /// checkpoint pinned, with its `config.json`, and its labels (where it
     /// has them) with their names, the label sets as `labels` says.
     ///
@@ -368,14 +372,14 @@ pub mod testing {
     /// # Panics
     /// When a row breaks any of that; the message names the row.
     #[track_caller]
-    pub fn assert_timm_rows<C: ImageKitContract + Prefabs>(
+    pub fn assert_timm_rows<C: ImageKitContract>(
         factory: &BuildFactory<ImageConstructConfig<C>>,
         n_rows: usize,
         labels: LabelRule<'_>,
     ) -> Vec<(String, ResolvedBuild)> {
         let rows = factory.list();
         assert_eq!(rows.len(), n_rows, "{}'s rows", C::KIT);
-        let architectures = C::prefab_names();
+        let architectures = crate::data::catalog::architecture_names(C::CATALOG_CONTRACT).unwrap();
         let mut by_labels: BTreeMap<String, usize> = BTreeMap::new();
         let mut named = Vec::new();
         for (_, row) in rows {
@@ -388,7 +392,7 @@ pub mod testing {
                 .map(|(arch, _)| arch)
                 .unwrap_or_else(|| panic!("{name}: a timm repo's name"));
             assert!(
-                architectures.contains(&arch),
+                architectures.iter().any(|a| a == arch),
                 "{name}: an architecture {} builds",
                 C::KIT
             );

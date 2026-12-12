@@ -44,10 +44,10 @@ mod tests {
     use super::*;
     use crate::kits::images::classification::swin::v1::SwinV1ContractConfig;
 
-    /// Every row is a timm hub repo of a prefab's architecture, pinned: its
-    /// checkpoint and its `config.json`. Each binds `ImageNet`-1k's labels
-    /// but the `ms_in22k` pretrainings, whose 21841 classes no label set of
-    /// the catalog's fits.
+    /// Every row is a timm hub repo of an architecture the kit has a class of,
+    /// pinned: its checkpoint and its `config.json`. Each binds `ImageNet`-1k's
+    /// labels but the `ms_in22k` pretrainings, whose 21841 classes no label set
+    /// of the catalog's fits.
     #[test]
     fn test_every_row_is_a_pinned_timm_repo() {
         use crate::kits::images::support::pretrained::testing::{

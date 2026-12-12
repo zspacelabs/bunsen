@@ -2,8 +2,8 @@
 //!
 //! A timm hub repo's `ViT` (`timm/vit_base_patch16_224.augreg2_in21k_ft_in1k`):
 //! its `config.json` names the architecture, which is one of the kit's
-//! prefabs, and its `model.safetensors` holds timm's `VisionTransformer`
-//! state dict.
+//! architecture classes, and its `model.safetensors` holds timm's
+//! `VisionTransformer` state dict.
 //!
 //! - **Conversion:** [`vit_contract_config`], a timm `config.json` as the
 //!   [`ViTContractConfig`](crate::kits::images::classification::vit::ViTContractConfig)

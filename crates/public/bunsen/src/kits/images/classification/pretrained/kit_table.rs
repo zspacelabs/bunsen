@@ -16,8 +16,8 @@ use crate::{
             KitFactory,
             kit_named,
         },
+        catalog::architecture_names,
         formats::LoadPolicy,
-        pretrained::Prefabs,
         resources::ResourceCache,
     },
     errors::BunsenResult,
@@ -57,8 +57,9 @@ use crate::{
 ///
 /// Every kit's [`BuildFactory`] is one ([`image_kit_factories`] lists them).
 pub trait ImageKitFactory: KitFactory {
-    /// The kit's architectures, by timm's names: its prefabs'.
-    fn architectures(&self) -> Vec<&'static str>;
+    /// The kit's architectures, by timm's names: its contract's template
+    /// classes' ([`architecture_names`]); none when the catalog doesn't read.
+    fn architectures(&self) -> Vec<String>;
 
     /// The checkpoint `name`, loaded on `device` under `policy`: the model as
     /// any kit's classifier, and its card.
@@ -76,11 +77,11 @@ pub trait ImageKitFactory: KitFactory {
 
 impl<C> ImageKitFactory for BuildFactory<ImageConstructConfig<C>>
 where
-    C: ImageKitContract + Prefabs,
+    C: ImageKitContract,
     C::Model: ImageClassifier + Clone + 'static,
 {
-    fn architectures(&self) -> Vec<&'static str> {
-        C::prefab_names()
+    fn architectures(&self) -> Vec<String> {
+        architecture_names(C::CATALOG_CONTRACT).unwrap_or_default()
     }
 
     fn load(
@@ -124,7 +125,7 @@ pub fn image_kit_factories() -> BunsenResult<Vec<Box<dyn ImageKitFactory>>> {
 
 /// The kit a checkpoint name loads through, among `kits`: the one whose
 /// catalog names it; else, for a hub repo (`hf:timm/vit_base_patch16_224.x`),
-/// the one with a prefab of the repo's architecture; else the first
+/// the one with a template class of the repo's architecture; else the first
 /// (`ResNet`, in [`image_kit_factories`]' order), whose factory then says
 /// what it is missing.
 ///
@@ -140,7 +141,7 @@ pub fn image_kit_for<'k>(
     let repo = name.rsplit('/').next().unwrap_or(name);
     let architecture = repo.split('.').next().unwrap_or(repo);
     kits.iter()
-        .find(|kit| kit.architectures().contains(&architecture))
+        .find(|kit| kit.architectures().iter().any(|a| a == architecture))
         .unwrap_or_else(|| kits.first().expect("an image kit"))
         .as_ref()
 }
@@ -192,18 +193,16 @@ mod tests {
     }
 
     /// Every timm architecture is a template class of its kit's family, in
-    /// the built-in catalog: its contract, its `architecture` tag, and the
-    /// geometry its prefab is; every timm row names its class.
+    /// the built-in catalog: its contract, its `architecture` tag, and a
+    /// geometry that reads as its kit's config; every timm row names its
+    /// class.
     #[test]
-    fn test_the_architecture_classes_are_the_prefabs() {
+    fn test_the_architecture_classes_read_as_their_kits_configs() {
         use crate::{
-            data::{
-                catalog::{
-                    CatalogName,
-                    builtin_stack,
-                    document::CatalogEntry,
-                },
-                pretrained::Prefabs,
+            data::catalog::{
+                CatalogName,
+                builtin_stack,
+                catalog_architectures,
             },
             kits::images::classification::{
                 beit::BeitContractConfig,
@@ -224,37 +223,21 @@ mod tests {
             },
         };
 
-        fn check<C>(
-            stack: &crate::data::catalog::BunsenCatalogStack,
+        fn check<C: serde::de::DeserializeOwned>(
+            _stack: &crate::data::catalog::BunsenCatalogStack,
             kit: &str,
-        ) -> usize
-        where
-            C: Prefabs + serde::Serialize + serde::de::DeserializeOwned,
-        {
-            for arch in C::prefab_names() {
-                let name = CatalogName::parse(&format!("{kit}/{arch}")).unwrap();
-                let decl = stack
-                    .declaration(&name)
-                    .unwrap_or_else(|| panic!("no class `{name}`"));
-                let CatalogEntry::TemplateClass(class) = decl.body() else {
-                    panic!("`{name}` is not a template class");
-                };
-                // The class's geometry reads as the kit's config, and is the
-                // prefab's, field for field.
-                let geometry: C = serde_json::from_value(class.args["geometry"].clone()).unwrap();
+        ) -> usize {
+            let architectures = catalog_architectures(&format!("{kit}-classifier")).unwrap();
+            for architecture in &architectures {
                 assert_eq!(
-                    serde_json::to_value(geometry).unwrap(),
-                    serde_json::to_value(C::prefab(arch).unwrap()).unwrap(),
-                    "{name}"
+                    architecture.class.to_string(),
+                    format!("{kit}/{}", architecture.name)
                 );
-                let resolved = stack.resolve_template_class(&name).unwrap();
-                assert_eq!(
-                    resolved.contract.and_then(|c| c.contract_path()),
-                    Some(format!("{kit}-classifier")),
-                    "{name}"
-                );
+                if let Err(e) = serde_json::from_value::<C>(architecture.geometry.clone()) {
+                    panic!("{}: {e}", architecture.class);
+                }
             }
-            C::prefab_names().len()
+            architectures.len()
         }
 
         let stack = builtin_stack().unwrap();

@@ -1,7 +1,6 @@
 use super::*;
 use crate::{
     blocks::images::models::conv_net::GlobalPool2dConfig,
-    data::pretrained::Prefabs,
     errors::testing::ErrorMatcher,
     kits::images::{
         classification::resnet::ResNetContractConfig,
@@ -26,12 +25,19 @@ fn config(
     .unwrap()
 }
 
-/// Each prefab is a timm architecture of its name; the class count is
-/// the config's.
+/// Each architecture class is a timm architecture of its name; the class count
+/// is the config's.
 #[test]
-fn test_prefab_architectures_map() {
-    for name in ResNetContractConfig::prefab_names() {
-        let mut want = ResNetContractConfig::expect_prefab(name);
+fn test_architecture_classes_map() {
+    for name in crate::data::catalog::architecture_names("resnet-classifier")
+        .unwrap()
+        .iter()
+    {
+        let mut want = crate::data::catalog::architecture_geometry::<ResNetContractConfig>(
+            "resnet-classifier",
+            &name,
+        )
+        .unwrap();
         want.num_classes = 11821;
         assert_config_eq(
             name,
