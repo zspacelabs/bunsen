@@ -17,6 +17,7 @@ use crate::{
                 CatalogEntry,
                 EntryKind,
                 Membership,
+                ProbeSpec,
                 ResourceEntry,
                 ResourceSlot,
                 RevisionTable,
@@ -279,6 +280,8 @@ pub struct ResolvedTemplateClass {
     pub tags: BTreeMap<CatalogName, ResolvedTag>,
     /// Its presets, folded along the chain.
     pub presets: ResolvedPresetSet,
+    /// The probes of its builds: the nearest in its chain that states any.
+    pub probes: Vec<ProbeSpec>,
 }
 
 impl BunsenCatalogStack {
@@ -572,6 +575,29 @@ impl BunsenCatalogStack {
             .flat_map(|(n, c)| c.args.iter().map(move |(k, slot)| (k, (n, slot))))
             .collect();
 
+        // Its class's probes read slots of its contract: a probe of a slot the
+        // build leaves unbound is skipped, so a misnamed one must not pass.
+        if contract.is_some()
+            && let Some(probes) = chain
+                .iter()
+                .rev()
+                .map(|l| &l.class.probes)
+                .find(|p| !p.is_empty())
+        {
+            for spec in probes {
+                if !resource_slots.contains_key(&spec.slot) {
+                    report(catalog_error(
+                        CatalogRule::Dependency,
+                        format!(
+                            "its class's `{}` probe reads the slot `{}`, which is not one of its \
+                             contract `{contract_path}`'s",
+                            spec.probe, spec.slot
+                        ),
+                    ));
+                }
+            }
+        }
+
         // Bindings: the chain's, root first, then the build's.
         let mut bound: BTreeMap<String, (&CatalogName, &CatalogRef)> = BTreeMap::new();
         let mut given: BTreeMap<String, (&CatalogName, &Value)> = BTreeMap::new();
@@ -792,9 +818,17 @@ impl BunsenCatalogStack {
             .find_map(|l| l.class.contract.as_ref())
             .and_then(|r| self.expect_contract(r).ok())
             .map(|d| d.name().clone());
+        let probes = chain
+            .iter()
+            .rev()
+            .map(|l| &l.class.probes)
+            .find(|p| !p.is_empty())
+            .cloned()
+            .unwrap_or_default();
         Ok(ResolvedTemplateClass {
             name: name.clone(),
             description: class.description.clone(),
+            probes,
             chain: chain.into_iter().map(|l| l.name.clone()).collect(),
             memberships,
             contract,
@@ -1310,6 +1344,30 @@ lab:
                 "it gives no `geometry` argument, which its contract `asr/stated` requires"
             ),
             "{absent}"
+        );
+    }
+
+    /// A class's probes are its chain's nearest; each reads a slot of its
+    /// builds' contract.
+    #[test]
+    fn test_class_probes_read_contract_slots() {
+        let with = |slot: &str| {
+            build_in(
+                &variants(),
+                &format!(
+                    "k: {{ $kind: template_class, $description: \"K.\", $probes: [{{ $probe: chat_template, $resource: {slot}, $into: [$common] }}] }}\n  j: {{ $kind: template_class, $description: \"J.\", $base: k }}\n  x: {{ $kind: build, $description: \"X.\", $template_class: j, $contract: asr/stated, $resources: {{ checkpoint: w, vocabulary: t }}, $args: {{ geometry: {{ layers: 18 }} }} }}"
+                ),
+            )
+        };
+        let stack = with("vocabulary").unwrap();
+        let class = stack.resolve_template_class(&n("lab/j")).unwrap();
+        assert_eq!(class.probes.len(), 1);
+        assert_eq!(class.probes[0].slot, "vocabulary");
+
+        let err = with("nope").unwrap_err();
+        assert!(
+            err.mentions("its class's `chat_template` probe reads the slot `nope`"),
+            "{err}"
         );
     }
 

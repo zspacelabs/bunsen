@@ -8,6 +8,7 @@ use serde_json::{
     json,
 };
 
+pub use crate::data::catalog::document::ProbeSpec;
 use crate::{
     errors::{
         BunsenError,
@@ -18,26 +19,6 @@ use crate::{
         TransformersTokenizerConfigMirror,
     },
 };
-
-/// One probe of a pretrained's files: a named reader of one of its files,
-/// and where what it finds goes.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ProbeSpec {
-    /// The probe, by name: `generation_config`, say.
-    pub probe: String,
-
-    /// The resource slot of the file it reads.
-    pub slot: String,
-
-    /// Where its patch goes: `base`, the set's common patch, or presets by
-    /// name.
-    pub into: Vec<String>,
-
-    /// The token it reads, for a probe that reads one by name (the
-    /// `tokenizer_config` probe's added token: `<end_of_turn>`, say); `None`,
-    /// the probe's own.
-    pub token: Option<String>,
-}
 
 /// A reader of one of a pretrained's files that finds values for its
 /// presets: a merge patch over the family's config.

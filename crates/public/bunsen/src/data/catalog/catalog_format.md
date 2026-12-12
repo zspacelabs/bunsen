@@ -162,6 +162,14 @@ the presets of the dropped members are pruned. An offer of one member is a fixed
 tags implied by the axes used (`thinking: always | switch | never`) and by the facets
 (`family: qwen/qwen3`) are computed, never written.
 
+**Probes** read a build's files for its presets' values: `$probes` on a template class is a
+list of `{$probe, $resource, $into, $token?}`, each a probe by name, the slot of the file it reads,
+and where its findings go (`$common`, or presets by name). A build's probes are the nearest in its
+chain that states any; each reads a slot of the build's contract. The catalog's builder runs them
+as it builds a layer, skipping one whose slot the build binds nothing to, and a tool runs a class's
+over a build it probes. A source build may state its own `$probes`, which the builder runs and
+strips.
+
 ## The stack
 
 `BunsenCatalogStack` imports catalogs one after another into one materialized state.
