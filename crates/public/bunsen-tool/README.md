@@ -3580,7 +3580,10 @@ its kit's family (`--join` when the contract's builds are in several), and is pi
 (`--revision`, `main` by default). It takes its license from the repo's card and its parameters from its safetensors
 headers, binds its files to its contract's slots, and runs its template class's probes (`--class`, when the contract's
 builds are of several; the error lists them). `--tag name=value` sets a tag the family requires that nothing else
-does. The extension is checked over the catalog before it is written; one that doesn't import is printed to stderr
+does.
+`--file slot=PATH` binds a slot to a file of the repo's (by default, the one file a slot's declared formats take,
+preferring the one named for the slot); `--arg name=VALUE` (or `name=@FILE`, a YAML file) states a contract
+argument, such as a geometry. The extension is checked over the catalog before it is written; one that doesn't import is printed to stderr
 with its problems.
 
 ## The weights cache
