@@ -136,6 +136,148 @@ impl OrderedNode {
         }
     }
 
+    /// The value under `key`, in a map, to edit.
+    pub fn get_mut(
+        &mut self,
+        key: &str,
+    ) -> Option<&mut OrderedNode> {
+        match self {
+            Self::Map(entries) => entries.iter_mut().find(|(k, _)| k == key).map(|(_, v)| v),
+            _ => None,
+        }
+    }
+
+    /// The node at `path`, key by key from this one.
+    pub fn at(
+        &self,
+        path: &[String],
+    ) -> Option<&OrderedNode> {
+        path.iter()
+            .try_fold(self, |node, segment| node.get(segment))
+    }
+
+    /// The node at `path`, key by key from this one, to edit.
+    pub fn at_mut(
+        &mut self,
+        path: &[String],
+    ) -> Option<&mut OrderedNode> {
+        path.iter()
+            .try_fold(self, |node, segment| node.get_mut(segment))
+    }
+
+    /// Sets `key` in a map: in place when it is there, else at the end. A
+    /// node that isn't a map is left as it is.
+    pub fn set(
+        &mut self,
+        key: &str,
+        value: OrderedNode,
+    ) {
+        if let Self::Map(entries) = self {
+            match entries.iter_mut().find(|(k, _)| k == key) {
+                Some((_, slot)) => *slot = value,
+                None => entries.push((key.to_string(), value)),
+            }
+        }
+    }
+
+    /// Removes `key` from a map, and returns its value.
+    pub fn take(
+        &mut self,
+        key: &str,
+    ) -> Option<OrderedNode> {
+        let Self::Map(entries) = self else {
+            return None;
+        };
+        let at = entries.iter().position(|(k, _)| k == key)?;
+        Some(entries.remove(at).1)
+    }
+
+    /// The map under `key`, set to an empty one when there is none.
+    ///
+    /// # Panics
+    /// When this node isn't a map, so `key` can't be set.
+    pub fn get_or_insert_map(
+        &mut self,
+        key: &str,
+    ) -> &mut OrderedNode {
+        if self.get(key).is_none() {
+            self.set(key, Self::Map(Vec::new()));
+        }
+        self.get_mut(key).expect("a map holds the key just set")
+    }
+
+    /// The entry's `$kind`, when this is an entry.
+    pub fn kind(&self) -> Option<&str> {
+        match self.get("$kind") {
+            Some(Self::Scalar(Value::String(kind))) => Some(kind),
+            _ => None,
+        }
+    }
+
+    /// The children of an entry or a document: its bare keys whose values
+    /// are entries, in order.
+    pub fn children(&self) -> impl Iterator<Item = (&String, &OrderedNode)> {
+        let entries: &[(String, OrderedNode)] = match self {
+            Self::Map(entries) => entries,
+            _ => &[],
+        };
+        entries
+            .iter()
+            .filter(|(k, v)| !k.starts_with('$') && v.is_entry())
+            .map(|(k, v)| (k, v))
+    }
+
+    /// The string under `key`.
+    ///
+    /// # Errors
+    /// [`CatalogRule::Structure`] when there is none, or it isn't a string.
+    pub fn string_field(
+        &self,
+        key: &str,
+    ) -> BunsenResult<&str> {
+        match self.get(key) {
+            Some(Self::Scalar(Value::String(s))) => Ok(s),
+            _ => Err(catalog_error(
+                CatalogRule::Structure,
+                format!("`{key}` is a string"),
+            )),
+        }
+    }
+
+    /// The string under `key`, when there is one.
+    ///
+    /// # Errors
+    /// [`CatalogRule::Structure`] when it isn't a string.
+    pub fn string_opt(
+        &self,
+        key: &str,
+    ) -> BunsenResult<Option<String>> {
+        match self.get(key) {
+            None => Ok(None),
+            Some(Self::Scalar(Value::String(s))) => Ok(Some(s.clone())),
+            Some(_) => Err(catalog_error(
+                CatalogRule::Structure,
+                format!("`{key}` is a string"),
+            )),
+        }
+    }
+
+    /// The whole number under `key`, when there is one.
+    ///
+    /// # Errors
+    /// [`CatalogRule::Structure`] when it isn't a whole number.
+    pub fn u64_opt(
+        &self,
+        key: &str,
+    ) -> BunsenResult<Option<u64>> {
+        let not = || catalog_error(CatalogRule::Structure, format!("`{key}` is a whole number"));
+        match self.get(key) {
+            None => Ok(None),
+            Some(Self::Scalar(v)) => v.as_u64().map(Some).ok_or_else(not),
+            Some(_) => Err(not()),
+        }
+    }
+
     /// Whether this is an entry: a map with a `$kind` key.
     pub fn is_entry(&self) -> bool {
         matches!(self, Self::Map(entries) if entries.iter().any(|(k, _)| k == "$kind"))

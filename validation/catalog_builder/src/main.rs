@@ -58,7 +58,6 @@ pub mod layer;
 pub mod remote;
 pub mod revisions;
 pub mod timm_rows;
-pub mod tree;
 
 /// Builds bunsen's built-in catalog from its probe contracts.
 #[derive(Debug, Parser)]
