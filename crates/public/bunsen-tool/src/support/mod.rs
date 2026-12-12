@@ -5,7 +5,8 @@
 //! the `--format` choice ([`Format`], `bunsen-app`'s) and an ordered document
 //! for it to render ([`Value`]), "did you
 //! mean?" on a failed lookup ([`did_you_mean`]), and a command's text from an
-//! argument, a file or stdin ([`text_or_stdin`], [`file_or_stdin`]); with
+//! argument, a file or stdin ([`text_or_stdin`], [`file_or_stdin`]), every
+//! area's `probe` flags and run ([`ProbeArgs`]); with
 //! `live`, the host's audio devices (`find_audio_device`, `list_audio_devices`)
 //! and the microphone, captured at a rate asked for (`Capture`), resampled when
 //! the device's differs (bunsen's `ops::signal::resample::StreamingResampler`).
@@ -21,6 +22,7 @@ mod input;
 mod list_args;
 mod model_row;
 mod presets;
+mod probe_args;
 pub mod testing;
 mod value;
 
@@ -42,6 +44,7 @@ pub use input::*;
 pub use list_args::*;
 pub use model_row::*;
 pub use presets::*;
+pub use probe_args::*;
 pub use value::*;
 
 #[cfg(test)]

@@ -40,6 +40,21 @@ pub trait CatalogRemote {
         url: &str,
     ) -> BunsenResult<(Vec<u8>, Option<String>)>;
 
+    /// The first `len` bytes at `url`, or all of it when it is shorter: a
+    /// file's header, without the file.
+    ///
+    /// # Errors
+    /// As [`get`](Self::get).
+    fn get_prefix(
+        &self,
+        url: &str,
+        len: u64,
+    ) -> BunsenResult<Vec<u8>> {
+        let mut bytes = self.get(url)?;
+        bytes.truncate(usize::try_from(len).unwrap_or(usize::MAX));
+        Ok(bytes)
+    }
+
     /// The size of what is at `url`, from a `HEAD`'s `Content-Length`.
     ///
     /// # Errors
@@ -74,6 +89,14 @@ impl CatalogRemote for HttpRemote {
         url: &str,
     ) -> BunsenResult<(Vec<u8>, Option<String>)> {
         bunsen_fetch::fetch_page(url, PAGE_LIMIT).map_err(fetch_error)
+    }
+
+    fn get_prefix(
+        &self,
+        url: &str,
+        len: u64,
+    ) -> BunsenResult<Vec<u8>> {
+        bunsen_fetch::fetch_prefix(url, len).map_err(fetch_error)
     }
 
     fn head_size(

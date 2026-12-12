@@ -56,8 +56,9 @@ burn = { workspace = true }
 #
 # Without bunsen's defaults: the kits, the checkpoint readers (`store`), the
 # cache every command loads through, `indicatif`'s progress bar on every
-# weights transfer, and the tokenizers every chat family, `decide` and Whisper
-# read text through (`tokenizer`). `speech` adds the speech kits.
+# weights transfer, the tokenizers every chat family, `decide` and Whisper
+# read text through (`tokenizer`), and `catalog-build`, which `probe` builds
+# an extension with. `speech` adds the speech kits.
 bunsen = { version = "0.47.0", path = "../bunsen", default-features = false, features = [
     "kits",
     "store",
@@ -65,6 +66,7 @@ bunsen = { version = "0.47.0", path = "../bunsen", default-features = false, fea
     "indicatif",
     "tokenizer",
     "images",
+    "catalog-build",
 ] }
 bunsen-app = { version = "0.47.0", path = "../bunsen-app" }
 clap = { workspace = true, features = ["derive"] }

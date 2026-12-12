@@ -6,9 +6,11 @@ use crate::{
     chat::ChatCommandGroup,
     decide::DecideCommandGroup,
     generate::GenerateCommandGroup,
+    language::LanguageProbeCommand,
 };
 
-/// `bunsen-tool language`'s task groups: `chat`, `generate` and `decide`.
+/// `bunsen-tool language`'s task groups, `chat`, `generate` and `decide`,
+/// and `probe`.
 #[derive(clap::Args, Debug)]
 pub struct LanguageCommandGroup {
     #[clap(subcommand)]
@@ -38,6 +40,13 @@ enum LanguageSubCommand {
     /// (`decide run`), one result per question out; and the checkpoints
     /// (`decide list`, `decide fetch`).
     Decide(DecideCommandGroup),
+
+    /// A catalog extension for a Hub repo's language model.
+    ///
+    /// Its build, pinned at a commit, its files bound to its kit's contract,
+    /// and its class's probes run; checked over the catalog, then written to
+    /// stdout or `-o`, to load with `--catalog-ext-path`.
+    Probe(LanguageProbeCommand),
 }
 
 impl LanguageCommandGroup {
@@ -46,6 +55,7 @@ impl LanguageCommandGroup {
             LanguageSubCommand::Chat(cmd) => cmd.run(),
             LanguageSubCommand::Generate(cmd) => cmd.run(),
             LanguageSubCommand::Decide(cmd) => cmd.run(),
+            LanguageSubCommand::Probe(cmd) => cmd.run(),
         }
     }
 }
