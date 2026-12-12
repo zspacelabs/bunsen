@@ -3567,6 +3567,22 @@ catalog, so `catalog` shows what a run loads, and a model outside the built-in c
 extension. An extension can add builds, template classes, groups and resources, and can update or replace what the
 built-in catalog declares, but it can't declare contracts.
 
+### Probing a Hub repo
+
+```sh
+bunsen-tool language probe hf:unsloth/Qwen3-0.6B --class qwen/qwen3/hybrid -o unsloth-qwen3.yml
+bunsen-tool --catalog-ext-path unsloth-qwen3.yml language chat run --model unsloth/qwen3-0.6b "Hello."
+```
+
+`language probe` writes an extension for a Hub repo's language model. Its `config.json`'s `architectures` pick the
+kit, and so the contract. The build is named for the repo under a publisher for its org (`--name` sets another), joins
+its kit's family (`--join` when the contract's builds are in several), and is pinned at the commit the revision is
+(`--revision`, `main` by default). It takes its license from the repo's card and its parameters from its safetensors
+headers, binds its files to its contract's slots, and runs its template class's probes (`--class`, when the contract's
+builds are of several; the error lists them). `--tag name=value` sets a tag the family requires that nothing else
+does. The extension is checked over the catalog before it is written; one that doesn't import is printed to stderr
+with its problems.
+
 ## The weights cache
 
 ```sh

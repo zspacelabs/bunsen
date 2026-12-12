@@ -122,6 +122,20 @@ impl HubRepo {
         format!("{}?recursive=true", self.tree_url_at(origin))
     }
 
+    /// The URL of the repo's information at its revision, at a Hub served
+    /// from `origin`: the commit the revision is (`sha`), and the card's data
+    /// (`cardData`: its `license`, among others).
+    pub fn info_url_at(
+        &self,
+        origin: &str,
+    ) -> String {
+        let api = if self.dataset { "datasets" } else { "models" };
+        format!(
+            "{origin}/api/{api}/{}/revision/{}",
+            self.repo, self.revision
+        )
+    }
+
     /// The URL of the repo's top-level tree listing, at a Hub served from
     /// `origin`.
     pub fn tree_url_at(
@@ -206,6 +220,10 @@ mod tests {
         assert_eq!(
             repo.tree_url_at("http://h"),
             "http://h/api/models/org/name/tree/abc"
+        );
+        assert_eq!(
+            repo.info_url_at("http://h"),
+            "http://h/api/models/org/name/revision/abc"
         );
         let data = HubRepo::new("org/set", "abc").dataset();
         assert_eq!(

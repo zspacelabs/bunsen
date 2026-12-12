@@ -10,6 +10,8 @@
 //! - [`CatalogRemote`]: what a build reads from the network, and
 //!   [`HttpRemote`], the network itself; [`hub_listing`] reads a repo's files
 //!   through one.
+//! - [`HubProbe`]: a Hub repo's build, written as a source from its files and a
+//!   contract, built and checked over a stack: what a tool's `probe` writes.
 //! - `testing` (the `testing` feature): `FakeRemote`, fixed answers by URL.
 //!
 //! The catalog builder (`cargo catalog`) builds the built-in catalog's
@@ -17,8 +19,10 @@
 
 mod catalog_layer_builder;
 mod catalog_remote;
+mod hub_probe;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 
 pub use catalog_layer_builder::*;
 pub use catalog_remote::*;
+pub use hub_probe::*;
