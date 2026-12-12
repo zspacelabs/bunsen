@@ -46,6 +46,12 @@ pub const JSON: &str = "json";
 /// The format of a phonon archive: a `.phonon` checkpoint bundle.
 pub const PHONON_ARCHIVE: &str = "phonon archive";
 
+/// The resource formats bunsen's loaders read, as the built-in catalog's
+/// `$formats` declares them: each with its description and the file names it
+/// takes. The catalog builder writes them into the prelude
+/// ([`builtin_formats`](crate::data::catalog::builtin::builtin_formats)).
+pub const RESOURCE_FORMATS: &str = include_str!("formats.yml");
+
 /// Bytes linked into the binary: the payload of a bundled source.
 ///
 /// No manifest form: serializing one is an error, and none can be read

@@ -66,6 +66,17 @@ pub fn builtin_layers() -> BunsenResult<Vec<(bunsen_catalog::CatalogFile, bool)>
         .collect()
 }
 
+/// The built-in catalog's `$formats` section: the resource formats bunsen's
+/// loaders read
+/// ([`RESOURCE_FORMATS`](crate::data::resources::RESOURCE_FORMATS)), which the
+/// catalog builder writes into the prelude.
+///
+/// # Errors
+/// [`CatalogRule::Parse`] if it doesn't read, a bug in the file.
+pub fn builtin_formats() -> BunsenResult<crate::data::catalog::document::OrderedNode> {
+    crate::data::catalog::document::OrderedNode::from_yaml(crate::data::resources::RESOURCE_FORMATS)
+}
+
 /// The built-in catalog, as a stack: each of its layers this build of
 /// bunsen has the feature for, in order.
 ///
@@ -174,6 +185,21 @@ mod tests {
         for contract in &fragments {
             assert!(built.contains(contract), "{}", contract.name());
         }
+    }
+
+    /// Its formats are core's declarations (`formats.yml`), as the builder
+    /// writes them: a changed declaration needs a `cargo catalog update`.
+    #[test]
+    fn test_the_builtin_formats_are_cores() {
+        let stack = builtin_stack().unwrap();
+        let built = stack.layers()[0].document().formats.clone().unwrap();
+        let declared = BunsenCatalog::from_node(crate::data::catalog::document::OrderedNode::Map(
+            vec![("$formats".to_string(), builtin_formats().unwrap())],
+        ))
+        .unwrap()
+        .formats
+        .unwrap();
+        assert_eq!(built, declared);
     }
 
     /// A build of each kit resolves, by its short name.

@@ -21,10 +21,12 @@ use bunsen::{
         BunsenCatalog,
         BunsenCatalogStack,
         CatalogErrorExt,
+        builtin::builtin_formats,
         document::OrderedNode,
     },
     kits::support::pretrained::{
         catalog_build::{
+            BaseSections,
             CatalogLayerBuilder,
             CatalogRemote,
         },
@@ -196,21 +198,25 @@ pub struct BuildOptions {
     pub verify_remote: bool,
 }
 
-/// The base layer's `$contracts`: the compiled kits' contracts.
-fn kit_contracts() -> Result<OrderedNode, String> {
-    contracts_section(&kit_catalog_contracts()).map_err(|e| e.to_string())
+/// The base layer's sections: the compiled kits' contracts, and the
+/// loaders' formats.
+fn base_sections() -> Result<BaseSections, String> {
+    Ok(BaseSections {
+        contracts: contracts_section(&kit_catalog_contracts()).map_err(|e| e.to_string())?,
+        formats: builtin_formats().map_err(|e| e.to_string())?,
+    })
 }
 
 /// A layer's cache key: the builder's version, the source, and, for the
-/// base layer, the contracts it is given.
+/// base layer, the sections it is given (`base`, as YAML).
 fn cache_key(
     source_text: &str,
-    contracts: Option<&str>,
+    base: Option<&str>,
 ) -> String {
     let mut keyed = format!("{TOOL_STAMP}\n{source_text}");
-    if let Some(contracts) = contracts {
+    if let Some(base) = base {
         keyed.push_str("\n$contracts\n");
-        keyed.push_str(contracts);
+        keyed.push_str(base);
     }
     sha256_of_bytes(keyed.as_bytes())
 }
@@ -250,8 +256,12 @@ pub fn build(
         ),
         None => None,
     };
-    let contracts = kit_contracts()?;
-    let contracts_text = contracts.to_yaml().map_err(|e| e.to_string())?;
+    let sections = base_sections()?;
+    let base_text = format!(
+        "{}\n$formats\n{}",
+        sections.contracts.to_yaml().map_err(|e| e.to_string())?,
+        sections.formats.to_yaml().map_err(|e| e.to_string())?
+    );
     let cache = paths.target.join("layers");
     let mut layers = Vec::new();
     let mut stack = BunsenCatalogStack::new();
@@ -260,7 +270,7 @@ pub fn build(
         let source_text = fs::read_to_string(&source_path)
             .map_err(|e| format!("read {}: {e}", source_path.display()))?;
         let base = i == 0;
-        let key = cache_key(&source_text, base.then_some(contracts_text.as_str()));
+        let key = cache_key(&source_text, base.then_some(base_text.as_str()));
         let cached = cache.join(format!("{}-{}.yml", entry.name(), &key[..16]));
         let fresh = options.all || options.fresh.iter().any(|f| f == entry.name());
         let text = if cached.exists() && !fresh {
@@ -270,7 +280,7 @@ pub fn build(
             let text = build_layer(
                 remote,
                 &source_text,
-                base.then(|| contracts.clone()),
+                base.then(|| sections.clone()),
                 options.verify_remote,
                 stack.hub_origins(),
             )
@@ -303,14 +313,14 @@ pub fn build(
 pub fn build_layer(
     remote: &dyn CatalogRemote,
     source_text: &str,
-    contracts: Option<OrderedNode>,
+    base: Option<BaseSections>,
     verify_remote: bool,
     origins: Vec<String>,
 ) -> Result<String, String> {
     let source = OrderedNode::from_yaml(source_text).map_err(|e| e.to_string())?;
     let built = CatalogLayerBuilder::new(remote, verify_remote)
         .with_origins(origins)
-        .build(source, contracts)
+        .build(source, base)
         .map_err(|e| e.to_string())?;
     let catalog = BunsenCatalog::from_node(built).map_err(|e| e.to_string())?;
     let mut text = String::from(

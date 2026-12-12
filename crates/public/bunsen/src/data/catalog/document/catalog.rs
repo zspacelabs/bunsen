@@ -2,6 +2,7 @@ use crate::{
     data::catalog::{
         document::{
             CatalogEntry,
+            FormatEntry,
             OrderedNode,
         },
         error::{
@@ -12,8 +13,9 @@ use crate::{
     errors::BunsenResult,
 };
 
-/// One catalog document: `$description`, `$contracts` in the base catalog,
-/// and the top-level entries keyed by their segments ([module](super)).
+/// One catalog document: `$description`, `$contracts` and `$formats` in the
+/// base catalog, and the top-level entries keyed by their segments
+/// ([module](super)).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BunsenCatalog {
     /// What the catalog holds, for a person.
@@ -23,6 +25,11 @@ pub struct BunsenCatalog {
     /// written. Only the base catalog has one, and it must; `None` when the
     /// document doesn't write it.
     pub contracts: Option<Vec<CatalogEntry>>,
+
+    /// The `$formats` section: the resource formats the loaders read, in the
+    /// order written. Only the base catalog has one, and it must; `None`
+    /// when the document doesn't write it.
+    pub formats: Option<Vec<FormatEntry>>,
 
     /// The top-level entries, in the order written.
     pub entries: Vec<CatalogEntry>,

@@ -17,7 +17,10 @@ and a kind:
   reads, each with the formats it accepts, and the argument slots it is
   told. A kit's contract is its own `contract.yml`, gathered into the base
   layer's `$contracts`; a dataset contract, such as `parquet-shards`, is
-  `data::datasets`'.
+  `data::datasets`'. Each format a slot accepts is one the base layer's
+  `$formats` declares, with the file names it takes (`pytorch fp16`:
+  `*.pt`); core's `formats.yml` holds them, and the builder writes them into
+  the prelude.
 - a **build** is one thing a loader builds: a model, or a data source. It
   names its contract, binds the contract's slots to resources and arguments
   (a stated geometry, for a kit whose weights carry none), and carries its
@@ -39,7 +42,7 @@ keep the Hub's spelling.
 
 The catalog bunsen ships is
 [`bunsen-catalog`](https://github.com/zspacelabs/bunsen/tree/main/crates/public/bunsen-catalog):
-the prelude (the vocabulary and the contracts), the commons (the
+the prelude (the vocabulary, the contracts and the formats), the commons (the
 publishers), the Hub's mirrors, the datasets, and a layer per kit, each with the bunsen feature
 it needs. A process reads it as its process catalog, with any extensions
 the program installed over it (below).
