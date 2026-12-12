@@ -57,6 +57,10 @@ use crate::{
 ///
 /// Every kit's [`BuildFactory`] is one ([`image_kit_factories`] lists them).
 pub trait ImageKitFactory: KitFactory {
+    /// The contract the kit's builds are of, by its name in `$contracts`
+    /// (`resnet-classifier`).
+    fn catalog_contract(&self) -> &'static str;
+
     /// The kit's architectures, by timm's names: its contract's template
     /// classes' ([`architecture_names`]); none when the catalog doesn't read.
     fn architectures(&self) -> Vec<String>;
@@ -80,6 +84,10 @@ where
     C: ImageKitContract,
     C::Model: ImageClassifier + Clone + 'static,
 {
+    fn catalog_contract(&self) -> &'static str {
+        C::CATALOG_CONTRACT
+    }
+
     fn architectures(&self) -> Vec<String> {
         architecture_names(C::CATALOG_CONTRACT).unwrap_or_default()
     }

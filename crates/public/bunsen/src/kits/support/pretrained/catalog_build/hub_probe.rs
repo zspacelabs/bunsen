@@ -60,10 +60,12 @@ pub struct HubProbeRequest {
 
     /// Its template class, by its full name (`qwen/qwen3/hybrid`); when
     /// `None`, the one class the contract's builds share, if they share one.
+    /// The build doesn't restate a contract or a join the class states.
     pub class: Option<String>,
 
     /// The group it joins for the family facet (`qwen/qwen3`); when `None`,
-    /// the one family the contract's builds are in, if they share one.
+    /// the class's, else the one family the contract's builds are in, if
+    /// they share one.
     pub join: Option<String>,
 
     /// Its full name, `publisher/build`; when `None`, the repo's, lowercased.
@@ -79,6 +81,10 @@ pub struct HubProbeRequest {
     /// Slots bound to the repo's files by hand, `(slot, path)`, over the
     /// files the slots' formats would pick.
     pub files: Vec<(String, String)>,
+
+    /// Slots bound to catalog resources, `(slot, /name)`, in place of the
+    /// repo's files: a shared label set (`/imagenet/synsets-1k`), say.
+    pub refs: Vec<(String, String)>,
 
     /// The contract's argument slots, bound: `$args` (`geometry`, say).
     pub args: Vec<(String, Value)>,
@@ -276,8 +282,30 @@ impl<'a> HubProbe<'a> {
             Some(class) => Some(class.clone()),
             None => one(&kin.classes, "template class", "--class")?,
         };
+        let stated = match &class {
+            Some(class) => {
+                let resolved = self
+                    .stack
+                    .resolve_template_class(&CatalogName::parse(class)?)?;
+                if let Some(of) = &resolved.contract
+                    && *of != contract
+                {
+                    return Err(BunsenError::policy(format!(
+                        "the class `{class}` is of `{of}`, not `{}`",
+                        request.contract
+                    )));
+                }
+                (
+                    resolved.contract.is_some(),
+                    !resolved.memberships.is_empty(),
+                )
+            }
+            None => (false, false),
+        };
+        let (class_contract, class_joins) = stated;
         let join = match &request.join {
             Some(join) => Some(join.clone()),
+            None if class_joins => None,
             None => one(&kin.families, "family", "--join")?,
         };
 
@@ -311,7 +339,24 @@ impl<'a> HubProbe<'a> {
                 )));
             }
         }
+        for (slot, name) in &request.refs {
+            if request.files.iter().any(|(s, _)| s == slot) {
+                return Err(BunsenError::policy(format!(
+                    "`--file {slot}=…`: the slot is bound to `{name}`"
+                )));
+            }
+            if !lineage.iter().any(|(_, c)| c.resources.contains_key(slot)) {
+                return Err(BunsenError::policy(format!(
+                    "`{slot}` (bound to `{name}`): `{}` has no slot `{slot}`",
+                    request.contract
+                )));
+            }
+        }
         for (slot, spec) in lineage.iter().flat_map(|(_, c)| c.resources.iter()) {
+            if let Some((_, name)) = request.refs.iter().find(|(s, _)| s == slot) {
+                slots.push((slot.clone(), str_node(name)));
+                continue;
+            }
             let given = request
                 .files
                 .iter()
@@ -373,7 +418,9 @@ impl<'a> HubProbe<'a> {
         if let Some(class) = &class {
             build.push(("$template_class".into(), str_node(&format!("/{class}"))));
         }
-        build.push(("$contract".into(), str_node(&request.contract)));
+        if !class_contract {
+            build.push(("$contract".into(), str_node(&request.contract)));
+        }
         if let Some(join) = &join {
             build.push((
                 "$join".into(),
@@ -857,6 +904,89 @@ mod tests {
             .unwrap_err();
         // `qwen3-lm` takes no arguments: the import refuses one.
         assert!(format!("{layer:#}").contains("geometry"), "{layer:#}");
+    }
+
+    /// A timm repo on a fake Hub, at `COMMIT`: its `config.json` and its
+    /// safetensors.
+    fn timm_remote() -> FakeRemote {
+        let repo = HubRepo::new("timm/resnet18.a1_in1k", COMMIT);
+        let weights: &'static [u8] = Box::leak(checkpoint().into_boxed_slice());
+        let mut remote = FakeRemote::default().with_repo(
+            &repo,
+            &[(
+                "config.json",
+                br#"{"architecture": "resnet18", "num_classes": 1000}"#,
+            )],
+            &[("model.safetensors", weights)],
+        );
+        remote.bodies.insert(
+            HubRepo::new("timm/resnet18.a1_in1k", "main").info_url_at(HUB_ORIGIN),
+            format!(r#"{{"sha": "{COMMIT}", "cardData": {{"license": "apache-2.0"}}}}"#)
+                .into_bytes(),
+        );
+        remote
+    }
+
+    /// A build of a class that states its contract and join restates
+    /// neither, and has both through it; a slot bound to a catalog resource
+    /// names it in place of a file; a class of another contract is refused.
+    #[test]
+    fn test_a_class_build_with_refs() {
+        let stack = builtin_stack().unwrap();
+        let remote = timm_remote();
+        let probe = HubProbe::open(&remote, &stack, "timm/resnet18.a1_in1k", "main").unwrap();
+        let request = HubProbeRequest {
+            contract: "resnet-classifier".into(),
+            class: Some("resnet/resnet18".into()),
+            name: Some("acme/resnet18-probed".into()),
+            refs: vec![
+                ("labels".into(), "/imagenet/synsets-1k".into()),
+                ("label_names".into(), "/imagenet/lemmas".into()),
+            ],
+            ..HubProbeRequest::default()
+        };
+        let source = probe.source(&request).unwrap();
+        let node = source
+            .at(&["acme".into(), "resnet18-probed".into()])
+            .unwrap();
+        assert_eq!(
+            node.string_field("$template_class").unwrap(),
+            "/resnet/resnet18"
+        );
+        assert!(node.get("$contract").is_none() && node.get("$join").is_none());
+
+        let layer = probe.build(&request).unwrap();
+        let mut extended = stack.clone();
+        extended
+            .push(PROBED_LAYER, None, BunsenCatalog::from_node(layer).unwrap())
+            .unwrap();
+        let build = extended
+            .resolve_build(&CatalogName::parse("acme/resnet18-probed").unwrap())
+            .unwrap();
+        assert_eq!(build.tag("family"), Some(&serde_json::json!("resnet")));
+        assert_eq!(
+            build.tag("architecture"),
+            Some(&serde_json::json!("resnet18"))
+        );
+        assert_eq!(
+            build.resources.keys().collect::<Vec<_>>(),
+            ["checkpoint", "config", "label_names", "labels"]
+        );
+
+        let err = probe
+            .build(&HubProbeRequest {
+                contract: "vit-classifier".into(),
+                ..request.clone()
+            })
+            .unwrap_err();
+        assert!(err.to_string().contains("is of"), "{err}");
+        let err = probe
+            .build(&HubProbeRequest {
+                files: vec![("labels".into(), "config.json".into())],
+                ..request
+            })
+            .unwrap_err();
+        assert!(err.to_string().contains("bound to"), "{err}");
     }
 
     /// A slot of a probed layer is its files as a resource set, pinned and

@@ -3596,8 +3596,20 @@ bunsen-tool speech probe --family qwen3-asr hf:Qwen/Qwen3-ASR-0.6B-hf --name qwe
     --tag translate=false -o qwen3-asr.yml
 bunsen-tool --catalog-ext-path qwen3-asr.yml speech transcribe run --family qwen3-asr \
     --model qwen-probe/qwen3-asr-0.6b talk.mp3
-``` The extension is checked over the catalog before it is written; one that doesn't import is printed to stderr
-with its problems.
+```
+
+`images probe hf:org/repo` does the same for a timm image classifier. Its `config.json`'s `architecture` picks the
+catalog's template class of that name (`resnet/resnet50`), and so the kit, the contract and the geometry; the build
+takes the repo's classes, pool and input size over it when it loads. A head of an ImageNet label set's class count
+binds that set and its lemmas, so the classes have names.
+
+```sh
+bunsen-tool images probe hf:timm/resnet18.a1_in1k --name probed/resnet18-a1 -o resnet18.yml
+bunsen-tool --catalog-ext-path resnet18.yml images classify run --model probed/resnet18-a1 banana.png
+```
+
+The extension is checked over the catalog before it is written; one that doesn't import is printed to stderr with
+its problems.
 
 ## The weights cache
 

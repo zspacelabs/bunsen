@@ -34,7 +34,10 @@ use bunsen::{
     },
 };
 
-use crate::support::ProbeArgs;
+use crate::support::{
+    ProbeArgs,
+    ProbeTarget,
+};
 
 /// Writes a catalog extension for a Hub repo's speech model, to load with
 /// `--catalog-ext-path`.
@@ -93,12 +96,14 @@ impl SpeechProbeCommand {
                 let stack = process_stack()?;
                 let declared =
                     |c: &str| CatalogRef::parse(c).is_ok_and(|r| stack.expect_contract(&r).is_ok());
-                contract_of(&contracts, probe.has("config.json"), declared).ok_or_else(|| {
-                    BunsenError::policy(format!(
-                        "the kit `{}` has no catalog contract to probe for",
-                        self.family
-                    ))
-                })
+                contract_of(&contracts, probe.has("config.json"), declared)
+                    .map(ProbeTarget::from)
+                    .ok_or_else(|| {
+                        BunsenError::policy(format!(
+                            "the kit `{}` has no catalog contract to probe for",
+                            self.family
+                        ))
+                    })
             },
             |probe, layer, contract| self.scan(probe, layer, contract),
         )

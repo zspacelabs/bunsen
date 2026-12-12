@@ -59,8 +59,8 @@ $contracts:
         $description: "The state dict: torchvision's or timm's `.pth`, or a timm hub repo's
           safetensors."
         $format:
-          - pytorch fp32
           - safetensors
+          - pytorch fp32
       config:
         $description: "A timm hub repo's `config.json`: its architecture, classes and eval
           transform."

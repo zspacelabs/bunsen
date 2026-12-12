@@ -1,7 +1,8 @@
 //! Images on bunsen's image kits ([`bunsen::kits::images`]), as
 //! `bunsen-tool images` runs them: one command per task.
 //!
-//! - [`ImagesCommandGroup`]: `images <classify|embed|detect|segment|depth>`.
+//! - [`ImagesCommandGroup`], the commands `images
+//!   <classify|embed|detect|segment|depth|probe>`.
 //!   - `images classify <run|list|fetch>`: image files to their top classes,
 //!     and the checkpoints ([`ImagesClassifyCommandGroup`]).
 //!   - `images embed run`: image files to their pooled features, as safetensors
@@ -21,6 +22,9 @@
 //! - [`load_dense_model`]: a detector, segmenter or depth estimator by name, as
 //!   an [`ImageDensePredictor`](bunsen::kits::images::support::dense::ImageDensePredictor)
 //!   and its card, whatever its kit.
+//! - [`ImagesProbeCommand`]: `images probe`, a catalog extension for a timm Hub
+//!   repo's image classifier, its build of the template class its
+//!   `config.json`'s architecture names.
 //! - [`output`]: the run commands' shared flags
 //!   ([`ImagesRunArgs`](output::ImagesRunArgs)) and the files they write.
 
@@ -28,9 +32,11 @@ mod dense_model;
 mod image_model;
 mod image_task;
 mod images_command_group;
+mod images_probe;
 pub mod output;
 
 pub use dense_model::*;
 pub use image_model::*;
 pub use image_task::*;
 pub use images_command_group::*;
+pub use images_probe::*;

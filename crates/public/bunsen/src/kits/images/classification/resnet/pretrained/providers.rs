@@ -271,7 +271,7 @@ mod tests {
         assert_eq!(
             contract_lines(RESNET_CONTRACT),
             [
-                format!("resnet-classifier: {CHECKPOINT} [{PYTORCH_FP32}, safetensors]"),
+                format!("resnet-classifier: {CHECKPOINT} [safetensors, {PYTORCH_FP32}]"),
                 format!("resnet-classifier: {CONFIG}? [json]"),
                 format!("resnet-classifier: {LABEL_NAMES}? [synset-lemmas]"),
                 format!("resnet-classifier: {LABELS}? [synsets]"),
