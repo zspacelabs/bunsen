@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use bunsen::{
     data::catalog::{
         BunsenCatalog,
+        document::OrderedNode,
         process_stack,
     },
     errors::{
@@ -18,10 +19,13 @@ use bunsen::{
         HubProbeRequest,
     },
 };
-use bunsen_app::logging::{
-    LevelFilter,
-    LogArgs,
-    LogPolicy,
+use bunsen_app::{
+    cache::WeightsCacheArgs,
+    logging::{
+        LevelFilter,
+        LogArgs,
+        LogPolicy,
+    },
 };
 
 /// A probe's flags: the repo, and what the build needs that the repo's files
@@ -31,6 +35,10 @@ pub struct ProbeArgs {
     /// The log levels.
     #[clap(flatten)]
     pub logging: LogArgs,
+
+    /// The weights cache a scan of the repo's checkpoint fetches it into.
+    #[clap(flatten)]
+    pub cache: WeightsCacheArgs,
 
     /// The repo, as `hf:org/repo`.
     pub repo: String,
@@ -110,6 +118,27 @@ impl ProbeArgs {
         command: &str,
         contract_for: impl FnOnce(&HubProbe<'_>) -> BunsenResult<String>,
     ) -> BunsenResult<()> {
+        self.run_scanning(command, contract_for, |_, _, _| Ok(Vec::new()))
+    }
+
+    /// [`run`](Self::run), with `scan` between the expansion and the check:
+    /// given the probe, the expanded layer and the contract, the arguments
+    /// it reads from the repo's files (a geometry from the checkpoint, say).
+    /// One the command line states is not replaced; any other is added, and
+    /// the layer expanded again.
+    ///
+    /// # Errors
+    /// As [`run`](Self::run), and `scan`.
+    pub fn run_scanning(
+        &self,
+        command: &str,
+        contract_for: impl FnOnce(&HubProbe<'_>) -> BunsenResult<String>,
+        scan: impl FnOnce(
+            &HubProbe<'_>,
+            &OrderedNode,
+            &str,
+        ) -> BunsenResult<Vec<(String, serde_json::Value)>>,
+    ) -> BunsenResult<()> {
         self.logging
             .init(LogPolicy::new(LevelFilter::Info, LevelFilter::Warn))?;
         let repo = self.repo.strip_prefix("hf:").ok_or_else(|| {
@@ -118,7 +147,7 @@ impl ProbeArgs {
         let stack = process_stack()?;
         let probe = HubProbe::open(&HttpRemote, &stack, repo, &self.revision)?;
         log::info!("{repo} at {}", probe.repo().revision);
-        let request = HubProbeRequest {
+        let mut request = HubProbeRequest {
             contract: contract_for(&probe)?,
             class: self.class.clone(),
             join: self.join.clone(),
@@ -146,7 +175,15 @@ impl ProbeArgs {
                 .map(|a| arg(a))
                 .collect::<BunsenResult<_>>()?,
         };
-        let layer = probe.expand(&request)?;
+        let mut layer = probe.expand(&request)?;
+        let scanned: Vec<_> = scan(&probe, &layer, &request.contract)?
+            .into_iter()
+            .filter(|(name, _)| !request.args.iter().any(|(n, _)| n == name))
+            .collect();
+        if !scanned.is_empty() {
+            request.args.extend(scanned);
+            layer = probe.expand(&request)?;
+        }
         let text = format!(
             "# `bunsen-tool {command} {}` at {}: load it with `--catalog-ext-path`.\n{}",
             self.repo,
