@@ -179,7 +179,7 @@ mod tests {
                 .resource_set(),
         );
         assert_eq!(phonon.unwrap().reader, ParakeetReader::PhononArchive);
-        ErrorMatcher::unsupported().assert_err(&ParakeetReader::for_kind(Some("pytorch fp16")));
+        ErrorMatcher::unsupported().assert_err(&ParakeetReader::for_kind(Some("pytorch")));
         ErrorMatcher::unsupported().assert_err(&ParakeetReader::for_kind(None));
     }
 

@@ -37,6 +37,11 @@ pub const SAFETENSORS: &str = "safetensors";
 /// (`model.safetensors.index.json`): the shard each tensor is in.
 pub const SAFETENSORS_INDEX: &str = "safetensors-index";
 
+/// The format of a `PyTorch` pickle of a state dict (`torch.save`): a `.pt`,
+/// `.pth` or `.bin`, at whatever dtypes its tensors hold, which the reader
+/// takes from the file.
+pub const PYTORCH: &str = "pytorch";
+
 /// The format of a burn-pack weights file (`.bpk`).
 pub const BURNPACK: &str = "burnpack";
 
@@ -329,7 +334,7 @@ impl Resource {
 }
 
 impl fmt::Display for Resource {
-    /// `checkpoint: tiny.en.pt (pytorch fp16, pinned)`.
+    /// `checkpoint: tiny.en.pt (pytorch, pinned)`.
     fn fmt(
         &self,
         f: &mut fmt::Formatter<'_>,
@@ -467,7 +472,7 @@ mod tests {
             slot: "checkpoint".to_string(),
             file: "tiny.en.pt".to_string(),
             sha256: Some(ABC_SHA256.to_string()),
-            format: Some("pytorch fp16".to_string()),
+            format: Some("pytorch".to_string()),
             name: "openai".to_string(),
             sources: vec![
                 Source::Url("https://mirror.example/tiny.en.pt".to_string()),
@@ -498,10 +503,7 @@ mod tests {
     #[test]
     fn test_resource_display() {
         let r = checkpoint();
-        assert_eq!(
-            r.to_string(),
-            "checkpoint: tiny.en.pt (pytorch fp16, pinned)"
-        );
+        assert_eq!(r.to_string(), "checkpoint: tiny.en.pt (pytorch, pinned)");
         r.validate().unwrap();
     }
 
@@ -596,7 +598,7 @@ mod tests {
         unpinned.validate().unwrap();
         assert_eq!(
             unpinned.to_string(),
-            "checkpoint: tiny.en.pt (pytorch fp16, unpinned)"
+            "checkpoint: tiny.en.pt (pytorch, unpinned)"
         );
     }
 

@@ -13,10 +13,6 @@ use crate::{
 /// The nanochat kit's name: its rows' `kit` tag.
 pub const NANOCHAT_KIT: &str = "nanochat";
 
-/// The `kind` of a `PyTorch` state dict (`torch.save`), as upstream writes
-/// `model_<step>.pt` and `token_bytes.pt`.
-pub const PYTORCH: &str = "pytorch";
-
 /// The `kind` of a nanochat checkpoint's `meta_<step>.json`.
 pub const META_JSON: &str = "nanochat-meta.json";
 
@@ -157,14 +153,17 @@ mod tests {
     /// the resource keys the loader reads, of the kinds it reads them as.
     #[test]
     fn test_the_contract_is_the_loaders() {
-        use crate::kits::{
-            language::generation::nanochat::{
-                CHECKPOINT,
-                META,
-                TOKEN_BYTES,
-                TOKENIZER,
+        use crate::{
+            data::resources::PYTORCH,
+            kits::{
+                language::generation::nanochat::{
+                    CHECKPOINT,
+                    META,
+                    TOKEN_BYTES,
+                    TOKENIZER,
+                },
+                support::pretrained::catalog_contracts::testing::contract_lines,
             },
-            support::pretrained::catalog_contracts::testing::contract_lines,
         };
         assert_eq!(
             contract_lines(NANOCHAT_CONTRACT),

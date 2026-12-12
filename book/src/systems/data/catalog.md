@@ -18,7 +18,7 @@ and a kind:
   told. A kit's contract is its own `contract.yml`, gathered into the base
   layer's `$contracts`; a dataset contract, such as `parquet-shards`, is
   `data::datasets`'. Each format a slot accepts is one the base layer's
-  `$formats` declares, with the file names it takes (`pytorch fp16`:
+  `$formats` declares, with the file names it takes (`pytorch`:
   `*.pt`); core's `formats.yml` holds them, and the builder writes them into
   the prelude.
 - a **build** is one thing a loader builds: a model, or a data source. It

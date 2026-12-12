@@ -187,17 +187,17 @@ mod tests {
     /// the geometry it checks a checkpoint against.
     #[test]
     fn test_the_contract_is_the_loaders() {
-        use crate::kits::{
-            speech::asr::whisper::pretrained::{
-                PYTORCH_FP16,
-                TIKTOKEN,
+        use crate::{
+            data::resources::PYTORCH,
+            kits::{
+                speech::asr::whisper::pretrained::TIKTOKEN,
+                support::pretrained::catalog_contracts::testing::contract_lines,
             },
-            support::pretrained::catalog_contracts::testing::contract_lines,
         };
         assert_eq!(
             contract_lines(WHISPER_CONTRACT),
             [
-                format!("whisper-asr: {CHECKPOINT} [{PYTORCH_FP16}]"),
+                format!("whisper-asr: {CHECKPOINT} [{PYTORCH}]"),
                 format!("whisper-asr: {VOCABULARY} [{TIKTOKEN}]"),
                 "whisper-asr: geometry: \"geometry\"".to_string(),
             ]

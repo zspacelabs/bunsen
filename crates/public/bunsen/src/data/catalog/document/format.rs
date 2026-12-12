@@ -19,7 +19,7 @@ use serde::{
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FormatEntry {
-    /// The format's name: `safetensors`, `pytorch fp16`.
+    /// The format's name: `safetensors`, `pytorch`.
     #[serde(skip)]
     pub name: String,
 

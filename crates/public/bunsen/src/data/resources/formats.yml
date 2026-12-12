@@ -43,15 +43,9 @@ nanochat-meta.json:
   $description: "A nanochat checkpoint's metadata: its model config."
   $files: ["meta_*.json"]
 pytorch:
-  $description: "A PyTorch pickle of a state dict, at whatever dtypes it holds."
+  $description: "A PyTorch pickle of a state dict (`torch.save`), at whatever dtypes it holds:
+    openai-whisper's and Ultralytics' `.pt`, torchvision's `.pth`, transformers' `.bin`."
   $files: ["*.pt", "*.pth", "*.bin"]
-pytorch fp16:
-  $description: "A PyTorch pickle whose weights are fp16: openai-whisper's and Ultralytics' `.pt`."
-  $files: ["*.pt"]
-pytorch fp32:
-  $description: "A PyTorch pickle whose weights are fp32: torchvision's `.pth`, transformers'
-    `.bin`."
-  $files: ["*.pth", "*.bin", "*.pt"]
 nemo:
   $description: "A NeMo checkpoint: a tar of its config and its weights."
   $files: ["*.nemo"]

@@ -7,7 +7,7 @@ yolo-semantic-segmenter:
     in the geometry its build states.
   $resources:
     checkpoint:
-      $format: [pytorch fp16]
+      $format: [pytorch]
       $description: >-
         The release file: a pickle whose `model` is the pickled segmenter, its class names among
         its attributes.

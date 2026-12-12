@@ -94,7 +94,7 @@ mod tests {
             );
             let checkpoint = map.get(CHECKPOINT).unwrap();
             assert_eq!(checkpoint.file, format!("{prefab}.pt"));
-            assert_eq!(checkpoint.format.as_deref(), Some("pytorch fp16"));
+            assert_eq!(checkpoint.format.as_deref(), Some("pytorch"));
             assert!(checkpoint.sha256.is_some(), "{name}: pinned");
             assert_eq!(row.license.as_deref(), Some("agpl-3.0"), "{name}");
         }

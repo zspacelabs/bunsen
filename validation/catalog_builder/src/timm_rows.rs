@@ -69,7 +69,7 @@ const TORCHVISION_TAG: &str = "tv_in1k";
 /// with its catalog format: a repo that has the first is a row of it.
 pub const CHECKPOINTS: &[(&str, &str)] = &[
     ("model.safetensors", "safetensors"),
-    ("pytorch_model.bin", "pytorch fp32"),
+    ("pytorch_model.bin", "pytorch"),
 ];
 
 /// A kit whose timm rows are generated.
@@ -760,7 +760,7 @@ timm:
         assert_eq!(proj.checkpoint, "pytorch_model.bin");
         let rendered = proj.render(&kit);
         assert!(!rendered.contains("labels"), "{rendered}");
-        assert!(rendered.contains("$format: pytorch fp32"), "{rendered}");
+        assert!(rendered.contains("$format: pytorch"), "{rendered}");
         let written = OrderedNode::from_yaml(&generated.text).unwrap();
         assert_eq!(existing_rows(&written).unwrap()["resnet50.proj"], *proj);
     }

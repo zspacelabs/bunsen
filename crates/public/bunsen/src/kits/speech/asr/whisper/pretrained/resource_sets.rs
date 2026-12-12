@@ -10,9 +10,6 @@ use crate::{
 /// The key of the `.tiktoken` vocabulary in a Whisper resource set.
 pub const VOCABULARY: &str = "vocabulary";
 
-/// The label on every `openai` checkpoint.
-pub const PYTORCH_FP16: &str = "pytorch fp16";
-
 /// The label on the vocabularies.
 pub const TIKTOKEN: &str = "tiktoken";
 
@@ -81,6 +78,7 @@ mod tests {
         data::{
             pretrained::Prefabs,
             resources::{
+                PYTORCH,
                 Source,
                 resolve_dir_template,
             },
@@ -124,7 +122,7 @@ mod tests {
             let set_r = row.resource_set();
             let r = set_r.get(CHECKPOINT).unwrap();
             assert!(r.name.starts_with("openai/whisper/"), "{name}: {}", r.name);
-            assert_eq!(r.format.as_deref(), Some(PYTORCH_FP16), "{name}");
+            assert_eq!(r.format.as_deref(), Some(PYTORCH), "{name}");
             let sha256 = r.sha256.as_deref().expect("every checkpoint is pinned");
             assert_eq!(r.file, format!("{}.pt", name.leaf()), "{name}");
             assert_eq!(r.sources.len(), 2, "{name}");

@@ -1771,7 +1771,7 @@ timm:
     checkpoint:
       $kind: resource
       $file: pytorch_model.bin
-      $format: pytorch fp32
+      $format: pytorch
       $sha256: bd41409c7f2bb021cd96142f3a490caa78494cf4ec7f245d916bc33641a80d09
       $size: 605221285
       $sources:
@@ -2220,7 +2220,7 @@ timm:
     checkpoint:
       $kind: resource
       $file: pytorch_model.bin
-      $format: pytorch fp32
+      $format: pytorch
       $sha256: 53b401837e5baa82115d3b6db60c6fff43cfd1a6412e48ed0193d54a69d2f993
       $size: 598594981
       $sources:
@@ -2820,7 +2820,7 @@ timm:
     checkpoint:
       $kind: resource
       $file: pytorch_model.bin
-      $format: pytorch fp32
+      $format: pytorch
       $sha256: eb70c15b117effa76315db43fcbd9f32a655292fc861798343939a02f561c6ae
       $size: 1710633285
       $sources:

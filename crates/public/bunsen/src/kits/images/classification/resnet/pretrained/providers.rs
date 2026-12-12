@@ -10,10 +10,6 @@ pub const RESNET_KIT: &str = "resnet";
 /// The key of the checkpoint in a `ResNet` resource set.
 pub use crate::data::builds::CHECKPOINT;
 
-/// The `kind` label of every checkpoint here: a `PyTorch` state dict in
-/// fp32.
-pub const PYTORCH_FP32: &str = "pytorch fp32";
-
 /// What the resnet kit's loader implements, as a build catalog's contract:
 /// `contract.yml`, gathered by
 /// [`kit_catalog_contracts`](crate::kits::support::pretrained::catalog_contracts::kit_catalog_contracts).
@@ -48,10 +44,13 @@ mod tests {
 
     use super::*;
     use crate::{
-        data::builds::{
-            BuildFactory,
-            CONFIG,
-            GEOMETRY,
+        data::{
+            builds::{
+                BuildFactory,
+                CONFIG,
+                GEOMETRY,
+            },
+            resources::PYTORCH,
         },
         errors::{
             LookupError,
@@ -125,7 +124,7 @@ mod tests {
                 "{name}: a geometry no architecture class of the resnet kit has",
             );
             assert_eq!(map.keys(), [CHECKPOINT, LABEL_NAMES, LABELS], "{name}");
-            assert_eq!(checkpoint.format.as_deref(), Some(PYTORCH_FP32));
+            assert_eq!(checkpoint.format.as_deref(), Some(PYTORCH));
             let tag = checkpoint
                 .file
                 .rsplit_once('-')
@@ -271,7 +270,7 @@ mod tests {
         assert_eq!(
             contract_lines(RESNET_CONTRACT),
             [
-                format!("resnet-classifier: {CHECKPOINT} [safetensors, {PYTORCH_FP32}]"),
+                format!("resnet-classifier: {CHECKPOINT} [safetensors, {PYTORCH}]"),
                 format!("resnet-classifier: {CONFIG}? [json]"),
                 format!("resnet-classifier: {LABEL_NAMES}? [synset-lemmas]"),
                 format!("resnet-classifier: {LABELS}? [synsets]"),
