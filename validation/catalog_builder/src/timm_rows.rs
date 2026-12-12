@@ -33,7 +33,10 @@ use std::collections::BTreeMap;
 
 use bunsen::{
     data::{
-        catalog::document::OrderedNode,
+        catalog::{
+            CatalogErrorExt,
+            document::OrderedNode,
+        },
         pretrained::Prefabs,
         resources::hub::{
             HUB_ORIGIN,
@@ -60,15 +63,7 @@ use bunsen::{
 };
 use serde::Deserialize;
 
-use crate::{
-    remote::Remote,
-    tree::{
-        children,
-        get,
-        kind_of,
-        string_field,
-    },
-};
+use crate::remote::Remote;
 
 /// The line that opens a source's generated rows, at the timm namespace's
 /// indent.
@@ -394,15 +389,15 @@ pub fn listed_tags(
 /// The rows the source's timm namespace has, by name: their architecture
 /// and tag from the name, their pins from the build.
 fn existing_rows(source: &OrderedNode) -> Result<BTreeMap<String, TimmRow>, String> {
-    let Some(timm) = get(source, TIMM_ORG) else {
+    let Some(timm) = source.get(TIMM_ORG) else {
         return Ok(BTreeMap::new());
     };
     let mut rows = BTreeMap::new();
-    for (name, build) in children(timm) {
-        if kind_of(build) != Some("build") {
+    for (name, build) in timm.children() {
+        if build.kind() != Some("build") {
             continue;
         }
-        let Some(hub) = get(build, "$hub") else {
+        let Some(hub) = build.get("$hub") else {
             continue;
         };
         let (architecture, tag) = name
@@ -413,22 +408,26 @@ fn existing_rows(source: &OrderedNode) -> Result<BTreeMap<String, TimmRow>, Stri
             TimmRow {
                 architecture: architecture.to_string(),
                 tag: tag.to_string(),
-                revision: string_field(hub, "$revision")
-                    .map_err(|e| format!("timm/{name}: {e}"))?
+                revision: hub
+                    .string_field("$revision")
+                    .map_err(|e| format!("timm/{name}: {}", e.problem_message()))?
                     .to_string(),
-                license: string_field(build, "$license")
-                    .map_err(|e| format!("timm/{name}: {e}"))?
+                license: build
+                    .string_field("$license")
+                    .map_err(|e| format!("timm/{name}: {}", e.problem_message()))?
                     .to_string(),
-                checkpoint: match get(build, "checkpoint") {
-                    Some(checkpoint) => string_field(checkpoint, "$file")
-                        .map_err(|e| format!("timm/{name}: {e}"))?
+                checkpoint: match build.get("checkpoint") {
+                    Some(checkpoint) => checkpoint
+                        .string_field("$file")
+                        .map_err(|e| format!("timm/{name}: {}", e.problem_message()))?
                         .to_string(),
                     None => CHECKPOINTS[0].0.to_string(),
                 },
-                labels: match get(build, "$resources") {
-                    Some(resources) if get(resources, "labels").is_some() => Some(
-                        string_field(resources, "labels")
-                            .map_err(|e| format!("timm/{name}: {e}"))?
+                labels: match build.get("$resources") {
+                    Some(resources) if resources.get("labels").is_some() => Some(
+                        resources
+                            .string_field("labels")
+                            .map_err(|e| format!("timm/{name}: {}", e.problem_message()))?
                             .to_string(),
                     ),
                     _ => None,
@@ -508,8 +507,9 @@ pub fn generate(
 ) -> Result<Generated, String> {
     let source = OrderedNode::from_yaml(source_text).map_err(|e| e.to_string())?;
     let mut existing = existing_rows(&source)?;
-    let torchvision: Vec<&String> = get(&source, "torchvision")
-        .map(|ns| children(ns).map(|(name, _)| name).collect())
+    let torchvision: Vec<&String> = source
+        .get("torchvision")
+        .map(|ns| ns.children().map(|(name, _)| name).collect())
         .unwrap_or_default();
 
     let mut rows = Vec::new();

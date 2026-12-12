@@ -29,6 +29,7 @@ use std::collections::BTreeMap;
 
 use bunsen::data::{
     catalog::{
+        CatalogErrorExt,
         document::OrderedNode,
         revisions::is_revision_name,
     },
@@ -36,15 +37,7 @@ use bunsen::data::{
 };
 use serde::Deserialize;
 
-use crate::{
-    remote::Remote,
-    tree::{
-        children,
-        get,
-        kind_of,
-        string_field,
-    },
-};
+use crate::remote::Remote;
 
 /// The builder key that names a table's branches.
 pub const BRANCHES: &str = "$branches";
@@ -105,19 +98,20 @@ fn collect(
     path: &mut Vec<String>,
     found: &mut Vec<RevisionRequest>,
 ) -> Result<(), String> {
-    for (key, child) in children(node) {
+    for (key, child) in node.children() {
         path.push(key.clone());
-        if kind_of(child) == Some("build")
-            && let Some(table) = get(child, "$revisions")
-            && get(table, BRANCHES).is_some()
+        if child.kind() == Some("build")
+            && let Some(table) = child.get("$revisions")
+            && table.get(BRANCHES).is_some()
         {
             let at_path = path.join("/");
             let field = |name: &str| {
-                string_field(table, name)
+                table
+                    .string_field(name)
                     .map(str::to_string)
-                    .map_err(|e| format!("{at_path}: `$revisions`: {e}"))
+                    .map_err(|e| format!("{at_path}: `$revisions`: {}", e.problem_message()))
             };
-            let at = match get(table, "$at") {
+            let at = match table.get("$at") {
                 None => BTreeMap::new(),
                 Some(at) => serde_json::from_value(at.clone().into_value())
                     .map_err(|e| format!("{at_path}: `$revisions/$at`: {e}"))?,

@@ -27,7 +27,10 @@ use std::collections::BTreeMap;
 
 use bunsen::{
     data::{
-        catalog::document::OrderedNode,
+        catalog::{
+            CatalogErrorExt,
+            document::OrderedNode,
+        },
         resources::hub::{
             HubEntry,
             HubRepo,
@@ -57,7 +60,6 @@ use crate::{
         sha256_of,
     },
     revisions::BRANCHES,
-    tree::*,
 };
 
 /// The formats whose resources are checkpoints: their `$dtype` is the one the
@@ -200,7 +202,7 @@ impl<'a> LayerBuilder<'a> {
                 continue;
             }
             path.push(key.clone());
-            if kind_of(child) == Some("resource") {
+            if child.kind() == Some("resource") {
                 self.fill_resource(child, path)
                     .map_err(|e| format!("{}: {e}", path.join("/")))?;
             } else {
@@ -217,34 +219,35 @@ impl<'a> LayerBuilder<'a> {
         resource: &mut OrderedNode,
         path: &[String],
     ) -> Result<(), String> {
-        let file = string_field(resource, "$file")?.to_string();
+        let file = resource
+            .string_field("$file")
+            .map_err(|e| e.problem_message())?
+            .to_string();
         let sources = sources_of(resource)?;
         let hub = hub_of(&sources)?;
-        if get(resource, "$index_width").is_some() {
+        if resource.get("$index_width").is_some() {
             return self.fill_templated(resource, &file, hub.as_ref());
         }
         let url = first_url(&sources, hub.as_ref(), &file);
 
         let pin = self.pin(
             &file,
-            string_opt(resource, "$sha256")?,
-            u64_opt(resource, "$size")?,
+            resource
+                .string_opt("$sha256")
+                .map_err(|e| e.problem_message())?,
+            resource.u64_opt("$size").map_err(|e| e.problem_message())?,
             hub.as_ref(),
             url.as_deref(),
         )?;
         if let Some(bytes) = pin.bytes {
             self.fetched.insert(path.join("/"), bytes);
         }
-        set(
-            resource,
-            "$sha256",
-            OrderedNode::Scalar(Value::String(pin.sha256)),
-        );
+        resource.set("$sha256", OrderedNode::Scalar(Value::String(pin.sha256)));
         if let Some(size) = pin.size {
-            set(resource, "$size", OrderedNode::Scalar(Value::from(size)));
+            resource.set("$size", OrderedNode::Scalar(Value::from(size)));
         }
 
-        let Some(OrderedNode::Seq(shards)) = get_mut(resource, "$shards") else {
+        let Some(OrderedNode::Seq(shards)) = resource.get_mut("$shards") else {
             return Ok(());
         };
         let place_bases: Vec<String> = sources
@@ -253,7 +256,10 @@ impl<'a> LayerBuilder<'a> {
             .map(str::to_string)
             .collect();
         for shard in shards.iter_mut() {
-            let file = string_field(shard, "$file")?.to_string();
+            let file = shard
+                .string_field("$file")
+                .map_err(|e| e.problem_message())?
+                .to_string();
             let own = sources_of(shard)?;
             let url = own
                 .iter()
@@ -263,8 +269,10 @@ impl<'a> LayerBuilder<'a> {
             let pin = self
                 .pin(
                     &file,
-                    string_opt(shard, "$sha256")?,
-                    u64_opt(shard, "$size")?,
+                    shard
+                        .string_opt("$sha256")
+                        .map_err(|e| e.problem_message())?,
+                    shard.u64_opt("$size").map_err(|e| e.problem_message())?,
                     hub.as_ref(),
                     url.as_deref(),
                 )
@@ -272,12 +280,8 @@ impl<'a> LayerBuilder<'a> {
             let size = pin
                 .size
                 .ok_or_else(|| format!("the shard {file}: no size: write its `$size`"))?;
-            set(
-                shard,
-                "$sha256",
-                OrderedNode::Scalar(Value::String(pin.sha256)),
-            );
-            set(shard, "$size", OrderedNode::Scalar(Value::from(size)));
+            shard.set("$sha256", OrderedNode::Scalar(Value::String(pin.sha256)));
+            shard.set("$size", OrderedNode::Scalar(Value::from(size)));
         }
         Ok(())
     }
@@ -291,11 +295,15 @@ impl<'a> LayerBuilder<'a> {
         template: &str,
         hub: Option<&HubRepo>,
     ) -> Result<(), String> {
-        if get(resource, "$unpinned").is_some_and(|n| n.clone().into_value() == Value::Bool(true)) {
+        if resource
+            .get("$unpinned")
+            .is_some_and(|n| n.clone().into_value() == Value::Bool(true))
+        {
             return Ok(());
         }
         let number = |key: &str| {
-            get(resource, key)
+            resource
+                .get(key)
                 .and_then(|n| n.clone().into_value().as_u64())
                 .map(|n| n as usize)
                 .ok_or_else(|| format!("a templated resource writes `{key}` as a count"))
@@ -318,7 +326,7 @@ impl<'a> LayerBuilder<'a> {
                 ("$size".to_string(), scalar(Value::from(size))),
             ]));
         }
-        set(resource, "$shards", OrderedNode::Seq(shards));
+        resource.set("$shards", OrderedNode::Seq(shards));
         Ok(())
     }
 
@@ -411,13 +419,16 @@ impl<'a> LayerBuilder<'a> {
         pending: &PendingBuild,
     ) -> Result<(), String> {
         let build_key = pending.path.join("/");
-        let build = node_at(root, &pending.path).ok_or("the build is gone")?;
+        let build = root.at(&pending.path).ok_or("the build is gone")?;
 
         // The dtype of its checkpoints, from its own `config.json`.
-        let dtype = children(build)
+        let dtype = build
+            .children()
             .find(|(_, child)| {
-                kind_of(child) == Some("resource")
-                    && string_field(child, "$file").is_ok_and(|f| f == "config.json")
+                child.kind() == Some("resource")
+                    && child
+                        .string_field("$file")
+                        .is_ok_and(|f| f == "config.json")
             })
             .and_then(|(name, _)| self.fetched.get(&format!("{build_key}/{name}")))
             .and_then(|bytes| config_dtype(bytes));
@@ -453,38 +464,36 @@ impl<'a> LayerBuilder<'a> {
             }
         }
 
-        let build = node_at_mut(root, &pending.path).ok_or("the build is gone")?;
+        let build = root.at_mut(&pending.path).ok_or("the build is gone")?;
         if let Some(dtype) = dtype {
             let OrderedNode::Map(entries) = build else {
                 unreachable!("a build is a map")
             };
             for (_, child) in entries.iter_mut() {
-                if kind_of(child) == Some("resource")
-                    && string_field(child, "$format").is_ok_and(|f| CHECKPOINT_FORMATS.contains(&f))
-                    && get(child, "$dtype").is_none()
+                if child.kind() == Some("resource")
+                    && child
+                        .string_field("$format")
+                        .is_ok_and(|f| CHECKPOINT_FORMATS.contains(&f))
+                    && child.get("$dtype").is_none()
                 {
-                    set(
-                        child,
-                        "$dtype",
-                        OrderedNode::Scalar(Value::String(dtype.clone())),
-                    );
+                    child.set("$dtype", OrderedNode::Scalar(Value::String(dtype.clone())));
                 }
             }
         }
         if !found.is_empty() {
-            let presets = get_or_insert_map(build, "$presets");
+            let presets = build.get_or_insert_map("$presets");
             for (into, probed) in found {
                 let (slot, key) = if into == COMMON {
                     (&mut *presets, COMMON)
                 } else {
-                    (get_or_insert_map(&mut *presets, &into), "$patch")
+                    (presets.get_or_insert_map(&into), "$patch")
                 };
                 let mut patch = probed;
-                if let Some(written) = get(slot, key) {
+                if let Some(written) = slot.get(key) {
                     merge_patch::apply(&mut patch, &written.clone().into_value());
                 }
                 let patch = OrderedNode::from_serialize(&patch).map_err(|e| e.to_string())?;
-                set(slot, key, patch);
+                slot.set(key, patch);
             }
         }
         Ok(())
@@ -497,9 +506,10 @@ impl<'a> LayerBuilder<'a> {
         build_path: &[String],
         slot: &str,
     ) -> Result<Vec<u8>, String> {
-        let build = node_at(root, build_path).ok_or("the build is gone")?;
-        let reference = get(build, "$resources")
-            .and_then(|r| get(r, slot))
+        let build = root.at(build_path).ok_or("the build is gone")?;
+        let reference = build
+            .get("$resources")
+            .and_then(|r| r.get(slot))
             .and_then(|r| match r {
                 OrderedNode::Scalar(Value::String(s)) => Some(s.clone()),
                 _ => None,
@@ -512,8 +522,10 @@ impl<'a> LayerBuilder<'a> {
         if let Some(bytes) = self.fetched.get(&key) {
             return Ok(bytes.clone());
         }
-        let resource = node_at(root, &path).ok_or("the resource is gone")?;
-        let file = string_field(resource, "$file")?;
+        let resource = root.at(&path).ok_or("the resource is gone")?;
+        let file = resource
+            .string_field("$file")
+            .map_err(|e| e.problem_message())?;
         let sources = sources_of(resource)?;
         let url = first_url(&sources, hub_of(&sources)?.as_ref(), file)
             .ok_or_else(|| format!("`{reference}` has no URL to fetch"))?;
@@ -547,12 +559,12 @@ fn expand_builds(
         path.push(key.clone());
         let at = path.join("/");
         for builder_key in ["$hub", "$probes"] {
-            if kind_of(child) != Some("build") && get(child, builder_key).is_some() {
+            if child.kind() != Some("build") && child.get(builder_key).is_some() {
                 return Err(format!("{at}: only a build writes `{builder_key}`"));
             }
         }
-        if kind_of(child) == Some("build") {
-            if let Some(hub) = take(child, "$hub") {
+        if child.kind() == Some("build") {
+            if let Some(hub) = child.take("$hub") {
                 let repo = hub_repo(&hub.clone().into_value())
                     .map_err(|e| format!("{at}: `$hub`: {e}"))?;
                 let source = hub_source(&repo);
@@ -560,22 +572,21 @@ fn expand_builds(
                     unreachable!("an entry is a map")
                 };
                 for (_, resource) in fields.iter_mut() {
-                    if kind_of(resource) == Some("resource") && get(resource, "$sources").is_none()
-                    {
-                        set(resource, "$sources", OrderedNode::Seq(vec![source.clone()]));
+                    if resource.kind() == Some("resource") && resource.get("$sources").is_none() {
+                        resource.set("$sources", OrderedNode::Seq(vec![source.clone()]));
                     }
                 }
             }
-            if let Some(table) = get_mut(child, "$revisions")
-                && take(table, BRANCHES).is_some()
-                && get(table, "$at").is_none()
+            if let Some(table) = child.get_mut("$revisions")
+                && table.take(BRANCHES).is_some()
+                && table.get("$at").is_none()
             {
                 return Err(format!(
                     "{at}: `$revisions` names `{BRANCHES}` and has no `$at`: `cargo catalog \
                      revisions` writes it"
                 ));
             }
-            let probes = match take(child, "$probes") {
+            let probes = match child.take("$probes") {
                 Some(probes) => read_probes(&probes.clone().into_value())
                     .map_err(|e| format!("{at}: `$probes`: {e}"))?,
                 None => Vec::new(),
@@ -675,7 +686,7 @@ fn hub_source(repo: &HubRepo) -> OrderedNode {
 
 /// A resource's `$sources`, as values.
 fn sources_of(node: &OrderedNode) -> Result<Vec<Value>, String> {
-    match get(node, "$sources") {
+    match node.get("$sources") {
         None => Ok(Vec::new()),
         Some(OrderedNode::Seq(items)) => Ok(items.iter().map(|n| n.clone().into_value()).collect()),
         Some(_) => Err("`$sources` is a list".into()),
@@ -739,8 +750,8 @@ fn resolve_in_layer(
     depths.into_iter().find_map(|depth| {
         let mut path = build_path[..depth].to_vec();
         path.extend(tail.iter().cloned());
-        node_at(root, &path)
-            .filter(|n| kind_of(n) == Some("resource"))
+        root.at(&path)
+            .filter(|n| n.kind() == Some("resource"))
             .map(|_| path)
     })
 }
@@ -843,7 +854,7 @@ mod tests {
         path: &str,
     ) -> &'n OrderedNode {
         let path: Vec<String> = path.split('/').map(str::to_string).collect();
-        node_at(node, &path).unwrap_or_else(|| panic!("no {path:?}"))
+        node.at(&path).unwrap_or_else(|| panic!("no {path:?}"))
     }
 
     fn value(
@@ -940,7 +951,7 @@ o:
 
         let plain = build(&fake(), &layer()).unwrap();
         let path: Vec<String> = ["o", "m", "$revisions"].map(str::to_string).into();
-        assert!(node_at(&plain, &path).is_none());
+        assert!(plain.at(&path).is_none());
     }
 
     /// Probes patch `$common` and the presets they name; the source's own

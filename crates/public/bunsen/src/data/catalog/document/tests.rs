@@ -237,6 +237,43 @@ fn test_an_editor_reads_changes_and_writes_a_tree() {
         .assert_err(&OrderedNode::from_yaml("a: 1\na: 2\n"));
 }
 
+/// A tree is read and edited in place by path and key: a key set again
+/// stays where it was, a new one goes last; the typed reads refuse a value
+/// of the wrong type.
+#[test]
+fn test_an_ordered_node_is_edited_in_place() {
+    let mut node = OrderedNode::from_yaml(
+        "ns:\n  $kind: namespace\n  $description: N.\n  b:\n    $kind: build\n    size: 3\n",
+    )
+    .unwrap();
+    let path = ["ns".to_string(), "b".to_string()];
+    assert_eq!(node.at(&path).and_then(OrderedNode::kind), Some("build"));
+    let names: Vec<&String> = node.get("ns").unwrap().children().map(|(k, _)| k).collect();
+    assert_eq!(names, ["b"]);
+
+    let build = node.at_mut(&path).unwrap();
+    build.set("$kind", OrderedNode::Scalar(Value::String("build".into())));
+    build.set("name", OrderedNode::Scalar(Value::String("x".into())));
+    build
+        .get_or_insert_map("$presets")
+        .set("k", OrderedNode::Scalar(Value::Bool(true)));
+    expect_variant!(let OrderedNode::Map(entries) = &*build, "a map");
+    let keys: Vec<&str> = entries.iter().map(|(k, _)| k.as_str()).collect();
+    assert_eq!(keys, ["$kind", "size", "name", "$presets"]);
+
+    assert_eq!(build.string_field("name").unwrap(), "x");
+    assert_eq!(build.string_opt("absent").unwrap(), None);
+    assert_eq!(build.u64_opt("size").unwrap(), Some(3));
+    ErrorMatcher::policy()
+        .message_contains("`size` is a string")
+        .assert_err(&build.string_field("size"));
+    ErrorMatcher::policy()
+        .message_contains("`name` is a whole number")
+        .assert_err(&build.u64_opt("name"));
+    assert!(build.take("name").is_some());
+    assert!(build.get("name").is_none() && build.take("name").is_none());
+}
+
 /// The bool axis `thinking`, as declared: no members listed.
 fn thinking_axis() -> AxisEntry {
     AxisEntry {
