@@ -9,7 +9,6 @@ laya:
     $description: "convaiinnovations' Laya decision models: a ModernBERT encoder and a decision
       head."
     $requires:
-      - language
       - parameters
     laya:
       $kind: build
@@ -66,7 +65,6 @@ laya:
       parameters: 322000000
       language:
         - en
-        - "*"
       $hub:
         $repo: convaiinnovations/laya
         $revision: 7b928d828b7b0e022f929d9bd2e44165aa270148

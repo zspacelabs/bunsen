@@ -892,7 +892,7 @@ fn resolve_in_layer(
 }
 
 /// `tag`, canonicalized as BCP 47 (`EN-us` -> `en-US`, `eng` -> `en`).
-fn canonical_language(tag: &str) -> Result<String, String> {
+pub(super) fn canonical_language(tag: &str) -> Result<String, String> {
     let mut locale =
         Locale::try_from_str(tag).map_err(|e| format!("{tag:?} is not a BCP 47 tag: {e:?}"))?;
     LocaleCanonicalizer::new_extended().canonicalize(&mut locale);
@@ -915,9 +915,6 @@ fn check_languages(
             };
             for tag in tags {
                 let tag = tag.as_str().unwrap_or_default().to_string();
-                if tag == "*" {
-                    continue;
-                }
                 let canonical =
                     canonical_language(&tag).map_err(|e| format!("{}: {e}", path.join("/")))?;
                 if canonical != tag {

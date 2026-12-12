@@ -11,7 +11,6 @@ gemma:
       - instruct
       - thinking
       - reasoning
-      - language
       - parameters
     gemma:
       $kind: template_class
@@ -84,7 +83,6 @@ gemma:
       $contract: gemma-lm
       language:
         - en
-        - "*"
       parameters: 270000000
       instruct: false
       $hub:
@@ -125,7 +123,6 @@ gemma:
       $contract: gemma-lm
       language:
         - en
-        - "*"
       parameters: 270000000
       instruct: true
       $hub:
@@ -171,7 +168,6 @@ gemma:
       $contract: gemma-lm
       language:
         - en
-        - "*"
       parameters: 1000000000
       instruct: false
       $hub:
@@ -212,7 +208,6 @@ gemma:
       $contract: gemma-lm
       language:
         - en
-        - "*"
       parameters: 1000000000
       instruct: true
       $hub:
@@ -258,7 +253,6 @@ gemma:
       $contract: gemma-lm
       language:
         - en
-        - "*"
       parameters: 4000000000
       instruct: false
       $hub:
@@ -302,7 +296,6 @@ gemma:
       $contract: gemma-lm
       language:
         - en
-        - "*"
       parameters: 4000000000
       instruct: true
       $hub:
@@ -351,7 +344,6 @@ gemma:
       $contract: gemma-lm
       language:
         - en
-        - "*"
       parameters: 2000000000
       instruct: false
       $hub:
@@ -392,7 +384,6 @@ gemma:
       $contract: gemma-lm
       language:
         - en
-        - "*"
       parameters: 2000000000
       instruct: true
       $hub:
@@ -433,7 +424,6 @@ gemma:
       $contract: gemma-lm
       language:
         - en
-        - "*"
       parameters: 9000000000
       instruct: false
       $hub:
@@ -479,7 +469,6 @@ gemma:
       $contract: gemma-lm
       language:
         - en
-        - "*"
       parameters: 9000000000
       instruct: true
       $hub:
@@ -525,7 +514,6 @@ gemma:
       $contract: gemma-lm
       language:
         - en
-        - "*"
       parameters: 2000000000
       instruct: false
       $hub:
@@ -566,7 +554,6 @@ gemma:
       $contract: gemma-lm
       language:
         - en
-        - "*"
       parameters: 2000000000
       instruct: true
       $hub:
@@ -607,7 +594,6 @@ gemma:
       $contract: gemma-lm
       language:
         - en
-        - "*"
       parameters: 7000000000
       instruct: false
       $hub:
@@ -653,7 +639,6 @@ gemma:
       $contract: gemma-lm
       language:
         - en
-        - "*"
       parameters: 7000000000
       instruct: true
       $hub:

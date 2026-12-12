@@ -706,7 +706,7 @@ fn stage(value: Value) -> LabeledStage {
 /// The keys the construct derives for each speech build, beyond the
 /// catalog's tags: `$wer_en`, the published English error rate (lifted from
 /// its `scores`' `wer.en`, so an order can read it), and `$multilingual`, a
-/// `language` of more than one tag, or `"*"`.
+/// `language` of more than one tag.
 pub struct SpeechTags;
 
 impl SpeechTags {
@@ -723,7 +723,7 @@ impl SpeechTags {
         let multilingual = build
             .tag("language")
             .and_then(Value::as_array)
-            .is_some_and(|tags| tags.len() > 1 || tags.iter().any(|t| t == "*"));
+            .is_some_and(|tags| tags.len() > 1);
         tags.insert("multilingual".to_string(), json!(multilingual));
         tags
     }

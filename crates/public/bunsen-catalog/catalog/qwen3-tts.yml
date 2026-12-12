@@ -10,7 +10,6 @@ qwen:
       Qwen's repositories ship them."
     $facet: family
     $requires:
-      - language
       - language_keys
       - parameters
       - instruction

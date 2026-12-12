@@ -718,7 +718,7 @@ impl Update {
                     Some(t) => match match_language(language, &t.value) {
                         LanguageMatch::Filtered => 1.0,
                         LanguageMatch::Truncated => *truncated,
-                        LanguageMatch::Wildcard | LanguageMatch::Missed => *otherwise,
+                        LanguageMatch::Unlisted => *otherwise,
                     },
                     None => *otherwise,
                 };

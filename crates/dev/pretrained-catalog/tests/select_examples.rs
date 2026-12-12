@@ -14,7 +14,7 @@
 //! | `qwen3-0.6b-base` | `qwen/qwen3` | `hybrid` | never | | 6e8 | `instruct: false` |
 //! | `qwen3-4b-thinking-2507` | `qwen/qwen3` | `hybrid > thinking-only` | always | | 4e9 | in `qwen3-2507` |
 //!
-//! Qwen3's `language` is `["*"]`; Whisper's is `[en, "*"]`. The Qwen3 builds
+//! Whisper's `language` is `[en]`; Qwen3 lists none. The Qwen3 builds
 //! have the contract `qwen3-lm`, the Whisper builds `whisper-asr`, which a
 //! query tests with `$contract`.
 
@@ -268,7 +268,8 @@ fn languages_contain_by_rfc_4647_filtering() {
         select("[{keep: {language: {has: en-GB}}}]"),
         Vec::<String>::new()
     );
-    assert_eq!(select("[{keep: {language: {has: \"*\"}}}]").len(), 7);
+    // `*` is any language: every build that lists one.
+    assert_eq!(select("[{keep: {language: {has: \"*\"}}}]"), LARGE);
 }
 
 #[test]
@@ -510,7 +511,7 @@ fn weighed(run: &str) -> Vec<(String, f64)> {
 
 #[test]
 fn when_grades_and_order_sorts_by_weight() {
-    // Whisper handles `en`: × 1. Qwen3 only wildcards it: × 0.5.
+    // Whisper lists `en`: × 1. Qwen3 lists no language: × 0.5.
     let expected: Vec<(String, f64)> = LARGE
         .iter()
         .map(|b| (b.to_string(), 1.0))
@@ -528,8 +529,8 @@ fn when_grades_and_order_sorts_by_weight() {
 
 #[test]
 fn match_grades_a_language_by_rfc_4647() {
-    // `en-GB` reaches Whisper's `en` only by truncation; Qwen3's `*` is
-    // `else`.
+    // `en-GB` reaches Whisper's `en` only by truncation; Qwen3, which lists
+    // no language, is `else`.
     let weights = weighed(
         "
         - weigh: {by: [{match: {language: en-GB}, truncated: 0.8, else: 0.5}]}

@@ -30,8 +30,9 @@ pub enum Primitive {
     Number,
     /// `$text`: any string.
     Text,
-    /// `$languages`: a non-empty list of BCP 47 language tags, `"*"` among
-    /// them for "others".
+    /// `$languages`: a non-empty list of BCP 47 language tags, the languages
+    /// a model handles well. One it doesn't list it may still handle, less
+    /// well: a list is never a refusal.
     Languages,
     /// `$object`: any JSON object, unchecked.
     Object,

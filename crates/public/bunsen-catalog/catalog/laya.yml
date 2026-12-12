@@ -9,7 +9,6 @@ laya:
       head."
     $facet: family
     $requires:
-      - language
       - parameters
     laya:
       $kind: build
@@ -98,7 +97,6 @@ laya:
         tokenizer_config: tokenizer_config
       language:
         - en
-        - "*"
       parameters: 322000000
       checkpoint:
         $kind: resource

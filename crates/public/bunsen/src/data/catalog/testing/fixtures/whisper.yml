@@ -10,7 +10,7 @@ openai:
     $kind: namespace
     $facet: family
     $description: "Whisper."
-    $requires: [language, parameters]
+    $requires: [parameters]
     timestamps:
       $kind: tag
       $type: $bool
@@ -26,7 +26,7 @@ openai:
       $description: "Multilingual Whisper: transcribes, or translates into English."
       $contract: whisper-asr
       $resources: { vocabulary: vocabulary }
-      language: [en, "*"]
+      language: [en]
       $presets:
         $axes:
           task: { $offers: [transcribe, translate], $default: transcribe }

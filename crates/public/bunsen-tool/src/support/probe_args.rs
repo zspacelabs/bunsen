@@ -276,8 +276,8 @@ mod tests {
             ("instruct".into(), serde_json::json!(true))
         );
         assert_eq!(
-            tag(r#"language=["en","*"]"#).unwrap(),
-            ("language".into(), serde_json::json!(["en", "*"]))
+            tag(r#"language=["en","de"]"#).unwrap(),
+            ("language".into(), serde_json::json!(["en", "de"]))
         );
         assert_eq!(
             tag("license=MIT").unwrap(),

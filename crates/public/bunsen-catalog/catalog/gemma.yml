@@ -11,7 +11,6 @@ gemma:
       - instruct
       - thinking
       - reasoning
-      - language
       - parameters
     gemma:
       $kind: template_class
@@ -91,7 +90,6 @@ gemma:
       instruct: false
       language:
         - en
-        - "*"
       parameters: 270000000
       $presets:
         $common:
@@ -171,7 +169,6 @@ gemma:
       instruct: true
       language:
         - en
-        - "*"
       parameters: 270000000
       $presets:
         $common:
@@ -263,7 +260,6 @@ gemma:
       instruct: false
       language:
         - en
-        - "*"
       parameters: 1000000000
       $presets:
         $common:
@@ -344,7 +340,6 @@ gemma:
       instruct: true
       language:
         - en
-        - "*"
       parameters: 1000000000
       $presets:
         $common:
@@ -436,7 +431,6 @@ gemma:
       instruct: false
       language:
         - en
-        - "*"
       parameters: 4000000000
       $presets:
         $common:
@@ -524,7 +518,6 @@ gemma:
       instruct: true
       language:
         - en
-        - "*"
       parameters: 4000000000
       $presets:
         $common:
@@ -623,7 +616,6 @@ gemma:
       instruct: false
       language:
         - en
-        - "*"
       parameters: 2000000000
       $presets:
         $common:
@@ -698,7 +690,6 @@ gemma:
       instruct: true
       language:
         - en
-        - "*"
       parameters: 2000000000
       $presets:
         $common:
@@ -776,7 +767,6 @@ gemma:
       instruct: false
       language:
         - en
-        - "*"
       parameters: 9000000000
       $presets:
         $common:
@@ -864,7 +854,6 @@ gemma:
       instruct: true
       language:
         - en
-        - "*"
       parameters: 9000000000
       $presets:
         $common:
@@ -955,7 +944,6 @@ gemma:
       instruct: false
       language:
         - en
-        - "*"
       parameters: 2000000000
       $presets:
         $common:
@@ -1030,7 +1018,6 @@ gemma:
       instruct: true
       language:
         - en
-        - "*"
       parameters: 2000000000
       $presets:
         $common:
@@ -1108,7 +1095,6 @@ gemma:
       instruct: false
       language:
         - en
-        - "*"
       parameters: 7000000000
       $presets:
         $common:
@@ -1196,7 +1182,6 @@ gemma:
       instruct: true
       language:
         - en
-        - "*"
       parameters: 7000000000
       $presets:
         $common:

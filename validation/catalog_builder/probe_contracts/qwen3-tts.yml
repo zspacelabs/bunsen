@@ -11,7 +11,6 @@ qwen:
       sixteen audio codebooks, a code predictor for the rest, and the 12 Hz codec's decoder,
       as Qwen's repositories ship them.
     $requires:
-      - language
       - language_keys
       - parameters
       - instruction

@@ -5,7 +5,6 @@ qwen3-asr:
   $description: Qwen's Qwen3-ASR speech recognizers.
   $facet: family
   $requires:
-    - language
     - translate
     - parameters
 fermion:
@@ -228,9 +227,36 @@ qwen:
       processor: processor
       vocabulary: vocabulary
     language:
-      - en
       - zh
-      - "*"
+      - en
+      - yue
+      - ar
+      - de
+      - fr
+      - es
+      - pt
+      - id
+      - it
+      - ko
+      - ru
+      - th
+      - vi
+      - ja
+      - tr
+      - hi
+      - ms
+      - nl
+      - sv
+      - da
+      - fi
+      - pl
+      - cs
+      - fil
+      - fa
+      - el
+      - hu
+      - mk
+      - ro
     parameters: 800000000
     scores:
       wer.en: 6.31
@@ -290,9 +316,36 @@ qwen:
       processor: processor
       vocabulary: vocabulary
     language:
-      - en
       - zh
-      - "*"
+      - en
+      - yue
+      - ar
+      - de
+      - fr
+      - es
+      - pt
+      - id
+      - it
+      - ko
+      - ru
+      - th
+      - vi
+      - ja
+      - tr
+      - hi
+      - ms
+      - nl
+      - sv
+      - da
+      - fi
+      - pl
+      - cs
+      - fil
+      - fa
+      - el
+      - hu
+      - mk
+      - ro
     parameters: 2000000000
     scores:
       wer.en: 5.76
