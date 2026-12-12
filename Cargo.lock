@@ -1191,6 +1191,7 @@ dependencies = [
  "flate2",
  "hashbrown 0.17.1",
  "hound",
+ "icu_locale",
  "icu_locale_core",
  "image",
  "indicatif 0.18.6",

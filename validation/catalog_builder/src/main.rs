@@ -13,7 +13,8 @@
 //! feature each needs, and one keyed catalog layer per line, the prelude
 //! first. A source writes what a person decides: the namespaces, builds,
 //! template classes, presets and resources. The builder adds what is read
-//! ([`layer`]): every kit's contract, into the prelude's `$contracts`
+//! ([`catalog_build`](bunsen::kits::support::pretrained::catalog_build)):
+//! every kit's contract, into the prelude's `$contracts`
 //! ([`catalog_contracts`](bunsen::kits::support::pretrained::catalog_contracts)); each
 //! file's digest and size, from the Hub's listing or the file; a
 //! checkpoint's dtype, from its `config.json`; and the presets the probes
@@ -47,6 +48,10 @@
 
 use std::process::ExitCode;
 
+use bunsen::kits::support::pretrained::catalog_build::{
+    CatalogRemote,
+    HttpRemote,
+};
 use clap::{
     Args,
     Parser,
@@ -54,8 +59,6 @@ use clap::{
 };
 
 pub mod catalog;
-pub mod layer;
-pub mod remote;
 pub mod revisions;
 pub mod timm_rows;
 
@@ -137,7 +140,7 @@ impl BuildArgs {
 
 /// Writes the timm rows of the kits `args` names into their sources.
 fn timm_rows(
-    remote: &dyn remote::Remote,
+    remote: &dyn CatalogRemote,
     paths: &catalog::Paths,
     args: &TimmRowsArgs,
 ) -> Result<bool, String> {
@@ -178,7 +181,7 @@ fn timm_rows(
 /// Writes the revision tables of the layers `args` names into their
 /// sources.
 fn revisions(
-    remote: &dyn remote::Remote,
+    remote: &dyn CatalogRemote,
     paths: &catalog::Paths,
     args: &RevisionsArgs,
 ) -> Result<bool, String> {
@@ -228,7 +231,7 @@ fn revisions(
 
 fn run(cli: Cli) -> Result<bool, String> {
     let paths = catalog::Paths::of_checkout();
-    let remote = remote::Http::new();
+    let remote = HttpRemote;
     let (args, after) = match &cli.command {
         Command::Build(args) => (args, None),
         Command::Check(args) => (args, Some(false)),

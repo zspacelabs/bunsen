@@ -13,11 +13,16 @@
 //!   they find accumulates ([`accumulate_probed`]). The catalog builder (`cargo
 //!   catalog`) runs them when it builds the built-in catalog, and
 //!   [`probe_loaded`] runs them over a checkpoint no catalog build describes.
+//! - `catalog_build` (feature `catalog-build`): a catalog layer built from its
+//!   source, each build's repo pinned and these probes run, as the catalog
+//!   builder builds the built-in catalog.
 //! - [`TransformersLmKit`]: the construct hook of a language model whose
 //!   pretrained is a `transformers` checkpoint (Qwen3, Qwen3.5, Gemma): the
 //!   resource-set check, the kit's interop rungs, the probed presets, and the
 //!   [`LmConstruct`](super::construct::LmConstruct) they build.
 
+#[cfg(feature = "catalog-build")]
+pub mod catalog_build;
 pub mod catalog_contracts;
 mod kinds;
 mod probes;

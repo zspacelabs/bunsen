@@ -61,6 +61,13 @@ pub fn sha256_of_reader(reader: impl Read) -> io::Result<String> {
     Ok(reader.hex_digest())
 }
 
+/// The lowercase hex SHA-256 of `bytes`.
+pub fn sha256_of_bytes(bytes: &[u8]) -> String {
+    let mut reader = HashingReader::new(bytes);
+    io::copy(&mut reader, &mut io::sink()).expect("reading a slice");
+    reader.hex_digest()
+}
+
 /// The lowercase hex SHA-256 of a file, read in chunks so a multi-gigabyte
 /// file stays off the heap.
 ///
@@ -84,5 +91,14 @@ mod tests {
         fs::write(&file, b"abc").unwrap();
         assert_eq!(sha256_of(&file).unwrap(), ABC);
         assert!(sha256_of(&dir.path().join("missing")).is_err());
+    }
+
+    /// A slice's digest is a reader's.
+    #[test]
+    fn test_sha256_of_bytes() {
+        assert_eq!(
+            sha256_of_bytes(b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
     }
 }

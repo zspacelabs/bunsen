@@ -12,7 +12,12 @@
 //!   Hugging Face Hub carries the user's token ([`hub_authorization`]:
 //!   `HF_TOKEN`, else `huggingface_hub`'s token file), so gated repos load; the
 //!   token goes to the Hub alone.
-//! - [`sha256_of`]: a file's digest.
+//! - `fetch_page` / `fetch_pages` (feature `fetch`): a paged API's pages, such
+//!   as the Hub's tree listing, each following the last's `rel="next"` link
+//!   (`next_link`); in memory, not on disk.
+//! - `fetch_size` / `fetch_sha256` (feature `fetch`): a file's size from a
+//!   `HEAD`, and its digest streamed from a `GET`, neither kept.
+//! - [`sha256_of`]: a file's digest; [`sha256_of_bytes`], a slice's.
 //! - [`link_or_copy`], [`place_file`] and [`replace_with_link`]: putting a
 //!   verified file where it belongs.
 //! - [`resource_cache_path`]: where bunsen's resource cache keeps a pinned

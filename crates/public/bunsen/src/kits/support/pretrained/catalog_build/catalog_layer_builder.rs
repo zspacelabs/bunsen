@@ -1,31 +1,23 @@
-//! One layer built: a probe-contract source, its builder keys expanded, its
-//! pins read from the remotes, and its probes run, into a catalog layer.
-//!
-//! A source is a keyed catalog layer
-//! ([`catalog_format`](bunsen::data::catalog::catalog_format))
-//! with three things the builder fills in, and strips:
-//!
-//! - **`$hub: {$repo, $revision}` on a build**: the source of each of the
-//!   build's own resources that writes no `$sources`.
-//! - **Pins left out.** A resource or shard had from a `$hub` takes its
-//!   `$sha256` and `$size` from the repo's listing (an LFS file) or from its
-//!   bytes (a small file, which is fetched); one had only from URLs must write
-//!   its `$sha256`, and takes its `$size` from a `HEAD`. A pin the source
-//!   writes must agree with the one read. A build's safetensors resources take
-//!   their `$dtype` from the build's `config.json`.
-//! - **`$branches` in a build's `$revisions`**: the glob of the repo's branches
-//!   the table's `$at` was written from ([`revisions`](crate::revisions)). A
-//!   table with `$branches` and no `$at` is refused: `cargo catalog revisions`
-//!   writes it.
-//! - **`$probes: [{$probe, $resource, $into, $token?}]` on a build**: each
-//!   probe reads the resource bound to the slot `$resource` and patches the
-//!   build's `$presets`, into `$common` or the presets `$into` names. What
-//!   probes find accumulates ([`accumulate_probed`]), and the source's own
-//!   patches are laid over it as merge patches.
+//! [`CatalogLayerBuilder`]: a catalog layer built from its source.
 
-use std::collections::BTreeMap;
+use alloc::collections::BTreeMap;
 
-use bunsen::{
+use bunsen_fetch::sha256_of_bytes;
+use icu_locale::{
+    Locale,
+    LocaleCanonicalizer,
+};
+use serde_json::{
+    Map,
+    Value,
+};
+
+use super::{
+    CatalogRemote,
+    config_dtype,
+    hub_listing,
+};
+use crate::{
     data::{
         catalog::{
             CatalogErrorExt,
@@ -36,6 +28,10 @@ use bunsen::{
             HubRepo,
         },
     },
+    errors::{
+        BunsenError,
+        BunsenResult,
+    },
     kits::support::pretrained::{
         Probe,
         ProbeSpec,
@@ -44,23 +40,10 @@ use bunsen::{
     },
     support::merge_patch,
 };
-use icu_locale::{
-    Locale,
-    LocaleCanonicalizer,
-};
-use serde_json::{
-    Map,
-    Value,
-};
 
-use crate::{
-    remote::{
-        Remote,
-        config_dtype,
-        sha256_of,
-    },
-    revisions::BRANCHES,
-};
+/// The builder key that names the glob of a repo's branches a `$revisions`
+/// table's `$at` was written from.
+pub const BRANCHES: &str = "$branches";
 
 /// The formats whose resources are checkpoints: their `$dtype` is the one the
 /// build's `config.json` names.
@@ -69,9 +52,32 @@ const CHECKPOINT_FORMATS: &[&str] = &["safetensors", "safetensors-index"];
 /// The key a preset set's common patch is written under.
 const COMMON: &str = "$common";
 
-/// What a layer's build reads, and how hard it checks.
-pub struct LayerBuilder<'a> {
-    remote: &'a dyn Remote,
+/// A catalog layer built from its source: the source's builder keys
+/// expanded, its pins read from the remotes, and its probes run; what it
+/// reads, and how hard it checks.
+///
+/// A source is a keyed catalog layer
+/// ([`catalog_format`](crate::data::catalog::catalog_format))
+/// with three things the builder fills in, and strips:
+///
+/// - **`$hub: {$repo, $revision}` on a build**: the source of each of the
+///   build's own resources that writes no `$sources`.
+/// - **Pins left out.** A resource or shard had from a `$hub` takes its
+///   `$sha256` and `$size` from the repo's listing (an LFS file) or from its
+///   bytes (a small file, which is fetched); one had only from URLs must write
+///   its `$sha256`, and takes its `$size` from a `HEAD`. A pin the source
+///   writes must agree with the one read. A build's safetensors resources take
+///   their `$dtype` from the build's `config.json`.
+/// - **`$branches` in a build's `$revisions`**: the glob of the repo's branches
+///   the table's `$at` was written from ([`BRANCHES`]). A table with
+///   `$branches` and no `$at` is refused: `cargo catalog revisions` writes it.
+/// - **`$probes: [{$probe, $resource, $into, $token?}]` on a build**: each
+///   probe reads the resource bound to the slot `$resource` and patches the
+///   build's `$presets`, into `$common` or the presets `$into` names. What
+///   probes find accumulates ([`accumulate_probed`]), and the source's own
+///   patches are laid over it as merge patches.
+pub struct CatalogLayerBuilder<'a> {
+    remote: &'a dyn CatalogRemote,
     verify_remote: bool,
     /// The Hub mirror set the layers below declare, tried in order for every
     /// Hub listing and file; the Hub's own origin when empty.
@@ -88,11 +94,11 @@ struct PendingBuild {
     probes: Vec<ProbeSpec>,
 }
 
-impl<'a> LayerBuilder<'a> {
+impl<'a> CatalogLayerBuilder<'a> {
     /// A builder reading from `remote`; with `verify_remote`, it fetches every
     /// file and checks its bytes hash to its pin.
     pub fn new(
-        remote: &'a dyn Remote,
+        remote: &'a dyn CatalogRemote,
         verify_remote: bool,
     ) -> Self {
         Self {
@@ -116,7 +122,7 @@ impl<'a> LayerBuilder<'a> {
     /// The origins a Hub fetch tries, in order.
     fn hub_origins(&self) -> Vec<String> {
         if self.origins.is_empty() {
-            vec![bunsen::data::resources::hub::HUB_ORIGIN.to_string()]
+            vec![crate::data::resources::hub::HUB_ORIGIN.to_string()]
         } else {
             self.origins.clone()
         }
@@ -145,6 +151,15 @@ impl<'a> LayerBuilder<'a> {
     /// What is wrong with the source, or what the remotes don't agree with,
     /// naming the entry.
     pub fn build(
+        &mut self,
+        source: OrderedNode,
+        contracts: Option<OrderedNode>,
+    ) -> BunsenResult<OrderedNode> {
+        self.try_build(source, contracts)
+            .map_err(BunsenError::policy)
+    }
+
+    fn try_build(
         &mut self,
         mut source: OrderedNode,
         contracts: Option<OrderedNode>,
@@ -181,8 +196,9 @@ impl<'a> LayerBuilder<'a> {
     ) -> Result<&BTreeMap<String, HubEntry>, String> {
         if !self.listings.contains_key(repo) {
             let remote = self.remote;
-            let listing =
-                self.fetch_from_mirrors(|origin| crate::remote::hub_listing(remote, repo, origin))?;
+            let listing = self.fetch_from_mirrors(|origin| {
+                hub_listing(remote, repo, origin).map_err(|e| e.to_string())
+            })?;
             self.listings.insert(repo.clone(), listing);
         }
         Ok(&self.listings[repo])
@@ -354,16 +370,18 @@ impl<'a> LayerBuilder<'a> {
                         // a probe can read it.
                         let remote = self.remote;
                         let bytes = self.fetch_from_mirrors(|origin| {
-                            remote.get(&repo.file_url_at(origin, file))
+                            remote
+                                .get(&repo.file_url_at(origin, file))
+                                .map_err(|e| e.to_string())
                         })?;
-                        (Some(sha256_of(&bytes)), Some(entry.size), Some(bytes))
+                        (Some(sha256_of_bytes(&bytes)), Some(entry.size), Some(bytes))
                     }
                 }
             }
             None => {
                 let size = match (written_size, url) {
                     (Some(size), _) => Some(size),
-                    (None, Some(url)) => self.remote.head_size(url)?,
+                    (None, Some(url)) => self.remote.head_size(url).map_err(|e| e.to_string())?,
                     (None, None) => None,
                 };
                 (None, size, None)
@@ -400,7 +418,7 @@ impl<'a> LayerBuilder<'a> {
         }
         if self.verify_remote {
             let url = url.ok_or_else(|| format!("{file}: no URL to verify"))?;
-            let hashed = self.remote.sha256(url)?;
+            let hashed = self.remote.sha256(url).map_err(|e| e.to_string())?;
             if hashed != sha256 {
                 return Err(format!("{file}: {url} hashes to {hashed}, not {sha256}"));
             }
@@ -529,7 +547,7 @@ impl<'a> LayerBuilder<'a> {
         let sources = sources_of(resource)?;
         let url = first_url(&sources, hub_of(&sources)?.as_ref(), file)
             .ok_or_else(|| format!("`{reference}` has no URL to fetch"))?;
-        let bytes = self.remote.get(&url)?;
+        let bytes = self.remote.get(&url).map_err(|e| e.to_string())?;
         self.fetched.insert(key, bytes.clone());
         Ok(bytes)
     }
@@ -805,10 +823,11 @@ fn check_languages(
 
 #[cfg(test)]
 mod tests {
-    use bunsen::data::catalog::BunsenCatalog;
-
     use super::*;
-    use crate::remote::testing::FakeRemote;
+    use crate::{
+        data::catalog::BunsenCatalog,
+        kits::support::pretrained::catalog_build::testing::FakeRemote,
+    };
 
     const CONFIG: &[u8] = br#"{"torch_dtype": "bfloat16"}"#;
     const GENERATION: &[u8] =
@@ -844,7 +863,9 @@ mod tests {
         yaml: &str,
     ) -> Result<OrderedNode, String> {
         let node = OrderedNode::from_yaml(yaml).unwrap();
-        let built = LayerBuilder::new(remote, false).build(node, None)?;
+        let built = CatalogLayerBuilder::new(remote, false)
+            .build(node, None)
+            .map_err(|e| e.to_string())?;
         BunsenCatalog::from_node(built.clone()).map_err(|e| e.to_string())?;
         Ok(built)
     }
@@ -891,7 +912,7 @@ o:
 "#;
 
     fn layer() -> String {
-        LAYER.replace("SHA", &sha256_of(b"vocab"))
+        LAYER.replace("SHA", &sha256_of_bytes(b"vocab"))
     }
 
     /// A build's `$hub` becomes its resources' source; a Hub file takes its
@@ -909,13 +930,13 @@ o:
         );
         assert_eq!(
             value(&built, "o/m/checkpoint/$sha256"),
-            Value::String(sha256_of(WEIGHTS))
+            Value::String(sha256_of_bytes(WEIGHTS))
         );
         assert_eq!(value(&built, "o/m/checkpoint/$size"), 7000);
         assert_eq!(value(&built, "o/m/checkpoint/$dtype"), "bfloat16");
         assert_eq!(
             value(&built, "o/m/config/$sha256"),
-            Value::String(sha256_of(CONFIG))
+            Value::String(sha256_of_bytes(CONFIG))
         );
         assert_eq!(value(&built, "o/m/config/$size"), CONFIG.len());
         assert!(at(&built, "o/m/config").get("$dtype").is_none());
@@ -993,7 +1014,7 @@ o:
 "#;
         let built = build(&fake(), yaml).unwrap();
         let shards = value(&built, "o/m/checkpoint/$shards");
-        assert_eq!(shards[0]["$sha256"], Value::String(sha256_of(b"one")));
+        assert_eq!(shards[0]["$sha256"], Value::String(sha256_of_bytes(b"one")));
         assert_eq!(shards[1]["$size"], 3000);
         assert_eq!(value(&built, "o/m/checkpoint/$dtype"), "bfloat16");
     }
@@ -1003,7 +1024,7 @@ o:
     fn test_the_base_layer_takes_the_contracts() {
         let node = OrderedNode::from_yaml("$description: \"Base.\"\n").unwrap();
         let contracts = OrderedNode::from_yaml("c: { $kind: contract, $description: C. }").unwrap();
-        let built = LayerBuilder::new(&fake(), false)
+        let built = CatalogLayerBuilder::new(&fake(), false)
             .build(node, Some(contracts))
             .unwrap();
         let OrderedNode::Map(entries) = &built else {
@@ -1058,9 +1079,10 @@ o:
             "\"en-US\"",
         );
         // A source that writes `$contracts`.
-        let err = LayerBuilder::new(&fake, false)
+        let err = CatalogLayerBuilder::new(&fake, false)
             .build(OrderedNode::from_yaml("$contracts: {}").unwrap(), None)
-            .unwrap_err();
+            .unwrap_err()
+            .to_string();
         assert!(err.contains("writes no `$contracts`"), "{err}");
     }
 
@@ -1070,9 +1092,10 @@ o:
         let stale = LAYER.replace("SHA", &"c".repeat(64));
         assert!(build(&fake(), &stale).is_ok());
         let node = OrderedNode::from_yaml(&stale).unwrap();
-        let err = LayerBuilder::new(&fake(), true)
+        let err = CatalogLayerBuilder::new(&fake(), true)
             .build(node, None)
-            .unwrap_err();
+            .unwrap_err()
+            .to_string();
         assert!(err.contains("hashes to"), "{err}");
     }
 
@@ -1116,8 +1139,8 @@ o:
         assert_eq!(
             shards["$shards"],
             serde_json::json!([
-                {"$file": "shard_00.parquet", "$sha256": sha256_of(b"a"), "$size": 1000},
-                {"$file": "shard_01.parquet", "$sha256": sha256_of(b"b"), "$size": 1000},
+                {"$file": "shard_00.parquet", "$sha256": sha256_of_bytes(b"a"), "$size": 1000},
+                {"$file": "shard_01.parquet", "$sha256": sha256_of_bytes(b"b"), "$size": 1000},
             ])
         );
         assert_eq!(
@@ -1140,19 +1163,20 @@ o:
     fn test_listings_are_read_from_the_mirrors_in_order() {
         let fake = fake();
         let hub = bunsen::data::resources::hub::HUB_ORIGIN.to_string();
-        let built = LayerBuilder::new(&fake, false)
+        let built = CatalogLayerBuilder::new(&fake, false)
             .with_origins(vec!["https://down.example".into(), hub])
             .build(OrderedNode::from_yaml(&layer()).unwrap(), None)
             .unwrap();
         assert_eq!(
             value(&built, "o/m/config")["$sha256"],
-            Value::String(sha256_of(CONFIG))
+            Value::String(sha256_of_bytes(CONFIG))
         );
 
-        let err = LayerBuilder::new(&fake, false)
+        let err = CatalogLayerBuilder::new(&fake, false)
             .with_origins(vec!["https://down.example".into()])
             .build(OrderedNode::from_yaml(&layer()).unwrap(), None)
-            .unwrap_err();
+            .unwrap_err()
+            .to_string();
         assert!(err.contains("down.example"), "{err}");
     }
 }
