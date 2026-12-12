@@ -47,7 +47,7 @@ pub const DEFAULT_PARAKEET_MODEL: &str = "fermion/phonon-2";
 /// `tokenizer.json` as the vocabulary).
 pub fn default_parakeet_providers() -> Vec<Arc<dyn BuildProvider>> {
     vec![
-        Arc::new(crate::data::catalog::BuiltinCatalog::expect_provider(
+        Arc::new(crate::data::catalog::ProcessCatalog::expect_provider(
             PARAKEET_CATALOG_CONTRACT,
         )),
         Arc::new(HfProvider::new().with_extra_file(VOCABULARY, "tokenizer.json", TOKENIZER_JSON)),

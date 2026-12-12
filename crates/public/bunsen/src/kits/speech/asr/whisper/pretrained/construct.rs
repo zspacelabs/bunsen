@@ -462,7 +462,7 @@ impl ConstructInit for WhisperConstructConfig {
         // A model no row describes takes its family's presets by its layout:
         // a multilingual one the `multilingual` family's task axis.
         let family = if layout.ids().is_multilingual() {
-            crate::data::catalog::BuiltinCatalog::get()?
+            crate::data::catalog::ProcessCatalog::get()?
                 .template_presets(MULTILINGUAL_TEMPLATE_CLASS)?
         } else {
             ResolvedPresetSet::default()

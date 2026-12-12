@@ -48,7 +48,7 @@ pub const DEFAULT_ZONOS3_MODEL: &str = "zyphra/zonos3/zonos3-mini";
 /// ZONOS3's compiled-in providers: the catalog provider.
 pub fn default_zonos3_providers() -> Vec<Arc<dyn BuildProvider>> {
     vec![Arc::new(
-        crate::data::catalog::BuiltinCatalog::expect_provider(ZONOS3_CATALOG_CONTRACT),
+        crate::data::catalog::ProcessCatalog::expect_provider(ZONOS3_CATALOG_CONTRACT),
     )]
 }
 

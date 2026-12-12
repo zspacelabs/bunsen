@@ -39,7 +39,7 @@ pub const DEFAULT_NANOCHAT_MODEL: &str = "nanochat-students/rl-d20";
 /// nanochat's compiled-in providers: the catalog provider.
 pub fn default_nanochat_providers() -> Vec<Arc<dyn BuildProvider>> {
     vec![Arc::new(
-        crate::data::catalog::BuiltinCatalog::expect_provider(NANOCHAT_CATALOG_CONTRACT),
+        crate::data::catalog::ProcessCatalog::expect_provider(NANOCHAT_CATALOG_CONTRACT),
     )]
 }
 

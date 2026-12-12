@@ -173,7 +173,7 @@ mod tests {
 
         assert_eq!(
             SileroConstructConfig::for_resource_set(
-                &crate::data::catalog::BuiltinCatalog::get()
+                &crate::data::catalog::ProcessCatalog::get()
                     .unwrap()
                     .build("vad-16k")
                     .unwrap()

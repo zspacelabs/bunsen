@@ -259,7 +259,7 @@ mod tests {
     /// table, by those names.
     #[test]
     fn test_the_builtin_catalog_has_the_imagenet_label_files() {
-        let catalog = crate::data::catalog::BuiltinCatalog::get().unwrap();
+        let catalog = crate::data::catalog::ProcessCatalog::get().unwrap();
         for (name, file) in [
             ("imagenet/synsets-1k", "imagenet_synsets.txt"),
             ("imagenet/lemmas", "imagenet_synset_to_lemma.txt"),

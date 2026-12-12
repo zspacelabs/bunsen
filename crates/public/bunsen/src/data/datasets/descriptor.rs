@@ -16,7 +16,7 @@ use serde::{
 use crate::{
     data::{
         catalog::{
-            BuiltinCatalog,
+            ProcessCatalog,
             ResolvedBuild,
             document::ResourceSource,
         },
@@ -209,9 +209,9 @@ impl ShardSetDescriptor {
     /// lookups take (`fineweb-edu-100b-shuffle`).
     ///
     /// # Errors
-    /// As [`BuiltinCatalog::build`] and [`from_build`](Self::from_build).
+    /// As [`ProcessCatalog::build`] and [`from_build`](Self::from_build).
     pub fn from_builtin(name: &str) -> BunsenResult<Self> {
-        Self::from_build(BuiltinCatalog::get()?.build(name)?)
+        Self::from_build(ProcessCatalog::get()?.build(name)?)
     }
 
     /// Checks the descriptor hangs together: a template with exactly one

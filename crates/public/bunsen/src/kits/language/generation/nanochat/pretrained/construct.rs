@@ -103,7 +103,7 @@ mod tests {
     #[test]
     fn test_the_hook_follows_the_kind() {
         NanoChatConstructConfig::for_resource_set(
-            &crate::data::catalog::BuiltinCatalog::get()
+            &crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build("nanochat-students/base-d20")
                 .unwrap()
@@ -111,7 +111,7 @@ mod tests {
         )
         .unwrap();
         NanoChatConstructConfig::for_resource_set(
-            &crate::data::catalog::BuiltinCatalog::get()
+            &crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build("nitishpandey04/nanochat-d18-sft")
                 .unwrap()
@@ -119,7 +119,7 @@ mod tests {
         )
         .unwrap();
 
-        let mut safetensors = crate::data::catalog::BuiltinCatalog::get()
+        let mut safetensors = crate::data::catalog::ProcessCatalog::get()
             .unwrap()
             .build("nanochat-students/base-d20")
             .unwrap()

@@ -68,7 +68,7 @@ impl WhisperVocabulary {
     /// # Panics
     /// When the built-in catalog lacks it, a bug in the catalog.
     pub fn resource_set(self) -> ResourceSet {
-        crate::data::catalog::BuiltinCatalog::get()
+        crate::data::catalog::ProcessCatalog::get()
             .and_then(|c| c.resource(self.resource_name(), VOCABULARY))
             .unwrap_or_else(|e| panic!("the Whisper vocabulary {}: {e}", self.resource_name()))
     }
@@ -110,7 +110,7 @@ mod tests {
     #[test]
     fn test_checkpoints_validate_and_pin_their_urls() {
         let provider =
-            crate::data::catalog::BuiltinCatalog::expect_provider(WHISPER_CATALOG_CONTRACT);
+            crate::data::catalog::ProcessCatalog::expect_provider(WHISPER_CATALOG_CONTRACT);
         // The rows of `bunsen-catalog/catalog/whisper.yml`: four sizes, each
         // multilingual and `.en`, `large-v1` to `large-v3`, and
         // `large-v3-turbo`.

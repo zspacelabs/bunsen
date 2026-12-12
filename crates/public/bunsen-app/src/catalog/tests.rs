@@ -20,6 +20,9 @@ use super::*;
 #[command(name = "catalog")]
 struct Cli {
     #[command(flatten)]
+    ext: CatalogExtArgs,
+
+    #[command(flatten)]
     command: CatalogCommand,
 }
 
@@ -30,8 +33,9 @@ fn run_argv(
 ) -> Result<String, String> {
     use clap::Parser;
     let parsed = Cli::try_parse_from(argv).map_err(|e| e.to_string())?;
+    let stack = parsed.ext.extend(base).map_err(support::errors)?;
     let mut out = String::new();
-    parsed.command.run_into(base, &mut out)?;
+    parsed.command.run_into(stack, &mut out)?;
     Ok(out)
 }
 
@@ -44,7 +48,7 @@ fn cli(args: &str) -> Result<String, String> {
     );
     let mut argv = vec![
         "catalog".to_string(),
-        "--catalog".to_string(),
+        "--catalog-ext-path".to_string(),
         format!("{dir}/supplemental.yml"),
     ];
     argv.extend(shell_words(args));
@@ -412,7 +416,7 @@ fn test_tree() {
 #[test]
 fn test_tree_shows_aliases() {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/catalog/aliases.yml");
-    let out = cli(&format!("--catalog {path} tree")).unwrap();
+    let out = cli(&format!("--catalog-ext-path {path} tree")).unwrap();
     // On the build's line, and as entries where they sit.
     assert!(
         out.contains("large-v3: newest, large {task: *transcribe|translate} Whisper large-v3."),
@@ -428,19 +432,22 @@ fn test_tree_shows_aliases() {
         "{out}"
     );
     // An alias to a kind the view leaves out is left out with it.
-    let builds = cli(&format!("--catalog {path} tree --kind namespace")).unwrap();
+    let builds = cli(&format!("--catalog-ext-path {path} tree --kind namespace")).unwrap();
     assert!(!builds.contains("->"), "{builds}");
     // `--aliases` says where they show.
-    let inline = cli(&format!("--catalog {path} tree whisper --aliases inline")).unwrap();
+    let inline = cli(&format!(
+        "--catalog-ext-path {path} tree whisper --aliases inline"
+    ))
+    .unwrap();
     assert!(inline.contains("large-v3: newest, large {task"), "{inline}");
     assert!(!inline.contains("->"), "{inline}");
-    let entries = cli(&format!("--catalog {path} tree --aliases entries")).unwrap();
+    let entries = cli(&format!("--catalog-ext-path {path} tree --aliases entries")).unwrap();
     assert!(
         entries.contains("└── large -> openai/whisper/large/large-v3"),
         "{entries}"
     );
     assert!(entries.contains("large-v3: {task"), "{entries}");
-    let none = cli(&format!("--catalog {path} tree --aliases none")).unwrap();
+    let none = cli(&format!("--catalog-ext-path {path} tree --aliases none")).unwrap();
     assert!(!none.contains("->") && !none.contains("newest"), "{none}");
 }
 
@@ -507,7 +514,7 @@ fn test_extensions_import_over_the_base() {
     let err = run_argv(
         vec![
             "catalog".into(),
-            "--catalog".into(),
+            "--catalog-ext-path".into(),
             prelude.into(),
             "layers".into(),
         ],
@@ -517,6 +524,62 @@ fn test_extensions_import_over_the_base() {
     assert!(
         err.contains("only the base catalog declares `$contracts`"),
         "{err}"
+    );
+}
+
+/// The extension flags come before the subcommand, and only there; the
+/// files import first, then the texts, each in order, the texts labelled
+/// `yaml-1`, `yaml-2`.
+#[test]
+fn test_extension_flags_order_and_placement() {
+    let dir = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../bunsen/src/data/catalog/testing/fixtures"
+    );
+    let supplemental = format!("{dir}/supplemental.yml");
+    let labels = |argv: &[&str]| -> Vec<String> {
+        let mut full = vec!["catalog".to_string()];
+        full.extend(argv.iter().map(|a| a.to_string()));
+        run_argv(full, examples())
+            .unwrap()
+            .lines()
+            .map(|l| l.split_whitespace().nth(1).unwrap().to_string())
+            .collect()
+    };
+    let yaml = "local: {$kind: namespace, $description: Local.}";
+    let expected = [
+        "prelude",
+        "commons",
+        "qwen3",
+        "whisper",
+        "supplemental",
+        "yaml-1",
+        "yaml-2",
+    ];
+    // A text before a file on the command line still imports after it.
+    assert_eq!(
+        labels(&[
+            "--catalog-ext-yaml",
+            yaml,
+            "--catalog-ext-path",
+            &supplemental,
+            "--catalog-ext-yaml",
+            "other: {$kind: namespace, $description: Other.}",
+            "layers",
+        ]),
+        expected
+    );
+    // After the subcommand, they are not taken.
+    let after = vec![
+        "catalog".to_string(),
+        "layers".into(),
+        "--catalog-ext-path".into(),
+        supplemental,
+    ];
+    assert!(
+        run_argv(after, examples())
+            .unwrap_err()
+            .contains("unexpected argument"),
     );
 }
 
@@ -596,7 +659,10 @@ fn test_revisions() {
         env!("CARGO_MANIFEST_DIR"),
         "/testdata/catalog/revisions.yml"
     );
-    let listed = cli(&format!("--catalog {path} revisions qwen3-0.6b-ckpts")).unwrap();
+    let listed = cli(&format!(
+        "--catalog-ext-path {path} revisions qwen3-0.6b-ckpts"
+    ))
+    .unwrap();
     assert!(
         listed.contains("qwen/qwen3/qwen3-0.6b-ckpts: 2 revisions of Qwen/Qwen3-0.6B"),
         "{listed}"
@@ -606,13 +672,16 @@ fn test_revisions() {
         "{listed}"
     );
 
-    let row = cli(&format!("--catalog {path} resolve qwen3-0.6b-ckpts")).unwrap();
+    let row = cli(&format!(
+        "--catalog-ext-path {path} resolve qwen3-0.6b-ckpts"
+    ))
+    .unwrap();
     assert!(
         row.contains("revisions    2 of Qwen/Qwen3-0.6B (step100 .. step200)"),
         "{row}"
     );
     let at = cli(&format!(
-        "--catalog {path} resolve qwen3-0.6b-ckpts@step100"
+        "--catalog-ext-path {path} resolve qwen3-0.6b-ckpts@step100"
     ))
     .unwrap();
     assert!(
@@ -623,10 +692,13 @@ fn test_revisions() {
         at.contains("revision     step100: Qwen/Qwen3-0.6B at 2b2b2b2b"),
         "{at}"
     );
-    let err = cli(&format!("--catalog {path} resolve qwen3-0.6b-ckpts@step9")).unwrap_err();
+    let err = cli(&format!(
+        "--catalog-ext-path {path} resolve qwen3-0.6b-ckpts@step9"
+    ))
+    .unwrap_err();
     assert!(err.contains("has no revision `step9`"), "{err}");
 
-    let tree = cli(&format!("--catalog {path} tree qwen3")).unwrap();
+    let tree = cli(&format!("--catalog-ext-path {path} tree qwen3")).unwrap();
     assert!(tree.contains("@2 revisions"), "{tree}");
     let none = cli("revisions qwen3-0.6b").unwrap_err();
     assert!(none.contains("has no other revisions"), "{none}");

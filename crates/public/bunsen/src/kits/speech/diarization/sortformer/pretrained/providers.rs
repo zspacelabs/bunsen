@@ -41,7 +41,7 @@ pub const DEFAULT_SORTFORMER_MODEL: &str = "nvidia/sortformer/nemotron-3-diariza
 /// holding a `NeMo` `.nemo` alone.
 pub fn default_sortformer_providers() -> Vec<Arc<dyn BuildProvider>> {
     vec![
-        Arc::new(crate::data::catalog::BuiltinCatalog::expect_provider(
+        Arc::new(crate::data::catalog::ProcessCatalog::expect_provider(
             SORTFORMER_CATALOG_CONTRACT,
         )),
         Arc::new(HfProvider::new().with_archive_checkpoint(".nemo", NEMO)),
@@ -76,7 +76,7 @@ mod tests {
             ("nvidia/diar_streaming_sortformer_4spk-v2", NEMO),
             ("nvidia/diar_streaming_sortformer_4spk-v2.1", NEMO),
         ] {
-            let map = crate::data::catalog::BuiltinCatalog::get()
+            let map = crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build(name)
                 .unwrap()

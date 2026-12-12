@@ -34,7 +34,7 @@ pub const WHISPER_CATALOG_CONTRACT: &str = "whisper-asr";
 /// [`default_whisper_factory`](super::default_whisper_factory).
 pub fn default_whisper_providers() -> Vec<Arc<dyn BuildProvider>> {
     vec![
-        Arc::new(crate::data::catalog::BuiltinCatalog::expect_provider(
+        Arc::new(crate::data::catalog::ProcessCatalog::expect_provider(
             WHISPER_CATALOG_CONTRACT,
         )),
         Arc::new(HfProvider::new()),
@@ -68,7 +68,7 @@ mod tests {
     }
 
     fn well_known() -> crate::data::builds::CatalogBuildProvider {
-        crate::data::catalog::BuiltinCatalog::expect_provider(WHISPER_CATALOG_CONTRACT)
+        crate::data::catalog::ProcessCatalog::expect_provider(WHISPER_CATALOG_CONTRACT)
     }
 
     fn leaf(name: &crate::data::catalog::CatalogName) -> &str {

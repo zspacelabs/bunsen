@@ -30,7 +30,7 @@ pub const DEFAULT_YOLO_DET_MODEL: &str = "ultralytics/yolov8n";
 /// (`ultralytics/yolov8n`), each a release file in the geometry it states.
 pub fn default_yolo_det_providers() -> Vec<Arc<dyn BuildProvider>> {
     vec![Arc::new(
-        crate::data::catalog::BuiltinCatalog::expect_provider(YOLO_DET_CATALOG_CONTRACT),
+        crate::data::catalog::ProcessCatalog::expect_provider(YOLO_DET_CATALOG_CONTRACT),
     )]
 }
 

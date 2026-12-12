@@ -18,7 +18,7 @@ use bunsen_app::catalog::PresetArgs;
 use burn::tensor::Device;
 
 use super::load_diarizer;
-use crate::support::builtin_catalog;
+use crate::support::process_catalog;
 
 /// The diarizer: its model, and the presets that say how far behind the
 /// audio it runs (`latency`: `--preset very-low`) and how its activity
@@ -49,7 +49,7 @@ impl AsrDiarizerArgs {
         policy: LoadPolicy,
     ) -> BunsenResult<Arc<SortformerConstruct>> {
         let model = self.presets.apply(
-            &*builtin_catalog()?,
+            &*process_catalog()?,
             self.model.as_deref().unwrap_or(DEFAULT_SORTFORMER_MODEL),
         )?;
         load_diarizer(&model, cache, device, policy)

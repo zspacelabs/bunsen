@@ -95,7 +95,7 @@ fn check_row(row: &str) {
         None => ChatTemplate::from_file(&config),
     }
     .unwrap();
-    let family = bunsen::data::catalog::BuiltinCatalog::get()
+    let family = bunsen::data::catalog::ProcessCatalog::get()
         .unwrap()
         .template_presets(GEMMA_TEMPLATE_CLASS)
         .unwrap()

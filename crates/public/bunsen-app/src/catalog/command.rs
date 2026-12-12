@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use bunsen::{
     data::catalog::BunsenCatalogStack,
     errors::{
@@ -19,59 +17,46 @@ use super::{
         revisions,
     },
     select,
-    support::*,
     tree,
 };
 
-/// The build catalogs' commands, over a base catalog the binary gives and
-/// the extensions the command line adds.
+/// The build catalogs' commands, over the catalog the binary gives.
 ///
-/// The base is the binary's: bunsen-tool's is the built-in catalog
-/// ([`builtin_stack`](bunsen::data::catalog::builtin_stack)).
-/// An extension is imported over it, so it may add builds, template classes,
-/// groups and resources, and update what the base declares, but never
-/// declare contracts.
+/// bunsen-tool's is the process catalog: the built-in catalog
+/// ([`builtin_stack`](bunsen::data::catalog::builtin_stack)) with the
+/// extensions its command line installs
+/// ([`CatalogExtArgs`](super::CatalogExtArgs)).
 #[derive(clap::Args, Debug)]
 pub struct CatalogCommand {
-    /// An extension catalog to import over the base; repeatable.
-    ///
-    /// Imported in order, each over the ones before. YAML, or JSON by its
-    /// `.json` extension.
-    #[arg(long = "catalog", value_name = "PATH")]
-    catalogs: Vec<PathBuf>,
-
     #[command(subcommand)]
     action: CatalogAction,
 }
 
 impl CatalogCommand {
-    /// Runs the command over `base` and the extensions, printing its output to
-    /// stdout.
+    /// Runs the command over `stack`, printing its output to stdout.
     ///
     /// # Errors
-    /// A [`Policy`](bunsen::errors::BunsenErrorKind::Policy) error for an
-    /// extension that doesn't import, or a request the catalogs refuse.
+    /// A [`Policy`](bunsen::errors::BunsenErrorKind::Policy) error for a
+    /// request the catalog refuses.
     pub fn run(
         &self,
-        base: BunsenCatalogStack,
+        stack: BunsenCatalogStack,
     ) -> BunsenResult<()> {
         let mut out = String::new();
-        let result = self.run_into(base, &mut out);
+        let result = self.run_into(stack, &mut out);
         print!("{out}");
         result.map_err(BunsenError::policy)
     }
 
-    /// Runs the command over `base` and the extensions, writing its output
-    /// to `out`.
+    /// Runs the command over `stack`, writing its output to `out`.
     ///
     /// # Errors
     /// What went wrong, for a person.
     pub fn run_into(
         &self,
-        base: BunsenCatalogStack,
+        stack: BunsenCatalogStack,
         out: &mut String,
     ) -> Result<(), String> {
-        let stack = extend(base, &self.catalogs)?;
         match &self.action {
             CatalogAction::Layers => layers(out, &stack),
             CatalogAction::Show { name } => show(out, &stack, name)?,

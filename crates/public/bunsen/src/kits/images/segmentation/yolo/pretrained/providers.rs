@@ -31,7 +31,7 @@ pub const DEFAULT_YOLO_SEM_MODEL: &str = "ultralytics/yolo26n-sem";
 /// states.
 pub fn default_yolo_sem_providers() -> Vec<Arc<dyn BuildProvider>> {
     vec![Arc::new(
-        crate::data::catalog::BuiltinCatalog::expect_provider(YOLO_SEM_CATALOG_CONTRACT),
+        crate::data::catalog::ProcessCatalog::expect_provider(YOLO_SEM_CATALOG_CONTRACT),
     )]
 }
 

@@ -130,7 +130,7 @@ mod tests {
     #[test]
     fn test_the_hook_follows_the_kind() {
         let row = |name: &str| {
-            crate::data::catalog::BuiltinCatalog::get()
+            crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build(name)
                 .unwrap()

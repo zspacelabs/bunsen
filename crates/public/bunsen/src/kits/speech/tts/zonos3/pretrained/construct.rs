@@ -159,7 +159,7 @@ mod tests {
     /// lacks a part.
     #[test]
     fn test_the_hook_follows_the_map() {
-        let map = crate::data::catalog::BuiltinCatalog::get()
+        let map = crate::data::catalog::ProcessCatalog::get()
             .unwrap()
             .build("zonos3-mini")
             .unwrap()

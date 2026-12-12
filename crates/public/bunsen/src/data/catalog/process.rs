@@ -1,0 +1,501 @@
+//! The process catalog: the built-in catalog ([`builtin_stack`]) with the
+//! extensions a program installs over it, the one catalog every kit's
+//! provider, every menu and every lookup reads.
+//!
+//! A program installs its extensions once, before anything reads the
+//! catalog ([`install_catalog_extensions`]): `bunsen-tool`'s
+//! `--catalog-ext-path` and `--catalog-ext-yaml`. The first read fixes them,
+//! so every load in the process, a command's helper models' among them,
+//! sees the same catalog. An extension imports over the built-in layers as
+//! any catalog does ([`BunsenCatalogStack::push`]): it adds builds, template
+//! classes, groups and resources, and by `$merge` updates or replaces what
+//! they declare, but never declares contracts.
+
+use alloc::{
+    collections::BTreeMap,
+    format,
+    rc::Rc,
+    string::{
+        String,
+        ToString,
+    },
+    vec::Vec,
+};
+use std::path::{
+    Path,
+    PathBuf,
+};
+
+use crate::{
+    data::{
+        catalog::{
+            BunsenCatalog,
+            BunsenCatalogStack,
+            CatalogName,
+            ResolvedBuild,
+            builtin::{
+                builtin_stack,
+                find_spelling,
+            },
+            document::{
+                CatalogEntry,
+                EntryKind,
+                ResourceEntry,
+            },
+            error::{
+                CatalogErrorExt,
+                CatalogRule,
+                catalog_error,
+            },
+            presets::ResolvedPresetSet,
+        },
+        resources::ResourceSet,
+    },
+    errors::{
+        BunsenError,
+        BunsenResult,
+    },
+};
+
+/// A catalog extension, read: its label, the file it came from, and its
+/// text, YAML or (by a `.json` file's extension) JSON.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CatalogExtension {
+    label: String,
+    path: Option<PathBuf>,
+    text: String,
+    json: bool,
+}
+
+impl CatalogExtension {
+    /// The extension in the file at `path`, labelled by its file stem, as
+    /// [`BunsenCatalogStack::push_file`] labels it.
+    ///
+    /// # Errors
+    /// [`CatalogRule::Parse`] if the file can't be read.
+    pub fn from_path(path: impl AsRef<Path>) -> BunsenResult<Self> {
+        let path = path.as_ref();
+        let label = path
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_else(|| path.display().to_string());
+        let text = std::fs::read_to_string(path).map_err(|e| {
+            catalog_error(CatalogRule::Parse, format!("{}: {e}", path.display())).in_layer(&label)
+        })?;
+        Ok(Self {
+            label,
+            path: Some(path.to_path_buf()),
+            text,
+            json: path.extension().is_some_and(|x| x == "json"),
+        })
+    }
+
+    /// The extension `yaml`, labelled `label`.
+    pub fn from_yaml(
+        label: impl Into<String>,
+        yaml: impl Into<String>,
+    ) -> Self {
+        Self {
+            label: label.into(),
+            path: None,
+            text: yaml.into(),
+            json: false,
+        }
+    }
+
+    /// Its label: what the stack's layers and its problems name it by.
+    pub fn label(&self) -> &str {
+        &self.label
+    }
+
+    /// The file it was read from, if any.
+    pub fn path(&self) -> Option<&Path> {
+        self.path.as_deref()
+    }
+
+    /// Imports it over `stack`.
+    ///
+    /// # Errors
+    /// A [`CatalogRule::Parse`] problem, or every problem
+    /// [`BunsenCatalogStack::push`] finds; `stack` is left as it was.
+    pub fn push_onto(
+        &self,
+        stack: &mut BunsenCatalogStack,
+    ) -> BunsenResult<()> {
+        let document = if self.json {
+            BunsenCatalog::from_json(&self.text)
+        } else {
+            BunsenCatalog::from_yaml(&self.text)
+        }
+        .map_err(|e| e.in_layer(&self.label))?;
+        stack.push(self.label.clone(), self.path.clone(), document)
+    }
+}
+
+/// `base` with `extensions` imported over it, in order.
+///
+/// # Errors
+/// The first extension that doesn't import, as
+/// [`CatalogExtension::push_onto`].
+pub fn extend_stack(
+    mut base: BunsenCatalogStack,
+    extensions: &[CatalogExtension],
+) -> BunsenResult<BunsenCatalogStack> {
+    for extension in extensions {
+        extension.push_onto(&mut base)?;
+    }
+    Ok(base)
+}
+
+/// The installed extensions, fixed at the first install or the first read,
+/// whichever comes first.
+static EXTENSIONS: std::sync::OnceLock<Vec<CatalogExtension>> = std::sync::OnceLock::new();
+
+/// Installs `extensions` over the built-in catalog, in order, as the
+/// process catalog: what every later read sees.
+///
+/// Each is imported here, so a bad one is refused now, naming its layer,
+/// rather than at the first load.
+///
+/// # Errors
+/// - As [`extend_stack`], over [`builtin_stack`].
+/// - [`Policy`](crate::errors::BunsenErrorKind::Policy) once anything has read
+///   the process catalog, or extensions were installed already: its extensions
+///   are fixed by then.
+pub fn install_catalog_extensions(extensions: Vec<CatalogExtension>) -> BunsenResult<()> {
+    extend_stack(builtin_stack()?, &extensions)?;
+    EXTENSIONS.set(extensions).map_err(|_| {
+        BunsenError::policy(
+            "the process catalog's extensions are installed before its first read, and once: \
+             it was read, or extended, already",
+        )
+    })
+}
+
+/// The process catalog's extensions, in import order; none when none were
+/// installed. Reading them fixes them.
+pub fn catalog_extensions() -> &'static [CatalogExtension] {
+    EXTENSIONS.get_or_init(Vec::new)
+}
+
+/// The process catalog, as a stack imported anew: the built-in catalog
+/// ([`builtin_stack`]), then the installed extensions
+/// ([`install_catalog_extensions`]).
+///
+/// # Errors
+/// As [`builtin_stack`]; as [`extend_stack`], which an installed extension
+/// passed already.
+pub fn process_stack() -> BunsenResult<BunsenCatalogStack> {
+    extend_stack(builtin_stack()?, catalog_extensions())
+}
+
+/// The process catalog's stack ([`process_stack`]), imported once per
+/// thread: what the commands choose among. (A stack is not `Sync`, so it is
+/// not shared across threads.)
+///
+/// # Errors
+/// [`Policy`](crate::errors::BunsenErrorKind::Policy) if it doesn't
+/// import.
+pub fn process_catalog() -> BunsenResult<Rc<BunsenCatalogStack>> {
+    std::thread_local! {
+        static STACK: Result<Rc<BunsenCatalogStack>, String> =
+            process_stack().map(Rc::new).map_err(|e| e.problem_message());
+    }
+    STACK.with(|s| s.clone().map_err(BunsenError::policy))
+}
+
+/// The process catalog, resolved once in a process: every build with its
+/// aliases, every template class's presets, every contract's description,
+/// and every resource, of the built-in layers and the installed extensions
+/// ([`process_stack`]). A stack is not shared between threads; this is.
+///
+/// ```rust
+/// # #[cfg(feature = "kits")] {
+/// use bunsen::data::catalog::ProcessCatalog;
+///
+/// let catalog = ProcessCatalog::get()?;
+/// let build = catalog.build("qwen3-0.6b")?;
+/// assert_eq!(build.name.to_string(), "qwen/qwen3/qwen3-0.6b");
+/// assert!(build.resource_set().get("checkpoint").is_some());
+/// # }
+/// # Ok::<(), bunsen::errors::BunsenError>(())
+/// ```
+#[derive(Debug)]
+pub struct ProcessCatalog {
+    builds: Vec<ResolvedBuild>,
+    /// The Hub mirror set, in the catalog's order.
+    hub_origins: Vec<String>,
+    /// The names a lookup tests, each with its build's index: the build's
+    /// full name and each of its aliases'.
+    names: Vec<(CatalogName, usize)>,
+    classes: BTreeMap<CatalogName, ResolvedPresetSet>,
+    contracts: BTreeMap<CatalogName, String>,
+    resources: BTreeMap<CatalogName, ResourceEntry>,
+}
+
+impl ProcessCatalog {
+    /// The process catalog, imported ([`process_stack`]) and resolved the
+    /// first time it is asked for; that read fixes its extensions
+    /// ([`install_catalog_extensions`]).
+    ///
+    /// # Errors
+    /// As [`process_stack`] and [`BunsenCatalogStack::resolve_build`].
+    pub fn get() -> BunsenResult<&'static ProcessCatalog> {
+        static PROCESS: std::sync::OnceLock<Result<ProcessCatalog, String>> =
+            std::sync::OnceLock::new();
+        PROCESS
+            .get_or_init(|| {
+                process_stack()
+                    .and_then(|stack| Self::resolve(&stack))
+                    .map_err(|e| e.to_string())
+            })
+            .as_ref()
+            .map_err(|e| catalog_error(CatalogRule::Parse, format!("the process catalog: {e}")))
+    }
+
+    fn resolve(stack: &BunsenCatalogStack) -> BunsenResult<Self> {
+        let mut builds = Vec::new();
+        let mut names = Vec::new();
+        for build in stack.of_kind(EntryKind::Build) {
+            let build = stack.resolve_build(build.name())?;
+            names.push((build.name.clone(), builds.len()));
+            names.extend(build.aliases.iter().map(|a| (a.clone(), builds.len())));
+            builds.push(build);
+        }
+        let mut classes = BTreeMap::new();
+        for class in stack.of_kind(EntryKind::TemplateClass) {
+            let name = class.name().clone();
+            classes.insert(name.clone(), stack.resolve_template_class(&name)?.presets);
+        }
+        let mut resources = BTreeMap::new();
+        for resource in stack.of_kind(EntryKind::Resource) {
+            if let CatalogEntry::Resource(r) = resource.body() {
+                resources.insert(resource.name().clone(), r.clone());
+            }
+        }
+        let mut contracts = BTreeMap::new();
+        for contract in stack.of_kind(EntryKind::Contract) {
+            if let CatalogEntry::Contract(c) = contract.body() {
+                contracts.insert(contract.name().clone(), c.description.clone());
+            }
+        }
+        Ok(Self {
+            builds,
+            hub_origins: stack.hub_origins(),
+            names,
+            classes,
+            contracts,
+            resources,
+        })
+    }
+
+    /// The process catalog as a stack, imported anew: a stack is not shared
+    /// between threads.
+    ///
+    /// # Errors
+    /// As [`process_stack`].
+    pub fn stack(&self) -> BunsenResult<BunsenCatalogStack> {
+        process_stack()
+    }
+
+    /// Every build, resolved, in the catalog's order.
+    pub fn builds(&self) -> &[ResolvedBuild] {
+        &self.builds
+    }
+
+    /// The build `name` names: its full name, or any spelling the catalog's
+    /// lookups take (`qwen/qwen3-0.6b`, `qwen3-0.6b`, case aside), or an
+    /// alias's.
+    ///
+    /// # Errors
+    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a name no
+    /// build, or more than one, answers to.
+    pub fn build(
+        &self,
+        name: &str,
+    ) -> BunsenResult<&ResolvedBuild> {
+        let found = find_spelling(&self.names, name, |i| self.builds[i].name.to_string())?;
+        found.map(|i| &self.builds[i]).ok_or_else(|| {
+            catalog_error(
+                CatalogRule::Lookup,
+                format!("the process catalog has no build `{name}`"),
+            )
+        })
+    }
+
+    /// The resource `name` names, by its full name
+    /// (`openai/whisper/multilingual.tiktoken`), as a set that holds it in
+    /// `slot`: what code that names a file of the catalog's loads, such as a
+    /// checkpoint's vocabulary. A sharded resource is its index and shards.
+    ///
+    /// # Errors
+    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a resource the
+    /// catalog doesn't have.
+    pub fn resource(
+        &self,
+        name: &str,
+        slot: &str,
+    ) -> BunsenResult<ResourceSet> {
+        let full = CatalogName::parse(name)?;
+        let entry = self.resources.get(&full).ok_or_else(|| {
+            catalog_error(
+                CatalogRule::Lookup,
+                format!("the process catalog has no resource `{name}`"),
+            )
+        })?;
+        Ok(entry.to_slot_set(&full.to_string(), slot, &self.hub_origins))
+    }
+
+    /// The presets of the template class `class`, by its full name
+    /// (`openai/whisper/multilingual`): what a kit gives a model of the class
+    /// that no build describes, such as an `hf:` repo's.
+    ///
+    /// # Errors
+    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a class the
+    /// catalog doesn't have.
+    pub fn template_presets(
+        &self,
+        class: &str,
+    ) -> BunsenResult<ResolvedPresetSet> {
+        let name = CatalogName::parse(class)?;
+        self.classes.get(&name).cloned().ok_or_else(|| {
+            catalog_error(
+                CatalogRule::Lookup,
+                format!("the process catalog has no template class `{class}`"),
+            )
+        })
+    }
+
+    /// The Hub mirror set: the origins every Hub fetch tries, in order
+    /// ([`BunsenCatalogStack::hub_origins`]); the Hub's own first.
+    pub fn hub_origins(&self) -> &[String] {
+        &self.hub_origins
+    }
+
+    /// The description of the contract `name`, by its full name under
+    /// `$contracts`.
+    pub fn contract_description(
+        &self,
+        name: &CatalogName,
+    ) -> Option<&str> {
+        self.contracts.get(name).map(String::as_str)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::errors::testing::ErrorMatcher;
+
+    /// An extension of a build that reuses `qwen3-0.6b`'s files under its own
+    /// name.
+    #[cfg(feature = "kits")]
+    const LOCAL_QWEN: &str = r#"
+qwen:
+  $kind: namespace
+  $merge: update
+  qwen3:
+    $kind: namespace
+    $merge: update
+    local-qwen:
+      $kind: build
+      $description: "Qwen3-0.6B, under a local name."
+      $template_class: hybrid
+      $contract: qwen3-lm
+      $resources:
+        checkpoint: qwen/qwen3/qwen3-0.6b/checkpoint
+        config: qwen/qwen3/qwen3-0.6b/config
+        generation_config: qwen/qwen3/qwen3-0.6b/generation_config
+        tokenizer: qwen/qwen3/qwen3-0.6b/tokenizer
+        tokenizer_config: qwen/qwen3/qwen3-0.6b/tokenizer_config
+      language: [en]
+      parameters: 600000000
+"#;
+
+    /// Extensions import over the base in order, each a layer under its
+    /// label; a kit's provider over the extended stack serves the new build.
+    #[cfg(feature = "kits")]
+    #[test]
+    fn test_extensions_extend_the_builtin_stack() {
+        let base = builtin_stack().unwrap();
+        let layers = base.layers().len();
+        let stack = extend_stack(
+            base,
+            &[
+                CatalogExtension::from_yaml("local", LOCAL_QWEN),
+                CatalogExtension::from_yaml(
+                    "more",
+                    "more: {$kind: namespace, $description: More.}",
+                ),
+            ],
+        )
+        .unwrap();
+        let labels: Vec<&str> = stack.layers()[layers..].iter().map(|l| l.label()).collect();
+        assert_eq!(labels, ["local", "more"]);
+        let resolved = ProcessCatalog::resolve(&stack).unwrap();
+        let provider = resolved.provider("qwen3-lm").unwrap();
+        assert_eq!(
+            provider
+                .find("local-qwen")
+                .unwrap()
+                .unwrap()
+                .name
+                .to_string(),
+            "qwen/qwen3/local-qwen"
+        );
+    }
+
+    /// An extension that doesn't import is refused under its label, the
+    /// stack it was given left out.
+    #[test]
+    fn test_a_bad_extension_names_its_layer() {
+        let err = extend_stack(
+            builtin_stack().unwrap(),
+            &[CatalogExtension::from_yaml(
+                "bad",
+                "local: {$kind: namespace}",
+            )],
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("[bad]"), "{err}");
+        assert!(
+            install_catalog_extensions(vec![CatalogExtension::from_yaml(
+                "bad",
+                "local: {$kind: namespace}"
+            )])
+            .is_err()
+        );
+    }
+
+    /// A file's extension is labelled by its stem, and read as JSON by its
+    /// `.json` extension.
+    #[test]
+    fn test_an_extension_file_is_labelled_by_its_stem() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("local.json");
+        std::fs::write(
+            &path,
+            r#"{"local": {"$kind": "namespace", "$description": "Local."}}"#,
+        )
+        .unwrap();
+        let extension = CatalogExtension::from_path(&path).unwrap();
+        assert_eq!(extension.label(), "local");
+        assert_eq!(extension.path(), Some(path.as_path()));
+        let stack = extend_stack(builtin_stack().unwrap(), &[extension]).unwrap();
+        assert_eq!(stack.layers().last().unwrap().label(), "local");
+
+        ErrorMatcher::new()
+            .message_contains("missing.yml")
+            .assert_err(&CatalogExtension::from_path(dir.path().join("missing.yml")));
+    }
+
+    /// Once the process catalog is read, its extensions are fixed: an
+    /// install is refused.
+    #[test]
+    fn test_an_install_after_a_read_is_refused() {
+        process_catalog().unwrap();
+        ErrorMatcher::policy()
+            .message_contains("before its first read")
+            .assert_err(&install_catalog_extensions(Vec::new()));
+    }
+}

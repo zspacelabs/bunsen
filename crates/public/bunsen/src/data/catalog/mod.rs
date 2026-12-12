@@ -23,6 +23,9 @@
 //!   flags such as `--think` are explained shortcuts into presets.
 //! - [`builtin`]: the built-in catalog, `bunsen-catalog`'s layers, imported
 //!   ([`builtin_stack`]).
+//! - [`process`]: the process catalog, the built-in one with the extensions a
+//!   program installs over it ([`ProcessCatalog`], [`process_stack`]): what
+//!   every kit's provider and every menu reads.
 //! - `testing::fixtures` (the `testing` feature): example catalogs, for tests,
 //!   examples and these docs.
 //! - [`release_time`], [`tags`], [`name`]: the value types and rules the rest
@@ -96,6 +99,7 @@ mod loader_form;
 pub mod lookup;
 pub mod name;
 pub mod presets;
+pub mod process;
 pub mod release_time;
 pub mod resolve;
 pub mod revisions;
@@ -112,10 +116,7 @@ pub mod catalog_format {}
 #[doc = include_str!("usage.md")]
 pub mod usage {}
 
-pub use builtin::{
-    BuiltinCatalog,
-    builtin_stack,
-};
+pub use builtin::builtin_stack;
 pub use document::BunsenCatalog;
 pub use error::{
     CatalogErrorExt,
@@ -127,6 +128,13 @@ pub use error::{
 pub use name::{
     CatalogName,
     CatalogRef,
+};
+pub use process::{
+    CatalogExtension,
+    ProcessCatalog,
+    install_catalog_extensions,
+    process_catalog,
+    process_stack,
 };
 pub use resolve::{
     BuildFacts,

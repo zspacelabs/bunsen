@@ -209,7 +209,7 @@ impl ConstructInit for SortformerConstructConfig {
             SortformerReader::Safetensors => Self::construct_safetensors(loaded, device, load)?,
             SortformerReader::Nemo => Self::construct_nemo(loaded, device, load)?,
         };
-        let family = crate::data::catalog::BuiltinCatalog::get()?
+        let family = crate::data::catalog::ProcessCatalog::get()?
             .template_presets(construct.family.template_class())?;
         let policy = resolve_ref_presets(&SortformerPolicy::default(), model, &family)?;
         Ok(Arc::new(
@@ -232,7 +232,7 @@ mod tests {
     #[test]
     fn test_the_hook_follows_the_kind() {
         let hook = SortformerConstructConfig::for_resource_set(
-            &crate::data::catalog::BuiltinCatalog::get()
+            &crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build("nvidia/nemotron-3-diarization")
                 .unwrap()
@@ -240,7 +240,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(hook.reader, SortformerReader::Safetensors);
-        let mut map = crate::data::catalog::BuiltinCatalog::get()
+        let mut map = crate::data::catalog::ProcessCatalog::get()
             .unwrap()
             .build("nvidia/nemotron-3-diarization")
             .unwrap()
@@ -321,7 +321,7 @@ mod tests {
     /// The builtin catalog's presets of the Sortformer `family`'s template
     /// class.
     fn family_presets(family: &str) -> crate::data::catalog::presets::ResolvedPresetSet {
-        crate::data::catalog::BuiltinCatalog::get()
+        crate::data::catalog::ProcessCatalog::get()
             .unwrap()
             .template_presets(&format!("nvidia/sortformer/{family}"))
             .unwrap()
@@ -416,7 +416,7 @@ mod tests {
     /// presets.
     #[test]
     fn test_catalog_rows_inherit_their_familys_presets() {
-        let provider = crate::data::catalog::BuiltinCatalog::expect_provider(
+        let provider = crate::data::catalog::ProcessCatalog::expect_provider(
             super::super::SORTFORMER_CATALOG_CONTRACT,
         );
         for row in provider.builds() {

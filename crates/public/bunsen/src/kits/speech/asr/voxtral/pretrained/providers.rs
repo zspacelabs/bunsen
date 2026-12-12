@@ -44,7 +44,7 @@ pub const DEFAULT_VOXTRAL_MODEL: &str = "mistralai/voxtral/voxtral-mini-4b-realt
 /// `tekken.json` as the vocabulary).
 pub fn default_voxtral_providers() -> Vec<Arc<dyn BuildProvider>> {
     vec![
-        Arc::new(crate::data::catalog::BuiltinCatalog::expect_provider(
+        Arc::new(crate::data::catalog::ProcessCatalog::expect_provider(
             VOXTRAL_CATALOG_CONTRACT,
         )),
         Arc::new(HfProvider::new().with_extra_file(VOCABULARY, "tekken.json", TEKKEN_JSON)),
@@ -79,7 +79,7 @@ mod tests {
     /// qualified, short and aliased names.
     #[test]
     fn test_rows_are_pinned_and_named() {
-        let map = crate::data::catalog::BuiltinCatalog::get()
+        let map = crate::data::catalog::ProcessCatalog::get()
             .unwrap()
             .build("mistralai/voxtral-mini-4b-realtime-2602")
             .unwrap()

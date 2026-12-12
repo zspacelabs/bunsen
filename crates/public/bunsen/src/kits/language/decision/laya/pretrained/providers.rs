@@ -38,7 +38,7 @@ pub const DEFAULT_LAYA_MODEL: &str = "laya/laya/laya";
 /// Laya's compiled-in providers: the catalog provider.
 pub fn default_laya_providers() -> Vec<Arc<dyn BuildProvider>> {
     vec![Arc::new(
-        crate::data::catalog::BuiltinCatalog::expect_provider(LAYA_CATALOG_CONTRACT),
+        crate::data::catalog::ProcessCatalog::expect_provider(LAYA_CATALOG_CONTRACT),
     )]
 }
 

@@ -4,7 +4,7 @@ use bunsen::{
     data::{
         builds::LookupExpr,
         catalog::{
-            builtin::builtin_catalog,
+            process::process_catalog,
             select::menu::{
                 LIST_MODELS,
                 ModelChoice,
@@ -121,12 +121,12 @@ impl ChooseArgs {
     /// flags, each with the flag as written: `("thinking", "--think")`).
     ///
     /// # Errors
-    /// As [`SelectionStageArgs::flags`] and [`builtin_catalog`].
+    /// As [`SelectionStageArgs::flags`] and [`process_catalog`].
     pub fn flags(
         &self,
         presets: &[(&str, &str)],
     ) -> BunsenResult<SelectionFlags> {
-        let mut flags = self.stages.flags(&*builtin_catalog()?)?;
+        let mut flags = self.stages.flags(&*process_catalog()?)?;
         for (preset, flag) in presets {
             flags = flags.with_preset(*preset, *flag);
         }

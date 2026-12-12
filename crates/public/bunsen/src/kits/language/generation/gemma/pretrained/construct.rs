@@ -103,7 +103,7 @@ impl TransformersLmKit for GemmaConstructConfig {
                 ProbeSpec::into_base("chat_template", TOKENIZER_CONFIG),
                 ProbeSpec::into_base("chat_template", CHAT_TEMPLATE),
             ],
-            &crate::data::catalog::BuiltinCatalog::get()?.template_presets(GEMMA_TEMPLATE_CLASS)?,
+            &crate::data::catalog::ProcessCatalog::get()?.template_presets(GEMMA_TEMPLATE_CLASS)?,
         )
     }
 }
@@ -125,7 +125,7 @@ mod tests {
     #[test]
     fn test_the_hook_follows_the_kind() {
         GemmaConstructConfig::for_resource_set(
-            &crate::data::catalog::BuiltinCatalog::get()
+            &crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build("gemma/gemma-3-270m")
                 .unwrap()
@@ -133,7 +133,7 @@ mod tests {
         )
         .unwrap();
         GemmaConstructConfig::for_resource_set(
-            &crate::data::catalog::BuiltinCatalog::get()
+            &crate::data::catalog::ProcessCatalog::get()
                 .unwrap()
                 .build("gemma/gemma-2-9b-it")
                 .unwrap()
@@ -141,7 +141,7 @@ mod tests {
         )
         .unwrap();
 
-        let mut gguf = crate::data::catalog::BuiltinCatalog::get()
+        let mut gguf = crate::data::catalog::ProcessCatalog::get()
             .unwrap()
             .build("gemma/gemma-3-270m")
             .unwrap()
@@ -209,7 +209,7 @@ mod tests {
         };
         assert_eq!(template("gemma/gemma-3-1b-it"), file("chat_template"));
         assert_eq!(template("gemma/gemma-2-9b-it"), file("tokenizer_config"));
-        let family = crate::data::catalog::BuiltinCatalog::get()
+        let family = crate::data::catalog::ProcessCatalog::get()
             .unwrap()
             .template_presets(GEMMA_TEMPLATE_CLASS)
             .unwrap()
