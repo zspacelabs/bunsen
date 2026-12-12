@@ -46,6 +46,7 @@ pub type SwinV2ConstructConfig = ImageConstructConfig<SwinV2ContractConfig>;
 impl ImageKitContract for SwinV2ContractConfig {
     type Model = StagedVisionEncoderModel;
 
+    const CATALOG_CONTRACT: &'static str = super::SWIN_V2_CATALOG_CONTRACT;
     const CONSTRUCT: &'static str = "SwinV2ConstructConfig";
     const KIT: &'static str = SWIN_V2_KIT;
 

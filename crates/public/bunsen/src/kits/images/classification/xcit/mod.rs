@@ -6,10 +6,10 @@
 //! tokens, with a local patch interaction over the grid for the tokens, and
 //! whose class token joins only after the transformer.
 //!
-//! [`pretrained`] turns names into loaded models. [`XcitContractConfig`]'s
-//! prefabs name the 28 geometries, by timm's architecture names
-//! (`xcit_nano_12_p16_224` to `xcit_large_24_p8_384`), and
-//! [`default_xcit_factory`](pretrained::default_xcit_factory) loads timm's
+//! [`pretrained`] turns names into loaded models. The built-in catalog's
+//! architecture classes, each a [`XcitContractConfig`], name the 28 geometries,
+//! by timm's architecture names (`xcit_nano_12_p16_224` to
+//! `xcit_large_24_p8_384`), and [`default_xcit_factory`](pretrained::default_xcit_factory) loads timm's
 //! hub repos of them (`timm/xcit_small_12_p16_224.fb_in1k`).
 //!
 //! # The model

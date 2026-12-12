@@ -43,6 +43,7 @@ pub type DeiTConstructConfig = ImageConstructConfig<DeiTContractConfig>;
 impl ImageKitContract for DeiTContractConfig {
     type Model = VisionEncoderModel;
 
+    const CATALOG_CONTRACT: &'static str = super::DEIT_CATALOG_CONTRACT;
     const CONSTRUCT: &'static str = "DeiTConstructConfig";
     const KIT: &'static str = DEIT_KIT;
 

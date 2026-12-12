@@ -43,9 +43,9 @@ mod tests {
     use super::*;
     use crate::kits::images::classification::cait::CaitContractConfig;
 
-    /// Every row is a timm hub repo of a prefab's architecture, pinned: its
-    /// checkpoint and its `config.json`; every head is ImageNet-1k's and
-    /// binds its labels.
+    /// Every row is a timm hub repo of an architecture the kit has a class of,
+    /// pinned: its checkpoint and its `config.json`; every head is
+    /// ImageNet-1k's and binds its labels.
     #[test]
     fn test_every_row_is_a_pinned_timm_repo() {
         use crate::kits::images::support::pretrained::testing::{

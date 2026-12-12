@@ -9,20 +9,20 @@ use crate::{
         },
         support::timm::interop::{
             TimmModelConfigMirror,
-            timm_prefab,
+            timm_architecture,
         },
     },
 };
 
-/// The [`BeitContractConfig`] a timm `config.json` describes: the prefab of
-/// its architecture's name (`beit_base_patch16_224`, …), its `ViT` with the
+/// The [`BeitContractConfig`] a timm `config.json` describes: the geometry of
+/// its architecture's class (`beit_base_patch16_224`, …), its `ViT` with the
 /// config's classes, pool and size ([`with_timm_config`]).
 ///
 /// # Errors
 /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for an
-/// architecture the kit has no prefab of; as [`with_timm_config`].
+/// architecture the kit has no architecture class of; as [`with_timm_config`].
 pub fn beit_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<BeitContractConfig> {
-    let contract: BeitContractConfig = timm_prefab(config, "beit")?;
+    let contract: BeitContractConfig = timm_architecture(config, "beit-classifier")?;
     with_beit_timm_config(contract, config)
 }
 

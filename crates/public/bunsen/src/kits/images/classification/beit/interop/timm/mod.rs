@@ -2,7 +2,8 @@
 //!
 //! A timm hub repo's `BEiT` (`timm/beit_base_patch16_224.in22k_ft_in22k_in1k`):
 //! its `config.json` names the architecture, which is one of the kit's
-//! prefabs, and its `model.safetensors` holds timm's `Beit` state dict.
+//! architecture classes, and its `model.safetensors` holds timm's `Beit` state
+//! dict.
 //!
 //! - **Conversion:** [`beit_contract_config`], a timm `config.json` as the
 //!   [`BeitContractConfig`](crate::kits::images::classification::beit::BeitContractConfig)

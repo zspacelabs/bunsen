@@ -4,7 +4,6 @@ use super::*;
 use crate::{
     blocks::transformers::models::vision_encoder::TokenPoolKind,
     burner::module::testing::assert_rekeys,
-    data::pretrained::Prefabs,
     errors::testing::ErrorMatcher,
     kits::images::{
         classification::xcit::XcitContractConfig,
@@ -33,13 +32,20 @@ fn config(
     .unwrap()
 }
 
-/// Each prefab is a timm architecture of its name; the classes and the pool
-/// are the config's; another pool, or another kit's architecture, is
+/// Each architecture class is a timm architecture of its name; the classes and
+/// the pool are the config's; another pool, or another kit's architecture, is
 /// `Unsupported`.
 #[test]
-fn test_prefab_architectures_map() {
-    for name in XcitContractConfig::prefab_names() {
-        let mut want = XcitContractConfig::expect_prefab(name);
+fn test_architecture_classes_map() {
+    for name in crate::data::catalog::architecture_names("xcit-classifier")
+        .unwrap()
+        .iter()
+    {
+        let mut want = crate::data::catalog::architecture_geometry::<XcitContractConfig>(
+            "xcit-classifier",
+            &name,
+        )
+        .unwrap();
         want.num_classes = 10;
         assert_config_eq(
             name,
@@ -58,7 +64,7 @@ fn test_prefab_architectures_map() {
             "max",
         )));
     ErrorMatcher::unsupported()
-        .message_contains("timm's vit_base_patch16_224: the xcit kit builds")
+        .message_contains("no `xcit-classifier` architecture")
         .assert_err(&xcit_contract_config(&config(
             "vit_base_patch16_224",
             1000,

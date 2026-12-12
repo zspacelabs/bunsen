@@ -45,9 +45,9 @@ mod tests {
     use super::*;
     use crate::kits::images::classification::regnet::RegNetContractConfig;
 
-    /// Every row is a timm hub repo of a prefab's architecture, pinned: its
-    /// checkpoint and its `config.json`. A row with labels names them too;
-    /// the headless `SEER` trunks have none.
+    /// Every row is a timm hub repo of an architecture the kit has a class of,
+    /// pinned: its checkpoint and its `config.json`. A row with labels names
+    /// them too; the headless `SEER` trunks have none.
     #[test]
     fn test_every_row_is_a_pinned_timm_repo() {
         use crate::kits::images::support::pretrained::testing::{

@@ -14,16 +14,16 @@ use crate::{
     },
 };
 
-/// The [`ViTContractConfig`] a timm `config.json` describes: the prefab of
-/// its architecture's name (`vit_base_patch16_224`, …), with the config's
+/// The [`ViTContractConfig`] a timm `config.json` describes: the geometry of
+/// its architecture's class (`vit_base_patch16_224`, …), with the config's
 /// classes, pool and size ([`with_timm_config`]).
 ///
 /// # Errors
 /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for an
-/// architecture the kit has no prefab of; as [`with_timm_config`].
+/// architecture the kit has no architecture class of; as [`with_timm_config`].
 pub fn vit_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<ViTContractConfig> {
     let contract: ViTContractConfig =
-        crate::kits::images::support::timm::interop::timm_prefab(config, "vit")?;
+        crate::kits::images::support::timm::interop::timm_architecture(config, "vit-classifier")?;
     with_timm_config(contract, config)
 }
 

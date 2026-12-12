@@ -1,7 +1,7 @@
 //! # `ResNeSt` as timm publishes it
 //!
 //! A timm hub repo's `ResNeSt` (`timm/resnest50d.in1k`): its `config.json`
-//! names the architecture, one of the kit's prefabs, and its
+//! names the architecture, one of the kit's architecture classes, and its
 //! `model.safetensors` holds timm's `ResNet` state dict, its blocks
 //! `ResNestBottleneck`s.
 //!

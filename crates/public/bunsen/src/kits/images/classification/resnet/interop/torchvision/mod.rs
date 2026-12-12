@@ -3,8 +3,8 @@
 //! torchvision's `ResNet` state dict (a `.pt`; `timm`'s checkpoints use the
 //! same names) as bunsen's
 //! [`ConvNetModel`](crate::blocks::images::models::conv_net::ConvNetModel).
-//! A checkpoint does not describe its own geometry: the catalog row's prefab
-//! does.
+//! A checkpoint does not describe its own geometry: the catalog row's
+//! architecture class does.
 //!
 //! - **Names:** [`resnet_rekey`], for a model's [`ResNetStateLayout`].
 //! - **Loading** (feature `store`): `load_resnet_tensors`; with `cache`,

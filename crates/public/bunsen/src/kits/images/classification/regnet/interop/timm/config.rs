@@ -8,19 +8,22 @@ use crate::{
     },
 };
 
-/// The [`RegNetContractConfig`] a timm `config.json` describes: the prefab
-/// of its architecture's name (`regnety_032`, …), with its class count (0
+/// The [`RegNetContractConfig`] a timm `config.json` describes: the geometry of
+/// its architecture's class (`regnety_032`, …), with its class count (0
 /// for a headless trunk) and its global pool.
 ///
 /// # Errors
 /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for an
-/// architecture the kit has no prefab of, or a pool the head doesn't build
-/// (`''`).
+/// architecture the kit has no architecture class of, or a pool the head
+/// doesn't build (`''`).
 pub fn regnet_contract_config(
     config: &TimmModelConfigMirror
 ) -> BunsenResult<RegNetContractConfig> {
     let contract: RegNetContractConfig =
-        crate::kits::images::support::timm::interop::timm_prefab(config, "regnet")?;
+        crate::kits::images::support::timm::interop::timm_architecture(
+            config,
+            "regnet-classifier",
+        )?;
     with_regnet_timm_config(contract, config)
 }
 

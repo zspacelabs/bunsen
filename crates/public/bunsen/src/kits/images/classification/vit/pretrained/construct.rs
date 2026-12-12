@@ -43,6 +43,7 @@ pub type ViTConstructConfig = ImageConstructConfig<ViTContractConfig>;
 impl ImageKitContract for ViTContractConfig {
     type Model = VisionEncoderModel;
 
+    const CATALOG_CONTRACT: &'static str = super::VIT_CATALOG_CONTRACT;
     const CONSTRUCT: &'static str = "ViTConstructConfig";
     const KIT: &'static str = VIT_KIT;
 

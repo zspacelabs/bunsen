@@ -349,24 +349,27 @@ mod tests {
             },
         },
         burner::module::ModuleInit,
-        data::pretrained::Prefabs,
         errors::testing::ErrorMatcher,
         support::testing::cpu_device,
     };
 
-    /// The prefabs' stage widths and depths are torchvision's: a basic
-    /// `resnet34` puts out 64 to 512 channels, a bottleneck `resnet50` 256 to
-    /// 2048 around mixers of 64 to 512.
+    /// The architecture classes' stage widths and depths are torchvision's: a
+    /// basic `resnet34` puts out 64 to 512 channels, a bottleneck `resnet50`
+    /// 256 to 2048 around mixers of 64 to 512.
     #[test]
-    fn test_prefabs_lower_to_torchvisions_widths() {
+    fn test_architectures_lower_to_torchvisions_widths() {
         let widths = |name: &str| -> Vec<(usize, usize, usize)> {
-            ResNetContractConfig::expect_prefab(name)
-                .try_to_conv_net()
-                .unwrap()
-                .stages
-                .iter()
-                .map(|s| (s.depth, s.mid_width, s.width))
-                .collect()
+            crate::data::catalog::architecture_geometry::<ResNetContractConfig>(
+                "resnet-classifier",
+                &name,
+            )
+            .unwrap()
+            .try_to_conv_net()
+            .unwrap()
+            .stages
+            .iter()
+            .map(|s| (s.depth, s.mid_width, s.width))
+            .collect()
         };
         assert_eq!(
             widths("resnet34"),
@@ -376,7 +379,12 @@ mod tests {
             widths("resnet50"),
             [(3, 64, 256), (4, 128, 512), (6, 256, 1024), (3, 512, 2048)]
         );
-        let structure = ResNetContractConfig::expect_prefab("resnet50").to_structure();
+        let structure = crate::data::catalog::architecture_geometry::<ResNetContractConfig>(
+            "resnet-classifier",
+            &"resnet50",
+        )
+        .unwrap()
+        .to_structure();
         assert_eq!(structure.num_stages(), 4);
         assert_eq!(structure.d_features(), 2048);
         assert_eq!(structure.num_classes(), 1000);
@@ -384,19 +392,23 @@ mod tests {
         assert_eq!(strides, [1, 2, 2, 2]);
     }
 
-    /// The grouped and widened prefabs' mixers are timm's
+    /// The grouped and widened architecture classes' mixers are timm's
     /// `floor(planes * base_width / 64) * cardinality`, in `cardinality`
     /// groups; their outputs are a `resnet50`'s.
     #[test]
-    fn test_grouped_prefabs_lower_to_timms_widths() {
+    fn test_grouped_architectures_lower_to_timms_widths() {
         let stages = |name: &str| -> Vec<(usize, usize, usize)> {
-            ResNetContractConfig::expect_prefab(name)
-                .try_to_conv_net()
-                .unwrap()
-                .stages
-                .iter()
-                .map(|s| (s.mid_width, s.width, s.groups))
-                .collect()
+            crate::data::catalog::architecture_geometry::<ResNetContractConfig>(
+                "resnet-classifier",
+                &name,
+            )
+            .unwrap()
+            .try_to_conv_net()
+            .unwrap()
+            .stages
+            .iter()
+            .map(|s| (s.mid_width, s.width, s.groups))
+            .collect()
         };
         assert_eq!(
             stages("resnext50_32x4d"),

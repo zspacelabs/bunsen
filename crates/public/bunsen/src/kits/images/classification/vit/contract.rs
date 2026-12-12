@@ -508,7 +508,6 @@ mod tests {
             },
         },
         burner::module::ModuleInit,
-        data::pretrained::Prefabs,
         errors::testing::ErrorMatcher,
         support::testing::cpu_device,
     };
@@ -623,12 +622,12 @@ mod tests {
         );
     }
 
-    /// Each hybrid prefab's backbone map and patch grid are timm's (its
-    /// `patch_embed.feature_size`, `feature_dim` and `grid_size`, read from
-    /// timm's built models), and its position embedding covers the class
+    /// Each hybrid architecture class's backbone map and patch grid are timm's
+    /// (its `patch_embed.feature_size`, `feature_dim` and `grid_size`, read
+    /// from timm's built models), and its position embedding covers the class
     /// token and the grid.
     #[test]
-    fn test_hybrid_prefabs_are_timms() {
+    fn test_hybrid_architectures_are_timms() {
         for (name, map, d_features, grid) in [
             ("vit_tiny_r_s16_p8_224", 56, 64, 7),
             ("vit_tiny_r_s16_p8_384", 96, 64, 12),
@@ -639,7 +638,12 @@ mod tests {
             ("vit_large_r50_s32_224", 7, 2048, 7),
             ("vit_large_r50_s32_384", 12, 2048, 12),
         ] {
-            let s = ViTContractConfig::expect_prefab(name).to_structure();
+            let s = crate::data::catalog::architecture_geometry::<ViTContractConfig>(
+                "vit-classifier",
+                &name,
+            )
+            .unwrap()
+            .to_structure();
             let backbone = s.backbone.as_ref().expect("a hybrid");
             assert_eq!(backbone.try_feature_size().unwrap(), [map; 2], "{name}");
             assert_eq!(s.patch_embed.d_input(), d_features, "{name}");
