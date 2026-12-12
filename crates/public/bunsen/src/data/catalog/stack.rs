@@ -37,6 +37,7 @@ use crate::{
             BunsenCatalog,
             CatalogEntry,
             EntryKind,
+            FormatEntry,
             GroupEntry,
             Membership,
             MergeMode,
@@ -196,6 +197,21 @@ impl BunsenCatalogStack {
         };
         if let Some(why) = refusal {
             return Err(catalog_error(CatalogRule::Contract, why).in_layer(&label));
+        }
+        let declares_formats = layer.document().formats.is_some();
+        let refusal = match (self.layers.is_empty(), declares_formats) {
+            (true, false) => Some(
+                "the base catalog declares `$formats`, the resource formats every resource and \
+                 contract slot names (it may be empty)",
+            ),
+            (false, true) => Some(
+                "only the base catalog declares `$formats`: a format is what bunsen's loaders \
+                 read, and a later catalog can't add one",
+            ),
+            _ => None,
+        };
+        if let Some(why) = refusal {
+            return Err(catalog_error(CatalogRule::Reference, why).in_layer(&label));
         }
         if let Some(reserved) = layer.document().entries.iter().find(|e| {
             RESERVED_ROOTS
@@ -1014,6 +1030,15 @@ impl BunsenCatalogStack {
             CatalogEntry::Contract(c) => {
                 push(&mut errors, described(&c.description));
                 errors.extend(self.check_contract(entry, c));
+                for (slot, spec) in &c.resources {
+                    for format in &spec.formats {
+                        push(
+                            &mut errors,
+                            self.expect_format(format)
+                                .map_err(|e| e.context(format!("the resource slot `{slot}`"))),
+                        );
+                    }
+                }
             }
             CatalogEntry::Type(t) => {
                 push(&mut errors, described(&t.description));
@@ -1102,6 +1127,7 @@ impl BunsenCatalogStack {
                 }
             }
             CatalogEntry::Resource(r) => {
+                push(&mut errors, self.expect_format(&r.format));
                 let mut bad = |m: String| {
                     errors.push(catalog_error(CatalogRule::Structure, m));
                 };
@@ -1339,6 +1365,34 @@ impl BunsenCatalogStack {
     ) -> BunsenResult<CatalogName> {
         self.expect_ref(from, resource, "resource", &[EntryKind::Resource])
             .map(|d| d.name().clone())
+    }
+
+    /// The resource formats the base catalog declares (`$formats`), in the
+    /// order written.
+    pub fn formats(&self) -> &[FormatEntry] {
+        self.layers
+            .first()
+            .and_then(|l| l.document().formats.as_deref())
+            .unwrap_or(&[])
+    }
+
+    /// The format `name`, as the base catalog declares it.
+    ///
+    /// # Errors
+    /// [`CatalogRule::Reference`] for a format `$formats` doesn't declare.
+    pub fn expect_format(
+        &self,
+        name: &str,
+    ) -> BunsenResult<&FormatEntry> {
+        self.formats()
+            .iter()
+            .find(|f| f.name == name)
+            .ok_or_else(|| {
+                catalog_error(
+                    CatalogRule::Reference,
+                    format!("no format `{name}`: `$formats` doesn't declare it"),
+                )
+            })
     }
 
     /// The Hub mirror set: the origin each build of the `hf-mirror`
@@ -3066,7 +3120,7 @@ openai:
         let errors = empty
             .push_yaml(
                 "only",
-                "$contracts: {}\nb: { $kind: build, $description: \"B.\" }\n",
+                "$formats: {}\n$contracts: {}\nb: { $kind: build, $description: \"B.\" }\n",
             )
             .unwrap_err();
         assert!(errors.mentions("the prelude declares it"), "{errors}");
