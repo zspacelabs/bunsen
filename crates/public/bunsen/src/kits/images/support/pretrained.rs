@@ -1,4 +1,4 @@
-//! The pretrained pathway the timm image kits share.
+//! The pretrained pathway the image kits share: timm's and Ultralytics'.
 
 use alloc::{
     format,
@@ -41,10 +41,10 @@ use crate::{
     },
 };
 
-/// An image family's policy config that a timm hub repo can state and fill,
-/// and the family's checkpoint reader: what [`TimmConstructConfig`] needs of
-/// a kit.
-pub trait TimmImageContract:
+/// An image family's policy config, which its rows state (and a timm hub
+/// repo can fill), and the family's checkpoint reader: what
+/// [`ImageConstructConfig`] needs of a kit.
+pub trait ImageKitContract:
     Clone + Debug + serde::de::DeserializeOwned + Send + Sync + 'static
 {
     /// The model the config builds.
@@ -56,15 +56,25 @@ pub trait TimmImageContract:
     /// The kit's construct config, by name, for its errors.
     const CONSTRUCT: &'static str;
 
-    /// The classes of the model's head.
-    fn num_classes(&self) -> usize;
+    /// The classes of the model's head, which the card's labels must name;
+    /// `None` for a model with no class head (a depth estimator).
+    fn num_classes(&self) -> Option<usize>;
 
     /// The config of a timm `config.json`: its architecture's prefab, with
-    /// its classes, pool and input onto it.
+    /// its classes, pool and input onto it. By default, refused: a kit whose
+    /// models no timm hub repo holds, whose rows state their geometry.
     ///
     /// # Errors
-    /// The kit's: an architecture it doesn't build, a setting it can't take.
-    fn from_timm_config(config: &TimmModelConfigMirror) -> BunsenResult<Self>;
+    /// The kit's: an architecture it doesn't build, a setting it can't take;
+    /// by default, [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported).
+    fn from_timm_config(config: &TimmModelConfigMirror) -> BunsenResult<Self> {
+        Err(BunsenError::unsupported(format!(
+            "the {} kit reads no timm `config.json` (architecture `{}`): its rows state their \
+             geometry",
+            Self::KIT,
+            config.architecture
+        )))
+    }
 
     /// The model of `loaded`'s checkpoint, built from `config`.
     ///
@@ -92,32 +102,33 @@ pub trait TimmImageContract:
     }
 }
 
-/// How a timm image family's pretrained is built: the config the model is
+/// How an image family's pretrained is built: the config the model is
 /// initialised from before the checkpoint is read into it.
 ///
-/// The [`ConstructInit`] hook of every timm image kit
-/// (`SKNetConstructConfig` is `TimmConstructConfig<SKNetContractConfig>`). It
+/// The [`ConstructInit`] hook of every image classification and dense
+/// prediction kit
+/// (`SKNetConstructConfig` is `ImageConstructConfig<SKNetContractConfig>`). It
 /// builds the family's model from the config, reads the checkpoint into it
-/// ([`TimmImageContract::load`]), and reads the build's [`ImageModelCard`]:
+/// ([`ImageKitContract::load`]), and reads the build's [`ImageModelCard`]:
 /// its eval transform and labels, checked against the head.
 ///
 /// The config comes from [`with_config`](Self::with_config), which wins and
 /// is what a given path needs; else from the geometry the build states;
 /// else, for a timm hub repo, from its `config.json`
-/// ([`TimmImageContract::from_timm_config`]).
+/// ([`ImageKitContract::from_timm_config`]).
 #[derive(Clone, Debug)]
-pub struct TimmConstructConfig<C> {
+pub struct ImageConstructConfig<C> {
     /// The config to build from, overriding the build's.
     pub config: Option<C>,
 }
 
-impl<C> Default for TimmConstructConfig<C> {
+impl<C> Default for ImageConstructConfig<C> {
     fn default() -> Self {
         Self { config: None }
     }
 }
 
-impl<C: TimmImageContract> TimmConstructConfig<C> {
+impl<C: ImageKitContract> ImageConstructConfig<C> {
     /// Builds from the build's config.
     pub fn new() -> Self {
         Self::default()
@@ -136,7 +147,7 @@ impl<C: TimmImageContract> TimmConstructConfig<C> {
     /// geometry the build states, else its loaded timm `config.json`'s.
     ///
     /// # Errors
-    /// As [`TimmImageContract::from_timm_config`];
+    /// As [`ImageKitContract::from_timm_config`];
     /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
     /// [`ConstraintError`] cause ([`Rule::Missing`] on `config`), when there
     /// is none: a given checkpoint needs [`with_config`](Self::with_config).
@@ -166,7 +177,7 @@ impl<C: TimmImageContract> TimmConstructConfig<C> {
     }
 }
 
-impl<C: TimmImageContract> ConstructInit for TimmConstructConfig<C> {
+impl<C: ImageKitContract> ConstructInit for ImageConstructConfig<C> {
     type Construct = ImageModelConstruct<C::Model>;
 
     const KIT: &'static str = C::KIT;
@@ -186,10 +197,13 @@ impl<C: TimmImageContract> ConstructInit for TimmConstructConfig<C> {
         load: LoadPolicy,
     ) -> BunsenResult<Arc<Self::Construct>> {
         let config = self.config_for(model, Some(loaded))?;
-        let card = config
-            .finish_card(ImageModelCard::try_from_build(model, loaded)?, loaded)?
-            .try_for_classes(config.num_classes())
-            .with_context(|| format!("{}'s labels", model.id()))?;
+        let card = config.finish_card(ImageModelCard::try_from_build(model, loaded)?, loaded)?;
+        let card = match config.num_classes() {
+            Some(n_classes) => card
+                .try_for_classes(n_classes)
+                .with_context(|| format!("{}'s labels", model.id()))?,
+            None => card,
+        };
         let model = C::load(loaded, &config, device, load)?;
         Ok(Arc::new(ImageModelConstruct { model, card }))
     }
@@ -227,8 +241,8 @@ pub mod testing {
     };
 
     use super::{
-        TimmConstructConfig,
-        TimmImageContract,
+        ImageConstructConfig,
+        ImageKitContract,
     };
     use crate::{
         data::{
@@ -268,8 +282,8 @@ pub mod testing {
     /// # Panics
     /// When a row breaks any of that; the message names the row.
     #[track_caller]
-    pub fn assert_timm_rows<C: TimmImageContract + Prefabs>(
-        factory: &BuildFactory<TimmConstructConfig<C>>,
+    pub fn assert_timm_rows<C: ImageKitContract + Prefabs>(
+        factory: &BuildFactory<ImageConstructConfig<C>>,
         n_rows: usize,
         labels: LabelRule<'_>,
     ) -> Vec<(String, ResolvedBuild)> {
@@ -322,8 +336,8 @@ pub mod testing {
     /// # Panics
     /// When it doesn't.
     #[track_caller]
-    pub fn assert_timm_defaults_register<C: TimmImageContract>(
-        factory: &BuildFactory<TimmConstructConfig<C>>
+    pub fn assert_timm_defaults_register<C: ImageKitContract>(
+        factory: &BuildFactory<ImageConstructConfig<C>>
     ) {
         assert_eq!(factory.kit(), C::KIT);
         let names: Vec<&str> = factory.providers().iter().map(|p| p.name()).collect();

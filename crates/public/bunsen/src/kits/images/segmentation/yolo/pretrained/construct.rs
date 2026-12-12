@@ -8,10 +8,7 @@ use crate::{
         formats::LoadPolicy,
         resources::LoadedResourceSet,
     },
-    errors::{
-        BunsenError,
-        BunsenResult,
-    },
+    errors::BunsenResult,
     kits::images::{
         segmentation::yolo::{
             YoloSemanticSegmenterContractConfig,
@@ -25,10 +22,9 @@ use crate::{
             card::ImageModelCard,
             labels::ImageLabelSet,
             pretrained::{
-                TimmConstructConfig,
-                TimmImageContract,
+                ImageConstructConfig,
+                ImageKitContract,
             },
-            timm::interop::TimmModelConfigMirror,
             ultralytics::interop::read_ultralytics_class_names,
         },
     },
@@ -46,28 +42,16 @@ use crate::{
 /// The config comes from [`with_config`](Self::with_config), which wins;
 /// else from the geometry the build states. Every row states one.
 pub type YoloSemanticSegmenterConstructConfig =
-    TimmConstructConfig<YoloSemanticSegmenterContractConfig>;
+    ImageConstructConfig<YoloSemanticSegmenterContractConfig>;
 
-impl TimmImageContract for YoloSemanticSegmenterContractConfig {
+impl ImageKitContract for YoloSemanticSegmenterContractConfig {
     type Model = DensePredictionModel;
 
     const CONSTRUCT: &'static str = "YoloSemanticSegmenterConstructConfig";
     const KIT: &'static str = YOLO_SEM_KIT;
 
-    fn num_classes(&self) -> usize {
-        self.num_classes
-    }
-
-    /// No timm hub repo holds a YOLO semantic segmenter.
-    ///
-    /// # Errors
-    /// Always [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported).
-    fn from_timm_config(config: &TimmModelConfigMirror) -> BunsenResult<Self> {
-        Err(BunsenError::unsupported(format!(
-            "the yolo-sem kit reads no timm `config.json` (architecture `{}`): its rows state \
-             their geometry",
-            config.architecture
-        )))
+    fn num_classes(&self) -> Option<usize> {
+        Some(self.num_classes)
     }
 
     fn load(

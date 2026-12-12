@@ -137,7 +137,7 @@
 //!
 //! The ten image kits share every row but the config with `ResNet`'s column:
 //! each is a `timm` image kit, its hook the generic
-//! [`TimmConstructConfig`](images::support::pretrained::TimmConstructConfig), its
+//! [`ImageConstructConfig`](images::support::pretrained::ImageConstructConfig), its
 //! construct an `ImageModelConstruct`. `ModernBERT` has a model, its configs
 //! and an interop, and no table of its own: Laya's checkpoints carry it.
 //! `NanoChat` is Stacked, and adds a table of the corpus it trains on, a

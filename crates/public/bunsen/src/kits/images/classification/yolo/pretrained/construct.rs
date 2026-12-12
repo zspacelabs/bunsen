@@ -8,22 +8,16 @@ use crate::{
         formats::LoadPolicy,
         resources::LoadedResourceSet,
     },
-    errors::{
-        BunsenError,
-        BunsenResult,
-    },
+    errors::BunsenResult,
     kits::images::{
         classification::yolo::{
             YoloClassifierContractConfig,
             interop::ultralytics::load_yolo_classifier,
             pretrained::YOLO_CLS_KIT,
         },
-        support::{
-            pretrained::{
-                TimmConstructConfig,
-                TimmImageContract,
-            },
-            timm::interop::TimmModelConfigMirror,
+        support::pretrained::{
+            ImageConstructConfig,
+            ImageKitContract,
         },
     },
 };
@@ -41,28 +35,16 @@ use crate::{
 /// The config comes from [`with_config`](Self::with_config), which wins;
 /// else from the geometry the build states. Every row states one: a release
 /// file carries no config bunsen reads.
-pub type YoloClassifierConstructConfig = TimmConstructConfig<YoloClassifierContractConfig>;
+pub type YoloClassifierConstructConfig = ImageConstructConfig<YoloClassifierContractConfig>;
 
-impl TimmImageContract for YoloClassifierContractConfig {
+impl ImageKitContract for YoloClassifierContractConfig {
     type Model = ConvNetModel;
 
     const CONSTRUCT: &'static str = "YoloClassifierConstructConfig";
     const KIT: &'static str = YOLO_CLS_KIT;
 
-    fn num_classes(&self) -> usize {
-        self.num_classes
-    }
-
-    /// No timm hub repo holds a YOLO classifier.
-    ///
-    /// # Errors
-    /// Always [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported).
-    fn from_timm_config(config: &TimmModelConfigMirror) -> BunsenResult<Self> {
-        Err(BunsenError::unsupported(format!(
-            "the yolo-cls kit reads no timm `config.json` (architecture `{}`): its rows state \
-             their geometry",
-            config.architecture
-        )))
+    fn num_classes(&self) -> Option<usize> {
+        Some(self.num_classes)
     }
 
     fn load(
