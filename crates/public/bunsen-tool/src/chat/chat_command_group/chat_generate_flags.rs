@@ -113,9 +113,9 @@ impl ChatGenerateFlags {
         family: Option<LmFamily>,
         presets: &[(&str, &str)],
         fit: Option<ModelFit>,
-    ) -> BunsenResult<(Option<LmFamily>, Chosen)> {
+    ) -> BunsenResult<(Option<LmFamily>, Chosen<LmFamily>)> {
         let chosen = self.choose.choose(chat_menu(family)?, presets, fit)?;
-        Ok((LmFamily::of_choice(family, &chosen.choice)?, chosen))
+        Ok((LmFamily::of_choice(family, &chosen.choice), chosen))
     }
 
     /// Answers `--select-help` and `--model list` over `family`'s menu (every

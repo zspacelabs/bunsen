@@ -14,10 +14,7 @@ use crate::{
         ModelFit,
         ModelMenu,
     },
-    tts::{
-        TtsFamily,
-        tts_builds,
-    },
+    tts::TtsFamily,
 };
 
 /// `tts`'s defaults: each release group's newest weighted first, labeled
@@ -30,11 +27,11 @@ pub const TTS_DEFAULTS: &str = "[{weigh: {by: [{release: latest}]}, as: latest}]
 ///
 /// # Errors
 /// As [`TtsFamily::rows`].
-pub fn tts_menu(family: Option<TtsFamily>) -> BunsenResult<ModelMenu> {
+pub fn tts_menu(family: Option<TtsFamily>) -> BunsenResult<ModelMenu<TtsFamily>> {
     let mut builds = Vec::new();
     for f in TtsFamily::ALL {
         if family.is_none_or(|family| family == f) {
-            builds.extend(f.rows()?.into_iter().map(|(_, row)| row));
+            builds.extend(f.rows()?.into_iter().map(|(_, row)| (row, f)));
         }
     }
     let default = family.map_or(DEFAULT_ZONOS3_MODEL, TtsFamily::default_model);
@@ -65,10 +62,10 @@ impl TtsFamily {
     ///
     /// # Errors
     /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for a ref without a
-    /// family; as [`tts_builds`].
+    /// family.
     pub fn of_choice(
         family: Option<TtsFamily>,
-        choice: &ModelChoice,
+        choice: &ModelChoice<TtsFamily>,
     ) -> BunsenResult<TtsFamily> {
         match choice {
             ModelChoice::Ref(name) => family.ok_or_else(|| {
@@ -76,11 +73,7 @@ impl TtsFamily {
                     "`{name}` names no family: pass --family (zonos3 or qwen3-tts)"
                 ))
             }),
-            ModelChoice::Build(name, _) => Ok(tts_builds()?
-                .into_iter()
-                .find(|(n, _)| n == name)
-                .map(|(_, f)| f)
-                .expect("the choice is one of the menu's builds")),
+            ModelChoice::Build(_, _, family) => Ok(*family),
         }
     }
 }

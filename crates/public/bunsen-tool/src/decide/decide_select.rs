@@ -26,7 +26,7 @@ pub fn decide_menu() -> BunsenResult<ModelMenu> {
     let builds = default_laya_factory()?
         .list()
         .into_iter()
-        .map(|(_, row)| row)
+        .map(|(_, row)| (row, ()))
         .collect();
     Ok(ModelMenu::new(
         "decide",
