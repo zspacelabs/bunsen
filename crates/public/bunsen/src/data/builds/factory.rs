@@ -536,6 +536,8 @@ pub mod testing {
     /// The base catalog of the toy builds: the `toy` contract, whose builds
     /// are one `checkpoint`.
     pub const TOY_PRELUDE: &str = r#"
+$formats:
+  pytorch: { $description: "A PyTorch pickle.", $files: ["*.pt"] }
 $contracts:
   toy:
     $kind: contract

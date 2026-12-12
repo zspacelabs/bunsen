@@ -223,6 +223,9 @@ mod tests {
             .push_yaml(
                 "prelude",
                 r#"
+$formats:
+  parquet: { $description: "A Parquet shard.", $files: ["*.parquet"] }
+  json: { $description: "A JSON document.", $files: ["*.json"] }
 $contracts:
   data-set:
     $kind: contract
@@ -326,6 +329,8 @@ data:
                 "prelude",
                 &format!(
                     r#"
+$formats:
+  json: {{ $description: "A JSON document.", $files: ["*.json"] }}
 $contracts:
 {}
   one-file:

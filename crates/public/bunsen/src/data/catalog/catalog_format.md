@@ -63,6 +63,19 @@ $contracts:
       $args: { geometry: { $type: geometry } }
 ```
 
+It also declares the resource formats, in a `$formats` section: each format's description and the
+file names it takes (`*` matches any run). Every resource's `$format`, and every contract slot's, is
+one of them; a probe binds a slot to the file whose name one of its formats takes.
+
+```yaml
+$formats:
+  safetensors: { $description: "A safetensors file.", $files: ["*.safetensors"] }
+  tokenizer.json: { $description: "A tokenizers tokenizer.", $files: [tokenizer.json] }
+```
+
+Only the base catalog declares `$contracts` and `$formats`, and it declares both (either may be
+empty).
+
 - **An entry** is a map with `$kind`, under its segment. Its name is its path of keys: nesting
   is the only placement.
 - **Bare keys** under a namespace or contract are children; under a template class, tags; under

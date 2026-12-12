@@ -1,0 +1,71 @@
+# The resource formats bunsen's loaders read: the built-in catalog's
+# `$formats`. Each names the file names it takes (`*` matches any run), which a
+# probe binds a contract slot to. The catalog builder writes this into the
+# prelude, and the stack refuses a resource or a contract slot whose format
+# isn't here.
+safetensors:
+  $description: "A safetensors file: tensors and their header."
+  $files: ["*.safetensors"]
+safetensors-index:
+  $description: "A sharded safetensors checkpoint's index, naming each tensor's shard."
+  $files: ["*.safetensors.index.json"]
+json:
+  $description: "A JSON document: a config, say."
+  $files: ["*.json"]
+generation_config.json:
+  $description: "transformers' `generation_config.json`: the stop tokens and the sampling."
+  $files: ["generation_config.json"]
+tokenizer.json:
+  $description: "A Hugging Face `tokenizers` tokenizer."
+  $files: ["tokenizer.json"]
+tokenizer_config.json:
+  $description: "transformers' `tokenizer_config.json`: the special tokens, and the chat template."
+  $files: ["tokenizer_config.json"]
+chat_template.jinja:
+  $description: "A chat template, as its own Jinja file."
+  $files: ["chat_template.jinja"]
+merges.txt:
+  $description: "A byte-pair tokenizer's merges."
+  $files: ["merges.txt"]
+vocab.json:
+  $description: "A byte-pair tokenizer's vocabulary."
+  $files: ["vocab.json"]
+tekken.json:
+  $description: "Mistral's Tekken tokenizer."
+  $files: ["tekken.json"]
+tiktoken:
+  $description: "A tiktoken vocabulary: base64 tokens and their ranks."
+  $files: ["*.tiktoken"]
+tiktoken-pickle:
+  $description: "A tiktoken encoding, pickled (nanochat's)."
+  $files: ["*.pkl"]
+nanochat-meta.json:
+  $description: "A nanochat checkpoint's metadata: its model config."
+  $files: ["meta_*.json"]
+pytorch:
+  $description: "A PyTorch pickle of a state dict, at whatever dtypes it holds."
+  $files: ["*.pt", "*.pth", "*.bin"]
+pytorch fp16:
+  $description: "A PyTorch pickle whose weights are fp16: openai-whisper's and Ultralytics' `.pt`."
+  $files: ["*.pt"]
+pytorch fp32:
+  $description: "A PyTorch pickle whose weights are fp32: torchvision's `.pth`, transformers' `.bin`."
+  $files: ["*.pth", "*.bin", "*.pt"]
+nemo:
+  $description: "A NeMo checkpoint: a tar of its config and its weights."
+  $files: ["*.nemo"]
+phonon archive:
+  $description: "A FermionResearch phonon archive: a zstd tar of its manifest, config and weights."
+  $files: ["*.bps.tar.zst"]
+synsets:
+  $description: "ImageNet synset ids, one per line, in class order."
+  $files: ["*synsets.txt"]
+synset-lemmas:
+  $description: "ImageNet synset ids and their lemmas, one per line."
+  $files: ["*synset_to_lemma.txt"]
+parquet:
+  $description: "An Apache Parquet file: one shard of a dataset."
+  $files: ["*.parquet"]
+webdataset tar:
+  $description: "A WebDataset tar: one shard of samples."
+  $files: ["*.tar"]

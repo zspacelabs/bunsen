@@ -39,6 +39,7 @@ use crate::{
             ContractEntry,
             EntryKind,
             FacetEntry,
+            FormatEntry,
             GroupEntry,
             PresetEntry,
             PresetSetEntry,
@@ -519,12 +520,23 @@ impl BunsenCatalog {
                     }
                     catalog.contracts = Some(contracts);
                 }
+                "$formats" => {
+                    let mut formats = Vec::new();
+                    for (name, node) in expect_map(value, "$formats", "`$formats`")? {
+                        let path = child_path("$formats", &name);
+                        let mut format: FormatEntry = serde_json::from_value(node.into_value())
+                            .map_err(|e| parse_error(&path, format!("a format: {e}")))?;
+                        format.name = name;
+                        formats.push(format);
+                    }
+                    catalog.formats = Some(formats);
+                }
                 _ if key.starts_with('$') => {
                     return Err(parse_error(
                         "",
                         format!(
-                            "the catalog has no `{key}`: its `$` words are `$description` and \
-                         `$contracts`"
+                            "the catalog has no `{key}`: its `$` words are `$description`, \
+                         `$contracts` and `$formats`"
                         ),
                     ));
                 }
@@ -755,6 +767,13 @@ impl BunsenCatalog {
                 .map(|c| (c.name().to_string(), write_entry(c)))
                 .collect();
             entries.push(("$contracts".to_string(), OrderedNode::Map(written)));
+        }
+        if let Some(formats) = &self.formats {
+            let written = formats
+                .iter()
+                .map(|f| (f.name.clone(), OrderedNode::of(f)))
+                .collect();
+            entries.push(("$formats".to_string(), OrderedNode::Map(written)));
         }
         for entry in &self.entries {
             entries.push((entry.name().to_string(), write_entry(entry)));

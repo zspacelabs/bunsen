@@ -50,6 +50,7 @@
 //!     .push_yaml(
 //!         "prelude",
 //!         r#"
+//! $formats: {}
 //! $contracts:
 //!   demo-lm: { $kind: contract, $description: "What the demo loader reads." }
 //! family: { $kind: facet, $description: "A line of related models." }
