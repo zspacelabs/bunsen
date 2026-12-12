@@ -151,8 +151,11 @@ may not change what an earlier catalog's reference resolves to: a name nearer to
 it names would capture it, and is refused. Only a `replace` changes an entry. A template
 class's references resolve where the class is written, not where its builds are.
 
-**Memberships** are declared only by the member, through its naming scope and `$join`. They
-are transitive. A template class's `$join` applies to every build of the class.
+**Memberships** are declared only by the member, through its naming scope and `$join`. A
+member of a group by naming is in its naming scope's groups too, and in what each of them joins.
+A `$join` puts the member in the joined group and in what that group joins, but not in the joined
+group's naming scope: a build that joins the family `qwen/qwen3` is not, by that, in the
+publisher `qwen`. A template class's `$join` applies to every build of the class.
 
 **Presets** fold down the chain, root first. A preset with an inherited preset's name meets
 it by its `$merge`: `update` (the default) merges its patch over the inherited one, `replace`
