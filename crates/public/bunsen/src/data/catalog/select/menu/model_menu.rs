@@ -1,50 +1,58 @@
 //! [`ModelMenu`]: the builds a command chooses its model among.
 
-use std::fmt::Write as _;
+use alloc::{
+    format,
+    string::{
+        String,
+        ToString,
+    },
+    vec,
+    vec::Vec,
+};
+use core::fmt::Write as _;
 
-use bunsen::{
-    data::catalog::{
-        BunsenCatalogStack,
-        CatalogErrorExt,
-        CatalogName,
-        ResolvedBuild,
-        revisions::{
-            REVISION_SEP,
-            split_revision,
-        },
-        select::{
-            choose::{
-                NamedSelection,
-                SelectRequest,
-                SelectionContext,
+use super::{
+    DeviceSizeTags,
+    ModelFit,
+    SelectionFlags,
+    choose_fitting,
+};
+use crate::{
+    data::{
+        catalog::{
+            BunsenCatalogStack,
+            CatalogErrorExt,
+            CatalogName,
+            ResolvedBuild,
+            builtin::builtin_catalog,
+            revisions::{
+                REVISION_SEP,
+                split_revision,
             },
-            query::{
-                LabeledStage,
-                NameList,
-                Stage,
+            select::{
+                choose::{
+                    NamedSelection,
+                    SelectRequest,
+                    SelectionContext,
+                },
+                query::{
+                    LabeledStage,
+                    NameList,
+                    Stage,
+                    stage_line,
+                },
+                state::{
+                    SelectEnv,
+                    SelectRun,
+                },
             },
-            state::SelectEnv,
         },
+        resources::human_bytes,
     },
     errors::{
         BunsenError,
         BunsenResult,
     },
-};
-use bunsen_app::{
-    cache::human_bytes,
-    catalog::{
-        SelectionFlags,
-        stage_line,
-    },
-};
-
-use crate::support::{
-    DeviceSizeTags,
-    ModelFit,
-    builtin_catalog,
-    choose_fitting,
-    log_choice,
 };
 
 /// The `--model` that lists the menu rather than naming a model.
@@ -148,7 +156,7 @@ impl<K: Copy> ModelMenu<K> {
     }
 
     /// The environment the menu's queries run in: with `tags`, its builds'
-    /// [`DEVICE_GIGABYTES`](crate::support::DEVICE_GIGABYTES).
+    /// [`DEVICE_GIGABYTES`](super::DEVICE_GIGABYTES).
     fn env<'a>(
         &self,
         stack: &'a BunsenCatalogStack,
@@ -180,7 +188,7 @@ impl<K: Copy> ModelMenu<K> {
     ///   the build chosen, one its revision table names.
     ///
     /// # Errors
-    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for stages with a
+    /// [`Policy`](crate::errors::BunsenErrorKind::Policy) for stages with a
     /// ref, [`LIST_MODELS`] among the names, a revision beside other names,
     /// or one the chosen build has not; as
     /// [`choose_fitting`], whose errors name the stages that left nothing
@@ -358,8 +366,28 @@ impl<K: Copy> ModelMenu<K> {
 }
 
 /// The error for [`LIST_MODELS`] beside other names.
-pub(crate) fn list_is_alone() -> BunsenError {
+pub fn list_is_alone() -> BunsenError {
     BunsenError::policy(format!(
         "`--model {LIST_MODELS}` lists the models, and takes no other `--model`"
     ))
+}
+
+/// Logs, at `INFO`, the build `run` chose and why: each stage that removed
+/// builds, with the flag or default it came from.
+pub fn log_choice(
+    chosen: &str,
+    run: &SelectRun,
+) {
+    let why: Vec<String> = run
+        .trace
+        .stages
+        .iter()
+        .filter(|s| s.dropped > 0)
+        .map(|s| format!("`{}` ({}) dropped {}", s.op, s.origin, s.dropped))
+        .collect();
+    if why.is_empty() {
+        log::info!("chose {chosen}");
+    } else {
+        log::info!("chose {chosen}: {}", why.join("; "));
+    }
 }

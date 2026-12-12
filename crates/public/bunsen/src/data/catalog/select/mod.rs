@@ -9,12 +9,17 @@
 //! - [`typed`]: language matching, which the tests and `weigh` share.
 //! - [`choose`]: composing a query from a context (defaults, named selections),
 //!   a tool's preset prefix and a request, and choosing a build.
+//! - `menu` (feature `cache`): a command's menu of builds, its flags'
+//!   selection, and the fit its choice must make: what a tool chooses its model
+//!   through.
 //!
 //! A query only filters, weighs and orders. The caller applies the presets
 //! it chose, and filters out the builds they can't apply to with a prefix
 //! ([`PresetSelection::prefix_stage`](crate::data::catalog::presets::PresetSelection::prefix_stage)).
 
 pub mod choose;
+#[cfg(feature = "cache")]
+pub mod menu;
 pub mod query;
 pub mod run;
 pub mod state;

@@ -1,8 +1,11 @@
 use std::path::Path;
 
-use bunsen::kits::speech::diarization::{
-    SpeakerTurn,
-    sortformer::pretrained::default_sortformer_factory,
+use bunsen::{
+    data::builds::LookupExpr,
+    kits::speech::diarization::{
+        SpeakerTurn,
+        sortformer::pretrained::default_sortformer_factory,
+    },
 };
 
 use super::support::{
@@ -10,10 +13,7 @@ use super::support::{
     speaker_totals,
     text_line,
 };
-use crate::{
-    asr::recording_id,
-    support::with_presets,
-};
+use crate::asr::recording_id;
 
 /// Text lines and JSON name speakers as `NeMo` and the RTTM do, and
 /// round times to the millisecond.
@@ -51,7 +51,10 @@ fn test_speaker_totals() {
 #[test]
 fn test_presets() {
     assert_eq!(
-        with_presets("sortformer-v2[dihard3]", &["high"]).unwrap(),
+        LookupExpr::parse("sortformer-v2[dihard3]")
+            .unwrap()
+            .with_presets(&["high"])
+            .to_string(),
         "sortformer-v2[dihard3,high]"
     );
 

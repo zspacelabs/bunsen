@@ -84,6 +84,20 @@ pub struct ResourceSet {
     pub resources: BTreeMap<String, Resource>,
 }
 
+/// A size in decimal units: `512 B`, `72.1 kB`, `151.1 MB`, `6.17 GB`.
+pub fn human_bytes(bytes: u64) -> String {
+    let b = bytes as f64;
+    if bytes >= 1_000_000_000 {
+        format!("{:.2} GB", b / 1e9)
+    } else if bytes >= 1_000_000 {
+        format!("{:.1} MB", b / 1e6)
+    } else if bytes >= 1_000 {
+        format!("{:.1} kB", b / 1e3)
+    } else {
+        format!("{bytes} B")
+    }
+}
+
 /// The usual short name of a dtype as a resource declares it (`bf16` for
 /// `bfloat16`, `f32` for `float32`); a name it doesn't know, as it is.
 pub fn short_dtype(dtype: &str) -> &str {

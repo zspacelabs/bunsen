@@ -4,8 +4,11 @@
 //!   commands.
 //! - [`catalog`]: the build catalogs' commands: import catalogs, then dump,
 //!   browse, show, resolve and select over them.
+//! - [`choose`]: how a command chooses its model: `--model`, the selection
+//!   flags, `--patch` and `--ignore-fit`, over a core model menu.
 //! - [`device`]: `--device` and `--device-index`, resolved into a configured
 //!   burn `Device` (its default float f32).
+//! - [`format`](mod@format): `--format`, YAML or JSON.
 //! - [`logging`]: log-level flags.
 //! - [`placement`]: `--cpus`, the CPUs the process's threads run on; an
 //!   accelerated device's threads pinned under one L3 cache by default.
@@ -23,7 +26,9 @@
 
 pub mod cache;
 pub mod catalog;
+pub mod choose;
 pub mod device;
+pub mod format;
 pub mod logging;
 pub mod placement;
 pub mod precision;

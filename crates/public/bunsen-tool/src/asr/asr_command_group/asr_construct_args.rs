@@ -285,12 +285,12 @@ impl AsrConstructArgs {
     }
 
     /// What the preset's model must fit on the device `backend` selects,
-    /// loading under `policy` ([`ModelFit::open`]): `None` with
+    /// loading under `policy` ([`open_model_fit`](bunsen_app::choose::open_model_fit)): `None` with
     /// `--ignore-fit`, or with `--model`, which names the model itself; the
     /// device is opened only otherwise.
     ///
     /// # Errors
-    /// As [`ModelFit::open`].
+    /// As [`open_model_fit`](bunsen_app::choose::open_model_fit).
     pub fn fit(
         &self,
         backend: &BackendArgs,

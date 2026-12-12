@@ -13,11 +13,13 @@ use bunsen::{
                 SelectRequest,
                 SelectionContext,
             },
+            menu::SelectionFlags,
             query::{
                 LabeledStage,
                 SelectQuery,
                 Stage,
                 language_reference,
+                stage_line,
             },
             state::{
                 SelectEnv,
@@ -71,7 +73,7 @@ pub struct SelectArgs {
 /// chooses builds: the expression (`--select`), the labels to unset, the
 /// presets, and `--select-help`.
 ///
-/// [`SelectionFlags::read`] makes the request's stages: each `--select`'s,
+/// [`flags`](Self::flags) makes the request's stages: each `--select`'s,
 /// in order, then each `--unset`. `--preset`, `--on` and `--off` go into the
 /// prefix.
 #[derive(clap::Args, Clone, Debug, Default)]
@@ -97,55 +99,20 @@ pub struct SelectionStageArgs {
     pub presets: PresetArgs,
 }
 
-/// What [`SelectionStageArgs`] said: the request's stages, and the presets
-/// to apply, which the prefix filters by.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct SelectionFlags {
-    /// The stages, in order, each attributed to its flag.
-    pub stages: Vec<OriginStage>,
-    /// The presets: each `--preset`, and each `--on`/`--off` member.
-    pub presets: PresetSelection,
-    /// The preset flags as written, for the prefix's origin.
-    pub preset_flags: Vec<String>,
-}
-
-impl SelectionFlags {
-    /// What `args` say: each `--select`'s stages, then each `--unset`; and
-    /// the presets, `--on X` and `--off X` read against `stack`'s
-    /// declaration of the bool axis `X`.
+impl SelectionStageArgs {
+    /// What these flags say ([`SelectionFlags`]): each `--select`'s stages,
+    /// then each `--unset`; and the presets, `--on X` and `--off X` read
+    /// against `stack`'s declaration of the bool axis `X`.
     ///
     /// # Errors
     /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for a `--select`
     /// that is not stages, or a file that doesn't read; an `--on`/`--off` of
     /// no bool axis.
-    pub fn read(
+    pub fn flags(
+        &self,
         stack: &BunsenCatalogStack,
-        args: &SelectionStageArgs,
-    ) -> BunsenResult<Self> {
-        read_selection(stack, args).map_err(BunsenError::policy)
-    }
-
-    /// These flags with the preset `preset` too, as the flag `flag` wrote
-    /// it: a tool's own preset flag (`--think`).
-    pub fn with_preset(
-        mut self,
-        preset: impl Into<String>,
-        flag: impl Into<String>,
-    ) -> Self {
-        self.presets.presets.push(preset.into());
-        self.preset_flags.push(flag.into());
-        self
-    }
-
-    /// The prefix the presets make: one `keep: {$presets: [..]}`, or `None`
-    /// without presets.
-    pub fn prefix(&self) -> Option<OriginStage> {
-        self.presets.prefix_stage(self.preset_flags.clone())
-    }
-
-    /// Whether they say anything: a stage or a preset.
-    pub fn is_empty(&self) -> bool {
-        self.stages.is_empty() && self.presets.presets.is_empty()
+    ) -> BunsenResult<SelectionFlags> {
+        read_selection(stack, self).map_err(BunsenError::policy)
     }
 }
 
@@ -175,7 +142,7 @@ pub fn parse_stages(text: &str) -> Result<Vec<LabeledStage>, String> {
         .map_err(|e| format!("`{text}` is not a stage or a list of stages: {e}"))
 }
 
-/// [`SelectionFlags::read`], with its errors as messages.
+/// [`SelectionStageArgs::flags`], with its errors as messages.
 fn read_selection(
     stack: &BunsenCatalogStack,
     args: &SelectionStageArgs,
@@ -257,58 +224,6 @@ pub fn select_help(context: Option<&SelectionContext>) -> String {
     }
     emit!(out, "{}", language_reference());
     out
-}
-
-/// `stage` on one line, as YAML flow, its label last: `{keep: instruct, as:
-/// instruct}`.
-pub fn stage_line(stage: &LabeledStage) -> String {
-    let value = serde_json::to_value(stage).expect("a stage serializes");
-    let Value::Object(mut map) = value else {
-        return flow(&value);
-    };
-    let label = map.remove("as");
-    let mut items: Vec<String> = map
-        .iter()
-        .map(|(k, v)| format!("{}: {}", flow_str(k), flow(v)))
-        .collect();
-    items.extend(label.map(|l| format!("as: {}", flow(&l))));
-    format!("{{{}}}", items.join(", "))
-}
-
-/// `value` as YAML flow: maps and lists inline, strings bare where YAML
-/// reads them back as the same string.
-fn flow(value: &Value) -> String {
-    match value {
-        Value::Object(map) => {
-            let items: Vec<String> = map
-                .iter()
-                .map(|(k, v)| format!("{}: {}", flow_str(k), flow(v)))
-                .collect();
-            format!("{{{}}}", items.join(", "))
-        }
-        Value::Array(items) => {
-            let items: Vec<String> = items.iter().map(flow).collect();
-            format!("[{}]", items.join(", "))
-        }
-        Value::String(text) => flow_str(text),
-        other => other.to_string(),
-    }
-}
-
-/// `text` bare when it reads back as itself, else quoted.
-fn flow_str(text: &str) -> String {
-    let plain = !text.is_empty()
-        && !text.contains([
-            ':', '{', '}', '[', ']', ',', '#', '"', '\'', '&', '*', '!', '|',
-        ])
-        && !text.starts_with([' ', '-', '?', '%', '@', '`'])
-        && !text.ends_with(' ')
-        && matches!(parse_value(text), Ok(Value::String(ref s)) if s == text);
-    if plain {
-        text.to_string()
-    } else {
-        serde_json::to_string(text).expect("a string serializes")
-    }
 }
 
 /// A build in a result, as `select` prints it: the resolved build's

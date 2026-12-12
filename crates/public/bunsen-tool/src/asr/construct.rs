@@ -59,7 +59,6 @@ use crate::{
         builtin_catalog,
         choose_fitting,
         log_choice,
-        with_patch,
     },
 };
 
@@ -668,7 +667,7 @@ impl AsrConstructConfig {
         let recipe = recipe.get(mode);
         let mut model = name.to_string();
         if let Some(patch) = &recipe.patch {
-            model = with_patch(&model, patch)?;
+            model = LookupExpr::parse(&model)?.with_patch(patch).to_string();
         }
         log::info!("preset {} ({need}, {})", preset.name, mode.command());
         log_choice(&model, &run);
@@ -834,7 +833,9 @@ impl AsrRecipe {
             if let Some(key) = &engine.language {
                 let mut patch = serde_json::Map::new();
                 patch.insert(key.clone(), serde_json::Value::from(language));
-                model = with_patch(&model, &serde_json::Value::Object(patch))?;
+                model = LookupExpr::parse(&model)?
+                    .with_patch(&serde_json::Value::Object(patch))
+                    .to_string();
             } else {
                 log::info!(
                     "preset {preset} runs {}, which finds the language itself: \
