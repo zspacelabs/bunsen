@@ -5,10 +5,10 @@ use bunsen::errors::BunsenResult;
 use crate::chat::{
     ChatFetchCommand,
     ChatListCommand,
-    ChatModelFamily,
     ChatModelFamilyFlags,
     ChatReplCommand,
     ChatRunCommand,
+    LmFamily,
 };
 
 /// One family's commands; `F` is its own generation flags.
@@ -43,7 +43,7 @@ impl<F: ChatModelFamilyFlags> ChatKitCommandGroup<F> {
     /// Runs the command on `family`'s checkpoints.
     pub fn run(
         &self,
-        family: ChatModelFamily,
+        family: LmFamily,
     ) -> BunsenResult<()> {
         match &self.action {
             ChatKitSubCommand::List(cmd) => cmd.run(&[family]),

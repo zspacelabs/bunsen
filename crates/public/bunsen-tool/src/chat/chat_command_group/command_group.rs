@@ -10,8 +10,8 @@ use super::{
     *,
 };
 use crate::chat::{
-    ChatModelFamily,
     ChatThinkFlags,
+    LmFamily,
 };
 
 /// `bunsen-tool chat`'s commands: `chat <list|fetch|run|repl>` takes a
@@ -59,7 +59,7 @@ impl ChatCommandGroup {
     /// Runs the command.
     pub fn run(&self) -> BunsenResult<()> {
         match &self.command {
-            ChatSubCommand::List(cmd) => cmd.run(&ChatModelFamily::ALL),
+            ChatSubCommand::List(cmd) => cmd.run(&LmFamily::ALL),
             ChatSubCommand::Fetch(cmd) => cmd.run(None),
             ChatSubCommand::Run(cmd) => cmd.run(None),
             ChatSubCommand::Repl(cmd) => cmd.run(None),

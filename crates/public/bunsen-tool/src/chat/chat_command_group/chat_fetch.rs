@@ -4,7 +4,7 @@ use bunsen::errors::BunsenResult;
 
 use crate::{
     chat::{
-        ChatModelFamily,
+        LmFamily,
         choose_checkpoint,
     },
     support::FetchArgs,
@@ -29,12 +29,12 @@ impl ChatFetchCommand {
     /// Fetches each name: `family`'s, or outside `family` its own family's.
     pub fn run(
         &self,
-        family: Option<ChatModelFamily>,
+        family: Option<LmFamily>,
     ) -> BunsenResult<()> {
         self.fetch.run(&self.names, |name, fit, cache| {
             let (family, name) =
                 choose_checkpoint(family, &[name.to_string()], &Default::default(), fit)?;
-            family.fetch(&name, cache)
+            LmFamily::or_of_ref(family, &name, cache)?.fetch(&name, cache)
         })
     }
 }

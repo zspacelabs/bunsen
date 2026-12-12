@@ -15,6 +15,7 @@ use bunsen_tool::chat::{
     ChatSessionConfig,
     LmChat,
     StopReason,
+    nanochat_chat_parts,
 };
 
 use super::*;
@@ -29,9 +30,11 @@ fn check_row(row: &str) {
     let device = performance_device();
     let _memory = DeviceMemoryGuard::new(&device);
     let fixture = chat_replies_reference();
-    let chat = Arc::new(ChatModel::new(
-        LmChat::from_construct(load_construct(row, &device)).unwrap(),
-    ));
+    let chat = Arc::new(ChatModel::new({
+        let model = load_construct(row, &device);
+        let parts = nanochat_chat_parts(model.as_ref()).unwrap();
+        LmChat::new(model, parts).unwrap()
+    }));
 
     for (n, turns) in fixture[row].iter().enumerate() {
         let config = ChatSessionConfig::new()

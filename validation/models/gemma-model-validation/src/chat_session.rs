@@ -30,7 +30,7 @@ fn check_row(row: &str) {
     let _memory = DeviceMemoryGuard::new(&device);
     let fixture = chat_replies_reference();
     let chat = Arc::new(ChatModel::new(
-        LmChat::from_construct(load_construct(row, &device)).unwrap(),
+        LmChat::with_template(load_construct(row, &device)).unwrap(),
     ));
 
     for session_record in &fixture[row] {
