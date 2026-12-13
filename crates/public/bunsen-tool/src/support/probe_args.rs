@@ -57,6 +57,20 @@ pub struct ProbeArgs {
     #[arg(long = "tag", value_name = "NAME=VALUE")]
     pub tags: Vec<String>,
 
+    /// A slot's file, as `slot=path`; repeatable.
+    ///
+    /// For a repo whose file names the slot's formats don't pick out: the
+    /// file must be one of the formats takes.
+    #[arg(long = "file", value_name = "SLOT=PATH")]
+    pub files: Vec<String>,
+
+    /// A contract argument, as `name=value` or `name=@file`; repeatable.
+    ///
+    /// The value reads as JSON when it can, else as a string; `@file` reads a
+    /// YAML (or JSON) file: `--arg geometry=@geometry.yml`.
+    #[arg(long = "arg", value_name = "NAME=VALUE")]
+    pub args: Vec<String>,
+
     /// The build's full name, `publisher/build`.
     ///
     /// The repo's, lowercased, when omitted: `hf:Acme/Qwen3-Tiny` is
@@ -115,6 +129,22 @@ impl ProbeArgs {
                 .iter()
                 .map(|t| tag(t))
                 .collect::<BunsenResult<_>>()?,
+            files: self
+                .files
+                .iter()
+                .map(|f| {
+                    f.split_once('=')
+                        .map(|(slot, path)| (slot.to_string(), path.to_string()))
+                        .ok_or_else(|| {
+                            BunsenError::policy(format!("`--file {f}`: a file is `slot=path`"))
+                        })
+                })
+                .collect::<BunsenResult<_>>()?,
+            args: self
+                .args
+                .iter()
+                .map(|a| arg(a))
+                .collect::<BunsenResult<_>>()?,
         };
         let layer = probe.expand(&request)?;
         let text = format!(
@@ -150,6 +180,25 @@ fn tag(flag: &str) -> BunsenResult<(String, serde_json::Value)> {
     Ok((name.to_string(), value))
 }
 
+/// A `--arg name=value`: the value as JSON when it reads as JSON, else as a
+/// string; `name=@file`, the YAML (or JSON) file's document.
+fn arg(flag: &str) -> BunsenResult<(String, serde_json::Value)> {
+    let (name, value) = flag.split_once('=').ok_or_else(|| {
+        BunsenError::policy(format!("`--arg {flag}`: an argument is `name=value`"))
+    })?;
+    let value = match value.strip_prefix('@') {
+        Some(path) => {
+            let text = std::fs::read_to_string(path).map_err(sys_at("read", path))?;
+            bunsen::data::catalog::document::OrderedNode::from_yaml(&text)
+                .map_err(|e| e.context(format!("`--arg {name}=@{path}`")))?
+                .into_value()
+        }
+        None => serde_json::from_str(value)
+            .unwrap_or_else(|_| serde_json::Value::String(value.to_string())),
+    };
+    Ok((name.to_string(), value))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -171,5 +220,25 @@ mod tests {
             ("license".into(), serde_json::json!("MIT"))
         );
         assert!(tag("instruct").is_err());
+    }
+
+    /// An argument reads as JSON, a string, or a YAML file's document.
+    #[test]
+    fn test_args() {
+        assert_eq!(
+            arg(r#"geometry={"layers":4}"#).unwrap(),
+            ("geometry".into(), serde_json::json!({"layers": 4}))
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("g.yml");
+        std::fs::write(&path, "layers: 4\nwidth: 384\n").unwrap();
+        assert_eq!(
+            arg(&format!("geometry=@{}", path.display())).unwrap(),
+            (
+                "geometry".into(),
+                serde_json::json!({"layers": 4, "width": 384})
+            )
+        );
+        assert!(arg("geometry").is_err());
     }
 }
