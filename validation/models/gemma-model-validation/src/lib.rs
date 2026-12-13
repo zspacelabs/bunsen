@@ -12,7 +12,7 @@
 //! [`KVCache`](bunsen::ops::transformers::attention::KVCache), under each
 //! [`KVCacheStorage`]; the window checks run past each row's sliding window,
 //! where a sliding layer's cache keeps only its window. The
-//! instruction-tuned rows also hold `bunsen_tool::chat`'s sessions to
+//! instruction-tuned rows also hold `bunsen_tool::language::chat`'s sessions to
 //! `transformers`' greedy replies, turn by turn, and bunsen's decodes at the
 //! end of a long conversation to `transformers`', in float32 and in bf16 (the
 //! bf16 ones on `--features cuda`, `gemma-2-9b-it` among them).
@@ -419,8 +419,8 @@ pub fn check_decode(
 #[cfg(all(test, feature = "checkpoints"))]
 mod configs;
 
-/// `bunsen_tool::chat`'s tokenizer and chat template against `transformers`'.
-/// Fetches each row's tokenizer files alone.
+/// `bunsen_tool::language::chat`'s tokenizer and chat template against
+/// `transformers`'. Fetches each row's tokenizer files alone.
 #[cfg(all(test, feature = "checkpoints"))]
 mod chat;
 
@@ -433,7 +433,8 @@ mod greedy;
 #[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
 mod window;
 
-/// `bunsen_tool::chat`'s sessions against `transformers`' greedy replies.
+/// `bunsen_tool::language::chat`'s sessions against `transformers`' greedy
+/// replies.
 #[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
 mod chat_session;
 

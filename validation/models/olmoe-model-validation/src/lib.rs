@@ -344,8 +344,8 @@ mod tokenizer;
 #[cfg(all(test, feature = "checkpoints"))]
 mod headers;
 
-/// Each release's chat template, as `bunsen_tool::chat` renders it, against
-/// `transformers`'. Fetches the tokenizer files alone.
+/// Each release's chat template, as `bunsen_tool::language::chat` renders it,
+/// against `transformers`'. Fetches the tokenizer files alone.
 #[cfg(all(test, feature = "checkpoints"))]
 mod chat;
 

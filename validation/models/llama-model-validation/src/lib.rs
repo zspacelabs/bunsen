@@ -19,7 +19,7 @@
 //! layers carry a pixel's rounding into the logits. Every comparison runs
 //! bunsen through its
 //! [`KVCache`](bunsen::ops::transformers::attention::KVCache), under each
-//! [`KVCacheStorage`]. The chat rows also hold `bunsen_tool::chat`'s
+//! [`KVCacheStorage`]. The chat rows also hold `bunsen_tool::language::chat`'s
 //! tokenizer and chat template to `transformers`' (Llama 3.2's template
 //! dating its system turn by `strftime_now`; Llama Guard 3 1B's reading
 //! content parts and listing its categories in order; Llama 3's, 3.1's and
@@ -159,7 +159,7 @@ fn is_llama_2(row: &str) -> bool {
 
 /// The time every chat template renders at: `transformers` given it as
 /// `strftime_now`, bunsen through
-/// [`ChatTemplate::with_now`](bunsen_tool::chat::ChatTemplate::with_now). Its
+/// [`ChatTemplate::with_now`](bunsen_tool::language::chat::ChatTemplate::with_now). Its
 /// date is not a template's own fallback ("26 Jul 2024"), so a render that
 /// ignored it would show.
 pub fn now() -> OffsetDateTime {
@@ -625,8 +625,8 @@ pub fn load_vision_construct(
         .unwrap_or_else(|e| panic!("load {name}: {e}"))
 }
 
-/// `bunsen_tool::chat`'s tokenizer and chat template against `transformers`'.
-/// Fetches each row's tokenizer files alone.
+/// `bunsen_tool::language::chat`'s tokenizer and chat template against
+/// `transformers`'. Fetches each row's tokenizer files alone.
 #[cfg(all(test, feature = "checkpoints"))]
 mod chat;
 
@@ -639,7 +639,8 @@ mod greedy;
 #[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
 mod large;
 
-/// `bunsen_tool::chat`'s sessions against `transformers`' greedy replies.
+/// `bunsen_tool::language::chat`'s sessions against `transformers`' greedy
+/// replies.
 #[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
 mod chat_session;
 

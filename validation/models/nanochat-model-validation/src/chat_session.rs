@@ -1,5 +1,5 @@
-//! `bunsen_tool::chat`'s nanochat sessions against upstream's greedy chat
-//! replies.
+//! `bunsen_tool::language::chat`'s nanochat sessions against upstream's greedy
+//! chat replies.
 
 use std::sync::Arc;
 
@@ -10,7 +10,7 @@ use bunsen::{
         performance_device,
     },
 };
-use bunsen_tool::chat::{
+use bunsen_tool::language::chat::{
     ChatModel,
     ChatSessionConfig,
     LmChat,

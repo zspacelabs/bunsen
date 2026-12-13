@@ -7,7 +7,7 @@ use bunsen::kits::{
     },
     support::construct::LmPolicy,
 };
-use bunsen_tool::chat::{
+use bunsen_tool::language::chat::{
     ChatMessage,
     ChatTemplate,
 };

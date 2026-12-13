@@ -1,4 +1,5 @@
-//! `bunsen_tool::chat`'s sessions against `transformers`' greedy chat replies.
+//! `bunsen_tool::language::chat`'s sessions against `transformers`' greedy chat
+//! replies.
 
 use std::sync::Arc;
 
@@ -9,7 +10,7 @@ use bunsen::{
         performance_device,
     },
 };
-use bunsen_tool::chat::{
+use bunsen_tool::language::chat::{
     ChatModel,
     ChatParts,
     ChatSessionConfig,

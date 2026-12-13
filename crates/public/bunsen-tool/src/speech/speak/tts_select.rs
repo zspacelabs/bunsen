@@ -1,0 +1,99 @@
+//! How `speech speak` chooses a checkpoint: [`SpeechSpeakTask`].
+use bunsen::{
+    data::builds::KitFactory,
+    errors::BunsenResult,
+    kits::speech::tts::zonos3::pretrained::DEFAULT_ZONOS3_MODEL,
+};
+use clap::{
+    ValueEnum,
+    builder::PossibleValue,
+};
+
+use crate::{
+    speech::speak::TtsFamily,
+    support::ModelTask,
+};
+
+/// `speech speak`: every TTS family's checkpoints, the newest release
+/// first.
+#[derive(Debug)]
+pub struct SpeechSpeakTask;
+
+impl ModelTask for SpeechSpeakTask {
+    type Family = TtsFamily;
+
+    const COMMAND: &'static str = "speech speak";
+    /// Each release group's newest weighted first, labeled `latest`.
+    const DEFAULTS: &'static str = "[{weigh: {by: [{release: latest}]}, as: latest}]";
+
+    fn families() -> BunsenResult<Vec<TtsFamily>> {
+        Ok(TtsFamily::ALL.to_vec())
+    }
+
+    fn family_name(family: TtsFamily) -> &'static str {
+        family.name()
+    }
+
+    fn family_value(family: TtsFamily) -> PossibleValue {
+        family.to_possible_value().expect("every family is a value")
+    }
+
+    fn kits(family: TtsFamily) -> BunsenResult<Vec<Box<dyn KitFactory>>> {
+        Ok(vec![family.kit()?])
+    }
+
+    /// The family's default checkpoint, or across families
+    /// [`DEFAULT_ZONOS3_MODEL`].
+    fn default_model(family: Option<TtsFamily>) -> BunsenResult<String> {
+        Ok(family
+            .map_or(DEFAULT_ZONOS3_MODEL, TtsFamily::default_model)
+            .to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::support::testing::choose_args;
+
+    fn choose(argv: &[&str]) -> (String, TtsFamily) {
+        choose_in(argv, None)
+    }
+
+    fn choose_in(
+        argv: &[&str],
+        family: Option<TtsFamily>,
+    ) -> (String, TtsFamily) {
+        let choose = choose_args(argv);
+        let choice =
+            SpeechSpeakTask::choose(family, &choose.model, &choose.flags(&[]).unwrap(), None)
+                .unwrap();
+        (choice.spec(), choice.kind)
+    }
+
+    /// The default is ZONOS3's, or the family's; every listed checkpoint of
+    /// every family, by its name, is itself, of its family.
+    #[test]
+    fn test_choose() {
+        assert_eq!(
+            choose(&[]),
+            (DEFAULT_ZONOS3_MODEL.to_string(), TtsFamily::Zonos3)
+        );
+        for family in TtsFamily::ALL {
+            assert_eq!(
+                choose_in(&[], Some(family)),
+                (family.default_model().to_string(), family)
+            );
+            for (_, row) in family.kit().unwrap().rows().unwrap() {
+                let name = row.name.to_string();
+                assert_eq!(choose(&["--model", &name]), (name.clone(), family));
+            }
+        }
+        assert_eq!(choose(&["--model", "zonos3-mini"]).0, DEFAULT_ZONOS3_MODEL);
+        assert_eq!(
+            choose(&["--model", "qwen3-tts"]).1,
+            TtsFamily::Qwen3Tts,
+            "a family's name chooses among its builds"
+        );
+    }
+}

@@ -3312,7 +3312,7 @@ bunsen-tool language chat run --family olmo --device cuda "What is the capital o
 
 `run` answers one prompt; `repl` holds a conversation, prefilling only what the KV cache does not already hold;
 `--family` chooses among one family's checkpoints, its default by default. The
-chat driver is also a library, [`bunsen_tool::chat`](https://docs.rs/bunsen-tool/latest/bunsen_tool/chat/).
+chat driver is also a library, [`bunsen_tool::language::chat`](https://docs.rs/bunsen-tool/latest/bunsen_tool/language/chat/).
 
 ## language generate: a text continued by a base model
 

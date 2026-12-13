@@ -1,5 +1,5 @@
-//! bunsen's tokenizer (`BunsenTokenizer`) and `bunsen_tool::chat`'s chat
-//! template against `transformers`'.
+//! bunsen's tokenizer (`BunsenTokenizer`) and `bunsen_tool::language::chat`'s
+//! chat template against `transformers`'.
 
 use std::path::PathBuf;
 
@@ -19,7 +19,7 @@ use bunsen::{
         },
     },
 };
-use bunsen_tool::chat::{
+use bunsen_tool::language::chat::{
     ChatMessage,
     ChatTemplate,
 };

@@ -65,7 +65,7 @@ use bunsen::{
 use bunsen_app::cache::human_bytes;
 use clap::builder::PossibleValue;
 
-use crate::chat::LmFamily;
+use crate::language::LmFamily;
 
 /// A command that runs builds, as `--kind` names it: its last word.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

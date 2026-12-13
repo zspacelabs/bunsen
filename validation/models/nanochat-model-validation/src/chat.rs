@@ -1,5 +1,5 @@
 //! nanochat's tokenizer (a `tokenizer.pkl` read as a `BunsenTokenizer`) and
-//! `bunsen_tool::chat`'s nanochat layout against upstream's
+//! `bunsen_tool::language::chat`'s nanochat layout against upstream's
 //! `RustBPETokenizer`.
 
 use bunsen::kits::{
@@ -10,7 +10,7 @@ use bunsen::kits::{
         Tokenizer,
     },
 };
-use bunsen_tool::chat::{
+use bunsen_tool::language::chat::{
     ChatMessage,
     NanoChatLayout,
 };
