@@ -14,7 +14,7 @@ qwen:
       - thinking
       - reasoning
       - parameters
-    qwen3.5:
+    qwen3.5-thinking:
       $kind: template_class
       $description: "The Qwen3.5 chat models that think before answering unless the chat template's
         `enable_thinking` is false: the 4B and up."
@@ -465,7 +465,7 @@ qwen:
     qwen3.5-4b:
       $kind: build
       $description: "Qwen3.5-4B: thinking and non-thinking chat (its text model)."
-      $template_class: qwen3.5
+      $template_class: qwen3.5-thinking
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-4B
       $contract: qwen3.5-lm
@@ -628,7 +628,7 @@ qwen:
     qwen3.5-9b:
       $kind: build
       $description: "Qwen3.5-9B: thinking and non-thinking chat (its text model)."
-      $template_class: qwen3.5
+      $template_class: qwen3.5-thinking
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-9B
       $contract: qwen3.5-lm
@@ -804,7 +804,7 @@ qwen:
       $kind: build
       $description: "Qwen3.5-27B: thinking and non-thinking chat (its text model); 54 GB in bf16,
         more than a card holds."
-      $template_class: qwen3.5
+      $template_class: qwen3.5-thinking
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-27B
       $contract: qwen3.5-lm
@@ -931,7 +931,7 @@ qwen:
       $kind: build
       $description: "Qwen3.5-35B-A3B: a mixture of 256 experts, 3B active; thinking and non-thinking
         chat (its text model); 72 GB in bf16, more than a card holds."
-      $template_class: qwen3.5
+      $template_class: qwen3.5-thinking
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-35B-A3B
       $contract: qwen3.5-lm
@@ -1183,7 +1183,7 @@ qwen:
       $kind: build
       $description: "Qwen3.5-122B-A10B: a mixture of 256 experts, 10B active; thinking and
         non-thinking chat (its text model). 250 GB in bf16."
-      $template_class: qwen3.5
+      $template_class: qwen3.5-thinking
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-122B-A10B
       $contract: qwen3.5-lm
@@ -1394,7 +1394,7 @@ qwen:
       $kind: build
       $description: "Qwen3.5-397B-A17B: a mixture of 512 experts, 17B active; thinking and
         non-thinking chat (its text model). 807 GB in bf16."
-      $template_class: qwen3.5
+      $template_class: qwen3.5-thinking
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-397B-A17B
       $contract: qwen3.5-lm

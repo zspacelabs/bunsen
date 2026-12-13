@@ -320,16 +320,18 @@ mod tests {
 
     /// The builtin catalog's presets of the Sortformer `family`'s template
     /// class.
-    fn family_presets(family: &str) -> crate::data::catalog::presets::ResolvedPresetSet {
+    fn family_presets(
+        family: SortformerFamily
+    ) -> crate::data::catalog::presets::ResolvedPresetSet {
         crate::data::catalog::ProcessCatalog::get()
             .unwrap()
-            .template_presets(&format!("nvidia/sortformer/{family}"))
+            .template_presets(family.template_class())
             .unwrap()
     }
 
     /// The `SortformerPolicy` that `presets` of the `family` select.
     fn resolve(
-        family: &str,
+        family: SortformerFamily,
         presets: &[&str],
     ) -> SortformerPolicy {
         use crate::{
@@ -352,7 +354,7 @@ mod tests {
     fn test_family_latency_presets() {
         use crate::kits::speech::diarization::sortformer::SortformerStreamingConfig;
 
-        let streaming = |family: &str, latency: &str| -> SortformerStreamingConfig {
+        let streaming = |family: SortformerFamily, latency: &str| -> SortformerStreamingConfig {
             resolve(family, &[latency]).streaming.unwrap()
         };
 
@@ -365,12 +367,12 @@ mod tests {
         ];
         for (family, speakers, latencies) in [
             (
-                "nemotron",
+                SortformerFamily::Nemotron,
                 8,
                 &["ultra-low", "very-low", "low", "offline"][..],
             ),
             (
-                "sortformer-v2",
+                SortformerFamily::SortformerV2,
                 4,
                 &["ultra-low", "low", "high", "offline"][..],
             ),
@@ -382,11 +384,14 @@ mod tests {
                 assert_eq!(c.latency_frames(), want, "{family} {latency}");
             }
         }
-        let low = streaming("nemotron", "low");
+        let low = streaming(SortformerFamily::Nemotron, "low");
         assert_eq!((low.left_context, low.speaker_budget(8)), (0, 32));
-        let v2 = streaming("sortformer-v2", "low");
+        let v2 = streaming(SortformerFamily::SortformerV2, "low");
         assert_eq!((v2.left_context, v2.speaker_budget(4)), (1, 44));
-        assert_eq!(resolve("nemotron", &[]).streaming.unwrap(), low);
+        assert_eq!(
+            resolve(SortformerFamily::Nemotron, &[]).streaming.unwrap(),
+            low
+        );
     }
 
     /// The turn presets are `NeMo`'s tuned parameters, and with none
@@ -395,9 +400,12 @@ mod tests {
     fn test_family_turn_presets() {
         use crate::kits::speech::diarization::TurnFilterConfig;
 
-        assert_eq!(resolve("nemotron", &[]).turns, TurnFilterConfig::none());
         assert_eq!(
-            resolve("sortformer-v2", &["dihard3"]).turns,
+            resolve(SortformerFamily::Nemotron, &[]).turns,
+            TurnFilterConfig::none()
+        );
+        assert_eq!(
+            resolve(SortformerFamily::SortformerV2, &["dihard3"]).turns,
             TurnFilterConfig::new()
                 .with_onset(0.56)
                 .with_offset(1.0)
@@ -407,7 +415,9 @@ mod tests {
                 .with_min_duration_off(0.151)
         );
         assert_eq!(
-            resolve("nemotron", &["callhome"]).turns.min_duration_on,
+            resolve(SortformerFamily::Nemotron, &["callhome"])
+                .turns
+                .min_duration_on,
             0.511
         );
     }
@@ -421,9 +431,9 @@ mod tests {
         );
         for row in provider.builds() {
             let family = if row.name.to_string().contains("nemotron") {
-                "nemotron"
+                SortformerFamily::Nemotron
             } else {
-                "sortformer-v2"
+                SortformerFamily::SortformerV2
             };
             assert_eq!(row.presets, family_presets(family), "{}", row.name);
         }

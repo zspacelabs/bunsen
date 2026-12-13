@@ -35,7 +35,7 @@ impl ModelTask for SpeechDiarizeTask {
             what: "Nemotron's diarizer, its most accurate preset, for files",
         },
         ModelExample {
-            model: "diar_streaming_sortformer_4spk-v2[low]",
+            model: "sortformer-v2[low]",
             what: "Sortformer v2, at about a second's latency",
         },
     ];

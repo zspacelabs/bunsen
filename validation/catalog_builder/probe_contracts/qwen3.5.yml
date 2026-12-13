@@ -14,7 +14,7 @@ qwen:
       - thinking
       - reasoning
       - parameters
-    qwen3.5:
+    qwen3.5-thinking:
       $kind: template_class
       $probes:
         - $probe: generation_config
@@ -331,7 +331,7 @@ qwen:
       $description: "Qwen3.5-4B: thinking and non-thinking chat (its text model)."
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-4B
-      $template_class: qwen3.5
+      $template_class: qwen3.5-thinking
       $contract: qwen3.5-lm
       language:
         - en
@@ -422,7 +422,7 @@ qwen:
       $description: "Qwen3.5-9B: thinking and non-thinking chat (its text model)."
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-9B
-      $template_class: qwen3.5
+      $template_class: qwen3.5-thinking
       $contract: qwen3.5-lm
       language:
         - en
@@ -518,7 +518,7 @@ qwen:
         more than a card holds."
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-27B
-      $template_class: qwen3.5
+      $template_class: qwen3.5-thinking
       $contract: qwen3.5-lm
       language:
         - en
@@ -576,7 +576,7 @@ qwen:
         chat (its text model); 72 GB in bf16, more than a card holds."
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-35B-A3B
-      $template_class: qwen3.5
+      $template_class: qwen3.5-thinking
       $contract: qwen3.5-lm
       language:
         - en
@@ -697,7 +697,7 @@ qwen:
         non-thinking chat (its text model). 250 GB in bf16."
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-122B-A10B
-      $template_class: qwen3.5
+      $template_class: qwen3.5-thinking
       $contract: qwen3.5-lm
       language:
         - en
@@ -783,7 +783,7 @@ qwen:
         non-thinking chat (its text model). 807 GB in bf16."
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-397B-A17B
-      $template_class: qwen3.5
+      $template_class: qwen3.5-thinking
       $contract: qwen3.5-lm
       language:
         - en

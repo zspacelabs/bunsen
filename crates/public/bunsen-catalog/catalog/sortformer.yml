@@ -128,7 +128,7 @@ nvidia:
               onset: 0.641
               pad_offset: 0.079
               pad_onset: 0.229
-    sortformer-v2:
+    sortformer-v2-streaming:
       $kind: template_class
       $description: "The streaming Sortformer v2 and v2.1: their model card's streaming latencies,
         with one frame of left context and three silence slots per speaker."
@@ -273,7 +273,7 @@ nvidia:
     diar_streaming_sortformer_4spk-v2:
       $kind: build
       $description: "Streaming Sortformer v2: 117 M parameters, up to 4 speakers, 80 ms frames."
-      $template_class: sortformer-v2
+      $template_class: sortformer-v2-streaming
       $license: NVIDIA Open Model License
       $origin: https://huggingface.co/nvidia/diar_streaming_sortformer_4spk-v2
       $contract: sortformer-diarizer
@@ -293,7 +293,7 @@ nvidia:
     diar_streaming_sortformer_4spk-v2.1:
       $kind: build
       $description: "Streaming Sortformer v2.1: 117 M parameters, up to 4 speakers, 80 ms frames."
-      $template_class: sortformer-v2
+      $template_class: sortformer-v2-streaming
       $license: NVIDIA Open Model License
       $origin: https://huggingface.co/nvidia/diar_streaming_sortformer_4spk-v2.1
       $contract: sortformer-diarizer
@@ -310,13 +310,13 @@ nvidia:
           - $hub:
               $repo: nvidia/diar_streaming_sortformer_4spk-v2.1
               $revision: cd03eee90fbec18297ac31b8c21546e596b7f71c
+    sortformer-v2:
+      $kind: alias
+      $ref:
+        $path: diar_streaming_sortformer_4spk-v2
+        $kind: build
     sortformer-v2.1:
       $kind: alias
       $ref:
         $path: diar_streaming_sortformer_4spk-v2.1
         $kind: build
-  sortformer-v2:
-    $kind: alias
-    $ref:
-      $path: sortformer/diar_streaming_sortformer_4spk-v2
-      $kind: build
