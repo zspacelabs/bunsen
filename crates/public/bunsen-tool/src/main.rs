@@ -126,7 +126,8 @@ enum Command {
     /// JSON.
     ///
     /// Each backend's default device, and what the device does with each float
-    /// dtype (store, compute, accelerate).
+    /// dtype (store, compute, accelerate); with `--audio`, the host's audio
+    /// inputs and outputs instead.
     Devices(DevicesCommand),
 }
 

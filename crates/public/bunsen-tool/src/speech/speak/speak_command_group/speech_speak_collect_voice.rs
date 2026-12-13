@@ -69,8 +69,8 @@ pub struct TtsRecordArgs {
 
     /// The input device to record from, by a substring of its id or name.
     ///
-    /// The host's default input device when omitted; `speech transcribe live
-    /// --list-devices` lists them.
+    /// The host's default input device when omitted; `bunsen-tool devices
+    /// --audio` lists them.
     #[arg(long, requires = "record")]
     pub input_device: Option<String>,
 
@@ -93,11 +93,9 @@ impl TtsRecordArgs {
     ) -> BunsenResult<PathBuf> {
         let capture = CaptureArgs {
             input_device: self.input_device.clone(),
-            list_devices: false,
             seconds: self.seconds,
         }
-        .open()?
-        .expect("a capture, not a listing");
+        .open()?;
         let rate = capture.native_rate()?;
         let mut samples = Vec::new();
         let seconds = capture.run(rate, rate / 10, |chunk, _| {

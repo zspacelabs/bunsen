@@ -196,10 +196,6 @@ impl SpeechSpeakRunCommand {
             return Ok(());
         }
         #[cfg(feature = "live")]
-        if self.playback.list()? {
-            return Ok(());
-        }
-        #[cfg(feature = "live")]
         let playback = self.playback.open()?;
         #[cfg(feature = "live")]
         let playing = playback.is_some();

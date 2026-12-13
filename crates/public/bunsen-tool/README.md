@@ -16,7 +16,8 @@ bunsen-tool speech transcribe run recording.wav
 On Linux, the microphone and speaker commands link ALSA (`libasound2-dev`). The default features build every command;
 `--no-default-features --features speech` builds `speech` without audio devices, and `--no-default-features`
 alone builds the tool without `speech`. `bunsen-tool devices` lists the backends a build has, and what each
-device does with each float dtype.
+device does with each float dtype; `bunsen-tool devices --audio`, the microphones and speakers that `--input-device`
+and `--output-device` name.
 
 ## Models
 

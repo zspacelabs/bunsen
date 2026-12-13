@@ -59,9 +59,7 @@ impl SpeechDiarizeLiveCommand {
         if self.diarizer.answer_early(&self.run)? {
             return Ok(());
         }
-        let Some(capture) = self.capture.open()? else {
-            return Ok(());
-        };
+        let capture = self.capture.open()?;
         let construct = self.diarizer.load(&self.run.open()?)?;
         let diarizer = construct.diarizer(construct.streaming()?)?;
         let rate = construct.sample_rate();
