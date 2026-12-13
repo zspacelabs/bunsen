@@ -43,6 +43,9 @@ pub const SEARCHABLE: [EntryKind; 9] = [
     EntryKind::Type,
 ];
 
+/// The matches an ambiguous lookup's error spells out; it counts the rest.
+const AMBIGUITY_HINTS: usize = 8;
+
 /// How a query's last segment matches a leaf.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LeafMatch {
@@ -211,7 +214,8 @@ impl BunsenCatalogStack {
     ///
     /// # Errors
     /// [`CatalogRule::Lookup`] when nothing matches, or more than one
-    /// entry does and none is named in full.
+    /// entry does and none is named in full; the error spells the first
+    /// matches each by the shortest name that finds it alone, with its kind.
     pub fn find(
         &self,
         query: &str,
@@ -232,17 +236,39 @@ impl BunsenCatalogStack {
                 CatalogRule::Lookup,
                 format!("nothing matches `{query}`"),
             )),
-            _ => Err(catalog_error(
-                CatalogRule::Lookup,
-                format!(
-                    "`{query}` is ambiguous: {}",
-                    found
-                        .iter()
-                        .map(ToString::to_string)
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                ),
-            )),
+            n => {
+                let mut hints: Vec<String> = found
+                    .iter()
+                    .take(AMBIGUITY_HINTS)
+                    .map(|name| self.spelling_hint(name, kinds))
+                    .collect();
+                if n > AMBIGUITY_HINTS {
+                    hints.push(format!("and {} more", n - AMBIGUITY_HINTS));
+                }
+                Err(catalog_error(
+                    CatalogRule::Lookup,
+                    format!("`{query}` is ambiguous; name one: {}", hints.join(", ")),
+                ))
+            }
+        }
+    }
+
+    /// One match of an ambiguous lookup for `kinds`, for its error: the
+    /// least specified spelling that finds it alone, its kind, and its full
+    /// name when the spelling is shorter.
+    fn spelling_hint(
+        &self,
+        name: &CatalogName,
+        kinds: &[EntryKind],
+    ) -> String {
+        let short = self.short_name(name, kinds);
+        let kind = self
+            .declaration(name)
+            .map_or("entry", |d| d.kind().as_str());
+        if *name == short {
+            format!("`{short}` ({kind})")
+        } else {
+            format!("`{short}` ({kind} `{name}`)")
         }
     }
 
@@ -264,6 +290,19 @@ impl BunsenCatalogStack {
         &self,
         name: &CatalogName,
     ) -> DisplayName {
+        DisplayName {
+            short: self.short_name(name, &SEARCHABLE),
+            full: name.clone(),
+        }
+    }
+
+    /// The least specified spelling a lookup for `kinds` resolves to `name`
+    /// by matching: its full name when none shorter does.
+    fn short_name(
+        &self,
+        name: &CatalogName,
+        kinds: &[EntryKind],
+    ) -> String {
         let segments = name.segments();
         let (leaf, scope) = segments.split_last().expect("a name has a segment");
         let mut short = name.to_string();
@@ -274,16 +313,13 @@ impl BunsenCatalogStack {
                 let mut parts: Vec<&str> = picked.iter().map(|&i| scope[i].as_str()).collect();
                 parts.push(leaf);
                 let query = parts.join("/");
-                if self.matches(&query, &SEARCHABLE, LeafMatch::Exact) == [name.clone()] {
+                if self.matches(&query, kinds, LeafMatch::Exact) == [name.clone()] {
                     short = query;
                     break 'search;
                 }
             }
         }
-        DisplayName {
-            short,
-            full: name.clone(),
-        }
+        short
     }
 }
 
@@ -428,6 +464,37 @@ openai:
                 .matches("larg", &SEARCHABLE, LeafMatch::Prefix)
                 .contains(&namespace)
         );
+    }
+
+    /// An ambiguous lookup's error names each match by a spelling that finds
+    /// it alone, with its kind and, when the spelling is shorter, its full
+    /// name.
+    #[test]
+    fn test_an_ambiguity_names_a_spelling_for_each_match() {
+        let stack = fixtures::example_stack().unwrap();
+        let err = stack
+            .find("checkpoint", &SEARCHABLE, LeafMatch::Exact)
+            .unwrap_err();
+        let message = err.problem_message();
+        assert!(
+            message.starts_with("`checkpoint` is ambiguous; name one: "),
+            "{message}"
+        );
+        assert!(
+            message
+                .contains("`qwen3-0.6b/checkpoint` (resource `qwen/qwen3/qwen3-0.6b/checkpoint`)"),
+            "{message}"
+        );
+        let found = stack.matches("checkpoint", &SEARCHABLE, LeafMatch::Exact);
+        assert!(found.len() > 1);
+        for name in found {
+            let short = stack.short_name(&name, &SEARCHABLE);
+            assert_eq!(
+                stack.find(&short, &SEARCHABLE, LeafMatch::Exact).unwrap(),
+                name,
+                "{short}"
+            );
+        }
     }
 
     /// Under `Prefix` a leaf prefix finds the one build it starts, and one
