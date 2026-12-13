@@ -1,4 +1,4 @@
-//! The model families and kits, and loading a model with its info card.
+//! The model families, their tasks' choice, and loading a model.
 use std::{
     sync::Arc,
     time::Instant,
@@ -15,10 +15,7 @@ use bunsen::{
         },
         catalog::lookup::LeafMatch,
         formats::LoadPolicy,
-        resources::{
-            LoadedResourceSet,
-            ResourceCache,
-        },
+        resources::ResourceCache,
     },
     errors::{
         BunsenError,
@@ -66,16 +63,17 @@ use bunsen::{
     },
 };
 use burn::tensor::Device;
+use clap::{
+    ValueEnum,
+    builder::PossibleValue,
+};
 
 use crate::{
     asr::whisper::{
         self,
         WhisperFlags,
     },
-    support::{
-        ModelFit,
-        fetch_fitting,
-    },
+    support::ModelTask,
 };
 
 /// A model family: one kit, its factory, and its default model.
@@ -92,23 +90,6 @@ pub enum AsrFamily {
 
     /// `OpenAI`'s Whisper.
     Whisper,
-}
-
-/// What `list` and `fetch` serve: a speech recognizer's family, or the
-/// diarizer.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AsrKit {
-    /// A speech recognizer's family.
-    Asr(AsrFamily),
-
-    /// The speaker diarizer: Sortformer.
-    Diarizer,
-}
-
-impl From<AsrFamily> for AsrKit {
-    fn from(family: AsrFamily) -> Self {
-        AsrKit::Asr(family)
-    }
 }
 
 /// A loaded model of one family.
@@ -148,14 +129,14 @@ impl AsrFamily {
         AsrFamily::Whisper,
     ];
 
-    /// The families whose kits list `name` ([`AsrKit::lists`]).
+    /// The families whose kits list `name` ([`lists`](Self::lists)).
     ///
     /// # Errors
-    /// As [`AsrKit::lists`].
+    /// As [`lists`](Self::lists).
     pub fn listing(name: &str) -> BunsenResult<Vec<AsrFamily>> {
         let mut families = Vec::new();
         for family in AsrFamily::ALL {
-            if AsrKit::Asr(family).lists(name)? {
+            if family.lists(name)? {
                 families.push(family);
             }
         }
@@ -247,26 +228,10 @@ impl AsrFamily {
     }
 }
 
-impl AsrKit {
-    /// The kit's command name.
-    pub fn name(self) -> &'static str {
-        match self {
-            AsrKit::Asr(family) => family.name(),
-            AsrKit::Diarizer => "diarize",
-        }
-    }
-
-    /// The model `--model` names when it is not given.
-    pub fn default_model(self) -> &'static str {
-        match self {
-            AsrKit::Asr(family) => family.default_model(),
-            AsrKit::Diarizer => DEFAULT_SORTFORMER_MODEL,
-        }
-    }
-
-    /// Whether the kit's factory lists `name`, a row's name or alias, with
-    /// or without its provider (`catalog:openai/small`), case aside: a
-    /// row named in the build catalog's form answers its shorter spellings too
+impl AsrFamily {
+    /// Whether the family's kit lists `name`, a row's name or alias, with or
+    /// without its provider (`catalog:openai/small`), case aside: a row named
+    /// in the build catalog's form answers its shorter spellings too
     /// (`openai/small` for `openai/whisper/small`), as its provider's lookup
     /// takes them.
     ///
@@ -288,39 +253,99 @@ impl AsrKit {
         }))
     }
 
-    /// Its kit's entry in bunsen's tables ([`asr_kit_factories`],
-    /// [`diarizer_kit_factories`]): its providers, rows and fetch.
+    /// The family's kit in bunsen's table ([`asr_kit_factories`]): its
+    /// providers, rows and fetch.
     ///
     /// # Errors
     /// When a kit's factory doesn't build.
     pub fn kit(self) -> BunsenResult<Box<dyn KitFactory>> {
-        let (kits, name) = match self {
-            AsrKit::Asr(AsrFamily::Whisper) => (asr_kit_factories()?, WHISPER_KIT),
-            AsrKit::Asr(AsrFamily::Parakeet) => (asr_kit_factories()?, PARAKEET_KIT),
-            AsrKit::Asr(AsrFamily::Qwen3Asr) => (asr_kit_factories()?, QWEN3_ASR_KIT),
-            AsrKit::Asr(AsrFamily::Voxtral) => (asr_kit_factories()?, VOXTRAL_KIT),
-            AsrKit::Diarizer => (diarizer_kit_factories()?, SORTFORMER_KIT),
+        let name = match self {
+            AsrFamily::Whisper => WHISPER_KIT,
+            AsrFamily::Parakeet => PARAKEET_KIT,
+            AsrFamily::Qwen3Asr => QWEN3_ASR_KIT,
+            AsrFamily::Voxtral => VOXTRAL_KIT,
         };
-        kits.into_iter()
-            .find(|kit| kit.kit() == name)
-            .ok_or_else(|| BunsenError::internal(format!("no speech kit {name}")))
+        kit_of(asr_kit_factories()?, name)
+    }
+}
+
+/// The kit named `name` among `kits`.
+///
+/// # Errors
+/// [`Internal`](bunsen::errors::BunsenErrorKind::Internal) when none is.
+fn kit_of(
+    kits: Vec<Box<dyn KitFactory>>,
+    name: &str,
+) -> BunsenResult<Box<dyn KitFactory>> {
+    kits.into_iter()
+        .find(|kit| kit.kit() == name)
+        .ok_or_else(|| BunsenError::internal(format!("no speech kit {name}")))
+}
+
+/// `speech transcribe`'s models: every speech recognizer family's. Its runs
+/// choose through the presets ([`AsrConstructArgs`](crate::asr::AsrConstructArgs));
+/// its `list` and `fetch` through this.
+#[derive(Debug)]
+pub struct SpeechTranscribeTask;
+
+impl ModelTask for SpeechTranscribeTask {
+    type Family = AsrFamily;
+
+    const COMMAND: &'static str = "speech transcribe";
+    /// None, so `--model` alone chooses.
+    const DEFAULTS: &'static str = "[]";
+
+    fn families() -> BunsenResult<Vec<AsrFamily>> {
+        Ok(AsrFamily::ALL.to_vec())
     }
 
-    /// Brings every resource of `name` into `cache`, fetching what is not
-    /// local, held to `fit` ([`fetch_fitting`]): the build's id, and what the
-    /// cache holds for it. A path's plan takes the vocabulary its
-    /// checkpoint's layout selects, and a name's checkpoint must scan as the
-    /// geometry its build states.
-    ///
-    /// # Errors
-    /// As [`fetch_fitting`].
-    pub fn fetch(
-        self,
-        name: &str,
-        fit: Option<ModelFit>,
-        cache: &ResourceCache,
-    ) -> BunsenResult<(String, LoadedResourceSet)> {
-        fetch_fitting(self.kit()?.as_ref(), name, fit, cache)
+    fn family_name(family: AsrFamily) -> &'static str {
+        family.name()
+    }
+
+    fn family_value(family: AsrFamily) -> PossibleValue {
+        family.to_possible_value().expect("every family is a value")
+    }
+
+    fn kits(family: AsrFamily) -> BunsenResult<Vec<Box<dyn KitFactory>>> {
+        Ok(vec![family.kit()?])
+    }
+
+    /// The family's default model, or across families Parakeet's, the
+    /// default preset's model.
+    fn default_model(family: Option<AsrFamily>) -> BunsenResult<String> {
+        Ok(family
+            .unwrap_or(AsrFamily::Parakeet)
+            .default_model()
+            .to_string())
+    }
+}
+
+/// `speech diarize`'s models: the diarizer's, Sortformer's.
+#[derive(Debug)]
+pub struct SpeechDiarizeTask;
+
+impl ModelTask for SpeechDiarizeTask {
+    type Family = ();
+
+    const COMMAND: &'static str = "speech diarize";
+    /// None, so `--model` alone chooses.
+    const DEFAULTS: &'static str = "[]";
+
+    fn families() -> BunsenResult<Vec<()>> {
+        Ok(vec![()])
+    }
+
+    fn family_name((): ()) -> &'static str {
+        SORTFORMER_KIT
+    }
+
+    fn kits((): ()) -> BunsenResult<Vec<Box<dyn KitFactory>>> {
+        Ok(vec![kit_of(diarizer_kit_factories()?, SORTFORMER_KIT)?])
+    }
+
+    fn default_model(_: Option<()>) -> BunsenResult<String> {
+        Ok(DEFAULT_SORTFORMER_MODEL.to_string())
     }
 }
 
@@ -358,7 +383,7 @@ mod tests {
 
     use super::*;
 
-    /// Offline, over an empty cache, a name the family does not have is a
+    /// Offline, over an empty cache, a name a family does not have is a
     /// lookup error, and one it has cannot be fetched; nothing is written.
     #[test]
     fn test_fetch_offline() {
@@ -370,18 +395,18 @@ mod tests {
         }
         .init()
         .unwrap();
-        for kit in [
-            AsrKit::Asr(AsrFamily::Parakeet),
-            AsrKit::Asr(AsrFamily::Qwen3Asr),
-            AsrKit::Asr(AsrFamily::Voxtral),
-            AsrKit::Asr(AsrFamily::Whisper),
-            AsrKit::Diarizer,
-        ] {
-            let unknown = kit.fetch("no/such-model", None, &cache);
-            assert!(unknown.is_err(), "{}", kit.name());
-            let known = kit.fetch(kit.default_model(), None, &cache);
-            assert!(known.is_err(), "{} fetched offline", kit.name());
+        for family in AsrFamily::ALL {
+            let unknown = SpeechTranscribeTask::fetch(Some(family), "no/such-model", None, &cache);
+            assert!(unknown.is_err(), "{}", family.name());
+            let known =
+                SpeechTranscribeTask::fetch(Some(family), family.default_model(), None, &cache);
+            assert!(known.is_err(), "{} fetched offline", family.name());
         }
+        assert!(SpeechDiarizeTask::fetch(None, "no/such-model", None, &cache).is_err());
+        assert!(
+            SpeechDiarizeTask::fetch(None, DEFAULT_SORTFORMER_MODEL, None, &cache).is_err(),
+            "the diarizer fetched offline"
+        );
         assert!(cache.cached_files(&Default::default()).unwrap().is_empty());
     }
 }

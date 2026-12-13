@@ -3,10 +3,12 @@
 use bunsen::errors::BunsenResult;
 
 use super::images_segment_run::ImagesSegmentRunCommand;
-use crate::images::{
-    ImageTask,
-    ImagesModelFetchCommand,
-    ImagesModelListCommand,
+use crate::{
+    images::ImagesSegmentTask,
+    support::{
+        ModelFetchCommand,
+        ModelListCommand,
+    },
 };
 
 /// `bunsen-tool images segment`'s commands: image files to a class per pixel
@@ -31,10 +33,10 @@ pub enum ImagesSegmentSubCommand {
     ///
     /// Each one's origin, and each of its files' path and whether it is
     /// cached.
-    List(ImagesModelListCommand),
+    List(ModelListCommand<ImagesSegmentTask>),
 
     /// Brings every file of the named checkpoints into the weights cache.
-    Fetch(ImagesModelFetchCommand),
+    Fetch(ModelFetchCommand<ImagesSegmentTask>),
 }
 
 impl ImagesSegmentCommandGroup {
@@ -42,8 +44,8 @@ impl ImagesSegmentCommandGroup {
     pub fn run(&self) -> BunsenResult<()> {
         match &self.command {
             ImagesSegmentSubCommand::Run(cmd) => cmd.run(),
-            ImagesSegmentSubCommand::List(cmd) => cmd.run(ImageTask::Segment),
-            ImagesSegmentSubCommand::Fetch(cmd) => cmd.run(ImageTask::Segment),
+            ImagesSegmentSubCommand::List(cmd) => cmd.run(),
+            ImagesSegmentSubCommand::Fetch(cmd) => cmd.run(),
         }
     }
 }

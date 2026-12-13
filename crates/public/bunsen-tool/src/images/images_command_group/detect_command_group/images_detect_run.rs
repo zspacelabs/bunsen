@@ -22,6 +22,7 @@ use serde::Serialize;
 use crate::{
     images::{
         ImageTask,
+        ImagesDetectTask,
         load_dense_model,
         output::{
             ImagesRun,
@@ -37,7 +38,7 @@ use crate::{
 #[derive(clap::Args, Debug)]
 pub struct ImagesDetectRunCommand {
     #[clap(flatten)]
-    run: ImagesRunArgs,
+    run: ImagesRunArgs<ImagesDetectTask>,
 
     /// The detection mode: `top-k` or `suppression`.
     ///
@@ -188,7 +189,7 @@ impl ImagesDetectRunCommand {
                     policy,
                 },
             model,
-        }) = self.run.start(ImageTask::Detect)?
+        }) = self.run.start()?
         else {
             return Ok(());
         };

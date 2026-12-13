@@ -29,11 +29,14 @@ use bunsen_app::run::{
 };
 
 use crate::{
-    support::ChooseArgs,
+    support::{
+        ChooseArgs,
+        ModelTask,
+    },
     tts::{
+        SpeechSpeakTask,
         TtsFamily,
         TtsFamilyArgs,
-        tts_menu,
     },
 };
 
@@ -77,14 +80,14 @@ pub struct TtsLoaded {
 
 impl TtsModelArgs {
     /// Answers `--select-help` and `--model list` over `--family`'s menu
-    /// ([`tts_menu`]), as [`ChooseArgs::answer_early`]; `true` when it
-    /// answered.
+    /// ([`SpeechSpeakTask::menu`]), as [`ChooseArgs::answer_early`]; `true`
+    /// when it answered.
     ///
     /// # Errors
     /// As [`ChooseArgs::answer_early`].
     pub fn answer_early(&self) -> BunsenResult<bool> {
         self.choose.answer_early_on(
-            || tts_menu(self.family),
+            || SpeechSpeakTask::menu(self.family),
             &self.run.device,
             self.run.load_policy(),
             &[],
@@ -106,7 +109,7 @@ impl TtsModelArgs {
             policy,
         } = self.run.open()?;
         let chosen = self.choose.choose(
-            tts_menu(self.family)?,
+            SpeechSpeakTask::menu(self.family)?,
             &[],
             self.choose.fit(&device, policy),
         )?;

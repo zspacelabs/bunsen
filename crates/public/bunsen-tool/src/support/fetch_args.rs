@@ -4,9 +4,7 @@ use std::io::Write;
 
 use bunsen::{
     data::{
-        builds::KitFactory,
         cache::verify_sha256,
-        catalog::ResolvedBuild,
         resources::{
             LoadedResourceSet,
             ResourceCache,
@@ -132,35 +130,4 @@ pub fn print_fetched(
         }
     }
     Ok(())
-}
-
-/// Refuses the build `lookup` found when it does not fit
-/// ([`ModelFit::check`]): how a fetch that chooses from no menu holds a
-/// named build to the device. A name no lookup answers is left to the
-/// fetch, whose error names it.
-///
-/// # Errors
-/// As [`ModelFit::check`].
-pub fn check_fit(
-    fit: Option<ModelFit>,
-    lookup: BunsenResult<(String, ResolvedBuild)>,
-) -> BunsenResult<()> {
-    match (fit, lookup) {
-        (Some(fit), Ok((_, build))) => fit.check(&build),
-        _ => Ok(()),
-    }
-}
-
-/// `factory`'s fetch of `name`, held to `fit` ([`check_fit`]).
-///
-/// # Errors
-/// As [`check_fit`] and [`KitFactory::fetch`].
-pub fn fetch_fitting(
-    factory: &dyn KitFactory,
-    name: &str,
-    fit: Option<ModelFit>,
-    cache: &ResourceCache,
-) -> BunsenResult<(String, LoadedResourceSet)> {
-    check_fit(fit, factory.lookup(name))?;
-    factory.fetch(name, cache)
 }

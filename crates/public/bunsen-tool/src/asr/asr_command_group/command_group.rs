@@ -6,10 +6,15 @@ use bunsen::errors::BunsenResult;
 use super::asr_live::AsrLiveCommand;
 use super::{
     asr_transcribe::AsrTranscribeCommand,
-    asr_transcribe_fetch::AsrTranscribeFetchCommand,
-    asr_transcribe_list::AsrTranscribeListCommand,
     asr_whisper_inspect::AsrWhisperInspectCommand,
     *,
+};
+use crate::{
+    asr::SpeechTranscribeTask,
+    support::{
+        ModelFetchCommand,
+        ModelListCommand,
+    },
 };
 
 /// `bunsen-tool speech transcribe`'s commands: `run` and `live` transcribe
@@ -38,10 +43,10 @@ pub(super) enum AsrSubCommand {
     /// List the models `--model` can name, their licences and files.
     ///
     /// Each file is marked with whether it is cached.
-    List(AsrTranscribeListCommand),
+    List(ModelListCommand<SpeechTranscribeTask>),
 
     /// Bring every file of the named models into the weights cache.
-    Fetch(AsrTranscribeFetchCommand),
+    Fetch(ModelFetchCommand<SpeechTranscribeTask>),
 
     /// The presets: what each is for, and what it runs.
     Presets(AsrPresetsCommandGroup),

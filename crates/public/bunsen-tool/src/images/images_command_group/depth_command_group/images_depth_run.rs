@@ -24,6 +24,7 @@ use serde::Serialize;
 use crate::{
     images::{
         ImageTask,
+        ImagesDepthTask,
         load_dense_model,
         output::{
             ImagesRun,
@@ -40,7 +41,7 @@ use crate::{
 #[derive(clap::Args, Debug)]
 pub struct ImagesDepthRunCommand {
     #[clap(flatten)]
-    run: ImagesRunArgs,
+    run: ImagesRunArgs<ImagesDepthTask>,
 
     /// The depth map files to write, in `--map-dir`: any of them.
     ///
@@ -201,7 +202,7 @@ impl ImagesDepthRunCommand {
                     policy,
                 },
             model,
-        }) = self.run.start(ImageTask::Depth)?
+        }) = self.run.start()?
         else {
             return Ok(());
         };

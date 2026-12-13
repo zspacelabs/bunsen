@@ -2,10 +2,13 @@
 
 use bunsen::errors::BunsenResult;
 
-use super::{
-    generate_fetch::GenerateFetchCommand,
-    generate_list::GenerateListCommand,
-    generate_run::GenerateRunCommand,
+use super::generate_run::GenerateRunCommand;
+use crate::{
+    generate::LanguageGenerateTask,
+    support::{
+        ModelFetchCommand,
+        ModelListCommand,
+    },
 };
 
 /// `bunsen-tool language generate`'s commands: a text continued by a base
@@ -28,10 +31,10 @@ pub enum GenerateSubCommand {
     ///
     /// Each one's origin, and each of its files' path in its repo and whether
     /// it is cached.
-    List(GenerateListCommand),
+    List(ModelListCommand<LanguageGenerateTask>),
 
     /// Brings every file of the named checkpoints into the weights cache.
-    Fetch(GenerateFetchCommand),
+    Fetch(ModelFetchCommand<LanguageGenerateTask>),
 }
 
 impl GenerateCommandGroup {

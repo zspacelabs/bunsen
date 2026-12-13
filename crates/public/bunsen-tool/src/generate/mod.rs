@@ -2,11 +2,11 @@
 //! base model's prompt in, its continuation out, as `bunsen-tool language
 //! generate` runs it.
 //!
-//! - [`generate_menu`]: the checkpoints it chooses among, a family's or every
-//!   family's that continues text ([`LmFamily`](crate::chat::LmFamily): `OLMo`
-//!   (Olmicro, and its training checkpoints as `row@revision`), Llama, Qwen3,
-//!   Qwen3.5 and Gemma, a template or not); [`text_model`], a loaded one as a
-//!   chat model that continues text.
+//! - [`LanguageGenerateTask`]: the checkpoints it chooses among, a family's or
+//!   every family's that continues text ([`LmFamily`](crate::chat::LmFamily):
+//!   `OLMo` (Olmicro, and its training checkpoints as `row@revision`), Llama,
+//!   Qwen3, Qwen3.5 and Gemma, a template or not); [`text_model`], a loaded one
+//!   as a chat model that continues text.
 //! - [`PlainText`]: the prompt as it is, encoded: the
 //!   [`ChatRenderer`](crate::chat::ChatRenderer) a continuation runs a
 //!   [`ChatSession`](crate::chat::ChatSession) through, in place of a chat

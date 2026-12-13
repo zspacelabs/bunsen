@@ -1,53 +1,42 @@
-//! How `decide` chooses a checkpoint, on the catalog pipeline.
+//! How `decide` chooses a checkpoint: [`LanguageDecideTask`].
 use bunsen::{
+    data::builds::KitFactory,
     errors::BunsenResult,
     kits::language::decision::laya::pretrained::{
         DEFAULT_LAYA_MODEL,
+        LAYA_KIT,
         default_laya_factory,
     },
 };
-use bunsen_app::catalog::SelectionFlags;
 
-use crate::support::{
-    ModelFit,
-    ModelMenu,
-};
+use crate::support::ModelTask;
 
-/// `decide`'s defaults: each release group's newest weighted first,
-/// labeled `latest`.
-pub const DECIDE_DEFAULTS: &str = "[{weigh: {by: [{release: latest}]}, as: latest}]";
+/// `language decide`: Laya's checkpoints, the newest release first.
+#[derive(Debug)]
+pub struct LanguageDecideTask;
 
-/// `decide`'s menu: Laya's listed builds, [`DECIDE_DEFAULTS`], and
-/// `default`, [`DEFAULT_LAYA_MODEL`].
-///
-/// # Errors
-/// As the Laya factory's.
-pub fn decide_menu() -> BunsenResult<ModelMenu> {
-    let builds = default_laya_factory()?
-        .list()
-        .into_iter()
-        .map(|(_, row)| (row, ()))
-        .collect();
-    Ok(ModelMenu::new(
-        "language decide",
-        DECIDE_DEFAULTS,
-        DEFAULT_LAYA_MODEL,
-        builds,
-    ))
-}
+impl ModelTask for LanguageDecideTask {
+    type Family = ();
 
-/// The Laya checkpoint `names` (each `--model`) and `flags` (the selection
-/// and preset flags) choose from [`decide_menu`], held to `fit`
-/// ([`ModelMenu::with_fit`]), as [`ModelMenu::choose`].
-///
-/// # Errors
-/// As [`ModelMenu::choose`] and [`decide_menu`].
-pub fn choose_decide_model(
-    names: &[String],
-    flags: &SelectionFlags,
-    fit: Option<ModelFit>,
-) -> BunsenResult<String> {
-    Ok(decide_menu()?.with_fit(fit).choose(names, flags)?.spec())
+    const COMMAND: &'static str = "language decide";
+    /// Each release group's newest weighted first, labeled `latest`.
+    const DEFAULTS: &'static str = "[{weigh: {by: [{release: latest}]}, as: latest}]";
+
+    fn families() -> BunsenResult<Vec<()>> {
+        Ok(vec![()])
+    }
+
+    fn family_name((): ()) -> &'static str {
+        LAYA_KIT
+    }
+
+    fn kits((): ()) -> BunsenResult<Vec<Box<dyn KitFactory>>> {
+        Ok(vec![Box::new(default_laya_factory()?)])
+    }
+
+    fn default_model(_: Option<()>) -> BunsenResult<String> {
+        Ok(DEFAULT_LAYA_MODEL.to_string())
+    }
 }
 
 #[cfg(test)]
@@ -57,7 +46,7 @@ mod tests {
 
     fn choose_with(argv: &[&str]) -> BunsenResult<String> {
         let choose = choose_args(argv);
-        choose_decide_model(&choose.model, &choose.flags(&[])?, None)
+        Ok(LanguageDecideTask::choose(None, &choose.model, &choose.flags(&[])?, None)?.spec())
     }
 
     fn choose(argv: &[&str]) -> String {

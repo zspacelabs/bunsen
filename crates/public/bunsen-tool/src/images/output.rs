@@ -7,6 +7,7 @@ use std::{
         BTreeSet,
         HashMap,
     },
+    marker::PhantomData,
     path::{
         Path,
         PathBuf,
@@ -34,14 +35,19 @@ use safetensors::{
 };
 
 use crate::{
-    images::ImageTask,
-    support::ChooseArgs,
+    images::ImagesTaskKind,
+    support::{
+        ChooseArgs,
+        FamilyParser,
+        ModelTask,
+        hides_family,
+    },
 };
 
 /// An image run's flags, for `#[command(flatten)]`: the run's, the model's
-/// choice, and the image files.
+/// choice among task `T`'s kits, and the image files.
 #[derive(clap::Args, Debug)]
-pub struct ImagesRunArgs {
+pub struct ImagesRunArgs<T: ImagesTaskKind> {
     /// Logging, the cache, the device and the load floor.
     #[clap(flatten)]
     pub run: ModelRunArgs,
@@ -50,6 +56,15 @@ pub struct ImagesRunArgs {
     /// `--select`; the task's default when nothing is named.
     #[clap(flatten)]
     pub choose: ChooseArgs,
+
+    /// The kit the checkpoint is chosen among; every kit's when omitted.
+    ///
+    /// Its default checkpoint when nothing is named.
+    #[arg(long, value_parser = FamilyParser::<T>::new(), hide = hides_family::<T>())]
+    pub family: Option<&'static str>,
+
+    #[clap(skip)]
+    task: PhantomData<T>,
 
     /// The image files (JPEG, PNG or GIF).
     pub images: Vec<PathBuf>,
@@ -64,23 +79,21 @@ pub struct ImagesRun {
     pub model: String,
 }
 
-impl ImagesRunArgs {
-    /// Starts the run for `task`: logging at `Warn`; `--select-help` and
-    /// `--model list` answered over the task's menu ([`ImageTask::menu`]),
+impl<T: ImagesTaskKind> ImagesRunArgs<T> {
+    /// Starts the run: logging at `Warn`; `--select-help` and `--model list`
+    /// answered over the task's menu ([`ModelTask::menu`]), `--family`'s kit's
+    /// or every kit's,
     /// `None` when they were; else the cache and the device, and the model
     /// the flags choose, held to the device.
     ///
     /// # Errors
     /// [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal) for a run with no
     /// image file; as [`ModelRunArgs::open`] and [`ChooseArgs::choose`].
-    pub fn start(
-        &self,
-        task: ImageTask,
-    ) -> BunsenResult<Option<ImagesRun>> {
+    pub fn start(&self) -> BunsenResult<Option<ImagesRun>> {
         self.run
             .init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         if self.choose.answer_early_on(
-            || task.menu(),
+            || T::menu(self.family),
             &self.run.device,
             self.run.load_policy(),
             &[],
@@ -92,7 +105,7 @@ impl ImagesRunArgs {
         }
         let run = self.run.open()?;
         let fit = self.choose.fit(&run.device, run.policy);
-        let model = self.choose.choose(task.menu()?, &[], fit)?.spec;
+        let model = self.choose.choose(T::menu(self.family)?, &[], fit)?.spec;
         Ok(Some(ImagesRun { run, model }))
     }
 }

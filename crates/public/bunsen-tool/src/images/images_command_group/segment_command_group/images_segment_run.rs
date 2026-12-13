@@ -27,6 +27,7 @@ use serde::Serialize;
 use crate::{
     images::{
         ImageTask,
+        ImagesSegmentTask,
         load_dense_model,
         output::{
             ImagesRun,
@@ -42,7 +43,7 @@ use crate::{
 #[derive(clap::Args, Debug)]
 pub struct ImagesSegmentRunCommand {
     #[clap(flatten)]
-    run: ImagesRunArgs,
+    run: ImagesRunArgs<ImagesSegmentTask>,
 
     /// The class map files to write, in `--map-dir`: any of them.
     ///
@@ -198,7 +199,7 @@ impl ImagesSegmentRunCommand {
                     policy,
                 },
             model,
-        }) = self.run.start(ImageTask::Segment)?
+        }) = self.run.start()?
         else {
             return Ok(());
         };

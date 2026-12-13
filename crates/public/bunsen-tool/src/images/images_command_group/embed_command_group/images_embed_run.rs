@@ -12,7 +12,7 @@ use bunsen::{
 use bunsen_app::run::ModelRun;
 
 use crate::images::{
-    ImageTask,
+    ImagesEmbedTask,
     load_image_model,
     output::{
         ImagesRun,
@@ -25,7 +25,7 @@ use crate::images::{
 #[derive(clap::Args, Debug)]
 pub struct ImagesEmbedRunCommand {
     #[clap(flatten)]
-    run: ImagesRunArgs,
+    run: ImagesRunArgs<ImagesEmbedTask>,
 
     /// The safetensors file to write.
     ///
@@ -46,7 +46,7 @@ impl ImagesEmbedRunCommand {
                     policy,
                 },
             model,
-        }) = self.run.start(ImageTask::Classify)?
+        }) = self.run.start()?
         else {
             return Ok(());
         };

@@ -7,9 +7,8 @@
 //! - [`TtsModelArgs`]: the flags that choose and load a checkpoint;
 //!   [`TtsAnnotationArgs`] and [`TtsVoiceOutArgs`], a cloned voice's reference
 //!   and its file.
-//! - [`choose_tts_model`]: the checkpoint `--model` and the selection flags
-//!   choose among every family's builds ([`tts_menu`]), or one family's
-//!   (`--family`).
+//! - [`SpeechSpeakTask`]: the checkpoints `--model` and the selection flags
+//!   choose among, every family's builds, or one family's (`--family`).
 
 mod family;
 #[cfg(feature = "live")]

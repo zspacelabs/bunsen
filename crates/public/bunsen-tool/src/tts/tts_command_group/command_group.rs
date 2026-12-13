@@ -6,10 +6,15 @@ use super::{
     tts_build_voice::TtsBuildVoiceCommand,
     tts_clone::TtsCloneCommand,
     tts_collect_voice::TtsCollectVoiceCommand,
-    tts_fetch::TtsFetchCommand,
-    tts_list::TtsListCommand,
     tts_run::TtsRunCommand,
     tts_voices::TtsVoicesCommand,
+};
+use crate::{
+    support::{
+        ModelFetchCommand,
+        ModelListCommand,
+    },
+    tts::SpeechSpeakTask,
 };
 
 /// `bunsen-tool speech speak`'s commands: text to speech with every TTS
@@ -44,10 +49,10 @@ pub enum TtsSubCommand {
     ///
     /// Each one's origin, and each of its files' path in its repo and whether
     /// it is cached.
-    List(TtsListCommand),
+    List(ModelListCommand<SpeechSpeakTask>),
 
     /// Brings every file of the named checkpoints into the weights cache.
-    Fetch(TtsFetchCommand),
+    Fetch(ModelFetchCommand<SpeechSpeakTask>),
 
     /// Collects reference clips into a voice reference, for any model to clone.
     ///

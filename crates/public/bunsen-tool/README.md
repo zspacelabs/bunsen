@@ -3366,13 +3366,17 @@ bunsen-tool images classify run --model timm/resnet50.a1_in1k -k 3 cat.jpg dog.p
 
 `--model` takes a catalog name (`images classify list` shows them, by family: the ResNets, torchvision's and timm's hub
 repos; the ViTs, the DeiTs and the Swins, V1 and V2, timm's), or a build of a catalog extension (`images probe` writes
-one for a timm hub repo of any family's architectures); the default is `timm/resnet50.a1_in1k`. `--format json` prints JSON. `images embed run` writes the
-images' pooled features (the model's pre-logits) as one safetensors file; it also takes the headless towers, which
-`images classify` refuses (DINO's, MAE's):
+one for a timm hub repo of any family's architectures); the default is `timm/resnet50.a1_in1k`. `--format json` prints
+JSON. `--family <kit>` (`resnet`, `vit`, `swin-v2`, ...) scopes `run`, `list` and `fetch` to one kit's checkpoints, and a
+`run` without `--model` takes that kit's default: the task's when the kit lists it, else its first. Every image task takes
+it. `images embed run` writes the images' pooled features (the model's pre-logits) as one safetensors file; it also
+takes the headless towers, which `images classify` refuses (DINO's, MAE's). `images embed list` and `images embed fetch`
+are its checkpoints, classify's:
 
 ```sh
 bunsen-tool images embed run -o features.safetensors cat.jpg dog.png
 bunsen-tool images embed run --model timm/vit_small_patch16_224.dino -o dino.safetensors cat.jpg
+bunsen-tool images classify list --family vit
 ```
 
 ### images detect

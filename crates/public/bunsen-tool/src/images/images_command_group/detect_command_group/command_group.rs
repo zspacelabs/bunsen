@@ -3,10 +3,12 @@
 use bunsen::errors::BunsenResult;
 
 use super::images_detect_run::ImagesDetectRunCommand;
-use crate::images::{
-    ImageTask,
-    ImagesModelFetchCommand,
-    ImagesModelListCommand,
+use crate::{
+    images::ImagesDetectTask,
+    support::{
+        ModelFetchCommand,
+        ModelListCommand,
+    },
 };
 
 /// `bunsen-tool images detect`'s commands: image files to the objects in them
@@ -31,10 +33,10 @@ pub enum ImagesDetectSubCommand {
     ///
     /// Each one's origin, and each of its files' path and whether it is
     /// cached.
-    List(ImagesModelListCommand),
+    List(ModelListCommand<ImagesDetectTask>),
 
     /// Brings every file of the named checkpoints into the weights cache.
-    Fetch(ImagesModelFetchCommand),
+    Fetch(ModelFetchCommand<ImagesDetectTask>),
 }
 
 impl ImagesDetectCommandGroup {
@@ -42,8 +44,8 @@ impl ImagesDetectCommandGroup {
     pub fn run(&self) -> BunsenResult<()> {
         match &self.command {
             ImagesDetectSubCommand::Run(cmd) => cmd.run(),
-            ImagesDetectSubCommand::List(cmd) => cmd.run(ImageTask::Detect),
-            ImagesDetectSubCommand::Fetch(cmd) => cmd.run(ImageTask::Detect),
+            ImagesDetectSubCommand::List(cmd) => cmd.run(),
+            ImagesDetectSubCommand::Fetch(cmd) => cmd.run(),
         }
     }
 }

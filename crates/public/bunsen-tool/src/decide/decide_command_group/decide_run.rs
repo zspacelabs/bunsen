@@ -33,10 +33,11 @@ use burn::tensor::Device;
 use log::LevelFilter;
 
 use crate::{
-    decide::decide_menu,
+    decide::LanguageDecideTask,
     support::{
         ChooseArgs,
         Format,
+        ModelTask,
         file_or_stdin,
     },
 };
@@ -67,7 +68,7 @@ impl DecideRunCommand {
         self.run
             .init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         if self.choose.answer_early_on(
-            decide_menu,
+            || LanguageDecideTask::menu(None),
             &self.run.device,
             self.run.load_policy(),
             &[],
@@ -82,7 +83,11 @@ impl DecideRunCommand {
         } = self.run.open()?;
         let model = self
             .choose
-            .choose(decide_menu()?, &[], self.choose.fit(&device, policy))?
+            .choose(
+                LanguageDecideTask::menu(None)?,
+                &[],
+                self.choose.fit(&device, policy),
+            )?
             .spec;
         let construct = default_laya_factory()?.load_construct(&model, &cache, &device, policy)?;
         let answers = decide(&construct, &request, &device)?;

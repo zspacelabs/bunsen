@@ -6,7 +6,8 @@ use super::*;
 use crate::images::ImagesProbeCommand;
 
 /// `bunsen-tool images`'s commands, one per task: `images classify
-/// <run|list|fetch>` (top classes), `images embed run` (pooled features),
+/// <run|list|fetch>` (top classes), `images embed <run|list|fetch>` (pooled
+/// features),
 /// `images detect <run|list|fetch>` (objects), `images segment
 /// <run|list|fetch>` (a class per pixel), `images depth <run|list|fetch>` (a
 /// depth per pixel), and `images probe` (a catalog extension for a timm
@@ -29,7 +30,8 @@ pub enum ImagesSubCommand {
     /// Image features with a timm, torchvision or YOLO checkpoint.
     ///
     /// Image files to their pooled features, written as safetensors (`images
-    /// embed run`).
+    /// embed run`); and the checkpoints (`images embed list`, `images embed
+    /// fetch`).
     Embed(ImagesEmbedCommandGroup),
 
     /// Object detection with a YOLO detector.
