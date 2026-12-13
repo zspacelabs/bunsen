@@ -304,16 +304,22 @@ pub mod testing {
     };
 
     /// `yaml`'s contracts as lines, one per slot, after it loads as a base
-    /// catalog: `{contract}: {slot} [{formats}]` for a resource slot,
+    /// catalog with bunsen's formats
+    /// ([`builtin_formats`](crate::data::catalog::builtin::builtin_formats)),
+    /// so each slot's formats are declared ones:
+    /// `{contract}: {slot} [{formats}]` for a resource slot,
     /// `{contract}: {slot}: {type}` for an argument slot, a `?` after an
     /// optional slot's name, and `{contract}: abstract` for an abstract
     /// contract; a variant's contract is its path (`qwen3-asr/stated`).
     pub fn contract_lines(yaml: &'static str) -> Vec<String> {
         let section = contracts_section(&[KitCatalogContract { kit: "test", yaml }]).unwrap();
-        let catalog = BunsenCatalog::from_node(OrderedNode::Map(alloc::vec![(
-            "$contracts".to_string(),
-            section,
-        )]))
+        let catalog = BunsenCatalog::from_node(OrderedNode::Map(alloc::vec![
+            ("$contracts".to_string(), section),
+            (
+                "$formats".to_string(),
+                crate::data::catalog::builtin::builtin_formats().unwrap()
+            ),
+        ]))
         .unwrap();
         let mut stack = BunsenCatalogStack::new();
         stack.push("contracts", None, catalog.clone()).unwrap();

@@ -43,6 +43,19 @@ use crate::{
     support::merge_patch,
 };
 
+/// The sections the builder gives the base layer, which no source writes:
+/// the kits' contracts and the loaders' formats.
+#[derive(Clone, Debug)]
+pub struct BaseSections {
+    /// The `$contracts` section
+    /// ([`contracts_section`](crate::kits::support::pretrained::catalog_contracts::contracts_section)).
+    pub contracts: OrderedNode,
+
+    /// The `$formats` section
+    /// ([`builtin_formats`](crate::data::catalog::builtin::builtin_formats)).
+    pub formats: OrderedNode,
+}
+
 /// The builder key that names the glob of a repo's branches a `$revisions`
 /// table's `$at` was written from.
 pub const BRANCHES: &str = "$branches";
@@ -170,8 +183,8 @@ impl<'a> CatalogLayerBuilder<'a> {
         Err(errors.join("; "))
     }
 
-    /// Builds the layer `source` writes. `contracts`, for the base layer,
-    /// is the `$contracts` section it is given; a source never writes one.
+    /// Builds the layer `source` writes. `base`, for the base layer, is the
+    /// sections it is given; a source never writes them.
     ///
     /// # Errors
     /// What is wrong with the source, or what the remotes don't agree with,
@@ -179,30 +192,33 @@ impl<'a> CatalogLayerBuilder<'a> {
     pub fn build(
         &mut self,
         source: OrderedNode,
-        contracts: Option<OrderedNode>,
+        base: Option<BaseSections>,
     ) -> BunsenResult<OrderedNode> {
-        self.try_build(source, contracts)
-            .map_err(BunsenError::policy)
+        self.try_build(source, base).map_err(BunsenError::policy)
     }
 
     fn try_build(
         &mut self,
         mut source: OrderedNode,
-        contracts: Option<OrderedNode>,
+        base: Option<BaseSections>,
     ) -> Result<OrderedNode, String> {
         let OrderedNode::Map(root) = &mut source else {
             return Err("a source is a map".into());
         };
-        if root.iter().any(|(k, _)| k == "$contracts") {
-            return Err(
-                "a source writes no `$contracts`: the builder gives the base layer the kits' \
-                 contracts"
-                    .into(),
-            );
+        for (section, given) in [
+            ("$contracts", "the kits' contracts"),
+            ("$formats", "the formats"),
+        ] {
+            if root.iter().any(|(k, _)| k == section) {
+                return Err(format!(
+                    "a source writes no `{section}`: the builder gives the base layer {given}"
+                ));
+            }
         }
-        if let Some(contracts) = contracts {
+        if let Some(base) = base {
             let at = usize::from(root.first().is_some_and(|(k, _)| k == "$description"));
-            root.insert(at, ("$contracts".to_string(), contracts));
+            root.insert(at, ("$formats".to_string(), base.formats));
+            root.insert(at, ("$contracts".to_string(), base.contracts));
         }
 
         let mut pending = Vec::new();
@@ -1209,18 +1225,21 @@ o:
         assert_eq!(value(&built, "o/m/checkpoint/$dtype"), "bfloat16");
     }
 
-    /// The base layer is given its `$contracts` after its description.
+    /// The base layer is given its `$contracts` and `$formats` after its
+    /// description.
     #[test]
-    fn test_the_base_layer_takes_the_contracts() {
+    fn test_the_base_layer_takes_the_contracts_and_formats() {
         let node = OrderedNode::from_yaml("$description: \"Base.\"\n").unwrap();
         let contracts = OrderedNode::from_yaml("c: { $kind: contract, $description: C. }").unwrap();
+        let formats = OrderedNode::from_yaml("f: { $description: F., $files: [\"*.f\"] }").unwrap();
         let built = CatalogLayerBuilder::new(&fake(), false)
-            .build(node, Some(contracts))
+            .build(node, Some(BaseSections { contracts, formats }))
             .unwrap();
         let OrderedNode::Map(entries) = &built else {
             unreachable!()
         };
         assert_eq!(entries[1].0, "$contracts");
+        assert_eq!(entries[2].0, "$formats");
     }
 
     #[test]

@@ -314,6 +314,10 @@ mod tests {
     const SHA_SHARED: &str = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
 
     const PRELUDE: &str = r#"
+$formats:
+  safetensors: { $description: "A safetensors file.", $files: ["*.safetensors"] }
+  safetensors-index: { $description: "A safetensors index.", $files: ["*.safetensors.index.json"] }
+  json: { $description: "A JSON document.", $files: ["*.json"] }
 $contracts:
   demo-lm:
     $kind: contract

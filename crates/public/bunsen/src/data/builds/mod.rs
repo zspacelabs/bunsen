@@ -158,6 +158,8 @@
 //! stack.push_yaml(
 //!     "prelude",
 //!     r#"
+//! $formats:
+//!   text: { $description: "A text file.", $files: ["*.txt"] }
 //! $contracts:
 //!   greeting:
 //!     $kind: contract

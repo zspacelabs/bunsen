@@ -1212,6 +1212,11 @@ qwen:
 
     /// A base catalog of variant contracts, typed arguments and a family.
     const VARIANTS: &str = r#"
+$formats:
+  safetensors: { $description: "A safetensors file.", $files: ["*.safetensors"] }
+  archive: { $description: "An archive.", $files: ["*.bin"] }
+  tokenizer.json: { $description: "A tokenizer.", $files: [tokenizer.json] }
+  json: { $description: "A JSON document.", $files: ["*.json"] }
 $contracts:
   asr:
     $kind: contract
@@ -1393,7 +1398,7 @@ lab:
         let base = |contracts: &str| {
             let mut stack = BunsenCatalogStack::new();
             stack
-                .push_yaml("base", &format!("$contracts:\n{contracts}"))
+                .push_yaml("base", &format!("$formats: {{}}\n$contracts:\n{contracts}"))
                 .unwrap_err()
         };
         let restated = base(
@@ -1437,6 +1442,27 @@ lab:
             late.mentions("only the base catalog declares `$contracts`"),
             "{late}"
         );
+        // So too `$formats`; and every format a resource or slot names is one.
+        let unformatted = BunsenCatalogStack::new()
+            .push_yaml("base", "$contracts: {}\n")
+            .unwrap_err();
+        assert!(
+            unformatted.mentions("the base catalog declares `$formats`"),
+            "{unformatted}"
+        );
+        let late = refused("$formats: {}\n");
+        assert!(
+            late.mentions("only the base catalog declares `$formats`"),
+            "{late}"
+        );
+        let unknown = refused(
+            "z: { $kind: resource, $file: z.bin, $format: zip, $sources: [{ $url: \"https://x/z\" }] }\n",
+        );
+        assert!(unknown.mentions("no format `zip`"), "{unknown}");
+        let slot = base(
+            "  a: { $kind: contract, $description: \"A.\", $resources: { w: { $format: [zip] } } }\n",
+        );
+        assert!(slot.mentions("no format `zip`"), "{slot}");
         let misplaced = refused("c: { $kind: contract, $description: \"C.\" }\n");
         assert!(
             misplaced.mentions("in the base catalog's `$contracts`"),
