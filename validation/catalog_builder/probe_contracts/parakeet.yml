@@ -5,7 +5,6 @@ parakeet:
   $facet: family
   $description: NVIDIA's Parakeet TDT speech recognizers.
   $requires:
-    - language
     - translate
     - parameters
 fermion:
@@ -51,9 +50,33 @@ nvidia:
     $join:
       - parakeet
     parameters: 600000000
+    # The card's 25 European languages.
     language:
       - en
-      - "*"
+      - es
+      - fr
+      - de
+      - bg
+      - hr
+      - cs
+      - da
+      - nl
+      - et
+      - fi
+      - el
+      - hu
+      - it
+      - lv
+      - lt
+      - mt
+      - pl
+      - pt
+      - ro
+      - sk
+      - sl
+      - sv
+      - ru
+      - uk
     translate: false
     scores:
       wer.en: 6.32

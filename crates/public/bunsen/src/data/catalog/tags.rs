@@ -184,7 +184,7 @@ fn describe(ty: &ResolvedType) -> String {
             Primitive::Count => "a whole number".into(),
             Primitive::Number => "a number".into(),
             Primitive::Text => "text".into(),
-            Primitive::Languages => "a non-empty list of language tags (or `*`)".into(),
+            Primitive::Languages => "a non-empty list of BCP 47 language tags".into(),
             Primitive::Object => "an object".into(),
         },
         ResolvedType::List(_) => "a list".into(),
@@ -193,13 +193,13 @@ fn describe(ty: &ResolvedType) -> String {
     }
 }
 
-/// Whether `s` is shaped like a BCP 47 language tag, or is `*`.
+/// Whether `s` is shaped like a BCP 47 language tag (`en`, `zh-Hans`): what
+/// a `$languages` value lists.
 fn is_language(s: &str) -> bool {
-    s == "*"
-        || (!s.is_empty()
-            && s.split('-').all(|part| {
-                (1..=8).contains(&part.len()) && part.chars().all(|c| c.is_ascii_alphanumeric())
-            }))
+    !s.is_empty()
+        && s.split('-').all(|part| {
+            (1..=8).contains(&part.len()) && part.chars().all(|c| c.is_ascii_alphanumeric())
+        })
 }
 
 /// The tag a used axis implies on a build.
@@ -247,7 +247,8 @@ mod tests {
         assert!(check_value(&p(Primitive::Count), &json!(-1)).is_err());
         assert!(check_value(&p(Primitive::Count), &json!(1.5)).is_err());
         assert!(check_value(&p(Primitive::Number), &json!(1.5)).is_ok());
-        assert!(check_value(&p(Primitive::Languages), &json!(["en", "zh-Hans", "*"])).is_ok());
+        assert!(check_value(&p(Primitive::Languages), &json!(["en", "zh-Hans"])).is_ok());
+        assert!(check_value(&p(Primitive::Languages), &json!(["en", "*"])).is_err());
         assert!(check_value(&p(Primitive::Languages), &json!([])).is_err());
         assert!(check_value(&p(Primitive::Languages), &json!(["en us"])).is_err());
         let scores = ResolvedType::Map(Box::new(p(Primitive::Number)));

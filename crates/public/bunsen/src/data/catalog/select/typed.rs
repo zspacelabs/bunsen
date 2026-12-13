@@ -4,21 +4,21 @@
 use serde_json::Value;
 
 /// How a requested language matches a build's languages, best first
-/// (RFC 4647).
+/// (RFC 4647). A build may handle a language it doesn't list, less well, so
+/// every build matches every language, if only as [`Unlisted`](Self::Unlisted).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum LanguageMatch {
     /// A tag the request filters to (`en` matches `en`, `en-US`).
     Filtered,
     /// A tag matched only once the request is truncated (`en-GB` to `en`).
     Truncated,
-    /// Only the build's `"*"`: unspecified other languages.
-    Wildcard,
-    /// None of the build's languages.
-    Missed,
+    /// None of the build's languages, or a build that lists none.
+    Unlisted,
 }
 
-/// `request` (a BCP 47 tag, or `"*"`) against a `languages` value,
-/// case-insensitively.
+/// `request` (a BCP 47 tag, or `"*"` for any language) against a
+/// `languages` value, case-insensitively. Any build is a `Filtered` match
+/// for `"*"`.
 pub fn match_language(
     request: &str,
     languages: &Value,
@@ -33,23 +33,13 @@ pub fn match_language(
         _ => Vec::new(),
     };
     let request = request.to_ascii_lowercase();
-    let wildcard = tags.iter().any(|t| t == "*");
-    let named: Vec<&str> = tags
-        .iter()
-        .map(String::as_str)
-        .filter(|t| *t != "*")
-        .collect();
     if request == "*" {
-        return if tags.is_empty() {
-            LanguageMatch::Missed
-        } else {
-            LanguageMatch::Filtered
-        };
+        return LanguageMatch::Filtered;
     }
     let filters = |range: &str, tag: &str| {
         tag == range || (tag.starts_with(range) && tag.as_bytes().get(range.len()) == Some(&b'-'))
     };
-    if named.iter().any(|t| filters(&request, t)) {
+    if tags.iter().any(|t| filters(&request, t)) {
         return LanguageMatch::Filtered;
     }
     let mut range = request.as_str();
@@ -60,15 +50,11 @@ pub fn match_language(
         {
             range = &range[..cut];
         }
-        if named.contains(&range) {
+        if tags.iter().any(|t| t == range) {
             return LanguageMatch::Truncated;
         }
     }
-    if wildcard {
-        LanguageMatch::Wildcard
-    } else {
-        LanguageMatch::Missed
-    }
+    LanguageMatch::Unlisted
 }
 
 #[cfg(test)]
@@ -78,16 +64,16 @@ mod tests {
     use super::*;
 
     /// A request matches a listed tag it filters to (`Filtered`: `zh` to
-    /// `zh-Hans`), one it reaches once truncated (`Truncated`), only the
-    /// list's `*` (`Wildcard`), or nothing (`Missed`).
+    /// `zh-Hans`), one it reaches once truncated (`Truncated`), or none
+    /// (`Unlisted`); `*` matches any list.
     #[test]
     fn test_language_matching() {
-        let langs = json!(["en", "zh-Hans", "*"]);
+        let langs = json!(["en", "zh-Hans"]);
         assert_eq!(match_language("en", &langs), LanguageMatch::Filtered);
         assert_eq!(match_language("zh", &langs), LanguageMatch::Filtered);
         assert_eq!(match_language("en-GB", &langs), LanguageMatch::Truncated);
-        assert_eq!(match_language("fr", &langs), LanguageMatch::Wildcard);
-        assert_eq!(match_language("fr", &json!(["en"])), LanguageMatch::Missed);
+        assert_eq!(match_language("fr", &langs), LanguageMatch::Unlisted);
+        assert_eq!(match_language("*", &langs), LanguageMatch::Filtered);
         assert_eq!(
             match_language("de-x-y", &json!(["de"])),
             LanguageMatch::Truncated

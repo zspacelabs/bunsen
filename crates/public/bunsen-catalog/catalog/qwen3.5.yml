@@ -13,7 +13,6 @@ qwen:
       - instruct
       - thinking
       - reasoning
-      - language
       - parameters
     qwen3.5:
       $kind: template_class
@@ -165,7 +164,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 800000000
       $presets:
         $common:
@@ -246,7 +244,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 800000000
       reasoning: false
       $presets:
@@ -324,7 +321,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 2000000000
       $presets:
         $common:
@@ -405,7 +401,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 2000000000
       reasoning: false
       $presets:
@@ -483,7 +478,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 4000000000
       $presets:
         $common:
@@ -567,7 +561,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 4000000000
       reasoning: false
       $presets:
@@ -648,7 +641,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 9000000000
       $presets:
         $common:
@@ -738,7 +730,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 9000000000
       reasoning: false
       $presets:
@@ -827,7 +818,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 27000000000
       $presets:
         $common:
@@ -955,7 +945,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 35000000000
       $presets:
         $common:
@@ -1090,7 +1079,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 35000000000
       reasoning: false
       $presets:
@@ -1209,7 +1197,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 125086497008
       $presets:
         $common:
@@ -1421,7 +1408,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 403397928944
       $presets:
         $common:

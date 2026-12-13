@@ -13,7 +13,6 @@ qwen:
       - instruct
       - thinking
       - reasoning
-      - language
       - parameters
     common:
       $kind: template_class
@@ -84,7 +83,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 600000000
       $presets:
         $common:
@@ -167,7 +165,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 600000000
       reasoning: false
       $presets:
@@ -253,7 +250,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 1700000000
       $presets:
         $common:
@@ -343,7 +339,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 1700000000
       reasoning: false
       $presets:
@@ -429,7 +424,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 4000000000
       $presets:
         $common:
@@ -522,7 +516,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 4000000000
       reasoning: false
       $presets:
@@ -621,7 +614,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 4000000000
       reasoning: false
       $presets:
@@ -724,7 +716,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 4000000000
       reasoning: true
       $presets:
@@ -824,7 +815,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 8000000000
       $presets:
         $common:
@@ -923,7 +913,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 8000000000
       reasoning: false
       $presets:
@@ -1026,7 +1015,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 30000000000
       $presets:
         $common:
@@ -1158,7 +1146,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 30000000000
       reasoning: false
       $presets:
@@ -1297,7 +1284,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 30000000000
       reasoning: false
       $presets:
@@ -1440,7 +1426,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 30000000000
       reasoning: true
       $presets:
@@ -1581,7 +1566,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 30000000000
       reasoning: false
       $presets:
@@ -1721,7 +1705,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 235093634560
       $presets:
         $common:
@@ -2160,7 +2143,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 480154875392
       reasoning: false
       $presets:
@@ -2975,7 +2957,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 4000000000
       $presets:
         $common:
@@ -3071,7 +3052,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 600000000
       reasoning: false
       $presets:
@@ -3161,7 +3141,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 4000000000
       reasoning: false
       $presets:
@@ -3261,7 +3240,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 8000000000
       reasoning: false
       $presets:

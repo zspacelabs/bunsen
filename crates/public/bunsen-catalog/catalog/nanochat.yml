@@ -8,7 +8,6 @@ nanochat:
     - instruct
     - thinking
     - reasoning
-    - language
     - parameters
 nanochat-students:
   $kind: namespace

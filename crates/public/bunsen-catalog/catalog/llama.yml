@@ -12,7 +12,6 @@ meta:
       - instruct
       - thinking
       - reasoning
-      - language
       - parameters
     llama:
       $kind: template_class

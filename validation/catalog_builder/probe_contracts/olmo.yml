@@ -16,7 +16,6 @@ allenai:
       - instruct
       - thinking
       - reasoning
-      - language
       - parameters
     olmicro:
       $kind: template_class
@@ -1949,7 +1948,6 @@ allenai:
       - instruct
       - thinking
       - reasoning
-      - language
       - parameters
     olmoe:
       $kind: template_class

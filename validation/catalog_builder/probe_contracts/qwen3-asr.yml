@@ -5,7 +5,6 @@ qwen3-asr:
   $facet: family
   $description: Qwen's Qwen3-ASR speech recognizers.
   $requires:
-    - language
     - translate
     - parameters
 fermion:
@@ -214,10 +213,38 @@ qwen:
     $join:
       - qwen3-asr
     parameters: 800000000
+    # The card's 30 languages.
     language:
-      - en
       - zh
-      - "*"
+      - en
+      - yue
+      - ar
+      - de
+      - fr
+      - es
+      - pt
+      - id
+      - it
+      - ko
+      - ru
+      - th
+      - vi
+      - ja
+      - tr
+      - hi
+      - ms
+      - nl
+      - sv
+      - da
+      - fi
+      - pl
+      - cs
+      - fil
+      - fa
+      - el
+      - hu
+      - mk
+      - ro
     translate: false
     scores:
       wer.en: 6.31
@@ -255,10 +282,38 @@ qwen:
     $join:
       - qwen3-asr
     parameters: 2000000000
+    # The card's 30 languages.
     language:
-      - en
       - zh
-      - "*"
+      - en
+      - yue
+      - ar
+      - de
+      - fr
+      - es
+      - pt
+      - id
+      - it
+      - ko
+      - ru
+      - th
+      - vi
+      - ja
+      - tr
+      - hi
+      - ms
+      - nl
+      - sv
+      - da
+      - fi
+      - pl
+      - cs
+      - fil
+      - fa
+      - el
+      - hu
+      - mk
+      - ro
     translate: false
     scores:
       wer.en: 5.76

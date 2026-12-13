@@ -17,7 +17,6 @@ qwen:
       $description: "Qwen3 hybrid-thinking chat: thinks by default, can be switched off."
       $contract: qwen3-lm
       instruct: true
-      language: ["*"]
       $presets:
         $common: { generation: { max_new_tokens: 2048 } }
         $axes:

@@ -11,6 +11,7 @@ use serde_json::Value;
 use super::{
     CatalogLayerBuilder,
     CatalogRemote,
+    catalog_layer_builder::canonical_language,
     hub_listing,
 };
 use crate::{
@@ -38,7 +39,7 @@ use crate::{
 pub const PROBED_LAYER: &str = "probed";
 
 /// What the Hub says of a repo at a revision: the commit, and the card's
-/// license.
+/// license and languages.
 #[derive(Debug, Deserialize)]
 struct RepoInfo {
     sha: String,
@@ -49,6 +50,31 @@ struct RepoInfo {
 #[derive(Debug, Deserialize)]
 struct CardData {
     license: Option<String>,
+    /// One language or a list, as a card's metadata writes it.
+    #[serde(default)]
+    language: Option<Value>,
+}
+
+impl CardData {
+    /// The languages the card lists, in its order, as canonical BCP 47 tags
+    /// (its `tl` is `fil`); those that aren't tags (`multilingual`, say) are
+    /// logged and left out.
+    fn languages(&self) -> Vec<String> {
+        let listed: Vec<&str> = match &self.language {
+            Some(Value::String(one)) => vec![one.as_str()],
+            Some(Value::Array(many)) => many.iter().filter_map(Value::as_str).collect(),
+            _ => Vec::new(),
+        };
+        let mut languages: Vec<String> = Vec::new();
+        for listed in listed {
+            match canonical_language(listed) {
+                Ok(tag) if !languages.contains(&tag) => languages.push(tag),
+                Ok(_) => {}
+                Err(e) => log::warn!("the card's language: {e}; left out"),
+            }
+        }
+        languages
+    }
 }
 
 /// What a probe asks of the build it writes, beyond what the repo says.
@@ -74,8 +100,8 @@ pub struct HubProbeRequest {
     /// Its description; when `None`, "`org/repo`, probed."
     pub description: Option<String>,
 
-    /// Tag values, over the class's and the computed ones (`language`,
-    /// `parameters`), in order.
+    /// Tag values, over the class's and the computed ones (`language`, the
+    /// card's, and `parameters`), in order.
     pub tags: Vec<(String, Value)>,
 
     /// Slots bound to the repo's files by hand, `(slot, path)`, over the
@@ -91,20 +117,21 @@ pub struct HubProbeRequest {
 }
 
 /// A Hub repo, at the commit its revision resolves to, as a probe reads it:
-/// its files and its card's license.
+/// its files, and its card's license and languages.
 pub struct HubProbe<'a> {
     remote: &'a dyn CatalogRemote,
     stack: &'a BunsenCatalogStack,
     origin: String,
     repo: HubRepo,
     license: Option<String>,
+    languages: Vec<String>,
     listing: BTreeMap<String, HubEntry>,
 }
 
 impl<'a> HubProbe<'a> {
     /// `repo` (`org/name`) at `revision` (a branch, tag or commit), read
     /// through `remote` from the first of `stack`'s Hub mirrors: the commit
-    /// it resolves to, its card's license, and its files.
+    /// it resolves to, its card's license and languages, and its files.
     ///
     /// # Errors
     /// What the remote answers instead;
@@ -132,6 +159,11 @@ impl<'a> HubProbe<'a> {
             remote,
             stack,
             origin,
+            languages: info
+                .card_data
+                .as_ref()
+                .map(CardData::languages)
+                .unwrap_or_default(),
             license: info.card_data.and_then(|c| c.license),
             repo,
             listing,
@@ -383,7 +415,10 @@ impl<'a> HubProbe<'a> {
             }
         }
 
-        let mut tags: Vec<(String, Value)> = vec![("language".into(), serde_json::json!(["*"]))];
+        let mut tags: Vec<(String, Value)> = Vec::new();
+        if !self.languages.is_empty() {
+            tags.push(("language".into(), serde_json::json!(self.languages)));
+        }
         let checkpoint = resources
             .iter()
             .find(|(slot, _)| slot == "checkpoint")
@@ -795,7 +830,8 @@ mod tests {
             Some("https://huggingface.co/Acme/Qwen3-Tiny")
         );
         assert_eq!(build.tag("parameters"), Some(&serde_json::json!(10)));
-        assert_eq!(build.tag("language"), Some(&serde_json::json!(["*"])));
+        // The card lists none.
+        assert_eq!(build.tag("language"), None);
         assert_eq!(build.tag("family"), Some(&serde_json::json!("qwen/qwen3")));
         assert_eq!(build.tag("publisher"), Some(&serde_json::json!("acme")));
         assert_eq!(
@@ -819,6 +855,39 @@ mod tests {
         );
     }
 
+    /// The card's languages are the build's `language`: one or a list, as
+    /// canonical BCP 47 tags, those that aren't tags left out.
+    #[test]
+    fn test_the_cards_languages_are_the_builds() {
+        let stack = builtin_stack().unwrap();
+        for (card, languages) in [
+            (
+                r#"["en", "de", "tl", "multilingual"]"#,
+                serde_json::json!(["en", "de", "fil"]),
+            ),
+            (r#""fr""#, serde_json::json!(["fr"])),
+        ] {
+            let mut remote = remote();
+            remote.bodies.insert(
+                HubRepo::new("Acme/Qwen3-Tiny", "main").info_url_at(HUB_ORIGIN),
+                format!(r#"{{"sha": "{COMMIT}", "cardData": {{"language": {card}}}}}"#)
+                    .into_bytes(),
+            );
+            let probe = HubProbe::open(&remote, &stack, "Acme/Qwen3-Tiny", "main").unwrap();
+            let mut extended = stack.clone();
+            extended
+                .push(
+                    PROBED_LAYER,
+                    None,
+                    BunsenCatalog::from_node(probe.build(&request()).unwrap()).unwrap(),
+                )
+                .unwrap();
+            let build = extended
+                .resolve_build(&CatalogName::parse("acme/qwen3-tiny").unwrap())
+                .unwrap();
+            assert_eq!(build.tag("language"), Some(&languages), "{card}");
+        }
+    }
     /// A contract whose builds are of several classes needs one named; a
     /// tag the family requires that nothing sets fails the import, naming
     /// it; a name that isn't `publisher/build` is refused.

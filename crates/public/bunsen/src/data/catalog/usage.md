@@ -19,7 +19,7 @@ starts from them in full-name order: Whisper's `openai/...` first):
 | `large-v3` | `openai/whisper` | `multilingual` | | both | 1.55e9 | release 2023-11-06, `timestamps: true` |
 | `large-v3-turbo` | `openai/whisper` | `multilingual` | | transcribe only | 8.09e8 | |
 
-Qwen3's `language` is `["*"]`; Whisper's is `[en, "*"]`. The Qwen3 builds have the contract
+Whisper's `language` is `[en]`; Qwen3 lists none. The Qwen3 builds have the contract
 `qwen3-lm`, the Whisper builds `whisper-asr`. The supplemental catalog
 (`fixtures::supplemented_example_stack()`) adds `qwen3-1.7b`.
 
@@ -544,7 +544,10 @@ chooses.
 | `{exists: true}` | any | has a value |
 
 A build without a value fails every test but `{exists: false}`. A `languages` tag contains a
-language by RFC 4647 filtering: `en` contains `en-US`, not the other way round.
+language by RFC 4647 filtering: `en` contains `en-US`, not the other way round; it contains `*`,
+any language, whatever it lists. A list names the languages a model handles well, never the ones
+it refuses: a model may handle a language it doesn't list, less well, which is what `match`'s
+`else` weighs.
 
 ### Weighing
 
@@ -628,11 +631,11 @@ N` keeps the first N.
 - limit: 2
 # qwen3-0.6b, qwen3-4b-thinking-2507
 
-# British English, accepting builds that list only `en`, and none that merely wildcard it.
+# British English, accepting builds that list only `en`, and none that don't list it.
 - weigh: {by: [{match: {language: en-GB}, truncated: 0.8, else: 0.4}]}
 - keep: {$weight: {ge: 0.5}}
 - order: {desc: $weight}
-# the Whisper builds (0.8 each); Qwen3's `"*"` weighs 0.4, below the cut
+# the Whisper builds (0.8 each); Qwen3, listing no language, weighs 0.4, below the cut
 ```
 
 ## The CLI

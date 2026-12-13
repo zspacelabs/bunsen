@@ -13,7 +13,6 @@ qwen:
       - instruct
       - thinking
       - reasoning
-      - language
       - parameters
     qwen3.5:
       $kind: template_class
@@ -159,7 +158,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 800000000
       $hub:
         $repo: Qwen/Qwen3.5-0.8B
@@ -202,7 +200,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       instruct: false
       reasoning: false
       parameters: 800000000
@@ -250,7 +247,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 2000000000
       $hub:
         $repo: Qwen/Qwen3.5-2B
@@ -293,7 +289,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       instruct: false
       reasoning: false
       parameters: 2000000000
@@ -341,7 +336,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 4000000000
       $hub:
         $repo: Qwen/Qwen3.5-4B
@@ -385,7 +379,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       instruct: false
       reasoning: false
       parameters: 4000000000
@@ -434,7 +427,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 9000000000
       $hub:
         $repo: Qwen/Qwen3.5-9B
@@ -480,7 +472,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       instruct: false
       reasoning: false
       parameters: 9000000000
@@ -532,7 +523,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 27000000000
       $hub:
         $repo: Qwen/Qwen3.5-27B
@@ -591,7 +581,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 35000000000
       $hub:
         $repo: Qwen/Qwen3.5-35B-A3B
@@ -652,7 +641,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       instruct: false
       reasoning: false
       parameters: 35000000000
@@ -714,7 +702,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 125086497008
       $hub:
         $repo: Qwen/Qwen3.5-122B-A10B
@@ -801,7 +788,6 @@ qwen:
       language:
         - en
         - zh
-        - "*"
       parameters: 403397928944
       $hub:
         $repo: Qwen/Qwen3.5-397B-A17B

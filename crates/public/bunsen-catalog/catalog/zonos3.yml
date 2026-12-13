@@ -9,7 +9,6 @@ zyphra:
       and the codec decoder, as Zyphra's transformers packaging ships them."
     $facet: family
     $requires:
-      - language
       - parameters
     zonos3-mini:
       $kind: build
