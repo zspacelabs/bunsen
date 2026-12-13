@@ -191,6 +191,114 @@ mod tests {
         }
     }
 
+    /// Every timm architecture is a template class of its kit's family, in
+    /// the built-in catalog: its contract, its `architecture` tag, and the
+    /// geometry its prefab is; every timm row names its class.
+    #[test]
+    fn test_the_architecture_classes_are_the_prefabs() {
+        use crate::{
+            data::{
+                catalog::{
+                    CatalogName,
+                    builtin_stack,
+                    document::CatalogEntry,
+                },
+                pretrained::Prefabs,
+            },
+            kits::images::classification::{
+                beit::BeitContractConfig,
+                cait::CaitContractConfig,
+                deit::DeiTContractConfig,
+                regnet::RegNetContractConfig,
+                res2net::Res2NetContractConfig,
+                resnest::ResNeStContractConfig,
+                resnet::ResNetContractConfig,
+                resnetv2::ResNetV2ContractConfig,
+                sknet::SKNetContractConfig,
+                swin::{
+                    v1::SwinV1ContractConfig,
+                    v2::SwinV2ContractConfig,
+                },
+                vit::ViTContractConfig,
+                xcit::XcitContractConfig,
+            },
+        };
+
+        fn check<C>(
+            stack: &crate::data::catalog::BunsenCatalogStack,
+            kit: &str,
+        ) -> usize
+        where
+            C: Prefabs + serde::Serialize + serde::de::DeserializeOwned,
+        {
+            for arch in C::prefab_names() {
+                let name = CatalogName::parse(&format!("{kit}/{arch}")).unwrap();
+                let decl = stack
+                    .declaration(&name)
+                    .unwrap_or_else(|| panic!("no class `{name}`"));
+                let CatalogEntry::TemplateClass(class) = decl.body() else {
+                    panic!("`{name}` is not a template class");
+                };
+                // The class's geometry reads as the kit's config, and is the
+                // prefab's, field for field.
+                let geometry: C = serde_json::from_value(class.args["geometry"].clone()).unwrap();
+                assert_eq!(
+                    serde_json::to_value(geometry).unwrap(),
+                    serde_json::to_value(C::prefab(arch).unwrap()).unwrap(),
+                    "{name}"
+                );
+                let resolved = stack.resolve_template_class(&name).unwrap();
+                assert_eq!(
+                    resolved.contract.and_then(|c| c.contract_path()),
+                    Some(format!("{kit}-classifier")),
+                    "{name}"
+                );
+            }
+            C::prefab_names().len()
+        }
+
+        let stack = builtin_stack().unwrap();
+        let classes = check::<ResNetContractConfig>(&stack, "resnet")
+            + check::<RegNetContractConfig>(&stack, "regnet")
+            + check::<ResNetV2ContractConfig>(&stack, "resnetv2")
+            + check::<Res2NetContractConfig>(&stack, "res2net")
+            + check::<ResNeStContractConfig>(&stack, "resnest")
+            + check::<SKNetContractConfig>(&stack, "sknet")
+            + check::<ViTContractConfig>(&stack, "vit")
+            + check::<DeiTContractConfig>(&stack, "deit")
+            + check::<BeitContractConfig>(&stack, "beit")
+            + check::<CaitContractConfig>(&stack, "cait")
+            + check::<XcitContractConfig>(&stack, "xcit")
+            + check::<SwinV1ContractConfig>(&stack, "swin-v1")
+            + check::<SwinV2ContractConfig>(&stack, "swin-v2");
+        assert_eq!(classes, 368);
+
+        // Every timm row names its architecture's class.
+        let timm = stack
+            .of_kind(crate::data::catalog::document::EntryKind::Build)
+            .into_iter()
+            .map(|b| b.name().clone())
+            .filter(|n| n.to_string().starts_with("timm/"));
+        for build in timm {
+            let resolved = stack.resolve_build(&build).unwrap();
+            // The dataset rows timm publishes are no classifier's.
+            if !resolved
+                .contract
+                .as_ref()
+                .and_then(CatalogName::contract_path)
+                .is_some_and(|c| c.ends_with("-classifier"))
+            {
+                continue;
+            }
+            let arch = build.leaf().split('.').next().unwrap().to_string();
+            assert_eq!(
+                resolved.template_chain.last().map(|c| c.leaf().to_string()),
+                Some(arch),
+                "{build}"
+            );
+        }
+    }
+
     /// Every kit is listed once, by its own name, with rows.
     #[test]
     fn test_every_kit_once() {

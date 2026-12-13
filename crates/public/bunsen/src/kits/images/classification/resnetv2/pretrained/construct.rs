@@ -54,6 +54,15 @@ impl ImageKitContract for ResNetV2ContractConfig {
         resnetv2_contract_config(config)
     }
 
+    fn with_timm_config(
+        self,
+        config: &TimmModelConfigMirror,
+    ) -> BunsenResult<Self> {
+        crate::kits::images::classification::resnetv2::interop::timm::with_resnetv2_timm_config(
+            self, config,
+        )
+    }
+
     fn load(
         loaded: &LoadedResourceSet,
         config: &Self,

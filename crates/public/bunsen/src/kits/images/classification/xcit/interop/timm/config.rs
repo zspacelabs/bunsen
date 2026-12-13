@@ -27,7 +27,21 @@ use crate::{
 /// token's or the patch tokens' mean, or an input that isn't square or has
 /// other channels than the architecture's.
 pub fn xcit_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<XcitContractConfig> {
-    let mut contract: XcitContractConfig = timm_prefab(config, "xcit")?;
+    let contract: XcitContractConfig = timm_prefab(config, "xcit")?;
+    with_xcit_timm_config(contract, config)
+}
+
+/// `contract`, an architecture's geometry, with a timm `config.json`'s
+/// per-weights settings onto it: its classes, its pool and its input size. The
+/// architecture's geometry is its template class's, in the catalog.
+///
+/// # Errors
+/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a setting
+/// the kit can't take.
+pub fn with_xcit_timm_config(
+    mut contract: XcitContractConfig,
+    config: &TimmModelConfigMirror,
+) -> BunsenResult<XcitContractConfig> {
     let architecture = config.architecture.as_str();
     if let Some(pool) = config.global_pool.as_deref() {
         contract.global_pool = match TokenPoolKind::from_timm(pool) {

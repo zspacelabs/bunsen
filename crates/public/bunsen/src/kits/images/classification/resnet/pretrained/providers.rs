@@ -142,8 +142,9 @@ mod tests {
         }
     }
 
-    /// A timm row is a timm hub repo of a prefab's architecture: its
-    /// safetensors and its `config.json`, which give the geometry.
+    /// A timm row is a timm hub repo of an architecture: its class states
+    /// the architecture's geometry, and its `config.json` the weights'
+    /// settings over it.
     #[test]
     fn test_a_timm_row_is_a_hub_repo_of_a_prefab() {
         let factory = super::super::default_resnet_factory().unwrap();
@@ -154,12 +155,15 @@ mod tests {
             }
             let map = &row.resource_set();
             let checkpoint = map.get(CHECKPOINT).unwrap();
-            assert!(row.args.get(GEOMETRY).is_none(), "{name}");
             let repo = name.segments()[1].as_str();
             let architecture = repo.split_once('.').map(|(a, _)| a).unwrap_or(repo);
-            assert!(
-                ResNetContractConfig::prefab(architecture).is_some(),
-                "{name}: {architecture} is no prefab"
+            assert_eq!(
+                row.args.get(GEOMETRY).map(|a| &a.value),
+                Some(
+                    &serde_json::to_value(ResNetContractConfig::expect_prefab(architecture))
+                        .unwrap()
+                ),
+                "{name}: its class's geometry is {architecture}'s"
             );
             assert_eq!(
                 map.keys(),
@@ -268,7 +272,7 @@ mod tests {
 
     /// The default factory is the catalog provider, then `hf:`, serving the
     /// kit; a torchvision row states its prefab's geometry, and a timm row
-    /// takes its geometry from its `config.json`.
+    /// takes it from its architecture's class.
     #[test]
     fn test_the_defaults_register() {
         let factory = default_resnet_factory().unwrap();
@@ -293,7 +297,14 @@ mod tests {
             })
             .map(|(p, row)| format!("{p}:{}", row.name))
             .collect();
-        assert_eq!(for_34, ["catalog:torchvision/resnet34"]);
+        assert_eq!(for_34[0], "catalog:torchvision/resnet34");
+        assert!(for_34.len() > 1);
+        assert!(
+            for_34[1..]
+                .iter()
+                .all(|r| r.starts_with("catalog:timm/resnet34.")),
+            "{for_34:?}"
+        );
         ErrorMatcher::illegal()
             .message_eq("duplicate provider \"catalog\"")
             .has_cause::<LookupError>()

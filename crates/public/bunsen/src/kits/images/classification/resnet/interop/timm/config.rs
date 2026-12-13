@@ -20,11 +20,23 @@ use crate::{
 pub fn resnet_contract_config(
     config: &TimmModelConfigMirror
 ) -> BunsenResult<ResNetContractConfig> {
-    use crate::kits::images::support::timm::interop::{
-        timm_conv_global_pool,
-        timm_prefab,
-    };
-    let mut contract: ResNetContractConfig = timm_prefab(config, "resnet")?;
+    let contract: ResNetContractConfig =
+        crate::kits::images::support::timm::interop::timm_prefab(config, "resnet")?;
+    with_resnet_timm_config(contract, config)
+}
+
+/// `contract`, an architecture's geometry, with a timm `config.json`'s
+/// per-weights settings onto it: its classes and its pool. The architecture's
+/// geometry is its template class's, in the catalog.
+///
+/// # Errors
+/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a setting
+/// the kit can't take.
+pub fn with_resnet_timm_config(
+    mut contract: ResNetContractConfig,
+    config: &TimmModelConfigMirror,
+) -> BunsenResult<ResNetContractConfig> {
+    use crate::kits::images::support::timm::interop::timm_conv_global_pool;
     if let Some(pool) = timm_conv_global_pool(config, "resnet")? {
         contract.global_pool = pool;
     }
