@@ -14,6 +14,7 @@ use log::LevelFilter;
 
 use crate::speech::speak::{
     TtsModelArgs,
+    TtsPredictorArgs,
     TtsVoiceOutArgs,
 };
 
@@ -77,7 +78,7 @@ pub fn build_voice_file(
     mode: Option<&str>,
     out: &TtsVoiceOutArgs,
 ) -> BunsenResult<()> {
-    let loaded = model.load(|_| Ok(TtsDriverConfig::new()))?;
+    let loaded = model.load(|_| Ok(TtsDriverConfig::new()), &TtsPredictorArgs::default())?;
     let voice = loaded.synthesizer.build_voice(reference, mode)?;
     let path = out.write(&voice, reference, reference_dir)?;
     eprintln!(

@@ -19,6 +19,10 @@ use crate::{
             BuildRef,
             ConstructInit,
         },
+        catalog::presets::{
+            PresetSelection,
+            ResolvedPresetSet,
+        },
         formats::LoadPolicy,
         resources::{
             LoadedResourceSet,
@@ -33,6 +37,7 @@ use crate::{
         speech::tts::zonos3::{
             ZONOS3_SPEAKER_ENCODER,
             Zonos3Construct,
+            Zonos3Policy,
             Zonos3SpeakerPart,
             interop::zonos::{
                 Zonos3Mirror,
@@ -41,7 +46,10 @@ use crate::{
                 load_zonos3_voices,
             },
         },
-        support::interop::json_mirror_from_path,
+        support::{
+            interop::json_mirror_from_path,
+            model_config::resolve_ref_presets,
+        },
     },
 };
 
@@ -52,7 +60,9 @@ use crate::{
 /// f32); with a `speaker_encoder` section, its `speaker_encoder.*` tensors
 /// load into the speaker encoder, in f32 whatever the policy; the stock voices
 /// are read, with their descriptions where the row has them; the tokenizer is
-/// handed back as a path. Together, a [`Zonos3Construct`].
+/// handed back as a path; its policy is the row's presets and the lookup's
+/// patch over the release's ([`Zonos3Policy`]). Together, a
+/// [`Zonos3Construct`].
 ///
 /// The ZONOS3 kit's construct config: its [`ConstructInit`] hook.
 /// [`default_zonos3_factory`](super::default_zonos3_factory) attaches it; a
@@ -64,6 +74,11 @@ impl ConstructInit for Zonos3ConstructConfig {
     type Construct = Zonos3Construct;
 
     const KIT: &'static str = ZONOS3_KIT;
+    const RESOLVES_PRESETS: bool = true;
+
+    fn applied_presets(construct: &Self::Construct) -> Option<PresetSelection> {
+        Some(construct.presets.clone())
+    }
 
     /// # Errors
     /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
@@ -105,7 +120,7 @@ impl ConstructInit for Zonos3ConstructConfig {
 
     fn try_init(
         &self,
-        _model: &BuildRef,
+        model: &BuildRef,
         loaded: &LoadedResourceSet,
         device: &Device,
         policy: LoadPolicy,
@@ -133,7 +148,12 @@ impl ConstructInit for Zonos3ConstructConfig {
             }
             None => None,
         };
-        Ok(Arc::new(Zonos3Construct {
+        let policy = resolve_ref_presets(
+            &Zonos3Policy::default(),
+            model,
+            &ResolvedPresetSet::default(),
+        )?;
+        let construct = Zonos3Construct {
             prompt: config.prompt_config(&lm_config),
             conditions: config.lm.conditions().map_err(at)?,
             engine_config: config.generation.engine_config(),
@@ -146,7 +166,12 @@ impl ConstructInit for Zonos3ConstructConfig {
             voices: load_zonos3_voices(loaded)?,
             tokenizer: loaded.expect(TOKENIZER)?.to_path_buf(),
             speaker,
-        }))
+            policy: Zonos3Policy::default(),
+            presets: PresetSelection::default(),
+        };
+        Ok(Arc::new(
+            construct.with_policy(policy.config.clone(), policy.applied()),
+        ))
     }
 }
 
@@ -170,5 +195,34 @@ mod tests {
             partial.insert(map.get(key).unwrap().clone());
         }
         ErrorMatcher::unsupported().assert_err(&Zonos3ConstructConfig::for_resource_set(&partial));
+    }
+
+    /// The row resolves to the default policy, the release's, which has no
+    /// named presets; the lookup's patch sets its fields, and a box finds no
+    /// preset.
+    #[test]
+    fn test_the_policy() {
+        use crate::kits::speech::tts::zonos3::{
+            driver::Zonos3SpeakerMode,
+            pretrained::default_zonos3_factory,
+        };
+
+        let factory = default_zonos3_factory().unwrap();
+        let row = factory.ids()[0].clone();
+        let policy = |spec: &str| factory.resolve_presets(spec, &Zonos3Policy::default());
+        let default = policy(&row).unwrap();
+        assert!(default.presets.is_empty());
+        assert_eq!(default.config, Zonos3Policy::default());
+        let set = policy(&format!(
+            "{row}{{speaker_mode: Embedding, silence_prefill_frames: 5, conditions: {{speaking_rate: 15}}}}"
+        ))
+        .unwrap()
+        .config;
+        assert_eq!(set.speaker_mode, Some(Zonos3SpeakerMode::Embedding));
+        assert_eq!(set.silence_prefill_frames, Some(5));
+        assert_eq!(set.conditions.get("speaking_rate"), Some(&15.0));
+        ErrorMatcher::lookup()
+            .message_contains("no preset")
+            .assert_err(&policy(&format!("{row}[fast]")));
     }
 }

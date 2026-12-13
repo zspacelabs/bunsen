@@ -3252,7 +3252,21 @@ bunsen-tool speech speak voices                                   # a model's st
 
 ZONOS3-Mini is the default; Qwen3-TTS's checkpoints add a style instruction (`--instruct`) and a voice described in
 words (`--describe`). The text is normalized as the model's release normalizes it, so `$12.50` is spoken as "twelve
-dollars fifty cents", and long text is spoken as several takes. A take is sampled; `--seed` repeats one.
+dollars fifty cents", and long text is spoken as several takes. A take is sampled (`--temperature`, `--top-k`,
+`--top-p`, and Qwen3-TTS's code predictor's `--predictor-temperature`, `--predictor-top-k`, `--predictor-top-p`);
+`--seed` repeats one.
+
+How a model speaks is its policy, as ASR's is: `--patch` sets its settings, a YAML mapping (quote it).
+
+```sh
+bunsen-tool speech speak run --patch '{speaker_mode: Embedding, conditions: {speaking_rate: 15}}' -o out.wav "..."
+bunsen-tool speech speak run --model qwen3-tts --voice ryan --patch '{placement: Interleaved}' -o out.wav "..."
+```
+
+| family | settings |
+|---|---|
+| `zonos3` | `conditions` (`loudness`, `fmax`, `speaking_rate`, each bucketed by the release's edges; unknown when not set); `silence_prefill_frames` (the release's 3); `speaker_mode` (`Codes`, the release's, or `Embedding`: a stock voice spoken through its speaker embedding, as a cloned voice is) |
+| `qwen3-tts` | `placement` (`Upfront`, upstream's: the whole text before the first frame; or `Interleaved`, a text token with each frame) |
 
 ### Streaming
 

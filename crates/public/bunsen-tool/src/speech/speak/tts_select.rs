@@ -96,4 +96,49 @@ mod tests {
             "a family's name chooses among its builds"
         );
     }
+
+    /// A run's `--patch` lands on the chosen checkpoint's lookup, and the
+    /// kit's policy takes it: the model's behaviour, set as ASR's is.
+    #[test]
+    fn test_patch_is_the_policy() {
+        use bunsen::kits::speech::tts::{
+            qwen3_tts::{
+                Qwen3TtsPolicy,
+                pretrained::default_qwen3_tts_factory,
+                prompt::Qwen3TtsTextPlacement,
+            },
+            zonos3::{
+                Zonos3Policy,
+                driver::Zonos3SpeakerMode,
+                pretrained::default_zonos3_factory,
+            },
+        };
+
+        let spec = |argv: &[&str]| {
+            choose_args(argv)
+                .choose(SpeechSpeakTask::menu(None).unwrap(), &[], None)
+                .unwrap()
+                .spec
+        };
+        let zonos3 = spec(&["--patch", "{speaker_mode: Embedding}"]);
+        let policy = default_zonos3_factory()
+            .unwrap()
+            .resolve_presets(&zonos3, &Zonos3Policy::default())
+            .unwrap()
+            .config;
+        assert_eq!(policy.speaker_mode, Some(Zonos3SpeakerMode::Embedding));
+
+        let qwen = spec(&[
+            "--model",
+            "qwen3-tts-12hz-0.6b-customvoice",
+            "--patch",
+            "{placement: Interleaved}",
+        ]);
+        let policy = default_qwen3_tts_factory()
+            .unwrap()
+            .resolve_presets(&qwen, &Qwen3TtsPolicy::default())
+            .unwrap()
+            .config;
+        assert_eq!(policy.placement, Qwen3TtsTextPlacement::Interleaved);
+    }
 }

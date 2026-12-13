@@ -113,6 +113,8 @@ fn construct(
             ("english".to_string(), tag("en")),
             ("sichuan_dialect".to_string(), tag("zh")),
         ]),
+        policy: Default::default(),
+        presets: Default::default(),
     })
 }
 

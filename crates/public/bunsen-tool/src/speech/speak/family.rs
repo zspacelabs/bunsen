@@ -1,9 +1,6 @@
 //! The TTS families `bunsen-tool speech speak` serves.
 
-use std::{
-    collections::BTreeMap,
-    sync::Arc,
-};
+use std::sync::Arc;
 
 use bunsen::{
     data::{
@@ -24,21 +21,16 @@ use bunsen::{
             },
             pretrained::tts_kit_factories,
             qwen3_tts::{
-                driver::{
-                    Qwen3TtsEngine,
-                    Qwen3TtsEngineConfig,
-                },
+                driver::Qwen3TtsEngine,
                 pretrained::{
                     DEFAULT_QWEN3_TTS_MODEL,
                     QWEN3_TTS_KIT,
                     default_qwen3_tts_factory,
                 },
-                prompt::Qwen3TtsTextPlacement,
             },
             zonos3::{
                 driver::{
                     Zonos3Engine,
-                    Zonos3SpeakerMode,
                     zonos3_release_normalization,
                 },
                 pretrained::{
@@ -115,11 +107,12 @@ impl TtsFamily {
     }
 
     /// `model` loaded on `device` under `policy`, and its driver over it,
-    /// configured by `driver`: the family's engine at the release's
-    /// settings, with `flags` over them.
+    /// configured by `driver`: the family's engine at the construct's
+    /// settings (the release's, with the model's policy over them), with
+    /// `predictor`'s code predictor sampling over Qwen3-TTS's take.
     ///
     /// # Errors
-    /// As [`TtsFamilyArgs::check`]; as the factory's, the tokenizer's, the
+    /// As [`TtsPredictorArgs::check`]; as the factory's, the tokenizer's, the
     /// engine's and the driver's.
     pub fn load(
         self,
@@ -128,27 +121,15 @@ impl TtsFamily {
         device: &Device,
         policy: LoadPolicy,
         driver: TtsDriverConfig,
-        flags: &TtsFamilyArgs,
+        predictor: &TtsPredictorArgs,
     ) -> BunsenResult<Arc<dyn TtsSynthesizer>> {
-        flags.check(self)?;
+        predictor.check(self)?;
         match self {
             Self::Zonos3 => {
                 let construct =
                     default_zonos3_factory()?.load_construct(model, cache, device, policy)?;
                 let tokenizer = BunsenTokenizer::from_file(&construct.tokenizer)?;
-                let mut config = construct
-                    .engine_config
-                    .clone()
-                    .with_conditions(flags.condition_values()?);
-                if let Some(frames) = flags.silence_prefill_frames {
-                    config.silence_prefill_frames = frames;
-                }
-                if let Some(mode) = flags.speaker_mode {
-                    config.speaker_mode = match mode {
-                        TtsSpeakerMode::Codes => Zonos3SpeakerMode::Codes,
-                        TtsSpeakerMode::Embedding => Zonos3SpeakerMode::Embedding,
-                    };
-                }
+                let config = construct.engine_config.clone();
                 let engine = Zonos3Engine::new(construct, tokenizer, config)?;
                 Ok(Arc::new(TtsDriver::new(engine, driver)?))
             }
@@ -156,26 +137,19 @@ impl TtsFamily {
                 let construct =
                     default_qwen3_tts_factory()?.load_construct(model, cache, device, policy)?;
                 let tokenizer = construct.tokenizer.load()?;
-                let mut config = Qwen3TtsEngineConfig::new();
-                if let Some(placement) = flags.placement {
-                    config.placement = match placement {
-                        TtsPlacement::Upfront => Qwen3TtsTextPlacement::Upfront,
-                        TtsPlacement::Interleaved => Qwen3TtsTextPlacement::Interleaved,
-                    };
-                }
                 let mut take = construct.take.clone();
-                let predictor = &mut take.code_predictor;
-                if let Some(t) = flags.predictor_temperature {
-                    predictor.temperature = t;
-                    predictor.sample = t > 0.0;
+                let sampler = &mut take.code_predictor;
+                if let Some(t) = predictor.predictor_temperature {
+                    sampler.temperature = t;
+                    sampler.sample = t > 0.0;
                 }
-                if let Some(k) = flags.predictor_top_k {
-                    predictor.top_k = k;
+                if let Some(k) = predictor.predictor_top_k {
+                    sampler.top_k = k;
                 }
-                if let Some(p) = flags.predictor_top_p {
-                    predictor.top_p = p;
+                if let Some(p) = predictor.predictor_top_p {
+                    sampler.top_p = p;
                 }
-                config.take = Some(take);
+                let config = construct.engine_config().with_take(Some(take));
                 let engine = Qwen3TtsEngine::new(construct, tokenizer, config)?;
                 Ok(Arc::new(TtsDriver::new(engine, driver)?))
             }
@@ -183,54 +157,11 @@ impl TtsFamily {
     }
 }
 
-/// How ZONOS3 speaks in a stock voice, as `--speaker-mode` takes it.
-#[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TtsSpeakerMode {
-    /// Its codes: its reference recording's codec codes, a prefix of audio
-    /// rows (the release's default).
-    Codes,
-
-    /// Its speaker embedding, through the prompt's speaker row.
-    Embedding,
-}
-
-/// Where Qwen3-TTS puts the text in its prompt, as `--placement` takes it.
-#[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TtsPlacement {
-    /// The whole text before the first frame (upstream's default).
-    Upfront,
-
-    /// A text token joins each generated frame (upstream's "streaming").
-    Interleaved,
-}
-
-/// The flags one family reads: paths into its engine's config, not policy.
-/// A flag of a family other than the chosen checkpoint's is refused.
+/// Qwen3-TTS's code predictor sampling: the sampling of the codes after
+/// each frame's first, beside the talker's (`--temperature`, `--top-k`,
+/// `--top-p`). Read when the checkpoint loads; refused for another family.
 #[derive(clap::Args, Clone, Debug, Default)]
-pub struct TtsFamilyArgs {
-    /// ZONOS3: a condition's value, as `NAME=VALUE`; repeated, one per
-    /// condition.
-    ///
-    /// `loudness`, `fmax` or `speaking_rate`, bucketed by the release's
-    /// edges. A condition not given is the unknown bucket.
-    #[arg(long = "condition", value_name = "NAME=VALUE")]
-    pub conditions: Vec<String>,
-
-    /// ZONOS3: the silence prefill's frames (the release's 3).
-    #[arg(long)]
-    pub silence_prefill_frames: Option<usize>,
-
-    /// ZONOS3: how a stock voice is spoken in (the release's `codes`).
-    ///
-    /// Each stock voice ships as reference codes and a speaker embedding;
-    /// `embedding` speaks through the embedding, as a cloned voice does.
-    #[arg(long, value_enum)]
-    pub speaker_mode: Option<TtsSpeakerMode>,
-
-    /// Qwen3-TTS: where the text goes in the prompt.
-    #[arg(long, value_enum)]
-    pub placement: Option<TtsPlacement>,
-
+pub struct TtsPredictorArgs {
     /// Qwen3-TTS: the code predictor's temperature (the release's 0.9).
     #[arg(long)]
     pub predictor_temperature: Option<f64>,
@@ -248,74 +179,40 @@ pub struct TtsFamilyArgs {
     pub predictor_top_p: Option<f64>,
 }
 
-impl TtsFamilyArgs {
-    /// The flags given, each with its family.
-    fn given(&self) -> Vec<(&'static str, TtsFamily)> {
-        let z = TtsFamily::Zonos3;
-        let q = TtsFamily::Qwen3Tts;
+impl TtsPredictorArgs {
+    /// The flags given.
+    fn given(&self) -> Vec<&'static str> {
         [
-            ("--condition", !self.conditions.is_empty(), z),
-            (
-                "--silence-prefill-frames",
-                self.silence_prefill_frames.is_some(),
-                z,
-            ),
-            ("--speaker-mode", self.speaker_mode.is_some(), z),
-            ("--placement", self.placement.is_some(), q),
             (
                 "--predictor-temperature",
                 self.predictor_temperature.is_some(),
-                q,
             ),
-            ("--predictor-top-k", self.predictor_top_k.is_some(), q),
-            ("--predictor-top-p", self.predictor_top_p.is_some(), q),
+            ("--predictor-top-k", self.predictor_top_k.is_some()),
+            ("--predictor-top-p", self.predictor_top_p.is_some()),
         ]
         .into_iter()
-        .filter(|(_, given, _)| *given)
-        .map(|(flag, _, family)| (flag, family))
+        .filter(|(_, given)| *given)
+        .map(|(flag, _)| flag)
         .collect()
     }
 
-    /// Checks that every flag given is `family`'s.
+    /// Checks that a flag given is `family`'s: Qwen3-TTS's.
     ///
     /// # Errors
-    /// [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal) for a flag of
-    /// another family, naming both.
+    /// [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal) for a flag
+    /// given with a family that has no code predictor, naming both.
     pub fn check(
         &self,
         family: TtsFamily,
     ) -> BunsenResult<()> {
-        match self.given().into_iter().find(|(_, of)| *of != family) {
-            Some((flag, of)) => Err(BunsenError::illegal(format!(
+        match self.given().first() {
+            Some(flag) if family != TtsFamily::Qwen3Tts => Err(BunsenError::illegal(format!(
                 "{flag} is a {} flag; the checkpoint is a {}",
-                of.name(),
+                TtsFamily::Qwen3Tts.name(),
                 family.name()
             ))),
-            None => Ok(()),
+            _ => Ok(()),
         }
-    }
-
-    /// The `--condition` values, by name.
-    ///
-    /// # Errors
-    /// [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal) for one not
-    /// `NAME=VALUE`, a value not a number, or a name given twice.
-    pub fn condition_values(&self) -> BunsenResult<BTreeMap<String, f64>> {
-        let mut values = BTreeMap::new();
-        for spec in &self.conditions {
-            let (name, value) = spec.split_once('=').ok_or_else(|| {
-                BunsenError::illegal(format!("--condition {spec:?}: not NAME=VALUE"))
-            })?;
-            let value: f64 = value.trim().parse().map_err(|_| {
-                BunsenError::illegal(format!("--condition {spec:?}: {value:?} is not a number"))
-            })?;
-            if values.insert(name.trim().to_string(), value).is_some() {
-                return Err(BunsenError::illegal(format!(
-                    "--condition {name} given twice"
-                )));
-            }
-        }
-        Ok(values)
     }
 }
 
@@ -329,59 +226,31 @@ mod tests {
     #[derive(Parser, Debug)]
     struct Cli {
         #[command(flatten)]
-        flags: TtsFamilyArgs,
+        flags: TtsPredictorArgs,
     }
 
-    fn flags(argv: &[&str]) -> TtsFamilyArgs {
+    fn flags(argv: &[&str]) -> TtsPredictorArgs {
         Cli::try_parse_from([&["tts"], argv].concat())
             .unwrap()
             .flags
     }
 
-    /// A family's own flags pass; another's are refused, naming both.
+    /// The predictor's flags pass for Qwen3-TTS and are refused for ZONOS3,
+    /// naming both; none pass for either.
     #[test]
     fn test_check() {
-        let zonos3 = flags(&[
-            "--condition",
-            "speaking_rate=14",
-            "--silence-prefill-frames",
-            "2",
-        ]);
-        zonos3.check(TtsFamily::Zonos3).unwrap();
-        let error = zonos3.check(TtsFamily::Qwen3Tts).unwrap_err();
+        let qwen = flags(&["--predictor-top-k", "20"]);
+        qwen.check(TtsFamily::Qwen3Tts).unwrap();
+        let error = qwen.check(TtsFamily::Zonos3).unwrap_err();
         assert_eq!(error.kind(), BunsenErrorKind::Illegal);
         assert!(
-            error.to_string().contains("--condition is a zonos3 flag"),
+            error
+                .to_string()
+                .contains("--predictor-top-k is a qwen3-tts flag; the checkpoint is a zonos3"),
             "{error}"
         );
-        let qwen = flags(&["--placement", "interleaved", "--predictor-top-k", "20"]);
-        qwen.check(TtsFamily::Qwen3Tts).unwrap();
-        assert!(qwen.check(TtsFamily::Zonos3).is_err());
-        TtsFamilyArgs::default().check(TtsFamily::Zonos3).unwrap();
-    }
-
-    /// `--condition` values, by name; malformed ones refused.
-    #[test]
-    fn test_condition_values() {
-        let values = flags(&[
-            "--condition",
-            "loudness=-20",
-            "--condition",
-            " fmax = 12000",
-        ])
-        .condition_values()
-        .unwrap();
-        assert_eq!(
-            values,
-            BTreeMap::from([
-                ("fmax".to_string(), 12000.0),
-                ("loudness".to_string(), -20.0)
-            ])
-        );
-        for bad in [["--condition", "loud"], ["--condition", "loud=x"]] {
-            assert!(flags(&bad).condition_values().is_err(), "{bad:?}");
-        }
-        let twice = flags(&["--condition", "a=1", "--condition", "a=2"]);
-        assert!(twice.condition_values().is_err());
+        TtsPredictorArgs::default()
+            .check(TtsFamily::Zonos3)
+            .unwrap();
     }
 }

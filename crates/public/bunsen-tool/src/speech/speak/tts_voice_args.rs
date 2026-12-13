@@ -32,7 +32,7 @@ use crate::{
     speech::speak::{
         SpeechSpeakTask,
         TtsFamily,
-        TtsFamilyArgs,
+        TtsPredictorArgs,
     },
     support::{
         ChooseArgs,
@@ -60,10 +60,6 @@ pub struct TtsModelArgs {
     /// Every family's when omitted.
     #[arg(long, value_enum)]
     pub family: Option<TtsFamily>,
-
-    /// The flags of one family's engine.
-    #[clap(flatten)]
-    pub family_flags: TtsFamilyArgs,
 }
 
 /// A loaded checkpoint: the synthesizer, its name and its family.
@@ -95,13 +91,15 @@ impl TtsModelArgs {
     }
 
     /// The chosen checkpoint, loaded, its driver configured by `driver` for
-    /// its family.
+    /// its family, its code predictor sampled as `predictor` says
+    /// ([`TtsFamily::load`]).
     ///
     /// # Errors
     /// The choice's, the cache's, the device's and the family's load.
     pub fn load(
         &self,
         driver: impl FnOnce(TtsFamily) -> BunsenResult<TtsDriverConfig>,
+        predictor: &TtsPredictorArgs,
     ) -> BunsenResult<TtsLoaded> {
         let ModelRun {
             cache,
@@ -115,14 +113,8 @@ impl TtsModelArgs {
         )?;
         let family = chosen.choice.kind;
         let model = chosen.spec;
-        let synthesizer = family.load(
-            &model,
-            &cache,
-            &device,
-            policy,
-            driver(family)?,
-            &self.family_flags,
-        )?;
+        let synthesizer =
+            family.load(&model, &cache, &device, policy, driver(family)?, predictor)?;
         Ok(TtsLoaded {
             synthesizer,
             model,
