@@ -116,8 +116,8 @@ pub struct ResourceShard {
 
 impl ResourceEntry {
     /// One unsharded artifact, `file` in `format`, had from `sources`: what
-    /// a provider that makes its builds itself declares (an `hf:` repo's
-    /// files). Unpinned, of unknown size and dtype, until set.
+    /// a provider that makes its builds itself declares. Unpinned, of unknown
+    /// size and dtype, until set.
     pub fn new(
         file: impl Into<String>,
         format: impl Into<String>,

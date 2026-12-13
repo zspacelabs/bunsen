@@ -136,9 +136,8 @@ pub fn print_fetched(
 
 /// Refuses the build `lookup` found when it does not fit
 /// ([`ModelFit::check`]): how a fetch that chooses from no menu holds a
-/// named build to the device. A name no lookup answers (a ref,
-/// `hf:org/repo`, whose size is known only once it is resolved) is left to
-/// the fetch.
+/// named build to the device. A name no lookup answers is left to the
+/// fetch, whose error names it.
 ///
 /// # Errors
 /// As [`ModelFit::check`].

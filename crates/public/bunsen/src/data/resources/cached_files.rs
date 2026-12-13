@@ -28,8 +28,7 @@ use crate::{
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CachedFile {
     /// The name it is cached under: a catalog resource's full name
-    /// (`openai/whisper/base/checkpoint`), an `hf:` repo's
-    /// (`hf/openai/whisper-tiny/checkpoint`), or `given` for a path's.
+    /// (`openai/whisper/base/checkpoint`), or `given` for a path's.
     pub name: String,
 
     /// The directory pinning it: its SHA-256, or `.fetching` for an

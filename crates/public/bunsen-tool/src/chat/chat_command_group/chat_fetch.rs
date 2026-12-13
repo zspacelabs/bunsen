@@ -21,9 +21,6 @@ pub struct ChatFetchCommand {
     fetch: FetchArgs,
 
     /// The family the names are chosen among; every family's when omitted.
-    ///
-    /// Names an `hf:org/repo`'s family, which its `config.json` says
-    /// otherwise.
     #[arg(long, value_enum)]
     family: Option<LmFamily>,
 
@@ -38,7 +35,7 @@ impl ChatFetchCommand {
         self.fetch.run(&self.names, |name, fit, cache| {
             let (family, name) =
                 choose_checkpoint(self.family, &[name.to_string()], &Default::default(), fit)?;
-            LmFamily::or_of_ref(family, &name, cache)?.fetch(&name, cache)
+            family.fetch(&name, cache)
         })
     }
 }

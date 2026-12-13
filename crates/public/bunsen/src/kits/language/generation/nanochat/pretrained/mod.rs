@@ -27,7 +27,7 @@
 //! Every file is pinned to its digest and fetched from a fixed revision of
 //! its Hugging Face repo. nanochat repos follow no one layout (the file
 //! names carry the training step; some keep the checkpoint in a
-//! subdirectory), so there is no `hf:` provider.
+//! subdirectory), so each row names its files.
 //!
 //! # Loading
 //!

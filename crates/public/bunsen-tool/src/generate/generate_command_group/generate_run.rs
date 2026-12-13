@@ -44,8 +44,7 @@ pub struct GenerateRunCommand {
     /// The family `--model` chooses among; every text family when omitted.
     ///
     /// Its default checkpoint when nothing is named (`olmo`'s, Olmicro's
-    /// 275M); names an `hf:org/repo`'s family, which its `config.json` says
-    /// otherwise.
+    /// 275M).
     #[arg(long, value_enum)]
     family: Option<LmFamily>,
 
@@ -97,13 +96,8 @@ impl GenerateRunCommand {
             &[],
             self.choose.fit(&device, policy),
         )?;
-        // The family is the chosen row's, asked of its bare name: a lookup
-        // checks the presets and the patch, and a preset the row lacks would
-        // read as no family at all.
-        let family = LmFamily::of_choice(self.family, &chosen.choice);
-        let family = LmFamily::or_of_ref(family, &chosen.choice.spec(), &cache)?;
         let name = chosen.spec;
-        let (model, build) = family.load(&name, &cache, &device, policy)?;
+        let (model, build) = chosen.choice.kind.load(&name, &cache, &device, policy)?;
         log_build(&name, &build);
         let model = text_model(model)?;
 

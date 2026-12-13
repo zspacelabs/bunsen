@@ -2,10 +2,7 @@
 
 use alloc::sync::Arc;
 
-use crate::data::builds::{
-    BuildProvider,
-    HfProvider,
-};
+use crate::data::builds::BuildProvider;
 
 /// The Whisper kit's name: its rows' `kit` tag.
 pub const WHISPER_KIT: &str = "whisper";
@@ -24,21 +21,12 @@ pub const WHISPER_CONTRACT: &str = include_str!("contract.yml");
 /// catalog's `$contracts`: the kit's `catalog:` rows are its builds.
 pub const WHISPER_CATALOG_CONTRACT: &str = "whisper-asr";
 
-/// Whisper's compiled-in providers, in search order: the catalog provider,
-/// then Hugging Face, which answers only `hf:org/repo`, through the cache,
-/// and lists nothing.
-///
-/// The data layer's [`HfProvider`] serves the last: a repo's
-/// `transformers` safetensors checkpoint, one file or shards, under
-/// [`CHECKPOINT`](crate::kits::speech::asr::whisper::pretrained::CHECKPOINT). The factory over these is
-/// [`default_whisper_factory`](super::default_whisper_factory).
+/// Whisper's compiled-in providers: the catalog provider, over
+/// the builds of the kit's contract in the process catalog.
 pub fn default_whisper_providers() -> Vec<Arc<dyn BuildProvider>> {
-    vec![
-        Arc::new(crate::data::catalog::ProcessCatalog::expect_provider(
-            WHISPER_CATALOG_CONTRACT,
-        )),
-        Arc::new(HfProvider::new()),
-    ]
+    vec![Arc::new(
+        crate::data::catalog::ProcessCatalog::expect_provider(WHISPER_CATALOG_CONTRACT),
+    )]
 }
 
 #[cfg(test)]

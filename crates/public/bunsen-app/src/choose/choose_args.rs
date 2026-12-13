@@ -39,7 +39,7 @@ use crate::{
 /// What [`ChooseArgs::choose`] chose.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Chosen<K = ()> {
-    /// The menu's choice: a build and its kind, or a ref no build describes.
+    /// The menu's choice: a build and its kind.
     pub choice: ModelChoice<K>,
 
     /// The presets chosen, `--preset`s and a command's own preset flags.
@@ -58,13 +58,14 @@ pub struct Chosen<K = ()> {
 /// a device.
 #[derive(clap::Args, Debug, Clone, Default)]
 pub struct ChooseArgs {
-    /// The model: a build's name, a group of builds, or `hf:org/repo`.
+    /// The model: a build's name, or a group of builds.
     ///
     /// A build by its full name, its bare name or an alias
     /// (`qwen/qwen3/qwen3-0.6b`, `qwen3-0.6b`); a group of them (`qwen`,
-    /// `gemma/gemma`), which the defaults and `--select` choose within; a
-    /// named selection (`default`); or `hf:org/repo`, a Hugging Face repo no
-    /// build describes. Repeatable: several names are one `from`.
+    /// `gemma/gemma`), which the defaults and `--select` choose within; or a
+    /// named selection (`default`). A model outside the built-in catalog is a
+    /// build of a catalog extension, which a probe of its repo writes.
+    /// Repeatable: several names are one `from`.
     ///
     /// `--model list` lists the builds this command chooses among, ranked by
     /// the defaults and any `--select`, `--unset` and preset flags.
@@ -73,8 +74,6 @@ pub struct ChooseArgs {
     /// the device's memory (the stage `fits`), and a build chosen over that,
     /// named alone or not, is refused before anything is fetched; `--model
     /// list` opens the device to hold its list to the same bound.
-    /// An `hf:` ref, whose size is not known until it is resolved, is not
-    /// checked.
     #[arg(long = "model", value_name = "NAME")]
     pub model: Vec<String>,
 

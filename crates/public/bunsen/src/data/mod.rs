@@ -34,12 +34,13 @@
 //!   │                                            │
 //!   │ BuildFactory::resolve(spec, &cache)        │ ResourceSet::given,
 //!   │   provider:ref -> that provider only       │ or deserialized
-//!   │   bare -> each provider that answers       │
-//!   │     bare names, in order; first wins       │
+//!   │   bare -> each provider, in order;         │
+//!   │     first wins                             │
 //!   │   BuildProvider::resolve:                  │
-//!   │     a catalog answers from its builds;     │
-//!   │     HfProvider asks the hub once and       │
-//!   │     keeps the listing in the cache         │
+//!   │     a catalog answers from its builds; a   │
+//!   │     build at a revision pins its files     │
+//!   │     from the hub's listing, kept in the    │
+//!   │     cache                                  │
 //!   ▼                                            │
 //! ResolvedBuild: name, aliases, tags, presets,   │
 //!   args, resources in the catalog's form        │
@@ -60,10 +61,9 @@
 //!
 //! - **Spec to build.** [`BuildFactory::resolve`] offers a spec to its
 //!   [`BuildProvider`]s by the [dispatch rules]. A [`CatalogBuildProvider`]
-//!   answers from a catalog's builds, and an [`HfProvider`] from the hub's file
-//!   listing. The answer is a [`ResolvedBuild`], whose files in the loader's
-//!   form are a [`ResourceSet`] of [`Resource`]s. A path or a manifest skips
-//!   this step, since it is a resource set already.
+//!   answers from a catalog's builds. The answer is a [`ResolvedBuild`], whose
+//!   files in the loader's form are a [`ResourceSet`] of [`Resource`]s. A path
+//!   or a manifest skips this step, since it is a resource set already.
 //! - **Build to deferred model.** The build, or the given resource set, becomes
 //!   a [`BuildRef`]. [`DeferredBuild::new`] or
 //!   [`DeferredBuild::from_resource_set`] pairs it with the kit's hook, chosen
@@ -94,8 +94,9 @@
 //! - [`default_resnet_factory`] is the simple case: a catalog provider of
 //!   `torchvision` and `timm` checkpoints, each row stating its geometry or
 //!   inheriting its architecture class's.
-//! - [`default_whisper_factory`] is the full one: the catalog provider, then
-//!   `hf:org/repo`.
+//! - [`default_whisper_factory`] is the full one: a catalog provider of
+//!   `openai-whisper`'s checkpoints, by name and by upstream's aliases, each
+//!   row's reader chosen by its checkpoint's format.
 //! - [`default_silero_factory`] has one catalog row, `silero/vad-16k`,
 //!   upstream's safetensors.
 //!
@@ -104,9 +105,9 @@
 //! | Feature | Default | What it adds here |
 //! |---------|---------|-------------------|
 //! | `cache` | yes, through `store` | the [`cache`] module; [`ResourceCache`], [`BuildFactory`], [`DeferredBuild`], [`ConstructInit`], [`Loaded`], [`LoadedResourceSet`]; [`ShardSet`]. All local. |
-//! | `fetch` | no | the network at run time: `fetch_file`, `fetch_many` and its `FetchPolicy`, the URL sources of [`ResourceCache`], the download in `ShardSet::fetch`, and the [`HfProvider`] listing. Without it, a file that only a URL can supply is an [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) error. |
+//! | `fetch` | no | the network at run time: `fetch_file`, `fetch_many` and its `FetchPolicy`, the URL sources of [`ResourceCache`], the download in `ShardSet::fetch`, and a revision's Hub listing. Without it, a file that only a URL can supply is an [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) error. |
 //! | `indicatif` | no | implies `fetch`: a byte progress bar per transfer (`IndicatifObserver`, in the default observer stack). |
-//! | `store` | yes | the checkpoint readers: [`SafetensorsCheckpoint`] (the reader for `hf:` rows), the `PyTorch` reader kits read `.pt` checkpoints with, the burnpack, `.nemo` and Phonon ([`fermion`](formats::fermion)) readers. |
+//! | `store` | yes | the checkpoint readers: [`SafetensorsCheckpoint`] (the reader for `transformers` checkpoints), the `PyTorch` reader kits read `.pt` checkpoints with, the burnpack, `.nemo` and Phonon ([`fermion`](formats::fermion)) readers. |
 //!
 //! No bunsen feature reaches the network at build time. `reference` is a
 //! conventional name (see `STYLE.md`), not a bunsen feature: it means "the
@@ -122,7 +123,6 @@
 //! [`DeferredBuild::load`]: crate::data::builds::DeferredBuild::load
 //! [`DeferredBuild::new`]: crate::data::builds::DeferredBuild::new
 //! [`DeferredBuild::with_overlay`]: crate::data::builds::DeferredBuild::with_overlay
-//! [`HfProvider`]: crate::data::builds::HfProvider
 //! [`Loaded`]: crate::data::builds::Loaded
 //! [`LoadedResourceSet`]: resources::LoadedResourceSet
 //! [`ResourceCache`]: resources::ResourceCache

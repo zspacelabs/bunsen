@@ -38,23 +38,12 @@ pub const QWEN3_5_CATALOG_CONTRACT: &str = "qwen3.5-lm";
 /// The name [`default_qwen3_5_factory`] loads when a caller names none.
 pub const DEFAULT_QWEN3_5_MODEL: &str = "qwen/qwen3.5/qwen3.5-0.8b";
 
-/// Qwen3.5's compiled-in providers, in search order: the catalog provider,
-/// then `hf:org/repo`, a Hugging Face repo in a `transformers` Qwen3.5's
-/// layout (its safetensors checkpoint, one file or shards, and its
-/// `config.json`), with its [`TOKENIZER`](crate::kits::support::construct::TOKENIZER), [`TOKENIZER_CONFIG`](crate::kits::support::construct::TOKENIZER_CONFIG),
-/// [`GENERATION_CONFIG`](crate::kits::support::construct::GENERATION_CONFIG) and [`CHAT_TEMPLATE`](crate::kits::support::construct::CHAT_TEMPLATE) files when it has them.
+/// Qwen3.5's compiled-in providers: the catalog provider, over
+/// the builds of the kit's contract in the process catalog.
 pub fn default_qwen3_5_providers() -> Vec<Arc<dyn BuildProvider>> {
-    vec![
-        Arc::new(crate::data::catalog::ProcessCatalog::expect_provider(
-            QWEN3_5_CATALOG_CONTRACT,
-        )),
-        Arc::new(
-            crate::kits::support::pretrained::transformers_lm_hf_provider(
-                true,
-                "a `transformers` Qwen3.5's layout",
-            ),
-        ),
-    ]
+    vec![Arc::new(
+        crate::data::catalog::ProcessCatalog::expect_provider(QWEN3_5_CATALOG_CONTRACT),
+    )]
 }
 
 /// Qwen3.5's factory over [`default_qwen3_5_providers`], building through
@@ -86,7 +75,7 @@ mod tests {
     #[test]
     fn test_rows_are_pinned() {
         let factory = default_qwen3_5_factory().unwrap();
-        crate::kits::support::pretrained::testing::assert_catalog_then_hf(&factory);
+        crate::kits::support::pretrained::testing::assert_catalog_provider(&factory);
         // The builds of the built-in catalog's `qwen3.5.yml` (from
         // `validation/catalog_builder/probe_contracts/qwen3.5.yml`).
         let names = [

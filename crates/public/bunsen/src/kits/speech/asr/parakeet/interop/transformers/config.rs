@@ -22,7 +22,7 @@ use crate::{
 };
 
 /// The [`ParakeetTdtConfig`] of a parsed `transformers` `ParakeetForTDT`
-/// `config.json`: what an `hf:` repo's geometry is.
+/// `config.json`: what a `transformers` repo's geometry is.
 ///
 /// The encoder's sizes, the prediction network's width and depth, the
 /// vocabulary and the durations come from the file. What bunsen's model fixes

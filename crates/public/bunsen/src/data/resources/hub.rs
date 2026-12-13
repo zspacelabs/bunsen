@@ -3,8 +3,9 @@
 //! What a client of the Hub needs to name its files: a [`HubRepo`] at a
 //! revision, the URLs it serves a file and its tree listing at, and the
 //! listing's entries ([`HubEntry`]), whose LFS digests pin the files. Plain
-//! data and URLs: fetching is the caller's (the `hf:` provider's, through the
-//! resource cache; `cargo catalog`'s, through its own client).
+//! data and URLs: fetching is the caller's (a catalog row's revision, through
+//! the resource cache; a probe's and `cargo catalog`'s, through their
+//! remote).
 //!
 //! The Hub may be mirrored: an origin that serves the same paths. A catalog
 //! declares its mirror set as builds of the `hf-mirror` contract

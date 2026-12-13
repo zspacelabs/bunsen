@@ -9,15 +9,10 @@
 //! # The index
 //!
 //! [`default_whisper_factory`] is the index a caller holds, over
-//! [`default_whisper_providers`] in search order:
-//!
-//! - The catalog rows, the built-in catalog's builds of
-//!   [`WHISPER_CATALOG_CONTRACT`]: the checkpoints bunsen knows by name, as
-//!   `catalog:openai/whisper/base`, `openai/base`, or `base`. They are
-//!   upstream's `_MODELS`, with upstream's aliases (`large`, `turbo`).
-//! - The data layer's [`HfProvider`](crate::data::builds::HfProvider):
-//!   `hf:openai/whisper-large-v3` for a Hugging Face repo, its safetensors
-//!   checkpoint under [`CHECKPOINT`]. It lists nothing.
+//! [`default_whisper_providers`]: the catalog rows, the built-in catalog's
+//! builds of [`WHISPER_CATALOG_CONTRACT`], the checkpoints bunsen knows by
+//! name, as `catalog:openai/whisper/base`, `openai/base`, or `base`. They are
+//! upstream's `_MODELS`, with upstream's aliases (`large`, `turbo`).
 //!
 //! # Presets
 //!
@@ -29,7 +24,7 @@
 //! class, with a `task` axis: `[transcribe]`, the default, and `[translate]`.
 //! Every other field is the lookup's patch:
 //! `'openai/small[translate]{beam_size: 1}'`. A multilingual checkpoint no row
-//! describes, a file or an `hf:` repo, takes the class's presets
+//! describes, a given file, takes the class's presets
 //! ([`MULTILINGUAL_TEMPLATE_CLASS`]).
 //!
 //! A caller with a provider of its own, a mirror say, adds it to the

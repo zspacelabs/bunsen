@@ -38,23 +38,12 @@ pub const LLAMA_CATALOG_CONTRACT: &str = "llama-lm";
 /// The name [`default_llama_factory`] loads when a caller names none.
 pub const DEFAULT_LLAMA_MODEL: &str = "meta/llama/llama-3.2-1b-instruct";
 
-/// Llama's compiled-in providers, in search order: the catalog provider,
-/// then `hf:org/repo`, a Hugging Face repo in `transformers`'
-/// `LlamaForCausalLM` layout (its safetensors checkpoint, one file or
-/// shards, and its `config.json`), with its [`TOKENIZER`](crate::kits::support::construct::TOKENIZER),
-/// [`TOKENIZER_CONFIG`](crate::kits::support::construct::TOKENIZER_CONFIG) and [`GENERATION_CONFIG`](crate::kits::support::construct::GENERATION_CONFIG) files when it has them.
+/// Llama's compiled-in providers: the catalog provider, over
+/// the builds of the kit's contract in the process catalog.
 pub fn default_llama_providers() -> Vec<Arc<dyn BuildProvider>> {
-    vec![
-        Arc::new(crate::data::catalog::ProcessCatalog::expect_provider(
-            LLAMA_CATALOG_CONTRACT,
-        )),
-        Arc::new(
-            crate::kits::support::pretrained::transformers_lm_hf_provider(
-                false,
-                "transformers' `LlamaForCausalLM` layout",
-            ),
-        ),
-    ]
+    vec![Arc::new(
+        crate::data::catalog::ProcessCatalog::expect_provider(LLAMA_CATALOG_CONTRACT),
+    )]
 }
 
 /// Llama's factory over [`default_llama_providers`], building through
@@ -113,7 +102,7 @@ mod tests {
     #[test]
     fn test_rows_are_pinned() {
         let factory = default_llama_factory().unwrap();
-        crate::kits::support::pretrained::testing::assert_catalog_then_hf(&factory);
+        crate::kits::support::pretrained::testing::assert_catalog_provider(&factory);
         assert_eq!(
             factory.ids(),
             NAMES

@@ -43,8 +43,8 @@ use crate::{
 /// as upstream's does.
 ///
 /// [`WhisperReader::Safetensors`](crate::kits::speech::asr::whisper::pretrained::WhisperReader::Safetensors)
-/// reads through these, for a checkpoint whose `kind` is safetensors, which is
-/// what the `hf:` provider serves.
+/// reads through these, for a checkpoint whose `kind` is safetensors, as
+/// `transformers` saves one.
 ///
 /// The geometry comes from the tensors' shapes, the layer counts from their
 /// names; `defaults` declares the rest. No tensor data is read.

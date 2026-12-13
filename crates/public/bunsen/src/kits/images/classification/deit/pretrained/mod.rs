@@ -14,11 +14,6 @@
 //! kit has a class of (`timm/deit_base_distilled_patch16_224.fb_in1k`), each
 //! pinned at a revision and binding `ImageNet`-1k's labels.
 //!
-//! Any timm hub repo of an architecture the kit has a class of
-//! (`hf:timm/deit_base_patch16_224.fb_in1k`) loads as its
-//! `model.safetensors` and its `config.json`, whose architecture names its
-//! class, whose geometry it takes, with the repo's classes, pool and size ([`deit_contract_config`](super::interop::timm::deit_contract_config)).
-//!
 //! [`default_deit_factory`] is the index, and [`DeiTConstructConfig`] its
 //! hook: it builds the model, reads the checkpoint into it with
 //! [`load_deit`](super::interop::timm::load_deit), and reads the build's

@@ -14,11 +14,6 @@
 //! kit has a class of (`timm/cait_s24_224.fb_dist_in1k`), each pinned at a
 //! revision.
 //!
-//! Any timm hub repo of an architecture the kit has a class of
-//! (`hf:timm/cait_s24_224.fb_dist_in1k`) loads as its
-//! `model.safetensors` and its `config.json`, whose architecture names its
-//! class, whose geometry it takes, with the repo's classes, pool and size ([`cait_contract_config`](super::interop::timm::cait_contract_config)).
-//!
 //! [`default_cait_factory`] is the index, and [`CaitConstructConfig`] its
 //! hook: it builds the model, reads the checkpoint into it with
 //! [`load_cait`](super::interop::timm::load_cait), and reads the build's

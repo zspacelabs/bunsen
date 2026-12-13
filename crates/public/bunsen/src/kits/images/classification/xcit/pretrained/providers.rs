@@ -19,11 +19,8 @@ pub const XCIT_CONTRACT: &str = include_str!("contract.yml");
 /// catalog's `$contracts`: the kit's `catalog:` rows are its builds.
 pub const XCIT_CATALOG_CONTRACT: &str = "xcit-classifier";
 
-/// `XCiT`'s compiled-in providers, in search order: the catalog provider,
-/// then `hf:org/repo`, a timm hub repo of an `XCiT` the kit builds
-/// (`hf:timm/xcit_small_12_p16_224.fb_in1k`): its
-/// `model.safetensors` and its `config.json`, whose architecture names the
-/// geometry.
+/// `XCiT`'s compiled-in providers: the catalog provider, over
+/// the builds of the kit's contract in the process catalog.
 pub fn default_xcit_providers() -> Vec<Arc<dyn BuildProvider>> {
     crate::kits::images::support::pretrained::timm_providers(XCIT_CATALOG_CONTRACT)
 }
@@ -62,8 +59,7 @@ mod tests {
         );
     }
 
-    /// The default factory is the catalog provider, then `hf:`, serving the
-    /// kit.
+    /// The default factory is the catalog provider, serving the kit.
     #[test]
     fn test_the_defaults_register() {
         crate::kits::images::support::pretrained::testing::assert_timm_defaults_register(

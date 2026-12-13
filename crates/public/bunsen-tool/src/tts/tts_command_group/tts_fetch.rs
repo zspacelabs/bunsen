@@ -22,8 +22,7 @@ pub struct TtsFetchCommand {
 
     /// The family the names are chosen among.
     ///
-    /// Every family's builds, when omitted. Needed for a provider ref
-    /// (`hf:org/repo`).
+    /// Every family's builds, when omitted.
     #[arg(long, value_enum)]
     family: Option<TtsFamily>,
 

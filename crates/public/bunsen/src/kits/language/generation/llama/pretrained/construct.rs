@@ -86,9 +86,9 @@ impl TransformersLmKit for LlamaConstructConfig {
         check_llama_tensors(model, tensors)
     }
 
-    /// The presets of a checkpoint no row describes, an `hf:` repo's, as the
-    /// catalog builder probes a row's: its `generation_config.json`, when it
-    /// has one (the stop tokens and sampling), and the chat template its
+    /// The presets of a checkpoint no row describes, a given resource set's, as
+    /// the catalog builder probes a row's: its `generation_config.json`, when
+    /// it has one (the stop tokens and sampling), and the chat template its
     /// `tokenizer_config.json` holds, probed into the base.
     fn probed(loaded: &LoadedResourceSet) -> BunsenResult<ResolvedPresetSet> {
         probe_loaded(

@@ -1,6 +1,6 @@
 # Data: from files to models
 
-This section covers how a name such as `tiny`, `hf:openai/whisper-tiny` or
+This section covers how a name such as `tiny`, `qwen/qwen3/qwen3-0.6b` or
 `fineweb-edu-100b-shuffle` becomes a loaded model or a set of training
 files: what a name means, who answers it, where the files land, and why
 bunsen trusts them once they are there. The reference is
@@ -23,14 +23,15 @@ The kits show three sizes of the same machinery.
 [`default_resnet_factory`](bunsen::kits::images::classification::resnet::pretrained::default_resnet_factory)
 is the simple case: the catalog's `torchvision` and `timm` checkpoints.
 [`default_whisper_factory`](bunsen::kits::speech::asr::whisper::pretrained::default_whisper_factory)
-is the full one: the catalog's builds, and Hugging Face repos.
+is the full one: the catalog's builds, by name and by upstream's aliases,
+each read by the reader its checkpoint's format calls for.
 [`default_silero_factory`](bunsen::kits::speech::vad::silero_vad::pretrained::default_silero_factory)
 is the smallest: one build, upstream's 16 kHz checkpoint.
 
 ## The pathway
 
 ```text
-spec ("tiny", "hf:org/repo")
+spec ("tiny", "catalog:openai/whisper/tiny")
   │  the kit's factory asks its providers
   ▼
 build: what the catalog says the model is, and its resources

@@ -19,11 +19,8 @@ pub const DEIT_CONTRACT: &str = include_str!("contract.yml");
 /// catalog's `$contracts`: the kit's `catalog:` rows are its builds.
 pub const DEIT_CATALOG_CONTRACT: &str = "deit-classifier";
 
-/// `DeiT`'s compiled-in providers, in search order: the catalog provider,
-/// then `hf:org/repo`, a timm hub repo of a `DeiT` the kit builds
-/// (`hf:timm/deit_base_distilled_patch16_224.fb_in1k`): its
-/// `model.safetensors` and its `config.json`, whose architecture names the
-/// geometry.
+/// `DeiT`'s compiled-in providers: the catalog provider, over
+/// the builds of the kit's contract in the process catalog.
 pub fn default_deit_providers() -> Vec<Arc<dyn BuildProvider>> {
     crate::kits::images::support::pretrained::timm_providers(DEIT_CATALOG_CONTRACT)
 }
@@ -62,8 +59,7 @@ mod tests {
         );
     }
 
-    /// The default factory is the catalog provider, then `hf:`, serving the
-    /// kit.
+    /// The default factory is the catalog provider, serving the kit.
     #[test]
     fn test_the_defaults_register() {
         crate::kits::images::support::pretrained::testing::assert_timm_defaults_register(

@@ -301,8 +301,7 @@ impl SafetensorsIndex {
 /// gathers it from a
 /// [family](crate::data::resources::LoadedResourceSet::family) of resources
 /// under the kit's checkpoint key, the one file or the index and the shards it
-/// names. That is the layout an [`HfProvider`](crate::data::builds::HfProvider)
-/// row has.
+/// names. That is the layout `transformers` saves a model in.
 ///
 /// A kit's [`ConstructInit`](crate::data::builds::ConstructInit)
 /// hook makes one from the [`LoadedResourceSet`] the cache brought local.
@@ -313,7 +312,7 @@ impl SafetensorsIndex {
 /// module was found in some shard. A safetensors file is contiguous and
 /// row-major, so the `PyTorch` adapter's `Linear` transposition is right
 /// as it stands; the strided-view repair `OpenAI`'s `.pt` files need does
-/// not apply. Whisper's hook reads `hf:` rows this way.
+/// not apply. Whisper's hook reads a `transformers` checkpoint this way.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SafetensorsCheckpoint {
     /// The files, in shard order; one for a checkpoint that is one file.

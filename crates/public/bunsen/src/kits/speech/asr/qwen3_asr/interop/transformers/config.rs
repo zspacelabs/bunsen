@@ -23,8 +23,8 @@ use crate::{
 };
 
 /// The [`Qwen3AsrConfig`] of a `transformers`
-/// `Qwen3ASRForConditionalGeneration` `config.json`, parsed: what an `hf:`
-/// repo's geometry is, `Qwen3-ASR-0.6B`'s or `Qwen3-ASR-1.7B`'s.
+/// `Qwen3ASRForConditionalGeneration` `config.json`, parsed: what a
+/// `transformers` repo's geometry is, `Qwen3-ASR-0.6B`'s or `Qwen3-ASR-1.7B`'s.
 ///
 /// The audio tower's and the text model's sizes, the attention windows, the
 /// norm epsilon, the rotary base and the audio placeholder come from the

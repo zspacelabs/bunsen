@@ -19,11 +19,8 @@ pub const SWIN_V2_CONTRACT: &str = include_str!("contract.yml");
 /// catalog's `$contracts`: the kit's `catalog:` rows are its builds.
 pub const SWIN_V2_CATALOG_CONTRACT: &str = "swin-v2-classifier";
 
-/// Swin V2's compiled-in providers, in search order: the catalog provider, then
-/// `hf:org/repo`, a timm hub repo of a Swin V2 the kit builds
-/// (`hf:timm/swinv2_tiny_window8_256.ms_in1k`): its
-/// `model.safetensors` and its `config.json`, whose architecture names the
-/// geometry.
+/// Swin V2's compiled-in providers: the catalog provider, over
+/// the builds of the kit's contract in the process catalog.
 pub fn default_swin_v2_providers() -> Vec<Arc<dyn BuildProvider>> {
     crate::kits::images::support::pretrained::timm_providers(SWIN_V2_CATALOG_CONTRACT)
 }
@@ -71,8 +68,7 @@ mod tests {
         }
     }
 
-    /// The default factory is the catalog provider, then `hf:`, serving the
-    /// kit.
+    /// The default factory is the catalog provider, serving the kit.
     #[test]
     fn test_the_defaults_register() {
         crate::kits::images::support::pretrained::testing::assert_timm_defaults_register(

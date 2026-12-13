@@ -81,9 +81,8 @@ impl ListSection {
 
 impl ListArgs {
     /// Prints the cache's directory, then each of `sections`: its title and
-    /// default, its providers ([`print_providers`]), each row
-    /// ([`print_model_row`]), and each provider that lists nothing
-    /// (`hf:org/repo`) by what it answers.
+    /// default, its providers ([`print_providers`]), and each row
+    /// ([`print_model_row`]).
     ///
     /// # Errors
     /// As [`LogArgs::init`], [`WeightsCacheArgs::init`] and `sections`.
@@ -104,12 +103,6 @@ impl ListArgs {
             print_providers(&section.providers);
             for (id, row) in &section.rows {
                 print_model_row(&cache, id, row, &section.default, self.urls);
-            }
-            for provider in &section.providers {
-                if provider.list().is_empty() {
-                    println!();
-                    println!("{}:org/repo  {}", provider.name(), provider.description());
-                }
             }
         }
         Ok(())

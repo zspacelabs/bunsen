@@ -27,7 +27,7 @@ pub struct AsrTranscribeFetchCommand {
     /// The family the names are models of.
     ///
     /// The family that lists each name, when omitted. Needed for a name no
-    /// family lists (`hf:org/repo`, a Whisper checkpoint's path).
+    /// family lists (a Whisper checkpoint's path).
     #[arg(long, value_enum)]
     family: Option<AsrFamily>,
 

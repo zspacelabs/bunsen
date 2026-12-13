@@ -7,10 +7,9 @@
 //!
 //! # The index
 //!
-//! [`default_qwen3_5_factory`] is the index a caller holds, over two
-//! providers. First the catalog rows, the built-in catalog's builds of
-//! [`QWEN3_5_CATALOG_CONTRACT`], each read into a
-//! [`Qwen3_5ContractConfig`](crate::kits::language::generation::qwen3_5::Qwen3_5ContractConfig) from its `config.json`;
+//! [`default_qwen3_5_factory`] is the index a caller holds, over its catalog
+//! rows: the built-in catalog's builds of [`QWEN3_5_CATALOG_CONTRACT`], each
+//! read into a [`Qwen3_5ContractConfig`](crate::kits::language::generation::qwen3_5::Qwen3_5ContractConfig) from its `config.json`;
 //! each is a `transformers` checkpoint in
 //! bf16 (a `Qwen3_5ForConditionalGeneration`'s, whose text model alone is
 //! loaded), its `config.json`, `tokenizer.json` and `tokenizer_config.json`,
@@ -25,12 +24,6 @@
 //! - `qwen/qwen3.5-122b-a10b` and `qwen/qwen3.5-397b-a17b`: the larger mixtures
 //!   of experts, 250 and 807 GB in bf16, past a workstation's memory: rows
 //!   whose checkpoints are checked from their shards' headers.
-//!
-//! Then `hf:org/repo` names any Hugging Face repo in a `transformers`
-//! Qwen3.5's layout: its safetensors checkpoint (one file or shards), its
-//! `config.json`, which gives the geometry
-//! ([`qwen3_5_config_from_path`](super::interop::transformers::qwen3_5_config_from_path)),
-//! and those of its tokenizer, generation and template files it has.
 //!
 //! Every file of a catalog row is pinned to its digest and fetched from a
 //! fixed revision.

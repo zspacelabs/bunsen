@@ -3191,7 +3191,8 @@ it: `[` and `]` glob). `list` shows each model's presets. The settings a patch c
 | `voxtral` | `window_seconds` (30); `delay_ms` (480): how far the transcript runs behind the audio |
 | `whisper` | `language`, `task`, `beam_size` (5), `timestamps`, `max_tokens`, `condition_on_previous_text`, `fallback` |
 
-Every family also takes `hf:org/repo`, a Hugging Face repo in `transformers`' layout. `--emission` says when to decode:
+A model outside the built-in catalog loads from a catalog extension (`speech probe` writes one). `--emission` says
+when to decode:
 `offline` (whole windows), `conservative` (each speech region as it ends, found by a VAD) or `drafting` (conservative,
 plus a draft of the speech so far, which `live` shows).
 
@@ -3364,8 +3365,8 @@ bunsen-tool images classify run --model timm/resnet50.a1_in1k -k 3 cat.jpg dog.p
 ```
 
 `--model` takes a catalog name (`images classify list` shows them, by family: the ResNets, torchvision's and timm's hub
-repos; the ViTs, the DeiTs and the Swins, V1 and V2, timm's) or a timm hub repo, `hf:timm/<repo>`, of any family's
-architectures; the default is `timm/resnet50.a1_in1k`. `--format json` prints JSON. `images embed run` writes the
+repos; the ViTs, the DeiTs and the Swins, V1 and V2, timm's), or a build of a catalog extension (`images probe` writes
+one for a timm hub repo of any family's architectures); the default is `timm/resnet50.a1_in1k`. `--format json` prints JSON. `images embed run` writes the
 images' pooled features (the model's pre-logits) as one safetensors file; it also takes the headless towers, which
 `images classify` refuses (DINO's, MAE's):
 
@@ -3625,7 +3626,6 @@ Each file is listed under its resource's name in the catalog (`qwen/qwen3/qwen3-
 several commits, such as a row's revisions, is listed once per pin. `NAME` narrows `list` and `clear` to one of:
 
 - a catalog name at any depth (`qwen`, `openai/whisper/base`);
-- `hf`, or `hf/<org>`, for the Hub repos named as `hf:` that no catalog entry names;
 - `given`, for local paths.
 
 A file's last use is the modification time a load sets. `cache list`, `catalog` and `--model list` load nothing, so

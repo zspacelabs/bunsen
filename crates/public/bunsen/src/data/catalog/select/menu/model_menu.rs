@@ -19,6 +19,7 @@ use super::{
 };
 use crate::{
     data::{
+        builds::CATALOG,
         catalog::{
             BunsenCatalogStack,
             CatalogErrorExt,
@@ -82,27 +83,25 @@ pub struct ModelMenu<K = ()> {
     pub fit: Option<ModelFit>,
 }
 
-/// What `--model` and the selection flags chose.
+/// What `--model` and the selection flags chose: a build of the menu.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ModelChoice<K = ()> {
-    /// A build of the menu, by its full name; at one of its revisions when a
-    /// `--model` named it `row@revision`; and its kind.
-    Build(CatalogName, Option<String>, K),
-    /// A `provider:ref` of a provider that lists nothing (`hf:org/repo`),
-    /// which no build describes.
-    Ref(String),
+pub struct ModelChoice<K = ()> {
+    /// The build's full name.
+    pub name: CatalogName,
+    /// The revision a `--model row@revision` named; `None` for the build as
+    /// pinned.
+    pub revision: Option<String>,
+    /// The build's kind.
+    pub kind: K,
 }
 
 impl<K> ModelChoice<K> {
-    /// The name a factory loads: a build's full name (`row@revision` at a
-    /// revision), or the ref.
+    /// The name a factory loads: the build's full name, `row@revision` at a
+    /// revision.
     pub fn spec(&self) -> String {
-        match self {
-            ModelChoice::Build(name, None, _) => name.to_string(),
-            ModelChoice::Build(name, Some(revision), _) => {
-                format!("{name}{REVISION_SEP}{revision}")
-            }
-            ModelChoice::Ref(name) => name.clone(),
+        match &self.revision {
+            None => self.name.to_string(),
+            Some(revision) => format!("{}{REVISION_SEP}{revision}", self.name),
         }
     }
 }
@@ -177,10 +176,9 @@ impl<K: Copy> ModelMenu<K> {
     /// The model `names` (each `--model`) and `flags` choose:
     ///
     /// - no name is [`DEFAULT_SELECTION`];
-    /// - one `provider:ref` of a provider that lists nothing (`hf:org/repo`) is
-    ///   that ref, and takes no stages. `catalog:` is dropped, its rows being
-    ///   the builds chosen among;
-    /// - anything else is chosen among the builds, the presets `flags` select
+    /// - `catalog:` before a name is dropped, its rows being the builds chosen
+    ///   among;
+    /// - the names are chosen among the builds, the presets `flags` select
     ///   keeping only the builds that offer them; held to the menu's fit
     ///   ([`with_fit`](Self::with_fit)), the chosen build refused when it does
     ///   not fit ([`ModelFit::check`]);
@@ -188,8 +186,8 @@ impl<K: Copy> ModelMenu<K> {
     ///   the build chosen, one its revision table names.
     ///
     /// # Errors
-    /// [`Policy`](crate::errors::BunsenErrorKind::Policy) for stages with a
-    /// ref, [`LIST_MODELS`] among the names, a revision beside other names,
+    /// [`Policy`](crate::errors::BunsenErrorKind::Policy) for
+    /// [`LIST_MODELS`] among the names, a revision beside other names,
     /// or one the chosen build has not; as
     /// [`choose_fitting`], whose errors name the stages that left nothing
     /// (and the device's fit, where it removed builds); as
@@ -203,18 +201,10 @@ impl<K: Copy> ModelMenu<K> {
         if names.iter().any(|n| n == LIST_MODELS) {
             return Err(list_is_alone());
         }
-        if let [only] = names.as_mut_slice()
-            && let Some((provider, rest)) = only.split_once(':')
-        {
-            if provider != "catalog" {
-                if !flags.stages.is_empty() {
-                    return Err(BunsenError::policy(format!(
-                        "`{only}` is a ref, not a choice: it takes no `--select` or `--unset`"
-                    )));
-                }
-                return Ok(ModelChoice::Ref(only.clone()));
+        for name in &mut names {
+            if let Some(rest) = name.strip_prefix(CATALOG).and_then(|r| r.strip_prefix(':')) {
+                *name = rest.to_string();
             }
-            *only = rest.to_string();
         }
         let mut revision = None;
         if names.iter().any(|n| split_revision(n).1.is_some()) {
@@ -267,7 +257,11 @@ impl<K: Copy> ModelMenu<K> {
                 "`{name}` has no revision `{revision}`"
             )));
         }
-        Ok(ModelChoice::Build(name, revision, self.kinds[index]))
+        Ok(ModelChoice {
+            name,
+            revision,
+            kind: self.kinds[index],
+        })
     }
 
     /// `--model list`: the builds `flags` keep, best first, two lines each

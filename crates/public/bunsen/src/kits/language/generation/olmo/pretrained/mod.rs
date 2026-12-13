@@ -10,10 +10,9 @@
 //!
 //! ## Olmicro
 //!
-//! [`default_olmicro_factory`] is the index a caller holds, over two providers.
-//! First the catalog rows, the built-in catalog's builds of
-//! [`OLMICRO_CATALOG_CONTRACT`], each read into a
-//! [`OlmicroContractConfig`](crate::kits::language::generation::olmo::OlmicroContractConfig) from its `config.json`; each is a `transformers` Olmicro checkpoint in bf16, one
+//! [`default_olmicro_factory`] is the index a caller holds, over its catalog
+//! rows: the built-in catalog's builds of [`OLMICRO_CATALOG_CONTRACT`], each
+//! read into a [`OlmicroContractConfig`](crate::kits::language::generation::olmo::OlmicroContractConfig) from its `config.json`; each is a `transformers` Olmicro checkpoint in bf16, one
 //! `model.safetensors`, with its `config.json`, `tokenizer.json` and
 //! `tokenizer_config.json`:
 //!
@@ -24,12 +23,6 @@
 //! `stage<k>-step<n>` branches, as revisions:
 //! `olmicro-275m-base@stage1-step0161186` is the 275M at the end of its
 //! pretraining ([`data::catalog::revisions`](crate::data::catalog::revisions)).
-//!
-//! Then `hf:org/repo` names any Hugging Face repo in a `transformers`
-//! Olmicro's layout: its safetensors checkpoint (one file or shards), its
-//! `config.json`, which gives the geometry
-//! ([`olmicro_config_from_path`](super::interop::transformers::olmicro_config_from_path)),
-//! and those of its tokenizer files it has.
 //!
 //! ## `OLMoE`
 //!
@@ -47,8 +40,7 @@
 //!
 //! A repo's other branches are its row's revisions: the 0924 base's
 //! training checkpoints (`step<n>-tokens<m>B`), the 0125 base's stage-2
-//! ingredients, the chat models' variants and RL steps. Then `hf:org/repo`
-//! names any Hugging Face repo in a `transformers` `OLMoE`'s layout.
+//! ingredients, the chat models' variants and RL steps.
 //!
 //! Every file of a catalog row is pinned to its digest and fetched from a
 //! fixed revision.

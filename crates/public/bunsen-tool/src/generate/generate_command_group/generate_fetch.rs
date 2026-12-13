@@ -20,9 +20,6 @@ pub struct GenerateFetchCommand {
 
     /// The family the names are chosen among; every text family's when
     /// omitted.
-    ///
-    /// Names an `hf:org/repo`'s family, which its `config.json` says
-    /// otherwise.
     #[arg(long, value_enum)]
     family: Option<LmFamily>,
 
@@ -37,9 +34,7 @@ impl GenerateFetchCommand {
             let choice = generate_menu(self.family)?
                 .with_fit(fit)
                 .choose(&[name.to_string()], &Default::default())?;
-            let name = choice.spec();
-            let family = LmFamily::of_choice(self.family, &choice);
-            LmFamily::or_of_ref(family, &name, cache)?.fetch(&name, cache)
+            choice.kind.fetch(&choice.spec(), cache)
         })
     }
 }

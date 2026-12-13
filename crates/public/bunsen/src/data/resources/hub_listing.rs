@@ -23,8 +23,8 @@ use crate::{
 impl ResourceCache {
     /// The Hub tree listing `listing` names (the tree API's JSON, unpinned,
     /// a URL per Hub origin as its sources), fetched once and read from the
-    /// cache after: what pins a Hub repo's files at a revision, for an `hf:`
-    /// ref and for a catalog row at one of its revisions.
+    /// cache after: what pins a Hub repo's files at a revision, for a catalog
+    /// row at one of its revisions.
     ///
     /// # Errors
     /// As [`resolve`](Self::resolve) (a [`LookupError`](crate::errors::LookupError)

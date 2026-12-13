@@ -213,9 +213,9 @@ pub fn accumulate_probed(
     }
 }
 
-/// The presets of a checkpoint no catalog build describes (an `hf:` repo's),
-/// as the catalog builder probes a build's: `family`'s, with what each of
-/// `entries` whose file `loaded` has finds laid over them, the rest skipped.
+/// The presets of a checkpoint no catalog build describes (a given resource
+/// set's), as the catalog builder probes a build's: `family`'s, with what each
+/// of `entries` whose file `loaded` has finds laid over them, the rest skipped.
 /// What probes find accumulates ([`accumulate_probed`]); an entry's `base`
 /// is the common patch, and a preset it names must be one of `family`'s.
 ///

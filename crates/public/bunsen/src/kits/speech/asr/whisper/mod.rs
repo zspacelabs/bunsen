@@ -10,10 +10,9 @@
 //!   the part a checkpoint fixes).
 //! - [`pretrained`]: names to loaded models.
 //!   [`default_whisper_factory`](pretrained::default_whisper_factory) is the
-//!   index: `openai/base`, `large`, `catalog:openai/tiny.en`, and
-//!   `hf:openai/whisper-large-v3` for a Hugging Face repo. It resolves a name
-//!   to a [`WhisperConstruct`]: the model at the precision it ships in, its
-//!   token layout, and its vocabulary.
+//!   index: `openai/base`, `large`, `catalog:openai/tiny.en`. It resolves a
+//!   name to a [`WhisperConstruct`]: the model at the precision it ships in,
+//!   its token layout, and its vocabulary.
 //! - [`interop`]: its checkpoints' ecosystems: [`interop::openai_whisper`],
 //!   `OpenAI`'s `.pt`; [`interop::transformers`], a
 //!   `WhisperForConditionalGeneration`'s state-dict names. Each reads the
@@ -167,9 +166,9 @@
 //! # Other ways in
 //!
 //! The same driver serves every other way to a construct. A checkpoint on disk
-//! is a given map, with the same hook the factory would attach. A Hugging
-//! Face repo is a ref of the `hf` provider, resolved through the cache (the
-//! hub's file listing is fetched once and kept). A vocabulary of one's own
+//! is a given map, with the same hook the factory would attach. A model
+//! outside the built-in catalog is a build of a catalog extension, which a
+//! probe of its repo writes. A vocabulary of one's own
 //! is an overlay on the resolved model. And the real-time emission presets
 //! decode on speech endpoints, so they want a voice-activity model, which
 //! the Silero kit's factory provides the same way; `bunsen-tool` attaches
@@ -228,19 +227,6 @@
 //!         ResourceSet::given("mine", CHECKPOINT, path),
 //!     )?
 //!     .load_construct(
-//!         cache,
-//!         device,
-//!         bunsen::data::formats::LoadPolicy::performance(),
-//!     )
-//! }
-//!
-//! /// A Hugging Face repo: `transformers`' safetensors, one file or shards.
-//! fn load_from_hub(
-//!     cache: &ResourceCache,
-//!     device: &Device,
-//! ) -> BunsenResult<Arc<WhisperConstruct>> {
-//!     default_whisper_factory()?.load_construct(
-//!         "hf:openai/whisper-large-v3",
 //!         cache,
 //!         device,
 //!         bunsen::data::formats::LoadPolicy::performance(),

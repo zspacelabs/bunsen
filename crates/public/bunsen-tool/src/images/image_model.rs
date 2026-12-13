@@ -28,7 +28,7 @@ pub struct LoadedImageModel {
     pub card: ImageModelCard,
 }
 
-/// The checkpoint `name` (a catalog name, or `hf:timm/<repo>`), loaded on
+/// The checkpoint `name`, a catalog name, loaded on
 /// `device` under `policy`, through its kit's factory
 /// ([`image_kit_for`]).
 ///

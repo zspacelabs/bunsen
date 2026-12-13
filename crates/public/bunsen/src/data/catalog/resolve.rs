@@ -187,8 +187,8 @@ impl ResolvedBuild {
     }
 
     /// A build no catalog declares, named `name`: what a provider that
-    /// makes its builds itself answers with (an `hf:` repo's), its
-    /// resources and the rest filled in after. It has no aliases, chain,
+    /// makes its builds itself answers with, its resources and the rest
+    /// filled in after. It has no aliases, chain,
     /// memberships, contract, release, tags, presets, resources or
     /// arguments.
     pub fn new(

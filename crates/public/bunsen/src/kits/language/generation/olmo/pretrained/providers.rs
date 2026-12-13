@@ -39,25 +39,12 @@ pub const OLMICRO_CATALOG_CONTRACT: &str = "olmicro-lm";
 /// The Olmicro name [`default_olmicro_factory`] loads when a caller names none.
 pub const DEFAULT_OLMICRO_MODEL: &str = "allenai/olmicro/olmicro-275m-base";
 
-/// The `OLMo` kit's compiled-in Olmicro providers, in search order: the catalog
-/// provider, then `hf:org/repo`, a Hugging Face repo in a `transformers`
-/// Olmicro's layout (its safetensors checkpoint, one file or shards, and its
-/// `config.json`), with its
-/// [`TOKENIZER`](crate::kits::support::construct::TOKENIZER) and
-/// [`TOKENIZER_CONFIG`](crate::kits::support::construct::TOKENIZER_CONFIG)
-/// files when it has them.
+/// The `OLMo` kit's compiled-in Olmicro providers: the catalog provider, over
+/// the builds of the kit's contract in the process catalog.
 pub fn default_olmicro_providers() -> Vec<Arc<dyn BuildProvider>> {
-    vec![
-        Arc::new(crate::data::catalog::ProcessCatalog::expect_provider(
-            OLMICRO_CATALOG_CONTRACT,
-        )),
-        Arc::new(
-            crate::kits::support::pretrained::transformers_lm_hf_provider(
-                false,
-                "a `transformers` Olmicro's layout",
-            ),
-        ),
-    ]
+    vec![Arc::new(
+        crate::data::catalog::ProcessCatalog::expect_provider(OLMICRO_CATALOG_CONTRACT),
+    )]
 }
 
 /// The `OLMo` kit's Olmicro factory over [`default_olmicro_providers`],
@@ -79,26 +66,12 @@ pub const OLMOE_CATALOG_CONTRACT: &str = "olmoe-lm";
 /// olmo` runs.
 pub const DEFAULT_OLMOE_MODEL: &str = "allenai/olmoe/olmoe-1b-7b-0125-instruct";
 
-/// The `OLMo` kit's compiled-in `OLMoE` providers, in search order: the
-/// catalog provider, then `hf:org/repo`, a Hugging Face repo in a
-/// `transformers` `OLMoE`'s layout (its safetensors checkpoint, one file or
-/// shards, and its `config.json`), with its
-/// [`TOKENIZER`](crate::kits::support::construct::TOKENIZER),
-/// [`TOKENIZER_CONFIG`](crate::kits::support::construct::TOKENIZER_CONFIG) and
-/// [`GENERATION_CONFIG`](crate::kits::support::construct::GENERATION_CONFIG)
-/// files when it has them.
+/// The `OLMo` kit's compiled-in `OLMoE` providers: the catalog provider, over
+/// the builds of the kit's contract in the process catalog.
 pub fn default_olmoe_providers() -> Vec<Arc<dyn BuildProvider>> {
-    vec![
-        Arc::new(crate::data::catalog::ProcessCatalog::expect_provider(
-            OLMOE_CATALOG_CONTRACT,
-        )),
-        Arc::new(
-            crate::kits::support::pretrained::transformers_lm_hf_provider(
-                false,
-                "transformers' `OlmoeForCausalLM` layout",
-            ),
-        ),
-    ]
+    vec![Arc::new(
+        crate::data::catalog::ProcessCatalog::expect_provider(OLMOE_CATALOG_CONTRACT),
+    )]
 }
 
 /// The `OLMo` kit's `OLMoE` factory over [`default_olmoe_providers`],
@@ -131,7 +104,7 @@ mod tests {
     #[test]
     fn test_rows_are_pinned() {
         let factory = default_olmicro_factory().unwrap();
-        crate::kits::support::pretrained::testing::assert_catalog_then_hf(&factory);
+        crate::kits::support::pretrained::testing::assert_catalog_provider(&factory);
         // The builds of the built-in catalog's `olmo.yml` (from
         // `validation/catalog_builder/probe_contracts/olmo.yml`).
         let names = [
@@ -165,7 +138,7 @@ mod tests {
     #[test]
     fn test_olmoe_rows_are_pinned() {
         let factory = default_olmoe_factory().unwrap();
-        crate::kits::support::pretrained::testing::assert_catalog_then_hf(&factory);
+        crate::kits::support::pretrained::testing::assert_catalog_provider(&factory);
         let names = [
             "olmoe-1b-7b-0924",
             "olmoe-1b-7b-0924-sft",

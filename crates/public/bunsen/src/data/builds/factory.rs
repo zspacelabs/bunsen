@@ -80,30 +80,26 @@ use crate::{
 /// hook, which resolves its config through it.
 ///
 /// A catalog compares names ignoring ASCII case: `Qwen/Qwen3-0.6B` finds
-/// `qwen/qwen3/qwen3-0.6b`. A hub compares as it is asked, since its names
-/// are paths in URLs.
+/// `qwen/qwen3/qwen3-0.6b`.
 ///
 /// # Dispatch
 ///
 /// - `provider:ref`, where `provider` names a registered provider, goes to that
 ///   provider and nowhere else.
 /// - Any other spec, with no `:` or with a prefix that names no provider, is
-///   offered whole to each provider that [answers bare
-///   names](BuildProvider::answers_bare_names), in registration order, and the
-///   first row wins. A hub such as
-///   [`HfProvider`](crate::data::builds::HfProvider) declines bare names, so it
-///   is only reached qualified.
+///   offered whole to each provider, in registration order, and the first row
+///   wins.
 /// - A provider's "not here" is `Ok(None)`, and the search moves on. Any error
-///   a provider returns aborts the lookup: a hub that cannot be reached is not
-///   the same as a hub that has no such row.
+///   a provider returns aborts the lookup: a listing that cannot be read is not
+///   the same as a provider that has no such row.
 /// - A spec no provider has is a [`Lookup`](BunsenErrorKind::Lookup) error,
 ///   with a [`LookupError`] naming what there is.
 ///
 /// [`resolve`](Self::resolve) asks each provider through
-/// [`BuildProvider::resolve`], with the cache to hand, so a hub can
-/// ask what a repo holds once and answer from the cache after.
-/// [`lookup`](Self::lookup) asks [`BuildProvider::lookup`], the index
-/// alone, which a table answers and a hub refuses.
+/// [`BuildProvider::resolve`], with the cache to hand, so a build at a
+/// revision is pinned from the Hub's listing once and answered from the cache
+/// after. [`lookup`](Self::lookup) asks [`BuildProvider::lookup`], the index
+/// alone.
 ///
 /// # No registry
 ///
@@ -127,15 +123,11 @@ use crate::{
 ///
 /// let factory = default_whisper_factory()?;
 ///
-/// // A bare name is offered to the providers that answer bare names, in
-/// // order: the catalog provider has it.
+/// // A bare name is offered to the providers in order: the catalog
+/// // provider has it.
 /// let (provider, build) = factory.lookup("tiny")?;
 /// assert_eq!(provider, "catalog");
 /// assert_eq!(build.name.to_string(), "openai/whisper/tiny");
-///
-/// // `hf:` goes to the Hugging Face provider alone, which answers only
-/// // through a cache: its error aborts the lookup.
-/// assert!(factory.lookup("hf:openai/whisper-tiny").is_err());
 ///
 /// // An unknown provider names the ones there are.
 /// let err = factory.lookup("nope:tiny").unwrap_err();
@@ -301,9 +293,7 @@ impl<H: ConstructInit> BuildFactory<H> {
     /// The build `spec` names, with its provider's name.
     ///
     /// The index only: `provider:ref` asks that provider alone. Anything
-    /// else is offered to the providers that answer bare names, in order;
-    /// the first row wins. A provider that answers only through a cache, a
-    /// hub, answers this with its own error.
+    /// else is offered to the providers in order; the first row wins.
     ///
     /// # Errors
     /// [`Lookup`](BunsenErrorKind::Lookup), with a [`LookupError`] naming
@@ -351,7 +341,7 @@ impl<H: ConstructInit> BuildFactory<H> {
     /// fetched: that the kit resolves presets at all, and that the selection
     /// is one `row`'s presets allow
     /// ([`ResolvedPresetSet::check_selection`](crate::data::catalog::presets::ResolvedPresetSet::check_selection)).
-    /// A row with no presets of its own, an `hf:` repo's, is left to the hook,
+    /// A row with no presets of its own is left to the hook,
     /// which knows the model's family only once it reads the files
     /// ([`resolve_ref_presets`](crate::kits::support::model_config::resolve_ref_presets)).
     fn check_selection(
@@ -381,15 +371,15 @@ impl<H: ConstructInit> BuildFactory<H> {
     /// through each provider's [`resolve`](BuildProvider::resolve)
     /// with `cache` to hand, as a [`DeferredBuild`] model with the hook its
     /// resource set calls for: the index half of [`load`](Self::load), for a
-    /// caller that overlays the row before loading it. A table answers from its
-    /// rows; a hub asks what the repo holds, once, and keeps the answer in
-    /// the cache.
+    /// caller that overlays the row before loading it. A build at a revision
+    /// has its files pinned from the Hub's listing at that commit, fetched
+    /// once into the cache.
     ///
     /// # Errors
     /// As [`lookup`](Self::lookup) and [`DeferredBuild::new`]. The spec is the
     /// caller's input, a name from a command line say: an
     /// [`Illegal`](BunsenErrorKind::Illegal) error it causes, a malformed
-    /// `hf:` ref say, is re-marked [`Policy`](BunsenErrorKind::Policy).
+    /// lookup expression say, is re-marked [`Policy`](BunsenErrorKind::Policy).
     pub fn resolve(
         &self,
         spec: &str,
@@ -461,9 +451,6 @@ impl<H: ConstructInit> BuildFactory<H> {
             return Ok(ask(provider.as_ref(), rest)?.map(|b| (provider.name().to_string(), b)));
         }
         for provider in &self.providers {
-            if !provider.answers_bare_names() {
-                continue;
-            }
             if let Some(build) = ask(provider.as_ref(), spec)? {
                 return Ok(Some((provider.name().to_string(), build)));
             }
@@ -499,34 +486,20 @@ impl<H: ConstructInit> BuildFactory<H> {
 }
 
 /// Providers and hooks to test a [`BuildFactory`] with, without a real
-/// checkpoint: a catalog of toy builds, a hub that answers a ref but lists
-/// nothing, one that fails, and hooks that build a path.
+/// checkpoint: a catalog of toy builds, a provider that fails, and hooks
+/// that build a path.
 ///
 /// This module exists with the `testing` feature, and in bunsen's own unit
 /// tests.
 #[cfg(any(test, feature = "testing"))]
 pub mod testing {
-    use alloc::{
-        format,
-        vec,
-    };
-    use core::sync::atomic::{
-        AtomicUsize,
-        Ordering,
-    };
+    use alloc::format;
     use std::path::PathBuf;
 
     use super::*;
     use crate::data::{
         builds::CatalogBuildProvider,
-        catalog::{
-            BunsenCatalogStack,
-            CatalogName,
-            document::{
-                ResourceEntry,
-                ResourceSource,
-            },
-        },
+        catalog::BunsenCatalogStack,
         resources::{
             LoadedResourceSet,
             ResourceSet,
@@ -583,74 +556,7 @@ template_class_root: { $kind: template_class, $description: "The root." }
         )
     }
 
-    /// A provider that can look up but not list: the shape of a hub
-    /// wrapper. Answers `hub:<org>/<repo>` with a two-file resource set of
-    /// URLs, and counts how often it was asked, so a test can pin that a bare
-    /// name never reached it.
-    #[derive(Debug, Default)]
-    pub struct ListsNothing {
-        /// How many lookups reached this provider.
-        pub lookups: AtomicUsize,
-    }
-
-    impl ListsNothing {
-        /// How many lookups reached this provider.
-        pub fn lookups(&self) -> usize {
-            self.lookups.load(Ordering::SeqCst)
-        }
-    }
-
-    impl BuildProvider for ListsNothing {
-        fn name(&self) -> &str {
-            "hub"
-        }
-
-        fn description(&self) -> &str {
-            "answers `hub:<org>/<repo>`; lists nothing"
-        }
-
-        fn origin(&self) -> Option<&str> {
-            Some("https://hub.example")
-        }
-
-        fn list(&self) -> Vec<ResolvedBuild> {
-            Vec::new()
-        }
-
-        fn lookup(
-            &self,
-            name: &str,
-        ) -> BunsenResult<Option<ResolvedBuild>> {
-            self.lookups.fetch_add(1, Ordering::SeqCst);
-            let Some((org, repo)) = name.split_once('/') else {
-                return Ok(None);
-            };
-            let base = format!("https://hub.example/{org}/{repo}/resolve/main");
-            let n = |rest: &str| CatalogName::parse(&format!("hub/{org}/{repo}{rest}")).unwrap();
-            let file = |file: &str, format: &str| {
-                ResourceEntry::new(
-                    file,
-                    format,
-                    vec![ResourceSource::Url(format!("{base}/{file}"))],
-                )
-            };
-            let mut build = ResolvedBuild::new(n(""), format!("{org}/{repo}, from the hub"))
-                .with_resource(
-                    "checkpoint",
-                    n("/checkpoint"),
-                    file("model.safetensors", "safetensors"),
-                )
-                .with_resource("config", n("/config"), file("config.json", "json"));
-            build.origin = Some(base);
-            Ok(Some(build))
-        }
-
-        fn answers_bare_names(&self) -> bool {
-            false
-        }
-    }
-
-    /// A provider whose lookups fail: a hub that cannot be reached.
+    /// A provider whose lookups fail: one whose listing cannot be read.
     #[derive(Debug, Default)]
     pub struct Failing;
 
@@ -744,7 +650,6 @@ mod tests {
         testing::{
             CheckpointPath,
             Failing,
-            ListsNothing,
             PresetPath,
             toy_build,
             toy_catalog,
@@ -816,9 +721,7 @@ a:
     }
 
     fn factory() -> BuildFactory<CheckpointPath> {
-        BuildFactory::new()
-            .with_providers([well_known(), Arc::new(ListsNothing::default()) as _])
-            .unwrap()
+        BuildFactory::new().with_providers([well_known()]).unwrap()
     }
 
     /// Registering a second provider of the same name is refused, naming
@@ -898,17 +801,16 @@ a:
         ErrorMatcher::lookup()
             .display(text::starts_with("kit: no provider \"nobody\""))
             .cause(predicate("the providers there are", |c: &LookupError| {
-                c.candidates == ["catalog", "hub"]
+                c.candidates == ["catalog"]
             }))
             .details_contains("catalog: the catalog builds")
-            .details_contains("hub: answers `hub:<org>/<repo>`; lists nothing")
             .assert_err(&factory.lookup("nobody:a/small"));
     }
 
     /// A bare spec is offered to the providers in order; the first row
-    /// wins, and a provider that declines bare names is skipped.
+    /// wins.
     #[test]
-    fn test_a_bare_spec_searches_in_order_and_skips_decliners() {
+    fn test_a_bare_spec_searches_in_order() {
         let second = toy_catalog(
             "second",
             &format!(
@@ -918,7 +820,7 @@ a:
             ),
         );
         let factory = BuildFactory::<CheckpointPath>::new()
-            .with_providers([Arc::new(ListsNothing::default()) as _, well_known(), second])
+            .with_providers([well_known(), second])
             .unwrap();
 
         let (provider, row) = factory.lookup("a/small").unwrap();
@@ -950,44 +852,6 @@ a:
             .message_contains("catalog:a/small")
             .message_contains("second:a/only-here")
             .assert_err(&factory.lookup("gigantic"));
-        let hub = factory.provider("hub").unwrap();
-        assert!(!hub.answers_bare_names());
-    }
-
-    /// A provider that lists nothing answers only its qualified refs; a
-    /// bare name never reaches it.
-    #[test]
-    fn test_a_lookup_only_provider_answers_qualified_names_only() {
-        let hub = Arc::new(ListsNothing::default());
-        let factory = BuildFactory::<CheckpointPath>::new()
-            .with_providers([well_known(), hub.clone() as _])
-            .unwrap();
-
-        assert_eq!(factory.list().len(), 5, "the hub lists nothing");
-        assert_eq!(factory.ids().len(), 5);
-        assert!(factory.ids().iter().all(|id| id.starts_with("catalog:")));
-
-        let (provider, row) = factory.lookup("hub:openai/whisper-base").unwrap();
-        assert_eq!(provider, "hub");
-        assert_eq!(row.name.to_string(), "hub/openai/whisper-base");
-        let set = row.resource_set();
-        assert_eq!(set.keys(), ["checkpoint", "config"]);
-        assert_eq!(
-            set.get("checkpoint").unwrap().urls(),
-            ["https://hub.example/openai/whisper-base/resolve/main/model.safetensors"]
-        );
-        assert_eq!(hub.lookups(), 1);
-
-        ErrorMatcher::lookup().assert_err(&factory.lookup("whisper-base"));
-        assert_eq!(hub.lookups(), 1, "a bare name never reached the hub");
-
-        ErrorMatcher::lookup()
-            .display(text::eq("hub: no pretrained \"nonsense\""))
-            .cause(predicate("no candidates", |c: &LookupError| {
-                c.candidates.is_empty()
-            }))
-            .assert_err(&factory.lookup("hub:nonsense"));
-        assert_eq!(hub.lookups(), 2);
     }
 
     /// A provider's own error is the lookup's error, qualified or bare: it
@@ -1028,8 +892,6 @@ a:
         );
         assert_eq!(model.to_resource_set().name, "catalog:a/small");
         assert!(format!("{:?}", model.config).contains("CheckpointPath"));
-        let model = factory.resolve("hub:x/z", &cache).unwrap();
-        assert_eq!(model.id(), "hub:x/z");
 
         let file = dir.path().join("ckpt.pt");
         std::fs::write(&file, b"x").unwrap();

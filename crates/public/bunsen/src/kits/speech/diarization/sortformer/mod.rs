@@ -26,8 +26,8 @@
 //!   under a streaming config, [`diarize`](SortformerConstruct::diarize) runs a
 //!   whole recording to speaker turns.
 //! - [`pretrained`] (features `store` and `cache`): the index of named
-//!   checkpoints, `nvidia/nemotron-3-diarization` the default, `hf:` repos, and
-//!   the factory that loads one into a construct.
+//!   checkpoints, `nvidia/nemotron-3-diarization` the default, and the factory
+//!   that loads one into a construct.
 //! - [`interop`]: its checkpoints' ecosystems: [`interop::transformers`], a
 //!   `Nemotron3DiarizationForAudioFrameClassification`'s `config.json` and
 //!   state dict; [`interop::nemo`], a Sortformer v2 `.nemo`'s config (which

@@ -22,7 +22,8 @@ use crate::{
 };
 
 /// The [`Qwen3ContractConfig`] of a `transformers` `Qwen3ForCausalLM` or
-/// `Qwen3MoeForCausalLM` `config.json`: what an `hf:` repo's geometry is.
+/// `Qwen3MoeForCausalLM` `config.json`: what a `transformers` repo's geometry
+/// is.
 ///
 /// As [`qwen3_config`] over the whole file. The head is untied when the file
 /// does not say, as `transformers`' `Qwen3Config` defaults it.

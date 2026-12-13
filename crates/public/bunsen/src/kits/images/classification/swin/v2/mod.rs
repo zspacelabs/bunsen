@@ -13,8 +13,7 @@
 //! The built-in catalog's architecture classes, each a
 //! [`SwinV2ContractConfig`], name the 12 geometries, by timm's architecture
 //! names, and [`default_swin_v2_factory`](pretrained::default_swin_v2_factory) is the
-//! index of the timm hub repos (`timm/swinv2_tiny_window8_256.ms_in1k`), and
-//! loads any other of the architectures of its classes as `hf:timm/<repo>`.
+//! index of the timm hub repos (`timm/swinv2_tiny_window8_256.ms_in1k`).
 //!
 //! # The model
 //!
