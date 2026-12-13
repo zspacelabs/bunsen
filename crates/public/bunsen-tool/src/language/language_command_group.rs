@@ -2,11 +2,11 @@
 
 use bunsen::errors::BunsenResult;
 
-use crate::{
-    chat::ChatCommandGroup,
-    decide::DecideCommandGroup,
-    generate::GenerateCommandGroup,
-    language::LanguageProbeCommand,
+use crate::language::{
+    LanguageProbeCommand,
+    chat::LanguageChatCommandGroup,
+    decide::LanguageDecideCommandGroup,
+    generate::LanguageGenerateCommandGroup,
 };
 
 /// `bunsen-tool language`'s task groups, `chat`, `generate` and `decide`,
@@ -24,7 +24,7 @@ enum LanguageSubCommand {
     ///
     /// One prompt (`chat run`), a conversation (`chat repl`), and the
     /// checkpoints (`chat list`, `chat fetch`); `--family` for one family's.
-    Chat(Box<ChatCommandGroup>),
+    Chat(Box<LanguageChatCommandGroup>),
 
     /// A text continued by a base model: a prompt in, its continuation out.
     ///
@@ -32,14 +32,14 @@ enum LanguageSubCommand {
     /// `row@revision`; a Llama, Qwen or Gemma), no chat template
     /// (`generate run`), and the checkpoints (`generate list`, `generate
     /// fetch`).
-    Generate(Box<GenerateCommandGroup>),
+    Generate(Box<LanguageGenerateCommandGroup>),
 
     /// Typed questions about a context, answered by a Laya decision model.
     ///
     /// Answered with calibrated probabilities: a request (YAML or JSON) in
     /// (`decide run`), one result per question out; and the checkpoints
     /// (`decide list`, `decide fetch`).
-    Decide(DecideCommandGroup),
+    Decide(LanguageDecideCommandGroup),
 
     /// A catalog extension for a Hub repo's language model.
     ///

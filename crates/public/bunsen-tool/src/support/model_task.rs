@@ -367,17 +367,17 @@ mod tests {
 
     use super::*;
     use crate::{
-        asr::SpeechDiarizeTask,
-        chat::{
-            LanguageChatTask,
-            LmFamily,
-        },
-        generate::LanguageGenerateTask,
         images::{
             ImageTask,
             ImagesClassifyTask,
             ImagesEmbedTask,
         },
+        language::{
+            LmFamily,
+            chat::LanguageChatTask,
+            generate::LanguageGenerateTask,
+        },
+        speech::diarize::SpeechDiarizeTask,
     };
 
     /// A task's `list`, as the tool parses it.

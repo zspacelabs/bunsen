@@ -2,13 +2,11 @@
 
 use bunsen::errors::BunsenResult;
 
-use crate::{
-    asr::{
-        AsrCommandGroup,
-        AsrDiarizeCommandGroup,
-    },
-    speech::SpeechProbeCommand,
-    tts::TtsCommandGroup,
+use crate::speech::{
+    SpeechProbeCommand,
+    diarize::SpeechDiarizeCommandGroup,
+    speak::SpeechSpeakCommandGroup,
+    transcribe::SpeechTranscribeCommandGroup,
 };
 
 /// `bunsen-tool speech`'s task groups, `transcribe`, `diarize` and `speak`,
@@ -27,20 +25,20 @@ enum SpeechSubCommand {
     /// by a preset, a model chosen by what it is for, or by `--family`; the
     /// models (`list`, `fetch`), the presets (`presets`), and a Whisper
     /// checkpoint's scan (`inspect`).
-    Transcribe(Box<AsrCommandGroup>),
+    Transcribe(Box<SpeechTranscribeCommandGroup>),
 
     /// Who spoke when, with NVIDIA's Sortformer.
     ///
     /// Audio files (`diarize run`) or the microphone (`diarize live`), and
     /// the models (`list`, `fetch`): `nvidia/nemotron-3-diarization` by
     /// default.
-    Diarize(Box<AsrDiarizeCommandGroup>),
+    Diarize(Box<SpeechDiarizeCommandGroup>),
 
     /// Text to speech with ZONOS3-Mini or Qwen3-TTS.
     ///
     /// A text spoken to a WAV file or a speaker (`speak run`), the stock voices
     /// (`speak voices`), and the checkpoints (`speak list`, `speak fetch`).
-    Speak(Box<TtsCommandGroup>),
+    Speak(Box<SpeechSpeakCommandGroup>),
 
     /// A catalog extension for a Hub repo's speech model.
     ///

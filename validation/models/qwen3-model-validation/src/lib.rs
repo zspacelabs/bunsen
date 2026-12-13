@@ -45,11 +45,12 @@
 //! conversation: the oracle bunsen's bf16 runs are measured against
 //! (`gen_qwen3_fixtures.py --long`). `testdata/chat.json` records
 //! `transformers`' tokenizer and chat template on fixed texts and conversations
-//! (`validation/tools/gen_qwen3_chat_fixtures.py`), which `bunsen_tool::chat`'s
-//! are held to, and `testdata/chat_replies.json` its greedy replies to
-//! multi-turn conversations, which `bunsen_tool::chat`'s sessions are held to.
-//! The generated model is held to the first, so neither a defect in the rewrite
-//! nor one in the ONNX import can pass for a defect in bunsen.
+//! (`validation/tools/gen_qwen3_chat_fixtures.py`), which
+//! `bunsen_tool::language::chat`'s are held to, and
+//! `testdata/chat_replies.json` its greedy replies to multi-turn conversations,
+//! which `bunsen_tool::language::chat`'s sessions are held to. The generated
+//! model is held to the first, so neither a defect in the rewrite nor one in
+//! the ONNX import can pass for a defect in bunsen.
 //!
 //! `testdata/transformers_smoke.json` records `transformers`' short greedy
 //! decode of `Qwen3-30B-A3B`, a mixture of experts too large for a device, in
@@ -512,8 +513,8 @@ mod reference_tests;
 #[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
 mod cross;
 
-/// `bunsen_tool::chat`'s tokenizer and chat template against `transformers`'.
-/// Fetches each row's tokenizer files alone; loads no model.
+/// `bunsen_tool::language::chat`'s tokenizer and chat template against
+/// `transformers`'. Fetches each row's tokenizer files alone; loads no model.
 #[cfg(all(test, feature = "checkpoints"))]
 mod chat;
 
@@ -522,7 +523,8 @@ mod chat;
 #[cfg(all(test, feature = "checkpoints"))]
 mod template_fidelity;
 
-/// `bunsen_tool::chat`'s sessions against `transformers`' greedy chat replies.
+/// `bunsen_tool::language::chat`'s sessions against `transformers`' greedy chat
+/// replies.
 #[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
 mod chat_session;
 

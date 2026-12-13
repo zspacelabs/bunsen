@@ -1,6 +1,6 @@
 //! Each release's chat template (Tulu's, 0924's and 0125's, which differ
-//! in whitespace) as `bunsen_tool::chat` renders it, against `transformers`'
-//! `apply_chat_template`.
+//! in whitespace) as `bunsen_tool::language::chat` renders it, against
+//! `transformers`' `apply_chat_template`.
 //!
 //! The tests run whatever the profile (their names hold no row's): they
 //! fetch two rows' tokenizer files alone.
@@ -25,7 +25,7 @@ use bunsen::{
         },
     },
 };
-use bunsen_tool::chat::{
+use bunsen_tool::language::chat::{
     ChatMessage,
     ChatTemplate,
 };

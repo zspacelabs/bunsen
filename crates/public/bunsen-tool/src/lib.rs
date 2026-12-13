@@ -13,35 +13,31 @@
 //! (the weights cache), `bunsen-tool catalog`, `bunsen-tool summary` and
 //! `bunsen-tool devices`. Its README is the binary's guide.
 //!
-//! The library is all of it, one module per command, each with what the
-//! command runs and its command tree, nested as the commands are: a
-//! `{group}_command_group` per group, a `{group}_{command}` per command, every
-//! type named by its command path (`DecideRunCommand`, `ChatRunCommand`)
-//! and re-exported at the command's module:
+//! The library is all of it, its module tree the command tree: a module per
+//! kit area and, within it, one per task, each with what the task runs and
+//! its command tree, nested as the commands are: a `{group}_command_group`
+//! per group, a `{group}_{command}` per command, every command type named by
+//! its command path (`LanguageDecideRunCommand`, `SpeechTranscribeRunCommand`)
+//! and re-exported at its task's module:
 //!
 //! - [`images`]: image classification, features, object detection, semantic
 //!   segmentation and depth; [`images::ImagesCommandGroup`].
 //! - [`language`]: the `language` group ([`language::LanguageCommandGroup`]),
-//!   over [`chat`] (the chat driver; [`chat::ChatCommandGroup`]), [`generate`]
-//!   (text continuation with a base model; [`generate::GenerateCommandGroup`])
-//!   and [`decide`] (Laya decisions on typed questions;
-//!   [`decide::DecideCommandGroup`]).
+//!   over [`language::chat`] (the chat driver), [`language::generate`] (text
+//!   continuation with a base model) and [`language::decide`] (Laya decisions
+//!   on typed questions), and the model families chat and generate share
+//!   ([`language::LmFamily`]).
 //! - `speech` (feature `speech`): the `speech` group
-//!   (`speech::SpeechCommandGroup`), over `asr` (presets and model families for
-//!   speech to text, the diarizer, the stream drivers, the publishers;
-//!   `asr::AsrCommandGroup`, `asr::AsrDiarizeCommandGroup`) and `tts` (text to
-//!   speech with ZONOS3-Mini or Qwen3-TTS; `tts::TtsCommandGroup`).
+//!   (`speech::SpeechCommandGroup`), over `speech::transcribe` (presets and
+//!   model families for speech to text, the stream drivers, the publishers),
+//!   `speech::diarize` (who spoke when, with Sortformer) and `speech::speak`
+//!   (text to speech with ZONOS3-Mini or Qwen3-TTS).
 //! - [`text`]: text normalization on its own; [`text::TextCommandGroup`].
 //! - [`summary`] and [`devices`]: the builds this binary runs, in brief, by
 //!   command, contract and publisher; the backends and their devices.
 //! - [`support`]: what the command trees share.
 
-#[cfg(feature = "speech")]
-pub mod asr;
-pub mod chat;
-pub mod decide;
 pub mod devices;
-pub mod generate;
 pub mod images;
 pub mod language;
 #[cfg(feature = "speech")]
@@ -49,5 +45,3 @@ pub mod speech;
 pub mod summary;
 pub mod support;
 pub mod text;
-#[cfg(feature = "speech")]
-pub mod tts;

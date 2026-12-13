@@ -28,7 +28,8 @@
 //!   on fixed texts and conversations
 //!   (`validation/tools/gen_qwen3_5_chat_fixtures.py`);
 //! - `testdata/chat_replies.json`: `qwen3.5-0.8b`'s greedy replies in
-//!   multi-turn sessions, which `bunsen_tool::chat`'s sessions are held to.
+//!   multi-turn sessions, which `bunsen_tool::language::chat`'s sessions are
+//!   held to.
 //!
 //! `cargo validate` (`validation/tools/validate`) runs this crate under a
 //! profile (`validation/models.yml`). Every test of a model has the model's
@@ -357,12 +358,13 @@ pub fn check_decode(
 #[cfg(all(test, feature = "checkpoints"))]
 mod configs;
 
-/// `bunsen_tool::chat`'s tokenizer and chat template against `transformers`'.
-/// Fetches each row's tokenizer files alone.
+/// `bunsen_tool::language::chat`'s tokenizer and chat template against
+/// `transformers`'. Fetches each row's tokenizer files alone.
 #[cfg(all(test, feature = "checkpoints"))]
 mod chat;
 
-/// `bunsen_tool::chat`'s sessions against `transformers`' greedy replies.
+/// `bunsen_tool::language::chat`'s sessions against `transformers`' greedy
+/// replies.
 #[cfg(all(test, feature = "checkpoints", feature = "gpu-tests"))]
 mod chat_session;
 
