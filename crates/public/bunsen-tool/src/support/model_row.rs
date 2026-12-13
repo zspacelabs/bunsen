@@ -16,7 +16,6 @@ use crate::support::preset_lines;
 /// ```text
 /// providers:
 ///   catalog: A Qwen3-architecture causal LM, as transformers lays it out.
-///   hf: Hugging Face repos by ref: `hf:org/repo` is its safetensors checkpoint ...
 /// ```
 pub fn print_providers(providers: &[Arc<dyn BuildProvider>]) {
     println!("providers:");

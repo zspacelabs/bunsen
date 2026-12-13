@@ -14,11 +14,6 @@
 //! kit has a class of (`timm/xcit_small_12_p16_224.fb_in1k`), each pinned at a
 //! revision.
 //!
-//! Any timm hub repo of an architecture the kit has a class of
-//! (`hf:timm/xcit_small_12_p16_224.fb_in1k`) loads as its
-//! `model.safetensors` and its `config.json`, whose architecture names its
-//! class, whose geometry it takes, with the repo's classes, pool and size ([`xcit_contract_config`](super::interop::timm::xcit_contract_config)).
-//!
 //! [`default_xcit_factory`] is the index, and [`XcitConstructConfig`] its
 //! hook: it builds the model, reads the checkpoint into it with
 //! [`load_xcit`](super::interop::timm::load_xcit), and reads the build's

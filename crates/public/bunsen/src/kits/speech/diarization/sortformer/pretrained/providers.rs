@@ -6,7 +6,6 @@ use crate::{
     data::builds::{
         BuildFactory,
         BuildProvider,
-        HfProvider,
     },
     errors::BunsenResult,
 };
@@ -35,17 +34,12 @@ pub const SORTFORMER_CATALOG_CONTRACT: &str = "sortformer-diarizer";
 /// The name [`default_sortformer_factory`] loads when a caller names none.
 pub const DEFAULT_SORTFORMER_MODEL: &str = "nvidia/sortformer/nemotron-3-diarization";
 
-/// Sortformer's compiled-in providers, in search order: the catalog provider,
-/// then `hf:org/repo`, a Hugging Face repo in `transformers`' layout (its
-/// safetensors checkpoint, one file or shards, and its `config.json`), or one
-/// holding a `NeMo` `.nemo` alone.
+/// Sortformer's compiled-in providers: the catalog provider, over
+/// the builds of the kit's contract in the process catalog.
 pub fn default_sortformer_providers() -> Vec<Arc<dyn BuildProvider>> {
-    vec![
-        Arc::new(crate::data::catalog::ProcessCatalog::expect_provider(
-            SORTFORMER_CATALOG_CONTRACT,
-        )),
-        Arc::new(HfProvider::new().with_archive_checkpoint(".nemo", NEMO)),
-    ]
+    vec![Arc::new(
+        crate::data::catalog::ProcessCatalog::expect_provider(SORTFORMER_CATALOG_CONTRACT),
+    )]
 }
 
 /// Sortformer's factory over [`default_sortformer_providers`], building
@@ -98,7 +92,7 @@ mod tests {
                 "catalog:nvidia/sortformer/diar_streaming_sortformer_4spk-v2.1",
             ]
         );
-        crate::kits::support::pretrained::testing::assert_catalog_then_hf(&factory);
+        crate::kits::support::pretrained::testing::assert_catalog_provider(&factory);
         for (spec, name) in [
             (
                 DEFAULT_SORTFORMER_MODEL,

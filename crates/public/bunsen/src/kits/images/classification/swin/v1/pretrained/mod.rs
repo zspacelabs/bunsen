@@ -16,11 +16,6 @@
 //! six `ImageNet`-22k pretrainings (`swin_base_patch4_window7_224.ms_in22k`)
 //! none, their 21841 classes no label set of the catalog's.
 //!
-//! Any timm hub repo of an architecture the kit has a class of
-//! (`hf:timm/swin_tiny_patch4_window7_224.ms_in1k`) loads as its
-//! `model.safetensors` and its `config.json`, whose architecture names its
-//! class, whose geometry it takes, with the repo's classes, pool and size ([`swin_v1_contract_config`](super::interop::timm::swin_v1_contract_config)).
-//!
 //! [`default_swin_v1_factory`] is the index, and [`SwinV1ConstructConfig`]
 //! its hook: it builds the model, reads the checkpoint into it with
 //! [`load_swin`](super::super::interop::timm::load_swin), and reads the

@@ -78,9 +78,9 @@ impl TransformersLmKit for MllamaConstructConfig {
         load_mllama(loaded, config, device, policy)
     }
 
-    /// The presets of a checkpoint no row describes, an `hf:` repo's, as the
-    /// catalog builder probes a row's: its `generation_config.json`, when it
-    /// has one, and the chat template its `tokenizer_config.json` holds,
+    /// The presets of a checkpoint no row describes, a given resource set's, as
+    /// the catalog builder probes a row's: its `generation_config.json`, when
+    /// it has one, and the chat template its `tokenizer_config.json` holds,
     /// probed into the base.
     fn probed(loaded: &LoadedResourceSet) -> BunsenResult<ResolvedPresetSet> {
         probe_loaded(

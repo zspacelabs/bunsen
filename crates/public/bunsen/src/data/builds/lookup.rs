@@ -27,9 +27,9 @@ use crate::{
 /// The form is `[provider:]name[preset, …]{patch}`, where the box and the
 /// patch are each optional:
 ///
-/// - `name` runs to the first `[` or `{`: `qwen/qwen3-8b`, `hf:Qwen/Qwen3-4B`.
-///   Names hold neither. A catalog row at one of its revisions is
-///   `row@revision`; the provider splits it
+/// - `name` runs to the first `[` or `{`: `qwen/qwen3-8b`,
+///   `catalog:qwen/qwen3/qwen3-4b`. Names hold neither. A catalog row at one of
+///   its revisions is `row@revision`; the provider splits it
 ///   ([`revisions`](crate::data::catalog::revisions)).
 /// - The box names presets, comma-separated, in the preset alphabet (ASCII
 ///   letters, digits, `-`, `_`, `.`): `[thinking, yarn-128k]`.
@@ -53,8 +53,8 @@ use crate::{
 /// assert_eq!(expr.selection.patch, Some(json!({"beam_size": 1})));
 /// assert_eq!(expr.to_string(), "openai/small[translate]{beam_size: 1}");
 ///
-/// let bare = LookupExpr::parse("hf:Qwen/Qwen3-0.6B")?;
-/// assert_eq!(bare.name, "hf:Qwen/Qwen3-0.6B");
+/// let bare = LookupExpr::parse("catalog:qwen/qwen3/qwen3-0.6b")?;
+/// assert_eq!(bare.name, "catalog:qwen/qwen3/qwen3-0.6b");
 /// assert!(bare.selection.is_empty());
 /// # Ok::<(), bunsen::errors::BunsenError>(())
 /// ```
@@ -217,7 +217,10 @@ mod tests {
         assert_eq!(e.to_string(), "qwen/qwen3-8b");
 
         assert_eq!(parse("  tiny  ").name, "tiny");
-        assert_eq!(parse("hf:Qwen/Qwen3-4B").name, "hf:Qwen/Qwen3-4B");
+        assert_eq!(
+            parse("catalog:qwen/qwen3/qwen3-4b").name,
+            "catalog:qwen/qwen3/qwen3-4b"
+        );
     }
 
     /// A box names presets in order, with no patch, and prints without spaces;
@@ -230,8 +233,8 @@ mod tests {
         assert_eq!(e.selection.patch, None);
         assert_eq!(e.to_string(), "qwen/qwen3-8b[yarn-128k,thinking]");
         assert_eq!(
-            parse("hf:Qwen/Qwen3.5-4B[thinking]").name,
-            "hf:Qwen/Qwen3.5-4B"
+            parse("catalog:qwen/qwen3.5/qwen3.5-4b[thinking]").name,
+            "catalog:qwen/qwen3.5/qwen3.5-4b"
         );
     }
 

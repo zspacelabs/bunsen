@@ -114,8 +114,8 @@ where
 /// lookup asked: [`resolve_presets`] over the row's [`ResolvedPresetSet`] and
 /// the ref's [`selection`](BuildRef::selection).
 ///
-/// `family` stands in for a row with no presets of its own, such as an
-/// `hf:` repo's, and for a given resource set, which has no row: the
+/// `family` stands in for a row with no presets of its own, and for a given
+/// resource set, which has no row: the
 /// presets of the model family the hook found the files to be (empty when
 /// the kit keeps none). A given bundle takes its family's default.
 ///
@@ -408,8 +408,8 @@ mod tests {
         assert!(r.presets.is_empty());
     }
 
-    /// A row with presets resolves through them; a row with none (an `hf:`
-    /// repo's) and a given bundle resolve through the family's.
+    /// A row with presets resolves through them; a row with none and a given
+    /// bundle resolve through the family's.
     #[test]
     fn test_resolve_ref_presets_falls_back_to_the_family() {
         use crate::data::{
@@ -421,10 +421,9 @@ mod tests {
         };
 
         let named = |presets: ResolvedPresetSet, selection: PresetSelection| {
-            let mut build =
-                ResolvedBuild::new(CatalogName::parse("hf/org/repo").unwrap(), "a repo");
+            let mut build = ResolvedBuild::new(CatalogName::parse("org/repo").unwrap(), "a repo");
             build.presets = presets;
-            BuildRef::named("hf", build, selection)
+            BuildRef::named("catalog", build, selection)
         };
         let family = set();
 

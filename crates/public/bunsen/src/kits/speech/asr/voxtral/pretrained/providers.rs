@@ -6,7 +6,6 @@ use crate::{
     data::builds::{
         BuildFactory,
         BuildProvider,
-        HfProvider,
     },
     errors::BunsenResult,
 };
@@ -38,17 +37,12 @@ pub const VOXTRAL_CATALOG_CONTRACT: &str = "voxtral-asr";
 /// The name [`default_voxtral_factory`] loads when a caller names none.
 pub const DEFAULT_VOXTRAL_MODEL: &str = "mistralai/voxtral/voxtral-mini-4b-realtime-2602";
 
-/// Voxtral's compiled-in providers, in search order: the catalog provider,
-/// then `hf:org/repo`, a Hugging Face repo in the published layout (its
-/// safetensors checkpoint, one file or shards, its `config.json`, and its
-/// `tekken.json` as the vocabulary).
+/// Voxtral's compiled-in providers: the catalog provider, over
+/// the builds of the kit's contract in the process catalog.
 pub fn default_voxtral_providers() -> Vec<Arc<dyn BuildProvider>> {
-    vec![
-        Arc::new(crate::data::catalog::ProcessCatalog::expect_provider(
-            VOXTRAL_CATALOG_CONTRACT,
-        )),
-        Arc::new(HfProvider::new().with_extra_file(VOCABULARY, "tekken.json", TEKKEN_JSON)),
-    ]
+    vec![Arc::new(
+        crate::data::catalog::ProcessCatalog::expect_provider(VOXTRAL_CATALOG_CONTRACT),
+    )]
 }
 
 /// Voxtral's factory over [`default_voxtral_providers`], building through
@@ -92,7 +86,7 @@ mod tests {
             factory.ids(),
             ["catalog:mistralai/voxtral/voxtral-mini-4b-realtime-2602"]
         );
-        crate::kits::support::pretrained::testing::assert_catalog_then_hf(&factory);
+        crate::kits::support::pretrained::testing::assert_catalog_provider(&factory);
         for spec in [
             DEFAULT_VOXTRAL_MODEL,
             "voxtral-mini-4b-realtime-2602",

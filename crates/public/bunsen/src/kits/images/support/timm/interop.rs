@@ -281,8 +281,8 @@ mod tests {
 /// The geometry of `config`'s architecture, as its template class in the
 /// process catalog states it, among `contract`'s
 /// ([`architecture_geometry`](crate::data::catalog::architecture_geometry)):
-/// what a kit builds an `hf:` repo of timm's from, before its
-/// `config.json`'s per-weights settings.
+/// what a kit builds a timm checkpoint whose build states no geometry from,
+/// before its `config.json`'s per-weights settings.
 ///
 /// # Errors
 /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the

@@ -485,7 +485,7 @@ impl ProcessCatalog {
 
     /// The presets of the template class `class`, by its full name
     /// (`openai/whisper/multilingual`): what a kit gives a model of the class
-    /// that no build describes, such as an `hf:` repo's.
+    /// that no build describes, such as a given resource set's.
     ///
     /// # Errors
     /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a class the

@@ -36,31 +36,18 @@ pub const GEMMA_CONTRACT: &str = include_str!("contract.yml");
 pub const GEMMA_CATALOG_CONTRACT: &str = "gemma-lm";
 
 /// The built-in catalog's template class at the root of every Gemma build's
-/// chain (the instruction-tuned ones' `gemma-chat` bases on it), and an
-/// `hf:` repo's presets lie over: its own chat template where it has one,
-/// else bunsen's rendering of Gemma's turn format.
+/// chain (the instruction-tuned ones' `gemma-chat` bases on it).
 pub const GEMMA_TEMPLATE_CLASS: &str = "gemma/gemma/gemma";
 
 /// The name [`default_gemma_factory`] loads when a caller names none.
 pub const DEFAULT_GEMMA_MODEL: &str = "gemma/gemma/gemma-3-1b-it";
 
-/// Gemma's compiled-in providers, in search order: the catalog provider,
-/// then `hf:org/repo`, a Hugging Face repo in a `transformers` Gemma's
-/// layout (its safetensors checkpoint, one file or shards, and its
-/// `config.json`), with its [`TOKENIZER`](crate::kits::support::construct::TOKENIZER), [`TOKENIZER_CONFIG`](crate::kits::support::construct::TOKENIZER_CONFIG),
-/// [`GENERATION_CONFIG`](crate::kits::support::construct::GENERATION_CONFIG) and [`CHAT_TEMPLATE`](crate::kits::support::construct::CHAT_TEMPLATE) files when it has them.
+/// Gemma's compiled-in providers: the catalog provider, over
+/// the builds of the kit's contract in the process catalog.
 pub fn default_gemma_providers() -> Vec<Arc<dyn BuildProvider>> {
-    vec![
-        Arc::new(crate::data::catalog::ProcessCatalog::expect_provider(
-            GEMMA_CATALOG_CONTRACT,
-        )),
-        Arc::new(
-            crate::kits::support::pretrained::transformers_lm_hf_provider(
-                true,
-                "a `transformers` Gemma's layout",
-            ),
-        ),
-    ]
+    vec![Arc::new(
+        crate::data::catalog::ProcessCatalog::expect_provider(GEMMA_CATALOG_CONTRACT),
+    )]
 }
 
 /// Gemma's factory over [`default_gemma_providers`], building through
@@ -92,7 +79,7 @@ mod tests {
     #[test]
     fn test_rows_are_pinned() {
         let factory = default_gemma_factory().unwrap();
-        crate::kits::support::pretrained::testing::assert_catalog_then_hf(&factory);
+        crate::kits::support::pretrained::testing::assert_catalog_provider(&factory);
         // The builds of the built-in catalog's `gemma.yml` (from
         // `validation/catalog_builder/probe_contracts/gemma.yml`).
         let names = [

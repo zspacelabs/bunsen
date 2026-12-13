@@ -345,9 +345,8 @@ fn fetch_prefix(
 /// [`try_init`](crate::data::builds::ConstructInit::try_init), and
 /// the [`LoadedResourceSet`] it returns are what the hook builds from. A
 /// [`BuildFactory`](crate::data::builds::BuildFactory)
-/// hands the cache to its providers too, so that a hub
-/// ([`HfProvider`](crate::data::builds::HfProvider)) can keep what it asked
-/// for. [`status`](Self::status) and [`map_status`](Self::map_status) answer a
+/// hands the cache to its providers too, so that a build at a revision keeps
+/// the Hub listing that pins it. [`status`](Self::status) and [`map_status`](Self::map_status) answer a
 /// listing without touching any bytes.
 ///
 /// # Cache layout
@@ -358,9 +357,8 @@ fn fetch_prefix(
 ///
 /// `<name>` is the resource's: a catalog resource's full name, each `/` a
 /// directory (`qwen/qwen3/qwen3-0.6b/checkpoint`), so a file two builds
-/// share is cached once, under its own name; `hf/<org>/<repo>/<slot>` for an
-/// `hf:` repo's file,
-/// and `given` for a path's. `<file>` is the file's path, kept whole.
+/// share is cached once, under its own name; and `given` for a path's. `<file>`
+/// is the file's path, kept whole.
 ///
 /// A file is cached under its content's digest whether or not the resource
 /// is pinned. An unpinned resource's download lands in
@@ -492,7 +490,7 @@ impl ResourceCache {
     /// Where a pinned resource's file lives in the cache, present or not:
     /// `resources/<name>/<sha256>/<file>`. A catalog resource's name is its
     /// full name (`qwen/qwen3/qwen3-0.6b/checkpoint`), each `/` a directory;
-    /// an `hf:` repo's is `hf/<org>/<repo>/<slot>`, and a path's `given`.
+    /// a path's is `given`.
     ///
     /// `None` for an unpinned resource, whose directory is the digest of
     /// whatever copy landed: [`cached_path`](Self::cached_path) finds it.

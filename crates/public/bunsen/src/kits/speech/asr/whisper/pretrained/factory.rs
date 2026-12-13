@@ -85,7 +85,10 @@ mod tests {
             builds::{
                 BuildRef,
                 CATALOG,
-                testing::ListsNothing,
+                testing::{
+                    toy_build,
+                    toy_catalog,
+                },
             },
             cache::BunsenDiskCacheOptions,
             resources::{
@@ -97,7 +100,6 @@ mod tests {
         kits::speech::asr::whisper::pretrained::{
             CHECKPOINT,
             WHISPER_KIT,
-            WhisperReader,
         },
     };
 
@@ -116,8 +118,7 @@ mod tests {
     }
 
     /// The default factory is the catalog provider, serving the kit, with
-    /// every id qualified and upstream's aliases honoured, then Hugging
-    /// Face, which lists nothing.
+    /// every id qualified and upstream's aliases honoured.
     #[test]
     fn test_the_defaults_register() {
         let factory = default_whisper_factory().unwrap();
@@ -125,9 +126,7 @@ mod tests {
         assert_eq!(factory.providers()[0].name(), "catalog");
         assert_eq!(factory.provider(CATALOG).unwrap().name(), "catalog");
         assert_eq!(factory.provider(CATALOG).unwrap().ids().len(), 12);
-        assert_eq!(factory.providers().last().unwrap().name(), "hf");
-        assert!(factory.provider("hf").unwrap().ids().is_empty());
-        assert_eq!(factory.providers().len(), 2);
+        assert_eq!(factory.providers().len(), 1);
         assert_eq!(factory.ids().len(), 12);
 
         let (provider, large) = factory.lookup("large").unwrap();
@@ -188,53 +187,33 @@ mod tests {
         assert!(given.model.build().is_none());
 
         ErrorMatcher::lookup().assert_err(&factory.resolve("openai/gigantic", &cache));
-
-        // A Hugging Face ref is resolved through the cache: offline, with
-        // no listing cached, it is refused naming the ref; the index alone
-        // does not answer it; a bare `org/repo` never reaches the hub.
-        ErrorMatcher::policy()
-            .display_contains("hf:openai/whisper-tiny")
-            .assert_err(&factory.resolve("hf:openai/whisper-tiny", &cache));
-        ErrorMatcher::policy().assert_err(&factory.lookup("hf:openai/whisper-tiny"));
-        ErrorMatcher::lookup().assert_err(&factory.lookup("openai/whisper-tiny"));
-        ErrorMatcher::illegal().assert_err(&factory.lookup("hf:whisper-tiny"));
+        ErrorMatcher::lookup().assert_err(&factory.lookup("hf:openai/whisper-tiny"));
     }
 
-    /// A provider that lists nothing joins the defaults: its refs answer
-    /// qualified, the bare names still only reach the tables, and the
-    /// listing is unchanged.
+    /// A provider of a caller's own joins the defaults: its builds answer
+    /// qualified and bare, after the catalog's.
     #[test]
     fn test_a_plugin_joins_the_defaults() {
-        let hub = Arc::new(ListsNothing::default());
+        let mine = toy_catalog(
+            "mine",
+            &format!(
+                "m:\n  $kind: namespace\n  $description: \"Mine.\"\n{}",
+                toy_build("whisper-mine", "")
+            ),
+        );
         let defaults = default_whisper_providers().len();
         let factory = default_whisper_factory()
             .unwrap()
-            .with_provider(hub.clone())
+            .with_provider(mine)
             .unwrap();
         assert_eq!(factory.providers().len(), defaults + 1);
-        assert_eq!(
-            factory.ids().len(),
-            factory.providers()[..defaults]
-                .iter()
-                .map(|p| p.ids().len())
-                .sum::<usize>()
-        );
+        assert_eq!(factory.ids().len(), 13);
 
-        let (provider, row) = factory.lookup("hub:openai/whisper-base").unwrap();
-        assert_eq!(provider, "hub");
-        assert_eq!(row.name, "hub/openai/whisper-base");
+        let (provider, row) = factory.lookup("mine:m/whisper-mine").unwrap();
+        assert_eq!(provider, "mine");
+        assert_eq!(row.name, "m/whisper-mine");
+        assert_eq!(factory.lookup("whisper-mine").unwrap().0, "mine");
         assert_eq!(factory.lookup("base").unwrap().0, "catalog");
-        assert_eq!(hub.lookups(), 1, "a bare name never reached the hub");
-
-        // The hub's rows are safetensors: resolving one chooses the
-        // safetensors reader, with its feature, before anything is read;
-        // without the feature it is refused naming the feature.
-        let dir = tempfile::tempdir().unwrap();
-        let resolved = factory.resolve("hub:openai/whisper-base", &offline_cache_in(dir.path()));
-        assert!(matches!(
-            resolved.unwrap().config.reader,
-            WhisperReader::Safetensors
-        ));
     }
 
     /// Registering the defaults twice is the error a duplicate name is.

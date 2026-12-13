@@ -66,7 +66,7 @@
 //! [`ResourceCache`](crate::data::resources::ResourceCache) and a
 //! kit factory,
 //! [`default_whisper_factory`](asr::whisper::pretrained::default_whisper_factory)
-//! (named, bundled and Hugging Face checkpoints) or
+//! (named and bundled checkpoints) or
 //! [`default_silero_factory`](vad::silero_vad::pretrained::default_silero_factory)
 //! (upstream's 16 kHz safetensors, `silero/vad-16k`). Whisper's text
 //! comes through the shared

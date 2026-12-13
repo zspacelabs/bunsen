@@ -90,8 +90,8 @@ impl TransformersLmKit for OlmicroConstructConfig {
         check_olmicro_tensors(model, tensors)
     }
 
-    /// The presets of a checkpoint no row describes, an `hf:` repo's, as the
-    /// catalog builder probes a row's: its `config.json` read as a
+    /// The presets of a checkpoint no row describes, a given resource set's, as
+    /// the catalog builder probes a row's: its `config.json` read as a
     /// `generation_config.json` (its `eos_token_id`, the stop token, and the
     /// argmax), as `transformers` derives the generation config of a repo
     /// that has none from the model's; probed into the base.
@@ -147,9 +147,9 @@ impl TransformersLmKit for OlmoeConstructConfig {
         check_olmoe_tensors(model, tensors)
     }
 
-    /// The presets of a checkpoint no row describes, an `hf:` repo's, as the
-    /// catalog builder probes a row's: its `generation_config.json`, when it
-    /// has one (the stop token), and the chat template its
+    /// The presets of a checkpoint no row describes, a given resource set's, as
+    /// the catalog builder probes a row's: its `generation_config.json`, when
+    /// it has one (the stop token), and the chat template its
     /// `tokenizer_config.json` holds, when it has one; probed into the base.
     fn probed(loaded: &LoadedResourceSet) -> BunsenResult<ResolvedPresetSet> {
         probe_loaded(

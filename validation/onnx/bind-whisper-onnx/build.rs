@@ -184,8 +184,8 @@ fn fetch_checkpoint() {
 }
 
 /// Fetches `openai/whisper-base`'s `model.safetensors` and names it as a
-/// compile-time constant. It is not laid out as a cache: the kit's `hf:`
-/// rows are served by Hugging Face's cache, not bunsen's.
+/// compile-time constant. It is not laid out as a cache: it is a fixture of
+/// this crate's, outside bunsen's weights cache.
 #[cfg(feature = "hf_checkpoint")]
 fn fetch_hf_checkpoint() {
     let checkpoint = resolve_asset(

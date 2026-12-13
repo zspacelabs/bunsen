@@ -81,7 +81,7 @@ pub trait KitFactory {
 }
 
 /// The kit among `kits` whose catalog names `name`; `None` when none does
-/// (a hub ref, an unknown name), for the caller's own fallback.
+/// (an unknown name), for the caller's own fallback.
 pub fn kit_named<'k, K: KitFactory + ?Sized>(
     kits: &'k [Box<K>],
     name: &str,
@@ -138,7 +138,6 @@ mod tests {
     use super::*;
     use crate::data::builds::testing::{
         CheckpointPath,
-        ListsNothing,
         toy_build,
         toy_catalog,
     };
@@ -155,7 +154,13 @@ mod tests {
                         toy_build("small", "")
                     ),
                 ),
-                Arc::new(ListsNothing::default()) as _,
+                toy_catalog(
+                    "second",
+                    &format!(
+                        "b:\n  $kind: namespace\n  $description: \"Group b.\"\n{}",
+                        toy_build("tiny", "")
+                    ),
+                ),
             ])
             .unwrap();
         let kit: Box<dyn KitFactory> = Box::new(factory.clone());

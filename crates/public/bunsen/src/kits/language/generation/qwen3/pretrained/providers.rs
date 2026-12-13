@@ -38,23 +38,12 @@ pub const QWEN3_CATALOG_CONTRACT: &str = "qwen3-lm";
 /// The name [`default_qwen3_factory`] loads when a caller names none.
 pub const DEFAULT_QWEN3_MODEL: &str = "qwen/qwen3/qwen3-0.6b";
 
-/// Qwen3's compiled-in providers, in search order: the catalog provider,
-/// then `hf:org/repo`, a Hugging Face repo in `transformers`'
-/// `Qwen3ForCausalLM` layout (its safetensors checkpoint, one file or
-/// shards, and its `config.json`), with its [`TOKENIZER`](crate::kits::support::construct::TOKENIZER),
-/// [`TOKENIZER_CONFIG`](crate::kits::support::construct::TOKENIZER_CONFIG) and [`GENERATION_CONFIG`](crate::kits::support::construct::GENERATION_CONFIG) files when it has them.
+/// Qwen3's compiled-in providers: the catalog provider, over
+/// the builds of the kit's contract in the process catalog.
 pub fn default_qwen3_providers() -> Vec<Arc<dyn BuildProvider>> {
-    vec![
-        Arc::new(crate::data::catalog::ProcessCatalog::expect_provider(
-            QWEN3_CATALOG_CONTRACT,
-        )),
-        Arc::new(
-            crate::kits::support::pretrained::transformers_lm_hf_provider(
-                false,
-                "transformers' `Qwen3ForCausalLM` (or `Qwen3MoeForCausalLM`) layout",
-            ),
-        ),
-    ]
+    vec![Arc::new(
+        crate::data::catalog::ProcessCatalog::expect_provider(QWEN3_CATALOG_CONTRACT),
+    )]
 }
 
 /// Qwen3's factory over [`default_qwen3_providers`], building through
@@ -120,7 +109,7 @@ mod tests {
     #[test]
     fn test_rows_are_pinned() {
         let factory = default_qwen3_factory().unwrap();
-        crate::kits::support::pretrained::testing::assert_catalog_then_hf(&factory);
+        crate::kits::support::pretrained::testing::assert_catalog_provider(&factory);
         assert_eq!(
             factory.ids(),
             NAMES

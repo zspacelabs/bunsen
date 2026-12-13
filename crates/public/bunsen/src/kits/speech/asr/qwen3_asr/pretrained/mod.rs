@@ -8,10 +8,9 @@
 //!
 //! # The index
 //!
-//! [`default_qwen3_asr_factory`] is the index a caller holds, over two
-//! providers. First the catalog rows, the built-in catalog's builds of
-//! [`QWEN3_ASR_CATALOG_CONTRACT`]: a Phonon-1 archive's row states its
-//! geometry, a
+//! [`default_qwen3_asr_factory`] is the index a caller holds, over its catalog
+//! rows: the built-in catalog's builds of [`QWEN3_ASR_CATALOG_CONTRACT`]: a
+//! Phonon-1 archive's row states its geometry, a
 //! [`Qwen3AsrConfig`](crate::kits::speech::asr::qwen3_asr::Qwen3AsrConfig);
 //! a base model's carries its `config.json` and
 //! `processor_config.json`:
@@ -27,13 +26,6 @@
 //! - `qwen/qwen3-asr-0.6b` (`qwen3-asr-0.6b`): the base model, `transformers`'
 //!   1.6 GB `bf16` `model.safetensors` and its `tokenizer.json`.
 //! - `qwen/qwen3-asr-1.7b` (`qwen3-asr-1.7b`): the 1.7B model, 4.1 GB `bf16`.
-//!
-//! Then `hf:org/repo` names any Hugging Face repo in
-//! `transformers`' `Qwen3ASRForConditionalGeneration` layout: its
-//! safetensors checkpoint (one file or shards), its `config.json`, which
-//! gives the geometry
-//! ([`qwen3_asr_config_from_path`](super::interop::transformers::qwen3_asr_config_from_path)),
-//! and its `tokenizer.json`.
 //!
 //! Every file is pinned to its digest and fetched from a fixed revision of
 //! its Hugging Face repo.

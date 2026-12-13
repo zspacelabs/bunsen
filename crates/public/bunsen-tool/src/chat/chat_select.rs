@@ -5,7 +5,6 @@ use bunsen_app::catalog::SelectionFlags;
 use crate::{
     chat::LmFamily,
     support::{
-        ModelChoice,
         ModelFit,
         ModelMenu,
     },
@@ -42,8 +41,7 @@ pub fn chat_menu(family: Option<LmFamily>) -> BunsenResult<ModelMenu<LmFamily>> 
 
 /// The checkpoint `names` (each `--model`) and `flags` (the selection and
 /// preset flags) choose from [`chat_menu`], held to `fit`
-/// ([`ModelMenu::with_fit`]), as [`ModelMenu::choose`], and its family
-/// ([`LmFamily::of_choice`]).
+/// ([`ModelMenu::with_fit`]), as [`ModelMenu::choose`], and its family.
 ///
 /// # Errors
 /// As [`ModelMenu::choose`] and [`chat_menu`].
@@ -52,41 +50,9 @@ pub fn choose_checkpoint(
     names: &[String],
     flags: &SelectionFlags,
     fit: Option<ModelFit>,
-) -> BunsenResult<(Option<LmFamily>, String)> {
+) -> BunsenResult<(LmFamily, String)> {
     let choice = chat_menu(family)?.with_fit(fit).choose(names, flags)?;
-    Ok((LmFamily::of_choice(family, &choice), choice.spec()))
-}
-
-impl LmFamily {
-    /// The family of `choice`, made from `family`'s menu (every family's
-    /// outside `family`): its build's; for a ref (`hf:org/repo`), which no
-    /// build describes, `family`, or `None` outside one: the repo's
-    /// `config.json` says ([`of_ref`](Self::of_ref)).
-    pub fn of_choice(
-        family: Option<LmFamily>,
-        choice: &ModelChoice<LmFamily>,
-    ) -> Option<LmFamily> {
-        match choice {
-            ModelChoice::Ref(_) => family,
-            ModelChoice::Build(_, _, family) => Some(*family),
-        }
-    }
-
-    /// `family`, or the family of `name`, a ref, from its repo
-    /// ([`of_ref`](Self::of_ref)).
-    ///
-    /// # Errors
-    /// As [`of_ref`](Self::of_ref).
-    pub fn or_of_ref(
-        family: Option<LmFamily>,
-        name: &str,
-        cache: &bunsen::data::resources::ResourceCache,
-    ) -> BunsenResult<LmFamily> {
-        match family {
-            Some(family) => Ok(family),
-            None => Self::of_ref(name, cache),
-        }
-    }
+    Ok((choice.kind, choice.spec()))
 }
 
 #[cfg(test)]
@@ -100,7 +66,7 @@ mod tests {
     fn choose_with(
         family: Option<LmFamily>,
         argv: &[&str],
-    ) -> BunsenResult<(Option<LmFamily>, String)> {
+    ) -> BunsenResult<(LmFamily, String)> {
         choose_fitting(family, argv, None)
     }
 
@@ -109,7 +75,7 @@ mod tests {
         family: Option<LmFamily>,
         argv: &[&str],
         fit: Option<ModelFit>,
-    ) -> BunsenResult<(Option<LmFamily>, String)> {
+    ) -> BunsenResult<(LmFamily, String)> {
         let choose = choose_args(argv);
         choose_checkpoint(family, &choose.model, &choose.flags(&[])?, fit)
     }
@@ -221,7 +187,7 @@ mod tests {
     fn choose(
         family: Option<LmFamily>,
         argv: &[&str],
-    ) -> (Option<LmFamily>, String) {
+    ) -> (LmFamily, String) {
         choose_with(family, argv).unwrap()
     }
 
@@ -232,15 +198,12 @@ mod tests {
         for family in LmFamily::ALL {
             assert_eq!(
                 choose(Some(family), &[]),
-                (Some(family), family.default_model().to_string())
+                (family, family.default_model().to_string())
             );
         }
         assert_eq!(
             choose(None, &[]),
-            (
-                Some(LmFamily::Qwen3),
-                LmFamily::Qwen3.default_model().to_string()
-            )
+            (LmFamily::Qwen3, LmFamily::Qwen3.default_model().to_string())
         );
     }
 
@@ -254,52 +217,24 @@ mod tests {
                 for name in [full.as_str(), row.name.leaf()] {
                     assert_eq!(
                         choose(None, &["--model", name]),
-                        (Some(family), full.clone()),
+                        (family, full.clone()),
                         "{name}"
                     );
                     assert_eq!(
                         choose(Some(family), &["--model", name]),
-                        (Some(family), full.clone()),
+                        (family, full.clone()),
                         "{name}"
                     );
                 }
                 for alias in &row.aliases {
                     let alias = alias.leaf();
-                    assert_eq!(choose(None, &["--model", alias]).0, Some(family), "{alias}");
+                    assert_eq!(choose(None, &["--model", alias]).0, family, "{alias}");
                 }
             }
         }
         assert_eq!(
             choose(None, &["--model", "catalog:gemma/gemma/gemma-2-2b-it"]).0,
-            Some(LmFamily::Gemma)
-        );
-    }
-
-    /// An `hf:` repo is its ref, of the family the command is in; outside
-    /// one, its family is read from the repo when it loads (`None` here). It
-    /// takes no `--select`.
-    #[test]
-    fn test_hub_repos_pass_through() {
-        assert_eq!(
-            choose(None, &["--model", "hf:Qwen/Qwen3-0.6B"]),
-            (None, "hf:Qwen/Qwen3-0.6B".to_string())
-        );
-        assert_eq!(
-            choose(
-                Some(LmFamily::Gemma),
-                &["--model", "hf:unsloth/gemma-3-1b-it"]
-            ),
-            (
-                Some(LmFamily::Gemma),
-                "hf:unsloth/gemma-3-1b-it".to_string()
-            )
-        );
-        assert!(
-            choose_with(
-                None,
-                &["--model", "hf:Qwen/Qwen3-0.6B", "--select", "{limit: 1}"]
-            )
-            .is_err()
+            LmFamily::Gemma
         );
     }
 
@@ -308,10 +243,10 @@ mod tests {
     #[test]
     fn test_selections() {
         let (family, name) = choose(None, &["--model", "gemma"]);
-        assert_eq!(family, Some(LmFamily::Gemma));
+        assert_eq!(family, LmFamily::Gemma);
         assert!(name.ends_with("-it"), "{name}: a tuned model");
         let (family, _) = choose(None, &["--model", "nanochat-students"]);
-        assert_eq!(family, Some(LmFamily::NanoChat));
+        assert_eq!(family, LmFamily::NanoChat);
         // Of the Qwen3s that always think, a 24 GB wgpu card holds the 4B; with
         // no device to fit, the 30B-A3B (61 GB) is as good a choice.
         let always = [
@@ -351,12 +286,12 @@ mod tests {
         ] {
             let (family, _) = choose(None, argv);
             assert!(
-                matches!(family, Some(LmFamily::Qwen3 | LmFamily::Qwen3_5)),
+                matches!(family, LmFamily::Qwen3 | LmFamily::Qwen3_5),
                 "{argv:?}"
             );
         }
         let (family, name) = choose(Some(LmFamily::Qwen3_5), &["--off", "thinking"]);
-        assert_eq!(family, Some(LmFamily::Qwen3_5));
+        assert_eq!(family, LmFamily::Qwen3_5);
         assert_eq!(name, LmFamily::Qwen3_5.default_model());
         assert!(choose_with(Some(LmFamily::NanoChat), &["--on", "thinking"]).is_err());
     }

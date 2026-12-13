@@ -87,9 +87,9 @@ impl TransformersLmKit for GemmaConstructConfig {
         check_gemma_tensors(model, tensors)
     }
 
-    /// The presets of a checkpoint no row describes, an `hf:` repo's, as the
-    /// catalog builder probes a row's, over the [`GEMMA_TEMPLATE_CLASS`]'s: its
-    /// `generation_config.json`, when it has one (the stop tokens and
+    /// The presets of a checkpoint no row describes, a given resource set's, as
+    /// the catalog builder probes a row's, over the [`GEMMA_TEMPLATE_CLASS`]'s:
+    /// its `generation_config.json`, when it has one (the stop tokens and
     /// sampling); its `tokenizer_config.json`'s [`END_OF_TURN`] (a turn's
     /// end, which joins the stop tokens) and chat template, when it has one;
     /// and its `chat_template.jinja`, when it has one; probed into the base.

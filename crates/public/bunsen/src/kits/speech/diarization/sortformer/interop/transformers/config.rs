@@ -19,7 +19,7 @@ use crate::{
 
 /// The [`NemotronDiarizationConfig`] of a `transformers`
 /// `Nemotron3DiarizationForAudioFrameClassification` `config.json`, parsed:
-/// what an `hf:` repo's geometry is.
+/// what a `transformers` repo's geometry is.
 ///
 /// The encoder's and the head's sizes come from the file. What bunsen's model
 /// fixes is checked: the model type, a GELU feed-forward of a whole multiple

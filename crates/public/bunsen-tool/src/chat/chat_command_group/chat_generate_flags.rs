@@ -56,8 +56,7 @@ pub struct ChatGenerateFlags {
 
     /// The family `--model` chooses among; every family when omitted.
     ///
-    /// Its default checkpoint when nothing is named; names an
-    /// `hf:org/repo`'s family, which its `config.json` says otherwise.
+    /// Its default checkpoint when nothing is named.
     #[arg(long, value_enum)]
     pub family: Option<LmFamily>,
 
@@ -110,8 +109,8 @@ impl ChatKvStorage {
 
 impl ChatGenerateFlags {
     /// The checkpoint these flags choose, with `presets` (the family flags'
-    /// own, such as `--think`'s) among the presets, its family, and every
-    /// preset to apply: within `family` (its default when nothing is named),
+    /// own, such as `--think`'s) among the presets, and every preset to
+    /// apply: within `family` (its default when nothing is named),
     /// or outside `family` across every family ([`choose_checkpoint`]); held to
     /// `fit`, the device's, when the device is open.
     pub(super) fn checkpoint(
@@ -119,9 +118,8 @@ impl ChatGenerateFlags {
         family: Option<LmFamily>,
         presets: &[(&str, &str)],
         fit: Option<ModelFit>,
-    ) -> BunsenResult<(Option<LmFamily>, Chosen<LmFamily>)> {
-        let chosen = self.choose.choose(chat_menu(family)?, presets, fit)?;
-        Ok((LmFamily::of_choice(family, &chosen.choice), chosen))
+    ) -> BunsenResult<Chosen<LmFamily>> {
+        self.choose.choose(chat_menu(family)?, presets, fit)
     }
 
     /// Answers `--select-help` and `--model list` over `family`'s menu (every
@@ -159,9 +157,11 @@ impl ChatGenerateFlags {
         } = self.run.open()?;
         self.sampling.seed_device(&device);
         let fit = self.choose.fit(&device, policy);
-        let (family, chosen) = self.checkpoint(family, presets, fit)?;
-        let family = LmFamily::or_of_ref(family, &chosen.choice.spec(), &cache)?;
-        let (chat, build) = family.chat(&chosen.spec, &cache, &device, policy)?;
+        let chosen = self.checkpoint(family, presets, fit)?;
+        let (chat, build) = chosen
+            .choice
+            .kind
+            .chat(&chosen.spec, &cache, &device, policy)?;
         Ok((device, chat, chosen.spec, build))
     }
 
@@ -365,21 +365,17 @@ mod tests {
     fn test_checkpoint() {
         let Args { flags } = Args::try_parse_from(["run"]).unwrap();
         let checkpoint = |family| {
-            let (family, chosen) = flags.checkpoint(family, &[], None).unwrap();
-            (family, chosen.spec, chosen.presets)
+            let chosen = flags.checkpoint(family, &[], None).unwrap();
+            (chosen.choice.kind, chosen.spec, chosen.presets)
         };
         assert_eq!(
             checkpoint(None),
-            (
-                Some(LmFamily::Qwen3),
-                DEFAULT_QWEN3_MODEL.to_string(),
-                Vec::new()
-            )
+            (LmFamily::Qwen3, DEFAULT_QWEN3_MODEL.to_string(), Vec::new())
         );
         assert_eq!(
             checkpoint(Some(LmFamily::NanoChat)),
             (
-                Some(LmFamily::NanoChat),
+                LmFamily::NanoChat,
                 DEFAULT_NANOCHAT_MODEL.to_string(),
                 Vec::new()
             )
@@ -395,14 +391,14 @@ mod tests {
         let think = [("thinking", "--think")];
         let no_think = [("no-thinking", "--no-think")];
 
-        let (family, chosen) = flags
+        let chosen = flags
             .checkpoint(Some(LmFamily::Qwen3_5), &think, None)
             .unwrap();
-        assert_eq!(family, Some(LmFamily::Qwen3_5));
+        assert_eq!(chosen.choice.kind, LmFamily::Qwen3_5);
         assert_eq!(chosen.presets, ["thinking"]);
         assert!(chosen.spec.ends_with("[thinking]"), "{}", chosen.spec);
-        let (family, chosen) = flags.checkpoint(None, &no_think, None).unwrap();
-        assert_eq!(family, Some(LmFamily::Qwen3));
+        let chosen = flags.checkpoint(None, &no_think, None).unwrap();
+        assert_eq!(chosen.choice.kind, LmFamily::Qwen3);
         assert_eq!(chosen.presets, ["no-thinking"]);
         assert!(
             flags

@@ -7,10 +7,9 @@
 //!
 //! # The index
 //!
-//! [`default_gemma_factory`] is the index a caller holds, over two providers.
-//! First the catalog rows, the built-in catalog's builds of
-//! [`GEMMA_CATALOG_CONTRACT`], each read into a
-//! [`GemmaContractConfig`](crate::kits::language::generation::gemma::GemmaContractConfig) from its `config.json`; each
+//! [`default_gemma_factory`] is the index a caller holds, over its catalog
+//! rows: the built-in catalog's builds of [`GEMMA_CATALOG_CONTRACT`], each read
+//! into a [`GemmaContractConfig`](crate::kits::language::generation::gemma::GemmaContractConfig) from its `config.json`; each
 //! is a `transformers` checkpoint (bf16, but Gemma 2's base models, f32), its
 //! `config.json`, `tokenizer.json`, `tokenizer_config.json` and
 //! `generation_config.json`, and an instruction-tuned Gemma 3's
@@ -25,12 +24,6 @@
 //!   builds.
 //! - Gemma 1: `gemma/gemma-2b` and `gemma/gemma-7b`, and their `-it` builds.
 //!
-//! Then `hf:org/repo` names any Hugging Face repo in a `transformers` Gemma's
-//! layout: its safetensors checkpoint (one file or shards), its
-//! `config.json`, which gives the geometry
-//! ([`gemma_config_from_path`](super::interop::transformers::gemma_config_from_path)), and
-//! those of its tokenizer, generation and template files it has.
-//!
 //! Every file of a catalog row is pinned to its digest and fetched from a
 //! fixed revision of its mirror.
 //!
@@ -41,7 +34,7 @@
 //! [`GenerationPolicy`](crate::kits::support::model_config::GenerationPolicy),
 //! for a chat driver. Every row's base holds what its `generation_config.json`
 //! names (the stop tokens, and the sampling), probed when the catalog is
-//! built; an `hf:` repo's is probed when it loads.
+//! built.
 //!
 //! # Loading
 //!

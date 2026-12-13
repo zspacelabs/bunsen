@@ -80,8 +80,8 @@ pub struct AsrConstructArgs {
     /// The family to run, in place of a preset: its default model, or
     /// `--model`'s.
     ///
-    /// Names an `hf:org/repo`'s family, and the family among several that
-    /// list `--model`. `list` shows each family's models.
+    /// Names the family among several that list `--model`. `list` shows each
+    /// family's models.
     #[arg(
         long,
         value_enum,
@@ -124,7 +124,7 @@ pub struct AsrConstructArgs {
     ///
     /// For example `'openai/small[translate]{beam_size: 1}'`. The family
     /// that lists it runs (`--family`'s, with it), the preset's when it does;
-    /// a name no family lists (`hf:`, a path) runs in the preset's.
+    /// a name no family lists (a path) runs in the preset's.
     #[arg(long, value_name = "EXPR")]
     pub model: Option<String>,
 
@@ -210,8 +210,8 @@ impl AsrConstructArgs {
 
     /// The family that runs where the table picked `picked`: without
     /// `--model`, `picked`; with it, the family that lists the model's name,
-    /// `picked` when it does, or `picked` when none does (an `hf:` repo, a
-    /// checkpoint path). A switch is logged at `INFO`.
+    /// `picked` when it does, or `picked` when none does (a checkpoint
+    /// path). A switch is logged at `INFO`.
     ///
     /// # Errors
     /// As [`LookupExpr::parse`]
@@ -531,7 +531,7 @@ mod tests {
             )
         );
         // A name no family lists runs in the preset's family.
-        let r = resolve(&["--model", "hf:org/repo"], Mode::Offline).unwrap();
+        let r = resolve(&["--model", "some/unlisted-model"], Mode::Offline).unwrap();
         assert_eq!(r.family, AsrFamily::Parakeet);
         let r = resolve(&["--model", "catalog:openai/whisper/tiny"], Mode::Offline).unwrap();
         assert_eq!(r.family, AsrFamily::Whisper);

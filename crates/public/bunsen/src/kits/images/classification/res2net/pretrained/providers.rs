@@ -19,11 +19,8 @@ pub const RES2NET_CONTRACT: &str = include_str!("contract.yml");
 /// catalog's `$contracts`: the kit's `catalog:` rows are its builds.
 pub const RES2NET_CATALOG_CONTRACT: &str = "res2net-classifier";
 
-/// `Res2Net`'s compiled-in providers, in search order: the catalog provider,
-/// then `hf:org/repo`, a timm hub repo of a `Res2Net` the kit builds
-/// (`hf:timm/res2net50_26w_4s.in1k`): its
-/// `model.safetensors` and its `config.json`, whose architecture names the
-/// geometry.
+/// `Res2Net`'s compiled-in providers: the catalog provider, over
+/// the builds of the kit's contract in the process catalog.
 pub fn default_res2net_providers() -> Vec<Arc<dyn BuildProvider>> {
     crate::kits::images::support::pretrained::timm_providers(RES2NET_CATALOG_CONTRACT)
 }
@@ -63,8 +60,7 @@ mod tests {
         );
     }
 
-    /// The default factory is the catalog provider, then `hf:`, serving the
-    /// kit.
+    /// The default factory is the catalog provider, serving the kit.
     #[test]
     fn test_the_defaults_register() {
         crate::kits::images::support::pretrained::testing::assert_timm_defaults_register(

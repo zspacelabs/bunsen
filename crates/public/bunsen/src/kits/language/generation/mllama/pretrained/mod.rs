@@ -6,10 +6,9 @@
 //!
 //! # The index
 //!
-//! [`default_mllama_factory`] is the index a caller holds, over two providers.
-//! First the catalog rows, the built-in catalog's builds of
-//! [`MLLAMA_CATALOG_CONTRACT`], each read into a
-//! [`MllamaConfig`](crate::kits::language::generation::mllama::blocks::MllamaConfig) from its `config.json`; each is a `transformers` checkpoint from Meta's `meta-llama/`
+//! [`default_mllama_factory`] is the index a caller holds, over its catalog
+//! rows: the built-in catalog's builds of [`MLLAMA_CATALOG_CONTRACT`], each
+//! read into a [`MllamaConfig`](crate::kits::language::generation::mllama::blocks::MllamaConfig) from its `config.json`; each is a `transformers` checkpoint from Meta's `meta-llama/`
 //! repos (gated: its license must be accepted on the Hugging Face Hub, by the
 //! account whose token the fetch sends), its `config.json`, `tokenizer.json`,
 //! `tokenizer_config.json`, `generation_config.json` and
@@ -19,9 +18,6 @@
 //!   bf16 fits one 24 GB device only just; images in 560-pixel tiles.
 //! - `meta/llama/llama-3.2-11b-vision`: its pretrained model, in 448-pixel
 //!   tiles.
-//!
-//! Then `hf:org/repo` names any Hugging Face repo in `transformers`'
-//! `MllamaForConditionalGeneration` layout.
 //!
 //! # Presets
 //!

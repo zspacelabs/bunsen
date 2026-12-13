@@ -7,7 +7,7 @@ use crate::errors::{
 };
 
 /// A `transformers` `config.json`, or one section of it, read field by
-/// field: what a kit maps onto its own config when an `hf:` repo carries
+/// field: what a kit maps onto its own config when a build's files carry
 /// one.
 ///
 /// Every accessor names the field's dotted path in its error, so a repo

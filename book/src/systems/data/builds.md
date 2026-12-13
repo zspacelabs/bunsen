@@ -32,23 +32,20 @@ resources](bunsen::data::builds#builds-and-resources)).
 ## Providers
 
 A [`BuildProvider`](bunsen::data::builds::BuildProvider) is a namespace of
-builds: the `provider` in `provider:ref`. Two are in use. `catalog:`, a
-[`CatalogBuildProvider`](bunsen::data::builds::CatalogBuildProvider), holds
-the builds of the kit's contract in the built-in catalog, and in any
-extension layer imported over it. `hf:`, an
-[`HfProvider`](bunsen::data::builds::HfProvider), is a Hugging Face repo, by
-`org/repo`, answered with a build named `hf/<org>/<repo>` from the repo's
-listing, fetched once through the cache.
+builds: the `provider` in `provider:ref`. The one in use is `catalog:`, a
+[`CatalogBuildProvider`](bunsen::data::builds::CatalogBuildProvider), which
+holds the builds of the kit's contract in the built-in catalog, and in any
+extension layer imported over it. A model outside the built-in catalog is a
+build of such an extension, which a probe of its repo writes
+(`bunsen-tool language | speech | images probe`).
 
 A factory holds a kit's providers in search order. A spec whose prefix names
 a registered provider goes to that provider, and nowhere else. Any other
-spec is offered whole to each provider that answers bare names, in order,
-and the first build wins. A hub never answers a bare name, so `hf:` is only
-reached when the spec names it. The two kinds of "no" are kept distinct. A
-provider that doesn't have the build says so (`Ok(None)`), and the search
-moves on. A provider that fails returns an error, and the error aborts the
-lookup, because a hub that cannot be reached is not the same as a hub that
-has no such build ([dispatch](bunsen::data::builds::BuildFactory#dispatch)).
+spec is offered whole to each provider, in order, and the first build wins.
+The two kinds of "no" are kept distinct. A provider that doesn't have the
+build says so (`Ok(None)`), and the search moves on. A provider that fails
+returns an error, and the error aborts the lookup, because a listing that
+cannot be read is not the same as a provider that has no such build ([dispatch](bunsen::data::builds::BuildFactory#dispatch)).
 
 A spec is a lookup expression: `[provider:]name`, then an optional box of
 presets and an optional YAML patch over the resolved config, as in
@@ -62,8 +59,7 @@ Catalog names compare ignoring case, so `Qwen/Qwen3-0.6B` finds
 suite's training checkpoints) is had at one as `row@revision`: the row with
 its repo's files at that commit, pinned from the Hub's listing there, and
 everything else the row's
-([revisions](bunsen::data::catalog::revisions)). `hf:` names compare as given, since they are paths
-in URLs.
+([revisions](bunsen::data::catalog::revisions)).
 
 There is no process-wide registry. Each kit ships a
 `default_{kit}_factory()`, and a caller that wants another provider adds it

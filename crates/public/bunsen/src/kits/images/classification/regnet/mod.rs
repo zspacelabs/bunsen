@@ -17,8 +17,7 @@
 //! [`RegNetContractConfig`], name the geometries, by timm's architecture names,
 //! generated from timm's own configs (`tools/gen_regnet_prefabs.py`), and
 //! [`default_regnet_factory`](pretrained::default_regnet_factory) is the
-//! index of timm's hub repos (`timm/regnety_032.ra_in1k`), and loads any
-//! other of the architectures of its classes as `hf:timm/<repo>`.
+//! index of timm's hub repos (`timm/regnety_032.ra_in1k`).
 //!
 //! # The model
 //!

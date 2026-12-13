@@ -154,7 +154,7 @@ pub enum WhisperReader {
     Pytorch,
 
     /// `transformers`' `model.safetensors`, one file or shards with an
-    /// index, with its names: what a Hugging Face repo serves. The reader
+    /// index, with its names. The reader
     /// for any kind starting `safetensors`.
     Safetensors,
 }
@@ -238,7 +238,7 @@ impl WhisperReader {
 ///
 /// [`for_resource_set`](ConstructInit::for_resource_set) chooses the hook
 /// by the checkpoint resource's `format`, through [`WhisperReader::for_kind`]:
-/// a `PyTorch` row gets the `.pt` reader, a Hugging Face row the safetensors
+/// a `PyTorch` row gets the `.pt` reader, a safetensors row the safetensors
 /// one, and a row of a kind neither reads is refused by name rather than
 /// misread. A caller gets this with the deferred model the factory resolves and
 /// never builds it.

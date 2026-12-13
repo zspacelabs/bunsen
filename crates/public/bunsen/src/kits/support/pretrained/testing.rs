@@ -17,16 +17,16 @@ use crate::data::{
     catalog::resolve::ResolvedBuild,
 };
 
-/// Asserts that `factory` serves `C`'s kit through the built-in catalog,
-/// then `hf:`.
+/// Asserts that `factory` serves `C`'s kit through the built-in catalog
+/// alone.
 ///
 /// # Panics
 /// When it doesn't.
 #[track_caller]
-pub fn assert_catalog_then_hf<C: ConstructInit>(factory: &BuildFactory<C>) {
+pub fn assert_catalog_provider<C: ConstructInit>(factory: &BuildFactory<C>) {
     assert_eq!(factory.kit(), C::KIT);
     let names: Vec<&str> = factory.providers().iter().map(|p| p.name()).collect();
-    assert_eq!(names, ["catalog", "hf"], "{}'s providers", C::KIT);
+    assert_eq!(names, ["catalog"], "{}'s providers", C::KIT);
 }
 
 /// Asserts that every row `factory` lists validates, has a checkpoint (one

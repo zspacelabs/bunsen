@@ -6,7 +6,6 @@ use crate::{
     data::builds::{
         BuildFactory,
         BuildProvider,
-        HfProvider,
     },
     errors::BunsenResult,
 };
@@ -41,17 +40,12 @@ pub const PARAKEET_CATALOG_CONTRACT: &str = "parakeet-asr";
 /// The name [`default_parakeet_factory`] loads when a caller names none.
 pub const DEFAULT_PARAKEET_MODEL: &str = "fermion/phonon-2";
 
-/// Parakeet's compiled-in providers, in search order: the catalog provider,
-/// then `hf:org/repo`, a Hugging Face repo in `transformers`' layout (its
-/// safetensors checkpoint, one file or shards, its `config.json`, and its
-/// `tokenizer.json` as the vocabulary).
+/// Parakeet's compiled-in providers: the catalog provider, over
+/// the builds of the kit's contract in the process catalog.
 pub fn default_parakeet_providers() -> Vec<Arc<dyn BuildProvider>> {
-    vec![
-        Arc::new(crate::data::catalog::ProcessCatalog::expect_provider(
-            PARAKEET_CATALOG_CONTRACT,
-        )),
-        Arc::new(HfProvider::new().with_extra_file(VOCABULARY, "tokenizer.json", TOKENIZER_JSON)),
-    ]
+    vec![Arc::new(
+        crate::data::catalog::ProcessCatalog::expect_provider(PARAKEET_CATALOG_CONTRACT),
+    )]
 }
 
 /// Parakeet's factory over [`default_parakeet_providers`], building through
@@ -87,7 +81,7 @@ mod tests {
                 "catalog:nvidia/parakeet-tdt-0.6b-v3"
             ]
         );
-        crate::kits::support::pretrained::testing::assert_catalog_then_hf(&factory);
+        crate::kits::support::pretrained::testing::assert_catalog_provider(&factory);
         for spec in [
             DEFAULT_PARAKEET_MODEL,
             "phonon-2",

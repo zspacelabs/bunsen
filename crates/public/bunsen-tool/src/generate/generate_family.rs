@@ -143,7 +143,7 @@ mod tests {
             ("qwen3-0.6b", LmFamily::Qwen3),
         ] {
             let choice = menu.choose(&[name.to_string()], &flags).unwrap();
-            assert_eq!(LmFamily::of_choice(None, &choice), Some(family), "{name}");
+            assert_eq!(choice.kind, family, "{name}");
         }
         let llama = generate_menu(Some(LmFamily::Llama)).unwrap();
         assert_eq!(llama.default, LmFamily::Llama.default_model());

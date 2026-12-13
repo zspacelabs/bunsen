@@ -23,8 +23,8 @@ pub const CATALOG: &str = "catalog";
 
 /// A namespace of builds: the `provider` of `provider:ref`.
 ///
-/// A provider names and looks up, and lists when it can, answering with the
-/// catalog's [`ResolvedBuild`]: what the build is, its files in the
+/// A provider names, lists and looks up, answering with the catalog's
+/// [`ResolvedBuild`]: what the build is, its files in the
 /// catalog's form, its presets and its arguments. It knows no hook, since
 /// the function that loads a kit's models is the kit's and supplies one, and
 /// it does not know which resource of a build is the model.
@@ -32,20 +32,16 @@ pub const CATALOG: &str = "catalog";
 /// A [`BuildFactory`](crate::data::builds::BuildFactory)
 /// holds a kit's providers in search order and offers each spec to them; its
 /// [dispatch rules] are where `Ok(None)` and an error part ways. The
-/// implementations in bunsen are
+/// implementation in bunsen is
 /// [`CatalogBuildProvider`](super::CatalogBuildProvider), for a catalog's
-/// builds ([`CATALOG`]), and [`HfProvider`](super::HfProvider), for
-/// `hf:org/repo`.
+/// builds ([`CATALOG`]).
 ///
 /// [dispatch rules]: crate::data::builds::BuildFactory#dispatch
 ///
 /// Object-safe by construction, so a factory holds any mix of these behind
-/// `Arc<dyn BuildProvider>`. [`list`](Self::list) and
-/// [`lookup`](Self::lookup) are separate so that a provider which cannot
-/// enumerate what it has (a hub) can still answer a ref, with an empty
-/// listing. Such a provider also says it does not
-/// [answer bare names](Self::answers_bare_names), so a spec with no
-/// `provider:` never reaches it.
+/// `Arc<dyn BuildProvider>`. [`lookup`](Self::lookup) is separate from
+/// [`list`](Self::list) so that a provider answers more names than it lists:
+/// aliases, and a build at a revision.
 pub trait BuildProvider: Send + Sync + fmt::Debug {
     /// The namespace: the `provider` of `provider:ref`.
     fn name(&self) -> &str;
@@ -64,8 +60,7 @@ pub trait BuildProvider: Send + Sync + fmt::Debug {
         None
     }
 
-    /// The builds this provider can enumerate, in listing order. Empty for a
-    /// provider that can look up but not list.
+    /// The builds this provider has, in listing order.
     fn list(&self) -> Vec<ResolvedBuild>;
 
     /// The build `name` refers to, by its name or an alias
@@ -75,8 +70,8 @@ pub trait BuildProvider: Send + Sync + fmt::Debug {
     /// provider. The default scans [`list`](Self::list).
     ///
     /// # Errors
-    /// The provider's own: a hub that cannot be reached. Any error aborts
-    /// the lookup; it is not "not here".
+    /// The provider's own: a revision's listing that cannot be read. Any
+    /// error aborts the lookup; it is not "not here".
     fn lookup(
         &self,
         name: &str,
@@ -86,9 +81,9 @@ pub trait BuildProvider: Send + Sync + fmt::Debug {
 
     /// The build `name` refers to, with a cache to hand: what a factory
     /// asks when it resolves a spec to load. The default is
-    /// [`lookup`](Self::lookup). A hub answers here instead, asking the
-    /// hub what the repo holds once and keeping the answer in the cache, so
-    /// the same ref is answered offline after.
+    /// [`lookup`](Self::lookup). The catalog answers a build at a revision
+    /// here, pinning its files from the Hub's listing at that commit, fetched
+    /// once into the cache, so the same name is answered offline after.
     ///
     /// # Errors
     /// The provider's own, as [`lookup`](Self::lookup).
@@ -102,17 +97,8 @@ pub trait BuildProvider: Send + Sync + fmt::Debug {
         self.lookup(name)
     }
 
-    /// Whether a spec with no `provider:` is offered to this provider.
-    ///
-    /// `true` by default. A network provider says `false`, so that a bare
-    /// name never reaches it; its refs are then only reachable qualified.
-    fn answers_bare_names(&self) -> bool {
-        true
-    }
-
-    /// The qualified id of a build: `provider:ref`, the ref its full name,
-    /// or the rest of it under a root named for the provider
-    /// (`hf:openai/whisper-tiny` for `hf/openai/whisper-tiny`).
+    /// The qualified id of a build: `provider:ref`, the ref its full name
+    /// (`catalog:openai/whisper/tiny`).
     fn id(
         &self,
         build: &ResolvedBuild,
@@ -127,21 +113,15 @@ pub trait BuildProvider: Send + Sync + fmt::Debug {
 }
 
 impl ResolvedBuild {
-    /// `provider:ref` for this build in `provider`: the ref the build's full
-    /// name, or the rest of it under a root named for the provider; a build
-    /// at a revision is `provider:ref@revision`.
+    /// `provider:ref` for this build in `provider`, the ref the build's full
+    /// name; a build at a revision is `provider:ref@revision`.
     pub fn qualified_id(
         &self,
         provider: &str,
     ) -> String {
-        let name = self.name.to_string();
-        let reference = name
-            .strip_prefix(provider)
-            .and_then(|rest| rest.strip_prefix('/'))
-            .unwrap_or(&name);
         match &self.revision {
-            Some(revision) => format!("{provider}:{reference}{REVISION_SEP}{revision}"),
-            None => format!("{provider}:{reference}"),
+            Some(revision) => format!("{provider}:{}{REVISION_SEP}{revision}", self.name),
+            None => format!("{provider}:{}", self.name),
         }
     }
 }
@@ -200,17 +180,19 @@ mod tests {
         assert_eq!(found("small"), None, "a leaf of the name is no alias");
     }
 
-    /// A build under a root named for its provider is qualified by the rest.
+    /// A build is qualified by its full name, and its revision when it has
+    /// one.
     #[test]
     fn test_the_qualified_id() {
-        assert_eq!(
-            build("hf/openai/whisper-tiny", &[]).qualified_id("hf"),
-            "hf:openai/whisper-tiny"
-        );
         assert_eq!(
             build("openai/whisper/tiny", &[]).qualified_id("catalog"),
             "catalog:openai/whisper/tiny"
         );
-        assert_eq!(build("hfx/a", &[]).qualified_id("hf"), "hf:hfx/a");
+        let mut at = build("qwen/qwen3/qwen3-0.6b", &[]);
+        at.revision = Some("s1".into());
+        assert_eq!(
+            at.qualified_id("catalog"),
+            "catalog:qwen/qwen3/qwen3-0.6b@s1"
+        );
     }
 }

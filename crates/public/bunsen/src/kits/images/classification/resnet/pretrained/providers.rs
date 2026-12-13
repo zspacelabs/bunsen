@@ -19,10 +19,8 @@ pub const RESNET_CONTRACT: &str = include_str!("contract.yml");
 /// catalog's `$contracts`: the kit's `catalog:` rows are its builds.
 pub const RESNET_CATALOG_CONTRACT: &str = "resnet-classifier";
 
-/// `ResNet`'s compiled-in providers, in search order: the catalog provider,
-/// then `hf:org/repo`, a timm hub repo of a `ResNet` the kit builds
-/// (`hf:timm/resnet50.a1_in1k`): its `model.safetensors` and its
-/// `config.json`, whose architecture names the geometry.
+/// `ResNet`'s compiled-in providers: the catalog provider, over
+/// the builds of the kit's contract in the process catalog.
 pub fn default_resnet_providers() -> Vec<Arc<dyn BuildProvider>> {
     crate::kits::images::support::pretrained::timm_providers(RESNET_CATALOG_CONTRACT)
 }
@@ -280,14 +278,14 @@ mod tests {
         );
     }
 
-    /// The default factory is the catalog provider, then `hf:`, serving the
-    /// kit; a torchvision row states its architecture class's geometry, and a
+    /// The default factory is the catalog provider, serving the kit; a
+    /// torchvision row states its architecture class's geometry, and a
     /// timm row takes it from its architecture's class.
     #[test]
     fn test_the_defaults_register() {
         let factory = default_resnet_factory().unwrap();
         assert_eq!(factory.kit(), RESNET_KIT);
-        assert_eq!(factory.providers().len(), 2);
+        assert_eq!(factory.providers().len(), 1);
         assert_eq!(factory.ids().len(), 145);
         let (provider, row) = factory.lookup("resnet18_a1").unwrap();
         assert_eq!(provider, "catalog");

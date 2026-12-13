@@ -30,23 +30,12 @@ pub const MLLAMA_CATALOG_CONTRACT: &str = "mllama-lm";
 /// The name [`default_mllama_factory`] loads when a caller names none.
 pub const DEFAULT_MLLAMA_MODEL: &str = "meta/llama/llama-3.2-11b-vision-instruct";
 
-/// Mllama's compiled-in providers, in search order: the catalog provider,
-/// then `hf:org/repo`, a Hugging Face repo in `transformers`'
-/// `MllamaForConditionalGeneration` layout (its safetensors checkpoint and
-/// its `config.json`), with its tokenizer, generation and preprocessor
-/// files when it has them.
+/// Mllama's compiled-in providers: the catalog provider, over
+/// the builds of the kit's contract in the process catalog.
 pub fn default_mllama_providers() -> Vec<Arc<dyn BuildProvider>> {
-    vec![
-        Arc::new(crate::data::catalog::ProcessCatalog::expect_provider(
-            MLLAMA_CATALOG_CONTRACT,
-        )),
-        Arc::new(
-            crate::kits::support::pretrained::transformers_lm_hf_provider(
-                false,
-                "transformers' `MllamaForConditionalGeneration` layout",
-            ),
-        ),
-    ]
+    vec![Arc::new(
+        crate::data::catalog::ProcessCatalog::expect_provider(MLLAMA_CATALOG_CONTRACT),
+    )]
 }
 
 /// Mllama's factory over [`default_mllama_providers`], building through
@@ -90,7 +79,7 @@ mod tests {
     #[test]
     fn test_rows_are_pinned() {
         let factory = default_mllama_factory().unwrap();
-        crate::kits::support::pretrained::testing::assert_catalog_then_hf(&factory);
+        crate::kits::support::pretrained::testing::assert_catalog_provider(&factory);
         assert_eq!(
             factory.ids(),
             NAMES

@@ -25,8 +25,7 @@ pub fn log_build(
 
 /// The license the built-in catalog states for the build a summary's `id`
 /// names (`catalog:qwen/qwen3/qwen3-4b`, or `…@revision`); `None` for an
-/// id no catalog build has (an `hf:` ref, a given set) or one that states
-/// none.
+/// id no catalog build has (a given set) or one that states none.
 pub fn catalog_license(id: &str) -> Option<String> {
     let name = id.strip_prefix("catalog:")?;
     let name = CatalogName::parse(split_revision(name).0).ok()?;
@@ -49,7 +48,6 @@ mod tests {
             catalog_license("catalog:qwen/qwen3/qwen3-0.6b@main").as_deref(),
             Some("Apache-2.0")
         );
-        assert_eq!(catalog_license("hf:Qwen/Qwen3-0.6B"), None);
         assert_eq!(catalog_license("catalog:no/such/build"), None);
         assert_eq!(catalog_license("model.bin"), None);
     }

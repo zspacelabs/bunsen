@@ -34,9 +34,7 @@ and a kind:
   base layer, and builds state them; a tag's declaration is its type.
 
 Names are looked up by shorter spellings too (`qwen3-0.6b`), and an alias
-is another name for one entry. A Hugging Face repo that no catalog names is
-a build under the reserved root `hf` (`hf/openai/whisper-tiny`), whose names
-keep the Hub's spelling.
+is another name for one entry.
 
 ## The built-in catalog
 
@@ -98,8 +96,7 @@ the config. A kit's hook resolves presets before it builds, and
 resolves a build's config with nothing fetched or built.
 
 A catalog states presets once per template class, and its builds inherit
-them under their own. An `hf:` repo that no build describes gets its
-template class's. Some presets are read from a model's own files: a source
+them under their own. Some presets are read from a model's own files: a source
 names probes, such as one that reads `generation_config.json`, and `cargo
 catalog` runs them when it builds the catalog, so a build's presets are
 fixed data and need no probing when the model loads. A probe may read a

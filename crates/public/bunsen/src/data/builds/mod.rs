@@ -58,20 +58,17 @@
 //! ## Providers
 //!
 //! A [`BuildProvider`] is a namespace over builds: the `provider` of
-//! `provider:ref`. It looks a name up, and lists what it has when it can.
-//! Two are in use:
-//!
-//! - `catalog:` ([`CATALOG`]) is a [`CatalogBuildProvider`]: the builds of the
-//!   kit's contract in the process catalog: the built-in catalog, and any
-//!   extension a program installs over it
-//!   ([`install_catalog_extensions`](crate::data::catalog::install_catalog_extensions)).
-//!   `catalog:openai/whisper/tiny` is the build; a bare `openai/tiny`, or
-//!   `tiny`, finds it too. Files a deployment ships are such a layer: an update
-//!   of the builds' resources that adds the files as local-dir sources, so the
-//!   same name loads them.
-//! - `hf:` ([`HF`]) is an [`HfProvider`]: a Hugging Face repo, by `org/repo`,
-//!   answered with a build named `hf/<org>/<repo>`. It lists nothing and never
-//!   answers a bare name.
+//! `provider:ref`. It lists what it has and looks a name up among them.
+//! The one in use is `catalog:` ([`CATALOG`]), a [`CatalogBuildProvider`]:
+//! the builds of the kit's contract in the process catalog: the built-in
+//! catalog, and any extension a program installs over it
+//! ([`install_catalog_extensions`](crate::data::catalog::install_catalog_extensions)).
+//! `catalog:openai/whisper/tiny` is the build; a bare `openai/tiny`, or
+//! `tiny`, finds it too. Files a deployment ships are such a layer: an update
+//! of the builds' resources that adds the files as local-dir sources, so the
+//! same name loads them. A model outside the built-in catalog is such a
+//! layer too: an extension that states its build, which a probe of its repo
+//! writes.
 //!
 //! A [`BuildFactory`] holds a kit's providers in search order and offers a
 //! spec to them by its [dispatch rules]. A provider's `Ok(None)` means "not
@@ -263,7 +260,6 @@ mod catalog_provider;
 mod deferred;
 #[cfg(all(feature = "cache", feature = "kits"))]
 mod factory;
-mod hf;
 #[cfg(feature = "cache")]
 mod init;
 #[cfg(all(feature = "cache", feature = "kits"))]
@@ -271,6 +267,7 @@ mod kit_factory;
 #[cfg(feature = "cache")]
 mod lookup;
 mod providers;
+mod slots;
 
 pub use build_ref::*;
 pub use build_summary::*;
@@ -279,7 +276,6 @@ pub use catalog_provider::*;
 pub use deferred::*;
 #[cfg(all(feature = "cache", feature = "kits"))]
 pub use factory::*;
-pub use hf::*;
 #[cfg(feature = "cache")]
 pub use init::*;
 #[cfg(all(feature = "cache", feature = "kits"))]
@@ -287,3 +283,4 @@ pub use kit_factory::*;
 #[cfg(feature = "cache")]
 pub use lookup::*;
 pub use providers::*;
+pub use slots::*;

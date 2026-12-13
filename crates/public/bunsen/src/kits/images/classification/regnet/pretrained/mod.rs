@@ -18,12 +18,6 @@
 //! headless `SEER` trunks bind none. A row's license is its card's: `SWAG`'s
 //! are non-commercial, `SEER`'s under its own license.
 //!
-//! Any timm hub repo of an architecture the kit has a class of
-//! (`hf:timm/regnety_032.ra_in1k`) loads as its `model.safetensors` and its
-//! `config.json`, whose architecture is the geometry of its architecture's
-//! class, with the repo's classes and pool
-//! ([`regnet_contract_config`](super::interop::timm::regnet_contract_config)).
-//!
 //! [`default_regnet_factory`] is the index, and [`RegNetConstructConfig`] its
 //! hook: it builds the model, reads the checkpoint into it with
 //! [`load_regnet`](super::interop::timm::load_regnet), and reads the build's

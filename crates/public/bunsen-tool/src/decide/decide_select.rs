@@ -38,8 +38,7 @@ pub fn decide_menu() -> BunsenResult<ModelMenu> {
 
 /// The Laya checkpoint `names` (each `--model`) and `flags` (the selection
 /// and preset flags) choose from [`decide_menu`], held to `fit`
-/// ([`ModelMenu::with_fit`]), as [`ModelMenu::choose`]: a ref
-/// (`hf:org/repo`) is itself.
+/// ([`ModelMenu::with_fit`]), as [`ModelMenu::choose`].
 ///
 /// # Errors
 /// As [`ModelMenu::choose`] and [`decide_menu`].
@@ -81,7 +80,6 @@ mod tests {
             "laya/laya/laya-multilingual",
             "the smaller model first"
         );
-        assert_eq!(choose(&["--model", "hf:org/repo"]), "hf:org/repo");
         assert!(
             choose_with(&[
                 "--model",

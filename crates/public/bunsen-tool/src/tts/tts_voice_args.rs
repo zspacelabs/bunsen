@@ -54,8 +54,7 @@ pub struct TtsModelArgs {
 
     /// The family the checkpoint is chosen among (`zonos3`, `qwen3-tts`).
     ///
-    /// Every family's when omitted. Needed for a provider ref
-    /// (`hf:org/repo`), which names no family.
+    /// Every family's when omitted.
     #[arg(long, value_enum)]
     pub family: Option<TtsFamily>,
 
@@ -111,7 +110,7 @@ impl TtsModelArgs {
             &[],
             self.choose.fit(&device, policy),
         )?;
-        let family = TtsFamily::of_choice(self.family, &chosen.choice)?;
+        let family = chosen.choice.kind;
         let model = chosen.spec;
         let synthesizer = family.load(
             &model,

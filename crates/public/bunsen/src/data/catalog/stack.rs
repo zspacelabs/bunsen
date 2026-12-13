@@ -149,8 +149,8 @@ pub struct TemplateLink<'a> {
 }
 
 /// The root names no catalog may declare: the resource cache keeps files
-/// off the catalog under them (`hf:` repos', and paths').
-pub const RESERVED_ROOTS: [&str; 2] = [crate::data::catalog::name::HUB_ROOT, "given"];
+/// off the catalog under them (paths').
+pub const RESERVED_ROOTS: [&str; 1] = ["given"];
 
 /// Catalogs imported in order, and the state they materialize.
 #[derive(Clone, Debug, Default)]
@@ -222,7 +222,7 @@ impl BunsenCatalogStack {
                 CatalogRule::Name,
                 format!(
                     "`{}` is reserved: the resource cache keeps the files no catalog names \
-                     under `hf` and `given`, so no catalog root is called either",
+                     under `given`, so no catalog root is called that",
                     reserved.name()
                 ),
             )
@@ -1934,10 +1934,10 @@ mod tests {
         errors
     }
 
-    /// A catalog root called `hf` or `given`, in any case, is refused.
+    /// A catalog root called `given`, in any case, is refused.
     #[test]
     fn test_reserved_roots_are_refused() {
-        for root in ["hf", "Given"] {
+        for root in ["given", "Given"] {
             let mut stack = fixtures::example_stack().unwrap();
             let err = stack
                 .push_yaml(

@@ -12,8 +12,7 @@
 //! [`ResNeStContractConfig`], name the geometries, by timm's architecture
 //! names, generated from timm's own entrypoints
 //! (`tools/gen_resnet_kin_prefabs.py`), and [`default_resnest_factory`](pretrained::default_resnest_factory) is the
-//! index of timm's hub repos (`timm/resnest50d.in1k`), and loads any other of
-//! the architectures of its classes as `hf:timm/<repo>`.
+//! index of timm's hub repos (`timm/resnest50d.in1k`).
 //!
 //! # The model
 //!

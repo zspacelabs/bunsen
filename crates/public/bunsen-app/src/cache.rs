@@ -7,7 +7,7 @@
 //! a `cache` subcommand:
 //! `cache path`, `cache list [NAME]`,
 //! `cache clear [NAME] [--partial] [--age AGE] [--yes]`, `NAME` selecting the
-//! files cached under a name (`qwen`, `openai/whisper/base`, `hf/openai`), and
+//! files cached under a name (`qwen`, `openai/whisper/base`, `given`), and
 //! `cache gc [--max-age AGE] [--max-cache SIZE] [--keep-shadowed]
 //! [--keep-stale-converted] [--yes]`, collecting what no load needs
 //! ([`ResourceCache::gc_plan`]).
@@ -159,15 +159,14 @@ pub enum CacheAction {
 
     /// List the cached weights, file by file, then the total.
     ///
-    /// Each file's name (its resource's full name: an `hf:` repo's under
-    /// `hf/<org>/<repo>/<slot>`, a path's `given`), size, when it was fetched
-    /// and last loaded (UTC), and its pin. Listing loads nothing, so it changes
-    /// no file's last use.
+    /// Each file's name (its resource's full name, a path's `given`), size,
+    /// when it was fetched and last loaded (UTC), and its pin. Listing loads
+    /// nothing, so it changes no file's last use.
     List {
         /// The files cached under this name; every file when omitted.
         ///
-        /// A catalog name (`qwen`, `openai/whisper/base`), or `hf`
-        /// (`hf/openai`) or `given` for the files no catalog names.
+        /// A catalog name (`qwen`, `openai/whisper/base`), or `given` for the
+        /// files no catalog names.
         selector: Option<CacheSelector>,
     },
 
@@ -175,8 +174,8 @@ pub enum CacheAction {
     Clear {
         /// The files cached under this name; every file when omitted.
         ///
-        /// A catalog name (`qwen`, `openai/whisper/base`), or `hf`
-        /// (`hf/openai`) or `given` for the files no catalog names.
+        /// A catalog name (`qwen`, `openai/whisper/base`), or `given` for the
+        /// files no catalog names.
         selector: Option<CacheSelector>,
 
         /// Only unfinished downloads.

@@ -300,19 +300,14 @@ pub fn dense_kit_for<'k>(
     kit_named(kits, name).unwrap_or_else(|| kits.first().expect("a dense kit").as_ref())
 }
 
-/// A timm image kit's compiled-in providers, in search order: the built-in
-/// catalog's provider of `catalog_contract` (the kit's `catalog:` rows), then
-/// `hf:org/repo`, a timm hub repo: its checkpoint (one file or shards) and its
-/// `config.json`, whose architecture names the geometry.
+/// A timm image kit's compiled-in providers: the built-in catalog's
+/// provider of `catalog_contract` (the kit's `catalog:` rows).
 pub fn timm_providers(
     catalog_contract: &str
 ) -> alloc::vec::Vec<Arc<dyn crate::data::builds::BuildProvider>> {
-    alloc::vec![
-        Arc::new(crate::data::catalog::ProcessCatalog::expect_provider(
-            catalog_contract
-        )),
-        Arc::new(crate::data::builds::HfProvider::new()),
-    ]
+    alloc::vec![Arc::new(
+        crate::data::catalog::ProcessCatalog::expect_provider(catalog_contract)
+    )]
 }
 
 /// Test helpers for the timm image kits' pretrained pathways: the audits
@@ -420,8 +415,8 @@ pub mod testing {
         named
     }
 
-    /// Asserts that `factory` serves `C`'s kit through the built-in catalog,
-    /// then `hf:`.
+    /// Asserts that `factory` serves `C`'s kit through the built-in catalog
+    /// alone.
     ///
     /// # Panics
     /// When it doesn't.
@@ -431,6 +426,6 @@ pub mod testing {
     ) {
         assert_eq!(factory.kit(), C::KIT);
         let names: Vec<&str> = factory.providers().iter().map(|p| p.name()).collect();
-        assert_eq!(names, ["catalog", "hf"], "{}'s providers", C::KIT);
+        assert_eq!(names, ["catalog"], "{}'s providers", C::KIT);
     }
 }

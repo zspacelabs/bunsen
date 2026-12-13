@@ -17,8 +17,7 @@ dataset's shards both load through it
 A [`ResourceCache`](bunsen::data::resources::ResourceCache) keeps each
 pinned file at `<cache>/resources/<name>/<sha256>/<file>`. The name is the
 resource's full name: a catalog resource's (`qwen/qwen3/qwen3-0.6b/checkpoint`),
-so a file two builds share is cached once; an `hf:` repo's
-(`hf/<org>/<repo>/<slot>`); `given` for a path's. **The digest in the path is
+so a file two builds share is cached once; `given` for a path's. **The digest in the path is
 the pin.** A file there was verified when it was written, so later runs
 trust it without re-hashing gigabytes, and a model whose pin changes can
 never collide with a stale copy. The cache trusts the path whoever wrote it:
@@ -61,15 +60,16 @@ described under
 Hugging Face Hub needs to name its files: a
 [`HubRepo`](bunsen::data::resources::hub::HubRepo) at a revision, a model's
 or a dataset's, the URLs it serves a file and its tree listing at, and the
-listing's entries, whose LFS digests pin the files. The `hf:` provider reads
-a repo's listing through the cache, and `cargo catalog` pins the catalog's
-Hub files from the same listings.
+listing's entries, whose LFS digests pin the files. A catalog row at one of
+its revisions reads its repo's listing at that commit through the cache, and
+`cargo catalog` and the probes pin a build's Hub files from the same
+listings.
 
 The Hub may be mirrored. A mirror is a build of the `hf-mirror` contract,
 which states the origin that serves the Hub's paths, and a catalog's mirror
 set is its `hf-mirror` builds in the catalog's order: the built-in catalog's
 `hub` layer declares `huggingface/hub`, the Hub itself, and a layer above can
 add more. Every Hub fetch tries them in order: a catalog build's `$hub` files
-and an `hf:` repo's files and listing each carry one URL per mirror, and the
+and a revision's listing each carry one URL per mirror, and the
 cache moves to the next when one is unreachable, lacks the file or serves the
 wrong bytes. A file is pinned and cached the same whichever mirror served it.

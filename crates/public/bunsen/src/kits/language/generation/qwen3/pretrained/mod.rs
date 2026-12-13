@@ -7,10 +7,9 @@
 //!
 //! # The index
 //!
-//! [`default_qwen3_factory`] is the index a caller holds, over two providers.
-//! First the catalog rows, the built-in catalog's builds of
-//! [`QWEN3_CATALOG_CONTRACT`], each read into a
-//! [`Qwen3ContractConfig`](crate::kits::language::generation::qwen3::Qwen3ContractConfig) from its `config.json`; each
+//! [`default_qwen3_factory`] is the index a caller holds, over its catalog
+//! rows: the built-in catalog's builds of [`QWEN3_CATALOG_CONTRACT`], each read
+//! into a [`Qwen3ContractConfig`](crate::kits::language::generation::qwen3::Qwen3ContractConfig) from its `config.json`; each
 //! is a `transformers` checkpoint (bf16), its `config.json`, `tokenizer.json`,
 //! `tokenizer_config.json` and `generation_config.json`:
 //!
@@ -41,12 +40,6 @@
 //!   rate the last turn, a prompt or a reply: `Safety: Safe`, `Unsafe` or
 //!   `Controversial`, and the categories it falls under.
 //!
-//! Then `hf:org/repo` names any Hugging Face repo in `transformers`'
-//! `Qwen3ForCausalLM` layout: its safetensors checkpoint (one file or
-//! shards), its `config.json`, which gives the geometry
-//! ([`qwen3_config_from_str`](super::interop::transformers::qwen3_config_from_str)), and
-//! those of its tokenizer and generation files it has.
-//!
 //! Every file of a catalog row is pinned to its digest and fetched from a
 //! fixed revision of its Hugging Face repo.
 //!
@@ -63,8 +56,7 @@
 //! which the validation crate checks), and `[no-thinking]`, which switches
 //! the template's `enable_thinking` off and samples at the card's
 //! non-thinking settings. The pretrained models, the guard models and the
-//! fixed-mode 2507 builds have no axis. An `hf:` repo's
-//! `generation_config.json` is probed into its base when it loads.
+//! fixed-mode 2507 builds have no axis.
 //!
 //! # Loading
 //!

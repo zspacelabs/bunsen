@@ -7,8 +7,6 @@ use bunsen::{
         builds::{
             BuildProvider,
             BuildSummary,
-            CATALOG,
-            CONFIG,
             KitFactory,
             LookupExpr,
             kit_named,
@@ -23,7 +21,6 @@ use bunsen::{
     errors::{
         BunsenError,
         BunsenResult,
-        sys_at,
     },
     kits::{
         language::generation::{
@@ -47,7 +44,6 @@ use bunsen::{
             pretrained::{
                 LmKitFactory,
                 lm_kit_factories,
-                lm_kit_for_architectures,
             },
             qwen3::pretrained::{
                 DEFAULT_QWEN3_MODEL,
@@ -200,51 +196,19 @@ impl LmFamily {
         Ok(rows)
     }
 
-    /// The family of `name`, a ref no build describes (`hf:org/repo`): the
-    /// one whose kit builds the repo's `config.json` `architectures`, read
-    /// from the repo (fetched into `cache`).
-    ///
-    /// # Errors
-    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) naming `--family`
-    /// when the repo states no architecture a kit builds; as fetching and
-    /// reading its `config.json`.
-    pub fn of_ref(
-        name: &str,
-        cache: &ResourceCache,
-    ) -> BunsenResult<LmFamily> {
-        let kits = lm_kit_factories()?;
-        let architectures = ref_architectures(&kits, name, cache)?;
-        let kit = lm_kit_for_architectures(&kits, &architectures).ok_or_else(|| {
-            BunsenError::policy(format!(
-                "{name}: its config.json names {architectures:?}, which no language kit builds; \
-                 name the family (`--family <family>`)"
-            ))
-        })?;
-        Self::ALL
-            .into_iter()
-            .find(|f| f.kit() == kit.kit())
-            .ok_or_else(|| BunsenError::internal(format!("no family of kit {}", kit.kit())))
-    }
-
     /// The entry among the family's `kits` that loads `name`: the one whose
-    /// catalog names it; for a ref, when the family has more than one, the
-    /// one that builds the repo's architecture; else the first.
+    /// catalog names it; else the first, whose factory then says what it is
+    /// missing.
     ///
     /// # Errors
-    /// As reading a ref's `config.json`.
+    /// [`Internal`](bunsen::errors::BunsenErrorKind::Internal) for a family
+    /// without a kit.
     fn entry_for<'k>(
         kits: &'k [Box<dyn LmKitFactory>],
         name: &str,
-        cache: &ResourceCache,
     ) -> BunsenResult<&'k dyn LmKitFactory> {
         if let Some(kit) = kit_named(kits, name) {
             return Ok(kit);
-        }
-        if kits.len() > 1 {
-            let architectures = ref_architectures(kits, name, cache)?;
-            if let Some(kit) = lm_kit_for_architectures(kits, &architectures) {
-                return Ok(kit);
-            }
         }
         Ok(kits
             .first()
@@ -265,7 +229,7 @@ impl LmFamily {
         policy: LoadPolicy,
     ) -> BunsenResult<(Arc<dyn DynCachedLm>, BuildSummary)> {
         let kits = self.kits()?;
-        Self::entry_for(&kits, name, cache)?.load(name, cache, device, policy)
+        Self::entry_for(&kits, name)?.load(name, cache, device, policy)
     }
 
     /// Loads `name` as a chat: refuses a built-in checkpoint with no chat
@@ -282,7 +246,7 @@ impl LmFamily {
         policy: LoadPolicy,
     ) -> BunsenResult<(Arc<ChatModel>, BuildSummary)> {
         let kits = self.kits()?;
-        let kit = Self::entry_for(&kits, name, cache)?;
+        let kit = Self::entry_for(&kits, name)?;
         if self != LmFamily::NanoChat {
             require_template(kit, name)?;
         }
@@ -320,13 +284,12 @@ impl LmFamily {
         cache: &ResourceCache,
     ) -> BunsenResult<(String, LoadedResourceSet)> {
         let kits = self.kits()?;
-        Self::entry_for(&kits, name, cache)?.fetch(name, cache)
+        Self::entry_for(&kits, name)?.fetch(name, cache)
     }
 }
 
-/// Refuses a built-in checkpoint none of whose presets names a chat
-/// template, before anything of it is fetched. An `hf:` repo's template is
-/// found in its files, so it is checked when it loads.
+/// Refuses a checkpoint none of whose presets names a chat template, before
+/// anything of it is fetched.
 ///
 /// # Errors
 /// As the lookup and resolving the row's presets;
@@ -337,57 +300,12 @@ pub fn require_template(
     name: &str,
 ) -> BunsenResult<()> {
     let expr = LookupExpr::parse(name)?;
-    // A provider's ref (`hf:org/repo`) answers only through a cache: its
-    // template is in its files, checked when it loads.
-    if expr
-        .name
-        .split_once(':')
-        .is_some_and(|(provider, _)| provider != CATALOG)
-    {
-        return Ok(());
-    }
-    let (provider, build) = kit.lookup(name)?;
-    if provider != CATALOG {
-        return Ok(());
-    }
-    let selection = expr.selection;
-    let resolved = resolve_presets(&LmPolicy::default(), &build.presets, &selection)?;
+    let (_, build) = kit.lookup(name)?;
+    let resolved = resolve_presets(&LmPolicy::default(), &build.presets, &expr.selection)?;
     match resolved.config.generation.chat_template {
         Some(_) => Ok(()),
         None => Err(no_chat_template(name)),
     }
-}
-
-/// The `architectures` of the repo `name` names, from its `config.json`,
-/// fetched into `cache` through the first of `kits` that reads
-/// `transformers` repos.
-fn ref_architectures(
-    kits: &[Box<dyn LmKitFactory>],
-    name: &str,
-    cache: &ResourceCache,
-) -> BunsenResult<Vec<String>> {
-    let kit = kits
-        .iter()
-        .find(|kit| !kit.architectures().is_empty())
-        .ok_or_else(|| BunsenError::policy(format!("{name}: no kit reads a repo")))?;
-    let set = kit.resolve(name, cache)?.to_resource_set().family(CONFIG);
-    let loaded = cache.load(&set)?;
-    let path = &loaded
-        .get(CONFIG)
-        .ok_or_else(|| BunsenError::invalid_resource(format!("{name}: no config.json")))?
-        .path;
-    let text = std::fs::read_to_string(path).map_err(sys_at("read", path))?;
-    let config: serde_json::Value = serde_json::from_str(&text)
-        .map_err(|e| BunsenError::invalid_resource(format!("{}: {e}", path.display())))?;
-    Ok(config["architectures"]
-        .as_array()
-        .map(|names| {
-            names
-                .iter()
-                .filter_map(|n| n.as_str().map(String::from))
-                .collect()
-        })
-        .unwrap_or_default())
 }
 
 #[cfg(test)]
@@ -438,8 +356,6 @@ mod tests {
             assert_eq!(require_template(&olmoe, &id).is_ok(), tuned, "{id}");
         }
         assert!(require_template(&olmoe, DEFAULT_OLMOE_MODEL).is_ok());
-        // A hub ref is left to its load, whose files hold its template.
-        require_template(&qwen3, "hf:Qwen/Qwen3-0.6B").unwrap();
         // Olmicro's rows are base models: none chats.
         let olmicro = default_olmicro_factory().unwrap();
         for id in olmicro.ids() {

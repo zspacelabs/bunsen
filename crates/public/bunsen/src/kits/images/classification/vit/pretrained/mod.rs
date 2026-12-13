@@ -27,13 +27,6 @@
 //! naming its own license (DFN's Apple license, C-RADIO's NVIDIA one) says
 //! `other`, its repo linked as the row's origin.
 //!
-//! Any timm hub repo of an architecture the kit has a class of
-//! (`hf:timm/vit_base_patch16_224.augreg2_in21k_ft_in1k`) loads as its
-//! `model.safetensors` and its `config.json`, whose architecture names its
-//! class, whose geometry it takes, with the repo's classes (0 for a
-//! headless tower), pool and size ([`vit_contract_config`](super::interop::timm::vit_contract_config)),
-//! and whose `pretrained_cfg` is the card's eval transform.
-//!
 //! [`default_vit_factory`] is the index, and [`ViTConstructConfig`] its hook:
 //! it builds the model, reads the checkpoint into it with
 //! [`load_vit`](super::interop::timm::load_vit), and reads the build's

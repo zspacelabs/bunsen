@@ -80,7 +80,7 @@ pub trait LmKitFactory: KitFactory {
 
     /// The `transformers` classes it builds, as a repo's `config.json`
     /// names them in `architectures` (`Qwen3ForCausalLM`): what picks its
-    /// kit for an `hf:org/repo` ([`lm_kit_for_architectures`]). None for a
+    /// kit when a repo is probed ([`lm_kit_for_architectures`]). None for a
     /// kit whose checkpoints are not `transformers`'.
     fn architectures(&self) -> &'static [&'static str];
 
@@ -231,7 +231,7 @@ pub fn lm_kit_factories() -> BunsenResult<Vec<Box<dyn LmKitFactory>>> {
     ])
 }
 
-/// The entry among `kits` that builds one of `architectures` (an `hf:`
+/// The entry among `kits` that builds one of `architectures` (a probed
 /// repo's `config.json` `architectures`); `None` when none does.
 pub fn lm_kit_for_architectures<'k>(
     kits: &'k [Box<dyn LmKitFactory>],
