@@ -278,22 +278,27 @@ mod tests {
     }
 }
 
-/// The prefab of `config`'s architecture from `C`'s table: the lookup every
-/// timm image kit's `config.json` lowering opens with.
+/// The geometry of `config`'s architecture, as its template class in the
+/// process catalog states it, among `contract`'s
+/// ([`architecture_geometry`](crate::data::catalog::architecture_geometry)):
+/// what a kit builds an `hf:` repo of timm's from, before its
+/// `config.json`'s per-weights settings.
 ///
 /// # Errors
 /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
-/// architectures `kit` builds, for one it doesn't.
-pub fn timm_prefab<C: crate::data::pretrained::Prefabs>(
+/// contract's architectures, for one it has no class of.
+pub fn timm_architecture<C: serde::de::DeserializeOwned>(
     config: &TimmModelConfigMirror,
-    kit: &str,
+    contract: &str,
 ) -> BunsenResult<C> {
     let architecture = config.architecture.as_str();
-    C::prefab(architecture).ok_or_else(|| {
-        BunsenError::unsupported(alloc::format!(
-            "timm's {architecture}: the {kit} kit builds {}",
-            C::prefab_names().join(", ")
-        ))
+    crate::data::catalog::architecture_geometry(contract, architecture).map_err(|e| {
+        match e.kind() {
+            crate::errors::BunsenErrorKind::Unsupported => {
+                BunsenError::unsupported(alloc::format!("timm's {}", e.message()))
+            }
+            _ => e,
+        }
     })
 }
 

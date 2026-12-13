@@ -204,6 +204,62 @@ pub fn process_catalog() -> BunsenResult<Rc<BunsenCatalogStack>> {
     STACK.with(|s| s.clone().map_err(BunsenError::policy))
 }
 
+/// The architectures of `contract` (`resnet-classifier`) in the process
+/// catalog ([`ProcessCatalog::architectures`]): each template class whose
+/// contract it is and which names an [`ARCHITECTURE`], with the geometry it
+/// states, in the catalog's order.
+///
+/// # Errors
+/// As [`ProcessCatalog::get`].
+pub fn catalog_architectures(contract: &str) -> BunsenResult<Vec<CatalogArchitecture>> {
+    Ok(ProcessCatalog::get()?.architectures(contract).to_vec())
+}
+
+/// The geometry of `contract`'s architecture `name`, as its class states
+/// it ([`catalog_architectures`]).
+///
+/// # Errors
+/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
+/// contract's architectures, when none is `name`;
+/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for a
+/// geometry that doesn't read as `C`; as [`catalog_architectures`].
+pub fn architecture_geometry<C: serde::de::DeserializeOwned>(
+    contract: &str,
+    name: &str,
+) -> BunsenResult<C> {
+    let architectures = catalog_architectures(contract)?;
+    let found = architectures
+        .iter()
+        .find(|a| a.name == name)
+        .ok_or_else(|| {
+            BunsenError::unsupported(format!(
+                "{name}: no `{contract}` architecture; the catalog's are {}",
+                architectures
+                    .iter()
+                    .map(|a| a.name.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ))
+        })?;
+    serde_json::from_value(found.geometry.clone()).map_err(|e| {
+        BunsenError::invalid_resource(format!(
+            "{}: its geometry isn't a `{contract}` geometry: {e}",
+            found.class
+        ))
+    })
+}
+
+/// The names of `contract`'s architectures ([`catalog_architectures`]).
+///
+/// # Errors
+/// As [`catalog_architectures`].
+pub fn architecture_names(contract: &str) -> BunsenResult<Vec<String>> {
+    Ok(catalog_architectures(contract)?
+        .into_iter()
+        .map(|a| a.name.to_string())
+        .collect())
+}
+
 /// The process catalog, resolved once in a process: every build with its
 /// aliases, every template class's presets, every contract's description,
 /// and every resource, of the built-in layers and the installed extensions
@@ -231,6 +287,26 @@ pub struct ProcessCatalog {
     classes: BTreeMap<CatalogName, ResolvedPresetSet>,
     contracts: BTreeMap<CatalogName, String>,
     resources: BTreeMap<CatalogName, ResourceEntry>,
+    /// Each contract's architectures, by the contract's full name.
+    architectures: BTreeMap<CatalogName, Vec<CatalogArchitecture>>,
+}
+
+/// The tag a template class names its architecture by (timm's `resnet50`).
+pub const ARCHITECTURE: &str = "architecture";
+
+/// One architecture of a contract, as the catalog states it: a template
+/// class that names it with the [`ARCHITECTURE`] tag, and the geometry the
+/// class states.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CatalogArchitecture {
+    /// The architecture's name, by its upstream's (`resnet50`).
+    pub name: String,
+
+    /// The class's full name (`resnet/resnet50`).
+    pub class: CatalogName,
+
+    /// The geometry the class states (`$args.geometry`), as it serializes.
+    pub geometry: serde_json::Value,
 }
 
 impl ProcessCatalog {
@@ -263,9 +339,29 @@ impl ProcessCatalog {
             builds.push(build);
         }
         let mut classes = BTreeMap::new();
+        let mut architectures: BTreeMap<CatalogName, Vec<CatalogArchitecture>> = BTreeMap::new();
+        let tag = crate::data::catalog::CatalogRef::parse(ARCHITECTURE)?;
         for class in stack.of_kind(EntryKind::TemplateClass) {
             let name = class.name().clone();
-            classes.insert(name.clone(), stack.resolve_template_class(&name)?.presets);
+            let resolved = stack.resolve_template_class(&name)?;
+            if let CatalogEntry::TemplateClass(entry) = class.body()
+                && let Some(serde_json::Value::String(architecture)) = entry.tags.get(&tag)
+                && let Some(contract) = &resolved.contract
+            {
+                architectures
+                    .entry(contract.clone())
+                    .or_default()
+                    .push(CatalogArchitecture {
+                        name: architecture.clone(),
+                        class: name.clone(),
+                        geometry: entry
+                            .args
+                            .get("geometry")
+                            .cloned()
+                            .unwrap_or(serde_json::Value::Null),
+                    });
+            }
+            classes.insert(name, resolved.presets);
         }
         let mut resources = BTreeMap::new();
         for resource in stack.of_kind(EntryKind::Resource) {
@@ -286,7 +382,23 @@ impl ProcessCatalog {
             classes,
             contracts,
             resources,
+            architectures,
         })
+    }
+
+    /// The architectures of `contract` (`resnet-classifier`): each template
+    /// class whose contract it is and which names an [`ARCHITECTURE`], with
+    /// the geometry it states, in the catalog's order; none for a contract
+    /// with none, or none at all.
+    pub fn architectures(
+        &self,
+        contract: &str,
+    ) -> &[CatalogArchitecture] {
+        crate::data::catalog::CatalogRef::parse(contract)
+            .ok()
+            .map(|r| CatalogName::contracts_root().join(r.path()))
+            .and_then(|name| self.architectures.get(&name))
+            .map_or(&[], Vec::as_slice)
     }
 
     /// The process catalog as a stack, imported anew: a stack is not shared

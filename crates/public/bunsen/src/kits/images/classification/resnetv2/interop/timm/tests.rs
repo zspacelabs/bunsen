@@ -1,7 +1,6 @@
 use super::*;
 use crate::{
     burner::module::testing::assert_rekeys,
-    data::pretrained::Prefabs,
     errors::testing::ErrorMatcher,
     kits::images::{
         classification::resnetv2::ResNetV2ContractConfig,
@@ -26,12 +25,19 @@ fn config(
     .unwrap()
 }
 
-/// Each prefab is a timm architecture of its name; the class count is
-/// the config's.
+/// Each architecture class is a timm architecture of its name; the class count
+/// is the config's.
 #[test]
-fn test_prefab_architectures_map() {
-    for name in ResNetV2ContractConfig::prefab_names() {
-        let mut want = ResNetV2ContractConfig::expect_prefab(name);
+fn test_architecture_classes_map() {
+    for name in crate::data::catalog::architecture_names("resnetv2-classifier")
+        .unwrap()
+        .iter()
+    {
+        let mut want = crate::data::catalog::architecture_geometry::<ResNetV2ContractConfig>(
+            "resnetv2-classifier",
+            &name,
+        )
+        .unwrap();
         want.num_classes = 21843;
         assert_config_eq(
             name,

@@ -16,7 +16,7 @@ and manage the weights cache. It is built on the same
 |---|---|
 | [`train-chat`](https://github.com/zspacelabs/bunsen/tree/main/examples/train-chat) | Trains a NanoChat GPT from scratch on streamed dataset [shards](../systems/data/datasets.md), with nanochat's Muon + AdamW [parameter groups](../systems/param-groups.md). |
 | [`resnet_finetune`](https://github.com/zspacelabs/bunsen/tree/main/examples/resnet_finetune) | Fine-tunes a pretrained ResNet for multi-label classification, with model surgery: a new head, a swapped activation, DropBlock and stochastic depth. |
-| [`resnet_tiny`](https://github.com/zspacelabs/bunsen/tree/main/examples/resnet_tiny) | Trains a ResNet from scratch on CINIC-10 through a [firehose](../systems/firehose.md) pipeline, loading a checkpoint into a modified prefab. |
+| [`resnet_tiny`](https://github.com/zspacelabs/bunsen/tree/main/examples/resnet_tiny) | Trains a ResNet from scratch on CINIC-10 through a [firehose](../systems/firehose.md) pipeline, loading a checkpoint into a modified architecture (its class's geometry, from the catalog). |
 | [`swin_tiny`](https://github.com/zspacelabs/bunsen/tree/main/examples/swin_tiny) | Trains a Swin Transformer V2 on CINIC-10, sharing `resnet_tiny`'s data pipeline. |
 | [`conway`](https://github.com/zspacelabs/bunsen/tree/main/examples/conway) | Conway's Game of Life in 2D and 3D, on any backend: an interactive view and a benchmark. |
 | [`lbm2d_vis`](https://github.com/zspacelabs/bunsen/tree/main/examples/lbm2d_vis) | A D2Q9 lattice-Boltzmann fluid simulation, rendered live. |

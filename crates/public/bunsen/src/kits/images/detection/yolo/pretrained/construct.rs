@@ -124,6 +124,7 @@ impl YoloDetectorContractConfig {
 impl ImageKitContract for YoloDetectorContractConfig {
     type Model = DensePredictionModel;
 
+    const CATALOG_CONTRACT: &'static str = super::YOLO_DET_CATALOG_CONTRACT;
     const CONSTRUCT: &'static str = "YoloDetectorConstructConfig";
     const KIT: &'static str = YOLO_DET_KIT;
 

@@ -5,9 +5,9 @@
 //! image transformers whose class token joins only after the transformer,
 //! in a few class-attention layers.
 //!
-//! [`pretrained`] turns names into loaded models. [`CaitContractConfig`]'s
-//! prefabs name the 10 geometries, by timm's architecture names
-//! (`cait_xxs24_224` to `cait_m48_448`), and
+//! [`pretrained`] turns names into loaded models. The built-in catalog's
+//! architecture classes, each a [`CaitContractConfig`], name the 10 geometries,
+//! by timm's architecture names (`cait_xxs24_224` to `cait_m48_448`), and
 //! [`default_cait_factory`](pretrained::default_cait_factory) loads timm's
 //! hub repos of them (`timm/cait_s24_224.fb_dist_in1k`).
 //!

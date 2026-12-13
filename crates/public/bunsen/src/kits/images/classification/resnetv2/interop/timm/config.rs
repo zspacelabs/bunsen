@@ -9,18 +9,21 @@ use crate::{
 };
 
 /// The [`ResNetV2ContractConfig`] a timm `config.json` describes: the
-/// prefab of its architecture's name (`resnetv2_50x1_bit`, …), with its class
-/// count and its global pool.
+/// geometry of its architecture's class (`resnetv2_50x1_bit`, …), with its
+/// class count and its global pool.
 ///
 /// # Errors
 /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for an
-/// architecture the kit has no prefab of, or a pool the head doesn't build
-/// (`''`).
+/// architecture the kit has no architecture class of, or a pool the head
+/// doesn't build (`''`).
 pub fn resnetv2_contract_config(
     config: &TimmModelConfigMirror
 ) -> BunsenResult<ResNetV2ContractConfig> {
     let contract: ResNetV2ContractConfig =
-        crate::kits::images::support::timm::interop::timm_prefab(config, "resnetv2")?;
+        crate::kits::images::support::timm::interop::timm_architecture(
+            config,
+            "resnetv2-classifier",
+        )?;
     with_resnetv2_timm_config(contract, config)
 }
 

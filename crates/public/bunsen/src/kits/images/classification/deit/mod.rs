@@ -9,11 +9,11 @@
 //! classifier on it, the two classifiers' logits averaged; `DeiT` III adds
 //! the position embedding over the patches alone and layer scale.
 //!
-//! [`pretrained`] turns names into loaded models. [`DeiTContractConfig`]'s
-//! prefabs name the 16 geometries, by timm's architecture names
-//! (`deit_tiny_patch16_224` to `deit_base_distilled_patch16_384`,
-//! `deit3_small_patch16_224` to `deit3_huge_patch14_224`), and
-//! [`default_deit_factory`](pretrained::default_deit_factory) loads timm's
+//! [`pretrained`] turns names into loaded models. The built-in catalog's
+//! architecture classes, each a [`DeiTContractConfig`], name the 16 geometries,
+//! by timm's architecture names (`deit_tiny_patch16_224` to
+//! `deit_base_distilled_patch16_384`, `deit3_small_patch16_224` to
+//! `deit3_huge_patch14_224`), and [`default_deit_factory`](pretrained::default_deit_factory) loads timm's
 //! hub repos of them (`timm/deit_base_distilled_patch16_224.fb_in1k`).
 //!
 //! # The model

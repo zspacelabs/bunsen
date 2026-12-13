@@ -8,20 +8,23 @@ use crate::{
     },
 };
 
-/// The [`ResNetContractConfig`] a timm `config.json` describes: the prefab of
-/// its architecture's name (`resnet50`, `resnet50_gn`, …), with its class
+/// The [`ResNetContractConfig`] a timm `config.json` describes: the geometry of
+/// its architecture's class (`resnet50`, `resnet50_gn`, …), with its class
 /// count and its global pool.
 ///
 /// # Errors
 /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for an
-/// architecture the kit has no prefab of (`resnest50d`, …), a headless model
-/// (0 classes), or a pool timm's `SelectAdaptivePool2d` names but the head
-/// doesn't build (`''`, no pool).
+/// architecture the kit has no architecture class of (`resnest50d`, …), a
+/// headless model (0 classes), or a pool timm's `SelectAdaptivePool2d` names
+/// but the head doesn't build (`''`, no pool).
 pub fn resnet_contract_config(
     config: &TimmModelConfigMirror
 ) -> BunsenResult<ResNetContractConfig> {
     let contract: ResNetContractConfig =
-        crate::kits::images::support::timm::interop::timm_prefab(config, "resnet")?;
+        crate::kits::images::support::timm::interop::timm_architecture(
+            config,
+            "resnet-classifier",
+        )?;
     with_resnet_timm_config(contract, config)
 }
 

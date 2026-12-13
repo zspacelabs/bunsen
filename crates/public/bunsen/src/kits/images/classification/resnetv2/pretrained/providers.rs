@@ -45,9 +45,9 @@ mod tests {
     use super::*;
     use crate::kits::images::classification::resnetv2::ResNetV2ContractConfig;
 
-    /// Every row is a timm hub repo of a prefab's architecture, pinned: its
-    /// checkpoint, its `config.json`, and its labels: `ImageNet`-1k's, or
-    /// Google's 21k for the `BiT` `goog_in21k` heads.
+    /// Every row is a timm hub repo of an architecture the kit has a class of,
+    /// pinned: its checkpoint, its `config.json`, and its labels:
+    /// `ImageNet`-1k's, or Google's 21k for the `BiT` `goog_in21k` heads.
     #[test]
     fn test_every_row_is_a_pinned_timm_repo() {
         use crate::kits::images::support::pretrained::testing::{

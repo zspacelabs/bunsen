@@ -40,6 +40,7 @@ pub type YoloClassifierConstructConfig = ImageConstructConfig<YoloClassifierCont
 impl ImageKitContract for YoloClassifierContractConfig {
     type Model = ConvNetModel;
 
+    const CATALOG_CONTRACT: &'static str = super::YOLO_CLS_CATALOG_CONTRACT;
     const CONSTRUCT: &'static str = "YoloClassifierConstructConfig";
     const KIT: &'static str = YOLO_CLS_KIT;
 

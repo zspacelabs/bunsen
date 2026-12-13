@@ -43,6 +43,7 @@ pub type SKNetConstructConfig = ImageConstructConfig<SKNetContractConfig>;
 impl ImageKitContract for SKNetContractConfig {
     type Model = ConvNetModel;
 
+    const CATALOG_CONTRACT: &'static str = super::SKNET_CATALOG_CONTRACT;
     const CONSTRUCT: &'static str = "SKNetConstructConfig";
     const KIT: &'static str = SKNET_KIT;
 

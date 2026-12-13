@@ -17,12 +17,12 @@
 //! the images through a `ResNetV2` first and cut its map in patches.
 //!
 //! [`pretrained`] turns names into loaded models.
-//! [`ViTContractConfig`]'s prefabs name the 142 geometries, by timm's
-//! architecture names, generated from timm's own entrypoints
-//! (`tools/gen_vit_prefabs.py`), and
+//! [`ViTContractConfig`]'s architecture classes, in the built-in catalog, name
+//! the 142 geometries, by timm's architecture names, generated from timm's own
+//! entrypoints (`tools/gen_vit_prefabs.py`), and
 //! [`default_vit_factory`](pretrained::default_vit_factory) is the index of
 //! 305 timm hub repos (`timm/vit_base_patch16_224.augreg2_in21k_ft_in1k`), and
-//! loads any other of the prefabs' architectures as `hf:timm/<repo>`.
+//! loads any other of the architectures of its classes as `hf:timm/<repo>`.
 //!
 //! # The model
 //!

@@ -2,7 +2,8 @@
 //!
 //! A timm hub repo's `CaiT` (`timm/cait_s24_224.fb_dist_in1k`):
 //! its `config.json` names the architecture, which is one of the kit's
-//! prefabs, and its `model.safetensors` holds timm's `Cait` state dict.
+//! architecture classes, and its `model.safetensors` holds timm's `Cait` state
+//! dict.
 //!
 //! - **Conversion:** [`cait_contract_config`], a timm `config.json` as the
 //!   [`CaitContractConfig`](crate::kits::images::classification::cait::CaitContractConfig)

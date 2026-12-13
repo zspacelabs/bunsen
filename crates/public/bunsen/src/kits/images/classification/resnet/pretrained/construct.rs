@@ -43,6 +43,7 @@ pub type ResNetConstructConfig = ImageConstructConfig<ResNetContractConfig>;
 impl ImageKitContract for ResNetContractConfig {
     type Model = ConvNetModel;
 
+    const CATALOG_CONTRACT: &'static str = super::RESNET_CATALOG_CONTRACT;
     const CONSTRUCT: &'static str = "ResNetConstructConfig";
     const KIT: &'static str = RESNET_KIT;
 
@@ -96,7 +97,6 @@ mod tests {
             },
             cache::BunsenDiskCacheOptions,
             formats::LoadPolicy,
-            pretrained::Prefabs,
             resources::{
                 ResourceCache,
                 ResourceCacheOptions,
@@ -206,28 +206,36 @@ mod tests {
         );
     }
 
-    /// The hook builds a row from the prefab the row names.
+    /// The hook builds a row from the architecture class the row names.
     #[test]
-    fn test_the_hook_takes_the_prefab_a_row_names() {
+    fn test_the_hook_takes_the_geometry_a_row_names() {
         let dir = tempfile::tempdir().unwrap();
         let (hook, named) = resnet50_row(&offline_cache(dir.path()));
         assert_config_eq(
             "resnet50",
             &hook.config_for(&named, None).unwrap(),
-            &ResNetContractConfig::expect_prefab("resnet50"),
+            &crate::data::catalog::architecture_geometry::<ResNetContractConfig>(
+                "resnet-classifier",
+                &"resnet50",
+            )
+            .unwrap(),
         );
     }
 
-    /// An explicit config wins over a row's prefab, and builds a given
-    /// checkpoint.
+    /// An explicit config wins over a row's architecture class, and builds a
+    /// given checkpoint.
     #[test]
     fn test_an_explicit_config_wins() {
         let dir = tempfile::tempdir().unwrap();
         let (hook, named) = resnet50_row(&offline_cache(dir.path()));
-        let resnet18 = ResNetContractConfig::expect_prefab("resnet18");
+        let resnet18 = crate::data::catalog::architecture_geometry::<ResNetContractConfig>(
+            "resnet-classifier",
+            &"resnet18",
+        )
+        .unwrap();
         let explicit = hook.with_config(resnet18.clone());
         assert_config_eq(
-            "an explicit config wins over the prefab",
+            "an explicit config wins over the class's geometry",
             &explicit.config_for(&named, None).unwrap(),
             &resnet18,
         );
@@ -260,9 +268,9 @@ mod tests {
             );
     }
 
-    /// A given checkpoint with neither a prefab nor an explicit config is
-    /// refused, by the hook and through the loading pathway, before its bytes
-    /// are read.
+    /// A given checkpoint with neither a architecture class nor an explicit
+    /// config is refused, by the hook and through the loading pathway, before
+    /// its bytes are read.
     #[test]
     fn test_a_given_checkpoint_needs_a_config() {
         let dir = tempfile::tempdir().unwrap();
