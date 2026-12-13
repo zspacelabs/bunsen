@@ -426,7 +426,7 @@ mod tests {
             ][..],
             &["bunsen-tool", "speech", "speak", "run", "--out", "out.wav"],
             &["bunsen-tool", "speech", "speak", "list", "--urls"],
-            &["bunsen-tool", "speech", "speak", "voices", "--yes"],
+            &["bunsen-tool", "speech", "speak", "voices"],
             &["bunsen-tool", "speech", "speak", "run", "--play", "hi"],
             &["bunsen-tool", "speech", "speak", "fetch", "zonos3-mini"],
             &[
