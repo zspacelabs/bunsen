@@ -31,6 +31,7 @@ use bunsen::{
         support::pretrained::DensePredictorKitFactory,
     },
 };
+use bunsen_app::choose::ModelExample;
 
 use crate::support::ModelTask;
 
@@ -110,6 +111,9 @@ pub trait ImagesTaskKind: Debug + Send + Sync + 'static {
 
     /// The command: `images detect`.
     const COMMAND: &'static str;
+
+    /// Model expressions its runs and fetches take, for their long help.
+    const EXAMPLES: &'static [ModelExample];
 }
 
 impl<M: ImagesTaskKind> ModelTask for M {
@@ -118,6 +122,7 @@ impl<M: ImagesTaskKind> ModelTask for M {
     const COMMAND: &'static str = <M as ImagesTaskKind>::COMMAND;
     /// None, so `--model` and `--select` alone choose.
     const DEFAULTS: &'static str = "[]";
+    const EXAMPLES: &'static [ModelExample] = <M as ImagesTaskKind>::EXAMPLES;
 
     fn families() -> BunsenResult<Vec<&'static str>> {
         Ok(M::TASK.kits()?.iter().map(|kit| kit.kit()).collect())
@@ -173,6 +178,20 @@ pub struct ImagesClassifyTask;
 
 impl ImagesTaskKind for ImagesClassifyTask {
     const COMMAND: &'static str = "images classify";
+    const EXAMPLES: &'static [ModelExample] = &[
+        ModelExample {
+            model: "resnet50.a1_in1k",
+            what: "timm's ResNet-50, its `a1_in1k` weights",
+        },
+        ModelExample {
+            model: "torchvision/resnet50",
+            what: "torchvision's ResNet-50",
+        },
+        ModelExample {
+            model: "catalog:timm/resnet50.a1_in1k",
+            what: "the same build as the first, by its full name",
+        },
+    ];
     const TASK: ImageTask = ImageTask::Classify;
 }
 
@@ -182,6 +201,20 @@ pub struct ImagesEmbedTask;
 
 impl ImagesTaskKind for ImagesEmbedTask {
     const COMMAND: &'static str = "images embed";
+    const EXAMPLES: &'static [ModelExample] = &[
+        ModelExample {
+            model: "resnet50.a1_in1k",
+            what: "timm's ResNet-50, its `a1_in1k` weights",
+        },
+        ModelExample {
+            model: "torchvision/resnet50",
+            what: "torchvision's ResNet-50",
+        },
+        ModelExample {
+            model: "catalog:timm/resnet50.a1_in1k",
+            what: "the same build as the first, by its full name",
+        },
+    ];
     const TASK: ImageTask = ImageTask::Classify;
 }
 
@@ -191,6 +224,16 @@ pub struct ImagesDetectTask;
 
 impl ImagesTaskKind for ImagesDetectTask {
     const COMMAND: &'static str = "images detect";
+    const EXAMPLES: &'static [ModelExample] = &[
+        ModelExample {
+            model: "yolov8n",
+            what: "Ultralytics' YOLOv8 nano detector",
+        },
+        ModelExample {
+            model: "ultralytics/yolov8n",
+            what: "the same build, by its full name",
+        },
+    ];
     const TASK: ImageTask = ImageTask::Detect;
 }
 
@@ -200,6 +243,10 @@ pub struct ImagesSegmentTask;
 
 impl ImagesTaskKind for ImagesSegmentTask {
     const COMMAND: &'static str = "images segment";
+    const EXAMPLES: &'static [ModelExample] = &[ModelExample {
+        model: "yolo26n-sem",
+        what: "Ultralytics' YOLO26 nano semantic segmenter",
+    }];
     const TASK: ImageTask = ImageTask::Segment;
 }
 
@@ -209,5 +256,9 @@ pub struct ImagesDepthTask;
 
 impl ImagesTaskKind for ImagesDepthTask {
     const COMMAND: &'static str = "images depth";
+    const EXAMPLES: &'static [ModelExample] = &[ModelExample {
+        model: "yolo26n-depth",
+        what: "Ultralytics' YOLO26 nano depth estimator",
+    }];
     const TASK: ImageTask = ImageTask::Depth;
 }

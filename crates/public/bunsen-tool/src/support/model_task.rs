@@ -24,7 +24,13 @@ use bunsen::{
         BunsenResult,
     },
 };
-use bunsen_app::catalog::SelectionFlags;
+use bunsen_app::{
+    catalog::SelectionFlags,
+    choose::{
+        ModelExample,
+        fetch_model_help,
+    },
+};
 use clap::builder::{
     PossibleValue,
     StringValueParser,
@@ -64,6 +70,10 @@ pub trait ModelTask: Debug + Send + Sync + 'static {
     /// The selection stages every choice but a build named alone goes
     /// through: a YAML list of stages.
     const DEFAULTS: &'static str;
+
+    /// Model expressions its runs and fetches take, for their long help;
+    /// each chooses from [`menu`](Self::menu).
+    const EXAMPLES: &'static [ModelExample];
 
     /// Every family `--family` names, in listing order.
     ///
@@ -338,6 +348,7 @@ impl<T: ModelTask> ModelListCommand<T> {
 /// would load it on: a name of several builds the one that fits, a build too
 /// large for it refused (`--ignore-fit` fetches it anyway).
 #[derive(clap::Args, Debug)]
+#[command(after_long_help = fetch_model_help(T::EXAMPLES))]
 pub struct ModelFetchCommand<T: ModelTask> {
     #[clap(flatten)]
     fetch: FetchArgs,
@@ -346,8 +357,10 @@ pub struct ModelFetchCommand<T: ModelTask> {
     #[arg(long, value_parser = FamilyParser::<T>::new(), hide = hides_family::<T>())]
     family: Option<T::Family>,
 
-    /// Checkpoints, each as `--model` takes one (`list` shows the names).
-    #[arg(required = true)]
+    /// Checkpoints, each a model expression, as `--model` takes one.
+    ///
+    /// `list` shows the names; `--help` explains the expression.
+    #[arg(required = true, value_name = "EXPR")]
     names: Vec<String>,
 }
 
@@ -370,14 +383,23 @@ mod tests {
         images::{
             ImageTask,
             ImagesClassifyTask,
+            ImagesDepthTask,
+            ImagesDetectTask,
             ImagesEmbedTask,
+            ImagesSegmentTask,
         },
         language::{
             LmFamily,
             chat::LanguageChatTask,
+            decide::LanguageDecideTask,
             generate::LanguageGenerateTask,
         },
-        speech::diarize::SpeechDiarizeTask,
+        speech::{
+            diarize::SpeechDiarizeTask,
+            speak::SpeechSpeakTask,
+            transcribe::SpeechTranscribeTask,
+        },
+        support::testing::choose_args,
     };
 
     /// A task's `list`, as the tool parses it.
@@ -484,5 +506,72 @@ mod tests {
             ImagesClassifyTask::choose(Some("vit"), &[], &Default::default(), None).unwrap();
         assert_eq!(choice.kind, "vit");
         assert_eq!(ImagesEmbedTask::menu(None).unwrap().command, "images embed");
+    }
+
+    /// Every example a task's long help gives parses and chooses: a run's
+    /// through [`ChooseArgs`](bunsen_app::choose::ChooseArgs) (transcribe's,
+    /// which chooses from no menu, through the menu its fetch uses), and the
+    /// expression it loads is one its family's kit finds.
+    #[test]
+    fn test_the_examples_choose() {
+        fn check<T: ModelTask>(runs_choose: bool) {
+            for example in T::EXAMPLES {
+                let choice = if runs_choose {
+                    let chosen = choose_args(&["--model", example.model])
+                        .choose(T::menu(None).unwrap(), &[], None)
+                        .unwrap_or_else(|e| panic!("{}: `{}`: {e}", T::COMMAND, example.model));
+                    assert_eq!(chosen.spec, chosen.choice.expr().to_string());
+                    chosen.choice
+                } else {
+                    T::choose(
+                        None,
+                        &[example.model.to_string()],
+                        &Default::default(),
+                        None,
+                    )
+                    .unwrap_or_else(|e| panic!("{}: `{}`: {e}", T::COMMAND, example.model))
+                };
+                let expr = choice.expr().to_string();
+                let kits = T::kits(choice.kind).unwrap();
+                let kit = kit_named(&kits, &choice.spec()).unwrap_or_else(|| kits[0].as_ref());
+                kit.lookup(&expr)
+                    .unwrap_or_else(|e| panic!("{}: `{expr}`: {e}", T::COMMAND));
+            }
+        }
+        check::<LanguageChatTask>(true);
+        check::<LanguageGenerateTask>(true);
+        check::<LanguageDecideTask>(true);
+        check::<SpeechSpeakTask>(true);
+        check::<SpeechDiarizeTask>(true);
+        check::<SpeechTranscribeTask>(false);
+        check::<ImagesClassifyTask>(true);
+        check::<ImagesEmbedTask>(true);
+        check::<ImagesDetectTask>(true);
+        check::<ImagesSegmentTask>(true);
+        check::<ImagesDepthTask>(true);
+    }
+
+    /// A fetch name is a model expression: its presets narrow the choice.
+    #[test]
+    fn test_a_fetch_name_is_an_expression() {
+        let choice = LanguageChatTask::choose(
+            Some(LmFamily::Qwen3),
+            &["qwen3[no-thinking]{generation: {max_new_tokens: 8}}".to_string()],
+            &Default::default(),
+            None,
+        )
+        .unwrap();
+        assert_eq!(choice.kind, LmFamily::Qwen3);
+        assert_eq!(choice.selection.presets, ["no-thinking"]);
+        assert!(
+            LanguageGenerateTask::choose(
+                None,
+                &["allenai/olmicro[thinking]".to_string()],
+                &Default::default(),
+                None
+            )
+            .is_err(),
+            "no Olmicro thinks"
+        );
     }
 }

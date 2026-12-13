@@ -11,6 +11,7 @@ use bunsen::{
     support::audio::load_audio_mono_sr,
 };
 use bunsen_app::{
+    choose::run_model_help,
     logging::{
         LevelFilter,
         LogPolicy,
@@ -28,9 +29,13 @@ use super::{
         text_line,
     },
 };
-use crate::speech::{
-    SpeechFormat,
-    transcribe::recording_id,
+use crate::{
+    speech::{
+        SpeechFormat,
+        diarize::SpeechDiarizeTask,
+        transcribe::recording_id,
+    },
+    support::ModelTask,
 };
 
 /// Diarizes audio files: each one's speaker turns, as lines of
@@ -41,6 +46,7 @@ use crate::speech::{
 /// order they first speak. The model's info card, and after each file how
 /// long it took, are logged at `INFO` (`-v`).
 #[derive(clap::Args, Debug)]
+#[command(after_long_help = run_model_help(<SpeechDiarizeTask as ModelTask>::EXAMPLES))]
 pub struct SpeechDiarizeRunCommand {
     #[clap(flatten)]
     pub run: ModelRunArgs,

@@ -23,6 +23,7 @@ use bunsen::{
     },
 };
 use bunsen_app::{
+    choose::run_model_help,
     logging::LogPolicy,
     run::{
         ModelRun,
@@ -44,6 +45,7 @@ use crate::{
 
 /// Answers a request's questions.
 #[derive(clap::Args, Debug)]
+#[command(after_long_help = run_model_help(<LanguageDecideTask as ModelTask>::EXAMPLES))]
 pub struct LanguageDecideRunCommand {
     #[clap(flatten)]
     run: ModelRunArgs,

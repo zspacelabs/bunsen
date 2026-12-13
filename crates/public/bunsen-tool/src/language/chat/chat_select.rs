@@ -3,6 +3,7 @@ use bunsen::{
     data::builds::KitFactory,
     errors::BunsenResult,
 };
+use bunsen_app::choose::ModelExample;
 use clap::{
     ValueEnum,
     builder::PossibleValue,
@@ -26,6 +27,24 @@ impl ModelTask for LanguageChatTask {
     /// group's newest weighted first (`release: latest`, labeled `latest`).
     const DEFAULTS: &'static str =
         "[{keep: instruct, as: instruct}, {weigh: {by: [{release: latest}]}, as: latest}]";
+    const EXAMPLES: &'static [ModelExample] = &[
+        ModelExample {
+            model: "qwen3",
+            what: "the Qwen3 the chat defaults rank first",
+        },
+        ModelExample {
+            model: "qwen3[thinking]",
+            what: "a Qwen3 that thinks before it answers",
+        },
+        ModelExample {
+            model: "qwen3-4b[no-thinking]",
+            what: "Qwen3 4B, answering at once",
+        },
+        ModelExample {
+            model: "qwen3-4b{generation: {sampling: {temperature: 0.6}}}",
+            what: "Qwen3 4B, sampling at temperature 0.6",
+        },
+    ];
 
     fn families() -> BunsenResult<Vec<LmFamily>> {
         Ok(LmFamily::ALL.to_vec())
@@ -289,14 +308,16 @@ mod tests {
         assert!(choose_with(None, &["--model", "no-such-model"]).is_err());
     }
 
-    /// The presets keep only the builds that offer them, wherever the flag
-    /// is written: `--on thinking` across families leaves the families
-    /// that think, and within one that doesn't, nothing.
+    /// The presets keep only the builds that offer them, wherever they are
+    /// written, a flag or `--model`'s expression: `--on thinking` across
+    /// families leaves the families that think, and within one that doesn't,
+    /// nothing. The chosen expression carries them.
     #[test]
     fn test_presets_narrow() {
         for argv in [
             &["--on", "thinking", "--model", "qwen"][..],
             &["--model", "qwen", "--on", "thinking"][..],
+            &["--model", "qwen[thinking]"][..],
         ] {
             let (family, _) = choose(None, argv);
             assert!(
@@ -308,6 +329,12 @@ mod tests {
         assert_eq!(family, LmFamily::Qwen3_5);
         assert_eq!(name, LmFamily::Qwen3_5.default_model());
         assert!(choose_with(Some(LmFamily::NanoChat), &["--on", "thinking"]).is_err());
+        let chosen = choose_args(&["--model", "qwen3[thinking]"])
+            .choose(LanguageChatTask::menu(None).unwrap(), &[], None)
+            .unwrap();
+        assert_eq!(chosen.choice.kind, LmFamily::Qwen3);
+        assert_eq!(chosen.presets, ["thinking"]);
+        assert!(chosen.spec.ends_with("[thinking]"), "{}", chosen.spec);
     }
 
     /// `--model list` ranks the menu: every build, the defaults' left-outs

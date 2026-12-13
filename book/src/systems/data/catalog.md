@@ -125,11 +125,14 @@ row@revision` shows one.
 
 The catalog also chooses among builds: a selection is a pipeline of stages
 over the builds a command may pick from, which keep, weigh and order them by
-their tags ([`select`](bunsen::data::catalog::select)). `bunsen-tool language chat`'s
-`--model` and `--select` (stages in the select language; `--select-help`
-prints it) are stages, `--model list` ranks the builds the command chooses
-among, and `--think` is a shortcut into a build's presets: it keeps only the
-builds that can think, and selects the preset that makes them.
+their tags ([`select`](bunsen::data::catalog::select)). A command's
+`--model` is a lookup expression: its name is the pipeline's `from`, and its
+box and patch are asked of the build chosen, the box keeping only the builds
+that offer its presets (`--model 'qwen3[thinking]'`). `--select` adds stages
+in the select language (`--select-help` prints it), and `--model list` ranks
+the builds the command chooses among. The preset flags are shortcuts into the
+box: `--think` (or `--on thinking`) keeps only the builds that can think, and
+selects the preset that makes them, as `[thinking]` does.
 
 ## Extension layers
 

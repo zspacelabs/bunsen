@@ -21,7 +21,10 @@ use bunsen::{
         support::labels::ImageLabelSet,
     },
 };
-use bunsen_app::run::ModelRun;
+use bunsen_app::{
+    choose::run_model_help,
+    run::ModelRun,
+};
 use serde::Serialize;
 
 use crate::{
@@ -36,11 +39,15 @@ use crate::{
             write_png,
         },
     },
-    support::Format,
+    support::{
+        Format,
+        ModelTask,
+    },
 };
 
 /// Labels every pixel of image files with a class.
 #[derive(clap::Args, Debug)]
+#[command(after_long_help = run_model_help(<ImagesSegmentTask as ModelTask>::EXAMPLES))]
 pub struct ImagesSegmentRunCommand {
     #[clap(flatten)]
     run: ImagesRunArgs<ImagesSegmentTask>,

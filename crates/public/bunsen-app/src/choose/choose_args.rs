@@ -2,7 +2,6 @@
 
 use bunsen::{
     data::{
-        builds::LookupExpr,
         catalog::{
             process::process_catalog,
             select::menu::{
@@ -42,11 +41,12 @@ pub struct Chosen<K = ()> {
     /// The menu's choice: a build and its kind.
     pub choice: ModelChoice<K>,
 
-    /// The presets chosen, `--preset`s and a command's own preset flags.
+    /// The presets chosen: the `--model` expressions', then the `--preset`s
+    /// and a command's own preset flags.
     pub presets: Vec<String>,
 
     /// The lookup expression that loads it: the choice's name with
-    /// [`presets`](Self::presets) and the `--patch`es on it.
+    /// [`presets`](Self::presets) and the patch on it ([`ModelChoice::expr`]).
     pub spec: String,
 }
 
@@ -58,14 +58,19 @@ pub struct Chosen<K = ()> {
 /// a device.
 #[derive(clap::Args, Debug, Clone, Default)]
 pub struct ChooseArgs {
-    /// The model: a build's name, or a group of builds.
+    /// The model: a build or group, with presets, a patch or a revision.
     ///
-    /// A build by its full name, its bare name or an alias
-    /// (`qwen/qwen3/qwen3-0.6b`, `qwen3-0.6b`); a group of them (`qwen`,
-    /// `gemma/gemma`), which the defaults and `--select` choose within; or a
-    /// named selection (`default`). A model outside the built-in catalog is a
-    /// build of a catalog extension, which a probe of its repo writes.
-    /// Repeatable: several names are one `from`.
+    /// A lookup expression, `NAME@REVISION[PRESETS]{PATCH}`
+    /// (`'qwen3[thinking]'`); `--help` explains each part. The name is a build
+    /// by its full name, its bare name or an alias (`qwen/qwen3/qwen3-0.6b`,
+    /// `qwen3-0.6b`); a group of them (`qwen`, `gemma/gemma`), which the
+    /// defaults and `--select` choose within; or a named selection (`default`).
+    /// A model outside the built-in catalog is a build of a catalog extension,
+    /// which a probe of its repo writes. Its presets (`[thinking]`) narrow the
+    /// choice to the builds that offer them and are applied to it, before the
+    /// preset flags; its patch (`{beam_size: 1}`) goes before the `--patch`es.
+    /// Repeatable: several names are one `from`, their presets and patches
+    /// taken in order.
     ///
     /// `--model list` lists the builds this command chooses among, ranked by
     /// the defaults and any `--select`, `--unset` and preset flags.
@@ -74,7 +79,7 @@ pub struct ChooseArgs {
     /// the device's memory (the stage `fits`), and a build chosen over that,
     /// named alone or not, is refused before anything is fetched; `--model
     /// list` opens the device to hold its list to the same bound.
-    #[arg(long = "model", value_name = "NAME")]
+    #[arg(long = "model", value_name = "EXPR")]
     pub model: Vec<String>,
 
     /// `--ignore-fit`.
@@ -117,10 +122,12 @@ impl ChooseArgs {
     }
 
     /// The selection and preset flags, with `presets` (a command's own preset
-    /// flags, each with the flag as written: `("thinking", "--think")`).
+    /// flags, each with the flag as written: `("thinking", "--think")`), and
+    /// the `--patch`es merged in order ([`patch`](Self::patch)).
     ///
     /// # Errors
-    /// As [`SelectionStageArgs::flags`] and [`process_catalog`].
+    /// As [`SelectionStageArgs::flags`], [`process_catalog`] and
+    /// [`patch`](Self::patch).
     pub fn flags(
         &self,
         presets: &[(&str, &str)],
@@ -129,6 +136,7 @@ impl ChooseArgs {
         for (preset, flag) in presets {
             flags = flags.with_preset(*preset, *flag);
         }
+        flags.presets.patch = self.patch()?;
         Ok(flags)
     }
 
@@ -184,12 +192,12 @@ impl ChooseArgs {
 
     /// The model these flags choose from `menu`, held to `fit`, with
     /// `presets` among the preset flags ([`flags`](Self::flags),
-    /// [`ModelMenu::choose`]); and the lookup expression that loads it, the
-    /// choice's name with the chosen presets and the `--patch`es on it.
+    /// [`ModelMenu::choose`]); and the lookup expression that loads it
+    /// ([`ModelChoice::expr`]): the choice's name with the presets and patch
+    /// the `--model` expressions ask, then the flags'.
     ///
     /// # Errors
-    /// As [`flags`](Self::flags), [`ModelMenu::choose`],
-    /// [`patch`](Self::patch), [`LookupExpr::with_presets`] and [`LookupExpr::with_patch`].
+    /// As [`flags`](Self::flags) and [`ModelMenu::choose`].
     pub fn choose<K: Copy>(
         &self,
         menu: ModelMenu<K>,
@@ -198,19 +206,10 @@ impl ChooseArgs {
     ) -> BunsenResult<Chosen<K>> {
         let flags = self.flags(presets)?;
         let choice = menu.with_fit(fit).choose(&self.model, &flags)?;
-        let presets = flags.presets.presets;
-        let mut spec = choice.spec();
-        if !presets.is_empty() {
-            let names: Vec<&str> = presets.iter().map(String::as_str).collect();
-            spec = LookupExpr::parse(&spec)?.with_presets(&names).to_string();
-        }
-        if let Some(patch) = self.patch()? {
-            spec = LookupExpr::parse(&spec)?.with_patch(&patch).to_string();
-        }
         Ok(Chosen {
+            presets: choice.selection.presets.clone(),
+            spec: choice.expr().to_string(),
             choice,
-            presets,
-            spec,
         })
     }
 
@@ -268,6 +267,10 @@ mod tests {
         let flags = choose.flags(&[("thinking-extra", "--think")]).unwrap();
         assert_eq!(flags.stages.len(), 1);
         assert_eq!(flags.presets.presets, ["no-thinking", "thinking-extra"]);
+        assert_eq!(
+            flags.presets.patch,
+            Some(json!({"beam_size": 1, "vad": {}}))
+        );
         assert_eq!(ChooseArgs::default().patch().unwrap(), None);
         let bad = ChooseArgs {
             patch: vec!["[1]".to_string()],

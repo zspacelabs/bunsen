@@ -53,6 +53,7 @@ use bunsen::{
         },
     },
 };
+use bunsen_app::choose::ModelExample;
 use burn::tensor::Device;
 use clap::{
     ValueEnum,
@@ -285,6 +286,20 @@ impl ModelTask for SpeechTranscribeTask {
     const COMMAND: &'static str = "speech transcribe";
     /// None, so `--model` alone chooses.
     const DEFAULTS: &'static str = "[]";
+    const EXAMPLES: &'static [ModelExample] = &[
+        ModelExample {
+            model: "openai/small[translate]{beam_size: 1}",
+            what: "Whisper small, translating, greedy",
+        },
+        ModelExample {
+            model: "fermion/phonon-2{window_seconds: 20}",
+            what: "Phonon-2, over 20-second windows",
+        },
+        ModelExample {
+            model: "parakeet-tdt-0.6b-v3",
+            what: "Parakeet TDT 0.6B v3",
+        },
+    ];
 
     fn families() -> BunsenResult<Vec<AsrFamily>> {
         Ok(AsrFamily::ALL.to_vec())

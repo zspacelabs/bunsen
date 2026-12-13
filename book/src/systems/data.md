@@ -57,8 +57,9 @@ path: its build is a shard set, which a data loader reads
 `bunsen-tool` shows the machinery from the outside. `bunsen-tool catalog`
 reads, checks and queries the catalog. Each family's `list` shows its
 builds, their presets, and where each one's files stand, and its `fetch`
-brings a model's resources local. Every `--model` takes a lookup expression,
-and `--preset` adds to its box; a name no provider has fails with the names
+brings a model's resources local. Every `--model` and `fetch` name takes a
+lookup expression, and `--preset` adds to its box and `--patch` to its patch;
+each command's `--help` explains the expression; a name no provider has fails with the names
 nearest it, as "did you mean?"; `bunsen-tool speech transcribe inspect`
 checks a checkpoint against the geometry its build states;
 `bunsen-tool cache` lists and clears what the cache holds.

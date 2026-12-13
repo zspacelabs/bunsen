@@ -33,22 +33,30 @@ use bunsen::{
     },
     support::audio::save_wav_mono,
 };
-use bunsen_app::logging::LogPolicy;
+use bunsen_app::{
+    choose::run_model_help,
+    logging::LogPolicy,
+};
 use log::LevelFilter;
 
 use crate::{
     speech::speak::{
+        SpeechSpeakTask,
         TtsFamily,
         TtsLoaded,
         TtsModelArgs,
         TtsSamplingArgs,
         read_voice_file,
     },
-    support::text_or_stdin,
+    support::{
+        ModelTask,
+        text_or_stdin,
+    },
 };
 
 /// Speaks a text, to a WAV file.
 #[derive(clap::Args, Debug)]
+#[command(after_long_help = run_model_help(<SpeechSpeakTask as ModelTask>::EXAMPLES))]
 pub struct SpeechSpeakRunCommand {
     /// The checkpoint, and how it loads.
     #[clap(flatten)]

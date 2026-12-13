@@ -3256,11 +3256,13 @@ dollars fifty cents", and long text is spoken as several takes. A take is sample
 `--top-p`, and Qwen3-TTS's code predictor's `--predictor-temperature`, `--predictor-top-k`, `--predictor-top-p`);
 `--seed` repeats one.
 
-How a model speaks is its policy, as ASR's is: `--patch` sets its settings, a YAML mapping (quote it).
+How a model speaks is its policy, as ASR's is: a patch in `--model`'s expression sets its settings, a YAML mapping
+(quote it), and `--patch` is the same patch as a flag, merged over the expression's.
 
 ```sh
-bunsen-tool speech speak run --patch '{speaker_mode: Embedding, conditions: {speaking_rate: 15}}' -o out.wav "..."
-bunsen-tool speech speak run --model qwen3-tts --voice ryan --patch '{placement: Interleaved}' -o out.wav "..."
+bunsen-tool speech speak run --model 'zonos3-mini{speaker_mode: Embedding}' -o out.wav "..."
+bunsen-tool speech speak run --patch '{conditions: {speaking_rate: 15}}' -o out.wav "..."
+bunsen-tool speech speak run --model 'qwen3-tts{placement: Interleaved}' --voice ryan -o out.wav "..."
 ```
 
 | family | settings |
@@ -3482,12 +3484,29 @@ bunsen-tool language chat run --model qwen/qwen3 --select file:choose.yml "Hi"  
 bunsen-tool language chat run --select-help                                                 # the select language
 ```
 
-`--model` names a build, an alias or a group; `--select` takes stages in the select language (a stage or a list,
-inline YAML or JSON, or `file:PATH`) that keep, weigh and order within it; `--unset LABEL` drops one of the command's
-defaults; presets (`--preset`, `--on`, `--off`) apply to the one chosen. `--model list` ranks the builds the command
-chooses among, by the defaults and any of these flags, and shows what they leave out and why; `--select-help` prints
-the language and the command's defaults. `-v` logs the choice and why. `bunsen-tool catalog select` runs the same
-pipeline on its own ([The catalog](#the-catalog)).
+`--model` takes a model expression, `NAME@REVISION[PRESETS]{PATCH}`, each part after the name optional:
+
+- `NAME` is a build (its full name, bare name or alias), a group of builds, or a named selection (`default`);
+  `catalog:` before it is optional.
+- `@REVISION` is one of the build's revisions (`catalog revisions` lists them).
+- `[PRESETS]` names presets: only builds that offer them are chosen, and the one chosen runs with them.
+- `{PATCH}` is a YAML merge patch over the chosen model's config or policy.
+
+```sh
+bunsen-tool language chat run --model 'qwen3[thinking]' "Hi"                                # a Qwen3 that thinks
+bunsen-tool language chat run --model 'qwen3-4b{generation: {sampling: {temperature: 0.6}}}' "Hi"
+bunsen-tool language generate run --model 'olmicro-275m-base@stage1-step0001000' "Once"      # a training checkpoint
+bunsen-tool images classify fetch 'resnet50.a1_in1k'                                         # a fetch name, too
+```
+
+The flags are shortcuts that add to the expression, after it: presets (`--preset`, `--on`, `--off`) add to its box,
+and `--patch` is merged over its patch. `--select` takes stages in the select language (a stage or a list, inline
+YAML or JSON, or `file:PATH`) that keep, weigh and order within the name; `--unset LABEL` drops one of the command's
+defaults. `--model list` ranks the builds the command chooses among, by the defaults and any of these flags, and shows
+what they leave out and why; `--select-help` prints the language and the command's defaults. Each command's `--help`
+(not `-h`) ends with this orientation and examples for its models. `-v` logs the choice and why. `bunsen-tool catalog
+select` runs the same pipeline on its own ([The catalog](#the-catalog)). `fetch` takes the same expressions: their
+presets narrow the choice, and a patch changes no file.
 
 The defaults keep only the builds whose weights fit three quarters of the device's memory (the stage `fits`: CUDA's,
 Metal's or Vulkan's memory, or the CPU's RAM; plain `wgpu` reports none, and keeps every build), and a build chosen

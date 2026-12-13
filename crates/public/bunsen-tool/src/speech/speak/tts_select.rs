@@ -4,6 +4,7 @@ use bunsen::{
     errors::BunsenResult,
     kits::speech::tts::zonos3::pretrained::DEFAULT_ZONOS3_MODEL,
 };
+use bunsen_app::choose::ModelExample;
 use clap::{
     ValueEnum,
     builder::PossibleValue,
@@ -25,6 +26,20 @@ impl ModelTask for SpeechSpeakTask {
     const COMMAND: &'static str = "speech speak";
     /// Each release group's newest weighted first, labeled `latest`.
     const DEFAULTS: &'static str = "[{weigh: {by: [{release: latest}]}, as: latest}]";
+    const EXAMPLES: &'static [ModelExample] = &[
+        ModelExample {
+            model: "zonos3-mini",
+            what: "ZONOS3 Mini",
+        },
+        ModelExample {
+            model: "zonos3-mini{speaker_mode: Embedding}",
+            what: "ZONOS3 Mini, its speaker given as an embedding",
+        },
+        ModelExample {
+            model: "qwen3-tts{placement: Interleaved}",
+            what: "a Qwen3-TTS, its text interleaved with the speech",
+        },
+    ];
 
     fn families() -> BunsenResult<Vec<TtsFamily>> {
         Ok(TtsFamily::ALL.to_vec())
@@ -97,8 +112,9 @@ mod tests {
         );
     }
 
-    /// A run's `--patch` lands on the chosen checkpoint's lookup, and the
-    /// kit's policy takes it: the model's behaviour, set as ASR's is.
+    /// A run's patch, in `--model`'s expression or as `--patch`, lands on the
+    /// chosen checkpoint's lookup, and the kit's policy takes it: the model's
+    /// behaviour, set as ASR's is. A `--patch` goes over the expression's.
     #[test]
     fn test_patch_is_the_policy() {
         use bunsen::kits::speech::tts::{
@@ -140,5 +156,26 @@ mod tests {
             .unwrap()
             .config;
         assert_eq!(policy.placement, Qwen3TtsTextPlacement::Interleaved);
+
+        let zonos3 = spec(&["--model", "zonos3-mini{speaker_mode: Embedding}"]);
+        let policy = default_zonos3_factory()
+            .unwrap()
+            .resolve_presets(&zonos3, &Zonos3Policy::default())
+            .unwrap()
+            .config;
+        assert_eq!(policy.speaker_mode, Some(Zonos3SpeakerMode::Embedding));
+
+        let qwen = spec(&[
+            "--model",
+            "qwen3-tts-12hz-0.6b-customvoice{placement: Interleaved}",
+            "--patch",
+            "{placement: Upfront}",
+        ]);
+        let policy = default_qwen3_tts_factory()
+            .unwrap()
+            .resolve_presets(&qwen, &Qwen3TtsPolicy::default())
+            .unwrap()
+            .config;
+        assert_eq!(policy.placement, Qwen3TtsTextPlacement::Upfront);
     }
 }

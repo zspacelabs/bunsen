@@ -9,17 +9,25 @@ use bunsen::{
         TtsVoiceReference,
     },
 };
-use bunsen_app::logging::LogPolicy;
+use bunsen_app::{
+    choose::run_model_help,
+    logging::LogPolicy,
+};
 use log::LevelFilter;
 
-use crate::speech::speak::{
-    TtsModelArgs,
-    TtsPredictorArgs,
-    TtsVoiceOutArgs,
+use crate::{
+    speech::speak::{
+        SpeechSpeakTask,
+        TtsModelArgs,
+        TtsPredictorArgs,
+        TtsVoiceOutArgs,
+    },
+    support::ModelTask,
 };
 
 /// Builds one checkpoint's voice file from a voice reference.
 #[derive(clap::Args, Debug)]
+#[command(after_long_help = run_model_help(<SpeechSpeakTask as ModelTask>::EXAMPLES))]
 pub struct SpeechSpeakBuildVoiceCommand {
     /// The voice reference (`speech speak collect-voice` makes one).
     pub reference_dir: PathBuf,

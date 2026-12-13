@@ -1,12 +1,17 @@
 //! `speech transcribe live`.
 
 use bunsen::errors::BunsenResult;
+use bunsen_app::choose::expr_model_help;
 
-use crate::speech::transcribe::{
-    AsrConstructArgs,
-    AsrLiveIo,
-    Mode,
-    whisper::WhisperFlags,
+use crate::{
+    speech::transcribe::{
+        AsrConstructArgs,
+        AsrLiveIo,
+        Mode,
+        SpeechTranscribeTask,
+        whisper::WhisperFlags,
+    },
+    support::ModelTask,
 };
 
 /// Transcribes the microphone, as it speaks, with a preset's model for the
@@ -29,6 +34,7 @@ use crate::speech::transcribe::{
 /// cleanly: the speech past the last commit is decoded before the process
 /// exits.
 #[derive(clap::Args, Debug)]
+#[command(after_long_help = expr_model_help(<SpeechTranscribeTask as ModelTask>::EXAMPLES))]
 pub struct SpeechTranscribeLiveCommand {
     #[clap(flatten)]
     pub preset: AsrConstructArgs,

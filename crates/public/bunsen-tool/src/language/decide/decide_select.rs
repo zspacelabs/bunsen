@@ -8,6 +8,7 @@ use bunsen::{
         default_laya_factory,
     },
 };
+use bunsen_app::choose::ModelExample;
 
 use crate::support::ModelTask;
 
@@ -21,6 +22,16 @@ impl ModelTask for LanguageDecideTask {
     const COMMAND: &'static str = "language decide";
     /// Each release group's newest weighted first, labeled `latest`.
     const DEFAULTS: &'static str = "[{weigh: {by: [{release: latest}]}, as: latest}]";
+    const EXAMPLES: &'static [ModelExample] = &[
+        ModelExample {
+            model: "laya",
+            what: "the newest Laya",
+        },
+        ModelExample {
+            model: "laya-multilingual",
+            what: "Laya, multilingual",
+        },
+    ];
 
     fn families() -> BunsenResult<Vec<()>> {
         Ok(vec![()])

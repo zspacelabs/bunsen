@@ -35,10 +35,11 @@ use crate::support::{
 ///
 /// A fetch brings every file of each name into the cache and prints where
 /// each one is: a deployment that runs offline fills its cache this way
-/// ahead of time. Each name chooses as a run's `--model` does, held to the
-/// device a run would load it on: a name of several builds the one that
-/// fits, a build too large for it refused (`--ignore-fit` fetches it
-/// anyway).
+/// ahead of time. Each name is a model expression and chooses as a run's
+/// `--model` does, held to the device a run would load it on: a name of
+/// several builds the one that fits, a build too large for it refused
+/// (`--ignore-fit` fetches it anyway). Its presets narrow the choice; its
+/// patch is accepted, and changes no file.
 #[derive(clap::Args, Debug)]
 pub struct FetchArgs {
     /// The log levels.

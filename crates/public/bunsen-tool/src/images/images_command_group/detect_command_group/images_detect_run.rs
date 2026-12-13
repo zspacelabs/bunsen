@@ -16,7 +16,10 @@ use bunsen::{
         try_detect_files,
     },
 };
-use bunsen_app::run::ModelRun;
+use bunsen_app::{
+    choose::run_model_help,
+    run::ModelRun,
+};
 use serde::Serialize;
 
 use crate::{
@@ -31,11 +34,15 @@ use crate::{
             write_png,
         },
     },
-    support::Format,
+    support::{
+        Format,
+        ModelTask,
+    },
 };
 
 /// Detects objects in image files.
 #[derive(clap::Args, Debug)]
+#[command(after_long_help = run_model_help(<ImagesDetectTask as ModelTask>::EXAMPLES))]
 pub struct ImagesDetectRunCommand {
     #[clap(flatten)]
     run: ImagesRunArgs<ImagesDetectTask>,

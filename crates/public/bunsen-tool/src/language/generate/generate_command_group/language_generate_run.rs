@@ -7,6 +7,7 @@ use bunsen::errors::{
     sys_at,
 };
 use bunsen_app::{
+    choose::run_model_help,
     logging::{
         LevelFilter,
         LogPolicy,
@@ -36,6 +37,7 @@ use crate::{
 
 /// Continues a text with a language model, from the command line or stdin.
 #[derive(clap::Args, Debug)]
+#[command(after_long_help = run_model_help(<LanguageGenerateTask as ModelTask>::EXAMPLES))]
 pub struct LanguageGenerateRunCommand {
     #[clap(flatten)]
     run: ModelRunArgs,
