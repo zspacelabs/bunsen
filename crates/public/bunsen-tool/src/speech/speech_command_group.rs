@@ -7,10 +7,12 @@ use crate::{
         AsrCommandGroup,
         AsrDiarizeCommandGroup,
     },
+    speech::SpeechProbeCommand,
     tts::TtsCommandGroup,
 };
 
-/// `bunsen-tool speech`'s task groups: `transcribe`, `diarize` and `speak`.
+/// `bunsen-tool speech`'s task groups, `transcribe`, `diarize` and `speak`,
+/// and `probe`.
 #[derive(clap::Args, Debug)]
 pub struct SpeechCommandGroup {
     #[clap(subcommand)]
@@ -39,6 +41,14 @@ enum SpeechSubCommand {
     /// A text spoken to a WAV file or a speaker (`speak run`), the stock voices
     /// (`speak voices`), and the checkpoints (`speak list`, `speak fetch`).
     Speak(Box<TtsCommandGroup>),
+
+    /// A catalog extension for a Hub repo's speech model.
+    ///
+    /// Its kit named with `--family`; a variant contract's `probed` or
+    /// `stated` form by the repo's files, a stated geometry read from the
+    /// checkpoint where the kit can (else `--arg geometry=@FILE`); checked
+    /// over the catalog, then written to stdout or `-o`.
+    Probe(Box<SpeechProbeCommand>),
 }
 
 impl SpeechCommandGroup {
@@ -47,6 +57,7 @@ impl SpeechCommandGroup {
             SpeechSubCommand::Transcribe(cmd) => cmd.run(),
             SpeechSubCommand::Diarize(cmd) => cmd.run(),
             SpeechSubCommand::Speak(cmd) => cmd.run(),
+            SpeechSubCommand::Probe(cmd) => cmd.run(),
         }
     }
 }

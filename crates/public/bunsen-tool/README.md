@@ -3583,7 +3583,20 @@ builds are of several; the error lists them). `--tag name=value` sets a tag the 
 does.
 `--file slot=PATH` binds a slot to a file of the repo's (by default, the one file a slot's declared formats take,
 preferring the one named for the slot); `--arg name=VALUE` (or `name=@FILE`, a YAML file) states a contract
-argument, such as a geometry. The extension is checked over the catalog before it is written; one that doesn't import is printed to stderr
+argument, such as a geometry.
+
+`speech probe --family F hf:org/repo` does the same for a speech model, its kit named with `--family` (`parakeet`,
+`qwen3-asr`, `voxtral`, `whisper`, `sortformer`, `zonos3`, `qwen3-tts`): a repo's files don't say which kit reads
+them. A contract with variants (Qwen3-ASR's, Voxtral's) takes its `probed` form when the repo has a `config.json`,
+and its `stated` one otherwise, whose geometry is read from the checkpoint where the kit can (Whisper's `.pt`,
+fetched into the weights cache) or given with `--arg geometry=@FILE`.
+
+```sh
+bunsen-tool speech probe --family qwen3-asr hf:Qwen/Qwen3-ASR-0.6B-hf --name qwen-probe/qwen3-asr-0.6b \
+    --tag translate=false -o qwen3-asr.yml
+bunsen-tool --catalog-ext-path qwen3-asr.yml speech transcribe run --family qwen3-asr \
+    --model qwen-probe/qwen3-asr-0.6b talk.mp3
+``` The extension is checked over the catalog before it is written; one that doesn't import is printed to stderr
 with its problems.
 
 ## The weights cache

@@ -218,6 +218,49 @@ impl<'a> HubProbe<'a> {
             })
     }
 
+    /// The files `slot` binds in `layer`, a probe's (as
+    /// [`expand`](Self::expand) wrote it), as a resource set under `slot`:
+    /// what a kit's scan reads, fetched through a resource cache.
+    ///
+    /// # Errors
+    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) when the layer's
+    /// build binds nothing to `slot`;
+    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// for a layer that isn't a probe's.
+    pub fn slot_set(
+        &self,
+        layer: &OrderedNode,
+        slot: &str,
+    ) -> BunsenResult<crate::data::resources::ResourceSet> {
+        let not_a_probe = || BunsenError::invalid_resource("a layer that holds no probed build");
+        let (publisher, namespace) = layer.children().next().ok_or_else(not_a_probe)?;
+        let (name, build) = namespace
+            .children()
+            .find(|(_, b)| b.kind() == Some("build"))
+            .ok_or_else(not_a_probe)?;
+        let key = build
+            .get("$resources")
+            .and_then(|r| r.string_field(slot).ok())
+            .ok_or_else(|| {
+                BunsenError::lookup(crate::errors::LookupError::missing(
+                    format!("{publisher}/{name}'s slots"),
+                    slot,
+                ))
+            })?;
+        let mut fields = build.get(key).ok_or_else(not_a_probe)?.clone().into_value();
+        if let Value::Object(map) = &mut fields {
+            map.remove("$kind");
+        }
+        let entry: crate::data::catalog::document::ResourceEntry =
+            serde_json::from_value(fields)
+                .map_err(|e| BunsenError::invalid_resource(format!("the `{key}` resource: {e}")))?;
+        Ok(entry.to_slot_set(
+            &format!("{publisher}/{name}/{key}"),
+            slot,
+            &self.stack.hub_origins(),
+        ))
+    }
+
     /// The source layer of the repo's build.
     fn source(
         &self,
@@ -409,8 +452,10 @@ impl<'a> HubProbe<'a> {
     /// format takes any.
     ///
     /// Where a format takes several, the file named for the slot
-    /// (`config.json` for `config`) is it, else the one named `model` (the
-    /// Hub's weights); several still are an error naming them.
+    /// (`config.json` for `config`) is it, else the slot's config, as the Hub
+    /// names them (`processor_config.json` for `processor`), else the one
+    /// named `model` (the Hub's weights); several still are an error naming
+    /// them.
     fn slot_resource(
         &self,
         slot: &str,
@@ -464,6 +509,11 @@ impl<'a> HubProbe<'a> {
             let pick = candidates
                 .iter()
                 .find(|p| stem(p) == slot)
+                .or_else(|| {
+                    candidates
+                        .iter()
+                        .find(|p| stem(p) == format!("{slot}_config"))
+                })
                 .or_else(|| candidates.iter().find(|p| stem(p) == "model"))
                 .or_else(|| (candidates.len() == 1).then(|| &candidates[0]));
             match pick {
@@ -617,6 +667,7 @@ mod tests {
     use super::*;
     use crate::{
         data::catalog::builtin_stack,
+        errors::testing::ErrorMatcher,
         kits::support::pretrained::catalog_build::testing::FakeRemote,
     };
 
@@ -806,5 +857,30 @@ mod tests {
             .unwrap_err();
         // `qwen3-lm` takes no arguments: the import refuses one.
         assert!(format!("{layer:#}").contains("geometry"), "{layer:#}");
+    }
+
+    /// A slot of a probed layer is its files as a resource set, pinned and
+    /// had from the repo at its commit; a slot it binds nothing to is a
+    /// lookup error.
+    #[test]
+    fn test_a_probed_slot_is_a_resource_set() {
+        let stack = builtin_stack().unwrap();
+        let remote = remote();
+        let probe = HubProbe::open(&remote, &stack, "Acme/Qwen3-Tiny", "main").unwrap();
+        let layer = probe.expand(&request()).unwrap();
+        let set = probe.slot_set(&layer, "checkpoint").unwrap();
+        let resource = set.get("checkpoint").unwrap();
+        assert_eq!(
+            resource.sha256.as_deref(),
+            Some(bunsen_fetch::sha256_of_bytes(&checkpoint()).as_str())
+        );
+        assert!(
+            resource
+                .sources
+                .iter()
+                .any(|s| format!("{s:?}").contains(COMMIT)),
+            "{resource:?}"
+        );
+        ErrorMatcher::lookup().assert_err(&probe.slot_set(&layer, "nope"));
     }
 }
