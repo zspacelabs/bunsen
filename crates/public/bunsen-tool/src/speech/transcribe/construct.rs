@@ -923,8 +923,8 @@ impl AsrConstruct {
         }
     }
 
-    /// What `--json` records of this: the preset, the need it served, and
-    /// what it ran.
+    /// What `--format json` records of this: the preset, the need it served,
+    /// and what it ran.
     pub fn stamp(&self) -> Stamp {
         Stamp {
             preset: self.preset.clone(),
@@ -958,7 +958,7 @@ pub fn shell_line(words: &[String]) -> String {
         .join(" ")
 }
 
-/// What chose a transcript's model, as `--json` records it.
+/// What chose a transcript's model, as `--format json` records it.
 #[derive(Clone, Debug, Serialize)]
 pub struct Stamp {
     pub preset: String,
@@ -969,7 +969,7 @@ pub struct Stamp {
     pub recipe: AsrRecipeStamp,
 }
 
-/// A recipe, as `--json` records it.
+/// A recipe, as `--format json` records it.
 #[derive(Clone, Debug, Serialize)]
 pub struct AsrRecipeStamp {
     pub family: String,

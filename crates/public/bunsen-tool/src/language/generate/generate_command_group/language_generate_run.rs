@@ -20,11 +20,7 @@ use bunsen_app::{
 use crate::{
     language::{
         LmFamily,
-        chat::{
-            ChatSessionConfig,
-            SamplingArgs,
-            search_config,
-        },
+        chat::DecodeArgs,
         generate::{
             LanguageGenerateTask,
             text_model,
@@ -63,7 +59,7 @@ pub struct LanguageGenerateRunCommand {
     max_new_tokens: usize,
 
     #[clap(flatten)]
-    sampling: SamplingArgs,
+    decode: DecodeArgs,
 
     /// The text to continue; stdin when omitted.
     prompt: Option<String>,
@@ -93,7 +89,7 @@ impl LanguageGenerateRunCommand {
             device,
             policy,
         } = self.run.open()?;
-        self.sampling.seed_device(&device);
+        self.decode.sampling.seed_device(&device);
         let chosen = self.choose.choose(
             LanguageGenerateTask::menu(self.family)?,
             &[],
@@ -104,12 +100,10 @@ impl LanguageGenerateRunCommand {
         log_build(&name, &build);
         let model = text_model(model)?;
 
-        let defaults = search_config(model.generation());
-        let search = self.sampling.search(defaults);
-        let config = ChatSessionConfig::new()
-            .with_max_new_tokens(self.max_new_tokens)
-            .with_search(Some(search));
-        let mut session = model.session(config, &device);
+        let mut session = model.session(
+            self.decode.config(model.generation(), self.max_new_tokens),
+            &device,
+        );
         let mut out = std::io::stdout().lock();
         let mut failed = None;
         let reply = session.send(&prompt, &mut |delta| {
@@ -121,8 +115,12 @@ impl LanguageGenerateRunCommand {
         if let Some(e) = failed {
             return Err(sys_at("write to", "stdout")(e));
         }
-        self.sampling
-            .print_stats(&name, model.backend().float_dtype(), &reply, "continuation");
+        self.decode.sampling.print_stats(
+            &name,
+            model.backend().float_dtype(),
+            &reply,
+            "continuation",
+        );
         drop(session);
         drop(model);
         device.close()

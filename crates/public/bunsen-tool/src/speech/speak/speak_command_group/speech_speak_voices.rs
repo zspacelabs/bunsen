@@ -1,15 +1,7 @@
 //! `speech speak voices`.
 
-use std::io::{
-    BufRead,
-    IsTerminal,
-    Write,
-};
-
 use bunsen::{
     data::resources::{
-        LoadedResourceSet,
-        Resource,
         ResourceCache,
         ResourceSet,
     },
@@ -42,10 +34,7 @@ use bunsen::{
     },
 };
 use bunsen_app::{
-    cache::{
-        WeightsCacheArgs,
-        human_bytes,
-    },
+    cache::WeightsCacheArgs,
     device::BackendArgs,
     logging::{
         LogArgs,
@@ -94,10 +83,6 @@ pub struct SpeechSpeakVoicesCommand {
     /// it.
     #[arg(long, value_enum)]
     family: Option<TtsFamily>,
-
-    /// Fetch the voices' files without asking, when they are not cached.
-    #[arg(long)]
-    yes: bool,
 
     /// A voice directory, whose voice files are listed too.
     ///
@@ -155,27 +140,6 @@ impl SpeechSpeakVoicesCommand {
         Ok(())
     }
 
-    /// `set` loaded, its files fetched first if they are not cached and the
-    /// user agrees ([`confirm_fetch`]).
-    fn load(
-        &self,
-        cache: &ResourceCache,
-        set: &ResourceSet,
-    ) -> BunsenResult<LoadedResourceSet> {
-        let mut missing = Vec::new();
-        for resource in set.resources.values() {
-            if cache.cached_path(resource)?.is_none() {
-                missing.push(resource);
-            }
-        }
-        if !missing.is_empty() {
-            let stdin = std::io::stdin();
-            let interactive = stdin.is_terminal();
-            confirm_fetch(&missing, self.yes, interactive, &mut stdin.lock())?;
-        }
-        cache.load(set)
-    }
-
     /// ZONOS3's voices, from its voices' files alone.
     fn zonos3_voices(
         &self,
@@ -190,7 +154,7 @@ impl SpeechSpeakVoicesCommand {
         if let Some(info) = plan.get(VOICE_INFO) {
             set.insert(info.clone());
         }
-        let loaded = self.load(cache, &set)?;
+        let loaded = cache.load(&set)?;
         Ok(zonos3_voice_list(&load_zonos3_voices(&loaded)?))
     }
 
@@ -205,7 +169,7 @@ impl SpeechSpeakVoicesCommand {
             .plan(cache)?;
         let mut set = ResourceSet::new(plan.name.clone());
         set.insert(plan.try_get(CONFIG)?.clone());
-        let loaded = self.load(cache, &set)?;
+        let loaded = cache.load(&set)?;
         let path = loaded.expect(CONFIG)?;
         let text = std::fs::read_to_string(path).map_err(sys_at("read", path))?;
         let json: Qwen3TtsPromptMirror = serde_json::from_str(&text)
@@ -257,107 +221,9 @@ fn table(rows: &[[String; 4]]) -> String {
     out
 }
 
-/// Whether to fetch the `missing` files, which the cache does not hold: yes
-/// with `yes`; else asked on `input`, when `interactive`, the default no.
-///
-/// # Errors
-/// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for a no, or no
-/// terminal to ask on; a read's failure.
-fn confirm_fetch(
-    missing: &[&Resource],
-    yes: bool,
-    interactive: bool,
-    input: &mut impl BufRead,
-) -> BunsenResult<()> {
-    if yes {
-        return Ok(());
-    }
-    let names: Vec<&str> = missing.iter().map(|r| r.file.as_str()).collect();
-    let size: u64 = missing.iter().filter_map(|r| r.size).sum();
-    let from = missing
-        .first()
-        .and_then(|r| r.urls().first().copied())
-        .and_then(|url| url.split('/').nth(2))
-        .map_or_else(String::new, |host| format!(" from {host}"));
-    let what = format!(
-        "{} ({}) {} not cached",
-        names.join(" and "),
-        human_bytes(size),
-        if missing.len() == 1 { "is" } else { "are" }
-    );
-    if !interactive {
-        return Err(BunsenError::policy(format!(
-            "{what}; pass --yes to fetch {}{from}",
-            if missing.len() == 1 { "it" } else { "them" }
-        )));
-    }
-    eprint!(
-        "{what}; fetch {}{from}? [y/N] ",
-        if missing.len() == 1 { "it" } else { "them" }
-    );
-    std::io::stderr()
-        .flush()
-        .map_err(sys_at("write to", "stderr"))?;
-    let mut answer = String::new();
-    input
-        .read_line(&mut answer)
-        .map_err(sys_at("read", "stdin"))?;
-    match answer.trim().to_lowercase().as_str() {
-        "y" | "yes" => Ok(()),
-        _ => Err(BunsenError::policy(
-            "the voices were not fetched; nothing to list",
-        )),
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use bunsen::errors::BunsenErrorKind;
-
     use super::*;
-
-    fn resources() -> Vec<Resource> {
-        let set = default_zonos3_factory()
-            .unwrap()
-            .lookup(bunsen::kits::speech::tts::zonos3::pretrained::DEFAULT_ZONOS3_MODEL)
-            .unwrap()
-            .1
-            .resource_set();
-        [VOICES, VOICE_INFO]
-            .iter()
-            .map(|k| set.get(k).unwrap().clone())
-            .collect()
-    }
-
-    /// `--yes` fetches; a yes on the terminal fetches; anything else, or no
-    /// terminal, does not, and says how to.
-    #[test]
-    fn test_confirm_fetch() {
-        let resources = resources();
-        let missing: Vec<&Resource> = resources.iter().collect();
-        let ask = |yes: bool, interactive: bool, typed: &str| {
-            confirm_fetch(&missing, yes, interactive, &mut typed.as_bytes())
-        };
-        assert!(ask(true, false, "").is_ok());
-        assert!(ask(false, true, "y\n").is_ok());
-        assert!(ask(false, true, "Yes\n").is_ok());
-        for typed in ["\n", "n\n", ""] {
-            assert_eq!(
-                ask(false, true, typed).unwrap_err().kind(),
-                BunsenErrorKind::Policy,
-                "{typed:?}"
-            );
-        }
-        let error = ask(false, false, "y\n").unwrap_err();
-        assert_eq!(error.kind(), BunsenErrorKind::Policy);
-        let message = error.to_string();
-        assert!(message.contains("--yes"), "{message}");
-        assert!(
-            message.contains("voices.safetensors and voices.json"),
-            "{message}"
-        );
-        assert!(message.contains("from huggingface.co"), "{message}");
-    }
 
     /// One row a voice, aligned; `-` where nothing is said of it.
     #[test]

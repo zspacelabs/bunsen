@@ -11,14 +11,11 @@ use bunsen::{
     support::audio::load_audio_mono_sr,
 };
 use bunsen_app::{
-    cache::WeightsCacheArgs,
-    device::BackendArgs,
     logging::{
         LevelFilter,
-        LogArgs,
         LogPolicy,
     },
-    precision::MinPrecisionArgs,
+    run::ModelRunArgs,
 };
 
 use super::{
@@ -31,7 +28,10 @@ use super::{
         text_line,
     },
 };
-use crate::speech::transcribe::recording_id;
+use crate::speech::{
+    SpeechFormat,
+    transcribe::recording_id,
+};
 
 /// Diarizes audio files: each one's speaker turns, as lines of
 /// `{start} {end} speaker_{k}` (seconds), RTTM, or JSON.
@@ -43,20 +43,10 @@ use crate::speech::transcribe::recording_id;
 #[derive(clap::Args, Debug)]
 pub struct SpeechDiarizeRunCommand {
     #[clap(flatten)]
-    pub logging: LogArgs,
+    pub run: ModelRunArgs,
 
     #[clap(flatten)]
     pub diarizer: DiarizerArgs,
-
-    #[clap(flatten)]
-    pub cache: WeightsCacheArgs,
-
-    #[clap(flatten)]
-    pub device: BackendArgs,
-
-    /// The narrowest float the models' weights are placed in.
-    #[clap(flatten)]
-    pub precision: MinPrecisionArgs,
 
     #[clap(flatten)]
     pub output: DiarizeOutputArgs,
@@ -68,13 +58,12 @@ pub struct SpeechDiarizeRunCommand {
 
 impl SpeechDiarizeRunCommand {
     pub fn run(&self) -> BunsenResult<()> {
-        self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
-        let device = self.device.open()?;
-        let cache = self.cache.init()?;
-        let construct = self
-            .diarizer
-            .load(&cache, &device, self.precision.load_policy())?;
+        self.run
+            .init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+        if self.diarizer.answer_early(&self.run)? {
+            return Ok(());
+        }
+        let construct = self.diarizer.load(&self.run.open()?)?;
         let streaming = construct.streaming()?;
         let filter = construct.turns().clone();
         let rate = construct.sample_rate();
@@ -85,27 +74,31 @@ impl SpeechDiarizeRunCommand {
             let turns = construct.diarize(&samples, streaming.clone(), &filter)?;
             let elapsed = t0.elapsed();
 
-            if self.output.json {
-                let json = JsonDiarization {
-                    file: path.display().to_string(),
-                    turns: turns.iter().map(JsonTurn::from).collect(),
-                    speakers: speaker_totals(&turns),
-                };
-                println!(
-                    "{}",
-                    serde_json::to_string(&json).expect("a diarization serializes")
-                );
-            } else if self.output.rttm {
-                let id = recording_id(path);
-                for turn in &turns {
-                    println!("{}", RttmSegment::from_turn(&id, turn));
+            match self.output.format {
+                SpeechFormat::Json => {
+                    let json = JsonDiarization {
+                        file: path.display().to_string(),
+                        turns: turns.iter().map(JsonTurn::from).collect(),
+                        speakers: speaker_totals(&turns),
+                    };
+                    println!(
+                        "{}",
+                        serde_json::to_string(&json).expect("a diarization serializes")
+                    );
                 }
-            } else {
-                if self.files.len() > 1 {
-                    println!("{}:", path.display());
+                SpeechFormat::Rttm => {
+                    let id = recording_id(path);
+                    for turn in &turns {
+                        println!("{}", RttmSegment::from_turn(&id, turn));
+                    }
                 }
-                for turn in &turns {
-                    println!("{}", text_line(turn));
+                SpeechFormat::Text => {
+                    if self.files.len() > 1 {
+                        println!("{}:", path.display());
+                    }
+                    for turn in &turns {
+                        println!("{}", text_line(turn));
+                    }
                 }
             }
 

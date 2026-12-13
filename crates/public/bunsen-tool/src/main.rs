@@ -126,7 +126,8 @@ enum Command {
     /// JSON.
     ///
     /// Each backend's default device, and what the device does with each float
-    /// dtype (store, compute, accelerate).
+    /// dtype (store, compute, accelerate); with `--audio`, the host's audio
+    /// inputs and outputs instead.
     Devices(DevicesCommand),
 }
 
@@ -426,7 +427,7 @@ mod tests {
             ][..],
             &["bunsen-tool", "speech", "speak", "run", "--out", "out.wav"],
             &["bunsen-tool", "speech", "speak", "list", "--urls"],
-            &["bunsen-tool", "speech", "speak", "voices", "--yes"],
+            &["bunsen-tool", "speech", "speak", "voices"],
             &["bunsen-tool", "speech", "speak", "run", "--play", "hi"],
             &["bunsen-tool", "speech", "speak", "fetch", "zonos3-mini"],
             &[
@@ -448,6 +449,37 @@ mod tests {
                 "{old}"
             );
         }
+        // The flags `devices --audio`, `--format` and the prompt's removal
+        // replaced.
+        for gone in [
+            &["bunsen-tool", "speech", "speak", "voices", "--yes"][..],
+            &[
+                "bunsen-tool",
+                "speech",
+                "speak",
+                "run",
+                "--list-output-devices",
+            ],
+            &[
+                "bunsen-tool",
+                "speech",
+                "transcribe",
+                "live",
+                "--list-devices",
+            ],
+            &[
+                "bunsen-tool",
+                "speech",
+                "transcribe",
+                "run",
+                "--json",
+                "a.wav",
+            ],
+        ] {
+            assert!(Args::try_parse_from(gone).is_err(), "{gone:?}");
+        }
+        #[cfg(feature = "live")]
+        Args::try_parse_from(["bunsen-tool", "devices", "--audio"]).unwrap();
     }
 
     /// The weights cache's commands parse.

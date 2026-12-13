@@ -17,7 +17,7 @@ use crate::speech::transcribe::{
 /// family, the model and when to decode; `--model`, `--emission` and `--vad`
 /// change them, `presets show` prints them, and `-v` logs them as the
 /// `--family` command they are, with the model's info card and how long each
-/// transcript took. `--json` records the preset and its recipe with each
+/// transcript took. `--format json` records the preset and its recipe with each
 /// transcript.
 #[derive(clap::Args, Debug)]
 pub struct SpeechTranscribeRunCommand {

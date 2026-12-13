@@ -15,6 +15,8 @@ use cpal::{
     },
 };
 
+use crate::support::Value;
+
 /// Which way a device carries audio.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AudioDirection {
@@ -39,14 +41,6 @@ impl AudioDirection {
         match self {
             Self::Input => "--input-device",
             Self::Output => "--output-device",
-        }
-    }
-
-    /// The flag that lists the devices of this direction.
-    fn list_flag(self) -> &'static str {
-        match self {
-            Self::Input => "--list-devices",
-            Self::Output => "--list-output-devices",
         }
     }
 
@@ -126,47 +120,53 @@ pub fn find_audio_device(
                 })
                 .ok_or_else(|| {
                     BunsenError::policy(format!(
-                        "no {} device matches {want:?}; see {}",
+                        "no {} device matches {want:?}; `bunsen-tool devices --audio` lists them",
                         direction.name(),
-                        direction.list_flag()
                     ))
                 })
         }
     }
 }
 
-/// Prints the host's default device of `direction`, then each one that
-/// opens, as `id  name: default configuration`. One that does not open
-/// (ALSA lists plugins with no device behind them) is logged at debug.
+/// The host's devices of `direction`: its default's id (`none` without
+/// one), and each device that opens, its id, name and default configuration
+/// (`2 ch, 48000 Hz, f32`). One that does not open (ALSA lists plugins with
+/// no device behind them) is logged at debug.
 ///
 /// # Errors
 /// As the host listing its devices.
-pub fn list_audio_devices(
+pub fn audio_devices(
     host: &Host,
     direction: AudioDirection,
-) -> BunsenResult<()> {
-    match direction.default_device(host) {
-        Some(device) => println!(
-            "default: {}  {}",
-            audio_device_id(&device),
-            audio_device_name(&device)
-        ),
-        None => println!("default: none"),
-    }
+) -> BunsenResult<Value> {
+    let default = direction
+        .default_device(host)
+        .map_or_else(|| "none".to_string(), |device| audio_device_id(&device));
+    let mut devices = Vec::new();
     for device in direction.devices(host)? {
         let id = audio_device_id(&device);
         let name = audio_device_name(&device);
         match direction.default_config(&device) {
-            Ok(config) => println!(
-                "  {id}  {name}: {} ch, {} Hz, {}",
-                config.channels(),
-                config.sample_rate(),
-                config.sample_format(),
-            ),
+            Ok(config) => devices.push(Value::map([
+                ("id", Value::str(id)),
+                ("name", Value::str(name)),
+                (
+                    "config",
+                    Value::str(format!(
+                        "{} ch, {} Hz, {}",
+                        config.channels(),
+                        config.sample_rate(),
+                        config.sample_format(),
+                    )),
+                ),
+            ])),
             Err(err) => log::debug!("{id} ({name}): {err}"),
         }
     }
-    Ok(())
+    Ok(Value::map([
+        ("default", Value::str(default)),
+        ("devices", Value::List(devices)),
+    ]))
 }
 
 /// The device's human-readable name; `?` when the host cannot say.

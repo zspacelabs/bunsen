@@ -14,45 +14,76 @@ use bunsen::{
         },
     },
 };
-use bunsen_app::catalog::PresetArgs;
+use bunsen_app::run::{
+    ModelRun,
+    ModelRunArgs,
+};
 use burn::tensor::Device;
 
 use super::load_diarizer;
-use crate::support::process_catalog;
+use crate::{
+    speech::{
+        SpeechFormat,
+        diarize::SpeechDiarizeTask,
+    },
+    support::{
+        ChooseArgs,
+        ModelTask,
+    },
+};
 
-/// The diarizer: its model, and the presets that say how far behind the
-/// audio it runs (`latency`: `--preset very-low`) and how its activity
-/// becomes turns (`postprocess`: `--preset dihard3`); `diarize list` shows
-/// each model's.
+/// The diarizer: the model `--model` and the selection flags choose among
+/// the diarizer's builds, and the presets that say how far behind the audio
+/// it runs (`latency`: `--preset very-low`) and how its activity becomes
+/// turns (`postprocess`: `--preset dihard3`); `diarize list` shows each
+/// model's.
 #[derive(clap::Args, Debug)]
 pub struct DiarizerArgs {
-    /// The model, as a lookup expression: `diarize list` shows them.
-    ///
-    /// `nvidia/nemotron-3-diarization` when omitted.
-    #[arg(long)]
-    pub model: Option<String>,
-
     #[clap(flatten)]
-    pub presets: PresetArgs,
+    pub choose: ChooseArgs,
 }
 
 impl DiarizerArgs {
-    /// Loads the model through `cache` under its presets, logging its info
-    /// card.
+    /// Answers `--select-help` and `--model list`, before anything is read
+    /// or loaded ([`ChooseArgs::answer_early_on`]); `true` when it did.
     ///
     /// # Errors
-    /// As [`load_diarizer`].
+    /// As [`ChooseArgs::answer_early_on`] and the diarizer's menu.
+    pub fn answer_early(
+        &self,
+        run: &ModelRunArgs,
+    ) -> BunsenResult<bool> {
+        self.choose.answer_early_on(
+            || SpeechDiarizeTask::menu(None),
+            &run.device,
+            run.load_policy(),
+            &[],
+        )
+    }
+
+    /// Loads the model the flags choose, held to the device's fit, under its
+    /// presets, logging its info card.
+    ///
+    /// # Errors
+    /// As [`ChooseArgs::choose`] and [`load_diarizer`].
     pub fn load(
         &self,
-        cache: &ResourceCache,
-        device: &Device,
-        policy: LoadPolicy,
+        run: &ModelRun,
     ) -> BunsenResult<Arc<SortformerConstruct>> {
-        let model = self.presets.apply(
-            &*process_catalog()?,
-            self.model.as_deref().unwrap_or(DEFAULT_SORTFORMER_MODEL),
-        )?;
-        load_diarizer(&model, cache, device, policy)
+        let ModelRun {
+            cache,
+            device,
+            policy,
+        } = run;
+        let spec = self
+            .choose
+            .choose(
+                SpeechDiarizeTask::menu(None)?,
+                &[],
+                self.choose.fit(device, *policy),
+            )?
+            .spec;
+        load_diarizer(&spec, cache, device, *policy)
     }
 }
 
@@ -98,16 +129,13 @@ impl SpeakerArgs {
 
 /// How turns are printed.
 #[derive(clap::Args, Debug)]
-#[group(multiple = false)]
 pub struct DiarizeOutputArgs {
-    /// Print NIST RTTM: a `SPEAKER` line per turn, the file's stem as its
-    /// recording id.
-    #[arg(long)]
-    pub rttm: bool,
-
-    /// Print JSON: for `run`, an object per file; for `live`, one per turn.
+    /// The form the turns are printed in.
     ///
-    /// A file's object has its turns and each speaker's total.
-    #[arg(long)]
-    pub json: bool,
+    /// `text` is a line per turn, `{start} {end} speaker_{k}` (seconds);
+    /// `json` an object per file for `run` (its turns and each speaker's
+    /// total), one per turn for `live`; `rttm` a `SPEAKER` line per turn, the
+    /// file's stem as its recording id.
+    #[arg(long, value_enum, default_value_t = SpeechFormat::Text)]
+    pub format: SpeechFormat,
 }

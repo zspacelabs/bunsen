@@ -178,7 +178,7 @@ impl TtsAnnotationArgs {
 #[group(required = true, multiple = false)]
 pub struct TtsVoiceOutArgs {
     /// The voice file to write.
-    #[arg(long, short)]
+    #[arg(long, short, value_name = "FILE")]
     pub out: Option<PathBuf>,
 
     /// The voice directory to write the voice into, as

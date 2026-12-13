@@ -16,7 +16,8 @@ bunsen-tool speech transcribe run recording.wav
 On Linux, the microphone and speaker commands link ALSA (`libasound2-dev`). The default features build every command;
 `--no-default-features --features speech` builds `speech` without audio devices, and `--no-default-features`
 alone builds the tool without `speech`. `bunsen-tool devices` lists the backends a build has, and what each
-device does with each float dtype.
+device does with each float dtype; `bunsen-tool devices --audio`, the microphones and speakers that `--input-device`
+and `--output-device` name.
 
 ## Models
 
@@ -3139,7 +3140,7 @@ settings, for files (`run`) or the microphone (`live`):
 
 ```sh
 bunsen-tool speech transcribe run recording.wav                       # English, the default preset
-bunsen-tool speech transcribe run --preset multi --json recording.wav # any language, as JSON lines
+bunsen-tool speech transcribe run --preset multi --format json recording.wav # any language, as JSON lines
 bunsen-tool speech transcribe live --preset translate-en              # the microphone, translated to English
 bunsen-tool speech transcribe run --language de --quality fast recording.wav
 bunsen-tool speech transcribe presets list                            # what each preset is for, and runs
@@ -3199,17 +3200,17 @@ plus a draft of the speech so far, which `live` shows).
 ### Who spoke when
 
 ```sh
-bunsen-tool speech diarize run --rttm meeting.wav > meeting.rttm                # speaker turns alone
-bunsen-tool speech transcribe run --preset multi --diarize --json meeting.wav   # each statement with its speaker
+bunsen-tool speech diarize run --format rttm meeting.wav > meeting.rttm                # speaker turns alone
+bunsen-tool speech transcribe run --preset multi --diarize --format json meeting.wav   # each statement with its speaker
 bunsen-tool speech transcribe live --diarize
 ```
 
-`diarize` runs NVIDIA's Sortformer diarizers: `nvidia/nemotron-3-diarization` (up to 8 speakers) by default, or
-Sortformer v2 and v2.1 (up to 4). Their presets choose the latency (`ultra-low` to `offline`) and the post-processing.
+`diarize` runs NVIDIA's Sortformer diarizers, chosen as every run's model is (`--model`, `--select`, `--model list`):
+`nvidia/nemotron-3-diarization` (up to 8 speakers) by default, or Sortformer v2 and v2.1 (up to 4). Their presets choose the latency (`ultra-low` to `offline`) and the post-processing.
 
 ### Where the transcript goes
 
-Without `--publish`, to stdout, as text, `--json` lines or `--rttm`. `--publish CONFIG` sends it to every target a
+Without `--publish`, to stdout, in `--format` `text` (the default), `json` lines or `rttm`. `--publish CONFIG` sends it to every target a
 config names at once, inline or from a file, in YAML or JSON:
 
 ```yaml
@@ -3327,7 +3328,8 @@ A base model has no chat template: `language generate run` encodes the prompt as
 (its BOS, for a Llama) and streams the continuation, until a stop token or `--max-new-tokens`. Any text family's
 checkpoint runs (Olmicro by default; an OLMoE, a Llama, Qwen or Gemma); a row's training checkpoints are its revisions,
 `row@revision` (`bunsen-tool catalog revisions allenai/olmicro/olmicro-275m-base` lists them). `language generate list`
-and `fetch` are the checkpoints that continue text, `--family` one family's.
+and `fetch` are the checkpoints that continue text, `--family` one family's. It decodes as chat does: the sampling
+flags, `--stats`, `--context` and `--kv-storage`.
 
 ## language decide: typed questions answered by Laya
 

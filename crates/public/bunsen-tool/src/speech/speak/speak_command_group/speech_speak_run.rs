@@ -103,7 +103,7 @@ pub struct SpeechSpeakRunCommand {
     /// rate.
     ///
     /// Needed unless the speech is played (`--play`, with `live`).
-    #[arg(long, short)]
+    #[arg(long, short, value_name = "FILE")]
     out: Option<PathBuf>,
 
     /// Whether, and where, the speech is played.
@@ -193,10 +193,6 @@ impl SpeechSpeakRunCommand {
             .run
             .init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         if self.model.answer_early()? {
-            return Ok(());
-        }
-        #[cfg(feature = "live")]
-        if self.playback.list()? {
             return Ok(());
         }
         #[cfg(feature = "live")]

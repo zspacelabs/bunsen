@@ -9,7 +9,7 @@
 //! mean?" on a failed lookup ([`did_you_mean`]), and a command's text from an
 //! argument, a file or stdin ([`text_or_stdin`], [`file_or_stdin`]), every
 //! area's `probe` flags and run ([`ProbeArgs`]); with
-//! `live`, the host's audio devices (`find_audio_device`, `list_audio_devices`)
+//! `live`, the host's audio devices (`find_audio_device`, `audio_devices`)
 //! and the microphone, captured at a rate asked for (`Capture`), resampled when
 //! the device's differs (bunsen's `ops::signal::resample::StreamingResampler`).
 

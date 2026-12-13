@@ -10,14 +10,11 @@ use bunsen::{
     },
 };
 use bunsen_app::{
-    cache::WeightsCacheArgs,
-    device::BackendArgs,
     logging::{
         LevelFilter,
-        LogArgs,
         LogPolicy,
     },
-    precision::MinPrecisionArgs,
+    run::ModelRunArgs,
 };
 
 use super::{
@@ -28,7 +25,10 @@ use super::{
         text_line,
     },
 };
-use crate::support::CaptureArgs;
+use crate::{
+    speech::SpeechFormat,
+    support::CaptureArgs,
+};
 
 /// Diarizes the microphone: each speaker turn printed as it closes, as a
 /// text line, an RTTM line (recording id `live`), or a JSON object.
@@ -39,20 +39,10 @@ use crate::support::CaptureArgs;
 #[derive(clap::Args, Debug)]
 pub struct SpeechDiarizeLiveCommand {
     #[clap(flatten)]
-    pub logging: LogArgs,
+    pub run: ModelRunArgs,
 
     #[clap(flatten)]
     pub diarizer: DiarizerArgs,
-
-    #[clap(flatten)]
-    pub cache: WeightsCacheArgs,
-
-    #[clap(flatten)]
-    pub device: BackendArgs,
-
-    /// The narrowest float the models' weights are placed in.
-    #[clap(flatten)]
-    pub precision: MinPrecisionArgs,
 
     #[clap(flatten)]
     pub output: DiarizeOutputArgs,
@@ -67,16 +57,13 @@ pub struct SpeechDiarizeLiveCommand {
 
 impl SpeechDiarizeLiveCommand {
     pub fn run(&self) -> BunsenResult<()> {
-        self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
-        let Some(capture) = self.capture.open()? else {
+        self.run
+            .init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+        if self.diarizer.answer_early(&self.run)? {
             return Ok(());
-        };
-        let device = self.device.open()?;
-        let cache = self.cache.init()?;
-        let construct = self
-            .diarizer
-            .load(&cache, &device, self.precision.load_policy())?;
+        }
+        let capture = self.capture.open()?;
+        let construct = self.diarizer.load(&self.run.open()?)?;
         let diarizer = construct.diarizer(construct.streaming()?)?;
         let rate = construct.sample_rate();
         let frame_seconds = SpeakerActivityModel::frame_samples(&diarizer) as f64 / rate as f64;
@@ -88,15 +75,13 @@ impl SpeechDiarizeLiveCommand {
 
         let print = |turns: Vec<SpeakerTurn>| {
             for turn in &turns {
-                if self.output.json {
-                    println!(
+                match self.output.format {
+                    SpeechFormat::Json => println!(
                         "{}",
                         serde_json::to_string(&JsonTurn::from(turn)).expect("a turn serializes")
-                    );
-                } else if self.output.rttm {
-                    println!("{}", RttmSegment::from_turn("live", turn));
-                } else {
-                    println!("{}", text_line(turn));
+                    ),
+                    SpeechFormat::Rttm => println!("{}", RttmSegment::from_turn("live", turn)),
+                    SpeechFormat::Text => println!("{}", text_line(turn)),
                 }
             }
         };

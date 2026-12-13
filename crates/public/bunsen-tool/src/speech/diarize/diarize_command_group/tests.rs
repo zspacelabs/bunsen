@@ -4,7 +4,10 @@ use bunsen::{
     data::builds::LookupExpr,
     kits::speech::diarization::{
         SpeakerTurn,
-        sortformer::pretrained::default_sortformer_factory,
+        sortformer::pretrained::{
+            DEFAULT_SORTFORMER_MODEL,
+            default_sortformer_factory,
+        },
     },
 };
 
@@ -13,7 +16,16 @@ use super::support::{
     speaker_totals,
     text_line,
 };
-use crate::speech::transcribe::recording_id;
+use crate::{
+    speech::{
+        diarize::SpeechDiarizeTask,
+        transcribe::recording_id,
+    },
+    support::{
+        ModelTask,
+        testing::choose_args,
+    },
+};
 
 /// Text lines and JSON name speakers as `NeMo` and the RTTM do, and
 /// round times to the millisecond.
@@ -70,4 +82,19 @@ fn test_presets() {
         assert_eq!(axes, ["latency", "postprocess"], "{}", row.name);
         assert_eq!(row.presets.default_names(), ["low", "none"], "{}", row.name);
     }
+}
+
+/// `--model` and the preset flags choose among the diarizer's builds, as
+/// every run's do: the default when nothing is named, a preset onto the
+/// chosen build's spec, and a name no build answers refused.
+#[test]
+fn test_choose() {
+    let choose =
+        |argv: &[&str]| choose_args(argv).choose(SpeechDiarizeTask::menu(None).unwrap(), &[], None);
+    let default = choose(&[]).unwrap();
+    assert_eq!(default.spec, DEFAULT_SORTFORMER_MODEL);
+    let fast = choose(&["--preset", "very-low"]).unwrap();
+    assert_eq!(fast.presets, ["very-low"]);
+    assert!(fast.spec.ends_with("[very-low]"), "{}", fast.spec);
+    assert!(choose(&["--model", "no/such-diarizer"]).is_err());
 }

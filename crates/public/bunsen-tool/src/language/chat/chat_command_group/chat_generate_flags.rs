@@ -14,7 +14,6 @@ use bunsen::{
         BunsenResult,
         sys_at,
     },
-    ops::transformers::attention::KVCacheStorage,
 };
 use bunsen_app::{
     device::DeviceSession,
@@ -38,9 +37,8 @@ use crate::{
             ChatSession,
             ChatSessionConfig,
             ChatThinkFlags,
+            DecodeArgs,
             LanguageChatTask,
-            SamplingArgs,
-            search_config,
         },
     },
     support::{
@@ -78,36 +76,7 @@ pub struct ChatGenerateFlags {
     max_new_tokens: usize,
 
     #[clap(flatten)]
-    sampling: SamplingArgs,
-
-    /// The positions the KV cache holds; the checkpoint's trained length by
-    /// default.
-    #[arg(long)]
-    context: Option<usize>,
-
-    /// How the KV cache stores its history.
-    #[arg(long, value_enum, default_value_t = ChatKvStorage::Auto)]
-    kv_storage: ChatKvStorage,
-}
-
-/// `--kv-storage`.
-#[derive(clap::ValueEnum, Clone, Copy, Debug)]
-enum ChatKvStorage {
-    Auto,
-    Concat,
-    PerLayer,
-    MultiLayer,
-}
-
-impl ChatKvStorage {
-    fn storage(self) -> KVCacheStorage {
-        match self {
-            Self::Auto => KVCacheStorage::Auto,
-            Self::Concat => KVCacheStorage::Concat,
-            Self::PerLayer => KVCacheStorage::PerLayer,
-            Self::MultiLayer => KVCacheStorage::MultiLayer,
-        }
-    }
+    decode: DecodeArgs,
 }
 
 impl ChatGenerateFlags {
@@ -159,7 +128,7 @@ impl ChatGenerateFlags {
             device,
             policy,
         } = self.run.open()?;
-        self.sampling.seed_device(&device);
+        self.decode.sampling.seed_device(&device);
         let fit = self.choose.fit(&device, policy);
         let chosen = self.checkpoint(family, presets, fit)?;
         let (chat, build) = chosen
@@ -169,19 +138,13 @@ impl ChatGenerateFlags {
         Ok((device, chat, chosen.spec, build))
     }
 
-    /// The session config these flags and `family`'s give, over `chat`'s
-    /// defaults.
+    /// The session config these flags give, over `chat`'s defaults
+    /// ([`DecodeArgs::config`]).
     fn config(
         &self,
         chat: &ChatModel,
     ) -> ChatSessionConfig {
-        let defaults = search_config(chat.generation());
-        let search = self.sampling.search(defaults);
-        ChatSessionConfig::new()
-            .with_max_new_tokens(self.max_new_tokens)
-            .with_search(Some(search))
-            .with_context(self.context)
-            .with_storage(self.kv_storage.storage())
+        self.decode.config(chat.generation(), self.max_new_tokens)
     }
 
     /// A session over `chat`, opened with the system prompt.
@@ -225,7 +188,8 @@ impl ChatGenerateFlags {
         if let Some(e) = failed {
             return Err(sys_at("write to", "stdout")(e));
         }
-        self.sampling
+        self.decode
+            .sampling
             .print_stats(model, session.model().float_dtype(), &reply, "reply");
         Ok(reply)
     }

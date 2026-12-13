@@ -45,7 +45,6 @@ use crate::support::{
     AudioDirection,
     audio_device_name,
     find_audio_device,
-    list_audio_devices,
     sample_format_rank,
 };
 
@@ -56,16 +55,12 @@ const POLL: Duration = Duration::from_millis(100);
 /// Which input device to capture, and when to stop.
 #[derive(clap::Args, Debug)]
 pub struct CaptureArgs {
-    /// The input device, by a substring of its id or name (`--list-devices`).
+    /// The input device, by a substring of its id or name.
     ///
     /// The substring is matched case-insensitively; the host's default input
-    /// device when omitted.
+    /// device when omitted. `bunsen-tool devices --audio` lists them.
     #[arg(long)]
     pub input_device: Option<String>,
-
-    /// List the input devices, id and name, and exit. Loads nothing.
-    #[arg(long)]
-    pub list_devices: bool,
 
     /// Stop after this many seconds of audio; on Ctrl-C when omitted.
     #[arg(long)]
@@ -73,24 +68,19 @@ pub struct CaptureArgs {
 }
 
 impl CaptureArgs {
-    /// The input device, opened; `None` when `--list-devices` asked for the
-    /// list instead, which is printed.
+    /// The input device, opened.
     ///
     /// # Errors
     /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) when no device
     /// matches; as the host listing its devices.
-    pub fn open(&self) -> BunsenResult<Option<Capture>> {
+    pub fn open(&self) -> BunsenResult<Capture> {
         let host = cpal::default_host();
-        if self.list_devices {
-            list_audio_devices(&host, AudioDirection::Input)?;
-            return Ok(None);
-        }
         let input = find_audio_device(&host, AudioDirection::Input, self.input_device.as_deref())?;
-        Ok(Some(Capture {
+        Ok(Capture {
             name: audio_device_name(&input),
             input,
             seconds: self.seconds,
-        }))
+        })
     }
 }
 

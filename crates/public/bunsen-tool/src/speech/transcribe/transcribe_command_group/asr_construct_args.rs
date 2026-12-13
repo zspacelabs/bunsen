@@ -61,7 +61,7 @@ use crate::{
 ///
 /// The task, unless a translating preset or `--task translate` asks
 /// otherwise, is `transcribe`; the need served, its task the one the model
-/// runs, is logged and recorded by `--json`.
+/// runs, is logged and recorded by `--format json`.
 ///
 /// With `--family`, no preset is consulted: the family's default model runs,
 /// or `--model`'s, decoded as [`Mode::family_emission`] and
@@ -152,7 +152,7 @@ pub struct AsrConstructArgs {
 }
 
 /// What a transcribe command runs: the family and model, how it streams,
-/// and, when a preset chose them, what `--json` records of it.
+/// and, when a preset chose them, what `--format json` records of it.
 #[derive(Debug)]
 pub struct AsrRun {
     /// The family whose model runs.

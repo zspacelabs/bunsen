@@ -89,9 +89,7 @@ impl AsrLiveIo {
         whisper: &WhisperFlags,
         streaming: &Streaming,
     ) -> BunsenResult<()> {
-        let Some(capture) = self.capture.open()? else {
-            return Ok(());
-        };
+        let capture = self.capture.open()?;
         // The targets open first: a bad config, or a broker, fails before
         // the model loads. The wall clock's origin is set at the first push.
         let mut publisher = self

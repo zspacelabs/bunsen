@@ -31,8 +31,8 @@ pub struct ImagesEmbedRunCommand {
     ///
     /// Its `features` are `[images, d]` float32; its metadata names the image
     /// files, in order, as JSON.
-    #[arg(long, short)]
-    output: PathBuf,
+    #[arg(long, short, value_name = "FILE")]
+    out: PathBuf,
 }
 
 impl ImagesEmbedRunCommand {
@@ -69,7 +69,7 @@ impl ImagesEmbedRunCommand {
             .map(|p| p.display().to_string())
             .collect();
         write_f32_safetensors(
-            &self.output,
+            &self.out,
             "features",
             vec![n, d],
             &values,
@@ -81,7 +81,7 @@ impl ImagesEmbedRunCommand {
                 ("model", model.clone()),
             ],
         )?;
-        println!("{n} x {d} features: {}", self.output.display());
+        println!("{n} x {d} features: {}", self.out.display());
         Ok(())
     }
 }

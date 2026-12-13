@@ -106,7 +106,7 @@ pub fn speaker_name(index: usize) -> String {
     format!("speaker_{index}")
 }
 
-/// The recording id `--rttm` gives `path`: its stem.
+/// The recording id `--format rttm` gives `path`: its stem.
 pub fn recording_id(path: &Path) -> String {
     path.file_stem()
         .map(|s| s.to_string_lossy().into_owned())

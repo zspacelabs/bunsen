@@ -24,6 +24,7 @@ use super::{
         WriterSink,
     },
 };
+use crate::speech::SpeechFormat;
 
 /// Where the transcript goes, whichever command makes it.
 #[derive(clap::Args, Clone, Debug)]
@@ -43,19 +44,22 @@ pub struct PublishArgs {
         long,
         value_name = "CONFIG",
         value_parser = PublishConfig::parse_arg,
-        conflicts_with_all = ["json", "rttm"]
+        conflicts_with = "format"
     )]
     pub publish: Option<PublishConfig>,
 
-    /// Print JSON lines: `--publish '{type: stdout, format: jsonl}'`.
-    #[arg(long)]
-    pub json: bool,
-
-    /// Print NIST RTTM, a `SPEAKER` line per statement. Needs `--diarize`.
+    /// The form the transcript is printed in on stdout, without `--publish`.
     ///
-    /// Short for `--publish '{type: stdout, format: rttm}'`.
-    #[arg(long, requires = "diarize", conflicts_with = "json")]
-    pub rttm: bool,
+    /// `json` is a JSON object per event, `--publish '{type: stdout, format:
+    /// jsonl}'`; `rttm` a `SPEAKER` line per statement, which needs
+    /// `--diarize`.
+    #[arg(
+        long,
+        value_enum,
+        default_value_t = SpeechFormat::Text,
+        requires_if("rttm", "diarize")
+    )]
+    pub format: SpeechFormat,
 }
 
 impl PublishArgs {
@@ -65,12 +69,10 @@ impl PublishArgs {
         if let Some(config) = &self.publish {
             return config.clone();
         }
-        let format = if self.json {
-            Format::Jsonl
-        } else if self.rttm {
-            Format::Rttm
-        } else {
-            Format::Text
+        let format = match self.format {
+            SpeechFormat::Text => Format::Text,
+            SpeechFormat::Json => Format::Jsonl,
+            SpeechFormat::Rttm => Format::Rttm,
         };
         PublishConfig {
             targets: vec![Target {

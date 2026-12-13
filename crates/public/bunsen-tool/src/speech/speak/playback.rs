@@ -38,7 +38,6 @@ use crate::support::{
     AudioDirection,
     audio_device_name,
     find_audio_device,
-    list_audio_devices,
     sample_format_rank,
 };
 
@@ -60,14 +59,10 @@ pub struct PlaybackArgs {
 
     /// The output device, by a substring of its id or name.
     ///
-    /// Matched case-insensitively (`--list-output-devices`); the host's
-    /// default output device when omitted.
+    /// Matched case-insensitively; the host's default output device when
+    /// omitted. `bunsen-tool devices --audio` lists them.
     #[arg(long)]
     pub output_device: Option<String>,
-
-    /// List the output devices, id and name, and exit. Loads nothing.
-    #[arg(long)]
-    pub list_output_devices: bool,
 
     /// With `--stream`, the audio queued before playback starts, in
     /// milliseconds.
@@ -81,18 +76,6 @@ pub struct PlaybackArgs {
 }
 
 impl PlaybackArgs {
-    /// Prints the output devices, when `--list-output-devices` asked;
-    /// whether it did.
-    ///
-    /// # Errors
-    /// As the host listing its devices.
-    pub fn list(&self) -> BunsenResult<bool> {
-        if self.list_output_devices {
-            list_audio_devices(&cpal::default_host(), AudioDirection::Output)?;
-        }
-        Ok(self.list_output_devices)
-    }
-
     /// The output device, opened, when `--play` asked for one.
     ///
     /// # Errors
