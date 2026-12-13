@@ -40,6 +40,7 @@ use crate::{
             },
             zonos3::{
                 Zonos3Construct,
+                Zonos3Policy,
                 Zonos3SpeakerPart,
                 interop::zonos::Zonos3GenerationMirror,
                 prompt::{
@@ -126,6 +127,8 @@ fn construct_with(generation: &Zonos3GenerationMirror) -> Zonos3Construct {
         }],
         tokenizer: PathBuf::new(),
         speaker: None,
+        policy: Default::default(),
+        presets: Default::default(),
     }
 }
 
@@ -279,6 +282,32 @@ fn test_conditions() {
     )
     .unwrap_err();
     ErrorMatcher::lookup().assert(&error);
+}
+
+/// The default policy leaves the release's engine settings as they are,
+/// as the speak flags' defaults did; a policy sets its conditions, and its
+/// silence prefill and speaker mode over the release's.
+#[test]
+#[serial]
+fn test_policy() {
+    let (_device, _memory) = guarded_performance_device();
+    let release = format!("{:?}", construct().engine_config);
+    let default = construct().with_policy(Zonos3Policy::default(), Default::default());
+    assert_eq!(format!("{:?}", default.engine_config), release);
+    assert_eq!(default.engine_config.silence_prefill_frames, 3);
+    assert_eq!(default.engine_config.speaker_mode, Zonos3SpeakerMode::Codes);
+    assert!(default.engine_config.conditions.is_empty());
+
+    let policy = Zonos3Policy {
+        conditions: BTreeMap::from([("rate".into(), 1.5)]),
+        silence_prefill_frames: Some(5),
+        speaker_mode: Some(Zonos3SpeakerMode::Embedding),
+    };
+    let set = construct().with_policy(policy.clone(), Default::default());
+    assert_eq!(set.policy, policy);
+    assert_eq!(set.engine_config.conditions, policy.conditions);
+    assert_eq!(set.engine_config.silence_prefill_frames, 5);
+    assert_eq!(set.engine_config.speaker_mode, Zonos3SpeakerMode::Embedding);
 }
 
 /// `render` turns frames into a hop of samples each, peaks under 1, renders no

@@ -8,6 +8,11 @@ use alloc::{
 };
 use std::path::PathBuf;
 
+use serde::{
+    Deserialize,
+    Serialize,
+};
+
 use super::{
     blocks::{
         Zonos3Codec,
@@ -17,14 +22,38 @@ use super::{
         Zonos3SpeakerEncoder,
         Zonos3SpeakerEncoderConfig,
     },
-    driver::Zonos3EngineConfig,
+    driver::{
+        Zonos3EngineConfig,
+        Zonos3SpeakerMode,
+    },
     prompt::Zonos3PromptConfig,
     voices::Zonos3Voice,
 };
 use crate::{
+    data::catalog::presets::PresetSelection,
     errors::BunsenResult,
     kits::support::text::BunsenLanguageTag,
 };
+
+/// How a ZONOS3 pretrained speaks: the config its lookup's patch sets
+/// (`'zonos3-mini{speaker_mode: Embedding, conditions: {speaking_rate:
+/// 15}}'`). It has one known policy, this default, the release's, so no
+/// named presets.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Zonos3Policy {
+    /// A value for each condition a take is conditioned on, by its name
+    /// (`loudness`, `fmax`, `speaking_rate`), bucketed by the release's
+    /// edges; a condition without one is the unknown bucket.
+    pub conditions: BTreeMap<String, f64>,
+
+    /// The silence prefill's frames; the release's (3) when `None`.
+    pub silence_prefill_frames: Option<usize>,
+
+    /// How a stock voice is spoken in; the release's (`Codes`, its
+    /// reference codes) when `None`. `Embedding` speaks through its speaker
+    /// embedding, as a cloned voice does.
+    pub speaker_mode: Option<Zonos3SpeakerMode>,
+}
 
 /// What a ZONOS3 pretrained loads to: the language model and the codec
 /// decoder with their configs, the prompt layout, the release's engine
@@ -47,8 +76,9 @@ pub struct Zonos3Construct {
     /// The prompt layout.
     pub prompt: Zonos3PromptConfig,
 
-    /// The release's engine settings: `config.json`'s `generation`
-    /// section's sampler, silence prefill, decode overlap and output levels.
+    /// The engine settings: `config.json`'s `generation` section's
+    /// sampler, silence prefill, decode overlap and output levels, with the
+    /// [`policy`](Self::policy) over them.
     pub engine_config: Zonos3EngineConfig,
 
     /// The release's languages: each request code (`en_us`) with the tag of
@@ -71,6 +101,12 @@ pub struct Zonos3Construct {
     /// The speaker encoder, when the release ships one (`config.json`'s
     /// `speaker_encoder` section).
     pub speaker: Option<Zonos3SpeakerPart>,
+
+    /// How it speaks: what its presets resolved to.
+    pub policy: Zonos3Policy,
+
+    /// The presets applied, and the lookup's patch.
+    pub presets: PresetSelection,
 }
 
 /// The name of the release's speaker encoder, upstream's: the first part of
@@ -95,6 +131,26 @@ pub struct Zonos3SpeakerPart {
 }
 
 impl Zonos3Construct {
+    /// Takes on `policy`, and the presets that resolved it: its conditions,
+    /// and its silence prefill and speaker mode where it sets them, over the
+    /// [`engine_config`](Self::engine_config).
+    pub fn with_policy(
+        mut self,
+        policy: Zonos3Policy,
+        presets: PresetSelection,
+    ) -> Self {
+        self.engine_config.conditions = policy.conditions.clone();
+        if let Some(frames) = policy.silence_prefill_frames {
+            self.engine_config.silence_prefill_frames = frames;
+        }
+        if let Some(mode) = policy.speaker_mode {
+            self.engine_config.speaker_mode = mode;
+        }
+        self.policy = policy;
+        self.presets = presets;
+        self
+    }
+
     /// The language tag of `language`: a request code of the release's
     /// [`language_tags`](Self::language_tags) (`en_us`), as its grammar's tag
     /// (`en`); or else a language tag itself (`fr`, `de-DE`).

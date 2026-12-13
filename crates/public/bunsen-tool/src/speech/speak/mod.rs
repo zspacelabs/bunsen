@@ -16,6 +16,7 @@ mod playback;
 mod speak_command_group;
 #[cfg(feature = "live")]
 mod stream_playback;
+mod tts_sampling_args;
 mod tts_select;
 mod tts_voice_args;
 
@@ -25,5 +26,6 @@ pub use playback::*;
 pub use speak_command_group::*;
 #[cfg(feature = "live")]
 pub use stream_playback::*;
+pub use tts_sampling_args::*;
 pub use tts_select::*;
 pub use tts_voice_args::*;

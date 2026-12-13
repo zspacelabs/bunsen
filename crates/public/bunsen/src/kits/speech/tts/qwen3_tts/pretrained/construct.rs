@@ -26,6 +26,10 @@ use crate::{
             BuildRef,
             ConstructInit,
         },
+        catalog::presets::{
+            PresetSelection,
+            ResolvedPresetSet,
+        },
         formats::LoadPolicy,
         resources::{
             LoadedResourceSet,
@@ -39,6 +43,7 @@ use crate::{
     kits::{
         speech::tts::qwen3_tts::{
             Qwen3TtsConstruct,
+            Qwen3TtsPolicy,
             Qwen3TtsTokenizerFiles,
             blocks::Qwen3TtsDecodeConfig,
             interop::qwen_tts::{
@@ -53,6 +58,7 @@ use crate::{
         },
         support::{
             interop::json_mirror_from_path,
+            model_config::resolve_ref_presets,
             text::BunsenLanguageTag,
             transformers::interop::config_from_path,
         },
@@ -67,8 +73,9 @@ use crate::{
 /// policy resolves its stored dtype to (the model is bf16 in its file, the
 /// codec f32); `generation_config.json` gives the release's take; the
 /// catalog row's tags give whether it takes an instruction and its
-/// languages' tags; the tokenizer's files are handed back unread. Together,
-/// a [`Qwen3TtsConstruct`].
+/// languages' tags; the tokenizer's files are handed back unread; its policy
+/// is the row's presets and the lookup's patch over upstream's
+/// ([`Qwen3TtsPolicy`]). Together, a [`Qwen3TtsConstruct`].
 ///
 /// The Qwen3-TTS kit's construct config: its [`ConstructInit`] hook.
 /// [`default_qwen3_tts_factory`](super::default_qwen3_tts_factory) attaches
@@ -80,6 +87,11 @@ impl ConstructInit for Qwen3TtsConstructConfig {
     type Construct = Qwen3TtsConstruct;
 
     const KIT: &'static str = QWEN3_TTS_KIT;
+    const RESOLVES_PRESETS: bool = true;
+
+    fn applied_presets(construct: &Self::Construct) -> Option<PresetSelection> {
+        Some(construct.presets.clone())
+    }
 
     /// # Errors
     /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
@@ -158,7 +170,12 @@ impl ConstructInit for Qwen3TtsConstructConfig {
             }
         }
 
-        Ok(Arc::new(Qwen3TtsConstruct {
+        let resolved = resolve_ref_presets(
+            &Qwen3TtsPolicy::default(),
+            model,
+            &ResolvedPresetSet::default(),
+        )?;
+        let construct = Qwen3TtsConstruct {
             model: load_model(loaded, &model_config, device, policy)?,
             model_config,
             codec: load_codec_decoder(loaded, &codec_config, device, policy)?,
@@ -175,7 +192,12 @@ impl ConstructInit for Qwen3TtsConstructConfig {
             kind: model_type.model_kind()?,
             instruction,
             language_tags,
-        }))
+            policy: Qwen3TtsPolicy::default(),
+            presets: PresetSelection::default(),
+        };
+        Ok(Arc::new(
+            construct.with_policy(resolved.config.clone(), resolved.applied()),
+        ))
     }
 }
 
@@ -214,5 +236,39 @@ mod tests {
         }
         ErrorMatcher::unsupported()
             .assert_err(&Qwen3TtsConstructConfig::for_resource_set(&partial));
+    }
+
+    /// Every row resolves to the default policy, upstream's (the text
+    /// upfront), which has no named presets; the lookup's patch sets its
+    /// placement, and a box finds no preset.
+    #[test]
+    fn test_the_policy() {
+        use crate::kits::speech::tts::qwen3_tts::{
+            pretrained::default_qwen3_tts_factory,
+            prompt::Qwen3TtsTextPlacement,
+        };
+
+        let factory = default_qwen3_tts_factory().unwrap();
+        let policy = |spec: &str| factory.resolve_presets(spec, &Qwen3TtsPolicy::default());
+        for row in factory.ids() {
+            let default = policy(&row).unwrap();
+            assert!(default.presets.is_empty(), "{row}");
+            assert_eq!(default.config, Qwen3TtsPolicy::default(), "{row}");
+        }
+        assert_eq!(
+            Qwen3TtsPolicy::default().placement,
+            Qwen3TtsTextPlacement::Upfront
+        );
+        let row = factory.ids()[0].clone();
+        assert_eq!(
+            policy(&format!("{row}{{placement: Interleaved}}"))
+                .unwrap()
+                .config
+                .placement,
+            Qwen3TtsTextPlacement::Interleaved
+        );
+        ErrorMatcher::lookup()
+            .message_contains("no preset")
+            .assert_err(&policy(&format!("{row}[fast]")));
     }
 }

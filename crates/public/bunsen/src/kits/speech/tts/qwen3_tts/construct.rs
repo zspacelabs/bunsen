@@ -3,6 +3,11 @@
 use alloc::collections::BTreeMap;
 use std::path::PathBuf;
 
+use serde::{
+    Deserialize,
+    Serialize,
+};
+
 use super::{
     blocks::{
         Qwen3TtsCodecDecoder,
@@ -11,12 +16,40 @@ use super::{
         Qwen3TtsModel,
         Qwen3TtsModelConfig,
     },
-    prompt::Qwen3TtsPromptConfig,
+    prompt::{
+        Qwen3TtsPromptConfig,
+        Qwen3TtsTextPlacement,
+    },
 };
-use crate::kits::{
-    speech::tts::qwen3_tts::driver::Qwen3TtsTakeConfig,
-    support::text::BunsenLanguageTag,
+use crate::{
+    data::catalog::presets::PresetSelection,
+    kits::{
+        speech::tts::qwen3_tts::driver::{
+            Qwen3TtsEngineConfig,
+            Qwen3TtsTakeConfig,
+        },
+        support::text::BunsenLanguageTag,
+    },
 };
+
+/// How a Qwen3-TTS pretrained speaks: the config its lookup's patch sets
+/// (`'qwen3-tts-12hz-0.6b-customvoice{placement: Interleaved}'`). It has one
+/// known policy, this default, upstream's, so no named presets.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Qwen3TtsPolicy {
+    /// Where the text goes in the prompt: `Upfront`, the whole text before
+    /// the first frame (upstream's default), or `Interleaved`, a text token
+    /// with each generated frame (upstream's "streaming").
+    pub placement: Qwen3TtsTextPlacement,
+}
+
+impl Default for Qwen3TtsPolicy {
+    fn default() -> Self {
+        Self {
+            placement: Qwen3TtsTextPlacement::Upfront,
+        }
+    }
+}
 
 /// Which of the release's model kinds a checkpoint is (`config.json`'s
 /// `tts_model_type`).
@@ -109,4 +142,30 @@ pub struct Qwen3TtsConstruct {
     /// Each language key's tag: its catalog row's `language_keys`; empty
     /// without a row.
     pub language_tags: BTreeMap<String, BunsenLanguageTag>,
+
+    /// How it speaks: what its presets resolved to.
+    pub policy: Qwen3TtsPolicy,
+
+    /// The presets applied, and the lookup's patch.
+    pub presets: PresetSelection,
+}
+
+impl Qwen3TtsConstruct {
+    /// Takes on `policy`, and the presets that resolved it.
+    pub fn with_policy(
+        mut self,
+        policy: Qwen3TtsPolicy,
+        presets: PresetSelection,
+    ) -> Self {
+        self.policy = policy;
+        self.presets = presets;
+        self
+    }
+
+    /// The engine's settings under the construct's
+    /// [`policy`](Self::policy): its placement, the rest the defaults (the
+    /// release's take, upstream's chunking).
+    pub fn engine_config(&self) -> Qwen3TtsEngineConfig {
+        Qwen3TtsEngineConfig::new().with_placement(self.policy.placement)
+    }
 }

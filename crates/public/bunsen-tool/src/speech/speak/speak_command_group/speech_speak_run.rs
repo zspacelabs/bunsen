@@ -22,7 +22,6 @@ use bunsen::{
                 TtsDriverConfig,
                 TtsEvent,
                 TtsRequest,
-                TtsSamplingOverrides,
                 TtsSpeech,
                 TtsSynthesizer,
                 TtsVoiceChoice,
@@ -42,6 +41,7 @@ use crate::{
         TtsFamily,
         TtsLoaded,
         TtsModelArgs,
+        TtsSamplingArgs,
         read_voice_file,
     },
     support::text_or_stdin,
@@ -111,12 +111,6 @@ pub struct SpeechSpeakRunCommand {
     #[clap(flatten)]
     playback: crate::speech::speak::PlaybackArgs,
 
-    /// Seeds the takes, to repeat them; a seed from the clock when omitted.
-    ///
-    /// The seed is printed with the speech either way.
-    #[arg(long)]
-    seed: Option<u64>,
-
     /// How the text is normalized: `release` (the default), or specs, in order.
     ///
     /// `release` is the model's release's; a spec names a normalizer, as
@@ -137,18 +131,9 @@ pub struct SpeechSpeakRunCommand {
     #[arg(long)]
     language: Option<String>,
 
-    /// The sampling temperature; the release's when omitted.
-    #[arg(long)]
-    temperature: Option<f64>,
-
-    /// Codes kept per choice, the most probable; the release's when
-    /// omitted.
-    #[arg(long)]
-    top_k: Option<usize>,
-
-    /// The probability mass kept per choice; the release's when omitted.
-    #[arg(long)]
-    top_p: Option<f64>,
+    /// How the takes are sampled.
+    #[clap(flatten)]
+    sampling: TtsSamplingArgs,
 
     /// Speak the text as one take, however long.
     ///
@@ -209,9 +194,12 @@ impl SpeechSpeakRunCommand {
         let text = self.read_text()?;
         let TtsLoaded {
             synthesizer, model, ..
-        } = self.model.load(|family| self.driver_config(family))?;
+        } = self.model.load(
+            |family| self.driver_config(family),
+            &self.sampling.predictor,
+        )?;
 
-        let seed = self.seed.unwrap_or_else(clock_seed);
+        let seed = self.sampling.seed.unwrap_or_else(clock_seed);
         let mut request = self.request(text, seed);
         if let Some(voice) = self.user_voice(synthesizer.as_ref())? {
             request.voice = voice;
@@ -381,12 +369,7 @@ impl SpeechSpeakRunCommand {
         let mut request = TtsRequest::new(text)
             .with_voice(voice)
             .with_seed(seed)
-            .with_sampling(TtsSamplingOverrides {
-                temperature: self.temperature,
-                top_k: self.top_k,
-                top_p: self.top_p,
-                ..TtsSamplingOverrides::default()
-            });
+            .with_sampling(self.sampling.overrides());
         request.language.clone_from(&self.language);
         request.instruction.clone_from(&self.instruct);
         request.max_seconds = self.max_seconds;
@@ -557,6 +540,36 @@ mod tests {
             let argv = [&["tts", "-o", "o.wav"], &bad[..], &["Hi"]].concat();
             assert!(Cli::try_parse_from(argv).is_err(), "{bad:?}");
         }
+    }
+
+    /// The model's behaviour is its policy, set by a patch (`--patch
+    /// '{speaker_mode: Embedding}'`), not a flag of its own: the flags that
+    /// set it are refused. The code predictor's sampling is a
+    /// flag, beside the talker's.
+    #[test]
+    fn test_policy_is_the_models() {
+        for flag in [
+            "--condition",
+            "--silence-prefill-frames",
+            "--speaker-mode",
+            "--placement",
+        ] {
+            assert!(
+                Cli::try_parse_from(["tts", "-o", "o.wav", flag, "1", "Hi"]).is_err(),
+                "{flag}"
+            );
+        }
+        let run = cli(&[
+            "-o",
+            "o.wav",
+            "--predictor-top-k",
+            "20",
+            "--seed",
+            "4",
+            "Hi",
+        ]);
+        assert_eq!(run.sampling.predictor.predictor_top_k, Some(20));
+        assert_eq!(run.sampling.seed, Some(4));
     }
 
     #[test]
