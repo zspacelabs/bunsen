@@ -11,7 +11,10 @@ use bunsen::{
     },
 };
 
-use crate::support::ProbeArgs;
+use crate::support::{
+    ProbeArgs,
+    ProbeTarget,
+};
 
 /// Writes a catalog extension for a Hub repo's language model, to load with
 /// `--catalog-ext-path`.
@@ -52,6 +55,7 @@ impl LanguageProbeCommand {
             kit.rows()?
                 .into_iter()
                 .find_map(|(_, row)| row.contract.as_ref().and_then(|c| c.contract_path()))
+                .map(ProbeTarget::from)
                 .ok_or_else(|| {
                     BunsenError::policy(format!("the kit `{}` has no catalog builds", kit.kit()))
                 })

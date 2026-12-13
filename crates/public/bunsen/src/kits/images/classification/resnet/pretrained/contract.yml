@@ -8,7 +8,7 @@ resnet-classifier:
     hub repo's safetensors and `config.json`.
   $resources:
     checkpoint:
-      $format: [pytorch fp32, safetensors]
+      $format: [safetensors, pytorch fp32]
       $description: "The state dict: torchvision's or timm's `.pth`, or a timm hub repo's
         safetensors."
     config:

@@ -13,9 +13,9 @@
 //! - one that has a checkpoint in timm's layout ([`CHECKPOINTS`]: a
 //!   `model.safetensors`, else an older repo's `pytorch_model.bin`) and a
 //!   `config.json` whose head has an `ImageNet` label set's class count
-//!   ([`LABEL_SETS`]), so the labels the row binds are the head's; or, for a
-//!   kit that loads them, any other head (none, or a projection), with no
-//!   labels;
+//!   ([`IMAGENET_LABEL_SETS`](bunsen::kits::images::support::labels::IMAGENET_LABEL_SETS)),
+//!   so the labels the row binds are the head's; or, for a kit that loads them,
+//!   any other head (none, or a projection), with no labels;
 //! - except a `tv_in1k` repo whose architecture has a `torchvision/` row of its
 //!   name: that row holds the same weights.
 //!
@@ -42,7 +42,13 @@ use bunsen::{
             HubRepo,
         },
     },
-    kits::support::pretrained::catalog_build::CatalogRemote,
+    kits::{
+        images::support::labels::{
+            IMAGENET_LABEL_NAMES,
+            imagenet_label_set,
+        },
+        support::pretrained::catalog_build::CatalogRemote,
+    },
 };
 use serde::Deserialize;
 
@@ -59,34 +65,12 @@ const TIMM_ORG: &str = "timm";
 /// The tag of torchvision's own weights, as timm republishes them.
 const TORCHVISION_TAG: &str = "tv_in1k";
 
-/// The `ImageNet` label sets the catalog holds, by their class count: the
-/// subsets of timm's `infer_imagenet_subset`
-/// ([`imagenet_subset_for`](bunsen::kits::images::support::labels::imagenet_subset_for)),
-/// each the `synsets-` resource of its name.
-pub const LABEL_SETS: &[(u64, &str)] = &[
-    (1000, "/imagenet/synsets-1k"),
-    (11221, "/imagenet/synsets-21k-miil"),
-    (11821, "/imagenet/synsets-12k"),
-    (21843, "/imagenet/synsets-21k-goog"),
-];
-
 /// The files a repo's timm checkpoint can be, in order of preference, each
 /// with its catalog format: a repo that has the first is a row of it.
 pub const CHECKPOINTS: &[(&str, &str)] = &[
     ("model.safetensors", "safetensors"),
     ("pytorch_model.bin", "pytorch fp32"),
 ];
-
-/// The readable names of every label set's synsets.
-const LABEL_NAMES: &str = "/imagenet/lemmas";
-
-/// The label set of a head of `classes` classes, if the catalog holds one.
-fn labels_for(classes: u64) -> Option<&'static str> {
-    LABEL_SETS
-        .iter()
-        .find(|(n, _)| *n == classes)
-        .map(|(_, labels)| *labels)
-}
 
 /// A kit whose timm rows are generated.
 #[derive(Clone, Debug)]
@@ -211,7 +195,7 @@ pub struct TimmRow {
     /// Its card's license.
     pub license: String,
 
-    /// The label set it binds ([`LABEL_SETS`]), if its head has one.
+    /// The label set it binds ([`IMAGENET_LABEL_SETS`](bunsen::kits::images::support::labels::IMAGENET_LABEL_SETS)), if its head has one.
     pub labels: Option<String>,
 
     /// Its checkpoint's file ([`CHECKPOINTS`]).
@@ -236,7 +220,7 @@ impl TimmRow {
             .find(|(file, _)| *file == self.checkpoint)
             .map_or("safetensors", |(_, format)| format);
         let labels = self.labels.as_ref().map_or(String::new(), |labels| {
-            format!("      labels: {labels}\n      label_names: {LABEL_NAMES}\n")
+            format!("      labels: {labels}\n      label_names: {IMAGENET_LABEL_NAMES}\n")
         });
         format!(
             "  {name}:
@@ -441,7 +425,7 @@ fn new_row(
     let Some(classes) = classes else {
         return Ok(Err("its `config.json` states no `num_classes`".into()));
     };
-    let labels = labels_for(classes);
+    let labels = imagenet_label_set(classes as usize);
     if labels.is_none() && !kit.unlabelled {
         return Ok(Err(format!(
             "{classes} classes: no ImageNet label set of the catalog's has that many"
@@ -779,24 +763,6 @@ timm:
         assert!(rendered.contains("$format: pytorch fp32"), "{rendered}");
         let written = OrderedNode::from_yaml(&generated.text).unwrap();
         assert_eq!(existing_rows(&written).unwrap()["resnet50.proj"], *proj);
-    }
-
-    /// Each label set is the subset bunsen infers from its class count, by
-    /// the subset's name.
-    #[test]
-    fn test_label_sets_are_the_inferred_subsets() {
-        use bunsen::kits::images::support::labels::imagenet_subset_for;
-        for &(classes, labels) in LABEL_SETS {
-            let subset = imagenet_subset_for(classes as usize).unwrap();
-            assert_eq!(
-                labels,
-                format!(
-                    "/imagenet/synsets-{}",
-                    subset.strip_prefix("imagenet-").unwrap()
-                ),
-                "{classes}"
-            );
-        }
     }
 
     #[test]

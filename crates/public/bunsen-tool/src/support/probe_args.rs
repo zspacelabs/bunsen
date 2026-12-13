@@ -28,6 +28,31 @@ use bunsen_app::{
     },
 };
 
+/// What an area's probe reads from the repo: the contract its build is of,
+/// and what the area knows of it beyond the flags.
+#[derive(Clone, Debug, Default)]
+pub struct ProbeTarget {
+    /// The contract, by its name in `$contracts` (`qwen3-lm`).
+    pub contract: String,
+
+    /// The build's template class, when the repo picks one (a timm repo's
+    /// architecture's); `--class` overrides it.
+    pub class: Option<String>,
+
+    /// Slots bound to catalog resources, `(slot, /name)`: a timm head's
+    /// `ImageNet` label set, say.
+    pub refs: Vec<(String, String)>,
+}
+
+impl From<String> for ProbeTarget {
+    fn from(contract: String) -> Self {
+        Self {
+            contract,
+            ..Self::default()
+        }
+    }
+}
+
 /// A probe's flags: the repo, and what the build needs that the repo's files
 /// don't say.
 #[derive(clap::Args, Debug)]
@@ -103,7 +128,7 @@ pub struct ProbeArgs {
 
 impl ProbeArgs {
     /// Probes the repo into a catalog extension and writes it, the build of
-    /// the contract `contract_for` reads from the repo.
+    /// the target `target_for` reads from the repo.
     ///
     /// The probe reads the process catalog (the built-in one, and any
     /// `--catalog-ext-path` / `--catalog-ext-yaml`). An extension that
@@ -111,14 +136,14 @@ impl ProbeArgs {
     /// error.
     ///
     /// # Errors
-    /// As [`HubProbe::open`], `contract_for`, [`HubProbe::expand`] and
+    /// As [`HubProbe::open`], `target_for`, [`HubProbe::expand`] and
     /// [`HubProbe::check`]; a write that fails.
     pub fn run(
         &self,
         command: &str,
-        contract_for: impl FnOnce(&HubProbe<'_>) -> BunsenResult<String>,
+        target_for: impl FnOnce(&HubProbe<'_>) -> BunsenResult<ProbeTarget>,
     ) -> BunsenResult<()> {
-        self.run_scanning(command, contract_for, |_, _, _| Ok(Vec::new()))
+        self.run_scanning(command, target_for, |_, _, _| Ok(Vec::new()))
     }
 
     /// [`run`](Self::run), with `scan` between the expansion and the check:
@@ -132,7 +157,7 @@ impl ProbeArgs {
     pub fn run_scanning(
         &self,
         command: &str,
-        contract_for: impl FnOnce(&HubProbe<'_>) -> BunsenResult<String>,
+        target_for: impl FnOnce(&HubProbe<'_>) -> BunsenResult<ProbeTarget>,
         scan: impl FnOnce(
             &HubProbe<'_>,
             &OrderedNode,
@@ -147,9 +172,11 @@ impl ProbeArgs {
         let stack = process_stack()?;
         let probe = HubProbe::open(&HttpRemote, &stack, repo, &self.revision)?;
         log::info!("{repo} at {}", probe.repo().revision);
+        let target = target_for(&probe)?;
         let mut request = HubProbeRequest {
-            contract: contract_for(&probe)?,
-            class: self.class.clone(),
+            contract: target.contract,
+            class: self.class.clone().or(target.class),
+            refs: target.refs,
             join: self.join.clone(),
             name: self.name.clone(),
             description: self.description.clone(),

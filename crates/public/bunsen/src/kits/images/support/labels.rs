@@ -193,10 +193,55 @@ pub fn imagenet_subset_for(num_classes: usize) -> Option<&'static str> {
     }
 }
 
+/// The `ImageNet` label sets the built-in catalog holds, by their class
+/// count: each a subset of [`imagenet_subset_for`]'s, as the catalog's
+/// `synsets` resource of its name. A timm head of one of these counts
+/// predicts that set's classes.
+pub const IMAGENET_LABEL_SETS: &[(usize, &str)] = &[
+    (1000, "/imagenet/synsets-1k"),
+    (11221, "/imagenet/synsets-21k-miil"),
+    (11821, "/imagenet/synsets-12k"),
+    (21843, "/imagenet/synsets-21k-goog"),
+];
+
+/// The built-in catalog's lemma table: the readable names of every
+/// [`IMAGENET_LABEL_SETS`] set's synsets.
+pub const IMAGENET_LABEL_NAMES: &str = "/imagenet/lemmas";
+
+/// The built-in catalog's label set ([`IMAGENET_LABEL_SETS`]) for a head of
+/// `num_classes` classes, if it holds one.
+pub fn imagenet_label_set(num_classes: usize) -> Option<&'static str> {
+    IMAGENET_LABEL_SETS
+        .iter()
+        .find(|(n, _)| *n == num_classes)
+        .map(|(_, set)| *set)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::errors::testing::ErrorMatcher;
+
+    /// Each label set is a resource of the built-in catalog, named for its
+    /// class count's `ImageNet` subset; so is the lemma table.
+    #[test]
+    fn test_the_imagenet_label_sets_are_the_catalogs() {
+        let stack = crate::data::catalog::builtin_stack().unwrap();
+        for &(classes, set) in IMAGENET_LABEL_SETS {
+            let subset = imagenet_subset_for(classes).unwrap();
+            assert_eq!(
+                set.strip_prefix("/imagenet/synsets-"),
+                subset.strip_prefix("imagenet-"),
+                "{set}"
+            );
+            let name = crate::data::catalog::CatalogName::parse(&set[1..]).unwrap();
+            assert!(stack.declaration(&name).is_some(), "{set}");
+        }
+        let lemmas = crate::data::catalog::CatalogName::parse(&IMAGENET_LABEL_NAMES[1..]).unwrap();
+        assert!(stack.declaration(&lemmas).is_some());
+        assert_eq!(imagenet_label_set(11821), Some("/imagenet/synsets-12k"));
+        assert_eq!(imagenet_label_set(21841), None);
+    }
 
     /// Without a lemma table a label set has no names, and a class's name is
     /// its synset.

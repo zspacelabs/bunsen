@@ -3,12 +3,14 @@
 use bunsen::errors::BunsenResult;
 
 use super::*;
+use crate::images::ImagesProbeCommand;
 
 /// `bunsen-tool images`'s commands, one per task: `images classify
 /// <run|list|fetch>` (top classes), `images embed run` (pooled features),
 /// `images detect <run|list|fetch>` (objects), `images segment
-/// <run|list|fetch>` (a class per pixel) and `images depth <run|list|fetch>`
-/// (a depth per pixel).
+/// <run|list|fetch>` (a class per pixel), `images depth <run|list|fetch>` (a
+/// depth per pixel), and `images probe` (a catalog extension for a timm
+/// repo).
 #[derive(clap::Args, Debug)]
 pub struct ImagesCommandGroup {
     #[clap(subcommand)]
@@ -50,6 +52,13 @@ pub enum ImagesSubCommand {
     /// written as depth map files (`images depth run`); and the checkpoints
     /// (`images depth list`, `images depth fetch`).
     Depth(ImagesDepthCommandGroup),
+
+    /// A catalog extension for a timm Hub repo's image classifier.
+    ///
+    /// The build of the template class its `config.json`'s architecture
+    /// names, with its classes and, for an `ImageNet` head, that label set;
+    /// checked over the catalog, then written to stdout or `-o`.
+    Probe(Box<ImagesProbeCommand>),
 }
 
 impl ImagesCommandGroup {
@@ -61,6 +70,7 @@ impl ImagesCommandGroup {
             ImagesSubCommand::Detect(cmd) => cmd.run(),
             ImagesSubCommand::Segment(cmd) => cmd.run(),
             ImagesSubCommand::Depth(cmd) => cmd.run(),
+            ImagesSubCommand::Probe(cmd) => cmd.run(),
         }
     }
 }
