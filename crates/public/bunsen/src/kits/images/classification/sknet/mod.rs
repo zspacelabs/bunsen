@@ -10,8 +10,8 @@
 //! [`pretrained`] turns names into loaded models.
 //! The built-in catalog's architecture classes, each a [`SKNetContractConfig`],
 //! name the geometries, by timm's architecture names, generated from timm's own
-//! entrypoints (`tools/gen_resnet_kin_prefabs.py`), and
-//! [`default_sknet_factory`](pretrained::default_sknet_factory) is the index
+//! entrypoints (by `tools/gen_resnet_kin_prefabs.py`, a script in git history
+//! at 56c79ebb), and [`default_sknet_factory`](pretrained::default_sknet_factory) is the index
 //! of timm's hub repos (`timm/skresnet18.ra_in1k`).
 //!
 //! # The model

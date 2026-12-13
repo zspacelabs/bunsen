@@ -19,8 +19,8 @@
 //! [`pretrained`] turns names into loaded models.
 //! [`ViTContractConfig`]'s architecture classes, in the built-in catalog, name
 //! the 142 geometries, by timm's architecture names, generated from timm's own
-//! entrypoints (`tools/gen_vit_prefabs.py`), and
-//! [`default_vit_factory`](pretrained::default_vit_factory) is the index of
+//! entrypoints (by `tools/gen_vit_prefabs.py`, a script in git history at
+//! 56c79ebb), and [`default_vit_factory`](pretrained::default_vit_factory) is the index of
 //! 305 timm hub repos (`timm/vit_base_patch16_224.augreg2_in21k_ft_in1k`).
 //!
 //! # The model
