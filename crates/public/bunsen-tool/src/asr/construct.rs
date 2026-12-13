@@ -48,7 +48,6 @@ use serde_json::{
 use crate::{
     asr::{
         AsrFamily,
-        AsrKit,
         Emission,
         Streaming,
         VadArgs,
@@ -755,13 +754,13 @@ impl DeriveTags for SpeechTags {
 /// what the presets choose among.
 ///
 /// # Errors
-/// As [`AsrKit::kit`] and its rows, and
+/// As [`AsrFamily::kit`] and its rows, and
 /// [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal) for a row whose name
 /// is not a catalog name.
 pub fn asr_builds() -> BunsenResult<Vec<(CatalogName, AsrFamily)>> {
     let mut builds = Vec::new();
     for family in AsrFamily::ALL {
-        for (_, row) in AsrKit::Asr(family).kit()?.rows()? {
+        for (_, row) in family.kit()?.rows()? {
             builds.push((row.name, family));
         }
     }
@@ -986,7 +985,6 @@ pub struct AsrRecipeStamp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::asr::AsrKit;
 
     fn resolve(
         name: &str,
@@ -1333,7 +1331,7 @@ mod tests {
             let Some(tasks) = &engine.tasks else {
                 continue;
             };
-            let rows = AsrKit::Asr(*family).kit().unwrap().rows().unwrap();
+            let rows = family.kit().unwrap().rows().unwrap();
             for preset in tasks.presets.values() {
                 assert!(
                     rows.iter()

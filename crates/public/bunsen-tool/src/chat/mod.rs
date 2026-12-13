@@ -26,10 +26,10 @@
 //! - [`NanoChatLayout`]: a nanochat checkpoint's chat, through its tokenizer,
 //!   and upstream's conversation layout, as upstream renders it.
 //!
-//! - [`choose_checkpoint`]: the checkpoint a command chooses, by its `--model`s
-//!   and its selection and preset flags, among every family's builds in the
-//!   built-in catalog (or one family's) ([`chat_menu`]: the builds, the
-//!   defaults, and each family's `default`).
+//! - [`LanguageChatTask`]: the checkpoints the commands choose among, every
+//!   family's builds in the catalog (or one family's), the defaults, and each
+//!   family's `default`; a command chooses by its `--model`s and its selection
+//!   and preset flags.
 //!
 //! `bunsen-tool language chat` runs them. Its `list`, `fetch`, `run` and
 //! `repl` take a checkpoint of any family by its name, or with `--family`

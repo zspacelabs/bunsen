@@ -5,8 +5,8 @@
 //!   <classify|embed|detect|segment|depth|probe>`.
 //!   - `images classify <run|list|fetch>`: image files to their top classes,
 //!     and the checkpoints ([`ImagesClassifyCommandGroup`]).
-//!   - `images embed run`: image files to their pooled features, as safetensors
-//!     ([`ImagesEmbedCommandGroup`]).
+//!   - `images embed <run|list|fetch>`: image files to their pooled features,
+//!     as safetensors, and the checkpoints ([`ImagesEmbedCommandGroup`]).
 //!   - `images detect <run|list|fetch>`: image files to the objects in them,
 //!     and the checkpoints ([`ImagesDetectCommandGroup`]).
 //!   - `images segment <run|list|fetch>`: image files to a class per pixel, and
@@ -14,8 +14,10 @@
 //!   - `images depth <run|list|fetch>`: image files to a depth per pixel, and
 //!     the checkpoints ([`ImagesDepthCommandGroup`]).
 //! - [`ImageTask`]: the tasks with checkpoints, each over its kits' table in
-//!   bunsen; its `list` and `fetch` ([`ImagesModelListCommand`],
-//!   [`ImagesModelFetchCommand`]) and its run's default read the table.
+//!   bunsen, and its run's default; each command's
+//!   [`ModelTask`](crate::support::ModelTask) over it ([`ImagesTaskKind`]:
+//!   [`ImagesClassifyTask`] and the others), whose families are its kits, so
+//!   `--family` scopes `list`, `fetch` and `run` to a kit.
 //! - [`load_image_model`]: a checkpoint by name, as an
 //!   [`ImageClassifier`](bunsen::kits::images::classification::driver::ImageClassifier)
 //!   and its card, whatever its kit; `classify` and `embed` load through it.

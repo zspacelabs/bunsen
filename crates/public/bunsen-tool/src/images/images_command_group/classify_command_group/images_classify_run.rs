@@ -9,7 +9,7 @@ use serde::Serialize;
 
 use crate::{
     images::{
-        ImageTask,
+        ImagesClassifyTask,
         load_image_model,
         output::{
             ImagesRun,
@@ -23,7 +23,7 @@ use crate::{
 #[derive(clap::Args, Debug)]
 pub struct ImagesClassifyRunCommand {
     #[clap(flatten)]
-    run: ImagesRunArgs,
+    run: ImagesRunArgs<ImagesClassifyTask>,
 
     /// How many classes to print per image.
     #[arg(short, long, default_value_t = 5)]
@@ -73,7 +73,7 @@ impl ImagesClassifyRunCommand {
                     policy,
                 },
             model,
-        }) = self.run.start(ImageTask::Classify)?
+        }) = self.run.start()?
         else {
             return Ok(());
         };

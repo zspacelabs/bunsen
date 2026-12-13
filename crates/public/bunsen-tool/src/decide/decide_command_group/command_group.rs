@@ -2,10 +2,13 @@
 
 use bunsen::errors::BunsenResult;
 
-use super::{
-    decide_fetch::DecideFetchCommand,
-    decide_list::DecideListCommand,
-    decide_run::DecideRunCommand,
+use super::decide_run::DecideRunCommand;
+use crate::{
+    decide::LanguageDecideTask,
+    support::{
+        ModelFetchCommand,
+        ModelListCommand,
+    },
 };
 
 /// `bunsen-tool language decide`'s commands: typed questions about a
@@ -31,10 +34,10 @@ pub enum DecideSubCommand {
     ///
     /// Each one's origin, and each of its files' path in its repo and whether
     /// it is cached.
-    List(DecideListCommand),
+    List(ModelListCommand<LanguageDecideTask>),
 
     /// Brings every file of the named checkpoints into the weights cache.
-    Fetch(DecideFetchCommand),
+    Fetch(ModelFetchCommand<LanguageDecideTask>),
 }
 
 impl DecideCommandGroup {

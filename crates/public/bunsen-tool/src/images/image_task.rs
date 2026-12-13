@@ -1,12 +1,11 @@
-//! [`ImageTask`]: the image tasks, each over its kits' table.
+//! [`ImageTask`], and each image command's [`ModelTask`] over it.
+
+use std::fmt::Debug;
 
 use bunsen::{
-    data::{
-        builds::KitFactory,
-        resources::{
-            LoadedResourceSet,
-            ResourceCache,
-        },
+    data::builds::{
+        KitFactory,
+        kit_named,
     },
     errors::{
         BunsenError,
@@ -16,7 +15,6 @@ use bunsen::{
         classification::pretrained::{
             DEFAULT_IMAGE_CLASSIFIER_MODEL,
             image_kit_factories,
-            image_kit_for,
         },
         depth::{
             pretrained::depth_kit_factories,
@@ -30,21 +28,14 @@ use bunsen::{
             pretrained::segmenter_kit_factories,
             yolo::pretrained::DEFAULT_YOLO_SEM_MODEL,
         },
-        support::pretrained::{
-            DensePredictorKitFactory,
-            dense_kit_for,
-        },
+        support::pretrained::DensePredictorKitFactory,
     },
 };
 
-use crate::support::{
-    ModelFit,
-    ModelMenu,
-    fetch_fitting,
-};
+use crate::support::ModelTask;
 
-/// An image task with checkpoints of its own: a command group's `list` and
-/// `fetch` (and its run's default) read its kits' table through it.
+/// An image task with checkpoints of its own: its kits' table, and its run's
+/// default.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ImageTask {
     /// Image classification (`images classify`, and `images embed`'s
@@ -61,39 +52,7 @@ pub enum ImageTask {
     Depth,
 }
 
-/// The selection stages every image choice but a build named alone goes
-/// through: none, so `--model` and `--select` alone choose.
-pub const IMAGES_DEFAULTS: &str = "[]";
-
 impl ImageTask {
-    /// The task's name, its command's (`images detect`).
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Classify => "classify",
-            Self::Detect => "detect",
-            Self::Segment => "segment",
-            Self::Depth => "depth",
-        }
-    }
-
-    /// The task's menu: every kit's builds, [`IMAGES_DEFAULTS`], and
-    /// `default`, [`default_model`](Self::default_model).
-    ///
-    /// # Errors
-    /// As [`kits`](Self::kits) and their rows.
-    pub fn menu(self) -> BunsenResult<ModelMenu> {
-        let mut builds = Vec::new();
-        for kit in self.kits()? {
-            builds.extend(kit.rows()?.into_iter().map(|(_, row)| (row, ())));
-        }
-        Ok(ModelMenu::new(
-            format!("images {}", self.name()),
-            IMAGES_DEFAULTS,
-            self.default_model(),
-            builds,
-        ))
-    }
-
     /// The checkpoint the task's run loads when none is named.
     pub fn default_model(self) -> &'static str {
         match self {
@@ -139,28 +98,116 @@ impl ImageTask {
             Self::Depth => depth_kit_factories(),
         }
     }
+}
 
-    /// The checkpoint `name`'s files, fetched into `cache` through the kit
-    /// it loads through ([`image_kit_for`], [`dense_kit_for`]), held to
-    /// `fit` ([`fetch_fitting`]): its id, and the loaded set.
-    ///
-    /// # Errors
-    /// When a kit's factory doesn't build; as [`fetch_fitting`].
-    pub fn fetch(
-        self,
-        name: &str,
-        fit: Option<ModelFit>,
-        cache: &ResourceCache,
-    ) -> BunsenResult<(String, LoadedResourceSet)> {
-        match self {
-            Self::Classify => {
-                let kits = image_kit_factories()?;
-                fetch_fitting(image_kit_for(&kits, name), name, fit, cache)
-            }
-            dense => {
-                let kits = dense.dense_kits()?;
-                fetch_fitting(dense_kit_for(&kits, name), name, fit, cache)
-            }
-        }
+/// An image task's `list`, `fetch` and run, over [`ImageTask`]'s kits: one
+/// type per command ([`ImagesClassifyTask`], [`ImagesEmbedTask`],
+/// [`ImagesDetectTask`], [`ImagesSegmentTask`], [`ImagesDepthTask`]), each
+/// a [`ModelTask`] whose families are the task's kits, by name.
+pub trait ImagesTaskKind: Debug + Send + Sync + 'static {
+    /// The task whose kits the command chooses among.
+    const TASK: ImageTask;
+
+    /// The command: `images detect`.
+    const COMMAND: &'static str;
+}
+
+impl<M: ImagesTaskKind> ModelTask for M {
+    type Family = &'static str;
+
+    const COMMAND: &'static str = <M as ImagesTaskKind>::COMMAND;
+    /// None, so `--model` and `--select` alone choose.
+    const DEFAULTS: &'static str = "[]";
+
+    fn families() -> BunsenResult<Vec<&'static str>> {
+        Ok(M::TASK.kits()?.iter().map(|kit| kit.kit()).collect())
     }
+
+    fn family_name(family: &'static str) -> &'static str {
+        family
+    }
+
+    /// The name as it is, kept for the process: the kits are read from the
+    /// catalog, so [`check_family`](ModelTask::check_family) checks it.
+    fn parse_family(name: &str) -> BunsenResult<&'static str> {
+        Ok(Box::leak(name.to_string().into_boxed_str()))
+    }
+
+    /// Refuses a name that is none of the task's kits.
+    fn check_family(family: &'static str) -> BunsenResult<()> {
+        Self::family_named(family).map(drop)
+    }
+
+    fn kits(family: &'static str) -> BunsenResult<Vec<Box<dyn KitFactory>>> {
+        Ok(M::TASK
+            .kits()?
+            .into_iter()
+            .filter(|kit| kit.kit() == family)
+            .collect())
+    }
+
+    /// The task's default ([`ImageTask::default_model`]); a kit's, the
+    /// task's when the kit lists it, else the kit's first listed checkpoint.
+    fn default_model(family: Option<&'static str>) -> BunsenResult<String> {
+        let default = M::TASK.default_model();
+        let Some(family) = family else {
+            return Ok(default.to_string());
+        };
+        let kits = Self::kits(family)?;
+        if kit_named(&kits, default).is_some() {
+            return Ok(default.to_string());
+        }
+        let mut rows = Vec::new();
+        for kit in &kits {
+            rows.extend(kit.rows()?);
+        }
+        rows.first()
+            .map(|(_, row)| row.name.to_string())
+            .ok_or_else(|| BunsenError::policy(format!("the {family} kit lists no checkpoint")))
+    }
+}
+
+/// `images classify`.
+#[derive(Debug)]
+pub struct ImagesClassifyTask;
+
+impl ImagesTaskKind for ImagesClassifyTask {
+    const COMMAND: &'static str = "images classify";
+    const TASK: ImageTask = ImageTask::Classify;
+}
+
+/// `images embed`: classify's checkpoints.
+#[derive(Debug)]
+pub struct ImagesEmbedTask;
+
+impl ImagesTaskKind for ImagesEmbedTask {
+    const COMMAND: &'static str = "images embed";
+    const TASK: ImageTask = ImageTask::Classify;
+}
+
+/// `images detect`.
+#[derive(Debug)]
+pub struct ImagesDetectTask;
+
+impl ImagesTaskKind for ImagesDetectTask {
+    const COMMAND: &'static str = "images detect";
+    const TASK: ImageTask = ImageTask::Detect;
+}
+
+/// `images segment`.
+#[derive(Debug)]
+pub struct ImagesSegmentTask;
+
+impl ImagesTaskKind for ImagesSegmentTask {
+    const COMMAND: &'static str = "images segment";
+    const TASK: ImageTask = ImageTask::Segment;
+}
+
+/// `images depth`.
+#[derive(Debug)]
+pub struct ImagesDepthTask;
+
+impl ImagesTaskKind for ImagesDepthTask {
+    const COMMAND: &'static str = "images depth";
+    const TASK: ImageTask = ImageTask::Depth;
 }

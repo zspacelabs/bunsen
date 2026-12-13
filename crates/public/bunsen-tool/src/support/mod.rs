@@ -1,6 +1,8 @@
 //! What the command trees share: the model choice (bunsen's [`ModelMenu`] and
 //! `bunsen-app`'s [`ChooseArgs`], re-exported here, with the build a command
-//! logs, [`log_build`]), the fetch and list commands' flags, a row's presets
+//! logs, [`log_build`]), a task over its kits' tables and its `list` and
+//! `fetch` commands ([`ModelTask`], [`ModelListCommand`],
+//! [`ModelFetchCommand`]), the fetch and list commands' flags, a row's presets
 //! and a checkpoint's row as the listings print them ([`print_model_row`]),
 //! the `--format` choice ([`Format`], `bunsen-app`'s) and an ordered document
 //! for it to render ([`Value`]), "did you
@@ -21,6 +23,7 @@ mod fetch_args;
 mod input;
 mod list_args;
 mod model_row;
+mod model_task;
 mod presets;
 mod probe_args;
 pub mod testing;
@@ -43,6 +46,7 @@ pub use fetch_args::*;
 pub use input::*;
 pub use list_args::*;
 pub use model_row::*;
+pub use model_task::*;
 pub use presets::*;
 pub use probe_args::*;
 pub use value::*;

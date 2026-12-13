@@ -1,58 +1,54 @@
-//! How `tts` chooses a checkpoint, on the catalog pipeline.
+//! How `tts` chooses a checkpoint: [`SpeechSpeakTask`].
 use bunsen::{
+    data::builds::KitFactory,
     errors::BunsenResult,
     kits::speech::tts::zonos3::pretrained::DEFAULT_ZONOS3_MODEL,
 };
-use bunsen_app::catalog::SelectionFlags;
+use clap::{
+    ValueEnum,
+    builder::PossibleValue,
+};
 
 use crate::{
-    support::{
-        ModelFit,
-        ModelMenu,
-    },
+    support::ModelTask,
     tts::TtsFamily,
 };
 
-/// `tts`'s defaults: each release group's newest weighted first, labeled
-/// `latest`.
-pub const TTS_DEFAULTS: &str = "[{weigh: {by: [{release: latest}]}, as: latest}]";
+/// `speech speak`: every TTS family's checkpoints, the newest release
+/// first.
+#[derive(Debug)]
+pub struct SpeechSpeakTask;
 
-/// `tts`'s menu: every family's listed builds, or `family`'s alone,
-/// [`TTS_DEFAULTS`], and `default`, `family`'s default checkpoint, or,
-/// without one, [`DEFAULT_ZONOS3_MODEL`].
-///
-/// # Errors
-/// As [`TtsFamily::kit`] and its rows.
-pub fn tts_menu(family: Option<TtsFamily>) -> BunsenResult<ModelMenu<TtsFamily>> {
-    let mut builds = Vec::new();
-    for f in TtsFamily::ALL {
-        if family.is_none_or(|family| family == f) {
-            builds.extend(f.kit()?.rows()?.into_iter().map(|(_, row)| (row, f)));
-        }
+impl ModelTask for SpeechSpeakTask {
+    type Family = TtsFamily;
+
+    const COMMAND: &'static str = "speech speak";
+    /// Each release group's newest weighted first, labeled `latest`.
+    const DEFAULTS: &'static str = "[{weigh: {by: [{release: latest}]}, as: latest}]";
+
+    fn families() -> BunsenResult<Vec<TtsFamily>> {
+        Ok(TtsFamily::ALL.to_vec())
     }
-    let default = family.map_or(DEFAULT_ZONOS3_MODEL, TtsFamily::default_model);
-    Ok(ModelMenu::new(
-        "speech speak",
-        TTS_DEFAULTS,
-        default,
-        builds,
-    ))
-}
 
-/// The TTS checkpoint `names` (each `--model`) and `flags` (the selection
-/// and preset flags) choose from [`tts_menu`], held to `fit`
-/// ([`ModelMenu::with_fit`]), as [`ModelMenu::choose`], and its family.
-///
-/// # Errors
-/// As [`ModelMenu::choose`] and [`tts_menu`].
-pub fn choose_tts_model(
-    names: &[String],
-    flags: &SelectionFlags,
-    family: Option<TtsFamily>,
-    fit: Option<ModelFit>,
-) -> BunsenResult<(String, TtsFamily)> {
-    let choice = tts_menu(family)?.with_fit(fit).choose(names, flags)?;
-    Ok((choice.spec(), choice.kind))
+    fn family_name(family: TtsFamily) -> &'static str {
+        family.name()
+    }
+
+    fn family_value(family: TtsFamily) -> PossibleValue {
+        family.to_possible_value().expect("every family is a value")
+    }
+
+    fn kits(family: TtsFamily) -> BunsenResult<Vec<Box<dyn KitFactory>>> {
+        Ok(vec![family.kit()?])
+    }
+
+    /// The family's default checkpoint, or across families
+    /// [`DEFAULT_ZONOS3_MODEL`].
+    fn default_model(family: Option<TtsFamily>) -> BunsenResult<String> {
+        Ok(family
+            .map_or(DEFAULT_ZONOS3_MODEL, TtsFamily::default_model)
+            .to_string())
+    }
 }
 
 #[cfg(test)]
@@ -69,7 +65,10 @@ mod tests {
         family: Option<TtsFamily>,
     ) -> (String, TtsFamily) {
         let choose = choose_args(argv);
-        choose_tts_model(&choose.model, &choose.flags(&[]).unwrap(), family, None).unwrap()
+        let choice =
+            SpeechSpeakTask::choose(family, &choose.model, &choose.flags(&[]).unwrap(), None)
+                .unwrap();
+        (choice.spec(), choice.kind)
     }
 
     /// The default is ZONOS3's, or the family's; every listed checkpoint of

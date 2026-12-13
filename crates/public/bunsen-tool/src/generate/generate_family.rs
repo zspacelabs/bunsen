@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use bunsen::{
+    data::builds::KitFactory,
     errors::{
         BunsenError,
         BunsenResult,
@@ -21,71 +22,74 @@ use bunsen::{
         },
     },
 };
+use clap::{
+    ValueEnum,
+    builder::PossibleValue,
+};
 
 use crate::{
     chat::{
         ChatModel,
         ChatParts,
+        LanguageChatTask,
         LmChat,
         LmFamily,
     },
     generate::PlainText,
-    support::ModelMenu,
+    support::ModelTask,
 };
 
-/// The selection stages every choice but a build named alone goes through:
-/// none, so `--model` and `--select` alone choose.
-pub const GENERATE_DEFAULTS: &str = "[]";
-
-/// The checkpoints `language generate` chooses among: `family`'s builds, or
-/// those of every family that continues text ([`LmFamily::generates`]); the
-/// defaults [`GENERATE_DEFAULTS`]; and `default`, `family`'s, or Olmicro's
-/// 275M.
-///
-/// # Errors
-/// As [`generating_families`] and [`LmFamily::rows`].
-pub fn generate_menu(family: Option<LmFamily>) -> BunsenResult<ModelMenu<LmFamily>> {
-    let mut builds = Vec::new();
-    for family in generating_families(family)? {
-        builds.extend(family.rows()?.into_iter().map(|(_, row)| (row, family)));
-    }
-    let (command, default) = match family {
-        Some(family) => (
-            format!("language generate --family {}", family.name()),
-            generate_default(family),
-        ),
-        None => ("language generate".to_string(), DEFAULT_OLMICRO_MODEL),
-    };
-    Ok(ModelMenu::new(command, GENERATE_DEFAULTS, default, builds))
-}
-
-/// The checkpoint `language generate` continues text with in `family` when
-/// nothing is named: `OLMo`'s is Olmicro's 275M, a base model (its chat
-/// default is `OLMoE`'s instruct model); every other family's, its default.
-pub fn generate_default(family: LmFamily) -> &'static str {
-    match family {
-        LmFamily::Olmo => DEFAULT_OLMICRO_MODEL,
-        family => family.default_model(),
-    }
-}
-
-/// `family`, or every family that continues text
+/// `language generate`: the checkpoints of every family that continues text
 /// ([`LmFamily::generates`]).
-///
-/// # Errors
-/// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for a `family` that
-/// does not continue text (nanochat).
-pub fn generating_families(family: Option<LmFamily>) -> BunsenResult<Vec<LmFamily>> {
-    match family {
-        Some(family) if !family.generates() => Err(BunsenError::policy(format!(
-            "--family {}: its checkpoints chat, and do not continue text",
-            family.name()
-        ))),
-        Some(family) => Ok(vec![family]),
-        None => Ok(LmFamily::ALL
-            .into_iter()
-            .filter(|f| f.generates())
-            .collect()),
+#[derive(Debug)]
+pub struct LanguageGenerateTask;
+
+impl ModelTask for LanguageGenerateTask {
+    type Family = LmFamily;
+
+    const COMMAND: &'static str = "language generate";
+    /// None, so `--model` and `--select` alone choose.
+    const DEFAULTS: &'static str = "[]";
+
+    /// Every family, nanochat's too, so `--family nanochat` is refused by
+    /// [`check_family`](Self::check_family), saying why.
+    fn families() -> BunsenResult<Vec<LmFamily>> {
+        Ok(LmFamily::ALL.to_vec())
+    }
+
+    fn family_name(family: LmFamily) -> &'static str {
+        family.name()
+    }
+
+    fn family_value(family: LmFamily) -> PossibleValue {
+        family.to_possible_value().expect("every family is a value")
+    }
+
+    fn kits(family: LmFamily) -> BunsenResult<Vec<Box<dyn KitFactory>>> {
+        LanguageChatTask::kits(family)
+    }
+
+    /// `OLMo`'s is Olmicro's 275M, a base model (its chat default is
+    /// `OLMoE`'s instruct model); every other family's, its default; across
+    /// families, Olmicro's 275M.
+    fn default_model(family: Option<LmFamily>) -> BunsenResult<String> {
+        Ok(match family {
+            None | Some(LmFamily::Olmo) => DEFAULT_OLMICRO_MODEL,
+            Some(family) => family.default_model(),
+        }
+        .to_string())
+    }
+
+    /// Refuses a family that does not continue text (nanochat).
+    fn check_family(family: LmFamily) -> BunsenResult<()> {
+        if family.generates() {
+            Ok(())
+        } else {
+            Err(BunsenError::policy(format!(
+                "--family {}: its checkpoints chat, and do not continue text",
+                family.name()
+            )))
+        }
     }
 }
 
@@ -124,7 +128,7 @@ mod tests {
     /// menu is its rows, its default its own; nanochat has none.
     #[test]
     fn test_the_menu_and_the_families() {
-        let menu = generate_menu(None).unwrap();
+        let menu = LanguageGenerateTask::menu(None).unwrap();
         assert_eq!(menu.default, DEFAULT_OLMICRO_MODEL);
         for family in LmFamily::ALL.into_iter().filter(|f| f.generates()) {
             let rows = family.rows().unwrap();
@@ -145,12 +149,12 @@ mod tests {
             let choice = menu.choose(&[name.to_string()], &flags).unwrap();
             assert_eq!(choice.kind, family, "{name}");
         }
-        let llama = generate_menu(Some(LmFamily::Llama)).unwrap();
+        let llama = LanguageGenerateTask::menu(Some(LmFamily::Llama)).unwrap();
         assert_eq!(llama.default, LmFamily::Llama.default_model());
-        let olmo = generate_menu(Some(LmFamily::Olmo)).unwrap();
+        let olmo = LanguageGenerateTask::menu(Some(LmFamily::Olmo)).unwrap();
         assert_eq!(olmo.default, DEFAULT_OLMICRO_MODEL);
         assert_eq!(llama.builds.len(), LmFamily::Llama.rows().unwrap().len());
-        assert!(generate_menu(Some(LmFamily::NanoChat)).is_err());
+        assert!(LanguageGenerateTask::menu(Some(LmFamily::NanoChat)).is_err());
     }
 
     /// `--model row@revision` chooses the row at that revision, one its table
@@ -159,7 +163,7 @@ mod tests {
     fn test_a_revision_is_chosen() {
         use crate::support::ChooseArgs;
 
-        let menu = generate_menu(None).unwrap();
+        let menu = LanguageGenerateTask::menu(None).unwrap();
         let flags = ChooseArgs::default().flags(&[]).unwrap();
         let choose = |names: &[&str]| {
             let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();

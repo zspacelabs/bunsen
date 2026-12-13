@@ -5,7 +5,6 @@ use std::sync::Arc;
 use bunsen::{
     data::{
         builds::{
-            BuildProvider,
             BuildSummary,
             KitFactory,
             LookupExpr,
@@ -166,22 +165,6 @@ impl LmFamily {
             .into_iter()
             .filter(|kit| kit.kit() == self.kit())
             .collect())
-    }
-
-    /// The family's providers, in search order, each once.
-    ///
-    /// # Errors
-    /// As [`kits`](Self::kits).
-    pub fn providers(self) -> BunsenResult<Vec<Arc<dyn BuildProvider>>> {
-        let mut providers: Vec<Arc<dyn BuildProvider>> = Vec::new();
-        for kit in self.kits()? {
-            for provider in kit.providers() {
-                if !providers.iter().any(|p| p.name() == provider.name()) {
-                    providers.push(provider);
-                }
-            }
-        }
-        Ok(providers)
     }
 
     /// The family's checkpoints by name: each entry's rows, by id.

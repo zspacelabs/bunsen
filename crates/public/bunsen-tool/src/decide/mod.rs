@@ -4,8 +4,8 @@
 //!
 //! - [`DecideCommandGroup`]: the `language decide` command tree, `language
 //!   decide <run|list|fetch>`.
-//! - [`choose_decide_model`]: the checkpoint `--model` and the selection flags
-//!   choose among Laya's builds ([`decide_menu`]).
+//! - [`LanguageDecideTask`]: the checkpoints `--model` and the selection flags
+//!   choose among, Laya's builds.
 
 mod decide_command_group;
 mod decide_select;

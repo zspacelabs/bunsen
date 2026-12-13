@@ -3,10 +3,15 @@
 use bunsen::errors::BunsenResult;
 
 use super::{
-    chat_fetch::ChatFetchCommand,
-    chat_list::ChatListCommand,
     chat_repl::ChatReplCommand,
     chat_run::ChatRunCommand,
+};
+use crate::{
+    chat::LanguageChatTask,
+    support::{
+        ModelFetchCommand,
+        ModelListCommand,
+    },
 };
 
 /// `bunsen-tool language chat`'s commands: `<list|fetch|run|repl>`, over a
@@ -24,12 +29,12 @@ pub(super) enum ChatSubCommand {
     ///
     /// Each one's origin, and each of its files' path in its repo and whether
     /// it is cached.
-    List(ChatListCommand),
+    List(ModelListCommand<LanguageChatTask>),
 
     /// Brings every file of the named checkpoints into the weights cache.
     ///
     /// Each name is its own family's, or `--family`'s.
-    Fetch(ChatFetchCommand),
+    Fetch(ModelFetchCommand<LanguageChatTask>),
 
     /// Answers one prompt, from the command line or stdin.
     ///

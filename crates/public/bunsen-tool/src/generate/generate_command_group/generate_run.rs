@@ -25,11 +25,12 @@ use crate::{
         search_config,
     },
     generate::{
-        generate_menu,
+        LanguageGenerateTask,
         text_model,
     },
     support::{
         ChooseArgs,
+        ModelTask,
         log_build,
         text_or_stdin,
     },
@@ -77,7 +78,7 @@ impl GenerateRunCommand {
         self.run
             .init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         if self.choose.answer_early_on(
-            || generate_menu(self.family),
+            || LanguageGenerateTask::menu(self.family),
             &self.run.device,
             self.run.load_policy(),
             &[],
@@ -92,7 +93,7 @@ impl GenerateRunCommand {
         } = self.run.open()?;
         self.sampling.seed_device(&device);
         let chosen = self.choose.choose(
-            generate_menu(self.family)?,
+            LanguageGenerateTask::menu(self.family)?,
             &[],
             self.choose.fit(&device, policy),
         )?;

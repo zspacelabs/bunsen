@@ -56,11 +56,13 @@ use bunsen_app::{
 use log::LevelFilter;
 
 use crate::{
-    support::ChooseArgs,
+    support::{
+        ChooseArgs,
+        ModelTask,
+    },
     tts::{
+        SpeechSpeakTask,
         TtsFamily,
-        choose_tts_model,
-        tts_menu,
         voice_files,
     },
 };
@@ -112,20 +114,23 @@ impl TtsVoicesCommand {
         self.logging
             .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         let policy = self.precision.load_policy();
-        if self
-            .choose
-            .answer_early_on(|| tts_menu(self.family), &self.device, policy, &[])?
-        {
+        if self.choose.answer_early_on(
+            || SpeechSpeakTask::menu(self.family),
+            &self.device,
+            policy,
+            &[],
+        )? {
             return Ok(());
         }
         let cache = self.cache.init()?;
         let flags = self.choose.flags(&[])?;
-        let (model, family) = choose_tts_model(
+        let choice = SpeechSpeakTask::choose(
+            self.family,
             &self.choose.model,
             &flags,
-            self.family,
             self.choose.open_fit(&self.device, policy)?,
         )?;
+        let (model, family) = (choice.spec(), choice.kind);
         let voices = match family {
             TtsFamily::Zonos3 => self.zonos3_voices(&model, &cache)?,
             TtsFamily::Qwen3Tts => self.qwen3_tts_voices(&model, &cache)?,

@@ -36,15 +36,16 @@ use crate::{
         ChatSession,
         ChatSessionConfig,
         ChatThinkFlags,
+        LanguageChatTask,
         LmFamily,
         SamplingArgs,
-        chat_menu,
         search_config,
     },
     support::{
         ChooseArgs,
         Chosen,
         ModelFit,
+        ModelTask,
     },
 };
 
@@ -111,15 +112,16 @@ impl ChatGenerateFlags {
     /// The checkpoint these flags choose, with `presets` (the family flags'
     /// own, such as `--think`'s) among the presets, and every preset to
     /// apply: within `family` (its default when nothing is named),
-    /// or outside `family` across every family ([`choose_checkpoint`]); held to
-    /// `fit`, the device's, when the device is open.
+    /// or outside `family` across every family ([`LanguageChatTask::menu`]);
+    /// held to `fit`, the device's, when the device is open.
     pub(super) fn checkpoint(
         &self,
         family: Option<LmFamily>,
         presets: &[(&str, &str)],
         fit: Option<ModelFit>,
     ) -> BunsenResult<Chosen<LmFamily>> {
-        self.choose.choose(chat_menu(family)?, presets, fit)
+        self.choose
+            .choose(LanguageChatTask::menu(family)?, presets, fit)
     }
 
     /// Answers `--select-help` and `--model list` over `family`'s menu (every
@@ -131,7 +133,7 @@ impl ChatGenerateFlags {
         presets: &[(&str, &str)],
     ) -> BunsenResult<bool> {
         self.choose.answer_early_on(
-            || chat_menu(family),
+            || LanguageChatTask::menu(family),
             &self.run.device,
             self.run.load_policy(),
             presets,

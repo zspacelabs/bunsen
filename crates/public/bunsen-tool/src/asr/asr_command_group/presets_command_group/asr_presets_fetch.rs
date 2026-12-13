@@ -8,7 +8,6 @@ use bunsen::{
 use crate::{
     asr::{
         AsrFamily,
-        AsrKit,
         Emission,
         Mode,
         construct_config,
@@ -16,7 +15,6 @@ use crate::{
     },
     support::{
         FetchArgs,
-        fetch_fitting,
         print_fetched,
     },
 };
@@ -54,12 +52,12 @@ impl AsrPresetsFetchCommand {
         // The presets chose the models, held to the fit already.
         let mut out = std::io::stdout().lock();
         for (family, model) in models {
-            let (id, loaded) = AsrKit::Asr(family).fetch(&model, None, &cache)?;
+            let (id, loaded) = family.kit()?.fetch(&model, &cache)?;
             print_fetched(&mut out, &id, &loaded, self.fetch.verify)?;
         }
         if vad {
             let vad_model = &construct_config().vad;
-            let (id, loaded) = fetch_fitting(&default_silero_factory()?, vad_model, None, &cache)?;
+            let (id, loaded) = default_silero_factory()?.fetch(vad_model, &cache)?;
             print_fetched(&mut out, &id, &loaded, self.fetch.verify)?;
         }
         Ok(())

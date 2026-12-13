@@ -1,66 +1,73 @@
-//! How the chat commands choose a checkpoint, on the catalog pipeline.
-use bunsen::errors::BunsenResult;
-use bunsen_app::catalog::SelectionFlags;
+//! How the chat commands choose a checkpoint: [`LanguageChatTask`].
+use bunsen::{
+    data::builds::KitFactory,
+    errors::BunsenResult,
+};
+use clap::{
+    ValueEnum,
+    builder::PossibleValue,
+};
 
 use crate::{
     chat::LmFamily,
-    support::{
-        ModelFit,
-        ModelMenu,
-    },
+    support::ModelTask,
 };
 
-/// The chat commands' defaults: a tuned model (`keep: instruct`, labeled
-/// `instruct`), and each release group's newest weighted first (`release:
-/// latest`, labeled `latest`).
-pub const CHAT_DEFAULTS: &str =
-    "[{keep: instruct, as: instruct}, {weigh: {by: [{release: latest}]}, as: latest}]";
+/// `language chat`: every language model family's checkpoints, a tuned
+/// model of the newest release first.
+#[derive(Debug)]
+pub struct LanguageChatTask;
 
-/// The chat commands' menu, within `family` or across every family: its
-/// builds, [`CHAT_DEFAULTS`], and `default`, the family's default checkpoint
-/// ([`LmFamily::default_model`]), or across families Qwen3's.
-///
-/// # Errors
-/// As [`LmFamily::rows`].
-pub fn chat_menu(family: Option<LmFamily>) -> BunsenResult<ModelMenu<LmFamily>> {
-    let families: Vec<LmFamily> = match family {
-        Some(family) => vec![family],
-        None => LmFamily::ALL.to_vec(),
-    };
-    let mut builds = Vec::new();
-    for family in families {
-        builds.extend(family.rows()?.into_iter().map(|(_, row)| (row, family)));
+impl ModelTask for LanguageChatTask {
+    type Family = LmFamily;
+
+    const COMMAND: &'static str = "language chat";
+    /// A tuned model (`keep: instruct`, labeled `instruct`), and each release
+    /// group's newest weighted first (`release: latest`, labeled `latest`).
+    const DEFAULTS: &'static str =
+        "[{keep: instruct, as: instruct}, {weigh: {by: [{release: latest}]}, as: latest}]";
+
+    fn families() -> BunsenResult<Vec<LmFamily>> {
+        Ok(LmFamily::ALL.to_vec())
     }
-    let command = match family {
-        Some(family) => format!("language chat --family {}", family.name()),
-        None => "language chat".to_string(),
-    };
-    let default = family.unwrap_or(LmFamily::Qwen3).default_model();
-    Ok(ModelMenu::new(command, CHAT_DEFAULTS, default, builds))
-}
 
-/// The checkpoint `names` (each `--model`) and `flags` (the selection and
-/// preset flags) choose from [`chat_menu`], held to `fit`
-/// ([`ModelMenu::with_fit`]), as [`ModelMenu::choose`], and its family.
-///
-/// # Errors
-/// As [`ModelMenu::choose`] and [`chat_menu`].
-pub fn choose_checkpoint(
-    family: Option<LmFamily>,
-    names: &[String],
-    flags: &SelectionFlags,
-    fit: Option<ModelFit>,
-) -> BunsenResult<(LmFamily, String)> {
-    let choice = chat_menu(family)?.with_fit(fit).choose(names, flags)?;
-    Ok((choice.kind, choice.spec()))
+    fn family_name(family: LmFamily) -> &'static str {
+        family.name()
+    }
+
+    fn family_value(family: LmFamily) -> PossibleValue {
+        family.to_possible_value().expect("every family is a value")
+    }
+
+    fn kits(family: LmFamily) -> BunsenResult<Vec<Box<dyn KitFactory>>> {
+        Ok(family
+            .kits()?
+            .into_iter()
+            .map(|kit| -> Box<dyn KitFactory> { kit })
+            .collect())
+    }
+
+    /// The family's default checkpoint ([`LmFamily::default_model`]), or
+    /// across families Qwen3's.
+    fn default_model(family: Option<LmFamily>) -> BunsenResult<String> {
+        Ok(family
+            .unwrap_or(LmFamily::Qwen3)
+            .default_model()
+            .to_string())
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use bunsen_app::catalog::SelectionFlags;
+
     use super::*;
-    use crate::support::testing::{
-        card_24gb,
-        choose_args,
+    use crate::support::{
+        ModelFit,
+        testing::{
+            card_24gb,
+            choose_args,
+        },
     };
 
     fn choose_with(
@@ -77,7 +84,8 @@ mod tests {
         fit: Option<ModelFit>,
     ) -> BunsenResult<(LmFamily, String)> {
         let choose = choose_args(argv);
-        choose_checkpoint(family, &choose.model, &choose.flags(&[])?, fit)
+        let choice = LanguageChatTask::choose(family, &choose.model, &choose.flags(&[])?, fit)?;
+        Ok((choice.kind, choice.spec()))
     }
 
     /// On a 24 GB device that loads bf16 widened to f32 (wgpu), the largest
@@ -128,7 +136,13 @@ mod tests {
         let card = Some(card_24gb());
         let choose = choose_args(&["--select", "{keep: {thinking: {eq: always}}}"]);
         let flags = choose.flags(&[]).unwrap();
-        let list = |fit| chat_menu(None).unwrap().with_fit(fit).list(&flags).unwrap();
+        let list = |fit| {
+            LanguageChatTask::menu(None)
+                .unwrap()
+                .with_fit(fit)
+                .list(&flags)
+                .unwrap()
+        };
         let kept = |text: &str| -> Vec<String> {
             text.split("# left out")
                 .next()
@@ -168,7 +182,7 @@ mod tests {
             widens_half: true,
         };
         let flags = choose_args(&[]).flags(&[]).unwrap();
-        let error = chat_menu(None)
+        let error = LanguageChatTask::menu(None)
             .unwrap()
             .with_fit(Some(tiny))
             .choose(&[], &flags)
@@ -300,7 +314,7 @@ mod tests {
     /// with why, and a `--select` narrowing it.
     #[test]
     fn test_list() {
-        let menu = chat_menu(None).unwrap();
+        let menu = LanguageChatTask::menu(None).unwrap();
         let all = menu.list(&SelectionFlags::default()).unwrap();
         let total = menu.builds.len();
         assert!(all.starts_with("# language chat: "), "{all}");
@@ -316,7 +330,7 @@ mod tests {
         let kept = gemma.lines().next().unwrap();
         let count = LmFamily::Gemma.rows().unwrap().len();
         assert!(kept.contains(&format!(": {count} of {total}")), "{gemma}");
-        let one = chat_menu(Some(LmFamily::Gemma)).unwrap();
+        let one = LanguageChatTask::menu(Some(LmFamily::Gemma)).unwrap();
         assert!(
             one.list(&SelectionFlags::default())
                 .unwrap()
