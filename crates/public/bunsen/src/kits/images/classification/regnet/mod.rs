@@ -15,8 +15,8 @@
 //! [`pretrained`] turns names into loaded models.
 //! The built-in catalog's architecture classes, each a
 //! [`RegNetContractConfig`], name the geometries, by timm's architecture names,
-//! generated from timm's own configs (`tools/gen_regnet_prefabs.py`), and
-//! [`default_regnet_factory`](pretrained::default_regnet_factory) is the
+//! generated from timm's own configs (by `tools/gen_regnet_prefabs.py`, a
+//! script in git history at 56c79ebb), and [`default_regnet_factory`](pretrained::default_regnet_factory) is the
 //! index of timm's hub repos (`timm/regnety_032.ra_in1k`).
 //!
 //! # The model

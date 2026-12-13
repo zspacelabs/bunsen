@@ -12,7 +12,7 @@
 //! The built-in catalog's architecture classes, each a
 //! [`ResNetV2ContractConfig`], name the geometries, by timm's architecture
 //! names, generated from timm's own entrypoints
-//! (`tools/gen_resnetv2_prefabs.py`), and [`default_resnetv2_factory`](pretrained::default_resnetv2_factory) is the
+//! (by `tools/gen_resnetv2_prefabs.py`, a script in git history at 56c79ebb), and [`default_resnetv2_factory`](pretrained::default_resnetv2_factory) is the
 //! index of timm's hub repos (`timm/resnetv2_50x1_bit.goog_in21k_ft_in1k`).
 //!
 //! # The model
