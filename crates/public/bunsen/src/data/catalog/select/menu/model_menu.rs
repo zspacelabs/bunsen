@@ -19,12 +19,16 @@ use super::{
 };
 use crate::{
     data::{
-        builds::CATALOG,
+        builds::{
+            CATALOG,
+            LookupExpr,
+        },
         catalog::{
             BunsenCatalogStack,
             CatalogErrorExt,
             CatalogName,
             ResolvedBuild,
+            presets::PresetSelection,
             process::process_catalog,
             revisions::{
                 REVISION_SEP,
@@ -83,7 +87,8 @@ pub struct ModelMenu<K = ()> {
     pub fit: Option<ModelFit>,
 }
 
-/// What `--model` and the selection flags chose: a build of the menu.
+/// What `--model` and the selection flags chose: a build of the menu, and
+/// the presets and patch asked of it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ModelChoice<K = ()> {
     /// The build's full name.
@@ -93,15 +98,28 @@ pub struct ModelChoice<K = ()> {
     pub revision: Option<String>,
     /// The build's kind.
     pub kind: K,
+    /// The presets asked of it, the `--model` expressions' then the flags',
+    /// and the patch, the expressions' then the `--patch`es, merged in order
+    /// ([`SelectionFlags::behind_expressions`]).
+    pub selection: PresetSelection,
 }
 
 impl<K> ModelChoice<K> {
-    /// The name a factory loads: the build's full name, `row@revision` at a
-    /// revision.
+    /// The build's name as a factory finds its files: the full name,
+    /// `row@revision` at a revision.
     pub fn spec(&self) -> String {
         match &self.revision {
             None => self.name.to_string(),
             Some(revision) => format!("{}{REVISION_SEP}{revision}", self.name),
+        }
+    }
+
+    /// The lookup expression that loads it: [`spec`](Self::spec) with the
+    /// [`selection`](Self::selection) on it (`qwen/qwen3/qwen3-4b[thinking]`).
+    pub fn expr(&self) -> LookupExpr {
+        LookupExpr {
+            name: self.spec(),
+            selection: self.selection.clone(),
         }
     }
 }
@@ -175,6 +193,12 @@ impl<K: Copy> ModelMenu<K> {
 
     /// The model `names` (each `--model`) and `flags` choose:
     ///
+    /// - each name is a lookup expression, `name[presets]{patch}`
+    ///   ([`LookupExpr`]): its name is chosen among the builds, and its presets
+    ///   and patch go before the flags'
+    ///   ([`SelectionFlags::behind_expressions`]), the presets keeping only the
+    ///   builds that offer them, as `--preset`s do, and with the patch, asked
+    ///   of the choice ([`ModelChoice::selection`]);
     /// - no name is [`DEFAULT_SELECTION`];
     /// - `catalog:` before a name is dropped, its rows being the builds chosen
     ///   among;
@@ -187,7 +211,8 @@ impl<K: Copy> ModelMenu<K> {
     ///
     /// # Errors
     /// [`Policy`](crate::errors::BunsenErrorKind::Policy) for
-    /// [`LIST_MODELS`] among the names, a revision beside other names,
+    /// [`LIST_MODELS`] among the names, a name that is not a lookup
+    /// expression ([`LookupExpr::parse`]), a revision beside other names,
     /// or one the chosen build has not; as
     /// [`choose_fitting`], whose errors name the stages that left nothing
     /// (and the device's fit, where it removed builds); as
@@ -197,10 +222,15 @@ impl<K: Copy> ModelMenu<K> {
         names: &[String],
         flags: &SelectionFlags,
     ) -> BunsenResult<ModelChoice<K>> {
-        let mut names = names.to_vec();
         if names.iter().any(|n| n == LIST_MODELS) {
             return Err(list_is_alone());
         }
+        let exprs = names
+            .iter()
+            .map(|n| LookupExpr::parse(n))
+            .collect::<BunsenResult<Vec<_>>>()?;
+        let flags = flags.behind_expressions(&exprs);
+        let mut names: Vec<String> = exprs.into_iter().map(|e| e.name).collect();
         for name in &mut names {
             if let Some(rest) = name.strip_prefix(CATALOG).and_then(|r| r.strip_prefix(':')) {
                 *name = rest.to_string();
@@ -261,6 +291,7 @@ impl<K: Copy> ModelMenu<K> {
             name,
             revision,
             kind: self.kinds[index],
+            selection: flags.presets,
         })
     }
 
@@ -383,5 +414,113 @@ pub fn log_choice(
         log::info!("chose {chosen}");
     } else {
         log::info!("chose {chosen}: {}", why.join("; "));
+    }
+}
+
+#[cfg(all(test, feature = "kits"))]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::kits::language::generation::{
+        olmo::pretrained::default_olmicro_factory,
+        qwen3::pretrained::default_qwen3_factory,
+    };
+
+    /// A menu of Qwen3's and Olmicro's builds, with no defaults.
+    fn menu() -> ModelMenu {
+        let mut builds = Vec::new();
+        for (_, row) in default_qwen3_factory().unwrap().list() {
+            builds.push((row, ()));
+        }
+        for (_, row) in default_olmicro_factory().unwrap().list() {
+            builds.push((row, ()));
+        }
+        ModelMenu::new("test", "[]", "qwen/qwen3/qwen3-0.6b", builds)
+    }
+
+    fn choose(names: &[&str]) -> BunsenResult<ModelChoice> {
+        let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
+        menu().choose(&names, &SelectionFlags::default())
+    }
+
+    /// Whether the menu's build `name` offers the preset `preset`.
+    fn offers(
+        name: &CatalogName,
+        preset: &str,
+    ) -> bool {
+        menu()
+            .builds
+            .iter()
+            .find(|b| &b.name == name)
+            .is_some_and(|b| b.presets.presets.iter().any(|p| p.name == preset))
+    }
+
+    /// A `--model` is a lookup expression: its name is chosen, and its
+    /// presets and patch are asked of the choice, which loads as
+    /// [`ModelChoice::expr`].
+    #[test]
+    fn test_an_expression_chooses_its_name() {
+        let boxed = choose(&["qwen3-4b[thinking]"]).unwrap();
+        assert_eq!(boxed.name.to_string(), "qwen/qwen3/qwen3-4b");
+        assert_eq!(boxed.selection, PresetSelection::of(["thinking"]));
+        assert_eq!(boxed.expr().to_string(), "qwen/qwen3/qwen3-4b[thinking]");
+
+        let patched = choose(&["qwen3-4b{generation: {sampling: {temperature: 0.6}}}"]).unwrap();
+        assert_eq!(patched.spec(), "qwen/qwen3/qwen3-4b");
+        assert_eq!(
+            patched.selection.patch,
+            Some(json!({"generation": {"sampling": {"temperature": 0.6}}}))
+        );
+
+        let both = choose(&["olmicro-275m-base@stage1-step0001000[no-thinking]{a: 1}"]).unwrap();
+        assert_eq!(both.revision.as_deref(), Some("stage1-step0001000"));
+        assert_eq!(
+            both.expr().to_string(),
+            "allenai/olmicro/olmicro-275m-base@stage1-step0001000[no-thinking]{a: 1}"
+        );
+        assert_eq!(
+            both.spec(),
+            "allenai/olmicro/olmicro-275m-base@stage1-step0001000"
+        );
+    }
+
+    /// An expression's presets narrow a group to the builds that offer them,
+    /// as `--preset` does: no Olmicro thinks.
+    #[test]
+    fn test_presets_narrow_a_group() {
+        let thinking = choose(&["qwen3[thinking]"]).unwrap();
+        assert!(offers(&thinking.name, "thinking"), "{}", thinking.name);
+        assert!(choose(&["allenai/olmicro[no-thinking]"]).is_ok());
+        assert!(choose(&["allenai/olmicro[thinking]"]).is_err());
+    }
+
+    /// Several names are one `from`: their presets and patches merge in
+    /// order, and the flags' come after them.
+    #[test]
+    fn test_several_expressions_merge() {
+        let names: Vec<String> = ["qwen3-4b[thinking]{a: 1, b: 1}", "qwen3-8b{a: 2}"]
+            .iter()
+            .map(|n| n.to_string())
+            .collect();
+        let mut flags = SelectionFlags::default();
+        flags.presets.patch = Some(json!({"b": 3}));
+        let choice = menu().choose(&names, &flags).unwrap();
+        assert!(
+            ["qwen/qwen3/qwen3-4b", "qwen/qwen3/qwen3-8b"].contains(&choice.spec().as_str()),
+            "{}",
+            choice.spec()
+        );
+        assert_eq!(choice.selection.presets, ["thinking"]);
+        assert_eq!(choice.selection.patch, Some(json!({"a": 2, "b": 3})));
+    }
+
+    /// A name that is not a lookup expression is refused, and `--model list`
+    /// still stands alone.
+    #[test]
+    fn test_refusals() {
+        assert!(choose(&["qwen3-4b[thinking"]).is_err());
+        assert!(choose(&["qwen3-4b{a: 1}{b: 2}"]).is_err());
+        assert!(choose(&["list", "qwen3"]).is_err());
     }
 }

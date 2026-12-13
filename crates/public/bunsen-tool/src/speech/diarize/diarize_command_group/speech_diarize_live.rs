@@ -10,6 +10,7 @@ use bunsen::{
     },
 };
 use bunsen_app::{
+    choose::run_model_help,
     logging::{
         LevelFilter,
         LogPolicy,
@@ -26,8 +27,14 @@ use super::{
     },
 };
 use crate::{
-    speech::SpeechFormat,
-    support::CaptureArgs,
+    speech::{
+        SpeechFormat,
+        diarize::SpeechDiarizeTask,
+    },
+    support::{
+        CaptureArgs,
+        ModelTask,
+    },
 };
 
 /// Diarizes the microphone: each speaker turn printed as it closes, as a
@@ -37,6 +44,7 @@ use crate::{
 /// as `<family> live` opens it; Ctrl-C, or `--seconds`, ends the stream
 /// cleanly, closing the turns still open.
 #[derive(clap::Args, Debug)]
+#[command(after_long_help = run_model_help(<SpeechDiarizeTask as ModelTask>::EXAMPLES))]
 pub struct SpeechDiarizeLiveCommand {
     #[clap(flatten)]
     pub run: ModelRunArgs,

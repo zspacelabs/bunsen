@@ -35,6 +35,7 @@ use bunsen::{
 };
 use bunsen_app::{
     cache::WeightsCacheArgs,
+    choose::run_model_help,
     device::BackendArgs,
     logging::{
         LogArgs,
@@ -58,6 +59,7 @@ use crate::{
 
 /// Lists a checkpoint's stock voices.
 #[derive(clap::Args, Debug)]
+#[command(after_long_help = run_model_help(<SpeechSpeakTask as ModelTask>::EXAMPLES))]
 pub struct SpeechSpeakVoicesCommand {
     #[clap(flatten)]
     logging: LogArgs,

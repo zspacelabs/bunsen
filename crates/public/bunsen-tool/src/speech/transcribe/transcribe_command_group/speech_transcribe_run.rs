@@ -1,12 +1,17 @@
 //! `speech transcribe run`.
 
 use bunsen::errors::BunsenResult;
+use bunsen_app::choose::expr_model_help;
 
-use crate::speech::transcribe::{
-    AsrConstructArgs,
-    AsrTranscribeIo,
-    Mode,
-    whisper::WhisperFlags,
+use crate::{
+    speech::transcribe::{
+        AsrConstructArgs,
+        AsrTranscribeIo,
+        Mode,
+        SpeechTranscribeTask,
+        whisper::WhisperFlags,
+    },
+    support::ModelTask,
 };
 
 /// Transcribes audio files with a preset's model for files, or with
@@ -20,6 +25,7 @@ use crate::speech::transcribe::{
 /// transcript took. `--format json` records the preset and its recipe with each
 /// transcript.
 #[derive(clap::Args, Debug)]
+#[command(after_long_help = expr_model_help(<SpeechTranscribeTask as ModelTask>::EXAMPLES))]
 pub struct SpeechTranscribeRunCommand {
     #[clap(flatten)]
     pub preset: AsrConstructArgs,

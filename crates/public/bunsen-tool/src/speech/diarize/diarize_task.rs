@@ -11,6 +11,7 @@ use bunsen::{
         },
     },
 };
+use bunsen_app::choose::ModelExample;
 
 use crate::support::ModelTask;
 
@@ -24,6 +25,20 @@ impl ModelTask for SpeechDiarizeTask {
     const COMMAND: &'static str = "speech diarize";
     /// None, so `--model` alone chooses.
     const DEFAULTS: &'static str = "[]";
+    const EXAMPLES: &'static [ModelExample] = &[
+        ModelExample {
+            model: "nemotron-3-diarization",
+            what: "Nemotron's speaker diarizer",
+        },
+        ModelExample {
+            model: "nemotron-3-diarization[offline]",
+            what: "Nemotron's diarizer, its most accurate preset, for files",
+        },
+        ModelExample {
+            model: "diar_streaming_sortformer_4spk-v2[low]",
+            what: "Sortformer v2, at about a second's latency",
+        },
+    ];
 
     fn families() -> BunsenResult<Vec<()>> {
         Ok(vec![()])

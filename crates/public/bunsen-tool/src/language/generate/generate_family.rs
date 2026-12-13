@@ -22,6 +22,7 @@ use bunsen::{
         },
     },
 };
+use bunsen_app::choose::ModelExample;
 use clap::{
     ValueEnum,
     builder::PossibleValue,
@@ -52,6 +53,20 @@ impl ModelTask for LanguageGenerateTask {
     const COMMAND: &'static str = "language generate";
     /// None, so `--model` and `--select` alone choose.
     const DEFAULTS: &'static str = "[]";
+    const EXAMPLES: &'static [ModelExample] = &[
+        ModelExample {
+            model: "allenai/olmicro",
+            what: "an Olmicro base model",
+        },
+        ModelExample {
+            model: "olmicro-275m-base@stage1-step0001000",
+            what: "Olmicro 275M at an early training checkpoint",
+        },
+        ModelExample {
+            model: "qwen3-4b-base",
+            what: "Qwen3 4B's base model",
+        },
+    ];
 
     /// Every family, nanochat's too, so `--family nanochat` is refused by
     /// [`check_family`](Self::check_family), saying why.

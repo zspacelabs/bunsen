@@ -1,17 +1,23 @@
 //! `language chat repl`.
 
 use bunsen::errors::BunsenResult;
+use bunsen_app::choose::run_model_help;
 
 use crate::{
     language::chat::{
         ChatGenerateFlags,
         ChatThinkFlags,
+        LanguageChatTask,
     },
-    support::log_build,
+    support::{
+        ModelTask,
+        log_build,
+    },
 };
 
 /// Holds a conversation on stdin.
 #[derive(clap::Args, Debug)]
+#[command(after_long_help = run_model_help(<LanguageChatTask as ModelTask>::EXAMPLES))]
 pub struct LanguageChatReplCommand {
     #[clap(flatten)]
     flags: ChatGenerateFlags,

@@ -18,7 +18,10 @@ use bunsen::{
         try_estimate_depth_files,
     },
 };
-use bunsen_app::run::ModelRun;
+use bunsen_app::{
+    choose::run_model_help,
+    run::ModelRun,
+};
 use serde::Serialize;
 
 use crate::{
@@ -34,11 +37,15 @@ use crate::{
             write_png,
         },
     },
-    support::Format,
+    support::{
+        Format,
+        ModelTask,
+    },
 };
 
 /// Estimates each pixel's depth in image files, in metres.
 #[derive(clap::Args, Debug)]
+#[command(after_long_help = run_model_help(<ImagesDepthTask as ModelTask>::EXAMPLES))]
 pub struct ImagesDepthRunCommand {
     #[clap(flatten)]
     run: ImagesRunArgs<ImagesDepthTask>,

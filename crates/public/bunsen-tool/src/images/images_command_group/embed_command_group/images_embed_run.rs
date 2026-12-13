@@ -9,20 +9,27 @@ use bunsen::{
     },
     kits::images::support::eval::try_load_eval_batch,
 };
-use bunsen_app::run::ModelRun;
+use bunsen_app::{
+    choose::run_model_help,
+    run::ModelRun,
+};
 
-use crate::images::{
-    ImagesEmbedTask,
-    load_image_model,
-    output::{
-        ImagesRun,
-        ImagesRunArgs,
-        write_f32_safetensors,
+use crate::{
+    images::{
+        ImagesEmbedTask,
+        load_image_model,
+        output::{
+            ImagesRun,
+            ImagesRunArgs,
+            write_f32_safetensors,
+        },
     },
+    support::ModelTask,
 };
 
 /// Embeds image files.
 #[derive(clap::Args, Debug)]
+#[command(after_long_help = run_model_help(<ImagesEmbedTask as ModelTask>::EXAMPLES))]
 pub struct ImagesEmbedRunCommand {
     #[clap(flatten)]
     run: ImagesRunArgs<ImagesEmbedTask>,
