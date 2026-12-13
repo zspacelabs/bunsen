@@ -3327,7 +3327,8 @@ A base model has no chat template: `language generate run` encodes the prompt as
 (its BOS, for a Llama) and streams the continuation, until a stop token or `--max-new-tokens`. Any text family's
 checkpoint runs (Olmicro by default; an OLMoE, a Llama, Qwen or Gemma); a row's training checkpoints are its revisions,
 `row@revision` (`bunsen-tool catalog revisions allenai/olmicro/olmicro-275m-base` lists them). `language generate list`
-and `fetch` are the checkpoints that continue text, `--family` one family's.
+and `fetch` are the checkpoints that continue text, `--family` one family's. It decodes as chat does: the sampling
+flags, `--stats`, `--context` and `--kv-storage`.
 
 ## language decide: typed questions answered by Laya
 
