@@ -7,7 +7,7 @@ yolo-depth-estimator:
     in the geometry its build states.
   $resources:
     checkpoint:
-      $format: [pytorch fp16]
+      $format: [pytorch]
       $description: >-
         The release file: a pickle whose `model` is the pickled depth estimator, its calibration
         among its buffers.

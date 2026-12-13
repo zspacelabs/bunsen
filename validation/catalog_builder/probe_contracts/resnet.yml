@@ -3128,7 +3128,7 @@ torchvision:
     checkpoint:
       $kind: resource
       $file: resnet18-f37072fd.pth
-      $format: pytorch fp32
+      $format: pytorch
       $sha256: f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec
       $dtype: float32
       $sources:
@@ -3187,7 +3187,7 @@ torchvision:
     checkpoint:
       $kind: resource
       $file: resnet34-b627a593.pth
-      $format: pytorch fp32
+      $format: pytorch
       $sha256: b627a593bcbe140c234610266fe4f8ae95ea42fc881d091c9b6052e6b1d0590f
       $dtype: float32
       $sources:
@@ -3249,7 +3249,7 @@ torchvision:
     checkpoint:
       $kind: resource
       $file: resnet50-0676ba61.pth
-      $format: pytorch fp32
+      $format: pytorch
       $sha256: 0676ba61b6795bbe1773cffd859882e5e297624d384b6993f7c9e683e722fb8a
       $dtype: float32
       $sources:
@@ -3311,7 +3311,7 @@ torchvision:
     checkpoint:
       $kind: resource
       $file: resnet101-63fe2227.pth
-      $format: pytorch fp32
+      $format: pytorch
       $sha256: 63fe2227b86e8f1f2063f43a75c84d195911b6a0eace650907dd3dc62dd49a0a
       $dtype: float32
       $sources:
@@ -3373,7 +3373,7 @@ torchvision:
     checkpoint:
       $kind: resource
       $file: resnet152-394f9c45.pth
-      $format: pytorch fp32
+      $format: pytorch
       $sha256: 394f9c45966e3651a89bbb78a48410a6755854ce4a5ab64927cf1c7247f85e58
       $dtype: float32
       $sources:

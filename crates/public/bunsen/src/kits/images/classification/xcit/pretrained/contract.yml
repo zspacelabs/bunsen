@@ -7,7 +7,7 @@ xcit-classifier:
     repo's PyTorch state dict) and `config.json`.
   $resources:
     checkpoint:
-      $format: [safetensors, pytorch fp32]
+      $format: [safetensors, pytorch]
       $description: "The state dict: a timm hub repo's `model.safetensors`, or an older repo's
         `pytorch_model.bin`."
     config:

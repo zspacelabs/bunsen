@@ -1254,7 +1254,7 @@ timm:
     checkpoint:
       $kind: resource
       $file: pytorch_model.bin
-      $format: pytorch fp32
+      $format: pytorch
     config:
       $kind: resource
       $file: config.json
@@ -1568,7 +1568,7 @@ timm:
     checkpoint:
       $kind: resource
       $file: pytorch_model.bin
-      $format: pytorch fp32
+      $format: pytorch
     config:
       $kind: resource
       $file: config.json
@@ -1988,7 +1988,7 @@ timm:
     checkpoint:
       $kind: resource
       $file: pytorch_model.bin
-      $format: pytorch fp32
+      $format: pytorch
     config:
       $kind: resource
       $file: config.json

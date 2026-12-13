@@ -60,7 +60,7 @@ $contracts:
           safetensors."
         $format:
           - safetensors
-          - pytorch fp32
+          - pytorch
       config:
         $description: "A timm hub repo's `config.json`: its architecture, classes and eval
           transform."
@@ -298,7 +298,7 @@ $contracts:
           `pytorch_model.bin`."
         $format:
           - safetensors
-          - pytorch fp32
+          - pytorch
       config:
         $description: "A timm hub repo's `config.json`: its architecture, classes, pool and eval
           transform."
@@ -340,7 +340,7 @@ $contracts:
           `pytorch_model.bin`."
         $format:
           - safetensors
-          - pytorch fp32
+          - pytorch
       config:
         $description: "A timm hub repo's `config.json`: its architecture, classes, pool and eval
           transform."
@@ -381,7 +381,7 @@ $contracts:
           `pytorch_model.bin`."
         $format:
           - safetensors
-          - pytorch fp32
+          - pytorch
       config:
         $description: "A timm hub repo's `config.json`: its architecture, classes, pool and eval
           transform."
@@ -422,7 +422,7 @@ $contracts:
           `pytorch_model.bin`."
         $format:
           - safetensors
-          - pytorch fp32
+          - pytorch
       config:
         $description: "A timm hub repo's `config.json`: its architecture, classes, pool and eval
           transform."
@@ -463,7 +463,7 @@ $contracts:
           `pytorch_model.bin`."
         $format:
           - safetensors
-          - pytorch fp32
+          - pytorch
       config:
         $description: "A timm hub repo's `config.json`: its architecture, classes, pool and eval
           transform."
@@ -580,7 +580,7 @@ $contracts:
       checkpoint:
         $description: "The release file: a pickle whose `model` is the pickled classifier."
         $format:
-          - pytorch fp16
+          - pytorch
       label_names:
         $description: Each synset's lemmas, its readable name.
         $format:
@@ -614,7 +614,7 @@ $contracts:
         $description: "The release file: a pickle whose `model` is the pickled detector, its class
           names among its attributes."
         $format:
-          - pytorch fp16
+          - pytorch
     $args:
       eval_transform:
         $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
@@ -638,7 +638,7 @@ $contracts:
         $description: "The release file: a pickle whose `model` is the pickled segmenter, its class
           names among its attributes."
         $format:
-          - pytorch fp16
+          - pytorch
     $args:
       eval_transform:
         $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
@@ -662,7 +662,7 @@ $contracts:
         $description: "The release file: a pickle whose `model` is the pickled depth estimator, its
           calibration among its buffers."
         $format:
-          - pytorch fp16
+          - pytorch
     $args:
       eval_transform:
         $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
@@ -994,7 +994,7 @@ $contracts:
       checkpoint:
         $description: "The `.pt`: the weights and the dims they are laid out in."
         $format:
-          - pytorch fp16
+          - pytorch
       vocabulary:
         $description: "`multilingual.tiktoken` or `gpt2.tiktoken`, as the token layout needs."
         $format:
@@ -1151,23 +1151,12 @@ $formats:
     $files:
       - meta_*.json
   pytorch:
-    $description: A PyTorch pickle of a state dict, at whatever dtypes it holds.
+    $description: "A PyTorch pickle of a state dict (`torch.save`), at whatever dtypes it holds:
+      openai-whisper's and Ultralytics' `.pt`, torchvision's `.pth`, transformers' `.bin`."
     $files:
       - "*.pt"
       - "*.pth"
       - "*.bin"
-  pytorch fp16:
-    $description: "A PyTorch pickle whose weights are fp16: openai-whisper's and Ultralytics'
-      `.pt`."
-    $files:
-      - "*.pt"
-  pytorch fp32:
-    $description: "A PyTorch pickle whose weights are fp32: torchvision's `.pth`, transformers'
-      `.bin`."
-    $files:
-      - "*.pth"
-      - "*.bin"
-      - "*.pt"
   nemo:
     $description: "A NeMo checkpoint: a tar of its config and its weights."
     $files:

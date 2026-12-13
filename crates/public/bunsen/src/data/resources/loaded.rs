@@ -172,7 +172,7 @@ mod tests {
 
     fn loaded() -> LoadedResourceSet {
         let mut checkpoint = Resource::given("checkpoint", "/models/tiny.pt");
-        checkpoint.format = Some("pytorch fp16".to_string());
+        checkpoint.format = Some("pytorch".to_string());
         let map = ResourceSet::new("m")
             .with_resource(checkpoint)
             .with_resource(Resource::given("vocabulary", "/models/gpt2.tiktoken"));
@@ -208,7 +208,7 @@ mod tests {
             loaded.expect("vocabulary").unwrap(),
             Path::new("/models/gpt2.tiktoken")
         );
-        assert_eq!(loaded.format("checkpoint"), Some("pytorch fp16"));
+        assert_eq!(loaded.format("checkpoint"), Some("pytorch"));
         assert_eq!(loaded.format("vocabulary"), None);
         assert_eq!(loaded.format("config"), None);
         assert_eq!(

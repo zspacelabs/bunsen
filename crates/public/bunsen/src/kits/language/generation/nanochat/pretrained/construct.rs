@@ -3,10 +3,7 @@ use alloc::sync::Arc;
 
 use burn::tensor::Device;
 
-use super::{
-    NANOCHAT_KIT,
-    PYTORCH,
-};
+use super::NANOCHAT_KIT;
 use crate::{
     data::{
         builds::{
@@ -15,6 +12,7 @@ use crate::{
         },
         resources::{
             LoadedResourceSet,
+            PYTORCH,
             ResourceSet,
         },
     },

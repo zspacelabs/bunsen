@@ -7,7 +7,7 @@ whisper-asr:
     An OpenAI Whisper checkpoint, as openai-whisper saves it, and its tiktoken vocabulary.
   $resources:
     checkpoint:
-      $format: [pytorch fp16]
+      $format: [pytorch]
       $description: "The `.pt`: the weights and the dims they are laid out in."
     vocabulary:
       $format: [tiktoken]

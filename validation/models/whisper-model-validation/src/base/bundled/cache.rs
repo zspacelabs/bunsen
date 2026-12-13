@@ -4,12 +4,12 @@ use bunsen::{
     data::resources::{
         CacheStatus,
         Fuse,
+        PYTORCH,
         Provenance,
         Source,
     },
     kits::speech::asr::whisper::pretrained::{
         CHECKPOINT,
-        PYTORCH_FP16,
         TIKTOKEN,
         VOCABULARY,
         WhisperVocabulary,
@@ -59,7 +59,7 @@ fn test_the_bundle_is_a_cache_of_these_maps() {
     for (_, part) in loaded.iter() {
         assert_eq!(part.provenance, Provenance::Cached);
     }
-    assert_eq!(loaded.format(CHECKPOINT), Some(PYTORCH_FP16));
+    assert_eq!(loaded.format(CHECKPOINT), Some(PYTORCH));
     assert_eq!(loaded.format(VOCABULARY), Some(TIKTOKEN));
     assert!(
         !root.join("resources").join("given").exists(),

@@ -21,6 +21,7 @@ use crate::{
             Fuse,
             GIVEN_NAMESPACE,
             LoadedResourceSet,
+            PYTORCH,
             ResourceCache,
             ResourceSet,
             SAFETENSORS,
@@ -159,9 +160,9 @@ pub enum WhisperReader {
 }
 
 impl WhisperReader {
-    /// The reader for a checkpoint of `kind`: `None` and `pytorch…` are
-    /// upstream's `.pt`; `safetensors…` is `transformers`' file, with the
-    /// `store` feature; anything else has no reader here.
+    /// The reader for a checkpoint of `kind`: `None` and
+    /// [`PYTORCH`] are upstream's `.pt`; `safetensors…` is `transformers`'
+    /// file, with the `store` feature; anything else has no reader here.
     ///
     /// # Errors
     /// [`Unsupported`](BunsenErrorKind::Unsupported) naming the kind, and the
@@ -169,7 +170,7 @@ impl WhisperReader {
     pub fn for_kind(kind: Option<&str>) -> BunsenResult<Self> {
         match kind {
             None => Ok(Self::default()),
-            Some(kind) if kind.starts_with("pytorch") => Ok(Self::default()),
+            Some(PYTORCH) => Ok(Self::default()),
             Some(kind) if kind.starts_with(SAFETENSORS) => Ok(Self::Safetensors),
             Some(kind) => Err(BunsenError::unsupported(format!(
                 "no reader for a {kind:?} checkpoint; the Whisper kit reads PyTorch and safetensors checkpoints"
@@ -574,7 +575,7 @@ mod tests {
             let hook = WhisperConstructConfig::for_resource_set(&map).unwrap();
             assert!(matches!(hook.reader, WhisperReader::Pytorch));
 
-            map.resources.get_mut(CHECKPOINT).unwrap().format = Some("pytorch fp16".to_string());
+            map.resources.get_mut(CHECKPOINT).unwrap().format = Some(PYTORCH.to_string());
             let hook = WhisperConstructConfig::for_resource_set(&map).unwrap();
             assert!(matches!(hook.reader, WhisperReader::Pytorch));
 

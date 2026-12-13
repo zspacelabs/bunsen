@@ -413,7 +413,7 @@ mod tests {
             slot: "checkpoint".to_string(),
             file: "tiny.en.pt".to_string(),
             sha256: Some(ABC_SHA256.to_string()),
-            format: Some("pytorch fp16".to_string()),
+            format: Some("pytorch".to_string()),
             name: "a".to_string(),
             sources: vec![
                 Source::LocalDir {
