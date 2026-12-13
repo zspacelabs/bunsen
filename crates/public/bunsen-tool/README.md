@@ -3204,8 +3204,8 @@ bunsen-tool speech transcribe run --preset multi --diarize --json meeting.wav   
 bunsen-tool speech transcribe live --diarize
 ```
 
-`diarize` runs NVIDIA's Sortformer diarizers: `nvidia/nemotron-3-diarization` (up to 8 speakers) by default, or
-Sortformer v2 and v2.1 (up to 4). Their presets choose the latency (`ultra-low` to `offline`) and the post-processing.
+`diarize` runs NVIDIA's Sortformer diarizers, chosen as every run's model is (`--model`, `--select`, `--model list`):
+`nvidia/nemotron-3-diarization` (up to 8 speakers) by default, or Sortformer v2 and v2.1 (up to 4). Their presets choose the latency (`ultra-low` to `offline`) and the post-processing.
 
 ### Where the transcript goes
 

@@ -10,14 +10,11 @@ use bunsen::{
     },
 };
 use bunsen_app::{
-    cache::WeightsCacheArgs,
-    device::BackendArgs,
     logging::{
         LevelFilter,
-        LogArgs,
         LogPolicy,
     },
-    precision::MinPrecisionArgs,
+    run::ModelRunArgs,
 };
 
 use super::{
@@ -39,20 +36,10 @@ use crate::support::CaptureArgs;
 #[derive(clap::Args, Debug)]
 pub struct SpeechDiarizeLiveCommand {
     #[clap(flatten)]
-    pub logging: LogArgs,
+    pub run: ModelRunArgs,
 
     #[clap(flatten)]
     pub diarizer: DiarizerArgs,
-
-    #[clap(flatten)]
-    pub cache: WeightsCacheArgs,
-
-    #[clap(flatten)]
-    pub device: BackendArgs,
-
-    /// The narrowest float the models' weights are placed in.
-    #[clap(flatten)]
-    pub precision: MinPrecisionArgs,
 
     #[clap(flatten)]
     pub output: DiarizeOutputArgs,
@@ -67,16 +54,15 @@ pub struct SpeechDiarizeLiveCommand {
 
 impl SpeechDiarizeLiveCommand {
     pub fn run(&self) -> BunsenResult<()> {
-        self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+        self.run
+            .init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+        if self.diarizer.answer_early(&self.run)? {
+            return Ok(());
+        }
         let Some(capture) = self.capture.open()? else {
             return Ok(());
         };
-        let device = self.device.open()?;
-        let cache = self.cache.init()?;
-        let construct = self
-            .diarizer
-            .load(&cache, &device, self.precision.load_policy())?;
+        let construct = self.diarizer.load(&self.run.open()?)?;
         let diarizer = construct.diarizer(construct.streaming()?)?;
         let rate = construct.sample_rate();
         let frame_seconds = SpeakerActivityModel::frame_samples(&diarizer) as f64 / rate as f64;

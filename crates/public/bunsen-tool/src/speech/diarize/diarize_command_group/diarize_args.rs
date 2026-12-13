@@ -14,45 +14,73 @@ use bunsen::{
         },
     },
 };
-use bunsen_app::catalog::PresetArgs;
+use bunsen_app::run::{
+    ModelRun,
+    ModelRunArgs,
+};
 use burn::tensor::Device;
 
 use super::load_diarizer;
-use crate::support::process_catalog;
+use crate::{
+    speech::diarize::SpeechDiarizeTask,
+    support::{
+        ChooseArgs,
+        ModelTask,
+    },
+};
 
-/// The diarizer: its model, and the presets that say how far behind the
-/// audio it runs (`latency`: `--preset very-low`) and how its activity
-/// becomes turns (`postprocess`: `--preset dihard3`); `diarize list` shows
-/// each model's.
+/// The diarizer: the model `--model` and the selection flags choose among
+/// the diarizer's builds, and the presets that say how far behind the audio
+/// it runs (`latency`: `--preset very-low`) and how its activity becomes
+/// turns (`postprocess`: `--preset dihard3`); `diarize list` shows each
+/// model's.
 #[derive(clap::Args, Debug)]
 pub struct DiarizerArgs {
-    /// The model, as a lookup expression: `diarize list` shows them.
-    ///
-    /// `nvidia/nemotron-3-diarization` when omitted.
-    #[arg(long)]
-    pub model: Option<String>,
-
     #[clap(flatten)]
-    pub presets: PresetArgs,
+    pub choose: ChooseArgs,
 }
 
 impl DiarizerArgs {
-    /// Loads the model through `cache` under its presets, logging its info
-    /// card.
+    /// Answers `--select-help` and `--model list`, before anything is read
+    /// or loaded ([`ChooseArgs::answer_early_on`]); `true` when it did.
     ///
     /// # Errors
-    /// As [`load_diarizer`].
+    /// As [`ChooseArgs::answer_early_on`] and the diarizer's menu.
+    pub fn answer_early(
+        &self,
+        run: &ModelRunArgs,
+    ) -> BunsenResult<bool> {
+        self.choose.answer_early_on(
+            || SpeechDiarizeTask::menu(None),
+            &run.device,
+            run.load_policy(),
+            &[],
+        )
+    }
+
+    /// Loads the model the flags choose, held to the device's fit, under its
+    /// presets, logging its info card.
+    ///
+    /// # Errors
+    /// As [`ChooseArgs::choose`] and [`load_diarizer`].
     pub fn load(
         &self,
-        cache: &ResourceCache,
-        device: &Device,
-        policy: LoadPolicy,
+        run: &ModelRun,
     ) -> BunsenResult<Arc<SortformerConstruct>> {
-        let model = self.presets.apply(
-            &*process_catalog()?,
-            self.model.as_deref().unwrap_or(DEFAULT_SORTFORMER_MODEL),
-        )?;
-        load_diarizer(&model, cache, device, policy)
+        let ModelRun {
+            cache,
+            device,
+            policy,
+        } = run;
+        let spec = self
+            .choose
+            .choose(
+                SpeechDiarizeTask::menu(None)?,
+                &[],
+                self.choose.fit(device, *policy),
+            )?
+            .spec;
+        load_diarizer(&spec, cache, device, *policy)
     }
 }
 
