@@ -14,7 +14,7 @@
 //!
 //! - [`GemmaContractConfig`]: the policy the model,
 //!   [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel),
-//!   is built from; its prefabs are [`pretrained`]'s.
+//!   is built from; [`pretrained`]'s builds read it from their `config.json`.
 //! - Decoding: the model wraps an attention-only
 //!   [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel),
 //!   and is a [`StackedLm`](crate::kits::support::decoding::StackedLm), its

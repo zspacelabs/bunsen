@@ -46,26 +46,15 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
-    use crate::{
-        data::pretrained::Prefabs,
-        kits::speech::asr::whisper::{
-            WhisperApiConfig,
-            driver::WhisperSpecialIds,
-            pretrained::{
-                CHECKPOINT,
-                VOCABULARY,
-                WhisperVocabulary,
-            },
+    use crate::kits::speech::asr::whisper::{
+        WhisperGeometry,
+        driver::WhisperSpecialIds,
+        pretrained::{
+            CHECKPOINT,
+            VOCABULARY,
+            WhisperVocabulary,
         },
     };
-
-    fn layout_of(prefab: &str) -> WhisperSpecialIds {
-        let cfg = WhisperApiConfig::expect_prefab(prefab);
-        *cfg.token_layout
-            .policy_for_vocab(cfg.vocab_size)
-            .unwrap()
-            .ids()
-    }
 
     fn well_known() -> crate::data::builds::CatalogBuildProvider {
         crate::data::catalog::ProcessCatalog::expect_provider(WHISPER_CATALOG_CONTRACT)
@@ -75,38 +64,57 @@ mod tests {
         name.leaf()
     }
 
-    /// The prefab whose geometry the row states.
-    fn prefab_of(row: &crate::data::catalog::ResolvedBuild) -> &'static str {
-        let geometry: crate::kits::speech::asr::whisper::WhisperGeometry = serde_json::from_value(
+    /// The geometry the row states.
+    fn geometry_of(row: &crate::data::catalog::ResolvedBuild) -> WhisperGeometry {
+        serde_json::from_value(
             row.args
                 .get(crate::data::builds::GEOMETRY)
                 .unwrap_or_else(|| panic!("{}: no stated geometry", row.name))
                 .value
                 .clone(),
         )
-        .unwrap();
-        geometry
-            .prefab()
-            .unwrap_or_else(|| panic!("{}: no prefab has its geometry", row.name))
+        .unwrap_or_else(|e| panic!("{}: {e}", row.name))
     }
 
-    /// Every row states the geometry of the prefab of its name (`large-v1`
-    /// and `large-v2` share `large`'s), and fuses into a checkpoint and a
-    /// vocabulary, the checkpoint file named after the row and pinned.
+    /// The token layout a geometry's vocabulary size implies.
+    fn layout_of(geometry: &WhisperGeometry) -> WhisperSpecialIds {
+        let cfg = geometry.to_api_config();
+        *cfg.token_layout
+            .policy_for_vocab(cfg.vocab_size)
+            .unwrap()
+            .ids()
+    }
+
+    /// Every row states a geometry `openai-whisper`'s `ModelDimensions`
+    /// can be: it survives `to_api_config` and back, divides into whole
+    /// heads, has the 3000 audio and 448 text contexts, and a vocabulary of
+    /// its variant (51864 for `.en`, which has no language block; 51866 for
+    /// `large-v3` and `large-v3-turbo`, which add `yue`; 51865 otherwise).
+    /// Each fuses into a checkpoint and a vocabulary, the checkpoint file
+    /// named after the row and pinned.
     #[test]
-    fn test_every_row_states_its_prefab_and_fuses() {
+    fn test_every_row_states_its_geometry_and_fuses() {
         let provider = well_known();
         for row in provider.builds() {
-            let expected = match leaf(&row.name) {
-                "large-v1" | "large-v2" => "large",
-                name => name,
+            let name = leaf(&row.name);
+            let geometry = geometry_of(row);
+            assert_eq!(geometry.to_api_config().geometry(), geometry, "{name}");
+            assert_eq!(geometry.d_model % geometry.d_head, 0, "{name}");
+            assert_eq!(geometry.max_audio_ctx, 3000, "{name}");
+            assert_eq!(geometry.max_text_ctx, 448, "{name}");
+            let vocab = if name.ends_with(".en") {
+                51864
+            } else if name.starts_with("large-v3") {
+                51866
+            } else {
+                51865
             };
-            assert_eq!(prefab_of(row), expected, "{}", row.name);
+            assert_eq!(geometry.vocab_size, vocab, "{name}");
             let map = &row.resource_set();
             map.validate().unwrap();
             assert_eq!(map.keys(), [CHECKPOINT, VOCABULARY], "{}", row.name);
             let checkpoint = map.get(CHECKPOINT).unwrap();
-            assert_eq!(checkpoint.file, format!("{}.pt", leaf(&row.name)));
+            assert_eq!(checkpoint.file, format!("{name}.pt"));
             assert!(checkpoint.is_pinned());
             assert!(map.get(VOCABULARY).unwrap().is_pinned());
         }
@@ -114,13 +122,13 @@ mod tests {
     }
 
     /// The vocabulary a row declares is the one the rule selects for its
-    /// prefab's layout, so a name and a path agree on it.
+    /// geometry's layout, so a name and a path agree on it.
     #[test]
     fn test_the_declared_vocabulary_is_the_rules() {
         for row in well_known().builds() {
             let set = row.resource_set();
             let declared = set.get(VOCABULARY).unwrap();
-            let rule = WhisperVocabulary::for_layout(&layout_of(prefab_of(row))).resource_set();
+            let rule = WhisperVocabulary::for_layout(&layout_of(&geometry_of(row))).resource_set();
             let rule = rule.get(VOCABULARY).unwrap();
             assert_eq!(declared, rule, "{}", row.name);
         }

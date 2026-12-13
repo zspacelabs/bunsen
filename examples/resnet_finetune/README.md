@@ -17,7 +17,7 @@ https://github.com/tracel-ai/models/blob/main/resnet-burn/examples/finetune/exam
 
 - `bunsen::kits::images::classification::resnet` — the `ResNet` model and the
   `ResNetContractConfig` policy config; its `pretrained` module has the
-  prefab geometries (`ResNetContractConfig::resnet18()` and its siblings, listed by `Prefabs`) and `default_resnet_factory` for the
+  `default_resnet_factory` for the
   pretrained checkpoints by name.
 - `bunsen::burner::module` — `ModuleInit` for building/initializing the module
   and `DTypeMapper` for dtype remapping during load.
@@ -38,7 +38,7 @@ cargo run --release -p resnet_finetune --features cuda
 
 ## List Available Models
 
-This lists the prefabs, each with the rows that state its geometry, by their
+This lists the architecture classes, each with the rows that state its geometry, by their
 `provider:ref` as `--pretrained` takes it (`torchvision/resnet50` and bare
 `resnet50` also resolve). A timm row (`timm/resnet50.a1_in1k`) takes its
 geometry from its `config.json`, so it is not listed here:

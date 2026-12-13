@@ -136,7 +136,7 @@ fn test_every_family_diarizes() {
     }
 }
 
-/// Whisper's own: its paths, a checkpoint path, `inspect` and `prefabs`; its
+/// Whisper's own: its paths, a checkpoint path, and `inspect`; its
 /// policy is the model's (`--model 'openai/whisper/tiny{timestamps: true}'`).
 /// Its paths parse on any family's command, and are refused on another
 /// family's model when it runs.
@@ -157,7 +157,6 @@ fn test_whisper_flags() {
     ])
     .unwrap();
     parse(&["transcribe", "inspect", "openai/whisper/tiny"]).unwrap();
-    parse(&["transcribe", "prefabs"]).unwrap();
 
     let none = WhisperFlags::default();
     let vocab = WhisperFlags {

@@ -62,11 +62,10 @@ use crate::{
 
 /// A language-model kit whose pretrained is a `transformers` checkpoint: its
 /// safetensors (one file or shards) under [`CHECKPOINT`](Self::CHECKPOINT),
-/// read into the geometry its `config.json` gives, or else the prefab its row
-/// names; built as an [`LmConstruct`] with the positions the `config.json`
-/// says it was trained on (its `text_config`'s, where it has one), an
-/// [`LmPolicy`] from the ref's presets over the probed ones, and every file of
-/// the checkpoint by its key.
+/// read into the geometry its `config.json` gives; built as an [`LmConstruct`]
+/// with the positions the `config.json` says it was trained on (its
+/// `text_config`'s, where it has one), an [`LmPolicy`] from the ref's presets
+/// over the probed ones, and every file of the checkpoint by its key.
 ///
 /// What tells such kits apart is this trait's: the config, the model, and
 /// the kit's interop rungs (its `config.json` conversion and its loader) and

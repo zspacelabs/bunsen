@@ -137,6 +137,7 @@ pub use process::{
     ProcessCatalog,
     architecture_geometry,
     architecture_names,
+    build_geometry,
     catalog_architectures,
     install_catalog_extensions,
     process_catalog,

@@ -7,8 +7,8 @@
 //! copy (the default) and suppression on its first. The kit is a preview:
 //! its policy and its names may change until its rows are validated.
 //!
-//! [`pretrained`] names the released geometries:
-//! [`YoloDetectorContractConfig`]'s prefabs, by the release files' names.
+//! [`pretrained`] names the released builds, by the release files' names;
+//! each states its [`YoloDetectorContractConfig`].
 //!
 //! # The model
 //!

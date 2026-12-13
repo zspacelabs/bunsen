@@ -17,10 +17,10 @@ same problems, and a solved problem should look the same each time it
 appears:
 
 - **Naming a model.** A user should be able to say `resnet50` or
-  `openai/base.en` and get a model. A prefab map names geometries; a
-  pretrained table names checkpoints; a factory turns either name into a
-  loaded module. The machinery is shared and lives in
-  [`bunsen::data::pretrained`]. A kit contributes
+  `openai/base.en` and get a model. The catalog's builds name checkpoints
+  and their geometries; a factory turns a name into a loaded module. The
+  machinery is shared and lives in
+  [`bunsen::data::builds`]. A kit contributes
   tables and a `ConstructInit` hook, not a loader of its own. See
   [Data: from files to models](../systems/data.md).
 - **Configuring it.** A kit's configs follow the Simple or Stacked shape from
@@ -44,7 +44,7 @@ A new kit grows in roughly this order, and each step is useful on its own:
    blocks and ops where they fit, with shape contracts at its boundaries and
    a narrow `Meta` trait.
 2. **An example** under `examples/` that runs it end to end.
-3. **Names**: a prefab map, then pretrained rows and a `ConstructInit` hook, and
+3. **Names**: the catalog's builds of its contract, a `ConstructInit` hook, and
    a `default_{kit}_factory()`, once there are weights to load.
 4. **A validation crate** under `validation/models/`, once the kit claims
    parity with an upstream implementation.

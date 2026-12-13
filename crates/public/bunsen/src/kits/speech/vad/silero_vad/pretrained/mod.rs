@@ -12,7 +12,7 @@
 //! [`interop`](super::interop) read files or bytes directly, with no cache.
 //!
 //! The whole module needs the `store` and `cache` features, both
-//! default. The kit has no prefab map.
+//! default.
 
 mod construct;
 mod providers;

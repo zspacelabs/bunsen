@@ -3173,7 +3173,7 @@ for it.
 `--family` runs one family's model in place of a preset's: `parakeet`, `qwen3-asr`, `voxtral` or `whisper`, its default
 model or `--model`'s. `list` and `fetch` take it too, to list or fetch one family's models. A family's own flags sit on
 the same commands, marked in `--help`, and are refused on another family's model (Whisper's `--vocab` and
-`--upstream-cache-dir`); `inspect` and `prefabs` are Whisper's checkpoints and geometries.
+`--upstream-cache-dir`); `inspect` scans a Whisper checkpoint against the geometry its build states.
 
 ```sh
 bunsen-tool speech transcribe list --family qwen3-asr

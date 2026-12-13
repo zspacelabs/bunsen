@@ -179,10 +179,16 @@ impl Qwen3AsrFeatureExtractorMirror {
 mod tests {
     use super::*;
     use crate::{
+        data::catalog::build_geometry,
         errors::testing::ErrorMatcher,
         kits::speech::asr::qwen3_asr::blocks::Qwen3AsrFrontEndMeta,
         support::testing::assert_config_eq,
     };
+
+    /// `Qwen3-ASR-0.6B`'s geometry, as the catalog's Phonon-1 build states it.
+    fn qwen3_asr_0_6b() -> Qwen3AsrConfig {
+        build_geometry("fermion/phonon-1").unwrap()
+    }
 
     /// `Qwen/Qwen3-ASR-0.6B-hf`'s `processor_config.json`.
     const HF: &str = r#"{
@@ -219,9 +225,7 @@ mod tests {
             let config = mirror.front_end_config().unwrap();
             assert_config_eq("the config", &config, &Qwen3AsrFrontEndConfig::new());
             assert_eq!(config.min_samples(), 480_000);
-            mirror
-                .check_model(&Qwen3AsrConfig::qwen3_asr_0_6b())
-                .unwrap();
+            mirror.check_model(&qwen3_asr_0_6b()).unwrap();
         }
     }
 
@@ -321,7 +325,7 @@ mod tests {
         ] {
             ErrorMatcher::invalid_resource()
                 .message_contains(field)
-                .assert_err(&mirror.check_model(&Qwen3AsrConfig::qwen3_asr_0_6b()));
+                .assert_err(&mirror.check_model(&qwen3_asr_0_6b()));
         }
     }
 }

@@ -95,7 +95,7 @@
 //!   `try_` body is a panic the caller asked not to get.
 //! - **A model's numeric choices are config fields**, with `#[config(default =
 //!   ..)]` defaults, not constants or statics in its code: a width rounding, an
-//!   epsilon, a kernel list. A prefab states a value by setting the field.
+//!   epsilon, a kernel list. A build states a value by setting the field.
 //!   Configs are data: deserialized, assembled by loaders, edited by users. A
 //!   literal default is written as a literal (`#[config(default = 3)]`, `=
 //!   1e-5`, `= false`); quotes mean an expression (`"VIT_NORM_EPSILON"`,

@@ -2,7 +2,10 @@ use super::*;
 use crate::{
     burner::module::testing::assert_rekeys,
     errors::testing::ErrorMatcher,
-    kits::language::generation::qwen3::Qwen3ContractConfig,
+    kits::language::generation::qwen3::{
+        Qwen3ContractConfig,
+        Qwen3SparseMoeConfig,
+    },
     support::testing::assert_config_eq,
 };
 
@@ -69,104 +72,90 @@ macro_rules! config_json {
     };
 }
 
-/// Each pinned checkpoint's `config.json` is its built-in geometry.
+/// Each pinned checkpoint's `config.json` reads as its published geometry;
+/// a `-Base` checkpoint's is its chat model's.
 #[test]
 fn test_qwen3_config_from_str() {
+    // vocabulary, width, layers, query heads, key/value heads, head width,
+    // feed-forward width.
+    let small = Qwen3ContractConfig::new(151_936, 1024, 28, 16, 8, 128, 3072);
+    let q1_7b = Qwen3ContractConfig::new(151_936, 2048, 28, 16, 8, 128, 6144);
+    let q4b = Qwen3ContractConfig::new(151_936, 2560, 36, 32, 8, 128, 9728);
+    let q4b_2507 = q4b.clone().with_rope_theta(5_000_000.0);
+    let q8b = Qwen3ContractConfig::new(151_936, 4096, 36, 32, 8, 128, 12288).with_tied_head(false);
+    let q30b = Qwen3ContractConfig::new(151_936, 2048, 48, 32, 4, 128, 6144)
+        .with_tied_head(false)
+        .with_moe(Some(
+            Qwen3SparseMoeConfig::new(128, 8, 768).with_norm_top_k(true),
+        ));
+    let q30b_2507 = q30b.clone().with_rope_theta(10_000_000.0);
     for (name, json, expected) in [
-        (
-            "qwen3-0.6b",
-            config_json!("qwen3-0.6b"),
-            Qwen3ContractConfig::qwen3_0_6b(),
-        ),
+        ("qwen3-0.6b", config_json!("qwen3-0.6b"), small.clone()),
         (
             "qwen3-0.6b-base",
             config_json!("qwen3-0.6b-base"),
-            Qwen3ContractConfig::qwen3_0_6b(),
+            small.clone(),
         ),
-        (
-            "qwen3-1.7b",
-            config_json!("qwen3-1.7b"),
-            Qwen3ContractConfig::qwen3_1_7b(),
-        ),
+        ("qwen3-1.7b", config_json!("qwen3-1.7b"), q1_7b.clone()),
         (
             "qwen3-1.7b-base",
             config_json!("qwen3-1.7b-base"),
-            Qwen3ContractConfig::qwen3_1_7b(),
+            q1_7b.clone(),
         ),
-        (
-            "qwen3-4b",
-            config_json!("qwen3-4b"),
-            Qwen3ContractConfig::qwen3_4b(),
-        ),
-        (
-            "qwen3-4b-base",
-            config_json!("qwen3-4b-base"),
-            Qwen3ContractConfig::qwen3_4b(),
-        ),
+        ("qwen3-4b", config_json!("qwen3-4b"), q4b.clone()),
+        ("qwen3-4b-base", config_json!("qwen3-4b-base"), q4b.clone()),
         (
             "qwen3-4b-instruct-2507",
             config_json!("qwen3-4b-instruct-2507"),
-            Qwen3ContractConfig::qwen3_4b_2507(),
+            q4b_2507.clone(),
         ),
         (
             "qwen3-4b-thinking-2507",
             config_json!("qwen3-4b-thinking-2507"),
-            Qwen3ContractConfig::qwen3_4b_2507(),
+            q4b_2507.clone(),
         ),
-        (
-            "qwen3-8b",
-            config_json!("qwen3-8b"),
-            Qwen3ContractConfig::qwen3_8b(),
-        ),
-        (
-            "qwen3-8b-base",
-            config_json!("qwen3-8b-base"),
-            Qwen3ContractConfig::qwen3_8b(),
-        ),
-        (
-            "qwen3-30b-a3b",
-            config_json!("qwen3-30b-a3b"),
-            Qwen3ContractConfig::qwen3_30b_a3b(),
-        ),
+        ("qwen3-8b", config_json!("qwen3-8b"), q8b.clone()),
+        ("qwen3-8b-base", config_json!("qwen3-8b-base"), q8b.clone()),
+        ("qwen3-30b-a3b", config_json!("qwen3-30b-a3b"), q30b.clone()),
         (
             "qwen3-30b-a3b-base",
             config_json!("qwen3-30b-a3b-base"),
-            Qwen3ContractConfig::qwen3_30b_a3b(),
+            q30b.clone(),
         ),
         (
             "qwen3-30b-a3b-instruct-2507",
             config_json!("qwen3-30b-a3b-instruct-2507"),
-            Qwen3ContractConfig::qwen3_30b_a3b_2507(),
+            q30b_2507.clone(),
         ),
         (
             "qwen3-30b-a3b-thinking-2507",
             config_json!("qwen3-30b-a3b-thinking-2507"),
-            Qwen3ContractConfig::qwen3_30b_a3b_2507(),
+            q30b_2507.clone(),
         ),
         (
             "qwen3-coder-30b-a3b-instruct",
             config_json!("qwen3-coder-30b-a3b-instruct"),
-            Qwen3ContractConfig::qwen3_30b_a3b_2507(),
+            q30b_2507.clone(),
         ),
         (
             "qwen3-4b-saferl",
             config_json!("qwen3-4b-saferl"),
-            Qwen3ContractConfig::qwen3_4b(),
+            q4b.clone(),
         ),
         (
             "qwen3guard-gen-0.6b",
             config_json!("qwen3guard-gen-0.6b"),
-            Qwen3ContractConfig::qwen3_0_6b(),
+            small.clone(),
         ),
         (
             "qwen3guard-gen-4b",
             config_json!("qwen3guard-gen-4b"),
-            Qwen3ContractConfig::qwen3_4b(),
+            q4b.clone(),
         ),
         (
             "qwen3guard-gen-8b",
             config_json!("qwen3guard-gen-8b"),
-            Qwen3ContractConfig::qwen3_8b(),
+            q8b.clone(),
         ),
     ] {
         let config = qwen3_config_from_str(json).unwrap();

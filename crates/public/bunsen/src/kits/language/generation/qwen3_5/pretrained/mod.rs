@@ -2,15 +2,15 @@
 //!
 //! From a model's name to a loaded
 //! [`Qwen3_5Construct`], through the data layer's
-//! pretrained machinery ([`data::pretrained`](crate::data::pretrained)). The
+//! build machinery ([`data::builds`](crate::data::builds)). The
 //! whole module needs the `store` and `cache` features.
 //!
 //! # The index
 //!
 //! [`default_qwen3_5_factory`] is the index a caller holds, over two
 //! providers. First the catalog rows, the built-in catalog's builds of
-//! [`QWEN3_5_CATALOG_CONTRACT`], whose geometries are
-//! [`Qwen3_5ContractConfig`](crate::kits::language::generation::qwen3_5::Qwen3_5ContractConfig)'s prefabs';
+//! [`QWEN3_5_CATALOG_CONTRACT`], each read into a
+//! [`Qwen3_5ContractConfig`](crate::kits::language::generation::qwen3_5::Qwen3_5ContractConfig) from its `config.json`;
 //! each is a `transformers` checkpoint in
 //! bf16 (a `Qwen3_5ForConditionalGeneration`'s, whose text model alone is
 //! loaded), its `config.json`, `tokenizer.json` and `tokenizer_config.json`,
@@ -21,11 +21,10 @@
 //! - `qwen/qwen3.5-27b`, which no card holds in bf16;
 //! - `qwen/qwen3.5-35b-a3b` and its `-base`: the mixture of experts, 256
 //!   experts of which 8 run per token (3B parameters active of 35B), 72 GB in
-//!   bf16, which no card holds (the `qwen3.5-35b-a3b` prefab);
+//!   bf16, which no card holds;
 //! - `qwen/qwen3.5-122b-a10b` and `qwen/qwen3.5-397b-a17b`: the larger mixtures
 //!   of experts, 250 and 807 GB in bf16, past a workstation's memory: rows
-//!   whose checkpoints are checked from their shards' headers (the
-//!   `qwen3.5-122b-a10b` and `qwen3.5-397b-a17b` prefabs).
+//!   whose checkpoints are checked from their shards' headers.
 //!
 //! Then `hf:org/repo` names any Hugging Face repo in a `transformers`
 //! Qwen3.5's layout: its safetensors checkpoint (one file or shards), its
@@ -59,7 +58,6 @@
 
 #[cfg(feature = "store")]
 mod construct;
-mod prefabs;
 #[cfg(feature = "store")]
 mod providers;
 

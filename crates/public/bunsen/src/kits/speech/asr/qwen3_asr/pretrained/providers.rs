@@ -78,13 +78,9 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
-    use crate::{
-        data::pretrained::Prefabs,
-        kits::speech::asr::qwen3_asr::Qwen3AsrConfig,
-    };
 
     /// Every row is pinned and answers by its qualified and short names; a
-    /// row that states its geometry states a prefab's.
+    /// row that states its geometry states one that reads as a config.
     #[test]
     fn test_rows_are_pinned_and_named() {
         let factory = default_qwen3_asr_factory().unwrap();
@@ -134,18 +130,12 @@ mod tests {
         ] {
             let (_, row) = factory.lookup(spec).unwrap();
             assert_eq!(row.name, name);
-            // Its geometry is stated, reads as a config, and is a prefab's.
+            // Its geometry is stated, and reads as a config.
             let geometry = &row.args[crate::data::builds::GEOMETRY].value;
             serde_json::from_value::<crate::kits::speech::asr::qwen3_asr::Qwen3AsrConfig>(
                 geometry.clone(),
             )
             .unwrap();
-            assert!(
-                Qwen3AsrConfig::PREFABS
-                    .iter()
-                    .any(|(_, prefab)| serde_json::to_value(prefab()).unwrap() == *geometry),
-                "{name}: its geometry is no prefab's"
-            );
         }
     }
 

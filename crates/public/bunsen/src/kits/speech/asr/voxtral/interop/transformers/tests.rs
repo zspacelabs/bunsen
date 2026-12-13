@@ -2,6 +2,7 @@ use super::*;
 use crate::{
     blocks::transformers::models::language_decoder::LmDecoderMeta,
     burner::module::testing::assert_rekeys,
+    data::catalog::build_geometry,
     errors::testing::ErrorMatcher,
     kits::speech::asr::voxtral::blocks::{
         VoxtralAudioEncoderMeta,
@@ -84,11 +85,13 @@ const CONFIG_JSON: &str = include_str!(concat!(
     "/testdata/voxtral/voxtral-mini-4b-realtime-2602.config.json"
 ));
 
-/// The published `config.json` is the published geometry.
+/// The published `config.json` is the geometry the catalog's row states.
 #[test]
 fn test_voxtral_realtime_config() {
     let config = voxtral_realtime_config_from_str(CONFIG_JSON).unwrap();
-    let expected = VoxtralRealtimeConfig::voxtral_mini_4b_realtime();
+    let expected =
+        build_geometry::<VoxtralRealtimeConfig>("mistralai/voxtral/voxtral-mini-4b-realtime-2602")
+            .unwrap();
     assert_eq!(config.audio.n_layers(), expected.audio.n_layers());
     assert_eq!(config.audio.d_model(), expected.audio.d_model());
     assert_eq!(config.audio.head_dim(), expected.audio.head_dim());

@@ -8,7 +8,7 @@
 //! [`WhisperTextDecoderConfig`]), which
 //! [`ModuleInit`](crate::burner::module::ModuleInit) builds into a [`Whisper`].
 //! Both answer [`WhisperMeta`]. [`WhisperGeometry`] is the comparable core of
-//! an API config: what a checkpoint fixes, and what a prefab promises.
+//! an API config: what a checkpoint fixes, and what a build states.
 //!
 //! A checkpoint records its weights, and through their shapes the geometry;
 //! it does not record the conventions it was trained under. Two configs on

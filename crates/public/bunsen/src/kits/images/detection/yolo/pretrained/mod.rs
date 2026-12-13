@@ -1,13 +1,12 @@
 //! # Pretrained YOLO detectors
 //!
 //! From a model's name to a loaded model, through the data layer's
-//! pretrained machinery ([`data::pretrained`](crate::data::pretrained)).
-//! The prefab map is always here: a geometry needs no features. The
-//! providers, the hook and the factory need the `store` and `cache`
+//! build machinery ([`data::builds`](crate::data::builds)).
+//! The providers, the hook and the factory need the `store` and `cache`
 //! features, both default. Fetching a checkpoint needs `fetch`.
 //!
-//! The geometries are [`YoloDetectorContractConfig`]'s prefabs, by the
-//! release files' names (`yolov8n` to `yolov8x`, `yolo11n` to `yolo11x`,
+//! The geometries are [`YoloDetectorContractConfig`]s each build states, by
+//! the release files' names (`yolov8n` to `yolov8x`, `yolo11n` to `yolo11x`,
 //! `yolo26n` to `yolo26x`), each with COCO's 80 classes. The checkpoints are
 //! the built-in catalog's builds of [`YOLO_DET_CATALOG_CONTRACT`] in its
 //! `ultralytics` namespace: the `ultralytics/assets` release `v8.4.0` files,
@@ -31,7 +30,6 @@
 
 #[cfg(feature = "store")]
 mod construct;
-mod prefabs;
 #[cfg(feature = "store")]
 mod providers;
 

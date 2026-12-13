@@ -210,7 +210,7 @@ find in the files they read. The catalog's format is
 A kit that loads timm's hub repos has its timm rows written, not hand-written:
 
 ```sh
-cargo catalog timm-rows --kit resnet    # the Hub's timm/<arch>.<tag> repos of the kit's prefabs
+cargo catalog timm-rows --kit resnet    # the Hub's timm/<arch>.<tag> repos of the kit's architectures
 cargo catalog update --kit resnet       # then build them
 cargo catalog timm-rows --kit vit       # the same for the vit kit, whose towers may be unlabelled
 cargo catalog timm-rows --kit deit      # and for the deit kit
@@ -219,7 +219,7 @@ cargo catalog timm-rows --kit swin-v2   # pretrainings are unlabelled
 ```
 
 `timm-rows` replaces the source's lines between its `BEGIN` / `END` markers
-with a build for each repo timm publishes under one of the kit's prefab names,
+with a build for each repo timm publishes under one of the kit's architecture names,
 provided the repo has a timm checkpoint (a `model.safetensors`, else an older
 repo's `pytorch_model.bin`) and a `config.json` whose head has
 an `ImageNet` label set's class count (1k, 12k, 21k Google's or 21k MIIL's): the

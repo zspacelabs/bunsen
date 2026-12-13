@@ -36,7 +36,7 @@
 //! fetches every file built and checks it hashes to its pin.
 //!
 //! `timm-rows` writes a kit's timm hub builds into its source, from the
-//! Hub ([`timm_rows`]): the repos of its prefabs' names that it can load,
+//! Hub ([`timm_rows`]): the repos of its architectures' names that it can load,
 //! each pinned to a revision. `cargo catalog update --kit K` then builds them.
 //!
 //! `revisions` writes each build's revision table into its source, from the
@@ -83,8 +83,8 @@ enum Command {
 
     /// Write a kit's timm hub builds into its source, from the Hub.
     ///
-    /// The repos of the kit's prefab names it can load, each pinned to its
-    /// revision and card license; a row the source has keeps its pins.
+    /// The repos of the kit's architecture names it can load, each pinned to
+    /// its revision and card license; a row the source has keeps its pins.
     TimmRows(TimmRowsArgs),
 
     /// Write the builds' revision tables into their sources, from the Hub.

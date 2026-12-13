@@ -340,7 +340,7 @@ mod tests {
             },
         },
         burner::module::ModuleInit,
-        data::pretrained::Prefabs,
+        data::catalog::build_geometry,
         errors::testing::ErrorMatcher,
         support::testing::{
             cpu_device,
@@ -546,7 +546,7 @@ mod tests {
         }
     }
 
-    /// Each `YOLO26` segmenter prefab: the mask-coefficient
+    /// Each `YOLO26` segmenter the catalog has: the mask-coefficient
     /// towers (two copies) and the prototype head at the release files'
     /// widths, the prototypes at stride 4.
     #[test]
@@ -561,7 +561,10 @@ mod tests {
             ("yolo26x-seg", 96, 384),
         ];
         for (what, mask_width, p) in cases {
-            let structure = YoloDetectorContractConfig::expect_prefab(what).to_structure();
+            let structure =
+                build_geometry::<YoloDetectorContractConfig>(&format!("ultralytics/{what}"))
+                    .unwrap()
+                    .to_structure();
             let levels = structure.fusion.out_channels();
             assert_eq!(
                 structure.set_names(),
@@ -674,7 +677,8 @@ mod tests {
         ErrorMatcher::illegal()
             .constraint("YoloDetectorContractConfig", "mask_coefficients")
             .assert_err(
-                &YoloDetectorContractConfig::yolo26n()
+                &build_geometry::<YoloDetectorContractConfig>("ultralytics/yolo26n")
+                    .unwrap()
                     .with_mask_coefficients(Some(0))
                     .try_to_dense(),
             );

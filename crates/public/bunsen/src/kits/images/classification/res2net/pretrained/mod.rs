@@ -1,7 +1,7 @@
 //! # Pretrained `Res2Net` models
 //!
 //! From a model's name to a loaded model, through the data layer's
-//! pretrained machinery ([`data::pretrained`](crate::data::pretrained)).
+//! build machinery ([`data::builds`](crate::data::builds)).
 //! The
 //! providers, the hook and the factory need the `store` and `cache`
 //! features, both default. Fetching a checkpoint needs `fetch`.

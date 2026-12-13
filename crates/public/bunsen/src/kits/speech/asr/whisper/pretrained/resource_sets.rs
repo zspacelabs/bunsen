@@ -76,7 +76,7 @@ mod tests {
     use super::*;
     use crate::{
         data::{
-            pretrained::Prefabs,
+            catalog::build_geometry,
             resources::{
                 PYTORCH,
                 Source,
@@ -84,7 +84,7 @@ mod tests {
             },
         },
         kits::speech::asr::whisper::{
-            WhisperApiConfig,
+            WhisperGeometry,
             pretrained::{
                 OPENAI_LOCAL_DIR,
                 WHISPER_CATALOG_CONTRACT,
@@ -92,8 +92,10 @@ mod tests {
         },
     };
 
-    fn ids_of(prefab: &str) -> WhisperSpecialIds {
-        let cfg = WhisperApiConfig::expect_prefab(prefab);
+    /// The token layout of the built-in catalog's Whisper build `name`.
+    fn ids_of(name: &str) -> WhisperSpecialIds {
+        let geometry: WhisperGeometry = build_geometry(name).unwrap();
+        let cfg = geometry.to_api_config();
         *cfg.token_layout
             .policy_for_vocab(cfg.vocab_size)
             .unwrap()
@@ -178,16 +180,19 @@ mod tests {
     /// one otherwise.
     #[test]
     fn test_vocabulary_rule() {
-        let rule = |prefab: &str| WhisperVocabulary::for_layout(&ids_of(prefab));
-        assert_eq!(rule("tiny"), WhisperVocabulary::Multilingual);
-        assert_eq!(rule("tiny.en"), WhisperVocabulary::Gpt2);
-        assert_eq!(rule("large-v3"), WhisperVocabulary::Multilingual);
+        let rule = |name: &str| WhisperVocabulary::for_layout(&ids_of(name));
+        assert_eq!(rule("openai/whisper/tiny"), WhisperVocabulary::Multilingual);
+        assert_eq!(rule("openai/whisper/tiny.en"), WhisperVocabulary::Gpt2);
         assert_eq!(
-            rule("tiny").resource_name(),
+            rule("openai/whisper/large/large-v3"),
+            WhisperVocabulary::Multilingual
+        );
+        assert_eq!(
+            rule("openai/whisper/tiny").resource_name(),
             "openai/whisper/multilingual.tiktoken"
         );
         assert_eq!(
-            rule("tiny.en").resource_name(),
+            rule("openai/whisper/tiny.en").resource_name(),
             "openai/whisper/gpt2.tiktoken"
         );
     }

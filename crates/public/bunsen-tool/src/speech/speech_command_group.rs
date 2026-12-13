@@ -25,8 +25,8 @@ enum SpeechSubCommand {
     ///
     /// Audio files (`transcribe run`) or the microphone (`transcribe live`),
     /// by a preset, a model chosen by what it is for, or by `--family`; the
-    /// models (`list`, `fetch`), the presets (`presets`), and Whisper's
-    /// checkpoints and geometries (`inspect`, `prefabs`).
+    /// models (`list`, `fetch`), the presets (`presets`), and a Whisper
+    /// checkpoint's scan (`inspect`).
     Transcribe(Box<AsrCommandGroup>),
 
     /// Who spoke when, with NVIDIA's Sortformer.

@@ -353,10 +353,9 @@ pub fn check_decode(
     ties
 }
 
-/// Each row's prefab against its checkpoint's `config.json`. Fetches the
-/// configs alone.
+/// Each row's checkpoint `config.json`. Fetches the configs alone.
 #[cfg(all(test, feature = "checkpoints"))]
-mod prefabs;
+mod configs;
 
 /// `bunsen_tool::chat`'s tokenizer and chat template against `transformers`'.
 /// Fetches each row's tokenizer files alone.

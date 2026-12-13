@@ -303,10 +303,10 @@ macro_rules! row_tests {
     };
 }
 
-/// Each row's prefab against its checkpoint's `config.json`, and each
-/// revision's. Fetches the configs alone.
+/// Each row's checkpoint `config.json`, and each revision's. Fetches the
+/// configs alone.
 #[cfg(all(test, feature = "checkpoints"))]
-mod prefabs;
+mod configs;
 
 /// bunsen's tokenizer against `transformers`'. Fetches the tokenizer files
 /// alone.

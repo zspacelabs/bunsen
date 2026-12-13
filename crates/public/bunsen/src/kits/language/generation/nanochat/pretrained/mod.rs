@@ -2,16 +2,15 @@
 //!
 //! From a model's name to a loaded
 //! [`NanoChatConstruct`](super::NanoChatConstruct), through the data layer's
-//! pretrained machinery ([`data::pretrained`](crate::data::pretrained)). The
+//! build machinery ([`data::builds`](crate::data::builds)). The
 //! whole module needs the `store` and `cache` features.
 //!
 //! # The index
 //!
 //! [`default_nanochat_factory`] is the index a caller holds, over the
 //! catalog rows, the built-in catalog's builds of
-//! [`NANOCHAT_CATALOG_CONTRACT`], whose geometries are
-//! [`NanoChatGptContractConfig`](crate::kits::language::generation::nanochat::NanoChatGptContractConfig)'s
-//! prefabs'. There are no official nanochat
+//! [`NANOCHAT_CATALOG_CONTRACT`], each read into a
+//! [`NanoChatGptContractConfig`](crate::kits::language::generation::nanochat::NanoChatGptContractConfig) from its meta. There are no official nanochat
 //! releases; each row is a community upload of upstream's own checkpoint files,
 //! unconverted: a `model_<step>.pt` (about 2 GB), its `meta_<step>.json`, and
 //! the tokenizer (`tokenizer.pkl`, `token_bytes.pt`).
@@ -42,7 +41,6 @@
 
 #[cfg(feature = "store")]
 mod construct;
-mod prefabs;
 #[cfg(feature = "store")]
 mod providers;
 

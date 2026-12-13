@@ -1,15 +1,14 @@
 //! # Pretrained YOLO semantic segmenters
 //!
 //! From a model's name to a loaded model, through the data layer's
-//! pretrained machinery ([`data::pretrained`](crate::data::pretrained)).
-//! The prefab map is always here: a geometry needs no features. The
-//! providers, the hook and the factory need the `store` and `cache`
+//! build machinery ([`data::builds`](crate::data::builds)).
+//! The providers, the hook and the factory need the `store` and `cache`
 //! features, both default. Fetching a checkpoint needs `fetch`.
 //!
-//! The geometries are [`YoloSemanticSegmenterContractConfig`]'s prefabs, by
-//! the release files' names (`yolo26n-sem` to `yolo26x-sem`), each with
-//! Cityscapes' 19 classes. The checkpoints are the built-in catalog's builds
-//! of [`YOLO_SEM_CATALOG_CONTRACT`] in its `ultralytics` namespace: the
+//! The geometries are [`YoloSemanticSegmenterContractConfig`]s each build
+//! states, by the release files' names (`yolo26n-sem` to `yolo26x-sem`), each
+//! with Cityscapes' 19 classes. The checkpoints are the built-in catalog's
+//! builds of [`YOLO_SEM_CATALOG_CONTRACT`] in its `ultralytics` namespace: the
 //! `ultralytics/assets` release `v8.4.0` files, fetched from the release,
 //! each pinned by its digest and stating its geometry and eval transform (a
 //! letterbox to 1024); each file carries its class names, which the hook
@@ -31,7 +30,6 @@
 
 #[cfg(feature = "store")]
 mod construct;
-mod prefabs;
 #[cfg(feature = "store")]
 mod providers;
 

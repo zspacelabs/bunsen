@@ -2,7 +2,7 @@
 //!
 //! From a model's name to a loaded
 //! [`ParakeetConstruct`](super::ParakeetConstruct), through the data layer's
-//! pretrained machinery ([`data::pretrained`](crate::data::pretrained)). The
+//! build machinery ([`data::builds`](crate::data::builds)). The
 //! whole module needs the `store` and `cache` features, the Phonon
 //! archive reader among them.
 //!

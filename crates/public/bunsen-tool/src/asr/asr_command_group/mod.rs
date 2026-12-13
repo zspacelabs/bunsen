@@ -12,7 +12,6 @@ mod asr_transcribe_fetch;
 mod asr_transcribe_io;
 mod asr_transcribe_list;
 mod asr_whisper_inspect;
-mod asr_whisper_prefabs;
 mod diarize_command_group;
 mod presets_command_group;
 
@@ -28,7 +27,6 @@ pub use asr_transcribe_fetch::*;
 pub use asr_transcribe_io::*;
 pub use asr_transcribe_list::*;
 pub use asr_whisper_inspect::*;
-pub use asr_whisper_prefabs::*;
 pub use diarize_command_group::*;
 pub use presets_command_group::*;
 

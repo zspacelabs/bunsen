@@ -1,8 +1,8 @@
 # The yolo kits' builds: a probe-contract source of the built-in catalog. Ultralytics' released
 # YOLO classifiers (YOLOv8, YOLO11 and YOLO26), detectors (YOLOv8, YOLO11 and YOLO26), instance
 # and semantic segmenters (YOLO26), and depth estimators (YOLO26), the `ultralytics/assets` release
-# `v8.4.0` files, each checked against its release digest; the geometries are the kits' prefabs,
-# which the probe of each file confirms.
+# `v8.4.0` files, each checked against its release digest; each states its geometry, which the
+# probe of each file confirms.
 $description: "The YOLO classifiers, detectors, instance and semantic segmenters, and depth
   estimators bunsen knows by name: Ultralytics' releases."
 yolo:

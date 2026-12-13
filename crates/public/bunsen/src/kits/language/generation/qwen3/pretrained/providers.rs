@@ -77,25 +77,16 @@ mod tests {
 
     use super::*;
     use crate::{
-        data::{
-            builds::CONFIG,
-            pretrained::Prefabs,
-        },
+        data::builds::CONFIG,
         kits::{
-            language::generation::qwen3::{
-                Qwen3ContractConfig,
-                interop::transformers::qwen3_config_from_str,
-            },
+            language::generation::qwen3::interop::transformers::qwen3_config_from_str,
             support::construct::{
                 GENERATION_CONFIG,
                 TOKENIZER,
                 TOKENIZER_CONFIG,
             },
         },
-        support::testing::{
-            config_eq,
-            testdata,
-        },
+        support::testing::testdata,
     };
 
     /// The kit's rows: the builds of the built-in catalog's `qwen3.yml`
@@ -153,9 +144,9 @@ mod tests {
     }
 
     /// Each row's `config.json`, committed under `testdata/qwen3/` at the
-    /// row's digest, is the geometry of a prefab.
+    /// row's digest, is the pinned one and reads as the kit's config.
     #[test]
-    fn test_rows_match_their_prefabs() {
+    fn test_the_committed_configs_are_the_pinned_ones() {
         let factory = default_qwen3_factory().unwrap();
         for name in NAMES {
             let (_, row) = factory.lookup(name).unwrap();
@@ -167,13 +158,8 @@ mod tests {
                 map.get(CONFIG).unwrap().sha256,
                 "{name}: the committed config.json is the pinned one"
             );
-            let config = qwen3_config_from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-            assert!(
-                Qwen3ContractConfig::PREFABS
-                    .iter()
-                    .any(|(_, prefab)| config_eq(&prefab(), &config)),
-                "{name}: its config.json is no prefab's geometry"
-            );
+            qwen3_config_from_str(&std::fs::read_to_string(&path).unwrap())
+                .unwrap_or_else(|e| panic!("{name}: {e}"));
         }
     }
 

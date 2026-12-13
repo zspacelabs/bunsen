@@ -49,7 +49,7 @@ use crate::{
 /// caller never builds one; it may adjust the one it was given.
 ///
 /// Both steps see the ref, not just its resource set: what a row promises
-/// (its prefab) is checked in [`plan`](Self::plan) before bytes are fetched,
+/// (the geometry it states) is checked in [`plan`](Self::plan) before bytes are fetched,
 /// and a kit whose checkpoint does not describe itself takes its config
 /// from the build in [`try_init`](Self::try_init).
 pub trait ConstructInit: Sized {

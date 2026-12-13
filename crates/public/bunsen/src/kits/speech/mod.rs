@@ -62,7 +62,7 @@
 //! every emitted segment a speaker.
 //!
 //! Both kits load the same way, through the data layer's
-//! [`pretrained`](crate::data::pretrained) machinery: a
+//! [`builds`](crate::data::builds) machinery: a
 //! [`ResourceCache`](crate::data::resources::ResourceCache) and a
 //! kit factory,
 //! [`default_whisper_factory`](asr::whisper::pretrained::default_whisper_factory)
