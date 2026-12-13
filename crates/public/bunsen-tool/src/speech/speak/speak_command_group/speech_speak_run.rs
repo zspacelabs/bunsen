@@ -103,7 +103,7 @@ pub struct SpeechSpeakRunCommand {
     /// rate.
     ///
     /// Needed unless the speech is played (`--play`, with `live`).
-    #[arg(long, short)]
+    #[arg(long, short, value_name = "FILE")]
     out: Option<PathBuf>,
 
     /// Whether, and where, the speech is played.

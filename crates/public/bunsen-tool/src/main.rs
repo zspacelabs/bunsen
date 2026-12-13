@@ -449,6 +449,37 @@ mod tests {
                 "{old}"
             );
         }
+        // The flags `devices --audio`, `--format` and the prompt's removal
+        // replaced.
+        for gone in [
+            &["bunsen-tool", "speech", "speak", "voices", "--yes"][..],
+            &[
+                "bunsen-tool",
+                "speech",
+                "speak",
+                "run",
+                "--list-output-devices",
+            ],
+            &[
+                "bunsen-tool",
+                "speech",
+                "transcribe",
+                "live",
+                "--list-devices",
+            ],
+            &[
+                "bunsen-tool",
+                "speech",
+                "transcribe",
+                "run",
+                "--json",
+                "a.wav",
+            ],
+        ] {
+            assert!(Args::try_parse_from(gone).is_err(), "{gone:?}");
+        }
+        #[cfg(feature = "live")]
+        Args::try_parse_from(["bunsen-tool", "devices", "--audio"]).unwrap();
     }
 
     /// The weights cache's commands parse.

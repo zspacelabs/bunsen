@@ -3140,7 +3140,7 @@ settings, for files (`run`) or the microphone (`live`):
 
 ```sh
 bunsen-tool speech transcribe run recording.wav                       # English, the default preset
-bunsen-tool speech transcribe run --preset multi --json recording.wav # any language, as JSON lines
+bunsen-tool speech transcribe run --preset multi --format json recording.wav # any language, as JSON lines
 bunsen-tool speech transcribe live --preset translate-en              # the microphone, translated to English
 bunsen-tool speech transcribe run --language de --quality fast recording.wav
 bunsen-tool speech transcribe presets list                            # what each preset is for, and runs
@@ -3200,8 +3200,8 @@ plus a draft of the speech so far, which `live` shows).
 ### Who spoke when
 
 ```sh
-bunsen-tool speech diarize run --rttm meeting.wav > meeting.rttm                # speaker turns alone
-bunsen-tool speech transcribe run --preset multi --diarize --json meeting.wav   # each statement with its speaker
+bunsen-tool speech diarize run --format rttm meeting.wav > meeting.rttm                # speaker turns alone
+bunsen-tool speech transcribe run --preset multi --diarize --format json meeting.wav   # each statement with its speaker
 bunsen-tool speech transcribe live --diarize
 ```
 
@@ -3210,7 +3210,7 @@ bunsen-tool speech transcribe live --diarize
 
 ### Where the transcript goes
 
-Without `--publish`, to stdout, as text, `--json` lines or `--rttm`. `--publish CONFIG` sends it to every target a
+Without `--publish`, to stdout, in `--format` `text` (the default), `json` lines or `rttm`. `--publish CONFIG` sends it to every target a
 config names at once, inline or from a file, in YAML or JSON:
 
 ```yaml

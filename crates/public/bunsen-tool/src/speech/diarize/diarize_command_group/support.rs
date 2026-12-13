@@ -45,7 +45,7 @@ pub fn load_diarizer(
     Ok(construct)
 }
 
-/// A turn, as `--json` prints it.
+/// A turn, as `--format json` prints it.
 #[derive(Debug, Serialize)]
 pub(super) struct JsonTurn {
     pub(super) speaker: String,
@@ -63,7 +63,7 @@ impl From<&SpeakerTurn> for JsonTurn {
     }
 }
 
-/// A speaker's total speech, as `run --json` prints it.
+/// A speaker's total speech, as `run --format json` prints it.
 #[derive(Debug, Serialize)]
 pub(super) struct JsonSpeaker {
     pub(super) speaker: String,
@@ -71,7 +71,7 @@ pub(super) struct JsonSpeaker {
     pub(super) turns: usize,
 }
 
-/// One file, as `run --json` prints it.
+/// One file, as `run --format json` prints it.
 #[derive(Debug, Serialize)]
 pub(super) struct JsonDiarization {
     pub(super) file: String,

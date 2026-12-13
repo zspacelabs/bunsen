@@ -25,7 +25,10 @@ use super::{
         text_line,
     },
 };
-use crate::support::CaptureArgs;
+use crate::{
+    speech::SpeechFormat,
+    support::CaptureArgs,
+};
 
 /// Diarizes the microphone: each speaker turn printed as it closes, as a
 /// text line, an RTTM line (recording id `live`), or a JSON object.
@@ -72,15 +75,13 @@ impl SpeechDiarizeLiveCommand {
 
         let print = |turns: Vec<SpeakerTurn>| {
             for turn in &turns {
-                if self.output.json {
-                    println!(
+                match self.output.format {
+                    SpeechFormat::Json => println!(
                         "{}",
                         serde_json::to_string(&JsonTurn::from(turn)).expect("a turn serializes")
-                    );
-                } else if self.output.rttm {
-                    println!("{}", RttmSegment::from_turn("live", turn));
-                } else {
-                    println!("{}", text_line(turn));
+                    ),
+                    SpeechFormat::Rttm => println!("{}", RttmSegment::from_turn("live", turn)),
+                    SpeechFormat::Text => println!("{}", text_line(turn)),
                 }
             }
         };

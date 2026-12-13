@@ -22,7 +22,10 @@ use burn::tensor::Device;
 
 use super::load_diarizer;
 use crate::{
-    speech::diarize::SpeechDiarizeTask,
+    speech::{
+        SpeechFormat,
+        diarize::SpeechDiarizeTask,
+    },
     support::{
         ChooseArgs,
         ModelTask,
@@ -126,16 +129,13 @@ impl SpeakerArgs {
 
 /// How turns are printed.
 #[derive(clap::Args, Debug)]
-#[group(multiple = false)]
 pub struct DiarizeOutputArgs {
-    /// Print NIST RTTM: a `SPEAKER` line per turn, the file's stem as its
-    /// recording id.
-    #[arg(long)]
-    pub rttm: bool,
-
-    /// Print JSON: for `run`, an object per file; for `live`, one per turn.
+    /// The form the turns are printed in.
     ///
-    /// A file's object has its turns and each speaker's total.
-    #[arg(long)]
-    pub json: bool,
+    /// `text` is a line per turn, `{start} {end} speaker_{k}` (seconds);
+    /// `json` an object per file for `run` (its turns and each speaker's
+    /// total), one per turn for `live`; `rttm` a `SPEAKER` line per turn, the
+    /// file's stem as its recording id.
+    #[arg(long, value_enum, default_value_t = SpeechFormat::Text)]
+    pub format: SpeechFormat,
 }

@@ -69,7 +69,8 @@ fn test_diarize_parses() {
         "run",
         "--preset",
         "very-low,dihard3",
-        "--rttm",
+        "--format",
+        "rttm",
         "a.wav",
     ])
     .unwrap();
@@ -80,7 +81,11 @@ fn test_diarize_parses() {
             "{flag}"
         );
     }
-    assert!(parse(&["diarize", "run", "--rttm", "--json", "a.wav"]).is_err());
+    // `--format` is one form; the forms' old flags are gone.
+    assert!(parse(&["diarize", "run", "--format", "yml", "a.wav"]).is_err());
+    for flag in ["--rttm", "--json"] {
+        assert!(parse(&["diarize", "run", flag, "a.wav"]).is_err(), "{flag}");
+    }
     assert!(parse(&["diarize", "run"]).is_err());
     assert!(parse(&["diarize", "transcribe", "a.wav"]).is_err());
 }
@@ -111,13 +116,23 @@ fn test_every_family_diarizes() {
             "--family",
             family,
             "--diarize=nvidia/sortformer/nemotron-3-diarization[very-low]",
-            "--rttm",
+            "--format",
+            "rttm",
             "a.wav",
         ])
         .unwrap();
         assert!(
-            parse(&["transcribe", "run", "--family", family, "--rttm", "a.wav"]).is_err(),
-            "{family}: --rttm without --diarize"
+            parse(&[
+                "transcribe",
+                "run",
+                "--family",
+                family,
+                "--format",
+                "rttm",
+                "a.wav"
+            ])
+            .is_err(),
+            "{family}: --format rttm without --diarize"
         );
         assert!(
             parse(&[
@@ -258,7 +273,8 @@ fn test_presets_parse() {
         "--chunk-ms",
         "500",
         "--diarize",
-        "--json",
+        "--format",
+        "json",
         "a.wav",
         "b.wav",
     ])
@@ -342,4 +358,25 @@ fn test_preset_command_lines_parse() {
             assert!(debug.contains("family: Some("), "{debug}");
         }
     }
+}
+
+/// `--format` is stdout's form without `--publish`: `--publish` alone takes
+/// none, and the two together are refused.
+#[test]
+fn test_format_or_publish() {
+    let publish = "[{type: stdout, format: jsonl}]";
+    parse(&["transcribe", "run", "--publish", publish, "a.wav"]).unwrap();
+    parse(&["transcribe", "live", "--format", "json"]).unwrap();
+    assert!(
+        parse(&[
+            "transcribe",
+            "run",
+            "--publish",
+            publish,
+            "--format",
+            "json",
+            "a.wav"
+        ])
+        .is_err()
+    );
 }
