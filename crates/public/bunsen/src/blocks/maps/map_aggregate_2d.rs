@@ -244,30 +244,9 @@ impl MapAggregate2dConfig {
             }
             _ => {}
         }
-        self.chain.try_validate().context("chain")?;
         let [_, chain_in] = self.entry.split_channels();
-        if let Some(required) = self.chain.in_channels()
-            && required != chain_in
-        {
-            return Err(ConstraintError::new(
-                OWNER,
-                "chain",
-                Rule::Relation {
-                    lhs: ("the chain's in_channels".into(), required.to_string()),
-                    op: "==",
-                    rhs: ("the entry's chain channels".into(), chain_in.to_string()),
-                },
-            )
-            .into());
-        }
-        if self.chain.stride() != [1, 1] {
-            return Err(ConstraintError::custom(
-                OWNER,
-                "chain",
-                "a chain that strides: its maps must keep the chain input's size",
-            )
-            .into());
-        }
+        self.chain
+            .try_resident_at(OWNER, "chain".into(), chain_in)?;
         let concat = self.concat_channels();
         if self.fuse.in_channels() != concat {
             return Err(ConstraintError::new(

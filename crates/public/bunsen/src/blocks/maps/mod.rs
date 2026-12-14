@@ -91,6 +91,7 @@ mod map_seq_1d;
 mod map_seq_2d;
 mod map_step_1d;
 mod map_step_2d;
+mod seq_chain;
 
 pub use constant_pad_2d::*;
 pub use map_aggregate_2d::*;

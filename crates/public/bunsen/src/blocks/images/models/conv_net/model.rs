@@ -186,12 +186,6 @@ impl ConvNetStructureConfig {
     pub fn try_validate(&self) -> BunsenResult<()> {
         const OWNER: &str = "ConvNetStructureConfig";
         let seqs = self.chain();
-        for (field, idx, seq) in &seqs {
-            seq.try_validate().with_context(|| match *field {
-                "stages" => format!("conv net stage {idx} (stages[{idx}])"),
-                field => format!("the conv net's {field}"),
-            })?;
-        }
         let Some(mut channels) = self.stem.in_channels() else {
             return Err(ConstraintError::custom(
                 OWNER,
@@ -201,21 +195,11 @@ impl ConvNetStructureConfig {
             .into());
         };
         for (field, idx, seq) in &seqs {
-            if let Some(required) = seq.in_channels()
-                && required != channels
-            {
-                return Err(ConstraintError::new(
-                    OWNER,
-                    *field,
-                    Rule::Chain {
-                        index: *idx,
-                        out: format!("{channels} channels"),
-                        r#in: format!("{required} channels"),
-                    },
-                )
-                .into());
-            }
-            channels = seq.out_channels_for(channels);
+            let field = match *field {
+                "stages" => format!("stages[{idx}]").into(),
+                field => field.into(),
+            };
+            channels = seq.try_out_channels_at(OWNER, field, channels)?;
         }
         let pooled = self.pool.pooled_features(self.d_features());
         if self.head.d_features != pooled {
