@@ -1,6 +1,9 @@
 //! `MapStep2d`: one step of a `MapSeq2d`.
 
-use alloc::vec::Vec;
+use alloc::{
+    format,
+    vec::Vec,
+};
 
 use burn::{
     config::Config,
@@ -15,17 +18,7 @@ use burn::{
         },
     },
     prelude::Tensor,
-    tensor::{
-        Device,
-        module::{
-            avg_pool2d,
-            max_pool2d,
-        },
-        ops::{
-            AvgPoolOptions,
-            MaxPoolOptions,
-        },
-    },
+    tensor::Device,
 };
 
 use crate::{
@@ -80,10 +73,7 @@ use crate::{
         BunsenResult,
         ConstraintError,
     },
-    ops::{
-        conv::pad_same,
-        drop::DropBlockOptions,
-    },
+    ops::drop::DropBlockOptions,
 };
 
 /// [`MapStep2d`] Meta: a step's channels and geometry.
@@ -123,10 +113,14 @@ pub trait MapStep2dMeta {
 ///
 /// ## Discussion
 ///
-/// The SAME-padded pools are timm's: [`MaxPool`](Self::MaxPool) pads as
-/// `MaxPool2dSame` does, [`AvgPool`](Self::AvgPool) as `AvgPool2dSame` does.
-/// The pools' ceil-mode rule, a last partial window counted unless it starts
-/// in the end padding, is torch's.
+/// The pools are burn's, and their SAME padding is timm's
+/// (`MaxPool2dSame`, `AvgPool2dSame`) wherever the two agree: an undilated
+/// max pool, and an average that counts its padding. The two other corners,
+/// a dilated SAME max pool (timm counts the dilation in the padding, burn
+/// does not) and a SAME average that leaves its padding out of the count
+/// (timm pads by hand, so its zeros always count), are refused at
+/// [`try_init`](ModuleInit::try_init). The pools' ceil-mode rule, a last
+/// partial window counted unless it starts in the end padding, is torch's.
 #[derive(Config, Debug)]
 // A few per sequence: the variants' size gap costs nothing worth a box.
 #[allow(clippy::large_enum_variant)]
@@ -145,10 +139,11 @@ pub enum MapStep2dConfig {
     Act(BunsenActivationConfig),
 
     /// A max pool. SAME padding pads `-inf`, for `ceil(size / stride)`
-    /// outputs.
+    /// outputs; a SAME pool is undilated.
     MaxPool(MaxPool2dConfig),
 
-    /// An average pool. SAME padding pads zeros, which count.
+    /// An average pool. SAME padding pads zeros, which count
+    /// (`count_include_pad`).
     AvgPool(AvgPool2dConfig),
 
     /// A constant pad.
@@ -250,6 +245,15 @@ impl MapStep2dConfig {
     }
 }
 
+/// Builds the variant's step.
+///
+/// # Errors
+///
+/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+/// [`ConstraintError`] cause, for a norm-and-activation step whose norm
+/// states no features (other than the identity), a dilated SAME max pool,
+/// or a SAME average pool that leaves its padding out of the count; as the
+/// variant's own `try_init`.
 impl ModuleInit<MapStep2d> for MapStep2dConfig {
     fn try_init(
         &self,
@@ -271,8 +275,32 @@ impl ModuleInit<MapStep2d> for MapStep2dConfig {
                 MapStep2d::NormAct(c.try_init(features, device)?)
             }
             Self::Act(c) => MapStep2d::Act(c.try_init(device)?),
-            Self::MaxPool(c) => MapStep2d::MaxPool(c.init()),
-            Self::AvgPool(c) => MapStep2d::AvgPool(c.init()),
+            Self::MaxPool(c) => {
+                if c.padding == PaddingConfig2d::Same && c.dilation != [1, 1] {
+                    return Err(ConstraintError::custom(
+                        "MapStep2dConfig",
+                        "MaxPool.dilation",
+                        format!(
+                            "a SAME max pool of dilation {:?}: SAME pads for the undilated \
+                             kernel, so a SAME pool is undilated",
+                            c.dilation
+                        ),
+                    )
+                    .into());
+                }
+                MapStep2d::MaxPool(c.init())
+            }
+            Self::AvgPool(c) => {
+                if c.padding == PaddingConfig2d::Same && !c.count_include_pad {
+                    return Err(ConstraintError::custom(
+                        "MapStep2dConfig",
+                        "AvgPool.count_include_pad",
+                        "a SAME average pool counts its zero padding",
+                    )
+                    .into());
+                }
+                MapStep2d::AvgPool(c.init())
+            }
             Self::Pad(c) => MapStep2d::Pad(c.init()),
             Self::Blur(c) => MapStep2d::Blur(c.try_init(device)?),
             Self::Drop(c) => MapStep2d::Drop(c.try_init(device)?),
@@ -421,27 +449,7 @@ impl MapStep2d {
             Self::PreActConv(c) => c.forward(input),
             Self::NormAct(n) => n.forward(input),
             Self::Act(a) => a.forward(input),
-            Self::MaxPool(p) if p.padding == PaddingConfig2d::Same => max_pool2d(
-                pad_same(
-                    input,
-                    p.kernel_size,
-                    p.stride,
-                    p.dilation,
-                    f32::NEG_INFINITY,
-                ),
-                MaxPoolOptions::new(p.kernel_size)
-                    .with_stride(p.stride)
-                    .with_dilation(p.dilation)
-                    .with_ceil_mode(p.ceil_mode),
-            ),
             Self::MaxPool(p) => p.forward(input),
-            Self::AvgPool(p) if p.padding == PaddingConfig2d::Same => avg_pool2d(
-                pad_same(input, p.kernel_size, p.stride, [1, 1], 0.0),
-                AvgPoolOptions::new(p.kernel_size)
-                    .with_stride(p.stride)
-                    .with_count_include_pad(p.count_include_pad)
-                    .with_ceil_mode(p.ceil_mode),
-            ),
             Self::AvgPool(p) => p.forward(input),
             Self::Pad(p) => p.forward(input),
             Self::Blur(b) => b.forward(input),
@@ -621,7 +629,8 @@ mod tests {
 
     /// A pool's predicted resolution is the forward's, for max and average
     /// pools across kernels, strides, paddings (SAME too), dilations, ceil
-    /// mode and input sizes.
+    /// mode and input sizes; the two SAME corners refused at init are
+    /// skipped.
     #[test]
     #[serial]
     fn test_pool_geometry_matches_forward() {
@@ -648,7 +657,16 @@ mod tests {
                                     .with_ceil_mode(ceil_mode),
                             )
                         };
-                        for config in [max(1), max(2), avg(true), avg(false)] {
+                        let same = padding == PaddingConfig2d::Same;
+                        for (config, refused) in [
+                            (max(1), false),
+                            (max(2), same),
+                            (avg(true), false),
+                            (avg(false), same),
+                        ] {
+                            if refused {
+                                continue;
+                            }
                             let module = step(config.clone());
                             for size in [5, 6, 7, 8] {
                                 let label = format!("{config:?} on {size}");
@@ -690,12 +708,12 @@ mod tests {
     fn test_pool_zero_kernel_or_stride() {
         let zero_kernel = MapStep2dConfig::MaxPool(MaxPool2dConfig::new([0, 3]));
         crate::errors::testing::ErrorMatcher::illegal()
-            .constraint("MapStep2d", "pool.kernel_size")
+            .constraint("try_pool1d_output_size", "kernel_size")
             .assert_err(&zero_kernel.try_output_resolution([8, 8]));
         let zero_stride =
             MapStep2dConfig::AvgPool(AvgPool2dConfig::new([2, 2]).with_strides([2, 0]));
         crate::errors::testing::ErrorMatcher::illegal()
-            .constraint("MapStep2d", "pool.strides")
+            .constraint("try_pool1d_output_size", "stride")
             .assert_err(&zero_stride.try_output_resolution([8, 8]));
     }
 
@@ -707,11 +725,11 @@ mod tests {
         let pad = MapStep2dConfig::Pad(ConstantPad2dConfig::new([1, 0, 0, 2]));
         assert_eq!(pad.try_output_resolution([1, 2]).unwrap(), [2, 4]);
         for (blur, field) in [
-            (BlurPool2dConfig::new().with_filt_size(1), "blur.filt_size"),
-            (BlurPool2dConfig::new().with_stride(0), "blur.stride"),
+            (BlurPool2dConfig::new().with_filt_size(1), "filt_size"),
+            (BlurPool2dConfig::new().with_stride(0), "stride"),
         ] {
             crate::errors::testing::ErrorMatcher::illegal()
-                .constraint("MapStep2d", field)
+                .constraint("BlurPool2d", field)
                 .assert_err(&MapStep2dConfig::Blur(blur).try_output_resolution([8, 8]));
         }
         let res2 = MapStep2dConfig::Res2(Res2ConvConfig::new(4, alloc::vec![]));
@@ -751,14 +769,116 @@ mod tests {
     fn test_same_avg_counts_its_zeros() {
         let device = cpu_device();
         let pool = step(MapStep2dConfig::AvgPool(
-            AvgPool2dConfig::new([2, 2])
-                .with_padding(PaddingConfig2d::Same)
-                .with_count_include_pad(false),
+            AvgPool2dConfig::new([2, 2]).with_padding(PaddingConfig2d::Same),
         ));
         let y = pool.forward(Tensor::ones([1, 1, 3, 3], &device));
         assert_eq!(y.dims(), [1, 1, 2, 2]);
         let values = y.into_data().try_to_vec::<f32>().unwrap();
         assert_eq!(values, [1.0, 0.5, 0.5, 0.25]);
+    }
+
+    /// A dilated SAME max pool, and a SAME average pool that leaves its
+    /// padding out of the count, are refused at init, naming the field.
+    #[test]
+    fn test_same_pool_corners_are_refused() {
+        let device = cpu_device();
+        let dilated = MapStep2dConfig::MaxPool(
+            MaxPool2dConfig::new([3, 3])
+                .with_padding(PaddingConfig2d::Same)
+                .with_dilation([1, 2]),
+        );
+        crate::errors::testing::ErrorMatcher::illegal()
+            .constraint("MapStep2dConfig", "MaxPool.dilation")
+            .assert_err(&dilated.try_init(&device));
+        let uncounted = MapStep2dConfig::AvgPool(
+            AvgPool2dConfig::new([3, 3])
+                .with_padding(PaddingConfig2d::Same)
+                .with_count_include_pad(false),
+        );
+        crate::errors::testing::ErrorMatcher::illegal()
+            .constraint("MapStep2dConfig", "AvgPool.count_include_pad")
+            .assert_err(&uncounted.try_init(&device));
+    }
+
+    /// The SAME pools equal a valid pool of the input padded by hand with
+    /// [`pad_same`] (`-inf` for max, counted zeros for average), as timm's
+    /// `MaxPool2dSame` and `AvgPool2dSame` compute them: odd and even kernels
+    /// at strides 1 and 2, floor and ceil mode, odd and even sides, on the
+    /// CPU and on the performance device.
+    #[test]
+    #[serial]
+    fn test_same_pools_equal_hand_padded_pools() {
+        use burn::tensor::{
+            module::{
+                avg_pool2d,
+                max_pool2d,
+            },
+            ops::{
+                AvgPoolOptions,
+                MaxPoolOptions,
+            },
+        };
+
+        use crate::{
+            ops::conv::pad_same,
+            support::testing::{
+                IDENTICAL,
+                ROUNDING,
+                assert_tensors_close,
+                guarded_performance_device,
+            },
+        };
+
+        let (performance, _memory) = guarded_performance_device();
+        for device in [cpu_device(), performance] {
+            for kernel in [2, 3, 4, 5] {
+                for stride in [1, 2] {
+                    for ceil_mode in [false, true] {
+                        let max = step(MapStep2dConfig::MaxPool(
+                            MaxPool2dConfig::new([kernel, kernel])
+                                .with_strides([stride, stride])
+                                .with_padding(PaddingConfig2d::Same)
+                                .with_ceil_mode(ceil_mode),
+                        ));
+                        let avg = step(MapStep2dConfig::AvgPool(
+                            AvgPool2dConfig::new([kernel, kernel])
+                                .with_strides([stride, stride])
+                                .with_padding(PaddingConfig2d::Same)
+                                .with_ceil_mode(ceil_mode),
+                        ));
+                        for [h, w] in [[7, 8], [8, 7], [6, 9]] {
+                            let label = format!(
+                                "kernel {kernel}, stride {stride}, ceil {ceil_mode}, [{h}, {w}] \
+                                 on {device:?}"
+                            );
+                            let x =
+                                seeded_tensor::<4>(5, [2, 3, h, w], Distribution::Default, &device);
+                            let pad = |value| {
+                                pad_same(x.clone(), [kernel; 2], [stride; 2], [1, 1], value)
+                            };
+                            let hand_max = max_pool2d(
+                                pad(f32::NEG_INFINITY),
+                                MaxPoolOptions::new([kernel; 2])
+                                    .with_stride([stride; 2])
+                                    .with_ceil_mode(ceil_mode),
+                            );
+                            let hand_avg = avg_pool2d(
+                                pad(0.0),
+                                AvgPoolOptions::new([kernel; 2])
+                                    .with_stride([stride; 2])
+                                    .with_ceil_mode(ceil_mode),
+                            );
+                            let burn_max = max.forward(x.clone());
+                            assert_eq!(burn_max.dims(), hand_max.dims(), "max: {label}");
+                            assert_tensors_close(&burn_max, &hand_max, IDENTICAL);
+                            let burn_avg = avg.forward(x.clone());
+                            assert_eq!(burn_avg.dims(), hand_avg.dims(), "avg: {label}");
+                            assert_tensors_close(&burn_avg, &hand_avg, ROUNDING);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// A norm-and-activation step takes its norm's channels (any for the

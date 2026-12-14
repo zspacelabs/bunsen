@@ -209,18 +209,12 @@ impl YoloLayers {
         kernel: usize,
         stride: usize,
     ) -> ConvBlock2dConfig {
-        let pad = kernel / 2;
-        ConvBlock2dConfig::new(
-            Conv2dConfig::new(channels, [kernel, kernel])
-                .with_stride([stride, stride])
-                .with_padding(PaddingConfig2d::Explicit(pad, pad, pad, pad))
-                .with_bias(false),
-        )
-        .with_norm(Some(
-            BatchNormConfig::new(0).with_epsilon(self.norm_eps).into(),
-        ))
-        .with_act(Some(BunsenActivationConfig::Silu))
-        .match_norm_features()
+        ConvBlock2dConfig::padded(channels, kernel, stride)
+            .with_norm(Some(
+                BatchNormConfig::new(0).with_epsilon(self.norm_eps).into(),
+            ))
+            .with_act(Some(BunsenActivationConfig::Silu))
+            .match_norm_features()
     }
 
     /// A conv block as [`conv`](Self::conv), without its activation.
@@ -497,5 +491,34 @@ impl YoloLayers {
             )
             .with_keep(MapAggregateKeep::Last),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::support::testing::assert_config_eq;
+
+    /// A conv block is a bias-free `kernel x kernel` conv at the stride,
+    /// padded `kernel / 2` on every side, a batch norm at the layers'
+    /// epsilon sized to the conv's output, and a `SiLU`.
+    #[test]
+    fn test_conv() {
+        let layers = YoloLayers { norm_eps: 1e-3 };
+        for (kernel, stride) in [(1, 1), (3, 1), (3, 2)] {
+            let pad = kernel / 2;
+            assert_config_eq(
+                &format!("kernel {kernel}, stride {stride}"),
+                &layers.conv([16, 32], kernel, stride),
+                &ConvBlock2dConfig::new(
+                    Conv2dConfig::new([16, 32], [kernel, kernel])
+                        .with_stride([stride, stride])
+                        .with_padding(PaddingConfig2d::Explicit(pad, pad, pad, pad))
+                        .with_bias(false),
+                )
+                .with_norm(Some(BatchNormConfig::new(32).with_epsilon(1e-3).into()))
+                .with_act(Some(BunsenActivationConfig::Silu)),
+            );
+        }
     }
 }
