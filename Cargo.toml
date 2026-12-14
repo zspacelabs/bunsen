@@ -73,9 +73,9 @@ serde = "1.0.229"
 serde_json = "1.0.151"
 # A TTS voice file: tensors and an identity header (`kits::speech::tts::driver::TtsVoicePrint`).
 safetensors = "0.8.0"
-# Python pickles that are not tensors: nanochat's `tokenizer.pkl`, a pickled
-# `tiktoken` `Encoding`, read as data without resolving its class.
-serde-pickle = { version = "1.2.0", default-features = false }
+# Python pickles, read as an object graph without running them: a `torch.save`
+# archive's `data.pkl`, and nanochat's `tokenizer.pkl` (a pickled `tiktoken`
+# `Encoding`).
 uast-core = "0.1.4"
 uast-pickle = "0.1.4"
 zip = { version = "9.0.4", default-features = false, features = ["deflate-flate2-zlib-rs"] }

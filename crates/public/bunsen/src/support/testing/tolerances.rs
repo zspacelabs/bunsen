@@ -5,54 +5,21 @@ use burn::tensor::{
     Tolerance,
 };
 
-/// The backend family a test device runs on, as far as tolerances care.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TestBackend {
-    /// A CPU backend: `Flex`, `NdArray`.
-    Cpu,
-    /// cubecl's wgpu runtime: WebGPU, Vulkan, Metal.
-    Wgpu,
-    /// cubecl's CUDA runtime, whose kernels run with fast math and whose
-    /// matmuls may round through TF32.
-    Cuda,
-    /// Anything else.
-    Other,
-}
+use crate::burner::device::{
+    BackendMap,
+    BackendSet,
+    DeviceRuntime,
+};
 
-impl TestBackend {
-    /// Every family.
-    pub const ALL: [Self; 4] = [Self::Cpu, Self::Wgpu, Self::Cuda, Self::Other];
-
-    /// The family of `device`'s backend, from burn's name for it.
-    pub fn of(device: &Device) -> Self {
-        use burn::backend::{
-            Backend,
-            Dispatch,
-        };
-        Self::parse(&Dispatch::name(device.as_dispatch()))
-    }
-
-    fn parse(name: &str) -> Self {
-        if name.contains("cubecl<cuda") {
-            Self::Cuda
-        } else if name.contains("cubecl<wgpu") {
-            Self::Wgpu
-        } else if name.contains("flex") || name.contains("ndarray") {
-            Self::Cpu
-        } else {
-            Self::Other
-        }
-    }
-
-    const fn index(self) -> usize {
-        match self {
-            Self::Cpu => 0,
-            Self::Wgpu => 1,
-            Self::Cuda => 2,
-            Self::Other => 3,
-        }
-    }
-}
+/// The backend a test device runs on, the key of its tolerances: a
+/// [`DeviceRuntime`], one variant per backend (`TestBackend::Cuda`,
+/// `TestBackend::WgpuMetal`, ...), read from a device with
+/// [`TestBackend::of`](DeviceRuntime::of).
+///
+/// A tolerance is stated per backend
+/// ([`NamedTolerance::on_backend`]) or over a [`BackendSet`]
+/// ([`NamedTolerance::on_set`]), and resolves as a [`BackendMap`].
+pub type TestBackend = DeviceRuntime;
 
 /// A tolerance that may resolve per device: a [`Tolerance`] is the same on
 /// every device, a [`NamedTolerance`] has per-backend values.
@@ -86,18 +53,42 @@ impl<T: DeviceTolerance + ?Sized> DeviceTolerance for &T {
 }
 
 /// A tolerance with a name, a reason in its doc, and a value per backend:
-/// one value everywhere unless an override names a backend.
+/// one value everywhere unless an override names a backend, or a set of
+/// them.
 ///
 /// The overrides are how a test says "this tight on the backends that hold
 /// it, looser where the backend's arithmetic differs" (CUDA's TF32
-/// matmuls), instead of keeping a list of expected failures.
+/// matmuls), instead of keeping a list of expected failures. A backend
+/// named by more than one override takes that of the smallest set
+/// ([`BackendMap`]).
+///
+/// ```rust
+/// use bunsen::{
+///     burner::device::BackendSet,
+///     support::testing::{
+///         NamedTolerance,
+///         TestBackend,
+///     },
+/// };
+///
+/// const LOOSE_ON_GPUS: NamedTolerance = NamedTolerance::new("t", 1e-6, 1e-6)
+///     .on_set(BackendSet::GPU, 1e-4, 1e-5)
+///     .on_backend(TestBackend::Cuda, 1e-3, 1e-4);
+///
+/// assert_eq!(LOOSE_ON_GPUS.rel_abs_on(TestBackend::Flex), (1e-6, 1e-6));
+/// assert_eq!(
+///     LOOSE_ON_GPUS.rel_abs_on(TestBackend::WgpuVulkan),
+///     (1e-4, 1e-5)
+/// );
+/// assert_eq!(LOOSE_ON_GPUS.rel_abs_on(TestBackend::Cuda), (1e-3, 1e-4));
+/// ```
 #[derive(Clone, Copy, Debug)]
 pub struct NamedTolerance {
     /// What the tolerance is for, in a failure message or a doc.
     pub name: &'static str,
-    /// `(relative, absolute)`, on every backend without an override.
-    pub rel_abs: (f64, f64),
-    overrides: [Option<(f64, f64)>; 4],
+    /// `(relative, absolute)` per backend; its default is the pair on every
+    /// backend without an override.
+    pub rel_abs: BackendMap<(f64, f64)>,
 }
 
 impl NamedTolerance {
@@ -110,19 +101,34 @@ impl NamedTolerance {
     ) -> Self {
         Self {
             name,
-            rel_abs: (relative, absolute),
-            overrides: [None; 4],
+            rel_abs: BackendMap::new((relative, absolute)),
         }
     }
 
     /// The same, but `relative` and `absolute` on `backend`.
     pub const fn on_backend(
-        mut self,
+        self,
         backend: TestBackend,
         relative: f64,
         absolute: f64,
     ) -> Self {
-        self.overrides[backend.index()] = Some((relative, absolute));
+        self.on_set(backend.set(), relative, absolute)
+    }
+
+    /// The same, but `relative` and `absolute` on each backend of `set`
+    /// that no smaller override names.
+    ///
+    /// # Panics
+    ///
+    /// When an override of a different set of the same size names a
+    /// backend of `set` ([`BackendMap::with`]).
+    pub const fn on_set(
+        mut self,
+        set: BackendSet,
+        relative: f64,
+        absolute: f64,
+    ) -> Self {
+        self.rel_abs = self.rel_abs.with(set, (relative, absolute));
         self
     }
 
@@ -131,10 +137,7 @@ impl NamedTolerance {
         &self,
         backend: TestBackend,
     ) -> (f64, f64) {
-        match self.overrides[backend.index()] {
-            Some(pair) => pair,
-            None => self.rel_abs,
-        }
+        self.rel_abs.get(backend)
     }
 
     /// The tolerance on `backend`.
@@ -158,20 +161,21 @@ impl DeviceTolerance for NamedTolerance {
 
 /// A largest allowed measurement (an error, a gap, a margin) with a name, a
 /// reason in its doc, and a value per backend: one value everywhere unless
-/// an override names a backend.
+/// an override names a backend, or a set of them.
 ///
 /// The scalar counterpart of [`NamedTolerance`], for a check that reduces
 /// its comparison to one number first (a maximum gap, a relative RMS, a
 /// near-tie margin), and for the same reason: a bound tight where the
 /// backend holds it and looser where its arithmetic differs, instead of a
-/// list of expected failures.
+/// list of expected failures. A backend named by more than one override
+/// takes that of the smallest set ([`BackendMap`]).
 #[derive(Clone, Copy, Debug)]
 pub struct NamedBound {
     /// What the bound is for, in a failure message or a doc.
     pub name: &'static str,
-    /// The value on every backend without an override.
-    pub value: f64,
-    overrides: [Option<f64>; 4],
+    /// The bound per backend; its default is the value on every backend
+    /// without an override.
+    pub value: BackendMap<f64>,
 }
 
 impl NamedBound {
@@ -182,18 +186,32 @@ impl NamedBound {
     ) -> Self {
         Self {
             name,
-            value,
-            overrides: [None; 4],
+            value: BackendMap::new(value),
         }
     }
 
     /// The same, but `value` on `backend`.
     pub const fn on_backend(
-        mut self,
+        self,
         backend: TestBackend,
         value: f64,
     ) -> Self {
-        self.overrides[backend.index()] = Some(value);
+        self.on_set(backend.set(), value)
+    }
+
+    /// The same, but `value` on each backend of `set` that no smaller
+    /// override names.
+    ///
+    /// # Panics
+    ///
+    /// When an override of a different set of the same size names a
+    /// backend of `set` ([`BackendMap::with`]).
+    pub const fn on_set(
+        mut self,
+        set: BackendSet,
+        value: f64,
+    ) -> Self {
+        self.value = self.value.with(set, value);
         self
     }
 
@@ -202,10 +220,7 @@ impl NamedBound {
         &self,
         backend: TestBackend,
     ) -> f64 {
-        match self.overrides[backend.index()] {
-            Some(value) => value,
-            None => self.value,
-        }
+        self.value.get(backend)
     }
 
     /// The value on `device`'s backend.
@@ -280,7 +295,11 @@ pub const TOY: NamedTolerance =
 
 #[cfg(test)]
 mod tests {
-    use alloc::format;
+    use alloc::{
+        format,
+        vec,
+        vec::Vec,
+    };
 
     use super::*;
     use crate::support::testing::{
@@ -288,20 +307,12 @@ mod tests {
         performance_device,
     };
 
-    /// The CPU device is `Cpu`; a backend name is `Cuda` or `Wgpu` by the
-    /// backend inside it, and `Other` otherwise.
+    /// A test device's backend is its [`DeviceRuntime`]: the CPU device is
+    /// `Flex`.
     #[test]
-    fn test_backend_of_a_name() {
-        assert_eq!(TestBackend::of(&cpu_device()), TestBackend::Cpu);
-        assert_eq!(
-            TestBackend::parse("dispatch<fusion<cubecl<cuda<f32>>>>"),
-            TestBackend::Cuda
-        );
-        assert_eq!(
-            TestBackend::parse("dispatch<cubecl<wgpu<vulkan>>>"),
-            TestBackend::Wgpu
-        );
-        assert_eq!(TestBackend::parse("dispatch<tch>"), TestBackend::Other);
+    fn test_backend_of_a_device() {
+        assert_eq!(TestBackend::of(&cpu_device()), TestBackend::Flex);
+        assert_eq!(TestBackend::ALL, DeviceRuntime::ALL);
     }
 
     /// The performance device is the backend its feature selects.
@@ -309,7 +320,7 @@ mod tests {
     #[test]
     fn test_performance_device_backend() {
         if std::env::var_os("BURN_DEVICE").is_none() {
-            assert_eq!(TestBackend::of(&performance_device()), TestBackend::Wgpu);
+            assert!(BackendSet::WGPU.contains(TestBackend::of(&performance_device())));
         }
     }
 
@@ -319,8 +330,8 @@ mod tests {
         for backend in TestBackend::ALL {
             assert_eq!(IDENTICAL.rel_abs_on(backend), (0.0, 0.0));
         }
-        assert_eq!(ROUNDING.rel_abs_on(TestBackend::Wgpu), (1e-6, 1e-6));
-        assert_eq!(ROUNDING.rel_abs_on(TestBackend::Cpu), (1e-6, 1e-6));
+        assert_eq!(ROUNDING.rel_abs_on(TestBackend::WgpuDx12), (1e-6, 1e-6));
+        assert_eq!(ROUNDING.rel_abs_on(TestBackend::Flex), (1e-6, 1e-6));
         assert_eq!(ROUNDING.rel_abs_on(TestBackend::Cuda), BALANCED);
         let show = |t: Tolerance<f32>| format!("{t:?}");
         assert_eq!(
@@ -331,12 +342,105 @@ mod tests {
         assert_eq!(show(plain.on(&cpu_device())), show(plain));
     }
 
+    /// A coarse family of each backend, by index: `0` burn's CPU backends
+    /// (`Flex`, `NdArray`), `1` wgpu, `2` CUDA, `3` anything else.
+    fn family(backend: TestBackend) -> usize {
+        match backend {
+            TestBackend::Flex | TestBackend::NdArray => 0,
+            TestBackend::WgpuVulkan
+            | TestBackend::WgpuMetal
+            | TestBackend::WgpuDx12
+            | TestBackend::WgpuGl
+            | TestBackend::WgpuWebGpu => 1,
+            TestBackend::Cuda => 2,
+            _ => 3,
+        }
+    }
+
+    /// The backends the suite and validation run on.
+    const RUN_BACKENDS: [TestBackend; 5] = [
+        TestBackend::Flex,
+        TestBackend::NdArray,
+        TestBackend::WgpuVulkan,
+        TestBackend::WgpuMetal,
+        TestBackend::Cuda,
+    ];
+
+    /// A tolerance stated per family resolves, through the sets that stand
+    /// for the families (the CPU as [`BackendSet::CPU`], wgpu as
+    /// [`BackendSet::WGPU`], CUDA as its backend), on every backend the
+    /// suite runs on, to the family's value: each family alone, and all of
+    /// them together.
+    #[test]
+    fn test_family_overrides_as_sets() {
+        let base = (1e-6, 1e-6);
+        let family_values = [(1e-5, 1e-5), (1e-4, 1e-4), (1e-3, 1e-3), (1e-2, 1e-2)];
+        let other = BackendSet::of(&[
+            TestBackend::CubeCpu,
+            TestBackend::Hip,
+            TestBackend::LibTorch,
+            TestBackend::Other,
+        ]);
+        let sets = [
+            BackendSet::CPU,
+            BackendSet::WGPU,
+            TestBackend::Cuda.set(),
+            other,
+        ];
+        // Each family alone, then every family.
+        let mut cases: Vec<Vec<usize>> = (0..4).map(|f| vec![f]).collect();
+        cases.push(vec![0, 1, 2, 3]);
+        for families in cases {
+            let mut named = NamedTolerance::new("t", base.0, base.1);
+            let mut bound = NamedBound::new("b", base.0);
+            for &f in &families {
+                named = named.on_set(sets[f], family_values[f].0, family_values[f].1);
+                bound = bound.on_set(sets[f], family_values[f].0);
+            }
+            for backend in RUN_BACKENDS {
+                let f = family(backend);
+                let want = if families.contains(&f) {
+                    family_values[f]
+                } else {
+                    base
+                };
+                assert_eq!(named.rel_abs_on(backend), want, "{families:?} {backend:?}");
+                assert_eq!(bound.value_on(backend), want.0, "{families:?} {backend:?}");
+            }
+        }
+    }
+
+    /// The shared tolerances keep their values: the base on the CPU and
+    /// wgpu backends, the CUDA override on CUDA.
+    #[test]
+    fn test_shared_tolerances_by_backend() {
+        for (named, base, cuda) in [
+            (ROUNDING, (1e-6, 1e-6), BALANCED),
+            (REORDER, (1e-4, 1e-5), (5e-3, 1e-3)),
+            (TOY, (1e-3, 1e-4), (1e-2, 2e-2)),
+        ] {
+            for backend in RUN_BACKENDS {
+                let want = if backend == TestBackend::Cuda {
+                    cuda
+                } else {
+                    base
+                };
+                assert_eq!(
+                    named.rel_abs_on(backend),
+                    want,
+                    "{} {backend:?}",
+                    named.name
+                );
+            }
+        }
+    }
+
     /// A bound's override applies to its backend alone, and a measurement
     /// over the bound (or NaN) fails.
     #[test]
     fn test_bounds() {
         let bound = NamedBound::new("gap", 1e-4).on_backend(TestBackend::Cuda, 1e-3);
-        assert_eq!(bound.value_on(TestBackend::Cpu), 1e-4);
+        assert_eq!(bound.value_on(TestBackend::Flex), 1e-4);
         assert_eq!(bound.value_on(TestBackend::Cuda), 1e-3);
         let device = cpu_device();
         assert_eq!(bound.on(&device), 1e-4);

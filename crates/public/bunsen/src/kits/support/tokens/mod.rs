@@ -23,7 +23,7 @@
 //! encodes as `transformers` does by construction. It reads a
 //! `tokenizer.json`, with the added tokens of a `tokenizer_config.json` as
 //! `transformers` loads them; or a pickled `tiktoken` `Encoding` (nanochat's
-//! `tokenizer.pkl`, through `serde_pickle`), as the `tokenizer.json`
+//! `tokenizer.pkl`, through `uast-pickle`), as the `tokenizer.json`
 //! `transformers`' tiktoken converter writes for it. A kit that builds
 //! prompts takes any [`Tokenizer`].
 //!

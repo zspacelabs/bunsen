@@ -1,19 +1,16 @@
 //! A pickled `tiktoken` `Encoding`, as a [`BunsenTokenizer`].
-use alloc::collections::{
-    BTreeMap,
-    BTreeSet,
-};
+use alloc::collections::BTreeSet;
 use std::path::Path;
 
 use hashbrown::HashMap;
 use serde_json::json;
-use serde_pickle::{
-    DeOptions,
-    HashableValue,
-    Value,
-};
+use uast_core::PickleNode;
 
 use crate::{
+    data::formats::{
+        PickleTree,
+        PickleValue,
+    },
     errors::{
         BunsenError,
         BunsenResult,
@@ -28,18 +25,18 @@ use crate::{
 /// `key` of the pickled `Encoding`'s state, or an `InvalidResource` naming
 /// it.
 fn entry<'a>(
-    state: &'a BTreeMap<HashableValue, Value>,
+    state: &'a PickleValue,
     key: &str,
-) -> BunsenResult<&'a Value> {
+) -> BunsenResult<&'a PickleValue> {
     state
-        .get(&HashableValue::String(key.to_string()))
+        .entry(key)
         .ok_or_else(|| BunsenError::invalid_resource(format!("tokenizer.pkl: no `{key}`")))
 }
 
 /// An id, from a pickled int.
-fn id_of(value: &Value) -> BunsenResult<u32> {
+fn id_of(value: &PickleValue) -> BunsenResult<u32> {
     match value {
-        Value::I64(id) if *id >= 0 && *id <= u32::MAX as i64 => Ok(*id as u32),
+        PickleValue::Int(id) if *id >= 0 && *id <= u32::MAX as i64 => Ok(*id as u32),
         other => Err(BunsenError::invalid_resource(format!(
             "tokenizer.pkl: a token id that is not one: {other:?}"
         ))),
@@ -63,8 +60,9 @@ impl BunsenTokenizer {
     /// `transformers`' tiktoken converter writes for it, so it encodes as
     /// `tiktoken` does (nanochat's `RustBPETokenizer`).
     ///
-    /// `serde_pickle` reads the `Encoding`'s state as data (the class is not
-    /// looked up, and nothing in it runs): the split pattern, `pat_str`; the
+    /// `uast-pickle` reads the `Encoding`'s state, the dict its `BUILD` sets
+    /// (or a pickle of that dict alone), as data (the class is not looked
+    /// up, and nothing in it runs): the split pattern, `pat_str`; the
     /// merge-ranked vocabulary, `mergeable_ranks`, each piece's rank its id;
     /// and the special tokens (`<|bos|>`, `<|user_start|>`, ...), after the
     /// ranks. The `tokenizer.json` has:
@@ -91,35 +89,36 @@ impl BunsenTokenizer {
     /// `mergeable_ranks`, `special_tokens`), when a byte has no token, or
     /// when two tokens share an id; as [`from_json`](Self::from_json).
     pub fn from_tiktoken_pickle(pickle: &[u8]) -> BunsenResult<Self> {
-        let state = match serde_pickle::value_from_slice(pickle, DeOptions::new()) {
-            Ok(Value::Dict(state)) => state,
-            Ok(other) => {
+        let tree = PickleTree::parse(pickle).map_err(|e| e.context("tokenizer.pkl"))?;
+        let root = tree.root().ok_or_else(|| {
+            BunsenError::invalid_resource("tokenizer.pkl: not a tiktoken Encoding: an empty pickle")
+        })?;
+        let state = tree.object_state(root).unwrap_or(root);
+        let state = match tree.value(state) {
+            state @ PickleValue::Dict(_) => state,
+            other => {
                 return Err(BunsenError::invalid_resource(format!(
                     "tokenizer.pkl: not a tiktoken Encoding's state: a {}",
-                    match other {
-                        Value::List(_) => "list",
-                        Value::None => "None",
+                    match (other, tree.kind(state)) {
+                        (PickleValue::None, _) => "None",
+                        (_, Some(PickleNode::List)) => "list",
+                        (_, Some(PickleNode::Tuple)) => "tuple",
                         _ => "value that is not a dict",
                     }
                 )));
             }
-            Err(e) => {
-                return Err(
-                    BunsenError::invalid_resource("tokenizer.pkl: not a pickle").with_cause(e)
-                );
-            }
         };
-        let Value::String(pattern) = entry(&state, "pat_str")? else {
+        let PickleValue::Str(pattern) = entry(&state, "pat_str")? else {
             return Err(BunsenError::invalid_resource(
                 "tokenizer.pkl: `pat_str` is not a string",
             ));
         };
-        let Value::Dict(mergeable_ranks) = entry(&state, "mergeable_ranks")? else {
+        let PickleValue::Dict(mergeable_ranks) = entry(&state, "mergeable_ranks")? else {
             return Err(BunsenError::invalid_resource(
                 "tokenizer.pkl: `mergeable_ranks` is not a dict",
             ));
         };
-        let Value::Dict(special_tokens) = entry(&state, "special_tokens")? else {
+        let PickleValue::Dict(special_tokens) = entry(&state, "special_tokens")? else {
             return Err(BunsenError::invalid_resource(
                 "tokenizer.pkl: `special_tokens` is not a dict",
             ));
@@ -136,7 +135,7 @@ impl BunsenTokenizer {
         };
         let mut ranks: HashMap<&[u8], u32> = HashMap::new();
         for (piece, rank) in mergeable_ranks {
-            let HashableValue::Bytes(piece) = piece else {
+            let PickleValue::Bytes(piece) = piece else {
                 return Err(BunsenError::invalid_resource(
                     "tokenizer.pkl: a merge-ranked piece that is not bytes",
                 ));
@@ -147,7 +146,7 @@ impl BunsenTokenizer {
         }
         let mut specials = Vec::new();
         for (name, id) in special_tokens {
-            let HashableValue::String(name) = name else {
+            let PickleValue::Str(name) = name else {
                 return Err(BunsenError::invalid_resource(
                     "tokenizer.pkl: a special token whose name is not a string",
                 ));
@@ -226,6 +225,12 @@ impl BunsenTokenizer {
 
 #[cfg(test)]
 mod tests {
+    use uast_pickle::{
+        PickleGraph,
+        PickleWriter,
+        Protocol,
+    };
+
     use super::*;
     use crate::{
         errors::testing::ErrorMatcher,
@@ -271,10 +276,12 @@ mod tests {
     /// a pickle, are `InvalidResource`, each saying which.
     #[test]
     fn test_refuses_what_is_not_an_encoding() {
-        let not_a_dict =
-            serde_pickle::value_to_vec(&Value::List(vec![]), Default::default()).unwrap();
+        let mut graph = PickleGraph::new();
+        let list = graph.holding(PickleNode::List, Vec::new());
+        let tree = graph.into_tree(list, Protocol::DEFAULT).unwrap();
+        let not_a_dict = PickleWriter::write(&tree, None).unwrap();
         ErrorMatcher::invalid_resource()
-            .message_contains("not a tiktoken Encoding")
+            .message_contains("not a tiktoken Encoding's state: a list")
             .assert_err(&BunsenTokenizer::from_tiktoken_pickle(&not_a_dict));
         ErrorMatcher::invalid_resource()
             .message_contains("not a pickle")
