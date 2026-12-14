@@ -29,10 +29,7 @@ use crate::{
         },
         maps::MapSeq2dConfig,
     },
-    errors::{
-        BunsenResult,
-        ConstraintError,
-    },
+    errors::BunsenResult,
 };
 
 /// A YOLO dense model's body, below its heads: the backbone, the fusion over
@@ -73,22 +70,7 @@ impl YoloLayers {
         in_channels: usize,
         bottom_up: bool,
     ) -> BunsenResult<YoloBody> {
-        if !(scale.width > 0.0 && scale.depth > 0.0) || scale.max_channels == 0 {
-            return Err(ConstraintError::custom(
-                owner,
-                "scale",
-                "a depth and width multiple above 0, and a cap",
-            )
-            .into());
-        }
-        if scale.nested_units && generation == YoloGeneration::V8 {
-            return Err(ConstraintError::custom(
-                owner,
-                "scale",
-                "nested units on YOLOv8, whose cross-stage blocks have none",
-            )
-            .into());
-        }
+        scale.try_validate_for(owner, generation)?;
         let v26 = generation == YoloGeneration::V26;
         let c = |nominal: usize| scale.channels(nominal);
 

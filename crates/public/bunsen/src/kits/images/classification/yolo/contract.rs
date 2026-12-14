@@ -96,22 +96,7 @@ impl YoloClassifierContractConfig {
     /// or no classes; as the structure's validation.
     pub fn try_to_conv_net(&self) -> BunsenResult<ConvNetStructureConfig> {
         const OWNER: &str = "YoloClassifierContractConfig";
-        if !(self.scale.width > 0.0 && self.scale.depth > 0.0) || self.scale.max_channels == 0 {
-            return Err(ConstraintError::custom(
-                OWNER,
-                "scale",
-                "a depth and width multiple above 0, and a cap",
-            )
-            .into());
-        }
-        if self.scale.nested_units && self.generation == YoloGeneration::V8 {
-            return Err(ConstraintError::custom(
-                OWNER,
-                "scale",
-                "nested units on YOLOv8, whose cross-stage blocks have none",
-            )
-            .into());
-        }
+        self.scale.try_validate_for(OWNER, self.generation)?;
         if self.num_classes == 0 {
             return Err(ConstraintError::zero_or_empty(OWNER, "num_classes").into());
         }
