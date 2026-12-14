@@ -29,6 +29,7 @@ use crate::{
             PyramidResample,
             PyramidResampleConfig,
             PyramidResampleMeta,
+            assert_pyramid_levels,
         },
         maps::{
             MapSeq2d,
@@ -37,7 +38,6 @@ use crate::{
         },
     },
     burner::module::ModuleInit,
-    contracts::assert_shape_contract,
     errors::{
         BunsenResult,
         ConstraintError,
@@ -397,19 +397,7 @@ impl PyramidMapHead {
         &self,
         levels: Vec<Tensor<4>>,
     ) -> Tensor<4> {
-        assert_eq!(
-            levels.len(),
-            self.in_channels.len(),
-            "the head takes {} levels",
-            self.in_channels.len()
-        );
-        for (x, &channels) in levels.iter().zip(&self.in_channels) {
-            assert_shape_contract!(
-                ["batch", "channels", "height", "width"],
-                &x.dims(),
-                &[("channels", channels)]
-            );
-        }
+        assert_pyramid_levels("PyramidMapHead", &levels, &self.in_channels);
         let levels = match &self.fusion {
             Some(fusion) => fusion.forward(levels),
             None => levels,

@@ -14,13 +14,15 @@ use burn::{
 };
 
 use crate::{
-    blocks::maps::{
-        MapSeq2d,
-        MapSeq2dConfig,
-        MapSeq2dMeta,
+    blocks::{
+        images::pyramid::assert_pyramid_levels,
+        maps::{
+            MapSeq2d,
+            MapSeq2dConfig,
+            MapSeq2dMeta,
+        },
     },
     burner::module::ModuleInit,
-    contracts::assert_shape_contract,
     errors::{
         BunsenResult,
         ConstraintError,
@@ -270,19 +272,7 @@ impl PyramidTowerHead {
         &self,
         levels: Vec<Tensor<4>>,
     ) -> Vec<Vec<Tensor<4>>> {
-        assert_eq!(
-            levels.len(),
-            self.in_channels.len(),
-            "the head takes {} levels",
-            self.in_channels.len()
-        );
-        for (x, &channels) in levels.iter().zip(&self.in_channels) {
-            assert_shape_contract!(
-                ["batch", "channels", "height", "width"],
-                &x.dims(),
-                &[("channels", channels)]
-            );
-        }
+        assert_pyramid_levels("PyramidTowerHead", &levels, &self.in_channels);
         self.sets
             .iter()
             .map(|set| {
