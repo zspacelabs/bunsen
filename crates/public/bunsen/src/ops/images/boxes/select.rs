@@ -11,7 +11,9 @@ use burn::{
     tensor::{
         Bool,
         DType,
+        Element,
         Int,
+        kind::Basic,
     },
 };
 
@@ -182,18 +184,19 @@ pub fn pairwise_iou(boxes: Tensor<3>) -> Tensor<3> {
 /// # Errors
 ///
 /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for an invalid
-/// config, or boxes and scores of other batches or points.
-pub fn select_boxes(
+/// config, boxes and scores of other batches or points, no points or no
+/// classes.
+pub fn try_select_boxes(
     boxes: Tensor<3>,
     scores: Tensor<3>,
     config: &BoxSelectionConfig,
 ) -> BunsenResult<Vec<Vec<ScoredBox>>> {
     config.try_validate()?;
     let [batch, four, points] = boxes.dims();
-    let [score_batch, _, score_points] = scores.dims();
+    let [score_batch, classes, score_points] = scores.dims();
     if four != 4 || score_batch != batch || score_points != points {
         return Err(ConstraintError::custom(
-            "select_boxes",
+            "try_select_boxes",
             "scores",
             format!(
                 "boxes {:?} and scores {:?} must be [batch, 4, points] and [batch, classes, points]",
@@ -202,6 +205,9 @@ pub fn select_boxes(
             ),
         )
         .into());
+    }
+    if points == 0 || classes == 0 {
+        return Err(ConstraintError::zero_or_empty("try_select_boxes", "scores").into());
     }
     let device = boxes.device();
     let boxes = boxes.cast(DType::F32);
@@ -257,7 +263,12 @@ pub fn select_boxes(
             .reshape([batch, k])
             .greater_elem(0.0);
         let next = candidate.clone().bool_and(hit.bool_not());
-        let settled = next.clone().equal(kept.clone()).all().into_scalar::<bool>();
+        let settled = next
+            .clone()
+            .equal(kept.clone())
+            .all()
+            .try_into_scalar::<bool>()
+            .map_err(|e| BunsenError::internal(format!("reading the suppression back: {e:?}")))?;
         kept = next;
         if settled {
             break;
@@ -265,29 +276,45 @@ pub fn select_boxes(
     }
 
     // 4: read back, and keep the first `max_detections` per image.
-    let read = |t: Tensor<2>| -> BunsenResult<Vec<f32>> {
-        t.into_data()
-            .convert::<f32>()
-            .try_into_vec::<f32>()
-            .map_err(|e| BunsenError::internal(format!("the selection: {e:?}")))
-    };
-    let kept = read(kept.float())?;
-    let score = read(score)?;
-    let class = read(class.float())?;
-    let point = read_indices(index)?;
-    let corners = read(corners.reshape([batch, 4 * k]))?;
+    let kept: Vec<f32> = read_vec(kept.float())?;
+    let rows = read_scored(score, class, index, corners)?;
+    Ok(rows
+        .into_iter()
+        .zip(kept.chunks(k))
+        .map(|(row, kept)| {
+            row.into_iter()
+                .zip(kept)
+                .filter(|&(_, &kept)| kept > 0.5)
+                .map(|(scored, _)| scored)
+                .take(config.max_detections)
+                .collect()
+        })
+        .collect())
+}
+
+/// Each image's `k` candidates, read back in order: `score`, `class` and
+/// `point` `[batch, k]`, `corners` `[batch, k, 4]`.
+fn read_scored(
+    score: Tensor<2>,
+    class: Tensor<2, Int>,
+    point: Tensor<2, Int>,
+    corners: Tensor<3>,
+) -> BunsenResult<Vec<Vec<ScoredBox>>> {
+    let [batch, k] = score.dims();
+    let score: Vec<f32> = read_vec(score)?;
+    let class: Vec<i64> = read_vec(class)?;
+    let point: Vec<i64> = read_vec(point)?;
+    let corners: Vec<f32> = read_vec(corners)?;
     Ok((0..batch)
         .map(|b| {
-            (0..k)
-                .filter(|&i| kept[b * k + i] > 0.5)
-                .take(config.max_detections)
+            (b * k..(b + 1) * k)
                 .map(|i| {
-                    let c = &corners[(b * k + i) * 4..(b * k + i + 1) * 4];
+                    let c = &corners[i * 4..(i + 1) * 4];
                     ScoredBox {
                         xyxy: [c[0], c[1], c[2], c[3]],
-                        score: score[b * k + i],
-                        class: class[b * k + i] as usize,
-                        point: point[b * k + i],
+                        score: score[i],
+                        class: class[i] as usize,
+                        point: point[i] as usize,
                     }
                 })
                 .collect()
@@ -295,17 +322,14 @@ pub fn select_boxes(
         .collect())
 }
 
-/// Point indices, read back.
-fn read_indices(indices: Tensor<2, Int>) -> BunsenResult<Vec<usize>> {
-    indices
-        .into_data()
-        .convert::<i64>()
-        .try_into_vec::<i64>()
-        .map(|v| v.into_iter().map(|i| i as usize).collect())
-        .map_err(|e| BunsenError::internal(format!("the selection's points: {e:?}")))
+/// A tensor's values, read back as `E`.
+fn read_vec<E: Element, const D: usize, K: Basic>(tensor: Tensor<D, K>) -> BunsenResult<Vec<E>> {
+    tensor
+        .try_into_vec_as::<E>()
+        .map_err(|e| BunsenError::internal(format!("reading the selection back: {e:?}")))
 }
 
-/// [`select_boxes`] under [`TopK`](BoxSelectionMode::TopK), on f32 boxes and
+/// [`try_select_boxes`] under [`TopK`](BoxSelectionMode::TopK), on f32 boxes and
 /// scores.
 fn select_top_k(
     boxes: Tensor<3>,
@@ -341,33 +365,12 @@ fn select_top_k(
         point.clone().reshape([batch, k, 1]).expand([batch, k, 4]),
     );
 
-    let read = |t: Tensor<2>| -> BunsenResult<Vec<f32>> {
-        t.into_data()
-            .convert::<f32>()
-            .try_into_vec::<f32>()
-            .map_err(|e| BunsenError::internal(format!("the selection: {e:?}")))
-    };
-    let score = read(score)?;
-    let class = read(class.float())?;
-    let point = read_indices(point)?;
-    let corners = read(corners.reshape([batch, 4 * k]))?;
     let confidence = config.confidence as f32;
-    Ok((0..batch)
-        .map(|b| {
-            (0..k)
-                .map(|i| b * k + i)
-                .take_while(|&i| score[i] > confidence)
-                .map(|i| ScoredBox {
-                    xyxy: [
-                        corners[i * 4],
-                        corners[i * 4 + 1],
-                        corners[i * 4 + 2],
-                        corners[i * 4 + 3],
-                    ],
-                    score: score[i],
-                    class: class[i] as usize,
-                    point: point[i],
-                })
+    Ok(read_scored(score, class, point, corners)?
+        .into_iter()
+        .map(|row| {
+            row.into_iter()
+                .take_while(|scored| scored.score > confidence)
                 .collect()
         })
         .collect())
@@ -384,11 +387,14 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::support::testing::{
-        assert_close_to_vec,
-        cpu_device,
-        seeded_tensor,
-        tensor_to_vec_as,
+    use crate::{
+        errors::testing::ErrorMatcher,
+        support::testing::{
+            assert_close_to_vec,
+            cpu_device,
+            seeded_tensor,
+            tensor_to_vec_as,
+        },
     };
 
     fn boxes(rows: &[[f32; 4]]) -> Tensor<3> {
@@ -433,7 +439,7 @@ mod tests {
         let s = scores(&[vec![0.9, 0.8, 0.7, 0.0, 0.2], vec![0.0, 0.0, 0.0, 0.6, 0.0]]);
         // `IoU`(0, 1) = 60 / 140 and `IoU`(1, 2) = 50 / 150 = 0.33; `IoU`(0, 2)
         // = 10 / 190.
-        let out = select_boxes(b, s, &BoxSelectionConfig::new().with_overlap(0.3)).unwrap();
+        let out = try_select_boxes(b, s, &BoxSelectionConfig::new().with_overlap(0.3)).unwrap();
         let picked: Vec<(usize, usize)> = out[0]
             .iter()
             .map(|d| ((d.xyxy[0] as usize), d.class))
@@ -452,7 +458,7 @@ mod tests {
             [20.0, 0.0, 21.0, 1.0],
         ]);
         let s = scores(&[vec![0.5, 0.9, 0.7]]);
-        let out = select_boxes(
+        let out = try_select_boxes(
             b,
             s,
             &BoxSelectionConfig::new()
@@ -532,7 +538,7 @@ mod tests {
             BoxSelectionConfig::new().with_max_detections(5),
         ] {
             let expected = host_greedy(&corners, &rows, &config);
-            let out = select_boxes(boxes(&corners), scores(&rows), &config).unwrap();
+            let out = try_select_boxes(boxes(&corners), scores(&rows), &config).unwrap();
             let got: Vec<(usize, usize)> = out[0]
                 .iter()
                 .map(|d| {
@@ -558,16 +564,16 @@ mod tests {
         ];
         let rows = vec![vec![0.9, 0.8, 0.1], vec![0.7, 0.2, 0.3]];
         let config = BoxSelectionConfig::new().with_mode(BoxSelectionMode::TopK);
-        let got: Vec<(usize, usize, f32)> = select_boxes(boxes(&corners), scores(&rows), &config)
-            .unwrap()[0]
-            .iter()
-            .map(|d| {
-                assert_eq!(corners[d.point], d.xyxy, "a box is its point's");
-                (d.point, d.class, d.score)
-            })
-            .collect();
+        let got: Vec<(usize, usize, f32)> =
+            try_select_boxes(boxes(&corners), scores(&rows), &config).unwrap()[0]
+                .iter()
+                .map(|d| {
+                    assert_eq!(corners[d.point], d.xyxy, "a box is its point's");
+                    (d.point, d.class, d.score)
+                })
+                .collect();
         assert_eq!(got, vec![(0, 0, 0.9), (1, 0, 0.8), (0, 1, 0.7)]);
-        let capped = select_boxes(
+        let capped = try_select_boxes(
             boxes(&corners),
             scores(&rows),
             &config.clone().with_max_detections(2),
@@ -613,19 +619,21 @@ mod tests {
                 .filter(|(score, _, _)| *score > confidence as f32)
                 .map(|&(_, p, c)| (p, c))
                 .collect();
-            let got: Vec<(usize, usize)> = select_boxes(boxes(&corners), scores(&rows), &config)
-                .unwrap()[0]
-                .iter()
-                .map(|d| {
-                    assert_eq!(corners[d.point], d.xyxy, "a box is its point's");
-                    (d.point, d.class)
-                })
-                .collect();
+            let got: Vec<(usize, usize)> =
+                try_select_boxes(boxes(&corners), scores(&rows), &config).unwrap()[0]
+                    .iter()
+                    .map(|d| {
+                        assert_eq!(corners[d.point], d.xyxy, "a box is its point's");
+                        (d.point, d.class)
+                    })
+                    .collect();
             assert_eq!(got, expected, "k {k}, confidence {confidence}");
             assert!(!expected.is_empty());
         }
     }
 
+    /// Invalid configs, boxes and scores that disagree, and no points or no
+    /// classes are refused.
     #[test]
     fn test_refusals() {
         let b = boxes(&[[0.0, 0.0, 1.0, 1.0]]);
@@ -637,11 +645,33 @@ mod tests {
             BoxSelectionConfig::new().with_candidates(0),
         ] {
             assert!(
-                select_boxes(b.clone(), s.clone(), &config).is_err(),
+                try_select_boxes(b.clone(), s.clone(), &config).is_err(),
                 "{config:?}"
             );
         }
         let two = scores(&[vec![0.5, 0.4]]);
-        assert!(select_boxes(b, two, &BoxSelectionConfig::new()).is_err());
+        ErrorMatcher::illegal()
+            .constraint("try_select_boxes", "scores")
+            .assert_err(&try_select_boxes(b, two, &BoxSelectionConfig::new()));
+        let device = cpu_device();
+        for mode in [BoxSelectionMode::Suppression, BoxSelectionMode::TopK] {
+            let config = BoxSelectionConfig::new().with_mode(mode);
+            ErrorMatcher::illegal()
+                .constraint("try_select_boxes", "scores")
+                .message_contains("must not be zero or empty")
+                .assert_err(&try_select_boxes(
+                    Tensor::<3>::zeros([1, 4, 2], &device),
+                    Tensor::<3>::zeros([1, 0, 2], &device),
+                    &config,
+                ));
+            ErrorMatcher::illegal()
+                .constraint("try_select_boxes", "scores")
+                .message_contains("must not be zero or empty")
+                .assert_err(&try_select_boxes(
+                    Tensor::<3>::zeros([1, 4, 0], &device),
+                    Tensor::<3>::zeros([1, 2, 0], &device),
+                    &config,
+                ));
+        }
     }
 }

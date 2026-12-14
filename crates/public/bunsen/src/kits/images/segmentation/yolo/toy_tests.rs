@@ -43,7 +43,10 @@ use crate::{
             interop::read_ultralytics_tensors,
         },
     },
-    ops::images::class_maps::class_map,
+    ops::images::{
+        class_maps::class_map,
+        source_maps::SourceFrame,
+    },
     support::testing::{
         ToyFixture,
         assert_io_close,
@@ -123,13 +126,16 @@ fn test_26_sem_toy_is_the_references() {
     let margin: Tensor<3> = fixture.io("class_map_margin");
     let [batch, classes, h, w] = logits.dims();
     let mut checked = 0;
+    let frame = SourceFrame {
+        input: [64, 96],
+        content_offset: CONTENT_OFFSET,
+        content_size: CONTENT_SIZE,
+        size: SOURCE,
+    };
     for b in 0..batch {
         let got = int_tensor_to_vec(&class_map(
             logits.clone().narrow(0, b, 1).reshape([classes, h, w]),
-            [64, 96],
-            CONTENT_OFFSET,
-            CONTENT_SIZE,
-            SOURCE,
+            &frame,
         ));
         let want = tensor_to_vec_as::<f32, 3>(&want.clone().narrow(0, b, 1));
         let margin = tensor_to_vec_as::<f32, 3>(&margin.clone().narrow(0, b, 1));

@@ -9,7 +9,7 @@
 //!   [`ImageGeometry`](crate::kits::images::support::transform::ImageGeometry),
 //!   to a [`DepthMap`] per source image: the model's map resized to the input,
 //!   cut to the image, resized to the source
-//!   ([`maps_to_source`](crate::ops::images::source_maps::maps_to_source)).
+//!   ([`try_maps_to_source`](crate::ops::images::source_maps::try_maps_to_source)).
 //! - `try_estimate_depth_files` (feature `images`): image files through the
 //!   card's eval transform, one at a time, to their depth maps.
 

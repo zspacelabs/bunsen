@@ -20,7 +20,10 @@ use crate::{
         dense::ImageDensePredictor,
         transform::ImageGeometry,
     },
-    ops::images::source_maps::maps_to_source,
+    ops::images::source_maps::{
+        SourceFrame,
+        try_maps_to_source,
+    },
 };
 
 /// An image's depth map: a depth per source pixel, in metres, row-major.
@@ -92,7 +95,8 @@ impl DepthMap {
 ///   with no depth data, or an image its transform cropped (a depth map covers
 ///   the whole source);
 /// - [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a geometry per
-///   image of another count;
+///   image of another count, or a geometry whose content leaves the input or
+///   whose source is empty ([`SourceFrame::try_validate`]);
 /// - [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for a
 ///   model without the card's set, or a set of other than one map of one
 ///   channel.
@@ -118,7 +122,7 @@ pub fn try_estimate_depth(
         )
         .into());
     }
-    let mut spans = Vec::with_capacity(batch);
+    let mut frames = Vec::with_capacity(batch);
     for g in geometry {
         let [y, x] = g.offset;
         if y < 0 || x < 0 {
@@ -127,7 +131,12 @@ pub fn try_estimate_depth(
                 g.offset
             )));
         }
-        spans.push([y as usize, x as usize]);
+        frames.push(SourceFrame {
+            input: [height, width],
+            content_offset: [y as usize, x as usize],
+            content_size: g.resized,
+            size: g.source,
+        });
     }
     let set = model
         .forward_dense(images)
@@ -144,25 +153,21 @@ pub fn try_estimate_depth(
             "a depth map of one channel, not {channels}"
         )));
     }
-    geometry
+    frames
         .iter()
-        .zip(spans)
         .enumerate()
-        .map(|(b, (g, offset))| {
-            let values = maps_to_source(
+        .map(|(b, frame)| {
+            let values = try_maps_to_source(
                 map.clone().narrow(0, b, 1).reshape([1, h, w]),
-                [height, width],
-                offset,
-                g.resized,
-                g.source,
+                frame,
                 depth.align_corners,
-            )
+            )?
             .into_data()
             .convert::<f32>()
             .try_into_vec::<f32>()
             .map_err(|e| BunsenError::internal(format!("reading a depth map: {e:?}")))?;
             Ok(DepthMap {
-                size: g.source,
+                size: frame.size,
                 values,
             })
         })
@@ -182,6 +187,7 @@ mod tests {
             toy_depth_model,
             toy_depth_model_card,
         },
+        ops::images::source_maps::maps_to_source,
         support::testing::{
             cpu_device,
             seeded_tensor,
@@ -229,12 +235,15 @@ mod tests {
         assert_eq!([h, w], [16, 16]);
         for (b, (map, g)) in maps.iter().zip(&geometry).enumerate() {
             assert_eq!(map.size, g.source);
+            let frame = SourceFrame {
+                input: g.input,
+                content_offset: [0, 0],
+                content_size: g.resized,
+                size: g.source,
+            };
             let want = tensor_to_vec_as::<f32, 3>(&maps_to_source(
                 depth[0].clone().narrow(0, b, 1).reshape([1, h, w]),
-                g.input,
-                [0, 0],
-                g.resized,
-                g.source,
+                &frame,
                 true,
             ));
             assert_eq!(map.values, want, "image {b}");

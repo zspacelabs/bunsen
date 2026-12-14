@@ -9,7 +9,7 @@
 //!   [`ImageGeometry`](crate::kits::images::support::transform::ImageGeometry),
 //!   to a [`ClassMap`] per source image: the logits resized to the input, cut
 //!   to the image, resized to the source, arg-maxed
-//!   ([`class_map`](crate::ops::images::class_maps::class_map)).
+//!   ([`try_class_map`](crate::ops::images::class_maps::try_class_map)).
 //! - `try_segment_files` (feature `images`): image files through the card's
 //!   eval transform, one at a time (a letterbox makes each its own size), to
 //!   their class maps.

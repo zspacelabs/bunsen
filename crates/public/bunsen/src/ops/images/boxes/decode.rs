@@ -107,7 +107,7 @@ pub fn flatten_levels(maps: &[Tensor<4>]) -> Tensor<3> {
 
 /// The grid points of levels of `shapes` (`[height, width]` each, finest
 /// first) at `strides` (`[height, width]`), in input pixels, and each
-/// point's stride; as `flatten_levels` orders them.
+/// point's stride; as [`flatten_levels`] orders them.
 ///
 /// # Returns
 ///
@@ -119,7 +119,7 @@ pub fn flatten_levels(maps: &[Tensor<4>]) -> Tensor<3> {
 ///
 /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when `shapes` and
 /// `strides` differ in length.
-pub fn grid_points(
+pub fn try_grid_points(
     shapes: &[[usize; 2]],
     strides: &[[usize; 2]],
     offset: f64,
@@ -127,7 +127,7 @@ pub fn grid_points(
 ) -> BunsenResult<(Tensor<3>, Tensor<3>)> {
     if shapes.len() != strides.len() {
         return Err(ConstraintError::new(
-            "grid_points",
+            "try_grid_points",
             "strides",
             Rule::Relation {
                 lhs: ("strides".into(), format!("{}", strides.len())),
@@ -193,16 +193,37 @@ pub fn binned_distances(
 /// # Arguments
 ///
 /// - `distances`: `[batch, 4, points]`: left, top, right, bottom, in cells.
-/// - `centres`, `strides`: [`grid_points`]'s.
+/// - `centres`, `strides`: [`try_grid_points`]'s.
 ///
 /// # Returns
 ///
 /// `[batch, 4, points]`: corners `x1, y1, x2, y2` in input pixels.
+///
+/// # Panics
+///
+/// In debug and test builds, when the shapes disagree: `distances`
+/// `[batch, 4, points]`, `centres` and `strides` `[1, 2, points]`.
 pub fn distances_to_boxes(
     distances: Tensor<3>,
     centres: Tensor<3>,
     strides: Tensor<3>,
 ) -> Tensor<3> {
+    #[cfg(any(debug_assertions, test))]
+    {
+        let [points] = crate::contracts::unpack_shape_contract!(
+            ["batch", "four", "points"],
+            &distances.dims(),
+            &["points"],
+            &[("four", 4)]
+        );
+        for grid in [&centres, &strides] {
+            crate::contracts::assert_shape_contract!(
+                ["one", "two", "points"],
+                &grid.dims(),
+                &[("one", 1), ("two", 2), ("points", points)]
+            );
+        }
+    }
     let lt = distances.clone().narrow(1, 0, 2) * strides.clone();
     let rb = distances.narrow(1, 2, 2) * strides;
     Tensor::cat(vec![centres.clone() - lt, centres + rb], 1)
@@ -225,38 +246,45 @@ pub fn distances_to_boxes(
 /// # Errors
 ///
 /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for an invalid
-/// config, a map count other than the strides', or maps of the wrong
-/// channels.
-pub fn decode_boxes(
+/// config, no maps, a map count other than the strides', or maps of the
+/// wrong channels or of another batch than the first's.
+pub fn try_decode_boxes(
     box_maps: &[Tensor<4>],
     strides: &[[usize; 2]],
     config: &BoxDecodeConfig,
 ) -> BunsenResult<Tensor<3>> {
     config.try_validate()?;
-    if box_maps.is_empty() {
-        return Err(ConstraintError::zero_or_empty("decode_boxes", "box_maps").into());
-    }
+    let Some(first) = box_maps.first() else {
+        return Err(ConstraintError::zero_or_empty("try_decode_boxes", "box_maps").into());
+    };
+    let batch = first.dims()[0];
     let channels = config.distances.channels();
     for (level, map) in box_maps.iter().enumerate() {
-        if map.dims()[1] != channels {
-            return Err(ConstraintError::new(
-                "decode_boxes",
-                format!("box_maps[{level}]"),
-                Rule::Relation {
-                    lhs: ("channels".into(), format!("{}", map.dims()[1])),
-                    op: "==",
-                    rhs: ("the encoding's".into(), format!("{channels}")),
-                },
-            )
-            .into());
+        let [map_batch, map_channels, _, _] = map.dims();
+        for (name, value, (rhs, want)) in [
+            ("channels", map_channels, ("the encoding's", channels)),
+            ("batch", map_batch, ("box_maps[0]'s", batch)),
+        ] {
+            if value != want {
+                return Err(ConstraintError::new(
+                    "try_decode_boxes",
+                    format!("box_maps[{level}]"),
+                    Rule::Relation {
+                        lhs: (name.into(), format!("{value}")),
+                        op: "==",
+                        rhs: (rhs.into(), format!("{want}")),
+                    },
+                )
+                .into());
+            }
         }
     }
     let shapes: Vec<[usize; 2]> = box_maps
         .iter()
         .map(|m| [m.dims()[2], m.dims()[3]])
         .collect();
-    let device = box_maps[0].device();
-    let (centres, point_strides) = grid_points(&shapes, strides, config.grid_offset, &device)?;
+    let device = first.device();
+    let (centres, point_strides) = try_grid_points(&shapes, strides, config.grid_offset, &device)?;
     // Corners reach hundreds of pixels: a half-precision map decodes in f32.
     let raw = flatten_levels(box_maps).cast(DType::F32);
     let distances = match config.distances {
@@ -269,11 +297,14 @@ pub fn decode_boxes(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::support::testing::{
-        ROUNDING,
-        assert_tensor_close_to_vec,
-        cpu_device,
-        tensor_to_vec_as,
+    use crate::{
+        errors::testing::ErrorMatcher,
+        support::testing::{
+            ROUNDING,
+            assert_tensor_close_to_vec,
+            cpu_device,
+            tensor_to_vec_as,
+        },
     };
 
     /// Points run finest level first, each row by row, at their cells'
@@ -282,7 +313,7 @@ mod tests {
     fn test_grid_points() {
         let device = cpu_device();
         let (centres, strides) =
-            grid_points(&[[2, 3], [1, 2]], &[[8, 8], [16, 16]], 0.5, &device).unwrap();
+            try_grid_points(&[[2, 3], [1, 2]], &[[8, 8], [16, 16]], 0.5, &device).unwrap();
         assert_eq!(centres.dims(), [1, 2, 8]);
         assert_eq!(
             tensor_to_vec_as::<f32, _>(&centres),
@@ -297,7 +328,9 @@ mod tests {
                 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 16.0, 16.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 16.0, 16.0
             ]
         );
-        assert!(grid_points(&[[2, 3]], &[], 0.5, &device).is_err());
+        ErrorMatcher::illegal()
+            .constraint("try_grid_points", "strides")
+            .assert_err(&try_grid_points(&[[2, 3]], &[], 0.5, &device));
     }
 
     /// A side whose logits pick one bin decodes to that bin; even logits to
@@ -321,7 +354,7 @@ mod tests {
     #[test]
     fn test_distances_to_boxes() {
         let device = cpu_device();
-        let (centres, strides) = grid_points(&[[1, 1]], &[[8, 16]], 0.5, &device).unwrap();
+        let (centres, strides) = try_grid_points(&[[1, 1]], &[[8, 16]], 0.5, &device).unwrap();
         let d = Tensor::<3>::from_data(
             TensorData::new(vec![1.0f32, 2.0, 3.0, 4.0], [1, 4, 1]),
             &device,
@@ -354,7 +387,7 @@ mod tests {
         );
         let config = BoxDecodeConfig::new(BoxDistanceEncoding::Direct);
         assert_eq!(config.distances.channels(), 4);
-        let corners = decode_boxes(&[fine, coarse], &[[8, 8], [16, 16]], &config).unwrap();
+        let corners = try_decode_boxes(&[fine, coarse], &[[8, 8], [16, 16]], &config).unwrap();
         // Centres: (4, 4) and (12, 4) at stride 8; (8, 8) at stride 16.
         assert_eq!(
             tensor_to_vec_as::<f32, _>(&corners),
@@ -375,13 +408,29 @@ mod tests {
         );
     }
 
+    /// Maps of the wrong channels or of another batch, no maps, a stride
+    /// count other than the maps', and invalid configs are refused.
     #[test]
     fn test_decode_refusals() {
         let device = cpu_device();
         let config = BoxDecodeConfig::new(BoxDistanceEncoding::Binned(16));
+        let refused =
+            |field: &'static str| ErrorMatcher::illegal().constraint("try_decode_boxes", field);
         let map = Tensor::<4>::zeros([1, 63, 2, 2], &device);
-        assert!(decode_boxes(&[map], &[[8, 8]], &config).is_err());
-        assert!(decode_boxes(&[], &[], &config).is_err());
+        refused("box_maps[0]")
+            .message_contains("channels (63) must be == the encoding's (64)")
+            .assert_err(&try_decode_boxes(&[map], &[[8, 8]], &config));
+        let maps = [
+            Tensor::<4>::zeros([2, 64, 2, 2], &device),
+            Tensor::<4>::zeros([1, 64, 1, 1], &device),
+        ];
+        refused("box_maps[1]")
+            .message_contains("batch (1) must be == box_maps[0]'s (2)")
+            .assert_err(&try_decode_boxes(&maps, &[[8, 8], [16, 16]], &config));
+        ErrorMatcher::illegal()
+            .constraint("try_grid_points", "strides")
+            .assert_err(&try_decode_boxes(&maps[..1], &[], &config));
+        refused("box_maps").assert_err(&try_decode_boxes(&[], &[], &config));
         assert!(
             BoxDecodeConfig::new(BoxDistanceEncoding::Binned(0))
                 .try_validate()
@@ -418,7 +467,7 @@ mod reference_tests {
             (0..3).map(|i| fixture.io(&format!("{key}_{i}"))).collect()
         };
         let strides = [[8, 8], [16, 16], [32, 32]];
-        let boxes = decode_boxes(
+        let boxes = try_decode_boxes(
             &maps("box"),
             &strides,
             &BoxDecodeConfig::new(BoxDistanceEncoding::Binned(16)),

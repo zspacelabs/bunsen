@@ -43,7 +43,10 @@ use crate::{
             interop::read_ultralytics_tensors,
         },
     },
-    ops::images::source_maps::maps_to_source,
+    ops::images::source_maps::{
+        SourceFrame,
+        maps_to_source,
+    },
     support::testing::{
         ToyFixture,
         assert_io_close,
@@ -113,12 +116,15 @@ fn test_26_depth_toy_is_the_references() {
     let want: Tensor<3> = fixture.io("depth_map");
     let [batch, _, h, w] = depth.dims();
     for b in 0..batch {
+        let frame = SourceFrame {
+            input: [64, 96],
+            content_offset: [0, 0],
+            content_size: [64, 96],
+            size: SOURCE,
+        };
         let got = maps_to_source(
             depth.clone().narrow(0, b, 1).reshape([1, h, w]),
-            [64, 96],
-            [0, 0],
-            [64, 96],
-            SOURCE,
+            &frame,
             true,
         );
         assert_io_close(&format!("depth map {b}"), got, want.clone().narrow(0, b, 1));

@@ -146,7 +146,7 @@ impl ImageDetectionCard {
 
 /// How a semantic segmenter's outputs become class maps: which of its
 /// [`DenseMaps`](super::dense::DenseMaps) sets holds its per-class logits
-/// ([`class_map`](crate::ops::images::class_maps::class_map)).
+/// ([`try_class_map`](crate::ops::images::class_maps::try_class_map)).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImageSegmentationCard {
     /// The set of the class-logit map: one, `[batch, classes, h, w]`.
@@ -156,7 +156,7 @@ pub struct ImageSegmentationCard {
 /// How a depth model's outputs become depth maps: which of its
 /// [`DenseMaps`](super::dense::DenseMaps) sets holds its depth, and how its
 /// reference resizes it to the source
-/// ([`maps_to_source`](crate::ops::images::source_maps::maps_to_source)).
+/// ([`try_maps_to_source`](crate::ops::images::source_maps::try_maps_to_source)).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImageDepthCard {
     /// The set of the depth map: one, `[batch, 1, h, w]`, in metres.
