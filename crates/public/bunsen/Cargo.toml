@@ -284,6 +284,29 @@ wgpu = ["burn/wgpu"]
 ## can still use those backends with bunsen; only bunsen-specific features will
 ## be disabled.
 flex = ["burn/flex"]
+## Register `cube-kernels` with burn's fusion, and turn burn's `fusion` on.
+## Without it, a cube device under fusion (turned on by a dependent) computes
+## the FFTs by matmul. Does nothing more without `cube-kernels`.
+fusion = ["burn/fusion"]
+## bunsen's own `CubeCL` kernels for burn's cube backends; opt-in, and not a
+## default: the FFTs of `ops::signal::fft`.
+##
+## It needs a cube backend in the build: one of the accelerator features
+## above, or a burn backend a dependent enables. Without one it does not build
+## (`cubecl` makes its devices burn devices only with a runtime). On any device
+## but a cube one, the FFTs fall back to a DFT by matmul.
+##
+## It turns on `std`, which burn's cube backends need, and burn's `autodiff`:
+## burn's `Dispatch` carries an autodiff variant whenever anything in the build
+## turns autodiff on, and bunsen can't see burn's features, so the extension
+## implements every variant that might exist.
+cube-kernels = [
+    "std",
+    "burn/autodiff",
+    "burn/extension",
+    "dep:burn-cubecl",
+    "dep:cubecl",
+]
 
 
 ## Test support: `support::testing` (test devices, seeded
@@ -330,6 +353,8 @@ burn = { workspace = true, features = ["linalg", "signal"] }
 # these are the versions burn uses, so cargo unifies them.
 burn-backend = { version = "0.22.1", default-features = false }
 burn-dispatch = { version = "0.22.1", default-features = false }
+burn-cubecl = { version = "0.22.1", default-features = false, optional = true }
+cubecl = { version = "0.11.3", default-features = false, optional = true }
 
 # burner-locked public deps:
 hashbrown = { workspace = true }
