@@ -1,13 +1,31 @@
 //! Loading a timm `CaiT` checkpoint.
 
-use burn::store::burn_pack::Tensor as PackTensor;
+use burn::{
+    store::burn_pack::Tensor as PackTensor,
+    tensor::Device,
+};
 
 use super::cait_rekey;
 use crate::{
     blocks::transformers::models::vision_encoder::VisionEncoderModel,
-    data::formats::NamedTensorsApplied,
+    data::{
+        formats::{
+            LoadPolicy,
+            NamedTensorsApplied,
+        },
+        resources::LoadedResourceSet,
+    },
     errors::BunsenResult,
-    kits::images::classification::vit::interop::timm::load_vit_kin_tensors,
+    kits::{
+        images::classification::{
+            cait::{
+                CaiTContractConfig,
+                pretrained::CHECKPOINT,
+            },
+            vit::interop::timm::load_vit_kin_tensors,
+        },
+        support::interop::load_checkpoint_placed,
+    },
 };
 
 /// Loads tensors named as timm's `Cait` state dict into `model`: the vit
@@ -35,14 +53,14 @@ pub fn load_cait_tensors(
 /// frame naming the file, and the policy's placement.
 #[cfg(feature = "cache")]
 pub fn load_cait(
-    loaded: &crate::data::resources::LoadedResourceSet,
-    config: &crate::kits::images::classification::cait::CaiTContractConfig,
-    device: &burn::tensor::Device,
-    policy: crate::data::formats::LoadPolicy,
+    loaded: &LoadedResourceSet,
+    config: &CaiTContractConfig,
+    device: &Device,
+    policy: LoadPolicy,
 ) -> BunsenResult<VisionEncoderModel> {
-    crate::kits::support::interop::load_checkpoint_placed(
+    load_checkpoint_placed(
         loaded,
-        crate::kits::images::classification::cait::pretrained::CHECKPOINT,
+        CHECKPOINT,
         config,
         device,
         policy,

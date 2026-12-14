@@ -1,13 +1,29 @@
 //! Loading a timm `RegNet` checkpoint.
 
-use burn::store::burn_pack::Tensor as PackTensor;
+use burn::{
+    store::burn_pack::Tensor as PackTensor,
+    tensor::Device,
+};
 
 use super::regnet_rekey;
 use crate::{
     blocks::images::models::conv_net::ConvNetModel,
     burner::module::CanonicalKeys,
-    data::formats::NamedTensorsApplied,
+    data::{
+        formats::{
+            LoadPolicy,
+            NamedTensorsApplied,
+        },
+        resources::LoadedResourceSet,
+    },
     errors::BunsenResult,
+    kits::{
+        images::classification::regnet::{
+            RegNetContractConfig,
+            pretrained::CHECKPOINT,
+        },
+        support::interop::load_checkpoint_placed,
+    },
 };
 
 /// Loads tensors named as timm's `RegNet` state dict into `model`:
@@ -37,14 +53,14 @@ pub fn load_regnet_tensors(
 /// [`LoadPolicy::place`](crate::data::formats::LoadPolicy::place).
 #[cfg(feature = "cache")]
 pub fn load_regnet(
-    loaded: &crate::data::resources::LoadedResourceSet,
-    config: &crate::kits::images::classification::regnet::RegNetContractConfig,
-    device: &burn::tensor::Device,
-    policy: crate::data::formats::LoadPolicy,
+    loaded: &LoadedResourceSet,
+    config: &RegNetContractConfig,
+    device: &Device,
+    policy: LoadPolicy,
 ) -> BunsenResult<ConvNetModel> {
-    crate::kits::support::interop::load_checkpoint_placed(
+    load_checkpoint_placed(
         loaded,
-        crate::kits::images::classification::regnet::pretrained::CHECKPOINT,
+        CHECKPOINT,
         config,
         device,
         policy,

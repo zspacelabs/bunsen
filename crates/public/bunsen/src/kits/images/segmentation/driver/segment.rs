@@ -121,6 +121,7 @@ pub fn try_segment(
 
 #[cfg(test)]
 mod tests {
+    use burn::tensor::Distribution;
     use serial_test::serial;
 
     use super::*;
@@ -169,12 +170,7 @@ mod tests {
     fn test_segment_maps_each_image() {
         let device = cpu_device();
         let (model, card) = (toy_class_segmenter(), toy_class_segmenter_card());
-        let images = seeded_tensor::<4>(
-            7,
-            [2, 3, 32, 32],
-            burn::tensor::Distribution::Default,
-            &device,
-        );
+        let images = seeded_tensor::<4>(7, [2, 3, 32, 32], Distribution::Default, &device);
         let geometry = geometries();
         let maps = try_segment(&model, &card, images.clone(), &geometry).unwrap();
 

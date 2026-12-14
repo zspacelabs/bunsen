@@ -138,6 +138,10 @@ pub fn image_kit_for<'k>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::data::catalog::{
+        BunsenCatalogStack,
+        document::EntryKind,
+    };
 
     /// A catalog name loads through the kit whose catalog has it; anything
     /// else through `ResNet`.
@@ -200,7 +204,7 @@ mod tests {
         };
 
         fn check<C: serde::de::DeserializeOwned>(
-            _stack: &crate::data::catalog::BunsenCatalogStack,
+            _stack: &BunsenCatalogStack,
             kit: &str,
         ) -> usize {
             let architectures = catalog_architectures(&format!("{kit}-classifier")).unwrap();
@@ -234,7 +238,7 @@ mod tests {
 
         // Every timm row names its architecture's class.
         let timm = stack
-            .of_kind(crate::data::catalog::document::EntryKind::Build)
+            .of_kind(EntryKind::Build)
             .into_iter()
             .map(|b| b.name().clone())
             .filter(|n| n.to_string().starts_with("timm/"));

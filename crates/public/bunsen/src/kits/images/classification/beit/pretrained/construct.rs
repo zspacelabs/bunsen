@@ -4,7 +4,10 @@ use burn::tensor::Device;
 
 use crate::{
     blocks::transformers::models::vision_encoder::VisionEncoderModel,
-    data::resources::LoadedResourceSet,
+    data::{
+        formats::LoadPolicy,
+        resources::LoadedResourceSet,
+    },
     errors::BunsenResult,
     kits::images::{
         classification::beit::{
@@ -12,6 +15,7 @@ use crate::{
             interop::timm::{
                 beit_contract_config,
                 load_beit,
+                with_beit_timm_config,
             },
             pretrained::BEIT_KIT,
         },
@@ -59,16 +63,14 @@ impl ImageKitContract for BEiTContractConfig {
         self,
         config: &TimmModelConfigMirror,
     ) -> BunsenResult<Self> {
-        crate::kits::images::classification::beit::interop::timm::with_beit_timm_config(
-            self, config,
-        )
+        with_beit_timm_config(self, config)
     }
 
     fn load(
         loaded: &LoadedResourceSet,
         config: &Self,
         device: &Device,
-        policy: crate::data::formats::LoadPolicy,
+        policy: LoadPolicy,
     ) -> BunsenResult<VisionEncoderModel> {
         load_beit(loaded, config, device, policy)
     }

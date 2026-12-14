@@ -4,11 +4,21 @@ use burn::tensor::Device;
 
 use crate::{
     blocks::images::models::conv_net::ConvNetModel,
-    data::resources::LoadedResourceSet,
+    data::{
+        formats::LoadPolicy,
+        resources::LoadedResourceSet,
+    },
     errors::BunsenResult,
     kits::images::{
         classification::resnet::{
             ResNetContractConfig,
+            interop::{
+                timm::{
+                    resnet_contract_config,
+                    with_resnet_timm_config,
+                },
+                torchvision::load_resnet,
+            },
             pretrained::RESNET_KIT,
         },
         support::{
@@ -52,27 +62,23 @@ impl ImageKitContract for ResNetContractConfig {
     }
 
     fn from_timm_config(config: &TimmModelConfigMirror) -> BunsenResult<Self> {
-        crate::kits::images::classification::resnet::interop::timm::resnet_contract_config(config)
+        resnet_contract_config(config)
     }
 
     fn with_timm_config(
         self,
         config: &TimmModelConfigMirror,
     ) -> BunsenResult<Self> {
-        crate::kits::images::classification::resnet::interop::timm::with_resnet_timm_config(
-            self, config,
-        )
+        with_resnet_timm_config(self, config)
     }
 
     fn load(
         loaded: &LoadedResourceSet,
         config: &Self,
         device: &Device,
-        policy: crate::data::formats::LoadPolicy,
+        policy: LoadPolicy,
     ) -> BunsenResult<ConvNetModel> {
-        crate::kits::images::classification::resnet::interop::torchvision::load_resnet(
-            loaded, config, device, policy,
-        )
+        load_resnet(loaded, config, device, policy)
     }
 }
 
@@ -96,6 +102,7 @@ mod tests {
                 GEOMETRY,
             },
             cache::BunsenDiskCacheOptions,
+            catalog::architecture_geometry,
             formats::LoadPolicy,
             resources::{
                 ResourceCache,
@@ -214,11 +221,8 @@ mod tests {
         assert_config_eq(
             "resnet50",
             &hook.config_for(&named, None).unwrap(),
-            &crate::data::catalog::architecture_geometry::<ResNetContractConfig>(
-                "resnet-classifier",
-                &"resnet50",
-            )
-            .unwrap(),
+            &architecture_geometry::<ResNetContractConfig>("resnet-classifier", &"resnet50")
+                .unwrap(),
         );
     }
 
@@ -228,11 +232,9 @@ mod tests {
     fn test_an_explicit_config_wins() {
         let dir = tempfile::tempdir().unwrap();
         let (hook, named) = resnet50_row(&offline_cache(dir.path()));
-        let resnet18 = crate::data::catalog::architecture_geometry::<ResNetContractConfig>(
-            "resnet-classifier",
-            &"resnet18",
-        )
-        .unwrap();
+        let resnet18 =
+            architecture_geometry::<ResNetContractConfig>("resnet-classifier", &"resnet18")
+                .unwrap();
         let explicit = hook.with_config(resnet18.clone());
         assert_config_eq(
             "an explicit config wins over the class's geometry",

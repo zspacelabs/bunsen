@@ -4,7 +4,10 @@ use burn::tensor::Device;
 
 use crate::{
     blocks::images::models::conv_net::ConvNetModel,
-    data::resources::LoadedResourceSet,
+    data::{
+        formats::LoadPolicy,
+        resources::LoadedResourceSet,
+    },
     errors::BunsenResult,
     kits::images::{
         classification::resnetv2::{
@@ -12,6 +15,7 @@ use crate::{
             interop::timm::{
                 load_resnetv2,
                 resnetv2_contract_config,
+                with_resnetv2_timm_config,
             },
             pretrained::RESNETV2_KIT,
         },
@@ -59,16 +63,14 @@ impl ImageKitContract for ResNetV2ContractConfig {
         self,
         config: &TimmModelConfigMirror,
     ) -> BunsenResult<Self> {
-        crate::kits::images::classification::resnetv2::interop::timm::with_resnetv2_timm_config(
-            self, config,
-        )
+        with_resnetv2_timm_config(self, config)
     }
 
     fn load(
         loaded: &LoadedResourceSet,
         config: &Self,
         device: &Device,
-        policy: crate::data::formats::LoadPolicy,
+        policy: LoadPolicy,
     ) -> BunsenResult<ConvNetModel> {
         load_resnetv2(loaded, config, device, policy)
     }

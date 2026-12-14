@@ -4,6 +4,8 @@ use alloc::{
     boxed::Box,
     format,
     sync::Arc,
+    vec,
+    vec::Vec,
 };
 use core::fmt::Debug;
 
@@ -13,6 +15,7 @@ use crate::{
     data::{
         builds::{
             BuildFactory,
+            BuildProvider,
             BuildRef,
             CONFIG,
             ConstructInit,
@@ -20,6 +23,7 @@ use crate::{
             KitFactory,
             kit_named,
         },
+        catalog::ProcessCatalog,
         formats::LoadPolicy,
         resources::{
             LoadedResourceSet,
@@ -302,12 +306,8 @@ pub fn dense_kit_for<'k>(
 
 /// A timm image kit's compiled-in providers: the built-in catalog's
 /// provider of `catalog_contract` (the kit's `catalog:` rows).
-pub fn timm_providers(
-    catalog_contract: &str
-) -> alloc::vec::Vec<Arc<dyn crate::data::builds::BuildProvider>> {
-    alloc::vec![Arc::new(
-        crate::data::catalog::ProcessCatalog::expect_provider(catalog_contract)
-    )]
+pub fn timm_providers(catalog_contract: &str) -> Vec<Arc<dyn BuildProvider>> {
+    vec![Arc::new(ProcessCatalog::expect_provider(catalog_contract))]
 }
 
 /// Test helpers for the timm image kits' pretrained pathways: the audits
@@ -337,7 +337,10 @@ pub mod testing {
                 CHECKPOINT,
                 CONFIG,
             },
-            catalog::resolve::ResolvedBuild,
+            catalog::{
+                architecture_names,
+                resolve::ResolvedBuild,
+            },
         },
         kits::images::support::card::{
             LABEL_NAMES,
@@ -374,7 +377,7 @@ pub mod testing {
     ) -> Vec<(String, ResolvedBuild)> {
         let rows = factory.list();
         assert_eq!(rows.len(), n_rows, "{}'s rows", C::KIT);
-        let architectures = crate::data::catalog::architecture_names(C::CATALOG_CONTRACT).unwrap();
+        let architectures = architecture_names(C::CATALOG_CONTRACT).unwrap();
         let mut by_labels: BTreeMap<String, usize> = BTreeMap::new();
         let mut named = Vec::new();
         for (_, row) in rows {

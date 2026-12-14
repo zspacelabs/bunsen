@@ -2,7 +2,14 @@
 
 use alloc::sync::Arc;
 
-use crate::data::builds::BuildProvider;
+use crate::{
+    data::builds::{
+        BuildFactory,
+        BuildProvider,
+    },
+    errors::BunsenResult,
+    kits::images::support::pretrained::timm_providers,
+};
 
 /// The Swin V2 kit's name: its rows' `kit` tag.
 pub const SWIN_V2_KIT: &str = "swin_v2";
@@ -22,7 +29,7 @@ pub const SWIN_V2_CATALOG_CONTRACT: &str = "swin-v2-classifier";
 /// Swin V2's compiled-in providers: the catalog provider, over
 /// the builds of the kit's contract in the process catalog.
 pub fn default_swin_v2_providers() -> Vec<Arc<dyn BuildProvider>> {
-    crate::kits::images::support::pretrained::timm_providers(SWIN_V2_CATALOG_CONTRACT)
+    timm_providers(SWIN_V2_CATALOG_CONTRACT)
 }
 
 /// Swin V2's factory: [`default_swin_v2_providers`] behind
@@ -31,15 +38,20 @@ pub fn default_swin_v2_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// # Errors
 /// As [`BuildFactory::register`](crate::data::builds::BuildFactory::register), if two of the defaults share a name,
 /// which the tests pin they do not.
-pub fn default_swin_v2_factory()
--> crate::errors::BunsenResult<crate::data::builds::BuildFactory<super::SwinV2ConstructConfig>> {
-    crate::data::builds::BuildFactory::new().with_providers(default_swin_v2_providers())
+pub fn default_swin_v2_factory() -> BunsenResult<BuildFactory<super::SwinV2ConstructConfig>> {
+    BuildFactory::new().with_providers(default_swin_v2_providers())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kits::images::classification::swin::v2::SwinV2ContractConfig;
+    use crate::kits::images::{
+        classification::swin::v2::SwinV2ContractConfig,
+        support::{
+            card::LABELS,
+            pretrained::testing::assert_timm_defaults_register,
+        },
+    };
 
     /// Every row is a timm hub repo of an architecture the kit has a class of,
     /// pinned: its checkpoint and its `config.json`. Each binds `ImageNet`-1k's
@@ -60,10 +72,7 @@ mod tests {
             LabelRule::Any,
         );
         for (name, row) in rows {
-            let labelled = row
-                .resource_set()
-                .get(crate::kits::images::support::card::LABELS)
-                .is_some();
+            let labelled = row.resource_set().get(LABELS).is_some();
             assert_eq!(labelled, !name.ends_with(".ms_in22k"), "{name}");
         }
     }
@@ -71,8 +80,6 @@ mod tests {
     /// The default factory is the catalog provider, serving the kit.
     #[test]
     fn test_the_defaults_register() {
-        crate::kits::images::support::pretrained::testing::assert_timm_defaults_register(
-            &default_swin_v2_factory().unwrap(),
-        );
+        assert_timm_defaults_register(&default_swin_v2_factory().unwrap());
     }
 }

@@ -16,6 +16,14 @@ use super::{
     labels::ImageLabelSet,
     transform::ImageEvalTransformConfig,
 };
+#[cfg(feature = "cache")]
+use crate::data::{
+    builds::{
+        BuildRef,
+        CONFIG,
+    },
+    resources::LoadedResourceSet,
+};
 use crate::{
     errors::{
         BunsenError,
@@ -137,12 +145,12 @@ impl ImageDetectionCard {
     pub fn try_with_default(
         mut self,
         name: &str,
-    ) -> crate::errors::BunsenResult<Self> {
+    ) -> BunsenResult<Self> {
         let Some(at) = self.modes.iter().position(|m| m.name == name) else {
-            return Err(crate::errors::ConstraintError::custom(
+            return Err(ConstraintError::custom(
                 "ImageDetectionCard",
                 "modes",
-                alloc::format!("no mode {name:?}: the modes are {:?}", self.mode_names()),
+                format!("no mode {name:?}: the modes are {:?}", self.mode_names()),
             )
             .into());
         };
@@ -420,12 +428,12 @@ impl ImageModelCard {
     /// [`LABELS`], [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource).
     #[cfg(feature = "cache")]
     pub fn try_from_build(
-        model: &crate::data::builds::BuildRef,
-        loaded: &crate::data::resources::LoadedResourceSet,
-    ) -> crate::errors::BunsenResult<Self> {
+        model: &BuildRef,
+        loaded: &LoadedResourceSet,
+    ) -> BunsenResult<Self> {
         let transform = match model.stated::<ImageEvalTransformConfig>(EVAL_TRANSFORM)? {
             Some(transform) => transform,
-            None => match loaded.get(crate::data::builds::CONFIG) {
+            None => match loaded.get(CONFIG) {
                 Some(config) => super::timm::interop::timm_model_config_from_path(&config.path)?
                     .pretrained_cfg
                     .eval_transform_config()?,
@@ -525,7 +533,10 @@ mod tests {
     use super::*;
     use crate::{
         data::{
-            builds::BuildRef,
+            builds::{
+                BuildRef,
+                CONFIG,
+            },
             resources::{
                 LoadedResourceSet,
                 Provenance,
@@ -547,8 +558,8 @@ mod tests {
         };
         let mode = |name: &str| ImageDetectionMode {
             name: name.into(),
-            box_set: alloc::format!("{name}-boxes"),
-            class_set: alloc::format!("{name}-classes"),
+            box_set: format!("{name}-boxes"),
+            class_set: format!("{name}-classes"),
             decode: BoxDecodeConfig::new(BoxDistanceEncoding::Direct),
             selection: BoxSelectionConfig::new().with_mode(BoxSelectionMode::TopK),
             masks: None,
@@ -713,11 +724,7 @@ mod tests {
         )
         .unwrap();
         let build = BuildRef::from(ResourceSet::given("mine", "checkpoint", &config));
-        let card = ImageModelCard::try_from_build(
-            &build,
-            &loaded(&[(crate::data::builds::CONFIG, &config)]),
-        )
-        .unwrap();
+        let card = ImageModelCard::try_from_build(&build, &loaded(&[(CONFIG, &config)])).unwrap();
         assert_eq!(
             card.transform,
             ImageEvalTransformConfig::new()

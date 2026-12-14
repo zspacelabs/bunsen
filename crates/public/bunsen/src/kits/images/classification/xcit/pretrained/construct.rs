@@ -4,13 +4,17 @@ use burn::tensor::Device;
 
 use crate::{
     blocks::transformers::models::vision_encoder::VisionEncoderModel,
-    data::resources::LoadedResourceSet,
+    data::{
+        formats::LoadPolicy,
+        resources::LoadedResourceSet,
+    },
     errors::BunsenResult,
     kits::images::{
         classification::xcit::{
             XCiTContractConfig,
             interop::timm::{
                 load_xcit,
+                with_xcit_timm_config,
                 xcit_contract_config,
             },
             pretrained::XCIT_KIT,
@@ -59,16 +63,14 @@ impl ImageKitContract for XCiTContractConfig {
         self,
         config: &TimmModelConfigMirror,
     ) -> BunsenResult<Self> {
-        crate::kits::images::classification::xcit::interop::timm::with_xcit_timm_config(
-            self, config,
-        )
+        with_xcit_timm_config(self, config)
     }
 
     fn load(
         loaded: &LoadedResourceSet,
         config: &Self,
         device: &Device,
-        policy: crate::data::formats::LoadPolicy,
+        policy: LoadPolicy,
     ) -> BunsenResult<VisionEncoderModel> {
         load_xcit(loaded, config, device, policy)
     }

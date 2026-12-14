@@ -1,6 +1,10 @@
 use super::*;
 use crate::{
     blocks::images::models::conv_net::GlobalPool2dConfig,
+    data::catalog::{
+        architecture_geometry,
+        architecture_names,
+    },
     errors::testing::ErrorMatcher,
     kits::images::{
         classification::resnet::ResNetContractConfig,
@@ -29,15 +33,9 @@ fn config(
 /// is the config's.
 #[test]
 fn test_architecture_classes_map() {
-    for name in crate::data::catalog::architecture_names("resnet-classifier")
-        .unwrap()
-        .iter()
-    {
-        let mut want = crate::data::catalog::architecture_geometry::<ResNetContractConfig>(
-            "resnet-classifier",
-            &name,
-        )
-        .unwrap();
+    for name in architecture_names("resnet-classifier").unwrap().iter() {
+        let mut want =
+            architecture_geometry::<ResNetContractConfig>("resnet-classifier", &name).unwrap();
         want.num_classes = 11821;
         assert_config_eq(
             name,

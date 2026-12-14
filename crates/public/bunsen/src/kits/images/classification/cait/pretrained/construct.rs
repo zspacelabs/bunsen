@@ -4,7 +4,10 @@ use burn::tensor::Device;
 
 use crate::{
     blocks::transformers::models::vision_encoder::VisionEncoderModel,
-    data::resources::LoadedResourceSet,
+    data::{
+        formats::LoadPolicy,
+        resources::LoadedResourceSet,
+    },
     errors::BunsenResult,
     kits::images::{
         classification::cait::{
@@ -12,6 +15,7 @@ use crate::{
             interop::timm::{
                 cait_contract_config,
                 load_cait,
+                with_cait_timm_config,
             },
             pretrained::CAIT_KIT,
         },
@@ -59,16 +63,14 @@ impl ImageKitContract for CaiTContractConfig {
         self,
         config: &TimmModelConfigMirror,
     ) -> BunsenResult<Self> {
-        crate::kits::images::classification::cait::interop::timm::with_cait_timm_config(
-            self, config,
-        )
+        with_cait_timm_config(self, config)
     }
 
     fn load(
         loaded: &LoadedResourceSet,
         config: &Self,
         device: &Device,
-        policy: crate::data::formats::LoadPolicy,
+        policy: LoadPolicy,
     ) -> BunsenResult<VisionEncoderModel> {
         load_cait(loaded, config, device, policy)
     }

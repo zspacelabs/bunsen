@@ -6,7 +6,11 @@ use alloc::{
 };
 
 use crate::{
-    data::builds::BuildProvider,
+    data::builds::{
+        BuildFactory,
+        BuildProvider,
+    },
+    errors::BunsenResult,
     kits::images::{
         detection::yolo::YoloDetectorContractConfig,
         support::ultralytics::ultralytics_providers,
@@ -43,10 +47,9 @@ pub fn default_yolo_det_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// # Errors
 /// As [`BuildFactory::register`](crate::data::builds::BuildFactory::register),
 /// if two of the defaults share a name, which the tests pin they do not.
-pub fn default_yolo_det_factory() -> crate::errors::BunsenResult<
-    crate::data::builds::BuildFactory<super::YoloDetectorConstructConfig>,
-> {
-    crate::data::builds::BuildFactory::new().with_providers(default_yolo_det_providers())
+pub fn default_yolo_det_factory() -> BunsenResult<BuildFactory<super::YoloDetectorConstructConfig>>
+{
+    BuildFactory::new().with_providers(default_yolo_det_providers())
 }
 
 #[cfg(test)]

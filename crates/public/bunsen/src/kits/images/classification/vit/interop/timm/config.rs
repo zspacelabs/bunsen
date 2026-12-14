@@ -10,7 +10,10 @@ use crate::{
     },
     kits::images::{
         classification::vit::ViTContractConfig,
-        support::timm::interop::TimmModelConfigMirror,
+        support::timm::interop::{
+            TimmModelConfigMirror,
+            timm_architecture,
+        },
     },
 };
 
@@ -22,8 +25,7 @@ use crate::{
 /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for an
 /// architecture the kit has no architecture class of; as [`with_timm_config`].
 pub fn vit_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<ViTContractConfig> {
-    let contract: ViTContractConfig =
-        crate::kits::images::support::timm::interop::timm_architecture(config, "vit-classifier")?;
+    let contract: ViTContractConfig = timm_architecture(config, "vit-classifier")?;
     with_timm_config(contract, config)
 }
 

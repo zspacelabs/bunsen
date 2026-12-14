@@ -496,6 +496,7 @@ impl ToStructureConfig for ViTContractConfig {
 
 #[cfg(test)]
 mod tests {
+    use burn::Tensor;
     use serial_test::serial;
 
     use super::*;
@@ -508,6 +509,7 @@ mod tests {
             },
         },
         burner::module::ModuleInit,
+        data::catalog::architecture_geometry,
         errors::testing::ErrorMatcher,
         support::testing::cpu_device,
     };
@@ -638,12 +640,9 @@ mod tests {
             ("vit_large_r50_s32_224", 7, 2048, 7),
             ("vit_large_r50_s32_384", 12, 2048, 12),
         ] {
-            let s = crate::data::catalog::architecture_geometry::<ViTContractConfig>(
-                "vit-classifier",
-                &name,
-            )
-            .unwrap()
-            .to_structure();
+            let s = architecture_geometry::<ViTContractConfig>("vit-classifier", &name)
+                .unwrap()
+                .to_structure();
             let backbone = s.backbone.as_ref().expect("a hybrid");
             assert_eq!(backbone.try_feature_size().unwrap(), [map; 2], "{name}");
             assert_eq!(s.patch_embed.d_input(), d_features, "{name}");
@@ -666,7 +665,7 @@ mod tests {
         let device = cpu_device();
         let model: VisionEncoderModel = config.init(&device);
         assert_eq!(model.grid(), [16, 16]);
-        let images = burn::Tensor::<4>::zeros([1, 3, 64, 64], &device);
+        let images = Tensor::<4>::zeros([1, 3, 64, 64], &device);
         assert_eq!(model.forward(images).dims(), [1, 5]);
 
         let mut gray = config;

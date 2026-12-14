@@ -99,6 +99,7 @@ pub fn try_estimate_depth(
 mod tests {
     use alloc::vec;
 
+    use burn::tensor::Distribution;
     use serial_test::serial;
 
     use super::*;
@@ -145,12 +146,7 @@ mod tests {
     fn test_estimate_maps_each_image() {
         let device = cpu_device();
         let (model, card) = (toy_depth_model(), toy_depth_model_card());
-        let images = seeded_tensor::<4>(
-            8,
-            [2, 3, 32, 32],
-            burn::tensor::Distribution::Default,
-            &device,
-        );
+        let images = seeded_tensor::<4>(8, [2, 3, 32, 32], Distribution::Default, &device);
         let geometry = geometries();
         let maps = try_estimate_depth(&model, &card, images.clone(), &geometry).unwrap();
 

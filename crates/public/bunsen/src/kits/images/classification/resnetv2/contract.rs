@@ -299,7 +299,10 @@ impl ToStructureConfig for ResNetV2ContractConfig {
 
 #[cfg(test)]
 mod tests {
-    use burn::nn::BatchNormConfig;
+    use burn::nn::{
+        BatchNormConfig,
+        PaddingConfig2d,
+    };
     use serial_test::serial;
 
     use super::*;
@@ -418,7 +421,7 @@ mod tests {
             let [MapStep2dConfig::MaxPool(pool)] = &structure.stem_pool.as_ref().unwrap().steps[..],
             "a max pool",
         );
-        assert_eq!(pool.padding, burn::nn::PaddingConfig2d::Same);
+        assert_eq!(pool.padding, PaddingConfig2d::Same);
         let unit = structure.units(1).next().unwrap();
         assert!(unit.pre.is_none() && unit.act.is_some());
         expect_variant!(

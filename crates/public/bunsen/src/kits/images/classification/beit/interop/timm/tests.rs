@@ -3,6 +3,10 @@ use alloc::format;
 use super::*;
 use crate::{
     burner::module::testing::assert_rekeys,
+    data::catalog::{
+        architecture_geometry,
+        architecture_names,
+    },
     errors::testing::ErrorMatcher,
     kits::images::{
         classification::beit::BEiTContractConfig,
@@ -34,15 +38,9 @@ fn config(
 /// the config's (an ImageNet-22k row's 21841).
 #[test]
 fn test_architecture_classes_map() {
-    for name in crate::data::catalog::architecture_names("beit-classifier")
-        .unwrap()
-        .iter()
-    {
-        let mut want = crate::data::catalog::architecture_geometry::<BEiTContractConfig>(
-            "beit-classifier",
-            &name,
-        )
-        .unwrap();
+    for name in architecture_names("beit-classifier").unwrap().iter() {
+        let mut want =
+            architecture_geometry::<BEiTContractConfig>("beit-classifier", &name).unwrap();
         want.vit.num_classes = 21841;
         assert_config_eq(
             name,

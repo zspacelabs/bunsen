@@ -4,7 +4,10 @@ use crate::{
     errors::BunsenResult,
     kits::images::{
         classification::resnetv2::ResNetV2ContractConfig,
-        support::timm::interop::TimmModelConfigMirror,
+        support::timm::interop::{
+            TimmModelConfigMirror,
+            timm_architecture,
+        },
     },
 };
 
@@ -19,11 +22,7 @@ use crate::{
 pub fn resnetv2_contract_config(
     config: &TimmModelConfigMirror
 ) -> BunsenResult<ResNetV2ContractConfig> {
-    let contract: ResNetV2ContractConfig =
-        crate::kits::images::support::timm::interop::timm_architecture(
-            config,
-            "resnetv2-classifier",
-        )?;
+    let contract: ResNetV2ContractConfig = timm_architecture(config, "resnetv2-classifier")?;
     with_resnetv2_timm_config(contract, config)
 }
 

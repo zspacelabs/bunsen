@@ -2,7 +2,14 @@
 
 use alloc::sync::Arc;
 
-use crate::data::builds::BuildProvider;
+use crate::{
+    data::builds::{
+        BuildFactory,
+        BuildProvider,
+    },
+    errors::BunsenResult,
+    kits::images::support::pretrained::timm_providers,
+};
 
 /// The `ResNet` kit's name: its rows' `kit` tag.
 pub const RESNET_KIT: &str = "resnet";
@@ -22,7 +29,7 @@ pub const RESNET_CATALOG_CONTRACT: &str = "resnet-classifier";
 /// `ResNet`'s compiled-in providers: the catalog provider, over
 /// the builds of the kit's contract in the process catalog.
 pub fn default_resnet_providers() -> Vec<Arc<dyn BuildProvider>> {
-    crate::kits::images::support::pretrained::timm_providers(RESNET_CATALOG_CONTRACT)
+    timm_providers(RESNET_CATALOG_CONTRACT)
 }
 
 /// `ResNet`'s factory: [`default_resnet_providers`] behind
@@ -31,9 +38,8 @@ pub fn default_resnet_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// # Errors
 /// As [`BuildFactory::register`](crate::data::builds::BuildFactory::register), if two of the defaults share a name,
 /// which the tests pin they do not.
-pub fn default_resnet_factory()
--> crate::errors::BunsenResult<crate::data::builds::BuildFactory<super::ResNetConstructConfig>> {
-    crate::data::builds::BuildFactory::new().with_providers(default_resnet_providers())
+pub fn default_resnet_factory() -> BunsenResult<BuildFactory<super::ResNetConstructConfig>> {
+    BuildFactory::new().with_providers(default_resnet_providers())
 }
 
 #[cfg(test)]
@@ -47,6 +53,11 @@ mod tests {
                 BuildFactory,
                 CONFIG,
                 GEOMETRY,
+            },
+            catalog::{
+                architecture_geometry,
+                architecture_names,
+                catalog_architectures,
             },
             resources::PYTORCH,
         },
@@ -115,7 +126,7 @@ mod tests {
                 .expect("every torchvision row states its geometry")
                 .value;
             assert!(
-                crate::data::catalog::catalog_architectures(RESNET_CATALOG_CONTRACT)
+                catalog_architectures(RESNET_CATALOG_CONTRACT)
                     .unwrap()
                     .iter()
                     .any(|a| a.geometry == *geometry),
@@ -156,7 +167,7 @@ mod tests {
                 row.args.get(GEOMETRY).map(|a| &a.value),
                 Some(
                     &serde_json::to_value(
-                        crate::data::catalog::architecture_geometry::<ResNetContractConfig>(
+                        architecture_geometry::<ResNetContractConfig>(
                             "resnet-classifier",
                             &architecture
                         )
@@ -199,9 +210,7 @@ mod tests {
         // The architecture classes, generated from the kit's architecture
         // classes.
         assert_eq!(
-            crate::data::catalog::architecture_names(RESNET_CATALOG_CONTRACT)
-                .unwrap()
-                .len(),
+            architecture_names(RESNET_CATALOG_CONTRACT).unwrap().len(),
             76
         );
     }
@@ -293,22 +302,14 @@ mod tests {
         assert_eq!(row.name, "timm/resnet18.a1_in1k");
         // The rows that state resnet34's geometry.
         let resnet34 = serde_json::to_value(
-            crate::data::catalog::architecture_geometry::<ResNetContractConfig>(
-                "resnet-classifier",
-                &"resnet34",
-            )
-            .unwrap(),
+            architecture_geometry::<ResNetContractConfig>("resnet-classifier", &"resnet34")
+                .unwrap(),
         )
         .unwrap();
         let for_34: Vec<String> = factory
             .list()
             .iter()
-            .filter(|(_, row)| {
-                row.args
-                    .get(crate::data::builds::GEOMETRY)
-                    .map(|a| &a.value)
-                    == Some(&resnet34)
-            })
+            .filter(|(_, row)| row.args.get(GEOMETRY).map(|a| &a.value) == Some(&resnet34))
             .map(|(p, row)| format!("{p}:{}", row.name))
             .collect();
         assert_eq!(for_34[0], "catalog:torchvision/resnet34");

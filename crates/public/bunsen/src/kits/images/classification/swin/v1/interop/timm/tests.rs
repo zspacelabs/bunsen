@@ -1,5 +1,9 @@
 use super::*;
 use crate::{
+    data::catalog::{
+        architecture_geometry,
+        architecture_names,
+    },
     errors::testing::ErrorMatcher,
     kits::images::{
         classification::swin::v1::SwinV1ContractConfig,
@@ -30,15 +34,9 @@ fn config(
 /// the config's.
 #[test]
 fn test_architecture_classes_map() {
-    for name in crate::data::catalog::architecture_names("swin-v1-classifier")
-        .unwrap()
-        .iter()
-    {
-        let mut want = crate::data::catalog::architecture_geometry::<SwinV1ContractConfig>(
-            "swin-v1-classifier",
-            &name,
-        )
-        .unwrap();
+    for name in architecture_names("swin-v1-classifier").unwrap().iter() {
+        let mut want =
+            architecture_geometry::<SwinV1ContractConfig>("swin-v1-classifier", &name).unwrap();
         want.num_classes = 21841;
         assert_config_eq(
             name,

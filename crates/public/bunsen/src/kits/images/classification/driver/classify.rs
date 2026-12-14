@@ -10,7 +10,10 @@ use super::{
     try_top_k,
 };
 use crate::{
-    errors::BunsenResult,
+    errors::{
+        BunsenError,
+        BunsenResult,
+    },
     kits::images::support::{
         card::ImageModelCard,
         eval::try_load_eval_batch,
@@ -39,7 +42,7 @@ pub fn classify_files(
     device: &Device,
 ) -> BunsenResult<Vec<Vec<ClassPrediction>>> {
     if model.n_classes() == 0 {
-        return Err(crate::errors::BunsenError::unsupported(
+        return Err(BunsenError::unsupported(
             "classifying with a headless model: it has no classes; embed its features instead",
         ));
     }

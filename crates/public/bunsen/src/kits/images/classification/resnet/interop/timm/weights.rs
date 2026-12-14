@@ -1,9 +1,22 @@
 //! Loading a timm `ResNet` checkpoint.
 
+use burn::tensor::Device;
+
 use crate::{
     blocks::images::models::conv_net::ConvNetModel,
+    data::{
+        formats::LoadPolicy,
+        resources::LoadedResourceSet,
+    },
     errors::BunsenResult,
-    kits::images::classification::resnet::ResNetContractConfig,
+    kits::{
+        images::classification::resnet::{
+            ResNetContractConfig,
+            interop::torchvision::load_resnet_tensors,
+            pretrained::CHECKPOINT,
+        },
+        support::interop::load_checkpoint_placed,
+    },
 };
 
 /// The model of `loaded`'s timm safetensors checkpoint (its `checkpoint`),
@@ -17,21 +30,17 @@ use crate::{
 /// the file, and [`LoadPolicy::place`](crate::data::formats::LoadPolicy::place).
 #[cfg(feature = "cache")]
 pub fn load_resnet(
-    loaded: &crate::data::resources::LoadedResourceSet,
+    loaded: &LoadedResourceSet,
     config: &ResNetContractConfig,
-    device: &burn::tensor::Device,
-    policy: crate::data::formats::LoadPolicy,
+    device: &Device,
+    policy: LoadPolicy,
 ) -> BunsenResult<ConvNetModel> {
-    crate::kits::support::interop::load_checkpoint_placed(
+    load_checkpoint_placed(
         loaded,
-        crate::kits::images::classification::resnet::pretrained::CHECKPOINT,
+        CHECKPOINT,
         config,
         device,
         policy,
-        |model, tensors| {
-            crate::kits::images::classification::resnet::interop::torchvision::load_resnet_tensors(
-                model, tensors,
-            )
-        },
+        load_resnet_tensors,
     )
 }

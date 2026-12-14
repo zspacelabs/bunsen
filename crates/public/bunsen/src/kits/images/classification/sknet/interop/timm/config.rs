@@ -4,7 +4,10 @@ use crate::{
     errors::BunsenResult,
     kits::images::{
         classification::sknet::SKNetContractConfig,
-        support::timm::interop::TimmModelConfigMirror,
+        support::timm::interop::{
+            TimmModelConfigMirror,
+            timm_architecture,
+        },
     },
 };
 
@@ -17,8 +20,7 @@ use crate::{
 /// architecture the kit has no architecture class of, a headless model (0
 /// classes), or a pool the head doesn't build (`''`).
 pub fn sknet_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<SKNetContractConfig> {
-    let contract: SKNetContractConfig =
-        crate::kits::images::support::timm::interop::timm_architecture(config, "sknet-classifier")?;
+    let contract: SKNetContractConfig = timm_architecture(config, "sknet-classifier")?;
     with_sknet_timm_config(contract, config)
 }
 
