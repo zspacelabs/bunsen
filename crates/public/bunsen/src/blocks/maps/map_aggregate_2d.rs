@@ -36,18 +36,34 @@ use crate::{
     ops::drop::DropBlockOptions,
 };
 
-/// [`MapAggregate2d`] Meta: an aggregation's channels and geometry.
+/// [`MapAggregate2d`] Meta: an aggregation's channels and geometry, read
+/// from its entry's geometry conv and its fuse.
 ///
 /// Implemented by [`MapAggregate2dConfig`] and [`MapAggregate2d`].
 pub trait MapAggregate2dMeta {
+    /// The entry's conv that sets its geometry: its one conv, or the chain's
+    /// projection.
+    fn entry_conv(&self) -> &dyn ConvBlock2dMeta;
+
+    /// The conv block over the concatenation.
+    fn fuse_conv(&self) -> &dyn ConvBlock2dMeta;
+
     /// The input channels: the entry's.
-    fn in_channels(&self) -> usize;
+    fn in_channels(&self) -> usize {
+        self.entry_conv().in_channels()
+    }
 
     /// The output channels: the fuse's.
-    fn out_channels(&self) -> usize;
+    fn out_channels(&self) -> usize {
+        self.fuse_conv().out_channels()
+    }
 
     /// The stride: the entry's, then the fuse's (the chain keeps the size).
-    fn stride(&self) -> [usize; 2];
+    fn stride(&self) -> [usize; 2] {
+        let [a, b] = self.entry_conv().stride();
+        let [c, d] = self.fuse_conv().stride();
+        [a * c, b * d]
+    }
 
     /// Predicts the output resolution for an input resolution.
     ///
@@ -58,7 +74,10 @@ pub trait MapAggregate2dMeta {
     fn try_output_resolution(
         &self,
         input_resolution: [usize; 2],
-    ) -> BunsenResult<[usize; 2]>;
+    ) -> BunsenResult<[usize; 2]> {
+        let split = self.entry_conv().try_output_resolution(input_resolution)?;
+        self.fuse_conv().try_output_resolution(split)
+    }
 }
 
 /// How a [`MapAggregate2d`]'s entry splits its input into a bypass and the
@@ -163,29 +182,12 @@ impl MapAggregateEntryConfig {
 }
 
 impl MapAggregate2dMeta for MapAggregate2dConfig {
-    fn in_channels(&self) -> usize {
-        self.entry.in_channels()
+    fn entry_conv(&self) -> &dyn ConvBlock2dMeta {
+        self.entry.geometry()
     }
 
-    fn out_channels(&self) -> usize {
-        self.fuse.out_channels()
-    }
-
-    fn stride(&self) -> [usize; 2] {
-        let [a, b] = self.entry.geometry().stride();
-        let [c, d] = self.fuse.stride();
-        [a * c, b * d]
-    }
-
-    fn try_output_resolution(
-        &self,
-        input_resolution: [usize; 2],
-    ) -> BunsenResult<[usize; 2]> {
-        let split = self
-            .entry
-            .geometry()
-            .try_output_resolution(input_resolution)?;
-        self.fuse.try_output_resolution(split)
+    fn fuse_conv(&self) -> &dyn ConvBlock2dMeta {
+        &self.fuse
     }
 }
 
@@ -404,29 +406,12 @@ pub struct MapAggregate2d {
 }
 
 impl MapAggregate2dMeta for MapAggregate2d {
-    fn in_channels(&self) -> usize {
-        self.entry.in_channels()
+    fn entry_conv(&self) -> &dyn ConvBlock2dMeta {
+        self.entry.geometry()
     }
 
-    fn out_channels(&self) -> usize {
-        self.fuse.out_channels()
-    }
-
-    fn stride(&self) -> [usize; 2] {
-        let [a, b] = self.entry.geometry().stride();
-        let [c, d] = self.fuse.stride();
-        [a * c, b * d]
-    }
-
-    fn try_output_resolution(
-        &self,
-        input_resolution: [usize; 2],
-    ) -> BunsenResult<[usize; 2]> {
-        let split = self
-            .entry
-            .geometry()
-            .try_output_resolution(input_resolution)?;
-        self.fuse.try_output_resolution(split)
+    fn fuse_conv(&self) -> &dyn ConvBlock2dMeta {
+        &self.fuse
     }
 }
 
@@ -498,6 +483,7 @@ mod tests {
         errors::testing::ErrorMatcher,
         support::testing::{
             ROUNDING,
+            assert_meta,
             assert_tensors_close,
             cpu_device,
             expect_variant,
@@ -543,7 +529,8 @@ mod tests {
     }
 
     /// Halves, keep all, bypass first: `fuse(cat(a, b, u1(b), u2(u1(b))))`
-    /// for `[a, b]` the entry's halves.
+    /// for `[a, b]` the entry's halves; the config and the module answer the
+    /// meta alike.
     #[test]
     #[serial]
     fn test_halves_keep_all() {
@@ -565,10 +552,7 @@ mod tests {
         let expected = agg.fuse.forward(Tensor::cat(vec![a, b, u1, u2], 1));
 
         assert_tensors_close(&agg.forward(x), &expected, ROUNDING);
-        assert_eq!(
-            (MapAggregate2dMeta::in_channels(&agg), agg.out_channels()),
-            (6, 5)
-        );
+        assert_meta!([config, agg] => { in_channels: 6, out_channels: 5, stride: [1, 1] });
     }
 
     /// Projections, keep last, chain first: `fuse(cat(chain(p(x)), q(x)))`.

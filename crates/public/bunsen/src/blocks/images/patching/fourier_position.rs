@@ -33,8 +33,32 @@ use crate::{
     ops::embedding::fourier_grid_features,
 };
 
+/// [`FourierPositionEncoding`] Meta: the grid, the token width, and the
+/// features per axis.
+///
+/// Implemented by [`FourierPositionEncodingConfig`] and
+/// [`FourierPositionEncoding`].
+pub trait FourierPositionEncodingMeta {
+    /// The `[height, width]` of the patch grid.
+    fn grid(&self) -> [usize; 2];
+
+    /// The token width.
+    fn d_model(&self) -> usize;
+
+    /// The features per axis.
+    fn hidden_dim(&self) -> usize;
+
+    /// The patch tokens it covers: the grid's cells.
+    fn n_patches(&self) -> usize {
+        let [h, w] = self.grid();
+        h * w
+    }
+}
+
 /// [`FourierPositionEncoding`]'s config: the grid, the token width, and the
 /// features' count and temperature.
+///
+/// Implements [`FourierPositionEncodingMeta`].
 #[derive(Config, Debug)]
 pub struct FourierPositionEncodingConfig {
     /// The `[height, width]` of the patch grid.
@@ -50,6 +74,20 @@ pub struct FourierPositionEncodingConfig {
     /// The base of the features' wavelengths.
     #[config(default = 10000.0)]
     pub temperature: f32,
+}
+
+impl FourierPositionEncodingMeta for FourierPositionEncodingConfig {
+    fn grid(&self) -> [usize; 2] {
+        self.grid
+    }
+
+    fn d_model(&self) -> usize {
+        self.d_model
+    }
+
+    fn hidden_dim(&self) -> usize {
+        self.hidden_dim
+    }
 }
 
 impl ModuleInit<FourierPositionEncoding> for FourierPositionEncodingConfig {
@@ -92,6 +130,7 @@ impl ModuleInit<FourierPositionEncoding> for FourierPositionEncodingConfig {
 /// A Fourier position encoding of a patch grid: its cells' Fourier features,
 /// projected to the token width. Built by
 /// [`FourierPositionEncodingConfig`].
+/// Implements [`FourierPositionEncodingMeta`].
 #[derive(Module, Debug)]
 pub struct FourierPositionEncoding {
     /// The `1x1` conv from the `2 * hidden_dim` features to the token width.
@@ -103,18 +142,22 @@ pub struct FourierPositionEncoding {
     pub features: Tensor<4>,
 }
 
-impl FourierPositionEncoding {
-    /// The token width.
-    pub fn d_model(&self) -> usize {
+impl FourierPositionEncodingMeta for FourierPositionEncoding {
+    fn grid(&self) -> [usize; 2] {
+        let [_, _, h, w] = self.features.dims();
+        [h, w]
+    }
+
+    fn d_model(&self) -> usize {
         self.projection.weight.dims()[0]
     }
 
-    /// The patch tokens it covers.
-    pub fn n_patches(&self) -> usize {
-        let [_, _, h, w] = self.features.dims();
-        h * w
+    fn hidden_dim(&self) -> usize {
+        self.features.dims()[1] / 2
     }
+}
 
+impl FourierPositionEncoding {
     /// The encoding of every cell of the grid, row by row.
     ///
     /// # Returns
@@ -134,12 +177,15 @@ mod tests {
     use super::*;
     use crate::{
         errors::testing::ErrorMatcher,
-        support::testing::cpu_device,
+        support::testing::{
+            assert_meta,
+            cpu_device,
+        },
     };
 
     /// An empty grid, a zero width, and an odd or zero feature count are
     /// `Illegal`; the encoding is one token per cell, and only its projection
-    /// is a parameter.
+    /// is a parameter; the config and the encoding answer the meta alike.
     #[test]
     fn test_fourier_position_encoding() {
         let device = cpu_device();
@@ -159,8 +205,14 @@ mod tests {
                 .message_contains(field)
                 .assert_err(&config.try_init(&device));
         }
-        let encoding = FourierPositionEncodingConfig::new([3, 4], 16).init(&device);
-        assert_eq!((encoding.d_model(), encoding.n_patches()), (16, 12));
+        let config = FourierPositionEncodingConfig::new([3, 4], 16);
+        let encoding = config.init(&device);
+        assert_meta!([config, encoding] => {
+            grid: [3, 4],
+            d_model: 16,
+            hidden_dim: 32,
+            n_patches: 12,
+        });
         assert_eq!(encoding.num_params(), 64 * 16 + 16);
         assert_eq!(encoding.forward().dims(), [1, 12, 16]);
     }

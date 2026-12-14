@@ -37,9 +37,9 @@ pub trait BlurPool2dMeta {
     fn stride(&self) -> usize;
 
     /// The reflect padding on each side: `((stride - 1) + (filt_size - 1)) /
-    /// 2`.
+    /// 2`, each term at least 0.
     fn padding(&self) -> usize {
-        (self.stride() - 1 + (self.filt_size() - 1)) / 2
+        (self.stride().saturating_sub(1) + self.filt_size().saturating_sub(1)) / 2
     }
 }
 

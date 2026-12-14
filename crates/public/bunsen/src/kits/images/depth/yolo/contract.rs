@@ -254,7 +254,7 @@ mod tests {
         );
         let structure = policy.try_to_dense().unwrap();
         assert_eq!(structure.fusion.passes.len(), 2);
-        assert_eq!(structure.fusion.out_channels(), [64, 128, 256]);
+        assert_eq!(structure.fusion.try_out_channels().unwrap(), [64, 128, 256]);
         expect_variant!(
             let [DenseHeadConfig::Map(head)] = structure.heads.as_slice(),
             "one map head",
@@ -267,7 +267,7 @@ mod tests {
         assert_eq!(fusion.passes[0].steps.len(), 2);
         assert!(head.merge.is_empty());
         assert_eq!(head.pre.out_channels_for(256), 128);
-        assert_eq!(head.out_channels(), 1);
+        assert_eq!(head.try_out_channels().unwrap(), 1);
         assert_eq!(head.upsample_factor(), [2, 2]);
         assert!(matches!(
             head.post.as_ref().unwrap().steps.last(),

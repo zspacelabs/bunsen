@@ -12,7 +12,10 @@ use burn::{
 };
 
 use super::{
-    blocks::Mllama,
+    blocks::{
+        Mllama,
+        MllamaVisionMeta,
+    },
     processor::{
         MllamaImageInputs,
         mllama_cross_attention_mask,

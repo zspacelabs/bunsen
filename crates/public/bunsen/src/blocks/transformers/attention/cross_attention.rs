@@ -94,7 +94,26 @@ impl CrossSides {
     }
 }
 
+/// [`CrossAttention`] Meta: its heads and widths.
+///
+/// Implemented by [`CrossAttentionConfig`] and [`CrossAttention`].
+pub trait CrossAttentionMeta {
+    /// The number of query heads.
+    fn n_heads(&self) -> usize;
+
+    /// The number of key/value heads.
+    fn n_kv_heads(&self) -> usize;
+
+    /// The width of each head.
+    fn head_dim(&self) -> usize;
+
+    /// The width of the input, the source and the output.
+    fn d_model(&self) -> usize;
+}
+
 /// Config for [`CrossAttention`].
+///
+/// Implements [`CrossAttentionMeta`].
 #[derive(Config, Debug)]
 pub struct CrossAttentionConfig {
     /// Number of query heads.
@@ -125,12 +144,27 @@ pub struct CrossAttentionConfig {
     pub softmax_widening: Widening,
 }
 
-impl CrossAttentionConfig {
-    /// The width of each head.
-    pub fn head_dim(&self) -> usize {
-        self.head_dim.unwrap_or(self.d_model / self.n_heads)
+impl CrossAttentionMeta for CrossAttentionConfig {
+    fn n_heads(&self) -> usize {
+        self.n_heads
     }
 
+    fn n_kv_heads(&self) -> usize {
+        self.n_kv_heads
+    }
+
+    /// Its `head_dim`, else `d_model / n_heads` (0 with no heads).
+    fn head_dim(&self) -> usize {
+        self.head_dim
+            .unwrap_or_else(|| self.d_model.checked_div(self.n_heads).unwrap_or(0))
+    }
+
+    fn d_model(&self) -> usize {
+        self.d_model
+    }
+}
+
+impl CrossAttentionConfig {
     /// The attention at `cross_index`, its slot among a [`KVCache`]'s
     /// cross-attention keys and values.
     ///
@@ -189,6 +223,7 @@ impl CrossAttentionConfig {
 /// projects them once.
 ///
 /// Built by [`CrossAttentionConfig`].
+/// Implements [`CrossAttentionMeta`].
 #[derive(Module, Debug)]
 pub struct CrossAttention {
     /// Its slot among a [`KVCache`]'s cross-attention keys and values.
@@ -247,12 +282,25 @@ impl crate::burner::module::ResultDType for CrossAttention {
     }
 }
 
-impl CrossAttention {
-    /// The width of the input, the source and the output.
-    pub fn d_model(&self) -> usize {
-        self.c_q.weight.dims()[0]
+impl CrossAttentionMeta for CrossAttention {
+    fn n_heads(&self) -> usize {
+        self.n_heads
     }
 
+    fn n_kv_heads(&self) -> usize {
+        self.n_kv_heads
+    }
+
+    fn head_dim(&self) -> usize {
+        self.head_dim
+    }
+
+    fn d_model(&self) -> usize {
+        self.c_q.weight.dims()[0]
+    }
+}
+
+impl CrossAttention {
     /// `x`, `[B, T, heads * head_dim]`, as `[B, heads, T, head_dim]`, each
     /// head through `norm` when there is one.
     fn heads(
@@ -411,11 +459,28 @@ mod tests {
     use crate::{
         ops::transformers::attention::KVCacheConfig,
         support::testing::{
+            assert_meta,
             assert_tensors_close,
             cpu_device,
             seeded_tensor,
         },
     };
+
+    /// The config and the attention answer the meta alike; a head width
+    /// left unset is `d_model / n_heads`.
+    #[test]
+    fn test_meta() {
+        let config = CrossAttentionConfig::new(4, 2, 12).with_head_dim(Some(5));
+        let attention = config.init(0, &cpu_device());
+        assert_meta!([config, attention] => {
+            n_heads: 4,
+            n_kv_heads: 2,
+            head_dim: 5,
+            d_model: 12,
+        });
+        assert_eq!(CrossAttentionConfig::new(4, 2, 12).head_dim(), 3);
+        assert_eq!(CrossAttentionConfig::new(0, 0, 12).head_dim(), 0);
+    }
 
     /// Four query heads over two key/value heads of 4, over a 12-wide model.
     fn attention(blind_query: BlindQuery) -> CrossAttention {

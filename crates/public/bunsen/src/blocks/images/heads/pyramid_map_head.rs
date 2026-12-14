@@ -25,8 +25,10 @@ use crate::{
         images::pyramid::{
             PyramidFusion,
             PyramidFusionConfig,
+            PyramidFusionMeta,
             PyramidResample,
             PyramidResampleConfig,
+            PyramidResampleMeta,
         },
         maps::{
             MapSeq2d,
@@ -44,7 +46,8 @@ use crate::{
     },
 };
 
-/// [`PyramidMapHead`] Meta: the levels it reads and the map it returns.
+/// [`PyramidMapHead`] Meta: the levels it reads and the map it returns,
+/// read from its parts.
 ///
 /// Implemented by [`PyramidMapHeadConfig`] and [`PyramidMapHead`].
 pub trait PyramidMapHeadMeta {
@@ -54,12 +57,78 @@ pub trait PyramidMapHeadMeta {
     /// What the map predicts (`"prototypes"`): how a decoder finds it.
     fn name(&self) -> &str;
 
-    /// The map's channels.
-    fn out_channels(&self) -> usize;
+    /// The fusion of the levels before the merges; `None` without one.
+    fn fusion_meta(&self) -> Option<&dyn PyramidFusionMeta>;
+
+    /// The steps over the merged finest level.
+    fn pre_meta(&self) -> &dyn MapSeq2dMeta;
+
+    /// The upsample after `pre`; `None` without one.
+    fn upsample_meta(&self) -> Option<&dyn PyramidResampleMeta>;
+
+    /// The steps after the upsample; `None` without them.
+    fn post_meta(&self) -> Option<&dyn MapSeq2dMeta>;
+
+    /// The levels' channels after the fusion, finest first: the input
+    /// levels' when there is none.
+    ///
+    /// # Errors
+    ///
+    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`ConstraintError`] cause: a fusion that does not take the input
+    /// levels, or that does not validate
+    /// ([`PyramidFusionMeta::try_out_channels`]).
+    fn try_fused_channels(&self) -> BunsenResult<Vec<usize>> {
+        let in_channels = self.in_channels();
+        let Some(fusion) = self.fusion_meta() else {
+            return Ok(in_channels);
+        };
+        let fusion_in = fusion.in_channels();
+        if fusion_in != in_channels {
+            return Err(ConstraintError::new(
+                "PyramidMapHeadConfig",
+                "fusion",
+                Rule::Relation {
+                    lhs: ("in_channels".into(), format!("{fusion_in:?}")),
+                    op: "==",
+                    rhs: ("the head's".into(), format!("{in_channels:?}")),
+                },
+            )
+            .into());
+        }
+        fusion.try_out_channels().context("fusion")
+    }
+
+    /// The map's channels: the finest fused level's through `pre`, the
+    /// upsample and `post`.
+    ///
+    /// # Errors
+    ///
+    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`ConstraintError`] cause: no levels, or as
+    /// [`try_fused_channels`](Self::try_fused_channels).
+    fn try_out_channels(&self) -> BunsenResult<usize> {
+        let finest =
+            self.try_fused_channels()?.first().copied().ok_or_else(|| {
+                ConstraintError::zero_or_empty("PyramidMapHeadConfig", "in_channels")
+            })?;
+        let mut channels = self.pre_meta().out_channels_for(finest);
+        if let Some(upsample) = self.upsample_meta() {
+            channels = upsample.out_channels_for(channels);
+        }
+        Ok(match self.post_meta() {
+            Some(post) => post.out_channels_for(channels),
+            None => channels,
+        })
+    }
 
     /// The factor the map's resolution is the finest level's by, `[height,
     /// width]`: its upsample's, else `[1, 1]`.
-    fn upsample_factor(&self) -> [usize; 2];
+    fn upsample_factor(&self) -> [usize; 2] {
+        self.upsample_meta()
+            .and_then(|u| u.upsample_factor())
+            .unwrap_or([1, 1])
+    }
 }
 
 /// [`PyramidMapHead`] Config.
@@ -100,32 +169,6 @@ pub struct PyramidMapHeadConfig {
 }
 
 impl PyramidMapHeadConfig {
-    /// The levels' channels after the [`fusion`](Self::fusion), finest
-    /// first: the input levels' when there is none.
-    ///
-    /// # Errors
-    ///
-    /// As [`PyramidFusionConfig::try_out_channels`], for a fusion that does
-    /// not take the input levels.
-    pub fn try_fused_channels(&self) -> BunsenResult<Vec<usize>> {
-        let Some(fusion) = &self.fusion else {
-            return Ok(self.in_channels.clone());
-        };
-        if fusion.in_channels != self.in_channels {
-            return Err(ConstraintError::new(
-                "PyramidMapHeadConfig",
-                "fusion",
-                Rule::Relation {
-                    lhs: ("in_channels".into(), format!("{:?}", fusion.in_channels)),
-                    op: "==",
-                    rhs: ("the head's".into(), format!("{:?}", self.in_channels)),
-                },
-            )
-            .into());
-        }
-        fusion.try_out_channels().context("fusion")
-    }
-
     /// Validates the head: at least one level; a fusion, if any, on the
     /// input levels; no more merges than coarser levels; each merge, `pre`
     /// and `post` valid, keeping their input's resolution (stride 1) and
@@ -215,27 +258,22 @@ impl PyramidMapHeadMeta for PyramidMapHeadConfig {
         &self.name
     }
 
-    /// # Panics
-    ///
-    /// When the fusion does not take the input levels
-    /// ([`Self::try_fused_channels`]).
-    fn out_channels(&self) -> usize {
-        let finest = self.try_fused_channels().expect("a valid fusion")[0];
-        let mut channels = self.pre.out_channels_for(finest);
-        if let Some(upsample) = &self.upsample {
-            channels = upsample.out_channels_for(channels);
-        }
-        match &self.post {
-            Some(post) => post.out_channels_for(channels),
-            None => channels,
-        }
+    fn fusion_meta(&self) -> Option<&dyn PyramidFusionMeta> {
+        self.fusion.as_ref().map(|f| f as &dyn PyramidFusionMeta)
     }
 
-    fn upsample_factor(&self) -> [usize; 2] {
+    fn pre_meta(&self) -> &dyn MapSeq2dMeta {
+        &self.pre
+    }
+
+    fn upsample_meta(&self) -> Option<&dyn PyramidResampleMeta> {
         self.upsample
             .as_ref()
-            .and_then(|u| u.upsample_factor())
-            .unwrap_or([1, 1])
+            .map(|u| u as &dyn PyramidResampleMeta)
+    }
+
+    fn post_meta(&self) -> Option<&dyn MapSeq2dMeta> {
+        self.post.as_ref().map(|p| p as &dyn MapSeq2dMeta)
     }
 }
 
@@ -254,8 +292,6 @@ impl ModuleInit<PyramidMapHead> for PyramidMapHeadConfig {
         Ok(PyramidMapHead {
             name: self.name.clone(),
             in_channels: self.in_channels.clone(),
-            out_channels: self.out_channels(),
-            upsample_factor: self.upsample_factor(),
             fusion: self
                 .fusion
                 .as_ref()
@@ -299,14 +335,6 @@ pub struct PyramidMapHead {
     #[module(skip)]
     pub in_channels: Vec<usize>,
 
-    /// The map's channels.
-    #[module(skip)]
-    pub out_channels: usize,
-
-    /// The map's resolution over the finest level's.
-    #[module(skip)]
-    pub upsample_factor: [usize; 2],
-
     /// The levels' fusion before the merges.
     pub fusion: Option<PyramidFusion>,
 
@@ -332,12 +360,22 @@ impl PyramidMapHeadMeta for PyramidMapHead {
         &self.name
     }
 
-    fn out_channels(&self) -> usize {
-        self.out_channels
+    fn fusion_meta(&self) -> Option<&dyn PyramidFusionMeta> {
+        self.fusion.as_ref().map(|f| f as &dyn PyramidFusionMeta)
     }
 
-    fn upsample_factor(&self) -> [usize; 2] {
-        self.upsample_factor
+    fn pre_meta(&self) -> &dyn MapSeq2dMeta {
+        &self.pre
+    }
+
+    fn upsample_meta(&self) -> Option<&dyn PyramidResampleMeta> {
+        self.upsample
+            .as_ref()
+            .map(|u| u as &dyn PyramidResampleMeta)
+    }
+
+    fn post_meta(&self) -> Option<&dyn MapSeq2dMeta> {
+        self.post.as_ref().map(|p| p as &dyn MapSeq2dMeta)
     }
 }
 
@@ -461,6 +499,7 @@ mod tests {
         errors::testing::ErrorMatcher,
         support::testing::{
             ROUNDING,
+            assert_meta,
             assert_tensors_close,
             cpu_device,
             expect_variant,
@@ -506,14 +545,17 @@ mod tests {
     fn test_meta() {
         let config = config();
         let head: PyramidMapHead = config.init(&cpu_device());
+        assert_meta!([config, head] => {
+            in_channels: vec![4, 6, 8],
+            name: "prototypes",
+            upsample_factor: [2, 2],
+        });
         for meta in [&config as &dyn PyramidMapHeadMeta, &head] {
-            assert_eq!(meta.in_channels(), vec![4, 6, 8]);
-            assert_eq!(meta.name(), "prototypes");
-            assert_eq!(meta.out_channels(), 3);
-            assert_eq!(meta.upsample_factor(), [2, 2]);
+            assert_eq!(meta.try_fused_channels().unwrap(), vec![4, 6, 8]);
+            assert_eq!(meta.try_out_channels().unwrap(), 3);
         }
         let plain = PyramidMapHeadConfig::new("map".to_string(), vec![4], vec![], conv([4, 7], 1));
-        assert_eq!(plain.out_channels(), 7);
+        assert_eq!(plain.try_out_channels().unwrap(), 7);
         assert_eq!(plain.upsample_factor(), [1, 1]);
     }
 
@@ -603,10 +645,10 @@ mod tests {
         let config = fused_config();
         assert_eq!(config.try_fused_channels().unwrap(), vec![5, 5, 5]);
         let head: PyramidMapHead = config.init(&device);
+        assert_meta!([config, head] => { in_channels: vec![4, 6, 8], upsample_factor: [2, 2] });
         for meta in [&config as &dyn PyramidMapHeadMeta, &head] {
-            assert_eq!(meta.in_channels(), vec![4, 6, 8]);
-            assert_eq!(meta.out_channels(), 2);
-            assert_eq!(meta.upsample_factor(), [2, 2]);
+            assert_eq!(meta.try_fused_channels().unwrap(), vec![5, 5, 5]);
+            assert_eq!(meta.try_out_channels().unwrap(), 2);
         }
         let levels = vec![
             seeded_tensor::<4>(1, [2, 4, 8, 12], Distribution::Default, &device),
@@ -627,7 +669,8 @@ mod tests {
     }
 
     /// A fusion on other levels than the head's, and a merge or `pre` on the
-    /// input levels' channels rather than the fusion's, are `Illegal`.
+    /// input levels' channels rather than the fusion's, are `Illegal`; the
+    /// map's channels of the first are an error, not a panic.
     #[test]
     fn test_illegal_fusion() {
         let illegal =
@@ -635,6 +678,7 @@ mod tests {
         let mut config = fused_config();
         config.in_channels = vec![4, 6, 9];
         illegal("fusion").assert_err(&config.try_validate());
+        illegal("fusion").assert_err(&config.try_out_channels());
 
         let mut config = fused_config();
         config.pre = conv([4, 4], 3);

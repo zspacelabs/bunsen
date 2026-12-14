@@ -56,12 +56,72 @@ pub trait PyramidFusionMeta {
     fn in_channels(&self) -> Vec<usize>;
 
     /// The output levels' channels, finest first.
-    fn out_channels(&self) -> Vec<usize>;
+    ///
+    /// # Errors
+    ///
+    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`ConstraintError`] cause, for a config that does not validate
+    /// ([`PyramidFusionConfig::try_validate`]).
+    fn try_out_channels(&self) -> BunsenResult<Vec<usize>>;
 
     /// The number of levels, in and out.
     fn levels(&self) -> usize {
         self.in_channels().len()
     }
+}
+
+/// [`PyramidResample`] Meta: the channels a resample takes and returns, and
+/// the factor it upsamples by.
+///
+/// Implemented by [`PyramidResampleConfig`] and [`PyramidResample`].
+pub trait PyramidResampleMeta {
+    /// The input channels it requires; `None` when it takes any (an
+    /// interpolation).
+    fn in_channels(&self) -> Option<usize>;
+
+    /// The output channels for `in_channels` input channels.
+    fn out_channels_for(
+        &self,
+        in_channels: usize,
+    ) -> usize;
+
+    /// The factor it multiplies the resolution by, `[height, width]`, when it
+    /// upsamples exactly: a nearest upsample, an interpolation by whole
+    /// factors of at least 1, or a transposed conv whose kernel is its stride,
+    /// unpadded and undilated. `None` otherwise (a sequence of steps, another
+    /// interpolation or transposed conv).
+    fn upsample_factor(&self) -> Option<[usize; 2]>;
+}
+
+/// An interpolation's exact upsample factor: a scale factor of whole
+/// numbers of at least 1 on each axis, and no output size.
+fn interpolate_factor(
+    output_size: Option<[usize; 2]>,
+    scale_factor: Option<[f32; 2]>,
+) -> Option<[usize; 2]> {
+    match (output_size, scale_factor) {
+        (None, Some(factor)) if factor.iter().all(|&f| f >= 1.0 && f.fract() == 0.0) => {
+            Some(factor.map(|f| f as usize))
+        }
+        _ => None,
+    }
+}
+
+/// A transposed conv's exact upsample factor: its stride, when its kernel
+/// is its stride, unpadded and undilated, and the stride is above 0.
+fn transposed_factor(
+    kernel_size: [usize; 2],
+    stride: [usize; 2],
+    padding: [usize; 2],
+    padding_out: [usize; 2],
+    dilation: [usize; 2],
+) -> Option<[usize; 2]> {
+    (kernel_size == stride
+        && padding == [0, 0]
+        && padding_out == [0, 0]
+        && dilation == [1, 1]
+        && stride.iter().all(|&s| s > 0))
+    .then_some(stride)
 }
 
 /// The order a [`PyramidPass`] walks the levels in.
@@ -77,6 +137,8 @@ pub enum PyramidDirection {
 }
 
 /// [`PyramidResample`] Config.
+///
+/// Implements [`PyramidResampleMeta`].
 #[derive(Config, Debug)]
 pub enum PyramidResampleConfig {
     /// A nearest-neighbour upsample by this factor on both axes.
@@ -97,50 +159,38 @@ pub enum PyramidResampleConfig {
     Interpolate(Interpolate2dConfig),
 }
 
-impl PyramidResampleConfig {
-    /// The output channels for `in_channels` input channels.
-    pub fn out_channels_for(
+impl PyramidResampleMeta for PyramidResampleConfig {
+    fn in_channels(&self) -> Option<usize> {
+        match self {
+            Self::Nearest(_) | Self::Interpolate(_) => None,
+            Self::Steps(steps) => MapSeq2dMeta::in_channels(steps),
+            Self::Transposed(c) => Some(c.channels[0]),
+        }
+    }
+
+    fn out_channels_for(
         &self,
         in_channels: usize,
     ) -> usize {
         match self {
             Self::Nearest(_) | Self::Interpolate(_) => in_channels,
-            Self::Steps(steps) => steps.out_channels_for(in_channels),
+            Self::Steps(steps) => MapSeq2dMeta::out_channels_for(steps, in_channels),
             Self::Transposed(c) => c.channels[1],
         }
     }
 
-    /// The input channels it requires; `None` when it takes any (an
-    /// interpolation).
-    pub fn in_channels(&self) -> Option<usize> {
-        match self {
-            Self::Nearest(_) | Self::Interpolate(_) => None,
-            Self::Steps(steps) => steps.in_channels(),
-            Self::Transposed(c) => Some(c.channels[0]),
-        }
-    }
-
-    /// The factor it multiplies the resolution by, `[height, width]`, when it
-    /// upsamples exactly: a nearest upsample, an interpolation by whole
-    /// factors of at least 1, or a transposed conv whose kernel is its stride,
-    /// unpadded and undilated. `None` otherwise (a sequence of steps, another
-    /// interpolation or transposed conv).
-    pub fn upsample_factor(&self) -> Option<[usize; 2]> {
+    fn upsample_factor(&self) -> Option<[usize; 2]> {
         match self {
             Self::Nearest(factor) => (*factor > 0).then_some([*factor, *factor]),
-            Self::Interpolate(c) => match (c.output_size, c.scale_factor) {
-                (None, Some(factor)) if factor.iter().all(|&f| f >= 1.0 && f.fract() == 0.0) => {
-                    Some(factor.map(|f| f as usize))
-                }
-                _ => None,
-            },
+            Self::Interpolate(c) => interpolate_factor(c.output_size, c.scale_factor),
             Self::Steps(_) => None,
-            Self::Transposed(c) => (c.kernel_size == c.stride
-                && c.padding == [0, 0]
-                && c.padding_out == [0, 0]
-                && c.dilation == [1, 1]
-                && c.stride.iter().all(|&s| s > 0))
-            .then_some(c.stride),
+            Self::Transposed(c) => transposed_factor(
+                c.kernel_size,
+                c.stride,
+                c.padding,
+                c.padding_out,
+                c.dilation,
+            ),
         }
     }
 }
@@ -188,6 +238,7 @@ impl ModuleInit<PyramidResample> for PyramidResampleConfig {
 /// resolution of the level it merges with.
 ///
 /// Built by [`PyramidResampleConfig`].
+/// Implements [`PyramidResampleMeta`].
 // A few per fusion: the variants' size gap costs nothing worth a box.
 #[allow(clippy::large_enum_variant)]
 #[derive(Module, Debug)]
@@ -205,19 +256,44 @@ pub enum PyramidResample {
     Interpolate(Interpolate2d),
 }
 
-impl PyramidResample {
-    /// The output channels for `in_channels` input channels.
-    pub fn out_channels_for(
+impl PyramidResampleMeta for PyramidResample {
+    fn in_channels(&self) -> Option<usize> {
+        match self {
+            Self::Nearest(_) | Self::Interpolate(_) => None,
+            Self::Steps(steps) => MapSeq2dMeta::in_channels(steps),
+            Self::Transposed(conv) => Some(conv.weight.dims()[0]),
+        }
+    }
+
+    fn out_channels_for(
         &self,
         in_channels: usize,
     ) -> usize {
         match self {
             Self::Nearest(_) | Self::Interpolate(_) => in_channels,
-            Self::Steps(steps) => steps.out_channels_for(in_channels),
+            Self::Steps(steps) => MapSeq2dMeta::out_channels_for(steps, in_channels),
             Self::Transposed(conv) => conv.weight.dims()[1] * conv.groups,
         }
     }
 
+    fn upsample_factor(&self) -> Option<[usize; 2]> {
+        match self {
+            Self::Nearest(up) | Self::Interpolate(up) => {
+                interpolate_factor(up.output_size, up.scale_factor)
+            }
+            Self::Steps(_) => None,
+            Self::Transposed(c) => transposed_factor(
+                c.kernel_size,
+                c.stride,
+                c.padding,
+                c.padding_out,
+                c.dilation,
+            ),
+        }
+    }
+}
+
+impl PyramidResample {
     /// Resamples `input`: `[batch, channels, height, width]`.
     pub fn forward(
         &self,
@@ -552,14 +628,14 @@ impl PyramidFusionConfig {
     pub fn try_validate(&self) -> BunsenResult<()> {
         self.try_out_channels().map(|_| ())
     }
+}
 
-    /// The output levels' channels, finest first; validating as
-    /// [`Self::try_validate`].
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::try_validate`].
-    pub fn try_out_channels(&self) -> BunsenResult<Vec<usize>> {
+impl PyramidFusionMeta for PyramidFusionConfig {
+    fn in_channels(&self) -> Vec<usize> {
+        self.in_channels.clone()
+    }
+
+    fn try_out_channels(&self) -> BunsenResult<Vec<usize>> {
         if self.in_channels.is_empty() {
             return Err(
                 ConstraintError::zero_or_empty("PyramidFusionConfig", "in_channels").into(),
@@ -596,20 +672,6 @@ impl PyramidFusionConfig {
                 .with_context(|| format!("PyramidFusionConfig passes[{i}]"))?;
         }
         Ok(channels)
-    }
-}
-
-impl PyramidFusionMeta for PyramidFusionConfig {
-    fn in_channels(&self) -> Vec<usize> {
-        self.in_channels.clone()
-    }
-
-    /// # Panics
-    ///
-    /// When the config does not validate ([`Self::try_out_channels`]).
-    fn out_channels(&self) -> Vec<usize> {
-        self.try_out_channels()
-            .expect("a valid PyramidFusionConfig")
     }
 }
 
@@ -670,8 +732,8 @@ impl PyramidFusionMeta for PyramidFusion {
         self.in_channels.clone()
     }
 
-    fn out_channels(&self) -> Vec<usize> {
-        self.out_channels.clone()
+    fn try_out_channels(&self) -> BunsenResult<Vec<usize>> {
+        Ok(self.out_channels.clone())
     }
 }
 
@@ -741,6 +803,7 @@ mod tests {
         errors::testing::ErrorMatcher,
         support::testing::{
             ROUNDING,
+            assert_meta,
             assert_tensors_close,
             cpu_device,
             seeded_tensor,
@@ -820,9 +883,56 @@ mod tests {
     fn test_channels() {
         let config = config();
         assert_eq!(config.in_channels(), vec![4, 6, 8]);
-        assert_eq!(config.out_channels(), vec![3, 7, 9]);
+        assert_eq!(config.try_out_channels().unwrap(), vec![3, 7, 9]);
         let fusion: PyramidFusion = config.init(&cpu_device());
-        assert_eq!((fusion.levels(), fusion.out_channels()), (3, vec![3, 7, 9]));
+        assert_eq!(
+            (fusion.levels(), fusion.try_out_channels().unwrap()),
+            (3, vec![3, 7, 9])
+        );
+    }
+
+    /// Each resample kind's config and module answer the meta alike: a
+    /// nearest upsample and an interpolation take any channels, a sequence
+    /// of steps and a transposed conv their own; the exact upsamples state
+    /// their factor.
+    #[test]
+    #[serial]
+    fn test_resample_meta() {
+        let device = cpu_device();
+        let cases = [
+            (PyramidResampleConfig::Nearest(2), None, 5, Some([2, 2])),
+            (
+                PyramidResampleConfig::Interpolate(
+                    Interpolate2dConfig::new().with_scale_factor(Some([3.0, 2.0])),
+                ),
+                None,
+                5,
+                Some([3, 2]),
+            ),
+            (
+                PyramidResampleConfig::Steps(conv([5, 7], 3, 2)),
+                Some(5),
+                7,
+                None,
+            ),
+            (
+                PyramidResampleConfig::Transposed(
+                    ConvTranspose2dConfig::new([5, 6], [2, 2]).with_stride([2, 2]),
+                ),
+                Some(5),
+                6,
+                Some([2, 2]),
+            ),
+        ];
+        for (config, in_channels, out_channels, upsample_factor) in cases {
+            let module: PyramidResample = config.init(&device);
+            assert_meta!([config, module] => {
+                in_channels: in_channels,
+                upsample_factor: upsample_factor,
+            });
+            assert_eq!(config.out_channels_for(5), out_channels, "{config:?}");
+            assert_eq!(module.out_channels_for(5), out_channels, "{config:?}");
+        }
     }
 
     /// Top-down then bottom-up: the coarsest level passes the first pass,
@@ -935,7 +1045,7 @@ mod tests {
             conv([6, 5], 1, 1),
             conv([8, 5], 1, 1),
         ]);
-        assert_eq!(config.out_channels(), vec![5, 5, 5]);
+        assert_eq!(config.try_out_channels().unwrap(), vec![5, 5, 5]);
         let fusion: PyramidFusion = config.init(&cpu_device());
         let [a, b, c] = [level(1, 4, 8), level(2, 6, 4), level(3, 8, 2)];
 

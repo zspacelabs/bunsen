@@ -359,8 +359,14 @@ mod tests {
         );
         let structure = config.to_structure();
         assert_eq!(structure.fusion.in_channels(), vec![64, 128, 256]);
-        assert_eq!(structure.fusion.out_channels(), vec![64, 128, 256]);
-        assert_eq!(structure.level_strides(), vec![[8, 8], [16, 16], [32, 32]]);
+        assert_eq!(
+            structure.fusion.try_out_channels().unwrap(),
+            vec![64, 128, 256]
+        );
+        assert_eq!(
+            structure.try_level_strides().unwrap(),
+            vec![[8, 8], [16, 16], [32, 32]]
+        );
         assert_eq!(
             structure.heads[0]
                 .as_towers()
@@ -412,7 +418,11 @@ mod tests {
                 YoloScaleConfig::new(depth, width, cap).with_nested_units(nested),
             );
             let structure = config.to_structure();
-            assert_eq!(structure.fusion.out_channels(), levels, "{what}");
+            assert_eq!(
+                structure.fusion.try_out_channels().unwrap(),
+                levels,
+                "{what}"
+            );
             let fuse_input = |pass: usize, step: usize| {
                 let fuse = &structure.fusion.passes[pass].steps[step].fuse;
                 expect_variant!(
@@ -488,7 +498,11 @@ mod tests {
             )
             .with_bins(1);
             let structure = config.to_structure();
-            assert_eq!(structure.fusion.out_channels(), levels, "{what}");
+            assert_eq!(
+                structure.fusion.try_out_channels().unwrap(),
+                levels,
+                "{what}"
+            );
             let fuse = |pass: usize, step: usize| {
                 let fuse = &structure.fusion.passes[pass].steps[step].fuse;
                 expect_variant!(
@@ -565,7 +579,7 @@ mod tests {
                 build_geometry::<YoloDetectorContractConfig>(&format!("ultralytics/{what}"))
                     .unwrap()
                     .to_structure();
-            let levels = structure.fusion.out_channels();
+            let levels = structure.fusion.try_out_channels().unwrap();
             assert_eq!(
                 structure.set_names(),
                 vec![
@@ -579,7 +593,11 @@ mod tests {
                 ],
                 "{what}"
             );
-            assert_eq!(structure.set_strides()[6], vec![[4, 4]], "{what}");
+            assert_eq!(
+                structure.try_set_strides().unwrap()[6],
+                vec![[4, 4]],
+                "{what}"
+            );
             let towers = structure.heads[0].as_towers().expect("towers");
             for set in [4, 5] {
                 let tower = &towers.sets[set].towers[0];

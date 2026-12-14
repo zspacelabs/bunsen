@@ -165,7 +165,10 @@ mod tests {
     use crate::{
         blocks::images::{
             heads::PyramidMapHeadMeta,
-            pyramid::PyramidDirection,
+            pyramid::{
+                PyramidDirection,
+                PyramidFusionMeta,
+            },
         },
         errors::testing::ErrorMatcher,
         support::testing::expect_variant,
@@ -194,7 +197,7 @@ mod tests {
         assert_eq!(head.name(), YOLO_SEMANTIC_CLASS_SET);
         assert_eq!(head.in_channels(), [64, 128, 256]);
         assert!(head.merge.is_empty());
-        assert_eq!(head.out_channels(), 19);
+        assert_eq!(head.try_out_channels().unwrap(), 19);
         assert_eq!(head.upsample_factor(), [1, 1]);
     }
 

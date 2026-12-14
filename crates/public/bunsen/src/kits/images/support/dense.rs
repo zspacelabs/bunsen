@@ -8,9 +8,12 @@ use alloc::{
 use burn::Tensor;
 
 use super::encoder::ImageEncoder;
-use crate::blocks::images::models::dense_prediction::{
-    DensePredictionMeta,
-    DensePredictionModel,
+use crate::{
+    blocks::images::models::dense_prediction::{
+        DensePredictionMeta,
+        DensePredictionModel,
+    },
+    errors::WithOkOrPanic,
 };
 
 /// One named output of a dense model: its raw maps, each at its stride (a
@@ -91,7 +94,7 @@ impl ImageDensePredictor for DensePredictionModel {
         name: &str,
     ) -> Option<Vec<[usize; 2]>> {
         let at = self.set_names().iter().position(|n| *n == name)?;
-        self.set_strides().into_iter().nth(at)
+        self.try_set_strides().ok()?.into_iter().nth(at)
     }
 
     fn forward_dense(
@@ -99,10 +102,12 @@ impl ImageDensePredictor for DensePredictionModel {
         images: Tensor<4>,
     ) -> DenseMaps {
         let names = self.dense_set_names();
+        // A built model's: its config validated them.
+        let strides = self.try_set_strides().ok_or_panic();
         let sets = names
             .into_iter()
             .zip(self.forward(images))
-            .zip(self.set_strides())
+            .zip(strides)
             .map(|((name, maps), strides)| DenseMapSet {
                 name,
                 maps,

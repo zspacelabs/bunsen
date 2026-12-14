@@ -75,6 +75,7 @@ use bunsen::{
         llama::LlamaConstruct,
         mllama::{
             MllamaConstruct,
+            blocks::MllamaVisionMeta,
             interop::transformers::mllama_image_processor_config_from_path,
             pretrained::PREPROCESSOR_CONFIG,
             processor::{

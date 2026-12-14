@@ -34,6 +34,7 @@ use crate::{
     blocks::images::patching::fourier_position::{
         FourierPositionEncoding,
         FourierPositionEncodingConfig,
+        FourierPositionEncodingMeta,
     },
     burner::module::ModuleInit,
     errors::{
