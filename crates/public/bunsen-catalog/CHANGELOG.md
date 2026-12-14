@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.48.0](https://github.com/zspacelabs/bunsen/compare/bunsen-catalog-v0.47.0...bunsen-catalog-v0.48.0) - 2026-12-14
+
+### Added
+
+- *(bunsen-tool)* `images probe`: a catalog extension for a timm repo's classifier ([#1418](https://github.com/zspacelabs/bunsen/pull/1418))
+- *(catalog)* each timm architecture is a template class, its geometry stated ([#1416](https://github.com/zspacelabs/bunsen/pull/1416))
+- *(catalog)* [**breaking**] the base catalog declares the resource formats, `$formats` ([#1412](https://github.com/zspacelabs/bunsen/pull/1412))
+- *(yolo)* the five `YOLO26` depth estimator rows ([#1363](https://github.com/zspacelabs/bunsen/pull/1363))
+- *(yolo)* the five `YOLO26` semantic segmenter rows ([#1354](https://github.com/zspacelabs/bunsen/pull/1354))
+- *(yolo)* the five `YOLO26` segmenter rows ([#1345](https://github.com/zspacelabs/bunsen/pull/1345))
+- *(yolo)* the five `YOLO26` detector rows ([#1334](https://github.com/zspacelabs/bunsen/pull/1334))
+- *(yolo)* the five `YOLO11` detector rows ([#1327](https://github.com/zspacelabs/bunsen/pull/1327))
+- *(yolo)* the five `YOLOv8` detector rows; class names read from the release files ([#1321](https://github.com/zspacelabs/bunsen/pull/1321))
+- *(yolo)* the five `YOLO26` classifier rows, on `YOLO11`'s graph ([#1308](https://github.com/zspacelabs/bunsen/pull/1308))
+- *(yolo)* the five `YOLO11` classifier rows, through narrow pairs, nested aggregations and an attention aggregation ([#1307](https://github.com/zspacelabs/bunsen/pull/1307))
+- *(yolo)* the five `YOLOv8` classifier rows, and the kit's pretrained pathway ([#1297](https://github.com/zspacelabs/bunsen/pull/1297))
+
+### Other
+
+- *(catalog)* [**breaking**] `qwen3.5` and `sortformer-v2` name what they cover ([#1431](https://github.com/zspacelabs/bunsen/pull/1431))
+- *(catalog)* [**breaking**] a `language` list names what a model handles well; `"*"` goes; probes take the card's ([#1420](https://github.com/zspacelabs/bunsen/pull/1420))
+- *(catalog)* [**breaking**] one `pytorch` format; a checkpoint's dtype is its `$dtype` ([#1419](https://github.com/zspacelabs/bunsen/pull/1419))
+- *(catalog)* the language families' probes live on their classes ([#1409](https://github.com/zspacelabs/bunsen/pull/1409))
+
 ## [0.47.0](https://github.com/zspacelabs/bunsen/compare/bunsen-catalog-v0.46.0...bunsen-catalog-v0.47.0) - 2026-12-03
 
 ### Added
