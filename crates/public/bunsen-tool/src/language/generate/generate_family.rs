@@ -55,7 +55,7 @@ impl ModelTask for LanguageGenerateTask {
     const DEFAULTS: &'static str = "[]";
     const EXAMPLES: &'static [ModelExample] = &[
         ModelExample {
-            model: "allenai/olmicro",
+            model: "olmicro",
             what: "an Olmicro base model",
         },
         ModelExample {
