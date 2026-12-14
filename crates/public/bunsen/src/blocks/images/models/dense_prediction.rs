@@ -17,28 +17,25 @@ use burn::{
 };
 
 use crate::{
-    blocks::{
-        images::{
-            heads::{
-                PyramidMapHead,
-                PyramidMapHeadConfig,
-                PyramidMapHeadMeta,
-                PyramidTowerHead,
-                PyramidTowerHeadConfig,
-                PyramidTowerHeadMeta,
-            },
-            models::conv_net::{
-                ConvNetMeta,
-                ConvNetModel,
-                ConvNetStructureConfig,
-            },
-            pyramid::{
-                PyramidFusion,
-                PyramidFusionConfig,
-                PyramidFusionMeta,
-            },
+    blocks::images::{
+        heads::{
+            PyramidMapHead,
+            PyramidMapHeadConfig,
+            PyramidMapHeadMeta,
+            PyramidTowerHead,
+            PyramidTowerHeadConfig,
+            PyramidTowerHeadMeta,
         },
-        maps::MapSeq2dMeta,
+        models::conv_net::{
+            ConvNetMeta,
+            ConvNetModel,
+            ConvNetStructureConfig,
+        },
+        pyramid::{
+            PyramidFusion,
+            PyramidFusionConfig,
+            PyramidFusionMeta,
+        },
     },
     burner::module::{
         CoercesInput,
@@ -57,7 +54,8 @@ use crate::{
 /// predicts on, read from its backbone's feature maps, its taps and its
 /// heads.
 ///
-/// Implemented by [`DensePredictionConfig`] and [`DensePredictionModel`].
+/// Implemented by [`DensePredictionStructureConfig`] and
+/// [`DensePredictionModel`].
 pub trait DensePredictionMeta {
     /// The image channels the backbone takes.
     fn in_channels(&self) -> usize;
@@ -91,7 +89,7 @@ pub trait DensePredictionMeta {
             .map(|(i, &tap)| {
                 maps.get(tap).map(|&(_, stride)| stride).ok_or_else(|| {
                     ConstraintError::out_of_range(
-                        "DensePredictionConfig",
+                        "DensePredictionStructureConfig",
                         format!("taps[{i}]"),
                         tap,
                         format!("< {} (the backbone's feature maps)", maps.len()),
@@ -351,7 +349,7 @@ impl DenseBackboneConfig {
     /// them.
     fn feature_maps(&self) -> Vec<(usize, [usize; 2])> {
         match self {
-            Self::ConvNet(c) => conv_net_feature_maps(&c.stem, c.stem_pool.as_ref(), &c.stages),
+            Self::ConvNet(c) => c.stage_map_shapes(),
         }
     }
 
@@ -366,54 +364,9 @@ impl DenseBackboneConfig {
     /// layers and no classifier.
     fn try_validate(&self) -> BunsenResult<()> {
         match self {
-            Self::ConvNet(c) => {
-                c.try_validate()?;
-                if c.pre_pool.is_some() {
-                    return Err(ConstraintError::custom(
-                        "DensePredictionConfig",
-                        "backbone.pre_pool",
-                        "a dense backbone ends at its last stage: no pre-pool layers",
-                    )
-                    .into());
-                }
-                if c.num_classes() != 0 {
-                    return Err(ConstraintError::custom(
-                        "DensePredictionConfig",
-                        "backbone.head",
-                        format!(
-                            "a dense backbone is headless (num_classes 0), not {}",
-                            c.num_classes()
-                        ),
-                    )
-                    .into());
-                }
-                Ok(())
-            }
+            Self::ConvNet(c) => c.try_validate_as_backbone(),
         }
     }
-}
-
-/// A conv net's feature maps' channels and total strides: the stem's convs,
-/// then each stage's output.
-fn conv_net_feature_maps<S: MapSeq2dMeta>(
-    stem: &S,
-    stem_pool: Option<&S>,
-    stages: &[S],
-) -> Vec<(usize, [usize; 2])> {
-    let mul = |[a, b]: [usize; 2], [c, d]: [usize; 2]| [a * c, b * d];
-    let mut channels = stem.out_channels().unwrap_or_default();
-    let mut stride = stem.stride();
-    let mut maps = vec![(channels, stride)];
-    if let Some(pool) = stem_pool {
-        channels = pool.out_channels_for(channels);
-        stride = mul(stride, pool.stride());
-    }
-    for stage in stages {
-        channels = stage.out_channels_for(channels);
-        stride = mul(stride, stage.stride());
-        maps.push((channels, stride));
-    }
-    maps
 }
 
 impl ModuleInit<DenseBackbone> for DenseBackboneConfig {
@@ -441,9 +394,7 @@ impl DenseBackbone {
     /// Each feature map's channels and total stride.
     fn feature_maps(&self) -> Vec<(usize, [usize; 2])> {
         match self {
-            Self::ConvNet(net) => {
-                conv_net_feature_maps(&net.stem, net.stem_pool.as_ref(), &net.stages)
-            }
+            Self::ConvNet(net) => net.stage_map_shapes(),
         }
     }
 
@@ -478,11 +429,17 @@ impl DenseBackbone {
     }
 }
 
-/// [`DensePredictionModel`] Config.
+/// [`DensePredictionModel`]'s structure: its backbone, taps, fusion and
+/// heads, step by step.
+///
+/// The target of its policies'
+/// [`ToStructureConfig`](crate::burner::module::ToStructureConfig): the tree
+/// for building a model no policy names: edit it, then `init` it. `try_init`
+/// checks it ([`try_validate`](Self::try_validate)).
 ///
 /// Implements [`DensePredictionMeta`].
 #[derive(Config, Debug)]
-pub struct DensePredictionConfig {
+pub struct DensePredictionStructureConfig {
     /// The backbone.
     pub backbone: DenseBackboneConfig,
 
@@ -498,7 +455,7 @@ pub struct DensePredictionConfig {
     pub heads: Vec<DenseHeadConfig>,
 }
 
-impl DensePredictionConfig {
+impl DensePredictionStructureConfig {
     /// Validates the model: each part valid; the taps strictly increasing
     /// within the backbone's feature maps; the tapped maps' channels the
     /// fusion's inputs, and its outputs every head's; at least one head, the
@@ -509,7 +466,7 @@ impl DensePredictionConfig {
     /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
     /// [`ConstraintError`] cause.
     pub fn try_validate(&self) -> BunsenResult<()> {
-        const OWNER: &str = "DensePredictionConfig";
+        const OWNER: &str = "DensePredictionStructureConfig";
         self.backbone.try_validate().context("backbone")?;
         let maps = self.backbone.feature_maps();
         if self.taps.is_empty() {
@@ -599,7 +556,7 @@ impl DensePredictionConfig {
     }
 }
 
-impl DensePredictionMeta for DensePredictionConfig {
+impl DensePredictionMeta for DensePredictionStructureConfig {
     fn in_channels(&self) -> usize {
         self.backbone.in_channels()
     }
@@ -617,7 +574,7 @@ impl DensePredictionMeta for DensePredictionConfig {
     }
 }
 
-impl ModuleInit<DensePredictionModel> for DensePredictionConfig {
+impl ModuleInit<DensePredictionModel> for DensePredictionStructureConfig {
     fn try_init(
         &self,
         device: &Device,
@@ -643,7 +600,7 @@ impl ModuleInit<DensePredictionModel> for DensePredictionConfig {
 /// raw maps; turning them into predictions (boxes, masks) is a decoder's,
 /// outside the model.
 ///
-/// Built by [`DensePredictionConfig`].
+/// Built by [`DensePredictionStructureConfig`].
 /// Implements [`DensePredictionMeta`].
 #[derive(Module, Debug)]
 pub struct DensePredictionModel {
@@ -834,13 +791,13 @@ mod tests {
     /// towers of 5 box and 2 class channels, and a map of 3 `extra` channels
     /// (the coarser levels merged, a transposed conv to twice the finest
     /// level's resolution).
-    fn config() -> DensePredictionConfig {
+    fn config() -> DensePredictionStructureConfig {
         let up = |[r#in, out]: [usize; 2]| {
-            PyramidStepConfig::new(PyramidResampleConfig::Nearest(2), conv([r#in, out], 1, 1))
+            PyramidStepConfig::new(PyramidResampleConfig::nearest(2), conv([r#in, out], 1, 1))
         };
         let tower = |r#in: usize, out: usize| conv([r#in, out], 3, 1);
         let levels = [6, 12, 32];
-        DensePredictionConfig::new(
+        DensePredictionStructureConfig::new(
             DenseBackboneConfig::ConvNet(backbone(0)),
             vec![1, 2, 3],
             PyramidFusionConfig::new(
@@ -924,7 +881,7 @@ mod tests {
         let mut config = config();
         config.taps = vec![1, 2, 9];
         ErrorMatcher::illegal()
-            .constraint("DensePredictionConfig", "taps[2]")
+            .constraint("DensePredictionStructureConfig", "taps[2]")
             .assert_err(&config.try_set_strides());
 
         let mut config = self::config();
@@ -945,7 +902,7 @@ mod tests {
 
     /// Gives the second head (a map head) a fusion on other levels than its
     /// own.
-    fn map_fusion_mismatch(config: &mut DensePredictionConfig) {
+    fn map_fusion_mismatch(config: &mut DensePredictionStructureConfig) {
         let fusion = config.fusion.clone();
         let DenseHeadConfig::Map(map) = &mut config.heads[1] else {
             panic!("a map head");
@@ -986,36 +943,37 @@ mod tests {
 
     /// Empty, out-of-range or unordered taps; taps the fusion does not take;
     /// no heads, a fusion a head does not take, or two sets of one name; a
-    /// backbone with a classifier or pre-pool layers are `Illegal`.
+    /// backbone with a classifier or pre-pool layers (under a `backbone`
+    /// frame) are `Illegal`.
     #[test]
     fn test_illegal() {
-        let with = |f: fn(&mut DensePredictionConfig)| {
+        let with = |f: fn(&mut DensePredictionStructureConfig)| {
             let mut config = config();
             f(&mut config);
             config.try_validate()
         };
         ErrorMatcher::illegal()
-            .constraint("DensePredictionConfig", "taps")
+            .constraint("DensePredictionStructureConfig", "taps")
             .assert_err(&with(|c| c.taps.clear()));
         ErrorMatcher::illegal()
-            .constraint("DensePredictionConfig", "taps[2]")
+            .constraint("DensePredictionStructureConfig", "taps[2]")
             .assert_err(&with(|c| c.taps = vec![1, 2, 4]));
         ErrorMatcher::illegal()
-            .constraint("DensePredictionConfig", "taps")
+            .constraint("DensePredictionStructureConfig", "taps")
             .assert_err(&with(|c| c.taps = vec![2, 1, 3]));
         ErrorMatcher::illegal()
-            .constraint("DensePredictionConfig", "fusion.in_channels")
+            .constraint("DensePredictionStructureConfig", "fusion.in_channels")
             .assert_err(&with(|c| c.taps = vec![0, 2, 3]));
         ErrorMatcher::illegal()
-            .constraint("DensePredictionConfig", "heads[0].in_channels")
+            .constraint("DensePredictionStructureConfig", "heads[0].in_channels")
             .assert_err(&with(|c| {
                 c.fusion.passes[0].steps[1].fuse = conv([12 + 8, 7], 1, 1);
             }));
         ErrorMatcher::illegal()
-            .constraint("DensePredictionConfig", "heads")
+            .constraint("DensePredictionStructureConfig", "heads")
             .assert_err(&with(|c| c.heads.clear()));
         ErrorMatcher::illegal()
-            .constraint("DensePredictionConfig", "heads[1]")
+            .constraint("DensePredictionStructureConfig", "heads[1]")
             .message_contains("does not divide")
             .assert_err(&with(|c| {
                 let DenseHeadConfig::Map(map) = &mut c.heads[1] else {
@@ -1026,19 +984,21 @@ mod tests {
                 ));
             }));
         ErrorMatcher::illegal()
-            .constraint("DensePredictionConfig", "heads")
+            .constraint("DensePredictionStructureConfig", "heads")
             .message_contains("\"boxes\"")
             .assert_err(&with(|c| {
                 let first = c.heads[0].clone();
                 c.heads.push(first);
             }));
         ErrorMatcher::illegal()
-            .constraint("DensePredictionConfig", "backbone.head")
+            .constraint("ConvNetStructureConfig", "head")
+            .frame_contains("backbone")
             .assert_err(&with(|c| {
                 c.backbone = DenseBackboneConfig::ConvNet(backbone(10))
             }));
         ErrorMatcher::illegal()
-            .constraint("DensePredictionConfig", "backbone.pre_pool")
+            .constraint("ConvNetStructureConfig", "pre_pool")
+            .frame_contains("backbone")
             .assert_err(&with(|c| {
                 c.backbone = DenseBackboneConfig::ConvNet(backbone(0).with_pre_pool(Some(conv(
                     [32, 32],

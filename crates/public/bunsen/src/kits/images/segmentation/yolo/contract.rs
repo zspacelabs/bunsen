@@ -20,7 +20,7 @@ use crate::{
             models::dense_prediction::{
                 DenseBackboneConfig,
                 DenseHeadConfig,
-                DensePredictionConfig,
+                DensePredictionStructureConfig,
             },
         },
         maps::MapSeq2dConfig,
@@ -49,7 +49,7 @@ pub const YOLO_SEMANTIC_CLASS_SET: &str = "classes";
 
 /// A YOLO semantic segmenter's policy: its generation's semantic table at a
 /// scale, lowered to the generic dense model's structure
-/// ([`DensePredictionConfig`]).
+/// ([`DensePredictionStructureConfig`]).
 ///
 /// The model, for `YOLO26` (the one generation released):
 /// - **Backbone:** the `YOLO26` detector's
@@ -86,6 +86,18 @@ pub struct YoloSemanticSegmenterContractConfig {
 }
 
 impl YoloSemanticSegmenterContractConfig {
+    /// The card's segmentation data: the class logits in
+    /// [`YOLO_SEMANTIC_CLASS_SET`].
+    pub fn segmentation_card(&self) -> ImageSegmentationCard {
+        ImageSegmentationCard {
+            class_set: YOLO_SEMANTIC_CLASS_SET.to_string(),
+        }
+    }
+}
+
+impl ToStructureConfig for YoloSemanticSegmenterContractConfig {
+    type Structure = DensePredictionStructureConfig;
+
     /// The dense model's structure.
     ///
     /// # Errors
@@ -95,13 +107,17 @@ impl YoloSemanticSegmenterContractConfig {
     /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a scale of no
     /// width, no depth or no cap, or no classes; as the structure's
     /// validation.
-    pub fn try_to_dense(&self) -> BunsenResult<DensePredictionConfig> {
+    ///
+    /// Each error but the policy's own constraints, which name it, comes under
+    /// a frame naming the policy.
+    fn try_to_structure(&self) -> BunsenResult<DensePredictionStructureConfig> {
         const OWNER: &str = "YoloSemanticSegmenterContractConfig";
         if self.generation != YoloGeneration::V26 {
             return Err(BunsenError::unsupported(format!(
                 "a semantic segmenter on {:?}: only YOLO26's table is lowered",
                 self.generation
-            )));
+            ))
+            .context(OWNER));
         }
         if self.num_classes == 0 {
             return Err(ConstraintError::zero_or_empty(OWNER, "num_classes").into());
@@ -113,7 +129,9 @@ impl YoloSemanticSegmenterContractConfig {
             backbone,
             fusion,
             levels,
-        } = layers.try_body(OWNER, self.generation, &self.scale, self.in_channels, false)?;
+        } = layers
+            .try_body(OWNER, self.generation, &self.scale, self.in_channels, false)
+            .context(OWNER)?;
         let width = levels[0];
         let head = PyramidMapHeadConfig::new(
             YOLO_SEMANTIC_CLASS_SET.to_string(),
@@ -125,37 +143,14 @@ impl YoloSemanticSegmenterContractConfig {
                     .with_act(None),
             ]),
         );
-        let structure = DensePredictionConfig::new(
+        let structure = DensePredictionStructureConfig::new(
             DenseBackboneConfig::ConvNet(backbone),
             YOLO_TAPS.to_vec(),
             fusion,
             vec![DenseHeadConfig::Map(head)],
         );
-        structure.try_validate()?;
+        structure.try_validate().context(OWNER)?;
         Ok(structure)
-    }
-
-    /// The card's segmentation data: the class logits in
-    /// [`YOLO_SEMANTIC_CLASS_SET`].
-    pub fn segmentation_card(&self) -> ImageSegmentationCard {
-        ImageSegmentationCard {
-            class_set: YOLO_SEMANTIC_CLASS_SET.to_string(),
-        }
-    }
-}
-
-impl ToStructureConfig for YoloSemanticSegmenterContractConfig {
-    type Structure = DensePredictionConfig;
-
-    /// The dense model ([`try_to_dense`](Self::try_to_dense)).
-    ///
-    /// # Errors
-    ///
-    /// As [`try_to_dense`](Self::try_to_dense), under a frame naming the
-    /// policy.
-    fn try_to_structure(&self) -> BunsenResult<DensePredictionConfig> {
-        self.try_to_dense()
-            .context("YoloSemanticSegmenterContractConfig")
     }
 }
 
@@ -182,7 +177,7 @@ mod tests {
             YoloGeneration::V26,
             YoloScaleConfig::new(0.5, 0.25, 1024),
         );
-        let structure = policy.try_to_dense().unwrap();
+        let structure = policy.try_to_structure().unwrap();
         assert_eq!(structure.fusion.passes.len(), 1);
         assert_eq!(
             structure.fusion.passes[0].direction,
@@ -210,17 +205,17 @@ mod tests {
                 .message_contains("only YOLO26")
                 .assert_err(
                     &YoloSemanticSegmenterContractConfig::new(generation, scale.clone())
-                        .try_to_dense(),
+                        .try_to_structure(),
                 );
         }
         let v26 = YoloSemanticSegmenterContractConfig::new(YoloGeneration::V26, scale);
         ErrorMatcher::illegal()
             .constraint("YoloSemanticSegmenterContractConfig", "num_classes")
-            .assert_err(&v26.clone().with_num_classes(0).try_to_dense());
+            .assert_err(&v26.clone().with_num_classes(0).try_to_structure());
         let mut no_width = v26;
         no_width.scale = YoloScaleConfig::new(0.0, 0.25, 1024);
         ErrorMatcher::illegal()
             .constraint("YoloSemanticSegmenterContractConfig", "scale")
-            .assert_err(&no_width.try_to_dense());
+            .assert_err(&no_width.try_to_structure());
     }
 }

@@ -35,8 +35,8 @@ use crate::{
                     DenseBackboneConfig,
                     DenseHead,
                     DenseHeadConfig,
-                    DensePredictionConfig,
                     DensePredictionModel,
+                    DensePredictionStructureConfig,
                 },
             },
             pyramid::{
@@ -107,7 +107,7 @@ fn plain([r#in, out]: [usize; 2]) -> MapSeq2dConfig {
 
 /// The toy detectors' structure; with `masks`, a coefficient set and a
 /// prototype head too.
-fn toy_structure(masks: bool) -> DensePredictionConfig {
+fn toy_structure(masks: bool) -> DensePredictionStructureConfig {
     let mut sets = vec![
         PyramidTowerSetConfig::new("boxes".to_string(), vec![plain([6, 8]), plain([16, 8])]),
         PyramidTowerSetConfig::new("classes".to_string(), vec![plain([6, 3]), plain([16, 3])]),
@@ -135,7 +135,7 @@ fn toy_structure(masks: bool) -> DensePredictionConfig {
         0,
         DenseHeadConfig::Towers(PyramidTowerHeadConfig::new(vec![6, 16], sets)),
     );
-    DensePredictionConfig::new(
+    DensePredictionStructureConfig::new(
         DenseBackboneConfig::ConvNet(ConvNetStructureConfig::new(
             conv([3, 4], 3, 2),
             vec![conv([4, 8], 3, 2), conv([8, 16], 3, 2)],
@@ -147,7 +147,7 @@ fn toy_structure(masks: bool) -> DensePredictionConfig {
             vec![PyramidPassConfig::new(
                 PyramidDirection::TopDown,
                 vec![PyramidStepConfig::new(
-                    PyramidResampleConfig::Nearest(2),
+                    PyramidResampleConfig::nearest(2),
                     conv([16 + 8, 6], 1, 1),
                 )],
             )],

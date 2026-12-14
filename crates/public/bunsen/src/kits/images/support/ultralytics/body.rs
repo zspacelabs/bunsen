@@ -131,7 +131,7 @@ impl YoloLayers {
             MapSeq2dConfig::new(vec![self.aggregation([r#in, out], out / 2, units, kind)])
         };
         let up = |channels: [usize; 2]| {
-            PyramidStepConfig::new(PyramidResampleConfig::Nearest(2), fuse(channels, unit))
+            PyramidStepConfig::new(PyramidResampleConfig::nearest(2), fuse(channels, unit))
         };
         let down = |[r#in, out]: [usize; 2], channels: [usize; 2], kind: (YoloUnit, usize)| {
             PyramidStepConfig::new(

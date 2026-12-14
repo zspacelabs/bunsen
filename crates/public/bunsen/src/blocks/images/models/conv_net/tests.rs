@@ -8,6 +8,7 @@ use alloc::{
 use burn::{
     nn::{
         PaddingConfig2d,
+        conv::Conv2dConfig,
         pool::MaxPool2dConfig,
     },
     prelude::Tensor,
@@ -351,6 +352,56 @@ fn test_odd_stage_sizes() {
         .map(|x| x.dims()[2])
         .collect();
     assert_eq!(sides, [20, 10, 5, 3]);
+}
+
+/// The stage maps' shapes, read from the structure or the model, are the
+/// channels and total strides of the maps `stage_maps` returns: the stem's
+/// before its pool, then each stage's.
+#[test]
+#[serial]
+fn test_stage_map_shapes_are_the_stage_maps() {
+    let device = cpu_device();
+    let structure = resnet_like(&[1, 1], 8, ConvUnitKind::Basic).to_structure();
+    let model: ConvNetModel = structure.init(&device);
+    let maps: Vec<_> = model
+        .stage_maps(Tensor::<4>::zeros([1, 3, 32, 32], &device))
+        .iter()
+        .map(|x| {
+            let [_, channels, height, width] = x.dims();
+            (channels, [32 / height, 32 / width])
+        })
+        .collect();
+    assert_eq!(maps, [(8, [2, 2]), (8, [4, 4]), (16, [8, 8])]);
+    assert_meta!([structure, model] => {
+        stage_map_shapes: vec![(8, [2, 2]), (8, [4, 4]), (16, [8, 8])],
+    });
+}
+
+/// A backbone is a valid net that ends at its last stage and is headless:
+/// pre-pool layers or a head of any classes are `Illegal`.
+#[test]
+fn test_validate_as_backbone() {
+    let mut structure = resnet_like(&[1, 1], 8, ConvUnitKind::Basic).to_structure();
+    ErrorMatcher::illegal()
+        .constraint("ConvNetStructureConfig", "head")
+        .message_contains("headless")
+        .assert_err(&structure.try_validate_as_backbone());
+    structure.head.num_classes = 0;
+    structure.try_validate_as_backbone().unwrap();
+
+    let mut pre_pooled = structure.clone();
+    pre_pooled.pre_pool = Some(MapSeq2dConfig::convs(vec![ConvBlock2dConfig::new(
+        Conv2dConfig::new([16, 16], [1, 1]),
+    )]));
+    ErrorMatcher::illegal()
+        .constraint("ConvNetStructureConfig", "pre_pool")
+        .assert_err(&pre_pooled.try_validate_as_backbone());
+
+    let mut unchained = structure;
+    unchained.stages.swap(0, 1);
+    ErrorMatcher::illegal()
+        .message_contains("ConvNetStructureConfig.stages")
+        .assert_err(&unchained.try_validate_as_backbone());
 }
 
 /// A stem with no pool strides by its convs alone.

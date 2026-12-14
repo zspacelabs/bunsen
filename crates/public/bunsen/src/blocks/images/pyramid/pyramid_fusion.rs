@@ -85,10 +85,10 @@ pub trait PyramidResampleMeta {
     ) -> usize;
 
     /// The factor it multiplies the resolution by, `[height, width]`, when it
-    /// upsamples exactly: a nearest upsample, an interpolation by whole
-    /// factors of at least 1, or a transposed conv whose kernel is its stride,
-    /// unpadded and undilated. `None` otherwise (a sequence of steps, another
-    /// interpolation or transposed conv).
+    /// upsamples exactly: an interpolation by whole factors of at least 1 (a
+    /// nearest upsample among them), or a transposed conv whose kernel is its
+    /// stride, unpadded and undilated. `None` otherwise (a sequence of steps,
+    /// another interpolation or transposed conv).
     fn upsample_factor(&self) -> Option<[usize; 2]>;
 }
 
@@ -140,9 +140,6 @@ pub enum PyramidDirection {
 /// Implements [`PyramidResampleMeta`].
 #[derive(Config, Debug)]
 pub enum PyramidResampleConfig {
-    /// A nearest-neighbour upsample by this factor on both axes.
-    Nearest(usize),
-
     /// A sequence of steps: a strided conv block, to resample down.
     Steps(MapSeq2dConfig),
 
@@ -152,16 +149,35 @@ pub enum PyramidResampleConfig {
     Transposed(ConvTranspose2dConfig),
 
     /// An interpolation by a scale factor (each output side `floor(side ·
-    /// factor)`), in any mode and either alignment: a bilinear upsample with
+    /// factor)`), in any mode and either alignment: a nearest-neighbour
+    /// upsample ([`nearest`](Self::nearest)), or a bilinear upsample with
     /// corner alignment, as DPT's fusion's. It sets the factor, not an output
     /// size.
     Interpolate(Interpolate2dConfig),
 }
 
+impl PyramidResampleConfig {
+    /// A nearest-neighbour upsample by `factor` on both axes: an
+    /// [`Interpolate`](Self::Interpolate) in nearest mode, its scale factor
+    /// `factor`, unaligned. Each value fills a `factor x factor` block.
+    ///
+    /// A `factor` of 0 builds no module: `try_init` refuses its zero scale
+    /// factor.
+    pub fn nearest(factor: usize) -> Self {
+        let factor = factor as f32;
+        Self::Interpolate(
+            Interpolate2dConfig::new()
+                .with_scale_factor(Some([factor, factor]))
+                .with_mode(InterpolateMode::Nearest)
+                .with_align_corners(false),
+        )
+    }
+}
+
 impl PyramidResampleMeta for PyramidResampleConfig {
     fn in_channels(&self) -> Option<usize> {
         match self {
-            Self::Nearest(_) | Self::Interpolate(_) => None,
+            Self::Interpolate(_) => None,
             Self::Steps(steps) => MapSeq2dMeta::in_channels(steps),
             Self::Transposed(c) => Some(c.channels[0]),
         }
@@ -172,7 +188,7 @@ impl PyramidResampleMeta for PyramidResampleConfig {
         in_channels: usize,
     ) -> usize {
         match self {
-            Self::Nearest(_) | Self::Interpolate(_) => in_channels,
+            Self::Interpolate(_) => in_channels,
             Self::Steps(steps) => MapSeq2dMeta::out_channels_for(steps, in_channels),
             Self::Transposed(c) => c.channels[1],
         }
@@ -180,7 +196,6 @@ impl PyramidResampleMeta for PyramidResampleConfig {
 
     fn upsample_factor(&self) -> Option<[usize; 2]> {
         match self {
-            Self::Nearest(factor) => (*factor > 0).then_some([*factor, *factor]),
             Self::Interpolate(c) => interpolate_factor(c.output_size, c.scale_factor),
             Self::Steps(_) => None,
             Self::Transposed(c) => transposed_factor(
@@ -200,21 +215,6 @@ impl ModuleInit<PyramidResample> for PyramidResampleConfig {
         device: &Device,
     ) -> BunsenResult<PyramidResample> {
         Ok(match self {
-            Self::Nearest(factor) => {
-                if *factor == 0 {
-                    return Err(
-                        ConstraintError::zero_or_empty("PyramidResampleConfig", "Nearest").into(),
-                    );
-                }
-                let factor = *factor as f32;
-                PyramidResample::Nearest(
-                    Interpolate2dConfig::new()
-                        .with_scale_factor(Some([factor, factor]))
-                        .with_mode(InterpolateMode::Nearest)
-                        .with_align_corners(false)
-                        .init(),
-                )
-            }
             Self::Steps(steps) => PyramidResample::Steps(steps.try_init(device)?),
             Self::Transposed(c) => PyramidResample::Transposed(c.init(device)),
             Self::Interpolate(c) => {
@@ -242,23 +242,21 @@ impl ModuleInit<PyramidResample> for PyramidResampleConfig {
 #[allow(clippy::large_enum_variant)]
 #[derive(Module, Debug)]
 pub enum PyramidResample {
-    /// A nearest-neighbour upsample.
-    Nearest(Interpolate2d),
-
     /// A sequence of steps.
     Steps(MapSeq2d),
 
     /// A transposed conv.
     Transposed(ConvTranspose2d),
 
-    /// An interpolation by a scale factor.
+    /// An interpolation by a scale factor: a nearest-neighbour upsample
+    /// among them.
     Interpolate(Interpolate2d),
 }
 
 impl PyramidResampleMeta for PyramidResample {
     fn in_channels(&self) -> Option<usize> {
         match self {
-            Self::Nearest(_) | Self::Interpolate(_) => None,
+            Self::Interpolate(_) => None,
             Self::Steps(steps) => MapSeq2dMeta::in_channels(steps),
             Self::Transposed(conv) => Some(conv.weight.dims()[0]),
         }
@@ -269,7 +267,7 @@ impl PyramidResampleMeta for PyramidResample {
         in_channels: usize,
     ) -> usize {
         match self {
-            Self::Nearest(_) | Self::Interpolate(_) => in_channels,
+            Self::Interpolate(_) => in_channels,
             Self::Steps(steps) => MapSeq2dMeta::out_channels_for(steps, in_channels),
             Self::Transposed(conv) => conv.weight.dims()[1] * conv.groups,
         }
@@ -277,9 +275,7 @@ impl PyramidResampleMeta for PyramidResample {
 
     fn upsample_factor(&self) -> Option<[usize; 2]> {
         match self {
-            Self::Nearest(up) | Self::Interpolate(up) => {
-                interpolate_factor(up.output_size, up.scale_factor)
-            }
+            Self::Interpolate(up) => interpolate_factor(up.output_size, up.scale_factor),
             Self::Steps(_) => None,
             Self::Transposed(c) => transposed_factor(
                 c.kernel_size,
@@ -299,7 +295,7 @@ impl PyramidResample {
         input: Tensor<4>,
     ) -> Tensor<4> {
         match self {
-            Self::Nearest(up) | Self::Interpolate(up) => up.forward(input),
+            Self::Interpolate(up) => up.forward(input),
             Self::Steps(steps) => steps.forward(input),
             Self::Transposed(conv) => conv.forward(input),
         }
@@ -796,6 +792,7 @@ mod tests {
             assert_meta,
             assert_tensors_close,
             cpu_device,
+            expect_variant,
             seeded_tensor,
             tensor_to_vec_as,
             torch_bilinear_resize,
@@ -824,7 +821,7 @@ mod tests {
     }
 
     fn up(fuse: [usize; 2]) -> PyramidStepConfig {
-        PyramidStepConfig::new(PyramidResampleConfig::Nearest(2), conv(fuse, 1, 1))
+        PyramidStepConfig::new(PyramidResampleConfig::nearest(2), conv(fuse, 1, 1))
     }
 
     fn down(
@@ -890,7 +887,7 @@ mod tests {
     fn test_resample_meta() {
         let device = cpu_device();
         let cases = [
-            (PyramidResampleConfig::Nearest(2), None, 5, Some([2, 2])),
+            (PyramidResampleConfig::nearest(2), None, 5, Some([2, 2])),
             (
                 PyramidResampleConfig::Interpolate(
                     Interpolate2dConfig::new().with_scale_factor(Some([3.0, 2.0])),
@@ -964,7 +961,7 @@ mod tests {
     #[serial]
     fn test_nearest_repeats() {
         let device = cpu_device();
-        let up: PyramidResample = PyramidResampleConfig::Nearest(2).init(&device);
+        let up: PyramidResample = PyramidResampleConfig::nearest(2).init(&device);
         let x = level(4, 3, 2);
         let y = up.forward(x.clone());
         assert_eq!(y.dims(), [2, 3, 4, 6]);
@@ -976,6 +973,24 @@ mod tests {
             let (plane, row, col) = (k / 24, (k / 6) % 4, k % 6);
             assert_eq!(*value, x[plane * 6 + (row / 2) * 3 + col / 2], "at {k}");
         }
+    }
+
+    /// A nearest upsample is an unaligned nearest interpolation by its factor
+    /// on both axes; a factor of 0 builds no module.
+    #[test]
+    fn test_nearest_is_a_nearest_interpolation() {
+        expect_variant!(
+            let PyramidResampleConfig::Interpolate(up) = PyramidResampleConfig::nearest(3),
+            "an interpolation",
+        );
+        assert!(matches!(up.mode, InterpolateMode::Nearest), "{up:?}");
+        assert_eq!(
+            (up.scale_factor, up.output_size, up.align_corners),
+            (Some([3.0, 3.0]), None, false)
+        );
+        ErrorMatcher::illegal()
+            .constraint("PyramidResampleConfig", "Interpolate")
+            .assert_err(&PyramidResampleConfig::nearest(0).try_init(&cpu_device()));
     }
 
     /// A bilinear interpolation by 2, corner-aligned.
@@ -1230,7 +1245,7 @@ mod reference_tests {
     /// and 32, bottom-up to 64 and 128.
     fn toy_fusion() -> PyramidFusionConfig {
         let up = |[r#in, out]: [usize; 2]| {
-            PyramidStepConfig::new(PyramidResampleConfig::Nearest(2), aggregation(r#in, out))
+            PyramidStepConfig::new(PyramidResampleConfig::nearest(2), aggregation(r#in, out))
         };
         let down = |c: usize, [r#in, out]: [usize; 2]| {
             PyramidStepConfig::new(
