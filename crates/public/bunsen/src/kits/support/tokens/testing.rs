@@ -272,32 +272,41 @@ pub fn toy_byte_level_json() -> String {
     .to_string()
 }
 
-/// A pickle as `tiktoken` writes an `Encoding`: `STACK_GLOBAL
-/// tiktoken.core Encoding`, `NEWOBJ` on no arguments, then `BUILD` with
-/// its state; the 256 bytes, the merges to `hello` (`he` 256, `ll` 257,
-/// `hell` 258, `hello` 259), and nanochat's five layout tokens (`<|bos|>`
-/// 260, `<|user_start|>`, `<|user_end|>`, `<|assistant_start|>`,
-/// `<|assistant_end|>` 264).
+/// A pickle as `tiktoken` writes an `Encoding` (protocol 4, as
+/// `pickle.dump` writes by default): the class `tiktoken.core.Encoding`,
+/// made by `NEWOBJ` on no arguments, then `BUILD` with its state; the 256
+/// bytes, the merges to `hello` (`he` 256, `ll` 257, `hell` 258, `hello`
+/// 259), and nanochat's five layout tokens (`<|bos|>` 260,
+/// `<|user_start|>`, `<|user_end|>`, `<|assistant_start|>`,
+/// `<|assistant_end|>` 264). Written with `uast-pickle`'s writer.
 #[cfg(feature = "tokenizer")]
 pub fn toy_tiktoken_pickle() -> Vec<u8> {
-    use alloc::collections::BTreeMap;
-
-    use serde_pickle::{
-        HashableValue,
-        Value,
+    use uast_core::PickleNode;
+    use uast_pickle::{
+        PickleGraph,
+        PickleWriter,
+        Protocol,
+        VertexId,
     };
 
-    let mut ranks = BTreeMap::new();
+    let mut g = PickleGraph::new();
+    let dict = |g: &mut PickleGraph, entries: Vec<(VertexId, VertexId)>| {
+        let entries = entries
+            .into_iter()
+            .map(|(k, v)| g.holding(PickleNode::Entry, vec![k, v]))
+            .collect();
+        g.holding(PickleNode::Dict, entries)
+    };
+
+    let mut ranks = Vec::new();
     for b in 0..=255u8 {
-        ranks.insert(HashableValue::Bytes(vec![b]), Value::I64(b as i64));
+        ranks.push((g.bytes(&[b]), g.int(b as i64)));
     }
     for (rank, piece) in ["he", "ll", "hell", "hello"].iter().enumerate() {
-        ranks.insert(
-            HashableValue::Bytes(piece.as_bytes().to_vec()),
-            Value::I64(256 + rank as i64),
-        );
+        ranks.push((g.bytes(piece.as_bytes()), g.int(256 + rank as i64)));
     }
-    let mut specials = BTreeMap::new();
+    let ranks = dict(&mut g, ranks);
+    let mut specials = Vec::new();
     for (i, name) in [
         "<|bos|>",
         "<|user_start|>",
@@ -308,38 +317,28 @@ pub fn toy_tiktoken_pickle() -> Vec<u8> {
     .iter()
     .enumerate()
     {
-        specials.insert(
-            HashableValue::String(name.to_string()),
-            Value::I64(260 + i as i64),
-        );
+        specials.push((g.str(name), g.int(260 + i as i64)));
     }
-    let mut state = BTreeMap::new();
-    state.insert(
-        HashableValue::String("name".into()),
-        Value::String("toy".into()),
-    );
-    state.insert(
-        HashableValue::String("pat_str".into()),
-        Value::String(r"'(?i:[sdmt]|ll|ve|re)|[^\r\n\p{L}\p{N}]?+\p{L}+|\p{N}{1,2}| ?[^\s\p{L}\p{N}]++[\r\n]*|\s*[\r\n]|\s+(?!\S)|\s+".into()),
-    );
-    state.insert(
-        HashableValue::String("mergeable_ranks".into()),
-        Value::Dict(ranks),
-    );
-    state.insert(
-        HashableValue::String("special_tokens".into()),
-        Value::Dict(specials),
-    );
-    let state = serde_pickle::value_to_vec(&Value::Dict(state), Default::default())
-        .expect("a pickle of plain values");
-    // `PROTO 2`, the class, `NEWOBJ` on `()`, the state (its own `PROTO`
-    // and `STOP` stripped), `BUILD`, `STOP`.
-    let mut out = vec![0x80, 2];
-    out.extend_from_slice(b"ctiktoken.core\nEncoding\n");
-    out.extend_from_slice(b")\x81");
-    out.extend_from_slice(&state[2..state.len() - 1]);
-    out.extend_from_slice(b"b.");
-    out
+    let specials = dict(&mut g, specials);
+    let state = vec![
+        (g.str("name"), g.str("toy")),
+        (
+            g.str("pat_str"),
+            g.str(r"'(?i:[sdmt]|ll|ve|re)|[^\r\n\p{L}\p{N}]?+\p{L}+|\p{N}{1,2}| ?[^\s\p{L}\p{N}]++[\r\n]*|\s*[\r\n]|\s+(?!\S)|\s+"),
+        ),
+        (g.str("mergeable_ranks"), ranks),
+        (g.str("special_tokens"), specials),
+    ];
+    let state = dict(&mut g, state);
+
+    let class = g.global("tiktoken.core", "Encoding");
+    let args = g.holding(PickleNode::Tuple, Vec::new());
+    let encoding = g.holding(PickleNode::New, vec![class, args]);
+    g.fill(encoding, PickleNode::Build, vec![state]);
+    let tree = g
+        .into_tree(encoding, Protocol::DEFAULT)
+        .expect("a pickle of an object and plain values");
+    PickleWriter::write(&tree, None).expect("a pickle tree")
 }
 
 #[cfg(test)]

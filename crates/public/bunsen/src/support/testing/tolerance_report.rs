@@ -46,7 +46,7 @@ pub(super) fn record(
         .map(|(a, e)| (a - e).abs())
         .fold(0.0f32, f32::max);
     let headroom = |named: NamedTolerance| {
-        let (relative, absolute) = named.rel_abs;
+        let (relative, absolute) = named.rel_abs.default_value();
         let tight = Tolerance::<f32>::rel_abs(relative / 10.0, absolute / 10.0);
         actual.len() == expected.len()
             && actual

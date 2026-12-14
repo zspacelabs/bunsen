@@ -263,17 +263,34 @@ fn split_into_chunks(
             out.push(tensor);
             continue;
         };
-        let name = tensor.name.clone();
-        let data = burn::store::bridge::into_data(tensor)
-            .map_err(|e| BunsenError::invalid_resource(format!("cannot read {name}: {e:?}")))?;
-        out.extend(
-            split_rows_data(data, &rows)
+        out.extend(repack(tensor, |name, data| {
+            Ok(split_rows_data(data, &rows)
                 .into_iter()
                 .enumerate()
-                .map(|(i, part)| burn::store::bridge::from_data(part, format!("{name}.{i}"), None)),
-        );
+                .map(|(i, part)| (format!("{name}.{i}"), part))
+                .collect())
+        })?);
     }
     Ok(out)
+}
+
+/// `tensor` taken to its data, on the host, split by `split` (given the
+/// tensor's name) into named parts, each packed again under its name.
+///
+/// # Errors
+/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) when
+/// the tensor cannot be read; `split`'s error.
+fn repack(
+    tensor: PackTensor,
+    split: impl FnOnce(&str, TensorData) -> BunsenResult<Vec<(String, TensorData)>>,
+) -> BunsenResult<Vec<PackTensor>> {
+    let name = tensor.name.clone();
+    let data = burn::store::bridge::into_data(tensor)
+        .map_err(|e| BunsenError::invalid_resource(format!("cannot read {name}: {e:?}")))?;
+    Ok(split(&name, data)?
+        .into_iter()
+        .map(|(part, data)| burn::store::bridge::from_data(data, part, None))
+        .collect())
 }
 
 /// The rows of each chunk a tensor named `name`, of `shape`, splits into:
@@ -441,18 +458,12 @@ pub fn split_rows(
             out.push(tensor);
             continue;
         };
-        let name = tensor.name.clone();
-        let data = burn::store::bridge::into_data(tensor)
-            .map_err(|e| BunsenError::invalid_resource(format!("cannot read {name}: {e:?}")))?;
-        let parts = split
-            .split(&name, data)
-            .expect("the split's suffix matched")
-            .map_err(BunsenError::invalid_resource)?;
-        out.extend(
-            parts
-                .into_iter()
-                .map(|(part, data)| burn::store::bridge::from_data(data, part, None)),
-        );
+        out.extend(repack(tensor, |name, data| {
+            split
+                .split(name, data)
+                .expect("the split's suffix matched")
+                .map_err(BunsenError::invalid_resource)
+        })?);
     }
     Ok(out)
 }

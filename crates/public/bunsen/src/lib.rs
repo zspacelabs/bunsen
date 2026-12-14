@@ -170,8 +170,9 @@
 //!     algorithm without rebuilding the shapes from its reshapes.
 //! - **Before defining a type or a reader that burn or an established crate
 //!   has, use theirs**: burn's `FloatDType`, burn-store's `PytorchStore`,
-//!   `serde_pickle`. A duplicate competes with the upstream vocabulary, and
-//!   blocks moving code upstream.
+//!   `uast-pickle` (for every pickle: a checkpoint's object graph and a pickle
+//!   of plain data alike). A duplicate competes with the upstream vocabulary,
+//!   and blocks moving code upstream.
 //! - **Interop is by layer, not a module.** Below `kits`, a module or reader
 //!   per format or source *is* that ecosystem's interop, named for it
 //!   (`data::formats::nemo`, `data::formats::fermion`, the Hub's

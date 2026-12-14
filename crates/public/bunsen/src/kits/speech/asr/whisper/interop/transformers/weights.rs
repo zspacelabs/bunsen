@@ -161,7 +161,7 @@ mod tests {
     use super::*;
     use crate::{
         burner::module::testing::assert_rekeys,
-        data::formats::safetensors_header,
+        data::formats::read_safetensors_header,
         errors::testing::ErrorMatcher,
         kits::speech::asr::whisper::WhisperMeta,
         support::testing::cpu_device,
@@ -348,7 +348,7 @@ mod tests {
         let model: Whisper = toy().try_init(&device).unwrap();
         write_transformers(&model, &path, None);
 
-        let header = safetensors_header(&path).unwrap();
+        let header = read_safetensors_header(&path).unwrap();
         assert!(header.contains_key("model.encoder.conv1.weight"));
         assert!(header.contains_key("model.encoder.layers.0.self_attn.q_proj.weight"));
         assert!(header.contains_key("model.decoder.layers.2.encoder_attn.out_proj.bias"));
@@ -393,7 +393,7 @@ mod tests {
         write_transformers(&model, &s1, Some(r"^encoder\."));
         write_transformers(&model, &s2, Some(r"^decoder\."));
         assert!(
-            safetensors_header(&s1)
+            read_safetensors_header(&s1)
                 .unwrap()
                 .keys()
                 .all(|k| k.starts_with("model.encoder.")),

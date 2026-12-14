@@ -231,8 +231,9 @@ images = [
 ##   bars, no C++ suffix array), with `onig`, the regex engine the
 ##   checkpoints' split patterns need (their lookaheads and possessive
 ##   quantifiers). `onig` builds a C library.
-## - `serde-pickle`, for `BunsenTokenizer` from a pickled `tiktoken` `Encoding`
-##   (nanochat's `tokenizer.pkl`).
+## - `uast-pickle`, for `BunsenTokenizer` from a pickled `tiktoken` `Encoding`
+##   (nanochat's `tokenizer.pkl`): the pickle reader `store` reads a
+##   checkpoint's pickle with.
 ##
 ## Ids never need this: a kit's token layout (`kits::speech::asr::whisper::WhisperTokenLayout`
 ## and every special id) is derived arithmetically and always available.
@@ -240,7 +241,8 @@ tokenizer = [
     "std",
     "dep:wordchipper",
     "dep:tokenizers",
-    "dep:serde-pickle",
+    "dep:uast-core",
+    "dep:uast-pickle",
 ]
 
 ## Zyphra's text normalizer, `zyphra-textnorm`: `kits::support::text`'s
@@ -382,7 +384,6 @@ wordchipper = { workspace = true, default-features = false, optional = true }
 # need.
 tokenizers = { workspace = true, features = ["onig"], optional = true }
 # nanochat's `tokenizer.pkl`, a pickled `tiktoken` `Encoding`, read as data.
-serde-pickle = { workspace = true, optional = true }
 # A checkpoint pickle's non-tensor attributes (an Ultralytics model's class
 # names), which burn's reader drops: the pickle read as an object graph,
 # nothing run (issue #1315 wants burn's reader to give them instead).

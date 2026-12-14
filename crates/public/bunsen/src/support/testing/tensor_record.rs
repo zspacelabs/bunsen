@@ -194,9 +194,12 @@ impl core::fmt::Display for SampleError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::support::testing::{
-        ROUNDING,
-        cpu_device,
+    use crate::{
+        burner::device::BackendSet,
+        support::testing::{
+            ROUNDING,
+            cpu_device,
+        },
     };
 
     /// A record matches the tensor it describes with no error, and refuses one
@@ -218,7 +221,7 @@ mod tests {
             std::panic::catch_unwind(|| record.assert_matches("t", tensor() * 1.01, ROUNDING));
         assert!(off.is_err());
         // A tolerance is resolved on the tensor's backend.
-        let loose = NamedTolerance::new("t", 1e-6, 1e-6).on_backend(TestBackend::Cpu, 2e-2, 0.0);
+        let loose = NamedTolerance::new("t", 1e-6, 1e-6).on_set(BackendSet::CPU, 2e-2, 0.0);
         record.assert_matches("t", tensor() * 1.01, loose);
     }
 
