@@ -5,7 +5,10 @@ use alloc::{
     vec::Vec,
 };
 
-use crate::kits::images::support::transform::ImageGeometry;
+use crate::kits::images::support::{
+    source_map::SourceMap,
+    transform::ImageGeometry,
+};
 
 /// A detection's instance mask, in its frame's pixels (the model input's, as
 /// the driver makes it): the pixels of a span holding every set pixel (its
@@ -19,11 +22,8 @@ pub struct InstanceMask {
     /// The span's top-left pixel in the frame, `[y, x]`.
     pub origin: [usize; 2],
 
-    /// The span's `[height, width]`, within the frame.
-    pub size: [usize; 2],
-
-    /// The span's pixels, row-major: `size[0] · size[1]` of them.
-    pub bits: Vec<bool>,
+    /// The span's pixels, at its `[height, width]`, within the frame.
+    pub span: SourceMap<bool>,
 }
 
 impl InstanceMask {
@@ -59,8 +59,7 @@ impl InstanceMask {
         Self {
             frame: input,
             origin: [y0, x0],
-            size: [h, w],
-            bits,
+            span: SourceMap::new([h, w], bits),
         }
     }
 
@@ -70,18 +69,18 @@ impl InstanceMask {
         y: usize,
         x: usize,
     ) -> bool {
-        let ([y0, x0], [h, w]) = (self.origin, self.size);
-        (y0..y0 + h).contains(&y) && (x0..x0 + w).contains(&x) && self.bits[(y - y0) * w + x - x0]
+        let ([y0, x0], [h, w]) = (self.origin, self.span.size());
+        (y0..y0 + h).contains(&y) && (x0..x0 + w).contains(&x) && self.span.get(y - y0, x - x0)
     }
 
     /// The set pixels' count.
     pub fn area(&self) -> usize {
-        self.bits.iter().filter(|&&b| b).count()
+        self.span.values().iter().filter(|&&b| b).count()
     }
 
     /// Whether no pixel is set.
     pub fn is_empty(&self) -> bool {
-        !self.bits.iter().any(|&b| b)
+        !self.span.values().iter().any(|&b| b)
     }
 
     /// The mask in its source image's pixels, from a mask in the model
@@ -105,7 +104,7 @@ impl InstanceMask {
             let end = ((back(hi).ceil().max(0.0)) as usize).min(len).max(start);
             (start, end - start)
         };
-        let ([y0, x0], [h, w]) = (self.origin, self.size);
+        let ([y0, x0], [h, w]) = (self.origin, self.span.size());
         let (sy, sh) = range(y0, y0 + h, 0, src_h);
         let (sx, sw) = range(x0, x0 + w, 1, src_w);
         let bits = (sy..sy + sh)
@@ -118,8 +117,7 @@ impl InstanceMask {
         Self {
             frame: geometry.source,
             origin: [sy, sx],
-            size: [sh, sw],
-            bits,
+            span: SourceMap::new([sh, sw], bits),
         }
     }
 
@@ -138,7 +136,7 @@ impl InstanceMask {
         // 0 right, 1 down, 2 left, 3 up (y grows down).
         const STEP: [[i64; 2]; 4] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
         let mut edges: BTreeMap<[usize; 2], Vec<usize>> = BTreeMap::new();
-        let ([y0, x0], [h, w]) = (self.origin, self.size);
+        let ([y0, x0], [h, w]) = (self.origin, self.span.size());
         let set = |y: i64, x: i64| y >= 0 && x >= 0 && self.get(y as usize, x as usize);
         for y in y0..y0 + h {
             for x in x0..x0 + w {
@@ -207,14 +205,14 @@ impl InstanceMask {
         loops
     }
 
-    /// The mask over its whole frame, row-major: `frame[0] · frame[1]`
-    /// pixels.
-    pub fn to_dense(&self) -> Vec<bool> {
+    /// The mask over its whole frame: a map of the frame's size.
+    pub fn to_dense(&self) -> SourceMap<bool> {
         let [height, width] = self.frame;
-        (0..height)
+        let pixels = (0..height)
             .flat_map(|y| (0..width).map(move |x| (y, x)))
             .map(|(y, x)| self.get(y, x))
-            .collect()
+            .collect();
+        SourceMap::new(self.frame, pixels)
     }
 }
 
@@ -233,23 +231,26 @@ mod tests {
 
         let mask = InstanceMask::from_dense(&dense, input, [1.2, 0.0, 4.0, 2.5]);
         // Columns 2, 3 (`1.2 <= x < 4`); rows 0, 1, 2 (`0 <= y < 2.5`).
-        assert_eq!((mask.origin, mask.size), ([0, 2], [3, 2]));
+        assert_eq!((mask.origin, mask.span.size()), ([0, 2], [3, 2]));
         for y in 0..4 {
             for x in 0..5 {
                 let inside = (2..4).contains(&x) && y < 3;
                 assert_eq!(mask.get(y, x), inside && dense[y * 5 + x], "({y}, {x})");
             }
         }
-        assert_eq!(mask.to_dense().iter().filter(|&&b| b).count(), mask.area());
+        assert_eq!(
+            mask.to_dense().values().iter().filter(|&&b| b).count(),
+            mask.area()
+        );
 
         let whole = InstanceMask::from_dense(&dense, input, [-3.0, -1.0, 9.0, 7.0]);
-        assert_eq!((whole.origin, whole.size), ([0, 0], [4, 5]));
-        assert_eq!(whole.to_dense(), dense);
+        assert_eq!((whole.origin, whole.span.size()), ([0, 0], [4, 5]));
+        assert_eq!(whole.to_dense(), SourceMap::new(input, dense.clone()));
 
         let empty = InstanceMask::from_dense(&dense, input, [3.0, 1.0, 3.0, 3.0]);
-        assert_eq!(empty.size, [2, 0]);
+        assert_eq!(empty.span.size(), [2, 0]);
         assert!(empty.is_empty());
-        assert_eq!(empty.to_dense(), vec![false; 20]);
+        assert_eq!(empty.to_dense().values(), vec![false; 20]);
     }
 
     /// Whether pixel `(y, x)`'s centre is inside `loops` by the nonzero

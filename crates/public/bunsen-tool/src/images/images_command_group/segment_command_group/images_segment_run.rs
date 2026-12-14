@@ -148,7 +148,7 @@ fn class_shares(
     labels: Option<&ImageLabelSet>,
     colors: bool,
 ) -> Vec<ClassShare> {
-    let total = map.indices.len().max(1) as f32;
+    let total = map.indices.values().len().max(1) as f32;
     let mut present: Vec<(usize, usize)> = map
         .counts()
         .into_iter()
@@ -172,9 +172,10 @@ fn class_shares(
 
 /// `map`'s pixels as palette colours.
 fn color_map(map: &ClassMap) -> image::RgbImage {
-    let [h, w] = map.size;
+    let [h, w] = map.indices.size();
     let pixels = map
         .indices
+        .values()
         .iter()
         .flat_map(|&i| palette_color(i as usize))
         .collect();
@@ -243,20 +244,20 @@ impl ImagesSegmentRunCommand {
         let colors = kinds.contains(&MapOutput::Color) || kinds.contains(&MapOutput::Overlay);
         let mut written = vec![];
         if let Some(dir) = map_dir {
-            let [h, w] = map.size;
+            let [h, w] = map.indices.size();
             for kind in &kinds {
                 let path = match kind {
                     MapOutput::Index => {
                         let path = dir.file(image, ".classes.png");
                         if map.classes <= 256 {
-                            let pixels = map.indices.iter().map(|&i| i as u8).collect();
+                            let pixels = map.indices.values().iter().map(|&i| i as u8).collect();
                             write_png(
                                 image::GrayImage::from_raw(w as u32, h as u32, pixels)
                                     .expect("a map's pixels"),
                                 &path,
                             )?;
                         } else {
-                            let pixels = map.indices.iter().map(|&i| i as u16).collect();
+                            let pixels = map.indices.values().iter().map(|&i| i as u16).collect();
                             write_png(
                                 image::ImageBuffer::<image::Luma<u16>, _>::from_raw(
                                     w as u32, h as u32, pixels,
@@ -288,7 +289,7 @@ impl ImagesSegmentRunCommand {
         }
         Ok(ImageClassMap {
             image: image.display().to_string(),
-            size: map.size,
+            size: map.indices.size(),
             maps: written,
             classes: class_shares(map, labels, colors),
         })
@@ -297,14 +298,15 @@ impl ImagesSegmentRunCommand {
 
 #[cfg(test)]
 mod tests {
+    use bunsen::kits::images::support::source_map::SourceMap;
+
     use super::*;
 
     /// A 2x3 map of three classes.
     fn map() -> ClassMap {
         ClassMap {
-            size: [2, 3],
             classes: 3,
-            indices: vec![2, 2, 0, 2, 0, 2],
+            indices: SourceMap::new([2, 3], vec![2, 2, 0, 2, 0, 2]),
         }
     }
 
@@ -340,7 +342,8 @@ mod tests {
         let path = dir.path().join("m.png");
         let m = map();
         write_png(
-            image::GrayImage::from_raw(3, 2, m.indices.iter().map(|&i| i as u8).collect()).unwrap(),
+            image::GrayImage::from_raw(3, 2, m.indices.values().iter().map(|&i| i as u8).collect())
+                .unwrap(),
             &path,
         )
         .unwrap();

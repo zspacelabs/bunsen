@@ -263,7 +263,7 @@ pub fn check_photo(
         .expect("estimate depth")
         .try_into()
         .expect("one map");
-    assert_eq!(ours.size, photo.source_hw, "{what}: the map's size");
+    assert_eq!(ours.size(), photo.source_hw, "{what}: the map's size");
     let [low, high] = ours.range().expect("a depth");
     let stats = [ours.mean().expect("a depth") as f32, low, high];
     let [rows, cols] = photo.source_hw.map(grid);
