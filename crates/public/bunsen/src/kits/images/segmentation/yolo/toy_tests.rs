@@ -12,11 +12,6 @@
 //! `50x60` source letterboxed into the input are checked against the
 //! reference's.
 
-use alloc::{
-    format,
-    vec::Vec,
-};
-
 use burn::tensor::{
     FloatDType,
     Tensor,
@@ -28,14 +23,9 @@ use super::{
     YoloSemanticSegmenterContractConfig,
 };
 use crate::{
-    blocks::images::models::dense_prediction::DensePredictionModel,
-    burner::module::{
-        ModuleInit,
-        ToStructureConfig,
-        module_param_shapes,
-    },
     kits::images::support::{
         dense::ImageDensePredictor,
+        testing::DenseToy,
         ultralytics::{
             interop::read_ultralytics_tensors,
             load_ultralytics_tensors,
@@ -50,7 +40,8 @@ use crate::{
         source_maps::SourceFrame,
     },
     support::testing::{
-        ToyFixture,
+        Leftover,
+        LeftoverPattern,
         assert_io_close,
         guarded_performance_device,
         int_tensor_to_vec,
@@ -78,44 +69,22 @@ fn test_26_sem_toy_is_the_references() {
         YoloScaleConfig::new(0.5, 0.125, 1024),
     )
     .with_num_classes(10);
-    let mut model: DensePredictionModel = policy.to_structure().init(&device);
-    let tensors = read_ultralytics_tensors(&testdata!("yolo/toy_26_sem.pt")).unwrap();
-    let loaded = load_ultralytics_tensors(&mut model, &policy, tensors, Some(FloatDType::F32))
-        .expect("load the toy segmenter");
-    let mut expected: Vec<_> = module_param_shapes(&model)
-        .into_iter()
-        .map(|p| p.path)
-        .collect();
-    let mut applied = loaded.applied;
-    expected.sort();
-    applied.sort();
-    assert_eq!(applied, expected, "every parameter loads");
-    assert!(
-        loaded
-            .unused
-            .iter()
-            .all(|n| n.ends_with(".num_batches_tracked") || n.contains(".aux_head.")),
-        "unused: {:?}",
-        loaded.unused
+    let toy = DenseToy::load(
+        testdata!("yolo/toy_26_sem.safetensors"),
+        &policy,
+        |model, _| {
+            let tensors = read_ultralytics_tensors(&testdata!("yolo/toy_26_sem.pt"))?;
+            load_ultralytics_tensors(model, &policy, tensors, Some(FloatDType::F32))
+        },
+        Leftover::AnyOf(&[
+            LeftoverPattern::Suffix(".num_batches_tracked"),
+            LeftoverPattern::Contains(".aux_head."),
+        ]),
+        &device,
     );
-
-    let fixture = ToyFixture::load(testdata!("yolo/toy_26_sem.safetensors"), &device);
-    let images: Tensor<4> = fixture.io("images");
-    for (i, tap) in model.forward_taps(images.clone()).into_iter().enumerate() {
-        assert_io_close(
-            &format!("tap {i}"),
-            tap,
-            fixture.io::<4>(&format!("tap_{i}")),
-        );
-    }
-    for (i, level) in model.forward_levels(images.clone()).into_iter().enumerate() {
-        assert_io_close(
-            &format!("level {i}"),
-            level,
-            fixture.io::<4>(&format!("level_{i}")),
-        );
-    }
-    let mut dense = model.forward_dense(images);
+    toy.check_body();
+    let fixture = &toy.fixture;
+    let mut dense = toy.model.forward_dense(toy.images());
     let set = dense.take(YOLO_SEMANTIC_CLASS_SET).unwrap();
     assert_eq!(set.strides, [[8, 8]]);
     let [logits]: [Tensor<4>; 1] = set.maps.try_into().unwrap();

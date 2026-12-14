@@ -169,45 +169,24 @@ mod tests {
         vec,
     };
 
-    use burn::{
-        nn::{
-            BatchNormConfig,
-            PaddingConfig2d,
-            conv::Conv2dConfig,
-        },
-        tensor::Distribution,
-    };
+    use burn::tensor::Distribution;
     use serial_test::serial;
 
     use super::*;
     use crate::{
-        blocks::{
-            activation::BunsenActivationConfig,
-            conv::ConvBlock2dConfig,
-            images::{
-                heads::{
-                    PyramidTowerHeadConfig,
-                    PyramidTowerSetConfig,
-                },
-                models::{
-                    classifier_head::ClassifierHeadConfig,
-                    conv_net::ConvNetStructureConfig,
-                    dense_prediction::{
-                        DenseBackbone,
-                        DenseBackboneConfig,
-                        DenseHeadConfig,
-                        DensePredictionStructureConfig,
-                    },
-                },
-                pyramid::{
-                    PyramidDirection,
-                    PyramidFusionConfig,
-                    PyramidPassConfig,
-                    PyramidResampleConfig,
-                    PyramidStepConfig,
+        blocks::images::{
+            heads::{
+                PyramidTowerHeadConfig,
+                PyramidTowerSetConfig,
+            },
+            models::dense_prediction::{
+                DenseBackbone,
+                DenseHeadConfig,
+                testing::{
+                    toy_conv,
+                    toy_dense_structure,
                 },
             },
-            maps::MapSeq2dConfig,
         },
         burner::module::ModuleInit,
         errors::testing::ErrorMatcher,
@@ -221,59 +200,21 @@ mod tests {
         },
     };
 
-    fn conv(
-        channels: [usize; 2],
-        kernel: usize,
-        stride: usize,
-    ) -> MapSeq2dConfig {
-        let pad = kernel / 2;
-        MapSeq2dConfig::convs(vec![
-            ConvBlock2dConfig::new(
-                Conv2dConfig::new(channels, [kernel, kernel])
-                    .with_stride([stride, stride])
-                    .with_padding(PaddingConfig2d::Explicit(pad, pad, pad, pad))
-                    .with_bias(false),
-            )
-            .with_norm(Some(BatchNormConfig::new(0).into()))
-            .with_act(Some(BunsenActivationConfig::Silu))
-            .match_norm_features(),
-        ])
-    }
-
-    /// A stem to 4 at stride 2, stages to 8 and 16 (strides 4, 8), tapped at
-    /// both, one top-down step to 6, a box set (3) and a class set (2).
+    /// [`toy_dense_structure`] with a box set (3) and a class set (2).
     fn model() -> DensePredictionModel {
-        DensePredictionStructureConfig::new(
-            DenseBackboneConfig::ConvNet(ConvNetStructureConfig::new(
-                conv([3, 4], 3, 2),
-                vec![conv([4, 8], 3, 2), conv([8, 16], 3, 2)],
-                ClassifierHeadConfig::new(16, 0),
-            )),
-            vec![1, 2],
-            PyramidFusionConfig::new(
-                vec![8, 16],
-                vec![PyramidPassConfig::new(
-                    PyramidDirection::TopDown,
-                    vec![PyramidStepConfig::new(
-                        PyramidResampleConfig::nearest(2),
-                        conv([16 + 8, 6], 1, 1),
-                    )],
-                )],
-            ),
-            vec![DenseHeadConfig::Towers(PyramidTowerHeadConfig::new(
-                vec![6, 16],
-                vec![
-                    PyramidTowerSetConfig::new(
-                        "boxes".to_string(),
-                        vec![conv([6, 3], 1, 1), conv([16, 3], 1, 1)],
-                    ),
-                    PyramidTowerSetConfig::new(
-                        "classes".to_string(),
-                        vec![conv([6, 2], 1, 1), conv([16, 2], 1, 1)],
-                    ),
-                ],
-            ))],
-        )
+        toy_dense_structure(vec![DenseHeadConfig::Towers(PyramidTowerHeadConfig::new(
+            vec![6, 16],
+            vec![
+                PyramidTowerSetConfig::new(
+                    "boxes".to_string(),
+                    vec![toy_conv([6, 3], 1, 1), toy_conv([16, 3], 1, 1)],
+                ),
+                PyramidTowerSetConfig::new(
+                    "classes".to_string(),
+                    vec![toy_conv([6, 2], 1, 1), toy_conv([16, 2], 1, 1)],
+                ),
+            ],
+        ))])
         .init(&cpu_device())
     }
 

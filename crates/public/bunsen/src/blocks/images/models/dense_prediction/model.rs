@@ -1,4 +1,4 @@
-//! `DensePredictionModel`: a backbone, a pyramid fusion and heads.
+//! The dense prediction model: its meta, its heads, its backbone and the model.
 
 use alloc::{
     format,
@@ -904,38 +904,29 @@ mod tests {
     };
 
     use burn::{
-        nn::{
-            BatchNormConfig,
-            PaddingConfig2d,
-            conv::{
-                Conv2dConfig,
-                ConvTranspose2dConfig,
-            },
-        },
+        nn::conv::ConvTranspose2dConfig,
         tensor::Distribution,
     };
     use serial_test::serial;
 
     use super::*;
     use crate::{
-        blocks::{
-            activation::BunsenActivationConfig,
-            conv::ConvBlock2dConfig,
-            images::{
-                heads::{
-                    PyramidCollapseStepConfig,
-                    PyramidTowerSetConfig,
-                },
-                models::classifier_head::ClassifierHeadConfig,
-                pyramid::{
-                    PyramidDirection,
-                    PyramidMerge,
-                    PyramidPassConfig,
-                    PyramidResampleConfig,
-                    PyramidStepConfig,
-                },
+        blocks::images::{
+            heads::{
+                PyramidCollapseStepConfig,
+                PyramidTowerSetConfig,
             },
-            maps::MapSeq2dConfig,
+            models::{
+                classifier_head::ClassifierHeadConfig,
+                dense_prediction::testing::toy_conv,
+            },
+            pyramid::{
+                PyramidDirection,
+                PyramidMerge,
+                PyramidPassConfig,
+                PyramidResampleConfig,
+                PyramidStepConfig,
+            },
         },
         errors::testing::ErrorMatcher,
         support::testing::{
@@ -947,35 +938,15 @@ mod tests {
         },
     };
 
-    /// A `k x k` conv block at `stride`, padded `k / 2`, normed, `SiLU`.
-    fn conv(
-        channels: [usize; 2],
-        kernel: usize,
-        stride: usize,
-    ) -> MapSeq2dConfig {
-        let pad = kernel / 2;
-        MapSeq2dConfig::convs(vec![
-            ConvBlock2dConfig::new(
-                Conv2dConfig::new(channels, [kernel, kernel])
-                    .with_stride([stride, stride])
-                    .with_padding(PaddingConfig2d::Explicit(pad, pad, pad, pad))
-                    .with_bias(false),
-            )
-            .with_norm(Some(BatchNormConfig::new(0).into()))
-            .with_act(Some(BunsenActivationConfig::Silu))
-            .match_norm_features(),
-        ])
-    }
-
     /// A headless conv net: a stem to 4 at stride 2, then three stages of
     /// one strided conv each, to 8, 16 and 32 (strides 4, 8, 16).
     fn backbone(classes: usize) -> ConvNetStructureConfig {
         ConvNetStructureConfig::new(
-            conv([3, 4], 3, 2),
+            toy_conv([3, 4], 3, 2),
             vec![
-                conv([4, 8], 3, 2),
-                conv([8, 16], 3, 2),
-                conv([16, 32], 3, 2),
+                toy_conv([4, 8], 3, 2),
+                toy_conv([8, 16], 3, 2),
+                toy_conv([16, 32], 3, 2),
             ],
             ClassifierHeadConfig::new(32, classes),
         )
@@ -987,7 +958,10 @@ mod tests {
         channels: [usize; 2],
         factor: usize,
     ) -> PyramidCollapseStepConfig {
-        PyramidCollapseStepConfig::new(conv(channels, 1, 1), PyramidResampleConfig::nearest(factor))
+        PyramidCollapseStepConfig::new(
+            toy_conv(channels, 1, 1),
+            PyramidResampleConfig::nearest(factor),
+        )
     }
 
     /// Taps 1-3 (8, 16, 32 channels), a top-down pass to 12 and 6; two heads:
@@ -996,9 +970,12 @@ mod tests {
     /// level's resolution).
     fn config() -> DensePredictionStructureConfig {
         let up = |[r#in, out]: [usize; 2]| {
-            PyramidStepConfig::new(PyramidResampleConfig::nearest(2), conv([r#in, out], 1, 1))
+            PyramidStepConfig::new(
+                PyramidResampleConfig::nearest(2),
+                toy_conv([r#in, out], 1, 1),
+            )
         };
-        let tower = |r#in: usize, out: usize| conv([r#in, out], 3, 1);
+        let tower = |r#in: usize, out: usize| toy_conv([r#in, out], 3, 1);
         let levels = [6, 12, 32];
         DensePredictionStructureConfig::new(
             DenseBackboneConfig::ConvNet(backbone(0)),
@@ -1029,7 +1006,7 @@ mod tests {
                         "extra".to_string(),
                         levels.to_vec(),
                         vec![collapse([12, 6], 2), collapse([32, 6], 4)],
-                        conv([6, 4], 3, 1),
+                        toy_conv([6, 4], 3, 1),
                     )
                     .with_upsample(Some(PyramidResampleConfig::Transposed(
                         ConvTranspose2dConfig::new([4, 3], [2, 2]).with_stride([2, 2]),
@@ -1166,7 +1143,7 @@ mod tests {
         ErrorMatcher::illegal()
             .constraint("DensePredictionStructureConfig", "heads[0].in_channels")
             .assert_err(&with(|c| {
-                c.fusion.passes[0].steps[1].fuse = conv([12 + 8, 7], 1, 1);
+                c.fusion.passes[0].steps[1].fuse = toy_conv([12 + 8, 7], 1, 1);
             }));
         ErrorMatcher::illegal()
             .constraint("DensePredictionStructureConfig", "heads")
@@ -1209,11 +1186,9 @@ mod tests {
             .constraint("ConvNetStructureConfig", "pre_pool")
             .frame_contains("backbone")
             .assert_err(&with(|c| {
-                c.backbone = DenseBackboneConfig::ConvNet(backbone(0).with_pre_pool(Some(conv(
-                    [32, 32],
-                    1,
-                    1,
-                ))));
+                c.backbone = DenseBackboneConfig::ConvNet(
+                    backbone(0).with_pre_pool(Some(toy_conv([32, 32], 1, 1))),
+                );
             }));
     }
 
@@ -1224,7 +1199,7 @@ mod tests {
     fn fused_config() -> DensePredictionStructureConfig {
         let mut config = config();
         let step = || {
-            PyramidStepConfig::new(PyramidResampleConfig::nearest(2), conv([5, 5], 3, 1))
+            PyramidStepConfig::new(PyramidResampleConfig::nearest(2), toy_conv([5, 5], 3, 1))
                 .with_merge(PyramidMerge::Add)
         };
         let fusion = PyramidFusionConfig::new(
@@ -1235,16 +1210,16 @@ mod tests {
             )],
         )
         .with_laterals(vec![
-            conv([6, 5], 1, 1),
-            conv([12, 5], 1, 1),
-            conv([32, 5], 1, 1),
+            toy_conv([6, 5], 1, 1),
+            toy_conv([12, 5], 1, 1),
+            toy_conv([32, 5], 1, 1),
         ]);
         let DenseHeadConfig::Map(mut map) = config.heads.pop().unwrap() else {
             panic!("a map head");
         };
         map.in_channels = vec![5, 5, 5];
         map.collapse = vec![collapse([5, 5], 2), collapse([5, 5], 4)];
-        map.pre = conv([5, 4], 3, 1);
+        map.pre = toy_conv([5, 4], 3, 1);
         config
             .heads
             .push(DenseHeadConfig::Fused(FusedDenseHeadConfig::new(
@@ -1339,7 +1314,7 @@ mod tests {
             .constraint("DensePredictionStructureConfig", "heads[1].in_channels")
             .assert_err(&with(|f| {
                 f.fusion.in_channels = vec![6, 12, 33];
-                f.fusion.laterals[2] = conv([33, 5], 1, 1);
+                f.fusion.laterals[2] = toy_conv([33, 5], 1, 1);
             }));
         ErrorMatcher::illegal()
             .constraint("FusedDenseHeadConfig", "heads[0].in_channels")
@@ -1349,7 +1324,7 @@ mod tests {
                 };
                 map.in_channels = vec![6, 12, 32];
                 map.collapse = vec![collapse([12, 6], 2), collapse([32, 6], 4)];
-                map.pre = conv([6, 4], 3, 1);
+                map.pre = toy_conv([6, 4], 3, 1);
             }));
     }
 }

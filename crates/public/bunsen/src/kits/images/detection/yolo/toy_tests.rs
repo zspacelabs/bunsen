@@ -52,11 +52,11 @@ use crate::{
     burner::module::{
         ModuleInit,
         ToStructureConfig,
-        module_param_shapes,
     },
     errors::testing::ErrorMatcher,
     kits::images::support::{
         dense::ImageDensePredictor,
+        testing::DenseToy,
         ultralytics::{
             interop::read_ultralytics_tensors,
             load_ultralytics_tensors,
@@ -75,7 +75,8 @@ use crate::{
         masks::assemble_masks,
     },
     support::testing::{
-        ToyFixture,
+        Leftover,
+        LeftoverPattern,
         assert_io_close,
         guarded_performance_device,
         testdata,
@@ -171,46 +172,23 @@ fn check_toy(
     policy: &YoloDetectorContractConfig,
 ) {
     let (device, _memory) = guarded_performance_device();
-    let mut model: DensePredictionModel = policy.to_structure().init(&device);
-    let tensors = read_ultralytics_tensors(&testdata!(format!("yolo/{name}.pt"))).unwrap();
-    let loaded = load_ultralytics_tensors(&mut model, policy, tensors, Some(FloatDType::F32))
-        .expect("load the toy detector");
-    let mut expected: Vec<_> = module_param_shapes(&model)
-        .into_iter()
-        .map(|p| p.path)
-        .collect();
-    let mut applied = loaded.applied;
-    expected.sort();
-    applied.sort();
-    assert_eq!(applied, expected, "every parameter loads");
-    assert!(
-        loaded
-            .unused
-            .iter()
-            .all(|n| n.ends_with(".num_batches_tracked")
-                || n.contains(".dfl.")
-                || n.contains(".proto.semseg.")),
-        "unused: {:?}",
-        loaded.unused
+    let toy = DenseToy::load(
+        testdata!(format!("yolo/{name}.safetensors")),
+        policy,
+        |model, _| {
+            let tensors = read_ultralytics_tensors(&testdata!(format!("yolo/{name}.pt")))?;
+            load_ultralytics_tensors(model, policy, tensors, Some(FloatDType::F32))
+        },
+        Leftover::AnyOf(&[
+            LeftoverPattern::Suffix(".num_batches_tracked"),
+            LeftoverPattern::Contains(".dfl."),
+            LeftoverPattern::Contains(".proto.semseg."),
+        ]),
+        &device,
     );
-
-    let fixture = ToyFixture::load(testdata!(format!("yolo/{name}.safetensors")), &device);
-    let images: Tensor<4> = fixture.io("images");
-    for (i, tap) in model.forward_taps(images.clone()).into_iter().enumerate() {
-        assert_io_close(
-            &format!("tap {i}"),
-            tap,
-            fixture.io::<4>(&format!("tap_{i}")),
-        );
-    }
-    for (i, level) in model.forward_levels(images.clone()).into_iter().enumerate() {
-        assert_io_close(
-            &format!("level {i}"),
-            level,
-            fixture.io::<4>(&format!("level_{i}")),
-        );
-    }
-    let mut dense = model.forward_dense(images);
+    toy.check_body();
+    let fixture = &toy.fixture;
+    let mut dense = toy.model.forward_dense(toy.images());
     let card = policy.detection_card();
     let suppression = card
         .modes
