@@ -10,6 +10,69 @@ release (0.41.0), is in [its changelog](https://github.com/zspacelabs/bunsen/blo
 
 ## [Unreleased]
 
+## [0.48.0](https://github.com/zspacelabs/bunsen/compare/bunsen-tool-v0.47.0...bunsen-tool-v0.48.0) - 2026-12-14
+
+### Added
+
+- *(catalog)* a namespace's bare name is the entry of its name it declares ([#1430](https://github.com/zspacelabs/bunsen/pull/1430))
+- [**breaking**] every `--model` and fetch name is a lookup expression; `--help` orients to it ([#1429](https://github.com/zspacelabs/bunsen/pull/1429))
+- *(bunsen-tool)* [**breaking**] the flag fixes: diarize chooses, generate decodes as chat, `devices --audio`, `--out` / `--format` ([#1427](https://github.com/zspacelabs/bunsen/pull/1427))
+- *(bunsen-tool)* `images probe`: a catalog extension for a timm repo's classifier ([#1418](https://github.com/zspacelabs/bunsen/pull/1418))
+- *(bunsen-tool)* `speech probe`: a catalog extension for a Hub repo's speech model ([#1415](https://github.com/zspacelabs/bunsen/pull/1415))
+- *(bunsen-tool)* probe binds slots by the declared formats; `--file`, `--arg` ([#1413](https://github.com/zspacelabs/bunsen/pull/1413))
+- *(bunsen-tool)* `language probe`: a catalog extension for a Hub repo's language model ([#1411](https://github.com/zspacelabs/bunsen/pull/1411))
+- *(catalog)* [**breaking**] the process catalog, and `--catalog-ext-path` / `--catalog-ext-yaml` ([#1405](https://github.com/zspacelabs/bunsen/pull/1405))
+- *(bunsen-tool)* [**breaking**] the top level by kit area: `images`, `language`, `speech` ([#1403](https://github.com/zspacelabs/bunsen/pull/1403))
+- *(bunsen-tool)* [**breaking**] the `images *` runs choose their model like every run ([#1400](https://github.com/zspacelabs/bunsen/pull/1400))
+- *(images)* dense prediction kit tables; one image `list` and `fetch` ([#1393](https://github.com/zspacelabs/bunsen/pull/1393))
+- *(builds)* `KitFactory`, a kit's pretrained pathway type-erased ([#1391](https://github.com/zspacelabs/bunsen/pull/1391))
+- *(bunsen-tool)* [**breaking**] one `list`: the shared row, ASR's file lines, the providers' own notes ([#1387](https://github.com/zspacelabs/bunsen/pull/1387))
+- *(bunsen-tool)* [**breaking**] one `fetch`: `--verify`, provenance and the fit hold on every task ([#1386](https://github.com/zspacelabs/bunsen/pull/1386))
+- *(bunsen-app)* [**breaking**] one `PresetArgs`; `--preset a,b` and `--on`/`--off` everywhere ([#1384](https://github.com/zspacelabs/bunsen/pull/1384))
+- *(bunsen-app)* `ModelRunArgs`, a model run's four flag groups as one ([#1382](https://github.com/zspacelabs/bunsen/pull/1382))
+- *(builds)* `BuildFactory::rows` and `::fetch`; the tool's copies go ([#1381](https://github.com/zspacelabs/bunsen/pull/1381))
+- *(bunsen-tool)* `images depth`, a depth per pixel ([#1365](https://github.com/zspacelabs/bunsen/pull/1365))
+- *(bunsen-tool)* `images segment`, a class per pixel ([#1356](https://github.com/zspacelabs/bunsen/pull/1356))
+- *(images)* mask outlines; `images detect run --masks polygons` ([#1348](https://github.com/zspacelabs/bunsen/pull/1348))
+- *(bunsen-tool)* `images detect run --masks`, a segmenter's masks as PNGs or a label map ([#1347](https://github.com/zspacelabs/bunsen/pull/1347))
+- *(yolo)* the five `YOLO26` segmenter rows ([#1345](https://github.com/zspacelabs/bunsen/pull/1345))
+- *(bunsen-tool)* `images detect run --mode`, a detector's way to read its maps ([#1336](https://github.com/zspacelabs/bunsen/pull/1336))
+- *(yolo)* the five `YOLO26` detector rows ([#1334](https://github.com/zspacelabs/bunsen/pull/1334))
+- *(yolo)* `YOLO26`'s detection table, with two tower copies; a detection card's named modes ([#1333](https://github.com/zspacelabs/bunsen/pull/1333))
+- *(yolo)* the five `YOLO11` detector rows ([#1327](https://github.com/zspacelabs/bunsen/pull/1327))
+- *(bunsen-tool)* [**breaking**] `images`, one command per image task: `images classify`, `images embed`, `images detect` ([#1325](https://github.com/zspacelabs/bunsen/pull/1325))
+- *(bunsen-tool)* `detect`, objects in images with a YOLO detector ([#1323](https://github.com/zspacelabs/bunsen/pull/1323))
+- *(yolo)* the five `YOLO26` classifier rows, on `YOLO11`'s graph ([#1308](https://github.com/zspacelabs/bunsen/pull/1308))
+- *(yolo)* the five `YOLO11` classifier rows, through narrow pairs, nested aggregations and an attention aggregation ([#1307](https://github.com/zspacelabs/bunsen/pull/1307))
+- *(yolo)* the five `YOLOv8` classifier rows, and the kit's pretrained pathway ([#1297](https://github.com/zspacelabs/bunsen/pull/1297))
+
+### Fixed
+
+- *(bunsen-tool)* `generate`'s family before its presets; `tts list` ids ([#1368](https://github.com/zspacelabs/bunsen/pull/1368))
+- *(bunsen-tool)* `summary --kind` takes every listed kind ([#1367](https://github.com/zspacelabs/bunsen/pull/1367))
+
+### Other
+
+- *(catalog)* [**breaking**] `qwen3.5` and `sortformer-v2` name what they cover ([#1431](https://github.com/zspacelabs/bunsen/pull/1431))
+- *(tts)* [**breaking**] how a TTS model speaks is its policy; the behaviour flags go ([#1428](https://github.com/zspacelabs/bunsen/pull/1428))
+- *(bunsen-tool)* [**breaking**] the module tree is the command tree; command types are named by their paths ([#1425](https://github.com/zspacelabs/bunsen/pull/1425))
+- *(bunsen-tool)* [**breaking**] one `ModelTask` over every task's list, fetch and choice; images scope by `--family`; `images embed list | fetch` ([#1423](https://github.com/zspacelabs/bunsen/pull/1423))
+- [**breaking**] `hf:` refs go; a model outside the catalog loads from a probed extension ([#1422](https://github.com/zspacelabs/bunsen/pull/1422))
+- [**breaking**] the remaining prefab tables go; a model's geometry is its catalog entry's ([#1421](https://github.com/zspacelabs/bunsen/pull/1421))
+- *(catalog)* [**breaking**] a `language` list names what a model handles well; `"*"` goes; probes take the card's ([#1420](https://github.com/zspacelabs/bunsen/pull/1420))
+- *(bunsen-tool)* [**breaking**] Whisper's flags are the only ASR family flags ([#1404](https://github.com/zspacelabs/bunsen/pull/1404))
+- *(bunsen)* [**breaking**] model selection's clap-free half in core, its flags in `bunsen-app` ([#1402](https://github.com/zspacelabs/bunsen/pull/1402))
+- *(bunsen-tool)* `summary` reads the kit tables ([#1399](https://github.com/zspacelabs/bunsen/pull/1399))
+- *(speech)* the speech kits' tables; `TtsFamily` and `AsrKit` read them ([#1398](https://github.com/zspacelabs/bunsen/pull/1398))
+- *(bunsen-tool)* a model menu carries each build's family ([#1397](https://github.com/zspacelabs/bunsen/pull/1397))
+- *(bunsen-tool)* [**breaking**] one `LmFamily` over the LM table; a repo's family from its config ([#1396](https://github.com/zspacelabs/bunsen/pull/1396))
+- *(chat)* [**breaking**] `DynCachedLm`, one chat over any kit's model ([#1394](https://github.com/zspacelabs/bunsen/pull/1394))
+- *(bunsen-tool)* `images::output`, the image runs' shared flags and files ([#1389](https://github.com/zspacelabs/bunsen/pull/1389))
+- *(bunsen)* [**breaking**] one rendering of a build's presets, facts and dtypes ([#1388](https://github.com/zspacelabs/bunsen/pull/1388))
+- *(bunsen-tool)* `SamplingArgs`, chat's and generate's decoding flags once ([#1385](https://github.com/zspacelabs/bunsen/pull/1385))
+- *(bunsen-tool)* one choose pipeline, one `--ignore-fit` ([#1383](https://github.com/zspacelabs/bunsen/pull/1383))
+- stale indexes and docs, tool and kits ([#1372](https://github.com/zspacelabs/bunsen/pull/1372))
+
 ## [0.47.0](https://github.com/zspacelabs/bunsen/compare/bunsen-tool-v0.46.0...bunsen-tool-v0.47.0) - 2026-12-03
 
 ### Added
