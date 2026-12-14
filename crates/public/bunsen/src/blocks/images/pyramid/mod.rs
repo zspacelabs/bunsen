@@ -28,5 +28,7 @@
 //! [ref:liu2018panet]: https://arxiv.org/abs/1803.01534
 
 mod pyramid_fusion;
+mod pyramid_levels;
 
 pub use pyramid_fusion::*;
+pub use pyramid_levels::*;

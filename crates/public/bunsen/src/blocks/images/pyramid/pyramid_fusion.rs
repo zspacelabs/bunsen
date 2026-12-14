@@ -29,16 +29,15 @@ use burn::{
 use num_traits::Float;
 
 use crate::{
-    blocks::maps::{
-        MapSeq2d,
-        MapSeq2dConfig,
-        MapSeq2dMeta,
+    blocks::{
+        images::pyramid::assert_pyramid_levels,
+        maps::{
+            MapSeq2d,
+            MapSeq2dConfig,
+            MapSeq2dMeta,
+        },
     },
     burner::module::ModuleInit,
-    contracts::{
-        assert_shape_contract,
-        unpack_shape_contract,
-    },
     errors::{
         BunsenResult,
         ConstraintError,
@@ -385,16 +384,19 @@ impl PyramidStep {
         level: Tensor<4>,
     ) -> Tensor<4> {
         let carried = self.resample.forward(carried);
-        let [batch, height, width] = unpack_shape_contract!(
-            ["batch", "channels", "height", "width"],
-            &level.dims(),
-            &["batch", "height", "width"]
-        );
-        assert_shape_contract!(
-            ["batch", "channels", "height", "width"],
-            &carried.dims(),
-            &[("batch", batch), ("height", height), ("width", width)]
-        );
+        #[cfg(any(debug_assertions, test))]
+        {
+            let [batch, height, width] = crate::contracts::unpack_shape_contract!(
+                ["batch", "channels", "height", "width"],
+                &level.dims(),
+                &["batch", "height", "width"]
+            );
+            crate::contracts::assert_shape_contract!(
+                ["batch", "channels", "height", "width"],
+                &carried.dims(),
+                &[("batch", batch), ("height", height), ("width", width)]
+            );
+        }
         self.fuse.forward(match self.merge {
             PyramidMerge::Concat => Tensor::cat(vec![carried, level], 1),
             PyramidMerge::Add => carried + level,
@@ -754,19 +756,7 @@ impl PyramidFusion {
         &self,
         levels: Vec<Tensor<4>>,
     ) -> Vec<Tensor<4>> {
-        assert_eq!(
-            levels.len(),
-            self.in_channels.len(),
-            "the fusion takes {} levels",
-            self.in_channels.len()
-        );
-        for (x, &channels) in levels.iter().zip(&self.in_channels) {
-            assert_shape_contract!(
-                ["batch", "channels", "height", "width"],
-                &x.dims(),
-                &[("channels", channels)]
-            );
-        }
+        assert_pyramid_levels("PyramidFusion", &levels, &self.in_channels);
         let levels = if self.laterals.is_empty() {
             levels
         } else {
