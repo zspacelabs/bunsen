@@ -47,6 +47,16 @@ feature to leave the CPU. Test a change that touches tensor code with one too, s
 [Testing and backends](https://zspacelabs.ai/bunsen/book/development/testing.html) explains why. Run
 `cargo make book-check` when you change the book or rename anything public ([Working on the book](#working-on-the-book)).
 
+The quick checks of CI's Format and Clippy jobs (rustfmt, ryl, the module docs, the validation lock) are also git
+hooks, in [`.pre-commit-config.yaml`](.pre-commit-config.yaml), for [prek](https://prek.j178.dev) or
+[pre-commit](https://pre-commit.com). Their rustfmt runs at the nightly the file pins:
+
+```sh
+rustup toolchain install nightly-2026-11-26 --profile minimal --component rustfmt
+prek install              # or `pre-commit install`
+prek run --all-files      # every hook, on the whole tree
+```
+
 The IDE run configurations in `.idea/runConfigurations/` chain clippy-fix, format and doc lint, then the workspace
 tests, with or without a backend; STYLE.md's
 [IDE run configurations](STYLE.md#ide-run-configurations) chapter describes them.
