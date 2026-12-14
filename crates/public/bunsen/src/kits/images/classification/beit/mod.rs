@@ -7,7 +7,7 @@
 //! same tree, trained another way.
 //!
 //! [`pretrained`] turns names into loaded models. The built-in catalog's
-//! architecture classes, each a [`BeitContractConfig`], name the 7 geometries,
+//! architecture classes, each a [`BEiTContractConfig`], name the 7 geometries,
 //! by timm's architecture names (`beit_base_patch16_224` to
 //! `beit_large_patch16_512`, `beitv2_base_patch16_224`,
 //! `beitv2_large_patch16_224`), and [`default_beit_factory`](pretrained::default_beit_factory) loads timm's
@@ -17,7 +17,7 @@
 //!
 //! A `BEiT` is the generic vision encoder,
 //! [`VisionEncoderModel`](crate::blocks::transformers::models::vision_encoder::VisionEncoderModel):
-//! the kit has no model type of its own. [`BeitContractConfig`] is the
+//! the kit has no model type of its own. [`BEiTContractConfig`] is the
 //! policy: the `ViT` of its geometry
 //! ([`ViTContractConfig`](crate::kits::images::classification::vit::ViTContractConfig)),
 //! and `BEiT`'s attention, whose query and value projections are biased and

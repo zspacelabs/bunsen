@@ -25,20 +25,20 @@ pub fn default_cait_providers() -> Vec<Arc<dyn BuildProvider>> {
     crate::kits::images::support::pretrained::timm_providers(CAIT_CATALOG_CONTRACT)
 }
 
-/// `CaiT`'s factory: [`default_cait_providers`] behind [`CaitConstructConfig`](super::CaitConstructConfig).
+/// `CaiT`'s factory: [`default_cait_providers`] behind [`CaiTConstructConfig`](super::CaiTConstructConfig).
 ///
 /// # Errors
 /// As [`BuildFactory::register`](crate::data::builds::BuildFactory::register), if two of the defaults share a name,
 /// which the tests pin they do not.
 pub fn default_cait_factory()
--> crate::errors::BunsenResult<crate::data::builds::BuildFactory<super::CaitConstructConfig>> {
+-> crate::errors::BunsenResult<crate::data::builds::BuildFactory<super::CaiTConstructConfig>> {
     crate::data::builds::BuildFactory::new().with_providers(default_cait_providers())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kits::images::classification::cait::CaitContractConfig;
+    use crate::kits::images::classification::cait::CaiTContractConfig;
 
     /// Every row is a timm hub repo of an architecture the kit has a class of,
     /// pinned: its checkpoint and its `config.json`; every head is
@@ -52,7 +52,7 @@ mod tests {
         // The counts are the kit's builds in the built-in catalog,
         // `bunsen-catalog/catalog/cait.yml`, its timm rows written by
         // `cargo catalog timm-rows --kit cait`.
-        assert_timm_rows::<CaitContractConfig>(
+        assert_timm_rows::<CaiTContractConfig>(
             &super::super::default_cait_factory().unwrap(),
             10,
             LabelRule::Counts(&[("imagenet/synsets-1k", 10)]),

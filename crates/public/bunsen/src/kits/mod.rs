@@ -169,6 +169,12 @@
 //!   `yolo_det`. Its rows, factory, errors and converted copies carry it.
 //!   Catalog names (namespaces, layer files, contracts) keep their own
 //!   kebab-case spelling (`qwen3-asr` for `qwen3_asr`).
+//! - **A family's type names follow its paper's casing**: `ViT`, `DeiT`,
+//!   `BEiT`, `CaiT`, `XCiT`
+//!   ([`BEiTContractConfig`](images::classification::beit::BEiTContractConfig)).
+//!   An upstream class's own casing (timm's `Beit`) appears only as that
+//!   library's, in docs. Modules, functions and tags stay snake case (`beit`,
+//!   `load_beit`), and constants upper case (`BEIT_KIT`).
 //! - **Kits group by domain, then by task where a domain's kits serve different
 //!   tasks**: `speech::{asr, diarization, tts, vad}`. A task's
 //!   model-independent parts sit beside its models ([`speech::asr::driver`]); a

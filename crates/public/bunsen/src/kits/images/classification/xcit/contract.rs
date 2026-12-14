@@ -75,7 +75,7 @@ use crate::{
 /// or not), and the final norm follows them; the head reads the class token,
 /// or the patch tokens' mean.
 #[derive(Config, Debug)]
-pub struct XcitContractConfig {
+pub struct XCiTContractConfig {
     /// The side of the square images it takes.
     pub image_size: usize,
 
@@ -126,7 +126,7 @@ pub struct XcitContractConfig {
     pub global_pool: TokenPoolKind,
 }
 
-impl XcitContractConfig {
+impl XCiTContractConfig {
     /// The norms: timm's `LayerNorm` of epsilon `1e-6`.
     fn norm(&self) -> BunsenNormalizationConfig {
         BunsenLayerNormConfig::new(self.embed_dim)
@@ -170,7 +170,7 @@ impl XcitContractConfig {
     }
 }
 
-impl ToStructureConfig for XcitContractConfig {
+impl ToStructureConfig for XCiTContractConfig {
     type Structure = VisionEncoderStructureConfig;
 
     /// The conv stem's patch embedding, the Fourier position encoding (if
@@ -189,7 +189,7 @@ impl ToStructureConfig for XcitContractConfig {
         let (d, heads, p) = (self.embed_dim, self.num_heads, self.patch_size);
         if p != 8 && p != 16 {
             return Err(ConstraintError::custom(
-                "XcitContractConfig",
+                "XCiTContractConfig",
                 "patch_size",
                 format!("patches of {p}: the conv stem strides to patches of 8 or 16"),
             )
@@ -198,7 +198,7 @@ impl ToStructureConfig for XcitContractConfig {
         let halvings = 1 << (p.trailing_zeros() - 1);
         if d == 0 || !d.is_multiple_of(halvings) {
             return Err(ConstraintError::new(
-                "XcitContractConfig",
+                "XCiTContractConfig",
                 "embed_dim",
                 Rule::NotMultiple {
                     value: d,
@@ -209,12 +209,12 @@ impl ToStructureConfig for XcitContractConfig {
         }
         for (field, value) in [("depth", self.depth), ("class_depth", self.class_depth)] {
             if value == 0 {
-                return Err(ConstraintError::zero_or_empty("XcitContractConfig", field).into());
+                return Err(ConstraintError::zero_or_empty("XCiTContractConfig", field).into());
             }
         }
         if !matches!(self.global_pool, TokenPoolKind::Token | TokenPoolKind::Avg) {
             return Err(ConstraintError::custom(
-                "XcitContractConfig",
+                "XCiTContractConfig",
                 "global_pool",
                 format!(
                     "a {:?} pool: XCiT pools by its class token or the patch tokens' mean",
@@ -286,8 +286,8 @@ mod tests {
 
     /// A tiny `XCiT`: 32x32 images, 32 wide, two layers of four heads, 5
     /// classes, in patches of `patch`.
-    fn tiny(patch: usize) -> XcitContractConfig {
-        XcitContractConfig::new(32, patch, 32, 2, 4, 5)
+    fn tiny(patch: usize) -> XCiTContractConfig {
+        XCiTContractConfig::new(32, patch, 32, 2, 4, 5)
     }
 
     /// The conv stem strides to the patch size, widening by twos; the
@@ -341,8 +341,8 @@ mod tests {
     fn test_refusals() {
         for (config, message) in [
             (tiny(4), "the conv stem strides to patches of 8 or 16"),
-            (XcitContractConfig::new(32, 16, 36, 2, 4, 5), "embed_dim"),
-            (XcitContractConfig::new(32, 16, 32, 0, 4, 5), "depth"),
+            (XCiTContractConfig::new(32, 16, 36, 2, 4, 5), "embed_dim"),
+            (XCiTContractConfig::new(32, 16, 32, 0, 4, 5), "depth"),
             (tiny(16).with_class_depth(0), "class_depth"),
             (
                 tiny(16).with_global_pool(TokenPoolKind::Max),

@@ -4,7 +4,7 @@ use crate::{
     errors::BunsenResult,
     kits::images::{
         classification::{
-            cait::CaitContractConfig,
+            cait::CaiTContractConfig,
             vit::interop::timm::with_timm_config,
         },
         support::timm::interop::{
@@ -14,15 +14,15 @@ use crate::{
     },
 };
 
-/// The [`CaitContractConfig`] a timm `config.json` describes: the geometry of
+/// The [`CaiTContractConfig`] a timm `config.json` describes: the geometry of
 /// its architecture's class (`cait_s24_224`, …), its `ViT` with the
 /// config's classes, pool and size ([`with_timm_config`]).
 ///
 /// # Errors
 /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for an
 /// architecture the kit has no architecture class of; as [`with_timm_config`].
-pub fn cait_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<CaitContractConfig> {
-    let contract: CaitContractConfig = timm_architecture(config, "cait-classifier")?;
+pub fn cait_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<CaiTContractConfig> {
+    let contract: CaiTContractConfig = timm_architecture(config, "cait-classifier")?;
     with_cait_timm_config(contract, config)
 }
 
@@ -34,10 +34,10 @@ pub fn cait_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<Cait
 /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a setting
 /// the kit can't take.
 pub fn with_cait_timm_config(
-    contract: CaitContractConfig,
+    contract: CaiTContractConfig,
     config: &TimmModelConfigMirror,
-) -> BunsenResult<CaitContractConfig> {
-    Ok(CaitContractConfig {
+) -> BunsenResult<CaiTContractConfig> {
+    Ok(CaiTContractConfig {
         vit: with_timm_config(contract.vit, config)?,
         ..contract
     })

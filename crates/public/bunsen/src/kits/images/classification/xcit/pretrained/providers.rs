@@ -25,20 +25,20 @@ pub fn default_xcit_providers() -> Vec<Arc<dyn BuildProvider>> {
     crate::kits::images::support::pretrained::timm_providers(XCIT_CATALOG_CONTRACT)
 }
 
-/// `XCiT`'s factory: [`default_xcit_providers`] behind [`XcitConstructConfig`](super::XcitConstructConfig).
+/// `XCiT`'s factory: [`default_xcit_providers`] behind [`XCiTConstructConfig`](super::XCiTConstructConfig).
 ///
 /// # Errors
 /// As [`BuildFactory::register`](crate::data::builds::BuildFactory::register), if two of the defaults share a name,
 /// which the tests pin they do not.
 pub fn default_xcit_factory()
--> crate::errors::BunsenResult<crate::data::builds::BuildFactory<super::XcitConstructConfig>> {
+-> crate::errors::BunsenResult<crate::data::builds::BuildFactory<super::XCiTConstructConfig>> {
     crate::data::builds::BuildFactory::new().with_providers(default_xcit_providers())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kits::images::classification::xcit::XcitContractConfig;
+    use crate::kits::images::classification::xcit::XCiTContractConfig;
 
     /// Every row is a timm hub repo of an architecture the kit has a class of,
     /// pinned: its checkpoint and its `config.json`; every head is
@@ -52,7 +52,7 @@ mod tests {
         // The counts are the kit's builds in the built-in catalog,
         // `bunsen-catalog/catalog/xcit.yml`, its timm rows written by
         // `cargo catalog timm-rows --kit xcit`.
-        assert_timm_rows::<XcitContractConfig>(
+        assert_timm_rows::<XCiTContractConfig>(
             &super::super::default_xcit_factory().unwrap(),
             42,
             LabelRule::Counts(&[("imagenet/synsets-1k", 42)]),

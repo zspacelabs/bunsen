@@ -36,5 +36,5 @@ xcit-classifier:
   geometry:
     $kind: type
     $description: >-
-      A `XcitContractConfig`, as it serializes.
+      An `XCiTContractConfig`, as it serializes.
     $type: $object

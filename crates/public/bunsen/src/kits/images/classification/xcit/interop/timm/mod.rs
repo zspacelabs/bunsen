@@ -5,7 +5,7 @@
 //! classes, and its `model.safetensors` holds timm's `Xcit` state dict.
 //!
 //! - **Conversion:** [`xcit_contract_config`], a timm `config.json` as the
-//!   [`XcitContractConfig`](crate::kits::images::classification::xcit::XcitContractConfig)
+//!   [`XCiTContractConfig`](crate::kits::images::classification::xcit::XCiTContractConfig)
 //!   it builds.
 //! - **Names:** the vit kit's
 //!   [`vit_row_splits`](crate::kits::images::classification::vit::interop::timm::vit_row_splits)

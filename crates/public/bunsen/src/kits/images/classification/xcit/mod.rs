@@ -7,8 +7,8 @@
 //! whose class token joins only after the transformer.
 //!
 //! [`pretrained`] turns names into loaded models. The built-in catalog's
-//! architecture classes, each a [`XcitContractConfig`], name the 28 geometries,
-//! by timm's architecture names (`xcit_nano_12_p16_224` to
+//! architecture classes, each an [`XCiTContractConfig`], name the 28
+//! geometries, by timm's architecture names (`xcit_nano_12_p16_224` to
 //! `xcit_large_24_p8_384`), and [`default_xcit_factory`](pretrained::default_xcit_factory) loads timm's
 //! hub repos of them (`timm/xcit_small_12_p16_224.fb_in1k`).
 //!
@@ -16,7 +16,7 @@
 //!
 //! An `XCiT` is the generic vision encoder,
 //! [`VisionEncoderModel`](crate::blocks::transformers::models::vision_encoder::VisionEncoderModel):
-//! the kit has no model type of its own. [`XcitContractConfig`] is the
+//! the kit has no model type of its own. [`XCiTContractConfig`] is the
 //! policy: a conv-stem patch embedding
 //! ([`ConvPatchEmbed`](crate::blocks::images::patching::conv_patch_embed::ConvPatchEmbed)),
 //! a Fourier position encoding of the patch grid

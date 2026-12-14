@@ -6,7 +6,7 @@
 //! blocks, the batch norms' running statistics seeded: in patches of 16 with
 //! the class token's second norm (as timm's nano checkpoints are built); in
 //! patches of 8 with every token's (`tokens_norm`); pooled by the patch
-//! tokens' mean; and headless. Each is the [`XcitContractConfig`] of the
+//! tokens' mean; and headless. Each is the [`XCiTContractConfig`] of the
 //! same knobs. The weights, under timm's names, load through
 //! [`load_xcit_tensors`], the batch norms' counters dropped; each layer's map,
 //! the output tokens, the pooled features and the logits are checked against
@@ -15,7 +15,7 @@
 use serial_test::serial;
 
 use super::{
-    XcitContractConfig,
+    XCiTContractConfig,
     interop::timm::load_xcit_tensors,
 };
 use crate::{
@@ -33,15 +33,15 @@ use crate::{
 fn toy(
     patch: usize,
     classes: usize,
-) -> XcitContractConfig {
-    XcitContractConfig::new(32, patch, 32, 2, 4, classes)
+) -> XCiTContractConfig {
+    XCiTContractConfig::new(32, patch, 32, 2, 4, classes)
 }
 
 /// Every layer, the output tokens, the pooled features and the logits are
 /// timm's.
 fn check_toy(
     name: &str,
-    policy: XcitContractConfig,
+    policy: XCiTContractConfig,
 ) {
     let (device, _memory) = guarded_performance_device();
     check_image_toy(

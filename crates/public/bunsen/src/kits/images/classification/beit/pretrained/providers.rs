@@ -25,20 +25,20 @@ pub fn default_beit_providers() -> Vec<Arc<dyn BuildProvider>> {
     crate::kits::images::support::pretrained::timm_providers(BEIT_CATALOG_CONTRACT)
 }
 
-/// `BEiT`'s factory: [`default_beit_providers`] behind [`BeitConstructConfig`](super::BeitConstructConfig).
+/// `BEiT`'s factory: [`default_beit_providers`] behind [`BEiTConstructConfig`](super::BEiTConstructConfig).
 ///
 /// # Errors
 /// As [`BuildFactory::register`](crate::data::builds::BuildFactory::register), if two of the defaults share a name,
 /// which the tests pin they do not.
 pub fn default_beit_factory()
--> crate::errors::BunsenResult<crate::data::builds::BuildFactory<super::BeitConstructConfig>> {
+-> crate::errors::BunsenResult<crate::data::builds::BuildFactory<super::BEiTConstructConfig>> {
     crate::data::builds::BuildFactory::new().with_providers(default_beit_providers())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kits::images::classification::beit::BeitContractConfig;
+    use crate::kits::images::classification::beit::BEiTContractConfig;
 
     /// Every row is a timm hub repo of an architecture the kit has a class of,
     /// pinned: its checkpoint and its `config.json`; the ImageNet-1k heads bind
@@ -53,7 +53,7 @@ mod tests {
         // The counts are the kit's builds in the built-in catalog,
         // `bunsen-catalog/catalog/beit.yml`, its timm rows written by
         // `cargo catalog timm-rows --kit beit`.
-        assert_timm_rows::<BeitContractConfig>(
+        assert_timm_rows::<BEiTContractConfig>(
             &super::super::default_beit_factory().unwrap(),
             13,
             LabelRule::Counts(&[("imagenet/synsets-1k", 9), ("", 4)]),

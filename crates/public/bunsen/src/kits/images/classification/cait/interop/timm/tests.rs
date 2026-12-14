@@ -5,7 +5,7 @@ use crate::{
     burner::module::testing::assert_rekeys,
     errors::testing::ErrorMatcher,
     kits::images::{
-        classification::cait::CaitContractConfig,
+        classification::cait::CaiTContractConfig,
         support::timm::interop::{
             TimmModelConfigMirror,
             timm_model_config_from_str,
@@ -39,7 +39,7 @@ fn test_architecture_classes_map() {
         .unwrap()
         .iter()
     {
-        let mut want = crate::data::catalog::architecture_geometry::<CaitContractConfig>(
+        let mut want = crate::data::catalog::architecture_geometry::<CaiTContractConfig>(
             "cait-classifier",
             &name,
         )

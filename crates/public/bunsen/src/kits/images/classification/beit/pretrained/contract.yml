@@ -36,5 +36,5 @@ beit-classifier:
   geometry:
     $kind: type
     $description: >-
-      A `BeitContractConfig`, as it serializes.
+      A `BEiTContractConfig`, as it serializes.
     $type: $object
