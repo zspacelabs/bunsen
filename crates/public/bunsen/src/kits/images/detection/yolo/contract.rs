@@ -23,7 +23,7 @@ use crate::{
             models::dense_prediction::{
                 DenseBackboneConfig,
                 DenseHeadConfig,
-                DensePredictionConfig,
+                DensePredictionStructureConfig,
             },
             pyramid::PyramidResampleConfig,
         },
@@ -78,7 +78,7 @@ pub const YOLO_PROTOTYPE_SET: &str = "prototypes";
 
 /// A YOLO object detector's policy: its generation's detection table at a
 /// scale, lowering to the generic dense model's structure
-/// ([`DensePredictionConfig`]).
+/// ([`DensePredictionStructureConfig`]).
 ///
 /// The model, for `YOLOv8`:
 /// - **Backbone:** the conv net of `YOLOv8`'s classifier (a strided `3x3` stem,
@@ -170,6 +170,10 @@ impl YoloDetectorContractConfig {
     /// The backbone's feature maps the fusion reads: its last three stages'
     /// outputs (the stem's is map 0).
     pub const TAPS: [usize; 3] = YOLO_TAPS;
+}
+
+impl ToStructureConfig for YoloDetectorContractConfig {
+    type Structure = DensePredictionStructureConfig;
 
     /// The dense model's structure.
     ///
@@ -181,7 +185,10 @@ impl YoloDetectorContractConfig {
     /// no bins or no mask coefficients; masks on a generation before `YOLO26`
     /// (their prototype branch is not lowered yet) are `Unsupported`; as the
     /// structure's validation.
-    pub fn try_to_dense(&self) -> BunsenResult<DensePredictionConfig> {
+    ///
+    /// Each error but the policy's own constraints, which name it, comes under
+    /// a frame naming the policy.
+    fn try_to_structure(&self) -> BunsenResult<DensePredictionStructureConfig> {
         const OWNER: &str = "YoloDetectorContractConfig";
         if self.num_classes == 0 {
             return Err(ConstraintError::zero_or_empty(OWNER, "num_classes").into());
@@ -198,7 +205,8 @@ impl YoloDetectorContractConfig {
                 return Err(BunsenError::unsupported(format!(
                     "masks on {:?}: only YOLO26's prototype branch is lowered",
                     self.generation
-                )));
+                ))
+                .context(OWNER));
             }
         }
         if v26 != (self.bins == 1) {
@@ -221,7 +229,9 @@ impl YoloDetectorContractConfig {
             backbone,
             fusion,
             levels,
-        } = layers.try_body(OWNER, self.generation, scale, self.in_channels, true)?;
+        } = layers
+            .try_body(OWNER, self.generation, scale, self.in_channels, true)
+            .context(OWNER)?;
         let [l1, l2, l3] = levels;
 
         // Head.
@@ -294,28 +304,14 @@ impl YoloDetectorContractConfig {
             DenseHeadConfig::Towers(PyramidTowerHeadConfig::new(levels.to_vec(), sets)),
         );
 
-        let structure = DensePredictionConfig::new(
+        let structure = DensePredictionStructureConfig::new(
             DenseBackboneConfig::ConvNet(backbone),
             Self::TAPS.to_vec(),
             fusion,
             heads,
         );
-        structure.try_validate()?;
+        structure.try_validate().context(OWNER)?;
         Ok(structure)
-    }
-}
-
-impl ToStructureConfig for YoloDetectorContractConfig {
-    type Structure = DensePredictionConfig;
-
-    /// The dense model ([`try_to_dense`](Self::try_to_dense)).
-    ///
-    /// # Errors
-    ///
-    /// As [`try_to_dense`](Self::try_to_dense), under a frame naming the
-    /// policy.
-    fn try_to_structure(&self) -> BunsenResult<DensePredictionConfig> {
-        self.try_to_dense().context("YoloDetectorContractConfig")
     }
 }
 
@@ -668,17 +664,17 @@ mod tests {
                     generation: YoloGeneration::V26,
                     ..v8()
                 }
-                .try_to_dense(),
+                .try_to_structure(),
             );
         ErrorMatcher::illegal()
             .constraint("YoloDetectorContractConfig", "bins")
-            .assert_err(&v8().with_bins(1).try_to_dense());
+            .assert_err(&v8().with_bins(1).try_to_structure());
         ErrorMatcher::illegal()
             .constraint("YoloDetectorContractConfig", "num_classes")
-            .assert_err(&v8().with_num_classes(0).try_to_dense());
+            .assert_err(&v8().with_num_classes(0).try_to_structure());
         ErrorMatcher::illegal()
             .constraint("YoloDetectorContractConfig", "bins")
-            .assert_err(&v8().with_bins(0).try_to_dense());
+            .assert_err(&v8().with_bins(0).try_to_structure());
         ErrorMatcher::illegal()
             .constraint("YoloDetectorContractConfig", "scale")
             .assert_err(
@@ -686,19 +682,19 @@ mod tests {
                     scale: YoloScaleConfig::new(0.33, 0.25, 1024).with_nested_units(true),
                     ..v8()
                 }
-                .try_to_dense(),
+                .try_to_structure(),
             );
         // Masks: only YOLO26's prototype branch is lowered; never zero.
         ErrorMatcher::unsupported()
             .message_contains("only YOLO26")
-            .assert_err(&v8().with_mask_coefficients(Some(32)).try_to_dense());
+            .assert_err(&v8().with_mask_coefficients(Some(32)).try_to_structure());
         ErrorMatcher::illegal()
             .constraint("YoloDetectorContractConfig", "mask_coefficients")
             .assert_err(
                 &build_geometry::<YoloDetectorContractConfig>("ultralytics/yolo26n")
                     .unwrap()
                     .with_mask_coefficients(Some(0))
-                    .try_to_dense(),
+                    .try_to_structure(),
             );
     }
 }

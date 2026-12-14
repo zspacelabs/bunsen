@@ -3,7 +3,10 @@
 use alloc::string::String;
 
 use crate::{
-    burner::module::Rekey,
+    burner::module::{
+        Rekey,
+        ToStructureConfig,
+    },
     errors::BunsenResult,
     kits::images::{
         segmentation::yolo::YoloSemanticSegmenterContractConfig,
@@ -45,7 +48,7 @@ fn head_rekey() -> Rekey {
 ///
 /// # Errors
 ///
-/// As [`YoloSemanticSegmenterContractConfig::try_to_dense`].
+/// As [`YoloSemanticSegmenterContractConfig::try_to_structure`].
 ///
 /// ```rust
 /// use bunsen::kits::images::{
@@ -77,7 +80,7 @@ fn head_rekey() -> Rekey {
 pub fn yolo_semantic_segmenter_rekey(
     config: &YoloSemanticSegmenterContractConfig
 ) -> BunsenResult<Rekey> {
-    let (mut layers, head) = ultralytics_dense_layers(&config.try_to_dense()?)?;
+    let (mut layers, head) = ultralytics_dense_layers(&config.try_to_structure()?)?;
     layers.push((head, String::new(), head_rekey()));
     Ok(ultralytics_layers_rekey(layers))
 }

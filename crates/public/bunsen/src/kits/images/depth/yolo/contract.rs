@@ -29,7 +29,7 @@ use crate::{
             models::dense_prediction::{
                 DenseBackboneConfig,
                 DenseHeadConfig,
-                DensePredictionConfig,
+                DensePredictionStructureConfig,
             },
             pyramid::{
                 PyramidDirection,
@@ -70,7 +70,7 @@ pub const YOLO_DEPTH_SET: &str = "depth";
 
 /// A YOLO depth estimator's policy: its generation's depth table at a scale,
 /// lowered to the generic dense model's structure
-/// ([`DensePredictionConfig`]).
+/// ([`DensePredictionStructureConfig`]).
 ///
 /// The model, for `YOLO26` (the one generation released):
 /// - **Backbone and fusion:** the `YOLO26` detector's
@@ -116,6 +116,19 @@ pub struct YoloDepthEstimatorContractConfig {
 }
 
 impl YoloDepthEstimatorContractConfig {
+    /// The card's depth data: the depth in [`YOLO_DEPTH_SET`], resized to the
+    /// source with aligned corners.
+    pub fn depth_card(&self) -> ImageDepthCard {
+        ImageDepthCard {
+            depth_set: YOLO_DEPTH_SET.to_string(),
+            align_corners: true,
+        }
+    }
+}
+
+impl ToStructureConfig for YoloDepthEstimatorContractConfig {
+    type Structure = DensePredictionStructureConfig;
+
     /// The dense model's structure.
     ///
     /// # Errors
@@ -125,13 +138,17 @@ impl YoloDepthEstimatorContractConfig {
     /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a scale of no
     /// width, no depth or no cap, or a head width that is not a positive
     /// multiple of 4; as the structure's validation.
-    pub fn try_to_dense(&self) -> BunsenResult<DensePredictionConfig> {
+    ///
+    /// Each error but the policy's own constraints, which name it, comes under
+    /// a frame naming the policy.
+    fn try_to_structure(&self) -> BunsenResult<DensePredictionStructureConfig> {
         const OWNER: &str = "YoloDepthEstimatorContractConfig";
         if self.generation != YoloGeneration::V26 {
             return Err(BunsenError::unsupported(format!(
                 "a depth estimator on {:?}: only YOLO26's table is lowered",
                 self.generation
-            )));
+            ))
+            .context(OWNER));
         }
         let c = self.head_width;
         if c == 0 || !c.is_multiple_of(4) {
@@ -149,7 +166,9 @@ impl YoloDepthEstimatorContractConfig {
             backbone,
             fusion,
             levels,
-        } = layers.try_body(OWNER, self.generation, &self.scale, self.in_channels, true)?;
+        } = layers
+            .try_body(OWNER, self.generation, &self.scale, self.in_channels, true)
+            .context(OWNER)?;
 
         let refine = || {
             PyramidStepConfig::new(
@@ -194,38 +213,14 @@ impl YoloDepthEstimatorContractConfig {
             ConvTranspose2dConfig::new([c / 2, c / 2], [2, 2]).with_stride([2, 2]),
         )))
         .with_post(Some(post));
-        let structure = DensePredictionConfig::new(
+        let structure = DensePredictionStructureConfig::new(
             DenseBackboneConfig::ConvNet(backbone),
             YOLO_TAPS.to_vec(),
             fusion,
             vec![DenseHeadConfig::Map(head)],
         );
-        structure.try_validate()?;
+        structure.try_validate().context(OWNER)?;
         Ok(structure)
-    }
-
-    /// The card's depth data: the depth in [`YOLO_DEPTH_SET`], resized to the
-    /// source with aligned corners.
-    pub fn depth_card(&self) -> ImageDepthCard {
-        ImageDepthCard {
-            depth_set: YOLO_DEPTH_SET.to_string(),
-            align_corners: true,
-        }
-    }
-}
-
-impl ToStructureConfig for YoloDepthEstimatorContractConfig {
-    type Structure = DensePredictionConfig;
-
-    /// The dense model ([`try_to_dense`](Self::try_to_dense)).
-    ///
-    /// # Errors
-    ///
-    /// As [`try_to_dense`](Self::try_to_dense), under a frame naming the
-    /// policy.
-    fn try_to_structure(&self) -> BunsenResult<DensePredictionConfig> {
-        self.try_to_dense()
-            .context("YoloDepthEstimatorContractConfig")
     }
 }
 
@@ -252,7 +247,7 @@ mod tests {
             YoloGeneration::V26,
             YoloScaleConfig::new(0.5, 0.25, 1024),
         );
-        let structure = policy.try_to_dense().unwrap();
+        let structure = policy.try_to_structure().unwrap();
         assert_eq!(structure.fusion.passes.len(), 2);
         assert_eq!(structure.fusion.try_out_channels().unwrap(), [64, 128, 256]);
         expect_variant!(
@@ -292,19 +287,19 @@ mod tests {
                 .message_contains("only YOLO26")
                 .assert_err(
                     &YoloDepthEstimatorContractConfig::new(generation, scale.clone())
-                        .try_to_dense(),
+                        .try_to_structure(),
                 );
         }
         let v26 = YoloDepthEstimatorContractConfig::new(YoloGeneration::V26, scale);
         for width in [0, 30] {
             ErrorMatcher::illegal()
                 .constraint("YoloDepthEstimatorContractConfig", "head_width")
-                .assert_err(&v26.clone().with_head_width(width).try_to_dense());
+                .assert_err(&v26.clone().with_head_width(width).try_to_structure());
         }
         let mut no_width = v26;
         no_width.scale = YoloScaleConfig::new(0.0, 0.25, 1024);
         ErrorMatcher::illegal()
             .constraint("YoloDepthEstimatorContractConfig", "scale")
-            .assert_err(&no_width.try_to_dense());
+            .assert_err(&no_width.try_to_structure());
     }
 }

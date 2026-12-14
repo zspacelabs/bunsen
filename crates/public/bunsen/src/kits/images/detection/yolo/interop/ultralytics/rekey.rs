@@ -3,7 +3,10 @@
 use alloc::string::String;
 
 use crate::{
-    burner::module::Rekey,
+    burner::module::{
+        Rekey,
+        ToStructureConfig,
+    },
     errors::BunsenResult,
     kits::images::{
         detection::yolo::YoloDetectorContractConfig,
@@ -93,7 +96,7 @@ fn head_rekey(generation: YoloGeneration) -> Rekey {
 ///
 /// # Errors
 ///
-/// As [`YoloDetectorContractConfig::try_to_dense`].
+/// As [`YoloDetectorContractConfig::try_to_structure`].
 pub fn yolo_detector_head_layer(config: &YoloDetectorContractConfig) -> BunsenResult<usize> {
     Ok(layers(config)?.1)
 }
@@ -101,7 +104,7 @@ pub fn yolo_detector_head_layer(config: &YoloDetectorContractConfig) -> BunsenRe
 /// The layer table: each layer's index, path and names; and the head's
 /// index.
 fn layers(config: &YoloDetectorContractConfig) -> BunsenResult<(UltralyticsLayerTable, usize)> {
-    let (mut layers, head) = ultralytics_dense_layers(&config.try_to_dense()?)?;
+    let (mut layers, head) = ultralytics_dense_layers(&config.try_to_structure()?)?;
     layers.push((head, String::new(), head_rekey(config.generation)));
     Ok((layers, head))
 }
@@ -127,7 +130,7 @@ fn layers(config: &YoloDetectorContractConfig) -> BunsenResult<(UltralyticsLayer
 ///
 /// # Errors
 ///
-/// As [`YoloDetectorContractConfig::try_to_dense`].
+/// As [`YoloDetectorContractConfig::try_to_structure`].
 ///
 /// ```rust
 /// use bunsen::{

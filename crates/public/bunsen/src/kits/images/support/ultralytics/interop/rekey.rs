@@ -10,12 +10,14 @@ use alloc::{
     vec::Vec,
 };
 
+use burn::nn::interpolate::InterpolateMode;
+
 use crate::{
     blocks::{
         images::{
             models::dense_prediction::{
                 DenseBackboneConfig,
-                DensePredictionConfig,
+                DensePredictionStructureConfig,
             },
             pyramid::{
                 PyramidMerge,
@@ -106,9 +108,11 @@ pub type UltralyticsLayerTable = Vec<(usize, String, Rekey)>;
 /// # Errors
 ///
 /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
-/// transposed-conv resample in the fusion (no release has one).
+/// resample in the fusion other than a nearest upsample
+/// ([`PyramidResampleConfig::nearest`]) or steps: a transposed conv, or
+/// another interpolation (no release has one).
 pub fn ultralytics_dense_layers(
-    structure: &DensePredictionConfig
+    structure: &DensePredictionStructureConfig
 ) -> BunsenResult<(UltralyticsLayerTable, usize)> {
     let DenseBackboneConfig::ConvNet(net) = &structure.backbone;
     let mut layers = vec![(
@@ -144,7 +148,11 @@ pub fn ultralytics_dense_layers(
         for (s, step) in pass.steps.iter().enumerate() {
             let at = format!("fusion.passes.{p}.steps.{s}");
             match &step.resample {
-                PyramidResampleConfig::Nearest(_) => index += 1,
+                PyramidResampleConfig::Interpolate(up)
+                    if matches!(up.mode, InterpolateMode::Nearest) =>
+                {
+                    index += 1
+                }
                 PyramidResampleConfig::Steps(steps) => {
                     seq(&mut layers, &mut index, steps, format!("{at}.resample"));
                 }

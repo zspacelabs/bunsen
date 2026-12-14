@@ -24,8 +24,8 @@ use crate::{
                 dense_prediction::{
                     DenseBackboneConfig,
                     DenseHeadConfig,
-                    DensePredictionConfig,
                     DensePredictionModel,
+                    DensePredictionStructureConfig,
                 },
             },
             pyramid::{
@@ -79,7 +79,7 @@ fn conv(
 pub fn toy_class_segmenter() -> DensePredictionModel {
     let device = cpu_device();
     device.seed(19);
-    DensePredictionConfig::new(
+    DensePredictionStructureConfig::new(
         DenseBackboneConfig::ConvNet(ConvNetStructureConfig::new(
             MapSeq2dConfig::convs(vec![conv([3, 4], 3, 2)]),
             vec![
@@ -94,7 +94,7 @@ pub fn toy_class_segmenter() -> DensePredictionModel {
             vec![PyramidPassConfig::new(
                 PyramidDirection::TopDown,
                 vec![PyramidStepConfig::new(
-                    PyramidResampleConfig::Nearest(2),
+                    PyramidResampleConfig::nearest(2),
                     MapSeq2dConfig::convs(vec![conv([16 + 8, 6], 1, 1)]),
                 )],
             )],

@@ -77,6 +77,11 @@ pub trait ConvNetMeta {
 
     /// The classes of the head.
     fn num_classes(&self) -> usize;
+
+    /// Each feature map's channels and total stride, `[height, width]`: the
+    /// stem's convs' (before its pool), then each stage's output. The shapes
+    /// of the maps [`ConvNetModel::stage_maps`] returns, in its order.
+    fn stage_map_shapes(&self) -> Vec<(usize, [usize; 2])>;
 }
 
 /// A net's sequences in order: the stem, its pool, the stages, the pre-pool
@@ -92,6 +97,29 @@ fn chain<'a, S: MapSeq2dMeta>(
     seqs.extend(stages.iter().enumerate().map(|(i, s)| ("stages", i, s)));
     seqs.extend(pre_pool.map(|s| ("pre_pool", 0, s)));
     seqs
+}
+
+/// The stage maps' channels and total strides: the stem's, then each
+/// stage's, the stem's pool scaling those after it.
+fn stage_map_shapes<S: MapSeq2dMeta>(
+    stem: &S,
+    stem_pool: Option<&S>,
+    stages: &[S],
+) -> Vec<(usize, [usize; 2])> {
+    let mul = |[a, b]: [usize; 2], [c, d]: [usize; 2]| [a * c, b * d];
+    let mut channels = stem.out_channels().unwrap_or_default();
+    let mut stride = stem.stride();
+    let mut maps = vec![(channels, stride)];
+    if let Some(pool) = stem_pool {
+        channels = pool.out_channels_for(channels);
+        stride = mul(stride, pool.stride());
+    }
+    for stage in stages {
+        channels = stage.out_channels_for(channels);
+        stride = mul(stride, stage.stride());
+        maps.push((channels, stride));
+    }
+    maps
 }
 
 /// The channels out of a chain of sequences, from the stem's.
@@ -170,6 +198,10 @@ impl ConvNetMeta for ConvNetStructureConfig {
     fn num_classes(&self) -> usize {
         self.head.num_classes
     }
+
+    fn stage_map_shapes(&self) -> Vec<(usize, [usize; 2])> {
+        stage_map_shapes(&self.stem, self.stem_pool.as_ref(), &self.stages)
+    }
 }
 
 impl ConvNetStructureConfig {
@@ -222,6 +254,42 @@ impl ConvNetStructureConfig {
                 OWNER,
                 "head.distilled",
                 "a conv net's head reads one pooled vector, not a distillation token",
+            )
+            .into());
+        }
+        Ok(())
+    }
+
+    /// Checks the tree as [`try_validate`](Self::try_validate) does, and that
+    /// it is only what a backbone read through [`ConvNetModel::stage_maps`]
+    /// runs: it ends at its last stage (no pre-pool layers) and is headless
+    /// (`num_classes` 0).
+    ///
+    /// # Errors
+    ///
+    /// As [`try_validate`](Self::try_validate);
+    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`ConstraintError`] cause naming `pre_pool` or `head`, for pre-pool
+    /// layers or a head of any classes.
+    pub fn try_validate_as_backbone(&self) -> BunsenResult<()> {
+        const OWNER: &str = "ConvNetStructureConfig";
+        self.try_validate()?;
+        if self.pre_pool.is_some() {
+            return Err(ConstraintError::custom(
+                OWNER,
+                "pre_pool",
+                "a backbone ends at its last stage: no pre-pool layers",
+            )
+            .into());
+        }
+        if self.num_classes() != 0 {
+            return Err(ConstraintError::custom(
+                OWNER,
+                "head",
+                format!(
+                    "a backbone is headless (num_classes 0), not {}",
+                    self.num_classes()
+                ),
             )
             .into());
         }
@@ -411,6 +479,10 @@ impl ConvNetMeta for ConvNetModel {
 
     fn num_classes(&self) -> usize {
         self.head.num_classes()
+    }
+
+    fn stage_map_shapes(&self) -> Vec<(usize, [usize; 2])> {
+        stage_map_shapes(&self.stem, self.stem_pool.as_ref(), &self.stages)
     }
 }
 

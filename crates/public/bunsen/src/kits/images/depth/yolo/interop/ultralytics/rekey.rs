@@ -6,7 +6,10 @@ use alloc::{
 };
 
 use crate::{
-    burner::module::Rekey,
+    burner::module::{
+        Rekey,
+        ToStructureConfig,
+    },
     errors::BunsenResult,
     kits::images::{
         depth::yolo::YoloDepthEstimatorContractConfig,
@@ -71,7 +74,7 @@ fn head_rekey() -> Rekey {
 ///
 /// # Errors
 ///
-/// As [`YoloDepthEstimatorContractConfig::try_to_dense`].
+/// As [`YoloDepthEstimatorContractConfig::try_to_structure`].
 ///
 /// ```rust
 /// use bunsen::kits::images::{
@@ -102,7 +105,7 @@ fn head_rekey() -> Rekey {
 pub fn yolo_depth_estimator_rekey(
     config: &YoloDepthEstimatorContractConfig
 ) -> BunsenResult<Rekey> {
-    let (mut layers, head) = ultralytics_dense_layers(&config.try_to_dense()?)?;
+    let (mut layers, head) = ultralytics_dense_layers(&config.try_to_structure()?)?;
     layers.push((head, String::new(), head_rekey()));
     Ok(ultralytics_layers_rekey(layers))
 }

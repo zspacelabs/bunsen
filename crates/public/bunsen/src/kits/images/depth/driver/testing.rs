@@ -30,8 +30,8 @@ use crate::{
                 dense_prediction::{
                     DenseBackboneConfig,
                     DenseHeadConfig,
-                    DensePredictionConfig,
                     DensePredictionModel,
+                    DensePredictionStructureConfig,
                 },
             },
             pyramid::{
@@ -119,7 +119,7 @@ pub fn toy_depth_model() -> DensePredictionModel {
     post.steps.push(MapStep2dConfig::ExpAffine(
         MapExpAffine2dConfig::new(1).with_clamp(Some([-4.0, 5.0])),
     ));
-    DensePredictionConfig::new(
+    DensePredictionStructureConfig::new(
         DenseBackboneConfig::ConvNet(ConvNetStructureConfig::new(
             MapSeq2dConfig::convs(vec![conv([3, 4], 3, 2)]),
             vec![
@@ -134,7 +134,7 @@ pub fn toy_depth_model() -> DensePredictionModel {
             vec![PyramidPassConfig::new(
                 PyramidDirection::TopDown,
                 vec![PyramidStepConfig::new(
-                    PyramidResampleConfig::Nearest(2),
+                    PyramidResampleConfig::nearest(2),
                     MapSeq2dConfig::convs(vec![conv([16 + 8, 6], 1, 1)]),
                 )],
             )],

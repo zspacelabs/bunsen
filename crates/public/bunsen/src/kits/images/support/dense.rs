@@ -152,7 +152,7 @@ mod tests {
                         DenseBackbone,
                         DenseBackboneConfig,
                         DenseHeadConfig,
-                        DensePredictionConfig,
+                        DensePredictionStructureConfig,
                     },
                 },
                 pyramid::{
@@ -198,7 +198,7 @@ mod tests {
     /// A stem to 4 at stride 2, stages to 8 and 16 (strides 4, 8), tapped at
     /// both, one top-down step to 6, a box set (3) and a class set (2).
     fn model() -> DensePredictionModel {
-        DensePredictionConfig::new(
+        DensePredictionStructureConfig::new(
             DenseBackboneConfig::ConvNet(ConvNetStructureConfig::new(
                 conv([3, 4], 3, 2),
                 vec![conv([4, 8], 3, 2), conv([8, 16], 3, 2)],
@@ -210,7 +210,7 @@ mod tests {
                 vec![PyramidPassConfig::new(
                     PyramidDirection::TopDown,
                     vec![PyramidStepConfig::new(
-                        PyramidResampleConfig::Nearest(2),
+                        PyramidResampleConfig::nearest(2),
                         conv([16 + 8, 6], 1, 1),
                     )],
                 )],
