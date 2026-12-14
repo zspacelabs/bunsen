@@ -23,6 +23,7 @@ use burn::{
 
 use super::{
     MllamaVisionConfig,
+    MllamaVisionMeta,
     MllamaVisionModel,
 };
 use crate::{

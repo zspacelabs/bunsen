@@ -29,18 +29,40 @@ use crate::{
     },
 };
 
-/// [`PyramidTowerHead`] Meta: the levels it reads and the sets it returns.
+/// [`PyramidTowerHead`] Meta: the levels it reads and the sets it returns,
+/// read from its sets' towers.
 ///
 /// Implemented by [`PyramidTowerHeadConfig`] and [`PyramidTowerHead`].
 pub trait PyramidTowerHeadMeta {
     /// The input levels' channels, finest first.
     fn in_channels(&self) -> Vec<usize>;
 
+    /// Each set's name and its towers' metas, finest level first; the sets
+    /// in order.
+    fn set_towers(&self) -> Vec<(&str, Vec<&dyn MapSeq2dMeta>)>;
+
     /// The sets' names, in order.
-    fn set_names(&self) -> Vec<&str>;
+    fn set_names(&self) -> Vec<&str> {
+        self.set_towers()
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect()
+    }
 
     /// Each set's output channels per level: `[set][level]`.
-    fn out_channels(&self) -> Vec<Vec<usize>>;
+    fn out_channels(&self) -> Vec<Vec<usize>> {
+        let in_channels = self.in_channels();
+        self.set_towers()
+            .into_iter()
+            .map(|(_, towers)| {
+                towers
+                    .iter()
+                    .zip(&in_channels)
+                    .map(|(t, &c)| t.out_channels_for(c))
+                    .collect()
+            })
+            .collect()
+    }
 
     /// The number of levels.
     fn levels(&self) -> usize {
@@ -169,19 +191,12 @@ impl PyramidTowerHeadMeta for PyramidTowerHeadConfig {
         self.in_channels.clone()
     }
 
-    fn set_names(&self) -> Vec<&str> {
-        self.sets.iter().map(|s| s.name.as_str()).collect()
-    }
-
-    fn out_channels(&self) -> Vec<Vec<usize>> {
+    fn set_towers(&self) -> Vec<(&str, Vec<&dyn MapSeq2dMeta>)> {
         self.sets
             .iter()
             .map(|set| {
-                set.towers
-                    .iter()
-                    .zip(&self.in_channels)
-                    .map(|(t, &c)| t.out_channels_for(c))
-                    .collect()
+                let towers = set.towers.iter().map(|t| t as &dyn MapSeq2dMeta);
+                (set.name.as_str(), towers.collect())
             })
             .collect()
     }
@@ -228,19 +243,12 @@ impl PyramidTowerHeadMeta for PyramidTowerHead {
         self.in_channels.clone()
     }
 
-    fn set_names(&self) -> Vec<&str> {
-        self.sets.iter().map(|s| s.name.as_str()).collect()
-    }
-
-    fn out_channels(&self) -> Vec<Vec<usize>> {
+    fn set_towers(&self) -> Vec<(&str, Vec<&dyn MapSeq2dMeta>)> {
         self.sets
             .iter()
             .map(|set| {
-                set.towers
-                    .iter()
-                    .zip(&self.in_channels)
-                    .map(|(t, &c)| t.out_channels_for(c))
-                    .collect()
+                let towers = set.towers.iter().map(|t| t as &dyn MapSeq2dMeta);
+                (set.name.as_str(), towers.collect())
             })
             .collect()
     }
@@ -314,6 +322,7 @@ mod tests {
         errors::testing::ErrorMatcher,
         support::testing::{
             ROUNDING,
+            assert_meta,
             assert_tensors_close,
             cpu_device,
             seeded_tensor,
@@ -355,13 +364,15 @@ mod tests {
     #[test]
     fn test_meta() {
         let config = config();
-        assert_eq!(config.set_names(), vec!["boxes", "classes"]);
-        assert_eq!(config.out_channels(), vec![vec![8, 8], vec![3, 3]]);
         let head: PyramidTowerHead = config.init(&cpu_device());
-        assert_eq!(head.levels(), 2);
+        assert_meta!([config, head] => {
+            in_channels: vec![4, 6],
+            set_names: vec!["boxes", "classes"],
+            out_channels: vec![vec![8, 8], vec![3, 3]],
+            levels: 2,
+        });
         assert_eq!(head.set_index("classes"), Some(1));
         assert_eq!(head.set_index("masks"), None);
-        assert_eq!(head.out_channels(), vec![vec![8, 8], vec![3, 3]]);
     }
 
     /// Each set's tower runs on its own level, at the level's resolution.

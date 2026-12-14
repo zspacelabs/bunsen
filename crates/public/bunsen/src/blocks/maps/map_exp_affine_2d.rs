@@ -21,8 +21,18 @@ use crate::{
     },
 };
 
+/// [`MapExpAffine2d`] Meta: the map's channels.
+///
+/// Implemented by [`MapExpAffine2dConfig`] and [`MapExpAffine2d`].
+pub trait MapExpAffine2dMeta {
+    /// The map's channels: one scale and one shift each.
+    fn channels(&self) -> usize;
+}
+
 /// [`MapExpAffine2d`] Config: the channels, and an optional clamp of the
 /// input.
+///
+/// Implements [`MapExpAffine2dMeta`].
 #[derive(Config, Debug)]
 pub struct MapExpAffine2dConfig {
     /// The map's channels: one scale and one shift each.
@@ -32,6 +42,12 @@ pub struct MapExpAffine2dConfig {
     /// when unset.
     #[config(default = "None")]
     pub clamp: Option<[f64; 2]>,
+}
+
+impl MapExpAffine2dMeta for MapExpAffine2dConfig {
+    fn channels(&self) -> usize {
+        self.channels
+    }
 }
 
 impl ModuleInit<MapExpAffine2d> for MapExpAffine2dConfig {
@@ -73,6 +89,7 @@ impl ModuleInit<MapExpAffine2d> for MapExpAffine2dConfig {
 /// output, its calibration the scale and shift.
 ///
 /// Built by [`MapExpAffine2dConfig`].
+/// Implements [`MapExpAffine2dMeta`].
 ///
 /// ## Discussion
 ///
@@ -90,12 +107,13 @@ pub struct MapExpAffine2d {
     pub clamp: Option<[f64; 2]>,
 }
 
-impl MapExpAffine2d {
-    /// The map's channels.
-    pub fn channels(&self) -> usize {
+impl MapExpAffine2dMeta for MapExpAffine2d {
+    fn channels(&self) -> usize {
         self.scale.dims()[0]
     }
+}
 
+impl MapExpAffine2d {
     /// Applies the step.
     ///
     /// # Arguments
@@ -146,6 +164,7 @@ mod tests {
         errors::testing::ErrorMatcher,
         support::testing::{
             ROUNDING,
+            assert_meta,
             assert_tensors_close,
             cpu_device,
             seeded_tensor,
@@ -195,12 +214,15 @@ mod tests {
         assert_tensors_close(&half, &reference, Tolerance::rel_abs(5e-3, 1e-3));
     }
 
-    /// Unclamped and freshly built, it is the plain `exp`.
+    /// Unclamped and freshly built, it is the plain `exp`; the config and
+    /// the step answer the meta alike.
     #[test]
     #[serial]
     fn test_identity_calibration() {
         let device = cpu_device();
-        let step: MapExpAffine2d = MapExpAffine2dConfig::new(3).init(&device);
+        let config = MapExpAffine2dConfig::new(3);
+        let step: MapExpAffine2d = config.init(&device);
+        assert_meta!([config, step] => { channels: 3 });
         let x = seeded_tensor::<4>(4, [1, 3, 2, 2], Distribution::Default, &device);
         assert_tensors_close(&step.forward(x.clone()), &x.exp(), ROUNDING);
     }

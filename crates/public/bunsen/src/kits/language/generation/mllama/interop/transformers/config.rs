@@ -14,6 +14,7 @@ use crate::{
                 blocks::{
                     MllamaConfig,
                     MllamaVisionConfig,
+                    MllamaVisionMeta,
                 },
                 processor::MllamaImageProcessorConfig,
             },
