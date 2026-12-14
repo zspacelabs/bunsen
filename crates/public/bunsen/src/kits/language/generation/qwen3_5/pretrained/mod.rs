@@ -36,8 +36,8 @@
 //! a chat row's `<|endoftext|>`) and its chat template, probed when the
 //! catalog is built; a chat row's family adds the model card's sampling under
 //! its `thinking-mode` axis, by default what the row's own template does
-//! unset: `qwen3.5` (the 4B and up) thinks, `qwen3.5-small` (the 0.8B and 2B)
-//! answers at once.
+//! unset: `qwen3.5-thinking` (the 4B and up) thinks, `qwen3.5-small` (the 0.8B
+//! and 2B) answers at once.
 //!
 //! # Loading
 //!

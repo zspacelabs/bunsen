@@ -155,7 +155,7 @@ impl SortformerFamily {
     pub fn template_class(self) -> &'static str {
         match self {
             Self::Nemotron => "nvidia/sortformer/nemotron",
-            Self::SortformerV2 => "nvidia/sortformer/sortformer-v2",
+            Self::SortformerV2 => "nvidia/sortformer/sortformer-v2-streaming",
         }
     }
 }
@@ -187,7 +187,7 @@ mod tests {
         );
         assert_eq!(
             SortformerFamily::SortformerV2.template_class(),
-            "nvidia/sortformer/sortformer-v2"
+            "nvidia/sortformer/sortformer-v2-streaming"
         );
         for family in [SortformerFamily::Nemotron, SortformerFamily::SortformerV2] {
             crate::data::catalog::ProcessCatalog::get()
