@@ -21,11 +21,12 @@ use crate::{
     },
 };
 
-/// The head's names onto the depth head's paths: each level's projection
-/// (`proj.{i}`) onto its lateral, each refinement (`refine.{i}`, the level it
-/// ends on) onto the top-down step that updates that level, the output
-/// convs (`head.{0..3}`) onto `pre`, the upsample and `post`, and the
-/// calibration (`cal_a`, `cal_b`) onto the output step's scale and shift.
+/// The head's names onto the fused depth head's paths: each level's
+/// projection (`proj.{i}`) onto its fusion's lateral, each refinement
+/// (`refine.{i}`, the level it ends on) onto the fusion's top-down step that
+/// updates that level, the output convs (`head.{0..3}`) onto its map head's
+/// `pre`, upsample and `post`, and the calibration (`cal_a`, `cal_b`) onto
+/// the map head's output step's scale and shift.
 fn head_rekey() -> Rekey {
     let mut rekey = Rekey::keep_rest();
     for level in 0..3 {
@@ -49,12 +50,20 @@ fn head_rekey() -> Rekey {
         }
     }
     rekey
-        .mount("head.0.", "heads.0.pre.steps.0.", ultralytics_conv_rekey())
-        .rename("head.1.", "heads.0.upsample.")
-        .mount("head.2.", "heads.0.post.steps.0.", ultralytics_conv_rekey())
-        .rename("head.3.", "heads.0.post.steps.1.conv.")
-        .rename("cal_a", "heads.0.post.steps.2.scale")
-        .rename("cal_b", "heads.0.post.steps.2.shift")
+        .mount(
+            "head.0.",
+            "heads.0.heads.0.pre.steps.0.",
+            ultralytics_conv_rekey(),
+        )
+        .rename("head.1.", "heads.0.heads.0.upsample.")
+        .mount(
+            "head.2.",
+            "heads.0.heads.0.post.steps.0.",
+            ultralytics_conv_rekey(),
+        )
+        .rename("head.3.", "heads.0.heads.0.post.steps.1.conv.")
+        .rename("cal_a", "heads.0.heads.0.post.steps.2.scale")
+        .rename("cal_b", "heads.0.heads.0.post.steps.2.shift")
 }
 
 /// A released YOLO depth estimator's state-dict names, for `config`'s
@@ -69,8 +78,8 @@ fn head_rekey() -> Rekey {
 /// |---|---|---|
 /// | head, laterals | `model.{n}.proj.{i}` | `heads.0.fusion.laterals.{i}.steps.0` |
 /// | head, refinements | `model.{n}.refine.{i}.{j}` | `heads.0.fusion.passes.0.steps.{1 - i}.fuse.steps.{j}` |
-/// | head, output | `model.{n}.head.{0,1,2,3}` | `heads.0.pre.steps.0`, `heads.0.upsample`, `heads.0.post.steps.{0,1}` |
-/// | head, calibration | `model.{n}.cal_a`, `.cal_b` | `heads.0.post.steps.2.scale`, `.shift` |
+/// | head, output | `model.{n}.head.{0,1,2,3}` | `heads.0.heads.0.pre.steps.0`, `heads.0.heads.0.upsample`, `heads.0.heads.0.post.steps.{0,1}` |
+/// | head, calibration | `model.{n}.cal_a`, `.cal_b` | `heads.0.heads.0.post.steps.2.scale`, `.shift` |
 ///
 /// # Errors
 ///
@@ -99,7 +108,7 @@ fn head_rekey() -> Rekey {
 /// );
 /// assert_eq!(
 ///     rekey.apply("model.23.cal_b").as_deref(),
-///     Some("heads.0.post.steps.2.shift")
+///     Some("heads.0.heads.0.post.steps.2.shift")
 /// );
 /// ```
 pub fn yolo_depth_estimator_rekey(

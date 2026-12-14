@@ -30,6 +30,7 @@ use crate::{
                 DenseBackboneConfig,
                 DenseHeadConfig,
                 DensePredictionStructureConfig,
+                FusedDenseHeadConfig,
             },
             pyramid::{
                 PyramidDirection,
@@ -204,11 +205,10 @@ impl ToStructureConfig for YoloDepthEstimatorContractConfig {
         ));
         let head = PyramidMapHeadConfig::new(
             YOLO_DEPTH_SET.to_string(),
-            levels.to_vec(),
+            vec![c; levels.len()],
             vec![],
             MapSeq2dConfig::convs(vec![layers.conv([c, c / 2], 3, 1)]),
         )
-        .with_fusion(Some(head_fusion))
         .with_upsample(Some(PyramidResampleConfig::Transposed(
             ConvTranspose2dConfig::new([c / 2, c / 2], [2, 2]).with_stride([2, 2]),
         )))
@@ -217,7 +217,10 @@ impl ToStructureConfig for YoloDepthEstimatorContractConfig {
             DenseBackboneConfig::ConvNet(backbone),
             YOLO_TAPS.to_vec(),
             fusion,
-            vec![DenseHeadConfig::Map(head)],
+            vec![DenseHeadConfig::Fused(FusedDenseHeadConfig::new(
+                head_fusion,
+                vec![DenseHeadConfig::Map(head)],
+            ))],
         );
         structure.try_validate().context(OWNER)?;
         Ok(structure)
@@ -231,6 +234,7 @@ mod tests {
         blocks::{
             images::{
                 heads::PyramidMapHeadMeta,
+                models::dense_prediction::DenseHeadMeta,
                 pyramid::PyramidFusionMeta,
             },
             maps::MapSeq2dMeta,
@@ -239,8 +243,9 @@ mod tests {
         support::testing::expect_variant,
     };
 
-    /// `YOLO26` at n's scale: both passes; a depth head of width 256 over the
-    /// levels' 64, 128 and 256 channels, one channel out at stride 4.
+    /// `YOLO26` at n's scale: both passes; a depth head of width 256 behind a
+    /// fusion of its own over the levels' 64, 128 and 256 channels, one
+    /// channel out at stride 4.
     #[test]
     fn test_26_depth_lowering() {
         let policy = YoloDepthEstimatorContractConfig::new(
@@ -251,16 +256,21 @@ mod tests {
         assert_eq!(structure.fusion.passes.len(), 2);
         assert_eq!(structure.fusion.try_out_channels().unwrap(), [64, 128, 256]);
         expect_variant!(
-            let [DenseHeadConfig::Map(head)] = structure.heads.as_slice(),
+            let [DenseHeadConfig::Fused(fused)] = structure.heads.as_slice(),
+            "one fused head",
+        );
+        assert_eq!(structure.heads[0].in_channels(), [64, 128, 256]);
+        let fusion = &fused.fusion;
+        assert_eq!(fusion.try_out_channels().unwrap(), [256, 256, 256]);
+        assert_eq!(fusion.laterals.len(), 3);
+        assert_eq!(fusion.passes[0].steps.len(), 2);
+        expect_variant!(
+            let [DenseHeadConfig::Map(head)] = fused.heads.as_slice(),
             "one map head",
         );
         assert_eq!(head.name(), YOLO_DEPTH_SET);
-        assert_eq!(head.in_channels(), [64, 128, 256]);
-        assert_eq!(head.try_fused_channels().unwrap(), [256, 256, 256]);
-        let fusion = head.fusion.as_ref().unwrap();
-        assert_eq!(fusion.laterals.len(), 3);
-        assert_eq!(fusion.passes[0].steps.len(), 2);
-        assert!(head.merge.is_empty());
+        assert_eq!(head.in_channels(), [256, 256, 256]);
+        assert!(head.collapse.is_empty());
         assert_eq!(head.pre.out_channels_for(256), 128);
         assert_eq!(head.try_out_channels().unwrap(), 1);
         assert_eq!(head.upsample_factor(), [2, 2]);

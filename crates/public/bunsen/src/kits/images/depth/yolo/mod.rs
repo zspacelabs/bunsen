@@ -12,10 +12,12 @@
 //! the kit has no model type of its own.
 //! [`YoloDepthEstimatorContractConfig`] is the policy: a generation's depth
 //! table at a scale, lowered to the dense model's structure. Its backbone and
-//! fusion are the YOLO detector's; its head a depth
-//! [`PyramidMapHead`](crate::blocks::images::heads::PyramidMapHead) with a
-//! feature pyramid network of its own, at stride 4, ending in a calibrated
-//! `exp` ([`MapExpAffine2d`](crate::blocks::maps::MapExpAffine2d)). The depth
+//! fusion are the YOLO detector's; its head a
+//! [`FusedDenseHead`](crate::blocks::images::models::dense_prediction::FusedDenseHead):
+//! a feature pyramid network of its own, then a depth
+//! [`PyramidMapHead`](crate::blocks::images::heads::PyramidMapHead) at stride
+//! 4, ending in a calibrated `exp`
+//! ([`MapExpAffine2d`](crate::blocks::maps::MapExpAffine2d)). The depth
 //! driver ([`depth::driver`](crate::kits::images::depth::driver)) brings its
 //! map back to each source image.
 //!

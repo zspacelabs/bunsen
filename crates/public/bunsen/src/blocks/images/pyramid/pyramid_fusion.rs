@@ -1,6 +1,7 @@
 //! `PyramidFusion`: a feature pyramid's levels mixed along passes.
 
 use alloc::{
+    borrow::Cow,
     format,
     vec,
     vec::Vec,
@@ -90,6 +91,47 @@ pub trait PyramidResampleMeta {
     /// stride, unpadded and undilated. `None` otherwise (a sequence of steps,
     /// another interpolation or transposed conv).
     fn upsample_factor(&self) -> Option<[usize; 2]>;
+
+    /// Checks it is an exact upsample ([`upsample_factor`](Self::upsample_factor))
+    /// that takes `in_channels` input channels, as `owner`'s `field`, and
+    /// returns its output channels.
+    ///
+    /// # Errors
+    ///
+    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`ConstraintError`] cause on `owner.field`: no exact upsample, or one
+    /// that requires other input channels.
+    fn try_exact_upsample_at(
+        &self,
+        owner: &'static str,
+        field: Cow<'static, str>,
+        in_channels: usize,
+    ) -> BunsenResult<usize> {
+        if self.upsample_factor().is_none() {
+            return Err(ConstraintError::custom(
+                owner,
+                field,
+                "an exact upsample: a nearest one, an interpolation by whole factors, or a \
+                 transposed conv whose kernel is its stride, unpadded and undilated",
+            )
+            .into());
+        }
+        if let Some(required) = self.in_channels()
+            && required != in_channels
+        {
+            return Err(ConstraintError::new(
+                owner,
+                field,
+                Rule::Relation {
+                    lhs: ("the channels before it".into(), format!("{in_channels}")),
+                    op: "==",
+                    rhs: ("in_channels".into(), format!("{required}")),
+                },
+            )
+            .into());
+        }
+        Ok(self.out_channels_for(in_channels))
+    }
 }
 
 /// An interpolation's exact upsample factor: a scale factor of whole

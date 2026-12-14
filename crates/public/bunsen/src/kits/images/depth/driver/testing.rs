@@ -32,6 +32,7 @@ use crate::{
                     DenseHeadConfig,
                     DensePredictionModel,
                     DensePredictionStructureConfig,
+                    FusedDenseHeadConfig,
                 },
             },
             pyramid::{
@@ -83,10 +84,11 @@ fn conv(
 }
 
 /// A tiny untrained depth model: a conv-net backbone tapped at strides 4 and
-/// 8, one top-down fusion step, and a map head with a feature pyramid network
+/// 8, one top-down fusion step, and a fused head: a feature pyramid network
 /// of its own (`1x1` laterals to 4, a corner-aligned bilinear upsample, a sum,
-/// a `3x3` refinement), a `3x3` conv block, a transposed conv x2, a biased
-/// `1x1` to one channel and `exp` of its clamp: the set `depth`, at stride 2.
+/// a `3x3` refinement), then a map head of a `3x3` conv block, a transposed
+/// conv x2, a biased `1x1` to one channel and `exp` of its clamp: the set
+/// `depth`, at stride 2.
 /// Its weights are seeded: the same on every call.
 pub fn toy_depth_model() -> DensePredictionModel {
     let device = cpu_device();
@@ -139,19 +141,21 @@ pub fn toy_depth_model() -> DensePredictionModel {
                 )],
             )],
         ),
-        vec![DenseHeadConfig::Map(
-            PyramidMapHeadConfig::new(
-                "depth".to_string(),
-                vec![6, 16],
-                vec![],
-                MapSeq2dConfig::convs(vec![conv([4, 4], 3, 1)]),
-            )
-            .with_fusion(Some(head_fusion))
-            .with_upsample(Some(PyramidResampleConfig::Transposed(
-                ConvTranspose2dConfig::new([4, 4], [2, 2]).with_stride([2, 2]),
-            )))
-            .with_post(Some(post)),
-        )],
+        vec![DenseHeadConfig::Fused(FusedDenseHeadConfig::new(
+            head_fusion,
+            vec![DenseHeadConfig::Map(
+                PyramidMapHeadConfig::new(
+                    "depth".to_string(),
+                    vec![4, 4],
+                    vec![],
+                    MapSeq2dConfig::convs(vec![conv([4, 4], 3, 1)]),
+                )
+                .with_upsample(Some(PyramidResampleConfig::Transposed(
+                    ConvTranspose2dConfig::new([4, 4], [2, 2]).with_stride([2, 2]),
+                )))
+                .with_post(Some(post)),
+            )],
+        ))],
     )
     .init(&device)
 }

@@ -45,16 +45,16 @@ fn depthwise_tower_rekey() -> Rekey {
 
 /// The prototype branch's names (`proto.…`) onto the prototype head's (the
 /// dense model's second): each coarser level's refine (`feat_refine.{i}`)
-/// onto its merge, the fuse and first conv (`feat_fuse`, `cv1`) onto `pre`,
-/// the transposed conv (`upsample`) onto the upsample, the last two convs
-/// (`cv2`, `cv3`) onto `post`; the training-only semantic branch (`semseg`)
-/// dropped.
+/// onto its collapse step's refine, the fuse and first conv (`feat_fuse`,
+/// `cv1`) onto `pre`, the transposed conv (`upsample`) onto the upsample, the
+/// last two convs (`cv2`, `cv3`) onto `post`; the training-only semantic branch
+/// (`semseg`) dropped.
 fn prototype_rekey() -> Rekey {
     Rekey::keep_rest()
         .mount_indexed(
             "feat_refine.",
-            "heads.1.merge.",
-            Rekey::keep_rest().mount("", "steps.0.", ultralytics_conv_rekey()),
+            "heads.1.collapse.",
+            Rekey::keep_rest().mount("", "refine.steps.0.", ultralytics_conv_rekey()),
         )
         .mount(
             "feat_fuse.",
@@ -126,7 +126,7 @@ fn layers(config: &YoloDetectorContractConfig) -> BunsenResult<(UltralyticsLayer
 /// | head, `YOLO11`'s class towers | `model.{n}.cv3.{l}.{0.0,0.1,1.0,1.1,2}` | `heads.0.sets.1.towers.{l}.steps.{0,…,4}` |
 /// | head, `YOLO26`'s second copy | `model.{n}.one2one_cv2.{l}.…`, `.one2one_cv3.{l}.…` | `heads.0.sets.{2,3}.towers.{l}.…` |
 /// | head, a segmenter's mask coefficients | `model.{n}.cv4.{l}.…`, `.one2one_cv4.{l}.…` | `heads.0.sets.{4,5}.towers.{l}.…` |
-/// | head, a segmenter's prototypes | `model.{n}.proto.feat_refine.{i}`, `.feat_fuse`, `.cv1`, `.upsample`, `.cv2`, `.cv3` | `heads.1.merge.{i}.steps.0`, `heads.1.pre.steps.{0,1}`, `heads.1.upsample`, `heads.1.post.steps.{0,1}` |
+/// | head, a segmenter's prototypes | `model.{n}.proto.feat_refine.{i}`, `.feat_fuse`, `.cv1`, `.upsample`, `.cv2`, `.cv3` | `heads.1.collapse.{i}.refine.steps.0`, `heads.1.pre.steps.{0,1}`, `heads.1.upsample`, `heads.1.post.steps.{0,1}` |
 ///
 /// # Errors
 ///
