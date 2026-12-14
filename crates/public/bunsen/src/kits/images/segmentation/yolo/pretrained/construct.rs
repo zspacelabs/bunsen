@@ -13,19 +13,14 @@ use crate::{
         segmentation::yolo::{
             YoloSemanticSegmenterContractConfig,
             interop::ultralytics::load_yolo_semantic_segmenter,
-            pretrained::{
-                CHECKPOINT,
-                YOLO_SEM_KIT,
-            },
+            pretrained::YOLO_SEM_KIT,
         },
         support::{
             card::ImageModelCard,
-            labels::ImageLabelSet,
             pretrained::{
                 ImageConstructConfig,
                 ImageKitContract,
             },
-            ultralytics::interop::read_ultralytics_class_names,
         },
     },
 };
@@ -68,18 +63,14 @@ impl ImageKitContract for YoloSemanticSegmenterContractConfig {
     /// model's class names), unless the build binds labels of its own.
     ///
     /// # Errors
-    /// As [`read_ultralytics_class_names`], for a release file whose names
-    /// do not read.
+    /// As [`ImageModelCard::try_with_ultralytics_names`], for a release file
+    /// whose names do not read.
     fn finish_card(
         &self,
         card: ImageModelCard,
         loaded: &LoadedResourceSet,
     ) -> BunsenResult<ImageModelCard> {
-        let card = card.with_segmentation(Some(self.segmentation_card()));
-        if card.labels.is_some() {
-            return Ok(card);
-        }
-        let names = read_ultralytics_class_names(loaded.expect(CHECKPOINT)?)?;
-        Ok(card.with_labels(Some(ImageLabelSet::try_from_names(names)?)))
+        card.with_segmentation(Some(self.segmentation_card()))
+            .try_with_ultralytics_names(loaded)
     }
 }

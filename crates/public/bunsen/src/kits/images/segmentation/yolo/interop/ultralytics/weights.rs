@@ -1,56 +1,45 @@
 //! Loading a released YOLO semantic segmenter.
 
-use burn::{
-    store::burn_pack::Tensor as PackTensor,
-    tensor::DType,
-};
+use burn::tensor::Device;
 
 use super::yolo_semantic_segmenter_rekey;
 use crate::{
     blocks::images::models::dense_prediction::DensePredictionModel,
-    data::formats::NamedTensorsApplied,
+    burner::module::Rekey,
+    data::{
+        formats::LoadPolicy,
+        resources::LoadedResourceSet,
+    },
     errors::BunsenResult,
-    kits::images::segmentation::yolo::YoloSemanticSegmenterContractConfig,
+    kits::images::{
+        segmentation::yolo::YoloSemanticSegmenterContractConfig,
+        support::ultralytics::{
+            UltralyticsYoloContract,
+            load_ultralytics,
+        },
+    },
 };
 
-/// Loads tensors named as a released YOLO semantic segmenter's state dict
-/// into `model`, built from `config`:
-/// [`Rekey::apply_as`](crate::burner::module::Rekey::apply_as) under
-/// [`yolo_semantic_segmenter_rekey`]. Each floating tensor is cast to
-/// `float_dtype`, or keeps the dtype it is stored in when `None`.
-///
-/// # Errors
-/// As [`yolo_semantic_segmenter_rekey`], when `config` does not lower; as
-/// [`Rekey::apply_as`](crate::burner::module::Rekey::apply_as), when the
-/// checkpoint does not load into the model.
-pub fn load_yolo_semantic_segmenter_tensors(
-    model: &mut DensePredictionModel,
-    config: &YoloSemanticSegmenterContractConfig,
-    tensors: impl IntoIterator<Item = PackTensor>,
-    float_dtype: Option<DType>,
-) -> BunsenResult<NamedTensorsApplied> {
-    yolo_semantic_segmenter_rekey(config)?.apply_as(model, tensors, float_dtype)
+/// A released YOLO semantic segmenter's names, by
+/// [`yolo_semantic_segmenter_rekey`]; its tensors load as stored, with no check
+/// of their own.
+impl UltralyticsYoloContract for YoloSemanticSegmenterContractConfig {
+    fn try_ultralytics_rekey(&self) -> BunsenResult<Rekey> {
+        yolo_semantic_segmenter_rekey(self)
+    }
 }
 
 /// The model of `loaded`'s release file (its `checkpoint`), built from
-/// `config`: the file's precision (float16), or wider as `policy` asks.
+/// `config`: the file's precision (float16), or wider as `policy` asks. The
+/// kit's entry point over [`load_ultralytics`].
 ///
 /// # Errors
-/// As [`load_ultralytics_placed`](crate::kits::images::support::ultralytics::interop::load_ultralytics_placed)
-/// and [`load_yolo_semantic_segmenter_tensors`].
-#[cfg(feature = "cache")]
+/// As [`load_ultralytics`].
 pub fn load_yolo_semantic_segmenter(
-    loaded: &crate::data::resources::LoadedResourceSet,
+    loaded: &LoadedResourceSet,
     config: &YoloSemanticSegmenterContractConfig,
-    device: &burn::tensor::Device,
-    policy: crate::data::formats::LoadPolicy,
+    device: &Device,
+    policy: LoadPolicy,
 ) -> BunsenResult<DensePredictionModel> {
-    crate::kits::images::support::ultralytics::interop::load_ultralytics_placed(
-        loaded,
-        crate::data::builds::CHECKPOINT,
-        config,
-        device,
-        policy,
-        |model, tensors| load_yolo_semantic_segmenter_tensors(model, config, tensors, None),
-    )
+    load_ultralytics(loaded, config, device, policy)
 }

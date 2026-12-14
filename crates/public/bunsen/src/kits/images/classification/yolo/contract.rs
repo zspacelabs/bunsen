@@ -5,7 +5,7 @@ use alloc::vec;
 
 use burn::config::Config;
 
-pub use crate::kits::images::support::ultralytics::{
+pub use crate::kits::images::support::yolo::{
     YoloGeneration,
     YoloScaleConfig,
 };
@@ -23,7 +23,7 @@ use crate::{
         ConstraintError,
         ResultContext,
     },
-    kits::images::support::ultralytics::{
+    kits::images::support::yolo::{
         YoloLayers,
         yolo_backbone_table,
     },

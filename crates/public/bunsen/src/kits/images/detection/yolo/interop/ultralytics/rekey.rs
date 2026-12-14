@@ -10,14 +10,14 @@ use crate::{
     errors::BunsenResult,
     kits::images::{
         detection::yolo::YoloDetectorContractConfig,
-        support::ultralytics::{
-            YoloGeneration,
-            interop::{
+        support::{
+            ultralytics::interop::{
                 UltralyticsLayerTable,
                 ultralytics_conv_rekey,
                 ultralytics_dense_layers,
                 ultralytics_layers_rekey,
             },
+            yolo::YoloGeneration,
         },
     },
 };

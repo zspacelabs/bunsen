@@ -18,7 +18,7 @@ use alloc::{
 };
 
 use burn::tensor::{
-    DType,
+    FloatDType,
     Tensor,
 };
 use serial_test::serial;
@@ -26,7 +26,6 @@ use serial_test::serial;
 use super::{
     YOLO_DEPTH_SET,
     YoloDepthEstimatorContractConfig,
-    interop::ultralytics::load_yolo_depth_estimator_tensors,
 };
 use crate::{
     blocks::images::models::dense_prediction::DensePredictionModel,
@@ -38,9 +37,12 @@ use crate::{
     kits::images::support::{
         dense::ImageDensePredictor,
         ultralytics::{
+            interop::read_ultralytics_tensors,
+            load_ultralytics_tensors,
+        },
+        yolo::{
             YoloGeneration,
             YoloScaleConfig,
-            interop::read_ultralytics_tensors,
         },
     },
     ops::images::source_maps::{
@@ -70,7 +72,7 @@ fn test_26_depth_toy_is_the_references() {
     .with_head_width(32);
     let mut model: DensePredictionModel = policy.to_structure().init(&device);
     let tensors = read_ultralytics_tensors(&testdata!("yolo/toy_26_depth.pt")).unwrap();
-    let loaded = load_yolo_depth_estimator_tensors(&mut model, &policy, tensors, Some(DType::F32))
+    let loaded = load_ultralytics_tensors(&mut model, &policy, tensors, Some(FloatDType::F32))
         .expect("load the toy depth estimator");
     let mut expected: Vec<_> = module_param_shapes(&model)
         .into_iter()

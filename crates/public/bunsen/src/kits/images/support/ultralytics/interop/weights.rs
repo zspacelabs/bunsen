@@ -1,4 +1,4 @@
-//! Reading a release file.
+//! Reading a release file, and loading one into a YOLO kit's model.
 
 use alloc::{
     format,
@@ -6,11 +6,33 @@ use alloc::{
 };
 use std::path::Path;
 
-use burn::store::burn_pack::Tensor as PackTensor;
+use burn::{
+    store::burn_pack::Tensor as PackTensor,
+    tensor::{
+        DType,
+        Device,
+        FloatDType,
+    },
+};
 
 use crate::{
-    data::formats::read_pytorch_tensors_under,
-    errors::BunsenResult,
+    data::{
+        builds::CHECKPOINT,
+        formats::{
+            LoadPolicy,
+            NamedTensorsApplied,
+            read_pytorch_tensors_under,
+        },
+        resources::LoadedResourceSet,
+    },
+    errors::{
+        BunsenResult,
+        ResultContext,
+    },
+    kits::{
+        images::support::ultralytics::UltralyticsYoloContract,
+        support::interop::load_tensors_placed,
+    },
 };
 
 /// The pickle key a release file keeps its model under.
@@ -30,40 +52,55 @@ pub fn read_ultralytics_tensors(path: &Path) -> BunsenResult<Vec<PackTensor>> {
     read_pytorch_tensors_under(path, ULTRALYTICS_MODEL_KEY)
 }
 
-/// The model of `loaded`'s release file under `key`, built from `config`,
-/// loaded by `apply` (the kit's `load_{target}_tensors`) at the precision
-/// the file stores, then placed by `policy`
-/// ([`load_tensors_placed`](crate::kits::support::interop::load_tensors_placed)).
+/// Loads tensors named as a `C` release file's state dict into `model`,
+/// built from `config`: the tensors checked
+/// ([`UltralyticsYoloContract::try_check_ultralytics_tensors`]), then
+/// [`Rekey::apply_as`](crate::burner::module::Rekey::apply_as) under the config's
+/// [`try_ultralytics_rekey`](UltralyticsYoloContract::try_ultralytics_rekey).
+/// Each floating tensor is cast to `float_dtype`, or keeps the dtype it is
+/// stored in when `None`.
+///
+/// # Errors
+/// As [`UltralyticsYoloContract::try_ultralytics_rekey`], when `config`
+/// does not lower; as
+/// [`UltralyticsYoloContract::try_check_ultralytics_tensors`], for tensors
+/// the model cannot take; as [`Rekey::apply_as`](crate::burner::module::Rekey::apply_as), when the checkpoint does
+/// not load into the model.
+pub fn load_ultralytics_tensors<C: UltralyticsYoloContract>(
+    model: &mut C::Model,
+    config: &C,
+    tensors: impl IntoIterator<Item = PackTensor>,
+    float_dtype: Option<FloatDType>,
+) -> BunsenResult<NamedTensorsApplied> {
+    let tensors: Vec<PackTensor> = tensors.into_iter().collect();
+    config.try_check_ultralytics_tensors(&tensors)?;
+    config
+        .try_ultralytics_rekey()?
+        .apply_as(model, tensors, float_dtype.map(DType::from))
+}
+
+/// The `C` model of `loaded`'s release file (its [`CHECKPOINT`]), built
+/// from `config` and loaded by [`load_ultralytics_tensors`] at the
+/// precision the file stores (float16), then placed by `policy`
+/// ([`load_tensors_placed`]).
 ///
 /// # Errors
 /// As [`read_ultralytics_tensors`], under a frame naming the file; then as
-/// [`load_tensors_placed`](crate::kits::support::interop::load_tensors_placed).
-#[cfg(feature = "cache")]
-pub fn load_ultralytics_placed<C, M>(
-    loaded: &crate::data::resources::LoadedResourceSet,
-    key: &str,
+/// [`load_tensors_placed`] and [`load_ultralytics_tensors`].
+pub fn load_ultralytics<C: UltralyticsYoloContract>(
+    loaded: &LoadedResourceSet,
     config: &C,
-    device: &burn::tensor::Device,
-    policy: crate::data::formats::LoadPolicy,
-    apply: impl FnOnce(
-        &mut M,
-        Vec<PackTensor>,
-    ) -> BunsenResult<crate::data::formats::NamedTensorsApplied>,
-) -> BunsenResult<M>
-where
-    C: crate::burner::module::ModuleInit<M>,
-    M: burn::module::Module,
-{
-    use crate::errors::ResultContext;
-
-    let tensors = read_ultralytics_tensors(loaded.expect(key)?)
-        .with_context(|| format!("reading {}'s {key}", loaded.map.name))?;
-    crate::kits::support::interop::load_tensors_placed(
+    device: &Device,
+    policy: LoadPolicy,
+) -> BunsenResult<C::Model> {
+    let tensors = read_ultralytics_tensors(loaded.expect(CHECKPOINT)?)
+        .with_context(|| format!("reading {}'s {CHECKPOINT}", loaded.map.name))?;
+    load_tensors_placed(
         tensors,
-        || format!("loading {}'s {key}", loaded.map.name),
+        || format!("loading {}'s {CHECKPOINT}", loaded.map.name),
         config,
         device,
         policy,
-        apply,
+        |model, tensors| load_ultralytics_tensors(model, config, tensors, None),
     )
 }

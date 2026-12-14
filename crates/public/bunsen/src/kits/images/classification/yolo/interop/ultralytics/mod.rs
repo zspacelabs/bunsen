@@ -6,8 +6,11 @@
 //! Its tensors are named by the model's layer table, `model.{layer}.…`.
 //!
 //! - **Names:** [`yolo_classifier_rekey`], onto the conv net's paths.
-//! - **Loading** (feature `store`): `load_yolo_classifier_tensors`; with
-//!   `cache`, `load_yolo_classifier`, a resource set's checkpoint.
+//! - **Loading** (feature `store`): `load_yolo_classifier`, a resource set's
+//!   checkpoint, over the shared `load_ultralytics`;
+//!   `YoloClassifierContractConfig`'s `UltralyticsYoloContract` names its
+//!   rekey, for it and for `load_ultralytics_tensors`, a release file's tensors
+//!   into a model.
 
 #[cfg(feature = "store")]
 mod weights;

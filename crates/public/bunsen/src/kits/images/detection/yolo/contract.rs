@@ -37,12 +37,25 @@ use crate::{
         ConstraintError,
         ResultContext,
     },
-    kits::images::support::ultralytics::{
-        YOLO_TAPS,
-        YoloBody,
-        YoloGeneration,
-        YoloLayers,
-        YoloScaleConfig,
+    kits::images::support::{
+        card::{
+            DetectionMaskSets,
+            ImageDetectionCard,
+            ImageDetectionMode,
+        },
+        yolo::{
+            YOLO_TAPS,
+            YoloBody,
+            YoloGeneration,
+            YoloLayers,
+            YoloScaleConfig,
+        },
+    },
+    ops::images::boxes::{
+        BoxDecodeConfig,
+        BoxDistanceEncoding,
+        BoxSelectionConfig,
+        BoxSelectionMode,
     },
 };
 
@@ -168,9 +181,54 @@ pub struct YoloDetectorContractConfig {
 }
 
 impl YoloDetectorContractConfig {
-    /// The backbone's feature maps the fusion reads: its last three stages'
-    /// outputs (the stem's is map 0).
-    pub const TAPS: [usize; 3] = YOLO_TAPS;
+    /// The card's detection modes for this geometry, at the reference's
+    /// prediction defaults (confidence 0.25, overlap 0.5, at most 1000
+    /// detections):
+    /// - `YOLOv8` and `YOLO11`: [`YOLO_SUPPRESSION_MODE`], the box and class
+    ///   sets decoded from their bins, suppressed per class;
+    /// - `YOLO26`: [`YOLO_TOP_K_MODE`] by default, the second copy's sets
+    ///   (trained one-to-one) selected by top-k, its 1000 best pairs; then
+    ///   [`YOLO_SUPPRESSION_MODE`] on the first copy. Both decode their
+    ///   distances directly.
+    ///
+    /// A segmenter's modes make masks too: each from its own copy's
+    /// mask-coefficient set over the [`YOLO_PROTOTYPE_SET`].
+    pub fn detection_card(&self) -> ImageDetectionCard {
+        let decode = BoxDecodeConfig::new(match self.bins {
+            1 => BoxDistanceEncoding::Direct,
+            bins => BoxDistanceEncoding::Binned(bins),
+        });
+        let masks = |coefficients: &str| {
+            self.mask_coefficients.map(|_| DetectionMaskSets {
+                coefficients: coefficients.into(),
+                prototypes: YOLO_PROTOTYPE_SET.into(),
+            })
+        };
+        let suppression = ImageDetectionMode {
+            name: YOLO_SUPPRESSION_MODE.into(),
+            box_set: YOLO_BOX_SET.into(),
+            class_set: YOLO_CLASS_SET.into(),
+            decode: decode.clone(),
+            selection: BoxSelectionConfig::new(),
+            masks: masks(YOLO_MASK_COEFFICIENT_SET),
+        };
+        match self.generation {
+            YoloGeneration::V26 => ImageDetectionCard {
+                modes: vec![
+                    ImageDetectionMode {
+                        name: YOLO_TOP_K_MODE.into(),
+                        box_set: YOLO_ONE_TO_ONE_BOX_SET.into(),
+                        class_set: YOLO_ONE_TO_ONE_CLASS_SET.into(),
+                        decode,
+                        selection: BoxSelectionConfig::new().with_mode(BoxSelectionMode::TopK),
+                        masks: masks(YOLO_ONE_TO_ONE_MASK_COEFFICIENT_SET),
+                    },
+                    suppression,
+                ],
+            },
+            _ => ImageDetectionCard::single(suppression),
+        }
+    }
 }
 
 impl ToStructureConfig for YoloDetectorContractConfig {
@@ -316,7 +374,7 @@ impl ToStructureConfig for YoloDetectorContractConfig {
 
         let structure = DensePredictionStructureConfig::new(
             DenseBackboneConfig::ConvNet(backbone),
-            Self::TAPS.to_vec(),
+            YOLO_TAPS.to_vec(),
             fusion,
             heads,
         );
