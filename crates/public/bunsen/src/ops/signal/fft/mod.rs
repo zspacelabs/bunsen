@@ -12,13 +12,26 @@
 //! Both are backend extensions (`FftOps`). A build with the opt-in
 //! `cube-kernels` feature and an accelerator feature (`cuda`, `metal`,
 //! `vulkan` or `wgpu`) carries mixed-radix `CubeCL` kernels for burn's cube
-//! backends; every other device, or a build without `cube-kernels`, computes
-//! the same transform as a DFT by matmul against tables built for the call
-//! ([`fallback`], public for callers that want that path, or its tables, by
-//! name). [`has_fft_kernels`] says which path a device takes. The check is
-//! made at run time because a dependent may enable a burn backend, or burn's
-//! fusion, that bunsen was not built for, and an extension called on a backend
-//! without an implementation panics.
+//! backends (the `kernel` module, public in a `cube-kernels` build); every
+//! other device, or a build without `cube-kernels`, computes the same transform
+//! as a DFT by matmul against tables built for the call ([`fallback`], public
+//! for callers that want that path, or its tables, by name).
+//! [`has_fft_kernels`] says which path a device takes. The check is made at
+//! run time because a dependent may enable a burn backend, or burn's fusion,
+//! that bunsen was not built for, and an extension called on a backend without
+//! an implementation panics.
+//!
+//! The kernels themselves take the lengths they run well
+//! ([`fft_kernels_suit`]): those whose primes are small, or whose largest prime
+//! repeats across enough of the row (a lone large prime, such as 1009, would
+//! leave one unit of each cube working), and whose buffers fit the device's
+//! shared memory. They do not run on CUDA, where they lose to the matmul at
+//! every length (about 3× slower than through Vulkan on the same card). The
+//! extension computes any other length, and any length on CUDA, by the matmul
+//! too, against tables it builds for the call; [`fft_kernels_run`] says, for a
+//! device and a length, whether the kernels run, so a caller that holds DFT
+//! tables of its own keeps them where they do not. The kernels compute in
+//! `f32` whatever their tensors' dtype.
 //!
 //! Both paths are differentiable: the backward of each transform is the other.
 
@@ -28,6 +41,8 @@ pub mod fallback;
 mod cube;
 #[cfg(feature = "cube-kernels")]
 mod extension;
+#[cfg(feature = "cube-kernels")]
+pub mod kernel;
 
 use burn::{
     backend::{
@@ -129,6 +144,70 @@ fn irfft_args(
     rows
 }
 
+/// The largest radix whose stage beats the matmul however few butterflies
+/// it has.
+const MAX_CHEAP_RADIX: usize = 7;
+
+/// The largest radix the kernels take at all.
+const MAX_RADIX: usize = 23;
+
+/// The fewest butterflies a stage of a radix above [`MAX_CHEAP_RADIX`] needs
+/// to beat the matmul.
+const MIN_GROUPS: usize = 32;
+
+/// The largest prime factor of `n`, or 1 for `n <= 1`.
+fn largest_prime_factor(mut n: usize) -> usize {
+    let mut largest = 1;
+    let mut p = 2;
+    while p * p <= n {
+        while n.is_multiple_of(p) {
+            largest = p;
+            n /= p;
+        }
+        p += 1;
+    }
+    match n > 1 {
+        true => n,
+        false => largest,
+    }
+}
+
+/// Whether the FFT kernels run an `n_fft`-point transform faster than a DFT
+/// by matmul against cached tables: its primes are at most 7, or at most 23
+/// with at least 32 butterflies to the largest one's stage. Whisper's 400
+/// (`2⁴·5²`) and ZONOS3's 736 and 2208 (`2⁵·23`, `2⁵·3·23`) are in; 92
+/// (`4·23`) and any length with a prime of 29 or more are not.
+/// Device-independent; [`fft_kernels_run`] adds the device.
+///
+/// A radix-`p` stage has `n_fft / p` butterflies of `p²` terms each, one
+/// unit to a butterfly, so a large `p` costs each unit `p²` twiddles, and few
+/// butterflies leave most of the cube idle.
+pub fn fft_kernels_suit(n_fft: usize) -> bool {
+    let radix = largest_prime_factor(n_fft);
+    radix <= MAX_CHEAP_RADIX || (radix <= MAX_RADIX && n_fft / radix >= MIN_GROUPS)
+}
+
+/// Whether [`rfft_rows`] and [`irfft_rows`] run the FFT kernels for an
+/// `n_fft`-point transform on `device`: a device that has them
+/// ([`has_fft_kernels`]) and is not a CUDA one, a length they suit
+/// ([`fft_kernels_suit`]), and shared buffers that fit the device. Elsewhere
+/// they compute a DFT by matmul against tables built for each call, so a caller
+/// that keeps DFT tables of its own uses them wherever this is false.
+pub fn fft_kernels_run(
+    device: &Device,
+    n_fft: usize,
+) -> bool {
+    #[cfg(feature = "cube-kernels")]
+    {
+        has_fft_kernels(device) && cube::runs_kernel_on(device, n_fft)
+    }
+    #[cfg(not(feature = "cube-kernels"))]
+    {
+        let _ = (device, n_fft);
+        false
+    }
+}
+
 /// Whether this build runs the FFT kernels on `device`.
 ///
 /// True for a device of one of burn's cube backends (CUDA, Metal, Vulkan,
@@ -137,7 +216,8 @@ fn irfft_args(
 /// bunsen's accelerator features, or a burn backend a dependent enables.
 /// Under burn's fusion the kernels also need bunsen's `fusion` feature, which
 /// registers them with it. Elsewhere [`rfft_rows`] and [`irfft_rows`] compute
-/// a DFT by matmul.
+/// a DFT by matmul, as the kernels' own backend does on CUDA and at a length
+/// they do not run well ([`fft_kernels_run`]).
 pub fn has_fft_kernels(device: &Device) -> bool {
     #[cfg(feature = "cube-kernels")]
     {
@@ -239,6 +319,35 @@ mod tests {
     use super::*;
     use crate::support::testing::performance_device;
 
+    #[test]
+    fn largest_prime_factor_of_the_front_ends_sizes() {
+        for (n, p) in [
+            (0, 1),
+            (1, 1),
+            (2, 2),
+            (400, 5),
+            (512, 2),
+            (736, 23),
+            (2208, 23),
+            (1009, 1009),
+        ] {
+            assert_eq!(largest_prime_factor(n), p, "n={n}");
+        }
+    }
+
+    /// The kernel takes small radices at any length, and radices up to 23
+    /// with enough butterflies (the front ends' sizes); a radix of 11 to 23
+    /// with few butterflies, or any larger one, goes to the matmul.
+    #[test]
+    fn the_kernel_suits_small_radices_and_well_spread_mid_ones() {
+        for n in [1, 2, 5, 7, 48, 112, 400, 512, 736, 832, 1216, 2208, 32 * 23] {
+            assert!(fft_kernels_suit(n), "n={n} should run the kernel");
+        }
+        for n in [11, 23, 92, 152, 368, 29, 97, 16 * 47, 16 * 127, 401, 1009] {
+            assert!(!fft_kernels_suit(n), "n={n} should run the matmul");
+        }
+    }
+
     /// The extension runs on a cube backend, with or without autodiff, and
     /// under fusion only when bunsen registered it there; never on the CPU.
     #[test]
@@ -272,6 +381,25 @@ mod tests {
         )
     ));
 
+    /// Whether the kernels run on the test device: a kernel build's, unless
+    /// it is a CUDA one (`cuda` picks the test device first).
+    const KERNELS_RUN: bool = KERNEL_BUILD && !cfg!(feature = "cuda");
+
+    /// The kernels run where the device has them, but CUDA, at a length they
+    /// suit whose buffers fit its shared memory (736 takes 12 KB, under the 32
+    /// KB of the smallest, Metal's); a million points fit no device.
+    #[test]
+    fn the_kernels_run_where_the_device_has_them_and_the_length_fits() {
+        let device = performance_device();
+        assert_eq!(fft_kernels_run(&device, 400), KERNELS_RUN);
+        assert_eq!(
+            fft_kernels_run(&device.clone().autodiff(), 736),
+            KERNELS_RUN
+        );
+        assert!(!fft_kernels_run(&device, 401));
+        assert!(!fft_kernels_run(&device, 1 << 20));
+    }
+
     /// The test device takes the extension in a kernel build, so the tests
     /// below cover it there and the fallback elsewhere.
     #[test]
@@ -279,6 +407,32 @@ mod tests {
         let device = performance_device();
         assert_eq!(has_fft_kernels(&device), KERNEL_BUILD);
         assert_eq!(has_fft_kernels(&device.autodiff()), KERNEL_BUILD);
+    }
+
+    /// Called directly, the extension checks the shapes before it launches a
+    /// kernel: an `imag` a bin short would otherwise be read past its end.
+    #[cfg(feature = "cube-kernels")]
+    #[test]
+    fn the_extension_refuses_spectra_that_do_not_match() {
+        let device = performance_device();
+        if !fft_kernels_run(&device, 8) {
+            return;
+        }
+        let real = Tensor::<2>::zeros([2, 5], &device);
+        let imag = Tensor::<2>::zeros([2, 4], &device);
+        let launch = std::panic::AssertUnwindSafe(|| {
+            <Dispatch as FftOps>::fft_irfft(real.into_dispatch(), imag.into_dispatch(), 8)
+        });
+        let panic = std::panic::catch_unwind(launch).expect_err("a short `imag` must panic");
+        let message = panic
+            .downcast_ref::<String>()
+            .map(String::as_str)
+            .or_else(|| panic.downcast_ref::<&str>().copied())
+            .unwrap_or_default();
+        assert!(
+            message.contains("bins"),
+            "the panic should be the spectra's shape contract: {message:?}"
+        );
     }
 
     /// `2π·(n·k mod n_fft)/n_fft`, in `f64`.
@@ -364,9 +518,11 @@ mod tests {
     }
 
     /// Lengths covering one and several stages, each prime radix the kernels
-    /// meet in bunsen's front ends (2, 3, 5, 23), odd sizes without a Nyquist
-    /// bin, and rows shorter than `n_fft`.
-    const CASES: [(usize, usize); 10] = [
+    /// meet in bunsen's front ends (2, 3, 5, 23; ZONOS3's 736 and 2208), a
+    /// mid prime the kernels take (832, 13·64) and lengths they leave to the
+    /// matmul (23 alone, 97), odd sizes without a Nyquist bin, and rows
+    /// shorter than `n_fft`.
+    const CASES: [(usize, usize); 13] = [
         (1, 1),
         (2, 2),
         (5, 5),
@@ -377,6 +533,9 @@ mod tests {
         (400, 400),
         (400, 512),
         (736, 736),
+        (2208, 2208),
+        (832, 832),
+        (97, 97),
     ];
 
     #[test]
@@ -391,6 +550,35 @@ mod tests {
             let scale = (len as f64).max(1.0);
             assert_close(re, &want_re, scale, &format!("re, len={len} n_fft={n_fft}"));
             assert_close(im, &want_im, scale, &format!("im, len={len} n_fft={n_fft}"));
+        }
+    }
+
+    /// The kernels compute in `f32` whatever the dtype: an `f16` row's
+    /// spectrum is its exact spectrum, rounded to `f16` once. A twiddle
+    /// angle in `f16` would miss its index's low bits past 2048 points.
+    #[test]
+    fn rfft_rows_of_f16_rows_rounds_only_the_output() {
+        let device = performance_device();
+        for n_fft in [736, 2208] {
+            if !fft_kernels_run(&device, n_fft) {
+                continue;
+            }
+            let x = Tensor::<2>::from_data(TensorData::new(signal(2, n_fft), [2, n_fft]), &device)
+                .cast(burn::tensor::DType::F16);
+            let rounded = to_vec(x.clone());
+            let (re, im) = rfft_rows(x, n_fft);
+            let (want_re, want_im) = reference_rfft(&rounded, n_fft, n_fft);
+            let peak = want_re
+                .iter()
+                .chain(&want_im)
+                .fold(0.0_f64, |m, v| m.max(v.abs()));
+            for (got, want, part) in [(re, want_re, "re"), (im, want_im, "im")] {
+                let worst = max_error(got, &want);
+                assert!(
+                    worst <= 1e-3 * peak,
+                    "{part}, n_fft={n_fft}: max error {worst:e} against a peak of {peak:e}"
+                );
+            }
         }
     }
 
