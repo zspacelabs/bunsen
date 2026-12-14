@@ -653,6 +653,34 @@ fn test_drop_block_schedules_match_timm() {
     assert_eq!(logits.dims(), [1, 7]);
 }
 
+/// The schedule's defaults are timm's `drop_blocks`: block sizes 5 and 3,
+/// gamma scales 0.25 and 1.0; a 4-stage net drops in stages 3 and 4.
+#[test]
+fn test_drop_block_config_defaults_are_timms() {
+    let config = ConvNetDropBlockConfig::new(0.1);
+    assert_eq!(config.block_size, [5, 3]);
+    assert_eq!(config.gamma_scale, [0.25, 1.0]);
+    assert_eq!(
+        config.try_stage_options(4).unwrap(),
+        vec![
+            None,
+            None,
+            Some(
+                DropBlockOptions::default()
+                    .with_drop_prob(0.1)
+                    .with_block_size(5)
+                    .with_gamma_scale(0.25)
+            ),
+            Some(
+                DropBlockOptions::default()
+                    .with_drop_prob(0.1)
+                    .with_block_size(3)
+                    .with_gamma_scale(1.0)
+            ),
+        ]
+    );
+}
+
 /// With fewer than 2 stages there is no second-to-last stage for the
 /// `DropBlock` schedule: a nonzero rate is an error; a rate of 0 turns every
 /// site off.
@@ -662,7 +690,7 @@ fn test_drop_block_schedules_reject_one_stage() {
     let model: ConvNetModel = resnet_like(&[2], 8, ConvUnitKind::Basic).init(&cpu_device());
 
     ErrorMatcher::illegal()
-        .constraint("standard_drop_block_options", "num_stages")
+        .constraint("ConvNetDropBlockConfig", "num_stages")
         .assert_err(&model.clone().try_with_stochastic_drop_block(0.1));
     ErrorMatcher::illegal()
         .frame_contains("drop_prob")
@@ -675,7 +703,7 @@ fn test_drop_block_schedules_reject_one_stage() {
 /// The panicking twin panics with a message that names the problem.
 #[test]
 #[serial]
-#[should_panic(expected = "standard_drop_block_options.num_stages")]
+#[should_panic(expected = "ConvNetDropBlockConfig.num_stages")]
 fn test_drop_block_schedule_panics_on_one_stage() {
     let model: ConvNetModel = resnet_like(&[2], 8, ConvUnitKind::Basic).init(&cpu_device());
     let _ = model.with_stochastic_drop_block(0.1);

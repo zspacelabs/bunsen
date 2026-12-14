@@ -38,7 +38,6 @@ use crate::{
                 ResolvedPresetSet,
             },
             release_time::ReleaseTime,
-            revisions::check_table,
             stack::BunsenCatalogStack,
             tags::{
                 axis_tag_value,
@@ -719,7 +718,7 @@ impl BunsenCatalogStack {
         }
 
         if let Some(table) = &build.revisions {
-            for e in check_table(table, &resources) {
+            for e in table.check(&resources) {
                 report(e);
             }
         }

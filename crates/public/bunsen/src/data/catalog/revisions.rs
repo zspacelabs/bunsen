@@ -103,38 +103,41 @@ fn moves(
         .any(|s| matches!(s, ResourceSource::Hub { repo: r, .. } if r == repo))
 }
 
-/// The problems of a build's revision table, against the resources the build
-/// binds: a revision name or commit that is not one, a repo none of them is
-/// had from.
-pub fn check_table(
-    table: &RevisionTable,
-    resources: &BTreeMap<String, ResolvedResource>,
-) -> Vec<BunsenError> {
-    let mut errors = Vec::new();
-    if !resources.values().any(|r| moves(&r.entry, &table.repo)) {
-        errors.push(catalog_error(
-            CatalogRule::Dependency,
-            format!(
-                "`$revisions` moves `{}`, and no resource the build binds is had from that repo",
-                table.repo
-            ),
-        ));
-    }
-    for (name, commit) in &table.at {
-        if !is_revision_name(name) {
+impl RevisionTable {
+    /// The table's problems, against the resources its build binds: a
+    /// revision name or commit that is not one, a repo none of them is had
+    /// from.
+    pub fn check(
+        &self,
+        resources: &BTreeMap<String, ResolvedResource>,
+    ) -> Vec<BunsenError> {
+        let mut errors = Vec::new();
+        if !resources.values().any(|r| moves(&r.entry, &self.repo)) {
             errors.push(catalog_error(
-                CatalogRule::Name,
-                format!("`{name}` is not a revision name"),
+                CatalogRule::Dependency,
+                format!(
+                    "`$revisions` moves `{}`, and no resource the build binds is had from that \
+                     repo",
+                    self.repo
+                ),
             ));
         }
-        if !is_commit(commit) {
-            errors.push(catalog_error(
-                CatalogRule::Structure,
-                format!("the revision `{name}`: `{commit}` is not a commit"),
-            ));
+        for (name, commit) in &self.at {
+            if !is_revision_name(name) {
+                errors.push(catalog_error(
+                    CatalogRule::Name,
+                    format!("`{name}` is not a revision name"),
+                ));
+            }
+            if !is_commit(commit) {
+                errors.push(catalog_error(
+                    CatalogRule::Structure,
+                    format!("the revision `{name}`: `{commit}` is not a commit"),
+                ));
+            }
         }
+        errors
     }
-    errors
 }
 
 impl ResolvedBuild {
