@@ -59,6 +59,11 @@ required-features = ["speech"]
 name = "moe_dispatch"
 harness = false
 
+[[bench]]
+name = "fft"
+harness = false
+required-features = ["speech"]
+
 
 [features]
 # The defaults are what most consumers want; test support (`testing`) and

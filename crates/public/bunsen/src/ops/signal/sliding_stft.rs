@@ -22,17 +22,26 @@ use crate::{
         ConstraintError,
         Rule,
     },
-    ops::signal::kernels::window::{
-        SamplingWindowBuilder,
-        StftWindowConfig,
+    ops::signal::{
+        fft::{
+            fallback::rfft_tables,
+            fft_kernels_run,
+            rfft_rows,
+        },
+        kernels::window::{
+            SamplingWindowBuilder,
+            StftWindowConfig,
+        },
     },
 };
 
 /// How a [`SlidingStft`] computes its spectrum.
 ///
 /// [`SlidingStft::spectrum_parts`] matches on this exhaustively, so a new
-/// variant does not compile until it has a path.
+/// variant does not compile until it has a path. Other crates match it with a
+/// wildcard arm (`#[non_exhaustive]`), so a new variant does not break them.
 #[derive(Config, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SpectrumImpl {
     /// burn's [`rfft`] over each zero-padded frame: an FFT, so `n_fft` must be
     /// a power of two. Not differentiable (burn's backward is unimplemented).
@@ -41,6 +50,32 @@ pub enum SpectrumImpl {
     /// An explicit DFT, a matmul against precomputed cosine and sine tables:
     /// any `n_fft` (Whisper's 400), and differentiable.
     DftMatmul,
+
+    /// bunsen's [`rfft_rows`]: any `n_fft`, and differentiable. Where the FFT
+    /// kernels run that length on the device the analyzer is built on
+    /// ([`fft_kernels_run`]), it runs them; elsewhere the analyzer keeps
+    /// [`DftMatmul`](Self::DftMatmul)'s tables and computes the same spectrum
+    /// by matmul.
+    Fft,
+}
+
+impl SpectrumImpl {
+    /// Whether a transform computed this way keeps DFT tables for an
+    /// `n_fft`-point transform on `device`: always under
+    /// [`DftMatmul`](Self::DftMatmul), never under [`Rfft`](Self::Rfft), and
+    /// under [`Fft`](Self::Fft) where the FFT kernels do not run that length
+    /// there ([`fft_kernels_run`]).
+    pub fn keeps_dft_tables(
+        self,
+        device: &Device,
+        n_fft: usize,
+    ) -> bool {
+        match self {
+            Self::Rfft => false,
+            Self::DftMatmul => true,
+            Self::Fft => !fft_kernels_run(device, n_fft),
+        }
+    }
 }
 
 /// Common meta for [`SlidingStftConfig`] and [`SlidingStft`].
@@ -85,7 +120,8 @@ pub struct SlidingStftConfig {
     pub window: StftWindowConfig,
 
     /// How the spectrum is computed: [`Rfft`](SpectrumImpl::Rfft) for a
-    /// power-of-two `n_fft`, [`DftMatmul`](SpectrumImpl::DftMatmul) for any.
+    /// power-of-two `n_fft`, [`DftMatmul`](SpectrumImpl::DftMatmul) or
+    /// [`Fft`](SpectrumImpl::Fft) for any.
     #[config(default = "SpectrumImpl::Rfft")]
     pub spectrum_impl: SpectrumImpl,
 }
@@ -147,7 +183,7 @@ impl SlidingStftConfig {
                 OWNER,
                 "n_fft",
                 self.n_fft,
-                "the powers of two (Rfft); DftMatmul takes any",
+                "the powers of two (Rfft); DftMatmul and Fft take any",
             )
             .into());
         }
@@ -161,26 +197,7 @@ impl SlidingStftConfig {
     ///
     /// Built in `f64` regardless of the tensor dtype.
     pub fn to_vec_dft_tables(&self) -> (Vec<f64>, Vec<f64>) {
-        let (win_len, n_bins, n_fft) = (self.win_len, self.n_bins(), self.n_fft);
-        let step = core::f64::consts::TAU / n_fft as f64;
-
-        let mut cos_table = vec![0.0_f64; win_len * n_bins];
-        let mut sin_table = vec![0.0_f64; win_len * n_bins];
-
-        for n in 0..win_len {
-            for k in 0..n_bins {
-                // Reduce `n * k` before scaling. The product reaches ~80_000
-                // at Whisper's geometry, and `(n * k) * step` there has
-                // already lost the low bits that `((n * k) % n_fft) * step`
-                // keeps exact.
-                let theta = ((n * k) % n_fft) as f64 * step;
-
-                cos_table[n * n_bins + k] = theta.cos();
-                sin_table[n * n_bins + k] = -theta.sin();
-            }
-        }
-
-        (cos_table, sin_table)
+        rfft_tables(self.win_len, self.n_fft)
     }
 }
 
@@ -196,22 +213,16 @@ impl ModuleInit<SlidingStft> for SlidingStftConfig {
     ) -> BunsenResult<SlidingStft> {
         self.try_validate()?;
         let (win_len, n_bins) = (self.win_len, self.n_bins());
-        let (dft_cos, dft_sin) = match self.spectrum_impl {
-            SpectrumImpl::Rfft => (None, None),
-            SpectrumImpl::DftMatmul => {
-                let (cos_table, sin_table) = self.to_vec_dft_tables();
-                (
-                    Some(Tensor::from_data(
-                        TensorData::new(cos_table, [win_len, n_bins]),
-                        device,
-                    )),
-                    Some(Tensor::from_data(
-                        TensorData::new(sin_table, [win_len, n_bins]),
-                        device,
-                    )),
-                )
-            }
-        };
+        let (dft_cos, dft_sin) = self
+            .spectrum_impl
+            .keeps_dft_tables(device, self.n_fft)
+            .then(|| {
+                let (cos, sin) = self.to_vec_dft_tables();
+                let table =
+                    |values| Tensor::from_data(TensorData::new(values, [win_len, n_bins]), device);
+                (table(cos), table(sin))
+            })
+            .unzip();
         Ok(SlidingStft {
             hop: self.hop,
             win_len,
@@ -280,11 +291,13 @@ pub struct SlidingStft {
     pub window: Tensor<1>,
 
     /// The `[win_len, n_bins]` real-DFT cosine table, for
-    /// [`DftMatmul`](SpectrumImpl::DftMatmul).
+    /// [`DftMatmul`](SpectrumImpl::DftMatmul), and for
+    /// [`Fft`](SpectrumImpl::Fft) where the FFT kernels do not run.
     pub dft_cos: Option<Tensor<2>>,
 
     /// The `[win_len, n_bins]` real-DFT sine table, carrying the forward
-    /// transform's negative sign, for [`DftMatmul`](SpectrumImpl::DftMatmul).
+    /// transform's negative sign, for [`DftMatmul`](SpectrumImpl::DftMatmul),
+    /// and for [`Fft`](SpectrumImpl::Fft) where the FFT kernels do not run.
     pub dft_sin: Option<Tensor<2>>,
 }
 
@@ -405,9 +418,17 @@ impl SlidingStft {
             &[("win_len", self.win_len)],
         );
         let n_bins = self.n_bins();
-        let (re, im) = match self.spectrum_impl {
-            SpectrumImpl::Rfft => rfft(frames, 2, Some(self.n_fft)),
-            SpectrumImpl::DftMatmul => {
+        let (re, im) = match (self.spectrum_impl, &self.dft_cos) {
+            (SpectrumImpl::Rfft, _) => rfft(frames, 2, Some(self.n_fft)),
+            (SpectrumImpl::Fft, None) => {
+                let rows = batch * n_frames;
+                let (re, im) = rfft_rows(frames.reshape([rows, self.win_len]), self.n_fft);
+                (
+                    re.reshape([batch, n_frames, n_bins]),
+                    im.reshape([batch, n_frames, n_bins]),
+                )
+            }
+            (SpectrumImpl::DftMatmul | SpectrumImpl::Fft, _) => {
                 // Fold batch and frame together: one
                 // `[rows, win_len] @ [win_len, n_bins]` matmul beats
                 // broadcasting the tables across a batch axis.
@@ -415,7 +436,7 @@ impl SlidingStft {
                 let flat: Tensor<2> = frames.reshape([rows, self.win_len]);
                 let table = |t: &Option<Tensor<2>>| {
                     t.clone()
-                        .expect("a DftMatmul analyzer is built with its tables")
+                        .expect("a DftMatmul or tabled Fft analyzer is built with its tables")
                 };
                 let re = flat.clone().matmul(table(&self.dft_cos));
                 let im = flat.matmul(table(&self.dft_sin));
@@ -928,6 +949,45 @@ mod tests {
                 &TensorData::new(expected, [batch, frames, cfg.n_bins(), 2]).convert::<F>(),
                 Tolerance::permissive(),
             );
+        }
+    }
+
+    /// [`Fft`](SpectrumImpl::Fft) gives [`DftMatmul`](SpectrumImpl::DftMatmul)'s
+    /// spectrum, at Whisper's 400-point grid, zero-padded to a longer FFT, and
+    /// at a prime length the kernels leave to the tables, on the performance
+    /// device (the FFT kernels with `cube-kernels` and an accelerator but
+    /// CUDA).
+    #[test]
+    #[serial]
+    fn test_fft_matches_dft_matmul() {
+        let (device, _memory) = guarded_performance_device();
+        for (win_len, n_fft) in [(400, 400), (400, 600), (401, 401)] {
+            let cfg = SlidingStftConfig::new()
+                .with_win_len(win_len)
+                .with_hop(160)
+                .with_n_fft(n_fft);
+            let dft: SlidingStft = cfg
+                .clone()
+                .with_spectrum_impl(SpectrumImpl::DftMatmul)
+                .init(&device);
+            let fft: SlidingStft = cfg.with_spectrum_impl(SpectrumImpl::Fft).init(&device);
+            assert_eq!(
+                fft.dft_cos.is_none(),
+                fft_kernels_run(&device, n_fft),
+                "n_fft={n_fft}: an Fft analyzer keeps tables where the kernels do not run"
+            );
+            let frames: Tensor<3> = seeded_tensor(
+                n_fft as u64,
+                [2, 5, win_len],
+                Distribution::Default,
+                &device,
+            );
+            let (dft_re, dft_im) = dft.spectrum_parts(frames.clone());
+            let (fft_re, fft_im) = fft.spectrum_parts(frames);
+            for (got, want) in [(fft_re, dft_re), (fft_im, dft_im)] {
+                got.to_data_as::<F>()
+                    .assert_approx_eq::<F>(&want.to_data_as::<F>(), Tolerance::absolute(1e-3));
+            }
         }
     }
 
