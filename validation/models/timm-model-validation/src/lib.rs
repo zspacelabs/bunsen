@@ -2,7 +2,7 @@
 //!
 //! bunsen's image kits against timm itself, on `ImageNet`'s validation
 //! images. One crate for every timm family, parameterised by catalog row.
-//! The `yolo-cls` kit's rows (`ultralytics/…`) are checked here too, against
+//! The `yolo_cls` kit's rows (`ultralytics/…`) are checked here too, against
 //! the `ultralytics` package: their fixtures come from
 //! `validation/tools/agpl/gen_ultralytics_cls_fixtures.py` (AGPL-3.0), in the
 //! same form, from the same plan.

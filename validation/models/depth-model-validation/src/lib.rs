@@ -1,7 +1,7 @@
 //! # Depth model validation
 //!
 //! bunsen's depth estimators against the `ultralytics` package: the
-//! `yolo-depth` kit's rows (`ultralytics/yolo26n-depth` …), parameterised by
+//! `yolo_depth` kit's rows (`ultralytics/yolo26n-depth` …), parameterised by
 //! catalog row. Their fixtures come from
 //! `validation/tools/agpl/gen_ultralytics_depth_fixtures.py` (AGPL-3.0).
 //!

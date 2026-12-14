@@ -54,6 +54,7 @@ use crate::{
 /// from the build in [`try_init`](Self::try_init).
 pub trait ConstructInit: Sized {
     /// The kit's name: what its factory, its errors and its listings call it.
+    /// Snake case, as [the kits' rule](crate::kits#design-rules) says.
     const KIT: &'static str;
 
     /// Whether [`try_init`](Self::try_init) resolves the ref's preset

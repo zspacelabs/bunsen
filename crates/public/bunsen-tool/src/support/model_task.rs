@@ -413,14 +413,14 @@ mod tests {
     /// possible values; a task of one family hides it.
     #[test]
     fn test_the_family_flag() {
-        let list = ListOf::<LanguageChatTask>::try_parse_from(["list", "--family", "qwen3.5"])
+        let list = ListOf::<LanguageChatTask>::try_parse_from(["list", "--family", "qwen3_5"])
             .unwrap()
             .list;
         assert_eq!(list.family, Some(LmFamily::Qwen3_5));
         let error = ListOf::<LanguageChatTask>::try_parse_from(["list", "--family", "phi"])
             .unwrap_err()
             .to_string();
-        assert!(error.contains("qwen3.5"), "{error}");
+        assert!(error.contains("qwen3_5"), "{error}");
         let images = ListOf::<ImagesClassifyTask>::try_parse_from(["list", "--family", "vit"])
             .unwrap()
             .list;

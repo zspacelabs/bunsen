@@ -34,7 +34,7 @@
 //!
 //! `bunsen-tool language chat` runs them. Its `list`, `fetch`, `run` and
 //! `repl` take a checkpoint of any family by its name, or with `--family`
-//! (`qwen3`, `qwen3.5`, `gemma`, `llama`, `nanochat`, `olmo`) one family's,
+//! (`qwen3`, `qwen3_5`, `gemma`, `llama`, `nanochat`, `olmo`) one family's,
 //! its own default by default:
 //!
 //! ```text

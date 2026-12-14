@@ -16,7 +16,7 @@ fn test_family_and_thinking_flags() {
     let parse = |args: &[&str]| Args::try_parse_from([&["chat"], args].concat());
     assert!(parse(&["run", "--think", "hi"]).is_ok());
     assert!(parse(&["run", "--family", "qwen3", "--no-think", "hi"]).is_ok());
-    assert!(parse(&["run", "--family", "qwen3.5", "--think", "hi"]).is_ok());
+    assert!(parse(&["run", "--family", "qwen3_5", "--think", "hi"]).is_ok());
     assert!(parse(&["run", "--family", "nanochat", "hi"]).is_ok());
     assert!(parse(&["repl", "--family", "gemma", "--show-thinking"]).is_ok());
     assert!(parse(&["repl", "--no-think"]).is_ok());

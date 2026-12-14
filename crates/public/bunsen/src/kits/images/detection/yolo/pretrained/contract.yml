@@ -1,5 +1,5 @@
-# What the yolo kit's loader reads: a released YOLO detector, and the geometry its layers are laid
-# out in, which a state dict doesn't carry: stated.
+# What the yolo_det kit's loader reads: a released YOLO detector, and the geometry its layers are
+# laid out in, which a state dict doesn't carry: stated.
 yolo-detector:
   $kind: contract
   $description: >-

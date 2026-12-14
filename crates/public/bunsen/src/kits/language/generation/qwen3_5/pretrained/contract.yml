@@ -1,4 +1,4 @@
-# What the qwen3.5 kit's loader reads: a transformers Qwen3.5 checkpoint's
+# What the qwen3_5 kit's loader reads: a transformers Qwen3.5 checkpoint's
 # text model, its geometry from config.json.
 qwen3.5-lm:
   $kind: contract

@@ -165,6 +165,10 @@
 //!   call, and the catalog builder and tools find every kit the same way
 //!   ([`images::classification::resnet::pretrained`],
 //!   [`language::generation::qwen3::pretrained`]).
+//! - **A kit's tag (`{KIT}_KIT`) is snake case**: `swin_v1`, `qwen3_5`,
+//!   `yolo_det`. Its rows, factory, errors and converted copies carry it.
+//!   Catalog names (namespaces, layer files, contracts) keep their own
+//!   kebab-case spelling (`qwen3-asr` for `qwen3_asr`).
 //! - **Kits group by domain, then by task where a domain's kits serve different
 //!   tasks**: `speech::{asr, diarization, tts, vad}`. A task's
 //!   model-independent parts sit beside its models ([`speech::asr::driver`]); a

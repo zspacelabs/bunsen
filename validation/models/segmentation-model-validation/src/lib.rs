@@ -1,7 +1,7 @@
 //! # Segmentation model validation
 //!
 //! bunsen's semantic segmenters against the `ultralytics` package: the
-//! `yolo-sem` kit's rows (`ultralytics/yolo26n-sem` …), parameterised by
+//! `yolo_sem` kit's rows (`ultralytics/yolo26n-sem` …), parameterised by
 //! catalog row. Their fixtures come from
 //! `validation/tools/agpl/gen_ultralytics_sem_fixtures.py` (AGPL-3.0).
 //!

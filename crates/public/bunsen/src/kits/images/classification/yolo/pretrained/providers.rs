@@ -9,12 +9,12 @@ use alloc::{
 use crate::data::builds::BuildProvider;
 
 /// The YOLO classification kit's name: its rows' `kit` tag.
-pub const YOLO_CLS_KIT: &str = "yolo-cls";
+pub const YOLO_CLS_KIT: &str = "yolo_cls";
 
 /// The key of the checkpoint in a YOLO classifier's resource set.
 pub use crate::data::builds::CHECKPOINT;
 
-/// What the `yolo-cls` kit's loader implements, as a build catalog's contract:
+/// What the `yolo_cls` kit's loader implements, as a build catalog's contract:
 /// `contract.yml`, gathered by
 /// [`kit_catalog_contracts`](crate::kits::support::pretrained::catalog_contracts::kit_catalog_contracts).
 pub const YOLO_CLS_CONTRACT: &str = include_str!("contract.yml");
