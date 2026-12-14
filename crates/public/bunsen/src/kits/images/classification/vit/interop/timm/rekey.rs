@@ -66,11 +66,11 @@ pub fn vit_gated_row_splits() -> [TensorLoadRowSplit; 6] {
 /// );
 /// ```
 pub fn vit_gated_rekey() -> Rekey {
-    vit_rekey_with(&[
+    vit_rekey_with(vit_block_rekey_with(&[
         ("mlp.fc1_g.", "mlp.gate_proj."),
         ("mlp.fc1_x.", "mlp.up_proj."),
         ("mlp.fc2.", "mlp.down_proj."),
-    ])
+    ]))
 }
 
 /// timm's `VisionTransformer` names, after [`vit_row_splits`], onto a
@@ -107,25 +107,63 @@ pub fn vit_gated_rekey() -> Rekey {
 /// );
 /// ```
 pub fn vit_rekey() -> Rekey {
-    vit_rekey_with(&[("mlp.fc1.", "mlp.linear1."), ("mlp.fc2.", "mlp.linear2.")])
+    vit_rekey_with(vit_block_rekey())
 }
 
-/// [`vit_rekey`], a block's MLP renamed by `mlp`'s `(timm, bunsen)` prefixes.
-fn vit_rekey_with(mlp: &[(&str, &str)]) -> Rekey {
+/// timm's transformer block names (a `ViT`'s, and its kin's: `BEiT`'s, `CaiT`'s
+/// and `XCiT`'s class blocks), after [`vit_row_splits`], onto a block's
+/// canonical ones (a
+/// [`CausalDecoderBlock`](crate::blocks::transformers::decoders::causal::CausalDecoderBlock)'s,
+/// or a class tail's
+/// [`ClassAttentionBlock`](crate::blocks::transformers::models::vision_encoder::ClassAttentionBlock)'s):
+/// the map a family's block rekey starts from, before its own layer-scale,
+/// bias and attention names.
+///
+/// | timm | bunsen |
+/// |---|---|
+/// | `norm1`, `norm2` | `attn_norm`, `mlp_norm` |
+/// | `attn.q`, `attn.k`, `attn.v`, `attn.proj` | `attn.c_q`, `attn.c_k`, `attn.c_v`, `attn.c_proj` |
+/// | `mlp.fc1`, `mlp.fc2` | `mlp.linear1`, `mlp.linear2` |
+///
+/// Anything else is kept as it is, for the family's rules or the load.
+///
+/// ```rust
+/// use bunsen::kits::images::classification::vit::interop::timm::vit_block_rekey;
+///
+/// assert_eq!(
+///     vit_block_rekey().apply("attn.proj.weight").as_deref(),
+///     Some("attn.c_proj.weight")
+/// );
+/// assert_eq!(
+///     vit_block_rekey().apply("mlp.fc1.bias").as_deref(),
+///     Some("mlp.linear1.bias")
+/// );
+/// ```
+pub fn vit_block_rekey() -> Rekey {
+    vit_block_rekey_with(&[("mlp.fc1.", "mlp.linear1."), ("mlp.fc2.", "mlp.linear2.")])
+}
+
+/// [`vit_block_rekey`], its MLP renamed by `mlp`'s `(timm, bunsen)` prefixes.
+fn vit_block_rekey_with(mlp: &[(&str, &str)]) -> Rekey {
     let block = Rekey::keep_rest()
         .rename("norm1.", "attn_norm.")
         .rename("norm2.", "mlp_norm.")
         .rename("attn.q.", "attn.c_q.")
         .rename("attn.k.", "attn.c_k.")
         .rename("attn.v.", "attn.c_v.")
-        .rename("attn.proj.", "attn.c_proj.")
+        .rename("attn.proj.", "attn.c_proj.");
+    mlp.iter()
+        .fold(block, |block, &(from, to)| block.rename(from, to))
+}
+
+/// [`vit_rekey`], its blocks mapped by `block` ([`vit_block_rekey`], or its
+/// gated form) and the `ViT`'s own block names after it.
+fn vit_rekey_with(block: Rekey) -> Rekey {
+    let block = block
         .rename("attn.norm.", "attn.output_norm.")
         .rename("mlp.norm.", "mlp.hidden_norm.")
         .exact("ls1.gamma", "attn_layer_scale")
         .exact("ls2.gamma", "mlp_layer_scale");
-    let block = mlp
-        .iter()
-        .fold(block, |block, &(from, to)| block.rename(from, to));
     let attn_pool = Rekey::keep_rest()
         .rename("q.", "attn.query.")
         .rename("k.", "attn.key.")

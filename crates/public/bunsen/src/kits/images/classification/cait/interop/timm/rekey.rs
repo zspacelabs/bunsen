@@ -1,6 +1,9 @@
 //! The state-dict names.
 
-use crate::burner::module::Rekey;
+use crate::{
+    burner::module::Rekey,
+    kits::images::classification::vit::interop::timm::vit_block_rekey,
+};
 
 /// timm's `Cait` names, after the vit kit's
 /// [`vit_row_splits`](crate::kits::images::classification::vit::interop::timm::vit_row_splits),
@@ -24,7 +27,9 @@ use crate::burner::module::Rekey;
 /// | `norm` | `class_tail.norm` |
 /// | `head` | `head.fc` |
 ///
-/// Anything else is kept as it is, for the load to report.
+/// Either block's map is the vit kit's [`vit_block_rekey`], with `CaiT`'s
+/// layer-scale names (and a layer's talking heads). Anything else is kept as
+/// it is, for the load to report.
 ///
 /// ```rust
 /// use bunsen::kits::images::classification::cait::interop::timm::cait_rekey;
@@ -40,24 +45,15 @@ use crate::burner::module::Rekey;
 /// ```
 pub fn cait_rekey() -> Rekey {
     let block = |talking_heads: bool| {
-        let rekey = Rekey::keep_rest()
-            .rename("norm1.", "attn_norm.")
-            .rename("norm2.", "mlp_norm.")
-            .rename("attn.q.", "attn.c_q.")
-            .rename("attn.k.", "attn.c_k.")
-            .rename("attn.v.", "attn.c_v.")
-            .rename("attn.proj.", "attn.c_proj.");
-        let rekey = match talking_heads {
+        let rekey = vit_block_rekey()
+            .exact("gamma_1", "attn_layer_scale")
+            .exact("gamma_2", "mlp_layer_scale");
+        match talking_heads {
             true => rekey
                 .rename("attn.proj_l.", "attn.talking_heads.proj_l.")
                 .rename("attn.proj_w.", "attn.talking_heads.proj_w."),
             false => rekey,
-        };
-        rekey
-            .exact("gamma_1", "attn_layer_scale")
-            .exact("gamma_2", "mlp_layer_scale")
-            .rename("mlp.fc1.", "mlp.linear1.")
-            .rename("mlp.fc2.", "mlp.linear2.")
+        }
     };
     Rekey::keep_rest()
         .rename("patch_embed.proj.", "patch_embed.projection.")

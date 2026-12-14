@@ -14,7 +14,10 @@ use crate::{
         mlp::TransformerFeedForward,
         models::vision_encoder::VisionEncoderModel,
     },
-    burner::module::CanonicalKeys,
+    burner::module::{
+        CanonicalKeys,
+        Rekey,
+    },
     data::formats::{
         NamedTensorsApplied,
         split_rows,
@@ -27,18 +30,15 @@ use crate::{
 };
 
 /// Loads tensors named as timm's `VisionTransformer` state dict into
-/// `model`: the fused `qkv` projections split by rows ([`vit_row_splits`]),
-/// then [`Rekey::apply_to`](crate::burner::module::Rekey::apply_to) under
-/// [`vit_rekey`] and the model's canonical map; for a model whose MLP is
-/// gated, [`vit_gated_row_splits`] and [`vit_gated_rekey`]. A checkpoint in
-/// `OpenAI` CLIP's layout ([`is_openai_clip`]) goes through
-/// [`load_openai_clip_tensors`] instead, as timm's `checkpoint_filter_fn`
-/// converts it.
+/// `model`: [`load_vit_kin_tensors`] under [`vit_rekey`]; for a model whose
+/// MLP is gated, the same under [`vit_gated_row_splits`] and
+/// [`vit_gated_rekey`]. A checkpoint in `OpenAI` CLIP's layout
+/// ([`is_openai_clip`]) goes through [`load_openai_clip_tensors`] instead, as
+/// timm's `checkpoint_filter_fn` converts it.
 ///
 /// # Errors
-/// As [`split_rows`], and as
-/// [`Rekey::apply_to`](crate::burner::module::Rekey::apply_to) when the
-/// checkpoint does not load into the model.
+/// As [`split_rows`], and as [`Rekey::apply_to`] when the checkpoint does not
+/// load into the model.
 pub fn load_vit_tensors(
     model: &mut VisionEncoderModel,
     tensors: impl IntoIterator<Item = PackTensor>,
@@ -52,13 +52,30 @@ pub fn load_vit_tensors(
         .decoder()
         .and_then(|stack| stack.layers.first())
         .is_some_and(|layer| matches!(layer.mlp.branch, TransformerFeedForward::Gated(_)));
-    let (tensors, rekey) = match gated {
-        true => (
-            split_rows(tensors, &vit_gated_row_splits())?,
-            vit_gated_rekey(),
-        ),
-        false => (split_rows(tensors, &vit_row_splits())?, vit_rekey()),
-    };
+    if !gated {
+        return load_vit_kin_tensors(model, tensors, vit_rekey());
+    }
+    let tensors = split_rows(tensors, &vit_gated_row_splits())?;
+    vit_gated_rekey()
+        .then(model.canonical_rekey())
+        .apply_to(model, tensors)
+}
+
+/// Loads tensors named as a timm `ViT` kin's state dict (`ViT`'s own, or
+/// `BEiT`'s, `CaiT`'s, `XCiT`'s) into `model`: the fused `qkv` projections
+/// split by rows ([`vit_row_splits`]), then [`Rekey::apply_to`] under the
+/// family's `rekey` and the model's canonical map. The one tensor load the
+/// kin share; each family's `load_{kit}_tensors` names its rekey.
+///
+/// # Errors
+/// As [`split_rows`], and as [`Rekey::apply_to`] when the checkpoint does not
+/// load into the model.
+pub fn load_vit_kin_tensors(
+    model: &mut VisionEncoderModel,
+    tensors: impl IntoIterator<Item = PackTensor>,
+    rekey: Rekey,
+) -> BunsenResult<NamedTensorsApplied> {
+    let tensors = split_rows(tensors, &vit_row_splits())?;
     rekey.then(model.canonical_rekey()).apply_to(model, tensors)
 }
 

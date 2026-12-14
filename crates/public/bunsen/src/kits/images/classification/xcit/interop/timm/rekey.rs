@@ -2,7 +2,10 @@
 
 use alloc::format;
 
-use crate::burner::module::Rekey;
+use crate::{
+    burner::module::Rekey,
+    kits::images::classification::vit::interop::timm::vit_block_rekey,
+};
 
 /// timm's `Xcit` names, after the vit kit's
 /// [`vit_row_splits`](crate::kits::images::classification::vit::interop::timm::vit_row_splits),
@@ -27,8 +30,10 @@ use crate::burner::module::Rekey;
 /// | `norm` | `class_tail.norm` |
 /// | `head` | `head.fc` |
 ///
-/// The batch norms' `num_batches_tracked` are dropped (the model has no
-/// such count); anything else is kept as it is, for the load to report.
+/// A class block's map is the vit kit's [`vit_block_rekey`], with `XCiT`'s
+/// layer-scale names. The batch norms' `num_batches_tracked` are dropped (the
+/// model has no such count); anything else is kept as it is, for the load to
+/// report.
 ///
 /// ```rust
 /// use bunsen::kits::images::classification::xcit::interop::timm::xcit_rekey;
@@ -62,17 +67,9 @@ pub fn xcit_rekey() -> Rekey {
         .exact("gamma1", "attn.scale")
         .exact("gamma3", "local.scale")
         .exact("gamma2", "mlp.scale");
-    let class_block = Rekey::keep_rest()
-        .rename("norm1.", "attn_norm.")
-        .rename("norm2.", "mlp_norm.")
-        .rename("attn.q.", "attn.c_q.")
-        .rename("attn.k.", "attn.c_k.")
-        .rename("attn.v.", "attn.c_v.")
-        .rename("attn.proj.", "attn.c_proj.")
+    let class_block = vit_block_rekey()
         .exact("gamma1", "attn_layer_scale")
-        .exact("gamma2", "mlp_layer_scale")
-        .rename("mlp.fc1.", "mlp.linear1.")
-        .rename("mlp.fc2.", "mlp.linear2.");
+        .exact("gamma2", "mlp_layer_scale");
     // timm's `proj` interleaves the stem's convs with their activations: its
     // `2i`th entry is conv `i` (`.0`) and its norm (`.1`).
     let stem = (0..4).fold(
