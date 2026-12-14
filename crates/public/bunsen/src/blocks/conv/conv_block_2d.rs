@@ -218,6 +218,38 @@ impl ConvBlock2dMeta for ConvBlock2dConfig {
 }
 
 impl ConvBlock2dConfig {
+    /// A bias-free `kernel x kernel` conv from `channels[0]` to
+    /// `channels[1]` at `stride`, padded `kernel / 2` on every side; no norm,
+    /// and no activation.
+    ///
+    /// The padding keeps an odd kernel's size at stride 1 and halves it,
+    /// rounding up, at stride 2.
+    ///
+    /// ```
+    /// use bunsen::blocks::conv::{
+    ///     ConvBlock2dConfig,
+    ///     ConvBlock2dMeta,
+    /// };
+    ///
+    /// let block = ConvBlock2dConfig::padded([8, 16], 3, 2);
+    /// assert_eq!(block.try_output_resolution([7, 8]).unwrap(), [4, 4]);
+    /// ```
+    pub fn padded(
+        channels: [usize; 2],
+        kernel: usize,
+        stride: usize,
+    ) -> Self {
+        let pad = kernel / 2;
+        Self::new(
+            Conv2dConfig::new(channels, [kernel, kernel])
+                .with_stride([stride, stride])
+                .with_padding(PaddingConfig2d::Explicit(pad, pad, pad, pad))
+                .with_bias(false),
+        )
+        .with_norm(None)
+        .with_act(None)
+    }
+
     /// Adjust the norm features to match the conv output size.
     ///
     /// [`Self::init`] does this automatically.
@@ -633,6 +665,7 @@ mod tests {
         blocks::norm::BunsenLayerNormConfig,
         errors::testing::ErrorMatcher,
         support::testing::{
+            assert_config_eq,
             cpu_device,
             seeded_tensor,
         },
@@ -679,6 +712,27 @@ mod tests {
         assert_eq!(config.out_channels(), 4);
         assert_eq!(config.groups(), 1);
         assert_eq!(config.stride(), [2, 2]);
+    }
+
+    /// `padded` is a bias-free conv at the stride, padded `kernel / 2` on
+    /// every side, with no norm and no activation.
+    #[test]
+    fn test_padded() {
+        for (kernel, stride) in [(1, 1), (3, 1), (3, 2), (4, 2), (5, 1)] {
+            let pad = kernel / 2;
+            assert_config_eq(
+                &format!("kernel {kernel}, stride {stride}"),
+                &ConvBlock2dConfig::padded([2, 4], kernel, stride),
+                &ConvBlock2dConfig::new(
+                    Conv2dConfig::new([2, 4], [kernel, kernel])
+                        .with_stride([stride, stride])
+                        .with_padding(PaddingConfig2d::Explicit(pad, pad, pad, pad))
+                        .with_bias(false),
+                )
+                .with_norm(None)
+                .with_act(None),
+            );
+        }
     }
 
     /// `try_output_resolution` follows true conv arithmetic per dimension

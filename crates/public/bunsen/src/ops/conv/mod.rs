@@ -22,7 +22,9 @@
 //!   that does not fit the padded input, with a
 //!   [`ConstraintError`](crate::errors::ConstraintError) naming the geometry;
 //!   its twin without `try_` panics instead. [`stride_div_output_resolution`]
-//!   is the downsample-by-stride shortcut.
+//!   is the downsample-by-stride shortcut. [`try_pool1d_output_size`] and
+//!   [`try_pool_output_resolution`] are the pools' form: padding at each end
+//!   (burn's SAME among it), dilation, and torch's ceil mode.
 //! - **Padding.** [`get_square_conv2d_padding`] and
 //!   [`build_square_conv2d_padding_config`] give the symmetric padding for a
 //!   square kernel. [`get_same_padding`] and [`pad_same`] give TensorFlow-style
@@ -65,6 +67,7 @@ mod conv_shape;
 mod conv_variants;
 mod midpoint_filter;
 mod patch_conv;
+mod pool_shape;
 mod same_padding;
 mod unfold_conv;
 mod weight_std;
@@ -75,6 +78,7 @@ pub use conv_shape::*;
 pub use conv_variants::*;
 pub use midpoint_filter::*;
 pub use patch_conv::*;
+pub use pool_shape::*;
 pub use same_padding::*;
 pub use unfold_conv::*;
 pub use weight_std::*;

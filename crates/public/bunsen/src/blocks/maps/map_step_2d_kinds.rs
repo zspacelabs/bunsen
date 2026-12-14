@@ -1,15 +1,10 @@
 //! `MapStep2dMeta` for each step kind's config and module.
 
-use alloc::format;
-
-use burn::nn::{
-    PaddingConfig2d,
-    pool::{
-        AvgPool2d,
-        AvgPool2dConfig,
-        MaxPool2d,
-        MaxPool2dConfig,
-    },
+use burn::nn::pool::{
+    AvgPool2d,
+    AvgPool2dConfig,
+    MaxPool2d,
+    MaxPool2dConfig,
 };
 
 use crate::{
@@ -73,7 +68,7 @@ use crate::{
         BunsenResult,
         ConstraintError,
     },
-    ops::conv::get_same_padding,
+    ops::conv::try_pool_output_resolution,
 };
 
 /// Implements [`MapStep2dMeta`] for each listed type from one set of
@@ -123,143 +118,6 @@ macro_rules! step_meta {
     };
 }
 
-/// One axis' pool output length: `size` padded by `before` and `after`,
-/// windows of `kernel` taps `dilation` apart, `stride` apart; in ceil mode a
-/// last partial window counts unless it starts in the end padding. `None` when
-/// no window fits, or for a zero kernel or stride.
-fn pool_output_length(
-    size: usize,
-    kernel: usize,
-    stride: usize,
-    [before, after]: [usize; 2],
-    dilation: usize,
-    ceil_mode: bool,
-) -> Option<usize> {
-    if stride == 0 {
-        return None;
-    }
-    let span = dilation * kernel.checked_sub(1)? + 1;
-    let free = (size + before + after).checked_sub(span)?;
-    let out = if ceil_mode {
-        free.div_ceil(stride) + 1
-    } else {
-        free / stride + 1
-    };
-    Some(if ceil_mode && (out - 1) * stride >= size + before {
-        out - 1
-    } else {
-        out
-    })
-}
-
-/// A pool's `[before, after]` padding on each axis, for an input
-/// resolution.
-fn pool_padding(
-    padding: &PaddingConfig2d,
-    kernel: [usize; 2],
-    stride: [usize; 2],
-    dilation: [usize; 2],
-    input_resolution: [usize; 2],
-) -> [[usize; 2]; 2] {
-    match padding {
-        PaddingConfig2d::Valid => [[0, 0]; 2],
-        PaddingConfig2d::Explicit(top, left, bottom, right) => [[*top, *bottom], [*left, *right]],
-        PaddingConfig2d::Same => core::array::from_fn(|d| {
-            let total = get_same_padding(input_resolution[d], kernel[d], stride[d], dilation[d]);
-            [total / 2, total - total / 2]
-        }),
-    }
-}
-
-/// A pool's output resolution; a zero kernel or stride refused.
-fn pool_resolution(
-    padding: &PaddingConfig2d,
-    kernel: [usize; 2],
-    stride: [usize; 2],
-    dilation: [usize; 2],
-    ceil_mode: bool,
-    input_resolution: [usize; 2],
-) -> BunsenResult<[usize; 2]> {
-    if kernel.contains(&0) {
-        return Err(ConstraintError::zero_or_empty("MapStep2d", "pool.kernel_size").into());
-    }
-    if stride.contains(&0) {
-        return Err(ConstraintError::zero_or_empty("MapStep2d", "pool.strides").into());
-    }
-    let pads = pool_padding(padding, kernel, stride, dilation, input_resolution);
-    let mut out = [0; 2];
-    for d in 0..2 {
-        out[d] = pool_output_length(
-            input_resolution[d],
-            kernel[d],
-            stride[d],
-            pads[d],
-            dilation[d],
-            ceil_mode,
-        )
-        .ok_or_else(|| {
-            ConstraintError::custom(
-                "MapStep2d",
-                "pool",
-                format!(
-                    "a {kernel:?} pool window (dilation {dilation:?}) does not fit the padded \
-                     {input_resolution:?} input"
-                ),
-            )
-        })?;
-    }
-    Ok(out)
-}
-
-/// A blur's output resolution: the input reflect-padded on each side, then
-/// a `filt_size` window at the stride; a side under 2 or a zero stride
-/// refused.
-fn blur_resolution(
-    blur: &impl BlurPool2dMeta,
-    input_resolution: [usize; 2],
-) -> BunsenResult<[usize; 2]> {
-    if blur.filt_size() < 2 {
-        return Err(ConstraintError::out_of_range(
-            "MapStep2d",
-            "blur.filt_size",
-            blur.filt_size(),
-            ">= 2",
-        )
-        .into());
-    }
-    if blur.stride() == 0 {
-        return Err(ConstraintError::zero_or_empty("MapStep2d", "blur.stride").into());
-    }
-    let pad = blur.padding();
-    let mut out = [0; 2];
-    for d in 0..2 {
-        out[d] = (input_resolution[d] > pad)
-            .then(|| {
-                pool_output_length(
-                    input_resolution[d],
-                    blur.filt_size(),
-                    blur.stride(),
-                    [pad, pad],
-                    1,
-                    false,
-                )
-            })
-            .flatten()
-            .ok_or_else(|| {
-                ConstraintError::custom(
-                    "MapStep2d",
-                    "blur",
-                    format!(
-                        "a {input_resolution:?} input is too small for the blur's reflect \
-                         padding of {pad} and side of {}",
-                        blur.filt_size()
-                    ),
-                )
-            })?;
-    }
-    Ok(out)
-}
-
 /// A norm-and-activation step's channels: its norm's features, or any for
 /// the identity (which has none).
 fn norm_act_channels(features: usize) -> Option<usize> {
@@ -291,13 +149,13 @@ step_meta!([MaxPool2dConfig] |s| {
     in_channels: None,
     out_channels_for(c): c,
     stride: s.strides,
-    try_output_resolution(r): pool_resolution(
-        &s.padding,
+    try_output_resolution(r): try_pool_output_resolution(
+        r,
         s.kernel_size,
         s.strides,
+        &s.padding,
         s.dilation,
         s.ceil_mode,
-        r,
     ),
 });
 
@@ -305,13 +163,13 @@ step_meta!([MaxPool2d] |s| {
     in_channels: None,
     out_channels_for(c): c,
     stride: s.stride,
-    try_output_resolution(r): pool_resolution(
-        &s.padding,
+    try_output_resolution(r): try_pool_output_resolution(
+        r,
         s.kernel_size,
         s.stride,
+        &s.padding,
         s.dilation,
         s.ceil_mode,
-        r,
     ),
 });
 
@@ -319,13 +177,13 @@ step_meta!([AvgPool2dConfig] |s| {
     in_channels: None,
     out_channels_for(c): c,
     stride: s.strides,
-    try_output_resolution(r): pool_resolution(
-        &s.padding,
+    try_output_resolution(r): try_pool_output_resolution(
+        r,
         s.kernel_size,
         s.strides,
+        &s.padding,
         [1, 1],
         s.ceil_mode,
-        r,
     ),
 });
 
@@ -333,13 +191,13 @@ step_meta!([AvgPool2d] |s| {
     in_channels: None,
     out_channels_for(c): c,
     stride: s.stride,
-    try_output_resolution(r): pool_resolution(
-        &s.padding,
+    try_output_resolution(r): try_pool_output_resolution(
+        r,
         s.kernel_size,
         s.stride,
+        &s.padding,
         [1, 1],
         s.ceil_mode,
-        r,
     ),
 });
 
@@ -354,7 +212,7 @@ step_meta!([BlurPool2dConfig, BlurPool2d] |s| {
     in_channels: None,
     out_channels_for(c): c,
     stride: [BlurPool2dMeta::stride(s); 2],
-    try_output_resolution(r): blur_resolution(s, r),
+    try_output_resolution(r): BlurPool2dMeta::try_output_resolution(s, r),
 });
 
 step_meta!([MapDrop2dConfig, MapDrop2d] |s| {
