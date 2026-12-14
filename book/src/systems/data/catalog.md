@@ -34,7 +34,11 @@ and a kind:
   base layer, and builds state them; a tag's declaration is its type.
 
 Names are looked up by shorter spellings too (`qwen3-0.6b`), and an alias
-is another name for one entry.
+is another name for one entry. A namespace that declares an entry of its own
+name yields its bare name to that entry: `olmicro` is the template class
+`allenai/olmicro/olmicro`, and `allenai/olmicro` the namespace. A spelling that
+still matches more than one entry is refused, and the error names each match by
+a spelling that finds it alone.
 
 ## The built-in catalog
 
