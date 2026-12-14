@@ -7,12 +7,14 @@ use burn::{
 
 use crate::{
     errors::{
+        BunsenError,
         BunsenResult,
         ConstraintError,
         Rule,
         WithOkOrPanic,
     },
     ops::images::{
+        source_maps::SourceFrame,
         try_center_crop_or_pad,
         try_normalize,
     },
@@ -200,6 +202,83 @@ pub struct ImageGeometry {
 }
 
 impl ImageGeometry {
+    /// Checks a batch's geometries: one per image.
+    ///
+    /// See the [errors convention](crate::errors#convention-try_x-and-x).
+    ///
+    /// # Arguments
+    /// - `owner`: who checks (a driver), naming the [`ConstraintError`]'s
+    ///   owner.
+    /// - `geometry`: each image's geometry.
+    /// - `batch`: the batch's image count.
+    ///
+    /// # Errors
+    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`ConstraintError`] cause on `geometry`, for a geometry count other
+    /// than `batch`.
+    pub fn try_check_batch(
+        owner: &'static str,
+        geometry: &[Self],
+        batch: usize,
+    ) -> BunsenResult<()> {
+        if geometry.len() == batch {
+            return Ok(());
+        }
+        Err(ConstraintError::new(
+            owner,
+            "geometry",
+            Rule::Relation {
+                lhs: ("geometries".into(), geometry.len().to_string()),
+                op: "==",
+                rhs: ("images".into(), batch.to_string()),
+            },
+        )
+        .into())
+    }
+
+    /// The image's offset in the input, `[y, x]`, for an image its transform
+    /// did not crop: a map of the whole source needs all of it.
+    ///
+    /// See the [errors convention](crate::errors#convention-try_x-and-x).
+    ///
+    /// # Arguments
+    /// - `what`: what needs the whole source (`"depth map"`), naming it in the
+    ///   error.
+    ///
+    /// # Errors
+    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// negative offset: an image its transform cropped.
+    pub fn try_uncropped_offset(
+        &self,
+        what: &str,
+    ) -> BunsenResult<[usize; 2]> {
+        let [y, x] = self.offset;
+        if y < 0 || x < 0 {
+            return Err(BunsenError::unsupported(format!(
+                "a {what} of an image its transform cropped (offset {:?})",
+                self.offset
+            )));
+        }
+        Ok([y as usize, x as usize])
+    }
+
+    /// The image's [`SourceFrame`] in an input of `input` (`[height,
+    /// width]`): its content the resized image at `content_offset` (its
+    /// [`try_uncropped_offset`](Self::try_uncropped_offset)), its size the
+    /// source's.
+    pub fn frame(
+        &self,
+        input: [usize; 2],
+        content_offset: [usize; 2],
+    ) -> SourceFrame {
+        SourceFrame {
+            input,
+            content_offset,
+            content_size: self.resized,
+            size: self.source,
+        }
+    }
+
     /// Corners `x1, y1, x2, y2` in input pixels, in source pixels: less the
     /// offset, over the resized-to-source ratio on each axis, clipped to the
     /// source image.
@@ -729,5 +808,43 @@ mod tests {
             assert_eq!(ImageInterpolation::from_timm_name(f.timm_name()), Some(f));
         }
         assert_eq!(ImageInterpolation::from_timm_name("random"), None);
+    }
+
+    /// A letterboxed image's frame is its resized span at its offset; a
+    /// cropped image has no uncropped offset; a batch needs one geometry per
+    /// image.
+    #[test]
+    fn test_geometry_frames() {
+        let letterboxed = ImageGeometry {
+            source: [20, 30],
+            resized: [21, 32],
+            offset: [5, 0],
+            input: [32, 32],
+        };
+        let offset = letterboxed.try_uncropped_offset("class map").unwrap();
+        assert_eq!(offset, [5, 0]);
+        assert_eq!(
+            letterboxed.frame([32, 32], offset),
+            SourceFrame {
+                input: [32, 32],
+                content_offset: [5, 0],
+                content_size: [21, 32],
+                size: [20, 30],
+            }
+        );
+        let cropped = ImageGeometry {
+            offset: [-2, 0],
+            ..letterboxed
+        };
+        ErrorMatcher::unsupported()
+            .message_contains("a depth map of an image its transform cropped")
+            .assert_err(&cropped.try_uncropped_offset("depth map"));
+
+        let geometry = [letterboxed, cropped];
+        assert!(ImageGeometry::try_check_batch("test", &geometry, 2).is_ok());
+        ErrorMatcher::illegal()
+            .constraint("test", "geometry")
+            .message_contains("geometries (1) must be == images (2)")
+            .assert_err(&ImageGeometry::try_check_batch("test", &geometry[..1], 2));
     }
 }

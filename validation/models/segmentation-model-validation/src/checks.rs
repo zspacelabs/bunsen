@@ -195,7 +195,7 @@ pub fn check_photo(
     input: Tensor<4>,
     tol: &Tolerances,
 ) -> Worst {
-    let segmentation = card.segmentation.as_ref().expect("a segmentation card");
+    let segmentation = card.segmentation();
     let mut dense = model.forward_dense(input.clone());
     let [logits]: [Tensor<4>; 1] = dense
         .take(&segmentation.class_set)
@@ -259,7 +259,7 @@ pub fn check_card(
     let labels = card.labels.as_ref().expect("labels");
     let names: Vec<&str> = (0..labels.len()).map(|i| labels.name(i)).collect();
     assert_eq!(names, fixture.names, "{row}: the class names");
-    let segmentation = card.segmentation.as_ref().expect("a segmentation card");
+    let segmentation = card.segmentation();
     assert_eq!(
         model
             .dense_set_strides(&segmentation.class_set)

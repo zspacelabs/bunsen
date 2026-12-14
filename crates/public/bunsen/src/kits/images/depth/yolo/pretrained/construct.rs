@@ -65,6 +65,6 @@ impl ImageKitContract for YoloDepthEstimatorContractConfig {
         card: ImageModelCard,
         _loaded: &LoadedResourceSet,
     ) -> BunsenResult<ImageModelCard> {
-        Ok(card.with_depth(Some(self.depth_card())))
+        Ok(card.with_task(self.depth_card()))
     }
 }

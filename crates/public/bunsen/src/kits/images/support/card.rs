@@ -2,10 +2,15 @@
 //! decode.
 
 use alloc::{
-    string::String,
+    format,
+    string::{
+        String,
+        ToString,
+    },
     vec,
     vec::Vec,
 };
+use core::mem::discriminant;
 
 use super::{
     labels::ImageLabelSet,
@@ -13,8 +18,11 @@ use super::{
 };
 use crate::{
     errors::{
+        BunsenError,
+        BunsenErrorKind,
         BunsenResult,
         ConstraintError,
+        Rule,
         WithOkOrPanic,
     },
     ops::images::boxes::{
@@ -179,14 +187,50 @@ pub const LABEL_NAMES: &str = "label_names";
 /// [`ImageEvalTransformConfig`], as it serializes.
 pub const EVAL_TRANSFORM: &str = "eval_transform";
 
-/// What a pretrained image model comes with, beside its weights: the eval
-/// transform its images go through, the labels of its classes, and, for a
-/// detector or a semantic segmenter, how its outputs become detections or
-/// class maps.
+/// One task a pretrained image model's outputs serve, and how they serve it:
+/// an [`ImageModelCard`] holds one per task.
 ///
-/// A build states them: its [`EVAL_TRANSFORM`] argument, else its timm
-/// `config.json`'s `pretrained_cfg` (bound as `config`), else the transform's
-/// defaults; its [`LABELS`] and [`LABEL_NAMES`] resources, else no labels.
+/// Each task bunsen decodes is a variant; keypoints and rotated boxes, when
+/// it decodes them, join as variants of their own.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ImageTaskCard {
+    /// A detector's decode and selection.
+    Detection(ImageDetectionCard),
+
+    /// A semantic segmenter's class maps.
+    Segmentation(ImageSegmentationCard),
+
+    /// A depth model's depth maps.
+    Depth(ImageDepthCard),
+}
+
+impl From<ImageDetectionCard> for ImageTaskCard {
+    fn from(card: ImageDetectionCard) -> Self {
+        Self::Detection(card)
+    }
+}
+
+impl From<ImageSegmentationCard> for ImageTaskCard {
+    fn from(card: ImageSegmentationCard) -> Self {
+        Self::Segmentation(card)
+    }
+}
+
+impl From<ImageDepthCard> for ImageTaskCard {
+    fn from(card: ImageDepthCard) -> Self {
+        Self::Depth(card)
+    }
+}
+
+/// What a pretrained image model comes with, beside its weights: the eval
+/// transform its images go through, the labels of its classes, and, per task
+/// its outputs serve (a detector's, a semantic segmenter's, a depth model's),
+/// how they become its predictions.
+///
+/// A build states the transform and the labels: its [`EVAL_TRANSFORM`]
+/// argument, else its timm `config.json`'s `pretrained_cfg` (bound as
+/// `config`), else the transform's defaults; its [`LABELS`] and
+/// [`LABEL_NAMES`] resources, else no labels. A kit states the tasks.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ImageModelCard {
     /// The eval transform the model's images go through.
@@ -195,53 +239,160 @@ pub struct ImageModelCard {
     /// The classes' labels, when the build binds them.
     pub labels: Option<ImageLabelSet>,
 
-    /// A detector's decode and selection; `None` for other models.
-    pub detection: Option<ImageDetectionCard>,
+    /// The tasks the model's outputs serve, at most one of each kind; none
+    /// for a classifier or an encoder.
+    pub tasks: Vec<ImageTaskCard>,
+}
 
-    /// A semantic segmenter's class maps; `None` for other models.
-    pub segmentation: Option<ImageSegmentationCard>,
-
-    /// A depth model's depth maps; `None` for other models.
-    pub depth: Option<ImageDepthCard>,
+/// The `Unsupported` error of a card with no `task` task.
+fn no_task(task: &str) -> BunsenError {
+    BunsenError::unsupported(format!("a card with no {task} task"))
 }
 
 impl ImageModelCard {
-    /// A card with `transform` and no labels.
+    /// A card with `transform`, no labels and no tasks.
     pub fn new(transform: ImageEvalTransformConfig) -> Self {
         Self {
             transform,
             labels: None,
-            detection: None,
-            segmentation: None,
-            depth: None,
+            tasks: Vec::new(),
         }
     }
 
-    /// The card with `detection`.
-    pub fn with_detection(
-        self,
-        detection: Option<ImageDetectionCard>,
+    /// The card with `task`, in place of its task of the same kind, if it has
+    /// one.
+    pub fn with_task(
+        mut self,
+        task: impl Into<ImageTaskCard>,
     ) -> Self {
-        Self { detection, ..self }
-    }
-
-    /// The card with `segmentation`.
-    pub fn with_segmentation(
-        self,
-        segmentation: Option<ImageSegmentationCard>,
-    ) -> Self {
-        Self {
-            segmentation,
-            ..self
+        let task = task.into();
+        match self
+            .tasks
+            .iter_mut()
+            .find(|t| discriminant(*t) == discriminant(&task))
+        {
+            Some(slot) => *slot = task,
+            None => self.tasks.push(task),
         }
+        self
     }
 
-    /// The card with `depth`.
-    pub fn with_depth(
-        self,
-        depth: Option<ImageDepthCard>,
-    ) -> Self {
-        Self { depth, ..self }
+    /// Its detection task: a detector's decode and selection.
+    ///
+    /// See the [errors convention](crate::errors#convention-try_x-and-x).
+    ///
+    /// # Errors
+    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// card with no detection task.
+    pub fn try_detection(&self) -> BunsenResult<&ImageDetectionCard> {
+        self.tasks
+            .iter()
+            .find_map(|t| match t {
+                ImageTaskCard::Detection(card) => Some(card),
+                _ => None,
+            })
+            .ok_or_else(|| no_task("detection"))
+    }
+
+    /// Its detection task: a detector's decode and selection.
+    ///
+    /// # Panics
+    /// As [`try_detection`](Self::try_detection) errs.
+    pub fn detection(&self) -> &ImageDetectionCard {
+        self.try_detection().ok_or_panic()
+    }
+
+    /// Its detection task, mutably: a caller choosing its mode or adjusting
+    /// its selection.
+    ///
+    /// # Errors
+    /// As [`try_detection`](Self::try_detection).
+    pub fn try_detection_mut(&mut self) -> BunsenResult<&mut ImageDetectionCard> {
+        self.tasks
+            .iter_mut()
+            .find_map(|t| match t {
+                ImageTaskCard::Detection(card) => Some(card),
+                _ => None,
+            })
+            .ok_or_else(|| no_task("detection"))
+    }
+
+    /// Its segmentation task: a semantic segmenter's class maps.
+    ///
+    /// See the [errors convention](crate::errors#convention-try_x-and-x).
+    ///
+    /// # Errors
+    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// card with no segmentation task.
+    pub fn try_segmentation(&self) -> BunsenResult<&ImageSegmentationCard> {
+        self.tasks
+            .iter()
+            .find_map(|t| match t {
+                ImageTaskCard::Segmentation(card) => Some(card),
+                _ => None,
+            })
+            .ok_or_else(|| no_task("segmentation"))
+    }
+
+    /// Its segmentation task: a semantic segmenter's class maps.
+    ///
+    /// # Panics
+    /// As [`try_segmentation`](Self::try_segmentation) errs.
+    pub fn segmentation(&self) -> &ImageSegmentationCard {
+        self.try_segmentation().ok_or_panic()
+    }
+
+    /// Its segmentation task, mutably.
+    ///
+    /// # Errors
+    /// As [`try_segmentation`](Self::try_segmentation).
+    pub fn try_segmentation_mut(&mut self) -> BunsenResult<&mut ImageSegmentationCard> {
+        self.tasks
+            .iter_mut()
+            .find_map(|t| match t {
+                ImageTaskCard::Segmentation(card) => Some(card),
+                _ => None,
+            })
+            .ok_or_else(|| no_task("segmentation"))
+    }
+
+    /// Its depth task: a depth model's depth maps.
+    ///
+    /// See the [errors convention](crate::errors#convention-try_x-and-x).
+    ///
+    /// # Errors
+    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// card with no depth task.
+    pub fn try_depth(&self) -> BunsenResult<&ImageDepthCard> {
+        self.tasks
+            .iter()
+            .find_map(|t| match t {
+                ImageTaskCard::Depth(card) => Some(card),
+                _ => None,
+            })
+            .ok_or_else(|| no_task("depth"))
+    }
+
+    /// Its depth task: a depth model's depth maps.
+    ///
+    /// # Panics
+    /// As [`try_depth`](Self::try_depth) errs.
+    pub fn depth(&self) -> &ImageDepthCard {
+        self.try_depth().ok_or_panic()
+    }
+
+    /// Its depth task, mutably.
+    ///
+    /// # Errors
+    /// As [`try_depth`](Self::try_depth).
+    pub fn try_depth_mut(&mut self) -> BunsenResult<&mut ImageDepthCard> {
+        self.tasks
+            .iter_mut()
+            .find_map(|t| match t {
+                ImageTaskCard::Depth(card) => Some(card),
+                _ => None,
+            })
+            .ok_or_else(|| no_task("depth"))
     }
 
     /// The card with `labels`.
@@ -272,8 +423,6 @@ impl ImageModelCard {
         model: &crate::data::builds::BuildRef,
         loaded: &crate::data::resources::LoadedResourceSet,
     ) -> crate::errors::BunsenResult<Self> {
-        use crate::errors::BunsenError;
-
         let transform = match model.stated::<ImageEvalTransformConfig>(EVAL_TRANSFORM)? {
             Some(transform) => transform,
             None => match loaded.get(crate::data::builds::CONFIG) {
@@ -295,13 +444,44 @@ impl ImageModelCard {
             }
             None => None,
         };
-        Ok(Self {
-            transform,
-            labels,
-            detection: None,
-            segmentation: None,
-            depth: None,
-        })
+        Ok(Self::new(transform).with_labels(labels))
+    }
+
+    /// Checks the card against a head of `classes` classes: its labels, when
+    /// it has some, name each class.
+    ///
+    /// See the [errors convention](crate::errors#convention-try_x-and-x).
+    ///
+    /// # Arguments
+    /// - `owner`: who checks (a driver, a loader), naming the
+    ///   [`ConstraintError`]'s owner.
+    /// - `classes`: the head's class count.
+    ///
+    /// # Errors
+    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+    /// with a [`ConstraintError`] cause on `card.labels`, for labels of
+    /// another count (a build binding the wrong `ImageNet` subset, a release
+    /// file of another head).
+    pub fn try_check_classes(
+        &self,
+        owner: &'static str,
+        classes: usize,
+    ) -> BunsenResult<()> {
+        match &self.labels {
+            Some(labels) if labels.len() != classes => Err(BunsenError::from_cause(
+                BunsenErrorKind::InvalidResource,
+                ConstraintError::new(
+                    owner,
+                    "card.labels",
+                    Rule::Relation {
+                        lhs: ("labels".into(), labels.len().to_string()),
+                        op: "==",
+                        rhs: ("classes".into(), classes.to_string()),
+                    },
+                ),
+            )),
+            _ => Ok(()),
+        }
     }
 
     /// The card, checked against a head of `n_classes` classes: its labels,
@@ -310,22 +490,13 @@ impl ImageModelCard {
     /// See the [errors convention](crate::errors#convention-try_x-and-x).
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
-    /// for labels of another count (a build binding the wrong `ImageNet`
-    /// subset).
+    /// As [`try_check_classes`](Self::try_check_classes).
     pub fn try_for_classes(
         self,
         n_classes: usize,
-    ) -> crate::errors::BunsenResult<Self> {
-        match &self.labels {
-            Some(labels) if labels.len() != n_classes => {
-                Err(crate::errors::BunsenError::invalid_resource(format!(
-                    "{} labels for a head of {n_classes} classes",
-                    labels.len()
-                )))
-            }
-            _ => Ok(self),
-        }
+    ) -> BunsenResult<Self> {
+        self.try_check_classes("try_for_classes", n_classes)?;
+        Ok(self)
     }
 }
 
@@ -339,8 +510,8 @@ pub struct ImageModelConstruct<M> {
     /// The model, its weights loaded.
     pub model: M,
 
-    /// The model's card: its eval transform, its labels, and its task's
-    /// decode (a detector's, a segmenter's, a depth model's), if any.
+    /// The model's card: its eval transform, its labels, and its tasks'
+    /// decodes (a detector's, a segmenter's, a depth model's), if any.
     pub card: ImageModelCard,
 }
 
@@ -405,17 +576,64 @@ mod tests {
     }
 
     /// Labels must name the head's classes; a card without labels fits any
-    /// head.
+    /// head. Both checks refuse with one kind.
     #[test]
     fn test_try_for_classes() {
         let card = ImageModelCard::new(ImageEvalTransformConfig::new());
         assert!(card.clone().try_for_classes(7).is_ok());
+        assert!(card.try_check_classes("test", 7).is_ok());
         let labelled =
             card.with_labels(Some(ImageLabelSet::try_parse("n01\nn02\n", None).unwrap()));
         assert!(labelled.clone().try_for_classes(2).is_ok());
         ErrorMatcher::invalid_resource()
-            .message_contains("2 labels for a head of 1000 classes")
-            .assert_err(&labelled.try_for_classes(1000));
+            .constraint("try_for_classes", "card.labels")
+            .message_contains("labels (2) must be == classes (1000)")
+            .assert_err(&labelled.clone().try_for_classes(1000));
+        ErrorMatcher::invalid_resource()
+            .constraint("test", "card.labels")
+            .assert_err(&labelled.try_check_classes("test", 3));
+    }
+
+    /// A card holds one task of each kind: another of a kind it has takes
+    /// its place. Each accessor finds its kind's task, or refuses a card
+    /// without one as `Unsupported`.
+    #[test]
+    fn test_tasks() {
+        let depth = |set: &str| ImageDepthCard {
+            depth_set: set.into(),
+            align_corners: true,
+        };
+        let segmentation = ImageSegmentationCard {
+            class_set: "classes".into(),
+        };
+        let mut card = ImageModelCard::new(ImageEvalTransformConfig::new())
+            .with_task(depth("first"))
+            .with_task(segmentation.clone())
+            .with_task(depth("second"));
+        assert!(matches!(
+            card.tasks.as_slice(),
+            [ImageTaskCard::Depth(_), ImageTaskCard::Segmentation(_)]
+        ));
+        assert_eq!(card.depth().depth_set, "second");
+        assert_eq!(card.try_segmentation().unwrap(), &segmentation);
+        card.try_depth_mut().unwrap().depth_set = "third".into();
+        assert_eq!(card.try_depth().unwrap().depth_set, "third");
+        card.try_segmentation_mut().unwrap().class_set = "logits".into();
+        assert_eq!(card.segmentation().class_set, "logits");
+
+        ErrorMatcher::unsupported()
+            .message_contains("no detection task")
+            .assert_err(&card.try_detection());
+        ErrorMatcher::unsupported()
+            .message_contains("no detection task")
+            .assert_err(&card.try_detection_mut());
+        let bare = ImageModelCard::new(ImageEvalTransformConfig::new());
+        ErrorMatcher::unsupported()
+            .message_contains("no depth task")
+            .assert_err(&bare.try_depth());
+        ErrorMatcher::unsupported()
+            .message_contains("no segmentation task")
+            .assert_err(&bare.try_segmentation());
     }
 
     /// A loaded set of the given parts, by key.

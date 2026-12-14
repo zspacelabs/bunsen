@@ -217,7 +217,7 @@ pub fn check_photo(
     input: Tensor<4>,
     tol: &Tolerances,
 ) -> Worst {
-    let depth = card.depth.as_ref().expect("a depth card");
+    let depth = card.depth();
     let mut dense = model.forward_dense(input.clone());
     let [map]: [Tensor<4>; 1] = dense
         .take(&depth.depth_set)
@@ -298,7 +298,7 @@ pub fn check_card(
     card: &ImageModelCard,
     fixture: &RowFixture,
 ) {
-    let depth = card.depth.as_ref().expect("a depth card");
+    let depth = card.depth();
     assert!(depth.align_corners, "{row}: corner-aligned resizes");
     assert_eq!(
         model

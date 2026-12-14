@@ -24,8 +24,6 @@ use crate::{
     errors::{
         BunsenError,
         BunsenResult,
-        ConstraintError,
-        Rule,
     },
     kits::images::support::{
         card::ImageModelCard,
@@ -74,9 +72,9 @@ pub struct Detection {
 /// # Arguments
 ///
 /// - `model`: the detector.
-/// - `card`: its card; its [`detection`](ImageModelCard::detection)'s default
-///   mode says which sets are boxes and classes, how they decode and select,
-///   and which, if any, make masks.
+/// - `card`: its card; its [`try_detection`](ImageModelCard::try_detection)
+///   task's default mode says which sets are boxes and classes, how they decode
+///   and select, and which, if any, make masks.
 /// - `images`: `[batch, channels, height, width]` model inputs.
 /// - `geometry`: where each image landed in its input.
 ///
@@ -88,13 +86,13 @@ pub struct Detection {
 /// # Errors
 ///
 /// - [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a card
-///   with no detection data;
+///   with no detection task;
 /// - [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a detection card
-///   of no modes, a geometry per image of another count, or labels of another
-///   class count;
+///   of no modes, or a geometry per image of another count;
 /// - [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for a
-///   model without the card's sets, a class set of no maps, or mask sets that
-///   do not agree (a prototype set of other than one map, or of another channel
+///   model without the card's sets, a class set of no maps, labels of another
+///   class count ([`ImageModelCard::try_check_classes`]), or mask sets that do
+///   not agree (a prototype set of other than one map, or of another channel
 ///   count than the coefficients');
 /// - the decode's and the selection's.
 pub fn try_detect(
@@ -103,39 +101,18 @@ pub fn try_detect(
     images: Tensor<4>,
     geometry: &[ImageGeometry],
 ) -> BunsenResult<Vec<Vec<Detection>>> {
-    let detection = card
-        .detection
-        .as_ref()
-        .ok_or_else(|| {
-            BunsenError::unsupported("detecting with a card that has no detection decode")
-        })?
-        .try_default_mode()?;
-    let batch = images.dims()[0];
-    if geometry.len() != batch {
-        return Err(ConstraintError::new(
-            "try_detect",
-            "geometry",
-            Rule::Relation {
-                lhs: ("geometries".into(), geometry.len().to_string()),
-                op: "==",
-                rhs: ("images".into(), batch.to_string()),
-            },
-        )
-        .into());
-    }
-    let images_size = [images.dims()[2], images.dims()[3]];
+    let detection = card.try_detection()?.try_default_mode()?;
+    let [batch, _, height, width] = images.dims();
+    ImageGeometry::try_check_batch("try_detect", geometry, batch)?;
     let mut dense = model.forward_dense(images);
-    let mut take = |name: &str| {
-        dense
-            .take(name)
-            .ok_or_else(|| BunsenError::invalid_resource(format!("the model has no {name:?} maps")))
-    };
-    let box_set = take(&detection.box_set)?;
-    let class_maps = take(&detection.class_set)?.maps;
+    let box_set = dense.try_take(&detection.box_set)?;
+    let class_maps = dense.try_take(&detection.class_set)?.maps;
     let mask_maps = match &detection.masks {
         Some(sets) => Some((
-            flatten_levels(&take(&sets.coefficients)?.maps),
-            take(&sets.prototypes)?.maps,
+            flatten_levels(&dense.try_take(&sets.coefficients)?.maps),
+            dense
+                .try_take(&sets.prototypes)?
+                .try_into_single("prototype")?,
         )),
         None => None,
     };
@@ -148,45 +125,23 @@ pub fn try_detect(
             ))
         })?
         .dims()[1];
-    if let Some(labels) = &card.labels
-        && labels.len() != classes
-    {
-        return Err(ConstraintError::new(
-            "try_detect",
-            "card.labels",
-            Rule::Relation {
-                lhs: ("labels".into(), labels.len().to_string()),
-                op: "==",
-                rhs: ("classes".into(), classes.to_string()),
-            },
-        )
-        .into());
-    }
+    card.try_check_classes("try_detect", classes)?;
     let boxes = try_decode_boxes(&box_set.maps, &box_set.strides, &detection.decode)?;
     let scores = sigmoid(flatten_levels(&class_maps));
     let selected = try_select_boxes(boxes, scores, &detection.selection)?;
     let masks: Vec<Vec<Option<InstanceMask>>> = match mask_maps {
-        Some((coefficients, prototypes)) => {
-            let [prototypes]: [Tensor<4>; 1] = prototypes.try_into().map_err(|p: Vec<_>| {
-                BunsenError::invalid_resource(format!(
-                    "a prototype set of one map, not {}",
-                    p.len()
-                ))
-            })?;
-            let input = images_size;
-            selected
-                .iter()
-                .enumerate()
-                .map(|(b, boxes)| {
-                    image_masks(
-                        coefficients.clone().narrow(0, b, 1),
-                        prototypes.clone().narrow(0, b, 1),
-                        boxes,
-                        input,
-                    )
-                })
-                .collect::<BunsenResult<_>>()?
-        }
+        Some((coefficients, prototypes)) => selected
+            .iter()
+            .enumerate()
+            .map(|(b, boxes)| {
+                image_masks(
+                    coefficients.clone().narrow(0, b, 1),
+                    prototypes.clone().narrow(0, b, 1),
+                    boxes,
+                    [height, width],
+                )
+            })
+            .collect::<BunsenResult<_>>()?,
         None => selected
             .iter()
             .map(|b| b.iter().map(|_| None).collect())
@@ -324,11 +279,11 @@ mod tests {
 
         let detections = try_detect(&model, &card, images.clone(), &geometry).unwrap();
 
-        let detection = card.detection.as_ref().unwrap().default_mode();
+        let detection = card.detection().default_mode();
         let mut dense = model.forward_dense(images);
-        let box_set = dense.take("boxes").unwrap();
+        let box_set = dense.try_take("boxes").unwrap();
         let boxes = try_decode_boxes(&box_set.maps, &box_set.strides, &detection.decode).unwrap();
-        let scores = sigmoid(flatten_levels(&dense.take("classes").unwrap().maps));
+        let scores = sigmoid(flatten_levels(&dense.try_take("classes").unwrap().maps));
         let selected = try_select_boxes(boxes, scores, &detection.selection).unwrap();
         assert_eq!(detections.len(), 2);
         for ((got, want), g) in detections.iter().zip(selected).zip(&geometry) {
@@ -380,13 +335,13 @@ mod tests {
 
         let detections = try_detect(&model, &card, images.clone(), &geometry).unwrap();
 
-        let detection = card.detection.as_ref().unwrap().default_mode();
+        let detection = card.detection().default_mode();
         let mut dense = model.forward_dense(images);
-        let box_set = dense.take("boxes").unwrap();
+        let box_set = dense.try_take("boxes").unwrap();
         let boxes = try_decode_boxes(&box_set.maps, &box_set.strides, &detection.decode).unwrap();
-        let scores = sigmoid(flatten_levels(&dense.take("classes").unwrap().maps));
-        let coefficients = flatten_levels(&dense.take("mask_coefficients").unwrap().maps);
-        let prototypes = dense.take("prototypes").unwrap();
+        let scores = sigmoid(flatten_levels(&dense.try_take("classes").unwrap().maps));
+        let coefficients = flatten_levels(&dense.try_take("mask_coefficients").unwrap().maps);
+        let prototypes = dense.try_take("prototypes").unwrap();
         assert_eq!(prototypes.strides, vec![[2, 2]]);
         let prototypes = prototypes.maps[0].clone();
         let selected = try_select_boxes(boxes, scores, &detection.selection).unwrap();
@@ -471,10 +426,10 @@ mod tests {
         let images = || seeded_tensor::<4>(4, [1, 3, 24, 32], Distribution::Default, &device);
 
         ErrorMatcher::unsupported()
-            .message_contains("no detection decode")
+            .message_contains("no detection task")
             .assert_err(&try_detect(
                 &model,
-                &toy_detector_card().with_detection(None),
+                &ImageModelCard::new(toy_detector_card().transform),
                 images(),
                 &geometry,
             ));
@@ -483,8 +438,7 @@ mod tests {
             .assert_err(&try_detect(&model, &toy_detector_card(), images(), &[]));
         let mut missing = toy_detector_card();
         missing
-            .detection
-            .as_mut()
+            .try_detection_mut()
             .unwrap()
             .default_mode_mut()
             .class_set = "masks".to_string();
@@ -493,8 +447,8 @@ mod tests {
             .assert_err(&try_detect(&model, &missing, images(), &geometry));
         let two = toy_detector_card()
             .with_labels(Some(ImageLabelSet::try_parse("a\nb\n", None).unwrap()));
-        ErrorMatcher::illegal()
-            .message_contains("labels")
+        ErrorMatcher::invalid_resource()
+            .constraint("try_detect", "card.labels")
             .assert_err(&try_detect(&model, &two, images(), &geometry));
     }
 }

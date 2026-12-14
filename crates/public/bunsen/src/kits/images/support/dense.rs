@@ -1,6 +1,7 @@
 //! The dense-prediction seam: named sets of maps from an image model.
 
 use alloc::{
+    format,
     string::String,
     vec::Vec,
 };
@@ -13,7 +14,11 @@ use crate::{
         DensePredictionMeta,
         DensePredictionModel,
     },
-    errors::WithOkOrPanic,
+    errors::{
+        BunsenError,
+        BunsenResult,
+        WithOkOrPanic,
+    },
 };
 
 /// One named output of a dense model: its raw maps, each at its stride (a
@@ -28,6 +33,29 @@ pub struct DenseMapSet {
 
     /// Each map's stride, `[height, width]`: the input's size over its own.
     pub strides: Vec<[usize; 2]>,
+}
+
+impl DenseMapSet {
+    /// The set's one map: a set of one map (a prototype set's, a semantic
+    /// segmenter's class logits, a depth map).
+    ///
+    /// See the [errors convention](crate::errors#convention-try_x-and-x).
+    ///
+    /// # Arguments
+    /// - `what`: what the set is (`"depth"`), naming it in the error.
+    ///
+    /// # Errors
+    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// for a set of other than one map: the model is not what its card says.
+    pub fn try_into_single(
+        self,
+        what: &str,
+    ) -> BunsenResult<Tensor<4>> {
+        let [map]: [Tensor<4>; 1] = self.maps.try_into().map_err(|maps: Vec<_>| {
+            BunsenError::invalid_resource(format!("a {what} set of one map, not {}", maps.len()))
+        })?;
+        Ok(map)
+    }
 }
 
 /// A dense model's outputs: named sets of raw maps, each with its maps'
@@ -55,6 +83,22 @@ impl DenseMaps {
     ) -> Option<DenseMapSet> {
         let i = self.sets.iter().position(|s| s.name == name)?;
         Some(self.sets.remove(i))
+    }
+
+    /// The set named `name`, taken out of the outputs, as
+    /// [`take`](Self::take).
+    ///
+    /// See the [errors convention](crate::errors#convention-try_x-and-x).
+    ///
+    /// # Errors
+    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// for a name of no set: the model is not what its card says.
+    pub fn try_take(
+        &mut self,
+        name: &str,
+    ) -> BunsenResult<DenseMapSet> {
+        self.take(name)
+            .ok_or_else(|| BunsenError::invalid_resource(format!("the model has no {name:?} maps")))
     }
 }
 
@@ -166,6 +210,7 @@ mod tests {
             maps::MapSeq2dConfig,
         },
         burner::module::ModuleInit,
+        errors::testing::ErrorMatcher,
         kits::images::support::encoder::ImageFeatures,
         support::testing::{
             ROUNDING,
@@ -233,7 +278,8 @@ mod tests {
     }
 
     /// The dense outputs are the model's raw maps under their sets' names,
-    /// each set with its maps' strides (a tower set's the levels'); its
+    /// each set with its maps' strides (a tower set's the levels'); a set
+    /// taken is gone, and a set of two maps is not a single map; its
     /// features are the backbone's last stage.
     #[test]
     #[serial]
@@ -256,6 +302,18 @@ mod tests {
         let boxes = dense.take("boxes").unwrap();
         assert_eq!(boxes.strides, vec![[4, 4], [8, 8]]);
         assert!(dense.set("boxes").is_none());
+        ErrorMatcher::invalid_resource()
+            .message_contains("no \"boxes\" maps")
+            .assert_err(&dense.try_take("boxes"));
+        let classes = dense.try_take("classes").unwrap();
+        ErrorMatcher::invalid_resource()
+            .message_contains("a class set of one map, not 2")
+            .assert_err(&classes.clone().try_into_single("class"));
+        let one = DenseMapSet {
+            maps: classes.maps[..1].to_vec(),
+            ..classes
+        };
+        assert_eq!(one.try_into_single("class").unwrap().dims(), [1, 2, 4, 6]);
         for (map, want) in boxes.maps.into_iter().zip(&expected[0]) {
             assert_tensors_close(&map, want, ROUNDING);
         }

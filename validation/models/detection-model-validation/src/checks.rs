@@ -414,11 +414,7 @@ fn check_segmenter_mode(
     masks: &[ReferenceMask],
     tol: &Tolerances,
 ) -> (MatchedWorst, f64, usize) {
-    let mode = card
-        .detection
-        .as_ref()
-        .expect("a detection card")
-        .default_mode();
+    let mode = card.detection().default_mode();
     let (ours, our_masks) = driver_detections(model, card, input, geometry);
     let (matched, pairs) = match_detection_pairs(
         what,
@@ -452,11 +448,7 @@ pub fn check_photo(
     input: Tensor<4>,
     tol: &Tolerances,
 ) -> Worst {
-    let detection = card
-        .detection
-        .as_ref()
-        .expect("a detection card")
-        .default_mode();
+    let detection = card.detection().default_mode();
     let device = input.device();
     let segmenter = photo.masks.is_some();
     let driver_input = segmenter.then(|| input.clone());
@@ -600,10 +592,11 @@ pub fn check_photo(
             tol,
         );
         let mut suppression = card.clone();
-        suppression.detection = card.detection.clone().map(|d| {
-            d.try_with_default("suppression")
-                .expect("a suppression mode")
-        });
+        let detection = suppression.try_detection_mut().expect("a detection card");
+        *detection = detection
+            .clone()
+            .try_with_default("suppression")
+            .expect("a suppression mode");
         let (other, other_iou, other_n) = check_segmenter_mode(
             &format!("{what} (suppression)"),
             model,
@@ -677,9 +670,7 @@ pub fn check_photo(
         None => matched,
         Some(reference) => {
             let mode = card
-                .detection
-                .as_ref()
-                .expect("a detection card")
+                .detection()
                 .modes
                 .iter()
                 .find(|m| m.name == "suppression")
@@ -747,18 +738,11 @@ pub fn check_card(
     let names: Vec<&str> = (0..labels.len()).map(|i| labels.name(i)).collect();
     assert_eq!(names, fixture.names, "{row}: the class names");
     assert_eq!(
-        card.detection
-            .as_ref()
-            .expect("a detection card")
-            .mode_names(),
+        card.detection().mode_names(),
         fixture.modes,
         "{row}: the detection modes"
     );
-    let detection = card
-        .detection
-        .as_ref()
-        .expect("a detection card")
-        .default_mode();
+    let detection = card.detection().default_mode();
     assert_eq!(
         detection.decode.distances.channels(),
         4 * fixture.bins,

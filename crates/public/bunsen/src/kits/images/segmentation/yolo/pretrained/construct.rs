@@ -70,7 +70,7 @@ impl ImageKitContract for YoloSemanticSegmenterContractConfig {
         card: ImageModelCard,
         loaded: &LoadedResourceSet,
     ) -> BunsenResult<ImageModelCard> {
-        card.with_segmentation(Some(self.segmentation_card()))
+        card.with_task(self.segmentation_card())
             .try_with_ultralytics_names(loaded)
     }
 }

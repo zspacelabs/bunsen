@@ -71,7 +71,7 @@ impl ImageKitContract for YoloDetectorContractConfig {
         card: ImageModelCard,
         loaded: &LoadedResourceSet,
     ) -> BunsenResult<ImageModelCard> {
-        card.with_detection(Some(self.detection_card()))
+        card.with_task(self.detection_card())
             .try_with_ultralytics_names(loaded)
     }
 }

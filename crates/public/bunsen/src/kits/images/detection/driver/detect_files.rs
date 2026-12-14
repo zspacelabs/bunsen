@@ -13,9 +13,8 @@ use crate::{
     kits::images::support::{
         card::ImageModelCard,
         dense::ImageDensePredictor,
-        eval::try_eval_input_with_geometry,
+        eval::try_each_eval_file,
     },
-    support::images::try_open_image,
 };
 
 /// The detections in each image file at `paths`, through `card`'s eval
@@ -32,34 +31,22 @@ use crate::{
 /// One list per path, in order, best detection first.
 ///
 /// # Errors
-/// [`try_open_image`]'s and the transform's for a file (framed with its
-/// path); [`try_detect`]'s.
+/// [`try_each_eval_file`]'s for a file (framed with its path);
+/// [`try_detect`]'s.
 pub fn try_detect_files(
     model: &dyn ImageDensePredictor,
     card: &ImageModelCard,
     paths: &[impl AsRef<Path>],
     device: &Device,
 ) -> BunsenResult<Vec<Vec<Detection>>> {
-    paths
-        .iter()
-        .map(|path| {
-            let path = path.as_ref();
-            let (input, geometry) = try_open_image(path)
-                .and_then(|image| try_eval_input_with_geometry(&card.transform, &image, device))
-                .map_err(|e| e.context(format!("the eval input of {}", path.display())))?;
-            let mut detections = try_detect(
-                model,
-                card,
-                input.unsqueeze::<4>(),
-                core::slice::from_ref(&geometry),
-            )?;
-            let mut detections = detections.pop().unwrap_or_default();
-            for mask in detections.iter_mut().filter_map(|d| d.mask.as_mut()) {
-                *mask = mask.to_source(&geometry);
-            }
-            Ok(detections)
-        })
-        .collect()
+    try_each_eval_file(card, paths, device, |input, geometry| {
+        let mut detections = try_detect(model, card, input, core::slice::from_ref(geometry))?;
+        let mut detections = detections.pop().unwrap_or_default();
+        for mask in detections.iter_mut().filter_map(|d| d.mask.as_mut()) {
+            *mask = mask.to_source(geometry);
+        }
+        Ok(detections)
+    })
 }
 
 #[cfg(test)]
