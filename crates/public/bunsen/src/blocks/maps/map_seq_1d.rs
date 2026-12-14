@@ -25,11 +25,14 @@ use crate::{
             MapStep1dConfig,
             MapStep1dMeta,
             map_step_1d::step_metas,
+            seq_chain::{
+                self,
+                try_validate_chain,
+            },
         },
         norm::BunsenNormalizationConfig,
     },
     burner::module::{
-        Indices,
         ModuleInit,
         Rekey,
     },
@@ -93,29 +96,12 @@ pub trait MapSeq1dMeta {
     /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
     /// [`ConstraintError`] cause: an empty sequence, or a channel break.
     fn try_validate(&self) -> BunsenResult<()> {
-        let metas = self.step_metas();
-        if metas.is_empty() {
-            return Err(ConstraintError::zero_or_empty("MapSeq1d", "steps").into());
-        }
-        let mut running: Option<usize> = None;
-        for (index, m) in metas.iter().enumerate() {
-            if let (Some(out), Some(r#in)) = (running, m.in_channels())
-                && out != r#in
-            {
-                return Err(ConstraintError::new(
-                    "MapSeq1d",
-                    "steps",
-                    Rule::Chain {
-                        index,
-                        out: format!("{out} channels"),
-                        r#in: format!("{in} channels"),
-                    },
-                )
-                .into());
-            }
-            running = running.or(m.in_channels()).map(|c| m.out_channels_for(c));
-        }
-        Ok(())
+        try_validate_chain(
+            "MapSeq1d",
+            &self.step_metas(),
+            |m| m.in_channels(),
+            |m, c| m.out_channels_for(c),
+        )
     }
 
     /// Predicts the output length, folded through the steps.
@@ -331,12 +317,7 @@ impl MapSeq1d {
     /// );
     /// ```
     pub fn one_based_conv_rekey() -> Rekey {
-        Rekey::pass_rest().mount_indexed_with(
-            "",
-            "steps.",
-            Indices::From(1),
-            Rekey::keep_rest().rename("", "conv."),
-        )
+        seq_chain::one_based_conv_rekey()
     }
 
     /// Applies the steps in order.

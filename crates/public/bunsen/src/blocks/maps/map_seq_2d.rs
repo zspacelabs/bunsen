@@ -1,6 +1,7 @@
 //! `MapSeq2d`: a sequence of [`MapStep2d`]s.
 
 use alloc::{
+    borrow::Cow,
     format,
     string::{
         String,
@@ -27,11 +28,14 @@ use crate::{
             MapStep2dConfig,
             MapStep2dMeta,
             map_step_2d::step_metas,
+            seq_chain::{
+                self,
+                try_validate_chain,
+            },
         },
         norm::BunsenNormalizationConfig,
     },
     burner::module::{
-        Indices,
         ModuleInit,
         Rekey,
     },
@@ -99,29 +103,86 @@ pub trait MapSeq2dMeta {
     /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
     /// [`ConstraintError`] cause: an empty sequence, or a channel break.
     fn try_validate(&self) -> BunsenResult<()> {
-        let metas = self.step_metas();
-        if metas.is_empty() {
-            return Err(ConstraintError::zero_or_empty("MapSeq2d", "steps").into());
+        try_validate_chain(
+            "MapSeq2d",
+            &self.step_metas(),
+            |m| m.in_channels(),
+            |m, c| m.out_channels_for(c),
+        )
+    }
+
+    /// Validates the sequence as `owner`'s `field`, fed `channels`: valid,
+    /// and taking `channels` when it fixes its input channels. Its output
+    /// channels.
+    ///
+    /// # Errors
+    ///
+    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`ConstraintError`] cause: the sequence is invalid (in `field`'s
+    /// context), or it requires other input channels.
+    fn try_out_channels_at(
+        &self,
+        owner: &'static str,
+        field: Cow<'static, str>,
+        channels: usize,
+    ) -> BunsenResult<usize> {
+        self.try_validate().with_context(|| field.to_string())?;
+        self.try_check_takes(owner, field, channels)?;
+        Ok(self.out_channels_for(channels))
+    }
+
+    /// Checks that the sequence, as `owner`'s `field`, takes `channels`:
+    /// any, or the input channels it fixes.
+    ///
+    /// # Errors
+    ///
+    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`ConstraintError`] cause, when it requires other input channels.
+    fn try_check_takes(
+        &self,
+        owner: &'static str,
+        field: Cow<'static, str>,
+        channels: usize,
+    ) -> BunsenResult<()> {
+        match self.in_channels() {
+            Some(required) if required != channels => Err(ConstraintError::new(
+                owner,
+                field,
+                Rule::Relation {
+                    lhs: ("input channels".into(), channels.to_string()),
+                    op: "==",
+                    rhs: ("in_channels".into(), required.to_string()),
+                },
+            )
+            .into()),
+            _ => Ok(()),
         }
-        let mut running: Option<usize> = None;
-        for (index, m) in metas.iter().enumerate() {
-            if let (Some(out), Some(r#in)) = (running, m.in_channels())
-                && out != r#in
-            {
-                return Err(ConstraintError::new(
-                    "MapSeq2d",
-                    "steps",
-                    Rule::Chain {
-                        index,
-                        out: format!("{out} channels"),
-                        r#in: format!("{in} channels"),
-                    },
-                )
-                .into());
-            }
-            running = running.or(m.in_channels()).map(|c| m.out_channels_for(c));
+    }
+
+    /// As [`try_out_channels_at`](Self::try_out_channels_at), and the
+    /// sequence keeps its input's resolution (stride `[1, 1]`).
+    ///
+    /// # Errors
+    ///
+    /// As [`try_out_channels_at`](Self::try_out_channels_at), and a stride
+    /// other than `[1, 1]`.
+    fn try_resident_at(
+        &self,
+        owner: &'static str,
+        field: Cow<'static, str>,
+        channels: usize,
+    ) -> BunsenResult<usize> {
+        let out = self.try_out_channels_at(owner, field.clone(), channels)?;
+        let stride = self.stride();
+        if stride != [1, 1] {
+            return Err(ConstraintError::custom(
+                owner,
+                field,
+                format!("stride {stride:?}: it keeps its input's resolution (stride [1, 1])"),
+            )
+            .into());
         }
-        Ok(())
+        Ok(out)
     }
 
     /// Predicts the output resolution, folded through the steps.
@@ -155,20 +216,7 @@ pub trait MapSeq2dMeta {
         input_shape: [usize; 4],
     ) -> BunsenResult<[usize; 4]> {
         let [batch, channels, height, width] = input_shape;
-        if let Some(required) = self.in_channels()
-            && required != channels
-        {
-            return Err(ConstraintError::new(
-                "MapSeq2d",
-                "input_shape",
-                Rule::Relation {
-                    lhs: ("in_channels".into(), channels.to_string()),
-                    op: "==",
-                    rhs: ("the sequence's in_channels".into(), required.to_string()),
-                },
-            )
-            .into());
-        }
+        self.try_check_takes("MapSeq2d", "input_shape".into(), channels)?;
         let [h, w] = self.try_output_resolution([height, width])?;
         Ok([batch, self.out_channels_for(channels), h, w])
     }
@@ -317,12 +365,7 @@ impl MapSeq2d {
     /// );
     /// ```
     pub fn one_based_conv_rekey() -> Rekey {
-        Rekey::pass_rest().mount_indexed_with(
-            "",
-            "steps.",
-            Indices::From(1),
-            Rekey::keep_rest().rename("", "conv."),
-        )
+        seq_chain::one_based_conv_rekey()
     }
 
     /// Applies the steps in order.

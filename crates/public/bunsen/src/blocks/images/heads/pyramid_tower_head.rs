@@ -153,33 +153,11 @@ impl PyramidTowerHeadConfig {
             }
             for (level, (tower, &channels)) in set.towers.iter().zip(&self.in_channels).enumerate()
             {
-                let field = || format!("sets[{s}].towers[{level}]");
-                tower.try_validate()?;
-                if let Some(required) = tower.in_channels()
-                    && required != channels
-                {
-                    return Err(ConstraintError::new(
-                        "PyramidTowerHeadConfig",
-                        field(),
-                        Rule::Relation {
-                            lhs: ("level channels".into(), format!("{channels}")),
-                            op: "==",
-                            rhs: ("tower in_channels".into(), format!("{required}")),
-                        },
-                    )
-                    .into());
-                }
-                if tower.stride() != [1, 1] {
-                    return Err(ConstraintError::custom(
-                        "PyramidTowerHeadConfig",
-                        field(),
-                        format!(
-                            "stride {:?}: a tower keeps its level's resolution (stride [1, 1])",
-                            tower.stride()
-                        ),
-                    )
-                    .into());
-                }
+                tower.try_resident_at(
+                    "PyramidTowerHeadConfig",
+                    format!("sets[{s}].towers[{level}]").into(),
+                    channels,
+                )?;
             }
         }
         Ok(())

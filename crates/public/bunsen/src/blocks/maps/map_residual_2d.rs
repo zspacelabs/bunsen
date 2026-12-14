@@ -208,31 +208,22 @@ impl MapResidual2dConfig {
             }
             MapShortcut2dConfig::Projection(projection) => {
                 let in_channels = fixed("shortcut")?;
-                projection.try_validate().context("shortcut")?;
-                let path = (self.path.out_channels_for(in_channels), stride);
                 let short = (
-                    projection.out_channels_for(in_channels),
+                    projection.try_out_channels_at(OWNER, "shortcut".into(), in_channels)?,
                     projection.stride(),
                 );
-                if projection.in_channels().is_some_and(|c| c != in_channels) || path != short {
+                let path = (self.path.out_channels_for(in_channels), stride);
+                if path != short {
                     return Err(ConstraintError::new(
                         OWNER,
                         "shortcut",
                         Rule::Relation {
                             lhs: (
-                                "the projection's (in, out, stride)".into(),
-                                format!(
-                                    "({:?}, {}, {:?})",
-                                    projection.in_channels(),
-                                    short.0,
-                                    short.1
-                                ),
+                                "the projection's (out, stride)".into(),
+                                format!("({}, {:?})", short.0, short.1),
                             ),
                             op: "==",
-                            rhs: (
-                                "the path's".into(),
-                                format!("({in_channels}, {}, {:?})", path.0, path.1),
-                            ),
+                            rhs: ("the path's".into(), format!("({}, {:?})", path.0, path.1)),
                         },
                     )
                     .into());

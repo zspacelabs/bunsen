@@ -374,24 +374,30 @@ impl PyramidPassConfig {
             .enumerate()
         {
             let carried = out[carried_level(self.direction, level)];
-            if let PyramidResampleConfig::Steps(steps) = &step.resample {
-                steps.try_validate()?;
-            }
-            if let Some(required) = step.resample.in_channels()
-                && required != carried
-            {
-                return Err(ConstraintError::new(
+            let resampled = match &step.resample {
+                PyramidResampleConfig::Steps(steps) => steps.try_out_channels_at(
                     "PyramidPassConfig",
-                    format!("steps[{index}].resample"),
-                    Rule::Chain {
-                        index,
-                        out: format!("{carried} channels"),
-                        r#in: format!("{required} channels"),
-                    },
-                )
-                .into());
-            }
-            let resampled = step.resample.out_channels_for(carried);
+                    format!("steps[{index}].resample").into(),
+                    carried,
+                )?,
+                resample => {
+                    if let Some(required) = resample.in_channels()
+                        && required != carried
+                    {
+                        return Err(ConstraintError::new(
+                            "PyramidPassConfig",
+                            format!("steps[{index}].resample"),
+                            Rule::Chain {
+                                index,
+                                out: format!("{carried} channels"),
+                                r#in: format!("{required} channels"),
+                            },
+                        )
+                        .into());
+                    }
+                    resample.out_channels_for(carried)
+                }
+            };
             let merged = match step.merge {
                 PyramidMerge::Concat => resampled + in_channels[level],
                 PyramidMerge::Add if resampled == in_channels[level] => resampled,
@@ -411,22 +417,11 @@ impl PyramidPassConfig {
                     .into());
                 }
             };
-            step.fuse.try_validate()?;
-            if let Some(required) = step.fuse.in_channels()
-                && required != merged
-            {
-                return Err(ConstraintError::new(
-                    "PyramidPassConfig",
-                    format!("steps[{index}].fuse"),
-                    Rule::Chain {
-                        index,
-                        out: format!("{merged} channels"),
-                        r#in: format!("{required} channels"),
-                    },
-                )
-                .into());
-            }
-            out[level] = step.fuse.out_channels_for(merged);
+            out[level] = step.fuse.try_out_channels_at(
+                "PyramidPassConfig",
+                format!("steps[{index}].fuse").into(),
+                merged,
+            )?;
         }
         Ok(out)
     }
@@ -588,34 +583,11 @@ impl PyramidFusionConfig {
                 .into());
             }
             for (i, (lateral, channels)) in self.laterals.iter().zip(&mut channels).enumerate() {
-                let field = || format!("laterals[{i}]");
-                lateral.try_validate().with_context(field)?;
-                if let Some(required) = lateral.in_channels()
-                    && required != *channels
-                {
-                    return Err(ConstraintError::new(
-                        "PyramidFusionConfig",
-                        field(),
-                        Rule::Relation {
-                            lhs: ("the level's channels".into(), format!("{channels}")),
-                            op: "==",
-                            rhs: ("in_channels".into(), format!("{required}")),
-                        },
-                    )
-                    .into());
-                }
-                if lateral.stride() != [1, 1] {
-                    return Err(ConstraintError::custom(
-                        "PyramidFusionConfig",
-                        field(),
-                        format!(
-                            "stride {:?}: it keeps its level's resolution (stride [1, 1])",
-                            lateral.stride()
-                        ),
-                    )
-                    .into());
-                }
-                *channels = lateral.out_channels_for(*channels);
+                *channels = lateral.try_resident_at(
+                    "PyramidFusionConfig",
+                    format!("laterals[{i}]").into(),
+                    *channels,
+                )?;
             }
         }
         for (i, pass) in self.passes.iter().enumerate() {

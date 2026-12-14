@@ -157,38 +157,8 @@ impl PyramidMapHeadConfig {
             )
             .into());
         }
-        let resident =
-            |field: String, seq: &MapSeq2dConfig, channels: usize| -> BunsenResult<usize> {
-                seq.try_validate().with_context(|| field.clone())?;
-                if let Some(required) = seq.in_channels()
-                    && required != channels
-                {
-                    return Err(ConstraintError::new(
-                        OWNER,
-                        field,
-                        Rule::Relation {
-                            lhs: ("input channels".into(), format!("{channels}")),
-                            op: "==",
-                            rhs: ("in_channels".into(), format!("{required}")),
-                        },
-                    )
-                    .into());
-                }
-                if seq.stride() != [1, 1] {
-                    return Err(ConstraintError::custom(
-                        OWNER,
-                        field,
-                        format!(
-                            "stride {:?}: it keeps its input's resolution (stride [1, 1])",
-                            seq.stride()
-                        ),
-                    )
-                    .into());
-                }
-                Ok(seq.out_channels_for(channels))
-            };
         for (i, merge) in self.merge.iter().enumerate() {
-            let out = resident(format!("merge[{i}]"), merge, levels[i + 1])?;
+            let out = merge.try_resident_at(OWNER, format!("merge[{i}]").into(), levels[i + 1])?;
             if out != finest {
                 return Err(ConstraintError::new(
                     OWNER,
@@ -202,7 +172,7 @@ impl PyramidMapHeadConfig {
                 .into());
             }
         }
-        let mut channels = resident("pre".into(), &self.pre, finest)?;
+        let mut channels = self.pre.try_resident_at(OWNER, "pre".into(), finest)?;
         if let Some(upsample) = &self.upsample {
             if upsample.upsample_factor().is_none() {
                 return Err(ConstraintError::custom(
@@ -230,7 +200,7 @@ impl PyramidMapHeadConfig {
             channels = upsample.out_channels_for(channels);
         }
         if let Some(post) = &self.post {
-            resident("post".into(), post, channels)?;
+            post.try_resident_at(OWNER, "post".into(), channels)?;
         }
         Ok(())
     }

@@ -483,9 +483,7 @@ mod tests {
         let empty: BunsenResult<ConvNetModel> = ResNetContractConfig::new(vec![1, 0], 7)
             .with_channels(vec![8, 16])
             .try_init(&device);
-        illegal()
-            .frame_contains("conv net stage 1")
-            .assert_err(&empty);
+        illegal().frame_contains("stages[1]").assert_err(&empty);
         let unmatched: BunsenResult<ConvNetModel> =
             ResNetContractConfig::new(vec![1, 1], 7).try_init(&device);
         illegal()
