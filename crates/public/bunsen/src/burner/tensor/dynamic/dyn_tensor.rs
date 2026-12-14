@@ -627,6 +627,11 @@ impl DynTensor {
 
     /// Convert a [`TensorData`] to a [`DynTensor`].
     ///
+    /// A float or int tensor keeps `data`'s dtype (`F16` data makes an `F16`
+    /// tensor), not the device's default. A bool tensor takes the device's
+    /// bool storage, as burn's `Tensor::from_data` does: bool layouts are the
+    /// backend's.
+    ///
     /// # Arguments
     /// - `data`: source [`TensorData`].
     /// - `device`: the target device.
@@ -649,13 +654,14 @@ impl DynTensor {
             type Output = DynTensor;
 
             fn call<const R: usize>(self) -> BunsenResult<Self::Output> {
-                let kind: TensorKindDesc = self.data.dtype().into();
+                let dtype = self.data.dtype();
+                let kind: TensorKindDesc = dtype.into();
                 Ok(match kind {
                     TensorKindDesc::Float => {
-                        Tensor::<R, Float>::from_data(self.data, self.device).into()
+                        Tensor::<R, Float>::from_data(self.data, (self.device, dtype)).into()
                     }
                     TensorKindDesc::Int => {
-                        Tensor::<R, Int>::from_data(self.data, self.device).into()
+                        Tensor::<R, Int>::from_data(self.data, (self.device, dtype)).into()
                     }
                     TensorKindDesc::Bool => {
                         Tensor::<R, Bool>::from_data(self.data, self.device).into()
@@ -723,6 +729,7 @@ mod tests {
             Slice,
             Tensor,
             TensorData,
+            f16,
         },
     };
     use serial_test::serial;
@@ -996,6 +1003,27 @@ mod tests {
             &TensorData::from([[9.0f32, 1.0, 2.0], [9.0, 4.0, 5.0]]),
             true,
         );
+    }
+
+    /// `from_data` keeps a float or int `data`'s dtype, not the device's
+    /// default, and `into_data` gives it back; `TensorData`'s `into_values`
+    /// does the same.
+    #[test]
+    #[serial]
+    fn test_from_data_keeps_the_dtype() {
+        let (device, _memory) = guarded_performance_device();
+
+        let half = TensorData::from([[1.0f32, -2.5], [0.5, 4.0]]).convert::<f16>();
+        let ints = TensorData::from([[1i64, 2], [3, 4]]).convert::<u8>();
+        for data in [half, ints] {
+            let dtype = data.dtype();
+            let tensor = DynTensor::from_data(data.clone(), &device).unwrap();
+            assert_eq!(tensor.dtype(), dtype);
+            let back = tensor.into_data().unwrap();
+            assert_eq!(back.dtype(), dtype);
+            back.assert_eq(&data, true);
+            assert_eq!(data.into_values(&device).unwrap().dtype(), dtype);
+        }
     }
 
     /// `slice_assign` takes its values as `TensorData` too.
