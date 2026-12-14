@@ -499,8 +499,8 @@ impl MapStep2d {
 
     /// Sets the step's drops to `options`: a drop's, and those in a
     /// residual's path, an aggregation's chain or a drop's wrapped steps,
-    /// recursively ([`collect_drops`](Self::collect_drops)'s). Other steps
-    /// are unchanged.
+    /// recursively: the drops [`MapSeq2d::drops`](super::MapSeq2d::drops)
+    /// lists. Other steps are unchanged.
     pub fn with_drop_block(
         self,
         options: &DropBlockOptions,
@@ -525,7 +525,7 @@ impl MapStep2d {
     /// Pushes the step's drops onto `out`, in forward order: a drop, then
     /// those in its wrapped steps; those in a residual's path and an
     /// aggregation's chain.
-    pub fn collect_drops<'a>(
+    pub(crate) fn collect_drops<'a>(
         &'a self,
         out: &mut Vec<&'a MapDrop2d>,
     ) {
@@ -543,7 +543,7 @@ impl MapStep2d {
     /// Pushes the step's residuals onto `out`, in forward order: a residual,
     /// then those in its path; those in an aggregation's chain and in a
     /// drop's wrapped steps.
-    pub fn collect_residuals<'a>(
+    pub(crate) fn collect_residuals<'a>(
         &'a self,
         out: &mut Vec<&'a MapResidual2d>,
     ) {
@@ -559,7 +559,7 @@ impl MapStep2d {
     }
 
     /// The step with `f` applied to each of its residuals, in
-    /// [`collect_residuals`](Self::collect_residuals)' order: a residual
+    /// [`MapSeq2d::residuals`](super::MapSeq2d::residuals)' order: a residual
     /// before those in its path.
     pub fn map_residuals<F>(
         self,

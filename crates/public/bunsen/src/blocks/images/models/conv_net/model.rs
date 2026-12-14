@@ -334,43 +334,59 @@ impl ConvNetStructureConfig {
     }
 }
 
-/// The standard `DropBlock` schedule, one entry
-/// per stage of a net of `num_stages`: the second-to-last stage gets a block
-/// size of 5 and a gamma scale of 0.25, the last a block size of 3 and a
-/// gamma scale of 1.0, and the others none. A `drop_prob` of 0 gives none.
+/// The standard `DropBlock` schedule of a conv net: timm's `drop_blocks`.
 ///
-/// # Errors
-///
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if `drop_prob` is
-/// not a probability, or if it is above 0 and `num_stages` is below 2.
-fn standard_drop_block_options(
-    drop_prob: f64,
-    num_stages: usize,
-) -> BunsenResult<Vec<Option<DropBlockOptions>>> {
-    let drop_prob = try_probability(drop_prob).context("drop_prob")?;
-    let mut options = vec![None; num_stages];
-    if drop_prob > 0.0 {
-        if num_stages < 2 {
-            return Err(ConstraintError::out_of_range(
-                "standard_drop_block_options",
-                "num_stages",
-                num_stages,
-                ">= 2: the schedule drops in the last two stages",
-            )
-            .into());
+/// The second-to-last stage's drops and the last stage's get `drop_prob`,
+/// each with its own block size and gamma scale; the other stages' are off.
+/// A `drop_prob` of 0 turns every drop off.
+#[derive(Config, Debug)]
+pub struct ConvNetDropBlockConfig {
+    /// The drop probability of the last two stages' drops.
+    pub drop_prob: f64,
+
+    /// The block size of the second-to-last and the last stage's drops.
+    #[config(default = "[5, 3]")]
+    pub block_size: [usize; 2],
+
+    /// The gamma scale of the second-to-last and the last stage's drops.
+    #[config(default = "[0.25, 1.0]")]
+    pub gamma_scale: [f64; 2],
+}
+
+impl ConvNetDropBlockConfig {
+    /// The schedule's options for a net of `num_stages`, one entry per
+    /// stage, `None` for a stage whose drops are off.
+    ///
+    /// # Errors
+    ///
+    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if `drop_prob` is
+    /// not a probability, or if it is above 0 and `num_stages` is below 2.
+    pub fn try_stage_options(
+        &self,
+        num_stages: usize,
+    ) -> BunsenResult<Vec<Option<DropBlockOptions>>> {
+        let drop_prob = try_probability(self.drop_prob).context("drop_prob")?;
+        let mut options = vec![None; num_stages];
+        if drop_prob > 0.0 {
+            if num_stages < 2 {
+                return Err(ConstraintError::out_of_range(
+                    "ConvNetDropBlockConfig",
+                    "num_stages",
+                    num_stages,
+                    ">= 2: the schedule drops in the last two stages",
+                )
+                .into());
+            }
+            for (i, slot) in options[num_stages - 2..].iter_mut().enumerate() {
+                *slot = DropBlockOptions::default()
+                    .with_drop_prob(drop_prob)
+                    .with_block_size(self.block_size[i])
+                    .with_gamma_scale(self.gamma_scale[i])
+                    .into();
+            }
         }
-        options[num_stages - 2] = DropBlockOptions::default()
-            .with_drop_prob(drop_prob)
-            .with_block_size(5)
-            .with_gamma_scale(0.25)
-            .into();
-        options[num_stages - 1] = DropBlockOptions::default()
-            .with_drop_prob(drop_prob)
-            .with_block_size(3)
-            .with_gamma_scale(1.0)
-            .into();
+        Ok(options)
     }
-    Ok(options)
 }
 
 impl ModuleInit<ConvNetModel> for ConvNetStructureConfig {
@@ -848,7 +864,8 @@ impl ConvNetModel {
     }
 
     /// Applies the standard `DropBlock` schedule to the drops of the
-    /// last two stages.
+    /// last two stages: [`ConvNetDropBlockConfig`] at `drop_prob`, with its
+    /// default block sizes and gamma scales.
     ///
     /// The second-to-last stage's drops get a [`DropBlockOptions`] with
     /// `drop_prob`, a block size of 5 and a gamma scale of 0.25; the last
@@ -870,7 +887,8 @@ impl ConvNetModel {
         self,
         drop_prob: f64,
     ) -> BunsenResult<Self> {
-        let options = standard_drop_block_options(drop_prob, self.stages.len())?;
+        let options =
+            ConvNetDropBlockConfig::new(drop_prob).try_stage_options(self.stages.len())?;
         self.try_with_drop_block_options(options)
     }
 

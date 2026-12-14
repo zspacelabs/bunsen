@@ -351,29 +351,6 @@ impl MapSeq1d {
         );
         output
     }
-
-    /// Applies the steps in order, returning every step's output.
-    ///
-    /// # Arguments
-    ///
-    /// - `input`: `[batch, channels, length]`.
-    ///
-    /// # Returns
-    ///
-    /// One map per step, in order; the last is [`Self::forward`]'s.
-    pub fn forward_taps(
-        &self,
-        input: Tensor<3>,
-    ) -> Vec<Tensor<3>> {
-        let mut x = input;
-        self.steps
-            .iter()
-            .map(|s| {
-                x = s.forward(x.clone());
-                x.clone()
-            })
-            .collect()
-    }
 }
 
 #[cfg(test)]

@@ -3,10 +3,7 @@
 use alloc::{
     borrow::Cow,
     format,
-    string::{
-        String,
-        ToString,
-    },
+    string::ToString,
     vec::Vec,
 };
 
@@ -321,23 +318,6 @@ impl MapSeq2d {
         Ok(seq)
     }
 
-    /// The module path of conv step `index`'s convolution, for a sequence at
-    /// `seq_path`: `{seq_path}.steps.{index}.conv`.
-    ///
-    /// ```
-    /// use bunsen::blocks::maps::MapSeq2d;
-    /// assert_eq!(
-    ///     MapSeq2d::step_conv_path("encoder.stem", 1),
-    ///     "encoder.stem.steps.1.conv"
-    /// );
-    /// ```
-    pub fn step_conv_path(
-        seq_path: &str,
-        index: usize,
-    ) -> String {
-        format!("{seq_path}.steps.{index}.conv")
-    }
-
     /// A checkpoint's flatly named, 1-based convolutions, relative to their
     /// shared name prefix, onto a sequence of conv steps, relative to it:
     /// `{n}.{rest}` is step `n - 1`'s `conv.{rest}`, and `0.{rest}` is
@@ -444,8 +424,9 @@ impl MapSeq2d {
         }
     }
 
-    /// The sequence's drops, nested ones included, in forward order
-    /// ([`MapStep2d::collect_drops`]).
+    /// The sequence's drops, nested ones included, in forward order: a drop,
+    /// then those in its wrapped steps; those in a residual's path and an
+    /// aggregation's chain.
     pub fn drops(&self) -> Vec<&MapDrop2d> {
         let mut out = Vec::new();
         self.collect_drops(&mut out);
@@ -453,15 +434,16 @@ impl MapSeq2d {
     }
 
     /// Pushes the sequence's drops onto `out` ([`Self::drops`]).
-    pub fn collect_drops<'a>(
+    pub(crate) fn collect_drops<'a>(
         &'a self,
         out: &mut Vec<&'a MapDrop2d>,
     ) {
         self.steps.iter().for_each(|s| s.collect_drops(out));
     }
 
-    /// The sequence's residuals, nested ones included, in forward order
-    /// ([`MapStep2d::collect_residuals`]).
+    /// The sequence's residuals, nested ones included, in forward order: a
+    /// residual, then those in its path; those in an aggregation's chain and
+    /// in a drop's wrapped steps.
     pub fn residuals(&self) -> Vec<&MapResidual2d> {
         let mut out = Vec::new();
         self.collect_residuals(&mut out);
@@ -469,7 +451,7 @@ impl MapSeq2d {
     }
 
     /// Pushes the sequence's residuals onto `out` ([`Self::residuals`]).
-    pub fn collect_residuals<'a>(
+    pub(crate) fn collect_residuals<'a>(
         &'a self,
         out: &mut Vec<&'a MapResidual2d>,
     ) {

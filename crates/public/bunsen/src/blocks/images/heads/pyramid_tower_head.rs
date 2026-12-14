@@ -70,14 +70,6 @@ pub trait PyramidTowerHeadMeta {
     fn levels(&self) -> usize {
         self.in_channels().len()
     }
-
-    /// The index of the set named `name`, if there is one.
-    fn set_index(
-        &self,
-        name: &str,
-    ) -> Option<usize> {
-        self.set_names().iter().position(|n| *n == name)
-    }
 }
 
 /// [`PyramidTowerSet`] Config: one tower per level, all predicting one thing.
@@ -361,8 +353,6 @@ mod tests {
             out_channels: vec![vec![8, 8], vec![3, 3]],
             levels: 2,
         });
-        assert_eq!(head.set_index("classes"), Some(1));
-        assert_eq!(head.set_index("masks"), None);
     }
 
     /// Each set's tower runs on its own level, at the level's resolution.
