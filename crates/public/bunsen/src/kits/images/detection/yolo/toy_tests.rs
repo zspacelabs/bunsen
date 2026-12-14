@@ -66,9 +66,9 @@ use crate::{
     },
     ops::images::{
         boxes::{
-            decode_boxes,
             flatten_levels,
-            select_boxes,
+            try_decode_boxes,
+            try_select_boxes,
         },
         masks::assemble_masks,
     },
@@ -271,7 +271,7 @@ fn check_toy(
             );
         }
     }
-    let decoded = decode_boxes(&boxes, &strides, &suppression.decode).unwrap();
+    let decoded = try_decode_boxes(&boxes, &strides, &suppression.decode).unwrap();
     let xy1 = decoded.clone().narrow(1, 0, 2);
     let xy2 = decoded.narrow(1, 2, 2);
     let centre_size = Tensor::cat(vec![(xy1.clone() + xy2.clone()) / 2.0, xy2 - xy1], 1);
@@ -291,8 +291,8 @@ fn check_toy(
         let (_, o2o_boxes, o2o_classes) = &copies[1];
         let want: Tensor<3> = fixture.io("top_k");
         let [batch, k, _] = want.dims();
-        let selected = select_boxes(
-            decode_boxes(o2o_boxes, &strides, &top_k.decode).unwrap(),
+        let selected = try_select_boxes(
+            try_decode_boxes(o2o_boxes, &strides, &top_k.decode).unwrap(),
             sigmoid(flatten_levels(o2o_classes)),
             &top_k
                 .selection

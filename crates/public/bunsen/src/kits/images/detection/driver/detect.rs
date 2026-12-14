@@ -35,9 +35,9 @@ use crate::{
     ops::images::{
         boxes::{
             ScoredBox,
-            decode_boxes,
             flatten_levels,
-            select_boxes,
+            try_decode_boxes,
+            try_select_boxes,
         },
         masks::assemble_masks,
     },
@@ -162,9 +162,9 @@ pub fn try_detect(
         )
         .into());
     }
-    let boxes = decode_boxes(&box_set.maps, &box_set.strides, &detection.decode)?;
+    let boxes = try_decode_boxes(&box_set.maps, &box_set.strides, &detection.decode)?;
     let scores = sigmoid(flatten_levels(&class_maps));
-    let selected = select_boxes(boxes, scores, &detection.selection)?;
+    let selected = try_select_boxes(boxes, scores, &detection.selection)?;
     let masks: Vec<Vec<Option<InstanceMask>>> = match mask_maps {
         Some((coefficients, prototypes)) => {
             let [prototypes]: [Tensor<4>; 1] = prototypes.try_into().map_err(|p: Vec<_>| {
@@ -327,9 +327,9 @@ mod tests {
         let detection = card.detection.as_ref().unwrap().default_mode();
         let mut dense = model.forward_dense(images);
         let box_set = dense.take("boxes").unwrap();
-        let boxes = decode_boxes(&box_set.maps, &box_set.strides, &detection.decode).unwrap();
+        let boxes = try_decode_boxes(&box_set.maps, &box_set.strides, &detection.decode).unwrap();
         let scores = sigmoid(flatten_levels(&dense.take("classes").unwrap().maps));
-        let selected = select_boxes(boxes, scores, &detection.selection).unwrap();
+        let selected = try_select_boxes(boxes, scores, &detection.selection).unwrap();
         assert_eq!(detections.len(), 2);
         for ((got, want), g) in detections.iter().zip(selected).zip(&geometry) {
             assert!(!got.is_empty(), "random weights above 0.1 select something");
@@ -383,13 +383,13 @@ mod tests {
         let detection = card.detection.as_ref().unwrap().default_mode();
         let mut dense = model.forward_dense(images);
         let box_set = dense.take("boxes").unwrap();
-        let boxes = decode_boxes(&box_set.maps, &box_set.strides, &detection.decode).unwrap();
+        let boxes = try_decode_boxes(&box_set.maps, &box_set.strides, &detection.decode).unwrap();
         let scores = sigmoid(flatten_levels(&dense.take("classes").unwrap().maps));
         let coefficients = flatten_levels(&dense.take("mask_coefficients").unwrap().maps);
         let prototypes = dense.take("prototypes").unwrap();
         assert_eq!(prototypes.strides, vec![[2, 2]]);
         let prototypes = prototypes.maps[0].clone();
-        let selected = select_boxes(boxes, scores, &detection.selection).unwrap();
+        let selected = try_select_boxes(boxes, scores, &detection.selection).unwrap();
         let mut masked = 0;
         for (b, (got, want)) in detections.iter().zip(selected).enumerate() {
             let want: Vec<_> = want

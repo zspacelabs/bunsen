@@ -16,9 +16,9 @@ use bunsen::{
         },
     },
     ops::images::boxes::{
-        decode_boxes,
         flatten_levels,
-        select_boxes,
+        try_decode_boxes,
+        try_select_boxes,
     },
     support::testing::TestBackend,
 };
@@ -541,7 +541,7 @@ pub fn check_photo(
     }
 
     // The decode, at the reference's best points.
-    let boxes = decode_boxes(&box_maps, &box_strides, &detection.decode).expect("decode");
+    let boxes = try_decode_boxes(&box_maps, &box_strides, &detection.decode).expect("decode");
     let scores = sigmoid(flatten_levels(&class_maps).cast(DType::F32));
     let index = Tensor::<1, Int>::from_data(
         TensorData::new(
@@ -639,7 +639,7 @@ pub fn check_photo(
         };
     }
 
-    let [selected] = select_boxes(boxes, scores, &detection.selection)
+    let [selected] = try_select_boxes(boxes, scores, &detection.selection)
         .expect("select")
         .try_into()
         .expect("one image");
@@ -686,12 +686,12 @@ pub fn check_photo(
                 .expect("a suppression mode");
             let box_set = dense.take(&mode.box_set).expect("the box maps");
             let boxes =
-                decode_boxes(&box_set.maps, &box_set.strides, &mode.decode).expect("decode");
+                try_decode_boxes(&box_set.maps, &box_set.strides, &mode.decode).expect("decode");
             let scores = sigmoid(
                 flatten_levels(&dense.take(&mode.class_set).expect("the class maps").maps)
                     .cast(DType::F32),
             );
-            let [selected] = select_boxes(boxes, scores, &mode.selection)
+            let [selected] = try_select_boxes(boxes, scores, &mode.selection)
                 .expect("select")
                 .try_into()
                 .expect("one image");

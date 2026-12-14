@@ -21,7 +21,10 @@ use crate::{
         dense::ImageDensePredictor,
         transform::ImageGeometry,
     },
-    ops::images::class_maps::class_map,
+    ops::images::{
+        class_maps::try_class_map,
+        source_maps::SourceFrame,
+    },
 };
 
 /// An image's class map: a class index per source pixel, row-major.
@@ -92,7 +95,9 @@ impl ClassMap {
 ///   with no segmentation data, or an image its transform cropped (a class map
 ///   covers the whole source);
 /// - [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a geometry per
-///   image of another count, or labels of another class count;
+///   image of another count, labels of another class count, no classes, or a
+///   geometry whose content leaves the input or whose source is empty
+///   ([`SourceFrame::try_validate`]);
 /// - [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for a
 ///   model without the card's set, or a set of other than one map.
 pub fn try_segment(
@@ -117,7 +122,7 @@ pub fn try_segment(
         )
         .into());
     }
-    let mut spans = Vec::with_capacity(batch);
+    let mut frames = Vec::with_capacity(batch);
     for g in geometry {
         let [y, x] = g.offset;
         if y < 0 || x < 0 {
@@ -126,7 +131,12 @@ pub fn try_segment(
                 g.offset
             )));
         }
-        spans.push([y as usize, x as usize]);
+        frames.push(SourceFrame {
+            input: [height, width],
+            content_offset: [y as usize, x as usize],
+            content_size: g.resized,
+            size: g.source,
+        });
     }
     let set = model
         .forward_dense(images)
@@ -155,18 +165,14 @@ pub fn try_segment(
         )
         .into());
     }
-    geometry
+    frames
         .iter()
-        .zip(spans)
         .enumerate()
-        .map(|(b, (g, offset))| {
-            let map = class_map(
+        .map(|(b, frame)| {
+            let map = try_class_map(
                 logits.clone().narrow(0, b, 1).reshape([classes, h, w]),
-                [height, width],
-                offset,
-                g.resized,
-                g.source,
-            );
+                frame,
+            )?;
             let indices = map
                 .into_data()
                 .convert::<i64>()
@@ -176,7 +182,7 @@ pub fn try_segment(
                 .map(|i| i as u32)
                 .collect();
             Ok(ClassMap {
-                size: g.source,
+                size: frame.size,
                 classes,
                 indices,
             })
@@ -198,6 +204,7 @@ mod tests {
             },
             support::labels::ImageLabelSet,
         },
+        ops::images::class_maps::class_map,
         support::testing::{
             cpu_device,
             int_tensor_to_vec,
@@ -245,13 +252,15 @@ mod tests {
         for (b, (map, g)) in maps.iter().zip(&geometry).enumerate() {
             assert_eq!(map.size, g.source);
             assert_eq!(map.classes, 3);
-            let [oy, ox] = g.offset.map(|v| v as usize);
+            let frame = SourceFrame {
+                input: g.input,
+                content_offset: g.offset.map(|v| v as usize),
+                content_size: g.resized,
+                size: g.source,
+            };
             let want = int_tensor_to_vec(&class_map(
                 logits[0].clone().narrow(0, b, 1).reshape([classes, h, w]),
-                g.input,
-                [oy, ox],
-                g.resized,
-                g.source,
+                &frame,
             ));
             let got: Vec<i64> = map.indices.iter().map(|&i| i64::from(i)).collect();
             assert_eq!(got, want, "image {b}");
