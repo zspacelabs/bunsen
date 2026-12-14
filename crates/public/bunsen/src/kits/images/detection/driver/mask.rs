@@ -2,6 +2,7 @@
 
 use alloc::{
     collections::BTreeMap,
+    vec,
     vec::Vec,
 };
 
@@ -205,6 +206,48 @@ impl InstanceMask {
         loops
     }
 
+    /// Sets `map`'s pixels to `value` where the mask is set; `map` is the
+    /// frame's size.
+    ///
+    /// # Panics
+    /// For a `map` of another size than the frame.
+    pub fn paint<P: Copy>(
+        &self,
+        map: &mut SourceMap<P>,
+        value: P,
+    ) {
+        assert_eq!(map.size(), self.frame, "a map of the mask's frame");
+        let ([y0, x0], width) = (self.origin, self.frame[1]);
+        let pixels = map.values_mut();
+        for (row, bits) in self.span.rows().enumerate() {
+            for (col, &bit) in bits.iter().enumerate() {
+                if bit {
+                    pixels[(y0 + row) * width + x0 + col] = value;
+                }
+            }
+        }
+    }
+
+    /// One image's masks, best first, as a label map of `frame` (their
+    /// shared frame): 0 where no mask is set, `i + 1` where mask `i` is, the
+    /// better (the lower `i`) where two overlap: a 16-bit map, whose levels
+    /// are an image under the `images` feature's renderings.
+    ///
+    /// # Panics
+    /// For a mask of another frame; for more masks than a `u16` labels.
+    pub fn label_map(
+        frame: [usize; 2],
+        masks: &[&InstanceMask],
+    ) -> SourceMap<u16> {
+        let labels = u16::try_from(masks.len()).expect("at most 65535 masks");
+        let mut map = SourceMap::new(frame, vec![0; frame[0] * frame[1]]);
+        // The worst first, so the better of two overlapping is painted last.
+        for (mask, label) in masks.iter().zip(1..=labels).rev() {
+            mask.paint(&mut map, label);
+        }
+        map
+    }
+
     /// The mask over its whole frame: a map of the frame's size.
     pub fn to_dense(&self) -> SourceMap<bool> {
         let [height, width] = self.frame;
@@ -218,9 +261,57 @@ impl InstanceMask {
 
 #[cfg(test)]
 mod tests {
-    use alloc::vec;
-
     use super::*;
+
+    /// A mask of a 4x5 frame: a 2x3 span at `(1, 1)`, its pixels `bits`.
+    fn framed(bits: [bool; 6]) -> InstanceMask {
+        InstanceMask {
+            frame: [4, 5],
+            origin: [1, 1],
+            span: SourceMap::new([2, 3], bits.to_vec()),
+        }
+    }
+
+    /// A mask paints its span's set pixels at its origin in its frame; a
+    /// label map paints the worst first, leaving the better on top where two
+    /// overlap.
+    #[test]
+    fn test_paint_and_label_map() {
+        let a = framed([true, true, false, false, true, true]);
+        let b = framed([true, false, true, true, true, false]);
+        let mut map = SourceMap::new([4, 5], vec![0u8; 20]);
+        a.paint(&mut map, 255);
+        assert_eq!(
+            map.values(),
+            [
+                0, 0, 0, 0, 0, //
+                0, 255, 255, 0, 0, //
+                0, 0, 255, 255, 0, //
+                0, 0, 0, 0, 0,
+            ]
+        );
+        assert_eq!(map, a.to_dense().map_values(|&set| u8::from(set) * 255));
+        assert_eq!(
+            InstanceMask::label_map([4, 5], &[&a, &b]).values(),
+            [
+                0, 0, 0, 0, 0, //
+                0, 1, 1, 2, 0, //
+                0, 2, 1, 1, 0, //
+                0, 0, 0, 0, 0,
+            ]
+        );
+        assert_eq!(
+            InstanceMask::label_map([2, 3], &[]),
+            SourceMap::new([2, 3], vec![0; 6])
+        );
+    }
+
+    /// A map of another size than the frame is refused.
+    #[test]
+    #[should_panic(expected = "a map of the mask's frame")]
+    fn test_paint_refuses_another_size() {
+        framed([true; 6]).paint(&mut SourceMap::new([4, 4], vec![0u8; 16]), 1);
+    }
 
     /// A box's span is its pixels `x1 <= x < x2`, `y1 <= y < y2` clipped to
     /// the input; the dense mask round-trips, cut to the span.

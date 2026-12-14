@@ -84,9 +84,32 @@ impl<T> SourceMap<T> {
         &self.values
     }
 
+    /// Each pixel's value, row-major, to change in place; the size stays.
+    pub fn values_mut(&mut self) -> &mut [T] {
+        &mut self.values
+    }
+
     /// The map's values, row-major.
     pub fn into_values(self) -> Vec<T> {
         self.values
+    }
+
+    /// The map of `f` of each value, at the same size.
+    ///
+    /// ```rust
+    /// use bunsen::kits::images::support::source_map::SourceMap;
+    ///
+    /// let depth = SourceMap::new([1, 2], vec![2.0f32, 4.0]);
+    /// assert_eq!(depth.map_values(|d| d.recip()).values(), [0.5, 0.25]);
+    /// ```
+    pub fn map_values<U>(
+        &self,
+        f: impl FnMut(&T) -> U,
+    ) -> SourceMap<U> {
+        SourceMap {
+            size: self.size,
+            values: self.values.iter().map(f).collect(),
+        }
     }
 
     /// The map's rows, top first: `size[0]` of them, each `size[1]` values.
@@ -158,6 +181,17 @@ mod tests {
 
         let narrow = SourceMap::<u8>::new([2, 0], vec![]);
         assert_eq!(narrow.rows().map(<[u8]>::len).collect::<Vec<_>>(), [0, 0]);
+    }
+
+    /// A map's values change in place at its size; a mapped map keeps the
+    /// size.
+    #[test]
+    fn test_values_mut_and_map_values() {
+        let mut map = SourceMap::new([2, 2], vec![1, 2, 3, 4]);
+        map.values_mut()[3] = 9;
+        assert_eq!(map.get(1, 1), 9);
+        let doubled = map.map_values(|&v| f64::from(v) * 2.0);
+        assert_eq!(doubled, SourceMap::new([2, 2], vec![2.0, 4.0, 6.0, 18.0]));
     }
 
     /// Values of another count than the size's pixels are refused.

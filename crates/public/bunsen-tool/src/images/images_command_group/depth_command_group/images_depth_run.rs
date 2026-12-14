@@ -136,68 +136,6 @@ fn summarize(map: &DepthMap) -> BunsenResult<DepthSummary> {
     })
 }
 
-/// `map` over its range `[least, greatest]` as 16-bit levels, the least 0.
-fn png16(
-    map: &DepthMap,
-    summary: &DepthSummary,
-) -> image::ImageBuffer<image::Luma<u16>, Vec<u16>> {
-    let [h, w] = map.size();
-    let span = summary.greatest - summary.least;
-    let pixels = map
-        .values()
-        .iter()
-        .map(|&d| {
-            if span > 0.0 {
-                ((d - summary.least) / span * 65535.0).round() as u16
-            } else {
-                0
-            }
-        })
-        .collect();
-    image::ImageBuffer::from_raw(w as u32, h as u32, pixels).expect("a map's pixels")
-}
-
-/// The preview's ramp, from far (0) to near (1): a dark blue, a purple, a
-/// red, an orange-yellow, a pale yellow.
-const RAMP: [[f32; 3]; 5] = [
-    [20.0, 24.0, 82.0],
-    [120.0, 40.0, 140.0],
-    [225.0, 75.0, 70.0],
-    [250.0, 180.0, 60.0],
-    [252.0, 250.0, 200.0],
-];
-
-/// The ramp's colour at `t` in `[0, 1]`, linear between its stops.
-fn ramp_color(t: f32) -> [u8; 3] {
-    let x = t.clamp(0.0, 1.0) * (RAMP.len() - 1) as f32;
-    let i = (x.floor() as usize).min(RAMP.len() - 2);
-    let f = x - i as f32;
-    std::array::from_fn(|c| (RAMP[i][c] * (1.0 - f) + RAMP[i + 1][c] * f).round() as u8)
-}
-
-/// `map`'s preview: each pixel's inverse depth over the image's range of
-/// inverse depths, through [`RAMP`]; near bright.
-fn color(
-    map: &DepthMap,
-    summary: &DepthSummary,
-) -> image::RgbImage {
-    let [h, w] = map.size();
-    let (far, near) = (1.0 / summary.greatest, 1.0 / summary.least);
-    let span = near - far;
-    let pixels = map
-        .values()
-        .iter()
-        .flat_map(|&d| {
-            ramp_color(if span > 0.0 {
-                (1.0 / d - far) / span
-            } else {
-                1.0
-            })
-        })
-        .collect();
-    image::RgbImage::from_raw(w as u32, h as u32, pixels).expect("a map's pixels")
-}
-
 impl ImagesDepthRunCommand {
     /// Estimates the images' depth and prints its range.
     pub fn run(&self) -> BunsenResult<()> {
@@ -248,7 +186,7 @@ impl ImagesDepthRunCommand {
                 let path = match kind {
                     DepthOutput::Png16 => {
                         let path = dir.file(image, ".depth.png");
-                        write_png(png16(map, &summary), &path)?;
+                        write_png(map.to_luma16_over([summary.least, summary.greatest]), &path)?;
                         path
                     }
                     DepthOutput::Raw => {
@@ -268,7 +206,10 @@ impl ImagesDepthRunCommand {
                     }
                     DepthOutput::Color => {
                         let path = dir.file(image, ".depth.color.png");
-                        write_png(color(map, &summary), &path)?;
+                        // Near bright: the inverse depths over their range.
+                        let inverse = map.map_values(|d| d.recip());
+                        let range = [summary.greatest.recip(), summary.least.recip()];
+                        write_png(inverse.to_ramp_rgb(range), &path)?;
                         path
                     }
                 };
@@ -309,32 +250,6 @@ mod tests {
         assert!(summarize(&empty).is_err());
     }
 
-    /// The 16-bit map spans the range: the least 0, the greatest 65535; a
-    /// flat map is all 0.
-    #[test]
-    fn test_png16_spans_the_range() {
-        let m = map();
-        let levels = png16(&m, &summarize(&m).unwrap()).into_raw();
-        assert_eq!(levels, vec![0, 21845, 65535, 21845, 0, 43690]);
-        let flat = DepthMap::new([1, 2], vec![2.0, 2.0]);
-        assert_eq!(
-            png16(&flat, &summarize(&flat).unwrap()).into_raw(),
-            vec![0, 0]
-        );
-    }
-
-    /// The preview is the ramp's near end at the least depth and its far end
-    /// at the greatest.
-    #[test]
-    fn test_color_near_bright() {
-        let m = map();
-        let preview = color(&m, &summarize(&m).unwrap());
-        assert_eq!(preview.get_pixel(0, 0).0, ramp_color(1.0));
-        assert_eq!(preview.get_pixel(2, 0).0, ramp_color(0.0));
-        assert_eq!(ramp_color(1.0), [252, 250, 200]);
-        assert_eq!(ramp_color(0.0), [20, 24, 82]);
-    }
-
     /// The written files read back: the 16-bit PNG's levels, and the raw
     /// depths in metres.
     #[test]
@@ -343,7 +258,7 @@ mod tests {
         let m = map();
         let summary = summarize(&m).unwrap();
         let png = dir.path().join("m.depth.png");
-        write_png(png16(&m, &summary), &png).unwrap();
+        write_png(m.to_luma16_over([summary.least, summary.greatest]), &png).unwrap();
         assert_eq!(
             image::open(&png).unwrap().into_luma16().into_raw(),
             vec![0, 21845, 65535, 21845, 0, 43690]

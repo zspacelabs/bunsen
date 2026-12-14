@@ -18,7 +18,13 @@ use bunsen::{
             ClassMap,
             try_segment_files,
         },
-        support::labels::ImageLabelSet,
+        support::{
+            labels::ImageLabelSet,
+            rendering::{
+                overlay,
+                palette_color,
+            },
+        },
     },
 };
 use bunsen_app::{
@@ -122,25 +128,6 @@ pub struct ClassShare {
     pub color: Option<[u8; 3]>,
 }
 
-/// Class `index`'s palette colour: hues a golden angle apart, so neighbouring
-/// indices differ, at a fixed saturation and value.
-pub fn palette_color(index: usize) -> [u8; 3] {
-    let hue = (index as f64 * 137.507_764_050_037_85) % 360.0;
-    let (s, v) = (0.65, 0.95);
-    let c = v * s;
-    let x = c * (1.0 - ((hue / 60.0) % 2.0 - 1.0).abs());
-    let (r, g, b) = match (hue / 60.0) as u32 {
-        0 => (c, x, 0.0),
-        1 => (x, c, 0.0),
-        2 => (0.0, c, x),
-        3 => (0.0, x, c),
-        4 => (x, 0.0, c),
-        _ => (c, 0.0, x),
-    };
-    let m = v - c;
-    [r, g, b].map(|channel| ((channel + m) * 255.0).round() as u8)
-}
-
 /// The classes present in `map`, the largest first (ties by index), named by
 /// `labels`.
 fn class_shares(
@@ -168,32 +155,6 @@ fn class_shares(
             color: colors.then(|| palette_color(class)),
         })
         .collect()
-}
-
-/// `map`'s pixels as palette colours.
-fn color_map(map: &ClassMap) -> image::RgbImage {
-    let [h, w] = map.indices.size();
-    let pixels = map
-        .indices
-        .values()
-        .iter()
-        .flat_map(|&i| palette_color(i as usize))
-        .collect();
-    image::RgbImage::from_raw(w as u32, h as u32, pixels).expect("a map's pixels")
-}
-
-/// `map`'s palette colours blended half over `image` (its size).
-fn overlay(
-    image: &image::RgbImage,
-    map: &ClassMap,
-) -> image::RgbImage {
-    let mut out = color_map(map);
-    for (o, p) in out.pixels_mut().zip(image.pixels()) {
-        for c in 0..3 {
-            o.0[c] = ((u16::from(o.0[c]) + u16::from(p.0[c])).div_ceil(2)) as u8;
-        }
-    }
-    out
 }
 
 impl ImagesSegmentRunCommand {
@@ -244,33 +205,16 @@ impl ImagesSegmentRunCommand {
         let colors = kinds.contains(&MapOutput::Color) || kinds.contains(&MapOutput::Overlay);
         let mut written = vec![];
         if let Some(dir) = map_dir {
-            let [h, w] = map.indices.size();
             for kind in &kinds {
                 let path = match kind {
                     MapOutput::Index => {
                         let path = dir.file(image, ".classes.png");
-                        if map.classes <= 256 {
-                            let pixels = map.indices.values().iter().map(|&i| i as u8).collect();
-                            write_png(
-                                image::GrayImage::from_raw(w as u32, h as u32, pixels)
-                                    .expect("a map's pixels"),
-                                &path,
-                            )?;
-                        } else {
-                            let pixels = map.indices.values().iter().map(|&i| i as u16).collect();
-                            write_png(
-                                image::ImageBuffer::<image::Luma<u16>, _>::from_raw(
-                                    w as u32, h as u32, pixels,
-                                )
-                                .expect("a map's pixels"),
-                                &path,
-                            )?;
-                        }
+                        write_png(map.indices.to_index_image(map.classes), &path)?;
                         path
                     }
                     MapOutput::Color => {
                         let path = dir.file(image, ".colors.png");
-                        write_png(color_map(map), &path)?;
+                        write_png(map.indices.to_palette_rgb(), &path)?;
                         path
                     }
                     MapOutput::Overlay => {
@@ -280,7 +224,7 @@ impl ImagesSegmentRunCommand {
                                 BunsenError::invalid_resource(format!("{}: {e}", image.display()))
                             })?
                             .into_rgb8();
-                        write_png(overlay(&source, map), &path)?;
+                        write_png(overlay(map.indices.to_palette_rgb(), &source), &path)?;
                         path
                     }
                 };
@@ -326,38 +270,27 @@ mod tests {
         assert!(class_shares(&map(), None, false)[0].color.is_none());
     }
 
-    /// The palette's first colours are distinct, and class 0 is a red.
-    #[test]
-    fn test_palette_colors_differ() {
-        let colors: BTreeSet<[u8; 3]> = (0..19).map(palette_color).collect();
-        assert_eq!(colors.len(), 19);
-        assert_eq!(palette_color(0), [242, 85, 85]);
-    }
-
-    /// A written index map reads back as the classes; the colour map and the
-    /// overlay are the palette, and its half blend over the image.
+    /// The map files read back: the index map as the classes, the colour
+    /// map as the palette.
     #[test]
     fn test_map_files_round_trip() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("m.png");
         let m = map();
-        write_png(
-            image::GrayImage::from_raw(3, 2, m.indices.values().iter().map(|&i| i as u8).collect())
-                .unwrap(),
-            &path,
-        )
-        .unwrap();
+        let index = dir.path().join("m.classes.png");
+        write_png(m.indices.to_index_image(m.classes), &index).unwrap();
         assert_eq!(
-            image::open(&path).unwrap().into_luma8().into_raw(),
-            vec![2, 2, 0, 2, 0, 2]
+            image::open(&index).unwrap().into_luma8().into_raw(),
+            m.indices
+                .values()
+                .iter()
+                .map(|&i| i as u8)
+                .collect::<Vec<_>>()
         );
-        let colors = color_map(&m);
-        assert_eq!(colors.get_pixel(0, 0).0, palette_color(2));
-        let black = image::RgbImage::new(3, 2);
-        let blended = overlay(&black, &m);
+        let colors = dir.path().join("m.colors.png");
+        write_png(m.indices.to_palette_rgb(), &colors).unwrap();
         assert_eq!(
-            blended.get_pixel(2, 0).0,
-            palette_color(0).map(|c| c.div_ceil(2))
+            image::open(&colors).unwrap().into_rgb8(),
+            m.indices.to_palette_rgb()
         );
     }
 }
