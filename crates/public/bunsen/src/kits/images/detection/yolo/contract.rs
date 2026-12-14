@@ -16,6 +16,7 @@ use crate::{
     blocks::{
         images::{
             heads::{
+                PyramidCollapseStepConfig,
                 PyramidMapHeadConfig,
                 PyramidTowerHeadConfig,
                 PyramidTowerSetConfig,
@@ -290,7 +291,16 @@ impl ToStructureConfig for YoloDetectorContractConfig {
                 PyramidMapHeadConfig::new(
                     YOLO_PROTOTYPE_SET.to_string(),
                     levels.to_vec(),
-                    vec![convs(&[([l2, l1], 1)]), convs(&[([l3, l1], 1)])],
+                    vec![
+                        PyramidCollapseStepConfig::new(
+                            convs(&[([l2, l1], 1)]),
+                            PyramidResampleConfig::nearest(2),
+                        ),
+                        PyramidCollapseStepConfig::new(
+                            convs(&[([l3, l1], 1)]),
+                            PyramidResampleConfig::nearest(4),
+                        ),
+                    ],
                     convs(&[([l1, p], 3), ([p, p], 3)]),
                 )
                 .with_upsample(Some(PyramidResampleConfig::Transposed(
@@ -321,7 +331,10 @@ mod tests {
     use crate::{
         blocks::{
             images::{
-                heads::PyramidTowerHeadMeta,
+                heads::{
+                    PyramidMapHeadMeta,
+                    PyramidTowerHeadMeta,
+                },
                 models::dense_prediction::{
                     DensePredictionMeta,
                     DensePredictionModel,
@@ -618,13 +631,21 @@ mod tests {
                     .collect()
             };
             assert_eq!(
-                convs(&map.merge[0]),
+                convs(&map.collapse[0].refine),
                 vec![([levels[1], levels[0]], 1)],
                 "{what}"
             );
             assert_eq!(
-                convs(&map.merge[1]),
+                convs(&map.collapse[1].refine),
                 vec![([levels[2], levels[0]], 1)],
+                "{what}"
+            );
+            assert_eq!(
+                map.collapse_resample_metas()
+                    .iter()
+                    .map(|r| r.upsample_factor())
+                    .collect::<Vec<_>>(),
+                vec![Some([2, 2]), Some([4, 4])],
                 "{what}"
             );
             assert_eq!(

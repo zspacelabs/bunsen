@@ -320,8 +320,11 @@ pub fn check_card(
         fixture.input_key,
         "{row}: the card's transform is the fixture's"
     );
-    let DenseHead::Map(head) = &model.heads[0] else {
-        panic!("{row}: a map head");
+    let DenseHead::Fused(fused) = &model.heads[0] else {
+        panic!("{row}: a fused head");
+    };
+    let [DenseHead::Map(head)] = fused.heads.as_slice() else {
+        panic!("{row}: a fused head over one map head");
     };
     let Some(MapStep2d::ExpAffine(output)) = head.post.as_ref().and_then(|p| p.steps.last()) else {
         panic!("{row}: the head ends in its calibrated exp");

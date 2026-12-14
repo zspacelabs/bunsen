@@ -24,6 +24,7 @@ use crate::{
         conv::ConvBlock2dConfig,
         images::{
             heads::{
+                PyramidCollapseStepConfig,
                 PyramidMapHeadConfig,
                 PyramidTowerHeadConfig,
                 PyramidTowerSetConfig,
@@ -122,7 +123,10 @@ fn toy_structure(masks: bool) -> DensePredictionStructureConfig {
             PyramidMapHeadConfig::new(
                 "prototypes".to_string(),
                 vec![6, 16],
-                vec![conv([16, 6], 1, 1)],
+                vec![PyramidCollapseStepConfig::new(
+                    conv([16, 6], 1, 1),
+                    PyramidResampleConfig::nearest(2),
+                )],
                 conv([6, 5], 3, 1),
             )
             .with_upsample(Some(PyramidResampleConfig::Transposed(

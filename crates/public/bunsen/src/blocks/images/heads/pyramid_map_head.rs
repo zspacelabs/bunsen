@@ -10,22 +10,12 @@ use burn::{
     config::Config,
     module::Module,
     prelude::Tensor,
-    tensor::{
-        Device,
-        module::interpolate,
-        ops::{
-            InterpolateMode,
-            InterpolateOptions,
-        },
-    },
+    tensor::Device,
 };
 
 use crate::{
     blocks::{
         images::pyramid::{
-            PyramidFusion,
-            PyramidFusionConfig,
-            PyramidFusionMeta,
             PyramidResample,
             PyramidResampleConfig,
             PyramidResampleMeta,
@@ -57,10 +47,11 @@ pub trait PyramidMapHeadMeta {
     /// What the map predicts (`"prototypes"`): how a decoder finds it.
     fn name(&self) -> &str;
 
-    /// The fusion of the levels before the merges; `None` without one.
-    fn fusion_meta(&self) -> Option<&dyn PyramidFusionMeta>;
+    /// The collapse steps' resamples, from level 1 on: each one's upsample
+    /// to the finest level's resolution.
+    fn collapse_resample_metas(&self) -> Vec<&dyn PyramidResampleMeta>;
 
-    /// The steps over the merged finest level.
+    /// The steps over the collapsed finest level.
     fn pre_meta(&self) -> &dyn MapSeq2dMeta;
 
     /// The upsample after `pre`; `None` without one.
@@ -69,47 +60,16 @@ pub trait PyramidMapHeadMeta {
     /// The steps after the upsample; `None` without them.
     fn post_meta(&self) -> Option<&dyn MapSeq2dMeta>;
 
-    /// The levels' channels after the fusion, finest first: the input
-    /// levels' when there is none.
+    /// The map's channels: the finest level's through `pre`, the upsample
+    /// and `post`.
     ///
     /// # Errors
     ///
     /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
-    /// [`ConstraintError`] cause: a fusion that does not take the input
-    /// levels, or that does not validate
-    /// ([`PyramidFusionMeta::try_out_channels`]).
-    fn try_fused_channels(&self) -> BunsenResult<Vec<usize>> {
-        let in_channels = self.in_channels();
-        let Some(fusion) = self.fusion_meta() else {
-            return Ok(in_channels);
-        };
-        let fusion_in = fusion.in_channels();
-        if fusion_in != in_channels {
-            return Err(ConstraintError::new(
-                "PyramidMapHeadConfig",
-                "fusion",
-                Rule::Relation {
-                    lhs: ("in_channels".into(), format!("{fusion_in:?}")),
-                    op: "==",
-                    rhs: ("the head's".into(), format!("{in_channels:?}")),
-                },
-            )
-            .into());
-        }
-        fusion.try_out_channels().context("fusion")
-    }
-
-    /// The map's channels: the finest fused level's through `pre`, the
-    /// upsample and `post`.
-    ///
-    /// # Errors
-    ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
-    /// [`ConstraintError`] cause: no levels, or as
-    /// [`try_fused_channels`](Self::try_fused_channels).
+    /// [`ConstraintError`] cause: no levels.
     fn try_out_channels(&self) -> BunsenResult<usize> {
         let finest =
-            self.try_fused_channels()?.first().copied().ok_or_else(|| {
+            self.in_channels().first().copied().ok_or_else(|| {
                 ConstraintError::zero_or_empty("PyramidMapHeadConfig", "in_channels")
             })?;
         let mut channels = self.pre_meta().out_channels_for(finest);
@@ -131,6 +91,65 @@ pub trait PyramidMapHeadMeta {
     }
 }
 
+/// [`PyramidCollapseStep`] Config: one coarser level's way into the finest,
+/// `resample(refine(level))`.
+#[derive(Config, Debug)]
+pub struct PyramidCollapseStepConfig {
+    /// The steps over the level, at its resolution, to the finest level's
+    /// channels (through the resample).
+    pub refine: MapSeq2dConfig,
+
+    /// The exact upsample of the refined level to the finest level's
+    /// resolution (a nearest one, an interpolation by whole factors, or a
+    /// transposed conv whose kernel is its stride).
+    pub resample: PyramidResampleConfig,
+}
+
+impl ModuleInit<PyramidCollapseStep> for PyramidCollapseStepConfig {
+    fn try_init(
+        &self,
+        device: &Device,
+    ) -> BunsenResult<PyramidCollapseStep> {
+        Ok(PyramidCollapseStep {
+            refine: self.refine.try_init(device).context("refine")?,
+            resample: self.resample.try_init(device).context("resample")?,
+        })
+    }
+}
+
+/// One coarser level's way into the finest level of a [`PyramidMapHead`]:
+/// refined at its own resolution, then upsampled to the finest's, where the
+/// head adds it.
+///
+/// Built by [`PyramidCollapseStepConfig`].
+#[derive(Module, Debug)]
+pub struct PyramidCollapseStep {
+    /// The steps over the level.
+    pub refine: MapSeq2d,
+
+    /// The upsample to the finest level's resolution.
+    pub resample: PyramidResample,
+}
+
+impl PyramidCollapseStep {
+    /// `resample(refine(level))`.
+    ///
+    /// # Arguments
+    ///
+    /// - `level`: `[batch, channels, height, width]`.
+    ///
+    /// # Returns
+    ///
+    /// `[batch, out_channels, height · f_h, width · f_w]`, `f` the resample's
+    /// [`upsample_factor`](PyramidResampleMeta::upsample_factor).
+    pub fn forward(
+        &self,
+        level: Tensor<4>,
+    ) -> Tensor<4> {
+        self.resample.forward(self.refine.forward(level))
+    }
+}
+
 /// [`PyramidMapHead`] Config.
 ///
 /// Implements [`PyramidMapHeadMeta`].
@@ -142,20 +161,13 @@ pub struct PyramidMapHeadConfig {
     /// The input levels' channels, finest first.
     pub in_channels: Vec<usize>,
 
-    /// A fusion of the levels before the merges (a feature pyramid network's
-    /// laterals and top-down sum), on the input levels; the merges, and the
-    /// steps, read its output levels. None when unset.
-    #[config(default = "None")]
-    pub fusion: Option<PyramidFusionConfig>,
+    /// The collapse of the coarser levels into the finest, from level 1 on:
+    /// each level refined to the finest level's channels and upsampled to
+    /// its resolution, then added to it. Fewer steps than coarser levels
+    /// collapse the first; none reads the finest level alone.
+    pub collapse: Vec<PyramidCollapseStepConfig>,
 
-    /// The merges of the coarser levels into the finest, from level 1 on:
-    /// each a sequence to the finest level's channels at its own resolution,
-    /// whose output is upsampled (nearest) to the finest level's size and
-    /// added to it. Fewer than the coarser levels merge the first; none reads
-    /// the finest level alone.
-    pub merge: Vec<MapSeq2dConfig>,
-
-    /// The steps over the merged finest level, at its resolution.
+    /// The steps over the collapsed finest level, at its resolution.
     pub pre: MapSeq2dConfig,
 
     /// An exact upsample after `pre` (a nearest one, an interpolation by
@@ -169,12 +181,16 @@ pub struct PyramidMapHeadConfig {
 }
 
 impl PyramidMapHeadConfig {
-    /// Validates the head: at least one level; a fusion, if any, on the
-    /// input levels; no more merges than coarser levels; each merge, `pre`
-    /// and `post` valid, keeping their input's resolution (stride 1) and
-    /// taking the channels before them (the fusion's output levels'); each
-    /// merge to the finest level's channels; the upsample exact, on `pre`'s
-    /// channels.
+    /// Validates the head: at least one level; no more collapse steps than
+    /// coarser levels; each collapse step's `refine`, `pre` and `post`
+    /// valid, keeping their input's resolution (stride 1) and taking the
+    /// channels before them; each collapse step's resample exact, on its
+    /// `refine`'s channels, to the finest level's channels; the upsample
+    /// exact, on `pre`'s channels.
+    ///
+    /// Whether each collapse step's upsample factor meets its level's
+    /// resolution is the levels' strides', which the model checks
+    /// ([`DenseHeadMeta::try_set_strides`](crate::blocks::images::models::dense_prediction::DenseHeadMeta::try_set_strides)).
     ///
     /// # Errors
     ///
@@ -182,30 +198,37 @@ impl PyramidMapHeadConfig {
     /// [`ConstraintError`] cause naming the part.
     pub fn try_validate(&self) -> BunsenResult<()> {
         const OWNER: &str = "PyramidMapHeadConfig";
-        if self.in_channels.is_empty() {
+        let Some(&finest) = self.in_channels.first() else {
             return Err(ConstraintError::zero_or_empty(OWNER, "in_channels").into());
-        }
-        let levels = self.try_fused_channels()?;
-        let finest = levels[0];
-        let coarser = levels.len() - 1;
-        if self.merge.len() > coarser {
+        };
+        let coarser = self.in_channels.len() - 1;
+        if self.collapse.len() > coarser {
             return Err(ConstraintError::new(
                 OWNER,
-                "merge",
+                "collapse",
                 Rule::Relation {
-                    lhs: ("merges".into(), format!("{}", self.merge.len())),
+                    lhs: ("collapse steps".into(), format!("{}", self.collapse.len())),
                     op: "<=",
                     rhs: ("coarser levels".into(), format!("{coarser}")),
                 },
             )
             .into());
         }
-        for (i, merge) in self.merge.iter().enumerate() {
-            let out = merge.try_resident_at(OWNER, format!("merge[{i}]").into(), levels[i + 1])?;
+        for (i, step) in self.collapse.iter().enumerate() {
+            let refined = step.refine.try_resident_at(
+                OWNER,
+                format!("collapse[{i}].refine").into(),
+                self.in_channels[i + 1],
+            )?;
+            let out = step.resample.try_exact_upsample_at(
+                OWNER,
+                format!("collapse[{i}].resample").into(),
+                refined,
+            )?;
             if out != finest {
                 return Err(ConstraintError::new(
                     OWNER,
-                    format!("merge[{i}]"),
+                    format!("collapse[{i}]"),
                     Rule::Relation {
                         lhs: ("out channels".into(), format!("{out}")),
                         op: "==",
@@ -217,30 +240,7 @@ impl PyramidMapHeadConfig {
         }
         let mut channels = self.pre.try_resident_at(OWNER, "pre".into(), finest)?;
         if let Some(upsample) = &self.upsample {
-            if upsample.upsample_factor().is_none() {
-                return Err(ConstraintError::custom(
-                    OWNER,
-                    "upsample",
-                    "an exact upsample: a nearest one, an interpolation by whole factors, or a \
-                     transposed conv whose kernel is its stride, unpadded and undilated",
-                )
-                .into());
-            }
-            if let Some(required) = upsample.in_channels()
-                && required != channels
-            {
-                return Err(ConstraintError::new(
-                    OWNER,
-                    "upsample",
-                    Rule::Relation {
-                        lhs: ("pre's out channels".into(), format!("{channels}")),
-                        op: "==",
-                        rhs: ("in_channels".into(), format!("{required}")),
-                    },
-                )
-                .into());
-            }
-            channels = upsample.out_channels_for(channels);
+            channels = upsample.try_exact_upsample_at(OWNER, "upsample".into(), channels)?;
         }
         if let Some(post) = &self.post {
             post.try_resident_at(OWNER, "post".into(), channels)?;
@@ -258,8 +258,11 @@ impl PyramidMapHeadMeta for PyramidMapHeadConfig {
         &self.name
     }
 
-    fn fusion_meta(&self) -> Option<&dyn PyramidFusionMeta> {
-        self.fusion.as_ref().map(|f| f as &dyn PyramidFusionMeta)
+    fn collapse_resample_metas(&self) -> Vec<&dyn PyramidResampleMeta> {
+        self.collapse
+            .iter()
+            .map(|s| &s.resample as &dyn PyramidResampleMeta)
+            .collect()
     }
 
     fn pre_meta(&self) -> &dyn MapSeq2dMeta {
@@ -283,22 +286,16 @@ impl ModuleInit<PyramidMapHead> for PyramidMapHeadConfig {
         device: &Device,
     ) -> BunsenResult<PyramidMapHead> {
         self.try_validate()?;
-        let merge = self
-            .merge
+        let collapse = self
+            .collapse
             .iter()
             .enumerate()
-            .map(|(i, m)| m.try_init(device).with_context(|| format!("merge[{i}]")))
+            .map(|(i, s)| s.try_init(device).with_context(|| format!("collapse[{i}]")))
             .collect::<BunsenResult<Vec<_>>>()?;
         Ok(PyramidMapHead {
             name: self.name.clone(),
             in_channels: self.in_channels.clone(),
-            fusion: self
-                .fusion
-                .as_ref()
-                .map(|f| f.try_init(device))
-                .transpose()
-                .context("fusion")?,
-            merge,
+            collapse,
             pre: self.pre.try_init(device).context("pre")?,
             upsample: self
                 .upsample
@@ -316,12 +313,14 @@ impl ModuleInit<PyramidMapHead> for PyramidMapHeadConfig {
     }
 }
 
-/// One map from a feature pyramid: an optional fusion of the levels, the
-/// coarser levels merged into the finest (each through its own steps,
-/// upsampled by nearest and added), then steps, an optional exact upsample,
-/// and steps. An instance-segmenting detector's mask prototypes are one, at
-/// twice the finest level's resolution; a depth head with a feature pyramid
-/// network of its own, another.
+/// One map from a feature pyramid: the coarser levels collapsed into the
+/// finest (each refined, upsampled and added), then steps, an optional
+/// exact upsample, and steps. An instance-segmenting detector's mask
+/// prototypes are one, at twice the finest level's resolution; a semantic
+/// segmenter's class map, another. A head with a feature pyramid network of
+/// its own before it (a depth head's) is a
+/// [`FusedDenseHead`](crate::blocks::images::models::dense_prediction::FusedDenseHead)
+/// over one.
 ///
 /// Built by [`PyramidMapHeadConfig`].
 /// Implements [`PyramidMapHeadMeta`].
@@ -335,13 +334,10 @@ pub struct PyramidMapHead {
     #[module(skip)]
     pub in_channels: Vec<usize>,
 
-    /// The levels' fusion before the merges.
-    pub fusion: Option<PyramidFusion>,
+    /// The coarser levels' collapse steps, from level 1 on.
+    pub collapse: Vec<PyramidCollapseStep>,
 
-    /// The coarser levels' merges, from level 1 on.
-    pub merge: Vec<MapSeq2d>,
-
-    /// The steps over the merged finest level.
+    /// The steps over the collapsed finest level.
     pub pre: MapSeq2d,
 
     /// The upsample.
@@ -360,8 +356,11 @@ impl PyramidMapHeadMeta for PyramidMapHead {
         &self.name
     }
 
-    fn fusion_meta(&self) -> Option<&dyn PyramidFusionMeta> {
-        self.fusion.as_ref().map(|f| f as &dyn PyramidFusionMeta)
+    fn collapse_resample_metas(&self) -> Vec<&dyn PyramidResampleMeta> {
+        self.collapse
+            .iter()
+            .map(|s| &s.resample as &dyn PyramidResampleMeta)
+            .collect()
     }
 
     fn pre_meta(&self) -> &dyn MapSeq2dMeta {
@@ -380,50 +379,50 @@ impl PyramidMapHeadMeta for PyramidMapHead {
 }
 
 impl PyramidMapHead {
-    /// The finest level with the coarser levels merged in, after the
-    /// fusion.
+    /// The finest level with the coarser levels collapsed into it.
     ///
     /// # Arguments
     ///
     /// - `levels`: one `[batch, in_channels[l], height_l, width_l]` map per
-    ///   level, finest first; each coarser one an integer fraction of the
-    ///   finest's size.
+    ///   level, finest first; each collapsed one's size times its collapse
+    ///   step's upsample factor the finest's.
     ///
     /// # Returns
     ///
-    /// `[batch, channels, height_0, width_0]`: the finest level's channels,
-    /// after the fusion.
-    pub fn forward_merged(
+    /// `[batch, in_channels[0], height_0, width_0]`.
+    pub fn forward_collapsed(
         &self,
         levels: Vec<Tensor<4>>,
     ) -> Tensor<4> {
         assert_pyramid_levels("PyramidMapHead", &levels, &self.in_channels);
-        let levels = match &self.fusion {
-            Some(fusion) => fusion.forward(levels),
-            None => levels,
-        };
         let mut levels = levels.into_iter();
-        let mut merged = levels.next().expect("at least one level");
-        let [_, _, height, width] = merged.dims();
-        for (merge, level) in self.merge.iter().zip(levels) {
-            // Half-pixel nearest (no corner alignment): at an integer ratio,
-            // each coarse value repeated over its block.
-            let up = interpolate(
-                merge.forward(level),
-                InterpolateOptions::new(InterpolateMode::Nearest)
-                    .with_align_corners(false)
-                    .with_output_size([height, width]),
-            );
-            merged = merged + up;
+        let mut collapsed = levels.next().expect("at least one level");
+        for (step, level) in self.collapse.iter().zip(levels) {
+            let up = step.forward(level);
+            #[cfg(any(debug_assertions, test))]
+            {
+                let [batch, channels, height, width] = collapsed.dims();
+                crate::contracts::assert_shape_contract!(
+                    ["batch", "channels", "height", "width"],
+                    &up.dims(),
+                    &[
+                        ("batch", batch),
+                        ("channels", channels),
+                        ("height", height),
+                        ("width", width)
+                    ]
+                );
+            }
+            collapsed = collapsed + up;
         }
-        merged
+        collapsed
     }
 
     /// The map.
     ///
     /// # Arguments
     ///
-    /// - `levels`: as [`forward_merged`](Self::forward_merged)'s.
+    /// - `levels`: as [`forward_collapsed`](Self::forward_collapsed)'s.
     ///
     /// # Returns
     ///
@@ -433,7 +432,7 @@ impl PyramidMapHead {
         &self,
         levels: Vec<Tensor<4>>,
     ) -> Tensor<4> {
-        let mut x = self.pre.forward(self.forward_merged(levels));
+        let mut x = self.pre.forward(self.forward_collapsed(levels));
         if let Some(upsample) = &self.upsample {
             x = upsample.forward(x);
         }
@@ -459,12 +458,15 @@ mod tests {
                 Conv2dConfig,
                 ConvTranspose2dConfig,
             },
-            interpolate::{
-                Interpolate2dConfig,
+        },
+        tensor::{
+            Distribution,
+            module::interpolate,
+            ops::{
                 InterpolateMode,
+                InterpolateOptions,
             },
         },
-        tensor::Distribution,
     };
     use serial_test::serial;
 
@@ -473,16 +475,6 @@ mod tests {
         blocks::{
             activation::BunsenActivationConfig,
             conv::ConvBlock2dConfig,
-            images::pyramid::{
-                PyramidDirection,
-                PyramidMerge,
-                PyramidPassConfig,
-                PyramidStepConfig,
-            },
-            maps::{
-                MapExpAffine2dConfig,
-                MapStep2dConfig,
-            },
         },
         errors::testing::ErrorMatcher,
         support::testing::{
@@ -514,13 +506,23 @@ mod tests {
         ])
     }
 
-    /// Three levels (4, 6, 8 channels), both coarser ones merged, a `3x3` to
-    /// 5, a transposed conv `2x2` stride 2 to 5, a `1x1` to 3.
+    /// A collapse step: a `1x1` conv block over `channels`, then a nearest
+    /// upsample by `factor`.
+    fn collapse(
+        channels: [usize; 2],
+        factor: usize,
+    ) -> PyramidCollapseStepConfig {
+        PyramidCollapseStepConfig::new(conv(channels, 1), PyramidResampleConfig::nearest(factor))
+    }
+
+    /// Three levels (4, 6, 8 channels), both coarser ones collapsed (by
+    /// nearest upsamples x2 and x4), a `3x3` to 5, a transposed conv `2x2`
+    /// stride 2 to 5, a `1x1` to 3.
     fn config() -> PyramidMapHeadConfig {
         PyramidMapHeadConfig::new(
             "prototypes".to_string(),
             vec![4, 6, 8],
-            vec![conv([6, 4], 1), conv([8, 4], 1)],
+            vec![collapse([6, 4], 2), collapse([8, 4], 4)],
             conv([4, 5], 3),
         )
         .with_upsample(Some(PyramidResampleConfig::Transposed(
@@ -539,18 +541,24 @@ mod tests {
             upsample_factor: [2, 2],
         });
         for meta in [&config as &dyn PyramidMapHeadMeta, &head] {
-            assert_eq!(meta.try_fused_channels().unwrap(), vec![4, 6, 8]);
             assert_eq!(meta.try_out_channels().unwrap(), 3);
+            let factors: Vec<_> = meta
+                .collapse_resample_metas()
+                .iter()
+                .map(|r| r.upsample_factor())
+                .collect();
+            assert_eq!(factors, vec![Some([2, 2]), Some([4, 4])]);
         }
         let plain = PyramidMapHeadConfig::new("map".to_string(), vec![4], vec![], conv([4, 7], 1));
         assert_eq!(plain.try_out_channels().unwrap(), 7);
         assert_eq!(plain.upsample_factor(), [1, 1]);
+        assert!(plain.collapse_resample_metas().is_empty());
     }
 
-    /// The forward is each coarser level through its merge, upsampled by
-    /// nearest (each value repeated over its block) and added to the finest;
-    /// then `pre`, the upsample and `post`, the map at twice the finest
-    /// level's resolution.
+    /// The forward is each coarser level refined, upsampled by nearest (each
+    /// value repeated over its block: a nearest interpolation to the finest
+    /// level's size) and added to the finest; then `pre`, the upsample and
+    /// `post`, the map at twice the finest level's resolution.
     #[test]
     #[serial]
     fn test_forward_composes() {
@@ -567,10 +575,30 @@ mod tests {
                 .expand([b, c, h, f, w, f])
                 .reshape([b, c, h * f, w * f])
         };
-        let merged = levels[0].clone()
-            + repeat(head.merge[0].forward(levels[1].clone()), 2)
-            + repeat(head.merge[1].forward(levels[2].clone()), 4);
-        assert_tensors_close(&head.forward_merged(levels.clone()), &merged, ROUNDING);
+        let to_finest = |x: Tensor<4>| {
+            interpolate(
+                x,
+                InterpolateOptions::new(InterpolateMode::Nearest)
+                    .with_align_corners(false)
+                    .with_output_size([8, 12]),
+            )
+        };
+        let refined: Vec<_> = head
+            .collapse
+            .iter()
+            .zip(&levels[1..])
+            .map(|(step, level)| step.refine.forward(level.clone()))
+            .collect();
+        let collapsed =
+            levels[0].clone() + repeat(refined[0].clone(), 2) + repeat(refined[1].clone(), 4);
+        let sized =
+            levels[0].clone() + to_finest(refined[0].clone()) + to_finest(refined[1].clone());
+        assert_tensors_close(&sized, &collapsed, ROUNDING);
+        assert_tensors_close(
+            &head.forward_collapsed(levels.clone()),
+            &collapsed,
+            ROUNDING,
+        );
 
         expect_variant!(
             let PyramidResample::Transposed(up) = head.upsample.as_ref().unwrap(),
@@ -580,107 +608,16 @@ mod tests {
             .post
             .as_ref()
             .unwrap()
-            .forward(up.forward(head.pre.forward(merged)));
+            .forward(up.forward(head.pre.forward(collapsed)));
         let out = head.forward(levels);
         assert_eq!(out.dims(), [2, 3, 16, 24]);
         assert_tensors_close(&out, &expected, ROUNDING);
     }
 
-    /// Three levels (4, 6, 8 channels) through a feature pyramid network of
-    /// the head's own (`1x1` laterals to 5; a top-down pass that upsamples by
-    /// a corner-aligned bilinear x2, adds, and refines by a `3x3`); then a
-    /// `3x3` to 4, a transposed conv `2x2` stride 2, a `1x1` to 2 and an
-    /// exponentiated affine.
-    fn fused_config() -> PyramidMapHeadConfig {
-        let step = || {
-            PyramidStepConfig::new(
-                PyramidResampleConfig::Interpolate(
-                    Interpolate2dConfig::new()
-                        .with_scale_factor(Some([2.0, 2.0]))
-                        .with_mode(InterpolateMode::Linear)
-                        .with_align_corners(true),
-                ),
-                conv([5, 5], 3),
-            )
-            .with_merge(PyramidMerge::Add)
-        };
-        let fusion = PyramidFusionConfig::new(
-            vec![4, 6, 8],
-            vec![PyramidPassConfig::new(
-                PyramidDirection::TopDown,
-                vec![step(), step()],
-            )],
-        )
-        .with_laterals(vec![conv([4, 5], 1), conv([6, 5], 1), conv([8, 5], 1)]);
-        let mut post = conv([4, 2], 1);
-        post.steps.push(MapStep2dConfig::ExpAffine(
-            MapExpAffine2dConfig::new(2).with_clamp(Some([-4.0, 5.0])),
-        ));
-        PyramidMapHeadConfig::new("depth".to_string(), vec![4, 6, 8], vec![], conv([5, 4], 3))
-            .with_fusion(Some(fusion))
-            .with_upsample(Some(PyramidResampleConfig::Transposed(
-                ConvTranspose2dConfig::new([4, 4], [2, 2]).with_stride([2, 2]),
-            )))
-            .with_post(Some(post))
-    }
-
-    /// With a fusion, the steps read its finest output level: the map is
-    /// `post(upsample(pre(fusion(levels)[0])))`.
-    #[test]
-    #[serial]
-    fn test_fusion_first() {
-        let device = cpu_device();
-        let config = fused_config();
-        assert_eq!(config.try_fused_channels().unwrap(), vec![5, 5, 5]);
-        let head: PyramidMapHead = config.init(&device);
-        assert_meta!([config, head] => { in_channels: vec![4, 6, 8], upsample_factor: [2, 2] });
-        for meta in [&config as &dyn PyramidMapHeadMeta, &head] {
-            assert_eq!(meta.try_fused_channels().unwrap(), vec![5, 5, 5]);
-            assert_eq!(meta.try_out_channels().unwrap(), 2);
-        }
-        let levels = vec![
-            seeded_tensor::<4>(1, [2, 4, 8, 12], Distribution::Default, &device),
-            seeded_tensor::<4>(2, [2, 6, 4, 6], Distribution::Default, &device),
-            seeded_tensor::<4>(3, [2, 8, 2, 3], Distribution::Default, &device),
-        ];
-        let fused = head.fusion.as_ref().unwrap().forward(levels.clone());
-        let finest = fused.into_iter().next().unwrap();
-        let expected = head.post.as_ref().unwrap().forward(
-            head.upsample
-                .as_ref()
-                .unwrap()
-                .forward(head.pre.forward(finest)),
-        );
-        let out = head.forward(levels);
-        assert_eq!(out.dims(), [2, 2, 16, 24]);
-        assert_tensors_close(&out, &expected, ROUNDING);
-    }
-
-    /// A fusion on other levels than the head's, and a merge or `pre` on the
-    /// input levels' channels rather than the fusion's, are `Illegal`; the
-    /// map's channels of the first are an error, not a panic.
-    #[test]
-    fn test_illegal_fusion() {
-        let illegal =
-            |field: &'static str| ErrorMatcher::illegal().constraint("PyramidMapHeadConfig", field);
-        let mut config = fused_config();
-        config.in_channels = vec![4, 6, 9];
-        illegal("fusion").assert_err(&config.try_validate());
-        illegal("fusion").assert_err(&config.try_out_channels());
-
-        let mut config = fused_config();
-        config.pre = conv([4, 4], 3);
-        illegal("pre").assert_err(&config.try_validate());
-
-        let mut config = fused_config();
-        config.merge = vec![conv([6, 5], 1)];
-        illegal("merge[0]").assert_err(&config.try_validate());
-    }
-
-    /// No levels; more merges than coarser levels; a merge, `pre` or `post`
-    /// on the wrong channels or striding; a merge not to the finest level's
-    /// channels; an inexact upsample, or one on the wrong channels, are
-    /// `Illegal`.
+    /// No levels; more collapse steps than coarser levels; a refine, `pre`
+    /// or `post` on the wrong channels or striding; a collapse step not to
+    /// the finest level's channels; an inexact upsample or collapse
+    /// resample, or one on the wrong channels, are `Illegal`.
     #[test]
     fn test_illegal() {
         let with = |f: fn(&mut PyramidMapHeadConfig)| {
@@ -691,9 +628,17 @@ mod tests {
         let illegal =
             |field: &'static str| ErrorMatcher::illegal().constraint("PyramidMapHeadConfig", field);
         illegal("in_channels").assert_err(&with(|c| c.in_channels.clear()));
-        illegal("merge").assert_err(&with(|c| c.in_channels.truncate(2)));
-        illegal("merge[1]").assert_err(&with(|c| c.merge[1] = conv([7, 4], 1)));
-        illegal("merge[0]").assert_err(&with(|c| c.merge[0] = conv([6, 5], 1)));
+        illegal("collapse").assert_err(&with(|c| c.in_channels.truncate(2)));
+        illegal("collapse[1].refine").assert_err(&with(|c| c.collapse[1] = collapse([7, 4], 4)));
+        illegal("collapse[0]").assert_err(&with(|c| c.collapse[0] = collapse([6, 5], 2)));
+        illegal("collapse[0].resample").assert_err(&with(|c| {
+            c.collapse[0].resample = PyramidResampleConfig::Steps(conv([4, 4], 1));
+        }));
+        illegal("collapse[0].resample").assert_err(&with(|c| {
+            c.collapse[0].resample = PyramidResampleConfig::Transposed(
+                ConvTranspose2dConfig::new([5, 4], [2, 2]).with_stride([2, 2]),
+            );
+        }));
         illegal("pre").assert_err(&with(|c| {
             c.pre = MapSeq2dConfig::convs(vec![ConvBlock2dConfig::new(
                 Conv2dConfig::new([4, 5], [3, 3]).with_stride([2, 2]),
@@ -713,7 +658,7 @@ mod tests {
             c.upsample = Some(PyramidResampleConfig::Steps(conv([5, 5], 1)));
         }));
         illegal("post").assert_err(&with(|c| c.post = Some(conv([4, 3], 1))));
-        // A merge-free head of one level, no upsample, is legal.
+        // A collapse-free head of one level, no upsample, is legal.
         PyramidMapHeadConfig::new("map".to_string(), vec![4], vec![], conv([4, 7], 1))
             .try_validate()
             .unwrap();

@@ -151,8 +151,11 @@ pub enum DenseHeadMetaRef<'a> {
     /// Per-level towers, in named sets.
     Towers(&'a dyn PyramidTowerHeadMeta),
 
-    /// One map, from the levels merged into the finest.
+    /// One map, from the levels collapsed into the finest.
     Map(&'a dyn PyramidMapHeadMeta),
+
+    /// A fusion of its own, then heads over its levels.
+    Fused(&'a dyn FusedDenseHeadMeta),
 }
 
 /// [`DenseHead`] Meta: the levels a head reads and the sets it returns,
@@ -168,15 +171,21 @@ pub trait DenseHeadMeta {
         match self.head_meta() {
             DenseHeadMetaRef::Towers(h) => h.in_channels(),
             DenseHeadMetaRef::Map(h) => h.in_channels(),
+            DenseHeadMetaRef::Fused(h) => h.fusion_meta().in_channels(),
         }
     }
 
     /// Its sets' names, in order: a tower head's sets', a map head's one
-    /// map's name.
+    /// map's name, a fused head's heads' sets' in turn.
     fn set_names(&self) -> Vec<&str> {
         match self.head_meta() {
             DenseHeadMetaRef::Towers(h) => h.set_names(),
             DenseHeadMetaRef::Map(h) => vec![h.name()],
+            DenseHeadMetaRef::Fused(h) => h
+                .head_metas()
+                .into_iter()
+                .flat_map(|m| m.set_names())
+                .collect(),
         }
     }
 
@@ -184,33 +193,78 @@ pub trait DenseHeadMeta {
     ///
     /// # Errors
     ///
-    /// As [`PyramidMapHeadMeta::try_out_channels`], for a map head.
+    /// As [`PyramidMapHeadMeta::try_out_channels`], for a map head, under a
+    /// frame naming it in a fused head.
     fn try_out_channels(&self) -> BunsenResult<Vec<Vec<usize>>> {
         Ok(match self.head_meta() {
             DenseHeadMetaRef::Towers(h) => h.out_channels(),
             DenseHeadMetaRef::Map(h) => vec![vec![h.try_out_channels()?]],
+            DenseHeadMetaRef::Fused(h) => {
+                let mut out = Vec::new();
+                for (i, head) in h.head_metas().into_iter().enumerate() {
+                    out.extend(
+                        head.try_out_channels()
+                            .with_context(|| format!("heads[{i}]"))?,
+                    );
+                }
+                out
+            }
         })
     }
 
     /// Its sets' strides per map, `[set][map]`, given the levels'
     /// `strides`, finest first: a tower set's are the levels'; a map head's
-    /// one map's is the finest level's over its upsample factor.
+    /// one map's is the finest level's over its upsample factor; a fused
+    /// head's heads' are theirs over the same strides (a fusion keeps each
+    /// level's resolution).
     ///
     /// # Errors
     ///
     /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
-    /// [`ConstraintError`] cause, when a map head has no levels' strides, or
-    /// its upsample does not divide the finest level's stride.
+    /// [`ConstraintError`] cause, when a map head has no levels' strides, a
+    /// collapse step's upsample does not take its level's stride to the
+    /// finest level's, or the head's upsample does not divide the finest
+    /// level's stride; under a frame naming the head in a fused head.
     fn try_set_strides(
         &self,
         strides: &[[usize; 2]],
     ) -> BunsenResult<Vec<Vec<[usize; 2]>>> {
         Ok(match self.head_meta() {
             DenseHeadMetaRef::Towers(h) => h.set_names().iter().map(|_| strides.to_vec()).collect(),
+            DenseHeadMetaRef::Fused(h) => {
+                let mut out = Vec::new();
+                for (i, head) in h.head_metas().into_iter().enumerate() {
+                    out.extend(
+                        head.try_set_strides(strides)
+                            .with_context(|| format!("heads[{i}]"))?,
+                    );
+                }
+                out
+            }
             DenseHeadMetaRef::Map(h) => {
                 let finest = strides
                     .first()
                     .ok_or_else(|| ConstraintError::zero_or_empty("DenseHead", "strides"))?;
+                for (i, resample) in h.collapse_resample_metas().into_iter().enumerate() {
+                    let level = strides.get(i + 1);
+                    let factor = resample.upsample_factor();
+                    let fits = match (level, factor) {
+                        (Some(level), Some(f)) => *level == [finest[0] * f[0], finest[1] * f[1]],
+                        _ => false,
+                    };
+                    if !fits {
+                        return Err(ConstraintError::custom(
+                            "DenseHead",
+                            format!("collapse[{i}]"),
+                            format!(
+                                "the collapse step's upsample {factor:?} does not take level {}'s \
+                                 stride {level:?} to the finest level's {finest:?}",
+                                i + 1
+                            ),
+                        )
+                        .into());
+                    }
+                }
                 let factor = h.upsample_factor();
                 let stride = map_stride(*finest, factor).ok_or_else(|| {
                     ConstraintError::custom(
@@ -238,6 +292,132 @@ fn map_stride(
     Some([div(finest[0], factor[0])?, div(finest[1], factor[1])?])
 }
 
+/// [`FusedDenseHead`] Meta: its fusion and its heads, read from its parts.
+///
+/// Implemented by [`FusedDenseHeadConfig`] and [`FusedDenseHead`].
+pub trait FusedDenseHeadMeta {
+    /// The fusion over the levels it reads.
+    fn fusion_meta(&self) -> &dyn PyramidFusionMeta;
+
+    /// The heads' metas, in order.
+    fn head_metas(&self) -> Vec<&dyn DenseHeadMeta>;
+}
+
+/// [`FusedDenseHead`] Config.
+///
+/// Implements [`FusedDenseHeadMeta`].
+#[derive(Config, Debug)]
+pub struct FusedDenseHeadConfig {
+    /// The fusion over the levels the head reads.
+    pub fusion: PyramidFusionConfig,
+
+    /// The heads over the fusion's levels, in order.
+    pub heads: Vec<DenseHeadConfig>,
+}
+
+impl FusedDenseHeadConfig {
+    /// Validates the head: the fusion valid; at least one head, each valid
+    /// and reading the fusion's output levels.
+    ///
+    /// # Errors
+    ///
+    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`ConstraintError`] cause.
+    pub fn try_validate(&self) -> BunsenResult<()> {
+        const OWNER: &str = "FusedDenseHeadConfig";
+        let levels = self.fusion.try_out_channels().context("fusion")?;
+        if self.heads.is_empty() {
+            return Err(ConstraintError::zero_or_empty(OWNER, "heads").into());
+        }
+        for (i, head) in self.heads.iter().enumerate() {
+            head.try_validate().with_context(|| format!("heads[{i}]"))?;
+            let head_in = head.in_channels();
+            if levels != head_in {
+                return Err(ConstraintError::new(
+                    OWNER,
+                    format!("heads[{i}].in_channels"),
+                    Rule::Relation {
+                        lhs: ("the fusion's out_channels".into(), format!("{levels:?}")),
+                        op: "==",
+                        rhs: (format!("heads[{i}].in_channels"), format!("{head_in:?}")),
+                    },
+                )
+                .into());
+            }
+        }
+        Ok(())
+    }
+}
+
+impl FusedDenseHeadMeta for FusedDenseHeadConfig {
+    fn fusion_meta(&self) -> &dyn PyramidFusionMeta {
+        &self.fusion
+    }
+
+    fn head_metas(&self) -> Vec<&dyn DenseHeadMeta> {
+        self.heads.iter().map(|h| h as &dyn DenseHeadMeta).collect()
+    }
+}
+
+impl ModuleInit<FusedDenseHead> for FusedDenseHeadConfig {
+    fn try_init(
+        &self,
+        device: &Device,
+    ) -> BunsenResult<FusedDenseHead> {
+        self.try_validate()?;
+        Ok(FusedDenseHead {
+            fusion: self.fusion.try_init(device).context("fusion")?,
+            heads: self
+                .heads
+                .iter()
+                .enumerate()
+                .map(|(i, h)| h.try_init(device).with_context(|| format!("heads[{i}]")))
+                .collect::<BunsenResult<_>>()?,
+        })
+    }
+}
+
+/// A head with a fusion of its own: a [`PyramidFusion`] over the levels it
+/// reads, then heads over the fusion's levels, their sets in turn. A depth
+/// head with a feature pyramid network of its own after the model's fusion
+/// is one, over a map head.
+///
+/// Built by [`FusedDenseHeadConfig`].
+/// Implements [`FusedDenseHeadMeta`].
+#[derive(Module, Debug)]
+pub struct FusedDenseHead {
+    /// The fusion.
+    pub fusion: PyramidFusion,
+
+    /// The heads, in order.
+    pub heads: Vec<DenseHead>,
+}
+
+impl FusedDenseHeadMeta for FusedDenseHead {
+    fn fusion_meta(&self) -> &dyn PyramidFusionMeta {
+        &self.fusion
+    }
+
+    fn head_metas(&self) -> Vec<&dyn DenseHeadMeta> {
+        self.heads.iter().map(|h| h as &dyn DenseHeadMeta).collect()
+    }
+}
+
+impl FusedDenseHead {
+    /// Its heads' raw maps over the fusion of `levels`, finest first:
+    /// `[set][map]`, each head's sets in turn.
+    pub fn forward(
+        &self,
+        levels: Vec<Tensor<4>>,
+    ) -> Vec<Vec<Tensor<4>>> {
+        let levels = self.fusion.forward(levels);
+        self.heads
+            .iter()
+            .flat_map(|h| h.forward(levels.clone()))
+            .collect()
+    }
+}
+
 /// [`DenseHead`] Config: one head over the fused levels.
 ///
 /// Implements [`DenseHeadMeta`].
@@ -248,8 +428,11 @@ pub enum DenseHeadConfig {
     /// Per-level towers, in named sets.
     Towers(PyramidTowerHeadConfig),
 
-    /// One map, from the levels merged into the finest.
+    /// One map, from the levels collapsed into the finest.
     Map(PyramidMapHeadConfig),
+
+    /// A fusion of its own, then heads over its levels.
+    Fused(FusedDenseHeadConfig),
 }
 
 impl DenseHeadConfig {
@@ -257,7 +440,7 @@ impl DenseHeadConfig {
     pub fn as_towers(&self) -> Option<&PyramidTowerHeadConfig> {
         match self {
             Self::Towers(c) => Some(c),
-            Self::Map(_) => None,
+            _ => None,
         }
     }
 
@@ -265,7 +448,15 @@ impl DenseHeadConfig {
     pub fn as_map(&self) -> Option<&PyramidMapHeadConfig> {
         match self {
             Self::Map(c) => Some(c),
-            Self::Towers(_) => None,
+            _ => None,
+        }
+    }
+
+    /// The head's fusion and heads, when it is a fused head.
+    pub fn as_fused(&self) -> Option<&FusedDenseHeadConfig> {
+        match self {
+            Self::Fused(c) => Some(c),
+            _ => None,
         }
     }
 
@@ -274,6 +465,7 @@ impl DenseHeadConfig {
         match self {
             Self::Towers(c) => c.try_validate(),
             Self::Map(c) => c.try_validate(),
+            Self::Fused(c) => c.try_validate(),
         }
     }
 }
@@ -283,6 +475,7 @@ impl DenseHeadMeta for DenseHeadConfig {
         match self {
             Self::Towers(c) => DenseHeadMetaRef::Towers(c),
             Self::Map(c) => DenseHeadMetaRef::Map(c),
+            Self::Fused(c) => DenseHeadMetaRef::Fused(c),
         }
     }
 }
@@ -295,6 +488,7 @@ impl ModuleInit<DenseHead> for DenseHeadConfig {
         Ok(match self {
             Self::Towers(c) => DenseHead::Towers(c.try_init(device)?),
             Self::Map(c) => DenseHead::Map(c.try_init(device)?),
+            Self::Fused(c) => DenseHead::Fused(c.try_init(device)?),
         })
     }
 }
@@ -311,8 +505,11 @@ pub enum DenseHead {
     /// Per-level towers, in named sets.
     Towers(PyramidTowerHead),
 
-    /// One map, from the levels merged into the finest.
+    /// One map, from the levels collapsed into the finest.
     Map(PyramidMapHead),
+
+    /// A fusion of its own, then heads over its levels.
+    Fused(FusedDenseHead),
 }
 
 impl DenseHeadMeta for DenseHead {
@@ -320,6 +517,7 @@ impl DenseHeadMeta for DenseHead {
         match self {
             Self::Towers(h) => DenseHeadMetaRef::Towers(h),
             Self::Map(h) => DenseHeadMetaRef::Map(h),
+            Self::Fused(h) => DenseHeadMetaRef::Fused(h),
         }
     }
 }
@@ -333,6 +531,7 @@ impl DenseHead {
         match self {
             Self::Towers(h) => h.forward(levels),
             Self::Map(h) => vec![vec![h.forward(levels)]],
+            Self::Fused(h) => h.forward(levels),
         }
     }
 }
@@ -527,17 +726,8 @@ impl DensePredictionStructureConfig {
         }
         let strides = self.try_level_strides()?;
         for (i, head) in self.heads.iter().enumerate() {
-            if head.try_set_strides(&strides).is_err() {
-                return Err(ConstraintError::custom(
-                    OWNER,
-                    format!("heads[{i}]"),
-                    format!(
-                        "the map's upsample does not divide the finest level's stride {:?}",
-                        strides[0]
-                    ),
-                )
-                .into());
-            }
+            head.try_set_strides(&strides)
+                .with_context(|| format!("heads[{i}]"))?;
         }
         let names = self.set_names();
         if let Some(name) = names
@@ -732,10 +922,14 @@ mod tests {
             activation::BunsenActivationConfig,
             conv::ConvBlock2dConfig,
             images::{
-                heads::PyramidTowerSetConfig,
+                heads::{
+                    PyramidCollapseStepConfig,
+                    PyramidTowerSetConfig,
+                },
                 models::classifier_head::ClassifierHeadConfig,
                 pyramid::{
                     PyramidDirection,
+                    PyramidMerge,
                     PyramidPassConfig,
                     PyramidResampleConfig,
                     PyramidStepConfig,
@@ -787,9 +981,18 @@ mod tests {
         )
     }
 
+    /// A collapse step: a `1x1` conv block over `channels`, then a nearest
+    /// upsample by `factor`.
+    fn collapse(
+        channels: [usize; 2],
+        factor: usize,
+    ) -> PyramidCollapseStepConfig {
+        PyramidCollapseStepConfig::new(conv(channels, 1, 1), PyramidResampleConfig::nearest(factor))
+    }
+
     /// Taps 1-3 (8, 16, 32 channels), a top-down pass to 12 and 6; two heads:
     /// towers of 5 box and 2 class channels, and a map of 3 `extra` channels
-    /// (the coarser levels merged, a transposed conv to twice the finest
+    /// (the coarser levels collapsed, a transposed conv to twice the finest
     /// level's resolution).
     fn config() -> DensePredictionStructureConfig {
         let up = |[r#in, out]: [usize; 2]| {
@@ -825,7 +1028,7 @@ mod tests {
                     PyramidMapHeadConfig::new(
                         "extra".to_string(),
                         levels.to_vec(),
-                        vec![conv([12, 6], 1, 1), conv([32, 6], 1, 1)],
+                        vec![collapse([12, 6], 2), collapse([32, 6], 4)],
                         conv([6, 4], 3, 1),
                     )
                     .with_upsample(Some(PyramidResampleConfig::Transposed(
@@ -873,9 +1076,9 @@ mod tests {
         }
     }
 
-    /// A tap past the backbone's maps, a fusion its map head does not take,
-    /// and an upsample that does not divide the finest stride are errors of
-    /// the meta, not panics.
+    /// A tap past the backbone's maps, an upsample that does not divide the
+    /// finest stride, and a collapse step's upsample that does not meet its
+    /// level's stride are errors of the meta, not panics.
     #[test]
     fn test_meta_of_invalid_config() {
         let mut config = config();
@@ -894,20 +1097,15 @@ mod tests {
         ErrorMatcher::illegal()
             .constraint("DenseHead", "upsample")
             .assert_err(&config.try_set_strides());
-        map_fusion_mismatch(&mut config);
-        ErrorMatcher::illegal()
-            .constraint("PyramidMapHeadConfig", "fusion")
-            .assert_err(&config.try_out_channels());
-    }
 
-    /// Gives the second head (a map head) a fusion on other levels than its
-    /// own.
-    fn map_fusion_mismatch(config: &mut DensePredictionStructureConfig) {
-        let fusion = config.fusion.clone();
+        let mut config = self::config();
         let DenseHeadConfig::Map(map) = &mut config.heads[1] else {
             panic!("a map head");
         };
-        map.fusion = Some(fusion);
+        map.collapse[1].resample = PyramidResampleConfig::nearest(2);
+        ErrorMatcher::illegal()
+            .constraint("DenseHead", "collapse[1]")
+            .assert_err(&config.try_set_strides());
     }
 
     /// The forward is each head over the fusion over the tapped stage maps,
@@ -942,9 +1140,10 @@ mod tests {
     }
 
     /// Empty, out-of-range or unordered taps; taps the fusion does not take;
-    /// no heads, a fusion a head does not take, or two sets of one name; a
-    /// backbone with a classifier or pre-pool layers (under a `backbone`
-    /// frame) are `Illegal`.
+    /// no heads, a fusion a head does not take, a map that does not meet the
+    /// levels' strides (under a frame naming the head), or two sets of one
+    /// name; a backbone with a classifier or pre-pool layers (under a
+    /// `backbone` frame) are `Illegal`.
     #[test]
     fn test_illegal() {
         let with = |f: fn(&mut DensePredictionStructureConfig)| {
@@ -973,7 +1172,8 @@ mod tests {
             .constraint("DensePredictionStructureConfig", "heads")
             .assert_err(&with(|c| c.heads.clear()));
         ErrorMatcher::illegal()
-            .constraint("DensePredictionStructureConfig", "heads[1]")
+            .constraint("DenseHead", "upsample")
+            .frame_contains("heads[1]")
             .message_contains("does not divide")
             .assert_err(&with(|c| {
                 let DenseHeadConfig::Map(map) = &mut c.heads[1] else {
@@ -982,6 +1182,15 @@ mod tests {
                 map.upsample = Some(PyramidResampleConfig::Transposed(
                     ConvTranspose2dConfig::new([4, 3], [8, 8]).with_stride([8, 8]),
                 ));
+            }));
+        ErrorMatcher::illegal()
+            .constraint("DenseHead", "collapse[0]")
+            .frame_contains("heads[1]")
+            .assert_err(&with(|c| {
+                let DenseHeadConfig::Map(map) = &mut c.heads[1] else {
+                    panic!("a map head");
+                };
+                map.collapse[0].resample = PyramidResampleConfig::nearest(4);
             }));
         ErrorMatcher::illegal()
             .constraint("DensePredictionStructureConfig", "heads")
@@ -1005,6 +1214,142 @@ mod tests {
                     1,
                     1,
                 ))));
+            }));
+    }
+
+    /// [`config`] with its map head behind a fusion of its own (`1x1`
+    /// laterals to 5; a top-down pass that upsamples by nearest x2, adds,
+    /// and refines by a `3x3`), its collapse and `pre` on the fusion's 5
+    /// channels.
+    fn fused_config() -> DensePredictionStructureConfig {
+        let mut config = config();
+        let step = || {
+            PyramidStepConfig::new(PyramidResampleConfig::nearest(2), conv([5, 5], 3, 1))
+                .with_merge(PyramidMerge::Add)
+        };
+        let fusion = PyramidFusionConfig::new(
+            vec![6, 12, 32],
+            vec![PyramidPassConfig::new(
+                PyramidDirection::TopDown,
+                vec![step(), step()],
+            )],
+        )
+        .with_laterals(vec![
+            conv([6, 5], 1, 1),
+            conv([12, 5], 1, 1),
+            conv([32, 5], 1, 1),
+        ]);
+        let DenseHeadConfig::Map(mut map) = config.heads.pop().unwrap() else {
+            panic!("a map head");
+        };
+        map.in_channels = vec![5, 5, 5];
+        map.collapse = vec![collapse([5, 5], 2), collapse([5, 5], 4)];
+        map.pre = conv([5, 4], 3, 1);
+        config
+            .heads
+            .push(DenseHeadConfig::Fused(FusedDenseHeadConfig::new(
+                fusion,
+                vec![DenseHeadConfig::Map(map)],
+            )));
+        config
+    }
+
+    /// A fused head reads the model's levels, and returns its heads' sets
+    /// at their strides over the same levels.
+    #[test]
+    fn test_fused_meta() {
+        let config = fused_config();
+        let model: DensePredictionModel = config.init(&cpu_device());
+        let levels = vec![[4, 4], [8, 8], [16, 16]];
+        assert_meta!([config, model] => {
+            set_names: vec!["boxes", "classes", "extra"],
+        });
+        for meta in [&config as &dyn DensePredictionMeta, &model] {
+            assert_eq!(
+                meta.try_out_channels().unwrap(),
+                vec![vec![5, 5, 5], vec![2, 2, 2], vec![3]]
+            );
+            assert_eq!(
+                meta.try_set_strides().unwrap(),
+                vec![levels.clone(), levels.clone(), vec![[2, 2]]]
+            );
+        }
+        let fused = config.heads[1].as_fused().expect("a fused head");
+        let DenseHead::Fused(module) = &model.heads[1] else {
+            panic!("a fused head");
+        };
+        for meta in [fused as &dyn FusedDenseHeadMeta, module] {
+            assert_eq!(meta.fusion_meta().in_channels(), vec![6, 12, 32]);
+            assert_eq!(
+                meta.fusion_meta().try_out_channels().unwrap(),
+                vec![5, 5, 5]
+            );
+            let names: Vec<_> = meta
+                .head_metas()
+                .into_iter()
+                .flat_map(|h| h.set_names())
+                .collect();
+            assert_eq!(names, vec!["extra"]);
+        }
+        let (head_config, head) = (&config.heads[1], &model.heads[1]);
+        assert_meta!([head_config, head] agree => in_channels, set_names);
+        assert_eq!(head_config.in_channels(), vec![6, 12, 32]);
+    }
+
+    /// A fused head's sets are its heads' over its fusion's levels.
+    #[test]
+    #[serial]
+    fn test_fused_forward_composes() {
+        let device = cpu_device();
+        let model: DensePredictionModel = fused_config().init(&device);
+        let images = seeded_tensor::<4>(5, [2, 3, 32, 48], Distribution::Default, &device);
+        let levels = model.forward_levels(images.clone());
+        let DenseHead::Fused(fused) = &model.heads[1] else {
+            panic!("a fused head");
+        };
+        let fused_levels = fused.fusion.forward(levels);
+        let DenseHead::Map(map) = &fused.heads[0] else {
+            panic!("a map head");
+        };
+        let expected = map.forward(fused_levels);
+        let out = model.forward(images);
+        assert_eq!(out.len(), 3);
+        assert_eq!(out[2].len(), 1);
+        assert_eq!(out[2][0].dims(), [2, 3, 16, 24]);
+        assert_tensors_close(&out[2][0], &expected, ROUNDING);
+    }
+
+    /// A fused head with no heads, whose fusion does not take the model's
+    /// levels, or whose head does not take its fusion's, is `Illegal`.
+    #[test]
+    fn test_fused_illegal() {
+        let with = |f: fn(&mut FusedDenseHeadConfig)| {
+            let mut config = fused_config();
+            let DenseHeadConfig::Fused(fused) = &mut config.heads[1] else {
+                panic!("a fused head");
+            };
+            f(fused);
+            config.try_validate()
+        };
+        ErrorMatcher::illegal()
+            .constraint("FusedDenseHeadConfig", "heads")
+            .frame_contains("heads[1]")
+            .assert_err(&with(|f| f.heads.clear()));
+        ErrorMatcher::illegal()
+            .constraint("DensePredictionStructureConfig", "heads[1].in_channels")
+            .assert_err(&with(|f| {
+                f.fusion.in_channels = vec![6, 12, 33];
+                f.fusion.laterals[2] = conv([33, 5], 1, 1);
+            }));
+        ErrorMatcher::illegal()
+            .constraint("FusedDenseHeadConfig", "heads[0].in_channels")
+            .assert_err(&with(|f| {
+                let DenseHeadConfig::Map(map) = &mut f.heads[0] else {
+                    panic!("a map head");
+                };
+                map.in_channels = vec![6, 12, 32];
+                map.collapse = vec![collapse([12, 6], 2), collapse([32, 6], 4)];
+                map.pre = conv([6, 4], 3, 1);
             }));
     }
 }

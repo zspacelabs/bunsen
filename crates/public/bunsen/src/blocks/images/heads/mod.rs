@@ -8,16 +8,18 @@
 //!   resolution) on each level, with no weights shared across levels, and
 //!   returns a raw map per level. A detector's head is a box set and a class
 //!   set; mask coefficients, keypoints and objectness are further sets.
-//! - [`PyramidMapHead`]: one map. An optional fusion of its own runs over the
-//!   levels first (a [`PyramidFusion`]: laterals and a top-down sum make a
-//!   feature pyramid network); the coarser levels merge into the finest (each
-//!   through its own steps, upsampled by nearest and added); steps, an optional
-//!   exact upsample (nearest, a whole-factor interpolation, or a transposed
-//!   conv) and steps follow. An instance-segmenting detector's mask prototypes
-//!   are one; so is a depth head, whose last step can be an exponentiated
-//!   affine ([`MapExpAffine2d`]).
+//! - [`PyramidMapHead`]: one map. The coarser levels collapse into the finest
+//!   (each refined by its own steps, upsampled exactly by a [`PyramidResample`]
+//!   and added); steps, an optional exact upsample (nearest, a whole-factor
+//!   interpolation, or a transposed conv) and steps follow. An
+//!   instance-segmenting detector's mask prototypes are one; so is a depth
+//!   head, whose last step can be an exponentiated affine ([`MapExpAffine2d`]),
+//!   behind a [`PyramidFusion`] of its own (a feature pyramid network: laterals
+//!   and a top-down sum) as a [`FusedDenseHead`].
 //!
 //! [`PyramidFusion`]: crate::blocks::images::pyramid::PyramidFusion
+//! [`PyramidResample`]: crate::blocks::images::pyramid::PyramidResample
+//! [`FusedDenseHead`]: crate::blocks::images::models::dense_prediction::FusedDenseHead
 //! [`MapExpAffine2d`]: crate::blocks::maps::MapExpAffine2d
 //!
 //! ## Discussion
