@@ -248,14 +248,14 @@ macro_rules! __define_shape_contract {
 ///
 /// # Panics
 ///
-/// If the shape doesn't match, with the message described on
+/// If the shape doesn't match, or a binding names something the pattern
+/// doesn't use, with the report of the error described on
 /// [`ShapeContract`](crate::contracts::ShapeContract#error-messages), located
-/// at the macro call. Also if a binding names something the pattern doesn't
-/// use, or if an `i32` shape has a negative size
+/// at the macro call. Also if an `i32` shape has a negative size
 /// ([`ShapeView`](crate::contracts::ShapeView)).
 ///
-/// There is no non-panicking macro form. For a `Result`, define the contract
-/// and call
+/// There is no non-panicking macro form. For a
+/// [`BunsenResult`](crate::errors::BunsenResult), define the contract and call
 /// [`try_assert_shape`](crate::contracts::ShapeContract::try_assert_shape).
 ///
 /// # Examples
@@ -386,14 +386,14 @@ macro_rules! __assert_shape_contract_periodically {
 ///
 /// # Panics
 ///
-/// If the shape doesn't match, with the message described on
+/// If the shape doesn't match, or a key or a binding names something the
+/// pattern doesn't use, with the report of the error described on
 /// [`ShapeContract`](crate::contracts::ShapeContract#error-messages), located
-/// at the macro call. Also if a key or a binding names something the pattern
-/// doesn't use, or if an `i32` shape has a negative size
+/// at the macro call. Also if an `i32` shape has a negative size
 /// ([`ShapeView`](crate::contracts::ShapeView)).
 ///
-/// There is no non-panicking macro form. For a `Result`, define the contract
-/// and call
+/// There is no non-panicking macro form. For a
+/// [`BunsenResult`](crate::errors::BunsenResult), define the contract and call
 /// [`try_unpack_shape`](crate::contracts::ShapeContract::try_unpack_shape).
 ///
 /// # Examples

@@ -170,7 +170,7 @@
 //! | [`ConstraintError`] | `Constraint` | a value broke a [`Rule`]: zero, out of range, not a multiple, two fields that disagree |
 //! | [`LookupError`] | `Absent` | a key did not resolve, with the keys there are |
 //! | [`DigestMismatch`] | `Mismatch` | bytes are not what was pinned |
-//! | [`ValueMismatch`] | `Mismatch` | a verification found values that differ; they are the details |
+//! | [`ValueMismatch`] | `Mismatch`; `Constraint` for a shape contract | a verification found values that differ, or a shape broke its [`ShapeContract`]; they are the details |
 //! | [`SlicingError`] | `Constraint` | slices that do not fit a shape; the shape and slices are the details |
 //! | [`FeatureMissing`] | `Unsupported`, blamed on the `Caller` | a request needs a cargo feature this build lacks |
 //! | [`Multiple`] | one member's pair | several failures as one; the report prints each member's report under its label |
@@ -441,6 +441,8 @@
 //! - [`ModuleInit::try_init`] / `init`;
 //! - [`ToStructureConfig::try_to_structure`] / `to_structure`;
 //! - [`XmlModuleTree::try_select`] / `select`;
+//! - [`ShapeContract::try_unpack_shape`] / `unpack_shape`, and
+//!   `try_assert_shape` / `assert_shape`;
 //! - [`try_probability`] / [`expect_probability`];
 //! - [`try_point_bounds_check`] / [`expect_point_bounds_check`].
 //!
@@ -498,6 +500,8 @@
 //! [`ModuleInit::try_init`]: crate::burner::module::ModuleInit::try_init
 //! [`ToStructureConfig::try_to_structure`]: crate::burner::module::ToStructureConfig::try_to_structure
 //! [`XmlModuleTree::try_select`]: crate::burner::module::reflection::XmlModuleTree::try_select
+//! [`ShapeContract`]: crate::contracts::ShapeContract
+//! [`ShapeContract::try_unpack_shape`]: crate::contracts::ShapeContract::try_unpack_shape
 //! [`try_probability`]: crate::support::validators::try_probability
 //! [`expect_probability`]: crate::support::validators::expect_probability
 //! [`try_point_bounds_check`]: crate::zspace::try_point_bounds_check

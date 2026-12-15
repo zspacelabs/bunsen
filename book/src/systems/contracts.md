@@ -119,22 +119,26 @@ output in a gated block.
 
 ## Reading a failure
 
-A failure message opens with the code that called the check. The next line
-names the first dimension that failed, the pattern term it failed against,
-and why. Then come the actual shape, the whole contract, and every value
-bound when the match stopped, including the values the match itself bound on
-the way. Read the failing term first, then the bindings: they show what the
-solver believed when it gave up.
+A failure is a `Constraint` error, reported like any other
+[`BunsenError`](bunsen::errors::BunsenError). Its message names the first
+dimension that failed, the pattern term it failed against, and why; its
+location is the code that called the check. Its details hold the actual
+shape, the whole contract, and every value bound when the match stopped,
+including the values the match itself bound on the way. Read the failing term
+first, then the bindings: they show what the solver believed when it gave up.
 [`ShapeContract`'s error messages](bunsen::contracts::ShapeContract#error-messages)
 describe each part and each reason.
 
-All the macros panic on a mismatch. To get the failure as a value, for
-example to report a bad input as an error, define the contract with
+All the macros panic on a mismatch, with the error's report. To get the
+failure as a [`BunsenResult`](bunsen::errors::BunsenResult), for example to
+report a bad input as an error, define the contract with
 [`shape_contract!`](bunsen::contracts#macros-and-methods) and call
 [`try_unpack_shape`](bunsen::contracts::ShapeContract::try_unpack_shape) or
 [`try_assert_shape`](bunsen::contracts::ShapeContract::try_assert_shape).
-Their `# Errors` sections say what they report, and `try_unpack_shape`'s
-`# Panics` says what still panics.
+Their `# Errors` sections say what they report, and their `# Panics` what
+still panics. A loader that checks a shape it read, from a checkpoint or a
+config, uses the `try_` forms, so a bad file is an error and not a panic; a
+forward pass keeps the panicking forms.
 
 ## Reference
 

@@ -14,13 +14,18 @@ use crate::errors::{
 };
 
 /// A verification found values that differ from what was expected: tensor
-/// data against a reference, an audit stream against its baseline.
+/// data against a reference, an audit stream against its baseline, a shape
+/// against its contract.
 ///
 /// As a [`BunsenCause`], its category is
 /// [`Mismatch`](BunsenErrorCategory::Mismatch), blamed on the
 /// [`Resource`](crate::errors::BunsenBlame::Resource): the values checked
-/// differ from the expectation, which the check enforces. The differing
-/// values are the error's [details](BunsenCause::details).
+/// differ from the expectation, which the check enforces. A
+/// [`ShapeContract`](Self::ShapeContract) mismatch is a
+/// [`Constraint`](BunsenErrorCategory::Constraint) instead, blamed on the
+/// [`Caller`](crate::errors::BunsenBlame::Caller): a shape contract is a
+/// stated rule of the code that checks it. The differing values are the
+/// error's [details](BunsenCause::details).
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq)]
 pub enum ValueMismatch {
@@ -46,6 +51,27 @@ pub enum ValueMismatch {
         actual: Vec<usize>,
         /// The expected shape.
         expected: Vec<usize>,
+    },
+
+    /// A shape does not match a
+    /// [`ShapeContract`](crate::contracts::ShapeContract): the failure its
+    /// `try_` checks report.
+    ///
+    /// The contract is a pattern, not one shape, so it is kept as printed;
+    /// [`ShapeContract`'s error messages](crate::contracts::ShapeContract#error-messages)
+    /// describe each field.
+    ShapeContract {
+        /// The actual shape.
+        actual: Vec<usize>,
+        /// The contract's pattern, as printed:
+        /// `[..., height=(h_wins*window), color]`.
+        contract: String,
+        /// The first term that failed and why, or the rank that does not fit:
+        /// `8 !~ height=(h_wins*window) :: No integer solution.`
+        failure: String,
+        /// Every name bound when the match stopped, in the contract's index
+        /// order.
+        bindings: Vec<(String, usize)>,
     },
 
     /// Some values differ.
@@ -83,6 +109,9 @@ impl fmt::Display for ValueMismatch {
             Self::Shape { actual, expected } => {
                 write!(f, "shapes differ: {actual:?} != {expected:?}")
             }
+            Self::ShapeContract { failure, .. } => {
+                write!(f, "shape does not match its contract: {failure}")
+            }
             Self::Values { count, total, .. } => {
                 write!(f, "{count} of {total} values differ")
             }
@@ -95,11 +124,29 @@ impl core::error::Error for ValueMismatch {}
 
 impl BunsenCause for ValueMismatch {
     fn category(&self) -> BunsenErrorCategory {
-        BunsenErrorCategory::Mismatch
+        match self {
+            Self::ShapeContract { .. } => BunsenErrorCategory::Constraint,
+            _ => BunsenErrorCategory::Mismatch,
+        }
     }
 
     fn details(&self) -> Option<Cow<'_, str>> {
         match self {
+            Self::ShapeContract {
+                actual,
+                contract,
+                bindings,
+                ..
+            } => {
+                let bindings = bindings
+                    .iter()
+                    .map(|(name, value)| format!("\"{name}\": {value}"))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                Some(Cow::Owned(format!(
+                    "Actual:\n  {actual:?}\nContract:\n  {contract}\nBindings:\n  {{{bindings}}}"
+                )))
+            }
             Self::Values { count, first, .. } if !first.is_empty() => {
                 let mut text = first.join("\n");
                 if *count > first.len() {
@@ -164,5 +211,29 @@ mod tests {
             details: Some("event 3: a != b".to_string()),
         };
         assert_eq!(BunsenError::from(other).details(), Some("event 3: a != b"));
+    }
+
+    /// A shape that breaks its contract broke a stated rule: a `Constraint`
+    /// blamed on the caller, the failing term in its message, the shape,
+    /// contract and bindings in its details.
+    #[test]
+    fn test_shape_contract_is_a_constraint() {
+        let e: BunsenError = ValueMismatch::ShapeContract {
+            actual: vec![6, 5],
+            contract: "[n, n]".to_string(),
+            failure: "5 !~ n :: Value MissMatch.".to_string(),
+            bindings: vec![("n".to_string(), 6)],
+        }
+        .into();
+        assert_eq!(e.category(), BunsenErrorCategory::Constraint);
+        assert_eq!(e.blame(), BunsenBlame::Caller);
+        assert_eq!(
+            e.to_string(),
+            "shape does not match its contract: 5 !~ n :: Value MissMatch."
+        );
+        assert_eq!(
+            e.details(),
+            Some("Actual:\n  [6, 5]\nContract:\n  [n, n]\nBindings:\n  {\"n\": 6}")
+        );
     }
 }
