@@ -311,6 +311,8 @@ pub fn irfft_rows(
         &signal.dims(),
         &[("rows", rows), ("n_fft", n_fft)]
     );
+    #[cfg(not(any(debug_assertions, test)))]
+    let _ = rows;
     signal
 }
 
