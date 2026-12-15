@@ -6,7 +6,7 @@
 //! dict.
 //!
 //! - **Conversion:** [`beit_contract_config`], a timm `config.json` as the
-//!   [`BeitContractConfig`](crate::kits::images::classification::beit::BeitContractConfig)
+//!   [`BEiTContractConfig`](crate::kits::images::classification::beit::BEiTContractConfig)
 //!   it builds.
 //! - **Names:** the vit kit's
 //!   [`vit_row_splits`](crate::kits::images::classification::vit::interop::timm::vit_row_splits)

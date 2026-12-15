@@ -5,7 +5,7 @@ use crate::{
     burner::module::testing::assert_rekeys,
     errors::testing::ErrorMatcher,
     kits::images::{
-        classification::beit::BeitContractConfig,
+        classification::beit::BEiTContractConfig,
         support::timm::interop::{
             TimmModelConfigMirror,
             timm_model_config_from_str,
@@ -38,7 +38,7 @@ fn test_architecture_classes_map() {
         .unwrap()
         .iter()
     {
-        let mut want = crate::data::catalog::architecture_geometry::<BeitContractConfig>(
+        let mut want = crate::data::catalog::architecture_geometry::<BEiTContractConfig>(
             "beit-classifier",
             &name,
         )

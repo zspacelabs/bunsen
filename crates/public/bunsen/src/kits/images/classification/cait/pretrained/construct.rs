@@ -8,7 +8,7 @@ use crate::{
     errors::BunsenResult,
     kits::images::{
         classification::cait::{
-            CaitContractConfig,
+            CaiTContractConfig,
             interop::timm::{
                 cait_contract_config,
                 load_cait,
@@ -38,13 +38,13 @@ use crate::{
 /// is what a given path needs; else from the geometry the build states;
 /// else, for a timm hub repo, from its `config.json`
 /// ([`cait_contract_config`]): its architecture, classes, pool and size.
-pub type CaitConstructConfig = ImageConstructConfig<CaitContractConfig>;
+pub type CaiTConstructConfig = ImageConstructConfig<CaiTContractConfig>;
 
-impl ImageKitContract for CaitContractConfig {
+impl ImageKitContract for CaiTContractConfig {
     type Model = VisionEncoderModel;
 
     const CATALOG_CONTRACT: &'static str = super::CAIT_CATALOG_CONTRACT;
-    const CONSTRUCT: &'static str = "CaitConstructConfig";
+    const CONSTRUCT: &'static str = "CaiTConstructConfig";
     const KIT: &'static str = CAIT_KIT;
 
     fn num_classes(&self) -> Option<usize> {

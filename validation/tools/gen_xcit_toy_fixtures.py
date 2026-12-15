@@ -11,7 +11,7 @@ heads, two class-attention blocks (`cls_attn_layers`), 10 classes:
 - `toy_xcit_headless`: `toy_xcit` with no classifier (`num_classes=0`): the output is the pooled
   features.
 
-The toy test builds each as bunsen's `XcitContractConfig`.
+The toy test builds each as bunsen's `XCiTContractConfig`.
 
 Each is built in float64 on the CPU with seeded weights: the norms' gains and shifts and the
 layer scales random, and the batch norms' running statistics too, so a misplaced one shows. A

@@ -5,7 +5,7 @@
 //! 16x16 images in 4x4 patches, 16 wide, two layers of two heads and two
 //! class-attention blocks, with layer scale: as timm's checkpoints are built
 //! (the class token's pool); pooled by the patch tokens' mean; and headless.
-//! Each is the [`CaitContractConfig`] of the same knobs. The weights, under
+//! Each is the [`CaiTContractConfig`] of the same knobs. The weights, under
 //! timm's names, load through [`load_cait_tensors`]; each layer's map, the
 //! output tokens, the pooled features and the logits are checked against
 //! timm's.
@@ -13,7 +13,7 @@
 use serial_test::serial;
 
 use super::{
-    CaitContractConfig,
+    CaiTContractConfig,
     interop::timm::load_cait_tensors,
 };
 use crate::{
@@ -41,7 +41,7 @@ fn toy_vit(classes: usize) -> ViTContractConfig {
 /// timm's.
 fn check_toy(
     name: &str,
-    policy: CaitContractConfig,
+    policy: CaiTContractConfig,
 ) {
     let (device, _memory) = guarded_performance_device();
     check_image_toy(
@@ -57,7 +57,7 @@ fn check_toy(
 #[test]
 #[serial]
 fn test_cait_toy_is_timms() {
-    check_toy("toy_cait", CaitContractConfig::new(toy_vit(10)));
+    check_toy("toy_cait", CaiTContractConfig::new(toy_vit(10)));
 }
 
 /// Pooled by the patch tokens' mean, after the class-attention tail.
@@ -66,7 +66,7 @@ fn test_cait_toy_is_timms() {
 fn test_avg_toy_is_timms() {
     check_toy(
         "toy_cait_avg",
-        CaitContractConfig::new(toy_vit(10).with_global_pool(TokenPoolKind::Avg)),
+        CaiTContractConfig::new(toy_vit(10).with_global_pool(TokenPoolKind::Avg)),
     );
 }
 
@@ -74,5 +74,5 @@ fn test_avg_toy_is_timms() {
 #[test]
 #[serial]
 fn test_headless_toy_is_timms() {
-    check_toy("toy_cait_headless", CaitContractConfig::new(toy_vit(0)));
+    check_toy("toy_cait_headless", CaiTContractConfig::new(toy_vit(0)));
 }

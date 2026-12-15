@@ -36,7 +36,7 @@ pub fn load_xcit_tensors(
 #[cfg(feature = "cache")]
 pub fn load_xcit(
     loaded: &crate::data::resources::LoadedResourceSet,
-    config: &crate::kits::images::classification::xcit::XcitContractConfig,
+    config: &crate::kits::images::classification::xcit::XCiTContractConfig,
     device: &burn::tensor::Device,
     policy: crate::data::formats::LoadPolicy,
 ) -> BunsenResult<VisionEncoderModel> {

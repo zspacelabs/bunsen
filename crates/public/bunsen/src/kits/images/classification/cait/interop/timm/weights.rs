@@ -36,7 +36,7 @@ pub fn load_cait_tensors(
 #[cfg(feature = "cache")]
 pub fn load_cait(
     loaded: &crate::data::resources::LoadedResourceSet,
-    config: &crate::kits::images::classification::cait::CaitContractConfig,
+    config: &crate::kits::images::classification::cait::CaiTContractConfig,
     device: &burn::tensor::Device,
     policy: crate::data::formats::LoadPolicy,
 ) -> BunsenResult<VisionEncoderModel> {

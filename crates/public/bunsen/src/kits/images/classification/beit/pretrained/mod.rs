@@ -7,14 +7,14 @@
 //! features, both default. Fetching a checkpoint needs `fetch`.
 //!
 //! The geometries are the built-in catalog's architecture classes, each a
-//! [`BeitContractConfig`](super::BeitContractConfig): 7 by timm's architecture names, each with 1000 classes
+//! [`BEiTContractConfig`](super::BEiTContractConfig): 7 by timm's architecture names, each with 1000 classes
 //! at its name's size. The checkpoints are the built-in catalog's builds of
 //! [`BEIT_CATALOG_CONTRACT`] in its `timm` namespace, written by the catalog
 //! builder's `timm-rows`: every timm hub repo of an architecture the kit has a
 //! class of (`timm/beit_base_patch16_224.in22k_ft_in22k_in1k`), each pinned at
 //! a revision.
 //!
-//! [`default_beit_factory`] is the index, and [`BeitConstructConfig`] its
+//! [`default_beit_factory`] is the index, and [`BEiTConstructConfig`] its
 //! hook: it builds the model, reads the checkpoint into it with
 //! [`load_beit`](super::interop::timm::load_beit), and reads the build's
 //! [`ImageModelCard`](crate::kits::images::support::card::ImageModelCard).

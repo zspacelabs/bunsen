@@ -410,7 +410,7 @@ $contracts:
         $optional: true
     geometry:
       $kind: type
-      $description: A `BeitContractConfig`, as it serializes.
+      $description: A `BEiTContractConfig`, as it serializes.
       $type: $object
   cait-classifier:
     $kind: contract
@@ -451,7 +451,7 @@ $contracts:
         $optional: true
     geometry:
       $kind: type
-      $description: A `CaitContractConfig`, as it serializes.
+      $description: A `CaiTContractConfig`, as it serializes.
       $type: $object
   xcit-classifier:
     $kind: contract
@@ -492,7 +492,7 @@ $contracts:
         $optional: true
     geometry:
       $kind: type
-      $description: A `XcitContractConfig`, as it serializes.
+      $description: An `XCiTContractConfig`, as it serializes.
       $type: $object
   swin-v1-classifier:
     $kind: contract

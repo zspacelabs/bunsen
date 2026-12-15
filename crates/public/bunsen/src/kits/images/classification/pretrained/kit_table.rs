@@ -181,8 +181,8 @@ mod tests {
                 catalog_architectures,
             },
             kits::images::classification::{
-                beit::BeitContractConfig,
-                cait::CaitContractConfig,
+                beit::BEiTContractConfig,
+                cait::CaiTContractConfig,
                 deit::DeiTContractConfig,
                 regnet::RegNetContractConfig,
                 res2net::Res2NetContractConfig,
@@ -195,7 +195,7 @@ mod tests {
                     v2::SwinV2ContractConfig,
                 },
                 vit::ViTContractConfig,
-                xcit::XcitContractConfig,
+                xcit::XCiTContractConfig,
             },
         };
 
@@ -225,9 +225,9 @@ mod tests {
             + check::<SKNetContractConfig>(&stack, "sknet")
             + check::<ViTContractConfig>(&stack, "vit")
             + check::<DeiTContractConfig>(&stack, "deit")
-            + check::<BeitContractConfig>(&stack, "beit")
-            + check::<CaitContractConfig>(&stack, "cait")
-            + check::<XcitContractConfig>(&stack, "xcit")
+            + check::<BEiTContractConfig>(&stack, "beit")
+            + check::<CaiTContractConfig>(&stack, "cait")
+            + check::<XCiTContractConfig>(&stack, "xcit")
             + check::<SwinV1ContractConfig>(&stack, "swin-v1")
             + check::<SwinV2ContractConfig>(&stack, "swin-v2");
         assert_eq!(classes, 368);

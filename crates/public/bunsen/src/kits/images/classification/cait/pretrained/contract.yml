@@ -36,5 +36,5 @@ cait-classifier:
   geometry:
     $kind: type
     $description: >-
-      A `CaitContractConfig`, as it serializes.
+      A `CaiTContractConfig`, as it serializes.
     $type: $object

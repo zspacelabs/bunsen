@@ -36,7 +36,7 @@ pub fn load_beit_tensors(
 #[cfg(feature = "cache")]
 pub fn load_beit(
     loaded: &crate::data::resources::LoadedResourceSet,
-    config: &crate::kits::images::classification::beit::BeitContractConfig,
+    config: &crate::kits::images::classification::beit::BEiTContractConfig,
     device: &burn::tensor::Device,
     policy: crate::data::formats::LoadPolicy,
 ) -> BunsenResult<VisionEncoderModel> {

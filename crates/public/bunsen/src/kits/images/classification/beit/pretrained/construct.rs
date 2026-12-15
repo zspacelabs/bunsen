@@ -8,7 +8,7 @@ use crate::{
     errors::BunsenResult,
     kits::images::{
         classification::beit::{
-            BeitContractConfig,
+            BEiTContractConfig,
             interop::timm::{
                 beit_contract_config,
                 load_beit,
@@ -38,13 +38,13 @@ use crate::{
 /// is what a given path needs; else from the geometry the build states;
 /// else, for a timm hub repo, from its `config.json`
 /// ([`beit_contract_config`]): its architecture, classes, pool and size.
-pub type BeitConstructConfig = ImageConstructConfig<BeitContractConfig>;
+pub type BEiTConstructConfig = ImageConstructConfig<BEiTContractConfig>;
 
-impl ImageKitContract for BeitContractConfig {
+impl ImageKitContract for BEiTContractConfig {
     type Model = VisionEncoderModel;
 
     const CATALOG_CONTRACT: &'static str = super::BEIT_CATALOG_CONTRACT;
-    const CONSTRUCT: &'static str = "BeitConstructConfig";
+    const CONSTRUCT: &'static str = "BEiTConstructConfig";
     const KIT: &'static str = BEIT_KIT;
 
     fn num_classes(&self) -> Option<usize> {

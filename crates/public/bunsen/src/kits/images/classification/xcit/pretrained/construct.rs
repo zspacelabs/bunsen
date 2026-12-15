@@ -8,7 +8,7 @@ use crate::{
     errors::BunsenResult,
     kits::images::{
         classification::xcit::{
-            XcitContractConfig,
+            XCiTContractConfig,
             interop::timm::{
                 load_xcit,
                 xcit_contract_config,
@@ -38,13 +38,13 @@ use crate::{
 /// is what a given path needs; else from the geometry the build states;
 /// else, for a timm hub repo, from its `config.json`
 /// ([`xcit_contract_config`]): its architecture, classes, pool and size.
-pub type XcitConstructConfig = ImageConstructConfig<XcitContractConfig>;
+pub type XCiTConstructConfig = ImageConstructConfig<XCiTContractConfig>;
 
-impl ImageKitContract for XcitContractConfig {
+impl ImageKitContract for XCiTContractConfig {
     type Model = VisionEncoderModel;
 
     const CATALOG_CONTRACT: &'static str = super::XCIT_CATALOG_CONTRACT;
-    const CONSTRUCT: &'static str = "XcitConstructConfig";
+    const CONSTRUCT: &'static str = "XCiTConstructConfig";
     const KIT: &'static str = XCIT_KIT;
 
     fn num_classes(&self) -> Option<usize> {
