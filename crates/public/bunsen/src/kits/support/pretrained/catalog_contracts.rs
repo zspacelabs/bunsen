@@ -379,6 +379,25 @@ mod tests {
         }
     }
 
+    /// Every compiled kit's tag is snake case: lowercase letters and digits
+    /// in words joined by single underscores, a letter first (`qwen3_5`).
+    #[test]
+    fn test_every_kit_tag_is_snake_case() {
+        for contract in kit_catalog_contracts() {
+            let kit = contract.kit;
+            assert!(
+                kit.starts_with(|c: char| c.is_ascii_lowercase())
+                    && kit.split('_').all(|word| {
+                        !word.is_empty()
+                            && word
+                                .chars()
+                                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+                    }),
+                "`{kit}` is not snake case"
+            );
+        }
+    }
+
     /// A name two fragments declare is refused.
     #[test]
     fn test_a_repeated_name_is_refused() {

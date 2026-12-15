@@ -1,4 +1,4 @@
-# The swin-v1 kit's builds: a probe-contract source of the built-in catalog. The timm hub rows are
+# The swin_v1 kit's builds: a probe-contract source of the built-in catalog. The timm hub rows are
 # written by `cargo catalog timm-rows --kit swin-v1`.
 $description: "The Swin (V1) checkpoints bunsen knows by name: timm's hub repos."
 timm:

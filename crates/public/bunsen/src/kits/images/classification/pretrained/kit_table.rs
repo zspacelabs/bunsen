@@ -152,16 +152,16 @@ mod tests {
             ("timm/beit_base_patch16_224.in22k_ft_in22k_in1k", "beit"),
             ("timm/cait_s24_224.fb_dist_in1k", "cait"),
             ("timm/xcit_small_12_p16_224.fb_in1k", "xcit"),
-            ("timm/swin_s3_tiny_224.ms_in1k", "swin-v1"),
-            ("timm/swinv2_tiny_window8_256.ms_in1k", "swin-v2"),
+            ("timm/swin_s3_tiny_224.ms_in1k", "swin_v1"),
+            ("timm/swinv2_tiny_window8_256.ms_in1k", "swin_v2"),
             ("timm/regnety_032.ra_in1k", "regnet"),
             ("timm/regnety_320.seer", "regnet"),
             ("timm/resnetv2_50x1_bit.goog_in21k_ft_in1k", "resnetv2"),
             ("timm/res2net50_26w_4s.in1k", "res2net"),
             ("timm/resnest50d.in1k", "resnest"),
             ("timm/skresnet18.ra_in1k", "sknet"),
-            ("ultralytics/yolov8n-cls", "yolo-cls"),
-            ("yolov8x-cls", "yolo-cls"),
+            ("ultralytics/yolov8n-cls", "yolo_cls"),
+            ("yolov8x-cls", "yolo_cls"),
             ("someone/unknown", "resnet"),
         ] {
             assert_eq!(image_kit_for(&kits, name).kit(), kit, "{name}");
@@ -266,8 +266,8 @@ mod tests {
         assert_eq!(
             names,
             [
-                "resnet", "resnetv2", "res2net", "resnest", "sknet", "regnet", "yolo-cls", "vit",
-                "deit", "beit", "cait", "xcit", "swin-v1", "swin-v2"
+                "resnet", "resnetv2", "res2net", "resnest", "sknet", "regnet", "yolo_cls", "vit",
+                "deit", "beit", "cait", "xcit", "swin_v1", "swin_v2"
             ]
         );
         for kit in &kits {

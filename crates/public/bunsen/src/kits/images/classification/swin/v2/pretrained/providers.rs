@@ -5,7 +5,7 @@ use alloc::sync::Arc;
 use crate::data::builds::BuildProvider;
 
 /// The Swin V2 kit's name: its rows' `kit` tag.
-pub const SWIN_V2_KIT: &str = "swin-v2";
+pub const SWIN_V2_KIT: &str = "swin_v2";
 
 /// The key of the checkpoint in a Swin V2 resource set.
 pub use crate::data::builds::CHECKPOINT;

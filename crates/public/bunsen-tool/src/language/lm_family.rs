@@ -79,7 +79,7 @@ pub enum LmFamily {
     Qwen3,
 
     /// Qwen's Qwen3.5.
-    #[value(name = "qwen3.5")]
+    #[value(name = "qwen3_5")]
     Qwen3_5,
 
     /// Google's Gemma.
@@ -118,7 +118,7 @@ impl LmFamily {
     pub fn name(self) -> &'static str {
         match self {
             LmFamily::Qwen3 => "qwen3",
-            LmFamily::Qwen3_5 => "qwen3.5",
+            LmFamily::Qwen3_5 => "qwen3_5",
             LmFamily::Gemma => "gemma",
             LmFamily::Llama => "llama",
             LmFamily::NanoChat => "nanochat",

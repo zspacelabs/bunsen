@@ -9,13 +9,13 @@ use alloc::{
 use crate::data::builds::BuildProvider;
 
 /// The YOLO depth estimation kit's name: its rows' `kit` tag.
-pub const YOLO_DEPTH_KIT: &str = "yolo-depth";
+pub const YOLO_DEPTH_KIT: &str = "yolo_depth";
 
 /// The key of the checkpoint in a YOLO depth estimator's resource set.
 pub use crate::data::builds::CHECKPOINT;
 
-/// What the yolo-depth kit's loader implements, as a build catalog's contract:
-/// `contract.yml`, gathered by
+/// What the `yolo_depth` kit's loader implements, as a build catalog's
+/// contract: `contract.yml`, gathered by
 /// [`kit_catalog_contracts`](crate::kits::support::pretrained::catalog_contracts::kit_catalog_contracts).
 pub const YOLO_DEPTH_CONTRACT: &str = include_str!("contract.yml");
 

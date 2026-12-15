@@ -1,6 +1,6 @@
 [package]
 name = "segmentation-model-validation"
-description = "Validates bunsen's semantic segmenters (the yolo-sem kit's rows) against the ultralytics package, on the workspace's committed CC0 photos. Fetches its model assets; hosts none."
+description = "Validates bunsen's semantic segmenters (the yolo_sem kit's rows) against the ultralytics package, on the workspace's committed CC0 photos. Fetches its model assets; hosts none."
 publish = false
 
 authors.workspace = true

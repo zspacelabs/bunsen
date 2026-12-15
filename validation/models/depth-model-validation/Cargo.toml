@@ -1,6 +1,6 @@
 [package]
 name = "depth-model-validation"
-description = "Validates bunsen's depth estimators (the yolo-depth kit's rows) against the ultralytics package, on the workspace's committed CC0 photos. Fetches its model assets; hosts none."
+description = "Validates bunsen's depth estimators (the yolo_depth kit's rows) against the ultralytics package, on the workspace's committed CC0 photos. Fetches its model assets; hosts none."
 publish = false
 
 authors.workspace = true

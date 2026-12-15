@@ -1,4 +1,4 @@
-# What the yolo-depth kit's loader reads: a released YOLO depth estimator, and the geometry its
+# What the yolo_depth kit's loader reads: a released YOLO depth estimator, and the geometry its
 # layers are laid out in, which a state dict doesn't carry: stated.
 yolo-depth-estimator:
   $kind: contract

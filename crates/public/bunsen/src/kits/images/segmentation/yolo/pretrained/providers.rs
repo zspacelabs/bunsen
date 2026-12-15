@@ -9,12 +9,12 @@ use alloc::{
 use crate::data::builds::BuildProvider;
 
 /// The YOLO semantic segmentation kit's name: its rows' `kit` tag.
-pub const YOLO_SEM_KIT: &str = "yolo-sem";
+pub const YOLO_SEM_KIT: &str = "yolo_sem";
 
 /// The key of the checkpoint in a YOLO semantic segmenter's resource set.
 pub use crate::data::builds::CHECKPOINT;
 
-/// What the yolo-sem kit's loader implements, as a build catalog's contract:
+/// What the `yolo_sem` kit's loader implements, as a build catalog's contract:
 /// `contract.yml`, gathered by
 /// [`kit_catalog_contracts`](crate::kits::support::pretrained::catalog_contracts::kit_catalog_contracts).
 pub const YOLO_SEM_CONTRACT: &str = include_str!("contract.yml");

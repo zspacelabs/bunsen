@@ -11,7 +11,7 @@ use crate::{
 };
 
 /// The Qwen3.5 kit's name: its rows' `kit` tag.
-pub const QWEN3_5_KIT: &str = "qwen3.5";
+pub const QWEN3_5_KIT: &str = "qwen3_5";
 
 /// The `kind` of a `chat_template.jinja`.
 pub use crate::data::builds::CHAT_TEMPLATE_JINJA;
@@ -26,7 +26,7 @@ pub use crate::data::builds::TOKENIZER_CONFIG_JSON;
 /// The `kind` of a `transformers` `tokenizer.json`.
 pub use crate::data::builds::TOKENIZER_JSON;
 
-/// What the qwen3.5 kit's loader implements, as a build catalog's contract:
+/// What the `qwen3_5` kit's loader implements, as a build catalog's contract:
 /// `contract.yml`, gathered by
 /// [`kit_catalog_contracts`](crate::kits::support::pretrained::catalog_contracts::kit_catalog_contracts).
 pub const QWEN3_5_CONTRACT: &str = include_str!("contract.yml");

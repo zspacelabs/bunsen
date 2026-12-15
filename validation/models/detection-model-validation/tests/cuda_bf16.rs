@@ -1,7 +1,7 @@
 //! The detector rows held in half precision on CUDA, against their float64
 //! references.
 //!
-//! `f16::` holds the `yolo` kit's detector rows: their release files store
+//! `f16::` holds the `yolo_det` kit's detector rows: their release files store
 //! float16, and CUDA accelerates it, so [`LoadPolicy::performance`] keeps
 //! the weights in f16. Each row runs the path `bunsen-tool images detect` takes
 //! there: its f32 eval input into the f16 model, the box maps decoded in f32.
@@ -102,7 +102,7 @@ fn check_f16_row(row: &str) {
     println!("{row} f16: worst {worst:?}");
 }
 
-/// The `yolo` kit's detector and segmenter rows, in f16.
+/// The `yolo_det` kit's detector and segmenter rows, in f16.
 mod f16 {
     use super::*;
 
