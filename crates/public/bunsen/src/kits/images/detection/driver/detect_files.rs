@@ -55,34 +55,17 @@ mod tests {
 
     use super::*;
     use crate::{
-        kits::images::detection::driver::testing::{
-            toy_detector,
-            toy_detector_card,
-            toy_segmenter,
-            toy_segmenter_card,
+        kits::images::{
+            detection::driver::testing::{
+                toy_detector,
+                toy_detector_card,
+                toy_segmenter,
+                toy_segmenter_card,
+            },
+            support::testing::write_toy_images,
         },
         support::testing::cpu_device,
     };
-
-    /// Writes a PNG of each `(width, height)` in `dir`.
-    fn write_images(
-        dir: &Path,
-        sizes: &[(u32, u32)],
-    ) -> Vec<std::path::PathBuf> {
-        sizes
-            .iter()
-            .enumerate()
-            .map(|(i, &(w, h))| {
-                let path = dir.join(format!("{i}.png"));
-                image::RgbImage::from_fn(w, h, |x, y| {
-                    image::Rgb([(x * 7) as u8, (y * 5) as u8, 90])
-                })
-                .save(&path)
-                .unwrap();
-                path
-            })
-            .collect()
-    }
 
     /// Each file runs at its own letterboxed size; its boxes are in its own
     /// pixels, inside the image.
@@ -93,7 +76,7 @@ mod tests {
         let (model, card) = (toy_detector(), toy_detector_card());
         let dir = tempfile::tempdir().unwrap();
         let sizes = [(30u32, 20u32), (20, 45)];
-        let paths = write_images(dir.path(), &sizes);
+        let paths = write_toy_images(dir.path(), &sizes);
         let detections = try_detect_files(&model, &card, &paths, &device).unwrap();
         assert_eq!(detections.len(), 2);
         for (found, &(w, h)) in detections.iter().zip(&sizes) {
@@ -116,7 +99,7 @@ mod tests {
         let (model, card) = (toy_segmenter(), toy_segmenter_card());
         let dir = tempfile::tempdir().unwrap();
         let sizes = [(30u32, 20u32), (20, 45)];
-        let paths = write_images(dir.path(), &sizes);
+        let paths = write_toy_images(dir.path(), &sizes);
         let detections = try_detect_files(&model, &card, &paths, &device).unwrap();
         let mut masked = 0;
         for (found, &(w, h)) in detections.iter().zip(&sizes) {

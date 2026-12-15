@@ -7,20 +7,15 @@ use alloc::{
 
 use burn::{
     module::Param,
-    nn::{
-        BatchNormConfig,
-        PaddingConfig2d,
-        conv::{
-            Conv2dConfig,
-            ConvTranspose2dConfig,
-        },
+    nn::conv::{
+        Conv2dConfig,
+        ConvTranspose2dConfig,
     },
     tensor::Distribution,
 };
 
 use crate::{
     blocks::{
-        activation::BunsenActivationConfig,
         conv::ConvBlock2dConfig,
         images::{
             heads::{
@@ -29,24 +24,17 @@ use crate::{
                 PyramidTowerHeadConfig,
                 PyramidTowerSetConfig,
             },
-            models::{
-                classifier_head::ClassifierHeadConfig,
-                conv_net::ConvNetStructureConfig,
-                dense_prediction::{
-                    DenseBackboneConfig,
-                    DenseHead,
-                    DenseHeadConfig,
-                    DensePredictionModel,
-                    DensePredictionStructureConfig,
+            models::dense_prediction::{
+                DenseHead,
+                DenseHeadConfig,
+                DensePredictionModel,
+                DensePredictionStructureConfig,
+                testing::{
+                    toy_conv,
+                    toy_dense_structure,
                 },
             },
-            pyramid::{
-                PyramidDirection,
-                PyramidFusionConfig,
-                PyramidPassConfig,
-                PyramidResampleConfig,
-                PyramidStepConfig,
-            },
+            pyramid::PyramidResampleConfig,
         },
         maps::{
             MapSeq2dConfig,
@@ -62,11 +50,7 @@ use crate::{
             ImageModelCard,
         },
         labels::ImageLabelSet,
-        transform::{
-            ImageCropMode,
-            ImageEvalTransformConfig,
-            ImageInterpolation,
-        },
+        testing::toy_letterbox_transform,
     },
     ops::images::boxes::{
         BoxDecodeConfig,
@@ -79,26 +63,6 @@ use crate::{
     },
 };
 
-/// A `k x k` conv block at `stride`, padded `k / 2`, normed, `SiLU`.
-fn conv(
-    channels: [usize; 2],
-    kernel: usize,
-    stride: usize,
-) -> MapSeq2dConfig {
-    let pad = kernel / 2;
-    MapSeq2dConfig::convs(vec![
-        ConvBlock2dConfig::new(
-            Conv2dConfig::new(channels, [kernel, kernel])
-                .with_stride([stride, stride])
-                .with_padding(PaddingConfig2d::Explicit(pad, pad, pad, pad))
-                .with_bias(false),
-        )
-        .with_norm(Some(BatchNormConfig::new(0).into()))
-        .with_act(Some(BunsenActivationConfig::Silu))
-        .match_norm_features(),
-    ])
-}
-
 /// A plain biased `1x1` conv.
 fn plain([r#in, out]: [usize; 2]) -> MapSeq2dConfig {
     MapSeq2dConfig::convs(vec![
@@ -106,8 +70,8 @@ fn plain([r#in, out]: [usize; 2]) -> MapSeq2dConfig {
     ])
 }
 
-/// The toy detectors' structure; with `masks`, a coefficient set and a
-/// prototype head too.
+/// The toy detectors' structure: [`toy_dense_structure`] with box and class
+/// towers; with `masks`, a coefficient set and a prototype head too.
 fn toy_structure(masks: bool) -> DensePredictionStructureConfig {
     let mut sets = vec![
         PyramidTowerSetConfig::new("boxes".to_string(), vec![plain([6, 8]), plain([16, 8])]),
@@ -124,10 +88,10 @@ fn toy_structure(masks: bool) -> DensePredictionStructureConfig {
                 "prototypes".to_string(),
                 vec![6, 16],
                 vec![PyramidCollapseStepConfig::new(
-                    conv([16, 6], 1, 1),
+                    toy_conv([16, 6], 1, 1),
                     PyramidResampleConfig::nearest(2),
                 )],
-                conv([6, 5], 3, 1),
+                toy_conv([6, 5], 3, 1),
             )
             .with_upsample(Some(PyramidResampleConfig::Transposed(
                 ConvTranspose2dConfig::new([5, 5], [2, 2]).with_stride([2, 2]),
@@ -139,31 +103,13 @@ fn toy_structure(masks: bool) -> DensePredictionStructureConfig {
         0,
         DenseHeadConfig::Towers(PyramidTowerHeadConfig::new(vec![6, 16], sets)),
     );
-    DensePredictionStructureConfig::new(
-        DenseBackboneConfig::ConvNet(ConvNetStructureConfig::new(
-            conv([3, 4], 3, 2),
-            vec![conv([4, 8], 3, 2), conv([8, 16], 3, 2)],
-            ClassifierHeadConfig::new(16, 0),
-        )),
-        vec![1, 2],
-        PyramidFusionConfig::new(
-            vec![8, 16],
-            vec![PyramidPassConfig::new(
-                PyramidDirection::TopDown,
-                vec![PyramidStepConfig::new(
-                    PyramidResampleConfig::nearest(2),
-                    conv([16 + 8, 6], 1, 1),
-                )],
-            )],
-        ),
-        heads,
-    )
+    toy_dense_structure(heads)
 }
 
-/// A tiny untrained detector: a conv-net backbone tapped at strides 4
-/// and 8, one top-down fusion step, box towers to 2 bins a side (8
-/// channels) and class towers to 3 classes, as sets `boxes` and
-/// `classes`. Its weights are seeded: the same on every call.
+/// A tiny untrained detector: [`toy_dense_structure`] (a conv-net backbone
+/// tapped at strides 4 and 8, one top-down fusion step), box towers to 2
+/// bins a side (8 channels) and class towers to 3 classes, as sets `boxes`
+/// and `classes`. Its weights are seeded: the same on every call.
 pub fn toy_detector() -> DensePredictionModel {
     let device = cpu_device();
     device.seed(17);
@@ -205,30 +151,20 @@ pub fn toy_segmenter() -> DensePredictionModel {
 /// three labels (`cat`, `dog`, `bus`), 2-bin distances, and a confidence
 /// threshold low enough to select from random weights.
 pub fn toy_detector_card() -> ImageModelCard {
-    ImageModelCard::new(
-        ImageEvalTransformConfig::new()
-            .with_size([32, 32])
-            .with_crop_pct(1.0)
-            .with_crop_mode(ImageCropMode::Letterbox)
-            .with_interpolation(ImageInterpolation::BilinearUnaliased)
-            .with_mean(vec![0.0; 3])
-            .with_std(vec![1.0; 3])
-            .with_pad_fill(Some(vec![114.0 / 255.0; 3]))
-            .with_pad_multiple(Some(8)),
-    )
-    .with_labels(Some(
-        ImageLabelSet::try_parse("cat\ndog\nbus\n", None).unwrap(),
-    ))
-    .with_task(ImageDetectionCard::single(ImageDetectionMode {
-        name: "suppression".to_string(),
-        box_set: "boxes".to_string(),
-        class_set: "classes".to_string(),
-        decode: BoxDecodeConfig::new(BoxDistanceEncoding::Binned(2)),
-        selection: BoxSelectionConfig::new()
-            .with_confidence(0.1)
-            .with_overlap(0.3),
-        masks: None,
-    }))
+    ImageModelCard::new(toy_letterbox_transform())
+        .with_labels(Some(
+            ImageLabelSet::try_parse("cat\ndog\nbus\n", None).unwrap(),
+        ))
+        .with_task(ImageDetectionCard::single(ImageDetectionMode {
+            name: "suppression".to_string(),
+            box_set: "boxes".to_string(),
+            class_set: "classes".to_string(),
+            decode: BoxDecodeConfig::new(BoxDistanceEncoding::Binned(2)),
+            selection: BoxSelectionConfig::new()
+                .with_confidence(0.1)
+                .with_overlap(0.3),
+            masks: None,
+        }))
 }
 
 /// [`toy_segmenter`]'s card: [`toy_detector_card`]'s, its mode making masks

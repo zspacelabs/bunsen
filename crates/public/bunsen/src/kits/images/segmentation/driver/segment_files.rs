@@ -49,9 +49,12 @@ mod tests {
 
     use super::*;
     use crate::{
-        kits::images::segmentation::driver::testing::{
-            toy_class_segmenter,
-            toy_class_segmenter_card,
+        kits::images::{
+            segmentation::driver::testing::{
+                toy_class_segmenter,
+                toy_class_segmenter_card,
+            },
+            support::testing::write_toy_images,
         },
         support::testing::cpu_device,
     };
@@ -63,19 +66,7 @@ mod tests {
         let device = cpu_device();
         let (model, card) = (toy_class_segmenter(), toy_class_segmenter_card());
         let dir = tempfile::tempdir().unwrap();
-        let paths: Vec<_> = [(30u32, 20u32), (20, 45)]
-            .iter()
-            .enumerate()
-            .map(|(i, &(w, h))| {
-                let path = dir.path().join(format!("{i}.png"));
-                image::RgbImage::from_fn(w, h, |x, y| {
-                    image::Rgb([(x * 7) as u8, (y * 5) as u8, 90])
-                })
-                .save(&path)
-                .unwrap();
-                path
-            })
-            .collect();
+        let paths = write_toy_images(dir.path(), &[(30, 20), (20, 45)]);
         let maps = try_segment_files(&model, &card, &paths, &device).unwrap();
         assert_eq!(maps.len(), 2);
         assert_eq!(maps[0].size, [20, 30]);
