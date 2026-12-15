@@ -26,14 +26,17 @@
 //!
 //! The clause builders `ErrorMatcher`'s callers name are googletest's
 //! matchers under bunsen's names: [`text`] on strings, [`value`] on values,
-//! [`predicate`] on what a closure accepts, and googletest's [`not`].
-//! `errors::testing` re-exports them.
+//! [`predicate`] on what a closure accepts, and googletest's [`not`]. They
+//! and [`assert_summarized`] are `bunsen_errors::testing`'s, re-exported here
+//! and in `errors::testing`.
 
-mod shims;
-mod summarized;
 mod tensor;
 
-pub use googletest::matchers::not;
-pub use shims::*;
-pub use summarized::*;
+pub use bunsen_errors::testing::{
+    assert_summarized,
+    not,
+    predicate,
+    text,
+    value,
+};
 pub use tensor::*;

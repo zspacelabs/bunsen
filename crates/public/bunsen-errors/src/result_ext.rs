@@ -6,7 +6,7 @@ use core::{
     fmt::Display,
 };
 
-use crate::errors::{
+use crate::{
     BunsenBlame,
     BunsenError,
     BunsenErrorCategory,
@@ -18,13 +18,13 @@ use crate::errors::{
 ///
 /// This is how the `x` half of a `try_x` / `x` pair is written:
 /// `try_x(..).ok_or_panic()`. See the
-/// [convention](crate::errors#convention-try_x-and-x).
+/// [convention](crate#convention-try_x-and-x).
 pub trait WithOkOrPanic<T> {
     /// Unwraps the `Result`, or panics with the error's alternate `Display`
     /// (`{:#}`).
     ///
-    /// For a [`BunsenError`](crate::errors::BunsenError), that is its full
-    /// [report](crate::errors::BunsenError::report): category and blame,
+    /// For a [`BunsenError`](crate::BunsenError), that is its full
+    /// [report](crate::BunsenError::report): category and blame,
     /// message, details,
     /// frames and causes, with their line breaks intact. [`Result::unwrap`]
     /// instead prints the error's `Debug` form after a fixed prefix. The panic
@@ -50,8 +50,8 @@ where
 ///
 /// Each method leaves `Ok` untouched and changes only an `Err`. They are the
 /// `Result` forms of the methods of the same names on
-/// [`BunsenError`](crate::errors::BunsenError), and record the source location
-/// of the call. See the [module docs](crate::errors#context-and-details).
+/// [`BunsenError`](crate::BunsenError), and record the source location
+/// of the call. See the [module docs](crate#context-and-details).
 pub trait ResultContext<T> {
     /// Adds a frame of context: what the code was doing.
     #[track_caller]
@@ -83,7 +83,7 @@ pub trait ResultContext<T> {
         F: FnOnce() -> (M, D);
 
     /// Sets the blame outright. See
-    /// [`BunsenError::with_blame`](crate::errors::BunsenError::with_blame).
+    /// [`BunsenError::with_blame`](crate::BunsenError::with_blame).
     #[track_caller]
     fn with_blame(
         self,
@@ -92,7 +92,7 @@ pub trait ResultContext<T> {
 
     /// Passes the blame, at a boundary: the value this code passed came from
     /// `blame`. See
-    /// [`BunsenError::blame_passed`](crate::errors::BunsenError::blame_passed).
+    /// [`BunsenError::blame_passed`](crate::BunsenError::blame_passed).
     #[track_caller]
     fn blame_passed(
         self,
@@ -179,11 +179,11 @@ impl<T> ResultContext<T> for BunsenResult<T> {
 /// caller's own, built where `or_category` is called. The foreign error stays
 /// findable with [`find`](BunsenError::find), and the report prints its text
 /// as "caused by", so the message need not repeat it. See the
-/// [module docs](crate::errors#wrapping-a-foreign-error).
+/// [module docs](crate#wrapping-a-foreign-error).
 ///
 /// Implemented for every `Result` whose error is `Error + Send + Sync +
 /// 'static`. For an `io::Error`, prefer
-/// [`sys_at`](crate::errors::sys_at) or [`sys_op`](crate::errors::sys_op),
+/// [`sys_at`](crate::sys_at) or [`sys_op`](crate::sys_op),
 /// which sort it by its `io::ErrorKind`.
 pub trait ForeignResultExt<T> {
     /// Wraps an `Err` as an error of `category` with `message`, keeping the

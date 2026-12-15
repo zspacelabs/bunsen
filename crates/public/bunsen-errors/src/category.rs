@@ -2,15 +2,15 @@
 
 use core::fmt;
 
-use crate::errors::BunsenBlame;
+use crate::BunsenBlame;
 
-/// What happened, in a [`BunsenError`](crate::errors::BunsenError): the
+/// What happened, in a [`BunsenError`](crate::BunsenError): the
 /// error's category.
 ///
 /// A category says what went wrong, not who must change for the operation to
 /// succeed; that is the error's [blame](BunsenBlame). Each category has a
 /// [default blame](Self::default_blame), which an error built without one
-/// carries. The [module docs](crate::errors#categories-and-blame) say which
+/// carries. The [module docs](crate#categories-and-blame) say which
 /// category fits which failure, and what derives from the pair.
 ///
 /// The set is closed: a subsystem with failures of its own names them with a
@@ -23,7 +23,7 @@ pub enum BunsenErrorCategory {
     ///
     /// The rule is written down, in the `# Errors` or `# Panics` section of
     /// the function that checks it, or in a
-    /// [`ConstraintError`](crate::errors::ConstraintError). Whose value broke
+    /// [`ConstraintError`](crate::ConstraintError). Whose value broke
     /// it is the blame: [`Caller`](BunsenBlame::Caller) by default, or
     /// [`User`](BunsenBlame::User) where a person typed it. A computed value
     /// that breaks its own postcondition (a non-finite output) is a
@@ -48,7 +48,7 @@ pub enum BunsenErrorCategory {
 
     /// A key did not resolve: a name someone asked for, a file or a URL is
     /// missing, forbidden, a duplicate, undeclared, or out of range. The
-    /// [`LookupError`](crate::errors::LookupError) cause says which key, in
+    /// [`LookupError`](crate::LookupError) cause says which key, in
     /// which namespace, and why, and lists the keys there are.
     ///
     /// A key missing inside a document is not `Absent`: the document is
@@ -68,7 +68,7 @@ pub enum BunsenErrorCategory {
     /// build, a capability the loaded model lacks (blamed on the
     /// [`Resource`](BunsenBlame::Resource)), a feature that was not compiled
     /// in (blamed on the [`Caller`](BunsenBlame::Caller), with a
-    /// [`FeatureMissing`](crate::errors::FeatureMissing) cause).
+    /// [`FeatureMissing`](crate::FeatureMissing) cause).
     Unsupported,
 
     /// The host failed: a full disk, a read-only file system, a thread that
@@ -79,7 +79,7 @@ pub enum BunsenErrorCategory {
     ///
     /// A bail-out for code downstream of bunsen, not a category of failure;
     /// bunsen itself raises it only for an empty
-    /// [`Multiple`](crate::errors::Multiple). An `Other` that reaches a log is
+    /// [`Multiple`](crate::Multiple). An `Other` that reaches a log is
     /// a prompt to give its site a real category.
     Other,
 }

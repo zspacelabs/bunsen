@@ -1,0 +1,59 @@
+[package]
+name = "bunsen-errors"
+description = "bunsen's error model, without burn: BunsenError, its categories and blame, typed causes, context frames, reports, and googletest matchers for tests. bunsen re-exports it as `bunsen::errors`."
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+repository.workspace = true
+license.workspace = true
+homepage = "https://zspacelabs.ai/bunsen/book/"
+documentation = "https://docs.rs/bunsen-errors/latest/"
+readme = "README.md"
+keywords = ["error", "no_std", "googletest", "bunsen"]
+categories = ["rust-patterns", "no-std", "development-tools::testing"]
+publish = true
+
+# docs.rs builds the test support too; without it `testing` is not on the
+# page. docs.rs sets `--cfg docsrs` itself.
+[package.metadata.docs.rs]
+features = ["std", "testing"]
+
+[lints]
+workspace = true
+
+[features]
+default = ["std"]
+
+## The standard library: the `io::Error` adapters (`sys_at`, `sys_op`,
+## `io_error_category`), `LookupError::path`, and the backtrace a bug
+## captures. Without it the crate is `no_std`, on `core` and `alloc`.
+std = []
+
+## Test support, `testing`: `ErrorMatcher`, a googletest matcher on
+## `BunsenError`, and the clause builders (`text`, `value`, `predicate`,
+## `not`) and `assert_summarized`. Not a default; this crate's own tests turn
+## it on through a dev-dependency on this crate itself, and bunsen's
+## `testing` turns it on.
+##
+## googletest is part of this API: `ErrorMatcher` implements googletest's
+## `Matcher`, and its clauses take googletest matchers. It is pinned exactly
+## (`=0.14.4`), and a googletest minor bump is a breaking change of
+## `testing`.
+testing = [
+    "std",
+    "dep:googletest",
+]
+
+[dependencies]
+document-features = { workspace = true }
+# The matcher library of the test support (`testing`). std only; never in a
+# `no_std` build.
+googletest = { workspace = true, optional = true }
+
+[dev-dependencies]
+# This crate's own tests and doctests build with its `testing` (and so
+# `std`). Path only: an unpublished dev-dependency is dropped from the
+# published manifest.
+bunsen-errors = { path = ".", features = ["testing"] }
+googletest = { workspace = true }

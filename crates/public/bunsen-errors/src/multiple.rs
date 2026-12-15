@@ -6,7 +6,7 @@ use alloc::{
 };
 use core::fmt;
 
-use crate::errors::{
+use crate::{
     BunsenBlame,
     BunsenCause,
     BunsenError,
@@ -24,7 +24,7 @@ use crate::errors::{
 /// a `Multiple` nests its own members one level further in. The one-line
 /// `Display` is the summary.
 ///
-/// [`collect`](Self::collect) (or a [`Violations`](crate::errors::Violations))
+/// [`collect`](Self::collect) (or a [`Violations`](crate::Violations))
 /// is how a batch reports its failures: it applies the one collapse rule, so a
 /// single failure is reported as itself.
 ///
@@ -73,7 +73,7 @@ impl Multiple {
     /// report lists the members.
     ///
     /// ```
-    /// use bunsen::errors::{
+    /// use bunsen_errors::{
     ///     BunsenError,
     ///     BunsenErrorCategory,
     ///     Multiple,
@@ -188,7 +188,7 @@ mod tests {
     };
 
     use super::*;
-    use crate::errors::LookupError;
+    use crate::LookupError;
 
     /// A `Multiple` takes the members' pair when they all agree; otherwise a
     /// `Bunsen` bug wins, then a `Caller` bug, then the first member that is

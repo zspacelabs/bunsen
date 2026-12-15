@@ -120,7 +120,7 @@ output in a gated block.
 ## Reading a failure
 
 A failure is a `Constraint` error, reported like any other
-[`BunsenError`](bunsen::errors::BunsenError). Its message names the first
+[`BunsenError`](bunsen_errors::BunsenError). Its message names the first
 dimension that failed, the pattern term it failed against, and why; its
 location is the code that called the check. Its details hold the actual
 shape, the whole contract, and every value bound when the match stopped,
@@ -130,7 +130,7 @@ first, then the bindings: they show what the solver believed when it gave up.
 describe each part and each reason.
 
 All the macros panic on a mismatch, with the error's report. To get the
-failure as a [`BunsenResult`](bunsen::errors::BunsenResult), for example to
+failure as a [`BunsenResult`](bunsen_errors::BunsenResult), for example to
 report a bad input as an error, define the contract with
 [`shape_contract!`](bunsen::contracts#macros-and-methods) and call
 [`try_unpack_shape`](bunsen::contracts::ShapeContract::try_unpack_shape) or

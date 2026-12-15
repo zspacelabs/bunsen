@@ -282,32 +282,39 @@ jobs:
           BURN_DEVICE: flex
 
       - name: No default features build.
-        run: cargo test -p bunsen --no-default-features
+        run: |
+          cargo test -p bunsen --no-default-features
+          cargo test -p bunsen-errors --no-default-features
 
       # The step above still enables `testing` and `audit`, through bunsen's
       # dev-dependency on itself, and with them `std`, `audio`, `tokenizer`
-      # and `flex`. This one builds the library with no features at all.
+      # and `flex` (and `bunsen-errors`' `testing` and `std`, through its
+      # own). This one builds the libraries with no features at all.
       - name: No features at all.
-        run: cargo check -p bunsen --no-default-features
+        run: |
+          cargo check -p bunsen --no-default-features
+          cargo check -p bunsen-errors --no-default-features
 
-      # Without `std`, bunsen is `no_std`. The host target links `std` for
-      # other crates, which hides a use of it (`f32::sqrt` and the like are
-      # `std`'s), so the check builds for a target with no `std` at all.
+      # Without `std`, bunsen and `bunsen-errors` are `no_std`. The host
+      # target links `std` for other crates, which hides a use of it
+      # (`f32::sqrt` and the like are `std`'s), so the check builds for a
+      # target with no `std` at all.
       - name: No std.
         run: |
           rustup target add thumbv7m-none-eabi
           cargo check -p bunsen --no-default-features --target thumbv7m-none-eabi
+          cargo check -p bunsen-errors --no-default-features --target thumbv7m-none-eabi
 
-      # Each feature of `bunsen` and of `bunsen-tool` alone, so a feature that
-      # leans on another it does not name (an import used only under a
-      # sibling feature, a gate that names the wrong one) fails here: as
+      # Each feature of `bunsen`, `bunsen-errors` and `bunsen-tool` alone, so a
+      # feature that leans on another it does not name (an import used only
+      # under a sibling feature, a gate that names the wrong one) fails here: as
       # `bunsen-tool`'s `speech` without `live` did. Not the backends: they
       # only pass through to burn, `cuda` pulls in an LLVM-based toolchain,
       # and `metal` builds only on macOS. Nor `cube-kernels`, which needs a
       # cube runtime: the next step checks it with one.
       - name: Each feature alone.
         run: |
-          for crate in bunsen bunsen-tool; do
+          for crate in bunsen bunsen-errors bunsen-tool; do
             features=$(cargo metadata --no-deps --format-version 1 \
               | jq -r --arg crate "$crate" \
                   '.packages[] | select(.name == $crate) | .features | keys[]

@@ -112,6 +112,7 @@ sims = [
 ## (`dashmap`, `time`, `serde-saphyr`, which reads and writes the build
 ## catalogs, and `bunsen-catalog`, the built-in one).
 std = [
+    "bunsen-errors/std",
     "burn/std",
     "serde/std",
     "serde_json/std",
@@ -330,6 +331,7 @@ testing = [
     "images",
     "tokenizer",
     "flex",
+    "bunsen-errors/testing",
     "bunsen-fetch?/testing",
     "dep:rand",
     "dep:tracing",
@@ -348,6 +350,9 @@ audit = [
 [dependencies]
 log = { workspace = true }
 bunsen-contracts-macros = { version = "0.47.0", path = "../bunsen-contracts-macros" }
+# The error model, `errors`, re-exported whole. `std` and the test support
+# through bunsen's own `std` and `testing`.
+bunsen-errors = { version = "0.47.0", path = "../bunsen-errors", default-features = false }
 bunsen-catalog = { version = "0.47.0", path = "../bunsen-catalog", optional = true }
 
 bunsen-fetch = { version = "0.47.0", path = "../bunsen-fetch", optional = true }

@@ -8,7 +8,7 @@ use core::{
 #[cfg(feature = "std")]
 use std::backtrace::BacktraceStatus;
 
-use crate::errors::{
+use crate::{
     BunsenBlame,
     BunsenError,
     BunsenErrorCategory,
@@ -34,11 +34,11 @@ use crate::errors::{
 /// ```
 ///
 /// The header is `error[{category}/{blame}]`; an
-/// [`Unknown`](crate::errors::BunsenBlame::Unknown) blame is left off
+/// [`Unknown`](crate::BunsenBlame::Unknown) blame is left off
 /// (`error[Other]`). Each blame change prints its old and new blame, where it
 /// was made, and how: `(set)` by
-/// [`with_blame`](crate::errors::BunsenError::with_blame), `(passed)` by
-/// [`blame_passed`](crate::errors::BunsenError::blame_passed).
+/// [`with_blame`](crate::BunsenError::with_blame), `(passed)` by
+/// [`blame_passed`](crate::BunsenError::blame_passed).
 ///
 /// An error whose cause is a [`Multiple`] prints it as a tree, after its
 /// details: each member's label on a line of its own (none for an empty
@@ -111,7 +111,7 @@ impl<'a> Report<'a> {
     /// members, each brief; no source locations, blame changes or backtrace.
     ///
     /// ```
-    /// use bunsen::errors::{
+    /// use bunsen_errors::{
     ///     BunsenBlame,
     ///     BunsenError,
     /// };

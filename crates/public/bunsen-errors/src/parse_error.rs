@@ -16,17 +16,17 @@ use core::{
 /// Text or bytes did not parse as what was asked for.
 ///
 /// A `ParseError` has no category of its own: whether the text was outside
-/// data ([`Malformed`](crate::errors::BunsenErrorCategory::Malformed)), or a
+/// data ([`Malformed`](crate::BunsenErrorCategory::Malformed)), or a
 /// value that breaks a rule of its syntax
-/// ([`Constraint`](crate::errors::BunsenErrorCategory::Constraint), blamed on
-/// the [`User`](crate::errors::BunsenBlame::User) for text a person typed,
-/// on the [`Caller`](crate::errors::BunsenBlame::Caller) for text the program
+/// ([`Constraint`](crate::BunsenErrorCategory::Constraint), blamed on
+/// the [`User`](crate::BunsenBlame::User) for text a person typed,
+/// on the [`Caller`](crate::BunsenBlame::Caller) for text the program
 /// supplied) is for the site to say, with
-/// [`BunsenError::from_cause`](crate::errors::BunsenError::from_cause) and
-/// [`with_blame`](crate::errors::BunsenError::with_blame).
+/// [`BunsenError::from_cause`](crate::BunsenError::from_cause) and
+/// [`with_blame`](crate::BunsenError::with_blame).
 ///
 /// ```
-/// use bunsen::errors::{
+/// use bunsen_errors::{
 ///     BunsenError,
 ///     BunsenErrorCategory,
 ///     ParseError,
@@ -55,7 +55,7 @@ pub struct ParseError {
     /// Why it did not parse, in words.
     pub reason: Option<String>,
     /// The parser's own error, if any;
-    /// [`BunsenError::find`](crate::errors::BunsenError::find) reaches it.
+    /// [`BunsenError::find`](crate::BunsenError::find) reaches it.
     pub source: Option<Arc<dyn Error + Send + Sync + 'static>>,
 }
 
@@ -104,7 +104,7 @@ impl ParseError {
     /// own in `Display`. With one, the reason is the text, and the parser's
     /// error is the [`source`](Error::source), so a report prints it under
     /// the parse error as "caused by". Either way
-    /// [`BunsenError::find`](crate::errors::BunsenError::find) reaches it.
+    /// [`BunsenError::find`](crate::BunsenError::find) reaches it.
     pub fn with_source<E>(
         mut self,
         source: E,
@@ -158,7 +158,7 @@ mod tests {
     use core::num::ParseIntError;
 
     use super::*;
-    use crate::errors::{
+    use crate::{
         BunsenBlame,
         BunsenError,
         BunsenErrorCategory,

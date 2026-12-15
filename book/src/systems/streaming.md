@@ -345,7 +345,7 @@ diarizer's activity.
 
 - [`CommitRule::Agreement`](bunsen::kits::speech::asr::driver::CommitRule::Agreement)
   is not implemented yet: building a driver under it fails with
-  an [`Unsupported`](bunsen::errors::BunsenErrorCategory::Unsupported) error.
+  an [`Unsupported`](bunsen_errors::BunsenErrorCategory::Unsupported) error.
 - The `interval` trigger drafts only while the voice-activity gate says
   speech is in progress, and that gate runs only under `endpoint`
   ([`DecodeTriggers`](bunsen::kits::speech::asr::driver::DecodeTriggers)),

@@ -12,12 +12,12 @@ use googletest::matcher::{
 ///
 /// This is for values whose `Debug` says nothing (burn's `Tensor` prints its
 /// handle, not its values) or too much (a clip's every sample). The matchers
-/// of such values ([`TensorMatcher`](super::TensorMatcher), the speech kits'
+/// of such values (bunsen's `TensorMatcher`, its speech kits'
 /// `AudioMatcher` and `TranscriptMatcher`) assert through it, and their
 /// explanation of a miss carries what the summary leaves out.
 ///
 /// ```
-/// use bunsen::support::testing::matching::assert_summarized;
+/// use bunsen_errors::testing::assert_summarized;
 /// use googletest::prelude::*;
 ///
 /// let samples = [0.0f32; 4096];

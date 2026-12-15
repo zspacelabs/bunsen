@@ -14,7 +14,7 @@ use std::{
     },
 };
 
-use crate::errors::{
+use crate::{
     BunsenError,
     BunsenErrorCategory,
     LookupError,
@@ -94,7 +94,7 @@ fn sort_io_error(
 /// and naming the path. Shaped for `map_err`:
 ///
 /// ```
-/// use bunsen::errors::{
+/// use bunsen_errors::{
 ///     BunsenErrorCategory,
 ///     BunsenResult,
 ///     sys_at,

@@ -14,7 +14,7 @@ use core::{
 #[cfg(feature = "std")]
 use std::backtrace::Backtrace;
 
-use crate::errors::{
+use crate::{
     BlameChange,
     BlameChangeMode,
     BunsenBlame,
@@ -26,7 +26,7 @@ use crate::errors::{
 };
 
 /// The result of a fallible bunsen operation: the `try_x` half of the
-/// [convention](crate::errors#convention-try_x-and-x).
+/// [convention](crate#convention-try_x-and-x).
 pub type BunsenResult<T> = core::result::Result<T, BunsenError>;
 
 /// A shared, type-erased cause.
@@ -38,7 +38,7 @@ pub(crate) type DynCause = Arc<dyn Error + Send + Sync + 'static>;
 /// [blame](BunsenBlame) (who must change), a one-line message, optional
 /// multi-line [details](Self::details), the [frames](Self::frames) of context
 /// it gathered on its way up, and an optional cause. The
-/// [module docs](crate::errors) say which category fits which failure, how to
+/// [module docs](crate) say which category fits which failure, how to
 /// set the blame, how to build one, and how to handle one.
 ///
 /// - `Display` (`{}`) is one line: the frames, outermost first, then the
@@ -196,8 +196,8 @@ impl BunsenError {
     /// A [`Sys`](BunsenErrorCategory::Sys) error, blamed on the
     /// [`Environment`](BunsenBlame::Environment): the host failed.
     ///
-    /// For an `io::Error`, [`sys_at`](crate::errors::sys_at) and
-    /// [`sys_op`](crate::errors::sys_op) sort it by its `io::ErrorKind` instead.
+    /// For an `io::Error`, [`sys_at`](crate::sys_at) and
+    /// [`sys_op`](crate::sys_op) sort it by its `io::ErrorKind` instead.
     #[track_caller]
     pub fn sys(message: impl Into<Cow<'static, str>>) -> Self {
         Self::new(BunsenErrorCategory::Sys, message)
@@ -211,7 +211,7 @@ impl BunsenError {
     /// code downstream of bunsen; bunsen's own `clippy.toml` disallows it,
     /// so that every error bunsen raises has a category. Code that can state
     /// the category uses
-    /// [`ForeignResultExt::or_category`](crate::errors::ForeignResultExt::or_category).
+    /// [`ForeignResultExt::or_category`](crate::ForeignResultExt::or_category).
     #[track_caller]
     pub fn other<E>(error: E) -> Self
     where
@@ -224,7 +224,7 @@ impl BunsenError {
     /// cause's `Display` is the message.
     ///
     /// For a cause that does not choose its own category: a
-    /// [`BunsenCause`](crate::errors::BunsenCause) converts with `From`
+    /// [`BunsenCause`](crate::BunsenCause) converts with `From`
     /// instead.
     ///
     /// The cause stays reachable with [`find`](Self::find). Since the
@@ -239,19 +239,43 @@ impl BunsenError {
     where
         E: Error + Send + Sync + 'static,
     {
-        Self::from_cause_blamed(
-            category,
-            category.default_blame(),
-            cause,
-            Location::caller(),
-        )
+        Self::from_cause_blamed(category, category.default_blame(), cause)
     }
 
-    pub(crate) fn from_cause_blamed<E>(
+    /// An error of `category` and `blame`, built from `cause`: the cause's
+    /// `Display` is the message.
+    ///
+    /// As [`from_cause`](Self::from_cause), at a stated blame: for a site
+    /// that knows who must change when the error is built.
+    /// `from_cause(category, cause).with_blame(blame)` reaches the same pair,
+    /// but the report then lists a blame change; this builds the error at
+    /// `blame`, as `From` does for a [`BunsenCause`](crate::BunsenCause)
+    /// whose [`blame`](crate::BunsenCause::blame) is not its category's
+    /// default.
+    ///
+    /// ```
+    /// use bunsen_errors::{
+    ///     BunsenBlame,
+    ///     BunsenError,
+    ///     BunsenErrorCategory,
+    ///     LookupError,
+    /// };
+    ///
+    /// // A key the code built itself: the miss is the caller's.
+    /// let e = BunsenError::from_cause_blamed(
+    ///     BunsenErrorCategory::Absent,
+    ///     BunsenBlame::Caller,
+    ///     LookupError::missing("slot", "encoder"),
+    /// );
+    /// assert_eq!(e.blame(), BunsenBlame::Caller);
+    /// assert!(e.is_bug());
+    /// assert!(!format!("{e:#}").contains("blame User -> Caller"));
+    /// ```
+    #[track_caller]
+    pub fn from_cause_blamed<E>(
         category: BunsenErrorCategory,
         blame: BunsenBlame,
         cause: E,
-        location: &'static Location<'static>,
     ) -> Self
     where
         E: Error + Send + Sync + 'static,
@@ -263,7 +287,7 @@ impl BunsenError {
             message.into(),
             Some(Arc::new(cause)),
             true,
-            location,
+            Location::caller(),
         )
     }
 
@@ -289,12 +313,37 @@ impl BunsenError {
     ///
     /// `f` edits a copy of the cause, which replaces it. A message built
     /// from the cause is built again from the edit. The category, blame,
-    /// details, frames, blame changes and location are kept.
-    #[cfg_attr(
-        not(feature = "std"),
-        allow(dead_code, reason = "its user, catalog placement, needs `std`")
-    )]
-    pub(crate) fn map_cause<C>(
+    /// details, frames, blame changes, help and location are kept.
+    ///
+    /// For a layer that knows more about a typed cause than the site that
+    /// raised it: a catalog that places a problem in the file and entry it
+    /// read, a table that adds the names it holds. Rebuilding the error from
+    /// an edited cause would lose its frames and history; this keeps them.
+    /// Only the error's own cause is edited, not a cause under it, nor the
+    /// members of a [`Multiple`](crate::Multiple) (a `map_cause` on the
+    /// `Multiple` reaches those).
+    ///
+    /// ```
+    /// use bunsen_errors::{
+    ///     BunsenError,
+    ///     LookupError,
+    ///     ResultContext,
+    /// };
+    ///
+    /// let e = BunsenError::absent(LookupError::missing("shard set", "large"))
+    ///     .context("loading the corpus");
+    ///
+    /// // The table the lookup missed in names its entries.
+    /// let e = e.map_cause(|lookup: &mut LookupError| {
+    ///     lookup.candidates = vec!["tiny".into(), "small".into()];
+    /// });
+    /// assert_eq!(
+    ///     e.to_string(),
+    ///     "loading the corpus: no shard set \"large\"; there are: tiny, small"
+    /// );
+    /// assert_eq!(e.find::<LookupError>().unwrap().candidates.len(), 2);
+    /// ```
+    pub fn map_cause<C>(
         mut self,
         f: impl FnOnce(&mut C),
     ) -> Self
@@ -355,7 +404,7 @@ impl BunsenError {
 
     /// Adds a frame of context: what the code was doing.
     ///
-    /// [`ResultContext::context`](crate::errors::ResultContext::context) is
+    /// [`ResultContext::context`](crate::ResultContext::context) is
     /// the form for a `BunsenResult`.
     #[track_caller]
     pub fn context(
@@ -387,7 +436,7 @@ impl BunsenError {
     ///
     /// The change is recorded, with this call's location, as `(set)` in the
     /// report; setting the blame the error already has records nothing. On an
-    /// error with a [`Multiple`](crate::errors::Multiple) cause, only the
+    /// error with a [`Multiple`](crate::Multiple) cause, only the
     /// aggregate's own blame changes; its members keep theirs.
     #[track_caller]
     pub fn with_blame(
@@ -406,7 +455,7 @@ impl BunsenError {
     /// [`Environment`](BunsenBlame::Environment), so a boundary cannot relabel
     /// bunsen's own bugs, or a failure of the world, as its input's fault.
     /// The change is recorded, with this call's location, as `(passed)` in the
-    /// report. On an error with a [`Multiple`](crate::errors::Multiple) cause,
+    /// report. On an error with a [`Multiple`](crate::Multiple) cause,
     /// only the aggregate's own blame changes; its members keep theirs.
     #[track_caller]
     pub fn blame_passed(
@@ -650,7 +699,7 @@ mod tests {
     use std::io;
 
     use super::*;
-    use crate::errors::{
+    use crate::{
         LookupProblem,
         ResultContext,
     };

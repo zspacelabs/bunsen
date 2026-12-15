@@ -9,7 +9,7 @@ use alloc::{
 };
 use core::fmt;
 
-use crate::errors::{
+use crate::{
     BunsenCause,
     BunsenErrorCategory,
 };
@@ -108,14 +108,14 @@ impl fmt::Display for Rule {
 ///
 /// As a [`BunsenCause`], its category is
 /// [`Constraint`](BunsenErrorCategory::Constraint), blamed on the
-/// [`Caller`](crate::errors::BunsenBlame::Caller): the rule is documented on
+/// [`Caller`](crate::BunsenBlame::Caller): the rule is documented on
 /// the type or function that checks it. Where the value came from a person,
 /// the boundary that read it passes the blame to the
-/// [`User`](crate::errors::BunsenBlame::User), with
-/// [`blame_passed`](crate::errors::BunsenError::blame_passed).
+/// [`User`](crate::BunsenBlame::User), with
+/// [`blame_passed`](crate::BunsenError::blame_passed).
 ///
 /// ```
-/// use bunsen::errors::{
+/// use bunsen_errors::{
 ///     BunsenError,
 ///     BunsenErrorCategory,
 ///     ConstraintError,
@@ -189,13 +189,13 @@ impl ConstraintError {
     ///
     /// # Errors
     ///
-    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) at the
+    /// [`Constraint`](crate::BunsenErrorCategory::Constraint) at the
     /// first break, with a [`Rule::Chain`] on `owner.field` as its cause.
     pub fn check_chain(
         owner: &'static str,
         field: impl Into<Cow<'static, str>>,
         items: impl IntoIterator<Item = (usize, usize, usize)>,
-    ) -> crate::errors::BunsenResult<()> {
+    ) -> crate::BunsenResult<()> {
         let mut prev: Option<usize> = None;
         for (index, in_channels, out_channels) in items {
             if let Some(out) = prev
@@ -251,7 +251,7 @@ impl BunsenCause for ConstraintError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::errors::{
+    use crate::{
         BunsenBlame,
         BunsenError,
         testing::{

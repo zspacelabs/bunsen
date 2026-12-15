@@ -27,6 +27,7 @@ by release-plz ([Releasing](../development/release.md)).
 | Crate | What it is |
 |---|---|
 | [`bunsen`] | The library: contracts, ops, blocks, kits, the pretrained-model machinery, audits. Most users depend on this alone. See [the bunsen crate](./crate.md). |
+| [`bunsen-errors`](https://github.com/zspacelabs/bunsen/tree/main/crates/public/bunsen-errors) | The error model, without burn: `BunsenError`, its categories and blame, typed causes, reports, and the `ErrorMatcher` test matcher. `bunsen` re-exports it as [`bunsen::errors`], the same types; a crate that needs bunsen's errors but not its tensors depends on it alone. |
 | [`bunsen-contracts-macros`](https://github.com/zspacelabs/bunsen/tree/main/crates/public/bunsen-contracts-macros) | The proc macro behind [`shape_contract!`](bunsen::contracts#macros-and-methods). Never a direct dependency; `bunsen` re-exports it. |
 | [`bunsen-firehose`](bunsen_firehose) | A column-oriented data-processing pipeline that feeds burn's `Batcher`. Independent of `bunsen`. See [Firehose](../systems/firehose.md). |
 | [`bunsen-firehose-image`](bunsen_firehose_image) | Image operators for firehose: loading, augmentation, conversion to tensor data. |

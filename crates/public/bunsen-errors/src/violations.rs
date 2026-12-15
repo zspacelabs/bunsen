@@ -5,7 +5,7 @@ use alloc::{
     vec::Vec,
 };
 
-use crate::errors::{
+use crate::{
     BunsenError,
     BunsenResult,
     Multiple,
@@ -22,7 +22,7 @@ use crate::errors::{
 /// as frames) with one, and a [`Multiple`] of them under the summary with more.
 ///
 /// ```
-/// use bunsen::errors::{
+/// use bunsen_errors::{
 ///     BunsenError,
 ///     BunsenErrorCategory,
 ///     Violations,
@@ -115,7 +115,7 @@ mod tests {
     use alloc::string::ToString;
 
     use super::*;
-    use crate::errors::{
+    use crate::{
         BunsenBlame,
         BunsenErrorCategory,
         LookupError,
