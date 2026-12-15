@@ -59,6 +59,12 @@
 //! runs the same choice through `cargo nextest` instead, under its
 //! `validate` profile (`.config/nextest.toml`), a process per test.
 //!
+//! A `cargo test` run builds every crate first, then runs the targets, and
+//! prints a progress line to stderr after each build and each target, all
+//! starting `[validate] ` ([`progress`]): the tests run of those chosen, the
+//! time elapsed, and an estimate of the time left from the earlier runs'
+//! times, kept in `target/validate/timings.json`.
+//!
 //! The checkpoints are fetched by the tests into the weights cache
 //! (`BUNSEN_CACHE_DIR`, or the user's cache directory);
 //! `BUNSEN_VALIDATE_OFFLINE=1` forbids it.
@@ -67,9 +73,12 @@
 //! unless `--reference`) and checks the validation schedule against them: every
 //! model has a test.
 
-use std::process::{
-    Command,
-    ExitCode,
+use std::{
+    process::{
+        Command,
+        ExitCode,
+    },
+    time::Instant,
 };
 
 use clap::{
@@ -92,11 +101,19 @@ use validate::{
     validation_dir,
 };
 
-use crate::run::{
-    BF16_TARGET,
-    Choice,
+use crate::{
+    progress::{
+        Progress,
+        Timings,
+    },
+    run::{
+        BF16_TARGET,
+        Choice,
+        Target,
+    },
 };
 
+pub mod progress;
 mod run;
 
 /// Runs the validation crates under a profile: the models it chooses, their
@@ -305,6 +322,30 @@ struct PlanCrate {
     fixtures: bool,
 }
 
+/// One `cargo test` of a run: a target of a build, its chosen tests alone.
+struct Step<'a> {
+    build: &'a PlanCrate,
+    target: Target,
+}
+
+impl Step<'_> {
+    /// Its tests' keys in the [`Timings`].
+    fn keys(&self) -> Vec<String> {
+        self.target
+            .tests
+            .iter()
+            .map(|t| {
+                progress::test_key(
+                    self.build.backend.name(),
+                    &self.build.package,
+                    &self.target.name,
+                    t,
+                )
+            })
+            .collect()
+    }
+}
+
 /// A run: the crates with a chosen model, each with its features.
 struct Plan {
     crates: Vec<PlanCrate>,
@@ -368,15 +409,17 @@ impl Plan {
         }
     }
 
+    /// Builds and lists every crate, then runs the chosen tests target by
+    /// target, with a [`progress`] line after each.
     fn cargo_test(
         &self,
         validation: &std::path::Path,
         dry_run: bool,
         test_args: &[String],
     ) -> Result<ExitCode, String> {
-        let mut failed = Vec::new();
-        let mut ran = 0;
-        for c in &self.crates {
+        let begun = Instant::now();
+        let mut steps: Vec<Step> = Vec::new();
+        for (i, c) in self.crates.iter().enumerate() {
             let choice = Choice {
                 models: &c.models,
                 checks: &self.checks,
@@ -384,40 +427,87 @@ impl Plan {
                 bf16: self.bf16 && c.backend == Backend::Cuda,
                 fixtures: c.fixtures,
             };
-            for target in run::build_and_list(validation, &c.package, &c.features)? {
-                let tests: Vec<&str> = target
-                    .tests
-                    .iter()
-                    .filter(|t| choice.keeps(&target.name, t))
-                    .map(String::as_str)
-                    .collect();
-                if tests.is_empty() {
-                    continue;
-                }
-                ran += tests.len();
-                if dry_run {
-                    println!("{} {}:", c.package, target.select.join(" "));
-                    for t in &tests {
-                        println!("  {t}");
-                    }
-                    continue;
-                }
-                if !run::run_tests(
-                    validation,
+            let build = Instant::now();
+            let targets = run::build_and_list(validation, &c.package, &c.features)?;
+            eprintln!(
+                "{}",
+                progress::build_line(
+                    i + 1,
+                    self.crates.len(),
                     &c.package,
-                    &c.features,
-                    &target,
-                    &tests,
-                    test_args,
-                )? {
-                    failed.push(format!("{} {}", c.package, target.select.join(" ")));
+                    c.backend.name(),
+                    build.elapsed(),
+                    begun.elapsed()
+                )
+            );
+            for mut target in targets {
+                target.tests.retain(|t| choice.keeps(&target.name, t));
+                if !target.tests.is_empty() {
+                    steps.push(Step { build: c, target });
                 }
             }
         }
+        let ran: usize = steps.iter().map(|s| s.target.tests.len()).sum();
+
+        let timings_path = Timings::path(validation);
+        let mut timings = Timings::load(&timings_path);
+        let mut progress = Progress::new(
+            steps
+                .iter()
+                .map(|s| s.keys().iter().map(|k| timings.get(k)).collect())
+                .collect(),
+        );
         if dry_run {
+            for s in &steps {
+                println!("{} {}:", s.build.package, s.target.select.join(" "));
+                for t in &s.target.tests {
+                    println!("  {t}");
+                }
+            }
             println!("\n{ran} tests chosen");
+            eprintln!("{}", progress.start_line("dry run", begun.elapsed()));
             return Ok(ExitCode::SUCCESS);
         }
+
+        eprintln!("{}", progress.start_line("start", begun.elapsed()));
+        let mut failed = Vec::new();
+        let mut unsaved = false;
+        for s in &steps {
+            let c = s.build;
+            let started = Instant::now();
+            let ok = run::run_tests(
+                validation,
+                &c.package,
+                &c.features,
+                &s.target,
+                &s.target.tests,
+                test_args,
+            )?;
+            let took = started.elapsed();
+            let label = format!(
+                "{} {} on {}",
+                c.package,
+                s.target.select.join(" "),
+                c.backend.name()
+            );
+            if ok {
+                // Saved after each target, so an interrupted run still counts.
+                timings.record(&s.keys(), took.as_secs_f64());
+                if let Err(e) = timings.save(&timings_path)
+                    && !unsaved
+                {
+                    eprintln!("validate: the timings are not saved: {e}");
+                    unsaved = true;
+                }
+            } else {
+                failed.push(format!("{} {}", c.package, s.target.select.join(" ")));
+            }
+            eprintln!(
+                "{}",
+                progress.target_done(&label, ok, took, begun.elapsed())
+            );
+        }
+        eprintln!("{}", progress.done_line(failed.len(), begun.elapsed()));
         eprintln!("\n{ran} tests run; {} targets failed", failed.len());
         for f in &failed {
             eprintln!("  FAILED: {f}");
