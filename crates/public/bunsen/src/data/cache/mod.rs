@@ -6,8 +6,9 @@
 //! local; reaching the network is the `fetch` feature.
 //!
 //! The mechanics are the `bunsen-fetch` crate's, which the bundled-asset
-//! crates' build scripts fetch with too; this module sorts its failures into
-//! bunsen's error categories and carries the observers on the cache's options.
+//! crates' build scripts fetch with too, and its errors are bunsen's own
+//! (`bunsen-fetch` returns [`BunsenError`](crate::errors::BunsenError)s);
+//! this module carries the observers on the cache's options.
 //!
 //! ## Where files land
 //!
@@ -66,8 +67,6 @@
 mod digest;
 mod disk_cache;
 #[cfg(feature = "fetch")]
-mod fetch;
-#[cfg(feature = "fetch")]
 mod fetch_many;
 mod files;
 #[cfg(feature = "indicatif")]
@@ -76,10 +75,15 @@ mod path_resolver;
 mod path_utils;
 mod transfer;
 
+#[cfg(feature = "fetch")]
+pub use bunsen_fetch::{
+    FetchFailure,
+    fetch_file,
+    fetch_prefix,
+    fetch_verified,
+};
 pub use digest::*;
 pub use disk_cache::*;
-#[cfg(feature = "fetch")]
-pub use fetch::*;
 #[cfg(feature = "fetch")]
 pub use fetch_many::*;
 pub use files::*;

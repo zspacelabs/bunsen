@@ -1293,6 +1293,7 @@ dependencies = [
 name = "bunsen-fetch"
 version = "0.47.0"
 dependencies = [
+ "bunsen-errors",
  "bunsen-fetch",
  "document-features",
  "sha2 0.11.1",

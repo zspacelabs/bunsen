@@ -22,10 +22,10 @@ specialist a precise vocabulary that only it reads.
 
 ## The cache's mirror loop
 
-The cache fetches a file from one or more URLs. Each failure is a
-`BunsenError` whose cause is the cache's own
-[`FetchFailure`](bunsen::data::cache::FetchFailure), and the loop reads
-category and cause together:
+The cache fetches a file from one or more URLs, through `bunsen-fetch`. Each
+failure is a `BunsenError` whose cause is that crate's
+[`FetchFailure`](bunsen_fetch::FetchFailure), and the loop reads category and
+cause together:
 
 - A `Transient` failure, such as a timeout, a server error or a
   truncated transfer, retries the same URL, within the cache's retry budget,
@@ -98,10 +98,10 @@ error[Transient/Environment]: not every remote resource landed
   | weights:
   |   error[Transient/Environment]: could not fetch /cache/model.safetensors
   |     at src/data/cache/disk_cache.rs:385:19
-  |     | error[Transient/Environment]: https://a/model.safetensors: 503
-  |     |   at src/data/cache/fetch.rs:276:53
+  |     | error[Transient/Environment]: https://a/model.safetensors: HTTP status 503
+  |     |   at bunsen-fetch/src/fetch.rs:326:10
   |     | error[Transient/Environment]: https://b/model.safetensors: timed out
-  |     |   at src/data/cache/fetch.rs:276:53
+  |     |   at bunsen-fetch/src/fetch.rs:310:14
   | config:
   |   error[Transient/Environment]: skipped: an earlier failure stopped the batch
   |     at src/data/resources/cache.rs:1001:25

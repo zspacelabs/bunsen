@@ -10,8 +10,13 @@ use std::{
     time::Duration,
 };
 
+use bunsen_errors::{
+    BunsenCause,
+    BunsenError,
+    BunsenErrorCategory,
+};
+
 use crate::{
-    FetchError,
     FetchFailure,
     fetch_verified,
     place_file,
@@ -34,17 +39,12 @@ const ATTEMPTS: u32 = 3;
 
 /// Whether a fetch failure may pass on a retry: a dropped or refused
 /// connection, a body cut short, or a server asking for time (`408`, `429`,
-/// `5xx`). A wrong digest, a missing file or a local-disk failure will not.
-fn is_transient(e: &FetchError) -> bool {
-    match e {
-        FetchError::Failure(
-            FetchFailure::Transport { .. } | FetchFailure::ShortTransfer { .. },
-        ) => true,
-        FetchError::Failure(FetchFailure::Status { status, .. }) => {
-            matches!(status, 408 | 429 | 500..=599)
-        }
-        _ => false,
-    }
+/// `5xx`): a [`FetchFailure`] that is
+/// [`Transient`](BunsenErrorCategory::Transient). A wrong digest, a missing
+/// file or a local-disk failure will not.
+fn is_transient(e: &BunsenError) -> bool {
+    e.find::<FetchFailure>()
+        .is_some_and(|f| f.category() == BunsenErrorCategory::Transient)
 }
 
 /// One pinned file a build script needs.
@@ -243,7 +243,16 @@ pub fn out_dir() -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
+    use std::{
+        io,
+        sync::Arc,
+    };
+
+    use bunsen_errors::{
+        DigestMismatch,
+        DigestOrigin,
+        sys_at,
+    };
 
     use super::*;
 
@@ -309,38 +318,47 @@ mod tests {
     }
 
     /// A transport failure, a short body and a busy server are retried; a
-    /// wrong digest and a missing file are not.
+    /// wrong digest, a missing file and a local-disk failure, even one the
+    /// `io::Error` calls transient, are not.
     #[test]
     fn test_is_transient() {
         let url = "https://h.example/f".to_string();
         let status = |status| {
-            FetchError::Failure(FetchFailure::Status {
+            FetchFailure::Status {
                 url: url.clone(),
                 status,
                 retry_after: None,
-            })
+            }
+            .into_error()
         };
         assert!(is_transient(&status(503)));
         assert!(is_transient(&status(429)));
         assert!(!is_transient(&status(404)));
-        assert!(is_transient(&FetchError::Failure(
-            FetchFailure::ShortTransfer {
+        assert!(is_transient(
+            &FetchFailure::ShortTransfer {
                 url: url.clone(),
                 received: 1,
                 expected: 2,
             }
-        )));
-        assert!(is_transient(&FetchError::Failure(
-            FetchFailure::Transport {
+            .into_error()
+        ));
+        assert!(is_transient(
+            &FetchFailure::Transport {
                 url: url.clone(),
                 source: Arc::new(ureq::Error::ConnectionFailed),
             }
-        )));
-        assert!(!is_transient(&FetchError::Failure(FetchFailure::Digest {
-            url,
-            dest: PathBuf::from("f"),
-            expected: "a".into(),
-            found: "b".into(),
-        })));
+            .into_error()
+        ));
+        assert!(!is_transient(
+            &FetchFailure::Digest(DigestMismatch::new(
+                "f",
+                DigestOrigin::Download { url },
+                "a",
+                "b",
+            ))
+            .into_error()
+        ));
+        let disk = sys_at("write", "f")(io::Error::from(io::ErrorKind::TimedOut));
+        assert!(disk.is_retryable() && !is_transient(&disk));
     }
 }

@@ -3,12 +3,9 @@
 use alloc::collections::BTreeMap;
 
 use crate::{
-    data::{
-        cache::fetch_error,
-        resources::hub::{
-            HubEntry,
-            HubRepo,
-        },
+    data::resources::hub::{
+        HubEntry,
+        HubRepo,
     },
     errors::{
         BunsenErrorCategory,
@@ -89,7 +86,7 @@ impl CatalogRemote for HttpRemote {
         &self,
         url: &str,
     ) -> BunsenResult<(Vec<u8>, Option<String>)> {
-        bunsen_fetch::fetch_page(url, PAGE_LIMIT).map_err(fetch_error)
+        bunsen_fetch::fetch_page(url, PAGE_LIMIT)
     }
 
     fn get_prefix(
@@ -97,21 +94,21 @@ impl CatalogRemote for HttpRemote {
         url: &str,
         len: u64,
     ) -> BunsenResult<Vec<u8>> {
-        bunsen_fetch::fetch_prefix(url, len).map_err(fetch_error)
+        bunsen_fetch::fetch_prefix(url, len)
     }
 
     fn head_size(
         &self,
         url: &str,
     ) -> BunsenResult<Option<u64>> {
-        bunsen_fetch::fetch_size(url).map_err(fetch_error)
+        bunsen_fetch::fetch_size(url)
     }
 
     fn sha256(
         &self,
         url: &str,
     ) -> BunsenResult<String> {
-        bunsen_fetch::fetch_sha256(url).map_err(fetch_error)
+        bunsen_fetch::fetch_sha256(url)
     }
 }
 

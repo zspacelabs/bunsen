@@ -11,7 +11,6 @@ use crate::errors::{
     BunsenError,
     BunsenResult,
     ResultContext,
-    sys_at,
 };
 
 /// Puts a verified file at `dest` without copying 3 GB where a link will
@@ -21,8 +20,9 @@ use crate::errors::{
 /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if `dest` has no
 /// parent directory. If `dest`'s directory cannot be made, or none of the
 /// three could be made, the `io::Error` sorted with its path (see
-/// [`sys_at`]): [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a
-/// missing `src`, usually [`Sys`](crate::errors::BunsenErrorCategory::Sys)
+/// [`sys_at`](crate::errors::sys_at)):
+/// [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a missing
+/// `src`, usually [`Sys`](crate::errors::BunsenErrorCategory::Sys)
 /// otherwise.
 pub fn link_or_copy(
     src: &Path,
@@ -34,15 +34,7 @@ pub fn link_or_copy(
             dest.display()
         )));
     }
-    bunsen_fetch::link_or_copy(src, dest)
-        .map_err(io_at)
-        .with_context(|| format!("placing {}", dest.display()))
-}
-
-/// A local-disk failure from `bunsen_fetch`, sorted by its `io::Error` and
-/// naming its path (see [`sys_at`]).
-pub(crate) fn io_at(e: bunsen_fetch::IoAt) -> BunsenError {
-    sys_at(e.op, &e.path)(e.source)
+    bunsen_fetch::link_or_copy(src, dest).with_context(|| format!("placing {}", dest.display()))
 }
 
 #[cfg(test)]

@@ -1,196 +1,36 @@
 //! Fetch: a URL streamed to disk, hashed as it lands.
 use std::{
-    fmt,
     fs,
     io::{
         self,
         Read,
         Write,
     },
-    path::{
-        Path,
-        PathBuf,
-    },
+    path::Path,
     sync::Arc,
     time::Duration,
 };
 
+use bunsen_errors::{
+    BunsenError,
+    BunsenResult,
+    DigestMismatch,
+    DigestOrigin,
+    sys_at,
+};
+
 use crate::{
+    FetchFailure,
     HashingReader,
-    IoAt,
     TransferDesc,
     TransferObserver,
     TransferOutcome,
     TransferProgress,
     TransferProgressStack,
+    hub_authorization,
     partial_path,
+    sha256_of_reader,
 };
-
-/// Why a fetch failed on the network side.
-#[non_exhaustive]
-#[derive(Clone, Debug)]
-pub enum FetchFailure {
-    /// The server answered with an error status.
-    Status {
-        /// The URL requested.
-        url: String,
-        /// The HTTP status.
-        status: u16,
-        /// How long the server asked the client to wait before retrying
-        /// (`Retry-After`, in seconds), when it said.
-        retry_after: Option<Duration>,
-    },
-
-    /// No usable response, or the body stream broke: a refused or dropped
-    /// connection, a DNS or TLS failure, a timeout.
-    Transport {
-        /// The URL requested.
-        url: String,
-        /// The transport's error.
-        source: Arc<ureq::Error>,
-    },
-
-    /// The body ended short of its `Content-Length`.
-    ShortTransfer {
-        /// The URL requested.
-        url: String,
-        /// Bytes received.
-        received: u64,
-        /// Bytes the server declared.
-        expected: u64,
-    },
-
-    /// The bytes do not match the pinned digest.
-    Digest {
-        /// The URL requested.
-        url: String,
-        /// Where the file was to land.
-        dest: PathBuf,
-        /// The pinned digest.
-        expected: String,
-        /// The digest of what arrived.
-        found: String,
-    },
-}
-
-impl FetchFailure {
-    /// The URL the failed fetch requested.
-    pub fn url(&self) -> &str {
-        match self {
-            Self::Status { url, .. }
-            | Self::Transport { url, .. }
-            | Self::ShortTransfer { url, .. }
-            | Self::Digest { url, .. } => url,
-        }
-    }
-}
-
-impl fmt::Display for FetchFailure {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        match self {
-            Self::Status {
-                url,
-                status,
-                retry_after,
-            } => {
-                write!(f, "{url}: HTTP status {status}")?;
-                if let Some(after) = retry_after {
-                    write!(f, " (retry after {}s)", after.as_secs())?;
-                }
-                Ok(())
-            }
-            Self::Transport { url, source } => write!(f, "{url}: {source}"),
-            Self::ShortTransfer {
-                url,
-                received,
-                expected,
-            } => write!(f, "{url}: short transfer, {received} of {expected} bytes"),
-            Self::Digest {
-                url,
-                dest,
-                expected,
-                found,
-            } => write!(
-                f,
-                "{}: sha256 is {found}, not the pinned {expected} (downloaded from {url}: \
-                 the transfer was corrupt, or the source changed)",
-                dest.display()
-            ),
-        }
-    }
-}
-
-impl std::error::Error for FetchFailure {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Transport { source, .. } => Some(source.as_ref()),
-            _ => None,
-        }
-    }
-}
-
-/// Why [`fetch_file`] failed.
-#[non_exhaustive]
-#[derive(Debug)]
-pub enum FetchError {
-    /// The network side: the server, the transport, or the bytes.
-    Failure(FetchFailure),
-
-    /// The local disk under the transfer: the `.partial`, its directory,
-    /// the rename.
-    Io(IoAt),
-
-    /// `dest` is not a file path.
-    NotAFilePath(PathBuf),
-
-    /// `url` is not a URL.
-    BadUrl {
-        /// The URL given.
-        url: String,
-        /// The client's error.
-        source: ureq::Error,
-    },
-}
-
-impl fmt::Display for FetchError {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        match self {
-            Self::Failure(failure) => write!(f, "{failure}"),
-            Self::Io(io) => write!(f, "{io}"),
-            Self::NotAFilePath(dest) => write!(f, "{}: not a file path", dest.display()),
-            Self::BadUrl { url, .. } => write!(f, "{url}: not a URL"),
-        }
-    }
-}
-
-impl std::error::Error for FetchError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Failure(failure) => Some(failure),
-            Self::Io(io) => Some(io),
-            Self::NotAFilePath(_) => None,
-            Self::BadUrl { source, .. } => Some(source),
-        }
-    }
-}
-
-impl From<FetchFailure> for FetchError {
-    fn from(failure: FetchFailure) -> Self {
-        Self::Failure(failure)
-    }
-}
-
-impl From<IoAt> for FetchError {
-    fn from(io: IoAt) -> Self {
-        Self::Io(io)
-    }
-}
 
 /// Streams `url` to `dest`, checked against `sha256` when one is given,
 /// reporting to `observers`.
@@ -209,23 +49,38 @@ impl From<IoAt> for FetchError {
 /// transfer reported.
 ///
 /// # Errors
-/// [`FetchError::Failure`] for the network side, [`FetchError::Io`] for the
-/// local disk, [`FetchError::NotAFilePath`] and [`FetchError::BadUrl`] for
-/// bad arguments.
+/// - A failure of the network side has a [`FetchFailure`] cause, which picks
+///   the category (see [`FetchFailure::into_error`]):
+///   [`Absent`](bunsen_errors::BunsenErrorCategory::Absent) for an HTTP 401,
+///   403, 404 or 410;
+///   [`Transient`](bunsen_errors::BunsenErrorCategory::Transient) for a
+///   transport failure, a short transfer, or an HTTP 408, 429 or 5xx;
+///   [`Mismatch`](bunsen_errors::BunsenErrorCategory::Mismatch) for a digest
+///   mismatch ([`FetchFailure::Digest`]; nothing is left at `dest`);
+///   [`Malformed`](bunsen_errors::BunsenErrorCategory::Malformed) for any other
+///   status.
+/// - A failure of the local disk is sorted by its `io::Error` and names the
+///   local path (see [`sys_at`]): usually
+///   [`Sys`](bunsen_errors::BunsenErrorCategory::Sys).
+/// - [`Constraint`](bunsen_errors::BunsenErrorCategory::Constraint) if `dest`
+///   is not a file path, or `url` is not a URL.
 pub fn fetch_file(
     url: &str,
     dest: &Path,
     sha256: Option<&str>,
     observers: &[Arc<dyn TransferObserver>],
-) -> Result<(), FetchError> {
+) -> BunsenResult<()> {
     let (Some(parent), Some(_)) = (dest.parent(), dest.file_name()) else {
-        return Err(FetchError::NotAFilePath(dest.to_path_buf()));
+        return Err(BunsenError::constraint(format!(
+            "{}: not a file path",
+            dest.display()
+        )));
     };
     // The request first, the slot second: a URL that answers with an error
     // status (a repo that is not there) leaves no directory behind.
     let mut response = get(url, None)?;
     let total = response.body().content_length();
-    fs::create_dir_all(parent).map_err(IoAt::at("create directory", parent))?;
+    fs::create_dir_all(parent).map_err(sys_at("create directory", parent))?;
     let partial = partial_path(dest);
     let progress = TransferProgressStack::begin(
         observers,
@@ -235,7 +90,7 @@ pub fn fetch_file(
             total,
         },
     );
-    let fail = |e: FetchError| {
+    let fail = |e: BunsenError| {
         let _ = fs::remove_file(&partial);
         progress.finish(TransferOutcome::Failed(&e.to_string()));
         e
@@ -255,7 +110,7 @@ pub fn fetch_file(
                 received,
                 expected,
             }
-            .into(),
+            .into_error(),
         ));
     }
 
@@ -264,18 +119,20 @@ pub fn fetch_file(
         && expected != found
     {
         return Err(fail(
-            FetchFailure::Digest {
-                url: url.to_string(),
-                dest: dest.to_path_buf(),
-                expected: expected.to_string(),
+            FetchFailure::Digest(DigestMismatch::new(
+                dest.display().to_string(),
+                DigestOrigin::Download {
+                    url: url.to_string(),
+                },
+                expected,
                 found,
-            }
-            .into(),
+            ))
+            .into_error(),
         ));
     }
 
     if let Err(e) = fs::rename(&partial, dest) {
-        return Err(fail(IoAt::at("rename", &partial)(e).into()));
+        return Err(fail(sys_at("rename", &partial)(e)));
     }
     progress.finish(TransferOutcome::Complete);
     Ok(())
@@ -291,12 +148,11 @@ pub fn fetch_file(
 /// told: a prefix is a few kilobytes.
 ///
 /// # Errors
-/// [`FetchError::Failure`] for the network side, and
-/// [`FetchError::BadUrl`], as [`fetch_file`].
+/// As [`fetch_file`], for the network side and a bad URL.
 pub fn fetch_prefix(
     url: &str,
     len: u64,
-) -> Result<Vec<u8>, FetchError> {
+) -> BunsenResult<Vec<u8>> {
     if len == 0 {
         return Ok(Vec::new());
     }
@@ -307,9 +163,12 @@ pub fn fetch_prefix(
         .as_reader()
         .take(len)
         .read_to_end(&mut prefix)
-        .map_err(|e| FetchFailure::Transport {
-            url: url.to_string(),
-            source: Arc::new(ureq::Error::from(e)),
+        .map_err(|e| {
+            FetchFailure::Transport {
+                url: url.to_string(),
+                source: Arc::new(ureq::Error::from(e)),
+            }
+            .into_error()
         })?;
     Ok(prefix)
 }
@@ -320,12 +179,12 @@ pub fn fetch_prefix(
 /// and no observer is told: a page is a listing, not a file.
 ///
 /// # Errors
-/// [`FetchError::Failure`] for the network side, a body over `limit` among
-/// them, and [`FetchError::BadUrl`], as [`fetch_file`].
+/// As [`fetch_file`], for the network side and a bad URL; a body over
+/// `limit` is a [`FetchFailure::Transport`].
 pub fn fetch_page(
     url: &str,
     limit: u64,
-) -> Result<(Vec<u8>, Option<String>), FetchError> {
+) -> BunsenResult<(Vec<u8>, Option<String>)> {
     let mut response = get(url, None)?;
     let next = response
         .headers()
@@ -337,9 +196,12 @@ pub fn fetch_page(
         .with_config()
         .limit(limit)
         .read_to_vec()
-        .map_err(|e| FetchFailure::Transport {
-            url: url.to_string(),
-            source: Arc::new(e),
+        .map_err(|e| {
+            FetchFailure::Transport {
+                url: url.to_string(),
+                source: Arc::new(e),
+            }
+            .into_error()
         })?;
     Ok((body, next))
 }
@@ -352,7 +214,7 @@ pub fn fetch_page(
 pub fn fetch_pages(
     url: &str,
     limit: u64,
-) -> Result<Vec<Vec<u8>>, FetchError> {
+) -> BunsenResult<Vec<Vec<u8>>> {
     let mut pages = Vec::new();
     let mut next = Some(url.to_string());
     while let Some(url) = next {
@@ -368,9 +230,8 @@ pub fn fetch_pages(
 /// response's length is not the file's.
 ///
 /// # Errors
-/// [`FetchError::Failure`] for the network side, and
-/// [`FetchError::BadUrl`], as [`fetch_file`].
-pub fn fetch_size(url: &str) -> Result<Option<u64>, FetchError> {
+/// As [`fetch_file`], for the network side and a bad URL.
+pub fn fetch_size(url: &str) -> BunsenResult<Option<u64>> {
     let request = ureq::head(url).header("Accept-Encoding", "identity");
     let response = send(request, url)?;
     Ok(response
@@ -384,16 +245,16 @@ pub fn fetch_size(url: &str) -> Result<Option<u64>, FetchError> {
 /// written to disk or held whole.
 ///
 /// # Errors
-/// [`FetchError::Failure`] for the network side, and
-/// [`FetchError::BadUrl`], as [`fetch_file`].
-pub fn fetch_sha256(url: &str) -> Result<String, FetchError> {
+/// As [`fetch_file`], for the network side and a bad URL; a body that breaks
+/// off is a [`FetchFailure::Transport`].
+pub fn fetch_sha256(url: &str) -> BunsenResult<String> {
     let mut response = get(url, None)?;
-    crate::sha256_of_reader(response.body_mut().as_reader()).map_err(|e| {
+    sha256_of_reader(response.body_mut().as_reader()).map_err(|e| {
         FetchFailure::Transport {
             url: url.to_string(),
             source: Arc::new(ureq::Error::from(e)),
         }
-        .into()
+        .into_error()
     })
 }
 
@@ -413,11 +274,11 @@ pub fn next_link(link: &str) -> Option<String> {
 
 /// A `GET` of `url`, of its first `prefix` bytes when set, up to its
 /// response headers: an error status is a [`FetchFailure::Status`]. A Hub
-/// URL carries the user's token ([`hub_authorization`](crate::hub_authorization)).
+/// URL carries the user's token ([`hub_authorization`]).
 fn get(
     url: &str,
     prefix: Option<u64>,
-) -> Result<ureq::http::Response<ureq::Body>, FetchError> {
+) -> BunsenResult<ureq::http::Response<ureq::Body>> {
     let mut request = ureq::get(url);
     if let Some(len) = prefix {
         request = request.header("Range", format!("bytes=0-{}", len - 1));
@@ -427,29 +288,26 @@ fn get(
 
 /// Sends `request` for `url`, up to its response headers: an error status
 /// is a [`FetchFailure::Status`]. A Hub URL carries the user's token
-/// ([`hub_authorization`](crate::hub_authorization)).
+/// ([`hub_authorization`]).
 fn send(
     mut request: ureq::RequestBuilder<ureq::typestate::WithoutBody>,
     url: &str,
-) -> Result<ureq::http::Response<ureq::Body>, FetchError> {
+) -> BunsenResult<ureq::http::Response<ureq::Body>> {
     // The user's token, to the Hub alone; dropped on any redirect.
-    if let Some(authorization) = crate::hub_authorization(url) {
+    if let Some(authorization) = hub_authorization(url) {
         request = request.header("Authorization", authorization);
     }
     let response = match request.config().http_status_as_error(false).build().call() {
         Ok(response) => response,
         Err(source @ ureq::Error::BadUri(_)) => {
-            return Err(FetchError::BadUrl {
-                url: url.to_string(),
-                source,
-            });
+            return Err(BunsenError::constraint(format!("{url}: not a URL")).with_cause(source));
         }
         Err(e) => {
             return Err(FetchFailure::Transport {
                 url: url.to_string(),
                 source: Arc::new(e),
             }
-            .into());
+            .into_error());
         }
     };
     let status = response.status().as_u16();
@@ -465,7 +323,7 @@ fn send(
             status,
             retry_after,
         }
-        .into());
+        .into_error());
     }
     Ok(response)
 }
@@ -479,7 +337,7 @@ pub fn fetch_verified(
     dest: &Path,
     sha256: &str,
     observers: &[Arc<dyn TransferObserver>],
-) -> Result<(), FetchError> {
+) -> BunsenResult<()> {
     fetch_file(url, dest, Some(sha256), observers)
 }
 
@@ -490,8 +348,8 @@ fn copy_body(
     reader: &mut impl Read,
     partial: &Path,
     url: &str,
-) -> Result<u64, FetchError> {
-    let mut file = fs::File::create(partial).map_err(IoAt::at("create", partial))?;
+) -> BunsenResult<u64> {
+    let mut file = fs::File::create(partial).map_err(sys_at("create", partial))?;
     let mut buf = vec![0u8; 64 * 1024];
     let mut received = 0u64;
     loop {
@@ -504,14 +362,14 @@ fn copy_body(
                     url: url.to_string(),
                     source: Arc::new(ureq::Error::from(e)),
                 }
-                .into());
+                .into_error());
             }
         };
         file.write_all(&buf[..n])
-            .map_err(IoAt::at("write", partial))?;
+            .map_err(sys_at("write", partial))?;
         received += n as u64;
     }
-    file.sync_all().map_err(IoAt::at("sync", partial))?;
+    file.sync_all().map_err(sys_at("sync", partial))?;
     Ok(received)
 }
 
@@ -549,6 +407,17 @@ impl<R: Read> Read for ProgressReader<'_, R> {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
+    use bunsen_errors::{
+        LookupError,
+        LookupProblem,
+        testing::{
+            ErrorMatcher,
+            predicate,
+        },
+    };
+
     use super::*;
     use crate::testing::{
         ABC_SHA256,
@@ -566,80 +435,186 @@ mod tests {
         vec![observer.clone()]
     }
 
-    /// A pinned file lands, reported from begin to a complete finish.
+    /// The bytes land at `dest`, the `.partial` is gone, and the observer saw
+    /// the whole transfer: the URL, the destination and the length in
+    /// `begin`, the count as it landed, `Complete` at the end.
     #[test]
-    fn test_fetch_verified_lands_and_reports() {
+    fn test_fetch_verified_streams_hashes_and_reports() {
         let dir = tempfile::tempdir().unwrap();
         let dest = dir.path().join("sub").join("abc.bin");
         let url = serve_once("abc.bin", b"abc");
         let observer = Arc::new(RecordingObserver::default());
+
         fetch_verified(&url, &dest, ABC_SHA256, &observers(&observer)).unwrap();
+
         assert_eq!(fs::read(&dest).unwrap(), b"abc");
+        assert!(!partial_path(&dest).exists());
         let events = observer.events();
-        assert!(matches!(
+        assert_eq!(
             events.first(),
-            Some(CacheProgressEvent::Begin { total: Some(3), .. })
-        ));
+            Some(&CacheProgressEvent::Begin {
+                source: url.clone(),
+                dest: dest.clone(),
+                total: Some(3),
+            })
+        );
+        assert!(events.contains(&CacheProgressEvent::Position(3)));
         assert_eq!(events.last(), Some(&CacheProgressEvent::Finish(Ok(()))));
     }
 
-    /// Wrong bytes, a short body, an error status and no server each fail
-    /// as their own kind, and leave nothing at `dest`.
+    /// A digest mismatch is a `Mismatch` with a download-origin digest
+    /// cause, leaves nothing at `dest` or beside it, and the observer sees
+    /// the failure with the reason.
     #[test]
-    fn test_failures() {
+    fn test_fetch_verified_rejects_a_mismatch_and_leaves_nothing() {
         let dir = tempfile::tempdir().unwrap();
-        let dest = dir.path().join("x.bin");
-        let pinned = "0".repeat(64);
-
+        let dest = dir.path().join("abc.bin");
+        let url = serve_once("abc.bin", b"abd");
         let observer = Arc::new(RecordingObserver::default());
-        let err = fetch_verified(
-            &serve_once("x.bin", b"abc"),
-            &dest,
-            &pinned,
-            &observers(&observer),
-        )
-        .unwrap_err();
-        assert!(matches!(
-            err,
-            FetchError::Failure(FetchFailure::Digest { .. })
-        ));
+
+        let result = fetch_verified(&url, &dest, ABC_SHA256, &observers(&observer));
+
+        let origin = DigestOrigin::Download { url: url.clone() };
+        ErrorMatcher::mismatch()
+            .cause(predicate(
+                "a digest failure from the URL",
+                move |f: &FetchFailure| matches!(f, FetchFailure::Digest(m) if m.origin == origin),
+            ))
+            .assert_err(&result);
+        assert!(!dest.exists());
+        assert!(!partial_path(&dest).exists());
         match observer.events().last() {
             Some(CacheProgressEvent::Finish(Err(message))) => {
                 assert!(message.contains("sha256 is"), "{message}");
-                assert!(message.contains(&pinned), "{message}");
+                assert!(message.contains(ABC_SHA256), "{message}");
             }
             other => panic!("expected a failed finish, got {other:?}"),
         }
+    }
 
-        let err =
-            fetch_file(&serve_once_declaring("x.bin", b"ab", 3), &dest, None, &[]).unwrap_err();
-        assert!(
-            matches!(
-                err,
-                FetchError::Failure(FetchFailure::ShortTransfer { .. })
-                    | FetchError::Failure(FetchFailure::Transport { .. })
-            ),
-            "{err}"
+    /// No response at all is `Transient`, a transport failure, and no
+    /// transfer is reported: there was nothing to begin.
+    #[test]
+    fn test_fetch_verified_without_a_response_reports_no_transfer() {
+        let dir = tempfile::tempdir().unwrap();
+        let dest = dir.path().join("gone.bin");
+        let url = refused_url("gone.bin");
+        let observer = Arc::new(RecordingObserver::default());
+
+        let result = fetch_verified(&url, &dest, ABC_SHA256, &observers(&observer));
+
+        ErrorMatcher::transient()
+            .cause(predicate("a transport failure", |f: &FetchFailure| {
+                matches!(f, FetchFailure::Transport { .. })
+            }))
+            .assert_err(&result);
+        assert!(observer.events().is_empty());
+        assert!(!dest.exists());
+    }
+
+    /// A destination that is not a file path is refused as `Constraint`
+    /// before any transfer starts; so is a URL that is not one.
+    #[test]
+    fn test_fetch_verified_rejects_bad_arguments() {
+        let observer = Arc::new(RecordingObserver::default());
+        let result = fetch_verified(
+            "http://127.0.0.1:1/never",
+            Path::new("/"),
+            ABC_SHA256,
+            &observers(&observer),
         );
+        ErrorMatcher::constraint()
+            .message_eq("/: not a file path")
+            .assert_err(&result);
+        assert!(observer.events().is_empty());
 
-        let err = fetch_file(&serve_status("x.bin", 404), &dest, None, &[]).unwrap_err();
-        assert!(matches!(
-            err,
-            FetchError::Failure(FetchFailure::Status { status: 404, .. })
-        ));
+        let dir = tempfile::tempdir().unwrap();
+        ErrorMatcher::constraint()
+            .message_eq("ftp://h/x: not a URL")
+            .assert_err(&fetch_file("ftp://h/x", &dir.path().join("x"), None, &[]));
+    }
 
-        let err = fetch_file(&refused_url("x.bin"), &dest, None, &[]).unwrap_err();
-        assert!(matches!(
-            err,
-            FetchError::Failure(FetchFailure::Transport { .. })
-        ));
+    /// An unpinned file lands on the strength of its length alone, and the
+    /// observer sees the same transfer a pinned one gets.
+    #[test]
+    fn test_fetch_file_unpinned_lands_the_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let dest = dir.path().join("abc.bin");
+        let url = serve_once("abc.bin", b"abc");
+        let observer = Arc::new(RecordingObserver::default());
 
+        fetch_file(&url, &dest, None, &observers(&observer)).unwrap();
+
+        assert_eq!(fs::read(&dest).unwrap(), b"abc");
+        assert!(!partial_path(&dest).exists());
+        assert_eq!(
+            observer.events().last(),
+            Some(&CacheProgressEvent::Finish(Ok(())))
+        );
+    }
+
+    /// A 404 is an `Absent` of the URL, with the status underneath, and the
+    /// slot the file would have landed in is not created for it.
+    #[test]
+    fn test_fetch_file_names_the_url_on_an_error_status() {
+        let dir = tempfile::tempdir().unwrap();
+        let dest = dir.path().join("slot").join("missing.bin");
+        let url = serve_status("missing.bin", 404);
+
+        let result = fetch_file(&url, &dest, None, &[]);
+
+        let key = url.clone();
+        ErrorMatcher::absent()
+            .message_eq(&format!("{url}: not found"))
+            .cause(predicate("a missing URL", move |l: &LookupError| {
+                l.problem == LookupProblem::Missing && l.key == key
+            }))
+            .cause(predicate("status 404", |f: &FetchFailure| {
+                matches!(f, FetchFailure::Status { status: 404, .. })
+            }))
+            .assert_err(&result);
+        assert!(!dest.parent().unwrap().exists(), "no empty slot is left");
+    }
+
+    /// A transfer cut off short of its `Content-Length` is `Transient` (a
+    /// short transfer, or a transport failure where the client sees the
+    /// body break first), leaves nothing behind, and the observer sees it
+    /// fail.
+    #[test]
+    fn test_fetch_file_rejects_a_short_transfer() {
+        let dir = tempfile::tempdir().unwrap();
+        let dest = dir.path().join("abc.bin");
+        let url = serve_once_declaring("abc.bin", b"abc", 10);
+        let observer = Arc::new(RecordingObserver::default());
+
+        let result = fetch_file(&url, &dest, None, &observers(&observer));
+
+        ErrorMatcher::transient()
+            .has_cause::<FetchFailure>()
+            .assert_err(&result);
         assert!(!dest.exists());
         assert!(!partial_path(&dest).exists());
         assert!(matches!(
-            fetch_file("http://127.0.0.1:1/x", Path::new("/"), None, &[]).unwrap_err(),
-            FetchError::NotAFilePath(_)
+            observer.events().last(),
+            Some(CacheProgressEvent::Finish(Err(_)))
         ));
+    }
+
+    /// A local-disk failure is sorted by its `io::Error` and names the path,
+    /// not the URL: here the slot's directory cannot be made under a file.
+    #[test]
+    fn test_fetch_file_sorts_a_disk_failure() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("file");
+        fs::write(&file, b"").unwrap();
+        let dest: PathBuf = file.join("abc.bin");
+
+        let result = fetch_file(&serve_once("abc.bin", b"abc"), &dest, None, &[]);
+
+        ErrorMatcher::new()
+            .message_contains(&format!("create directory {}", file.display()))
+            .assert_err(&result);
+        assert!(result.unwrap_err().find::<FetchFailure>().is_none());
     }
 
     /// A prefix is the file's first bytes, whether the server honours the
@@ -654,18 +629,16 @@ mod tests {
         assert_eq!(fetch_prefix(&url, 3).unwrap(), b"abc");
         assert!(fetch_prefix(&refused_url("f.bin"), 0).unwrap().is_empty());
 
-        let err = fetch_prefix(&serve_status("f.bin", 404), 3).unwrap_err();
-        assert!(
-            matches!(
-                err,
-                FetchError::Failure(FetchFailure::Status { status: 404, .. })
-            ),
-            "{err}"
-        );
-        assert!(matches!(
-            fetch_prefix(&refused_url("f.bin"), 3).unwrap_err(),
-            FetchError::Failure(FetchFailure::Transport { .. })
-        ));
+        ErrorMatcher::absent()
+            .cause(predicate("status 404", |f: &FetchFailure| {
+                matches!(f, FetchFailure::Status { status: 404, .. })
+            }))
+            .assert_err(&fetch_prefix(&serve_status("f.bin", 404), 3));
+        ErrorMatcher::transient()
+            .cause(predicate("a transport failure", |f: &FetchFailure| {
+                matches!(f, FetchFailure::Transport { .. })
+            }))
+            .assert_err(&fetch_prefix(&refused_url("f.bin"), 3));
     }
 
     /// The pages of a paged listing are read in order, each linking the
@@ -676,11 +649,11 @@ mod tests {
         let pages = fetch_pages(&serve_pages("tree", &PAGES), 1 << 10).unwrap();
         assert_eq!(pages, [b"[1]".to_vec(), b"[2]".to_vec(), b"[3]".to_vec()]);
 
-        let err = fetch_page(&serve_once("big", b"abcdef"), 3).unwrap_err();
-        assert!(
-            matches!(err, FetchError::Failure(FetchFailure::Transport { .. })),
-            "{err}"
-        );
+        ErrorMatcher::transient()
+            .cause(predicate("a transport failure", |f: &FetchFailure| {
+                matches!(f, FetchFailure::Transport { .. })
+            }))
+            .assert_err(&fetch_page(&serve_once("big", b"abcdef"), 3));
     }
 
     /// A file's size from a `HEAD`, and its digest streamed from a `GET`.
@@ -691,11 +664,11 @@ mod tests {
             fetch_sha256(&serve_once("abc", b"abc")).unwrap(),
             ABC_SHA256
         );
-        let err = fetch_size(&serve_status("gone", 404)).unwrap_err();
-        assert!(matches!(
-            err,
-            FetchError::Failure(FetchFailure::Status { status: 404, .. })
-        ));
+        ErrorMatcher::absent()
+            .cause(predicate("status 404", |f: &FetchFailure| {
+                matches!(f, FetchFailure::Status { status: 404, .. })
+            }))
+            .assert_err(&fetch_size(&serve_status("gone", 404)));
     }
 
     /// A `Link` header's `rel="next"` target, among others or alone.

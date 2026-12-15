@@ -52,10 +52,10 @@ use crate::{
 ///   | weights:
 ///   |   error[Transient/Environment]: could not fetch /cache/model.safetensors
 ///   |     at src/data/cache/disk_cache.rs:385:19
-///   |     | error[Transient/Environment]: https://a/model.safetensors: 503
-///   |     |   at src/data/cache/fetch.rs:276:53
+///   |     | error[Transient/Environment]: https://a/model.safetensors: HTTP status 503
+///   |     |   at bunsen-fetch/src/fetch.rs:326:10
 ///   |     | error[Transient/Environment]: https://b/model.safetensors: timed out
-///   |     |   at src/data/cache/fetch.rs:276:53
+///   |     |   at bunsen-fetch/src/fetch.rs:310:14
 ///   | config:
 ///   |   error[Transient/Environment]: skipped: an earlier failure stopped the batch
 ///   |     at src/data/resources/cache.rs:1001:25

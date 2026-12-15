@@ -929,6 +929,7 @@ dependencies = [
 name = "bunsen-fetch"
 version = "0.47.0"
 dependencies = [
+ "bunsen-errors",
  "document-features",
  "sha2 0.11.1",
  "ureq 3.5.1",

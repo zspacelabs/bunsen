@@ -40,7 +40,9 @@ An item bunsen re-exports from another published crate resolves only under
 the path of the crate that defines it: the error model is `bunsen-errors`,
 which bunsen re-exports as `bunsen::errors`, so a link to `BunsenError` is
 ``[`BunsenError`](bunsen_errors::BunsenError)``. The module itself,
-``[`bunsen::errors`]``, is bunsen's.
+``[`bunsen::errors`]``, is bunsen's. Likewise `FetchFailure`, which bunsen
+re-exports in `bunsen::data::cache`, is
+``[`FetchFailure`](bunsen_fetch::FetchFailure)``.
 
 Macros are the other exception to linking the item itself. rustdoc can't
 resolve a path to a `macro_rules!` macro that another crate re-exports
