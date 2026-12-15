@@ -82,11 +82,15 @@ pub fn load_vit_kin_tensors(
 /// The model of `loaded`'s timm checkpoint (its `checkpoint`: a
 /// `model.safetensors`, or an older repo's `pytorch_model.bin`, as its
 /// format says), built from `config`: the file's precision, or wider as
-/// `policy` asks.
+/// `policy` asks; the generic
+/// [`load_checkpoint_placed`](crate::kits::support::interop::load_checkpoint_placed)
+/// over [`load_vit_tensors`].
 ///
 /// # Errors
-/// As [`ModuleInit::try_init`](crate::burner::module::ModuleInit::try_init)
-/// of `config`, and as [`load_vit_into`].
+/// As
+/// [`load_checkpoint_placed`](crate::kits::support::interop::load_checkpoint_placed):
+/// reading the file, building `config`'s model, [`load_vit_tensors`] under a
+/// frame naming the file, and the policy's placement.
 #[cfg(feature = "cache")]
 pub fn load_vit(
     loaded: &crate::data::resources::LoadedResourceSet,
@@ -94,14 +98,23 @@ pub fn load_vit(
     device: &burn::tensor::Device,
     policy: crate::data::formats::LoadPolicy,
 ) -> BunsenResult<VisionEncoderModel> {
-    use crate::burner::module::ModuleInit;
-    load_vit_into(loaded, config.try_init(device)?, device, policy)
+    crate::kits::support::interop::load_checkpoint_placed(
+        loaded,
+        crate::kits::images::classification::vit::pretrained::CHECKPOINT,
+        config,
+        device,
+        policy,
+        load_vit_tensors,
+    )
 }
 
 /// `model`, with `loaded`'s timm checkpoint (its `checkpoint`: a
 /// `model.safetensors`, or an older repo's `pytorch_model.bin`, as its
 /// format says) read into it: the file's precision, or wider as `policy`
-/// asks. A `ViT` family's loader builds its model, then reads into it here.
+/// asks, placed as [`load_vit`] places, its conv blocks' norms in f32 where
+/// narrower
+/// ([`ConvBlock2d::widen_norms`](crate::blocks::conv::ConvBlock2d::widen_norms)).
+/// For a model a caller built itself; [`load_vit`] builds one from a config.
 ///
 /// # Errors
 /// As [`SafetensorsCheckpoint::tensors`](crate::data::formats::SafetensorsCheckpoint::tensors)
@@ -115,7 +128,10 @@ pub fn load_vit_into(
     device: &burn::tensor::Device,
     policy: crate::data::formats::LoadPolicy,
 ) -> BunsenResult<VisionEncoderModel> {
+    use burn::tensor::FloatDType;
+
     use crate::{
+        blocks::conv::ConvBlock2d,
         errors::ResultContext,
         kits::{
             images::classification::vit::pretrained::CHECKPOINT,
@@ -124,5 +140,6 @@ pub fn load_vit_into(
     };
     load_vit_tensors(&mut model, checkpoint_tensors(loaded, CHECKPOINT)?)
         .with_context(|| format!("loading {}'s {CHECKPOINT}", loaded.map.name))?;
-    policy.place(model, device, |_| true)
+    let model = policy.place(model, device, |_| true)?;
+    Ok(ConvBlock2d::widen_norms(model, FloatDType::F32))
 }

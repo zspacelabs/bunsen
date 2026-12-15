@@ -16,7 +16,7 @@
 //! - **Loading** (feature `store`): `load_vit_tensors`, and
 //!   `load_vit_kin_tensors`, the split and rekeyed load the kin share; with
 //!   `cache`, `load_vit`, a resource set's checkpoint into a model it builds,
-//!   and `load_vit_into`, into one a family built.
+//!   and `load_vit_into`, into one a caller built, placed alike.
 
 #[cfg(feature = "store")]
 mod weights;
