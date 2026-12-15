@@ -1,9 +1,15 @@
-//! `WithOkOrPanic` and `ResultContext`: extension traits on results.
+//! Extension traits on results.
 
-use core::fmt::Display;
+use alloc::borrow::Cow;
+use core::{
+    error::Error,
+    fmt::Display,
+};
 
 use crate::errors::{
     BunsenBlame,
+    BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
 };
 
@@ -163,6 +169,78 @@ impl<T> ResultContext<T> for BunsenResult<T> {
     }
 }
 
+/// Wraps a foreign error in a [`BunsenError`] of a stated category, keeping
+/// it as the cause.
+///
+/// `result.or_category(category, message)` is
+/// `result.map_err(|e| BunsenError::new(category, message).with_cause(e))`:
+/// the error is the category's, at its
+/// [default blame](BunsenErrorCategory::default_blame), with a message of the
+/// caller's own, built where `or_category` is called. The foreign error stays
+/// findable with [`find`](BunsenError::find), and the report prints its text
+/// as "caused by", so the message need not repeat it. See the
+/// [module docs](crate::errors#wrapping-a-foreign-error).
+///
+/// Implemented for every `Result` whose error is `Error + Send + Sync +
+/// 'static`. For an `io::Error`, prefer
+/// [`sys_at`](crate::errors::sys_at) or [`sys_op`](crate::errors::sys_op),
+/// which sort it by its `io::ErrorKind`.
+pub trait ForeignResultExt<T> {
+    /// Wraps an `Err` as an error of `category` with `message`, keeping the
+    /// error as its cause.
+    #[track_caller]
+    fn or_category(
+        self,
+        category: BunsenErrorCategory,
+        message: impl Into<Cow<'static, str>>,
+    ) -> BunsenResult<T>;
+
+    /// Wraps an `Err` as an error of `category` with a message built only on
+    /// error, keeping the error as its cause.
+    #[track_caller]
+    fn or_category_with<M, F>(
+        self,
+        category: BunsenErrorCategory,
+        message: F,
+    ) -> BunsenResult<T>
+    where
+        M: Into<Cow<'static, str>>,
+        F: FnOnce() -> M;
+}
+
+impl<T, E> ForeignResultExt<T> for Result<T, E>
+where
+    E: Error + Send + Sync + 'static,
+{
+    #[track_caller]
+    fn or_category(
+        self,
+        category: BunsenErrorCategory,
+        message: impl Into<Cow<'static, str>>,
+    ) -> BunsenResult<T> {
+        match self {
+            Ok(t) => Ok(t),
+            Err(e) => Err(BunsenError::new(category, message).with_cause(e)),
+        }
+    }
+
+    #[track_caller]
+    fn or_category_with<M, F>(
+        self,
+        category: BunsenErrorCategory,
+        message: F,
+    ) -> BunsenResult<T>
+    where
+        M: Into<Cow<'static, str>>,
+        F: FnOnce() -> M,
+    {
+        match self {
+            Ok(t) => Ok(t),
+            Err(e) => Err(BunsenError::new(category, message()).with_cause(e)),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use alloc::string::{
@@ -171,7 +249,6 @@ mod tests {
     };
 
     use super::*;
-    use crate::errors::BunsenError;
 
     fn try_example(
         value: i32,
@@ -219,5 +296,57 @@ mod tests {
                 .unwrap(),
             3
         );
+    }
+
+    /// `or_category` builds an error of the stated category at its default
+    /// blame, with the caller's message, at the call site; the foreign error is
+    /// findable and prints as "caused by", not in the message.
+    #[test]
+    fn test_or_category_keeps_the_cause() {
+        let parsed: Result<u32, core::num::ParseIntError> = "x".parse::<u32>();
+        let line = line!() + 2;
+        let e = parsed
+            .or_category(BunsenErrorCategory::Malformed, "a port number")
+            .unwrap_err();
+        assert_eq!(e.category(), BunsenErrorCategory::Malformed);
+        assert_eq!(e.blame(), BunsenBlame::Resource);
+        assert_eq!(e.message(), "a port number");
+        assert_eq!(e.to_string(), "a port number");
+        assert!(e.find::<core::num::ParseIntError>().is_some());
+        assert!(e.source().is_some());
+        assert_eq!(e.location().line(), line);
+        assert!(e.location().file().ends_with("result_ext.rs"));
+        let report = alloc::format!("{e:#}");
+        assert!(
+            report.contains("caused by: invalid digit found in string"),
+            "{report}"
+        );
+    }
+
+    /// `or_category_with` builds its message only on error, and keeps the
+    /// blame a later `with_blame` sets.
+    #[test]
+    fn test_or_category_with_is_lazy() {
+        let ok: Result<u32, core::num::ParseIntError> = Ok(3);
+        let value = ok
+            .or_category_with(BunsenErrorCategory::Constraint, || -> String {
+                panic!("built on Ok")
+            })
+            .unwrap();
+        assert_eq!(value, 3);
+
+        let line = line!() + 3;
+        let e = "-1"
+            .parse::<u32>()
+            .or_category_with(BunsenErrorCategory::Constraint, || {
+                alloc::format!("`--port {}` is not a port", "-1")
+            })
+            .with_blame(BunsenBlame::User)
+            .unwrap_err();
+        assert_eq!(e.category(), BunsenErrorCategory::Constraint);
+        assert_eq!(e.blame(), BunsenBlame::User);
+        assert_eq!(e.message(), "`--port -1` is not a port");
+        assert!(e.find::<core::num::ParseIntError>().is_some());
+        assert_eq!(e.location().line(), line);
     }
 }

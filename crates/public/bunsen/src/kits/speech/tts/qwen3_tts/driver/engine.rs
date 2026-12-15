@@ -17,7 +17,9 @@ use crate::{
     errors::{
         BunsenBlame,
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
         LookupError,
     },
     kits::{
@@ -239,7 +241,8 @@ impl<T: Tokenizer> Qwen3TtsEngine<T> {
             .encode(&wrapped)?
             .into_iter()
             .map(|id| {
-                u32::try_from(id).map_err(|_| BunsenError::malformed(format!("a text id {id}")))
+                u32::try_from(id)
+                    .or_category_with(BunsenErrorCategory::Malformed, || format!("a text id {id}"))
             })
             .collect()
     }

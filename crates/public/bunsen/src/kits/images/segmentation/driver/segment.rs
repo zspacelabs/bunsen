@@ -1,7 +1,6 @@
 //! A semantic segmenter's class logits to class maps.
 
 use alloc::{
-    format,
     vec,
     vec::Vec,
 };
@@ -10,8 +9,9 @@ use burn::Tensor;
 
 use crate::{
     errors::{
-        BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     kits::images::support::{
         card::ImageModelCard,
@@ -107,7 +107,7 @@ pub fn try_segment(
                 .into_data()
                 .convert::<i64>()
                 .try_into_vec::<i64>()
-                .map_err(|e| BunsenError::invariant(format!("reading a class map: {e:?}")))?
+                .or_category(BunsenErrorCategory::Invariant, "reading a class map")?
                 .into_iter()
                 .map(|i| i as u32)
                 .collect();

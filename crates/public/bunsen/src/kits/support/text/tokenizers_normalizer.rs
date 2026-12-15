@@ -23,7 +23,9 @@ use super::{
 };
 use crate::errors::{
     BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
+    ForeignResultExt,
     sys_at,
 };
 
@@ -50,10 +52,10 @@ impl TokenizersTextNormalizer {
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a spec that
     /// is not a normalizer.
     pub fn from_spec(spec: &Value) -> BunsenResult<Self> {
-        let normalizer =
-            serde_json::from_value::<NormalizerWrapper>(spec.clone()).map_err(|error| {
-                BunsenError::constraint("not a tokenizers normalizer").with_cause(error)
-            })?;
+        let normalizer = serde_json::from_value::<NormalizerWrapper>(spec.clone()).or_category(
+            BunsenErrorCategory::Constraint,
+            "not a tokenizers normalizer",
+        )?;
         Ok(Self {
             normalizer,
             name: format!("tokenizers({})", spec_name(spec)),
@@ -70,9 +72,10 @@ impl TokenizersTextNormalizer {
     /// [`from_spec`](Self::from_spec)'s.
     pub fn from_tokenizer_json(path: &std::path::Path) -> BunsenResult<Self> {
         let text = std::fs::read_to_string(path).map_err(sys_at("read", path))?;
-        let json: Value = serde_json::from_str(&text).map_err(|error| {
-            BunsenError::malformed(format!("{} is not JSON", path.display())).with_cause(error)
-        })?;
+        let json: Value = serde_json::from_str(&text)
+            .or_category_with(BunsenErrorCategory::Malformed, || {
+                format!("{} is not JSON", path.display())
+            })?;
         match json.get("normalizer") {
             Some(spec) if !spec.is_null() => Self::from_spec(spec),
             _ => Err(BunsenError::malformed(format!(

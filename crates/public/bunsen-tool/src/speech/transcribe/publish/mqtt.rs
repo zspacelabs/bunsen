@@ -18,7 +18,10 @@ use std::{
 use bunsen::errors::{
     BunsenBlame,
     BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
+    ForeignResultExt,
+    ResultContext,
 };
 use rumqttc::{
     Client,
@@ -69,10 +72,11 @@ fn parse_broker(broker: &str) -> BunsenResult<(String, u16)> {
     let (host, port) = match rest.rsplit_once(':') {
         Some((host, port)) => (
             host,
-            port.parse().map_err(|_| {
-                BunsenError::constraint(format!("mqtt broker {broker}: bad port {port:?}"))
-                    .with_blame(BunsenBlame::User)
-            })?,
+            port.parse()
+                .or_category_with(BunsenErrorCategory::Constraint, || {
+                    format!("mqtt broker {broker}: bad port {port:?}")
+                })
+                .with_blame(BunsenBlame::User)?,
         ),
         None => (rest, PORT),
     };
@@ -250,6 +254,8 @@ impl Sink for MqttSink {
 
 #[cfg(test)]
 mod tests {
+    use bunsen::errors::testing::ErrorMatcher;
+
     use super::*;
 
     #[test]
@@ -269,5 +275,16 @@ mod tests {
         assert!(parse_broker("mqtts://broker").is_err());
         assert!(parse_broker("broker:port").is_err());
         assert!(parse_broker("mqtt://").is_err());
+    }
+
+    /// A port that is not a number is the user's `Constraint`, with the
+    /// parser's error as its cause rather than in the message.
+    #[test]
+    fn test_bad_port_keeps_the_parse_error() {
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
+            .message_eq("mqtt broker broker:port: bad port \"port\"")
+            .has_cause::<std::num::ParseIntError>()
+            .assert_err(&parse_broker("broker:port"));
     }
 }

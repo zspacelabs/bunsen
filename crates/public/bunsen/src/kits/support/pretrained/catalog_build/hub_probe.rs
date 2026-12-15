@@ -32,7 +32,9 @@ use crate::{
     errors::{
         BunsenBlame,
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
         LookupError,
     },
 };
@@ -153,7 +155,9 @@ impl<'a> HubProbe<'a> {
         let at = HubRepo::new(repo, revision);
         let url = at.info_url_at(&origin);
         let info: RepoInfo = serde_json::from_slice(&remote.get(&url)?)
-            .map_err(|e| BunsenError::malformed(format!("{url}: not a repo's information: {e}")))?;
+            .or_category_with(BunsenErrorCategory::Malformed, || {
+                format!("{url}: not a repo's information")
+            })?;
         let repo = HubRepo::new(repo, info.sha);
         let listing = hub_listing(remote, &repo, &origin)?;
         Ok(Self {
@@ -294,9 +298,11 @@ impl<'a> HubProbe<'a> {
         if let Value::Object(map) = &mut fields {
             map.remove("$kind");
         }
-        let entry: crate::data::catalog::document::ResourceEntry =
-            serde_json::from_value(fields)
-                .map_err(|e| BunsenError::malformed(format!("the `{key}` resource: {e}")))?;
+        let entry: crate::data::catalog::document::ResourceEntry = serde_json::from_value(fields)
+            .or_category_with(
+            BunsenErrorCategory::Malformed,
+            || format!("the `{key}` resource"),
+        )?;
         Ok(entry.to_slot_set(
             &format!("{publisher}/{name}/{key}"),
             slot,
@@ -664,7 +670,9 @@ impl<'a> HubProbe<'a> {
         }
         let bytes = self.file(index)?;
         let index: Index = serde_json::from_slice(&bytes)
-            .map_err(|e| BunsenError::malformed(format!("{index}: not an index: {e}")))?;
+            .or_category_with(BunsenErrorCategory::Malformed, || {
+                format!("{index}: not an index")
+            })?;
         let shards: BTreeSet<String> = index.weight_map.into_values().collect();
         Ok(shards.into_iter().collect())
     }
@@ -726,9 +734,10 @@ fn one(
 
 /// The element count of the tensors a safetensors header lists.
 fn safetensors_parameters(header: &[u8]) -> BunsenResult<u64> {
-    let header: BTreeMap<String, Value> = serde_json::from_slice(header).map_err(|e| {
-        BunsenError::malformed(format!("a safetensors header that doesn't read: {e}"))
-    })?;
+    let header: BTreeMap<String, Value> = serde_json::from_slice(header).or_category(
+        BunsenErrorCategory::Malformed,
+        "a safetensors header that doesn't read",
+    )?;
     Ok(header
         .iter()
         .filter(|(name, _)| name.as_str() != "__metadata__")

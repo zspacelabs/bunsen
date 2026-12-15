@@ -31,7 +31,9 @@ use crate::{
     errors::{
         BunsenBlame,
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     kits::{
         speech::tts::{
@@ -329,7 +331,7 @@ impl<T: Tokenizer + Send + Sync> TtsEngine for Zonos3Engine<T> {
             .cast(DType::F32)
             .into_data()
             .try_into_vec::<f32>()
-            .map_err(|e| BunsenError::malformed(format!("the embedding: {e:?}")))?;
+            .or_category(BunsenErrorCategory::Malformed, "the embedding")?;
         Ok(TtsVoicePrint {
             identity: TtsVoiceIdentity {
                 family: ZONOS3_VOICE_FAMILY.into(),

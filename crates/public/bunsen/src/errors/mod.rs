@@ -183,12 +183,14 @@
 //! [`with_cause`](BunsenError::with_cause) attaches a cause under a message of
 //! the error's own.
 //!
-//! A foreign error is sorted by what it means. An `io::Error` goes through
-//! [`sys_at`] (with the path it was about) or [`sys_op`] (without one), which
-//! sort it by its `io::ErrorKind`: a missing or forbidden path is `Absent`, a
-//! timeout is `Transient`, and the rest is `Sys`. There is no
-//! `From<io::Error>`, because a bare `?` could not say which path failed. A
-//! foreign error with no better category is [`other`](BunsenError::other).
+//! [`with_message`](BunsenError::with_message) rewords an error in the
+//! caller's terms, keeping its category, blame, frames, cause and location: for
+//! wording that is the cause's, said for this caller. A cause the message was
+//! built from stays findable and is still not printed, so the new message must
+//! still say what happened. [`with_help`](BunsenError::with_help) adds advice
+//! for the reader: what to set, what to run, what was probably meant. The
+//! report prints each as a `help:` line; it is neither the message nor the
+//! evidence.
 //!
 //! ```
 //! use bunsen::errors::{
@@ -230,6 +232,55 @@
 //! assert_eq!(e.category(), BunsenErrorCategory::Absent);
 //! assert!(e.is_fallback());
 //! assert!(BunsenError::transient("the hub timed out").is_retryable());
+//! ```
+//!
+//! ## Wrapping a foreign error
+//!
+//! A foreign error is kept as the cause, never formatted into the message, so
+//! [`find`](BunsenError::find) reaches it and the report prints it once, as
+//! "caused by". It is sorted by what it means:
+//!
+//! - An `io::Error` goes through [`sys_at`] (with the path it was about) or
+//!   [`sys_op`] (without one), which sort it by its `io::ErrorKind`: a missing
+//!   or forbidden path is `Absent`, a timeout is `Transient`, and the rest is
+//!   `Sys`. There is no `From<io::Error>`, because a bare `?` could not say
+//!   which path failed.
+//! - Any other foreign error goes through [`ForeignResultExt`]:
+//!   [`or_category`](ForeignResultExt::or_category) states the category the
+//!   failure is here and a message of the caller's own, saying what was being
+//!   read or done; the foreign error's text is the cause's, not the message's.
+//!   [`or_category_with`](ForeignResultExt::or_category_with) builds the
+//!   message only on error. The error takes the category's default blame;
+//!   `with_blame` or `blame_passed` changes it as for any error.
+//! - A foreign error with no better category is [`other`](BunsenError::other),
+//!   for code downstream of bunsen.
+//!
+//! ```
+//! use bunsen::errors::{
+//!     BunsenBlame,
+//!     BunsenErrorCategory,
+//!     BunsenResult,
+//!     ForeignResultExt,
+//!     ResultContext,
+//! };
+//!
+//! fn read_port(text: &str) -> BunsenResult<u16> {
+//!     text.parse::<u16>()
+//!         .or_category_with(BunsenErrorCategory::Constraint, || {
+//!             format!("`--port {text}` is not a port")
+//!         })
+//!         // The text came from a flag.
+//!         .with_blame(BunsenBlame::User)
+//! }
+//!
+//! let e = read_port("http").unwrap_err();
+//! assert_eq!(e.category(), BunsenErrorCategory::Constraint);
+//! assert_eq!(e.blame(), BunsenBlame::User);
+//! assert_eq!(e.to_string(), "`--port http` is not a port");
+//! assert!(e.find::<std::num::ParseIntError>().is_some());
+//! assert!(
+//!     format!("{e:#}").contains("caused by: invalid digit found in string")
+//! );
 //! ```
 //!
 //! # Context and details

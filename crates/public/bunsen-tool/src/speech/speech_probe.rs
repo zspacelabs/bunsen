@@ -13,7 +13,9 @@ use bunsen::{
     },
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
         LookupError,
     },
     kits::{
@@ -123,7 +125,7 @@ impl SpeechProbeCommand {
             .config(&loaded, &WhisperScanDefaults::new())?
             .geometry();
         let value = serde_json::to_value(geometry)
-            .map_err(|e| BunsenError::malformed(format!("the scanned geometry: {e}")))?;
+            .or_category(BunsenErrorCategory::Malformed, "the scanned geometry")?;
         log::info!("whisper geometry, from the checkpoint: {value}");
         Ok(vec![("geometry".to_string(), value)])
     }

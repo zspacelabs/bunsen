@@ -24,7 +24,9 @@ use serde::de::DeserializeOwned;
 
 use crate::errors::{
     BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
+    ForeignResultExt,
     sys_at,
 };
 
@@ -65,12 +67,11 @@ impl NemoArchive {
             match name {
                 NEMO_CONFIG_MEMBER => {
                     let mut text = String::new();
-                    entry.read_to_string(&mut text).map_err(|e| {
-                        BunsenError::malformed(format!(
-                            "{NEMO_CONFIG_MEMBER} does not read as UTF-8"
-                        ))
-                        .with_cause(e)
-                    })?;
+                    entry
+                        .read_to_string(&mut text)
+                        .or_category_with(BunsenErrorCategory::Malformed, || {
+                            format!("{NEMO_CONFIG_MEMBER} does not read as UTF-8")
+                        })?;
                     config = Some(text);
                 }
                 NEMO_WEIGHTS_MEMBER => weights = true,
@@ -109,7 +110,8 @@ impl NemoArchive {
     ///
     /// # Errors
     /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
-    /// with the parser's message, when it is not YAML or does not fit `T`.
+    /// with the parser's error as its cause, when it is not YAML or does not
+    /// fit `T`.
     pub fn config<T: DeserializeOwned>(&self) -> BunsenResult<T> {
         parse_yaml(&self.config).map_err(|e| e.context(self.path.display()))
     }
@@ -164,7 +166,7 @@ impl NemoArchive {
         let dir = tempfile::Builder::new()
             .prefix("bunsen-nemo-")
             .tempdir()
-            .map_err(|e| BunsenError::sys("create a temporary directory").with_cause(e))?;
+            .or_category(BunsenErrorCategory::Sys, "create a temporary directory")?;
         let ckpt = dir.path().join(NEMO_WEIGHTS_MEMBER);
         self.extract_weights(&ckpt)?;
         f(read_nemo_weights(&ckpt)?)
@@ -215,13 +217,13 @@ impl NemoArchive {
 /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) when
 /// the file is not a `torch.save` checkpoint the reader reads.
 pub fn read_nemo_weights(path: &Path) -> BunsenResult<Vec<PackTensor>> {
-    let reader = PytorchReader::new(path).map_err(|e| {
-        BunsenError::malformed(format!(
-            "{}: not a PyTorch checkpoint the reader reads",
-            path.display()
-        ))
-        .with_cause(e)
-    })?;
+    let reader =
+        PytorchReader::new(path).or_category_with(BunsenErrorCategory::Malformed, || {
+            format!(
+                "{}: not a PyTorch checkpoint the reader reads",
+                path.display()
+            )
+        })?;
     let mut tensors: Vec<PackTensor> = reader
         .into_tensors()
         .into_values()
@@ -286,9 +288,11 @@ fn for_each_member(
 ///
 /// # Errors
 /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed), with
-/// the parser's message (its line and column), when the text is not YAML or
-/// does not fit `T`.
+/// the parser's error (its line and column) as its cause, when the text is not
+/// YAML or does not fit `T`.
 fn parse_yaml<T: DeserializeOwned>(yaml: &str) -> BunsenResult<T> {
-    serde_saphyr::from_str(yaml)
-        .map_err(|e| BunsenError::malformed(format!("a NeMo config that does not parse: {e}")))
+    serde_saphyr::from_str(yaml).or_category(
+        BunsenErrorCategory::Malformed,
+        "a NeMo config that does not parse",
+    )
 }

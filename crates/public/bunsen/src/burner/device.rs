@@ -56,8 +56,9 @@ use burn_backend::Backend;
 use burn_dispatch::Dispatch;
 
 use crate::errors::{
-    BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
+    ForeignResultExt,
 };
 
 /// A [`Device`] that waits for its queued work to finish when dropped.
@@ -671,9 +672,10 @@ fn meminfo_total_bytes(info: &str) -> Option<u64> {
 
 /// Waits for `device` to finish its queued work.
 fn sync(device: &Device) -> BunsenResult<()> {
-    device
-        .sync()
-        .map_err(|e| BunsenError::sys("the device failed to finish its queued work").with_cause(e))
+    device.sync().or_category(
+        BunsenErrorCategory::Sys,
+        "the device failed to finish its queued work",
+    )
 }
 
 #[cfg(test)]

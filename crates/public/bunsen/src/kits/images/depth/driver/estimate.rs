@@ -10,7 +10,9 @@ use burn::Tensor;
 use crate::{
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     kits::images::support::{
         card::ImageModelCard,
@@ -88,7 +90,7 @@ pub fn try_estimate_depth(
             .into_data()
             .convert::<f32>()
             .try_into_vec::<f32>()
-            .map_err(|e| BunsenError::invariant(format!("reading a depth map: {e:?}")))?;
+            .or_category(BunsenErrorCategory::Invariant, "reading a depth map")?;
             DepthMap::try_new(frame.size, values)
         })
         .collect()

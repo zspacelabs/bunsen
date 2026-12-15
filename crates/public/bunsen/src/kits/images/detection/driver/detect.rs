@@ -23,7 +23,9 @@ use super::InstanceMask;
 use crate::{
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     kits::images::support::{
         card::ImageModelCard,
@@ -210,7 +212,7 @@ fn image_masks(
             .into_data()
             .convert::<bool>()
             .try_into_vec::<bool>()
-            .map_err(|e| BunsenError::invariant(format!("the masks: {e:?}")))?;
+            .or_category(BunsenErrorCategory::Invariant, "the masks")?;
         let per = input[0] * input[1];
         masks.extend(
             chunk

@@ -14,7 +14,9 @@ use std::{
 use bunsen::{
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     ops::signal::resample::StreamingResampler,
 };
@@ -138,15 +140,18 @@ impl Playback {
         let stop = Arc::new(AtomicBool::new(false));
         {
             let stop = stop.clone();
-            ctrlc::set_handler(move || stop.store(true, Ordering::SeqCst)).map_err(|e| {
-                BunsenError::sys("could not install the Ctrl-C handler").with_cause(e)
-            })?;
+            ctrlc::set_handler(move || stop.store(true, Ordering::SeqCst)).or_category(
+                BunsenErrorCategory::Sys,
+                "could not install the Ctrl-C handler",
+            )?;
         }
         let done = Arc::new(AtomicBool::new(false));
         let stream = build_stream(&self.device, &supported, samples, done.clone())?;
-        stream.play().map_err(|e| {
-            BunsenError::sys(format!("could not start playback on {}", self.name)).with_cause(e)
-        })?;
+        stream
+            .play()
+            .or_category_with(BunsenErrorCategory::Sys, || {
+                format!("could not start playback on {}", self.name)
+            })?;
         while !done.load(Ordering::SeqCst) && !stop.load(Ordering::SeqCst) {
             std::thread::sleep(POLL);
         }
@@ -166,9 +171,10 @@ pub(super) fn pick_config(
 ) -> BunsenResult<SupportedStreamConfig> {
     let native = device
         .supported_output_configs()
-        .map_err(|e| {
-            BunsenError::sys("could not list the device's output configurations").with_cause(e)
-        })?
+        .or_category(
+            BunsenErrorCategory::Sys,
+            "could not list the device's output configurations",
+        )?
         .filter(|range| {
             sample_format_rank(range.sample_format()).is_some()
                 && range.min_sample_rate() <= rate
@@ -214,7 +220,7 @@ fn build_stream(
             error_callback,
             None,
         )
-        .map_err(|e| BunsenError::sys("could not open the output stream").with_cause(e))
+        .or_category(BunsenErrorCategory::Sys, "could not open the output stream")
 }
 
 /// Fills `data` in its sample format: [`fill`], by format.

@@ -23,7 +23,10 @@ use crate::{
     },
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
+        ResultContext,
     },
     kits::{
         speech::asr::qwen3_asr::interop::transformers::Qwen3AsrFeatureExtractorMirror,
@@ -84,8 +87,8 @@ struct Phonon1ManifestMirror {
 
 impl Phonon1ManifestMirror {
     fn parse(json: &[u8]) -> BunsenResult<Self> {
-        serde_json::from_slice(json).map_err(|e| {
-            BunsenError::malformed(format!("a Phonon-1 `{PHONON_1_MANIFEST}`")).with_cause(e)
+        serde_json::from_slice(json).or_category_with(BunsenErrorCategory::Malformed, || {
+            format!("a Phonon-1 `{PHONON_1_MANIFEST}`")
         })
     }
 
@@ -155,7 +158,9 @@ pub fn read_phonon1_archive(path: &Path) -> BunsenResult<Phonon1Archive> {
         let manifest = Phonon1ManifestMirror::parse(archive.expect(PHONON_1_MANIFEST)?)?;
         let text = |archive: &PhononArchive, name: &str| -> BunsenResult<String> {
             String::from_utf8(archive.expect(name)?.to_vec())
-                .map_err(|e| BunsenError::malformed(format!("`{name}` is not UTF-8")).with_cause(e))
+                .or_category_with(BunsenErrorCategory::Malformed, || {
+                    format!("`{name}` is not UTF-8")
+                })
         };
         let vocab = ByteLevelVocabulary::from_vocab_json(
             &text(&archive, "vocab.json")?,
@@ -164,7 +169,9 @@ pub fn read_phonon1_archive(path: &Path) -> BunsenResult<Phonon1Archive> {
         let feature_extractor = match archive.get(PREPROCESSOR_CONFIG) {
             Some(_) => Some(
                 serde_json::from_str(&text(&archive, PREPROCESSOR_CONFIG)?)
-                    .map_err(|e| BunsenError::malformed(format!("`{PREPROCESSOR_CONFIG}`: {e}")))?,
+                    .or_category_with(BunsenErrorCategory::Malformed, || {
+                        format!("`{PREPROCESSOR_CONFIG}`")
+                    })?,
             ),
             None => None,
         };
@@ -176,11 +183,8 @@ pub fn read_phonon1_archive(path: &Path) -> BunsenResult<Phonon1Archive> {
             })?;
             let tensors = SafetensorsStore::from_bytes(Some(bytes))
                 .get_all_tensors()
-                .map_err(|e| {
-                    BunsenError::malformed("the store refused a shard")
-                        .with_cause(e)
-                        .context(shard.name.clone())
-                })?
+                .or_category(BunsenErrorCategory::Malformed, "the store refused a shard")
+                .with_context(|| shard.name.clone())?
                 .values()
                 .cloned()
                 .collect::<Vec<_>>();
@@ -228,7 +232,9 @@ fn expand_phonon1(
         let words = bridge::into_data(words)
             .map_err(pack_error)?
             .try_into_vec::<u32>()
-            .map_err(|e| BunsenError::malformed(format!("`{module}`'s codes: {e:?}")))?;
+            .or_category_with(BunsenErrorCategory::Malformed, || {
+                format!("`{module}`'s codes")
+            })?;
         let values = dequantize_mlx_affine(
             &words,
             &scales,
@@ -262,7 +268,9 @@ fn expand_phonon1(
         let packed = bridge::into_data(packed)
             .map_err(pack_error)?
             .try_into_vec::<u8>()
-            .map_err(|e| BunsenError::malformed(format!("`{module}`'s codes: {e:?}")))?;
+            .or_category_with(BunsenErrorCategory::Malformed, || {
+                format!("`{module}`'s codes")
+            })?;
         let values = decode_quint5(&packed, rows, cols, &alpha, &residual)
             .map_err(|e| e.context(module.clone()))?;
         out.push(dense(
@@ -285,7 +293,7 @@ fn expand_phonon1(
             };
             let src = data
                 .try_into_vec_as::<f32>()
-                .map_err(|e| BunsenError::malformed(format!("`{name}`: {e:?}")))?;
+                .or_category_with(BunsenErrorCategory::Malformed, || format!("`{name}`"))?;
             let mut dst = vec![0.0f32; src.len()];
             for oi in 0..o {
                 for hi in 0..h {
@@ -353,7 +361,7 @@ fn f32_values(t: PackTensor) -> BunsenResult<Vec<f32>> {
     bridge::into_data(t)
         .map_err(pack_error)?
         .try_into_vec_as::<f32>()
-        .map_err(|e| BunsenError::malformed(format!("`{name}`: {e:?}")))
+        .or_category_with(BunsenErrorCategory::Malformed, || format!("`{name}`"))
 }
 
 fn pack_error(e: impl core::error::Error + Send + Sync + 'static) -> BunsenError {

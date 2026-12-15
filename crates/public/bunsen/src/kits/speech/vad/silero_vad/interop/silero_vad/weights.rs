@@ -11,8 +11,9 @@ use crate::{
     burner::module::ModuleInit,
     data::formats::NamedTensorsApplied,
     errors::{
-        BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
         ResultContext,
         sys_at,
     },
@@ -57,7 +58,10 @@ pub fn load_silero_vad_16khz_from_path(
         std::fs::metadata(path).map_err(sys_at("open", path))?;
         let tensors: Vec<_> = SafetensorsStore::from_file(path)
             .get_all_tensors()
-            .map_err(|e| BunsenError::malformed("the store refused the checkpoint").with_cause(e))?
+            .or_category(
+                BunsenErrorCategory::Malformed,
+                "the store refused the checkpoint",
+            )?
             .values()
             .cloned()
             .collect();

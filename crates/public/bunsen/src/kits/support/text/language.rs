@@ -22,7 +22,9 @@ use serde::{
 
 use crate::errors::{
     BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
+    ForeignResultExt,
 };
 
 /// A well-known language code: a BCP 47 tag with Unicode extensions, held as
@@ -56,12 +58,11 @@ impl BunsenLanguageTag {
             .next()
             .unwrap_or_default()
             .replace('_', "-");
-        Locale::try_from_str(&stem).map(Self).map_err(|error| {
-            BunsenError::constraint(format!(
-                "{text:?} is not a language tag (BCP 47, or a POSIX name like `en_US`)"
-            ))
-            .with_cause(error)
-        })
+        Locale::try_from_str(&stem)
+            .map(Self)
+            .or_category_with(BunsenErrorCategory::Constraint, || {
+                format!("{text:?} is not a language tag (BCP 47, or a POSIX name like `en_US`)")
+            })
     }
 
     /// The tag's locale.

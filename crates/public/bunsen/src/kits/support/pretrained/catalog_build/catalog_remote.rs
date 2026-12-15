@@ -11,8 +11,9 @@ use crate::{
         },
     },
     errors::{
-        BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
 };
 
@@ -131,7 +132,9 @@ pub fn hub_listing(
     while let Some(page) = url {
         let (body, next) = remote.get_page(&page)?;
         let entries: Vec<HubEntry> = serde_json::from_slice(&body)
-            .map_err(|e| BunsenError::malformed(format!("{page}: not a tree listing: {e}")))?;
+            .or_category_with(BunsenErrorCategory::Malformed, || {
+                format!("{page}: not a tree listing")
+            })?;
         for entry in entries {
             if entry.is_file() {
                 files.insert(entry.path.clone(), entry);

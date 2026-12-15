@@ -26,7 +26,9 @@ use crate::{
     },
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     kits::images::{
         detection::yolo::YoloDetectorContractConfig,
@@ -55,11 +57,15 @@ fn check_bin_table(
         .ok_or_else(|| BunsenError::malformed(format!("no bin table ({name})")))?;
     let bytes = table
         .to_bytes()
-        .map_err(|e| BunsenError::malformed(format!("the bin table {name}: {e:?}")))?;
+        .or_category_with(BunsenErrorCategory::Malformed, || {
+            format!("the bin table {name}")
+        })?;
     let values: Vec<f32> = TensorData::from_bytes(bytes, table.shape.clone(), table.dtype)
         .convert::<f32>()
         .try_into_vec::<f32>()
-        .map_err(|e| BunsenError::malformed(format!("the bin table {name}: {e:?}")))?;
+        .or_category_with(BunsenErrorCategory::Malformed, || {
+            format!("the bin table {name}")
+        })?;
     if values.len() != bins || values.iter().enumerate().any(|(i, v)| *v != i as f32) {
         return Err(BunsenError::malformed(format!(
             "the bin table {name} is {values:?}, not 0..{bins}"

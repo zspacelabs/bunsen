@@ -66,6 +66,8 @@ use crate::{
     errors::{
         BunsenError,
         BunsenResult,
+        ResultContext,
+        sys_at,
     },
 };
 
@@ -288,9 +290,9 @@ impl BunsenCatalogStack {
             .file_stem()
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_else(|| path.display().to_string());
-        let text = std::fs::read_to_string(path).map_err(|e| {
-            catalog_error(CatalogRule::Parse, format!("{}: {e}", path.display())).in_layer(&label)
-        })?;
+        let text = std::fs::read_to_string(path)
+            .map_err(sys_at("read", path))
+            .with_context(|| format!("the catalog layer `{label}`"))?;
         let document = if path.extension().is_some_and(|x| x == "json") {
             BunsenCatalog::from_json(&text)
         } else {

@@ -20,7 +20,9 @@ use super::{
 use crate::errors::FeatureMissing;
 use crate::errors::{
     BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
+    ForeignResultExt,
     LookupError,
     sys_at,
 };
@@ -180,10 +182,10 @@ impl TextNormalizationConfig {
     pub fn parse_spec(spec: &str) -> BunsenResult<Self> {
         if let Some(kind) = spec.strip_prefix("tokenizers:") {
             let value = if kind.trim_start().starts_with('{') {
-                serde_json::from_str(kind).map_err(|error| {
-                    BunsenError::constraint(format!("{spec:?}: not a JSON normalizer spec"))
-                        .with_cause(error)
-                })?
+                serde_json::from_str(kind)
+                    .or_category_with(BunsenErrorCategory::Constraint, || {
+                        format!("{spec:?}: not a JSON normalizer spec")
+                    })?
             } else {
                 serde_json::json!({ "type": kind })
             };
@@ -194,10 +196,10 @@ impl TextNormalizationConfig {
         }
         if spec.ends_with(".json") {
             let text = std::fs::read_to_string(spec).map_err(sys_at("read", spec))?;
-            return serde_json::from_str(&text).map_err(|error| {
-                BunsenError::malformed(format!("{spec} is not a text normalization config"))
-                    .with_cause(error)
-            });
+            return serde_json::from_str(&text)
+                .or_category_with(BunsenErrorCategory::Malformed, || {
+                    format!("{spec} is not a text normalization config")
+                });
         }
         match spec {
             "none" => Ok(Self::None),

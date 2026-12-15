@@ -32,6 +32,7 @@ use crate::{
         BunsenError,
         BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
         ParseError,
         sys_at,
     },
@@ -87,11 +88,8 @@ pub fn read_safetensors_header(path: &Path) -> BunsenResult<BTreeMap<String, Saf
             format!("a header of {len} bytes, in a file of {file_len}"),
         ));
     }
-    let len = usize::try_from(len).map_err(|e| {
-        BunsenError::invariant(format!(
-            "a header of {len} bytes, checked, does not fit usize"
-        ))
-        .with_cause(e)
+    let len = usize::try_from(len).or_category_with(BunsenErrorCategory::Invariant, || {
+        format!("a header of {len} bytes, checked, does not fit usize")
     })?;
     let mut header = vec![0u8; len];
     file.read_exact(&mut header).map_err(sys_at("read", path))?;

@@ -4,7 +4,9 @@ use bunsen::{
     data::catalog::catalog_architectures,
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     kits::images::{
         classification::pretrained::image_kit_factories,
@@ -42,7 +44,7 @@ impl ImagesProbeCommand {
     pub fn run(&self) -> BunsenResult<()> {
         self.args.run("images probe", |probe| {
             let config: TimmModelConfigMirror = serde_json::from_slice(&probe.file("config.json")?)
-                .map_err(|e| BunsenError::malformed(format!("config.json: {e}")))?;
+                .or_category(BunsenErrorCategory::Malformed, "config.json")?;
             target_of(&config)
         })
     }

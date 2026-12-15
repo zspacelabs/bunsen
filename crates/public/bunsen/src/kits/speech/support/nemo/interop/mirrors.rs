@@ -36,7 +36,9 @@ use crate::{
     burner::module::ToStructureConfig,
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     kits::speech::support::nemo::front_end::{
         FeatureNormalization,
@@ -645,9 +647,11 @@ mod defaults {
 ///
 /// # Errors
 /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed), with
-/// the parser's message (its line and column), when the text is not YAML or
-/// does not fit `T`.
+/// the parser's error (its line and column) as its cause, when the text is not
+/// YAML or does not fit `T`.
 pub fn parse_nemo_yaml<T: DeserializeOwned>(yaml: &str) -> BunsenResult<T> {
-    serde_saphyr::from_str(yaml)
-        .map_err(|e| BunsenError::malformed("a NeMo config that does not parse").with_cause(e))
+    serde_saphyr::from_str(yaml).or_category(
+        BunsenErrorCategory::Malformed,
+        "a NeMo config that does not parse",
+    )
 }

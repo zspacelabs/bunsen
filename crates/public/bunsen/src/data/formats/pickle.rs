@@ -23,7 +23,9 @@ use uast_pickle::{
 
 use crate::errors::{
     BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
+    ForeignResultExt,
 };
 
 /// A value from a pickle, as plain data.
@@ -86,7 +88,7 @@ impl PickleTree {
     /// with the parser's error as its cause, for bytes that are not a pickle.
     pub(crate) fn parse(pickle: &[u8]) -> BunsenResult<Self> {
         match PickleParser::parse(pickle)
-            .map_err(|e| BunsenError::malformed("not a pickle").with_cause(e))?
+            .or_category(BunsenErrorCategory::Malformed, "not a pickle")?
         {
             Uast::Tree(tree) => Ok(Self { tree }),
             _ => Err(BunsenError::malformed("not a pickle tree")),

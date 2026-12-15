@@ -34,7 +34,9 @@ use crate::{
     },
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     kits::speech::tts::zonos3::{
         blocks::{
@@ -276,7 +278,9 @@ pub fn zonos3_voices(
     for tensor in tensors {
         let name = tensor.name.clone();
         let data = bridge::to_data(&tensor)
-            .map_err(|e| BunsenError::malformed(format!("cannot read {name}: {e:?}")))?;
+            .or_category_with(BunsenErrorCategory::Malformed, || {
+                format!("cannot read {name}")
+            })?;
         let shape = data.shape().as_slice().to_vec();
         if let Some(voice) = name.strip_suffix(".codes") {
             let [frames, width] = shape[..] else {
@@ -287,12 +291,16 @@ pub fn zonos3_voices(
             let values = data
                 .convert::<i64>()
                 .try_into_vec::<i64>()
-                .map_err(|e| BunsenError::malformed(format!("{name}: codes as integers: {e:?}")))?;
+                .or_category_with(BunsenErrorCategory::Malformed, || {
+                    format!("{name}: codes as integers")
+                })?;
             let values = values
                 .into_iter()
                 .map(u32::try_from)
                 .collect::<Result<Vec<u32>, _>>()
-                .map_err(|_| BunsenError::malformed(format!("{name}: a negative code")))?;
+                .or_category_with(BunsenErrorCategory::Malformed, || {
+                    format!("{name}: a negative code")
+                })?;
             if frames == 0 {
                 return Err(BunsenError::malformed(format!("{name}: no frames")));
             }
@@ -309,9 +317,12 @@ pub fn zonos3_voices(
                     "{name}: an embedding of shape {shape:?}, not a vector"
                 )));
             }
-            let values = data.convert::<f32>().try_into_vec::<f32>().map_err(|e| {
-                BunsenError::malformed(format!("{name}: an embedding as floats: {e:?}"))
-            })?;
+            let values = data
+                .convert::<f32>()
+                .try_into_vec::<f32>()
+                .or_category_with(BunsenErrorCategory::Malformed, || {
+                    format!("{name}: an embedding as floats")
+                })?;
             embeddings.insert(String::from(voice), values);
         } else {
             return Err(BunsenError::malformed(format!(

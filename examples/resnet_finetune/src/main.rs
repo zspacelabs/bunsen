@@ -30,7 +30,9 @@ use bunsen::{
     },
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
         ResultContext,
         sys_at,
     },
@@ -267,8 +269,11 @@ pub fn train(args: &Args) -> BunsenResult<()> {
         println!("Available pretrained models:");
         let builds = factory.list();
         for architecture in catalog_architectures(RESNET_CATALOG_CONTRACT)? {
-            let cfg: ResNetContractConfig = serde_json::from_value(architecture.geometry.clone())
-                .map_err(|e| BunsenError::malformed(e.to_string()))?;
+            let geometry = architecture.geometry.clone();
+            let cfg: ResNetContractConfig = serde_json::from_value(geometry)
+                .or_category_with(BunsenErrorCategory::Malformed, || {
+                    format!("{}: its geometry", architecture.name)
+                })?;
             println!("* \"{}\"", architecture.name);
             println!("{cfg:?}");
 
@@ -285,8 +290,8 @@ pub fn train(args: &Args) -> BunsenResult<()> {
     let cache = ResourceCache::new(ResourceCacheOptions::default())?;
     let mut model_ref = factory.resolve(&args.pretrained, &cache)?;
     let stated = model_ref.config.config_for(&model_ref.model, None)?;
-    let stated_value =
-        serde_json::to_value(&stated).map_err(|e| BunsenError::malformed(e.to_string()))?;
+    let stated_value = serde_json::to_value(&stated)
+        .or_category(BunsenErrorCategory::Malformed, "the stated config")?;
     let resnet_architecture = catalog_architectures(RESNET_CATALOG_CONTRACT)?
         .into_iter()
         .find(|a| {

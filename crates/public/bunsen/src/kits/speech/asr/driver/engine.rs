@@ -10,9 +10,10 @@ use num_traits::{
 
 use crate::{
     errors::{
-        BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
         ConstraintError,
+        ForeignResultExt,
     },
     kits::speech::{
         asr::driver::{
@@ -157,8 +158,8 @@ pub fn token_ids(
     tokens
         .into_iter()
         .map(|t| {
-            usize::try_from(t).map_err(|_| {
-                BunsenError::malformed(alloc::format!("{t} is not a {model} token id"))
+            usize::try_from(t).or_category_with(BunsenErrorCategory::Malformed, || {
+                alloc::format!("{t} is not a {model} token id")
             })
         })
         .collect()

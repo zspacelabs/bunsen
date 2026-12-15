@@ -39,7 +39,9 @@ use super::blocks::{
 use crate::{
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     kits::support::tokens::Tokenizer,
 };
@@ -116,8 +118,9 @@ pub fn zonos3_text_ids(
     out.push(ZONOS3_BOS);
     for id in ids {
         out.push(
-            u32::try_from(id)
-                .map_err(|_| BunsenError::malformed(format!("a text id {id} outside u32")))?,
+            u32::try_from(id).or_category_with(BunsenErrorCategory::Malformed, || {
+                format!("a text id {id} outside u32")
+            })?,
         );
     }
     out.push(ZONOS3_EOS);

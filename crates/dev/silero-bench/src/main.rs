@@ -7,6 +7,7 @@ use bunsen::{
         BunsenError,
         BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
         ParseError,
         sys_at,
     },
@@ -100,10 +101,10 @@ fn main() -> BunsenResult<()> {
     let chunk_probs = chunk_probs.squeeze_dim::<1>(1).to_data();
     println!(
         "{:0.4?}",
-        chunk_probs
-            .clone()
-            .try_to_vec_as::<f32>()
-            .map_err(|e| BunsenError::constraint("the probabilities are not f32").with_cause(e))?
+        chunk_probs.clone().try_to_vec_as::<f32>().or_category(
+            BunsenErrorCategory::Constraint,
+            "the probabilities are not f32"
+        )?
     );
 
     if let Some(expected_path) = &args.expected {

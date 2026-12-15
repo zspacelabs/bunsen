@@ -46,7 +46,7 @@ pub(crate) type DynCause = Arc<dyn Error + Send + Sync + 'static>;
 /// - `{:#}`, `Debug` and [`report`](Self::report) print the full report: the
 ///   category and blame, the message and where it was built, the details, the
 ///   blame changes, each frame with its location and details, the cause chain,
-///   and, for a bug, the backtrace.
+///   the [help](Self::help), and, for a bug, the backtrace.
 ///
 /// Cloning is cheap: the error is shared behind an `Arc`, and adding a frame to
 /// a shared error copies only its frame list.
@@ -68,6 +68,7 @@ struct Inner {
     #[cfg(feature = "std")]
     backtrace: Option<Arc<Backtrace>>,
     blame_changes: Vec<BlameChange>,
+    help: Vec<Cow<'static, str>>,
 }
 
 /// Whether a pair is a bug: blame [`Caller`](BunsenBlame::Caller) or
@@ -125,6 +126,7 @@ impl BunsenError {
             #[cfg(feature = "std")]
             backtrace,
             blame_changes: Vec::new(),
+            help: Vec::new(),
         }))
     }
 
@@ -204,7 +206,9 @@ impl BunsenError {
     ///
     /// Shaped for `map_err`: `result.map_err(BunsenError::other)`. It is for
     /// code downstream of bunsen; bunsen's own `clippy.toml` disallows it,
-    /// so that every error bunsen raises has a category.
+    /// so that every error bunsen raises has a category. Code that can state
+    /// the category uses
+    /// [`ForeignResultExt::or_category`](crate::errors::ForeignResultExt::or_category).
     #[track_caller]
     pub fn other<E>(error: E) -> Self
     where
@@ -304,6 +308,36 @@ impl BunsenError {
             inner.message = cause.to_string().into();
         }
         inner.cause = Some(Arc::new(cause));
+        self
+    }
+
+    /// Replaces the message, keeping everything else: the category, blame,
+    /// details, frames, blame changes, help, location and cause.
+    ///
+    /// For wording an error in the caller's terms. A cause the message was
+    /// built from (see [`from_cause`](Self::from_cause)) stays findable with
+    /// [`find`](Self::find), and is still not printed: the new message takes
+    /// its place, so it must still say what happened. A cause under a message
+    /// of the error's own (see [`with_cause`](Self::with_cause)) still prints
+    /// as "caused by".
+    pub fn with_message(
+        mut self,
+        message: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        self.inner_mut().message = message.into();
+        self
+    }
+
+    /// Adds a line of advice for the reader: what to do about the error.
+    ///
+    /// The report prints each as a `help:` line; the one-line `Display` does
+    /// not. Advice is not evidence ([`with_details`](Self::with_details)) or
+    /// context ([`context`](Self::context)): it is what the reader can change.
+    pub fn with_help(
+        mut self,
+        help: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        self.inner_mut().help.push(help.into());
         self
     }
 
@@ -494,6 +528,11 @@ impl BunsenError {
         &self.0.context
     }
 
+    /// The lines of advice, in the order they were added.
+    pub fn help(&self) -> &[Cow<'static, str>] {
+        &self.0.help
+    }
+
     /// The changes of the blame, oldest first.
     pub fn blame_changes(&self) -> &[BlameChange] {
         &self.0.blame_changes
@@ -544,7 +583,7 @@ impl BunsenError {
 
     /// The full report, for printing: the category and blame, the message and
     /// where it was built, the details, the blame changes, the frames, the
-    /// cause chain, and, for a bug, the backtrace.
+    /// cause chain, the help, and, for a bug, the backtrace.
     ///
     /// `{:#}` and `Debug` print the same.
     pub fn report(&self) -> Report<'_> {
@@ -749,6 +788,58 @@ mod tests {
         assert!(e.source().is_some());
         let report = format!("{e:#}");
         assert!(report.contains("caused by: disk on fire"), "{report}");
+    }
+
+    /// `with_message` rewords the error and keeps the rest: on an error built
+    /// from its cause, the cause stays findable and is still not printed; the
+    /// category, blame, blame changes, frames, details and location stay.
+    #[test]
+    fn test_with_message_keeps_the_cause_quiet() {
+        let e = BunsenError::absent(LookupError::missing("column", "x"))
+            .with_blame(BunsenBlame::Caller)
+            .with_details("columns: a, b")
+            .context("reading the table");
+        let location = e.location();
+        let e = e.with_message("the table has no column `x`");
+        assert_eq!(e.message(), "the table has no column `x`");
+        assert_eq!(
+            e.to_string(),
+            "reading the table: the table has no column `x`"
+        );
+        assert_eq!(e.category(), BunsenErrorCategory::Absent);
+        assert_eq!(e.blame(), BunsenBlame::Caller);
+        assert_eq!(e.blame_changes().len(), 1);
+        assert_eq!(e.frames().len(), 1);
+        assert_eq!(e.details(), Some("columns: a, b"));
+        assert_eq!(e.location(), location);
+        assert_eq!(e.find::<LookupError>().unwrap().key, "x");
+        assert!(e.source().is_none());
+        let report = format!("{e:#}");
+        assert!(!report.contains("caused by"), "{report}");
+
+        // A cause under a message of the error's own still prints.
+        let e = BunsenError::sys("writing the cache")
+            .with_cause(io::Error::other("disk on fire"))
+            .with_message("writing the converted weights");
+        assert!(e.find::<io::Error>().is_some());
+        let report = format!("{e:#}");
+        assert!(report.contains("caused by: disk on fire"), "{report}");
+    }
+
+    /// `with_help` adds advice in order; it is not in the one-line `Display`,
+    /// and a reword keeps it.
+    #[test]
+    fn test_with_help() {
+        let e = BunsenError::refused("downloads are off")
+            .with_help("set BUNSEN_DOWNLOADS=1")
+            .with_help("or fetch the files first")
+            .with_message("the model is not cached");
+        assert_eq!(
+            e.help(),
+            ["set BUNSEN_DOWNLOADS=1", "or fetch the files first"]
+        );
+        assert_eq!(e.to_string(), "the model is not cached");
+        assert!(BunsenError::refused("x").help().is_empty());
     }
 
     /// `find` reaches through the payload and its sources: a `LookupError` and

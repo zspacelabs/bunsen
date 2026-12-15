@@ -18,9 +18,10 @@ use burn::{
 };
 
 use crate::errors::{
-    BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
     ConstraintError,
+    ForeignResultExt,
 };
 
 /// How a selection picks its detections among the candidates.
@@ -268,7 +269,10 @@ pub fn try_select_boxes(
             .equal(kept.clone())
             .all()
             .try_into_scalar::<bool>()
-            .map_err(|e| BunsenError::invariant(format!("reading the suppression back: {e:?}")))?;
+            .or_category(
+                BunsenErrorCategory::Invariant,
+                "reading the suppression back",
+            )?;
         kept = next;
         if settled {
             break;
@@ -326,7 +330,7 @@ fn read_scored(
 fn read_vec<E: Element, const D: usize, K: Basic>(tensor: Tensor<D, K>) -> BunsenResult<Vec<E>> {
     tensor
         .try_into_vec_as::<E>()
-        .map_err(|e| BunsenError::invariant(format!("reading the selection back: {e:?}")))
+        .or_category(BunsenErrorCategory::Invariant, "reading the selection back")
 }
 
 /// [`try_select_boxes`] under [`TopK`](BoxSelectionMode::TopK), on f32 boxes and

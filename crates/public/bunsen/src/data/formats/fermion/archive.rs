@@ -13,7 +13,9 @@ use sha2::{
 
 use crate::errors::{
     BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
+    ForeignResultExt,
     sys_at,
 };
 
@@ -99,27 +101,27 @@ impl PhononArchive {
         let bad = |why: String| BunsenError::malformed(format!("a Phonon archive: {why}"));
         let mut tar_bytes = Vec::new();
         ruzstd::decoding::StreamingDecoder::new(bytes)
-            .map_err(|e| BunsenError::malformed("not a zstd stream").with_cause(e))?
+            .or_category(BunsenErrorCategory::Malformed, "not a zstd stream")?
             .read_to_end(&mut tar_bytes)
-            .map_err(|e| BunsenError::malformed("a corrupt zstd stream").with_cause(e))?;
+            .or_category(BunsenErrorCategory::Malformed, "a corrupt zstd stream")?;
 
         let mut stored: BTreeMap<String, Vec<u8>> = BTreeMap::new();
         let mut archive = tar::Archive::new(tar_bytes.as_slice());
         let entries = archive
             .entries()
-            .map_err(|e| BunsenError::malformed("not a tar archive").with_cause(e))?;
+            .or_category(BunsenErrorCategory::Malformed, "not a tar archive")?;
         for entry in entries {
             let mut entry =
-                entry.map_err(|e| BunsenError::malformed("a corrupt tar entry").with_cause(e))?;
+                entry.or_category(BunsenErrorCategory::Malformed, "a corrupt tar entry")?;
             let name = entry
                 .path()
-                .map_err(|e| BunsenError::malformed("a tar entry's path").with_cause(e))?
+                .or_category(BunsenErrorCategory::Malformed, "a tar entry's path")?
                 .to_string_lossy()
                 .into_owned();
             let mut data = Vec::new();
             entry
                 .read_to_end(&mut data)
-                .map_err(|e| BunsenError::malformed("a corrupt tar entry").with_cause(e))?;
+                .or_category(BunsenErrorCategory::Malformed, "a corrupt tar entry")?;
             stored.insert(name, data);
         }
 
@@ -127,7 +129,7 @@ impl PhononArchive {
             .remove(PHONON_ARCHIVE_MANIFEST)
             .ok_or_else(|| bad(format!("no `{PHONON_ARCHIVE_MANIFEST}`")))?;
         let manifest: Manifest = serde_json::from_slice(&manifest)
-            .map_err(|e| BunsenError::malformed("a Phonon archive manifest").with_cause(e))?;
+            .or_category(BunsenErrorCategory::Malformed, "a Phonon archive manifest")?;
         if !PHONON_ARCHIVE_FORMATS.contains(&manifest.release_format.as_str()) {
             return Err(bad(format!(
                 "format `{}`, not `{PHONON_ARCHIVE_FORMAT}`",
