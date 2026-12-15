@@ -22,7 +22,7 @@ use super::BunsenDiskCache;
 use crate::errors::{
     BunsenError,
     BunsenResult,
-    Multiple,
+    Violations,
 };
 
 /// One file to bring in.
@@ -165,7 +165,7 @@ pub enum FetchOutcome {
         /// The error, as
         /// [`fetch_from_urls`](BunsenDiskCache::fetch_from_urls) returns it:
         /// with several mirrors that all failed, a
-        /// [`Multiple`] of each mirror's last error.
+        /// [`Multiple`](crate::errors::Multiple) of each mirror's error.
         error: BunsenError,
         /// Fetches tried, over every mirror, the first included.
         attempts: u32,
@@ -249,37 +249,36 @@ impl FetchReport {
     /// Every file's path, in job order, when every file is there.
     ///
     /// # Errors
-    /// A [`Multiple`] with one member per job that failed or was skipped,
-    /// labelled by its file name, whose category and blame come from theirs
-    /// (see [`Multiple::pair`]). A failed job's member is its error; a skipped
-    /// job's is [`Transient`](crate::errors::BunsenErrorCategory::Transient):
-    /// it was not tried, and another run may land it.
+    /// The jobs that failed or were skipped, each labelled by its file name,
+    /// by [`Multiple::collect`](crate::errors::Multiple::collect)'s collapse
+    /// rule under the summary `not every file of the batch landed`: one job's
+    /// error under frames of its file name and the summary; with more, a
+    /// [`Multiple`](crate::errors::Multiple) of them, whose category and blame
+    /// come from theirs (see
+    /// [`Multiple::pair`](crate::errors::Multiple::pair)). A failed job's
+    /// error is its own; a skipped job's is
+    /// [`Transient`](crate::errors::BunsenErrorCategory::Transient): it was
+    /// not tried, and another run may land it.
     pub fn paths(&self) -> BunsenResult<Vec<PathBuf>> {
-        if self.is_complete() {
-            return Ok(self
-                .outcomes
-                .iter()
-                .filter_map(|o| o.path().map(Path::to_path_buf))
-                .collect());
-        }
-        let members: Vec<(String, BunsenError)> = self
-            .outcomes
-            .iter()
-            .filter_map(|o| match o {
-                FetchOutcome::Failed { dest, error, .. } => Some((file_name(dest), error.clone())),
-                FetchOutcome::Skipped { dest } => Some((
+        let mut violations = Violations::new("not every file of the batch landed");
+        for outcome in &self.outcomes {
+            match outcome {
+                FetchOutcome::Failed { dest, error, .. } => {
+                    violations.push(file_name(dest), error.clone());
+                }
+                FetchOutcome::Skipped { dest } => violations.push(
                     file_name(dest),
                     BunsenError::transient("skipped: an earlier failure stopped the batch"),
-                )),
-                _ => None,
-            })
-            .collect();
-        let summary = format!(
-            "{} of {} fetches did not land",
-            members.len(),
-            self.outcomes.len()
-        );
-        Err(Multiple::new(summary, members).into())
+                ),
+                FetchOutcome::Cached(_) | FetchOutcome::Fetched(_) => {}
+            }
+        }
+        violations.into_result()?;
+        Ok(self
+            .outcomes
+            .iter()
+            .filter_map(|o| o.path().map(Path::to_path_buf))
+            .collect())
     }
 
     fn count(
@@ -424,7 +423,10 @@ mod tests {
                 serve_status,
             },
         },
-        errors::testing::ErrorMatcher,
+        errors::{
+            Multiple,
+            testing::ErrorMatcher,
+        },
     };
 
     fn cache_in(dir: &Path) -> BunsenDiskCache {
@@ -511,11 +513,13 @@ mod tests {
         );
         assert_eq!(fs::read(root.join("shard_1.bin")).unwrap(), b"abc");
 
+        // One job failed: its error itself, under its file name and the
+        // summary.
         ErrorMatcher::transient()
-            .message_eq("1 of 3 fetches did not land")
-            .details_contains("shard_2.bin: [Transient/Environment] ")
-            .member(0, ErrorMatcher::transient())
+            .frame_contains("shard_2.bin")
+            .display_contains("not every file of the batch landed: shard_2.bin: could not fetch ")
             .assert_err(&report.paths());
+        assert!(report.paths().unwrap_err().find::<Multiple>().is_none());
         let summary = report.to_string();
         assert!(
             summary.starts_with("1 fetched, 1 cached, 1 failed, 0 skipped (shard_2.bin: "),
@@ -543,8 +547,14 @@ mod tests {
         assert_eq!(report.skipped(), 1);
         assert!(!dir.path().join("b.bin").exists());
         ErrorMatcher::transient()
-            .message_eq("2 of 2 fetches did not land")
-            .details_contains("b.bin: [Transient/Environment] skipped")
+            .message_eq("not every file of the batch landed")
+            .report_contains("  | a.bin:\n  |   error[Transient/Environment]: http://")
+            .report_contains("  |     while could not fetch ")
+            .report_contains(
+                "  | b.bin:\n  |   error[Transient/Environment]: skipped: an earlier failure \
+                 stopped the batch",
+            )
+            .member(1, ErrorMatcher::transient().message_contains("skipped"))
             .assert_err(&report.paths());
         assert_eq!(
             report.to_string().split(" (").next().unwrap(),

@@ -39,7 +39,10 @@ use crate::{
         FetchOutcome,
         FetchPolicy,
     },
-    errors::Multiple,
+    errors::{
+        ResultContext,
+        Violations,
+    },
 };
 use crate::{
     data::{
@@ -776,9 +779,14 @@ impl ResourceCache {
     /// [`Refused`](crate::errors::BunsenErrorCategory::Refused) naming the remote
     /// keys when the cache is offline, and
     /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) when the
-    /// `fetch` feature is off; when some remote resources did not land, a
-    /// [`Multiple`](crate::errors::Multiple) of each one's error, labelled by
-    /// its key, whose category and blame come from them.
+    /// `fetch` feature is off; when some remote resources did not land, each
+    /// one's error, labelled by its key (a resource skipped after another
+    /// failed is [`Transient`](crate::errors::BunsenErrorCategory::Transient)),
+    /// by [`Multiple::collect`](crate::errors::Multiple::collect)'s collapse
+    /// rule under the summary `not every remote resource landed`: one
+    /// resource's error under frames of its key and the summary, or a
+    /// [`Multiple`](crate::errors::Multiple) of them, whose category and blame
+    /// come from theirs.
     pub fn load(
         &self,
         map: &ResourceSet,
@@ -981,18 +989,20 @@ impl ResourceCache {
             .collect();
         let report = self.disk.fetch_many(&jobs, &self.fetch);
 
-        let mut failed = Vec::new();
-        let mut skipped = Vec::new();
+        let mut violations = Violations::new("not every remote resource landed");
         for (outcome, part) in report.outcomes.into_iter().zip(remote) {
             let provenance = match outcome {
                 FetchOutcome::Cached(_) => Provenance::Cached,
                 FetchOutcome::Fetched(_) => Provenance::Downloaded,
                 FetchOutcome::Failed { error, .. } => {
-                    failed.push((part.key, error));
+                    violations.push(part.key, error);
                     continue;
                 }
                 FetchOutcome::Skipped { .. } => {
-                    skipped.push(part.key);
+                    violations.push(
+                        part.key,
+                        BunsenError::transient("skipped: an earlier failure stopped the batch"),
+                    );
                     continue;
                 }
             };
@@ -1002,28 +1012,14 @@ impl ResourceCache {
                 match self.file_under_digest(&part.res, &part.dest) {
                     Ok(path) => path,
                     Err(error) => {
-                        failed.push((part.key, error));
+                        violations.push(part.key, error);
                         continue;
                     }
                 }
             };
             parts.insert(part.key, ResolvedResource { path, provenance });
         }
-        if failed.is_empty() && skipped.is_empty() {
-            return Ok(());
-        }
-        let mut summary = format!(
-            "{} of {} resources did not land",
-            failed.len() + skipped.len(),
-            jobs.len()
-        );
-        if !skipped.is_empty() {
-            summary.push_str(&format!(
-                "; skipped after a failure: {}",
-                skipped.join(", ")
-            ));
-        }
-        Err(BunsenError::from(Multiple::new(summary, failed)).context(name))
+        violations.into_result().context(name)
     }
 
     /// Without the `fetch` feature there is no network: not local is
@@ -1084,7 +1080,10 @@ mod tests {
                 serve_once,
             },
         },
-        errors::testing::not,
+        errors::{
+            Multiple,
+            testing::not,
+        },
     };
 
     fn cache_in(
@@ -1732,8 +1731,9 @@ mod tests {
         assert_eq!(cache.map_status(&map)["remote"], CacheStatus::Cached);
     }
 
-    /// One remote that cannot be had fails the load and is named by key;
-    /// the one that could be had is on disk.
+    /// One remote that cannot be had fails the load with its own error, under
+    /// frames of its key, the summary and the set; the one that could be had
+    /// is on disk. Two that cannot be had are a `Multiple` labelled by key.
     #[cfg(feature = "fetch")]
     #[test]
     fn test_load_names_the_key_that_did_not_land() {
@@ -1753,25 +1753,40 @@ mod tests {
             Some(ABC_SHA256),
             vec![url(&serve_once("live.bin", b"abc"))],
         );
-        let dead = res(
-            "dead",
-            Some(ABC_SHA256),
-            vec![url(&refused_url("dead.bin"))],
-        );
+        let dead = |key: &str| {
+            res(
+                key,
+                Some(ABC_SHA256),
+                vec![url(&refused_url(&format!("{key}.bin")))],
+            )
+        };
         let map = ResourceSet::new("m")
             .with_resource(live.clone())
-            .with_resource(dead);
+            .with_resource(dead("dead"));
 
         let err = cache.load(&map).unwrap_err();
-        ErrorMatcher::new()
-            .display(text::eq("m: 1 of 2 resources did not land"))
-            .details_contains("dead: ")
-            .details(not(text::contains("live:")))
-            .cause(predicate("one member, dead", |c: &Multiple| {
-                c.members.len() == 1 && c.members[0].0 == "dead"
+        ErrorMatcher::transient()
+            .display(text::starts_with(
+                "m: not every remote resource landed: dead: could not fetch ",
+            ))
+            .display(not(text::contains("live")))
+            .assert(&err);
+        assert!(err.find::<Multiple>().is_none());
+        assert!(cache.resource_path(&live).unwrap().is_file());
+
+        let map = ResourceSet::new("m")
+            .with_resource(dead("a"))
+            .with_resource(dead("b"));
+        let err = cache.load(&map).unwrap_err();
+        ErrorMatcher::transient()
+            .display(text::eq("m: not every remote resource landed"))
+            .report_contains("  | a:\n  |   error[Transient/Environment]: http://")
+            .report_contains("  | b:\n  |   error[Transient/Environment]: http://")
+            .report_contains("  |     while could not fetch ")
+            .cause(predicate("members a and b", |c: &Multiple| {
+                c.members.iter().map(|(k, _)| k.as_str()).eq(["a", "b"])
             }))
             .assert(&err);
-        assert!(cache.resource_path(&live).unwrap().is_file());
     }
 
     /// Offline, a resource set with a remote resource is not found, and the

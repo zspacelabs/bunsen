@@ -50,8 +50,9 @@ An error prints two ways:
   then the message. Use it in log lines and status text.
 - **The report** ([`report`](bunsen::errors::BunsenError::report), `{:#}`,
   or `Debug`) is the whole story: the category and blame, the message and
-  where it was built, the details, each blame change, each frame with its
-  source location, the cause chain, the help, and a backtrace for a bug.
+  where it was built, the details, an aggregate's members as a tree (each
+  member's own report under its label), each blame change, each frame with
+  its source location, the cause chain, the help, and a backtrace for a bug.
   Print it wherever a person will debug the failure.
 
 `main() -> BunsenResult<()>` prints the report on failure, because Rust

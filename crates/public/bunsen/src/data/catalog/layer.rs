@@ -95,18 +95,16 @@ impl BunsenCatalogLayer {
             );
         }
         flatten(&document.entries, None, &mut entries, &mut errors);
-        if errors.is_empty() {
-            Ok(Self {
-                label,
-                path,
-                document,
-                entries,
-            })
-        } else {
-            Err(catalog_errors(
-                errors.into_iter().map(|e| e.in_layer(&label)).collect(),
-            ))
-        }
+        catalog_errors(
+            format!("the catalog `{label}` is not valid"),
+            errors.into_iter().map(|e| e.in_layer(&label)).collect(),
+        )?;
+        Ok(Self {
+            label,
+            path,
+            document,
+            entries,
+        })
     }
 
     /// The label the layer was loaded under.

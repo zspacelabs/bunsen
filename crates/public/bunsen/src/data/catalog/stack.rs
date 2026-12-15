@@ -230,15 +230,13 @@ impl BunsenCatalogStack {
             )
             .in_layer(&label));
         }
-        let case_errors = self.check_case(&layer);
-        if !case_errors.is_empty() {
-            return Err(catalog_errors(
-                case_errors
-                    .into_iter()
-                    .map(|e| e.in_layer(&label))
-                    .collect(),
-            ));
-        }
+        catalog_errors(
+            format!("the catalog `{label}` is not valid"),
+            self.check_case(&layer)
+                .into_iter()
+                .map(|e| e.in_layer(&label))
+                .collect(),
+        )?;
         let mut next = self.clone();
         next.layers.push(layer);
         let mut errors = next.apply_top();
@@ -252,14 +250,12 @@ impl BunsenCatalogStack {
             let recorded = next.recording.borrow_mut().take().unwrap_or_default();
             next.resolved.extend(recorded);
         }
-        if errors.is_empty() {
-            *self = next;
-            Ok(())
-        } else {
-            Err(catalog_errors(
-                errors.into_iter().map(|e| e.in_layer(&label)).collect(),
-            ))
-        }
+        catalog_errors(
+            format!("the catalog `{label}` is not valid"),
+            errors.into_iter().map(|e| e.in_layer(&label)).collect(),
+        )?;
+        *self = next;
+        Ok(())
     }
 
     /// Parses `yaml` and [`push`](Self::push)es it.

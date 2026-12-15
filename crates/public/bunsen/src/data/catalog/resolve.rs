@@ -723,9 +723,7 @@ impl BunsenCatalogStack {
             }
         }
 
-        if !errors.is_empty() {
-            return Err(catalog_errors(errors));
-        }
+        catalog_errors(format!("the build `{name}` does not resolve"), errors)?;
         Ok(ResolvedBuild {
             name: name.clone(),
             aliases: self.aliases_of(name),
@@ -786,8 +784,15 @@ impl BunsenCatalogStack {
                 set: &l.class.presets,
             })
             .collect();
-        let presets = ResolvedPresetSet::fold(&links, &|l, a| self.axis_info(l.owner, a))
-            .map_err(|found| catalog_errors(found.into_iter().map(|e| e.at(name)).collect()))?;
+        let presets = ResolvedPresetSet::fold(&links, &|l, a| self.axis_info(l.owner, a)).map_err(
+            |found| {
+                catalog_errors(
+                    format!("the presets of `{name}` do not fold"),
+                    found.into_iter().map(|e| e.at(name)).collect(),
+                )
+                .expect_err("a fold that fails finds a problem")
+            },
+        )?;
         let mut tags: BTreeMap<CatalogName, ResolvedTag> = BTreeMap::new();
         for link in &chain {
             for (tag, value) in &link.class.tags {

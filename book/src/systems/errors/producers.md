@@ -80,7 +80,10 @@ A message is one line, written for a person: what went wrong, naming the
 thing it went wrong with. Evidence goes in the
 [details](bunsen::errors::BunsenError::with_details): the values that
 differ, the config that was rejected, the shards that are missing. Details
-print only in the report.
+print only in the report. Failures that are themselves errors (the shards
+that did not land, each with its own reason) are not details: collect them
+with a [`Violations`](bunsen::errors::Violations), and the report prints each
+one's own report (see [Aggregates](./handlers.md#aggregates)).
 
 This split keeps log lines readable and test expectations stable. A
 `{:#?}` dump in a message breaks both.

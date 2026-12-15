@@ -39,10 +39,12 @@ category and cause together:
 - Anything else, such as `Refused` or `Sys`, stops the loop. No other mirror
   would help.
 
-If every mirror fails, the loop returns one error that holds each mirror's
-error, labelled by URL. Outside the cache, a consumer sees only the category
-and blame of that aggregate: it is `Transient` only if every mirror was
-unavailable, so a generic retry happens only when a retry could help.
+If every mirror fails, the loop reports them under the summary "could not
+fetch" the file: one mirror's error as itself, several as one error that holds
+each mirror's error, each naming its URL. Outside the cache, a consumer sees
+only the category and blame of that aggregate: it is `Transient` only if every
+mirror was unavailable, so a generic retry happens only when a retry could
+help.
 
 ## Defining a cause type
 
@@ -67,14 +69,44 @@ The shared cause types in [`bunsen::errors`], such as
 
 ## Aggregates
 
-A batch reports its failures as one error with a
-[`Multiple`](bunsen::errors::Multiple) cause, whose members are the
-`BunsenError`s themselves, each labelled. The aggregate's category and blame
-are one member's pair: the members' shared pair when they all agree, and
-otherwise the most extreme member's, a bunsen bug first. A blame change on
-the aggregate changes its own pair, not its members'. A specialist reads each
-member's category and cause, for example to retry only the parts of a batch
-that can succeed.
+A batch that goes on past its first failure records each one against its
+subject in a [`Violations`](bunsen::errors::Violations), and reports them with
+[`Multiple::collect`](bunsen::errors::Multiple::collect), under a summary the
+caller writes: what the batch could not do, with no count in it. One collapse
+rule applies everywhere:
+
+- no failure is `Ok(())`;
+- one failure is that error itself, under frames of its subject and the
+  summary, with its own category, blame and cause;
+- more are one error with a [`Multiple`](bunsen::errors::Multiple) cause,
+  whose members are the `BunsenError`s themselves, each labelled by its
+  subject, and whose message is the summary.
+
+The aggregate's category and blame are one member's pair: the members' shared
+pair when they all agree, and otherwise the most extreme member's, a bunsen
+bug first. A blame change on the aggregate changes its own pair, not its
+members'. A specialist reads each member's category and cause, for example to
+retry only the parts of a batch that can succeed.
+
+The report prints the aggregate as a tree: each member's label, then the
+member's own report indented under it, so the reasons of a nested batch (the
+mirrors of each file of a resource set) reach the reader:
+
+```text
+error[Transient/Environment]: not every remote resource landed
+  at src/data/resources/cache.rs:1022:20
+  | weights:
+  |   error[Transient/Environment]: could not fetch /cache/model.safetensors
+  |     at src/data/cache/disk_cache.rs:385:19
+  |     | error[Transient/Environment]: https://a/model.safetensors: 503
+  |     |   at src/data/cache/fetch.rs:276:53
+  |     | error[Transient/Environment]: https://b/model.safetensors: timed out
+  |     |   at src/data/cache/fetch.rs:276:53
+  | config:
+  |   error[Transient/Environment]: skipped: an earlier failure stopped the batch
+  |     at src/data/resources/cache.rs:1001:25
+  while whisper (src/data/resources/cache.rs:1022:34)
+```
 
 ## Keep the chain intact
 

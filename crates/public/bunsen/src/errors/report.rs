@@ -1,5 +1,6 @@
 //! `Report`: the full, multi-line form of a `BunsenError`.
 
+use alloc::format;
 use core::{
     error::Error,
     fmt,
@@ -11,6 +12,7 @@ use crate::errors::{
     BunsenBlame,
     BunsenError,
     BunsenErrorCategory,
+    Multiple,
 };
 
 /// The full, multi-line form of a [`BunsenError`], from
@@ -20,6 +22,7 @@ use crate::errors::{
 /// error[Malformed/Resource]: 51864 is not a Whisper vocabulary size
 ///   at src/kits/speech/asr/whisper/driver/whisper_token_layout.rs:228:13
 ///   | <the error's details>
+///   | <a Multiple's members: each one's label, and its report under it>
 ///   blame Caller -> User at src/data/builds/deferred.rs:122:9 (passed)
 ///   while token layout (src/kits/speech/asr/whisper/pretrained/construct.rs:308:17)
 ///   | <the frame's details>
@@ -37,17 +40,48 @@ use crate::errors::{
 /// [`with_blame`](crate::errors::BunsenError::with_blame), `(passed)` by
 /// [`blame_passed`](crate::errors::BunsenError::blame_passed).
 ///
+/// An error whose cause is a [`Multiple`] prints it as a tree, after its
+/// details: each member's label on a line of its own (none for an empty
+/// label), then the member's own report indented under it, a nested
+/// `Multiple` one level further in. A member's backtrace is not printed; read
+/// it from the member.
+///
+/// ```text
+/// error[Transient/Environment]: not every remote resource landed
+///   at src/data/resources/cache.rs:1022:20
+///   | weights:
+///   |   error[Transient/Environment]: could not fetch /cache/model.safetensors
+///   |     at src/data/cache/disk_cache.rs:385:19
+///   |     | error[Transient/Environment]: https://a/model.safetensors: 503
+///   |     |   at src/data/cache/fetch.rs:276:53
+///   |     | error[Transient/Environment]: https://b/model.safetensors: timed out
+///   |     |   at src/data/cache/fetch.rs:276:53
+///   | config:
+///   |   error[Transient/Environment]: skipped: an earlier failure stopped the batch
+///   |     at src/data/resources/cache.rs:1001:25
+///   while whisper (src/data/resources/cache.rs:1022:34)
+/// ```
+///
 /// The frames read innermost first: each `while` line is one layer further
 /// out. The report is a logical traceback: it names the layers that added
 /// context, with their source locations, works in release builds, and
 /// travels with the error across threads.
 pub struct Report<'a> {
     error: &'a BunsenError,
+    /// A member of a `Multiple`: printed without its backtrace.
+    #[cfg_attr(
+        not(feature = "std"),
+        allow(dead_code, reason = "only the backtrace, which needs `std`, reads it")
+    )]
+    member: bool,
 }
 
 impl<'a> Report<'a> {
     pub(crate) fn new(error: &'a BunsenError) -> Self {
-        Self { error }
+        Self {
+            error,
+            member: false,
+        }
     }
 }
 
@@ -71,14 +105,44 @@ fn write_details(
     f: &mut fmt::Formatter<'_>,
     details: &str,
 ) -> fmt::Result {
-    for line in details.lines() {
+    write_gutter(f, "", details)
+}
+
+/// Each line of `text` behind the details gutter, `"  | "`, then `indent`.
+fn write_gutter(
+    f: &mut fmt::Formatter<'_>,
+    indent: &str,
+    text: &str,
+) -> fmt::Result {
+    for line in text.lines() {
+        writeln!(f)?;
         if line.is_empty() {
-            writeln!(f)?;
             write!(f, "  |")?;
         } else {
-            writeln!(f)?;
-            write!(f, "  | {line}")?;
+            write!(f, "  | {indent}{line}")?;
         }
+    }
+    Ok(())
+}
+
+/// The tree of a `Multiple`: each member's label, then its report indented
+/// under it; a member with an empty label is not indented.
+fn write_members(
+    f: &mut fmt::Formatter<'_>,
+    multiple: &Multiple,
+) -> fmt::Result {
+    for (label, member) in &multiple.members {
+        let indent = if label.is_empty() {
+            ""
+        } else {
+            write_gutter(f, "", &format!("{label}:"))?;
+            "  "
+        };
+        let report = Report {
+            error: member,
+            member: true,
+        };
+        write_gutter(f, indent, &format!("{report}"))?;
     }
     Ok(())
 }
@@ -99,6 +163,9 @@ impl fmt::Display for Report<'_> {
         write!(f, "  at {}", e.location())?;
         if let Some(details) = e.details() {
             write_details(f, details)?;
+        }
+        if let Some(multiple) = e.cause().and_then(|c| c.downcast_ref::<Multiple>()) {
+            write_members(f, multiple)?;
         }
         for change in e.blame_changes() {
             writeln!(f)?;
@@ -129,7 +196,8 @@ impl fmt::Display for Report<'_> {
             write!(f, "help: {help}")?;
         }
         #[cfg(feature = "std")]
-        if e.is_bug()
+        if !self.member
+            && e.is_bug()
             && let Some(backtrace) = e.backtrace()
             && backtrace.status() == BacktraceStatus::Captured
         {
@@ -152,11 +220,38 @@ impl fmt::Debug for Report<'_> {
 #[cfg(test)]
 mod tests {
     use alloc::{
-        format,
+        string::{
+            String,
+            ToString,
+        },
+        vec,
         vec::Vec,
     };
 
     use super::*;
+
+    /// The report with each location (an `at <file>` line, a frame's
+    /// `(<file>)`) replaced by `<at>`, so a test can pin the rest.
+    fn without_locations(report: &str) -> String {
+        report
+            .lines()
+            .map(|line| {
+                let body = line.trim_start_matches([' ', '|']);
+                let gutter = &line[..line.len() - body.len()];
+                if body.starts_with("at ") {
+                    format!("{gutter}at <at>")
+                } else if let Some(i) = line.rfind(" (")
+                    && line.ends_with(')')
+                    && line[i..].contains(".rs:")
+                {
+                    format!("{} (<at>)", &line[..i])
+                } else {
+                    line.to_string()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
 
     /// The report prints the category, blame and message, the location, the
     /// details, each blame change, then each frame with its details; the
@@ -228,5 +323,63 @@ mod tests {
             "{report}"
         );
         assert!(report.contains(" (set)"), "{report}");
+    }
+
+    /// A `Multiple` prints as a tree after the details: each member's label,
+    /// then its own report indented under it, a nested `Multiple` one level
+    /// further in; an empty label prints no line and no indent. The one-line
+    /// `Display` is the summary.
+    #[test]
+    fn test_multiple_tree() {
+        let mirrors = Multiple::collect(
+            "could not fetch model.bin",
+            vec![
+                (String::new(), BunsenError::transient("https://a: 503")),
+                (
+                    String::new(),
+                    BunsenError::transient("https://b: timed out").context("streaming"),
+                ),
+            ],
+        )
+        .unwrap_err();
+        let e = Multiple::collect(
+            "could not fetch the remote resources",
+            vec![
+                ("weights".to_string(), mirrors),
+                (
+                    "config".to_string(),
+                    BunsenError::malformed("not JSON")
+                        .with_details("line 1: `{`")
+                        .with_help("delete the file"),
+                ),
+            ],
+        )
+        .unwrap_err()
+        .with_details("set: whisper")
+        .context("loading whisper");
+        assert_eq!(
+            e.to_string(),
+            "loading whisper: could not fetch the remote resources"
+        );
+        assert_eq!(
+            without_locations(&format!("{e:#}")),
+            "error[Malformed/Resource]: could not fetch the remote resources\n\
+             \x20 at <at>\n\
+             \x20 | set: whisper\n\
+             \x20 | weights:\n\
+             \x20 |   error[Transient/Environment]: could not fetch model.bin\n\
+             \x20 |     at <at>\n\
+             \x20 |     | error[Transient/Environment]: https://a: 503\n\
+             \x20 |     |   at <at>\n\
+             \x20 |     | error[Transient/Environment]: https://b: timed out\n\
+             \x20 |     |   at <at>\n\
+             \x20 |     |   while streaming (<at>)\n\
+             \x20 | config:\n\
+             \x20 |   error[Malformed/Resource]: not JSON\n\
+             \x20 |     at <at>\n\
+             \x20 |     | line 1: `{`\n\
+             \x20 |   help: delete the file\n\
+             \x20 while loading whisper (<at>)"
+        );
     }
 }
