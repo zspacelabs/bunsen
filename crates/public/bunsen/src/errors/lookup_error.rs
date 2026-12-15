@@ -17,7 +17,7 @@ use core::{
 use std::path::Path;
 
 use crate::errors::{
-    BunsenError,
+    BunsenCause,
     BunsenErrorCategory,
 };
 
@@ -80,6 +80,11 @@ pub enum LookupProblem {
 
 /// A key did not resolve: the cause of an
 /// [`Absent`](BunsenErrorCategory::Absent) error.
+///
+/// As a [`BunsenCause`], its category is `Absent`, at that category's default
+/// blame, the [`User`](crate::errors::BunsenBlame::User)'s: a name someone
+/// asked for. A key the program built itself that misses is set to the
+/// [`Caller`](crate::errors::BunsenBlame::Caller)'s at its site.
 ///
 /// The key may name an entry in an in-process table, a file, or a URL; the
 /// [`namespace`](Self::namespace) says which and the
@@ -299,16 +304,32 @@ impl Error for LookupError {
     }
 }
 
-impl From<LookupError> for BunsenError {
-    #[track_caller]
-    fn from(error: LookupError) -> Self {
-        BunsenError::from_cause(BunsenErrorCategory::Absent, error)
+impl BunsenCause for LookupError {
+    fn category(&self) -> BunsenErrorCategory {
+        BunsenErrorCategory::Absent
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::errors::{
+        BunsenBlame,
+        BunsenError,
+    };
+
+    /// A `LookupError` converts to an `Absent` blamed on the user, with no
+    /// details (the candidates are in its line), that still carries it.
+    #[test]
+    fn test_cause() {
+        let e = BunsenError::from(
+            LookupError::missing("resource", "weights").with_candidates(["config"]),
+        );
+        assert_eq!(e.category(), BunsenErrorCategory::Absent);
+        assert_eq!(e.blame(), BunsenBlame::User);
+        assert_eq!(e.details(), None);
+        assert_eq!(e.find::<LookupError>().unwrap().key, "weights");
+    }
 
     /// The table forms print `no <what> "<name>"`, `duplicate <what> "<name>"`,
     /// and `<what> <index> is out of range; there are <count>`.

@@ -155,26 +155,31 @@
 //! takes a [`LookupError`] (as the `LookupError`'s `into()` does), and
 //! [`other`](BunsenError::other) a foreign error. [`with_details`](BunsenError::with_details) adds the evidence.
 //!
-//! A typed cause carries the facts a caller may want to read. The shared
-//! cause types convert with `From`, and pick their own category:
+//! A typed cause carries the facts a caller may want to read. A cause type
+//! that knows what error it is implements [`BunsenCause`]: its
+//! [`category`](BunsenCause::category), its
+//! [`blame`](BunsenCause::blame) (the category's default unless it says
+//! otherwise), and its multi-line [`details`](BunsenCause::details). Every
+//! `BunsenCause` converts with `From`, so `?` and `.into()` build the error:
+//! the cause's `Display` is the message, its pair and details are the
+//! error's, and the cause stays reachable with [`find`](BunsenError::find).
+//! The shared cause types are `BunsenCause`s:
 //!
 //! | Cause | Category | Use |
 //! |-------|----------|-----|
 //! | [`ConstraintError`] | `Constraint` | a value broke a [`Rule`]: zero, out of range, not a multiple, two fields that disagree |
 //! | [`LookupError`] | `Absent` | a key did not resolve, with the keys there are |
 //! | [`DigestMismatch`] | `Mismatch` | bytes are not what was pinned |
-//! | [`ValueMismatch`] | `Mismatch` | a verification found values that differ |
-//! | [`SlicingError`] | `Constraint` | slices that do not fit a shape |
+//! | [`ValueMismatch`] | `Mismatch` | a verification found values that differ; they are the details |
+//! | [`SlicingError`] | `Constraint` | slices that do not fit a shape; the shape and slices are the details |
 //! | [`FeatureMissing`] | `Unsupported`, blamed on the `Caller` | a request needs a cargo feature this build lacks |
-//! | [`Multiple`] | one member's pair | several failures as one |
+//! | [`Multiple`] | one member's pair | several failures as one; one line per member is the details |
 //!
-//! A [`ParseError`] has no category of its own: the site says whether the
-//! text was outside data (`Malformed`) or a value breaking a rule
-//! (`Constraint`, blamed on whoever supplied it), with
+//! A [`ParseError`] has no category of its own, so it is not a `BunsenCause`:
+//! the site says whether the text was outside data (`Malformed`) or a value
+//! breaking a rule (`Constraint`, blamed on whoever supplied it), with
 //! [`from_cause`](BunsenError::from_cause). `from_cause` builds an error of
-//! any category from any cause, with the cause's `Display` as the message;
-//! [`from_detailed`](BunsenError::from_detailed) does the same for a
-//! [`Detailed`] cause, whose details become the error's.
+//! any category from any cause, with the cause's `Display` as the message.
 //! [`with_cause`](BunsenError::with_cause) attaches a cause under a message of
 //! the error's own.
 //!
@@ -282,10 +287,26 @@
 //! cause type it knows, with [`find`](BunsenError::find), which walks the
 //! cause chain. The cache's mirror loop is one: a download whose digest does
 //! not match is a `Mismatch` to everyone else, but to the cache its
-//! `DigestMismatch` from a download says "try the next mirror". A subsystem
-//! that needs such handling defines its own cause type, with a
-//! `From<Cause> for BunsenError` that picks the category from the variant, so
-//! category and cause cannot disagree.
+//! `DigestMismatch` from a download says "try the next mirror".
+//!
+//! ## Writing a cause type
+//!
+//! A subsystem, in bunsen or downstream, whose failures a caller may act on
+//! defines its own cause type, next to the code that raises it:
+//!
+//! - it implements `Error` (a one-line `Display`, which becomes the message)
+//!   and [`BunsenCause`], whose `category` (and `blame`, where it is not the
+//!   category's default) is chosen from the value in one place, so category and
+//!   cause cannot disagree, and `?` builds the error;
+//! - evidence with more to say than one line is its `details`;
+//! - it is public, `#[non_exhaustive]`, and named in the `# Errors` sections of
+//!   the functions that return it.
+//!
+//! The category set is closed: a cause type is how a subsystem names failures
+//! of its own. A type that implements `BunsenCause` cannot also have a `From`
+//! of its own into `BunsenError`; a cause whose error is more than its pair and
+//! details (one that becomes a different cause, or gains a frame) keeps a
+//! hand-written `From` and does not implement the trait.
 //!
 //! Keep the chain intact: add context with `context`, never by formatting an
 //! error into a new message, and hold the members of an aggregate as
@@ -373,10 +394,10 @@
 pub mod testing;
 
 mod blame;
+mod bunsen_cause;
 mod bunsen_error;
 mod category;
 mod constraint_error;
-mod detailed;
 mod digest_mismatch;
 mod feature_missing;
 #[cfg(feature = "std")]
@@ -391,10 +412,10 @@ mod slicing_error;
 mod value_mismatch;
 
 pub use blame::*;
+pub use bunsen_cause::*;
 pub use bunsen_error::*;
 pub use category::*;
 pub use constraint_error::*;
-pub use detailed::*;
 pub use digest_mismatch::*;
 pub use feature_missing::*;
 #[cfg(feature = "std")]

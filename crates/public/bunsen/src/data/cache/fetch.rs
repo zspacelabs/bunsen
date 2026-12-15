@@ -30,7 +30,9 @@ use crate::errors::{
 /// reads this cause with [`BunsenError::find`] to tell a mirror that is down
 /// from one that served the wrong bytes.
 ///
-/// The kind comes from the variant, through `From`:
+/// The category comes from the variant, through its own `From` (it is not a
+/// [`BunsenCause`](crate::errors::BunsenCause): a failure that is a lookup
+/// becomes a [`LookupError`] cause, with this failure under it):
 ///
 /// - [`Status`](Self::Status) 401, 403, 404 and 410 are an
 ///   [`Absent`](BunsenErrorCategory::Absent) whose [`LookupError`]

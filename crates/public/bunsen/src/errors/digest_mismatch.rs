@@ -4,7 +4,7 @@ use alloc::string::String;
 use core::fmt;
 
 use crate::errors::{
-    BunsenError,
+    BunsenCause,
     BunsenErrorCategory,
 };
 
@@ -25,7 +25,7 @@ pub enum DigestOrigin {
 
 /// Bytes are not what was pinned: their sha256 is not the expected digest.
 ///
-/// Its category, through `From`, is
+/// As a [`BunsenCause`], its category is
 /// [`Mismatch`](BunsenErrorCategory::Mismatch), blamed on the
 /// [`Resource`](crate::errors::BunsenBlame::Resource). A cache with more
 /// than one source reads the [`origin`](Self::origin) to try another.
@@ -82,9 +82,36 @@ impl fmt::Display for DigestMismatch {
 
 impl core::error::Error for DigestMismatch {}
 
-impl From<DigestMismatch> for BunsenError {
-    #[track_caller]
-    fn from(error: DigestMismatch) -> Self {
-        BunsenError::from_cause(BunsenErrorCategory::Mismatch, error)
+impl BunsenCause for DigestMismatch {
+    fn category(&self) -> BunsenErrorCategory {
+        BunsenErrorCategory::Mismatch
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::errors::{
+        BunsenBlame,
+        BunsenError,
+    };
+
+    /// A `DigestMismatch` converts to a `Mismatch` blamed on the resource,
+    /// with no details, that still carries it.
+    #[test]
+    fn test_cause() {
+        let mismatch = DigestMismatch::new(
+            "weights.bin",
+            DigestOrigin::Download {
+                url: "https://a/weights.bin".into(),
+            },
+            "aa",
+            "bb",
+        );
+        let e = BunsenError::from(mismatch.clone());
+        assert_eq!(e.category(), BunsenErrorCategory::Mismatch);
+        assert_eq!(e.blame(), BunsenBlame::Resource);
+        assert_eq!(e.details(), None);
+        assert_eq!(e.find::<DigestMismatch>(), Some(&mismatch));
     }
 }

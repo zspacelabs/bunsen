@@ -5,19 +5,16 @@ use alloc::{
     string::String,
     vec::Vec,
 };
-use core::{
-    fmt::{
-        self,
-        Write,
-    },
-    panic::Location,
+use core::fmt::{
+    self,
+    Write,
 };
 
 use crate::errors::{
     BunsenBlame,
+    BunsenCause,
     BunsenError,
     BunsenErrorCategory,
-    Detailed,
     report::Pair,
 };
 
@@ -25,11 +22,11 @@ use crate::errors::{
 /// the mirrors that all failed, the violations of a contract.
 ///
 /// Each member is a labelled [`BunsenError`], kept whole, so a specialist can
-/// read each member's category, blame and cause. It is [`Detailed`]: one line
-/// per member.
+/// read each member's category, blame and cause. Its
+/// [details](BunsenCause::details) are one line per member.
 ///
-/// Its category and blame, through `From`, are one member's pair, never mixed
-/// (see [`pair`](Self::pair)). A blame change on the error it becomes changes
+/// As a [`BunsenCause`], its category and blame are one member's pair, never
+/// mixed (see [`pair`](Self::pair)). A blame change on the error it becomes changes
 /// the aggregate's own blame; its members keep theirs.
 #[non_exhaustive]
 #[derive(Clone, Debug)]
@@ -92,7 +89,15 @@ impl fmt::Display for Multiple {
 
 impl core::error::Error for Multiple {}
 
-impl Detailed for Multiple {
+impl BunsenCause for Multiple {
+    fn category(&self) -> BunsenErrorCategory {
+        self.pair().0
+    }
+
+    fn blame(&self) -> BunsenBlame {
+        self.pair().1
+    }
+
     fn details(&self) -> Option<Cow<'_, str>> {
         if self.members.is_empty() {
             return None;
@@ -109,14 +114,6 @@ impl Detailed for Multiple {
             );
         }
         Some(Cow::Owned(text))
-    }
-}
-
-impl From<Multiple> for BunsenError {
-    #[track_caller]
-    fn from(error: Multiple) -> Self {
-        let (category, blame) = error.pair();
-        BunsenError::from_detailed_blamed(category, blame, error, Location::caller())
     }
 }
 
@@ -224,5 +221,17 @@ mod tests {
                  https://b: [Transient/Environment] 503"
             )
         );
+        assert_eq!(e.find::<Multiple>().unwrap().members.len(), 2);
+    }
+
+    /// With no members, a `Multiple` is `Other` with no blame and no
+    /// details.
+    #[test]
+    fn test_empty() {
+        let e = BunsenError::from(Multiple::new("nothing failed", vec![]));
+        assert_eq!(e.category(), BunsenErrorCategory::Other);
+        assert_eq!(e.blame(), BunsenBlame::Unknown);
+        assert_eq!(e.details(), None);
+        assert!(e.find::<Multiple>().unwrap().members.is_empty());
     }
 }

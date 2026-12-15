@@ -1,19 +1,16 @@
 //! `FeatureMissing`: a request needs a cargo feature this build lacks.
 
-use core::{
-    fmt,
-    panic::Location,
-};
+use core::fmt;
 
 use crate::errors::{
     BunsenBlame,
-    BunsenError,
+    BunsenCause,
     BunsenErrorCategory,
 };
 
 /// A valid request needs a cargo feature this build was compiled without.
 ///
-/// Its category, through `From`, is
+/// As a [`BunsenCause`], its category is
 /// [`Unsupported`](BunsenErrorCategory::Unsupported), blamed on the
 /// [`Caller`](BunsenBlame::Caller): the code that built bunsen chose its
 /// features, and building again with [`feature`](Self::feature) is the
@@ -65,14 +62,33 @@ impl fmt::Display for FeatureMissing {
 
 impl core::error::Error for FeatureMissing {}
 
-impl From<FeatureMissing> for BunsenError {
-    #[track_caller]
-    fn from(error: FeatureMissing) -> Self {
-        BunsenError::from_cause_blamed(
-            BunsenErrorCategory::Unsupported,
-            BunsenBlame::Caller,
-            error,
-            Location::caller(),
-        )
+impl BunsenCause for FeatureMissing {
+    fn category(&self) -> BunsenErrorCategory {
+        BunsenErrorCategory::Unsupported
+    }
+
+    fn blame(&self) -> BunsenBlame {
+        BunsenBlame::Caller
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::errors::BunsenError;
+
+    /// A `FeatureMissing` converts to an `Unsupported` blamed on the caller,
+    /// not a bug, with no details, that still carries it.
+    #[test]
+    fn test_cause() {
+        let e = BunsenError::from(FeatureMissing::new("tokenizer"));
+        assert_eq!(e.category(), BunsenErrorCategory::Unsupported);
+        assert_eq!(e.blame(), BunsenBlame::Caller);
+        assert!(!e.is_bug());
+        assert_eq!(e.details(), None);
+        assert_eq!(
+            e.find::<FeatureMissing>(),
+            Some(&FeatureMissing::new("tokenizer"))
+        );
     }
 }

@@ -19,7 +19,6 @@ use crate::errors::{
     BlameChangeMode,
     BunsenBlame,
     BunsenErrorCategory,
-    Detailed,
     Frame,
     LookupError,
     ParseError,
@@ -217,6 +216,10 @@ impl BunsenError {
     /// An error of `category`, at its default blame, built from `cause`: the
     /// cause's `Display` is the message.
     ///
+    /// For a cause that does not choose its own category: a
+    /// [`BunsenCause`](crate::errors::BunsenCause) converts with `From`
+    /// instead.
+    ///
     /// The cause stays reachable with [`find`](Self::find). Since the
     /// message already says what the cause says,
     /// [`source`](Error::source) skips the cause and returns the cause's own
@@ -255,39 +258,6 @@ impl BunsenError {
             true,
             location,
         )
-    }
-
-    /// [`from_cause`](Self::from_cause) for a cause that implements
-    /// [`Detailed`]: its details become the error's details.
-    #[track_caller]
-    pub fn from_detailed<C>(
-        category: BunsenErrorCategory,
-        cause: C,
-    ) -> Self
-    where
-        C: Error + Detailed + Send + Sync + 'static,
-    {
-        Self::from_detailed_blamed(
-            category,
-            category.default_blame(),
-            cause,
-            Location::caller(),
-        )
-    }
-
-    pub(crate) fn from_detailed_blamed<C>(
-        category: BunsenErrorCategory,
-        blame: BunsenBlame,
-        cause: C,
-        location: &'static Location<'static>,
-    ) -> Self
-    where
-        C: Error + Detailed + Send + Sync + 'static,
-    {
-        let details = cause.details().map(|d| Cow::Owned(d.into_owned()));
-        let mut error = Self::from_cause_blamed(category, blame, cause, location);
-        error.inner_mut().details = details;
-        error
     }
 
     /// Attaches `cause`, replacing any cause the error had.

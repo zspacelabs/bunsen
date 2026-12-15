@@ -29,6 +29,7 @@ use crate::{
     },
     errors::{
         BunsenBlame,
+        BunsenCause,
         BunsenError,
         BunsenErrorCategory,
         BunsenResult,
@@ -63,8 +64,10 @@ use crate::{
 /// A checkpoint scanned to a geometry other than the one its model
 /// promises: the files at a name are not the model the name claims.
 ///
-/// The cause of the [`Malformed`](BunsenErrorCategory::Malformed)
-/// error [`WhisperConstructConfig::scan`] (and so
+/// As a [`BunsenCause`], it is the cause of the
+/// [`Malformed`](BunsenErrorCategory::Malformed) error, blamed on the
+/// [`Resource`](BunsenBlame::Resource), that
+/// [`WhisperConstructConfig::scan`] (and so
 /// [`plan`](ConstructInit::plan)) returns for it. A caller that wants to tell
 /// this apart from a checkpoint it could not read at all finds it with
 /// [`BunsenError::find`]:
@@ -72,6 +75,7 @@ use crate::{
 /// ```
 /// use bunsen::{
 ///     errors::{
+///         BunsenBlame,
 ///         BunsenError,
 ///         BunsenErrorCategory,
 ///     },
@@ -87,6 +91,8 @@ use crate::{
 ///     WhisperGeometry::openai(80, 51865, 512, 6, 6),
 /// ));
 /// assert_eq!(e.category(), BunsenErrorCategory::Malformed);
+/// assert_eq!(e.blame(), BunsenBlame::Resource);
+/// assert_eq!(e.details(), None);
 /// let mismatch = e.find::<GeometryMismatch>().unwrap();
 /// assert_eq!(mismatch.model, "catalog:openai/tiny");
 /// ```
@@ -131,10 +137,9 @@ impl fmt::Display for GeometryMismatch {
 
 impl Error for GeometryMismatch {}
 
-impl From<GeometryMismatch> for BunsenError {
-    #[track_caller]
-    fn from(error: GeometryMismatch) -> Self {
-        BunsenError::from_cause(BunsenErrorCategory::Malformed, error)
+impl BunsenCause for GeometryMismatch {
+    fn category(&self) -> BunsenErrorCategory {
+        BunsenErrorCategory::Malformed
     }
 }
 
