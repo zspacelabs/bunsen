@@ -158,34 +158,6 @@ pub struct DetectedObject {
     pub outline: Option<Vec<Vec<[usize; 2]>>>,
 }
 
-/// A mask's pixels as an image of `frame` (`[height, width]`), each pixel
-/// `on` where set.
-fn mask_pixels<P: Copy + Default>(
-    mask: &InstanceMask,
-    on: P,
-) -> Vec<P> {
-    let mut pixels = vec![P::default(); mask.frame[0] * mask.frame[1]];
-    paint(&mut pixels, mask, on);
-    pixels
-}
-
-/// Sets `pixels` (a row-major image of `mask`'s frame) to `value` where
-/// `mask` is set.
-fn paint<P: Copy>(
-    pixels: &mut [P],
-    mask: &InstanceMask,
-    value: P,
-) {
-    let ([y0, x0], width) = (mask.origin, mask.frame[1]);
-    for (row, bits) in mask.span.rows().enumerate() {
-        for (col, &bit) in bits.iter().enumerate() {
-            if bit {
-                pixels[(y0 + row) * width + x0 + col] = value;
-            }
-        }
-    }
-}
-
 impl ImagesDetectRunCommand {
     /// Detects the images' objects and prints them.
     pub fn run(&self) -> BunsenResult<()> {
@@ -296,30 +268,14 @@ impl ImagesDetectRunCommand {
                 MaskOutput::Pngs => {
                     for (i, (mask, object)) in frames.iter().zip(&mut objects).enumerate() {
                         let path = dir.file(image, &format!(".{i}.png"));
-                        let [h, w] = mask.frame;
-                        let pixels = image::GrayImage::from_raw(
-                            w as u32,
-                            h as u32,
-                            mask_pixels(mask, 255u8),
-                        )
-                        .expect("a frame's pixels");
-                        write_png(pixels, &path)?;
+                        write_png(mask.to_dense().to_luma8(), &path)?;
                         object.mask = Some(path.display().to_string());
                     }
                 }
                 MaskOutput::LabelMap => {
-                    let [h, w] = image_frame(image, &frames)?;
-                    let mut pixels = vec![0u16; h * w];
-                    // The worst first, so the better of two overlapping wins.
-                    for (i, mask) in frames.iter().enumerate().rev() {
-                        paint(&mut pixels, mask, i as u16 + 1);
-                    }
+                    let frame = image_frame(image, &frames)?;
                     let path = dir.file(image, ".masks.png");
-                    let map = image::ImageBuffer::<image::Luma<u16>, _>::from_raw(
-                        w as u32, h as u32, pixels,
-                    )
-                    .expect("a frame's pixels");
-                    write_png(map, &path)?;
+                    write_png(InstanceMask::label_map(frame, &frames).to_luma16(), &path)?;
                     masks = Some(path.display().to_string());
                 }
                 MaskOutput::Polygons => unreachable!("polygons write no files"),
@@ -362,62 +318,33 @@ mod tests {
         }
     }
 
-    /// A mask's pixels land at its span in its frame; painting the worst
-    /// object first leaves the better on top where two overlap.
+    /// A written mask PNG reads back as its pixels, 255 where set; a label
+    /// map reads back as its labels.
     #[test]
-    fn test_mask_pixels_and_label_order() {
-        let a = mask([true, true, false, false, true, true]);
-        let b = mask([true, false, true, true, true, false]);
-        let pixels = mask_pixels(&a, 255u8);
-        assert_eq!(
-            pixels,
-            vec![
-                0, 0, 0, 0, 0, //
-                0, 255, 255, 0, 0, //
-                0, 0, 255, 255, 0, //
-                0, 0, 0, 0, 0,
-            ]
-        );
-        let mut labels = vec![0u16; 20];
-        for (i, m) in [&a, &b].iter().enumerate().rev() {
-            paint(&mut labels, m, i as u16 + 1);
-        }
-        assert_eq!(
-            labels,
-            vec![
-                0, 0, 0, 0, 0, //
-                0, 1, 1, 2, 0, //
-                0, 2, 1, 1, 0, //
-                0, 0, 0, 0, 0,
-            ]
-        );
-    }
-
-    /// A written mask PNG reads back as its pixels; a 16-bit label map keeps
-    /// its labels.
-    #[test]
-    fn test_write_png_round_trips() {
+    fn test_mask_files_round_trip() {
         let dir = tempfile::tempdir().unwrap();
-        let gray = dir.path().join("m.png");
-        let m = mask([true, false, true, false, true, false]);
-        write_png(
-            image::GrayImage::from_raw(5, 4, mask_pixels(&m, 255u8)).unwrap(),
-            &gray,
-        )
-        .unwrap();
+        let a = mask([true, false, true, false, true, false]);
+        let b = mask([false, true, true, true, false, false]);
+        let gray = dir.path().join("m.0.png");
+        write_png(a.to_dense().to_luma8(), &gray).unwrap();
         let back = image::open(&gray).unwrap().into_luma8();
-        assert_eq!(back.into_raw(), mask_pixels(&m, 255u8));
+        assert_eq!(back.dimensions(), (5, 4));
+        assert_eq!(
+            back.into_raw(),
+            a.to_dense()
+                .values()
+                .iter()
+                .map(|&set| if set { 255 } else { 0 })
+                .collect::<Vec<u8>>()
+        );
 
-        let labels = dir.path().join("l.png");
-        let values: Vec<u16> = (0..20).map(|i| i * 1000).collect();
-        write_png(
-            image::ImageBuffer::<image::Luma<u16>, _>::from_raw(5, 4, values.clone()).unwrap(),
-            &labels,
-        )
-        .unwrap();
+        let labels = dir.path().join("m.masks.png");
+        let map = InstanceMask::label_map([4, 5], &[&a, &b]);
+        write_png(map.to_luma16(), &labels).unwrap();
         assert_eq!(
             image::open(&labels).unwrap().into_luma16().into_raw(),
-            values
+            map.values()
         );
+        assert_eq!(map.get(1, 2), 2);
     }
 }

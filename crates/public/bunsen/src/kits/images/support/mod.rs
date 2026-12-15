@@ -32,6 +32,9 @@
 //! - [`source_map`]: a map over an image's pixels, one value per pixel,
 //!   [`SourceMap`](source_map::SourceMap): the dense drivers' depth maps, class
 //!   maps and instance masks.
+//! - `rendering` (feature `images`): a source map's pixels as an image: a float
+//!   map's levels and colour ramp, an index map's levels and palette, a set of
+//!   pixels, and a rendering blended over its image.
 //! - [`imagenet`]: `ImageNet`'s data by its catalog names: the label sets, and
 //!   the validation images, pulled from a gated Hub mirror and never shipped.
 //! - [`labels`]: a classifier's class labels,
@@ -50,6 +53,8 @@ pub mod imagenet;
 pub mod labels;
 #[cfg(feature = "store")]
 pub mod pretrained;
+#[cfg(feature = "images")]
+pub mod rendering;
 pub mod source_map;
 #[cfg(feature = "testing")]
 pub mod testing;
