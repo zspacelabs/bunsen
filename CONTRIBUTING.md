@@ -160,12 +160,13 @@ hand. Configuration lives in [`release-plz.toml`](release-plz.toml); the automat
 
 ### What gets released
 
-The nine published crates, in `crates/public/`, are versioned in **lockstep**: they share one version
+The ten published crates, in `crates/public/`, are versioned in **lockstep**: they share one version
 (`version_group = "bunsen"` in `release-plz.toml`, matching `version.workspace = true` in the root `Cargo.toml`):
 
 - `bunsen`
 - `bunsen-catalog` (the built-in catalog, which `cargo catalog update` writes)
 - `bunsen-contracts-macros`
+- `bunsen-errors` (the error model, without burn; `bunsen::errors` re-exports it)
 - `bunsen-fetch`
 - `bunsen-firehose`
 - `bunsen-firehose-image`

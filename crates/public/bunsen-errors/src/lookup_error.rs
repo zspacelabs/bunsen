@@ -16,7 +16,7 @@ use core::{
 #[cfg(feature = "std")]
 use std::path::Path;
 
-use crate::errors::{
+use crate::{
     BunsenCause,
     BunsenErrorCategory,
 };
@@ -78,9 +78,9 @@ pub enum LookupProblem {
 /// [`Absent`](BunsenErrorCategory::Absent) error.
 ///
 /// As a [`BunsenCause`], its category is `Absent`, at that category's default
-/// blame, the [`User`](crate::errors::BunsenBlame::User)'s: a name someone
+/// blame, the [`User`](crate::BunsenBlame::User)'s: a name someone
 /// asked for. A key the program built itself that misses is set to the
-/// [`Caller`](crate::errors::BunsenBlame::Caller)'s at its site.
+/// [`Caller`](crate::BunsenBlame::Caller)'s at its site.
 ///
 /// The key may name an entry in an in-process table, a file, or a URL; the
 /// [`namespace`](Self::namespace) says which and the
@@ -90,7 +90,7 @@ pub enum LookupProblem {
 /// or fetch failure underneath.
 ///
 /// ```
-/// use bunsen::errors::{
+/// use bunsen_errors::{
 ///     BunsenError,
 ///     BunsenErrorCategory,
 ///     LookupError,
@@ -313,7 +313,7 @@ impl BunsenCause for LookupError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::errors::{
+    use crate::{
         BunsenBlame,
         BunsenError,
     };

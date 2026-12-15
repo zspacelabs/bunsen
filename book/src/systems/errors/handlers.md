@@ -12,7 +12,7 @@ A specialist reads two things:
 
 - the **category**, which it shares with every other consumer;
 - a **cause type** it knows, which it reaches with
-  [`find`](bunsen::errors::BunsenError::find). `find` walks the cause chain
+  [`find`](bunsen_errors::BunsenError::find). `find` walks the cause chain
   and returns the first error of the requested type.
 
 The category keeps the ontology small. Generic consumers never see a
@@ -52,7 +52,7 @@ A subsystem that needs this kind of handling defines a cause type next to
 the code that uses it:
 
 - **It owns its category mapping.** It implements
-  [`BunsenCause`](bunsen::errors::BunsenCause), whose `category` (and
+  [`BunsenCause`](bunsen_errors::BunsenCause), whose `category` (and
   `blame`, where it is not the category's default) is chosen from the variant
   in one place. Every `BunsenCause` converts into a `BunsenError` with
   `From`, so `?` works, and a site cannot build an error whose category and
@@ -64,21 +64,21 @@ the code that uses it:
   sections of the functions that return it, so callers can find it.
 
 The shared cause types in [`bunsen::errors`], such as
-[`LookupError`](bunsen::errors::LookupError) and
-[`DigestMismatch`](bunsen::errors::DigestMismatch), follow the same rules.
+[`LookupError`](bunsen_errors::LookupError) and
+[`DigestMismatch`](bunsen_errors::DigestMismatch), follow the same rules.
 
 ## Aggregates
 
 A batch that goes on past its first failure records each one against its
-subject in a [`Violations`](bunsen::errors::Violations), and reports them with
-[`Multiple::collect`](bunsen::errors::Multiple::collect), under a summary the
+subject in a [`Violations`](bunsen_errors::Violations), and reports them with
+[`Multiple::collect`](bunsen_errors::Multiple::collect), under a summary the
 caller writes: what the batch could not do, with no count in it. One collapse
 rule applies everywhere:
 
 - no failure is `Ok(())`;
 - one failure is that error itself, under frames of its subject and the
   summary, with its own category, blame and cause;
-- more are one error with a [`Multiple`](bunsen::errors::Multiple) cause,
+- more are one error with a [`Multiple`](bunsen_errors::Multiple) cause,
   whose members are the `BunsenError`s themselves, each labelled by its
   subject, and whose message is the summary.
 

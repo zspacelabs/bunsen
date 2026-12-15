@@ -1,8 +1,8 @@
 # Errors
 
 Every fallible bunsen function returns a
-[`BunsenResult`](bunsen::errors::BunsenResult), and every failure is a
-[`BunsenError`](bunsen::errors::BunsenError). This section explains how the
+[`BunsenResult`](bunsen_errors::BunsenResult), and every failure is a
+[`BunsenError`](bunsen_errors::BunsenError). This section explains how the
 error is shaped and why, from three points of view, one per chapter:
 
 - [Consuming errors](./errors/consumers.md): code that calls bunsen and
@@ -15,18 +15,20 @@ error is shaped and why, from three points of view, one per chapter:
   strategy of their own, such as the cache that tries another mirror. They
   need typed facts that generic code never reads.
 
-The reference for all of it, with compiled examples, is the
-[`bunsen::errors`] module docs.
+The reference for all of it, with compiled examples, is the docs of
+[`bunsen_errors`], the burn-free crate that holds the error model.
+[`bunsen::errors`] re-exports it, the same types under both paths, and adds
+bunsen's own cause types and `try_x` pairs.
 
 ## The shape of an error
 
 An error has six parts:
 
 - a **category**, a
-  [`BunsenErrorCategory`](bunsen::errors::BunsenErrorCategory), which says
+  [`BunsenErrorCategory`](bunsen_errors::BunsenErrorCategory), which says
   what happened: a rule broke, a key is absent, a resource is malformed, the
   network is down;
-- a **blame**, a [`BunsenBlame`](bunsen::errors::BunsenBlame), which says who
+- a **blame**, a [`BunsenBlame`](bunsen_errors::BunsenBlame), which says who
   must change for the operation to succeed: the calling code, bunsen, the
   user, a resource, the environment;
 - a one-line **message**, which says what went wrong;

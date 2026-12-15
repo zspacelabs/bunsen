@@ -36,7 +36,13 @@ API links in the book are rustdoc intra-doc paths, not URLs:
 | a macro | ``[`shape_contract!`](bunsen::contracts#macros-and-methods)``, the section of its module's page that lists it (see below) |
 | another published crate | ``[`bunsen_firehose`]`` |
 
-Macros are the one exception to linking the item itself. rustdoc can't
+An item bunsen re-exports from another published crate resolves only under
+the path of the crate that defines it: the error model is `bunsen-errors`,
+which bunsen re-exports as `bunsen::errors`, so a link to `BunsenError` is
+``[`BunsenError`](bunsen_errors::BunsenError)``. The module itself,
+``[`bunsen::errors`]``, is bunsen's.
+
+Macros are the other exception to linking the item itself. rustdoc can't
 resolve a path to a `macro_rules!` macro that another crate re-exports
 (`bunsen::contracts::shape_contract!` reports "no item named `bunsen` in
 scope"), so a book link to a bunsen macro goes to the module section that

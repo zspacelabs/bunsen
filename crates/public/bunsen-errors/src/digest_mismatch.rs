@@ -3,7 +3,7 @@
 use alloc::string::String;
 use core::fmt;
 
-use crate::errors::{
+use crate::{
     BunsenCause,
     BunsenErrorCategory,
 };
@@ -27,7 +27,7 @@ pub enum DigestOrigin {
 ///
 /// As a [`BunsenCause`], its category is
 /// [`Mismatch`](BunsenErrorCategory::Mismatch), blamed on the
-/// [`Resource`](crate::errors::BunsenBlame::Resource). A cache with more
+/// [`Resource`](crate::BunsenBlame::Resource). A cache with more
 /// than one source reads the [`origin`](Self::origin) to try another.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -91,7 +91,7 @@ impl BunsenCause for DigestMismatch {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::errors::{
+    use crate::{
         BunsenBlame,
         BunsenError,
     };

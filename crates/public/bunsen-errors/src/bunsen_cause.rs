@@ -1,12 +1,9 @@
 //! `BunsenCause`: a typed cause that picks its own category and blame.
 
 use alloc::borrow::Cow;
-use core::{
-    error::Error,
-    panic::Location,
-};
+use core::error::Error;
 
-use crate::errors::{
+use crate::{
     BunsenBlame,
     BunsenError,
     BunsenErrorCategory,
@@ -37,7 +34,7 @@ use crate::errors::{
 ///     fmt,
 /// };
 ///
-/// use bunsen::errors::{
+/// use bunsen_errors::{
 ///     BunsenBlame,
 ///     BunsenCause,
 ///     BunsenError,
@@ -131,7 +128,7 @@ impl<C: BunsenCause> From<C> for BunsenError {
         let (category, blame) = (cause.category(), cause.blame());
         let details = cause.details().map(Cow::into_owned);
         let help = cause.help().map(Cow::into_owned);
-        let mut error = BunsenError::from_cause_blamed(category, blame, cause, Location::caller());
+        let mut error = BunsenError::from_cause_blamed(category, blame, cause);
         if let Some(details) = details {
             error = error.with_details(details);
         }
@@ -155,7 +152,7 @@ mod tests {
     use core::fmt;
 
     use super::*;
-    use crate::errors::{
+    use crate::{
         BunsenResult,
         ConstraintError,
         LookupError,

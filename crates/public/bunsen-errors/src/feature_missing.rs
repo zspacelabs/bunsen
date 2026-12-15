@@ -6,7 +6,7 @@ use alloc::{
 };
 use core::fmt;
 
-use crate::errors::{
+use crate::{
     BunsenBlame,
     BunsenCause,
     BunsenErrorCategory,
@@ -18,11 +18,11 @@ use crate::errors::{
 /// [`Unsupported`](BunsenErrorCategory::Unsupported), blamed on the
 /// [`Caller`](BunsenBlame::Caller): the code that built bunsen chose its
 /// features, and building again with [`feature`](Self::feature) is the
-/// remedy, which the error's [help](crate::errors::BunsenError::help) says. Like any
+/// remedy, which the error's [help](crate::BunsenError::help) says. Like any
 /// `Unsupported`, it is not a bug. A frame says what needed the feature.
 ///
 /// ```
-/// use bunsen::errors::{
+/// use bunsen_errors::{
 ///     BunsenBlame,
 ///     BunsenError,
 ///     BunsenErrorCategory,
@@ -88,7 +88,7 @@ impl BunsenCause for FeatureMissing {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::errors::BunsenError;
+    use crate::BunsenError;
 
     /// A `FeatureMissing` converts to an `Unsupported` blamed on the caller,
     /// not a bug, with no details and the rebuild as its help, that still

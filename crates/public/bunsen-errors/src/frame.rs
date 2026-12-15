@@ -3,18 +3,18 @@
 use alloc::borrow::Cow;
 use core::panic::Location;
 
-use crate::errors::BunsenBlame;
+use crate::BunsenBlame;
 
-/// One line of context on a [`BunsenError`](crate::errors::BunsenError): what
+/// One line of context on a [`BunsenError`](crate::BunsenError): what
 /// the code was doing when the error passed through it.
 ///
 /// Frames are narrative. They print in the error's `Display` and in its
-/// [report](crate::errors::BunsenError::report), and nothing should branch on
+/// [report](crate::BunsenError::report), and nothing should branch on
 /// them: what went wrong is the error's category, blame and cause. A frame may
 /// carry multi-line details, which only the report prints.
 ///
-/// Frames are added with [`ResultContext`](crate::errors::ResultContext) or
-/// [`BunsenError::context`](crate::errors::BunsenError::context), and record
+/// Frames are added with [`ResultContext`](crate::ResultContext) or
+/// [`BunsenError::context`](crate::BunsenError::context), and record
 /// the source location of that call.
 #[derive(Clone, Debug)]
 pub struct Frame {
@@ -55,11 +55,11 @@ impl Frame {
 /// How a [`BlameChange`] was made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum BlameChangeMode {
-    /// [`with_blame`](crate::errors::BunsenError::with_blame): the site knows
+    /// [`with_blame`](crate::BunsenError::with_blame): the site knows
     /// the blame, and sets it outright.
     Set,
 
-    /// [`blame_passed`](crate::errors::BunsenError::blame_passed): a boundary
+    /// [`blame_passed`](crate::BunsenError::blame_passed): a boundary
     /// says where the value it passed came from.
     Passed,
 }
@@ -74,9 +74,9 @@ impl BlameChangeMode {
     }
 }
 
-/// A change of an error's [blame](crate::errors::BunsenBlame): a
-/// [`with_blame`](crate::errors::BunsenError::with_blame) or
-/// [`blame_passed`](crate::errors::BunsenError::blame_passed) that changed it.
+/// A change of an error's [blame](crate::BunsenBlame): a
+/// [`with_blame`](crate::BunsenError::with_blame) or
+/// [`blame_passed`](crate::BunsenError::blame_passed) that changed it.
 ///
 /// The report prints blame changes; `Display` does not.
 #[derive(Clone, Copy, Debug)]

@@ -5,10 +5,7 @@ use alloc::{
     string::String,
     vec::Vec,
 };
-use core::{
-    fmt::Debug,
-    panic::Location,
-};
+use core::fmt::Debug;
 
 use super::{
     TtsChunkPolicy,
@@ -226,7 +223,6 @@ pub fn tts_samples<const D: usize>(audio: burn::Tensor<D>) -> BunsenResult<Vec<f
             BunsenErrorCategory::Constraint,
             BunsenBlame::Unknown,
             ConstraintError::custom("tts_samples", "audio", "must be finite"),
-            Location::caller(),
         ));
     }
     Ok(samples)

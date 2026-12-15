@@ -59,6 +59,13 @@ base-url.release = "https://docs.rs/{pkg_name}/{version}"
 packages = ["bunsen"]
 docs-rs = true
 
+# The error model, with its test support (`testing`), as docs.rs builds it.
+# bunsen re-exports it as `bunsen::errors`, but a link resolves only under the
+# crate that defines the item: the book links `bunsen_errors::X`.
+[[preprocessor.rustdoc-links.build]]
+packages = ["bunsen-errors"]
+docs-rs = true
+
 [[preprocessor.rustdoc-links.build]]
 packages = [
     "bunsen-firehose",

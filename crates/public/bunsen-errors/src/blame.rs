@@ -3,15 +3,15 @@
 use core::fmt;
 
 /// Who must change for an operation to succeed, in a
-/// [`BunsenError`](crate::errors::BunsenError): the error's blame.
+/// [`BunsenError`](crate::BunsenError): the error's blame.
 ///
-/// The [category](crate::errors::BunsenErrorCategory) says what happened; the
+/// The [category](crate::BunsenErrorCategory) says what happened; the
 /// blame says whose fault it is. An error starts with its category's
-/// [default blame](crate::errors::BunsenErrorCategory::default_blame), and a
+/// [default blame](crate::BunsenErrorCategory::default_blame), and a
 /// layer that knows where a value came from changes it, with
-/// [`with_blame`](crate::errors::BunsenError::with_blame) or
-/// [`blame_passed`](crate::errors::BunsenError::blame_passed). The
-/// [module docs](crate::errors#categories-and-blame) say how.
+/// [`with_blame`](crate::BunsenError::with_blame) or
+/// [`blame_passed`](crate::BunsenError::blame_passed). The
+/// [module docs](crate#categories-and-blame) say how.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum BunsenBlame {
@@ -20,7 +20,7 @@ pub enum BunsenBlame {
     Caller,
 
     /// Bunsen's own code. A bug in bunsen, unless the category is
-    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported): a
+    /// [`Unsupported`](crate::BunsenErrorCategory::Unsupported): a
     /// capability bunsen lacks.
     Bunsen,
 

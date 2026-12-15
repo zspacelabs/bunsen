@@ -23,7 +23,7 @@ use googletest::{
 /// where a test binds the fields it cares about.
 ///
 /// ```
-/// use bunsen::errors::{
+/// use bunsen_errors::{
 ///     LookupError,
 ///     LookupProblem,
 ///     testing::predicate,

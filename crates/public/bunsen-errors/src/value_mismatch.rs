@@ -8,7 +8,7 @@ use alloc::{
 };
 use core::fmt;
 
-use crate::errors::{
+use crate::{
     BunsenCause,
     BunsenErrorCategory,
 };
@@ -19,11 +19,11 @@ use crate::errors::{
 ///
 /// As a [`BunsenCause`], its category is
 /// [`Mismatch`](BunsenErrorCategory::Mismatch), blamed on the
-/// [`Resource`](crate::errors::BunsenBlame::Resource): the values checked
+/// [`Resource`](crate::BunsenBlame::Resource): the values checked
 /// differ from the expectation, which the check enforces. A
 /// [`ShapeContract`](Self::ShapeContract) mismatch is a
 /// [`Constraint`](BunsenErrorCategory::Constraint) instead, blamed on the
-/// [`Caller`](crate::errors::BunsenBlame::Caller): a shape contract is a
+/// [`Caller`](crate::BunsenBlame::Caller): a shape contract is a
 /// stated rule of the code that checks it. The differing values are the
 /// error's [details](BunsenCause::details).
 #[non_exhaustive]
@@ -53,13 +53,12 @@ pub enum ValueMismatch {
         expected: Vec<usize>,
     },
 
-    /// A shape does not match a
-    /// [`ShapeContract`](crate::contracts::ShapeContract): the failure its
-    /// `try_` checks report.
+    /// A shape does not match a shape contract (bunsen's
+    /// `bunsen::contracts::ShapeContract`): the failure its `try_` checks
+    /// report.
     ///
     /// The contract is a pattern, not one shape, so it is kept as printed;
-    /// [`ShapeContract`'s error messages](crate::contracts::ShapeContract#error-messages)
-    /// describe each field.
+    /// `ShapeContract`'s docs, "Error messages", describe each field.
     ShapeContract {
         /// The actual shape.
         actual: Vec<usize>,
@@ -171,7 +170,7 @@ mod tests {
     };
 
     use super::*;
-    use crate::errors::{
+    use crate::{
         BunsenBlame,
         BunsenError,
     };

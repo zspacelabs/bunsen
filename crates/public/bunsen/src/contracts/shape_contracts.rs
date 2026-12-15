@@ -10,12 +10,9 @@ use alloc::{
     vec,
     vec::Vec,
 };
-use core::{
-    fmt::{
-        Display,
-        Formatter,
-    },
-    panic::Location,
+use core::fmt::{
+    Display,
+    Formatter,
 };
 
 use crate::{
@@ -494,8 +491,7 @@ impl<'a> ShapeContract<'a> {
         S: Into<ShapeView<'b>>,
     {
         let shape = shape.into();
-        self._loc_try_assert_shape(&shape, env, Location::caller())
-            .ok_or_panic()
+        self._loc_try_assert_shape(&shape, env).ok_or_panic()
     }
 
     /// Checks that the shape matches the pattern.
@@ -557,51 +553,46 @@ impl<'a> ShapeContract<'a> {
         S: Into<ShapeView<'b>>,
     {
         let sv = shape.into();
-        self._loc_try_assert_shape(&sv, env, Location::caller())
+        self._loc_try_assert_shape(&sv, env)
     }
 
     /// The error for a key or binding name the pattern doesn't use: `Absent`,
     /// blamed on the `Caller`, with the pattern's names as the candidates.
+    #[track_caller]
     fn unknown_name(
         &self,
         key: &str,
-        loc: &'static Location<'static>,
     ) -> BunsenError {
         let lookup = LookupError::missing("shape contract name", key)
             .with_candidates(self.index.iter().copied());
-        BunsenError::from_cause_blamed(
-            BunsenErrorCategory::Absent,
-            BunsenBlame::Caller,
-            lookup,
-            loc,
-        )
-        .with_details(format!("Contract:\n  {self}"))
+        BunsenError::from_cause_blamed(BunsenErrorCategory::Absent, BunsenBlame::Caller, lookup)
+            .with_details(format!("Contract:\n  {self}"))
     }
 
+    #[track_caller]
     fn _key_index(
         &'a self,
         env: StackEnvironment<'a>,
-        loc: &'static Location<'static>,
     ) -> BunsenResult<Vec<Option<isize>>> {
         let mut key_index: Vec<Option<isize>> = vec![None; self.index.len()];
         for (k, v) in env.iter() {
             let v = *v as isize;
             match self.maybe_key_to_index(k) {
                 Some(param_id) => key_index[param_id] = Some(v),
-                None => return Err(self.unknown_name(k, loc)),
+                None => return Err(self.unknown_name(k)),
             }
         }
         Ok(key_index)
     }
 
+    #[track_caller]
     fn _loc_try_assert_shape(
         &'a self,
         shape: &ShapeView,
         env: StackEnvironment<'a>,
-        loc: &'static Location<'static>,
     ) -> BunsenResult<()> {
-        let mut key_index = self._key_index(env, loc)?;
-        self.format_resolve(shape, key_index.as_mut_slice(), loc)
+        let mut key_index = self._key_index(env)?;
+        self.format_resolve(shape, key_index.as_mut_slice())
     }
 
     /// Checks that the shape matches the pattern, then returns the values of
@@ -669,7 +660,7 @@ impl<'a> ShapeContract<'a> {
         S: Into<ShapeView<'b>>,
     {
         let sv: ShapeView = shape.into();
-        self._loc_unpack_shape(&sv, keys, env, Location::caller())
+        self._loc_unpack_shape(&sv, keys, env)
     }
 
     #[track_caller]
@@ -678,10 +669,8 @@ impl<'a> ShapeContract<'a> {
         shape: &ShapeView,
         keys: &[&'a str; K],
         env: StackEnvironment<'a>,
-        loc: &'static Location<'static>,
     ) -> [usize; K] {
-        self._loc_try_unpack_shape(shape, keys, env, loc)
-            .ok_or_panic()
+        self._loc_try_unpack_shape(shape, keys, env).ok_or_panic()
     }
 
     /// Checks that the shape matches the pattern, then returns the values of
@@ -755,22 +744,22 @@ impl<'a> ShapeContract<'a> {
         S: Into<ShapeView<'b>>,
     {
         let sv: ShapeView = shape.into();
-        self._loc_try_unpack_shape(&sv, keys, env, Location::caller())
+        self._loc_try_unpack_shape(&sv, keys, env)
     }
 
+    #[track_caller]
     fn _loc_try_unpack_shape<const K: usize>(
         &'a self,
         shape: &ShapeView,
         keys: &[&'a str; K],
         env: StackEnvironment<'a>,
-        loc: &'static Location<'static>,
     ) -> BunsenResult<[usize; K]> {
-        let selection = self._try_keys_to_selection(keys, loc)?;
+        let selection = self._try_keys_to_selection(keys)?;
 
-        let mut key_index = self._key_index(env, loc)?;
+        let mut key_index = self._key_index(env)?;
 
         let selected: [isize; K] =
-            self._loc_try_select(shape, &selection, key_index.as_mut_slice(), loc)?;
+            self._loc_try_select(shape, &selection, key_index.as_mut_slice())?;
 
         let result: [usize; K] = selected
             .into_iter()
@@ -793,36 +782,35 @@ impl<'a> ShapeContract<'a> {
         &'a self,
         keys: &[&'a str; D],
     ) -> [usize; D] {
-        self._try_keys_to_selection(keys, Location::caller())
-            .ok_or_panic()
+        self._try_keys_to_selection(keys).ok_or_panic()
     }
 
+    #[track_caller]
     fn _try_keys_to_selection<const D: usize>(
         &'a self,
         keys: &[&'a str; D],
-        loc: &'static Location<'static>,
     ) -> BunsenResult<[usize; D]> {
         let mut selection = [0; D];
         for (i, key) in keys.iter().enumerate() {
             match self.maybe_key_to_index(key) {
                 Some(param_id) => selection[i] = param_id,
-                None => return Err(self.unknown_name(key, loc)),
+                None => return Err(self.unknown_name(key)),
             }
         }
         Ok(selection)
     }
 
+    #[track_caller]
     fn _loc_try_select<const K: usize>(
         &'a self,
         shape: &ShapeView,
         selection: &[usize; K],
         env: &mut [Option<isize>],
-        loc: &'static Location<'static>,
     ) -> BunsenResult<[isize; K]> {
         let num_slots = self.index.len();
         assert_eq!(env.len(), num_slots);
 
-        self.format_resolve(shape, env, loc)?;
+        self.format_resolve(shape, env)?;
 
         let mut out = [0; K];
         for (i, &k) in selection.iter().enumerate() {
@@ -837,18 +825,17 @@ impl<'a> ShapeContract<'a> {
     ///
     /// - `shape`: the shape to match.
     /// - `env`: the mutable environment to bind parameters.
-    /// - `location`: the location reference from ``#[track_caller]``.
     ///
     /// # Returns
     ///
     /// - `Ok(())`: if the shape matches the pattern; will update the `env`.
     /// - `Err`: if the shape does not match the pattern, the error described
-    ///   under [Error messages](Self#error-messages), built at `location`.
+    ///   under [Error messages](Self#error-messages), located at the caller.
+    #[track_caller]
     pub(crate) fn format_resolve(
         &'a self,
         shape: &ShapeView,
         env: &mut [Option<isize>],
-        location: &'static Location<'static>,
     ) -> BunsenResult<()> {
         let Err(failure) = self._resolve(shape.as_ref(), env) else {
             return Ok(());
@@ -865,12 +852,7 @@ impl<'a> ShapeContract<'a> {
                 .collect(),
         };
         let details = mismatch.details().map(Cow::into_owned);
-        let error = BunsenError::from_cause_blamed(
-            mismatch.category(),
-            mismatch.blame(),
-            mismatch,
-            location,
-        );
+        let error = BunsenError::from_cause_blamed(mismatch.category(), mismatch.blame(), mismatch);
         Err(match details {
             Some(details) => error.with_details(details),
             None => error,

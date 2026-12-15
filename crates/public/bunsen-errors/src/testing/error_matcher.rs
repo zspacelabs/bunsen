@@ -35,7 +35,7 @@ use super::{
     text,
     value,
 };
-use crate::errors::{
+use crate::{
     BunsenBlame,
     BunsenError,
     BunsenErrorCategory,
@@ -60,7 +60,7 @@ type BoxMatcher<T> = Box<dyn for<'a> Matcher<&'a T>>;
 /// clause must match; a failure explains each clause that missed.
 ///
 /// ```
-/// use bunsen::errors::{
+/// use bunsen_errors::{
 ///     BunsenBlame,
 ///     BunsenError,
 ///     BunsenErrorCategory,
@@ -182,7 +182,7 @@ impl ErrorMatcher {
     }
 
     /// The category matches `matcher`, such as
-    /// [`value::one_of`](crate::errors::testing::value::one_of).
+    /// [`value::one_of`](crate::testing::value::one_of).
     pub fn with_category_matching(
         self,
         matcher: impl Matcher<BunsenErrorCategory> + 'static,
@@ -330,7 +330,7 @@ impl ErrorMatcher {
 
     /// The cause chain holds an error of type `T` that matches `matcher`: a
     /// googletest matcher on `&T`, such as `matches_pattern!` or
-    /// [`predicate`](crate::errors::testing::predicate).
+    /// [`predicate`](crate::testing::predicate).
     pub fn cause<T>(
         self,
         matcher: impl for<'a> Matcher<&'a T> + 'static,
@@ -865,7 +865,7 @@ mod tests {
     };
 
     use super::*;
-    use crate::errors::{
+    use crate::{
         LookupError,
         LookupProblem,
         ResultContext,

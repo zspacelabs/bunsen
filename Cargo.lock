@@ -1176,6 +1176,7 @@ dependencies = [
  "bunsen",
  "bunsen-catalog",
  "bunsen-contracts-macros",
+ "bunsen-errors",
  "bunsen-fetch",
  "bunsen-test-audio",
  "bunsen-test-images",
@@ -1277,6 +1278,15 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.9",
+]
+
+[[package]]
+name = "bunsen-errors"
+version = "0.47.0"
+dependencies = [
+ "bunsen-errors",
+ "document-features",
+ "googletest",
 ]
 
 [[package]]
