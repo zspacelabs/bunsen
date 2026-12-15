@@ -943,6 +943,7 @@ xcit:
     architecture: xcit_large_24_p16_224
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 24
         embed_dim: 768
@@ -950,6 +951,11 @@ xcit:
         image_size: 224
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 16
         patch_size: 16
@@ -964,6 +970,7 @@ xcit:
     architecture: xcit_large_24_p16_384
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 24
         embed_dim: 768
@@ -971,6 +978,11 @@ xcit:
         image_size: 384
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 16
         patch_size: 16
@@ -985,6 +997,7 @@ xcit:
     architecture: xcit_large_24_p8_224
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 24
         embed_dim: 768
@@ -992,6 +1005,11 @@ xcit:
         image_size: 224
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 16
         patch_size: 8
@@ -1006,6 +1024,7 @@ xcit:
     architecture: xcit_large_24_p8_384
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 24
         embed_dim: 768
@@ -1013,6 +1032,11 @@ xcit:
         image_size: 384
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 16
         patch_size: 8
@@ -1027,6 +1051,7 @@ xcit:
     architecture: xcit_medium_24_p16_224
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 24
         embed_dim: 512
@@ -1034,6 +1059,11 @@ xcit:
         image_size: 224
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 8
         patch_size: 16
@@ -1048,6 +1078,7 @@ xcit:
     architecture: xcit_medium_24_p16_384
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 24
         embed_dim: 512
@@ -1055,6 +1086,11 @@ xcit:
         image_size: 384
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 8
         patch_size: 16
@@ -1069,6 +1105,7 @@ xcit:
     architecture: xcit_medium_24_p8_224
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 24
         embed_dim: 512
@@ -1076,6 +1113,11 @@ xcit:
         image_size: 224
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 8
         patch_size: 8
@@ -1090,6 +1132,7 @@ xcit:
     architecture: xcit_medium_24_p8_384
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 24
         embed_dim: 512
@@ -1097,6 +1140,11 @@ xcit:
         image_size: 384
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 8
         patch_size: 8
@@ -1111,6 +1159,7 @@ xcit:
     architecture: xcit_nano_12_p16_224
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 12
         embed_dim: 128
@@ -1118,6 +1167,11 @@ xcit:
         image_size: 224
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 4
         patch_size: 16
@@ -1132,6 +1186,7 @@ xcit:
     architecture: xcit_nano_12_p16_384
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 12
         embed_dim: 128
@@ -1139,6 +1194,11 @@ xcit:
         image_size: 384
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 4
         patch_size: 16
@@ -1153,6 +1213,7 @@ xcit:
     architecture: xcit_nano_12_p8_224
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 12
         embed_dim: 128
@@ -1160,6 +1221,11 @@ xcit:
         image_size: 224
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 4
         patch_size: 8
@@ -1174,6 +1240,7 @@ xcit:
     architecture: xcit_nano_12_p8_384
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 12
         embed_dim: 128
@@ -1181,6 +1248,11 @@ xcit:
         image_size: 384
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 4
         patch_size: 8
@@ -1195,6 +1267,7 @@ xcit:
     architecture: xcit_small_12_p16_224
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 12
         embed_dim: 384
@@ -1202,6 +1275,11 @@ xcit:
         image_size: 224
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 8
         patch_size: 16
@@ -1216,6 +1294,7 @@ xcit:
     architecture: xcit_small_12_p16_384
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 12
         embed_dim: 384
@@ -1223,6 +1302,11 @@ xcit:
         image_size: 384
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 8
         patch_size: 16
@@ -1237,6 +1321,7 @@ xcit:
     architecture: xcit_small_12_p8_224
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 12
         embed_dim: 384
@@ -1244,6 +1329,11 @@ xcit:
         image_size: 224
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 8
         patch_size: 8
@@ -1258,6 +1348,7 @@ xcit:
     architecture: xcit_small_12_p8_384
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 12
         embed_dim: 384
@@ -1265,6 +1356,11 @@ xcit:
         image_size: 384
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 8
         patch_size: 8
@@ -1279,6 +1375,7 @@ xcit:
     architecture: xcit_small_24_p16_224
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 24
         embed_dim: 384
@@ -1286,6 +1383,11 @@ xcit:
         image_size: 224
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 8
         patch_size: 16
@@ -1300,6 +1402,7 @@ xcit:
     architecture: xcit_small_24_p16_384
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 24
         embed_dim: 384
@@ -1307,6 +1410,11 @@ xcit:
         image_size: 384
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 8
         patch_size: 16
@@ -1321,6 +1429,7 @@ xcit:
     architecture: xcit_small_24_p8_224
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 24
         embed_dim: 384
@@ -1328,6 +1437,11 @@ xcit:
         image_size: 224
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 8
         patch_size: 8
@@ -1342,6 +1456,7 @@ xcit:
     architecture: xcit_small_24_p8_384
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 24
         embed_dim: 384
@@ -1349,6 +1464,11 @@ xcit:
         image_size: 384
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 8
         patch_size: 8
@@ -1363,6 +1483,7 @@ xcit:
     architecture: xcit_tiny_12_p16_224
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 12
         embed_dim: 192
@@ -1370,6 +1491,11 @@ xcit:
         image_size: 224
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 4
         patch_size: 16
@@ -1384,6 +1510,7 @@ xcit:
     architecture: xcit_tiny_12_p16_384
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 12
         embed_dim: 192
@@ -1391,6 +1518,11 @@ xcit:
         image_size: 384
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 4
         patch_size: 16
@@ -1405,6 +1537,7 @@ xcit:
     architecture: xcit_tiny_12_p8_224
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 12
         embed_dim: 192
@@ -1412,6 +1545,11 @@ xcit:
         image_size: 224
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 4
         patch_size: 8
@@ -1426,6 +1564,7 @@ xcit:
     architecture: xcit_tiny_12_p8_384
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 12
         embed_dim: 192
@@ -1433,6 +1572,11 @@ xcit:
         image_size: 384
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 4
         patch_size: 8
@@ -1447,6 +1591,7 @@ xcit:
     architecture: xcit_tiny_24_p16_224
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 24
         embed_dim: 192
@@ -1454,6 +1599,11 @@ xcit:
         image_size: 224
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 4
         patch_size: 16
@@ -1468,6 +1618,7 @@ xcit:
     architecture: xcit_tiny_24_p16_384
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 24
         embed_dim: 192
@@ -1475,6 +1626,11 @@ xcit:
         image_size: 384
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 4
         patch_size: 16
@@ -1489,6 +1645,7 @@ xcit:
     architecture: xcit_tiny_24_p8_224
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 24
         embed_dim: 192
@@ -1496,6 +1653,11 @@ xcit:
         image_size: 224
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 4
         patch_size: 8
@@ -1510,6 +1672,7 @@ xcit:
     architecture: xcit_tiny_24_p8_384
     $args:
       geometry:
+        act: Gelu
         class_depth: 2
         depth: 24
         embed_dim: 192
@@ -1517,6 +1680,11 @@ xcit:
         image_size: 384
         in_channels: 3
         mlp_ratio: 4.0
+        norm:
+          Layer:
+            bias: true
+            d_model: 0
+            epsilon: 1.0e-06
         num_classes: 1000
         num_heads: 4
         patch_size: 8

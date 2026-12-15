@@ -60,6 +60,7 @@ use crate::{
         ConstraintError,
         Rule,
     },
+    kits::images::classification::vit::VIT_NORM_EPSILON,
 };
 
 /// An `XCiT`'s policy, by timm's `Xcit` knobs, lowering to the generic
@@ -124,27 +125,39 @@ pub struct XCiTContractConfig {
     /// The pool: the class token's, or the patch tokens' mean.
     #[config(default = "TokenPoolKind::Token")]
     pub global_pool: TokenPoolKind,
+
+    /// Every norm but the batch norms (timm's `norm_layer`): the
+    /// cross-covariance layers', the class-attention blocks' and the final
+    /// one, each sized to the token width where it sits. A layer norm of
+    /// [`VIT_NORM_EPSILON`] by default, as the `ViT`'s.
+    #[config(default = "BunsenLayerNormConfig::new(0).with_epsilon(VIT_NORM_EPSILON).into()")]
+    pub norm: BunsenNormalizationConfig,
+
+    /// The activation (timm's `act_layer`): the MLPs', the conv stem's
+    /// between its convs, and the local patch interactions'. `GELU` by
+    /// default.
+    #[config(default = "BunsenActivationConfig::Gelu")]
+    pub act: BunsenActivationConfig,
 }
 
 impl XCiTContractConfig {
-    /// The norms: timm's `LayerNorm` of epsilon `1e-6`.
+    /// The norms: [`norm`](Self::norm), sized to the token width.
     fn norm(&self) -> BunsenNormalizationConfig {
-        BunsenLayerNormConfig::new(self.embed_dim)
-            .with_epsilon(1e-6)
-            .into()
+        self.norm.clone().with_num_features(self.embed_dim)
     }
 
-    /// The MLPs: `mlp_ratio` wide, `GELU`, biased.
+    /// The MLPs: `mlp_ratio` wide, [`act`](Self::act), biased.
     fn mlp(&self) -> BunsenMlpConfig {
         let d = self.embed_dim;
         BunsenMlpConfig::new(d, (d as f64 * self.mlp_ratio) as usize, d)
-            .with_act(BunsenActivationConfig::Gelu)
+            .with_act(self.act.clone())
             .with_bias(true)
     }
 
     /// The conv stem: `log2(patch_size)` `3x3` stride-2 convs, without bias,
-    /// widening by twos to the token width, each with a batch norm, a `GELU`
-    /// between them.
+    /// widening by twos to the token width, each with a batch norm, the
+    /// [`act`](Self::act) between them. The batch norms are timm's fixed
+    /// `BatchNorm2d` (`ConvPatchEmbed` takes no norm knob).
     fn stem(&self) -> MapSeq2dConfig {
         let n = self.patch_size.trailing_zeros() as usize;
         let widths: Vec<usize> = (0..=n)
@@ -163,7 +176,7 @@ impl XCiTContractConfig {
                             .with_bias(false),
                     )
                     .with_norm(Some(BatchNormConfig::new(0).into()))
-                    .with_act((i + 1 < n).then_some(BunsenActivationConfig::Gelu))
+                    .with_act((i + 1 < n).then(|| self.act.clone()))
                 })
                 .collect(),
         )
@@ -237,7 +250,7 @@ impl ToStructureConfig for XCiTContractConfig {
             self.depth,
             CrossCovarianceBlockConfig::new(
                 CrossCovarianceAttentionConfig::new(d, heads).with_qkv_bias(self.qkv_bias),
-                LocalPatchInteractionConfig::new(d),
+                LocalPatchInteractionConfig::new(d).with_act(self.act.clone()),
                 self.mlp().into(),
                 self.norm(),
             ),
@@ -272,7 +285,10 @@ mod tests {
     use crate::{
         blocks::{
             conv::ConvBlock2d,
-            maps::MapStep2d,
+            maps::{
+                MapStep2d,
+                MapStep2dConfig,
+            },
             transformers::models::vision_encoder::{
                 VisionEncoderMeta,
                 VisionEncoderModel,
@@ -281,7 +297,10 @@ mod tests {
         },
         burner::module::ModuleInit,
         errors::testing::ErrorMatcher,
-        support::testing::cpu_device,
+        support::testing::{
+            assert_config_eq,
+            cpu_device,
+        },
     };
 
     /// A tiny `XCiT`: 32x32 images, 32 wide, two layers of four heads, 5
@@ -333,6 +352,41 @@ mod tests {
         }
         let bare: VisionEncoderModel = tiny(16).with_pos_embed(false).init(&device);
         assert!(bare.tokens.fourier_pos.is_none());
+    }
+
+    /// The norm and the activation default to timm's (a layer norm of
+    /// `1e-6`, `GELU`), the norm sized to the token width; a stated
+    /// activation reaches the MLPs and the stem's convs but its last.
+    #[test]
+    fn test_norm_and_act_knobs() {
+        let config = tiny(16);
+        assert_config_eq(
+            "norm",
+            &config.norm(),
+            &BunsenNormalizationConfig::from(BunsenLayerNormConfig::new(32).with_epsilon(1e-6)),
+        );
+        assert_config_eq("mlp act", &config.mlp().act, &BunsenActivationConfig::Gelu);
+
+        let relu = tiny(16).with_act(BunsenActivationConfig::Relu);
+        assert_config_eq("mlp act", &relu.mlp().act, &BunsenActivationConfig::Relu);
+        let acts: Vec<Option<BunsenActivationConfig>> = relu
+            .stem()
+            .steps
+            .iter()
+            .map(|step| match step {
+                MapStep2dConfig::Conv(block) => block.act.clone(),
+                other => panic!("a conv step, not {other:?}"),
+            })
+            .collect();
+        let want = [
+            Some(BunsenActivationConfig::Relu),
+            Some(BunsenActivationConfig::Relu),
+            Some(BunsenActivationConfig::Relu),
+            None,
+        ];
+        for (i, (got, want)) in acts.iter().zip(want).enumerate() {
+            assert_config_eq(&format!("stem conv {i}"), got, &want);
+        }
     }
 
     /// A patch size other than 8 or 16, a width the stem doesn't halve to, no
