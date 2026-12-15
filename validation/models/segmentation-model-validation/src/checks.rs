@@ -232,8 +232,13 @@ pub fn check_photo(
         .expect("segment")
         .try_into()
         .expect("one map");
-    assert_eq!(map.size, photo.source_hw, "{what}: the map's size");
-    let disagreement = class_map_disagreement(&map.indices, &photo.class_map, &photo.near_ties);
+    assert_eq!(
+        map.indices.size(),
+        photo.source_hw,
+        "{what}: the map's size"
+    );
+    let disagreement =
+        class_map_disagreement(map.indices.values(), &photo.class_map, &photo.near_ties);
     assert!(
         disagreement <= tol.class_map,
         "{what}: {disagreement:.3e} of the class map off the near ties is not the reference's"

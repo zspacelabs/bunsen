@@ -16,51 +16,31 @@ use crate::{
     kits::images::support::{
         card::ImageModelCard,
         dense::ImageDensePredictor,
+        source_map::SourceMap,
         transform::ImageGeometry,
     },
     ops::images::class_maps::try_class_map,
 };
 
-/// An image's class map: a class index per source pixel, row-major.
+/// An image's class map: a class index per source pixel.
 ///
 /// A model of one class marks its pixels 1 and the rest 0; any other's
 /// indices are its classes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClassMap {
-    /// The map's `[height, width]`: the source image's.
-    pub size: [usize; 2],
-
     /// The model's class count.
     pub classes: usize,
 
-    /// Each pixel's class index, row-major.
-    pub indices: Vec<u32>,
+    /// Each pixel's class index, at the source image's `[height, width]`.
+    pub indices: SourceMap<u32>,
 }
 
 impl ClassMap {
-    /// The class index at `(y, x)`.
-    ///
-    /// # Panics
-    /// Outside the map.
-    pub fn get(
-        &self,
-        y: usize,
-        x: usize,
-    ) -> u32 {
-        let [height, width] = self.size;
-        assert!(
-            y < height && x < width,
-            "({y}, {x}) outside {:?}",
-            self.size
-        );
-        self.indices[y * width + x]
-    }
-
     /// Each index's pixel count, from 0: one per class (two for a model of
     /// one class: its 0 and 1).
     pub fn counts(&self) -> Vec<usize> {
         let mut counts = vec![0; self.classes.max(2)];
-        for &i in &self.indices {
+        for &i in self.indices.values() {
             counts[i as usize] += 1;
         }
         counts
@@ -132,9 +112,8 @@ pub fn try_segment(
                 .map(|i| i as u32)
                 .collect();
             Ok(ClassMap {
-                size: frame.size,
                 classes,
-                indices,
+                indices: SourceMap::try_new(frame.size, indices)?,
             })
         })
         .collect()
@@ -207,7 +186,7 @@ mod tests {
         let [_, classes, h, w] = logits[0].dims();
         assert_eq!(classes, 3);
         for (b, (map, g)) in maps.iter().zip(&geometry).enumerate() {
-            assert_eq!(map.size, g.source);
+            assert_eq!(map.indices.size(), g.source);
             assert_eq!(map.classes, 3);
             let frame = SourceFrame {
                 input: g.input,
@@ -219,13 +198,13 @@ mod tests {
                 logits[0].clone().narrow(0, b, 1).reshape([classes, h, w]),
                 &frame,
             ));
-            let got: Vec<i64> = map.indices.iter().map(|&i| i64::from(i)).collect();
+            let got: Vec<i64> = map.indices.values().iter().map(|&i| i64::from(i)).collect();
             assert_eq!(got, want, "image {b}");
             assert_eq!(
                 map.counts().iter().sum::<usize>(),
                 g.source[0] * g.source[1]
             );
-            assert_eq!(map.get(0, 0), map.indices[0]);
+            assert_eq!(map.indices.get(0, 0), map.indices.values()[0]);
         }
     }
 
@@ -269,9 +248,8 @@ mod tests {
     #[test]
     fn test_one_class_counts_both() {
         let map = ClassMap {
-            size: [1, 3],
             classes: 1,
-            indices: vec![1, 0, 1],
+            indices: SourceMap::new([1, 3], vec![1, 0, 1]),
         };
         assert_eq!(map.counts(), vec![1, 2]);
     }

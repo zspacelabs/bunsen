@@ -360,7 +360,7 @@ pub fn mask_iou(
     ours: &InstanceMask,
     reference: &ReferenceMask,
 ) -> f64 {
-    let ([oy, ox], [oh, ow]) = (ours.origin, ours.size);
+    let ([oy, ox], [oh, ow]) = (ours.origin, ours.span.size());
     let ([ry, rx], [rh, rw]) = (reference.origin, reference.size);
     let window = [
         oy.min(ry),

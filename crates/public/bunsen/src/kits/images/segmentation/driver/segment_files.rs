@@ -69,10 +69,10 @@ mod tests {
         let paths = write_toy_images(dir.path(), &[(30, 20), (20, 45)]);
         let maps = try_segment_files(&model, &card, &paths, &device).unwrap();
         assert_eq!(maps.len(), 2);
-        assert_eq!(maps[0].size, [20, 30]);
-        assert_eq!(maps[1].size, [45, 20]);
+        assert_eq!(maps[0].indices.size(), [20, 30]);
+        assert_eq!(maps[1].indices.size(), [45, 20]);
         for map in &maps {
-            assert!(map.indices.iter().all(|&i| i < 3));
+            assert!(map.indices.values().iter().all(|&i| i < 3));
         }
     }
 }

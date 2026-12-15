@@ -29,6 +29,9 @@
 //!   [`ImageModelCard`](card::ImageModelCard) (its eval transform and labels),
 //!   and the construct every image kit loads,
 //!   [`ImageModelConstruct`](card::ImageModelConstruct).
+//! - [`source_map`]: a map over an image's pixels, one value per pixel,
+//!   [`SourceMap`](source_map::SourceMap): the dense drivers' depth maps, class
+//!   maps and instance masks.
 //! - [`imagenet`]: `ImageNet`'s data by its catalog names: the label sets, and
 //!   the validation images, pulled from a gated Hub mirror and never shipped.
 //! - [`labels`]: a classifier's class labels,
@@ -47,6 +50,7 @@ pub mod imagenet;
 pub mod labels;
 #[cfg(feature = "store")]
 pub mod pretrained;
+pub mod source_map;
 #[cfg(feature = "testing")]
 pub mod testing;
 pub mod timm;

@@ -125,7 +125,7 @@ fn summarize(map: &DepthMap) -> BunsenResult<DepthSummary> {
     let (Some([least, greatest]), Some(mean)) = (map.range(), map.mean()) else {
         return Err(BunsenError::illegal("an empty depth map"));
     };
-    let mut sorted = map.values.clone();
+    let mut sorted = map.values().to_vec();
     let middle = sorted.len() / 2;
     let (_, median, _) = sorted.select_nth_unstable_by(middle, f32::total_cmp);
     Ok(DepthSummary {
@@ -141,10 +141,10 @@ fn png16(
     map: &DepthMap,
     summary: &DepthSummary,
 ) -> image::ImageBuffer<image::Luma<u16>, Vec<u16>> {
-    let [h, w] = map.size;
+    let [h, w] = map.size();
     let span = summary.greatest - summary.least;
     let pixels = map
-        .values
+        .values()
         .iter()
         .map(|&d| {
             if span > 0.0 {
@@ -181,11 +181,11 @@ fn color(
     map: &DepthMap,
     summary: &DepthSummary,
 ) -> image::RgbImage {
-    let [h, w] = map.size;
+    let [h, w] = map.size();
     let (far, near) = (1.0 / summary.greatest, 1.0 / summary.least);
     let span = near - far;
     let pixels = map
-        .values
+        .values()
         .iter()
         .flat_map(|&d| {
             ramp_color(if span > 0.0 {
@@ -256,8 +256,8 @@ impl ImagesDepthRunCommand {
                         write_f32_safetensors(
                             &path,
                             "depth",
-                            map.size.to_vec(),
-                            &map.values,
+                            map.size().to_vec(),
+                            map.values(),
                             &[
                                 ("image", image.display().to_string()),
                                 ("model", model.to_string()),
@@ -277,7 +277,7 @@ impl ImagesDepthRunCommand {
         }
         Ok(ImageDepth {
             image: image.display().to_string(),
-            size: map.size,
+            size: map.size(),
             depth: summary,
             maps: written,
         })
@@ -290,10 +290,7 @@ mod tests {
 
     /// A 2x3 map, 1 to 4 metres.
     fn map() -> DepthMap {
-        DepthMap {
-            size: [2, 3],
-            values: vec![1.0, 2.0, 4.0, 2.0, 1.0, 3.0],
-        }
+        DepthMap::new([2, 3], vec![1.0, 2.0, 4.0, 2.0, 1.0, 3.0])
     }
 
     /// The range, the mean, and the upper middle depth.
@@ -308,10 +305,7 @@ mod tests {
                 median: 2.0,
             }
         );
-        let empty = DepthMap {
-            size: [0, 0],
-            values: vec![],
-        };
+        let empty = DepthMap::new([0, 0], vec![]);
         assert!(summarize(&empty).is_err());
     }
 
@@ -322,10 +316,7 @@ mod tests {
         let m = map();
         let levels = png16(&m, &summarize(&m).unwrap()).into_raw();
         assert_eq!(levels, vec![0, 21845, 65535, 21845, 0, 43690]);
-        let flat = DepthMap {
-            size: [1, 2],
-            values: vec![2.0, 2.0],
-        };
+        let flat = DepthMap::new([1, 2], vec![2.0, 2.0]);
         assert_eq!(
             png16(&flat, &summarize(&flat).unwrap()).into_raw(),
             vec![0, 0]
@@ -358,7 +349,7 @@ mod tests {
             vec![0, 21845, 65535, 21845, 0, 43690]
         );
         let raw = dir.path().join("m.depth.safetensors");
-        write_f32_safetensors(&raw, "depth", m.size.to_vec(), &m.values, &[]).unwrap();
+        write_f32_safetensors(&raw, "depth", m.size().to_vec(), m.values(), &[]).unwrap();
         let bytes = std::fs::read(&raw).unwrap();
         let file = safetensors::SafeTensors::deserialize(&bytes).unwrap();
         let depth = file.tensor("depth").unwrap();
@@ -370,6 +361,6 @@ mod tests {
             .iter()
             .map(|b| f32::from_le_bytes(*b))
             .collect();
-        assert_eq!(values, m.values);
+        assert_eq!(values, m.values());
     }
 }

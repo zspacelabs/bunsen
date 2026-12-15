@@ -176,8 +176,8 @@ fn paint<P: Copy>(
     mask: &InstanceMask,
     value: P,
 ) {
-    let ([y0, x0], [h, w], width) = (mask.origin, mask.size, mask.frame[1]);
-    for (row, bits) in mask.bits.chunks(w.max(1)).enumerate().take(h) {
+    let ([y0, x0], width) = (mask.origin, mask.frame[1]);
+    for (row, bits) in mask.span.rows().enumerate() {
         for (col, &bit) in bits.iter().enumerate() {
             if bit {
                 pixels[(y0 + row) * width + x0 + col] = value;
@@ -349,6 +349,8 @@ fn image_frame(
 
 #[cfg(test)]
 mod tests {
+    use bunsen::kits::images::support::source_map::SourceMap;
+
     use super::*;
 
     /// A mask of a 4x5 frame: a 2x3 span at `(1, 1)`, its pixels `bits`.
@@ -356,8 +358,7 @@ mod tests {
         InstanceMask {
             frame: [4, 5],
             origin: [1, 1],
-            size: [2, 3],
-            bits: bits.to_vec(),
+            span: SourceMap::new([2, 3], bits.to_vec()),
         }
     }
 

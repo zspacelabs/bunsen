@@ -15,57 +15,16 @@ use crate::{
     kits::images::support::{
         card::ImageModelCard,
         dense::ImageDensePredictor,
+        source_map::SourceMap,
         transform::ImageGeometry,
     },
     ops::images::source_maps::try_maps_to_source,
 };
 
-/// An image's depth map: a depth per source pixel, in metres, row-major.
-#[derive(Debug, Clone, PartialEq)]
-pub struct DepthMap {
-    /// The map's `[height, width]`: the source image's.
-    pub size: [usize; 2],
-
-    /// Each pixel's depth, row-major.
-    pub values: Vec<f32>,
-}
-
-impl DepthMap {
-    /// The depth at `(y, x)`.
-    ///
-    /// # Panics
-    /// Outside the map.
-    pub fn get(
-        &self,
-        y: usize,
-        x: usize,
-    ) -> f32 {
-        let [height, width] = self.size;
-        assert!(
-            y < height && x < width,
-            "({y}, {x}) outside {:?}",
-            self.size
-        );
-        self.values[y * width + x]
-    }
-
-    /// The least and the greatest depth; `None` for an empty map.
-    pub fn range(&self) -> Option<[f32; 2]> {
-        self.values.iter().fold(None, |range, &v| {
-            Some(match range {
-                None => [v, v],
-                Some([low, high]) => [low.min(v), high.max(v)],
-            })
-        })
-    }
-
-    /// The mean depth, summed in f64; `None` for an empty map.
-    pub fn mean(&self) -> Option<f64> {
-        (!self.values.is_empty()).then(|| {
-            self.values.iter().map(|&v| f64::from(v)).sum::<f64>() / self.values.len() as f64
-        })
-    }
-}
+/// An image's depth map: a depth per source pixel, in metres, row-major, at
+/// the source image's `[height, width]`; [`range`](SourceMap::range) and
+/// [`mean`](SourceMap::mean) summarise it.
+pub type DepthMap = SourceMap<f32>;
 
 /// The depth maps of a batch of model inputs.
 ///
@@ -131,10 +90,7 @@ pub fn try_estimate_depth(
             .convert::<f32>()
             .try_into_vec::<f32>()
             .map_err(|e| BunsenError::internal(format!("reading a depth map: {e:?}")))?;
-            Ok(DepthMap {
-                size: frame.size,
-                values,
-            })
+            DepthMap::try_new(frame.size, values)
         })
         .collect()
 }
@@ -202,7 +158,7 @@ mod tests {
         let [_, _, h, w] = depth[0].dims();
         assert_eq!([h, w], [16, 16]);
         for (b, (map, g)) in maps.iter().zip(&geometry).enumerate() {
-            assert_eq!(map.size, g.source);
+            assert_eq!(map.size(), g.source);
             let frame = SourceFrame {
                 input: g.input,
                 content_offset: [0, 0],
@@ -214,12 +170,12 @@ mod tests {
                 &frame,
                 true,
             ));
-            assert_eq!(map.values, want, "image {b}");
-            assert!(map.values.iter().all(|&v| v > 0.0));
+            assert_eq!(map.values(), want, "image {b}");
+            assert!(map.values().iter().all(|&v| v > 0.0));
             let [low, high] = map.range().unwrap();
             let mean = map.mean().unwrap();
             assert!(f64::from(low) <= mean && mean <= f64::from(high));
-            assert_eq!(map.get(0, 0), map.values[0]);
+            assert_eq!(map.get(0, 0), map.values()[0]);
         }
     }
 
@@ -258,15 +214,5 @@ mod tests {
         ErrorMatcher::invalid_resource()
             .message_contains("\"classes\"")
             .assert_err(&try_estimate_depth(&model, &other, images, &geometry));
-    }
-
-    /// An empty map has no range and no mean.
-    #[test]
-    fn test_empty_map() {
-        let map = DepthMap {
-            size: [0, 3],
-            values: vec![],
-        };
-        assert_eq!((map.range(), map.mean()), (None, None));
     }
 }
