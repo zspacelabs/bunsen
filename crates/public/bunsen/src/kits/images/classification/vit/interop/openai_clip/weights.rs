@@ -6,7 +6,10 @@ use alloc::{
 };
 
 use burn::{
-    store::burn_pack::Tensor as PackTensor,
+    store::{
+        bridge::from_data,
+        burn_pack::Tensor as PackTensor,
+    },
     tensor::TensorData,
 };
 
@@ -60,7 +63,7 @@ pub fn load_openai_clip_tensors(
     let mut tensors = split_rows(tensors, &openai_clip_row_splits())?;
     let classes = model.num_classes();
     if classes > 0 {
-        tensors.push(burn::store::bridge::from_data(
+        tensors.push(from_data(
             TensorData::new(vec![0.0f32; classes], [classes]),
             format!("{OPENAI_CLIP_PREFIX}head.bias"),
             None,

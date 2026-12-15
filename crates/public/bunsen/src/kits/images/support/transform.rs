@@ -6,6 +6,7 @@ use burn::{
 };
 
 use crate::{
+    contracts::unpack_shape_contract,
     errors::{
         BunsenError,
         BunsenResult,
@@ -14,6 +15,7 @@ use crate::{
         WithOkOrPanic,
     },
     ops::images::{
+        center_crop_offset,
         source_maps::SourceFrame,
         try_center_crop_or_pad,
         try_normalize,
@@ -413,7 +415,7 @@ impl ImageEvalTransformConfig {
             if side <= out {
                 ((out - side) / 2) as i64
             } else {
-                -(crate::ops::images::center_crop_offset(side, out) as i64)
+                -(center_crop_offset(side, out) as i64)
             }
         });
         Ok(ImageGeometry {
@@ -461,7 +463,7 @@ impl ImageEvalTransformConfig {
         resized: Tensor<4>,
     ) -> BunsenResult<Tensor<4>> {
         self.try_validate()?;
-        let [_batch, channels, _height, _width] = crate::contracts::unpack_shape_contract!(
+        let [_batch, channels, _height, _width] = unpack_shape_contract!(
             ["batch", "channels", "height", "width"],
             &resized,
             &["batch", "channels", "height", "width"],

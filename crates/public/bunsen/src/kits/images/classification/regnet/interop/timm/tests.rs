@@ -1,6 +1,10 @@
 use super::*;
 use crate::{
     burner::module::testing::assert_rekeys,
+    data::catalog::{
+        architecture_geometry,
+        architecture_names,
+    },
     errors::testing::ErrorMatcher,
     kits::images::{
         classification::regnet::RegNetContractConfig,
@@ -29,16 +33,10 @@ fn config(
 /// is the config's, 0 for a trunk.
 #[test]
 fn test_architecture_classes_map() {
-    for name in crate::data::catalog::architecture_names("regnet-classifier")
-        .unwrap()
-        .iter()
-    {
+    for name in architecture_names("regnet-classifier").unwrap().iter() {
         for classes in [0, 11821] {
-            let mut want = crate::data::catalog::architecture_geometry::<RegNetContractConfig>(
-                "regnet-classifier",
-                &name,
-            )
-            .unwrap();
+            let mut want =
+                architecture_geometry::<RegNetContractConfig>("regnet-classifier", &name).unwrap();
             want.num_classes = classes;
             assert_config_eq(
                 name,

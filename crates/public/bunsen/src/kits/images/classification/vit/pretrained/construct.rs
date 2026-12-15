@@ -4,7 +4,10 @@ use burn::tensor::Device;
 
 use crate::{
     blocks::transformers::models::vision_encoder::VisionEncoderModel,
-    data::resources::LoadedResourceSet,
+    data::{
+        formats::LoadPolicy,
+        resources::LoadedResourceSet,
+    },
     errors::BunsenResult,
     kits::images::{
         classification::vit::{
@@ -12,6 +15,7 @@ use crate::{
             interop::timm::{
                 load_vit,
                 vit_contract_config,
+                with_timm_config,
             },
             pretrained::VIT_KIT,
         },
@@ -59,14 +63,14 @@ impl ImageKitContract for ViTContractConfig {
         self,
         config: &TimmModelConfigMirror,
     ) -> BunsenResult<Self> {
-        crate::kits::images::classification::vit::interop::timm::with_timm_config(self, config)
+        with_timm_config(self, config)
     }
 
     fn load(
         loaded: &LoadedResourceSet,
         config: &Self,
         device: &Device,
-        policy: crate::data::formats::LoadPolicy,
+        policy: LoadPolicy,
     ) -> BunsenResult<VisionEncoderModel> {
         load_vit(loaded, config, device, policy)
     }

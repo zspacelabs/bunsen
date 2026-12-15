@@ -1,7 +1,10 @@
 //! Loading a timm `ViT` checkpoint.
 use alloc::vec::Vec;
 
-use burn::store::burn_pack::Tensor as PackTensor;
+use burn::{
+    store::burn_pack::Tensor as PackTensor,
+    tensor::Device,
+};
 
 use super::{
     vit_gated_rekey,
@@ -18,14 +21,25 @@ use crate::{
         CanonicalKeys,
         Rekey,
     },
-    data::formats::{
-        NamedTensorsApplied,
-        split_rows,
+    data::{
+        formats::{
+            LoadPolicy,
+            NamedTensorsApplied,
+            split_rows,
+        },
+        resources::LoadedResourceSet,
     },
     errors::BunsenResult,
-    kits::images::classification::vit::interop::openai_clip::{
-        is_openai_clip,
-        load_openai_clip_tensors,
+    kits::{
+        images::classification::vit::{
+            ViTContractConfig,
+            interop::openai_clip::{
+                is_openai_clip,
+                load_openai_clip_tensors,
+            },
+            pretrained::CHECKPOINT,
+        },
+        support::interop::load_checkpoint_placed,
     },
 };
 
@@ -93,19 +107,12 @@ pub fn load_vit_kin_tensors(
 /// frame naming the file, and the policy's placement.
 #[cfg(feature = "cache")]
 pub fn load_vit(
-    loaded: &crate::data::resources::LoadedResourceSet,
-    config: &crate::kits::images::classification::vit::ViTContractConfig,
-    device: &burn::tensor::Device,
-    policy: crate::data::formats::LoadPolicy,
+    loaded: &LoadedResourceSet,
+    config: &ViTContractConfig,
+    device: &Device,
+    policy: LoadPolicy,
 ) -> BunsenResult<VisionEncoderModel> {
-    crate::kits::support::interop::load_checkpoint_placed(
-        loaded,
-        crate::kits::images::classification::vit::pretrained::CHECKPOINT,
-        config,
-        device,
-        policy,
-        load_vit_tensors,
-    )
+    load_checkpoint_placed(loaded, CHECKPOINT, config, device, policy, load_vit_tensors)
 }
 
 /// `model`, with `loaded`'s timm checkpoint (its `checkpoint`: a
@@ -123,10 +130,10 @@ pub fn load_vit(
 /// the file, and [`LoadPolicy::place`](crate::data::formats::LoadPolicy::place).
 #[cfg(feature = "cache")]
 pub fn load_vit_into(
-    loaded: &crate::data::resources::LoadedResourceSet,
+    loaded: &LoadedResourceSet,
     mut model: VisionEncoderModel,
-    device: &burn::tensor::Device,
-    policy: crate::data::formats::LoadPolicy,
+    device: &Device,
+    policy: LoadPolicy,
 ) -> BunsenResult<VisionEncoderModel> {
     use burn::tensor::FloatDType;
 

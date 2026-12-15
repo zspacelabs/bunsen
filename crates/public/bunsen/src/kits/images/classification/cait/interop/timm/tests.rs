@@ -2,7 +2,14 @@ use alloc::format;
 
 use super::*;
 use crate::{
-    burner::module::testing::assert_rekeys,
+    burner::module::{
+        ToStructureConfig,
+        testing::assert_rekeys,
+    },
+    data::catalog::{
+        architecture_geometry,
+        architecture_names,
+    },
     errors::testing::ErrorMatcher,
     kits::images::{
         classification::cait::CaiTContractConfig,
@@ -35,15 +42,9 @@ fn config(
 /// the config's; an `avg` pool lowers too, without a pool's norm.
 #[test]
 fn test_architecture_classes_map() {
-    for name in crate::data::catalog::architecture_names("cait-classifier")
-        .unwrap()
-        .iter()
-    {
-        let mut want = crate::data::catalog::architecture_geometry::<CaiTContractConfig>(
-            "cait-classifier",
-            &name,
-        )
-        .unwrap();
+    for name in architecture_names("cait-classifier").unwrap().iter() {
+        let mut want =
+            architecture_geometry::<CaiTContractConfig>("cait-classifier", &name).unwrap();
         want.vit.num_classes = 10;
         assert_config_eq(
             name,
@@ -53,7 +54,7 @@ fn test_architecture_classes_map() {
     }
     let avg = cait_contract_config(&config("cait_xxs24_224", 1000, 224, "avg")).unwrap();
     assert!(!avg.vit.uses_fc_norm());
-    crate::burner::module::ToStructureConfig::try_to_structure(&avg).unwrap();
+    ToStructureConfig::try_to_structure(&avg).unwrap();
     ErrorMatcher::unsupported()
         .message_contains("no `cait-classifier` architecture")
         .assert_err(&cait_contract_config(&config(

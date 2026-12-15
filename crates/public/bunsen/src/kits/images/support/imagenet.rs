@@ -18,7 +18,10 @@ pub const IMAGENET_1K_VALIDATION: &str = "timm/imagenet-1k-validation";
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::data::datasets::ShardSetDescriptor;
+    use crate::data::datasets::{
+        ShardId,
+        ShardSetDescriptor,
+    };
 
     /// The validation set resolves in the built-in catalog: 64 shards, each
     /// pinned, nothing fetched.
@@ -27,9 +30,6 @@ mod tests {
         let desc = ShardSetDescriptor::from_builtin(IMAGENET_1K_VALIDATION).unwrap();
         assert_eq!(desc.ids().count(), 64);
         assert!(desc.is_pinned());
-        assert_eq!(
-            desc.file_name(crate::data::datasets::ShardId(0)),
-            "imagenet1k-validation-00.tar"
-        );
+        assert_eq!(desc.file_name(ShardId(0)), "imagenet1k-validation-00.tar");
     }
 }

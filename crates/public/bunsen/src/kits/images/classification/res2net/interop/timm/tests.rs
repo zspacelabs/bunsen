@@ -1,6 +1,10 @@
 use super::*;
 use crate::{
     burner::module::testing::assert_rekeys,
+    data::catalog::{
+        architecture_geometry,
+        architecture_names,
+    },
     errors::testing::ErrorMatcher,
     kits::images::{
         classification::{
@@ -32,15 +36,9 @@ fn config(
 /// is the config's.
 #[test]
 fn test_architecture_classes_map() {
-    for name in crate::data::catalog::architecture_names("res2net-classifier")
-        .unwrap()
-        .iter()
-    {
-        let mut want = crate::data::catalog::architecture_geometry::<Res2NetContractConfig>(
-            "res2net-classifier",
-            &name,
-        )
-        .unwrap();
+    for name in architecture_names("res2net-classifier").unwrap().iter() {
+        let mut want =
+            architecture_geometry::<Res2NetContractConfig>("res2net-classifier", &name).unwrap();
         want.resnet.num_classes = 10;
         assert_config_eq(
             name,

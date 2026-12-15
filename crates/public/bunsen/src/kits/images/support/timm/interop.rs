@@ -12,13 +12,17 @@
 //! - **Reading:** [`timm_model_config_from_path`] and
 //!   [`timm_model_config_from_str`].
 
+use alloc::format;
 use std::path::Path;
 
 use serde::Deserialize;
 
 use crate::{
+    blocks::images::models::conv_net::GlobalPool2dConfig,
+    data::catalog::architecture_geometry,
     errors::{
         BunsenError,
+        BunsenErrorKind,
         BunsenResult,
         ResultContext,
     },
@@ -280,7 +284,7 @@ mod tests {
 
 /// The geometry of `config`'s architecture, as its template class in the
 /// process catalog states it, among `contract`'s
-/// ([`architecture_geometry`](crate::data::catalog::architecture_geometry)):
+/// ([`architecture_geometry`]):
 /// what a kit builds a timm checkpoint whose build states no geometry from,
 /// before its `config.json`'s per-weights settings.
 ///
@@ -292,13 +296,9 @@ pub fn timm_architecture<C: serde::de::DeserializeOwned>(
     contract: &str,
 ) -> BunsenResult<C> {
     let architecture = config.architecture.as_str();
-    crate::data::catalog::architecture_geometry(contract, architecture).map_err(|e| {
-        match e.kind() {
-            crate::errors::BunsenErrorKind::Unsupported => {
-                BunsenError::unsupported(alloc::format!("timm's {}", e.message()))
-            }
-            _ => e,
-        }
+    architecture_geometry(contract, architecture).map_err(|e| match e.kind() {
+        BunsenErrorKind::Unsupported => BunsenError::unsupported(format!("timm's {}", e.message())),
+        _ => e,
     })
 }
 
@@ -310,14 +310,13 @@ pub fn timm_architecture<C: serde::de::DeserializeOwned>(
 pub fn timm_conv_global_pool(
     config: &TimmModelConfigMirror,
     kit: &str,
-) -> BunsenResult<Option<crate::blocks::images::models::conv_net::GlobalPool2dConfig>> {
-    use crate::blocks::images::models::conv_net::GlobalPool2dConfig;
+) -> BunsenResult<Option<GlobalPool2dConfig>> {
     config
         .global_pool
         .as_deref()
         .map(|pool| {
             GlobalPool2dConfig::from_timm(pool).ok_or_else(|| {
-                BunsenError::unsupported(alloc::format!(
+                BunsenError::unsupported(format!(
                     "timm's {} with a {pool:?} pool: the {kit} kit pools by avg, max, avgmax or \
                      catavgmax",
                     config.architecture

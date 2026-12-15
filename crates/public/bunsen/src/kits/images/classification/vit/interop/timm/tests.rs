@@ -4,6 +4,10 @@ use super::*;
 use crate::{
     blocks::transformers::models::vision_encoder::TokenPoolKind,
     burner::module::testing::assert_rekeys,
+    data::catalog::{
+        architecture_geometry,
+        architecture_names,
+    },
     errors::testing::ErrorMatcher,
     kits::images::{
         classification::vit::ViTContractConfig,
@@ -46,15 +50,8 @@ fn pooled_config(
 /// the size are the config's.
 #[test]
 fn test_architecture_classes_map() {
-    for name in crate::data::catalog::architecture_names("vit-classifier")
-        .unwrap()
-        .iter()
-    {
-        let mut want = crate::data::catalog::architecture_geometry::<ViTContractConfig>(
-            "vit-classifier",
-            &name,
-        )
-        .unwrap();
+    for name in architecture_names("vit-classifier").unwrap().iter() {
+        let mut want = architecture_geometry::<ViTContractConfig>("vit-classifier", &name).unwrap();
         want.num_classes = 21843;
         let pool = match want.global_pool {
             TokenPoolKind::Token => "token",

@@ -4,7 +4,10 @@ use burn::tensor::Device;
 
 use crate::{
     blocks::images::models::conv_net::ConvNetModel,
-    data::resources::LoadedResourceSet,
+    data::{
+        formats::LoadPolicy,
+        resources::LoadedResourceSet,
+    },
     errors::BunsenResult,
     kits::images::{
         classification::sknet::{
@@ -12,6 +15,7 @@ use crate::{
             interop::timm::{
                 load_sknet,
                 sknet_contract_config,
+                with_sknet_timm_config,
             },
             pretrained::SKNET_KIT,
         },
@@ -59,16 +63,14 @@ impl ImageKitContract for SKNetContractConfig {
         self,
         config: &TimmModelConfigMirror,
     ) -> BunsenResult<Self> {
-        crate::kits::images::classification::sknet::interop::timm::with_sknet_timm_config(
-            self, config,
-        )
+        with_sknet_timm_config(self, config)
     }
 
     fn load(
         loaded: &LoadedResourceSet,
         config: &Self,
         device: &Device,
-        policy: crate::data::formats::LoadPolicy,
+        policy: LoadPolicy,
     ) -> BunsenResult<ConvNetModel> {
         load_sknet(loaded, config, device, policy)
     }

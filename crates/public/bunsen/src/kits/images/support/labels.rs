@@ -220,13 +220,20 @@ pub fn imagenet_label_set(num_classes: usize) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::errors::testing::ErrorMatcher;
+    use crate::{
+        data::catalog::{
+            CatalogName,
+            ProcessCatalog,
+            builtin_stack,
+        },
+        errors::testing::ErrorMatcher,
+    };
 
     /// Each label set is a resource of the built-in catalog, named for its
     /// class count's `ImageNet` subset; so is the lemma table.
     #[test]
     fn test_the_imagenet_label_sets_are_the_catalogs() {
-        let stack = crate::data::catalog::builtin_stack().unwrap();
+        let stack = builtin_stack().unwrap();
         for &(classes, set) in IMAGENET_LABEL_SETS {
             let subset = imagenet_subset_for(classes).unwrap();
             assert_eq!(
@@ -234,10 +241,10 @@ mod tests {
                 subset.strip_prefix("imagenet-"),
                 "{set}"
             );
-            let name = crate::data::catalog::CatalogName::parse(&set[1..]).unwrap();
+            let name = CatalogName::parse(&set[1..]).unwrap();
             assert!(stack.declaration(&name).is_some(), "{set}");
         }
-        let lemmas = crate::data::catalog::CatalogName::parse(&IMAGENET_LABEL_NAMES[1..]).unwrap();
+        let lemmas = CatalogName::parse(&IMAGENET_LABEL_NAMES[1..]).unwrap();
         assert!(stack.declaration(&lemmas).is_some());
         assert_eq!(imagenet_label_set(11821), Some("/imagenet/synsets-12k"));
         assert_eq!(imagenet_label_set(21841), None);
@@ -304,7 +311,7 @@ mod tests {
     /// table, by those names.
     #[test]
     fn test_the_builtin_catalog_has_the_imagenet_label_files() {
-        let catalog = crate::data::catalog::ProcessCatalog::get().unwrap();
+        let catalog = ProcessCatalog::get().unwrap();
         for (name, file) in [
             ("imagenet/synsets-1k", "imagenet_synsets.txt"),
             ("imagenet/lemmas", "imagenet_synset_to_lemma.txt"),

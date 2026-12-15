@@ -4,14 +4,20 @@ use burn::tensor::Device;
 
 use crate::{
     blocks::transformers::models::staged_vision_encoder::StagedVisionEncoderModel,
-    data::resources::LoadedResourceSet,
+    data::{
+        formats::LoadPolicy,
+        resources::LoadedResourceSet,
+    },
     errors::BunsenResult,
     kits::images::{
         classification::swin::{
             interop::timm::load_swin,
             v1::{
                 SwinV1ContractConfig,
-                interop::timm::swin_v1_contract_config,
+                interop::timm::{
+                    swin_v1_contract_config,
+                    with_swin_v1_timm_config,
+                },
                 pretrained::{
                     CHECKPOINT,
                     SWIN_V1_KIT,
@@ -62,16 +68,14 @@ impl ImageKitContract for SwinV1ContractConfig {
         self,
         config: &TimmModelConfigMirror,
     ) -> BunsenResult<Self> {
-        crate::kits::images::classification::swin::v1::interop::timm::with_swin_v1_timm_config(
-            self, config,
-        )
+        with_swin_v1_timm_config(self, config)
     }
 
     fn load(
         loaded: &LoadedResourceSet,
         config: &Self,
         device: &Device,
-        policy: crate::data::formats::LoadPolicy,
+        policy: LoadPolicy,
     ) -> BunsenResult<StagedVisionEncoderModel> {
         load_swin(loaded, CHECKPOINT, config, device, policy)
     }

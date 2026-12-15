@@ -6,7 +6,11 @@ use alloc::{
 };
 
 use crate::{
-    data::builds::BuildProvider,
+    data::builds::{
+        BuildFactory,
+        BuildProvider,
+    },
+    errors::BunsenResult,
     kits::images::{
         segmentation::yolo::YoloSemanticSegmenterContractConfig,
         support::ultralytics::ultralytics_providers,
@@ -44,10 +48,9 @@ pub fn default_yolo_sem_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// # Errors
 /// As [`BuildFactory::register`](crate::data::builds::BuildFactory::register),
 /// if two of the defaults share a name, which the tests pin they do not.
-pub fn default_yolo_sem_factory() -> crate::errors::BunsenResult<
-    crate::data::builds::BuildFactory<super::YoloSemanticSegmenterConstructConfig>,
-> {
-    crate::data::builds::BuildFactory::new().with_providers(default_yolo_sem_providers())
+pub fn default_yolo_sem_factory()
+-> BunsenResult<BuildFactory<super::YoloSemanticSegmenterConstructConfig>> {
+    BuildFactory::new().with_providers(default_yolo_sem_providers())
 }
 
 #[cfg(test)]

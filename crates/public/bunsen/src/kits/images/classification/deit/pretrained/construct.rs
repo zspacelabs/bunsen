@@ -4,7 +4,10 @@ use burn::tensor::Device;
 
 use crate::{
     blocks::transformers::models::vision_encoder::VisionEncoderModel,
-    data::resources::LoadedResourceSet,
+    data::{
+        formats::LoadPolicy,
+        resources::LoadedResourceSet,
+    },
     errors::BunsenResult,
     kits::images::{
         classification::deit::{
@@ -12,6 +15,7 @@ use crate::{
             interop::timm::{
                 deit_contract_config,
                 load_deit,
+                with_deit_timm_config,
             },
             pretrained::DEIT_KIT,
         },
@@ -59,16 +63,14 @@ impl ImageKitContract for DeiTContractConfig {
         self,
         config: &TimmModelConfigMirror,
     ) -> BunsenResult<Self> {
-        crate::kits::images::classification::deit::interop::timm::with_deit_timm_config(
-            self, config,
-        )
+        with_deit_timm_config(self, config)
     }
 
     fn load(
         loaded: &LoadedResourceSet,
         config: &Self,
         device: &Device,
-        policy: crate::data::formats::LoadPolicy,
+        policy: LoadPolicy,
     ) -> BunsenResult<VisionEncoderModel> {
         load_deit(loaded, config, device, policy)
     }

@@ -1,8 +1,24 @@
 //! Loading a timm `DeiT` checkpoint.
 
+use burn::tensor::Device;
+
 use crate::{
     blocks::transformers::models::vision_encoder::VisionEncoderModel,
+    data::{
+        formats::LoadPolicy,
+        resources::LoadedResourceSet,
+    },
     errors::BunsenResult,
+    kits::{
+        images::classification::{
+            deit::{
+                DeiTContractConfig,
+                pretrained::CHECKPOINT,
+            },
+            vit::interop::timm::load_vit_tensors,
+        },
+        support::interop::load_checkpoint_placed,
+    },
 };
 
 /// The model of `loaded`'s timm checkpoint (its `checkpoint`), built from
@@ -18,17 +34,10 @@ use crate::{
 /// frame naming the file, and the policy's placement.
 #[cfg(feature = "cache")]
 pub fn load_deit(
-    loaded: &crate::data::resources::LoadedResourceSet,
-    config: &crate::kits::images::classification::deit::DeiTContractConfig,
-    device: &burn::tensor::Device,
-    policy: crate::data::formats::LoadPolicy,
+    loaded: &LoadedResourceSet,
+    config: &DeiTContractConfig,
+    device: &Device,
+    policy: LoadPolicy,
 ) -> BunsenResult<VisionEncoderModel> {
-    crate::kits::support::interop::load_checkpoint_placed(
-        loaded,
-        crate::kits::images::classification::deit::pretrained::CHECKPOINT,
-        config,
-        device,
-        policy,
-        crate::kits::images::classification::vit::interop::timm::load_vit_tensors,
-    )
+    load_checkpoint_placed(loaded, CHECKPOINT, config, device, policy, load_vit_tensors)
 }

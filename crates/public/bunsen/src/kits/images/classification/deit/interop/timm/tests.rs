@@ -1,5 +1,9 @@
 use super::*;
 use crate::{
+    data::catalog::{
+        architecture_geometry,
+        architecture_names,
+    },
     errors::testing::ErrorMatcher,
     kits::images::{
         classification::deit::DeiTContractConfig,
@@ -27,15 +31,8 @@ fn config(
 /// Each architecture class is a timm architecture of its name.
 #[test]
 fn test_architecture_classes_map() {
-    for name in crate::data::catalog::architecture_names("deit-classifier")
-        .unwrap()
-        .iter()
-    {
-        let want = crate::data::catalog::architecture_geometry::<DeiTContractConfig>(
-            "deit-classifier",
-            &name,
-        )
-        .unwrap();
+    for name in architecture_names("deit-classifier").unwrap().iter() {
+        let want = architecture_geometry::<DeiTContractConfig>("deit-classifier", &name).unwrap();
         assert_config_eq(
             name,
             &deit_contract_config(&config(name, want.vit.image_size)).unwrap(),

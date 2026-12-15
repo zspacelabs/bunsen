@@ -1,6 +1,9 @@
 //! Loading a timm `ResNetV2` checkpoint.
 
-use burn::store::burn_pack::Tensor as PackTensor;
+use burn::{
+    store::burn_pack::Tensor as PackTensor,
+    tensor::Device,
+};
 
 use super::resnetv2_rekey;
 use crate::{
@@ -9,8 +12,21 @@ use crate::{
         ConvNetModel,
     },
     burner::module::CanonicalKeys,
-    data::formats::NamedTensorsApplied,
+    data::{
+        formats::{
+            LoadPolicy,
+            NamedTensorsApplied,
+        },
+        resources::LoadedResourceSet,
+    },
     errors::BunsenResult,
+    kits::{
+        images::classification::resnetv2::{
+            ResNetV2ContractConfig,
+            pretrained::CHECKPOINT,
+        },
+        support::interop::load_checkpoint_placed,
+    },
 };
 
 /// Loads tensors named as timm's `ResNetV2` state dict into `model`:
@@ -42,14 +58,14 @@ pub fn load_resnetv2_tensors(
 /// [`LoadPolicy::place`](crate::data::formats::LoadPolicy::place).
 #[cfg(feature = "cache")]
 pub fn load_resnetv2(
-    loaded: &crate::data::resources::LoadedResourceSet,
-    config: &crate::kits::images::classification::resnetv2::ResNetV2ContractConfig,
-    device: &burn::tensor::Device,
-    policy: crate::data::formats::LoadPolicy,
+    loaded: &LoadedResourceSet,
+    config: &ResNetV2ContractConfig,
+    device: &Device,
+    policy: LoadPolicy,
 ) -> BunsenResult<ConvNetModel> {
-    crate::kits::support::interop::load_checkpoint_placed(
+    load_checkpoint_placed(
         loaded,
-        crate::kits::images::classification::resnetv2::pretrained::CHECKPOINT,
+        CHECKPOINT,
         config,
         device,
         policy,

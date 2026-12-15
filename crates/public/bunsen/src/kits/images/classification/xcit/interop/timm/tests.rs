@@ -4,6 +4,10 @@ use super::*;
 use crate::{
     blocks::transformers::models::vision_encoder::TokenPoolKind,
     burner::module::testing::assert_rekeys,
+    data::catalog::{
+        architecture_geometry,
+        architecture_names,
+    },
     errors::testing::ErrorMatcher,
     kits::images::{
         classification::xcit::XCiTContractConfig,
@@ -37,15 +41,9 @@ fn config(
 /// `Unsupported`.
 #[test]
 fn test_architecture_classes_map() {
-    for name in crate::data::catalog::architecture_names("xcit-classifier")
-        .unwrap()
-        .iter()
-    {
-        let mut want = crate::data::catalog::architecture_geometry::<XCiTContractConfig>(
-            "xcit-classifier",
-            &name,
-        )
-        .unwrap();
+    for name in architecture_names("xcit-classifier").unwrap().iter() {
+        let mut want =
+            architecture_geometry::<XCiTContractConfig>("xcit-classifier", &name).unwrap();
         want.num_classes = 10;
         assert_config_eq(
             name,

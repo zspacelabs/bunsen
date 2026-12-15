@@ -7,7 +7,10 @@ use alloc::{
 
 use burn::{
     Tensor,
-    tensor::activation::softmax,
+    tensor::{
+        DType,
+        activation::softmax,
+    },
 };
 
 use crate::{
@@ -27,7 +30,9 @@ use crate::{
             },
         },
     },
+    contracts::unpack_shape_contract,
     errors::{
+        BunsenResult,
         ConstraintError,
         Rule,
     },
@@ -129,12 +134,9 @@ pub fn try_top_k(
     logits: Tensor<2>,
     k: usize,
     labels: Option<&ImageLabelSet>,
-) -> crate::errors::BunsenResult<Vec<Vec<ClassPrediction>>> {
-    let [batch, n_classes] = crate::contracts::unpack_shape_contract!(
-        ["batch", "n_classes"],
-        &logits,
-        &["batch", "n_classes"],
-    );
+) -> BunsenResult<Vec<Vec<ClassPrediction>>> {
+    let [batch, n_classes] =
+        unpack_shape_contract!(["batch", "n_classes"], &logits, &["batch", "n_classes"]);
     if let Some(labels) = labels
         && labels.len() != n_classes
     {
@@ -153,7 +155,7 @@ pub fn try_top_k(
     if k == 0 {
         return Ok((0..batch).map(|_| Vec::new()).collect());
     }
-    let probabilities = softmax(logits.cast(burn::tensor::DType::F32), 1);
+    let probabilities = softmax(logits.cast(DType::F32), 1);
     let (values, indices) = probabilities.topk_with_indices(k, 1);
     let values = values
         .into_data()

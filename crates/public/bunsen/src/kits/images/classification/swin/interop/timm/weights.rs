@@ -1,6 +1,9 @@
 //! Loading a timm Swin checkpoint.
 
-use burn::store::burn_pack::Tensor as PackTensor;
+use burn::{
+    store::burn_pack::Tensor as PackTensor,
+    tensor::Device,
+};
 
 use super::{
     swin_rekey,
@@ -8,12 +11,20 @@ use super::{
 };
 use crate::{
     blocks::transformers::models::staged_vision_encoder::StagedVisionEncoderModel,
-    burner::module::CanonicalKeys,
-    data::formats::{
-        NamedTensorsApplied,
-        split_rows,
+    burner::module::{
+        CanonicalKeys,
+        ModuleInit,
+    },
+    data::{
+        formats::{
+            LoadPolicy,
+            NamedTensorsApplied,
+            split_rows,
+        },
+        resources::LoadedResourceSet,
     },
     errors::BunsenResult,
+    kits::support::interop::load_checkpoint_placed,
 };
 
 /// Loads tensors named as timm's `SwinTransformer` or `SwinTransformerV2`
@@ -49,13 +60,13 @@ pub fn load_swin_tensors(
 /// [`LoadPolicy::place`](crate::data::formats::LoadPolicy::place).
 #[cfg(feature = "cache")]
 pub fn load_swin(
-    loaded: &crate::data::resources::LoadedResourceSet,
+    loaded: &LoadedResourceSet,
     checkpoint: &str,
-    config: &impl crate::burner::module::ModuleInit<StagedVisionEncoderModel>,
-    device: &burn::tensor::Device,
-    policy: crate::data::formats::LoadPolicy,
+    config: &impl ModuleInit<StagedVisionEncoderModel>,
+    device: &Device,
+    policy: LoadPolicy,
 ) -> BunsenResult<StagedVisionEncoderModel> {
-    crate::kits::support::interop::load_checkpoint_placed(
+    load_checkpoint_placed(
         loaded,
         checkpoint,
         config,

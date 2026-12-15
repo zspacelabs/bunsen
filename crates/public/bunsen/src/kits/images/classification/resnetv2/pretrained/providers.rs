@@ -2,7 +2,14 @@
 
 use alloc::sync::Arc;
 
-use crate::data::builds::BuildProvider;
+use crate::{
+    data::builds::{
+        BuildFactory,
+        BuildProvider,
+    },
+    errors::BunsenResult,
+    kits::images::support::pretrained::timm_providers,
+};
 
 /// The `ResNetV2` kit's name: its rows' `kit` tag.
 pub const RESNETV2_KIT: &str = "resnetv2";
@@ -22,7 +29,7 @@ pub const RESNETV2_CATALOG_CONTRACT: &str = "resnetv2-classifier";
 /// `ResNetV2`'s compiled-in providers: the catalog provider, over
 /// the builds of the kit's contract in the process catalog.
 pub fn default_resnetv2_providers() -> Vec<Arc<dyn BuildProvider>> {
-    crate::kits::images::support::pretrained::timm_providers(RESNETV2_CATALOG_CONTRACT)
+    timm_providers(RESNETV2_CATALOG_CONTRACT)
 }
 
 /// `ResNetV2`'s factory: [`default_resnetv2_providers`] behind
@@ -31,16 +38,18 @@ pub fn default_resnetv2_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// # Errors
 /// As [`BuildFactory::register`](crate::data::builds::BuildFactory::register), if two of the defaults share a name,
 /// which the tests pin they do not.
-pub fn default_resnetv2_factory()
--> crate::errors::BunsenResult<crate::data::builds::BuildFactory<super::ResNetV2ConstructConfig>> {
-    crate::data::builds::BuildFactory::new().with_providers(default_resnetv2_providers())
+pub fn default_resnetv2_factory() -> BunsenResult<BuildFactory<super::ResNetV2ConstructConfig>> {
+    BuildFactory::new().with_providers(default_resnetv2_providers())
 }
 
 #[cfg(test)]
 mod tests {
 
     use super::*;
-    use crate::kits::images::classification::resnetv2::ResNetV2ContractConfig;
+    use crate::kits::images::{
+        classification::resnetv2::ResNetV2ContractConfig,
+        support::pretrained::testing::assert_timm_defaults_register,
+    };
 
     /// Every row is a timm hub repo of an architecture the kit has a class of,
     /// pinned: its checkpoint, its `config.json`, and its labels:
@@ -67,8 +76,6 @@ mod tests {
     /// The default factory is the catalog provider, serving the kit.
     #[test]
     fn test_the_defaults_register() {
-        crate::kits::images::support::pretrained::testing::assert_timm_defaults_register(
-            &default_resnetv2_factory().unwrap(),
-        );
+        assert_timm_defaults_register(&default_resnetv2_factory().unwrap());
     }
 }

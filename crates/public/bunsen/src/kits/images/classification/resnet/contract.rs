@@ -334,6 +334,7 @@ impl ToStructureConfig for ResNetContractConfig {
 
 #[cfg(test)]
 mod tests {
+    use burn::Tensor;
     use serial_test::serial;
 
     use super::*;
@@ -349,6 +350,7 @@ mod tests {
             },
         },
         burner::module::ModuleInit,
+        data::catalog::architecture_geometry,
         errors::testing::ErrorMatcher,
         support::testing::cpu_device,
     };
@@ -359,17 +361,14 @@ mod tests {
     #[test]
     fn test_architectures_lower_to_torchvisions_widths() {
         let widths = |name: &str| -> Vec<(usize, usize, usize)> {
-            crate::data::catalog::architecture_geometry::<ResNetContractConfig>(
-                "resnet-classifier",
-                &name,
-            )
-            .unwrap()
-            .try_to_conv_net()
-            .unwrap()
-            .stages
-            .iter()
-            .map(|s| (s.depth, s.mid_width, s.width))
-            .collect()
+            architecture_geometry::<ResNetContractConfig>("resnet-classifier", &name)
+                .unwrap()
+                .try_to_conv_net()
+                .unwrap()
+                .stages
+                .iter()
+                .map(|s| (s.depth, s.mid_width, s.width))
+                .collect()
         };
         assert_eq!(
             widths("resnet34"),
@@ -379,12 +378,10 @@ mod tests {
             widths("resnet50"),
             [(3, 64, 256), (4, 128, 512), (6, 256, 1024), (3, 512, 2048)]
         );
-        let structure = crate::data::catalog::architecture_geometry::<ResNetContractConfig>(
-            "resnet-classifier",
-            &"resnet50",
-        )
-        .unwrap()
-        .to_structure();
+        let structure =
+            architecture_geometry::<ResNetContractConfig>("resnet-classifier", &"resnet50")
+                .unwrap()
+                .to_structure();
         assert_eq!(structure.num_stages(), 4);
         assert_eq!(structure.d_features(), 2048);
         assert_eq!(structure.num_classes(), 1000);
@@ -398,17 +395,14 @@ mod tests {
     #[test]
     fn test_grouped_architectures_lower_to_timms_widths() {
         let stages = |name: &str| -> Vec<(usize, usize, usize)> {
-            crate::data::catalog::architecture_geometry::<ResNetContractConfig>(
-                "resnet-classifier",
-                &name,
-            )
-            .unwrap()
-            .try_to_conv_net()
-            .unwrap()
-            .stages
-            .iter()
-            .map(|s| (s.mid_width, s.width, s.groups))
-            .collect()
+            architecture_geometry::<ResNetContractConfig>("resnet-classifier", &name)
+                .unwrap()
+                .try_to_conv_net()
+                .unwrap()
+                .stages
+                .iter()
+                .map(|s| (s.mid_width, s.width, s.groups))
+                .collect()
         };
         assert_eq!(
             stages("resnext50_32x4d"),
@@ -504,7 +498,7 @@ mod tests {
             .init(&device);
         assert_eq!(model.in_channels(), 1);
         assert_eq!(model.d_features(), 24);
-        let logits = model.forward(burn::Tensor::<4>::zeros([2, 1, 32, 32], &device));
+        let logits = model.forward(Tensor::<4>::zeros([2, 1, 32, 32], &device));
         assert_eq!(logits.dims(), [2, 5]);
     }
 }

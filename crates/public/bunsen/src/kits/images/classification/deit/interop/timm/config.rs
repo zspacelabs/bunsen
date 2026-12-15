@@ -7,7 +7,10 @@ use crate::{
             deit::DeiTContractConfig,
             vit::interop::timm::with_timm_config,
         },
-        support::timm::interop::TimmModelConfigMirror,
+        support::timm::interop::{
+            TimmModelConfigMirror,
+            timm_architecture,
+        },
     },
 };
 
@@ -20,8 +23,7 @@ use crate::{
 /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for an
 /// architecture the kit has no architecture class of; as [`with_timm_config`].
 pub fn deit_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<DeiTContractConfig> {
-    let contract: DeiTContractConfig =
-        crate::kits::images::support::timm::interop::timm_architecture(config, "deit-classifier")?;
+    let contract: DeiTContractConfig = timm_architecture(config, "deit-classifier")?;
     with_deit_timm_config(contract, config)
 }
 

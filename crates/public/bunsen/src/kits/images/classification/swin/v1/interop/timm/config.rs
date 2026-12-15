@@ -7,7 +7,10 @@ use crate::{
             interop::timm::swin_timm_input,
             v1::SwinV1ContractConfig,
         },
-        support::timm::interop::TimmModelConfigMirror,
+        support::timm::interop::{
+            TimmModelConfigMirror,
+            timm_architecture,
+        },
     },
 };
 
@@ -23,11 +26,7 @@ use crate::{
 pub fn swin_v1_contract_config(
     config: &TimmModelConfigMirror
 ) -> BunsenResult<SwinV1ContractConfig> {
-    let contract: SwinV1ContractConfig =
-        crate::kits::images::support::timm::interop::timm_architecture(
-            config,
-            "swin-v1-classifier",
-        )?;
+    let contract: SwinV1ContractConfig = timm_architecture(config, "swin-v1-classifier")?;
     with_swin_v1_timm_config(contract, config)
 }
 
