@@ -12,7 +12,9 @@ pub use crate::data::catalog::document::ProbeSpec;
 use crate::{
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     kits::support::transformers::interop::{
         TransformersGenerationConfigMirror,
@@ -156,9 +158,10 @@ impl Probe for ChatTemplateProbe {
                 TransformersTokenizerConfigMirror::from_slice(file)?.holds_chat_template()
             }
             _ => !core::str::from_utf8(file)
-                .map_err(|e| {
-                    BunsenError::malformed("a chat template that is not UTF-8").with_cause(e)
-                })?
+                .or_category(
+                    BunsenErrorCategory::Malformed,
+                    "a chat template that is not UTF-8",
+                )?
                 .trim()
                 .is_empty(),
         };

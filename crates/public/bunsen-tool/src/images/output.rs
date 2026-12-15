@@ -17,7 +17,9 @@ use std::{
 use bunsen::errors::{
     BunsenBlame,
     BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
+    ForeignResultExt,
     sys_at,
 };
 use bunsen_app::{
@@ -186,7 +188,9 @@ pub fn write_png(
     image
         .into()
         .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
-        .map_err(|e| BunsenError::invariant(format!("encoding {}: {e}", path.display())))?;
+        .or_category_with(BunsenErrorCategory::Invariant, || {
+            format!("encoding {}", path.display())
+        })?;
     std::fs::write(path, png).map_err(sys_at("write", path))
 }
 
@@ -205,13 +209,17 @@ pub fn write_f32_safetensors(
 ) -> BunsenResult<()> {
     let bytes: Vec<u8> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
     let view = TensorView::new(Dtype::F32, shape, &bytes)
-        .map_err(|e| BunsenError::invariant(format!("{name}: {e}")))?;
+        .or_category_with(BunsenErrorCategory::Invariant, || {
+            format!("{name}: a safetensors tensor view")
+        })?;
     let metadata: HashMap<String, String> = metadata
         .iter()
         .map(|(key, value)| (key.to_string(), value.clone()))
         .collect();
     let file = safetensors::serialize([(name, view)], Some(metadata))
-        .map_err(|e| BunsenError::invariant(format!("{name}: {e}")))?;
+        .or_category_with(BunsenErrorCategory::Invariant, || {
+            format!("{name}: serializing as safetensors")
+        })?;
     std::fs::write(path, file).map_err(sys_at("write", path))
 }
 

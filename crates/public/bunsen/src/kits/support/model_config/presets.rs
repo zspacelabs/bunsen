@@ -16,8 +16,10 @@ use crate::{
     },
     errors::{
         BunsenBlame,
-        BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
+        ResultContext,
     },
     support::merge_patch,
 };
@@ -90,8 +92,10 @@ where
     let selected = set.check_selection(selection)?;
     let presets = set.applied(&selected);
 
-    let mut value = serde_json::to_value(base)
-        .map_err(|e| BunsenError::invariant("a config that does not serialize").with_cause(e))?;
+    let mut value = serde_json::to_value(base).or_category(
+        BunsenErrorCategory::Invariant,
+        "a config that does not serialize",
+    )?;
     let open = merge_patch::empty_objects(&value);
     apply_layer::<C>(&mut value, &set.common, &open).map_err(|e| e.context("the base patch"))?;
     for name in &presets {
@@ -103,11 +107,12 @@ where
         apply_layer::<C>(&mut value, patch, &open).map_err(|e| e.context("the lookup's patch"))?;
     }
 
-    let config = serde_json::from_value(value).map_err(|e| {
-        BunsenError::constraint("presets that resolve to an invalid config")
-            .with_blame(BunsenBlame::User)
-            .with_cause(e)
-    })?;
+    let config = serde_json::from_value(value)
+        .or_category(
+            BunsenErrorCategory::Constraint,
+            "presets that resolve to an invalid config",
+        )
+        .with_blame(BunsenBlame::User)?;
     Ok(ResolvedPresets {
         config,
         presets,
@@ -158,13 +163,16 @@ where
 {
     merge_patch::validate_paths_open(value, patch, open)?;
     merge_patch::apply(value, patch);
-    let typed: C = serde_json::from_value(value.clone()).map_err(|e| {
-        BunsenError::constraint("presets that resolve to an invalid config")
-            .with_blame(BunsenBlame::User)
-            .with_cause(e)
-    })?;
-    *value = serde_json::to_value(typed)
-        .map_err(|e| BunsenError::invariant("a config that does not serialize").with_cause(e))?;
+    let typed: C = serde_json::from_value(value.clone())
+        .or_category(
+            BunsenErrorCategory::Constraint,
+            "presets that resolve to an invalid config",
+        )
+        .with_blame(BunsenBlame::User)?;
+    *value = serde_json::to_value(typed).or_category(
+        BunsenErrorCategory::Invariant,
+        "a config that does not serialize",
+    )?;
     Ok(())
 }
 

@@ -9,7 +9,9 @@ use bunsen::{
     errors::{
         BunsenBlame,
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
         ResultContext,
     },
     kits::images::detection::driver::{
@@ -301,7 +303,9 @@ fn image_frame(
         return Ok(mask.frame);
     }
     let (w, h) = image::image_dimensions(image)
-        .map_err(|e| BunsenError::malformed(format!("{}: {e}", image.display())))?;
+        .or_category_with(BunsenErrorCategory::Malformed, || {
+            image.display().to_string()
+        })?;
     Ok([h as usize, w as usize])
 }
 

@@ -22,7 +22,9 @@ use serde::Deserialize;
 use crate::{
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     kits::support::tokens::{
         TekkenVocabulary,
@@ -98,8 +100,7 @@ impl TekkenMirror {
     /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when it does not parse or lacks a section.
     pub fn from_json(json: &str) -> BunsenResult<Self> {
-        serde_json::from_str(json)
-            .map_err(|e| BunsenError::malformed("a tekken.json").with_cause(e))
+        serde_json::from_str(json).or_category(BunsenErrorCategory::Malformed, "a tekken.json")
     }
 
     /// The [`TekkenVocabulary`] the file gives: the specials at their ranks,

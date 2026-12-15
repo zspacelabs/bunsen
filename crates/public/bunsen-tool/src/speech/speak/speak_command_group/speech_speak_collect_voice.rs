@@ -13,6 +13,8 @@ use bunsen::{
     errors::{
         BunsenBlame,
         BunsenError,
+        BunsenErrorCategory,
+        ForeignResultExt,
         sys_at,
     },
     support::audio::save_wav_mono,
@@ -131,9 +133,10 @@ impl SpeechSpeakCollectVoiceCommand {
         #[cfg(feature = "live")]
         let _recording = if self.record.record {
             self.check_before_recording()?;
-            let scratch = tempfile::tempdir().map_err(|e| {
-                BunsenError::sys("could not make a directory for the recording").with_cause(e)
-            })?;
+            let scratch = tempfile::tempdir().or_category(
+                BunsenErrorCategory::Sys,
+                "could not make a directory for the recording",
+            )?;
             clips.push(self.record.record(scratch.path())?);
             Some(scratch)
         } else {

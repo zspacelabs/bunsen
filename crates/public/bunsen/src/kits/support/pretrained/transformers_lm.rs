@@ -44,7 +44,9 @@ use crate::{
     },
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     kits::support::{
         construct::{
@@ -170,9 +172,10 @@ pub fn check_header<K: TransformersLmKit>(
     let tensors = read_checkpoint_headers(cache, map, K::CHECKPOINT)?
         .into_iter()
         .map(|(name, entry)| {
-            let dtype = dtype_from_str(&entry.dtype).map_err(|e| {
-                BunsenError::malformed(format!("{name}: a tensor of {}", entry.dtype)).with_cause(e)
-            })?;
+            let dtype = dtype_from_str(&entry.dtype)
+                .or_category_with(BunsenErrorCategory::Malformed, || {
+                    format!("{name}: a tensor of {}", entry.dtype)
+                })?;
             Ok((name, dtype, entry.shape))
         })
         .collect::<BunsenResult<Vec<_>>>()?;
@@ -242,9 +245,11 @@ impl<K: TransformersLmKit> ConstructInit for K {
         let (config, max_positions) = read_config::<K>(loaded)?;
         let mut lm: K::Model = config.try_init(device)?;
         let mut store = BurnpackStore::from_file(path).auto_extension(false);
-        let result = lm.load_from(&mut store).map_err(|e| {
-            BunsenError::malformed(format!("cannot read {}", path.display())).with_cause(e)
-        })?;
+        let result = lm
+            .load_from(&mut store)
+            .or_category_with(BunsenErrorCategory::Malformed, || {
+                format!("cannot read {}", path.display())
+            })?;
         if !result.errors.is_empty() || !result.missing.is_empty() {
             return Err(BunsenError::malformed(format!(
                 "{} does not load into the {} model: {} errors, {} parameters missing",
@@ -268,7 +273,9 @@ impl<K: TransformersLmKit> ConstructInit for K {
         construct
             .model
             .save_into(&mut store)
-            .map_err(|e| BunsenError::sys(format!("write {}", path.display())).with_cause(e))
+            .or_category_with(BunsenErrorCategory::Sys, || {
+                format!("write {}", path.display())
+            })
     }
 }
 

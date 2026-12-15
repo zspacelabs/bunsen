@@ -7,7 +7,9 @@ use std::{
 use bunsen::{
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
         sys_at,
     },
     kits::support::model_config::{
@@ -290,7 +292,7 @@ impl ChatTemplate {
 
     fn parse_config(json: &str) -> BunsenResult<serde_json::Value> {
         serde_json::from_str(json)
-            .map_err(|e| BunsenError::malformed("a tokenizer_config.json").with_cause(e))
+            .or_category(BunsenErrorCategory::Malformed, "a tokenizer_config.json")
     }
 
     /// The template of a `tokenizer_config.json`, with its special tokens.
@@ -365,7 +367,7 @@ impl ChatTemplate {
         );
         add_strftime_now(&mut env, OffsetDateTime::now_utc);
         env.add_template_owned(NAME, source.to_string())
-            .map_err(|e| BunsenError::malformed("a chat template").with_cause(e))?;
+            .or_category(BunsenErrorCategory::Malformed, "a chat template")?;
         Ok(Self {
             env,
             special_tokens: BTreeMap::new(),
@@ -418,7 +420,7 @@ impl ChatTemplate {
         };
         template
             .render(context)
-            .map_err(|e| BunsenError::malformed("a chat template's render").with_cause(e))
+            .or_category(BunsenErrorCategory::Malformed, "a chat template's render")
     }
 }
 

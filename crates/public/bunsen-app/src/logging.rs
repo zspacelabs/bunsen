@@ -6,8 +6,9 @@ use std::sync::{
 };
 
 use bunsen::errors::{
-    BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
+    ForeignResultExt,
 };
 use env_logger::{
     Builder,
@@ -154,9 +155,10 @@ impl LogArgs {
         if let Ok(style) = std::env::var(DEFAULT_WRITE_STYLE_ENV) {
             builder.parse_write_style(&style);
         }
-        builder
-            .try_init()
-            .map_err(|e| BunsenError::constraint("a logger is already installed").with_cause(e))
+        builder.try_init().or_category(
+            BunsenErrorCategory::Constraint,
+            "a logger is already installed",
+        )
     }
 
     /// The logger builder for `policy` over `prefixes`, with `rust_log` as

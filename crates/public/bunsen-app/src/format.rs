@@ -1,8 +1,9 @@
 //! `--format`: YAML or JSON.
 
 use bunsen::errors::{
-    BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
+    ForeignResultExt,
 };
 use serde::Serialize;
 
@@ -31,10 +32,14 @@ impl Format {
     ) -> BunsenResult<String> {
         match self {
             Format::Yml => serde_saphyr::to_string(value)
-                .map_err(|e| BunsenError::invariant(format!("render {what} as YAML: {e}"))),
+                .or_category_with(BunsenErrorCategory::Invariant, || {
+                    format!("render {what} as YAML")
+                }),
             Format::Json => serde_json::to_string(value)
                 .map(|json| json + "\n")
-                .map_err(|e| BunsenError::invariant(format!("render {what} as JSON: {e}"))),
+                .or_category_with(BunsenErrorCategory::Invariant, || {
+                    format!("render {what} as JSON")
+                }),
         }
     }
 }

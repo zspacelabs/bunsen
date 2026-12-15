@@ -14,8 +14,9 @@ use std::{
 
 use bunsen::{
     errors::{
-        BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     ops::signal::resample::StreamingResampler,
 };
@@ -149,9 +150,10 @@ impl Playback {
         let stop = Arc::new(AtomicBool::new(false));
         {
             let stop = stop.clone();
-            ctrlc::set_handler(move || stop.store(true, Ordering::SeqCst)).map_err(|e| {
-                BunsenError::sys("could not install the Ctrl-C handler").with_cause(e)
-            })?;
+            ctrlc::set_handler(move || stop.store(true, Ordering::SeqCst)).or_category(
+                BunsenErrorCategory::Sys,
+                "could not install the Ctrl-C handler",
+            )?;
         }
         let config: StreamConfig = supported.config();
         let channels = config.channels as usize;
@@ -170,10 +172,12 @@ impl Playback {
                 error_callback,
                 None,
             )
-            .map_err(|e| BunsenError::sys("could not open the output stream").with_cause(e))?;
-        stream.play().map_err(|e| {
-            BunsenError::sys(format!("could not start playback on {}", self.name)).with_cause(e)
-        })?;
+            .or_category(BunsenErrorCategory::Sys, "could not open the output stream")?;
+        stream
+            .play()
+            .or_category_with(BunsenErrorCategory::Sys, || {
+                format!("could not start playback on {}", self.name)
+            })?;
         Ok(StreamingPlayback {
             stream,
             queue,

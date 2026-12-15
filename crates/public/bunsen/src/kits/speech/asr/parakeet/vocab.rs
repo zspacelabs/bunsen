@@ -2,7 +2,9 @@
 use crate::{
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     kits::support::tokens::Detokenizer,
 };
@@ -38,8 +40,10 @@ impl ParakeetVocabulary {
     /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when `json` does not parse, or has no `labels` array of strings.
     pub fn from_nemo_config(json: &str) -> BunsenResult<Self> {
-        let value: serde_json::Value = serde_json::from_str(json)
-            .map_err(|e| BunsenError::malformed("a NeMo config that is not JSON").with_cause(e))?;
+        let value: serde_json::Value = serde_json::from_str(json).or_category(
+            BunsenErrorCategory::Malformed,
+            "a NeMo config that is not JSON",
+        )?;
         let labels = value
             .get("labels")
             .and_then(|l| l.as_array())
@@ -63,9 +67,10 @@ impl ParakeetVocabulary {
     /// when `json` does not parse, has no `model.vocab` map, or its ids are
     /// not `0..len`.
     pub fn from_tokenizer_json(json: &str) -> BunsenResult<Self> {
-        let value: serde_json::Value = serde_json::from_str(json).map_err(|e| {
-            BunsenError::malformed("a tokenizer.json that is not JSON").with_cause(e)
-        })?;
+        let value: serde_json::Value = serde_json::from_str(json).or_category(
+            BunsenErrorCategory::Malformed,
+            "a tokenizer.json that is not JSON",
+        )?;
         let vocab = value
             .get("model")
             .and_then(|m| m.get("vocab"))
@@ -164,8 +169,9 @@ impl Detokenizer for ParakeetVocabulary {
         let ids = ids
             .iter()
             .map(|&id| {
-                usize::try_from(id)
-                    .map_err(|_| BunsenError::malformed(format!("token id {id} is negative")))
+                usize::try_from(id).or_category_with(BunsenErrorCategory::Malformed, || {
+                    format!("token id {id} is negative")
+                })
             })
             .collect::<BunsenResult<Vec<_>>>()?;
         self.render(ids)

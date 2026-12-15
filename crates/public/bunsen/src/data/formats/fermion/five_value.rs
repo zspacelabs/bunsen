@@ -13,7 +13,9 @@ use serde::Deserialize;
 
 use crate::errors::{
     BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
+    ForeignResultExt,
     sys_at,
 };
 
@@ -123,7 +125,7 @@ pub fn read_five_value_bytes(bytes: &[u8]) -> BunsenResult<Vec<PackTensor>> {
         .get(8..8usize.saturating_add(len))
         .ok_or_else(|| bad(format!("a header of {len} bytes past the end")))?;
     let header: Header = serde_json::from_slice(header)
-        .map_err(|e| BunsenError::malformed("a fermion container header").with_cause(e))?;
+        .or_category(BunsenErrorCategory::Malformed, "a fermion container header")?;
     if header.format != FIVE_VALUE_FORMAT {
         return Err(bad(format!(
             "format `{}`, not `{FIVE_VALUE_FORMAT}`",

@@ -6,8 +6,9 @@ use serde::Deserialize;
 
 use crate::{
     errors::{
-        BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     kits::language::decision::laya::LayaAgentConfig,
 };
@@ -47,7 +48,7 @@ impl LayaAgentMirror {
     /// when it does not parse as one.
     pub fn from_json(json: &str) -> BunsenResult<Self> {
         serde_json::from_str(json)
-            .map_err(|e| BunsenError::malformed("an rl_agent_config.json").with_cause(e))
+            .or_category(BunsenErrorCategory::Malformed, "an rl_agent_config.json")
     }
 
     /// The head and calibration the file describes.

@@ -25,6 +25,7 @@ use crate::errors::{
 ///   | <the frame's details>
 ///   while loading whisper "openai/base" (src/data/builds/deferred.rs:122:9)
 /// caused by: <the source chain, one line each>
+/// help: <each line of advice>
 /// backtrace:
 /// <while the error is a bug, when RUST_BACKTRACE captured one>
 /// ```
@@ -123,6 +124,10 @@ impl fmt::Display for Report<'_> {
             write!(f, "caused by: {cause}")?;
             source = cause.source();
         }
+        for help in e.help() {
+            writeln!(f)?;
+            write!(f, "help: {help}")?;
+        }
         #[cfg(feature = "std")]
         if e.is_bug()
             && let Some(backtrace) = e.backtrace()
@@ -187,6 +192,22 @@ mod tests {
         assert_eq!(format!("{e:#}"), report);
         assert_eq!(format!("{e:?}"), report);
         assert_eq!(e.category(), BunsenErrorCategory::Constraint);
+    }
+
+    /// Help prints after the causes, one `help:` line each, in the order it
+    /// was added; the one-line `Display` leaves it out.
+    #[test]
+    fn test_help_lines() {
+        let e = BunsenError::refused("downloads are off")
+            .with_cause(std::io::Error::other("offline"))
+            .with_help("set BUNSEN_DOWNLOADS=1")
+            .with_help("or fetch the files first");
+        let report = format!("{e:#}");
+        let lines: Vec<&str> = report.lines().collect();
+        assert_eq!(lines[2], "caused by: offline", "{report}");
+        assert_eq!(lines[3], "help: set BUNSEN_DOWNLOADS=1", "{report}");
+        assert_eq!(lines[4], "help: or fetch the files first", "{report}");
+        assert_eq!(e.to_string(), "downloads are off");
     }
 
     /// The header shows the blame even when it is the category's default,

@@ -35,7 +35,9 @@ use crate::{
     },
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
 };
 
@@ -196,9 +198,10 @@ fn apply_in_batches<M: ModuleSnapshot>(
         // A failed upload is reported here, not at the first read of the
         // parameter it left unwritten.
         for device in &devices {
-            device.sync().map_err(|e| {
-                BunsenError::sys("the device failed to upload a batch of tensors").with_cause(e)
-            })?;
+            device.sync().or_category(
+                BunsenErrorCategory::Sys,
+                "the device failed to upload a batch of tensors",
+            )?;
             device.memory_cleanup();
         }
     }
@@ -286,7 +289,9 @@ fn repack(
 ) -> BunsenResult<Vec<PackTensor>> {
     let name = tensor.name.clone();
     let data = burn::store::bridge::into_data(tensor)
-        .map_err(|e| BunsenError::malformed(format!("cannot read {name}: {e:?}")))?;
+        .or_category_with(BunsenErrorCategory::Malformed, || {
+            format!("cannot read {name}")
+        })?;
     Ok(split(&name, data)?
         .into_iter()
         .map(|(part, data)| burn::store::bridge::from_data(data, part, None))

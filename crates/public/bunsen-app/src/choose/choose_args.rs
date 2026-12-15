@@ -18,7 +18,10 @@ use bunsen::{
     errors::{
         BunsenBlame,
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
+        ResultContext,
     },
 };
 use burn::tensor::Device;
@@ -225,10 +228,11 @@ impl ChooseArgs {
         }
         let mut merged = Value::Object(Map::new());
         for text in &self.patch {
-            let value: Value = serde_saphyr::from_str(text).map_err(|e| {
-                BunsenError::constraint(format!("`--patch {text}` is not YAML: {e}"))
-                    .with_blame(BunsenBlame::User)
-            })?;
+            let value: Value = serde_saphyr::from_str(text)
+                .or_category_with(BunsenErrorCategory::Constraint, || {
+                    format!("`--patch {text}` is not YAML")
+                })
+                .with_blame(BunsenBlame::User)?;
             if !value.is_object() {
                 return Err(
                     BunsenError::constraint(format!("`--patch {text}` is not a mapping"))

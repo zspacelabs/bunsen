@@ -4,8 +4,9 @@ use std::path::PathBuf;
 
 use bunsen::{
     errors::{
-        BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     kits::images::support::eval::try_load_eval_batch,
 };
@@ -68,7 +69,7 @@ impl ImagesEmbedRunCommand {
             .into_data()
             .convert::<f32>()
             .try_into_vec::<f32>()
-            .map_err(|e| BunsenError::invariant(format!("the features: {e:?}")))?;
+            .or_category(BunsenErrorCategory::Invariant, "the features")?;
         let images: Vec<String> = self
             .run
             .images

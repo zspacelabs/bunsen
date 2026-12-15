@@ -29,7 +29,9 @@ use super::{
 use crate::{
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     kits::support::tokens::Tokenizer,
 };
@@ -210,7 +212,7 @@ impl LayaSpecials {
         tokenizer: &dyn Tokenizer,
     ) -> BunsenResult<Self> {
         let config: serde_json::Value = serde_json::from_str(json)
-            .map_err(|e| BunsenError::malformed("a tokenizer_config.json").with_cause(e))?;
+            .or_category(BunsenErrorCategory::Malformed, "a tokenizer_config.json")?;
         let spelling = |field: &str| -> BunsenResult<String> {
             let value = &config[field];
             value
@@ -520,12 +522,12 @@ impl LayaModel {
             .into_data()
             .convert::<f32>()
             .try_into_vec()
-            .map_err(|e| BunsenError::invariant(format!("the logits: {e:?}")))?;
+            .or_category(BunsenErrorCategory::Invariant, "the logits")?;
         let act = burn::tensor::activation::softmax(out.act_logits, 1)
             .into_data()
             .convert::<f32>()
             .try_into_vec::<f32>()
-            .map_err(|e| BunsenError::invariant(format!("the act logits: {e:?}")))?;
+            .or_category(BunsenErrorCategory::Invariant, "the act logits")?;
         let n_act = act.len() / b;
         Ok(questions
             .iter()

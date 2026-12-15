@@ -92,8 +92,12 @@ Building errors:
   cause.
 * A message is one line. Evidence (a diff, a dump, a list) goes in
   `.with_details(..)` or a frame's details.
-* An `io::Error` goes through `sys_at` (naming its path) or `sys_op`. A
-  foreign error is kept as the cause, not formatted into the message.
+* An `io::Error` goes through `sys_at` (naming its path) or `sys_op`. Any
+  other foreign error is kept as the cause, not formatted into the message:
+  `.or_category(category, "what it was")` (`ForeignResultExt`).
+* A message reworded in the caller's terms uses `.with_message(..)`, which
+  keeps the cause and frames; advice for the reader goes in
+  `.with_help(..)`.
 * A rule on a config's field or a function's argument is a
   `ConstraintError` (its owner, its field, the `Rule` it broke), not free
   text, so a caller and a test can read which rule broke; the

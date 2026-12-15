@@ -65,8 +65,8 @@ impl PresetArgs {
             for axis in axes {
                 let flag = format!("--{id} {axis}");
                 let member = stack.bool_axis_member(axis, on).map_err(|e| {
-                    BunsenError::new(e.category(), format!("`{flag}`: {}", e.problem_message()))
-                        .blame_passed(BunsenBlame::User)
+                    let message = format!("`{flag}`: {}", e.problem_message());
+                    e.with_message(message).blame_passed(BunsenBlame::User)
                 })?;
                 named.push((member, flag));
             }

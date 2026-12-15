@@ -11,7 +11,9 @@ use serde::Deserialize;
 use crate::{
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     kits::speech::tts::{
         driver::TtsVoiceInfo,
@@ -60,7 +62,7 @@ impl Zonos3VoiceInfoMirror {
 pub fn zonos3_voice_info_from_str(
     json: &str
 ) -> BunsenResult<BTreeMap<String, Zonos3VoiceInfoMirror>> {
-    serde_json::from_str(json).map_err(|e| BunsenError::malformed(format!("a voices.json: {e}")))
+    serde_json::from_str(json).or_category(BunsenErrorCategory::Malformed, "a voices.json")
 }
 
 /// Attaches what `info` says to the `voices` it names; a voice it does not

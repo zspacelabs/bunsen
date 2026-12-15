@@ -33,8 +33,9 @@ use crate::{
         },
     },
     errors::{
-        BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
 };
 
@@ -130,7 +131,9 @@ fn prepare_one(
     let param_id = tensor.param_id;
     let source = tensor.name.clone();
     let mut data = bridge::into_data(tensor)
-        .map_err(|e| BunsenError::malformed(format!("cannot read {source}: {e:?}")))?;
+        .or_category_with(BunsenErrorCategory::Malformed, || {
+            format!("cannot read {source}")
+        })?;
     if transpose {
         data = transpose_data(data);
     }

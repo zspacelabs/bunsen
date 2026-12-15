@@ -54,7 +54,11 @@ use crate::{
     },
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
+        ResultContext,
+        sys_at,
     },
 };
 
@@ -73,16 +77,18 @@ impl CatalogExtension {
     /// [`BunsenCatalogStack::push_file`] labels it.
     ///
     /// # Errors
-    /// [`CatalogRule::Parse`] if the file can't be read.
+    /// The read's failure, sorted by [`sys_at`]:
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a file that is
+    /// missing or forbidden.
     pub fn from_path(path: impl AsRef<Path>) -> BunsenResult<Self> {
         let path = path.as_ref();
         let label = path
             .file_stem()
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_else(|| path.display().to_string());
-        let text = std::fs::read_to_string(path).map_err(|e| {
-            catalog_error(CatalogRule::Parse, format!("{}: {e}", path.display())).in_layer(&label)
-        })?;
+        let text = std::fs::read_to_string(path)
+            .map_err(sys_at("read", path))
+            .with_context(|| format!("the catalog layer `{label}`"))?;
         Ok(Self {
             label,
             path: Some(path.to_path_buf()),
@@ -242,12 +248,15 @@ pub fn architecture_geometry<C: serde::de::DeserializeOwned>(
                     .join(", ")
             ))
         })?;
-    serde_json::from_value(found.geometry.clone()).map_err(|e| {
-        BunsenError::malformed(format!(
-            "{}: its geometry isn't a `{contract}` geometry: {e}",
-            found.class
-        ))
-    })
+    serde_json::from_value(found.geometry.clone()).or_category_with(
+        BunsenErrorCategory::Malformed,
+        || {
+            format!(
+                "{}: its geometry isn't a `{contract}` geometry",
+                found.class
+            )
+        },
+    )
 }
 
 /// The names of `contract`'s architectures ([`catalog_architectures`]).
@@ -277,12 +286,10 @@ pub fn build_geometry<C: serde::de::DeserializeOwned>(name: &str) -> BunsenResul
     let arg = build.args.get(GEOMETRY).ok_or_else(|| {
         BunsenError::unsupported(format!("{}: it states no geometry", build.name))
     })?;
-    serde_json::from_value(arg.value.clone()).map_err(|e| {
-        BunsenError::malformed(format!(
-            "{}: its geometry doesn't read as the kit's: {e}",
-            build.name
-        ))
-    })
+    serde_json::from_value(arg.value.clone())
+        .or_category_with(BunsenErrorCategory::Malformed, || {
+            format!("{}: its geometry doesn't read as the kit's", build.name)
+        })
 }
 
 /// The process catalog, resolved once in a process: every build with its
@@ -621,8 +628,11 @@ qwen:
         let stack = extend_stack(builtin_stack().unwrap(), &[extension]).unwrap();
         assert_eq!(stack.layers().last().unwrap().label(), "local");
 
-        ErrorMatcher::new()
+        ErrorMatcher::absent()
+            .blame(BunsenBlame::User)
             .message_contains("missing.yml")
+            .frame_contains("the catalog layer `missing`")
+            .has_cause::<std::io::Error>()
             .assert_err(&CatalogExtension::from_path(dir.path().join("missing.yml")));
     }
 

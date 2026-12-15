@@ -10,8 +10,9 @@ use std::{
 
 use bunsen::{
     errors::{
-        BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     kits::images::{
         segmentation::driver::{
@@ -220,8 +221,8 @@ impl ImagesSegmentRunCommand {
                     MapOutput::Overlay => {
                         let path = dir.file(image, ".overlay.png");
                         let source = image::open(image)
-                            .map_err(|e| {
-                                BunsenError::malformed(format!("{}: {e}", image.display()))
+                            .or_category_with(BunsenErrorCategory::Malformed, || {
+                                image.display().to_string()
                             })?
                             .into_rgb8();
                         write_png(overlay(map.indices.to_palette_rgb(), &source), &path)?;

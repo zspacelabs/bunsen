@@ -11,6 +11,7 @@ use crate::errors::{
     BunsenError,
     BunsenErrorCategory,
     BunsenResult,
+    ForeignResultExt,
     LookupError,
     sys_at,
 };
@@ -57,7 +58,9 @@ impl WebDatasetSample {
         })?;
         core::str::from_utf8(bytes)
             .map(str::trim)
-            .map_err(|e| BunsenError::malformed(format!("sample {}: {name}: {e}", self.key)))
+            .or_category_with(BunsenErrorCategory::Malformed, || {
+                format!("sample {}: {name}", self.key)
+            })
     }
 }
 

@@ -16,7 +16,11 @@ use crate::{
             ResourceSet,
         },
     },
-    errors::BunsenResult,
+    errors::{
+        BunsenErrorCategory,
+        BunsenResult,
+        ForeignResultExt,
+    },
 };
 
 /// What a spec resolved to: a build a provider answered with, or a resource
@@ -126,12 +130,11 @@ impl BuildRef {
         };
         serde_json::from_value(arg.value.clone())
             .map(Some)
-            .map_err(|e| {
-                crate::errors::BunsenError::constraint(alloc::format!(
+            .or_category_with(BunsenErrorCategory::Constraint, || {
+                alloc::format!(
                     "{}: the argument `{slot}` doesn't read as its config",
                     self.id()
-                ))
-                .with_cause(e)
+                )
             })
     }
 

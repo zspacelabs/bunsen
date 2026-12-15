@@ -3,7 +3,9 @@ use alloc::collections::BTreeMap;
 
 use crate::errors::{
     BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
+    ForeignResultExt,
 };
 
 /// GPT-2's printable spelling of each byte: the alphabet `vocab.json` writes
@@ -53,19 +55,21 @@ impl ByteLevelVocabulary {
         tokenizer_config_json: Option<&str>,
     ) -> BunsenResult<Self> {
         let vocab: BTreeMap<String, u64> = serde_json::from_str(vocab_json)
-            .map_err(|e| BunsenError::malformed("a vocab.json").with_cause(e))?;
+            .or_category(BunsenErrorCategory::Malformed, "a vocab.json")?;
         let mut out = Self::from_pieces(vocab.iter().map(|(t, &id)| (t.as_str(), id as usize)))?;
         if let Some(config) = tokenizer_config_json {
             let config: serde_json::Value = serde_json::from_str(config)
-                .map_err(|e| BunsenError::malformed("a tokenizer_config.json").with_cause(e))?;
+                .or_category(BunsenErrorCategory::Malformed, "a tokenizer_config.json")?;
             if let Some(added) = config
                 .get("added_tokens_decoder")
                 .and_then(|a| a.as_object())
             {
                 for (id, token) in added {
-                    let id: usize = id.parse().map_err(|e| {
-                        BunsenError::malformed(format!("an added-token id `{id}`")).with_cause(e)
-                    })?;
+                    let id: usize = id
+                        .parse()
+                        .or_category_with(BunsenErrorCategory::Malformed, || {
+                            format!("an added-token id `{id}`")
+                        })?;
                     let content =
                         token
                             .get("content")
@@ -88,7 +92,7 @@ impl ByteLevelVocabulary {
     /// spelled outside the byte alphabet.
     pub fn from_tokenizer_json(json: &str) -> BunsenResult<Self> {
         let value: serde_json::Value = serde_json::from_str(json)
-            .map_err(|e| BunsenError::malformed("a tokenizer.json").with_cause(e))?;
+            .or_category(BunsenErrorCategory::Malformed, "a tokenizer.json")?;
         let vocab = value
             .get("model")
             .and_then(|m| m.get("vocab"))

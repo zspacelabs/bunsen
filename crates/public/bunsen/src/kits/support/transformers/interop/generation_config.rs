@@ -6,7 +6,9 @@ use serde::Deserialize;
 use crate::{
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     kits::support::model_config::SamplingPolicy,
 };
@@ -64,14 +66,14 @@ impl TransformersGenerationConfigMirror {
     /// when it is not a JSON object of these fields' types.
     pub fn from_slice(json: &[u8]) -> BunsenResult<Self> {
         let value: serde_json::Value = serde_json::from_slice(json)
-            .map_err(|e| BunsenError::malformed("a generation_config.json").with_cause(e))?;
+            .or_category(BunsenErrorCategory::Malformed, "a generation_config.json")?;
         if !value.is_object() {
             return Err(BunsenError::malformed(
                 "a generation_config.json that is not an object",
             ));
         }
         serde_json::from_value(value)
-            .map_err(|e| BunsenError::malformed("a generation_config.json").with_cause(e))
+            .or_category(BunsenErrorCategory::Malformed, "a generation_config.json")
     }
 
     /// The ids that end a reply, in order, when the file names any.

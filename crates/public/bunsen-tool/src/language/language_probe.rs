@@ -3,7 +3,9 @@
 use bunsen::{
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
     },
     kits::language::generation::pretrained::{
         lm_kit_factories,
@@ -36,7 +38,7 @@ impl LanguageProbeCommand {
     pub fn run(&self) -> BunsenResult<()> {
         self.args.run("language probe", |probe| {
             let config: serde_json::Value = serde_json::from_slice(&probe.file("config.json")?)
-                .map_err(|e| BunsenError::malformed(format!("config.json: {e}")))?;
+                .or_category(BunsenErrorCategory::Malformed, "config.json")?;
             let architectures: Vec<String> = config["architectures"]
                 .as_array()
                 .map(|names| {

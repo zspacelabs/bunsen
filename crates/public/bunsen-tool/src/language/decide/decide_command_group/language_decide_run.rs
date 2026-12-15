@@ -8,7 +8,9 @@ use std::path::{
 use bunsen::{
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
         sys_at,
     },
     kits::{
@@ -114,8 +116,7 @@ fn read_request(path: Option<&Path>) -> BunsenResult<LayaRequest> {
 /// [`Malformed`](bunsen::errors::BunsenErrorCategory::Malformed) for
 /// a document that is not a request.
 fn parse_request(text: &str) -> BunsenResult<LayaRequest> {
-    serde_saphyr::from_str(text)
-        .map_err(|e| BunsenError::malformed(format!("a decision request: {e}")))
+    serde_saphyr::from_str(text).or_category(BunsenErrorCategory::Malformed, "a decision request")
 }
 
 /// The request's questions answered by `construct`'s model, its tokenizer

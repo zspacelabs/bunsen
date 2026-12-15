@@ -10,7 +10,9 @@ use serde_json::Value;
 use crate::{
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
         sys_at,
     },
     kits::support::tokens::{
@@ -250,7 +252,7 @@ fn check_added_ids(
         added_tokens: Vec<Added>,
     }
     let file: File = serde_json::from_str(tokenizer_json)
-        .map_err(|e| BunsenError::malformed("a tokenizer.json").with_cause(e))?;
+        .or_category(BunsenErrorCategory::Malformed, "a tokenizer.json")?;
     for token in file.added_tokens {
         let got = tokenizer.token_to_id(&token.content);
         if got != Some(token.id) {
@@ -345,7 +347,7 @@ fn add_config_tokens(
     config_json: &str,
 ) -> BunsenResult<()> {
     let config: Value = serde_json::from_str(config_json)
-        .map_err(|e| BunsenError::malformed("a tokenizer_config.json").with_cause(e))?;
+        .or_category(BunsenErrorCategory::Malformed, "a tokenizer_config.json")?;
     let Some(decoder) = config
         .get("added_tokens_decoder")
         .and_then(Value::as_object)
@@ -356,7 +358,9 @@ fn add_config_tokens(
     for (id, token) in decoder {
         let id: u32 = id
             .parse()
-            .map_err(|_| BunsenError::malformed(format!("an added token id `{id}`")))?;
+            .or_category_with(BunsenErrorCategory::Malformed, || {
+                format!("an added token id `{id}`")
+            })?;
         let content = token
             .get("content")
             .and_then(Value::as_str)

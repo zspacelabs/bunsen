@@ -103,7 +103,12 @@ the text:
 - A foreign error stays the cause. Do not format it into the message. An
   `io::Error` goes through [`sys_at`](bunsen::errors::sys_at), which also
   names the path. There is deliberately no `From<io::Error>`, because a bare
-  `?` could not say which file failed.
+  `?` could not say which file failed. Any other foreign error goes through
+  [`or_category`](bunsen::errors::ForeignResultExt::or_category), which
+  states its category and a message of the caller's own:
+  `serde_json::from_slice(&bytes).or_category(BunsenErrorCategory::Malformed,
+  "a config.json")?`. The report prints the foreign error as "caused by", and
+  [`find`](bunsen::errors::BunsenError::find) reaches it.
 
 A subsystem with failures of its own that a caller may act on defines its
 own cause type. The [complex handlers](./handlers.md) chapter covers that.
@@ -115,6 +120,13 @@ A function that calls another and passes its error up adds a frame with
 error with a longer message. Rebuilding loses the category and blame, unless
 they are copied by hand, and loses the cause in any case. A specialist
 further up then cannot find what it is looking for.
+
+Code that must word an error in its own terms rewords it in place with
+[`with_message`](bunsen::errors::BunsenError::with_message), which keeps
+everything else: the category, blame, frames, cause and location. Advice for
+the reader (what to set, what to run) goes in
+[`with_help`](bunsen::errors::BunsenError::with_help), which the report prints
+as `help:` lines; it is neither the message nor the evidence.
 
 ## Document it, and test it
 

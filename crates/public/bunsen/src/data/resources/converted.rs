@@ -13,6 +13,10 @@ use super::{
     ResourceCache,
     ResourceSet,
 };
+use crate::errors::{
+    BunsenErrorCategory,
+    ForeignResultExt,
+};
 
 /// The revision of the converted-weights layout: part of every key, so a
 /// change to how weights are converted retires every copy made before it.
@@ -198,9 +202,8 @@ impl ConvertedManifest {
         use crate::errors::sys_at;
         let path = converted_manifest_path(copy);
         let partial = path.with_extension("json.partial");
-        let text = serde_json::to_string_pretty(self).map_err(|e| {
-            crate::errors::BunsenError::invariant("a converted manifest").with_cause(e)
-        })?;
+        let text = serde_json::to_string_pretty(self)
+            .or_category(BunsenErrorCategory::Invariant, "a converted manifest")?;
         fs::write(&partial, text).map_err(sys_at("write", &partial))?;
         fs::rename(&partial, &path).map_err(sys_at("rename", &partial))
     }
@@ -218,9 +221,11 @@ impl ConvertedManifest {
             return Ok(None);
         }
         let text = fs::read_to_string(&path).map_err(sys_at("read", &path))?;
-        serde_json::from_str(&text).map(Some).map_err(|e| {
-            crate::errors::BunsenError::malformed(format!("{}", path.display())).with_cause(e)
-        })
+        serde_json::from_str(&text)
+            .map(Some)
+            .or_category_with(BunsenErrorCategory::Malformed, || {
+                format!("{}", path.display())
+            })
     }
 }
 

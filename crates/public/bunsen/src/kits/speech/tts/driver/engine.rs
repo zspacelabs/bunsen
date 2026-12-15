@@ -26,6 +26,7 @@ use crate::{
         BunsenErrorCategory,
         BunsenResult,
         ConstraintError,
+        ForeignResultExt,
         LookupError,
     },
     kits::{
@@ -219,7 +220,7 @@ pub fn tts_samples<const D: usize>(audio: burn::Tensor<D>) -> BunsenResult<Vec<f
         .cast(burn::tensor::DType::F32)
         .into_data()
         .try_into_vec_as::<f32>()
-        .map_err(|e| BunsenError::invariant(format!("the codec's audio: {e:?}")))?;
+        .or_category(BunsenErrorCategory::Invariant, "the codec's audio")?;
     if samples.iter().any(|x| !x.is_finite()) {
         return Err(BunsenError::from_cause_blamed(
             BunsenErrorCategory::Constraint,

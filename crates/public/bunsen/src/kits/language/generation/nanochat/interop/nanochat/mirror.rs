@@ -8,7 +8,9 @@ use super::config::NanoChatGeneration;
 use crate::{
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
         ResultContext,
         sys_at,
     },
@@ -63,8 +65,10 @@ impl NanoChatMetaMirror {
     /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when it is not a nanochat meta.
     pub fn from_json(json: &str) -> BunsenResult<Self> {
-        serde_json::from_str(json)
-            .map_err(|e| BunsenError::malformed("not a nanochat checkpoint meta").with_cause(e))
+        serde_json::from_str(json).or_category(
+            BunsenErrorCategory::Malformed,
+            "not a nanochat checkpoint meta",
+        )
     }
 
     /// Reads and parses the `meta_<step>.json` at `path`.

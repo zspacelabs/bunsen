@@ -22,7 +22,9 @@ use crate::{
     data::cache::sha256_of,
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
         sys_at,
     },
     support::audio::load_audio,
@@ -82,7 +84,7 @@ fn write_record(
 ) -> BunsenResult<()> {
     let path = dir.join(TTS_VOICE_REFERENCE_FILE);
     let json = serde_json::to_string_pretty(record)
-        .map_err(|e| BunsenError::malformed(format!("a voice reference record: {e}")))?;
+        .or_category(BunsenErrorCategory::Malformed, "a voice reference record")?;
     fs::write(&path, json + "\n").map_err(sys_at("write", &path))
 }
 
@@ -208,7 +210,9 @@ impl TtsVoiceReference {
         let path = dir.join(TTS_VOICE_REFERENCE_FILE);
         let bytes = fs::read(&path).map_err(sys_at("read", &path))?;
         let record: TtsVoiceReferenceRecord = serde_json::from_slice(&bytes)
-            .map_err(|e| BunsenError::malformed(format!("{}: {e}", path.display())))?;
+            .or_category_with(BunsenErrorCategory::Malformed, || {
+                path.display().to_string()
+            })?;
         if record.version != TTS_VOICE_REFERENCE_VERSION {
             return Err(at(BunsenError::malformed(format!(
                 "a voice reference of version {}; this reads version {TTS_VOICE_REFERENCE_VERSION}",

@@ -3,7 +3,9 @@
 use bunsen::errors::{
     BunsenBlame,
     BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
+    ForeignResultExt,
     LookupError,
 };
 use cpal::{
@@ -64,8 +66,8 @@ impl AudioDirection {
             Self::Input => host.input_devices().map(Iterator::collect),
             Self::Output => host.output_devices().map(Iterator::collect),
         };
-        listed.map_err(|e| {
-            BunsenError::sys(format!("could not list the {} devices", self.name())).with_cause(e)
+        listed.or_category_with(BunsenErrorCategory::Sys, || {
+            format!("could not list the {} devices", self.name())
         })
     }
 
@@ -82,12 +84,11 @@ impl AudioDirection {
             Self::Input => device.default_input_config(),
             Self::Output => device.default_output_config(),
         };
-        config.map_err(|e| {
-            BunsenError::sys(format!(
+        config.or_category_with(BunsenErrorCategory::Sys, || {
+            format!(
                 "could not read the device's default {} configuration",
                 self.name()
-            ))
-            .with_cause(e)
+            )
         })
     }
 }

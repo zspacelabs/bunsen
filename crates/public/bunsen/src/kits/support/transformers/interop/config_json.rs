@@ -3,7 +3,9 @@ use serde_json::Value;
 
 use crate::errors::{
     BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
+    ForeignResultExt,
 };
 
 /// A `transformers` `config.json`, or one section of it, read field by
@@ -26,7 +28,7 @@ impl TransformersConfigJson {
     /// when it is not a JSON object.
     pub fn parse(json: &str) -> BunsenResult<Self> {
         let value: Value = serde_json::from_str(json)
-            .map_err(|e| BunsenError::malformed("a config.json").with_cause(e))?;
+            .or_category(BunsenErrorCategory::Malformed, "a config.json")?;
         if !value.is_object() {
             return Err(BunsenError::malformed(
                 "a config.json that is not an object",
@@ -44,17 +46,20 @@ impl TransformersConfigJson {
     ///
     /// # Errors
     /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
-    /// with the parser's message, naming the section, when it does not fit
-    /// `T`.
+    /// naming the section, with the parser's error as its cause, when it does
+    /// not fit `T`.
     pub fn mirror<T: serde::de::DeserializeOwned>(&self) -> BunsenResult<T> {
-        serde_json::from_value(self.value.clone()).map_err(|e| {
-            let at = if self.path.is_empty() {
-                String::new()
-            } else {
-                format!(" `{}`", self.path)
-            };
-            BunsenError::malformed(format!("config.json{at}")).with_cause(e)
-        })
+        serde_json::from_value(self.value.clone()).or_category_with(
+            BunsenErrorCategory::Malformed,
+            || {
+                let at = if self.path.is_empty() {
+                    String::new()
+                } else {
+                    format!(" `{}`", self.path)
+                };
+                format!("config.json{at}")
+            },
+        )
     }
 
     fn field(

@@ -25,6 +25,7 @@ use crate::{
         BunsenError,
         BunsenErrorCategory,
         BunsenResult,
+        ForeignResultExt,
         ResultContext,
     },
     kits::{
@@ -183,8 +184,7 @@ impl TimmPretrainedCfgMirror {
 /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for
 /// text that is not a timm `config.json`.
 pub fn timm_model_config_from_str(text: &str) -> BunsenResult<TimmModelConfigMirror> {
-    serde_json::from_str(text)
-        .map_err(|e| BunsenError::malformed("a timm config.json").with_cause(e))
+    serde_json::from_str(text).or_category(BunsenErrorCategory::Malformed, "a timm config.json")
 }
 
 /// A timm `config.json` file as its mirror.
@@ -303,7 +303,8 @@ pub fn timm_architecture<C: serde::de::DeserializeOwned>(
     let architecture = config.architecture.as_str();
     architecture_geometry(contract, architecture).map_err(|e| match e.category() {
         BunsenErrorCategory::Unsupported => {
-            BunsenError::unsupported(format!("timm's {}", e.message()))
+            let message = format!("timm's {}", e.message());
+            e.with_message(message)
         }
         _ => e,
     })
