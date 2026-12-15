@@ -49,15 +49,15 @@ unavailable, so a generic retry happens only when a retry could help.
 A subsystem that needs this kind of handling defines a cause type next to
 the code that uses it:
 
-- **It owns its category mapping.** It provides `From<Cause> for
-  BunsenError`, which picks the category (and the blame, where it is not the
-  category's default) from the variant in one place. A site cannot then
-  build an error whose category and cause disagree, and `?` works.
-- **It prints once.** The `From` impl builds the error with
-  [`from_cause`](bunsen::errors::BunsenError::from_cause), so the cause's
-  text becomes the message and is not repeated in the report. A cause with
-  more to say than one line implements
-  [`Detailed`](bunsen::errors::Detailed).
+- **It owns its category mapping.** It implements
+  [`BunsenCause`](bunsen::errors::BunsenCause), whose `category` (and
+  `blame`, where it is not the category's default) is chosen from the variant
+  in one place. Every `BunsenCause` converts into a `BunsenError` with
+  `From`, so `?` works, and a site cannot build an error whose category and
+  cause disagree.
+- **It prints once.** Its `Display` is one line, and becomes the error's
+  message; the report does not repeat it. Evidence with more to say than one
+  line is its `details`, which become the error's details.
 - **It is public, `#[non_exhaustive]`, and documented** in the `# Errors`
   sections of the functions that return it, so callers can find it.
 

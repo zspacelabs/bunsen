@@ -9,19 +9,18 @@ use alloc::{
 use core::fmt;
 
 use crate::errors::{
-    BunsenError,
+    BunsenCause,
     BunsenErrorCategory,
-    Detailed,
 };
 
 /// A verification found values that differ from what was expected: tensor
 /// data against a reference, an audit stream against its baseline.
 ///
-/// Its category, through `From`, is
+/// As a [`BunsenCause`], its category is
 /// [`Mismatch`](BunsenErrorCategory::Mismatch), blamed on the
 /// [`Resource`](crate::errors::BunsenBlame::Resource): the values checked
-/// differ from the expectation, which the check enforces. It is
-/// [`Detailed`]: the differing values are the error's details.
+/// differ from the expectation, which the check enforces. The differing
+/// values are the error's [details](BunsenCause::details).
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq)]
 pub enum ValueMismatch {
@@ -94,7 +93,11 @@ impl fmt::Display for ValueMismatch {
 
 impl core::error::Error for ValueMismatch {}
 
-impl Detailed for ValueMismatch {
+impl BunsenCause for ValueMismatch {
+    fn category(&self) -> BunsenErrorCategory {
+        BunsenErrorCategory::Mismatch
+    }
+
     fn details(&self) -> Option<Cow<'_, str>> {
         match self {
             Self::Values { count, first, .. } if !first.is_empty() => {
@@ -113,13 +116,6 @@ impl Detailed for ValueMismatch {
     }
 }
 
-impl From<ValueMismatch> for BunsenError {
-    #[track_caller]
-    fn from(error: ValueMismatch) -> Self {
-        BunsenError::from_detailed(BunsenErrorCategory::Mismatch, error)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use alloc::{
@@ -128,9 +124,14 @@ mod tests {
     };
 
     use super::*;
+    use crate::errors::{
+        BunsenBlame,
+        BunsenError,
+    };
 
-    /// A `Values` mismatch is a `Mismatch` error counting the differing values,
-    /// its details listing the first ones and counting the rest.
+    /// A `Values` mismatch is a `Mismatch` error blamed on the resource,
+    /// counting the differing values, its details listing the first ones and
+    /// counting the rest; the error still carries it.
     #[test]
     fn test_values_details() {
         let m = ValueMismatch::Values {
@@ -138,12 +139,30 @@ mod tests {
             total: 100,
             first: vec!["[0]: 1 != 2".to_string(), "[3]: 4 != 5".to_string()],
         };
-        let e: BunsenError = m.into();
+        let e: BunsenError = m.clone().into();
         assert_eq!(e.category(), BunsenErrorCategory::Mismatch);
+        assert_eq!(e.blame(), BunsenBlame::Resource);
         assert_eq!(e.to_string(), "7 of 100 values differ");
         assert_eq!(
             e.details(),
             Some("[0]: 1 != 2\n[3]: 4 != 5\n... and 5 more")
         );
+        assert_eq!(e.find::<ValueMismatch>(), Some(&m));
+    }
+
+    /// A mismatch with nothing more to say than its line has no details;
+    /// `Other` carries its own.
+    #[test]
+    fn test_details_by_variant() {
+        let shape = ValueMismatch::Shape {
+            actual: vec![1, 2],
+            expected: vec![2, 1],
+        };
+        assert_eq!(BunsenError::from(shape).details(), None);
+        let other = ValueMismatch::Other {
+            summary: "streams differ".to_string(),
+            details: Some("event 3: a != b".to_string()),
+        };
+        assert_eq!(BunsenError::from(other).details(), Some("event 3: a != b"));
     }
 }

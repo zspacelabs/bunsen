@@ -9,13 +9,12 @@ use alloc::{
     borrow::Cow,
     fmt,
 };
-use core::panic::Location;
 
 use crate::errors::{
     BunsenBlame,
+    BunsenCause,
     BunsenError,
     BunsenErrorCategory,
-    Detailed,
     Multiple,
 };
 
@@ -81,6 +80,10 @@ impl fmt::Display for CatalogRule {
 
 /// One catalog problem, with where it was found: the cause a catalog's
 /// [`BunsenError`] carries.
+///
+/// As a [`BunsenCause`], its category and blame are its rule's
+/// ([`CatalogRule::category`], [`CatalogRule::blame`]), so `?` and `.into()`
+/// build its error.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CatalogProblem {
     /// The rule broken.
@@ -126,13 +129,6 @@ impl CatalogProblem {
             entry: None,
         }
     }
-
-    /// The error that carries it.
-    #[track_caller]
-    pub fn into_error(self) -> BunsenError {
-        let (category, blame) = (self.rule.category(), self.rule.blame());
-        BunsenError::from_cause_blamed(category, blame, self, Location::caller())
-    }
 }
 
 impl fmt::Display for CatalogProblem {
@@ -152,13 +148,23 @@ impl fmt::Display for CatalogProblem {
 
 impl core::error::Error for CatalogProblem {}
 
+impl BunsenCause for CatalogProblem {
+    fn category(&self) -> BunsenErrorCategory {
+        self.rule.category()
+    }
+
+    fn blame(&self) -> BunsenBlame {
+        self.rule.blame()
+    }
+}
+
 /// The error of a [`CatalogProblem`] of `rule`.
 #[track_caller]
 pub fn catalog_error(
     rule: CatalogRule,
     message: impl Into<String>,
 ) -> BunsenError {
-    CatalogProblem::new(rule, message).into_error()
+    CatalogProblem::new(rule, message).into()
 }
 
 /// The errors a pass found, as one: the error itself when there is one,
@@ -325,7 +331,31 @@ impl Placed for BunsenError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::errors::testing::ErrorMatcher;
+    use crate::errors::{
+        BunsenResult,
+        testing::ErrorMatcher,
+    };
+
+    /// A `CatalogProblem` converts with `?` to its rule's pair, blamed on the
+    /// user: a lookup rule is `Absent`, every other rule a `Constraint`. It
+    /// has no details, and the error still carries it.
+    #[test]
+    fn test_problem_cause() {
+        let raise = |rule| -> BunsenResult<()> { Err(CatalogProblem::new(rule, "wrong"))? };
+        let e = raise(CatalogRule::Lookup).unwrap_err();
+        assert_eq!(e.category(), BunsenErrorCategory::Absent);
+        assert_eq!(e.blame(), BunsenBlame::User);
+        assert_eq!(e.details(), None);
+        assert_eq!(
+            e.find::<CatalogProblem>().unwrap().rule,
+            CatalogRule::Lookup
+        );
+
+        let e = raise(CatalogRule::Reference).unwrap_err();
+        assert_eq!(e.category(), BunsenErrorCategory::Constraint);
+        assert_eq!(e.blame(), BunsenBlame::User);
+        assert_eq!(e.problems()[0].rule, CatalogRule::Reference);
+    }
 
     /// Placing a problem edits it in place: its message names the place, and
     /// the error keeps its category, blame, blame changes, frames and

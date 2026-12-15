@@ -10,7 +10,7 @@ use alloc::{
 use core::fmt;
 
 use crate::errors::{
-    BunsenError,
+    BunsenCause,
     BunsenErrorCategory,
 };
 
@@ -106,13 +106,13 @@ impl fmt::Display for Rule {
 /// A value broke a [`Rule`]: the report of a failed check on a config, an
 /// argument, or a value's state.
 ///
-/// Its category, through `From`, is
+/// As a [`BunsenCause`], its category is
 /// [`Constraint`](BunsenErrorCategory::Constraint), blamed on the
 /// [`Caller`](crate::errors::BunsenBlame::Caller): the rule is documented on
 /// the type or function that checks it. Where the value came from a person,
 /// the boundary that read it passes the blame to the
 /// [`User`](crate::errors::BunsenBlame::User), with
-/// [`blame_passed`](BunsenError::blame_passed).
+/// [`blame_passed`](crate::errors::BunsenError::blame_passed).
 ///
 /// ```
 /// use bunsen::errors::{
@@ -242,10 +242,9 @@ impl fmt::Display for ConstraintError {
 
 impl core::error::Error for ConstraintError {}
 
-impl From<ConstraintError> for BunsenError {
-    #[track_caller]
-    fn from(error: ConstraintError) -> Self {
-        BunsenError::from_cause(BunsenErrorCategory::Constraint, error)
+impl BunsenCause for ConstraintError {
+    fn category(&self) -> BunsenErrorCategory {
+        BunsenErrorCategory::Constraint
     }
 }
 
@@ -254,6 +253,7 @@ mod tests {
     use super::*;
     use crate::errors::{
         BunsenBlame,
+        BunsenError,
         testing::{
             ErrorMatcher,
             predicate,
@@ -310,12 +310,13 @@ mod tests {
     }
 
     /// A `ConstraintError` converts to a `Constraint` `BunsenError`, blamed on
-    /// the caller, that still carries it.
+    /// the caller, with no details, that still carries it.
     #[test]
     fn test_category() {
         let e: BunsenError = ConstraintError::zero_or_empty("X", "y").into();
         assert_eq!(e.category(), BunsenErrorCategory::Constraint);
         assert_eq!(e.blame(), BunsenBlame::Caller);
+        assert_eq!(e.details(), None);
         assert_eq!(e.find::<ConstraintError>().unwrap().field, "y");
     }
 }
