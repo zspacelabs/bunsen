@@ -10,10 +10,13 @@
 //!   it builds.
 //! - **Names:** [`vit_row_splits`] (the fused `qkv`, split) and [`vit_rekey`],
 //!   onto the model's canonical names; for a gated MLP's model,
-//!   [`vit_gated_row_splits`] and [`vit_gated_rekey`].
-//! - **Loading** (feature `store`): `load_vit_tensors`; with `cache`,
-//!   `load_vit`, a resource set's checkpoint into a model it builds, and
-//!   `load_vit_into`, into one a family built.
+//!   [`vit_gated_row_splits`] and [`vit_gated_rekey`]. [`vit_block_rekey`], a
+//!   transformer block's names, is where the kin's (`BEiT`'s, `CaiT`'s,
+//!   `XCiT`'s) block rekeys start.
+//! - **Loading** (feature `store`): `load_vit_tensors`, and
+//!   `load_vit_kin_tensors`, the split and rekeyed load the kin share; with
+//!   `cache`, `load_vit`, a resource set's checkpoint into a model it builds,
+//!   and `load_vit_into`, into one a family built.
 
 #[cfg(feature = "store")]
 mod weights;

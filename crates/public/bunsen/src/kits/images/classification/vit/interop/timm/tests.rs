@@ -98,6 +98,27 @@ fn test_unbuilt_configs_are_unsupported() {
         .assert_err(&vit_contract_config(&wide));
 }
 
+/// A timm transformer block's names onto the block's canonical ones; the
+/// family's own names are kept.
+#[test]
+fn test_vit_block_rekey() {
+    assert_rekeys(
+        &vit_block_rekey(),
+        [
+            ("norm1.weight", "attn_norm.weight"),
+            ("norm2.bias", "mlp_norm.bias"),
+            ("attn.q.weight", "attn.c_q.weight"),
+            ("attn.k.bias", "attn.c_k.bias"),
+            ("attn.v.weight", "attn.c_v.weight"),
+            ("attn.proj.bias", "attn.c_proj.bias"),
+            ("mlp.fc1.weight", "mlp.linear1.weight"),
+            ("mlp.fc2.bias", "mlp.linear2.bias"),
+            ("gamma_1", "gamma_1"),
+            ("attn.proj_l.weight", "attn.proj_l.weight"),
+        ],
+    );
+}
+
 /// timm's names onto the model's canonical ones, one of each kind.
 #[test]
 fn test_vit_rekey() {
