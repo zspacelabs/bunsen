@@ -5,13 +5,17 @@
 //! together, each a member of a [`Multiple`]; [`CatalogErrorExt`] reads the
 //! problems back out of either.
 
-use alloc::fmt;
+use alloc::{
+    borrow::Cow,
+    fmt,
+};
 use core::panic::Location;
 
 use crate::errors::{
     BunsenBlame,
     BunsenError,
     BunsenErrorCategory,
+    Detailed,
     Multiple,
 };
 
@@ -282,6 +286,9 @@ impl CatalogErrorExt for BunsenError {
     }
 }
 
+/// Placing an error's problems: the [`CatalogProblem`] that is its cause, or
+/// those of its [`Multiple`]'s members, edited in place, so each error keeps
+/// its category, blame, frames, blame changes and location.
 trait Placed {
     fn placed(
         self,
@@ -294,19 +301,87 @@ impl Placed for BunsenError {
         self,
         place: &dyn Fn(&mut CatalogProblem),
     ) -> Self {
-        if let Some(problem) = self.find::<CatalogProblem>() {
-            let mut problem = problem.clone();
-            place(&mut problem);
-            return problem.into_error();
+        let error = self
+            .map_cause(|problem: &mut CatalogProblem| place(problem))
+            .map_cause(|multiple: &mut Multiple| {
+                for (_, member) in &mut multiple.members {
+                    *member = member.clone().placed(place);
+                }
+            });
+        // A `Multiple`'s details are its members' lines, which name their
+        // places.
+        let details = error
+            .cause()
+            .and_then(|cause| cause.downcast_ref::<Multiple>())
+            .and_then(|multiple| multiple.details())
+            .map(Cow::into_owned);
+        match details {
+            Some(details) => error.with_details(details),
+            None => error,
         }
-        if let Some(multiple) = self.find::<Multiple>() {
-            let members = multiple
-                .members
-                .iter()
-                .map(|(_, member)| member.clone().placed(place))
-                .collect();
-            return catalog_errors(members);
-        }
-        self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::errors::testing::ErrorMatcher;
+
+    /// Placing a problem edits it in place: its message names the place, and
+    /// the error keeps its category, blame, blame changes, frames and
+    /// location. A placed layer stays.
+    #[test]
+    fn test_placing_keeps_the_history() {
+        let e = catalog_error(CatalogRule::Reference, "names nothing")
+            .with_blame(BunsenBlame::Caller)
+            .context("resolving `a/b`");
+        let location = e.location();
+        let e = e.at("a/b").in_layer("local").in_layer("other");
+        assert_eq!(e.location(), location);
+        assert_eq!(e.blame_changes().len(), 1);
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::Caller)
+            .message_eq("[local] `a/b`: names nothing (reference)")
+            .frame_contains("resolving `a/b`")
+            .has_cause::<CatalogProblem>()
+            .assert(&e);
+        assert_eq!(e.problems()[0].layer.as_deref(), Some("local"));
+        assert_eq!(e.problems()[0].entry.as_deref(), Some("a/b"));
+    }
+
+    /// Placing a `Multiple` places each member in place, each keeping its
+    /// own frames, and the aggregate keeps its frames and location; its
+    /// details name the places.
+    #[test]
+    fn test_placing_a_multiple_places_its_members() {
+        let e = catalog_errors(vec![
+            catalog_error(CatalogRule::Name, "bad segment").context("reading `a`"),
+            catalog_error(CatalogRule::Lookup, "no build `b`"),
+        ])
+        .context("checking the layer");
+        let location = e.location();
+        let e = e.in_layer("local");
+        assert_eq!(e.location(), location);
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
+            .message_eq("2 catalog problems")
+            .frame_contains("checking the layer")
+            .details_contains("reading `a`: [local] bad segment (name)")
+            .details_contains("[local] no build `b` (lookup)")
+            .member(
+                0,
+                ErrorMatcher::constraint()
+                    .message_eq("[local] bad segment (name)")
+                    .frame_contains("reading `a`"),
+            )
+            .member(
+                1,
+                ErrorMatcher::absent().message_eq("[local] no build `b` (lookup)"),
+            )
+            .assert(&e);
+        assert_eq!(
+            e.problem_lines(),
+            "[local] bad segment (name)\n[local] no build `b` (lookup)"
+        );
     }
 }
