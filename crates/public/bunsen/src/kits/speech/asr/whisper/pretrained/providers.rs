@@ -99,7 +99,7 @@ mod tests {
             };
             assert_eq!(geometry.vocab_size, vocab, "{name}");
             let map = &row.resource_set();
-            map.validate().unwrap();
+            map.validate();
             assert_eq!(map.keys(), [CHECKPOINT, VOCABULARY], "{}", row.name);
             let checkpoint = map.get(CHECKPOINT).unwrap();
             assert_eq!(checkpoint.file, format!("{name}.pt"));

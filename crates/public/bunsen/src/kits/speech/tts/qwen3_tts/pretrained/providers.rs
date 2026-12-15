@@ -112,7 +112,7 @@ mod tests {
         ] {
             let (_, build) = factory.lookup(name).unwrap();
             let map = build.resource_set();
-            map.validate().unwrap();
+            map.validate();
             for key in [
                 CHECKPOINT,
                 CONFIG,

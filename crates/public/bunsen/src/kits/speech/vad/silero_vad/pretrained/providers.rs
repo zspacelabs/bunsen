@@ -85,7 +85,7 @@ mod tests {
             .build("vad-16k")
             .unwrap()
             .resource_set();
-        map.validate().unwrap();
+        map.validate();
         let r = map.get(CHECKPOINT).unwrap();
         assert!(r.is_pinned());
         assert_eq!(

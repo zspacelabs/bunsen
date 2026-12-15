@@ -75,7 +75,7 @@ mod tests {
                 .build(name)
                 .unwrap()
                 .resource_set();
-            map.validate().unwrap();
+            map.validate();
             let checkpoint = map.get(CHECKPOINT).unwrap();
             assert!(checkpoint.is_pinned(), "{name}");
             assert_eq!(checkpoint.urls().len(), 1, "{name}");

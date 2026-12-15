@@ -48,7 +48,8 @@ pub fn assert_rows_pinned<C: ConstructInit>(
     for (_, row) in factory.list() {
         let name = row.name.to_string();
         let map = row.resource_set();
-        map.validate().unwrap_or_else(|e| panic!("{name}: {e:#}"));
+        map.try_validate()
+            .unwrap_or_else(|e| panic!("{name}: {e:#}"));
         map.try_get_checkpoint(CHECKPOINT)
             .unwrap_or_else(|e| panic!("{name}: {e:#}"));
         for key in keys {

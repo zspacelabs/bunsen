@@ -76,8 +76,7 @@ mod tests {
             offline: true,
             converted_weights: bunsen_app::cache::ConvertedWeightsArg::Off,
         }
-        .init()
-        .unwrap();
+        .init();
         assert!(SpeechDiarizeTask::fetch(None, "no/such-model", None, &cache).is_err());
         assert!(
             SpeechDiarizeTask::fetch(None, DEFAULT_SORTFORMER_MODEL, None, &cache).is_err(),

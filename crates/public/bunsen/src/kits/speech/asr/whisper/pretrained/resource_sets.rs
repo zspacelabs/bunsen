@@ -120,7 +120,7 @@ mod tests {
 
         for row in provider.builds() {
             let name = &row.name;
-            row.resource_set().validate().unwrap();
+            row.resource_set().validate();
             let set_r = row.resource_set();
             let r = set_r.get(CHECKPOINT).unwrap();
             assert!(r.name.starts_with("openai/whisper/"), "{name}: {}", r.name);
@@ -157,7 +157,7 @@ mod tests {
     fn test_vocabulary_bundles() {
         for vocabulary in WhisperVocabulary::ALL {
             let owned = vocabulary.resource_set();
-            owned.validate().unwrap();
+            owned.validate();
             assert_eq!(owned.keys(), [VOCABULARY], "{}", owned.name);
             let r = owned.get(VOCABULARY).unwrap();
             assert_eq!(r.name, vocabulary.resource_name());

@@ -371,8 +371,7 @@ mod tests {
             offline: true,
             converted_weights: bunsen_app::cache::ConvertedWeightsArg::Off,
         }
-        .init()
-        .unwrap();
+        .init();
         for family in AsrFamily::ALL {
             let unknown = SpeechTranscribeTask::fetch(Some(family), "no/such-model", None, &cache);
             assert!(unknown.is_err(), "{}", family.name());

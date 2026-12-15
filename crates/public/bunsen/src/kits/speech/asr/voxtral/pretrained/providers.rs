@@ -74,7 +74,7 @@ mod tests {
             .build("mistralai/voxtral-mini-4b-realtime-2602")
             .unwrap()
             .resource_set();
-        map.validate().unwrap();
+        map.validate();
         for key in [CHECKPOINT, VOCABULARY] {
             let resource = map.get(key).unwrap();
             assert!(resource.is_pinned(), "{key}");

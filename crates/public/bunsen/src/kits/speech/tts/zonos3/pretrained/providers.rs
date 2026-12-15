@@ -91,7 +91,7 @@ mod tests {
             .unwrap()
             .1
             .resource_set();
-        map.validate().unwrap();
+        map.validate();
         for key in [CHECKPOINT, CONFIG, TOKENIZER, VOICES] {
             let resource = map.get(key).unwrap_or_else(|| panic!("{key}"));
             assert!(resource.is_pinned(), "{key}");

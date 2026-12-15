@@ -21,12 +21,15 @@ use super::{
     BunsenLanguageTag,
     TextNormalizer,
 };
-use crate::errors::{
-    BunsenError,
-    BunsenErrorCategory,
-    BunsenResult,
-    ForeignResultExt,
-    sys_at,
+use crate::{
+    errors::{
+        BunsenError,
+        BunsenErrorCategory,
+        BunsenResult,
+        ForeignResultExt,
+        sys_at,
+    },
+    kits::support::tokens::TokenizersError,
 };
 
 /// A normalizer of the `tokenizers` crate (feature `tokenizer`), run on its
@@ -116,7 +119,10 @@ impl TextNormalizer for TokenizersTextNormalizer {
         let mut normalized = NormalizedString::from(text);
         self.normalizer
             .normalize(&mut normalized)
-            .map_err(|error| BunsenError::constraint(format!("{}: {error}", self.name)))?;
+            .map_err(TokenizersError::from)
+            .or_category_with(BunsenErrorCategory::Constraint, || {
+                format!("{} cannot normalize the text", self.name)
+            })?;
         Ok(Cow::Owned(normalized.get().to_string()))
     }
 }
