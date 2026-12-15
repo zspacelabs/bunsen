@@ -21,10 +21,6 @@ use crate::errors::{
     BunsenErrorCategory,
 };
 
-/// How many candidates a [`LookupError`]'s one-line `Display` names; the rest
-/// are counted. [`LookupError::candidates`] holds them all.
-const MAX_CANDIDATES_SHOWN: usize = 16;
-
 /// Where a [`LookupError`]'s key was looked up.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Namespace {
@@ -126,6 +122,10 @@ pub struct LookupError {
 }
 
 impl LookupError {
+    /// How many candidates the one-line `Display` names; the rest are counted.
+    /// [`candidates`](Self::candidates) holds them all.
+    pub const MAX_SHOWN: usize = 16;
+
     /// A lookup of `key` in `namespace` that failed for `problem`.
     pub fn new(
         namespace: Namespace,
@@ -274,7 +274,7 @@ impl fmt::Display for LookupError {
                     }
                 }
                 if !self.candidates.is_empty() {
-                    let shown = self.candidates.len().min(MAX_CANDIDATES_SHOWN);
+                    let shown = self.candidates.len().min(Self::MAX_SHOWN);
                     write!(f, "; there are: {}", self.candidates[..shown].join(", "))?;
                     if shown < self.candidates.len() {
                         write!(f, ", and {} more", self.candidates.len() - shown)?;

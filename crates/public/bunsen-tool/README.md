@@ -19,6 +19,33 @@ alone builds the tool without `speech`. `bunsen-tool devices` lists the backends
 device does with each float dtype; `bunsen-tool devices --audio`, the microphones and speakers that `--input-device`
 and `--output-device` name.
 
+## Errors and exit codes
+
+A failure prints a brief report to stderr: what failed, what the command was doing, the causes, and any advice as
+`help:` lines, "did you mean" among them:
+
+```text
+error[Absent/User]: no ASR preset "multy"; there are: en, default, multi, translate-en
+help: did you mean `multi`?
+```
+
+A bug prints the full report, with the source location of each error and frame; so does any failure under `-v`, given
+before the command (`bunsen-tool -v cache list`) or as a command's own (where it also raises the log levels). The exit
+code says what kind of failure it was, sysexits-style:
+
+| Code | Failure |
+|------|---------|
+| 64 | a flag's value breaks a rule |
+| 65 | data is malformed or does not match what was expected |
+| 66 | a name, file or URL is not there |
+| 69 | a valid request this build or model does not do |
+| 70 | a bug |
+| 71 | the host failed |
+| 75 | a temporary failure: the network, a server; a retry may succeed |
+| 78 | a setting refuses the request (downloads off, an offline cache) |
+
+A bad command line itself (an unknown flag, a value clap rejects) exits 2, as clap does.
+
 ## Models
 
 [The Bunsen Modelopedia](https://zspacelabs.ai/bunsen/book/organization/modelopedia.html) reads the architecture of

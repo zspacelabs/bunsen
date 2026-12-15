@@ -66,8 +66,29 @@ use crate::errors::{
 /// out. The report is a logical traceback: it names the layers that added
 /// context, with their source locations, works in release builds, and
 /// travels with the error across threads.
+///
+/// # The brief report
+///
+/// [`brief`](Self::brief) is the form for the person who supplied the input,
+/// not the one who wrote the code: the header, the details, the `while`
+/// frames without their locations, the cause chain, the help, and a
+/// `Multiple`'s tree with each member brief too. It leaves out every source
+/// location, the blame changes and the backtrace.
+///
+/// ```text
+/// error[Absent/User]: no pretrained "qwen3-8bb"
+///   while choosing the model
+/// help: did you mean `qwen3-8b`?
+/// ```
+///
+/// The full report is for a bug, and for whoever debugs a failure. A binary
+/// prints the brief report for a failure that is not a
+/// [bug](BunsenError::is_bug), and the full one for a bug or when asked to
+/// be verbose.
 pub struct Report<'a> {
     error: &'a BunsenError,
+    /// The brief form: no locations, blame changes or backtrace.
+    brief: bool,
     /// A member of a `Multiple`: printed without its backtrace.
     #[cfg_attr(
         not(feature = "std"),
@@ -80,7 +101,38 @@ impl<'a> Report<'a> {
     pub(crate) fn new(error: &'a BunsenError) -> Self {
         Self {
             error,
+            brief: false,
             member: false,
+        }
+    }
+
+    /// The brief form of the report: the header, the details, the frames
+    /// without their locations, the cause chain, the help, and a `Multiple`'s
+    /// members, each brief; no source locations, blame changes or backtrace.
+    ///
+    /// ```
+    /// use bunsen::errors::{
+    ///     BunsenBlame,
+    ///     BunsenError,
+    /// };
+    ///
+    /// let e = BunsenError::constraint("stride is zero")
+    ///     .with_details("stride: 0")
+    ///     .context("building the stem")
+    ///     .blame_passed(BunsenBlame::User)
+    ///     .with_help("pass `--stride 1` or more");
+    /// assert_eq!(
+    ///     e.report().brief().to_string(),
+    ///     "error[Constraint/User]: stride is zero\n\
+    ///      \x20 | stride: 0\n\
+    ///      \x20 while building the stem\n\
+    ///      help: pass `--stride 1` or more"
+    /// );
+    /// ```
+    pub fn brief(self) -> Self {
+        Self {
+            brief: true,
+            ..self
         }
     }
 }
@@ -126,10 +178,12 @@ fn write_gutter(
 }
 
 /// The tree of a `Multiple`: each member's label, then its report indented
-/// under it; a member with an empty label is not indented.
+/// under it, brief when `brief`; a member with an empty label is not
+/// indented.
 fn write_members(
     f: &mut fmt::Formatter<'_>,
     multiple: &Multiple,
+    brief: bool,
 ) -> fmt::Result {
     for (label, member) in &multiple.members {
         let indent = if label.is_empty() {
@@ -140,6 +194,7 @@ fn write_members(
         };
         let report = Report {
             error: member,
+            brief,
             member: true,
         };
         write_gutter(f, indent, &format!("{report}"))?;
@@ -159,15 +214,22 @@ impl fmt::Display for Report<'_> {
             Pair(e.category(), e.blame()),
             e.message()
         )?;
-        writeln!(f)?;
-        write!(f, "  at {}", e.location())?;
+        if !self.brief {
+            writeln!(f)?;
+            write!(f, "  at {}", e.location())?;
+        }
         if let Some(details) = e.details() {
             write_details(f, details)?;
         }
         if let Some(multiple) = e.cause().and_then(|c| c.downcast_ref::<Multiple>()) {
-            write_members(f, multiple)?;
+            write_members(f, multiple, self.brief)?;
         }
-        for change in e.blame_changes() {
+        let blame_changes = if self.brief {
+            &[][..]
+        } else {
+            e.blame_changes()
+        };
+        for change in blame_changes {
             writeln!(f)?;
             write!(
                 f,
@@ -180,7 +242,10 @@ impl fmt::Display for Report<'_> {
         }
         for frame in e.frames() {
             writeln!(f)?;
-            write!(f, "  while {} ({})", frame.message(), frame.location())?;
+            write!(f, "  while {}", frame.message())?;
+            if !self.brief {
+                write!(f, " ({})", frame.location())?;
+            }
             if let Some(details) = frame.details() {
                 write_details(f, details)?;
             }
@@ -197,6 +262,7 @@ impl fmt::Display for Report<'_> {
         }
         #[cfg(feature = "std")]
         if !self.member
+            && !self.brief
             && e.is_bug()
             && let Some(backtrace) = e.backtrace()
             && backtrace.status() == BacktraceStatus::Captured
@@ -380,6 +446,91 @@ mod tests {
              \x20 |     | line 1: `{`\n\
              \x20 |   help: delete the file\n\
              \x20 while loading whisper (<at>)"
+        );
+    }
+
+    /// The brief report keeps the header, the details, the frames (with
+    /// their details), the causes and the help, and leaves out the
+    /// locations and the blame changes; the full report is unchanged.
+    #[test]
+    fn test_brief() {
+        let e = BunsenError::constraint("stride is zero")
+            .with_details("stride: 0\nkernel: 3")
+            .with_cause(std::io::Error::other("bad flag"))
+            .context("building block 3")
+            .context_details("building the stem", "blocks: 4")
+            .blame_passed(BunsenBlame::User)
+            .with_help("pass `--stride 1` or more");
+        assert_eq!(
+            e.report().brief().to_string(),
+            "error[Constraint/User]: stride is zero\n\
+             \x20 | stride: 0\n\
+             \x20 | kernel: 3\n\
+             \x20 while building block 3\n\
+             \x20 while building the stem\n\
+             \x20 | blocks: 4\n\
+             caused by: bad flag\n\
+             help: pass `--stride 1` or more"
+        );
+        let full = format!("{e:#}");
+        assert!(full.contains("  at "), "{full}");
+        assert!(full.contains("  blame Caller -> User at "), "{full}");
+        assert_eq!(format!("{}", e.report()), full);
+    }
+
+    /// A bug's brief report has no backtrace, whatever `RUST_BACKTRACE`
+    /// captured.
+    #[test]
+    fn test_brief_bug_has_no_backtrace() {
+        let e = BunsenError::invariant("the cache index is torn");
+        assert_eq!(
+            e.report().brief().to_string(),
+            "error[Invariant/Bunsen]: the cache index is torn"
+        );
+    }
+
+    /// A `Multiple`'s brief report is its tree, each member brief too, its
+    /// help kept.
+    #[test]
+    fn test_brief_multiple_tree() {
+        let mirrors = Multiple::collect(
+            "could not fetch model.bin",
+            vec![
+                (String::new(), BunsenError::transient("https://a: 503")),
+                (
+                    String::new(),
+                    BunsenError::transient("https://b: timed out").context("streaming"),
+                ),
+            ],
+        )
+        .unwrap_err();
+        let e = Multiple::collect(
+            "could not fetch the remote resources",
+            vec![
+                ("weights".to_string(), mirrors),
+                (
+                    "config".to_string(),
+                    BunsenError::malformed("not JSON")
+                        .with_details("line 1: `{`")
+                        .with_help("delete the file"),
+                ),
+            ],
+        )
+        .unwrap_err()
+        .context("loading whisper");
+        assert_eq!(
+            e.report().brief().to_string(),
+            "error[Malformed/Resource]: could not fetch the remote resources\n\
+             \x20 | weights:\n\
+             \x20 |   error[Transient/Environment]: could not fetch model.bin\n\
+             \x20 |     | error[Transient/Environment]: https://a: 503\n\
+             \x20 |     | error[Transient/Environment]: https://b: timed out\n\
+             \x20 |     |   while streaming\n\
+             \x20 | config:\n\
+             \x20 |   error[Malformed/Resource]: not JSON\n\
+             \x20 |     | line 1: `{`\n\
+             \x20 |   help: delete the file\n\
+             \x20 while loading whisper"
         );
     }
 }

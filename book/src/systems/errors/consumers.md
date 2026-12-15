@@ -35,7 +35,9 @@ to choose from:
 - **`Other`.** Unclassified; treat it as a bug in whatever produced it.
 
 [`exit_code`](bunsen::errors::BunsenError::exit_code) maps the pair to a
-process exit code, sysexits-style.
+process exit code, sysexits-style: 70 for a bug, 64 for a user's value that
+breaks a rule, 78 for `Refused`, 66 for `Absent`, 65 for bad data, 69 for
+`Unsupported`, 75 for `Transient`, 71 for `Sys`. `bunsen-tool` exits with it.
 
 Do not branch on message text. Messages are written for people, and are
 free to change. Anything a program should branch on is the category, the blame,
@@ -44,7 +46,7 @@ or a typed cause. Reading causes is the subject of the
 
 ## Show it to a person
 
-An error prints two ways:
+An error prints three ways:
 
 - **`Display` (`{}`)** is one line: the frames of context, outermost first,
   then the message. Use it in log lines and status text.
@@ -54,10 +56,29 @@ An error prints two ways:
   member's own report under its label), each blame change, each frame with
   its source location, the cause chain, the help, and a backtrace for a bug.
   Print it wherever a person will debug the failure.
+- **The brief report**
+  ([`report().brief()`](bunsen::errors::Report::brief)) is the report
+  without the source locations, the blame changes and the backtrace: what
+  failed, what the program was doing, the causes and the help. Print it for
+  the person who supplied the input, who can act on the message and the
+  advice but not on a source path.
 
-`main() -> BunsenResult<()>` prints the report on failure, because Rust
-prints a returned error's `Debug`. So does
-[`ok_or_panic`](bunsen::errors::WithOkOrPanic::ok_or_panic).
+A command-line program prints the brief report for a failure that is not a
+bug, and the full one for a bug, or for anything when asked to be verbose.
+`bunsen-app`'s `error_exit` module does this for bunsen's binaries:
+`bunsen-tool` prints the brief report by default, the full one under `-v`
+(before the command, or a command's own), and exits with the error's code. It also adds "did you mean" help for a name a table does not
+have, from the [`LookupError`](bunsen::errors::LookupError)'s candidates:
+
+```text
+error[Absent/User]: no ASR preset "multy"; there are: en, default, multi, translate-en
+help: did you mean `multi`?
+```
+
+`main() -> BunsenResult<()>` prints the full report on failure, because Rust
+prints a returned error's `Debug`, and exits with 1.
+[`ok_or_panic`](bunsen::errors::WithOkOrPanic::ok_or_panic) panics with the
+full report.
 
 ## `try_x` or `x`
 

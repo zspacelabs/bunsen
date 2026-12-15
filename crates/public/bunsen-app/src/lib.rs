@@ -8,6 +8,9 @@
 //!   flags, `--patch` and `--ignore-fit`, over a core model menu.
 //! - [`device`]: `--device` and `--device-index`, resolved into a configured
 //!   burn `Device` (its default float f32).
+//! - [`did_you_mean`]: a failed lookup's nearest names, as an error's help.
+//! - [`error_exit`]: how a binary ends on an error: the brief report, or the
+//!   full one for a bug or under `-v`, and the error's exit code.
 //! - [`format`](mod@format): `--format`, YAML or JSON.
 //! - [`logging`]: log-level flags.
 //! - [`placement`]: `--cpus`, the CPUs the process's threads run on; an
@@ -28,6 +31,8 @@ pub mod cache;
 pub mod catalog;
 pub mod choose;
 pub mod device;
+pub mod did_you_mean;
+pub mod error_exit;
 pub mod format;
 pub mod logging;
 pub mod placement;

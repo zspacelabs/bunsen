@@ -47,6 +47,9 @@ pub(crate) type DynCause = Arc<dyn Error + Send + Sync + 'static>;
 ///   category and blame, the message and where it was built, the details, the
 ///   blame changes, each frame with its location and details, the cause chain,
 ///   the [help](Self::help), and, for a bug, the backtrace.
+/// - `report().brief()` is the [brief report](Report::brief), for the person
+///   who supplied the input: the same without the source locations, the blame
+///   changes and the backtrace.
 ///
 /// Cloning is cheap: the error is shared behind an `Arc`, and adding a frame to
 /// a shared error copies only its frame list.
@@ -585,7 +588,9 @@ impl BunsenError {
     /// where it was built, the details, the blame changes, the frames, the
     /// cause chain, the help, and, for a bug, the backtrace.
     ///
-    /// `{:#}` and `Debug` print the same.
+    /// `{:#}` and `Debug` print the same; [`brief`](Report::brief) is the
+    /// form without the source locations, the blame changes and the
+    /// backtrace.
     pub fn report(&self) -> Report<'_> {
         Report::new(self)
     }

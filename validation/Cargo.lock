@@ -896,6 +896,7 @@ dependencies = [
  "serde",
  "serde-saphyr",
  "serde_json",
+ "strsim",
  "time",
 ]
 
@@ -951,7 +952,6 @@ dependencies = [
  "serde",
  "serde-saphyr",
  "serde_json",
- "strsim",
  "time",
 ]
 

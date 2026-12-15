@@ -14,7 +14,11 @@
 //!
 //! Its `Display` is one line, the frames then the message. Its
 //! [report](BunsenError::report) (`{:#}`, `Debug`) is the full, multi-line
-//! form, headed `error[{category}/{blame}]: {message}`.
+//! form, headed `error[{category}/{blame}]: {message}`, for whoever debugs
+//! the failure. The [brief report](Report::brief) is the same without the
+//! source locations, the blame changes and the backtrace, for the person who
+//! supplied the input: a binary prints it for a failure that is not a bug,
+//! and the full report for a bug or when asked to be verbose.
 //!
 //! # Categories and blame
 //!
@@ -69,7 +73,8 @@
 //!   `Unsupported`, to another source or path;
 //! - otherwise **report** it, to whoever the blame names.
 //!
-//! [`exit_code`](BunsenError::exit_code) maps the pair to a process exit code.
+//! [`exit_code`](BunsenError::exit_code) maps the pair to a process exit code,
+//! sysexits-style, which bunsen's binaries exit with.
 //!
 //! ## Choosing the category
 //!
@@ -189,8 +194,12 @@
 //! built from stays findable and is still not printed, so the new message must
 //! still say what happened. [`with_help`](BunsenError::with_help) adds advice
 //! for the reader: what to set, what to run, what was probably meant. The
-//! report prints each as a `help:` line; it is neither the message nor the
-//! evidence.
+//! report, brief or full, prints each as a `help:` line; it is neither the
+//! message nor the evidence. A cause type that knows the remedy gives it as
+//! [`BunsenCause::help`] ([`FeatureMissing`]'s "rebuild with `--features
+//! x`"); a Hub refusal carries what a gated repo needs; a binary adds "did you
+//! mean" for an `Absent` whose [`LookupError`] has candidates, when it prints
+//! the error.
 //!
 //! ```
 //! use bunsen::errors::{
