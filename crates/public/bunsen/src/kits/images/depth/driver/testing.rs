@@ -172,8 +172,8 @@ pub fn toy_depth_model_card() -> ImageModelCard {
             .with_mean(vec![0.0; 3])
             .with_std(vec![1.0; 3]),
     )
-    .with_depth(Some(ImageDepthCard {
+    .with_task(ImageDepthCard {
         depth_set: "depth".to_string(),
         align_corners: true,
-    }))
+    })
 }

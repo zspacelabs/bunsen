@@ -129,7 +129,7 @@ pub fn toy_class_segmenter_card() -> ImageModelCard {
     .with_labels(Some(
         ImageLabelSet::try_parse("road\ntree\nsky\n", None).unwrap(),
     ))
-    .with_segmentation(Some(ImageSegmentationCard {
+    .with_task(ImageSegmentationCard {
         class_set: "classes".to_string(),
-    }))
+    })
 }

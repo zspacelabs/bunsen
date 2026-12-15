@@ -2,7 +2,6 @@
 
 use alloc::{
     format,
-    string::ToString,
     vec::Vec,
 };
 
@@ -12,18 +11,13 @@ use crate::{
     errors::{
         BunsenError,
         BunsenResult,
-        ConstraintError,
-        Rule,
     },
     kits::images::support::{
         card::ImageModelCard,
         dense::ImageDensePredictor,
         transform::ImageGeometry,
     },
-    ops::images::source_maps::{
-        SourceFrame,
-        try_maps_to_source,
-    },
+    ops::images::source_maps::try_maps_to_source,
 };
 
 /// An image's depth map: a depth per source pixel, in metres, row-major.
@@ -80,8 +74,8 @@ impl DepthMap {
 /// # Arguments
 ///
 /// - `model`: the depth model.
-/// - `card`: its card; its [`depth`](ImageModelCard::depth) names the depth set
-///   and its resize.
+/// - `card`: its card; its [`try_depth`](ImageModelCard::try_depth) task names
+///   the depth set and its resize.
 /// - `images`: `[batch, channels, height, width]` model inputs.
 /// - `geometry`: where each image landed in its input.
 ///
@@ -92,11 +86,12 @@ impl DepthMap {
 /// # Errors
 ///
 /// - [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a card
-///   with no depth data, or an image its transform cropped (a depth map covers
+///   with no depth task, or an image its transform cropped (a depth map covers
 ///   the whole source);
 /// - [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a geometry per
 ///   image of another count, or a geometry whose content leaves the input or
-///   whose source is empty ([`SourceFrame::try_validate`]);
+///   whose source is empty
+///   ([`SourceFrame::try_validate`](crate::ops::images::source_maps::SourceFrame::try_validate));
 /// - [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for a
 ///   model without the card's set, or a set of other than one map of one
 ///   channel.
@@ -106,47 +101,17 @@ pub fn try_estimate_depth(
     images: Tensor<4>,
     geometry: &[ImageGeometry],
 ) -> BunsenResult<Vec<DepthMap>> {
-    let depth = card.depth.as_ref().ok_or_else(|| {
-        BunsenError::unsupported("estimating depth with a card that has no depth data")
-    })?;
+    let depth = card.try_depth()?;
     let [batch, _, height, width] = images.dims();
-    if geometry.len() != batch {
-        return Err(ConstraintError::new(
-            "try_estimate_depth",
-            "geometry",
-            Rule::Relation {
-                lhs: ("geometries".into(), geometry.len().to_string()),
-                op: "==",
-                rhs: ("images".into(), batch.to_string()),
-            },
-        )
-        .into());
-    }
-    let mut frames = Vec::with_capacity(batch);
-    for g in geometry {
-        let [y, x] = g.offset;
-        if y < 0 || x < 0 {
-            return Err(BunsenError::unsupported(format!(
-                "a depth map of an image its transform cropped (offset {:?})",
-                g.offset
-            )));
-        }
-        frames.push(SourceFrame {
-            input: [height, width],
-            content_offset: [y as usize, x as usize],
-            content_size: g.resized,
-            size: g.source,
-        });
-    }
-    let set = model
+    ImageGeometry::try_check_batch("try_estimate_depth", geometry, batch)?;
+    let frames = geometry
+        .iter()
+        .map(|g| Ok(g.frame([height, width], g.try_uncropped_offset("depth map")?)))
+        .collect::<BunsenResult<Vec<_>>>()?;
+    let map = model
         .forward_dense(images)
-        .take(&depth.depth_set)
-        .ok_or_else(|| {
-            BunsenError::invalid_resource(format!("the model has no {:?} maps", depth.depth_set))
-        })?;
-    let [map]: [Tensor<4>; 1] = set.maps.try_into().map_err(|maps: Vec<_>| {
-        BunsenError::invalid_resource(format!("a depth set of one map, not {}", maps.len()))
-    })?;
+        .try_take(&depth.depth_set)?
+        .try_into_single("depth")?;
     let [_, channels, h, w] = map.dims();
     if channels != 1 {
         return Err(BunsenError::invalid_resource(format!(
@@ -187,7 +152,10 @@ mod tests {
             toy_depth_model,
             toy_depth_model_card,
         },
-        ops::images::source_maps::maps_to_source,
+        ops::images::source_maps::{
+            SourceFrame,
+            maps_to_source,
+        },
         support::testing::{
             cpu_device,
             seeded_tensor,
@@ -230,7 +198,7 @@ mod tests {
         let geometry = geometries();
         let maps = try_estimate_depth(&model, &card, images.clone(), &geometry).unwrap();
 
-        let depth = model.forward_dense(images).take("depth").unwrap().maps;
+        let depth = model.forward_dense(images).try_take("depth").unwrap().maps;
         let [_, _, h, w] = depth[0].dims();
         assert_eq!([h, w], [16, 16]);
         for (b, (map, g)) in maps.iter().zip(&geometry).enumerate() {
@@ -267,7 +235,7 @@ mod tests {
 
         let bare = ImageModelCard::new(card.transform.clone());
         ErrorMatcher::unsupported()
-            .message_contains("no depth data")
+            .message_contains("no depth task")
             .assert_err(&try_estimate_depth(
                 &model,
                 &bare,
@@ -286,7 +254,7 @@ mod tests {
             .message_contains("cropped")
             .assert_err(&try_estimate_depth(&model, &card, images.clone(), &cropped));
         let mut other = card.clone();
-        other.depth.as_mut().unwrap().depth_set = "classes".to_string();
+        other.try_depth_mut().unwrap().depth_set = "classes".to_string();
         ErrorMatcher::invalid_resource()
             .message_contains("\"classes\"")
             .assert_err(&try_estimate_depth(&model, &other, images, &geometry));

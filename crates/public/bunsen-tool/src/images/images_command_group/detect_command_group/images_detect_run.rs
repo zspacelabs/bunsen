@@ -9,6 +9,7 @@ use bunsen::{
     errors::{
         BunsenError,
         BunsenResult,
+        ResultContext,
     },
     kits::images::detection::driver::{
         Detection,
@@ -201,11 +202,9 @@ impl ImagesDetectRunCommand {
             return Ok(());
         };
         let mut loaded = load_dense_model(ImageTask::Detect, &model, &cache, &device, policy)?;
-        let mut detection = loaded.card.detection.take().ok_or_else(|| {
-            BunsenError::unsupported(format!("{}: a model with no detection decode", model))
-        })?;
+        let detection = loaded.card.try_detection_mut().context(&model)?;
         if let Some(mode) = &self.mode {
-            detection = detection.try_with_default(mode)?;
+            *detection = detection.clone().try_with_default(mode)?;
         }
         let mode = detection.default_mode_mut();
         match self.masks {
@@ -230,7 +229,6 @@ impl ImagesDetectRunCommand {
         if let Some(max) = self.max_detections {
             selection.max_detections = max;
         }
-        loaded.card.detection = Some(detection);
         let found = try_detect_files(
             loaded.model.as_ref(),
             &loaded.card,

@@ -219,7 +219,7 @@ pub fn toy_detector_card() -> ImageModelCard {
     .with_labels(Some(
         ImageLabelSet::try_parse("cat\ndog\nbus\n", None).unwrap(),
     ))
-    .with_detection(Some(ImageDetectionCard::single(ImageDetectionMode {
+    .with_task(ImageDetectionCard::single(ImageDetectionMode {
         name: "suppression".to_string(),
         box_set: "boxes".to_string(),
         class_set: "classes".to_string(),
@@ -228,14 +228,14 @@ pub fn toy_detector_card() -> ImageModelCard {
             .with_confidence(0.1)
             .with_overlap(0.3),
         masks: None,
-    })))
+    }))
 }
 
 /// [`toy_segmenter`]'s card: [`toy_detector_card`]'s, its mode making masks
 /// from `mask_coefficients` and `prototypes`.
 pub fn toy_segmenter_card() -> ImageModelCard {
     let mut card = toy_detector_card();
-    card.detection.as_mut().unwrap().default_mode_mut().masks = Some(DetectionMaskSets {
+    card.try_detection_mut().unwrap().default_mode_mut().masks = Some(DetectionMaskSets {
         coefficients: "mask_coefficients".to_string(),
         prototypes: "prototypes".to_string(),
     });

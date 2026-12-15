@@ -13,9 +13,8 @@ use crate::{
     kits::images::support::{
         card::ImageModelCard,
         dense::ImageDensePredictor,
-        eval::try_eval_input_with_geometry,
+        eval::try_each_eval_file,
     },
-    support::images::try_open_image,
 };
 
 /// The class map of each image file at `paths`, through `card`'s eval
@@ -30,30 +29,18 @@ use crate::{
 /// One map per path, in order.
 ///
 /// # Errors
-/// [`try_open_image`]'s and the transform's for a file (framed with its
-/// path); [`try_segment`]'s.
+/// [`try_each_eval_file`]'s for a file (framed with its path);
+/// [`try_segment`]'s.
 pub fn try_segment_files(
     model: &dyn ImageDensePredictor,
     card: &ImageModelCard,
     paths: &[impl AsRef<Path>],
     device: &Device,
 ) -> BunsenResult<Vec<ClassMap>> {
-    paths
-        .iter()
-        .map(|path| {
-            let path = path.as_ref();
-            let (input, geometry) = try_open_image(path)
-                .and_then(|image| try_eval_input_with_geometry(&card.transform, &image, device))
-                .map_err(|e| e.context(format!("the eval input of {}", path.display())))?;
-            let mut maps = try_segment(
-                model,
-                card,
-                input.unsqueeze::<4>(),
-                core::slice::from_ref(&geometry),
-            )?;
-            Ok(maps.pop().expect("one map per image"))
-        })
-        .collect()
+    try_each_eval_file(card, paths, device, |input, geometry| {
+        let mut maps = try_segment(model, card, input, core::slice::from_ref(geometry))?;
+        Ok(maps.pop().expect("one map per image"))
+    })
 }
 
 #[cfg(test)]

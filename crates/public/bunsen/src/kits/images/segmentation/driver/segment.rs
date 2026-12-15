@@ -2,7 +2,6 @@
 
 use alloc::{
     format,
-    string::ToString,
     vec,
     vec::Vec,
 };
@@ -13,18 +12,13 @@ use crate::{
     errors::{
         BunsenError,
         BunsenResult,
-        ConstraintError,
-        Rule,
     },
     kits::images::support::{
         card::ImageModelCard,
         dense::ImageDensePredictor,
         transform::ImageGeometry,
     },
-    ops::images::{
-        class_maps::try_class_map,
-        source_maps::SourceFrame,
-    },
+    ops::images::class_maps::try_class_map,
 };
 
 /// An image's class map: a class index per source pixel, row-major.
@@ -80,8 +74,9 @@ impl ClassMap {
 /// # Arguments
 ///
 /// - `model`: the segmenter.
-/// - `card`: its card; its [`segmentation`](ImageModelCard::segmentation) names
-///   the class-logit set.
+/// - `card`: its card; its
+///   [`try_segmentation`](ImageModelCard::try_segmentation) task names the
+///   class-logit set.
 /// - `images`: `[batch, channels, height, width]` model inputs.
 /// - `geometry`: where each image landed in its input.
 ///
@@ -92,79 +87,34 @@ impl ClassMap {
 /// # Errors
 ///
 /// - [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a card
-///   with no segmentation data, or an image its transform cropped (a class map
+///   with no segmentation task, or an image its transform cropped (a class map
 ///   covers the whole source);
 /// - [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a geometry per
-///   image of another count, labels of another class count, no classes, or a
-///   geometry whose content leaves the input or whose source is empty
-///   ([`SourceFrame::try_validate`]);
+///   image of another count, no classes, or a geometry whose content leaves the
+///   input or whose source is empty
+///   ([`SourceFrame::try_validate`](crate::ops::images::source_maps::SourceFrame::try_validate));
 /// - [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for a
-///   model without the card's set, or a set of other than one map.
+///   model without the card's set, a set of other than one map, or labels of
+///   another class count ([`ImageModelCard::try_check_classes`]).
 pub fn try_segment(
     model: &dyn ImageDensePredictor,
     card: &ImageModelCard,
     images: Tensor<4>,
     geometry: &[ImageGeometry],
 ) -> BunsenResult<Vec<ClassMap>> {
-    let segmentation = card.segmentation.as_ref().ok_or_else(|| {
-        BunsenError::unsupported("segmenting with a card that has no segmentation data")
-    })?;
+    let segmentation = card.try_segmentation()?;
     let [batch, _, height, width] = images.dims();
-    if geometry.len() != batch {
-        return Err(ConstraintError::new(
-            "try_segment",
-            "geometry",
-            Rule::Relation {
-                lhs: ("geometries".into(), geometry.len().to_string()),
-                op: "==",
-                rhs: ("images".into(), batch.to_string()),
-            },
-        )
-        .into());
-    }
-    let mut frames = Vec::with_capacity(batch);
-    for g in geometry {
-        let [y, x] = g.offset;
-        if y < 0 || x < 0 {
-            return Err(BunsenError::unsupported(format!(
-                "a class map of an image its transform cropped (offset {:?})",
-                g.offset
-            )));
-        }
-        frames.push(SourceFrame {
-            input: [height, width],
-            content_offset: [y as usize, x as usize],
-            content_size: g.resized,
-            size: g.source,
-        });
-    }
-    let set = model
+    ImageGeometry::try_check_batch("try_segment", geometry, batch)?;
+    let frames = geometry
+        .iter()
+        .map(|g| Ok(g.frame([height, width], g.try_uncropped_offset("class map")?)))
+        .collect::<BunsenResult<Vec<_>>>()?;
+    let logits = model
         .forward_dense(images)
-        .take(&segmentation.class_set)
-        .ok_or_else(|| {
-            BunsenError::invalid_resource(format!(
-                "the model has no {:?} maps",
-                segmentation.class_set
-            ))
-        })?;
-    let [logits]: [Tensor<4>; 1] = set.maps.try_into().map_err(|maps: Vec<_>| {
-        BunsenError::invalid_resource(format!("a class-logit set of one map, not {}", maps.len()))
-    })?;
+        .try_take(&segmentation.class_set)?
+        .try_into_single("class-logit")?;
     let [_, classes, h, w] = logits.dims();
-    if let Some(labels) = &card.labels
-        && labels.len() != classes
-    {
-        return Err(ConstraintError::new(
-            "try_segment",
-            "card.labels",
-            Rule::Relation {
-                lhs: ("labels".into(), labels.len().to_string()),
-                op: "==",
-                rhs: ("classes".into(), classes.to_string()),
-            },
-        )
-        .into());
-    }
+    card.try_check_classes("try_segment", classes)?;
     frames
         .iter()
         .enumerate()
@@ -204,7 +154,10 @@ mod tests {
             },
             support::labels::ImageLabelSet,
         },
-        ops::images::class_maps::class_map,
+        ops::images::{
+            class_maps::class_map,
+            source_maps::SourceFrame,
+        },
         support::testing::{
             cpu_device,
             int_tensor_to_vec,
@@ -246,7 +199,11 @@ mod tests {
         let geometry = geometries();
         let maps = try_segment(&model, &card, images.clone(), &geometry).unwrap();
 
-        let logits = model.forward_dense(images).take("classes").unwrap().maps;
+        let logits = model
+            .forward_dense(images)
+            .try_take("classes")
+            .unwrap()
+            .maps;
         let [_, classes, h, w] = logits[0].dims();
         assert_eq!(classes, 3);
         for (b, (map, g)) in maps.iter().zip(&geometry).enumerate() {
@@ -284,7 +241,7 @@ mod tests {
 
         let bare = ImageModelCard::new(card.transform.clone());
         ErrorMatcher::unsupported()
-            .message_contains("no segmentation data")
+            .message_contains("no segmentation task")
             .assert_err(&try_segment(&model, &bare, images.clone(), &geometry));
         ErrorMatcher::illegal().assert_err(&try_segment(
             &model,
@@ -298,12 +255,14 @@ mod tests {
             .message_contains("cropped")
             .assert_err(&try_segment(&model, &card, images.clone(), &cropped));
         let mut other = card.clone();
-        other.segmentation.as_mut().unwrap().class_set = "depth".to_string();
+        other.try_segmentation_mut().unwrap().class_set = "depth".to_string();
         ErrorMatcher::invalid_resource()
             .message_contains("\"depth\"")
             .assert_err(&try_segment(&model, &other, images.clone(), &geometry));
         let two = card.with_labels(Some(ImageLabelSet::try_parse("a\nb\n", None).unwrap()));
-        ErrorMatcher::illegal().assert_err(&try_segment(&model, &two, images, &geometry));
+        ErrorMatcher::invalid_resource()
+            .constraint("try_segment", "card.labels")
+            .assert_err(&try_segment(&model, &two, images, &geometry));
     }
 
     /// A one-class map counts its 0s and 1s.
