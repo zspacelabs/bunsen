@@ -260,7 +260,7 @@ fn ensure_artifact_dir(artifact_dir: &str) -> BunsenResult<()> {
 #[must_use]
 pub fn train(args: &Args) -> BunsenResult<()> {
     // f32; autodiff before the model and inputs.
-    let device: Device = args.device.init(&DevicePrefs::training())?;
+    let device: Device = args.device.try_init(&DevicePrefs::training())?;
 
     let factory = default_resnet_factory()?;
 

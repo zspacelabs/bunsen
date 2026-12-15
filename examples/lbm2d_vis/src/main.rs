@@ -108,10 +108,7 @@ fn main() {
     let args = Args::parse();
     println!("{:#?}", args);
 
-    let device = args
-        .device
-        .init(&DevicePrefs::new())
-        .unwrap_or_else(|e| panic!("{e}"));
+    let device = args.device.init(&DevicePrefs::new());
     let dtype = args
         .init
         .resolve(FloatDType::F16, &device)

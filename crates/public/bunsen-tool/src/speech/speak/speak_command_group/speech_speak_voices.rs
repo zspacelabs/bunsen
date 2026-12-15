@@ -100,7 +100,7 @@ impl SpeechSpeakVoicesCommand {
     /// ([`ChooseArgs::answer_early`]).
     pub fn run(&self) -> BunsenResult<()> {
         self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+            .try_init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         let policy = self.precision.load_policy();
         if self.choose.answer_early_on(
             || SpeechSpeakTask::menu(self.family),

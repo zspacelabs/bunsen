@@ -42,7 +42,7 @@ pub struct SpeechTranscribePresetsShowCommand {
 
 impl SpeechTranscribePresetsShowCommand {
     pub fn run(&self) -> BunsenResult<()> {
-        self.logging.init(LogPolicy::default())?;
+        self.logging.try_init(LogPolicy::default())?;
         let presets: Vec<&AsrPreset> = if self.names.is_empty() {
             presets().iter().collect()
         } else {

@@ -7,10 +7,10 @@
 //! index width, pinned by `cargo catalog` from its Hub repo's listing. A
 //! [`ShardSetDescriptor`] is the view of one: its name, where its shards
 //! come from, how they are named and numbered, and whether they are pinned
-//! ([`ShardSetDescriptor::from_build`], [`ShardSetDescriptor::from_builtin`]).
-//! With the `cache` feature, [`ShardSet`] binds one to a directory and
-//! brings shards in through the disk cache. Sets of interest are named by
-//! the kit that trains on them, such as
+//! ([`ShardSetDescriptor::try_from_build`],
+//! [`ShardSetDescriptor::try_from_builtin`]). With the `cache` feature,
+//! [`ShardSet`] binds one to a directory and brings shards in through the disk
+//! cache. Sets of interest are named by the kit that trains on them, such as
 //! [`kits::language::generation::nanochat::datasets`](crate::kits::language::generation::nanochat::datasets).
 //!
 //! ## Lifecycle

@@ -166,7 +166,7 @@ impl ProbeArgs {
         ) -> BunsenResult<Vec<(String, serde_json::Value)>>,
     ) -> BunsenResult<()> {
         self.logging
-            .init(LogPolicy::new(LevelFilter::Info, LevelFilter::Warn))?;
+            .try_init(LogPolicy::new(LevelFilter::Info, LevelFilter::Warn))?;
         let repo = self.repo.strip_prefix("hf:").ok_or_else(|| {
             BunsenError::constraint(format!("`{}`: a repo is `hf:org/repo`", self.repo))
                 .with_blame(BunsenBlame::User)

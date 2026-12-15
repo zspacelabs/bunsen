@@ -7,7 +7,7 @@
 //!   forwarded to this crate; `flex`, the CPU, is always there. `auto` takes
 //!   the first compiled-in accelerator in that order, else the CPU.
 //! - [`DeviceArgs`]: the backend, built with the program's [`DevicePrefs`] (its
-//!   int dtype, autodiff for training) by [`DeviceArgs::init`].
+//!   int dtype, autodiff for training) by [`DeviceArgs::try_init`].
 //!
 //! The device's default float dtype stays f32: a program names the dtypes it
 //! wants where it makes or loads tensors ([`precision`](crate::precision):
@@ -26,6 +26,7 @@ pub use bunsen::burner::device::DeviceSession;
 use bunsen::errors::{
     BunsenError,
     BunsenResult,
+    WithOkOrPanic,
 };
 use burn::tensor::{
     DType,
@@ -120,7 +121,7 @@ impl BackendArgs {
     /// # Errors
     /// As [`Placement::apply`]; a backend that someday can fail to start
     /// reports [`Unsupported`](bunsen::errors::BunsenErrorCategory::Unsupported).
-    pub fn init(&self) -> BunsenResult<Device> {
+    pub fn try_init(&self) -> BunsenResult<Device> {
         #[allow(unused_variables)]
         let index = self.device_index;
         self.cpus.apply(self.choice() != DeviceChoice::Flex)?;
@@ -138,13 +139,22 @@ impl BackendArgs {
         })
     }
 
-    /// [`init`](Self::init)'s device, as a [`DeviceSession`]: hold it for as
+    /// [`try_init`](Self::try_init), for flags known to build a device.
+    ///
+    /// # Panics
+    ///
+    /// With the error's report, when they do not.
+    pub fn init(&self) -> Device {
+        self.try_init().ok_or_panic()
+    }
+
+    /// [`try_init`](Self::try_init)'s device, as a [`DeviceSession`]: hold it for as
     /// long as the device is used, made before anything that uses it.
     ///
     /// # Errors
-    /// As [`init`](Self::init).
+    /// As [`try_init`](Self::try_init).
     pub fn open(&self) -> BunsenResult<DeviceSession> {
-        self.init().map(DeviceSession::new)
+        self.try_init().map(DeviceSession::new)
     }
 }
 
@@ -220,11 +230,11 @@ impl DeviceArgs {
     /// # Errors
     /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint) when the device
     /// already has other dtypes.
-    pub fn init(
+    pub fn try_init(
         &self,
         prefs: &DevicePrefs,
     ) -> BunsenResult<Device> {
-        let mut device = self.backend.init()?;
+        let mut device = self.backend.try_init()?;
         let mut config = DeviceConfig::default().float_dtype(FloatDType::F32);
         if let Some(int) = prefs
             .ints
@@ -251,16 +261,29 @@ impl DeviceArgs {
         Ok(device)
     }
 
-    /// [`init`](Self::init)'s device, as a [`DeviceSession`]: hold it for as
+    /// [`try_init`](Self::try_init), for flags and preferences known to build
+    /// a device.
+    ///
+    /// # Panics
+    ///
+    /// With the error's report, when they do not.
+    pub fn init(
+        &self,
+        prefs: &DevicePrefs,
+    ) -> Device {
+        self.try_init(prefs).ok_or_panic()
+    }
+
+    /// [`try_init`](Self::try_init)'s device, as a [`DeviceSession`]: hold it for as
     /// long as the device is used, made before anything that uses it.
     ///
     /// # Errors
-    /// As [`init`](Self::init).
+    /// As [`try_init`](Self::try_init).
     pub fn open(
         &self,
         prefs: &DevicePrefs,
     ) -> BunsenResult<DeviceSession> {
-        self.init(prefs).map(DeviceSession::new)
+        self.try_init(prefs).map(DeviceSession::new)
     }
 }
 
@@ -294,15 +317,11 @@ mod tests {
                 cpus: Placement::Auto,
             },
         };
-        let device = args
-            .init(&DevicePrefs::new().with_ints([IntDType::I32]))
-            .unwrap();
+        let device = args.init(&DevicePrefs::new().with_ints([IntDType::I32]));
         assert_eq!(device.settings().float_dtype, FloatDType::F32);
         assert_eq!(device.settings().int_dtype, IntDType::I32);
         assert!(!device.is_autodiff());
-        let device = args
-            .init(&DevicePrefs::training().with_ints([IntDType::I32]))
-            .unwrap();
+        let device = args.init(&DevicePrefs::training().with_ints([IntDType::I32]));
         assert!(device.is_autodiff());
     }
 }

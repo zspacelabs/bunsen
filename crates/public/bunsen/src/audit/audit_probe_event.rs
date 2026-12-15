@@ -306,7 +306,7 @@ mod tests {
             None,
         );
         let params = AuditProbeEventParams::AssertTensorApproxEx {
-            tolerance: ToleranceDesc::of::<f32>(TolerancePolicy::default())?,
+            tolerance: ToleranceDesc::try_of::<f32>(TolerancePolicy::default())?,
         };
 
         let a = TensorData::from([1, 2, 3]);

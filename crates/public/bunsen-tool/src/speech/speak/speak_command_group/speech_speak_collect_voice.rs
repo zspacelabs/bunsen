@@ -127,7 +127,7 @@ impl SpeechSpeakCollectVoiceCommand {
     /// a directory with anything in it or a clip named `recording.wav`.
     pub fn run(&self) -> BunsenResult<()> {
         self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+            .try_init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         #[allow(unused_mut)]
         let mut clips = self.clips.clone();
         #[cfg(feature = "live")]

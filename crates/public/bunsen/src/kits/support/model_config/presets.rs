@@ -66,7 +66,7 @@ impl<C> ResolvedPresets<C> {
 /// [`ResolvedPresetSet::check_selection`]: two that set the same path are an error,
 /// so their order never matters. A layer over the default may set what the
 /// default set. Every patch is checked against the config it is applied to
-/// ([`validate_paths_open`](merge_patch::validate_paths_open)), except under
+/// ([`try_validate_paths_open`](merge_patch::try_validate_paths_open)), except under
 /// the base's maps (its empty objects,
 /// [`empty_objects`](merge_patch::empty_objects)), which take any key; and
 /// the result is deserialized as `C`.
@@ -161,7 +161,7 @@ fn apply_layer<C>(
 where
     C: Serialize + DeserializeOwned,
 {
-    merge_patch::validate_paths_open(value, patch, open)?;
+    merge_patch::try_validate_paths_open(value, patch, open)?;
     merge_patch::apply(value, patch);
     let typed: C = serde_json::from_value(value.clone())
         .or_category(

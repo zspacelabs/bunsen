@@ -223,7 +223,7 @@ fn create_artifact_dir(artifact_dir: &str) {
 /// Train the model with the given configuration and devices.
 pub fn backend_main(args: &Args) -> BunsenResult<()> {
     // f32; autodiff before the model and inputs.
-    let device: Device = args.device.init(&DevicePrefs::training())?;
+    let device: Device = args.device.try_init(&DevicePrefs::training())?;
 
     let image_shape = ImageShape {
         height: 32,

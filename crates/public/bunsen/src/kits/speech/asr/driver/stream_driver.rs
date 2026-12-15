@@ -297,7 +297,7 @@ impl<E: AsrEngine> AsrStreamDriver<E> {
                 "the endpoint trigger needs a voice-activity model; attach one with with_vad",
             ));
         }
-        AsrStreamContext::init(self.clone(), clock, level)
+        AsrStreamContext::try_init(self.clone(), clock, level)
     }
 }
 

@@ -208,12 +208,12 @@ fn run(args: &Args) -> BunsenResult<()> {
     ensure_artifact_dir(artifact_dir)?;
 
     // Training records gradients: autodiff before the model and inputs.
-    let device: Device = args.device.init(&DevicePrefs::training())?;
+    let device: Device = args.device.try_init(&DevicePrefs::training())?;
 
     let shard_cache = BunsenDiskCache::default();
     let shard_paths = args.shards.fetch_paths(
         &shard_cache,
-        bunsen::data::datasets::ShardSetDescriptor::from_builtin(FINEWEB_EDU_100B_SHUFFLE)?,
+        bunsen::data::datasets::ShardSetDescriptor::try_from_builtin(FINEWEB_EDU_100B_SHUFFLE)?,
     )?;
 
     let mut disk_cache = WordchipperDiskCache::default();

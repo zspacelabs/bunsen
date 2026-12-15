@@ -59,7 +59,7 @@ fn layout_of(cfg: &WhisperApiConfig) -> BunsenResult<WhisperSpecialIds> {
 impl SpeechTranscribeInspectCommand {
     pub fn run(&self) -> BunsenResult<()> {
         self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+            .try_init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         let cache: ResourceCache = self.cache.try_init()?;
         let model = whisper::resolve(&self.name, None, &cache)?;
         println!("model: {}", model.id());

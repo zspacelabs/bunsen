@@ -86,8 +86,8 @@ pub enum ShardDigests {
 ///
 /// Its name, where its shards come from, how they are named and numbered,
 /// and whether they are pinned. A view of a catalog build's templated
-/// [`SHARDS`](super::SHARDS) resource ([`from_build`](Self::from_build),
-/// [`from_builtin`](Self::from_builtin)), deserialized, or assembled at
+/// [`SHARDS`](super::SHARDS) resource ([`try_from_build`](Self::try_from_build),
+/// [`try_from_builtin`](Self::try_from_builtin)), deserialized, or assembled at
 /// runtime; [`try_validate`](Self::try_validate) checks a hand-built one.
 /// [`select`](Self::select) turns slices into shard ids. A
 /// [`ShardSet`](super::ShardSet) binds the descriptor to a directory and brings
@@ -144,7 +144,7 @@ impl ShardSetDescriptor {
     /// (no `$count` or `$index_width`), and as
     /// [`try_validate`](Self::try_validate) for one with no Hub repo or base
     /// URL.
-    pub fn from_build(build: &ResolvedBuild) -> BunsenResult<Self> {
+    pub fn try_from_build(build: &ResolvedBuild) -> BunsenResult<Self> {
         let name = build.name.to_string();
         let bound = build.resources.get(super::SHARDS).ok_or_else(|| {
             BunsenError::absent(LookupError::missing("resource slot", super::SHARDS)).context(&name)
@@ -152,7 +152,7 @@ impl ShardSetDescriptor {
         let entry = &bound.entry;
         let (Some(index_width), Some(count)) = (entry.index_width, entry.count) else {
             return Err(BunsenError::from(ConstraintError::custom(
-                "ShardSetDescriptor::from_build",
+                "ShardSetDescriptor::try_from_build",
                 super::SHARDS,
                 "is not a templated set of files: it needs `$count` and `$index_width`",
             ))
@@ -213,14 +213,34 @@ impl ShardSetDescriptor {
         Ok(descriptor)
     }
 
+    /// [`try_from_build`](Self::try_from_build), for a build known to be a
+    /// shard set.
+    ///
+    /// # Panics
+    ///
+    /// With the error's report, when it is not.
+    pub fn from_build(build: &ResolvedBuild) -> Self {
+        Self::try_from_build(build).ok_or_panic()
+    }
+
     /// The shard set the built-in catalog's build `name` is
-    /// ([`from_build`](Self::from_build)), by any spelling the catalog's
+    /// ([`try_from_build`](Self::try_from_build)), by any spelling the catalog's
     /// lookups take (`fineweb-edu-100b-shuffle`).
     ///
     /// # Errors
-    /// As [`ProcessCatalog::build`] and [`from_build`](Self::from_build).
-    pub fn from_builtin(name: &str) -> BunsenResult<Self> {
-        Self::from_build(ProcessCatalog::get()?.build(name)?)
+    /// As [`ProcessCatalog::build`] and [`try_from_build`](Self::try_from_build).
+    pub fn try_from_builtin(name: &str) -> BunsenResult<Self> {
+        Self::try_from_build(ProcessCatalog::get()?.build(name)?)
+    }
+
+    /// [`try_from_builtin`](Self::try_from_builtin), for a name known to be a
+    /// shard set in the built-in catalog.
+    ///
+    /// # Panics
+    ///
+    /// With the error's report, when it is not.
+    pub fn from_builtin(name: &str) -> Self {
+        Self::try_from_builtin(name).ok_or_panic()
     }
 
     /// Checks the descriptor hangs together: a template with exactly one
@@ -555,7 +575,7 @@ mod tests {
     /// shards at its revision of the Hub's dataset repo.
     #[test]
     fn test_a_builtin_build_is_a_shard_set() {
-        let d = ShardSetDescriptor::from_builtin("fineweb-edu-100b-shuffle").unwrap();
+        let d = ShardSetDescriptor::from_builtin("fineweb-edu-100b-shuffle");
         assert_eq!(d.name, "karpathy/fineweb-edu-100b-shuffle");
         assert_eq!(d.count, 1823);
         assert_eq!(d.format, "parquet");
@@ -571,7 +591,8 @@ mod tests {
             d.digest(ShardId(0)),
             Some("6a3450ea745ee6b6830c09819c0f2c72682eba443022de595bcb50ceb3092c22")
         );
-        ErrorMatcher::absent().assert_err(&ShardSetDescriptor::from_builtin("openai/whisper/tiny"));
+        ErrorMatcher::absent()
+            .assert_err(&ShardSetDescriptor::try_from_builtin("openai/whisper/tiny"));
     }
 
     /// A build whose `shards` resource is not a templated set of files breaks
@@ -623,9 +644,9 @@ demo:
             .blame(BunsenBlame::User)
             .frame_contains("demo/flat")
             .cause(predicate("the build's shards", |c: &ConstraintError| {
-                c.owner == "ShardSetDescriptor::from_build" && c.field == "shards"
+                c.owner == "ShardSetDescriptor::try_from_build" && c.field == "shards"
             }))
-            .assert_err(&ShardSetDescriptor::from_build(&build));
+            .assert_err(&ShardSetDescriptor::try_from_build(&build));
     }
 
     /// `try_validate` refuses a template without exactly one `{index}` as a

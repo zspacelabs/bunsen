@@ -27,7 +27,7 @@ mod tests {
     /// last.
     #[test]
     fn test_fineweb_edu() {
-        let d = ShardSetDescriptor::from_builtin(FINEWEB_EDU_100B_SHUFFLE).unwrap();
+        let d = ShardSetDescriptor::from_builtin(FINEWEB_EDU_100B_SHUFFLE);
         assert_eq!(d.count, 1823);
         assert!(d.is_pinned());
         assert_eq!(d.file_name(ShardId(0)), "shard_00000.parquet");

@@ -69,7 +69,7 @@ impl BenchmarkCmd {
         device: &Device,
     ) -> BunsenResult<()> {
         let device = device.clone();
-        self.logging.init(LogPolicy::default())?;
+        self.logging.try_init(LogPolicy::default())?;
 
         match self.dims {
             2 => self.run2d(&device),

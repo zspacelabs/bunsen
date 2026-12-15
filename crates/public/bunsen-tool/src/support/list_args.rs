@@ -62,13 +62,13 @@ impl ListArgs {
     /// ([`print_model_row`]).
     ///
     /// # Errors
-    /// As [`LogArgs::init`], [`WeightsCacheArgs::try_init`] and `sections`.
+    /// As [`LogArgs::try_init`], [`WeightsCacheArgs::try_init`] and `sections`.
     pub fn run(
         &self,
         sections: impl FnOnce() -> BunsenResult<Vec<ListSection>>,
     ) -> BunsenResult<()> {
         self.logging
-            .init(LogPolicy::new(LevelFilter::Info, LevelFilter::Info))?;
+            .try_init(LogPolicy::new(LevelFilter::Info, LevelFilter::Info))?;
         let cache = self.cache.try_init()?;
         println!("cache: {}", cache.cache_dir().display());
         for section in sections()? {
