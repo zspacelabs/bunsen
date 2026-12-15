@@ -98,8 +98,8 @@ pub struct FetchPolicy {
     pub parallel: usize,
 
     /// Extra attempts per mirror after its first, for a failure a retry can
-    /// help: one whose kind
-    /// [is retryable](crate::errors::BunsenErrorKind::is_retryable), such as
+    /// help: one that
+    /// [is retryable](crate::errors::BunsenError::is_retryable), such as
     /// a dropped connection, a timeout, or a 5xx. Each retry waits first:
     /// see [`BunsenDiskCache::fetch_from_urls_retrying`]. Three by default,
     /// so one dropped connection does not fail a multi-gigabyte shard.
@@ -250,9 +250,9 @@ impl FetchReport {
     ///
     /// # Errors
     /// A [`Multiple`] with one member per job that failed or was skipped,
-    /// labelled by its file name, whose kind comes from theirs (see
-    /// [`Multiple::kind`]). A failed job's member is its error; a skipped
-    /// job's is [`Unavailable`](crate::errors::BunsenErrorKind::Unavailable):
+    /// labelled by its file name, whose category and blame come from theirs
+    /// (see [`Multiple::pair`]). A failed job's member is its error; a skipped
+    /// job's is [`Transient`](crate::errors::BunsenErrorCategory::Transient):
     /// it was not tried, and another run may land it.
     pub fn paths(&self) -> BunsenResult<Vec<PathBuf>> {
         if self.is_complete() {
@@ -269,7 +269,7 @@ impl FetchReport {
                 FetchOutcome::Failed { dest, error, .. } => Some((file_name(dest), error.clone())),
                 FetchOutcome::Skipped { dest } => Some((
                     file_name(dest),
-                    BunsenError::unavailable("skipped: an earlier failure stopped the batch"),
+                    BunsenError::transient("skipped: an earlier failure stopped the batch"),
                 )),
                 _ => None,
             })
@@ -511,10 +511,10 @@ mod tests {
         );
         assert_eq!(fs::read(root.join("shard_1.bin")).unwrap(), b"abc");
 
-        ErrorMatcher::unavailable()
+        ErrorMatcher::transient()
             .message_eq("1 of 3 fetches did not land")
-            .details_contains("shard_2.bin: [Unavailable] ")
-            .member(0, ErrorMatcher::unavailable())
+            .details_contains("shard_2.bin: [Transient/Environment] ")
+            .member(0, ErrorMatcher::transient())
             .assert_err(&report.paths());
         let summary = report.to_string();
         assert!(
@@ -542,9 +542,9 @@ mod tests {
         assert!(matches!(report.outcomes[1], FetchOutcome::Skipped { .. }));
         assert_eq!(report.skipped(), 1);
         assert!(!dir.path().join("b.bin").exists());
-        ErrorMatcher::unavailable()
+        ErrorMatcher::transient()
             .message_eq("2 of 2 fetches did not land")
-            .details_contains("b.bin: [Unavailable] skipped")
+            .details_contains("b.bin: [Transient/Environment] skipped")
             .assert_err(&report.paths());
         assert_eq!(
             report.to_string().split(" (").next().unwrap(),
@@ -585,7 +585,7 @@ mod tests {
                 error, attempts, ..
             } => {
                 assert_eq!(*attempts, 1);
-                ErrorMatcher::lookup().assert(error);
+                ErrorMatcher::absent().assert(error);
             }
             other => panic!("expected a failure, got {other:?}"),
         }

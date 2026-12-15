@@ -30,9 +30,9 @@ use crate::{
 /// front end's), and depthwise-striding subsampling of kernel 3 and stride 2.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
 /// naming the field, when the file lacks one;
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// field and its value, for a model bunsen's Parakeet is not (a CTC model,
 /// another subsampling).
 pub fn parakeet_tdt_config(c: &TransformersConfigJson) -> BunsenResult<ParakeetTdtConfig> {

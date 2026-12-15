@@ -281,7 +281,7 @@ impl DacDecoderBlockMeta for DacDecoderBlockConfig {
 
 impl ModuleInit<DacDecoderBlock> for DacDecoderBlockConfig {
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a residual
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a residual
     /// unit not over `C_out`; as the convolutions' builds: a factor of 0, or
     /// a kernel shorter than it, is refused.
     fn try_init(
@@ -492,7 +492,7 @@ impl DacDecoderMeta for DacDecoderConfig {
 
 impl ModuleInit<DacDecoder> for DacDecoderConfig {
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a block that
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a block that
     /// does not read what the one before it (or the input convolution)
     /// writes; as the blocks' builds.
     fn try_init(

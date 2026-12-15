@@ -44,12 +44,12 @@ use crate::errors::{
 /// it is deserialized from files, assembled by loaders, and edited by users.
 /// A config whose fields disagree (an embedding size that does not split into
 /// its heads, a depth of zero) is an error to report, so an implementation
-/// checks its config in `try_init` and returns an
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) error, usually a
+/// checks its config in `try_init` and returns a
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) error, usually a
 /// [`ConstraintError`](crate::errors::ConstraintError) naming the config and
 /// the field, rather than panicking. Code that reads a config from outside
-/// the program re-marks the error
-/// [`as_policy`](crate::errors::ResultContext::as_policy).
+/// the program passes the error's blame on
+/// ([`blame_passed`](crate::errors::ResultContext::blame_passed)).
 /// [`init`](Self::init) is the convenience for a config you wrote yourself:
 /// it panics with the error's report, through
 /// [`WithOkOrPanic::ok_or_panic`]. This is the crate-wide pairing of a `try_x`
@@ -149,7 +149,7 @@ use crate::errors::{
 ///
 /// // A bad config is an error from `try_init`, and a panic from `init`.
 /// let bad: BunsenResult<Square> = SquareConfig::new(0).try_init(&device);
-/// assert_eq!(bad.unwrap_err().kind(), BunsenErrorKind::Illegal);
+/// assert_eq!(bad.unwrap_err().category(), BunsenErrorCategory::Constraint);
 /// ```
 ///
 /// ## Stacked Config
@@ -188,8 +188,9 @@ use crate::errors::{
 ///   both lower straight to [`SileroVadStructureConfig`].
 /// - [`SwinV2ContractConfig`] has a fallible lowering: its `try_to_structure`
 ///   checks that each stage's heads divide its width, so `try_init` on the
-///   policy returns an [`Illegal`](crate::errors::BunsenErrorKind::Illegal)
-///   error for one whose heads do not.
+///   policy returns a
+///   [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) error for
+///   one whose heads do not.
 ///
 /// ```
 /// use bunsen::{

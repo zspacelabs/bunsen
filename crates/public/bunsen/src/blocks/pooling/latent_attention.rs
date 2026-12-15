@@ -72,7 +72,7 @@ impl ModuleInit<LatentAttentionPool> for LatentAttentionPoolConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a width the
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a width the
     /// heads don't divide, or an MLP that doesn't map `d_model` to
     /// `d_model`; as the norm's and the MLP's `try_init`.
     fn try_init(
@@ -241,13 +241,13 @@ mod tests {
         );
     }
 
-    /// A pool is `Illegal` when its heads do not divide `d_model`, or its MLP's
-    /// output is not `d_model` wide.
+    /// A pool is `Constraint` when its heads do not divide `d_model`, or its
+    /// MLP's output is not `d_model` wide.
     #[test]
     fn test_illegal_pools() {
         let device = cpu_device();
         let illegal = |config: LatentAttentionPoolConfig, message: &str| {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains(message)
                 .assert_err(&ModuleInit::<LatentAttentionPool>::try_init(
                     &config, &device,

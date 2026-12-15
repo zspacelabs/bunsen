@@ -45,9 +45,9 @@ use crate::{
 /// its model type's class (whose layout [`QWEN3_5_TEXT_PREFIXES`](super::QWEN3_5_TEXT_PREFIXES) reads).
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
 /// naming the field, when the file lacks one or does not parse;
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// field and its value, for a model bunsen's Qwen3.5 is not.
 pub fn qwen3_5_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3_5ContractConfig> {
     let root = c.clone();

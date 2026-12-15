@@ -294,7 +294,7 @@ impl ModuleInit<DecoderStack> for DecoderStackStructureConfig {
     /// stack that only attends), and the final norm at the stack's width.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, for a stack of no layers or of layers of
     /// different widths; as each block's own `try_init`.
     fn try_init(
@@ -482,7 +482,7 @@ impl ToStructureConfig for PatternedStackConfig {
     type Structure = DecoderStackStructureConfig;
 
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause naming the layer, for a layer whose kind is
     /// not one of [`kinds`](Self::kinds).
     fn try_to_structure(&self) -> BunsenResult<DecoderStackStructureConfig> {
@@ -1484,7 +1484,7 @@ mod tests {
         ));
         let mut config = config;
         config.layers[1].norm_placement = NormPlacement::Post;
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("routes take pre-norm layers")
             .assert_err(&ModuleInit::<DecoderStack>::try_init(
                 &config,
@@ -1530,7 +1530,7 @@ mod tests {
             .collect();
         assert_eq!(windows, [Some(4), Some(4), None, Some(4)]);
 
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("layer_kinds[1]")
             .assert_err(
                 &PatternedStackConfig {
@@ -1571,7 +1571,7 @@ mod tests {
             assert_eq!(a.layer_windows(), b.layer_windows());
         }
 
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("layer_kinds[1]")
             .assert_err(
                 &DecoderStackVariantConfig::from(PatternedStackConfig {
@@ -1689,13 +1689,13 @@ mod tests {
     fn test_layer_rotary_refusals() {
         let device = cpu_device();
         let short = uniform(2).to_structure().with_layer_rotary(vec![None]);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("layer_rotary.len")
             .assert_err(&ModuleInit::<DecoderStack>::try_init(&short, &device));
         let missing = uniform(2)
             .to_structure()
             .with_layer_rotary(vec![None, Some(0)]);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("layer_rotary[1]")
             .assert_err(&ModuleInit::<DecoderStack>::try_init(&missing, &device));
     }
@@ -1706,7 +1706,7 @@ mod tests {
     fn test_structure_refusals() {
         let device = cpu_device();
         let empty = uniform(0).to_structure();
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("layers")
             .assert_err(&ModuleInit::<DecoderStack>::try_init(&empty, &device));
         let mut mixed = uniform(2).to_structure();
@@ -1716,7 +1716,7 @@ mod tests {
                 .into(),
             BunsenGatedMlpConfig::new(24, 32).into(),
         );
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("layers[1].d_model")
             .assert_err(&ModuleInit::<DecoderStack>::try_init(&mixed, &device));
     }

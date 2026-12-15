@@ -429,7 +429,7 @@ impl CausalSelfAttentionConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause naming the field.
     pub fn try_validate(&self) -> BunsenResult<()> {
         const OWNER: &str = "CausalSelfAttentionConfig";
@@ -1527,13 +1527,13 @@ mod tests {
         assert_eq!(across, 0.0);
     }
 
-    /// Each refusal is an `Illegal` naming its field: heads that don't split
+    /// Each refusal is a `Constraint` naming its field: heads that don't split
     /// the width, more key/value heads than query heads, a block mask with a
     /// sliding window or an empty window, a gate wider than the width.
     #[test]
     fn test_try_validate_refusals() {
         let refused = |config: CausalSelfAttentionConfig, field: &'static str| {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .cause(predicate(field, move |e: &ConstraintError| {
                     e.field == field
                 }))
@@ -2177,7 +2177,7 @@ mod tests {
                 "position_bias",
             ),
         ] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains(field)
                 .message_contains("talking heads take")
                 .assert_err(&config.try_validate());

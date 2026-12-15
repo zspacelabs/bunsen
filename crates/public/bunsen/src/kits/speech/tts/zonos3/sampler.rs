@@ -63,7 +63,7 @@ impl Zonos3SamplerConfig {
     /// end of audio (`eoa_id`) and pads up to `audio_vocab`.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`](crate::errors::ConstraintError), if the end of
     /// audio is not past the codes and in the vocabulary, or the repetition
     /// penalty is not positive.
@@ -242,12 +242,12 @@ mod tests {
     fn test_try_init_refusals() {
         let config = Zonos3SamplerConfig::new();
         for eoa in [3, 6] {
-            ErrorMatcher::illegal()
-                .constraint("Zonos3SamplerConfig::try_init", "eoa_id")
+            ErrorMatcher::constraint()
+                .constraint_on("Zonos3SamplerConfig::try_init", "eoa_id")
                 .assert_err(&config.try_init(4, eoa, 6).map(|_| ()));
         }
-        ErrorMatcher::illegal()
-            .constraint("Zonos3SamplerConfig", "repetition_penalty")
+        ErrorMatcher::constraint()
+            .constraint_on("Zonos3SamplerConfig", "repetition_penalty")
             .assert_err(
                 &config
                     .clone()

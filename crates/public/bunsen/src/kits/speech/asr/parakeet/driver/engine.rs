@@ -91,7 +91,7 @@ impl ParakeetEngine {
     /// encoder frames.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`](crate::errors::ConstraintError) cause, if that is
     /// under one encoder frame.
     pub fn with_window_seconds(
@@ -576,7 +576,7 @@ mod tests {
     }
 
     /// `text` spells token ids through the vocabulary, and refuses a
-    /// negative id as `InvalidResource`.
+    /// negative id as `Malformed`.
     #[test]
     #[serial]
     fn test_text() {
@@ -584,7 +584,7 @@ mod tests {
         let engine = lay_out_engine(&device);
 
         assert_eq!(engine.text(&[5, 6]).unwrap().as_deref(), Some("why we"));
-        ErrorMatcher::invalid_resource().assert_err(&engine.text(&[-1]));
+        ErrorMatcher::malformed().assert_err(&engine.text(&[-1]));
     }
 
     /// Streamed in pieces, a clip longer than a window commits segments in

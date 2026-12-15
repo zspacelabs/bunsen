@@ -53,6 +53,7 @@ use crate::{
         resources::ResourceSet,
     },
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
     },
@@ -160,13 +161,14 @@ static EXTENSIONS: std::sync::OnceLock<Vec<CatalogExtension>> = std::sync::OnceL
 ///
 /// # Errors
 /// - As [`extend_stack`], over [`builtin_stack`].
-/// - [`Policy`](crate::errors::BunsenErrorKind::Policy) once anything has read
+/// - [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), blamed on
+///   the [`Caller`](crate::errors::BunsenBlame::Caller), once anything has read
 ///   the process catalog, or extensions were installed already: its extensions
 ///   are fixed by then.
 pub fn install_catalog_extensions(extensions: Vec<CatalogExtension>) -> BunsenResult<()> {
     extend_stack(builtin_stack()?, &extensions)?;
     EXTENSIONS.set(extensions).map_err(|_| {
-        BunsenError::policy(
+        BunsenError::constraint(
             "the process catalog's extensions are installed before its first read, and once: \
              it was read, or extended, already",
         )
@@ -195,14 +197,17 @@ pub fn process_stack() -> BunsenResult<BunsenCatalogStack> {
 /// not shared across threads.)
 ///
 /// # Errors
-/// [`Policy`](crate::errors::BunsenErrorKind::Policy) if it doesn't
-/// import.
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint)/[`User`](crate::errors::BunsenBlame::User)
+/// if it doesn't import.
 pub fn process_catalog() -> BunsenResult<Rc<BunsenCatalogStack>> {
     std::thread_local! {
         static STACK: Result<Rc<BunsenCatalogStack>, String> =
             process_stack().map(Rc::new).map_err(|e| e.problem_message());
     }
-    STACK.with(|s| s.clone().map_err(BunsenError::policy))
+    STACK.with(|s| {
+        s.clone()
+            .map_err(|e| BunsenError::constraint(e).with_blame(BunsenBlame::User))
+    })
 }
 
 /// The architectures of `contract` (`resnet-classifier`) in the process
@@ -220,9 +225,9 @@ pub fn catalog_architectures(contract: &str) -> BunsenResult<Vec<CatalogArchitec
 /// it ([`catalog_architectures`]).
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// contract's architectures, when none is `name`;
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for a
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for a
 /// geometry that doesn't read as `C`; as [`catalog_architectures`].
 pub fn architecture_geometry<C: serde::de::DeserializeOwned>(
     contract: &str,
@@ -243,7 +248,7 @@ pub fn architecture_geometry<C: serde::de::DeserializeOwned>(
             ))
         })?;
     serde_json::from_value(found.geometry.clone()).map_err(|e| {
-        BunsenError::invalid_resource(format!(
+        BunsenError::malformed(format!(
             "{}: its geometry isn't a `{contract}` geometry: {e}",
             found.class
         ))
@@ -268,9 +273,9 @@ pub fn architecture_names(contract: &str) -> BunsenResult<Vec<String>> {
 ///
 /// # Errors
 /// As [`ProcessCatalog::build`];
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a build
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a build
 /// that states no geometry;
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for a
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for a
 /// geometry that doesn't read as `C`.
 pub fn build_geometry<C: serde::de::DeserializeOwned>(name: &str) -> BunsenResult<C> {
     let build = ProcessCatalog::get()?.build(name)?;
@@ -278,7 +283,7 @@ pub fn build_geometry<C: serde::de::DeserializeOwned>(name: &str) -> BunsenResul
         BunsenError::unsupported(format!("{}: it states no geometry", build.name))
     })?;
     serde_json::from_value(arg.value.clone()).map_err(|e| {
-        BunsenError::invalid_resource(format!(
+        BunsenError::malformed(format!(
             "{}: its geometry doesn't read as the kit's: {e}",
             build.name
         ))
@@ -445,7 +450,7 @@ impl ProcessCatalog {
     /// alias's.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a name no
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a name no
     /// build, or more than one, answers to.
     pub fn build(
         &self,
@@ -466,7 +471,7 @@ impl ProcessCatalog {
     /// checkpoint's vocabulary. A sharded resource is its index and shards.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a resource the
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a resource the
     /// catalog doesn't have.
     pub fn resource(
         &self,
@@ -488,7 +493,7 @@ impl ProcessCatalog {
     /// that no build describes, such as a given resource set's.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a class the
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a class the
     /// catalog doesn't have.
     pub fn template_presets(
         &self,
@@ -631,7 +636,8 @@ qwen:
     #[test]
     fn test_an_install_after_a_read_is_refused() {
         process_catalog().unwrap();
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::Caller)
             .message_contains("before its first read")
             .assert_err(&install_catalog_extensions(Vec::new()));
     }

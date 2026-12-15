@@ -10,6 +10,7 @@ use std::{
 };
 
 use bunsen::errors::{
+    BunsenBlame,
     BunsenError,
     BunsenResult,
     sys_at,
@@ -149,14 +150,16 @@ impl WriterSink {
 }
 
 /// # Errors
-/// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for RTTM without
-/// `--diarize`.
+/// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+/// for RTTM without `--diarize`.
 fn check(
     format: Format,
     diarized: bool,
 ) -> BunsenResult<()> {
     if format == Format::Rttm && !diarized {
-        return Err(BunsenError::policy("an RTTM target needs --diarize"));
+        return Err(
+            BunsenError::constraint("an RTTM target needs --diarize").with_blame(BunsenBlame::User)
+        );
     }
     Ok(())
 }

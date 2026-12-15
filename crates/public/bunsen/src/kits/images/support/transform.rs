@@ -215,7 +215,7 @@ impl ImageGeometry {
     /// - `batch`: the batch's image count.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause on `geometry`, for a geometry count other
     /// than `batch`.
     pub fn try_check_batch(
@@ -248,7 +248,7 @@ impl ImageGeometry {
     ///   error.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// negative offset: an image its transform cropped.
     pub fn try_uncropped_offset(
         &self,
@@ -330,7 +330,7 @@ impl ImageEvalTransformConfig {
     /// [`resize_size`](Self::resize_size) is the panicking twin.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for an image with
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for an image with
     /// an empty side, or a `crop_pct` that is not in `(0, 1]`.
     pub fn try_resize_size(
         &self,
@@ -455,7 +455,7 @@ impl ImageEvalTransformConfig {
     /// The `[batch, channels, input_h, input_w]` model input.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when the images'
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) when the images'
     /// channels are not [`channels`](Self::channels), or the mean or std do
     /// not hold one value per channel.
     pub fn try_crop_and_normalize(
@@ -509,7 +509,7 @@ impl ImageEvalTransformConfig {
     /// Checks the settings that every use reads.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a `crop_pct`
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a `crop_pct`
     /// not in `(0, 1]`, an empty size, or a mean or std that does not hold
     /// one value per channel.
     pub fn try_validate(&self) -> BunsenResult<()> {
@@ -678,21 +678,21 @@ mod tests {
         out.to_data().assert_eq(&want.to_data(), true);
     }
 
-    /// Images whose channels are not the transform's are `Illegal`.
+    /// Images whose channels are not the transform's are `Constraint`.
     #[test]
     fn test_try_crop_and_normalize_rejects_the_wrong_channels() {
         let device = cpu_device();
         let t = ImageEvalTransformConfig::new();
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("the images' channels (1) must be == channels (3)")
             .assert_err(&t.try_crop_and_normalize(Tensor::<4>::zeros([1, 1, 256, 256], &device)));
     }
 
-    /// A `crop_pct` outside `(0, 1]`, or `NaN`, is `Illegal`.
+    /// A `crop_pct` outside `(0, 1]`, or `NaN`, is `Constraint`.
     #[test]
     fn test_try_validate_rejects_a_bad_crop_pct() {
         for crop_pct in [0.0, -0.5, 1.5, f64::NAN] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains("crop_pct")
                 .assert_err(
                     &ImageEvalTransformConfig::new()
@@ -783,13 +783,13 @@ mod tests {
         out.to_data().assert_eq(&want.to_data(), true);
     }
 
-    /// A pad multiple of 0, or a fill of the wrong length, is `Illegal`.
+    /// A pad multiple of 0, or a fill of the wrong length, is `Constraint`.
     #[test]
     fn test_letterbox_refusals() {
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("pad_multiple")
             .assert_err(&letterbox().with_pad_multiple(Some(0)).try_validate());
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("pad_fill")
             .assert_err(&letterbox().with_pad_fill(Some(vec![0.5])).try_validate());
     }
@@ -844,8 +844,8 @@ mod tests {
 
         let geometry = [letterboxed, cropped];
         assert!(ImageGeometry::try_check_batch("test", &geometry, 2).is_ok());
-        ErrorMatcher::illegal()
-            .constraint("test", "geometry")
+        ErrorMatcher::constraint()
+            .constraint_on("test", "geometry")
             .message_contains("geometries (1) must be == images (2)")
             .assert_err(&ImageGeometry::try_check_batch("test", &geometry[..1], 2));
     }

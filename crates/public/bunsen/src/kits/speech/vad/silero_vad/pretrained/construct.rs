@@ -94,7 +94,7 @@ impl ConstructInit for SileroConstructConfig {
     /// or upstream's safetensors under [`CHECKPOINT`].
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// map with neither, or a checkpoint of another kind.
     fn for_resource_set(map: &ResourceSet) -> BunsenResult<Self> {
         let reader = if let Some(r) = map.get(BURNPACK) {
@@ -163,7 +163,10 @@ impl ConstructInit for SileroConstructConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::errors::testing::ErrorMatcher;
+    use crate::errors::{
+        BunsenBlame,
+        testing::ErrorMatcher,
+    };
 
     /// The hook names its kit, and follows the map's checkpoint.
     #[test]
@@ -233,7 +236,8 @@ mod tests {
         assert_eq!(patched.config.vad.threshold, 0.6);
         assert_eq!(patched.config.vad.min_silence_ms, 100);
 
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .message_contains("vad-policy")
             .assert_err(&factory.resolve_presets(
                 "silero/vad-16k[silero,faster-whisper]",

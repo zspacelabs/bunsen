@@ -30,6 +30,7 @@ use crate::{
         },
     },
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
     },
@@ -135,7 +136,7 @@ impl<'a> HubProbe<'a> {
     ///
     /// # Errors
     /// What the remote answers instead;
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when the Hub's answer doesn't read.
     pub fn open(
         remote: &'a dyn CatalogRemote,
@@ -150,9 +151,8 @@ impl<'a> HubProbe<'a> {
             .unwrap_or_else(|| HUB_ORIGIN.to_string());
         let at = HubRepo::new(repo, revision);
         let url = at.info_url_at(&origin);
-        let info: RepoInfo = serde_json::from_slice(&remote.get(&url)?).map_err(|e| {
-            BunsenError::invalid_resource(format!("{url}: not a repo's information: {e}"))
-        })?;
+        let info: RepoInfo = serde_json::from_slice(&remote.get(&url)?)
+            .map_err(|e| BunsenError::malformed(format!("{url}: not a repo's information: {e}")))?;
         let repo = HubRepo::new(repo, info.sha);
         let listing = hub_listing(remote, &repo, &origin)?;
         Ok(Self {
@@ -186,14 +186,14 @@ impl<'a> HubProbe<'a> {
     /// The bytes of `path`, from the repo.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) when the repo
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) when the repo
     /// doesn't hold it; what the remote answers instead.
     pub fn file(
         &self,
         path: &str,
     ) -> BunsenResult<Vec<u8>> {
         if !self.has(path) {
-            return Err(BunsenError::lookup(crate::errors::LookupError::missing(
+            return Err(BunsenError::absent(crate::errors::LookupError::missing(
                 format!("{}'s files at {}", self.repo.repo, self.repo.revision),
                 path,
             )));
@@ -220,7 +220,8 @@ impl<'a> HubProbe<'a> {
     /// catalog's layers are (each file pinned, its class's probes run).
     ///
     /// # Errors
-    /// - [`Policy`](crate::errors::BunsenErrorKind::Policy): a name that isn't
+    /// - [`Constraint`](crate::errors::BunsenErrorCategory::Constraint)/
+    ///   [`User`](crate::errors::BunsenBlame::User): a name that isn't
     ///   `publisher/build`, a class or family `request` must name, or a slot
     ///   the repo has no file for.
     /// - What the remote answers instead, or the build of the layer finds.
@@ -261,16 +262,16 @@ impl<'a> HubProbe<'a> {
     /// what a kit's scan reads, fetched through a resource cache.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) when the layer's
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) when the layer's
     /// build binds nothing to `slot`;
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// for a layer that isn't a probe's.
     pub fn slot_set(
         &self,
         layer: &OrderedNode,
         slot: &str,
     ) -> BunsenResult<crate::data::resources::ResourceSet> {
-        let not_a_probe = || BunsenError::invalid_resource("a layer that holds no probed build");
+        let not_a_probe = || BunsenError::malformed("a layer that holds no probed build");
         let (publisher, namespace) = layer.children().next().ok_or_else(not_a_probe)?;
         let (name, build) = namespace
             .children()
@@ -280,7 +281,7 @@ impl<'a> HubProbe<'a> {
             .get("$resources")
             .and_then(|r| r.string_field(slot).ok())
             .ok_or_else(|| {
-                BunsenError::lookup(crate::errors::LookupError::missing(
+                BunsenError::absent(crate::errors::LookupError::missing(
                     format!("{publisher}/{name}'s slots"),
                     slot,
                 ))
@@ -291,7 +292,7 @@ impl<'a> HubProbe<'a> {
         }
         let entry: crate::data::catalog::document::ResourceEntry =
             serde_json::from_value(fields)
-                .map_err(|e| BunsenError::invalid_resource(format!("the `{key}` resource: {e}")))?;
+                .map_err(|e| BunsenError::malformed(format!("the `{key}` resource: {e}")))?;
         Ok(entry.to_slot_set(
             &format!("{publisher}/{name}/{key}"),
             slot,
@@ -322,10 +323,11 @@ impl<'a> HubProbe<'a> {
                 if let Some(of) = &resolved.contract
                     && *of != contract
                 {
-                    return Err(BunsenError::policy(format!(
+                    return Err(BunsenError::constraint(format!(
                         "the class `{class}` is of `{of}`, not `{}`",
                         request.contract
-                    )));
+                    ))
+                    .with_blame(BunsenBlame::User));
                 }
                 (
                     resolved.contract.is_some(),
@@ -341,10 +343,10 @@ impl<'a> HubProbe<'a> {
             None => one(&kin.families, "family", "--join")?,
         };
 
-        let (org, repo_name) =
-            self.repo.repo.split_once('/').ok_or_else(|| {
-                BunsenError::policy(format!("`{}` is not org/repo", self.repo.repo))
-            })?;
+        let (org, repo_name) = self.repo.repo.split_once('/').ok_or_else(|| {
+            BunsenError::constraint(format!("`{}` is not org/repo", self.repo.repo))
+                .with_blame(BunsenBlame::User)
+        })?;
         let name = request
             .name
             .clone()
@@ -352,36 +354,42 @@ impl<'a> HubProbe<'a> {
         let (publisher, build_name) = match name.split('/').collect::<Vec<_>>().as_slice() {
             [publisher, build] => (publisher.to_string(), build.to_string()),
             _ => {
-                return Err(BunsenError::policy(format!(
+                return Err(BunsenError::constraint(format!(
                     "the build's name `{name}` is not `publisher/build`"
-                )));
+                ))
+                .with_blame(BunsenBlame::User));
             }
         };
-        CatalogName::parse(&name)
-            .map_err(|e| e.as_policy().context("the build's name (`--name` sets it)"))?;
+        CatalogName::parse(&name).map_err(|e| {
+            e.blame_passed(BunsenBlame::User)
+                .context("the build's name (`--name` sets it)")
+        })?;
 
         let mut resources = Vec::new();
         let mut slots = Vec::new();
         let lineage = self.stack.contract_lineage(&contract);
         for (slot, _) in &request.files {
             if !lineage.iter().any(|(_, c)| c.resources.contains_key(slot)) {
-                return Err(BunsenError::policy(format!(
+                return Err(BunsenError::constraint(format!(
                     "`--file {slot}=…`: `{}` has no slot `{slot}`",
                     request.contract
-                )));
+                ))
+                .with_blame(BunsenBlame::User));
             }
         }
         for (slot, name) in &request.refs {
             if request.files.iter().any(|(s, _)| s == slot) {
-                return Err(BunsenError::policy(format!(
+                return Err(BunsenError::constraint(format!(
                     "`--file {slot}=…`: the slot is bound to `{name}`"
-                )));
+                ))
+                .with_blame(BunsenBlame::User));
             }
             if !lineage.iter().any(|(_, c)| c.resources.contains_key(slot)) {
-                return Err(BunsenError::policy(format!(
+                return Err(BunsenError::constraint(format!(
                     "`{slot}` (bound to `{name}`): `{}` has no slot `{slot}`",
                     request.contract
-                )));
+                ))
+                .with_blame(BunsenBlame::User));
             }
         }
         for (slot, spec) in lineage.iter().flat_map(|(_, c)| c.resources.iter()) {
@@ -401,7 +409,7 @@ impl<'a> HubProbe<'a> {
                 }
                 None if spec.optional => {}
                 None => {
-                    return Err(BunsenError::policy(format!(
+                    return Err(BunsenError::constraint(format!(
                         "{}: no file for the slot `{slot}` of `{}` (it takes {})",
                         self.repo.repo,
                         request.contract,
@@ -410,7 +418,8 @@ impl<'a> HubProbe<'a> {
                             .map(|f| format!("`{f}`"))
                             .collect::<Vec<_>>()
                             .join(" or ")
-                    )));
+                    ))
+                    .with_blame(BunsenBlame::User));
                 }
             }
         }
@@ -557,16 +566,18 @@ impl<'a> HubProbe<'a> {
         };
         if let Some(file) = given {
             if !self.has(file) {
-                return Err(BunsenError::policy(format!(
+                return Err(BunsenError::constraint(format!(
                     "`--file {slot}={file}`: {} has no `{file}`",
                     self.repo.repo
-                )));
+                ))
+                .with_blame(BunsenBlame::User));
             }
             let format = declared.iter().find(|f| f.takes(file)).ok_or_else(|| {
-                BunsenError::policy(format!(
+                BunsenError::constraint(format!(
                     "`--file {slot}={file}`: the slot takes {}, and none takes `{file}`",
                     takes()
                 ))
+                .with_blame(BunsenBlame::User)
             })?;
             return self.resource_for(file, format).map(Some);
         }
@@ -602,7 +613,7 @@ impl<'a> HubProbe<'a> {
                 Some(file) => return self.resource_for(file, format).map(Some),
                 None if candidates.is_empty() => {}
                 None => {
-                    return Err(BunsenError::policy(format!(
+                    return Err(BunsenError::constraint(format!(
                         "{}: the slot `{slot}` could be any of {} (`{}`): name one with \
                          `--file {slot}=PATH`",
                         self.repo.repo,
@@ -612,7 +623,8 @@ impl<'a> HubProbe<'a> {
                             .collect::<Vec<_>>()
                             .join(", "),
                         format.name
-                    )));
+                    ))
+                    .with_blame(BunsenBlame::User));
                 }
             }
         }
@@ -643,7 +655,7 @@ impl<'a> HubProbe<'a> {
         }
         let bytes = self.file(index)?;
         let index: Index = serde_json::from_slice(&bytes)
-            .map_err(|e| BunsenError::invalid_resource(format!("{index}: not an index: {e}")))?;
+            .map_err(|e| BunsenError::malformed(format!("{index}: not an index: {e}")))?;
         let shards: BTreeSet<String> = index.weight_map.into_values().collect();
         Ok(shards.into_iter().collect())
     }
@@ -670,7 +682,7 @@ impl<'a> HubProbe<'a> {
             let head = self.remote.get_prefix(&url, 8)?;
             let len =
                 u64::from_le_bytes(head.get(..8).and_then(|b| b.try_into().ok()).ok_or_else(
-                    || BunsenError::invalid_resource(format!("{file}: not a safetensors file")),
+                    || BunsenError::malformed(format!("{file}: not a safetensors file")),
                 )?);
             let bytes = self.remote.get_prefix(&url, 8 + len)?;
             total += safetensors_parameters(&bytes[8..]).map_err(|e| e.context(file))?;
@@ -695,17 +707,18 @@ fn one(
     match names.len() {
         0 => Ok(None),
         1 => Ok(names.first().cloned()),
-        _ => Err(BunsenError::policy(format!(
+        _ => Err(BunsenError::constraint(format!(
             "the contract's builds are of several: name its {what} with `{flag}` ({})",
             names.iter().cloned().collect::<Vec<_>>().join(", ")
-        ))),
+        ))
+        .with_blame(BunsenBlame::User)),
     }
 }
 
 /// The element count of the tensors a safetensors header lists.
 fn safetensors_parameters(header: &[u8]) -> BunsenResult<u64> {
     let header: BTreeMap<String, Value> = serde_json::from_slice(header).map_err(|e| {
-        BunsenError::invalid_resource(format!("a safetensors header that doesn't read: {e}"))
+        BunsenError::malformed(format!("a safetensors header that doesn't read: {e}"))
     })?;
     Ok(header
         .iter()
@@ -1080,6 +1093,6 @@ mod tests {
                 .any(|s| format!("{s:?}").contains(COMMIT)),
             "{resource:?}"
         );
-        ErrorMatcher::lookup().assert_err(&probe.slot_set(&layer, "nope"));
+        ErrorMatcher::absent().assert_err(&probe.slot_set(&layer, "nope"));
     }
 }

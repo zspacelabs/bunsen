@@ -101,7 +101,7 @@ pub trait MapStep2dMeta {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if the input has
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if the input has
     /// no legal output (a window that does not fit the padded input).
     fn try_output_resolution(
         &self,
@@ -249,7 +249,7 @@ impl MapStep2dConfig {
 ///
 /// # Errors
 ///
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
 /// [`ConstraintError`] cause, for a norm-and-activation step whose norm
 /// states no features (other than the identity), a dilated SAME max pool,
 /// or a SAME average pool that leaves its padding out of the count; as the
@@ -699,7 +699,7 @@ mod tests {
     #[test]
     fn test_pool_too_small() {
         let pool = MapStep2dConfig::MaxPool(MaxPool2dConfig::new([5, 5]));
-        crate::errors::testing::ErrorMatcher::illegal()
+        crate::errors::testing::ErrorMatcher::constraint()
             .assert_err(&pool.try_output_resolution([4, 9]));
     }
 
@@ -707,13 +707,13 @@ mod tests {
     #[test]
     fn test_pool_zero_kernel_or_stride() {
         let zero_kernel = MapStep2dConfig::MaxPool(MaxPool2dConfig::new([0, 3]));
-        crate::errors::testing::ErrorMatcher::illegal()
-            .constraint("try_pool1d_output_size", "kernel_size")
+        crate::errors::testing::ErrorMatcher::constraint()
+            .constraint_on("try_pool1d_output_size", "kernel_size")
             .assert_err(&zero_kernel.try_output_resolution([8, 8]));
         let zero_stride =
             MapStep2dConfig::AvgPool(AvgPool2dConfig::new([2, 2]).with_strides([2, 0]));
-        crate::errors::testing::ErrorMatcher::illegal()
-            .constraint("try_pool1d_output_size", "stride")
+        crate::errors::testing::ErrorMatcher::constraint()
+            .constraint_on("try_pool1d_output_size", "stride")
             .assert_err(&zero_stride.try_output_resolution([8, 8]));
     }
 
@@ -728,13 +728,13 @@ mod tests {
             (BlurPool2dConfig::new().with_filt_size(1), "filt_size"),
             (BlurPool2dConfig::new().with_stride(0), "stride"),
         ] {
-            crate::errors::testing::ErrorMatcher::illegal()
-                .constraint("BlurPool2d", field)
+            crate::errors::testing::ErrorMatcher::constraint()
+                .constraint_on("BlurPool2d", field)
                 .assert_err(&MapStep2dConfig::Blur(blur).try_output_resolution([8, 8]));
         }
         let res2 = MapStep2dConfig::Res2(Res2ConvConfig::new(4, alloc::vec![]));
-        crate::errors::testing::ErrorMatcher::illegal()
-            .constraint("Res2Conv", "convs")
+        crate::errors::testing::ErrorMatcher::constraint()
+            .constraint_on("Res2Conv", "convs")
             .assert_err(&res2.try_output_resolution([8, 8]));
         let sk = MapStep2dConfig::SelectiveKernel(SelectiveKernelConfig::new(
             alloc::vec![],
@@ -742,8 +742,8 @@ mod tests {
             ConvBlock2dConfig::new(burn::nn::conv::Conv2dConfig::new([4, 4], [1, 1])),
             burn::nn::conv::Conv2dConfig::new([4, 4], [1, 1]),
         ));
-        crate::errors::testing::ErrorMatcher::illegal()
-            .constraint("SelectiveKernel", "paths")
+        crate::errors::testing::ErrorMatcher::constraint()
+            .constraint_on("SelectiveKernel", "paths")
             .assert_err(&sk.try_output_resolution([8, 8]));
     }
 
@@ -754,8 +754,8 @@ mod tests {
     fn test_norm_act_of_no_features() {
         let device = cpu_device();
         let unset = MapStep2dConfig::NormAct(NormActConfig::new(BatchNormConfig::new(0).into()));
-        crate::errors::testing::ErrorMatcher::illegal()
-            .constraint("MapStep2dConfig", "NormAct.norm.num_features")
+        crate::errors::testing::ErrorMatcher::constraint()
+            .constraint_on("MapStep2dConfig", "NormAct.norm.num_features")
             .assert_err(&unset.try_init(&device));
         let identity =
             MapStep2dConfig::NormAct(NormActConfig::new(BunsenNormalizationConfig::Identity));
@@ -787,16 +787,16 @@ mod tests {
                 .with_padding(PaddingConfig2d::Same)
                 .with_dilation([1, 2]),
         );
-        crate::errors::testing::ErrorMatcher::illegal()
-            .constraint("MapStep2dConfig", "MaxPool.dilation")
+        crate::errors::testing::ErrorMatcher::constraint()
+            .constraint_on("MapStep2dConfig", "MaxPool.dilation")
             .assert_err(&dilated.try_init(&device));
         let uncounted = MapStep2dConfig::AvgPool(
             AvgPool2dConfig::new([3, 3])
                 .with_padding(PaddingConfig2d::Same)
                 .with_count_include_pad(false),
         );
-        crate::errors::testing::ErrorMatcher::illegal()
-            .constraint("MapStep2dConfig", "AvgPool.count_include_pad")
+        crate::errors::testing::ErrorMatcher::constraint()
+            .constraint_on("MapStep2dConfig", "AvgPool.count_include_pad")
             .assert_err(&uncounted.try_init(&device));
     }
 
@@ -1071,7 +1071,7 @@ mod tests {
 
         let nested =
             MapDrop2dConfig::around(MapStep2dConfig::Drop(MapDrop2dConfig::around(conv())));
-        crate::errors::testing::ErrorMatcher::illegal()
+        crate::errors::testing::ErrorMatcher::constraint()
             .message_contains("a drop around a drop")
             .assert_err(&nested.try_validate());
     }

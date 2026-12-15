@@ -26,8 +26,8 @@
 //! generic structure, its blocks
 //! [`WindowAttention`](crate::blocks::transformers::attention::window::WindowAttention)
 //! mixers in res-post-norm decoder blocks; `init` builds the model through
-//! it. A policy whose stages don't fit is an
-//! [`Illegal`](crate::errors::BunsenErrorKind::Illegal) error, not a panic.
+//! it. A policy whose stages don't fit is a
+//! [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) error, not a panic.
 //!
 //! The model's parameter paths are the staged encoder's own; the family's
 //! [`interop`](super::interop) maps timm's names onto them

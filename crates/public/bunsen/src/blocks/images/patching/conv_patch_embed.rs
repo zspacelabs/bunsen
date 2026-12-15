@@ -85,7 +85,7 @@ impl ConvPatchEmbedConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when the stride
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) when the stride
     /// leaves a remainder; as the stem's
     /// [`try_validate`](MapSeq2dMeta::try_validate).
     pub fn try_validate(&self) -> BunsenResult<()> {
@@ -259,7 +259,7 @@ mod tests {
     }
 
     /// The patch size is the stem's stride; a side that is not a whole
-    /// number of patches is `Illegal`.
+    /// number of patches is `Constraint`.
     #[test]
     fn test_conv_patch_embed() {
         let device = cpu_device();
@@ -272,7 +272,7 @@ mod tests {
         let embed = config.init(&device);
         let images = Tensor::<4>::ones([2, 3, 32, 32], &device);
         assert_eq!(embed.forward(images).dims(), [2, 4, 32]);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("input_resolution")
             .assert_err(&ConvPatchEmbedConfig::new([24, 32], stem(16, 32)).try_init(&device));
     }

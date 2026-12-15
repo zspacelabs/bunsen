@@ -112,7 +112,7 @@ impl InitDTypeArgs {
     /// `device` supports it, else f32.
     ///
     /// # Errors
-    /// [`Unsupported`](bunsen::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](bunsen::errors::BunsenErrorCategory::Unsupported) for a
     /// flag naming a dtype `device` does not support.
     pub fn resolve(
         &self,
@@ -135,7 +135,7 @@ impl InitDTypeArgs {
     ///
     /// # Errors
     /// As [`resolve`](Self::resolve);
-    /// [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal) for a creation
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint) for a creation
     /// dtype narrower than `--min-precision`.
     pub fn resolve_within(
         &self,
@@ -147,7 +147,7 @@ impl InitDTypeArgs {
         if let Some(floor) = min.min_precision.map(FloatDType::from)
             && float_width(dtype) < float_width(floor)
         {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "`--init-dtype` {dtype:?} is narrower than `--min-precision` {floor:?}: \
                  the new parts would be narrower than the loaded ones"
             )));
@@ -158,7 +158,7 @@ impl InitDTypeArgs {
 
 #[cfg(test)]
 mod tests {
-    use bunsen::errors::BunsenErrorKind;
+    use bunsen::errors::BunsenErrorCategory;
     use clap::Parser;
 
     use super::*;
@@ -212,9 +212,15 @@ mod tests {
             .init
             .resolve_within(FloatDType::F32, &device, &args.min);
         if device.supports_dtype(burn::tensor::DType::from(FloatDType::F16)) {
-            assert_eq!(narrower.unwrap_err().kind(), BunsenErrorKind::Illegal);
+            assert_eq!(
+                narrower.unwrap_err().category(),
+                BunsenErrorCategory::Constraint
+            );
         } else {
-            assert_eq!(narrower.unwrap_err().kind(), BunsenErrorKind::Unsupported);
+            assert_eq!(
+                narrower.unwrap_err().category(),
+                BunsenErrorCategory::Unsupported
+            );
         }
     }
 }

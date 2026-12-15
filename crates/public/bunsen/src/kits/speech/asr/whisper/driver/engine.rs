@@ -174,15 +174,15 @@ impl WhisperEngineConfig {
     /// either. Several engines over one construct are `Arc::clone`s of it.
     ///
     /// # Errors
-    /// - [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if the layout
+    /// - [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if the layout
     ///   does not fit the model or its vocabulary (see
     ///   [`WhisperConstruct::try_validate`](crate::kits::speech::asr::whisper::WhisperConstruct::try_validate)), if a language or task is given
     ///   for an English-only layout, or if the configuration breaks a rule: a
     ///   zero `search.beam_size` or `fallback.ladder.best_of`, no fallback
     ///   temperature, or a `search.patience` that collects no candidates. A
     ///   broken field rule carries a [`ConstraintError`].
-    /// - [`Lookup`](crate::errors::BunsenErrorKind::Lookup) if the language is
-    ///   not one the layout has (see [`WhisperTokenLayout::sot_sequence`]).
+    /// - [`Absent`](crate::errors::BunsenErrorCategory::Absent) if the language
+    ///   is not one the layout has (see [`WhisperTokenLayout::sot_sequence`]).
     /// - As [`LogMelFrontEndConfig::try_init_audio_converter`] for the model's
     ///   front end.
     pub fn try_init(

@@ -44,7 +44,7 @@ impl Qwen3AsrGreedyDecoderConfig {
     /// The decoder of a model whose vocabulary is `vocab`: its end tokens.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
     /// naming the piece, for an end token the vocabulary lacks.
     pub fn from_vocabulary(vocab: &ByteLevelVocabulary) -> BunsenResult<Self> {
         let eos = EOS

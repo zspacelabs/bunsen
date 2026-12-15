@@ -32,7 +32,7 @@ use crate::{
         ModuleInit,
     },
     errors::{
-        BunsenErrorKind,
+        BunsenErrorCategory,
         testing::ErrorMatcher,
     },
     kits::{
@@ -206,7 +206,7 @@ fn test_prompt_must_match_audio() {
     let (_device, _memory) = guarded_performance_device();
     let toy = Toy::load();
     let audio = toy.model.encode_audio(toy.features(), FEATURE_LEN);
-    ErrorMatcher::illegal().assert_err(&toy.model.prompt_embeds(&[1, AUDIO_TOKEN, 2], audio));
+    ErrorMatcher::constraint().assert_err(&toy.model.prompt_embeds(&[1, AUDIO_TOKEN, 2], audio));
 }
 
 /// A prefill and then one step per position, through a cache of every
@@ -370,7 +370,7 @@ fn test_toy_audio_attention() {
 }
 
 /// `token_frames` refuses a head past the text model's two layers or four
-/// heads as `Illegal`, and gives one frame per reply token.
+/// heads as `Constraint`, and gives one frame per reply token.
 #[test]
 #[serial]
 fn test_toy_token_frames() {
@@ -383,8 +383,8 @@ fn test_toy_token_frames() {
             construct
                 .token_frames(features.clone(), valid, &reply, &heads)
                 .unwrap_err()
-                .kind(),
-            BunsenErrorKind::Illegal
+                .category(),
+            BunsenErrorCategory::Constraint
         );
     }
     assert_eq!(

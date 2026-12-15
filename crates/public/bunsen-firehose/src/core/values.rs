@@ -8,7 +8,7 @@ use std::{
 
 use bunsen::errors::{
     BunsenError,
-    BunsenErrorKind,
+    BunsenErrorCategory,
     BunsenResult,
     WithOkOrPanic,
 };
@@ -36,8 +36,8 @@ pub enum FirehoseValue {
 ///
 /// # Returns
 ///
-/// A `BunsenResult<()>` indicating whether the type can be boxed: an
-/// [`Illegal`](BunsenErrorKind::Illegal) error for a type that must be
+/// A `BunsenResult<()>` indicating whether the type can be boxed: a
+/// [`Constraint`](BunsenErrorCategory::Constraint) error for a type that must be
 /// serialized instead.
 pub fn try_boxable<T: 'static>() -> BunsenResult<()> {
     let type_id = TypeId::of::<T>();
@@ -56,7 +56,7 @@ pub fn try_boxable<T: 'static>() -> BunsenResult<()> {
     ];
     if forbidden_types.contains(&type_id) {
         let type_name = std::any::type_name::<T>();
-        return Err(BunsenError::illegal(format!(
+        return Err(BunsenError::constraint(format!(
             "Type `{type_name}` must be serialized, not boxed; \
              use a ValueBox::Value instead."
         )));
@@ -92,7 +92,7 @@ impl FirehoseValue {
     {
         serde_json::to_value(obj)
             .map_err(|e| {
-                BunsenError::from_cause(BunsenErrorKind::Illegal, e)
+                BunsenError::from_cause(BunsenErrorCategory::Constraint, e)
                     .context(format!("serializing a `{}`", std::any::type_name::<T>()))
             })
             .map(FirehoseValue::Value)
@@ -156,7 +156,7 @@ impl FirehoseValue {
     /// # Returns
     ///
     /// A `BunsenResult<T>` where `T` is the deserialized type;
-    /// if deserialization fails, an [`Illegal`](BunsenErrorKind::Illegal)
+    /// if deserialization fails, a [`Constraint`](BunsenErrorCategory::Constraint)
     /// error whose cause is the `serde_json::Error`.
     pub fn parse_as<T>(&self) -> BunsenResult<T>
     where
@@ -164,7 +164,7 @@ impl FirehoseValue {
     {
         let value = self.unwrap_value();
         serde_json::from_value(value.clone()).map_err(|e| {
-            BunsenError::from_cause(BunsenErrorKind::Illegal, e).context(format!(
+            BunsenError::from_cause(BunsenErrorCategory::Constraint, e).context(format!(
                 "parsing {value} as a `{}`",
                 std::any::type_name::<T>()
             ))
@@ -207,14 +207,14 @@ impl FirehoseValue {
     /// # Returns
     ///
     /// A `BunsenResult<&T>` where `T` is the down-cast type;
-    /// if the downcast fails, an [`Illegal`](BunsenErrorKind::Illegal) error.
+    /// if the downcast fails, a [`Constraint`](BunsenErrorCategory::Constraint) error.
     pub fn as_ref<T>(&self) -> BunsenResult<&T>
     where
         T: 'static,
     {
         if let FirehoseValue::Boxed(boxed) = self {
             boxed.downcast_ref::<T>().ok_or_else(|| {
-                BunsenError::illegal(format!(
+                BunsenError::constraint(format!(
                     "Failed to downcast boxed value to `{}`",
                     std::any::type_name::<T>()
                 ))
@@ -258,7 +258,8 @@ mod tests {
 
     #[test]
     fn test_try_boxable() {
-        let not_boxable = ErrorMatcher::illegal().message_contains("must be serialized, not boxed");
+        let not_boxable =
+            ErrorMatcher::constraint().message_contains("must be serialized, not boxed");
         not_boxable.assert_err(&try_boxable::<serde_json::Value>());
         not_boxable.assert_err(&try_boxable::<&'static str>());
         not_boxable.assert_err(&try_boxable::<&str>());
@@ -304,7 +305,7 @@ mod tests {
 
         assert_eq!(vb.parse_as::<String>()?, "abc");
 
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .frame_contains("parsing \"abc\" as a `i32`")
             .message_eq("invalid type: string \"abc\", expected i32")
             .has_cause::<serde_json::Error>()
@@ -387,7 +388,7 @@ mod tests {
 
         assert_eq!(vb.as_ref::<MyStruct>()?, &my_struct);
 
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_eq(
                 "Failed to downcast boxed value to `alloc::vec::Vec<alloc::string::String>`",
             )

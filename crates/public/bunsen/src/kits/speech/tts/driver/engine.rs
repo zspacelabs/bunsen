@@ -67,9 +67,9 @@ impl TtsCapabilities {
     /// one; else the first that `reference` satisfies.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for an
-    /// engine that clones none; [`Lookup`](crate::errors::BunsenErrorKind::Lookup)
-    /// for a mode it does not have; [`Illegal`](crate::errors::BunsenErrorKind::Illegal)
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for an
+    /// engine that clones none; [`Absent`](crate::errors::BunsenErrorCategory::Absent)
+    /// for a mode it does not have; [`Constraint`](crate::errors::BunsenErrorCategory::Constraint)
     /// for one `reference` does not satisfy, or none it does, naming the need.
     pub fn clone_mode(
         &self,
@@ -86,7 +86,7 @@ impl TtsCapabilities {
                     .iter()
                     .find(|m| m.name == name)
                     .ok_or_else(|| {
-                        BunsenError::lookup(
+                        BunsenError::absent(
                             LookupError::missing("clone mode", name)
                                 .with_candidates(self.clone_modes.iter().map(|m| &m.name)),
                         )
@@ -128,20 +128,20 @@ impl TtsCloneMode {
     /// Refuses a reference this mode cannot build a voice from.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a reference of
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a reference of
     /// no clips, or of no transcript where it needs one, naming the mode.
     pub fn check(
         &self,
         reference: &TtsVoiceReference,
     ) -> BunsenResult<()> {
         if reference.clips.is_empty() {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "a voice reference of no clips, for clone mode {}",
                 self.name
             )));
         }
         if self.needs_transcript && reference.transcript().is_none_or(str::is_empty) {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "clone mode {} needs the reference's transcript: give one, or transcribe the clips",
                 self.name
             )));
@@ -201,16 +201,16 @@ impl TtsVoiceInfo {
 /// read back as f32.
 ///
 /// # Errors
-/// [`Internal`](crate::errors::BunsenErrorKind::Internal) when it does not
+/// [`Invariant`](crate::errors::BunsenErrorCategory::Invariant) when it does not
 /// read back, or is not finite.
 pub fn tts_samples<const D: usize>(audio: burn::Tensor<D>) -> BunsenResult<Vec<f32>> {
     let samples: Vec<f32> = audio
         .cast(burn::tensor::DType::F32)
         .into_data()
         .try_into_vec_as::<f32>()
-        .map_err(|e| crate::errors::BunsenError::internal(format!("the codec's audio: {e:?}")))?;
+        .map_err(|e| crate::errors::BunsenError::invariant(format!("the codec's audio: {e:?}")))?;
     if samples.iter().any(|x| !x.is_finite()) {
-        return Err(crate::errors::BunsenError::internal(
+        return Err(crate::errors::BunsenError::invariant(
             "the codec's audio is not finite",
         ));
     }
@@ -264,9 +264,9 @@ pub trait TtsEngine: Debug + Send + Sync {
     /// `choice` as this model's voice.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a stock voice
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a stock voice
     /// it does not have;
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a kind
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a kind
     /// of voice it cannot speak in.
     fn resolve_voice(
         &self,
@@ -278,8 +278,8 @@ pub trait TtsEngine: Debug + Send + Sync {
     /// chooses, with no tag of its own).
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) or
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a key that
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) or
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a key that
     /// is not one of its languages.
     fn language_tag(
         &self,

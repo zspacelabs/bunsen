@@ -264,14 +264,14 @@ impl AsrFamily {
 /// The kit named `name` among `kits`.
 ///
 /// # Errors
-/// [`Internal`](bunsen::errors::BunsenErrorKind::Internal) when none is.
+/// [`Invariant`](bunsen::errors::BunsenErrorCategory::Invariant) when none is.
 fn kit_of(
     kits: Vec<Box<dyn KitFactory>>,
     name: &str,
 ) -> BunsenResult<Box<dyn KitFactory>> {
     kits.into_iter()
         .find(|kit| kit.kit() == name)
-        .ok_or_else(|| BunsenError::internal(format!("no speech kit {name}")))
+        .ok_or_else(|| BunsenError::invariant(format!("no speech kit {name}")))
 }
 
 /// `speech transcribe`'s models: every speech recognizer family's. Its runs

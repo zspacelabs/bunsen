@@ -738,10 +738,11 @@ Every failure is a `BunsenError`. A catalog problem carries a `CatalogProblem` a
 `CatalogRule` it breaks, a message, and, where known, the entry and the catalog it was found in.
 An import that finds several problems returns one error whose cause is a `Multiple` of them.
 `CatalogErrorExt` reads either: `problems()`, `has(rule)`, `mentions(text)`, `rule()`,
-`problem_message()` and `problem_lines()`. A `Lookup` rule is a
-[`Lookup`](crate::errors::BunsenErrorKind::Lookup) error; every other rule is a
-[`Policy`](crate::errors::BunsenErrorKind::Policy) error: a catalog or a request read from
-outside the program that breaks it.
+`problem_message()` and `problem_lines()`. A `Lookup` rule is an
+[`Absent`](crate::errors::BunsenErrorCategory::Absent) error; every other rule is a
+[`Constraint`](crate::errors::BunsenErrorCategory::Constraint) error. Both are blamed on the
+[`User`](crate::errors::BunsenBlame::User): a catalog or a request read from outside the program
+breaks the rule.
 
 | rule | raised by |
 |---|---|

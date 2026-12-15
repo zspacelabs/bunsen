@@ -138,8 +138,8 @@ mod tests {
             factory.lookup("catalog:openai/tiny").unwrap().1.name,
             "openai/whisper/tiny"
         );
-        ErrorMatcher::lookup().assert_err(&factory.lookup("nobody:base"));
-        ErrorMatcher::lookup().assert_err(&factory.lookup("gigantic"));
+        ErrorMatcher::absent().assert_err(&factory.lookup("nobody:base"));
+        ErrorMatcher::absent().assert_err(&factory.lookup("gigantic"));
     }
 
     /// A spec resolves to a deferred row, by ref, bare name or alias, with
@@ -178,7 +178,7 @@ mod tests {
         let file = dir.path().join("ckpt.pt");
         std::fs::write(&file, b"x").unwrap();
         let spec = file.to_str().unwrap();
-        ErrorMatcher::lookup().assert_err(&factory.resolve(spec, &cache));
+        ErrorMatcher::absent().assert_err(&factory.resolve(spec, &cache));
         let given = DeferredBuild::<WhisperConstructConfig>::from_resource_set(ResourceSet::given(
             spec, CHECKPOINT, &file,
         ))
@@ -186,8 +186,8 @@ mod tests {
         assert_eq!(given.id(), spec);
         assert!(given.model.build().is_none());
 
-        ErrorMatcher::lookup().assert_err(&factory.resolve("openai/gigantic", &cache));
-        ErrorMatcher::lookup().assert_err(&factory.lookup("hf:openai/whisper-tiny"));
+        ErrorMatcher::absent().assert_err(&factory.resolve("openai/gigantic", &cache));
+        ErrorMatcher::absent().assert_err(&factory.lookup("hf:openai/whisper-tiny"));
     }
 
     /// A provider of a caller's own joins the defaults: its builds answer
@@ -219,7 +219,7 @@ mod tests {
     /// Registering the defaults twice is the error a duplicate name is.
     #[test]
     fn test_the_defaults_have_no_duplicate() {
-        ErrorMatcher::illegal().assert_err(
+        ErrorMatcher::constraint().assert_err(
             &default_whisper_factory()
                 .unwrap()
                 .with_providers(default_whisper_providers()),

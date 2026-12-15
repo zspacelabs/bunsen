@@ -39,20 +39,20 @@ impl WebDatasetSample {
     /// `.txt` caption.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a sample without
-    /// the field; [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a sample without
+    /// the field; [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// for one that is not UTF-8.
     pub fn text(
         &self,
         name: &str,
     ) -> BunsenResult<&str> {
         let bytes = self.field(name).ok_or_else(|| {
-            BunsenError::lookup(crate::errors::LookupError::missing("field", name))
+            BunsenError::absent(crate::errors::LookupError::missing("field", name))
                 .context(format!("sample {}", self.key))
         })?;
         core::str::from_utf8(bytes)
             .map(str::trim)
-            .map_err(|e| BunsenError::invalid_resource(format!("sample {}: {name}: {e}", self.key)))
+            .map_err(|e| BunsenError::malformed(format!("sample {}: {name}: {e}", self.key)))
     }
 }
 
@@ -67,7 +67,7 @@ impl WebDatasetSample {
 ///
 /// # Errors
 /// The `io::Error` of a shard that cannot be opened or read;
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for
 /// one that is not a tar, or a member name without a field.
 pub fn try_read_webdataset(
     path: &Path,
@@ -76,9 +76,8 @@ pub fn try_read_webdataset(
 ) -> BunsenResult<Vec<WebDatasetSample>> {
     let file = File::open(path).map_err(sys_at("open webdataset shard", path))?;
     let mut archive = tar::Archive::new(file);
-    let invalid = |e: std::io::Error| {
-        BunsenError::invalid_resource(format!("{}: not a tar: {e}", path.display()))
-    };
+    let invalid =
+        |e: std::io::Error| BunsenError::malformed(format!("{}: not a tar: {e}", path.display()));
     let mut samples: Vec<WebDatasetSample> = Vec::new();
     for entry in archive.entries().map_err(invalid)? {
         let mut entry = entry.map_err(invalid)?;
@@ -92,7 +91,7 @@ pub fn try_read_webdataset(
             .into_owned();
         let (dir, base) = name.rsplit_once('/').unwrap_or(("", &name));
         let (stem, field) = base.split_once('.').ok_or_else(|| {
-            BunsenError::invalid_resource(format!(
+            BunsenError::malformed(format!(
                 "{}: a member without a field: {name}",
                 path.display()
             ))
@@ -176,18 +175,18 @@ mod tests {
         assert_eq!(kept[0].field("json"), None);
         assert_eq!(kept[0].text("cls").unwrap(), "7");
         assert_eq!(kept[1].text("cls").unwrap(), "8");
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .frame_contains("sample a")
             .assert_err(&kept[0].text("txt"));
     }
 
-    /// A member with no field extension is an `InvalidResource` naming it.
+    /// A member with no field extension is a `Malformed` naming it.
     #[test]
     fn test_a_bad_shard_is_an_invalid_resource() {
         let dir = tempfile::tempdir().unwrap();
         let shard = dir.path().join("shard.tar");
         write_tar(&shard, &[("noext", b"x")]);
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("a member without a field: noext")
             .assert_err(&try_read_webdataset(&shard, None, None));
     }

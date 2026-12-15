@@ -35,7 +35,7 @@ pub type EventDataView<'a> = HashMap<&'a str, Vec<&'a TensorData>>;
 /// * `keys` - the complete set of keys declared by the pattern.
 ///
 /// # Errors
-/// [`Policy`](crate::errors::BunsenErrorKind::Policy), with a
+/// [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with a
 /// [`ValueMismatch`] cause, if `view` holds any undeclared key. The error has
 /// a frame naming `target`.
 pub fn assert_exact_data_keys(
@@ -115,7 +115,7 @@ fn get_values<'v, 'x>(
 /// * `key` - the key to take.
 ///
 /// # Errors
-/// [`Policy`](crate::errors::BunsenErrorKind::Policy), with a
+/// [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with a
 /// [`ValueMismatch`] cause, if `key` is absent, or is not bound to exactly one
 /// value. The error has a frame naming `target`.
 pub fn take_one<'x>(
@@ -138,7 +138,7 @@ pub fn take_one<'x>(
 /// * `key` - the key to take.
 ///
 /// # Errors
-/// [`Policy`](crate::errors::BunsenErrorKind::Policy), with a
+/// [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with a
 /// [`ValueMismatch`] cause, if `key` is absent, or is not bound to exactly `K`
 /// values. The error has a frame naming `target`.
 pub fn take_fixed<'x, const K: usize>(
@@ -161,7 +161,7 @@ pub fn take_fixed<'x, const K: usize>(
 /// * `key` - the key to take.
 ///
 /// # Errors
-/// [`Policy`](crate::errors::BunsenErrorKind::Policy), with a
+/// [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with a
 /// [`ValueMismatch`] cause, if `key` is absent. The error has a frame naming
 /// `target`.
 pub fn take_any<'x>(
@@ -199,7 +199,7 @@ pub fn take_any<'x>(
 /// [`BunsenResult`] of an array of unpacked structs, one per target.
 ///
 /// # Errors
-/// [`Policy`](crate::errors::BunsenErrorKind::Policy), with a
+/// [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with a
 /// [`ValueMismatch`](crate::errors::ValueMismatch) cause, if any target's data
 /// map does not match the pattern exactly. The error has a frame naming the
 /// target expression: ``unpacking `&event` ``.
@@ -356,7 +356,7 @@ mod tests {
             ("grad".to_string(), vec![a.clone()]),
         ]));
 
-        ErrorMatcher::policy()
+        ErrorMatcher::mismatch()
             .frame(text::eq("unpacking `&e`"))
             .message_contains("unexpected event data keys [\"grad\"]")
             .message_contains("pattern declares [\"data\"]")
@@ -371,7 +371,7 @@ mod tests {
         let a = TensorData::from([1, 2, 3]);
         let e = event(HashMap::from([("data".to_string(), vec![a.clone()])]));
 
-        ErrorMatcher::policy()
+        ErrorMatcher::mismatch()
             .frame(text::eq("unpacking `&e`"))
             .message_contains("missing event data key `grad`")
             .message_contains("present keys [\"data\"]")
@@ -388,11 +388,11 @@ mod tests {
             vec![a.clone(), a.clone()],
         )]));
 
-        ErrorMatcher::policy()
+        ErrorMatcher::mismatch()
             .message_contains("key `data` has 2 values, expected 1")
             .assert_err(&unpack_audit_probe_event_data!([&e], { data }));
 
-        ErrorMatcher::policy()
+        ErrorMatcher::mismatch()
             .message_contains("key `data` has 2 values, expected 3")
             .assert_err(&unpack_audit_probe_event_data!([&e], { data: [3] }));
     }
@@ -404,7 +404,7 @@ mod tests {
         let good = event(HashMap::from([("data".to_string(), vec![a.clone()])]));
         let bad = event(HashMap::from([("other".to_string(), vec![a.clone()])]));
 
-        ErrorMatcher::policy()
+        ErrorMatcher::mismatch()
             .frame(text::eq("unpacking `&bad`"))
             .display_contains("unpacking `&bad`: ")
             .assert_err(&unpack_audit_probe_event_data!([&good, &bad], { data }));

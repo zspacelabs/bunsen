@@ -10,15 +10,17 @@ use core::fmt;
 
 use crate::errors::{
     BunsenError,
-    BunsenErrorKind,
+    BunsenErrorCategory,
     Detailed,
 };
 
 /// A verification found values that differ from what was expected: tensor
 /// data against a reference, an audit stream against its baseline.
 ///
-/// Its kind, through `From`, is [`Policy`](BunsenErrorKind::Policy): the
-/// expectation was set elsewhere, and the check enforces it. It is
+/// Its category, through `From`, is
+/// [`Mismatch`](BunsenErrorCategory::Mismatch), blamed on the
+/// [`Resource`](crate::errors::BunsenBlame::Resource): the values checked
+/// differ from the expectation, which the check enforces. It is
 /// [`Detailed`]: the differing values are the error's details.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq)]
@@ -114,7 +116,7 @@ impl Detailed for ValueMismatch {
 impl From<ValueMismatch> for BunsenError {
     #[track_caller]
     fn from(error: ValueMismatch) -> Self {
-        BunsenError::from_detailed(BunsenErrorKind::Policy, error)
+        BunsenError::from_detailed(BunsenErrorCategory::Mismatch, error)
     }
 }
 
@@ -127,7 +129,7 @@ mod tests {
 
     use super::*;
 
-    /// A `Values` mismatch is a `Policy` error counting the differing values,
+    /// A `Values` mismatch is a `Mismatch` error counting the differing values,
     /// its details listing the first ones and counting the rest.
     #[test]
     fn test_values_details() {
@@ -137,7 +139,7 @@ mod tests {
             first: vec!["[0]: 1 != 2".to_string(), "[3]: 4 != 5".to_string()],
         };
         let e: BunsenError = m.into();
-        assert_eq!(e.kind(), BunsenErrorKind::Policy);
+        assert_eq!(e.category(), BunsenErrorCategory::Mismatch);
         assert_eq!(e.to_string(), "7 of 100 values differ");
         assert_eq!(
             e.details(),

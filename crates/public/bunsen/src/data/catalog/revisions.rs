@@ -152,7 +152,7 @@ impl ResolvedBuild {
     /// Its revision table, and the commit of its revision `revision`.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a build with
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a build with
     /// no such revision, naming how many it has and the first and last.
     pub fn revision_commit(
         &self,
@@ -190,7 +190,7 @@ impl ResolvedBuild {
     ///
     /// # Errors
     /// As [`revision_commit`](Self::revision_commit); and
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// for a sharded resource whose shards a `listing` does not pin: a shard
     /// the commit does not have.
     pub fn at_revision(
@@ -235,7 +235,7 @@ impl ResolvedBuild {
                 shard.sources.clear();
                 let pin = pin_of(&shard.file);
                 if listing.is_some() && pin.is_none() {
-                    return Err(BunsenError::invalid_resource(format!(
+                    return Err(BunsenError::malformed(format!(
                         "{}@{revision}: the Hub's listing at {commit} does not pin the shard {} \
                          of `{slot}`",
                         self.name, shard.file

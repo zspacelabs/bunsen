@@ -15,7 +15,7 @@ use serial_test::serial;
 use super::*;
 use crate::{
     errors::{
-        BunsenErrorKind,
+        BunsenErrorCategory,
         testing::ErrorMatcher,
     },
     kits::{
@@ -303,26 +303,26 @@ fn test_refusals() {
     let (_device, _memory) = guarded_performance_device();
     let driver = qwen3_tts_driver(engine(Qwen3TtsEngineConfig::new())).unwrap();
     let ryan = || TtsRequest::new("hi").with_voice(TtsVoiceChoice::Stock("ryan".into()));
-    let kind = |request: TtsRequest| driver.synthesize(&request).unwrap_err().kind();
+    let kind = |request: TtsRequest| driver.synthesize(&request).unwrap_err().category();
     assert_eq!(
         kind(ryan().with_instruction("slowly")),
-        BunsenErrorKind::Illegal
+        BunsenErrorCategory::Constraint
     );
     assert_eq!(
         kind(TtsRequest::new("hi").with_voice(TtsVoiceChoice::Described("calm".into()))),
-        BunsenErrorKind::Unsupported
+        BunsenErrorCategory::Unsupported
     );
-    assert_eq!(kind(TtsRequest::new("hi")), BunsenErrorKind::Lookup);
+    assert_eq!(kind(TtsRequest::new("hi")), BunsenErrorCategory::Absent);
     assert_eq!(
         kind(ryan().with_language("klingon")),
-        BunsenErrorKind::Lookup
+        BunsenErrorCategory::Absent
     );
     assert_eq!(
         kind(ryan().with_sampling(TtsSamplingOverrides {
             min_p: Some(0.1),
             ..TtsSamplingOverrides::default()
         })),
-        BunsenErrorKind::Unsupported
+        BunsenErrorCategory::Unsupported
     );
     let stripping = TtsDriver::new(
         engine(Qwen3TtsEngineConfig::new()),
@@ -340,7 +340,7 @@ fn test_refusals() {
         Qwen3TtsEngineConfig::new().with_default_voice(Some("nobody".into())),
     )
     .unwrap_err();
-    ErrorMatcher::lookup().assert(&error);
+    ErrorMatcher::absent().assert(&error);
 
     let error = Qwen3TtsEngine::new(
         construct(Qwen3TtsModelKind::CustomVoice, false),
@@ -349,7 +349,7 @@ fn test_refusals() {
     )
     .unwrap_err();
     // a decode chunk of no frames
-    ErrorMatcher::illegal().assert(&error);
+    ErrorMatcher::constraint().assert(&error);
 }
 
 /// A model that takes an instruction gets it.

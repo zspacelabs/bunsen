@@ -9,6 +9,7 @@ use bunsen::{
         process_stack,
     },
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
         sys_at,
@@ -167,7 +168,8 @@ impl ProbeArgs {
         self.logging
             .init(LogPolicy::new(LevelFilter::Info, LevelFilter::Warn))?;
         let repo = self.repo.strip_prefix("hf:").ok_or_else(|| {
-            BunsenError::policy(format!("`{}`: a repo is `hf:org/repo`", self.repo))
+            BunsenError::constraint(format!("`{}`: a repo is `hf:org/repo`", self.repo))
+                .with_blame(BunsenBlame::User)
         })?;
         let stack = process_stack()?;
         let probe = HubProbe::open(&HttpRemote, &stack, repo, &self.revision)?;
@@ -192,7 +194,8 @@ impl ProbeArgs {
                     f.split_once('=')
                         .map(|(slot, path)| (slot.to_string(), path.to_string()))
                         .ok_or_else(|| {
-                            BunsenError::policy(format!("`--file {f}`: a file is `slot=path`"))
+                            BunsenError::constraint(format!("`--file {f}`: a file is `slot=path`"))
+                                .with_blame(BunsenBlame::User)
                         })
                 })
                 .collect::<BunsenResult<_>>()?,
@@ -236,9 +239,10 @@ impl ProbeArgs {
 /// A `--tag name=value`: the value as JSON when it reads as JSON, else as a
 /// string.
 fn tag(flag: &str) -> BunsenResult<(String, serde_json::Value)> {
-    let (name, value) = flag
-        .split_once('=')
-        .ok_or_else(|| BunsenError::policy(format!("`--tag {flag}`: a tag is `name=value`")))?;
+    let (name, value) = flag.split_once('=').ok_or_else(|| {
+        BunsenError::constraint(format!("`--tag {flag}`: a tag is `name=value`"))
+            .with_blame(BunsenBlame::User)
+    })?;
     let value = serde_json::from_str(value)
         .unwrap_or_else(|_| serde_json::Value::String(value.to_string()));
     Ok((name.to_string(), value))
@@ -248,7 +252,8 @@ fn tag(flag: &str) -> BunsenResult<(String, serde_json::Value)> {
 /// string; `name=@file`, the YAML (or JSON) file's document.
 fn arg(flag: &str) -> BunsenResult<(String, serde_json::Value)> {
     let (name, value) = flag.split_once('=').ok_or_else(|| {
-        BunsenError::policy(format!("`--arg {flag}`: an argument is `name=value`"))
+        BunsenError::constraint(format!("`--arg {flag}`: an argument is `name=value`"))
+            .with_blame(BunsenBlame::User)
     })?;
     let value = match value.strip_prefix('@') {
         Some(path) => {

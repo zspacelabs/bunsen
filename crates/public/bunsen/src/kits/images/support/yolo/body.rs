@@ -59,7 +59,7 @@ impl YoloLayers {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), naming `owner`'s
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), naming `owner`'s
     /// `scale`, for a scale of no width, no depth or no cap, or nested units
     /// on `YOLOv8`.
     pub(crate) fn try_body(

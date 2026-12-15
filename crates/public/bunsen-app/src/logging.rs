@@ -143,7 +143,7 @@ impl LogArgs {
     /// * `policy` - the default levels, used when `RUST_LOG` is not set.
     ///
     /// # Errors
-    /// [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal), with the
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint), with the
     /// `log::SetLoggerError` as the cause, if a logger is already installed.
     pub fn init(
         &self,
@@ -156,7 +156,7 @@ impl LogArgs {
         }
         builder
             .try_init()
-            .map_err(|e| BunsenError::illegal("a logger is already installed").with_cause(e))
+            .map_err(|e| BunsenError::constraint("a logger is already installed").with_cause(e))
     }
 
     /// The logger builder for `policy` over `prefixes`, with `rust_log` as

@@ -62,9 +62,9 @@ pub fn qwen3_config_from_path(path: &Path) -> BunsenResult<Qwen3ContractConfig> 
 /// `transformers`' defaults (off, 1, none) when absent.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
 /// naming the field, when the section lacks one or does not parse;
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// field and its value, for a model bunsen's Qwen3 is not.
 pub fn qwen3_config(
     t: &TransformersConfigJson,

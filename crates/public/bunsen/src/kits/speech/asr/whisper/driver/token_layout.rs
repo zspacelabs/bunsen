@@ -159,7 +159,7 @@ impl WhisperTokenLayoutConfig {
     /// this layout's languages.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, if the layout does not
     /// [`try_validate`](Self::try_validate), or `num_languages` is zero or exceeds
     /// the languages it has.
@@ -214,9 +214,9 @@ impl WhisperTokenLayoutConfig {
     /// upstream makes the same call.)
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, if `n_vocab` is not one of those sizes. A
-    /// caller that read `n_vocab` from a checkpoint re-marks it.
+    /// caller that read `n_vocab` from a checkpoint passes the blame on.
     pub fn special_ids_for_vocab(
         &self,
         n_vocab: usize,
@@ -344,7 +344,7 @@ impl WhisperTokenLayout {
     /// See [`WhisperTokenLayoutConfig::special_ids_for_vocab`].
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, if `n_vocab` is not a Whisper vocabulary
     /// size.
     pub fn from_vocab_size(n_vocab: usize) -> BunsenResult<Self> {
@@ -483,11 +483,11 @@ impl WhisperTokenLayout {
     /// * `timestamps` - whether the model may emit timestamp tokens.
     ///
     /// # Errors
-    /// - [`Lookup`](crate::errors::BunsenErrorKind::Lookup), with a
+    /// - [`Absent`](crate::errors::BunsenErrorCategory::Absent), with a
     ///   [`LookupError`] cause listing the codes there are, if the language is
     ///   not one this layout has;
-    /// - [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if either is
-    ///   given for an English-only layout, which takes neither.
+    /// - [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if
+    ///   either is given for an English-only layout, which takes neither.
     pub fn sot_sequence(
         &self,
         language: Option<&str>,
@@ -500,7 +500,7 @@ impl WhisperTokenLayout {
         if ids.is_multilingual() {
             if let Some(code) = language {
                 seq.push(self.language_token(code).ok_or_else(|| {
-                    BunsenError::lookup(
+                    BunsenError::absent(
                         LookupError::missing("language", code)
                             .with_candidates(self.languages().iter().map(String::as_str)),
                     )
@@ -510,7 +510,7 @@ impl WhisperTokenLayout {
                 seq.push(ids.task_token(task));
             }
         } else if language.is_some() || task.is_some() {
-            return Err(BunsenError::illegal(
+            return Err(BunsenError::constraint(
                 "an English-only vocabulary takes no language or task token",
             ));
         }
@@ -529,10 +529,10 @@ impl WhisperTokenLayout {
     /// `<|name|>` — `n_vocab` entries in all.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, if the ranks are not the base of
     /// `WhisperTokenLayout`'s layout: the vocabulary file and the
-    /// checkpoint disagree. A caller that loaded both re-marks it.
+    /// checkpoint disagree. A caller that loaded both passes the blame on.
     pub fn token_spans(
         &self,
         ranks: &TiktokenRanks,
@@ -739,11 +739,11 @@ mod tests {
     }
 
     /// `WhisperSpecialIds::new` refuses no languages, and more than
-    /// `WHISPER_LANGUAGES` holds, as `Illegal`.
+    /// `WHISPER_LANGUAGES` holds, as `Constraint`.
     #[test]
     fn test_new_rejects_bad_language_counts() {
-        ErrorMatcher::illegal().assert_err(&WhisperSpecialIds::new(50257, 0));
-        ErrorMatcher::illegal().assert_err(&WhisperSpecialIds::new(50257, 101));
+        ErrorMatcher::constraint().assert_err(&WhisperSpecialIds::new(50257, 0));
+        ErrorMatcher::constraint().assert_err(&WhisperSpecialIds::new(50257, 101));
     }
 
     /// The checkpoint's vocabulary size alone picks the layout.
@@ -772,9 +772,9 @@ mod tests {
         assert_eq!(ids.num_languages, 99);
 
         // Too small, zero languages, too many languages.
-        ErrorMatcher::illegal().assert_err(&WhisperSpecialIds::from_vocab_size(32));
-        ErrorMatcher::illegal().assert_err(&WhisperSpecialIds::from_vocab_size(51765));
-        ErrorMatcher::illegal().assert_err(&WhisperSpecialIds::from_vocab_size(51867));
+        ErrorMatcher::constraint().assert_err(&WhisperSpecialIds::from_vocab_size(32));
+        ErrorMatcher::constraint().assert_err(&WhisperSpecialIds::from_vocab_size(51765));
+        ErrorMatcher::constraint().assert_err(&WhisperSpecialIds::from_vocab_size(51867));
     }
 
     /// Language codes and their tokens map both ways within the vocabulary's
@@ -869,13 +869,13 @@ mod tests {
         assert_eq!(names.last().map(String::as_str), Some("<|5.00|>"));
 
         // Only two languages.
-        ErrorMatcher::illegal()
-            .constraint("WhisperTokenLayoutConfig::special_ids", "num_languages")
+        ErrorMatcher::constraint()
+            .constraint_on("WhisperTokenLayoutConfig::special_ids", "num_languages")
             .message_contains("3 is outside 1..=2")
             .assert_err(&layout.special_ids(5, 3));
         // A role is missing.
-        ErrorMatcher::illegal()
-            .constraint("WhisperTokenLayoutConfig", "")
+        ErrorMatcher::constraint()
+            .constraint_on("WhisperTokenLayoutConfig", "")
             .message_contains(
                 "control_tokens.len() (0) must be == WHISPER_CONTROL_TOKENS.len() (6)",
             )
@@ -967,13 +967,13 @@ mod tests {
                 .unwrap(),
             [50258, 50359],
         );
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .cause(predicate("a missing \"xx\"", |e: &LookupError| {
                 e.key == "xx" && e.candidates.len() == 99
             }))
             .assert_err(&multilingual.sot_sequence(Some("xx"), None, true));
         // yue needs the 100-language layout.
-        ErrorMatcher::lookup().assert_err(&multilingual.sot_sequence(Some("yue"), None, true));
+        ErrorMatcher::absent().assert_err(&multilingual.sot_sequence(Some("yue"), None, true));
 
         let english = WhisperTokenLayout::from_vocab_size(51864).unwrap();
         assert_eq!(english.sot_sequence(None, None, true).unwrap(), [50257]);
@@ -981,8 +981,8 @@ mod tests {
             english.sot_sequence(None, None, false).unwrap(),
             [50257, 50362]
         );
-        ErrorMatcher::illegal().assert_err(&english.sot_sequence(Some("en"), None, true));
-        ErrorMatcher::illegal().assert_err(&english.sot_sequence(
+        ErrorMatcher::constraint().assert_err(&english.sot_sequence(Some("en"), None, true));
+        ErrorMatcher::constraint().assert_err(&english.sot_sequence(
             None,
             Some(WhisperTask::Transcribe),
             true,
@@ -1015,13 +1015,13 @@ mod tests {
     }
 
     /// `token_spans` refuses ranks whose count is not the layout's base
-    /// vocabulary as `Illegal`, with a `ConstraintError` cause.
+    /// vocabulary as `Constraint`, with a `ConstraintError` cause.
     #[test]
     fn test_token_spans_rejects_a_mismatched_layout() {
         let (ranks, _) = tiny();
         let wrong = WhisperTokenLayout::new(WhisperSpecialIds::new(4, 2).unwrap());
 
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .has_cause::<ConstraintError>()
             .assert_err(&wrong.token_spans(&ranks));
     }
@@ -1054,7 +1054,7 @@ mod tests {
                 "<|startoftranscript|><|en|><|transcribe|><|0.00|>ok<|2.00|><|endoftext|>",
             );
             assert_eq!(detok.detokenize(&[0, 1, 2, 3]).unwrap(), "ok 🎉 done");
-            ErrorMatcher::invalid_resource().assert_err(&detok.detokenize(&[ids.n_vocab() as i64]));
+            ErrorMatcher::malformed().assert_err(&detok.detokenize(&[ids.n_vocab() as i64]));
         }
     }
 }

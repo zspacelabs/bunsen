@@ -19,14 +19,14 @@ use crate::{
 ///
 /// # Errors
 /// As [`Rekey::apply_to`](crate::burner::module::Rekey::apply_to);
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) when
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) when
 /// `model`'s encoder does not subsample by depthwise striding.
 pub fn load_sortformer_v2_tensors(
     model: &mut Sortformer,
     tensors: impl IntoIterator<Item = PackTensor>,
 ) -> BunsenResult<NamedTensorsApplied> {
     let striding = model.encoder.subsampling.dw_striding().ok_or_else(|| {
-        BunsenError::invalid_resource("a Sortformer v2 encoder subsamples by depthwise striding")
+        BunsenError::malformed("a Sortformer v2 encoder subsamples by depthwise striding")
     })?;
     let rekey = sortformer_v2_rekey(striding);
     let rekey = rekey.then(model.canonical_rekey());

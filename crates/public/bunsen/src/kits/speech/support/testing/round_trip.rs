@@ -269,7 +269,7 @@ mod tests {
     fn test_round_trip_errors() {
         let error = tts_asr_round_trip(
             &["x"],
-            |_| Err(BunsenError::illegal("no speech")),
+            |_| Err(BunsenError::constraint("no speech")),
             16000,
             |_| Ok(String::new()),
         )

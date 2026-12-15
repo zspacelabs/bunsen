@@ -127,7 +127,7 @@ pub struct ClassPrediction {
 /// `k` is clamped to the class count.
 ///
 /// # Errors
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
 /// [`ConstraintError`](crate::errors::ConstraintError) on `labels`, when
 /// `labels` does not have the logits' class count.
 pub fn try_top_k(

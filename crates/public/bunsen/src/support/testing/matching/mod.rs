@@ -12,8 +12,8 @@
 //! - [`TensorMatcher`] on a tensor: shape, dtype, values within a tolerance,
 //!   finiteness, a range, per-item valid prefixes.
 //! - [`ErrorMatcher`](crate::errors::testing::ErrorMatcher) on a
-//!   [`BunsenError`](crate::errors::BunsenError): the kind, the message, a
-//!   frame, a typed cause.
+//!   [`BunsenError`](crate::errors::BunsenError): the category, the blame, the
+//!   message, a frame, a typed cause.
 //! - With the `speech` feature, the speech kits' matchers:
 //!   `kits::speech::tts::driver::testing::AudioMatcher` on a clip's samples,
 //!   `kits::speech::asr::driver::testing::TranscriptMatcher` on a stream's

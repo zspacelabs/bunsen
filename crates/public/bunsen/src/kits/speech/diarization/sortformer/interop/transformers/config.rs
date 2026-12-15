@@ -27,9 +27,9 @@ use crate::{
 /// the head reading the encoder's width at the encoder's subsampling.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
 /// naming the field, when the file lacks one or does not parse;
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// field and its value, for a model bunsen's Sortformer is not.
 pub fn nemotron_diarization_config(
     c: &TransformersConfigJson

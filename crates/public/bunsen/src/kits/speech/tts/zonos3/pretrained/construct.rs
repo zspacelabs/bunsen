@@ -81,7 +81,7 @@ impl ConstructInit for Zonos3ConstructConfig {
     }
 
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// resource set without a safetensors checkpoint, a config, a tokenizer
     /// and safetensors voices, or with voice descriptions not in JSON.
     fn for_resource_set(map: &ResourceSet) -> BunsenResult<Self> {
@@ -221,7 +221,7 @@ mod tests {
         assert_eq!(set.speaker_mode, Some(Zonos3SpeakerMode::Embedding));
         assert_eq!(set.silence_prefill_frames, Some(5));
         assert_eq!(set.conditions.get("speaking_rate"), Some(&15.0));
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_contains("no preset")
             .assert_err(&policy(&format!("{row}[fast]")));
     }

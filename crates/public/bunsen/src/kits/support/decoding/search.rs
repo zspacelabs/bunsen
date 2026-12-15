@@ -140,7 +140,7 @@ impl SearchConfig {
     /// temperature that is not negative, at least one sample.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`](crate::errors::ConstraintError) naming the knob.
     pub fn try_validate(&self) -> crate::errors::BunsenResult<()> {
         use crate::errors::ConstraintError;
@@ -304,8 +304,8 @@ mod tests {
             ),
             ("best_of", SearchConfig::new().with_best_of(Some(0))),
         ] {
-            ErrorMatcher::illegal()
-                .constraint("SearchConfig", field)
+            ErrorMatcher::constraint()
+                .constraint_on("SearchConfig", field)
                 .assert_err(&config.try_init_search(&[9], 0).map(|_| ()));
         }
     }

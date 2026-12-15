@@ -72,11 +72,12 @@ a decision: those belong in commit messages and the CHANGELOG.
 
 The [`bunsen::errors`](https://docs.rs/bunsen/latest/bunsen/errors/index.html#convention-try_x-and-x)
 docs define the convention: a fallible `try_x` returning `BunsenResult`, its
-panicking twin `x` (or `expect_x`), which `BunsenErrorKind` fits which
-failure, and how to build, add context to, and handle an error. A pair's docs
+panicking twin `x` (or `expect_x`), which `BunsenErrorCategory` fits which
+failure and who the `BunsenBlame` names, and how to build, add context to,
+and handle an error. A pair's docs
 add two rules on top of it:
 
-* `try_x` carries an `# Errors` section: each kind it returns, and when, and
+* `try_x` carries an `# Errors` section: each category it returns, and when, and
   the cause type where a caller may want to read it (`LookupError`,
   `ConstraintError`, a subsystem's own cause). Its summary links the
   convention.
@@ -87,7 +88,8 @@ add two rules on top of it:
 Building errors:
 
 * Context goes on with `.context(..)` / `.with_context(..)`, never by
-  formatting an error into a new message: that loses its kind and cause.
+  formatting an error into a new message: that loses its category, blame and
+  cause.
 * A message is one line. Evidence (a diff, a dump, a list) goes in
   `.with_details(..)` or a frame's details.
 * An `io::Error` goes through `sys_at` (naming its path) or `sys_op`. A
@@ -98,11 +100,12 @@ Building errors:
   [`burner::module` Design Rules](https://docs.rs/bunsen/latest/bunsen/burner/module/index.html#design-rules)
   say which `Rule` and when free text is right.
 * A value that came from outside the program (a file, a flag) and broke a
-  rule is re-marked `as_policy` where it was read, under a frame naming the
-  source.
+  rule has its blame passed where it was read
+  (`blame_passed(BunsenBlame::User)`), under a frame naming the source.
 
 Tests check errors with `bunsen::errors::testing::ErrorMatcher`, naming the
-kind and only the parts of the message or cause the test is about.
+category (and the blame, where the test is about it) and only the parts of the
+message or cause the test is about.
 
 ### Tensor shape notation
 

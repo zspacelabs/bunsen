@@ -59,7 +59,7 @@ impl MapDrop2dConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause.
     pub fn try_validate(&self) -> BunsenResult<()> {
         self.inner.try_validate().context("inner")?;

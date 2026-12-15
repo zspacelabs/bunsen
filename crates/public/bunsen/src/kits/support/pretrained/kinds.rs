@@ -4,7 +4,7 @@ use alloc::format;
 
 use crate::errors::BunsenError;
 
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported): `kit` has
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported): `kit` has
 /// no reader for a `slot` resource of `kind` (`None`, a resource that names
 /// no kind). The one wording every kit's
 /// [`for_resource_set`](crate::data::builds::ConstructInit::for_resource_set)

@@ -38,7 +38,7 @@ impl<T> SourceMap<T> {
     /// See the [errors convention](crate::errors#convention-try_x-and-x).
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), a
     /// [`ConstraintError`] on `values`, for other than `size[0] · size[1]`
     /// values.
     pub fn try_new(
@@ -197,11 +197,11 @@ mod tests {
     /// Values of another count than the size's pixels are refused.
     #[test]
     fn test_try_new_refuses_a_miscount() {
-        ErrorMatcher::illegal()
-            .constraint("SourceMap", "values")
+        ErrorMatcher::constraint()
+            .constraint_on("SourceMap", "values")
             .assert_err(&SourceMap::try_new([2, 3], vec![0u8; 5]));
-        ErrorMatcher::illegal()
-            .constraint("SourceMap", "values")
+        ErrorMatcher::constraint()
+            .constraint_on("SourceMap", "values")
             .assert_err(&SourceMap::try_new([usize::MAX, 2], vec![0u8; 2]));
     }
 

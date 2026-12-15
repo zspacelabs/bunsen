@@ -101,7 +101,7 @@ impl WhisperTokenLayoutConfig {
     /// and one timestamp, and a positive step.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause naming the field that is off.
     pub fn try_validate(&self) -> BunsenResult<()> {
         const OWNER: &str = "WhisperTokenLayoutConfig";
@@ -219,14 +219,14 @@ mod tests {
         assert_eq!(layout.timestamp_seconds(100), 2.0);
     }
 
-    /// `try_validate` refuses as `Illegal` a layout with the wrong count of
+    /// `try_validate` refuses as `Constraint` a layout with the wrong count of
     /// leading specials (the layout's count first in the message) or controls,
     /// no languages, no timestamps, or a zero timestamp step.
     #[test]
     fn test_validate_rejects_missing_roles() {
         let layout = WhisperTokenLayoutConfig::new();
         // The message puts the layout's count first, the roles' second.
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .has_cause::<ConstraintError>()
             .message_eq(
                 "WhisperTokenLayoutConfig: leading_specials.len() (1) must be == WHISPER_LEADING_SPECIALS.len() (2)",
@@ -237,16 +237,18 @@ mod tests {
                     .with_leading_specials(vec!["<|eot|>".to_string()])
                     .try_validate(),
             );
-        ErrorMatcher::illegal().assert_err(
+        ErrorMatcher::constraint().assert_err(
             &layout
                 .clone()
                 .with_control_tokens(Vec::new())
                 .try_validate(),
         );
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .assert_err(&layout.clone().with_languages(Vec::new()).try_validate());
-        ErrorMatcher::illegal().assert_err(&layout.clone().with_timestamp_tokens(0).try_validate());
-        ErrorMatcher::illegal().assert_err(&layout.with_timestamp_step_seconds(0.0).try_validate());
+        ErrorMatcher::constraint()
+            .assert_err(&layout.clone().with_timestamp_tokens(0).try_validate());
+        ErrorMatcher::constraint()
+            .assert_err(&layout.with_timestamp_step_seconds(0.0).try_validate());
     }
 
     /// The log-mel front end's default hop is one timestamp step per encoder

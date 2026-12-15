@@ -1,6 +1,7 @@
 //! The host's audio devices, for capture and playback.
 
 use bunsen::errors::{
+    BunsenBlame,
     BunsenError,
     BunsenResult,
 };
@@ -70,7 +71,7 @@ impl AudioDirection {
     /// The device's default configuration in this direction.
     ///
     /// # Errors
-    /// [`Sys`](bunsen::errors::BunsenErrorKind::Sys) when the device cannot
+    /// [`Sys`](bunsen::errors::BunsenErrorCategory::Sys) when the device cannot
     /// say.
     pub fn default_config(
         self,
@@ -94,8 +95,9 @@ impl AudioDirection {
 /// of its id or name; the host's default without one.
 ///
 /// # Errors
-/// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) when there is no
-/// default, or nothing matches; as the host listing its devices.
+/// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+/// when there is no default, or nothing matches; as the host listing its
+/// devices.
 pub fn find_audio_device(
     host: &Host,
     direction: AudioDirection,
@@ -103,11 +105,12 @@ pub fn find_audio_device(
 ) -> BunsenResult<Device> {
     match want {
         None => direction.default_device(host).ok_or_else(|| {
-            BunsenError::policy(format!(
+            BunsenError::constraint(format!(
                 "no default {} device; name one with {}",
                 direction.name(),
                 direction.device_flag()
             ))
+            .with_blame(BunsenBlame::User)
         }),
         Some(want) => {
             let needle = want.to_lowercase();
@@ -119,10 +122,11 @@ pub fn find_audio_device(
                         || audio_device_name(device).to_lowercase().contains(&needle)
                 })
                 .ok_or_else(|| {
-                    BunsenError::policy(format!(
+                    BunsenError::constraint(format!(
                         "no {} device matches {want:?}; `bunsen-tool devices --audio` lists them",
                         direction.name(),
                     ))
+                    .with_blame(BunsenBlame::User)
                 })
         }
     }

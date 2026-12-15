@@ -42,7 +42,7 @@ impl ModuleInit<EvoNormS0> for EvoNormS0Config {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for channels
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for channels
     /// the groups don't split.
     fn try_init(
         &self,

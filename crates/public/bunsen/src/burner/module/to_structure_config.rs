@@ -35,9 +35,9 @@ use crate::{
 ///   policies. The inherent [`to_stft`] refines the first into the second, and
 ///   both name [`SileroVadStructureConfig`] as their `Structure`.
 /// - [`SwinV2ContractConfig`] has a fallible lowering onto a generic model: its
-///   `try_to_structure` is where the policy is validated, and it returns an
-///   [`Illegal`](crate::errors::BunsenErrorKind::Illegal) error for stages
-///   whose heads do not divide their width.
+///   `try_to_structure` is where the policy is validated, and it returns a
+///   [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) error for
+///   stages whose heads do not divide their width.
 ///
 /// The trait is in [`crate::prelude`], next to `ModuleInit`.
 ///

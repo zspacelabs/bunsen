@@ -59,9 +59,9 @@ fn part<'a>(
     loaded: &'a LoadedResourceSet,
     key: &str,
 ) -> BunsenResult<&'a std::path::Path> {
-    let part = loaded.get(key).ok_or_else(|| {
-        BunsenError::invalid_resource(format!("a Laya checkpoint without its {key}"))
-    })?;
+    let part = loaded
+        .get(key)
+        .ok_or_else(|| BunsenError::malformed(format!("a Laya checkpoint without its {key}")))?;
     Ok(&part.path)
 }
 

@@ -13,7 +13,7 @@ use super::{
 };
 use crate::errors::{
     BunsenError,
-    BunsenErrorKind,
+    BunsenErrorCategory,
     BunsenResult,
     DigestMismatch,
     DigestOrigin,
@@ -24,23 +24,23 @@ use crate::errors::{
 /// Why a fetch from a URL failed: the cause of the errors [`fetch_file`]
 /// returns for the network side of a transfer.
 ///
-/// A generic consumer reads only the error's kind. A handler with its own
-/// recovery, such as the mirror loop of
+/// A generic consumer reads only the error's category and blame. A handler with
+/// its own recovery, such as the mirror loop of
 /// [`BunsenDiskCache::fetch_from_urls`](super::BunsenDiskCache::fetch_from_urls),
 /// reads this cause with [`BunsenError::find`] to tell a mirror that is down
 /// from one that served the wrong bytes.
 ///
 /// The kind comes from the variant, through `From`:
 ///
-/// - [`Status`](Self::Status) 401, 403, 404 and 410 are a
-///   [`Lookup`](BunsenErrorKind::Lookup) whose [`LookupError`] (`Unauthorized`,
-///   `Denied`, `Missing`) wraps this failure; `find::<FetchFailure>()` still
-///   reaches it.
+/// - [`Status`](Self::Status) 401, 403, 404 and 410 are an
+///   [`Absent`](BunsenErrorCategory::Absent) whose [`LookupError`]
+///   (`Unauthorized`, `Denied`, `Missing`) wraps this failure;
+///   `find::<FetchFailure>()` still reaches it.
 /// - [`Status`](Self::Status) 408, 429 and 5xx, [`Transport`](Self::Transport)
 ///   and [`ShortTransfer`](Self::ShortTransfer) are
-///   [`Unavailable`](BunsenErrorKind::Unavailable): a retry may succeed.
-/// - Any other status, and [`Digest`](Self::Digest), are
-///   [`InvalidResource`](BunsenErrorKind::InvalidResource).
+///   [`Transient`](BunsenErrorCategory::Transient): a retry may succeed.
+/// - [`Digest`](Self::Digest) is a [`Mismatch`](BunsenErrorCategory::Mismatch),
+///   and any other status [`Malformed`](BunsenErrorCategory::Malformed).
 ///
 /// A failure of the local disk under a transfer (the `.partial`, its
 /// directory, the rename) is not a fetch failure: it is sorted by its
@@ -139,18 +139,21 @@ impl core::error::Error for FetchFailure {
 impl From<FetchFailure> for BunsenError {
     #[track_caller]
     fn from(failure: FetchFailure) -> Self {
-        let (kind, lookup) = match &failure {
+        let (category, lookup) = match &failure {
             FetchFailure::Status { status, .. } => match status {
-                401 => (BunsenErrorKind::Lookup, Some(LookupProblem::Unauthorized)),
-                403 => (BunsenErrorKind::Lookup, Some(LookupProblem::Denied)),
-                404 | 410 => (BunsenErrorKind::Lookup, Some(LookupProblem::Missing)),
-                408 | 429 | 500..=599 => (BunsenErrorKind::Unavailable, None),
-                _ => (BunsenErrorKind::InvalidResource, None),
+                401 => (
+                    BunsenErrorCategory::Absent,
+                    Some(LookupProblem::Unauthorized),
+                ),
+                403 => (BunsenErrorCategory::Absent, Some(LookupProblem::Denied)),
+                404 | 410 => (BunsenErrorCategory::Absent, Some(LookupProblem::Missing)),
+                408 | 429 | 500..=599 => (BunsenErrorCategory::Transient, None),
+                _ => (BunsenErrorCategory::Malformed, None),
             },
             FetchFailure::Transport { .. } | FetchFailure::ShortTransfer { .. } => {
-                (BunsenErrorKind::Unavailable, None)
+                (BunsenErrorCategory::Transient, None)
             }
-            FetchFailure::Digest(_) => (BunsenErrorKind::InvalidResource, None),
+            FetchFailure::Digest(_) => (BunsenErrorCategory::Mismatch, None),
         };
         match lookup {
             Some(problem) => {
@@ -159,7 +162,7 @@ impl From<FetchFailure> for BunsenError {
                     matches!(problem, LookupProblem::Unauthorized | LookupProblem::Denied)
                         && bunsen_fetch::is_hub_url(&url);
                 let error =
-                    BunsenError::lookup(LookupError::url(url, problem).with_source(failure));
+                    BunsenError::absent(LookupError::url(url, problem).with_source(failure));
                 if !refused {
                     error
                 } else if bunsen_fetch::hub_token().is_some() {
@@ -174,7 +177,7 @@ impl From<FetchFailure> for BunsenError {
                     )
                 }
             }
-            None => BunsenError::from_cause(kind, failure),
+            None => BunsenError::from_cause(category, failure),
         }
     }
 }
@@ -202,17 +205,17 @@ impl From<FetchFailure> for BunsenError {
 ///
 /// # Errors
 /// - A failure of the network side has a [`FetchFailure`] cause, which picks
-///   the kind: [`Lookup`](BunsenErrorKind::Lookup) for an HTTP 401, 403, 404 or
-///   410; [`Unavailable`](BunsenErrorKind::Unavailable) for a transport
-///   failure, a short transfer, or an HTTP 408, 429 or 5xx;
-///   [`InvalidResource`](BunsenErrorKind::InvalidResource) for a digest
-///   mismatch ([`FetchFailure::Digest`]; nothing is left at `dest`) or any
-///   other status.
+///   the category: [`Absent`](BunsenErrorCategory::Absent) for an HTTP 401,
+///   403, 404 or 410; [`Transient`](BunsenErrorCategory::Transient) for a
+///   transport failure, a short transfer, or an HTTP 408, 429 or 5xx;
+///   [`Mismatch`](BunsenErrorCategory::Mismatch) for a digest mismatch
+///   ([`FetchFailure::Digest`]; nothing is left at `dest`);
+///   [`Malformed`](BunsenErrorCategory::Malformed) for any other status.
 /// - A failure of the local disk is sorted by its `io::Error` and names the
 ///   local path (see [`sys_at`](crate::errors::sys_at)): usually
-///   [`Sys`](BunsenErrorKind::Sys).
-/// - [`Illegal`](BunsenErrorKind::Illegal) if `dest` is not a file path, or
-///   `url` is not a URL.
+///   [`Sys`](BunsenErrorCategory::Sys).
+/// - [`Constraint`](BunsenErrorCategory::Constraint) if `dest` is not a file
+///   path, or `url` is not a URL.
 pub fn fetch_file(
     url: &str,
     dest: &Path,
@@ -294,12 +297,12 @@ pub(crate) fn fetch_error(e: bunsen_fetch::FetchError) -> BunsenError {
         .into(),
         FetchError::Io(io) => io_at(io),
         FetchError::NotAFilePath(dest) => {
-            BunsenError::illegal(format!("{}: not a file path", dest.display()))
+            BunsenError::constraint(format!("{}: not a file path", dest.display()))
         }
         FetchError::BadUrl { url, source } => {
-            BunsenError::illegal(format!("{url}: not a URL")).with_cause(source)
+            BunsenError::constraint(format!("{url}: not a URL")).with_cause(source)
         }
-        other => BunsenError::invalid_resource(other.to_string()),
+        other => BunsenError::malformed(other.to_string()),
     }
 }
 
@@ -335,11 +338,11 @@ mod tests {
         vec![observer.clone()]
     }
 
-    /// Each status picks its kind; a lookup status keeps the failure under
-    /// its `LookupError`, where `find` still reaches it.
+    /// Each status picks its category; a lookup status keeps the failure
+    /// under its `LookupError`, where `find` still reaches it.
     #[test]
-    fn test_fetch_failure_kinds() {
-        use BunsenErrorKind::*;
+    fn test_fetch_failure_categories() {
+        use BunsenErrorCategory::*;
         let status = |status: u16| {
             BunsenError::from(FetchFailure::Status {
                 url: "https://h.example/f".to_string(),
@@ -347,26 +350,26 @@ mod tests {
                 retry_after: None,
             })
         };
-        for (code, kind) in [
-            (401, Lookup),
-            (403, Lookup),
-            (404, Lookup),
-            (410, Lookup),
-            (408, Unavailable),
-            (429, Unavailable),
-            (500, Unavailable),
-            (503, Unavailable),
-            (400, InvalidResource),
-            (418, InvalidResource),
+        for (code, category) in [
+            (401, Absent),
+            (403, Absent),
+            (404, Absent),
+            (410, Absent),
+            (408, Transient),
+            (429, Transient),
+            (500, Transient),
+            (503, Transient),
+            (400, Malformed),
+            (418, Malformed),
         ] {
-            assert_eq!(status(code).kind(), kind, "{code}");
+            assert_eq!(status(code).category(), category, "{code}");
         }
         for (code, problem) in [
             (401, LookupProblem::Unauthorized),
             (403, LookupProblem::Denied),
             (410, LookupProblem::Missing),
         ] {
-            ErrorMatcher::kind(Lookup)
+            ErrorMatcher::category(Absent)
                 .cause(predicate("the problem", move |l: &LookupError| {
                     l.problem == problem
                 }))
@@ -382,7 +385,7 @@ mod tests {
                 status: code,
                 retry_after: None,
             });
-            ErrorMatcher::kind(Lookup)
+            ErrorMatcher::category(Absent)
                 .frame_contains("a gated repo")
                 .assert(&hub);
             assert!(!format!("{:#}", status(code)).contains("gated"), "{code}");
@@ -393,7 +396,7 @@ mod tests {
             received: 3,
             expected: 10,
         });
-        assert_eq!(short.kind(), Unavailable);
+        assert_eq!(short.category(), Transient);
         assert_eq!(short.to_string(), "u: short transfer, 3 of 10 bytes");
 
         let digest = BunsenError::from(FetchFailure::Digest(DigestMismatch::new(
@@ -404,7 +407,7 @@ mod tests {
             "aa",
             "bb",
         )));
-        assert_eq!(digest.kind(), InvalidResource);
+        assert_eq!(digest.category(), Mismatch);
         assert_eq!(digest.find::<FetchFailure>().unwrap().url(), "u");
     }
 
@@ -435,7 +438,7 @@ mod tests {
         assert_eq!(events.last(), Some(&CacheProgressEvent::Finish(Ok(()))));
     }
 
-    /// A digest mismatch is `InvalidResource` with a download-origin digest
+    /// A digest mismatch is a `Mismatch` with a download-origin digest
     /// cause, leaves nothing at `dest` or beside it, and the observer sees the
     /// failure with the reason.
     #[test]
@@ -448,7 +451,7 @@ mod tests {
         let result = fetch_verified(&url, &dest, ABC_SHA256, &observers(&observer));
 
         let origin = DigestOrigin::Download { url: url.clone() };
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::mismatch()
             .cause(predicate(
                 "a digest failure from the URL",
                 move |f: &FetchFailure| matches!(f, FetchFailure::Digest(m) if m.origin == origin),
@@ -465,7 +468,7 @@ mod tests {
         }
     }
 
-    /// No response at all is `Unavailable`, a transport failure, and no
+    /// No response at all is `Transient`, a transport failure, and no
     /// transfer is reported: there was nothing to begin.
     #[test]
     fn test_fetch_verified_without_a_response_reports_no_transfer() {
@@ -476,7 +479,7 @@ mod tests {
 
         let result = fetch_verified(&url, &dest, ABC_SHA256, &observers(&observer));
 
-        ErrorMatcher::unavailable()
+        ErrorMatcher::transient()
             .cause(predicate("a transport failure", |f: &FetchFailure| {
                 matches!(f, FetchFailure::Transport { .. })
             }))
@@ -485,8 +488,8 @@ mod tests {
         assert!(!dest.exists());
     }
 
-    /// A destination that is not a file path is refused as `Illegal` before any
-    /// transfer starts.
+    /// A destination that is not a file path is refused as `Constraint` before
+    /// any transfer starts.
     #[test]
     fn test_fetch_verified_rejects_a_non_file_dest() {
         let observer = Arc::new(RecordingObserver::default());
@@ -496,7 +499,7 @@ mod tests {
             ABC_SHA256,
             &observers(&observer),
         );
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("not a file path")
             .assert_err(&result);
         assert!(observer.events().is_empty());
@@ -521,7 +524,7 @@ mod tests {
         );
     }
 
-    /// A 404 is a `Lookup` of the URL, with the status underneath, and the
+    /// A 404 is an `Absent` of the URL, with the status underneath, and the
     /// slot the file would have landed in is not created for it.
     #[test]
     fn test_fetch_file_names_the_url_on_an_error_status() {
@@ -532,7 +535,7 @@ mod tests {
         let result = fetch_file(&url, &dest, None, &[]);
 
         let key = url.clone();
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_eq(&format!("{url}: not found"))
             .cause(predicate("a missing URL", move |l: &LookupError| {
                 l.problem == LookupProblem::Missing && l.key == key
@@ -544,7 +547,7 @@ mod tests {
         assert!(!dest.parent().unwrap().exists(), "no empty slot is left");
     }
 
-    /// A transfer cut off short of its `Content-Length` is `Unavailable`,
+    /// A transfer cut off short of its `Content-Length` is `Transient`,
     /// leaves nothing behind, and the observer sees it fail.
     #[test]
     fn test_fetch_file_rejects_a_short_transfer() {
@@ -555,7 +558,7 @@ mod tests {
 
         let result = fetch_file(&url, &dest, None, &observers(&observer));
 
-        ErrorMatcher::unavailable()
+        ErrorMatcher::transient()
             .has_cause::<FetchFailure>()
             .assert_err(&result);
         assert!(!dest.exists());
@@ -566,11 +569,11 @@ mod tests {
         ));
     }
 
-    /// A prefix is the file's first bytes; a missing file is a `Lookup`.
+    /// A prefix is the file's first bytes; a missing file is an `Absent`.
     #[test]
     fn test_fetch_prefix() {
         let url = serve_ranges("f.bin", b"abcdef", 1);
         assert_eq!(fetch_prefix(&url, 4).unwrap(), b"abcd");
-        ErrorMatcher::lookup().assert_err(&fetch_prefix(&serve_status("f.bin", 404), 4));
+        ErrorMatcher::absent().assert_err(&fetch_prefix(&serve_status("f.bin", 404), 4));
     }
 }

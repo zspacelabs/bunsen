@@ -34,9 +34,9 @@ pub trait Probe: Send + Sync + fmt::Debug {
     /// `entry.token`.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when the file does not read as the probe expects;
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a `token` the
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a `token` the
     /// probe takes none of.
     fn probe(
         &self,
@@ -52,7 +52,7 @@ fn no_token(
 ) -> BunsenResult<()> {
     match token {
         None => Ok(()),
-        Some(token) => Err(BunsenError::illegal(format!(
+        Some(token) => Err(BunsenError::constraint(format!(
             "the {probe} probe reads no token by name, but was given {token:?}"
         ))),
     }
@@ -112,13 +112,13 @@ impl Probe for TokenizerConfigProbe {
             (Some(token), _) => token,
             (None, Some(spelling)) => spelling,
             (None, None) => {
-                return Err(BunsenError::invalid_resource(
+                return Err(BunsenError::malformed(
                     "a tokenizer_config.json without an `eos_token`",
                 ));
             }
         };
         let id = c.added_token_id(eos).ok_or_else(|| {
-            BunsenError::invalid_resource(format!(
+            BunsenError::malformed(format!(
                 "a tokenizer_config.json whose stop token {eos:?} is no added token"
             ))
         })?;
@@ -157,7 +157,7 @@ impl Probe for ChatTemplateProbe {
             }
             _ => !core::str::from_utf8(file)
                 .map_err(|e| {
-                    BunsenError::invalid_resource("a chat template that is not UTF-8").with_cause(e)
+                    BunsenError::malformed("a chat template that is not UTF-8").with_cause(e)
                 })?
                 .trim()
                 .is_empty(),
@@ -220,9 +220,10 @@ pub fn accumulate_probed(
 /// is the common patch, and a preset it names must be one of `family`'s.
 ///
 /// # Errors
-/// - [`Sys`](crate::errors::BunsenErrorKind::Sys) when a file cannot be read.
-/// - [`Lookup`](crate::errors::BunsenErrorKind::Lookup): an unknown probe, or a
-///   preset `family` lacks.
+/// - [`Sys`](crate::errors::BunsenErrorCategory::Sys) when a file cannot be
+///   read.
+/// - [`Absent`](crate::errors::BunsenErrorCategory::Absent): an unknown probe,
+///   or a preset `family` lacks.
 /// - As a probe's [`probe`](Probe::probe), under a frame naming the entry.
 #[cfg(feature = "cache")]
 pub fn probe_loaded(
@@ -249,7 +250,7 @@ pub fn probe_loaded(
             .iter()
             .find(|p| p.name() == entry.probe)
             .ok_or_else(|| {
-                BunsenError::lookup(
+                BunsenError::absent(
                     LookupError::missing("probe", entry.probe.clone())
                         .with_candidates(probes.iter().map(|p| p.name())),
                 )
@@ -263,7 +264,7 @@ pub fn probe_loaded(
                 continue;
             }
             if family.get(into).is_none() {
-                return Err(BunsenError::lookup(
+                return Err(BunsenError::absent(
                     LookupError::missing("preset", into.clone()).with_candidates(family.names()),
                 )
                 .context(format!("the {} probe's `into`", entry.probe)));
@@ -348,7 +349,7 @@ mod tests {
 
     /// The `generation_config` probe reads the stop ids and, when it samples,
     /// the sampling; a greedy file gives no sampling and its token budget; a
-    /// file that is not an object is `InvalidResource`.
+    /// file that is not an object is `Malformed`.
     #[test]
     fn test_generation_config() {
         let patch = GenerationConfigProbe
@@ -377,13 +378,12 @@ mod tests {
             (vec![2], None, Some(64))
         );
 
-        ErrorMatcher::invalid_resource()
-            .assert_err(&GenerationConfigProbe.probe(b"[1]", &args(None)));
+        ErrorMatcher::malformed().assert_err(&GenerationConfigProbe.probe(b"[1]", &args(None)));
     }
 
     /// The `tokenizer_config` probe gives the `eos_token`'s added-token id, the
     /// token spelled as a string or an object; an `eos_token` with no added
-    /// token is `InvalidResource`.
+    /// token is `Malformed`.
     #[test]
     fn test_tokenizer_config() {
         let config = br#"{
@@ -401,7 +401,7 @@ mod tests {
             TokenizerConfigProbe.probe(object, &args(None)).unwrap(),
             json!({"generation": {"stop_ids": [2]}})
         );
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("no added token")
             .assert_err(&TokenizerConfigProbe.probe(br#"{"eos_token": "?"}"#, &args(None)));
     }
@@ -544,7 +544,7 @@ mod tests {
         );
     }
 
-    /// An unknown probe, and a probe into an unknown preset, are `Lookup`
+    /// An unknown probe, and a probe into an unknown preset, are `Absent`
     /// refusals naming it.
     #[cfg(feature = "cache")]
     #[test]
@@ -552,14 +552,14 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let loaded = qwen3_loaded(dir.path());
         let family = qwen3_family();
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_contains("no probe \"sampling_card\"")
             .assert_err(&probe_loaded(
                 &loaded,
                 &[entry("sampling_card", "generation_config", &["base"])],
                 &family,
             ));
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_contains("no preset \"fast\"")
             .assert_err(&probe_loaded(
                 &loaded,
@@ -579,10 +579,10 @@ mod tests {
             .probe(config, &args(Some("<end_of_turn>")))
             .unwrap();
         assert_eq!(probed_policy(&patch).stop_ids, [107]);
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("<start_of_turn>")
             .assert_err(&TokenizerConfigProbe.probe(config, &args(Some("<start_of_turn>"))));
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("reads no token")
             .assert_err(&GenerationConfigProbe.probe(b"{}", &args(Some("<eos>"))));
     }

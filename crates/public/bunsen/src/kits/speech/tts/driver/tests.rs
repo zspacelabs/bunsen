@@ -12,7 +12,7 @@ use super::{
 use crate::{
     errors::{
         BunsenError,
-        BunsenErrorKind,
+        BunsenErrorCategory,
         BunsenResult,
         testing::ErrorMatcher,
     },
@@ -143,7 +143,7 @@ impl TtsEngine for Scripted {
         match choice {
             TtsVoiceChoice::Default => Ok("ann".into()),
             TtsVoiceChoice::Stock(name) if name == "ann" || name == "bob" => Ok(name.clone()),
-            TtsVoiceChoice::Stock(name) => Err(BunsenError::lookup(
+            TtsVoiceChoice::Stock(name) => Err(BunsenError::absent(
                 crate::errors::LookupError::missing("stock voice", name),
             )),
             _ => Err(BunsenError::unsupported("no designed voices")),
@@ -161,7 +161,7 @@ impl TtsEngine for Scripted {
             .iter()
             .find(|l| l.key == key)
             .map(|l| Some(l.tag.clone()))
-            .ok_or_else(|| BunsenError::illegal(format!("no language {key:?}")))
+            .ok_or_else(|| BunsenError::constraint(format!("no language {key:?}")))
     }
 
     fn generate(
@@ -303,7 +303,7 @@ fn test_instruction() {
     );
 
     let refusing = driver(false, TtsDriverConfig::new());
-    ErrorMatcher::illegal()
+    ErrorMatcher::constraint()
         .message_contains("strip_instruction")
         .assert_err(&refusing.synthesize(&request));
     assert!(refusing.engine().seen().is_empty());
@@ -325,10 +325,10 @@ fn test_instruction() {
 #[test]
 fn test_refusals() {
     let driver = driver(false, TtsDriverConfig::new());
-    ErrorMatcher::lookup().assert_err(
+    ErrorMatcher::absent().assert_err(
         &driver.synthesize(&TtsRequest::new("hi").with_voice(TtsVoiceChoice::Stock("eve".into()))),
     );
-    ErrorMatcher::illegal()
+    ErrorMatcher::constraint()
         .message_contains("klingon")
         .assert_err(&driver.synthesize(&TtsRequest::new("hi").with_language("klingon")));
     ErrorMatcher::unsupported().assert_err(
@@ -399,14 +399,15 @@ fn test_takes() {
         1
     );
 
-    ErrorMatcher::illegal()
+    ErrorMatcher::constraint()
         .message_contains("no text")
         .assert_err(&driver.synthesize(&TtsRequest::new("  ")));
     for bad in [
         TtsDriverConfig::new().with_max_take_chars(0),
         TtsDriverConfig::new().with_take_gap_seconds(-1.0),
     ] {
-        ErrorMatcher::illegal().assert_err(&TtsDriver::new(Scripted::new(false), bad).map(|_| ()));
+        ErrorMatcher::constraint()
+            .assert_err(&TtsDriver::new(Scripted::new(false), bad).map(|_| ()));
     }
 }
 
@@ -468,28 +469,31 @@ fn test_clone_mode() {
         "xvector"
     );
     let err = capabilities.clone_mode(&without, Some("icl")).unwrap_err();
-    ErrorMatcher::illegal()
+    ErrorMatcher::constraint()
         .display_contains("transcript")
         .assert(&err);
     assert_eq!(
         capabilities
             .clone_mode(&with, Some("nope"))
             .unwrap_err()
-            .kind(),
-        BunsenErrorKind::Lookup
+            .category(),
+        BunsenErrorCategory::Absent
     );
     let mut empty = without.clone();
     empty.clips.clear();
     assert_eq!(
-        capabilities.clone_mode(&empty, None).unwrap_err().kind(),
-        BunsenErrorKind::Illegal
+        capabilities
+            .clone_mode(&empty, None)
+            .unwrap_err()
+            .category(),
+        BunsenErrorCategory::Constraint
     );
     assert_eq!(
         TtsCapabilities::default()
             .clone_mode(&with, None)
             .unwrap_err()
-            .kind(),
-        BunsenErrorKind::Unsupported
+            .category(),
+        BunsenErrorCategory::Unsupported
     );
 }
 
@@ -515,7 +519,7 @@ fn test_chunk_policy() {
         TtsChunkPolicy::new().with_first(0),
         TtsChunkPolicy::new().with_first(4).with_max(3),
     ] {
-        ErrorMatcher::illegal().assert_err(&bad.check());
+        ErrorMatcher::constraint().assert_err(&bad.check());
     }
 }
 
@@ -599,7 +603,7 @@ fn test_synthesizer_stream() {
         synthesizer.synthesize(&request).unwrap().samples
     );
 
-    ErrorMatcher::illegal().assert_err(
+    ErrorMatcher::constraint().assert_err(
         &synthesizer
             .stream(&request, TtsChunkPolicy::new().with_first(0))
             .map(|_| ()),

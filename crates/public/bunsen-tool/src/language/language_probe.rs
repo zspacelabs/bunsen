@@ -36,7 +36,7 @@ impl LanguageProbeCommand {
     pub fn run(&self) -> BunsenResult<()> {
         self.args.run("language probe", |probe| {
             let config: serde_json::Value = serde_json::from_slice(&probe.file("config.json")?)
-                .map_err(|e| BunsenError::invalid_resource(format!("config.json: {e}")))?;
+                .map_err(|e| BunsenError::malformed(format!("config.json: {e}")))?;
             let architectures: Vec<String> = config["architectures"]
                 .as_array()
                 .map(|names| {
@@ -48,7 +48,7 @@ impl LanguageProbeCommand {
                 .unwrap_or_default();
             let kits = lm_kit_factories()?;
             let kit = lm_kit_for_architectures(&kits, &architectures).ok_or_else(|| {
-                BunsenError::policy(format!(
+                BunsenError::unsupported(format!(
                     "its config.json names {architectures:?}, which no language kit builds"
                 ))
             })?;
@@ -57,7 +57,10 @@ impl LanguageProbeCommand {
                 .find_map(|(_, row)| row.contract.as_ref().and_then(|c| c.contract_path()))
                 .map(ProbeTarget::from)
                 .ok_or_else(|| {
-                    BunsenError::policy(format!("the kit `{}` has no catalog builds", kit.kit()))
+                    BunsenError::unsupported(format!(
+                        "the kit `{}` has no catalog builds",
+                        kit.kit()
+                    ))
                 })
         })
     }

@@ -18,18 +18,18 @@ use crate::errors::{
 /// do: a symlink where the platform has them, then a hard link, then a copy.
 ///
 /// # Errors
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if `dest` has no
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if `dest` has no
 /// parent directory. If `dest`'s directory cannot be made, or none of the
 /// three could be made, the `io::Error` sorted with its path (see
-/// [`sys_at`]): [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a
-/// missing `src`, usually [`Sys`](crate::errors::BunsenErrorKind::Sys)
+/// [`sys_at`]): [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a
+/// missing `src`, usually [`Sys`](crate::errors::BunsenErrorCategory::Sys)
 /// otherwise.
 pub fn link_or_copy(
     src: &Path,
     dest: &Path,
 ) -> BunsenResult<()> {
     if dest.parent().is_none() {
-        return Err(BunsenError::illegal(format!(
+        return Err(BunsenError::constraint(format!(
             "{}: not a file path",
             dest.display()
         )));
@@ -99,7 +99,7 @@ mod tests {
                 .file_type()
                 .is_symlink()
         );
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("not a file path")
             .assert_err(&link_or_copy(&src, Path::new("/")));
     }

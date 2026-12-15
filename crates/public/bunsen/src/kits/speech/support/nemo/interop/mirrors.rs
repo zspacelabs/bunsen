@@ -44,7 +44,7 @@ use crate::{
     },
 };
 
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// section's field and its value.
 fn unsupported(
     section: &str,
@@ -168,7 +168,7 @@ impl NemoPreprocessorMirror {
     /// [`bf16_tables`](NemoMelFrontEndConfig::bf16_tables) itself.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming
     /// the field and its value, for a setting bunsen's front end does not
     /// compute: a window other than Hann, an FFT size other than the
     /// window's rounded up to a power of two, a power other than 2, no log or
@@ -322,7 +322,7 @@ impl NemoConformerEncoderMirror {
     /// The [`ConformerEncoderConfig`] this section describes.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming
     /// the field and its value, for an encoder bunsen's `FastConformer` is
     /// not: subsampling other than depthwise-striding at kernel 3 and stride
     /// 2 by a power of two, causal subsampling, attention other than full
@@ -481,7 +481,7 @@ impl NemoTransformerEncoderMirror {
     /// have, and layer norms where [`pre_ln`](Self::pre_ln) puts them.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming
     /// the field and its value, for causal attention, an activation other
     /// than `relu` and `gelu`, or a width the heads do not divide.
     pub fn transformer_encoder_block_config(&self) -> BunsenResult<CausalDecoderBlockConfig> {
@@ -644,11 +644,10 @@ mod defaults {
 /// not name are ignored, so a type names only what it reads.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource), with
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed), with
 /// the parser's message (its line and column), when the text is not YAML or
 /// does not fit `T`.
 pub fn parse_nemo_yaml<T: DeserializeOwned>(yaml: &str) -> BunsenResult<T> {
-    serde_saphyr::from_str(yaml).map_err(|e| {
-        BunsenError::invalid_resource("a NeMo config that does not parse").with_cause(e)
-    })
+    serde_saphyr::from_str(yaml)
+        .map_err(|e| BunsenError::malformed("a NeMo config that does not parse").with_cause(e))
 }

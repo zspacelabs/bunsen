@@ -16,7 +16,7 @@ use crate::{
 /// count and its global pool.
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for an
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for an
 /// architecture the kit has no architecture class of (`resnest50d`, …), a
 /// headless model (0 classes), or a pool timm's `SelectAdaptivePool2d` names
 /// but the head doesn't build (`''`, no pool).
@@ -32,7 +32,7 @@ pub fn resnet_contract_config(
 /// geometry is its template class's, in the catalog.
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a setting
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a setting
 /// the kit can't take.
 pub fn with_resnet_timm_config(
     mut contract: ResNetContractConfig,

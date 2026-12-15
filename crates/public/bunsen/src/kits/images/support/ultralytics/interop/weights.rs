@@ -45,9 +45,9 @@ pub const ULTRALYTICS_MODEL_KEY: &str = "model";
 /// is not needed.
 ///
 /// # Errors
-/// As [`read_pytorch_tensors_under`]: a missing file is a
-/// [`Lookup`](crate::errors::BunsenErrorKind::Lookup), a file with no
-/// `model` an [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource).
+/// As [`read_pytorch_tensors_under`]: a missing file is an
+/// [`Absent`](crate::errors::BunsenErrorCategory::Absent), a file with no
+/// `model` a [`Malformed`](crate::errors::BunsenErrorCategory::Malformed).
 pub fn read_ultralytics_tensors(path: &Path) -> BunsenResult<Vec<PackTensor>> {
     read_pytorch_tensors_under(path, ULTRALYTICS_MODEL_KEY)
 }

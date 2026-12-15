@@ -62,7 +62,7 @@ impl Qwen3AsrReader {
     /// The reader for a checkpoint of `kind`.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// kind there is no reader for.
     pub fn for_kind(kind: Option<&str>) -> BunsenResult<Self> {
         match kind {
@@ -133,7 +133,7 @@ impl ConstructInit for Qwen3AsrConstructConfig {
         let config: Qwen3AsrConfig = match loaded.get(CONFIG) {
             Some(part) => transformers::qwen3_asr_config_from_path(&part.path)?,
             None => model.stated(GEOMETRY)?.ok_or_else(|| {
-                BunsenError::invalid_resource(format!(
+                BunsenError::malformed(format!(
                     "{}: a Qwen3-ASR build with neither a `{CONFIG}` nor a stated `{GEOMETRY}`",
                     model.id()
                 ))
@@ -218,7 +218,7 @@ mod tests {
                 .window_seconds,
             20.0
         );
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_contains("no preset")
             .assert_err(&policy(&format!("{row}[fast]")));
     }

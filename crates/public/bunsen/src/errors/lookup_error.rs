@@ -18,7 +18,7 @@ use std::path::Path;
 
 use crate::errors::{
     BunsenError,
-    BunsenErrorKind,
+    BunsenErrorCategory,
 };
 
 /// How many candidates a [`LookupError`]'s one-line `Display` names; the rest
@@ -78,8 +78,8 @@ pub enum LookupProblem {
     },
 }
 
-/// A key did not resolve: the cause of a
-/// [`Lookup`](BunsenErrorKind::Lookup) error.
+/// A key did not resolve: the cause of an
+/// [`Absent`](BunsenErrorCategory::Absent) error.
 ///
 /// The key may name an entry in an in-process table, a file, or a URL; the
 /// [`namespace`](Self::namespace) says which and the
@@ -91,15 +91,15 @@ pub enum LookupProblem {
 /// ```
 /// use bunsen::errors::{
 ///     BunsenError,
-///     BunsenErrorKind,
+///     BunsenErrorCategory,
 ///     LookupError,
 /// };
 ///
-/// let e = BunsenError::lookup(
+/// let e = BunsenError::absent(
 ///     LookupError::missing("shard set", "large")
 ///         .with_candidates(["tiny", "small"]),
 /// );
-/// assert_eq!(e.kind(), BunsenErrorKind::Lookup);
+/// assert_eq!(e.category(), BunsenErrorCategory::Absent);
 /// assert_eq!(
 ///     e.to_string(),
 ///     "no shard set \"large\"; there are: tiny, small"
@@ -302,7 +302,7 @@ impl Error for LookupError {
 impl From<LookupError> for BunsenError {
     #[track_caller]
     fn from(error: LookupError) -> Self {
-        BunsenError::from_cause(BunsenErrorKind::Lookup, error)
+        BunsenError::from_cause(BunsenErrorCategory::Absent, error)
     }
 }
 

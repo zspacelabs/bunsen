@@ -14,7 +14,7 @@ use burn::{
 
 use crate::errors::{
     BunsenError,
-    BunsenErrorKind,
+    BunsenErrorCategory,
     Detailed,
 };
 
@@ -22,8 +22,9 @@ use crate::errors::{
 ///
 /// Returned by [`check_slices_bounds`](crate::zspace::check_slices_bounds).
 /// Both variants hold the offending shape and slices, which are its
-/// [`Detailed`] details. Its kind, through `From`, is
-/// [`Illegal`](BunsenErrorKind::Illegal).
+/// [`Detailed`] details. Its category, through `From`, is
+/// [`Constraint`](BunsenErrorCategory::Constraint), blamed on the
+/// [`Caller`](crate::errors::BunsenBlame::Caller).
 #[derive(Debug, Clone, thiserror::Error, PartialEq)]
 pub enum SlicingError {
     /// A slice reaches outside its dimension.
@@ -64,6 +65,6 @@ impl Detailed for SlicingError {
 impl From<SlicingError> for BunsenError {
     #[track_caller]
     fn from(error: SlicingError) -> Self {
-        BunsenError::from_detailed(BunsenErrorKind::Illegal, error)
+        BunsenError::from_detailed(BunsenErrorCategory::Constraint, error)
     }
 }

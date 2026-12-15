@@ -94,7 +94,7 @@ impl Zonos3LmMirror {
     /// The [`Zonos3LmConfig`] of the section.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for
     /// special ids other than the end of audio at `codebook_size` and the pad
     /// after it.
     pub fn lm_config(&self) -> BunsenResult<Zonos3LmConfig> {
@@ -136,14 +136,14 @@ impl Zonos3LmMirror {
     /// `condition_names` with its `condition_edges`.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// for a condition without edges.
     pub fn conditions(&self) -> BunsenResult<Vec<Zonos3Condition>> {
         self.condition_names
             .iter()
             .map(|name| {
                 let edges = self.condition_edges.get(name).ok_or_else(|| {
-                    BunsenError::invalid_resource(format!("`lm.condition_edges` has no `{name}`"))
+                    BunsenError::malformed(format!("`lm.condition_edges` has no `{name}`"))
                 })?;
                 Ok(Zonos3Condition {
                     name: name.clone(),

@@ -69,7 +69,7 @@ pub enum RouterScore {
     Softmax,
 
     /// A sigmoid per expert. Not built: refused as
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported).
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported).
     Sigmoid,
 }
 
@@ -81,7 +81,7 @@ pub enum RouterSelection {
 
     /// The `k` best within the `top_groups` best of `n_groups` equal groups.
     /// Not built: refused as
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported).
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported).
     Grouped {
         /// The groups the experts are split into.
         n_groups: usize,
@@ -98,7 +98,7 @@ pub enum ChoiceBiasSite {
     Logits,
 
     /// On the scores. Not built: refused as
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported).
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported).
     Scores,
 }
 
@@ -186,9 +186,9 @@ impl TopKRouterMeta for TopKRouterConfig {
 
 impl ModuleInit<TopKRouter> for TopKRouterConfig {
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// sigmoid score, a grouped selection or a bias on the scores;
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a `top_k` of
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a `top_k` of
     /// 0 or more than the experts.
     fn try_init(
         &self,
@@ -505,7 +505,7 @@ mod tests {
             ErrorMatcher::unsupported().assert_err(&config.try_init(&device));
         }
         for top_k in [0, 5] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .assert_err(&TopKRouterConfig::new(4, 4, top_k).try_init(&device));
         }
     }

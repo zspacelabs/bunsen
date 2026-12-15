@@ -243,7 +243,7 @@ fn test_qwen3_config_reads_an_untied_head() {
 
 /// A `qwen3_moe` config reads its experts, `transformers`' defaults for the
 /// optional fields (`norm_topk_prob` off, every layer sparse); its expert
-/// count under either name; one without it is `InvalidResource`.
+/// count under either name; one without it is `Malformed`.
 #[test]
 fn test_qwen3_config_reads_a_moe() {
     let toy = include_str!(concat!(
@@ -276,7 +276,7 @@ fn test_qwen3_config_reads_a_moe() {
     assert!(!moe.norm_top_k && moe.dense_layers.is_empty() && moe.is_sparse(1));
     let fields = json.as_object_mut().unwrap();
     let n = fields.remove("num_local_experts").unwrap();
-    ErrorMatcher::invalid_resource()
+    ErrorMatcher::malformed()
         .message_contains("num_local_experts")
         .assert_err(&qwen3_config_from_str(&json.to_string()));
     json.as_object_mut()

@@ -136,7 +136,7 @@ impl Qwen3AsrEngine {
     /// frames.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`](crate::errors::ConstraintError) cause, if that is
     /// under one frame, or over
     /// [`max_window`](Qwen3AsrConstruct::max_window), the most the model was
@@ -464,7 +464,7 @@ mod tests {
         for seconds in [30.5, 0.001, -1.0, f64::NAN, f64::INFINITY] {
             let error = engine.clone().with_window_seconds(seconds).unwrap_err();
             // {seconds}
-            ErrorMatcher::illegal().assert(&error);
+            ErrorMatcher::constraint().assert(&error);
             assert!(
                 error
                     .to_string()
@@ -592,7 +592,7 @@ mod tests {
     }
 
     /// `text` spells token ids through the vocabulary, and refuses a
-    /// negative id as `InvalidResource`.
+    /// negative id as `Malformed`.
     #[test]
     #[serial]
     fn test_text() {
@@ -600,7 +600,7 @@ mod tests {
         let engine = lay_out_engine(&device);
 
         assert_eq!(engine.text(&[12, 13]).unwrap().as_deref(), Some("t12t13"));
-        ErrorMatcher::invalid_resource().assert_err(&engine.text(&[-1]));
+        ErrorMatcher::malformed().assert_err(&engine.text(&[-1]));
     }
 
     /// Streamed in pieces under the offline policy, a clip shorter than a

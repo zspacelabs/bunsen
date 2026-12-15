@@ -11,7 +11,7 @@ use core::fmt;
 
 use crate::errors::{
     BunsenError,
-    BunsenErrorKind,
+    BunsenErrorCategory,
 };
 
 /// A check a value must pass: the rule half of a [`ConstraintError`].
@@ -106,15 +106,18 @@ impl fmt::Display for Rule {
 /// A value broke a [`Rule`]: the report of a failed check on a config, an
 /// argument, or a value's state.
 ///
-/// Its kind, through `From`, is [`Illegal`](BunsenErrorKind::Illegal): the
-/// rule is documented on the type or function that checks it. Where the value
-/// came from outside the program, the boundary that read it re-marks the error
-/// [`as_policy`](BunsenError::as_policy).
+/// Its category, through `From`, is
+/// [`Constraint`](BunsenErrorCategory::Constraint), blamed on the
+/// [`Caller`](crate::errors::BunsenBlame::Caller): the rule is documented on
+/// the type or function that checks it. Where the value came from a person,
+/// the boundary that read it passes the blame to the
+/// [`User`](crate::errors::BunsenBlame::User), with
+/// [`blame_passed`](BunsenError::blame_passed).
 ///
 /// ```
 /// use bunsen::errors::{
 ///     BunsenError,
-///     BunsenErrorKind,
+///     BunsenErrorCategory,
 ///     ConstraintError,
 ///     Rule,
 /// };
@@ -122,7 +125,7 @@ impl fmt::Display for Rule {
 /// let e: BunsenError =
 ///     ConstraintError::new("SlidingStftConfig", "stride", Rule::ZeroOrEmpty)
 ///         .into();
-/// assert_eq!(e.kind(), BunsenErrorKind::Illegal);
+/// assert_eq!(e.category(), BunsenErrorCategory::Constraint);
 /// assert_eq!(
 ///     e.to_string(),
 ///     "SlidingStftConfig.stride: must not be zero or empty"
@@ -186,8 +189,8 @@ impl ConstraintError {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) at the first
-    /// break, with a [`Rule::Chain`] on `owner.field` as its cause.
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) at the
+    /// first break, with a [`Rule::Chain`] on `owner.field` as its cause.
     pub fn check_chain(
         owner: &'static str,
         field: impl Into<Cow<'static, str>>,
@@ -242,16 +245,19 @@ impl core::error::Error for ConstraintError {}
 impl From<ConstraintError> for BunsenError {
     #[track_caller]
     fn from(error: ConstraintError) -> Self {
-        BunsenError::from_cause(BunsenErrorKind::Illegal, error)
+        BunsenError::from_cause(BunsenErrorCategory::Constraint, error)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::errors::testing::{
-        ErrorMatcher,
-        predicate,
+    use crate::errors::{
+        BunsenBlame,
+        testing::{
+            ErrorMatcher,
+            predicate,
+        },
     };
 
     /// A chain breaks at the first item that doesn't take what the one
@@ -263,7 +269,7 @@ mod tests {
                 .is_ok()
         );
         assert!(ConstraintError::check_chain("Net", "stages", []).is_ok());
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .cause(predicate("the break at 1", |e: &ConstraintError| {
                 e.field == "stages"
                     && e.rule
@@ -303,12 +309,13 @@ mod tests {
         );
     }
 
-    /// A `ConstraintError` converts to an `Illegal` `BunsenError` that still
-    /// carries it.
+    /// A `ConstraintError` converts to a `Constraint` `BunsenError`, blamed on
+    /// the caller, that still carries it.
     #[test]
-    fn test_kind() {
+    fn test_category() {
         let e: BunsenError = ConstraintError::zero_or_empty("X", "y").into();
-        assert_eq!(e.kind(), BunsenErrorKind::Illegal);
+        assert_eq!(e.category(), BunsenErrorCategory::Constraint);
+        assert_eq!(e.blame(), BunsenBlame::Caller);
         assert_eq!(e.find::<ConstraintError>().unwrap().field, "y");
     }
 }

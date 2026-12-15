@@ -44,9 +44,9 @@ pub const QWEN3_TTS_CODE_PREDICTOR_PREFIX: &str = "talker.code_predictor.";
 /// needs.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
 /// naming the field, when the section lacks one or does not parse;
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming
 /// the field and its value, for a talker this one is not.
 pub fn talker_config(t: &TransformersConfigJson) -> BunsenResult<Qwen3TtsTalkerConfig> {
     t.expect_str("model_type", "qwen3_tts_talker")?;

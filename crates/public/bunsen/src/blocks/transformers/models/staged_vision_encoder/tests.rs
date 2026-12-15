@@ -157,7 +157,7 @@ fn test_res_post_norm_blocks() {
 fn test_disagreeing_parts_are_illegal() {
     let device = cpu_device();
     let illegal = |config: StagedVisionEncoderStructureConfig, message: &str| {
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains(message)
             .assert_err(&ModuleInit::<StagedVisionEncoderModel>::try_init(
                 &config, &device,

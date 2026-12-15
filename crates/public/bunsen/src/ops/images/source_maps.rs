@@ -55,7 +55,7 @@ impl SourceFrame {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause on `SourceFrame`'s `size` or
     /// `content_size`.
     pub fn try_validate(&self) -> BunsenResult<()> {
@@ -114,7 +114,7 @@ impl SourceFrame {
 ///
 /// # Errors
 ///
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for empty maps or
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for empty maps or
 /// an invalid frame ([`SourceFrame::try_validate`]).
 pub fn try_maps_to_source(
     maps: Tensor<3>,
@@ -259,8 +259,8 @@ mod tests {
             content_size: [16, 32],
             size: [4, 4],
         };
-        ErrorMatcher::illegal()
-            .constraint("SourceFrame", "content_size")
+        ErrorMatcher::constraint()
+            .constraint_on("SourceFrame", "content_size")
             .message_contains(
                 "content_offset + content_size ([26, 32]) must be <= input ([24, 32])",
             )
@@ -270,23 +270,23 @@ mod tests {
             content_size: [0, 32],
             ..frame
         };
-        ErrorMatcher::illegal()
-            .constraint("SourceFrame", "content_size")
+        ErrorMatcher::constraint()
+            .constraint_on("SourceFrame", "content_size")
             .assert_err(&try_maps_to_source(maps.clone(), &empty_content, true));
         let empty_size = SourceFrame {
             content_offset: [0, 0],
             size: [4, 0],
             ..frame
         };
-        ErrorMatcher::illegal()
-            .constraint("SourceFrame", "size")
+        ErrorMatcher::constraint()
+            .constraint_on("SourceFrame", "size")
             .assert_err(&try_maps_to_source(maps, &empty_size, true));
         let fits = SourceFrame {
             content_offset: [0, 0],
             ..frame
         };
-        ErrorMatcher::illegal()
-            .constraint("try_maps_to_source", "maps")
+        ErrorMatcher::constraint()
+            .constraint_on("try_maps_to_source", "maps")
             .assert_err(&try_maps_to_source(
                 Tensor::<3>::zeros([0, 3, 4], &device),
                 &fits,

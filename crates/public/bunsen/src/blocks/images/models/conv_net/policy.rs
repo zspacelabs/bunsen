@@ -244,7 +244,7 @@ impl ConvAaKind {
 /// path holds there.
 ///
 /// A seam: a kind a unit can't hold is
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) there.
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) there.
 ///
 /// ## Discussion
 ///
@@ -519,7 +519,7 @@ impl ConvLayersConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a scale split
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a scale split
     /// that doesn't keep the channels or split them evenly.
     fn try_mixer(
         &self,
@@ -706,7 +706,7 @@ impl ConvStemContractConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, for no widths.
     pub fn try_to_structure(
         &self,
@@ -1091,7 +1091,7 @@ impl ToStructureConfig for ConvNetContractConfig {
     /// # Errors
     ///
     /// As [`ConvStemContractConfig::try_to_structure`], under a frame naming
-    /// the stem; [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported)
+    /// the stem; [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported)
     /// for a kind not built yet, under a frame naming its stage.
     fn try_to_structure(&self) -> BunsenResult<ConvNetStructureConfig> {
         let stem = self

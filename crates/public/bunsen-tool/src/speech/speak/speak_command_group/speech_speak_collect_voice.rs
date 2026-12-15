@@ -85,7 +85,7 @@ impl TtsRecordArgs {
     /// device's own rate; its path.
     ///
     /// # Errors
-    /// As opening and running the capture; [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal)
+    /// As opening and running the capture; [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)
     /// when nothing was captured; the WAV's write.
     pub fn record(
         &self,
@@ -103,7 +103,7 @@ impl TtsRecordArgs {
             Ok(())
         })?;
         if samples.is_empty() {
-            return Err(BunsenError::illegal("nothing was recorded"));
+            return Err(BunsenError::constraint("nothing was recorded"));
         }
         let path = dir.join(TTS_RECORDING_FILE);
         save_wav_mono(&path, &samples, rate as u32)?;
@@ -155,7 +155,7 @@ impl SpeechSpeakCollectVoiceCommand {
         if dir.exists() {
             let mut entries = std::fs::read_dir(dir).map_err(sys_at("read", dir))?;
             if entries.next().is_some() {
-                return Err(BunsenError::illegal(format!(
+                return Err(BunsenError::constraint(format!(
                     "{}: a voice reference is collected into a new or empty directory",
                     dir.display()
                 )));
@@ -166,7 +166,7 @@ impl SpeechSpeakCollectVoiceCommand {
             .iter()
             .find(|c| c.file_name().is_some_and(|f| f == TTS_RECORDING_FILE))
         {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "{}: a clip named as the recording is; rename it",
                 clip.display()
             )));

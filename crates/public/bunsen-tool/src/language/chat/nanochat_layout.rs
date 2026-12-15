@@ -40,12 +40,12 @@ impl NanoChatLayout {
     /// The layout of `tokenizer`'s special tokens.
     ///
     /// # Errors
-    /// [`InvalidResource`](bunsen::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](bunsen::errors::BunsenErrorCategory::Malformed)
     /// naming a special token the tokenizer lacks.
     pub fn from_tokenizer(tokenizer: &dyn Tokenizer) -> BunsenResult<Self> {
         let special = |name: &str| {
             tokenizer.token_id(name).ok_or_else(|| {
-                BunsenError::invalid_resource(format!("a nanochat tokenizer without {name}"))
+                BunsenError::malformed(format!("a nanochat tokenizer without {name}"))
             })
         };
         Ok(Self {
@@ -67,7 +67,7 @@ impl NanoChatLayout {
     /// `render_for_completion` of them.
     ///
     /// # Errors
-    /// [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal) when the
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint) when the
     /// conversation is empty, does not alternate from a user's turn (a system
     /// message first aside), or ends with the assistant's; as the tokenizer.
     pub fn render(
@@ -79,7 +79,7 @@ impl NanoChatLayout {
         let messages = match messages {
             [system, user, rest @ ..] if system.role == "system" => {
                 if user.role != "user" {
-                    return Err(BunsenError::illegal(
+                    return Err(BunsenError::constraint(
                         "a nanochat conversation's system message must be followed by a user's",
                     ));
                 }
@@ -92,16 +92,16 @@ impl NanoChatLayout {
                 folded.as_slice()
             }
             [system] if system.role == "system" => {
-                return Err(BunsenError::illegal(
+                return Err(BunsenError::constraint(
                     "a nanochat conversation's system message must be followed by a user's",
                 ));
             }
             _ => messages,
         };
         match messages.last() {
-            None => return Err(BunsenError::illegal("an empty nanochat conversation")),
+            None => return Err(BunsenError::constraint("an empty nanochat conversation")),
             Some(last) if last.role != "user" => {
-                return Err(BunsenError::illegal(
+                return Err(BunsenError::constraint(
                     "a nanochat conversation to reply to ends with a user's turn",
                 ));
             }
@@ -115,7 +115,7 @@ impl NanoChatLayout {
                 ("assistant", self.assistant_start, self.assistant_end)
             };
             if message.role != role {
-                return Err(BunsenError::illegal(format!(
+                return Err(BunsenError::constraint(format!(
                     "a nanochat conversation's turn {i} is the {}'s, where it alternates to the {role}'s",
                     message.role
                 )));
@@ -187,7 +187,7 @@ mod tests {
     #[test]
     fn test_refuses_what_upstream_cannot_render() {
         let (tok, layout) = toy();
-        let illegal = ErrorMatcher::illegal();
+        let illegal = ErrorMatcher::constraint();
         illegal.assert_err(&layout.render(&tok, &[]));
         illegal.assert_err(&layout.render(&tok, &[ChatMessage::system("hello")]));
         illegal.assert_err(&layout.render(&tok, &[ChatMessage::assistant("hello")]));

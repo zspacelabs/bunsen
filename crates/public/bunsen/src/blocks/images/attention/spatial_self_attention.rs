@@ -95,7 +95,7 @@ impl SpatialSelfAttentionConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause naming the field.
     pub fn try_validate(&self) -> BunsenResult<()> {
         const OWNER: &str = "SpatialSelfAttentionConfig";
@@ -364,8 +364,8 @@ mod tests {
     #[test]
     fn test_refusals() {
         let illegal = |config: SpatialSelfAttentionConfig, field: &'static str| {
-            ErrorMatcher::illegal()
-                .constraint("SpatialSelfAttentionConfig", field)
+            ErrorMatcher::constraint()
+                .constraint_on("SpatialSelfAttentionConfig", field)
                 .assert_err(&config.try_validate());
         };
         illegal(SpatialSelfAttentionConfig::new(96, 5), "heads");

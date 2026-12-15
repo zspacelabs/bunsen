@@ -55,11 +55,13 @@ instead
 returns a [`BunsenResult`](bunsen::errors::BunsenResult), and `x` (or
 `expect_x`) panics through
 [`WithOkOrPanic`](bunsen::errors::WithOkOrPanic). Input that can be wrong is
-reported as an error of the [kind](bunsen::errors::BunsenErrorKind) it is,
-not as a panic: a config that breaks its own documented rule is `Illegal`,
-and the same config read from a file is `Policy`
+reported as an error of the [category](bunsen::errors::BunsenErrorCategory)
+it is, not as a panic: a config that breaks its own documented rule is a
+`Constraint` blamed on the caller, and the same config read from a file is a
+`Constraint` whose blame the reader passed to the user
 ([the convention](bunsen::errors#convention-try_x-and-x),
-[which kind](bunsen::errors#which-kind); see also [Errors](./errors.md)).
+[categories and blame](bunsen::errors#categories-and-blame); see also
+[Errors](./errors.md)).
 
 **Modules over bare tensors.** A type that owns a tensor derives `Module`
 even when nothing in it is learnable. `Module` is burn's traversal trait,

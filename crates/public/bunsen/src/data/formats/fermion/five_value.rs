@@ -109,12 +109,12 @@ pub fn read_five_value_container(path: &Path) -> BunsenResult<Vec<PackTensor>> {
 /// stored squeezed to `[out, in]`, get their `[out, in, 1]` back.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for
 /// bytes that are not such a container: a short or malformed header, another
 /// format, an unknown record kind, a record whose length does not fit its
 /// shape, or trailing bytes.
 pub fn read_five_value_bytes(bytes: &[u8]) -> BunsenResult<Vec<PackTensor>> {
-    let bad = |why: String| BunsenError::invalid_resource(format!("a fermion container: {why}"));
+    let bad = |why: String| BunsenError::malformed(format!("a fermion container: {why}"));
     let len = bytes
         .get(..8)
         .map(|b| u64::from_le_bytes(b.try_into().unwrap()) as usize)
@@ -123,7 +123,7 @@ pub fn read_five_value_bytes(bytes: &[u8]) -> BunsenResult<Vec<PackTensor>> {
         .get(8..8usize.saturating_add(len))
         .ok_or_else(|| bad(format!("a header of {len} bytes past the end")))?;
     let header: Header = serde_json::from_slice(header)
-        .map_err(|e| BunsenError::invalid_resource("a fermion container header").with_cause(e))?;
+        .map_err(|e| BunsenError::malformed("a fermion container header").with_cause(e))?;
     if header.format != FIVE_VALUE_FORMAT {
         return Err(bad(format!(
             "format `{}`, not `{FIVE_VALUE_FORMAT}`",
@@ -339,21 +339,21 @@ mod tests {
     }
 
     /// The fixture reads; a container shorter than its length prefix, one cut
-    /// short, one with trailing bytes, or one naming another format is an
-    /// `InvalidResource`.
+    /// short, one with trailing bytes, or one naming another format is a
+    /// `Malformed`.
     #[test]
     fn test_refuses_malformed_containers() {
         let good = std::fs::read(testdata("five_value.fermion")).unwrap();
         assert!(read_five_value_bytes(&good).is_ok());
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_eq("a fermion container: shorter than its length prefix")
             .assert_err(&read_five_value_bytes(&good[..4]));
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("runs past the end")
             .assert_err(&read_five_value_bytes(&good[..good.len() - 1]));
         let mut trailing = good.clone();
         trailing.push(0);
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_eq("a fermion container: 1 trailing bytes")
             .assert_err(&read_five_value_bytes(&trailing));
         let mut other = good.clone();
@@ -362,7 +362,7 @@ mod tests {
             .position(|w| w == FIVE_VALUE_FORMAT.as_bytes())
             .unwrap();
         other[at + FIVE_VALUE_FORMAT.len() - 1] = b'9';
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains(&format!(", not `{FIVE_VALUE_FORMAT}`"))
             .assert_err(&read_five_value_bytes(&other));
     }

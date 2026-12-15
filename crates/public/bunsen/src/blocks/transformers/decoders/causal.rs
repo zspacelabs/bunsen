@@ -1189,7 +1189,7 @@ mod tests {
     #[serial]
     fn test_conditioned_block_width() {
         let device = cpu_device();
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("mlp_scale.d_model")
             .assert_err(
                 &conditioned(16)

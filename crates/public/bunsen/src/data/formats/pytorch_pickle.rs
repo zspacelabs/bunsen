@@ -29,8 +29,7 @@ use crate::errors::{
 /// graph. Nothing is imported, called or evaluated.
 fn read_archive_pickle(path: &Path) -> BunsenResult<PickleTree> {
     let file = std::fs::File::open(path).map_err(sys_at("open a checkpoint", path))?;
-    let invalid =
-        |what: String| BunsenError::invalid_resource(format!("{}: {what}", path.display()));
+    let invalid = |what: String| BunsenError::malformed(format!("{}: {what}", path.display()));
     let mut archive =
         zip::ZipArchive::new(file).map_err(|e| invalid(format!("not a zip archive ({e})")))?;
     let name = archive
@@ -59,7 +58,7 @@ fn read_archive_pickle(path: &Path) -> BunsenResult<PickleTree> {
 /// The attribute as plain data; `None` when the object has no such attribute.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for a
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for a
 /// file that is not a `torch.save` zip archive, a pickle that does not read,
 /// a top level that is not a dict with `top_level_key`, or a value there that
 /// is not an object with an attribute dict; the `io::Error` of a file that
@@ -70,7 +69,7 @@ pub fn read_pytorch_object_attribute(
     attribute: &str,
 ) -> BunsenResult<Option<PickleValue>> {
     let tree = read_archive_pickle(path)?;
-    let invalid = |what: &str| BunsenError::invalid_resource(format!("{}: {what}", path.display()));
+    let invalid = |what: &str| BunsenError::malformed(format!("{}: {what}", path.display()));
     let root = tree.root().ok_or_else(|| invalid("an empty pickle"))?;
     if tree.kind(root) != Some(PickleNode::Dict) {
         return Err(invalid("a pickle whose top level is not a dict"));
@@ -122,17 +121,17 @@ mod tests {
     }
 
     /// No such top-level key, and a file that is not a `torch.save` archive,
-    /// are `InvalidResource`.
+    /// are `Malformed`.
     #[test]
     fn test_refusals() {
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("no `ema_model`")
             .assert_err(&read_pytorch_object_attribute(
                 &testdata!("yolo/toy_v8_det.pt"),
                 "ema_model",
                 "names",
             ));
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("not a zip archive")
             .assert_err(&read_pytorch_object_attribute(
                 &testdata!("yolo/toy_v8_det.safetensors"),

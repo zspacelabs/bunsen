@@ -46,14 +46,14 @@ impl ImageLabelSet {
     /// See the [errors convention](crate::errors#convention-try_x-and-x).
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for an empty
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for an empty
     /// synset list, a blank synset line, a lemma line without a tab, or a
     /// synset the lemma table does not name.
     pub fn try_parse(
         synsets: &str,
         lemmas: Option<&str>,
     ) -> BunsenResult<Self> {
-        let invalid = |message: String| BunsenError::invalid_resource(message);
+        let invalid = |message: String| BunsenError::malformed(message);
         let synsets: Vec<String> = synsets.lines().map(str::to_string).collect();
         if synsets.is_empty() {
             return Err(invalid("an empty synset list".to_string()));
@@ -90,16 +90,14 @@ impl ImageLabelSet {
     /// id, with no lemmas (`COCO`'s `person`, `bicycle`, …).
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// for no names, or a blank name.
     pub fn try_from_names(names: Vec<String>) -> BunsenResult<Self> {
         if names.is_empty() {
-            return Err(BunsenError::invalid_resource("an empty class-name list"));
+            return Err(BunsenError::malformed("an empty class-name list"));
         }
         if let Some(i) = names.iter().position(|n| n.trim().is_empty()) {
-            return Err(BunsenError::invalid_resource(format!(
-                "a blank class name at {i}"
-            )));
+            return Err(BunsenError::malformed(format!("a blank class name at {i}")));
         }
         Ok(Self {
             synsets: names,
@@ -270,11 +268,11 @@ mod tests {
     }
 
     /// A refusal names the flaw: an empty synset list, a blank synset line, a
-    /// lemma line without a tab, and a synset with no lemmas are each an
-    /// `InvalidResource`.
+    /// lemma line without a tab, and a synset with no lemmas are each a
+    /// `Malformed`.
     #[test]
     fn test_try_parse_rejects_bad_files() {
-        let invalid = || ErrorMatcher::invalid_resource();
+        let invalid = || ErrorMatcher::malformed();
         invalid()
             .message_contains("an empty synset list")
             .assert_err(&ImageLabelSet::try_parse("", None));
@@ -290,7 +288,7 @@ mod tests {
     }
 
     /// A bad label file's refusal is framed with the file's path; a missing
-    /// file is a `Lookup` refusal.
+    /// file is an `Absent` refusal.
     #[test]
     fn test_try_from_files_frames_the_file() {
         let dir = tempfile::tempdir().unwrap();
@@ -298,10 +296,10 @@ mod tests {
         std::fs::write(&synsets, "n1\n").unwrap();
         let lemmas = dir.path().join("lemmas.txt");
         std::fs::write(&lemmas, "n2\ttwo\n").unwrap();
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .frame_contains("synsets.txt")
             .assert_err(&ImageLabelSet::try_from_files(&synsets, Some(&lemmas)));
-        ErrorMatcher::lookup().assert_err(&ImageLabelSet::try_from_files(
+        ErrorMatcher::absent().assert_err(&ImageLabelSet::try_from_files(
             dir.path().join("missing"),
             None::<&Path>,
         ));

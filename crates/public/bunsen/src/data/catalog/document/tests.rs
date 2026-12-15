@@ -2,7 +2,10 @@ use serde_json::Value;
 
 use super::*;
 use crate::{
-    errors::testing::ErrorMatcher,
+    errors::{
+        BunsenBlame,
+        testing::ErrorMatcher,
+    },
     support::testing::expect_variant,
 };
 
@@ -91,7 +94,8 @@ shards:
 #[test]
 fn test_unknown_fields_are_refused() {
     let unknown_field = "f: { $kind: facet, $description: \"d\", $extra: 1 }\n";
-    ErrorMatcher::policy()
+    ErrorMatcher::constraint()
+        .blame(BunsenBlame::User)
         .message_contains("`f`: facet: unknown field `$extra`")
         .assert_err(&BunsenCatalog::from_yaml(unknown_field));
 }
@@ -100,7 +104,8 @@ fn test_unknown_fields_are_refused() {
 #[test]
 fn test_unknown_kinds_are_refused() {
     let unknown_kind = "f: { $kind: family, $description: \"d\" }\n";
-    ErrorMatcher::policy()
+    ErrorMatcher::constraint()
+        .blame(BunsenBlame::User)
         .message_eq("`f`: `family` is not a kind (parse)")
         .assert_err(&BunsenCatalog::from_yaml(unknown_kind));
 }
@@ -232,7 +237,8 @@ fn test_an_editor_reads_changes_and_writes_a_tree() {
     assert!(node.get("qwen").is_some_and(OrderedNode::is_entry));
     let yaml = node.to_yaml().unwrap();
     assert_eq!(OrderedNode::from_yaml(&yaml).unwrap(), node);
-    ErrorMatcher::policy()
+    ErrorMatcher::constraint()
+        .blame(BunsenBlame::User)
         .message_contains("duplicate mapping key")
         .assert_err(&OrderedNode::from_yaml("a: 1\na: 2\n"));
 }
@@ -264,10 +270,12 @@ fn test_an_ordered_node_is_edited_in_place() {
     assert_eq!(build.string_field("name").unwrap(), "x");
     assert_eq!(build.string_opt("absent").unwrap(), None);
     assert_eq!(build.u64_opt("size").unwrap(), Some(3));
-    ErrorMatcher::policy()
+    ErrorMatcher::constraint()
+        .blame(BunsenBlame::User)
         .message_contains("`size` is a string")
         .assert_err(&build.string_field("size"));
-    ErrorMatcher::policy()
+    ErrorMatcher::constraint()
+        .blame(BunsenBlame::User)
         .message_contains("`name` is a whole number")
         .assert_err(&build.u64_opt("name"));
     assert!(build.take("name").is_some());

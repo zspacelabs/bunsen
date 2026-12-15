@@ -91,7 +91,7 @@ impl YoloClassifierContractConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a scale of no
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a scale of no
     /// width, no depth or no cap, nested units on a generation without them,
     /// or no classes; as the structure's validation.
     pub fn try_to_conv_net(&self) -> BunsenResult<ConvNetStructureConfig> {
@@ -235,21 +235,21 @@ mod tests {
     }
 
     /// A scale of no width, nested units on `YOLOv8`, or no classes, is
-    /// `Illegal`.
+    /// `Constraint`.
     #[test]
     fn test_illegal_policies() {
         let config = |scale| YoloClassifierContractConfig::new(YoloGeneration::V8, scale);
-        ErrorMatcher::illegal()
-            .constraint("YoloClassifierContractConfig", "scale")
+        ErrorMatcher::constraint()
+            .constraint_on("YoloClassifierContractConfig", "scale")
             .assert_err(&config(YoloScaleConfig::new(0.33, 0.0, 1024)).try_to_structure());
-        ErrorMatcher::illegal()
-            .constraint("YoloClassifierContractConfig", "scale")
+        ErrorMatcher::constraint()
+            .constraint_on("YoloClassifierContractConfig", "scale")
             .assert_err(
                 &config(YoloScaleConfig::new(0.33, 0.25, 1024).with_nested_units(true))
                     .try_to_structure(),
             );
-        ErrorMatcher::illegal()
-            .constraint("YoloClassifierContractConfig", "num_classes")
+        ErrorMatcher::constraint()
+            .constraint_on("YoloClassifierContractConfig", "num_classes")
             .assert_err(
                 &config(YoloScaleConfig::new(0.33, 0.25, 1024))
                     .with_num_classes(0)
@@ -278,8 +278,8 @@ mod tests {
             .collect();
         assert_close_to_vec(&rates, &[0.0, 0.02, 0.04, 0.06, 0.08, 0.1], 1e-12);
 
-        ErrorMatcher::illegal()
-            .constraint("ConvNetModel", "options")
+        ErrorMatcher::constraint()
+            .constraint_on("ConvNetModel", "options")
             .assert_err(&model.try_with_stochastic_drop_block(0.1));
     }
 }

@@ -22,7 +22,7 @@ use crate::{
 /// classes (0 for a headless tower), its pool, and its input size.
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for an
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for an
 /// architecture the kit has no architecture class of, a pool other than the
 /// class token's or the patch tokens' mean, or an input that isn't square or
 /// has other channels than the architecture's.
@@ -36,7 +36,7 @@ pub fn xcit_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<XCiT
 /// architecture's geometry is its template class's, in the catalog.
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a setting
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a setting
 /// the kit can't take.
 pub fn with_xcit_timm_config(
     mut contract: XCiTContractConfig,

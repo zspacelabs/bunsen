@@ -3,7 +3,7 @@ use burn::prelude::Shape;
 
 use crate::errors::{
     BunsenError,
-    BunsenErrorKind,
+    BunsenErrorCategory,
     BunsenResult,
     ParseError,
 };
@@ -28,7 +28,7 @@ pub fn shape_to_xml_attr(shape: &Shape) -> String {
 ///
 /// # Errors
 ///
-/// [`Illegal`](BunsenErrorKind::Illegal), with a [`ParseError`] cause, if a
+/// [`Constraint`](BunsenErrorCategory::Constraint), with a [`ParseError`] cause, if a
 /// part is not a `usize`.
 pub fn shape_from_xml_attr(val: &str) -> BunsenResult<Shape> {
     Ok(val
@@ -37,7 +37,7 @@ pub fn shape_from_xml_attr(val: &str) -> BunsenResult<Shape> {
         .collect::<Result<Vec<usize>, _>>()
         .map_err(|e| {
             BunsenError::from_cause(
-                BunsenErrorKind::Illegal,
+                BunsenErrorCategory::Constraint,
                 ParseError::new("shape attribute").input(val).with_source(e),
             )
         })?
@@ -62,13 +62,13 @@ mod tests {
         assert_eq!(shape_from_xml_attr("2 3 4").unwrap(), Shape::new([2, 3, 4]));
     }
 
-    /// `shape_from_xml_attr` refuses a non-integer dim as `Illegal` with a
+    /// `shape_from_xml_attr` refuses a non-integer dim as `Constraint` with a
     /// `ParseError` cause, quoting the attribute.
     #[test]
     fn test_shape_from_xml_attr_rejects_non_usize() {
         use crate::errors::testing::ErrorMatcher;
 
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_eq("cannot parse shape attribute \"2 x\": invalid digit found in string")
             .has_cause::<ParseError>()
             .assert_err(&shape_from_xml_attr("2 x"));

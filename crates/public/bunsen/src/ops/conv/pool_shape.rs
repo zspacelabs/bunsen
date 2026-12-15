@@ -182,8 +182,8 @@ mod tests {
             ((4, 5, 1, 1), "input_size"),
         ] {
             let (size, kernel, stride, dilation) = args;
-            ErrorMatcher::illegal()
-                .constraint("try_pool1d_output_size", field)
+            ErrorMatcher::constraint()
+                .constraint_on("try_pool1d_output_size", field)
                 .assert_err(&try_pool1d_output_size(
                     size,
                     kernel,
@@ -212,8 +212,8 @@ mod tests {
         // SAME pads for the undilated kernel, which the dilated window
         // outgrows.
         assert_eq!(resolution(PaddingConfig2d::Same, [2, 2]), [3, 3]);
-        ErrorMatcher::illegal()
-            .constraint("try_pool1d_output_size", "stride")
+        ErrorMatcher::constraint()
+            .constraint_on("try_pool1d_output_size", "stride")
             .assert_err(&try_pool_output_resolution(
                 [8, 8],
                 [2, 2],

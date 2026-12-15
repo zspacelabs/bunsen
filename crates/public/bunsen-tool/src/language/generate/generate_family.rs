@@ -5,6 +5,7 @@ use std::sync::Arc;
 use bunsen::{
     data::builds::KitFactory,
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
     },
@@ -102,10 +103,11 @@ impl ModelTask for LanguageGenerateTask {
         if family.generates() {
             Ok(())
         } else {
-            Err(BunsenError::policy(format!(
+            Err(BunsenError::constraint(format!(
                 "--family {}: its checkpoints chat, and do not continue text",
                 family.name()
-            )))
+            ))
+            .with_blame(BunsenBlame::User))
         }
     }
 }
@@ -115,13 +117,12 @@ impl ModelTask for LanguageGenerateTask {
 /// and its generation policy (its stop tokens and sampling).
 ///
 /// # Errors
-/// [`InvalidResource`](bunsen::errors::BunsenErrorKind::InvalidResource)
+/// [`Malformed`](bunsen::errors::BunsenErrorCategory::Malformed)
 /// for a checkpoint without its tokenizer files or a stop token; as the
 /// tokenizer.
 pub fn text_model(model: Arc<dyn DynCachedLm>) -> BunsenResult<Arc<ChatModel>> {
-    let missing = |what: &str| {
-        bunsen::errors::BunsenError::invalid_resource(format!("a checkpoint without {what}"))
-    };
+    let missing =
+        |what: &str| bunsen::errors::BunsenError::malformed(format!("a checkpoint without {what}"));
     let tokenizer = BunsenTokenizer::from_files(
         model
             .file(TOKENIZER)

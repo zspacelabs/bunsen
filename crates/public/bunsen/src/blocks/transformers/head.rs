@@ -414,7 +414,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_vocab_within_rows() {
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("vocab")
             .assert_err(
                 &LmHeadConfig::new(4, 12)

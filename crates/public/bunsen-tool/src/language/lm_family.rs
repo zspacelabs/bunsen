@@ -184,7 +184,7 @@ impl LmFamily {
     /// missing.
     ///
     /// # Errors
-    /// [`Internal`](bunsen::errors::BunsenErrorKind::Internal) for a family
+    /// [`Invariant`](bunsen::errors::BunsenErrorCategory::Invariant) for a family
     /// without a kit.
     fn entry_for<'k>(
         kits: &'k [Box<dyn LmKitFactory>],
@@ -195,7 +195,7 @@ impl LmFamily {
         }
         Ok(kits
             .first()
-            .ok_or_else(|| BunsenError::internal("a family without a kit"))?
+            .ok_or_else(|| BunsenError::invariant("a family without a kit"))?
             .as_ref())
     }
 
@@ -276,7 +276,7 @@ impl LmFamily {
 ///
 /// # Errors
 /// As the lookup and resolving the row's presets;
-/// [`InvalidResource`](bunsen::errors::BunsenErrorKind::InvalidResource)
+/// [`Malformed`](bunsen::errors::BunsenErrorCategory::Malformed)
 /// for a row with no template.
 pub fn require_template(
     kit: &dyn KitFactory,

@@ -106,7 +106,7 @@ impl CausalConvNext1dMeta for CausalConvNext1dConfig {
 
 impl ModuleInit<CausalConvNext1d> for CausalConvNext1dConfig {
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a kernel of
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a kernel of
     /// fewer than 2 taps.
     fn try_init(
         &self,
@@ -435,12 +435,12 @@ mod tests {
         }
     }
 
-    /// A one-tap kernel is `Illegal`: a causal ConvNeXt block needs a kernel of
-    /// at least two taps.
+    /// A one-tap kernel is `Constraint`: a causal ConvNeXt block needs a kernel
+    /// of at least two taps.
     #[test]
     #[serial]
     fn test_refuses_one_tap() {
-        ErrorMatcher::illegal().assert_err(
+        ErrorMatcher::constraint().assert_err(
             &CausalConvNext1dConfig::new(4, 8)
                 .with_kernel(1)
                 .try_init(&cpu_device()),

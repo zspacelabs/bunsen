@@ -94,7 +94,7 @@ impl ConstructInit for Qwen3TtsConstructConfig {
     }
 
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// resource set without every part, or with a checkpoint that is not
     /// safetensors.
     fn for_resource_set(map: &ResourceSet) -> BunsenResult<Self> {
@@ -153,18 +153,18 @@ impl ConstructInit for Qwen3TtsConstructConfig {
         };
         let instruction = match build.and_then(|b| b.tag("instruction")) {
             Some(value) => value.as_bool().ok_or_else(|| {
-                BunsenError::invalid_resource(format!("the `instruction` tag is {value}"))
+                BunsenError::malformed(format!("the `instruction` tag is {value}"))
             })?,
             None => model_type.takes_instruction()?,
         };
         let mut language_tags = BTreeMap::new();
         if let Some(value) = build.and_then(|b| b.tag("language_keys")) {
             let map = value.as_object().ok_or_else(|| {
-                BunsenError::invalid_resource(format!("the `language_keys` tag is {value}"))
+                BunsenError::malformed(format!("the `language_keys` tag is {value}"))
             })?;
             for (key, tag) in map {
                 let tag = tag.as_str().ok_or_else(|| {
-                    BunsenError::invalid_resource(format!("`language_keys.{key}` is {tag}"))
+                    BunsenError::malformed(format!("`language_keys.{key}` is {tag}"))
                 })?;
                 language_tags.insert(key.clone(), BunsenLanguageTag::parse(tag)?);
             }
@@ -267,7 +267,7 @@ mod tests {
                 .placement,
             Qwen3TtsTextPlacement::Interleaved
         );
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_contains("no preset")
             .assert_err(&policy(&format!("{row}[fast]")));
     }

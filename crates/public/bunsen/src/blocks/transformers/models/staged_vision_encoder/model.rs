@@ -163,7 +163,7 @@ impl StagedVisionEncoderStructureConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for no stages; a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for no stages; a
     /// merge over another grid than the one before it, or from another
     /// width; a stage whose blocks are not its merge's width (or the patch
     /// embedding's); a window block over another grid than its stage's; a

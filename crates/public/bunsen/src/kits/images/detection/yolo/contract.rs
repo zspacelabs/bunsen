@@ -238,8 +238,8 @@ impl ToStructureConfig for YoloDetectorContractConfig {
     ///
     /// # Errors
     ///
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
-    /// generation without a detection table yet; [`Illegal`](crate::errors::BunsenErrorKind::Illegal)
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
+    /// generation without a detection table yet; [`Constraint`](crate::errors::BunsenErrorCategory::Constraint)
     /// for a scale of no width, no depth or no cap, nested units, no classes,
     /// no bins or no mask coefficients; masks on a generation before `YOLO26`
     /// (their prototype branch is not lowered yet) are `Unsupported`; as the
@@ -736,8 +736,8 @@ mod tests {
             )
         };
         // YOLO26 emits its distances directly; the others bin them.
-        ErrorMatcher::illegal()
-            .constraint("YoloDetectorContractConfig", "bins")
+        ErrorMatcher::constraint()
+            .constraint_on("YoloDetectorContractConfig", "bins")
             .assert_err(
                 &YoloDetectorContractConfig {
                     generation: YoloGeneration::V26,
@@ -745,17 +745,17 @@ mod tests {
                 }
                 .try_to_structure(),
             );
-        ErrorMatcher::illegal()
-            .constraint("YoloDetectorContractConfig", "bins")
+        ErrorMatcher::constraint()
+            .constraint_on("YoloDetectorContractConfig", "bins")
             .assert_err(&v8().with_bins(1).try_to_structure());
-        ErrorMatcher::illegal()
-            .constraint("YoloDetectorContractConfig", "num_classes")
+        ErrorMatcher::constraint()
+            .constraint_on("YoloDetectorContractConfig", "num_classes")
             .assert_err(&v8().with_num_classes(0).try_to_structure());
-        ErrorMatcher::illegal()
-            .constraint("YoloDetectorContractConfig", "bins")
+        ErrorMatcher::constraint()
+            .constraint_on("YoloDetectorContractConfig", "bins")
             .assert_err(&v8().with_bins(0).try_to_structure());
-        ErrorMatcher::illegal()
-            .constraint("YoloDetectorContractConfig", "scale")
+        ErrorMatcher::constraint()
+            .constraint_on("YoloDetectorContractConfig", "scale")
             .assert_err(
                 &YoloDetectorContractConfig {
                     scale: YoloScaleConfig::new(0.33, 0.25, 1024).with_nested_units(true),
@@ -767,8 +767,8 @@ mod tests {
         ErrorMatcher::unsupported()
             .message_contains("only YOLO26")
             .assert_err(&v8().with_mask_coefficients(Some(32)).try_to_structure());
-        ErrorMatcher::illegal()
-            .constraint("YoloDetectorContractConfig", "mask_coefficients")
+        ErrorMatcher::constraint()
+            .constraint_on("YoloDetectorContractConfig", "mask_coefficients")
             .assert_err(
                 &build_geometry::<YoloDetectorContractConfig>("ultralytics/yolo26n")
                     .unwrap()

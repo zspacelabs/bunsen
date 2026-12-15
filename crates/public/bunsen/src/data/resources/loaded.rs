@@ -63,7 +63,7 @@ impl LoadedResourceSet {
     /// The path of the resource called `key`.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup), with a
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent), with a
     /// [`LookupError`](crate::errors::LookupError) naming the keys there
     /// are, under a frame naming the resource set.
     pub fn expect(
@@ -117,7 +117,7 @@ impl LoadedResourceSet {
     /// already at a part's place is replaced.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if two parts
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if two parts
     /// would land under one file name: the resource set is declared wrong.
     /// An `io::Error` sorted by [`sys_at`], naming the path, if the directory
     /// cannot be made or a file in the way removed; as [`link_or_copy`] if a
@@ -136,7 +136,7 @@ impl LoadedResourceSet {
                 .map(|r| r.file.as_str())
                 .unwrap_or_else(|| key);
             if let Some(other) = placed.insert(file, key) {
-                return Err(BunsenError::illegal(format!(
+                return Err(BunsenError::constraint(format!(
                     "{key} and {other} would both land as {file:?}"
                 ))
                 .context(&self.map.name));
@@ -217,13 +217,13 @@ mod tests {
         );
     }
 
-    /// `expect` of a missing key is a `Lookup` naming the set and the keys
+    /// `expect` of a missing key is an `Absent` naming the set and the keys
     /// there are; an empty set names none.
     #[test]
     fn test_expect_names_the_keys_there_are() {
         let loaded = loaded();
         let err = loaded.expect("config").unwrap_err();
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .cause(predicate("a missing \"config\"", |c: &LookupError| {
                 c.key == "config" && c.candidates == ["checkpoint", "vocabulary"]
             }))
@@ -237,7 +237,7 @@ mod tests {
             map: ResourceSet::new("empty"),
             parts: BTreeMap::new(),
         };
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_eq("no resource \"x\"")
             .frame_contains("empty")
             .assert_err(&empty.expect("x"));
@@ -302,7 +302,7 @@ mod tests {
                 })
                 .collect(),
         };
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("same.bin")
             .frame_contains("clash")
             .assert_err(&clash.materialize(dir.path().join("clash")));

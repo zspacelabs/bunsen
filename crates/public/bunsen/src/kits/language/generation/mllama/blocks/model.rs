@@ -114,7 +114,7 @@ impl MllamaConfig {
     /// [`MLLAMA_EXTRA_EMBEDDINGS`] rows past the vocabulary.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, for a cross layer past the last layer; as
     /// the Llama's lowering.
     pub fn text_structure(&self) -> BunsenResult<LmDecoderStructureConfig> {
@@ -143,7 +143,7 @@ impl MllamaConfig {
 impl ModuleInit<Mllama> for MllamaConfig {
     /// # Errors
     /// As [`text_structure`](MllamaConfig::text_structure), and the parts'
-    /// own builds; [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for
+    /// own builds; [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for
     /// an image token outside the embedding.
     fn try_init(
         &self,
@@ -354,7 +354,7 @@ mod tests {
     /// is refused.
     #[test]
     fn test_refusals() {
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("cross_layers")
             .assert_err(
                 &MllamaConfig {
@@ -363,7 +363,7 @@ mod tests {
                 }
                 .text_structure(),
             );
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("image token")
             .assert_err(&ModuleInit::<Mllama>::try_init(
                 &MllamaConfig {

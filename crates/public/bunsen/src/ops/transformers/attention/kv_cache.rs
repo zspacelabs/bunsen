@@ -289,7 +289,7 @@ impl KVCacheMeta for KVCacheConfig {
 /// first write, in that write's dtype.
 ///
 /// # Errors
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when `chunk_size`
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) when `chunk_size`
 /// is 0, `seq_len` exceeds `max_seq_len`, `layer_windows` is neither empty
 /// nor one entry per layer, or a window is 0.
 impl ModuleInit<KVCache> for KVCacheConfig {
@@ -1530,7 +1530,7 @@ mod tests {
     fn test_config_refuses_disagreeing_fields() {
         let device = cpu_device();
         let illegal = |config: KVCacheConfig, message: &str| {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .display(text::eq(message))
                 .assert_err(&config.try_init(&device));
         };

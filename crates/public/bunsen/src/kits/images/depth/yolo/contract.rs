@@ -134,9 +134,9 @@ impl ToStructureConfig for YoloDepthEstimatorContractConfig {
     ///
     /// # Errors
     ///
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// generation before `YOLO26` (none released a depth estimator);
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a scale of no
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a scale of no
     /// width, no depth or no cap, or a head width that is not a positive
     /// multiple of 4; as the structure's validation.
     ///
@@ -302,14 +302,14 @@ mod tests {
         }
         let v26 = YoloDepthEstimatorContractConfig::new(YoloGeneration::V26, scale);
         for width in [0, 30] {
-            ErrorMatcher::illegal()
-                .constraint("YoloDepthEstimatorContractConfig", "head_width")
+            ErrorMatcher::constraint()
+                .constraint_on("YoloDepthEstimatorContractConfig", "head_width")
                 .assert_err(&v26.clone().with_head_width(width).try_to_structure());
         }
         let mut no_width = v26;
         no_width.scale = YoloScaleConfig::new(0.0, 0.25, 1024);
-        ErrorMatcher::illegal()
-            .constraint("YoloDepthEstimatorContractConfig", "scale")
+        ErrorMatcher::constraint()
+            .constraint_on("YoloDepthEstimatorContractConfig", "scale")
             .assert_err(&no_width.try_to_structure());
     }
 }

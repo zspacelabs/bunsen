@@ -65,7 +65,7 @@ pub trait PyramidMapHeadMeta {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause: no levels.
     fn try_out_channels(&self) -> BunsenResult<usize> {
         let finest =
@@ -194,7 +194,7 @@ impl PyramidMapHeadConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause naming the part.
     pub fn try_validate(&self) -> BunsenResult<()> {
         const OWNER: &str = "PyramidMapHeadConfig";
@@ -617,7 +617,7 @@ mod tests {
     /// No levels; more collapse steps than coarser levels; a refine, `pre`
     /// or `post` on the wrong channels or striding; a collapse step not to
     /// the finest level's channels; an inexact upsample or collapse
-    /// resample, or one on the wrong channels, are `Illegal`.
+    /// resample, or one on the wrong channels, are `Constraint`.
     #[test]
     fn test_illegal() {
         let with = |f: fn(&mut PyramidMapHeadConfig)| {
@@ -625,8 +625,9 @@ mod tests {
             f(&mut config);
             config.try_validate()
         };
-        let illegal =
-            |field: &'static str| ErrorMatcher::illegal().constraint("PyramidMapHeadConfig", field);
+        let illegal = |field: &'static str| {
+            ErrorMatcher::constraint().constraint_on("PyramidMapHeadConfig", field)
+        };
         illegal("in_channels").assert_err(&with(|c| c.in_channels.clear()));
         illegal("collapse").assert_err(&with(|c| c.in_channels.truncate(2)));
         illegal("collapse[1].refine").assert_err(&with(|c| c.collapse[1] = collapse([7, 4], 4)));

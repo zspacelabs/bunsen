@@ -345,7 +345,7 @@ mod tests {
 
     /// The plain forms compute the output size; the `try_` forms refuse a zero
     /// stride, an input smaller than the kernel, or mismatched lengths, as
-    /// `Illegal`.
+    /// `Constraint`.
     #[test]
     fn test_conv_output_refusals() {
         use crate::errors::testing::ErrorMatcher;
@@ -359,14 +359,14 @@ mod tests {
             conv_output_shape_dyn(&[8, 6], &[3, 3], &[2, 1], &[1, 0], &[1, 1]),
             [4, 4]
         );
-        ErrorMatcher::illegal()
-            .constraint("try_conv1d_output_size", "stride")
+        ErrorMatcher::constraint()
+            .constraint_on("try_conv1d_output_size", "stride")
             .assert_err(&try_conv1d_output_size(8, 3, 0, 0, 1));
-        ErrorMatcher::illegal()
-            .constraint("try_conv1d_output_size", "input_size")
+        ErrorMatcher::constraint()
+            .constraint_on("try_conv1d_output_size", "input_size")
             .assert_err(&try_conv1d_output_size(2, 5, 1, 0, 1));
-        ErrorMatcher::illegal()
-            .constraint("try_conv1d_output_size", "input_size")
+        ErrorMatcher::constraint()
+            .constraint_on("try_conv1d_output_size", "input_size")
             .assert_err(&try_conv_output_shape(
                 [8, 2],
                 [3, 5],
@@ -374,8 +374,8 @@ mod tests {
                 [0, 0],
                 [1, 1],
             ));
-        ErrorMatcher::illegal()
-            .constraint("try_conv_output_shape_dyn", "stride")
+        ErrorMatcher::constraint()
+            .constraint_on("try_conv_output_shape_dyn", "stride")
             .assert_err(&try_conv_output_shape_dyn(&[8], &[3], &[1, 1], &[0], &[1]));
     }
 

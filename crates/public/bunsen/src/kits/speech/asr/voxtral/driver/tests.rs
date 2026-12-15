@@ -129,6 +129,6 @@ fn test_text() {
     let (device, _memory) = guarded_performance_device();
     let engine = VoxtralEngine::new(Arc::new(toy_construct(&device))).unwrap();
     assert_eq!(engine.text(&[4, 8, 3, 9]).unwrap().as_deref(), Some(" a b"));
-    ErrorMatcher::invalid_resource().assert_err(&engine.text(&[-1]));
-    ErrorMatcher::invalid_resource().assert_err(&engine.text(&[45]));
+    ErrorMatcher::malformed().assert_err(&engine.text(&[-1]));
+    ErrorMatcher::malformed().assert_err(&engine.text(&[45]));
 }

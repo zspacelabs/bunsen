@@ -107,7 +107,7 @@ impl ModuleInit<LocalPatchInteraction> for LocalPatchInteractionConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a zero width
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a zero width
     /// or an even kernel; as the activation's and the norm's `try_init`.
     fn try_init(
         &self,
@@ -234,7 +234,7 @@ impl ModuleInit<CrossCovarianceBlock> for CrossCovarianceBlockConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a local
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a local
     /// interaction or feed-forward of another width than the attention's; as
     /// each part's `try_init`.
     fn try_init(
@@ -350,7 +350,7 @@ impl ModuleInit<CrossCovarianceStack> for CrossCovarianceStackConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for no blocks, or
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for no blocks, or
     /// blocks of different widths; as each block's `try_init`.
     fn try_init(
         &self,
@@ -492,7 +492,7 @@ mod tests {
     }
 
     /// A zero width, an even kernel, parts of other widths than the
-    /// attention's, no blocks, and blocks of different widths are `Illegal`;
+    /// attention's, no blocks, and blocks of different widths are `Constraint`;
     /// the stack keeps its input's shape.
     #[test]
     fn test_cross_covariance_refusals() {
@@ -504,7 +504,7 @@ mod tests {
                 "kernel_size",
             ),
         ] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains(field)
                 .assert_err(&config.try_init(&device));
         }
@@ -513,7 +513,7 @@ mod tests {
         let mut narrow_mlp = block(16);
         narrow_mlp.mlp = block(8).mlp;
         for (config, field) in [(narrow_local, "local"), (narrow_mlp, "mlp")] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains(field)
                 .assert_err(&config.try_init(&device));
         }
@@ -521,7 +521,7 @@ mod tests {
             CrossCovarianceStackConfig::new(alloc::vec![]),
             CrossCovarianceStackConfig::new(alloc::vec![block(16), block(8)]),
         ] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains("layers")
                 .assert_err(&config.try_init(&device));
         }

@@ -104,24 +104,24 @@ fn test_release_section() {
     let mut bad = mirror.clone();
     bad.num_mel_bins = 64;
     // The front end and the network disagree.
-    ErrorMatcher::illegal()
-        .constraint("Zonos3SpeakerEncoderConfig", "front_end.num_mel_bins")
+    ErrorMatcher::constraint()
+        .constraint_on("Zonos3SpeakerEncoderConfig", "front_end.num_mel_bins")
         .message_contains("front_end.num_mel_bins (64) must be == feat_dim (80)")
         .assert_err(&bad.speaker_config());
     let mut bad = mirror.clone();
     bad.stages[1][0][1] = 48;
     // A block that is not c_in * stride_f; its output width, checked first,
     // is off too.
-    ErrorMatcher::illegal()
-        .constraint("Zonos3SpeakerEncoderConfig", "stages")
+    ErrorMatcher::constraint()
+        .constraint_on("Zonos3SpeakerEncoderConfig", "stages")
         .message_contains("block 1.0")
         .message_contains("an output width of 1920, not 2560")
         .assert_err(&bad.speaker_config());
     let mut bad = mirror;
     bad.hidden_dim = 66;
     // Heads that do not divide.
-    ErrorMatcher::illegal()
-        .constraint("Zonos3SpeakerEncoderConfig", "hidden_dim")
+    ErrorMatcher::constraint()
+        .constraint_on("Zonos3SpeakerEncoderConfig", "hidden_dim")
         .message_contains("66 is not a multiple of heads (4)")
         .assert_err(&bad.speaker_config());
 }

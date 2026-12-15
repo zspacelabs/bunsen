@@ -214,7 +214,7 @@ impl ModuleInit<Whisper> for WhisperStructureConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, when the encoder's and the decoder's
     /// `d_model` differ, which a hand-edited structure can do;
     /// [`WhisperApiConfig`] never lowers to one.
@@ -511,7 +511,7 @@ mod tests {
         structure.decoder = WhisperTextDecoderConfig::new(16, 32, 12, 1).with_d_head(16);
 
         let bad: BunsenResult<Whisper> = structure.try_init(&device);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .has_cause::<ConstraintError>()
             .assert_err(&bad);
     }

@@ -188,7 +188,7 @@ impl Qwen3Asr {
     /// `[1, ids.len(), d_text]`.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when the prompt's
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) when the prompt's
     /// placeholders are not `n`.
     pub fn prompt_embeds(
         &self,
@@ -204,7 +204,7 @@ impl Qwen3Asr {
         );
         let placeholders = ids.iter().filter(|&&t| t == self.audio_token).count();
         if placeholders != n {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "a prompt with {placeholders} audio placeholders for {n} audio frames"
             )));
         }

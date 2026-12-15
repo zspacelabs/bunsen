@@ -51,10 +51,10 @@ pub fn load_resnet_tensors(
 ///
 /// # Errors
 /// As [`read_pytorch_tensors`](crate::data::formats::read_pytorch_tensors)
-/// reading the file: a missing or forbidden file is a
-/// [`Lookup`](crate::errors::BunsenErrorKind::Lookup), a file that is not a
-/// `PyTorch` checkpoint an
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource);
+/// reading the file: a missing or forbidden file is an
+/// [`Absent`](crate::errors::BunsenErrorCategory::Absent), a file that is not a
+/// `PyTorch` checkpoint a
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed);
 /// otherwise as [`load_resnet_tensors`], under a frame naming the file, and
 /// [`LoadPolicy::place`](crate::data::formats::LoadPolicy::place).
 #[cfg(feature = "cache")]

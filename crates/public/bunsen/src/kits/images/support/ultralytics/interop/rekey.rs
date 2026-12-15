@@ -107,7 +107,7 @@ pub type UltralyticsLayerTable = Vec<(usize, String, Rekey)>;
 ///
 /// # Errors
 ///
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
 /// resample in the fusion other than a nearest upsample
 /// ([`PyramidResampleConfig::nearest`]) or steps: a transposed conv, or
 /// another interpolation (no release has one).

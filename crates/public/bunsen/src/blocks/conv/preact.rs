@@ -55,7 +55,7 @@ impl NormActConfig {
     ///
     /// # Errors
     ///
-    /// As the norm's `try_init`; [`Illegal`](crate::errors::BunsenErrorKind::Illegal)
+    /// As the norm's `try_init`; [`Constraint`](crate::errors::BunsenErrorCategory::Constraint)
     /// for a last-axis norm
     /// ([`try_check_channels_first`](BunsenNormalizationConfig::try_check_channels_first)).
     pub fn try_init(
@@ -189,7 +189,7 @@ impl ModuleInit<PreActConv> for PreActConvConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a SAME-padded
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a SAME-padded
     /// conv with padding of its own; as the norm's `try_init`.
     fn try_init(
         &self,

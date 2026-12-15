@@ -139,7 +139,7 @@ pub struct ChatParts {
 /// one, else its family's.
 ///
 /// # Errors
-/// [`InvalidResource`](bunsen::errors::BunsenErrorKind::InvalidResource)
+/// [`Malformed`](bunsen::errors::BunsenErrorCategory::Malformed)
 /// when the checkpoint lacks `tokenizer.json` or `tokenizer_config.json`, or
 /// its policy names no chat template; as each file's reader.
 pub fn template_chat_parts(model: &dyn DynCachedLm) -> BunsenResult<ChatParts> {
@@ -187,15 +187,15 @@ pub fn unspelled(
     ))
 }
 
-/// An `InvalidResource` for a checkpoint without `what`.
+/// A `Malformed` for a checkpoint without `what`.
 pub(crate) fn missing(what: &str) -> BunsenError {
-    BunsenError::invalid_resource(format!("a checkpoint without {what}"))
+    BunsenError::malformed(format!("a checkpoint without {what}"))
 }
 
 /// The refusal of a checkpoint, `name`, none of whose presets names a chat
 /// template.
 pub fn no_chat_template(name: &str) -> BunsenError {
-    BunsenError::invalid_resource(format!(
+    BunsenError::malformed(format!(
         "{name} has no chat template: none of its presets names one (it is a pretrained model, \
          say); give one with `NAME{{generation: {{chat_template: ...}}}}`"
     ))
@@ -223,7 +223,7 @@ impl LmChat {
     /// A chat over `model`, through `parts`.
     ///
     /// # Errors
-    /// [`InvalidResource`](bunsen::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](bunsen::errors::BunsenErrorCategory::Malformed)
     /// when the generation policy names no stop token.
     pub fn new(
         model: Arc<dyn DynCachedLm>,

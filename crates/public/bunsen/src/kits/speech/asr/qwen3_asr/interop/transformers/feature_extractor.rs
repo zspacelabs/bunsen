@@ -85,11 +85,11 @@ impl Qwen3AsrFeatureExtractorMirror {
     /// ([`min_length`](Self::min_length), or the front end's default).
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming
     /// the field, for a feature extractor this front end is not: another
     /// type, padding other than zeros on the right, dither, or a hop or window
     /// that is not whole milliseconds;
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when `n_samples` or `nb_max_frames` disagree with the chunk.
     pub fn front_end_config(&self) -> BunsenResult<Qwen3AsrFrontEndConfig> {
         let unsupported = |what: String| Err(BunsenError::unsupported(what));
@@ -133,7 +133,7 @@ impl Qwen3AsrFeatureExtractorMirror {
             if let Some(stated) = stated
                 && stated != derived
             {
-                return Err(BunsenError::invalid_resource(format!(
+                return Err(BunsenError::malformed(format!(
                     "a feature extractor whose `{field}`, {stated}, is not its chunk's, {derived}"
                 )));
             }
@@ -152,14 +152,14 @@ impl Qwen3AsrFeatureExtractorMirror {
     /// count, and its audio chunk (`n_window`), when stated.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
     /// naming the field, when either is not the model's.
     pub fn check_model(
         &self,
         config: &Qwen3AsrConfig,
     ) -> BunsenResult<()> {
         let mismatch = |field: &str, stated: usize, model: usize| {
-            Err(BunsenError::invalid_resource(format!(
+            Err(BunsenError::malformed(format!(
                 "a feature extractor whose `{field}` is {stated}, for a model whose is {model}"
             )))
         };
@@ -298,7 +298,7 @@ mod tests {
                 .message_contains(field)
                 .assert_err(&mirror.front_end_config());
         }
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("nb_max_frames")
             .assert_err(
                 &Qwen3AsrFeatureExtractorMirror {
@@ -323,7 +323,7 @@ mod tests {
                 "n_window",
             ),
         ] {
-            ErrorMatcher::invalid_resource()
+            ErrorMatcher::malformed()
                 .message_contains(field)
                 .assert_err(&mirror.check_model(&qwen3_asr_0_6b()));
         }

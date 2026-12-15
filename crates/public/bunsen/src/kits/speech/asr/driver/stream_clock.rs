@@ -76,7 +76,7 @@ impl StreamClock {
     /// any audio has been placed against it.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// if `sample` is before the last anchor, or if `time` is not finite:
     /// anchors come from a capture clock, so a bad one is the clock's
     /// fault.
@@ -86,14 +86,14 @@ impl StreamClock {
         time: f64,
     ) -> BunsenResult<()> {
         if !time.is_finite() {
-            return Err(BunsenError::invalid_resource(format!(
+            return Err(BunsenError::malformed(format!(
                 "anchor time must be finite, got {time}"
             )));
         }
 
         let last = self.anchors.last().expect("never empty");
         if sample < last.sample {
-            return Err(BunsenError::invalid_resource(format!(
+            return Err(BunsenError::malformed(format!(
                 "anchors must not go backwards: sample {sample} after {}",
                 last.sample,
             )));
@@ -241,14 +241,14 @@ mod tests {
     }
 
     /// An anchor backwards in sample, or at a non-finite time, is refused as
-    /// `InvalidResource` and leaves no trace; a time going backwards is
+    /// `Malformed` and leaves no trace; a time going backwards is
     /// accepted and the samples stay ordered.
     #[test]
     fn test_anchors_stay_monotone() {
         let mut clock = StreamClock::uniform(16_000);
         clock.anchor(1_000, 1.0).unwrap();
 
-        let refused = ErrorMatcher::invalid_resource();
+        let refused = ErrorMatcher::malformed();
         refused.assert_err(&clock.anchor(999, 2.0)); // backwards in sample
         refused.assert_err(&clock.anchor(2_000, f64::NAN));
         refused.assert_err(&clock.anchor(2_000, f64::INFINITY));

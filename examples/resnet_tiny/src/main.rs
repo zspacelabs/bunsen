@@ -383,7 +383,7 @@ pub fn backend_main(args: &Args) -> BunsenResult<()> {
     /*
     let lr_scheduler = ExponentialLrSchedulerConfig::new(args.learning_rate, args.lr_gamma)
         .init()
-        .map_err(|e| BunsenError::illegal(e).context("initializing the learning rate scheduler"))?;
+        .map_err(|e| BunsenError::constraint(e).context("initializing the learning rate scheduler"))?;
      */
 
     // One cosine descent over the whole run.
@@ -391,7 +391,9 @@ pub fn backend_main(args: &Args) -> BunsenResult<()> {
     let total_iters = batches_per_epoch * args.num_epochs;
     let lr_scheduler = CosineAnnealingLrSchedulerConfig::new(args.learning_rate, total_iters)
         .init()
-        .map_err(|e| BunsenError::illegal(e).context("initializing the learning rate scheduler"))?;
+        .map_err(|e| {
+            BunsenError::constraint(e).context("initializing the learning rate scheduler")
+        })?;
 
     let training = SupervisedTraining::new(
         artifact_dir,

@@ -199,7 +199,7 @@ mod tests {
             .assert_approx_eq::<f32>(&alone.to_data(), Tolerance::absolute(1e-5));
     }
 
-    /// A subsampling whose width is not the blocks' `d_model` is `Illegal`.
+    /// A subsampling whose width is not the blocks' `d_model` is `Constraint`.
     #[test]
     fn test_widths_must_agree() {
         let config = ConformerEncoderConfig::new(
@@ -207,7 +207,7 @@ mod tests {
             ConformerBlockConfig::new(16, 2, 32, 5),
             2,
         );
-        ErrorMatcher::illegal().assert_err(&ModuleInit::<SubsampledEncoder>::try_init(
+        ErrorMatcher::constraint().assert_err(&ModuleInit::<SubsampledEncoder>::try_init(
             &config,
             &cpu_device(),
         ));

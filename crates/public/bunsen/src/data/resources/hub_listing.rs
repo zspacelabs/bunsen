@@ -13,7 +13,7 @@ use crate::{
     },
     errors::{
         BunsenError,
-        BunsenErrorKind,
+        BunsenErrorCategory,
         BunsenResult,
         ParseError,
         sys_at,
@@ -30,8 +30,8 @@ impl ResourceCache {
     /// As [`resolve`](Self::resolve) (a [`LookupError`](crate::errors::LookupError)
     /// cause of [`Unauthorized`](crate::errors::LookupProblem::Unauthorized)
     /// for a repo the Hub refuses an anonymous caller); a
-    /// [`Sys`](BunsenErrorKind::Sys) error for a cached copy that cannot be
-    /// opened; [`InvalidResource`](BunsenErrorKind::InvalidResource), with a
+    /// [`Sys`](BunsenErrorCategory::Sys) error for a cached copy that cannot be
+    /// opened; [`Malformed`](BunsenErrorCategory::Malformed), with a
     /// [`ParseError`] cause, for one that is not a listing.
     pub fn hub_listing(
         &self,
@@ -42,7 +42,7 @@ impl ResourceCache {
         let file = std::fs::File::open(path).map_err(sys_at("open", path))?;
         serde_json::from_reader(std::io::BufReader::new(file)).map_err(|e| {
             BunsenError::from_cause(
-                BunsenErrorKind::InvalidResource,
+                BunsenErrorCategory::Malformed,
                 ParseError::new("Hugging Face file listing")
                     .at(path.display())
                     .with_source(e),

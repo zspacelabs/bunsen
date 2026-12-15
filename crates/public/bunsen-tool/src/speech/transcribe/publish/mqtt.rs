@@ -16,6 +16,7 @@ use std::{
 };
 
 use bunsen::errors::{
+    BunsenBlame,
     BunsenError,
     BunsenResult,
 };
@@ -58,9 +59,10 @@ fn parse_broker(broker: &str) -> BunsenResult<(String, u16)> {
         None => broker,
         Some(("mqtt" | "tcp", rest)) => rest,
         Some((scheme, _)) => {
-            return Err(BunsenError::policy(format!(
+            return Err(BunsenError::constraint(format!(
                 "mqtt broker {broker}: `{scheme}://` is not supported; `mqtt://HOST[:PORT]`"
-            )));
+            ))
+            .with_blame(BunsenBlame::User));
         }
     };
     let rest = rest.trim_end_matches('/');
@@ -68,15 +70,17 @@ fn parse_broker(broker: &str) -> BunsenResult<(String, u16)> {
         Some((host, port)) => (
             host,
             port.parse().map_err(|_| {
-                BunsenError::policy(format!("mqtt broker {broker}: bad port {port:?}"))
+                BunsenError::constraint(format!("mqtt broker {broker}: bad port {port:?}"))
+                    .with_blame(BunsenBlame::User)
             })?,
         ),
         None => (rest, PORT),
     };
     if host.is_empty() {
-        return Err(BunsenError::policy(format!(
-            "mqtt broker {broker}: no host"
-        )));
+        return Err(
+            BunsenError::constraint(format!("mqtt broker {broker}: no host"))
+                .with_blame(BunsenBlame::User),
+        );
     }
     Ok((host.to_string(), port))
 }
@@ -103,15 +107,18 @@ impl MqttSink {
     /// Connects to `config`'s broker.
     ///
     /// # Errors
-    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for a broker that
-    /// does not parse, or a `QoS` past 2.
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// for a broker that does not parse, or a `QoS` past 2.
     pub fn open(config: MqttConfig) -> BunsenResult<Self> {
         let (host, port) = parse_broker(&config.broker)?;
         let qos = match config.qos {
             0 => QoS::AtMostOnce,
             1 => QoS::AtLeastOnce,
             2 => QoS::ExactlyOnce,
-            n => return Err(BunsenError::policy(format!("mqtt qos {n}: 0, 1 or 2"))),
+            n => {
+                return Err(BunsenError::constraint(format!("mqtt qos {n}: 0, 1 or 2"))
+                    .with_blame(BunsenBlame::User));
+            }
         };
         let id = config
             .client_id

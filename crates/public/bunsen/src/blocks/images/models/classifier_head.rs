@@ -76,7 +76,7 @@ impl ModuleInit<ClassifierHead> for ClassifierHeadConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a zero
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a zero
     /// width, a norm on a distilled head, or a dropout that is not a
     /// probability.
     fn try_init(
@@ -409,13 +409,13 @@ mod tests {
         );
     }
 
-    /// A head is `Illegal` with no input features, a drop rate past one, or a
-    /// distilled head with an `fc_norm`.
+    /// A head is `Constraint` with no input features, a drop rate past one, or
+    /// a distilled head with an `fc_norm`.
     #[test]
     fn test_illegal_heads() {
         let device = cpu_device();
         let illegal = |config: ClassifierHeadConfig| {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .assert_err(&ModuleInit::<ClassifierHead>::try_init(&config, &device));
         };
         illegal(ClassifierHeadConfig::new(0, 3));

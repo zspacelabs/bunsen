@@ -45,7 +45,7 @@ impl VoxtralTranscript {
     /// tokens dropped, split into words at each `[STREAMING_WORD]`.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// if a text id is outside the vocabulary.
     pub fn parse(
         ids: Vec<i64>,

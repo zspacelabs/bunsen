@@ -41,8 +41,9 @@ use crate::{
         support::not_found,
     },
     errors::{
+        BunsenBlame,
         BunsenError,
-        BunsenErrorKind,
+        BunsenErrorCategory,
         BunsenResult,
         LookupError,
         ResultContext,
@@ -92,8 +93,8 @@ use crate::{
 /// - A provider's "not here" is `Ok(None)`, and the search moves on. Any error
 ///   a provider returns aborts the lookup: a listing that cannot be read is not
 ///   the same as a provider that has no such row.
-/// - A spec no provider has is a [`Lookup`](BunsenErrorKind::Lookup) error,
-///   with a [`LookupError`] naming what there is.
+/// - A spec no provider has is an [`Absent`](BunsenErrorCategory::Absent)
+///   error, with a [`LookupError`] naming what there is.
 ///
 /// [`resolve`](Self::resolve) asks each provider through
 /// [`BuildProvider::resolve`], with the cache to hand, so a build at a
@@ -174,7 +175,7 @@ impl<H: ConstructInit> BuildFactory<H> {
     /// Adds a provider at the end of the search order.
     ///
     /// # Errors
-    /// [`Illegal`](BunsenErrorKind::Illegal), with a duplicate
+    /// [`Constraint`](BunsenErrorCategory::Constraint), with a duplicate
     /// [`LookupError`], when a provider of that name is registered already;
     /// names are what a spec's `provider:` selects, so two cannot share one.
     pub fn register(
@@ -183,7 +184,7 @@ impl<H: ConstructInit> BuildFactory<H> {
     ) -> BunsenResult<()> {
         if self.provider(provider.name()).is_some() {
             return Err(BunsenError::from_cause(
-                BunsenErrorKind::Illegal,
+                BunsenErrorCategory::Constraint,
                 LookupError::duplicate("provider", provider.name()),
             )
             .context(H::KIT));
@@ -296,7 +297,7 @@ impl<H: ConstructInit> BuildFactory<H> {
     /// else is offered to the providers in order; the first row wins.
     ///
     /// # Errors
-    /// [`Lookup`](BunsenErrorKind::Lookup), with a [`LookupError`] naming
+    /// [`Absent`](BunsenErrorCategory::Absent), with a [`LookupError`] naming
     /// what there is, under a frame naming where it looked: the provider's
     /// ids after a qualified miss, the providers after an unknown
     /// `provider:`, every id otherwise. A provider's own error, as it
@@ -377,9 +378,9 @@ impl<H: ConstructInit> BuildFactory<H> {
     ///
     /// # Errors
     /// As [`lookup`](Self::lookup) and [`DeferredBuild::new`]. The spec is the
-    /// caller's input, a name from a command line say: an
-    /// [`Illegal`](BunsenErrorKind::Illegal) error it causes, a malformed
-    /// lookup expression say, is re-marked [`Policy`](BunsenErrorKind::Policy).
+    /// caller's input, a name from a command line say: an error it causes
+    /// blamed on the caller, a malformed lookup expression say, has its blame
+    /// passed to the [`User`](BunsenBlame::User).
     pub fn resolve(
         &self,
         spec: &str,
@@ -396,7 +397,7 @@ impl<H: ConstructInit> BuildFactory<H> {
             DeferredBuild::new(BuildRef::named(provider, build, expr.selection))
         };
 
-        let defered = resolve().as_policy()?;
+        let defered = resolve().blame_passed(BunsenBlame::User)?;
 
         log::debug!("resolved {spec} to {}", defered.model.summary());
         if log::log_enabled!(Level::Trace) {
@@ -577,7 +578,7 @@ template_class_root: { $kind: template_class, $description: "The root." }
             &self,
             _name: &str,
         ) -> BunsenResult<Option<ResolvedBuild>> {
-            Err(BunsenError::unavailable("failing: unreachable"))
+            Err(BunsenError::transient("failing: unreachable"))
         }
     }
 
@@ -723,7 +724,7 @@ a:
 
     /// The refusal of a second provider named `catalog`.
     fn a_duplicate_provider() -> ErrorMatcher {
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .display(eq("kit: duplicate provider \"catalog\""))
             .cause(matches_pattern!(LookupError {
                 problem: eq(&LookupProblem::Duplicate),
@@ -794,13 +795,13 @@ a:
 
         expect_that!(
             factory.lookup("catalog:a/tiny"),
-            err(ErrorMatcher::lookup()
+            err(ErrorMatcher::absent()
                 .display(starts_with("catalog: no pretrained \"a/tiny\""))
                 .message_contains("catalog:a/small"))
         );
         expect_that!(
             factory.lookup("nobody:a/small"),
-            err(ErrorMatcher::lookup()
+            err(ErrorMatcher::absent()
                 .display(starts_with("kit: no provider \"nobody\""))
                 .cause(matches_pattern!(LookupError {
                     // Not `elements_are![..]`: its boxed element matchers fix
@@ -837,7 +838,7 @@ a:
         // A spelling two builds of the first catalog match is its error.
         expect_that!(
             factory.lookup("small"),
-            err(ErrorMatcher::lookup().message_contains("`small` is ambiguous: a/small, b/small"))
+            err(ErrorMatcher::absent().message_contains("`small` is ambiguous: a/small, b/small"))
         );
         let (provider, row) = factory.lookup("only-here").unwrap();
         assert_eq!(
@@ -856,7 +857,7 @@ a:
 
         expect_that!(
             factory.lookup("gigantic"),
-            err(ErrorMatcher::lookup()
+            err(ErrorMatcher::absent()
                 .display(starts_with("kit: no pretrained \"gigantic\""))
                 .message_contains("catalog:a/small")
                 .message_contains("second:a/only-here"))
@@ -870,12 +871,9 @@ a:
         let factory = BuildFactory::<CheckpointPath>::new()
             .with_providers([Arc::new(Failing) as _, well_known()])
             .unwrap();
-        expect_that!(
-            factory.lookup("failing:x"),
-            err(ErrorMatcher::unavailable())
-        );
+        expect_that!(factory.lookup("failing:x"), err(ErrorMatcher::transient()));
         // The failing provider answers bare names, and is asked first.
-        expect_that!(factory.lookup("small"), err(ErrorMatcher::unavailable()));
+        expect_that!(factory.lookup("small"), err(ErrorMatcher::transient()));
         expect_that!(
             factory.lookup("catalog:tiny").unwrap().1.name.to_string(),
             eq("b/tiny")
@@ -907,10 +905,10 @@ a:
 
         let file = dir.path().join("ckpt.pt");
         std::fs::write(&file, b"x").unwrap();
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_contains("catalog:a/small")
             .assert_err(&factory.resolve(file.to_str().unwrap(), &cache));
-        ErrorMatcher::lookup().assert_err(&factory.resolve("catalog:a/gigantic", &cache));
+        ErrorMatcher::absent().assert_err(&factory.resolve("catalog:a/gigantic", &cache));
     }
 
     /// `disk`, a catalog of one build, `l/ckpt`, whose checkpoint is
@@ -1026,7 +1024,7 @@ l:
     }
 
     /// Loading a build with nothing local from an offline cache is a
-    /// `Policy` refusal, framed by the build.
+    /// `Refused`, framed by the build.
     #[test]
     fn test_an_offline_load_with_nothing_local_is_refused() {
         let dir = tempfile::tempdir().unwrap();
@@ -1044,7 +1042,7 @@ l:
                 &cpu_device(),
                 LoadPolicy::load_as_stored(),
             ),
-            err(ErrorMatcher::policy()
+            err(ErrorMatcher::refused()
                 .frame_contains("loading kit \"catalog:a/small\"")
                 .message_contains("the cache is offline"))
         );
@@ -1135,7 +1133,10 @@ l:
             factory.lookup("a/small{beam: 1}"),
             err(ErrorMatcher::unsupported().message_contains("{beam: 1}"))
         );
-        expect_that!(factory.lookup("a/small[fast"), err(ErrorMatcher::policy()));
+        expect_that!(
+            factory.lookup("a/small[fast"),
+            err(ErrorMatcher::constraint().blame(BunsenBlame::User))
+        );
     }
 
     /// For a kit that resolves presets, the box is checked against the
@@ -1175,13 +1176,15 @@ l:
             "{summary}"
         );
 
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_contains("no preset `slow`; there are: fast")
             .assert_err(&factory.resolve("a/small[slow]", &cache));
         // A build with no presets of its own leaves the box to the hook.
         let model = factory.resolve("a/bare[anything]", &cache).unwrap();
         assert_eq!(model.model.selection().unwrap().presets, ["anything"]);
         // An empty box is a malformed expression, not an empty selection.
-        ErrorMatcher::policy().assert_err(&factory.resolve("a/small[]", &cache));
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
+            .assert_err(&factory.resolve("a/small[]", &cache));
     }
 }

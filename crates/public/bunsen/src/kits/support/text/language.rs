@@ -47,7 +47,7 @@ impl BunsenLanguageTag {
     /// and its `_` separators read as `-`.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for text that is
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for text that is
     /// neither.
     pub fn parse(text: &str) -> BunsenResult<Self> {
         let trimmed = text.trim();
@@ -57,7 +57,7 @@ impl BunsenLanguageTag {
             .unwrap_or_default()
             .replace('_', "-");
         Locale::try_from_str(&stem).map(Self).map_err(|error| {
-            BunsenError::illegal(format!(
+            BunsenError::constraint(format!(
                 "{text:?} is not a language tag (BCP 47, or a POSIX name like `en_US`)"
             ))
             .with_cause(error)
@@ -117,7 +117,7 @@ impl<'de> Deserialize<'de> for BunsenLanguageTag {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::errors::BunsenErrorKind;
+    use crate::errors::BunsenErrorCategory;
 
     /// BCP 47 tags parse, subdivision extensions included, print in canonical
     /// case, and report their primary language.
@@ -151,12 +151,12 @@ mod tests {
     }
 
     /// Text that is neither a BCP 47 tag nor a POSIX name, a model's own key
-    /// such as `sichuan_dialect` included, is `Illegal`.
+    /// such as `sichuan_dialect` included, is `Constraint`.
     #[test]
     fn test_parse_rejects() {
         for text in ["", "e", "en us", "123", "english", "sichuan_dialect"] {
             let error = BunsenLanguageTag::parse(text).unwrap_err();
-            assert_eq!(error.kind(), BunsenErrorKind::Illegal, "{text}");
+            assert_eq!(error.category(), BunsenErrorCategory::Constraint, "{text}");
         }
     }
 

@@ -38,8 +38,9 @@ use crate::{
         },
     },
     errors::{
+        BunsenBlame,
         BunsenError,
-        BunsenErrorKind,
+        BunsenErrorCategory,
         BunsenResult,
         LookupError,
         ParseError,
@@ -50,11 +51,11 @@ use crate::{
 /// Loads a [`TensorParamDesc`] from an xml `<Param/>` node.
 ///
 /// # Errors
-/// - [`Lookup`](crate::errors::BunsenErrorKind::Lookup), with a [`LookupError`]
-///   cause, if the node lacks an attribute;
-/// - [`Internal`](crate::errors::BunsenErrorKind::Internal) if its `param_id`,
-///   `kind`, `dtype` or `shape` attribute does not parse, or `kind` disagrees
-///   with `dtype`: module reflection writes them itself.
+/// - [`Absent`](crate::errors::BunsenErrorCategory::Absent), with a
+///   [`LookupError`] cause, if the node lacks an attribute;
+/// - [`Invariant`](crate::errors::BunsenErrorCategory::Invariant) if its
+///   `param_id`, `kind`, `dtype` or `shape` attribute does not parse, or `kind`
+///   disagrees with `dtype`: module reflection writes them itself.
 pub fn node_to_tensor_param_desc(
     xot: &xot::Xot,
     node: xot::Node,
@@ -78,7 +79,7 @@ pub fn node_to_tensor_param_desc(
         if let Some(val) = attrs.get(nid) {
             return Ok(val.to_string());
         }
-        Err(BunsenError::lookup(LookupError::missing("attribute", attr))
+        Err(BunsenError::absent(LookupError::missing("attribute", attr))
             .context(format!("<{}>", names::PARAM_ELEM)))
     }
 
@@ -94,7 +95,7 @@ pub fn node_to_tensor_param_desc(
         let val = get_attr(attrs, nid, attr)?;
         val.parse().map_err(|e: T::Err| {
             BunsenError::from_cause(
-                BunsenErrorKind::Internal,
+                BunsenErrorCategory::Invariant,
                 ParseError::new(format!("<{}> {attr} attribute", names::PARAM_ELEM))
                     .input(&val)
                     .because(e),
@@ -105,10 +106,10 @@ pub fn node_to_tensor_param_desc(
     let param_id: ParamId = parse_attr(&attrs, param_id_nid, names::PARAM_ID_ATTR)?;
     let kind: TensorKindDesc = parse_attr(&attrs, kind_nid, names::KIND_ATTR)?;
     let dtype = dtype_from_str(&get_attr(&attrs, dtype_nid, names::DTYPE_ATTR)?)
-        .as_internal()
+        .with_blame(BunsenBlame::Bunsen)
         .with_context(|| format!("<{}> {} attribute", names::PARAM_ELEM, names::DTYPE_ATTR))?;
     if kind != TensorKindDesc::from(dtype) {
-        return Err(BunsenError::internal(format!(
+        return Err(BunsenError::invariant(format!(
             "<{}> {} attribute {kind} does not match {} attribute {dtype:?}",
             names::PARAM_ELEM,
             names::KIND_ATTR,
@@ -117,7 +118,7 @@ pub fn node_to_tensor_param_desc(
     }
 
     let shape: Shape = shape_from_xml_attr(&get_attr(&attrs, shape_nid, names::SHAPE_ATTR)?)
-        .as_internal()
+        .with_blame(BunsenBlame::Bunsen)
         .with_context(|| format!("<{}> {} attribute", names::PARAM_ELEM, names::SHAPE_ATTR))?;
 
     Ok(ParamDesc::new(param_id, TensorDesc::new(dtype, shape)))
@@ -167,7 +168,7 @@ mod tests {
     use burn::tensor::DType;
 
     use super::*;
-    use crate::errors::BunsenErrorKind;
+    use crate::errors::BunsenErrorCategory;
 
     fn param_node(
         xot: &mut xot::Xot,
@@ -195,14 +196,14 @@ mod tests {
         assert_eq!(node_to_tensor_param_desc(&xot, node).unwrap(), desc);
     }
 
-    /// A node whose `param_id` does not parse is an `Internal` error naming
+    /// A node whose `param_id` does not parse is an `Invariant` error naming
     /// `param_id`.
     #[test]
     fn test_bad_param_id_is_internal() {
         let mut xot = xot::Xot::new();
         let node = param_node(&mut xot, "not a param id!");
         let err = node_to_tensor_param_desc(&xot, node).unwrap_err();
-        assert_eq!(err.kind(), BunsenErrorKind::Internal);
+        assert_eq!(err.category(), BunsenErrorCategory::Invariant);
         assert!(err.to_string().contains("param_id"), "{err}");
     }
 }

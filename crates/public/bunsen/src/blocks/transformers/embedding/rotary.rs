@@ -1164,7 +1164,7 @@ mod tests {
             let built: BunsenResult<RotaryEmbedding> = RotaryEmbeddingConfig::new(8, 4)
                 .with_base(base)
                 .try_init(&device);
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .display(text::contains("RotaryEmbeddingConfig.base"))
                 .assert_err(&built);
         }
@@ -1276,8 +1276,8 @@ mod tests {
         let unset = RotaryEmbeddingConfig::new(2, 8);
         assert_eq!(unset.rotary_dim(), 8, "all of head_dim by default");
         for (bad, why) in [(3, "3 is not a multiple of 2"), (10, "10 is outside 0..=8")] {
-            ErrorMatcher::illegal()
-                .constraint("RotaryEmbeddingConfig", "rotary_dim")
+            ErrorMatcher::constraint()
+                .constraint_on("RotaryEmbeddingConfig", "rotary_dim")
                 .message_contains(why)
                 .assert_err(
                     &RotaryEmbeddingConfig::new(2, 8)

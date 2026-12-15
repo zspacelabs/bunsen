@@ -107,7 +107,7 @@ pub struct Qwen3TtsTalker {
 
 impl ModuleInit<Qwen3TtsTalker> for Qwen3TtsTalkerConfig {
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a text
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a text
     /// projection that does not read `T_w` and write `W`; as the parts'
     /// builds.
     fn try_init(

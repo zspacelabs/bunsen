@@ -3,7 +3,8 @@
 //! [`BunsenError`] is the crate-wide error type, and [`BunsenResult`] the
 //! result that carries it. An error is:
 //!
-//! - a [kind](BunsenErrorKind): what a generic consumer should do with it;
+//! - a [category](BunsenErrorCategory): what happened;
+//! - a [blame](BunsenBlame): who must change for the operation to succeed;
 //! - a one-line message: what went wrong;
 //! - optional multi-line details: the evidence, such as a diff or a dump;
 //! - the [frames](Frame) of context it gathered on its way up: what the code
@@ -13,80 +14,116 @@
 //!
 //! Its `Display` is one line, the frames then the message. Its
 //! [report](BunsenError::report) (`{:#}`, `Debug`) is the full, multi-line
-//! form.
+//! form, headed `error[{category}/{blame}]: {message}`.
 //!
-//! # Which kind
+//! # Categories and blame
 //!
-//! The kind is chosen by who or what has to change for the operation to
-//! succeed. Ask in order:
+//! An error answers two questions separately. **What happened** is its
+//! category, which the site that raises it always knows. **Who must change**
+//! is its blame, which often only a layer further up knows: a check on a
+//! config cannot tell whether a program built the config or a person wrote
+//! it.
 //!
-//! 1. Would fixing the **code** fix it? [`Illegal`](BunsenErrorKind::Illegal):
-//!    the caller broke a rule of the API.
-//!    [`Internal`](BunsenErrorKind::Internal) when the code at fault is
-//!    bunsen's own.
-//! 2. Would fixing the **request or its settings** fix it?
-//!    [`Policy`](BunsenErrorKind::Policy): the operation is misconfigured, and
-//!    bunsen refuses to proceed. Verification failures are `Policy` too: the
-//!    expectation was set elsewhere, and the check enforces it.
-//! 3. Otherwise the **world** disagrees:
-//!    - a key that did not resolve, in a table, a file system or a server:
-//!      [`Lookup`](BunsenErrorKind::Lookup);
-//!    - not reachable now: [`Unavailable`](BunsenErrorKind::Unavailable);
-//!    - present, but not what was expected:
-//!      [`InvalidResource`](BunsenErrorKind::InvalidResource).
-//! 4. A valid request this code or build does not do is
-//!    [`Unsupported`](BunsenErrorKind::Unsupported). The host failing is
-//!    [`Sys`](BunsenErrorKind::Sys).
-//! 5. If none of these is clear, usually for a foreign error whose meaning
-//!    cannot be seen, [`Other`](BunsenErrorKind::Other). It is a bail-out, not
-//!    a category.
+//! | Category | What happened | Default blame |
+//! |----------|---------------|---------------|
+//! | [`Constraint`](BunsenErrorCategory::Constraint) | a stated rule broke | `Caller` |
+//! | [`Invariant`](BunsenErrorCategory::Invariant) | an internal assumption broke | `Bunsen` |
+//! | [`Refused`](BunsenErrorCategory::Refused) | a setting forbids it | `User` |
+//! | [`Mismatch`](BunsenErrorCategory::Mismatch) | a check against an expectation differs | `Resource` |
+//! | [`Absent`](BunsenErrorCategory::Absent) | a key did not resolve | `User` |
+//! | [`Transient`](BunsenErrorCategory::Transient) | not reachable now | `Environment` |
+//! | [`Malformed`](BunsenErrorCategory::Malformed) | present, but not what was expected | `Resource` |
+//! | [`Unsupported`](BunsenErrorCategory::Unsupported) | a valid request this code or build does not do | `Bunsen` (not a bug) |
+//! | [`Sys`](BunsenErrorCategory::Sys) | the host failed | `Environment` |
+//! | [`Other`](BunsenErrorCategory::Other) | not classified; a bail-out | `Unknown` |
 //!
-//! | Kind | A generic consumer | For example |
-//! |------|--------------------|-------------|
-//! | `Illegal` | escalates, or panics in an `x` twin | a config built in code breaks a rule; a stream used after it ended |
-//! | `Internal` | escalates: a bug in bunsen | an invariant of bunsen's own broke |
-//! | `Policy` | reports it: fix the settings | a config file breaks a rule; downloads are turned off; values differ from a baseline |
-//! | `Lookup` | falls back, or suggests a candidate | no such resource, file or URL; access denied |
-//! | `Unavailable` | retries later | a timeout, a server error, a dropped connection |
-//! | `InvalidResource` | reports the source | a digest mismatch; a file that is not the format it claims |
-//! | `Unsupported` | takes another path | an unimplemented mode; a feature not compiled in |
-//! | `Sys` | reports it to the operator | a full disk; a thread that would not spawn |
-//! | `Other` | escalates | an unclassified foreign error |
+//! | Blame | Who must change |
+//! |-------|-----------------|
+//! | [`Caller`](BunsenBlame::Caller) | the calling code |
+//! | [`Bunsen`](BunsenBlame::Bunsen) | bunsen's own code |
+//! | [`User`](BunsenBlame::User) | a person: a flag, a path, a config they wrote, text they typed |
+//! | [`Resource`](BunsenBlame::Resource) | content that was fetched or read |
+//! | [`Environment`](BunsenBlame::Environment) | the network, the host |
+//! | [`Unknown`](BunsenBlame::Unknown) | not known here: a boundary should set it |
 //!
-//! **Locality** usually decides between `Illegal` and `Policy`. `Illegal`
-//! breaks a rule documented by the function that was called, in its own
-//! `# Errors` or `# Panics` section. `Policy` breaks a rule set elsewhere,
-//! which the call only enforces. The same check can be either: a config
-//! built in code that breaks its own documented rule is `Illegal`, and the
-//! same config read from a file is `Policy`. Code that reads values from
-//! outside the program re-marks the errors they cause; see
-//! [Re-marking](#re-marking).
+//! A raising site picks the category; its constructor gives the category's
+//! [default blame](BunsenErrorCategory::default_blame). Two calls change the
+//! blame, and each change is recorded with its location, which the report
+//! prints:
+//!
+//! - [`with_blame`](BunsenError::with_blame) sets it outright: the site knows
+//!   who must change, such as a binary checking a flag
+//!   (`with_blame(BunsenBlame::User)`), or code that passed a name it built
+//!   itself (`with_blame(BunsenBlame::Caller)`).
+//! - [`blame_passed`](BunsenError::blame_passed) is the boundary move: "the
+//!   value I passed came from there". It changes only a `Caller` or `Unknown`
+//!   blame, never `Bunsen`, `User`, `Resource` or `Environment`, so a boundary
+//!   cannot relabel bunsen's own bugs, or a failure of the world, as its
+//!   input's fault. Code that reads a config file, parses a command line, or
+//!   loads a checkpoint, and passes the values on, calls
+//!   `blame_passed(BunsenBlame::User)` on what comes back.
+//!
+//! What a generic consumer does follows from the pair:
+//!
+//! - a **bug** ([`is_bug`](BunsenError::is_bug)): blame `Caller` or `Bunsen`,
+//!   and category not `Unsupported`. Escalate it, or panic in an `x` twin; a
+//!   bug captures a backtrace;
+//! - **retry** ([`is_retryable`](BunsenError::is_retryable)): `Transient`;
+//! - **fall back** ([`is_fallback`](BunsenError::is_fallback)): `Absent` or
+//!   `Unsupported`, to another source or path;
+//! - otherwise **report** it, to whoever the blame names.
+//!
+//! [`exit_code`](BunsenError::exit_code) maps the pair to a process exit code.
+//!
+//! Choosing between categories:
+//!
+//! - **`Constraint` or `Invariant`.** A rule documented by the function that
+//!   checks it, in its `# Errors` or `# Panics` section, or carried by a
+//!   [`ConstraintError`], is a `Constraint`, whoever's value broke it. An
+//!   assumption of bunsen's own logic, which no caller could break, is an
+//!   `Invariant`.
+//! - **`Refused` or `Mismatch`.** A setting that forbids an otherwise valid
+//!   operation (downloads off, an offline cache, a memory budget) is `Refused`.
+//!   A check of values against an expectation (a baseline, a pinned digest, an
+//!   audit) that finds a difference is `Mismatch`.
+//! - **`Absent`, `Malformed` or `Transient`.** A key that did not resolve, in a
+//!   table, a file system or a server, is `Absent`, with a [`LookupError`]
+//!   cause. Something present but wrong is `Malformed`; a key missing inside a
+//!   document makes the document `Malformed`. Not reachable now is `Transient`.
+//! - **`Unsupported` or `Sys`.** A valid request this code or build does not do
+//!   is `Unsupported`. The host failing is `Sys`.
+//! - **`Other`** when none of these is clear, usually for a foreign error whose
+//!   meaning cannot be seen. It is a bail-out, not a category of failure.
 //!
 //! # Building an error
 //!
-//! Each kind has a constructor that takes a message:
-//! [`illegal`](BunsenError::illegal), [`internal`](BunsenError::internal),
-//! [`policy`](BunsenError::policy), [`unavailable`](BunsenError::unavailable),
-//! [`invalid_resource`](BunsenError::invalid_resource),
-//! [`unsupported`](BunsenError::unsupported), [`sys`](BunsenError::sys).
-//! [`with_details`](BunsenError::with_details) adds the evidence.
+//! Each category has a constructor that takes a message, at the category's
+//! default blame: [`constraint`](BunsenError::constraint),
+//! [`invariant`](BunsenError::invariant), [`refused`](BunsenError::refused),
+//! [`mismatch`](BunsenError::mismatch), [`transient`](BunsenError::transient),
+//! [`malformed`](BunsenError::malformed),
+//! [`unsupported`](BunsenError::unsupported), [`sys`](BunsenError::sys); and
+//! [`new`](BunsenError::new) takes the category. [`absent`](BunsenError::absent)
+//! takes a [`LookupError`], and [`other`](BunsenError::other) a foreign
+//! error. [`with_details`](BunsenError::with_details) adds the evidence.
 //!
 //! A typed cause carries the facts a caller may want to read. The shared
-//! cause types convert with `From`, and pick their own kind:
+//! cause types convert with `From`, and pick their own category:
 //!
-//! | Cause | Kind | Use |
-//! |-------|------|-----|
-//! | [`ConstraintError`] | `Illegal` | a value broke a [`Rule`]: zero, out of range, not a multiple, two fields that disagree |
-//! | [`LookupError`] | `Lookup` | a key did not resolve, with the keys there are |
-//! | [`DigestMismatch`] | `InvalidResource` | bytes are not what was pinned |
-//! | [`ValueMismatch`] | `Policy` | a verification found values that differ |
-//! | [`SlicingError`] | `Illegal` | slices that do not fit a shape |
-//! | [`Multiple`] | from its members | several failures as one |
+//! | Cause | Category | Use |
+//! |-------|----------|-----|
+//! | [`ConstraintError`] | `Constraint` | a value broke a [`Rule`]: zero, out of range, not a multiple, two fields that disagree |
+//! | [`LookupError`] | `Absent` | a key did not resolve, with the keys there are |
+//! | [`DigestMismatch`] | `Mismatch` | bytes are not what was pinned |
+//! | [`ValueMismatch`] | `Mismatch` | a verification found values that differ |
+//! | [`SlicingError`] | `Constraint` | slices that do not fit a shape |
+//! | [`Multiple`] | one member's pair | several failures as one |
 //!
-//! A [`ParseError`] has no kind of its own: the site says whether the text
-//! was outside data, a request, or the program's own, with
+//! A [`ParseError`] has no category of its own: the site says whether the
+//! text was outside data (`Malformed`) or a value breaking a rule
+//! (`Constraint`, blamed on whoever supplied it), with
 //! [`from_cause`](BunsenError::from_cause). `from_cause` builds an error of
-//! any kind from any cause, with the cause's `Display` as the message;
+//! any category from any cause, with the cause's `Display` as the message;
 //! [`from_detailed`](BunsenError::from_detailed) does the same for a
 //! [`Detailed`] cause, whose details become the error's.
 //! [`with_cause`](BunsenError::with_cause) attaches a cause under a message of
@@ -94,15 +131,16 @@
 //!
 //! A foreign error is sorted by what it means. An `io::Error` goes through
 //! [`sys_at`] (with the path it was about) or [`sys_op`] (without one), which
-//! sort it by its `io::ErrorKind`: a missing or forbidden path is a `Lookup`,
-//! a timeout is `Unavailable`, and the rest is `Sys`. There is no
+//! sort it by its `io::ErrorKind`: a missing or forbidden path is `Absent`, a
+//! timeout is `Transient`, and the rest is `Sys`. There is no
 //! `From<io::Error>`, because a bare `?` could not say which path failed. A
-//! foreign error with no better kind is [`other`](BunsenError::other).
+//! foreign error with no better category is [`other`](BunsenError::other).
 //!
 //! ```
 //! use bunsen::errors::{
+//!     BunsenBlame,
 //!     BunsenError,
-//!     BunsenErrorKind,
+//!     BunsenErrorCategory,
 //!     BunsenResult,
 //!     ConstraintError,
 //!     Rule,
@@ -125,15 +163,19 @@
 //!     std::fs::read_to_string(path).map_err(sys_at("read", path))
 //! }
 //!
-//! assert_eq!(check_hop(0).unwrap_err().kind(), BunsenErrorKind::Illegal);
-//! assert_eq!(
-//!     read_vocab("/no/such/vocab").unwrap_err().kind(),
-//!     BunsenErrorKind::Lookup
-//! );
-//! assert_eq!(
-//!     BunsenError::unavailable("the hub timed out").kind(),
-//!     BunsenErrorKind::Unavailable
-//! );
+//! let e = check_hop(0).unwrap_err();
+//! assert_eq!(e.category(), BunsenErrorCategory::Constraint);
+//! assert_eq!(e.blame(), BunsenBlame::Caller);
+//! assert!(e.is_bug());
+//!
+//! // The hop came from a flag: the boundary passes the blame to the user.
+//! let e = e.blame_passed(BunsenBlame::User);
+//! assert!(!e.is_bug());
+//!
+//! let e = read_vocab("/no/such/vocab").unwrap_err();
+//! assert_eq!(e.category(), BunsenErrorCategory::Absent);
+//! assert!(e.is_fallback());
+//! assert!(BunsenError::transient("the hub timed out").is_retryable());
 //! ```
 //!
 //! # Context and details
@@ -144,24 +186,26 @@
 //! error). A frame is narrative: it prints, and nothing should branch on it.
 //! [`context_details`](ResultContext::context_details) adds a frame with
 //! multi-line details, for evidence a higher layer holds, such as the event
-//! an audit was checking. Context never changes the kind, and records the
-//! source location of the call.
+//! an audit was checking. Context never changes the category or the blame,
+//! and records the source location of the call.
 //!
 //! ```
 //! use bunsen::errors::{
+//!     BunsenBlame,
 //!     BunsenError,
 //!     BunsenResult,
 //!     ResultContext,
 //! };
 //!
 //! fn load_block() -> BunsenResult<()> {
-//!     Err(BunsenError::illegal("stride is zero")
+//!     Err(BunsenError::constraint("stride is zero")
 //!         .with_details("stride: 0\nkernel: 3"))
 //! }
 //!
 //! let e = load_block()
 //!     .context("block 3")
 //!     .with_context(|| format!("loading {:?}", "resnet18"))
+//!     .blame_passed(BunsenBlame::User)
 //!     .unwrap_err();
 //!
 //! // One line: the frames, outermost first, then the message.
@@ -170,46 +214,29 @@
 //!     "loading \"resnet18\": block 3: stride is zero"
 //! );
 //!
-//! // The report: kind, message, location, details, frames, causes.
+//! // The report: category and blame, message, location, details, blame
+//! // changes, frames, causes.
 //! let report = format!("{e:#}");
-//! assert!(report.starts_with("error[Illegal]: stride is zero"));
+//! assert!(report.starts_with("error[Constraint/User]: stride is zero"));
 //! assert!(report.contains("  | kernel: 3"));
+//! assert!(report.contains("  blame Caller -> User at "));
 //! assert!(report.contains("  while block 3 ("));
 //! ```
 //!
-//! # Re-marking
-//!
-//! A layer that knows more than the site that built an error may change its
-//! kind, within three rules:
-//!
-//! - [`as_policy`](ResultContext::as_policy) turns `Illegal` into `Policy`. An
-//!   **input boundary** uses it: code that reads a config file, parses a
-//!   command line, or loads a checkpoint, and passes the values on. A rule
-//!   those values break is the input's fault, not the code's.
-//! - [`as_internal`](ResultContext::as_internal) turns `Illegal` into
-//!   `Internal`, where bunsen passed values it built itself.
-//! - [`as_illegal`](ResultContext::as_illegal) turns any runtime kind into
-//!   `Illegal`: a higher level declares that the call should never have
-//!   happened, such as a lookup of a name the caller itself supplied.
-//!
-//! Every other combination passes the error through unchanged: an `Internal`
-//! error stays `Internal`. The report lists each re-mark with its location.
-//!
 //! # Handling errors
 //!
-//! A **generic** consumer reads only the kind:
-//! [`is_retryable`](BunsenErrorKind::is_retryable) is true only for
-//! `Unavailable`, and [`is_bug`](BunsenErrorKind::is_bug) for `Illegal` and
-//! `Internal`, which it escalates or panics on.
+//! A **generic** consumer reads only the category and blame, through
+//! [`is_bug`](BunsenError::is_bug), [`is_retryable`](BunsenError::is_retryable)
+//! and [`is_fallback`](BunsenError::is_fallback).
 //!
-//! A **specialist** with its own recovery strategy reads the kind and a cause
-//! type it knows, with [`find`](BunsenError::find), which walks the cause
-//! chain. The cache's mirror loop is one: a download whose digest does not
-//! match is `InvalidResource` to everyone else, but to the cache its
+//! A **specialist** with its own recovery strategy reads the category and a
+//! cause type it knows, with [`find`](BunsenError::find), which walks the
+//! cause chain. The cache's mirror loop is one: a download whose digest does
+//! not match is a `Mismatch` to everyone else, but to the cache its
 //! `DigestMismatch` from a download says "try the next mirror". A subsystem
 //! that needs such handling defines its own cause type, with a
-//! `From<Cause> for BunsenError` that picks the kind from the variant, so
-//! kind and cause cannot disagree.
+//! `From<Cause> for BunsenError` that picks the category from the variant, so
+//! category and cause cannot disagree.
 //!
 //! Keep the chain intact: add context with `context`, never by formatting an
 //! error into a new message, and hold the members of an aggregate as
@@ -220,8 +247,8 @@
 //! A fallible operation comes as a pair:
 //!
 //! - `try_x` returns a [`BunsenResult`]. Input that can be wrong (a config, a
-//!   file, a user's spec) is reported here, as an error of the kind it is, and
-//!   not as a panic.
+//!   file, a user's spec) is reported here, as an error of the category it is,
+//!   and not as a panic.
 //! - `x` (or `expect_x`) is its panicking twin, for a caller that cannot
 //!   recover or knows the input is good. It calls `try_x` and unwraps with
 //!   [`ok_or_panic`](WithOkOrPanic::ok_or_panic), which panics with the error's
@@ -237,7 +264,7 @@
 //!
 //! ```
 //! use bunsen::errors::{
-//!     BunsenErrorKind,
+//!     BunsenErrorCategory,
 //!     BunsenResult,
 //!     ConstraintError,
 //!     WithOkOrPanic,
@@ -246,8 +273,8 @@
 //! /// Parses a width, which must be a positive integer.
 //! ///
 //! /// # Errors
-//! /// `Illegal`, with a [`ConstraintError`] cause, for a spec that is not a
-//! /// positive integer.
+//! /// `Constraint`, with a [`ConstraintError`] cause, for a spec that is not
+//! /// a positive integer.
 //! fn try_parse_width(spec: &str) -> BunsenResult<usize> {
 //!     match spec.parse::<usize>() {
 //!         Ok(width) if width > 0 => Ok(width),
@@ -268,21 +295,22 @@
 //!
 //! assert_eq!(parse_width("640"), 640);
 //! assert_eq!(
-//!     try_parse_width("0").unwrap_err().kind(),
-//!     BunsenErrorKind::Illegal
+//!     try_parse_width("0").unwrap_err().category(),
+//!     BunsenErrorCategory::Constraint
 //! );
 //! ```
 //!
 //! A long-running service, or one that loads and runs graphs dynamically,
-//! calls the `try_x` half and contains `Illegal` errors in its run container,
-//! logging the report.
+//! calls the `try_x` half and contains bugs in its run container, logging the
+//! report.
 //!
 //! # Testing errors
 //!
 //! `errors::testing` (feature `testing`) holds `ErrorMatcher`, which checks
-//! only the parts of an error a test cares about: the kind, the message, a
-//! frame, the details, a typed cause. It replaces matching on the whole error,
-//! which `BunsenError` does not support: it is `Clone`, but not `PartialEq`.
+//! only the parts of an error a test cares about: the category, the blame, the
+//! message, a frame, the details, a typed cause. It replaces matching on the
+//! whole error, which `BunsenError` does not support: it is `Clone`, but not
+//! `PartialEq`.
 //!
 //! [`ModuleInit::try_init`]: crate::burner::module::ModuleInit::try_init
 //! [`ToStructureConfig::try_to_structure`]: crate::burner::module::ToStructureConfig::try_to_structure
@@ -295,14 +323,15 @@
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 
+mod blame;
 mod bunsen_error;
+mod category;
 mod constraint_error;
 mod detailed;
 mod digest_mismatch;
 #[cfg(feature = "std")]
 mod foreign;
 mod frame;
-mod kind;
 mod lookup_error;
 mod multiple;
 mod parse_error;
@@ -311,14 +340,15 @@ mod result_ext;
 mod slicing_error;
 mod value_mismatch;
 
+pub use blame::*;
 pub use bunsen_error::*;
+pub use category::*;
 pub use constraint_error::*;
 pub use detailed::*;
 pub use digest_mismatch::*;
 #[cfg(feature = "std")]
 pub use foreign::*;
 pub use frame::*;
-pub use kind::*;
 pub use lookup_error::*;
 pub use multiple::*;
 pub use parse_error::*;

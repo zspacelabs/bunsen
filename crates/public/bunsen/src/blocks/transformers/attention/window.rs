@@ -128,7 +128,7 @@ impl WindowAttentionConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for heads that
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for heads that
     /// don't divide the width, or a zero grid or window side.
     pub fn try_init(
         &self,

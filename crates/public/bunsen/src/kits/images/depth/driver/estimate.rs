@@ -44,16 +44,15 @@ pub type DepthMap = SourceMap<f32>;
 ///
 /// # Errors
 ///
-/// - [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a card
-///   with no depth task, or an image its transform cropped (a depth map covers
-///   the whole source);
-/// - [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a geometry per
-///   image of another count, or a geometry whose content leaves the input or
-///   whose source is empty
+/// - [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
+///   card with no depth task, or an image its transform cropped (a depth map
+///   covers the whole source);
+/// - [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a
+///   geometry per image of another count, or a geometry whose content leaves
+///   the input or whose source is empty
 ///   ([`SourceFrame::try_validate`](crate::ops::images::source_maps::SourceFrame::try_validate));
-/// - [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for a
-///   model without the card's set, or a set of other than one map of one
-///   channel.
+/// - [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for a model
+///   without the card's set, or a set of other than one map of one channel.
 pub fn try_estimate_depth(
     model: &dyn ImageDensePredictor,
     card: &ImageModelCard,
@@ -73,7 +72,7 @@ pub fn try_estimate_depth(
         .try_into_single("depth")?;
     let [_, channels, h, w] = map.dims();
     if channels != 1 {
-        return Err(BunsenError::invalid_resource(format!(
+        return Err(BunsenError::malformed(format!(
             "a depth map of one channel, not {channels}"
         )));
     }
@@ -89,7 +88,7 @@ pub fn try_estimate_depth(
             .into_data()
             .convert::<f32>()
             .try_into_vec::<f32>()
-            .map_err(|e| BunsenError::internal(format!("reading a depth map: {e:?}")))?;
+            .map_err(|e| BunsenError::invariant(format!("reading a depth map: {e:?}")))?;
             DepthMap::try_new(frame.size, values)
         })
         .collect()
@@ -194,7 +193,7 @@ mod tests {
                 images.clone(),
                 &geometry,
             ));
-        ErrorMatcher::illegal().assert_err(&try_estimate_depth(
+        ErrorMatcher::constraint().assert_err(&try_estimate_depth(
             &model,
             &card,
             images.clone(),
@@ -207,7 +206,7 @@ mod tests {
             .assert_err(&try_estimate_depth(&model, &card, images.clone(), &cropped));
         let mut other = card.clone();
         other.try_depth_mut().unwrap().depth_set = "classes".to_string();
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("\"classes\"")
             .assert_err(&try_estimate_depth(&model, &other, images, &geometry));
     }

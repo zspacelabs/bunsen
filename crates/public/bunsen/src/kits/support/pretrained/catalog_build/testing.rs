@@ -63,7 +63,7 @@ impl CatalogRemote for FakeRemote {
             .bodies
             .get(url)
             .cloned()
-            .ok_or_else(|| BunsenError::invalid_resource(format!("no {url}")))?;
+            .ok_or_else(|| BunsenError::malformed(format!("no {url}")))?;
         Ok((body, None))
     }
 

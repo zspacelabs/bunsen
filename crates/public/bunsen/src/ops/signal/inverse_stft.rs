@@ -136,7 +136,7 @@ impl ModuleInit<InverseStft> for InverseStftConfig {
     /// host and kept in f32.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for an FFT size
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for an FFT size
     /// under 2, or a hop of 0 or over the FFT size.
     fn try_init(
         &self,
@@ -781,8 +781,8 @@ mod tests {
             .with_center(false)
             .init(&device);
         assert_eq!(uncentred.istft(spec.clone(), spec, None).dims(), [1, 18]);
-        ErrorMatcher::illegal().assert_err(&InverseStftConfig::new(8, 9).try_init(&device));
-        ErrorMatcher::illegal().assert_err(&InverseStftConfig::new(1, 1).try_init(&device));
+        ErrorMatcher::constraint().assert_err(&InverseStftConfig::new(8, 9).try_init(&device));
+        ErrorMatcher::constraint().assert_err(&InverseStftConfig::new(1, 1).try_init(&device));
     }
 
     /// A stream's samples, with its finish's, are the whole synthesis',

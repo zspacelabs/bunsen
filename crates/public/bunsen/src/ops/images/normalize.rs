@@ -31,7 +31,7 @@ use crate::errors::{
 /// The `[batch, channels, height, width]` normalised batch.
 ///
 /// # Errors
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when `mean` or `std`
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) when `mean` or `std`
 /// does not hold one value per channel, or a `std` value is not a positive
 /// finite number.
 pub fn try_normalize(
@@ -114,8 +114,8 @@ mod tests {
     fn test_try_normalize_rejects_a_mismatched_mean() {
         let device = cpu_device();
         let images = Tensor::<4>::zeros([1, 3, 2, 2], &device);
-        ErrorMatcher::illegal()
-            .constraint("try_normalize", "mean")
+        ErrorMatcher::constraint()
+            .constraint_on("try_normalize", "mean")
             .assert_err(&try_normalize(images, &[0.5], &[0.5; 3]));
     }
 
@@ -124,8 +124,8 @@ mod tests {
     fn test_try_normalize_rejects_a_zero_std() {
         let device = cpu_device();
         let images = Tensor::<4>::zeros([1, 1, 2, 2], &device);
-        ErrorMatcher::illegal()
-            .constraint("try_normalize", "std")
+        ErrorMatcher::constraint()
+            .constraint_on("try_normalize", "std")
             .assert_err(&try_normalize(images, &[0.5], &[0.0]));
     }
 }

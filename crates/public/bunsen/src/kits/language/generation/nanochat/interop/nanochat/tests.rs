@@ -39,7 +39,7 @@ fn test_meta_from_json() {
     );
 
     let err = NanoChatMetaMirror::from_json(r#"{"step": 1}"#).unwrap_err();
-    ErrorMatcher::invalid_resource().assert(&err);
+    ErrorMatcher::malformed().assert(&err);
 }
 
 /// The generation follows the state dict and the meta together, and a

@@ -94,7 +94,7 @@ impl VoxtralEngine {
     /// decoder positions.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`](crate::errors::ConstraintError) cause, if that is
     /// under one position.
     pub fn with_window_seconds(

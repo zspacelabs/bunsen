@@ -97,7 +97,7 @@ impl Res2ConvConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when it isn't.
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) when it isn't.
     pub fn try_validate(&self) -> BunsenResult<()> {
         let illegal = |field: &'static str, message: alloc::string::String| {
             Err(ConstraintError::custom("Res2ConvConfig", field, message).into())
@@ -377,13 +377,13 @@ mod tests {
             .assert_approx_eq::<f32>(&want.into_data(), Tolerance::rel_abs(1e-6, 1e-6));
     }
 
-    /// A Res2 config is `Illegal` with the wrong number of branch convs for its
-    /// scale, a stride on any branch but the first, a stride with no pool, or a
-    /// pool at a scale of 1; each message says which.
+    /// A Res2 config is `Constraint` with the wrong number of branch convs for
+    /// its scale, a stride on any branch but the first, a stride with no pool,
+    /// or a pool at a scale of 1; each message says which.
     #[test]
     fn test_illegal_splits() {
         let illegal = |config: Res2ConvConfig, message: &str| {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains(message)
                 .assert_err(&config.try_validate());
         };

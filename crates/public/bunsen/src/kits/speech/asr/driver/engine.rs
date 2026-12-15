@@ -99,7 +99,7 @@ pub trait AsrEngine: Clone + Debug + Send + Sync {
     /// # Errors
     /// As the decode. Returning other than one decode per request is an
     /// error the core reports in turn:
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause.
     fn decode(
         &self,
@@ -148,7 +148,7 @@ pub trait AsrEngine: Clone + Debug + Send + Sync {
 /// * `model` - the model the ids are from, for the error.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for
 /// an id that is no index: a negative one.
 pub fn token_ids(
     tokens: impl IntoIterator<Item = i64>,
@@ -158,7 +158,7 @@ pub fn token_ids(
         .into_iter()
         .map(|t| {
             usize::try_from(t).map_err(|_| {
-                BunsenError::invalid_resource(alloc::format!("{t} is not a {model} token id"))
+                BunsenError::malformed(alloc::format!("{t} is not a {model} token id"))
             })
         })
         .collect()
@@ -176,7 +176,7 @@ pub fn token_ids(
 /// * `most` - the most frames a window may hold, if any.
 ///
 /// # Errors
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
 /// [`ConstraintError`] cause, when `seconds` is not finite, holds no whole
 /// `grid`, or holds more than `most` frames.
 pub(crate) fn window_frames_in(

@@ -190,7 +190,7 @@ impl RegNetContractConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a negative
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a negative
     /// slope, a `wm` not over 1, a `quant` of 0, a `w0` of 0 or not a
     /// multiple of [`quant`](Self::quant), or no units.
     pub fn try_unit_widths(&self) -> BunsenResult<Vec<usize>> {
@@ -237,7 +237,7 @@ impl RegNetContractConfig {
     /// # Errors
     ///
     /// As [`try_unit_widths`](Self::try_unit_widths);
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a group size
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a group size
     /// of 0, a bottleneck ratio not over 0, or widths that make other than
     /// four stages.
     pub fn try_stages(&self) -> BunsenResult<Vec<RegNetStage>> {
@@ -484,11 +484,11 @@ mod tests {
 
     /// A refusal names the broken rule: `wm` at most 1, a `w0` that is a
     /// nonzero multiple of 8, the stage count, and a nonzero `group_size` are
-    /// `Illegal`.
+    /// `Constraint`.
     #[test]
     fn test_illegal_policies() {
         let illegal = |config: RegNetContractConfig, message: &str| {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains(message)
                 .assert_err(&config.try_to_structure());
         };

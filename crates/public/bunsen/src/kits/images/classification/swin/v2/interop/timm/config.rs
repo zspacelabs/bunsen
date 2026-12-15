@@ -19,7 +19,7 @@ use crate::{
 /// count, its pool and its input size.
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for an
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for an
 /// architecture the kit has no architecture class of, a pool the head doesn't
 /// build, or an input that isn't square or has other channels than the
 /// architecture's.
@@ -35,7 +35,7 @@ pub fn swin_v2_contract_config(
 /// architecture's geometry is its template class's, in the catalog.
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a setting
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a setting
 /// the kit can't take.
 pub fn with_swin_v2_timm_config(
     mut contract: SwinV2ContractConfig,

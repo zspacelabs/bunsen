@@ -5,25 +5,32 @@ use alloc::{
     string::String,
     vec::Vec,
 };
-use core::fmt::{
-    self,
-    Write,
+use core::{
+    fmt::{
+        self,
+        Write,
+    },
+    panic::Location,
 };
 
 use crate::errors::{
+    BunsenBlame,
     BunsenError,
-    BunsenErrorKind,
+    BunsenErrorCategory,
     Detailed,
+    report::Pair,
 };
 
 /// Several failures reported as one: the parts of a batch that did not land,
 /// the mirrors that all failed, the violations of a contract.
 ///
 /// Each member is a labelled [`BunsenError`], kept whole, so a specialist can
-/// read each member's kind and cause. It is [`Detailed`]: one line per member.
+/// read each member's category, blame and cause. It is [`Detailed`]: one line
+/// per member.
 ///
-/// Its kind, through `From`, comes from the members (see
-/// [`kind`](Self::kind)).
+/// Its category and blame, through `From`, are one member's pair, never mixed
+/// (see [`pair`](Self::pair)). A blame change on the error it becomes changes
+/// the aggregate's own blame; its members keep theirs.
 #[non_exhaustive]
 #[derive(Clone, Debug)]
 pub struct Multiple {
@@ -45,28 +52,32 @@ impl Multiple {
         }
     }
 
-    /// The kind of the aggregate.
+    /// The category and blame of the aggregate: one member's pair, never
+    /// mixed.
     ///
-    /// [`Unavailable`](BunsenErrorKind::Unavailable) only if every member is,
-    /// so a generic consumer retries only when a retry can help them all.
-    /// Otherwise the most severe member's kind: `Internal`, then `Illegal`,
-    /// then the first member's. [`Other`](BunsenErrorKind::Other) with no
-    /// members.
-    pub fn kind(&self) -> BunsenErrorKind {
-        let kinds = || self.members.iter().map(|(_, e)| e.kind());
-        if self.members.is_empty() {
-            BunsenErrorKind::Other
-        } else if kinds().all(|k| k == BunsenErrorKind::Unavailable) {
-            BunsenErrorKind::Unavailable
-        } else if kinds().any(|k| k == BunsenErrorKind::Internal) {
-            BunsenErrorKind::Internal
-        } else if kinds().any(|k| k == BunsenErrorKind::Illegal) {
-            BunsenErrorKind::Illegal
-        } else {
-            kinds()
-                .find(|k| *k != BunsenErrorKind::Unavailable)
-                .unwrap_or(BunsenErrorKind::Other)
+    /// The members' shared pair when they all agree (all
+    /// [`Transient`](BunsenErrorCategory::Transient) /
+    /// [`Environment`](BunsenBlame::Environment) gives that, so a generic
+    /// consumer retries only when a retry can help them all). Otherwise the
+    /// most extreme member's: the first [bug](BunsenError::is_bug) blamed on
+    /// [`Bunsen`](BunsenBlame::Bunsen), then the first blamed on the
+    /// [`Caller`](BunsenBlame::Caller), then the first member that is not
+    /// `Transient`. [`Other`](BunsenErrorCategory::Other) with an
+    /// [`Unknown`](BunsenBlame::Unknown) blame with no members.
+    pub fn pair(&self) -> (BunsenErrorCategory, BunsenBlame) {
+        let errors = || self.members.iter().map(|(_, e)| e);
+        let pair = |e: &BunsenError| (e.category(), e.blame());
+        let Some(first) = errors().next() else {
+            return (BunsenErrorCategory::Other, BunsenBlame::Unknown);
+        };
+        if errors().all(|e| pair(e) == pair(first)) {
+            return pair(first);
         }
+        errors()
+            .find(|e| e.is_bug() && e.blame() == BunsenBlame::Bunsen)
+            .or_else(|| errors().find(|e| e.is_bug() && e.blame() == BunsenBlame::Caller))
+            .or_else(|| errors().find(|e| e.category() != BunsenErrorCategory::Transient))
+            .map_or(pair(first), pair)
     }
 }
 
@@ -91,7 +102,11 @@ impl Detailed for Multiple {
             if i > 0 {
                 text.push('\n');
             }
-            let _ = write!(text, "{label}: [{}] {error}", error.kind());
+            let _ = write!(
+                text,
+                "{label}: [{}] {error}",
+                Pair(error.category(), error.blame())
+            );
         }
         Some(Cow::Owned(text))
     }
@@ -100,8 +115,8 @@ impl Detailed for Multiple {
 impl From<Multiple> for BunsenError {
     #[track_caller]
     fn from(error: Multiple) -> Self {
-        let kind = error.kind();
-        BunsenError::from_detailed(kind, error)
+        let (category, blame) = error.pair();
+        BunsenError::from_detailed_blamed(category, blame, error, Location::caller())
     }
 }
 
@@ -113,55 +128,101 @@ mod tests {
     };
 
     use super::*;
+    use crate::errors::LookupError;
 
-    /// A `Multiple` is `Unavailable` only when every member is; otherwise a
-    /// bug kind wins, then the first member that is not `Unavailable`; with
-    /// no members it is `Other`.
+    /// A `Multiple` takes the members' pair when they all agree; otherwise a
+    /// `Bunsen` bug wins, then a `Caller` bug, then the first member that is
+    /// not `Transient`; with no members it is `Other` with no blame.
     #[test]
-    fn test_kind() {
+    fn test_pair() {
+        use BunsenBlame as B;
+        use BunsenErrorCategory as C;
         let m = |es: Vec<BunsenError>| {
-            Multiple::new("x", es.into_iter().map(|e| ("k".to_string(), e)).collect()).kind()
+            Multiple::new("x", es.into_iter().map(|e| ("k".to_string(), e)).collect()).pair()
         };
         assert_eq!(
             m(vec![
-                BunsenError::unavailable("a"),
-                BunsenError::unavailable("b")
+                BunsenError::transient("a"),
+                BunsenError::transient("b")
             ]),
-            BunsenErrorKind::Unavailable
+            (C::Transient, B::Environment)
         );
         assert_eq!(
             m(vec![
-                BunsenError::unavailable("a"),
-                BunsenError::invalid_resource("b")
+                BunsenError::transient("a"),
+                BunsenError::malformed("b")
             ]),
-            BunsenErrorKind::InvalidResource
+            (C::Malformed, B::Resource)
         );
         assert_eq!(
-            m(vec![BunsenError::policy("a"), BunsenError::illegal("b")]),
-            BunsenErrorKind::Illegal
+            m(vec![
+                BunsenError::refused("a"),
+                BunsenError::constraint("b"),
+                BunsenError::invariant("c"),
+            ]),
+            (C::Invariant, B::Bunsen)
         );
-        assert_eq!(m(vec![]), BunsenErrorKind::Other);
+        assert_eq!(
+            m(vec![
+                BunsenError::refused("a"),
+                BunsenError::constraint("b")
+            ]),
+            (C::Constraint, B::Caller)
+        );
+        // An `Unsupported` blamed on bunsen is not a bug: it does not win.
+        assert_eq!(
+            m(vec![
+                BunsenError::unsupported("a"),
+                BunsenError::absent(LookupError::missing("column", "x")),
+            ]),
+            (C::Unsupported, B::Bunsen)
+        );
+        assert_eq!(m(vec![]), (C::Other, B::Unknown));
     }
 
-    /// The details list each member as `<key>: [<kind>] <message>`, one per
-    /// line.
+    /// A blame change on the aggregate changes its own blame; its members
+    /// keep theirs.
+    #[test]
+    fn test_blame_change_is_the_wrappers() {
+        let e: BunsenError = Multiple::new(
+            "2 of 2 failed",
+            vec![
+                ("a".to_string(), BunsenError::constraint("x")),
+                ("b".to_string(), BunsenError::constraint("y")),
+            ],
+        )
+        .into();
+        let e = e.blame_passed(BunsenBlame::User);
+        assert_eq!(e.blame(), BunsenBlame::User);
+        let multiple = e.find::<Multiple>().unwrap();
+        assert!(
+            multiple
+                .members
+                .iter()
+                .all(|(_, m)| m.blame() == BunsenBlame::Caller)
+        );
+    }
+
+    /// The details list each member as `<key>: [<category>/<blame>]
+    /// <message>`, one per line.
     #[test]
     fn test_details() {
         let e: BunsenError = Multiple::new(
             "2 of 2 mirrors failed",
             vec![
-                (
-                    "https://a".to_string(),
-                    BunsenError::unavailable("timed out"),
-                ),
-                ("https://b".to_string(), BunsenError::unavailable("503")),
+                ("https://a".to_string(), BunsenError::transient("timed out")),
+                ("https://b".to_string(), BunsenError::transient("503")),
             ],
         )
         .into();
-        assert_eq!(e.kind(), BunsenErrorKind::Unavailable);
+        assert_eq!(e.category(), BunsenErrorCategory::Transient);
+        assert_eq!(e.blame(), BunsenBlame::Environment);
         assert_eq!(
             e.details(),
-            Some("https://a: [Unavailable] timed out\nhttps://b: [Unavailable] 503")
+            Some(
+                "https://a: [Transient/Environment] timed out\n\
+                 https://b: [Transient/Environment] 503"
+            )
         );
     }
 }

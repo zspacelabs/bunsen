@@ -125,7 +125,7 @@ pub trait TransformersLmKit: Default {
     /// what [`check_header`] checks a checkpoint by.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// kit whose loader is not checked so (the default); as
     /// [`Rekey::check_load`](crate::burner::module::Rekey::check_load).
     fn check_tensors(
@@ -156,7 +156,7 @@ pub trait TransformersLmKit: Default {
 /// # Errors
 /// As the cache's load of `config.json`, the kit's config conversion,
 /// [`read_checkpoint_headers`] and [`TransformersLmKit::check_tensors`];
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for a
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for a
 /// map without a `config.json`, or a tensor of an element type bunsen does
 /// not name.
 pub fn check_header<K: TransformersLmKit>(
@@ -171,8 +171,7 @@ pub fn check_header<K: TransformersLmKit>(
         .into_iter()
         .map(|(name, entry)| {
             let dtype = dtype_from_str(&entry.dtype).map_err(|e| {
-                BunsenError::invalid_resource(format!("{name}: a tensor of {}", entry.dtype))
-                    .with_cause(e)
+                BunsenError::malformed(format!("{name}: a tensor of {}", entry.dtype)).with_cause(e)
             })?;
             Ok((name, dtype, entry.shape))
         })
@@ -244,10 +243,10 @@ impl<K: TransformersLmKit> ConstructInit for K {
         let mut lm: K::Model = config.try_init(device)?;
         let mut store = BurnpackStore::from_file(path).auto_extension(false);
         let result = lm.load_from(&mut store).map_err(|e| {
-            BunsenError::invalid_resource(format!("cannot read {}", path.display())).with_cause(e)
+            BunsenError::malformed(format!("cannot read {}", path.display())).with_cause(e)
         })?;
         if !result.errors.is_empty() || !result.missing.is_empty() {
-            return Err(BunsenError::invalid_resource(format!(
+            return Err(BunsenError::malformed(format!(
                 "{} does not load into the {} model: {} errors, {} parameters missing",
                 path.display(),
                 K::NAME,
@@ -278,7 +277,7 @@ pub(super) fn read_config<K: TransformersLmKit>(
     loaded: &LoadedResourceSet
 ) -> BunsenResult<(K::Config, Option<usize>)> {
     let Some(part) = loaded.get(CONFIG) else {
-        return Err(BunsenError::invalid_resource(format!(
+        return Err(BunsenError::malformed(format!(
             "a {} checkpoint without a config.json",
             K::NAME
         ))

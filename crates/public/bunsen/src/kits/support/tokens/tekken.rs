@@ -103,7 +103,7 @@ impl TekkenVocabulary {
     /// replacing what is not.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// if an id is outside the vocabulary.
     pub fn text(
         &self,
@@ -112,7 +112,7 @@ impl TekkenVocabulary {
         let mut bytes = Vec::new();
         for &id in ids {
             bytes.extend_from_slice(self.bytes(id).ok_or_else(|| {
-                BunsenError::invalid_resource(format!("token id {id} is outside the vocabulary"))
+                BunsenError::malformed(format!("token id {id} is outside the vocabulary"))
             })?);
         }
         Ok(String::from_utf8_lossy(&bytes).into_owned())

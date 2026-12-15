@@ -156,7 +156,7 @@ impl Zonos3Construct {
     /// (`en`); or else a language tag itself (`fr`, `de-DE`).
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a language
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a language
     /// that is neither, naming the release's codes.
     pub fn language_tag(
         &self,

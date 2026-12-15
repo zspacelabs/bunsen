@@ -154,7 +154,7 @@ impl SplitAttnConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when it isn't.
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) when it isn't.
     pub fn try_validate(&self) -> BunsenResult<()> {
         let illegal = |field: &'static str, message: alloc::string::String| {
             Err(ConstraintError::custom("SplitAttnConfig", field, message).into())
@@ -440,7 +440,7 @@ mod tests {
     }
 
     /// A split attention whose radix does not match its conv's width and
-    /// groups is `Illegal`, and the message gives both.
+    /// groups is `Constraint`, and the message gives both.
     #[test]
     fn test_illegal_shapes() {
         let mut config = SplitAttnConfig::timm(
@@ -456,7 +456,7 @@ mod tests {
             BunsenActivationConfig::Relu,
         );
         config.radix = 4;
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("the conv is 16 wide in 2 groups; 4 splits of 1 groups")
             .assert_err(&config.try_validate());
     }

@@ -102,9 +102,9 @@ impl ToStructureConfig for YoloSemanticSegmenterContractConfig {
     ///
     /// # Errors
     ///
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// generation before `YOLO26` (none released a semantic segmenter);
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a scale of no
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a scale of no
     /// width, no depth or no cap, or no classes; as the structure's
     /// validation.
     ///
@@ -209,13 +209,13 @@ mod tests {
                 );
         }
         let v26 = YoloSemanticSegmenterContractConfig::new(YoloGeneration::V26, scale);
-        ErrorMatcher::illegal()
-            .constraint("YoloSemanticSegmenterContractConfig", "num_classes")
+        ErrorMatcher::constraint()
+            .constraint_on("YoloSemanticSegmenterContractConfig", "num_classes")
             .assert_err(&v26.clone().with_num_classes(0).try_to_structure());
         let mut no_width = v26;
         no_width.scale = YoloScaleConfig::new(0.0, 0.25, 1024);
-        ErrorMatcher::illegal()
-            .constraint("YoloSemanticSegmenterContractConfig", "scale")
+        ErrorMatcher::constraint()
+            .constraint_on("YoloSemanticSegmenterContractConfig", "scale")
             .assert_err(&no_width.try_to_structure());
     }
 }

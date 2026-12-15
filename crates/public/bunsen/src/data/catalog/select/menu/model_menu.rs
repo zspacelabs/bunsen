@@ -55,6 +55,7 @@ use crate::{
         resources::human_bytes,
     },
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
     },
@@ -180,8 +181,9 @@ impl<K: Copy> ModelMenu<K> {
         tags: Option<&'a DeviceSizeTags>,
     ) -> BunsenResult<SelectEnv<'a>> {
         match tags {
-            Some(tags) => SelectEnv::with_derive(stack, vec![tags])
-                .map_err(|e| BunsenError::policy(e.problem_message())),
+            Some(tags) => SelectEnv::with_derive(stack, vec![tags]).map_err(|e| {
+                BunsenError::constraint(e.problem_message()).with_blame(BunsenBlame::User)
+            }),
             None => Ok(SelectEnv::new(stack)),
         }
     }
@@ -210,8 +212,8 @@ impl<K: Copy> ModelMenu<K> {
     ///   the build chosen, one its revision table names.
     ///
     /// # Errors
-    /// [`Policy`](crate::errors::BunsenErrorKind::Policy) for
-    /// [`LIST_MODELS`] among the names, a name that is not a lookup
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint)/[`User`](crate::errors::BunsenBlame::User)
+    /// for [`LIST_MODELS`] among the names, a name that is not a lookup
     /// expression ([`LookupExpr::parse`]), a revision beside other names,
     /// or one the chosen build has not; as
     /// [`choose_fitting`], whose errors name the stages that left nothing
@@ -239,9 +241,10 @@ impl<K: Copy> ModelMenu<K> {
         let mut revision = None;
         if names.iter().any(|n| split_revision(n).1.is_some()) {
             let [only] = names.as_mut_slice() else {
-                return Err(BunsenError::policy(
+                return Err(BunsenError::constraint(
                     "a `--model row@revision` names one build, alone",
-                ));
+                )
+                .with_blame(BunsenBlame::User));
             };
             let (row, rev) = split_revision(only);
             revision = rev.map(str::to_string);
@@ -283,9 +286,10 @@ impl<K: Copy> ModelMenu<K> {
         if let Some(revision) = &revision
             && !build.is_some_and(|b| b.revision_names().contains(&revision.as_str()))
         {
-            return Err(BunsenError::policy(format!(
-                "`{name}` has no revision `{revision}`"
-            )));
+            return Err(
+                BunsenError::constraint(format!("`{name}` has no revision `{revision}`"))
+                    .with_blame(BunsenBlame::User),
+            );
         }
         Ok(ModelChoice {
             name,
@@ -320,7 +324,9 @@ impl<K: Copy> ModelMenu<K> {
         let run = self
             .context
             .rank(&env, Some(&universe), flags.prefix(), &request)
-            .map_err(|e| BunsenError::policy(e.problem_message()))?;
+            .map_err(|e| {
+                BunsenError::constraint(e.problem_message()).with_blame(BunsenBlame::User)
+            })?;
         let row = |name: &CatalogName| self.builds.iter().find(|b| &b.name == name);
         let mut out = String::new();
         let mut line = |text: String| writeln!(out, "{text}").expect("writing to a String");
@@ -392,9 +398,10 @@ impl<K: Copy> ModelMenu<K> {
 
 /// The error for [`LIST_MODELS`] beside other names.
 pub fn list_is_alone() -> BunsenError {
-    BunsenError::policy(format!(
+    BunsenError::constraint(format!(
         "`--model {LIST_MODELS}` lists the models, and takes no other `--model`"
     ))
+    .with_blame(BunsenBlame::User)
 }
 
 /// Logs, at `INFO`, the build `run` chose and why: each stage that removed

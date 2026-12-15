@@ -375,7 +375,7 @@ impl AuditProbeEventParams {
 /// Applies per-type event equality.
 ///
 /// # Errors
-/// [`Policy`](crate::errors::BunsenErrorKind::Policy), with a
+/// [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with a
 /// [`ValueMismatch`] cause, if the params, the data map's shape signatures, or
 /// the data differ. The error carries a frame naming the event, whose details
 /// hold the event's variant, label, timestamp, source location and params.
@@ -514,7 +514,7 @@ mod tests {
         }
     }
 
-    /// Events whose params differ are a `Policy` mismatch whose details show
+    /// Events whose params differ are a `Mismatch` whose details show
     /// both sides; the frame names the event index when there is one.
     #[test]
     fn test_params_mismatch_names_both_sides() {
@@ -529,7 +529,7 @@ mod tests {
             tolerance: ToleranceDesc::of::<f32>(TolerancePolicy::Balanced).unwrap(),
         });
 
-        ErrorMatcher::policy()
+        ErrorMatcher::mismatch()
             .message_eq("event params differ from the expected event's")
             .details_contains("actual: AssertTensorEq\nexpected: AssertTensorApproxEx")
             .has_cause::<ValueMismatch>()
@@ -537,7 +537,7 @@ mod tests {
             .frame_details_contains("event: AuditEvent::AssertTensorEq \"x\"")
             .assert_err(&match_events_at(Some(4), &actual, &expected));
 
-        ErrorMatcher::policy()
+        ErrorMatcher::mismatch()
             .frame(text::eq("audit mismatch (\"x\")"))
             .assert_err(&try_match_events(&actual, &expected));
     }

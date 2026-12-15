@@ -70,7 +70,7 @@ impl ModuleInit<PatchMerge> for PatchMergeConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a zero width
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a zero width
     /// or grid side; as the norm's `try_init`.
     fn try_init(
         &self,

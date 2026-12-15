@@ -221,7 +221,7 @@ impl ImagesSegmentRunCommand {
                         let path = dir.file(image, ".overlay.png");
                         let source = image::open(image)
                             .map_err(|e| {
-                                BunsenError::invalid_resource(format!("{}: {e}", image.display()))
+                                BunsenError::malformed(format!("{}: {e}", image.display()))
                             })?
                             .into_rgb8();
                         write_png(overlay(map.indices.to_palette_rgb(), &source), &path)?;

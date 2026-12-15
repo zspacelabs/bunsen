@@ -40,7 +40,7 @@ pub trait MapStep1dMeta {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if the input has
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if the input has
     /// no legal output (a kernel that does not fit the padded input).
     fn try_output_length(
         &self,

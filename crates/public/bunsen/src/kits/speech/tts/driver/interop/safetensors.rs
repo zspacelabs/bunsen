@@ -52,14 +52,14 @@ fn header(identity: &TtsVoiceIdentity) -> HashMap<String, String> {
 }
 
 fn bad(what: impl core::fmt::Display) -> BunsenError {
-    BunsenError::invalid_resource(format!("a voice file: {what}"))
+    BunsenError::malformed(format!("a voice file: {what}"))
 }
 
 impl TtsVoicePrint {
     /// The voice as a voice file's bytes.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// for a tensor whose values do not fill its shape.
     pub fn to_bytes(&self) -> BunsenResult<Vec<u8>> {
         let bytes: Vec<(String, Dtype, Vec<usize>, Vec<u8>)> = self
@@ -94,7 +94,7 @@ impl TtsVoicePrint {
     /// The voice in a voice file's `bytes`.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// for bytes that are not safetensors; a header that lacks one of
     /// [`TTS_VOICE_HEADER_KEYS`], has another key, or is of another
     /// version; a tensor that is neither f32 nor i32.
@@ -238,9 +238,9 @@ mod tests {
         voice.write(&path).unwrap();
         assert_eq!(TtsVoicePrint::read(&path).unwrap(), voice);
         assert_eq!(voice.f32_vector("embedding", 3).unwrap(), [0.5, -1.0, 2.0]);
-        ErrorMatcher::invalid_resource().assert_err(&voice.f32_vector("embedding", 4));
-        ErrorMatcher::invalid_resource().assert_err(&voice.f32_vector("ref_codes", 4));
-        ErrorMatcher::invalid_resource().assert_err(&voice.tensor("xvector"));
+        ErrorMatcher::malformed().assert_err(&voice.f32_vector("embedding", 4));
+        ErrorMatcher::malformed().assert_err(&voice.f32_vector("ref_codes", 4));
+        ErrorMatcher::malformed().assert_err(&voice.tensor("xvector"));
     }
 
     /// A header with another key, without one, or of another version is
@@ -258,9 +258,9 @@ mod tests {
         version.insert("bunsen.voice.version".into(), "2".into());
         for meta in [Some(extra), Some(missing), Some(version), None] {
             let bytes = serialize([("x", view())], meta).unwrap();
-            ErrorMatcher::invalid_resource().assert_err(&TtsVoicePrint::from_bytes(&bytes));
+            ErrorMatcher::malformed().assert_err(&TtsVoicePrint::from_bytes(&bytes));
         }
-        ErrorMatcher::invalid_resource().assert_err(&TtsVoicePrint::from_bytes(b"not a voice"));
+        ErrorMatcher::malformed().assert_err(&TtsVoicePrint::from_bytes(b"not a voice"));
 
         let identity = &voice.identity;
         identity
@@ -271,6 +271,6 @@ mod tests {
             format!("{err}").contains("build it again from its reference"),
             "{err}"
         );
-        ErrorMatcher::illegal().assert_err(&identity.check("qwen3_tts", &identity.encoder));
+        ErrorMatcher::constraint().assert_err(&identity.check("qwen3_tts", &identity.encoder));
     }
 }

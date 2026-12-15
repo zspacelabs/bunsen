@@ -20,7 +20,7 @@ use crate::{
 /// ([`with_timm_config`]).
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for an
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for an
 /// architecture the kit has no architecture class of; as [`with_timm_config`].
 pub fn deit_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<DeiTContractConfig> {
     let contract: DeiTContractConfig = timm_architecture(config, "deit-classifier")?;
@@ -32,7 +32,7 @@ pub fn deit_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<DeiT
 /// size. The architecture's geometry is its template class's, in the catalog.
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a setting
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a setting
 /// the kit can't take.
 pub fn with_deit_timm_config(
     contract: DeiTContractConfig,

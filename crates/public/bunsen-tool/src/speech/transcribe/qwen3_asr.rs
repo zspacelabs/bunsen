@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use bunsen::{
     errors::{
+        BunsenBlame,
         BunsenResult,
         ResultContext,
     },
@@ -30,8 +31,8 @@ use crate::speech::transcribe::{
 /// The driver for `construct` under its policy and `emission`.
 ///
 /// # Errors
-/// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) if the policy's
-/// `window_seconds` is under one frame or over
+/// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+/// if the policy's `window_seconds` is under one frame or over
 /// the construct's [`max_window`](Qwen3AsrConstruct::max_window); as the driver
 /// and the VAD.
 pub fn driver(
@@ -40,7 +41,7 @@ pub fn driver(
 ) -> BunsenResult<Qwen3AsrStreamDriver> {
     let engine = Qwen3AsrEngine::new(construct)
         .context("the model policy's window_seconds")
-        .as_policy()?;
+        .blame_passed(BunsenBlame::User)?;
     let driver = Qwen3AsrStreamDriver::new(engine, emission.into())?;
     Ok(driver)
 }

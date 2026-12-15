@@ -86,7 +86,7 @@ impl ImageTask {
     /// estimators'.
     ///
     /// # Errors
-    /// [`Unsupported`](bunsen::errors::BunsenErrorKind::Unsupported) for
+    /// [`Unsupported`](bunsen::errors::BunsenErrorCategory::Unsupported) for
     /// classification, whose kits are not dense predictors; when a kit's
     /// factory doesn't build.
     pub fn dense_kits(self) -> BunsenResult<Vec<Box<dyn DensePredictorKitFactory>>> {
@@ -168,7 +168,9 @@ impl<M: ImagesTaskKind> ModelTask for M {
         }
         rows.first()
             .map(|(_, row)| row.name.to_string())
-            .ok_or_else(|| BunsenError::policy(format!("the {family} kit lists no checkpoint")))
+            .ok_or_else(|| {
+                BunsenError::unsupported(format!("the {family} kit lists no checkpoint"))
+            })
     }
 }
 

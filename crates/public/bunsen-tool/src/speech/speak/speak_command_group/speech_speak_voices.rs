@@ -175,7 +175,7 @@ impl SpeechSpeakVoicesCommand {
         let path = loaded.expect(CONFIG)?;
         let text = std::fs::read_to_string(path).map_err(sys_at("read", path))?;
         let json: Qwen3TtsPromptMirror = serde_json::from_str(&text)
-            .map_err(|e| BunsenError::invalid_resource(format!("{}: {e}", path.display())))?;
+            .map_err(|e| BunsenError::malformed(format!("{}: {e}", path.display())))?;
         Ok(Qwen3TtsPromptMirror::prompt_config(&json)?.voices())
     }
 }

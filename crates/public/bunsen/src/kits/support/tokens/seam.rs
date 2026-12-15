@@ -22,12 +22,13 @@ pub trait Detokenizer: Send + Sync + Debug {
     /// the call; the detokenizer renders whatever it is handed.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// if an id is outside the vocabulary. Nothing is skipped silently. The
     /// ids are a model's output, so an id the vocabulary does not cover means
     /// the model and its vocabulary disagree; a caller that built the ids
-    /// itself can re-mark the error
-    /// [`as_illegal`](crate::errors::ResultContext::as_illegal).
+    /// itself can set the blame on the
+    /// [`Caller`](crate::errors::BunsenBlame::Caller)
+    /// ([`with_blame`](crate::errors::ResultContext::with_blame)).
     fn detokenize(
         &self,
         ids: &[i64],

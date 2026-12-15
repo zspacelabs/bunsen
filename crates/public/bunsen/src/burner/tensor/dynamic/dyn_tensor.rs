@@ -233,9 +233,9 @@ impl DynTensor {
     /// - `Ok(DynTensor)`: the sliced tensor.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`SlicingError`] cause, if the slices do not fit the shape;
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a rank
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a rank
     /// outside `1..=12`.
     pub fn slice<S>(
         self,
@@ -288,9 +288,9 @@ impl DynTensor {
     /// - `Ok(DynTensor)`: the sliced tensor.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`SlicingError`] cause, if the slices do not fit the shape;
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a rank
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a rank
     /// outside `1..=12`.
     pub fn slice_dyn(
         self,
@@ -334,11 +334,11 @@ impl DynTensor {
     /// - `Ok(DynTensor)`: a converted tensor.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`SlicingError`] cause, if the slices do not fit the shape or `R2` is
     /// not the tensor's rank; with a [`ConstraintError`] cause, if `values` has
     /// a different rank than the tensor;
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a rank
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a rank
     /// outside `1..=12`.
     pub fn slice_assign<const R2: usize, S, V>(
         self,
@@ -409,7 +409,7 @@ impl DynTensor {
                         target.slice_assign(self.slices, source).into()
                     }
                     // `slice_assign` casts the values to the target's dtype.
-                    _ => Err(BunsenError::internal(format!(
+                    _ => Err(BunsenError::invariant(format!(
                         "target kind ({:?}) != value kind ({:?}) after the cast",
                         self.this.kind, self.values.kind
                     )))?,
@@ -435,10 +435,10 @@ impl DynTensor {
     /// - `Ok(DynTensor)`: a converted tensor.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`SlicingError`] cause, if the slices do not fit the shape; with a
     /// [`ConstraintError`] cause, if `values` has a different rank than the
-    /// tensor; [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for
+    /// tensor; [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for
     /// a rank outside `1..=12`.
     pub fn slice_assign_dyn<V>(
         self,
@@ -482,7 +482,7 @@ impl DynTensor {
     /// - `Ok(DynTensor)`: a flattened (rank=1) tensor.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a rank
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a rank
     /// outside `1..=12`.
     pub fn flatten(self) -> BunsenResult<Self> {
         struct FlattenHandler {
@@ -526,7 +526,7 @@ impl DynTensor {
     /// - `Ok(DynTensor)`: a converted tensor.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a rank
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a rank
     /// outside `1..=12`.
     pub fn cast(
         self,
@@ -584,7 +584,7 @@ impl DynTensor {
     /// - `Ok(DynTensor)`: the moved tensor.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a rank
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a rank
     /// outside `1..=12`.
     pub fn to_device(
         self,
@@ -640,7 +640,7 @@ impl DynTensor {
     /// - `Ok(DynTensor)`: the converted tensor.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a rank
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a rank
     /// outside `1..=12`.
     pub fn from_data(
         data: TensorData,
@@ -679,7 +679,7 @@ impl DynTensor {
     /// - `Ok(TensorData)`: the converted data.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a rank
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a rank
     /// outside `1..=12`.
     pub fn into_data(self) -> BunsenResult<TensorData> {
         struct ToDataHandler {
@@ -706,7 +706,7 @@ impl DynTensor {
     /// - `Ok(TensorData)`: the converted data.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a rank
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a rank
     /// outside `1..=12`.
     pub fn to_data(&self) -> BunsenResult<TensorData> {
         self.clone().into_data()
@@ -1083,13 +1083,13 @@ mod tests {
         let (device, _memory) = guarded_performance_device();
 
         let values: Tensor<1> = Tensor::zeros([3], &device);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("values rank (1) must be == tensor rank (2)")
             .has_cause::<ConstraintError>()
             .assert_err(&arange_2x3(&device).slice_assign::<2, _, _>(s![0..1, ..], values));
 
         let values: Tensor<2> = Tensor::zeros([1, 3], &device);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .cause(predicate("InvalidRank", |e: &SlicingError| {
                 matches!(e, SlicingError::InvalidRank { .. })
             }))
@@ -1104,7 +1104,7 @@ mod tests {
         let (device, _memory) = guarded_performance_device();
 
         let values: Tensor<2> = Tensor::zeros([1, 3], &device);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .cause(predicate("OutOfBounds", |e: &SlicingError| {
                 matches!(e, SlicingError::OutOfBounds { .. })
             }))
@@ -1156,7 +1156,7 @@ mod tests {
         let (device, _memory) = guarded_performance_device();
 
         let values: Tensor<2> = Tensor::ones([2, 3], &device);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .cause(predicate("InvalidRank", |e: &SlicingError| {
                 matches!(e, SlicingError::InvalidRank { .. })
             }))

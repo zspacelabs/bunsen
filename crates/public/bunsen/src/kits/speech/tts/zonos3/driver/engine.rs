@@ -172,7 +172,7 @@ impl<T: Tokenizer + Send + Sync> Zonos3Engine<T> {
     /// The speaker encoder.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// release without one.
     pub fn speaker_part(&self) -> BunsenResult<&Zonos3SpeakerPart> {
         self.construct()
@@ -185,9 +185,9 @@ impl<T: Tokenizer + Send + Sync> Zonos3Engine<T> {
     ///
     /// # Errors
     /// As [`speaker_part`](Self::speaker_part);
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a voice of
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a voice of
     /// another build or mode;
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// for one without an `[S]` f32 embedding.
     pub fn voice_speaker(
         &self,
@@ -196,7 +196,7 @@ impl<T: Tokenizer + Send + Sync> Zonos3Engine<T> {
         let part = self.speaker_part()?;
         voice.identity.check(ZONOS3_VOICE_FAMILY, &part.build)?;
         if voice.identity.mode != ZONOS3_EMBEDDING_MODE {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "a ZONOS3 voice of mode {}; this speaks in {ZONOS3_EMBEDDING_MODE} voices",
                 voice.identity.mode
             )));
@@ -326,7 +326,7 @@ impl<T: Tokenizer + Send + Sync> TtsEngine for Zonos3Engine<T> {
             .cast(DType::F32)
             .into_data()
             .try_into_vec::<f32>()
-            .map_err(|e| BunsenError::invalid_resource(format!("the embedding: {e:?}")))?;
+            .map_err(|e| BunsenError::malformed(format!("the embedding: {e:?}")))?;
         Ok(TtsVoicePrint {
             identity: TtsVoiceIdentity {
                 family: ZONOS3_VOICE_FAMILY.into(),

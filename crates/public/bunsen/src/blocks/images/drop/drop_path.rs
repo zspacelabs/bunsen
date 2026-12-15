@@ -72,7 +72,7 @@ impl DropPathMeta for DropPathConfig {
 /// The module; it has no parameters, so `device` is unused.
 ///
 /// # Errors
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a `drop_prob`
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a `drop_prob`
 /// outside `[0, 1]`.
 impl ModuleInit<DropPath> for DropPathConfig {
     fn try_init(
@@ -174,7 +174,7 @@ mod tests {
         let err = DropPathConfig::new()
             .with_drop_prob(1.5)
             .try_init(&cpu_device());
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .display(text::contains("drop_prob"))
             .assert_err(&err);
     }

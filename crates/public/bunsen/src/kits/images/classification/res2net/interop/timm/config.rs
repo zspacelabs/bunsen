@@ -16,7 +16,7 @@ use crate::{
 /// and its global pool.
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for an
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for an
 /// architecture the kit has no architecture class of, a headless model (0
 /// classes), or a pool the head doesn't build (`''`).
 pub fn res2net_contract_config(
@@ -31,7 +31,7 @@ pub fn res2net_contract_config(
 /// geometry is its template class's, in the catalog.
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a setting
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a setting
 /// the kit can't take.
 pub fn with_res2net_timm_config(
     mut contract: Res2NetContractConfig,

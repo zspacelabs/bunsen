@@ -66,10 +66,10 @@ pub struct NamedTensorsApplied {
 /// before the next.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) when
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) when
 /// a tensor does not fit its parameter, or when a parameter of the module was
 /// not among the tensors; the details list them.
-/// [`Sys`](crate::errors::BunsenErrorKind::Sys) when the device fails a
+/// [`Sys`](crate::errors::BunsenErrorCategory::Sys) when the device fails a
 /// batch's uploads (out of memory, say).
 pub fn apply_named_tensors<M: ModuleSnapshot>(
     module: &mut M,
@@ -203,7 +203,7 @@ fn apply_in_batches<M: ModuleSnapshot>(
         }
     }
     if !errors.is_empty() {
-        return Err(BunsenError::invalid_resource(format!(
+        return Err(BunsenError::malformed(format!(
             "{} tensors do not fit the model",
             errors.len()
         ))
@@ -216,7 +216,7 @@ fn apply_in_batches<M: ModuleSnapshot>(
         .filter(|p| !loaded.contains(p))
         .collect();
     if !missing.is_empty() {
-        return Err(BunsenError::invalid_resource(format!(
+        return Err(BunsenError::malformed(format!(
             "the tensors lack {} of the model's parameters: {}",
             missing.len(),
             missing
@@ -243,7 +243,7 @@ fn apply_in_batches<M: ModuleSnapshot>(
 /// own dtype (the load's cast comes after).
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) when
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) when
 /// such a tensor cannot be read, or its shape is not the chunks' rows, summed,
 /// by their common trailing shape.
 ///
@@ -278,7 +278,7 @@ fn split_into_chunks(
 /// tensor's name) into named parts, each packed again under its name.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) when
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) when
 /// the tensor cannot be read; `split`'s error.
 fn repack(
     tensor: PackTensor,
@@ -286,7 +286,7 @@ fn repack(
 ) -> BunsenResult<Vec<PackTensor>> {
     let name = tensor.name.clone();
     let data = burn::store::bridge::into_data(tensor)
-        .map_err(|e| BunsenError::invalid_resource(format!("cannot read {name}: {e:?}")))?;
+        .map_err(|e| BunsenError::malformed(format!("cannot read {name}: {e:?}")))?;
     Ok(split(&name, data)?
         .into_iter()
         .map(|(part, data)| burn::store::bridge::from_data(data, part, None))
@@ -298,7 +298,7 @@ fn repack(
 /// module's paths and shapes), as [`split_into_chunks`] reads them.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) when
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) when
 /// `shape` is not the chunks' rows, summed, by their common trailing shape.
 fn chunk_rows(
     name: &str,
@@ -324,7 +324,7 @@ fn chunk_rows(
             .iter()
             .all(|c| c.len() == shape.len() && c[1..] == shape[1..]);
     if !fits {
-        return Err(BunsenError::invalid_resource(format!(
+        return Err(BunsenError::malformed(format!(
             "{name} {shape:?} does not split into its {} chunks {chunks:?}",
             chunks.len()
         )));
@@ -376,7 +376,7 @@ impl Rekey {
     ///
     /// # Errors
     /// As [`apply_named_tensors`];
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) too
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) too
     /// as [`RekeyPlan::check`](crate::burner::module::RekeyPlan::check) refuses
     /// the plan, or when a transformed tensor's bytes cannot be read.
     pub fn apply_to<M: ModuleSnapshot>(
@@ -446,7 +446,7 @@ pub fn unit_scale_tensors<M: ModuleSnapshot>(
 /// a name ends in takes it; every other tensor passes as it is.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) when
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) when
 /// a tensor cannot be read, or its rows do not split as its split says.
 pub fn split_rows(
     tensors: impl IntoIterator<Item = PackTensor>,
@@ -462,7 +462,7 @@ pub fn split_rows(
             split
                 .split(name, data)
                 .expect("the split's suffix matched")
-                .map_err(BunsenError::invalid_resource)
+                .map_err(BunsenError::malformed)
         })?);
     }
     Ok(out)
@@ -555,7 +555,7 @@ impl Rekey {
     /// written is refused.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) as
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) as
     /// [`RekeyPlan::check`](crate::burner::module::RekeyPlan::check) refuses
     /// the plan, or as a stack's parts do not join.
     fn place(
@@ -624,7 +624,7 @@ impl Rekey {
     /// a load casts floats to the module's.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) as
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) as
     /// [`Rekey::load`] refuses the tensors: a refused plan, a tensor whose
     /// shape is not its parameter's (listed in the details), a parameter no
     /// tensor loads.
@@ -678,7 +678,7 @@ impl Rekey {
             }
         }
         if !errors.is_empty() {
-            return Err(BunsenError::invalid_resource(format!(
+            return Err(BunsenError::malformed(format!(
                 "{} tensors do not fit the model",
                 errors.len()
             ))
@@ -691,7 +691,7 @@ impl Rekey {
             .filter(|p| !loaded.contains(p))
             .collect();
         if !missing.is_empty() {
-            return Err(BunsenError::invalid_resource(format!(
+            return Err(BunsenError::malformed(format!(
                 "the tensors lack {} of the model's parameters: {}",
                 missing.len(),
                 missing
@@ -754,7 +754,7 @@ struct StackedPart {
 /// their transforms and joined only when the tensor's data is drawn.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) when
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) when
 /// the parts differ in dtype, an entry's parts differ in their further axes,
 /// or the entries differ in shape.
 fn join_stacked(
@@ -772,7 +772,7 @@ fn join_stacked(
     let rest = &entry[0].shape[1..];
     let rows: usize = entry.iter().map(|t| t.shape[0]).sum();
     let refuse = |why: String| {
-        Err(BunsenError::invalid_resource(format!(
+        Err(BunsenError::malformed(format!(
             "{path} stacks {entries} entries of {slots} parts: {why}"
         )))
     };
@@ -913,7 +913,7 @@ mod tests {
         let rows: Vec<f32> = tensor_to_vec_as(&module.w.val().slice(burn::tensor::s![.., .., 0]));
         assert_eq!(rows, [0.0, 0.0, 1.0, 10.0, 10.0, 11.0, 20.0, 20.0, 21.0]);
 
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("experts.2.up.weight is [1, 4], not [1, 3]")
             .assert_err(&rekey.load(&mut packed(), parts(4), None));
         let mut wide = parts(3);
@@ -924,14 +924,14 @@ mod tests {
             "experts.2.gate.weight".into(),
             None,
         ));
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("is F64")
             .assert_err(&rekey.load(&mut packed(), wide, None));
         let missing: Vec<PackTensor> = parts(3)
             .into_iter()
             .filter(|t| t.name != "experts.1.up.weight")
             .collect();
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("missing an entry or a part")
             .assert_err(&rekey.load(&mut packed(), missing, None));
     }
@@ -969,7 +969,7 @@ mod tests {
         assert_eq!(checked.unused, ["extra"]);
         assert!(!module.a.weight.is_initialized());
 
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("1 tensors do not fit the model")
             .details_contains("b.weight: the checkpoint's [2, 5], the module's [2, 4]")
             .assert_err(&rekey.check_load(&module, header(5)));
@@ -977,7 +977,7 @@ mod tests {
             .into_iter()
             .filter(|t| t.name != "a.bias")
             .collect();
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("lack 1 of the model's parameters: a.bias")
             .assert_err(&rekey.check_load(&module, without_a_bias));
 
@@ -998,7 +998,7 @@ mod tests {
             }))
         };
         assert_eq!(stack.check_load(&packed, parts(3)).unwrap().applied, ["w"]);
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("1 tensors do not fit the model")
             .details_contains("w: the checkpoint's [3, 3, 4], the module's [3, 3, 3]")
             .assert_err(&stack.check_load(&packed, parts(4)));
@@ -1073,7 +1073,7 @@ mod tests {
             ramp("q_proj.weight", &[2, 3], 0.0),
             ramp("v_proj.weight", &[4, 3], 200.0),
         ];
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("missing an entry or a part")
             .assert_err(
                 &Rekey::drop_rest()
@@ -1157,7 +1157,7 @@ mod tests {
             .assert_eq(&whole.b.weight.val().to_data(), true);
 
         let partial = tensors().into_iter().filter(|t| t.name != "b.bias");
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("lack 1")
             .assert_err(&apply_in_batches(
                 &mut two(&device),
@@ -1178,7 +1178,7 @@ mod tests {
         let device = cpu_device();
         let mut model = two(&device);
         assert!(!model.a.weight.is_initialized() && !model.b.weight.is_initialized());
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("lack 2")
             .assert_err(&apply_named_tensors(
                 &mut model,
@@ -1324,7 +1324,7 @@ mod tests {
             ".qkv.weight",
             [".q.weight", ".k.weight", ".v.weight"],
         )];
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("attn.qkv.weight: 4 rows")
             .assert_err(&split_rows(
                 vec![tensor("attn.qkv.weight", 4, 2, 0.0)],
@@ -1409,7 +1409,7 @@ mod tests {
                 .init(&device),
         };
         for (rows, cols) in [(6, 3), (7, 2)] {
-            ErrorMatcher::invalid_resource()
+            ErrorMatcher::malformed()
                 .message_contains("weight [")
                 .message_contains("does not split into its 3 chunks")
                 .assert_err(&apply_named_tensors(

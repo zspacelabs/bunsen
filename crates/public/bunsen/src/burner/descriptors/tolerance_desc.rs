@@ -121,7 +121,7 @@ impl TolerancePolicy {
     /// not been checked will panic inside burn rather than returning an error.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, if a relative tolerance is outside
     /// `0.0..=1.0`, or an absolute tolerance is negative.
     pub fn validate(&self) -> BunsenResult<()> {
@@ -208,7 +208,7 @@ impl ToleranceDesc {
     /// * `policy` - the tolerance rule.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, if `policy` fails
     /// [`validate`](`TolerancePolicy::validate`).
     pub fn new(
@@ -229,7 +229,7 @@ impl ToleranceDesc {
     /// * `policy` - the tolerance rule.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if `dtype` is not
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if `dtype` is not
     /// a float type, or if `policy` fails
     /// [`validate`](`TolerancePolicy::validate`) (with a [`ConstraintError`]
     /// cause).
@@ -238,7 +238,7 @@ impl ToleranceDesc {
         policy: TolerancePolicy,
     ) -> BunsenResult<Self> {
         if !dtype.is_float() {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "ToleranceDesc.dtype: {dtype:?} is not a float type"
             )));
         }
@@ -251,7 +251,7 @@ impl ToleranceDesc {
     /// * `policy` - the tolerance rule.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, if `policy` fails
     /// [`validate`](`TolerancePolicy::validate`).
     pub fn of<F: Float + Element>(policy: TolerancePolicy) -> BunsenResult<Self> {
@@ -294,7 +294,7 @@ impl ToleranceDesc {
     /// * `strict` - whether to enforce strict dtype equality.
     ///
     /// # Errors
-    /// [`Policy`](crate::errors::BunsenErrorKind::Policy), with a
+    /// [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with a
     /// [`ValueMismatch`](crate::errors::ValueMismatch) cause listing the first
     /// differing positions, if the data are not approximately equal.
     pub fn try_assert_tensor_data_approx_eq(
@@ -381,8 +381,8 @@ mod tests {
     }
 
     /// `validate` accepts the named policies and in-range bounds, and refuses a
-    /// relative bound outside `[0, 1]` or a negative absolute one as `Illegal`,
-    /// naming the field.
+    /// relative bound outside `[0, 1]` or a negative absolute one as
+    /// `Constraint`, naming the field.
     #[test]
     fn test_validate() -> BunsenResult<()> {
         TolerancePolicy::Strict.validate()?;
@@ -391,16 +391,16 @@ mod tests {
         TolerancePolicy::Relative { relative: 1.0 }.validate()?;
         TolerancePolicy::Absolute { absolute: 0.0 }.validate()?;
 
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_eq("TolerancePolicy.relative: 2 is outside [0.0, 1.0]")
             .has_cause::<ConstraintError>()
             .assert_err(&TolerancePolicy::Relative { relative: 2.0 }.validate());
 
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_eq("TolerancePolicy.absolute: -1 is outside >= 0.0")
             .assert_err(&TolerancePolicy::Absolute { absolute: -1.0 }.validate());
 
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("TolerancePolicy.absolute")
             .assert_err(
                 &TolerancePolicy::RelAbs {
@@ -456,7 +456,7 @@ mod tests {
     /// `ToleranceDesc::try_from_dtype` refuses a non-float dtype.
     #[test]
     fn test_new_rejects_non_float_dtype() {
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("is not a float type")
             .assert_err(&ToleranceDesc::try_from_dtype(
                 DType::I32,
@@ -467,7 +467,7 @@ mod tests {
     /// `ToleranceDesc::new` refuses an invalid policy.
     #[test]
     fn test_new_rejects_invalid_policy() {
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("is outside [0.0, 1.0]")
             .assert_err(&ToleranceDesc::new(
                 FloatDType::F32,
@@ -524,8 +524,8 @@ mod tests {
             .try_assert_tensor_data_approx_eq(&a, &b, true)
     }
 
-    /// At `f32`, `Strict` refuses a `1e-3` difference as a `Policy` error with
-    /// a `ValueMismatch` cause.
+    /// At `f32`, `Strict` refuses a `1e-3` difference as a `Mismatch` error
+    /// with a `ValueMismatch` cause.
     #[test]
     fn test_assert_dispatches_at_recorded_dtype_f32() -> BunsenResult<()> {
         let a = TensorData::from([1.0f32]);
@@ -533,7 +533,7 @@ mod tests {
 
         let result = ToleranceDesc::of::<f32>(TolerancePolicy::Strict)?
             .try_assert_tensor_data_approx_eq(&a, &b, true);
-        ErrorMatcher::policy()
+        ErrorMatcher::mismatch()
             .message_eq("1 of 1 values differ")
             .details_contains("position 0: 1 != 1.001")
             .has_cause::<ValueMismatch>()

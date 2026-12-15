@@ -61,7 +61,7 @@ pub trait BlurPool2dMeta {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, for a side under 2, a zero stride, or an
     /// input side no larger than the padding (reflect padding needs more).
     fn try_output_resolution(
@@ -135,7 +135,7 @@ impl BlurPool2dMeta for BlurPool2dConfig {
 ///
 /// # Errors
 ///
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a side under 2
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a side under 2
 /// or a zero stride.
 impl ModuleInit<BlurPool2d> for BlurPool2dConfig {
     fn try_init(
@@ -330,8 +330,8 @@ mod tests {
             (blur().with_stride(0), "stride", [8, 8]),
             (blur().with_filt_size(5), "input_resolution", [8, 2]),
         ] {
-            ErrorMatcher::illegal()
-                .constraint("BlurPool2d", field)
+            ErrorMatcher::constraint()
+                .constraint_on("BlurPool2d", field)
                 .assert_err(&config.try_output_resolution(input));
         }
     }

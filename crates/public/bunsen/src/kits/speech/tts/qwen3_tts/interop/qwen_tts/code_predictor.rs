@@ -27,9 +27,9 @@ use crate::{
 /// sliding window, the default rotary type.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
 /// naming the field, when the section lacks one or does not parse;
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming
 /// the field and its value, for a predictor this one is not.
 pub fn code_predictor_config(
     t: &TransformersConfigJson,

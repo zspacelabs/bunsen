@@ -163,7 +163,7 @@ fn test_class_tail() {
     }
 }
 
-/// A tail of no blocks, or of blocks of two widths, is `Illegal`.
+/// A tail of no blocks, or of blocks of two widths, is `Constraint`.
 #[test]
 fn test_class_tail_refusals() {
     let device = cpu_device();
@@ -172,12 +172,12 @@ fn test_class_tail_refusals() {
         .unwrap();
     let mut empty = tail.clone();
     empty.layers.clear();
-    ErrorMatcher::illegal()
+    ErrorMatcher::constraint()
         .message_contains("layers")
         .assert_err(&ModuleInit::<ClassAttentionTail>::try_init(&empty, &device));
     tail.layers[1].attn.d_model = 6;
     tail.layers[1].mlp = BunsenMlpConfig::expansion(6, 4).into();
-    ErrorMatcher::illegal()
+    ErrorMatcher::constraint()
         .message_contains("a block's d_model (6) must be == the first's (8)")
         .assert_err(&ModuleInit::<ClassAttentionTail>::try_init(&tail, &device));
 }
@@ -205,7 +205,7 @@ fn tiny_cross_covariance() -> VisionEncoderStructureConfig {
 
 /// A cross-covariance stack runs over the patch grid: the class token is
 /// the tail's, the layer maps are its blocks', and its names are its own
-/// under `stack.`. Prefix tokens before it are `Illegal`.
+/// under `stack.`. Prefix tokens before it are `Constraint`.
 #[test]
 #[serial]
 fn test_cross_covariance_stack() {
@@ -240,7 +240,7 @@ fn test_cross_covariance_stack() {
 
     let mut prefixed = tiny_cross_covariance().with_class_tail(None);
     prefixed.tokens = prefixed.tokens.with_class_token(true);
-    ErrorMatcher::illegal()
+    ErrorMatcher::constraint()
         .message_contains("a cross-covariance stack runs over the patch grid alone")
         .assert_err(&ModuleInit::<VisionEncoderModel>::try_init(
             &prefixed, &device,
@@ -340,7 +340,7 @@ fn test_headless_and_with_classes() {
 fn test_disagreeing_parts_are_illegal() {
     let device = cpu_device();
     let illegal = |config: VisionEncoderStructureConfig, message: &str| {
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains(message)
             .assert_err(&ModuleInit::<VisionEncoderModel>::try_init(
                 &config, &device,
@@ -457,7 +457,7 @@ fn test_backbone() {
 
     let illegal = |config: VisionEncoderStructureConfig, message: &str| {
         let built: crate::errors::BunsenResult<VisionEncoderModel> = config.try_init(&device);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains(message)
             .assert_err(&built);
     };

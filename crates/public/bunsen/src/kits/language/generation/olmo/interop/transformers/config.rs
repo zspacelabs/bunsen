@@ -40,9 +40,9 @@ use crate::{
 /// key heads, and `architectures`, when stated, `OlmicroForCausalLM`.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
 /// naming the field, when the file lacks one or does not parse;
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// field and its value, for a model bunsen's Olmicro is not.
 pub fn olmicro_config(c: &TransformersConfigJson) -> BunsenResult<OlmicroContractConfig> {
     c.expect_str("model_type", "olmicro")?;
@@ -162,9 +162,9 @@ pub fn olmicro_config_from_path(path: &Path) -> BunsenResult<OlmicroContractConf
 /// `architectures`, when stated, `OlmoeForCausalLM`.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
 /// naming the field, when the file lacks one or does not parse;
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// field and its value, for a model bunsen's `OLMoE` is not.
 pub fn olmoe_config(c: &TransformersConfigJson) -> BunsenResult<OlmoeContractConfig> {
     c.expect_str("model_type", "olmoe")?;

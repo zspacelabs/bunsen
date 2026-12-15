@@ -52,7 +52,7 @@ pub fn mllama_config_from_path(path: &Path) -> BunsenResult<MllamaConfig> {
 ///
 /// # Errors
 /// As [`mllama_vision_config`] and [`mllama_text_config`];
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for another
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for another
 /// `model_type`.
 pub fn mllama_config(t: &TransformersConfigJson) -> BunsenResult<MllamaConfig> {
     t.expect_str("model_type", "mllama")?;
@@ -74,9 +74,9 @@ pub fn mllama_config(t: &TransformersConfigJson) -> BunsenResult<MllamaConfig> {
 /// `SiLU`.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
 /// naming the field, when the section lacks one or does not parse;
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// field and its value, for a model bunsen's Mllama is not.
 pub fn mllama_text_config(t: &TransformersConfigJson) -> BunsenResult<LlamaContractConfig> {
     t.expect_str("model_type", "mllama_text_model")?;
@@ -134,9 +134,9 @@ struct TileSize {
 /// `do_normalize`, `do_convert_rgb`, where it names them).
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
 /// naming the field, when the file lacks one or does not parse;
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// field and its value, for a processor bunsen's is not.
 pub fn mllama_image_processor_config(
     t: &TransformersConfigJson
@@ -192,9 +192,9 @@ struct Arrangements {
 /// (`vision_output_dim`) the layers make.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
 /// naming the field, when the section lacks one or does not parse;
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// field and its value, for a model bunsen's Mllama is not.
 pub fn mllama_vision_config(t: &TransformersConfigJson) -> BunsenResult<MllamaVisionConfig> {
     t.expect_str("model_type", "mllama_vision_model")?;

@@ -75,7 +75,7 @@ impl BoxSelectionConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause.
     pub fn try_validate(&self) -> BunsenResult<()> {
         for (field, value) in [("confidence", self.confidence), ("overlap", self.overlap)] {
@@ -183,7 +183,7 @@ pub fn pairwise_iou(boxes: Tensor<3>) -> Tensor<3> {
 ///
 /// # Errors
 ///
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for an invalid
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for an invalid
 /// config, boxes and scores of other batches or points, no points or no
 /// classes.
 pub fn try_select_boxes(
@@ -268,7 +268,7 @@ pub fn try_select_boxes(
             .equal(kept.clone())
             .all()
             .try_into_scalar::<bool>()
-            .map_err(|e| BunsenError::internal(format!("reading the suppression back: {e:?}")))?;
+            .map_err(|e| BunsenError::invariant(format!("reading the suppression back: {e:?}")))?;
         kept = next;
         if settled {
             break;
@@ -326,7 +326,7 @@ fn read_scored(
 fn read_vec<E: Element, const D: usize, K: Basic>(tensor: Tensor<D, K>) -> BunsenResult<Vec<E>> {
     tensor
         .try_into_vec_as::<E>()
-        .map_err(|e| BunsenError::internal(format!("reading the selection back: {e:?}")))
+        .map_err(|e| BunsenError::invariant(format!("reading the selection back: {e:?}")))
 }
 
 /// [`try_select_boxes`] under [`TopK`](BoxSelectionMode::TopK), on f32 boxes and
@@ -650,22 +650,22 @@ mod tests {
             );
         }
         let two = scores(&[vec![0.5, 0.4]]);
-        ErrorMatcher::illegal()
-            .constraint("try_select_boxes", "scores")
+        ErrorMatcher::constraint()
+            .constraint_on("try_select_boxes", "scores")
             .assert_err(&try_select_boxes(b, two, &BoxSelectionConfig::new()));
         let device = cpu_device();
         for mode in [BoxSelectionMode::Suppression, BoxSelectionMode::TopK] {
             let config = BoxSelectionConfig::new().with_mode(mode);
-            ErrorMatcher::illegal()
-                .constraint("try_select_boxes", "scores")
+            ErrorMatcher::constraint()
+                .constraint_on("try_select_boxes", "scores")
                 .message_contains("must not be zero or empty")
                 .assert_err(&try_select_boxes(
                     Tensor::<3>::zeros([1, 4, 2], &device),
                     Tensor::<3>::zeros([1, 0, 2], &device),
                     &config,
                 ));
-            ErrorMatcher::illegal()
-                .constraint("try_select_boxes", "scores")
+            ErrorMatcher::constraint()
+                .constraint_on("try_select_boxes", "scores")
                 .message_contains("must not be zero or empty")
                 .assert_err(&try_select_boxes(
                     Tensor::<3>::zeros([1, 4, 0], &device),

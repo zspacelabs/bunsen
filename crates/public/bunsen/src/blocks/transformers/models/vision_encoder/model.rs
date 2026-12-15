@@ -190,7 +190,7 @@ impl VisionEncoderStructureConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when the patch
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) when the patch
     /// embedding, the tokens, the transformer and the head are not one
     /// width; when the tokens' patches are not the patch grid's; when the
     /// pool reads more prefix tokens than there are, or the head is distilled

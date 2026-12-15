@@ -1,8 +1,8 @@
 use bunsen::errors::{
     BunsenError,
-    BunsenErrorKind,
+    BunsenErrorCategory,
     BunsenResult,
-    io_error_kind,
+    io_error_category,
 };
 use burn::data::dataset::InMemDataset;
 use hashbrown::{
@@ -15,8 +15,8 @@ use hashbrown::{
 /// # Errors
 ///
 /// A walk failure, of the kind its `io::Error` sorts into: a missing or
-/// unreadable folder is a [`Lookup`](BunsenErrorKind::Lookup); a symlink loop
-/// is [`InvalidResource`](BunsenErrorKind::InvalidResource).
+/// unreadable folder is an [`Absent`](BunsenErrorCategory::Absent); a symlink loop
+/// is [`Malformed`](BunsenErrorCategory::Malformed).
 pub fn image_dataset_for_folder<P>(root: P) -> BunsenResult<InMemDataset<(String, usize)>>
 where
     P: AsRef<std::path::Path>,
@@ -27,7 +27,7 @@ where
         .sort_by(|p1, p2| p1.path().cmp(p2.path())) // order by path
         .build()
         .map_err(|e| {
-            BunsenError::from_cause(BunsenErrorKind::Internal, e)
+            BunsenError::from_cause(BunsenErrorCategory::Invariant, e)
                 .context(format!("scanning {}", root.as_ref().display()))
         })?;
 
@@ -38,7 +38,7 @@ where
         let img = img.map_err(|e| {
             let kind = e
                 .io_error()
-                .map_or(BunsenErrorKind::InvalidResource, io_error_kind);
+                .map_or(BunsenErrorCategory::Malformed, io_error_category);
             BunsenError::from_cause(kind, e)
                 .context(format!("scanning {}", root.as_ref().display()))
         })?;
@@ -49,7 +49,7 @@ where
             .parent()
             .and_then(|parent| parent.file_name())
             .ok_or_else(|| {
-                BunsenError::internal(format!(
+                BunsenError::invariant(format!(
                     "image path has no parent folder name: {}",
                     image_path.display()
                 ))

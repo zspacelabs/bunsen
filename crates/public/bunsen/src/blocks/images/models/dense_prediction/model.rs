@@ -78,7 +78,7 @@ pub trait DensePredictionMeta {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, for a tap past the backbone's feature
     /// maps.
     fn try_level_strides(&self) -> BunsenResult<Vec<[usize; 2]>> {
@@ -220,7 +220,7 @@ pub trait DenseHeadMeta {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, when a map head has no levels' strides, a
     /// collapse step's upsample does not take its level's stride to the
     /// finest level's, or the head's upsample does not divide the finest
@@ -321,7 +321,7 @@ impl FusedDenseHeadConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause.
     pub fn try_validate(&self) -> BunsenResult<()> {
         const OWNER: &str = "FusedDenseHeadConfig";
@@ -662,7 +662,7 @@ impl DensePredictionStructureConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause.
     pub fn try_validate(&self) -> BunsenResult<()> {
         const OWNER: &str = "DensePredictionStructureConfig";
@@ -1060,8 +1060,8 @@ mod tests {
     fn test_meta_of_invalid_config() {
         let mut config = config();
         config.taps = vec![1, 2, 9];
-        ErrorMatcher::illegal()
-            .constraint("DensePredictionStructureConfig", "taps[2]")
+        ErrorMatcher::constraint()
+            .constraint_on("DensePredictionStructureConfig", "taps[2]")
             .assert_err(&config.try_set_strides());
 
         let mut config = self::config();
@@ -1071,8 +1071,8 @@ mod tests {
         map.upsample = Some(PyramidResampleConfig::Transposed(
             ConvTranspose2dConfig::new([4, 3], [8, 8]).with_stride([8, 8]),
         ));
-        ErrorMatcher::illegal()
-            .constraint("DenseHead", "upsample")
+        ErrorMatcher::constraint()
+            .constraint_on("DenseHead", "upsample")
             .assert_err(&config.try_set_strides());
 
         let mut config = self::config();
@@ -1080,8 +1080,8 @@ mod tests {
             panic!("a map head");
         };
         map.collapse[1].resample = PyramidResampleConfig::nearest(2);
-        ErrorMatcher::illegal()
-            .constraint("DenseHead", "collapse[1]")
+        ErrorMatcher::constraint()
+            .constraint_on("DenseHead", "collapse[1]")
             .assert_err(&config.try_set_strides());
     }
 
@@ -1120,7 +1120,7 @@ mod tests {
     /// no heads, a fusion a head does not take, a map that does not meet the
     /// levels' strides (under a frame naming the head), or two sets of one
     /// name; a backbone with a classifier or pre-pool layers (under a
-    /// `backbone` frame) are `Illegal`.
+    /// `backbone` frame) are `Constraint`.
     #[test]
     fn test_illegal() {
         let with = |f: fn(&mut DensePredictionStructureConfig)| {
@@ -1128,28 +1128,28 @@ mod tests {
             f(&mut config);
             config.try_validate()
         };
-        ErrorMatcher::illegal()
-            .constraint("DensePredictionStructureConfig", "taps")
+        ErrorMatcher::constraint()
+            .constraint_on("DensePredictionStructureConfig", "taps")
             .assert_err(&with(|c| c.taps.clear()));
-        ErrorMatcher::illegal()
-            .constraint("DensePredictionStructureConfig", "taps[2]")
+        ErrorMatcher::constraint()
+            .constraint_on("DensePredictionStructureConfig", "taps[2]")
             .assert_err(&with(|c| c.taps = vec![1, 2, 4]));
-        ErrorMatcher::illegal()
-            .constraint("DensePredictionStructureConfig", "taps")
+        ErrorMatcher::constraint()
+            .constraint_on("DensePredictionStructureConfig", "taps")
             .assert_err(&with(|c| c.taps = vec![2, 1, 3]));
-        ErrorMatcher::illegal()
-            .constraint("DensePredictionStructureConfig", "fusion.in_channels")
+        ErrorMatcher::constraint()
+            .constraint_on("DensePredictionStructureConfig", "fusion.in_channels")
             .assert_err(&with(|c| c.taps = vec![0, 2, 3]));
-        ErrorMatcher::illegal()
-            .constraint("DensePredictionStructureConfig", "heads[0].in_channels")
+        ErrorMatcher::constraint()
+            .constraint_on("DensePredictionStructureConfig", "heads[0].in_channels")
             .assert_err(&with(|c| {
                 c.fusion.passes[0].steps[1].fuse = toy_conv([12 + 8, 7], 1, 1);
             }));
-        ErrorMatcher::illegal()
-            .constraint("DensePredictionStructureConfig", "heads")
+        ErrorMatcher::constraint()
+            .constraint_on("DensePredictionStructureConfig", "heads")
             .assert_err(&with(|c| c.heads.clear()));
-        ErrorMatcher::illegal()
-            .constraint("DenseHead", "upsample")
+        ErrorMatcher::constraint()
+            .constraint_on("DenseHead", "upsample")
             .frame_contains("heads[1]")
             .message_contains("does not divide")
             .assert_err(&with(|c| {
@@ -1160,8 +1160,8 @@ mod tests {
                     ConvTranspose2dConfig::new([4, 3], [8, 8]).with_stride([8, 8]),
                 ));
             }));
-        ErrorMatcher::illegal()
-            .constraint("DenseHead", "collapse[0]")
+        ErrorMatcher::constraint()
+            .constraint_on("DenseHead", "collapse[0]")
             .frame_contains("heads[1]")
             .assert_err(&with(|c| {
                 let DenseHeadConfig::Map(map) = &mut c.heads[1] else {
@@ -1169,21 +1169,21 @@ mod tests {
                 };
                 map.collapse[0].resample = PyramidResampleConfig::nearest(4);
             }));
-        ErrorMatcher::illegal()
-            .constraint("DensePredictionStructureConfig", "heads")
+        ErrorMatcher::constraint()
+            .constraint_on("DensePredictionStructureConfig", "heads")
             .message_contains("\"boxes\"")
             .assert_err(&with(|c| {
                 let first = c.heads[0].clone();
                 c.heads.push(first);
             }));
-        ErrorMatcher::illegal()
-            .constraint("ConvNetStructureConfig", "head")
+        ErrorMatcher::constraint()
+            .constraint_on("ConvNetStructureConfig", "head")
             .frame_contains("backbone")
             .assert_err(&with(|c| {
                 c.backbone = DenseBackboneConfig::ConvNet(backbone(10))
             }));
-        ErrorMatcher::illegal()
-            .constraint("ConvNetStructureConfig", "pre_pool")
+        ErrorMatcher::constraint()
+            .constraint_on("ConvNetStructureConfig", "pre_pool")
             .frame_contains("backbone")
             .assert_err(&with(|c| {
                 c.backbone = DenseBackboneConfig::ConvNet(
@@ -1295,7 +1295,7 @@ mod tests {
     }
 
     /// A fused head with no heads, whose fusion does not take the model's
-    /// levels, or whose head does not take its fusion's, is `Illegal`.
+    /// levels, or whose head does not take its fusion's, is `Constraint`.
     #[test]
     fn test_fused_illegal() {
         let with = |f: fn(&mut FusedDenseHeadConfig)| {
@@ -1306,18 +1306,18 @@ mod tests {
             f(fused);
             config.try_validate()
         };
-        ErrorMatcher::illegal()
-            .constraint("FusedDenseHeadConfig", "heads")
+        ErrorMatcher::constraint()
+            .constraint_on("FusedDenseHeadConfig", "heads")
             .frame_contains("heads[1]")
             .assert_err(&with(|f| f.heads.clear()));
-        ErrorMatcher::illegal()
-            .constraint("DensePredictionStructureConfig", "heads[1].in_channels")
+        ErrorMatcher::constraint()
+            .constraint_on("DensePredictionStructureConfig", "heads[1].in_channels")
             .assert_err(&with(|f| {
                 f.fusion.in_channels = vec![6, 12, 33];
                 f.fusion.laterals[2] = toy_conv([33, 5], 1, 1);
             }));
-        ErrorMatcher::illegal()
-            .constraint("FusedDenseHeadConfig", "heads[0].in_channels")
+        ErrorMatcher::constraint()
+            .constraint_on("FusedDenseHeadConfig", "heads[0].in_channels")
             .assert_err(&with(|f| {
                 let DenseHeadConfig::Map(map) = &mut f.heads[0] else {
                     panic!("a map head");

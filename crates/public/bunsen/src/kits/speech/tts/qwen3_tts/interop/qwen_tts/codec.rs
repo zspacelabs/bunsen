@@ -45,7 +45,7 @@ impl Qwen3TtsCodecMirror {
     ///
     /// # Errors
     /// As [`Qwen3TtsCodecDecoderMirror::codec_decoder_config`];
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when `decode_upsample_rate` is not the product of the decoder's
     /// `upsampling_ratios` and `upsample_rates`.
     pub fn codec_decoder_config(&self) -> BunsenResult<Qwen3TtsCodecDecoderContractConfig> {
@@ -53,7 +53,7 @@ impl Qwen3TtsCodecMirror {
         if let Some(rate) = self.decode_upsample_rate
             && rate != config.samples_per_frame()
         {
-            return Err(BunsenError::invalid_resource(format!(
+            return Err(BunsenError::malformed(format!(
                 "a codec config whose decode_upsample_rate, {rate}, is not its decoder's \
                  rates' product, {}",
                 config.samples_per_frame()
@@ -123,7 +123,7 @@ impl Qwen3TtsCodecDecoderMirror {
     /// describes.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// feed-forward gate other than `silu`, an odd `codebook_dim`, other than
     /// one semantic codebook, fewer than two codebooks, heads that do not group
     /// the key/value heads, or a vocoder width that its blocks do not halve
@@ -374,6 +374,6 @@ mod tests {
             assert_eq!(config.samples_per_frame(), 1920);
         }
         let error = codec(Some(1921)).codec_decoder_config().unwrap_err();
-        ErrorMatcher::invalid_resource().assert(&error);
+        ErrorMatcher::malformed().assert(&error);
     }
 }

@@ -133,18 +133,18 @@ impl ShardSetDescriptor {
     /// build.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a build with no
-    /// such slot; [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a build with no
+    /// such slot; [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a
     /// resource that isn't templated, or has no Hub repo or base URL, under
     /// a frame naming the build.
     pub fn from_build(build: &ResolvedBuild) -> BunsenResult<Self> {
         let name = build.name.to_string();
         let bound = build.resources.get(super::SHARDS).ok_or_else(|| {
-            BunsenError::lookup(LookupError::missing("resource slot", super::SHARDS)).context(&name)
+            BunsenError::absent(LookupError::missing("resource slot", super::SHARDS)).context(&name)
         })?;
         let entry = &bound.entry;
         let (Some(index_width), Some(count)) = (entry.index_width, entry.count) else {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "its `{}` resource is no templated set of files",
                 super::SHARDS
             ))
@@ -218,12 +218,12 @@ impl ShardSetDescriptor {
     /// [`INDEX_PLACEHOLDER`], at least one base URL, at least one shard.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) naming the first
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) naming the first
     /// problem, under a frame naming the set; a
     /// [`ConstraintError`] cause for an empty `base_urls`, a zero `count`, or
     /// a digest table whose length is not `count`. A descriptor read from
-    /// outside the program is the reader's to re-mark
-    /// [`as_policy`](crate::errors::ResultContext::as_policy).
+    /// outside the program is the reader's to pass the blame on
+    /// ([`blame_passed`](crate::errors::ResultContext::blame_passed)).
     pub fn validate(&self) -> BunsenResult<()> {
         self.validate_fields().context(&self.name)
     }
@@ -233,7 +233,7 @@ impl ShardSetDescriptor {
         const OWNER: &str = "ShardSetDescriptor";
         let placeholders = self.template.matches(INDEX_PLACEHOLDER).count();
         if placeholders != 1 {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "template {:?} must contain {INDEX_PLACEHOLDER} exactly once, not {placeholders} times",
                 self.template
             )));
@@ -261,7 +261,7 @@ impl ShardSetDescriptor {
                 d.len() == 64 && d.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
             };
             if let Some((i, bad)) = table.iter().enumerate().find(|(_, d)| !is_hex(d)) {
-                return Err(BunsenError::illegal(format!(
+                return Err(BunsenError::constraint(format!(
                     "shard {i}'s digest {bad:?} is not 64 lowercase hex digits"
                 )));
             }
@@ -341,7 +341,7 @@ impl ShardSetDescriptor {
     /// together.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup), with a
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent), with a
     /// [`LookupError`] cause, for an id outside the set.
     pub fn to_resource_set(
         &self,
@@ -353,7 +353,7 @@ impl ShardSetDescriptor {
         map.origin = self.origin.clone();
         for &id in ids {
             if !self.contains(id) {
-                return Err(BunsenError::lookup(LookupError::out_of_range(
+                return Err(BunsenError::absent(LookupError::out_of_range(
                     "shard", id, self.count,
                 ))
                 .context(&self.name));
@@ -380,7 +380,7 @@ impl ShardSetDescriptor {
     /// positive.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), under a frame
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), under a frame
     /// naming the set: with a [`ConstraintError`] cause for a bound outside
     /// `-count..=count`, or for a reversed slice.
     pub fn select(
@@ -409,7 +409,7 @@ impl ShardSetDescriptor {
         let mut ids = BTreeSet::new();
         for slice in slices {
             if slice.is_reversed() {
-                return Err(BunsenError::illegal(format!(
+                return Err(BunsenError::constraint(format!(
                     "shard slice {slice} is reversed; shards are selected in order"
                 ))
                 .context(&self.name));
@@ -489,7 +489,7 @@ mod tests {
 
         let mut short = d.clone();
         short.digests = ShardDigests::Table(vec![TINY_SHA256[0].to_string(); 11]);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .display_contains(
                 "tiny: ShardSetDescriptor.digests: digests.len() (11) must be == count (12)",
             )
@@ -502,7 +502,7 @@ mod tests {
         let mut table = vec![TINY_SHA256[0].to_string(); 12];
         table[3] = TINY_SHA256[0].to_uppercase();
         bad.digests = ShardDigests::Table(table);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("shard 3's digest")
             .frame_contains("tiny")
             .assert_err(&bad.validate());
@@ -540,7 +540,7 @@ mod tests {
             d.digest(ShardId(0)),
             Some("6a3450ea745ee6b6830c09819c0f2c72682eba443022de595bcb50ceb3092c22")
         );
-        ErrorMatcher::lookup().assert_err(&ShardSetDescriptor::from_builtin("openai/whisper/tiny"));
+        ErrorMatcher::absent().assert_err(&ShardSetDescriptor::from_builtin("openai/whisper/tiny"));
     }
 
     /// `validate` refuses a template without exactly one `{index}`, and an
@@ -550,16 +550,16 @@ mod tests {
     fn test_validate_names_the_problem() {
         let mut d = tiny();
         d.template = "shard.bin".to_string();
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("exactly once")
             .assert_err(&d.validate());
         d.template = "{index}-{index}".to_string();
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("not 2 times")
             .assert_err(&d.validate());
 
         let zero_or_empty = |field: &'static str| {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .frame_contains("tiny")
                 .cause(predicate(field, move |c: &ConstraintError| {
                     c.field == field && c.rule == Rule::ZeroOrEmpty
@@ -611,7 +611,7 @@ mod tests {
 
     /// `select` resolves slices, open, negative, stepped, or empty at the end,
     /// to ids in order without repeats; an index past either end, or a reversed
-    /// slice, is refused as `Illegal`.
+    /// slice, is refused as `Constraint`.
     #[test]
     fn test_select_resolves_slices_in_order_without_repeats() {
         let d = tiny();
@@ -636,16 +636,16 @@ mod tests {
             "empty at the end"
         );
 
-        let out_of_range = ErrorMatcher::illegal()
+        let out_of_range = ErrorMatcher::constraint()
             .frame_contains("tiny")
             .has_cause::<ConstraintError>();
         out_of_range
             .message_contains("shard index 13 is outside -12..=12")
             .assert_err(&d.select(&[Slice::from(..13)]));
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("shard index -13 is outside -12..=12")
             .assert_err(&d.select(&[Slice::from(-13..)]));
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("is reversed")
             .assert_err(&d.select(&[Slice::with_step(5, Some(0), -1)]));
     }
@@ -679,7 +679,7 @@ mod tests {
         assert!(unpinned.get("shard_003.bin").unwrap().sha256.is_none());
         assert_eq!(unpinned.len(), 1);
 
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .display_contains("tiny: shard 12 is out of range; there are 12")
             .cause(predicate("shard 12 of 12", |l: &LookupError| {
                 l.problem == LookupProblem::OutOfRange { len: 12 }

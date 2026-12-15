@@ -59,7 +59,7 @@ pub trait UltralyticsYoloContract:
     ///
     /// # Errors
     /// The kit's: by convention,
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// for tensors the model cannot take.
     fn try_check_ultralytics_tensors(
         &self,

@@ -60,7 +60,7 @@ impl ToStructureConfig for BEiTContractConfig {
     /// # Errors
     ///
     /// As the `ViT`'s lowering;
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a relative
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a relative
     /// position bias without the class token, whose rows its table has.
     fn try_to_structure(&self) -> BunsenResult<VisionEncoderStructureConfig> {
         let mut structure = self.vit.try_to_structure()?;
@@ -147,8 +147,8 @@ mod tests {
     /// for.
     #[test]
     fn test_a_bias_without_a_class_token_is_illegal() {
-        ErrorMatcher::illegal()
-            .constraint("BEiTContractConfig", "vit.class_token")
+        ErrorMatcher::constraint()
+            .constraint_on("BEiTContractConfig", "vit.class_token")
             .assert_err(
                 &BEiTContractConfig::new(tiny().with_class_token(false)).try_to_structure(),
             );

@@ -267,9 +267,8 @@ pub fn train(args: &Args) -> BunsenResult<()> {
         println!("Available pretrained models:");
         let builds = factory.list();
         for architecture in catalog_architectures(RESNET_CATALOG_CONTRACT)? {
-            let cfg: ResNetContractConfig =
-                serde_json::from_value(architecture.geometry.clone())
-                    .map_err(|e| BunsenError::invalid_resource(e.to_string()))?;
+            let cfg: ResNetContractConfig = serde_json::from_value(architecture.geometry.clone())
+                .map_err(|e| BunsenError::malformed(e.to_string()))?;
             println!("* \"{}\"", architecture.name);
             println!("{cfg:?}");
 
@@ -287,7 +286,7 @@ pub fn train(args: &Args) -> BunsenResult<()> {
     let mut model_ref = factory.resolve(&args.pretrained, &cache)?;
     let stated = model_ref.config.config_for(&model_ref.model, None)?;
     let stated_value =
-        serde_json::to_value(&stated).map_err(|e| BunsenError::invalid_resource(e.to_string()))?;
+        serde_json::to_value(&stated).map_err(|e| BunsenError::malformed(e.to_string()))?;
     let resnet_architecture = catalog_architectures(RESNET_CATALOG_CONTRACT)?
         .into_iter()
         .find(|a| {
@@ -296,7 +295,7 @@ pub fn train(args: &Args) -> BunsenResult<()> {
         })
         .map(|a| a.name)
         .ok_or_else(|| {
-            BunsenError::policy(format!(
+            BunsenError::unsupported(format!(
                 "{}: its geometry is no architecture class's",
                 model_ref.id()
             ))

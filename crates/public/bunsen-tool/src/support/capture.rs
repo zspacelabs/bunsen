@@ -71,8 +71,8 @@ impl CaptureArgs {
     /// The input device, opened.
     ///
     /// # Errors
-    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) when no device
-    /// matches; as the host listing its devices.
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// when no device matches; as the host listing its devices.
     pub fn open(&self) -> BunsenResult<Capture> {
         let host = cpal::default_host();
         let input = find_audio_device(&host, AudioDirection::Input, self.input_device.as_deref())?;

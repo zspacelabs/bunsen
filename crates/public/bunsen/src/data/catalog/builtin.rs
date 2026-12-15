@@ -106,7 +106,7 @@ pub fn builtin_stack() -> BunsenResult<BunsenCatalogStack> {
 /// names an index for the error when two match.
 ///
 /// # Errors
-/// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) when two indices
+/// [`Absent`](crate::errors::BunsenErrorCategory::Absent) when two indices
 /// match and neither is named in full.
 pub(crate) fn find_spelling(
     names: &[(CatalogName, usize)],

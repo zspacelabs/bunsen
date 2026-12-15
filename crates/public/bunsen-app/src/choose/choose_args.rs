@@ -16,6 +16,7 @@ use bunsen::{
         formats::LoadPolicy,
     },
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
     },
@@ -150,8 +151,8 @@ impl ChooseArgs {
     /// [`open_fit`](Self::open_fit)), when needed.
     ///
     /// # Errors
-    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for `--model
-    /// list` beside other names; as `menu`, `fit`, [`flags`](Self::flags)
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// for `--model list` beside other names; as `menu`, `fit`, [`flags`](Self::flags)
     /// and [`ModelMenu::list`].
     pub fn answer_early<K: Copy>(
         &self,
@@ -216,20 +217,23 @@ impl ChooseArgs {
     /// The `--patch`es merged in order; `None` without any.
     ///
     /// # Errors
-    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for a patch that is
-    /// not a YAML mapping.
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// for a patch that is not a YAML mapping.
     pub fn patch(&self) -> BunsenResult<Option<Value>> {
         if self.patch.is_empty() {
             return Ok(None);
         }
         let mut merged = Value::Object(Map::new());
         for text in &self.patch {
-            let value: Value = serde_saphyr::from_str(text)
-                .map_err(|e| BunsenError::policy(format!("`--patch {text}` is not YAML: {e}")))?;
+            let value: Value = serde_saphyr::from_str(text).map_err(|e| {
+                BunsenError::constraint(format!("`--patch {text}` is not YAML: {e}"))
+                    .with_blame(BunsenBlame::User)
+            })?;
             if !value.is_object() {
-                return Err(BunsenError::policy(format!(
-                    "`--patch {text}` is not a mapping"
-                )));
+                return Err(
+                    BunsenError::constraint(format!("`--patch {text}` is not a mapping"))
+                        .with_blame(BunsenBlame::User),
+                );
             }
             bunsen::support::merge_patch::apply(&mut merged, &value);
         }

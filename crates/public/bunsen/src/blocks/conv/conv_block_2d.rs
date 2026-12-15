@@ -94,7 +94,7 @@ pub trait ConvBlock2dMeta {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if there is no
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if there is no
     /// legal output resolution (the kernel does not fit the padded input).
     /// The message names the input resolution and the convolution geometry.
     fn try_output_resolution(
@@ -265,7 +265,7 @@ impl ConvBlock2dConfig {
 ///
 /// # Errors
 ///
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a SAME-padded
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a SAME-padded
 /// conv with padding of its own, or a last-axis norm
 /// ([`try_check_channels_first`](BunsenNormalizationConfig::try_check_channels_first)).
 impl ModuleInit<ConvBlock2d> for ConvBlock2dConfig {
@@ -683,7 +683,7 @@ mod tests {
             BunsenLayerNormConfig::new(0),
         ))
         .try_init(&device);
-        ErrorMatcher::illegal().assert_err(&result);
+        ErrorMatcher::constraint().assert_err(&result);
         let built: ConvBlock2d = block(BunsenNormalizationConfig::ChannelLayer(
             BunsenLayerNormConfig::new(0),
         ))
@@ -776,8 +776,8 @@ mod tests {
 
         // No legal output when the kernel cannot fit.
         let too_big = block(Conv2dConfig::new([2, 4], [5, 5]).with_padding(PaddingConfig2d::Valid));
-        ErrorMatcher::illegal()
-            .constraint("ConvBlock2d", "input_resolution")
+        ErrorMatcher::constraint()
+            .constraint_on("ConvBlock2d", "input_resolution")
             .message_contains("[3, 3] has no legal output resolution")
             .assert_err(&too_big.try_output_resolution([3, 3]));
     }
@@ -895,7 +895,7 @@ mod tests {
             Conv2dConfig::new([2, 4], [3, 3]).with_padding(PaddingConfig2d::Explicit(1, 1, 1, 1)),
         )
         .with_variant(Conv2dVariantOptions::new().with_same_pad(true));
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("a SAME-padded conv pads its input")
             .assert_err(&padded.try_init(&device));
     }

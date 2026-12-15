@@ -215,7 +215,7 @@ impl MllamaVisionConfig {
 
 impl ModuleInit<MllamaVisionModel> for MllamaVisionConfig {
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, for an intermediate layer past the local
     /// layers or a tile its patches don't divide; as the stacks' and the
     /// norms' own `try_init`.
@@ -711,7 +711,7 @@ mod tests {
     #[test]
     fn test_refusals() {
         let device = cpu_device();
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("intermediate_layers")
             .assert_err(&ModuleInit::<MllamaVisionModel>::try_init(
                 &MllamaVisionConfig {
@@ -720,7 +720,7 @@ mod tests {
                 },
                 &device,
             ));
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("image_size")
             .assert_err(&ModuleInit::<MllamaVisionModel>::try_init(
                 &MllamaVisionConfig {

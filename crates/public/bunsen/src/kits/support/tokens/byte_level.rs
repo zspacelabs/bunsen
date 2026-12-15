@@ -45,7 +45,7 @@ impl ByteLevelVocabulary {
     /// `tokenizer_config.json` when one is given.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when either does not parse, a token is spelled outside the byte
     /// alphabet, or an id is not an integer.
     pub fn from_vocab_json(
@@ -53,29 +53,25 @@ impl ByteLevelVocabulary {
         tokenizer_config_json: Option<&str>,
     ) -> BunsenResult<Self> {
         let vocab: BTreeMap<String, u64> = serde_json::from_str(vocab_json)
-            .map_err(|e| BunsenError::invalid_resource("a vocab.json").with_cause(e))?;
+            .map_err(|e| BunsenError::malformed("a vocab.json").with_cause(e))?;
         let mut out = Self::from_pieces(vocab.iter().map(|(t, &id)| (t.as_str(), id as usize)))?;
         if let Some(config) = tokenizer_config_json {
-            let config: serde_json::Value = serde_json::from_str(config).map_err(|e| {
-                BunsenError::invalid_resource("a tokenizer_config.json").with_cause(e)
-            })?;
+            let config: serde_json::Value = serde_json::from_str(config)
+                .map_err(|e| BunsenError::malformed("a tokenizer_config.json").with_cause(e))?;
             if let Some(added) = config
                 .get("added_tokens_decoder")
                 .and_then(|a| a.as_object())
             {
                 for (id, token) in added {
                     let id: usize = id.parse().map_err(|e| {
-                        BunsenError::invalid_resource(format!("an added-token id `{id}`"))
-                            .with_cause(e)
+                        BunsenError::malformed(format!("an added-token id `{id}`")).with_cause(e)
                     })?;
                     let content =
                         token
                             .get("content")
                             .and_then(|c| c.as_str())
                             .ok_or_else(|| {
-                                BunsenError::invalid_resource(format!(
-                                    "added token {id} has no content"
-                                ))
+                                BunsenError::malformed(format!("added token {id} has no content"))
                             })?;
                     out.add(id, content);
                 }
@@ -87,27 +83,23 @@ impl ByteLevelVocabulary {
     /// Reads a `tokenizer.json`: its `model.vocab` and `added_tokens`.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when it does not parse or has no `model.vocab` map, or a token is
     /// spelled outside the byte alphabet.
     pub fn from_tokenizer_json(json: &str) -> BunsenResult<Self> {
         let value: serde_json::Value = serde_json::from_str(json)
-            .map_err(|e| BunsenError::invalid_resource("a tokenizer.json").with_cause(e))?;
+            .map_err(|e| BunsenError::malformed("a tokenizer.json").with_cause(e))?;
         let vocab = value
             .get("model")
             .and_then(|m| m.get("vocab"))
             .and_then(|v| v.as_object())
-            .ok_or_else(|| {
-                BunsenError::invalid_resource("a tokenizer.json without `model.vocab`")
-            })?;
+            .ok_or_else(|| BunsenError::malformed("a tokenizer.json without `model.vocab`"))?;
         let pieces = vocab
             .iter()
             .map(|(t, id)| {
                 id.as_u64()
                     .map(|id| (t.as_str(), id as usize))
-                    .ok_or_else(|| {
-                        BunsenError::invalid_resource(format!("`{t}` has no integer id"))
-                    })
+                    .ok_or_else(|| BunsenError::malformed(format!("`{t}` has no integer id")))
             })
             .collect::<BunsenResult<Vec<_>>>()?;
         let mut out = Self::from_pieces(pieces)?;
@@ -140,7 +132,7 @@ impl ByteLevelVocabulary {
                 .chars()
                 .map(|c| {
                     inverse.get(&c).copied().ok_or_else(|| {
-                        BunsenError::invalid_resource(format!(
+                        BunsenError::malformed(format!(
                             "token {id} is spelled outside the byte alphabet: {token:?}"
                         ))
                     })
@@ -212,7 +204,7 @@ impl ByteLevelVocabulary {
     /// replacing what is not.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// if an id is outside the vocabulary.
     pub fn text(
         &self,
@@ -221,7 +213,7 @@ impl ByteLevelVocabulary {
         let mut bytes = Vec::new();
         for &id in ids {
             bytes.extend_from_slice(self.bytes(id).ok_or_else(|| {
-                BunsenError::invalid_resource(format!("token id {id} is outside the vocabulary"))
+                BunsenError::malformed(format!("token id {id} is outside the vocabulary"))
             })?);
         }
         Ok(String::from_utf8_lossy(&bytes).into_owned())
@@ -248,7 +240,7 @@ mod tests {
 
     /// A `vocab.json` with its config and a `tokenizer.json` read to the same
     /// vocabulary, which decodes pieces and added tokens; an unknown id, and a
-    /// piece outside the byte alphabet, are `InvalidResource`.
+    /// piece outside the byte alphabet, are `Malformed`.
     #[test]
     fn test_readers_agree() {
         let vocab = r#"{"Ġthe": 0, "ĠmoonĊ": 1, "ä½": 2, "ł": 3}"#;
@@ -257,13 +249,13 @@ mod tests {
         assert_eq!(a.text(&[0, 1]).unwrap(), " the moon\n");
         assert_eq!(a.added_id("<|im_end|>"), Some(5));
         assert_eq!(a.text(&[5]).unwrap(), "<|im_end|>");
-        ErrorMatcher::invalid_resource().assert_err(&a.text(&[9]));
+        ErrorMatcher::malformed().assert_err(&a.text(&[9]));
 
         let tok = r#"{"model": {"vocab": {"Ġthe": 0, "ĠmoonĊ": 1, "ä½": 2, "ł": 3}},
                       "added_tokens": [{"id": 5, "content": "<|im_end|>"}]}"#;
         let b = ByteLevelVocabulary::from_tokenizer_json(tok).unwrap();
         assert_eq!(a, b);
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .assert_err(&ByteLevelVocabulary::from_vocab_json(r#"{"☃": 0}"#, None));
     }
 

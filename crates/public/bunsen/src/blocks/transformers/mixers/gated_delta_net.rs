@@ -182,7 +182,7 @@ impl GatedDeltaNetConfig {
     /// [`DeltaNetCache`](crate::ops::transformers::linear_attention::DeltaNetCache).
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, for value heads that are not a multiple of
     /// the key heads, or a convolution of fewer than two taps.
     pub fn try_init(
@@ -522,8 +522,8 @@ mod tests {
         assert_eq!(state.recurrent.dims(), [3, 4, 3, 5]);
 
         // The value heads must be a multiple of the key heads.
-        ErrorMatcher::illegal()
-            .constraint("GatedDeltaNetConfig", "n_value_heads")
+        ErrorMatcher::constraint()
+            .constraint_on("GatedDeltaNetConfig", "n_value_heads")
             .message_contains("4 is not a multiple of n_key_heads (3)")
             .assert_err(&GatedDeltaNetConfig::new(16, 3, 4, 3, 5).try_init(0, &device));
     }

@@ -8,6 +8,7 @@ use burn::{
 
 use crate::{
     errors::{
+        BunsenBlame,
         BunsenResult,
         ResultContext,
     },
@@ -100,7 +101,10 @@ impl LogMelFeatures {
             .expect("the front end is open until the input ends");
         // The stream built the chunk to the front end's grid, so a refusal
         // is the stream's own fault.
-        let frames = self.converter.transform_stream(waves, ctx).as_internal()?;
+        let frames = self
+            .converter
+            .transform_stream(waves, ctx)
+            .with_blame(BunsenBlame::Bunsen)?;
         Ok(Some(frames))
     }
 }

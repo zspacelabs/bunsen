@@ -160,15 +160,15 @@ pub trait FirehoseRowReader {
     ///
     /// # Returns
     ///
-    /// A `BunsenResult<&FirehoseValue>` reference to the column value; or a
-    /// [`Lookup`](bunsen::errors::BunsenErrorKind::Lookup) error, if the
+    /// A `BunsenResult<&FirehoseValue>` reference to the column value; or an
+    /// [`Absent`](bunsen::errors::BunsenErrorCategory::Absent) error, if the
     /// column is not in the schema or holds no value.
     fn try_get(
         &self,
         column_name: &str,
     ) -> BunsenResult<&FirehoseValue> {
         self.maybe_get(column_name)
-            .ok_or_else(|| BunsenError::lookup(LookupError::missing("row column", column_name)))
+            .ok_or_else(|| BunsenError::absent(LookupError::missing("row column", column_name)))
     }
 
     /// Gets the column.

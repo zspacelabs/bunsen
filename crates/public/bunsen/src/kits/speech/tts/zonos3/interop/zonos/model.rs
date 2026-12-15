@@ -68,7 +68,7 @@ impl Zonos3GenerationMirror {
     /// (`en_us`) with the tag of its grammar (`en`).
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a grammar
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a grammar
     /// that is not a language tag.
     pub fn language_tags(&self) -> BunsenResult<BTreeMap<String, BunsenLanguageTag>> {
         self.languages

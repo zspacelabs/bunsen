@@ -145,7 +145,7 @@ impl ToStructureConfig for SwinV1ContractConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for no stages, a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for no stages, a
     /// head count per stage that doesn't match the depths or divide the
     /// stage's width, a window per stage that doesn't match them, or a zero
     /// window; as the patch embedding's geometry.
@@ -273,7 +273,7 @@ mod tests {
     #[test]
     fn test_illegal_policies() {
         let illegal = |config: SwinV1ContractConfig, message: &str| {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains(message)
                 .assert_err(&config.try_to_structure());
         };

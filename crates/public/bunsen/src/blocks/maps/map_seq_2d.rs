@@ -97,7 +97,7 @@ pub trait MapSeq2dMeta {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause: an empty sequence, or a channel break.
     fn try_validate(&self) -> BunsenResult<()> {
         try_validate_chain(
@@ -114,7 +114,7 @@ pub trait MapSeq2dMeta {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause: the sequence is invalid (in `field`'s
     /// context), or it requires other input channels.
     fn try_out_channels_at(
@@ -133,7 +133,7 @@ pub trait MapSeq2dMeta {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, when it requires other input channels.
     fn try_check_takes(
         &self,
@@ -186,7 +186,7 @@ pub trait MapSeq2dMeta {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if some step has
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if some step has
     /// no legal output for its input.
     fn try_output_resolution(
         &self,
@@ -205,7 +205,7 @@ pub trait MapSeq2dMeta {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if the input's
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if the input's
     /// channels differ from those the sequence requires, or its resolution
     /// has no legal output.
     fn try_output_shape(
@@ -310,7 +310,7 @@ impl MapSeq2d {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), as
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), as
     /// [`MapSeq2dMeta::try_validate`].
     pub fn try_new(steps: Vec<MapStep2d>) -> BunsenResult<Self> {
         let seq = Self { steps };
@@ -555,11 +555,11 @@ mod tests {
         )
     }
 
-    /// An empty step list is `Illegal` (`ZeroOrEmpty`), from the module and
+    /// An empty step list is `Constraint` (`ZeroOrEmpty`), from the module and
     /// from the config alike.
     #[test]
     fn test_validate_empty() {
-        let empty = ErrorMatcher::illegal()
+        let empty = ErrorMatcher::constraint()
             .cause(predicate("empty steps", |e: &ConstraintError| {
                 e.rule == Rule::ZeroOrEmpty
             }));
@@ -573,7 +573,7 @@ mod tests {
     #[serial]
     fn test_validate_channel_mismatch() {
         let chain = |index| {
-            ErrorMatcher::illegal().cause(predicate(
+            ErrorMatcher::constraint().cause(predicate(
                 "a chain break",
                 move |e: &ConstraintError| matches!(e.rule, Rule::Chain { index: i, .. } if i == index),
             ))
@@ -617,7 +617,7 @@ mod tests {
             MapSeq2dConfig::new(vec![pool(3), MapStep2dConfig::Conv(block_config(3, 6, 1))])
                 .init(&cpu_device());
         assert_eq!(seq.in_channels(), Some(3));
-        ErrorMatcher::illegal().assert_err(&seq.try_output_shape([1, 4, 8, 8]));
+        ErrorMatcher::constraint().assert_err(&seq.try_output_shape([1, 4, 8, 8]));
 
         let pools: MapSeq2d = MapSeq2dConfig::new(vec![pool(5), pool(5)]).init(&cpu_device());
         assert_eq!(pools.in_channels(), None);

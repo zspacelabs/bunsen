@@ -188,7 +188,7 @@ impl ResNetV2ContractConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for other than
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for other than
     /// one width per stage, no stages and a pre-activation net (whose stem
     /// is bare), or basic units on a net that is not pre-activation (timm
     /// builds its bottlenecks whatever `basic` says).
@@ -449,7 +449,7 @@ mod tests {
     /// in a pre-activation net, and basic units only when pre-activated.
     #[test]
     fn test_illegal_policies() {
-        let illegal = || ErrorMatcher::illegal();
+        let illegal = || ErrorMatcher::constraint();
         illegal()
             .message_contains("channels.len() (4) must be == layers.len() (3)")
             .assert_err(&ResNetV2ContractConfig::new(vec![3, 4, 6], 1000).try_to_structure());

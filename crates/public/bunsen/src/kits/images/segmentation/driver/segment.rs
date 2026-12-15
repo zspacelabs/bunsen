@@ -66,16 +66,16 @@ impl ClassMap {
 ///
 /// # Errors
 ///
-/// - [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a card
-///   with no segmentation task, or an image its transform cropped (a class map
-///   covers the whole source);
-/// - [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a geometry per
-///   image of another count, no classes, or a geometry whose content leaves the
-///   input or whose source is empty
+/// - [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
+///   card with no segmentation task, or an image its transform cropped (a class
+///   map covers the whole source);
+/// - [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a
+///   geometry per image of another count, no classes, or a geometry whose
+///   content leaves the input or whose source is empty
 ///   ([`SourceFrame::try_validate`](crate::ops::images::source_maps::SourceFrame::try_validate));
-/// - [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for a
-///   model without the card's set, a set of other than one map, or labels of
-///   another class count ([`ImageModelCard::try_check_classes`]).
+/// - [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for a model
+///   without the card's set, a set of other than one map, or labels of another
+///   class count ([`ImageModelCard::try_check_classes`]).
 pub fn try_segment(
     model: &dyn ImageDensePredictor,
     card: &ImageModelCard,
@@ -107,7 +107,7 @@ pub fn try_segment(
                 .into_data()
                 .convert::<i64>()
                 .try_into_vec::<i64>()
-                .map_err(|e| BunsenError::internal(format!("reading a class map: {e:?}")))?
+                .map_err(|e| BunsenError::invariant(format!("reading a class map: {e:?}")))?
                 .into_iter()
                 .map(|i| i as u32)
                 .collect();
@@ -218,7 +218,7 @@ mod tests {
         ErrorMatcher::unsupported()
             .message_contains("no segmentation task")
             .assert_err(&try_segment(&model, &bare, images.clone(), &geometry));
-        ErrorMatcher::illegal().assert_err(&try_segment(
+        ErrorMatcher::constraint().assert_err(&try_segment(
             &model,
             &card,
             images.clone(),
@@ -231,12 +231,12 @@ mod tests {
             .assert_err(&try_segment(&model, &card, images.clone(), &cropped));
         let mut other = card.clone();
         other.try_segmentation_mut().unwrap().class_set = "depth".to_string();
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("\"depth\"")
             .assert_err(&try_segment(&model, &other, images.clone(), &geometry));
         let two = card.with_labels(Some(ImageLabelSet::try_parse("a\nb\n", None).unwrap()));
-        ErrorMatcher::invalid_resource()
-            .constraint("try_segment", "card.labels")
+        ErrorMatcher::malformed()
+            .constraint_on("try_segment", "card.labels")
             .assert_err(&try_segment(&model, &two, images, &geometry));
     }
 

@@ -42,7 +42,7 @@ use crate::{
 /// values `0..bins`, as the decode assumes.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for a
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for a
 /// table missing, of another size, or not `0..bins`.
 fn check_bin_table(
     tensors: &[PackTensor],
@@ -52,16 +52,16 @@ fn check_bin_table(
     let table = tensors
         .iter()
         .find(|t| t.name == name)
-        .ok_or_else(|| BunsenError::invalid_resource(format!("no bin table ({name})")))?;
+        .ok_or_else(|| BunsenError::malformed(format!("no bin table ({name})")))?;
     let bytes = table
         .to_bytes()
-        .map_err(|e| BunsenError::invalid_resource(format!("the bin table {name}: {e:?}")))?;
+        .map_err(|e| BunsenError::malformed(format!("the bin table {name}: {e:?}")))?;
     let values: Vec<f32> = TensorData::from_bytes(bytes, table.shape.clone(), table.dtype)
         .convert::<f32>()
         .try_into_vec::<f32>()
-        .map_err(|e| BunsenError::invalid_resource(format!("the bin table {name}: {e:?}")))?;
+        .map_err(|e| BunsenError::malformed(format!("the bin table {name}: {e:?}")))?;
     if values.len() != bins || values.iter().enumerate().any(|(i, v)| *v != i as f32) {
-        return Err(BunsenError::invalid_resource(format!(
+        return Err(BunsenError::malformed(format!(
             "the bin table {name} is {values:?}, not 0..{bins}"
         )));
     }
@@ -80,7 +80,7 @@ impl UltralyticsYoloContract for YoloDetectorContractConfig {
     ///
     /// # Errors
     /// As [`yolo_detector_head_layer`], when the config does not lower;
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// for a bin table that is not `0..bins`.
     fn try_check_ultralytics_tensors(
         &self,

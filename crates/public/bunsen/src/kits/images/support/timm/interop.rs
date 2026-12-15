@@ -21,8 +21,9 @@ use crate::{
     blocks::images::models::conv_net::GlobalPool2dConfig,
     data::catalog::architecture_geometry,
     errors::{
+        BunsenBlame,
         BunsenError,
-        BunsenErrorKind,
+        BunsenErrorCategory,
         BunsenResult,
         ResultContext,
     },
@@ -135,9 +136,9 @@ impl TimmPretrainedCfgMirror {
     /// used).
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// filter or crop mode that is not timm's eval set (`random`, …);
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// for settings that do not validate
     /// ([`ImageEvalTransformConfig::try_validate`]).
     pub fn eval_transform_config(&self) -> BunsenResult<ImageEvalTransformConfig> {
@@ -169,7 +170,7 @@ impl TimmPretrainedCfgMirror {
             .with_std(self.std.clone());
         transform
             .try_validate()
-            .as_policy()
+            .blame_passed(BunsenBlame::User)
             .context("timm's pretrained_cfg")?;
         Ok(transform)
     }
@@ -178,18 +179,18 @@ impl TimmPretrainedCfgMirror {
 /// A timm `config.json`'s text as its mirror.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for
 /// text that is not a timm `config.json`.
 pub fn timm_model_config_from_str(text: &str) -> BunsenResult<TimmModelConfigMirror> {
     serde_json::from_str(text)
-        .map_err(|e| BunsenError::invalid_resource("a timm config.json").with_cause(e))
+        .map_err(|e| BunsenError::malformed("a timm config.json").with_cause(e))
 }
 
 /// A timm `config.json` file as its mirror.
 ///
 /// # Errors
-/// The `io::Error` of a file that cannot be read; an
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for
+/// The `io::Error` of a file that cannot be read; a
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for
 /// one that is not a timm `config.json`.
 pub fn timm_model_config_from_path(path: &Path) -> BunsenResult<TimmModelConfigMirror> {
     json_mirror_from_path(path)
@@ -250,15 +251,17 @@ mod tests {
         );
     }
 
-    /// A setting the transform refuses is the file's fault: `Policy`, under a
-    /// frame naming timm's `pretrained_cfg`, the broken rule its cause.
+    /// A setting the transform refuses is not the code's fault: a
+    /// `Constraint` whose blame the load passes to the user, under a frame
+    /// naming timm's `pretrained_cfg`, the broken rule its cause.
     #[test]
     fn test_eval_transform_config_refuses_a_bad_setting() {
         let mut config = timm_model_config_from_str(RESNET50_A1).unwrap();
         config.pretrained_cfg.crop_pct = 0.0;
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .frame_contains("timm's pretrained_cfg")
-            .constraint("ImageEvalTransformConfig", "crop_pct")
+            .constraint_on("ImageEvalTransformConfig", "crop_pct")
             .assert_err(&config.pretrained_cfg.eval_transform_config());
     }
 
@@ -273,10 +276,10 @@ mod tests {
             .assert_err(&config.pretrained_cfg.eval_transform_config());
     }
 
-    /// A `config.json` that is not timm's is an `InvalidResource`.
+    /// A `config.json` that is not timm's is a `Malformed`.
     #[test]
     fn test_a_non_timm_file_is_an_invalid_resource() {
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("timm config.json")
             .assert_err(&timm_model_config_from_str("{\"model_type\": \"bert\"}"));
     }
@@ -289,15 +292,17 @@ mod tests {
 /// before its `config.json`'s per-weights settings.
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// contract's architectures, for one it has no class of.
 pub fn timm_architecture<C: serde::de::DeserializeOwned>(
     config: &TimmModelConfigMirror,
     contract: &str,
 ) -> BunsenResult<C> {
     let architecture = config.architecture.as_str();
-    architecture_geometry(contract, architecture).map_err(|e| match e.kind() {
-        BunsenErrorKind::Unsupported => BunsenError::unsupported(format!("timm's {}", e.message())),
+    architecture_geometry(contract, architecture).map_err(|e| match e.category() {
+        BunsenErrorCategory::Unsupported => {
+            BunsenError::unsupported(format!("timm's {}", e.message()))
+        }
         _ => e,
     })
 }
@@ -305,7 +310,7 @@ pub fn timm_architecture<C: serde::de::DeserializeOwned>(
 /// `config`'s global pool, as a conv net pools: `None` when it names none.
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a pool
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a pool
 /// the conv nets don't build.
 pub fn timm_conv_global_pool(
     config: &TimmModelConfigMirror,

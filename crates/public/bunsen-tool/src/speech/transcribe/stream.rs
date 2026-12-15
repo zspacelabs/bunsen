@@ -7,6 +7,7 @@ use bunsen::{
         resources::ResourceCache,
     },
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
     },
@@ -102,17 +103,18 @@ impl VadArgs {
     /// regions.
     ///
     /// # Errors
-    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) on `--vad` with
-    /// [`Offline`](Emission::Offline): a slot flag for a slot the run does
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// on `--vad` with [`Offline`](Emission::Offline): a slot flag for a slot the run does
     /// not use.
     pub fn slot(
         &self,
         emission: Emission,
     ) -> BunsenResult<Option<String>> {
         match (emission, &self.vad) {
-            (Emission::Offline, Some(_)) => Err(BunsenError::policy(
+            (Emission::Offline, Some(_)) => Err(BunsenError::constraint(
                 "`--vad` has no effect with `--emission offline`",
-            )),
+            )
+            .with_blame(BunsenBlame::User)),
             (Emission::Offline, None) => Ok(None),
             (_, Some(vad)) => Ok(Some(vad.clone())),
             (_, None) => Ok(Some(construct_config().vad.clone())),

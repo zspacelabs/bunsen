@@ -279,7 +279,7 @@ mod tests {
     };
 
     /// The config and the module agree on the meta, `output_len` rounds up to
-    /// whole groups, and a zero factor is `Illegal`.
+    /// whole groups, and a zero factor is `Constraint`.
     #[test]
     #[serial]
     fn test_meta() {
@@ -290,7 +290,7 @@ mod tests {
         assert_meta!([config, module] agree => d_input, d_output, factor);
         assert!(module.projection.bias.is_some());
         assert_eq!(module.output_len(7), 3);
-        ErrorMatcher::illegal().assert_err(&ModuleInit::<FeatureStacking>::try_init(
+        ErrorMatcher::constraint().assert_err(&ModuleInit::<FeatureStacking>::try_init(
             &config.with_factor(0),
             &cpu_device(),
         ));

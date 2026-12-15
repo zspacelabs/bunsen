@@ -121,7 +121,7 @@ impl ConstructInit for VoxtralConstructConfig {
         let config = match loaded.get(CONFIG) {
             Some(part) => voxtral_realtime_config_from_path(&part.path)?,
             None => model.stated(GEOMETRY)?.ok_or_else(|| {
-                BunsenError::invalid_resource(format!(
+                BunsenError::malformed(format!(
                     "{}: a Voxtral build with neither a `{CONFIG}` nor a stated `{GEOMETRY}`",
                     model.id()
                 ))
@@ -188,7 +188,7 @@ mod tests {
                 .delay_ms,
             Some(960)
         );
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_contains("no preset")
             .assert_err(&policy(&format!("{row}[fast]")));
     }

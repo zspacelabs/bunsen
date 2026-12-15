@@ -12,6 +12,7 @@ use bunsen::{
         },
     },
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
     },
@@ -79,7 +80,7 @@ impl SpeechProbeCommand {
             |probe| {
                 let kits = speech_kits()?;
                 let kit = kits.iter().find(|k| k.kit() == family).ok_or_else(|| {
-                    BunsenError::policy(format!(
+                    BunsenError::constraint(format!(
                         "no speech kit `{}`; the kits are {}",
                         self.family,
                         kits.iter()
@@ -87,6 +88,7 @@ impl SpeechProbeCommand {
                             .collect::<Vec<_>>()
                             .join(", ")
                     ))
+                    .with_blame(BunsenBlame::User)
                 })?;
                 let contracts: BTreeSet<String> = kit
                     .rows()?
@@ -99,7 +101,7 @@ impl SpeechProbeCommand {
                 contract_of(&contracts, probe.has("config.json"), declared)
                     .map(ProbeTarget::from)
                     .ok_or_else(|| {
-                        BunsenError::policy(format!(
+                        BunsenError::unsupported(format!(
                             "the kit `{}` has no catalog contract to probe for",
                             self.family
                         ))
@@ -126,7 +128,7 @@ impl SpeechProbeCommand {
             .config(&loaded, &WhisperScanDefaults::new())?
             .geometry();
         let value = serde_json::to_value(geometry)
-            .map_err(|e| BunsenError::invalid_resource(format!("the scanned geometry: {e}")))?;
+            .map_err(|e| BunsenError::malformed(format!("the scanned geometry: {e}")))?;
         log::info!("whisper geometry, from the checkpoint: {value}");
         Ok(vec![("geometry".to_string(), value)])
     }

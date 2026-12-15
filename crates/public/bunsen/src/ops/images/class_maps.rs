@@ -65,7 +65,7 @@ pub const CLASS_MAP_CHUNK_BYTES: u64 = 1 << 30;
 ///
 /// # Errors
 ///
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for no classes,
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for no classes,
 /// empty logits, or an invalid frame ([`SourceFrame::try_validate`]).
 pub fn try_class_map(
     logits: Tensor<3>,
@@ -308,11 +308,11 @@ mod tests {
             content_offset: [10, 0],
             ..LETTERBOX
         };
-        ErrorMatcher::illegal()
-            .constraint("SourceFrame", "content_size")
+        ErrorMatcher::constraint()
+            .constraint_on("SourceFrame", "content_size")
             .assert_err(&try_class_map(logits, &outside));
-        ErrorMatcher::illegal()
-            .constraint("try_class_map", "logits")
+        ErrorMatcher::constraint()
+            .constraint_on("try_class_map", "logits")
             .assert_err(&try_class_map(
                 Tensor::<3>::zeros([0, 3, 4], &device),
                 &LETTERBOX,

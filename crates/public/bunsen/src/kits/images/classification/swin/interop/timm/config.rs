@@ -15,7 +15,7 @@ use crate::{
 /// the side of its square input, and its pool, if it states one.
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a pool
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a pool
 /// the head doesn't build (`token`), or an input that isn't square or has
 /// other than `in_channels` channels; `kit` names the kit in the message.
 pub(crate) fn swin_timm_input(

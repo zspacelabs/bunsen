@@ -767,7 +767,7 @@ mod tests {
     }
 
     /// Both pathways build the same module, silence embedding included, and a
-    /// structure whose upsample is not `d_hidden` wide is `Illegal`.
+    /// structure whose upsample is not `d_hidden` wide is `Constraint`.
     #[test]
     #[serial]
     fn test_pathways() {
@@ -780,7 +780,7 @@ mod tests {
         assert!(direct.silence.is_some());
 
         let bad = structure.with_upsample(Some(SubpixelUpsample1dConfig::new(5)));
-        ErrorMatcher::illegal().assert_err(&ModuleInit::<Sortformer>::try_init(&bad, &device));
+        ErrorMatcher::constraint().assert_err(&ModuleInit::<Sortformer>::try_init(&bad, &device));
     }
 
     /// `NemotronDiarizationConfig::nemotron_3_diarization` has the published

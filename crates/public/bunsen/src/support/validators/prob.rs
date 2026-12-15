@@ -19,7 +19,7 @@ use crate::errors::{
 ///
 /// # Errors
 ///
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
 /// [`ConstraintError`] cause whose owner is `"probability"`, if `prob` is
 /// below `0.0`, above `1.0`, or NaN. The check does not know which field it
 /// guards: a caller adds that as context.
@@ -56,13 +56,13 @@ pub fn expect_probability<F: Float + Debug>(prob: F) -> F {
 mod tests {
     use super::*;
     use crate::errors::{
-        BunsenErrorKind,
+        BunsenErrorCategory,
         testing::ErrorMatcher,
     };
 
     /// `expect_probability` passes 0, 1, and values between, in `f32` and
-    /// `f64`; `try_probability` refuses values below 0 or above 1 as an
-    /// `Illegal` `probability` constraint.
+    /// `f64`; `try_probability` refuses values below 0 or above 1 as a
+    /// `Constraint` `probability` constraint.
     #[test]
     fn test_probability() {
         assert_eq!(expect_probability(0f32), 0f32);
@@ -73,44 +73,44 @@ mod tests {
         assert_eq!(expect_probability(1f64), 1f64);
         assert_eq!(expect_probability(0.5f64), 0.5f64);
 
-        ErrorMatcher::illegal()
-            .constraint("probability", "")
+        ErrorMatcher::constraint()
+            .constraint_on("probability", "")
             .message_contains("-1.0 is outside [0.0, 1.0]")
             .assert_err(&try_probability(-1.0f32));
-        ErrorMatcher::illegal()
-            .constraint("probability", "")
+        ErrorMatcher::constraint()
+            .constraint_on("probability", "")
             .message_contains("2.0 is outside [0.0, 1.0]")
             .assert_err(&try_probability(2.0f32));
 
-        ErrorMatcher::illegal()
-            .constraint("probability", "")
+        ErrorMatcher::constraint()
+            .constraint_on("probability", "")
             .message_contains("-1.0 is outside [0.0, 1.0]")
             .assert_err(&try_probability(-1.0f64));
-        ErrorMatcher::illegal()
-            .constraint("probability", "")
+        ErrorMatcher::constraint()
+            .constraint_on("probability", "")
             .message_contains("2.0 is outside [0.0, 1.0]")
             .assert_err(&try_probability(2.0f64));
     }
 
-    /// `try_probability` refuses a negative value as an `Illegal` `probability`
-    /// constraint.
+    /// `try_probability` refuses a negative value as a `Constraint`
+    /// `probability` constraint.
     #[test]
     fn test_probability_panic() {
-        ErrorMatcher::illegal()
-            .constraint("probability", "")
+        ErrorMatcher::constraint()
+            .constraint_on("probability", "")
             .message_contains("-1.0 is outside [0.0, 1.0]")
             .assert_err(&try_probability(-1.0));
     }
 
-    /// `try_probability` refuses NaN, in `f32` and `f64`, as an `Illegal`
+    /// `try_probability` refuses NaN, in `f32` and `f64`, as a `Constraint`
     /// constraint.
     #[test]
     fn test_probability_rejects_nan() {
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_eq("probability: NaN is outside [0.0, 1.0]")
             .has_cause::<ConstraintError>()
             .assert_err(&try_probability(f32::NAN));
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .has_cause::<ConstraintError>()
             .assert_err(&try_probability(f64::NAN));
     }

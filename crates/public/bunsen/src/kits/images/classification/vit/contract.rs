@@ -358,7 +358,7 @@ impl ToStructureConfig for ViTContractConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for images
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for images
     /// smaller than a patch, a width the heads don't divide, a
     /// class-token pool with no class token, a packed `SwiGLU` of an odd
     /// hidden width, a hidden norm on a gated MLP, or zero layers.
@@ -605,7 +605,7 @@ mod tests {
     #[test]
     fn test_illegal_policies() {
         let illegal = |config: ViTContractConfig, message: &str| {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains(message)
                 .assert_err(&config.try_to_structure());
         };
@@ -670,7 +670,7 @@ mod tests {
 
         let mut gray = config;
         gray.in_channels = 1;
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("backbone.in_channels (3) must be == in_channels (1)")
             .assert_err(&gray.try_to_structure());
     }
