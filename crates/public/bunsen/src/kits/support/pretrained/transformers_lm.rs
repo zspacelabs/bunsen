@@ -2,6 +2,8 @@
 use alloc::{
     format,
     sync::Arc,
+    vec,
+    vec::Vec,
 };
 use core::fmt::Debug;
 use std::path::Path;
@@ -13,13 +15,20 @@ use burn::{
         ModuleSnapshot,
         burn_pack::Tensor as PackTensor,
     },
-    tensor::Device,
+    tensor::{
+        Device,
+        FloatDType,
+    },
 };
 
 use crate::{
+    blocks::transformers::models::language_decoder::LmDecoderModel,
     burner::{
         descriptors::dtype_from_str,
-        module::ModuleInit,
+        module::{
+            ModuleInit,
+            Rekey,
+        },
     },
     data::{
         builds::{
@@ -50,10 +59,21 @@ use crate::{
     },
     kits::support::{
         construct::{
+            GENERATION_CONFIG,
             LmConstruct,
             LmPolicy,
+            TOKENIZER_CONFIG,
+        },
+        interop::{
+            check_lm_rekeyed,
+            load_checkpoint_as,
+            load_lm_rekeyed,
         },
         model_config::resolve_ref_presets,
+        pretrained::{
+            ProbeSpec,
+            probe_loaded,
+        },
         transformers::interop::{
             TransformersConfigJson,
             config_from_path,
@@ -70,12 +90,18 @@ use crate::{
 /// over the probed ones, and every file of the checkpoint by its key.
 ///
 /// What tells such kits apart is this trait's: the config, the model, and
-/// the kit's interop rungs (its `config.json` conversion and its loader) and
-/// probes. Its weights' converted copy, where the cache keeps one, is the
-/// built model as a burnpack, loaded into the model `config.json` builds. Each
-/// kit's construct config implements it, and is its [`ConstructInit`] hook by a
-/// blanket impl. The hook reads `config.json` once, through
+/// the kit's interop rungs (its `config.json` conversion and its tensor
+/// loader) and probes. [`load`](Self::load), a checkpoint's whole load, is
+/// the same for every kit. Its weights' converted copy, where the cache keeps
+/// one, is the built model as a burnpack, loaded into the model `config.json`
+/// builds. Each kit's construct config implements it, and is its
+/// [`ConstructInit`] hook by a blanket impl. The hook reads `config.json`
+/// once, through
 /// [`config_from_path`](crate::kits::support::transformers::interop::config_from_path).
+///
+/// A kit whose model is an [`LmDecoderModel`] implements the narrower
+/// [`TransformersLmDecoderKit`] (its rung is a rekey), and has this trait by
+/// a blanket impl; a kit of another model (Mllama's) implements this one.
 pub trait TransformersLmKit: Default {
     /// The kit's name ([`ConstructInit::KIT`]).
     const KIT: &'static str;
@@ -99,31 +125,26 @@ pub trait TransformersLmKit: Default {
     /// The kit's: a file that does not describe its model.
     fn config(c: &TransformersConfigJson) -> BunsenResult<Self::Config>;
 
-    /// The model of `loaded`'s checkpoint, built from `config`: the kit's
-    /// `interop::transformers` loader (its weights in the stored dtype where
-    /// `policy` and the device allow it, never f16, whose range a
-    /// bf16-trained model's activations exceed).
+    /// Loads tensors named as the kit's checkpoint into `model`, built from
+    /// `config`: every floating tensor in `dtype` (a load policy's
+    /// resolution, [`LoadPolicy::resolve`]), or, with `None`, in the dtype
+    /// `model` was built in. A freshly built model's parameters are lazy, so
+    /// they are never materialized in the build dtype first.
     ///
     /// # Errors
-    /// The kit's loader's.
-    fn load(
-        loaded: &LoadedResourceSet,
+    /// The kit's: as [`Rekey::load`](crate::burner::module::Rekey::load).
+    fn load_tensors(
         config: &Self::Config,
-        device: &Device,
-        policy: LoadPolicy,
-    ) -> BunsenResult<Self::Model>;
-
-    /// The presets of a checkpoint no row describes (a given resource set's),
-    /// as the catalog builder probes a row's.
-    ///
-    /// # Errors
-    /// As [`probe_loaded`](crate::kits::support::pretrained::probe_loaded).
-    fn probed(loaded: &LoadedResourceSet) -> BunsenResult<ResolvedPresetSet>;
+        model: &mut Self::Model,
+        tensors: Vec<PackTensor>,
+        dtype: Option<FloatDType>,
+    ) -> BunsenResult<NamedTensorsApplied>;
 
     /// A checkpoint's tensors, `tensors` (names, dtypes and shapes, no data:
     /// [`header_tensors`](crate::data::formats::header_tensors)), held to
-    /// `model`, built from `config` and not loaded, as the kit's loader
-    /// would load them ([`Rekey::check_load`](crate::burner::module::Rekey::check_load)):
+    /// `model`, built from `config` and not loaded, as
+    /// [`load_tensors`](Self::load_tensors) would load them
+    /// ([`Rekey::check_load`](crate::burner::module::Rekey::check_load)):
     /// what [`check_header`] checks a checkpoint by.
     ///
     /// # Errors
@@ -141,6 +162,148 @@ pub trait TransformersLmKit: Default {
             Self::NAME
         )))
     }
+
+    /// The presets of a checkpoint no row describes (a given resource set's),
+    /// as the catalog builder probes a row's. By default, its
+    /// `generation_config.json`, when it has one (the stop tokens and
+    /// sampling), and the chat template its `tokenizer_config.json` holds,
+    /// probed into the base ([`default_lm_probes`]).
+    ///
+    /// # Errors
+    /// As [`probe_loaded`].
+    fn probed(loaded: &LoadedResourceSet) -> BunsenResult<ResolvedPresetSet> {
+        probe_loaded(loaded, &default_lm_probes(), &ResolvedPresetSet::default())
+    }
+
+    /// The model of `loaded`'s checkpoint (its [`CHECKPOINT`](Self::CHECKPOINT),
+    /// one file or shards), built from `config` and loaded by
+    /// [`load_tensors`](Self::load_tensors): every floating tensor in the
+    /// stored dtype where `policy` and the device allow it, never f16, whose
+    /// range a bf16-trained model's activations exceed.
+    ///
+    /// # Errors
+    /// As [`load_checkpoint_as`]: when the files can't be read; as
+    /// [`LoadPolicy::resolve`], the config's
+    /// [`try_init`](ModuleInit::try_init), and
+    /// [`load_tensors`](Self::load_tensors).
+    fn load(
+        loaded: &LoadedResourceSet,
+        config: &Self::Config,
+        device: &Device,
+        policy: LoadPolicy,
+    ) -> BunsenResult<Self::Model> {
+        load_checkpoint_as(
+            loaded,
+            Self::CHECKPOINT,
+            config,
+            device,
+            policy,
+            |d| d != FloatDType::F16,
+            |model, tensors, dtype| Self::load_tensors(config, model, tensors, Some(dtype)),
+        )
+    }
+}
+
+/// A [`TransformersLmKit`] whose model is an [`LmDecoderModel`]: its rungs
+/// are its `config.json` conversion, its rekey, and its probes; the
+/// [`TransformersLmKit`] is a blanket impl over them, which loads
+/// ([`load_lm_rekeyed`]) and checks ([`check_lm_rekeyed`]) a checkpoint
+/// under the rekey.
+pub trait TransformersLmDecoderKit: Default {
+    /// The kit's name ([`TransformersLmKit::KIT`]).
+    const KIT: &'static str;
+
+    /// The kit's name, in errors ([`TransformersLmKit::NAME`]).
+    const NAME: &'static str;
+
+    /// The checkpoint's key in the resource set
+    /// ([`TransformersLmKit::CHECKPOINT`]).
+    const CHECKPOINT: &'static str;
+
+    /// The model's config.
+    type Config: 'static + Config + Debug + Clone + ModuleInit<LmDecoderModel>;
+
+    /// The config of a parsed `config.json`: the kit's
+    /// `interop::transformers` conversion ([`TransformersLmKit::config`]).
+    ///
+    /// # Errors
+    /// The kit's: a file that does not describe its model.
+    fn config(c: &TransformersConfigJson) -> BunsenResult<Self::Config>;
+
+    /// The checkpoint's state-dict names onto the module paths of `model`,
+    /// built from `config`: the kit's `interop::transformers` rekey, which
+    /// `model`'s canonical keys follow.
+    fn rekey(
+        config: &Self::Config,
+        model: &LmDecoderModel,
+    ) -> Rekey;
+
+    /// The probes [`TransformersLmKit::probed`] runs over a checkpoint's
+    /// files, each into its slot. By default, [`default_lm_probes`].
+    fn probes() -> Vec<ProbeSpec> {
+        default_lm_probes()
+    }
+
+    /// The presets [`probes`](Self::probes) lay what they find over: the
+    /// family's. By default, none.
+    ///
+    /// # Errors
+    /// The kit's: a family's presets that do not resolve.
+    fn probe_family() -> BunsenResult<ResolvedPresetSet> {
+        Ok(ResolvedPresetSet::default())
+    }
+}
+
+impl<K: TransformersLmDecoderKit> TransformersLmKit for K {
+    type Config = <K as TransformersLmDecoderKit>::Config;
+    type Model = LmDecoderModel;
+
+    const CHECKPOINT: &'static str = <K as TransformersLmDecoderKit>::CHECKPOINT;
+    const KIT: &'static str = <K as TransformersLmDecoderKit>::KIT;
+    const NAME: &'static str = <K as TransformersLmDecoderKit>::NAME;
+
+    fn config(c: &TransformersConfigJson) -> BunsenResult<Self::Config> {
+        <K as TransformersLmDecoderKit>::config(c)
+    }
+
+    /// [`load_lm_rekeyed`] under the kit's
+    /// [`rekey`](TransformersLmDecoderKit::rekey).
+    fn load_tensors(
+        config: &Self::Config,
+        model: &mut LmDecoderModel,
+        tensors: Vec<PackTensor>,
+        dtype: Option<FloatDType>,
+    ) -> BunsenResult<NamedTensorsApplied> {
+        let rekey = K::rekey(config, model);
+        load_lm_rekeyed(model, tensors, rekey, dtype)
+    }
+
+    /// [`check_lm_rekeyed`] under the kit's
+    /// [`rekey`](TransformersLmDecoderKit::rekey).
+    fn check_tensors(
+        config: &Self::Config,
+        model: &LmDecoderModel,
+        tensors: Vec<PackTensor>,
+    ) -> BunsenResult<NamedTensorsApplied> {
+        check_lm_rekeyed(model, tensors, K::rekey(config, model))
+    }
+
+    /// The kit's [`probes`](TransformersLmDecoderKit::probes) over its
+    /// [`probe_family`](TransformersLmDecoderKit::probe_family).
+    fn probed(loaded: &LoadedResourceSet) -> BunsenResult<ResolvedPresetSet> {
+        probe_loaded(loaded, &K::probes(), &K::probe_family()?)
+    }
+}
+
+/// The probes of a `transformers` language model's files most kits run: its
+/// `generation_config.json`, when it has one (the stop tokens and sampling),
+/// and the chat template its `tokenizer_config.json` holds, when it has one;
+/// each into the base.
+pub fn default_lm_probes() -> Vec<ProbeSpec> {
+    vec![
+        ProbeSpec::into_base("generation_config", GENERATION_CONFIG),
+        ProbeSpec::into_base("chat_template", TOKENIZER_CONFIG),
+    ]
 }
 
 /// What loading `map`'s checkpoint into the kit `K`'s model would do,

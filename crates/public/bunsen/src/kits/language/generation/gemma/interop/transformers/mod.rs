@@ -7,13 +7,10 @@
 //! - **Config:** [`gemma_config`] of a parsed `config.json`, and
 //!   [`gemma_config_from_str`] / [`gemma_config_from_path`].
 //! - **Names:** [`gemma_rekey`], its layers by [`gemma_layer_rekey`].
-//! - **Loading** (feature `store`): `load_gemma_tensors`; with `cache`,
-//!   `load_gemma`, a resource set's checkpoint.
-
-#[cfg(feature = "store")]
-mod weights;
-#[cfg(feature = "store")]
-pub use weights::*;
+//! - **Loading** (feature `store`): the kit's construct config's
+//!   [`TransformersLmKit`](crate::kits::support::pretrained::TransformersLmKit)
+//!   ([`GemmaConstructConfig`](crate::kits::language::generation::gemma::pretrained::GemmaConstructConfig)),
+//!   under [`gemma_rekey`].
 
 mod config;
 mod rekey;

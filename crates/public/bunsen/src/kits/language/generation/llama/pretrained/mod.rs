@@ -51,7 +51,7 @@
 //! resolves a name to a deferred model carrying [`LlamaConstructConfig`],
 //! brings every file local through the cache, and reads the checkpoint into its
 //! geometry through
-//! [`load_llama_tensors`](super::interop::transformers::load_llama_tensors).
+//! [`TransformersLmKit::load`](crate::kits::support::pretrained::TransformersLmKit::load), under the kit's rekey.
 //! The tokenizer and generation files are handed back as paths, unread: the
 //! kit's model is ids in and logits out.
 

@@ -10,13 +10,16 @@
 use bunsen::{
     blocks::transformers::mlp::TransformerFeedForward,
     data::builds::CONFIG,
-    kits::language::generation::olmo::{
-        OlmoeContractConfig,
-        interop::transformers::{
-            load_olmoe,
-            olmoe_config_from_path,
+    kits::{
+        language::generation::olmo::{
+            OlmoeContractConfig,
+            interop::transformers::olmoe_config_from_path,
+            pretrained::{
+                OlmoeConstructConfig,
+                default_olmoe_factory,
+            },
         },
-        pretrained::default_olmoe_factory,
+        support::pretrained::TransformersLmKit,
     },
     support::testing::{
         DeviceMemoryGuard,
@@ -43,7 +46,7 @@ fn check_slice(row: &str) {
     let config: OlmoeContractConfig = olmoe_config_from_path(loaded.expect(CONFIG).unwrap())
         .unwrap()
         .first_layers(record.layers);
-    let model = load_olmoe(
+    let model = OlmoeConstructConfig::load(
         &loaded,
         &config,
         &device,

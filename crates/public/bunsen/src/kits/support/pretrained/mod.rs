@@ -17,9 +17,13 @@
 //!   source, each build's repo pinned and these probes run, as the catalog
 //!   builder builds the built-in catalog.
 //! - [`TransformersLmKit`]: the construct hook of a language model whose
-//!   pretrained is a `transformers` checkpoint (Qwen3, Qwen3.5, Gemma): the
-//!   resource-set check, the kit's interop rungs, the probed presets, and the
-//!   [`LmConstruct`](super::construct::LmConstruct) they build.
+//!   pretrained is a `transformers` checkpoint (Llama, Qwen3, Qwen3.5, Gemma,
+//!   `OLMo`, Mllama): the resource-set check, the kit's interop rungs, the
+//!   probed presets, and the [`LmConstruct`](super::construct::LmConstruct)
+//!   they build. [`TransformersLmDecoderKit`] is the narrower rungs of a kit
+//!   whose model is an
+//!   [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel):
+//!   its config conversion, its rekey and its probes.
 
 #[cfg(feature = "catalog-build")]
 pub mod catalog_build;

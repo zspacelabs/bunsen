@@ -8,8 +8,8 @@
 //! that see no tile. The geometry comes from its `config.json` through
 //! [`mllama_config_from_path`] (or its vision section, through
 //! [`mllama_vision_config`]), and the weights load through
-//! [`load_mllama_tensors`] (or [`load_mllama_vision_tensors`]), so the
-//! loaders are under test too.
+//! the kit's [`TransformersLmKit::load_tensors`] (or
+//! [`load_mllama_vision_tensors`]), so the loaders are under test too.
 
 use burn::prelude::*;
 use serial_test::serial;
@@ -20,7 +20,6 @@ use super::{
         MllamaVisionModel,
     },
     interop::transformers::{
-        load_mllama_tensors,
         load_mllama_vision_tensors,
         mllama_config_from_path,
         mllama_vision_config,
@@ -32,7 +31,13 @@ use crate::{
         decoders::causal::DecoderSideInputs,
     },
     burner::module::ModuleInit,
-    kits::support::transformers::interop::TransformersConfigJson,
+    kits::{
+        language::generation::mllama::pretrained::MllamaConstructConfig,
+        support::{
+            pretrained::TransformersLmKit,
+            transformers::interop::TransformersConfigJson,
+        },
+    },
     ops::transformers::attention::KVCacheStorage,
     support::testing::{
         ToyFixture,
@@ -94,8 +99,9 @@ fn load_model(device: &Device) -> (Mllama, ToyFixture) {
         mllama_config_from_path(&dir.join("toy.config.json")).expect("read the toy config");
     let mut fixture = ToyFixture::load(dir.join("toy.safetensors"), device);
     let mut model: Mllama = config.init(device);
-    let applied = load_mllama_tensors(&mut model, fixture.take_weights(), None)
-        .expect("load the toy weights");
+    let applied =
+        MllamaConstructConfig::load_tensors(&config, &mut model, fixture.take_weights(), None)
+            .expect("load the toy weights");
     assert!(applied.unused.is_empty(), "{:?}", applied.unused);
     (model, fixture)
 }

@@ -1,5 +1,8 @@
 //! # Constructing an Mllama pretrained
-use burn::tensor::Device;
+use burn::{
+    store::burn_pack::Tensor as PackTensor,
+    tensor::FloatDType,
+};
 
 use super::{
     CHECKPOINT,
@@ -11,11 +14,8 @@ pub use crate::kits::support::construct::{
     TOKENIZER_CONFIG,
 };
 use crate::{
-    data::{
-        catalog::presets::ResolvedPresetSet,
-        formats::LoadPolicy,
-        resources::LoadedResourceSet,
-    },
+    burner::module::CanonicalKeys,
+    data::formats::NamedTensorsApplied,
     errors::BunsenResult,
     kits::{
         language::generation::mllama::{
@@ -24,17 +24,13 @@ use crate::{
                 MllamaConfig,
             },
             interop::transformers::{
-                load_mllama,
                 mllama_config,
+                mllama_rekey,
             },
         },
         support::{
             construct::LmConstruct,
-            pretrained::{
-                ProbeSpec,
-                TransformersLmKit,
-                probe_loaded,
-            },
+            pretrained::TransformersLmKit,
             transformers::interop::TransformersConfigJson,
         },
     },
@@ -69,28 +65,17 @@ impl TransformersLmKit for MllamaConstructConfig {
         mllama_config(c)
     }
 
-    fn load(
-        loaded: &LoadedResourceSet,
-        config: &MllamaConfig,
-        device: &Device,
-        policy: LoadPolicy,
-    ) -> BunsenResult<Mllama> {
-        load_mllama(loaded, config, device, policy)
-    }
-
-    /// The presets of a checkpoint no row describes, a given resource set's, as
-    /// the catalog builder probes a row's: its `generation_config.json`, when
-    /// it has one, and the chat template its `tokenizer_config.json` holds,
-    /// probed into the base.
-    fn probed(loaded: &LoadedResourceSet) -> BunsenResult<ResolvedPresetSet> {
-        probe_loaded(
-            loaded,
-            &[
-                ProbeSpec::into_base("generation_config", GENERATION_CONFIG),
-                ProbeSpec::into_base("chat_template", TOKENIZER_CONFIG),
-            ],
-            &ResolvedPresetSet::default(),
-        )
+    /// Loads a checkpoint named as the Hub's
+    /// `MllamaForConditionalGeneration` into `model`, under [`mllama_rekey`]
+    /// then `model`'s canonical keys.
+    fn load_tensors(
+        _config: &MllamaConfig,
+        model: &mut Mllama,
+        tensors: Vec<PackTensor>,
+        dtype: Option<FloatDType>,
+    ) -> BunsenResult<NamedTensorsApplied> {
+        let rekey = mllama_rekey().then(model.canonical_rekey());
+        rekey.load(model, tensors, dtype)
     }
 }
 

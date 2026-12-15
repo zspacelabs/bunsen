@@ -9,16 +9,13 @@
 //! widths differ, `norm_topk_prob` on, a tied head beside a stray
 //! `lm_head.weight`). Each geometry comes from its `config.json` through
 //! [`olmoe_config_from_path`], and the weights load
-//! through [`load_olmoe_tensors`], so the reader and the loader (its expert
-//! stacking) are under test too.
+//! through the kit's [`TransformersLmKit::load_tensors`], so the reader and the
+//! loader (its expert stacking) are under test too.
 
 use burn::prelude::*;
 use serial_test::serial;
 
-use super::interop::transformers::{
-    load_olmoe_tensors,
-    olmoe_config_from_path,
-};
+use super::interop::transformers::olmoe_config_from_path;
 use crate::{
     blocks::transformers::models::language_decoder::{
         LmDecoderModel,
@@ -26,6 +23,10 @@ use crate::{
         testing::LmToy,
     },
     burner::module::ModuleInit,
+    kits::{
+        language::generation::olmo::pretrained::OlmoeConstructConfig,
+        support::pretrained::TransformersLmKit,
+    },
     ops::transformers::attention::testing::check_decoder_toy,
     support::testing::{
         ToyFixture,
@@ -62,7 +63,8 @@ fn load_toy(
     let mut fixture = ToyFixture::load(dir.join(format!("{name}.safetensors")), device);
     let mut model: LmDecoderModel = config.init(device);
     let applied =
-        load_olmoe_tensors(&mut model, fixture.take_weights(), None).expect("load the toy weights");
+        OlmoeConstructConfig::load_tensors(&config, &mut model, fixture.take_weights(), None)
+            .expect("load the toy weights");
     if config.tied_head {
         assert_eq!(applied.unused, ["decoder.head.proj.weight"], "{name}");
     } else {
