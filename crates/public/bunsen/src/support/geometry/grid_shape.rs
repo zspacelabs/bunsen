@@ -94,12 +94,15 @@ impl GridShape2D {
 
 #[cfg(test)]
 mod tests {
+    use core::num::ParseIntError;
+
     use super::*;
     use crate::errors::testing::ErrorMatcher;
 
     /// A grid shape parses as `WIDTH,HEIGHT` or a single square `SIZE`; three
     /// parts, a bad number, or a negative size is a `Constraint` refusal,
-    /// blamed on the user, naming the part.
+    /// blamed on the user, naming the part, with the number's own parse error
+    /// findable.
     #[test]
     fn test_parse_grid_shape() {
         assert_eq!(
@@ -126,6 +129,8 @@ mod tests {
         ErrorMatcher::constraint()
             .blame(BunsenBlame::User)
             .message_eq("cannot parse grid height \"x\": invalid digit found in string")
+            .has_cause::<ParseError>()
+            .has_cause::<ParseIntError>()
             .assert_err(&GridShape2D::from_str("10,x"));
 
         ErrorMatcher::constraint()

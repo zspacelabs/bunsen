@@ -22,6 +22,7 @@ use crate::errors::{
     Detailed,
     Frame,
     LookupError,
+    ParseError,
     Report,
 };
 
@@ -306,6 +307,36 @@ impl BunsenError {
         self
     }
 
+    /// The error with its cause edited by `f`, when the cause is a `C`;
+    /// otherwise the error as it is.
+    ///
+    /// `f` edits a copy of the cause, which replaces it. A message built
+    /// from the cause is built again from the edit. The category, blame,
+    /// details, frames, blame changes and location are kept.
+    #[cfg_attr(
+        not(feature = "std"),
+        allow(dead_code, reason = "its user, catalog placement, needs `std`")
+    )]
+    pub(crate) fn map_cause<C>(
+        mut self,
+        f: impl FnOnce(&mut C),
+    ) -> Self
+    where
+        C: Error + Clone + Send + Sync + 'static,
+    {
+        let Some(cause) = self.0.cause.as_deref().and_then(|c| c.downcast_ref::<C>()) else {
+            return self;
+        };
+        let mut cause = cause.clone();
+        f(&mut cause);
+        let inner = self.inner_mut();
+        if inner.message_is_cause {
+            inner.message = cause.to_string().into();
+        }
+        inner.cause = Some(Arc::new(cause));
+        self
+    }
+
     /// Sets the multi-line details, which only the report prints.
     pub fn with_details(
         mut self,
@@ -518,8 +549,10 @@ impl BunsenError {
     /// This is the way to reach a typed cause. It starts at the stored cause,
     /// so it finds a cause whose `Display` is the message (see
     /// [`from_cause`](Self::from_cause)), which [`source`](Error::source)
-    /// skips. A downcast through the standard source chain, such as
-    /// `anyhow::Error::downcast_ref`, does not see that cause.
+    /// skips. For the same reason it steps from a [`ParseError`] to the
+    /// parser's error it holds, which the parse error's `source` skips when
+    /// its `Display` prints that error's text. A downcast through the standard
+    /// source chain, such as `anyhow::Error::downcast_ref`, sees neither.
     ///
     /// `find` matches on type identity: a cause type from a second,
     /// semver-incompatible copy of bunsen in the same build is a different
@@ -534,7 +567,7 @@ impl BunsenError {
             if let Some(found) = error.downcast_ref::<E>() {
                 return Some(found);
             }
-            current = error.source();
+            current = next_link(error);
         }
         None
     }
@@ -546,6 +579,19 @@ impl BunsenError {
     /// `{:#}` and `Debug` print the same.
     pub fn report(&self) -> Report<'_> {
         Report::new(self)
+    }
+}
+
+/// The link after `error` in a cause chain, as [`BunsenError::find`] walks
+/// it: a [`ParseError`]'s stored source, which its `source()` skips when its
+/// `Display` prints the source's text; otherwise `error.source()`.
+fn next_link<'a>(error: &'a (dyn Error + 'static)) -> Option<&'a (dyn Error + 'static)> {
+    match error.downcast_ref::<ParseError>() {
+        Some(parse) => parse
+            .source
+            .as_deref()
+            .map(|source| source as &(dyn Error + 'static)),
+        None => error.source(),
     }
 }
 
@@ -751,6 +797,31 @@ mod tests {
             e.find::<io::Error>().unwrap().kind(),
             io::ErrorKind::NotFound
         );
+    }
+
+    /// `map_cause` edits a cause of its type in place: a message built from
+    /// the cause follows the edit, and the category, blame, frames, blame
+    /// changes and location stay. A cause of another type is left alone.
+    #[test]
+    fn test_map_cause_keeps_the_history() {
+        let e = BunsenError::absent(LookupError::missing("column", "x"))
+            .with_blame(BunsenBlame::Caller)
+            .context("reading the table");
+        let location = e.location();
+        let e = e.map_cause(|lookup: &mut LookupError| lookup.key = "y".into());
+        assert_eq!(e.message(), LookupError::missing("column", "y").to_string());
+        assert_eq!(e.find::<LookupError>().unwrap().key, "y");
+        assert_eq!(e.category(), BunsenErrorCategory::Absent);
+        assert_eq!(e.blame(), BunsenBlame::Caller);
+        assert_eq!(e.blame_changes().len(), 1);
+        assert_eq!(e.frames().len(), 1);
+        assert_eq!(e.location(), location);
+
+        let e = BunsenError::sys("writing the cache")
+            .with_cause(io::Error::other("disk on fire"))
+            .map_cause(|lookup: &mut LookupError| lookup.key = "y".into());
+        assert_eq!(e.message(), "writing the cache");
+        assert!(e.find::<io::Error>().is_some());
     }
 
     /// `with_blame` sets any blame and records each change; `blame_passed`

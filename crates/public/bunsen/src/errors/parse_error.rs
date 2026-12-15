@@ -52,9 +52,10 @@ pub struct ParseError {
     pub at: Option<String>,
     /// The offending text, if short enough to show.
     pub input: Option<String>,
-    /// Why it did not parse, in words, when there is no source error.
+    /// Why it did not parse, in words.
     pub reason: Option<String>,
-    /// The parser's own error, if any.
+    /// The parser's own error, if any;
+    /// [`BunsenError::find`](crate::errors::BunsenError::find) reaches it.
     pub source: Option<Arc<dyn Error + Send + Sync + 'static>>,
 }
 
@@ -97,8 +98,13 @@ impl ParseError {
         self
     }
 
-    /// Sets the parser's own error. Its text follows the parse error's own in
-    /// `Display`.
+    /// Sets the parser's own error.
+    ///
+    /// Without a [reason](Self::because), its text follows the parse error's
+    /// own in `Display`. With one, the reason is the text, and the parser's
+    /// error is the [`source`](Error::source), so a report prints it under
+    /// the parse error as "caused by". Either way
+    /// [`BunsenError::find`](crate::errors::BunsenError::find) reaches it.
     pub fn with_source<E>(
         mut self,
         source: E,
@@ -134,15 +140,30 @@ impl fmt::Display for ParseError {
 
 impl Error for ParseError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
-        // The source's text is already in this error's `Display`; its own
-        // source, if any, comes next.
-        self.source.as_deref().and_then(|s| s.source())
+        let source = self.source.as_deref()?;
+        if self.reason.is_some() {
+            // The reason is the text, so the source's text comes next.
+            Some(source)
+        } else {
+            // The source's text is already in this error's `Display`; its own
+            // source, if any, comes next.
+            source.source()
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use alloc::format;
+    use core::num::ParseIntError;
+
     use super::*;
+    use crate::errors::{
+        BunsenBlame,
+        BunsenError,
+        BunsenErrorCategory,
+        testing::ErrorMatcher,
+    };
 
     /// A parse error prints `cannot parse <what> "<input>"`, and with a place
     /// and a source prints `<place>: cannot parse <what>: <source>`.
@@ -159,6 +180,81 @@ mod tests {
         assert_eq!(
             e.to_string(),
             "--grid: cannot parse grid shape: invalid digit found in string"
+        );
+    }
+
+    /// Without a reason, the parser's error is in `Display`, so `source()`
+    /// skips it; `find` still reaches it, and a report prints its text once.
+    #[test]
+    fn test_a_source_in_the_text_is_findable() {
+        let e = ParseError::new("grid shape")
+            .at("--grid")
+            .with_source("x".parse::<u32>().unwrap_err());
+        assert!(e.source().is_none());
+
+        let e = BunsenError::from_cause(BunsenErrorCategory::Constraint, e)
+            .with_blame(BunsenBlame::User)
+            .context("reading the flags");
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
+            .message_eq("--grid: cannot parse grid shape: invalid digit found in string")
+            .frame_contains("reading the flags")
+            .has_cause::<ParseError>()
+            .has_cause::<ParseIntError>()
+            .assert(&e);
+        let report = format!("{e:#}");
+        assert_eq!(
+            report.matches("invalid digit found in string").count(),
+            1,
+            "{report}"
+        );
+    }
+
+    /// With a reason, the reason is the text and the parser's error is the
+    /// `source()`: a report prints it as "caused by", and `find` reaches it.
+    #[test]
+    fn test_a_source_under_a_reason_is_kept() {
+        let e = ParseError::new("tiktoken rank")
+            .at("vocab.tiktoken:3")
+            .because("not a rank")
+            .with_source("x".parse::<u32>().unwrap_err());
+        assert_eq!(
+            e.to_string(),
+            "vocab.tiktoken:3: cannot parse tiktoken rank: not a rank"
+        );
+        assert_eq!(
+            e.source().map(ToString::to_string).as_deref(),
+            Some("invalid digit found in string")
+        );
+
+        let e = BunsenError::from_cause(BunsenErrorCategory::Malformed, e);
+        ErrorMatcher::malformed()
+            .blame(BunsenBlame::Resource)
+            .message_eq("vocab.tiktoken:3: cannot parse tiktoken rank: not a rank")
+            .has_cause::<ParseError>()
+            .has_cause::<ParseIntError>()
+            .assert(&e);
+        let report = format!("{e:#}");
+        assert!(
+            report.contains("caused by: invalid digit found in string"),
+            "{report}"
+        );
+
+        let e = BunsenError::malformed("reading the vocab").with_cause(
+            ParseError::new("tiktoken rank")
+                .because("not a rank")
+                .with_source("x".parse::<u32>().unwrap_err()),
+        );
+        ErrorMatcher::malformed()
+            .has_cause::<ParseIntError>()
+            .assert(&e);
+        let report = format!("{e:#}");
+        assert!(
+            report.contains(
+                "caused by: cannot parse tiktoken rank: not a rank\ncaused by: invalid digit found \
+                 in string"
+            ),
+            "{report}"
         );
     }
 }

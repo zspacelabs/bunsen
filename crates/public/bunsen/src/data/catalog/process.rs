@@ -53,7 +53,6 @@ use crate::{
         resources::ResourceSet,
     },
     errors::{
-        BunsenBlame,
         BunsenError,
         BunsenResult,
     },
@@ -197,17 +196,13 @@ pub fn process_stack() -> BunsenResult<BunsenCatalogStack> {
 /// not shared across threads.)
 ///
 /// # Errors
-/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint)/[`User`](crate::errors::BunsenBlame::User)
-/// if it doesn't import.
+/// As [`process_stack`]: the error the import gave, on every call in the
+/// thread.
 pub fn process_catalog() -> BunsenResult<Rc<BunsenCatalogStack>> {
     std::thread_local! {
-        static STACK: Result<Rc<BunsenCatalogStack>, String> =
-            process_stack().map(Rc::new).map_err(|e| e.problem_message());
+        static STACK: BunsenResult<Rc<BunsenCatalogStack>> = process_stack().map(Rc::new);
     }
-    STACK.with(|s| {
-        s.clone()
-            .map_err(|e| BunsenError::constraint(e).with_blame(BunsenBlame::User))
-    })
+    STACK.with(Clone::clone)
 }
 
 /// The architectures of `contract` (`resnet-classifier`) in the process
@@ -345,18 +340,15 @@ impl ProcessCatalog {
     /// ([`install_catalog_extensions`]).
     ///
     /// # Errors
-    /// As [`process_stack`] and [`BunsenCatalogStack::resolve_build`].
+    /// As [`process_stack`] and [`BunsenCatalogStack::resolve_build`], under
+    /// the frame "the process catalog", on every call.
     pub fn get() -> BunsenResult<&'static ProcessCatalog> {
-        static PROCESS: std::sync::OnceLock<Result<ProcessCatalog, String>> =
+        static PROCESS: std::sync::OnceLock<BunsenResult<ProcessCatalog>> =
             std::sync::OnceLock::new();
         PROCESS
-            .get_or_init(|| {
-                process_stack()
-                    .and_then(|stack| Self::resolve(&stack))
-                    .map_err(|e| e.to_string())
-            })
+            .get_or_init(|| process_stack().and_then(|stack| Self::resolve(&stack)))
             .as_ref()
-            .map_err(|e| catalog_error(CatalogRule::Parse, format!("the process catalog: {e}")))
+            .map_err(|e| e.clone().context("the process catalog"))
     }
 
     fn resolve(stack: &BunsenCatalogStack) -> BunsenResult<Self> {
@@ -527,7 +519,10 @@ impl ProcessCatalog {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::errors::testing::ErrorMatcher;
+    use crate::errors::{
+        BunsenBlame,
+        testing::ErrorMatcher,
+    };
 
     /// An extension of a build that reuses `qwen3-0.6b`'s files under its own
     /// name.
