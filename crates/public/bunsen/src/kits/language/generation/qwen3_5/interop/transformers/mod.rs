@@ -7,7 +7,7 @@
 //!
 //! - **Config:** [`qwen3_5_config`] of a parsed `config.json`, and
 //!   [`qwen3_5_config_from_str`] / [`qwen3_5_config_from_path`].
-//! - **Names:** [`qwen3_5_rekey`], its layers by [`text_layer_rekey`].
+//! - **Names:** [`qwen3_5_rekey`], its layers by [`qwen3_5_layer_rekey`].
 //! - **Loading** (feature `store`): `load_qwen3_5_tensors`; with `cache`,
 //!   `load_qwen3_5`, a resource set's checkpoint.
 

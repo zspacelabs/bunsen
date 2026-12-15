@@ -3,7 +3,10 @@
 use crate::{
     blocks::transformers::decoders::causal::CausalDecoderBlock,
     burner::module::Rekey,
-    kits::support::transformers::interop::llama_layer_keys,
+    kits::support::transformers::interop::{
+        llama_layer_keys,
+        text_stem_rekey,
+    },
 };
 
 /// `transformers`' `MllamaVisionEncoderLayer` names onto a
@@ -57,8 +60,9 @@ pub fn mllama_text_layer_rekey() -> Rekey {
 /// The Hub's `MllamaForConditionalGeneration` names (`transformers` 4's
 /// layout) onto an [`Mllama`](crate::kits::language::generation::mllama::blocks::Mllama)'s
 /// canonical ones: `vision_model.*` by [`mllama_vision_rekey`];
-/// `multi_modal_projector.*` as it is; under `language_model.model.`, each
-/// layer by [`mllama_text_layer_rekey`], the embedding and the final norm;
+/// `multi_modal_projector.*` as it is; under `language_model.model.`, the
+/// text stem ([`text_stem_rekey`]) with its layers by
+/// [`mllama_text_layer_rekey`];
 /// and `language_model.lm_head.weight`, the head's projection. Anything else
 /// is dropped.
 pub fn mllama_rekey() -> Rekey {
@@ -72,10 +76,7 @@ pub fn mllama_rekey() -> Rekey {
         .mount(
             "language_model.model.",
             "language_model.",
-            Rekey::keep_rest()
-                .mount_indexed("layers.", "stack.layers.", mllama_text_layer_rekey())
-                .rename("embed_tokens.", "embedding.")
-                .rename("norm.", "stack.norm."),
+            text_stem_rekey(mllama_text_layer_rekey()),
         )
         .exact(
             "language_model.lm_head.weight",

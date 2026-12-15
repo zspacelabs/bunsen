@@ -9,10 +9,7 @@ use crate::{
         BunsenResult,
     },
     kits::{
-        language::generation::qwen3::{
-            Qwen3ContractConfig,
-            interop::transformers::text_layer_rekey,
-        },
+        language::generation::qwen3::Qwen3ContractConfig,
         speech::tts::qwen3_tts::blocks::{
             Qwen3TtsTalkerConfig,
             release_text_projection,
@@ -20,6 +17,7 @@ use crate::{
         support::transformers::interop::{
             TransformersConfigJson,
             TransformersDecoderSection,
+            llama_layer_rekey,
         },
     },
 };
@@ -90,8 +88,9 @@ pub fn talker_config(t: &TransformersConfigJson) -> BunsenResult<Qwen3TtsTalkerC
 }
 
 /// The talker's names, without [`QWEN3_TTS_TALKER_PREFIX`], onto a
-/// [`Qwen3TtsTalker`](crate::kits::speech::tts::qwen3_tts::blocks::Qwen3TtsTalker)'s canonical ones: the decoder's layers by Qwen3's
-/// [`text_layer_rekey`], its final norm, the codec table as the decoder's
+/// [`Qwen3TtsTalker`](crate::kits::speech::tts::qwen3_tts::blocks::Qwen3TtsTalker)'s
+/// canonical ones: the decoder's layers by Qwen3's, the Llama line's
+/// ([`llama_layer_rekey`]), its final norm, the codec table as the decoder's
 /// embedding and `codec_head` as its head; the text table as it is, and its
 /// projection's `linear_fc1` / `linear_fc2` as its
 /// [`BunsenMlp`](crate::blocks::mlp::BunsenMlp)'s `linear1` / `linear2`.
@@ -101,7 +100,7 @@ pub fn talker_rekey() -> Rekey {
             "model.",
             "",
             Rekey::drop_rest()
-                .mount_indexed("layers.", "lm.stack.layers.", text_layer_rekey())
+                .mount_indexed("layers.", "lm.stack.layers.", llama_layer_rekey())
                 .rename("norm.", "lm.stack.norm.")
                 .rename("codec_embedding.", "lm.embedding.")
                 .rename("text_embedding.", "text_embedding."),

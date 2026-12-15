@@ -6,7 +6,7 @@
 //!
 //! - **Config:** [`gemma_config`] of a parsed `config.json`, and
 //!   [`gemma_config_from_str`] / [`gemma_config_from_path`].
-//! - **Names:** [`gemma_rekey`], its layers by [`text_layer_rekey`].
+//! - **Names:** [`gemma_rekey`], its layers by [`gemma_layer_rekey`].
 //! - **Loading** (feature `store`): `load_gemma_tensors`; with `cache`,
 //!   `load_gemma`, a resource set's checkpoint.
 
