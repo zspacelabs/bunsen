@@ -12,9 +12,9 @@ use bunsen::{
         },
     },
     errors::{
-        BunsenBlame,
         BunsenError,
         BunsenResult,
+        LookupError,
     },
     kits::{
         speech::{
@@ -80,15 +80,10 @@ impl SpeechProbeCommand {
             |probe| {
                 let kits = speech_kits()?;
                 let kit = kits.iter().find(|k| k.kit() == family).ok_or_else(|| {
-                    BunsenError::constraint(format!(
-                        "no speech kit `{}`; the kits are {}",
-                        self.family,
-                        kits.iter()
-                            .map(|k| k.kit().replace('_', "-"))
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    ))
-                    .with_blame(BunsenBlame::User)
+                    BunsenError::absent(
+                        LookupError::missing("speech kit", self.family.as_str())
+                            .with_candidates(kits.iter().map(|k| k.kit().replace('_', "-"))),
+                    )
                 })?;
                 let contracts: BTreeSet<String> = kit
                     .rows()?

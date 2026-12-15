@@ -21,7 +21,28 @@ how to choose between them:
 - a valid request this code or build does not do: `Unsupported`; the host
   failed: `Sys`.
 
-`Other` is the bail-out for a foreign error whose meaning cannot be seen.
+The lines that are easy to draw wrong:
+
+- A name someone asked for that does not resolve is `Absent`, with a
+  [`LookupError`](bunsen::errors::LookupError) cause and the names there are,
+  so a tool can offer "did you mean". A value that is there but badly formed
+  (a flag's syntax) is a `Constraint`.
+- A key missing inside a document makes the document `Malformed`, even when
+  the reader looks the key up in a map. A missing file is `Absent`.
+- A computed value that breaks its own postcondition (non-finite audio) is a
+  `Constraint`, with a `ConstraintError` cause and an `Unknown` blame unless
+  the site knows whose: it was computed, not read.
+- A valid instance of an outside format that bunsen does not build is
+  `Unsupported`; one that is not valid, or does not match the model it
+  declares (a checkpoint with tensors the model has no parameter for), is
+  `Malformed`. A model that lacks a capability is `Unsupported`, blamed on
+  the `Resource`. A request that needs a cargo feature this build lacks is
+  `Unsupported`, blamed on the `Caller`, with a
+  [`FeatureMissing`](bunsen::errors::FeatureMissing) cause.
+
+`Other` is the bail-out for a foreign error whose meaning cannot be seen, for
+crates built on bunsen. Bunsen itself does not raise it: its `clippy.toml`
+disallows `BunsenError::other` inside the crate.
 
 ## Blame: who has to change
 
@@ -41,9 +62,14 @@ function that checks the config cannot know which, so it raises a
 
 The code that read the config from outside the program is an *input
 boundary*, and it passes the blame on with
-[`blame_passed(BunsenBlame::User)`](bunsen::errors::BunsenError::blame_passed).
-A handful of boundaries do this: loaders, command-line parsers,
-deserializers. `blame_passed` changes only a `Caller` or `Unknown` blame, so
+[`blame_passed`](bunsen::errors::BunsenError::blame_passed), naming where the
+value came from: `User` for what a person supplied (a flag, a path, a config
+they wrote), `Resource` for content that was fetched or read (a checkpoint's
+`config.json`). A handful of boundaries do this: loaders, command-line
+parsers, deserializers. A binary states the `User` blame at each input site
+(its own checks with `with_blame`, its calls into bunsen with
+`blame_passed`), never once at `main`, which would blame the person for the
+binary's own bugs. `blame_passed` changes only a `Caller` or `Unknown` blame, so
 a bug of bunsen's own, or a failure of the world, keeps its blame through any
 boundary. The alternative would be to make every check guess where its input
 came from.
@@ -68,9 +94,8 @@ the text:
   [`ConstraintError`](bunsen::errors::ConstraintError): the owner, the field,
   and the [`Rule`](bunsen::errors::Rule).
 - A name that is not in a table is a
-  [`LookupError`](bunsen::errors::LookupError), with the names there are.
-  The four "no such X; there are: ..." messages in the crate all come from
-  it.
+  [`LookupError`](bunsen::errors::LookupError), with the names there are:
+  every `no X "y"; there are: ...` message comes from one.
 - Text that did not parse is a [`ParseError`](bunsen::errors::ParseError),
   and the site chooses the category by where the text came from: outside
   data gives `Malformed`, and a request or the program's own text gives a

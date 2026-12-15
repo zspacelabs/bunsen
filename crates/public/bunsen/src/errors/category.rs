@@ -25,7 +25,10 @@ pub enum BunsenErrorCategory {
     /// the function that checks it, or in a
     /// [`ConstraintError`](crate::errors::ConstraintError). Whose value broke
     /// it is the blame: [`Caller`](BunsenBlame::Caller) by default, or
-    /// [`User`](BunsenBlame::User) where a person typed it.
+    /// [`User`](BunsenBlame::User) where a person typed it. A computed value
+    /// that breaks its own postcondition (a non-finite output) is a
+    /// `Constraint` too, its blame [`Unknown`](BunsenBlame::Unknown) unless
+    /// the site knows.
     Constraint,
 
     /// An internal assumption broke: code reached a state its own logic rules
@@ -43,10 +46,13 @@ pub enum BunsenErrorCategory {
     /// does not match.
     Mismatch,
 
-    /// A key did not resolve: a name, a file or a URL is missing, forbidden,
-    /// a duplicate, undeclared, or out of range. The
+    /// A key did not resolve: a name someone asked for, a file or a URL is
+    /// missing, forbidden, a duplicate, undeclared, or out of range. The
     /// [`LookupError`](crate::errors::LookupError) cause says which key, in
-    /// which namespace, and why.
+    /// which namespace, and why, and lists the keys there are.
+    ///
+    /// A key missing inside a document is not `Absent`: the document is
+    /// [`Malformed`](Self::Malformed).
     Absent,
 
     /// Not reachable now: trying again later may succeed.
@@ -59,7 +65,10 @@ pub enum BunsenErrorCategory {
 
     /// A valid request this code, or this build, does not do: an operation
     /// that is not implemented, a variant of an outside format bunsen does not
-    /// build, a feature that was not compiled in.
+    /// build, a capability the loaded model lacks (blamed on the
+    /// [`Resource`](BunsenBlame::Resource)), a feature that was not compiled
+    /// in (blamed on the [`Caller`](BunsenBlame::Caller), with a
+    /// [`FeatureMissing`](crate::errors::FeatureMissing) cause).
     Unsupported,
 
     /// The host failed: a full disk, a read-only file system, a thread that
@@ -68,7 +77,9 @@ pub enum BunsenErrorCategory {
 
     /// Not classified: usually a foreign error passed through as it is.
     ///
-    /// A bail-out, not a category of failure. An `Other` that reaches a log is
+    /// A bail-out for code downstream of bunsen, not a category of failure;
+    /// bunsen itself raises it only for an empty
+    /// [`Multiple`](crate::errors::Multiple). An `Other` that reaches a log is
     /// a prompt to give its site a real category.
     Other,
 }

@@ -15,6 +15,7 @@ use burn::{
 
 use crate::{
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
         LookupError,
@@ -318,7 +319,8 @@ impl<T: Tokenizer + Send + Sync> TtsEngine for Qwen3TtsEngine<T> {
             other => Err(BunsenError::unsupported(format!(
                 "this Qwen3-TTS model ({:?}) cannot speak in {other:?}",
                 self.construct.kind
-            ))),
+            ))
+            .with_blame(BunsenBlame::Resource)),
         }
     }
 

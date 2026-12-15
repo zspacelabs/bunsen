@@ -7,6 +7,7 @@ use std::path::{
 
 use bunsen::{
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
         ResultContext,
@@ -225,7 +226,8 @@ impl ImagesDetectRunCommand {
         if self.mask_dir.is_some() && self.masks == Some(MaskOutput::Polygons) {
             return Err(BunsenError::constraint(
                 "--mask-dir with --masks polygons, which writes no files",
-            ));
+            )
+            .with_blame(BunsenBlame::User));
         }
         OutputDir::try_open(self.mask_dir.as_deref(), &self.run.images, "mask files")
     }

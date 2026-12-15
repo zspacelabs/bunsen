@@ -7,7 +7,9 @@ use std::{
 
 use bunsen::{
     errors::{
+        BunsenBlame,
         BunsenResult,
+        ResultContext,
         sys_op,
     },
     kits::support::text::{
@@ -85,7 +87,8 @@ impl TextNormalizeCommand {
             .normalizers
             .iter()
             .map(|spec| TextNormalizationConfig::parse_spec(spec)?.try_init())
-            .collect::<BunsenResult<Vec<_>>>()?;
+            .collect::<BunsenResult<Vec<_>>>()
+            .blame_passed(BunsenBlame::User)?;
         Ok(TextNormalizerChain::new(stages))
     }
 
@@ -93,7 +96,9 @@ impl TextNormalizeCommand {
     /// `--explain` each stage's name and output.
     ///
     /// # Errors
-    /// A spec's, the language's, a normalizer's; a write's.
+    /// A spec's, the language's, a normalizer's; a write's. The specs and the
+    /// language are the user's: their errors are passed to the
+    /// [`User`](BunsenBlame::User).
     fn normalize_to(
         &self,
         text: &str,
@@ -104,8 +109,11 @@ impl TextNormalizeCommand {
             .language
             .as_deref()
             .map(BunsenLanguageTag::parse)
-            .transpose()?;
-        chain.check_language(language.as_ref())?;
+            .transpose()
+            .blame_passed(BunsenBlame::User)?;
+        chain
+            .check_language(language.as_ref())
+            .blame_passed(BunsenBlame::User)?;
         let write = |out: &mut dyn Write, text: &str| -> std::io::Result<()> {
             out.write_all(text.as_bytes())?;
             if !text.ends_with('\n') {

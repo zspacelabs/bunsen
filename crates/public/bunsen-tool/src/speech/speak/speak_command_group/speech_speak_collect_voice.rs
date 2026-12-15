@@ -11,6 +11,7 @@ use bunsen::{
 #[cfg(feature = "live")]
 use bunsen::{
     errors::{
+        BunsenBlame,
         BunsenError,
         sys_at,
     },
@@ -85,7 +86,8 @@ impl TtsRecordArgs {
     /// device's own rate; its path.
     ///
     /// # Errors
-    /// As opening and running the capture; [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)
+    /// As opening and running the capture;
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
     /// when nothing was captured; the WAV's write.
     pub fn record(
         &self,
@@ -103,7 +105,9 @@ impl TtsRecordArgs {
             Ok(())
         })?;
         if samples.is_empty() {
-            return Err(BunsenError::constraint("nothing was recorded"));
+            return Err(
+                BunsenError::constraint("nothing was recorded").with_blame(BunsenBlame::User)
+            );
         }
         let path = dir.join(TTS_RECORDING_FILE);
         save_wav_mono(&path, &samples, rate as u32)?;
@@ -158,7 +162,8 @@ impl SpeechSpeakCollectVoiceCommand {
                 return Err(BunsenError::constraint(format!(
                     "{}: a voice reference is collected into a new or empty directory",
                     dir.display()
-                )));
+                ))
+                .with_blame(BunsenBlame::User));
             }
         }
         if let Some(clip) = self
@@ -169,7 +174,8 @@ impl SpeechSpeakCollectVoiceCommand {
             return Err(BunsenError::constraint(format!(
                 "{}: a clip named as the recording is; rename it",
                 clip.display()
-            )));
+            ))
+            .with_blame(BunsenBlame::User));
         }
         Ok(())
     }

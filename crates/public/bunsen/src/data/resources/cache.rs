@@ -30,6 +30,8 @@ use sha2::{
     Sha256,
 };
 
+#[cfg(not(feature = "fetch"))]
+use crate::errors::FeatureMissing;
 #[cfg(feature = "fetch")]
 use crate::{
     data::cache::{
@@ -326,10 +328,8 @@ fn fetch_prefix(
     _urls: &[String],
     _len: u64,
 ) -> BunsenResult<Vec<u8>> {
-    Err(BunsenError::unsupported(format!(
-        "{}: not local, and fetching needs the `fetch` feature",
-        dest.display()
-    )))
+    Err(BunsenError::from(FeatureMissing::new("fetch"))
+        .context(format!("fetching {}, which is not local", dest.display())))
 }
 
 /// Digest-pinned resources under the disk cache's cache directory: where a
@@ -959,10 +959,8 @@ impl ResourceCache {
         dest: PathBuf,
         _urls: &[&str],
     ) -> BunsenResult<ResolvedResource> {
-        Err(BunsenError::unsupported(format!(
-            "{}: not local, and fetching needs the `fetch` feature",
-            dest.display()
-        )))
+        Err(BunsenError::from(FeatureMissing::new("fetch"))
+            .context(format!("fetching {}, which is not local", dest.display())))
     }
 
     /// The remote parts, together, under the fetch policy.
@@ -1037,11 +1035,12 @@ impl ResourceCache {
         remote: Vec<RemotePart>,
         _parts: &mut BTreeMap<String, ResolvedResource>,
     ) -> BunsenResult<()> {
-        Err(BunsenError::unsupported(format!(
-            "not local, and fetching needs the `fetch` feature: {}",
-            remote_keys(&remote)
-        ))
-        .context(name))
+        Err(BunsenError::from(FeatureMissing::new("fetch"))
+            .context(format!(
+                "fetching {}, which are not local",
+                remote_keys(&remote)
+            ))
+            .context(name))
     }
 }
 

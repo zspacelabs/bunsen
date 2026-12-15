@@ -20,9 +20,9 @@ use bunsen::{
         },
     },
     errors::{
-        BunsenBlame,
         BunsenError,
         BunsenResult,
+        LookupError,
     },
 };
 use bunsen_app::{
@@ -118,8 +118,9 @@ pub trait ModelTask: Debug + Send + Sync + 'static {
     /// The family `name` names.
     ///
     /// # Errors
-    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
-    /// naming every family when none is `name`; as [`families`](Self::families).
+    /// [`Absent`](bunsen::errors::BunsenErrorCategory::Absent), with a
+    /// [`LookupError`] naming every family, when none is `name`; as
+    /// [`families`](Self::families).
     fn family_named(name: &str) -> BunsenResult<Self::Family> {
         let families = Self::families()?;
         families
@@ -127,9 +128,10 @@ pub trait ModelTask: Debug + Send + Sync + 'static {
             .copied()
             .find(|&f| Self::family_name(f) == name)
             .ok_or_else(|| {
-                let names: Vec<&str> = families.iter().map(|&f| Self::family_name(f)).collect();
-                BunsenError::constraint(format!("`{name}` is not a family: {}", names.join(", ")))
-                    .with_blame(BunsenBlame::User)
+                BunsenError::absent(
+                    LookupError::missing("family", name)
+                        .with_candidates(families.iter().map(|&f| Self::family_name(f))),
+                )
             })
     }
 
@@ -437,7 +439,7 @@ mod tests {
             .unwrap()
             .to_string();
         assert!(
-            error.contains("`yolo` is not a family") && error.contains("vit"),
+            error.contains("no family \"yolo\"") && error.contains("vit"),
             "{error}"
         );
         let help = |help: String| help.contains("--family");

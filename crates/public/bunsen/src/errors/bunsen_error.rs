@@ -202,7 +202,9 @@ impl BunsenError {
     /// [`Unknown`](BunsenBlame::Unknown) blame, wrapping a foreign error that
     /// has no better category; its `Display` is the message.
     ///
-    /// Shaped for `map_err`: `result.map_err(BunsenError::other)`.
+    /// Shaped for `map_err`: `result.map_err(BunsenError::other)`. It is for
+    /// code downstream of bunsen; bunsen's own `clippy.toml` disallows it,
+    /// so that every error bunsen raises has a category.
     #[track_caller]
     pub fn other<E>(error: E) -> Self
     where
@@ -624,6 +626,7 @@ mod tests {
     /// Each per-category constructor builds its category at its default
     /// blame, as `new` does.
     #[test]
+    #[allow(clippy::disallowed_methods, reason = "the bail-out's own test")]
     fn test_constructors_take_the_default_blame() {
         use BunsenErrorCategory as C;
         let io = || io::Error::other("x");
@@ -679,6 +682,7 @@ mod tests {
 
     /// `exit_code` follows its table, first match.
     #[test]
+    #[allow(clippy::disallowed_methods, reason = "the bail-out's own test")]
     fn test_exit_code() {
         let user = BunsenBlame::User;
         for (e, code) in [

@@ -10,6 +10,7 @@ use std::{
 
 use bunsen::{
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
         LookupError,
@@ -200,8 +201,8 @@ impl TtsVoiceOutArgs {
     /// Writes `voice` for `reference`, never over a file.
     ///
     /// # Errors
-    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint) for a file
-    /// that is there already; the write's, as `sys_at` sorts it.
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// for a file that is there already; the write's, as `sys_at` sorts it.
     pub fn write(
         &self,
         voice: &TtsVoicePrint,
@@ -213,7 +214,8 @@ impl TtsVoiceOutArgs {
             return Err(BunsenError::constraint(format!(
                 "{}: a voice file is never written over; remove it, or name another",
                 path.display()
-            )));
+            ))
+            .with_blame(BunsenBlame::User));
         }
         if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
             std::fs::create_dir_all(dir).map_err(sys_at("create", dir))?;

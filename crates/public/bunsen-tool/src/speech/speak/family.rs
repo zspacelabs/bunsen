@@ -9,6 +9,7 @@ use bunsen::{
         resources::ResourceCache,
     },
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
     },
@@ -199,8 +200,9 @@ impl TtsPredictorArgs {
     /// Checks that a flag given is `family`'s: Qwen3-TTS's.
     ///
     /// # Errors
-    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint) for a flag
-    /// given with a family that has no code predictor, naming both.
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// for a flag given with a family that has no code predictor, naming
+    /// both.
     pub fn check(
         &self,
         family: TtsFamily,
@@ -210,7 +212,8 @@ impl TtsPredictorArgs {
                 "{flag} is a {} flag; the checkpoint is a {}",
                 TtsFamily::Qwen3Tts.name(),
                 family.name()
-            ))),
+            ))
+            .with_blame(BunsenBlame::User)),
             _ => Ok(()),
         }
     }

@@ -35,7 +35,6 @@ use crate::{
             CatalogEntry,
             EntryKind,
         },
-        error::CatalogErrorExt,
         lookup::LeafMatch,
         name::CatalogName,
         presets::PresetSelection,
@@ -209,16 +208,16 @@ impl BunsenCatalogStack {
     /// it needs no build.
     ///
     /// # Errors
+    /// [`CatalogRule::Lookup`](crate::data::catalog::CatalogRule::Lookup)
+    /// when `axis` names no axis, or several;
     /// [`CatalogRule::Selection`](crate::data::catalog::CatalogRule::Selection)
-    /// when `axis` names no axis, or one that isn't bool.
+    /// when it names one that isn't bool.
     pub fn bool_axis_member(
         &self,
         axis: &str,
         on: bool,
     ) -> BunsenResult<String> {
-        let name = self
-            .find(axis, &[EntryKind::Axis], LeafMatch::Exact)
-            .map_err(|e| query_error(format!("`{axis}`: {}", e.problem_message())))?;
+        let name = self.find(axis, &[EntryKind::Axis], LeafMatch::Exact)?;
         let decl = self.declaration(&name).expect("found");
         match decl.body() {
             CatalogEntry::Axis(a) if a.axis == AxisKind::Bool => Ok(if on {
@@ -513,7 +512,10 @@ impl SelectionContext {
 mod tests {
     use super::*;
     use crate::{
-        data::catalog::testing::fixtures,
+        data::catalog::{
+            error::CatalogErrorExt,
+            testing::fixtures,
+        },
         errors::{
             BunsenBlame,
             testing::ErrorMatcher,

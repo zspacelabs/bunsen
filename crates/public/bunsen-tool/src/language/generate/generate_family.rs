@@ -139,6 +139,8 @@ pub fn text_model(model: Arc<dyn DynCachedLm>) -> BunsenResult<Arc<ChatModel>> {
 
 #[cfg(test)]
 mod tests {
+    use bunsen::errors::BunsenErrorCategory;
+
     use super::*;
 
     /// The menu holds every family's rows but nanochat's, `OLMo`'s 275M its
@@ -198,8 +200,10 @@ mod tests {
         );
         assert_eq!(choose(&[]).unwrap(), DEFAULT_OLMICRO_MODEL);
         let err = choose(&["olmicro-275m-base@no-such-step"]).unwrap_err();
+        assert_eq!(err.category(), BunsenErrorCategory::Absent);
         assert!(
-            err.to_string().contains("no revision `no-such-step`"),
+            err.to_string()
+                .contains("no revision of `allenai/olmicro/olmicro-275m-base` \"no-such-step\""),
             "{err}"
         );
         let err = choose(&["olmicro-275m-base@stage1-step0161186", "llama-2-7b"]).unwrap_err();

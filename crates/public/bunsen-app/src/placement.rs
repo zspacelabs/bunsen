@@ -21,6 +21,7 @@ use std::{
 };
 
 use bunsen::errors::{
+    BunsenBlame,
     BunsenError,
     BunsenResult,
 };
@@ -162,8 +163,8 @@ impl Placement {
     ///
     /// # Errors
     /// For a list: [`Unsupported`](bunsen::errors::BunsenErrorCategory::Unsupported) off Linux;
-    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint) when it names no CPU the process
-    /// may use; [`Sys`](bunsen::errors::BunsenErrorCategory::Sys) when the host refuses.
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User) when it
+    /// names no CPU the process may use; [`Sys`](bunsen::errors::BunsenErrorCategory::Sys) when the host refuses.
     pub fn apply(
         &self,
         accelerated: bool,
@@ -208,7 +209,8 @@ fn pin_list(list: &CpuList) -> BunsenResult<CpuList> {
     if cpus.is_empty() {
         return Err(BunsenError::constraint(format!(
             "--cpus {list}: none of them is one this process may use ({allowed})"
-        )));
+        ))
+        .with_blame(BunsenBlame::User));
     }
     linux::pin(&cpus).map_err(bunsen::errors::sys_op("pin the process's threads"))?;
     log::info!("pinned to CPUs {cpus}");

@@ -11,6 +11,7 @@ use std::{
 
 use bunsen::{
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
     },
@@ -197,7 +198,8 @@ impl SpeechSpeakRunCommand {
         if self.out.is_none() && !playing {
             return Err(BunsenError::constraint(
                 "nowhere for the speech to go: name a file with --out, or --play it",
-            ));
+            )
+            .with_blame(BunsenBlame::User));
         }
         let text = self.read_text()?;
         let TtsLoaded {
@@ -322,13 +324,13 @@ impl SpeechSpeakRunCommand {
     /// The text: the arguments, or stdin without any.
     ///
     /// # Errors
-    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint) for no text; a
-    /// read's failure.
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// for no text; a read's failure.
     fn read_text(&self) -> BunsenResult<String> {
         let words = (!self.text.is_empty()).then(|| self.text.join(" "));
         let text = text_or_stdin(words.as_deref())?;
         if text.trim().is_empty() {
-            return Err(BunsenError::constraint("no text to speak"));
+            return Err(BunsenError::constraint("no text to speak").with_blame(BunsenBlame::User));
         }
         Ok(text)
     }
@@ -416,6 +418,7 @@ fn clock_seed() -> u64 {
 
 #[cfg(test)]
 mod tests {
+    use bunsen::errors::testing::ErrorMatcher;
     use clap::Parser;
 
     use super::*;
@@ -430,15 +433,14 @@ mod tests {
         Cli::try_parse_from([&["tts"], argv].concat()).unwrap().run
     }
 
-    /// Without `--out` or `--play`, the speech has nowhere to go.
+    /// Without `--out` or `--play`, the speech has nowhere to go: the
+    /// flags' fault, blamed on the user.
     #[test]
     fn test_needs_a_destination() {
-        let error = cli(&["hi"]).run().unwrap_err();
-        assert_eq!(
-            error.category(),
-            bunsen::errors::BunsenErrorCategory::Constraint
-        );
-        assert!(error.to_string().contains("--out"), "{error}");
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
+            .message_contains("--out")
+            .assert_err(&cli(&["hi"]).run());
     }
 
     /// The request carries the flags: the voice (named, described, or the

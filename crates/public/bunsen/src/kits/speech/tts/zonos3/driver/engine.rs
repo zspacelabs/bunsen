@@ -29,6 +29,7 @@ use super::{
 };
 use crate::{
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
     },
@@ -172,13 +173,14 @@ impl<T: Tokenizer + Send + Sync> Zonos3Engine<T> {
     /// The speaker encoder.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
-    /// release without one.
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported),
+    /// blamed on the [`Resource`](BunsenBlame::Resource), for a release
+    /// without one.
     pub fn speaker_part(&self) -> BunsenResult<&Zonos3SpeakerPart> {
-        self.construct()
-            .speaker
-            .as_ref()
-            .ok_or_else(|| BunsenError::unsupported("this ZONOS3 release ships no speaker encoder"))
+        self.construct().speaker.as_ref().ok_or_else(|| {
+            BunsenError::unsupported("this ZONOS3 release ships no speaker encoder")
+                .with_blame(BunsenBlame::Resource)
+        })
     }
 
     /// A voice file as a speaker: its embedding, when this build made it.
@@ -251,7 +253,8 @@ impl<T: Tokenizer + Send + Sync> TtsEngine for Zonos3Engine<T> {
             TtsVoiceChoice::Print(voice) => self.voice_speaker(voice),
             other => Err(BunsenError::unsupported(format!(
                 "ZONOS3 speaks in its stock voices and in voices cloned for it; not {other:?}"
-            ))),
+            ))
+            .with_blame(BunsenBlame::Resource)),
         }
     }
 

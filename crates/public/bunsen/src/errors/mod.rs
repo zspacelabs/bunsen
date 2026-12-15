@@ -52,16 +52,12 @@
 //! prints:
 //!
 //! - [`with_blame`](BunsenError::with_blame) sets it outright: the site knows
-//!   who must change, such as a binary checking a flag
-//!   (`with_blame(BunsenBlame::User)`), or code that passed a name it built
-//!   itself (`with_blame(BunsenBlame::Caller)`).
+//!   who must change.
 //! - [`blame_passed`](BunsenError::blame_passed) is the boundary move: "the
 //!   value I passed came from there". It changes only a `Caller` or `Unknown`
 //!   blame, never `Bunsen`, `User`, `Resource` or `Environment`, so a boundary
 //!   cannot relabel bunsen's own bugs, or a failure of the world, as its
-//!   input's fault. Code that reads a config file, parses a command line, or
-//!   loads a checkpoint, and passes the values on, calls
-//!   `blame_passed(BunsenBlame::User)` on what comes back.
+//!   input's fault.
 //!
 //! What a generic consumer does follows from the pair:
 //!
@@ -75,25 +71,77 @@
 //!
 //! [`exit_code`](BunsenError::exit_code) maps the pair to a process exit code.
 //!
-//! Choosing between categories:
+//! ## Choosing the category
 //!
 //! - **`Constraint` or `Invariant`.** A rule documented by the function that
 //!   checks it, in its `# Errors` or `# Panics` section, or carried by a
 //!   [`ConstraintError`], is a `Constraint`, whoever's value broke it. An
 //!   assumption of bunsen's own logic, which no caller could break, is an
-//!   `Invariant`.
+//!   `Invariant`. A value outside a documented range is a
+//!   [`ConstraintError::out_of_range`]; a required value that is unset breaks
+//!   [`Rule::Missing`].
+//! - **A computed value that breaks its own postcondition** (a non-finite
+//!   output, a decode out of its range) is a `Constraint`, with a
+//!   [`ConstraintError`] cause naming the value and the rule. Its blame is
+//!   `Unknown` unless the site knows: `Bunsen` where bunsen's own math
+//!   guarantees the rule. It is not `Malformed`: the value was computed, not
+//!   read.
 //! - **`Refused` or `Mismatch`.** A setting that forbids an otherwise valid
 //!   operation (downloads off, an offline cache, a memory budget) is `Refused`.
 //!   A check of values against an expectation (a baseline, a pinned digest, an
 //!   audit) that finds a difference is `Mismatch`.
-//! - **`Absent`, `Malformed` or `Transient`.** A key that did not resolve, in a
-//!   table, a file system or a server, is `Absent`, with a [`LookupError`]
-//!   cause. Something present but wrong is `Malformed`; a key missing inside a
-//!   document makes the document `Malformed`. Not reachable now is `Transient`.
-//! - **`Unsupported` or `Sys`.** A valid request this code or build does not do
-//!   is `Unsupported`. The host failing is `Sys`.
-//! - **`Other`** when none of these is clear, usually for a foreign error whose
-//!   meaning cannot be seen. It is a bail-out, not a category of failure.
+//! - **`Absent`.** A name someone asked for that does not resolve (a key in a
+//!   table, a file, a URL) is `Absent`, with a [`LookupError`] cause: the
+//!   namespace, the name, and, for a table, the names there are, which a tool's
+//!   "did you mean" reads. Its default blame is the `User`'s; a key the program
+//!   built itself that misses is set to the `Caller`'s at its site. An index
+//!   past the end of a table is a [`LookupError::out_of_range`], and a declared
+//!   optional value that is unset a [`LookupProblem::Absent`]. A value that is
+//!   there but badly formed (a flag's syntax, a language tag that does not
+//!   parse) is a `Constraint`, not `Absent`.
+//! - **`Malformed`.** Something read from outside the program that is present
+//!   but not what was expected is `Malformed`. A key missing inside an external
+//!   document makes the document wrong, so it is `Malformed`, even when the
+//!   reader looks the key up in a map; a missing file itself is `Absent`
+//!   ([`sys_at`] sorts `NotFound` so).
+//! - **`Unsupported` or `Malformed`.** A valid instance of an outside format
+//!   that bunsen does not build is `Unsupported`. One that is not a valid
+//!   instance, or does not match the model it declares (a checkpoint with
+//!   tensors the model has no parameter for), is `Malformed`. A model that
+//!   lacks a capability (it clones no voices, it has no classifier head) is
+//!   `Unsupported`, and the site sets the blame to the `Resource`: another
+//!   model would do. A request that needs a cargo feature this build lacks is
+//!   `Unsupported`, blamed on the `Caller`, with a [`FeatureMissing`] cause
+//!   naming the feature.
+//! - **`Transient` or `Sys`.** Not reachable now is `Transient`. The host
+//!   failing (a full disk, a thread that would not spawn, a device error) is
+//!   `Sys`.
+//! - **`Other`** is the bail-out for code that cannot see a foreign error's
+//!   meaning: [`other`](BunsenError::other), for a downstream `map_err`. Bunsen
+//!   itself does not raise it (its `clippy.toml` disallows `BunsenError::other`
+//!   inside the crate): every error bunsen raises has a category. An empty
+//!   [`Multiple`] is `Other`, having no member to take a pair from.
+//!
+//! ## Setting the blame
+//!
+//! - **A site that knows sets it.** Where a site knows who must change, it says
+//!   so with `with_blame`: a binary's check on a flag
+//!   (`with_blame(BunsenBlame::User)`), a key the code built itself that misses
+//!   (`with_blame(BunsenBlame::Caller)`), a model that lacks a capability
+//!   (`with_blame(BunsenBlame::Resource)`). Otherwise it states none, and the
+//!   error carries the category's default.
+//! - **A boundary passes it.** Code that takes a value from somewhere and
+//!   passes it on calls `blame_passed` on the errors that come back, naming
+//!   where the value came from: `User` for what a person supplied (a flag, a
+//!   path, a config they wrote, text they typed); `Resource` for content that
+//!   was fetched or read (a checkpoint, its `config.json`). A model a person
+//!   named is their input, so a load passes its errors to the `User`; what a
+//!   reader already blamed on the `Resource` stays so.
+//! - **A binary states `User` blame at each input site**, not once at `main`:
+//!   its own checks on what a person supplied raise with
+//!   `with_blame(BunsenBlame::User)`, and its calls that carry such a value
+//!   into bunsen add `blame_passed(BunsenBlame::User)`. A blanket change at
+//!   `main` would blame the person for the binary's own bugs.
 //!
 //! # Building an error
 //!
@@ -104,8 +152,8 @@
 //! [`malformed`](BunsenError::malformed),
 //! [`unsupported`](BunsenError::unsupported), [`sys`](BunsenError::sys); and
 //! [`new`](BunsenError::new) takes the category. [`absent`](BunsenError::absent)
-//! takes a [`LookupError`], and [`other`](BunsenError::other) a foreign
-//! error. [`with_details`](BunsenError::with_details) adds the evidence.
+//! takes a [`LookupError`] (as the `LookupError`'s `into()` does), and
+//! [`other`](BunsenError::other) a foreign error. [`with_details`](BunsenError::with_details) adds the evidence.
 //!
 //! A typed cause carries the facts a caller may want to read. The shared
 //! cause types convert with `From`, and pick their own category:
@@ -117,6 +165,7 @@
 //! | [`DigestMismatch`] | `Mismatch` | bytes are not what was pinned |
 //! | [`ValueMismatch`] | `Mismatch` | a verification found values that differ |
 //! | [`SlicingError`] | `Constraint` | slices that do not fit a shape |
+//! | [`FeatureMissing`] | `Unsupported`, blamed on the `Caller` | a request needs a cargo feature this build lacks |
 //! | [`Multiple`] | one member's pair | several failures as one |
 //!
 //! A [`ParseError`] has no category of its own: the site says whether the
@@ -329,6 +378,7 @@ mod category;
 mod constraint_error;
 mod detailed;
 mod digest_mismatch;
+mod feature_missing;
 #[cfg(feature = "std")]
 mod foreign;
 mod frame;
@@ -346,6 +396,7 @@ pub use category::*;
 pub use constraint_error::*;
 pub use detailed::*;
 pub use digest_mismatch::*;
+pub use feature_missing::*;
 #[cfg(feature = "std")]
 pub use foreign::*;
 pub use frame::*;

@@ -16,6 +16,8 @@ use super::{
     TranscriptTextNormalizer,
     ZyphraNormalizationConfig,
 };
+#[cfg(not(feature = "tokenizer"))]
+use crate::errors::FeatureMissing;
 use crate::errors::{
     BunsenError,
     BunsenResult,
@@ -85,9 +87,8 @@ impl TokenizersSpec {
         #[cfg(not(feature = "tokenizer"))]
         {
             let _ = self;
-            Err(crate::errors::BunsenError::unsupported(
-                "a tokenizers normalizer needs bunsen's feature `tokenizer`",
-            ))
+            Err(BunsenError::from(FeatureMissing::new("tokenizer"))
+                .context("building a tokenizers normalizer"))
         }
     }
 }
@@ -298,7 +299,8 @@ mod tests {
         assert_eq!(normalizer.normalize("ABC", None).unwrap(), "abc");
     }
 
-    /// Without the `tokenizer` feature a `tokenizers` spec is `Unsupported`.
+    /// Without the `tokenizer` feature a `tokenizers` spec is `Unsupported`,
+    /// with a `FeatureMissing` cause naming it.
     #[cfg(not(feature = "tokenizer"))]
     #[test]
     #[serial]
@@ -308,6 +310,10 @@ mod tests {
         ));
         let error = config.init().unwrap_err();
         assert_eq!(error.category(), BunsenErrorCategory::Unsupported);
+        assert_eq!(
+            error.find::<FeatureMissing>(),
+            Some(&FeatureMissing::new("tokenizer"))
+        );
     }
 
     /// `parse_spec` reads a plain name, a `tokenizers:` type or JSON spec, and

@@ -15,6 +15,7 @@ use std::{
 };
 
 use bunsen::errors::{
+    BunsenBlame,
     BunsenError,
     BunsenResult,
     sys_at,
@@ -87,8 +88,9 @@ impl<T: ImagesTaskKind> ImagesRunArgs<T> {
     /// the flags choose, held to the device.
     ///
     /// # Errors
-    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint) for a run with no
-    /// image file; as [`ModelRunArgs::open`] and [`ChooseArgs::choose`].
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// for a run with no image file; as [`ModelRunArgs::open`] and
+    /// [`ChooseArgs::choose`].
     pub fn start(&self) -> BunsenResult<Option<ImagesRun>> {
         self.run
             .init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
@@ -101,7 +103,9 @@ impl<T: ImagesTaskKind> ImagesRunArgs<T> {
             return Ok(None);
         }
         if self.images.is_empty() {
-            return Err(BunsenError::constraint("no image file to run on"));
+            return Err(
+                BunsenError::constraint("no image file to run on").with_blame(BunsenBlame::User)
+            );
         }
         let run = self.run.open()?;
         let fit = self.choose.fit(&run.device, run.policy);
@@ -131,8 +135,9 @@ impl OutputDir {
     /// without a `dir`.
     ///
     /// # Errors
-    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint) for two images of
-    /// one file stem, whose files would collide; the directory's creation.
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// for two images of one file stem, whose files would collide; the
+    /// directory's creation.
     pub fn try_open(
         dir: Option<&Path>,
         images: &[PathBuf],
@@ -148,7 +153,8 @@ impl OutputDir {
                 return Err(BunsenError::constraint(format!(
                     "two images are named {stem:?}: their {what} in {} would collide",
                     dir.display()
-                )));
+                ))
+                .with_blame(BunsenBlame::User));
             }
         }
         std::fs::create_dir_all(dir).map_err(sys_at("create", dir))?;
