@@ -9,7 +9,15 @@ use alloc::{
     string::String,
     vec::Vec,
 };
-use core::fmt::Write;
+
+use googletest::{
+    description::Description,
+    matcher::{
+        Matcher,
+        MatcherBase,
+        MatcherResult,
+    },
+};
 
 use crate::{
     kits::speech::asr::driver::{
@@ -21,10 +29,7 @@ use crate::{
         TranscriptEvent,
         TranscriptSegment,
     },
-    support::testing::matching::{
-        Description,
-        Matcher,
-    },
+    support::testing::matching::assert_summarized,
 };
 
 /// Streams `samples` through a new context of `driver`, `piece` samples a
@@ -98,6 +103,10 @@ type TranscriptClause<'a> = Box<dyn Fn(&[TranscriptEvent]) -> Option<String> + S
 /// A matcher on a stream's [`TranscriptEvent`]s, built fluently: only
 /// commits, how many, in order, inside a span, the tokens, the text, the same
 /// stream as another. A check reports every clause that missed.
+///
+/// It is a googletest [`Matcher`] on `&[TranscriptEvent]`, so it composes
+/// with googletest's matchers. Its [`assert`](Self::assert) summarizes the
+/// stream, where `assert_that!` prints its every event.
 ///
 /// ```
 /// use bunsen::kits::speech::asr::driver::{
@@ -293,45 +302,62 @@ impl<'a> TranscriptMatcher<'a> {
     /// Asserts the events match.
     ///
     /// # Panics
-    /// When any clause misses; the message lists every miss.
+    /// When any clause misses. The message names the stream
+    /// ([`named`](Self::named)), lists the clauses, counts the events and
+    /// lists every miss.
     #[track_caller]
     pub fn assert(
         &self,
         events: &[TranscriptEvent],
     ) {
-        let misses = self.misses(events);
-        if !misses.is_empty() {
-            panic!(
-                "{}: {}",
-                self.what.as_deref().unwrap_or("the stream"),
-                misses.join("; ")
-            );
-        }
+        let commits = events.iter().filter(|e| e.is_committed()).count();
+        assert_summarized(
+            self.what.as_deref().unwrap_or("the stream"),
+            events,
+            &format!("{} events, {commits} of them commits", events.len()),
+            self,
+        );
     }
 }
 
-impl Matcher<[TranscriptEvent]> for TranscriptMatcher<'_> {
+impl MatcherBase for TranscriptMatcher<'_> {}
+
+impl<'e> Matcher<&'e [TranscriptEvent]> for TranscriptMatcher<'_> {
     fn matches(
         &self,
-        actual: &[TranscriptEvent],
-    ) -> bool {
-        self.misses(actual).is_empty()
+        actual: &'e [TranscriptEvent],
+    ) -> MatcherResult {
+        self.misses(actual).is_empty().into()
     }
 
     fn describe(
         &self,
-        d: &mut Description,
-    ) {
-        let parts: Vec<&str> = self.clauses.iter().map(|(what, _)| what.as_str()).collect();
-        let _ = write!(d, "a stream of {}", parts.join(", "));
+        matcher_result: MatcherResult,
+    ) -> Description {
+        let head = match matcher_result {
+            MatcherResult::Match => "is a stream with",
+            MatcherResult::NoMatch => "is not a stream with",
+        };
+        Description::new().text(head).nested(
+            self.clauses
+                .iter()
+                .map(|(what, _)| what.clone())
+                .collect::<Description>()
+                .bullet_list(),
+        )
     }
 
-    fn describe_mismatch(
+    fn explain_match(
         &self,
-        actual: &[TranscriptEvent],
-        d: &mut Description,
-    ) {
-        let _ = write!(d, "{}", self.misses(actual).join("; "));
+        actual: &'e [TranscriptEvent],
+    ) -> Description {
+        let misses = self.misses(actual);
+        if misses.is_empty() {
+            return "which matches every clause".into();
+        }
+        Description::new()
+            .text("which misses")
+            .nested(misses.into_iter().collect::<Description>().bullet_list())
     }
 }
 

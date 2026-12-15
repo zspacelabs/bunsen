@@ -316,10 +316,15 @@ cube-kernels = [
 
 
 ## Test support: `support::testing` (test devices, seeded
-## tensors, device memory, assertion helpers), with the `audio`, `images`,
-## `tokenizer` and `flex` features it needs, and `bunsen-fetch`'s test support when the
-## cache is on. Not a default; bunsen's own tests turn it on through a
-## dev-dependency on bunsen itself.
+## tensors, device memory, assertion helpers, matchers), with the `audio`,
+## `images`, `tokenizer` and `flex` features it needs, and `bunsen-fetch`'s test
+## support when the cache is on. Not a default; bunsen's own tests turn it on
+## through a dev-dependency on bunsen itself.
+##
+## googletest is part of this API: bunsen's matchers (`ErrorMatcher`,
+## `TensorMatcher`, the speech kits') implement googletest's `Matcher`, and
+## their clauses take googletest matchers. It is pinned exactly (`=0.14.4`),
+## and a googletest minor bump is a breaking change of `testing`.
 testing = [
     "audio",
     "images",
@@ -329,6 +334,7 @@ testing = [
     "dep:rand",
     "dep:tracing",
     "dep:tracing-subscriber",
+    "dep:googletest",
 ]
 
 ## Enables the `audit` module: audit probes, stream recording and
@@ -422,6 +428,9 @@ uast-core = { workspace = true, optional = true }
 uast-pickle = { workspace = true, optional = true }
 # The checkpoint's zip archive, around its pickle.
 zip = { workspace = true, optional = true }
+# The matcher library of the test support (`testing`): bunsen's matchers are
+# googletest matchers. std only; never in a `no_std` build.
+googletest = { workspace = true, optional = true }
 # Zyphra's text normalizer, the one ZONOS3's release normalizes with.
 zyphra-textnorm = { workspace = true, optional = true }
 # `BunsenLanguageTag`'s parser (`kits::support::text`).
@@ -448,6 +457,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 
 pretty_assertions = { workspace = true }
+googletest = { workspace = true }
 serial_test = { workspace = true }
 indoc = { workspace = true }
 criterion = { workspace = true }

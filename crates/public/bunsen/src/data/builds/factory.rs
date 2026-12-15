@@ -644,6 +644,7 @@ mod tests {
         PathBuf,
     };
 
+    use googletest::prelude::*;
     use pretty_assertions::assert_eq;
 
     use super::{
@@ -667,11 +668,7 @@ mod tests {
         },
         errors::{
             LookupProblem,
-            testing::{
-                ErrorMatcher,
-                predicate,
-                text,
-            },
+            testing::ErrorMatcher,
         },
         support::testing::cpu_device,
     };
@@ -724,35 +721,36 @@ a:
         BuildFactory::new().with_providers([well_known()]).unwrap()
     }
 
+    /// The refusal of a second provider named `catalog`.
+    fn a_duplicate_provider() -> ErrorMatcher {
+        ErrorMatcher::illegal()
+            .display(eq("kit: duplicate provider \"catalog\""))
+            .cause(matches_pattern!(LookupError {
+                problem: eq(&LookupProblem::Duplicate),
+                ..
+            }))
+    }
+
     /// Registering a second provider of the same name is refused, naming
     /// the kit and the provider, and leaves the first in place; the builder
     /// form surfaces the same error.
-    #[test]
+    #[gtest]
     fn test_register_refuses_a_duplicate_name() {
         let mut factory = BuildFactory::<CheckpointPath>::new()
             .with_provider(well_known())
             .unwrap();
-        assert_eq!(factory.kit(), "kit");
-        assert_eq!(factory.providers().len(), 1);
-        assert!(factory.provider(CATALOG).is_some());
+        expect_that!(factory.kit(), eq("kit"));
+        expect_that!(factory.providers(), len(eq(1)));
+        expect_that!(factory.provider(CATALOG), some(anything()));
 
-        ErrorMatcher::illegal()
-            .display(text::eq("kit: duplicate provider \"catalog\""))
-            .cause(predicate("a duplicate provider", |c: &LookupError| {
-                c.problem == LookupProblem::Duplicate
-            }))
-            .assert_err(&factory.register(well_known()));
-        assert_eq!(factory.providers().len(), 1);
+        expect_that!(factory.register(well_known()), err(a_duplicate_provider()));
+        expect_that!(factory.providers(), len(eq(1)));
 
         // The builder form surfaces the same error through `?`.
-        ErrorMatcher::illegal()
-            .display(text::eq("kit: duplicate provider \"catalog\""))
-            .cause(predicate("a duplicate provider", |c: &LookupError| {
-                c.problem == LookupProblem::Duplicate
-            }))
-            .assert_err(
-                &BuildFactory::<CheckpointPath>::new().with_providers([well_known(), well_known()]),
-            );
+        expect_that!(
+            BuildFactory::<CheckpointPath>::new().with_providers([well_known(), well_known()]),
+            err(a_duplicate_provider())
+        );
     }
 
     /// `remove` returns the provider of that name, and frees the name for
@@ -779,7 +777,7 @@ a:
 
     /// `provider:ref` asks that provider and nothing else: a ref the
     /// provider has, a ref it does not, a provider that is not there.
-    #[test]
+    #[gtest]
     fn test_a_qualified_spec_goes_to_one_provider() {
         let factory = factory();
 
@@ -794,22 +792,30 @@ a:
             ("catalog", "a/large-v2")
         );
 
-        ErrorMatcher::lookup()
-            .display(text::starts_with("catalog: no pretrained \"a/tiny\""))
-            .message_contains("catalog:a/small")
-            .assert_err(&factory.lookup("catalog:a/tiny"));
-        ErrorMatcher::lookup()
-            .display(text::starts_with("kit: no provider \"nobody\""))
-            .cause(predicate("the providers there are", |c: &LookupError| {
-                c.candidates == ["catalog"]
-            }))
-            .details_contains("catalog: the catalog builds")
-            .assert_err(&factory.lookup("nobody:a/small"));
+        expect_that!(
+            factory.lookup("catalog:a/tiny"),
+            err(ErrorMatcher::lookup()
+                .display(starts_with("catalog: no pretrained \"a/tiny\""))
+                .message_contains("catalog:a/small"))
+        );
+        expect_that!(
+            factory.lookup("nobody:a/small"),
+            err(ErrorMatcher::lookup()
+                .display(starts_with("kit: no provider \"nobody\""))
+                .cause(matches_pattern!(LookupError {
+                    // Not `elements_are![..]`: its boxed element matchers fix
+                    // one lifetime, and a cause clause wants a matcher for
+                    // every one.
+                    candidates: len(eq(1)).and(contains(eq("catalog"))),
+                    ..
+                }))
+                .details_contains("catalog: the catalog builds"))
+        );
     }
 
     /// A bare spec is offered to the providers in order; the first row
     /// wins.
-    #[test]
+    #[gtest]
     fn test_a_bare_spec_searches_in_order() {
         let second = toy_catalog(
             "second",
@@ -829,9 +835,10 @@ a:
             ("catalog", "a/small")
         );
         // A spelling two builds of the first catalog match is its error.
-        ErrorMatcher::lookup()
-            .message_contains("`small` is ambiguous: a/small, b/small")
-            .assert_err(&factory.lookup("small"));
+        expect_that!(
+            factory.lookup("small"),
+            err(ErrorMatcher::lookup().message_contains("`small` is ambiguous: a/small, b/small"))
+        );
         let (provider, row) = factory.lookup("only-here").unwrap();
         assert_eq!(
             (provider.as_str(), row.name.to_string().as_str()),
@@ -847,26 +854,31 @@ a:
         let (_, row) = factory.lookup("a/s").unwrap();
         assert_eq!(row.name.to_string(), "a/small");
 
-        ErrorMatcher::lookup()
-            .display(text::starts_with("kit: no pretrained \"gigantic\""))
-            .message_contains("catalog:a/small")
-            .message_contains("second:a/only-here")
-            .assert_err(&factory.lookup("gigantic"));
+        expect_that!(
+            factory.lookup("gigantic"),
+            err(ErrorMatcher::lookup()
+                .display(starts_with("kit: no pretrained \"gigantic\""))
+                .message_contains("catalog:a/small")
+                .message_contains("second:a/only-here"))
+        );
     }
 
     /// A provider's own error is the lookup's error, qualified or bare: it
     /// is not "not here".
-    #[test]
+    #[gtest]
     fn test_a_providers_error_aborts_the_lookup() {
         let factory = BuildFactory::<CheckpointPath>::new()
             .with_providers([Arc::new(Failing) as _, well_known()])
             .unwrap();
-        ErrorMatcher::unavailable().assert_err(&factory.lookup("failing:x"));
+        expect_that!(
+            factory.lookup("failing:x"),
+            err(ErrorMatcher::unavailable())
+        );
         // The failing provider answers bare names, and is asked first.
-        ErrorMatcher::unavailable().assert_err(&factory.lookup("small"));
-        assert_eq!(
+        expect_that!(factory.lookup("small"), err(ErrorMatcher::unavailable()));
+        expect_that!(
             factory.lookup("catalog:tiny").unwrap().1.name.to_string(),
-            "b/tiny"
+            eq("b/tiny")
         );
     }
 
@@ -1025,15 +1037,17 @@ l:
             .unwrap();
 
         // Offline, and nothing local.
-        ErrorMatcher::policy()
-            .frame_contains("loading kit \"catalog:a/small\"")
-            .message_contains("the cache is offline")
-            .assert_err(&factory.load(
+        assert_that!(
+            factory.load(
                 "catalog:a/small",
                 &cache,
                 &cpu_device(),
                 LoadPolicy::load_as_stored(),
-            ));
+            ),
+            err(ErrorMatcher::policy()
+                .frame_contains("loading kit \"catalog:a/small\"")
+                .message_contains("the cache is offline"))
+        );
     }
 
     /// `list` and `ids` agree, naming every build of every provider as
@@ -1046,15 +1060,15 @@ l:
             .iter()
             .map(|(p, build)| format!("{p}:{}", build.name))
             .collect();
-        assert_eq!(listed, factory.ids());
-        assert_eq!(
+        assert_that!(listed, container_eq(factory.ids()));
+        assert_that!(
             factory.ids(),
-            [
-                "catalog:a/small",
-                "catalog:a/large-v1",
-                "catalog:a/large-v2",
-                "catalog:b/small",
-                "catalog:b/tiny",
+            elements_are![
+                eq("catalog:a/small"),
+                eq("catalog:a/large-v1"),
+                eq("catalog:a/large-v2"),
+                eq("catalog:b/small"),
+                eq("catalog:b/tiny"),
             ]
         );
     }
@@ -1108,16 +1122,20 @@ l:
 
     /// A box or a patch, to a kit whose hook does not resolve presets, is
     /// refused rather than ignored; a malformed expression is the caller's.
-    #[test]
+    #[gtest]
     fn test_a_selection_needs_a_kit_that_resolves_presets() {
         let factory = factory();
-        ErrorMatcher::unsupported()
-            .message_eq("the kit kit takes no presets or patch, but the lookup asks for `[fast]`")
-            .assert_err(&factory.lookup("a/small[fast]"));
-        ErrorMatcher::unsupported()
-            .message_contains("{beam: 1}")
-            .assert_err(&factory.lookup("a/small{beam: 1}"));
-        ErrorMatcher::policy().assert_err(&factory.lookup("a/small[fast"));
+        expect_that!(
+            factory.lookup("a/small[fast]"),
+            err(ErrorMatcher::unsupported().message_eq(
+                "the kit kit takes no presets or patch, but the lookup asks for `[fast]`"
+            ))
+        );
+        expect_that!(
+            factory.lookup("a/small{beam: 1}"),
+            err(ErrorMatcher::unsupported().message_contains("{beam: 1}"))
+        );
+        expect_that!(factory.lookup("a/small[fast"), err(ErrorMatcher::policy()));
     }
 
     /// For a kit that resolves presets, the box is checked against the

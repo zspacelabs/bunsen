@@ -1,4 +1,4 @@
-//! `ErrorMatcher`: a fluent matcher on `BunsenError`.
+//! `ErrorMatcher`: a fluent googletest matcher on `BunsenError`.
 
 use alloc::{
     boxed::Box,
@@ -15,36 +15,48 @@ use core::{
     fmt::{
         self,
         Debug,
-        Write,
     },
     marker::PhantomData,
 };
 
-use crate::{
-    errors::{
-        BunsenError,
-        BunsenErrorKind,
-        BunsenResult,
-        ConstraintError,
-        Multiple,
-    },
-    support::testing::matching::{
-        BoxMatcher,
-        Description,
+use googletest::{
+    description::Description,
+    matcher::{
         Matcher,
-        text,
-        value,
+        MatcherBase,
+        MatcherResult,
     },
+    matchers::err,
+    verify_that,
 };
+
+use super::{
+    predicate,
+    text,
+    value,
+};
+use crate::errors::{
+    BunsenError,
+    BunsenErrorKind,
+    BunsenResult,
+    ConstraintError,
+    Multiple,
+};
+
+/// A boxed googletest [`Matcher`] on `&T`, for any borrow of `T`: a clause
+/// borrows from the error only while it runs.
+///
+/// Not `Send` or `Sync`: googletest's string matchers hold a
+/// `Box<dyn Matcher<usize>>`.
+type BoxMatcher<T> = Box<dyn for<'a> Matcher<&'a T>>;
 
 /// A matcher on a [`BunsenError`], built fluently from clauses: the kind, the
 /// message, the one-line `Display`, a frame, the details, a typed cause, the
 /// members of a [`Multiple`].
 ///
-/// Every clause must match. [`check`](Self::check) runs every clause, not just
-/// up to the first that misses, and the [`ErrorMismatch`] it returns lists
-/// each miss and prints the error's full report. The assert methods panic
-/// with that text, at the caller's line.
+/// It is a googletest [`Matcher`] on `&BunsenError`, so it goes straight into
+/// `assert_that!` and `expect_that!`, and under `err(..)` for a result. Every
+/// clause must match; a failure explains each clause that missed.
 ///
 /// ```
 /// use bunsen::errors::{
@@ -53,14 +65,20 @@ use crate::{
 ///     ResultContext,
 ///     testing::ErrorMatcher,
 /// };
+/// use googletest::prelude::*;
 ///
 /// let e =
 ///     BunsenError::policy("downloads are off").context("fetching \"large\"");
 ///
-/// ErrorMatcher::kind(BunsenErrorKind::Policy)
-///     .message_eq("downloads are off")
-///     .display_contains("fetching \"large\": ")
-///     .assert(&e);
+/// assert_that!(
+///     e,
+///     ErrorMatcher::kind(BunsenErrorKind::Policy)
+///         .message_eq("downloads are off")
+///         .display_contains("fetching \"large\": ")
+/// );
+///
+/// let r: Result<(), BunsenError> = Err(e.clone());
+/// assert_that!(r, err(ErrorMatcher::policy()));
 ///
 /// let miss = ErrorMatcher::kind(BunsenErrorKind::Lookup)
 ///     .check(&e)
@@ -122,7 +140,7 @@ impl ErrorMatcher {
 
     fn clause(
         mut self,
-        clause: impl Matcher<BunsenError> + 'static,
+        clause: impl for<'a> Matcher<&'a BunsenError> + 'static,
     ) -> Self {
         self.clauses.push(Box::new(clause));
         self
@@ -148,7 +166,7 @@ impl ErrorMatcher {
     /// The message, without the frames, matches `matcher`.
     pub fn message(
         self,
-        matcher: impl Matcher<str> + 'static,
+        matcher: impl for<'a> Matcher<&'a str> + 'static,
     ) -> Self {
         self.clause(TextClause {
             part: Part::Message,
@@ -175,7 +193,7 @@ impl ErrorMatcher {
     /// The one-line `Display`, frames included, matches `matcher`.
     pub fn display(
         self,
-        matcher: impl Matcher<str> + 'static,
+        matcher: impl for<'a> Matcher<&'a str> + 'static,
     ) -> Self {
         self.clause(TextClause {
             part: Part::Display,
@@ -194,7 +212,7 @@ impl ErrorMatcher {
     /// The details match `matcher`; an error without details does not match.
     pub fn details(
         self,
-        matcher: impl Matcher<str> + 'static,
+        matcher: impl for<'a> Matcher<&'a str> + 'static,
     ) -> Self {
         self.clause(TextClause {
             part: Part::Details,
@@ -213,7 +231,7 @@ impl ErrorMatcher {
     /// Some frame's message matches `matcher`.
     pub fn frame(
         self,
-        matcher: impl Matcher<str> + 'static,
+        matcher: impl for<'a> Matcher<&'a str> + 'static,
     ) -> Self {
         self.clause(FrameClause {
             details: false,
@@ -252,10 +270,12 @@ impl ErrorMatcher {
         })
     }
 
-    /// The cause chain holds an error of type `T` that matches `matcher`.
+    /// The cause chain holds an error of type `T` that matches `matcher`: a
+    /// googletest matcher on `&T`, such as `matches_pattern!` or
+    /// [`predicate`](crate::errors::testing::predicate).
     pub fn cause<T>(
         self,
-        matcher: impl Matcher<T> + 'static,
+        matcher: impl for<'a> Matcher<&'a T> + 'static,
     ) -> Self
     where
         T: Error + 'static,
@@ -274,7 +294,7 @@ impl ErrorMatcher {
         owner: &'static str,
         field: &'static str,
     ) -> Self {
-        self.cause(crate::support::testing::matching::predicate(
+        self.cause(predicate(
             format!("a constraint on {owner}.{field}"),
             move |e: &ConstraintError| e.owner == owner && e.field == field,
         ))
@@ -316,12 +336,8 @@ impl ErrorMatcher {
         let misses: Vec<String> = self
             .clauses
             .iter()
-            .filter(|c| !c.matches(error))
-            .map(|c| {
-                let mut d = Description::new();
-                c.describe_mismatch(error, &mut d);
-                d.text().to_string()
-            })
+            .filter(|c| c.matches(error).is_no_match())
+            .map(|c| c.explain_match(error).to_string())
             .collect();
         if misses.is_empty() {
             Ok(())
@@ -334,62 +350,80 @@ impl ErrorMatcher {
         }
     }
 
-    /// Panics, at the caller, unless `error` matches.
+    /// Panics, at the caller, unless `error` matches: `assert_that!(error,
+    /// self)`.
     #[track_caller]
     pub fn assert(
         &self,
         error: &BunsenError,
     ) {
-        if let Err(miss) = self.check(error) {
-            panic!("{miss}");
+        if let Err(failure) = verify_that!(error, self) {
+            panic!("\n{failure}");
         }
     }
 
-    /// Panics, at the caller, unless `result` is an error that matches.
+    /// Panics, at the caller, unless `result` is an error that matches:
+    /// `assert_that!(result, err(self))`.
     #[track_caller]
     pub fn assert_err<T: Debug>(
         &self,
         result: &BunsenResult<T>,
     ) {
-        match result {
-            Ok(value) => panic!("ErrorMatcher failed\n  expected: {self}\n  actual: Ok({value:?})"),
-            Err(error) => self.assert(error),
+        if let Err(failure) = verify_that!(result, err(self)) {
+            panic!("\n{failure}");
         }
     }
 }
 
-impl Matcher<BunsenError> for ErrorMatcher {
+impl MatcherBase for ErrorMatcher {}
+
+impl<'a> Matcher<&'a BunsenError> for ErrorMatcher {
     fn matches(
         &self,
-        actual: &BunsenError,
-    ) -> bool {
-        self.clauses.iter().all(|c| c.matches(actual))
+        actual: &'a BunsenError,
+    ) -> MatcherResult {
+        self.clauses
+            .iter()
+            .all(|c| c.matches(actual).is_match())
+            .into()
     }
 
     fn describe(
         &self,
-        d: &mut Description,
-    ) {
-        d.push("an error");
-        for clause in &self.clauses {
-            d.push(", ");
-            clause.describe(d);
+        matcher_result: MatcherResult,
+    ) -> Description {
+        let head = match matcher_result {
+            MatcherResult::Match => "is a BunsenError which",
+            MatcherResult::NoMatch => "is a BunsenError which misses one of",
+        };
+        if self.clauses.is_empty() {
+            return "is any BunsenError".into();
         }
+        Description::new().text(head).nested(
+            self.clauses
+                .iter()
+                .map(|c| c.describe(MatcherResult::Match))
+                .collect::<Description>()
+                .bullet_list(),
+        )
     }
 
-    fn describe_mismatch(
+    fn explain_match(
         &self,
-        actual: &BunsenError,
-        d: &mut Description,
-    ) {
-        let mut first = true;
-        for clause in self.clauses.iter().filter(|c| !c.matches(actual)) {
-            if !first {
-                d.push("; ");
-            }
-            first = false;
-            clause.describe_mismatch(actual, d);
+        actual: &'a BunsenError,
+    ) -> Description {
+        let misses: Vec<Description> = self
+            .clauses
+            .iter()
+            .filter(|c| c.matches(actual).is_no_match())
+            .map(|c| c.explain_match(actual))
+            .collect();
+        if misses.is_empty() {
+            return "which matches every clause".into();
         }
+        Description::new()
+            .text("which misses")
+            .nested(misses.into_iter().collect::<Description>().bullet_list())
     }
 }
 
@@ -398,9 +432,7 @@ impl fmt::Display for ErrorMatcher {
         &self,
         f: &mut fmt::Formatter<'_>,
     ) -> fmt::Result {
-        let mut d = Description::new();
-        Matcher::describe(self, &mut d);
-        f.write_str(d.text())
+        write!(f, "{}", self.describe(MatcherResult::Match))
     }
 }
 
@@ -419,7 +451,7 @@ impl Debug for ErrorMatcher {
 pub struct ErrorMismatch {
     /// The matcher's description.
     pub expected: String,
-    /// One line per clause that missed.
+    /// One entry per clause that missed.
     pub misses: Vec<String>,
     /// The error's full report.
     pub actual: String,
@@ -450,30 +482,30 @@ impl fmt::Display for ErrorMismatch {
 
 impl Error for ErrorMismatch {}
 
-struct KindClause(BoxMatcher<BunsenErrorKind>);
+struct KindClause(Box<dyn Matcher<BunsenErrorKind>>);
 
-impl Matcher<BunsenError> for KindClause {
+impl MatcherBase for KindClause {}
+
+impl<'a> Matcher<&'a BunsenError> for KindClause {
     fn matches(
         &self,
-        actual: &BunsenError,
-    ) -> bool {
-        self.0.matches(&actual.kind())
+        actual: &'a BunsenError,
+    ) -> MatcherResult {
+        self.0.matches(actual.kind())
     }
 
     fn describe(
         &self,
-        d: &mut Description,
-    ) {
-        d.push("of kind ");
-        self.0.describe(d);
+        matcher_result: MatcherResult,
+    ) -> Description {
+        format!("has kind which {}", self.0.describe(matcher_result)).into()
     }
 
-    fn describe_mismatch(
+    fn explain_match(
         &self,
-        actual: &BunsenError,
-        d: &mut Description,
-    ) {
-        let _ = write!(d, "kind was {}", actual.kind());
+        actual: &'a BunsenError,
+    ) -> Description {
+        format!("kind was {}", actual.kind()).into()
     }
 }
 
@@ -512,35 +544,42 @@ impl TextClause {
     }
 }
 
-impl Matcher<BunsenError> for TextClause {
+impl MatcherBase for TextClause {}
+
+impl<'a> Matcher<&'a BunsenError> for TextClause {
     fn matches(
         &self,
-        actual: &BunsenError,
-    ) -> bool {
-        self.text(actual).is_some_and(|t| self.matcher.matches(&t))
+        actual: &'a BunsenError,
+    ) -> MatcherResult {
+        self.text(actual)
+            .is_some_and(|t| self.matcher.matches(t.as_str()).is_match())
+            .into()
     }
 
     fn describe(
         &self,
-        d: &mut Description,
-    ) {
-        let _ = write!(d, "with {} ", self.part.name());
-        self.matcher.describe(d);
+        matcher_result: MatcherResult,
+    ) -> Description {
+        format!(
+            "has {} which {}",
+            self.part.name(),
+            self.matcher.describe(matcher_result)
+        )
+        .into()
     }
 
-    fn describe_mismatch(
+    fn explain_match(
         &self,
-        actual: &BunsenError,
-        d: &mut Description,
-    ) {
+        actual: &'a BunsenError,
+    ) -> Description {
         match self.text(actual) {
-            None => {
-                let _ = write!(d, "had no {}", self.part.name());
-            }
-            Some(text) => {
-                let _ = write!(d, "{} ", self.part.name());
-                self.matcher.describe_mismatch(&text, d);
-            }
+            None => format!("had no {}", self.part.name()).into(),
+            Some(text) => format!(
+                "{} was {text:?}, {}",
+                self.part.name(),
+                self.matcher.explain_match(text.as_str())
+            )
+            .into(),
         }
     }
 }
@@ -569,37 +608,49 @@ impl FrameClause {
     }
 }
 
-impl Matcher<BunsenError> for FrameClause {
+impl MatcherBase for FrameClause {}
+
+impl<'a> Matcher<&'a BunsenError> for FrameClause {
     fn matches(
         &self,
-        actual: &BunsenError,
-    ) -> bool {
-        self.texts(actual).iter().any(|t| self.matcher.matches(t))
+        actual: &'a BunsenError,
+    ) -> MatcherResult {
+        self.texts(actual)
+            .iter()
+            .any(|t| self.matcher.matches(t).is_match())
+            .into()
     }
 
     fn describe(
         &self,
-        d: &mut Description,
-    ) {
-        d.push(if self.details {
-            "with a frame's details "
+        matcher_result: MatcherResult,
+    ) -> Description {
+        let what = if self.details {
+            "a frame's details"
         } else {
-            "with a frame "
-        });
-        self.matcher.describe(d);
+            "a frame"
+        };
+        let none = match matcher_result {
+            MatcherResult::Match => "",
+            MatcherResult::NoMatch => " (none does)",
+        };
+        format!(
+            "has {what} which {}{none}",
+            self.matcher.describe(MatcherResult::Match)
+        )
+        .into()
     }
 
-    fn describe_mismatch(
+    fn explain_match(
         &self,
-        actual: &BunsenError,
-        d: &mut Description,
-    ) {
+        actual: &'a BunsenError,
+    ) -> Description {
         let what = if self.details {
             "frame details"
         } else {
             "frames"
         };
-        let _ = write!(d, "{what} were {:?}", self.texts(actual));
+        format!("{what} were {:?}", self.texts(actual)).into()
     }
 }
 
@@ -608,43 +659,45 @@ struct CauseClause<T: ?Sized> {
     _t: PhantomData<fn(&T)>,
 }
 
-impl<T: Error + 'static> Matcher<BunsenError> for CauseClause<T> {
+impl<T: ?Sized> MatcherBase for CauseClause<T> {}
+
+impl<'a, T: Error + 'static> Matcher<&'a BunsenError> for CauseClause<T> {
     fn matches(
         &self,
-        actual: &BunsenError,
-    ) -> bool {
+        actual: &'a BunsenError,
+    ) -> MatcherResult {
         match (actual.find::<T>(), &self.matcher) {
-            (None, _) => false,
-            (Some(_), None) => true,
+            (None, _) => MatcherResult::NoMatch,
+            (Some(_), None) => MatcherResult::Match,
             (Some(cause), Some(m)) => m.matches(cause),
         }
     }
 
     fn describe(
         &self,
-        d: &mut Description,
-    ) {
-        let _ = write!(d, "with a cause {}", type_name::<T>());
-        if let Some(m) = &self.matcher {
-            d.push(" that is ");
-            m.describe(d);
+        _matcher_result: MatcherResult,
+    ) -> Description {
+        match &self.matcher {
+            None => format!("has a cause {}", type_name::<T>()).into(),
+            Some(m) => format!(
+                "has a cause {} which {}",
+                type_name::<T>(),
+                m.describe(MatcherResult::Match)
+            )
+            .into(),
         }
     }
 
-    fn describe_mismatch(
+    fn explain_match(
         &self,
-        actual: &BunsenError,
-        d: &mut Description,
-    ) {
+        actual: &'a BunsenError,
+    ) -> Description {
         match (actual.find::<T>(), &self.matcher) {
-            (None, _) => {
-                let _ = write!(d, "no cause of type {} in the chain", type_name::<T>());
-            }
+            (None, _) => format!("no cause of type {} in the chain", type_name::<T>()).into(),
             (Some(cause), Some(m)) => {
-                let _ = write!(d, "cause {}: ", type_name::<T>());
-                m.describe_mismatch(cause, d);
+                format!("cause {}: {}", type_name::<T>(), m.explain_match(cause)).into()
             }
-            (Some(_), None) => {}
+            (Some(_), None) => "has the cause".into(),
         }
     }
 }
@@ -654,60 +707,57 @@ struct MemberClause {
     matcher: ErrorMatcher,
 }
 
-impl Matcher<BunsenError> for MemberClause {
+impl MatcherBase for MemberClause {}
+
+impl<'a> Matcher<&'a BunsenError> for MemberClause {
     fn matches(
         &self,
-        actual: &BunsenError,
-    ) -> bool {
+        actual: &'a BunsenError,
+    ) -> MatcherResult {
         let Some(multiple) = actual.find::<Multiple>() else {
-            return false;
+            return MatcherResult::NoMatch;
         };
         match self.index {
             Some(i) => multiple
                 .members
                 .get(i)
-                .is_some_and(|(_, e)| self.matcher.matches(e)),
+                .is_some_and(|(_, e)| self.matcher.matches(e).is_match())
+                .into(),
             None => multiple
                 .members
                 .iter()
-                .any(|(_, e)| self.matcher.matches(e)),
+                .any(|(_, e)| self.matcher.matches(e).is_match())
+                .into(),
         }
     }
 
     fn describe(
         &self,
-        d: &mut Description,
-    ) {
-        match self.index {
-            Some(i) => {
-                let _ = write!(d, "with member {i} (");
-            }
-            None => d.push("with a member ("),
-        }
-        Matcher::describe(&self.matcher, d);
-        d.push(")");
+        _matcher_result: MatcherResult,
+    ) -> Description {
+        let head = match self.index {
+            Some(i) => format!("has member {i} which"),
+            None => String::from("has a member which"),
+        };
+        Description::new()
+            .text(head)
+            .nested(self.matcher.describe(MatcherResult::Match))
     }
 
-    fn describe_mismatch(
+    fn explain_match(
         &self,
-        actual: &BunsenError,
-        d: &mut Description,
-    ) {
+        actual: &'a BunsenError,
+    ) -> Description {
         match actual.find::<Multiple>() {
-            None => d.push("no Multiple in the chain"),
+            None => "no Multiple in the chain".into(),
             Some(multiple) => match self.index {
                 Some(i) => match multiple.members.get(i) {
-                    None => {
-                        let _ = write!(d, "no member {i}; there are {}", multiple.members.len());
-                    }
-                    Some((label, e)) => {
-                        let _ = write!(d, "member {i} ({label}): ");
-                        Matcher::describe_mismatch(&self.matcher, e, d);
-                    }
+                    None => format!("no member {i}; there are {}", multiple.members.len()).into(),
+                    Some((label, e)) => Description::new()
+                        .text(format!("member {i} ({label})"))
+                        .nested(self.matcher.explain_match(e)),
                 },
-                None => {
-                    let _ = write!(d, "none of {} members matched", multiple.members.len());
-                }
+                None => format!("none of {} members matched", multiple.members.len()).into(),
             },
         }
     }
@@ -716,6 +766,12 @@ impl Matcher<BunsenError> for MemberClause {
 #[cfg(test)]
 mod tests {
     use alloc::vec;
+
+    use googletest::prelude::{
+        assert_that,
+        err,
+        matches_pattern,
+    };
 
     use super::*;
     use crate::errors::{
@@ -749,6 +805,19 @@ mod tests {
             .assert_err(&lookup());
     }
 
+    /// A cause clause takes any googletest matcher on the cause, such as
+    /// `matches_pattern!`; the matcher goes under `err(..)` for a result.
+    #[test]
+    fn test_googletest_native() {
+        assert_that!(
+            lookup(),
+            err(ErrorMatcher::lookup().cause(matches_pattern!(LookupError {
+                problem: googletest::matchers::eq(&LookupProblem::Missing),
+                ..
+            })))
+        );
+    }
+
     /// A failed check lists every clause that missed, in order, and its text
     /// includes the error's report.
     #[test]
@@ -761,7 +830,11 @@ mod tests {
             .unwrap_err();
         assert_eq!(miss.misses.len(), 3);
         assert_eq!(miss.misses[0], "kind was Lookup");
-        assert_eq!(miss.misses[1], "message was \"no shard set \\\"large\\\"\"");
+        assert!(
+            miss.misses[1].starts_with("message was \"no shard set \\\"large\\\"\""),
+            "{}",
+            miss.misses[1]
+        );
         assert_eq!(miss.misses[2], "had no details");
         let text = miss.to_string();
         assert!(text.contains("error[Lookup]: no shard set"), "{text}");
@@ -784,15 +857,16 @@ mod tests {
             .any_member(ErrorMatcher::new().message_contains("digest"))
             .assert(&e);
         assert!(
-            !ErrorMatcher::new()
+            ErrorMatcher::new()
                 .member(5, ErrorMatcher::new())
                 .matches(&e)
+                .is_no_match()
         );
     }
 
     /// `assert_err` on an `Ok` panics, naming the value.
     #[test]
-    #[should_panic(expected = "actual: Ok(3)")]
+    #[should_panic(expected = "Actual: Ok(3)")]
     fn test_assert_err_on_ok() {
         let r: BunsenResult<i32> = Ok(3);
         ErrorMatcher::new().assert_err(&r);
@@ -825,21 +899,22 @@ mod tests {
     /// field, not by its words; another field, or another owner, misses.
     #[test]
     fn test_constraint() {
-        let refusal: BunsenResult<()> =
-            Err(ConstraintError::zero_or_empty("ConvStemConfig", "convs").into());
+        let error: BunsenError = ConstraintError::zero_or_empty("ConvStemConfig", "convs").into();
+        let refusal: BunsenResult<()> = Err(error.clone());
         ErrorMatcher::illegal()
             .constraint("ConvStemConfig", "convs")
             .assert_err(&refusal);
-        let error = refusal.unwrap_err();
         assert!(
-            !ErrorMatcher::illegal()
+            ErrorMatcher::illegal()
                 .constraint("ConvStemConfig", "pool")
                 .matches(&error)
+                .is_no_match()
         );
         assert!(
-            !ErrorMatcher::illegal()
+            ErrorMatcher::illegal()
                 .constraint("ConvNetConfig", "convs")
                 .matches(&error)
+                .is_no_match()
         );
     }
 }
