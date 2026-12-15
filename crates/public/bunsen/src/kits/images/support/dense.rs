@@ -45,14 +45,14 @@ impl DenseMapSet {
     /// - `what`: what the set is (`"depth"`), naming it in the error.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// for a set of other than one map: the model is not what its card says.
     pub fn try_into_single(
         self,
         what: &str,
     ) -> BunsenResult<Tensor<4>> {
         let [map]: [Tensor<4>; 1] = self.maps.try_into().map_err(|maps: Vec<_>| {
-            BunsenError::invalid_resource(format!("a {what} set of one map, not {}", maps.len()))
+            BunsenError::malformed(format!("a {what} set of one map, not {}", maps.len()))
         })?;
         Ok(map)
     }
@@ -91,14 +91,14 @@ impl DenseMaps {
     /// See the [errors convention](crate::errors#convention-try_x-and-x).
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// for a name of no set: the model is not what its card says.
     pub fn try_take(
         &mut self,
         name: &str,
     ) -> BunsenResult<DenseMapSet> {
         self.take(name)
-            .ok_or_else(|| BunsenError::invalid_resource(format!("the model has no {name:?} maps")))
+            .ok_or_else(|| BunsenError::malformed(format!("the model has no {name:?} maps")))
     }
 }
 
@@ -243,11 +243,11 @@ mod tests {
         let boxes = dense.take("boxes").unwrap();
         assert_eq!(boxes.strides, vec![[4, 4], [8, 8]]);
         assert!(dense.set("boxes").is_none());
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("no \"boxes\" maps")
             .assert_err(&dense.try_take("boxes"));
         let classes = dense.try_take("classes").unwrap();
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("a class set of one map, not 2")
             .assert_err(&classes.clone().try_into_single("class"));
         let one = DenseMapSet {

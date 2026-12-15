@@ -90,7 +90,7 @@
 //!
 //! Each policy slot is an enum; a kind not built yet is added as a variant
 //! whose lowering is
-//! [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported):
+//! [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported):
 //!
 //! - the unit kind: [`ConvUnitKind`] (basic, bottleneck, and their
 //!   pre-activation forms), each conv optionally weight-standardized

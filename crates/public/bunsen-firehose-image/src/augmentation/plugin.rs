@@ -105,7 +105,7 @@ impl PluginBuilder for GlobalRegistryBuilder {
             .into_iter()
             .find(|reg| reg.name == name)
             .ok_or_else(|| {
-                BunsenError::lookup(
+                BunsenError::absent(
                     LookupError::missing("augmentation stage", name).with_candidates(
                         inventory::iter::<AugmentationStageGlobalRegistration>
                             .into_iter()

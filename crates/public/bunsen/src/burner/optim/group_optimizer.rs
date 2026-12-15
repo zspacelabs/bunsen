@@ -38,7 +38,7 @@ use crate::{
     },
     errors::{
         BunsenError,
-        BunsenErrorKind,
+        BunsenErrorCategory,
         BunsenResult,
         Detailed,
         WithOkOrPanic,
@@ -200,7 +200,7 @@ impl OptimizerGroup {
 /// are not a partition of the module's float parameters.
 ///
 /// It converts to a [`BunsenError`] of kind
-/// [`Illegal`](BunsenErrorKind::Illegal).
+/// [`Constraint`](BunsenErrorCategory::Constraint).
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum GroupOptimizerError {
     /// A `ParamId` is in more than one optimizer group.
@@ -277,7 +277,7 @@ impl Detailed for GroupOptimizerError {
 impl From<GroupOptimizerError> for BunsenError {
     #[track_caller]
     fn from(error: GroupOptimizerError) -> Self {
-        BunsenError::from_detailed(BunsenErrorKind::Illegal, error)
+        BunsenError::from_detailed(BunsenErrorCategory::Constraint, error)
     }
 }
 
@@ -414,7 +414,7 @@ impl GroupOptimizerPlan {
     /// [`try_x` / `x` convention](crate::errors#convention-try_x-and-x).
     ///
     /// # Errors
-    /// `Illegal`, with a [`GroupOptimizerError`] cause:
+    /// `Constraint`, with a [`GroupOptimizerError`] cause:
     /// [`DuplicateParamId`](GroupOptimizerError::DuplicateParamId) when two
     /// groups claim a `ParamId`,
     /// [`UnassignedParamIds`](GroupOptimizerError::UnassignedParamIds) when a
@@ -464,7 +464,7 @@ impl GroupOptimizerPlan {
     /// convention](crate::errors#convention-try_x-and-x).
     ///
     /// # Errors
-    /// `Illegal`, with a [`GroupOptimizerError`] cause:
+    /// `Constraint`, with a [`GroupOptimizerError`] cause:
     /// [`DuplicateParamId`](GroupOptimizerError::DuplicateParamId) when two
     /// groups claim a `ParamId`,
     /// [`UnassignedParamIds`](GroupOptimizerError::UnassignedParamIds) when a
@@ -761,7 +761,7 @@ mod tests {
             ],
         );
 
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .cause(predicate(
                 "w1 in groups 0 and 2",
                 move |e: &GroupOptimizerError| {
@@ -794,7 +794,7 @@ mod tests {
             (bias(&net.body), "body.bias".to_string()),
             (bias(&net.head), "head.bias".to_string()),
         ];
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("2 float parameter(s)")
             .details_contains("head.bias")
             .cause(predicate(

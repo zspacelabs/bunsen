@@ -241,7 +241,7 @@ mod tests {
             row("torchvision/resnet50", "resnet50-0676ba61.pth")
         );
         // Both namespaces have a resnet34.
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_contains("`resnet34` is ambiguous: ")
             .assert_err(&factory.lookup("resnet34"));
         assert_eq!(
@@ -320,7 +320,7 @@ mod tests {
                 .all(|r| r.starts_with("catalog:timm/resnet34.")),
             "{for_34:?}"
         );
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_eq("duplicate provider \"catalog\"")
             .has_cause::<LookupError>()
             .assert_err(

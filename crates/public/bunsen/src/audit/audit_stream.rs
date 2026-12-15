@@ -24,7 +24,7 @@ use crate::{
     },
     errors::{
         BunsenError,
-        BunsenErrorKind,
+        BunsenErrorCategory,
         BunsenResult,
         ParseError,
         ValueMismatch,
@@ -64,9 +64,9 @@ pub struct AuditStreamFile {
 ///
 /// # Errors
 /// An I/O failure, sorted by [`sys_at`]: usually
-/// [`Sys`](crate::errors::BunsenErrorKind::Sys), or
-/// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a forbidden path.
-/// [`Internal`](crate::errors::BunsenErrorKind::Internal) if the events do not
+/// [`Sys`](crate::errors::BunsenErrorCategory::Sys), or
+/// [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a forbidden path.
+/// [`Invariant`](crate::errors::BunsenErrorCategory::Invariant) if the events do not
 /// encode.
 pub fn save_audit_stream(
     path: &Path,
@@ -83,7 +83,7 @@ pub fn save_audit_stream(
     let mut out = BufWriter::new(fs::File::create(path).map_err(sys_at("create", path))?);
     ciborium::into_writer(&file, &mut out).map_err(|e| match e {
         ciborium::ser::Error::Io(err) => sys_at("write", path)(err),
-        value => BunsenError::internal(format!("cannot encode audit stream {}", path.display()))
+        value => BunsenError::invariant(format!("cannot encode audit stream {}", path.display()))
             .with_cause(value),
     })?;
     out.flush().map_err(sys_at("write", path))
@@ -92,12 +92,12 @@ pub fn save_audit_stream(
 /// Reads the events of an [`AuditStreamFile`] from `path`.
 ///
 /// # Errors
-/// - [`Lookup`](crate::errors::BunsenErrorKind::Lookup), with a
+/// - [`Absent`](crate::errors::BunsenErrorCategory::Absent), with a
 ///   [`LookupError`](crate::errors::LookupError) cause, if `path` does not
 ///   exist or cannot be opened;
-/// - [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) if
-///   the file is not CBOR of an [`AuditStreamFile`] (with a [`ParseError`]
-///   cause), or has another format tag or version;
+/// - [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) if the file
+///   is not CBOR of an [`AuditStreamFile`] (with a [`ParseError`] cause), or
+///   has another format tag or version;
 /// - another I/O failure, sorted by [`sys_at`].
 pub fn load_audit_stream(path: &Path) -> BunsenResult<Vec<AuditProbeEvent>> {
     let input = fs::File::open(path).map_err(sys_at("open", path))?;
@@ -105,14 +105,14 @@ pub fn load_audit_stream(path: &Path) -> BunsenResult<Vec<AuditProbeEvent>> {
         ciborium::from_reader(BufReader::new(input)).map_err(|e| match e {
             ciborium::de::Error::Io(err) => sys_at("read", path)(err),
             other => BunsenError::from_cause(
-                BunsenErrorKind::InvalidResource,
+                BunsenErrorCategory::Malformed,
                 ParseError::new("audit stream")
                     .at(path.display())
                     .with_source(other),
             ),
         })?;
     if file.format != AUDIT_STREAM_FORMAT || file.version != AUDIT_STREAM_VERSION {
-        return Err(BunsenError::invalid_resource(format!(
+        return Err(BunsenError::malformed(format!(
             "{}: format {:?} version {}, expected {AUDIT_STREAM_FORMAT:?} version \
              {AUDIT_STREAM_VERSION}",
             path.display(),
@@ -181,7 +181,7 @@ impl AuditStreamRecorder {
 /// rather than a panic, and [`finish`](Self::finish) reports expected events
 /// that never arrived; call it when the run ends.
 ///
-/// A mismatch is [`Policy`](crate::errors::BunsenErrorKind::Policy), with a
+/// A mismatch is [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with a
 /// [`ValueMismatch`] cause.
 ///
 /// [`AuditProbeVecVerifier`]: crate::audit::AuditProbeVecVerifier
@@ -231,7 +231,7 @@ impl AuditStreamVerifier {
     /// Checks that every expected event was seen.
     ///
     /// # Errors
-    /// [`Policy`](crate::errors::BunsenErrorKind::Policy), with a
+    /// [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with a
     /// [`ValueMismatch`] cause, naming the first missing event.
     pub fn finish(&self) -> BunsenResult<()> {
         match self.events.get(self.next) {

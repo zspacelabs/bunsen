@@ -510,10 +510,10 @@ mod tests {
         assert!(empty.end_read().unwrap().is_empty());
         assert!(empty.end_read().unwrap().is_empty(), "flush is idempotent");
         // No pushing after flush, nor feeding.
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("the stream has ended")
             .assert_err(&empty.write_read(&[0.0; 16]));
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("the stream has ended")
             .assert_err(&empty.write(&[0.0; 16]));
         assert!(empty.is_finished());
@@ -1142,7 +1142,7 @@ mod tests {
                     ),
                 )
             });
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("endpoint")
             .assert_err(&refused);
     }
@@ -1199,8 +1199,8 @@ mod tests {
         );
     }
 
-    /// The configuration refuses a zero decode interval as `Illegal` and an
-    /// unknown language as `Lookup`, each with its cause.
+    /// The configuration refuses a zero decode interval as `Constraint` and an
+    /// unknown language as `Absent`, each with its cause.
     #[test]
     #[serial]
     fn test_init_refuses_bad_settings() {
@@ -1208,7 +1208,7 @@ mod tests {
         let base = WhisperEngineConfig::new().with_language(Some("en".to_string()));
 
         // An interval of zero.
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .has_cause::<ConstraintError>()
             .assert_err(&driver_under(
                 &device,
@@ -1220,7 +1220,7 @@ mod tests {
                     CommitRule::Complete,
                 ),
             ));
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .has_cause::<LookupError>()
             .assert_err(&driver_under(
                 &device,
@@ -1229,7 +1229,7 @@ mod tests {
             ));
     }
 
-    /// A stream refuses, as `Illegal` at `new_context`, a conservative
+    /// A stream refuses, as `Constraint` at `new_context`, a conservative
     /// policy without a voice-activity model and a clock at the wrong rate.
     #[test]
     #[serial]
@@ -1239,13 +1239,13 @@ mod tests {
 
         // Conservative is constructible, but a stream under it needs a VAD.
         let conservative = driver_under(&device, base, EmissionPolicy::conservative()).unwrap();
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("voice-activity model")
             .assert_err(&conservative.new_context(clock(), LevelPolicy::PerWindow));
 
         // A clock at the wrong rate is refused at the stream, not later.
         let driver: WhisperStreamDriver = driver(&device, false);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .has_cause::<ConstraintError>()
             .assert_err(&driver.new_context(StreamClock::uniform(8_000), LevelPolicy::PerWindow));
     }
@@ -1337,7 +1337,7 @@ mod tests {
             };
             let filter = silero_policy;
 
-            let mismatch = ErrorMatcher::illegal().has_cause::<ConstraintError>();
+            let mismatch = ErrorMatcher::constraint().has_cause::<ConstraintError>();
             // The rate check reads the model's geometry, not its weights.
             let eight: SileroVad = crate::burner::module::ModuleInit::init(
                 &crate::kits::speech::vad::silero_vad::SileroVadSignalConfig::standard_8khz(),

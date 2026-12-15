@@ -108,7 +108,7 @@ impl LmStackDecoderMeta for LmStackDecoderConfig {
 
 impl ModuleInit<LmStackDecoder> for LmStackDecoderConfig {
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, for a head whose width is not the stack's;
     /// and as the head's and stack's builds.
     fn try_init(

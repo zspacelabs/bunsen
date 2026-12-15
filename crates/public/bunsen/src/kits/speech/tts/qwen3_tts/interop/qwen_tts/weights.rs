@@ -41,7 +41,7 @@ use crate::{
 /// `None`, in the dtype `model` was built in.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) as
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) as
 /// [`Rekey::load`]; and naming any talker tensor the model has no parameter
 /// for.
 pub fn load_talker_tensors(
@@ -61,7 +61,7 @@ pub fn load_talker_tensors(
         .then(Rekey::keep_rest().mount_canonical("lm.", &model.lm));
     let applied = rekey.load(model, tensors, dtype)?;
     if !applied.unused.is_empty() {
-        return Err(BunsenError::invalid_resource(format!(
+        return Err(BunsenError::malformed(format!(
             "Qwen3-TTS talker tensors the model has no parameter for: {}",
             applied.unused.join(", ")
         )));
@@ -75,7 +75,7 @@ pub fn load_talker_tensors(
 /// or, when `None`, in the dtype `model` was built in.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) as
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) as
 /// [`Rekey::load`]; and naming any predictor tensor the model has no
 /// parameter for.
 pub fn load_code_predictor_tensors(
@@ -92,7 +92,7 @@ pub fn load_code_predictor_tensors(
         .then(Rekey::keep_rest().mount_canonical("", model));
     let applied = rekey.load(model, tensors, dtype)?;
     if !applied.unused.is_empty() {
-        return Err(BunsenError::invalid_resource(format!(
+        return Err(BunsenError::malformed(format!(
             "Qwen3-TTS code predictor tensors the model has no parameter for: {}",
             applied.unused.join(", ")
         )));
@@ -112,7 +112,7 @@ fn is_encode_side(name: &str) -> bool {
 /// `None`, in the dtype `model` was built in.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) as
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) as
 /// [`Rekey::load`]; and naming any `decoder.*` tensor the model has no
 /// parameter for.
 pub fn load_codec_decoder_tensors(
@@ -135,7 +135,7 @@ pub fn load_codec_decoder_tensors(
         .then(Rekey::keep_rest().mount_canonical("", model));
     let applied = rekey.load(model, tensors, dtype)?;
     if !applied.unused.is_empty() {
-        return Err(BunsenError::invalid_resource(format!(
+        return Err(BunsenError::malformed(format!(
             "Qwen3-TTS codec decoder tensors the model has no parameter for: {}",
             applied.unused.join(", ")
         )));

@@ -331,7 +331,7 @@ mod tests {
         assert_eq!(TokenPoolKind::from_timm("avg"), Some(TokenPoolKind::Avg));
         assert_eq!(TokenPoolKind::from_timm("map"), Some(TokenPoolKind::Map));
         assert_eq!(TokenPoolKind::from_timm("prr"), None);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("a Map pool has parameters")
             .assert_err(&TokenPoolConfig::try_from_kind(TokenPoolKind::Map));
     }
@@ -357,14 +357,14 @@ mod tests {
     #[serial]
     fn test_a_pool_reads_no_more_prefix_than_there_is() {
         let device = cpu_device();
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("prefix reads (2) must be <= n_prefix (1)")
             .assert_err(
                 &TokenPoolConfig::try_from_kind(TokenPoolKind::Distilled)
                     .unwrap()
                     .try_init(1, &device),
             );
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("prefix reads (1) must be <= n_prefix (0)")
             .assert_err(
                 &TokenPoolConfig::try_from_kind(TokenPoolKind::Token)

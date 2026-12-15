@@ -89,7 +89,7 @@ impl YoloScaleConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), naming `owner`'s
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), naming `owner`'s
     /// `scale`, for a scale of no width, no depth or no cap, or nested units
     /// on `YOLOv8`, whose cross-stage blocks have none.
     pub fn try_validate_for(
@@ -553,8 +553,8 @@ mod tests {
                 YoloScaleConfig::new(0.33, 0.0, 1024),
                 YoloScaleConfig::new(0.33, 0.25, 0),
             ] {
-                ErrorMatcher::illegal()
-                    .constraint("Owner", "scale")
+                ErrorMatcher::constraint()
+                    .constraint_on("Owner", "scale")
                     .assert_err(&bad.try_validate_for("Owner", generation));
             }
         }
@@ -564,8 +564,8 @@ mod tests {
         nested
             .try_validate_for("Owner", YoloGeneration::V26)
             .unwrap();
-        ErrorMatcher::illegal()
-            .constraint("Owner", "scale")
+        ErrorMatcher::constraint()
+            .constraint_on("Owner", "scale")
             .assert_err(&nested.try_validate_for("Owner", YoloGeneration::V8));
     }
 

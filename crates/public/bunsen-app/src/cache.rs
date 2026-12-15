@@ -34,6 +34,7 @@ use bunsen::{
         },
     },
     errors::{
+        BunsenBlame,
         BunsenResult,
         ResultContext,
         sys_at,
@@ -113,7 +114,7 @@ impl WeightsCacheArgs {
     /// As [`ResourceCache::new`], as policy: the options come from the
     /// command line.
     pub fn init(&self) -> BunsenResult<ResourceCache> {
-        ResourceCache::new(self.options()).as_policy()
+        ResourceCache::new(self.options()).blame_passed(BunsenBlame::User)
     }
 }
 
@@ -259,7 +260,7 @@ impl CacheAction {
     /// # Errors
     /// As [`ResourceCache::cached_files`] and
     /// [`ResourceCache::remove_cached`]; a
-    /// [`Sys`](bunsen::errors::BunsenErrorKind::Sys) error if `out` cannot be
+    /// [`Sys`](bunsen::errors::BunsenErrorCategory::Sys) error if `out` cannot be
     /// written.
     pub fn run(
         &self,

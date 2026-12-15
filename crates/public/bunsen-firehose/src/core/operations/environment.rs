@@ -6,7 +6,7 @@ use std::{
 
 use bunsen::errors::{
     BunsenError,
-    BunsenErrorKind,
+    BunsenErrorCategory,
     BunsenResult,
     LookupError,
 };
@@ -43,14 +43,14 @@ pub trait FirehoseOperatorEnvironment: Debug + Send + Sync {
     ///
     /// # Returns
     ///
-    /// The factory, or a [`Lookup`](BunsenErrorKind::Lookup) error if the id
+    /// The factory, or an [`Absent`](BunsenErrorCategory::Absent) error if the id
     /// is not in the environment.
     fn lookup_operator_factory(
         &self,
         operator_id: &str,
     ) -> BunsenResult<Arc<dyn FirehoseOperatorFactory>> {
         self.operators().get(operator_id).cloned().ok_or_else(|| {
-            BunsenError::lookup(
+            BunsenError::absent(
                 LookupError::missing("operator", operator_id)
                     .with_candidates(self.operators().keys().cloned()),
             )
@@ -187,8 +187,8 @@ impl MapOpEnvironment {
     ///
     /// # Returns
     ///
-    /// A `BunsenResult<()>` indicating success, or an
-    /// [`Illegal`](BunsenErrorKind::Illegal) error if the binding already
+    /// A `BunsenResult<()>` indicating success, or a
+    /// [`Constraint`](BunsenErrorCategory::Constraint) error if the binding already
     /// exists.
     pub fn add_operator(
         &mut self,
@@ -197,7 +197,7 @@ impl MapOpEnvironment {
         let id = factory.operator_id();
         if self.operators.contains_key(id) {
             return Err(BunsenError::from_cause(
-                BunsenErrorKind::Illegal,
+                BunsenErrorCategory::Constraint,
                 LookupError::duplicate("operator", id.as_str()),
             ));
         }

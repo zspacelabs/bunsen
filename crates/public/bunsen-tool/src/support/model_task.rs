@@ -20,6 +20,7 @@ use bunsen::{
         },
     },
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
     },
@@ -101,8 +102,8 @@ pub trait ModelTask: Debug + Send + Sync + 'static {
     /// nanochat); every family is run by default.
     ///
     /// # Errors
-    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for a family the
-    /// task does not run.
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// for a family the task does not run.
     fn check_family(family: Self::Family) -> BunsenResult<()> {
         let _ = family;
         Ok(())
@@ -117,8 +118,8 @@ pub trait ModelTask: Debug + Send + Sync + 'static {
     /// The family `name` names.
     ///
     /// # Errors
-    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) naming every
-    /// family when none is `name`; as [`families`](Self::families).
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// naming every family when none is `name`; as [`families`](Self::families).
     fn family_named(name: &str) -> BunsenResult<Self::Family> {
         let families = Self::families()?;
         families
@@ -127,7 +128,8 @@ pub trait ModelTask: Debug + Send + Sync + 'static {
             .find(|&f| Self::family_name(f) == name)
             .ok_or_else(|| {
                 let names: Vec<&str> = families.iter().map(|&f| Self::family_name(f)).collect();
-                BunsenError::policy(format!("`{name}` is not a family: {}", names.join(", ")))
+                BunsenError::constraint(format!("`{name}` is not a family: {}", names.join(", ")))
+                    .with_blame(BunsenBlame::User)
             })
     }
 
@@ -224,7 +226,7 @@ pub trait ModelTask: Debug + Send + Sync + 'static {
             Some(kit) => kit,
             None => kits
                 .first()
-                .ok_or_else(|| BunsenError::internal("a family without a kit"))?
+                .ok_or_else(|| BunsenError::invariant("a family without a kit"))?
                 .as_ref(),
         };
         kit.fetch(&spec, cache)

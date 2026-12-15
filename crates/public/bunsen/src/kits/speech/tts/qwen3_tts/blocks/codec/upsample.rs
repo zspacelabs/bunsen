@@ -68,7 +68,7 @@ impl Qwen3TtsCodecUpsampleMeta for Qwen3TtsCodecUpsampleConfig {
 
 impl ModuleInit<Qwen3TtsCodecUpsample> for Qwen3TtsCodecUpsampleConfig {
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a block not
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a block not
     /// over `L`; as the convolutions' builds: a factor of 0 is refused.
     fn try_init(
         &self,

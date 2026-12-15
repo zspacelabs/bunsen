@@ -222,8 +222,8 @@ impl ChatTemplate {
     /// The template of a `tokenizer_config.json` file.
     ///
     /// # Errors
-    /// [`Sys`](bunsen::errors::BunsenErrorKind::Sys) or
-    /// [`Lookup`](bunsen::errors::BunsenErrorKind::Lookup) when it cannot be
+    /// [`Sys`](bunsen::errors::BunsenErrorCategory::Sys) or
+    /// [`Absent`](bunsen::errors::BunsenErrorCategory::Absent) when it cannot be
     /// read; as [`from_tokenizer_config`](Self::from_tokenizer_config).
     pub fn from_file(tokenizer_config_json: &Path) -> BunsenResult<Self> {
         let json = std::fs::read_to_string(tokenizer_config_json)
@@ -235,9 +235,9 @@ impl ChatTemplate {
     /// tokens those of a `tokenizer_config.json`.
     ///
     /// # Errors
-    /// [`Sys`](bunsen::errors::BunsenErrorKind::Sys) or
-    /// [`Lookup`](bunsen::errors::BunsenErrorKind::Lookup) when a file cannot
-    /// be read; [`InvalidResource`](bunsen::errors::BunsenErrorKind::InvalidResource)
+    /// [`Sys`](bunsen::errors::BunsenErrorCategory::Sys) or
+    /// [`Absent`](bunsen::errors::BunsenErrorCategory::Absent) when a file cannot
+    /// be read; [`Malformed`](bunsen::errors::BunsenErrorCategory::Malformed)
     /// when the config does not parse or the template does not compile.
     pub fn from_jinja_file(
         template: &Path,
@@ -257,7 +257,7 @@ impl ChatTemplate {
     /// either way, its special tokens those of `tokenizer_config_json`.
     ///
     /// # Errors
-    /// [`InvalidResource`](bunsen::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](bunsen::errors::BunsenErrorCategory::Malformed)
     /// when the checkpoint lacks the file, or the template does not compile;
     /// as [`from_file`](Self::from_file) and
     /// [`from_jinja_file`](Self::from_jinja_file).
@@ -269,7 +269,7 @@ impl ChatTemplate {
         match source {
             ChatTemplateSource::File { file: key } => {
                 let path = file(key).ok_or_else(|| {
-                    BunsenError::invalid_resource(format!(
+                    BunsenError::malformed(format!(
                         "a chat template in {key:?}, which the checkpoint does not have"
                     ))
                 })?;
@@ -290,13 +290,13 @@ impl ChatTemplate {
 
     fn parse_config(json: &str) -> BunsenResult<serde_json::Value> {
         serde_json::from_str(json)
-            .map_err(|e| BunsenError::invalid_resource("a tokenizer_config.json").with_cause(e))
+            .map_err(|e| BunsenError::malformed("a tokenizer_config.json").with_cause(e))
     }
 
     /// The template of a `tokenizer_config.json`, with its special tokens.
     ///
     /// # Errors
-    /// [`InvalidResource`](bunsen::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](bunsen::errors::BunsenErrorCategory::Malformed)
     /// when it does not parse, has no `chat_template`, or the template does
     /// not compile.
     pub fn from_tokenizer_config(json: &str) -> BunsenResult<Self> {
@@ -305,7 +305,7 @@ impl ChatTemplate {
             .get("chat_template")
             .and_then(serde_json::Value::as_str)
             .ok_or_else(|| {
-                BunsenError::invalid_resource("a tokenizer_config.json without a chat_template")
+                BunsenError::malformed("a tokenizer_config.json without a chat_template")
             })?;
         Ok(Self::new(source)?.with_special_tokens(special_tokens(&value)))
     }
@@ -347,7 +347,7 @@ impl ChatTemplate {
     /// A template from its Jinja source.
     ///
     /// # Errors
-    /// [`InvalidResource`](bunsen::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](bunsen::errors::BunsenErrorCategory::Malformed)
     /// when it does not compile.
     pub fn new(source: &str) -> BunsenResult<Self> {
         let mut env = Environment::new();
@@ -365,7 +365,7 @@ impl ChatTemplate {
         );
         add_strftime_now(&mut env, OffsetDateTime::now_utc);
         env.add_template_owned(NAME, source.to_string())
-            .map_err(|e| BunsenError::invalid_resource("a chat template").with_cause(e))?;
+            .map_err(|e| BunsenError::malformed("a chat template").with_cause(e))?;
         Ok(Self {
             env,
             special_tokens: BTreeMap::new(),
@@ -382,7 +382,7 @@ impl ChatTemplate {
     ///   caller who does not pass it does.
     ///
     /// # Errors
-    /// [`InvalidResource`](bunsen::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](bunsen::errors::BunsenErrorCategory::Malformed)
     /// when the template fails on the conversation.
     pub fn render(
         &self,
@@ -418,7 +418,7 @@ impl ChatTemplate {
         };
         template
             .render(context)
-            .map_err(|e| BunsenError::invalid_resource("a chat template's render").with_cause(e))
+            .map_err(|e| BunsenError::malformed("a chat template's render").with_cause(e))
     }
 }
 

@@ -7,7 +7,7 @@
 //!
 //! The mechanics are the `bunsen-fetch` crate's, which the bundled-asset
 //! crates' build scripts fetch with too; this module sorts its failures into
-//! bunsen's error kinds and carries the observers on the cache's options.
+//! bunsen's error categories and carries the observers on the cache's options.
 //!
 //! ## Where files land
 //!

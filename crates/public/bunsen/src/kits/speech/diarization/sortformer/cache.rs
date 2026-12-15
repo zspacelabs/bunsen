@@ -201,7 +201,7 @@ impl SpeakerCache {
     ///   context and look-ahead excluded.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if `step_probs`
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if `step_probs`
     /// does not cover the cached frames and the chunk.
     pub fn update(
         &mut self,
@@ -472,7 +472,7 @@ mod tests {
             .unwrap();
         assert_eq!(first, [0.0, 1.0]);
 
-        ErrorMatcher::illegal().assert_err(&cache.update(&[0.1; 2], frames(1, 0.0)));
+        ErrorMatcher::constraint().assert_err(&cache.update(&[0.1; 2], frames(1, 0.0)));
     }
 
     /// A running mean takes in the silent frames the FIFO pops, and only

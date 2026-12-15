@@ -87,7 +87,7 @@ impl<T: ImagesTaskKind> ImagesRunArgs<T> {
     /// the flags choose, held to the device.
     ///
     /// # Errors
-    /// [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal) for a run with no
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint) for a run with no
     /// image file; as [`ModelRunArgs::open`] and [`ChooseArgs::choose`].
     pub fn start(&self) -> BunsenResult<Option<ImagesRun>> {
         self.run
@@ -101,7 +101,7 @@ impl<T: ImagesTaskKind> ImagesRunArgs<T> {
             return Ok(None);
         }
         if self.images.is_empty() {
-            return Err(BunsenError::illegal("no image file to run on"));
+            return Err(BunsenError::constraint("no image file to run on"));
         }
         let run = self.run.open()?;
         let fit = self.choose.fit(&run.device, run.policy);
@@ -131,7 +131,7 @@ impl OutputDir {
     /// without a `dir`.
     ///
     /// # Errors
-    /// [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal) for two images of
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint) for two images of
     /// one file stem, whose files would collide; the directory's creation.
     pub fn try_open(
         dir: Option<&Path>,
@@ -145,7 +145,7 @@ impl OutputDir {
         for image in images {
             let stem = image_stem(image);
             if !stems.insert(stem.clone()) {
-                return Err(BunsenError::illegal(format!(
+                return Err(BunsenError::constraint(format!(
                     "two images are named {stem:?}: their {what} in {} would collide",
                     dir.display()
                 )));
@@ -170,7 +170,7 @@ impl OutputDir {
 /// Encodes `image` as a PNG and writes it at `path`.
 ///
 /// # Errors
-/// [`Internal`](bunsen::errors::BunsenErrorKind::Internal) when the image
+/// [`Invariant`](bunsen::errors::BunsenErrorCategory::Invariant) when the image
 /// doesn't encode; the write's failure.
 pub fn write_png(
     image: impl Into<image::DynamicImage>,
@@ -180,7 +180,7 @@ pub fn write_png(
     image
         .into()
         .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
-        .map_err(|e| BunsenError::internal(format!("encoding {}: {e}", path.display())))?;
+        .map_err(|e| BunsenError::invariant(format!("encoding {}: {e}", path.display())))?;
     std::fs::write(path, png).map_err(sys_at("write", path))
 }
 
@@ -188,7 +188,7 @@ pub fn write_png(
 /// `metadata`.
 ///
 /// # Errors
-/// [`Internal`](bunsen::errors::BunsenErrorKind::Internal) when `values`
+/// [`Invariant`](bunsen::errors::BunsenErrorCategory::Invariant) when `values`
 /// is not `shape`'s; the write's failure.
 pub fn write_f32_safetensors(
     path: &Path,
@@ -199,13 +199,13 @@ pub fn write_f32_safetensors(
 ) -> BunsenResult<()> {
     let bytes: Vec<u8> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
     let view = TensorView::new(Dtype::F32, shape, &bytes)
-        .map_err(|e| BunsenError::internal(format!("{name}: {e}")))?;
+        .map_err(|e| BunsenError::invariant(format!("{name}: {e}")))?;
     let metadata: HashMap<String, String> = metadata
         .iter()
         .map(|(key, value)| (key.to_string(), value.clone()))
         .collect();
     let file = safetensors::serialize([(name, view)], Some(metadata))
-        .map_err(|e| BunsenError::internal(format!("{name}: {e}")))?;
+        .map_err(|e| BunsenError::invariant(format!("{name}: {e}")))?;
     std::fs::write(path, file).map_err(sys_at("write", path))
 }
 
@@ -234,7 +234,7 @@ mod tests {
             out.file(&images[0], ".depth.png"),
             dir.join("cat.depth.png")
         );
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("their map files in")
             .assert_err(&OutputDir::try_open(
                 Some(&dir),

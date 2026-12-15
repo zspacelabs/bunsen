@@ -186,11 +186,11 @@ mod tests {
     /// none for another failure.
     #[test]
     fn test_hint() {
-        let error = BunsenError::lookup(missing("translte", &["transcribe", "translate"]))
+        let error = BunsenError::absent(missing("translte", &["transcribe", "translate"]))
             .context("the presets of \"openai/small\"");
         assert_eq!(hint(&error).as_deref(), Some("did you mean `translate`?"));
 
-        let three = BunsenError::lookup(missing(
+        let three = BunsenError::absent(missing(
             "qwen3-0.6",
             &["qwen3-0.6b", "qwen3-1.7b", "qwen3-8b", "qwen3-32b-awq"],
         ));
@@ -201,7 +201,7 @@ mod tests {
 
         // Past what the message names, every name is listed.
         let many: Vec<String> = (0..20).map(|i| format!("model-{i}")).collect();
-        let error = BunsenError::lookup(
+        let error = BunsenError::absent(
             LookupError::missing("pretrained", "zzz").with_candidates(many.iter().cloned()),
         );
         let text = hint(&error).unwrap();
@@ -210,8 +210,8 @@ mod tests {
             "{text}"
         );
 
-        assert_eq!(hint(&BunsenError::policy("no")), None);
-        let file = BunsenError::lookup(LookupError::path("/nope", LookupProblem::Missing));
+        assert_eq!(hint(&BunsenError::refused("no")), None);
+        let file = BunsenError::absent(LookupError::path("/nope", LookupProblem::Missing));
         assert_eq!(hint(&file), None);
     }
 }

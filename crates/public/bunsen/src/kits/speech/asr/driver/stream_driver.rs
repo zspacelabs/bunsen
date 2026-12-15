@@ -60,11 +60,11 @@ impl<E: AsrEngine> AsrStreamDriver<E> {
     /// A driver of `engine` under `emission`.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when the policy
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) when the policy
     /// would never decode (neither `window_full` nor `endpoint`), drafts on
     /// an interval without `endpoint` (whose gate is what says speech is in
     /// progress), or drafts on a zero interval (with a [`ConstraintError`]
-    /// cause); [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported)
+    /// cause); [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported)
     /// for [`CommitRule::Agreement`].
     pub fn new(
         engine: E,
@@ -122,7 +122,7 @@ impl<E: AsrEngine> AsrStreamDriver<E> {
     /// one without.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, if the model or the filter runs at a rate
     /// other than the engine's, or the filter's chunk is not the model's.
     pub fn with_vad(
@@ -176,7 +176,7 @@ impl<E: AsrEngine> AsrStreamDriver<E> {
     /// attributed from what the diarizer has finalized so far.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, if the diarizer runs at a rate other than
     /// the engine's.
     pub fn with_speakers(
@@ -267,7 +267,7 @@ impl<E: AsrEngine> AsrStreamDriver<E> {
     /// * `level` - which frames each window's level covers.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if the clock
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if the clock
     /// does not run at the engine's [`sample_rate`](Self::sample_rate) (with
     /// a [`ConstraintError`] cause), or if the emission policy wants
     /// endpoints and no VAD was attached; as the engine's
@@ -293,7 +293,7 @@ impl<E: AsrEngine> AsrStreamDriver<E> {
             .into());
         }
         if self.emission.triggers.endpoint && self.vad.is_none() {
-            return Err(BunsenError::illegal(
+            return Err(BunsenError::constraint(
                 "the endpoint trigger needs a voice-activity model; attach one with with_vad",
             ));
         }

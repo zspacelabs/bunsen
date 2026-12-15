@@ -18,7 +18,7 @@ use crate::{
 ///
 /// # Errors
 ///
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
 /// [`ConstraintError`] cause: an empty sequence, or a channel break.
 pub(crate) fn try_validate_chain<T>(
     owner: &'static str,

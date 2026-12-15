@@ -223,7 +223,7 @@ impl ImagesDetectRunCommand {
     /// writes no files.
     fn mask_dir(&self) -> BunsenResult<Option<OutputDir>> {
         if self.mask_dir.is_some() && self.masks == Some(MaskOutput::Polygons) {
-            return Err(BunsenError::illegal(
+            return Err(BunsenError::constraint(
                 "--mask-dir with --masks polygons, which writes no files",
             ));
         }
@@ -299,7 +299,7 @@ fn image_frame(
         return Ok(mask.frame);
     }
     let (w, h) = image::image_dimensions(image)
-        .map_err(|e| BunsenError::invalid_resource(format!("{}: {e}", image.display())))?;
+        .map_err(|e| BunsenError::malformed(format!("{}: {e}", image.display())))?;
     Ok([h as usize, w as usize])
 }
 

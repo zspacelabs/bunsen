@@ -1,6 +1,7 @@
 use bunsen::{
     data::catalog::BunsenCatalogStack,
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
     },
@@ -36,8 +37,8 @@ impl CatalogCommand {
     /// Runs the command over `stack`, printing its output to stdout.
     ///
     /// # Errors
-    /// A [`Policy`](bunsen::errors::BunsenErrorKind::Policy) error for a
-    /// request the catalog refuses.
+    /// A [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// error for a request the catalog refuses.
     pub fn run(
         &self,
         stack: BunsenCatalogStack,
@@ -45,7 +46,7 @@ impl CatalogCommand {
         let mut out = String::new();
         let result = self.run_into(stack, &mut out);
         print!("{out}");
-        result.map_err(BunsenError::policy)
+        result.map_err(|e| BunsenError::constraint(e).with_blame(BunsenBlame::User))
     }
 
     /// Runs the command over `stack`, writing its output to `out`.

@@ -193,7 +193,7 @@ impl ToStructureConfig for XCiTContractConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a patch size
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a patch size
     /// other than 8 or 16, a width the stem's halvings don't divide, no
     /// layers or class-attention blocks, or a pool other than the class
     /// token's or the patch tokens' mean; as the patch embedding's
@@ -390,7 +390,7 @@ mod tests {
     }
 
     /// A patch size other than 8 or 16, a width the stem doesn't halve to, no
-    /// layers or class blocks, and another pool are `Illegal`.
+    /// layers or class blocks, and another pool are `Constraint`.
     #[test]
     fn test_refusals() {
         for (config, message) in [
@@ -403,7 +403,7 @@ mod tests {
                 "XCiT pools by its class token",
             ),
         ] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains(message)
                 .assert_err(&config.try_to_structure());
         }

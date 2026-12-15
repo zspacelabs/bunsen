@@ -17,9 +17,9 @@ use crate::errors::{
 ///
 /// # Errors
 /// If the file cannot be read, sorted by its `io::Error` and naming the path
-/// (see [`sys_at`]): [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a
+/// (see [`sys_at`]): [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a
 /// missing or forbidden file, usually
-/// [`Sys`](crate::errors::BunsenErrorKind::Sys) otherwise.
+/// [`Sys`](crate::errors::BunsenErrorCategory::Sys) otherwise.
 pub fn sha256_of(path: &Path) -> BunsenResult<String> {
     let file = fs::File::open(path).map_err(sys_at("open", path))?;
     let mut reader = HashingReader::new(file);
@@ -30,7 +30,7 @@ pub fn sha256_of(path: &Path) -> BunsenResult<String> {
 /// Checks a file at rest against a lowercase hex SHA-256.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource), with
+/// [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with
 /// a [`DigestMismatch`] cause whose origin is [`DigestOrigin::AtRest`], on a
 /// mismatch; as [`sha256_of`] if the file cannot be read.
 pub fn verify_sha256(
@@ -103,19 +103,19 @@ mod tests {
         let path = abc_file(&dir);
 
         verify_sha256(&path, ABC_SHA256).unwrap();
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::mismatch()
             .cause(predicate("an at-rest mismatch", |m: &DigestMismatch| {
                 m.origin == DigestOrigin::AtRest && m.found == ABC_SHA256
             }))
             .assert_err(&verify_sha256(&path, &"0".repeat(64)));
     }
 
-    /// A missing file is a `Lookup` of its path.
+    /// A missing file is an `Absent` of its path.
     #[test]
     fn test_a_missing_file_is_a_lookup() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("missing");
-        let missing = ErrorMatcher::lookup()
+        let missing = ErrorMatcher::absent()
             .cause(predicate("a missing path", |l: &LookupError| {
                 l.problem == LookupProblem::Missing
             }));

@@ -51,7 +51,7 @@ use crate::{
 ///
 /// # Errors
 /// As [`SafetensorsCheckpoint::headers`];
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
 /// naming a tensor the layout requires and the checkpoint lacks, or has at
 /// another rank.
 pub fn whisper_config_from_headers(
@@ -71,7 +71,7 @@ pub fn whisper_config_from_headers(
             .get(tensor)
             .map(|e| e.shape.as_slice())
             .ok_or_else(|| {
-                BunsenError::invalid_resource(format!(
+                BunsenError::malformed(format!(
                     "{}: not a transformers Whisper checkpoint: no {tensor}",
                     name()
                 ))
@@ -79,7 +79,7 @@ pub fn whisper_config_from_headers(
         if shape.len() == rank {
             Ok(shape)
         } else {
-            Err(BunsenError::invalid_resource(format!(
+            Err(BunsenError::malformed(format!(
                 "{}: {tensor} has shape {shape:?}, not rank {rank}",
                 name()
             )))
@@ -411,11 +411,11 @@ mod tests {
         assert_same_weights(&model, &loaded);
 
         let encoder_only = SafetensorsCheckpoint::single(&s1);
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("no model.decoder.embed_tokens.weight")
             .assert_err(&whisper_config_from_headers(&encoder_only, &defaults));
         let decoder_only = SafetensorsCheckpoint::single(&s2);
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .assert_err(&whisper_config_from_headers(&decoder_only, &defaults));
     }
 
@@ -431,7 +431,7 @@ mod tests {
         bytes.extend_from_slice(&[0u8; 24]);
         std::fs::write(&path, bytes).unwrap();
 
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("no model.encoder.conv1.weight")
             .assert_err(&whisper_config_from_headers(
                 &SafetensorsCheckpoint::single(&path),

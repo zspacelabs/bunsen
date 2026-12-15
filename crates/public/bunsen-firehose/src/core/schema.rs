@@ -7,8 +7,9 @@ use std::{
 };
 
 use bunsen::errors::{
+    BunsenBlame,
     BunsenError,
-    BunsenErrorKind,
+    BunsenErrorCategory,
     BunsenResult,
     LookupError,
     WithOkOrPanic,
@@ -206,7 +207,7 @@ impl BuildPlan {
             .get(parameter_name)
             .map(|column_name| column_name.as_str())
             .ok_or_else(|| {
-                BunsenError::lookup(
+                BunsenError::absent(
                     LookupError::missing(format!("{parameter_type} parameter"), parameter_name)
                         .with_candidates(parameter_map.keys().cloned()),
                 )
@@ -478,7 +479,7 @@ impl FirehoseTableSchema {
         }
 
         if scheduled_columns.len() != column_names.len() {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "Not all columns are scheduled: expected {}, got {}",
                 column_names.len(),
                 scheduled_columns.len()
@@ -531,7 +532,7 @@ impl FirehoseTableSchema {
 
         if self.columns.iter().any(|c| c.name == name) {
             Err(BunsenError::from_cause(
-                BunsenErrorKind::Illegal,
+                BunsenErrorCategory::Constraint,
                 LookupError::duplicate("column", name),
             ))
         } else {
@@ -577,7 +578,7 @@ impl FirehoseTableSchema {
             if self.column_index(cname).is_none() {
                 return Err(self
                     .missing_column(cname)
-                    .as_illegal()
+                    .with_blame(BunsenBlame::Caller)
                     .context("build plan input"));
             }
         }
@@ -585,13 +586,13 @@ impl FirehoseTableSchema {
             if self.column_index(cname).is_none() {
                 return Err(self
                     .missing_column(cname)
-                    .as_illegal()
+                    .with_blame(BunsenBlame::Caller)
                     .context("build plan output"));
             }
 
             for alt_plan in &self.build_plans {
                 if alt_plan.outputs.values().any(|v| v == cname) {
-                    return Err(BunsenError::illegal(format!(
+                    return Err(BunsenError::constraint(format!(
                         "Output column '{cname}' already exists in another build plan"
                     )));
                 }
@@ -663,7 +664,7 @@ impl FirehoseTableSchema {
             let all_output_cnames = output_columns.keys().collect::<HashSet<_>>();
 
             if all_plan_output_cnames != all_output_cnames {
-                return Err(BunsenError::illegal(format!(
+                return Err(BunsenError::constraint(format!(
                     "Output columns in plan do not match provided output columns: {all_plan_output_cnames:?} != {all_output_cnames:?}"
                 )));
             }
@@ -696,7 +697,7 @@ impl FirehoseTableSchema {
 
         if self.column_index(new_name).is_some() {
             return Err(BunsenError::from_cause(
-                BunsenErrorKind::Illegal,
+                BunsenErrorCategory::Constraint,
                 LookupError::duplicate("column", new_name),
             ));
         }
@@ -765,13 +766,13 @@ impl FirehoseTableSchema {
         }
     }
 
-    /// The [`Lookup`](BunsenErrorKind::Lookup) error for a column `name`
+    /// The [`Absent`](BunsenErrorCategory::Absent) error for a column `name`
     /// that is not in the schema, listing the columns there are.
     fn missing_column(
         &self,
         name: &str,
     ) -> BunsenError {
-        BunsenError::lookup(
+        BunsenError::absent(
             LookupError::missing("column", name)
                 .with_candidates(self.columns.iter().map(|c| c.name.clone())),
         )
@@ -915,7 +916,7 @@ mod tests {
 
         assert_eq!(schema.check_column_index("bar").unwrap(), 1);
 
-        let missing = ErrorMatcher::lookup()
+        let missing = ErrorMatcher::absent()
             .display(text::eq("no column \"nope\"; there are: foo, bar"))
             .cause(predicate("a missing \"nope\"", |l: &LookupError| {
                 l.key == "nope" && l.problem == LookupProblem::Missing
@@ -923,11 +924,13 @@ mod tests {
         missing.assert_err(&schema.check_column_index("nope"));
         missing.assert_err(&schema.rename_column("nope", "baz"));
 
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .display(text::eq("duplicate column \"bar\""))
             .assert_err(&schema.rename_column("foo", "bar"));
 
-        ErrorMatcher::illegal()
+        // The plan's names are the caller's: the lookup's blame is set on it.
+        ErrorMatcher::absent()
+            .blame(BunsenBlame::Caller)
             .display(text::eq(
                 "build plan input: no column \"nope\"; there are: foo, bar",
             ))
@@ -947,7 +950,7 @@ mod tests {
             .with_outputs(&[("y", "b")]);
         assert_eq!(plan.translate_input_name("x").unwrap(), "a");
 
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .display(text::eq("no input parameter \"y\"; there are: x"))
             .assert_err(&plan.translate_input_name("y"));
     }
@@ -987,14 +990,14 @@ mod tests {
         let mut schema = FirehoseTableSchema::from_columns(&[ColumnSchema::new::<i32>("foo")]);
         let before = schema.clone();
 
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .display(text::eq("duplicate column \"foo\""))
             .cause(predicate("a duplicate \"foo\"", |l: &LookupError| {
                 l.key == "foo" && l.problem == LookupProblem::Duplicate
             }))
             .assert_err(&schema.try_add_column(ColumnSchema::new::<String>("foo")));
 
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .display(text::eq("Invalid identifier: 'not an ident'"))
             .assert_err(&schema.try_add_column(ColumnSchema {
                 name: "not an ident".to_string(),

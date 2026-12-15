@@ -81,7 +81,7 @@ pub trait ImageKitContract:
     ///
     /// # Errors
     /// The kit's: an architecture it doesn't build, a setting it can't take;
-    /// by default, [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported).
+    /// by default, [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported).
     fn from_timm_config(config: &TimmModelConfigMirror) -> BunsenResult<Self> {
         Err(BunsenError::unsupported(format!(
             "the {} kit reads no timm `config.json` (architecture `{}`): its rows state their \
@@ -99,7 +99,7 @@ pub trait ImageKitContract:
     ///
     /// # Errors
     /// The kit's: a setting it can't take; by default,
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported).
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported).
     fn with_timm_config(
         self,
         config: &TimmModelConfigMirror,
@@ -186,7 +186,7 @@ impl<C: ImageKitContract> ImageConstructConfig<C> {
     ///
     /// # Errors
     /// As [`ImageKitContract::from_timm_config`];
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause ([`Rule::Missing`] on `config`), when there
     /// is none: a given checkpoint needs [`with_config`](Self::with_config).
     pub fn config_for(

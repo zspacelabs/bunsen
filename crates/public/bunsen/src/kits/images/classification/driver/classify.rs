@@ -29,7 +29,7 @@ use crate::{
 /// One list per path, in order, most probable class first.
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
 /// headless model (0 classes), whose output is its pooled features, not
 /// logits: embed with it instead. [`try_load_eval_batch`]'s, for a file that
 /// does not open or transform. [`try_top_k`]'s, for labels of another class

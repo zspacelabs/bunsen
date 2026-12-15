@@ -129,7 +129,7 @@ pub trait ConstructInit: Sized {
     /// # Errors
     /// As [`try_init`](Self::try_init), and the kit's: a copy that does not
     /// load into the model. The default, for a kit that keeps no copy:
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported).
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported).
     fn try_init_converted(
         &self,
         _model: &BuildRef,
@@ -150,7 +150,7 @@ pub trait ConstructInit: Sized {
     /// # Errors
     /// The kit's: a file that cannot be written. The default, for a kit
     /// that keeps no copy:
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported).
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported).
     fn save_converted(
         &self,
         _construct: &Self::Construct,
@@ -429,7 +429,7 @@ mod tests {
             crate::data::formats::LoadPolicy::load_as_stored(),
         )
         .unwrap_err();
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .frame_contains("loading paths \"mine\"")
             .cause(predicate("a missing \"config\"", |c: &LookupError| {
                 c.key == "config" && c.candidates == ["checkpoint"]
@@ -449,7 +449,7 @@ mod tests {
             crate::data::formats::LoadPolicy::load_as_stored(),
         )
         .unwrap_err();
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .cause(predicate("the absent path", move |c: &LookupError| {
                 c.problem == LookupProblem::Missing && c.key == absent.display().to_string()
             }))

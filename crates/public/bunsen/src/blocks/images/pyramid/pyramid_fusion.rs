@@ -59,7 +59,7 @@ pub trait PyramidFusionMeta {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, for a config that does not validate
     /// ([`PyramidFusionConfig::try_validate`]).
     fn try_out_channels(&self) -> BunsenResult<Vec<usize>>;
@@ -98,7 +98,7 @@ pub trait PyramidResampleMeta {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause on `owner.field`: no exact upsample, or one
     /// that requires other input channels.
     fn try_exact_upsample_at(
@@ -460,7 +460,7 @@ impl PyramidPassConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause: a step count other than one less than the
     /// levels, a resample's steps that do not take the carried level's
     /// channels, an [`Add`](PyramidMerge::Add) of unequal channels, or a fuse
@@ -663,7 +663,7 @@ impl PyramidFusionConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause naming the pass.
     pub fn try_validate(&self) -> BunsenResult<()> {
         self.try_out_channels().map(|_| ())
@@ -1030,8 +1030,8 @@ mod tests {
             (up.scale_factor, up.output_size, up.align_corners),
             (Some([3.0, 3.0]), None, false)
         );
-        ErrorMatcher::illegal()
-            .constraint("PyramidResampleConfig", "Interpolate")
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidResampleConfig", "Interpolate")
             .assert_err(&PyramidResampleConfig::nearest(0).try_init(&cpu_device()));
     }
 
@@ -1114,7 +1114,7 @@ mod tests {
 
     /// Laterals of the wrong count, channels or stride, an add of unequal
     /// channels, and an interpolation by an output size or no factor are
-    /// `Illegal`.
+    /// `Constraint`.
     #[test]
     fn test_illegal_laterals_and_merges() {
         let pass = |merge| {
@@ -1134,17 +1134,17 @@ mod tests {
         };
         let to5 = |c: usize| conv([c, 5], 1, 1);
 
-        ErrorMatcher::illegal()
-            .constraint("PyramidFusionConfig", "laterals")
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidFusionConfig", "laterals")
             .assert_err(&fusion(vec![to5(4), to5(6)]).try_validate());
-        ErrorMatcher::illegal()
-            .constraint("PyramidFusionConfig", "laterals[1]")
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidFusionConfig", "laterals[1]")
             .assert_err(&fusion(vec![to5(4), to5(7), to5(8)]).try_validate());
-        ErrorMatcher::illegal()
-            .constraint("PyramidFusionConfig", "laterals[2]")
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidFusionConfig", "laterals[2]")
             .assert_err(&fusion(vec![to5(4), to5(6), conv([8, 5], 3, 2)]).try_validate());
-        ErrorMatcher::illegal()
-            .constraint("PyramidPassConfig", "steps[0].merge")
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidPassConfig", "steps[0].merge")
             .assert_err(
                 &PyramidFusionConfig::new(vec![4, 6, 8], vec![pass(PyramidMerge::Add)])
                     .try_validate(),
@@ -1154,15 +1154,15 @@ mod tests {
             Interpolate2dConfig::new().with_output_size(Some([4, 4])),
         );
         assert_eq!(sized.upsample_factor(), None);
-        ErrorMatcher::illegal()
-            .constraint("PyramidResampleConfig", "Interpolate")
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidResampleConfig", "Interpolate")
             .assert_err(&ModuleInit::<PyramidResample>::try_init(
                 &sized,
                 &cpu_device(),
             ));
         let unset = PyramidResampleConfig::Interpolate(Interpolate2dConfig::new());
-        ErrorMatcher::illegal()
-            .constraint("PyramidResampleConfig", "Interpolate")
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidResampleConfig", "Interpolate")
             .assert_err(&ModuleInit::<PyramidResample>::try_init(
                 &unset,
                 &cpu_device(),
@@ -1170,20 +1170,20 @@ mod tests {
     }
 
     /// A pass with the wrong step count, a resample or fuse on the wrong
-    /// channels, no levels and no passes are `Illegal`.
+    /// channels, no levels and no passes are `Constraint`.
     #[test]
     fn test_illegal() {
         let pass = |steps| PyramidPassConfig::new(PyramidDirection::TopDown, steps);
         let fusion = |passes| PyramidFusionConfig::new(vec![4, 6, 8], passes);
 
-        ErrorMatcher::illegal()
-            .constraint("PyramidPassConfig", "steps")
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidPassConfig", "steps")
             .assert_err(&fusion(vec![pass(vec![up([14, 5])])]).try_validate());
-        ErrorMatcher::illegal()
-            .constraint("PyramidPassConfig", "steps[1].fuse")
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidPassConfig", "steps[1].fuse")
             .assert_err(&fusion(vec![pass(vec![up([14, 5]), up([10, 3])])]).try_validate());
-        ErrorMatcher::illegal()
-            .constraint("PyramidPassConfig", "steps[0].resample")
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidPassConfig", "steps[0].resample")
             .assert_err(
                 &fusion(vec![PyramidPassConfig::new(
                     PyramidDirection::BottomUp,
@@ -1191,11 +1191,11 @@ mod tests {
                 )])
                 .try_validate(),
             );
-        ErrorMatcher::illegal()
-            .constraint("PyramidFusionConfig", "in_channels")
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidFusionConfig", "in_channels")
             .assert_err(&PyramidFusionConfig::new(vec![], vec![]).try_validate());
-        ErrorMatcher::illegal()
-            .constraint("PyramidFusionConfig", "passes")
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidFusionConfig", "passes")
             .assert_err(&fusion(vec![]).try_validate());
     }
 }

@@ -99,7 +99,7 @@ impl SpeechTranscribeInspectCommand {
         let loaded = cache.load(&map)?;
         let checkpoint = loaded.family(CHECKPOINT);
         if checkpoint.is_empty() {
-            return Err(BunsenError::lookup(
+            return Err(BunsenError::absent(
                 LookupError::missing("resource", CHECKPOINT).with_candidates(loaded.keys()),
             )
             .context(model.id()));

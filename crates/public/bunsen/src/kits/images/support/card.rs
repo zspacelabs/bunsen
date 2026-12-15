@@ -27,7 +27,7 @@ use crate::data::{
 use crate::{
     errors::{
         BunsenError,
-        BunsenErrorKind,
+        BunsenErrorCategory,
         BunsenResult,
         ConstraintError,
         Rule,
@@ -140,7 +140,7 @@ impl ImageDetectionCard {
     /// their order.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a name of no
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a name of no
     /// mode, naming the modes there are.
     pub fn try_with_default(
         mut self,
@@ -290,7 +290,7 @@ impl ImageModelCard {
     /// See the [errors convention](crate::errors#convention-try_x-and-x).
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// card with no detection task.
     pub fn try_detection(&self) -> BunsenResult<&ImageDetectionCard> {
         self.tasks
@@ -330,7 +330,7 @@ impl ImageModelCard {
     /// See the [errors convention](crate::errors#convention-try_x-and-x).
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// card with no segmentation task.
     pub fn try_segmentation(&self) -> BunsenResult<&ImageSegmentationCard> {
         self.tasks
@@ -369,7 +369,7 @@ impl ImageModelCard {
     /// See the [errors convention](crate::errors#convention-try_x-and-x).
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// card with no depth task.
     pub fn try_depth(&self) -> BunsenResult<&ImageDepthCard> {
         self.tasks
@@ -425,7 +425,7 @@ impl ImageModelCard {
     /// a label
     /// file that does not read or parse
     /// ([`ImageLabelSet::try_from_files`]); [`LABEL_NAMES`] without
-    /// [`LABELS`], [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource).
+    /// [`LABELS`], [`Malformed`](crate::errors::BunsenErrorCategory::Malformed).
     #[cfg(feature = "cache")]
     pub fn try_from_build(
         model: &BuildRef,
@@ -445,7 +445,7 @@ impl ImageModelCard {
         let labels = match loaded.get(LABELS) {
             Some(synsets) => Some(ImageLabelSet::try_from_files(&synsets.path, names)?),
             None if names.is_some() => {
-                return Err(BunsenError::invalid_resource(format!(
+                return Err(BunsenError::malformed(format!(
                     "{}: binds {LABEL_NAMES} without {LABELS}",
                     model.id()
                 )));
@@ -466,7 +466,7 @@ impl ImageModelCard {
     /// - `classes`: the head's class count.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
     /// with a [`ConstraintError`] cause on `card.labels`, for labels of
     /// another count (a build binding the wrong `ImageNet` subset, a release
     /// file of another head).
@@ -477,7 +477,7 @@ impl ImageModelCard {
     ) -> BunsenResult<()> {
         match &self.labels {
             Some(labels) if labels.len() != classes => Err(BunsenError::from_cause(
-                BunsenErrorKind::InvalidResource,
+                BunsenErrorCategory::Malformed,
                 ConstraintError::new(
                     owner,
                     "card.labels",
@@ -572,17 +572,17 @@ mod tests {
         let swapped = card.clone().try_with_default("other").unwrap();
         assert_eq!(swapped.mode_names(), vec!["other", "top-k", "suppression"]);
         assert_eq!(swapped.default_mode().box_set, "other-boxes");
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("\"top-k\", \"suppression\", \"other\"")
             .assert_err(&card.clone().try_with_default("nms"));
         let single = ImageDetectionCard::single(mode("suppression"));
         assert_eq!(single.mode_names(), vec!["suppression"]);
         let mut empty = ImageDetectionCard { modes: vec![] };
-        ErrorMatcher::illegal()
-            .constraint("ImageDetectionCard", "modes")
+        ErrorMatcher::constraint()
+            .constraint_on("ImageDetectionCard", "modes")
             .assert_err(&empty.try_default_mode());
-        ErrorMatcher::illegal()
-            .constraint("ImageDetectionCard", "modes")
+        ErrorMatcher::constraint()
+            .constraint_on("ImageDetectionCard", "modes")
             .assert_err(&empty.try_default_mode_mut());
     }
 
@@ -596,12 +596,12 @@ mod tests {
         let labelled =
             card.with_labels(Some(ImageLabelSet::try_parse("n01\nn02\n", None).unwrap()));
         assert!(labelled.clone().try_for_classes(2).is_ok());
-        ErrorMatcher::invalid_resource()
-            .constraint("try_for_classes", "card.labels")
+        ErrorMatcher::malformed()
+            .constraint_on("try_for_classes", "card.labels")
             .message_contains("labels (2) must be == classes (1000)")
             .assert_err(&labelled.clone().try_for_classes(1000));
-        ErrorMatcher::invalid_resource()
-            .constraint("test", "card.labels")
+        ErrorMatcher::malformed()
+            .constraint_on("test", "card.labels")
             .assert_err(&labelled.try_check_classes("test", 3));
     }
 
@@ -736,15 +736,15 @@ mod tests {
         );
     }
 
-    /// Label names bound without the labels they name are an
-    /// `InvalidResource`.
+    /// Label names bound without the labels they name are a
+    /// `Malformed`.
     #[test]
     fn test_try_from_build_rejects_names_without_labels() {
         let dir = tempfile::tempdir().unwrap();
         let lemmas = dir.path().join("lemmas.txt");
         std::fs::write(&lemmas, "n1\tone\n").unwrap();
         let build = BuildRef::from(ResourceSet::given("mine", "checkpoint", &lemmas));
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("binds label_names without labels")
             .assert_err(&ImageModelCard::try_from_build(
                 &build,

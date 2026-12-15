@@ -101,7 +101,7 @@ impl LanguageDecideRunCommand {
 /// A request, from `path` or stdin, as YAML (JSON among it).
 ///
 /// # Errors
-/// [`InvalidResource`](bunsen::errors::BunsenErrorKind::InvalidResource) for
+/// [`Malformed`](bunsen::errors::BunsenErrorCategory::Malformed) for
 /// a document that is not a request; a read's failure.
 fn read_request(path: Option<&Path>) -> BunsenResult<LayaRequest> {
     let (text, source) = file_or_stdin(path)?;
@@ -111,11 +111,11 @@ fn read_request(path: Option<&Path>) -> BunsenResult<LayaRequest> {
 /// A request, parsed from YAML (JSON among it).
 ///
 /// # Errors
-/// [`InvalidResource`](bunsen::errors::BunsenErrorKind::InvalidResource) for
+/// [`Malformed`](bunsen::errors::BunsenErrorCategory::Malformed) for
 /// a document that is not a request.
 fn parse_request(text: &str) -> BunsenResult<LayaRequest> {
     serde_saphyr::from_str(text)
-        .map_err(|e| BunsenError::invalid_resource(format!("a decision request: {e}")))
+        .map_err(|e| BunsenError::malformed(format!("a decision request: {e}")))
 }
 
 /// The request's questions answered by `construct`'s model, its tokenizer
@@ -130,7 +130,7 @@ fn decide(
     device: &Device,
 ) -> BunsenResult<Vec<LayaAnswer>> {
     let missing =
-        |what: &str| BunsenError::invalid_resource(format!("a Laya checkpoint without its {what}"));
+        |what: &str| BunsenError::malformed(format!("a Laya checkpoint without its {what}"));
     let tokenizer = BunsenTokenizer::from_file(
         construct
             .tokenizer()

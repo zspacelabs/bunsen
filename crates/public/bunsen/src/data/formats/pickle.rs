@@ -82,14 +82,14 @@ impl PickleTree {
     /// Parses `pickle`.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
     /// with the parser's error as its cause, for bytes that are not a pickle.
     pub(crate) fn parse(pickle: &[u8]) -> BunsenResult<Self> {
         match PickleParser::parse(pickle)
-            .map_err(|e| BunsenError::invalid_resource("not a pickle").with_cause(e))?
+            .map_err(|e| BunsenError::malformed("not a pickle").with_cause(e))?
         {
             Uast::Tree(tree) => Ok(Self { tree }),
-            _ => Err(BunsenError::invalid_resource("not a pickle tree")),
+            _ => Err(BunsenError::malformed("not a pickle tree")),
         }
     }
 
@@ -334,10 +334,10 @@ mod tests {
         assert_eq!(tree.object_state(state), None);
     }
 
-    /// Bytes that are not a pickle are `InvalidResource`.
+    /// Bytes that are not a pickle are `Malformed`.
     #[test]
     fn test_refuses_what_is_not_a_pickle() {
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("not a pickle")
             .assert_err(&PickleTree::parse(b"junk").map(|_| ()));
     }

@@ -122,7 +122,7 @@ impl LmDecoderMeta for LmDecoderStructureConfig {
 
 impl ModuleInit<LmDecoderModel> for LmDecoderStructureConfig {
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, for an embedding or head whose width is not
     /// the stack's, or for a tied head whose rows are not the embedding's; and
     /// as the embedding's, head's and stack's builds.

@@ -30,6 +30,7 @@ use bunsen::{
         },
     },
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
     },
@@ -105,14 +106,15 @@ impl SelectionStageArgs {
     /// against `stack`'s declaration of the bool axis `X`.
     ///
     /// # Errors
-    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for a `--select`
-    /// that is not stages, or a file that doesn't read; an `--on`/`--off` of
-    /// no bool axis.
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// for a `--select` that is not stages, or a file that doesn't read; an
+    /// `--on`/`--off` of no bool axis.
     pub fn flags(
         &self,
         stack: &BunsenCatalogStack,
     ) -> BunsenResult<SelectionFlags> {
-        read_selection(stack, self).map_err(BunsenError::policy)
+        read_selection(stack, self)
+            .map_err(|e| BunsenError::constraint(e).with_blame(BunsenBlame::User))
     }
 }
 

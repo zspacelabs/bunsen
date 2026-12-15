@@ -202,7 +202,7 @@ impl LayaSpecials {
     /// token's `{content: …}`), by their ids in `tokenizer`.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when the file does not parse, lacks one of them, or names a token
     /// `tokenizer` does not have.
     pub fn from_tokenizer_config(
@@ -210,7 +210,7 @@ impl LayaSpecials {
         tokenizer: &dyn Tokenizer,
     ) -> BunsenResult<Self> {
         let config: serde_json::Value = serde_json::from_str(json)
-            .map_err(|e| BunsenError::invalid_resource("a tokenizer_config.json").with_cause(e))?;
+            .map_err(|e| BunsenError::malformed("a tokenizer_config.json").with_cause(e))?;
         let spelling = |field: &str| -> BunsenResult<String> {
             let value = &config[field];
             value
@@ -218,13 +218,13 @@ impl LayaSpecials {
                 .or_else(|| value["content"].as_str())
                 .map(str::to_string)
                 .ok_or_else(|| {
-                    BunsenError::invalid_resource(format!("tokenizer_config.json: no `{field}`"))
+                    BunsenError::malformed(format!("tokenizer_config.json: no `{field}`"))
                 })
         };
         let id = |field: &str| -> BunsenResult<(String, i64)> {
             let token = spelling(field)?;
             let id = tokenizer.token_id(&token).ok_or_else(|| {
-                BunsenError::invalid_resource(format!(
+                BunsenError::malformed(format!(
                     "tokenizer_config.json: `{field}` is {token:?}, which the tokenizer lacks"
                 ))
             })?;
@@ -450,7 +450,7 @@ impl LayaModel {
     ///
     /// # Errors
     /// As the tokenizer;
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a question
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a question
     /// with no options, or whose options do not fit in `head_max_len`.
     pub fn decide(
         &self,
@@ -469,7 +469,7 @@ impl LayaModel {
             .map(|q| {
                 let n = q.rendered_options().len();
                 if q.kind != LayaQuestionKind::Noul && n == 0 {
-                    return Err(BunsenError::illegal(format!(
+                    return Err(BunsenError::constraint(format!(
                         "question {:?}: no options",
                         q.question
                     )));
@@ -484,7 +484,7 @@ impl LayaModel {
                     false,
                 )?;
                 if prompt.markers.len() != n {
-                    return Err(BunsenError::illegal(format!(
+                    return Err(BunsenError::constraint(format!(
                         "question {:?}: its options do not fit in head_max_len={} tokens",
                         q.question, agent.head_max_len
                     )));
@@ -520,12 +520,12 @@ impl LayaModel {
             .into_data()
             .convert::<f32>()
             .try_into_vec()
-            .map_err(|e| BunsenError::internal(format!("the logits: {e:?}")))?;
+            .map_err(|e| BunsenError::invariant(format!("the logits: {e:?}")))?;
         let act = burn::tensor::activation::softmax(out.act_logits, 1)
             .into_data()
             .convert::<f32>()
             .try_into_vec::<f32>()
-            .map_err(|e| BunsenError::internal(format!("the act logits: {e:?}")))?;
+            .map_err(|e| BunsenError::invariant(format!("the act logits: {e:?}")))?;
         let n_act = act.len() / b;
         Ok(questions
             .iter()
@@ -603,7 +603,7 @@ mod tests {
                         .filter(|_| id >= 10)
                         .map(String::from)
                         .ok_or_else(|| {
-                            crate::errors::BunsenError::invalid_resource(format!(
+                            crate::errors::BunsenError::malformed(format!(
                                 "token id {id} is outside the vocabulary"
                             ))
                         }),
@@ -679,13 +679,13 @@ mod tests {
     }
 
     /// The special tokens read from the tokenizer config, by their spellings,
-    /// as ids; a config that doesn't name them all is an `InvalidResource`.
+    /// as ids; a config that doesn't name them all is a `Malformed`.
     #[test]
     fn test_specials() {
         let s = specials();
         assert_eq!((s.cls, s.sep, s.mask, s.pad), (1, 2, 3, 0));
         assert_eq!(s.mask_spelling, "[MASK]");
-        ErrorMatcher::invalid_resource().assert_err(&LayaSpecials::from_tokenizer_config(
+        ErrorMatcher::malformed().assert_err(&LayaSpecials::from_tokenizer_config(
             r#"{"cls_token": "[X]"}"#,
             &Chars,
         ));

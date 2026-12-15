@@ -85,15 +85,15 @@ pub struct Detection {
 ///
 /// # Errors
 ///
-/// - [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a card
-///   with no detection task;
-/// - [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a detection card
-///   of no modes, or a geometry per image of another count;
-/// - [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for a
-///   model without the card's sets, a class set of no maps, labels of another
-///   class count ([`ImageModelCard::try_check_classes`]), or mask sets that do
-///   not agree (a prototype set of other than one map, or of another channel
-///   count than the coefficients');
+/// - [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
+///   card with no detection task;
+/// - [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a
+///   detection card of no modes, or a geometry per image of another count;
+/// - [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for a model
+///   without the card's sets, a class set of no maps, labels of another class
+///   count ([`ImageModelCard::try_check_classes`]), or mask sets that do not
+///   agree (a prototype set of other than one map, or of another channel count
+///   than the coefficients');
 /// - the decode's and the selection's.
 pub fn try_detect(
     model: &dyn ImageDensePredictor,
@@ -119,7 +119,7 @@ pub fn try_detect(
     let classes = class_maps
         .first()
         .ok_or_else(|| {
-            BunsenError::invalid_resource(format!(
+            BunsenError::malformed(format!(
                 "the model's {:?} class set holds no maps",
                 detection.class_set
             ))
@@ -186,7 +186,7 @@ fn image_masks(
     let [_, c, points] = coefficients.dims();
     let [_, pc, ph, pw] = prototypes.dims();
     if pc != c {
-        return Err(BunsenError::invalid_resource(format!(
+        return Err(BunsenError::malformed(format!(
             "{pc} prototypes for {c} mask coefficients"
         )));
     }
@@ -210,7 +210,7 @@ fn image_masks(
             .into_data()
             .convert::<bool>()
             .try_into_vec::<bool>()
-            .map_err(|e| BunsenError::internal(format!("the masks: {e:?}")))?;
+            .map_err(|e| BunsenError::invariant(format!("the masks: {e:?}")))?;
         let per = input[0] * input[1];
         masks.extend(
             chunk
@@ -433,7 +433,7 @@ mod tests {
                 images(),
                 &geometry,
             ));
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("geometries")
             .assert_err(&try_detect(&model, &toy_detector_card(), images(), &[]));
         let mut missing = toy_detector_card();
@@ -442,13 +442,13 @@ mod tests {
             .unwrap()
             .default_mode_mut()
             .class_set = "masks".to_string();
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("\"masks\"")
             .assert_err(&try_detect(&model, &missing, images(), &geometry));
         let two = toy_detector_card()
             .with_labels(Some(ImageLabelSet::try_parse("a\nb\n", None).unwrap()));
-        ErrorMatcher::invalid_resource()
-            .constraint("try_detect", "card.labels")
+        ErrorMatcher::malformed()
+            .constraint_on("try_detect", "card.labels")
             .assert_err(&try_detect(&model, &two, images(), &geometry));
     }
 }

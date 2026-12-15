@@ -90,14 +90,14 @@ impl FromStr for CacheSelector {
     type Err = BunsenError;
 
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for an empty
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for an empty
     /// segment.
     fn from_str(s: &str) -> BunsenResult<Self> {
         if s.is_empty() {
             return Ok(Self::default());
         }
         if s.split('/').any(str::is_empty) {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "cache selector {s:?}: expected a `/`-separated name, with no empty segment"
             )));
         }
@@ -168,7 +168,7 @@ impl ResourceCache {
     /// listed.
     ///
     /// # Errors
-    /// A [`Sys`](crate::errors::BunsenErrorKind::Sys) error if a directory or
+    /// A [`Sys`](crate::errors::BunsenErrorCategory::Sys) error if a directory or
     /// a file's metadata cannot be read.
     pub fn cached_files(
         &self,
@@ -227,9 +227,9 @@ impl ResourceCache {
     /// The bytes freed.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), removing
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), removing
     /// nothing, if a file is not under the cache's resources directory; a
-    /// [`Sys`](crate::errors::BunsenErrorKind::Sys) error if one cannot be
+    /// [`Sys`](crate::errors::BunsenErrorCategory::Sys) error if one cannot be
     /// removed, after those before it were.
     pub fn remove_cached(
         &self,
@@ -254,7 +254,7 @@ impl ResourceCache {
     ) -> BunsenResult<u64> {
         let root = self.resources_dir();
         if let Some(stray) = paths.iter().find(|p| !p.starts_with(&root)) {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "{} is not in the resource cache at {}",
                 stray.display(),
                 root.display()
@@ -315,7 +315,7 @@ mod tests {
 
     /// An empty selector matches everything; a selector matches its own name
     /// and the names below it, whole segments only, and prints as parsed; an
-    /// empty segment is refused as `Illegal`.
+    /// empty segment is refused as `Constraint`.
     #[test]
     fn test_selector() {
         assert_eq!(
@@ -331,7 +331,7 @@ mod tests {
         assert!(!build.matches("openai/whisper/base.en/checkpoint"));
         assert_eq!(build.to_string(), "openai/whisper/base");
         for bad in ["/b", "a/", "a//b"] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains(&format!("cache selector {bad:?}"))
                 .message_contains("with no empty segment")
                 .assert_err(&bad.parse::<CacheSelector>());
@@ -444,7 +444,7 @@ mod tests {
     }
 
     /// Removing a file whose path is outside the resource cache is refused
-    /// as `Illegal`.
+    /// as `Constraint`.
     #[test]
     fn test_remove_refuses_a_file_outside_the_cache() {
         let dir = tempfile::tempdir().unwrap();
@@ -454,7 +454,7 @@ mod tests {
 
         let mut outside = all[1].clone();
         outside.path = dir.path().join("elsewhere");
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("is not in the resource cache at")
             .assert_err(&cache.remove_cached(&[outside]));
     }

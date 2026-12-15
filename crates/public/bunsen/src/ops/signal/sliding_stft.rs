@@ -145,7 +145,7 @@ impl SlidingStftConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, if `hop` is zero, if `hop > win_len` or
     /// `win_len > n_fft`, or if [`Rfft`](SpectrumImpl::Rfft) is asked of an
     /// `n_fft` that is not a power of two.
@@ -677,7 +677,7 @@ mod tests {
     }
 
     /// `try_validate` refuses a zero hop, a hop past the window, a window past
-    /// `n_fft`, and a non-power-of-two `n_fft`, each as an `Illegal` with a
+    /// `n_fft`, and a non-power-of-two `n_fft`, each as a `Constraint` with a
     /// `ConstraintError` cause.
     #[test]
     fn test_validate_rejects_bad_geometry() {
@@ -692,7 +692,7 @@ mod tests {
             // Rfft at a non-power-of-two n_fft (even)
             SlidingStftConfig::new().with_n_fft(1536).with_win_len(768),
         ] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .has_cause::<ConstraintError>()
                 .assert_err(&bad.try_validate());
         }

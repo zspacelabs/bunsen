@@ -107,7 +107,7 @@ impl SwinStages<'_> {
     /// head.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for no stages, a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for no stages, a
     /// head count per stage that doesn't match the depths or divide the
     /// stage's width; as the patch embedding's geometry; as `block`.
     pub fn try_to_structure(

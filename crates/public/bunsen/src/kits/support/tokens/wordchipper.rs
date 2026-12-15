@@ -79,7 +79,7 @@ impl<T: TokenType> WordchipperDetokenizer<T> {
     /// not a gap.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, if an id does not fit `T`.
     pub fn from_spans(spans: impl IntoIterator<Item = (usize, Vec<u8>)>) -> BunsenResult<Self> {
         let mut table = wordchipper::hash_map_new::<T, Vec<u8>>();
@@ -135,7 +135,7 @@ impl<T: TokenType> Detokenizer for WordchipperDetokenizer<T> {
                 T::from_i64(id)
                     .filter(|t| t.to_usize().is_some_and(|t| t < self.vocab_size))
                     .ok_or_else(|| {
-                        BunsenError::invalid_resource(format!(
+                        BunsenError::malformed(format!(
                             "token id {id} is outside the {}-id vocabulary",
                             self.vocab_size,
                         ))
@@ -164,7 +164,7 @@ impl<T: TokenType> Detokenizer for WordchipperDetokenizer<T> {
                         self.vocab_size
                     ),
                 };
-                BunsenError::invalid_resource(message).with_cause(e)
+                BunsenError::malformed(message).with_cause(e)
             })
     }
 }
@@ -224,28 +224,28 @@ mod tests {
     }
 
     /// An id outside the vocabulary, negative or past the token type, is
-    /// `InvalidResource` naming it; so is a gap id inside the range, with the
+    /// `Malformed` naming it; so is a gap id inside the range, with the
     /// decoder's error as its cause.
     #[test]
     fn test_rejects_ids_outside_the_vocabulary() {
         let detok = tiny::<u16>();
 
         for bad in [-1, 7, i64::from(u16::MAX) + 1, i64::MAX, i64::MIN] {
-            ErrorMatcher::invalid_resource()
+            ErrorMatcher::malformed()
                 .message_contains(&format!("token id {bad} "))
                 .assert_err(&detok.detokenize(&[0, bad, 3]));
         }
 
         // Inside the range but not in the table: the decode stops, and that
         // is reported rather than swallowed, as the same kind of failure.
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("token id 5 ")
             .has_cause::<WCError>()
             .assert_err(&detok.detokenize(&[0, 5, 3]));
     }
 
     /// The detokenizer decodes alike over a wider token type, and an id that
-    /// does not fit the token type is an `Illegal` build.
+    /// does not fit the token type is a `Constraint` build.
     #[test]
     fn test_generic_over_token_type() {
         assert_eq!(
@@ -254,7 +254,7 @@ mod tests {
         );
 
         // An id that does not fit the token type is refused at build time.
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .has_cause::<ConstraintError>()
             .message_contains("token id 70000")
             .assert_err(&WordchipperDetokenizer::<u16>::from_spans([(

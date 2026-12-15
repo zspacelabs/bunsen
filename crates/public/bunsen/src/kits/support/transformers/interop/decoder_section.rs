@@ -65,7 +65,7 @@ impl TransformersDecoderSection {
     /// Reads `section`.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
     /// naming the field, when the section lacks a required one or one does
     /// not parse.
     pub fn read(section: &TransformersConfigJson) -> BunsenResult<Self> {
@@ -230,7 +230,7 @@ mod tests {
     /// A missing size names its field.
     #[test]
     fn test_read_missing_field() {
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("intermediate_size")
             .assert_err(&read(
                 r#"{"hidden_size": 8, "num_hidden_layers": 1, "num_attention_heads": 2,

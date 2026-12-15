@@ -61,19 +61,19 @@ impl core::fmt::Debug for BunsenTokenizer {
     }
 }
 
-/// `e`, a `tokenizers` error, as an `InvalidResource` naming `what`.
+/// `e`, a `tokenizers` error, as a `Malformed` naming `what`.
 fn tokenizers_error(
     what: &str,
     e: impl core::fmt::Display,
 ) -> BunsenError {
-    BunsenError::invalid_resource(format!("{what}: {e}"))
+    BunsenError::malformed(format!("{what}: {e}"))
 }
 
 impl BunsenTokenizer {
     /// Reads a `tokenizer.json`.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when it cannot be read or does not parse.
     pub fn from_file(tokenizer_json: &Path) -> BunsenResult<Self> {
         Self::from_files(tokenizer_json, None)
@@ -83,8 +83,8 @@ impl BunsenTokenizer {
     /// when given.
     ///
     /// # Errors
-    /// [`Sys`](crate::errors::BunsenErrorKind::Sys) or
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) when a file cannot
+    /// [`Sys`](crate::errors::BunsenErrorCategory::Sys) or
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) when a file cannot
     /// be read; as [`from_json_with_config`](Self::from_json_with_config).
     pub fn from_files(
         tokenizer_json: &Path,
@@ -100,7 +100,7 @@ impl BunsenTokenizer {
     /// Reads a `tokenizer.json`'s contents.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when it does not parse.
     pub fn from_json(tokenizer_json: &str) -> BunsenResult<Self> {
         Self::from_json_with_config(tokenizer_json, None)
@@ -110,10 +110,10 @@ impl BunsenTokenizer {
     /// when given.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when either does not parse, or the config names an added token the
     /// `tokenizer.json` spells otherwise;
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) when an
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) when an
     /// added token only the config lists cannot take its id (it is not the
     /// next free one).
     pub fn from_json_with_config(
@@ -145,7 +145,7 @@ impl BunsenTokenizer {
     /// The files are read by the `tokenizers` crate's own BPE reader.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when a file cannot be read or does not parse; as
     /// [`from_json_with_config`](Self::from_json_with_config) for the added
     /// tokens.
@@ -170,7 +170,7 @@ impl BunsenTokenizer {
 
         let path = |p: &Path| {
             p.to_str().map(str::to_owned).ok_or_else(|| {
-                BunsenError::invalid_resource(format!("a path that is not UTF-8: {}", p.display()))
+                BunsenError::malformed(format!("a path that is not UTF-8: {}", p.display()))
             })
         };
         let bpe = BPE::from_file(&path(vocab_json)?, &path(merges_txt)?)
@@ -250,7 +250,7 @@ fn check_added_ids(
         added_tokens: Vec<Added>,
     }
     let file: File = serde_json::from_str(tokenizer_json)
-        .map_err(|e| BunsenError::invalid_resource("a tokenizer.json").with_cause(e))?;
+        .map_err(|e| BunsenError::malformed("a tokenizer.json").with_cause(e))?;
     for token in file.added_tokens {
         let got = tokenizer.token_to_id(&token.content);
         if got != Some(token.id) {
@@ -282,7 +282,7 @@ const LLAMA_TOKENIZER_CLASSES: [&str; 2] = ["LlamaTokenizer", "LlamaTokenizerFas
 /// is.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
 /// when `legacy` or `add_prefix_space` is present and not a boolean.
 fn llama_backend(
     tokenizer: &mut tokenizers::Tokenizer,
@@ -311,7 +311,7 @@ fn llama_backend(
     let flag = |key: &str, default: bool| match config.get(key) {
         None | Some(Value::Null) => Ok(default),
         Some(v) => v.as_bool().ok_or_else(|| {
-            BunsenError::invalid_resource(format!(
+            BunsenError::malformed(format!(
                 "a tokenizer_config.json whose `{key}` is not a boolean"
             ))
         }),
@@ -345,7 +345,7 @@ fn add_config_tokens(
     config_json: &str,
 ) -> BunsenResult<()> {
     let config: Value = serde_json::from_str(config_json)
-        .map_err(|e| BunsenError::invalid_resource("a tokenizer_config.json").with_cause(e))?;
+        .map_err(|e| BunsenError::malformed("a tokenizer_config.json").with_cause(e))?;
     let Some(decoder) = config
         .get("added_tokens_decoder")
         .and_then(Value::as_object)
@@ -356,15 +356,15 @@ fn add_config_tokens(
     for (id, token) in decoder {
         let id: u32 = id
             .parse()
-            .map_err(|_| BunsenError::invalid_resource(format!("an added token id `{id}`")))?;
+            .map_err(|_| BunsenError::malformed(format!("an added token id `{id}`")))?;
         let content = token
             .get("content")
             .and_then(Value::as_str)
-            .ok_or_else(|| BunsenError::invalid_resource(format!("added token {id}'s content")))?;
+            .ok_or_else(|| BunsenError::malformed(format!("added token {id}'s content")))?;
         match tokenizer.id_to_token(id) {
             Some(known) if known == content => continue,
             Some(known) => {
-                return Err(BunsenError::invalid_resource(format!(
+                return Err(BunsenError::malformed(format!(
                     "added token {id} is `{content}` in tokenizer_config.json and `{known}` in \
                      tokenizer.json"
                 )));
@@ -409,7 +409,7 @@ impl Detokenizer for BunsenTokenizer {
                 if self.contains(id) {
                     Ok(id as u32)
                 } else {
-                    Err(BunsenError::invalid_resource(format!(
+                    Err(BunsenError::malformed(format!(
                         "token id {id} is outside the vocabulary"
                     )))
                 }
@@ -552,7 +552,7 @@ mod tests {
         assert_eq!(built.token_id("<|im_end|>"), Some(301));
 
         let missing = dir.path().join("nothing.json");
-        ErrorMatcher::invalid_resource().assert_err(&BunsenTokenizer::from_qwen2_files(
+        ErrorMatcher::malformed().assert_err(&BunsenTokenizer::from_qwen2_files(
             &missing, &merges, &config,
         ));
     }
@@ -582,7 +582,7 @@ mod tests {
         let ids = tok.encode("hé").unwrap();
         assert!(ids.len() >= 3, "{ids:?}");
         assert_eq!(tok.detokenize(&ids).unwrap(), "hé");
-        ErrorMatcher::invalid_resource().assert_err(&tok.detokenize(&[end + 7]));
+        ErrorMatcher::malformed().assert_err(&tok.detokenize(&[end + 7]));
     }
 
     /// A `LlamaTokenizer`'s config rebuilds the pipeline as `transformers`
@@ -619,7 +619,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(other.encode(" a").unwrap(), [4, 5]);
-        ErrorMatcher::invalid_resource().assert_err(&BunsenTokenizer::from_json_with_config(
+        ErrorMatcher::malformed().assert_err(&BunsenTokenizer::from_json_with_config(
             &file,
             Some(&config(r#", "legacy": "no""#)),
         ));
@@ -680,7 +680,7 @@ mod tests {
 
         // An id the tokenizer.json spells otherwise, or one past the next
         // free id, is refused.
-        ErrorMatcher::invalid_resource().assert_err(&BunsenTokenizer::from_json_with_config(
+        ErrorMatcher::malformed().assert_err(&BunsenTokenizer::from_json_with_config(
             &json,
             Some(&config(&[(n - 1, "<other>", true)])),
         ));

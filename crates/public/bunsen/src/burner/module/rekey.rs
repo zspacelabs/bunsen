@@ -227,7 +227,7 @@ impl RekeyPlan {
     /// are not refused; a block's map may cover parts a checkpoint lacks.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// naming the collisions, orphaned transforms, index conflicts and
     /// incomplete stacks, listed in the details.
     pub fn check(&self) -> BunsenResult<()> {
@@ -258,7 +258,7 @@ impl RekeyPlan {
                 .iter()
                 .map(|stack| format!("stacked: {stack}")),
         );
-        Err(BunsenError::invalid_resource(format!(
+        Err(BunsenError::malformed(format!(
             "the key map loads {} paths from more than one name, has {} load transforms no name \
              reaches, {} stacks whose indices do not match the module's, and {} stacked paths \
              missing an entry or a part",
@@ -1378,7 +1378,7 @@ mod tests {
                 "mount(\"unused.\" -> \"never.\")",
             ]
         );
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("the key map loads 1 paths from more than one name, has 1 load")
             .details_contains("out.weight <- head, tied_head")
             .details_contains(
@@ -1453,7 +1453,7 @@ mod tests {
             plan.unknown_paths,
             [("tail.w".to_string(), "tail.w".to_string())]
         );
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("1 stacks whose indices do not match the module's")
             .details_contains(
                 "indices: stage3.seq.N.: the checkpoint has {0, 3}, the module (stages.2.seq.N.) {0}",
@@ -1653,7 +1653,7 @@ mod tests {
                 vec!["a.weight".to_string(), "b.weight".to_string()]
             )]
         );
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .details_contains("y.weight <- a.weight, b.weight")
             .details_contains(
                 "load transform for then never.weight (scale(2)): no name loads there",

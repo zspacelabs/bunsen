@@ -121,7 +121,10 @@ mod tests {
     use super::*;
     use crate::{
         data::builds::ConstructInit,
-        errors::testing::ErrorMatcher,
+        errors::{
+            BunsenBlame,
+            testing::ErrorMatcher,
+        },
         kits::support::construct::LmPolicy,
     };
 
@@ -187,7 +190,8 @@ mod tests {
             assert_eq!(g.stop_ids, stops, "{row}");
             assert_eq!(g.sampling, sampled, "{row}");
             assert_eq!(g.chat_template.is_some(), chat, "{row}");
-            ErrorMatcher::policy()
+            ErrorMatcher::constraint()
+                .blame(BunsenBlame::User)
                 .message_contains("fixed at `no-thinking`")
                 .assert_err(&policy(&format!("{row}[thinking]")));
         }

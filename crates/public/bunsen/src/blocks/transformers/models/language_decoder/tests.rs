@@ -311,7 +311,7 @@ fn test_lowering_frame() {
     if let DecoderStackVariantConfig::Patterned(stack) = &mut variant.stack {
         stack.layer_kinds = vec![0, 2];
     }
-    ErrorMatcher::illegal()
+    ErrorMatcher::constraint()
         .message_contains("layer_kinds[1]")
         .frame_contains("LmDecoderVariantConfig's stack")
         .assert_err(&variant.try_to_structure());
@@ -355,7 +355,7 @@ fn test_parts_agree() {
         ),
     ];
     for (config, field) in cases {
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains(field)
             .assert_err(&ModuleInit::<LmDecoderModel>::try_init(&config, &device));
     }
@@ -425,7 +425,7 @@ fn test_stack_decoder_refusals() {
     let structure = uniform(1).to_structure();
     let wide =
         LmStackDecoderConfig::new(LmHeadConfig::new(16, 40), structure.decoder.stack.clone());
-    ErrorMatcher::illegal().assert_err(&ModuleInit::<LmStackDecoder>::try_init(&wide, &device));
+    ErrorMatcher::constraint().assert_err(&ModuleInit::<LmStackDecoder>::try_init(&wide, &device));
     let hybrid = hybrid().to_structure();
     assert!(ModuleInit::<LmStackDecoder>::try_init(&hybrid.decoder.clone(), &device).is_ok());
 }

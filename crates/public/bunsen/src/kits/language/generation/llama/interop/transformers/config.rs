@@ -49,9 +49,9 @@ pub fn llama_config_from_path(path: &Path) -> BunsenResult<LlamaContractConfig> 
 /// bias.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
 /// naming the field, when the file lacks one or does not parse;
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// field and its value, for a model bunsen's Llama is not (another rotary
 /// scaling among them).
 pub fn llama_config(t: &TransformersConfigJson) -> BunsenResult<LlamaContractConfig> {

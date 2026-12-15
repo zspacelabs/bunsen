@@ -298,11 +298,11 @@ mod tests {
         assert_eq!(y.dims(), [2, 5, 12]);
     }
 
-    /// Heads that do not divide `d_model` are `Illegal`.
+    /// Heads that do not divide `d_model` are `Constraint`.
     #[test]
     fn test_heads_must_divide_width() {
         let config = RelPosSelfAttentionConfig::new(10, 3);
-        ErrorMatcher::illegal().assert_err(&ModuleInit::<RelPosSelfAttention>::try_init(
+        ErrorMatcher::constraint().assert_err(&ModuleInit::<RelPosSelfAttention>::try_init(
             &config,
             &cpu_device(),
         ));

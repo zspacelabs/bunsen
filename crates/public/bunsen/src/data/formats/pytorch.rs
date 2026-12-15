@@ -12,27 +12,27 @@ use burn::store::{
 
 use crate::errors::{
     BunsenError,
-    BunsenErrorKind,
+    BunsenErrorCategory,
     BunsenResult,
     LookupError,
     LookupProblem,
-    io_error_kind,
+    io_error_category,
 };
 
 /// Sorts a [`PytorchStoreError`] from reading the checkpoint at `path` by
-/// what it means: a missing or forbidden file is a
-/// [`Lookup`](BunsenErrorKind::Lookup), another failure to read it is by
+/// what it means: a missing or forbidden file is an
+/// [`Absent`](BunsenErrorCategory::Absent), another failure to read it is by
 /// its `io::ErrorKind`, and the rest is a file that is not the checkpoint
-/// it should be, [`InvalidResource`](BunsenErrorKind::InvalidResource).
+/// it should be, [`Malformed`](BunsenErrorCategory::Malformed).
 pub fn pytorch_store_error(path: &Path) -> impl FnOnce(PytorchStoreError) -> BunsenError + '_ {
     move |error| {
-        let kind = match &error {
+        let category = match &error {
             PytorchStoreError::Io(io) | PytorchStoreError::Reader(PytorchError::Io(io)) => {
-                io_error_kind(io)
+                io_error_category(io)
             }
-            _ => BunsenErrorKind::InvalidResource,
+            _ => BunsenErrorCategory::Malformed,
         };
-        if kind == BunsenErrorKind::Lookup {
+        if category == BunsenErrorCategory::Absent {
             let problem = match &error {
                 PytorchStoreError::Io(io) | PytorchStoreError::Reader(PytorchError::Io(io))
                     if io.kind() == std::io::ErrorKind::PermissionDenied =>
@@ -41,9 +41,9 @@ pub fn pytorch_store_error(path: &Path) -> impl FnOnce(PytorchStoreError) -> Bun
                 }
                 _ => LookupProblem::Missing,
             };
-            BunsenError::lookup(LookupError::path(path, problem).with_source(error))
+            BunsenError::absent(LookupError::path(path, problem).with_source(error))
         } else {
-            BunsenError::from_cause(kind, error).context(path.display())
+            BunsenError::from_cause(category, error).context(path.display())
         }
     }
 }
@@ -53,9 +53,9 @@ pub fn pytorch_store_error(path: &Path) -> impl FnOnce(PytorchStoreError) -> Bun
 /// tensor keeps the dtype the file stores it in.
 ///
 /// # Errors
-/// As [`pytorch_store_error`] sorts them: a missing or forbidden file is a
-/// [`Lookup`](BunsenErrorKind::Lookup); a file that is not a `PyTorch`
-/// checkpoint, an [`InvalidResource`](BunsenErrorKind::InvalidResource) with
+/// As [`pytorch_store_error`] sorts them: a missing or forbidden file is an
+/// [`Absent`](BunsenErrorCategory::Absent); a file that is not a `PyTorch`
+/// checkpoint, a [`Malformed`](BunsenErrorCategory::Malformed) with
 /// the [`PytorchStoreError`] as its cause.
 pub fn read_pytorch_tensors(path: &Path) -> BunsenResult<Vec<PackTensor>> {
     read_tensors(PytorchStore::from_file(path.to_path_buf()), path)
@@ -68,8 +68,8 @@ pub fn read_pytorch_tensors(path: &Path) -> BunsenResult<Vec<PackTensor>> {
 ///
 /// # Errors
 /// As [`read_pytorch_tensors`]; a pickle with no `key`, or with something
-/// other than tensors under it, is an
-/// [`InvalidResource`](BunsenErrorKind::InvalidResource).
+/// other than tensors under it, is a
+/// [`Malformed`](BunsenErrorCategory::Malformed).
 pub fn read_pytorch_tensors_under(
     path: &Path,
     key: &str,
@@ -99,22 +99,22 @@ mod tests {
     use super::*;
     use crate::errors::testing::ErrorMatcher;
 
-    /// Reading a checkpoint that is not there is a `Lookup`.
+    /// Reading a checkpoint that is not there is an `Absent`.
     #[test]
     fn test_missing_checkpoint_is_a_lookup() {
         let dir = tempfile::tempdir().unwrap();
         let err = read_pytorch_tensors(&dir.path().join("absent.pt")).unwrap_err();
-        ErrorMatcher::lookup().assert(&err);
+        ErrorMatcher::absent().assert(&err);
     }
 
-    /// Reading a file that is neither a zip nor a pickle is an
-    /// `InvalidResource`.
+    /// Reading a file that is neither a zip nor a pickle is a
+    /// `Malformed`.
     #[test]
     fn test_not_a_checkpoint_is_an_invalid_resource() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("junk.pt");
         std::fs::write(&path, b"not a zip, not a pickle").unwrap();
         let err = read_pytorch_tensors(&path).unwrap_err();
-        ErrorMatcher::invalid_resource().assert(&err);
+        ErrorMatcher::malformed().assert(&err);
     }
 }

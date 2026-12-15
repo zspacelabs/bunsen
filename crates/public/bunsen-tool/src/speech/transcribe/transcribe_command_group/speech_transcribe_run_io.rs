@@ -11,6 +11,7 @@ use std::{
 use bunsen::{
     data::resources::ResourceCache,
     errors::{
+        BunsenBlame,
         BunsenResult,
         ResultContext,
     },
@@ -100,7 +101,8 @@ impl AsrTranscribeIo {
             .init(Clock::Offset, self.speakers.diarize.is_some())?;
         let device = self.device.open()?;
         // The options come from the command line.
-        let cache = ResourceCache::new(whisper.cache_options(self.cache.options())).as_policy()?;
+        let cache = ResourceCache::new(whisper.cache_options(self.cache.options()))
+            .blame_passed(BunsenBlame::User)?;
         let policy = self.precision.load_policy();
         let (loaded, build) = family.load(model, whisper, &cache, &device, policy)?;
         log_build(model, &build);

@@ -36,9 +36,9 @@ use crate::{
 /// of its own.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
 /// naming the field, when the file lacks one or does not parse;
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// field and its value, for a model bunsen's Qwen3-ASR is not.
 pub fn qwen3_asr_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3AsrConfig> {
     c.expect_str("model_type", "qwen3_asr")?;

@@ -119,7 +119,7 @@ impl BackendArgs {
     ///
     /// # Errors
     /// As [`Placement::apply`]; a backend that someday can fail to start
-    /// reports [`Unsupported`](bunsen::errors::BunsenErrorKind::Unsupported).
+    /// reports [`Unsupported`](bunsen::errors::BunsenErrorCategory::Unsupported).
     pub fn init(&self) -> BunsenResult<Device> {
         #[allow(unused_variables)]
         let index = self.device_index;
@@ -218,7 +218,7 @@ impl DeviceArgs {
     /// for the dtypes the device already has.
     ///
     /// # Errors
-    /// [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal) when the device
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint) when the device
     /// already has other dtypes.
     pub fn init(
         &self,
@@ -240,7 +240,7 @@ impl DeviceArgs {
             Err(DeviceError::AlreadyInitialized { .. })
                 if Some(device.settings().float_dtype) == float
                     && int.is_none_or(|int| device.settings().int_dtype == int) => {}
-            Err(e) => return Err(BunsenError::illegal(e.to_string())),
+            Err(e) => return Err(BunsenError::constraint(e.to_string())),
         }
         let device = if prefs.autodiff {
             device.autodiff()

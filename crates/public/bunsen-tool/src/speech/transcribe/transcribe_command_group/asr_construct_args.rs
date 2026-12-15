@@ -6,6 +6,7 @@ use bunsen::{
         formats::LoadPolicy,
     },
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
     },
@@ -187,21 +188,22 @@ impl AsrConstructArgs {
     /// table (`en` for English, `multi` for any other).
     ///
     /// # Errors
-    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for a `--speech`
-    /// that does not hear the speech `--language` implies
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// for a `--speech` that does not hear the speech `--language` implies
     /// ([`Speech::hears`]): `--speech en --language de`.
     fn speech(&self) -> BunsenResult<Option<Speech>> {
         let config = construct_config();
         let implied = self.language.as_deref().map(|l| config.language.speech(l));
         match (self.speech, implied) {
             (Some(given), Some(implied)) if !given.hears(implied) => {
-                Err(BunsenError::policy(format!(
+                Err(BunsenError::constraint(format!(
                     "--speech {}, but --language {} is {} speech, which {} does not hear",
                     value_name(given),
                     self.language.as_deref().unwrap_or_default(),
                     value_name(implied),
                     value_name(given)
-                )))
+                ))
+                .with_blame(BunsenBlame::User))
             }
             (Some(speech), _) => Ok(Some(speech)),
             (None, implied) => Ok(implied),
@@ -215,7 +217,7 @@ impl AsrConstructArgs {
     ///
     /// # Errors
     /// As [`LookupExpr::parse`]
-    /// on `--model`; [`Policy`](bunsen::errors::BunsenErrorKind::Policy)
+    /// on `--model`; [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
     /// when more than one other family lists it.
     fn listing_family(
         &self,
@@ -242,10 +244,11 @@ impl AsrConstructArgs {
             }
             many => {
                 let names: Vec<&str> = many.iter().map(|f| f.name()).collect();
-                Err(BunsenError::policy(format!(
+                Err(BunsenError::constraint(format!(
                     "--model {model}: {} each list it; `--family` names one",
                     names.join(" and ")
-                )))
+                ))
+                .with_blame(BunsenBlame::User))
             }
         }
     }
@@ -263,8 +266,8 @@ impl AsrConstructArgs {
     ///
     /// # Errors
     /// As [`lookup`] and [`speech`](Self::speech);
-    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) when the preset
-    /// does not hear the speech.
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// when the preset does not hear the speech.
     fn asked(&self) -> BunsenResult<Asked> {
         let speech = self.speech()?;
         let settle = |asked: Need| {
@@ -304,12 +307,13 @@ impl AsrConstructArgs {
         if let Some(speech) = speech
             && !preset.need.speech.hears(speech)
         {
-            return Err(BunsenError::policy(format!(
+            return Err(BunsenError::constraint(format!(
                 "preset {} hears {}; {} needs another preset, or none",
                 preset.name,
                 value_name(preset.need.speech),
                 self.speech_flag()
-            )));
+            ))
+            .with_blame(BunsenBlame::User));
         }
         let need = settle(Need {
             speech: speech.unwrap_or(preset.need.speech),
@@ -387,9 +391,9 @@ impl AsrConstructArgs {
     /// # Errors
     /// As [`lookup`](crate::speech::transcribe::lookup) and
     /// [`AsrRecipe::resolve`](crate::speech::transcribe::AsrRecipe::resolve);
-    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) when `--speech`
-    /// does not hear the speech `--language` implies, or the preset does not
-    /// hear the speech; as
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// when `--speech` does not hear the speech `--language` implies, or the
+    /// preset does not hear the speech; as
     /// [`AsrConstructConfig::pick`](crate::speech::transcribe::construct::AsrConstructConfig::pick).
     pub fn resolve(
         &self,

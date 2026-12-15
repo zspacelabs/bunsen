@@ -191,9 +191,15 @@ mod tests {
             "--normalize is required"
         );
         let error = run(&["x", "--normalize", "zyfra", "t"]).unwrap_err();
-        assert_eq!(error.kind(), bunsen::errors::BunsenErrorKind::Lookup);
+        assert_eq!(
+            error.category(),
+            bunsen::errors::BunsenErrorCategory::Absent
+        );
         let error = run(&["x", "--normalize", "none", "--language", "en us", "t"]).unwrap_err();
-        assert_eq!(error.kind(), bunsen::errors::BunsenErrorKind::Illegal);
+        assert_eq!(
+            error.category(),
+            bunsen::errors::BunsenErrorCategory::Constraint
+        );
     }
 
     #[test]
@@ -209,10 +215,16 @@ mod tests {
         if cfg!(feature = "speech") {
             assert_eq!(result.unwrap(), "It costs five dollars.\n");
             let error = run(&["x", "--normalize", "zyphra", "$5"]).unwrap_err();
-            assert_eq!(error.kind(), bunsen::errors::BunsenErrorKind::Illegal);
+            assert_eq!(
+                error.category(),
+                bunsen::errors::BunsenErrorCategory::Constraint
+            );
         } else {
             let error = result.unwrap_err();
-            assert_eq!(error.kind(), bunsen::errors::BunsenErrorKind::Unsupported);
+            assert_eq!(
+                error.category(),
+                bunsen::errors::BunsenErrorCategory::Unsupported
+            );
         }
     }
 }

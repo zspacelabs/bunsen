@@ -163,8 +163,9 @@
 //! minor bump is a breaking change of the `testing` API.
 //!
 //! **A refusal test says what was refused.** It checks the error with an
-//! `ErrorMatcher`: the kind (`ErrorMatcher::illegal()`, `::unsupported()`),
-//! and the constraint (`.constraint(owner, field)`) when a `ConstraintError`
+//! `ErrorMatcher`: the category (`ErrorMatcher::constraint()`,
+//! `::unsupported()`), and the constraint (`.constraint_on(owner, field)`)
+//! when a `ConstraintError`
 //! is the cause, else a fragment of the message; never a bare `is_err()`,
 //! which passes on any error. A panicking `x` with a `try_x` twin is tested
 //! through `try_x`; `#[should_panic(expected = ..)]` is for calls that only

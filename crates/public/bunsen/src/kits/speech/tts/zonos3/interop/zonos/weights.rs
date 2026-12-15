@@ -77,10 +77,10 @@ fn is_choice_bias(path: &str) -> bool {
 /// f32 whatever the dtype.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) as
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) as
 /// [`split_rows`] and [`Rekey::load`]: a tensor that does not split, does
 /// not fit, or a parameter the file lacks;
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
 /// naming any `lm.*` tensor the model has no parameter for.
 pub fn load_zonos3_lm_tensors(
     model: &mut Zonos3Lm,
@@ -113,7 +113,7 @@ pub fn load_zonos3_lm_tensors(
         .then(last)
         .load_keeping(model, tensors, dtype, is_choice_bias)?;
     if !applied.unused.is_empty() {
-        return Err(BunsenError::invalid_resource(format!(
+        return Err(BunsenError::malformed(format!(
             "ZONOS3 language model tensors the model has no parameter for: {}",
             applied.unused.join(", ")
         )));
@@ -134,7 +134,7 @@ pub const ZONOS3_CODEC_RESAMPLE_KERNEL: &str = "to_external_kernel";
 /// `None`, in the dtype `model` was built in.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) as
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) as
 /// [`split_rows`] and [`Rekey::load`]; and naming any `codec.*` tensor the
 /// model has no parameter for.
 pub fn load_zonos3_codec_tensors(
@@ -154,7 +154,7 @@ pub fn load_zonos3_codec_tensors(
         .then(Rekey::keep_rest().mount_canonical("", model));
     let applied = rekey.load(model, tensors, dtype)?;
     if !applied.unused.is_empty() {
-        return Err(BunsenError::invalid_resource(format!(
+        return Err(BunsenError::malformed(format!(
             "ZONOS3 codec tensors the model has no parameter for: {}",
             applied.unused.join(", ")
         )));
@@ -169,7 +169,7 @@ pub fn load_zonos3_codec_tensors(
 /// f32 whatever the language model's dtype, and its file stores it so.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) as
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) as
 /// [`Rekey::load`]: a tensor that does not fit, or a parameter the file
 /// lacks; and naming any `speaker_encoder.*` tensor the model has no
 /// parameter for.
@@ -186,7 +186,7 @@ pub fn load_zonos3_speaker_tensors(
     let rekey = Rekey::drop_rest().mount(ZONOS3_SPEAKER_PREFIX, "", zonos3_speaker_rekey(config));
     let applied = rekey.load(model, tensors, dtype)?;
     if !applied.unused.is_empty() {
-        return Err(BunsenError::invalid_resource(format!(
+        return Err(BunsenError::malformed(format!(
             "ZONOS3 speaker-encoder tensors the model has no parameter for: {}",
             applied.unused.join(", ")
         )));
@@ -264,7 +264,7 @@ pub fn load_zonos3_speaker_encoder(
 /// The voices in `tensors` (a `voices.safetensors`'), by name.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for
 /// a tensor that is neither a voice's codes nor its embedding, codes that are
 /// not a non-empty matrix of non-negative integers, an embedding that is not
 /// a vector, or a voice missing either.
@@ -276,24 +276,25 @@ pub fn zonos3_voices(
     for tensor in tensors {
         let name = tensor.name.clone();
         let data = bridge::to_data(&tensor)
-            .map_err(|e| BunsenError::invalid_resource(format!("cannot read {name}: {e:?}")))?;
+            .map_err(|e| BunsenError::malformed(format!("cannot read {name}: {e:?}")))?;
         let shape = data.shape().as_slice().to_vec();
         if let Some(voice) = name.strip_suffix(".codes") {
             let [frames, width] = shape[..] else {
-                return Err(BunsenError::invalid_resource(format!(
+                return Err(BunsenError::malformed(format!(
                     "{name}: codes of shape {shape:?}, not [frames, codebooks]"
                 )));
             };
-            let values = data.convert::<i64>().try_into_vec::<i64>().map_err(|e| {
-                BunsenError::invalid_resource(format!("{name}: codes as integers: {e:?}"))
-            })?;
+            let values = data
+                .convert::<i64>()
+                .try_into_vec::<i64>()
+                .map_err(|e| BunsenError::malformed(format!("{name}: codes as integers: {e:?}")))?;
             let values = values
                 .into_iter()
                 .map(u32::try_from)
                 .collect::<Result<Vec<u32>, _>>()
-                .map_err(|_| BunsenError::invalid_resource(format!("{name}: a negative code")))?;
+                .map_err(|_| BunsenError::malformed(format!("{name}: a negative code")))?;
             if frames == 0 {
-                return Err(BunsenError::invalid_resource(format!("{name}: no frames")));
+                return Err(BunsenError::malformed(format!("{name}: no frames")));
             }
             codes.insert(
                 String::from(voice),
@@ -304,16 +305,16 @@ pub fn zonos3_voices(
             );
         } else if let Some(voice) = name.strip_suffix(".embedding") {
             if shape.len() != 1 {
-                return Err(BunsenError::invalid_resource(format!(
+                return Err(BunsenError::malformed(format!(
                     "{name}: an embedding of shape {shape:?}, not a vector"
                 )));
             }
             let values = data.convert::<f32>().try_into_vec::<f32>().map_err(|e| {
-                BunsenError::invalid_resource(format!("{name}: an embedding as floats: {e:?}"))
+                BunsenError::malformed(format!("{name}: an embedding as floats: {e:?}"))
             })?;
             embeddings.insert(String::from(voice), values);
         } else {
-            return Err(BunsenError::invalid_resource(format!(
+            return Err(BunsenError::malformed(format!(
                 "{name}: neither a voice's codes nor its embedding"
             )));
         }
@@ -321,7 +322,7 @@ pub fn zonos3_voices(
     let mut voices = BTreeMap::new();
     for (name, codes) in codes {
         let embedding = embeddings.remove(&name).ok_or_else(|| {
-            BunsenError::invalid_resource(format!("voice {name}: codes without an embedding"))
+            BunsenError::malformed(format!("voice {name}: codes without an embedding"))
         })?;
         voices.insert(
             name,
@@ -333,7 +334,7 @@ pub fn zonos3_voices(
         );
     }
     if let Some(name) = embeddings.keys().next() {
-        return Err(BunsenError::invalid_resource(format!(
+        return Err(BunsenError::malformed(format!(
             "voice {name}: an embedding without codes"
         )));
     }
@@ -405,7 +406,7 @@ mod tests {
         assert_eq!(ada.embedding, [0.5, -1.0]);
     }
 
-    /// `zonos3_voices` refuses as `InvalidResource` a voice missing its codes
+    /// `zonos3_voices` refuses as `Malformed` a voice missing its codes
     /// or its embedding, a tensor of another name, negative codes, and codes
     /// that are not frames.
     #[test]
@@ -429,7 +430,7 @@ mod tests {
                 embedding(),
             ],
         ] {
-            ErrorMatcher::invalid_resource().assert_err(&zonos3_voices(bad));
+            ErrorMatcher::malformed().assert_err(&zonos3_voices(bad));
         }
     }
 }

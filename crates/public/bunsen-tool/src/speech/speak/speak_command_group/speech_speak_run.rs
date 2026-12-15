@@ -195,7 +195,7 @@ impl SpeechSpeakRunCommand {
         #[cfg(not(feature = "live"))]
         let playing = false;
         if self.out.is_none() && !playing {
-            return Err(BunsenError::illegal(
+            return Err(BunsenError::constraint(
                 "nowhere for the speech to go: name a file with --out, or --play it",
             ));
         }
@@ -322,13 +322,13 @@ impl SpeechSpeakRunCommand {
     /// The text: the arguments, or stdin without any.
     ///
     /// # Errors
-    /// [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal) for no text; a
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint) for no text; a
     /// read's failure.
     fn read_text(&self) -> BunsenResult<String> {
         let words = (!self.text.is_empty()).then(|| self.text.join(" "));
         let text = text_or_stdin(words.as_deref())?;
         if text.trim().is_empty() {
-            return Err(BunsenError::illegal("no text to speak"));
+            return Err(BunsenError::constraint("no text to speak"));
         }
         Ok(text)
     }
@@ -339,7 +339,7 @@ impl SpeechSpeakRunCommand {
     ///
     /// # Errors
     /// The file's or the reference's read; the build's; and
-    /// [`Lookup`](bunsen::errors::BunsenErrorKind::Lookup) for a `--voice`
+    /// [`Absent`](bunsen::errors::BunsenErrorCategory::Absent) for a `--voice`
     /// that is neither a stock voice nor in `--voice-dir`.
     fn user_voice(
         &self,
@@ -434,7 +434,10 @@ mod tests {
     #[test]
     fn test_needs_a_destination() {
         let error = cli(&["hi"]).run().unwrap_err();
-        assert_eq!(error.kind(), bunsen::errors::BunsenErrorKind::Illegal);
+        assert_eq!(
+            error.category(),
+            bunsen::errors::BunsenErrorCategory::Constraint
+        );
         assert!(error.to_string().contains("--out"), "{error}");
     }
 

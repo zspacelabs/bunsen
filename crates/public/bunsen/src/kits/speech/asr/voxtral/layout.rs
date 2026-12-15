@@ -59,7 +59,7 @@ impl VoxtralTokenLayoutConfig {
     /// Checks the delay is one the model takes.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause naming `delay_ms`, otherwise.
     pub fn try_validate(&self) -> BunsenResult<()> {
         let ok = self.position_ms > 0
@@ -236,7 +236,7 @@ mod tests {
     }
 
     /// A delay is accepted as a positive multiple of 80 ms up to 1200 ms, or
-    /// 2400 ms; any other is `Illegal`, naming `delay_ms`.
+    /// 2400 ms; any other is `Constraint`, naming `delay_ms`.
     #[test]
     #[serial]
     fn test_delays() {
@@ -249,7 +249,7 @@ mod tests {
             );
         }
         for ms in [0, 100, 1280, 2000] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains("delay_ms")
                 .assert_err(&VoxtralTokenLayoutConfig::new().with_delay_ms(ms).try_init());
         }

@@ -28,7 +28,7 @@ use crate::{
 ///
 /// # Errors
 /// As [`Rekey::apply_to`](crate::burner::module::Rekey::apply_to):
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
 /// when a tensor does not fit, or a parameter is missing.
 pub fn load_silero_vad_tensors(
     model: &mut SileroVad,
@@ -40,7 +40,7 @@ pub fn load_silero_vad_tensors(
 /// The 16 kHz model of upstream's `silero_vad_16k.safetensors` at `path`.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
 /// when the file is not a safetensors file; otherwise as
 /// [`load_silero_vad_tensors`]; under a frame naming the file.
 pub fn load_silero_vad_16khz_from_path(
@@ -57,9 +57,7 @@ pub fn load_silero_vad_16khz_from_path(
         std::fs::metadata(path).map_err(sys_at("open", path))?;
         let tensors: Vec<_> = SafetensorsStore::from_file(path)
             .get_all_tensors()
-            .map_err(|e| {
-                BunsenError::invalid_resource("the store refused the checkpoint").with_cause(e)
-            })?
+            .map_err(|e| BunsenError::malformed("the store refused the checkpoint").with_cause(e))?
             .values()
             .cloned()
             .collect();

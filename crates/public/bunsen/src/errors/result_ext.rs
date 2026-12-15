@@ -2,7 +2,10 @@
 
 use core::fmt::Display;
 
-use crate::errors::BunsenResult;
+use crate::errors::{
+    BunsenBlame,
+    BunsenResult,
+};
 
 /// Adds [`ok_or_panic`](Self::ok_or_panic) to every `Result` whose error is
 /// `Display`.
@@ -15,7 +18,8 @@ pub trait WithOkOrPanic<T> {
     /// (`{:#}`).
     ///
     /// For a [`BunsenError`](crate::errors::BunsenError), that is its full
-    /// [report](crate::errors::BunsenError::report): kind, message, details,
+    /// [report](crate::errors::BunsenError::report): category and blame,
+    /// message, details,
     /// frames and causes, with their line breaks intact. [`Result::unwrap`]
     /// instead prints the error's `Debug` form after a fixed prefix. The panic
     /// points at the caller of `ok_or_panic`.
@@ -36,7 +40,7 @@ where
     }
 }
 
-/// Adds context and re-marking to a [`BunsenResult`].
+/// Adds context and blame changes to a [`BunsenResult`].
 ///
 /// Each method leaves `Ok` untouched and changes only an `Err`. They are the
 /// `Result` forms of the methods of the same names on
@@ -72,29 +76,22 @@ pub trait ResultContext<T> {
         D: Display,
         F: FnOnce() -> (M, D);
 
-    /// Re-marks an `Illegal` error as `Policy`, at an input boundary. See
-    /// [`BunsenError::as_policy`](crate::errors::BunsenError::as_policy).
+    /// Sets the blame outright. See
+    /// [`BunsenError::with_blame`](crate::errors::BunsenError::with_blame).
     #[track_caller]
-    // `as_*` by value: re-marking consumes the error and returns it, like a
-    // builder; the name says what it becomes.
-    #[allow(clippy::wrong_self_convention)]
-    fn as_policy(self) -> BunsenResult<T>;
+    fn with_blame(
+        self,
+        blame: BunsenBlame,
+    ) -> BunsenResult<T>;
 
-    /// Re-marks an `Illegal` error as `Internal`. See
-    /// [`BunsenError::as_internal`](crate::errors::BunsenError::as_internal).
+    /// Passes the blame, at a boundary: the value this code passed came from
+    /// `blame`. See
+    /// [`BunsenError::blame_passed`](crate::errors::BunsenError::blame_passed).
     #[track_caller]
-    // `as_*` by value: re-marking consumes the error and returns it, like a
-    // builder; the name says what it becomes.
-    #[allow(clippy::wrong_self_convention)]
-    fn as_internal(self) -> BunsenResult<T>;
-
-    /// Re-marks a runtime error as `Illegal`. See
-    /// [`BunsenError::as_illegal`](crate::errors::BunsenError::as_illegal).
-    #[track_caller]
-    // `as_*` by value: re-marking consumes the error and returns it, like a
-    // builder; the name says what it becomes.
-    #[allow(clippy::wrong_self_convention)]
-    fn as_illegal(self) -> BunsenResult<T>;
+    fn blame_passed(
+        self,
+        blame: BunsenBlame,
+    ) -> BunsenResult<T>;
 }
 
 impl<T> ResultContext<T> for BunsenResult<T> {
@@ -144,26 +141,24 @@ impl<T> ResultContext<T> for BunsenResult<T> {
     }
 
     #[track_caller]
-    fn as_policy(self) -> BunsenResult<T> {
+    fn with_blame(
+        self,
+        blame: BunsenBlame,
+    ) -> BunsenResult<T> {
         match self {
             Ok(t) => Ok(t),
-            Err(e) => Err(e.as_policy()),
+            Err(e) => Err(e.with_blame(blame)),
         }
     }
 
     #[track_caller]
-    fn as_internal(self) -> BunsenResult<T> {
+    fn blame_passed(
+        self,
+        blame: BunsenBlame,
+    ) -> BunsenResult<T> {
         match self {
             Ok(t) => Ok(t),
-            Err(e) => Err(e.as_internal()),
-        }
-    }
-
-    #[track_caller]
-    fn as_illegal(self) -> BunsenResult<T> {
-        match self {
-            Ok(t) => Ok(t),
-            Err(e) => Err(e.as_illegal()),
+            Err(e) => Err(e.blame_passed(blame)),
         }
     }
 }
@@ -205,18 +200,24 @@ mod tests {
     }
 
     /// `ok_or_panic` on a `BunsenError` panics with its report, headed
-    /// `error[<kind>]`.
-    #[should_panic(expected = "error[Illegal]: stride is zero")]
+    /// `error[<category>/<blame>]`.
+    #[should_panic(expected = "error[Constraint/Caller]: stride is zero")]
     #[test]
     fn test_ok_or_panic_prints_the_report() {
-        let result: BunsenResult<()> = Err(BunsenError::illegal("stride is zero"));
+        let result: BunsenResult<()> = Err(BunsenError::constraint("stride is zero"));
         result.ok_or_panic();
     }
 
-    /// Context and re-marking on an `Ok` pass the value through.
+    /// Context and blame changes on an `Ok` pass the value through.
     #[test]
     fn test_context_on_ok_is_untouched() {
         let r: BunsenResult<i32> = Ok(3);
-        assert_eq!(r.context("x").as_illegal().unwrap(), 3);
+        assert_eq!(
+            r.context("x")
+                .with_blame(BunsenBlame::Caller)
+                .blame_passed(BunsenBlame::User)
+                .unwrap(),
+            3
+        );
     }
 }

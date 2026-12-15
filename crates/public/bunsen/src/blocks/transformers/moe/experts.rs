@@ -82,7 +82,7 @@ impl ExpertStackMeta for ExpertStackConfig {
 
 impl ModuleInit<ExpertStack> for ExpertStackConfig {
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for groups of
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for groups of
     /// no experts.
     fn try_init(
         &self,
@@ -233,7 +233,7 @@ mod tests {
 
     /// Experts per group split both weights at the same experts, the last
     /// group holding the rest; the stack in groups computes the whole
-    /// stack's values. No experts per group is `Illegal`, and the CPU sizes
+    /// stack's values. No experts per group is `Constraint`, and the CPU sizes
     /// any stack whole.
     #[test]
     #[serial]
@@ -258,8 +258,8 @@ mod tests {
             Tolerance::default(),
         );
 
-        ErrorMatcher::illegal()
-            .constraint("ExpertStackConfig", "experts_per_group")
+        ErrorMatcher::constraint()
+            .constraint_on("ExpertStackConfig", "experts_per_group")
             .assert_err(&config.with_experts_per_group(Some(0)).try_init(&device));
         let sized: ExpertStack = ExpertStackConfig::new(5, 6, 10).init(&device);
         assert!(matches!(sized.gate_up_proj, RowChunkedParam::Whole(_)));

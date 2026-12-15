@@ -824,7 +824,10 @@ mod tests {
     use super::*;
     use crate::{
         data::catalog::document::AxisUse,
-        errors::testing::ErrorMatcher,
+        errors::{
+            BunsenBlame,
+            testing::ErrorMatcher,
+        },
     };
 
     /// A selection prints its presets in brackets and its patch as a YAML flow
@@ -976,7 +979,8 @@ mod tests {
             err.problem_message().contains("fixed at `thinking`"),
             "{err}"
         );
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .message_contains(
                 "`no-thinking` is not offered: on this build the axis `thinking` is fixed at \
                  `thinking`",

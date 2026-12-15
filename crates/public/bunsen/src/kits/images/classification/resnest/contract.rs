@@ -68,7 +68,7 @@ impl ResNeStContractConfig {
     ///
     /// # Errors
     ///
-    /// As the `ResNet`'s; [`Illegal`](crate::errors::BunsenErrorKind::Illegal)
+    /// As the `ResNet`'s; [`Constraint`](crate::errors::BunsenErrorCategory::Constraint)
     /// for basic blocks, a radix of 0, or a `ResNet` that anti-aliases or
     /// attends itself (timm's `ResNestBottleneck` refuses both).
     pub fn try_to_conv_net(&self) -> BunsenResult<ConvNetContractConfig> {
@@ -166,11 +166,11 @@ mod tests {
     }
 
     /// `ResNeSt` needs a `bottleneck_policy`, and takes no anti-aliasing or
-    /// attention of its own: either is `Illegal`.
+    /// attention of its own: either is `Constraint`.
     #[test]
     fn test_illegal_policies() {
         let illegal = |config: ResNeStContractConfig, message: &str| {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains(message)
                 .assert_err(&config.try_to_structure());
         };

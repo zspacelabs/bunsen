@@ -167,7 +167,7 @@ impl MapResidual2dConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, naming the field.
     pub fn try_validate(&self) -> BunsenResult<()> {
         const OWNER: &str = "MapResidual2dConfig";
@@ -697,7 +697,7 @@ mod tests {
     #[test]
     fn test_refusals() {
         let illegal = |config: MapResidual2dConfig| {
-            ErrorMatcher::illegal().assert_err(&config.try_validate());
+            ErrorMatcher::constraint().assert_err(&config.try_validate());
         };
         // An identity over a path that widens, or strides.
         illegal(MapResidual2dConfig::new(pair([4, 8], 1)));
@@ -733,7 +733,7 @@ mod tests {
             .with_shortcut(MapShortcut2dConfig::PathOnly)
             .try_validate()
             .unwrap();
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .display(text::contains("drop_path_prob"))
             .assert_err(
                 &MapResidual2dConfig::new(pair([4, 8], 2))

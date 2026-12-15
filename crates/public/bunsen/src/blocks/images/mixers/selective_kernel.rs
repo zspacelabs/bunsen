@@ -168,7 +168,7 @@ impl SelectiveKernelConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when it isn't.
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) when it isn't.
     pub fn try_validate(&self) -> BunsenResult<()> {
         let illegal = |field: &'static str, message: alloc::string::String| {
             Err(ConstraintError::custom("SelectiveKernelConfig", field, message).into())
@@ -513,7 +513,7 @@ mod tests {
     }
 
     /// A selective kernel whose attention weighs another number of paths than
-    /// it has is `Illegal`, and the message gives both widths.
+    /// it has is `Constraint`, and the message gives both widths.
     #[test]
     fn test_illegal_shapes() {
         let mut config = SelectiveKernelConfig::timm(
@@ -530,7 +530,7 @@ mod tests {
             BunsenActivationConfig::Relu,
         );
         config.paths.truncate(1);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("then [4, 16]; it reads 8 channels and weighs 8")
             .assert_err(&config.try_validate());
     }

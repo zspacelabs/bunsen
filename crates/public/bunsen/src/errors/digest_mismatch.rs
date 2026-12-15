@@ -5,7 +5,7 @@ use core::fmt;
 
 use crate::errors::{
     BunsenError,
-    BunsenErrorKind,
+    BunsenErrorCategory,
 };
 
 /// Where the bytes of a [`DigestMismatch`] came from.
@@ -25,8 +25,9 @@ pub enum DigestOrigin {
 
 /// Bytes are not what was pinned: their sha256 is not the expected digest.
 ///
-/// Its kind, through `From`, is
-/// [`InvalidResource`](BunsenErrorKind::InvalidResource). A cache with more
+/// Its category, through `From`, is
+/// [`Mismatch`](BunsenErrorCategory::Mismatch), blamed on the
+/// [`Resource`](crate::errors::BunsenBlame::Resource). A cache with more
 /// than one source reads the [`origin`](Self::origin) to try another.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -84,6 +85,6 @@ impl core::error::Error for DigestMismatch {}
 impl From<DigestMismatch> for BunsenError {
     #[track_caller]
     fn from(error: DigestMismatch) -> Self {
-        BunsenError::from_cause(BunsenErrorKind::InvalidResource, error)
+        BunsenError::from_cause(BunsenErrorCategory::Mismatch, error)
     }
 }

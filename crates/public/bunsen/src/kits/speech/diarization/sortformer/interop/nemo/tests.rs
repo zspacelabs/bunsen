@@ -3,7 +3,7 @@ use crate::{
     burner::module::ToStructureConfig,
     data::formats::nemo::NemoArchive,
     errors::{
-        BunsenErrorKind,
+        BunsenErrorCategory,
         testing::ErrorMatcher,
     },
     kits::speech::{
@@ -81,8 +81,8 @@ fn test_from_yaml() {
     assert_eq!(
         NemoSortformerMirror::from_yaml("target: [")
             .unwrap_err()
-            .kind(),
-        BunsenErrorKind::InvalidResource
+            .category(),
+        BunsenErrorCategory::Malformed
     );
 }
 

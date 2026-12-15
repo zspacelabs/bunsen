@@ -57,7 +57,7 @@ impl ModuleInit<ClassAttention> for ClassAttentionConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for no heads, or
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for no heads, or
     /// heads that don't divide the width.
     fn try_init(
         &self,
@@ -162,7 +162,7 @@ mod tests {
         support::testing::cpu_device,
     };
 
-    /// No heads, or heads that don't split the width, are `Illegal`; the
+    /// No heads, or heads that don't split the width, are `Constraint`; the
     /// class token's update is one token wide.
     #[test]
     fn test_class_attention() {
@@ -171,7 +171,7 @@ mod tests {
             (ClassAttentionConfig::new(16, 0), "n_heads"),
             (ClassAttentionConfig::new(16, 3), "d_model"),
         ] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains(field)
                 .assert_err(&config.try_init(&device));
         }

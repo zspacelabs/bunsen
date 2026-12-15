@@ -123,7 +123,7 @@ pub struct DepthSummary {
 /// For an empty map.
 fn summarize(map: &DepthMap) -> BunsenResult<DepthSummary> {
     let (Some([least, greatest]), Some(mean)) = (map.range(), map.mean()) else {
-        return Err(BunsenError::illegal("an empty depth map"));
+        return Err(BunsenError::constraint("an empty depth map"));
     };
     let mut sorted = map.values().to_vec();
     let middle = sorted.len() / 2;

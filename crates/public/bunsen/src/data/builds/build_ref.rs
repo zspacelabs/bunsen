@@ -115,7 +115,7 @@ impl BuildRef {
     /// build that binds no such slot.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when the value
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) when the value
     /// doesn't read as `C`.
     pub fn stated<C: serde::de::DeserializeOwned>(
         &self,
@@ -127,7 +127,7 @@ impl BuildRef {
         serde_json::from_value(arg.value.clone())
             .map(Some)
             .map_err(|e| {
-                crate::errors::BunsenError::illegal(alloc::format!(
+                crate::errors::BunsenError::constraint(alloc::format!(
                     "{}: the argument `{slot}` doesn't read as its config",
                     self.id()
                 ))
@@ -256,7 +256,7 @@ mod tests {
             Some(Shape { width: 4 })
         );
         assert_eq!(model.stated::<Shape>("other").unwrap(), None);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_eq("catalog:a/small: the argument `geometry` doesn't read as its config")
             .has_cause::<serde_json::Error>()
             .assert_err(&model.stated::<String>("geometry"));

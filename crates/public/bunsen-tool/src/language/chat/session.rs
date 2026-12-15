@@ -251,7 +251,7 @@ impl ChatSession {
     /// each piece of it as it is decoded. The reply joins the conversation.
     ///
     /// # Errors
-    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) when the
+    /// [`Refused`](bunsen::errors::BunsenErrorCategory::Refused) when the
     /// conversation and a reply's budget do not fit the context; as the
     /// template and the tokenizer.
     pub fn send(
@@ -293,7 +293,7 @@ impl ChatSession {
         let prompt = backend.render(&self.messages, enable_thinking)?;
         let budget = self.config.max_new_tokens;
         if prompt.len() + budget > self.context {
-            return Err(BunsenError::policy(format!(
+            return Err(BunsenError::refused(format!(
                 "the conversation ({} tokens) and a reply ({budget}) overrun the context ({})",
                 prompt.len(),
                 self.context
@@ -509,7 +509,7 @@ mod tests {
             .with_max_new_tokens(16)
             .with_context(Some(20));
         let mut session = chat.session(config, &cpu_device());
-        bunsen::errors::testing::ErrorMatcher::policy()
+        bunsen::errors::testing::ErrorMatcher::refused()
             .message_contains("overrun")
             .assert_err(&session.send("hello hello hello", &mut |_| {}));
         assert!(session.messages().is_empty());

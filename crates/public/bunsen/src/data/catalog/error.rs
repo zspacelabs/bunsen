@@ -6,10 +6,12 @@
 //! problems back out of either.
 
 use alloc::fmt;
+use core::panic::Location;
 
 use crate::errors::{
+    BunsenBlame,
     BunsenError,
-    BunsenErrorKind,
+    BunsenErrorCategory,
     Multiple,
 };
 
@@ -88,16 +90,22 @@ pub struct CatalogProblem {
 }
 
 impl CatalogRule {
-    /// The kind of the error a problem of this rule is: a lookup that
+    /// The category of the error a problem of this rule is: a lookup that
     /// matched nothing, or one too many, is
-    /// [`Lookup`](BunsenErrorKind::Lookup); every other rule is
-    /// [`Policy`](BunsenErrorKind::Policy), a catalog or a request read from
-    /// outside the program that breaks it.
-    pub fn error_kind(self) -> BunsenErrorKind {
+    /// [`Absent`](BunsenErrorCategory::Absent); every other rule is a
+    /// [`Constraint`](BunsenErrorCategory::Constraint): a catalog or a
+    /// request read from outside the program breaks it.
+    pub fn category(self) -> BunsenErrorCategory {
         match self {
-            Self::Lookup => BunsenErrorKind::Lookup,
-            _ => BunsenErrorKind::Policy,
+            Self::Lookup => BunsenErrorCategory::Absent,
+            _ => BunsenErrorCategory::Constraint,
         }
+    }
+
+    /// The blame of the error a problem of this rule is: the
+    /// [`User`](BunsenBlame::User), who wrote the catalog or the request.
+    pub fn blame(self) -> BunsenBlame {
+        BunsenBlame::User
     }
 }
 
@@ -118,7 +126,8 @@ impl CatalogProblem {
     /// The error that carries it.
     #[track_caller]
     pub fn into_error(self) -> BunsenError {
-        BunsenError::from_cause(self.rule.error_kind(), self)
+        let (category, blame) = (self.rule.category(), self.rule.blame());
+        BunsenError::from_cause_blamed(category, blame, self, Location::caller())
     }
 }
 
@@ -161,9 +170,7 @@ pub fn catalog_errors(errors: Vec<BunsenError>) -> BunsenError {
             assert!(!errors.is_empty(), "a pass with no problems is no error");
             let summary = format!("{} catalog problems", errors.len());
             let members = errors.into_iter().map(|e| (String::new(), e)).collect();
-            let multiple = Multiple::new(summary, members);
-            let kind = multiple.kind();
-            BunsenError::from_detailed(kind, multiple)
+            Multiple::new(summary, members).into()
         }
     }
 }

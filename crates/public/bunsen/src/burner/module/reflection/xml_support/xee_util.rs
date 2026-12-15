@@ -60,19 +60,20 @@ fn error_kind_label(e: &ErrorValue) -> &'static str {
 ///
 /// The kind follows the error code:
 /// - `XPST0003` (text outside the grammar) is
-///   [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+///   [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
 ///   [`ParseError`] cause for the expression;
 /// - every other standard code (static, type, dynamic, function), and an
-///   application error the expression raised, is `Illegal`, with the `xee`
+///   application error the expression raised, is `Constraint`, with the `xee`
 ///   error as its cause: the expression is wrong;
 /// - `xee`'s `Unsupported` is
-///   [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), its
-///   `StackOverflow` is [`Sys`](crate::errors::BunsenErrorKind::Sys), and its
-///   `UsedQueryWithWrongQueries` is
-///   [`Internal`](crate::errors::BunsenErrorKind::Internal).
+///   [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), its
+///   `StackOverflow` is [`Sys`](crate::errors::BunsenErrorCategory::Sys), and
+///   its `UsedQueryWithWrongQueries` is
+///   [`Invariant`](crate::errors::BunsenErrorCategory::Invariant).
 ///
-/// A caller that runs an expression from outside the program re-marks the
-/// `Illegal` errors [`as_policy`](crate::errors::ResultContext::as_policy).
+/// A caller that runs an expression from outside the program passes the
+/// `Constraint` errors' blame on
+/// ([`blame_passed`](crate::errors::ResultContext::blame_passed)).
 pub fn adapt_xee_error(
     e: xee_xpath::error::Error,
     src: Option<&str>,
@@ -111,12 +112,12 @@ pub fn adapt_xee_error(
             if let Some(src) = src {
                 parse = parse.input(src);
             }
-            BunsenError::illegal(message).with_cause(parse.with_source(e))
+            BunsenError::constraint(message).with_cause(parse.with_source(e))
         }
         ErrorValue::Unsupported => BunsenError::unsupported(message).with_cause(e),
         ErrorValue::StackOverflow => BunsenError::sys(message).with_cause(e),
-        ErrorValue::UsedQueryWithWrongQueries => BunsenError::internal(message).with_cause(e),
-        _ => BunsenError::illegal(message).with_cause(e),
+        ErrorValue::UsedQueryWithWrongQueries => BunsenError::invariant(message).with_cause(e),
+        _ => BunsenError::constraint(message).with_cause(e),
     };
 
     if details.is_empty() {
@@ -161,7 +162,7 @@ mod tests {
         let expr = "Linear/*[@name='weight', @rank=2]";
         let err = mtree.select_param_ids(expr).unwrap_err();
 
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("XPath Type Error: XPTY0004")
             .details_contains("Type Error")
             .has_cause::<xee_xpath::error::Error>()
@@ -169,7 +170,7 @@ mod tests {
         assert!(!format!("{err:#}").contains("Parse Error"), "{err:#}");
     }
 
-    /// A syntax error is labelled "Parse Error", and is `Illegal` with a
+    /// A syntax error is labelled "Parse Error", and is `Constraint` with a
     /// [`ParseError`] cause.
     #[test]
     #[serial]
@@ -177,7 +178,7 @@ mod tests {
         let mut mtree = linear_tree();
 
         let err = mtree.try_select("Linear/*[").err().unwrap();
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("XPath Parse Error: XPST0003")
             .details_contains("Parse Error")
             .cause(predicate("the expression", |p: &ParseError| {

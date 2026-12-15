@@ -28,8 +28,9 @@ use crate::{
         },
     },
     errors::{
+        BunsenBlame,
         BunsenError,
-        BunsenErrorKind,
+        BunsenErrorCategory,
         BunsenResult,
         ResultContext,
     },
@@ -62,7 +63,7 @@ use crate::{
 /// A checkpoint scanned to a geometry other than the one its model
 /// promises: the files at a name are not the model the name claims.
 ///
-/// The cause of the [`InvalidResource`](BunsenErrorKind::InvalidResource)
+/// The cause of the [`Malformed`](BunsenErrorCategory::Malformed)
 /// error [`WhisperConstructConfig::scan`] (and so
 /// [`plan`](ConstructInit::plan)) returns for it. A caller that wants to tell
 /// this apart from a checkpoint it could not read at all finds it with
@@ -72,7 +73,7 @@ use crate::{
 /// use bunsen::{
 ///     errors::{
 ///         BunsenError,
-///         BunsenErrorKind,
+///         BunsenErrorCategory,
 ///     },
 ///     kits::speech::asr::whisper::{
 ///         WhisperGeometry,
@@ -85,7 +86,7 @@ use crate::{
 ///     WhisperGeometry::openai(80, 51865, 384, 4, 4),
 ///     WhisperGeometry::openai(80, 51865, 512, 6, 6),
 /// ));
-/// assert_eq!(e.kind(), BunsenErrorKind::InvalidResource);
+/// assert_eq!(e.category(), BunsenErrorCategory::Malformed);
 /// let mismatch = e.find::<GeometryMismatch>().unwrap();
 /// assert_eq!(mismatch.model, "catalog:openai/tiny");
 /// ```
@@ -133,7 +134,7 @@ impl Error for GeometryMismatch {}
 impl From<GeometryMismatch> for BunsenError {
     #[track_caller]
     fn from(error: GeometryMismatch) -> Self {
-        BunsenError::from_cause(BunsenErrorKind::InvalidResource, error)
+        BunsenError::from_cause(BunsenErrorCategory::Malformed, error)
     }
 }
 
@@ -165,7 +166,7 @@ impl WhisperReader {
     /// file, with the `store` feature; anything else has no reader here.
     ///
     /// # Errors
-    /// [`Unsupported`](BunsenErrorKind::Unsupported) naming the kind, and the
+    /// [`Unsupported`](BunsenErrorCategory::Unsupported) naming the kind, and the
     /// feature when it is the one missing.
     pub fn for_kind(kind: Option<&str>) -> BunsenResult<Self> {
         match kind {
@@ -183,9 +184,9 @@ impl WhisperReader {
     /// not record.
     ///
     /// # Errors
-    /// [`Lookup`](BunsenErrorKind::Lookup) when `loaded` has no checkpoint;
+    /// [`Absent`](BunsenErrorCategory::Absent) when `loaded` has no checkpoint;
     /// the ecosystem's for files that are not a checkpoint of its layout
-    /// ([`InvalidResource`](BunsenErrorKind::InvalidResource), for the most
+    /// ([`Malformed`](BunsenErrorCategory::Malformed), for the most
     /// part).
     pub fn config(
         self,
@@ -325,7 +326,7 @@ impl WhisperConstructConfig {
     ///
     /// # Errors
     /// As [`WhisperReader::config`];
-    /// [`InvalidResource`](BunsenErrorKind::InvalidResource), with a
+    /// [`Malformed`](BunsenErrorCategory::Malformed), with a
     /// [`GeometryMismatch`] cause naming both geometries, when the files at
     /// that name are not the model it claims to be.
     pub fn scan(
@@ -394,9 +395,9 @@ impl ConstructInit for WhisperConstructConfig {
     ///
     /// A vocabulary size that is not a Whisper layout is the checkpoint's
     /// fault, not the code's: it comes back as
-    /// [`Policy`](BunsenErrorKind::Policy), under a frame naming the model.
-    /// A declared vocabulary the checkpoint does not select is
-    /// [`InvalidResource`](BunsenErrorKind::InvalidResource).
+    /// [`Constraint`](BunsenErrorCategory::Constraint)/[`User`](BunsenBlame::User),
+    /// under a frame naming the model. A declared vocabulary the checkpoint
+    /// does not select is [`Malformed`](BunsenErrorCategory::Malformed).
     fn plan(
         &self,
         model: &BuildRef,
@@ -413,7 +414,7 @@ impl ConstructInit for WhisperConstructConfig {
         let ids = *cfg
             .token_layout
             .policy_for_vocab(cfg.vocab_size)
-            .as_policy()
+            .blame_passed(BunsenBlame::User)
             .with_context(|| model.id())?
             .ids();
         let rule = WhisperVocabulary::for_layout(&ids).resource_set();
@@ -425,7 +426,7 @@ impl ConstructInit for WhisperConstructConfig {
                 // served from (a bundle, a mirror) is its own business.
                 let selected = rule.try_get(VOCABULARY)?;
                 if declared.file != selected.file || declared.sha256 != selected.sha256 {
-                    return Err(BunsenError::invalid_resource(format!(
+                    return Err(BunsenError::malformed(format!(
                         "{}: declares the vocabulary {} but the checkpoint's layout selects {}",
                         map.name, declared.file, selected.file
                     )));
@@ -441,7 +442,8 @@ impl ConstructInit for WhisperConstructConfig {
     ///
     /// A layout the checkpoint and the vocabulary disagree on is their
     /// fault, not the code's: it comes back as
-    /// [`Policy`](BunsenErrorKind::Policy), under a frame naming the model.
+    /// [`Constraint`](BunsenErrorCategory::Constraint)/[`User`](BunsenBlame::User),
+    /// under a frame naming the model.
     fn try_init(
         &self,
         model: &BuildRef,
@@ -457,7 +459,7 @@ impl ConstructInit for WhisperConstructConfig {
         let layout = cfg
             .token_layout
             .policy_for_vocab(cfg.vocab_size)
-            .as_policy()
+            .blame_passed(BunsenBlame::User)
             .with_context(|| model.id())?;
         // A model no row describes takes its family's presets by its layout:
         // a multilingual one the `multilingual` family's task axis.
@@ -475,7 +477,7 @@ impl ConstructInit for WhisperConstructConfig {
         }
         construct
             .try_validate()
-            .as_policy()
+            .blame_passed(BunsenBlame::User)
             .with_context(|| model.id())?;
         Ok(Arc::new(construct))
     }
@@ -517,7 +519,7 @@ mod tests {
 
         for row in ["openai/tiny.en", "openai/large-v3-turbo"] {
             assert!(policy(row).unwrap().presets.is_empty(), "{row}");
-            ErrorMatcher::lookup()
+            ErrorMatcher::absent()
                 .message_contains("no preset `translate`")
                 .assert_err(&policy(&format!("{row}[translate]")));
         }
@@ -614,7 +616,7 @@ mod tests {
                 &DeferredBuild::<WhisperConstructConfig>::from_resource_set(map),
             );
 
-            ErrorMatcher::lookup().assert_err(&WhisperConstructConfig::for_resource_set(
+            ErrorMatcher::absent().assert_err(&WhisperConstructConfig::for_resource_set(
                 &ResourceSet::new("empty"),
             ));
         }

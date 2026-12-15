@@ -105,7 +105,7 @@ impl ModuleInit<ClassAttentionBlock> for ClassAttentionBlockConfig {
     /// # Errors
     ///
     /// As the attention's, the feed-forward's and the norm's `try_init`;
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a
     /// feed-forward of another width than the attention's.
     fn try_init(
         &self,
@@ -280,7 +280,7 @@ impl ModuleInit<ClassAttentionTail> for ClassAttentionTailConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for no blocks,
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for no blocks,
     /// or blocks of different widths; as each block's and the norm's
     /// `try_init`.
     fn try_init(

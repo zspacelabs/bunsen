@@ -164,7 +164,7 @@ impl PrefixTokensMeta for PrefixTokensConfig {
 /// position embedding at `std` 0.02.
 ///
 /// # Errors
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a zero width or
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a zero width or
 /// no patches; for a Fourier position encoding beside a learnt one, or not
 /// over the patches at the token width; as the Fourier encoding's
 /// `try_init`.
@@ -455,7 +455,7 @@ mod tests {
 
     /// A Fourier position encoding is added to the patches, and is the
     /// tokens' width; beside a learnt embedding, or not over the patches at
-    /// the width, it is `Illegal`.
+    /// the width, it is `Constraint`.
     #[test]
     fn test_fourier_pos() {
         let device = cpu_device();
@@ -488,7 +488,7 @@ mod tests {
                 "fourier_pos.d_model (6) must be == d_model (8)",
             ),
         ] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains(message)
                 .assert_err(&config.try_init(&device));
         }
@@ -566,12 +566,12 @@ mod tests {
         );
     }
 
-    /// A zero width or zero patches is `Illegal`.
+    /// A zero width or zero patches is `Constraint`.
     #[test]
     fn test_degenerate_configs_are_illegal() {
         let device = cpu_device();
         for config in [PrefixTokensConfig::new(0, 4), PrefixTokensConfig::new(8, 0)] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .assert_err(&ModuleInit::<PrefixTokens>::try_init(&config, &device));
         }
     }

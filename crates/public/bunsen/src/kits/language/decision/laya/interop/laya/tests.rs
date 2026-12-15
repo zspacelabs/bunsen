@@ -57,8 +57,8 @@ const JSON: &str = r#"{
 }"#;
 
 /// An agent `config.json` reads its head geometry and its act costs (one
-/// act output per cost, and one more); one missing its fields is an
-/// `InvalidResource`.
+/// act output per cost, and one more); one missing its fields is a
+/// `Malformed`.
 #[test]
 fn test_parse() {
     let config = LayaAgentMirror::from_json(JSON).unwrap().agent_config();
@@ -67,5 +67,5 @@ fn test_parse() {
         (2, 512, 192)
     );
     assert_eq!(config.n_act(), 2);
-    ErrorMatcher::invalid_resource().assert_err(&LayaAgentMirror::from_json("{}"));
+    ErrorMatcher::malformed().assert_err(&LayaAgentMirror::from_json("{}"));
 }

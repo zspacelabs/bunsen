@@ -200,7 +200,7 @@ impl TtsVoiceOutArgs {
     /// Writes `voice` for `reference`, never over a file.
     ///
     /// # Errors
-    /// [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal) for a file
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint) for a file
     /// that is there already; the write's, as `sys_at` sorts it.
     pub fn write(
         &self,
@@ -210,7 +210,7 @@ impl TtsVoiceOutArgs {
     ) -> BunsenResult<PathBuf> {
         let path = self.path(reference, reference_dir);
         if path.exists() {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "{}: a voice file is never written over; remove it, or name another",
                 path.display()
             )));
@@ -262,7 +262,7 @@ pub fn voice_files(dir: &Path) -> BunsenResult<Vec<(String, PathBuf)>> {
 /// The voice file `name` in `dir`.
 ///
 /// # Errors
-/// [`Lookup`](bunsen::errors::BunsenErrorKind::Lookup) for a name with no
+/// [`Absent`](bunsen::errors::BunsenErrorCategory::Absent) for a name with no
 /// file there, naming the voices there are; the file's read.
 pub fn read_voice_file(
     dir: &Path,
@@ -271,7 +271,7 @@ pub fn read_voice_file(
     let path = dir.join(format!("{name}{TTS_VOICE_FILE_SUFFIX}"));
     if !path.exists() {
         let there: Vec<String> = voice_files(dir)?.into_iter().map(|(n, _)| n).collect();
-        return Err(BunsenError::lookup(
+        return Err(BunsenError::absent(
             LookupError::missing("voice", name).with_candidates(there),
         ));
     }
@@ -348,6 +348,6 @@ mod tests {
         assert_eq!(voice_files(&dir).unwrap(), vec![("ada".into(), path)]);
         assert_eq!(read_voice_file(&dir, "ada").unwrap(), voice());
         let err = read_voice_file(&dir, "bea").unwrap_err();
-        assert_eq!(err.kind(), bunsen::errors::BunsenErrorKind::Lookup);
+        assert_eq!(err.category(), bunsen::errors::BunsenErrorCategory::Absent);
     }
 }

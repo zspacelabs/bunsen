@@ -31,6 +31,7 @@ use crate::{
         },
     },
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
     },
@@ -194,7 +195,8 @@ impl<'a> CatalogLayerBuilder<'a> {
         source: OrderedNode,
         base: Option<BaseSections>,
     ) -> BunsenResult<OrderedNode> {
-        self.try_build(source, base).map_err(BunsenError::policy)
+        self.try_build(source, base)
+            .map_err(|e| BunsenError::constraint(e).with_blame(BunsenBlame::User))
     }
 
     fn try_build(

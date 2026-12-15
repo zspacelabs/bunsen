@@ -109,7 +109,7 @@ impl CatalogBuildProvider {
     /// The build `name` names, if any.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) when two builds
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) when two builds
     /// match it and neither is named in full.
     pub fn find(
         &self,
@@ -176,7 +176,7 @@ impl ProcessCatalog {
     /// the contract.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a contract
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a contract
     /// `$contracts` doesn't have.
     pub fn provider(
         &self,
@@ -315,7 +315,7 @@ mod tests {
             .unwrap()
             .provider("resnet-classifier")
             .unwrap();
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_contains("`resnet34` is ambiguous: torchvision/resnet34, timm/resnet34")
             .assert_err(&resnet.lookup("resnet34"));
         assert_eq!(
@@ -371,7 +371,7 @@ mod tests {
             "a revision is the row's presets"
         );
 
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_contains("has no revision `s9`; it has 1 (s1 .. s1)")
             .assert_err(&qwen.lookup("qwen3-0.6b@s9"));
         assert!(qwen.lookup("qwen3-8b@s1").unwrap().is_none());

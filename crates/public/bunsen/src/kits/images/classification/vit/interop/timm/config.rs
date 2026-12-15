@@ -22,7 +22,7 @@ use crate::{
 /// classes, pool and size ([`with_timm_config`]).
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for an
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for an
 /// architecture the kit has no architecture class of; as [`with_timm_config`].
 pub fn vit_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<ViTContractConfig> {
     let contract: ViTContractConfig = timm_architecture(config, "vit-classifier")?;
@@ -34,7 +34,7 @@ pub fn vit_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<ViTCo
 /// its input size, the size the position embedding is learnt for.
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a pool
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a pool
 /// the head doesn't build (`prr`, `''`), or an input that isn't square or
 /// has other channels than the architecture's.
 pub fn with_timm_config(

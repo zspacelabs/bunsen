@@ -424,7 +424,7 @@ impl PerceptiveAudioConverterConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if any triangle
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if any triangle
     /// covers no `rfft` bin — see [`MelFilterbankConfig::try_to_vec`].
     pub fn try_to_filterbank_vec(&self) -> BunsenResult<Vec<f64>> {
         self.to_mel_filterbank_config()
@@ -507,12 +507,12 @@ impl PerceptiveAudioConverterConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, if `sample_rate`, `n_fft`, `hop`, or
     /// `n_mels` is zero, if `hop > n_fft`, if `f_min >= f_max`, or if `f_max`
     /// exceeds Nyquist.
     ///
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) if
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) if
     /// `pre_emphasis` is set or `remove_dc` is true: neither is implemented.
     pub fn try_validate(&self) -> BunsenResult<()> {
         const OWNER: &str = "PerceptiveAudioConverterConfig";
@@ -1445,8 +1445,8 @@ mod tests {
     }
 
     /// `try_validate` refuses zero rates and sizes, a hop past `n_fft`, an
-    /// `f_max` past Nyquist and an `f_min` at or past `f_max`, each as an
-    /// `Illegal` with a `ConstraintError` cause.
+    /// `f_max` past Nyquist and an `f_min` at or past `f_max`, each as a
+    /// `Constraint` with a `ConstraintError` cause.
     #[test]
     fn test_validation_rejects_bad_geometry() {
         let base = PerceptiveAudioConverterConfig::default;
@@ -1464,7 +1464,7 @@ mod tests {
             base().with_f_min(8000.0),
             base().with_f_min(9000.0).with_f_max(Some(8000.0)),
         ] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .has_cause::<ConstraintError>()
                 .assert_err(&bad.try_validate());
         }
@@ -1498,7 +1498,7 @@ mod tests {
         opts.try_validate().unwrap();
 
         let bank = opts.try_to_filterbank_vec();
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("covers no rfft bin")
             .frame_contains("mel filterbank")
             .assert_err(&bank);
@@ -1594,7 +1594,7 @@ mod tests {
 
         // Scalar geometry.
         let bad = PerceptiveAudioConverterConfig::default().with_hop(0);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .has_cause::<ConstraintError>()
             .assert_err(&ModuleInit::<PerceptiveAudioConverter>::try_init(
                 &bad, &device,
@@ -1604,7 +1604,7 @@ mod tests {
         let empty_rows = PerceptiveAudioConverterConfig::default()
             .with_n_fft(256)
             .with_n_mels(128);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("covers no rfft bin")
             .assert_err(&ModuleInit::<PerceptiveAudioConverter>::try_init(
                 &empty_rows,

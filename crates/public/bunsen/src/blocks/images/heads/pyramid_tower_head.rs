@@ -134,7 +134,7 @@ impl PyramidTowerHeadConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause naming the set and tower.
     pub fn try_validate(&self) -> BunsenResult<()> {
         if self.in_channels.is_empty() {
@@ -378,21 +378,21 @@ mod tests {
     }
 
     /// No levels, no sets, a repeated name, a missing tower, a tower on the
-    /// wrong channels and a striding tower are `Illegal`.
+    /// wrong channels and a striding tower are `Constraint`.
     #[test]
     fn test_illegal() {
         let head = |sets| PyramidTowerHeadConfig::new(vec![4, 6], sets);
-        ErrorMatcher::illegal()
-            .constraint("PyramidTowerHeadConfig", "in_channels")
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidTowerHeadConfig", "in_channels")
             .assert_err(&PyramidTowerHeadConfig::new(vec![], vec![set("boxes", 8)]).try_validate());
-        ErrorMatcher::illegal()
-            .constraint("PyramidTowerHeadConfig", "sets")
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidTowerHeadConfig", "sets")
             .assert_err(&head(vec![]).try_validate());
-        ErrorMatcher::illegal()
-            .constraint("PyramidTowerHeadConfig", "sets[1].name")
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidTowerHeadConfig", "sets[1].name")
             .assert_err(&head(vec![set("boxes", 8), set("boxes", 3)]).try_validate());
-        ErrorMatcher::illegal()
-            .constraint("PyramidTowerHeadConfig", "sets[0].towers")
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidTowerHeadConfig", "sets[0].towers")
             .assert_err(
                 &head(vec![PyramidTowerSetConfig::new(
                     "boxes".to_string(),
@@ -400,8 +400,8 @@ mod tests {
                 )])
                 .try_validate(),
             );
-        ErrorMatcher::illegal()
-            .constraint("PyramidTowerHeadConfig", "sets[0].towers[1]")
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidTowerHeadConfig", "sets[0].towers[1]")
             .assert_err(
                 &head(vec![PyramidTowerSetConfig::new(
                     "boxes".to_string(),
@@ -409,8 +409,8 @@ mod tests {
                 )])
                 .try_validate(),
             );
-        ErrorMatcher::illegal()
-            .constraint("PyramidTowerHeadConfig", "sets[0].towers[0]")
+        ErrorMatcher::constraint()
+            .constraint_on("PyramidTowerHeadConfig", "sets[0].towers[0]")
             .assert_err(
                 &head(vec![PyramidTowerSetConfig::new(
                     "boxes".to_string(),

@@ -14,8 +14,9 @@ use serde_json::Value;
 use crate::{
     data::catalog::presets::PresetSelection,
     errors::{
+        BunsenBlame,
         BunsenError,
-        BunsenErrorKind,
+        BunsenErrorCategory,
         BunsenResult,
         ParseError,
     },
@@ -71,19 +72,20 @@ impl LookupExpr {
     /// Splits `spec` into its name, box and patch.
     ///
     /// # Errors
-    /// [`Policy`](BunsenErrorKind::Policy), with a [`ParseError`] cause, for
-    /// an expression that does not split: no name, a name holding whitespace
-    /// or a closing bracket, an unclosed or empty box, a box entry outside the
-    /// preset alphabet, a patch that is not a YAML mapping, or anything after
-    /// the box that is not a patch.
+    /// [`Constraint`](BunsenErrorCategory::Constraint)/[`User`](BunsenBlame::User),
+    /// with a [`ParseError`] cause, for an expression that does not split: no
+    /// name, a name holding whitespace or a closing bracket, an unclosed or
+    /// empty box, a box entry outside the preset alphabet, a patch that is not
+    /// a YAML mapping, or anything after the box that is not a patch.
     pub fn parse(spec: &str) -> BunsenResult<Self> {
         let fail = |why: String| {
             BunsenError::from_cause(
-                BunsenErrorKind::Policy,
+                BunsenErrorCategory::Constraint,
                 ParseError::new("lookup expression")
                     .input(spec)
                     .because(why),
             )
+            .with_blame(BunsenBlame::User)
         };
 
         let text = spec.trim();
@@ -304,13 +306,15 @@ mod tests {
         spec: &str,
         reason: &str,
     ) {
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .has_cause::<ParseError>()
             .message_contains(reason)
             .assert_err(&LookupExpr::parse(spec));
     }
 
-    /// Each malformed expression is a `Policy` refusal caused by a `ParseError`
+    /// Each malformed expression is a `Constraint` refusal, blamed on the user,
+    /// caused by a `ParseError`
     /// giving the reason: no name, whitespace, a stray or unclosed bracket, an
     /// empty box, a bad preset name, text after the box, or a patch that is not
     /// YAML.

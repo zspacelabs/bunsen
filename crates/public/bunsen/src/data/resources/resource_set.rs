@@ -30,7 +30,7 @@ use crate::{
     },
     errors::{
         BunsenError,
-        BunsenErrorKind,
+        BunsenErrorCategory,
         BunsenResult,
         LookupError,
         ResultContext,
@@ -221,7 +221,7 @@ impl ResourceSet {
     /// The resource called `key`.
     ///
     /// # Errors
-    /// [`Lookup`](BunsenErrorKind::Lookup), with a [`LookupError`] naming the
+    /// [`Absent`](BunsenErrorCategory::Absent), with a [`LookupError`] naming the
     /// keys there are, under a frame naming the resource set.
     pub fn try_get(
         &self,
@@ -250,14 +250,14 @@ impl ResourceSet {
     /// sits under its own key.
     ///
     /// # Errors
-    /// [`Illegal`](BunsenErrorKind::Illegal) naming the first problem,
+    /// [`Constraint`](BunsenErrorCategory::Constraint) naming the first problem,
     /// under a frame naming the resource set: a resource filed under a key
     /// not its own, or one that does not [validate](Resource::validate). The
     /// resource set is declared wrong.
     pub fn validate(&self) -> BunsenResult<()> {
         for (key, resource) in &self.resources {
             if key != &resource.slot {
-                return Err(BunsenError::illegal(format!(
+                return Err(BunsenError::constraint(format!(
                     "resource {:?} is filed under {key:?}",
                     resource.slot
                 ))
@@ -272,7 +272,7 @@ impl ResourceSet {
     /// resource set's name and listing fields.
     ///
     /// # Errors
-    /// Under [`Fuse::Strict`], [`Illegal`](BunsenErrorKind::Illegal), with a
+    /// Under [`Fuse::Strict`], [`Constraint`](BunsenErrorCategory::Constraint), with a
     /// [`LookupError`] for the key in both, under a frame naming the resource
     /// sets: the resource sets were authored to be disjoint.
     pub fn fuse(
@@ -283,7 +283,7 @@ impl ResourceSet {
         for (key, resource) in other.resources {
             if how == Fuse::Strict && self.resources.contains_key(&key) {
                 return Err(BunsenError::from_cause(
-                    BunsenErrorKind::Illegal,
+                    BunsenErrorCategory::Constraint,
                     LookupError::duplicate("resource", key),
                 )
                 .context(format!("fusing {} into {}", other.name, self.name)));
@@ -300,7 +300,7 @@ impl ResourceSet {
     ///
     /// # Errors
     /// As [`try_get`](Self::try_get) for a key the resource set lacks;
-    /// [`Illegal`](BunsenErrorKind::Illegal), under a frame naming the resource
+    /// [`Constraint`](BunsenErrorCategory::Constraint), under a frame naming the resource
     /// set, when a path's file name is not the resource's.
     pub fn with_local_files(
         mut self,
@@ -311,7 +311,7 @@ impl ResourceSet {
             let resource = self.try_get(key)?;
             let file_name = path.file_name().map(|n| n.to_string_lossy().into_owned());
             if file_name.as_deref() != Some(resource.file.as_str()) {
-                return Err(BunsenError::illegal(format!(
+                return Err(BunsenError::constraint(format!(
                     "{key} is {}, and {} is not it",
                     resource.file,
                     path.display()
@@ -376,14 +376,14 @@ mod tests {
     #[test]
     fn test_with_local_files_checks_names() {
         let map = checkpoint().fuse(vocabulary(), Fuse::Strict).unwrap();
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("tiny.en.pt")
             .message_contains("other.pt")
             .assert_err(
                 &map.clone()
                     .with_local_files("bundled", &[("checkpoint", Path::new("/x/other.pt"))]),
             );
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .has_cause::<LookupError>()
             .assert_err(
                 &map.with_local_files("bundled", &[("config", Path::new("/x/config.json"))]),
@@ -480,7 +480,7 @@ mod tests {
             sharded.try_get_checkpoint("checkpoint").unwrap().slot,
             "checkpoint.index"
         );
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .assert_err(&ResourceSet::new("none").try_get_checkpoint("checkpoint"));
     }
 
@@ -556,7 +556,7 @@ mod tests {
         );
         fused.validate().unwrap();
 
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_eq("duplicate resource \"checkpoint\"")
             .frame_contains("fusing a/tiny.en.pt into a/tiny.en.pt")
             .cause(predicate(
@@ -593,14 +593,14 @@ mod tests {
         overlaid.validate().unwrap();
     }
 
-    /// A given set holds the one resource; a lookup of another key is a
-    /// `Lookup` naming the set and the keys there are.
+    /// A given set holds the one resource; a lookup of another key is an
+    /// `Absent` naming the set and the keys there are.
     #[test]
     fn test_given_lookup() {
         let map = ResourceSet::given("flags", "checkpoint", "/models/my.pt");
         assert_eq!(map.keys(), ["checkpoint"]);
         assert_eq!(map.try_get("checkpoint").unwrap().file, "my.pt");
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .display(text::eq(
                 "flags: no resource \"vocabulary\"; there are: checkpoint",
             ))
@@ -626,7 +626,7 @@ mod tests {
     fn test_empty_set() {
         let empty = ResourceSet::new("empty");
         assert!(empty.is_empty());
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .display(text::eq("empty: no resource \"x\""))
             .assert_err(&empty.try_get("x"));
         empty.validate().unwrap();
@@ -642,7 +642,7 @@ mod tests {
             "vocabulary".to_string(),
             Resource::given("checkpoint", "/x.pt"),
         );
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .display(text::eq(
                 "m: resource \"checkpoint\" is filed under \"vocabulary\"",
             ))
@@ -655,7 +655,7 @@ mod tests {
             .unwrap()
             .sources
             .clear();
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .display(text::eq(
                 "m: checkpoint: Resource.sources: must not be zero or empty",
             ))

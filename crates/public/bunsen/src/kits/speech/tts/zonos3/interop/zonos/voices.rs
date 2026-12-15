@@ -55,20 +55,19 @@ impl Zonos3VoiceInfoMirror {
 /// The voices a `voices.json` describes, by name.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for
 /// a document that is not a map of names to voice descriptions.
 pub fn zonos3_voice_info_from_str(
     json: &str
 ) -> BunsenResult<BTreeMap<String, Zonos3VoiceInfoMirror>> {
-    serde_json::from_str(json)
-        .map_err(|e| BunsenError::invalid_resource(format!("a voices.json: {e}")))
+    serde_json::from_str(json).map_err(|e| BunsenError::malformed(format!("a voices.json: {e}")))
 }
 
 /// Attaches what `info` says to the `voices` it names; a voice it does not
 /// name keeps none.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for
 /// a description of a voice there is not: the two files disagree.
 pub fn with_zonos3_voice_info(
     voices: &mut BTreeMap<String, Zonos3Voice>,
@@ -76,7 +75,7 @@ pub fn with_zonos3_voice_info(
 ) -> BunsenResult<()> {
     for (name, info) in info {
         let voice = voices.get_mut(&name).ok_or_else(|| {
-            BunsenError::invalid_resource(format!("voices.json describes {name}, not a voice"))
+            BunsenError::malformed(format!("voices.json describes {name}, not a voice"))
         })?;
         voice.info = Some(info.voice_info(&name));
     }
@@ -101,7 +100,7 @@ mod tests {
     /// `with_zonos3_voice_info` describes each voice it names (style, gender,
     /// language as description), leaves the others undescribed, keeps a null
     /// style as none, and refuses info for a voice that does not exist; a voice
-    /// info file that is not a map is `InvalidResource`.
+    /// info file that is not a map is `Malformed`.
     #[test]
     fn test_voice_info() {
         let mut voices =
@@ -131,7 +130,7 @@ mod tests {
 
         let mut stray = info;
         stray.insert("Cy".into(), stray["Ada"].clone());
-        ErrorMatcher::invalid_resource().assert_err(&with_zonos3_voice_info(&mut voices, stray));
-        ErrorMatcher::invalid_resource().assert_err(&zonos3_voice_info_from_str("[]"));
+        ErrorMatcher::malformed().assert_err(&with_zonos3_voice_info(&mut voices, stray));
+        ErrorMatcher::malformed().assert_err(&zonos3_voice_info_from_str("[]"));
     }
 }

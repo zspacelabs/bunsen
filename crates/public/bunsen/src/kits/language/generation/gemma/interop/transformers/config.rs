@@ -47,9 +47,9 @@ enum Generation {
 /// global table).
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
 /// naming the field, when the file lacks one or does not parse;
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// field and its value, for a model bunsen's Gemma is not.
 pub fn gemma_config(c: &TransformersConfigJson) -> BunsenResult<GemmaContractConfig> {
     let root = c.clone();

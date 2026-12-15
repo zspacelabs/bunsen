@@ -128,7 +128,7 @@ impl SileroVadContextConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, when `context_size` is 0, as
     /// [`default_context_size`](Self::default_context_size) gives below
     /// 250 Hz. Upstream always prefixes a tail; for no context at all, run
@@ -208,7 +208,7 @@ mod tests {
             SileroVadContextConfig::new(0),
         ] {
             assert_eq!(cfg.context_size(), 0);
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .has_cause::<ConstraintError>()
                 .assert_err(&cfg.try_init(&vad_at(cfg.sample_rate), &device));
         }

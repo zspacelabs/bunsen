@@ -130,7 +130,7 @@ impl From<RmsNormConfig> for BunsenNormalizationConfig {
 ///
 /// # Errors
 ///
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a group norm
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a group norm
 /// whose channels don't split into its groups.
 impl ModuleInit<BunsenNormalization> for BunsenNormalizationConfig {
     fn try_init(
@@ -245,7 +245,7 @@ impl BunsenNormalizationConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, for a [`Last`](NormAxis::Last) norm
     /// ([`Layer`](Self::Layer), [`Rms`](Self::Rms)): its channels-first form is
     /// [`ChannelLayer`](Self::ChannelLayer) or [`ChannelRms`](Self::ChannelRms).
@@ -659,7 +659,8 @@ mod tests {
             BunsenNormalizationConfig::from(LayerNormConfig::new(4)),
             RmsNormConfig::new(4).into(),
         ] {
-            ErrorMatcher::illegal().assert_err(&config.try_check_channels_first("Owner", "norm"));
+            ErrorMatcher::constraint()
+                .assert_err(&config.try_check_channels_first("Owner", "norm"));
         }
     }
 
@@ -756,8 +757,8 @@ mod tests {
         let odd: BunsenResult<BunsenNormalization> = BunsenNormalizationConfig::from(config)
             .with_num_features(5)
             .try_init(&device);
-        ErrorMatcher::illegal()
-            .constraint("GroupNormConfig", "num_channels")
+        ErrorMatcher::constraint()
+            .constraint_on("GroupNormConfig", "num_channels")
             .message_contains("5 is not a multiple of num_groups (2)")
             .assert_err(&odd);
     }

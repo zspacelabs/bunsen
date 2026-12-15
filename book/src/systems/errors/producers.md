@@ -6,43 +6,47 @@ and cause type does is in the
 [`bunsen::errors`](bunsen::errors#building-an-error) docs. This chapter is
 about the decisions those calls encode.
 
-## Choose the kind by who has to change
+## Choose the category by what happened
 
-The kind answers one question: who or what has to change for the operation
-to succeed? The [`errors` docs](bunsen::errors#which-kind) ask it as an
-ordered list:
+The category answers one question: what happened? The
+[`errors` docs](bunsen::errors#categories-and-blame) list the categories and
+how to choose between them:
 
-1. If the **code** has to change, the kind is `Illegal`, or `Internal` when
-   the code at fault is bunsen's own.
-2. If the **request or its settings** have to change, the kind is `Policy`.
-3. Otherwise the **world** disagrees: `Lookup` (a key did not resolve),
-   `Unavailable` (not now), or `InvalidResource` (present, but wrong).
+- a stated rule broke: `Constraint`; an internal assumption broke:
+  `Invariant`;
+- a setting forbids it: `Refused`; a check against an expectation differs:
+  `Mismatch`;
+- a key did not resolve: `Absent`; present, but not what was expected:
+  `Malformed`; not reachable now: `Transient`;
+- a valid request this code or build does not do: `Unsupported`; the host
+  failed: `Sys`.
 
-`Unsupported`, `Sys` and the `Other` bail-out cover what is left.
+`Other` is the bail-out for a foreign error whose meaning cannot be seen.
 
-### Locality, and why blame is not final
+## Blame: who has to change
 
-The hard case is the boundary between `Illegal` and `Policy`, because the
-same check can be either. A config whose fields disagree is a bug when a
-program built it, and a bad setting when it was read from a file. The
-function that checks the config cannot know which.
+Each category has a default blame, which its constructor gives: a
+`Constraint` is the caller's, an `Invariant` bunsen's, a `Refused` or an
+`Absent` the user's, a `Mismatch` or a `Malformed` the resource's, a
+`Transient` or a `Sys` the environment's. A site that knows better states it
+with [`with_blame`](bunsen::errors::BunsenError::with_blame): a binary that
+checks a flag raises its `Constraint` blamed on the `User`.
 
-The rule is **locality**:
+### Why blame is often set later
 
-- a rule documented by the function that checks it (in its `# Errors` or
-  `# Panics`) is `Illegal` when broken;
-- a rule set elsewhere, which this function only enforces, is `Policy`.
+The same check can be anyone's fault. A config whose fields disagree is a bug
+when a program built it, and a bad setting when it was read from a file. The
+function that checks the config cannot know which, so it raises a
+`Constraint` with its default `Caller` blame: the rule is its own.
 
-So the checking function reports `Illegal`, because the rule is its own.
 The code that read the config from outside the program is an *input
-boundary*, and it re-marks what comes back with `as_policy`. A handful of
-boundaries do this: loaders, command-line parsers, deserializers. The
-alternative would be to make every check guess where its input came from.
-
-Rules also move. A policy that becomes part of an API's documented contract
-turns `Illegal`, and a refusal that turns out to mean "not yet" turns
-`Unavailable`. Pick the kind that is true today. Re-marking exists because
-the answer depends on the caller.
+boundary*, and it passes the blame on with
+[`blame_passed(BunsenBlame::User)`](bunsen::errors::BunsenError::blame_passed).
+A handful of boundaries do this: loaders, command-line parsers,
+deserializers. `blame_passed` changes only a `Caller` or `Unknown` blame, so
+a bug of bunsen's own, or a failure of the world, keeps its blame through any
+boundary. The alternative would be to make every check guess where its input
+came from.
 
 ## One line, then the evidence
 
@@ -68,9 +72,9 @@ the text:
   The four "no such X; there are: ..." messages in the crate all come from
   it.
 - Text that did not parse is a [`ParseError`](bunsen::errors::ParseError),
-  and the site chooses the kind by where the text came from: outside data
-  gives `InvalidResource`, a request gives `Policy`, and the program's own
-  text gives `Illegal`.
+  and the site chooses the category by where the text came from: outside
+  data gives `Malformed`, and a request or the program's own text gives a
+  `Constraint`, blamed on the user or the caller.
 - A foreign error stays the cause. Do not format it into the message. An
   `io::Error` goes through [`sys_at`](bunsen::errors::sys_at), which also
   names the path. There is deliberately no `From<io::Error>`, because a bare
@@ -83,17 +87,18 @@ own cause type. The [complex handlers](./handlers.md) chapter covers that.
 
 A function that calls another and passes its error up adds a frame with
 [`ResultContext`](bunsen::errors::ResultContext). It never rebuilds the
-error with a longer message. Rebuilding loses the kind, unless every
-variant is copied by hand, and loses the cause in any case. A specialist
+error with a longer message. Rebuilding loses the category and blame, unless
+they are copied by hand, and loses the cause in any case. A specialist
 further up then cannot find what it is looking for.
 
 ## Document it, and test it
 
-A `try_x` function's `# Errors` section names each kind it returns and when,
-and the cause type where a caller may want it.
+A `try_x` function's `# Errors` section names each category it returns and
+when, and the cause type where a caller may want it.
 [STYLE.md](https://github.com/zspacelabs/bunsen/blob/main/STYLE.md#errors-try_x-and-x)
 sets the rule. Its `x` twin panics with the report.
 
-Each kind a function documents gets a test that names it, with
-[`ErrorMatcher`](bunsen::errors::testing::ErrorMatcher): the kind, plus the
-one phrase or cause field the test is about.
+Each category a function documents gets a test that names it, with
+[`ErrorMatcher`](bunsen::errors::testing::ErrorMatcher): the category, the
+blame where the test is about it, plus the one phrase or cause field the test
+is about.

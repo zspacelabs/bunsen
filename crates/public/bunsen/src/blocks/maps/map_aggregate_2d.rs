@@ -69,7 +69,7 @@ pub trait MapAggregate2dMeta {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if the input has
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if the input has
     /// no legal output.
     fn try_output_resolution(
         &self,
@@ -218,7 +218,7 @@ impl MapAggregate2dConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, naming the field.
     pub fn try_validate(&self) -> BunsenResult<()> {
         const OWNER: &str = "MapAggregate2dConfig";
@@ -617,19 +617,19 @@ mod tests {
     }
 
     /// An odd split, mismatched projections, a chain on the wrong channels,
-    /// a striding chain and a fuse on the wrong channels are `Illegal`.
+    /// a striding chain and a fuse on the wrong channels are `Constraint`.
     #[test]
     fn test_illegal_shapes() {
         let chain = || MapSeq2dConfig::new(vec![pair(4, 4)]);
         let halves = |out: usize| MapAggregateEntryConfig::Halves(conv([6, out], 1));
 
-        ErrorMatcher::illegal()
-            .constraint("MapAggregate2dConfig", "entry")
+        ErrorMatcher::constraint()
+            .constraint_on("MapAggregate2dConfig", "entry")
             .assert_err(
                 &MapAggregate2dConfig::new(halves(7), chain(), conv([11, 5], 1)).try_validate(),
             );
-        ErrorMatcher::illegal()
-            .constraint("MapAggregate2dConfig", "entry")
+        ErrorMatcher::constraint()
+            .constraint_on("MapAggregate2dConfig", "entry")
             .assert_err(
                 &MapAggregate2dConfig::new(
                     MapAggregateEntryConfig::Projections(MapAggregateProjectionsConfig::new(
@@ -641,24 +641,24 @@ mod tests {
                 )
                 .try_validate(),
             );
-        ErrorMatcher::illegal()
-            .constraint("MapAggregate2dConfig", "chain")
+        ErrorMatcher::constraint()
+            .constraint_on("MapAggregate2dConfig", "chain")
             .assert_err(
                 &MapAggregate2dConfig::new(halves(6), chain(), conv([9, 5], 1)).try_validate(),
             );
         let strided = MapSeq2dConfig::new(vec![MapStep2dConfig::MaxPool(
             MaxPool2dConfig::new([2, 2]).with_strides([2, 2]),
         )]);
-        ErrorMatcher::illegal()
-            .constraint("MapAggregate2dConfig", "chain")
+        ErrorMatcher::constraint()
+            .constraint_on("MapAggregate2dConfig", "chain")
             .assert_err(
                 &MapAggregate2dConfig::new(halves(8), strided, conv([12, 5], 1)).try_validate(),
             );
         let err = MapAggregate2dConfig::new(halves(8), chain(), conv([10, 5], 1))
             .try_validate()
             .unwrap_err();
-        ErrorMatcher::illegal()
-            .constraint("MapAggregate2dConfig", "fuse")
+        ErrorMatcher::constraint()
+            .constraint_on("MapAggregate2dConfig", "fuse")
             .assert(&err);
         assert!(err.to_string().contains("12"), "{err}");
     }

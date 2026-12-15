@@ -31,6 +31,7 @@ use crate::{
         },
     },
     errors::{
+        BunsenBlame,
         BunsenResult,
         ResultContext,
     },
@@ -125,9 +126,11 @@ impl<H: ConstructInit> DeferredBuild<H> {
     ///
     /// # Errors
     /// As [`ConstructInit::plan`], under a frame naming the kit and the model.
-    /// The model is the caller's input: an
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) error it causes
-    /// is re-marked [`Policy`](crate::errors::BunsenErrorKind::Policy).
+    /// The model is the caller's input: an error it causes blamed on the
+    /// caller has its blame passed to the
+    /// [`User`](crate::errors::BunsenBlame::User)
+    /// ([`blame_passed`](crate::errors::BunsenError::blame_passed)); bunsen's
+    /// own bugs keep theirs.
     pub fn plan(
         &self,
         cache: &ResourceCache,
@@ -135,7 +138,7 @@ impl<H: ConstructInit> DeferredBuild<H> {
         self.config
             .plan(&self.model, cache)
             .with_context(|| format!("planning {} {:?}", H::KIT, self.id()))
-            .as_policy()
+            .blame_passed(BunsenBlame::User)
     }
 
     /// Loads: [`ConstructInit::plan`], [`ResourceCache::load`],
@@ -146,9 +149,11 @@ impl<H: ConstructInit> DeferredBuild<H> {
     /// # Errors
     /// As [`ConstructInit::plan`], [`ResourceCache::load`] and
     /// [`ConstructInit::try_init`], under a frame naming the kit and the
-    /// model. The model and its files are the caller's input: an
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) error they cause
-    /// is re-marked [`Policy`](crate::errors::BunsenErrorKind::Policy).
+    /// model. The model and its files are the caller's input: an error they
+    /// cause blamed on the caller has its blame passed to the
+    /// [`User`](crate::errors::BunsenBlame::User)
+    /// ([`blame_passed`](crate::errors::BunsenError::blame_passed)); bunsen's
+    /// own bugs keep theirs.
     pub fn load(
         &self,
         cache: &ResourceCache,
@@ -207,7 +212,7 @@ impl<H: ConstructInit> DeferredBuild<H> {
         };
         load()
             .with_context(|| format!("loading {} {:?}", H::KIT, self.id()))
-            .as_policy()
+            .blame_passed(BunsenBlame::User)
     }
 }
 
@@ -475,7 +480,7 @@ mod tests {
         let named = DeferredBuild::<CheckpointPath>::new(named()).unwrap();
         assert_eq!(named.id(), "catalog:a/small");
         assert_eq!(named.status(&cache)["checkpoint"], CacheStatus::Remote);
-        ErrorMatcher::policy()
+        ErrorMatcher::refused()
             .frame_contains("loading kit \"catalog:a/small\"")
             .message_contains("the cache is offline")
             .assert_err(&named.load(
@@ -665,7 +670,7 @@ mod tests {
             "converted: w1",
             "no fetch: the cache is offline"
         );
-        ErrorMatcher::policy()
+        ErrorMatcher::refused()
             .message_contains("the cache is offline")
             .assert_err(&load(&off));
     }

@@ -106,7 +106,7 @@ impl<E: AsrEngine> AsrStreamDriver<E> {
     ///
     /// # Errors
     /// As the engine's decode;
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, when it returns other than one decode per
     /// request.
     fn decode(
@@ -443,14 +443,14 @@ impl<E: AsrEngine> AsrStreamContext<E> {
     /// [`AsrStreamDriver::advance_ready`] across many streams.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) after the stream
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) after the stream
     /// has ended; as the engine's front end.
     pub fn write(
         &mut self,
         samples: &[f32],
     ) -> BunsenResult<()> {
         if self.finished {
-            return Err(BunsenError::illegal(
+            return Err(BunsenError::constraint(
                 "the stream has ended; nothing more can be fed",
             ));
         }
@@ -481,7 +481,7 @@ impl<E: AsrEngine> AsrStreamContext<E> {
     ///
     /// # Errors
     /// As the engine's decode, and its text;
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, when the engine returns other than one
     /// decode per request.
     pub fn read(&mut self) -> BunsenResult<Vec<TranscriptEvent>> {
@@ -1688,7 +1688,7 @@ mod tests {
     }
 
     /// `with_speakers` refuses a speaker model at another sample rate than the
-    /// engine's as `Illegal`, naming `sample_rate`.
+    /// engine's as `Constraint`, naming `sample_rate`.
     #[test]
     fn test_speakers_must_share_the_rate() {
         #[derive(Debug)]
@@ -1711,7 +1711,7 @@ mod tests {
             }
         }
         let driver = driver(ToyEngine::new(None), EmissionPolicy::offline());
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("sample_rate")
             .assert_err(&driver.with_speakers(
                 Arc::new(Elsewhere),
@@ -1757,7 +1757,7 @@ mod tests {
 
         // Alone, the one request gets no decode.
         let mut ctx = open(&driver);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("AsrEngine::decode")
             .assert_err(&ctx.write_read(&ramp(40)));
 
@@ -1767,7 +1767,7 @@ mod tests {
         for ctx in &mut contexts {
             ctx.write(&ramp(40)).unwrap();
         }
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("AsrEngine::decode")
             .assert_err(&driver.advance_ready(&mut contexts));
     }
@@ -1783,7 +1783,7 @@ mod tests {
             triggers: DecodeTriggers::new().with_window_full(false),
             ..EmissionPolicy::offline()
         };
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("nothing would ever decode")
             .assert_err(&AsrStreamDriver::new(engine.clone(), never));
 
@@ -1793,13 +1793,13 @@ mod tests {
                 .with_interval(Some(Duration::ZERO)),
             ..EmissionPolicy::conservative()
         };
-        ErrorMatcher::illegal().assert_err(&AsrStreamDriver::new(engine.clone(), zero));
+        ErrorMatcher::constraint().assert_err(&AsrStreamDriver::new(engine.clone(), zero));
 
         let ungated = EmissionPolicy {
             triggers: DecodeTriggers::new().with_interval(Some(Duration::from_millis(60))),
             ..EmissionPolicy::offline()
         };
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("endpoint")
             .assert_err(&AsrStreamDriver::new(engine.clone(), ungated));
 
@@ -1813,21 +1813,21 @@ mod tests {
 
         // Endpoints without a VAD; a clock at another rate.
         let bare = AsrStreamDriver::new(engine.clone(), EmissionPolicy::conservative()).unwrap();
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("with_vad")
             .assert_err(&bare.new_context(StreamClock::uniform(RATE), LevelPolicy::PerWindow));
         let offline = AsrStreamDriver::new(engine.clone(), EmissionPolicy::offline()).unwrap();
-        ErrorMatcher::illegal().assert_err(
+        ErrorMatcher::constraint().assert_err(
             &offline.new_context(StreamClock::uniform(RATE * 2), LevelPolicy::PerWindow),
         );
 
         // A filter at another rate, or another chunk.
-        ErrorMatcher::illegal().assert_err(
+        ErrorMatcher::constraint().assert_err(
             &offline
                 .clone()
                 .with_vad(Arc::new(EnergyVad), gate().with_sample_rate(RATE * 2)),
         );
-        ErrorMatcher::illegal().assert_err(&offline.clone().with_vad(
+        ErrorMatcher::constraint().assert_err(&offline.clone().with_vad(
             Arc::new(EnergyVad),
             gate().with_samples_per_chunk(CHUNK * 2),
         ));
@@ -1836,7 +1836,7 @@ mod tests {
         let mut ctx = open(&offline);
         ctx.end_read().unwrap();
         assert!(ctx.end_read().unwrap().is_empty());
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("the stream has ended")
             .assert_err(&ctx.write(&[0.0; 4]));
     }

@@ -67,7 +67,7 @@ impl ToStructureConfig for CaiTContractConfig {
     /// # Errors
     ///
     /// As the `ViT`'s lowering;
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a `ViT` with
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a `ViT` with
     /// no class token, with prefix tokens past it, with no final norm, or
     /// whose pool normalises (`fc_norm`): the tail brings the class token and
     /// the final norm.
@@ -179,7 +179,7 @@ mod tests {
     }
 
     /// The tail brings the class token and the final norm: a `ViT` without
-    /// them, or with other prefix tokens or a pool's norm, is `Illegal`.
+    /// them, or with other prefix tokens or a pool's norm, is `Constraint`.
     #[test]
     fn test_refusals() {
         for (vit, field) in [
@@ -196,12 +196,12 @@ mod tests {
                 "vit.final_norm",
             ),
         ] {
-            ErrorMatcher::illegal()
-                .constraint("CaiTContractConfig", field)
+            ErrorMatcher::constraint()
+                .constraint_on("CaiTContractConfig", field)
                 .assert_err(&CaiTContractConfig::new(vit).try_to_structure());
         }
-        ErrorMatcher::illegal()
-            .constraint("CaiTContractConfig", "class_depth")
+        ErrorMatcher::constraint()
+            .constraint_on("CaiTContractConfig", "class_depth")
             .assert_err(
                 &CaiTContractConfig::new(tiny())
                     .with_class_depth(0)

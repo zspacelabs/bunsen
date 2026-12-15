@@ -25,9 +25,9 @@ impl TransformersConfigJson {
     /// [`RopeScaling::yarn_mscale`] of the factor).
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// naming a field that is missing or does not parse;
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for
     /// another rope type.
     pub fn rope(
         &self,
@@ -137,7 +137,7 @@ mod tests {
 
     /// A default base stands in for an absent `rope_theta`, beside a
     /// `rope_scaling` or none (Llama 2's `"rope_scaling": null`), and only
-    /// then; without a default, an absent base is `InvalidResource`.
+    /// then; without a default, an absent base is `Malformed`.
     #[test]
     fn test_default_theta() {
         let read = |json: &str| {
@@ -155,7 +155,7 @@ mod tests {
             (10_000.0, RopeScaling::Linear { factor: 4.0 })
         );
         assert_eq!(read(r#"{"rope_theta": 5e5}"#).0, 5e5);
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("rope_theta")
             .assert_err(&rope(r#"{"rope_scaling": null}"#, None));
     }
@@ -189,7 +189,7 @@ mod tests {
             .unwrap(),
             (500_000.0, llama3)
         );
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("original_max_position_embeddings")
             .assert_err(&rope(
                 r#"{"rope_theta": 1.0, "rope_scaling": {"rope_type": "llama3", "factor": 8.0,

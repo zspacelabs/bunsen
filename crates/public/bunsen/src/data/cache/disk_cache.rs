@@ -31,7 +31,7 @@ use crate::{
         file_name_from_url,
     },
     errors::{
-        BunsenErrorKind,
+        BunsenErrorCategory,
         ConstraintError,
         Multiple,
         ResultContext,
@@ -171,14 +171,14 @@ impl BunsenDiskCache {
     /// Constructs a new [`BunsenDiskCache`].
     ///
     /// # Errors
-    /// [`Policy`](crate::errors::BunsenErrorKind::Policy) when a directory
+    /// [`Refused`](crate::errors::BunsenErrorCategory::Refused) when a directory
     /// cannot be resolved: no option, no environment variable, and no
     /// platform default. Setting either of the first two fixes it.
     pub fn new(options: BunsenDiskCacheOptions) -> BunsenResult<Self> {
         let cache_dir = BUNSEN_CACHE_CONFIG
             .resolve_cache_dir(options.cache_dir)
             .ok_or_else(|| {
-                BunsenError::policy(format!(
+                BunsenError::refused(format!(
                     "no cache directory: none was given, {BUNSEN_CACHE_DIR} is not set, and the platform has no default"
                 ))
             })?;
@@ -186,7 +186,7 @@ impl BunsenDiskCache {
         let data_dir = BUNSEN_CACHE_CONFIG
             .resolve_data_dir(options.data_dir)
             .ok_or_else(|| {
-                BunsenError::policy(format!(
+                BunsenError::refused(format!(
                     "no data directory: none was given, {BUNSEN_DATA_DIR} is not set, and the platform has no default"
                 ))
             })?;
@@ -290,9 +290,9 @@ impl BunsenDiskCache {
     /// Every attempt reports to the observer stack.
     ///
     /// A mirror is passed over when it fails in a way another mirror may
-    /// not: it is down ([`Unavailable`](BunsenErrorKind::Unavailable)), it
-    /// does not have the file or will not serve it (a
-    /// [`Lookup`](BunsenErrorKind::Lookup) of the URL), or it served bytes
+    /// not: it is down ([`Transient`](BunsenErrorCategory::Transient)), it
+    /// does not have the file or will not serve it (an
+    /// [`Absent`](BunsenErrorCategory::Absent) of the URL), or it served bytes
     /// that do not match the digest ([`FetchFailure::Digest`]). Any other
     /// failure, such as the local disk failing, stops the fetch: no other
     /// mirror would help. Nothing is retried;
@@ -300,13 +300,13 @@ impl BunsenDiskCache {
     /// a mirror that is down.
     ///
     /// # Errors
-    /// - [`Illegal`](BunsenErrorKind::Illegal), with a [`ConstraintError`]
-    ///   cause, with no URL at all.
+    /// - [`Constraint`](BunsenErrorCategory::Constraint), with a
+    ///   [`ConstraintError`] cause, with no URL at all.
     /// - The error that stopped the fetch, as [`fetch_file`](super::fetch_file)
     ///   returns it.
     /// - When every mirror failed: with one URL, its error; with several, a
     ///   [`Multiple`] holding each mirror's error, labelled by its URL, whose
-    ///   kind comes from theirs (see [`Multiple::kind`]).
+    ///   category and blame come from theirs (see [`Multiple::pair`]).
     pub fn fetch_from_urls(
         &self,
         urls: &[&str],
@@ -320,8 +320,8 @@ impl BunsenDiskCache {
     /// down up to `retries` more times before passing it over: the retry
     /// count of a [`FetchPolicy`](super::FetchPolicy).
     ///
-    /// Only a failure whose kind
-    /// [is retryable](BunsenErrorKind::is_retryable) is retried. Each retry
+    /// Only a failure that [is retryable](BunsenError::is_retryable) is
+    /// retried. Each retry
     /// first waits as long as the server's `Retry-After` asked, or else a
     /// backoff that doubles from 100 ms; either is capped at a minute.
     ///
@@ -363,7 +363,7 @@ impl BunsenDiskCache {
                     Ok(()) => return (Ok(()), attempts),
                     Err(error) => error,
                 };
-                if error.kind().is_retryable() && retried < retries {
+                if error.is_retryable() && retried < retries {
                     retried += 1;
                     thread::sleep(retry_delay(&error, retried));
                     continue;
@@ -371,9 +371,9 @@ impl BunsenDiskCache {
                 break error;
             };
             let failure = error.find::<FetchFailure>();
-            let next_mirror = error.kind().is_retryable()
+            let next_mirror = error.is_retryable()
                 || matches!(failure, Some(FetchFailure::Digest(_)))
-                || (error.kind() == BunsenErrorKind::Lookup && failure.is_some());
+                || (error.category() == BunsenErrorCategory::Absent && failure.is_some());
             if !next_mirror {
                 return (Err(error), attempts);
             }
@@ -415,7 +415,7 @@ impl BunsenDiskCache {
             return Err(ConstraintError::zero_or_empty("BunsenDiskCache", "urls").into());
         };
         let Some(file_name) = file_name_from_url(first) else {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "{first}: the URL names no file"
             )));
         };
@@ -425,7 +425,7 @@ impl BunsenDiskCache {
             return Ok(path);
         }
         if !download {
-            return Err(BunsenError::policy(format!(
+            return Err(BunsenError::refused(format!(
                 "{}: not cached, and downloads are off",
                 path.display()
             )));
@@ -456,13 +456,13 @@ impl BunsenDiskCache {
     ///   successfully downloaded.
     ///
     /// # Errors
-    /// * [`Policy`](BunsenErrorKind::Policy) if the file is not cached and
-    ///   `download` is `false`.
-    /// * [`Illegal`](BunsenErrorKind::Illegal) if there is no URL, or the first
-    ///   URL names no file.
+    /// * [`Refused`](BunsenErrorCategory::Refused) if the file is not cached
+    ///   and `download` is `false`.
+    /// * [`Constraint`](BunsenErrorCategory::Constraint) if there is no URL, or
+    ///   the first URL names no file.
     /// * Otherwise as [`fetch_from_urls`](Self::fetch_from_urls): a digest
-    ///   mismatch is [`InvalidResource`](BunsenErrorKind::InvalidResource), and
-    ///   with several URLs that all failed, the error is a [`Multiple`] of each
+    ///   mismatch is a [`Mismatch`](BunsenErrorCategory::Mismatch), and with
+    ///   several URLs that all failed, the error is a [`Multiple`] of each
     ///   URL's.
     pub fn load_cached_path<C, S>(
         &self,
@@ -787,7 +787,7 @@ mod tests {
 
             // Nothing on disk: neither finds anything, and downloads are off.
             let not_cached =
-                ErrorMatcher::policy().message_contains("not cached, and downloads are off");
+                ErrorMatcher::refused().message_contains("not cached, and downloads are off");
             not_cached.assert_err(&cache.load_data_path(&context, &urls, false, None));
             not_cached.assert_err(&cache.load_cached_path(&context, &urls, false, None));
 
@@ -862,7 +862,7 @@ mod tests {
         }
 
         /// A pinned file whose bytes do not match is refused, leaves nothing on
-        /// disk, and comes back `InvalidResource` when it was the only URL.
+        /// disk, and comes back a `Mismatch` when it was the only URL.
         #[test]
         fn test_load_cached_path_refuses_a_bad_digest() {
             let dir = tempfile::tempdir().unwrap();
@@ -872,7 +872,7 @@ mod tests {
             let url = serve_once("abc.bin", b"abd");
             let result = cache.load_cached_path(&["t"], &[url.as_str()], true, Some(ABC_SHA256));
 
-            ErrorMatcher::invalid_resource()
+            ErrorMatcher::mismatch()
                 .has_cause::<FetchFailure>()
                 .assert_err(&result);
             let path = cache.cache_path(&["t"], "abc.bin");
@@ -881,8 +881,8 @@ mod tests {
         }
 
         /// When every URL fails, the error holds each one's, labelled by its
-        /// URL, and takes its kind from theirs: two mirrors that are down are
-        /// `Unavailable`.
+        /// URL, and takes its category from theirs: two mirrors that are down
+        /// are `Transient`.
         #[test]
         fn test_load_cached_path_names_every_failed_url() {
             let dir = tempfile::tempdir().unwrap();
@@ -892,11 +892,11 @@ mod tests {
             let a = refused_url("abc.bin");
             let b = refused_url("abc.bin");
             let result = cache.load_cached_path(&["t"], &[a.as_str(), b.as_str()], true, None);
-            let down = || ErrorMatcher::unavailable().has_cause::<FetchFailure>();
-            ErrorMatcher::unavailable()
+            let down = || ErrorMatcher::transient().has_cause::<FetchFailure>();
+            ErrorMatcher::transient()
                 .message_contains("none of 2 mirrors could be fetched")
-                .details_contains(&format!("{a}: [Unavailable]"))
-                .details_contains(&format!("{b}: [Unavailable]"))
+                .details_contains(&format!("{a}: [Transient/Environment]"))
+                .details_contains(&format!("{b}: [Transient/Environment]"))
                 .member(0, down())
                 .member(1, down())
                 .assert_err(&result);
@@ -904,8 +904,8 @@ mod tests {
         }
 
         /// A mirror without the file (`404`) and one with the wrong bytes are
-        /// both passed over for the next; the aggregate holds both, and is a
-        /// `Lookup` after its first member.
+        /// both passed over for the next; the aggregate holds both, and is an
+        /// `Absent` after its first member.
         #[test]
         fn test_fetch_from_urls_passes_over_missing_and_corrupt_mirrors() {
             let dir = tempfile::tempdir().unwrap();
@@ -933,11 +933,11 @@ mod tests {
                 &dest,
                 Some(ABC_SHA256),
             );
-            ErrorMatcher::lookup()
-                .member(0, ErrorMatcher::lookup())
+            ErrorMatcher::absent()
+                .member(0, ErrorMatcher::absent())
                 .member(
                     1,
-                    ErrorMatcher::invalid_resource()
+                    ErrorMatcher::mismatch()
                         .cause(predicate("a digest failure", |f: &FetchFailure| {
                             matches!(f, FetchFailure::Digest(_))
                         })),
@@ -946,8 +946,8 @@ mod tests {
         }
 
         /// A failure no other mirror could help stops the loop: a destination
-        /// that is not a file path is `Illegal`, and the second mirror is not
-        /// tried.
+        /// that is not a file path is `Constraint`, and the second mirror is
+        /// not tried.
         #[test]
         fn test_fetch_from_urls_stops_on_a_failure_no_mirror_helps() {
             let dir = tempfile::tempdir().unwrap();
@@ -956,7 +956,7 @@ mod tests {
             let a = serve_once("abc.bin", b"abc");
             let b = serve_once("abc.bin", b"abc");
             let result = cache.fetch_mirrors(&[a.as_str(), b.as_str()], Path::new("/"), None, 0);
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains("not a file path")
                 .assert_err(&result.0);
             assert_eq!(result.1, 1, "one fetch was tried");
@@ -978,7 +978,7 @@ mod tests {
 
             let flaky = serve_flaky("abc.bin", b"abc", 1);
             let dest = cache.cache_path(&["t"], "abd.bin");
-            ErrorMatcher::unavailable().assert_err(&cache.fetch_from_urls(
+            ErrorMatcher::transient().assert_err(&cache.fetch_from_urls(
                 &[flaky.as_str()],
                 &dest,
                 None,
@@ -987,7 +987,7 @@ mod tests {
             // A 404 is not retried, whatever the budget.
             let missing = serve_status("abc.bin", 404);
             let (result, attempts) = cache.fetch_mirrors(&[missing.as_str()], &dest, None, 3);
-            ErrorMatcher::lookup().assert_err(&result);
+            ErrorMatcher::absent().assert_err(&result);
             assert_eq!(attempts, 1);
         }
 
@@ -1023,10 +1023,10 @@ mod tests {
 
             let result =
                 cache.load_cached_path(&["t"], &["https://example.invalid/dir/"], true, None);
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains("names no file")
                 .assert_err(&result);
-            let no_url = ErrorMatcher::illegal().has_cause::<ConstraintError>();
+            let no_url = ErrorMatcher::constraint().has_cause::<ConstraintError>();
             no_url.assert_err(&cache.load_cached_path::<&str, &str>(&["t"], &[], true, None));
             no_url.assert_err(&cache.fetch_from_urls(&[], Path::new("/d/f.bin"), None));
         }

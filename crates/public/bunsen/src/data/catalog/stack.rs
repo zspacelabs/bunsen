@@ -1907,7 +1907,10 @@ mod tests {
             lookup::LeafMatch,
             testing::fixtures,
         },
-        errors::testing::ErrorMatcher,
+        errors::{
+            BunsenBlame,
+            testing::ErrorMatcher,
+        },
     };
 
     fn n(s: &str) -> CatalogName {
@@ -2075,7 +2078,8 @@ acme:
     }
 
     /// A release group's builds order by release time, the latest last; asking
-    /// a namespace for its releases is a `Policy` refusal.
+    /// a namespace for its releases is a `Constraint` refusal, blamed on the
+    /// user.
     #[test]
     fn test_releases_order_by_time() {
         let stack = fixtures::example_stack().unwrap();
@@ -2098,7 +2102,8 @@ acme:
             stack.latest(&group).unwrap(),
             Some(n("openai/whisper/large/large-v3"))
         );
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .message_eq("`openai/whisper` is a namespace, not a release group (reference)")
             .has_cause::<CatalogProblem>()
             .assert_err(&stack.releases(&n("openai/whisper")));
@@ -2888,7 +2893,7 @@ openai:
         );
         assert_eq!(stack.aliases_of(&v3), [n("large")]);
         // The template-class lookup doesn't see a build's alias.
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_eq("nothing matches `large` (lookup)")
             .has_cause::<CatalogProblem>()
             .assert_err(&stack.find("large", &[EntryKind::TemplateClass], LeafMatch::Exact));

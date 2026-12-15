@@ -12,7 +12,7 @@ use crate::errors::testing::{
 fn test_config_from_str() {
     let n = config_from_str(r#"{"vocab_size": 7}"#, |t| t.usize("vocab_size")).unwrap();
     assert_eq!(n, 7);
-    ErrorMatcher::invalid_resource()
+    ErrorMatcher::malformed()
         .display(text::contains("missing_field"))
         .assert_err(&config_from_str(r#"{}"#, |t| t.usize("missing_field")));
 }

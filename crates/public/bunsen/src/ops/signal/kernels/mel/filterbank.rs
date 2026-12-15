@@ -206,7 +206,7 @@ impl MelFilterbankConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if `n_fft` or
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if `n_fft` or
     /// `n_mels` is zero or if `f_min >= f_max` (with a [`ConstraintError`]
     /// cause), if the mel points are not strictly increasing (which
     /// would make a triangle degenerate), or if any triangle ends up **empty**
@@ -520,7 +520,7 @@ mod tests {
         assert_rel(max, 0.998554715903963, 1e-9);
     }
 
-    /// A bank with triangles that cover no rfft bin is refused as `Illegal`.
+    /// A bank with triangles that cover no rfft bin is refused as `Constraint`.
     #[test]
     fn test_filterbank_rejects_empty_rows() {
         let sample_rate = 16_000;
@@ -534,14 +534,14 @@ mod tests {
             .with_norm(FilterNorm::Slaney)
             .try_to_vec();
 
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("covers no rfft bin")
             .assert_err(&err);
     }
 
     /// `try_to_vec` refuses a zero `n_fft`, zero mels, and an empty or inverted
-    /// frequency range, each as an `Illegal` with a `ConstraintError` cause; a
-    /// sound config builds.
+    /// frequency range, each as a `Constraint` with a `ConstraintError` cause;
+    /// a sound config builds.
     #[test]
     fn test_filterbank_validation() {
         let ok = |n_fft, n_mels, f_range| {
@@ -556,7 +556,7 @@ mod tests {
             ok(400, 80, 8000.0..8000.0),
             ok(400, 80, 8000.0..0.0),
         ] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .has_cause::<ConstraintError>()
                 .assert_err(&bad);
         }

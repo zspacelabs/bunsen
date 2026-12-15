@@ -216,7 +216,7 @@ impl ModernBertContractConfig {
     /// rotary table; a `LayerNorm` over the stack's output.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, for `layer_kinds` of another length than
     /// the layers, or heads that do not divide the width.
     pub fn try_stack(&self) -> BunsenResult<PatternedStackConfig> {
@@ -410,23 +410,23 @@ mod tests {
         assert!(model.embeddings.norm.is_some());
     }
 
-    /// A layer-kind list shorter than the layers is `Illegal`.
+    /// A layer-kind list shorter than the layers is `Constraint`.
     #[test]
     fn test_layer_kinds_must_cover_the_layers() {
         let config = ModernBertContractConfig::new(32, 16, 3, 2, 24)
             .with_layer_kinds(vec![ModernBertLayerKind::Global]);
-        ErrorMatcher::illegal()
-            .constraint("ModernBertContractConfig", "layer_kinds")
+        ErrorMatcher::constraint()
+            .constraint_on("ModernBertContractConfig", "layer_kinds")
             .message_contains("layer_kinds.len (1)")
             .message_contains("n_layers (3)")
             .assert_err(&config.try_stack());
     }
 
-    /// The heads must divide the width: 3 heads over 16 is `Illegal`.
+    /// The heads must divide the width: 3 heads over 16 is `Constraint`.
     #[test]
     fn test_heads_must_divide_the_width() {
-        ErrorMatcher::illegal()
-            .constraint("ModernBertContractConfig", "n_heads")
+        ErrorMatcher::constraint()
+            .constraint_on("ModernBertContractConfig", "n_heads")
             .message_contains("n_heads (3) must be divides d_model (16)")
             .assert_err(&ModernBertContractConfig::new(32, 16, 3, 3, 24).try_stack());
     }

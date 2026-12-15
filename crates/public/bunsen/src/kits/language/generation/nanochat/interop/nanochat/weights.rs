@@ -45,7 +45,7 @@ use crate::{
 /// [`canonical_rekey`](crate::burner::module::CanonicalKeys::canonical_rekey).
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) naming any
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) naming any
 /// tensor the model has no parameter for; otherwise as
 /// [`Rekey::apply_as`].
 pub fn load_nanochat_gpt_tensors(
@@ -125,7 +125,7 @@ pub fn load_nanochat_gpt_from_paths(
 /// geometry, in its meta.
 ///
 /// # Errors
-/// [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a set without
+/// [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a set without
 /// either file; otherwise as [`load_nanochat_gpt_from_paths`].
 #[cfg(feature = "cache")]
 pub fn load_nanochat_gpt(

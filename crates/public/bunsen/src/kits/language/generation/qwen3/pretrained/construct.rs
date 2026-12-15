@@ -121,7 +121,10 @@ mod tests {
     use super::*;
     use crate::{
         data::builds::ConstructInit,
-        errors::testing::ErrorMatcher,
+        errors::{
+            BunsenBlame,
+            testing::ErrorMatcher,
+        },
         kits::support::construct::LmPolicy,
     };
 
@@ -210,7 +213,8 @@ mod tests {
             assert_eq!(r.presets, ["no-thinking"], "{row}");
             assert!(!r.config.generation.stop_ids.is_empty(), "{row}");
             assert!(r.config.generation.template_kwargs.is_empty(), "{row}");
-            ErrorMatcher::policy()
+            ErrorMatcher::constraint()
+                .blame(BunsenBlame::User)
                 .message_contains("fixed at `no-thinking`")
                 .assert_err(&policy(&format!("{row}[thinking]")));
         }

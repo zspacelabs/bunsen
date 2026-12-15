@@ -18,14 +18,14 @@ use crate::{
 ///
 /// # Errors
 /// As [`Rekey::apply_to`](crate::burner::module::Rekey::apply_to);
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) when
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) when
 /// `model`'s encoder does not subsample by depthwise striding.
 pub fn load_parakeet_tdt_tensors(
     model: &mut ParakeetTdt,
     tensors: impl IntoIterator<Item = PackTensor>,
 ) -> BunsenResult<NamedTensorsApplied> {
     let striding = model.encoder.subsampling.dw_striding().ok_or_else(|| {
-        BunsenError::invalid_resource("a Parakeet encoder subsamples by depthwise striding")
+        BunsenError::malformed("a Parakeet encoder subsamples by depthwise striding")
     })?;
     let rekey = parakeet_tdt_rekey(striding);
     let rekey = rekey.then(model.canonical_rekey());

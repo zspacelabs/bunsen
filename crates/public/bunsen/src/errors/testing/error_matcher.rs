@@ -36,8 +36,9 @@ use super::{
     value,
 };
 use crate::errors::{
+    BunsenBlame,
     BunsenError,
-    BunsenErrorKind,
+    BunsenErrorCategory,
     BunsenResult,
     ConstraintError,
     Multiple,
@@ -50,9 +51,9 @@ use crate::errors::{
 /// `Box<dyn Matcher<usize>>`.
 type BoxMatcher<T> = Box<dyn for<'a> Matcher<&'a T>>;
 
-/// A matcher on a [`BunsenError`], built fluently from clauses: the kind, the
-/// message, the one-line `Display`, a frame, the details, a typed cause, the
-/// members of a [`Multiple`].
+/// A matcher on a [`BunsenError`], built fluently from clauses: the category,
+/// the blame, the message, the one-line `Display`, a frame, the details, a
+/// typed cause, the members of a [`Multiple`].
 ///
 /// It is a googletest [`Matcher`] on `&BunsenError`, so it goes straight into
 /// `assert_that!` and `expect_that!`, and under `err(..)` for a result. Every
@@ -60,30 +61,32 @@ type BoxMatcher<T> = Box<dyn for<'a> Matcher<&'a T>>;
 ///
 /// ```
 /// use bunsen::errors::{
+///     BunsenBlame,
 ///     BunsenError,
-///     BunsenErrorKind,
+///     BunsenErrorCategory,
 ///     ResultContext,
 ///     testing::ErrorMatcher,
 /// };
 /// use googletest::prelude::*;
 ///
 /// let e =
-///     BunsenError::policy("downloads are off").context("fetching \"large\"");
+///     BunsenError::refused("downloads are off").context("fetching \"large\"");
 ///
 /// assert_that!(
 ///     e,
-///     ErrorMatcher::kind(BunsenErrorKind::Policy)
+///     ErrorMatcher::category(BunsenErrorCategory::Refused)
+///         .blame(BunsenBlame::User)
 ///         .message_eq("downloads are off")
 ///         .display_contains("fetching \"large\": ")
 /// );
 ///
 /// let r: Result<(), BunsenError> = Err(e.clone());
-/// assert_that!(r, err(ErrorMatcher::policy()));
+/// assert_that!(r, err(ErrorMatcher::refused()));
 ///
-/// let miss = ErrorMatcher::kind(BunsenErrorKind::Lookup)
+/// let miss = ErrorMatcher::category(BunsenErrorCategory::Absent)
 ///     .check(&e)
 ///     .unwrap_err();
-/// assert!(miss.to_string().contains("kind was Policy"));
+/// assert!(miss.to_string().contains("category was Refused"));
 /// ```
 #[derive(Default)]
 pub struct ErrorMatcher {
@@ -96,46 +99,70 @@ impl ErrorMatcher {
         Self::default()
     }
 
-    /// A matcher for errors of `kind`: `new().with_kind(kind)`.
-    pub fn kind(kind: BunsenErrorKind) -> Self {
-        Self::new().with_kind(kind)
+    /// A matcher for errors of `category`, at any blame:
+    /// `new().with_category(category)`.
+    pub fn category(category: BunsenErrorCategory) -> Self {
+        Self::new().with_category(category)
     }
 
-    /// A matcher for [`Illegal`](BunsenErrorKind::Illegal) errors, as
-    /// [`BunsenError::illegal`] makes them.
-    pub fn illegal() -> Self {
-        Self::kind(BunsenErrorKind::Illegal)
+    /// A matcher for [`Constraint`](BunsenErrorCategory::Constraint) errors, at any
+    /// blame, as [`BunsenError::constraint`] makes them.
+    pub fn constraint() -> Self {
+        Self::category(BunsenErrorCategory::Constraint)
     }
 
-    /// A matcher for [`Internal`](BunsenErrorKind::Internal) errors.
-    pub fn internal() -> Self {
-        Self::kind(BunsenErrorKind::Internal)
+    /// A matcher for [`Invariant`](BunsenErrorCategory::Invariant) errors, at any
+    /// blame, as [`BunsenError::invariant`] makes them.
+    pub fn invariant() -> Self {
+        Self::category(BunsenErrorCategory::Invariant)
     }
 
-    /// A matcher for [`Policy`](BunsenErrorKind::Policy) errors.
-    pub fn policy() -> Self {
-        Self::kind(BunsenErrorKind::Policy)
+    /// A matcher for [`Refused`](BunsenErrorCategory::Refused) errors, at any
+    /// blame, as [`BunsenError::refused`] makes them.
+    pub fn refused() -> Self {
+        Self::category(BunsenErrorCategory::Refused)
     }
 
-    /// A matcher for [`Lookup`](BunsenErrorKind::Lookup) errors.
-    pub fn lookup() -> Self {
-        Self::kind(BunsenErrorKind::Lookup)
+    /// A matcher for [`Mismatch`](BunsenErrorCategory::Mismatch) errors, at any
+    /// blame, as [`BunsenError::mismatch`] makes them.
+    pub fn mismatch() -> Self {
+        Self::category(BunsenErrorCategory::Mismatch)
     }
 
-    /// A matcher for [`Unavailable`](BunsenErrorKind::Unavailable) errors.
-    pub fn unavailable() -> Self {
-        Self::kind(BunsenErrorKind::Unavailable)
+    /// A matcher for [`Absent`](BunsenErrorCategory::Absent) errors, at any
+    /// blame, as [`BunsenError::absent`] makes them.
+    pub fn absent() -> Self {
+        Self::category(BunsenErrorCategory::Absent)
     }
 
-    /// A matcher for [`InvalidResource`](BunsenErrorKind::InvalidResource)
-    /// errors.
-    pub fn invalid_resource() -> Self {
-        Self::kind(BunsenErrorKind::InvalidResource)
+    /// A matcher for [`Transient`](BunsenErrorCategory::Transient) errors, at any
+    /// blame, as [`BunsenError::transient`] makes them.
+    pub fn transient() -> Self {
+        Self::category(BunsenErrorCategory::Transient)
     }
 
-    /// A matcher for [`Unsupported`](BunsenErrorKind::Unsupported) errors.
+    /// A matcher for [`Malformed`](BunsenErrorCategory::Malformed) errors, at any
+    /// blame, as [`BunsenError::malformed`] makes them.
+    pub fn malformed() -> Self {
+        Self::category(BunsenErrorCategory::Malformed)
+    }
+
+    /// A matcher for [`Unsupported`](BunsenErrorCategory::Unsupported) errors, at any
+    /// blame, as [`BunsenError::unsupported`] makes them.
     pub fn unsupported() -> Self {
-        Self::kind(BunsenErrorKind::Unsupported)
+        Self::category(BunsenErrorCategory::Unsupported)
+    }
+
+    /// A matcher for [`Sys`](BunsenErrorCategory::Sys) errors, at any
+    /// blame, as [`BunsenError::sys`] makes them.
+    pub fn sys() -> Self {
+        Self::category(BunsenErrorCategory::Sys)
+    }
+
+    /// A matcher for [`Other`](BunsenErrorCategory::Other) errors, at any
+    /// blame, as [`BunsenError::other`] makes them.
+    pub fn other() -> Self {
+        Self::category(BunsenErrorCategory::Other)
     }
 
     fn clause(
@@ -146,21 +173,32 @@ impl ErrorMatcher {
         self
     }
 
-    /// The kind is `kind`.
-    pub fn with_kind(
+    /// The category is `category`.
+    pub fn with_category(
         self,
-        kind: BunsenErrorKind,
+        category: BunsenErrorCategory,
     ) -> Self {
-        self.with_kind_matching(value::eq(kind))
+        self.with_category_matching(value::eq(category))
     }
 
-    /// The kind matches `matcher`, such as
+    /// The category matches `matcher`, such as
     /// [`value::one_of`](crate::errors::testing::value::one_of).
-    pub fn with_kind_matching(
+    pub fn with_category_matching(
         self,
-        matcher: impl Matcher<BunsenErrorKind> + 'static,
+        matcher: impl Matcher<BunsenErrorCategory> + 'static,
     ) -> Self {
-        self.clause(KindClause(Box::new(matcher)))
+        self.clause(CategoryClause(Box::new(matcher)))
+    }
+
+    /// The blame is `blame`.
+    ///
+    /// The shorthands match any blame; a test states the blame where it is
+    /// what the test is about: a boundary's pass-through, a site that sets it.
+    pub fn blame(
+        self,
+        blame: BunsenBlame,
+    ) -> Self {
+        self.clause(BlameClause(blame))
     }
 
     /// The message, without the frames, matches `matcher`.
@@ -289,7 +327,7 @@ impl ErrorMatcher {
     /// The cause chain holds a [`ConstraintError`] on `owner`'s `field`: the
     /// rule a refusal broke, matched by where it is rather than by message
     /// text.
-    pub fn constraint(
+    pub fn constraint_on(
         self,
         owner: &'static str,
         field: &'static str,
@@ -482,30 +520,60 @@ impl fmt::Display for ErrorMismatch {
 
 impl Error for ErrorMismatch {}
 
-struct KindClause(Box<dyn Matcher<BunsenErrorKind>>);
+struct CategoryClause(Box<dyn Matcher<BunsenErrorCategory>>);
 
-impl MatcherBase for KindClause {}
+impl MatcherBase for CategoryClause {}
 
-impl<'a> Matcher<&'a BunsenError> for KindClause {
+impl<'a> Matcher<&'a BunsenError> for CategoryClause {
     fn matches(
         &self,
         actual: &'a BunsenError,
     ) -> MatcherResult {
-        self.0.matches(actual.kind())
+        self.0.matches(actual.category())
     }
 
     fn describe(
         &self,
         matcher_result: MatcherResult,
     ) -> Description {
-        format!("has kind which {}", self.0.describe(matcher_result)).into()
+        format!("has category which {}", self.0.describe(matcher_result)).into()
     }
 
     fn explain_match(
         &self,
         actual: &'a BunsenError,
     ) -> Description {
-        format!("kind was {}", actual.kind()).into()
+        format!("category was {}", actual.category()).into()
+    }
+}
+
+struct BlameClause(BunsenBlame);
+
+impl MatcherBase for BlameClause {}
+
+impl<'a> Matcher<&'a BunsenError> for BlameClause {
+    fn matches(
+        &self,
+        actual: &'a BunsenError,
+    ) -> MatcherResult {
+        (actual.blame() == self.0).into()
+    }
+
+    fn describe(
+        &self,
+        matcher_result: MatcherResult,
+    ) -> Description {
+        match matcher_result {
+            MatcherResult::Match => format!("has blame {}", self.0).into(),
+            MatcherResult::NoMatch => format!("has a blame other than {}", self.0).into(),
+        }
+    }
+
+    fn explain_match(
+        &self,
+        actual: &'a BunsenError,
+    ) -> Description {
+        format!("blame was {}", actual.blame()).into()
     }
 }
 
@@ -782,18 +850,20 @@ mod tests {
     };
 
     fn lookup() -> BunsenResult<()> {
-        Err(BunsenError::lookup(LookupError::missing(
+        Err(BunsenError::absent(LookupError::missing(
             "shard set",
             "large",
         )))
         .context_details(|| ("loading the corpus", "sets: tiny, small"))
     }
 
-    /// Every kind of clause matches the error it describes: kind, message,
-    /// display, frame, frame details, cause type, and cause predicate.
+    /// Every kind of clause matches the error it describes: category, blame,
+    /// message, display, frame, frame details, cause type, and cause
+    /// predicate.
     #[test]
     fn test_all_clauses_match() {
-        ErrorMatcher::kind(BunsenErrorKind::Lookup)
+        ErrorMatcher::category(BunsenErrorCategory::Absent)
+            .blame(BunsenBlame::User)
             .message_eq("no shard set \"large\"")
             .display_contains("loading the corpus: no shard set")
             .frame_contains("corpus")
@@ -811,7 +881,7 @@ mod tests {
     fn test_googletest_native() {
         assert_that!(
             lookup(),
-            err(ErrorMatcher::lookup().cause(matches_pattern!(LookupError {
+            err(ErrorMatcher::absent().cause(matches_pattern!(LookupError {
                 problem: googletest::matchers::eq(&LookupProblem::Missing),
                 ..
             })))
@@ -823,21 +893,23 @@ mod tests {
     #[test]
     fn test_every_miss_is_listed() {
         let e = lookup().unwrap_err();
-        let miss = ErrorMatcher::kind(BunsenErrorKind::Policy)
+        let miss = ErrorMatcher::category(BunsenErrorCategory::Refused)
+            .blame(BunsenBlame::Caller)
             .message_contains("downloads")
             .details_contains("x")
             .check(&e)
             .unwrap_err();
-        assert_eq!(miss.misses.len(), 3);
-        assert_eq!(miss.misses[0], "kind was Lookup");
+        assert_eq!(miss.misses.len(), 4);
+        assert_eq!(miss.misses[0], "category was Absent");
+        assert_eq!(miss.misses[1], "blame was User");
         assert!(
-            miss.misses[1].starts_with("message was \"no shard set \\\"large\\\"\""),
+            miss.misses[2].starts_with("message was \"no shard set \\\"large\\\"\""),
             "{}",
-            miss.misses[1]
+            miss.misses[2]
         );
-        assert_eq!(miss.misses[2], "had no details");
+        assert_eq!(miss.misses[3], "had no details");
         let text = miss.to_string();
-        assert!(text.contains("error[Lookup]: no shard set"), "{text}");
+        assert!(text.contains("error[Absent/User]: no shard set"), "{text}");
     }
 
     /// `member` and `any_member` match the members of a `Multiple`; a member
@@ -847,13 +919,13 @@ mod tests {
         let e: BunsenError = Multiple::new(
             "2 of 2 failed",
             vec![
-                ("a".into(), BunsenError::unavailable("timed out")),
-                ("b".into(), BunsenError::invalid_resource("bad digest")),
+                ("a".into(), BunsenError::transient("timed out")),
+                ("b".into(), BunsenError::malformed("bad digest")),
             ],
         )
         .into();
-        ErrorMatcher::kind(BunsenErrorKind::InvalidResource)
-            .member(0, ErrorMatcher::kind(BunsenErrorKind::Unavailable))
+        ErrorMatcher::category(BunsenErrorCategory::Malformed)
+            .member(0, ErrorMatcher::category(BunsenErrorCategory::Transient))
             .any_member(ErrorMatcher::new().message_contains("digest"))
             .assert(&e);
         assert!(
@@ -872,47 +944,64 @@ mod tests {
         ErrorMatcher::new().assert_err(&r);
     }
 
-    /// Each kind's shorthand is `kind` of that kind.
+    /// Each category's shorthand is `category` of that category.
     #[test]
-    fn test_kind_shorthands() {
-        for (shorthand, kind) in [
-            (ErrorMatcher::illegal(), BunsenErrorKind::Illegal),
-            (ErrorMatcher::internal(), BunsenErrorKind::Internal),
-            (ErrorMatcher::policy(), BunsenErrorKind::Policy),
-            (ErrorMatcher::lookup(), BunsenErrorKind::Lookup),
-            (ErrorMatcher::unavailable(), BunsenErrorKind::Unavailable),
-            (
-                ErrorMatcher::invalid_resource(),
-                BunsenErrorKind::InvalidResource,
-            ),
-            (ErrorMatcher::unsupported(), BunsenErrorKind::Unsupported),
+    fn test_category_shorthands() {
+        use BunsenErrorCategory as C;
+        for (shorthand, category) in [
+            (ErrorMatcher::constraint(), C::Constraint),
+            (ErrorMatcher::invariant(), C::Invariant),
+            (ErrorMatcher::refused(), C::Refused),
+            (ErrorMatcher::mismatch(), C::Mismatch),
+            (ErrorMatcher::absent(), C::Absent),
+            (ErrorMatcher::transient(), C::Transient),
+            (ErrorMatcher::malformed(), C::Malformed),
+            (ErrorMatcher::unsupported(), C::Unsupported),
+            (ErrorMatcher::sys(), C::Sys),
+            (ErrorMatcher::other(), C::Other),
         ] {
             assert_eq!(
                 format!("{shorthand}"),
-                format!("{}", ErrorMatcher::kind(kind)),
-                "{kind:?}"
+                format!("{}", ErrorMatcher::category(category)),
+                "{category:?}"
             );
         }
     }
 
-    /// `constraint` matches a refusal by its `ConstraintError`'s owner and
+    /// `blame` matches the blame alone: a shorthand matches at any blame.
+    #[test]
+    fn test_blame() {
+        let e = BunsenError::constraint("x").blame_passed(BunsenBlame::User);
+        ErrorMatcher::constraint().assert(&e);
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
+            .assert(&e);
+        assert!(
+            ErrorMatcher::constraint()
+                .blame(BunsenBlame::Caller)
+                .matches(&e)
+                .is_no_match()
+        );
+    }
+
+    /// `constraint_on` matches a refusal by its `ConstraintError`'s owner and
     /// field, not by its words; another field, or another owner, misses.
     #[test]
-    fn test_constraint() {
+    fn test_constraint_on() {
         let error: BunsenError = ConstraintError::zero_or_empty("ConvStemConfig", "convs").into();
         let refusal: BunsenResult<()> = Err(error.clone());
-        ErrorMatcher::illegal()
-            .constraint("ConvStemConfig", "convs")
+        ErrorMatcher::constraint()
+            .constraint_on("ConvStemConfig", "convs")
             .assert_err(&refusal);
         assert!(
-            ErrorMatcher::illegal()
-                .constraint("ConvStemConfig", "pool")
+            ErrorMatcher::constraint()
+                .constraint_on("ConvStemConfig", "pool")
                 .matches(&error)
                 .is_no_match()
         );
         assert!(
-            ErrorMatcher::illegal()
-                .constraint("ConvNetConfig", "convs")
+            ErrorMatcher::constraint()
+                .constraint_on("ConvNetConfig", "convs")
                 .matches(&error)
                 .is_no_match()
         );

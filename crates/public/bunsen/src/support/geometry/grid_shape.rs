@@ -9,8 +9,9 @@ use serde::{
 };
 
 use crate::errors::{
+    BunsenBlame,
     BunsenError,
-    BunsenErrorKind,
+    BunsenErrorCategory,
     BunsenResult,
     ParseError,
 };
@@ -36,27 +37,30 @@ impl FromStr for GridShape2D {
     ///
     /// # Errors
     ///
-    /// [`Policy`](BunsenErrorKind::Policy), with a [`ParseError`] cause, if
-    /// the string has more than two parts, or a part is not a `usize`: the
-    /// string is a request, such as a command-line value.
+    /// [`Constraint`](BunsenErrorCategory::Constraint)/[`User`](BunsenBlame::User),
+    /// with a [`ParseError`] cause, if the string has more than two parts, or
+    /// a part is not a `usize`: the string is a request, such as a command-line
+    /// value.
     fn from_str(s: &str) -> BunsenResult<Self> {
         let parse = |what: &'static str, part: &str| {
             part.parse::<usize>().map_err(|e| {
                 BunsenError::from_cause(
-                    BunsenErrorKind::Policy,
+                    BunsenErrorCategory::Constraint,
                     ParseError::new(what).input(part).with_source(e),
                 )
+                .with_blame(BunsenBlame::User)
             })
         };
         if s.contains(",") {
             let parts: Vec<&str> = s.split(',').collect();
             if parts.len() != 2 {
                 return Err(BunsenError::from_cause(
-                    BunsenErrorKind::Policy,
+                    BunsenErrorCategory::Constraint,
                     ParseError::new("grid shape")
                         .input(s)
                         .because("must be WIDTH,HEIGHT or SIZE"),
-                ));
+                )
+                .with_blame(BunsenBlame::User));
             }
             let width = parse("grid width", parts[0])?;
             let height = parse("grid height", parts[1])?;
@@ -94,8 +98,8 @@ mod tests {
     use crate::errors::testing::ErrorMatcher;
 
     /// A grid shape parses as `WIDTH,HEIGHT` or a single square `SIZE`; three
-    /// parts, a bad number, or a negative size is a `Policy` refusal naming the
-    /// part.
+    /// parts, a bad number, or a negative size is a `Constraint` refusal,
+    /// blamed on the user, naming the part.
     #[test]
     fn test_parse_grid_shape() {
         assert_eq!(
@@ -113,16 +117,19 @@ mod tests {
             }
         );
 
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .message_eq("cannot parse grid shape \"10,10,10\": must be WIDTH,HEIGHT or SIZE")
             .has_cause::<ParseError>()
             .assert_err(&GridShape2D::from_str("10,10,10"));
 
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .message_eq("cannot parse grid height \"x\": invalid digit found in string")
             .assert_err(&GridShape2D::from_str("10,x"));
 
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .message_contains("cannot parse grid size \"-1\"")
             .assert_err(&GridShape2D::from_str("-1"));
     }

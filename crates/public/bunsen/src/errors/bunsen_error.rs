@@ -15,11 +15,13 @@ use core::{
 use std::backtrace::Backtrace;
 
 use crate::errors::{
-    BunsenErrorKind,
+    BlameChange,
+    BlameChangeMode,
+    BunsenBlame,
+    BunsenErrorCategory,
     Detailed,
     Frame,
     LookupError,
-    Remark,
     Report,
 };
 
@@ -32,18 +34,19 @@ pub(crate) type DynCause = Arc<dyn Error + Send + Sync + 'static>;
 
 /// The crate-wide error.
 ///
-/// A `BunsenError` is a [kind](BunsenErrorKind), a one-line message, optional
+/// A `BunsenError` is a [category](BunsenErrorCategory) (what happened), a
+/// [blame](BunsenBlame) (who must change), a one-line message, optional
 /// multi-line [details](Self::details), the [frames](Self::frames) of context
 /// it gathered on its way up, and an optional cause. The
-/// [module docs](crate::errors) say which kind fits which failure, how to
-/// build one, and how to handle one.
+/// [module docs](crate::errors) say which category fits which failure, how to
+/// set the blame, how to build one, and how to handle one.
 ///
 /// - `Display` (`{}`) is one line: the frames, outermost first, then the
 ///   message, joined by `": "`.
 /// - `{:#}`, `Debug` and [`report`](Self::report) print the full report: the
-///   kind, the message and where it was built, the details, the re-marks, each
-///   frame with its location and details, the cause chain, and, for a bug, the
-///   backtrace.
+///   category and blame, the message and where it was built, the details, the
+///   blame changes, each frame with its location and details, the cause chain,
+///   and, for a bug, the backtrace.
 ///
 /// Cloning is cheap: the error is shared behind an `Arc`, and adding a frame to
 /// a shared error copies only its frame list.
@@ -52,7 +55,8 @@ pub struct BunsenError(Arc<Inner>);
 
 #[derive(Clone)]
 struct Inner {
-    kind: BunsenErrorKind,
+    category: BunsenErrorCategory,
+    blame: BunsenBlame,
     message: Cow<'static, str>,
     details: Option<Cow<'static, str>>,
     location: &'static Location<'static>,
@@ -63,33 +67,55 @@ struct Inner {
     message_is_cause: bool,
     #[cfg(feature = "std")]
     backtrace: Option<Arc<Backtrace>>,
-    remarks: Vec<Remark>,
+    blame_changes: Vec<BlameChange>,
+}
+
+/// Whether a pair is a bug: blame [`Caller`](BunsenBlame::Caller) or
+/// [`Bunsen`](BunsenBlame::Bunsen), category not
+/// [`Unsupported`](BunsenErrorCategory::Unsupported).
+pub(crate) fn pair_is_bug(
+    category: BunsenErrorCategory,
+    blame: BunsenBlame,
+) -> bool {
+    matches!(blame, BunsenBlame::Caller | BunsenBlame::Bunsen)
+        && category != BunsenErrorCategory::Unsupported
 }
 
 impl BunsenError {
-    /// An error of `kind` with a one-line `message`.
+    /// An error of `category`, at its
+    /// [default blame](BunsenErrorCategory::default_blame), with a one-line
+    /// `message`.
     ///
-    /// The per-kind constructors ([`illegal`](Self::illegal),
-    /// [`policy`](Self::policy), ...) are shorthand for this.
+    /// The per-category constructors ([`constraint`](Self::constraint),
+    /// [`refused`](Self::refused), ...) are shorthand for this.
     #[track_caller]
     pub fn new(
-        kind: BunsenErrorKind,
+        category: BunsenErrorCategory,
         message: impl Into<Cow<'static, str>>,
     ) -> Self {
-        Self::build(kind, message.into(), None, false, Location::caller())
+        Self::build(
+            category,
+            category.default_blame(),
+            message.into(),
+            None,
+            false,
+            Location::caller(),
+        )
     }
 
     pub(crate) fn build(
-        kind: BunsenErrorKind,
+        category: BunsenErrorCategory,
+        blame: BunsenBlame,
         message: Cow<'static, str>,
         cause: Option<DynCause>,
         message_is_cause: bool,
         location: &'static Location<'static>,
     ) -> Self {
         #[cfg(feature = "std")]
-        let backtrace = kind.is_bug().then(|| Arc::new(Backtrace::capture()));
+        let backtrace = pair_is_bug(category, blame).then(|| Arc::new(Backtrace::capture()));
         Self(Arc::new(Inner {
-            kind,
+            category,
+            blame,
             message,
             details: None,
             location,
@@ -98,112 +124,83 @@ impl BunsenError {
             message_is_cause,
             #[cfg(feature = "std")]
             backtrace,
-            remarks: Vec::new(),
+            blame_changes: Vec::new(),
         }))
     }
 
-    /// An [`Illegal`](BunsenErrorKind::Illegal) error: the caller broke a rule
-    /// of the API.
+    /// A [`Constraint`](BunsenErrorCategory::Constraint) error, blamed on the
+    /// [`Caller`](BunsenBlame::Caller): a stated rule broke.
     #[track_caller]
-    pub fn illegal(message: impl Into<Cow<'static, str>>) -> Self {
-        Self::build(
-            BunsenErrorKind::Illegal,
-            message.into(),
-            None,
-            false,
-            Location::caller(),
-        )
+    pub fn constraint(message: impl Into<Cow<'static, str>>) -> Self {
+        Self::new(BunsenErrorCategory::Constraint, message)
     }
 
-    /// An [`Internal`](BunsenErrorKind::Internal) error: one of bunsen's own
-    /// invariants broke.
+    /// An [`Invariant`](BunsenErrorCategory::Invariant) error, blamed on
+    /// [`Bunsen`](BunsenBlame::Bunsen): an internal assumption broke.
     #[track_caller]
-    pub fn internal(message: impl Into<Cow<'static, str>>) -> Self {
-        Self::build(
-            BunsenErrorKind::Internal,
-            message.into(),
-            None,
-            false,
-            Location::caller(),
-        )
+    pub fn invariant(message: impl Into<Cow<'static, str>>) -> Self {
+        Self::new(BunsenErrorCategory::Invariant, message)
     }
 
-    /// A [`Policy`](BunsenErrorKind::Policy) error: the operation is
-    /// misconfigured, and bunsen refuses to proceed.
+    /// A [`Refused`](BunsenErrorCategory::Refused) error, blamed on the
+    /// [`User`](BunsenBlame::User): a setting forbids the operation.
     #[track_caller]
-    pub fn policy(message: impl Into<Cow<'static, str>>) -> Self {
-        Self::build(
-            BunsenErrorKind::Policy,
-            message.into(),
-            None,
-            false,
-            Location::caller(),
-        )
+    pub fn refused(message: impl Into<Cow<'static, str>>) -> Self {
+        Self::new(BunsenErrorCategory::Refused, message)
     }
 
-    /// A [`Lookup`](BunsenErrorKind::Lookup) error from a [`LookupError`],
-    /// whose `Display` is the message.
+    /// A [`Mismatch`](BunsenErrorCategory::Mismatch) error, blamed on the
+    /// [`Resource`](BunsenBlame::Resource): a check against an expectation
+    /// found a difference.
     #[track_caller]
-    pub fn lookup(error: LookupError) -> Self {
-        Self::from_cause(BunsenErrorKind::Lookup, error)
+    pub fn mismatch(message: impl Into<Cow<'static, str>>) -> Self {
+        Self::new(BunsenErrorCategory::Mismatch, message)
     }
 
-    /// An [`Unavailable`](BunsenErrorKind::Unavailable) error: not reachable
-    /// now.
+    /// An [`Absent`](BunsenErrorCategory::Absent) error from a
+    /// [`LookupError`], whose `Display` is the message, blamed on the
+    /// [`User`](BunsenBlame::User): a key did not resolve.
     #[track_caller]
-    pub fn unavailable(message: impl Into<Cow<'static, str>>) -> Self {
-        Self::build(
-            BunsenErrorKind::Unavailable,
-            message.into(),
-            None,
-            false,
-            Location::caller(),
-        )
+    pub fn absent(error: LookupError) -> Self {
+        Self::from_cause(BunsenErrorCategory::Absent, error)
     }
 
-    /// An [`InvalidResource`](BunsenErrorKind::InvalidResource) error:
-    /// something from outside the program is not what was expected.
+    /// A [`Transient`](BunsenErrorCategory::Transient) error, blamed on the
+    /// [`Environment`](BunsenBlame::Environment): not reachable now.
     #[track_caller]
-    pub fn invalid_resource(message: impl Into<Cow<'static, str>>) -> Self {
-        Self::build(
-            BunsenErrorKind::InvalidResource,
-            message.into(),
-            None,
-            false,
-            Location::caller(),
-        )
+    pub fn transient(message: impl Into<Cow<'static, str>>) -> Self {
+        Self::new(BunsenErrorCategory::Transient, message)
     }
 
-    /// An [`Unsupported`](BunsenErrorKind::Unsupported) error: a valid
-    /// request this code, or this build, does not do.
+    /// A [`Malformed`](BunsenErrorCategory::Malformed) error, blamed on the
+    /// [`Resource`](BunsenBlame::Resource): something read from outside the
+    /// program is not what was expected.
+    #[track_caller]
+    pub fn malformed(message: impl Into<Cow<'static, str>>) -> Self {
+        Self::new(BunsenErrorCategory::Malformed, message)
+    }
+
+    /// An [`Unsupported`](BunsenErrorCategory::Unsupported) error, blamed on
+    /// [`Bunsen`](BunsenBlame::Bunsen) (not a bug): a valid request this code,
+    /// or this build, does not do.
     #[track_caller]
     pub fn unsupported(message: impl Into<Cow<'static, str>>) -> Self {
-        Self::build(
-            BunsenErrorKind::Unsupported,
-            message.into(),
-            None,
-            false,
-            Location::caller(),
-        )
+        Self::new(BunsenErrorCategory::Unsupported, message)
     }
 
-    /// A [`Sys`](BunsenErrorKind::Sys) error: the host failed.
+    /// A [`Sys`](BunsenErrorCategory::Sys) error, blamed on the
+    /// [`Environment`](BunsenBlame::Environment): the host failed.
     ///
     /// For an `io::Error`, [`sys_at`](crate::errors::sys_at) and
-    /// [`sys_op`](crate::errors::sys_op) sort it by its kind instead.
+    /// [`sys_op`](crate::errors::sys_op) sort it by its `io::ErrorKind` instead.
     #[track_caller]
     pub fn sys(message: impl Into<Cow<'static, str>>) -> Self {
-        Self::build(
-            BunsenErrorKind::Sys,
-            message.into(),
-            None,
-            false,
-            Location::caller(),
-        )
+        Self::new(BunsenErrorCategory::Sys, message)
     }
 
-    /// An [`Other`](BunsenErrorKind::Other) error wrapping a foreign error
-    /// that has no better kind; its `Display` is the message.
+    /// An [`Other`](BunsenErrorCategory::Other) error, with an
+    /// [`Unknown`](BunsenBlame::Unknown) blame, wrapping a foreign error that
+    /// has no better category; its `Display` is the message.
     ///
     /// Shaped for `map_err`: `result.map_err(BunsenError::other)`.
     #[track_caller]
@@ -211,11 +208,11 @@ impl BunsenError {
     where
         E: Error + Send + Sync + 'static,
     {
-        Self::from_cause(BunsenErrorKind::Other, error)
+        Self::from_cause(BunsenErrorCategory::Other, error)
     }
 
-    /// An error of `kind` built from `cause`: the cause's `Display` is the
-    /// message.
+    /// An error of `category`, at its default blame, built from `cause`: the
+    /// cause's `Display` is the message.
     ///
     /// The cause stays reachable with [`find`](Self::find). Since the
     /// message already says what the cause says,
@@ -223,19 +220,37 @@ impl BunsenError {
     /// source, and the report prints the cause's text once.
     #[track_caller]
     pub fn from_cause<E>(
-        kind: BunsenErrorKind,
+        category: BunsenErrorCategory,
         cause: E,
+    ) -> Self
+    where
+        E: Error + Send + Sync + 'static,
+    {
+        Self::from_cause_blamed(
+            category,
+            category.default_blame(),
+            cause,
+            Location::caller(),
+        )
+    }
+
+    pub(crate) fn from_cause_blamed<E>(
+        category: BunsenErrorCategory,
+        blame: BunsenBlame,
+        cause: E,
+        location: &'static Location<'static>,
     ) -> Self
     where
         E: Error + Send + Sync + 'static,
     {
         let message = cause.to_string();
         Self::build(
-            kind,
+            category,
+            blame,
             message.into(),
             Some(Arc::new(cause)),
             true,
-            Location::caller(),
+            location,
         )
     }
 
@@ -243,14 +258,31 @@ impl BunsenError {
     /// [`Detailed`]: its details become the error's details.
     #[track_caller]
     pub fn from_detailed<C>(
-        kind: BunsenErrorKind,
+        category: BunsenErrorCategory,
         cause: C,
     ) -> Self
     where
         C: Error + Detailed + Send + Sync + 'static,
     {
+        Self::from_detailed_blamed(
+            category,
+            category.default_blame(),
+            cause,
+            Location::caller(),
+        )
+    }
+
+    pub(crate) fn from_detailed_blamed<C>(
+        category: BunsenErrorCategory,
+        blame: BunsenBlame,
+        cause: C,
+        location: &'static Location<'static>,
+    ) -> Self
+    where
+        C: Error + Detailed + Send + Sync + 'static,
+    {
         let details = cause.details().map(|d| Cow::Owned(d.into_owned()));
-        let mut error = Self::from_cause(kind, cause);
+        let mut error = Self::from_cause_blamed(category, blame, cause, location);
         error.inner_mut().details = details;
         error
     }
@@ -311,64 +343,60 @@ impl BunsenError {
         self
     }
 
-    /// Re-marks a runtime error as [`Illegal`](BunsenErrorKind::Illegal): a
-    /// higher level declares that the call should never have happened.
+    /// Sets the blame to `blame` outright: a site that knows who must change.
     ///
-    /// Every kind but [`Internal`](BunsenErrorKind::Internal) changes; an
-    /// `Illegal` error passes through unchanged.
+    /// The change is recorded, with this call's location, as `(set)` in the
+    /// report; setting the blame the error already has records nothing. On an
+    /// error with a [`Multiple`](crate::errors::Multiple) cause, only the
+    /// aggregate's own blame changes; its members keep theirs.
     #[track_caller]
-    // `as_*` by value: re-marking consumes the error and returns it, like a
-    // builder; the name says what it becomes.
-    #[allow(clippy::wrong_self_convention)]
-    pub fn as_illegal(self) -> Self {
-        match self.kind() {
-            BunsenErrorKind::Illegal | BunsenErrorKind::Internal => self,
-            _ => self.remark(BunsenErrorKind::Illegal, Location::caller()),
-        }
+    pub fn with_blame(
+        self,
+        blame: BunsenBlame,
+    ) -> Self {
+        self.change_blame(blame, BlameChangeMode::Set, Location::caller())
     }
 
-    /// Re-marks an [`Illegal`](BunsenErrorKind::Illegal) error as
-    /// [`Policy`](BunsenErrorKind::Policy), at an input boundary: the values
-    /// that broke the rule came from outside the program.
+    /// The boundary move: the value this code passed came from `blame`.
     ///
-    /// Every other kind passes through unchanged.
+    /// Changes only a [`Caller`](BunsenBlame::Caller) or
+    /// [`Unknown`](BunsenBlame::Unknown) blame, never
+    /// [`Bunsen`](BunsenBlame::Bunsen), [`User`](BunsenBlame::User),
+    /// [`Resource`](BunsenBlame::Resource) or
+    /// [`Environment`](BunsenBlame::Environment), so a boundary cannot relabel
+    /// bunsen's own bugs, or a failure of the world, as its input's fault.
+    /// The change is recorded, with this call's location, as `(passed)` in the
+    /// report. On an error with a [`Multiple`](crate::errors::Multiple) cause,
+    /// only the aggregate's own blame changes; its members keep theirs.
     #[track_caller]
-    // `as_*` by value: re-marking consumes the error and returns it, like a
-    // builder; the name says what it becomes.
-    #[allow(clippy::wrong_self_convention)]
-    pub fn as_policy(self) -> Self {
-        match self.kind() {
-            BunsenErrorKind::Illegal => self.remark(BunsenErrorKind::Policy, Location::caller()),
+    pub fn blame_passed(
+        self,
+        blame: BunsenBlame,
+    ) -> Self {
+        match self.blame() {
+            BunsenBlame::Caller | BunsenBlame::Unknown => {
+                self.change_blame(blame, BlameChangeMode::Passed, Location::caller())
+            }
             _ => self,
         }
     }
 
-    /// Re-marks an [`Illegal`](BunsenErrorKind::Illegal) error as
-    /// [`Internal`](BunsenErrorKind::Internal), where bunsen passed values it
-    /// built itself.
-    ///
-    /// Every other kind passes through unchanged.
-    #[track_caller]
-    // `as_*` by value: re-marking consumes the error and returns it, like a
-    // builder; the name says what it becomes.
-    #[allow(clippy::wrong_self_convention)]
-    pub fn as_internal(self) -> Self {
-        match self.kind() {
-            BunsenErrorKind::Illegal => self.remark(BunsenErrorKind::Internal, Location::caller()),
-            _ => self,
-        }
-    }
-
-    fn remark(
+    fn change_blame(
         mut self,
-        to: BunsenErrorKind,
+        to: BunsenBlame,
+        mode: BlameChangeMode,
         location: &'static Location<'static>,
     ) -> Self {
+        if self.blame() == to {
+            return self;
+        }
         let inner = self.inner_mut();
-        inner.remarks.push(Remark::new(inner.kind, to, location));
-        inner.kind = to;
+        inner
+            .blame_changes
+            .push(BlameChange::new(inner.blame, to, mode, location));
+        inner.blame = to;
         #[cfg(feature = "std")]
-        if to.is_bug() && inner.backtrace.is_none() {
+        if pair_is_bug(inner.category, to) && inner.backtrace.is_none() {
             inner.backtrace = Some(Arc::new(Backtrace::capture()));
         }
         self
@@ -378,9 +406,69 @@ impl BunsenError {
         Arc::make_mut(&mut self.0)
     }
 
-    /// The kind.
-    pub fn kind(&self) -> BunsenErrorKind {
-        self.0.kind
+    /// The category: what happened.
+    pub fn category(&self) -> BunsenErrorCategory {
+        self.0.category
+    }
+
+    /// The blame: who must change.
+    pub fn blame(&self) -> BunsenBlame {
+        self.0.blame
+    }
+
+    /// Whether the error is a programming bug: blame
+    /// [`Caller`](BunsenBlame::Caller) or [`Bunsen`](BunsenBlame::Bunsen),
+    /// and category not [`Unsupported`](BunsenErrorCategory::Unsupported).
+    /// A generic consumer escalates a bug, or panics on it.
+    pub fn is_bug(&self) -> bool {
+        pair_is_bug(self.category(), self.blame())
+    }
+
+    /// Whether a generic consumer should retry: true only for
+    /// [`Transient`](BunsenErrorCategory::Transient).
+    pub fn is_retryable(&self) -> bool {
+        self.category() == BunsenErrorCategory::Transient
+    }
+
+    /// Whether a generic consumer should fall back to another source or
+    /// path: true for [`Absent`](BunsenErrorCategory::Absent) and
+    /// [`Unsupported`](BunsenErrorCategory::Unsupported).
+    pub fn is_fallback(&self) -> bool {
+        matches!(
+            self.category(),
+            BunsenErrorCategory::Absent | BunsenErrorCategory::Unsupported
+        )
+    }
+
+    /// The process exit code for the error, sysexits-style; the first row that
+    /// matches decides:
+    ///
+    /// | Error | Code |
+    /// |-------|------|
+    /// | a [bug](Self::is_bug) | 70 (`EX_SOFTWARE`) |
+    /// | `Constraint` blamed on the `User` | 64 (`EX_USAGE`) |
+    /// | `Refused` | 78 (`EX_CONFIG`) |
+    /// | `Absent` | 66 (`EX_NOINPUT`) |
+    /// | `Malformed`, `Mismatch`, any other `Constraint` | 65 (`EX_DATAERR`) |
+    /// | `Unsupported` | 69 (`EX_UNAVAILABLE`) |
+    /// | `Transient` | 75 (`EX_TEMPFAIL`) |
+    /// | `Sys` | 71 (`EX_OSERR`) |
+    /// | `Other` | 70 (`EX_SOFTWARE`) |
+    pub fn exit_code(&self) -> u8 {
+        use BunsenErrorCategory as C;
+        if self.is_bug() {
+            return 70;
+        }
+        match self.category() {
+            C::Constraint if self.blame() == BunsenBlame::User => 64,
+            C::Refused => 78,
+            C::Absent => 66,
+            C::Malformed | C::Mismatch | C::Constraint => 65,
+            C::Unsupported => 69,
+            C::Transient => 75,
+            C::Sys => 71,
+            C::Invariant | C::Other => 70,
+        }
     }
 
     /// The one-line message, without the frames.
@@ -403,9 +491,9 @@ impl BunsenError {
         &self.0.context
     }
 
-    /// The re-marks that changed the kind, oldest first.
-    pub fn remarks(&self) -> &[Remark] {
-        &self.0.remarks
+    /// The changes of the blame, oldest first.
+    pub fn blame_changes(&self) -> &[BlameChange] {
+        &self.0.blame_changes
     }
 
     /// The cause, if any.
@@ -413,9 +501,9 @@ impl BunsenError {
         self.0.cause.as_deref()
     }
 
-    /// The backtrace captured when the error became a bug
-    /// ([`Illegal`](BunsenErrorKind::Illegal) or
-    /// [`Internal`](BunsenErrorKind::Internal)), if any. Whether it holds
+    /// The backtrace captured when the error became a
+    /// [bug](Self::is_bug), if any. The report prints it only while the error
+    /// is a bug. Whether it holds
     /// frames depends on `RUST_BACKTRACE`.
     #[cfg(feature = "std")]
     pub fn backtrace(&self) -> Option<&Backtrace> {
@@ -449,9 +537,9 @@ impl BunsenError {
         None
     }
 
-    /// The full report, for printing: the kind, the message and where it was
-    /// built, the details, the re-marks, the frames, the cause chain, and,
-    /// for a bug, the backtrace.
+    /// The full report, for printing: the category and blame, the message and
+    /// where it was built, the details, the blame changes, the frames, the
+    /// cause chain, and, for a bug, the backtrace.
     ///
     /// `{:#}` and `Debug` print the same.
     pub fn report(&self) -> Report<'_> {
@@ -509,10 +597,11 @@ mod tests {
     /// `frames()` lists them innermost first.
     #[test]
     fn test_display_is_frames_then_message() {
-        let e = BunsenError::policy("downloads are off")
+        let e = BunsenError::refused("downloads are off")
             .context("fetching shard 3")
             .context("loading set \"large\"");
-        assert_eq!(e.kind(), BunsenErrorKind::Policy);
+        assert_eq!(e.category(), BunsenErrorCategory::Refused);
+        assert_eq!(e.blame(), BunsenBlame::User);
         assert_eq!(e.message(), "downloads are off");
         assert_eq!(
             e.to_string(),
@@ -527,9 +616,90 @@ mod tests {
     #[test]
     fn test_location_is_the_caller() {
         let line = line!() + 1;
-        let e = BunsenError::illegal("x");
+        let e = BunsenError::constraint("x");
         assert_eq!(e.location().line(), line);
         assert!(e.location().file().ends_with("bunsen_error.rs"));
+    }
+
+    /// Each per-category constructor builds its category at its default
+    /// blame, as `new` does.
+    #[test]
+    fn test_constructors_take_the_default_blame() {
+        use BunsenErrorCategory as C;
+        let io = || io::Error::other("x");
+        for (e, category) in [
+            (BunsenError::constraint("x"), C::Constraint),
+            (BunsenError::invariant("x"), C::Invariant),
+            (BunsenError::refused("x"), C::Refused),
+            (BunsenError::mismatch("x"), C::Mismatch),
+            (
+                BunsenError::absent(LookupError::missing("column", "x")),
+                C::Absent,
+            ),
+            (BunsenError::transient("x"), C::Transient),
+            (BunsenError::malformed("x"), C::Malformed),
+            (BunsenError::unsupported("x"), C::Unsupported),
+            (BunsenError::sys("x"), C::Sys),
+            (BunsenError::other(io()), C::Other),
+            (BunsenError::new(C::Mismatch, "x"), C::Mismatch),
+        ] {
+            assert_eq!(e.category(), category);
+            assert_eq!(e.blame(), category.default_blame(), "{category}");
+        }
+    }
+
+    /// A bug is a `Caller` or `Bunsen` blame on any category but
+    /// `Unsupported`; only `Transient` retries; `Absent` and `Unsupported`
+    /// fall back.
+    #[test]
+    fn test_predicates() {
+        assert!(BunsenError::constraint("x").is_bug());
+        assert!(BunsenError::invariant("x").is_bug());
+        assert!(!BunsenError::unsupported("x").is_bug());
+        assert!(!BunsenError::refused("x").is_bug());
+        assert!(
+            !BunsenError::constraint("x")
+                .with_blame(BunsenBlame::User)
+                .is_bug()
+        );
+        assert!(
+            BunsenError::malformed("x")
+                .with_blame(BunsenBlame::Caller)
+                .is_bug()
+        );
+
+        assert!(BunsenError::transient("x").is_retryable());
+        assert!(!BunsenError::sys("x").is_retryable());
+
+        let absent = BunsenError::absent(LookupError::missing("column", "x"));
+        assert!(absent.is_fallback());
+        assert!(BunsenError::unsupported("x").is_fallback());
+        assert!(!BunsenError::malformed("x").is_fallback());
+    }
+
+    /// `exit_code` follows its table, first match.
+    #[test]
+    fn test_exit_code() {
+        let user = BunsenBlame::User;
+        for (e, code) in [
+            (BunsenError::constraint("x"), 70),
+            (BunsenError::invariant("x"), 70),
+            (BunsenError::constraint("x").with_blame(user), 64),
+            (BunsenError::refused("x"), 78),
+            (BunsenError::absent(LookupError::missing("column", "x")), 66),
+            (BunsenError::malformed("x"), 65),
+            (BunsenError::mismatch("x"), 65),
+            (
+                BunsenError::constraint("x").with_blame(BunsenBlame::Resource),
+                65,
+            ),
+            (BunsenError::unsupported("x"), 69),
+            (BunsenError::transient("x"), 75),
+            (BunsenError::sys("x"), 71),
+            (BunsenError::other(io::Error::other("x")), 70),
+        ] {
+            assert_eq!(e.exit_code(), code, "{e:#}");
+        }
     }
 
     /// `from_cause` takes the cause's text as the message, so the cause is
@@ -538,7 +708,7 @@ mod tests {
     #[test]
     fn test_from_cause_prints_the_cause_once() {
         let io = io::Error::new(io::ErrorKind::Other, "disk on fire");
-        let e = BunsenError::from_cause(BunsenErrorKind::Sys, io);
+        let e = BunsenError::from_cause(BunsenErrorCategory::Sys, io);
         assert_eq!(e.to_string(), "disk on fire");
         assert!(e.0.message_is_cause);
         assert!(e.source().is_none());
@@ -567,8 +737,8 @@ mod tests {
     fn test_find_walks_the_chain() {
         let io = io::Error::new(io::ErrorKind::NotFound, "no such file");
         let lookup = LookupError::path("/x/y", LookupProblem::Missing).with_source(io);
-        let e = BunsenError::lookup(lookup).context("reading the vocab");
-        assert_eq!(e.kind(), BunsenErrorKind::Lookup);
+        let e = BunsenError::absent(lookup).context("reading the vocab");
+        assert_eq!(e.category(), BunsenErrorCategory::Absent);
         assert_eq!(
             e.find::<LookupError>().unwrap().problem,
             LookupProblem::Missing
@@ -579,50 +749,61 @@ mod tests {
         );
     }
 
-    /// Re-marking moves a runtime kind to another and records each move as a
-    /// remark with a backtrace; `as_policy` leaves a `Lookup` alone, and
-    /// nothing re-marks an `Internal`.
+    /// `with_blame` sets any blame and records each change; `blame_passed`
+    /// changes only a `Caller` or `Unknown` blame. Neither changes the
+    /// category, and a change that makes a bug captures a backtrace.
     #[test]
-    fn test_remarks() {
-        let e = BunsenError::lookup(LookupError::missing("column", "x"));
-        let e = e.as_policy();
-        assert_eq!(e.kind(), BunsenErrorKind::Lookup);
-        assert!(e.remarks().is_empty());
+    fn test_blame_changes() {
+        let e = BunsenError::absent(LookupError::missing("column", "x"));
+        let e = e.blame_passed(BunsenBlame::Resource);
+        assert_eq!(e.blame(), BunsenBlame::User);
+        assert!(e.blame_changes().is_empty());
+        assert!(e.backtrace().is_none());
 
-        let e = e.as_illegal();
-        assert_eq!(e.kind(), BunsenErrorKind::Illegal);
-        assert_eq!(e.remarks().len(), 1);
-        assert_eq!(e.remarks()[0].from(), BunsenErrorKind::Lookup);
+        let e = e.with_blame(BunsenBlame::Caller);
+        assert_eq!(e.category(), BunsenErrorCategory::Absent);
+        assert_eq!(e.blame(), BunsenBlame::Caller);
+        assert_eq!(e.blame_changes().len(), 1);
+        assert_eq!(e.blame_changes()[0].from(), BunsenBlame::User);
+        assert_eq!(e.blame_changes()[0].mode(), BlameChangeMode::Set);
         assert!(e.backtrace().is_some());
 
-        let e = e.as_policy();
-        assert_eq!(e.kind(), BunsenErrorKind::Policy);
-        assert_eq!(e.remarks().len(), 2);
+        let e = e.blame_passed(BunsenBlame::User);
+        assert_eq!(e.blame(), BunsenBlame::User);
+        assert_eq!(e.blame_changes().len(), 2);
+        assert_eq!(e.blame_changes()[1].mode(), BlameChangeMode::Passed);
 
-        let internal = BunsenError::internal("x").as_illegal().as_policy();
-        assert_eq!(internal.kind(), BunsenErrorKind::Internal);
+        // `blame_passed` never relabels bunsen's own bugs.
+        let invariant = BunsenError::invariant("x").blame_passed(BunsenBlame::User);
+        assert_eq!(invariant.blame(), BunsenBlame::Bunsen);
+        assert!(invariant.blame_changes().is_empty());
+
+        // Setting the blame the error already has records nothing.
+        let same = BunsenError::constraint("x").with_blame(BunsenBlame::Caller);
+        assert!(same.blame_changes().is_empty());
     }
 
     /// Adding context to a clone leaves the original's frames as they were.
     #[test]
     fn test_clone_then_context_does_not_touch_the_original() {
-        let a = BunsenError::unavailable("timed out");
+        let a = BunsenError::transient("timed out");
         let b = a.clone().context("pumping");
         assert!(a.frames().is_empty());
         assert_eq!(b.frames().len(), 1);
     }
 
-    /// `ResultContext` on an `Err` adds frames, with details, and re-marks the
-    /// kind.
+    /// `ResultContext` on an `Err` adds frames, with details, and passes the
+    /// blame.
     #[test]
     fn test_result_context() {
-        let r: BunsenResult<()> = Err(BunsenError::illegal("stride is zero"));
+        let r: BunsenResult<()> = Err(BunsenError::constraint("stride is zero"));
         let e = r
             .context("building conv")
             .context_details(|| ("block 3", "stride: 0\nkernel: 3"))
-            .as_policy()
+            .blame_passed(BunsenBlame::User)
             .unwrap_err();
-        assert_eq!(e.kind(), BunsenErrorKind::Policy);
+        assert_eq!(e.category(), BunsenErrorCategory::Constraint);
+        assert_eq!(e.blame(), BunsenBlame::User);
         assert_eq!(e.to_string(), "block 3: building conv: stride is zero");
         assert_eq!(e.frames()[1].details(), Some("stride: 0\nkernel: 3"));
     }

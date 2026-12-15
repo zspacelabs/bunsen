@@ -68,7 +68,7 @@ impl ImagesEmbedRunCommand {
             .into_data()
             .convert::<f32>()
             .try_into_vec::<f32>()
-            .map_err(|e| BunsenError::internal(format!("the features: {e:?}")))?;
+            .map_err(|e| BunsenError::invariant(format!("the features: {e:?}")))?;
         let images: Vec<String> = self
             .run
             .images

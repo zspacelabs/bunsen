@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use bunsen::{
     errors::{
+        BunsenBlame,
         BunsenResult,
         ResultContext,
     },
@@ -31,9 +32,10 @@ use crate::speech::transcribe::{
 /// The driver for `construct` under its policy and `emission`.
 ///
 /// # Errors
-/// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) if the policy's
-/// `window_seconds` is under one decoder position; as the driver and the VAD.
-/// The policy's `delay_ms` was applied when the model loaded.
+/// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+/// if the policy's `window_seconds` is under one decoder position; as the
+/// driver and the VAD. The policy's `delay_ms` was applied when the model
+/// loaded.
 pub fn driver(
     construct: Arc<VoxtralConstruct>,
     emission: Emission,
@@ -44,7 +46,7 @@ pub fn driver(
     );
     let engine = VoxtralEngine::new(construct)
         .context("the model policy's window_seconds")
-        .as_policy()?;
+        .blame_passed(BunsenBlame::User)?;
     let driver = VoxtralStreamDriver::new(engine, emission.into())?;
     Ok(driver)
 }

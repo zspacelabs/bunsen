@@ -151,7 +151,7 @@ pub trait AuditProbeEventView: Debug {
     /// event.
     ///
     /// # Errors
-    /// [`Policy`](crate::errors::BunsenErrorKind::Policy), with a
+    /// [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with a
     /// [`ValueMismatch`] cause, if the keys, value counts or shapes differ;
     /// the details list each differing key.
     fn assert_shape_signatures_eq(

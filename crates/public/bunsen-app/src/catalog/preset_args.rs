@@ -11,6 +11,7 @@ use bunsen::{
         },
     },
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
     },
@@ -47,8 +48,8 @@ impl PresetArgs {
     /// ([`BunsenCatalogStack::bool_axis_member`]).
     ///
     /// # Errors
-    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy), naming the flag,
-    /// for an axis that is not one of `stack`'s bool axes.
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User),
+    /// naming the flag, for an axis that is not one of `stack`'s bool axes.
     pub fn named(
         &self,
         stack: &BunsenCatalogStack,
@@ -62,7 +63,8 @@ impl PresetArgs {
             for axis in axes {
                 let flag = format!("--{id} {axis}");
                 let member = stack.bool_axis_member(axis, on).map_err(|e| {
-                    BunsenError::policy(format!("`{flag}`: {}", e.problem_message()))
+                    BunsenError::constraint(format!("`{flag}`: {}", e.problem_message()))
+                        .with_blame(BunsenBlame::User)
                 })?;
                 named.push((member, flag));
             }
@@ -74,8 +76,8 @@ impl PresetArgs {
     /// to its box ([`named`](Self::named)); `model` as it is without any.
     ///
     /// # Errors
-    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) when `model` is a
-    /// checkpoint file, which has no presets; as [`named`](Self::named) and
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// when `model` is a checkpoint file, which has no presets; as [`named`](Self::named) and
     /// [`LookupExpr::parse`].
     pub fn apply(
         &self,
@@ -86,9 +88,10 @@ impl PresetArgs {
             return Ok(model.to_string());
         }
         if Path::new(model).is_file() {
-            return Err(BunsenError::policy(format!(
+            return Err(BunsenError::constraint(format!(
                 "a preset flag names a model's presets; the checkpoint file {model} has none"
-            )));
+            ))
+            .with_blame(BunsenBlame::User));
         }
         let mut expr = LookupExpr::parse(model)?;
         expr.selection
@@ -102,7 +105,10 @@ impl PresetArgs {
 mod tests {
     use bunsen::{
         data::catalog::builtin_stack,
-        errors::testing::ErrorMatcher,
+        errors::{
+            BunsenBlame,
+            testing::ErrorMatcher,
+        },
     };
     use clap::Parser;
 
@@ -144,7 +150,8 @@ mod tests {
             .map(|(p, f)| (p.to_string(), f.to_string()))
         );
         assert!(PresetArgs::default().is_empty());
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .message_contains("`--on no-such-axis`")
             .assert_err(&args(&["--on", "no-such-axis"]).named(&stack));
     }
@@ -171,7 +178,8 @@ mod tests {
 
         let file = tempfile::NamedTempFile::new().unwrap();
         let path = file.path().to_str().unwrap();
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .message_contains("has none")
             .assert_err(&presets.apply(&stack, path));
         assert_eq!(PresetArgs::default().apply(&stack, path).unwrap(), path);

@@ -70,7 +70,7 @@ pub struct DecodeTriggers {
     /// without it no draft could ever be made, and building a driver
     /// ([`AsrStreamDriver::new`](crate::kits::speech::asr::driver::AsrStreamDriver::new))
     /// fails with
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal).
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint).
     #[config(default = "None")]
     pub interval: Option<Duration>,
 }
@@ -101,7 +101,7 @@ pub enum CommitRule {
     /// Not implemented: building a driver under it
     /// ([`AsrStreamDriver::new`](crate::kits::speech::asr::driver::AsrStreamDriver::new))
     /// fails with
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported).
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported).
     Agreement {
         /// Consecutive decodes that must agree.
         runs: usize,

@@ -90,45 +90,44 @@ impl PhononArchive {
     /// Reads an archive from its compressed bytes.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// for bytes that are not zstd or not a tar, a missing or malformed
     /// manifest, another format, a member the manifest does not list, a split
     /// member whose plan does not fit it, or a member whose length or digest
     /// is not the manifest's.
     pub fn from_compressed(bytes: &[u8]) -> BunsenResult<Self> {
-        let bad = |why: String| BunsenError::invalid_resource(format!("a Phonon archive: {why}"));
+        let bad = |why: String| BunsenError::malformed(format!("a Phonon archive: {why}"));
         let mut tar_bytes = Vec::new();
         ruzstd::decoding::StreamingDecoder::new(bytes)
-            .map_err(|e| BunsenError::invalid_resource("not a zstd stream").with_cause(e))?
+            .map_err(|e| BunsenError::malformed("not a zstd stream").with_cause(e))?
             .read_to_end(&mut tar_bytes)
-            .map_err(|e| BunsenError::invalid_resource("a corrupt zstd stream").with_cause(e))?;
+            .map_err(|e| BunsenError::malformed("a corrupt zstd stream").with_cause(e))?;
 
         let mut stored: BTreeMap<String, Vec<u8>> = BTreeMap::new();
         let mut archive = tar::Archive::new(tar_bytes.as_slice());
         let entries = archive
             .entries()
-            .map_err(|e| BunsenError::invalid_resource("not a tar archive").with_cause(e))?;
+            .map_err(|e| BunsenError::malformed("not a tar archive").with_cause(e))?;
         for entry in entries {
-            let mut entry = entry
-                .map_err(|e| BunsenError::invalid_resource("a corrupt tar entry").with_cause(e))?;
+            let mut entry =
+                entry.map_err(|e| BunsenError::malformed("a corrupt tar entry").with_cause(e))?;
             let name = entry
                 .path()
-                .map_err(|e| BunsenError::invalid_resource("a tar entry's path").with_cause(e))?
+                .map_err(|e| BunsenError::malformed("a tar entry's path").with_cause(e))?
                 .to_string_lossy()
                 .into_owned();
             let mut data = Vec::new();
             entry
                 .read_to_end(&mut data)
-                .map_err(|e| BunsenError::invalid_resource("a corrupt tar entry").with_cause(e))?;
+                .map_err(|e| BunsenError::malformed("a corrupt tar entry").with_cause(e))?;
             stored.insert(name, data);
         }
 
         let manifest = stored
             .remove(PHONON_ARCHIVE_MANIFEST)
             .ok_or_else(|| bad(format!("no `{PHONON_ARCHIVE_MANIFEST}`")))?;
-        let manifest: Manifest = serde_json::from_slice(&manifest).map_err(|e| {
-            BunsenError::invalid_resource("a Phonon archive manifest").with_cause(e)
-        })?;
+        let manifest: Manifest = serde_json::from_slice(&manifest)
+            .map_err(|e| BunsenError::malformed("a Phonon archive manifest").with_cause(e))?;
         if !PHONON_ARCHIVE_FORMATS.contains(&manifest.release_format.as_str()) {
             return Err(bad(format!(
                 "format `{}`, not `{PHONON_ARCHIVE_FORMAT}`",
@@ -192,15 +191,14 @@ impl PhononArchive {
     /// A member's bytes.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// naming the member, when the archive does not have it.
     pub fn expect(
         &self,
         path: &str,
     ) -> BunsenResult<&[u8]> {
-        self.get(path).ok_or_else(|| {
-            BunsenError::invalid_resource(format!("a Phonon archive without `{path}`"))
-        })
+        self.get(path)
+            .ok_or_else(|| BunsenError::malformed(format!("a Phonon archive without `{path}`")))
     }
 
     /// Takes a member's bytes out of the archive.
@@ -304,20 +302,20 @@ mod tests {
                 .collect();
             assert_eq!(&found, digest, "{path}");
         }
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_eq("a Phonon archive without `missing.json`")
             .assert_err(&archive.expect("missing.json"));
     }
 
-    /// Bytes that are not a zstd stream, or a cut one, are an
-    /// `InvalidResource`.
+    /// Bytes that are not a zstd stream, or a cut one, are a
+    /// `Malformed`.
     #[test]
     fn test_refuses_what_is_not_an_archive() {
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_eq("not a zstd stream")
             .assert_err(&PhononArchive::from_compressed(b"not zstd"));
         let good = std::fs::read(testdata("archive.bps.tar.zst")).unwrap();
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_eq("a corrupt zstd stream")
             .assert_err(&PhononArchive::from_compressed(&good[..good.len() / 2]));
     }

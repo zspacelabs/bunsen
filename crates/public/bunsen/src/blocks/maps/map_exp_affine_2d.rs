@@ -55,7 +55,7 @@ impl ModuleInit<MapExpAffine2d> for MapExpAffine2dConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for no channels,
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for no channels,
     /// or a clamp whose low end is above its high end (or not a number).
     fn try_init(
         &self,
@@ -227,18 +227,18 @@ mod tests {
         assert_tensors_close(&step.forward(x.clone()), &x.exp(), ROUNDING);
     }
 
-    /// No channels, and a reversed clamp, are `Illegal`.
+    /// No channels, and a reversed clamp, are `Constraint`.
     #[test]
     fn test_illegal() {
         let device = cpu_device();
-        ErrorMatcher::illegal()
-            .constraint("MapExpAffine2dConfig", "channels")
+        ErrorMatcher::constraint()
+            .constraint_on("MapExpAffine2dConfig", "channels")
             .assert_err(&ModuleInit::<MapExpAffine2d>::try_init(
                 &MapExpAffine2dConfig::new(0),
                 &device,
             ));
-        ErrorMatcher::illegal()
-            .constraint("MapExpAffine2dConfig", "clamp")
+        ErrorMatcher::constraint()
+            .constraint_on("MapExpAffine2dConfig", "clamp")
             .assert_err(&ModuleInit::<MapExpAffine2d>::try_init(
                 &MapExpAffine2dConfig::new(1).with_clamp(Some([1.0, -1.0])),
                 &device,

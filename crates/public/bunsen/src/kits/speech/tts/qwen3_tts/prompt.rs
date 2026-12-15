@@ -127,7 +127,7 @@ impl Qwen3TtsPromptConfig {
     /// A stock speaker's codec row.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup), with the
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent), with the
     /// speakers, for one the model does not have.
     pub fn speaker(
         &self,
@@ -145,7 +145,7 @@ impl Qwen3TtsPromptConfig {
     /// speaker without one; any other key is that language, whoever speaks.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup), with the
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent), with the
     /// languages, for a key the model does not list.
     pub fn language(
         &self,
@@ -209,7 +209,7 @@ impl Qwen3TtsPromptRows {
     /// The rows of `request`, laid out by `config` (the [module docs](self)).
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a text of no
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a text of no
     /// ids between its role and its close, or one that is not wrapped in the
     /// config's chat ids: the role opening with `<|im_start|>` and
     /// `assistant`, the close opening with `<|im_end|>` and ending with the
@@ -221,7 +221,7 @@ impl Qwen3TtsPromptRows {
         let ids = &request.input_ids;
         let [role_n, close_n] = [config.role_ids, config.close_ids];
         if ids.len() < role_n + 1 + close_n {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "a Qwen3-TTS text of {} ids: the role's {role_n}, at least one, the close's \
                  {close_n}",
                 ids.len()
@@ -232,7 +232,7 @@ impl Qwen3TtsPromptRows {
         let opens = role.len() >= 2 && role[..2] == [config.im_start, config.assistant];
         let closes = close.first() == Some(&config.im_end) && close.ends_with(role);
         if !(opens && closes) {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "a Qwen3-TTS text wrapped as {role:?} … {close:?}; the role opens with \
                  <|im_start|> and assistant ({}, {}), the close opens with <|im_end|> ({}) and \
                  ends with the role",
@@ -345,7 +345,7 @@ pub struct Qwen3TtsPrompt {
 mod tests {
     use super::*;
     use crate::{
-        errors::BunsenErrorKind,
+        errors::BunsenErrorCategory,
         kits::speech::tts::qwen3_tts::interop::qwen_tts::*,
     };
 
@@ -398,8 +398,8 @@ mod tests {
         let config = config();
         assert_eq!(config.speaker("ryan").unwrap(), 3061);
         assert_eq!(
-            config.speaker("nobody").unwrap_err().kind(),
-            BunsenErrorKind::Lookup
+            config.speaker("nobody").unwrap_err().category(),
+            BunsenErrorCategory::Absent
         );
         assert_eq!(config.language("auto", Some("eric")).unwrap(), Some(2062));
         assert_eq!(config.language("auto", Some("ryan")).unwrap(), None);
@@ -410,8 +410,8 @@ mod tests {
             Some(2055)
         );
         assert_eq!(
-            config.language("klingon", None).unwrap_err().kind(),
-            BunsenErrorKind::Lookup
+            config.language("klingon", None).unwrap_err().category(),
+            BunsenErrorCategory::Absent
         );
     }
 
@@ -475,7 +475,7 @@ mod tests {
     }
 
     /// `Qwen3TtsPromptRows::build` refuses a request with no text between its
-    /// wrappers as `Illegal`.
+    /// wrappers as `Constraint`.
     #[test]
     fn test_empty_text_refused() {
         let mut request = request(Qwen3TtsTextPlacement::Interleaved);
@@ -483,8 +483,8 @@ mod tests {
         assert_eq!(
             Qwen3TtsPromptRows::build(&config(), &request)
                 .unwrap_err()
-                .kind(),
-            BunsenErrorKind::Illegal
+                .category(),
+            BunsenErrorCategory::Constraint
         );
     }
 
@@ -505,8 +505,8 @@ mod tests {
             assert_eq!(
                 Qwen3TtsPromptRows::build(&config(), &request)
                     .unwrap_err()
-                    .kind(),
-                BunsenErrorKind::Illegal
+                    .category(),
+                BunsenErrorCategory::Constraint
             );
         }
     }

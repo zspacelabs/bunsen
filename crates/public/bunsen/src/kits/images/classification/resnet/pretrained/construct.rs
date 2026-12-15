@@ -111,14 +111,13 @@ mod tests {
             },
         },
         errors::{
-            BunsenErrorKind,
+            BunsenBlame,
             ConstraintError,
             LookupError,
             Rule,
             testing::{
                 ErrorMatcher,
                 predicate,
-                value,
             },
         },
         kits::images::{
@@ -177,10 +176,11 @@ mod tests {
         file
     }
 
-    /// A refusal, of one of `kinds`, for a missing `with_config` config.
-    fn missing_config(kinds: &[BunsenErrorKind]) -> ErrorMatcher {
-        ErrorMatcher::new()
-            .with_kind_matching(value::one_of(kinds.to_vec()))
+    /// A `Constraint` refusal, blamed on `blame`, for a missing `with_config`
+    /// config.
+    fn missing_config(blame: BunsenBlame) -> ErrorMatcher {
+        ErrorMatcher::constraint()
+            .blame(blame)
             .cause(predicate("a missing config", |e: &ConstraintError| {
                 e.field == "config" && e.rule == Rule::Missing
             }))
@@ -253,14 +253,14 @@ mod tests {
         );
     }
 
-    /// A checkpoint path is not a name the factory knows: resolving it is a
-    /// `Lookup` refusal.
+    /// A checkpoint path is not a name the factory knows: resolving it is an
+    /// `Absent` refusal.
     #[test]
     fn test_a_path_is_not_a_factory_name() {
         let dir = tempfile::tempdir().unwrap();
         let file = junk_checkpoint(dir.path());
         let spec = file.to_str().unwrap();
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_contains(&format!("no pretrained {spec:?}"))
             .has_cause::<LookupError>()
             .assert_err(
@@ -280,7 +280,7 @@ mod tests {
         let (hook, _) = resnet50_row(&cache);
         let file = junk_checkpoint(dir.path());
         let given = BuildRef::from(ResourceSet::given("mine", CHECKPOINT, &file));
-        missing_config(&[BunsenErrorKind::Illegal]).assert_err(&hook.config_for(&given, None));
+        missing_config(BunsenBlame::Caller).assert_err(&hook.config_for(&given, None));
 
         // Through the pathway: the refusal comes before the file is read.
         let err = DeferredBuild::<ResNetConstructConfig>::from_resource_set(ResourceSet::given(
@@ -292,9 +292,9 @@ mod tests {
             &cpu_device(),
             LoadPolicy::load_as_stored(),
         );
-        // The loading pathway is an input boundary, which may re-mark the
-        // hook's `Illegal` as `Policy`.
-        missing_config(&[BunsenErrorKind::Policy]).assert_err(&err);
+        // The loading pathway is an input boundary, which passes the hook's
+        // `Caller` blame to the user.
+        missing_config(BunsenBlame::User).assert_err(&err);
     }
 
     /// A stated geometry that doesn't read as a config is an error, which a
@@ -310,7 +310,7 @@ mod tests {
                 .expect("a stated geometry")
                 .value = serde_json::json!({"layers": "not a list"});
         }
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("doesn't read as its config")
             .assert_err(&hook.config_for(&bad, None));
     }

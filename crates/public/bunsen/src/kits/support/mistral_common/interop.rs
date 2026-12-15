@@ -95,11 +95,11 @@ impl TekkenMirror {
     /// Parses a `tekken.json`.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when it does not parse or lacks a section.
     pub fn from_json(json: &str) -> BunsenResult<Self> {
         serde_json::from_str(json)
-            .map_err(|e| BunsenError::invalid_resource("a tekken.json").with_cause(e))
+            .map_err(|e| BunsenError::malformed("a tekken.json").with_cause(e))
     }
 
     /// The [`TekkenVocabulary`] the file gives: the specials at their ranks,
@@ -107,7 +107,7 @@ impl TekkenMirror {
     /// entries at or past `default_vocab_size` not read.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when a special token's rank is not below the special count, or a
     /// vocabulary entry's bytes are not base64.
     pub fn tekken_vocabulary(&self) -> BunsenResult<TekkenVocabulary> {
@@ -117,7 +117,7 @@ impl TekkenMirror {
         let mut specials = BTreeMap::new();
         for special in &self.special_tokens {
             if special.rank >= num_special {
-                return Err(BunsenError::invalid_resource(format!(
+                return Err(BunsenError::malformed(format!(
                     "special token {:?} has rank {}, not below the {num_special} specials",
                     special.token_str, special.rank
                 )));
@@ -131,7 +131,7 @@ impl TekkenMirror {
                 continue;
             }
             let bytes = lenient_decode_base64(&token.token_bytes).ok_or_else(|| {
-                BunsenError::invalid_resource(format!(
+                BunsenError::malformed(format!(
                     "vocabulary rank {} is not base64: {:?}",
                     token.rank, token.token_bytes
                 ))
@@ -172,7 +172,7 @@ mod tests {
 
     /// A `tekken.json` reads to its specials first, then its ranked pieces, up
     /// to the vocabulary size; an entry past that size is not read, and an id
-    /// outside the vocabulary is `InvalidResource`.
+    /// outside the vocabulary is `Malformed`.
     #[test]
     fn test_tekken_vocabulary() {
         let v = TekkenMirror::from_json(TEKKEN)
@@ -188,25 +188,25 @@ mod tests {
         assert!(v.is_special(3) && !v.is_special(4));
         assert_eq!(v.text(&[4, 5]).unwrap(), " In the");
         assert_eq!(v.text(&[1]).unwrap(), "<s>");
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("outside the vocabulary")
             .assert_err(&v.text(&[6]));
     }
 
     /// A file that is not a `tekken.json`, a piece that is not base64, and a
-    /// special ranked past the special count are each `InvalidResource`, saying
+    /// special ranked past the special count are each `Malformed`, saying
     /// which.
     #[test]
     fn test_refuses_a_malformed_file() {
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("tekken.json")
             .assert_err(&TekkenMirror::from_json("{}"));
         let bad = TEKKEN.replace("IElu", "I@lu");
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("not base64")
             .assert_err(&TekkenMirror::from_json(&bad).and_then(|m| m.tekken_vocabulary()));
         let bad = TEKKEN.replace(r#""rank": 3, "token_str""#, r#""rank": 9, "token_str""#);
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::malformed()
             .message_contains("not below the 4 specials")
             .assert_err(&TekkenMirror::from_json(&bad).and_then(|m| m.tekken_vocabulary()));
     }

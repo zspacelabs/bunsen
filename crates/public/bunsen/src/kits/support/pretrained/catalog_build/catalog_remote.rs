@@ -119,7 +119,7 @@ impl CatalogRemote for HttpRemote {
 ///
 /// # Errors
 /// A page that can't be fetched, or
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for
 /// one that doesn't read as a listing.
 pub fn hub_listing(
     remote: &dyn CatalogRemote,
@@ -130,9 +130,8 @@ pub fn hub_listing(
     let mut files = BTreeMap::new();
     while let Some(page) = url {
         let (body, next) = remote.get_page(&page)?;
-        let entries: Vec<HubEntry> = serde_json::from_slice(&body).map_err(|e| {
-            BunsenError::invalid_resource(format!("{page}: not a tree listing: {e}"))
-        })?;
+        let entries: Vec<HubEntry> = serde_json::from_slice(&body)
+            .map_err(|e| BunsenError::malformed(format!("{page}: not a tree listing: {e}")))?;
         for entry in entries {
             if entry.is_file() {
                 files.insert(entry.path.clone(), entry);

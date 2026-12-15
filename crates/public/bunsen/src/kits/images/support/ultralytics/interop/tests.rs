@@ -56,13 +56,13 @@ fn test_the_layers_rekey() {
     );
 }
 
-/// A file that is not there is a `Lookup`; a pickle with no `model` is not
+/// A file that is not there is an `Absent`; a pickle with no `model` is not
 /// a release file.
 #[test]
 fn test_not_a_release_file() {
     let dir = tempfile::tempdir().unwrap();
-    ErrorMatcher::lookup().assert_err(&read_ultralytics_tensors(&dir.path().join("absent.pt")));
-    ErrorMatcher::invalid_resource().assert_err(&read_ultralytics_tensors(
+    ErrorMatcher::absent().assert_err(&read_ultralytics_tensors(&dir.path().join("absent.pt")));
+    ErrorMatcher::malformed().assert_err(&read_ultralytics_tensors(
         &testdata!("yolo").join("toy_v8_cls.safetensors"),
     ));
 }

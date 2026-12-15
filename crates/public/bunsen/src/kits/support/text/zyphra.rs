@@ -39,7 +39,7 @@ impl ZyphraNormalizationConfig {
     /// The normalizer.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) in a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) in a
     /// build without the feature `zyphra-textnorm`.
     pub fn try_init(&self) -> BunsenResult<ZyphraTextNormalizer> {
         ZyphraTextNormalizer::new(self)
@@ -108,7 +108,7 @@ impl ZyphraTextNormalizer {
         language: Option<&'l BunsenLanguageTag>,
     ) -> BunsenResult<&'l str> {
         let language = language.ok_or_else(|| {
-            BunsenError::illegal("Zyphra text normalization needs the text's language")
+            BunsenError::constraint("Zyphra text normalization needs the text's language")
         })?;
         let grammar = language.language();
         if !Self::has_grammar(grammar) {
@@ -173,11 +173,11 @@ mod tests {
     use serial_test::serial;
 
     use super::*;
-    use crate::errors::BunsenErrorKind;
+    use crate::errors::BunsenErrorCategory;
 
     /// Zyphra's normalizer speaks money by the text's language and is named for
-    /// its options; no language is `Illegal`, and a language without a grammar
-    /// is `Unsupported`, naming it.
+    /// its options; no language is `Constraint`, and a language without a
+    /// grammar is `Unsupported`, naming it.
     #[cfg(feature = "zyphra-textnorm")]
     #[test]
     #[serial]
@@ -192,11 +192,11 @@ mod tests {
         zyphra.check_language(Some(&en_us)).unwrap();
 
         let error = zyphra.normalize("x", None).unwrap_err();
-        assert_eq!(error.kind(), BunsenErrorKind::Illegal);
+        assert_eq!(error.category(), BunsenErrorCategory::Constraint);
 
         let klingon = BunsenLanguageTag::parse("tlh").unwrap();
         let error = zyphra.check_language(Some(&klingon)).unwrap_err();
-        assert_eq!(error.kind(), BunsenErrorKind::Unsupported);
+        assert_eq!(error.category(), BunsenErrorCategory::Unsupported);
         assert!(error.to_string().contains("tlh"));
 
         let tagged = ZyphraNormalizationConfig::new()
@@ -214,7 +214,7 @@ mod tests {
     #[serial]
     fn test_zyphra_needs_the_feature() {
         let error = ZyphraNormalizationConfig::new().try_init().unwrap_err();
-        assert_eq!(error.kind(), BunsenErrorKind::Unsupported);
+        assert_eq!(error.category(), BunsenErrorCategory::Unsupported);
         assert!(error.to_string().contains("zyphra-textnorm"));
     }
 }

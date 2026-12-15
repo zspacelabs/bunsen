@@ -87,7 +87,7 @@ impl Zonos3CodecMirror {
     /// The [`Zonos3CodecConfig`] of the section.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// stage whose feed-forward is not a whole multiple of its width, whose
     /// width is not a whole number of heads, or whose input is not its
     /// predecessor's output halved by the patch-up; or an even mixer.

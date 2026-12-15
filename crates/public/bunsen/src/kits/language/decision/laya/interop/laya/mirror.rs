@@ -43,11 +43,11 @@ impl LayaAgentMirror {
     /// Parses an `rl_agent_config.json`.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when it does not parse as one.
     pub fn from_json(json: &str) -> BunsenResult<Self> {
         serde_json::from_str(json)
-            .map_err(|e| BunsenError::invalid_resource("an rl_agent_config.json").with_cause(e))
+            .map_err(|e| BunsenError::malformed("an rl_agent_config.json").with_cause(e))
     }
 
     /// The head and calibration the file describes.

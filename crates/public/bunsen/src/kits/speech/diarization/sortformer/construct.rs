@@ -20,6 +20,7 @@ use crate::{
     burner::module::ModuleInit,
     data::catalog::presets::PresetSelection,
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
         ConstraintError,
@@ -90,7 +91,7 @@ impl SortformerConstruct {
     /// configures.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, when the front end's mel count is not the
     /// model's; as the front end's construction.
     pub fn new(
@@ -135,14 +136,15 @@ impl SortformerConstruct {
     /// latency the lookup selected.
     ///
     /// # Errors
-    /// [`Policy`](crate::errors::BunsenErrorKind::Policy) when no preset set
-    /// one: a lookup should select a `latency`.
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint)/[`User`](crate::errors::BunsenBlame::User)
+    /// when no preset set one: a lookup should select a `latency`.
     pub fn streaming(&self) -> BunsenResult<SortformerStreamingConfig> {
         self.policy.streaming.clone().ok_or_else(|| {
-            BunsenError::policy(format!(
+            BunsenError::constraint(format!(
                 "{} has no streaming latency: select a `latency` preset",
                 self.family
             ))
+            .with_blame(BunsenBlame::User)
         })
     }
 
@@ -317,7 +319,7 @@ mod tests {
         assert_eq!(diarizer.sample_rate(), 16_000);
         assert_eq!(diarizer.frame_samples(), 160);
         assert_eq!(diarizer.max_speakers(), 3);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .assert_err(&construct.diarizer(SortformerStreamingConfig::new(3, 1, 6, 5, 4)));
         assert!(construct.to_string().contains("3 speakers"));
         assert!(construct.to_string().contains("10 ms"));
@@ -354,7 +356,8 @@ mod tests {
                 .to_string()
                 .starts_with("Nemotron-3-Diarization: ")
         );
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .message_contains("select a `latency` preset")
             .assert_err(&construct.streaming());
         assert_eq!(construct.turns(), &TurnFilterConfig::none());

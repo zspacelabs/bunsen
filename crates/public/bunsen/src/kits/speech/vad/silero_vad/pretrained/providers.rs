@@ -73,7 +73,7 @@ mod tests {
         let factory = default_silero_factory().unwrap();
         assert_eq!(factory.kit(), SILERO_KIT);
         assert_eq!(factory.ids(), ["catalog:silero/silero_vad/vad-16k"]);
-        ErrorMatcher::lookup().assert_err(&factory.lookup("vad"));
+        ErrorMatcher::absent().assert_err(&factory.lookup("vad"));
     }
 
     /// Upstream's row is pinned to one URL, and answers by its qualified and

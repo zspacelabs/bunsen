@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use bunsen::{
     errors::{
+        BunsenBlame,
         BunsenResult,
         ResultContext,
     },
@@ -31,15 +32,16 @@ use crate::speech::transcribe::{
 /// The driver for `construct` under its policy and `emission`.
 ///
 /// # Errors
-/// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) if the policy's
-/// `window_seconds` is under one encoder frame; as the driver and the VAD.
+/// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+/// if the policy's `window_seconds` is under one encoder frame; as the driver
+/// and the VAD.
 pub fn driver(
     construct: Arc<ParakeetConstruct>,
     emission: Emission,
 ) -> BunsenResult<ParakeetStreamDriver> {
     let engine = ParakeetEngine::new(construct)
         .context("the model policy's window_seconds")
-        .as_policy()?;
+        .blame_passed(BunsenBlame::User)?;
     let driver = ParakeetStreamDriver::new(engine, emission.into())?;
     Ok(driver)
 }

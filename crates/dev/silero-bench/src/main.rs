@@ -5,7 +5,7 @@ use bunsen::{
     },
     errors::{
         BunsenError,
-        BunsenErrorKind,
+        BunsenErrorCategory,
         BunsenResult,
         ParseError,
         sys_at,
@@ -103,7 +103,7 @@ fn main() -> BunsenResult<()> {
         chunk_probs
             .clone()
             .try_to_vec_as::<f32>()
-            .map_err(|e| BunsenError::illegal("the probabilities are not f32").with_cause(e))?
+            .map_err(|e| BunsenError::constraint("the probabilities are not f32").with_cause(e))?
     );
 
     if let Some(expected_path) = &args.expected {
@@ -114,7 +114,7 @@ fn main() -> BunsenResult<()> {
         let file = std::fs::File::open(expected_path).map_err(sys_at("open", expected_path))?;
         let expected: Vec<f32> = serde_json::from_reader(file).map_err(|e| {
             BunsenError::from_cause(
-                BunsenErrorKind::InvalidResource,
+                BunsenErrorCategory::Malformed,
                 ParseError::new("expected output")
                     .at(expected_path)
                     .with_source(e),

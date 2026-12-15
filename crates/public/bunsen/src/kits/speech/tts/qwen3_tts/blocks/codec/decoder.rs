@@ -610,7 +610,7 @@ mod tests {
             },
         },
         burner::module::ModuleInit,
-        errors::BunsenErrorKind,
+        errors::BunsenErrorCategory,
         kits::speech::tts::qwen3_tts::{
             blocks::{
                 Qwen3TtsCodecDecoder,
@@ -809,8 +809,8 @@ mod tests {
         unit.blocks[0].residuals[0].channels = 5;
         for config in [unchained, unit] {
             assert_eq!(
-                config.try_init(&device).unwrap_err().kind(),
-                BunsenErrorKind::Illegal
+                config.try_init(&device).unwrap_err().category(),
+                BunsenErrorCategory::Constraint
             );
         }
     }

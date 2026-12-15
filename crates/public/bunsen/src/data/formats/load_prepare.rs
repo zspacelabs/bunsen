@@ -78,7 +78,7 @@ pub(crate) struct FloatCast {
 /// [`module_types`] of the module.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
 /// when a tensor cannot be read.
 pub(crate) fn prepare(
     tensors: Vec<PackTensor>,
@@ -130,7 +130,7 @@ fn prepare_one(
     let param_id = tensor.param_id;
     let source = tensor.name.clone();
     let mut data = bridge::into_data(tensor)
-        .map_err(|e| BunsenError::invalid_resource(format!("cannot read {source}: {e:?}")))?;
+        .map_err(|e| BunsenError::malformed(format!("cannot read {source}: {e:?}")))?;
     if transpose {
         data = transpose_data(data);
     }

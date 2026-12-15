@@ -2,6 +2,7 @@
 
 use bunsen::{
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
     },
@@ -25,8 +26,9 @@ impl ChatRenderer for PlainText {
     /// The one message's text, encoded as a document.
     ///
     /// # Errors
-    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for anything but
-    /// one user message: a continuation has no turns; as the tokenizer.
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// for anything but one user message: a continuation has no turns; as the
+    /// tokenizer.
     fn render_prompt(
         &self,
         tokenizer: &dyn Tokenizer,
@@ -35,10 +37,11 @@ impl ChatRenderer for PlainText {
     ) -> BunsenResult<Vec<i64>> {
         match messages {
             [message] if message.role == "user" => tokenizer.encode_document(&message.content),
-            _ => Err(BunsenError::policy(format!(
+            _ => Err(BunsenError::constraint(format!(
                 "a text continuation's prompt is one text, not {} messages",
                 messages.len()
-            ))),
+            ))
+            .with_blame(BunsenBlame::User)),
         }
     }
 }

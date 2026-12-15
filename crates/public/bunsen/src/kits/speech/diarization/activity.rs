@@ -48,7 +48,7 @@ impl SpeakerActivity {
     /// Activity over `probs`.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, if `frame_samples` or `n_speakers` is zero
     /// or `probs` is not a whole number of frames.
     pub fn try_new(
@@ -110,7 +110,7 @@ impl SpeakerActivity {
     /// Appends `next`, which must follow these frames.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if `next` does
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if `next` does
     /// not start at [`end`](Self::end), or has another frame size or speaker
     /// count.
     pub fn append(
@@ -267,13 +267,13 @@ mod tests {
         assert!(SpeakerActivity::empty(5, 10, 2).is_empty());
     }
 
-    /// `SpeakerActivity::try_new` refuses as `Illegal` probabilities that are
-    /// not whole frames, zero-sample frames and zero speakers.
+    /// `SpeakerActivity::try_new` refuses as `Constraint` probabilities that
+    /// are not whole frames, zero-sample frames and zero speakers.
     #[test]
     fn test_try_new_checks_its_shape() {
-        ErrorMatcher::illegal().assert_err(&SpeakerActivity::try_new(0, 10, 2, vec![0.0; 3]));
-        ErrorMatcher::illegal().assert_err(&SpeakerActivity::try_new(0, 0, 2, vec![]));
-        ErrorMatcher::illegal().assert_err(&SpeakerActivity::try_new(0, 10, 0, vec![]));
+        ErrorMatcher::constraint().assert_err(&SpeakerActivity::try_new(0, 10, 2, vec![0.0; 3]));
+        ErrorMatcher::constraint().assert_err(&SpeakerActivity::try_new(0, 0, 2, vec![]));
+        ErrorMatcher::constraint().assert_err(&SpeakerActivity::try_new(0, 10, 0, vec![]));
     }
 
     /// `append` takes only activity that starts at the end and shares the frame
@@ -285,9 +285,9 @@ mod tests {
         assert_eq!(a.frames(), 3);
         assert_eq!(a.end(), 30);
 
-        ErrorMatcher::illegal().assert_err(&a.append(activity(40, 1)));
+        ErrorMatcher::constraint().assert_err(&a.append(activity(40, 1)));
         let other = SpeakerActivity::try_new(30, 5, 2, vec![0.0; 2]).unwrap();
-        ErrorMatcher::illegal().assert_err(&a.append(other));
+        ErrorMatcher::constraint().assert_err(&a.append(other));
         a.append(SpeakerActivity::empty(99, 10, 2)).unwrap();
         assert_eq!(a.frames(), 3);
     }

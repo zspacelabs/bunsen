@@ -105,7 +105,7 @@ impl SparseMoeConfig {
 
 impl ModuleInit<SparseMoe> for SparseMoeConfig {
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when the router and the experts disagree on the expert count, or the
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) when the router and the experts disagree on the expert count, or the
     /// experts' width is not the latent's (the layer's without one), or a
     /// shared expert's hidden width is 0; as the router's own.
     fn try_init(
@@ -470,7 +470,7 @@ mod tests {
 
     /// A shared expert of no hidden width, experts of another width than the
     /// layer with no latent, or a router over another number of experts than
-    /// the stack, are `Illegal`.
+    /// the stack, are `Constraint`.
     #[test]
     #[serial]
     fn test_refusals() {
@@ -480,19 +480,19 @@ mod tests {
             ExpertStackConfig::new(4, 6, 12),
         )
         .with_latent(Some(6));
-        ErrorMatcher::illegal()
-            .constraint("SparseMoeConfig", "shared.hidden")
+        ErrorMatcher::constraint()
+            .constraint_on("SparseMoeConfig", "shared.hidden")
             .assert_err(
                 &base
                     .clone()
                     .with_shared(Some(SharedExpertConfig::new(0)))
                     .try_init(&device),
             );
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("the experts' width (6) must be == the layer's width (8)")
             .assert_err(&base.clone().with_latent(None).try_init(&device));
-        ErrorMatcher::illegal()
-            .constraint("SparseMoeConfig", "router")
+        ErrorMatcher::constraint()
+            .constraint_on("SparseMoeConfig", "router")
             .assert_err(
                 &SparseMoeConfig {
                     router: TopKRouterConfig::new(8, 5, 2),

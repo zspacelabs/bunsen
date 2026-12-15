@@ -2,10 +2,10 @@
 //!
 //! Matchers that check the parts of a
 //! [`BunsenError`](crate::errors::BunsenError) a test cares about, as
-//! googletest matchers: the kind, the message, a frame, the details, a typed
-//! cause. A
-//! test pins what it is about and nothing else, and a failure says what was
-//! expected, what missed, and prints the error's full report.
+//! googletest matchers: the category, the blame, the message, a frame, the
+//! details, a typed cause. A test pins what it is about and nothing else, and
+//! a failure says what was expected, what missed, and prints the error's full
+//! report.
 //!
 //! This module exists with the `testing` feature, and in bunsen's own unit
 //! tests.
@@ -13,7 +13,6 @@
 //! ```
 //! use bunsen::errors::{
 //!     BunsenError,
-//!     BunsenErrorKind,
 //!     BunsenResult,
 //!     LookupError,
 //!     LookupProblem,
@@ -25,14 +24,14 @@
 //! };
 //!
 //! fn lookup_set(name: &str) -> BunsenResult<()> {
-//!     Err(BunsenError::lookup(
+//!     Err(BunsenError::absent(
 //!         LookupError::missing("shard set", name)
 //!             .with_candidates(["tiny", "small"]),
 //!     ))
 //!     .context("loading the corpus")
 //! }
 //!
-//! ErrorMatcher::lookup()
+//! ErrorMatcher::absent()
 //!     .message_contains("no shard set")
 //!     .frame_contains("loading")
 //!     .cause(predicate("a missing \"large\"", |c: &LookupError| {
@@ -55,9 +54,11 @@
 //! [`support::testing::matching`](crate::support::testing::matching), with
 //! the other matchers, and are re-exported here.
 //!
-//! A matcher per kind reads as the error's own constructor
-//! (`ErrorMatcher::illegal()` for `BunsenError::illegal`), and
-//! [`constraint`](ErrorMatcher::constraint) matches a refusal by the
+//! A matcher per category reads as the error's own constructor
+//! (`ErrorMatcher::constraint()` for `BunsenError::constraint`), and matches
+//! at any blame; [`blame`](ErrorMatcher::blame) pins the blame where a test is
+//! about it. [`constraint_on`](ErrorMatcher::constraint_on) matches a refusal
+//! by the
 //! [`ConstraintError`](crate::errors::ConstraintError) it carries, so a test
 //! need not match the message's words.
 

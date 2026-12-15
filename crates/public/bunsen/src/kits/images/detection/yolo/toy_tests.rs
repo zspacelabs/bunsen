@@ -354,7 +354,7 @@ fn test_the_bin_table_is_checked() {
     let policy = toy_policy().with_bins(8);
     let mut model: DensePredictionModel = policy.to_structure().init(&device);
     let tensors = read_ultralytics_tensors(&testdata!("yolo/toy_v8_det.pt")).unwrap();
-    ErrorMatcher::invalid_resource()
+    ErrorMatcher::malformed()
         .message_contains("not 0..8")
         .assert_err(&load_ultralytics_tensors(
             &mut model, &policy, tensors, None,

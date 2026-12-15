@@ -31,6 +31,7 @@ use bunsen::{
         },
     },
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
         LookupError,
@@ -606,10 +607,10 @@ impl AsrConstructConfig {
     /// choice, and why, is logged at `INFO`.
     ///
     /// # Errors
-    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) when no build is
-    /// left, naming the stages that removed them, or the chosen one does not
-    /// fit ([`ModelFit::check`]); as [`asr_builds`];
-    /// [`InvalidResource`](bunsen::errors::BunsenErrorKind::InvalidResource)
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// when no build is left, naming the stages that removed them, or the
+    /// chosen one does not fit ([`ModelFit::check`]); as [`asr_builds`];
+    /// [`Malformed`](bunsen::errors::BunsenErrorCategory::Malformed)
     /// for a chosen family the table has no recipe for.
     pub fn pick(
         &self,
@@ -648,8 +649,9 @@ impl AsrConstructConfig {
         if let Some(sizes) = &sizes {
             steps.push(sizes);
         }
-        let env = SelectEnv::with_derive(&stack, steps)
-            .map_err(|e| BunsenError::policy(e.problem_message()))?;
+        let env = SelectEnv::with_derive(&stack, steps).map_err(|e| {
+            BunsenError::constraint(e.problem_message()).with_blame(BunsenBlame::User)
+        })?;
         let mut defaults = self.selection.clone();
         defaults.extend(fit.map(|fit| fit.stage()));
         let context = SelectionContext {
@@ -677,10 +679,7 @@ impl AsrConstructConfig {
             .map(|(_, f)| *f)
             .expect("the choice is one of the universe's builds");
         let recipe = self.recipes.get(&family).ok_or_else(|| {
-            BunsenError::invalid_resource(format!(
-                "the ASR table has no recipe for {}",
-                family.name()
-            ))
+            BunsenError::malformed(format!("the ASR table has no recipe for {}", family.name()))
         })?;
         let recipe = recipe.get(mode);
         let mut model = name.to_string();
@@ -755,7 +754,7 @@ impl DeriveTags for SpeechTags {
 ///
 /// # Errors
 /// As [`AsrFamily::kit`] and its rows, and
-/// [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal) for a row whose name
+/// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint) for a row whose name
 /// is not a catalog name.
 pub fn asr_builds() -> BunsenResult<Vec<(CatalogName, AsrFamily)>> {
     let mut builds = Vec::new();
@@ -779,7 +778,7 @@ pub fn presets() -> &'static [AsrPreset] {
 /// The preset `name` names, by its name or an alias.
 ///
 /// # Errors
-/// [`Lookup`](bunsen::errors::BunsenErrorKind::Lookup), with a
+/// [`Absent`](bunsen::errors::BunsenErrorCategory::Absent), with a
 /// [`LookupError`] of every name and alias, when no preset has the name.
 pub fn lookup(name: &str) -> BunsenResult<&'static AsrPreset> {
     presets()
@@ -790,7 +789,7 @@ pub fn lookup(name: &str) -> BunsenResult<&'static AsrPreset> {
                 .iter()
                 .flat_map(|p| std::iter::once(&p.name).chain(&p.aliases))
                 .cloned();
-            BunsenError::lookup(LookupError::missing("ASR preset", name).with_candidates(names))
+            BunsenError::absent(LookupError::missing("ASR preset", name).with_candidates(names))
         })
 }
 

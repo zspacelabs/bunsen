@@ -105,9 +105,10 @@ impl WhisperConstruct {
     /// vocabulary size, and no vocabulary.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, if the vocabulary size is not a Whisper
-    /// layout. A caller that loaded the model from a checkpoint re-marks it.
+    /// layout. A caller that loaded the model from a checkpoint passes the
+    /// blame on.
     pub fn from_model(model: Whisper) -> BunsenResult<Self> {
         let layout = model.token_layout().policy_for_vocab(model.vocab_size())?;
         Ok(Self::new(model, layout))
@@ -127,9 +128,9 @@ impl WhisperConstruct {
     /// layout's base ranks.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause naming the disagreement. A caller that
-    /// loaded the parts from a checkpoint re-marks it.
+    /// loaded the parts from a checkpoint passes the blame on.
     pub fn try_validate(&self) -> BunsenResult<()> {
         let ids = self.layout.ids();
         if ids.n_vocab() > self.model.vocab_size() {
@@ -329,7 +330,7 @@ mod tests {
 
         let short = WhisperConstruct::new(tiny_model(), tiny_layout())
             .with_ranks(TiktokenRanks::parse("IA== 0\n").unwrap());
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .has_cause::<ConstraintError>()
             .assert_err(&short.try_validate());
     }
@@ -343,11 +344,11 @@ mod tests {
             tiny_model(),
             WhisperTokenLayout::from_vocab_size(51865).unwrap(),
         );
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .has_cause::<ConstraintError>()
             .message_contains("51865")
             .assert_err(&too_big.try_validate());
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .has_cause::<ConstraintError>()
             .assert_err(&WhisperConstruct::from_model(tiny_model()));
     }

@@ -275,14 +275,14 @@ impl Resource {
     /// be shadowed by a stale cached one.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] on `Resource` naming the first field at fault,
     /// under a frame naming the resource: its key, or its file when it has no
     /// key. The resource is declared wrong; this is not
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
     /// since nothing outside the program was read. A caller that read the
-    /// declaration from outside the program re-marks it
-    /// [`as_policy`](crate::errors::BunsenError::as_policy).
+    /// declaration from outside the program passes the blame on
+    /// ([`blame_passed`](crate::errors::BunsenError::blame_passed)).
     pub fn validate(&self) -> BunsenResult<()> {
         let problem = if self.slot.is_empty() {
             Some(ConstraintError::zero_or_empty("Resource", "key"))
@@ -444,7 +444,7 @@ mod tests {
         };
         assert_eq!(r.bundled(), Some(&b"abc"[..]));
         assert!(r.urls().is_empty());
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("bundled source needs a digest")
             .frame_contains("burnpack")
             .has_cause::<ConstraintError>()
@@ -546,14 +546,14 @@ mod tests {
     }
 
     /// `validate` refuses an empty key, file, namespace, or source list, and a
-    /// malformed digest, each as an `Illegal` constraint on that field, framed
-    /// by the slot; an unpinned resource is valid.
+    /// malformed digest, each as a `Constraint` constraint on that field,
+    /// framed by the slot; an unpinned resource is valid.
     #[test]
     fn test_validate_names_the_problem() {
         let r = checkpoint();
 
         let broken = |field: &'static str| {
-            ErrorMatcher::illegal().cause(predicate(
+            ErrorMatcher::constraint().cause(predicate(
                 format!("a broken Resource.{field}"),
                 move |c: &ConstraintError| c.owner == "Resource" && c.field == field,
             ))

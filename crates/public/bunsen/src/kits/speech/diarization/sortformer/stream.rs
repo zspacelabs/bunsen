@@ -133,14 +133,14 @@ impl SortformerMelStream {
     /// `frames * n_speakers` probabilities, frame-major.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) after
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) after
     /// [`finish`](Self::finish).
     pub fn push(
         &mut self,
         mels: Tensor<2>,
     ) -> BunsenResult<Vec<f32>> {
         if self.finished {
-            return Err(BunsenError::illegal(
+            return Err(BunsenError::constraint(
                 "the stream has ended; nothing more can be fed",
             ));
         }
@@ -311,7 +311,7 @@ impl SortformerStream {
     ///
     /// # Errors
     /// As [`SortformerMelStream::new`];
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if the front end's
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if the front end's
     /// mel count is not the model's.
     pub fn new(
         model: Arc<Sortformer>,

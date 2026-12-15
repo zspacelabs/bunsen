@@ -22,7 +22,7 @@ impl Format {
     /// newline. `what` names the value for the error.
     ///
     /// # Errors
-    /// [`Internal`](bunsen::errors::BunsenErrorKind::Internal) if it does not
+    /// [`Invariant`](bunsen::errors::BunsenErrorCategory::Invariant) if it does not
     /// serialize.
     pub fn render<T: Serialize>(
         self,
@@ -31,10 +31,10 @@ impl Format {
     ) -> BunsenResult<String> {
         match self {
             Format::Yml => serde_saphyr::to_string(value)
-                .map_err(|e| BunsenError::internal(format!("render {what} as YAML: {e}"))),
+                .map_err(|e| BunsenError::invariant(format!("render {what} as YAML: {e}"))),
             Format::Json => serde_json::to_string(value)
                 .map(|json| json + "\n")
-                .map_err(|e| BunsenError::internal(format!("render {what} as JSON: {e}"))),
+                .map_err(|e| BunsenError::invariant(format!("render {what} as JSON: {e}"))),
         }
     }
 }

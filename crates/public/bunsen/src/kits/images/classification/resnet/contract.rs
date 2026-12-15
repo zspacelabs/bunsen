@@ -226,9 +226,9 @@ impl ResNetContractConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for no stages, or
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for no stages, or
     /// when `channels` doesn't give one width per stage;
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// replaced stem pool with anti-aliasing.
     pub fn try_to_conv_net(&self) -> BunsenResult<ConvNetContractConfig> {
         if self.layers.is_empty() {
@@ -467,12 +467,12 @@ mod tests {
     #[serial]
     fn test_try_init_rejects_bad_stages() {
         let device = cpu_device();
-        let illegal = || ErrorMatcher::illegal();
+        let illegal = || ErrorMatcher::constraint();
         let none: BunsenResult<ConvNetModel> = ResNetContractConfig::new(vec![], 7)
             .with_channels(vec![])
             .try_init(&device);
         illegal()
-            .constraint("ResNetContractConfig", "layers")
+            .constraint_on("ResNetContractConfig", "layers")
             .assert_err(&none);
         let empty: BunsenResult<ConvNetModel> = ResNetContractConfig::new(vec![1, 0], 7)
             .with_channels(vec![8, 16])

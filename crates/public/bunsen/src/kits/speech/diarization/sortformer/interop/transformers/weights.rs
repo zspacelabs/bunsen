@@ -19,14 +19,14 @@ use crate::{
 ///
 /// # Errors
 /// As [`Rekey::apply_to`](crate::burner::module::Rekey::apply_to);
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) when
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) when
 /// `model`'s encoder does not subsample by feature stacking.
 pub fn load_nemotron_diarization_tensors(
     model: &mut Sortformer,
     tensors: impl IntoIterator<Item = PackTensor>,
 ) -> BunsenResult<NamedTensorsApplied> {
     let stacking = model.encoder.subsampling.stacking().ok_or_else(|| {
-        BunsenError::invalid_resource("a Nemotron encoder subsamples by feature stacking")
+        BunsenError::malformed("a Nemotron encoder subsamples by feature stacking")
     })?;
     let rekey = nemotron_diarization_rekey(stacking);
     let rekey = rekey.then(model.canonical_rekey());

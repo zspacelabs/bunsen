@@ -28,7 +28,7 @@ use crate::language::chat::{
 /// with the layout's stop tokens.
 ///
 /// # Errors
-/// [`InvalidResource`](bunsen::errors::BunsenErrorKind::InvalidResource)
+/// [`Malformed`](bunsen::errors::BunsenErrorCategory::Malformed)
 /// when the checkpoint lacks `tokenizer.pkl`, or its tokenizer the layout's
 /// special tokens; as [`BunsenTokenizer::from_tiktoken_pickle_file`].
 pub fn nanochat_chat_parts(model: &dyn DynCachedLm) -> BunsenResult<ChatParts> {

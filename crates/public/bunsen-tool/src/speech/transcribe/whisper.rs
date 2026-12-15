@@ -17,6 +17,7 @@ use bunsen::{
         },
     },
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
         ResultContext,
@@ -76,8 +77,9 @@ impl WhisperFlags {
     /// another family's model when any is given.
     ///
     /// # Errors
-    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) when `family` is not
-    /// Whisper and `--vocab` or `--upstream-cache-dir` is given.
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// when `family` is not Whisper and `--vocab` or `--upstream-cache-dir` is
+    /// given.
     pub fn check_family(
         &self,
         family: AsrFamily,
@@ -92,12 +94,13 @@ impl WhisperFlags {
         if family == AsrFamily::Whisper || given.is_empty() {
             return Ok(());
         }
-        Err(BunsenError::policy(format!(
+        Err(BunsenError::constraint(format!(
             "{} {} Whisper's, and the model is a {} model",
             given.join(" and "),
             if given.len() == 1 { "is" } else { "are" },
             family.name()
-        )))
+        ))
+        .with_blame(BunsenBlame::User))
     }
 
     /// `options`, with `--upstream-cache-dir` as `openai-whisper`'s cache.
@@ -117,9 +120,9 @@ impl WhisperFlags {
 /// the Whisper factory; `--vocab` over either.
 ///
 /// # Errors
-/// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) when the factory
-/// does not have the name, or the map cannot take the vocabulary: `spec`
-/// and `--vocab` come from the command line.
+/// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+/// when the factory does not have the name, or the map cannot take the
+/// vocabulary: `spec` and `--vocab` come from the command line.
 pub fn resolve(
     spec: &str,
     flags: Option<&WhisperFlags>,
@@ -127,16 +130,17 @@ pub fn resolve(
 ) -> BunsenResult<DeferredBuild<WhisperConstructConfig>> {
     let path = Path::new(spec);
     let mut model = if path.is_file() {
-        DeferredBuild::from_resource_set(ResourceSet::given(spec, CHECKPOINT, path)).as_policy()?
+        DeferredBuild::from_resource_set(ResourceSet::given(spec, CHECKPOINT, path))
+            .blame_passed(BunsenBlame::User)?
     } else {
         default_whisper_factory()?
             .resolve(spec, cache)
-            .as_policy()?
+            .blame_passed(BunsenBlame::User)?
     };
     if let Some(vocab) = flags.and_then(|f| f.vocab.as_ref()) {
         model = model
             .with_overlay(ResourceSet::given("--vocab", VOCABULARY, vocab))
-            .as_policy()?;
+            .blame_passed(BunsenBlame::User)?;
     }
     Ok(model)
 }
@@ -159,8 +163,9 @@ pub fn driver(
     let engine = WhisperEngineConfig::new()
         .with_policy(&policy)
         .try_init(construct, device)
-        .as_policy()?;
-    bunsen::kits::speech::asr::driver::AsrStreamDriver::new(engine, emission.into()).as_policy()
+        .blame_passed(BunsenBlame::User)?;
+    bunsen::kits::speech::asr::driver::AsrStreamDriver::new(engine, emission.into())
+        .blame_passed(BunsenBlame::User)
 }
 
 /// Transcribes one recording through `driver`.

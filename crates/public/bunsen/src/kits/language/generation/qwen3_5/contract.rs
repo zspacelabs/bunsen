@@ -367,7 +367,7 @@ impl Qwen3_5ContractConfig {
     /// rotary table (the linear layers take none); RMS norms over its output.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, for `layer_kinds` of another length than
     /// the layers.
     pub fn try_stack(&self) -> BunsenResult<PatternedStackConfig> {
@@ -506,10 +506,10 @@ mod tests {
         );
     }
 
-    /// A layer-kind list that does not cover the layers is `Illegal`.
+    /// A layer-kind list that does not cover the layers is `Constraint`.
     #[test]
     fn test_layer_kinds_must_cover_the_layers() {
-        ErrorMatcher::illegal().assert_err(
+        ErrorMatcher::constraint().assert_err(
             &config()
                 .with_layer_kinds(vec![Qwen3_5LayerKind::Full])
                 .try_stack(),

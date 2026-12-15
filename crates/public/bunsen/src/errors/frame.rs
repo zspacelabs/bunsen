@@ -1,17 +1,17 @@
-//! `Frame` and `Remark`: what an error passed through.
+//! `Frame` and `BlameChange`: what an error passed through.
 
 use alloc::borrow::Cow;
 use core::panic::Location;
 
-use crate::errors::BunsenErrorKind;
+use crate::errors::BunsenBlame;
 
 /// One line of context on a [`BunsenError`](crate::errors::BunsenError): what
 /// the code was doing when the error passed through it.
 ///
 /// Frames are narrative. They print in the error's `Display` and in its
 /// [report](crate::errors::BunsenError::report), and nothing should branch on
-/// them: what went wrong is the error's kind and cause. A frame may carry
-/// multi-line details, which only the report prints.
+/// them: what went wrong is the error's category, blame and cause. A frame may
+/// carry multi-line details, which only the report prints.
 ///
 /// Frames are added with [`ResultContext`](crate::errors::ResultContext) or
 /// [`BunsenError::context`](crate::errors::BunsenError::context), and record
@@ -52,39 +52,72 @@ impl Frame {
     }
 }
 
-/// A change of an error's kind by re-marking: an
-/// [`as_illegal`](crate::errors::BunsenError::as_illegal),
-/// [`as_policy`](crate::errors::BunsenError::as_policy) or
-/// [`as_internal`](crate::errors::BunsenError::as_internal) that changed it.
+/// How a [`BlameChange`] was made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum BlameChangeMode {
+    /// [`with_blame`](crate::errors::BunsenError::with_blame): the site knows
+    /// the blame, and sets it outright.
+    Set,
+
+    /// [`blame_passed`](crate::errors::BunsenError::blame_passed): a boundary
+    /// says where the value it passed came from.
+    Passed,
+}
+
+impl BlameChangeMode {
+    /// The mode's name, as the report prints it: `set` or `passed`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Set => "set",
+            Self::Passed => "passed",
+        }
+    }
+}
+
+/// A change of an error's [blame](crate::errors::BunsenBlame): a
+/// [`with_blame`](crate::errors::BunsenError::with_blame) or
+/// [`blame_passed`](crate::errors::BunsenError::blame_passed) that changed it.
 ///
-/// The report prints remarks; `Display` does not.
+/// The report prints blame changes; `Display` does not.
 #[derive(Clone, Copy, Debug)]
-pub struct Remark {
-    from: BunsenErrorKind,
-    to: BunsenErrorKind,
+pub struct BlameChange {
+    from: BunsenBlame,
+    to: BunsenBlame,
+    mode: BlameChangeMode,
     location: &'static Location<'static>,
 }
 
-impl Remark {
+impl BlameChange {
     pub(crate) fn new(
-        from: BunsenErrorKind,
-        to: BunsenErrorKind,
+        from: BunsenBlame,
+        to: BunsenBlame,
+        mode: BlameChangeMode,
         location: &'static Location<'static>,
     ) -> Self {
-        Self { from, to, location }
+        Self {
+            from,
+            to,
+            mode,
+            location,
+        }
     }
 
-    /// The kind before the re-mark.
-    pub fn from(&self) -> BunsenErrorKind {
+    /// The blame before the change.
+    pub fn from(&self) -> BunsenBlame {
         self.from
     }
 
-    /// The kind after the re-mark.
-    pub fn to(&self) -> BunsenErrorKind {
+    /// The blame after the change.
+    pub fn to(&self) -> BunsenBlame {
         self.to
     }
 
-    /// Where the re-mark happened.
+    /// How the change was made.
+    pub fn mode(&self) -> BlameChangeMode {
+        self.mode
+    }
+
+    /// Where the change was made.
     pub fn location(&self) -> &'static Location<'static> {
         self.location
     }

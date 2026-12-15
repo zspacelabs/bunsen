@@ -68,7 +68,7 @@ impl EcaMeta for EcaConfig {
 impl ModuleInit<Eca> for EcaConfig {
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for an even
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for an even
     /// kernel.
     fn try_init(
         &self,
@@ -200,13 +200,13 @@ mod tests {
             .assert_approx_eq::<f32>(&(x * 0.5).into_data(), Tolerance::absolute(1e-6));
     }
 
-    /// An even kernel is `Illegal`.
+    /// An even kernel is `Constraint`.
     #[test]
     #[serial]
     fn test_an_even_kernel_is_illegal() {
         let device = cpu_device();
         let even: BunsenResult<Eca> = EcaConfig::new(4).try_init(&device);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("is even")
             .assert_err(&even);
     }

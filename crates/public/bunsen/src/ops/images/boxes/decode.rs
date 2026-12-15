@@ -62,7 +62,7 @@ impl BoxDecodeConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause.
     pub fn try_validate(&self) -> BunsenResult<()> {
         if self.distances == BoxDistanceEncoding::Binned(0) {
@@ -117,7 +117,7 @@ pub fn flatten_levels(maps: &[Tensor<4>]) -> Tensor<3> {
 ///
 /// # Errors
 ///
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when `shapes` and
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) when `shapes` and
 /// `strides` differ in length.
 pub fn try_grid_points(
     shapes: &[[usize; 2]],
@@ -245,7 +245,7 @@ pub fn distances_to_boxes(
 ///
 /// # Errors
 ///
-/// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for an invalid
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for an invalid
 /// config, no maps, a map count other than the strides', or maps of the
 /// wrong channels or of another batch than the first's.
 pub fn try_decode_boxes(
@@ -328,8 +328,8 @@ mod tests {
                 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 16.0, 16.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 16.0, 16.0
             ]
         );
-        ErrorMatcher::illegal()
-            .constraint("try_grid_points", "strides")
+        ErrorMatcher::constraint()
+            .constraint_on("try_grid_points", "strides")
             .assert_err(&try_grid_points(&[[2, 3]], &[], 0.5, &device));
     }
 
@@ -414,8 +414,9 @@ mod tests {
     fn test_decode_refusals() {
         let device = cpu_device();
         let config = BoxDecodeConfig::new(BoxDistanceEncoding::Binned(16));
-        let refused =
-            |field: &'static str| ErrorMatcher::illegal().constraint("try_decode_boxes", field);
+        let refused = |field: &'static str| {
+            ErrorMatcher::constraint().constraint_on("try_decode_boxes", field)
+        };
         let map = Tensor::<4>::zeros([1, 63, 2, 2], &device);
         refused("box_maps[0]")
             .message_contains("channels (63) must be == the encoding's (64)")
@@ -427,8 +428,8 @@ mod tests {
         refused("box_maps[1]")
             .message_contains("batch (1) must be == box_maps[0]'s (2)")
             .assert_err(&try_decode_boxes(&maps, &[[8, 8], [16, 16]], &config));
-        ErrorMatcher::illegal()
-            .constraint("try_grid_points", "strides")
+        ErrorMatcher::constraint()
+            .constraint_on("try_grid_points", "strides")
             .assert_err(&try_decode_boxes(&maps[..1], &[], &config));
         refused("box_maps").assert_err(&try_decode_boxes(&[], &[], &config));
         assert!(

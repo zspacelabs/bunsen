@@ -93,7 +93,7 @@ pub trait MapSeq1dMeta {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause: an empty sequence, or a channel break.
     fn try_validate(&self) -> BunsenResult<()> {
         try_validate_chain(
@@ -108,7 +108,7 @@ pub trait MapSeq1dMeta {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if some step has
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if some step has
     /// no legal output for its input.
     fn try_output_length(
         &self,
@@ -127,7 +127,7 @@ pub trait MapSeq1dMeta {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if the input's
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if the input's
     /// channels differ from those the sequence requires, or its length
     /// has no legal output.
     fn try_output_shape(
@@ -244,7 +244,7 @@ impl MapSeq1d {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), as
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), as
     /// [`MapSeq1dMeta::try_validate`].
     pub fn try_new(steps: Vec<MapStep1d>) -> BunsenResult<Self> {
         let seq = Self { steps };
@@ -401,11 +401,11 @@ mod tests {
         MapStep1d::Conv(block_config(in_channels, out_channels, stride).init(&cpu_device()))
     }
 
-    /// An empty step list is `Illegal` (`ZeroOrEmpty`), from the module and
+    /// An empty step list is `Constraint` (`ZeroOrEmpty`), from the module and
     /// from the config alike.
     #[test]
     fn test_validate_empty() {
-        let empty = ErrorMatcher::illegal()
+        let empty = ErrorMatcher::constraint()
             .cause(predicate("empty steps", |e: &ConstraintError| {
                 e.rule == Rule::ZeroOrEmpty
             }));
@@ -418,7 +418,7 @@ mod tests {
     #[test]
     #[serial]
     fn test_validate_channel_mismatch() {
-        let chain = ErrorMatcher::illegal().cause(predicate(
+        let chain = ErrorMatcher::constraint().cause(predicate(
             "a chain break at step 1",
             |e: &ConstraintError| matches!(e.rule, Rule::Chain { index: 1, .. }),
         ));
@@ -490,7 +490,7 @@ mod tests {
     #[serial]
     fn test_output_shape_channel_mismatch() {
         let seq = MapSeq1d::try_new(vec![block(2, 4, 1)]).unwrap();
-        ErrorMatcher::illegal().assert_err(&seq.try_output_shape([1, 3, 8]));
+        ErrorMatcher::constraint().assert_err(&seq.try_output_shape([1, 3, 8]));
     }
 
     /// The forward is the conv blocks' forwards in order, and predicted by

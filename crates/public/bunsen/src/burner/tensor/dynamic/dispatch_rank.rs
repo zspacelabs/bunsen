@@ -16,7 +16,7 @@ pub trait RankHandler: Sized {
     /// Handles up to rank=12.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// rank outside `1..=12`; otherwise, whatever [`call`](Self::call)
     /// returns.
     fn dyn_call(

@@ -15,22 +15,25 @@ use core::{
 
 /// Text or bytes did not parse as what was asked for.
 ///
-/// A `ParseError` has no kind of its own: whether the text was outside data
-/// ([`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)), a
-/// request ([`Policy`](crate::errors::BunsenErrorKind::Policy)) or text the
-/// program supplied ([`Illegal`](crate::errors::BunsenErrorKind::Illegal)) is
-/// for the site to say, with
-/// [`BunsenError::from_cause`](crate::errors::BunsenError::from_cause).
+/// A `ParseError` has no category of its own: whether the text was outside
+/// data ([`Malformed`](crate::errors::BunsenErrorCategory::Malformed)), or a
+/// value that breaks a rule of its syntax
+/// ([`Constraint`](crate::errors::BunsenErrorCategory::Constraint), blamed on
+/// the [`User`](crate::errors::BunsenBlame::User) for text a person typed,
+/// on the [`Caller`](crate::errors::BunsenBlame::Caller) for text the program
+/// supplied) is for the site to say, with
+/// [`BunsenError::from_cause`](crate::errors::BunsenError::from_cause) and
+/// [`with_blame`](crate::errors::BunsenError::with_blame).
 ///
 /// ```
 /// use bunsen::errors::{
 ///     BunsenError,
-///     BunsenErrorKind,
+///     BunsenErrorCategory,
 ///     ParseError,
 /// };
 ///
 /// let e = BunsenError::from_cause(
-///     BunsenErrorKind::InvalidResource,
+///     BunsenErrorCategory::Malformed,
 ///     ParseError::new("tiktoken vocab line")
 ///         .at("vocab.tiktoken:3")
 ///         .because("not two fields"),

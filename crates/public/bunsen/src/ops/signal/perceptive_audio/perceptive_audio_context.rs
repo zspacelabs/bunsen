@@ -139,7 +139,7 @@ impl PerceptiveAudioConverter {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if the stream is
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if the stream is
     /// finished, if the batch size does not match, if `samples` is zero or
     /// not a multiple of `hop`, or if the first chunk is too short to produce
     /// a frame.
@@ -255,7 +255,7 @@ impl PerceptiveAudioConverter {
         ctx: &mut PerceptiveAudioConverterStreamContext,
     ) -> BunsenResult<Tensor<2>> {
         if ctx.finished {
-            return Err(BunsenError::illegal(
+            return Err(BunsenError::constraint(
                 "PerceptiveAudioConverter: a push to a finished stream",
             ));
         }
@@ -263,7 +263,7 @@ impl PerceptiveAudioConverter {
             crate::contracts::unpack_shape_contract!(["batch", "samples"], &waves.dims());
 
         if batch != ctx.batch_size {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "PerceptiveAudioConverter: waves batch ({batch}) must \
                  match the context batch size ({})",
                 ctx.batch_size,
@@ -272,7 +272,7 @@ impl PerceptiveAudioConverter {
 
         let hop = self.hop();
         if samples == 0 || samples % hop != 0 {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "PerceptiveAudioConverter: waves samples ({samples}) \
                  must be a non-zero multiple of hop ({hop})",
             )));
@@ -300,7 +300,7 @@ impl PerceptiveAudioConverter {
                     // `p + 1` samples, hence `min_first_chunk`.
                     PaddingMode::Reflect => {
                         if samples < self.min_first_chunk() {
-                            return Err(BunsenError::illegal(format!(
+                            return Err(BunsenError::constraint(format!(
                                 "PerceptiveAudioConverter: reflect start \
                                  padding needs at least {} samples in the first \
                                  chunk, got {samples}",
@@ -322,7 +322,7 @@ impl PerceptiveAudioConverter {
         );
         let frames = self.frame_count(extended_len);
         if frames == 0 {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "PerceptiveAudioConverter: first chunk of {samples} \
                  samples is too short to fill a frame; with {:?} start padding \
                  it needs at least {} samples",
@@ -598,7 +598,7 @@ mod tests {
         }
     }
 
-    /// `transform_stream` refuses, as `Illegal`, a chunk that is not a hop
+    /// `transform_stream` refuses, as `Constraint`, a chunk that is not a hop
     /// multiple, a batch other than the context's, and a first chunk too short
     /// to reflect-pad.
     #[test]
@@ -612,14 +612,14 @@ mod tests {
         // Not a hop multiple.
         let mut ctx = conv.new_stream_context(2);
         let bad = from_rows(&rows(2, 1601), &device);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("multiple of hop")
             .assert_err(&conv.transform_stream(bad, &mut ctx));
 
         // Wrong batch.
         let mut ctx = conv.new_stream_context(2);
         let bad = from_rows(&rows(3, 1600), &device);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("batch (3)")
             .assert_err(&conv.transform_stream(bad, &mut ctx));
 
@@ -627,7 +627,7 @@ mod tests {
         // largest hop-aligned chunk below it.
         let mut ctx = conv.new_stream_context(1);
         let bad = from_rows(&rows(1, 160), &device);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("reflect start padding")
             .assert_err(&conv.transform_stream(bad, &mut ctx));
     }

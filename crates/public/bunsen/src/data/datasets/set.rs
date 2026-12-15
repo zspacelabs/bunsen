@@ -117,9 +117,9 @@ impl<'c> ShardSet<'c> {
     ///
     /// # Errors
     /// If the root cannot be read, its `io::Error` sorted with the path (see
-    /// [`sys_at`]): [`Lookup`](crate::errors::BunsenErrorKind::Lookup) for a
+    /// [`sys_at`]): [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a
     /// root that cannot be opened, usually
-    /// [`Sys`](crate::errors::BunsenErrorKind::Sys) otherwise.
+    /// [`Sys`](crate::errors::BunsenErrorCategory::Sys) otherwise.
     pub fn cached_ids(&self) -> BunsenResult<Vec<ShardId>> {
         let entries = match fs::read_dir(&self.root) {
             Ok(entries) => entries,
@@ -145,9 +145,9 @@ impl<'c> ShardSet<'c> {
     /// Shard `id`'s path: on disk already, or fetched when `download` is on.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup), with a
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent), with a
     /// [`LookupError`] cause, for an id outside the set;
-    /// [`Policy`](crate::errors::BunsenErrorKind::Policy) if it is not on disk
+    /// [`Refused`](crate::errors::BunsenErrorCategory::Refused) if it is not on disk
     /// and `download` is off; otherwise as [`fetch`](Self::fetch).
     pub fn locate(
         &self,
@@ -160,7 +160,7 @@ impl<'c> ShardSet<'c> {
             return Ok(path);
         }
         if !download {
-            return Err(BunsenError::policy(format!(
+            return Err(BunsenError::refused(format!(
                 "shard {id} is not at {}, and downloads are off",
                 path.display()
             ))
@@ -171,14 +171,14 @@ impl<'c> ShardSet<'c> {
 
     /// Brings shard `id` in if it is not on disk, and returns its path.
     /// Needs the `fetch` feature; without it a shard not on disk is
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported).
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported).
     ///
     /// Mirrors are tried in order, the shard is checked against its digest
     /// when the set is pinned, and the transfer reports to the cache's
     /// observers.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup), with a
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent), with a
     /// [`LookupError`] cause, for an id outside the set; otherwise as
     /// [`BunsenDiskCache::fetch_from_urls`], under a frame naming the set and
     /// the shard.
@@ -209,9 +209,9 @@ impl<'c> ShardSet<'c> {
     /// cache's observers.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup), with a
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent), with a
     /// [`LookupError`] cause, for an id outside the set;
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// shard that is not on disk.
     #[cfg(not(feature = "fetch"))]
     pub fn fetch(
@@ -234,7 +234,7 @@ impl<'c> ShardSet<'c> {
     /// The fetch jobs for `ids`, in the order given.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup), with a
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent), with a
     /// [`LookupError`] cause, for an id outside the set.
     pub fn jobs(
         &self,
@@ -255,7 +255,7 @@ impl<'c> ShardSet<'c> {
     /// already on disk are reported as cached.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup), with a
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent), with a
     /// [`LookupError`] cause, for an id outside the set. A shard that fails
     /// to land is in the report, not an error here.
     pub fn fetch_many(
@@ -275,7 +275,7 @@ impl<'c> ShardSet<'c> {
             Ok(())
         } else {
             Err(
-                BunsenError::lookup(LookupError::out_of_range("shard", id, self.desc.count))
+                BunsenError::absent(LookupError::out_of_range("shard", id, self.desc.count))
                     .context(&self.desc.name),
             )
         }
@@ -342,8 +342,8 @@ mod tests {
 
     /// A cached set lives under `<data>/shards/<name>`, or at a dir given; a
     /// shard's path is its file name there; locating a shard not on disk
-    /// without fetching is a `Policy` refusal, and an id past the count is a
-    /// `Lookup` out of range.
+    /// without fetching is `Refused`, and an id past the count is `Absent`,
+    /// out of range.
     #[test]
     fn test_roots_and_paths() {
         let dir = tempfile::tempdir().unwrap();
@@ -362,10 +362,10 @@ mod tests {
         let set = ShardSet::at_dir(&cache, desc, dir.path().join("elsewhere"));
         assert_eq!(set.root(), dir.path().join("elsewhere"));
         assert!(!set.is_cached(ShardId(0)));
-        ErrorMatcher::policy()
+        ErrorMatcher::refused()
             .display_contains("served: shard 0 is not at ")
             .assert_err(&set.locate(ShardId(0), false));
-        let out_of_range = ErrorMatcher::lookup()
+        let out_of_range = ErrorMatcher::absent()
             .display_contains("served: shard 3 is out of range; there are 3")
             .cause(predicate("shard 3 of 3", |l: &LookupError| {
                 l.key == "3" && l.problem == LookupProblem::OutOfRange { len: 3 }
@@ -483,7 +483,7 @@ mod tests {
         assert_eq!(fs::read(&good).unwrap(), b"abc");
 
         let bad = set.fetch(ShardId(1));
-        ErrorMatcher::invalid_resource()
+        ErrorMatcher::mismatch()
             .frame_contains("served: shard 1")
             .cause(predicate("a digest failure", |f: &FetchFailure| {
                 matches!(f, FetchFailure::Digest(_))

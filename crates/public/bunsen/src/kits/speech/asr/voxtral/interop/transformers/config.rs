@@ -29,9 +29,9 @@ use crate::{
 /// heads, a projector with a GELU, and a head tied to the embedding.
 ///
 /// # Errors
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource),
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
 /// naming the field, when the file lacks one;
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported), naming the
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// field and its value, for a model bunsen's Voxtral Realtime is not.
 pub fn voxtral_realtime_config(c: &TransformersConfigJson) -> BunsenResult<VoxtralRealtimeConfig> {
     c.expect_str("model_type", "voxtral_realtime")?;

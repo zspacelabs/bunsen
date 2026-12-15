@@ -148,7 +148,7 @@ impl ResidualSublayerConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), as a norm's or
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), as a norm's or
     /// the drop path's `try_init`: a norm that can't be `width` wide, a drop
     /// probability outside `[0, 1]`.
     pub fn try_init<M: Module>(

@@ -306,7 +306,7 @@ impl OlmicroContractConfig {
     /// rotary table that rotates nothing; an RMS norm over its output.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, for `layer_kinds` of another length than
     /// the layers.
     pub fn try_stack(&self) -> BunsenResult<PatternedStackConfig> {
@@ -463,10 +463,10 @@ mod tests {
         assert_eq!(slice.layer_kinds, [L, L, L, L, F]);
     }
 
-    /// A layer-kind list that does not cover the layers is `Illegal`.
+    /// A layer-kind list that does not cover the layers is `Constraint`.
     #[test]
     fn test_layer_kinds_must_cover_the_layers() {
-        ErrorMatcher::illegal().assert_err(
+        ErrorMatcher::constraint().assert_err(
             &config()
                 .with_layer_kinds(vec![OlmicroLayerKind::Full])
                 .try_stack(),

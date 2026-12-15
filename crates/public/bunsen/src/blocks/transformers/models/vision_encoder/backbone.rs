@@ -59,7 +59,7 @@ impl VisionBackboneConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a head of
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a head of
     /// classes; as [`ConvNetStructureConfig::try_validate`].
     pub fn try_validate(&self) -> BunsenResult<()> {
         self.net.try_validate().context("the backbone")?;

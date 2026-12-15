@@ -212,7 +212,7 @@ impl ConvNetStructureConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause; a sequence's own error under a frame naming
     /// it.
     pub fn try_validate(&self) -> BunsenResult<()> {
@@ -268,7 +268,7 @@ impl ConvNetStructureConfig {
     /// # Errors
     ///
     /// As [`try_validate`](Self::try_validate);
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause naming `pre_pool` or `head`, for pre-pool
     /// layers or a head of any classes.
     pub fn try_validate_as_backbone(&self) -> BunsenResult<()> {
@@ -320,7 +320,7 @@ impl ConvNetStructureConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for images some
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for images some
     /// step's window doesn't fit.
     pub fn try_feature_size(
         &self,
@@ -359,7 +359,7 @@ impl ConvNetDropBlockConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if `drop_prob` is
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if `drop_prob` is
     /// not a probability, or if it is above 0 and `num_stages` is below 2.
     pub fn try_stage_options(
         &self,
@@ -812,7 +812,7 @@ impl ConvNetModel {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if
     /// `drop_path_rate` is not a probability, or if it is above 0 and the net
     /// has no residual with a shortcut.
     pub fn try_with_stochastic_path_depth(
@@ -879,7 +879,7 @@ impl ConvNetModel {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if `drop_prob` is
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if `drop_prob` is
     /// not a probability, or if it is above 0 and the model has fewer than 2
     /// stages; as
     /// [`try_with_drop_block_options`](Self::try_with_drop_block_options).
@@ -911,7 +911,7 @@ impl ConvNetModel {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) if `options` does
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) if `options` does
     /// not have one entry per stage, or gives a nonzero drop probability to a
     /// stage with no drop ([`MapSeq2d::drops`]): a net whose units have no
     /// drop site has nowhere to drop blocks.

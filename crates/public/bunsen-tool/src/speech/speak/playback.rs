@@ -79,8 +79,8 @@ impl PlaybackArgs {
     /// The output device, opened, when `--play` asked for one.
     ///
     /// # Errors
-    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) when no device
-    /// matches; as the host listing its devices.
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// when no device matches; as the host listing its devices.
     pub fn open(&self) -> BunsenResult<Option<Playback>> {
         if !self.play {
             return Ok(None);

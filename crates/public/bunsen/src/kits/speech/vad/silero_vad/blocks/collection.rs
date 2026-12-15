@@ -49,7 +49,7 @@ impl SileroVadCollection {
     /// * `sample_rate`: Sample rate in Hz.
     ///
     /// # Errors
-    /// [`Lookup`](crate::errors::BunsenErrorKind::Lookup), with a
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent), with a
     /// [`LookupError`] cause whose candidates are the rates there are, when
     /// no branch runs at `sample_rate`.
     pub fn try_branch(
@@ -61,7 +61,7 @@ impl SileroVadCollection {
             .find(|(rate, _)| *rate == sample_rate)
             .map(|(_, vad)| vad)
             .ok_or_else(|| {
-                BunsenError::lookup(
+                BunsenError::absent(
                     LookupError::missing("sample-rate branch", sample_rate.to_string())
                         .with_candidates(self.branches.iter().map(|(rate, _)| rate.to_string())),
                 )

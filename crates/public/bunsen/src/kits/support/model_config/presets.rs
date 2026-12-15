@@ -15,6 +15,7 @@ use crate::{
         },
     },
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
     },
@@ -70,12 +71,14 @@ impl<C> ResolvedPresets<C> {
 ///
 /// # Errors
 /// - As [`ResolvedPresetSet::check_selection`].
-/// - [`Lookup`](crate::errors::BunsenErrorKind::Lookup): a patch naming a field
-///   the config lacks, under a frame naming the preset or the lookup's patch.
-/// - [`Policy`](crate::errors::BunsenErrorKind::Policy): a result that does not
+/// - [`Absent`](crate::errors::BunsenErrorCategory::Absent): a patch naming a
+///   field the config lacks, under a frame naming the preset or the lookup's
+///   patch.
+/// - [`Constraint`](crate::errors::BunsenErrorCategory::Constraint)/
+///   [`User`](crate::errors::BunsenBlame::User): a result that does not
 ///   deserialize as `C`.
-/// - [`Internal`](crate::errors::BunsenErrorKind::Internal): `base` does not
-///   serialize.
+/// - [`Invariant`](crate::errors::BunsenErrorCategory::Invariant): `base` does
+///   not serialize.
 pub fn resolve_presets<C>(
     base: &C,
     set: &ResolvedPresetSet,
@@ -88,7 +91,7 @@ where
     let presets = set.applied(&selected);
 
     let mut value = serde_json::to_value(base)
-        .map_err(|e| BunsenError::internal("a config that does not serialize").with_cause(e))?;
+        .map_err(|e| BunsenError::invariant("a config that does not serialize").with_cause(e))?;
     let open = merge_patch::empty_objects(&value);
     apply_layer::<C>(&mut value, &set.common, &open).map_err(|e| e.context("the base patch"))?;
     for name in &presets {
@@ -101,7 +104,9 @@ where
     }
 
     let config = serde_json::from_value(value).map_err(|e| {
-        BunsenError::policy("presets that resolve to an invalid config").with_cause(e)
+        BunsenError::constraint("presets that resolve to an invalid config")
+            .with_blame(BunsenBlame::User)
+            .with_cause(e)
     })?;
     Ok(ResolvedPresets {
         config,
@@ -154,10 +159,12 @@ where
     merge_patch::validate_paths_open(value, patch, open)?;
     merge_patch::apply(value, patch);
     let typed: C = serde_json::from_value(value.clone()).map_err(|e| {
-        BunsenError::policy("presets that resolve to an invalid config").with_cause(e)
+        BunsenError::constraint("presets that resolve to an invalid config")
+            .with_blame(BunsenBlame::User)
+            .with_cause(e)
     })?;
     *value = serde_json::to_value(typed)
-        .map_err(|e| BunsenError::internal("a config that does not serialize").with_cause(e))?;
+        .map_err(|e| BunsenError::invariant("a config that does not serialize").with_cause(e))?;
     Ok(())
 }
 
@@ -329,51 +336,55 @@ mod tests {
         );
     }
 
-    /// An unknown preset is a `Lookup` refusal that lists every preset of the
+    /// An unknown preset is an `Absent` refusal that lists every preset of the
     /// set.
     #[test]
     fn test_an_unknown_preset_lists_the_candidates() {
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_contains(
                 "no preset `thinkin`; there are: thinking, no-thinking, yarn-128k, wide, narrow",
             )
             .assert_err(&resolved(PresetSelection::of(["thinkin"])));
     }
 
-    /// Selecting one preset twice is a `Policy` refusal.
+    /// Selecting one preset twice is a `Constraint` refusal, blamed on the
+    /// user.
     #[test]
     fn test_a_preset_selected_twice() {
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .message_contains("the preset `wide` is selected twice")
             .assert_err(&resolved(PresetSelection::of(["wide", "wide"])));
     }
 
-    /// Selecting two members of one axis is a `Policy` refusal that names the
-    /// axis.
+    /// Selecting two members of one axis is a `Constraint` refusal, blamed on
+    /// the user, that names the axis.
     #[test]
     fn test_two_members_of_an_axis() {
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .message_contains(
                 "`thinking` and `no-thinking` are both on the axis `thinking-mode`: select one",
             )
             .assert_err(&resolved(PresetSelection::of(["thinking", "no-thinking"])));
     }
 
-    /// Two selected presets that set the same path are a `Policy` refusal that
-    /// names the path.
+    /// Two selected presets that set the same path are a `Constraint` refusal,
+    /// blamed on the user, that names the path.
     #[test]
     fn test_selected_presets_that_set_one_path() {
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .message_contains("the presets `wide` and `narrow` each set `beam`: select one")
             .assert_err(&resolved(PresetSelection::of(["wide", "narrow"])));
     }
 
-    /// A patch naming an unknown field is a `Lookup` refusal that names the
+    /// A patch naming an unknown field is an `Absent` refusal that names the
     /// dotted path and the patch layer.
     #[test]
     fn test_a_patch_naming_an_unknown_field() {
         let r = resolved(PresetSelection::default().with_patch(json!({"sampling": {"top_q": 1}})));
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_contains("sampling.top_q")
             .has_cause::<LookupError>()
             .assert_err(&r);
@@ -384,10 +395,11 @@ mod tests {
     }
 
     /// A merged result that does not deserialize into the config type is a
-    /// `Policy` refusal.
+    /// `Constraint` refusal, blamed on the user.
     #[test]
     fn test_a_result_that_does_not_deserialize() {
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .message_contains("invalid config")
             .assert_err(&resolved(
                 PresetSelection::default().with_patch(json!({"beam": "five"})),
@@ -467,7 +479,7 @@ mod tests {
         assert_eq!((r.config.beam, r.config.yarn), (5, Some(2.0)));
 
         set.common = json!({"bean": 3});
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_contains("bean")
             .assert_err(&resolve_presets(&base(), &set, &PresetSelection::default()));
     }

@@ -19,7 +19,7 @@ use crate::{
 /// config's classes, pool and size ([`with_timm_config`]).
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for an
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for an
 /// architecture the kit has no architecture class of; as [`with_timm_config`].
 pub fn beit_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<BEiTContractConfig> {
     let contract: BEiTContractConfig = timm_architecture(config, "beit-classifier")?;
@@ -31,7 +31,7 @@ pub fn beit_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<BEiT
 /// size. The architecture's geometry is its template class's, in the catalog.
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a setting
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a setting
 /// the kit can't take.
 pub fn with_beit_timm_config(
     contract: BEiTContractConfig,

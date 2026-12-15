@@ -42,7 +42,7 @@ impl ImagesProbeCommand {
     pub fn run(&self) -> BunsenResult<()> {
         self.args.run("images probe", |probe| {
             let config: TimmModelConfigMirror = serde_json::from_slice(&probe.file("config.json")?)
-                .map_err(|e| BunsenError::invalid_resource(format!("config.json: {e}")))?;
+                .map_err(|e| BunsenError::malformed(format!("config.json: {e}")))?;
             target_of(&config)
         })
     }
@@ -64,7 +64,7 @@ fn target_of(config: &TimmModelConfigMirror) -> BunsenResult<ProbeTarget> {
         }
     }
     let (contract, class) = found.ok_or_else(|| {
-        BunsenError::policy(format!(
+        BunsenError::unsupported(format!(
             "its config.json names the timm architecture `{}`, which no image kit has a class of",
             config.architecture
         ))

@@ -53,7 +53,7 @@ use crate::{
 /// | `lanczos` | `Lanczos3` |
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for `box` and
+/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for `box` and
 /// `hamming`, which `image` does not have, and for
 /// [`BilinearUnaliased`](ImageInterpolation::BilinearUnaliased), which is not
 /// an `image` filter ([`try_resize_image`] resizes with it).
@@ -112,9 +112,9 @@ pub fn try_resize_image(
 /// transform's [`size`](ImageEvalTransformConfig::size).
 ///
 /// # Errors
-/// - [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a transform that
-///   does not validate, or an empty image;
-/// - [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) for a
+/// - [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a
+///   transform that does not validate, or an empty image;
+/// - [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
 ///   transform of other than 3 channels (an image is converted to RGB, as timm
 ///   converts it), or a filter `image` does not have.
 pub fn try_eval_input(
@@ -218,7 +218,7 @@ pub fn try_each_eval_file<T>(
 ///
 /// # Errors
 /// [`try_open_image`]'s for a file, with its path in a frame, and
-/// [`try_eval_input`]'s; [`Illegal`](crate::errors::BunsenErrorKind::Illegal)
+/// [`try_eval_input`]'s; [`Constraint`](crate::errors::BunsenErrorCategory::Constraint)
 /// for no paths.
 pub fn try_load_eval_batch(
     transform: &ImageEvalTransformConfig,
@@ -390,7 +390,7 @@ mod tests {
         assert_eq!(seen, vec![(1, [20, 30]), (1, [45, 20])]);
 
         let missing = [temp_dir.path().join("missing.png")];
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .frame_contains("missing.png")
             .assert_err(&try_each_eval_file(&card, &missing, &device, |_, _| Ok(())));
         ErrorMatcher::unsupported()
@@ -419,7 +419,7 @@ mod tests {
         assert_eq!(batch.dims(), [2, 3, 8, 8]);
 
         let missing = [temp_dir.path().join("missing.png")];
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .frame_contains("missing.png")
             .assert_err(&try_load_eval_batch(&transform, &missing, &device));
     }

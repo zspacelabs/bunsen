@@ -49,7 +49,7 @@ impl TtsVoiceIdentity {
     /// Refuses a voice another build made.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) naming what made
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) naming what made
     /// the voice and what `family`'s `encoder` takes.
     pub fn check(
         &self,
@@ -57,7 +57,7 @@ impl TtsVoiceIdentity {
         encoder: &str,
     ) -> BunsenResult<()> {
         if self.family != family || self.encoder != encoder {
-            return Err(BunsenError::illegal(format!(
+            return Err(BunsenError::constraint(format!(
                 "a voice made by {} {} (mode {}); this model speaks in voices of {family} \
                  {encoder}: build it again from its reference, for this model",
                 self.family, self.encoder, self.mode
@@ -121,14 +121,14 @@ impl TtsVoicePrint {
     /// The tensor `name`.
     ///
     /// # Errors
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// naming the tensor and the ones there are.
     pub fn tensor(
         &self,
         name: &str,
     ) -> BunsenResult<&TtsVoiceTensor> {
         self.tensors.get(name).ok_or_else(|| {
-            BunsenError::invalid_resource(format!(
+            BunsenError::malformed(format!(
                 "a voice with no `{name}` tensor (it has {:?})",
                 self.tensors.keys().collect::<Vec<_>>()
             ))
@@ -139,7 +139,7 @@ impl TtsVoicePrint {
     ///
     /// # Errors
     /// As [`tensor`](Self::tensor), and
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// for one that is not floats of shape `[len]`.
     pub fn f32_vector(
         &self,
@@ -148,7 +148,7 @@ impl TtsVoicePrint {
     ) -> BunsenResult<&[f32]> {
         match self.tensor(name)? {
             TtsVoiceTensor::F32 { shape, values } if shape.as_slice() == [len] => Ok(values),
-            other => Err(BunsenError::invalid_resource(format!(
+            other => Err(BunsenError::malformed(format!(
                 "a voice's `{name}`: {other:?}; it is f32 [{len}]"
             ))),
         }

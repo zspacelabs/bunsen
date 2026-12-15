@@ -165,7 +165,7 @@ impl KaldiFbankConfig {
     /// Validates the geometry.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause: a sample rate that is not positive and
     /// finite; a frame length or shift of no samples; fewer than 4 mel bins;
     /// a low or high edge outside `[0, nyquist]`, or a low edge not below the
@@ -478,8 +478,8 @@ mod tests {
             (zonos3().with_low_freq(7000.0).with_high_freq(-1500.0), ""),
             (zonos3().with_preemphasis(1.5), "preemphasis"),
         ] {
-            ErrorMatcher::illegal()
-                .constraint("KaldiFbankConfig", field)
+            ErrorMatcher::constraint()
+                .constraint_on("KaldiFbankConfig", field)
                 .assert_err(&bad.try_validate());
         }
         assert_eq!(zonos3().with_high_freq(-200.0).high_freq_hz(), 7800.0);

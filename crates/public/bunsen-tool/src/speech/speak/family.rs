@@ -103,7 +103,7 @@ impl TtsFamily {
         tts_kit_factories()?
             .into_iter()
             .find(|kit| kit.kit() == name)
-            .ok_or_else(|| BunsenError::internal(format!("no TTS kit {name}")))
+            .ok_or_else(|| BunsenError::invariant(format!("no TTS kit {name}")))
     }
 
     /// `model` loaded on `device` under `policy`, and its driver over it,
@@ -199,14 +199,14 @@ impl TtsPredictorArgs {
     /// Checks that a flag given is `family`'s: Qwen3-TTS's.
     ///
     /// # Errors
-    /// [`Illegal`](bunsen::errors::BunsenErrorKind::Illegal) for a flag
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint) for a flag
     /// given with a family that has no code predictor, naming both.
     pub fn check(
         &self,
         family: TtsFamily,
     ) -> BunsenResult<()> {
         match self.given().first() {
-            Some(flag) if family != TtsFamily::Qwen3Tts => Err(BunsenError::illegal(format!(
+            Some(flag) if family != TtsFamily::Qwen3Tts => Err(BunsenError::constraint(format!(
                 "{flag} is a {} flag; the checkpoint is a {}",
                 TtsFamily::Qwen3Tts.name(),
                 family.name()
@@ -218,7 +218,7 @@ impl TtsPredictorArgs {
 
 #[cfg(test)]
 mod tests {
-    use bunsen::errors::BunsenErrorKind;
+    use bunsen::errors::BunsenErrorCategory;
     use clap::Parser;
 
     use super::*;
@@ -242,7 +242,7 @@ mod tests {
         let qwen = flags(&["--predictor-top-k", "20"]);
         qwen.check(TtsFamily::Qwen3Tts).unwrap();
         let error = qwen.check(TtsFamily::Zonos3).unwrap_err();
-        assert_eq!(error.kind(), BunsenErrorKind::Illegal);
+        assert_eq!(error.category(), BunsenErrorCategory::Constraint);
         assert!(
             error
                 .to_string()

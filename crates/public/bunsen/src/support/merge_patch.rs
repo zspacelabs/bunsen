@@ -166,7 +166,7 @@ fn collect_leaves(
 ///
 /// # Errors
 ///
-/// [`Lookup`](crate::errors::BunsenErrorKind::Lookup), with a
+/// [`Absent`](crate::errors::BunsenErrorCategory::Absent), with a
 /// [`LookupError`] cause in the `"field"` table, for the first member
 /// `patch` names that `base` lacks: its key is the member's path, and its
 /// candidates are the names `base` has beside it.
@@ -232,7 +232,7 @@ fn validate_at(
             Some(field) => validate_at(&path, field, value, open)?,
             None if open.contains(&path) => {}
             None => {
-                return Err(BunsenError::lookup(
+                return Err(BunsenError::absent(
                     LookupError::missing("field", path.to_string())
                         .with_candidates(fields.keys().cloned()),
                 ));
@@ -310,7 +310,7 @@ mod tests {
 
     use super::*;
     use crate::errors::{
-        BunsenErrorKind,
+        BunsenErrorCategory,
         testing::ErrorMatcher,
     };
 
@@ -460,19 +460,19 @@ mod tests {
         validate_paths(&base, &json!("replace everything")).unwrap();
     }
 
-    /// A patch naming a field the base lacks is a `Lookup` naming the dotted
+    /// A patch naming a field the base lacks is an `Absent` naming the dotted
     /// path and the fields there are.
     #[test]
     fn test_validate_paths_rejects_unknown_fields() {
         let base = json!({"sampling": {"temperature": 0.7, "top_p": 0.8}});
         let result = validate_paths(&base, &json!({"sampling": {"tempurature": 1.0}}));
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_eq("no field \"sampling.tempurature\"; there are: temperature, top_p")
             .has_cause::<LookupError>()
             .assert_err(&result);
 
         let result = validate_paths(&base, &json!({"beam": 1}));
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_eq("no field \"beam\"; there are: sampling")
             .assert_err(&result);
     }
@@ -571,7 +571,7 @@ mod tests {
             &open,
         )
         .unwrap();
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_contains("no field \"generation.stopp\"")
             .has_cause::<LookupError>()
             .assert_err(&validate_paths_open(
@@ -579,7 +579,7 @@ mod tests {
                 &json!({"generation": {"stopp": [2]}}),
                 &open,
             ));
-        ErrorMatcher::lookup()
+        ErrorMatcher::absent()
             .message_contains("no field \"generation.kwargs.any\"")
             .has_cause::<LookupError>()
             .assert_err(&validate_paths(

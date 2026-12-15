@@ -19,7 +19,7 @@ use crate::augmentation::control::{
 fn test_plugin_builder_errors() {
     let builder = GlobalRegistryBuilder {};
 
-    ErrorMatcher::lookup()
+    ErrorMatcher::absent()
         .cause(predicate("a missing \"nope\"", |l: &LookupError| {
             l.key == "nope"
                 && l.problem == LookupProblem::Missing
@@ -34,7 +34,7 @@ fn test_plugin_builder_errors() {
                 .map(|_| ()),
         );
 
-    ErrorMatcher::illegal()
+    ErrorMatcher::constraint()
         .frame_contains(STAGE_SEQUENCE)
         .has_cause::<serde_json::Error>()
         .assert_err(

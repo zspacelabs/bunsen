@@ -47,6 +47,7 @@ use crate::{
         formats::LoadPolicy,
     },
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
     },
@@ -128,7 +129,7 @@ impl ModelFit {
     /// command chose, named or not, before anything is fetched.
     ///
     /// # Errors
-    /// [`Policy`](crate::errors::BunsenErrorKind::Policy), naming the build,
+    /// [`Refused`](crate::errors::BunsenErrorCategory::Refused), naming the build,
     /// its size on the device, the budget, and `--ignore-fit`.
     pub fn check(
         &self,
@@ -139,7 +140,7 @@ impl ModelFit {
         if needs <= budget {
             return Ok(());
         }
-        Err(BunsenError::policy(format!(
+        Err(BunsenError::refused(format!(
             "{} takes {needs:.1} GB on this device, over the {budget:.1} GB a model may take \
              (three quarters of its {:.1} GB); --ignore-fit chooses it anyway",
             build.name,
@@ -164,8 +165,8 @@ impl ModelFit {
 /// `--ignore-fit`.
 ///
 /// # Errors
-/// [`Policy`](crate::errors::BunsenErrorKind::Policy): the context's
-/// errors ([`SelectionContext::compose`],
+/// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint)/[`User`](crate::errors::BunsenBlame::User):
+/// the context's errors ([`SelectionContext::compose`],
 /// [`SelectionContext::run_composed`]), and an empty choice
 /// ([`SelectRun::empty_error`]), as above.
 pub fn choose_fitting(
@@ -176,13 +177,12 @@ pub fn choose_fitting(
     request: &SelectRequest,
     fit: Option<&ModelFit>,
 ) -> BunsenResult<(Rc<SelectBuild>, SelectRun)> {
-    let policy = |e: BunsenError| BunsenError::policy(e.problem_message());
-    let composed = context
-        .compose(env, prefix, request, true)
-        .map_err(policy)?;
+    let user =
+        |e: BunsenError| BunsenError::constraint(e.problem_message()).with_blame(BunsenBlame::User);
+    let composed = context.compose(env, prefix, request, true).map_err(user)?;
     let run = context
         .run_composed(env, Some(universe), &composed)
-        .map_err(policy)?;
+        .map_err(user)?;
     let Some(first) = run.table.rows.first() else {
         let mut message = run.empty_error().problem_message();
         if let Some(fit) = fit
@@ -194,9 +194,9 @@ pub fn choose_fitting(
                 fit.budget_gigabytes()
             ));
         }
-        return Err(BunsenError::policy(message));
+        return Err(BunsenError::constraint(message).with_blame(BunsenBlame::User));
     };
-    let chosen = env.build(&first.entry.path).map_err(policy)?;
+    let chosen = env.build(&first.entry.path).map_err(user)?;
     Ok((chosen, run))
 }
 

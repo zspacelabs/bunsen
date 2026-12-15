@@ -145,7 +145,7 @@ impl PatchEmbedConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) when it doesn't.
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) when it doesn't.
     pub fn try_validate(&self) -> BunsenResult<()> {
         let [h, w] = self.input_resolution;
         let p = self.patch_size;
@@ -389,7 +389,7 @@ mod tests {
 
     /// A resolution that is not a multiple of the patch size, a zero patch
     /// size, or (under `allow_remainder`) an image smaller than one patch is
-    /// `Illegal`, and the message says which.
+    /// `Constraint`, and the message says which.
     #[test]
     fn test_patch_embed_invalid_resolution() {
         let device = cpu_device();
@@ -407,7 +407,7 @@ mod tests {
                 "PatchEmbedConfig.input_resolution: 224x12 images don't hold a 16x16 patch",
             ),
         ] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains(message)
                 .assert_err(&ModuleInit::<PatchEmbed>::try_init(&config, &device));
         }

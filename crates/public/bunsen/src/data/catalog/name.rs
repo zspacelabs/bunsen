@@ -393,7 +393,10 @@ impl<'de> Deserialize<'de> for CatalogRef {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::errors::testing::ErrorMatcher;
+    use crate::errors::{
+        BunsenBlame,
+        testing::ErrorMatcher,
+    };
 
     /// A segment is a plain YAML key starting with a letter or `_`: no YAML
     /// keyword, digit start, slash, space, colon, or non-ASCII.
@@ -498,10 +501,12 @@ mod tests {
             absolute.candidates(Some(&from)),
             [CatalogName::parse("release").unwrap()]
         );
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .message_contains("in `/x`: `` is not a name segment")
             .assert_err(&CatalogRef::parse("//x"));
-        ErrorMatcher::policy()
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
             .message_eq("a name is empty (name)")
             .assert_err(&CatalogRef::parse("/"));
     }

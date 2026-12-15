@@ -95,7 +95,7 @@ impl ModuleInit<FourierPositionEncoding> for FourierPositionEncodingConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for an empty
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for an empty
     /// grid, a zero width, or an odd or zero `hidden_dim`.
     fn try_init(
         &self,
@@ -184,8 +184,9 @@ mod tests {
     };
 
     /// An empty grid, a zero width, and an odd or zero feature count are
-    /// `Illegal`; the encoding is one token per cell, and only its projection
-    /// is a parameter; the config and the encoding answer the meta alike.
+    /// `Constraint`; the encoding is one token per cell, and only its
+    /// projection is a parameter; the config and the encoding answer the meta
+    /// alike.
     #[test]
     fn test_fourier_position_encoding() {
         let device = cpu_device();
@@ -201,7 +202,7 @@ mod tests {
                 "hidden_dim",
             ),
         ] {
-            ErrorMatcher::illegal()
+            ErrorMatcher::constraint()
                 .message_contains(field)
                 .assert_err(&config.try_init(&device));
         }

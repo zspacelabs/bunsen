@@ -273,7 +273,7 @@ impl GemmaContractConfig {
     /// its rotary table; RMS norms over the stack's output.
     ///
     /// # Errors
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), with a
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, for `layer_kinds` of another length than
     /// the layers, or a sliding layer without a window.
     pub fn try_stack(&self) -> BunsenResult<PatternedStackConfig> {
@@ -425,17 +425,17 @@ mod tests {
     #[test]
     fn test_refusals() {
         use crate::errors::testing::ErrorMatcher;
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("layer_kinds")
             .assert_err(
                 &config()
                     .with_layer_kinds(vec![GemmaLayerKind::Full])
                     .try_stack(),
             );
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("sliding_window")
             .assert_err(&config().with_sliding_window(None).try_stack());
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("sliding_window")
             .assert_err(&config().with_sliding_window(None).try_to_structure());
     }

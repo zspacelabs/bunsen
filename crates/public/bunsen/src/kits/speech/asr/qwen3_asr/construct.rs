@@ -94,7 +94,7 @@ impl Qwen3AsrConstruct {
     /// # Errors
     /// As [`Qwen3AsrFrontEndConfig`]'s `try_init` and the two
     /// `from_vocabulary`;
-    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when the model's audio placeholder is not `vocab`'s `<|audio_pad|>`.
     pub fn new(
         model: Qwen3Asr,
@@ -103,7 +103,7 @@ impl Qwen3AsrConstruct {
     ) -> BunsenResult<Self> {
         let pad = vocab.added_id(AUDIO_PAD);
         if pad != Some(model.audio_token()) {
-            return Err(BunsenError::invalid_resource(format!(
+            return Err(BunsenError::malformed(format!(
                 "a Qwen3-ASR model whose audio placeholder is {}, and whose vocabulary's \
                  {AUDIO_PAD} is {pad:?}",
                 model.audio_token()
@@ -139,10 +139,10 @@ impl Qwen3AsrConstruct {
     ///   [`max_window`](Self::max_window) is the model's range.
     ///
     /// # Errors
-    /// As [`Qwen3AsrFrontEnd::forward`]; [`InvalidResource`] if a decoded
+    /// As [`Qwen3AsrFrontEnd::forward`]; [`Malformed`] if a decoded
     /// token is outside the vocabulary.
     ///
-    /// [`InvalidResource`]: crate::errors::BunsenErrorKind::InvalidResource
+    /// [`Malformed`]: crate::errors::BunsenErrorCategory::Malformed
     pub fn transcribe(
         &self,
         samples: &[f32],

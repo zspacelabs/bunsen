@@ -94,7 +94,7 @@ impl LoadPolicy {
     /// device supports as the policy asks and the hook `accepts`.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorKind::Unsupported) when none
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) when none
     /// is: the device, the policy and the hook leave nothing to load into.
     pub fn resolve(
         &self,

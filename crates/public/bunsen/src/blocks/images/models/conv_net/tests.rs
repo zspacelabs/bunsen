@@ -383,12 +383,12 @@ fn test_stage_map_shapes_are_the_stage_maps() {
 }
 
 /// A backbone is a valid net that ends at its last stage and is headless:
-/// pre-pool layers or a head of any classes are `Illegal`.
+/// pre-pool layers or a head of any classes are `Constraint`.
 #[test]
 fn test_validate_as_backbone() {
     let mut structure = resnet_like(&[1, 1], 8, ConvUnitKind::Basic).to_structure();
-    ErrorMatcher::illegal()
-        .constraint("ConvNetStructureConfig", "head")
+    ErrorMatcher::constraint()
+        .constraint_on("ConvNetStructureConfig", "head")
         .message_contains("headless")
         .assert_err(&structure.try_validate_as_backbone());
     structure.head.num_classes = 0;
@@ -398,13 +398,13 @@ fn test_validate_as_backbone() {
     pre_pooled.pre_pool = Some(MapSeq2dConfig::convs(vec![ConvBlock2dConfig::new(
         Conv2dConfig::new([16, 16], [1, 1]),
     )]));
-    ErrorMatcher::illegal()
-        .constraint("ConvNetStructureConfig", "pre_pool")
+    ErrorMatcher::constraint()
+        .constraint_on("ConvNetStructureConfig", "pre_pool")
         .assert_err(&pre_pooled.try_validate_as_backbone());
 
     let mut unchained = structure;
     unchained.stages.swap(0, 1);
-    ErrorMatcher::illegal()
+    ErrorMatcher::constraint()
         .message_contains("ConvNetStructureConfig.stages")
         .assert_err(&unchained.try_validate_as_backbone());
 }
@@ -503,7 +503,7 @@ fn test_avg_conv_shortcuts_are_timms() {
 fn test_try_init_rejects_bad_trees() {
     let device = cpu_device();
     let structure = resnet_like(&[1, 1], 8, ConvUnitKind::Basic).to_structure();
-    let illegal = || ErrorMatcher::illegal().has_cause::<ConstraintError>();
+    let illegal = || ErrorMatcher::constraint().has_cause::<ConstraintError>();
     let init = |s: ConvNetStructureConfig| -> BunsenResult<ConvNetModel> { s.try_init(&device) };
 
     illegal()
@@ -694,10 +694,10 @@ fn test_drop_block_config_defaults_are_timms() {
 fn test_drop_block_schedules_reject_one_stage() {
     let model: ConvNetModel = resnet_like(&[2], 8, ConvUnitKind::Basic).init(&cpu_device());
 
-    ErrorMatcher::illegal()
-        .constraint("ConvNetDropBlockConfig", "num_stages")
+    ErrorMatcher::constraint()
+        .constraint_on("ConvNetDropBlockConfig", "num_stages")
         .assert_err(&model.clone().try_with_stochastic_drop_block(0.1));
-    ErrorMatcher::illegal()
+    ErrorMatcher::constraint()
         .frame_contains("drop_prob")
         .assert_err(&model.clone().try_with_stochastic_drop_block(1.5));
 
@@ -753,7 +753,7 @@ fn test_mixer_attention_lowers_as_regnets() {
     wrong.path.steps[2] = MapStep2dConfig::ChannelAttention(ChannelAttentionConfig::Se(
         SqueezeExciteConfig::new(8, 2),
     ));
-    ErrorMatcher::illegal()
+    ErrorMatcher::constraint()
         .frame_contains("path")
         .message_contains("MapSeq2d.steps")
         .assert_err(&wrong.try_validate());
@@ -1014,7 +1014,7 @@ fn test_res2_mixer() {
         .assert_err(&basic.try_to_structure());
     let mut uneven = resnet_like(&[1], 8, ConvUnitKind::Bottleneck);
     uneven.layers.mixer = ConvMixerKind::Res2 { scale: 3 };
-    ErrorMatcher::illegal()
+    ErrorMatcher::constraint()
         .message_contains("a scale split of 3 chunks from 8 to 8 channels")
         .assert_err(&uneven.try_to_structure());
 }
@@ -1295,17 +1295,17 @@ fn test_regularizers_refuse_nets_without_their_sites() {
             .collect()
     });
     assert_eq!(bare.residuals().count(), 0);
-    ErrorMatcher::illegal()
-        .constraint("ConvNetModel", "drop_path_rate")
+    ErrorMatcher::constraint()
+        .constraint_on("ConvNetModel", "drop_path_rate")
         .assert_err(&bare.clone().try_with_stochastic_path_depth(0.1));
-    ErrorMatcher::illegal()
-        .constraint("ConvNetModel", "options")
+    ErrorMatcher::constraint()
+        .constraint_on("ConvNetModel", "options")
         .assert_err(&bare.clone().try_with_stochastic_drop_block(0.1));
     // A rate of 0 asks for nothing, and is fine.
     bare.clone().try_with_stochastic_path_depth(0.0).unwrap();
     bare.try_with_stochastic_drop_block(0.0).unwrap();
     // One option per stage.
-    ErrorMatcher::illegal()
-        .constraint("ConvNetModel", "options")
+    ErrorMatcher::constraint()
+        .constraint_on("ConvNetModel", "options")
         .assert_err(&model.try_with_drop_block_options(vec![None]));
 }

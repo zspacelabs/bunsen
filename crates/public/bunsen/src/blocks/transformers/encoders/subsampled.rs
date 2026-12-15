@@ -339,6 +339,6 @@ mod tests {
             EncoderSubsamplingConfig::Stacking(FeatureStackingConfig::new(6, 16).with_factor(2)),
             rope_stack(8, 2, 1).into(),
         );
-        ErrorMatcher::illegal().assert_err(&config.try_init(&cpu_device()));
+        ErrorMatcher::constraint().assert_err(&config.try_init(&cpu_device()));
     }
 }

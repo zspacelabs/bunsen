@@ -86,9 +86,9 @@ impl PublishArgs {
     /// stream's times; `diarized` is whether statements carry speakers.
     ///
     /// # Errors
-    /// [`Policy`](bunsen::errors::BunsenErrorKind::Policy) for an RTTM
-    /// target without `--diarize`, or a broker that does not parse;
-    /// [`Unsupported`](bunsen::errors::BunsenErrorKind::Unsupported) for a
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// for an RTTM target without `--diarize`, or a broker that does not parse;
+    /// [`Unsupported`](bunsen::errors::BunsenErrorCategory::Unsupported) for a
     /// network target this build lacks the feature for; as opening a file.
     pub fn init(
         &self,

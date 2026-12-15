@@ -93,7 +93,7 @@ impl DeviceSession {
     /// Waits for the device to finish its queued work, and ends the session.
     ///
     /// # Errors
-    /// [`Sys`](crate::errors::BunsenErrorKind::Sys), with the backend's
+    /// [`Sys`](crate::errors::BunsenErrorCategory::Sys), with the backend's
     /// `ExecutionError` as its cause, when queued work failed.
     pub fn close(mut self) -> BunsenResult<()> {
         let device = self.device.take().expect("an open session has its device");

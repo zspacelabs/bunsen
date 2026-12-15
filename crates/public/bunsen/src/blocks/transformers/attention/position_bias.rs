@@ -100,7 +100,7 @@ impl RelativePositionBiasConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a class
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a class
     /// token on a continuous position bias, which has no rows for it.
     pub fn try_init(
         &self,
@@ -258,7 +258,7 @@ impl GridPositionBiasConfig {
     ///
     /// # Errors
     ///
-    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal) for a zero grid
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a zero grid
     /// side; as [`RelativePositionBiasConfig::try_init`].
     pub fn try_init(
         &self,
@@ -357,14 +357,14 @@ mod tests {
         assert_eq!(table.table.dims(), [5 * 7 + 3, 2]);
         assert_eq!(bias.n_tokens(), 13);
         assert_eq!(bias.pair_bias(FloatDType::F32).dims(), [2, 13, 13]);
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("no class token entries")
             .assert_err(
                 &grid
                     .with_bias(RelativePositionBiasConfig::cpb(None))
                     .try_init(2, &device),
             );
-        ErrorMatcher::illegal()
+        ErrorMatcher::constraint()
             .message_contains("grid")
             .assert_err(&GridPositionBiasConfig::new([0, 4]).try_init(2, &device));
     }
