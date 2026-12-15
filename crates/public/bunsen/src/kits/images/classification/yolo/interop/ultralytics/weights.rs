@@ -1,55 +1,44 @@
 //! Loading a released YOLO classifier.
 
-use burn::store::burn_pack::Tensor as PackTensor;
+use burn::tensor::Device;
 
 use super::yolo_classifier_rekey;
 use crate::{
     blocks::images::models::conv_net::ConvNetModel,
-    burner::module::CanonicalKeys,
-    data::formats::NamedTensorsApplied,
+    burner::module::Rekey,
+    data::{
+        formats::LoadPolicy,
+        resources::LoadedResourceSet,
+    },
     errors::BunsenResult,
-    kits::images::classification::yolo::YoloClassifierContractConfig,
+    kits::images::{
+        classification::yolo::YoloClassifierContractConfig,
+        support::ultralytics::{
+            UltralyticsYoloContract,
+            load_ultralytics,
+        },
+    },
 };
 
-/// Loads tensors named as a released YOLO classifier's state dict into
-/// `model`, built from `config`: [`Rekey::apply_to`](crate::burner::module::Rekey::apply_to)
-/// under [`yolo_classifier_rekey`], then the model's
-/// [canonical names](crate::burner::module::CanonicalKeys). Each tensor
-/// keeps the dtype it is stored in.
-///
-/// # Errors
-/// As [`yolo_classifier_rekey`], when `config` does not lower; as
-/// [`Rekey::apply_to`](crate::burner::module::Rekey::apply_to), when the
-/// checkpoint does not load into the model.
-pub fn load_yolo_classifier_tensors(
-    model: &mut ConvNetModel,
-    config: &YoloClassifierContractConfig,
-    tensors: impl IntoIterator<Item = PackTensor>,
-) -> BunsenResult<NamedTensorsApplied> {
-    yolo_classifier_rekey(config)?
-        .then(model.canonical_rekey())
-        .apply_to(model, tensors)
+/// A released YOLO classifier's names, by [`yolo_classifier_rekey`]; its
+/// tensors load as stored, with no check of their own.
+impl UltralyticsYoloContract for YoloClassifierContractConfig {
+    fn try_ultralytics_rekey(&self) -> BunsenResult<Rekey> {
+        yolo_classifier_rekey(self)
+    }
 }
 
 /// The model of `loaded`'s release file (its `checkpoint`), built from
-/// `config`: the file's precision (float16), or wider as `policy` asks.
+/// `config`: the file's precision (float16), or wider as `policy` asks. The
+/// kit's entry point over [`load_ultralytics`].
 ///
 /// # Errors
-/// As [`load_ultralytics_placed`](crate::kits::images::support::ultralytics::interop::load_ultralytics_placed)
-/// and [`load_yolo_classifier_tensors`].
-#[cfg(feature = "cache")]
+/// As [`load_ultralytics`].
 pub fn load_yolo_classifier(
-    loaded: &crate::data::resources::LoadedResourceSet,
+    loaded: &LoadedResourceSet,
     config: &YoloClassifierContractConfig,
-    device: &burn::tensor::Device,
-    policy: crate::data::formats::LoadPolicy,
+    device: &Device,
+    policy: LoadPolicy,
 ) -> BunsenResult<ConvNetModel> {
-    crate::kits::images::support::ultralytics::interop::load_ultralytics_placed(
-        loaded,
-        crate::data::builds::CHECKPOINT,
-        config,
-        device,
-        policy,
-        |model, tensors| load_yolo_classifier_tensors(model, config, tensors),
-    )
+    load_ultralytics(loaded, config, device, policy)
 }

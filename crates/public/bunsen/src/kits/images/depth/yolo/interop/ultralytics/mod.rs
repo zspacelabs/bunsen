@@ -4,9 +4,11 @@
 //!   layer table's indices) onto a
 //!   [`DensePredictionModel`](crate::blocks::images::models::dense_prediction::DensePredictionModel)'
 //!   s paths.
-//! - **Loading** (feature `store`): [`load_yolo_depth_estimator_tensors`], a
-//!   release file's tensors into a model; with `cache`,
-//!   `load_yolo_depth_estimator`, a resource set's checkpoint.
+//! - **Loading** (feature `store`): `load_yolo_depth_estimator`, a resource
+//!   set's checkpoint, over the shared `load_ultralytics`;
+//!   `YoloDepthEstimatorContractConfig`'s `UltralyticsYoloContract` names its
+//!   rekey, for it and for `load_ultralytics_tensors`, a release file's tensors
+//!   into a model.
 
 mod rekey;
 #[cfg(feature = "store")]

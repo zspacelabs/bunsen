@@ -2,8 +2,7 @@
 //!
 //! - **Container** (feature `store`): [`read_ultralytics_tensors`], a release
 //!   file's state dict, read from the pickle's `model` without the package that
-//!   wrote it; with `cache`, `load_ultralytics_placed`, a resource set's
-//!   checkpoint into a model.
+//!   wrote it.
 //! - **Class names** (feature `store`): [`read_ultralytics_class_names`], the
 //!   names a release file's pickled model carries, in class order.
 //! - **Names:** a checkpoint names each tensor by its layer's index in the

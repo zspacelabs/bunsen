@@ -8,7 +8,7 @@ use alloc::{
 use burn::{
     store::burn_pack::Tensor as PackTensor,
     tensor::{
-        DType,
+        Device,
         TensorData,
     },
 };
@@ -19,14 +19,22 @@ use super::{
 };
 use crate::{
     blocks::images::models::dense_prediction::DensePredictionModel,
-    data::formats::NamedTensorsApplied,
+    burner::module::Rekey,
+    data::{
+        formats::LoadPolicy,
+        resources::LoadedResourceSet,
+    },
     errors::{
         BunsenError,
         BunsenResult,
     },
     kits::images::{
         detection::yolo::YoloDetectorContractConfig,
-        support::ultralytics::interop::ultralytics_layer_prefix,
+        support::ultralytics::{
+            UltralyticsYoloContract,
+            interop::ultralytics_layer_prefix,
+            load_ultralytics,
+        },
     },
 };
 
@@ -60,56 +68,48 @@ fn check_bin_table(
     Ok(())
 }
 
-/// Loads tensors named as a released YOLO detector's state dict into
-/// `model`, built from `config`: the head's bin table checked to be
-/// `0..bins` (for more than one bin), then [`Rekey::apply_as`](crate::burner::module::Rekey::apply_as)
-/// under [`yolo_detector_rekey`]. Each floating tensor is cast to
-/// `float_dtype`, or keeps the dtype it is stored in when `None`.
-///
-/// # Errors
-/// As [`yolo_detector_rekey`], when `config` does not lower;
-/// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource) for a
-/// bin table that is not `0..bins`; as
-/// [`Rekey::apply_as`](crate::burner::module::Rekey::apply_as), when the
-/// checkpoint does not load into the model.
-pub fn load_yolo_detector_tensors(
-    model: &mut DensePredictionModel,
-    config: &YoloDetectorContractConfig,
-    tensors: impl IntoIterator<Item = PackTensor>,
-    float_dtype: Option<DType>,
-) -> BunsenResult<NamedTensorsApplied> {
-    let tensors: Vec<PackTensor> = tensors.into_iter().collect();
-    let head = yolo_detector_head_layer(config)?;
-    // One bin (`YOLO26`'s direct distances): no table to check.
-    if config.bins > 1 {
-        check_bin_table(
-            &tensors,
-            &format!("{}dfl.conv.weight", ultralytics_layer_prefix(head)),
-            config.bins,
-        )?;
+/// A released YOLO detector's names, by [`yolo_detector_rekey`]; its
+/// tensors checked first: the head's bin table is `0..bins`, as the decode
+/// assumes (for more than one bin).
+impl UltralyticsYoloContract for YoloDetectorContractConfig {
+    fn try_ultralytics_rekey(&self) -> BunsenResult<Rekey> {
+        yolo_detector_rekey(self)
     }
-    yolo_detector_rekey(config)?.apply_as(model, tensors, float_dtype)
+
+    /// The head's bin table, `0..bins`, for more than one bin.
+    ///
+    /// # Errors
+    /// As [`yolo_detector_head_layer`], when the config does not lower;
+    /// [`InvalidResource`](crate::errors::BunsenErrorKind::InvalidResource)
+    /// for a bin table that is not `0..bins`.
+    fn try_check_ultralytics_tensors(
+        &self,
+        tensors: &[PackTensor],
+    ) -> BunsenResult<()> {
+        let head = yolo_detector_head_layer(self)?;
+        // One bin (`YOLO26`'s direct distances): no table to check.
+        if self.bins > 1 {
+            check_bin_table(
+                tensors,
+                &format!("{}dfl.conv.weight", ultralytics_layer_prefix(head)),
+                self.bins,
+            )?;
+        }
+        Ok(())
+    }
 }
 
 /// The model of `loaded`'s release file (its `checkpoint`), built from
-/// `config`: the file's precision (float16), or wider as `policy` asks.
+/// `config`: the file's precision (float16), or wider as `policy` asks. The
+/// kit's entry point over [`load_ultralytics`].
 ///
 /// # Errors
-/// As [`load_ultralytics_placed`](crate::kits::images::support::ultralytics::interop::load_ultralytics_placed)
-/// and [`load_yolo_detector_tensors`].
-#[cfg(feature = "cache")]
+/// As [`load_ultralytics`].
 pub fn load_yolo_detector(
-    loaded: &crate::data::resources::LoadedResourceSet,
+    loaded: &LoadedResourceSet,
     config: &YoloDetectorContractConfig,
-    device: &burn::tensor::Device,
-    policy: crate::data::formats::LoadPolicy,
+    device: &Device,
+    policy: LoadPolicy,
 ) -> BunsenResult<DensePredictionModel> {
-    crate::kits::images::support::ultralytics::interop::load_ultralytics_placed(
-        loaded,
-        crate::data::builds::CHECKPOINT,
-        config,
-        device,
-        policy,
-        |model, tensors| load_yolo_detector_tensors(model, config, tensors, None),
-    )
+    load_ultralytics(loaded, config, device, policy)
 }

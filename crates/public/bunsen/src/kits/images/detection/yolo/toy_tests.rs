@@ -27,7 +27,7 @@ use alloc::{
 };
 
 use burn::tensor::{
-    DType,
+    FloatDType,
     Int,
     Tensor,
     TensorData,
@@ -46,7 +46,6 @@ use super::{
     YOLO_SUPPRESSION_MODE,
     YOLO_TOP_K_MODE,
     YoloDetectorContractConfig,
-    interop::ultralytics::load_yolo_detector_tensors,
 };
 use crate::{
     blocks::images::models::dense_prediction::DensePredictionModel,
@@ -59,9 +58,12 @@ use crate::{
     kits::images::support::{
         dense::ImageDensePredictor,
         ultralytics::{
+            interop::read_ultralytics_tensors,
+            load_ultralytics_tensors,
+        },
+        yolo::{
             YoloGeneration,
             YoloScaleConfig,
-            interop::read_ultralytics_tensors,
         },
     },
     ops::images::{
@@ -171,7 +173,7 @@ fn check_toy(
     let (device, _memory) = guarded_performance_device();
     let mut model: DensePredictionModel = policy.to_structure().init(&device);
     let tensors = read_ultralytics_tensors(&testdata!(format!("yolo/{name}.pt"))).unwrap();
-    let loaded = load_yolo_detector_tensors(&mut model, policy, tensors, Some(DType::F32))
+    let loaded = load_ultralytics_tensors(&mut model, policy, tensors, Some(FloatDType::F32))
         .expect("load the toy detector");
     let mut expected: Vec<_> = module_param_shapes(&model)
         .into_iter()
@@ -376,7 +378,7 @@ fn test_the_bin_table_is_checked() {
     let tensors = read_ultralytics_tensors(&testdata!("yolo/toy_v8_det.pt")).unwrap();
     ErrorMatcher::invalid_resource()
         .message_contains("not 0..8")
-        .assert_err(&load_yolo_detector_tensors(
+        .assert_err(&load_ultralytics_tensors(
             &mut model, &policy, tensors, None,
         ));
 }

@@ -56,7 +56,7 @@ fn head_rekey() -> Rekey {
 ///         YoloSemanticSegmenterContractConfig,
 ///         interop::ultralytics::yolo_semantic_segmenter_rekey,
 ///     },
-///     support::ultralytics::{
+///     support::yolo::{
 ///         YoloGeneration,
 ///         YoloScaleConfig,
 ///     },

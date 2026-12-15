@@ -34,7 +34,7 @@ use crate::{
     },
     kits::images::support::{
         card::ImageSegmentationCard,
-        ultralytics::{
+        yolo::{
             YOLO_TAPS,
             YoloBody,
             YoloGeneration,

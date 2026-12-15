@@ -56,7 +56,7 @@ use crate::{
     },
     kits::images::support::{
         card::ImageDepthCard,
-        ultralytics::{
+        yolo::{
             YOLO_TAPS,
             YoloBody,
             YoloGeneration,

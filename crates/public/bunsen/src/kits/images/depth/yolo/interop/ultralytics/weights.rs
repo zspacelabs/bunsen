@@ -1,56 +1,44 @@
 //! Loading a released YOLO depth estimator.
 
-use burn::{
-    store::burn_pack::Tensor as PackTensor,
-    tensor::DType,
-};
+use burn::tensor::Device;
 
 use super::yolo_depth_estimator_rekey;
 use crate::{
     blocks::images::models::dense_prediction::DensePredictionModel,
-    data::formats::NamedTensorsApplied,
+    burner::module::Rekey,
+    data::{
+        formats::LoadPolicy,
+        resources::LoadedResourceSet,
+    },
     errors::BunsenResult,
-    kits::images::depth::yolo::YoloDepthEstimatorContractConfig,
+    kits::images::{
+        depth::yolo::YoloDepthEstimatorContractConfig,
+        support::ultralytics::{
+            UltralyticsYoloContract,
+            load_ultralytics,
+        },
+    },
 };
 
-/// Loads tensors named as a released YOLO depth estimator's state dict
-/// into `model`, built from `config`:
-/// [`Rekey::apply_as`](crate::burner::module::Rekey::apply_as) under
-/// [`yolo_depth_estimator_rekey`]. Each floating tensor is cast to
-/// `float_dtype`, or keeps the dtype it is stored in when `None`.
-///
-/// # Errors
-/// As [`yolo_depth_estimator_rekey`], when `config` does not lower; as
-/// [`Rekey::apply_as`](crate::burner::module::Rekey::apply_as), when the
-/// checkpoint does not load into the model.
-pub fn load_yolo_depth_estimator_tensors(
-    model: &mut DensePredictionModel,
-    config: &YoloDepthEstimatorContractConfig,
-    tensors: impl IntoIterator<Item = PackTensor>,
-    float_dtype: Option<DType>,
-) -> BunsenResult<NamedTensorsApplied> {
-    yolo_depth_estimator_rekey(config)?.apply_as(model, tensors, float_dtype)
+/// A released YOLO depth estimator's names, by [`yolo_depth_estimator_rekey`];
+/// its tensors load as stored, with no check of their own.
+impl UltralyticsYoloContract for YoloDepthEstimatorContractConfig {
+    fn try_ultralytics_rekey(&self) -> BunsenResult<Rekey> {
+        yolo_depth_estimator_rekey(self)
+    }
 }
 
 /// The model of `loaded`'s release file (its `checkpoint`), built from
-/// `config`: the file's precision (float16), or wider as `policy` asks.
+/// `config`: the file's precision (float16), or wider as `policy` asks. The
+/// kit's entry point over [`load_ultralytics`].
 ///
 /// # Errors
-/// As [`load_ultralytics_placed`](crate::kits::images::support::ultralytics::interop::load_ultralytics_placed)
-/// and [`load_yolo_depth_estimator_tensors`].
-#[cfg(feature = "cache")]
+/// As [`load_ultralytics`].
 pub fn load_yolo_depth_estimator(
-    loaded: &crate::data::resources::LoadedResourceSet,
+    loaded: &LoadedResourceSet,
     config: &YoloDepthEstimatorContractConfig,
-    device: &burn::tensor::Device,
-    policy: crate::data::formats::LoadPolicy,
+    device: &Device,
+    policy: LoadPolicy,
 ) -> BunsenResult<DensePredictionModel> {
-    crate::kits::images::support::ultralytics::interop::load_ultralytics_placed(
-        loaded,
-        crate::data::builds::CHECKPOINT,
-        config,
-        device,
-        policy,
-        |model, tensors| load_yolo_depth_estimator_tensors(model, config, tensors, None),
-    )
+    load_ultralytics(loaded, config, device, policy)
 }

@@ -8,7 +8,12 @@
 //!   transform it states.
 //! - [`ultralytics`]: the image kits' shared Ultralytics tier: its
 //!   [`interop`](ultralytics::interop), a release file's pickled module and the
-//!   names its layer table gives each tensor.
+//!   names its layer table gives each tensor; and the YOLO kits' shared
+//!   pretrained pathway over the format.
+//! - [`yolo`]: the YOLO model structure the YOLO kits build:
+//!   [`YoloGeneration`](yolo::YoloGeneration) and
+//!   [`YoloScaleConfig`](yolo::YoloScaleConfig), the layer tables' blocks, and
+//!   the dense models' shared body.
 //! - [`transform`]: an image model's eval transform,
 //!   [`ImageEvalTransformConfig`](transform::ImageEvalTransformConfig), with
 //!   timm's settings and size arithmetic, and the tensor half that crops and
@@ -47,3 +52,4 @@ pub mod testing;
 pub mod timm;
 pub mod transform;
 pub mod ultralytics;
+pub mod yolo;

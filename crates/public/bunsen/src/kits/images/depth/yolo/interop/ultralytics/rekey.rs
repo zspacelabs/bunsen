@@ -91,7 +91,7 @@ fn head_rekey() -> Rekey {
 ///         YoloDepthEstimatorContractConfig,
 ///         interop::ultralytics::yolo_depth_estimator_rekey,
 ///     },
-///     support::ultralytics::{
+///     support::yolo::{
 ///         YoloGeneration,
 ///         YoloScaleConfig,
 ///     },
