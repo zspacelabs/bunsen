@@ -15,20 +15,26 @@ use burn::{
     },
 };
 
-use crate::blocks::{
-    activation::BunsenActivationConfig,
-    conv::ConvBlock2dConfig,
-    images::attention::SpatialSelfAttentionConfig,
-    maps::{
-        MapAggregate2dConfig,
-        MapAggregateEntryConfig,
-        MapAggregateKeep,
-        MapAggregateOrder,
-        MapAggregateProjectionsConfig,
-        MapResidual2dConfig,
-        MapSeq2dConfig,
-        MapShortcut2dConfig,
-        MapStep2dConfig,
+use crate::{
+    blocks::{
+        activation::BunsenActivationConfig,
+        conv::ConvBlock2dConfig,
+        images::attention::SpatialSelfAttentionConfig,
+        maps::{
+            MapAggregate2dConfig,
+            MapAggregateEntryConfig,
+            MapAggregateKeep,
+            MapAggregateOrder,
+            MapAggregateProjectionsConfig,
+            MapResidual2dConfig,
+            MapSeq2dConfig,
+            MapShortcut2dConfig,
+            MapStep2dConfig,
+        },
+    },
+    errors::{
+        BunsenResult,
+        ConstraintError,
     },
 };
 
@@ -78,6 +84,38 @@ pub struct YoloScaleConfig {
 }
 
 impl YoloScaleConfig {
+    /// Checks the scale is one `generation` builds, naming `owner`'s `scale`
+    /// field.
+    ///
+    /// # Errors
+    ///
+    /// [`Illegal`](crate::errors::BunsenErrorKind::Illegal), naming `owner`'s
+    /// `scale`, for a scale of no width, no depth or no cap, or nested units
+    /// on `YOLOv8`, whose cross-stage blocks have none.
+    pub fn try_validate_for(
+        &self,
+        owner: &'static str,
+        generation: YoloGeneration,
+    ) -> BunsenResult<()> {
+        if !(self.width > 0.0 && self.depth > 0.0) || self.max_channels == 0 {
+            return Err(ConstraintError::custom(
+                owner,
+                "scale",
+                "a depth and width multiple above 0, and a cap",
+            )
+            .into());
+        }
+        if self.nested_units && generation == YoloGeneration::V8 {
+            return Err(ConstraintError::custom(
+                owner,
+                "scale",
+                "nested units on YOLOv8, whose cross-stage blocks have none",
+            )
+            .into());
+        }
+        Ok(())
+    }
+
     /// The channels of a layer of nominal width `nominal`.
     pub fn channels(
         &self,
@@ -497,7 +535,39 @@ impl YoloLayers {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::support::testing::assert_config_eq;
+    use crate::{
+        errors::testing::ErrorMatcher,
+        support::testing::assert_config_eq,
+    };
+
+    /// A scale needs a width, a depth and a cap; nested units are refused
+    /// on `YOLOv8` alone. Each refusal names the owner's `scale`.
+    #[test]
+    fn test_try_validate_for() {
+        let n = YoloScaleConfig::new(0.33, 0.25, 1024);
+        let nested = YoloScaleConfig::new(1.0, 0.25, 512).with_nested_units(true);
+        for generation in [YoloGeneration::V8, YoloGeneration::V11, YoloGeneration::V26] {
+            n.try_validate_for("Owner", generation).unwrap();
+            for bad in [
+                YoloScaleConfig::new(0.0, 0.25, 1024),
+                YoloScaleConfig::new(0.33, 0.0, 1024),
+                YoloScaleConfig::new(0.33, 0.25, 0),
+            ] {
+                ErrorMatcher::illegal()
+                    .constraint("Owner", "scale")
+                    .assert_err(&bad.try_validate_for("Owner", generation));
+            }
+        }
+        nested
+            .try_validate_for("Owner", YoloGeneration::V11)
+            .unwrap();
+        nested
+            .try_validate_for("Owner", YoloGeneration::V26)
+            .unwrap();
+        ErrorMatcher::illegal()
+            .constraint("Owner", "scale")
+            .assert_err(&nested.try_validate_for("Owner", YoloGeneration::V8));
+    }
 
     /// A conv block is a bias-free `kernel x kernel` conv at the stride,
     /// padded `kernel / 2` on every side, a batch norm at the layers'
