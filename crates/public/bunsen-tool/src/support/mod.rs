@@ -5,8 +5,7 @@
 //! [`ModelFetchCommand`]), the fetch and list commands' flags, a row's presets
 //! and a checkpoint's row as the listings print them ([`print_model_row`]),
 //! the `--format` choice ([`Format`], `bunsen-app`'s) and an ordered document
-//! for it to render ([`Value`]), "did you
-//! mean?" on a failed lookup ([`did_you_mean`]), and a command's text from an
+//! for it to render ([`Value`]), and a command's text from an
 //! argument, a file or stdin ([`text_or_stdin`], [`file_or_stdin`]), every
 //! area's `probe` flags and run ([`ProbeArgs`]); with
 //! `live`, the host's audio devices (`find_audio_device`, `audio_devices`)
@@ -18,7 +17,6 @@ mod audio_devices;
 mod build_log;
 #[cfg(feature = "live")]
 mod capture;
-pub mod did_you_mean;
 mod fetch_args;
 mod input;
 mod list_args;

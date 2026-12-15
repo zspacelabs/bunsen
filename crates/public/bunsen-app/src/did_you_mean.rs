@@ -1,10 +1,14 @@
 //! "Did you mean?": a failed lookup's nearest names, by edit distance.
 //!
-//! The library returns a [`LookupError`] with every key its table has; the
-//! ranking is the command line's, here.
+//! The library returns an [`Absent`](BunsenErrorCategory::Absent) error with
+//! a [`LookupError`] cause holding every key its table has; the ranking is the
+//! command line's, here. A binary adds it to the error it ends with as
+//! [help](BunsenError::with_help) ([`with_did_you_mean`]), so the report
+//! prints it as `help:` lines.
 
 use bunsen::errors::{
     BunsenError,
+    BunsenErrorCategory,
     LookupError,
     LookupProblem,
     Namespace,
@@ -12,10 +16,6 @@ use bunsen::errors::{
 
 /// The most names a hint offers.
 const MOST: usize = 3;
-
-/// How many candidates the error's one-line message names (the library's
-/// `Display` counts the rest): a table with more is listed in full.
-const SHOWN: usize = 16;
 
 /// The candidates of `lookup` nearest its key, nearest first, at most
 /// `MOST` (3), case aside, in the form the key is written in:
@@ -68,18 +68,26 @@ pub fn nearest(lookup: &LookupError) -> Vec<String> {
     ranked.into_iter().take(MOST).map(|(_, _, n)| n).collect()
 }
 
-/// What to print after `error`, when its cause is a key missing from a
-/// table: the names nearest it ("did you mean?"), and, when the message
-/// counted some it did not name, every name the table has.
-pub fn hint(error: &BunsenError) -> Option<String> {
-    let lookup = error.find::<LookupError>()?;
+/// The help for `error`, when it is an
+/// [`Absent`](BunsenErrorCategory::Absent) whose cause is a key missing from
+/// a table with candidates: the names nearest it ("did you mean?"), and,
+/// when the message counted some it did not name
+/// ([`LookupError::MAX_SHOWN`]), every name the table has. Each is one line
+/// of help; the list is one line per name under its own.
+pub fn help_lines(error: &BunsenError) -> Vec<String> {
+    let mut lines = Vec::new();
+    if error.category() != BunsenErrorCategory::Absent {
+        return lines;
+    }
+    let Some(lookup) = error.find::<LookupError>() else {
+        return lines;
+    };
     if lookup.problem != LookupProblem::Missing
         || !matches!(lookup.namespace, Namespace::Table(_))
         || lookup.candidates.is_empty()
     {
-        return None;
+        return lines;
     }
-    let mut lines = Vec::new();
     let nearest = nearest(lookup);
     if let Some((last, rest)) = nearest.split_last() {
         let quoted = |n: &String| format!("`{n}`");
@@ -92,11 +100,23 @@ pub fn hint(error: &BunsenError) -> Option<String> {
             ),
         });
     }
-    if lookup.candidates.len() > SHOWN {
-        lines.push(format!("the {} names there are:", lookup.candidates.len()));
-        lines.extend(lookup.candidates.iter().map(|c| format!("  {c}")));
+    if lookup.candidates.len() > LookupError::MAX_SHOWN {
+        let names: Vec<String> = lookup.candidates.iter().map(|c| format!("  {c}")).collect();
+        lines.push(format!(
+            "the {} names there are:\n{}",
+            lookup.candidates.len(),
+            names.join("\n")
+        ));
     }
-    (!lines.is_empty()).then(|| lines.join("\n"))
+    lines
+}
+
+/// `error` with its [`help_lines`] added as [help](BunsenError::with_help),
+/// after any it has.
+pub fn with_did_you_mean(error: BunsenError) -> BunsenError {
+    help_lines(&error)
+        .into_iter()
+        .fold(error, BunsenError::with_help)
 }
 
 #[cfg(test)]
@@ -182,21 +202,21 @@ mod tests {
         );
     }
 
-    /// A hint for a key missing from a table, through the error's causes;
-    /// none for another failure.
+    /// Help for a key missing from a table, through the error's causes;
+    /// none for another failure, or for an error of another category.
     #[test]
-    fn test_hint() {
+    fn test_help_lines() {
         let error = BunsenError::absent(missing("translte", &["transcribe", "translate"]))
             .context("the presets of \"openai/small\"");
-        assert_eq!(hint(&error).as_deref(), Some("did you mean `translate`?"));
+        assert_eq!(help_lines(&error), ["did you mean `translate`?"]);
 
         let three = BunsenError::absent(missing(
             "qwen3-0.6",
             &["qwen3-0.6b", "qwen3-1.7b", "qwen3-8b", "qwen3-32b-awq"],
         ));
         assert_eq!(
-            hint(&three).as_deref(),
-            Some("did you mean `qwen3-0.6b`, `qwen3-1.7b`, or `qwen3-8b`?")
+            help_lines(&three),
+            ["did you mean `qwen3-0.6b`, `qwen3-1.7b`, or `qwen3-8b`?"]
         );
 
         // Past what the message names, every name is listed.
@@ -204,14 +224,40 @@ mod tests {
         let error = BunsenError::absent(
             LookupError::missing("pretrained", "zzz").with_candidates(many.iter().cloned()),
         );
-        let text = hint(&error).unwrap();
+        let lines = help_lines(&error);
+        assert_eq!(lines.len(), 1, "{lines:?}");
         assert!(
-            text.starts_with("the 20 names there are:\n  model-0\n"),
-            "{text}"
+            lines[0].starts_with("the 20 names there are:\n  model-0\n"),
+            "{lines:?}"
         );
 
-        assert_eq!(hint(&BunsenError::refused("no")), None);
+        assert!(help_lines(&BunsenError::refused("no")).is_empty());
         let file = BunsenError::absent(LookupError::path("/nope", LookupProblem::Missing));
-        assert_eq!(hint(&file), None);
+        assert!(help_lines(&file).is_empty());
+        // The lookup under an error of another category.
+        let other = BunsenError::malformed("bad config")
+            .with_cause(missing("translte", &["transcribe", "translate"]));
+        assert!(help_lines(&other).is_empty());
+    }
+
+    /// `with_did_you_mean` adds the help after the error's own, which the
+    /// brief report prints as `help:` lines.
+    #[test]
+    fn test_with_did_you_mean() {
+        let error = BunsenError::absent(missing("translte", &["transcribe", "translate"]))
+            .with_help("`presets list` names them");
+        let error = with_did_you_mean(error);
+        assert_eq!(
+            error.help(),
+            ["`presets list` names them", "did you mean `translate`?"]
+        );
+        let brief = error.report().brief().to_string();
+        assert!(
+            brief.ends_with("\nhelp: did you mean `translate`?"),
+            "{brief}"
+        );
+
+        let bare = with_did_you_mean(BunsenError::refused("no"));
+        assert!(bare.help().is_empty());
     }
 }

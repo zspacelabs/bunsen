@@ -1244,6 +1244,7 @@ dependencies = [
  "serde",
  "serde-saphyr",
  "serde_json",
+ "strsim",
  "tempfile",
  "time",
 ]
@@ -1359,7 +1360,6 @@ dependencies = [
  "serde",
  "serde-saphyr",
  "serde_json",
- "strsim",
  "tempfile",
  "time",
  "ureq 3.5.1",

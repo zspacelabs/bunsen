@@ -37,7 +37,9 @@ use crate::errors::{
 /// - [`Status`](Self::Status) 401, 403, 404 and 410 are an
 ///   [`Absent`](BunsenErrorCategory::Absent) whose [`LookupError`]
 ///   (`Unauthorized`, `Denied`, `Missing`) wraps this failure;
-///   `find::<FetchFailure>()` still reaches it.
+///   `find::<FetchFailure>()` still reaches it. A 401 or 403 from the Hugging
+///   Face Hub carries [help](BunsenError::help): what a gated repo needs, a
+///   token or its terms accepted.
 /// - [`Status`](Self::Status) 408, 429 and 5xx, [`Transport`](Self::Transport)
 ///   and [`ShortTransfer`](Self::ShortTransfer) are
 ///   [`Transient`](BunsenErrorCategory::Transient): a retry may succeed.
@@ -168,12 +170,12 @@ impl From<FetchFailure> for BunsenError {
                 if !refused {
                     error
                 } else if bunsen_fetch::hub_token().is_some() {
-                    error.context(
+                    error.with_help(
                         "the Hub refused the token: a gated repo needs its terms accepted on its \
                          page, by the token's account",
                     )
                 } else {
-                    error.context(
+                    error.with_help(
                         "no Hub token (`HF_TOKEN`, or `hf auth login`): a gated repo needs one, \
                          its terms accepted on its page",
                     )
@@ -379,19 +381,25 @@ mod tests {
                 .assert(&status(code));
         }
 
-        // A Hub refusal says what a gated repo needs, token or not; another
-        // host's says nothing of the Hub.
-        for code in [401, 403] {
-            let hub = BunsenError::from(FetchFailure::Status {
+        // A Hub refusal advises what a gated repo needs, token or not, as
+        // help, not a frame; another host's says nothing of the Hub, nor does
+        // a Hub 404.
+        let hub = |code: u16| {
+            BunsenError::from(FetchFailure::Status {
                 url: "https://huggingface.co/datasets/o/r/resolve/main/f".to_string(),
                 status: code,
                 retry_after: None,
-            });
-            ErrorMatcher::category(Absent)
-                .frame_contains("a gated repo")
-                .assert(&hub);
+            })
+        };
+        for code in [401, 403] {
+            let hub = hub(code);
+            assert_eq!(hub.category(), Absent);
+            assert!(hub.frames().is_empty(), "{hub:#}");
+            assert_eq!(hub.help().len(), 1, "{hub:#}");
+            assert!(hub.help()[0].contains("a gated repo"), "{hub:#}");
             assert!(!format!("{:#}", status(code)).contains("gated"), "{code}");
         }
+        assert!(hub(404).help().is_empty());
 
         let short = BunsenError::from(FetchFailure::ShortTransfer {
             url: "u".to_string(),

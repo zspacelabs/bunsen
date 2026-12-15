@@ -12,13 +12,14 @@ use crate::errors::{
     BunsenErrorCategory,
 };
 
-/// A typed cause that knows what error it is: its category, its blame, and
-/// its multi-line details.
+/// A typed cause that knows what error it is: its category, its blame, its
+/// multi-line details, and its advice.
 ///
 /// A type that implements it converts into a [`BunsenError`] with `From`, so
 /// `?` and `.into()` build the error: the cause's `Display` is the message,
 /// [`category`](Self::category) and [`blame`](Self::blame) are the error's
-/// pair, [`details`](Self::details) are its details, and the cause stays
+/// pair, [`details`](Self::details) are its details, [`help`](Self::help) its
+/// first line of [help](BunsenError::with_help), and the cause stays
 /// reachable with [`find`](BunsenError::find). The pair is chosen in one place
 /// per cause type, so a site cannot build an error whose category and cause
 /// disagree. A boundary still changes the blame of the error it becomes, with
@@ -110,20 +111,34 @@ pub trait BunsenCause: Error + Send + Sync + 'static {
     fn details(&self) -> Option<Cow<'_, str>> {
         None
     }
+
+    /// Advice for the reader, if the cause type knows the remedy: what to
+    /// set, what to run.
+    ///
+    /// The error starts with it as its first [help](BunsenError::help) line;
+    /// the report prints it as `help:`, and the one-line `Display` leaves it
+    /// out.
+    fn help(&self) -> Option<Cow<'_, str>> {
+        None
+    }
 }
 
 impl<C: BunsenCause> From<C> for BunsenError {
-    /// The error `cause` is: its category, blame and details, with the cause
-    /// kept as the error's cause and its `Display` as the message.
+    /// The error `cause` is: its category, blame, details and help, with the
+    /// cause kept as the error's cause and its `Display` as the message.
     #[track_caller]
     fn from(cause: C) -> Self {
         let (category, blame) = (cause.category(), cause.blame());
         let details = cause.details().map(Cow::into_owned);
-        let error = BunsenError::from_cause_blamed(category, blame, cause, Location::caller());
-        match details {
-            Some(details) => error.with_details(details),
-            None => error,
+        let help = cause.help().map(Cow::into_owned);
+        let mut error = BunsenError::from_cause_blamed(category, blame, cause, Location::caller());
+        if let Some(details) = details {
+            error = error.with_details(details);
         }
+        if let Some(help) = help {
+            error = error.with_help(help);
+        }
+        error
     }
 }
 

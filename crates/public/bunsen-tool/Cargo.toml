@@ -86,8 +86,6 @@ serde_json = { workspace = true }
 image = { workspace = true }
 # `images embed run` writes its features as safetensors.
 safetensors = { workspace = true }
-# "did you mean?" on a failed lookup.
-strsim = { workspace = true }
 # YAML, for `--format yml`.
 serde-saphyr = { workspace = true, features = ["serialize"] }
 # The recording's scratch directory, for `speech speak collect-voice --record`.

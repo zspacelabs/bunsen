@@ -18,6 +18,11 @@ use bunsen_app::{
         CatalogCommand,
         CatalogExtArgs,
     },
+    error_exit::{
+        ErrorExit,
+        ReportArgs,
+        verbose_in,
+    },
 };
 #[cfg(feature = "speech")]
 use bunsen_tool::speech;
@@ -26,7 +31,6 @@ use bunsen_tool::{
     images::ImagesCommandGroup,
     language::LanguageCommandGroup,
     summary::SummaryCommand,
-    support::did_you_mean,
     text::TextCommandGroup,
 };
 use clap::{
@@ -53,11 +57,21 @@ use clap::{
 /// `--catalog-ext-path` and `--catalog-ext-yaml`, before the command, extend
 /// the catalog every command reads: a model outside the built-in catalog is a
 /// build of an extension.
+///
+/// A failure prints a brief report: what failed, what the command was doing,
+/// the causes and any advice. A bug, or any failure under `-v` (before the
+/// command, or a command's own), prints the full report, with the source
+/// locations. The exit code is sysexits-style: 64 a bad flag value, 65 bad
+/// data, 66 a name or file that is not there, 69 unsupported, 70 a bug, 71 a
+/// host failure, 75 a temporary failure, 78 a setting refuses it.
 #[derive(Parser, Debug)]
 #[command(author, version)]
 struct Args {
     #[command(flatten)]
     catalog_ext: CatalogExtArgs,
+
+    #[command(flatten)]
+    report: ReportArgs,
 
     #[clap(subcommand)]
     command: Command,
@@ -131,8 +145,10 @@ enum Command {
     Devices(DevicesCommand),
 }
 
-/// Runs the command; a failure is printed as its report, then, for a name
-/// a table does not have, the names nearest it ([`did_you_mean`]).
+/// Runs the command; a failure is printed as its report, brief unless it is
+/// a bug or `-v` asks for the full one, with the names nearest a name a table
+/// does not have as help, and the process exits with the error's code
+/// ([`ErrorExit`]).
 fn main() -> ExitCode {
     // A load keeps the converted copy of the weights it read, and uses it
     // next time, unless `--converted-weights false`.
@@ -143,13 +159,7 @@ fn main() -> ExitCode {
     };
     match run(&args) {
         Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            eprintln!("Error: {error:?}");
-            if let Some(hint) = did_you_mean::hint(&error) {
-                eprintln!("{hint}");
-            }
-            ExitCode::FAILURE
-        }
+        Err(error) => ErrorExit::new(error, verbose_in(&matches)).print(),
     }
 }
 
@@ -480,6 +490,23 @@ mod tests {
         }
         #[cfg(feature = "live")]
         Args::try_parse_from(["bunsen-tool", "devices", "--audio"]).unwrap();
+    }
+
+    /// `-v` before the command, or a command's own (its log levels'), asks
+    /// for the full report; neither, the brief one.
+    #[test]
+    fn test_verbose_flags() {
+        let verbose = |argv: &[&str]| {
+            let matches = Args::command()
+                .try_get_matches_from(argv)
+                .unwrap_or_else(|e| panic!("{argv:?}: {e}"));
+            verbose_in(&matches)
+        };
+        assert!(!verbose(&["bunsen-tool", "cache", "path"]));
+        assert!(verbose(&["bunsen-tool", "-v", "cache", "path"]));
+        assert!(verbose(&["bunsen-tool", "--verbose", "catalog", "tree"]));
+        assert!(!verbose(&["bunsen-tool", "language", "chat", "list"]));
+        assert!(verbose(&["bunsen-tool", "language", "chat", "list", "-v"]));
     }
 
     /// The weights cache's commands parse.
