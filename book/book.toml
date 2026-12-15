@@ -66,6 +66,12 @@ docs-rs = true
 packages = ["bunsen-errors"]
 docs-rs = true
 
+# The fetch crate, with its network side (`fetch`), as docs.rs builds it: the
+# book links its `FetchFailure`, which bunsen re-exports.
+[[preprocessor.rustdoc-links.build]]
+packages = ["bunsen-fetch"]
+docs-rs = true
+
 [[preprocessor.rustdoc-links.build]]
 packages = [
     "bunsen-firehose",

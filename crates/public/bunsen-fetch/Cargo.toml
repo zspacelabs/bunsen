@@ -11,6 +11,9 @@ repository.workspace = true
 license.workspace = true
 
 [dependencies]
+# The error model: every fallible function returns a `BunsenResult`, and a
+# network failure's cause, `FetchFailure`, is a `BunsenCause`.
+bunsen-errors = { version = "0.47.0", path = "../bunsen-errors" }
 document-features = { workspace = true }
 sha2 = { workspace = true }
 ureq = { workspace = true, optional = true }
@@ -20,6 +23,8 @@ tempfile = { workspace = true }
 # This crate's own tests build with its `testing`. Path only: an unpublished
 # dev-dependency is dropped from the published manifest.
 bunsen-fetch = { path = ".", features = ["testing"] }
+# `ErrorMatcher`, for this crate's tests. Path only, as above.
+bunsen-errors = { path = "../bunsen-errors", features = ["testing"] }
 
 # docs.rs builds the network side and the test support too; without them
 # `fetch_file`, `fetch_verified`, `Asset` and `testing` are not on the page.

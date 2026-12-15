@@ -26,9 +26,13 @@
 //!   into `OUT_DIR` or taken from a local override, and kept by digest in
 //!   `BUNSEN_ASSET_CACHE` when that names a directory.
 //!
-//! Errors are plain: an [`IoAt`] names the local operation and path, and a
-//! `FetchError` the network side. bunsen sorts both into its own error
-//! kinds.
+//! Errors are bunsen's, from `bunsen-errors`: every fallible function
+//! returns a [`BunsenResult`](bunsen_errors::BunsenResult). A failure of the
+//! network side has a `FetchFailure` cause (feature `fetch`), a
+//! [`BunsenCause`](bunsen_errors::BunsenCause) that picks the category; a
+//! failure of the local disk is sorted by its `io::Error` and names the path
+//! ([`sys_at`](bunsen_errors::sys_at)). bunsen re-exports the error model as
+//! `bunsen::errors`, and its cache returns these errors as they are.
 //!
 //! ## Crate Features
 #![doc = document_features::document_features!()]
@@ -43,12 +47,16 @@ mod transfer;
 mod asset;
 #[cfg(feature = "fetch")]
 mod fetch;
+#[cfg(feature = "fetch")]
+mod fetch_failure;
 
 #[cfg(feature = "fetch")]
 pub use asset::*;
 pub use digest::*;
 #[cfg(feature = "fetch")]
 pub use fetch::*;
+#[cfg(feature = "fetch")]
+pub use fetch_failure::*;
 pub use files::*;
 pub use hub::*;
 pub use layout::*;

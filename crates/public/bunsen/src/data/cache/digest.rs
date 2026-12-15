@@ -1,31 +1,17 @@
 //! Digests: SHA-256 over files and streams.
 
-use std::{
-    fs,
-    io,
-    path::Path,
+use std::path::Path;
+
+pub use bunsen_fetch::{
+    HashingReader,
+    sha256_of,
 };
 
 use crate::errors::{
     BunsenResult,
     DigestMismatch,
     DigestOrigin,
-    sys_at,
 };
-
-/// The lowercase hex SHA-256 of a file.
-///
-/// # Errors
-/// If the file cannot be read, sorted by its `io::Error` and naming the path
-/// (see [`sys_at`]): [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a
-/// missing or forbidden file, usually
-/// [`Sys`](crate::errors::BunsenErrorCategory::Sys) otherwise.
-pub fn sha256_of(path: &Path) -> BunsenResult<String> {
-    let file = fs::File::open(path).map_err(sys_at("open", path))?;
-    let mut reader = HashingReader::new(file);
-    io::copy(&mut reader, &mut io::sink()).map_err(sys_at("read", path))?;
-    Ok(reader.hex_digest())
-}
 
 /// Checks a file at rest against a lowercase hex SHA-256.
 ///
@@ -50,8 +36,6 @@ pub fn verify_sha256(
         .into())
     }
 }
-
-pub use bunsen_fetch::HashingReader;
 
 #[cfg(test)]
 mod tests {
