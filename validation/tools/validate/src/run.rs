@@ -185,7 +185,7 @@ pub fn run_tests(
     package: &str,
     features: &[String],
     target: &Target,
-    tests: &[&str],
+    tests: &[String],
     extra: &[String],
 ) -> Result<bool, String> {
     let mut command = cargo_test(validation, package, features);

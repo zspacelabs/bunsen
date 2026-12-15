@@ -81,6 +81,29 @@ A run builds each chosen crate's test targets, lists their tests, and runs
 the chosen ones one at a time, by exact name; it runs every crate before
 it reports, and fails if any did.
 
+Every crate is built before any test runs, and the run prints a progress line
+to stderr after each build and each target's `cargo test`: whole lines, no
+redraw or colour, each starting `[validate] `, so a log the run is redirected
+to can be followed and grepped (`grep '^\[validate\] ' validate.log`):
+
+```text
+[validate] build 1/2; qwen3-model-validation on wgpu ok in 3m10s; elapsed 3m10s
+[validate] 0/48 (0%); start: 7 targets; elapsed 4m01s; eta ~31m
+[validate] 12/48 (25%); target 3/7 qwen3-model-validation --lib on wgpu ok in 41s; elapsed 8m02s; eta ~23m
+[validate] 48/48 (100%); done: 7 targets, 0 failed; elapsed 39m10s
+```
+
+The counts are tests; `elapsed` is since the run began, its builds included;
+`eta` is the time the targets not yet run should take (`?` with nothing to go
+by). A target that passes records its time, a share per test, in
+`target/validate/timings.json` (under `CARGO_TARGET_DIR` when set), keyed by
+backend, package, target and test, and saved after each target, so an
+interrupted run counts too. A test with no recorded time is estimated at the
+mean of the tests run so far (before any, of the tests with a time). The file
+is a cache: a missing or unreadable one is no history, and deleting it is
+safe. `--dry-run` ends with the start line, its `eta` from the recorded times.
+`--nextest` prints no progress line; nextest reports its own.
+
 ### The validation schedule: `models.yml`
 
 One entry per model a crate checks, under the crate, the model's id being
