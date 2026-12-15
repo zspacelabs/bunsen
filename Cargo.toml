@@ -126,6 +126,10 @@ syn = "3.0.6"
 
 # Test and/or Examples dependencies
 criterion = "0.8.2"
+# The matcher library under bunsen's `testing` API. Pinned exactly: bunsen's
+# matchers implement its `Matcher` trait, so a googletest minor bump is a
+# breaking change of that API.
+googletest = "=0.14.4"
 image-compare = "0.5.0"
 pretty_assertions = "1.4.1"
 serial_test = "4.0.1"

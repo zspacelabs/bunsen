@@ -1,8 +1,9 @@
 //! # Testing errors
 //!
 //! Matchers that check the parts of a
-//! [`BunsenError`](crate::errors::BunsenError) a test cares about, in the style
-//! of hamcrest: the kind, the message, a frame, the details, a typed cause. A
+//! [`BunsenError`](crate::errors::BunsenError) a test cares about, as
+//! googletest matchers: the kind, the message, a frame, the details, a typed
+//! cause. A
 //! test pins what it is about and nothing else, and a failure says what was
 //! expected, what missed, and prints the error's full report.
 //!
@@ -40,14 +41,19 @@
 //!     .assert_err(&lookup_set("large"));
 //! ```
 //!
-//! [`ErrorMatcher`] is a fluent builder of clauses, each a [`Matcher`] on one
-//! part of the error. The building blocks are plain functions returning
-//! matchers: [`text`] on strings, [`value`] on values, and the combinators
-//! [`all_of`], [`any_of`], [`not`], [`anything`] and [`predicate`]. A
-//! `predicate` takes any closure, which is where a test binds the fields of a
-//! typed cause it cares about. They live in
-//! [`support::testing::matching`](crate::support::testing::matching), the
-//! matchers of every kind, and are re-exported here.
+//! [`ErrorMatcher`] is a googletest
+//! [`Matcher`](googletest::matcher::Matcher) on `&BunsenError`, built as a
+//! fluent list of clauses, each a googletest matcher on one part of the
+//! error. It goes into `assert_that!` and `expect_that!` (under `err(..)` for
+//! a result) as well as through its own [`assert`](ErrorMatcher::assert) and
+//! [`assert_err`](ErrorMatcher::assert_err). A clause takes any googletest
+//! matcher on its part: `matches_pattern!` on a typed cause, or bunsen's
+//! named builders, [`text`] on strings, [`value`] on values, [`predicate`] on
+//! what a closure accepts, and [`not`]. A `predicate` takes any closure, which
+//! is where a test binds the fields of a typed cause it cares about. The
+//! builders live in
+//! [`support::testing::matching`](crate::support::testing::matching), with
+//! the other matchers, and are re-exported here.
 //!
 //! A matcher per kind reads as the error's own constructor
 //! (`ErrorMatcher::illegal()` for `BunsenError::illegal`), and
@@ -59,7 +65,9 @@ mod error_matcher;
 
 pub use error_matcher::*;
 
-// The generic matcher core lives in `support::testing::matching`; it is
-// re-exported here, so `errors::testing::{predicate, text, value, ..}` keep
-// their paths.
-pub use crate::support::testing::matching::*;
+pub use crate::support::testing::matching::{
+    not,
+    predicate,
+    text,
+    value,
+};

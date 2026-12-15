@@ -18,6 +18,10 @@ use burn::{
         Distribution,
     },
 };
+use googletest::prelude::{
+    assert_that,
+    matches_pattern,
+};
 use serial_test::serial;
 
 use super::*;
@@ -200,8 +204,9 @@ fn test_basic_units_lower_to_resnets() {
         convs(first).into_iter().map(conv_shape).collect::<Vec<_>>(),
         [([8, 8], 3, 1, 1, 1, true), ([8, 8], 3, 1, 1, 1, false)]
     );
-    assert!(
-        matches!(first.shortcut, MapShortcut2dConfig::Identity),
+    assert_that!(
+        first.shortcut,
+        matches_pattern!(MapShortcut2dConfig::Identity),
         "8 -> 8 at stride 1 is the identity"
     );
     assert!(first.act.is_some());
@@ -214,10 +219,10 @@ fn test_basic_units_lower_to_resnets() {
     let shortcut = projection(down);
     assert_eq!(kinds(shortcut), ["conv"]);
     assert_eq!(conv_shape(&shortcut.steps[0]), ([8, 16], 1, 2, 1, 1, false));
-    assert!(matches!(
+    assert_that!(
         unit(&structure, 1, 1).shortcut,
-        MapShortcut2dConfig::Identity
-    ));
+        matches_pattern!(MapShortcut2dConfig::Identity)
+    );
     assert_eq!((structure.d_features(), structure.num_classes()), (16, 7));
 }
 
@@ -741,7 +746,7 @@ fn test_mixer_attention_lowers_as_regnets() {
             "a squeeze-excite",
         );
         assert_eq!((se.channels, se.rd_channels), (24, rd));
-        assert!(matches!(se.act, BunsenActivationConfig::Silu));
+        assert_that!(se.act, matches_pattern!(BunsenActivationConfig::Silu));
     }
 
     let mut wrong = unit(&structure, 0, 0).clone();
@@ -806,18 +811,18 @@ fn test_unshortcut_units() {
     policy.layers.shortcut = ConvShortcutKind::None;
     let structure = policy.to_structure();
     for stage in 0..2 {
-        assert!(matches!(
+        assert_that!(
             unit(&structure, stage, 0).shortcut,
-            MapShortcut2dConfig::PathOnly
-        ));
+            matches_pattern!(MapShortcut2dConfig::PathOnly)
+        );
     }
     let mut policy = resnet_like(&[2], 8, ConvUnitKind::Basic);
     policy.layers.shortcut = ConvShortcutKind::None;
     let structure = policy.to_structure();
-    assert!(matches!(
+    assert_that!(
         unit(&structure, 0, 1).shortcut,
-        MapShortcut2dConfig::Identity
-    ));
+        matches_pattern!(MapShortcut2dConfig::Identity)
+    );
 }
 
 /// `ResNetV2`'s pieces: a pre-activation basic unit (a bare first conv, the
@@ -845,7 +850,10 @@ fn test_resnetv2_pieces() {
     );
     let config = unit(&structure, 0, 0);
     assert!(config.pre.is_some());
-    assert!(matches!(config.shortcut, MapShortcut2dConfig::RawIdentity));
+    assert_that!(
+        config.shortcut,
+        matches_pattern!(MapShortcut2dConfig::RawIdentity)
+    );
     assert_eq!(kinds(&config.path), ["drop:preact", "preact"]);
     expect_variant!(
         let MapStep2dConfig::PreActConv(first) = convs(config)[0],
@@ -916,7 +924,8 @@ fn test_same_padded_net() {
         .chain(projection(unit).steps.iter())
         .map(block);
     for block in blocks {
-        assert!(block.variant.same_pad && matches!(block.conv.padding, PaddingConfig2d::Valid));
+        assert!(block.variant.same_pad);
+        assert_that!(block.conv.padding, matches_pattern!(PaddingConfig2d::Valid));
     }
     // 19: the stem's stride-2 conv, 10; its pool, 5; the stage, 3.
     assert_eq!(structure.try_feature_size([19, 21]).unwrap(), [3, 3]);

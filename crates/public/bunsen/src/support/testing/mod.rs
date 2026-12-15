@@ -151,10 +151,16 @@
 //!
 //! # Matchers
 //!
-//! [`matching`]: checks that describe themselves (hamcrest's style), the
-//! core every fluent matcher builds on;
-//! [`TensorMatcher`](matching::TensorMatcher) is its matcher of tensors,
+//! [`matching`]: checks that describe themselves, as
+//! [googletest](https://docs.rs/googletest/0.14.4) matchers;
+//! [`TensorMatcher`](matching::TensorMatcher) is the matcher of tensors,
 //! [`ErrorMatcher`](crate::errors::testing::ErrorMatcher) of errors.
+//!
+//! **googletest is part of this API.** bunsen's matchers implement
+//! googletest's [`Matcher`](googletest::matcher::Matcher), and their clauses
+//! take googletest matchers, so a test of code built on bunsen depends on the
+//! same googletest. bunsen pins it exactly (`=0.14.4`), and a googletest
+//! minor bump is a breaking change of the `testing` API.
 //!
 //! **A refusal test says what was refused.** It checks the error with an
 //! `ErrorMatcher`: the kind (`ErrorMatcher::illegal()`, `::unsupported()`),
@@ -163,6 +169,21 @@
 //! which passes on any error. A panicking `x` with a `try_x` twin is tested
 //! through `try_x`; `#[should_panic(expected = ..)]` is for calls that only
 //! panic (shape contracts, `ok_or_panic`) and for the panicking twin itself.
+//!
+//! # Writing tests
+//!
+//! New and touched tests may use googletest's assertions and matchers where
+//! they read better: `assert_that!`, `expect_that!` (in a `#[gtest]` test),
+//! `matches_pattern!` for an `assert!(matches!(..))`, `elements_are!` for a
+//! list. A failure then prints the actual value and how it missed. `assert_eq!`
+//! stays fine, and existing tests are not converted wholesale. Examples: the
+//! tests of `data::builds::factory` (error matchers as values),
+//! `blocks::transformers::sublayer` (`some`, `none`, `elements_are!`) and
+//! `blocks::images::models::conv_net` (`matches_pattern!`).
+//!
+//! A matcher of a value whose `Debug` reads badly (a tensor, a clip) is
+//! checked with its own `assert`, which summarizes the value; `assert_that!`
+//! would print its `Debug`.
 //!
 //! # Speech
 //!
