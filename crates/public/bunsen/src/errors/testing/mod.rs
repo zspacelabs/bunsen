@@ -3,9 +3,9 @@
 //! Matchers that check the parts of a
 //! [`BunsenError`](crate::errors::BunsenError) a test cares about, as
 //! googletest matchers: the category, the blame, the message, a frame, the
-//! details, a typed cause. A test pins what it is about and nothing else, and
-//! a failure says what was expected, what missed, and prints the error's full
-//! report.
+//! details, the report, a typed cause. A test pins what it is about and nothing
+//! else, and a failure says what was expected, what missed, and prints the
+//! error's full report.
 //!
 //! This module exists with the `testing` feature, and in bunsen's own unit
 //! tests.

@@ -33,8 +33,8 @@ use crate::{
     errors::{
         BunsenErrorCategory,
         ConstraintError,
-        Multiple,
         ResultContext,
+        Violations,
     },
 };
 
@@ -304,9 +304,13 @@ impl BunsenDiskCache {
     ///   [`ConstraintError`] cause, with no URL at all.
     /// - The error that stopped the fetch, as [`fetch_file`](super::fetch_file)
     ///   returns it.
-    /// - When every mirror failed: with one URL, its error; with several, a
-    ///   [`Multiple`] holding each mirror's error, labelled by its URL, whose
-    ///   category and blame come from theirs (see [`Multiple::pair`]).
+    /// - When every mirror failed, by
+    ///   [`Multiple::collect`](crate::errors::Multiple::collect)'s collapse
+    ///   rule under the summary `could not fetch <dest>`: with one URL, its
+    ///   error under a frame of the summary; with several, a
+    ///   [`Multiple`](crate::errors::Multiple) of each mirror's error,
+    ///   unlabelled (each names its URL), whose category and blame come from
+    ///   theirs (see [`Multiple::pair`](crate::errors::Multiple::pair)).
     pub fn fetch_from_urls(
         &self,
         urls: &[&str],
@@ -354,7 +358,8 @@ impl BunsenDiskCache {
             return (error.with_context(|| dest.display().to_string()), 0);
         }
         let mut attempts = 0;
-        let mut failures: Vec<(String, BunsenError)> = Vec::with_capacity(urls.len());
+        // Each mirror's error names its URL, so its subject is left empty.
+        let mut failures = Violations::new(format!("could not fetch {}", dest.display()));
         for url in urls {
             let mut retried = 0;
             let error = loop {
@@ -377,19 +382,9 @@ impl BunsenDiskCache {
             if !next_mirror {
                 return (Err(error), attempts);
             }
-            failures.push((url.to_string(), error));
+            failures.push("", error);
         }
-        let error = if failures.len() == 1 {
-            failures.pop().expect("one failure").1
-        } else {
-            let summary = format!(
-                "{}: none of {} mirrors could be fetched",
-                dest.display(),
-                failures.len()
-            );
-            Multiple::new(summary, failures).into()
-        };
-        (Err(error), attempts)
+        (failures.into_result(), attempts)
     }
 
     /// Finds `context/<file>` under `root`, fetching it from `urls` when it
@@ -462,8 +457,9 @@ impl BunsenDiskCache {
     ///   the first URL names no file.
     /// * Otherwise as [`fetch_from_urls`](Self::fetch_from_urls): a digest
     ///   mismatch is a [`Mismatch`](BunsenErrorCategory::Mismatch), and with
-    ///   several URLs that all failed, the error is a [`Multiple`] of each
-    ///   URL's.
+    ///   several URLs that all failed, the error is a
+    ///   [`Multiple`](crate::errors::Multiple) of each URL's, under the summary
+    ///   `could not fetch <dest>`.
     pub fn load_cached_path<C, S>(
         &self,
         context: &[C],
@@ -880,9 +876,10 @@ mod tests {
             assert!(!partial_path(&path).exists());
         }
 
-        /// When every URL fails, the error holds each one's, labelled by its
-        /// URL, and takes its category from theirs: two mirrors that are down
-        /// are `Transient`.
+        /// When every URL fails, the error holds each one's under the summary
+        /// `could not fetch <dest>`, unlabelled, each naming its URL, and
+        /// takes its category from theirs: two mirrors that are down are
+        /// `Transient`. The report's tree prints each mirror's error.
         #[test]
         fn test_load_cached_path_names_every_failed_url() {
             let dir = tempfile::tempdir().unwrap();
@@ -893,12 +890,13 @@ mod tests {
             let b = refused_url("abc.bin");
             let result = cache.load_cached_path(&["t"], &[a.as_str(), b.as_str()], true, None);
             let down = || ErrorMatcher::transient().has_cause::<FetchFailure>();
+            let dest = cache.cache_path(&["t"], "abc.bin");
             ErrorMatcher::transient()
-                .message_contains("none of 2 mirrors could be fetched")
-                .details_contains(&format!("{a}: [Transient/Environment]"))
-                .details_contains(&format!("{b}: [Transient/Environment]"))
-                .member(0, down())
-                .member(1, down())
+                .message_eq(&format!("could not fetch {}", dest.display()))
+                .report_contains(&format!("  | error[Transient/Environment]: {a}: "))
+                .report_contains(&format!("  | error[Transient/Environment]: {b}: "))
+                .member(0, down().message_contains(&a))
+                .member(1, down().message_contains(&b))
                 .assert_err(&result);
             assert!(observer.events().is_empty());
         }

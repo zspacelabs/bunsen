@@ -52,8 +52,8 @@ use crate::errors::{
 type BoxMatcher<T> = Box<dyn for<'a> Matcher<&'a T>>;
 
 /// A matcher on a [`BunsenError`], built fluently from clauses: the category,
-/// the blame, the message, the one-line `Display`, a frame, the details, a
-/// typed cause, the members of a [`Multiple`].
+/// the blame, the message, the one-line `Display`, a frame, the details, the
+/// full report, a typed cause, the members of a [`Multiple`].
 ///
 /// It is a googletest [`Matcher`] on `&BunsenError`, so it goes straight into
 /// `assert_that!` and `expect_that!`, and under `err(..)` for a result. Every
@@ -264,6 +264,26 @@ impl ErrorMatcher {
         text: &str,
     ) -> Self {
         self.details(text::contains(text))
+    }
+
+    /// The full [report](BunsenError::report) (`{:#}`) matches `matcher`: for
+    /// what only the report prints, such as a [`Multiple`]'s tree.
+    pub fn report(
+        self,
+        matcher: impl for<'a> Matcher<&'a str> + 'static,
+    ) -> Self {
+        self.clause(TextClause {
+            part: Part::Report,
+            matcher: Box::new(matcher),
+        })
+    }
+
+    /// The full report (`{:#}`) contains `text`.
+    pub fn report_contains(
+        self,
+        text: &str,
+    ) -> Self {
+        self.report(text::contains(text))
     }
 
     /// Some frame's message matches `matcher`.
@@ -582,6 +602,7 @@ enum Part {
     Message,
     Display,
     Details,
+    Report,
 }
 
 impl Part {
@@ -590,6 +611,7 @@ impl Part {
             Part::Message => "message",
             Part::Display => "display",
             Part::Details => "details",
+            Part::Report => "report",
         }
     }
 }
@@ -608,6 +630,7 @@ impl TextClause {
             Part::Message => Some(error.message().to_string()),
             Part::Display => Some(error.to_string()),
             Part::Details => error.details().map(ToString::to_string),
+            Part::Report => Some(format!("{error:#}")),
         }
     }
 }
@@ -912,12 +935,12 @@ mod tests {
         assert!(text.contains("error[Absent/User]: no shard set"), "{text}");
     }
 
-    /// `member` and `any_member` match the members of a `Multiple`; a member
-    /// index past the end misses.
+    /// `member` and `any_member` match the members of a `Multiple`, and
+    /// `report_contains` its tree; a member index past the end misses.
     #[test]
     fn test_members() {
         let e: BunsenError = Multiple::new(
-            "2 of 2 failed",
+            "could not fetch",
             vec![
                 ("a".into(), BunsenError::transient("timed out")),
                 ("b".into(), BunsenError::malformed("bad digest")),
@@ -927,6 +950,7 @@ mod tests {
         ErrorMatcher::category(BunsenErrorCategory::Malformed)
             .member(0, ErrorMatcher::category(BunsenErrorCategory::Transient))
             .any_member(ErrorMatcher::new().message_contains("digest"))
+            .report_contains("  | b:\n  |   error[Malformed/Resource]: bad digest")
             .assert(&e);
         assert!(
             ErrorMatcher::new()

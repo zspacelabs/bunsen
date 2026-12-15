@@ -173,7 +173,7 @@
 //! | [`ValueMismatch`] | `Mismatch` | a verification found values that differ; they are the details |
 //! | [`SlicingError`] | `Constraint` | slices that do not fit a shape; the shape and slices are the details |
 //! | [`FeatureMissing`] | `Unsupported`, blamed on the `Caller` | a request needs a cargo feature this build lacks |
-//! | [`Multiple`] | one member's pair | several failures as one; one line per member is the details |
+//! | [`Multiple`] | one member's pair | several failures as one; the report prints each member's report under its label |
 //!
 //! A [`ParseError`] has no category of its own, so it is not a `BunsenCause`:
 //! the site says whether the text was outside data (`Malformed`) or a value
@@ -363,6 +363,67 @@
 //! error into a new message, and hold the members of an aggregate as
 //! `BunsenError` values in a [`Multiple`]. `find` cannot see through text.
 //!
+//! ## Aggregating errors
+//!
+//! A batch or a check that goes on past its first failure reports them all as
+//! one error. [`Violations`] records each failure against its subject (a key,
+//! a file, an entry), and [`into_result`](Violations::into_result) reports them
+//! with [`Multiple::collect`] under a summary the caller writes: one line
+//! saying what the batch could not do (`"could not fetch the shards"`), with no
+//! count in it. One collapse rule applies everywhere:
+//!
+//! - no failure is `Ok(())`;
+//! - one failure is that error itself, under a frame of its subject (unless the
+//!   subject is empty) and a frame of the summary: its category, blame and
+//!   cause are its own, and no `Multiple` wraps it;
+//! - more are one error with a [`Multiple`] cause: its message is the summary,
+//!   and its category and blame are one member's, by [`Multiple::pair`].
+//!
+//! So a summary reads both as the message over several failures and as a
+//! frame over one. The report prints a `Multiple` as a tree: each member's
+//! label, then the member's own report indented under it, its details,
+//! frames, causes and help included, and a member that is itself a `Multiple`
+//! nests one level further in. The one-line `Display` is the summary. An empty
+//! subject is for a member whose own message names it.
+//!
+//! ```
+//! use bunsen::errors::{
+//!     BunsenError,
+//!     BunsenErrorCategory,
+//!     Violations,
+//! };
+//!
+//! fn check(widths: &[(&str, usize)]) -> Result<(), BunsenError> {
+//!     let mut violations = Violations::new("the layout is not valid");
+//!     for (name, width) in widths {
+//!         if *width == 0 {
+//!             violations
+//!                 .push(*name, BunsenError::constraint("the width is zero"));
+//!         }
+//!     }
+//!     violations.into_result()
+//! }
+//!
+//! assert!(check(&[("stem", 64)]).is_ok());
+//!
+//! let one = check(&[("stem", 64), ("head", 0)]).unwrap_err();
+//! assert_eq!(
+//!     one.to_string(),
+//!     "the layout is not valid: head: the width is zero"
+//! );
+//!
+//! let two = check(&[("stem", 0), ("head", 0)]).unwrap_err();
+//! assert_eq!(two.to_string(), "the layout is not valid");
+//! assert_eq!(two.category(), BunsenErrorCategory::Constraint);
+//! let report = format!("{two:#}");
+//! assert!(report.contains(
+//!     "  | stem:\n  |   error[Constraint/Caller]: the width is zero"
+//! ));
+//! assert!(report.contains(
+//!     "  | head:\n  |   error[Constraint/Caller]: the width is zero"
+//! ));
+//! ```
+//!
 //! # Convention: `try_x` and `x`
 //!
 //! A fallible operation comes as a pair:
@@ -429,7 +490,8 @@
 //!
 //! `errors::testing` (feature `testing`) holds `ErrorMatcher`, which checks
 //! only the parts of an error a test cares about: the category, the blame, the
-//! message, a frame, the details, a typed cause. It replaces matching on the
+//! message, a frame, the details, the report, a typed cause, the members of a
+//! `Multiple`. It replaces matching on the
 //! whole error, which `BunsenError` does not support: it is `Clone`, but not
 //! `PartialEq`.
 //!
@@ -461,6 +523,7 @@ mod report;
 mod result_ext;
 mod slicing_error;
 mod value_mismatch;
+mod violations;
 
 pub use blame::*;
 pub use bunsen_cause::*;
@@ -479,3 +542,4 @@ pub use report::*;
 pub use result_ext::*;
 pub use slicing_error::*;
 pub use value_mismatch::*;
+pub use violations::*;
