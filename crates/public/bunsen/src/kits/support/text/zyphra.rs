@@ -14,6 +14,8 @@ use super::{
     BunsenLanguageTag,
     TextNormalizer,
 };
+#[cfg(not(feature = "zyphra-textnorm"))]
+use crate::errors::FeatureMissing;
 use crate::errors::{
     BunsenError,
     BunsenResult,
@@ -92,9 +94,8 @@ impl ZyphraTextNormalizer {
     /// As [`ZyphraNormalizationConfig::try_init`].
     #[cfg(not(feature = "zyphra-textnorm"))]
     pub fn new(_config: &ZyphraNormalizationConfig) -> BunsenResult<Self> {
-        Err(BunsenError::unsupported(
-            "Zyphra text normalization needs bunsen's feature `zyphra-textnorm`",
-        ))
+        Err(BunsenError::from(FeatureMissing::new("zyphra-textnorm"))
+            .context("building Zyphra text normalization"))
     }
 
     /// Its config.
@@ -215,6 +216,9 @@ mod tests {
     fn test_zyphra_needs_the_feature() {
         let error = ZyphraNormalizationConfig::new().try_init().unwrap_err();
         assert_eq!(error.category(), BunsenErrorCategory::Unsupported);
-        assert!(error.to_string().contains("zyphra-textnorm"));
+        assert_eq!(
+            error.find::<FeatureMissing>(),
+            Some(&FeatureMissing::new("zyphra-textnorm"))
+        );
     }
 }

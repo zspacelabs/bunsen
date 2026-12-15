@@ -18,6 +18,7 @@ use wordchipper::{
 use crate::{
     errors::{
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
         ConstraintError,
     },
@@ -146,11 +147,12 @@ impl<T: TokenType> Detokenizer for WordchipperDetokenizer<T> {
         // An id inside the range but missing from the table stops the decode
         // short; going through `try_result` rather than `.value` turns that
         // into an error instead of a silent truncation. It is the same
-        // failure as an id past the end, so it gets the same kind, with the
-        // decoder's error as the cause.
+        // failure as an id past the end, so it gets the same category, with
+        // the decoder's error as the cause; so does a decode the table fails
+        // outright.
         self.decoder
             .try_decode_to_string(&narrowed)
-            .map_err(BunsenError::other)?
+            .map_err(|e| BunsenError::from_cause(BunsenErrorCategory::Malformed, e))?
             .try_result()
             .map_err(|e| {
                 let message = match e {

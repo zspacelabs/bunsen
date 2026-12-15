@@ -45,8 +45,9 @@ use crate::{
 /// [`canonical_rekey`](crate::burner::module::CanonicalKeys::canonical_rekey).
 ///
 /// # Errors
-/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) naming any
-/// tensor the model has no parameter for; otherwise as
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) naming any
+/// tensor the model has no parameter for: the state dict does not match the
+/// model it declares; otherwise as
 /// [`Rekey::apply_as`].
 pub fn load_nanochat_gpt_tensors(
     model: &mut NanoChatGpt,
@@ -65,7 +66,7 @@ pub fn load_nanochat_gpt_tensors(
     let rekey = nanochat_gpt_rekey().then(last);
     let applied = rekey.apply_as(model, tensors, Some(dtype.into()))?;
     if !applied.unused.is_empty() {
-        return Err(BunsenError::unsupported(format!(
+        return Err(BunsenError::malformed(format!(
             "a nanochat state dict with tensors the model has no parameter for: {}",
             applied.unused.join(", ")
         )));

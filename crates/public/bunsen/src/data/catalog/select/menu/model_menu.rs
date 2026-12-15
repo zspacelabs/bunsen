@@ -58,6 +58,7 @@ use crate::{
         BunsenBlame,
         BunsenError,
         BunsenResult,
+        LookupError,
     },
 };
 
@@ -214,8 +215,10 @@ impl<K: Copy> ModelMenu<K> {
     /// # Errors
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint)/[`User`](crate::errors::BunsenBlame::User)
     /// for [`LIST_MODELS`] among the names, a name that is not a lookup
-    /// expression ([`LookupExpr::parse`]), a revision beside other names,
-    /// or one the chosen build has not; as
+    /// expression ([`LookupExpr::parse`]), or a revision beside other names;
+    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent), with a
+    /// [`LookupError`] naming the build's revisions, for a revision the chosen
+    /// build has not; as
     /// [`choose_fitting`], whose errors name the stages that left nothing
     /// (and the device's fit, where it removed builds); as
     /// [`process_catalog`].
@@ -286,10 +289,10 @@ impl<K: Copy> ModelMenu<K> {
         if let Some(revision) = &revision
             && !build.is_some_and(|b| b.revision_names().contains(&revision.as_str()))
         {
-            return Err(
-                BunsenError::constraint(format!("`{name}` has no revision `{revision}`"))
-                    .with_blame(BunsenBlame::User),
-            );
+            return Err(BunsenError::absent(
+                LookupError::missing(format!("revision of `{name}`"), revision.as_str())
+                    .with_candidates(build.map(|b| b.revision_names()).unwrap_or_default()),
+            ));
         }
         Ok(ModelChoice {
             name,

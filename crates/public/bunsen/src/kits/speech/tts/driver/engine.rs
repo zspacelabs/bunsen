@@ -5,7 +5,10 @@ use alloc::{
     string::String,
     vec::Vec,
 };
-use core::fmt::Debug;
+use core::{
+    fmt::Debug,
+    panic::Location,
+};
 
 use super::{
     TtsChunkPolicy,
@@ -18,8 +21,11 @@ use super::{
 };
 use crate::{
     errors::{
+        BunsenBlame,
         BunsenError,
+        BunsenErrorCategory,
         BunsenResult,
+        ConstraintError,
         LookupError,
     },
     kits::{
@@ -67,8 +73,9 @@ impl TtsCapabilities {
     /// one; else the first that `reference` satisfies.
     ///
     /// # Errors
-    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for an
-    /// engine that clones none; [`Absent`](crate::errors::BunsenErrorCategory::Absent)
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), blamed
+    /// on the [`Resource`](BunsenBlame::Resource), for a model that clones
+    /// none; [`Absent`](crate::errors::BunsenErrorCategory::Absent)
     /// for a mode it does not have; [`Constraint`](crate::errors::BunsenErrorCategory::Constraint)
     /// for one `reference` does not satisfy, or none it does, naming the need.
     pub fn clone_mode(
@@ -77,7 +84,8 @@ impl TtsCapabilities {
         asked: Option<&str>,
     ) -> BunsenResult<&TtsCloneMode> {
         if self.clone_modes.is_empty() {
-            return Err(BunsenError::unsupported("this model clones no voices"));
+            return Err(BunsenError::unsupported("this model clones no voices")
+                .with_blame(BunsenBlame::Resource));
         }
         match asked {
             Some(name) => {
@@ -201,17 +209,23 @@ impl TtsVoiceInfo {
 /// read back as f32.
 ///
 /// # Errors
-/// [`Invariant`](crate::errors::BunsenErrorCategory::Invariant) when it does not
-/// read back, or is not finite.
+/// [`Invariant`](BunsenErrorCategory::Invariant) when it does not read back;
+/// [`Constraint`](BunsenErrorCategory::Constraint), with a [`ConstraintError`]
+/// cause and an [`Unknown`](BunsenBlame::Unknown) blame, when it is not finite:
+/// the codec's output broke its postcondition, and whether the weights or the
+/// code are at fault is not known here.
 pub fn tts_samples<const D: usize>(audio: burn::Tensor<D>) -> BunsenResult<Vec<f32>> {
     let samples: Vec<f32> = audio
         .cast(burn::tensor::DType::F32)
         .into_data()
         .try_into_vec_as::<f32>()
-        .map_err(|e| crate::errors::BunsenError::invariant(format!("the codec's audio: {e:?}")))?;
+        .map_err(|e| BunsenError::invariant(format!("the codec's audio: {e:?}")))?;
     if samples.iter().any(|x| !x.is_finite()) {
-        return Err(crate::errors::BunsenError::invariant(
-            "the codec's audio is not finite",
+        return Err(BunsenError::from_cause_blamed(
+            BunsenErrorCategory::Constraint,
+            BunsenBlame::Unknown,
+            ConstraintError::custom("tts_samples", "audio", "must be finite"),
+            Location::caller(),
         ));
     }
     Ok(samples)

@@ -138,7 +138,8 @@ impl TimmPretrainedCfgMirror {
     /// # Errors
     /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
     /// filter or crop mode that is not timm's eval set (`random`, …);
-    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), blamed
+    /// on the [`Resource`](BunsenBlame::Resource) the settings were read from,
     /// for settings that do not validate
     /// ([`ImageEvalTransformConfig::try_validate`]).
     pub fn eval_transform_config(&self) -> BunsenResult<ImageEvalTransformConfig> {
@@ -170,7 +171,7 @@ impl TimmPretrainedCfgMirror {
             .with_std(self.std.clone());
         transform
             .try_validate()
-            .blame_passed(BunsenBlame::User)
+            .blame_passed(BunsenBlame::Resource)
             .context("timm's pretrained_cfg")?;
         Ok(transform)
     }
@@ -252,14 +253,15 @@ mod tests {
     }
 
     /// A setting the transform refuses is not the code's fault: a
-    /// `Constraint` whose blame the load passes to the user, under a frame
-    /// naming timm's `pretrained_cfg`, the broken rule its cause.
+    /// `Constraint` whose blame passes to the file the settings were read
+    /// from, under a frame naming timm's `pretrained_cfg`, the broken rule its
+    /// cause.
     #[test]
     fn test_eval_transform_config_refuses_a_bad_setting() {
         let mut config = timm_model_config_from_str(RESNET50_A1).unwrap();
         config.pretrained_cfg.crop_pct = 0.0;
         ErrorMatcher::constraint()
-            .blame(BunsenBlame::User)
+            .blame(BunsenBlame::Resource)
             .frame_contains("timm's pretrained_cfg")
             .constraint_on("ImageEvalTransformConfig", "crop_pct")
             .assert_err(&config.pretrained_cfg.eval_transform_config());

@@ -4,6 +4,7 @@ use bunsen::errors::{
     BunsenBlame,
     BunsenError,
     BunsenResult,
+    LookupError,
 };
 use cpal::{
     Device,
@@ -96,8 +97,10 @@ impl AudioDirection {
 ///
 /// # Errors
 /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
-/// when there is no default, or nothing matches; as the host listing its
-/// devices.
+/// when there is no default;
+/// [`Absent`](bunsen::errors::BunsenErrorCategory::Absent), with a
+/// [`LookupError`] listing the devices' ids, when nothing matches; as the host
+/// listing its devices.
 pub fn find_audio_device(
     host: &Host,
     direction: AudioDirection,
@@ -114,19 +117,19 @@ pub fn find_audio_device(
         }),
         Some(want) => {
             let needle = want.to_lowercase();
-            direction
-                .devices(host)?
+            let devices = direction.devices(host)?;
+            let ids: Vec<String> = devices.iter().map(audio_device_id).collect();
+            devices
                 .into_iter()
                 .find(|device| {
                     audio_device_id(device).to_lowercase().contains(&needle)
                         || audio_device_name(device).to_lowercase().contains(&needle)
                 })
                 .ok_or_else(|| {
-                    BunsenError::constraint(format!(
-                        "no {} device matches {want:?}; `bunsen-tool devices --audio` lists them",
-                        direction.name(),
-                    ))
-                    .with_blame(BunsenBlame::User)
+                    BunsenError::absent(
+                        LookupError::missing(format!("{} device", direction.name()), want)
+                            .with_candidates(ids),
+                    )
                 })
         }
     }

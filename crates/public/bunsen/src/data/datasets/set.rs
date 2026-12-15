@@ -9,6 +9,8 @@ use std::{
     },
 };
 
+#[cfg(not(feature = "fetch"))]
+use crate::errors::FeatureMissing;
 #[cfg(feature = "fetch")]
 use crate::{
     data::cache::{
@@ -211,8 +213,8 @@ impl<'c> ShardSet<'c> {
     /// # Errors
     /// [`Absent`](crate::errors::BunsenErrorCategory::Absent), with a
     /// [`LookupError`] cause, for an id outside the set;
-    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a
-    /// shard that is not on disk.
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), with a
+    /// [`FeatureMissing`] cause, for a shard that is not on disk.
     #[cfg(not(feature = "fetch"))]
     pub fn fetch(
         &self,
@@ -223,11 +225,12 @@ impl<'c> ShardSet<'c> {
         if path.is_file() {
             return Ok(path);
         }
-        Err(BunsenError::unsupported(format!(
-            "shard {id} is not at {}, and fetching needs the `fetch` feature",
-            path.display()
-        ))
-        .context(&self.desc.name))
+        Err(BunsenError::from(FeatureMissing::new("fetch"))
+            .context(format!(
+                "fetching shard {id}, which is not at {}",
+                path.display()
+            ))
+            .context(&self.desc.name))
     }
 
     #[cfg(feature = "fetch")]

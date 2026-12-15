@@ -8,6 +8,11 @@ use std::{
 };
 
 use bunsen::errors::BunsenResult;
+#[cfg(any(not(feature = "webhook"), not(feature = "mqtt")))]
+use bunsen::errors::{
+    BunsenError,
+    FeatureMissing,
+};
 use serde::Deserialize;
 use serde_json::{
     Map,
@@ -88,8 +93,9 @@ impl PublishArgs {
     /// # Errors
     /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
     /// for an RTTM target without `--diarize`, or a broker that does not parse;
-    /// [`Unsupported`](bunsen::errors::BunsenErrorCategory::Unsupported) for a
-    /// network target this build lacks the feature for; as opening a file.
+    /// [`Unsupported`](bunsen::errors::BunsenErrorCategory::Unsupported), with a
+    /// [`FeatureMissing`](bunsen::errors::FeatureMissing) cause, for a network
+    /// target this build lacks the feature for; as opening a file.
     pub fn init(
         &self,
         clock: Clock,
@@ -129,12 +135,10 @@ impl PublishArgs {
     }
 }
 
-/// The error for a target whose feature this build lacks.
+/// The error for a target whose feature this build of bunsen-tool lacks.
 #[cfg(any(not(feature = "webhook"), not(feature = "mqtt")))]
-fn unbuilt(feature: &str) -> bunsen::errors::BunsenError {
-    bunsen::errors::BunsenError::unsupported(format!(
-        "a `{feature}` target needs bunsen-tool built with `--features {feature}`"
-    ))
+fn unbuilt(feature: &'static str) -> BunsenError {
+    BunsenError::from(FeatureMissing::new(feature)).context(format!("opening a `{feature}` target"))
 }
 
 /// The events a record can be.

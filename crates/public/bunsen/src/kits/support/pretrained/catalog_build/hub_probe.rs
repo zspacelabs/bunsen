@@ -33,6 +33,7 @@ use crate::{
         BunsenBlame,
         BunsenError,
         BunsenResult,
+        LookupError,
     },
 };
 
@@ -193,7 +194,7 @@ impl<'a> HubProbe<'a> {
         path: &str,
     ) -> BunsenResult<Vec<u8>> {
         if !self.has(path) {
-            return Err(BunsenError::absent(crate::errors::LookupError::missing(
+            return Err(BunsenError::absent(LookupError::missing(
                 format!("{}'s files at {}", self.repo.repo, self.repo.revision),
                 path,
             )));
@@ -224,6 +225,9 @@ impl<'a> HubProbe<'a> {
     ///   [`User`](crate::errors::BunsenBlame::User): a name that isn't
     ///   `publisher/build`, a class or family `request` must name, or a slot
     ///   the repo has no file for.
+    /// - [`Absent`](crate::errors::BunsenErrorCategory::Absent), with a
+    ///   [`LookupError`] naming what there is: a slot `request` names that the
+    ///   contract has not, or a file it names that the repo has not.
     /// - What the remote answers instead, or the build of the layer finds.
     pub fn expand(
         &self,
@@ -281,7 +285,7 @@ impl<'a> HubProbe<'a> {
             .get("$resources")
             .and_then(|r| r.string_field(slot).ok())
             .ok_or_else(|| {
-                BunsenError::absent(crate::errors::LookupError::missing(
+                BunsenError::absent(LookupError::missing(
                     format!("{publisher}/{name}'s slots"),
                     slot,
                 ))
@@ -368,13 +372,19 @@ impl<'a> HubProbe<'a> {
         let mut resources = Vec::new();
         let mut slots = Vec::new();
         let lineage = self.stack.contract_lineage(&contract);
+        let no_slot = |slot: &str| {
+            BunsenError::absent(
+                LookupError::missing(format!("slot of `{}`", request.contract), slot)
+                    .with_candidates(
+                        lineage
+                            .iter()
+                            .flat_map(|(_, c)| c.resources.keys().cloned()),
+                    ),
+            )
+        };
         for (slot, _) in &request.files {
             if !lineage.iter().any(|(_, c)| c.resources.contains_key(slot)) {
-                return Err(BunsenError::constraint(format!(
-                    "`--file {slot}=…`: `{}` has no slot `{slot}`",
-                    request.contract
-                ))
-                .with_blame(BunsenBlame::User));
+                return Err(no_slot(slot).context(format!("`--file {slot}=…`")));
             }
         }
         for (slot, name) in &request.refs {
@@ -385,11 +395,7 @@ impl<'a> HubProbe<'a> {
                 .with_blame(BunsenBlame::User));
             }
             if !lineage.iter().any(|(_, c)| c.resources.contains_key(slot)) {
-                return Err(BunsenError::constraint(format!(
-                    "`{slot}` (bound to `{name}`): `{}` has no slot `{slot}`",
-                    request.contract
-                ))
-                .with_blame(BunsenBlame::User));
+                return Err(no_slot(slot).context(format!("`{slot}` (bound to `{name}`)")));
             }
         }
         for (slot, spec) in lineage.iter().flat_map(|(_, c)| c.resources.iter()) {
@@ -566,11 +572,14 @@ impl<'a> HubProbe<'a> {
         };
         if let Some(file) = given {
             if !self.has(file) {
-                return Err(BunsenError::constraint(format!(
-                    "`--file {slot}={file}`: {} has no `{file}`",
-                    self.repo.repo
-                ))
-                .with_blame(BunsenBlame::User));
+                return Err(BunsenError::absent(
+                    LookupError::missing(
+                        format!("{}'s files at {}", self.repo.repo, self.repo.revision),
+                        file,
+                    )
+                    .with_candidates(self.listing.keys().cloned()),
+                )
+                .context(format!("`--file {slot}={file}`")));
             }
             let format = declared.iter().find(|f| f.takes(file)).ok_or_else(|| {
                 BunsenError::constraint(format!(
@@ -961,12 +970,16 @@ mod tests {
                 .unwrap_err()
                 .to_string()
         };
-        assert!(refused(vec![("config", "missing.json")]).contains("has no `missing.json`"));
+        let missing = refused(vec![("config", "missing.json")]);
+        assert!(
+            missing.contains("Acme/Qwen3-Tiny's files at") && missing.contains("\"missing.json\""),
+            "{missing}"
+        );
         assert!(
             refused(vec![("config", "model.safetensors")]).contains("none takes"),
             "a file the slot's formats don't take"
         );
-        assert!(refused(vec![("nope", "config.json")]).contains("has no slot `nope`"));
+        assert!(refused(vec![("nope", "config.json")]).contains("no slot of `qwen3-lm` \"nope\""));
         let layer = probe
             .build(&HubProbeRequest {
                 files: vec![("config".into(), "other.json".into())],

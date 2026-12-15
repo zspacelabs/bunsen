@@ -17,6 +17,7 @@ use bunsen::{
     burner::tensor::float_width,
     data::formats::LoadPolicy,
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenResult,
     },
@@ -135,8 +136,8 @@ impl InitDTypeArgs {
     ///
     /// # Errors
     /// As [`resolve`](Self::resolve);
-    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint) for a creation
-    /// dtype narrower than `--min-precision`.
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// for a creation dtype narrower than `--min-precision`.
     pub fn resolve_within(
         &self,
         default: FloatDType,
@@ -150,7 +151,8 @@ impl InitDTypeArgs {
             return Err(BunsenError::constraint(format!(
                 "`--init-dtype` {dtype:?} is narrower than `--min-precision` {floor:?}: \
                  the new parts would be narrower than the loaded ones"
-            )));
+            ))
+            .with_blame(BunsenBlame::User));
         }
         Ok(dtype)
     }
@@ -212,10 +214,9 @@ mod tests {
             .init
             .resolve_within(FloatDType::F32, &device, &args.min);
         if device.supports_dtype(burn::tensor::DType::from(FloatDType::F16)) {
-            assert_eq!(
-                narrower.unwrap_err().category(),
-                BunsenErrorCategory::Constraint
-            );
+            let error = narrower.unwrap_err();
+            assert_eq!(error.category(), BunsenErrorCategory::Constraint);
+            assert_eq!(error.blame(), BunsenBlame::User);
         } else {
             assert_eq!(
                 narrower.unwrap_err().category(),

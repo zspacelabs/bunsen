@@ -2,6 +2,7 @@
 
 use std::sync::Mutex;
 
+use burn::Tensor;
 use pretty_assertions::assert_eq;
 use serial_test::serial;
 
@@ -11,6 +12,7 @@ use super::{
 };
 use crate::{
     errors::{
+        BunsenBlame,
         BunsenError,
         BunsenErrorCategory,
         BunsenResult,
@@ -26,6 +28,7 @@ use crate::{
             TextNormalizationConfig,
         },
     },
+    support::testing::cpu_device,
 };
 
 /// What the scripted engine was handed for a take.
@@ -640,4 +643,22 @@ fn test_take_max_frames() {
     assert_eq!(take(None).max_frames(12.5), None);
     assert_eq!(take(Some(1.0)).max_frames(12.5), Some(13));
     assert_eq!(take(Some(0.0)).max_frames(12.5), Some(1));
+}
+
+/// Audio that is not finite broke the codec's postcondition: a `Constraint`
+/// on `tts_samples`, whose blame is not known where it is found.
+#[test]
+fn test_tts_samples_refuses_non_finite_audio() {
+    let device = cpu_device();
+    assert_eq!(
+        tts_samples(Tensor::<1>::from_floats([0.5, -0.5], &device)).unwrap(),
+        [0.5, -0.5]
+    );
+    ErrorMatcher::constraint()
+        .blame(BunsenBlame::Unknown)
+        .constraint_on("tts_samples", "audio")
+        .assert_err(&tts_samples(Tensor::<1>::from_floats(
+            [0.5, f32::NAN],
+            &device,
+        )));
 }

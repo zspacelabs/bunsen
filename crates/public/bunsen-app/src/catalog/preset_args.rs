@@ -48,8 +48,10 @@ impl PresetArgs {
     /// ([`BunsenCatalogStack::bool_axis_member`]).
     ///
     /// # Errors
-    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User),
-    /// naming the flag, for an axis that is not one of `stack`'s bool axes.
+    /// [`Absent`](bunsen::errors::BunsenErrorCategory::Absent), naming the
+    /// flag, for an axis `stack` does not have;
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint)/[`User`](bunsen::errors::BunsenBlame::User)
+    /// for one that is not bool.
     pub fn named(
         &self,
         stack: &BunsenCatalogStack,
@@ -63,8 +65,8 @@ impl PresetArgs {
             for axis in axes {
                 let flag = format!("--{id} {axis}");
                 let member = stack.bool_axis_member(axis, on).map_err(|e| {
-                    BunsenError::constraint(format!("`{flag}`: {}", e.problem_message()))
-                        .with_blame(BunsenBlame::User)
+                    BunsenError::new(e.category(), format!("`{flag}`: {}", e.problem_message()))
+                        .blame_passed(BunsenBlame::User)
                 })?;
                 named.push((member, flag));
             }
@@ -150,10 +152,13 @@ mod tests {
             .map(|(p, f)| (p.to_string(), f.to_string()))
         );
         assert!(PresetArgs::default().is_empty());
-        ErrorMatcher::constraint()
-            .blame(BunsenBlame::User)
+        ErrorMatcher::absent()
             .message_contains("`--on no-such-axis`")
             .assert_err(&args(&["--on", "no-such-axis"]).named(&stack));
+        ErrorMatcher::constraint()
+            .blame(BunsenBlame::User)
+            .message_contains("`--on task`")
+            .assert_err(&args(&["--on", "task"]).named(&stack));
     }
 
     /// The presets join the model's box; a checkpoint file has none to join.

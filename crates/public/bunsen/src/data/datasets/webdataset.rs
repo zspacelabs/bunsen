@@ -9,7 +9,9 @@ use std::{
 
 use crate::errors::{
     BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
+    LookupError,
     sys_at,
 };
 
@@ -39,16 +41,19 @@ impl WebDatasetSample {
     /// `.txt` caption.
     ///
     /// # Errors
-    /// [`Absent`](crate::errors::BunsenErrorCategory::Absent) for a sample without
-    /// the field; [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
-    /// for one that is not UTF-8.
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for a
+    /// sample without the field (a key missing inside the shard makes the
+    /// shard wrong; a [`LookupError`] is the cause), or one that is not UTF-8.
     pub fn text(
         &self,
         name: &str,
     ) -> BunsenResult<&str> {
         let bytes = self.field(name).ok_or_else(|| {
-            BunsenError::absent(crate::errors::LookupError::missing("field", name))
-                .context(format!("sample {}", self.key))
+            BunsenError::from_cause(
+                BunsenErrorCategory::Malformed,
+                LookupError::missing("field", name),
+            )
+            .context(format!("sample {}", self.key))
         })?;
         core::str::from_utf8(bytes)
             .map(str::trim)
@@ -175,8 +180,9 @@ mod tests {
         assert_eq!(kept[0].field("json"), None);
         assert_eq!(kept[0].text("cls").unwrap(), "7");
         assert_eq!(kept[1].text("cls").unwrap(), "8");
-        ErrorMatcher::absent()
+        ErrorMatcher::malformed()
             .frame_contains("sample a")
+            .has_cause::<LookupError>()
             .assert_err(&kept[0].text("txt"));
     }
 
