@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use crate::{
+    blocks::transformers::embedding::RopeScaling,
     errors::BunsenResult,
     kits::{
         speech::asr::voxtral::blocks::{
@@ -25,8 +26,9 @@ use crate::{
 /// The audio encoder's and the text model's sizes, their windows, norm
 /// epsilons and rotary bases, and the downsampling come from the file. What
 /// bunsen's model fixes is checked: a GELU stem and a `SiLU` feed-forward in
-/// both stacks, an audio encoder with as many key/value heads as query
-/// heads, a projector with a GELU, and a head tied to the embedding.
+/// both stacks, the default rotary embedding in both, an audio encoder with
+/// as many key/value heads as query heads, a projector with a GELU, and a
+/// head tied to the embedding.
 ///
 /// # Errors
 /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
@@ -46,6 +48,12 @@ pub fn voxtral_realtime_config(c: &TransformersConfigJson) -> BunsenResult<Voxtr
         ad.num_key_value_heads,
         ad.num_attention_heads,
     )?;
+    let (audio_rope_theta, audio_rope_scaling) = a.rope(None, None)?;
+    a.expect_eq(
+        "rope_parameters.rope_type",
+        audio_rope_scaling,
+        RopeScaling::None,
+    )?;
     let audio = VoxtralAudioEncoderConfig::new(
         a.usize("num_mel_bins")?,
         ad.hidden_size,
@@ -54,13 +62,19 @@ pub fn voxtral_realtime_config(c: &TransformersConfigJson) -> BunsenResult<Voxtr
         ad.intermediate_size,
         ad.num_hidden_layers,
     )
-    .with_rms_eps(ad.rms_norm_eps)
-    .with_rope_theta(ad.rope_theta)
+    .with_rms_eps(ad.required_rms_norm_eps(&a)?)
+    .with_rope_theta(audio_rope_theta)
     .with_sliding_window(ad.sliding_window);
 
     let t = c.section("text_config")?;
     let td = TransformersDecoderSection::read(&t)?;
     t.expect_eq("hidden_act", td.hidden_act.as_str(), "silu")?;
+    let (text_rope_theta, text_rope_scaling) = t.rope(None, None)?;
+    t.expect_eq(
+        "rope_parameters.rope_type",
+        text_rope_scaling,
+        RopeScaling::None,
+    )?;
     t.expect_eq(
         "tie_word_embeddings",
         t.bool_or(
@@ -78,8 +92,8 @@ pub fn voxtral_realtime_config(c: &TransformersConfigJson) -> BunsenResult<Voxtr
         td.head_dim,
         td.intermediate_size,
     )
-    .with_rms_eps(td.rms_norm_eps)
-    .with_rope_theta(td.rope_theta)
+    .with_rms_eps(td.required_rms_norm_eps(&t)?)
+    .with_rope_theta(text_rope_theta)
     .with_sliding_window(td.sliding_window);
 
     Ok(VoxtralRealtimeConfig::new(audio, text).with_downsample(c.usize("downsample_factor")?))

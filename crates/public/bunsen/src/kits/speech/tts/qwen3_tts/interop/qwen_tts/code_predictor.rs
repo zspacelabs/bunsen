@@ -3,6 +3,7 @@
 #[cfg(doc)]
 use super::QWEN3_TTS_CODE_PREDICTOR_PREFIX;
 use crate::{
+    blocks::transformers::embedding::RopeScaling,
     burner::module::Rekey,
     errors::BunsenResult,
     kits::{
@@ -38,7 +39,8 @@ pub fn code_predictor_config(
     t.expect_eq("hidden_act", d.hidden_act.as_str(), "silu")?;
     t.expect_eq("attention_bias", d.attention_bias, false)?;
     t.expect_eq("sliding_window", d.sliding_window, None)?;
-    t.expect_eq("rope_scaling.rope_type", d.rope_type.as_str(), "default")?;
+    let (rope_theta, rope_scaling) = t.rope(None, None)?;
+    t.expect_eq("rope_scaling.rope_type", rope_scaling, RopeScaling::None)?;
     let lm = Qwen3ContractConfig::new(
         t.usize("vocab_size")?,
         d.hidden_size,
@@ -48,8 +50,8 @@ pub fn code_predictor_config(
         d.head_dim,
         d.intermediate_size,
     )
-    .with_rms_eps(d.rms_norm_eps)
-    .with_rope_theta(d.rope_theta);
+    .with_rms_eps(d.required_rms_norm_eps(t)?)
+    .with_rope_theta(rope_theta);
     Ok(Qwen3TtsCodePredictorConfig::new(
         lm,
         talker_width,

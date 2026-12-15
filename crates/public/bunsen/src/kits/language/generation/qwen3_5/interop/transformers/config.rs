@@ -3,7 +3,10 @@
 use std::path::Path;
 
 use crate::{
-    blocks::transformers::attention::csa::AttentionOutputGate,
+    blocks::transformers::{
+        attention::csa::AttentionOutputGate,
+        embedding::RopeScaling,
+    },
     errors::{
         BunsenError,
         BunsenResult,
@@ -99,7 +102,8 @@ pub fn qwen3_5_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3_5Contrac
     t.expect_eq("hidden_act", d.hidden_act.as_str(), "silu")?;
     t.expect_eq("attention_bias", d.attention_bias, false)?;
     t.expect_eq("sliding_window", d.sliding_window, None)?;
-    t.expect_eq("rope_parameters.rope_type", d.rope_type.as_str(), "default")?;
+    let (rope_theta, rope_scaling) = t.rope(None, None)?;
+    t.expect_eq("rope_parameters.rope_type", rope_scaling, RopeScaling::None)?;
     let mlp_only = t.usizes("mlp_only_layers").unwrap_or_default();
     t.expect_eq("mlp_only_layers", mlp_only, Vec::new())?;
 
@@ -128,8 +132,8 @@ pub fn qwen3_5_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3_5Contrac
         t.usize("linear_value_head_dim")?,
     )
     .with_linear_conv_kernel(t.usize_opt("linear_conv_kernel_dim")?.unwrap_or(4))
-    .with_rms_eps(d.rms_norm_eps)
-    .with_rope_theta(d.rope_theta)
+    .with_rms_eps(d.required_rms_norm_eps(&t)?)
+    .with_rope_theta(rope_theta)
     .with_partial_rotary_factor(factor)
     .with_attn_output_gate(
         t.bool_or("attn_output_gate", true)?
@@ -141,21 +145,8 @@ pub fn qwen3_5_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3_5Contrac
         .usize_opt("full_attention_interval")?
         .unwrap_or(config.full_attention_interval);
     let config = config.with_full_attention_interval(interval);
-    let config = match &d.layer_types {
-        Some(types) => {
-            t.expect_eq("layer_types.len", types.len(), n_layers)?;
-            let kinds = types
-                .iter()
-                .map(|kind| match kind.as_str() {
-                    "linear_attention" => Ok(Qwen3_5LayerKind::Linear),
-                    "full_attention" => Ok(Qwen3_5LayerKind::Full),
-                    other => Err(BunsenError::unsupported(format!(
-                        "config.json: a layer type of {other:?}"
-                    ))),
-                })
-                .collect::<BunsenResult<_>>()?;
-            config.with_layer_kinds(kinds)
-        }
+    let config = match d.hybrid_kinds(&t, Qwen3_5LayerKind::Linear, Qwen3_5LayerKind::Full)? {
+        Some(kinds) => config.with_layer_kinds(kinds),
         None => config.with_every_nth_full(),
     };
 

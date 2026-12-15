@@ -3,6 +3,7 @@
 use alloc::format;
 
 use crate::{
+    blocks::transformers::embedding::RopeScaling,
     burner::module::Rekey,
     errors::{
         BunsenError,
@@ -52,7 +53,8 @@ pub fn talker_config(t: &TransformersConfigJson) -> BunsenResult<Qwen3TtsTalkerC
     t.expect_eq("hidden_act", d.hidden_act.as_str(), "silu")?;
     t.expect_eq("attention_bias", d.attention_bias, false)?;
     t.expect_eq("sliding_window", d.sliding_window, None)?;
-    t.expect_eq("rope_scaling.rope_type", d.rope_type.as_str(), "default")?;
+    let (rope_theta, rope_scaling) = t.rope(None, None)?;
+    t.expect_eq("rope_scaling.rope_type", rope_scaling, RopeScaling::None)?;
     if let Some(rope) = t.section_opt("rope_scaling")?
         && let Some(sections) = rope.usizes("mrope_section").ok()
     {
@@ -74,8 +76,8 @@ pub fn talker_config(t: &TransformersConfigJson) -> BunsenResult<Qwen3TtsTalkerC
         d.head_dim,
         d.intermediate_size,
     )
-    .with_rms_eps(d.rms_norm_eps)
-    .with_rope_theta(d.rope_theta)
+    .with_rms_eps(d.required_rms_norm_eps(t)?)
+    .with_rope_theta(rope_theta)
     .with_tied_head(false);
     let text_width = t.usize("text_hidden_size")?;
     Ok(Qwen3TtsTalkerConfig::new(
