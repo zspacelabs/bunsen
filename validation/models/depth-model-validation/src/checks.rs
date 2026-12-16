@@ -28,11 +28,11 @@ use burn::{
     tensor::{
         DType,
         Device,
-        TensorData,
         module::avg_pool2d,
         ops::AvgPoolOptions,
     },
 };
+use validation_support::photos::input_key;
 
 use crate::{
     GRID,
@@ -40,10 +40,6 @@ use crate::{
     PhotoFixture,
     RowFixture,
     grid,
-    input_key,
-    inputs_path,
-    read_inputs,
-    weights_cache,
 };
 
 /// How far a depth may be from the reference's float64 one, relatively:
@@ -250,17 +246,24 @@ pub fn check_photo(
 
     let geometry = card
         .transform
-        .try_geometry(photo.source_hw)
+        .try_geometry(photo.header.source_hw)
         .expect("the photo's geometry");
-    assert_eq!(geometry.input, photo.input_hw, "{what}: the input's size");
+    assert_eq!(
+        geometry.input, photo.header.input_hw,
+        "{what}: the input's size"
+    );
     let [ours] = try_estimate_depth(model, card, input, &[geometry])
         .expect("estimate depth")
         .try_into()
         .expect("one map");
-    assert_eq!(ours.size(), photo.source_hw, "{what}: the map's size");
+    assert_eq!(
+        ours.size(),
+        photo.header.source_hw,
+        "{what}: the map's size"
+    );
     let [low, high] = ours.range().expect("a depth");
     let stats = [ours.mean().expect("a depth") as f32, low, high];
-    let [rows, cols] = photo.source_hw.map(grid);
+    let [rows, cols] = photo.header.source_hw.map(grid);
     let samples: Vec<f32> = rows
         .iter()
         .flat_map(|&y| cols.iter().map(move |&x| (y, x)))
@@ -331,27 +334,4 @@ pub fn check_card(
         calibration, fixture.calibration,
         "{row}: the release file's calibration"
     );
-}
-
-/// The reference's input of each photo on `device`, checked against the
-/// fixture's digests.
-pub fn photo_inputs(
-    row: &str,
-    fixture: &RowFixture,
-    device: &Device,
-) -> Vec<Tensor<4>> {
-    let cache = weights_cache();
-    read_inputs(&inputs_path(&cache, &fixture.input_key))
-        .into_iter()
-        .zip(&fixture.photos)
-        .map(|((values, shape, sha), photo)| {
-            assert_eq!(
-                sha, photo.input_sha256,
-                "{row} {}: the local input is the fixture's",
-                photo.stem
-            );
-            assert_eq!([shape[2], shape[3]], photo.input_hw, "{row} {}", photo.stem);
-            Tensor::<4>::from_data(TensorData::new(values, shape), device)
-        })
-        .collect()
 }

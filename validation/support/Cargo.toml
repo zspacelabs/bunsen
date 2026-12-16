@@ -1,6 +1,6 @@
 [package]
 name = "validation-support"
-description = "What the validation crates share: the weights cache their checkpoints load through, a row's test-path segment, the row lists and row tests written from one list, and the top index of a model's scores."
+description = "What the validation crates share: the weights cache their checkpoints load through, a row's test-path segment, the row lists and row tests written from one list, the top index of a model's scores, and the image crates' photo fixtures."
 publish = false
 
 authors.workspace = true
@@ -13,13 +13,32 @@ license.workspace = true
 [lints]
 workspace = true
 
+[features]
+default = []
+
+## The image crates' photo fixtures, `photos`: the safetensors reader, the
+## committed photos and what a fixture states of each, the reference's
+## inputs, the fixture plan, and bunsen's own preprocessing of a photo.
+##
+## **Off by default**, so the crates that read no photo fixtures take
+## neither `safetensors` nor the photos.
+photos = [
+    "bunsen/images",
+    "bunsen/testing",
+    "dep:bunsen-test-images",
+    "dep:safetensors",
+]
+
 [dependencies]
 # The full default stack, as every validation crate takes it.
 bunsen = { path = "../../crates/public/bunsen" }
-# A config key's digest.
+# A config key's digest; a fixture input's.
 bunsen-fetch = { path = "../../crates/public/bunsen-fetch" }
+# The committed photos.
+bunsen-test-images = { path = "../../crates/dev/bunsen-test-images", optional = true }
 burn = { workspace = true }
-serde = { workspace = true }
+safetensors = { workspace = true, optional = true }
+serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 
 [dev-dependencies]
@@ -27,3 +46,5 @@ serde_json = { workspace = true }
 bunsen = { path = "../../crates/public/bunsen", features = ["testing"] }
 # `row_tests!`'s own tests.
 serial_test = { workspace = true }
+# A cache root for the photo layout's tests.
+tempfile = { workspace = true }

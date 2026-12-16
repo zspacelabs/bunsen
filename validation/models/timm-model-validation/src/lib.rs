@@ -16,7 +16,7 @@
 //! in the file's metadata, the digest of the preprocessed input they were
 //! computed from, the sample keys and their classes. timm's preprocessed
 //! inputs themselves are pixels, and stay in the local cache
-//! ([`inputs_path`]).
+//! ([`FIXTURES`]).
 //!
 //! ## Making the fixtures
 //!
@@ -46,16 +46,17 @@
 //! timm's input at a pixel tolerance, so a resize difference never hides in
 //! the model check.
 
-use std::path::{
-    Path,
-    PathBuf,
-};
+#[cfg(feature = "checkpoints")]
+use std::path::PathBuf;
 
-use bunsen::kits::images::support::transform::ImageEvalTransformConfig;
-use bunsen_fetch::sha256_of_bytes;
+use bunsen::data::resources::ResourceCache;
 use validation_support::{
     concat_rows,
-    segment,
+    photos::{
+        PhotoFixtureLayout,
+        ReferenceInput,
+        SafetensorsFixture,
+    },
 };
 
 /// The `test => "row"` pairs of [`TORCHVISION_ROWS`]:
@@ -210,31 +211,13 @@ pub const ROWS: &[&str] = &concat_rows::<
 /// How many validation images a fixture covers: the first of the shard.
 pub const IMAGES: usize = 8;
 
-/// A row's committed fixture.
-pub fn fixture_path(row: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("testdata")
-        .join(format!("{}.safetensors", segment(row)))
-}
-
-/// The key of an eval transform's preprocessed inputs: the first 16 hex
-/// digits of the SHA-256 of its JSON, its unset fields left out
-/// ([`config_key`](validation_support::config_key)). Rows of one transform
-/// share inputs.
-pub fn input_key(transform: &ImageEvalTransformConfig) -> String {
-    validation_support::config_key(transform)
-}
-
-/// Where the preprocessed inputs of `key` are kept, in the cache's data
-/// directory: local, never committed.
-pub fn inputs_path(
-    cache: &bunsen::data::resources::ResourceCache,
-    key: &str,
-) -> PathBuf {
-    cache
-        .disk()
-        .data_path(&["validation", "timm"], format!("inputs-{key}.safetensors"))
-}
+/// Where the crate's fixtures and timm's inputs are, and what makes them.
+pub const FIXTURES: PhotoFixtureLayout = PhotoFixtureLayout {
+    manifest_dir: env!("CARGO_MANIFEST_DIR"),
+    area: "timm",
+    plan_bin: "timm-fixture-plan",
+    generator: "validation/tools/gen_timm_fixtures.py",
+};
 
 /// One row's committed fixture: timm's answers on the validation images.
 #[derive(Debug, Clone)]
@@ -257,98 +240,42 @@ pub struct RowFixture {
     pub keys: Vec<String>,
 }
 
-/// A tensor of a safetensors file as `f32`s, with its shape.
-fn f32_tensor(
-    file: &safetensors::SafeTensors<'_>,
-    name: &str,
-    path: &Path,
-) -> (Vec<f32>, Vec<usize>) {
-    let view = file
-        .tensor(name)
-        .unwrap_or_else(|e| panic!("{}: {name}: {e}", path.display()));
-    assert_eq!(
-        view.dtype(),
-        safetensors::Dtype::F32,
-        "{}: {name}",
-        path.display()
-    );
-    let values = view
-        .data()
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|b| f32::from_le_bytes(*b))
-        .collect();
-    (values, view.shape().to_vec())
-}
-
-/// A safetensors file's `__metadata__` entry `key`.
-fn metadata(
-    bytes: &[u8],
-    key: &str,
-    path: &Path,
-) -> String {
-    let (_, header) = safetensors::SafeTensors::read_metadata(bytes)
-        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    header
-        .metadata()
-        .as_ref()
-        .and_then(|m| m.get(key).cloned())
-        .unwrap_or_else(|| panic!("{}: no metadata {key}", path.display()))
-}
-
 /// Reads a row's committed fixture.
 ///
 /// # Panics
 /// When it is missing or malformed.
 pub fn read_fixture(row: &str) -> RowFixture {
-    let path = fixture_path(row);
-    let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let file = safetensors::SafeTensors::deserialize(&bytes)
-        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let (logits, logits_shape) = f32_tensor(&file, "logits", &path);
-    let (pre_logits, pre_shape) = f32_tensor(&file, "pre_logits", &path);
-    let list = |key: &str| -> Vec<String> {
-        serde_json::from_str(&metadata(&bytes, key, &path))
-            .unwrap_or_else(|e| panic!("{}: {key}: {e}", path.display()))
-    };
-    assert_eq!(metadata(&bytes, "row", &path), row, "{}", path.display());
+    let file = SafetensorsFixture::open(FIXTURES.fixture_path(row));
+    let (logits, logits_shape) = file.f32("logits");
+    let (pre_logits, pre_shape) = file.f32("pre_logits");
+    file.assert_row(row);
     RowFixture {
         logits,
         classes: logits_shape[1],
         pre_logits,
         d: pre_shape[1],
-        input_key: metadata(&bytes, "input_key", &path),
-        input_sha256: metadata(&bytes, "input_sha256", &path),
-        labels: list("labels")
+        input_key: file.metadata("input_key"),
+        input_sha256: file.metadata("input_sha256"),
+        labels: file
+            .metadata::<Vec<String>>("labels")
             .iter()
             .map(|c| c.parse().expect("a class index"))
             .collect(),
-        keys: list("keys"),
+        keys: file.metadata("keys"),
     }
 }
 
-/// Reads preprocessed inputs, `[IMAGES, channels, height, width]`, and the
-/// SHA-256 of their float32 bytes.
+/// Reads the preprocessed inputs of `key` from `cache`: the
+/// `[IMAGES, channels, height, width]` batch, and the SHA-256 of its
+/// float32 bytes.
 ///
 /// # Panics
 /// When the file is missing (with how to make it) or malformed.
-pub fn read_inputs(path: &Path) -> (Vec<f32>, [usize; 4], String) {
-    let bytes = std::fs::read(path).unwrap_or_else(|e| {
-        panic!(
-            "{}: {e}: the preprocessed inputs are made locally: run \
-             `timm-fixture-plan`, then `validation/tools/gen_timm_fixtures.py` \
-             (the crate's docs)",
-            path.display()
-        )
-    });
-    let file = safetensors::SafeTensors::deserialize(&bytes)
-        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let view = file.tensor("inputs").expect("an inputs tensor");
-    let shape: [usize; 4] = view.shape().try_into().expect("a 4D batch");
-    let sha = sha256_of_bytes(view.data());
-    let (values, _) = f32_tensor(&file, "inputs", path);
-    (values, shape, sha)
+pub fn read_inputs(
+    cache: &ResourceCache,
+    key: &str,
+) -> ReferenceInput {
+    FIXTURES.open_inputs(cache, key).input("inputs")
 }
 
 pub use validation_support::weights_cache;
@@ -360,7 +287,7 @@ pub use validation_support::weights_cache;
 /// When the shard cannot be fetched: an account that has not accepted
 /// `ImageNet`'s terms, say.
 #[cfg(feature = "checkpoints")]
-pub fn validation_shard(cache: &bunsen::data::resources::ResourceCache) -> PathBuf {
+pub fn validation_shard(cache: &ResourceCache) -> PathBuf {
     use bunsen::{
         data::datasets::{
             ShardId,
@@ -397,7 +324,7 @@ pub fn row_kit<'k>(
 #[cfg(feature = "checkpoints")]
 pub fn resolve_row(
     row: &str,
-    cache: &bunsen::data::resources::ResourceCache,
+    cache: &ResourceCache,
 ) -> bunsen::data::builds::BuildRef {
     let kits = bunsen::kits::images::classification::pretrained::image_kit_factories()
         .expect("the image kits' factories");
@@ -411,7 +338,7 @@ pub fn resolve_row(
 #[cfg(feature = "checkpoints")]
 pub fn load_row(
     row: &str,
-    cache: &bunsen::data::resources::ResourceCache,
+    cache: &ResourceCache,
     device: &burn::tensor::Device,
     policy: bunsen::data::formats::LoadPolicy,
 ) -> (
@@ -430,6 +357,8 @@ mod models;
 
 #[cfg(test)]
 mod tests {
+    use validation_support::segment;
+
     use super::*;
 
     /// Every row is a catalog row of some image kit, so a mistyped row fails

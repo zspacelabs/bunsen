@@ -35,15 +35,12 @@ use burn::{
         activation::sigmoid,
     },
 };
+use validation_support::photos::input_key;
 
 use crate::{
     PhotoFixture,
     ReferenceMask,
     RowFixture,
-    input_key,
-    inputs_path,
-    read_inputs,
-    weights_cache,
 };
 
 /// How far a value may be from the reference's float64 one:
@@ -569,9 +566,12 @@ pub fn check_photo(
     // The selection, back in the photo's pixels.
     let geometry = card
         .transform
-        .try_geometry(photo.source_hw)
+        .try_geometry(photo.header.source_hw)
         .expect("the geometry");
-    assert_eq!(geometry.input, photo.input_hw, "{what}: the input size");
+    assert_eq!(
+        geometry.input, photo.header.input_hw,
+        "{what}: the input size"
+    );
     // A segmenter's detections come through the driver, each with its mask,
     // a detection of an empty mask dropped as the reference drops it.
     if let (Some(input), Some(masks)) = (driver_input, &photo.masks) {
@@ -769,27 +769,4 @@ pub fn check_card(
         fixture.input_key,
         "{row}: the card's transform is the fixture's"
     );
-}
-
-/// The reference's input of each photo on `device`, checked against the
-/// fixture's digests.
-pub fn photo_inputs(
-    row: &str,
-    fixture: &RowFixture,
-    device: &Device,
-) -> Vec<Tensor<4>> {
-    let cache = weights_cache();
-    read_inputs(&inputs_path(&cache, &fixture.input_key))
-        .into_iter()
-        .zip(&fixture.photos)
-        .map(|((values, shape, sha), photo)| {
-            assert_eq!(
-                sha, photo.input_sha256,
-                "{row} {}: the local input is the fixture's",
-                photo.stem
-            );
-            assert_eq!([shape[2], shape[3]], photo.input_hw, "{row} {}", photo.stem);
-            Tensor::<4>::from_data(TensorData::new(values, shape), device)
-        })
-        .collect()
 }
