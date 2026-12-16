@@ -52,6 +52,7 @@ use bunsen::{
             Qwen3TtsTextPlacement,
         },
     },
+    support::testing::tensor_to_vec_as,
 };
 use burn::{
     prelude::*,
@@ -146,18 +147,9 @@ pub struct ForcedTake {
     pub predictor: Vec<Vec<Vec<f32>>>,
 }
 
-/// `t`'s values, in f32, on the host.
-fn host<const D: usize>(t: Tensor<D>) -> Vec<f32> {
-    t.cast(FloatDType::F32)
-        .into_data()
-        .convert::<f32>()
-        .try_into_vec::<f32>()
-        .unwrap()
-}
-
 /// Each row's L2 norm of `[1, L, W]`.
 fn row_norms(t: Tensor<3>) -> Vec<f32> {
-    host(t.cast(FloatDType::F32).powi_scalar(2).sum_dim(2).sqrt())
+    tensor_to_vec_as::<f32, _>(&t.cast(FloatDType::F32).powi_scalar(2).sum_dim(2).sqrt())
 }
 
 /// Dictates the codes; keeps the logits; ends with EOS once past them.
@@ -175,7 +167,7 @@ impl Qwen3TtsChooser for Script<'_> {
         logits: Tensor<2>,
         _blocked: &[i64],
     ) -> i64 {
-        self.talker.push(host(logits));
+        self.talker.push(tensor_to_vec_as::<f32, _>(&logits));
         match self.codes.get(frame) {
             Some(codes) => {
                 self.predictor.push(Vec::new());
@@ -191,7 +183,7 @@ impl Qwen3TtsChooser for Script<'_> {
         k: usize,
         logits: Tensor<2>,
     ) -> i64 {
-        self.predictor[frame].push(host(logits));
+        self.predictor[frame].push(tensor_to_vec_as::<f32, _>(&logits));
         i64::from(self.codes[frame][k])
     }
 }
@@ -221,7 +213,7 @@ pub fn run_forced(
     assert_eq!(take.frames, codes, "the dictated take");
     ForcedTake {
         prompt_norms: row_norms(prompt.embeds.clone()),
-        prompt: host(prompt.embeds),
+        prompt: tensor_to_vec_as::<f32, _>(&prompt.embeds),
         trailing_norms: row_norms(prompt.trailing),
         talker: script.talker,
         predictor: script.predictor,

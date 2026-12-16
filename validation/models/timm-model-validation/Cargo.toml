@@ -55,10 +55,11 @@ validation-support = { path = "../../support" }
 burn = { workspace = true }
 # `images`: decoding the validation images; `cache`: the weights cache.
 bunsen = { path = "../../../crates/public/bunsen", features = ["testing", "cache", "images"] }
+# A fixture input's digest.
+bunsen-fetch = { path = "../../../crates/public/bunsen-fetch" }
 safetensors = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
-sha2 = { workspace = true }
 
 [dev-dependencies]
 serial_test = { workspace = true }

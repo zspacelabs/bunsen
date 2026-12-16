@@ -12,10 +12,8 @@ use std::{
 };
 
 use indexmap::IndexMap;
-use validate::{
-    profile::Check,
-    schedule::segment,
-};
+use validate::profile::Check;
+use validation_support::segment;
 
 /// One test target of a crate, built: its tests, by name.
 #[derive(Debug)]

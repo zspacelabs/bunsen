@@ -18,7 +18,10 @@ use bunsen::{
             transform::ImageCropMode,
         },
     },
-    support::testing::TestBackend,
+    support::testing::{
+        TestBackend,
+        tensor_to_vec_as,
+    },
 };
 use burn::{
     Tensor,
@@ -112,15 +115,6 @@ pub fn f32_tolerances(device: &Device) -> Tolerances {
 /// reference's size. The bounds are about three times the mean and six
 /// levels.
 pub const PREPROCESS: (f32, f32) = (5e-3, 0.025);
-
-/// A tensor's values as `f32`s.
-pub fn host<const D: usize>(x: Tensor<D>) -> Vec<f32> {
-    x.cast(DType::F32)
-        .into_data()
-        .convert::<f32>()
-        .try_into_vec::<f32>()
-        .unwrap()
-}
 
 /// How `actual` compares with `expected`, value by value.
 #[derive(Debug, Clone, Copy, Default)]
@@ -235,14 +229,14 @@ pub fn check_photo(
     // The mean log is compared as the geometric mean, `exp` of it: a depth,
     // which a relative bound fits (a log near 0 has no relative scale).
     let stats = [
-        host(map.clone().mean())[0],
-        host(map.clone().log().mean())[0].exp(),
-        host(map.clone().min())[0],
-        host(map.clone().max())[0],
+        tensor_to_vec_as::<f32, _>(&map.clone().mean())[0],
+        tensor_to_vec_as::<f32, _>(&map.clone().log().mean())[0].exp(),
+        tensor_to_vec_as::<f32, _>(&map.clone().min())[0],
+        tensor_to_vec_as::<f32, _>(&map.clone().max())[0],
     ];
     let [mean, mean_log, least, greatest] = photo.map_stats;
     let expected = [mean, mean_log.exp(), least, greatest];
-    let pooled = host(avg_pool2d(
+    let pooled = tensor_to_vec_as::<f32, _>(&avg_pool2d(
         map,
         AvgPoolOptions::new([POOL, POOL]).with_stride([POOL, POOL]),
     ));
@@ -330,8 +324,8 @@ pub fn check_card(
         panic!("{row}: the head ends in its calibrated exp");
     };
     let calibration = [
-        host(output.scale.val())[0] as f64,
-        host(output.shift.val())[0] as f64,
+        tensor_to_vec_as::<f32, _>(&output.scale.val())[0] as f64,
+        tensor_to_vec_as::<f32, _>(&output.shift.val())[0] as f64,
     ];
     assert_eq!(
         calibration, fixture.calibration,

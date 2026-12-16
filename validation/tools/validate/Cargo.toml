@@ -21,3 +21,5 @@ indexmap = { workspace = true, features = ["serde"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 serde-saphyr = { workspace = true }
+# `segment`, a model id's name in a test path, as the crates name their tests.
+validation-support = { path = "../../support" }

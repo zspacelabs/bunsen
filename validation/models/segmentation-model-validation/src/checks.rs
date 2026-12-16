@@ -11,7 +11,10 @@ use bunsen::{
             dense::ImageDensePredictor,
         },
     },
-    support::testing::TestBackend,
+    support::testing::{
+        TestBackend,
+        tensor_to_vec_as,
+    },
 };
 use burn::{
     Tensor,
@@ -110,15 +113,6 @@ pub fn f32_tolerances(device: &Device) -> Tolerances {
 /// levels.
 pub const PREPROCESS: (f32, f32) = (5e-3, 0.025);
 
-/// A tensor's values as `f32`s.
-pub fn host<const D: usize>(x: Tensor<D>) -> Vec<f32> {
-    x.cast(DType::F32)
-        .into_data()
-        .convert::<f32>()
-        .try_into_vec::<f32>()
-        .unwrap()
-}
-
 /// The worst `|a - e|` of `actual` against `expected`, and how many are out
 /// of `tolerance`.
 pub fn compare(
@@ -207,12 +201,12 @@ pub fn check_photo(
     assert_eq!([h, w], photo.logits_hw, "{what}: the logit map's size");
     let logits = logits.cast(DType::F32).flatten::<3>(2, 3);
     let (w1, m1) = compare(
-        &host(logits.clone().mean_dim(2)),
+        &tensor_to_vec_as::<f32, _>(&logits.clone().mean_dim(2)),
         &photo.logit_mean,
         tol.logit_mean,
     );
     let (w2, m2) = compare(
-        &host(logits.abs().mean_dim(2)),
+        &tensor_to_vec_as::<f32, _>(&logits.abs().mean_dim(2)),
         &photo.logit_mean_abs,
         tol.logit_mean,
     );

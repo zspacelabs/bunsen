@@ -65,6 +65,7 @@ use burn::{
     tensor::FloatDType,
 };
 use serde::Deserialize;
+use validation_support::argmax;
 
 /// The rows the fixtures hold, in the order the tests run them: each size,
 /// then its training checkpoints, its revisions.
@@ -89,14 +90,6 @@ pub const ROWS: [&str; 15] = [
 /// The fewest positions the chunk checks' prompt has: several of the delta
 /// rule's chunks of 64.
 pub const CHUNKS_MIN_POSITIONS: usize = 200;
-
-/// Every [`KVCacheStorage`], [`Auto`](KVCacheStorage::Auto) first.
-pub const STORAGES: [KVCacheStorage; 4] = [
-    KVCacheStorage::Auto,
-    KVCacheStorage::Concat,
-    KVCacheStorage::PerLayer,
-    KVCacheStorage::MultiLayer,
-];
 
 /// The top-1 minus top-2 logit under which a greedy step is a near-tie: two
 /// float32 implementations may pick either token there.
@@ -222,11 +215,6 @@ pub fn bunsen_decode(
     }
     assert_eq!(state.cache.pos(), total);
     out
-}
-
-/// The greedy token of `[1, vocab]` logits.
-pub fn argmax(logits: &Tensor<2>) -> i64 {
-    logits.clone().argmax(1).into_scalar::<i64>()
 }
 
 /// Holds `steps`, bunsen's decode fed `record`'s tokens, to it: the

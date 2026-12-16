@@ -75,14 +75,6 @@ pub fn n_vocab(row: &str) -> usize {
     }
 }
 
-/// Every [`KVCacheStorage`], [`Auto`](KVCacheStorage::Auto) first.
-pub const STORAGES: [KVCacheStorage; 4] = [
-    KVCacheStorage::Auto,
-    KVCacheStorage::Concat,
-    KVCacheStorage::PerLayer,
-    KVCacheStorage::MultiLayer,
-];
-
 /// The top-1 minus top-2 logit under which a greedy step is a near-tie: two
 /// implementations may pick either token, and their decodes part there.
 pub const NEAR_TIE: f64 = 0.02;
@@ -318,11 +310,6 @@ pub fn bunsen_decode(
     }
     assert_eq!(state.cache.pos(), total);
     out
-}
-
-/// The greedy token of `[1, vocab]` logits.
-pub fn argmax(logits: &Tensor<2>) -> i64 {
-    logits.clone().argmax(1).into_scalar::<i64>()
 }
 
 /// `bunsen_tool::language::chat`'s nanochat tokenizer against upstream's. Reads

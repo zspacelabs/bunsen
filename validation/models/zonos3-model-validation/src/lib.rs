@@ -63,6 +63,7 @@ use bunsen::{
         prompt::Zonos3Prompt,
     },
     ops::transformers::attention::KVCacheStorage,
+    support::testing::tensor_to_vec_as,
 };
 use burn::{
     prelude::*,
@@ -168,16 +169,9 @@ pub fn run_lm(
     let rows = prompt.rows.len();
     let mut cache = lm.decode_cache(1, rows + fed.len(), KVCacheStorage::Auto, device);
     let conditioning: Zonos3RowConditioning = prompt.conditioning(device);
-    let host = |t: Tensor<4>| -> Vec<f32> {
-        t.cast(FloatDType::F32)
-            .into_data()
-            .convert::<f32>()
-            .try_into_vec::<f32>()
-            .unwrap()
-    };
     let logits = lm.forward(prompt.ids(device), &conditioning, Some(&mut cache));
     let vocab = logits.dims()[3];
-    let prefill = host(logits);
+    let prefill = tensor_to_vec_as::<f32, _>(&logits);
     let steps = fed
         .iter()
         .map(|row| {
@@ -185,7 +179,7 @@ pub fn run_lm(
                 TensorData::new(row.clone(), [1, 1, row.len()]),
                 device,
             );
-            host(lm.forward(ids, &conditioning, Some(&mut cache)))
+            tensor_to_vec_as::<f32, _>(&lm.forward(ids, &conditioning, Some(&mut cache)))
         })
         .collect();
     LmRun {

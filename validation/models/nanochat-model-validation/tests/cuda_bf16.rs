@@ -24,7 +24,10 @@ use bunsen::{
             TokenSearch,
         },
     },
-    ops::transformers::attention::KVCacheStorage,
+    ops::transformers::attention::{
+        KVCacheStorage,
+        testing::KV_CACHE_STORAGES,
+    },
 };
 use burn::{
     prelude::*,
@@ -37,12 +40,11 @@ use burn::{
 use nanochat_model_validation::{
     BF16_LOGITS,
     BF16_NEAR_TIE,
-    STORAGES,
-    argmax,
     bunsen_decode,
     load_construct_with,
     upstream_bf16_reference,
 };
+use validation_support::argmax;
 
 /// The CUDA device, its default float f32: the weights' dtype is the load
 /// policy's.
@@ -94,7 +96,7 @@ fn check_row(row: &str) {
     let bundle = load_construct_with(row, &device, LoadPolicy::performance());
     assert_bf16_tensors_load_as_they_are(row, &bundle);
 
-    for storage in STORAGES {
+    for storage in KV_CACHE_STORAGES {
         let steps = bunsen_decode(
             &bundle,
             &record.prompt_ids,
