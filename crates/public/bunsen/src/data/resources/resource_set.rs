@@ -32,8 +32,11 @@ use crate::{
         BunsenError,
         BunsenErrorCategory,
         BunsenResult,
+        ConstraintError,
         LookupError,
         ResultContext,
+        Rule,
+        WithOkOrPanic,
     },
 };
 
@@ -61,7 +64,7 @@ pub enum Fuse {
 /// [`LoadedResourceSet`](super::LoadedResourceSet).
 ///
 /// Built from a build catalog's build, deserialized, or assembled at runtime;
-/// [`validate`](Self::validate) checks a hand-built one. Two resource sets
+/// [`try_validate`](Self::try_validate) checks a hand-built one. Two resource sets
 /// [fuse](Self::fuse) by key, with no memory of where a resource came from:
 /// [`Fuse::Strict`] for authoring, where a repeated key is a mistake, or
 /// [`Fuse::Overlay`] for an override, where the right-hand resource set
@@ -250,22 +253,41 @@ impl ResourceSet {
     /// sits under its own key.
     ///
     /// # Errors
-    /// [`Constraint`](BunsenErrorCategory::Constraint) naming the first problem,
-    /// under a frame naming the resource set: a resource filed under a key
-    /// not its own, or one that does not [validate](Resource::validate). The
-    /// resource set is declared wrong.
-    pub fn validate(&self) -> BunsenResult<()> {
+    /// [`Constraint`](BunsenErrorCategory::Constraint), with a
+    /// [`ConstraintError`] cause, naming the first problem, under a frame
+    /// naming the resource set: a resource filed under a key not its own (a
+    /// [`Rule::Relation`] on `ResourceSet.resources`), or one that does not
+    /// [validate](Resource::try_validate). The resource set is declared
+    /// wrong; a caller that read the declaration from outside the program
+    /// passes the blame on
+    /// ([`blame_passed`](crate::errors::BunsenError::blame_passed)).
+    pub fn try_validate(&self) -> BunsenResult<()> {
         for (key, resource) in &self.resources {
             if key != &resource.slot {
-                return Err(BunsenError::constraint(format!(
-                    "resource {:?} is filed under {key:?}",
-                    resource.slot
+                return Err(BunsenError::from(ConstraintError::new(
+                    "ResourceSet",
+                    "resources",
+                    Rule::Relation {
+                        lhs: ("key".to_string(), resource.slot.clone()),
+                        op: "==",
+                        rhs: ("the key it is filed under".to_string(), key.clone()),
+                    },
                 ))
                 .context(&self.name));
             }
-            resource.validate().context(&self.name)?;
+            resource.try_validate().context(&self.name)?;
         }
         Ok(())
+    }
+
+    /// [`try_validate`](Self::try_validate), for a resource set known to be
+    /// sound.
+    ///
+    /// # Panics
+    ///
+    /// With the error's report, when it is not.
+    pub fn validate(&self) {
+        self.try_validate().ok_or_panic();
     }
 
     /// The union of this resource set and `other`, by key, keeping this
@@ -333,7 +355,6 @@ impl ResourceSet {
 mod tests {
     use super::*;
     use crate::errors::{
-        ConstraintError,
         LookupProblem,
         testing::{
             ErrorMatcher,
@@ -453,7 +474,7 @@ mod tests {
         assert_eq!(map.keys(), ["checkpoint"]);
         assert_eq!(map.get("checkpoint").unwrap().name, "a");
         assert!(map.get("vocabulary").is_none());
-        map.validate().unwrap();
+        map.validate();
     }
 
     /// A bundle survives a round trip through JSON.
@@ -554,7 +575,7 @@ mod tests {
                 Source::Url("https://raw.example/assets/gpt2.tiktoken".to_string()),
             ]
         );
-        fused.validate().unwrap();
+        fused.validate();
 
         ErrorMatcher::constraint()
             .message_eq("duplicate resource \"checkpoint\"")
@@ -590,7 +611,7 @@ mod tests {
                 dir: Some(PathBuf::from("/mine")),
             }]
         );
-        overlaid.validate().unwrap();
+        overlaid.validate();
     }
 
     /// A given set holds the one resource; a lookup of another key is an
@@ -629,7 +650,7 @@ mod tests {
         ErrorMatcher::absent()
             .display(text::eq("empty: no resource \"x\""))
             .assert_err(&empty.try_get("x"));
-        empty.validate().unwrap();
+        empty.validate();
     }
 
     /// A hand-built resource set is checked: a resource filed under the
@@ -644,9 +665,11 @@ mod tests {
         );
         ErrorMatcher::constraint()
             .display(text::eq(
-                "m: resource \"checkpoint\" is filed under \"vocabulary\"",
+                "m: ResourceSet.resources: key (checkpoint) must be == the key it is \
+                 filed under (vocabulary)",
             ))
-            .assert_err(&misfiled.validate());
+            .has_cause::<ConstraintError>()
+            .assert_err(&misfiled.try_validate());
 
         let mut no_source = ResourceSet::given("m", "checkpoint", "/x.pt");
         no_source
@@ -660,6 +683,6 @@ mod tests {
                 "m: checkpoint: Resource.sources: must not be zero or empty",
             ))
             .has_cause::<ConstraintError>()
-            .assert_err(&no_source.validate());
+            .assert_err(&no_source.try_validate());
     }
 }

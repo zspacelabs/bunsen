@@ -383,7 +383,8 @@ pub mod testing {
         for (_, row) in rows {
             let name = row.name.to_string();
             let map = row.resource_set();
-            map.validate().unwrap_or_else(|e| panic!("{name}: {e:#}"));
+            map.try_validate()
+                .unwrap_or_else(|e| panic!("{name}: {e:#}"));
             let arch = name
                 .strip_prefix("timm/")
                 .and_then(|n| n.split_once('.'))

@@ -37,6 +37,7 @@ use bunsen::{
         BunsenBlame,
         BunsenResult,
         ResultContext,
+        WithOkOrPanic,
         sys_at,
     },
 };
@@ -111,10 +112,19 @@ impl WeightsCacheArgs {
     /// Opens the cache.
     ///
     /// # Errors
-    /// As [`ResourceCache::new`], as policy: the options come from the
-    /// command line.
-    pub fn init(&self) -> BunsenResult<ResourceCache> {
+    /// As [`ResourceCache::new`], with the blame passed to the
+    /// [`User`](BunsenBlame::User): the options come from the command line.
+    pub fn try_init(&self) -> BunsenResult<ResourceCache> {
         ResourceCache::new(self.options()).blame_passed(BunsenBlame::User)
+    }
+
+    /// [`try_init`](Self::try_init), for flags known to open a cache.
+    ///
+    /// # Panics
+    ///
+    /// With the error's report, when they do not.
+    pub fn init(&self) -> ResourceCache {
+        self.try_init().ok_or_panic()
     }
 }
 
@@ -249,7 +259,7 @@ impl CacheCommand {
     pub fn run(&self) -> BunsenResult<()> {
         self.logging
             .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
-        let cache = self.cache.init()?;
+        let cache = self.cache.try_init()?;
         self.action.run(&cache, &mut std::io::stdout().lock())
     }
 }
@@ -541,7 +551,6 @@ mod tests {
             converted_weights: ConvertedWeightsArg::Off,
         }
         .init()
-        .unwrap()
     }
 
     #[derive(Parser, Debug)]

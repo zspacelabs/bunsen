@@ -18,6 +18,7 @@ use crate::{
     kits::support::tokens::{
         Detokenizer,
         Tokenizer,
+        TokenizersError,
     },
 };
 
@@ -61,14 +62,6 @@ impl core::fmt::Debug for BunsenTokenizer {
             .field("tokens", &self.len())
             .finish()
     }
-}
-
-/// `e`, a `tokenizers` error, as a `Malformed` naming `what`.
-fn tokenizers_error(
-    what: &str,
-    e: impl core::fmt::Display,
-) -> BunsenError {
-    BunsenError::malformed(format!("{what}: {e}"))
 }
 
 impl BunsenTokenizer {
@@ -124,11 +117,12 @@ impl BunsenTokenizer {
     ) -> BunsenResult<Self> {
         let mut tokenizer: tokenizers::Tokenizer = tokenizer_json
             .parse()
-            .map_err(|e| tokenizers_error("a tokenizer.json", e))?;
+            .map_err(TokenizersError::from)
+            .or_category(BunsenErrorCategory::Malformed, "a tokenizer.json")?;
         check_added_ids(&tokenizer, tokenizer_json)?;
         if let Some(config) = tokenizer_config_json {
             let value: Value = serde_json::from_str(config)
-                .map_err(|e| tokenizers_error("a tokenizer_config.json", e))?;
+                .or_category(BunsenErrorCategory::Malformed, "a tokenizer_config.json")?;
             llama_backend(&mut tokenizer, &value)?;
             add_config_tokens(&mut tokenizer, config)?;
         }
@@ -177,14 +171,22 @@ impl BunsenTokenizer {
         };
         let bpe = BPE::from_file(&path(vocab_json)?, &path(merges_txt)?)
             .build()
-            .map_err(|e| tokenizers_error("a vocab.json and merges.txt", e))
+            .map_err(TokenizersError::from)
+            .or_category(
+                BunsenErrorCategory::Malformed,
+                "a vocab.json and merges.txt",
+            )
             .map_err(|e| e.context(vocab_json.display()))?;
         let split = Split::new(
             SplitPattern::Regex(QWEN2_SPLIT_PATTERN.into()),
             tokenizers::SplitDelimiterBehavior::Isolated,
             false,
         )
-        .map_err(|e| tokenizers_error("Qwen's split pattern", e))?;
+        .map_err(TokenizersError::from)
+        .or_category(
+            BunsenErrorCategory::Invariant,
+            "Qwen's split pattern does not compile",
+        )?;
         let byte_level = ByteLevel::new(false, false, false);
         let mut tokenizer = tokenizers::Tokenizer::new(bpe);
         tokenizer
@@ -223,7 +225,11 @@ impl BunsenTokenizer {
     ) -> BunsenResult<Vec<i64>> {
         let encoding = tokenizer
             .encode(text, specials)
-            .map_err(|e| tokenizers_error("text the tokenizer cannot encode", e))?;
+            .map_err(TokenizersError::from)
+            .or_category(
+                BunsenErrorCategory::Malformed,
+                "text the tokenizer cannot encode",
+            )?;
         Ok(encoding.get_ids().iter().map(|&id| i64::from(id)).collect())
     }
 }
@@ -325,8 +331,12 @@ fn llama_backend(
         (true, false) => PrependScheme::First,
         (true, true) => PrependScheme::Always,
     };
-    let replace =
-        Replace::new("▁", " ").map_err(|e| tokenizers_error("the Llama decoder's replace", e))?;
+    let replace = Replace::new("▁", " ")
+        .map_err(TokenizersError::from)
+        .or_category(
+            BunsenErrorCategory::Invariant,
+            "the Llama decoder's replace pattern does not compile",
+        )?;
     let mut decoders: Vec<DecoderWrapper> = vec![
         replace.into(),
         ByteFallback::new().into(),
@@ -421,7 +431,11 @@ impl Detokenizer for BunsenTokenizer {
             .collect::<BunsenResult<Vec<u32>>>()?;
         self.tokenizer
             .decode(&ids, false)
-            .map_err(|e| tokenizers_error("ids the tokenizer cannot decode", e))
+            .map_err(TokenizersError::from)
+            .or_category(
+                BunsenErrorCategory::Malformed,
+                "ids the tokenizer cannot decode",
+            )
     }
 }
 

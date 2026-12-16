@@ -64,12 +64,12 @@ impl FetchArgs {
     /// for its memory).
     ///
     /// # Errors
-    /// As [`LogArgs::init`], [`WeightsCacheArgs::init`] and
+    /// As [`LogArgs::init`], [`WeightsCacheArgs::try_init`] and
     /// [`ModelFitArgs::fit`].
     pub fn open(&self) -> BunsenResult<(ResourceCache, Option<ModelFit>)> {
         self.logging
             .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
-        Ok((self.cache.init()?, self.fit.fit()?))
+        Ok((self.cache.try_init()?, self.fit.fit()?))
     }
 
     /// Fetches each of `names` through `fetch` (a name, the fit, the cache:

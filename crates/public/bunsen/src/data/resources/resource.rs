@@ -24,6 +24,7 @@ use crate::errors::{
     BunsenError,
     BunsenResult,
     ConstraintError,
+    WithOkOrPanic,
 };
 
 /// The namespace of a resource that arrived as a path rather than a row.
@@ -283,7 +284,7 @@ impl Resource {
     /// since nothing outside the program was read. A caller that read the
     /// declaration from outside the program passes the blame on
     /// ([`blame_passed`](crate::errors::BunsenError::blame_passed)).
-    pub fn validate(&self) -> BunsenResult<()> {
+    pub fn try_validate(&self) -> BunsenResult<()> {
         let problem = if self.slot.is_empty() {
             Some(ConstraintError::zero_or_empty("Resource", "key"))
         } else if self.file.is_empty() {
@@ -318,9 +319,19 @@ impl Resource {
         }
     }
 
+    /// [`try_validate`](Self::try_validate), for a resource known to be
+    /// sound.
+    ///
+    /// # Panics
+    ///
+    /// With the error's report, when it is not.
+    pub fn validate(&self) {
+        self.try_validate().ok_or_panic();
+    }
+
     /// The rule a bundled source without a digest breaks: an unpinned file is
     /// cached under a name key, and a rebuilt bundle would be shadowed by a
-    /// stale cached one. [`validate`](Self::validate) checks it, and so does
+    /// stale cached one. [`try_validate`](Self::try_validate) checks it, and so does
     /// the cache, which bundled bytes reach without a validate.
     pub(crate) fn bundled_without_digest() -> ConstraintError {
         ConstraintError::custom(
@@ -448,10 +459,10 @@ mod tests {
             .message_contains("bundled source needs a digest")
             .frame_contains("burnpack")
             .has_cause::<ConstraintError>()
-            .assert_err(&r.validate());
+            .assert_err(&r.try_validate());
         r.sha256 =
             Some("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad".to_string());
-        r.validate().unwrap();
+        r.validate();
         assert!(r.is_pinned());
     }
 
@@ -502,7 +513,7 @@ mod tests {
     fn test_resource_display() {
         let r = checkpoint();
         assert_eq!(r.to_string(), "checkpoint: tiny.en.pt (pytorch, pinned)");
-        r.validate().unwrap();
+        r.validate();
     }
 
     /// A resource round-trips through JSON.
@@ -532,7 +543,7 @@ mod tests {
         );
         assert!(r.urls().is_empty());
         assert_eq!(r.to_string(), "checkpoint: my.pt (unpinned)");
-        r.validate().unwrap();
+        r.validate();
 
         let bare = Resource::given("checkpoint", "my.pt");
         assert_eq!(bare.file, "my.pt");
@@ -545,8 +556,8 @@ mod tests {
         );
     }
 
-    /// `validate` refuses an empty key, file, namespace, or source list, and a
-    /// malformed digest, each as a `Constraint` constraint on that field,
+    /// `try_validate` refuses an empty key, file, namespace, or source list,
+    /// and a malformed digest, each as a `Constraint` constraint on that field,
     /// framed by the slot; an unpinned resource is valid.
     #[test]
     fn test_validate_names_the_problem() {
@@ -563,18 +574,18 @@ mod tests {
         no_key.slot.clear();
         broken("key")
             .frame_contains("tiny.en.pt")
-            .assert_err(&no_key.validate());
+            .assert_err(&no_key.try_validate());
 
         let mut no_file = r.clone();
         no_file.file.clear();
         assert_eq!(
-            no_file.validate().unwrap_err().to_string(),
+            no_file.try_validate().unwrap_err().to_string(),
             "checkpoint: Resource.file: must not be zero or empty"
         );
 
         let mut no_namespace = r.clone();
         no_namespace.name.clear();
-        broken("namespace").assert_err(&no_namespace.validate());
+        broken("namespace").assert_err(&no_namespace.try_validate());
 
         let mut no_source = r.clone();
         no_source.sources.clear();
@@ -582,18 +593,18 @@ mod tests {
             .display(text::eq(
                 "checkpoint: Resource.sources: must not be zero or empty",
             ))
-            .assert_err(&no_source.validate());
+            .assert_err(&no_source.try_validate());
 
         let mut bad_digest = r.clone();
         bad_digest.sha256 = Some("ABC".to_string());
         broken("sha256")
             .message_contains("\"ABC\" is not 64 lowercase hex digits")
-            .assert_err(&bad_digest.validate());
+            .assert_err(&bad_digest.try_validate());
 
         let mut unpinned = r;
         unpinned.sha256 = None;
         assert!(!unpinned.is_pinned());
-        unpinned.validate().unwrap();
+        unpinned.validate();
         assert_eq!(
             unpinned.to_string(),
             "checkpoint: tiny.en.pt (pytorch, unpinned)"

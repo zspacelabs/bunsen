@@ -80,7 +80,7 @@ mod tests {
         for name in names {
             let (_, row) = factory.lookup(name).unwrap();
             let map = &row.resource_set();
-            map.validate().unwrap();
+            map.validate();
             for resource in map.resources.values() {
                 assert!(resource.is_pinned(), "{name}: {}", resource.slot);
                 let urls = resource.urls();

@@ -119,7 +119,7 @@ impl SpeechProbeCommand {
         if contract != "whisper-asr" {
             return Ok(Vec::new());
         }
-        let cache = self.args.cache.init()?;
+        let cache = self.args.cache.try_init()?;
         let loaded = cache.load(&probe.slot_set(layer, CHECKPOINT)?)?;
         let geometry = WhisperReader::default()
             .config(&loaded, &WhisperScanDefaults::new())?

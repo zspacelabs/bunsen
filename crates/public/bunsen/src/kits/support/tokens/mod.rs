@@ -25,7 +25,8 @@
 //! `transformers` loads them; or a pickled `tiktoken` `Encoding` (nanochat's
 //! `tokenizer.pkl`, through `uast-pickle`), as the `tokenizer.json`
 //! `transformers`' tiktoken converter writes for it. A kit that builds
-//! prompts takes any [`Tokenizer`].
+//! prompts takes any [`Tokenizer`]. A `tokenizers` crate error is kept as the
+//! cause of the error it fails with, as a `TokenizersError`.
 //!
 //! `testing` (feature `testing`) has toy tokenizer files, in the shapes real
 //! checkpoints ship, for tests of code that reads text through one.
@@ -57,9 +58,13 @@ pub use wordchipper::WordchipperDetokenizer;
 mod bunsen_tokenizer;
 #[cfg(feature = "tokenizer")]
 mod tiktoken_pickle;
+#[cfg(feature = "tokenizer")]
+mod tokenizers_error;
 
 #[cfg(feature = "tokenizer")]
 pub use bunsen_tokenizer::*;
+#[cfg(feature = "tokenizer")]
+pub use tokenizers_error::*;
 
 #[cfg(feature = "testing")]
 pub mod testing;

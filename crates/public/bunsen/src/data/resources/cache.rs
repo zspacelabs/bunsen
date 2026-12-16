@@ -1181,7 +1181,7 @@ mod tests {
             Some(ABC_SHA256),
             vec![Source::Bundled(BundledBytes(b"abc"))],
         );
-        bundled.validate().unwrap();
+        bundled.validate();
         assert_eq!(cache.status(&bundled), CacheStatus::Bundled);
         let resolved = cache.resolve(&bundled).unwrap();
         assert_eq!(resolved.provenance, Provenance::Bundled);
@@ -1216,7 +1216,7 @@ mod tests {
                 .has_cause::<ConstraintError>()
                 .assert(e);
         };
-        unpinned_err(&unpinned.validate().unwrap_err());
+        unpinned_err(&unpinned.try_validate().unwrap_err());
         unpinned_err(&cache.resolve(&unpinned).unwrap_err());
 
         // The local dir comes first when it has the file; the bundle is

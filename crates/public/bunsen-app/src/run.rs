@@ -78,10 +78,10 @@ impl ModelRunArgs {
     /// Opens the cache and the device, once logging is up.
     ///
     /// # Errors
-    /// As [`WeightsCacheArgs::init`] and [`BackendArgs::open`].
+    /// As [`WeightsCacheArgs::try_init`] and [`BackendArgs::open`].
     pub fn open(&self) -> BunsenResult<ModelRun> {
         Ok(ModelRun {
-            cache: self.cache.init()?,
+            cache: self.cache.try_init()?,
             device: self.device.open()?,
             policy: self.load_policy(),
         })

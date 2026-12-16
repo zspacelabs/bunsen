@@ -110,7 +110,7 @@ impl SpeechSpeakVoicesCommand {
         )? {
             return Ok(());
         }
-        let cache = self.cache.init()?;
+        let cache = self.cache.try_init()?;
         let flags = self.choose.flags(&[])?;
         let choice = SpeechSpeakTask::choose(
             self.family,

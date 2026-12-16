@@ -84,7 +84,7 @@ mod tests {
         for (_, row) in &factory.list() {
             let name = &row.name;
             let map = &row.resource_set();
-            map.validate().unwrap();
+            map.validate();
             let labels = &map.get(LABELS).unwrap().name;
             // An `ImageNet`-12k pretraining is tagged `in12k`; its 1k
             // fine-tunes `in12k_ft_in1k`.

@@ -51,7 +51,8 @@ pub fn assert_ultralytics_rows<C: UltralyticsYoloContract>(
         let name = row.name.to_string();
         assert_eq!(row.name.segments()[0], "ultralytics", "{name}");
         let map = row.resource_set();
-        map.validate().unwrap_or_else(|e| panic!("{name}: {e:#}"));
+        map.try_validate()
+            .unwrap_or_else(|e| panic!("{name}: {e:#}"));
         assert_eq!(map.keys(), resource_keys, "{name}");
         let geometry = &row.args.get(GEOMETRY).expect("a stated geometry").value;
         serde_json::from_value::<C>(geometry.clone()).unwrap_or_else(|e| panic!("{name}: {e}"));

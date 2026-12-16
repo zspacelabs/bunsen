@@ -99,7 +99,7 @@ mod tests {
                 assert_eq!(factory.lookup(alias).unwrap().1.name, row.name, "{alias}");
             }
             let map = &row.resource_set();
-            map.validate().unwrap();
+            map.validate();
             for resource in map.resources.values() {
                 assert!(resource.is_pinned(), "{name}: {}", resource.slot);
                 assert_eq!(resource.urls().len(), 1, "{name}: {}", resource.slot);
