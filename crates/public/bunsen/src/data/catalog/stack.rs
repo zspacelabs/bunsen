@@ -1449,8 +1449,10 @@ impl BunsenCatalogStack {
         }
     }
 
-    /// The contract `name` and its ancestors, the outermost first: the
-    /// contracts whose slots it has.
+    /// The contract `name` and the contracts whose slots it has, the outermost
+    /// first: its ancestors, and before them its top-level contract's `$base`
+    /// and that contract's lineage. A base that names no contract, or loops,
+    /// ends it (the contract's checks say so).
     pub fn contract_lineage(
         &self,
         name: &CatalogName,
@@ -1458,18 +1460,29 @@ impl BunsenCatalogStack {
         let mut lineage = Vec::new();
         let mut at = Some(name.clone());
         while let Some(current) = at {
+            if lineage.iter().any(|(n, _)| n == &current) {
+                break;
+            }
             let Some(CatalogEntry::Contract(c)) = self.declaration(&current).map(|d| d.body())
             else {
                 break;
             };
-            at = current.scope();
+            at = match current.scope() {
+                Some(scope) if scope != CatalogName::contracts_root() => Some(scope),
+                _ => c
+                    .base
+                    .as_ref()
+                    .and_then(|base| self.expect_contract(base).ok())
+                    .map(|d| d.name().clone()),
+            };
             lineage.push((current, c));
         }
         lineage.reverse();
         lineage
     }
 
-    /// The contracts nested in `name`, at any depth.
+    /// The contracts with `name`'s slots: those nested in it, at any depth,
+    /// and those that extend it with `$base`, with their variants.
     pub fn contract_variants(
         &self,
         name: &CatalogName,
@@ -1477,11 +1490,12 @@ impl BunsenCatalogStack {
         self.of_kind(EntryKind::Contract)
             .iter()
             .map(|c| c.name().clone())
-            .filter(|c| c != name && c.is_within(name))
+            .filter(|c| c != name && self.contract_lineage(c).iter().any(|(n, _)| n == name))
             .collect()
     }
 
-    /// The builds whose contract is `contract` or one of its variants.
+    /// The builds whose contract is `contract` or one of its variants
+    /// ([`contract_variants`](Self::contract_variants)).
     pub fn builds_of_contract(
         &self,
         contract: &CatalogName,
@@ -1490,9 +1504,9 @@ impl BunsenCatalogStack {
             .iter()
             .filter(|b| {
                 self.resolve_build(b.name()).is_ok_and(|r| {
-                    r.contract
-                        .as_ref()
-                        .is_some_and(|c| c == contract || c.is_within(contract))
+                    r.contract.as_ref().is_some_and(|c| {
+                        self.contract_lineage(c).iter().any(|(n, _)| n == contract)
+                    })
                 })
             })
             .map(|b| b.name().clone())
@@ -1500,8 +1514,9 @@ impl BunsenCatalogStack {
     }
 
     /// A contract's own rules: its slot names, its argument slots' types,
-    /// a variant adding slots rather than restating its parents', and an
-    /// abstract contract having a variant a build can name.
+    /// a variant adding slots rather than restating its parents' or its
+    /// base's, a `$base` being an abstract contract it doesn't loop through,
+    /// and an abstract contract having a variant a build can name.
     fn check_contract(
         &self,
         entry: EntryRef<'_>,
@@ -1509,6 +1524,37 @@ impl BunsenCatalogStack {
     ) -> Vec<BunsenError> {
         let mut errors = Vec::new();
         let name = entry.name();
+        if let Some(base) = &contract.base {
+            if name.scope() != Some(CatalogName::contracts_root()) {
+                errors.push(catalog_error(
+                    CatalogRule::Contract,
+                    "only a top-level contract states a `$base`: a variant has its parent's slots",
+                ));
+            }
+            match self.expect_contract(base) {
+                Ok(decl) => match decl.body() {
+                    CatalogEntry::Contract(c) if !c.abstract_ => errors.push(catalog_error(
+                        CatalogRule::Contract,
+                        format!(
+                            "its base `{}` is not abstract: a contract extends an abstract one",
+                            base.path()
+                        ),
+                    )),
+                    _ if self
+                        .contract_lineage(decl.name())
+                        .iter()
+                        .any(|(n, _)| n == name) =>
+                    {
+                        errors.push(catalog_error(
+                            CatalogRule::Structure,
+                            format!("the `$base` chain loops at `{}`", base.path()),
+                        ));
+                    }
+                    _ => {}
+                },
+                Err(e) => errors.push(e.context("its `$base`")),
+            }
+        }
         let lineage = self.contract_lineage(name);
         let inherited: BTreeMap<&String, &CatalogName> = lineage
             .iter()
@@ -1523,8 +1569,8 @@ impl BunsenCatalogStack {
                 errors.push(catalog_error(
                     CatalogRule::Contract,
                     format!(
-                        "the slot `{slot}` is already its contract `{}`'s: a variant only adds \
-                         slots",
+                        "the slot `{slot}` is already its contract `{}`'s: a variant, or a \
+                         contract extending a base, only adds slots",
                         parent.contract_path().unwrap_or_default()
                     ),
                 ));

@@ -11,6 +11,10 @@
 //! - **Conversion:** [`TimmPretrainedCfgMirror::eval_transform_config`].
 //! - **Reading:** [`timm_model_config_from_path`] and
 //!   [`timm_model_config_from_str`].
+//! - **Contract:** [`TIMM_CLASSIFIER_CONTRACT`], `timm-classifier`: the
+//!   abstract build-catalog contract every timm classifier kit's contract
+//!   extends, the slots for a hub repo's `config.json`, the class labels and
+//!   the eval transform.
 
 use alloc::format;
 use std::path::Path;
@@ -37,6 +41,22 @@ use crate::{
         support::interop::json_mirror_from_path,
     },
 };
+
+/// The name the timm tier's shared contracts are gathered under, beside the
+/// kits'.
+pub const TIMM_KIT: &str = "timm";
+
+/// What every timm image classifier's loader reads beside its weights, as an
+/// abstract build-catalog contract, `timm-classifier`: a hub repo's
+/// `config.json` (`config`), the class `labels` and `label_names`, and the
+/// `eval_transform`. Each classifier kit's contract extends it (`$base`)
+/// with its checkpoint and geometry. Gathered by
+/// [`kit_catalog_contracts`](crate::kits::support::pretrained::catalog_contracts::kit_catalog_contracts).
+pub const TIMM_CLASSIFIER_CONTRACT: &str = include_str!("contract.yml");
+
+/// The timm classifiers' shared contract, by its name in the built-in
+/// catalog's `$contracts`.
+pub const TIMM_CLASSIFIER_CATALOG_CONTRACT: &str = "timm-classifier";
 
 /// A timm hub repo's `config.json`, as timm's `push_to_hf_hub` writes it.
 ///
@@ -284,6 +304,51 @@ mod tests {
         ErrorMatcher::malformed()
             .message_contains("timm config.json")
             .assert_err(&timm_model_config_from_str("{\"model_type\": \"bert\"}"));
+    }
+
+    /// `timm-classifier` holds the slots every timm classifier's loader
+    /// reads beside its checkpoint and geometry, by the card's names; each
+    /// kit's contract extends it.
+    #[cfg(feature = "store")]
+    #[test]
+    fn test_the_timm_classifier_contract() {
+        use crate::{
+            data::builds::CONFIG,
+            kits::{
+                images::{
+                    classification::beit::pretrained::BEIT_CONTRACT,
+                    support::card::{
+                        EVAL_TRANSFORM,
+                        LABEL_NAMES,
+                        LABELS,
+                    },
+                },
+                support::pretrained::catalog_contracts::testing::assert_contract_slots,
+            },
+        };
+        assert_contract_slots(
+            TIMM_CLASSIFIER_CONTRACT,
+            TIMM_CLASSIFIER_CATALOG_CONTRACT,
+            &[
+                "abstract".to_string(),
+                format!("{CONFIG}? [json]"),
+                format!("{LABEL_NAMES}? [synset-lemmas]"),
+                format!("{LABELS}? [synsets]"),
+                format!("{EVAL_TRANSFORM}?: \"$object\""),
+            ],
+        );
+        assert_contract_slots(
+            BEIT_CONTRACT,
+            "beit-classifier",
+            &[
+                "checkpoint [safetensors, pytorch]".to_string(),
+                format!("{CONFIG}? [json]"),
+                format!("{LABEL_NAMES}? [synset-lemmas]"),
+                format!("{LABELS}? [synsets]"),
+                format!("{EVAL_TRANSFORM}?: \"$object\""),
+                "geometry?: \"geometry\"".to_string(),
+            ],
+        );
     }
 }
 

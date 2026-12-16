@@ -477,7 +477,7 @@ starts with `$`.** A `$` word can never be a name, so nothing is reserved.
 | `$license`, `$origin` | the build's fields, resolved |
 | `$parent` | the naming scope, exactly (a bare name tests membership by closure) |
 | `$template_class` | the direct class (a bare class name tests the whole chain) |
-| `$contract` | the build's contract, by its name in `$contracts`; `eq` also matches the contracts nested in it, its variants |
+| `$contract` | the build's contract, by its name in `$contracts`; `eq` also matches the contracts nested in it, its variants (not a contract that extends it with `$base`, which keeps its own name) |
 | `$k` | a derived key `k` |
 
 Words where no names appear stay bare: stage names, value-test words and weighing words.

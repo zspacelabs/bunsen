@@ -50,19 +50,15 @@ $contracts:
       tokenizer_config:
         $format:
           - tokenizer_config.json
-  resnet-classifier:
+  timm-classifier:
     $kind: contract
-    $description: "A ResNet image classifier: a PyTorch state dict in the geometry its build states,
-      or a timm hub repo's safetensors and `config.json`."
+    $description: "A timm image classifier: a timm hub repo's checkpoint and `config.json`, or a
+      checkpoint in the geometry its build states; each kit's contract extends it with its
+      checkpoint and geometry."
+    $abstract: true
     $resources:
-      checkpoint:
-        $description: "The state dict: torchvision's or timm's `.pth`, or a timm hub repo's
-          safetensors."
-        $format:
-          - safetensors
-          - pytorch
       config:
-        $description: "A timm hub repo's `config.json`: its architecture, classes and eval
+        $description: "A timm hub repo's `config.json`: its architecture, classes, pool and eval
           transform."
         $format:
           - json
@@ -73,7 +69,8 @@ $contracts:
           - synset-lemmas
         $optional: true
       labels:
-        $description: "The class labels: one `WordNet` synset per class, in class order."
+        $description: "The class labels: one `WordNet` synset per class, in class order; none for a
+          model without a class head."
         $format:
           - synsets
         $optional: true
@@ -83,6 +80,19 @@ $contracts:
           it serializes."
         $type: $object
         $optional: true
+  resnet-classifier:
+    $kind: contract
+    $description: "A ResNet image classifier: a PyTorch state dict in the geometry its build states,
+      or a timm hub repo's safetensors and `config.json`."
+    $base: timm-classifier
+    $resources:
+      checkpoint:
+        $description: "The state dict: torchvision's or timm's `.pth`, or a timm hub repo's
+          safetensors."
+        $format:
+          - safetensors
+          - pytorch
+    $args:
       geometry:
         $description: The network's blocks and widths; without it, `config.json`'s architecture.
         $type: geometry
@@ -96,34 +106,13 @@ $contracts:
     $kind: contract
     $description: "A RegNet image classifier, or headless trunk: a timm hub repo's checkpoint
       (safetensors) and `config.json`."
+    $base: timm-classifier
     $resources:
       checkpoint:
         $description: "The state dict: a timm hub repo's `model.safetensors`."
         $format:
           - safetensors
-      config:
-        $description: "A timm hub repo's `config.json`: its architecture, classes, pool and eval
-          transform."
-        $format:
-          - json
-        $optional: true
-      label_names:
-        $description: Each synset's lemmas, its readable name.
-        $format:
-          - synset-lemmas
-        $optional: true
-      labels:
-        $description: "The class labels: one `WordNet` synset per class, in class order; none for a
-          headless trunk."
-        $format:
-          - synsets
-        $optional: true
     $args:
-      eval_transform:
-        $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
-          it serializes."
-        $type: $object
-        $optional: true
       geometry:
         $description: The network's geometry; without it, `config.json`'s architecture.
         $type: geometry
@@ -136,33 +125,13 @@ $contracts:
     $kind: contract
     $description: "A ResNetV2 image classifier: a timm hub repo's checkpoint (safetensors) and
       `config.json`."
+    $base: timm-classifier
     $resources:
       checkpoint:
         $description: "The state dict: a timm hub repo's `model.safetensors`."
         $format:
           - safetensors
-      config:
-        $description: "A timm hub repo's `config.json`: its architecture, classes, pool and eval
-          transform."
-        $format:
-          - json
-        $optional: true
-      label_names:
-        $description: Each synset's lemmas, its readable name.
-        $format:
-          - synset-lemmas
-        $optional: true
-      labels:
-        $description: "The class labels: one `WordNet` synset per class, in class order."
-        $format:
-          - synsets
-        $optional: true
     $args:
-      eval_transform:
-        $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
-          it serializes."
-        $type: $object
-        $optional: true
       geometry:
         $description: The network's geometry; without it, `config.json`'s architecture.
         $type: geometry
@@ -175,33 +144,13 @@ $contracts:
     $kind: contract
     $description: "A Res2Net image classifier: a timm hub repo's checkpoint (safetensors) and
       `config.json`."
+    $base: timm-classifier
     $resources:
       checkpoint:
         $description: "The state dict: a timm hub repo's `model.safetensors`."
         $format:
           - safetensors
-      config:
-        $description: "A timm hub repo's `config.json`: its architecture, classes, pool and eval
-          transform."
-        $format:
-          - json
-        $optional: true
-      label_names:
-        $description: Each synset's lemmas, its readable name.
-        $format:
-          - synset-lemmas
-        $optional: true
-      labels:
-        $description: "The class labels: one `WordNet` synset per class, in class order."
-        $format:
-          - synsets
-        $optional: true
     $args:
-      eval_transform:
-        $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
-          it serializes."
-        $type: $object
-        $optional: true
       geometry:
         $description: The network's geometry; without it, `config.json`'s architecture.
         $type: geometry
@@ -214,33 +163,13 @@ $contracts:
     $kind: contract
     $description: "A ResNeSt image classifier: a timm hub repo's checkpoint (safetensors) and
       `config.json`."
+    $base: timm-classifier
     $resources:
       checkpoint:
         $description: "The state dict: a timm hub repo's `model.safetensors`."
         $format:
           - safetensors
-      config:
-        $description: "A timm hub repo's `config.json`: its architecture, classes, pool and eval
-          transform."
-        $format:
-          - json
-        $optional: true
-      label_names:
-        $description: Each synset's lemmas, its readable name.
-        $format:
-          - synset-lemmas
-        $optional: true
-      labels:
-        $description: "The class labels: one `WordNet` synset per class, in class order."
-        $format:
-          - synsets
-        $optional: true
     $args:
-      eval_transform:
-        $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
-          it serializes."
-        $type: $object
-        $optional: true
       geometry:
         $description: The network's geometry; without it, `config.json`'s architecture.
         $type: geometry
@@ -253,33 +182,13 @@ $contracts:
     $kind: contract
     $description: "A SKNet image classifier: a timm hub repo's checkpoint (safetensors) and
       `config.json`."
+    $base: timm-classifier
     $resources:
       checkpoint:
         $description: "The state dict: a timm hub repo's `model.safetensors`."
         $format:
           - safetensors
-      config:
-        $description: "A timm hub repo's `config.json`: its architecture, classes, pool and eval
-          transform."
-        $format:
-          - json
-        $optional: true
-      label_names:
-        $description: Each synset's lemmas, its readable name.
-        $format:
-          - synset-lemmas
-        $optional: true
-      labels:
-        $description: "The class labels: one `WordNet` synset per class, in class order."
-        $format:
-          - synsets
-        $optional: true
     $args:
-      eval_transform:
-        $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
-          it serializes."
-        $type: $object
-        $optional: true
       geometry:
         $description: The network's geometry; without it, `config.json`'s architecture.
         $type: geometry
@@ -292,6 +201,7 @@ $contracts:
     $kind: contract
     $description: "A ViT image encoder, or classifier: a timm hub repo's checkpoint (safetensors, or
       an older repo's PyTorch state dict) and `config.json`."
+    $base: timm-classifier
     $resources:
       checkpoint:
         $description: "The state dict: a timm hub repo's `model.safetensors`, or an older repo's
@@ -299,29 +209,7 @@ $contracts:
         $format:
           - safetensors
           - pytorch
-      config:
-        $description: "A timm hub repo's `config.json`: its architecture, classes, pool and eval
-          transform."
-        $format:
-          - json
-        $optional: true
-      label_names:
-        $description: Each synset's lemmas, its readable name.
-        $format:
-          - synset-lemmas
-        $optional: true
-      labels:
-        $description: "The class labels: one `WordNet` synset per class, in class order; none for a
-          headless tower or a projection head."
-        $format:
-          - synsets
-        $optional: true
     $args:
-      eval_transform:
-        $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
-          it serializes."
-        $type: $object
-        $optional: true
       geometry:
         $description: The network's geometry; without it, `config.json`'s architecture.
         $type: geometry
@@ -334,6 +222,7 @@ $contracts:
     $kind: contract
     $description: "A DeiT image classifier: a timm hub repo's checkpoint (safetensors, or an older
       repo's PyTorch state dict) and `config.json`."
+    $base: timm-classifier
     $resources:
       checkpoint:
         $description: "The state dict: a timm hub repo's `model.safetensors`, or an older repo's
@@ -341,28 +230,7 @@ $contracts:
         $format:
           - safetensors
           - pytorch
-      config:
-        $description: "A timm hub repo's `config.json`: its architecture, classes, pool and eval
-          transform."
-        $format:
-          - json
-        $optional: true
-      label_names:
-        $description: Each synset's lemmas, its readable name.
-        $format:
-          - synset-lemmas
-        $optional: true
-      labels:
-        $description: "The class labels: one `WordNet` synset per class, in class order."
-        $format:
-          - synsets
-        $optional: true
     $args:
-      eval_transform:
-        $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
-          it serializes."
-        $type: $object
-        $optional: true
       geometry:
         $description: The network's geometry; without it, `config.json`'s architecture.
         $type: geometry
@@ -375,6 +243,7 @@ $contracts:
     $kind: contract
     $description: "A BEiT image classifier: a timm hub repo's checkpoint (safetensors, or an older
       repo's PyTorch state dict) and `config.json`."
+    $base: timm-classifier
     $resources:
       checkpoint:
         $description: "The state dict: a timm hub repo's `model.safetensors`, or an older repo's
@@ -382,28 +251,7 @@ $contracts:
         $format:
           - safetensors
           - pytorch
-      config:
-        $description: "A timm hub repo's `config.json`: its architecture, classes, pool and eval
-          transform."
-        $format:
-          - json
-        $optional: true
-      label_names:
-        $description: Each synset's lemmas, its readable name.
-        $format:
-          - synset-lemmas
-        $optional: true
-      labels:
-        $description: "The class labels: one `WordNet` synset per class, in class order."
-        $format:
-          - synsets
-        $optional: true
     $args:
-      eval_transform:
-        $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
-          it serializes."
-        $type: $object
-        $optional: true
       geometry:
         $description: The network's geometry; without it, `config.json`'s architecture.
         $type: geometry
@@ -416,6 +264,7 @@ $contracts:
     $kind: contract
     $description: "A CaiT image classifier: a timm hub repo's checkpoint (safetensors, or an older
       repo's PyTorch state dict) and `config.json`."
+    $base: timm-classifier
     $resources:
       checkpoint:
         $description: "The state dict: a timm hub repo's `model.safetensors`, or an older repo's
@@ -423,28 +272,7 @@ $contracts:
         $format:
           - safetensors
           - pytorch
-      config:
-        $description: "A timm hub repo's `config.json`: its architecture, classes, pool and eval
-          transform."
-        $format:
-          - json
-        $optional: true
-      label_names:
-        $description: Each synset's lemmas, its readable name.
-        $format:
-          - synset-lemmas
-        $optional: true
-      labels:
-        $description: "The class labels: one `WordNet` synset per class, in class order."
-        $format:
-          - synsets
-        $optional: true
     $args:
-      eval_transform:
-        $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
-          it serializes."
-        $type: $object
-        $optional: true
       geometry:
         $description: The network's geometry; without it, `config.json`'s architecture.
         $type: geometry
@@ -457,6 +285,7 @@ $contracts:
     $kind: contract
     $description: "An XCiT image classifier: a timm hub repo's checkpoint (safetensors, or an older
       repo's PyTorch state dict) and `config.json`."
+    $base: timm-classifier
     $resources:
       checkpoint:
         $description: "The state dict: a timm hub repo's `model.safetensors`, or an older repo's
@@ -464,28 +293,7 @@ $contracts:
         $format:
           - safetensors
           - pytorch
-      config:
-        $description: "A timm hub repo's `config.json`: its architecture, classes, pool and eval
-          transform."
-        $format:
-          - json
-        $optional: true
-      label_names:
-        $description: Each synset's lemmas, its readable name.
-        $format:
-          - synset-lemmas
-        $optional: true
-      labels:
-        $description: "The class labels: one `WordNet` synset per class, in class order."
-        $format:
-          - synsets
-        $optional: true
     $args:
-      eval_transform:
-        $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
-          it serializes."
-        $type: $object
-        $optional: true
       geometry:
         $description: The network's geometry; without it, `config.json`'s architecture.
         $type: geometry
@@ -498,33 +306,13 @@ $contracts:
     $kind: contract
     $description: "A Swin V1 image classifier: a timm hub repo's checkpoint (safetensors) and
       `config.json`."
+    $base: timm-classifier
     $resources:
       checkpoint:
         $description: "The state dict: a timm hub repo's `model.safetensors`."
         $format:
           - safetensors
-      config:
-        $description: "A timm hub repo's `config.json`: its architecture, classes, pool and eval
-          transform."
-        $format:
-          - json
-        $optional: true
-      label_names:
-        $description: Each synset's lemmas, its readable name.
-        $format:
-          - synset-lemmas
-        $optional: true
-      labels:
-        $description: "The class labels: one `WordNet` synset per class, in class order."
-        $format:
-          - synsets
-        $optional: true
     $args:
-      eval_transform:
-        $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
-          it serializes."
-        $type: $object
-        $optional: true
       geometry:
         $description: The network's geometry; without it, `config.json`'s architecture.
         $type: geometry
@@ -537,33 +325,13 @@ $contracts:
     $kind: contract
     $description: "A Swin V2 image classifier: a timm hub repo's checkpoint (safetensors) and
       `config.json`."
+    $base: timm-classifier
     $resources:
       checkpoint:
         $description: "The state dict: a timm hub repo's `model.safetensors`."
         $format:
           - safetensors
-      config:
-        $description: "A timm hub repo's `config.json`: its architecture, classes, pool and eval
-          transform."
-        $format:
-          - json
-        $optional: true
-      label_names:
-        $description: Each synset's lemmas, its readable name.
-        $format:
-          - synset-lemmas
-        $optional: true
-      labels:
-        $description: "The class labels: one `WordNet` synset per class, in class order."
-        $format:
-          - synsets
-        $optional: true
     $args:
-      eval_transform:
-        $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
-          it serializes."
-        $type: $object
-        $optional: true
       geometry:
         $description: The network's geometry; without it, `config.json`'s architecture.
         $type: geometry
@@ -605,14 +373,17 @@ $contracts:
       $description: "A `YoloClassifierContractConfig`, as it serializes: the loader verifies it
         against the weights."
       $type: $object
-  yolo-detector:
+  yolo-dense:
     $kind: contract
-    $description: "A YOLO object detector: an Ultralytics release file (a pickled module, its
-      weights in fp16) in the geometry its build states."
+    $description: "A YOLO dense predictor: an Ultralytics release file (a pickled module, its
+      weights in fp16) in the geometry its build states; each kit's contract extends it with its
+      geometry."
+    $abstract: true
     $resources:
       checkpoint:
-        $description: "The release file: a pickle whose `model` is the pickled detector, its class
-          names among its attributes."
+        $description: "The release file: a pickle whose `model` is the pickled model: a detector's
+          or a segmenter's class names among its attributes, a depth estimator's calibration among
+          its buffers."
         $format:
           - pytorch
     $args:
@@ -621,6 +392,12 @@ $contracts:
           it serializes."
         $type: $object
         $optional: true
+  yolo-detector:
+    $kind: contract
+    $description: "A YOLO object detector: an Ultralytics release file (a pickled module, its
+      weights in fp16) in the geometry its build states."
+    $base: yolo-dense
+    $args:
       geometry:
         $description: The network's generation and scale.
         $type: geometry
@@ -633,18 +410,8 @@ $contracts:
     $kind: contract
     $description: "A YOLO semantic segmenter: an Ultralytics release file (a pickled module, its
       weights in fp16) in the geometry its build states."
-    $resources:
-      checkpoint:
-        $description: "The release file: a pickle whose `model` is the pickled segmenter, its class
-          names among its attributes."
-        $format:
-          - pytorch
+    $base: yolo-dense
     $args:
-      eval_transform:
-        $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
-          it serializes."
-        $type: $object
-        $optional: true
       geometry:
         $description: The network's generation and scale.
         $type: geometry
@@ -657,18 +424,8 @@ $contracts:
     $kind: contract
     $description: "A YOLO depth estimator: an Ultralytics release file (a pickled module, its
       weights in fp16) in the geometry its build states."
-    $resources:
-      checkpoint:
-        $description: "The release file: a pickle whose `model` is the pickled depth estimator, its
-          calibration among its buffers."
-        $format:
-          - pytorch
+    $base: yolo-dense
     $args:
-      eval_transform:
-        $description: "The eval transform its images go through: an `ImageEvalTransformConfig`, as
-          it serializes."
-        $type: $object
-        $optional: true
       geometry:
         $description: The network's generation and scale.
         $type: geometry

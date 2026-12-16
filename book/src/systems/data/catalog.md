@@ -17,7 +17,10 @@ and a kind:
   reads, each with the formats it accepts, and the argument slots it is
   told. A kit's contract is its own `contract.yml`, gathered into the base
   layer's `$contracts`; a dataset contract, such as `parquet-shards`, is
-  `data::datasets`'. Each format a slot accepts is one the base layer's
+  `data::datasets`'. Kits whose loaders read the same slots share an
+  abstract contract that each kit's extends (its `$base`) under its own
+  name: `timm-classifier` for the timm classifiers, `yolo-dense` for the
+  YOLO dense predictors. Each format a slot accepts is one the base layer's
   `$formats` declares, with the file names it takes (`pytorch`:
   `*.pt`); core's `formats.yml` holds them, and the builder writes them into
   the prelude.

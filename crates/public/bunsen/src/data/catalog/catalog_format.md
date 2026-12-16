@@ -61,6 +61,18 @@ $contracts:
       $kind: contract
       $description: "Its geometry stated."
       $args: { geometry: { $type: geometry } }
+  timm-classifier:
+    $kind: contract
+    $abstract: true
+    $description: "What every timm image classifier's loader reads."
+    $resources:
+      config: { $format: [json], $optional: true }
+  beit-classifier:
+    $kind: contract
+    $base: timm-classifier               # it extends the abstract contract, under its own name
+    $description: "A BEiT image classifier."
+    $resources:
+      checkpoint: { $format: [safetensors, pytorch] }
 ```
 
 It also declares the resource formats, in a `$formats` section: each format's description and the
@@ -87,7 +99,10 @@ empty).
 - **A contract** is a signature. `$resources` are slots a build binds to resources (a slot's
   `$format` lists what it takes), and `$args` are slots a build binds to values (a slot's
   `$type` says what they are); either may be `$optional`. A child contract is a variant: it
-  adds slots to its parent's. An `$abstract` contract can't be named by a build.
+  adds slots to its parent's. A top-level contract may extend an `$abstract` one, its
+  `$base`: it has the base's slots, and adds its own, as a variant does, under its own name;
+  so kits whose loaders read the same slots share them, and each kit's contract keeps its
+  name. An `$abstract` contract can't be named by a build.
 - **A build** names its contract with `$contract` (or inherits its template class's, the
   nearest in the chain), binds the resource slots in `$resources` and the argument slots in
   `$args`. Template classes bind slots too, root first: a lower class's or the build's
@@ -107,7 +122,7 @@ The set of kinds is closed:
 | kind | what it is |
 |---|---|
 | `namespace` | A plain group: a naming scope, and a membership. |
-| `contract` | A loader's signature, in `$contracts`: `$resources` and `$args` slots, variants nested in it, and `$abstract`. Every build names one, and carries a `contract` tag naming it. |
+| `contract` | A loader's signature, in `$contracts`: `$resources` and `$args` slots, variants nested in it, `$abstract`, and a `$base` it extends. Every build names one, and carries a `contract` tag naming it. |
 | `release` | A group whose members are releases of one sequence. A build joins it as `{$group, $released}`, and `latest` orders the members by time. It holds no children. |
 | `build` | Something we can build. It names a `$template_class` and a `$contract`, and has tags, presets, and the slots it binds. It can hold its own resources, tags and axes, and a table of its other `$revisions`. |
 | `template_class` | A preamble that builds inherit along a chain of `$base` classes, ending at `template_class_root`: memberships, tags, presets, probes, a contract and its bound slots, a `$license` and an `$origin`. It may sit in a namespace, but its placement confers no membership. |

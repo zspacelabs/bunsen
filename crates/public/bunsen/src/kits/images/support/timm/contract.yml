@@ -1,0 +1,30 @@
+# What every timm image classifier's loader reads beside its weights: a timm hub repo's config.json,
+# the class labels, and the eval transform. Each kit's contract extends it (`$base`) with its
+# checkpoint and its geometry.
+timm-classifier:
+  $kind: contract
+  $abstract: true
+  $description: >-
+    A timm image classifier: a timm hub repo's checkpoint and `config.json`, or a checkpoint in the
+    geometry its build states; each kit's contract extends it with its checkpoint and geometry.
+  $resources:
+    config:
+      $format: [json]
+      $optional: true
+      $description: "A timm hub repo's `config.json`: its architecture, classes, pool and eval
+        transform."
+    labels:
+      $format: [synsets]
+      $optional: true
+      $description: "The class labels: one `WordNet` synset per class, in class order; none for a
+        model without a class head."
+    label_names:
+      $format: [synset-lemmas]
+      $optional: true
+      $description: "Each synset's lemmas, its readable name."
+  $args:
+    eval_transform:
+      $type: $object
+      $optional: true
+      $description: >-
+        The eval transform its images go through: an `ImageEvalTransformConfig`, as it serializes.

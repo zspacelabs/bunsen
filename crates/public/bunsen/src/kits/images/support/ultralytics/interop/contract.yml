@@ -1,0 +1,22 @@
+# What every YOLO dense predictor's loader reads beside its geometry: an Ultralytics release file,
+# and the eval transform. The detector's, the semantic segmenter's and the depth estimator's
+# contracts extend it (`$base`) with their geometry.
+yolo-dense:
+  $kind: contract
+  $abstract: true
+  $description: >-
+    A YOLO dense predictor: an Ultralytics release file (a pickled module, its weights in fp16) in
+    the geometry its build states; each kit's contract extends it with its geometry.
+  $resources:
+    checkpoint:
+      $format: [pytorch]
+      $description: >-
+        The release file: a pickle whose `model` is the pickled model: a detector's or a
+        segmenter's class names among its attributes, a depth estimator's calibration among its
+        buffers.
+  $args:
+    eval_transform:
+      $type: $object
+      $optional: true
+      $description: >-
+        The eval transform its images go through: an `ImageEvalTransformConfig`, as it serializes.
