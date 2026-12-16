@@ -250,7 +250,10 @@ pub fn row_file(
     let loaded = weights_cache()
         .load(&map)
         .unwrap_or_else(|e| panic!("{row}: {e}"));
-    loaded.expect(key).expect("the fetched file").to_path_buf()
+    loaded
+        .try_path(key)
+        .expect("the fetched file")
+        .to_path_buf()
 }
 
 /// The tolerance of a prefill's logits against the reference's float32:

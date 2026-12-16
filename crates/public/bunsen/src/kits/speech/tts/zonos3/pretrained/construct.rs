@@ -125,7 +125,7 @@ impl ConstructInit for Zonos3ConstructConfig {
         device: &Device,
         policy: LoadPolicy,
     ) -> BunsenResult<Arc<Zonos3Construct>> {
-        let config_path = loaded.expect(CONFIG)?;
+        let config_path = loaded.try_path(CONFIG)?;
         let config: Zonos3Mirror = json_mirror_from_path(config_path)?;
         let at = |e: crate::errors::BunsenError| e.context(config_path.display());
         let lm_config = config.lm.lm_config().map_err(at)?;
@@ -138,7 +138,7 @@ impl ConstructInit for Zonos3ConstructConfig {
                 let encoder = load_zonos3_speaker_encoder(loaded, &speaker_config, device)?;
                 let checkpoint = match loaded.map.get(CHECKPOINT).and_then(|r| r.sha256.clone()) {
                     Some(pin) => pin,
-                    None => crate::data::cache::sha256_of(loaded.expect(CHECKPOINT)?)?,
+                    None => crate::data::cache::sha256_of(loaded.try_path(CHECKPOINT)?)?,
                 };
                 Some(Zonos3SpeakerPart {
                     encoder,
@@ -164,7 +164,7 @@ impl ConstructInit for Zonos3ConstructConfig {
             codec_config,
             sample_rate: config.sampling_rate,
             voices: load_zonos3_voices(loaded)?,
-            tokenizer: loaded.expect(TOKENIZER)?.to_path_buf(),
+            tokenizer: loaded.try_path(TOKENIZER)?.to_path_buf(),
             speaker,
             policy: Zonos3Policy::default(),
             presets: PresetSelection::default(),

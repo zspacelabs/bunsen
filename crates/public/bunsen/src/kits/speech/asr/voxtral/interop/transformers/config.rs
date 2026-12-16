@@ -36,20 +36,20 @@ use crate::{
 /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// field and its value, for a model bunsen's Voxtral Realtime is not.
 pub fn voxtral_realtime_config(c: &TransformersConfigJson) -> BunsenResult<VoxtralRealtimeConfig> {
-    c.expect_str("model_type", "voxtral_realtime")?;
-    c.expect_str("projector_hidden_act", "gelu")?;
+    c.check_str("model_type", "voxtral_realtime")?;
+    c.check_str("projector_hidden_act", "gelu")?;
 
     let a = c.section("audio_config")?;
-    a.expect_str("activation_function", "gelu")?;
+    a.check_str("activation_function", "gelu")?;
     let ad = TransformersDecoderSection::read(&a)?;
-    a.expect_eq("hidden_act", ad.hidden_act.as_str(), "silu")?;
-    a.expect_eq(
+    a.check_eq("hidden_act", ad.hidden_act.as_str(), "silu")?;
+    a.check_eq(
         "num_key_value_heads",
         ad.num_key_value_heads,
         ad.num_attention_heads,
     )?;
     let (audio_rope_theta, audio_rope_scaling) = a.rope(None, None)?;
-    a.expect_eq(
+    a.check_eq(
         "rope_parameters.rope_type",
         audio_rope_scaling,
         RopeScaling::None,
@@ -68,14 +68,14 @@ pub fn voxtral_realtime_config(c: &TransformersConfigJson) -> BunsenResult<Voxtr
 
     let t = c.section("text_config")?;
     let td = TransformersDecoderSection::read(&t)?;
-    t.expect_eq("hidden_act", td.hidden_act.as_str(), "silu")?;
+    t.check_eq("hidden_act", td.hidden_act.as_str(), "silu")?;
     let (text_rope_theta, text_rope_scaling) = t.rope(None, None)?;
-    t.expect_eq(
+    t.check_eq(
         "rope_parameters.rope_type",
         text_rope_scaling,
         RopeScaling::None,
     )?;
-    t.expect_eq(
+    t.check_eq(
         "tie_word_embeddings",
         t.bool_or(
             "tie_word_embeddings",

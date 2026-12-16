@@ -317,7 +317,7 @@ impl<'a> HubProbe<'a> {
     ) -> BunsenResult<OrderedNode> {
         let contract = self
             .stack
-            .expect_contract(&CatalogRef::parse(&request.contract)?)?
+            .try_contract(&CatalogRef::parse(&request.contract)?)?
             .name()
             .clone();
         let kin = self.kin(&contract)?;
@@ -567,7 +567,7 @@ impl<'a> HubProbe<'a> {
     ) -> BunsenResult<Option<OrderedNode>> {
         let declared = formats
             .iter()
-            .map(|f| self.stack.expect_format(f))
+            .map(|f| self.stack.try_format(f))
             .collect::<BunsenResult<Vec<_>>>()?;
         let takes = || {
             formats

@@ -34,13 +34,13 @@ pub fn code_predictor_config(
     t: &TransformersConfigJson,
     talker_width: usize,
 ) -> BunsenResult<Qwen3TtsCodePredictorConfig> {
-    t.expect_str("model_type", "qwen3_tts_talker_code_predictor")?;
+    t.check_str("model_type", "qwen3_tts_talker_code_predictor")?;
     let d = TransformersDecoderSection::read(t)?;
-    t.expect_eq("hidden_act", d.hidden_act.as_str(), "silu")?;
-    t.expect_eq("attention_bias", d.attention_bias, false)?;
-    t.expect_eq("sliding_window", d.sliding_window, None)?;
+    t.check_eq("hidden_act", d.hidden_act.as_str(), "silu")?;
+    t.check_eq("attention_bias", d.attention_bias, false)?;
+    t.check_eq("sliding_window", d.sliding_window, None)?;
     let (rope_theta, rope_scaling) = t.rope(None, None)?;
-    t.expect_eq("rope_scaling.rope_type", rope_scaling, RopeScaling::None)?;
+    t.check_eq("rope_scaling.rope_type", rope_scaling, RopeScaling::None)?;
     let lm = Qwen3ContractConfig::new(
         t.usize("vocab_size")?,
         d.hidden_size,

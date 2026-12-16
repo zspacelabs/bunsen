@@ -48,13 +48,13 @@ pub const QWEN3_TTS_CODE_PREDICTOR_PREFIX: &str = "talker.code_predictor.";
 /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming
 /// the field and its value, for a talker this one is not.
 pub fn talker_config(t: &TransformersConfigJson) -> BunsenResult<Qwen3TtsTalkerConfig> {
-    t.expect_str("model_type", "qwen3_tts_talker")?;
+    t.check_str("model_type", "qwen3_tts_talker")?;
     let d = TransformersDecoderSection::read(t)?;
-    t.expect_eq("hidden_act", d.hidden_act.as_str(), "silu")?;
-    t.expect_eq("attention_bias", d.attention_bias, false)?;
-    t.expect_eq("sliding_window", d.sliding_window, None)?;
+    t.check_eq("hidden_act", d.hidden_act.as_str(), "silu")?;
+    t.check_eq("attention_bias", d.attention_bias, false)?;
+    t.check_eq("sliding_window", d.sliding_window, None)?;
     let (rope_theta, rope_scaling) = t.rope(None, None)?;
-    t.expect_eq("rope_scaling.rope_type", rope_scaling, RopeScaling::None)?;
+    t.check_eq("rope_scaling.rope_type", rope_scaling, RopeScaling::None)?;
     if let Some(rope) = t.section_opt("rope_scaling")?
         && let Some(sections) = rope.usizes("mrope_section").ok()
     {

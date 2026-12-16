@@ -35,8 +35,8 @@ fn olmicro_275m_base() {
     }
     let loaded = weights_cache().load(&map).unwrap();
     let tok = BunsenTokenizer::from_files(
-        loaded.expect(TOKENIZER).unwrap(),
-        Some(loaded.expect(TOKENIZER_CONFIG).unwrap()),
+        loaded.try_path(TOKENIZER).unwrap(),
+        Some(loaded.try_path(TOKENIZER_CONFIG).unwrap()),
     )
     .unwrap();
     for case in &fixture.encode {

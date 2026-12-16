@@ -155,9 +155,9 @@ pub struct Phonon1Archive {
 pub fn read_phonon1_archive(path: &Path) -> BunsenResult<Phonon1Archive> {
     let read = || -> BunsenResult<Phonon1Archive> {
         let mut archive = PhononArchive::read(path)?;
-        let manifest = Phonon1ManifestMirror::parse(archive.expect(PHONON_1_MANIFEST)?)?;
+        let manifest = Phonon1ManifestMirror::parse(archive.try_bytes(PHONON_1_MANIFEST)?)?;
         let text = |archive: &PhononArchive, name: &str| -> BunsenResult<String> {
-            String::from_utf8(archive.expect(name)?.to_vec())
+            String::from_utf8(archive.try_bytes(name)?.to_vec())
                 .or_category_with(BunsenErrorCategory::Malformed, || {
                     format!("`{name}` is not UTF-8")
                 })
@@ -523,7 +523,7 @@ pub fn load_qwen3_asr(
         interop::transformers::build_qwen3_asr,
         pretrained::CHECKPOINT,
     };
-    let path = loaded.expect(CHECKPOINT)?;
+    let path = loaded.try_path(CHECKPOINT)?;
     let archive = read_phonon1_archive(path)?;
     let front_end = match &archive.feature_extractor {
         Some(extractor) => Some(

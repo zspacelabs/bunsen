@@ -58,7 +58,7 @@ fn main() {
                 "row": row,
                 "architecture": architecture,
                 "classes": classes,
-                "checkpoint": loaded.expect("checkpoint").unwrap(),
+                "checkpoint": loaded.try_path("checkpoint").unwrap(),
                 "transform": card.transform,
                 "input_key": key,
                 "inputs": inputs_path(&cache, &key),

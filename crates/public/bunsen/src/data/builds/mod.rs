@@ -136,7 +136,7 @@
 //!         _device: &Device,
 //!         _policy: LoadPolicy,
 //!     ) -> BunsenResult<Arc<String>> {
-//!         let path = loaded.expect("text")?;
+//!         let path = loaded.try_path("text")?;
 //!         let text =
 //!             std::fs::read_to_string(path).map_err(sys_at("read", path))?;
 //!         Ok(Arc::new(text))

@@ -1,4 +1,4 @@
-//! Testing support for TTS drivers: [`check_stream_is_synthesis`], the check
+//! Testing support for TTS drivers: [`assert_stream_is_synthesis`], the check
 //! every engine's driver passes, that streaming a request is synthesizing it;
 //! and [`AudioMatcher`], a clip's samples clause by clause.
 
@@ -38,7 +38,7 @@ use crate::{
 /// # Panics
 /// When a call fails, or a stream differs from the synthesis.
 #[track_caller]
-pub fn check_stream_is_synthesis<E: TtsEngine>(
+pub fn assert_stream_is_synthesis<E: TtsEngine>(
     driver: &TtsDriver<E>,
     request: &TtsRequest,
     abs: f32,

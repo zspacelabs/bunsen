@@ -95,7 +95,7 @@ impl<T: ImagesTaskKind> ImagesRunArgs<T> {
     /// [`ChooseArgs::choose`].
     pub fn start(&self) -> BunsenResult<Option<ImagesRun>> {
         self.run
-            .init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+            .try_init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         if self.choose.answer_early_on(
             || T::menu(self.family),
             &self.run.device,

@@ -94,11 +94,11 @@ fn test_the_bundle_layer_serves_openai_base_in_place() {
         assert_eq!(part.provenance, Provenance::LocalDir, "{key}");
     }
     assert_eq!(
-        loaded.expect(CHECKPOINT).unwrap(),
+        loaded.try_path(CHECKPOINT).unwrap(),
         bind_whisper_onnx::base_pt()
     );
     assert_eq!(
-        loaded.expect(VOCABULARY).unwrap(),
+        loaded.try_path(VOCABULARY).unwrap(),
         bind_whisper_onnx::multilingual_tiktoken()
     );
     assert!(!dir.path().join("cache").exists(), "nothing was written");
@@ -136,7 +136,7 @@ fn test_the_bundle_serves_openai_base() {
         assert!(part.path.starts_with(bind_whisper_onnx::cache_dir()));
     }
     assert_eq!(
-        loaded.expect(CHECKPOINT).unwrap(),
+        loaded.try_path(CHECKPOINT).unwrap(),
         bind_whisper_onnx::base_pt()
     );
 }

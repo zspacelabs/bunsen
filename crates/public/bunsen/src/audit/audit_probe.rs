@@ -105,8 +105,8 @@ impl<'a, const R: usize, K: Basic> DataArg<'a> for &'a Tensor<R, K> {
 ///
 /// Code under test (an [`AuditBody`], or any function) takes a
 /// `&mut AuditProbe` and calls checkpoint methods such as
-/// [`assert_eq_as`](Self::assert_eq_as) and
-/// [`assert_approx_eq_as`](Self::assert_approx_eq_as). Each builds an
+/// [`check_eq_as`](Self::check_eq_as) and
+/// [`check_approx_eq_as`](Self::check_approx_eq_as). Each builds an
 /// [`AuditProbeEventStub`] and passes it to every [`AuditProbeEventHandler`] in
 /// order, stopping at the first error: typically a recorder
 /// ([`AuditStreamRecorder`]) on the reference run, and a verifier
@@ -152,7 +152,7 @@ impl<'a> AuditProbe<'a> {
     /// # Panics and/or Err Returns
     /// If `policy` is out of range, or if the data do not match under
     /// verification.
-    fn dispatch_assert_eq(
+    fn dispatch_check_eq(
         &mut self,
         header: AuditProbeEventHeader,
         data: &TensorData,
@@ -183,7 +183,7 @@ impl<'a> AuditProbe<'a> {
     /// # Panics and/or Err Returns
     /// If `policy` is out of range, or if the data do not match under
     /// verification.
-    fn dispatch_assert_approx_eq(
+    fn dispatch_check_approx_eq(
         &mut self,
         header: AuditProbeEventHeader,
         data: &TensorData,
@@ -211,7 +211,7 @@ impl<'a> AuditProbe<'a> {
     /// This *may* return an error if the data or data types do not match under
     /// verification.
     #[track_caller]
-    pub fn assert_eq_as<'b, E: Element>(
+    pub fn check_eq_as<'b, E: Element>(
         &mut self,
         label: &str,
         data: impl DataArg<'b>,
@@ -223,7 +223,7 @@ impl<'a> AuditProbe<'a> {
         );
         let data_cr = data.into_data_ref_as::<E>();
 
-        self.dispatch_assert_eq(header, data_cr.as_ref())
+        self.dispatch_check_eq(header, data_cr.as_ref())
     }
 
     /// [`Tensor`] / [`TensorData`] equality.
@@ -237,7 +237,7 @@ impl<'a> AuditProbe<'a> {
     /// This *may* return an error if the data or data types do not match under
     /// verification.
     #[track_caller]
-    pub fn assert_eq_cast<'b>(
+    pub fn check_eq_cast<'b>(
         &mut self,
         label: &str,
         data: impl DataArg<'b>,
@@ -250,7 +250,7 @@ impl<'a> AuditProbe<'a> {
         );
         let data_cr = data.into_data_ref_cast(dtype);
 
-        self.dispatch_assert_eq(header, data_cr.as_ref())
+        self.dispatch_check_eq(header, data_cr.as_ref())
     }
 
     /// [`Tensor`] / [`TensorData`] approximate equality.
@@ -270,7 +270,7 @@ impl<'a> AuditProbe<'a> {
     /// If `policy` is out of range, or if the data do not match under
     /// verification.
     #[track_caller]
-    pub fn assert_approx_eq_as<'b, F: Float + Element>(
+    pub fn check_approx_eq_as<'b, F: Float + Element>(
         &mut self,
         label: &str,
         data: impl DataArg<'b>,
@@ -285,7 +285,7 @@ impl<'a> AuditProbe<'a> {
 
         let tolerance = ToleranceDesc::try_of::<F>(tolerance)?;
 
-        self.dispatch_assert_approx_eq(header, data_cr.as_ref(), tolerance)
+        self.dispatch_check_approx_eq(header, data_cr.as_ref(), tolerance)
     }
 
     /// [`Tensor`] / [`TensorData`] approximate equality.
@@ -300,7 +300,7 @@ impl<'a> AuditProbe<'a> {
     /// # Panics and/or Err Returns
     /// If the data or data types do not match under verification.
     #[track_caller]
-    pub fn assert_approx_eq_cast<'b>(
+    pub fn check_approx_eq_cast<'b>(
         &mut self,
         label: &str,
         data: impl DataArg<'b>,
@@ -335,7 +335,7 @@ impl<'a> AuditProbe<'a> {
             ),
         };
 
-        self.dispatch_assert_approx_eq(header, data_cr.as_ref(), tolerance)
+        self.dispatch_check_approx_eq(header, data_cr.as_ref(), tolerance)
     }
 }
 
@@ -351,10 +351,10 @@ impl<'a> AuditProbe<'a> {
 #[derive(Debug, Clone, PartialEq, strum::Display, strum::EnumDiscriminants)]
 #[strum_discriminants(derive(strum::AsRefStr))]
 pub enum AuditProbeEventParams {
-    /// `assert_eq` event.
+    /// A `check_eq_*` event.
     AssertTensorEq,
 
-    /// `assert_approx_eq` event.
+    /// A `check_approx_eq_*` event.
     AssertTensorApproxEx {
         /// Tolerance.
         tolerance: ToleranceDesc,
@@ -501,7 +501,7 @@ mod tests {
             let (device, _memory) = guarded_performance_device();
 
             let iota: Tensor<1> = Tensor::arange(0..10, &device).float();
-            probe.assert_eq_as::<f64>("iota", &iota).ok_or_panic();
+            probe.check_eq_as::<f64>("iota", &iota).ok_or_panic();
         }
 
         let mut verifier = recorder.into_verifier();
@@ -510,7 +510,7 @@ mod tests {
             let device = cpu_device();
 
             let iota: Tensor<1> = Tensor::arange(5..15, &device).float();
-            probe.assert_eq_as::<f64>("iota", &iota).ok_or_panic();
+            probe.check_eq_as::<f64>("iota", &iota).ok_or_panic();
         }
     }
 
@@ -543,7 +543,7 @@ mod tests {
     }
 
     /// A stream recorded on the performance device verifies on the CPU, across
-    /// exact, cast, and approximate assertions.
+    /// exact, cast, and approximate checks.
     #[test]
     #[serial]
     fn test_stream() -> BunsenResult<()> {
@@ -555,16 +555,16 @@ mod tests {
             let device = device.clone();
 
             let iota: Tensor<1> = Tensor::arange(0..10, &device).float();
-            probe.assert_eq_as::<f64>("iota", &iota)?;
-            probe.assert_eq_cast("iota", &iota, DType::F16)?;
+            probe.check_eq_as::<f64>("iota", &iota)?;
+            probe.check_eq_cast("iota", &iota, DType::F16)?;
 
-            probe.assert_approx_eq_as::<f32>(
+            probe.check_approx_eq_as::<f32>(
                 "iota.exp",
                 &iota.clone().exp(),
                 TolerancePolicy::Balanced,
             )?;
 
-            probe.assert_approx_eq_cast(
+            probe.check_approx_eq_cast(
                 "iota.sin",
                 &iota.clone().sin(),
                 TolerancePolicy::Balanced,

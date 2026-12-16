@@ -1611,7 +1611,7 @@ mod tests {
         let loaded = cache
             .load(&ResourceSet::new("m").with_resource(abd.clone()))
             .unwrap();
-        let path = loaded.expect("abd").unwrap();
+        let path = loaded.try_path("abd").unwrap();
         assert_eq!(
             path,
             prov.join(crate::data::cache::sha256_of(&path).unwrap())
@@ -1724,7 +1724,7 @@ mod tests {
             Provenance::Downloaded
         );
         assert_eq!(
-            loaded.expect("remote").unwrap(),
+            loaded.try_path("remote").unwrap(),
             cache.resource_path(&remote).unwrap()
         );
         assert!(!cache.resource_path(&local).unwrap().exists());

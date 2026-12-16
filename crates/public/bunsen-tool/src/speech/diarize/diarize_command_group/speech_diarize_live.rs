@@ -66,7 +66,7 @@ pub struct SpeechDiarizeLiveCommand {
 impl SpeechDiarizeLiveCommand {
     pub fn run(&self) -> BunsenResult<()> {
         self.run
-            .init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+            .try_init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         if self.diarizer.answer_early(&self.run)? {
             return Ok(());
         }

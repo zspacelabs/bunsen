@@ -249,7 +249,7 @@ impl BunsenNormalizationConfig {
     /// [`ConstraintError`] cause, for a [`Last`](NormAxis::Last) norm
     /// ([`Layer`](Self::Layer), [`Rms`](Self::Rms)): its channels-first form is
     /// [`ChannelLayer`](Self::ChannelLayer) or [`ChannelRms`](Self::ChannelRms).
-    pub fn try_check_channels_first(
+    pub fn check_channels_first(
         &self,
         owner: &'static str,
         field: &'static str,
@@ -653,14 +653,13 @@ mod tests {
             BunsenNormalizationConfig::ChannelLayer(BunsenLayerNormConfig::new(4)),
             BunsenNormalizationConfig::ChannelRms(RmsNormConfig::new(4)),
         ] {
-            config.try_check_channels_first("Owner", "norm").unwrap();
+            config.check_channels_first("Owner", "norm").unwrap();
         }
         for config in [
             BunsenNormalizationConfig::from(LayerNormConfig::new(4)),
             RmsNormConfig::new(4).into(),
         ] {
-            ErrorMatcher::constraint()
-                .assert_err(&config.try_check_channels_first("Owner", "norm"));
+            ErrorMatcher::constraint().assert_err(&config.check_channels_first("Owner", "norm"));
         }
     }
 

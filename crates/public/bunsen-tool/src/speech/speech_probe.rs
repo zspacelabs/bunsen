@@ -94,7 +94,7 @@ impl SpeechProbeCommand {
                     .collect();
                 let stack = process_stack()?;
                 let declared =
-                    |c: &str| CatalogRef::parse(c).is_ok_and(|r| stack.expect_contract(&r).is_ok());
+                    |c: &str| CatalogRef::parse(c).is_ok_and(|r| stack.try_contract(&r).is_ok());
                 contract_of(&contracts, probe.has("config.json"), declared)
                     .map(ProbeTarget::from)
                     .ok_or_else(|| {

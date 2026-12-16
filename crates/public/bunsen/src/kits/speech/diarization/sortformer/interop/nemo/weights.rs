@@ -57,7 +57,7 @@ pub fn load_sortformer_v2(
         data::formats::nemo::NemoArchive,
         kits::speech::diarization::sortformer::pretrained::CHECKPOINT,
     };
-    let path = loaded.expect(CHECKPOINT)?;
+    let path = loaded.try_path(CHECKPOINT)?;
     let in_path = |e: BunsenError| e.context(path.display());
     let archive = NemoArchive::open(path)?;
     let config = super::NemoSortformerMirror::from_yaml(archive.config_yaml()).map_err(in_path)?;

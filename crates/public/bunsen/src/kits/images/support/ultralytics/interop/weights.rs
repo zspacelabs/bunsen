@@ -93,7 +93,7 @@ pub fn load_ultralytics<C: UltralyticsYoloContract>(
     device: &Device,
     policy: LoadPolicy,
 ) -> BunsenResult<C::Model> {
-    let tensors = read_ultralytics_tensors(loaded.expect(CHECKPOINT)?)
+    let tensors = read_ultralytics_tensors(loaded.try_path(CHECKPOINT)?)
         .with_context(|| format!("reading {}'s {CHECKPOINT}", loaded.map.name))?;
     load_tensors_placed(
         tensors,

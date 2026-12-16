@@ -17,7 +17,7 @@ use super::SwinV1ContractConfig;
 use crate::{
     kits::images::{
         classification::swin::interop::timm::load_swin_tensors,
-        support::testing::check_image_toy,
+        support::testing::assert_image_toy,
     },
     support::testing::{
         Leftover,
@@ -38,7 +38,7 @@ fn check_toy(
     policy: SwinV1ContractConfig,
 ) {
     let (device, _memory) = guarded_performance_device();
-    check_image_toy(
+    assert_image_toy(
         testdata!("swin").join(format!("{name}.safetensors")),
         &policy,
         |model, weights| load_swin_tensors(model, weights),

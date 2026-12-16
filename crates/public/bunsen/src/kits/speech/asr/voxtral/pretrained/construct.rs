@@ -109,7 +109,7 @@ impl ConstructInit for VoxtralConstructConfig {
         device: &Device,
         load: crate::data::formats::LoadPolicy,
     ) -> BunsenResult<Arc<VoxtralConstruct>> {
-        let tekken = loaded.expect(VOCABULARY)?;
+        let tekken = loaded.try_path(VOCABULARY)?;
         let mirror: TekkenMirror = json_mirror_from_path(tekken)?;
         let at = |e: BunsenError| e.context(tekken.display());
         let vocab = mirror.tekken_vocabulary().map_err(at)?;

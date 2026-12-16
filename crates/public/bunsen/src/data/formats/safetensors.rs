@@ -364,8 +364,8 @@ impl SafetensorsCheckpoint {
     /// which must be exactly the files the index names.
     ///
     /// # Errors
-    /// As [`LoadedResourceSet::expect`] when `loaded` has nothing under `key`,
-    /// naming what it has; as [`SafetensorsIndex::read`] for the index.
+    /// As [`LoadedResourceSet::try_path`] when `loaded` has nothing under
+    /// `key`, naming what it has; as [`SafetensorsIndex::read`] for the index.
     /// [`Malformed`](BunsenErrorCategory::Malformed), under a frame
     /// naming the resource set, for a family with no index, or shards that
     /// are not the index's.
@@ -378,7 +378,7 @@ impl SafetensorsCheckpoint {
         }
         let family = loaded.family(key);
         if family.is_empty() {
-            loaded.expect(key)?;
+            loaded.try_path(key)?;
         }
         let index_key = format!("{key}.index");
         let Some((_, index)) = family.iter().find(|(k, _)| *k == index_key) else {

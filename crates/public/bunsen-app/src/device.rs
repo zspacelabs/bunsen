@@ -24,8 +24,9 @@
 
 pub use bunsen::burner::device::DeviceSession;
 use bunsen::errors::{
-    BunsenError,
+    BunsenErrorCategory,
     BunsenResult,
+    ForeignResultExt,
     WithOkOrPanic,
 };
 use burn::tensor::{
@@ -228,8 +229,9 @@ impl DeviceArgs {
     /// for the dtypes the device already has.
     ///
     /// # Errors
-    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint) when the device
-    /// already has other dtypes.
+    /// [`Constraint`](bunsen::errors::BunsenErrorCategory::Constraint), with
+    /// burn's [`DeviceError`] as its cause, when the device already has other
+    /// dtypes.
     pub fn try_init(
         &self,
         prefs: &DevicePrefs,
@@ -246,11 +248,13 @@ impl DeviceArgs {
         let (float, int) = (config.float_dtype, config.int_dtype);
 
         match device.configure(config) {
-            Ok(()) => {}
             Err(DeviceError::AlreadyInitialized { .. })
                 if Some(device.settings().float_dtype) == float
                     && int.is_none_or(|int| device.settings().int_dtype == int) => {}
-            Err(e) => return Err(BunsenError::constraint(e.to_string())),
+            result => result.or_category(
+                BunsenErrorCategory::Constraint,
+                "the device's default dtypes cannot be set",
+            )?,
         }
         let device = if prefs.autodiff {
             device.autodiff()

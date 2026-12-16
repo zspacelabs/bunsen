@@ -49,7 +49,7 @@ fn check_slice(row: &str) {
         .plan(&cache)
         .unwrap();
     let loaded = cache.load(&map).unwrap();
-    let config: Qwen3_5ContractConfig = qwen3_5_config_from_path(loaded.expect(CONFIG).unwrap())
+    let config: Qwen3_5ContractConfig = qwen3_5_config_from_path(loaded.try_path(CONFIG).unwrap())
         .unwrap()
         .first_layers(record.layers);
     let model = Qwen3_5ConstructConfig::load(

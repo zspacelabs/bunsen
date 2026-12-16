@@ -52,8 +52,8 @@ fn release_files() -> (Zonos3Mirror, PathBuf) {
     let loaded = weights_cache()
         .load(&map)
         .unwrap_or_else(|e| panic!("{MODEL}: {e}"));
-    let json = json_mirror_from_path(loaded.expect(CONFIG).unwrap()).unwrap();
-    (json, loaded.expect(TOKENIZER).unwrap().to_path_buf())
+    let json = json_mirror_from_path(loaded.try_path(CONFIG).unwrap()).unwrap();
+    (json, loaded.try_path(TOKENIZER).unwrap().to_path_buf())
 }
 
 mod zonos3_mini {

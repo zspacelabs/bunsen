@@ -60,7 +60,7 @@ pub fn gemma_config(c: &TransformersConfigJson) -> BunsenResult<GemmaContractCon
         "gemma3_text" => (root, Generation::Gemma3, false),
         "gemma3" => {
             let text = root.section("text_config")?;
-            text.expect_str("model_type", "gemma3_text")?;
+            text.check_str("model_type", "gemma3_text")?;
             (text, Generation::Gemma3, true)
         }
         other => {
@@ -79,15 +79,15 @@ pub fn gemma_config(c: &TransformersConfigJson) -> BunsenResult<GemmaContractCon
     if !(activation == "gelu_pytorch_tanh"
         || (generation == Generation::Gemma && activation == "gelu"))
     {
-        t.expect_eq(field, activation, "gelu_pytorch_tanh")?;
+        t.check_eq(field, activation, "gelu_pytorch_tanh")?;
     }
-    t.expect_eq("attention_bias", t.bool_or("attention_bias", false)?, false)?;
-    t.expect_eq(
+    t.check_eq("attention_bias", t.bool_or("attention_bias", false)?, false)?;
+    t.check_eq(
         "tie_word_embeddings",
         t.bool_or("tie_word_embeddings", tie_default)?,
         true,
     )?;
-    t.expect_eq(
+    t.check_eq(
         "use_bidirectional_attention",
         t.bool_or("use_bidirectional_attention", false)?,
         false,
@@ -107,7 +107,7 @@ pub fn gemma_config(c: &TransformersConfigJson) -> BunsenResult<GemmaContractCon
 
     if generation == Generation::Gemma {
         let (theta, scaling) = t.rope(None, None)?;
-        t.expect_eq("rope_scaling", scaling, RopeScaling::None)?;
+        t.check_eq("rope_scaling", scaling, RopeScaling::None)?;
         return Ok(config.with_rope_theta(theta));
     }
 
@@ -119,7 +119,7 @@ pub fn gemma_config(c: &TransformersConfigJson) -> BunsenResult<GemmaContractCon
     match generation {
         Generation::Gemma2 => {
             let (theta, scaling) = t.rope(None, None)?;
-            t.expect_eq("rope_scaling", scaling, RopeScaling::None)?;
+            t.check_eq("rope_scaling", scaling, RopeScaling::None)?;
             Ok(config
                 .with_rope_theta(theta)
                 .with_attn_softcap(t.f64_opt("attn_logit_softcapping")?)
@@ -130,7 +130,7 @@ pub fn gemma_config(c: &TransformersConfigJson) -> BunsenResult<GemmaContractCon
             let local = match t.section_opt("rope_parameters")? {
                 Some(rope) if rope.section_opt("sliding_attention")?.is_some() => {
                     let (theta, scaling) = t.rope(Some("sliding_attention"), None)?;
-                    rope.section("sliding_attention")?.expect_eq(
+                    rope.section("sliding_attention")?.check_eq(
                         "rope_type",
                         scaling,
                         RopeScaling::None,
@@ -161,7 +161,7 @@ fn layer_kinds(
     n_layers: usize,
 ) -> BunsenResult<Vec<GemmaLayerKind>> {
     if let Some(types) = t.strs_opt("layer_types")? {
-        t.expect_eq("layer_types.len", types.len(), n_layers)?;
+        t.check_eq("layer_types.len", types.len(), n_layers)?;
         return types
             .iter()
             .map(|kind| match kind.as_str() {

@@ -30,7 +30,7 @@ use crate::{
                 TtsVoiceChoice,
                 testing::{
                     AudioMatcher,
-                    check_stream_is_synthesis,
+                    assert_stream_is_synthesis,
                 },
             },
             qwen3_tts::{
@@ -290,7 +290,7 @@ fn test_stream_is_the_synthesis() {
     ] {
         let driver =
             qwen3_tts_driver(engine(Qwen3TtsEngineConfig::new().with_decode(decode))).unwrap();
-        check_stream_is_synthesis(&driver, &request, 1e-4);
+        assert_stream_is_synthesis(&driver, &request, 1e-4);
     }
 }
 

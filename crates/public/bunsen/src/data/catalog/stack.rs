@@ -401,7 +401,7 @@ impl BunsenCatalogStack {
     /// # Errors
     /// [`CatalogRule::Reference`] when it resolves to nothing, or the
     /// nearest entry it names is of another kind.
-    pub fn expect_ref(
+    pub fn try_resolve_ref_as(
         &self,
         from: &CatalogName,
         reference: &CatalogRef,
@@ -427,7 +427,7 @@ impl BunsenCatalogStack {
     }
 
     /// Resolves the full name `name` to an entry of one of `kinds`.
-    pub(crate) fn expect(
+    pub(crate) fn try_declaration_as(
         &self,
         name: &CatalogName,
         what: &str,
@@ -661,7 +661,7 @@ impl BunsenCatalogStack {
                 })
         };
         let mut next = match start {
-            Some(r) => self.expect_ref(from, r, "template class", &class_kind)?,
+            Some(r) => self.try_resolve_ref_as(from, r, "template class", &class_kind)?,
             None => the_root()?,
         };
         let mut chain: Vec<TemplateLink<'_>> = Vec::new();
@@ -683,7 +683,9 @@ impl BunsenCatalogStack {
                 break;
             }
             next = match &class.base {
-                Some(base) => self.expect_ref(next.name(), base, "template class", &class_kind)?,
+                Some(base) => {
+                    self.try_resolve_ref_as(next.name(), base, "template class", &class_kind)?
+                }
                 None => the_root()?,
             };
         }
@@ -699,7 +701,7 @@ impl BunsenCatalogStack {
         &self,
         group: &CatalogName,
     ) -> BunsenResult<Vec<(CatalogName, ReleaseTime)>> {
-        self.expect(group, "release group", &[EntryKind::Release])?;
+        self.try_declaration_as(group, "release group", &[EntryKind::Release])?;
         let mut out: Vec<(CatalogName, ReleaseTime)> = self
             .of_kind(EntryKind::Build)
             .into_iter()
@@ -922,7 +924,7 @@ impl BunsenCatalogStack {
         let Some(expected) = &group.facet else {
             return Vec::new();
         };
-        match self.expect_ref(entry.name(), expected, "facet", &[EntryKind::Facet]) {
+        match self.try_resolve_ref_as(entry.name(), expected, "facet", &[EntryKind::Facet]) {
             Err(e) => vec![e],
             Ok(expected) => {
                 let declared = self.group_facet(entry);
@@ -1011,7 +1013,7 @@ impl BunsenCatalogStack {
                 if let Some(facet) = &g.facet {
                     push(
                         &mut errors,
-                        self.expect_ref(from, facet, "facet", &[EntryKind::Facet]),
+                        self.try_resolve_ref_as(from, facet, "facet", &[EntryKind::Facet]),
                     );
                 }
                 for joined in &g.join {
@@ -1020,7 +1022,12 @@ impl BunsenCatalogStack {
                 for tag in &g.requires {
                     push(
                         &mut errors,
-                        self.expect_ref(from, tag, "tag", &[EntryKind::Tag, EntryKind::Axis]),
+                        self.try_resolve_ref_as(
+                            from,
+                            tag,
+                            "tag",
+                            &[EntryKind::Tag, EntryKind::Axis],
+                        ),
                     );
                 }
                 errors.extend(self.check_join_cycle(entry));
@@ -1033,7 +1040,7 @@ impl BunsenCatalogStack {
                     for format in &spec.formats {
                         push(
                             &mut errors,
-                            self.expect_format(format)
+                            self.try_format(format)
                                 .map_err(|e| e.context(format!("the resource slot `{slot}`"))),
                         );
                     }
@@ -1116,7 +1123,7 @@ impl BunsenCatalogStack {
                 } else {
                     push(
                         &mut errors,
-                        self.expect_ref(
+                        self.try_resolve_ref_as(
                             from,
                             &a.target.path,
                             a.target.kind.as_str(),
@@ -1126,7 +1133,7 @@ impl BunsenCatalogStack {
                 }
             }
             CatalogEntry::Resource(r) => {
-                push(&mut errors, self.expect_format(&r.format));
+                push(&mut errors, self.try_format(&r.format));
                 let mut bad = |m: String| {
                     errors.push(catalog_error(CatalogRule::Structure, m));
                 };
@@ -1253,14 +1260,14 @@ impl BunsenCatalogStack {
                 for facet in &t.required_facets {
                     push(
                         &mut errors,
-                        self.expect_ref(from, facet, "facet", &[EntryKind::Facet]),
+                        self.try_resolve_ref_as(from, facet, "facet", &[EntryKind::Facet]),
                     );
                 }
                 for (tag, value) in &t.tags {
                     push(&mut errors, self.check_tag_value(from, tag, value));
                 }
                 if let Some(contract) = &t.contract {
-                    push(&mut errors, self.expect_contract(contract));
+                    push(&mut errors, self.try_contract(contract));
                 }
                 for (slot, binding) in &t.resources {
                     push(&mut errors, check_segment(slot));
@@ -1300,7 +1307,7 @@ impl BunsenCatalogStack {
         from: &CatalogName,
         joined: &CatalogRef,
     ) -> BunsenResult<CatalogName> {
-        let decl = self.expect_ref(
+        let decl = self.try_resolve_ref_as(
             from,
             joined,
             "group",
@@ -1364,7 +1371,7 @@ impl BunsenCatalogStack {
         from: &CatalogName,
         resource: &CatalogRef,
     ) -> BunsenResult<CatalogName> {
-        self.expect_ref(from, resource, "resource", &[EntryKind::Resource])
+        self.try_resolve_ref_as(from, resource, "resource", &[EntryKind::Resource])
             .map(|d| d.name().clone())
     }
 
@@ -1381,7 +1388,7 @@ impl BunsenCatalogStack {
     ///
     /// # Errors
     /// [`CatalogRule::Reference`] for a format `$formats` doesn't declare.
-    pub fn expect_format(
+    pub fn try_format(
         &self,
         name: &str,
     ) -> BunsenResult<&FormatEntry> {
@@ -1418,7 +1425,7 @@ impl BunsenCatalogStack {
                 let CatalogEntry::Build(build) = entry.body() else {
                     return None;
                 };
-                let named = self.expect_contract(build.contract.as_ref()?).ok()?;
+                let named = self.try_contract(build.contract.as_ref()?).ok()?;
                 (named.name() == &mirror)
                     .then(|| {
                         build
@@ -1438,7 +1445,7 @@ impl BunsenCatalogStack {
     /// # Errors
     /// [`CatalogRule::Contract`] when `$contracts` has no such
     /// contract.
-    pub fn expect_contract(
+    pub fn try_contract(
         &self,
         reference: &CatalogRef,
     ) -> BunsenResult<EntryRef<'_>> {
@@ -1475,7 +1482,7 @@ impl BunsenCatalogStack {
                 _ => c
                     .base
                     .as_ref()
-                    .and_then(|base| self.expect_contract(base).ok())
+                    .and_then(|base| self.try_contract(base).ok())
                     .map(|d| d.name().clone()),
             };
             lineage.push((current, c));
@@ -1534,7 +1541,7 @@ impl BunsenCatalogStack {
                     "only a top-level contract states a `$base`: a variant has its parent's slots",
                 ));
             }
-            match self.expect_contract(base) {
+            match self.try_contract(base) {
                 Ok(decl) => match decl.body() {
                     CatalogEntry::Contract(c) if !c.abstract_ => errors.push(catalog_error(
                         CatalogRule::Contract,
@@ -1628,7 +1635,7 @@ impl BunsenCatalogStack {
         from: &CatalogName,
         axis: &CatalogRef,
     ) -> BunsenResult<crate::data::catalog::presets::AxisInfo> {
-        let decl = self.expect_ref(from, axis, "axis", &[EntryKind::Axis])?;
+        let decl = self.try_resolve_ref_as(from, axis, "axis", &[EntryKind::Axis])?;
         let CatalogEntry::Axis(a) = decl.body() else {
             unreachable!("expected an axis")
         };

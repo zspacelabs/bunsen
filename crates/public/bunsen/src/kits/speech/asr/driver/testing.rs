@@ -1,5 +1,5 @@
 //! Testing support for ASR engines: [`stream_offline`], a clip through a
-//! driver's stream; [`check_streams_through_the_core`], what every engine
+//! driver's stream; [`assert_streams_through_the_core`], what every engine
 //! owes the streaming core under the offline policy; and [`TranscriptMatcher`],
 //! a stream's events clause by clause.
 
@@ -67,7 +67,7 @@ pub fn stream_offline<E: AsrEngine>(
 /// # Panics
 /// As [`stream_offline`], and when an event breaks one of these.
 #[track_caller]
-pub fn check_streams_through_the_core<E: AsrEngine>(
+pub fn assert_streams_through_the_core<E: AsrEngine>(
     driver: &AsrStreamDriver<E>,
     samples: &[f32],
     piece: usize,

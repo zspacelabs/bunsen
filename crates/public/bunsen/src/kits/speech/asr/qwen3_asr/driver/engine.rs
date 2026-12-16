@@ -375,7 +375,7 @@ mod tests {
                         StreamClock,
                         TimedTokens,
                         TranscriptEvent,
-                        testing::check_streams_through_the_core,
+                        testing::assert_streams_through_the_core,
                     },
                     qwen3_asr::{
                         Qwen3AsrGreedyDecoderConfig,
@@ -619,7 +619,7 @@ mod tests {
             sample_rate: 16_000.0,
         }
         .build();
-        let (events, stream) = check_streams_through_the_core(&driver, &samples, 1_000);
+        let (events, stream) = assert_streams_through_the_core(&driver, &samples, 1_000);
 
         expect_variant!(let [TranscriptEvent::Committed(segment)] = events.as_slice());
         assert_eq!(segment.tokens.len(), 3);

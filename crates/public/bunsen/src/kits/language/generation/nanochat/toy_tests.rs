@@ -27,7 +27,7 @@ use crate::{
         KVCacheModel,
         testing::{
             DecoderToy,
-            check_decoder_toy,
+            assert_decoder_toy,
         },
     },
     support::testing::{
@@ -109,7 +109,7 @@ impl DecoderToy for Toy {
 fn check(toy: &Toy) {
     let hidden = toy.model.hidden_after(toy.ids(), None, &mut None);
     toy.fixture.assert_io("", "hidden", hidden);
-    check_decoder_toy(toy, toy.io("logits"), toy.io("logits_cached"), PREFILL);
+    assert_decoder_toy(toy, toy.io("logits"), toy.io("logits_cached"), PREFILL);
 }
 
 /// The 2025 toy, unsmeared, is upstream's: its hidden states and its logits,

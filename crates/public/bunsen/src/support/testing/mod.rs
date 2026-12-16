@@ -85,7 +85,7 @@
 //! (the `store` feature), and [`assert_io_close`] compares at the toy
 //! tolerance. A decoder is checked through
 //! [`DecoderToy`](crate::ops::transformers::attention::testing::DecoderToy)
-//! by [`check_decoder_toy`](crate::ops::transformers::attention::testing::check_decoder_toy):
+//! by [`assert_decoder_toy`](crate::ops::transformers::attention::testing::assert_decoder_toy):
 //! its uncached logits, then a cached decode through every KV cache storage.
 //!
 //! A module test that loads a fixture's state dict by hand builds its torch

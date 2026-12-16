@@ -36,7 +36,7 @@ use crate::{
         KVCacheModel,
         testing::{
             DecoderToy,
-            check_decoder_toy,
+            assert_decoder_toy,
         },
     },
     support::testing::{
@@ -213,7 +213,7 @@ fn test_toy_text_cached_decode() {
     let toy = Toy::load();
     for delay in DELAYS {
         let expected: Tensor<3> = toy.io(&format!("logits_delay_{delay}"));
-        check_decoder_toy(&TextToy::new(&toy, delay), expected.clone(), expected, 3);
+        assert_decoder_toy(&TextToy::new(&toy, delay), expected.clone(), expected, 3);
     }
 }
 

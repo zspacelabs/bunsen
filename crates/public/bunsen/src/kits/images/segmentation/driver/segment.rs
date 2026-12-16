@@ -75,7 +75,7 @@ impl ClassMap {
 ///   ([`SourceFrame::try_validate`](crate::ops::images::source_maps::SourceFrame::try_validate));
 /// - [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for a model
 ///   without the card's set, a set of other than one map, or labels of another
-///   class count ([`ImageModelCard::try_check_classes`]).
+///   class count ([`ImageModelCard::check_classes`]).
 pub fn try_segment(
     model: &dyn ImageDensePredictor,
     card: &ImageModelCard,
@@ -84,7 +84,7 @@ pub fn try_segment(
 ) -> BunsenResult<Vec<ClassMap>> {
     let segmentation = card.try_segmentation()?;
     let [batch, _, height, width] = images.dims();
-    ImageGeometry::try_check_batch("try_segment", geometry, batch)?;
+    ImageGeometry::check_batch("try_segment", geometry, batch)?;
     let frames = geometry
         .iter()
         .map(|g| Ok(g.frame([height, width], g.try_uncropped_offset("class map")?)))
@@ -94,7 +94,7 @@ pub fn try_segment(
         .try_take(&segmentation.class_set)?
         .try_into_single("class-logit")?;
     let [_, classes, h, w] = logits.dims();
-    card.try_check_classes("try_segment", classes)?;
+    card.check_classes("try_segment", classes)?;
     frames
         .iter()
         .enumerate()

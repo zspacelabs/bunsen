@@ -40,9 +40,9 @@ fn release_tokenizer() -> BunsenTokenizer {
         .load(&map)
         .unwrap_or_else(|e| panic!("{MODEL}: {e}"));
     BunsenTokenizer::from_qwen2_files(
-        loaded.expect(VOCAB).unwrap(),
-        loaded.expect(MERGES).unwrap(),
-        loaded.expect(TOKENIZER_CONFIG).unwrap(),
+        loaded.try_path(VOCAB).unwrap(),
+        loaded.try_path(MERGES).unwrap(),
+        loaded.try_path(TOKENIZER_CONFIG).unwrap(),
     )
     .expect("the release's tokenizer")
 }

@@ -200,7 +200,7 @@ impl WhisperReader {
     ) -> BunsenResult<WhisperApiConfig> {
         match self {
             Self::Pytorch => {
-                openai_whisper::whisper_config_from_path(loaded.expect(CHECKPOINT)?, defaults)
+                openai_whisper::whisper_config_from_path(loaded.try_path(CHECKPOINT)?, defaults)
             }
             Self::Safetensors => transformers::whisper_config_from_headers(
                 &SafetensorsCheckpoint::from_loaded(loaded, CHECKPOINT)?,
@@ -316,7 +316,7 @@ impl WhisperConstructConfig {
     /// # Errors
     /// As [`BuildRef::stated`], when the row's geometry doesn't read as
     /// a [`WhisperGeometry`].
-    pub fn expected_for(
+    pub fn try_geometry_for(
         &self,
         model: &BuildRef,
     ) -> BunsenResult<Option<WhisperGeometry>> {
@@ -350,7 +350,7 @@ impl WhisperConstructConfig {
         model: &BuildRef,
         found: &WhisperGeometry,
     ) -> BunsenResult<()> {
-        match self.expected_for(model)? {
+        match self.try_geometry_for(model)? {
             Some(expected) if expected != *found => {
                 Err(GeometryMismatch::new(model.id(), expected, *found).into())
             }

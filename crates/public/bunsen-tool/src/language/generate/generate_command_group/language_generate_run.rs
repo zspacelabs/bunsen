@@ -76,7 +76,7 @@ impl LanguageGenerateRunCommand {
     /// As choosing, loading and decoding.
     pub fn run(&self) -> BunsenResult<()> {
         self.run
-            .init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+            .try_init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         if self.choose.answer_early_on(
             || LanguageGenerateTask::menu(self.family),
             &self.run.device,

@@ -321,7 +321,7 @@ impl BunsenCatalogStack {
     ) -> BunsenResult<ResolvedBuild> {
         let mut errors: Vec<BunsenError> = Vec::new();
         let decl = self
-            .expect(name, "build", &[EntryKind::Build])
+            .try_declaration_as(name, "build", &[EntryKind::Build])
             .map_err(|e| e.at(name))?;
         let CatalogEntry::Build(build) = decl.body() else {
             unreachable!("expected a build");
@@ -354,7 +354,7 @@ impl BunsenCatalogStack {
                     }
                 }
                 Membership::Release(r) => {
-                    let group = match self.expect_ref(
+                    let group = match self.try_resolve_ref_as(
                         name,
                         &r.group,
                         "release group",
@@ -403,7 +403,7 @@ impl BunsenCatalogStack {
                 ));
                 None
             }
-            Some((_, reference)) => match self.expect_contract(reference) {
+            Some((_, reference)) => match self.try_contract(reference) {
                 Ok(decl) => {
                     let contract = decl.name().clone();
                     if let CatalogEntry::Contract(c) = decl.body()
@@ -458,7 +458,7 @@ impl BunsenCatalogStack {
             .chain([(name, &build.required_facets)]);
         for (owner, refs) in wanted {
             for facet in refs {
-                match self.expect_ref(owner, facet, "facet", &[EntryKind::Facet]) {
+                match self.try_resolve_ref_as(owner, facet, "facet", &[EntryKind::Facet]) {
                     Ok(d) => {
                         required.insert(d.name().clone());
                     }
@@ -817,7 +817,7 @@ impl BunsenCatalogStack {
         name: &CatalogName,
     ) -> BunsenResult<ResolvedTemplateClass> {
         let decl = self
-            .expect(name, "template class", &[EntryKind::TemplateClass])
+            .try_declaration_as(name, "template class", &[EntryKind::TemplateClass])
             .map_err(|e| e.at(name))?;
         let CatalogEntry::TemplateClass(class) = decl.body() else {
             unreachable!("expected a template class");
@@ -879,7 +879,7 @@ impl BunsenCatalogStack {
             .iter()
             .rev()
             .find_map(|l| l.class.contract.as_ref())
-            .and_then(|r| self.expect_contract(r).ok())
+            .and_then(|r| self.try_contract(r).ok())
             .map(|d| d.name().clone());
         let probes = chain
             .iter()

@@ -51,27 +51,27 @@ use crate::{
 /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// field and its value, for a model bunsen's Olmicro is not.
 pub fn olmicro_config(c: &TransformersConfigJson) -> BunsenResult<OlmicroContractConfig> {
-    c.expect_str("model_type", "olmicro")?;
+    c.check_str("model_type", "olmicro")?;
     if let Some(architectures) = c.strs_opt("architectures")? {
-        c.expect_eq(
+        c.check_eq(
             "architectures",
             architectures,
             vec!["OlmicroForCausalLM".to_string()],
         )?;
     }
     let d = TransformersDecoderSection::read(c)?;
-    c.expect_eq("hidden_act", d.hidden_act.as_str(), "silu")?;
-    c.expect_eq("attention_bias", d.attention_bias, false)?;
+    c.check_eq("hidden_act", d.hidden_act.as_str(), "silu")?;
+    c.check_eq("attention_bias", d.attention_bias, false)?;
     let rope_theta = match c.section_opt("rope_parameters")? {
         Some(rope) => rope.f64_opt("rope_theta")?,
         None => None,
     };
-    c.expect_eq(
+    c.check_eq(
         "rope_parameters.rope_theta",
         rope_theta.or(c.f64_opt("rope_theta")?),
         None,
     )?;
-    c.expect_eq(
+    c.check_eq(
         "use_head_qk_norm",
         c.bool_or("use_head_qk_norm", true)?,
         true,
@@ -87,7 +87,7 @@ pub fn olmicro_config(c: &TransformersConfigJson) -> BunsenResult<OlmicroContrac
     let linear_value_dim = c
         .usize_opt("linear_value_head_dim")?
         .unwrap_or(2 * linear_key_dim);
-    c.expect_eq(
+    c.check_eq(
         "linear_num_value_heads % linear_num_key_heads",
         linear_value_heads % linear_key_heads.max(1),
         0,
@@ -160,18 +160,18 @@ pub fn olmicro_config_from_path(path: &Path) -> BunsenResult<OlmicroContractConf
 /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// field and its value, for a model bunsen's `OLMoE` is not.
 pub fn olmoe_config(c: &TransformersConfigJson) -> BunsenResult<OlmoeContractConfig> {
-    c.expect_str("model_type", "olmoe")?;
+    c.check_str("model_type", "olmoe")?;
     if let Some(architectures) = c.strs_opt("architectures")? {
-        c.expect_eq(
+        c.check_eq(
             "architectures",
             architectures,
             vec!["OlmoeForCausalLM".to_string()],
         )?;
     }
     let d = TransformersDecoderSection::read(c)?;
-    c.expect_eq("hidden_act", d.hidden_act.as_str(), "silu")?;
-    c.expect_eq("attention_bias", d.attention_bias, false)?;
-    c.expect_eq("clip_qkv", c.f64_opt("clip_qkv")?, None)?;
+    c.check_eq("hidden_act", d.hidden_act.as_str(), "silu")?;
+    c.check_eq("attention_bias", d.attention_bias, false)?;
+    c.check_eq("clip_qkv", c.f64_opt("clip_qkv")?, None)?;
     let (rope_theta, scaling) = c.rope(None, Some(10_000.0))?;
     if !matches!(scaling, RopeScaling::None) {
         return Err(BunsenError::unsupported(format!(

@@ -15,7 +15,7 @@ use crate::{
 ///
 /// A kit reads its sections through [`read`](Self::read), then checks what
 /// its model fixes (`model_type`, the activation, biases, a window) with
-/// [`TransformersConfigJson::expect_eq`] on the same section, which names the
+/// [`TransformersConfigJson::check_eq`] on the same section, which names the
 /// field in its error. The rotary base and scaling are
 /// [`TransformersConfigJson::rope`]'s, the one reader of those keys.
 #[derive(Clone, Debug, PartialEq)]
@@ -137,7 +137,7 @@ impl TransformersDecoderSection {
         let Some(types) = &self.layer_types else {
             return Ok(None);
         };
-        section.expect_eq("layer_types.len", types.len(), self.num_hidden_layers)?;
+        section.check_eq("layer_types.len", types.len(), self.num_hidden_layers)?;
         types
             .iter()
             .map(|kind| match kind.as_str() {

@@ -93,9 +93,9 @@ pub struct Detection {
 ///   detection card of no modes, or a geometry per image of another count;
 /// - [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for a model
 ///   without the card's sets, a class set of no maps, labels of another class
-///   count ([`ImageModelCard::try_check_classes`]), or mask sets that do not
-///   agree (a prototype set of other than one map, or of another channel count
-///   than the coefficients');
+///   count ([`ImageModelCard::check_classes`]), or mask sets that do not agree
+///   (a prototype set of other than one map, or of another channel count than
+///   the coefficients');
 /// - the decode's and the selection's.
 pub fn try_detect(
     model: &dyn ImageDensePredictor,
@@ -105,7 +105,7 @@ pub fn try_detect(
 ) -> BunsenResult<Vec<Vec<Detection>>> {
     let detection = card.try_detection()?.try_default_mode()?;
     let [batch, _, height, width] = images.dims();
-    ImageGeometry::try_check_batch("try_detect", geometry, batch)?;
+    ImageGeometry::check_batch("try_detect", geometry, batch)?;
     let mut dense = model.forward_dense(images);
     let box_set = dense.try_take(&detection.box_set)?;
     let class_maps = dense.try_take(&detection.class_set)?.maps;
@@ -127,7 +127,7 @@ pub fn try_detect(
             ))
         })?
         .dims()[1];
-    card.try_check_classes("try_detect", classes)?;
+    card.check_classes("try_detect", classes)?;
     let boxes = try_decode_boxes(&box_set.maps, &box_set.strides, &detection.decode)?;
     let scores = sigmoid(flatten_levels(&class_maps));
     let selected = try_select_boxes(boxes, scores, &detection.selection)?;

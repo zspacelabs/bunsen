@@ -210,6 +210,6 @@ pub fn load_whisper(
     policy: crate::data::formats::LoadPolicy,
 ) -> BunsenResult<Whisper> {
     let mut module: Whisper = config.try_init(device)?;
-    load_whisper_tensors(&mut module, loaded.expect(CHECKPOINT)?)?;
+    load_whisper_tensors(&mut module, loaded.try_path(CHECKPOINT)?)?;
     policy.place(module, device, |_| true)
 }

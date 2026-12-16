@@ -1,7 +1,7 @@
 //! Audits of a kit's factory and its pinned rows, and the toy harness of a
 //! `transformers` language-model kit: a toy's
 //! [load](crate::blocks::transformers::models::language_decoder::testing::LmToy::load)
-//! and the [checks](crate::kits::support::pretrained::testing::check_lm_toys)
+//! and the [checks](crate::kits::support::pretrained::testing::assert_lm_toys)
 //! every such toy shares.
 
 use alloc::{
@@ -40,7 +40,7 @@ use crate::{
         catalog::resolve::ResolvedBuild,
     },
     kits::support::transformers::interop::config_from_path,
-    ops::transformers::attention::testing::check_decoder_toy,
+    ops::transformers::attention::testing::assert_decoder_toy,
     support::testing::{
         ToyFixture,
         assert_close_to_largest,
@@ -403,7 +403,7 @@ impl LmToy {
 ///
 /// - on [`guarded_performance_device`], a prefill of three positions and then
 ///   one step per token, through a cache of every storage that starts too small
-///   and grows, is the fixture's uncached `logits` ([`check_decoder_toy`]);
+///   and grows, is the fixture's uncached `logits` ([`assert_decoder_toy`]);
 /// - on [`cpu_device`], with bf16 parameters, as a `LoadPolicy::as_stored` load
 ///   places them, the model runs end to end with no mixed op, which burn-flex
 ///   refuses, so a missed cast fails; the logits leave it in f32
@@ -420,7 +420,7 @@ impl LmToy {
 /// # Panics
 /// When a check fails; the message names the toy.
 #[track_caller]
-pub fn check_lm_toys<K>(
+pub fn assert_lm_toys<K>(
     dir: &Path,
     names: &[&str],
     bf16_fraction: f32,
@@ -434,7 +434,7 @@ pub fn check_lm_toys<K>(
         for name in names {
             let toy = LmToy::load::<K>(dir, name, &device);
             let logits = toy.fixture.io("logits");
-            check_decoder_toy(&toy, logits.clone(), logits, 3);
+            assert_decoder_toy(&toy, logits.clone(), logits, 3);
         }
     }
 

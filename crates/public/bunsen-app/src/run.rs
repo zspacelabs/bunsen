@@ -62,7 +62,7 @@ impl ModelRunArgs {
     ///
     /// # Errors
     /// As [`LogArgs::try_init`].
-    pub fn init_logging(
+    pub fn try_init_logging(
         &self,
         log: LogPolicy,
     ) -> BunsenResult<()> {
@@ -87,7 +87,7 @@ impl ModelRunArgs {
         })
     }
 
-    /// [`init_logging`](Self::init_logging), then [`open`](Self::open): a
+    /// [`try_init_logging`](Self::try_init_logging), then [`open`](Self::open): a
     /// run that answers nothing early.
     ///
     /// # Errors
@@ -96,7 +96,7 @@ impl ModelRunArgs {
         &self,
         log: LogPolicy,
     ) -> BunsenResult<ModelRun> {
-        self.init_logging(log)?;
+        self.try_init_logging(log)?;
         self.open()
     }
 }

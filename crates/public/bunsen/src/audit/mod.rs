@@ -12,7 +12,7 @@
 //!
 //! # Concepts
 //!
-//! * **Checkpoint**: a call such as [`AuditProbe::assert_eq_as`] in the code
+//! * **Checkpoint**: a call such as [`AuditProbe::check_eq_as`] in the code
 //!   under test. It names a value (`"x"`, `"logits"`) and says how to compare
 //!   it: exactly, or within a [`TolerancePolicy`] at a given float type.
 //! * **Event**: what a checkpoint emits: an [`AuditProbeEventHeader`] (label,
@@ -84,11 +84,11 @@
 //! ) -> BunsenResult<()> {
 //!     let x = seeded_tensor::<2>(7, [4, 8], Distribution::Default, device);
 //!     // Uploaded host values: bit-identical everywhere.
-//!     probe.assert_eq_as::<f32>("x", &x)?;
+//!     probe.check_eq_as::<f32>("x", &x)?;
 //!
 //!     // Computed values: close, not identical, across backends.
 //!     let y = burn::tensor::activation::softmax(x, 1);
-//!     probe.assert_approx_eq_as::<f32>(
+//!     probe.check_approx_eq_as::<f32>(
 //!         "softmax(x)",
 //!         &y,
 //!         TolerancePolicy::Balanced,
@@ -176,14 +176,14 @@
 //! let mut recorder = AuditStreamRecorder::default();
 //! {
 //!     let mut probe = AuditProbe::new(vec![&mut recorder]);
-//!     probe.assert_eq_as::<f32>("2x", &(x.clone() * 2.0)).unwrap();
+//!     probe.check_eq_as::<f32>("2x", &(x.clone() * 2.0)).unwrap();
 //! }
 //!
 //! let mut verifier = recorder.into_verifier();
 //! {
 //!     let mut probe = AuditProbe::new(vec![&mut verifier]);
 //!     probe
-//!         .assert_eq_as::<f32>("2x", &(x.clone() + x.clone()))
+//!         .check_eq_as::<f32>("2x", &(x.clone() + x.clone()))
 //!         .unwrap();
 //! }
 //! verifier.finish().unwrap();
@@ -261,10 +261,10 @@
 //!
 //! | Method                                | Compares   | At                    |
 //! |---------------------------------------|------------|-----------------------|
-//! | [`assert_eq_as::<E>`]                 | exactly    | element type `E`      |
-//! | [`assert_eq_cast`]                    | exactly    | a runtime [`DType`]   |
-//! | [`assert_approx_eq_as::<F>`]          | tolerance  | float type `F`        |
-//! | [`assert_approx_eq_cast`]             | tolerance  | a runtime [`FloatDType`] |
+//! | [`check_eq_as::<E>`]                  | exactly    | element type `E`      |
+//! | [`check_eq_cast`]                     | exactly    | a runtime [`DType`]   |
+//! | [`check_approx_eq_as::<F>`]           | tolerance  | float type `F`        |
+//! | [`check_approx_eq_cast`]              | tolerance  | a runtime [`FloatDType`] |
 //!
 //! Each takes a label and either a `&Tensor` or a `&TensorData`; the data is
 //! converted to the comparison type before it is stored. Use exact checks for
@@ -276,10 +276,10 @@
 //! drops precision, and a checkpoint that changes its type no longer matches
 //! its recorded event. `BF16` is compared via `f16`.
 //!
-//! [`assert_eq_as::<E>`]: AuditProbe::assert_eq_as
-//! [`assert_eq_cast`]: AuditProbe::assert_eq_cast
-//! [`assert_approx_eq_as::<F>`]: AuditProbe::assert_approx_eq_as
-//! [`assert_approx_eq_cast`]: AuditProbe::assert_approx_eq_cast
+//! [`check_eq_as::<E>`]: AuditProbe::check_eq_as
+//! [`check_eq_cast`]: AuditProbe::check_eq_cast
+//! [`check_approx_eq_as::<F>`]: AuditProbe::check_approx_eq_as
+//! [`check_approx_eq_cast`]: AuditProbe::check_approx_eq_cast
 //!
 //! # Details
 //!

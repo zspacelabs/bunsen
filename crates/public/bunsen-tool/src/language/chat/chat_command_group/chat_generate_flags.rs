@@ -122,7 +122,7 @@ impl ChatGenerateFlags {
         presets: &[(&str, &str)],
     ) -> BunsenResult<(DeviceSession, Arc<ChatModel>, String, BuildSummary)> {
         self.run
-            .init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+            .try_init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         let ModelRun {
             cache,
             device,

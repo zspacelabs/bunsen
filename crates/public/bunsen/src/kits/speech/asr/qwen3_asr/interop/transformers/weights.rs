@@ -57,7 +57,7 @@ pub fn load_qwen3_asr(
         PROCESSOR,
         VOCABULARY,
     };
-    let tokenizer = loaded.expect(VOCABULARY)?;
+    let tokenizer = loaded.try_path(VOCABULARY)?;
     let json =
         std::fs::read_to_string(tokenizer).map_err(crate::errors::sys_at("read", tokenizer))?;
     let vocab = crate::kits::support::tokens::ByteLevelVocabulary::from_tokenizer_json(&json)

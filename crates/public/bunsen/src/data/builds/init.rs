@@ -99,7 +99,7 @@ pub trait ConstructInit: Sized {
     ///
     /// # Errors
     /// The kit's: a part the resource set lacks
-    /// ([`LoadedResourceSet::expect`]), or one that does not read as what its
+    /// ([`LoadedResourceSet::try_path`]), or one that does not read as what its
     /// key says.
     fn try_init(
         &self,
@@ -271,7 +271,7 @@ mod tests {
             _device: &Device,
             _policy: crate::data::formats::LoadPolicy,
         ) -> BunsenResult<Arc<Vec<PathBuf>>> {
-            loaded.expect("checkpoint")?;
+            loaded.try_path("checkpoint")?;
             Ok(Arc::new(
                 loaded.iter().map(|(_, r)| r.path.clone()).collect(),
             ))
@@ -298,7 +298,7 @@ mod tests {
             _device: &Device,
             _policy: crate::data::formats::LoadPolicy,
         ) -> BunsenResult<Arc<()>> {
-            loaded.expect("config")?;
+            loaded.try_path("config")?;
             Ok(Arc::new(()))
         }
     }

@@ -34,7 +34,7 @@ fn tekken_json() -> String {
             .clone(),
     );
     let loaded = weights_cache().load(&map).expect("fetch tekken.json");
-    let path = loaded.expect(VOCABULARY).expect("the fetched file");
+    let path = loaded.try_path(VOCABULARY).expect("the fetched file");
     std::fs::read_to_string(path).expect("read tekken.json")
 }
 
