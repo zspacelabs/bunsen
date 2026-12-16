@@ -32,11 +32,16 @@ use crate::{
     },
     data::{
         builds::{
+            BuildFactory,
+            BuildProvider,
             BuildRef,
             CONFIG,
             ConstructInit,
         },
-        catalog::presets::ResolvedPresetSet,
+        catalog::{
+            ProcessCatalog,
+            presets::ResolvedPresetSet,
+        },
         formats::{
             LoadPolicy,
             NamedTensorsApplied,
@@ -91,14 +96,15 @@ use crate::{
 /// `text_config`'s, where it has one), an [`LmPolicy`] from the ref's presets
 /// over the probed ones, and every file of the checkpoint by its key.
 ///
-/// What tells such kits apart is this trait's: the config, the model, and
-/// the kit's interop rungs (its `config.json` conversion and its tensor
-/// loader) and probes. [`load`](Self::load), a checkpoint's whole load, is
-/// the same for every kit. Its weights' converted copy, where the cache keeps
-/// one, is the built model as a burnpack, loaded into the model `config.json`
-/// builds. Each kit's construct config implements it, and is its
-/// [`ConstructInit`] hook by a blanket impl. The hook reads `config.json`
-/// once, through
+/// What tells such kits apart is this trait's: the config, the model, the
+/// kit's interop rungs (its `config.json` conversion and its tensor loader)
+/// and probes, and its catalog facts (its contract and default row, which
+/// [`default_lm_providers`] and [`default_lm_factory`] serve).
+/// [`load`](Self::load), a checkpoint's whole load, is the same for every
+/// kit. Its weights' converted copy, where the cache keeps one, is the built
+/// model as a burnpack, loaded into the model `config.json` builds. Each
+/// kit's construct config implements it, and is its [`ConstructInit`] hook
+/// by a blanket impl. The hook reads `config.json` once, through
 /// [`config_from_path`](crate::kits::support::transformers::interop::config_from_path).
 ///
 /// A kit whose model is an [`LmDecoderModel`] implements the narrower
@@ -113,6 +119,15 @@ pub trait TransformersLmKit: Default {
 
     /// The checkpoint's key in the resource set.
     const CHECKPOINT: &'static str;
+
+    /// The build-catalog contract the kit's loader implements, by its name
+    /// in the built-in catalog's `$contracts` (`"qwen3-lm"`): the kit's
+    /// `catalog:` rows are its builds ([`default_lm_providers`]).
+    const CATALOG_CONTRACT: &'static str;
+
+    /// The row [`default_lm_factory`] loads when a caller names none
+    /// (`"qwen/qwen3/qwen3-0.6b"`).
+    const DEFAULT_MODEL: &'static str;
 
     /// The model's config.
     type Config: 'static + Config + Debug + Clone + ModuleInit<Self::Model>;
@@ -222,6 +237,14 @@ pub trait TransformersLmDecoderKit: Default {
     /// ([`TransformersLmKit::CHECKPOINT`]).
     const CHECKPOINT: &'static str;
 
+    /// The build-catalog contract the kit's loader implements
+    /// ([`TransformersLmKit::CATALOG_CONTRACT`]).
+    const CATALOG_CONTRACT: &'static str;
+
+    /// The row the kit's factory loads when a caller names none
+    /// ([`TransformersLmKit::DEFAULT_MODEL`]).
+    const DEFAULT_MODEL: &'static str;
+
     /// The model's config.
     type Config: 'static + Config + Debug + Clone + ModuleInit<LmDecoderModel>;
 
@@ -260,7 +283,9 @@ impl<K: TransformersLmDecoderKit> TransformersLmKit for K {
     type Config = <K as TransformersLmDecoderKit>::Config;
     type Model = LmDecoderModel;
 
+    const CATALOG_CONTRACT: &'static str = <K as TransformersLmDecoderKit>::CATALOG_CONTRACT;
     const CHECKPOINT: &'static str = <K as TransformersLmDecoderKit>::CHECKPOINT;
+    const DEFAULT_MODEL: &'static str = <K as TransformersLmDecoderKit>::DEFAULT_MODEL;
     const KIT: &'static str = <K as TransformersLmDecoderKit>::KIT;
     const NAME: &'static str = <K as TransformersLmDecoderKit>::NAME;
 
@@ -306,6 +331,31 @@ pub fn default_lm_probes() -> Vec<ProbeSpec> {
         ProbeSpec::into_base("generation_config", GENERATION_CONFIG),
         ProbeSpec::into_base("chat_template", TOKENIZER_CONFIG),
     ]
+}
+
+/// The kit `K`'s compiled-in providers: the built-in catalog's provider of
+/// its [`CATALOG_CONTRACT`](TransformersLmKit::CATALOG_CONTRACT), over the
+/// builds of that contract in the process catalog (the kit's `catalog:`
+/// rows).
+pub fn default_lm_providers<K: TransformersLmKit>() -> Vec<Arc<dyn BuildProvider>> {
+    vec![Arc::new(ProcessCatalog::expect_provider(
+        K::CATALOG_CONTRACT,
+    ))]
+}
+
+/// The kit `K`'s factory over [`default_lm_providers`], building through
+/// `K` (its [`ConstructInit`] hook).
+///
+/// [`load_construct`](BuildFactory::load_construct) with
+/// `"[provider:]name"` is the whole pathway from a name to the kit's
+/// [`LmConstruct`]; [`DEFAULT_MODEL`](TransformersLmKit::DEFAULT_MODEL) is
+/// the row a caller that names none loads.
+///
+/// # Errors
+/// As [`BuildFactory::with_providers`], if two of the defaults share a
+/// name, which each kit's tests pin they do not.
+pub fn default_lm_factory<K: TransformersLmKit>() -> BunsenResult<BuildFactory<K>> {
+    BuildFactory::new().with_providers(default_lm_providers::<K>())
 }
 
 /// What loading `map`'s checkpoint into the kit `K`'s model would do,

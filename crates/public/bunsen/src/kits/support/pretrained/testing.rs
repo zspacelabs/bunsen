@@ -1,6 +1,7 @@
 //! Audits of a kit's factory and its pinned rows.
 
 use alloc::{
+    format,
     string::{
         String,
         ToString,
@@ -8,6 +9,7 @@ use alloc::{
     vec::Vec,
 };
 
+use super::TransformersLmKit;
 use crate::data::{
     builds::{
         BuildFactory,
@@ -66,6 +68,92 @@ pub fn assert_rows_pinned<C: ConstructInit>(
         rows.push((name, row));
     }
     rows
+}
+
+/// Asserts the rows of a `transformers` language model kit `K`: that
+/// `factory` serves them through the built-in catalog alone
+/// ([`assert_catalog_provider`]); lists exactly `names`, in order, each
+/// `{prefix}/{name}` (`prefix` is `qwen/qwen3`) and found by its short name;
+/// that each row is pinned with each of `keys` ([`assert_rows_pinned`], its
+/// URLs containing `url_part` when given); and that the kit's
+/// [`DEFAULT_MODEL`](TransformersLmKit::DEFAULT_MODEL) is one of them.
+///
+/// # Returns
+/// The rows, by name, for the kit's own further checks.
+///
+/// # Panics
+/// When the rows break any of that; the message names the row.
+#[track_caller]
+pub fn assert_lm_rows<K: TransformersLmKit>(
+    factory: &BuildFactory<K>,
+    prefix: &str,
+    names: &[&str],
+    keys: &[&str],
+    url_part: Option<&str>,
+) -> Vec<(String, ResolvedBuild)> {
+    assert_catalog_provider(factory);
+    assert_eq!(
+        factory.ids(),
+        names
+            .iter()
+            .map(|n| format!("catalog:{prefix}/{n}"))
+            .collect::<Vec<_>>(),
+        "{}'s rows",
+        K::KIT
+    );
+    let rows = assert_rows_pinned(factory, keys, url_part);
+    for name in names {
+        let (_, row) = factory
+            .lookup(name)
+            .unwrap_or_else(|e| panic!("{name}: {e:#}"));
+        assert_eq!(row.name, format!("{prefix}/{name}"));
+    }
+    let (_, default) = factory
+        .lookup(K::DEFAULT_MODEL)
+        .unwrap_or_else(|e| panic!("{}'s default: {e:#}", K::KIT));
+    assert_eq!(default.name, K::DEFAULT_MODEL, "{}'s default", K::KIT);
+    rows
+}
+
+/// Asserts that each row of `names` has its `config.json` committed under
+/// `dir` (`{dir}/{name}.config.json`) at the digest the row pins, and that
+/// the committed file reads as the kit `K`'s config
+/// ([`TransformersLmKit::config`]).
+///
+/// # Panics
+/// When a row has no `config.json`, the file is not the pinned one, or it
+/// does not read; the message names the row.
+#[cfg(feature = "cache")]
+#[track_caller]
+pub fn assert_committed_configs<K: TransformersLmKit>(
+    factory: &BuildFactory<K>,
+    names: &[&str],
+    dir: &std::path::Path,
+) {
+    use crate::{
+        data::{
+            builds::CONFIG,
+            cache::sha256_of,
+        },
+        kits::support::transformers::interop::config_from_path,
+    };
+
+    for name in names {
+        let (_, row) = factory
+            .lookup(name)
+            .unwrap_or_else(|e| panic!("{name}: {e:#}"));
+        let map = row.resource_set();
+        let path = dir.join(format!("{name}.config.json"));
+        let pinned = map
+            .get(CONFIG)
+            .unwrap_or_else(|| panic!("{name}: a config.json"));
+        assert_eq!(
+            Some(sha256_of(&path).unwrap_or_else(|e| panic!("{name}: {e:#}"))),
+            pinned.sha256,
+            "{name}: the committed config.json is the pinned one"
+        );
+        config_from_path(&path, K::config).unwrap_or_else(|e| panic!("{name}: {e:#}"));
+    }
 }
 
 /// Asserts that the kit `K`'s toy `name` under `dir` (`{name}.config.json`

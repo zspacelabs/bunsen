@@ -1,6 +1,8 @@
 //! # Constructing a Gemma pretrained
 use super::{
     CHECKPOINT,
+    DEFAULT_GEMMA_MODEL,
+    GEMMA_CATALOG_CONTRACT,
     GEMMA_KIT,
     GEMMA_TEMPLATE_CLASS,
 };
@@ -50,7 +52,9 @@ pub struct GemmaConstructConfig;
 impl TransformersLmDecoderKit for GemmaConstructConfig {
     type Config = GemmaContractConfig;
 
+    const CATALOG_CONTRACT: &'static str = GEMMA_CATALOG_CONTRACT;
     const CHECKPOINT: &'static str = CHECKPOINT;
+    const DEFAULT_MODEL: &'static str = DEFAULT_GEMMA_MODEL;
     const KIT: &'static str = GEMMA_KIT;
     const NAME: &'static str = "Gemma";
 

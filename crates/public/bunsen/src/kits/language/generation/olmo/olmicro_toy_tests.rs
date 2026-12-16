@@ -1,4 +1,4 @@
-//! The toy models against `transformers`' own forward.
+//! The Olmicro toy models against `transformers`' own forward.
 //!
 //! `testdata/olmo/` holds two tiny seeded `OlmicroForCausalLM`s' weights and
 //! their answers, computed in float64 by the checkpoints' remote code

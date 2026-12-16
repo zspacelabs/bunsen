@@ -23,7 +23,9 @@
 //!   they build. [`TransformersLmDecoderKit`] is the narrower rungs of a kit
 //!   whose model is an
 //!   [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel):
-//!   its config conversion, its rekey and its probes.
+//!   its config conversion, its rekey and its probes. Such a kit's providers
+//!   and factory are [`default_lm_providers`] and [`default_lm_factory`] over
+//!   its catalog contract and default row.
 
 #[cfg(feature = "catalog-build")]
 pub mod catalog_build;

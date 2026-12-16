@@ -8,6 +8,10 @@ use crate::{
         BuildProvider,
     },
     errors::BunsenResult,
+    kits::support::pretrained::{
+        default_lm_factory,
+        default_lm_providers,
+    },
 };
 
 /// The Llama kit's name: its rows' `kit` tag.
@@ -39,15 +43,14 @@ pub const LLAMA_CATALOG_CONTRACT: &str = "llama-lm";
 pub const DEFAULT_LLAMA_MODEL: &str = "meta/llama/llama-3.2-1b-instruct";
 
 /// Llama's compiled-in providers: the catalog provider, over
-/// the builds of the kit's contract in the process catalog.
+/// the builds of the kit's contract in the process catalog
+/// ([`default_lm_providers`] of [`LlamaConstructConfig`]).
 pub fn default_llama_providers() -> Vec<Arc<dyn BuildProvider>> {
-    vec![Arc::new(
-        crate::data::catalog::ProcessCatalog::expect_provider(LLAMA_CATALOG_CONTRACT),
-    )]
+    default_lm_providers::<LlamaConstructConfig>()
 }
 
 /// Llama's factory over [`default_llama_providers`], building through
-/// [`LlamaConstructConfig`].
+/// [`LlamaConstructConfig`]: [`default_lm_factory`] of it.
 ///
 /// [`load_construct`](BuildFactory::load_construct) with
 /// `"[provider:]name"` is the whole pathway from a name to a
@@ -57,22 +60,32 @@ pub fn default_llama_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// As [`BuildFactory::with_providers`], if two of the defaults share a
 /// name, which the tests pin they do not.
 pub fn default_llama_factory() -> BunsenResult<BuildFactory<LlamaConstructConfig>> {
-    BuildFactory::new().with_providers(default_llama_providers())
+    default_lm_factory::<LlamaConstructConfig>()
 }
 
 #[cfg(test)]
 mod tests {
-    use pretty_assertions::assert_eq;
-
     use super::*;
     use crate::{
-        data::builds::CONFIG,
-        kits::{
-            language::generation::llama::interop::transformers::llama_config_from_str,
-            support::construct::{
+        data::{
+            builds::CONFIG,
+            resources::{
+                SAFETENSORS,
+                SAFETENSORS_INDEX,
+            },
+        },
+        kits::support::{
+            construct::{
                 GENERATION_CONFIG,
                 TOKENIZER,
                 TOKENIZER_CONFIG,
+            },
+            pretrained::{
+                catalog_contracts::testing::assert_contract_slots,
+                testing::{
+                    assert_committed_configs,
+                    assert_lm_rows,
+                },
             },
         },
         support::testing::testdata,
@@ -98,30 +111,15 @@ mod tests {
     ];
 
     /// The factory lists every row, catalog first; every file of every row
-    /// is pinned to one URL; the default model is the smallest chat row.
+    /// is pinned to one URL; the default model is one of the rows.
     #[test]
     fn test_rows_are_pinned() {
-        let factory = default_llama_factory().unwrap();
-        crate::kits::support::pretrained::testing::assert_catalog_provider(&factory);
-        assert_eq!(
-            factory.ids(),
-            NAMES
-                .iter()
-                .map(|n| format!("catalog:meta/llama/{n}"))
-                .collect::<Vec<_>>()
-        );
-        crate::kits::support::pretrained::testing::assert_rows_pinned(
-            &factory,
+        assert_lm_rows(
+            &default_llama_factory().unwrap(),
+            "meta/llama",
+            &NAMES,
             &[CONFIG, TOKENIZER, TOKENIZER_CONFIG, GENERATION_CONFIG],
             None,
-        );
-        for name in NAMES {
-            let (_, row) = factory.lookup(name).unwrap();
-            assert_eq!(row.name, format!("meta/llama/{name}"));
-        }
-        assert_eq!(
-            factory.lookup(DEFAULT_LLAMA_MODEL).unwrap().1.name,
-            "meta/llama/llama-3.2-1b-instruct"
         );
     }
 
@@ -129,52 +127,27 @@ mod tests {
     /// row's digest, is the pinned one and reads as the kit's config.
     #[test]
     fn test_the_committed_configs_are_the_pinned_ones() {
-        let factory = default_llama_factory().unwrap();
-        for name in NAMES {
-            let (_, row) = factory.lookup(name).unwrap();
-            let map = &row.resource_set();
-
-            let path = testdata!(format!("llama/{name}.config.json"));
-            assert_eq!(
-                Some(crate::data::cache::sha256_of(std::path::Path::new(&path)).unwrap()),
-                map.get(CONFIG).unwrap().sha256,
-                "{name}: the committed config.json is the pinned one"
-            );
-            llama_config_from_str(&std::fs::read_to_string(&path).unwrap())
-                .unwrap_or_else(|e| panic!("{name}: {e}"));
-        }
+        assert_committed_configs(
+            &default_llama_factory().unwrap(),
+            &NAMES,
+            &testdata!("llama"),
+        );
     }
 
     /// `contract.yml` loads as a base catalog's contracts, and its slots are
     /// the resource keys the loader reads, of the kinds it reads them as.
     #[test]
     fn test_the_contract_is_the_loaders() {
-        use crate::{
-            data::{
-                builds::CONFIG,
-                resources::{
-                    SAFETENSORS,
-                    SAFETENSORS_INDEX,
-                },
-            },
-            kits::support::{
-                construct::{
-                    GENERATION_CONFIG,
-                    TOKENIZER,
-                    TOKENIZER_CONFIG,
-                },
-                pretrained::catalog_contracts::testing::contract_lines,
-            },
-        };
-        assert_eq!(
-            contract_lines(LLAMA_CONTRACT),
-            [
-                format!("llama-lm: {CHECKPOINT} [{SAFETENSORS}, {SAFETENSORS_INDEX}]"),
-                format!("llama-lm: {CONFIG} [{JSON}]"),
-                format!("llama-lm: {GENERATION_CONFIG} [{GENERATION_CONFIG_JSON}]"),
-                format!("llama-lm: {TOKENIZER} [{TOKENIZER_JSON}]"),
-                format!("llama-lm: {TOKENIZER_CONFIG} [{TOKENIZER_CONFIG_JSON}]"),
-            ]
+        assert_contract_slots(
+            LLAMA_CONTRACT,
+            LLAMA_CATALOG_CONTRACT,
+            &[
+                format!("{CHECKPOINT} [{SAFETENSORS}, {SAFETENSORS_INDEX}]"),
+                format!("{CONFIG} [{JSON}]"),
+                format!("{GENERATION_CONFIG} [{GENERATION_CONFIG_JSON}]"),
+                format!("{TOKENIZER} [{TOKENIZER_JSON}]"),
+                format!("{TOKENIZER_CONFIG} [{TOKENIZER_CONFIG_JSON}]"),
+            ],
         );
     }
 }

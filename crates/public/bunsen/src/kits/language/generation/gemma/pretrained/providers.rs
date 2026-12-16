@@ -8,6 +8,10 @@ use crate::{
         BuildProvider,
     },
     errors::BunsenResult,
+    kits::support::pretrained::{
+        default_lm_factory,
+        default_lm_providers,
+    },
 };
 
 /// The Gemma kit's name: its rows' `kit` tag.
@@ -43,34 +47,44 @@ pub const GEMMA_TEMPLATE_CLASS: &str = "gemma/gemma/gemma";
 pub const DEFAULT_GEMMA_MODEL: &str = "gemma/gemma/gemma-3-1b-it";
 
 /// Gemma's compiled-in providers: the catalog provider, over
-/// the builds of the kit's contract in the process catalog.
+/// the builds of the kit's contract in the process catalog
+/// ([`default_lm_providers`] of [`GemmaConstructConfig`]).
 pub fn default_gemma_providers() -> Vec<Arc<dyn BuildProvider>> {
-    vec![Arc::new(
-        crate::data::catalog::ProcessCatalog::expect_provider(GEMMA_CATALOG_CONTRACT),
-    )]
+    default_lm_providers::<GemmaConstructConfig>()
 }
 
 /// Gemma's factory over [`default_gemma_providers`], building through
-/// [`GemmaConstructConfig`].
+/// [`GemmaConstructConfig`]: [`default_lm_factory`] of it.
 ///
 /// # Errors
 /// As [`BuildFactory::with_providers`], if two of the defaults share a
 /// name, which the tests pin they do not.
 pub fn default_gemma_factory() -> BunsenResult<BuildFactory<GemmaConstructConfig>> {
-    BuildFactory::new().with_providers(default_gemma_providers())
+    default_lm_factory::<GemmaConstructConfig>()
 }
 
 #[cfg(test)]
 mod tests {
-    use pretty_assertions::assert_eq;
-
     use super::*;
     use crate::{
-        data::builds::CONFIG,
-        kits::support::construct::{
-            GENERATION_CONFIG,
-            TOKENIZER,
-            TOKENIZER_CONFIG,
+        data::{
+            builds::CONFIG,
+            resources::{
+                SAFETENSORS,
+                SAFETENSORS_INDEX,
+            },
+        },
+        kits::support::{
+            construct::{
+                CHAT_TEMPLATE,
+                GENERATION_CONFIG,
+                TOKENIZER,
+                TOKENIZER_CONFIG,
+            },
+            pretrained::{
+                catalog_contracts::testing::assert_contract_slots,
+                testing::assert_lm_rows,
+            },
         },
     };
 
@@ -78,8 +92,6 @@ mod tests {
     /// row with its config, tokenizer and generation files.
     #[test]
     fn test_rows_are_pinned() {
-        let factory = default_gemma_factory().unwrap();
-        crate::kits::support::pretrained::testing::assert_catalog_provider(&factory);
         // The builds of the built-in catalog's `gemma.yml` (from
         // `validation/catalog_builder/probe_contracts/gemma.yml`).
         let names = [
@@ -98,21 +110,12 @@ mod tests {
             "gemma-7b",
             "gemma-7b-it",
         ];
-        assert_eq!(
-            factory.ids(),
-            names
-                .iter()
-                .map(|n| format!("catalog:gemma/gemma/{n}"))
-                .collect::<Vec<_>>()
-        );
-        crate::kits::support::pretrained::testing::assert_rows_pinned(
-            &factory,
+        assert_lm_rows(
+            &default_gemma_factory().unwrap(),
+            "gemma/gemma",
+            &names,
             &[CONFIG, TOKENIZER, TOKENIZER_CONFIG, GENERATION_CONFIG],
             Some("/unsloth/"),
-        );
-        assert_eq!(
-            factory.lookup(DEFAULT_GEMMA_MODEL).unwrap().1.name,
-            "gemma/gemma/gemma-3-1b-it"
         );
     }
 
@@ -120,34 +123,17 @@ mod tests {
     /// the resource keys the loader reads, of the kinds it reads them as.
     #[test]
     fn test_the_contract_is_the_loaders() {
-        use crate::{
-            data::{
-                builds::CONFIG,
-                resources::{
-                    SAFETENSORS,
-                    SAFETENSORS_INDEX,
-                },
-            },
-            kits::support::{
-                construct::{
-                    CHAT_TEMPLATE,
-                    GENERATION_CONFIG,
-                    TOKENIZER,
-                    TOKENIZER_CONFIG,
-                },
-                pretrained::catalog_contracts::testing::contract_lines,
-            },
-        };
-        assert_eq!(
-            contract_lines(GEMMA_CONTRACT),
-            [
-                format!("gemma-lm: {CHAT_TEMPLATE}? [{CHAT_TEMPLATE_JINJA}]"),
-                format!("gemma-lm: {CHECKPOINT} [{SAFETENSORS}, {SAFETENSORS_INDEX}]"),
-                format!("gemma-lm: {CONFIG} [json]"),
-                format!("gemma-lm: {GENERATION_CONFIG} [{GENERATION_CONFIG_JSON}]"),
-                format!("gemma-lm: {TOKENIZER} [{TOKENIZER_JSON}]"),
-                format!("gemma-lm: {TOKENIZER_CONFIG} [{TOKENIZER_CONFIG_JSON}]"),
-            ]
+        assert_contract_slots(
+            GEMMA_CONTRACT,
+            GEMMA_CATALOG_CONTRACT,
+            &[
+                format!("{CHAT_TEMPLATE}? [{CHAT_TEMPLATE_JINJA}]"),
+                format!("{CHECKPOINT} [{SAFETENSORS}, {SAFETENSORS_INDEX}]"),
+                format!("{CONFIG} [json]"),
+                format!("{GENERATION_CONFIG} [{GENERATION_CONFIG_JSON}]"),
+                format!("{TOKENIZER} [{TOKENIZER_JSON}]"),
+                format!("{TOKENIZER_CONFIG} [{TOKENIZER_CONFIG_JSON}]"),
+            ],
         );
     }
 }

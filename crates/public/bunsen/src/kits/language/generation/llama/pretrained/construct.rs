@@ -1,6 +1,8 @@
 //! # Constructing a Llama pretrained
 use super::{
     CHECKPOINT,
+    DEFAULT_LLAMA_MODEL,
+    LLAMA_CATALOG_CONTRACT,
     LLAMA_KIT,
 };
 use crate::{
@@ -43,7 +45,9 @@ pub struct LlamaConstructConfig;
 impl TransformersLmDecoderKit for LlamaConstructConfig {
     type Config = LlamaContractConfig;
 
+    const CATALOG_CONTRACT: &'static str = LLAMA_CATALOG_CONTRACT;
     const CHECKPOINT: &'static str = CHECKPOINT;
+    const DEFAULT_MODEL: &'static str = DEFAULT_LLAMA_MODEL;
     const KIT: &'static str = LLAMA_KIT;
     const NAME: &'static str = "Llama";
 

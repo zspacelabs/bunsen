@@ -1,6 +1,8 @@
 //! # Constructing a Qwen3.5 pretrained
 use super::{
     CHECKPOINT,
+    DEFAULT_QWEN3_5_MODEL,
+    QWEN3_5_CATALOG_CONTRACT,
     QWEN3_5_KIT,
 };
 use crate::{
@@ -49,7 +51,9 @@ pub struct Qwen3_5ConstructConfig;
 impl TransformersLmDecoderKit for Qwen3_5ConstructConfig {
     type Config = Qwen3_5ContractConfig;
 
+    const CATALOG_CONTRACT: &'static str = QWEN3_5_CATALOG_CONTRACT;
     const CHECKPOINT: &'static str = CHECKPOINT;
+    const DEFAULT_MODEL: &'static str = DEFAULT_QWEN3_5_MODEL;
     const KIT: &'static str = QWEN3_5_KIT;
     const NAME: &'static str = "Qwen3.5";
 
