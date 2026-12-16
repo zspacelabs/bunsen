@@ -17,6 +17,12 @@ meta:
       - parameters
     llama:
       $kind: template_class
+      $resources:
+        checkpoint: $own
+        config: $own
+        tokenizer: $own
+        tokenizer_config: $own
+        generation_config: $own
       $probes:
         - $probe: generation_config
           $resource: generation_config
@@ -62,12 +68,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-2-7b-hf
         $revision: 01c7f73d771dfac7d292323805ebc428287df4f9
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -105,12 +105,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-2-7b-chat-hf
         $revision: f5db02db724555f92da89c216ac04704f23d4590
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -148,12 +142,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-2-13b-hf
         $revision: 5c31dfb671ce7cfe2d7bb7c04375e44c55e815b1
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -192,12 +180,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-2-13b-chat-hf
         $revision: a2cb7a712bb6e5e736ca7f8cd98167f81a0b5bd8
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -236,12 +218,6 @@ meta:
       $hub:
         $repo: meta-llama/Meta-Llama-3-8B
         $revision: 8cde5ca8380496c9a6cc7ef3a8b46a0372a1d920
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -281,12 +257,6 @@ meta:
       $hub:
         $repo: meta-llama/Meta-Llama-3-8B-Instruct
         $revision: 8afb486c1db24fe5011ec46dfbe5b5dccdb575c2
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -333,12 +303,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-3.1-8B
         $revision: d04e592bb4f6aa9cfee91e2e20afa771667e1d4b
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -385,12 +349,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-3.1-8B-Instruct
         $revision: 0e9e39f249a16976918f6564b8830bc894c89659
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -437,12 +395,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-3.2-1B
         $revision: 4e20de362430cd3b72f300e6b0f18e50e7166e08
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors
@@ -484,12 +436,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-3.2-1B-Instruct
         $revision: 9213176726f574b556790deb65791e0c5aa438b6
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors
@@ -531,12 +477,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-3.2-3B
         $revision: 13afe5124825b4f3751f836b40dafda64c1ed062
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -581,12 +521,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-3.2-3B-Instruct
         $revision: 0cb88a4f764b7a12671c53f0838cd831a0843b95
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -638,12 +572,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-Guard-3-1B
         $revision: acf7aafa60f0410f8f42b1fa35e077d705892029
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors
@@ -688,12 +616,6 @@ meta:
       $hub:
         $repo: meta-llama/Llama-Guard-3-8B
         $revision: 7327bd9f6efbbe6101dc6cc4736302b3cbb6e425
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -746,11 +668,6 @@ meta:
         $repo: meta-llama/Llama-3.2-11B-Vision
         $revision: 3f2e93603aaa5dd142f27d34b06dfa2b6e97b8be
       $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
         preprocessor_config: preprocessor_config
       checkpoint:
         $kind: resource
@@ -809,11 +726,6 @@ meta:
         $repo: meta-llama/Llama-3.2-11B-Vision-Instruct
         $revision: 9eb2daaa8597bf192a8b0e73f848f3a102794df5
       $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
         preprocessor_config: preprocessor_config
       checkpoint:
         $kind: resource

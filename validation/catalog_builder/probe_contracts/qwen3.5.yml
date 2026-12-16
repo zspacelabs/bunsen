@@ -16,6 +16,13 @@ qwen:
       - parameters
     qwen3.5-thinking:
       $kind: template_class
+      $resources:
+        checkpoint: $own
+        config: $own
+        tokenizer: $own
+        tokenizer_config: $own
+        generation_config: $own
+        chat_template: $own
       $probes:
         - $probe: generation_config
           $resource: generation_config
@@ -77,6 +84,12 @@ qwen:
                 min_p: 0.0
     qwen3.5-small:
       $kind: template_class
+      $resources:
+        checkpoint: $own
+        config: $own
+        tokenizer: $own
+        tokenizer_config: $own
+        chat_template: $own
       $probes:
         - $probe: generation_config
           $resource: generation_config
@@ -139,6 +152,11 @@ qwen:
     qwen3.5-base:
       $kind: template_class
       $description: "The Qwen3.5 base models: pretrained, no chat tuning."
+      $resources:
+        checkpoint: $own
+        config: $own
+        tokenizer: $own
+        tokenizer_config: $own
       $probes:
         - $probe: tokenizer_config
           $resource: tokenizer_config
@@ -162,12 +180,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-0.8B
         $revision: 2fc06364715b967f1860aea9cf38778875588b17
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        chat_template: chat_template
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -206,11 +218,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-0.8B-Base
         $revision: dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       $presets:
         $axes:
           thinking:
@@ -251,12 +258,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-2B
         $revision: 15852e8c16360a2fea060d615a32b45270f8a8fc
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        chat_template: chat_template
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -295,11 +296,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-2B-Base
         $revision: b1485b2fa6dfa1287294f269f5fb618e03d52d7c
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       $presets:
         $axes:
           thinking:
@@ -340,12 +336,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-4B
         $revision: 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        chat_template: chat_template
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -385,11 +375,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-4B-Base
         $revision: 1001bb4d826a52d1f399e183466143f4da7b741b
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       $presets:
         $axes:
           thinking:
@@ -431,12 +416,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-9B
         $revision: c202236235762e1c871ad0ccb60c8ee5ba337b9a
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        chat_template: chat_template
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -478,11 +457,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-9B-Base
         $revision: 68c46c4b3498877f3ef123c856ecfde50c39f404
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       $presets:
         $axes:
           thinking:
@@ -527,13 +501,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-27B
         $revision: fc05daec18b0a78c049392ed2e771dde82bdf654
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
-        chat_template: chat_template
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -585,13 +552,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-35B-A3B
         $revision: 2508b2437e382c605eb0fc52b83f5545960f6b4a
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
-        chat_template: chat_template
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -647,11 +607,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-35B-A3B-Base
         $revision: 0f0813072d2358973511097385626f21fcb6d422
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       $presets:
         $axes:
           thinking:
@@ -706,13 +661,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-122B-A10B
         $revision: dc4d348443bc740c68e2d77492492c11606384d5
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
-        chat_template: chat_template
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -792,13 +740,6 @@ qwen:
       $hub:
         $repo: Qwen/Qwen3.5-397B-A17B
         $revision: 8472618112abcbd45acbcdc58436aff4233c23f7
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
-        chat_template: chat_template
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json

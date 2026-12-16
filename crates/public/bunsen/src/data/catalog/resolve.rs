@@ -18,6 +18,7 @@ use crate::{
                 EntryKind,
                 Membership,
                 ProbeSpec,
+                ResourceBinding,
                 ResourceEntry,
                 ResourceSlot,
                 RevisionTable,
@@ -624,16 +625,21 @@ impl BunsenCatalogStack {
         // Bindings: the chain's, root first, then the build's. A resource
         // slot's lowest binding takes it; an argument's merges over the
         // ones above it.
-        let mut bound: BTreeMap<String, (&CatalogName, &CatalogRef)> = BTreeMap::new();
-        let mut given: BTreeMap<String, (&CatalogName, Value)> = BTreeMap::new();
-        let binders = chain
-            .iter()
-            .map(|l| (l.name, &l.class.resources, &l.class.args))
-            .chain([(name, &build.resources, &build.args)]);
-        for (owner, resources, args) in binders {
-            for (slot, resource) in resources {
-                bound.insert(slot.clone(), (owner, resource));
+        let mut bound: BTreeMap<String, (&CatalogName, ResourceBinding)> = BTreeMap::new();
+        for link in &chain {
+            for (slot, binding) in &link.class.resources {
+                bound.insert(slot.clone(), (link.name, binding.clone()));
             }
+        }
+        for (slot, resource) in &build.resources {
+            bound.insert(slot.clone(), (name, resource.clone().into()));
+        }
+        let mut given: BTreeMap<String, (&CatalogName, Value)> = BTreeMap::new();
+        let arg_binders = chain
+            .iter()
+            .map(|l| (l.name, &l.class.args))
+            .chain([(name, &build.args)]);
+        for (owner, args) in arg_binders {
             for (slot, value) in args {
                 let entry = given
                     .entry(slot.clone())
@@ -643,7 +649,7 @@ impl BunsenCatalogStack {
             }
         }
         let mut resources = BTreeMap::new();
-        for (slot, (owner, reference)) in &bound {
+        for (slot, (owner, binding)) in &bound {
             if let Err(e) = check_segment(slot) {
                 report(e);
                 continue;
@@ -657,7 +663,24 @@ impl BunsenCatalogStack {
                     ),
                 ));
             }
-            let resource = match self.check_dependency_target(owner, reference) {
+            let resource = match binding {
+                ResourceBinding::Resource(reference) => {
+                    self.check_dependency_target(owner, reference)
+                }
+                ResourceBinding::Own => match self.own_resource(name, slot) {
+                    Some(own) => Ok(own),
+                    // The build doesn't ship that file.
+                    None if spec.is_some_and(|s| s.optional) => continue,
+                    None => Err(catalog_error(
+                        CatalogRule::Dependency,
+                        format!(
+                            "its class `{owner}` binds the slot `{slot}` to its own resource, \
+                             and it has no resource `{slot}`"
+                        ),
+                    )),
+                },
+            };
+            let resource = match resource {
                 Ok(resource) => resource,
                 Err(e) => {
                     report(e);
@@ -901,6 +924,18 @@ impl BunsenCatalogStack {
                 ),
             ))
         }
+    }
+
+    /// The build `build`'s own resource of the slot `slot`'s name, which
+    /// [`OWN_RESOURCE`](crate::data::catalog::document::OWN_RESOURCE) binds
+    /// the slot to: its child, when it has one.
+    fn own_resource(
+        &self,
+        build: &CatalogName,
+        slot: &str,
+    ) -> Option<CatalogName> {
+        let own = build.child(slot).ok()?;
+        self.resource(&own).map(|_| own)
     }
 }
 
@@ -1555,6 +1590,63 @@ lab:
             json!({"layers": 4, "width": 8, "sizes": [1, 2]})
         );
         assert_eq!(z.args["geometry"].set_by, n("lab/j"));
+    }
+
+    /// A class binds a slot to each build's own resource of the slot's name
+    /// with `$own`: a build's own binding overrides it, a build with no such
+    /// resource leaves an optional slot unbound, and a required one is
+    /// refused.
+    #[test]
+    fn test_a_class_binds_each_builds_own_resource() {
+        let base = with_contracts(
+            r#"  kit:
+    $kind: contract
+    $description: "A kit's."
+    $resources:
+      checkpoint: { $format: [archive] }
+      config: { $format: [json], $optional: true }
+"#,
+        )
+        .unwrap();
+        let class = "k: { $kind: template_class, $description: \"K.\", $contract: kit, $resources: { checkpoint: $own, config: $own } }";
+        let checkpoint = |file: &str| {
+            format!(
+                "    checkpoint: {{ $kind: resource, $file: {file}.bin, $format: archive, $sources: [{{ $url: \"https://x/{file}\" }}] }}\n"
+            )
+        };
+        let stack = build_in(
+            &base,
+            &format!(
+                "{class}\n  x:\n    $kind: build\n    $description: \"X.\"\n    $template_class: k\n{}    config: {{ $kind: resource, $file: config.json, $format: json, $sources: [{{ $url: \"https://x/xc\" }}] }}\n  v:\n    $kind: build\n    $description: \"V.\"\n    $template_class: k\n{}  u:\n    $kind: build\n    $description: \"U.\"\n    $template_class: k\n    $resources: {{ config: c }}\n{}",
+                checkpoint("x"),
+                checkpoint("v"),
+                checkpoint("u"),
+            ),
+        )
+        .unwrap();
+        let x = stack.resolve_build(&n("lab/x")).unwrap();
+        assert_eq!(x.resources["checkpoint"].resource, n("lab/x/checkpoint"));
+        assert_eq!(x.resources["checkpoint"].set_by, n("lab/k"));
+        assert_eq!(x.resources["config"].resource, n("lab/x/config"));
+        let v = stack.resolve_build(&n("lab/v")).unwrap();
+        assert_eq!(v.resources["checkpoint"].resource, n("lab/v/checkpoint"));
+        assert!(!v.resources.contains_key("config"));
+        let u = stack.resolve_build(&n("lab/u")).unwrap();
+        assert_eq!(u.resources["config"].resource, n("lab/c"));
+        assert_eq!(u.resources["config"].set_by, n("lab/u"));
+
+        let err = build_in(
+            &base,
+            &format!("{class}\n  z: {{ $kind: build, $description: \"Z.\", $template_class: k }}"),
+        )
+        .unwrap_err();
+        assert!(
+            err.mentions(
+                "its class `lab/k` binds the slot `checkpoint` to its own resource, and it has \
+                 no resource `checkpoint`"
+            ),
+            "{err}"
+        );
     }
 
     /// A resource bound to a slot must have one of the slot's formats.

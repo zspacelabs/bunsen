@@ -28,7 +28,8 @@ and a kind:
   names its contract, binds the contract's slots to resources and arguments
   (a stated geometry, for a kit whose weights carry none), and carries its
   tags and presets. A **template class** is what builds of one family
-  share, and a build's presets fold down its chain.
+  share, down to the slots each build binds to a file of its own
+  (`checkpoint: $own`), and a build's presets fold down its chain.
 - a **resource** is one artifact: a file, a sharded checkpoint (its index
   and shards), or a templated set of numbered files, a dataset's shards. Its
   sources are places (`$hub`, `$base_url`, `$local_dir`) or URLs.

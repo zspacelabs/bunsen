@@ -1,6 +1,9 @@
 //! [`CatalogLayerBuilder`]: a catalog layer built from its source.
 
-use alloc::collections::BTreeMap;
+use alloc::collections::{
+    BTreeMap,
+    BTreeSet,
+};
 
 use bunsen_fetch::sha256_of_bytes;
 use icu_locale::{
@@ -23,7 +26,12 @@ use crate::{
             BunsenCatalogStack,
             CatalogErrorExt,
             CatalogName,
-            document::OrderedNode,
+            CatalogRef,
+            document::{
+                OWN_RESOURCE,
+                OrderedNode,
+                ResourceBinding,
+            },
         },
         resources::hub::{
             HubEntry,
@@ -95,7 +103,9 @@ const COMMON: &str = "$common";
 ///   its template class's: the nearest in the class's chain that states any,
 ///   which the layer keeps (a tool probes a build of the class with them). A
 ///   class's probe of a slot the build binds no resource to is skipped: the
-///   build doesn't ship that file.
+///   build doesn't ship that file. A build binds a slot in its own
+///   `$resources`, or through its class chain's `$own`
+///   ([`OWN_RESOURCE`](crate::data::catalog::document::OWN_RESOURCE)).
 pub struct CatalogLayerBuilder<'a> {
     remote: &'a dyn CatalogRemote,
     /// The layers below, where a build's template class is looked up when
@@ -115,12 +125,150 @@ pub struct CatalogLayerBuilder<'a> {
 struct PendingBuild {
     path: Vec<String>,
     probes: Vec<ProbeSpec>,
-    /// The template class it names, when it states no probes of its own:
-    /// its probes are the class's.
+    /// The template class it names.
     class: Option<String>,
     /// Whether its probes are its class's: one of a slot it binds no
     /// resource to is skipped (the file is one this build doesn't ship).
     from_class: bool,
+    /// The slots its class chain binds to its own resource of the slot's
+    /// name ([`OWN_RESOURCE`]).
+    own_slots: BTreeSet<String>,
+}
+
+impl PendingBuild {
+    /// Whether it binds a resource to `slot`: itself, or through its class
+    /// chain's [`OWN_RESOURCE`] when it has a resource of the slot's name.
+    fn binds(
+        &self,
+        root: &OrderedNode,
+        slot: &str,
+    ) -> bool {
+        let Some(node) = root.at(&self.path) else {
+            return false;
+        };
+        node.get("$resources").and_then(|r| r.get(slot)).is_some()
+            || (self.own_slots.contains(slot)
+                && node.get(slot).is_some_and(|r| r.kind() == Some("resource")))
+    }
+}
+
+/// What a build's template-class chain gives the builder.
+#[derive(Debug, Default)]
+struct ClassShare {
+    /// The probes of the nearest class that states any.
+    probes: Option<Vec<ProbeSpec>>,
+    /// Each slot the chain binds, by its nearest class's binding: whether
+    /// to the build's own resource ([`OWN_RESOURCE`]).
+    bound: BTreeMap<String, bool>,
+}
+
+impl ClassShare {
+    /// Takes one class's bindings of the slots no nearer class binds:
+    /// each slot, and whether to the build's own resource.
+    fn bind(
+        &mut self,
+        bindings: impl IntoIterator<Item = (String, bool)>,
+    ) {
+        for (slot, own) in bindings {
+            self.bound.entry(slot).or_insert(own);
+        }
+    }
+
+    /// What the chain of the class `class` names from the build at `build`
+    /// gives it: the probes of the nearest class that states any, and each
+    /// slot's nearest binding. A class is looked up from the build's scope
+    /// outward, in `root`, else in `base`.
+    fn read(
+        root: &OrderedNode,
+        build: &[String],
+        class: &str,
+        base: Option<&BunsenCatalogStack>,
+    ) -> Result<Self, String> {
+        let mut share = Self::default();
+        let mut scope = build[..build.len().saturating_sub(1)].to_vec();
+        let mut reference = class.to_string();
+        // A chain is short; a cycle is the stack's to refuse.
+        for _ in 0..64 {
+            let Some((path, node)) = find_class(root, &scope, &reference) else {
+                share.read_base(base, &scope, &reference);
+                return Ok(share);
+            };
+            let bindings = match node.get("$resources") {
+                Some(OrderedNode::Map(slots)) => slots
+                    .iter()
+                    .map(|(slot, binding)| {
+                        let own = matches!(
+                            binding,
+                            OrderedNode::Scalar(Value::String(b)) if b == OWN_RESOURCE
+                        );
+                        (slot.clone(), own)
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            };
+            if share.probes.is_none() {
+                share.probes = node
+                    .get("$probes")
+                    .map(|probes| read_probes(&probes.clone().into_value()))
+                    .transpose()
+                    .map_err(|e| format!("`{}`: `$probes`: {e}", path.join("/")))?;
+            }
+            share.bind(bindings);
+            match node.string_opt("$base") {
+                Ok(Some(next)) => {
+                    scope = path[..path.len() - 1].to_vec();
+                    reference = next;
+                }
+                _ => return Ok(share),
+            }
+        }
+        Ok(share)
+    }
+
+    /// Takes the chain of the class `reference` names from `scope`, in `base`,
+    /// from `scope` outward; nothing when `base` has no such class.
+    fn read_base(
+        &mut self,
+        base: Option<&BunsenCatalogStack>,
+        scope: &[String],
+        reference: &str,
+    ) {
+        let Some(stack) = base else {
+            return;
+        };
+        let reference = reference.trim_start_matches('/');
+        let chain = (0..=scope.len()).rev().find_map(|depth| {
+            let mut name = scope[..depth].join("/");
+            if !name.is_empty() {
+                name.push('/');
+            }
+            name.push_str(reference);
+            let name = CatalogName::parse(&name).ok()?;
+            stack
+                .template_chain(&name, Some(&CatalogRef::absolute(name.clone())))
+                .ok()
+        });
+        for link in chain.into_iter().flatten().rev() {
+            if self.probes.is_none() && !link.class.probes.is_empty() {
+                self.probes = Some(link.class.probes.clone());
+            }
+            self.bind(
+                link.class
+                    .resources
+                    .iter()
+                    .map(|(slot, binding)| (slot.clone(), *binding == ResourceBinding::Own)),
+            );
+        }
+    }
+
+    /// The slots bound to the build's own resource.
+    fn own_slots(&self) -> BTreeSet<String> {
+        self.bound
+            .iter()
+            .filter(|(_, own)| **own)
+            .map(|(slot, _)| slot.clone())
+            .collect()
+    }
 }
 
 impl<'a> CatalogLayerBuilder<'a> {
@@ -141,7 +289,7 @@ impl<'a> CatalogLayerBuilder<'a> {
     }
 
     /// The builder, over the layers `base`: a build whose template class
-    /// isn't in its source takes the class's probes from there.
+    /// isn't in its source takes the class's probes and bindings from there.
     pub fn with_base(
         mut self,
         base: &'a BunsenCatalogStack,
@@ -226,9 +374,13 @@ impl<'a> CatalogLayerBuilder<'a> {
         let mut pending = Vec::new();
         expand_builds(&mut source, &mut Vec::new(), &mut pending)?;
         for build in &mut pending {
-            if let Some(class) = build.class.take() {
-                build.probes = class_probes(&source, &build.path, &class, self.base)
+            if let Some(class) = &build.class {
+                let share = ClassShare::read(&source, &build.path, class, self.base)
                     .map_err(|e| format!("{}: {e}", build.path.join("/")))?;
+                build.own_slots = share.own_slots();
+                if build.from_class {
+                    build.probes = share.probes.unwrap_or_default();
+                }
             }
         }
         self.fill_resources(&mut source, &mut Vec::new())?;
@@ -506,12 +658,12 @@ impl<'a> CatalogLayerBuilder<'a> {
         if !pending.probes.is_empty() {
             let probes = builtin_probes();
             for spec in &pending.probes {
-                if pending.from_class && !binds(root, &pending.path, &spec.slot) {
+                if pending.from_class && !pending.binds(root, &spec.slot) {
                     continue;
                 }
                 let at = format!("the {} probe of `{}`", spec.probe, spec.slot);
                 let bytes = self
-                    .slot_bytes(root, &pending.path, &spec.slot)
+                    .slot_bytes(root, pending, &spec.slot)
                     .map_err(|e| format!("{at}: {e}"))?;
                 let probe: &dyn Probe = probes
                     .iter()
@@ -570,25 +722,43 @@ impl<'a> CatalogLayerBuilder<'a> {
         Ok(())
     }
 
-    /// The bytes of the resource a build binds to `slot`.
+    /// The bytes of the resource a build binds to `slot`, itself or through
+    /// its class chain's [`OWN_RESOURCE`].
     fn slot_bytes(
         &mut self,
         root: &OrderedNode,
-        build_path: &[String],
+        pending: &PendingBuild,
         slot: &str,
     ) -> Result<Vec<u8>, String> {
-        let build = root.at(build_path).ok_or("the build is gone")?;
+        let build = root.at(&pending.path).ok_or("the build is gone")?;
         let reference = build
             .get("$resources")
             .and_then(|r| r.get(slot))
             .and_then(|r| match r {
                 OrderedNode::Scalar(Value::String(s)) => Some(s.clone()),
                 _ => None,
-            })
-            .ok_or_else(|| format!("the build binds no resource to the slot `{slot}`"))?;
-        let path = resolve_in_layer(root, build_path, &reference).ok_or_else(|| {
-            format!("`{reference}` names no resource in this layer, from the build")
-        })?;
+            });
+        let path = match reference {
+            Some(reference) => {
+                resolve_in_layer(root, &pending.path, &reference).ok_or_else(|| {
+                    format!("`{reference}` names no resource in this layer, from the build")
+                })?
+            }
+            None if pending.own_slots.contains(slot) => {
+                let mut path = pending.path.clone();
+                path.push(slot.to_string());
+                root.at(&path)
+                    .filter(|n| n.kind() == Some("resource"))
+                    .ok_or_else(|| {
+                        format!(
+                            "its class binds the slot `{slot}` to its own resource, and it has no \
+                             resource `{slot}`"
+                        )
+                    })?;
+                path
+            }
+            None => return Err(format!("the build binds no resource to the slot `{slot}`")),
+        };
         let key = path.join("/");
         if let Some(bytes) = self.fetched.get(&key) {
             return Ok(bytes.clone());
@@ -599,7 +769,7 @@ impl<'a> CatalogLayerBuilder<'a> {
             .map_err(|e| e.problem_message())?;
         let sources = sources_of(resource)?;
         let url = first_url(&sources, hub_of(&sources)?.as_ref(), file)
-            .ok_or_else(|| format!("`{reference}` has no URL to fetch"))?;
+            .ok_or_else(|| format!("`{key}` has no URL to fetch"))?;
         let bytes = self.remote.get(&url).map_err(|e| e.to_string())?;
         self.fetched.insert(key, bytes.clone());
         Ok(bytes)
@@ -662,24 +832,20 @@ fn expand_builds(
                      revisions` writes it"
                 ));
             }
-            let (probes, class) = match child.take("$probes") {
-                Some(probes) => (
-                    read_probes(&probes.clone().into_value())
-                        .map_err(|e| format!("{at}: `$probes`: {e}"))?,
-                    None,
-                ),
-                None => (
-                    Vec::new(),
-                    child
-                        .string_opt("$template_class")
-                        .map_err(|e| format!("{at}: {}", e.problem_message()))?,
-                ),
-            };
+            let probes = child
+                .take("$probes")
+                .map(|probes| read_probes(&probes.into_value()))
+                .transpose()
+                .map_err(|e| format!("{at}: `$probes`: {e}"))?;
+            let class = child
+                .string_opt("$template_class")
+                .map_err(|e| format!("{at}: {}", e.problem_message()))?;
             pending.push(PendingBuild {
                 path: path.clone(),
-                probes,
-                from_class: class.is_some(),
+                from_class: probes.is_none(),
+                probes: probes.unwrap_or_default(),
                 class,
+                own_slots: BTreeSet::new(),
             });
         }
         expand_builds(child, path, pending)?;
@@ -690,49 +856,6 @@ fn expand_builds(
 
 fn read_probes(value: &Value) -> Result<Vec<ProbeSpec>, String> {
     serde_json::from_value(value.clone()).map_err(|e| e.to_string())
-}
-
-/// Whether the build at `build` binds a resource to `slot`.
-fn binds(
-    root: &OrderedNode,
-    build: &[String],
-    slot: &str,
-) -> bool {
-    root.at(build)
-        .and_then(|b| b.get("$resources"))
-        .and_then(|r| r.get(slot))
-        .is_some()
-}
-
-/// The probes of the class `class` names from the build at `build`: those of
-/// the nearest class in its chain that states any. A class is looked up from
-/// the build's scope outward, in `root`, else in `base`.
-fn class_probes(
-    root: &OrderedNode,
-    build: &[String],
-    class: &str,
-    base: Option<&BunsenCatalogStack>,
-) -> Result<Vec<ProbeSpec>, String> {
-    let mut scope = build[..build.len().saturating_sub(1)].to_vec();
-    let mut reference = class.to_string();
-    // A chain is short; a cycle is the stack's to refuse.
-    for _ in 0..64 {
-        let Some((path, node)) = find_class(root, &scope, &reference) else {
-            return Ok(base_class_probes(base, &scope, &reference));
-        };
-        if let Some(probes) = node.get("$probes") {
-            return read_probes(&probes.clone().into_value())
-                .map_err(|e| format!("`{}`: `$probes`: {e}", path.join("/")));
-        }
-        match node.string_opt("$base") {
-            Ok(Some(next)) => {
-                scope = path[..path.len() - 1].to_vec();
-                reference = next;
-            }
-            _ => return Ok(Vec::new()),
-        }
-    }
-    Ok(Vec::new())
 }
 
 /// The template class `reference` names from `scope`, in `root`: its path
@@ -754,32 +877,6 @@ fn find_class<'n>(
             .filter(|node| node.kind() == Some("template_class"))
             .map(|node| (path, node))
     })
-}
-
-/// The probes of the class `reference` names from `scope`, in `base`, from
-/// `scope` outward; none when `base` has no such class.
-fn base_class_probes(
-    base: Option<&BunsenCatalogStack>,
-    scope: &[String],
-    reference: &str,
-) -> Vec<ProbeSpec> {
-    let Some(stack) = base else {
-        return Vec::new();
-    };
-    let reference = reference.trim_start_matches('/');
-    (0..=scope.len())
-        .rev()
-        .find_map(|depth| {
-            let mut name = scope[..depth].join("/");
-            if !name.is_empty() {
-                name.push('/');
-            }
-            name.push_str(reference);
-            let name = CatalogName::parse(&name).ok()?;
-            stack.resolve_template_class(&name).ok()
-        })
-        .map(|class| class.probes)
-        .unwrap_or_default()
 }
 
 fn hub_repo(value: &Value) -> Result<HubRepo, String> {
@@ -1146,6 +1243,52 @@ o:
         // Without the layers below, the class has no probes to run.
         let bare = build(&fake(), &source).unwrap();
         assert_ne!(value(&bare, "o/m/$presets"), value(&own, "o/m/$presets"));
+    }
+
+    /// A class that binds a slot to each build's own resource (`$own`) binds
+    /// it for its probes: in the source, or in the layers below. Unbound, or
+    /// `$own` with no such resource, the class's probe of it is skipped.
+    #[test]
+    fn test_a_class_binds_the_builds_own_resource() {
+        let own = build(&fake(), &layer()).unwrap();
+        let unbound = class_layer().replace(
+            "$resources: { checkpoint: checkpoint, config: config, generation_config: generation_config, vocabulary: vocabulary }",
+            "$resources: { checkpoint: checkpoint, config: config, vocabulary: vocabulary }",
+        );
+        assert_ne!(unbound, class_layer());
+        let skipped = build(&fake(), &unbound).unwrap();
+        assert_ne!(value(&skipped, "o/m/$presets"), value(&own, "o/m/$presets"));
+
+        let bound = unbound
+            .replace(
+                "    $base: root\n",
+                "    $base: root\n    $resources: { generation_config: $own, tokenizer_config: $own }\n",
+            )
+            .replace(
+                "  vocabulary:\n",
+                "      - { $probe: chat_template, $resource: tokenizer_config, $into: [$common] }\n  vocabulary:\n",
+            );
+        assert_ne!(bound, unbound);
+        let built = build(&fake(), &bound).unwrap();
+        assert_eq!(value(&built, "o/m/$presets"), value(&own, "o/m/$presets"));
+        assert_eq!(value(&built, "o/c/$resources/generation_config"), "$own");
+
+        let mut base = crate::data::catalog::testing::fixtures::example_stack().unwrap();
+        base.push_yaml(
+            "base",
+            "o:\n  $kind: namespace\n  $description: O.\n  c:\n    $kind: template_class\n    $description: C.\n    $resources: { generation_config: $own }\n    $probes:\n      - { $probe: generation_config, $resource: generation_config, $into: [$common, thinking] }\n",
+        )
+        .unwrap();
+        let source = unbound.replace(
+            "  root: { $kind: template_class, $description: Root. }\n  c:\n    $kind: template_class\n    $description: C.\n    $base: root\n    $probes:\n      - { $probe: generation_config, $resource: generation_config, $into: [$common, thinking] }\n",
+            "",
+        );
+        assert_ne!(source, unbound);
+        let below = CatalogLayerBuilder::new(&fake(), false)
+            .with_base(&base)
+            .build(OrderedNode::from_yaml(&source).unwrap(), None)
+            .unwrap();
+        assert_eq!(value(&below, "o/m/$presets"), value(&own, "o/m/$presets"));
     }
 
     /// A build's `$revisions` passes through, its `$branches` stripped; a

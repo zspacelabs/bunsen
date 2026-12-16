@@ -40,6 +40,13 @@ qwen:
           $resource: chat_template
           $into:
             - $common
+      $resources:
+        chat_template: $own
+        checkpoint: $own
+        config: $own
+        generation_config: $own
+        tokenizer: $own
+        tokenizer_config: $own
       instruct: true
       reasoning: true
       $presets:
@@ -101,6 +108,12 @@ qwen:
           $resource: chat_template
           $into:
             - $common
+      $resources:
+        chat_template: $own
+        checkpoint: $own
+        config: $own
+        tokenizer: $own
+        tokenizer_config: $own
       instruct: true
       reasoning: true
       $presets:
@@ -148,6 +161,11 @@ qwen:
           $resource: tokenizer_config
           $into:
             - $common
+      $resources:
+        checkpoint: $own
+        config: $own
+        tokenizer: $own
+        tokenizer_config: $own
     qwen3.5-0.8b:
       $kind: build
       $description: "Qwen3.5-0.8B: thinking and non-thinking chat (its text model)."
@@ -155,12 +173,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-0.8B
       $contract: qwen3.5-lm
-      $resources:
-        chat_template: chat_template
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       language:
         - en
         - zh
@@ -235,11 +247,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
       $contract: qwen3.5-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -312,12 +319,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-2B
       $contract: qwen3.5-lm
-      $resources:
-        chat_template: chat_template
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       language:
         - en
         - zh
@@ -392,11 +393,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-2B-Base
       $contract: qwen3.5-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -469,12 +465,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-4B
       $contract: qwen3.5-lm
-      $resources:
-        chat_template: chat_template
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       language:
         - en
         - zh
@@ -552,11 +542,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-4B-Base
       $contract: qwen3.5-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -632,12 +617,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-9B
       $contract: qwen3.5-lm
-      $resources:
-        chat_template: chat_template
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       language:
         - en
         - zh
@@ -721,11 +700,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-9B-Base
       $contract: qwen3.5-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -808,13 +782,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-27B
       $contract: qwen3.5-lm
-      $resources:
-        chat_template: chat_template
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       language:
         - en
         - zh
@@ -935,13 +902,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-35B-A3B
       $contract: qwen3.5-lm
-      $resources:
-        chat_template: chat_template
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       language:
         - en
         - zh
@@ -1070,11 +1030,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-35B-A3B-Base
       $contract: qwen3.5-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -1187,13 +1142,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-122B-A10B
       $contract: qwen3.5-lm
-      $resources:
-        chat_template: chat_template
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       language:
         - en
         - zh
@@ -1398,13 +1346,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3.5-397B-A17B
       $contract: qwen3.5-lm
-      $resources:
-        chat_template: chat_template
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       language:
         - en
         - zh

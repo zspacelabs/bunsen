@@ -24,6 +24,11 @@ allenai:
           $resource: config
           $into:
             - $common
+      $resources:
+        checkpoint: $own
+        config: $own
+        tokenizer: $own
+        tokenizer_config: $own
       instruct: false
       reasoning: false
       $presets:
@@ -42,11 +47,6 @@ allenai:
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/olmicro-275m-base
       $contract: olmicro-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       $revisions:
         $repo: allenai/olmicro-275m-base
         $at:
@@ -319,11 +319,6 @@ allenai:
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/olmicro-450m-base
       $contract: olmicro-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       $revisions:
         $repo: allenai/olmicro-450m-base
         $at:
@@ -614,11 +609,6 @@ allenai:
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/olmicro-810m-base
       $contract: olmicro-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       $revisions:
         $repo: allenai/olmicro-810m-base
         $at:
@@ -979,11 +969,6 @@ allenai:
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/olmicro-1.4b-base
       $contract: olmicro-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       $revisions:
         $repo: allenai/olmicro-1.4b-base
         $at:
@@ -1371,11 +1356,6 @@ allenai:
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/olmicro-2.7b-base
       $contract: olmicro-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       $revisions:
         $repo: allenai/olmicro-2.7b-base
         $at:
@@ -2085,6 +2065,12 @@ allenai:
           $resource: generation_config
           $into:
             - $common
+      $resources:
+        checkpoint: $own
+        config: $own
+        generation_config: $own
+        tokenizer: $own
+        tokenizer_config: $own
       reasoning: false
       $presets:
         $axes:
@@ -2116,12 +2102,6 @@ allenai:
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0924
       $contract: olmoe-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       $revisions:
         $repo: allenai/OLMoE-1B-7B-0924
         $at:
@@ -2447,12 +2427,6 @@ allenai:
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0924-SFT
       $contract: olmoe-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       $revisions:
         $repo: allenai/OLMoE-1B-7B-0924-SFT
         $at:
@@ -2539,12 +2513,6 @@ allenai:
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0924-Instruct
       $contract: olmoe-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       $revisions:
         $repo: allenai/OLMoE-1B-7B-0924-Instruct
         $at:
@@ -2635,12 +2603,6 @@ allenai:
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0125
       $contract: olmoe-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       $revisions:
         $repo: allenai/OLMoE-1B-7B-0125
         $at:
@@ -2747,12 +2709,6 @@ allenai:
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0125-DPO
       $contract: olmoe-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -2834,12 +2790,6 @@ allenai:
       $license: Apache-2.0
       $origin: https://huggingface.co/allenai/OLMoE-1B-7B-0125-Instruct
       $contract: olmoe-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       $revisions:
         $repo: allenai/OLMoE-1B-7B-0125-Instruct
         $at:
