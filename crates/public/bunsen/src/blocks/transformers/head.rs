@@ -80,6 +80,11 @@ pub struct LmHeadConfig {
     /// cannot hold it in one buffer.
     #[config(default = "None")]
     pub chunk_rows: Option<usize>,
+
+    /// The initializer of a projection of its own, its weight and bias:
+    /// [`LM_HEAD_PROJECTION_INIT`] by default.
+    #[config(default = "LM_HEAD_PROJECTION_INIT")]
+    pub initializer: Initializer,
 }
 
 impl LmHeadMeta for LmHeadConfig {
@@ -92,16 +97,17 @@ impl LmHeadMeta for LmHeadConfig {
     }
 }
 
-/// The initializer of a head's own projection: burn's `Linear`'s, Kaiming
-/// uniform with a gain of `1 / √3`.
-const PROJECTION_INIT: Initializer = Initializer::KaimingUniform {
+/// The default initializer of a head's own projection
+/// ([`LmHeadConfig::initializer`]): burn's `Linear`'s, Kaiming uniform with a
+/// gain of `1 / √3`.
+pub const LM_HEAD_PROJECTION_INIT: Initializer = Initializer::KaimingUniform {
     gain: 0.577_350_269_189_625_8,
     fan_out_only: false,
 };
 
 impl LmHeadConfig {
-    /// A projection of its own, drawn as burn's `Linear` draws its weight and
-    /// bias.
+    /// A projection of its own, its weight and bias drawn from
+    /// [`initializer`](Self::initializer).
     fn projection(
         &self,
         device: &Device,
@@ -109,10 +115,10 @@ impl LmHeadConfig {
         Ok(LmProjection {
             weight: TokenTableConfig::new(self.n_rows, self.d_model)
                 .with_chunk_rows(self.chunk_rows)
-                .with_initializer(PROJECTION_INIT)
+                .with_initializer(self.initializer.clone())
                 .try_init(device)?,
             bias: self.bias.then(|| {
-                PROJECTION_INIT.init_with(
+                self.initializer.init_with(
                     [self.n_rows],
                     Some(self.d_model),
                     Some(self.n_rows),

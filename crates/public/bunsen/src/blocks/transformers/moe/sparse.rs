@@ -452,7 +452,7 @@ mod tests {
                     ToyFixture::load(testdata!(format!("{file}.safetensors")), &device);
                 let mut moe: SparseMoe = SparseMoeConfig::new(
                     TopKRouterConfig::new(width, 8, 2).with_norm_top_k(norm_top_k),
-                    ExpertStackConfig::new(8, width, 16).with_experts_per_group(per_group),
+                    ExpertStackConfig::new(8, width, 16).with_chunk_rows(per_group),
                 )
                 .with_shared(shared.map(|hidden| SharedExpertConfig::new(hidden).with_gated(true)))
                 .init(&device);

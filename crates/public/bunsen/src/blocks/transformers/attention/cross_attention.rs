@@ -11,7 +11,9 @@
 //! tokens with grouped-query heads, per-head RMS norms on the queries and
 //! keys, and no rotary embedding; a text token sees only the tiles of the
 //! images before it, and one that sees none attends to every image token
-//! ([`BlindQuery::AllKeys`]).
+//! ([`BlindQuery::AllKeys`]) and takes no feed-forward update
+//! ([`CrossAttentionConfig::blind_feed_forward`] false; `transformers`'
+//! `full_text_row_masked_out_mask`).
 
 use burn::{
     Tensor,
@@ -138,6 +140,12 @@ pub struct CrossAttentionConfig {
     #[config(default = "BlindQuery::Silent")]
     pub blind_query: BlindQuery,
 
+    /// Whether a query that sees no source token takes its decoder block's
+    /// feed-forward update; `false`, the update is zeroed, and the query
+    /// leaves the feed-forward sublayer as it entered.
+    #[config(default = false)]
+    pub blind_feed_forward: bool,
+
     /// The widening the softmax runs in
     /// ([`ScaledDotProductAttentionOptions::softmax_widening`]).
     #[config(default = "Widening::NONE")]
@@ -189,6 +197,7 @@ impl CrossAttentionConfig {
             n_kv_heads: self.n_kv_heads,
             head_dim,
             blind_query: self.blind_query,
+            blind_feed_forward: self.blind_feed_forward,
             softmax_widening: self.softmax_widening,
             c_q: linear(self.d_model, self.n_heads * head_dim),
             q_norm: norm()?,
@@ -241,6 +250,11 @@ pub struct CrossAttention {
     /// What a query that sees no source token attends to.
     #[module(skip)]
     pub blind_query: BlindQuery,
+
+    /// Whether a query that sees no source token takes its decoder block's
+    /// feed-forward update.
+    #[module(skip)]
+    pub blind_feed_forward: bool,
 
     /// The widening the softmax runs in.
     #[module(skip)]

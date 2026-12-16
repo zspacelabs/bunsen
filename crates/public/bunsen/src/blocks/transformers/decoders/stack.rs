@@ -1387,6 +1387,7 @@ mod tests {
         nn::norm::RmsNormConfig,
         tensor::{
             Distribution,
+            TensorData,
             Tolerance,
         },
     };
@@ -1396,9 +1397,15 @@ mod tests {
     use crate::{
         blocks::{
             mlp::BunsenGatedMlpConfig,
-            transformers::attention::csa::{
-                AttentionMask,
-                CausalSelfAttentionConfig,
+            transformers::attention::{
+                cross_attention::{
+                    BlindQuery,
+                    CrossAttentionConfig,
+                },
+                csa::{
+                    AttentionMask,
+                    CausalSelfAttentionConfig,
+                },
             },
         },
         errors::testing::ErrorMatcher,
@@ -1973,30 +1980,79 @@ mod tests {
 
     /// A gated cross-attention layer, Mllama's shape: queries that see no
     /// source token attend to all of it.
-    fn cross_layer() -> CausalDecoderBlockConfig {
+    /// A cross-attention layer: a blind query attends to every source
+    /// token, and takes the feed-forward update with `blind_feed_forward`.
+    fn cross_layer(blind_feed_forward: bool) -> CausalDecoderBlockConfig {
         CausalDecoderBlockConfig::new(
-            crate::blocks::transformers::attention::cross_attention::CrossAttentionConfig::new(
-                4, 2, 16,
-            )
-            .with_head_dim(Some(8))
-            .with_blind_query(
-                crate::blocks::transformers::attention::cross_attention::BlindQuery::AllKeys,
-            )
-            .into(),
+            CrossAttentionConfig::new(4, 2, 16)
+                .with_head_dim(Some(8))
+                .with_blind_query(BlindQuery::AllKeys)
+                .with_blind_feed_forward(blind_feed_forward)
+                .into(),
             BunsenGatedMlpConfig::new(16, 32).into(),
         )
         .with_tanh_gate(Some(0.5))
     }
 
-    /// Self, cross, self, cross, self.
+    /// Self, cross, self, cross, self; a blind query takes no feed-forward
+    /// update.
     fn crossed() -> DecoderStackStructureConfig {
+        crossed_with(false)
+    }
+
+    /// Self, cross, self, cross, self; a blind query takes the
+    /// feed-forward update with `blind_feed_forward`.
+    fn crossed_with(blind_feed_forward: bool) -> DecoderStackStructureConfig {
         PatternedStackConfig::new(
-            vec![layer(None), cross_layer()],
+            vec![layer(None), cross_layer(blind_feed_forward)],
             vec![0, 1, 0, 1, 0],
             BunsenNormalizationConfig::Rms(RmsNormConfig::new(0)),
             RotaryEmbeddingConfig::new(0, 8),
         )
         .to_structure()
+    }
+
+    /// A query that sees no source token attends to every one
+    /// ([`BlindQuery::AllKeys`]); with `blind_feed_forward` it takes its
+    /// cross layers' feed-forward update too, and leaves the stack as a query
+    /// that sees every source token does; without it, it does not.
+    #[test]
+    #[serial]
+    fn test_blind_feed_forward() {
+        let device = cpu_device();
+        let x: Tensor<3> = seeded_tensor(21, [1, 1, 16], Distribution::Default, &device);
+        let source: Tensor<3> = seeded_tensor(22, [1, 5, 16], Distribution::Default, &device);
+        let blind =
+            Tensor::<3, Bool>::from_data(TensorData::new(vec![false; 5], [1, 1, 5]), &device);
+        for blind_feed_forward in [true, false] {
+            let stack: DecoderStack = crossed_with(blind_feed_forward).init(&device);
+            let r_emb = stack.rotary(1, &device);
+            let run = |visible: Option<Tensor<3, Bool>>| {
+                stack.forward_with_caches(
+                    x.clone(),
+                    &r_emb,
+                    None,
+                    None,
+                    DecoderStackSides {
+                        cross: CrossSides {
+                            states: Some(source.clone()),
+                            visible,
+                        },
+                        ..Default::default()
+                    },
+                )
+            };
+            let (unseen, seen) = (run(Some(blind.clone())), run(None));
+            let gap = (unseen.clone() - seen.clone())
+                .abs()
+                .max()
+                .into_scalar::<f32>();
+            if blind_feed_forward {
+                assert_tensors_close(&unseen, &seen, Tolerance::default());
+            } else {
+                assert!(gap > 1e-3, "the feed-forward update dropped: {gap}");
+            }
+        }
     }
 
     /// The cross-attention layers take the cross slots in order, and no KV
