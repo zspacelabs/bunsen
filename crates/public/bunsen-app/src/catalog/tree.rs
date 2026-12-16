@@ -177,6 +177,9 @@ fn tree_line(
             }
         }
         CatalogEntry::Contract(c) => {
+            if let Some(base) = &c.base {
+                parts.push(format!("extends {}", base.path()));
+            }
             let resources: Vec<&str> = c.resources.keys().map(String::as_str).collect();
             let args: Vec<&str> = c.args.keys().map(String::as_str).collect();
             if !resources.is_empty() {

@@ -1362,6 +1362,118 @@ lab:
         );
     }
 
+    /// The `variants` catalog with `contracts` (YAML at the indent of
+    /// `$contracts`' entries) among its contracts.
+    fn with_contracts(contracts: &str) -> BunsenResult<BunsenCatalogStack> {
+        let mut stack = BunsenCatalogStack::new();
+        stack.push_yaml(
+            "base",
+            &VARIANTS.replace("$contracts:\n", &format!("$contracts:\n{contracts}")),
+        )?;
+        Ok(stack)
+    }
+
+    /// A contract that extends an abstract one with `$base` has its slots
+    /// under its own name: a build of it binds both, and is among the
+    /// base's builds.
+    #[test]
+    fn test_a_contract_extends_its_base() {
+        let base = with_contracts(
+            r#"  shared:
+    $kind: contract
+    $abstract: true
+    $description: "Shared."
+    $resources: { config: { $format: [json] } }
+  kit:
+    $kind: contract
+    $base: shared
+    $description: "A kit's."
+    $resources: { checkpoint: { $format: [safetensors, archive] } }
+"#,
+        )
+        .unwrap();
+        assert_eq!(
+            base.contract_lineage(&n("$contracts/kit"))
+                .into_iter()
+                .map(|(name, _)| name)
+                .collect::<Vec<_>>(),
+            [n("$contracts/shared"), n("$contracts/kit")]
+        );
+        assert_eq!(
+            base.contract_variants(&n("$contracts/shared")),
+            [n("$contracts/kit")]
+        );
+        let stack = build_in(
+            &base,
+            "x: { $kind: build, $description: \"X.\", $contract: kit, $resources: { checkpoint: w, config: c } }",
+        )
+        .unwrap();
+        let x = stack.resolve_build(&n("lab/x")).unwrap();
+        assert_eq!(x.contract, Some(n("$contracts/kit")));
+        assert_eq!(x.tag("contract"), Some(&json!("kit")));
+        assert_eq!(x.resources["config"].resource, n("lab/c"));
+        assert_eq!(
+            stack.builds_of_contract(&n("$contracts/shared")),
+            [n("lab/x")]
+        );
+        let missing = build_in(
+            &base,
+            "z: { $kind: build, $description: \"Z.\", $contract: kit, $resources: { checkpoint: w } }",
+        )
+        .unwrap_err();
+        assert!(missing.mentions("`config`"), "{missing}");
+    }
+
+    /// A `$base` is an abstract top-level contract's, it doesn't loop, and
+    /// the contract extending it only adds slots.
+    #[test]
+    fn test_a_base_is_checked() {
+        let refused = |contracts: &str, says: &str| {
+            let err = with_contracts(contracts).unwrap_err();
+            assert!(err.mentions(says), "{err}");
+        };
+        refused(
+            r#"  plain: { $kind: contract, $description: "Plain." }
+  kit: { $kind: contract, $base: plain, $description: "A kit's." }
+"#,
+            "its base `plain` is not abstract",
+        );
+        refused(
+            r#"  shared:
+    $kind: contract
+    $abstract: true
+    $description: "Shared."
+    $resources: { config: { $format: [json] } }
+  kit:
+    $kind: contract
+    $base: shared
+    $description: "A kit's."
+    $resources: { config: { $format: [json] } }
+"#,
+            "the slot `config` is already its contract `shared`'s",
+        );
+        refused(
+            r#"  shared: { $kind: contract, $abstract: true, $description: "Shared." }
+  kit:
+    $kind: contract
+    $description: "A kit's."
+    inner: { $kind: contract, $base: shared, $description: "Inner." }
+"#,
+            "only a top-level contract states a `$base`",
+        );
+        refused(
+            r#"  a: { $kind: contract, $abstract: true, $base: b, $description: "A." }
+  b: { $kind: contract, $abstract: true, $base: a, $description: "B." }
+"#,
+            "the `$base` chain loops",
+        );
+        refused(
+            r#"  kit: { $kind: contract, $base: absent, $description: "A kit's." }
+"#,
+            "`$contracts` has no contract `absent`",
+        );
+    }
+
     /// An argument is checked against its type; one the variant lacks is
     /// refused, and so is one it requires and the build leaves out.
     #[test]
@@ -1474,8 +1586,10 @@ lab:
             "  a:\n    $kind: contract\n    $description: \"A.\"\n    $resources: { w: {} }\n    b: { $kind: contract, $description: \"B.\", $resources: { w: {} } }\n",
         );
         assert!(
-            restated
-                .mentions("the slot `w` is already its contract `a`'s: a variant only adds slots"),
+            restated.mentions(
+                "the slot `w` is already its contract `a`'s: a variant, or a contract extending \
+                 a base, only adds slots"
+            ),
             "{restated}"
         );
         let hollow = base("  a: { $kind: contract, $abstract: true, $description: \"A.\" }\n");
