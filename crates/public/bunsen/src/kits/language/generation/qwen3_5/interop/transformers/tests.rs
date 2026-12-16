@@ -269,8 +269,14 @@ fn test_reads_a_moe() {
     let config = qwen3_5_config_from_str(toy).unwrap();
     let moe = config.moe.as_ref().unwrap();
     assert_eq!(
-        (moe.n_experts, moe.top_k, moe.d_expert, moe.d_shared),
-        (8, 2, 16, 24)
+        (
+            moe.n_experts,
+            moe.top_k,
+            moe.d_expert,
+            moe.norm_top_k,
+            moe.d_shared
+        ),
+        (8, 2, 16, true, Some(24))
     );
     assert_eq!(config.d_ff, 0);
     let ffn = moe.feed_forward(config.d_model);

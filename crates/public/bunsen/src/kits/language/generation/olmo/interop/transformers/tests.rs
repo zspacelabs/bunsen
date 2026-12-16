@@ -1,12 +1,10 @@
 use super::*;
 use crate::{
+    blocks::transformers::mixers::HybridMixerKind,
     burner::module::StackPart,
     errors::testing::ErrorMatcher,
     kits::{
-        language::generation::olmo::{
-            OlmicroContractConfig,
-            OlmicroLayerKind,
-        },
+        language::generation::olmo::OlmicroContractConfig,
         support::transformers::interop::{
             causal_lm_rekey,
             llama_layer_rekey,
@@ -335,7 +333,7 @@ fn test_olmicro_config() {
         c.layer_kinds,
         OlmicroContractConfig::default_layer_kinds(10)
     );
-    assert_eq!(c.layer_kinds[4], OlmicroLayerKind::Full);
+    assert_eq!(c.layer_kinds[4], HybridMixerKind::Full);
 }
 
 /// `OlmicroConfig`'s defaults for what a config leaves out: the linear

@@ -1,12 +1,10 @@
 use super::*;
 use crate::{
+    blocks::transformers::models::language_decoder::LmSparseMoeConfig,
     burner::module::testing::assert_rekeys,
     errors::testing::ErrorMatcher,
     kits::{
-        language::generation::qwen3::{
-            Qwen3ContractConfig,
-            Qwen3SparseMoeConfig,
-        },
+        language::generation::qwen3::Qwen3ContractConfig,
         support::transformers::interop::{
             causal_lm_rekey,
             llama_layer_rekey,
@@ -68,7 +66,7 @@ fn test_qwen3_config_from_str() {
     let q30b = Qwen3ContractConfig::new(151_936, 2048, 48, 32, 4, 128, 6144)
         .with_tied_head(false)
         .with_moe(Some(
-            Qwen3SparseMoeConfig::new(128, 8, 768).with_norm_top_k(true),
+            LmSparseMoeConfig::new(128, 8, 768).with_norm_top_k(true),
         ));
     let q30b_2507 = q30b.clone().with_rope_theta(10_000_000.0);
     for (name, json, expected) in [
@@ -239,11 +237,11 @@ fn test_qwen3_config_reads_a_moe() {
         (8, 2, 16, true)
     );
     assert_eq!(
-        (moe.sparse_step, moe.dense_layers.as_slice()),
+        (config.sparse_step, config.dense_layers.as_slice()),
         (1, &[1][..])
     );
     assert_eq!(
-        (0..3).map(|i| moe.is_sparse(i)).collect::<Vec<_>>(),
+        (0..3).map(|i| config.is_sparse(i)).collect::<Vec<_>>(),
         [true, false, true]
     );
     assert_eq!(config.d_ff, 48);
@@ -254,8 +252,8 @@ fn test_qwen3_config_reads_a_moe() {
         fields.remove(name);
     }
     let bare = qwen3_config_from_str(&json.to_string()).unwrap();
-    let moe = bare.moe.unwrap();
-    assert!(!moe.norm_top_k && moe.dense_layers.is_empty() && moe.is_sparse(1));
+    let moe = bare.moe.as_ref().unwrap();
+    assert!(!moe.norm_top_k && bare.dense_layers.is_empty() && bare.is_sparse(1));
     let fields = json.as_object_mut().unwrap();
     let n = fields.remove("num_local_experts").unwrap();
     ErrorMatcher::malformed()

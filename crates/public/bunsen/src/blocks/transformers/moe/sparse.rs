@@ -97,6 +97,22 @@ pub struct SparseMoeConfig {
 }
 
 impl SparseMoeConfig {
+    /// The plain top-k mixture at width `d_model`: a router over `n_experts`
+    /// choosing `top_k` per row (its defaults otherwise), and `n_experts`
+    /// `SwiGLU` experts `d_expert` wide, at the layer's width; no latent, no
+    /// shared expert.
+    pub fn top_k(
+        d_model: usize,
+        n_experts: usize,
+        top_k: usize,
+        d_expert: usize,
+    ) -> Self {
+        Self::new(
+            TopKRouterConfig::new(d_model, n_experts, top_k),
+            ExpertStackConfig::new(n_experts, d_model, d_expert),
+        )
+    }
+
     /// The layer's width: the router's.
     pub fn d_model(&self) -> usize {
         self.router.width
@@ -466,6 +482,24 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// The plain top-k mixture is the router and the experts it names, at
+    /// the layer's width, with no latent or shared expert.
+    #[test]
+    fn test_top_k() {
+        let config = SparseMoeConfig::top_k(8, 4, 2, 12);
+        assert_eq!(config.d_model(), 8);
+        assert_eq!((config.router.n_experts, config.router.top_k), (4, 2));
+        assert_eq!(
+            (
+                config.experts.n_experts,
+                config.experts.width,
+                config.experts.hidden
+            ),
+            (4, 8, 12)
+        );
+        assert!(config.latent.is_none() && config.shared.is_none());
     }
 
     /// A shared expert of no hidden width, experts of another width than the

@@ -1,13 +1,20 @@
-//! [`LmContractMeta`], a kit's contract config's meta.
+//! [`LmContractMeta`] and [`LmSparseMoeConfig`]: a kit's contract parts.
 use alloc::string::ToString;
 
-use burn::tensor::FloatDType;
+use burn::{
+    config::Config,
+    tensor::FloatDType,
+};
 
 use super::LmDecoderMeta;
 use crate::{
     blocks::transformers::{
         embedding::TokenEmbeddingConfig,
         head::LmHeadConfig,
+        moe::sparse::{
+            SharedExpertConfig,
+            SparseMoeConfig,
+        },
     },
     errors::{
         BunsenResult,
@@ -114,5 +121,62 @@ pub trait LmContractMeta: LmDecoderMeta {
         Self: Sized,
     {
         self.try_first_layers(n).ok_or_panic()
+    }
+}
+
+/// A kit's contract config's sparse mixture of experts, as the model's config
+/// states it: the routed experts, how many each token is routed to, their
+/// width, whether the chosen experts' weights are renormalized, and a shared
+/// expert. Which layers it replaces the dense feed-forward of is the contract
+/// config's.
+///
+/// Lowers to [`SparseMoeConfig`] ([`feed_forward`](Self::feed_forward)).
+///
+/// ## Discussion
+///
+/// The field names follow the `transformers` config keys they read:
+/// `num_experts`, `num_experts_per_tok`, `moe_intermediate_size` (or
+/// `intermediate_size`), `norm_topk_prob` and
+/// `shared_expert_intermediate_size`. Qwen3-MoE, Qwen3.5-MoE and `OLMoE` state
+/// their experts in it.
+#[derive(Config, Debug)]
+pub struct LmSparseMoeConfig {
+    /// The routed experts.
+    pub n_experts: usize,
+
+    /// The experts each token is routed to.
+    pub top_k: usize,
+
+    /// Each routed expert's hidden width.
+    pub d_expert: usize,
+
+    /// Whether the chosen experts' weights are renormalized to sum to one;
+    /// otherwise each weighs its softmax over all the experts.
+    #[config(default = false)]
+    pub norm_top_k: bool,
+
+    /// A shared expert's hidden width: an always-on `SwiGLU` beside the
+    /// routed experts, gated by a sigmoid on the layer's input
+    /// ([`SharedExpertConfig::gated`]); `None`, none.
+    #[config(default = "None")]
+    pub d_shared: Option<usize>,
+}
+
+impl LmSparseMoeConfig {
+    /// The feed-forward at width `d_model`: the
+    /// [top-k mixture](SparseMoeConfig::top_k), renormalized as
+    /// [`norm_top_k`](Self::norm_top_k) says, with the
+    /// [`d_shared`](Self::d_shared) shared expert.
+    pub fn feed_forward(
+        &self,
+        d_model: usize,
+    ) -> SparseMoeConfig {
+        let mut moe = SparseMoeConfig::top_k(d_model, self.n_experts, self.top_k, self.d_expert)
+            .with_shared(
+                self.d_shared
+                    .map(|hidden| SharedExpertConfig::new(hidden).with_gated(true)),
+            );
+        moe.router.norm_top_k = self.norm_top_k;
+        moe
     }
 }

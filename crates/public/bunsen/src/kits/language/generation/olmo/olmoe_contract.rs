@@ -27,11 +27,7 @@ use crate::{
                 LmContractMeta,
                 LmDecoderMeta,
                 LmDecoderVariantConfig,
-            },
-            moe::{
-                experts::ExpertStackConfig,
-                router::TopKRouterConfig,
-                sparse::SparseMoeConfig,
+                LmSparseMoeConfig,
             },
         },
     },
@@ -45,41 +41,6 @@ use crate::{
         KVCacheModel,
     },
 };
-
-/// An `OLMoE`'s experts: `transformers`' `OlmoeConfig`'s fields for its
-/// sparse feed-forward, which every layer has.
-#[derive(Config, Debug)]
-pub struct OlmoeSparseMoeConfig {
-    /// The routed experts (`num_experts`).
-    pub n_experts: usize,
-
-    /// The experts each token is routed to (`num_experts_per_tok`).
-    pub top_k: usize,
-
-    /// Each expert's hidden width (`intermediate_size`).
-    pub d_expert: usize,
-
-    /// Whether the chosen experts' weights are renormalized to sum to one
-    /// (`norm_topk_prob`); off in every published `OLMoE`, which weighs each
-    /// chosen expert by its softmax over all of them.
-    #[config(default = false)]
-    pub norm_top_k: bool,
-}
-
-impl OlmoeSparseMoeConfig {
-    /// The feed-forward at width `d_model`: a softmax router over the
-    /// experts, its top `top_k` chosen, and their `SwiGLU`s.
-    pub fn feed_forward(
-        &self,
-        d_model: usize,
-    ) -> SparseMoeConfig {
-        SparseMoeConfig::new(
-            TopKRouterConfig::new(d_model, self.n_experts, self.top_k)
-                .with_norm_top_k(self.norm_top_k),
-            ExpertStackConfig::new(self.n_experts, d_model, self.d_expert),
-        )
-    }
-}
 
 /// Config for [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel):
 /// an `OLMoE`, `transformers`' `OlmoeConfig`, as far as a decode needs it.
@@ -123,10 +84,14 @@ pub struct OlmoeContractConfig {
     /// without [`moe`](Self::moe); unused with one.
     pub d_ff: usize,
 
-    /// The sparse feed-forward every layer has; `None`, a dense `SwiGLU` of
-    /// [`d_ff`](Self::d_ff).
+    /// The sparse feed-forward every layer has (`transformers`'
+    /// `OlmoeConfig`'s experts: a softmax router over them, its top
+    /// [`top_k`](LmSparseMoeConfig::top_k) chosen, and their `SwiGLU`s; every
+    /// published `OLMoE` weighs each chosen expert by its softmax over all of
+    /// them, [`norm_top_k`](LmSparseMoeConfig::norm_top_k) off); `None`, a
+    /// dense `SwiGLU` of [`d_ff`](Self::d_ff).
     #[config(default = "None")]
-    pub moe: Option<OlmoeSparseMoeConfig>,
+    pub moe: Option<LmSparseMoeConfig>,
 
     /// The RMS normalization epsilon: every sublayer's norm, the QK-norms
     /// and the final norm (`rms_norm_eps`).
@@ -316,7 +281,7 @@ mod tests {
     /// 16-wide model; eight experts of 10, three per token.
     fn config() -> OlmoeContractConfig {
         OlmoeContractConfig::new(40, 16, 3, 4, 2, 6, 24)
-            .with_moe(Some(OlmoeSparseMoeConfig::new(8, 3, 10)))
+            .with_moe(Some(LmSparseMoeConfig::new(8, 3, 10)))
             .with_rope_theta(500.0)
     }
 

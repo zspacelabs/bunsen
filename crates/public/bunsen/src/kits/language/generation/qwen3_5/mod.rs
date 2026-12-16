@@ -14,7 +14,7 @@
 //! `Qwen3_5MoeTextModel`: every layer's `SwiGLU` a
 //! [`SparseMoe`](crate::blocks::transformers::moe::sparse::SparseMoe), a
 //! top-k router over packed experts beside a gated shared expert
-//! ([`Qwen3_5SparseMoeConfig`]).
+//! ([`LmSparseMoeConfig`](crate::blocks::transformers::models::language_decoder::LmSparseMoeConfig)).
 //!
 //! - [`Qwen3_5ContractConfig`]: the policy the model,
 //!   [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel),

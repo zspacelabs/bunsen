@@ -71,6 +71,7 @@ use crate::{
             },
             mixers::{
                 GatedDeltaNetMeta,
+                HybridMixerKind,
                 MixerSlotKind,
                 TokenMixer,
                 TokenMixerConfig,
@@ -476,6 +477,54 @@ pub struct PatternedStackConfig {
     /// ([`DecoderStackStructureConfig::input_norm`]).
     #[config(default = "None")]
     pub input_norm: Option<BunsenNormalizationConfig>,
+}
+
+impl PatternedStackConfig {
+    /// A hybrid stack: two kinds of layer, `full` (kind 0) and `linear` (kind
+    /// 1), each layer's by `kinds`, sharing `rotary` (a linear layer takes
+    /// none); `norm` over its output.
+    ///
+    /// `owner` is the config `kinds` comes from, which its error names, with
+    /// its `layer_kinds` field.
+    ///
+    /// # Errors
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
+    /// [`ConstraintError`] cause on `owner`'s `layer_kinds`, when `kinds` is
+    /// not `n_layers` long.
+    pub fn try_hybrid(
+        owner: &'static str,
+        kinds: &[HybridMixerKind],
+        n_layers: usize,
+        full: CausalDecoderBlockConfig,
+        linear: CausalDecoderBlockConfig,
+        norm: BunsenNormalizationConfig,
+        rotary: RotaryEmbeddingConfig,
+    ) -> BunsenResult<Self> {
+        if kinds.len() != n_layers {
+            return Err(ConstraintError::new(
+                owner,
+                "layer_kinds",
+                Rule::Relation {
+                    lhs: ("layer_kinds.len".into(), kinds.len().to_string()),
+                    op: "==",
+                    rhs: ("n_layers".into(), n_layers.to_string()),
+                },
+            )
+            .into());
+        }
+        Ok(Self::new(
+            vec![full, linear],
+            kinds
+                .iter()
+                .map(|kind| match kind {
+                    HybridMixerKind::Full => 0,
+                    HybridMixerKind::Linear => 1,
+                })
+                .collect(),
+            norm,
+            rotary,
+        ))
+    }
 }
 
 impl ToStructureConfig for PatternedStackConfig {
@@ -1539,6 +1588,37 @@ mod tests {
                 }
                 .try_to_structure(),
             );
+    }
+
+    /// A hybrid stack's full layers are kind 0 and its linear layers kind 1,
+    /// each layer's by its mixer kind; kinds for another number of layers
+    /// are refused, naming the owner's `layer_kinds`.
+    #[test]
+    fn test_try_hybrid() {
+        use HybridMixerKind::{
+            Full,
+            Linear,
+        };
+        let hybrid = |kinds: &[HybridMixerKind], n_layers| {
+            PatternedStackConfig::try_hybrid(
+                "Owner",
+                kinds,
+                n_layers,
+                layer(None),
+                layer(Some(4)),
+                BunsenNormalizationConfig::Rms(RmsNormConfig::new(0)),
+                RotaryEmbeddingConfig::new(0, 8),
+            )
+        };
+        let policy = hybrid(&[Linear, Full, Linear], 3).unwrap();
+        assert_eq!(policy.layer_kinds, [1, 0, 1]);
+        assert_eq!(policy.kinds[0].attn.attention().sliding_window, None);
+        assert_eq!(policy.kinds[1].attn.attention().sliding_window, Some(4));
+
+        ErrorMatcher::constraint()
+            .constraint_on("Owner", "layer_kinds")
+            .message_contains("layer_kinds.len (2) must be == n_layers (3)")
+            .assert_err(&hybrid(&[Linear, Full], 3));
     }
 
     /// Each variant lowers as its config does, and builds the same stack;
