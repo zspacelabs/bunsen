@@ -257,7 +257,7 @@ impl<E: AsrEngine> AsrStreamContext<E> {
     ///
     /// # Errors
     /// As the engine's [`new_features`](AsrEngine::new_features).
-    pub fn init(
+    pub fn try_init(
         driver: AsrStreamDriver<E>,
         clock: StreamClock,
         level: LevelPolicy,

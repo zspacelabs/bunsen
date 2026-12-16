@@ -276,7 +276,7 @@ mod tests {
         AuditProbeEvent {
             header: AuditProbeEventHeader::new(None, None, None),
             params: AuditProbeEventParams::AssertTensorApproxEx {
-                tolerance: ToleranceDesc::of::<f32>(Default::default()).unwrap(),
+                tolerance: ToleranceDesc::of::<f32>(Default::default()),
             },
             data,
         }
@@ -334,7 +334,7 @@ mod tests {
         let stub = AuditProbeEventStub {
             header: AuditProbeEventHeader::new(None, None, None),
             params: AuditProbeEventParams::AssertTensorApproxEx {
-                tolerance: ToleranceDesc::of::<f32>(Default::default())?,
+                tolerance: ToleranceDesc::try_of::<f32>(Default::default())?,
             },
             data: HashMap::from([("data".to_string(), vec![&a])]),
         };

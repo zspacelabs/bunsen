@@ -27,7 +27,7 @@ mod tests {
     /// pinned, nothing fetched.
     #[test]
     fn test_the_validation_set_is_pinned() {
-        let desc = ShardSetDescriptor::from_builtin(IMAGENET_1K_VALIDATION).unwrap();
+        let desc = ShardSetDescriptor::from_builtin(IMAGENET_1K_VALIDATION);
         assert_eq!(desc.ids().count(), 64);
         assert!(desc.is_pinned());
         assert_eq!(desc.file_name(ShardId(0)), "imagenet1k-validation-00.tar");

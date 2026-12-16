@@ -83,7 +83,7 @@ impl VisualCmd {
     ) -> BunsenResult<()> {
         let device = device.clone();
 
-        self.logging.init(LogPolicy::default())?;
+        self.logging.try_init(LogPolicy::default())?;
         log::info!("Running Conway's Game of Life simulation...");
         log::info!("{self:#?}");
 

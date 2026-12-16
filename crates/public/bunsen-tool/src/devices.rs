@@ -73,7 +73,7 @@ impl DevicesCommand {
 /// Every compiled backend's default device, in [`DeviceChoice`]'s order.
 ///
 /// # Errors
-/// As [`BackendArgs::init`].
+/// As [`BackendArgs::try_init`].
 fn devices() -> BunsenResult<Value> {
     let mut entries = Vec::new();
     for &choice in DeviceChoice::value_variants() {
@@ -85,7 +85,7 @@ fn devices() -> BunsenResult<Value> {
             device_index: None,
             cpus: Placement::All,
         }
-        .init()?;
+        .try_init()?;
         let floats = float_dtype_usages(&device)
             .into_iter()
             .map(|(dtype, usage)| (dtype_name(dtype), usages(usage)));

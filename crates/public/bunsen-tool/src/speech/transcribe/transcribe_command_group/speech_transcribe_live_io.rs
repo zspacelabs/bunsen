@@ -78,7 +78,7 @@ impl AsrLiveIo {
     /// Logs as `-v`/`-q` say, warnings by default.
     pub fn init_logging(&self) -> BunsenResult<()> {
         self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))
+            .try_init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))
     }
 
     /// Transcribes the microphone with `model` of `family` (`whisper`'s flags
@@ -95,7 +95,7 @@ impl AsrLiveIo {
         // the model loads. The wall clock's origin is set at the first push.
         let mut publisher = self
             .publish
-            .init(Clock::wall_now(), self.speakers.diarize.is_some())?;
+            .try_init(Clock::wall_now(), self.speakers.diarize.is_some())?;
 
         let device = self.device.open()?;
         // The options come from the command line.

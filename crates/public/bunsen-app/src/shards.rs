@@ -40,7 +40,7 @@ use burn::tensor::Slice;
 ///    let cache = BunsenDiskCache::default();
 ///    let paths = args.shards.fetch_paths(
 ///        &cache,
-///        ShardSetDescriptor::from_builtin(FINEWEB_EDU_100B_SHUFFLE)?,
+///        ShardSetDescriptor::try_from_builtin(FINEWEB_EDU_100B_SHUFFLE)?,
 ///    )?;
 ///    ...
 /// }

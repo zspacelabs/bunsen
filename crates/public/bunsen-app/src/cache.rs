@@ -258,7 +258,7 @@ impl CacheCommand {
     /// Runs the command, writing to stdout.
     pub fn run(&self) -> BunsenResult<()> {
         self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+            .try_init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         let cache = self.cache.try_init()?;
         self.action.run(&cache, &mut std::io::stdout().lock())
     }

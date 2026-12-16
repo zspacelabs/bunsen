@@ -40,7 +40,7 @@ pub struct SpeechTranscribePresetsListCommand {
 
 impl SpeechTranscribePresetsListCommand {
     pub fn run(&self) -> BunsenResult<()> {
-        self.logging.init(LogPolicy::default())?;
+        self.logging.try_init(LogPolicy::default())?;
         list(&mut std::io::stdout().lock(), self.fit.fit()?)
     }
 }

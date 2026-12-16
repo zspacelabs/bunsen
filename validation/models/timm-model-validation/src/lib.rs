@@ -340,8 +340,7 @@ pub fn validation_shard(cache: &bunsen::data::resources::ResourceCache) -> PathB
         },
         kits::images::support::imagenet::IMAGENET_1K_VALIDATION,
     };
-    let desc =
-        ShardSetDescriptor::from_builtin(IMAGENET_1K_VALIDATION).expect("the validation set");
+    let desc = ShardSetDescriptor::from_builtin(IMAGENET_1K_VALIDATION);
     ShardSet::in_cache(cache.disk(), desc)
         .fetch(ShardId(0))
         .unwrap_or_else(|e| panic!("fetch ImageNet's validation shard: {e:#}"))

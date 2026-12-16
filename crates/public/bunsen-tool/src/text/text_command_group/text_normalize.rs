@@ -67,7 +67,7 @@ pub struct TextNormalizeCommand {
 impl TextNormalizeCommand {
     pub fn run(&self) -> BunsenResult<()> {
         self.logging
-            .init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Info))?;
+            .try_init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Info))?;
         let text = self.read_text()?;
         let mut out = std::io::stdout().lock();
         self.normalize_to(&text, &mut out)

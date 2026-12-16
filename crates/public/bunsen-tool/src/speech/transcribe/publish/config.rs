@@ -96,7 +96,7 @@ impl PublishArgs {
     /// [`Unsupported`](bunsen::errors::BunsenErrorCategory::Unsupported), with a
     /// [`FeatureMissing`](bunsen::errors::FeatureMissing) cause, for a network
     /// target this build lacks the feature for; as opening a file.
-    pub fn init(
+    pub fn try_init(
         &self,
         clock: Clock,
         diarized: bool,

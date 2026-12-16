@@ -283,7 +283,7 @@ impl<'a> AuditProbe<'a> {
         );
         let data_cr = data.into_data_ref_as::<F>();
 
-        let tolerance = ToleranceDesc::of::<F>(tolerance)?;
+        let tolerance = ToleranceDesc::try_of::<F>(tolerance)?;
 
         self.dispatch_assert_approx_eq(header, data_cr.as_ref(), tolerance)
     }
@@ -315,23 +315,23 @@ impl<'a> AuditProbe<'a> {
         let (data_cr, tolerance) = match dtype {
             FloatDType::F64 => (
                 data.into_data_ref_as::<f64>(),
-                ToleranceDesc::of::<f64>(tolerance)?,
+                ToleranceDesc::try_of::<f64>(tolerance)?,
             ),
             FloatDType::F32 => (
                 data.into_data_ref_as::<f32>(),
-                ToleranceDesc::of::<f32>(tolerance)?,
+                ToleranceDesc::try_of::<f32>(tolerance)?,
             ),
             FloatDType::Flex32 => (
                 data.into_data_ref_as::<f32>(),
-                ToleranceDesc::of::<f32>(tolerance)?,
+                ToleranceDesc::try_of::<f32>(tolerance)?,
             ),
             FloatDType::F16 => (
                 data.into_data_ref_as::<f16>(),
-                ToleranceDesc::of::<f16>(tolerance)?,
+                ToleranceDesc::try_of::<f16>(tolerance)?,
             ),
             FloatDType::BF16 => (
                 data.into_data_ref_as::<f16>(),
-                ToleranceDesc::of::<f16>(tolerance)?,
+                ToleranceDesc::try_of::<f16>(tolerance)?,
             ),
         };
 
@@ -526,7 +526,7 @@ mod tests {
         };
         let actual = event(AuditProbeEventParams::AssertTensorEq);
         let expected = event(AuditProbeEventParams::AssertTensorApproxEx {
-            tolerance: ToleranceDesc::of::<f32>(TolerancePolicy::Balanced).unwrap(),
+            tolerance: ToleranceDesc::of::<f32>(TolerancePolicy::Balanced),
         });
 
         ErrorMatcher::mismatch()

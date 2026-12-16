@@ -453,8 +453,8 @@ impl PerceptiveAudioConverterConfig {
     ///
     /// # Errors
     ///
-    /// See [`to_vec_filterbank`](Self::try_to_filterbank_vec).
-    pub fn to_vec_filterbank_t(&self) -> BunsenResult<Vec<f64>> {
+    /// See [`try_to_filterbank_vec`](Self::try_to_filterbank_vec).
+    pub fn try_to_filterbank_vec_t(&self) -> BunsenResult<Vec<f64>> {
         let bank = self.try_to_filterbank_vec()?;
         let (n_mels, n_bins) = (self.n_mels, self.n_bins());
 
@@ -502,7 +502,7 @@ impl PerceptiveAudioConverterConfig {
     /// Validates the scalar geometry.
     ///
     /// Does **not** build the filterbank, so it cannot see an empty mel
-    /// triangle; [`to_vec_filterbank`](Self::try_to_filterbank_vec) reports
+    /// triangle; [`try_to_filterbank_vec`](Self::try_to_filterbank_vec) reports
     /// that. `try_init` runs both.
     ///
     /// # Errors
@@ -599,7 +599,7 @@ impl ModuleInit<PerceptiveAudioConverter> for PerceptiveAudioConverterConfig {
     /// # Errors
     ///
     /// See [`try_validate`](PerceptiveAudioConverterConfig::try_validate) and
-    /// [`to_vec_filterbank`](PerceptiveAudioConverterConfig::try_to_filterbank_vec).
+    /// [`try_to_filterbank_vec`](PerceptiveAudioConverterConfig::try_to_filterbank_vec).
     fn try_init(
         &self,
         device: &Device,
@@ -609,10 +609,10 @@ impl ModuleInit<PerceptiveAudioConverter> for PerceptiveAudioConverterConfig {
         let (n_bins, n_mels) = (self.n_bins(), self.n_mels);
 
         // An empty mel triangle is a configuration error, and
-        // `to_vec_filterbank_t` is where it surfaces — at init, not as a
+        // `try_to_filterbank_vec_t` is where it surfaces — at init, not as a
         // silently dead output channel at forward time.
         let mel_t = Tensor::from_data(
-            TensorData::new(self.to_vec_filterbank_t()?, [n_bins, n_mels]),
+            TensorData::new(self.try_to_filterbank_vec_t()?, [n_bins, n_mels]),
             device,
         );
 
@@ -931,7 +931,7 @@ mod tests {
         // `mel_t` is the Stage-2 bank, transposed.
         assert_tensor_close_to_vec(
             &conv.mel_t,
-            &opts.to_vec_filterbank_t().unwrap(),
+            &opts.try_to_filterbank_vec_t().unwrap(),
             Tolerance::absolute(1e-6),
         );
 
@@ -1258,7 +1258,7 @@ mod tests {
 
         // `[rows, n_bins] @ [n_bins, n_mels]`, on the host.
         let spec_host = tensor_to_vec_as::<f64, _>(&spectrum);
-        let bank_t = opts.to_vec_filterbank_t().unwrap();
+        let bank_t = opts.try_to_filterbank_vec_t().unwrap();
         let mut expected = Vec::with_capacity(batch * frames * n_mels);
         for r in 0..batch * frames {
             for m in 0..n_mels {

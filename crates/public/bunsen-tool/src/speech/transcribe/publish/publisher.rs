@@ -29,7 +29,7 @@ pub(super) trait Sink {
 }
 
 /// Pushes each event to every target `--publish` configures: built by
-/// [`PublishArgs::init`](super::PublishArgs::init), fed by `transcribe` and
+/// [`PublishArgs::try_init`](super::PublishArgs::try_init), fed by `transcribe` and
 /// `live`, and [`finish`](Self::finish)ed once the audio ends.
 pub struct Publisher {
     pub(super) sinks: Vec<(Opts, Box<dyn Sink>)>,

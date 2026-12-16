@@ -61,7 +61,7 @@ fn main() -> BunsenResult<()> {
 
     // The boards are 0/1 cells, counted in the narrowest int the backend has.
     let prefs = DevicePrefs::new().with_ints([IntDType::I8, IntDType::I32]);
-    let device = args.device.init(&prefs).unwrap_or_else(|e| panic!("{e}"));
+    let device = args.device.init(&prefs);
     eprintln!("{}", bunsen_app::device::describe(&device));
 
     args.command.run(&device)

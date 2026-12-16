@@ -61,12 +61,12 @@ impl ModelRunArgs {
     /// anything early.
     ///
     /// # Errors
-    /// As [`LogArgs::init`].
+    /// As [`LogArgs::try_init`].
     pub fn init_logging(
         &self,
         log: LogPolicy,
     ) -> BunsenResult<()> {
-        self.logging.init(log)
+        self.logging.try_init(log)
     }
 
     /// The load policy `--min-precision` asks for
