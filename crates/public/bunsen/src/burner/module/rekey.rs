@@ -185,7 +185,11 @@ impl fmt::Debug for Target {
 
 /// A [`Rekey`] resolved over a whole checkpoint's names
 /// ([`Rekey::plan`]).
-#[derive(Debug)]
+///
+/// A plan [`check`](Self::check) refuses is that error's cause, found with
+/// [`find`](crate::errors::BunsenError::find): its fields are the facts the
+/// refusal lists. Its `Display` is one line, the number of names it maps.
+#[derive(Clone, Debug)]
 pub struct RekeyPlan {
     /// Each name, in order, and where it loads; `None` for a dropped name.
     pub targets: Vec<(String, Option<Target>)>,
@@ -229,7 +233,7 @@ impl RekeyPlan {
     /// # Errors
     /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// naming the collisions, orphaned transforms, index conflicts and
-    /// incomplete stacks, listed in the details.
+    /// incomplete stacks, listed in the details, with the plan as its cause.
     pub fn check(&self) -> BunsenResult<()> {
         if self.collisions.is_empty()
             && self.orphan_transforms.is_empty()
@@ -267,9 +271,21 @@ impl RekeyPlan {
             self.index_conflicts.len(),
             self.incomplete_stacks.len()
         ))
-        .with_details(details.join("\n")))
+        .with_details(details.join("\n"))
+        .with_cause(self.clone()))
     }
 }
+
+impl fmt::Display for RekeyPlan {
+    fn fmt(
+        &self,
+        f: &mut fmt::Formatter<'_>,
+    ) -> fmt::Result {
+        write!(f, "a key map's plan of {} names", self.targets.len())
+    }
+}
+
+impl core::error::Error for RekeyPlan {}
 
 /// `first`, then `then`.
 /// `first` through a later stage's `then`: `then`'s path, both changes in
@@ -1201,7 +1217,10 @@ impl fmt::Debug for Rekey {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::errors::testing::ErrorMatcher;
+    use crate::errors::testing::{
+        ErrorMatcher,
+        predicate,
+    };
 
     /// Stacked parts keep their place through an indexed mount and a later
     /// stage; a plain name onto a stacked path collides with its parts.
@@ -1384,6 +1403,13 @@ mod tests {
             .details_contains(
                 "load transform for blocks.N.mlp.nothing.weight (identity): no name loads there",
             )
+            .cause(predicate("the plan refused", {
+                let (collisions, orphans) =
+                    (plan.collisions.clone(), plan.orphan_transforms.clone());
+                move |cause: &RekeyPlan| {
+                    cause.collisions == collisions && cause.orphan_transforms == orphans
+                }
+            }))
             .assert_err(&plan.check());
 
         let clean = Rekey::keep_rest().rename("a.", "b.").plan(["a.w", "c.w"]);

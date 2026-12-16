@@ -32,6 +32,7 @@
 //! |-------|----------|-----|
 //! | [`SlicingError`] | `Constraint` | slices that do not fit a shape; the shape and slices are the details |
 //! | [`ValueMismatch::ShapeContract`] | `Constraint` | a shape broke its [`ShapeContract`]; its `try_` checks report it |
+//! | [`TensorKeySetError`] | `Malformed` | a checkpoint's tensors are not a module's parameters: parameters no tensor loads, tensors with no parameter |
 //!
 //! # Convention: `try_x` and `x`
 //!
@@ -59,6 +60,7 @@
 //! [`ToStructureConfig::try_to_structure`]: crate::burner::module::ToStructureConfig::try_to_structure
 //! [`XmlModuleTree::try_select`]: crate::burner::module::reflection::XmlModuleTree::try_select
 //! [`ShapeContract`]: crate::contracts::ShapeContract
+//! [`TensorKeySetError`]: crate::data::formats::TensorKeySetError
 //! [`ShapeContract::try_unpack_shape`]: crate::contracts::ShapeContract::try_unpack_shape
 //! [`try_probability`]: crate::support::validators::try_probability
 //! [`expect_probability`]: crate::support::validators::expect_probability

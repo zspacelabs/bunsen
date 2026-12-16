@@ -42,6 +42,7 @@ use crate::{
             NamedTensorsApplied,
             header_tensors,
             read_checkpoint_headers,
+            try_tensors_fit,
         },
         resources::{
             LoadedResourceSet,
@@ -56,6 +57,7 @@ use crate::{
         BunsenErrorCategory,
         BunsenResult,
         ForeignResultExt,
+        ResultContext,
     },
     kits::support::{
         construct::{
@@ -413,15 +415,11 @@ impl<K: TransformersLmKit> ConstructInit for K {
             .or_category_with(BunsenErrorCategory::Malformed, || {
                 format!("cannot read {}", path.display())
             })?;
-        if !result.errors.is_empty() || !result.missing.is_empty() {
-            return Err(BunsenError::malformed(format!(
-                "{} does not load into the {} model: {} errors, {} parameters missing",
-                path.display(),
-                K::NAME,
-                result.errors.len(),
-                result.missing.len()
-            )));
-        }
+        try_tensors_fit(
+            result.errors,
+            result.missing.into_iter().map(|(path, _)| path),
+        )
+        .with_context(|| format!("loading {} into the {} model", path.display(), K::NAME))?;
         bundle::<K>(model, loaded, lm, max_positions)
     }
 
