@@ -2,7 +2,8 @@
 $description: The Whisper checkpoints bunsen knows by name.
 openai:
   $kind: namespace
-  $merge: update
+  $description: OpenAI.
+  $facet: publisher
   whisper:
     $kind: namespace
     $description: OpenAI's Whisper checkpoints, as `openai-whisper` names and pins them.

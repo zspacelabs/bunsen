@@ -2,7 +2,8 @@
 $description: The Laya decision models bunsen knows by name.
 laya:
   $kind: namespace
-  $merge: update
+  $facet: publisher
+  $description: convaiinnovations, Laya's authors.
   laya:
     $kind: namespace
     $facet: family

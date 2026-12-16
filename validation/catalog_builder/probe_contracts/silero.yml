@@ -2,7 +2,8 @@
 $description: The Silero VAD checkpoints bunsen fetches by name.
 silero:
   $kind: namespace
-  $merge: update
+  $facet: publisher
+  $description: Silero, snakers4/silero-vad's authors.
   silero_vad:
     $kind: namespace
     $facet: family

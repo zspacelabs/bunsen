@@ -93,10 +93,34 @@ pub struct ResolvedResource {
 /// One bound argument slot.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ResolvedArg {
-    /// The value.
+    /// The value: each binding down the chain merged over the ones above it,
+    /// a map key by key and anything else whole.
     pub value: Value,
-    /// Who bound the slot: the lowest template class or build that does.
+    /// Who bound the slot: the lowest template class or build that writes
+    /// any of its value.
     pub set_by: CatalogName,
+}
+
+/// Merges an argument's binding `over` onto the value `base` the chain above
+/// it binds: a map into a map key by key, recursively; anything else, a
+/// list or a scalar (`null` among them), whole.
+fn merge_arg(
+    base: &mut Value,
+    over: &Value,
+) {
+    match (base, over) {
+        (Value::Object(base), Value::Object(over)) => {
+            for (key, value) in over {
+                match base.get_mut(key) {
+                    Some(slot) => merge_arg(slot, value),
+                    None => {
+                        base.insert(key.clone(), value.clone());
+                    }
+                }
+            }
+        }
+        (base, over) => *base = over.clone(),
+    }
 }
 
 /// A build's release membership.
@@ -597,9 +621,11 @@ impl BunsenCatalogStack {
             }
         }
 
-        // Bindings: the chain's, root first, then the build's.
+        // Bindings: the chain's, root first, then the build's. A resource
+        // slot's lowest binding takes it; an argument's merges over the
+        // ones above it.
         let mut bound: BTreeMap<String, (&CatalogName, &CatalogRef)> = BTreeMap::new();
-        let mut given: BTreeMap<String, (&CatalogName, &Value)> = BTreeMap::new();
+        let mut given: BTreeMap<String, (&CatalogName, Value)> = BTreeMap::new();
         let binders = chain
             .iter()
             .map(|l| (l.name, &l.class.resources, &l.class.args))
@@ -609,7 +635,11 @@ impl BunsenCatalogStack {
                 bound.insert(slot.clone(), (owner, resource));
             }
             for (slot, value) in args {
-                given.insert(slot.clone(), (owner, value));
+                let entry = given
+                    .entry(slot.clone())
+                    .or_insert_with(|| (owner, Value::Null));
+                entry.0 = owner;
+                merge_arg(&mut entry.1, value);
             }
         }
         let mut resources = BTreeMap::new();
@@ -686,7 +716,7 @@ impl BunsenCatalogStack {
                     args.insert(
                         slot.clone(),
                         ResolvedArg {
-                            value: (*value).clone(),
+                            value: value.clone(),
                             set_by: (*owner).clone(),
                         },
                     );
@@ -728,8 +758,14 @@ impl BunsenCatalogStack {
             name: name.clone(),
             aliases: self.aliases_of(name),
             description: build.description.clone(),
-            license: build.license.clone(),
-            origin: build.origin.clone(),
+            license: build
+                .license
+                .clone()
+                .or_else(|| chain.iter().rev().find_map(|l| l.class.license.clone())),
+            origin: build
+                .origin
+                .clone()
+                .or_else(|| chain.iter().rev().find_map(|l| l.class.origin.clone())),
             template_chain: chain.into_iter().map(|l| l.name.clone()).collect(),
             memberships,
             facets,
@@ -1378,6 +1414,35 @@ lab:
             err.mentions("its class's `chat_template` probe reads the slot `nope`"),
             "{err}"
         );
+    }
+
+    /// A class states what its builds share: a build takes the nearest
+    /// class's `$license` and `$origin` unless it states its own, and its
+    /// arguments merge down the chain, a map key by key and a list whole.
+    #[test]
+    fn test_a_class_states_what_its_builds_share() {
+        let stack = build_in(
+            &variants(),
+            "k: { $kind: template_class, $description: \"K.\", $license: mit, $origin: \"https://k\", $contract: asr/stated, $resources: { vocabulary: t }, $args: { geometry: { layers: 2, width: 8, sizes: [1, 2] } } }\n  j: { $kind: template_class, $description: \"J.\", $base: k, $origin: \"https://j\", $args: { geometry: { layers: 4 } } }\n  x: { $kind: build, $description: \"X.\", $template_class: j, $resources: { checkpoint: w }, $args: { geometry: { width: 16, sizes: [3] } } }\n  z: { $kind: build, $description: \"Z.\", $template_class: j, $license: apache-2.0, $resources: { checkpoint: w } }",
+        )
+        .unwrap();
+        let x = stack.resolve_build(&n("lab/x")).unwrap();
+        assert_eq!(x.license.as_deref(), Some("mit"));
+        assert_eq!(x.origin.as_deref(), Some("https://j"));
+        assert_eq!(
+            x.args["geometry"].value,
+            json!({"layers": 4, "width": 16, "sizes": [3]})
+        );
+        assert_eq!(x.args["geometry"].set_by, n("lab/x"));
+        assert_eq!(x.resources["vocabulary"].set_by, n("lab/k"));
+
+        let z = stack.resolve_build(&n("lab/z")).unwrap();
+        assert_eq!(z.license.as_deref(), Some("apache-2.0"));
+        assert_eq!(
+            z.args["geometry"].value,
+            json!({"layers": 4, "width": 8, "sizes": [1, 2]})
+        );
+        assert_eq!(z.args["geometry"].set_by, n("lab/j"));
     }
 
     /// A resource bound to a slot must have one of the slot's formats.

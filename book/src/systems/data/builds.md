@@ -11,7 +11,8 @@ Three things are kept apart, because they vary independently:
 
 - A **geometry** is a model's shape, with no weights. A build states it
   (Whisper's), inherits it from a template class (a timm architecture
-  class), or binds a file it is read from (an LM's `config.json`), so a name
+  class), states its own keys over its class's (a YOLO build's scale over
+  its kit's), or binds a file it is read from (an LM's `config.json`), so a name
   means a shape before the weights are fetched. No table in code names
   shapes: [`build_geometry`](bunsen::data::catalog::build_geometry) reads a
   build's stated one.
