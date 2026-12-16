@@ -7,9 +7,8 @@
 //! pattern over ten layers, β · 2) and `olmicro_toy_gqa` (four query heads to
 //! two key/value heads, twice the linear value heads, an irregular pattern,
 //! β unscaled), over 72 tokens, past the delta rule's chunk of 64. Each
-//! geometry comes from its `config.json` through [`olmicro_config_from_path`],
-//! and the weights load through the kit's [`TransformersLmKit::load_tensors`],
-//! so the reader and the loader (its joins among them) are under test too.
+//! loads through [`LmToy::load`], so the reader and the loader (its joins
+//! among them) are under test too.
 
 use burn::{
     prelude::*,
@@ -75,27 +74,13 @@ fn close<const D: usize>(
 /// The toys: their names under `testdata/olmo/`.
 const TOYS: [&str; 2] = ["olmicro_toy", "olmicro_toy_gqa"];
 
-/// The toy `name` under `testdata/olmo/`, on `device`, its weights loaded;
-/// every tensor used.
+/// The toy `name` under `testdata/olmo/`, on `device`, its weights loaded
+/// ([`LmToy::load`]); every tensor used.
 fn load_toy(
     name: &str,
     device: &Device,
 ) -> LmToy {
-    let dir = testdata!("olmo");
-    let config = olmicro_config_from_path(&dir.join(format!("{name}.config.json")))
-        .expect("read the toy config");
-    let mut fixture = ToyFixture::load(dir.join(format!("{name}.safetensors")), device);
-    let mut model: LmDecoderModel = config.init(device);
-    let applied =
-        OlmicroConstructConfig::load_tensors(&config, &mut model, fixture.take_weights(), None)
-            .expect("load the toy weights");
-    assert!(applied.unused.is_empty(), "{name}: {:?}", applied.unused);
-    LmToy {
-        name: name.to_string(),
-        model,
-        fixture,
-        device: device.clone(),
-    }
+    LmToy::load::<OlmicroConstructConfig>(&testdata!("olmo"), name, device)
 }
 
 /// The first full-attention layer's index.
