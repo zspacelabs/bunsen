@@ -8,7 +8,7 @@ use crate::{
         language::generation::{
             llama::{
                 LlamaContractConfig,
-                interop::transformers::LLAMA_DEFAULT_ROPE_THETA,
+                interop::transformers::llama_config_section,
             },
             mllama::{
                 blocks::{
@@ -67,36 +67,13 @@ pub fn mllama_config(t: &TransformersConfigJson) -> BunsenResult<MllamaConfig> {
 }
 
 /// The text decoder of a `transformers` Mllama config's `text_config`, as a
-/// [`LlamaContractConfig`]: the sizes (the head width `hidden_size /
-/// num_attention_heads`, as `MllamaTextSelfAttention` has it), the norm
-/// epsilon, the rotary base and scaling, and whether the head is tied. What
-/// bunsen's model fixes is checked: `model_type` `mllama_text_model`, and
-/// `SiLU`.
+/// [`LlamaContractConfig`]: [`llama_config_section`] of a `model_type`
+/// `mllama_text_model` section.
 ///
 /// # Errors
-/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
-/// naming the field, when the section lacks one or does not parse;
-/// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
-/// field and its value, for a model bunsen's Mllama is not.
+/// As [`llama_config_section`].
 pub fn mllama_text_config(t: &TransformersConfigJson) -> BunsenResult<LlamaContractConfig> {
-    t.expect_str("model_type", "mllama_text_model")?;
-    t.expect_str("hidden_act", "silu")?;
-    let (theta, scaling) = t.rope(None, Some(LLAMA_DEFAULT_ROPE_THETA))?;
-    let hidden = t.usize("hidden_size")?;
-    let heads = t.usize("num_attention_heads")?;
-    Ok(LlamaContractConfig::new(
-        t.usize("vocab_size")?,
-        hidden,
-        t.usize("num_hidden_layers")?,
-        heads,
-        t.usize_opt("num_key_value_heads")?.unwrap_or(heads),
-        hidden / heads.max(1),
-        t.usize("intermediate_size")?,
-    )
-    .with_rms_eps(t.f64_opt("rms_norm_eps")?.unwrap_or(1e-6))
-    .with_rope_theta(theta)
-    .with_rope_scaling(scaling)
-    .with_tied_head(t.bool_or("tie_word_embeddings", false)?))
+    llama_config_section(t, "mllama_text_model")
 }
 
 /// The image processor's settings in a `preprocessor_config.json`.

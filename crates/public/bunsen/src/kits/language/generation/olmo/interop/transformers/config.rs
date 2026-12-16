@@ -17,6 +17,7 @@ use crate::{
         },
         support::transformers::interop::{
             TransformersConfigJson,
+            TransformersDecoderSection,
             config_from_path,
             config_from_str,
         },
@@ -53,8 +54,9 @@ pub fn olmicro_config(c: &TransformersConfigJson) -> BunsenResult<OlmicroContrac
             vec!["OlmicroForCausalLM".to_string()],
         )?;
     }
-    c.expect_eq("hidden_act", c.str("hidden_act")?, "silu")?;
-    c.expect_eq("attention_bias", c.bool_or("attention_bias", false)?, false)?;
+    let d = TransformersDecoderSection::read(c)?;
+    c.expect_eq("hidden_act", d.hidden_act.as_str(), "silu")?;
+    c.expect_eq("attention_bias", d.attention_bias, false)?;
     let rope_theta = match c.section_opt("rope_parameters")? {
         Some(rope) => rope.f64_opt("rope_theta")?,
         None => None,
@@ -75,9 +77,9 @@ pub fn olmicro_config(c: &TransformersConfigJson) -> BunsenResult<OlmicroContrac
         true,
     )?;
 
-    let d_model = c.usize("hidden_size")?;
-    let n_layers = c.usize("num_hidden_layers")?;
-    let n_heads = c.usize("num_attention_heads")?;
+    let n_heads = d.num_attention_heads;
+    // `OlmicroConfig`'s head width is 128 where the file is silent, not the
+    // section's `hidden_size / num_attention_heads`.
     let head_dim = c.usize_opt("head_dim")?.unwrap_or(128);
     let linear_key_heads = c.usize_opt("linear_num_key_heads")?.unwrap_or(n_heads);
     let linear_value_heads = c.usize_opt("linear_num_value_heads")?.unwrap_or(n_heads);
@@ -92,12 +94,12 @@ pub fn olmicro_config(c: &TransformersConfigJson) -> BunsenResult<OlmicroContrac
     )?;
     let config = OlmicroContractConfig::new(
         c.usize("vocab_size")?,
-        d_model,
-        n_layers,
+        d.hidden_size,
+        d.num_hidden_layers,
         n_heads,
-        c.usize_opt("num_key_value_heads")?.unwrap_or(n_heads),
+        d.num_key_value_heads,
         head_dim,
-        c.usize("intermediate_size")?,
+        d.intermediate_size,
         linear_key_heads,
         linear_value_heads,
         linear_key_dim,
@@ -109,26 +111,13 @@ pub fn olmicro_config(c: &TransformersConfigJson) -> BunsenResult<OlmicroContrac
     } else {
         1.0
     })
-    .with_rms_eps(c.f64_opt("rms_norm_eps")?.unwrap_or(1e-6))
+    .with_rms_eps(d.rms_norm_eps.unwrap_or(1e-6))
     .with_embed_scale(c.f64_opt("embed_scale")?)
     .with_embed_norm_eps(c.f64_opt("embedding_norm_eps")?.unwrap_or(1e-6))
     .with_tied_head(c.bool_or("tie_word_embeddings", false)?);
-    let kinds = match c.strs_opt("layer_types")? {
-        Some(types) => {
-            c.expect_eq("layer_types.len", types.len(), n_layers)?;
-            types
-                .iter()
-                .map(|kind| match kind.as_str() {
-                    "linear_attention" => Ok(OlmicroLayerKind::Linear),
-                    "full_attention" => Ok(OlmicroLayerKind::Full),
-                    other => Err(BunsenError::unsupported(format!(
-                        "config.json: a layer type of {other:?}"
-                    ))),
-                })
-                .collect::<BunsenResult<_>>()?
-        }
-        None => OlmicroContractConfig::default_layer_kinds(n_layers),
-    };
+    let kinds = d
+        .hybrid_kinds(c, OlmicroLayerKind::Linear, OlmicroLayerKind::Full)?
+        .unwrap_or_else(|| OlmicroContractConfig::default_layer_kinds(d.num_hidden_layers));
     Ok(config.with_layer_kinds(kinds))
 }
 
@@ -175,8 +164,9 @@ pub fn olmoe_config(c: &TransformersConfigJson) -> BunsenResult<OlmoeContractCon
             vec!["OlmoeForCausalLM".to_string()],
         )?;
     }
-    c.expect_eq("hidden_act", c.str("hidden_act")?, "silu")?;
-    c.expect_eq("attention_bias", c.bool_or("attention_bias", false)?, false)?;
+    let d = TransformersDecoderSection::read(c)?;
+    c.expect_eq("hidden_act", d.hidden_act.as_str(), "silu")?;
+    c.expect_eq("attention_bias", d.attention_bias, false)?;
     c.expect_eq("clip_qkv", c.f64_opt("clip_qkv")?, None)?;
     let (rope_theta, scaling) = c.rope(None, Some(10_000.0))?;
     if !matches!(scaling, RopeScaling::None) {
@@ -185,16 +175,17 @@ pub fn olmoe_config(c: &TransformersConfigJson) -> BunsenResult<OlmoeContractCon
         )));
     }
 
-    let d_model = c.usize("hidden_size")?;
-    let n_heads = c.usize("num_attention_heads")?;
+    // The experts' width, which the file must state; the section's
+    // `intermediate_size` is the dense feed-forward's, optional beside
+    // `num_experts`.
     let d_expert = c.usize("intermediate_size")?;
     Ok(OlmoeContractConfig::new(
         c.usize("vocab_size")?,
-        d_model,
-        c.usize("num_hidden_layers")?,
-        n_heads,
-        c.usize_opt("num_key_value_heads")?.unwrap_or(n_heads),
-        c.usize_opt("head_dim")?.unwrap_or(d_model / n_heads.max(1)),
+        d.hidden_size,
+        d.num_hidden_layers,
+        d.num_attention_heads,
+        d.num_key_value_heads,
+        d.head_dim,
         d_expert,
     )
     .with_moe(Some(
@@ -205,7 +196,7 @@ pub fn olmoe_config(c: &TransformersConfigJson) -> BunsenResult<OlmoeContractCon
         )
         .with_norm_top_k(c.bool_or("norm_topk_prob", false)?),
     ))
-    .with_rms_eps(c.f64_opt("rms_norm_eps")?.unwrap_or(1e-5))
+    .with_rms_eps(d.rms_norm_eps.unwrap_or(1e-5))
     .with_rope_theta(rope_theta)
     .with_tied_head(c.bool_or("tie_word_embeddings", false)?))
 }

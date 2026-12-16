@@ -1,16 +1,20 @@
 //! The decoder fields a `transformers` config section shares.
 
 use super::TransformersConfigJson;
-use crate::errors::BunsenResult;
+use crate::errors::{
+    BunsenError,
+    BunsenResult,
+};
 
 /// What a `transformers` decoder stack's config section says, in the
 /// spellings its families use: a whole `config.json` of a causal LM, or the
 /// `text_config` / `audio_config` section of a model with one.
 ///
 /// A kit reads its sections through [`read`](Self::read), then checks what
-/// its model fixes (`model_type`, the activation, biases, a window, the
-/// rotary type) with [`TransformersConfigJson::expect_eq`] on the same section,
-/// which names the field in its error.
+/// its model fixes (`model_type`, the activation, biases, a window) with
+/// [`TransformersConfigJson::expect_eq`] on the same section, which names the
+/// field in its error. The rotary base and scaling are
+/// [`TransformersConfigJson::rope`]'s, the one reader of those keys.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TransformersDecoderSection {
     /// `hidden_size`.
@@ -35,16 +39,10 @@ pub struct TransformersDecoderSection {
     /// layer sparse: then 0.
     pub intermediate_size: usize,
 
-    /// `rms_norm_eps`.
-    pub rms_norm_eps: f64,
-
-    /// The rotary base: `rope_parameters.rope_theta`, else `rope_theta`.
-    pub rope_theta: f64,
-
-    /// The rotary type: `rope_parameters.rope_type` or `rope_scaling`'s
-    /// (`rope_type`, or the older `type`), the first of them that is not
-    /// `"default"`; `"default"` when none says otherwise.
-    pub rope_type: String,
+    /// `rms_norm_eps`; `None` when absent. A kit defaults it as its
+    /// `transformers` config class does, or requires it
+    /// ([`required_rms_norm_eps`](Self::required_rms_norm_eps)).
+    pub rms_norm_eps: Option<f64>,
 
     /// `hidden_act`.
     pub hidden_act: String,
@@ -61,6 +59,12 @@ pub struct TransformersDecoderSection {
     pub layer_types: Option<Vec<String>>,
 }
 
+/// A hybrid stack's `layer_types` entry for a linear-attention layer.
+const LINEAR_ATTENTION: &str = "linear_attention";
+
+/// A hybrid stack's `layer_types` entry for a full-attention layer.
+const FULL_ATTENTION: &str = "full_attention";
+
 impl TransformersDecoderSection {
     /// Reads `section`.
     ///
@@ -71,29 +75,6 @@ impl TransformersDecoderSection {
     pub fn read(section: &TransformersConfigJson) -> BunsenResult<Self> {
         let hidden_size = section.usize("hidden_size")?;
         let num_attention_heads = section.usize("num_attention_heads")?;
-        let rope = section.section("rope_parameters").ok();
-        let rope_theta = rope
-            .as_ref()
-            .and_then(|rope| rope.f64("rope_theta").ok())
-            .map_or_else(|| section.f64("rope_theta"), Ok)?;
-        let mut rope_types = Vec::new();
-        if let Some(rope) = &rope {
-            rope_types.push(rope.str("rope_type").ok().map(str::to_string));
-        }
-        if let Ok(scaling) = section.section("rope_scaling") {
-            rope_types.push(
-                scaling
-                    .str("rope_type")
-                    .or_else(|_| scaling.str("type"))
-                    .ok()
-                    .map(str::to_string),
-            );
-        }
-        let rope_type = rope_types
-            .into_iter()
-            .flatten()
-            .find(|t| t != "default")
-            .unwrap_or_else(|| "default".to_string());
         let sliding_window = if section.bool_or("use_sliding_window", true)? {
             section.usize_opt("sliding_window")?
         } else {
@@ -113,14 +94,60 @@ impl TransformersDecoderSection {
                 Some(_) => section.usize_opt("intermediate_size")?.unwrap_or(0),
                 None => section.usize("intermediate_size")?,
             },
-            rms_norm_eps: section.f64("rms_norm_eps")?,
-            rope_theta,
-            rope_type,
+            rms_norm_eps: section.f64_opt("rms_norm_eps")?,
             hidden_act: section.str("hidden_act")?.to_string(),
             attention_bias: section.bool_or("attention_bias", false)?,
             sliding_window,
             layer_types: section.strs_opt("layer_types")?,
         })
+    }
+
+    /// [`rms_norm_eps`](Self::rms_norm_eps), for a kit whose model requires
+    /// the section to state it; `section` is the one this was
+    /// [`read`](Self::read) from.
+    ///
+    /// # Errors
+    /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed), naming
+    /// the field, when the section leaves it out.
+    pub fn required_rms_norm_eps(
+        &self,
+        section: &TransformersConfigJson,
+    ) -> BunsenResult<f64> {
+        self.rms_norm_eps
+            .map_or_else(|| section.f64("rms_norm_eps"), Ok)
+    }
+
+    /// A hybrid stack's layer kinds, from [`layer_types`](Self::layer_types):
+    /// `linear` for each `"linear_attention"` entry, `full` for each
+    /// `"full_attention"` one; `None` when the section lists no types, and
+    /// the kit's own pattern applies. `section` is the one this was
+    /// [`read`](Self::read) from.
+    ///
+    /// # Errors
+    /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported),
+    /// naming `layer_types.len`, when the list's length is not
+    /// `num_hidden_layers`, or naming the entry, for another layer type.
+    pub fn hybrid_kinds<K: Clone>(
+        &self,
+        section: &TransformersConfigJson,
+        linear: K,
+        full: K,
+    ) -> BunsenResult<Option<Vec<K>>> {
+        let Some(types) = &self.layer_types else {
+            return Ok(None);
+        };
+        section.expect_eq("layer_types.len", types.len(), self.num_hidden_layers)?;
+        types
+            .iter()
+            .map(|kind| match kind.as_str() {
+                LINEAR_ATTENTION => Ok(linear.clone()),
+                FULL_ATTENTION => Ok(full.clone()),
+                other => Err(BunsenError::unsupported(format!(
+                    "config.json: a layer type of {other:?}"
+                ))),
+            })
+            .collect::<BunsenResult<_>>()
+            .map(Some)
     }
 }
 
@@ -153,9 +180,7 @@ mod tests {
                 num_key_value_heads: 8,
                 head_dim: 128,
                 intermediate_size: 3072,
-                rms_norm_eps: 1e-6,
-                rope_theta: 1e6,
-                rope_type: "default".to_string(),
+                rms_norm_eps: Some(1e-6),
                 hidden_act: "silu".to_string(),
                 attention_bias: false,
                 sliding_window: None,
@@ -164,9 +189,9 @@ mod tests {
         );
     }
 
-    /// The newer spellings: the base in `rope_parameters`, a window with no
-    /// `use_sliding_window`, `layer_types`; and `transformers`' defaults for
-    /// the key/value heads and the head width.
+    /// The newer spellings: a window with no `use_sliding_window`,
+    /// `layer_types`; and `transformers`' defaults for the key/value heads and
+    /// the head width.
     #[test]
     fn test_read_newer_spellings_and_defaults() {
         let d = read(
@@ -180,8 +205,6 @@ mod tests {
         .unwrap();
         assert_eq!(d.num_key_value_heads, 4);
         assert_eq!(d.head_dim, 8);
-        assert_eq!(d.rope_theta, 1e6);
-        assert_eq!(d.rope_type, "default");
         assert_eq!(d.sliding_window, Some(5));
         assert_eq!(
             d.layer_types.as_deref(),
@@ -199,22 +222,58 @@ mod tests {
         format!(
             r#"{{"hidden_size": 8, "num_hidden_layers": 1, "num_attention_heads": 2,
                 "intermediate_size": 16, "rms_norm_eps": 1e-6, "hidden_act": "silu",
-                "rope_theta": 10000, {extra}}}"#
+                {extra}}}"#
         )
     }
 
-    /// A rotary type other than the default, in either section, is the
-    /// section's.
+    /// An absent `rms_norm_eps` is `None`; a kit that requires it gets an
+    /// error naming the field, with the section's path.
     #[test]
-    fn test_read_rope_type() {
-        let d = read(&base(r#""rope_scaling": {"type": "yarn", "factor": 4.0}"#)).unwrap();
-        assert_eq!(d.rope_type, "yarn");
-        let d = read(&base(
-            r#""rope_parameters": {"rope_type": "default"},
-               "rope_scaling": {"rope_type": "linear"}"#,
+    fn test_read_rms_norm_eps() {
+        let stated = TransformersConfigJson::parse(&base(r#""x": 0"#)).unwrap();
+        let d = TransformersDecoderSection::read(&stated).unwrap();
+        assert_eq!(d.required_rms_norm_eps(&stated).unwrap(), 1e-6);
+
+        let file = TransformersConfigJson::parse(&format!(
+            r#"{{"text_config": {}}}"#,
+            base(r#""x": 0"#).replace(r#""rms_norm_eps": 1e-6,"#, "")
         ))
         .unwrap();
-        assert_eq!(d.rope_type, "linear");
+        let text = file.section("text_config").unwrap();
+        let d = TransformersDecoderSection::read(&text).unwrap();
+        assert_eq!(d.rms_norm_eps, None);
+        ErrorMatcher::malformed()
+            .message_contains("text_config.rms_norm_eps")
+            .assert_err(&d.required_rms_norm_eps(&text));
+    }
+
+    /// `layer_types` read as a hybrid stack's kinds; none listed is `None`;
+    /// a list of another length, or another type, is refused.
+    #[test]
+    fn test_hybrid_kinds() {
+        let kinds = |extra: &str| {
+            let section = TransformersConfigJson::parse(&base(extra)).unwrap();
+            TransformersDecoderSection::read(&section)
+                .unwrap()
+                .hybrid_kinds(&section, 'L', 'F')
+        };
+        assert_eq!(kinds(r#""x": 0"#).unwrap(), None);
+        assert_eq!(
+            kinds(r#""layer_types": ["linear_attention"]"#).unwrap(),
+            Some(vec!['L'])
+        );
+        assert_eq!(
+            kinds(r#""layer_types": ["full_attention"]"#).unwrap(),
+            Some(vec!['F'])
+        );
+        ErrorMatcher::unsupported()
+            .message_contains("layer_types.len")
+            .assert_err(&kinds(
+                r#""layer_types": ["linear_attention", "full_attention"]"#,
+            ));
+        ErrorMatcher::unsupported()
+            .message_contains("sliding_attention")
+            .assert_err(&kinds(r#""layer_types": ["sliding_attention"]"#));
     }
 
     /// `use_sliding_window: false` drops a window the section states.
@@ -234,7 +293,7 @@ mod tests {
             .message_contains("intermediate_size")
             .assert_err(&read(
                 r#"{"hidden_size": 8, "num_hidden_layers": 1, "num_attention_heads": 2,
-                    "rms_norm_eps": 1e-6, "hidden_act": "silu", "rope_theta": 10000}"#,
+                    "rms_norm_eps": 1e-6, "hidden_act": "silu"}"#,
             ));
     }
 }

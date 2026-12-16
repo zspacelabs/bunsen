@@ -106,7 +106,7 @@ pub fn qwen3_config(
         d.head_dim,
         d.intermediate_size,
     )
-    .with_rms_eps(d.rms_norm_eps)
+    .with_rms_eps(d.required_rms_norm_eps(t)?)
     .with_rope_theta(rope_theta)
     .with_rope_scaling(rope_scaling)
     .with_tied_head(t.bool_or("tie_word_embeddings", tie_default)?)

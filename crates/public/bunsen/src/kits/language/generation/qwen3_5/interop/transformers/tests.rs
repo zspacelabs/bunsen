@@ -235,7 +235,7 @@ fn test_refusals() {
         ),
         (
             r#""rope_type": "default""#,
-            r#""rope_type": "yarn""#,
+            r#""rope_type": "linear", "factor": 2.0"#,
             "rope_type",
         ),
         (
