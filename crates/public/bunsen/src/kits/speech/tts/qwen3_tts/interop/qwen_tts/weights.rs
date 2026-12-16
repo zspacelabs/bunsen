@@ -22,7 +22,10 @@ use super::{
 use crate::{
     blocks::transformers::decoders::depth::DepthDecoder,
     burner::module::Rekey,
-    data::formats::NamedTensorsApplied,
+    data::formats::{
+        NamedTensorsApplied,
+        TensorKeySetError,
+    },
     errors::{
         BunsenError,
         BunsenResult,
@@ -42,8 +45,8 @@ use crate::{
 ///
 /// # Errors
 /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) as
-/// [`Rekey::load`]; and naming any talker tensor the model has no parameter
-/// for.
+/// [`Rekey::load`]; and, with a [`TensorKeySetError`], naming any talker
+/// tensor the model has no parameter for.
 pub fn load_talker_tensors(
     model: &mut Qwen3TtsTalker,
     tensors: impl IntoIterator<Item = PackTensor>,
@@ -61,10 +64,10 @@ pub fn load_talker_tensors(
         .then(Rekey::keep_rest().mount_canonical("lm.", &model.lm));
     let applied = rekey.load(model, tensors, dtype)?;
     if !applied.unused.is_empty() {
-        return Err(BunsenError::malformed(format!(
-            "Qwen3-TTS talker tensors the model has no parameter for: {}",
-            applied.unused.join(", ")
-        )));
+        return Err(
+            BunsenError::from(TensorKeySetError::unexpected(applied.unused))
+                .context("loading the Qwen3-TTS talker"),
+        );
     }
     Ok(applied)
 }
@@ -76,8 +79,8 @@ pub fn load_talker_tensors(
 ///
 /// # Errors
 /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) as
-/// [`Rekey::load`]; and naming any predictor tensor the model has no
-/// parameter for.
+/// [`Rekey::load`]; and, with a [`TensorKeySetError`], naming any predictor
+/// tensor the model has no parameter for.
 pub fn load_code_predictor_tensors(
     model: &mut DepthDecoder,
     tensors: impl IntoIterator<Item = PackTensor>,
@@ -92,10 +95,10 @@ pub fn load_code_predictor_tensors(
         .then(Rekey::keep_rest().mount_canonical("", model));
     let applied = rekey.load(model, tensors, dtype)?;
     if !applied.unused.is_empty() {
-        return Err(BunsenError::malformed(format!(
-            "Qwen3-TTS code predictor tensors the model has no parameter for: {}",
-            applied.unused.join(", ")
-        )));
+        return Err(
+            BunsenError::from(TensorKeySetError::unexpected(applied.unused))
+                .context("loading the Qwen3-TTS code predictor"),
+        );
     }
     Ok(applied)
 }
@@ -113,8 +116,8 @@ fn is_encode_side(name: &str) -> bool {
 ///
 /// # Errors
 /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) as
-/// [`Rekey::load`]; and naming any `decoder.*` tensor the model has no
-/// parameter for.
+/// [`Rekey::load`]; and, with a [`TensorKeySetError`], naming any
+/// `decoder.*` tensor the model has no parameter for.
 pub fn load_codec_decoder_tensors(
     model: &mut Qwen3TtsCodecDecoder,
     config: &Qwen3TtsCodecDecoderContractConfig,
@@ -135,10 +138,10 @@ pub fn load_codec_decoder_tensors(
         .then(Rekey::keep_rest().mount_canonical("", model));
     let applied = rekey.load(model, tensors, dtype)?;
     if !applied.unused.is_empty() {
-        return Err(BunsenError::malformed(format!(
-            "Qwen3-TTS codec decoder tensors the model has no parameter for: {}",
-            applied.unused.join(", ")
-        )));
+        return Err(
+            BunsenError::from(TensorKeySetError::unexpected(applied.unused))
+                .context("loading the Qwen3-TTS codec decoder"),
+        );
     }
     Ok(applied)
 }

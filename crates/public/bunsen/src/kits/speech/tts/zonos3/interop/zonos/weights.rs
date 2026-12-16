@@ -29,6 +29,7 @@ use crate::{
     burner::module::Rekey,
     data::formats::{
         NamedTensorsApplied,
+        TensorKeySetError,
         split_rows,
         unit_scale_tensors,
     },
@@ -82,8 +83,9 @@ fn is_choice_bias(path: &str) -> bool {
 /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) as
 /// [`split_rows`] and [`Rekey::load`]: a tensor that does not split, does
 /// not fit, or a parameter the file lacks;
-/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
-/// naming any `lm.*` tensor the model has no parameter for.
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed), with a
+/// [`TensorKeySetError`], naming any `lm.*` tensor the model has no parameter
+/// for.
 pub fn load_zonos3_lm_tensors(
     model: &mut Zonos3Lm,
     config: &Zonos3LmConfig,
@@ -115,10 +117,10 @@ pub fn load_zonos3_lm_tensors(
         .then(last)
         .load_keeping(model, tensors, dtype, is_choice_bias)?;
     if !applied.unused.is_empty() {
-        return Err(BunsenError::malformed(format!(
-            "ZONOS3 language model tensors the model has no parameter for: {}",
-            applied.unused.join(", ")
-        )));
+        return Err(
+            BunsenError::from(TensorKeySetError::unexpected(applied.unused))
+                .context("loading the ZONOS3 language model"),
+        );
     }
     Ok(applied)
 }
@@ -137,8 +139,8 @@ pub const ZONOS3_CODEC_RESAMPLE_KERNEL: &str = "to_external_kernel";
 ///
 /// # Errors
 /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) as
-/// [`split_rows`] and [`Rekey::load`]; and naming any `codec.*` tensor the
-/// model has no parameter for.
+/// [`split_rows`] and [`Rekey::load`]; and, with a [`TensorKeySetError`],
+/// naming any `codec.*` tensor the model has no parameter for.
 pub fn load_zonos3_codec_tensors(
     model: &mut Zonos3Codec,
     config: &Zonos3CodecConfig,
@@ -156,10 +158,10 @@ pub fn load_zonos3_codec_tensors(
         .then(Rekey::keep_rest().mount_canonical("", model));
     let applied = rekey.load(model, tensors, dtype)?;
     if !applied.unused.is_empty() {
-        return Err(BunsenError::malformed(format!(
-            "ZONOS3 codec tensors the model has no parameter for: {}",
-            applied.unused.join(", ")
-        )));
+        return Err(
+            BunsenError::from(TensorKeySetError::unexpected(applied.unused))
+                .context("loading the ZONOS3 codec"),
+        );
     }
     Ok(applied)
 }
@@ -173,8 +175,8 @@ pub fn load_zonos3_codec_tensors(
 /// # Errors
 /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) as
 /// [`Rekey::load`]: a tensor that does not fit, or a parameter the file
-/// lacks; and naming any `speaker_encoder.*` tensor the model has no
-/// parameter for.
+/// lacks; and, with a [`TensorKeySetError`], naming any `speaker_encoder.*`
+/// tensor the model has no parameter for.
 pub fn load_zonos3_speaker_tensors(
     model: &mut Zonos3SpeakerEncoder,
     config: &Zonos3SpeakerEncoderConfig,
@@ -188,10 +190,10 @@ pub fn load_zonos3_speaker_tensors(
     let rekey = Rekey::drop_rest().mount(ZONOS3_SPEAKER_PREFIX, "", zonos3_speaker_rekey(config));
     let applied = rekey.load(model, tensors, dtype)?;
     if !applied.unused.is_empty() {
-        return Err(BunsenError::malformed(format!(
-            "ZONOS3 speaker-encoder tensors the model has no parameter for: {}",
-            applied.unused.join(", ")
-        )));
+        return Err(
+            BunsenError::from(TensorKeySetError::unexpected(applied.unused))
+                .context("loading the ZONOS3 speaker encoder"),
+        );
     }
     Ok(applied)
 }

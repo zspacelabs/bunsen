@@ -27,7 +27,10 @@ use crate::data::resources::{
     ResourceSet,
 };
 use crate::{
-    data::resources::LoadedResourceSet,
+    data::{
+        formats::TensorKeySetError,
+        resources::LoadedResourceSet,
+    },
     errors::{
         BunsenError,
         BunsenErrorCategory,
@@ -472,8 +475,8 @@ impl SafetensorsCheckpoint {
     /// [`Malformed`](BunsenErrorCategory::Malformed), with the
     /// [`SafetensorsStoreError`], for anything else the store refuses, a
     /// tensor whose shape does not fit its parameter say.
-    /// [`Malformed`](BunsenErrorCategory::Malformed) naming the
-    /// parameters no shard held, listed in the details.
+    /// [`Malformed`](BunsenErrorCategory::Malformed), with a
+    /// [`TensorKeySetError`], naming the parameters no shard held.
     pub fn load_into<M: ModuleSnapshot>(
         &self,
         module: &mut M,
@@ -503,18 +506,7 @@ impl SafetensorsCheckpoint {
             .filter(|p| !applied.contains(p))
             .collect();
         if !never.is_empty() {
-            let mut error = BunsenError::malformed(format!(
-                "the checkpoint lacks {} of the model's parameters: {}{}",
-                never.len(),
-                never
-                    .iter()
-                    .take(8)
-                    .map(|s| s.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", "),
-                if never.len() > 8 { ", ..." } else { "" }
-            ))
-            .with_details(never.join("\n"));
+            let mut error = BunsenError::from(TensorKeySetError::missing(never));
             if let Some(first) = self.shards.first() {
                 error = error.context(first.display());
             }

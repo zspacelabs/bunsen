@@ -6,6 +6,7 @@ use alloc::collections::{
 
 use burn::{
     store::{
+        ApplyError,
         ModuleSnapshot,
         PathFilter,
         burn_pack::Tensor as PackTensor,
@@ -13,6 +14,7 @@ use burn::{
     tensor::{
         DType,
         FloatDType,
+        Shape,
         TensorData,
     },
 };
@@ -33,11 +35,13 @@ use crate::{
             split_rows_data,
         },
     },
+    data::formats::TensorKeySetError,
     errors::{
         BunsenError,
         BunsenErrorCategory,
         BunsenResult,
         ForeignResultExt,
+        Multiple,
     },
 };
 
@@ -69,8 +73,11 @@ pub struct NamedTensorsApplied {
 ///
 /// # Errors
 /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) when
-/// a tensor does not fit its parameter, or when a parameter of the module was
-/// not among the tensors; the details list them.
+/// a tensor does not fit its parameter: burn's
+/// [`ApplyError`](burn::store::ApplyError) for each, the members of a
+/// [`Multiple`](crate::errors::Multiple) when there are several; or when a
+/// parameter of the module was not among the tensors, with a
+/// [`TensorKeySetError`] naming them.
 /// [`Sys`](crate::errors::BunsenErrorCategory::Sys) when the device fails a
 /// batch's uploads (out of memory, say).
 pub fn apply_named_tensors<M: ModuleSnapshot>(
@@ -140,6 +147,58 @@ fn keep_no_width(_path: &str) -> bool {
     false
 }
 
+/// An apply's failures as one error, raised at the caller: burn's
+/// per-tensor `errors`, each kept whole as a member, or, when there are none,
+/// the module's parameters no tensor loaded (`missing`).
+///
+/// # Errors
+/// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) under
+/// "the tensors do not fit the model", with the [`ApplyError`] as the cause
+/// (a shape or dtype mismatch worded `{path}: the checkpoint's [24, 48], the
+/// module's [48, 24]`): one alone, several as the members of a [`Multiple`];
+/// otherwise with a [`TensorKeySetError`] naming the parameters `missing`.
+#[track_caller]
+pub(crate) fn try_tensors_fit<S: Into<String>>(
+    errors: Vec<ApplyError>,
+    missing: impl IntoIterator<Item = S>,
+) -> BunsenResult<()> {
+    let mut members = Vec::with_capacity(errors.len());
+    for e in errors {
+        // burn's text prints a shape or dtype as its `Debug`
+        // (`Shape { dims: [..] }`): said here as the header check says it.
+        let message = match &e {
+            ApplyError::ShapeMismatch {
+                path,
+                expected,
+                found,
+            } => Some(format!(
+                "{path}: the checkpoint's {:?}, the module's {:?}",
+                found.as_slice(),
+                expected.as_slice()
+            )),
+            ApplyError::DTypeMismatch {
+                path,
+                expected,
+                found,
+            } => Some(format!(
+                "{path}: the checkpoint's {found:?}, the module's {expected:?}"
+            )),
+            _ => None,
+        };
+        let mut error = BunsenError::from_cause(BunsenErrorCategory::Malformed, e);
+        if let Some(message) = message {
+            error = error.with_message(message);
+        }
+        members.push((String::new(), error));
+    }
+    Multiple::collect("the tensors do not fit the model", members)?;
+    let missing: Vec<String> = missing.into_iter().map(Into::into).collect();
+    if !missing.is_empty() {
+        return Err(TensorKeySetError::missing(missing).into());
+    }
+    Ok(())
+}
+
 /// [`apply_named_tensors_keeping`], in batches of at most `batch_bytes`.
 fn apply_in_batches<M: ModuleSnapshot>(
     module: &mut M,
@@ -182,7 +241,7 @@ fn apply_in_batches<M: ModuleSnapshot>(
         // Read and adapted on threads; burn's apply then only uploads.
         let batch = super::load_prepare::prepare(batch, &types, cast, threads)?;
         let result = module.apply(batch, None, None, true);
-        errors.extend(result.errors.iter().map(|e| format!("{e:?}")));
+        errors.extend(result.errors);
         applied.extend(result.applied);
         // Each tensor is in one batch, which reports it unused if no
         // parameter took it.
@@ -205,32 +264,9 @@ fn apply_in_batches<M: ModuleSnapshot>(
             device.memory_cleanup();
         }
     }
-    if !errors.is_empty() {
-        return Err(BunsenError::malformed(format!(
-            "{} tensors do not fit the model",
-            errors.len()
-        ))
-        .with_details(errors.join("\n")));
-    }
     let loaded: BTreeSet<&str> = applied.iter().map(String::as_str).collect();
-    let missing: Vec<&str> = paths
-        .iter()
-        .map(String::as_str)
-        .filter(|p| !loaded.contains(p))
-        .collect();
-    if !missing.is_empty() {
-        return Err(BunsenError::malformed(format!(
-            "the tensors lack {} of the model's parameters: {}",
-            missing.len(),
-            missing
-                .iter()
-                .take(8)
-                .copied()
-                .collect::<Vec<_>>()
-                .join(", ")
-        ))
-        .with_details(missing.join("\n")));
-    }
+    let missing = paths.iter().filter(|p| !loaded.contains(p.as_str()));
+    try_tensors_fit(errors, missing)?;
     let mut unused: Vec<String> = unmatched.unwrap_or_default().into_iter().collect();
     unused.extend(dropped);
     Ok(NamedTensorsApplied { applied, unused })
@@ -631,8 +667,10 @@ impl Rekey {
     /// # Errors
     /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) as
     /// [`Rekey::load`] refuses the tensors: a refused plan, a tensor whose
-    /// shape is not its parameter's (listed in the details), a parameter no
-    /// tensor loads.
+    /// shape is not its parameter's (burn's
+    /// [`ApplyError::ShapeMismatch`](burn::store::ApplyError::ShapeMismatch),
+    /// as the load reports it), a parameter no tensor loads (a
+    /// [`TensorKeySetError`]).
     pub fn check_load<M: burn::module::Module>(
         &self,
         module: &M,
@@ -676,38 +714,20 @@ impl Rekey {
                 match shapes.get(name.as_str()) {
                     None => unused.push(name),
                     Some(want) if **want == shape[..] => applied.push(name),
-                    Some(want) => errors.push(format!(
-                        "{name}: the checkpoint's {shape:?}, the module's {want:?}"
-                    )),
+                    Some(want) => errors.push(ApplyError::ShapeMismatch {
+                        path: name,
+                        expected: Shape::from(want.to_vec()),
+                        found: Shape::from(shape),
+                    }),
                 }
             }
         }
-        if !errors.is_empty() {
-            return Err(BunsenError::malformed(format!(
-                "{} tensors do not fit the model",
-                errors.len()
-            ))
-            .with_details(errors.join("\n")));
-        }
         let loaded: BTreeSet<&str> = applied.iter().map(String::as_str).collect();
-        let missing: Vec<&str> = params
+        let missing = params
             .iter()
             .map(|p| p.path.as_str())
-            .filter(|p| !loaded.contains(p))
-            .collect();
-        if !missing.is_empty() {
-            return Err(BunsenError::malformed(format!(
-                "the tensors lack {} of the model's parameters: {}",
-                missing.len(),
-                missing
-                    .iter()
-                    .take(8)
-                    .copied()
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ))
-            .with_details(missing.join("\n")));
-        }
+            .filter(|p| !loaded.contains(p));
+        try_tensors_fit(errors, missing)?;
         unused.extend(placed.dropped);
         Ok(NamedTensorsApplied { applied, unused })
     }
@@ -723,17 +743,11 @@ pub fn header_tensors(
         .into_iter()
         .map(|(name, dtype, shape)| {
             let what = name.clone();
-            burn::store::bridge::deferred(
-                name,
-                dtype,
-                burn::tensor::Shape::from(shape),
-                None,
-                move || {
-                    Err(burn::store::burn_pack::Error::ValidationError(format!(
-                        "{what}: a header's tensor has no data"
-                    )))
-                },
-            )
+            burn::store::bridge::deferred(name, dtype, Shape::from(shape), None, move || {
+                Err(burn::store::burn_pack::Error::ValidationError(format!(
+                    "{what}: a header's tensor has no data"
+                )))
+            })
         })
         .collect()
 }
@@ -809,7 +823,7 @@ fn join_stacked(
     Ok(burn::store::bridge::deferred(
         path,
         dtype,
-        burn::tensor::Shape::from(shape),
+        Shape::from(shape),
         None,
         move || {
             let mut joined = Vec::with_capacity(entries);
@@ -836,11 +850,15 @@ mod tests {
         prelude::*,
         store::bridge,
     };
+    use googletest::matcher::Matcher;
     use serial_test::serial;
 
     use super::*;
     use crate::{
-        errors::testing::ErrorMatcher,
+        errors::testing::{
+            ErrorMatcher,
+            predicate,
+        },
         support::testing::{
             cpu_device,
             tensor_to_vec_as,
@@ -877,6 +895,76 @@ mod tests {
         value: f32,
     ) -> PackTensor {
         bridge::from_data(TensorData::new(vec![value; n], [n]), name.to_string(), None)
+    }
+
+    /// burn's refusal of the tensor `path`, whose shape `found` is not the
+    /// parameter's, `expected`.
+    fn shape_mismatch(
+        path: &'static str,
+        expected: &'static [usize],
+        found: &'static [usize],
+    ) -> impl for<'a> Matcher<&'a ApplyError> {
+        predicate(
+            format!("{path}'s shape {found:?}, not {expected:?}"),
+            move |e: &ApplyError| {
+                matches!(
+                    e,
+                    ApplyError::ShapeMismatch { path: p, expected: want, found: got }
+                        if p == path && want.as_slice() == expected && got.as_slice() == found
+                )
+            },
+        )
+    }
+
+    /// The parameters `paths`, and no others, lacking; no tensor unexpected.
+    fn missing(paths: &'static [&'static str]) -> impl for<'a> Matcher<&'a TensorKeySetError> {
+        predicate(
+            format!("the parameters {paths:?} missing"),
+            move |e: &TensorKeySetError| e.missing == paths && e.unexpected.is_empty(),
+        )
+    }
+
+    /// A load keeps burn's refusal of each tensor that does not fit as a
+    /// typed cause: one alone under the load's summary, several as the
+    /// members of a `Multiple`, each findable.
+    #[test]
+    #[serial]
+    fn test_misfit_tensors_are_typed() {
+        let device = cpu_device();
+        let load = |tensors: Vec<PackTensor>| {
+            apply_named_tensors(&mut two(&device), tensors, |n| Some(n.to_string()))
+        };
+
+        ErrorMatcher::malformed()
+            .frame_contains("the tensors do not fit the model")
+            .message_eq("a.weight: the checkpoint's [3, 4], the module's [3, 2]")
+            .cause(shape_mismatch("a.weight", &[3, 2], &[3, 4]))
+            .assert_err(&load(vec![
+                tensor("a.weight", 4, 3, 1.0),
+                bias("a.bias", 2, 2.0),
+                tensor("b.weight", 4, 2, 3.0),
+                bias("b.bias", 4, 4.0),
+            ]));
+
+        ErrorMatcher::malformed()
+            .message_eq("the tensors do not fit the model")
+            .any_member(ErrorMatcher::malformed().cause(shape_mismatch(
+                "a.weight",
+                &[3, 2],
+                &[3, 4],
+            )))
+            .any_member(
+                ErrorMatcher::malformed()
+                    .message_eq("b.bias: the checkpoint's [5], the module's [4]")
+                    .cause(shape_mismatch("b.bias", &[4], &[5])),
+            )
+            .report_contains("| error[Malformed/Resource]: b.bias: the checkpoint's [5]")
+            .assert_err(&load(vec![
+                tensor("a.weight", 4, 3, 1.0),
+                bias("a.bias", 2, 2.0),
+                tensor("b.weight", 4, 2, 3.0),
+                bias("b.bias", 5, 4.0),
+            ]));
     }
 
     /// A `[E, rows, cols]` parameter: an expert stack's, as tests load it.
@@ -975,8 +1063,9 @@ mod tests {
         assert!(!module.a.weight.is_initialized());
 
         ErrorMatcher::malformed()
-            .message_contains("1 tensors do not fit the model")
-            .details_contains("b.weight: the checkpoint's [2, 5], the module's [2, 4]")
+            .frame_contains("the tensors do not fit the model")
+            .message_eq("b.weight: the checkpoint's [2, 5], the module's [2, 4]")
+            .cause(shape_mismatch("b.weight", &[2, 4], &[2, 5]))
             .assert_err(&rekey.check_load(&module, header(5)));
         let without_a_bias: Vec<PackTensor> = header(4)
             .into_iter()
@@ -984,6 +1073,7 @@ mod tests {
             .collect();
         ErrorMatcher::malformed()
             .message_contains("lack 1 of the model's parameters: a.bias")
+            .cause(missing(&["a.bias"]))
             .assert_err(&rekey.check_load(&module, without_a_bias));
 
         let stack = Rekey::drop_rest().stack("experts.", "w", &["gate.weight", "up.weight"]);
@@ -1004,8 +1094,7 @@ mod tests {
         };
         assert_eq!(stack.check_load(&packed, parts(3)).unwrap().applied, ["w"]);
         ErrorMatcher::malformed()
-            .message_contains("1 tensors do not fit the model")
-            .details_contains("w: the checkpoint's [3, 3, 4], the module's [3, 3, 3]")
+            .cause(shape_mismatch("w", &[3, 3, 3], &[3, 3, 4]))
             .assert_err(&stack.check_load(&packed, parts(4)));
     }
 
@@ -1164,6 +1253,7 @@ mod tests {
         let partial = tensors().into_iter().filter(|t| t.name != "b.bias");
         ErrorMatcher::malformed()
             .message_contains("lack 1")
+            .cause(missing(&["b.bias"]))
             .assert_err(&apply_in_batches(
                 &mut two(&device),
                 partial,

@@ -10,8 +10,10 @@
 //! [`apply_named_tensors`], which loads any of them into a module under a
 //! kit's names (through [`BunsenPyTorchToBurnAdapter`]), or [`Rekey::apply_to`](crate::burner::module::Rekey::apply_to),
 //! under a [`Rekey`](crate::burner::module::Rekey) whose targets may also
-//! change a tensor's data on the way. A [`LoadPolicy`] is the load call's
-//! choice of the float dtype the parameters are placed in.
+//! change a tensor's data on the way. The parameters a load's tensors lack,
+//! and the tensors a loader refuses for having no parameter, are a
+//! [`TensorKeySetError`]. A [`LoadPolicy`] is the load call's choice of the
+//! float dtype the parameters are placed in.
 //!
 //! Every pickle is read through `uast-pickle`, its values as
 //! [`PickleValue`]s: a `torch.save` archive's
@@ -44,6 +46,8 @@ mod pytorch_adapter;
 mod pytorch_pickle;
 #[cfg(feature = "store")]
 mod safetensors;
+#[cfg(feature = "store")]
+mod tensor_key_set_error;
 
 #[cfg(feature = "store")]
 pub use apply_named::*;
@@ -64,3 +68,5 @@ pub use pytorch_adapter::*;
 pub use pytorch_pickle::*;
 #[cfg(feature = "store")]
 pub use safetensors::*;
+#[cfg(feature = "store")]
+pub use tensor_key_set_error::*;
