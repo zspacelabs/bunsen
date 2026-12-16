@@ -32,11 +32,7 @@ use crate::{
                 LmContractMeta,
                 LmDecoderMeta,
                 LmDecoderVariantConfig,
-            },
-            moe::{
-                experts::ExpertStackConfig,
-                router::TopKRouterConfig,
-                sparse::SparseMoeConfig,
+                LmSparseMoeConfig,
             },
         },
     },
@@ -64,61 +60,6 @@ use crate::{
 impl KVCacheModel for Qwen3ContractConfig {
     fn kv_cache_config(&self) -> KVCacheConfig {
         self.to_structure().kv_cache_config()
-    }
-}
-
-/// A Qwen3-MoE's experts: `transformers`' `Qwen3MoeConfig`'s fields beyond
-/// a dense Qwen3's. Layer `i` is sparse unless [`dense_layers`](Self::dense_layers)
-/// holds it, when `i + 1` is a multiple of [`sparse_step`](Self::sparse_step);
-/// the others keep the dense `SwiGLU`.
-#[derive(Config, Debug)]
-pub struct Qwen3SparseMoeConfig {
-    /// The routed experts (`num_experts`).
-    pub n_experts: usize,
-
-    /// The experts each token is routed to (`num_experts_per_tok`).
-    pub top_k: usize,
-
-    /// Each expert's hidden width (`moe_intermediate_size`).
-    pub d_expert: usize,
-
-    /// Whether the chosen experts' weights are renormalized to sum to one
-    /// (`norm_topk_prob`; `transformers`' default is off, every published
-    /// Qwen3-MoE turns it on).
-    #[config(default = false)]
-    pub norm_top_k: bool,
-
-    /// Every `sparse_step`-th layer is sparse (`decoder_sparse_step`).
-    #[config(default = 1)]
-    pub sparse_step: usize,
-
-    /// Layers that stay dense (`mlp_only_layers`).
-    #[config(default = "Vec::new()")]
-    pub dense_layers: Vec<usize>,
-}
-
-impl Qwen3SparseMoeConfig {
-    /// Whether layer `i` is sparse.
-    pub fn is_sparse(
-        &self,
-        i: usize,
-    ) -> bool {
-        !self.dense_layers.contains(&i)
-            && self.n_experts > 0
-            && self.sparse_step > 0
-            && (i + 1).is_multiple_of(self.sparse_step)
-    }
-
-    /// The sparse layers' feed-forward at width `d_model`.
-    pub fn feed_forward(
-        &self,
-        d_model: usize,
-    ) -> SparseMoeConfig {
-        SparseMoeConfig::new(
-            TopKRouterConfig::new(d_model, self.n_experts, self.top_k)
-                .with_norm_top_k(self.norm_top_k),
-            ExpertStackConfig::new(self.n_experts, d_model, self.d_expert),
-        )
     }
 }
 
@@ -168,9 +109,21 @@ pub struct Qwen3ContractConfig {
     #[config(default = true)]
     pub tied_head: bool,
 
-    /// A Qwen3-MoE's experts; `None`, a dense Qwen3.
+    /// A Qwen3-MoE's experts (`transformers`' `Qwen3MoeConfig`'s fields
+    /// beyond a dense Qwen3's), in the layers [`is_sparse`](Self::is_sparse)
+    /// picks; `None`, a dense Qwen3.
     #[config(default = "None")]
-    pub moe: Option<Qwen3SparseMoeConfig>,
+    pub moe: Option<LmSparseMoeConfig>,
+
+    /// With [`moe`](Self::moe), every `sparse_step`-th layer is sparse
+    /// (`decoder_sparse_step`).
+    #[config(default = 1)]
+    pub sparse_step: usize,
+
+    /// With [`moe`](Self::moe), the layers that stay dense whatever
+    /// [`sparse_step`](Self::sparse_step) says (`mlp_only_layers`).
+    #[config(default = "Vec::new()")]
+    pub dense_layers: Vec<usize>,
 
     /// The widening attention's softmax runs in. `transformers` runs it in
     /// f32 for a half model (`softmax(..., dtype=torch.float32)`), which
@@ -217,6 +170,20 @@ impl Qwen3ContractConfig {
             .with_base(self.rope_theta)
             .with_scaling(self.rope_scaling)
             .with_direction(self.rotary_direction)
+    }
+
+    /// Whether layer `i` is sparse: with [`moe`](Self::moe) (of some
+    /// experts), when `i + 1` is a multiple of
+    /// [`sparse_step`](Self::sparse_step) and [`dense_layers`](Self::dense_layers)
+    /// does not hold `i`; the others keep the dense `SwiGLU`.
+    pub fn is_sparse(
+        &self,
+        i: usize,
+    ) -> bool {
+        self.moe.as_ref().is_some_and(|moe| moe.n_experts > 0)
+            && !self.dense_layers.contains(&i)
+            && self.sparse_step > 0
+            && (i + 1).is_multiple_of(self.sparse_step)
     }
 
     /// A decoder layer: RMS norms, grouped-query attention with QK-norm
@@ -279,14 +246,15 @@ impl Qwen3ContractConfig {
     }
 
     /// The decoder stack: [`dense_stack`](Self::dense_stack), or, a
-    /// Qwen3-MoE, its sparse layers among the dense ones.
+    /// Qwen3-MoE, its sparse layers ([`is_sparse`](Self::is_sparse)) among
+    /// the dense ones.
     pub fn stack(&self) -> DecoderStackVariantConfig {
         match &self.moe {
             None => self.dense_stack().into(),
-            Some(moe) => PatternedStackConfig::new(
+            Some(_) => PatternedStackConfig::new(
                 vec![self.layer(false), self.layer(true)],
                 (0..self.n_layers)
-                    .map(|i| usize::from(moe.is_sparse(i)))
+                    .map(|i| usize::from(self.is_sparse(i)))
                     .collect(),
                 self.norm(0, self.rms_eps),
                 self.rotary(0),
@@ -359,7 +327,8 @@ impl LmContractMeta for Qwen3ContractConfig {
     }
 
     /// The first `n` layers; a Qwen3-MoE keeps its pattern, the
-    /// [`moe`](Qwen3ContractConfig::moe)'s rules over each layer's index.
+    /// [`is_sparse`](Qwen3ContractConfig::is_sparse) rules over each layer's
+    /// index.
     fn truncate_layers(
         mut self,
         n: usize,
@@ -452,7 +421,7 @@ mod tests {
         ErrorMatcher::constraint()
             .message_contains("moe")
             .assert_err(&non_default().try_layer(true));
-        let moe = non_default().with_moe(Some(Qwen3SparseMoeConfig::new(4, 2, 8)));
+        let moe = non_default().with_moe(Some(LmSparseMoeConfig::new(4, 2, 8)));
         assert!(matches!(
             moe.try_layer(true).unwrap().mlp,
             TransformerFeedForwardConfig::Moe(_)

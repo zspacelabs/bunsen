@@ -24,7 +24,8 @@
 //! - Kits' configs: [`LmContractMeta`], what a named model's config answers
 //!   beside [`LmDecoderMeta`] (the head's tying and logits dtype, the KV
 //!   cache's pre-size), with the head, a plain embedding and a first-layers
-//!   slice it builds alike.
+//!   slice it builds alike; and [`LmSparseMoeConfig`], the mixture of experts
+//!   such a config states.
 //! - Holders and wrappers: a kit's model that holds exactly an
 //!   [`LmDecoderModel`] implements [`LmDecoderHolder`], and gets the
 //!   forward-free API and its build through blanket impls; one whose forward is

@@ -3,7 +3,10 @@
 use std::path::Path;
 
 use crate::{
-    blocks::transformers::embedding::RopeScaling,
+    blocks::transformers::{
+        embedding::RopeScaling,
+        models::language_decoder::LmSparseMoeConfig,
+    },
     errors::{
         BunsenError,
         BunsenResult,
@@ -11,9 +14,7 @@ use crate::{
     kits::{
         language::generation::olmo::{
             OlmicroContractConfig,
-            OlmicroLayerKind,
             OlmoeContractConfig,
-            OlmoeSparseMoeConfig,
         },
         support::transformers::interop::{
             TransformersConfigJson,
@@ -116,7 +117,7 @@ pub fn olmicro_config(c: &TransformersConfigJson) -> BunsenResult<OlmicroContrac
     .with_embed_norm_eps(c.f64_opt("embedding_norm_eps")?.unwrap_or(1e-6))
     .with_tied_head(c.bool_or("tie_word_embeddings", false)?);
     let kinds = d
-        .hybrid_kinds(c, OlmicroLayerKind::Linear, OlmicroLayerKind::Full)?
+        .hybrid_kinds(c)?
         .unwrap_or_else(|| OlmicroContractConfig::default_layer_kinds(d.num_hidden_layers));
     Ok(config.with_layer_kinds(kinds))
 }
@@ -189,7 +190,7 @@ pub fn olmoe_config(c: &TransformersConfigJson) -> BunsenResult<OlmoeContractCon
         d_expert,
     )
     .with_moe(Some(
-        OlmoeSparseMoeConfig::new(
+        LmSparseMoeConfig::new(
             c.usize_opt("num_experts")?.unwrap_or(64),
             c.usize_opt("num_experts_per_tok")?.unwrap_or(8),
             d_expert,

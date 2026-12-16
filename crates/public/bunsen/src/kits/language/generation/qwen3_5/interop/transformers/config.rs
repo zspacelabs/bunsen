@@ -6,17 +6,14 @@ use crate::{
     blocks::transformers::{
         attention::csa::AttentionOutputGate,
         embedding::RopeScaling,
+        models::language_decoder::LmSparseMoeConfig,
     },
     errors::{
         BunsenError,
         BunsenResult,
     },
     kits::{
-        language::generation::qwen3_5::{
-            Qwen3_5ContractConfig,
-            Qwen3_5LayerKind,
-            Qwen3_5SparseMoeConfig,
-        },
+        language::generation::qwen3_5::Qwen3_5ContractConfig,
         support::transformers::interop::{
             TransformersConfigJson,
             TransformersDecoderSection,
@@ -31,8 +28,10 @@ use crate::{
 /// `text_config`; its vision tower is not part of bunsen's model), or a bare
 /// text model's (`qwen3_5_text`); and their mixtures of experts'
 /// (`qwen3_5_moe`, `qwen3_5_moe_text`), whose experts are
-/// [`Qwen3_5SparseMoeConfig`]'s (`num_experts`, `num_experts_per_tok`,
-/// `moe_intermediate_size`, `shared_expert_intermediate_size`).
+/// [`LmSparseMoeConfig`]'s (`num_experts`, `num_experts_per_tok`,
+/// `moe_intermediate_size`, `shared_expert_intermediate_size`), the chosen
+/// experts' weights renormalized, as `transformers`' Qwen3.5-MoE always
+/// renormalizes them.
 ///
 /// The layer kinds come from `layer_types`, or without them from
 /// `full_attention_interval` (4 by default) as `transformers` derives them;
@@ -75,12 +74,15 @@ pub fn qwen3_5_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3_5Contrac
         }
     };
     let moe = match t.usize_opt("num_experts")? {
-        Some(n_experts) => Some(Qwen3_5SparseMoeConfig::new(
-            n_experts,
-            t.usize("num_experts_per_tok")?,
-            t.usize("moe_intermediate_size")?,
-            t.usize("shared_expert_intermediate_size")?,
-        )),
+        Some(n_experts) => Some(
+            LmSparseMoeConfig::new(
+                n_experts,
+                t.usize("num_experts_per_tok")?,
+                t.usize("moe_intermediate_size")?,
+            )
+            .with_norm_top_k(true)
+            .with_d_shared(Some(t.usize("shared_expert_intermediate_size")?)),
+        ),
         None => None,
     };
     // The tensors sit under the prefix the class lays them out at
@@ -145,7 +147,7 @@ pub fn qwen3_5_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3_5Contrac
         .usize_opt("full_attention_interval")?
         .unwrap_or(config.full_attention_interval);
     let config = config.with_full_attention_interval(interval);
-    let config = match d.hybrid_kinds(&t, Qwen3_5LayerKind::Linear, Qwen3_5LayerKind::Full)? {
+    let config = match d.hybrid_kinds(&t)? {
         Some(kinds) => config.with_layer_kinds(kinds),
         None => config.with_every_nth_full(),
     };

@@ -46,6 +46,7 @@ fermion:
         text:
           d_ff: 3072
           d_model: 1024
+          dense_layers: []
           head_dim: 128
           kv_cache_pre_size: 1024
           logits_dtype: F32
@@ -61,6 +62,7 @@ fermion:
           rope_theta: 1000000.0
           rotary_direction: Forward
           softmax_widening: F32
+          sparse_step: 1
           tied_head: true
     language:
       - en
@@ -114,6 +116,7 @@ fermion:
         text:
           d_ff: 3072
           d_model: 1024
+          dense_layers: []
           head_dim: 128
           kv_cache_pre_size: 1024
           logits_dtype: F32
@@ -129,6 +132,7 @@ fermion:
           rope_theta: 1000000.0
           rotary_direction: Forward
           softmax_widening: F32
+          sparse_step: 1
           tied_head: true
     language:
       - en
@@ -180,6 +184,7 @@ fermion:
         text:
           d_ff: 3072
           d_model: 1024
+          dense_layers: []
           head_dim: 128
           kv_cache_pre_size: 1024
           logits_dtype: F32
@@ -195,6 +200,7 @@ fermion:
           rope_theta: 1000000.0
           rotary_direction: Forward
           softmax_widening: F32
+          sparse_step: 1
           tied_head: true
     language:
       - en

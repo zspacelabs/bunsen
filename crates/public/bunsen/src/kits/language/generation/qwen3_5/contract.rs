@@ -26,20 +26,16 @@ use crate::{
                 RotaryDirection,
                 RotaryEmbeddingConfig,
             },
-            mixers::GatedDeltaNetConfig,
+            mixers::{
+                GatedDeltaNetConfig,
+                HybridMixerKind,
+            },
             mlp::TransformerFeedForwardConfig,
             models::language_decoder::{
                 LmContractMeta,
                 LmDecoderMeta,
                 LmDecoderVariantConfig,
-            },
-            moe::{
-                experts::ExpertStackConfig,
-                router::TopKRouterConfig,
-                sparse::{
-                    SharedExpertConfig,
-                    SparseMoeConfig,
-                },
+                LmSparseMoeConfig,
             },
         },
     },
@@ -47,63 +43,12 @@ use crate::{
         module::ToStructureConfig,
         tensor::Widening,
     },
-    errors::{
-        BunsenResult,
-        ConstraintError,
-        Rule,
-    },
+    errors::BunsenResult,
     ops::transformers::attention::{
         KVCacheConfig,
         KVCacheModel,
     },
 };
-
-/// A Qwen3.5 layer's token mixer (`transformers`' `layer_types`:
-/// `linear_attention`, `full_attention`).
-#[derive(Config, Copy, Debug, PartialEq, Eq)]
-pub enum Qwen3_5LayerKind {
-    /// A gated `DeltaNet`: linear attention, with a state in place of a KV
-    /// history.
-    Linear,
-
-    /// Gated causal self-attention over every earlier position.
-    Full,
-}
-
-/// A Qwen3.5-MoE's experts: `transformers`' `Qwen3_5MoeTextConfig`'s fields
-/// beyond a dense Qwen3.5's. Every layer's feed-forward is a mixture of
-/// experts, the chosen experts' weights renormalized, beside a shared
-/// expert gated by a sigmoid.
-#[derive(Config, Debug)]
-pub struct Qwen3_5SparseMoeConfig {
-    /// The routed experts (`num_experts`).
-    pub n_experts: usize,
-
-    /// The experts each token is routed to (`num_experts_per_tok`).
-    pub top_k: usize,
-
-    /// Each routed expert's hidden width (`moe_intermediate_size`).
-    pub d_expert: usize,
-
-    /// The shared expert's hidden width (`shared_expert_intermediate_size`).
-    pub d_shared: usize,
-}
-
-impl Qwen3_5SparseMoeConfig {
-    /// The feed-forward at width `d_model`.
-    pub fn feed_forward(
-        &self,
-        d_model: usize,
-    ) -> SparseMoeConfig {
-        SparseMoeConfig::new(
-            TopKRouterConfig::new(d_model, self.n_experts, self.top_k).with_norm_top_k(true),
-            ExpertStackConfig::new(self.n_experts, d_model, self.d_expert),
-        )
-        .with_shared(Some(
-            SharedExpertConfig::new(self.d_shared).with_gated(true),
-        ))
-    }
-}
 
 /// Config for [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel): `transformers`' `Qwen3_5TextConfig`, as far
 /// as a decode needs it.
@@ -177,7 +122,7 @@ pub struct Qwen3_5ContractConfig {
     /// [`full_attention_interval`](Self::full_attention_interval)-th layer
     /// full ([`every_nth_full`](Self::every_nth_full)).
     #[config(default = "Vec::new()")]
-    pub layer_kinds: Vec<Qwen3_5LayerKind>,
+    pub layer_kinds: Vec<HybridMixerKind>,
 
     /// Every how many layers one is full when
     /// [`layer_kinds`](Self::layer_kinds) is empty (`transformers`'
@@ -217,10 +162,14 @@ pub struct Qwen3_5ContractConfig {
     #[config(default = "Some(FloatDType::F32)")]
     pub logits_dtype: Option<FloatDType>,
 
-    /// A Qwen3.5-MoE's experts, every layer's feed-forward; `None`, a dense
+    /// A Qwen3.5-MoE's experts (`transformers`' `Qwen3_5MoeTextConfig`'s
+    /// fields beyond a dense Qwen3.5's), every layer's feed-forward; a
+    /// Qwen3.5-MoE's renormalize the chosen experts' weights
+    /// ([`norm_top_k`](LmSparseMoeConfig::norm_top_k)) and have a shared
+    /// expert ([`d_shared`](LmSparseMoeConfig::d_shared)). `None`, a dense
     /// Qwen3.5 (its `SwiGLU` [`d_ff`](Self::d_ff) wide).
     #[config(default = "None")]
-    pub moe: Option<Qwen3_5SparseMoeConfig>,
+    pub moe: Option<LmSparseMoeConfig>,
 
     /// The positions the KV cache allocates up front: one growth chunk. A
     /// caller that knows a decode's length sizes (and caps) the cache to it.
@@ -268,7 +217,7 @@ impl LmContractMeta for Qwen3_5ContractConfig {
         mut self,
         n: usize,
     ) -> Self {
-        let kinds: Vec<Qwen3_5LayerKind> = (0..n).map(|i| self.layer_kind(i)).collect();
+        let kinds: Vec<HybridMixerKind> = (0..n).map(|i| self.layer_kind(i)).collect();
         self.n_layers = n;
         self.layer_kinds = kinds;
         self
@@ -303,13 +252,13 @@ impl Qwen3_5ContractConfig {
     pub fn every_nth_full(
         n: usize,
         interval: usize,
-    ) -> Vec<Qwen3_5LayerKind> {
+    ) -> Vec<HybridMixerKind> {
         (0..n)
             .map(|i| {
                 if (i + 1).is_multiple_of(interval) {
-                    Qwen3_5LayerKind::Full
+                    HybridMixerKind::Full
                 } else {
-                    Qwen3_5LayerKind::Linear
+                    HybridMixerKind::Linear
                 }
             })
             .collect()
@@ -319,11 +268,22 @@ impl Qwen3_5ContractConfig {
     pub fn layer_kind(
         &self,
         i: usize,
-    ) -> Qwen3_5LayerKind {
+    ) -> HybridMixerKind {
         match self.layer_kinds.get(i) {
             Some(kind) => *kind,
-            None if (i + 1).is_multiple_of(self.full_attention_interval) => Qwen3_5LayerKind::Full,
-            None => Qwen3_5LayerKind::Linear,
+            None if (i + 1).is_multiple_of(self.full_attention_interval) => HybridMixerKind::Full,
+            None => HybridMixerKind::Linear,
+        }
+    }
+
+    /// Each layer's mixer: [`layer_kinds`](Self::layer_kinds), or without
+    /// them [`every_nth_full`](Self::every_nth_full) at
+    /// [`full_attention_interval`](Self::full_attention_interval).
+    pub fn kinds(&self) -> Vec<HybridMixerKind> {
+        if self.layer_kinds.is_empty() {
+            Self::every_nth_full(self.n_layers, self.full_attention_interval)
+        } else {
+            self.layer_kinds.clone()
         }
     }
 
@@ -347,12 +307,12 @@ impl Qwen3_5ContractConfig {
     /// [`moe`](Self::moe)'s mixture of experts), each under an RMS norm.
     fn layer(
         &self,
-        kind: Qwen3_5LayerKind,
+        kind: HybridMixerKind,
     ) -> CausalDecoderBlockConfig {
         let norm =
             |n| BunsenNormalizationConfig::Rms(RmsNormConfig::new(n).with_epsilon(self.rms_eps));
         let mixer = match kind {
-            Qwen3_5LayerKind::Full => {
+            HybridMixerKind::Full => {
                 CausalSelfAttentionConfig::new(self.n_heads, self.n_kv_heads, self.d_model)
                     .with_head_dim(Some(self.head_dim))
                     .with_norm(Some(norm(self.head_dim)))
@@ -361,7 +321,7 @@ impl Qwen3_5ContractConfig {
                     .with_softmax_widening(self.softmax_widening)
                     .into()
             }
-            Qwen3_5LayerKind::Linear => GatedDeltaNetConfig::new(
+            HybridMixerKind::Linear => GatedDeltaNetConfig::new(
                 self.d_model,
                 self.linear_key_heads,
                 self.linear_value_heads,
@@ -379,41 +339,26 @@ impl Qwen3_5ContractConfig {
         CausalDecoderBlockConfig::new(mixer, ffn).with_norm(norm(0))
     }
 
-    /// The decoder stack: two kinds of layer, full and linear, sharing one
-    /// rotary table (the linear layers take none); RMS norms over its output.
+    /// The decoder stack: a [hybrid](PatternedStackConfig::try_hybrid) of
+    /// full and linear layers, each layer's by [`kinds`](Self::kinds),
+    /// sharing one rotary table (the linear layers take none); RMS norms over
+    /// its output.
     ///
     /// # Errors
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
-    /// [`ConstraintError`] cause, for `layer_kinds` of another length than
-    /// the layers.
+    /// [`ConstraintError`](crate::errors::ConstraintError) cause, for
+    /// `layer_kinds` of another length than the layers.
     pub fn try_stack(&self) -> BunsenResult<PatternedStackConfig> {
-        if !self.layer_kinds.is_empty() && self.layer_kinds.len() != self.n_layers {
-            return Err(ConstraintError::new(
-                "Qwen3_5ContractConfig",
-                "layer_kinds",
-                Rule::Relation {
-                    lhs: ("layer_kinds.len".into(), self.layer_kinds.len().to_string()),
-                    op: "==",
-                    rhs: ("n_layers".into(), self.n_layers.to_string()),
-                },
-            )
-            .into());
-        }
         let norm = BunsenNormalizationConfig::Rms(RmsNormConfig::new(0).with_epsilon(self.rms_eps));
-        Ok(PatternedStackConfig::new(
-            vec![
-                self.layer(Qwen3_5LayerKind::Full),
-                self.layer(Qwen3_5LayerKind::Linear),
-            ],
-            (0..self.n_layers)
-                .map(|i| match self.layer_kind(i) {
-                    Qwen3_5LayerKind::Full => 0,
-                    Qwen3_5LayerKind::Linear => 1,
-                })
-                .collect(),
+        PatternedStackConfig::try_hybrid(
+            "Qwen3_5ContractConfig",
+            &self.kinds(),
+            self.n_layers,
+            self.layer(HybridMixerKind::Full),
+            self.layer(HybridMixerKind::Linear),
             norm,
             self.rotary(),
-        ))
+        )
     }
 }
 
@@ -462,10 +407,10 @@ mod tests {
         Qwen3_5ContractConfig::new(40, 16, 4, 4, 2, 8, 24, 2, 4, 4, 3)
             .with_partial_rotary_factor(0.5)
             .with_layer_kinds(vec![
-                Qwen3_5LayerKind::Linear,
-                Qwen3_5LayerKind::Full,
-                Qwen3_5LayerKind::Linear,
-                Qwen3_5LayerKind::Full,
+                HybridMixerKind::Linear,
+                HybridMixerKind::Full,
+                HybridMixerKind::Linear,
+                HybridMixerKind::Full,
             ])
     }
 
@@ -533,7 +478,7 @@ mod tests {
     fn test_layer_kinds_must_cover_the_layers() {
         ErrorMatcher::constraint().assert_err(
             &config()
-                .with_layer_kinds(vec![Qwen3_5LayerKind::Full])
+                .with_layer_kinds(vec![HybridMixerKind::Full])
                 .try_stack(),
         );
     }

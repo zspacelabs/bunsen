@@ -23,7 +23,7 @@
 //! `Qwen3MoeModel`: its layers' `SwiGLU` a
 //! [`SparseMoe`](crate::blocks::transformers::moe::sparse::SparseMoe) (a
 //! top-k router over packed experts), but in the layers
-//! [`Qwen3SparseMoeConfig`] keeps dense. Its checkpoints store the experts
+//! [`is_sparse`](Qwen3ContractConfig::is_sparse) keeps dense. Its checkpoints store the experts
 //! one tensor per expert, stacked at load.
 //!
 //! - [`Qwen3ContractConfig`]: the policy the model,

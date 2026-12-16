@@ -1,9 +1,12 @@
 //! The decoder fields a `transformers` config section shares.
 
 use super::TransformersConfigJson;
-use crate::errors::{
-    BunsenError,
-    BunsenResult,
+use crate::{
+    blocks::transformers::mixers::HybridMixerKind,
+    errors::{
+        BunsenError,
+        BunsenResult,
+    },
 };
 
 /// What a `transformers` decoder stack's config section says, in the
@@ -118,21 +121,19 @@ impl TransformersDecoderSection {
     }
 
     /// A hybrid stack's layer kinds, from [`layer_types`](Self::layer_types):
-    /// `linear` for each `"linear_attention"` entry, `full` for each
-    /// `"full_attention"` one; `None` when the section lists no types, and
-    /// the kit's own pattern applies. `section` is the one this was
-    /// [`read`](Self::read) from.
+    /// [`HybridMixerKind::Linear`] for each `"linear_attention"` entry,
+    /// [`HybridMixerKind::Full`] for each `"full_attention"` one; `None` when
+    /// the section lists no types, and the kit's own pattern applies.
+    /// `section` is the one this was [`read`](Self::read) from.
     ///
     /// # Errors
     /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported),
     /// naming `layer_types.len`, when the list's length is not
     /// `num_hidden_layers`, or naming the entry, for another layer type.
-    pub fn hybrid_kinds<K: Clone>(
+    pub fn hybrid_kinds(
         &self,
         section: &TransformersConfigJson,
-        linear: K,
-        full: K,
-    ) -> BunsenResult<Option<Vec<K>>> {
+    ) -> BunsenResult<Option<Vec<HybridMixerKind>>> {
         let Some(types) = &self.layer_types else {
             return Ok(None);
         };
@@ -140,8 +141,8 @@ impl TransformersDecoderSection {
         types
             .iter()
             .map(|kind| match kind.as_str() {
-                LINEAR_ATTENTION => Ok(linear.clone()),
-                FULL_ATTENTION => Ok(full.clone()),
+                LINEAR_ATTENTION => Ok(HybridMixerKind::Linear),
+                FULL_ATTENTION => Ok(HybridMixerKind::Full),
                 other => Err(BunsenError::unsupported(format!(
                     "config.json: a layer type of {other:?}"
                 ))),
@@ -255,16 +256,16 @@ mod tests {
             let section = TransformersConfigJson::parse(&base(extra)).unwrap();
             TransformersDecoderSection::read(&section)
                 .unwrap()
-                .hybrid_kinds(&section, 'L', 'F')
+                .hybrid_kinds(&section)
         };
         assert_eq!(kinds(r#""x": 0"#).unwrap(), None);
         assert_eq!(
             kinds(r#""layer_types": ["linear_attention"]"#).unwrap(),
-            Some(vec!['L'])
+            Some(vec![HybridMixerKind::Linear])
         );
         assert_eq!(
             kinds(r#""layer_types": ["full_attention"]"#).unwrap(),
-            Some(vec!['F'])
+            Some(vec![HybridMixerKind::Full])
         );
         ErrorMatcher::unsupported()
             .message_contains("layer_types.len")
