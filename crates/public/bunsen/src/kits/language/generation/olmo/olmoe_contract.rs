@@ -47,16 +47,18 @@ use crate::{
 ///
 /// Every layer is alike: a pre-norm residual block of causal self-attention,
 /// then a sparse mixture of experts ([`moe`](Self::moe)) or, without one, a
-/// dense `SwiGLU`. The attention normalizes its queries and keys over each
-/// projection's whole width before splitting them into heads
-/// ([`QkNormPlacement::Projection`]), then rotates them (`rotate_half`, base
-/// [`rope_theta`](Self::rope_theta)). The embedding is a plain table; the
-/// head a projection of its own unless [`tied_head`](Self::tied_head). Every
-/// norm is an RMS norm at [`rms_eps`](Self::rms_eps).
+/// dense `SwiGLU`. The attention normalizes its queries and keys
+/// ([`qk_norm_placement`](Self::qk_norm_placement); `OLMoE`'s is over each
+/// projection's whole width, before splitting them into heads) and rotates
+/// them ([`rotary_direction`](Self::rotary_direction), `OLMoE`'s
+/// `rotate_half`; base [`rope_theta`](Self::rope_theta)). The embedding is a
+/// plain table; the head a projection of its own unless
+/// [`tied_head`](Self::tied_head). Every norm is an RMS norm at
+/// [`rms_eps`](Self::rms_eps).
 ///
 /// `transformers`' `clip_qkv` (a clamp of the queries, keys and values) has
-/// no field: it is unset in every published `OLMoE`, and the reader refuses
-/// a config that sets it.
+/// no field: bunsen's attention has no clamp, it is unset in every published
+/// `OLMoE`, and the reader refuses a config that sets it.
 ///
 /// Implements [`LmDecoderMeta`] and [`LmContractMeta`].
 #[derive(Config, Debug)]
@@ -101,6 +103,16 @@ pub struct OlmoeContractConfig {
     /// The rotary embedding's base (`rope_theta`).
     #[config(default = 10000.0)]
     pub rope_theta: f64,
+
+    /// The rotary convention: `transformers`' `rotate_half`.
+    #[config(default = "RotaryDirection::Forward")]
+    pub rotary_direction: RotaryDirection,
+
+    /// Where the attention's QK-norm applies: over each projection's whole
+    /// width, before the split into heads, as `transformers`' `OLMoE`
+    /// applies it.
+    #[config(default = "QkNormPlacement::Projection")]
+    pub qk_norm_placement: QkNormPlacement,
 
     /// Whether the output head is the embedding (`tie_word_embeddings`);
     /// otherwise it is a linear map of its own.
@@ -180,12 +192,13 @@ impl KVCacheModel for OlmoeContractConfig {
 }
 
 impl OlmoeContractConfig {
-    /// The rotary embedding: every head dimension, `transformers`'
-    /// `rotate_half`, base [`rope_theta`](Self::rope_theta), unscaled.
+    /// The rotary embedding: every head dimension, in
+    /// [`rotary_direction`](Self::rotary_direction), base
+    /// [`rope_theta`](Self::rope_theta), unscaled.
     pub fn rotary(&self) -> RotaryEmbeddingConfig {
         RotaryEmbeddingConfig::new(0, self.head_dim)
             .with_base(self.rope_theta)
-            .with_direction(RotaryDirection::Forward)
+            .with_direction(self.rotary_direction)
     }
 
     /// An RMS norm over `n` features (0: the model's, burn's lazy width), at
@@ -207,14 +220,15 @@ impl OlmoeContractConfig {
     }
 
     /// A decoder layer: an RMS norm before each sublayer (pre-norm), the
-    /// attention with its QK-norm over each projection's width, and the
+    /// attention with its QK-norm at
+    /// [`qk_norm_placement`](Self::qk_norm_placement), and the
     /// [`feed_forward`](Self::feed_forward).
     pub fn layer(&self) -> CausalDecoderBlockConfig {
         CausalDecoderBlockConfig::new(
             CausalSelfAttentionConfig::new(self.n_heads, self.n_kv_heads, self.d_model)
                 .with_head_dim(Some(self.head_dim))
                 .with_norm(Some(self.rms(0)))
-                .with_qk_norm(QkNormPlacement::Projection)
+                .with_qk_norm(self.qk_norm_placement)
                 .with_softmax_widening(self.softmax_widening)
                 .into(),
             self.feed_forward(),
@@ -335,6 +349,28 @@ mod tests {
             (rotary.base, rotary.direction),
             (500.0, RotaryDirection::Forward)
         );
+    }
+
+    /// The QK-norm placement and the rotary convention are the config's:
+    /// another placement reaches every layer's attention, another direction
+    /// the rotary table.
+    #[test]
+    #[serial]
+    fn test_knobs_reach_the_model() {
+        let device = cpu_device();
+        let config = config()
+            .with_qk_norm_placement(QkNormPlacement::BeforeRope)
+            .with_rotary_direction(RotaryDirection::Reverse);
+        let model: LmDecoderModel = config.init(&device);
+        for layer in &model.decoder.stack.layers {
+            match &layer.attn.branch {
+                TokenMixer::Attention(attn) => {
+                    assert_eq!(attn.qk_norm, QkNormPlacement::BeforeRope)
+                }
+                other => panic!("every layer attends: {other:?}"),
+            }
+        }
+        assert_eq!(config.rotary().direction, RotaryDirection::Reverse);
     }
 
     /// Without experts, every layer's feed-forward is a dense `SwiGLU` of

@@ -4,6 +4,7 @@ use std::path::Path;
 
 use crate::{
     blocks::transformers::{
+        attention::csa::AttentionOutputGate,
         embedding::RopeScaling,
         models::language_decoder::LmSparseMoeConfig,
     },
@@ -33,13 +34,16 @@ use crate::{
 /// key's, the embedding's scale `√hidden_size`, and the layer kinds
 /// [`OlmicroContractConfig::default_layer_kinds`].
 ///
-/// The β scale is 2 with `linear_allow_neg_eigval` (its default), else 1.
+/// The β scale is 2 with `linear_allow_neg_eigval` (its default), else 1;
+/// the full attention's output gate is the projected elementwise gate with
+/// `use_attention_gate` (its default), else none.
 ///
 /// What bunsen's model fixes is checked: `SiLU`, no attention bias, no
 /// positional encoding (`rope_parameters.rope_theta` and `rope_theta` null
-/// or absent), the per-head QK-norm (`use_head_qk_norm`), the attention's
-/// output gate (`use_attention_gate`), linear value heads a multiple of the
-/// key heads, and `architectures`, when stated, `OlmicroForCausalLM`.
+/// or absent), the per-head QK-norm (`use_head_qk_norm`; the remote code's
+/// other value applies a norm sized to a projection's whole width to each
+/// head, and does not run), linear value heads a multiple of the key heads,
+/// and `architectures`, when stated, `OlmicroForCausalLM`.
 ///
 /// # Errors
 /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed),
@@ -70,11 +74,6 @@ pub fn olmicro_config(c: &TransformersConfigJson) -> BunsenResult<OlmicroContrac
     c.expect_eq(
         "use_head_qk_norm",
         c.bool_or("use_head_qk_norm", true)?,
-        true,
-    )?;
-    c.expect_eq(
-        "use_attention_gate",
-        c.bool_or("use_attention_gate", true)?,
         true,
     )?;
 
@@ -115,6 +114,10 @@ pub fn olmicro_config(c: &TransformersConfigJson) -> BunsenResult<OlmicroContrac
     .with_rms_eps(d.rms_norm_eps.unwrap_or(1e-6))
     .with_embed_scale(c.f64_opt("embed_scale")?)
     .with_embed_norm_eps(c.f64_opt("embedding_norm_eps")?.unwrap_or(1e-6))
+    .with_attn_output_gate(
+        c.bool_or("use_attention_gate", true)?
+            .then_some(AttentionOutputGate::ElementwiseProjected),
+    )
     .with_tied_head(c.bool_or("tie_word_embeddings", false)?);
     let kinds = d
         .hybrid_kinds(c)?

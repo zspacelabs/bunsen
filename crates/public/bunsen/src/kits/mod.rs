@@ -230,6 +230,15 @@
 //!   interop module, named the same way. It is never a method on the bunsen
 //!   config nor a `From` / `TryFrom` impl, and it takes the parsed form, never
 //!   raw text. The bunsen config then knows nothing about the upstream.
+//! - **An upstream flag whose values bunsen's blocks all build is a config
+//!   field**, its default the value the kit's checkpoints use, and the
+//!   conversion carries it (Olmicro's `use_attention_gate` is
+//!   [`attn_output_gate`](language::generation::olmo::OlmicroContractConfig::attn_output_gate)).
+//!   A flag whose other value they do not build has no field: the conversion
+//!   checks it and refuses another value as
+//!   [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming
+//!   the field and the value (`OLMoE`'s `clip_qkv`). A config then states every
+//!   model its blocks can build, and a conversion never drops what it cannot.
 //! - **A kit's interop entry points follow one ladder of names**:
 //!   `{target}_config` (a conversion), `{target}_config_from_str` and
 //!   `{target}_config_from_path` (for a config a caller starts from),

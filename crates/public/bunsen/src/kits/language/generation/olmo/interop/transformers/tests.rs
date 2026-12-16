@@ -1,6 +1,9 @@
 use super::*;
 use crate::{
-    blocks::transformers::mixers::HybridMixerKind,
+    blocks::transformers::{
+        attention::csa::AttentionOutputGate,
+        mixers::HybridMixerKind,
+    },
     burner::module::StackPart,
     errors::testing::ErrorMatcher,
     kits::{
@@ -334,6 +337,21 @@ fn test_olmicro_config() {
         OlmicroContractConfig::default_layer_kinds(10)
     );
     assert_eq!(c.layer_kinds[4], HybridMixerKind::Full);
+    assert_eq!(
+        c.attn_output_gate,
+        Some(AttentionOutputGate::ElementwiseProjected)
+    );
+}
+
+/// An ungated attention (`use_attention_gate` false) is the config's: no
+/// output gate.
+#[test]
+fn test_olmicro_config_ungated() {
+    let from = r#""use_attention_gate": true"#;
+    assert!(OLMICRO_275M.contains(from));
+    let c = olmicro_config_from_str(&OLMICRO_275M.replace(from, r#""use_attention_gate": false"#))
+        .unwrap();
+    assert_eq!(c.attn_output_gate, None);
 }
 
 /// `OlmicroConfig`'s defaults for what a config leaves out: the linear
@@ -364,8 +382,8 @@ fn test_olmicro_config_defaults() {
 }
 
 /// What the model fixes, refused: rotary positions, a full-width QK-norm,
-/// an ungated attention, another model type, value heads that are not a
-/// multiple of the key heads.
+/// another model type, value heads that are not a multiple of the key
+/// heads.
 #[test]
 fn test_olmicro_config_refusals() {
     for (from, to) in [
@@ -376,10 +394,6 @@ fn test_olmicro_config_refusals() {
         (
             r#""use_head_qk_norm": true"#,
             r#""use_head_qk_norm": false"#,
-        ),
-        (
-            r#""use_attention_gate": true"#,
-            r#""use_attention_gate": false"#,
         ),
         (
             r#""linear_num_value_heads": 8"#,

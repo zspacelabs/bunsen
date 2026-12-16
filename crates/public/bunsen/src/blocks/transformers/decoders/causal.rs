@@ -491,8 +491,11 @@ impl CausalDecoderBlock {
             return input;
         }
         // Under a cross-attention mixer, a query that sees no source token
-        // takes no feed-forward update.
-        let seen = cross.seen_rows();
+        // takes a feed-forward update only if the mixer says so.
+        let seen = match self.attn.branch.as_cross() {
+            Some(mixer) if !mixer.blind_feed_forward => cross.seen_rows(),
+            _ => None,
+        };
         let x = self.attn.residual_update_with(input, |mixer, z| {
             Self::run_mixer(mixer, z, r_emb, kv_cache, linear, attn, cross)
         });

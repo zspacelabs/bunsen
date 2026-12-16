@@ -90,8 +90,8 @@ impl MllamaConfig {
     /// A cross-attention layer: RMS norms, grouped-query cross attention
     /// onto the image tokens with RMS norms on its queries and keys (a query
     /// that sees no tile attends to every image token, as `transformers`'
-    /// mask has it), Llama's `SwiGLU`, and both sublayers' residuals gated by
-    /// `tanh` of a scalar starting at 0.
+    /// mask has it, and takes no feed-forward update), Llama's `SwiGLU`, and
+    /// both sublayers' residuals gated by `tanh` of a scalar starting at 0.
     pub fn cross_layer(&self) -> CausalDecoderBlockConfig {
         let t = &self.text;
         let norm = BunsenNormalizationConfig::Rms(RmsNormConfig::new(0).with_epsilon(t.rms_eps));
@@ -100,6 +100,7 @@ impl MllamaConfig {
                 .with_head_dim(Some(t.head_dim))
                 .with_norm(Some(norm.clone()))
                 .with_blind_query(BlindQuery::AllKeys)
+                .with_blind_feed_forward(false)
                 .with_softmax_widening(t.softmax_widening)
                 .into(),
             BunsenGatedMlpConfig::new(t.d_model, t.d_ff).into(),

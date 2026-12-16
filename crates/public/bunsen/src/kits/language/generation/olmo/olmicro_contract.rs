@@ -54,8 +54,9 @@ use crate::{
 ///
 /// A hybrid stack: most layers are linear attention (a gated `DeltaNet`
 /// whose write strength may reach 2, [`beta_scale`](Self::beta_scale)), and
-/// every few a full attention layer with a per-head QK RMS norm, a sigmoid
-/// gate per output channel from a projection of its own, and no positional
+/// every few a full attention layer with a per-head QK RMS norm, an output
+/// gate ([`attn_output_gate`](Self::attn_output_gate); Olmicro's is a sigmoid
+/// gate per output channel from a projection of its own), and no positional
 /// encoding at all (`NoPE`). Every layer has a `SwiGLU`, and every sublayer an
 /// RMS norm before it and another after it, inside the residual (peri-norm).
 /// The embedding is scaled by [`embed_scale`](Self::embed_scale), then
@@ -127,6 +128,12 @@ pub struct OlmicroContractConfig {
     /// The embedding norm's epsilon (`embedding_norm_eps`).
     #[config(default = 1e-6)]
     pub embed_norm_eps: f64,
+
+    /// The full-attention layers' output gate (`use_attention_gate`):
+    /// Olmicro's sigmoid gate per output channel, from a projection of its
+    /// own; `None`, ungated.
+    #[config(default = "Some(AttentionOutputGate::ElementwiseProjected)")]
+    pub attn_output_gate: Option<AttentionOutputGate>,
 
     /// Each layer's mixer; empty, `OlmicroConfig`'s default
     /// ([`default_layer_kinds`](Self::default_layer_kinds)).
@@ -288,7 +295,7 @@ impl OlmicroContractConfig {
                 CausalSelfAttentionConfig::new(self.n_heads, self.n_kv_heads, self.d_model)
                     .with_head_dim(Some(self.head_dim))
                     .with_norm(Some(self.rms(self.head_dim)))
-                    .with_output_gate(Some(AttentionOutputGate::ElementwiseProjected))
+                    .with_output_gate(self.attn_output_gate)
                     .with_softmax_widening(self.softmax_widening)
                     .into()
             }
@@ -437,6 +444,20 @@ mod tests {
         assert_eq!(embedding.scale_order, EmbeddingScaleOrder::BeforeNorm);
         assert!(embedding.norm.is_some());
         assert_eq!(model.rotary(5, &device).tables[0].cos.dims()[3], 0);
+    }
+
+    /// Without an output gate, the full layers' attention is ungated.
+    #[test]
+    #[serial]
+    fn test_ungated() {
+        let device = cpu_device();
+        let model: LmDecoderModel = config().with_attn_output_gate(None).init(&device);
+        for i in [1, 3] {
+            match &model.decoder.stack.layers[i].attn.branch {
+                TokenMixer::Attention(attn) => assert!(attn.output_gate.is_none()),
+                other => panic!("a full layer attends: {other:?}"),
+            }
+        }
     }
 
     /// Without layer kinds, every fifth layer is full, and the last when
