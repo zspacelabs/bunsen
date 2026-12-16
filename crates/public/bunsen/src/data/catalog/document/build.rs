@@ -52,11 +52,12 @@ pub struct BuildEntry {
     )]
     pub template_class: Option<CatalogRef>,
 
-    /// The checkpoint's license.
+    /// The checkpoint's license. It overrides the chain's.
     #[serde(rename = "$license", default, skip_serializing_if = "Option::is_none")]
     pub license: Option<String>,
 
-    /// Where the checkpoint comes from, for a person.
+    /// Where the checkpoint comes from, for a person. It overrides the
+    /// chain's.
     #[serde(rename = "$origin", default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<String>,
 
@@ -81,8 +82,8 @@ pub struct BuildEntry {
     )]
     pub resources: BTreeMap<String, CatalogRef>,
 
-    /// The contract's argument slots, bound to values. They override
-    /// the chain's.
+    /// The contract's argument slots, bound to values. They merge over the
+    /// chain's: a map key by key, anything else whole.
     #[serde(rename = "$args", default, skip_serializing_if = "BTreeMap::is_empty")]
     pub args: BTreeMap<String, Value>,
 

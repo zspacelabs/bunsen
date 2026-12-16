@@ -45,9 +45,9 @@ a spelling that finds it alone.
 The catalog bunsen ships is
 [`bunsen-catalog`](https://github.com/zspacelabs/bunsen/tree/main/crates/public/bunsen-catalog):
 the prelude (the vocabulary, the contracts and the formats), the commons (the
-publishers), the Hub's mirrors, the datasets, and a layer per kit, each with the bunsen feature
-it needs. A process reads it as its process catalog, with any extensions
-the program installed over it (below).
+publishers two or more kits' builds are under; one kit's own is in its layer), the Hub's
+mirrors, the datasets, and a layer per kit, each with the bunsen feature it needs. A process
+reads it as its process catalog, with any extensions the program installed over it (below).
 [`ProcessCatalog::get`](bunsen::data::catalog::ProcessCatalog::get)
 imports and resolves that once in a process; its
 [`build`](bunsen::data::catalog::ProcessCatalog::build) is what a name

@@ -2,7 +2,8 @@
 $description: The Voxtral Realtime checkpoints bunsen knows by name.
 mistralai:
   $kind: namespace
-  $merge: update
+  $description: Mistral AI.
+  $facet: publisher
   voxtral:
     $kind: namespace
     $description: Mistral's Voxtral Realtime speech recognizers.

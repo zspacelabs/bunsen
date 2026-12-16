@@ -2,7 +2,8 @@
 $description: The Gemma checkpoints bunsen knows by name.
 gemma:
   $kind: namespace
-  $merge: update
+  $facet: publisher
+  $description: Google's Gemma models, from their unsloth/ mirrors.
   gemma:
     $kind: namespace
     $facet: family

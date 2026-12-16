@@ -2,7 +2,8 @@
 $description: The Laya decision models bunsen knows by name.
 laya:
   $kind: namespace
-  $merge: update
+  $description: convaiinnovations, Laya's authors.
+  $facet: publisher
   laya:
     $kind: namespace
     $description: "convaiinnovations' Laya decision models: a ModernBERT encoder and a decision

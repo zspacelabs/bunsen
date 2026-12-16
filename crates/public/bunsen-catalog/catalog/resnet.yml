@@ -3148,7 +3148,8 @@ resnet:
     architecture: wide_resnet50_2
 torchvision:
   $kind: namespace
-  $merge: update
+  $description: TorchVision, PyTorch's computer vision library.
+  $facet: publisher
   resnet18:
     $kind: build
     $description: TorchVision ResNet-18.

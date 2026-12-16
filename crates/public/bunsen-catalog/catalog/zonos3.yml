@@ -2,7 +2,8 @@
 $description: The ZONOS3 text-to-speech checkpoints bunsen knows by name.
 zyphra:
   $kind: namespace
-  $merge: update
+  $description: Zyphra.
+  $facet: publisher
   zonos3:
     $kind: namespace
     $description: "Zyphra's ZONOS3 text-to-speech models: a language model over audio codec codes

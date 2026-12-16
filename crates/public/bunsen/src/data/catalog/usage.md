@@ -245,14 +245,15 @@ assert_eq!(build.resources["vocabulary"].set_by.leaf(), "multilingual");
 
 | field | holds |
 |---|---|
-| `name`, `description`, `license`, `origin` | as written |
+| `name`, `description` | as written |
+| `license`, `origin` | its own, or the nearest class's |
 | `template_chain` | the class chain, root first |
 | `memberships`, `facets` | every group the build is in; its group per facet |
 | `contract` | its contract, under `$contracts`: its own `$contract`, or the nearest class's |
 | `release` | `{group, released}`, when it joins a release group |
 | `tags` | each tag's value and source, by full name (`TagSource`: `Written` by the build or the class that writes it lowest in the chain, or implied by an `Axis`, a `Facet` or the `Contract`) |
 | `presets` | the folded `ResolvedPresetSet` |
-| `resources`, `args` | the contract's resource slots and argument slots, bound: each slot's resource (or value) and who bound it |
+| `resources`, `args` | the contract's resource slots and argument slots, bound: each slot's resource (or value, merged down the chain) and who bound it (lowest) |
 | `revisions`, `revision` | its `$revisions` table, if any; the revision it is at (`None` for the row) |
 
 A build with `$revisions` can be had at another commit of its repo: `at_revision` is the build at
@@ -473,7 +474,7 @@ starts with `$`.** A `$` word can never be a name, so nothing is reserved.
 | `$name` | the build's full name |
 | `$presets` | can take these presets together |
 | `$released` | the release time the build joined its release group with |
-| `$license`, `$origin` | the build's fields |
+| `$license`, `$origin` | the build's fields, resolved |
 | `$parent` | the naming scope, exactly (a bare name tests membership by closure) |
 | `$template_class` | the direct class (a bare class name tests the whole chain) |
 | `$contract` | the build's contract, by its name in `$contracts`; `eq` also matches the contracts nested in it, its variants |

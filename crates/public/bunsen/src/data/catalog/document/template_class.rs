@@ -50,6 +50,16 @@ pub struct TemplateClassEntry {
     #[serde(rename = "$join", default, skip_serializing_if = "Vec::is_empty")]
     pub join: Vec<CatalogRef>,
 
+    /// The license of its builds' checkpoints. A build's own, or a class
+    /// nearer it in the chain, overrides it.
+    #[serde(rename = "$license", default, skip_serializing_if = "Option::is_none")]
+    pub license: Option<String>,
+
+    /// Where its builds' checkpoints come from, for a person. A build's own,
+    /// or a class nearer it in the chain, overrides it.
+    #[serde(rename = "$origin", default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
+
     /// Tag values, by tag. They override the base class's.
     #[serde(skip)]
     pub tags: BTreeMap<CatalogRef, Value>,
@@ -78,8 +88,8 @@ pub struct TemplateClassEntry {
     )]
     pub resources: BTreeMap<String, CatalogRef>,
 
-    /// The contract's argument slots, bound to values. They override
-    /// the base class's.
+    /// The contract's argument slots, bound to values. They merge over the
+    /// base class's: a map key by key, anything else whole.
     #[serde(rename = "$args", default, skip_serializing_if = "BTreeMap::is_empty")]
     pub args: BTreeMap<String, Value>,
 

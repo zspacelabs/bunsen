@@ -11,7 +11,8 @@ nanochat:
     - parameters
 nanochat-students:
   $kind: namespace
-  $merge: update
+  $facet: publisher
+  $description: nanochat-students, who publish nanochat training runs.
   base-d20:
     $kind: build
     $description: "nanochat-students' d20 after pretraining (step 21400): upstream's 2025 model,
@@ -170,7 +171,8 @@ nanochat-students:
       $kind: build
 nitishpandey04:
   $kind: namespace
-  $merge: update
+  $facet: publisher
+  $description: nitishpandey04, who publishes nanochat training runs.
   nanochat-d18-base:
     $kind: build
     $description: "nitishpandey04's d18 after pretraining (step 3712): upstream's 2026 model, 702M,

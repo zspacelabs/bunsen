@@ -3073,7 +3073,8 @@ resnet:
         stem_width: 64
 torchvision:
   $kind: namespace
-  $merge: update
+  $facet: publisher
+  $description: TorchVision, PyTorch's computer vision library.
   resnet18:
     $kind: build
     $description: TorchVision ResNet-18.
