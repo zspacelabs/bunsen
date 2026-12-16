@@ -33,7 +33,9 @@ pub mod catalog_contracts;
 mod kinds;
 mod probes;
 /// Audits a kit's factory and its rows: the shapes every kit's provider
-/// tests share.
+/// tests share; and a `transformers` language-model kit's toy harness
+/// ([`LmToy::load`](crate::blocks::transformers::models::language_decoder::testing::LmToy::load),
+/// [`check_lm_toys`](testing::check_lm_toys)).
 ///
 /// This module exists with the `testing` feature, and in bunsen's own unit
 /// tests.

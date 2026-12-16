@@ -8,10 +8,8 @@
 //! equal linear key and value heads, a tied head and a decoy `lm_head.weight`)
 //! and `toy_untied` (linear and full alternating, twice the value heads, one
 //! key/value head, a head of its own), over 72 tokens, past the delta rule's
-//! chunk of 64. Each geometry comes from its `config.json` through
-//! [`qwen3_5_config_from_path`], and the weights load through
-//! the kit's [`TransformersLmKit::load_tensors`], so the reader and the loader
-//! are under test too.
+//! chunk of 64. Each loads through [`LmToy::load_with`], so the kit's reader
+//! and loader are under test too.
 
 use burn::{
     prelude::*,
@@ -41,7 +39,10 @@ use crate::{
                 CachedStep,
                 StackedLm,
             },
-            pretrained::TransformersLmKit,
+            pretrained::{
+                TransformersLmKit,
+                testing::LmToyLoadOptions,
+            },
         },
     },
     ops::transformers::attention::{
@@ -82,42 +83,21 @@ fn close<const D: usize>(
 /// stores them).
 const TOYS: [&str; 4] = ["toy", "toy_untied", "toy_moe", "toy_moe_untied"];
 
-/// The toy `name` under `testdata/qwen3_5/`, on `device`, its weights loaded.
+/// The toy `name` under `testdata/qwen3_5/`, on `device`, its weights loaded
+/// ([`LmToy::load_with`]); unused, beside a tied toy's decoy head, the
+/// dropped vision tower and prediction head, which every toy carries.
 fn load_toy(
     name: &str,
     device: &Device,
 ) -> LmToy {
-    let dir = testdata!("qwen3_5");
-    let config = qwen3_5_config_from_path(&dir.join(format!("{name}.config.json")))
-        .expect("read the toy config");
-    let mut fixture = ToyFixture::load(dir.join(format!("{name}.safetensors")), device);
-    let mut model: LmDecoderModel = config.init(device);
-    let applied =
-        Qwen3_5ConstructConfig::load_tensors(&config, &mut model, fixture.take_weights(), None)
-            .expect("load the toy weights");
-    // Unused: the dropped vision tower and prediction head, and a tied
-    // toy's decoy head, which a tied model has nowhere to load.
-    let dropped = |n: &String| n.starts_with("model.visual.") || n.starts_with("mtp.");
-    let rest: Vec<_> = applied.unused.iter().filter(|n| !dropped(n)).collect();
-    if config.tied_head {
-        assert_eq!(rest, ["decoder.head.proj.weight"], "{name}");
-    } else {
-        assert!(rest.is_empty(), "{name}: {rest:?}");
-    }
-    assert!(
-        applied
-            .unused
-            .iter()
-            .any(|n| n.starts_with("model.visual."))
-            && applied.unused.iter().any(|n| n.starts_with("mtp.")),
-        "{name}: the toy carries a vision tower and a prediction head"
-    );
-    LmToy {
-        name: name.to_string(),
-        model,
-        fixture,
-        device: device.clone(),
-    }
+    LmToy::load_with::<Qwen3_5ConstructConfig>(
+        &testdata!("qwen3_5"),
+        name,
+        device,
+        &LmToyLoadOptions::default()
+            .with_dropped("model.visual.")
+            .with_dropped("mtp."),
+    )
 }
 
 /// The first full-attention layer's index.
