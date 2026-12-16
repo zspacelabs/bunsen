@@ -26,11 +26,10 @@ use crate::{
                 RopeScaling,
                 RotaryDirection,
                 RotaryEmbeddingConfig,
-                TokenEmbeddingConfig,
             },
-            head::LmHeadConfig,
             mlp::TransformerFeedForwardConfig,
             models::language_decoder::{
+                LmContractMeta,
                 LmDecoderMeta,
                 LmDecoderVariantConfig,
             },
@@ -45,25 +44,26 @@ use crate::{
         module::ToStructureConfig,
         tensor::Widening,
     },
-    errors::BunsenResult,
+    errors::{
+        BunsenResult,
+        ConstraintError,
+        Rule,
+        WithOkOrPanic,
+    },
     ops::transformers::attention::{
         KVCacheConfig,
         KVCacheModel,
     },
 };
 
-/// The cache a Qwen3 of this geometry decodes with, before it is built: its
-/// KV heads, head width and layer count,
-/// [`kv_cache_pre_size`](Qwen3ContractConfig::kv_cache_pre_size) positions up front,
-/// uncapped; the built model's ([`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel)'s) is the same.
+/// The cache a Qwen3 of this config decodes with, before it is built: the
+/// built model's, its structure's ([`LmDecoderVariantConfig`]'s): its KV
+/// heads, head width and layer count,
+/// [`kv_cache_pre_size`](Qwen3ContractConfig::kv_cache_pre_size) positions up
+/// front, uncapped.
 impl KVCacheModel for Qwen3ContractConfig {
     fn kv_cache_config(&self) -> KVCacheConfig {
-        KVCacheConfig::for_decode(
-            self.n_kv_heads(),
-            self.kv_cache_pre_size,
-            self.head_dim(),
-            self.n_layers(),
-        )
+        self.to_structure().kv_cache_config()
     }
 }
 
@@ -125,7 +125,7 @@ impl Qwen3SparseMoeConfig {
 /// Config for [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel): `transformers`' `Qwen3Config`, as far
 /// as a decode needs it, and its `Qwen3MoeConfig` with [`moe`](Self::moe).
 ///
-/// Implements [`LmDecoderMeta`].
+/// Implements [`LmDecoderMeta`] and [`LmContractMeta`].
 #[derive(Config, Debug)]
 pub struct Qwen3ContractConfig {
     /// The token count.
@@ -219,32 +219,30 @@ impl Qwen3ContractConfig {
             .with_direction(self.rotary_direction)
     }
 
-    /// The output head: tied to the embedding or a projection of its own
-    /// (`tied_head`), with no bias, its logits in `logits_dtype`.
-    pub fn head(&self) -> LmHeadConfig {
-        LmHeadConfig::new(self.d_model, self.n_vocab)
-            .with_tied(self.tied_head)
-            .with_logits_dtype(self.logits_dtype)
-    }
-
     /// A decoder layer: RMS norms, grouped-query attention with QK-norm
     /// ([`qk_norm_placement`](Self::qk_norm_placement), the release's before
     /// the rotary embedding), and a `SwiGLU`, or, `sparse`, the
     /// [`moe`](Self::moe)'s sparse mixture of experts.
     ///
-    /// # Panics
-    /// If `sparse` without [`moe`](Self::moe).
-    pub fn layer(
+    /// # Errors
+    /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
+    /// [`ConstraintError`] cause ([`Rule::Missing`] on `moe`), if `sparse`
+    /// without [`moe`](Self::moe).
+    pub fn try_layer(
         &self,
         sparse: bool,
-    ) -> CausalDecoderBlockConfig {
+    ) -> BunsenResult<CausalDecoderBlockConfig> {
         let qk_eps = self.qk_norm_eps.unwrap_or(self.rms_eps);
         let ffn: TransformerFeedForwardConfig = match (sparse, &self.moe) {
             (false, _) => BunsenGatedMlpConfig::new(self.d_model, self.d_ff).into(),
             (true, Some(moe)) => moe.feed_forward(self.d_model).into(),
-            (true, None) => panic!("a sparse layer of a dense Qwen3"),
+            (true, None) => {
+                return Err(
+                    ConstraintError::new("Qwen3ContractConfig", "moe", Rule::Missing).into(),
+                );
+            }
         };
-        CausalDecoderBlockConfig::new(
+        Ok(CausalDecoderBlockConfig::new(
             CausalSelfAttentionConfig::new(self.n_heads, self.n_kv_heads, self.d_model)
                 .with_head_dim(Some(self.head_dim))
                 .with_norm(Some(self.norm(self.head_dim, qk_eps)))
@@ -253,7 +251,19 @@ impl Qwen3ContractConfig {
                 .into(),
             ffn,
         )
-        .with_norm(self.norm(0, self.rms_eps))
+        .with_norm(self.norm(0, self.rms_eps)))
+    }
+
+    /// [`try_layer`](Self::try_layer), panicking on its error.
+    ///
+    /// # Panics
+    /// If `sparse` without [`moe`](Self::moe).
+    #[track_caller]
+    pub fn layer(
+        &self,
+        sparse: bool,
+    ) -> CausalDecoderBlockConfig {
+        self.try_layer(sparse).ok_or_panic()
     }
 
     /// A dense Qwen3's decoder stack: `n_layers` dense layers alike
@@ -293,15 +303,11 @@ impl Qwen3ContractConfig {
     ) -> BunsenNormalizationConfig {
         BunsenNormalizationConfig::Rms(RmsNormConfig::new(n).with_epsilon(eps))
     }
-
-    /// The token embedding: a plain table, unscaled and unnormalized.
-    pub fn embedding(&self) -> TokenEmbeddingConfig {
-        TokenEmbeddingConfig::new(self.n_vocab, self.d_model)
-    }
 }
 
-/// The language model: [`embedding`](Qwen3ContractConfig::embedding),
-/// [`head`](Qwen3ContractConfig::head) and [`stack`](Qwen3ContractConfig::stack), its KV cache
+/// The language model: a [plain embedding](LmContractMeta::plain_embedding),
+/// the [head](LmContractMeta::lm_head) and
+/// [`stack`](Qwen3ContractConfig::stack), its KV cache
 /// [`kv_cache_pre_size`](Qwen3ContractConfig::kv_cache_pre_size) positions up front.
 ///
 /// # Errors
@@ -311,7 +317,7 @@ impl ToStructureConfig for Qwen3ContractConfig {
 
     fn try_to_structure(&self) -> BunsenResult<LmDecoderVariantConfig> {
         Ok(
-            LmDecoderVariantConfig::new(self.embedding(), self.head(), self.stack())
+            LmDecoderVariantConfig::new(self.plain_embedding(), self.lm_head(), self.stack())
                 .with_kv_cache_pre_size(self.kv_cache_pre_size),
         )
     }
@@ -339,6 +345,30 @@ impl LmDecoderMeta for Qwen3ContractConfig {
     }
 }
 
+impl LmContractMeta for Qwen3ContractConfig {
+    fn tied_head(&self) -> bool {
+        self.tied_head
+    }
+
+    fn logits_dtype(&self) -> Option<FloatDType> {
+        self.logits_dtype
+    }
+
+    fn kv_cache_pre_size(&self) -> usize {
+        self.kv_cache_pre_size
+    }
+
+    /// The first `n` layers; a Qwen3-MoE keeps its pattern, the
+    /// [`moe`](Qwen3ContractConfig::moe)'s rules over each layer's index.
+    fn truncate_layers(
+        mut self,
+        n: usize,
+    ) -> Self {
+        self.n_layers = n;
+        self
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use burn::{
@@ -360,6 +390,7 @@ mod tests {
             },
         },
         burner::module::ModuleInit,
+        errors::testing::ErrorMatcher,
         kits::{
             language::generation::driver::CachedLm,
             support::decoding::{
@@ -414,6 +445,20 @@ mod tests {
         assert_eq!(layer_norm.epsilon, 1e-5);
     }
 
+    /// A sparse layer of a dense Qwen3 is refused, `Constraint` on its
+    /// missing `moe`; a Qwen3-MoE builds one.
+    #[test]
+    fn test_a_sparse_layer_needs_experts() {
+        ErrorMatcher::constraint()
+            .message_contains("moe")
+            .assert_err(&non_default().try_layer(true));
+        let moe = non_default().with_moe(Some(Qwen3SparseMoeConfig::new(4, 2, 8)));
+        assert!(matches!(
+            moe.try_layer(true).unwrap().mlp,
+            TransformerFeedForwardConfig::Moe(_)
+        ));
+    }
+
     /// A non-default config and the model built from it answer the meta
     /// alike, and the model has the config's rotary, QK-norm placement and
     /// widths, its head tied by default.
@@ -423,6 +468,7 @@ mod tests {
         let config = non_default();
         let model: LmDecoderModel = config.init(&cpu_device());
         assert_meta!([config, model] agree => n_vocab, d_model, n_layers, n_kv_heads, head_dim);
+        assert_eq!(config.kv_cache_config(), model.kv_cache_config());
         assert_eq!(model.decoder.stack.rotary.base, config.rope_theta);
         assert_eq!(
             model.decoder.stack.rotary.direction,

@@ -24,6 +24,7 @@ use crate::{
     blocks::transformers::{
         decoders::stack::DecoderStackMeta,
         models::language_decoder::{
+            LmContractMeta,
             LmDecoderModel,
             LmKvForwardHidden,
             testing::LmToy,
@@ -175,7 +176,7 @@ fn test_toy_forward() {
 /// checkpoint, and are its forward that far: `toy_moe_untied`'s first two
 /// (linear, then full) end at `transformers`' first full layer's output.
 ///
-/// [`first_layers`]: crate::kits::language::generation::qwen3_5::Qwen3_5ContractConfig::first_layers
+/// [`first_layers`]: crate::blocks::transformers::models::language_decoder::LmContractMeta::first_layers
 #[test]
 #[serial]
 fn test_a_slice_is_the_forward_that_far() {

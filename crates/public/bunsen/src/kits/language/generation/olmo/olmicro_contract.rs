@@ -26,9 +26,9 @@ use crate::{
                 RotaryEmbeddingConfig,
                 TokenEmbeddingConfig,
             },
-            head::LmHeadConfig,
             mixers::GatedDeltaNetConfig,
             models::language_decoder::{
+                LmContractMeta,
                 LmDecoderMeta,
                 LmDecoderVariantConfig,
             },
@@ -42,6 +42,10 @@ use crate::{
         BunsenResult,
         ConstraintError,
         Rule,
+    },
+    ops::transformers::attention::{
+        KVCacheConfig,
+        KVCacheModel,
     },
 };
 
@@ -70,7 +74,7 @@ pub enum OlmicroLayerKind {
 /// The embedding is scaled by [`embed_scale`](Self::embed_scale), then
 /// RMS-normalized with a gain. Every norm applies its gain as stored.
 ///
-/// Implements [`LmDecoderMeta`].
+/// Implements [`LmDecoderMeta`] and [`LmContractMeta`].
 #[derive(Config, Debug)]
 pub struct OlmicroContractConfig {
     /// The token count.
@@ -157,6 +161,11 @@ pub struct OlmicroContractConfig {
     /// generates from.
     #[config(default = "Some(FloatDType::F32)")]
     pub logits_dtype: Option<FloatDType>,
+
+    /// The positions the KV cache allocates up front: one growth chunk. A
+    /// caller that knows a decode's length sizes (and caps) the cache to it.
+    #[config(default = 1024)]
+    pub kv_cache_pre_size: usize,
 }
 
 impl LmDecoderMeta for OlmicroContractConfig {
@@ -178,6 +187,46 @@ impl LmDecoderMeta for OlmicroContractConfig {
 
     fn head_dim(&self) -> usize {
         self.head_dim
+    }
+}
+
+impl LmContractMeta for OlmicroContractConfig {
+    fn tied_head(&self) -> bool {
+        self.tied_head
+    }
+
+    fn logits_dtype(&self) -> Option<FloatDType> {
+        self.logits_dtype
+    }
+
+    fn kv_cache_pre_size(&self) -> usize {
+        self.kv_cache_pre_size
+    }
+
+    /// The first `n` layers, their kinds stated.
+    fn truncate_layers(
+        mut self,
+        n: usize,
+    ) -> Self {
+        let kinds = self.kinds().into_iter().take(n).collect();
+        self.n_layers = n;
+        self.layer_kinds = kinds;
+        self
+    }
+}
+
+/// The cache an Olmicro of this config decodes with, before it is built: the
+/// built model's, its structure's ([`LmDecoderVariantConfig`]'s): its
+/// full-attention layers',
+/// [`kv_cache_pre_size`](OlmicroContractConfig::kv_cache_pre_size) positions
+/// up front, uncapped.
+///
+/// # Panics
+/// If the config does not lower ([`try_stack`](OlmicroContractConfig::try_stack)'s
+/// errors).
+impl KVCacheModel for OlmicroContractConfig {
+    fn kv_cache_config(&self) -> KVCacheConfig {
+        self.to_structure().kv_cache_config()
     }
 }
 
@@ -213,24 +262,6 @@ impl OlmicroContractConfig {
         }
     }
 
-    /// This config's first `n` layers alone: a slice of the model, which
-    /// loads from the whole checkpoint (the later layers' tensors are never
-    /// read). What checks a model too large for a device on one: its first
-    /// layers' hidden states against `transformers`'.
-    ///
-    /// # Panics
-    /// If `n` is more than the layers.
-    pub fn first_layers(
-        mut self,
-        n: usize,
-    ) -> Self {
-        assert!(n <= self.n_layers, "{n} of {} layers", self.n_layers);
-        let kinds = self.kinds().into_iter().take(n).collect();
-        self.n_layers = n;
-        self.layer_kinds = kinds;
-        self
-    }
-
     /// The embedding's scale: [`embed_scale`](Self::embed_scale), or
     /// `√d_model`.
     pub fn applied_embed_scale(&self) -> f64 {
@@ -240,18 +271,10 @@ impl OlmicroContractConfig {
 
     /// The token embedding: scaled, then RMS-normalized with a gain.
     pub fn embedding(&self) -> TokenEmbeddingConfig {
-        TokenEmbeddingConfig::new(self.n_vocab, self.d_model)
+        self.plain_embedding()
             .with_scale(Some(self.applied_embed_scale()))
             .with_scale_order(EmbeddingScaleOrder::BeforeNorm)
             .with_norm(Some(self.rms(0)))
-    }
-
-    /// The output head: tied to the embedding or a projection of its own
-    /// (`tied_head`), its logits in `logits_dtype`.
-    pub fn head(&self) -> LmHeadConfig {
-        LmHeadConfig::new(self.d_model, self.n_vocab)
-            .with_tied(self.tied_head)
-            .with_logits_dtype(self.logits_dtype)
     }
 
     /// The rotary embedding: none (`NoPE`); it rotates no head dimension.
@@ -341,7 +364,10 @@ impl OlmicroContractConfig {
 }
 
 /// The language model: [`embedding`](OlmicroContractConfig::embedding),
-/// [`head`](OlmicroContractConfig::head) and [`try_stack`](OlmicroContractConfig::try_stack).
+/// the [head](LmContractMeta::lm_head) and
+/// [`try_stack`](OlmicroContractConfig::try_stack), its KV cache
+/// [`kv_cache_pre_size`](OlmicroContractConfig::kv_cache_pre_size) positions
+/// up front.
 ///
 /// # Errors
 /// As [`try_stack`](OlmicroContractConfig::try_stack).
@@ -349,11 +375,10 @@ impl ToStructureConfig for OlmicroContractConfig {
     type Structure = LmDecoderVariantConfig;
 
     fn try_to_structure(&self) -> BunsenResult<LmDecoderVariantConfig> {
-        Ok(LmDecoderVariantConfig::new(
-            self.embedding(),
-            self.head(),
-            self.try_stack()?.into(),
-        ))
+        Ok(
+            LmDecoderVariantConfig::new(self.embedding(), self.lm_head(), self.try_stack()?.into())
+                .with_kv_cache_pre_size(self.kv_cache_pre_size),
+        )
     }
 }
 
@@ -395,6 +420,8 @@ mod tests {
     fn test_config_reaches_the_model() {
         let device = cpu_device();
         let model: LmDecoderModel = config().init(&device);
+        assert_eq!(config().kv_cache_config(), model.kv_cache_config());
+        assert_eq!(model.kv_cache_config().n_layers, 2, "the full layers'");
         assert_eq!(model.n_vocab(), 40);
         assert_eq!(model.d_model(), 16);
         assert_eq!(model.n_layers(), 4);

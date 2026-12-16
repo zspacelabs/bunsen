@@ -106,6 +106,19 @@ impl LmStackDecoderMeta for LmStackDecoderConfig {
     }
 }
 
+/// The cache the built [`LmStackDecoder`] hands out: the stack's geometry,
+/// [`kv_cache_pre_size`](Self::kv_cache_pre_size) positions up front, capped
+/// at the stack's rotary table length where the stack fixes one (a nonzero
+/// `seq_len`), else uncapped.
+impl KVCacheModel for LmStackDecoderConfig {
+    fn kv_cache_config(&self) -> KVCacheConfig {
+        let cap = self.stack.rotary.seq_len;
+        self.stack
+            .kv_cache_config(self.kv_cache_pre_size)
+            .with_max_seq_len((cap > 0).then_some(cap))
+    }
+}
+
 impl ModuleInit<LmStackDecoder> for LmStackDecoderConfig {
     /// # Errors
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a

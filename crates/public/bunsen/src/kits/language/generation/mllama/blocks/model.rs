@@ -117,7 +117,7 @@ impl MllamaConfig {
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause, for a cross layer past the last layer; as
     /// the Llama's lowering.
-    pub fn text_structure(&self) -> BunsenResult<LmDecoderStructureConfig> {
+    pub fn try_text_structure(&self) -> BunsenResult<LmDecoderStructureConfig> {
         let mut s = self.text.try_to_structure()?.try_to_structure()?;
         let n = s.decoder.stack.layers.len();
         for &i in &self.cross_layers {
@@ -142,14 +142,14 @@ impl MllamaConfig {
 
 impl ModuleInit<Mllama> for MllamaConfig {
     /// # Errors
-    /// As [`text_structure`](MllamaConfig::text_structure), and the parts'
+    /// As [`try_text_structure`](MllamaConfig::try_text_structure), and the parts'
     /// own builds; [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for
     /// an image token outside the embedding.
     fn try_init(
         &self,
         device: &Device,
     ) -> BunsenResult<Mllama> {
-        let text = self.text_structure()?;
+        let text = self.try_text_structure()?;
         if self.image_token >= text.n_vocab() {
             return Err(ConstraintError::new(
                 "MllamaConfig",
@@ -339,7 +339,7 @@ mod tests {
     /// vocabulary's.
     #[test]
     fn test_text_structure() {
-        let s = config().text_structure().unwrap();
+        let s = config().try_text_structure().unwrap();
         use MixerSlotKind::*;
         assert_eq!(
             s.decoder.stack.layer_slot_kinds(),
@@ -361,7 +361,7 @@ mod tests {
                     cross_layers: vec![5],
                     ..config()
                 }
-                .text_structure(),
+                .try_text_structure(),
             );
         ErrorMatcher::constraint()
             .message_contains("image token")
