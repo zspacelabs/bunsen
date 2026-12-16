@@ -6,14 +6,12 @@ use crate::{
     burner::module::Rekey,
     errors::BunsenResult,
     kits::{
-        language::generation::qwen3::{
-            Qwen3ContractConfig,
-            interop::transformers::text_layer_rekey,
-        },
+        language::generation::qwen3::Qwen3ContractConfig,
         speech::tts::qwen3_tts::blocks::Qwen3TtsCodePredictorConfig,
         support::transformers::interop::{
             TransformersConfigJson,
             TransformersDecoderSection,
+            llama_layer_rekey,
         },
     },
 };
@@ -61,16 +59,17 @@ pub fn code_predictor_config(
 
 /// The predictor's names, without
 /// [`QWEN3_TTS_CODE_PREDICTOR_PREFIX`], onto a
-/// [`DepthDecoder`](crate::blocks::transformers::decoders::depth::DepthDecoder)'
-/// s canonical ones: the layers by Qwen3's [`text_layer_rekey`], the final
-/// norm, the tables, the heads and the projection.
+/// [`DepthDecoder`](crate::blocks::transformers::decoders::depth::DepthDecoder)'s
+/// canonical ones: the layers by Qwen3's, the Llama line's
+/// ([`llama_layer_rekey`]), the final norm, the tables, the heads and the
+/// projection.
 pub fn code_predictor_rekey() -> Rekey {
     Rekey::drop_rest()
         .mount(
             "model.",
             "",
             Rekey::drop_rest()
-                .mount_indexed("layers.", "stack.layers.", text_layer_rekey())
+                .mount_indexed("layers.", "stack.layers.", llama_layer_rekey())
                 .rename("norm.", "stack.norm.")
                 .rename("codec_embedding.", "tables."),
         )

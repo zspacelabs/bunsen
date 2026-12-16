@@ -9,30 +9,6 @@ use crate::{
     support::testing::assert_config_eq,
 };
 
-/// `transformers`' Qwen3 decoder-layer names, onto the block's own.
-#[test]
-fn test_text_layer_rekey() {
-    let rekey = text_layer_rekey();
-    assert_rekeys(
-        &rekey,
-        [
-            ("input_layernorm.weight", "attn_norm.weight"),
-            ("post_attention_layernorm.weight", "mlp_norm.weight"),
-            ("self_attn.q_proj.weight", "attn.c_q.weight"),
-            ("self_attn.k_proj.weight", "attn.c_k.weight"),
-            ("self_attn.v_proj.weight", "attn.c_v.weight"),
-            ("self_attn.o_proj.weight", "attn.c_proj.weight"),
-            ("self_attn.q_norm.weight", "attn.q_norm.weight"),
-            ("self_attn.k_norm.weight", "attn.k_norm.weight"),
-            ("mlp.gate_proj.weight", "mlp.gate_proj.weight"),
-            ("mlp.down_proj.weight", "mlp.down_proj.weight"),
-            ("mlp.gate.weight", "mlp.router.gate.weight"),
-            ("mlp.experts.7.up_proj.weight", "mlp.experts.gate_up_proj"),
-            ("mlp.experts.7.down_proj.weight", "mlp.experts.down_proj"),
-        ],
-    );
-}
-
 /// `transformers`' checkpoint names onto the model's; an `lm_head` bias is
 /// dropped.
 #[test]

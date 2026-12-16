@@ -1,12 +1,14 @@
 //! The state-dict names.
 
 use crate::{
-    blocks::transformers::{
-        decoders::causal::CausalDecoderBlock,
-        moe::sparse::SparseMoe,
-    },
+    blocks::transformers::decoders::causal::CausalDecoderBlock,
     burner::module::Rekey,
-    kits::support::transformers::interop::llama_layer_keys,
+    kits::support::transformers::interop::{
+        causal_lm_rekey,
+        llama_layer_keys,
+        llama_layer_rekey,
+        text_stem_rekey,
+    },
 };
 
 /// `transformers`' Olmicro gated `DeltaNet` names onto a
@@ -57,50 +59,26 @@ pub fn olmicro_layer_rekey() -> Rekey {
 
 /// `transformers`' Olmicro state-dict names onto the module paths of a
 /// [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel):
-/// under `model.`, the layers by [`olmicro_layer_rekey`], the embedding's
-/// table (`embed_tokens`) and its norm (`embed_norm`), and the final norm;
+/// under `model.`, the text stem ([`text_stem_rekey`]) with its layers by
+/// [`olmicro_layer_rekey`], and the embedding's norm (`embed_norm`);
 /// `lm_head.weight`, the head's projection. Anything else is dropped.
 pub fn olmicro_rekey() -> Rekey {
-    let text = Rekey::keep_rest()
-        .mount_indexed("layers.", "stack.layers.", olmicro_layer_rekey())
-        .rename("embed_tokens.", "embedding.")
-        .rename("embed_norm.", "embedding.norm.")
-        .rename("norm.", "stack.norm.");
+    let text = text_stem_rekey(olmicro_layer_rekey()).rename("embed_norm.", "embedding.norm.");
     Rekey::drop_rest()
         .mount("model.", "", text)
         .exact("lm_head.weight", "head.proj.weight")
-}
-
-/// `transformers`' `OLMoE` decoder layer names onto a [`CausalDecoderBlock`]'s,
-/// relative to it: pre-norm, Llama's names for the attention and the
-/// sublayers' norms (`input_layernorm`, `post_attention_layernorm`), the
-/// attention's `{q,k}_norm` its QK-norms (each a projection's width); the
-/// sparse `mlp` by [`SparseMoe::expert_rekey`] (its router `gate`, its
-/// experts stored one tensor per expert and stacked at load).
-pub fn olmoe_layer_rekey() -> Rekey {
-    CausalDecoderBlock::layer_rekey(&llama_layer_keys(
-        "input_layernorm",
-        "post_attention_layernorm",
-    ))
-    .mount("mlp.", "mlp.", SparseMoe::expert_rekey())
 }
 
 /// `transformers`' `OlmoeForCausalLM` state-dict names onto the module
 /// paths of a
 /// [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel):
-/// under `model.`, the layers by [`olmoe_layer_rekey`], the embedding's
-/// table (`embed_tokens`) and the final norm; `lm_head.weight`, the head's
-/// projection. Anything else is dropped.
+/// [`causal_lm_rekey`] over the Llama line's layers ([`llama_layer_rekey`]:
+/// pre-norm, the attention's `{q,k}_norm` its QK-norms, each a projection's
+/// width; the sparse `mlp`, its experts stored one tensor per expert and
+/// stacked at load). Llama's and Qwen3's rekeys are the same value.
 ///
-/// A tied model has no `lm_head` to load: a checkpoint's `lm_head.weight`
-/// is then unused, as `transformers` ties over it under
-/// `tie_word_embeddings`.
+/// A tied model's `lm_head.weight` is unused, as `transformers` ties over it
+/// under `tie_word_embeddings`.
 pub fn olmoe_rekey() -> Rekey {
-    let text = Rekey::keep_rest()
-        .mount_indexed("layers.", "stack.layers.", olmoe_layer_rekey())
-        .rename("embed_tokens.", "embedding.")
-        .rename("norm.", "stack.norm.");
-    Rekey::drop_rest()
-        .mount("model.", "", text)
-        .exact("lm_head.weight", "head.proj.weight")
+    causal_lm_rekey(llama_layer_rekey())
 }

@@ -8,7 +8,9 @@
 //! - **Config:** [`olmicro_config`] and [`olmoe_config`] of a parsed
 //!   `config.json`, and their `_from_str` / `_from_path` forms.
 //! - **Names:** [`olmicro_rekey`], its layers by [`olmicro_layer_rekey`];
-//!   [`olmoe_rekey`], its layers by [`olmoe_layer_rekey`], the experts stacked.
+//!   [`olmoe_rekey`], its layers by the Llama line's
+//!   ([`llama_layer_rekey`](crate::kits::support::transformers::interop::llama_layer_rekey)),
+//!   the experts stacked.
 //! - **Loading** (feature `store`): `load_olmicro_tensors` and
 //!   `load_olmoe_tensors`, and their header checks; with `cache`,
 //!   `load_olmicro` and `load_olmoe`, a resource set's checkpoint.
