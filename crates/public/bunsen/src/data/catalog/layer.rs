@@ -77,7 +77,7 @@ impl BunsenCatalogLayer {
     /// # Errors
     /// Every [`CatalogRule::Name`] and [`CatalogRule::Structure`]
     /// problem found.
-    pub fn new(
+    pub fn try_new(
         label: impl Into<String>,
         path: Option<PathBuf>,
         document: BunsenCatalog,
@@ -213,7 +213,7 @@ mod tests {
     use super::*;
 
     fn layer(yaml: &str) -> BunsenResult<BunsenCatalogLayer> {
-        BunsenCatalogLayer::new("test", None, BunsenCatalog::from_yaml(yaml).unwrap())
+        BunsenCatalogLayer::try_new("test", None, BunsenCatalog::from_yaml(yaml).unwrap())
     }
 
     fn names(layer: &BunsenCatalogLayer) -> Vec<String> {

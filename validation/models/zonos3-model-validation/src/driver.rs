@@ -140,7 +140,7 @@ pub(crate) fn driver_with(
     config: bunsen::kits::speech::tts::zonos3::driver::Zonos3EngineConfig,
 ) -> Zonos3Driver<BunsenTokenizer> {
     let tokenizer = BunsenTokenizer::from_file(&construct.tokenizer).unwrap();
-    zonos3_driver(Zonos3Engine::new(construct, tokenizer, config).unwrap()).unwrap()
+    zonos3_driver(Zonos3Engine::try_new(construct, tokenizer, config).unwrap()).unwrap()
 }
 
 /// Whisper (`openai/base`, English, f32) on `device`, as a round trip's
@@ -149,7 +149,6 @@ pub(crate) fn english_whisper(
     device: &Device
 ) -> impl FnMut(&[f32]) -> bunsen::errors::BunsenResult<String> {
     let whisper = default_whisper_factory()
-        .unwrap()
         .load_construct(
             "openai/base",
             &weights_cache(),
@@ -161,14 +160,14 @@ pub(crate) fn english_whisper(
         .with_language(Some("en".to_string()))
         .try_init(whisper, device)
         .and_then(|engine| {
-            bunsen::kits::speech::asr::driver::AsrStreamDriver::new(
+            bunsen::kits::speech::asr::driver::AsrStreamDriver::try_new(
                 engine,
                 bunsen::kits::speech::asr::driver::EmissionPolicy::offline(),
             )
         })
         .unwrap();
     move |samples| {
-        let mut ctx = asr.new_context(StreamClock::uniform(16_000), LevelPolicy::Running)?;
+        let mut ctx = asr.try_new_context(StreamClock::uniform(16_000), LevelPolicy::Running)?;
         let mut events = ctx.write_read(samples)?;
         events.extend(ctx.end_read()?);
         Ok(events

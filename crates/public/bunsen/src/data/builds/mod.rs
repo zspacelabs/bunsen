@@ -187,18 +187,18 @@
 //!         upstream.display()
 //!     ),
 //! )?;
-//! let catalog = CatalogBuildProvider::new(
+//! let catalog = CatalogBuildProvider::try_new(
 //!     CATALOG,
 //!     "the toy builds",
 //!     &stack,
 //!     "greeting",
 //! )?;
 //! let factory =
-//!     BuildFactory::<Greeting>::new().with_provider(Arc::new(catalog))?;
+//!     BuildFactory::<Greeting>::new().try_with_provider(Arc::new(catalog))?;
 //! assert_eq!(factory.ids(), ["catalog:toy/hello"]);
 //!
 //! // A cache rooted in the temporary directory, and offline.
-//! let cache = ResourceCache::new(
+//! let cache = ResourceCache::try_new(
 //!     ResourceCacheOptions::default()
 //!         .with_disk(
 //!             BunsenDiskCacheOptions::default()

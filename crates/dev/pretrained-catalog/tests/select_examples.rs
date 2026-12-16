@@ -422,7 +422,7 @@ fn a_derived_key_is_a_dollar_word() {
         },
     };
     let steps: Vec<&dyn DeriveTags> = vec![&size];
-    let env = SelectEnv::with_derive(&stack, steps).unwrap();
+    let env = SelectEnv::try_with_derive(&stack, steps).unwrap();
     let compiled = build_query("[{keep: {$gigabytes: {le: 2}}}, {order: {desc: $gigabytes}}]")
         .compile(&env)
         .unwrap();
@@ -442,7 +442,7 @@ fn a_derived_key_is_a_dollar_word() {
         tags: |_: &ResolvedBuild| BTreeMap::new(),
     };
     let steps: Vec<&dyn DeriveTags> = vec![&bad];
-    assert!(SelectEnv::with_derive(&stack, steps).is_err());
+    assert!(SelectEnv::try_with_derive(&stack, steps).is_err());
 }
 
 // Refusals.

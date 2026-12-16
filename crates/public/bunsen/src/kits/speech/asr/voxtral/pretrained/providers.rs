@@ -7,7 +7,7 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
+    errors::WithOkOrPanic,
 };
 
 /// The Voxtral kit's name: its rows' `kit` tag.
@@ -52,11 +52,13 @@ pub fn default_voxtral_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// `"[provider:]name"` is the whole pathway from a name to a
 /// [`VoxtralConstruct`](crate::kits::speech::asr::voxtral::VoxtralConstruct).
 ///
-/// # Errors
-/// As [`BuildFactory::with_providers`], if two of the defaults share a
-/// name, which the tests pin they do not.
-pub fn default_voxtral_factory() -> BunsenResult<BuildFactory<VoxtralConstructConfig>> {
-    BuildFactory::new().with_providers(default_voxtral_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_voxtral_factory() -> BuildFactory<VoxtralConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_voxtral_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
@@ -81,7 +83,7 @@ mod tests {
             assert_eq!(resource.urls().len(), 1, "{key}");
         }
 
-        let factory = default_voxtral_factory().unwrap();
+        let factory = default_voxtral_factory();
         assert_eq!(
             factory.ids(),
             ["catalog:mistralai/voxtral/voxtral-mini-4b-realtime-2602"]

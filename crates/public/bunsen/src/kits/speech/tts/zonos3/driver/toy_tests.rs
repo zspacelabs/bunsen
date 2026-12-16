@@ -139,7 +139,7 @@ fn construct() -> Zonos3Construct {
 
 /// The engine, its default voice the toy's.
 fn engine(config: Zonos3EngineConfig) -> Zonos3Engine<ToyTokenizer> {
-    Zonos3Engine::new(
+    Zonos3Engine::try_new(
         Arc::new(construct()),
         BYTES,
         config.with_default_voice("Toy".to_string()),
@@ -203,7 +203,8 @@ fn test_generate_codes_cold() {
 #[serial]
 fn test_refusals() {
     let (_device, _memory) = guarded_performance_device();
-    let new = |config: Zonos3EngineConfig| Zonos3Engine::new(Arc::new(construct()), BYTES, config);
+    let new =
+        |config: Zonos3EngineConfig| Zonos3Engine::try_new(Arc::new(construct()), BYTES, config);
     let error = new(Zonos3EngineConfig::new()
         .with_default_voice("Toy".to_string())
         .with_silence_prefill_frames(31))
@@ -273,7 +274,7 @@ fn test_conditions() {
         );
         assert_eq!(engine.condition_buckets, [Some(bucket)], "{value}");
     }
-    let error = Zonos3Engine::new(
+    let error = Zonos3Engine::try_new(
         Arc::new(construct()),
         BYTES,
         Zonos3EngineConfig::new()
@@ -355,7 +356,7 @@ fn test_tts_driver() {
     assert_eq!(capabilities.default_voice.as_deref(), Some("Toy"));
     assert!(capabilities.stock_voices && !capabilities.instruction);
     assert_eq!(TtsEngine::voices(&engine).len(), 1);
-    let driver = TtsDriver::new(engine, TtsDriverConfig::new()).unwrap();
+    let driver = TtsDriver::try_new(engine, TtsDriverConfig::new()).unwrap();
 
     let request = TtsRequest::new("hello")
         .with_seed(7)
@@ -389,7 +390,7 @@ fn test_tts_driver() {
 #[serial]
 fn test_stream_is_the_synthesis() {
     let (_device, _memory) = guarded_performance_device();
-    let driver = TtsDriver::new(
+    let driver = TtsDriver::try_new(
         engine(Zonos3EngineConfig::new()),
         TtsDriverConfig::new().with_max_take_chars(8),
     )
@@ -516,7 +517,7 @@ fn test_build_voice() {
     let (_device, _memory) = guarded_performance_device();
     let mut construct = construct();
     construct.speaker = Some(toy_speaker());
-    let engine = Zonos3Engine::new(
+    let engine = Zonos3Engine::try_new(
         Arc::new(construct),
         BYTES,
         Zonos3EngineConfig::new().with_default_voice("Toy".to_string()),
@@ -594,7 +595,7 @@ fn test_build_voice_unsupported() {
             .category(),
         BunsenErrorCategory::Unsupported
     );
-    let driver = TtsDriver::new(engine, TtsDriverConfig::new()).unwrap();
+    let driver = TtsDriver::try_new(engine, TtsDriverConfig::new()).unwrap();
     assert_eq!(
         TtsSynthesizer::build_voice(&driver, &stereo_reference(), None)
             .unwrap_err()

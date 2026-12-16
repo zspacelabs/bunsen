@@ -361,7 +361,6 @@ pub fn row_file(
         kits::speech::diarization::sortformer::pretrained::default_sortformer_factory,
     };
     let (_, found) = default_sortformer_factory()
-        .expect("the sortformer factory")
         .lookup(row)
         .unwrap_or_else(|e| panic!("{row}: {e}"));
     let mut map = ResourceSet::new(found.resource_set().name.clone());
@@ -396,7 +395,6 @@ pub fn load_named_construct(
     device: &Device,
 ) -> std::sync::Arc<bunsen::kits::speech::diarization::sortformer::SortformerConstruct> {
     bunsen::kits::speech::diarization::sortformer::pretrained::default_sortformer_factory()
-        .expect("the sortformer factory")
         .load_construct(
             model,
             &weights_cache(),

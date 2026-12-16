@@ -144,7 +144,7 @@ impl ConstructInit for ParakeetConstructConfig {
             &ResolvedPresetSet::default(),
         )?;
         Ok(Arc::new(
-            ParakeetConstruct::new(asr, vocab, device)?
+            ParakeetConstruct::try_new(asr, vocab, device)?
                 .with_policy(policy.config.clone(), policy.applied()),
         ))
     }
@@ -192,7 +192,7 @@ mod tests {
             pretrained::default_parakeet_factory,
         };
 
-        let factory = default_parakeet_factory().unwrap();
+        let factory = default_parakeet_factory();
         let row = factory.ids()[0].clone();
         let policy = |spec: &str| factory.resolve_presets(spec, &ParakeetPolicy::default());
         let default = policy(&row).unwrap();

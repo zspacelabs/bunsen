@@ -70,7 +70,7 @@ fn test_presets() {
         "sortformer-v2[dihard3,high]"
     );
 
-    let rows = default_sortformer_factory().unwrap().list();
+    let rows = default_sortformer_factory().list();
     assert!(!rows.is_empty());
     for (_, row) in rows {
         let axes: Vec<&str> = row

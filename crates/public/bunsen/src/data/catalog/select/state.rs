@@ -267,7 +267,7 @@ impl<'a> SelectEnv<'a> {
     /// # Errors
     /// [`CatalogRule::Selection`] when a derived key is one of the
     /// [`RESERVED_WORDS`], or two steps write the same key.
-    pub fn with_derive(
+    pub fn try_with_derive(
         stack: &'a BunsenCatalogStack,
         derive: Vec<&'a dyn DeriveTags>,
     ) -> BunsenResult<Self> {

@@ -28,7 +28,7 @@ use crate::{
 /// has other channels than the architecture's.
 pub fn xcit_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<XCiTContractConfig> {
     let contract: XCiTContractConfig = timm_architecture(config, "xcit-classifier")?;
-    with_xcit_timm_config(contract, config)
+    try_with_xcit_timm_config(contract, config)
 }
 
 /// `contract`, an architecture's geometry, with a timm `config.json`'s
@@ -38,7 +38,7 @@ pub fn xcit_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<XCiT
 /// # Errors
 /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a setting
 /// the kit can't take.
-pub fn with_xcit_timm_config(
+pub fn try_with_xcit_timm_config(
     mut contract: XCiTContractConfig,
     config: &TimmModelConfigMirror,
 ) -> BunsenResult<XCiTContractConfig> {

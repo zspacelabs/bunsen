@@ -223,7 +223,7 @@ pub fn assert_toy_header_checks<K: super::TransformersLmKit>(
     };
 
     let temp = tempfile::tempdir().unwrap();
-    let cache = ResourceCache::new(
+    let cache = ResourceCache::try_new(
         ResourceCacheOptions::default().with_disk(
             BunsenDiskCacheOptions::default()
                 .with_cache_dir(Some(temp.path().join("cache")))

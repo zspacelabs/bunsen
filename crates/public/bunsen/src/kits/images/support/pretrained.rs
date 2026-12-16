@@ -100,7 +100,7 @@ pub trait ImageKitContract:
     /// # Errors
     /// The kit's: a setting it can't take; by default,
     /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported).
-    fn with_timm_config(
+    fn try_with_timm_config(
         self,
         config: &TimmModelConfigMirror,
     ) -> BunsenResult<Self> {
@@ -200,7 +200,7 @@ impl<C: ImageKitContract> ImageConstructConfig<C> {
         if let Some(config) = model.stated(GEOMETRY)? {
             return match loaded.and_then(|l| l.get(CONFIG)) {
                 Some(timm) => {
-                    C::with_timm_config(config, &timm_model_config_from_path(&timm.path)?)
+                    C::try_with_timm_config(config, &timm_model_config_from_path(&timm.path)?)
                 }
                 None => Ok(config),
             };

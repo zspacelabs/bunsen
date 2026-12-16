@@ -330,7 +330,6 @@ pub fn resolve_row(
     cache: &bunsen::data::resources::ResourceCache,
 ) -> bunsen::data::builds::BuildRef {
     bunsen::kits::images::depth::yolo::pretrained::default_yolo_depth_factory()
-        .expect("the yolo depth estimator factory")
         .resolve(row, cache)
         .unwrap_or_else(|e| panic!("resolve {row}: {e:#}"))
         .model
@@ -349,7 +348,6 @@ pub fn load_row(
     >,
 > {
     bunsen::kits::images::depth::yolo::pretrained::default_yolo_depth_factory()
-        .expect("the yolo depth estimator factory")
         .load_construct(row, cache, device, policy)
         .unwrap_or_else(|e| panic!("load {row}: {e:#}"))
 }
@@ -367,8 +365,7 @@ mod tests {
     /// Every row is a catalog row of the depth estimation kit.
     #[test]
     fn test_every_row_is_a_catalog_row() {
-        let factory =
-            bunsen::kits::images::depth::yolo::pretrained::default_yolo_depth_factory().unwrap();
+        let factory = bunsen::kits::images::depth::yolo::pretrained::default_yolo_depth_factory();
         for row in ROWS {
             let (provider, _) = factory
                 .lookup(row)

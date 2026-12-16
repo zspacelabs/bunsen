@@ -7,7 +7,7 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
+    errors::WithOkOrPanic,
 };
 
 /// The Qwen3-ASR kit's name: its rows' `kit` tag.
@@ -60,11 +60,13 @@ pub fn default_qwen3_asr_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// `"[provider:]name"` is the whole pathway from a name to a
 /// [`Qwen3AsrConstruct`](crate::kits::speech::asr::qwen3_asr::Qwen3AsrConstruct).
 ///
-/// # Errors
-/// As [`BuildFactory::with_providers`], if two of the defaults share a
-/// name, which the tests pin they do not.
-pub fn default_qwen3_asr_factory() -> BunsenResult<BuildFactory<Qwen3AsrConstructConfig>> {
-    BuildFactory::new().with_providers(default_qwen3_asr_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_qwen3_asr_factory() -> BuildFactory<Qwen3AsrConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_qwen3_asr_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
@@ -77,7 +79,7 @@ mod tests {
     /// row that states its geometry states one that reads as a config.
     #[test]
     fn test_rows_are_pinned_and_named() {
-        let factory = default_qwen3_asr_factory().unwrap();
+        let factory = default_qwen3_asr_factory();
         crate::kits::support::pretrained::testing::assert_rows_pinned(&factory, &[], None);
         assert_eq!(
             factory.ids(),

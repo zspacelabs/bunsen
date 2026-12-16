@@ -371,7 +371,7 @@ pub struct Zonos3MectBlock {
 }
 
 impl Zonos3MectBlock {
-    pub(super) fn new(
+    pub(super) fn try_new(
         block: &Zonos3MectBlockGeometry,
         config: &Zonos3SpeakerEncoderConfig,
         device: &Device,

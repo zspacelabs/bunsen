@@ -112,10 +112,10 @@ impl WeightsCacheArgs {
     /// Opens the cache.
     ///
     /// # Errors
-    /// As [`ResourceCache::new`], with the blame passed to the
+    /// As [`ResourceCache::try_new`], with the blame passed to the
     /// [`User`](BunsenBlame::User): the options come from the command line.
     pub fn try_init(&self) -> BunsenResult<ResourceCache> {
-        ResourceCache::new(self.options()).blame_passed(BunsenBlame::User)
+        ResourceCache::try_new(self.options()).blame_passed(BunsenBlame::User)
     }
 
     /// [`try_init`](Self::try_init), for flags known to open a cache.

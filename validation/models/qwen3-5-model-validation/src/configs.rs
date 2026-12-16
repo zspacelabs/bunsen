@@ -18,7 +18,7 @@ use super::*;
 
 #[test]
 fn test_every_rows_config_reads() {
-    let factory = default_qwen3_5_factory().expect("the qwen3.5 factory");
+    let factory = default_qwen3_5_factory();
     let cache = weights_cache();
     let ids = factory.ids();
     assert_eq!(ids.len(), 13);

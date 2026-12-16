@@ -573,7 +573,7 @@ mod tests {
                 ResourceCacheOptions,
             },
         };
-        ResourceCache::new(
+        ResourceCache::try_new(
             ResourceCacheOptions::default().with_disk(
                 BunsenDiskCacheOptions::default()
                     .with_cache_dir(Some(dir.join("cache")))

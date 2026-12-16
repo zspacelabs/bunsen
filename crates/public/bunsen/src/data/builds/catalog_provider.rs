@@ -66,7 +66,7 @@ impl CatalogBuildProvider {
     /// # Errors
     /// A contract `$contracts` doesn't have, or a build that doesn't
     /// resolve.
-    pub fn new(
+    pub fn try_new(
         name: impl Into<String>,
         description: impl Into<String>,
         stack: &BunsenCatalogStack,
@@ -237,7 +237,7 @@ mod tests {
     };
 
     fn provider(contract: &str) -> CatalogBuildProvider {
-        CatalogBuildProvider::new(
+        CatalogBuildProvider::try_new(
             "examples",
             "the example catalogs",
             &fixtures::example_stack().unwrap(),
@@ -403,7 +403,7 @@ mod tests {
         let listing: &'static [u8] = listing.into_bytes().leak();
         let dir = tempfile::tempdir().unwrap();
         let cache_at = |offline: bool| {
-            ResourceCache::new(
+            ResourceCache::try_new(
                 ResourceCacheOptions::default()
                     .with_disk(
                         BunsenDiskCacheOptions::default()

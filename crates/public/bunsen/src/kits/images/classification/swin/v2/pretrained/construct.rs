@@ -16,7 +16,7 @@ use crate::{
                 SwinV2ContractConfig,
                 interop::timm::{
                     swin_v2_contract_config,
-                    with_swin_v2_timm_config,
+                    try_with_swin_v2_timm_config,
                 },
                 pretrained::{
                     CHECKPOINT,
@@ -64,11 +64,11 @@ impl ImageKitContract for SwinV2ContractConfig {
         swin_v2_contract_config(config)
     }
 
-    fn with_timm_config(
+    fn try_with_timm_config(
         self,
         config: &TimmModelConfigMirror,
     ) -> BunsenResult<Self> {
-        with_swin_v2_timm_config(self, config)
+        try_with_swin_v2_timm_config(self, config)
     }
 
     fn load(

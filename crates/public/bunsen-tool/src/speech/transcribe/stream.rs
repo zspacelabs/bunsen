@@ -123,7 +123,7 @@ impl VadArgs {
 }
 
 /// `driver`, with the VAD `vad` names attached; as it is without one.
-pub fn with_vad<E: AsrEngine>(
+pub fn try_with_vad<E: AsrEngine>(
     driver: AsrStreamDriver<E>,
     vad: Option<&str>,
     cache: &ResourceCache,
@@ -133,11 +133,11 @@ pub fn with_vad<E: AsrEngine>(
     let Some(vad) = vad else {
         return Ok(driver);
     };
-    let vad = default_silero_factory()?
+    let vad = default_silero_factory()
         .load(vad, cache, device, policy)?
         .handle;
     let rate = driver.sample_rate();
-    driver.with_vad(
+    driver.try_with_vad(
         Arc::new(vad.expect_branch(rate).clone()),
         vad.vad_filter().clone(),
     )
@@ -145,12 +145,12 @@ pub fn with_vad<E: AsrEngine>(
 
 /// `driver`, with `speakers` attached when there is one: each segment is
 /// attributed by its mean activity, `NeMo`'s word rule.
-pub fn with_speakers<E: AsrEngine>(
+pub fn try_with_speakers<E: AsrEngine>(
     driver: AsrStreamDriver<E>,
     speakers: Option<Arc<dyn SpeakerActivityModel>>,
 ) -> BunsenResult<AsrStreamDriver<E>> {
     match speakers {
-        Some(model) => driver.with_speakers(model, Arc::new(MeanActivity::default())),
+        Some(model) => driver.try_with_speakers(model, Arc::new(MeanActivity::default())),
         None => Ok(driver),
     }
 }
@@ -178,9 +178,9 @@ pub fn push_samples<E: AsrEngine>(
 /// ([`level_policy`](AsrEngine::level_policy)).
 ///
 /// # Errors
-/// As [`AsrStreamDriver::new_context`].
+/// As [`AsrStreamDriver::try_new_context`].
 pub fn open<E: AsrEngine>(driver: &AsrStreamDriver<E>) -> BunsenResult<AsrStreamContext<E>> {
-    driver.new_context(
+    driver.try_new_context(
         StreamClock::uniform(driver.sample_rate()),
         driver.engine().level_policy(),
     )

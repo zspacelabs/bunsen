@@ -262,7 +262,7 @@ pub fn train(args: &Args) -> BunsenResult<()> {
     // f32; autodiff before the model and inputs.
     let device: Device = args.device.try_init(&DevicePrefs::training())?;
 
-    let factory = default_resnet_factory()?;
+    let factory = default_resnet_factory();
 
     // TODO: lift to clap parser.
     if args.pretrained == "list" {
@@ -287,7 +287,7 @@ pub fn train(args: &Args) -> BunsenResult<()> {
         }
         return Ok(());
     }
-    let cache = ResourceCache::new(ResourceCacheOptions::default())?;
+    let cache = ResourceCache::try_new(ResourceCacheOptions::default())?;
     let mut model_ref = factory.resolve(&args.pretrained, &cache)?;
     let stated = model_ref.config.config_for(&model_ref.model, None)?;
     let stated_value = serde_json::to_value(&stated)

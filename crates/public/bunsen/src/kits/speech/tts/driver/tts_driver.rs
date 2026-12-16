@@ -179,7 +179,7 @@ impl<E: TtsEngine> TtsDriver<E> {
     /// The normalizer's, building it;
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for takes of no
     /// characters, or a gap that is negative or not finite.
-    pub fn new(
+    pub fn try_new(
         engine: E,
         config: TtsDriverConfig,
     ) -> BunsenResult<Self> {

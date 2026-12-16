@@ -21,7 +21,7 @@ use crate::{
 /// classes), or a pool the head doesn't build (`''`).
 pub fn sknet_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<SKNetContractConfig> {
     let contract: SKNetContractConfig = timm_architecture(config, "sknet-classifier")?;
-    with_sknet_timm_config(contract, config)
+    try_with_sknet_timm_config(contract, config)
 }
 
 /// `contract`, an architecture's geometry, with a timm `config.json`'s
@@ -31,7 +31,7 @@ pub fn sknet_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<SKN
 /// # Errors
 /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a setting
 /// the kit can't take.
-pub fn with_sknet_timm_config(
+pub fn try_with_sknet_timm_config(
     mut contract: SKNetContractConfig,
     config: &TimmModelConfigMirror,
 ) -> BunsenResult<SKNetContractConfig> {

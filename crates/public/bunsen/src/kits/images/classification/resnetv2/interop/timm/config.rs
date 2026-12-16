@@ -23,7 +23,7 @@ pub fn resnetv2_contract_config(
     config: &TimmModelConfigMirror
 ) -> BunsenResult<ResNetV2ContractConfig> {
     let contract: ResNetV2ContractConfig = timm_architecture(config, "resnetv2-classifier")?;
-    with_resnetv2_timm_config(contract, config)
+    try_with_resnetv2_timm_config(contract, config)
 }
 
 /// `contract`, an architecture's geometry, with a timm `config.json`'s
@@ -33,7 +33,7 @@ pub fn resnetv2_contract_config(
 /// # Errors
 /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a setting
 /// the kit can't take.
-pub fn with_resnetv2_timm_config(
+pub fn try_with_resnetv2_timm_config(
     mut contract: ResNetV2ContractConfig,
     config: &TimmModelConfigMirror,
 ) -> BunsenResult<ResNetV2ContractConfig> {

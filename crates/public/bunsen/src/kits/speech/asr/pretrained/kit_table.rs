@@ -24,10 +24,10 @@ use crate::{
 /// When a kit's factory doesn't build.
 pub fn asr_kit_factories() -> BunsenResult<Vec<Box<dyn KitFactory>>> {
     Ok(vec![
-        Box::new(default_whisper_factory()?),
-        Box::new(default_parakeet_factory()?),
-        Box::new(default_qwen3_asr_factory()?),
-        Box::new(default_voxtral_factory()?),
+        Box::new(default_whisper_factory()),
+        Box::new(default_parakeet_factory()),
+        Box::new(default_qwen3_asr_factory()),
+        Box::new(default_voxtral_factory()),
     ])
 }
 

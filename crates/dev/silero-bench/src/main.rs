@@ -55,8 +55,8 @@ fn main() -> BunsenResult<()> {
     println!("* device: {:?}", device);
 
     println!("* SileroVad");
-    let cache = ResourceCache::new(ResourceCacheOptions::default())?;
-    let vad: SileroVad = default_silero_factory()?
+    let cache = ResourceCache::try_new(ResourceCacheOptions::default())?;
+    let vad: SileroVad = default_silero_factory()
         .load(
             "silero/vad-16k",
             &cache,

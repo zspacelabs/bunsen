@@ -7,7 +7,7 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
+    errors::WithOkOrPanic,
     kits::images::support::pretrained::timm_providers,
 };
 
@@ -35,11 +35,13 @@ pub fn default_resnest_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// `ResNeSt`'s factory: [`default_resnest_providers`] behind
 /// [`ResNeStConstructConfig`](super::ResNeStConstructConfig).
 ///
-/// # Errors
-/// As [`BuildFactory::register`](crate::data::builds::BuildFactory::register), if two of the defaults share a name,
-/// which the tests pin they do not.
-pub fn default_resnest_factory() -> BunsenResult<BuildFactory<super::ResNeStConstructConfig>> {
-    BuildFactory::new().with_providers(default_resnest_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_resnest_factory() -> BuildFactory<super::ResNeStConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_resnest_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
@@ -63,7 +65,7 @@ mod tests {
         // `bunsen-catalog/catalog/resnest.yml`, its timm rows written by
         // `cargo catalog timm-rows --kit resnest`.
         assert_timm_rows::<ResNeStContractConfig>(
-            &super::super::default_resnest_factory().unwrap(),
+            &super::super::default_resnest_factory(),
             8,
             LabelRule::Counts(&[("imagenet/synsets-1k", 8)]),
         );
@@ -72,6 +74,6 @@ mod tests {
     /// The default factory is the catalog provider, serving the kit.
     #[test]
     fn test_the_defaults_register() {
-        assert_timm_defaults_register(&default_resnest_factory().unwrap());
+        assert_timm_defaults_register(&default_resnest_factory());
     }
 }

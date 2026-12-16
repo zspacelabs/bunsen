@@ -111,7 +111,7 @@
 //!         .map_err(BunsenError::other)?;
 //!
 //!     let executor =
-//!         SequentialBatchExecutor::new(schema.clone(), env.clone())?;
+//!         SequentialBatchExecutor::try_new(schema.clone(), env.clone())?;
 //!     let mut batch = FirehoseRowBatch::new_with_size(schema.clone(), 1);
 //!     batch[0].expect_set(
 //!         "path",
@@ -249,7 +249,7 @@ mod tests {
             Arc::new(schema)
         };
 
-        let executor = SequentialBatchExecutor::new(schema.clone(), env.clone())?;
+        let executor = SequentialBatchExecutor::try_new(schema.clone(), env.clone())?;
 
         assert_eq!(
             serde_json::to_string_pretty(schema.as_ref()).unwrap(),

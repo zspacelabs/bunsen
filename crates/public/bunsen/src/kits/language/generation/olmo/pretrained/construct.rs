@@ -165,7 +165,7 @@ mod tests {
     /// row has its presets.
     #[test]
     fn test_the_generation_presets() {
-        let factory = default_olmicro_factory().unwrap();
+        let factory = default_olmicro_factory();
         for row in [
             "olmicro-275m-base",
             "olmicro-810m-base",
@@ -191,7 +191,7 @@ mod tests {
     fn test_the_olmoe_generation_presets() {
         use crate::kits::language::generation::olmo::pretrained::default_olmoe_factory;
 
-        let factory = default_olmoe_factory().unwrap();
+        let factory = default_olmoe_factory();
         for (row, chat) in [
             ("olmoe-1b-7b-0924", false),
             ("olmoe-1b-7b-0924-sft", true),

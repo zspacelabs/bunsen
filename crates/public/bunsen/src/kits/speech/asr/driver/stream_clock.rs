@@ -21,7 +21,7 @@ pub struct ClockAnchor {
 ///
 /// Sorted `(sample, time)` [anchors](ClockAnchor) plus a sample rate. Every
 /// [`WhisperStreamContext`](crate::kits::speech::asr::whisper::driver::WhisperStreamContext) carries one,
-/// given to [`new_context`](crate::kits::speech::asr::whisper::driver::WhisperStreamDriver::new_context), which
+/// given to [`try_new_context`](crate::kits::speech::asr::whisper::driver::WhisperStreamDriver::try_new_context), which
 /// requires it to run at the model's rate; every segment the context emits
 /// is timed through it. A bare stream gets [`uniform`](Self::uniform), one
 /// anchor at `(0, 0.0)`, which reproduces upstream's arithmetic from its

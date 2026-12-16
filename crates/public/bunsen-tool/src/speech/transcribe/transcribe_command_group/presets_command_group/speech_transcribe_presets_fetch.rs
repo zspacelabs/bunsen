@@ -57,7 +57,7 @@ impl SpeechTranscribePresetsFetchCommand {
         }
         if vad {
             let vad_model = &construct_config().vad;
-            let (id, loaded) = default_silero_factory()?.fetch(vad_model, &cache)?;
+            let (id, loaded) = default_silero_factory().fetch(vad_model, &cache)?;
             print_fetched(&mut out, &id, &loaded, self.fetch.verify)?;
         }
         Ok(())

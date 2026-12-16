@@ -119,7 +119,7 @@ impl SortformerConstructConfig {
         };
         let model = transformers::load_nemotron_diarization(loaded, &config, device, load)?;
         let front_end = NemoMelFrontEndConfig::nemotron_diarization().with_n_mels(config.n_mels);
-        SortformerConstruct::new(model, SortformerFamily::Nemotron, &front_end, device)
+        SortformerConstruct::try_new(model, SortformerFamily::Nemotron, &front_end, device)
     }
 
     /// Checks a `.nemo`'s config from the head of the archive, read alone
@@ -152,7 +152,7 @@ impl SortformerConstructConfig {
         load: crate::data::formats::LoadPolicy,
     ) -> BunsenResult<SortformerConstruct> {
         let (model, front_end) = nemo::load_sortformer_v2(loaded, device, load)?;
-        SortformerConstruct::new(model, SortformerFamily::SortformerV2, &front_end, device)
+        SortformerConstruct::try_new(model, SortformerFamily::SortformerV2, &front_end, device)
     }
 }
 
@@ -277,7 +277,7 @@ mod tests {
         map.resources.get_mut(CHECKPOINT).unwrap().format = Some(NEMO.into());
 
         let dir = tempfile::tempdir().unwrap();
-        let cache = ResourceCache::new(
+        let cache = ResourceCache::try_new(
             ResourceCacheOptions::default()
                 .with_disk(
                     BunsenDiskCacheOptions::default()
@@ -467,7 +467,7 @@ mod tests {
         };
         let toy = testdata!("nemo/toy_sortformer_v2.nemo");
         let dir = tempfile::tempdir().unwrap();
-        let cache = ResourceCache::new(
+        let cache = ResourceCache::try_new(
             ResourceCacheOptions::default().with_disk(
                 BunsenDiskCacheOptions::default()
                     .with_cache_dir(Some(dir.path().join("cache")))

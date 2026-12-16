@@ -29,7 +29,6 @@ use crate::fixtures::{
 /// the weights.
 fn release_tokenizer() -> BunsenTokenizer {
     let (_, pretrained) = default_qwen3_tts_factory()
-        .expect("the qwen3_tts factory")
         .lookup(MODEL)
         .unwrap_or_else(|e| panic!("{MODEL}: {e}"));
     let mut map = ResourceSet::new(pretrained.resource_set().name.clone());

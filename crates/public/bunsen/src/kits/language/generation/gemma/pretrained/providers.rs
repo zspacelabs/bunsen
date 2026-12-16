@@ -7,7 +7,6 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
     kits::support::pretrained::{
         default_lm_factory,
         default_lm_providers,
@@ -56,10 +55,10 @@ pub fn default_gemma_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// Gemma's factory over [`default_gemma_providers`], building through
 /// [`GemmaConstructConfig`]: [`default_lm_factory`] of it.
 ///
-/// # Errors
-/// As [`BuildFactory::with_providers`], if two of the defaults share a
-/// name, which the tests pin they do not.
-pub fn default_gemma_factory() -> BunsenResult<BuildFactory<GemmaConstructConfig>> {
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_gemma_factory() -> BuildFactory<GemmaConstructConfig> {
     default_lm_factory::<GemmaConstructConfig>()
 }
 
@@ -111,7 +110,7 @@ mod tests {
             "gemma-7b-it",
         ];
         assert_lm_rows(
-            &default_gemma_factory().unwrap(),
+            &default_gemma_factory(),
             "gemma/gemma",
             &names,
             &[CONFIG, TOKENIZER, TOKENIZER_CONFIG, GENERATION_CONFIG],

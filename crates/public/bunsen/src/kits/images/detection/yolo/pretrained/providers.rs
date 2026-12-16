@@ -10,7 +10,7 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
+    errors::WithOkOrPanic,
     kits::images::{
         detection::yolo::YoloDetectorContractConfig,
         support::ultralytics::ultralytics_providers,
@@ -44,12 +44,13 @@ pub fn default_yolo_det_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// The kit's factory: [`default_yolo_det_providers`] behind
 /// [`YoloDetectorConstructConfig`](super::YoloDetectorConstructConfig).
 ///
-/// # Errors
-/// As [`BuildFactory::register`](crate::data::builds::BuildFactory::register),
-/// if two of the defaults share a name, which the tests pin they do not.
-pub fn default_yolo_det_factory() -> BunsenResult<BuildFactory<super::YoloDetectorConstructConfig>>
-{
-    BuildFactory::new().with_providers(default_yolo_det_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_yolo_det_factory() -> BuildFactory<super::YoloDetectorConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_yolo_det_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
@@ -63,7 +64,7 @@ mod tests {
     #[test]
     fn test_every_row_is_a_pinned_release_file_with_a_stated_geometry() {
         assert_ultralytics_rows::<YoloDetectorContractConfig>(
-            &default_yolo_det_factory().unwrap(),
+            &default_yolo_det_factory(),
             20,
             &[CHECKPOINT],
         );

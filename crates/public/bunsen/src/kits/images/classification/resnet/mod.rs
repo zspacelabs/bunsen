@@ -40,11 +40,11 @@
 //! };
 //!
 //! let device = cpu_device();
-//! let cache = ResourceCache::new(ResourceCacheOptions::default())?;
+//! let cache = ResourceCache::try_new(ResourceCacheOptions::default())?;
 //!
 //! // `torchvision/resnet18` names its architecture class, which the factory's hook
 //! // builds from.
-//! let loaded = default_resnet_factory()?.load(
+//! let loaded = default_resnet_factory().load(
 //!     "torchvision/resnet18",
 //!     &cache,
 //!     &device,

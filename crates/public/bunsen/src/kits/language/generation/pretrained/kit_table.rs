@@ -184,12 +184,12 @@ where
 pub fn lm_kit_factories() -> BunsenResult<Vec<Box<dyn LmKitFactory>>> {
     Ok(vec![
         Box::new(LmKitEntry {
-            factory: default_qwen3_factory()?,
+            factory: default_qwen3_factory(),
             default_model: DEFAULT_QWEN3_MODEL,
             architectures: &["Qwen3ForCausalLM", "Qwen3MoeForCausalLM"],
         }),
         Box::new(LmKitEntry {
-            factory: default_qwen3_5_factory()?,
+            factory: default_qwen3_5_factory(),
             default_model: DEFAULT_QWEN3_5_MODEL,
             architectures: &[
                 "Qwen3_5ForCausalLM",
@@ -199,7 +199,7 @@ pub fn lm_kit_factories() -> BunsenResult<Vec<Box<dyn LmKitFactory>>> {
             ],
         }),
         Box::new(LmKitEntry {
-            factory: default_gemma_factory()?,
+            factory: default_gemma_factory(),
             default_model: DEFAULT_GEMMA_MODEL,
             architectures: &[
                 "GemmaForCausalLM",
@@ -209,22 +209,22 @@ pub fn lm_kit_factories() -> BunsenResult<Vec<Box<dyn LmKitFactory>>> {
             ],
         }),
         Box::new(LmKitEntry {
-            factory: default_llama_factory()?,
+            factory: default_llama_factory(),
             default_model: DEFAULT_LLAMA_MODEL,
             architectures: &["LlamaForCausalLM"],
         }),
         Box::new(LmKitEntry {
-            factory: default_nanochat_factory()?,
+            factory: default_nanochat_factory(),
             default_model: DEFAULT_NANOCHAT_MODEL,
             architectures: &[],
         }),
         Box::new(LmKitEntry {
-            factory: default_olmicro_factory()?,
+            factory: default_olmicro_factory(),
             default_model: DEFAULT_OLMICRO_MODEL,
             architectures: &["OlmicroForCausalLM"],
         }),
         Box::new(LmKitEntry {
-            factory: default_olmoe_factory()?,
+            factory: default_olmoe_factory(),
             default_model: DEFAULT_OLMOE_MODEL,
             architectures: &["OlmoeForCausalLM"],
         }),

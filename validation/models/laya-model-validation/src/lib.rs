@@ -107,7 +107,6 @@ pub fn load_construct(
     device: &Device,
 ) -> std::sync::Arc<LayaConstruct> {
     bunsen::kits::language::decision::laya::pretrained::default_laya_factory()
-        .expect("the laya factory")
         .load_construct(
             name,
             &weights_cache(),

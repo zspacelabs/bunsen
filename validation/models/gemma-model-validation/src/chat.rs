@@ -37,7 +37,6 @@ use super::*;
 /// from the weights cache, without its weights.
 fn tokenizer_files(row: &str) -> (PathBuf, PathBuf, Option<PathBuf>) {
     let (_, pretrained) = default_gemma_factory()
-        .expect("the gemma factory")
         .lookup(row)
         .unwrap_or_else(|e| panic!("{row}: {e}"));
     let mut map = ResourceSet::new(pretrained.resource_set().name.clone());
@@ -67,7 +66,6 @@ fn check_row(row: &str) {
     let (tokenizer, config, jinja) = tokenizer_files(row);
     let tok = BunsenTokenizer::from_files(&tokenizer, Some(&config)).unwrap();
     let stops = default_gemma_factory()
-        .unwrap()
         .resolve_presets(row, &LmPolicy::default())
         .unwrap()
         .config
@@ -103,7 +101,7 @@ fn check_row(row: &str) {
         .as_str()
         .expect("the family's template")
         .to_string();
-    let family = ChatTemplate::new(&family)
+    let family = ChatTemplate::try_new(&family)
         .unwrap()
         .with_special_tokens([("bos_token".to_string(), "<bos>".to_string())].into());
     for case in &fixture.templates {

@@ -18,7 +18,7 @@ use crate::{
 /// # Errors
 /// When a kit's factory doesn't build.
 pub fn vad_kit_factories() -> BunsenResult<Vec<Box<dyn KitFactory>>> {
-    Ok(vec![Box::new(default_silero_factory()?)])
+    Ok(vec![Box::new(default_silero_factory())])
 }
 
 #[cfg(test)]

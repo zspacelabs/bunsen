@@ -248,7 +248,7 @@ mod tests {
             prompt::Qwen3TtsTextPlacement,
         };
 
-        let factory = default_qwen3_tts_factory().unwrap();
+        let factory = default_qwen3_tts_factory();
         let policy = |spec: &str| factory.resolve_presets(spec, &Qwen3TtsPolicy::default());
         for row in factory.ids() {
             let default = policy(&row).unwrap();

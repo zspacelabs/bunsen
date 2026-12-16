@@ -65,10 +65,13 @@ pub fn try_boxable<T: 'static>() -> BunsenResult<()> {
     Ok(())
 }
 
-/// Checks if a type is boxable in a `ValueBox::Boxed`.
+/// Checks if a type is boxable in a `ValueBox::Boxed`: [`try_boxable`], for a
+/// type known to be boxable.
 ///
-/// `panic!` wrapper for `try_boxable`.
-pub fn check_boxable<T: 'static>() {
+/// # Panics
+///
+/// With the error's report, for a type that must be serialized instead.
+pub fn boxable<T: 'static>() {
     try_boxable::<T>().ok_or_panic()
 }
 
@@ -118,7 +121,7 @@ impl FirehoseValue {
     where
         T: Any + 'static + Send,
     {
-        check_boxable::<T>();
+        boxable::<T>();
         FirehoseValue::Boxed(boxed)
     }
 
@@ -280,7 +283,7 @@ mod tests {
     )]
     #[test]
     fn test_check_boxable() {
-        check_boxable::<i32>();
+        boxable::<i32>();
     }
 
     #[test]

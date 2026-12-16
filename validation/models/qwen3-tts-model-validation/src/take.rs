@@ -97,7 +97,7 @@ mod qwen3_tts_12hz_0_6b_customvoice {
             } else {
                 Qwen3TtsTextPlacement::Interleaved
             };
-            let engine = Qwen3TtsEngine::new(
+            let engine = Qwen3TtsEngine::try_new(
                 construct.clone(),
                 construct.tokenizer.load().expect("the release's tokenizer"),
                 Qwen3TtsEngineConfig::new().with_placement(placement),

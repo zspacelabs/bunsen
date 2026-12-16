@@ -15,7 +15,7 @@ use crate::{
             interop::timm::{
                 load_resnest,
                 resnest_contract_config,
-                with_resnest_timm_config,
+                try_with_resnest_timm_config,
             },
             pretrained::RESNEST_KIT,
         },
@@ -59,11 +59,11 @@ impl ImageKitContract for ResNeStContractConfig {
         resnest_contract_config(config)
     }
 
-    fn with_timm_config(
+    fn try_with_timm_config(
         self,
         config: &TimmModelConfigMirror,
     ) -> BunsenResult<Self> {
-        with_resnest_timm_config(self, config)
+        try_with_resnest_timm_config(self, config)
     }
 
     fn load(

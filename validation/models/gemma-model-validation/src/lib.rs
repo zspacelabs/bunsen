@@ -325,7 +325,6 @@ pub fn load_construct_with(
     policy: LoadPolicy,
 ) -> std::sync::Arc<GemmaConstruct> {
     bunsen::kits::language::generation::gemma::pretrained::default_gemma_factory()
-        .expect("the gemma factory")
         .load_construct(name, &weights_cache(), device, policy)
         .unwrap_or_else(|e| panic!("load {name}: {e}"))
 }

@@ -14,7 +14,7 @@ use crate::{
             XCiTContractConfig,
             interop::timm::{
                 load_xcit,
-                with_xcit_timm_config,
+                try_with_xcit_timm_config,
                 xcit_contract_config,
             },
             pretrained::XCIT_KIT,
@@ -59,11 +59,11 @@ impl ImageKitContract for XCiTContractConfig {
         xcit_contract_config(config)
     }
 
-    fn with_timm_config(
+    fn try_with_timm_config(
         self,
         config: &TimmModelConfigMirror,
     ) -> BunsenResult<Self> {
-        with_xcit_timm_config(self, config)
+        try_with_xcit_timm_config(self, config)
     }
 
     fn load(

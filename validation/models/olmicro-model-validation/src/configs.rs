@@ -20,7 +20,7 @@ use super::*;
 
 /// `row`'s geometry, from its `config.json`.
 fn geometry(row: &str) -> String {
-    let factory = default_olmicro_factory().expect("the olmo factory");
+    let factory = default_olmicro_factory();
     let cache = weights_cache();
     let resolved = factory
         .resolve(row, &cache)
@@ -36,7 +36,7 @@ fn geometry(row: &str) -> String {
 
 #[test]
 fn test_every_revision_is_its_rows_geometry() {
-    let factory = default_olmicro_factory().expect("the olmo factory");
+    let factory = default_olmicro_factory();
     assert_eq!(factory.ids().len(), 5);
     for row in ROWS {
         let config = geometry(row);

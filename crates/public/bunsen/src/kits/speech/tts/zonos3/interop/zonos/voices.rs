@@ -71,7 +71,7 @@ pub fn zonos3_voice_info_from_str(
 /// # Errors
 /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed) for
 /// a description of a voice there is not: the two files disagree.
-pub fn with_zonos3_voice_info(
+pub fn try_with_zonos3_voice_info(
     voices: &mut BTreeMap<String, Zonos3Voice>,
     info: BTreeMap<String, Zonos3VoiceInfoMirror>,
 ) -> BunsenResult<()> {
@@ -99,10 +99,10 @@ mod tests {
         }
     }
 
-    /// `with_zonos3_voice_info` describes each voice it names (style, gender,
-    /// language as description), leaves the others undescribed, keeps a null
-    /// style as none, and refuses info for a voice that does not exist; a voice
-    /// info file that is not a map is `Malformed`.
+    /// `try_with_zonos3_voice_info` describes each voice it names (style,
+    /// gender, language as description), leaves the others undescribed, keeps a
+    /// null style as none, and refuses info for a voice that does not exist; a
+    /// voice info file that is not a map is `Malformed`.
     #[test]
     fn test_voice_info() {
         let mut voices =
@@ -116,14 +116,14 @@ mod tests {
         .unwrap();
         let mut ada_only = info.clone();
         ada_only.remove("Bo");
-        with_zonos3_voice_info(&mut voices, ada_only).unwrap();
+        try_with_zonos3_voice_info(&mut voices, ada_only).unwrap();
         let ada = voices["Ada"].info.as_ref().unwrap();
         assert_eq!(ada.name, "Ada");
         assert_eq!(ada.style.as_deref(), Some("Irish"));
         assert_eq!(ada.gender.as_deref(), Some("female"));
         assert_eq!(ada.description.as_deref(), Some("English"));
         assert_eq!(voices["Bo"].info, None, "undescribed");
-        with_zonos3_voice_info(&mut voices, info.clone()).unwrap();
+        try_with_zonos3_voice_info(&mut voices, info.clone()).unwrap();
         assert_eq!(
             voices["Bo"].info.as_ref().unwrap().style,
             None,
@@ -132,7 +132,7 @@ mod tests {
 
         let mut stray = info;
         stray.insert("Cy".into(), stray["Ada"].clone());
-        ErrorMatcher::malformed().assert_err(&with_zonos3_voice_info(&mut voices, stray));
+        ErrorMatcher::malformed().assert_err(&try_with_zonos3_voice_info(&mut voices, stray));
         ErrorMatcher::malformed().assert_err(&zonos3_voice_info_from_str("[]"));
     }
 }

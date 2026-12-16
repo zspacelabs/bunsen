@@ -94,7 +94,6 @@ pub fn load_construct_with(
     policy: LoadPolicy,
 ) -> Arc<Zonos3Construct> {
     bunsen::kits::speech::tts::zonos3::pretrained::default_zonos3_factory()
-        .expect("the zonos3 factory")
         .load_construct(MODEL, &weights_cache(), device, policy)
         .unwrap_or_else(|e| panic!("load {MODEL}: {e}"))
 }

@@ -18,7 +18,7 @@ use crate::{
 /// # Errors
 /// When a kit's factory doesn't build.
 pub fn decision_kit_factories() -> BunsenResult<Vec<Box<dyn KitFactory>>> {
-    Ok(vec![Box::new(default_laya_factory()?)])
+    Ok(vec![Box::new(default_laya_factory())])
 }
 
 #[cfg(test)]

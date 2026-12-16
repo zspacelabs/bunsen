@@ -7,7 +7,7 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
+    errors::WithOkOrPanic,
 };
 
 /// The Laya kit's name: its rows' `kit` tag.
@@ -45,10 +45,13 @@ pub fn default_laya_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// Laya's factory over [`default_laya_providers`], building through
 /// [`LayaConstructConfig`].
 ///
-/// # Errors
-/// As [`BuildFactory::with_providers`].
-pub fn default_laya_factory() -> BunsenResult<BuildFactory<LayaConstructConfig>> {
-    BuildFactory::new().with_providers(default_laya_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_laya_factory() -> BuildFactory<LayaConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_laya_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
@@ -65,7 +68,7 @@ mod tests {
     /// revision, each row with all five of its files.
     #[test]
     fn test_rows_are_pinned() {
-        let factory = default_laya_factory().unwrap();
+        let factory = default_laya_factory();
         assert_eq!(factory.kit(), LAYA_KIT);
         // The builds of the built-in catalog's `laya.yml` (from
         // `validation/catalog_builder/probe_contracts/laya.yml`).

@@ -7,7 +7,7 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
+    errors::WithOkOrPanic,
     kits::images::support::pretrained::timm_providers,
 };
 
@@ -35,11 +35,13 @@ pub fn default_regnet_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// `RegNet`'s factory: [`default_regnet_providers`] behind
 /// [`RegNetConstructConfig`](super::RegNetConstructConfig).
 ///
-/// # Errors
-/// As [`BuildFactory::register`](crate::data::builds::BuildFactory::register), if two of the defaults share a name,
-/// which the tests pin they do not.
-pub fn default_regnet_factory() -> BunsenResult<BuildFactory<super::RegNetConstructConfig>> {
-    BuildFactory::new().with_providers(default_regnet_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_regnet_factory() -> BuildFactory<super::RegNetConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_regnet_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
@@ -67,7 +69,7 @@ mod tests {
         // `bunsen-catalog/catalog/regnet.yml`, its timm rows written by
         // `cargo catalog timm-rows --kit regnet`.
         let rows = assert_timm_rows::<RegNetContractConfig>(
-            &super::super::default_regnet_factory().unwrap(),
+            &super::super::default_regnet_factory(),
             65,
             LabelRule::Counts(&[
                 ("", 3),
@@ -84,6 +86,6 @@ mod tests {
     /// The default factory is the catalog provider, serving the kit.
     #[test]
     fn test_the_defaults_register() {
-        assert_timm_defaults_register(&default_regnet_factory().unwrap());
+        assert_timm_defaults_register(&default_regnet_factory());
     }
 }

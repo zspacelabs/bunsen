@@ -45,7 +45,7 @@ pub fn stream_offline<E: AsrEngine>(
     piece: usize,
 ) -> (Vec<TranscriptEvent>, AsrStreamContext<E>) {
     let mut stream = driver
-        .new_context(
+        .try_new_context(
             StreamClock::uniform(driver.sample_rate()),
             LevelPolicy::PerWindow,
         )

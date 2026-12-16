@@ -15,7 +15,7 @@ use crate::{
             interop::{
                 timm::{
                     resnet_contract_config,
-                    with_resnet_timm_config,
+                    try_with_resnet_timm_config,
                 },
                 torchvision::load_resnet,
             },
@@ -65,11 +65,11 @@ impl ImageKitContract for ResNetContractConfig {
         resnet_contract_config(config)
     }
 
-    fn with_timm_config(
+    fn try_with_timm_config(
         self,
         config: &TimmModelConfigMirror,
     ) -> BunsenResult<Self> {
-        with_resnet_timm_config(self, config)
+        try_with_resnet_timm_config(self, config)
     }
 
     fn load(
@@ -148,7 +148,7 @@ mod tests {
 
     /// An offline cache under `dir`.
     fn offline_cache(dir: &Path) -> ResourceCache {
-        ResourceCache::new(
+        ResourceCache::try_new(
             ResourceCacheOptions::default()
                 .with_disk(
                     BunsenDiskCacheOptions::default()
@@ -162,10 +162,7 @@ mod tests {
 
     /// The hook and the deferred model of the `resnet50` row.
     fn resnet50_row(cache: &ResourceCache) -> (ResNetConstructConfig, BuildRef) {
-        let named = default_resnet_factory()
-            .unwrap()
-            .resolve("resnet50", cache)
-            .unwrap();
+        let named = default_resnet_factory().resolve("resnet50", cache).unwrap();
         (named.config.clone(), named.model)
     }
 
@@ -194,7 +191,6 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let cache = offline_cache(dir.path());
         let named = default_resnet_factory()
-            .unwrap()
             .resolve("torchvision/resnet18", &cache)
             .unwrap()
             .model;
@@ -263,11 +259,7 @@ mod tests {
         ErrorMatcher::absent()
             .message_contains(&format!("no pretrained {spec:?}"))
             .has_cause::<LookupError>()
-            .assert_err(
-                &default_resnet_factory()
-                    .unwrap()
-                    .resolve(spec, &offline_cache(dir.path())),
-            );
+            .assert_err(&default_resnet_factory().resolve(spec, &offline_cache(dir.path())));
     }
 
     /// A given checkpoint with neither a architecture class nor an explicit

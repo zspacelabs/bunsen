@@ -53,7 +53,7 @@ impl SequentialBatchExecutor {
     ///
     /// The executor, or an error if the build plans cannot be ordered, or an
     /// operator cannot be built or does not match its plan.
-    pub fn new(
+    pub fn try_new(
         schema: Arc<FirehoseTableSchema>,
         environment: Arc<dyn FirehoseOperatorEnvironment>,
     ) -> BunsenResult<Self> {
@@ -61,7 +61,7 @@ impl SequentialBatchExecutor {
         let (_base, build_order) = schema.build_order()?;
         for plan in &build_order {
             let plan = Arc::new(plan.clone());
-            op_runners.push(Arc::new(OperationRunner::new_for_plan(
+            op_runners.push(Arc::new(OperationRunner::try_new_for_plan(
                 schema.clone(),
                 plan,
                 environment.as_ref(),
@@ -127,7 +127,7 @@ pub struct ThreadedBatchExecutor {
 
 impl ThreadedBatchExecutor {
     /// Creates a new `ThreadedBatchExecutor` with the given number of workers and operator environment.
-    pub fn new(
+    pub fn try_new(
         num_workers: usize,
         schema: Arc<FirehoseTableSchema>,
         environment: Arc<dyn FirehoseOperatorEnvironment>,
@@ -136,7 +136,7 @@ impl ThreadedBatchExecutor {
         let (_base, build_order) = schema.build_order()?;
         for plan in &build_order {
             let plan = Arc::new(plan.clone());
-            op_runners.push(Arc::new(OperationRunner::new_for_plan(
+            op_runners.push(Arc::new(OperationRunner::try_new_for_plan(
                 schema.clone(),
                 plan,
                 environment.as_ref(),

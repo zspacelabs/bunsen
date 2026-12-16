@@ -373,7 +373,6 @@ pub fn resolve_row(
     cache: &bunsen::data::resources::ResourceCache,
 ) -> bunsen::data::builds::BuildRef {
     bunsen::kits::images::segmentation::yolo::pretrained::default_yolo_sem_factory()
-        .expect("the yolo semantic segmenter factory")
         .resolve(row, cache)
         .unwrap_or_else(|e| panic!("resolve {row}: {e:#}"))
         .model
@@ -392,7 +391,6 @@ pub fn load_row(
     >,
 > {
     bunsen::kits::images::segmentation::yolo::pretrained::default_yolo_sem_factory()
-        .expect("the yolo semantic segmenter factory")
         .load_construct(row, cache, device, policy)
         .unwrap_or_else(|e| panic!("load {row}: {e:#}"))
 }
@@ -411,8 +409,7 @@ mod tests {
     #[test]
     fn test_every_row_is_a_catalog_row() {
         let factory =
-            bunsen::kits::images::segmentation::yolo::pretrained::default_yolo_sem_factory()
-                .unwrap();
+            bunsen::kits::images::segmentation::yolo::pretrained::default_yolo_sem_factory();
         for row in ROWS {
             let (provider, _) = factory
                 .lookup(row)

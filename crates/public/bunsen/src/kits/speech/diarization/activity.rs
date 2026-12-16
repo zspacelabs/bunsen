@@ -208,7 +208,7 @@ pub trait SpeakerActivityModel: Debug + Send + Sync {
     ///
     /// # Errors
     /// As the model's stream state.
-    fn new_stream(&self) -> BunsenResult<Box<dyn SpeakerActivityStream>>;
+    fn try_new_stream(&self) -> BunsenResult<Box<dyn SpeakerActivityStream>>;
 }
 
 /// One stream's diarization state.

@@ -22,8 +22,8 @@ use crate::{
 /// When a kit's factory doesn't build.
 pub fn tts_kit_factories() -> BunsenResult<Vec<Box<dyn KitFactory>>> {
     Ok(vec![
-        Box::new(default_zonos3_factory()?),
-        Box::new(default_qwen3_tts_factory()?),
+        Box::new(default_zonos3_factory()),
+        Box::new(default_qwen3_tts_factory()),
     ])
 }
 

@@ -115,7 +115,7 @@ fn test_bad_input_data_type() {
 
     ErrorMatcher::constraint()
         .message_contains("'x' expected type")
-        .assert_err(&OperationRunner::new_for_plan(
+        .assert_err(&OperationRunner::try_new_for_plan(
             Arc::new(schema.clone()),
             Arc::new(schema.build_plans[0].clone()),
             env.as_ref(),
@@ -143,7 +143,7 @@ fn test_bad_output_data_type() {
 
     ErrorMatcher::constraint()
         .message_contains("'result' expected type")
-        .assert_err(&OperationRunner::new_for_plan(
+        .assert_err(&OperationRunner::try_new_for_plan(
             Arc::new(schema.clone()),
             Arc::new(schema.build_plans[0].clone()),
             &env,
@@ -191,7 +191,7 @@ fn test_simple_op() -> BunsenResult<()> {
 
     let env = MapOpEnvironment::from_operators(vec![add_operator_op_binding()]).unwrap();
 
-    let runner = OperationRunner::new_for_plan(
+    let runner = OperationRunner::try_new_for_plan(
         Arc::new(schema.clone()),
         Arc::new(schema.build_plans[0].clone()),
         &env,

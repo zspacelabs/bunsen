@@ -236,7 +236,6 @@ pub fn row_file(
 ) -> std::path::PathBuf {
     use bunsen::kits::language::generation::nanochat::pretrained::default_nanochat_factory;
     let (_, found) = default_nanochat_factory()
-        .expect("the nanochat factory")
         .lookup(row)
         .unwrap_or_else(|e| panic!("{row}: {e}"));
     let mut map = bunsen::data::resources::ResourceSet::new(found.resource_set().name.clone());
@@ -290,7 +289,6 @@ pub fn load_construct_with(
     policy: bunsen::data::formats::LoadPolicy,
 ) -> std::sync::Arc<NanoChatConstruct> {
     bunsen::kits::language::generation::nanochat::pretrained::default_nanochat_factory()
-        .expect("the nanochat factory")
         .load_construct(name, &weights_cache(), device, policy)
         .unwrap_or_else(|e| panic!("load {name}: {e}"))
 }

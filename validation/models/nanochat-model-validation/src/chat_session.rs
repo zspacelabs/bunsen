@@ -33,7 +33,7 @@ fn check_row(row: &str) {
     let chat = Arc::new(ChatModel::new({
         let model = load_construct(row, &device);
         let parts = nanochat_chat_parts(model.as_ref()).unwrap();
-        LmChat::new(model, parts).unwrap()
+        LmChat::try_new(model, parts).unwrap()
     }));
 
     for (n, turns) in fixture[row].iter().enumerate() {

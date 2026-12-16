@@ -291,7 +291,7 @@ mod tests {
     };
 
     fn cache_in(dir: &Path) -> ResourceCache {
-        ResourceCache::new(
+        ResourceCache::try_new(
             ResourceCacheOptions::default()
                 .with_disk(
                     BunsenDiskCacheOptions::default()

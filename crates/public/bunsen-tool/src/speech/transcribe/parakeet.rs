@@ -39,10 +39,10 @@ pub fn driver(
     construct: Arc<ParakeetConstruct>,
     emission: Emission,
 ) -> BunsenResult<ParakeetStreamDriver> {
-    let engine = ParakeetEngine::new(construct)
+    let engine = ParakeetEngine::try_new(construct)
         .context("the model policy's window_seconds")
         .blame_passed(BunsenBlame::User)?;
-    let driver = ParakeetStreamDriver::new(engine, emission.into())?;
+    let driver = ParakeetStreamDriver::try_new(engine, emission.into())?;
     Ok(driver)
 }
 

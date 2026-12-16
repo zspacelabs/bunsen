@@ -42,11 +42,11 @@
 //!    [`try_init`](driver::WhisperEngineConfig::try_init).
 //! 5. A [`WhisperStreamDriver`](driver::WhisperStreamDriver) over the engine
 //!    and an [`EmissionPolicy`](crate::kits::speech::asr::driver::EmissionPolicy),
-//!    from [`AsrStreamDriver::new`](crate::kits::speech::asr::driver::AsrStreamDriver::new),
+//!    from [`AsrStreamDriver::try_new`](crate::kits::speech::asr::driver::AsrStreamDriver::try_new),
 //!    as for every ASR engine: shared, and never mutated.
 //! 6. A [`WhisperStreamContext`](driver::WhisperStreamContext) per stream, from
-//!    [`new_context`](driver::WhisperStreamDriver::new_context): all of that
-//!    stream's state.
+//!    [`try_new_context`](driver::WhisperStreamDriver::try_new_context): all of
+//!    that stream's state.
 //! 7. [`TranscriptEvent`](crate::kits::speech::asr::driver::TranscriptEvent)s,
 //!    from [`write_read`](driver::WhisperStreamContext::write_read) as samples
 //!    arrive and [`end_read`](driver::WhisperStreamContext::end_read) at the
@@ -100,12 +100,12 @@
 //!     name: &str,
 //!     device: &Device,
 //! ) -> BunsenResult<WhisperStreamDriver> {
-//!     let cache = ResourceCache::new(ResourceCacheOptions::default())?;
+//!     let cache = ResourceCache::try_new(ResourceCacheOptions::default())?;
 //!
 //!     // A name to a construct: the checkpoint read through the reader its
 //!     // row names, checked against the geometry the name promises, and
 //!     // the vocabulary its token layout selects.
-//!     let construct = default_whisper_factory()?.load_construct(
+//!     let construct = default_whisper_factory().load_construct(
 //!         name,
 //!         &cache,
 //!         device,
@@ -113,7 +113,7 @@
 //!     )?;
 //!
 //!     let engine = WhisperEngineConfig::new().try_init(construct, device)?;
-//!     AsrStreamDriver::new(engine, EmissionPolicy::offline())
+//!     AsrStreamDriver::try_new(engine, EmissionPolicy::offline())
 //! }
 //!
 //! /// One stream through the driver: mono samples at the model's rate
@@ -126,7 +126,7 @@
 //!     // A bare stream: a clock from zero at the model's rate, and the
 //!     // running level (the loudest heard so far) as each window's
 //!     // dynamic-range reference.
-//!     let mut ctx = driver.new_context(
+//!     let mut ctx = driver.try_new_context(
 //!         StreamClock::uniform(driver.sample_rate()),
 //!         LevelPolicy::Running,
 //!     )?;
@@ -172,7 +172,7 @@
 //! is an overlay on the resolved model. And the real-time emission presets
 //! decode on speech endpoints, so they want a voice-activity model, which
 //! the Silero kit's factory provides the same way; `bunsen-tool` attaches
-//! it with [`with_vad`](driver::WhisperStreamDriver::with_vad) as
+//! it with [`try_with_vad`](driver::WhisperStreamDriver::try_with_vad) as
 //! here.
 //!
 //! ```rust,no_run
@@ -239,9 +239,9 @@
 //!     cache: &ResourceCache,
 //!     device: &Device,
 //! ) -> BunsenResult<Arc<WhisperConstruct>> {
-//!     default_whisper_factory()?
+//!     default_whisper_factory()
 //!         .resolve("openai/tiny.en", cache)?
-//!         .with_overlay(ResourceSet::given(
+//!         .try_with_overlay(ResourceSet::given(
 //!             "--vocab", VOCABULARY, vocabulary,
 //!         ))?
 //!         .load_construct(
@@ -260,7 +260,7 @@
 //!     device: &Device,
 //! ) -> BunsenResult<WhisperStreamDriver> {
 //!     // Upstream's own region policy, the row's `[silero]` preset.
-//!     let vad = default_silero_factory()?
+//!     let vad = default_silero_factory()
 //!         .load(
 //!             "silero/vad-16k[silero]",
 //!             cache,
@@ -271,10 +271,11 @@
 //!     // The 16 kHz branch, the model's rate, and the filter the preset
 //!     // resolved to.
 //!     let engine = WhisperEngineConfig::new().try_init(construct, device)?;
-//!     AsrStreamDriver::new(engine, EmissionPolicy::conservative())?.with_vad(
-//!         Arc::new(vad.expect_branch(16_000).clone()),
-//!         vad.vad_filter().clone(),
-//!     )
+//!     AsrStreamDriver::try_new(engine, EmissionPolicy::conservative())?
+//!         .try_with_vad(
+//!             Arc::new(vad.expect_branch(16_000).clone()),
+//!             vad.vad_filter().clone(),
+//!         )
 //! }
 //! # }
 //! ```

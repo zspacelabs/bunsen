@@ -246,7 +246,7 @@ fn test_streaming_matches_nemo() {
 
     for piece in [frames, 37, 1] {
         let mut stream =
-            SortformerMelStream::new(model.clone(), toy.stream.geometry.config()).unwrap();
+            SortformerMelStream::try_new(model.clone(), toy.stream.geometry.config()).unwrap();
         let mut out = Vec::new();
         for r in piece_ranges(frames, &[piece]) {
             out.extend(stream.push(mels.clone().slice_dim(0, r)).unwrap());

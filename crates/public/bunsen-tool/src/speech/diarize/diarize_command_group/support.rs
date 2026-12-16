@@ -35,7 +35,7 @@ pub fn load_diarizer(
     policy: LoadPolicy,
 ) -> BunsenResult<Arc<SortformerConstruct>> {
     let construct = load_logged(
-        default_sortformer_factory()?.resolve(model, cache)?,
+        default_sortformer_factory().resolve(model, cache)?,
         cache,
         device,
         policy,

@@ -62,7 +62,7 @@ use crate::{
 /// is the whole pathway, from a name to a [`Loaded`] model.
 /// [`resolve`](Self::resolve) is its index half: a [`DeferredBuild`] model that
 /// carries the hook its resource set calls for, so that a caller can overlay
-/// a build ([`DeferredBuild::with_overlay`]) before loading it, and never
+/// a build ([`DeferredBuild::try_with_overlay`]) before loading it, and never
 /// builds or passes a hook. [`list`](Self::list) and [`ids`](Self::ids) answer
 /// a listing. A file on disk is
 /// not the factory's business: that is a given [`ResourceSet`], through
@@ -110,7 +110,7 @@ use crate::{
 /// [`default_whisper_factory`](crate::kits::speech::asr::whisper::pretrained::default_whisper_factory),
 /// [`default_silero_factory`](crate::kits::speech::vad::silero_vad::pretrained::default_silero_factory)),
 /// and a caller that wants more builds on it with
-/// [`with_provider`](Self::with_provider), or takes one away with
+/// [`try_with_provider`](Self::try_with_provider), or takes one away with
 /// [`remove`](Self::remove). Names are unique within a factory, since a
 /// spec's `provider:` selects by name.
 ///
@@ -122,7 +122,7 @@ use crate::{
 /// # #[cfg(all(feature = "speech", feature = "store"))] {
 /// use bunsen::kits::speech::asr::whisper::pretrained::default_whisper_factory;
 ///
-/// let factory = default_whisper_factory()?;
+/// let factory = default_whisper_factory();
 ///
 /// // A bare name is offered to the providers in order: the catalog
 /// // provider has it.
@@ -197,7 +197,7 @@ impl<H: ConstructInit> BuildFactory<H> {
     ///
     /// # Errors
     /// As [`register`](Self::register).
-    pub fn with_provider(
+    pub fn try_with_provider(
         mut self,
         provider: Arc<dyn BuildProvider>,
     ) -> BunsenResult<Self> {
@@ -209,7 +209,7 @@ impl<H: ConstructInit> BuildFactory<H> {
     ///
     /// # Errors
     /// As [`register`](Self::register).
-    pub fn with_providers(
+    pub fn try_with_providers(
         mut self,
         providers: impl IntoIterator<Item = Arc<dyn BuildProvider>>,
     ) -> BunsenResult<Self> {
@@ -377,7 +377,7 @@ impl<H: ConstructInit> BuildFactory<H> {
     /// once into the cache.
     ///
     /// # Errors
-    /// As [`lookup`](Self::lookup) and [`DeferredBuild::new`]. The spec is the
+    /// As [`lookup`](Self::lookup) and [`DeferredBuild::try_new`]. The spec is the
     /// caller's input, a name from a command line say: an error it causes
     /// blamed on the caller, a malformed lookup expression say, has its blame
     /// passed to the [`User`](BunsenBlame::User).
@@ -394,7 +394,7 @@ impl<H: ConstructInit> BuildFactory<H> {
                 None => return Err(self.not_found(&expr.name)),
             };
             Self::check_selection(&build, &expr.selection)?;
-            DeferredBuild::new(BuildRef::named(provider, build, expr.selection))
+            DeferredBuild::try_new(BuildRef::named(provider, build, expr.selection))
         };
 
         let defered = resolve().blame_passed(BunsenBlame::User)?;
@@ -531,7 +531,8 @@ template_class_root: { $kind: template_class, $description: "The root." }
         stack.push_yaml("prelude", TOY_PRELUDE).unwrap();
         stack.push_yaml("builds", yaml).unwrap();
         Arc::new(
-            CatalogBuildProvider::new(name, format!("the {name} builds"), &stack, "toy").unwrap(),
+            CatalogBuildProvider::try_new(name, format!("the {name} builds"), &stack, "toy")
+                .unwrap(),
         )
     }
 
@@ -706,7 +707,7 @@ a:
             cache::BunsenDiskCacheOptions,
             resources::ResourceCacheOptions,
         };
-        ResourceCache::new(
+        ResourceCache::try_new(
             ResourceCacheOptions::default()
                 .with_disk(
                     BunsenDiskCacheOptions::default()
@@ -719,7 +720,9 @@ a:
     }
 
     fn factory() -> BuildFactory<CheckpointPath> {
-        BuildFactory::new().with_providers([well_known()]).unwrap()
+        BuildFactory::new()
+            .try_with_providers([well_known()])
+            .unwrap()
     }
 
     /// The refusal of a second provider named `catalog`.
@@ -738,7 +741,7 @@ a:
     #[gtest]
     fn test_register_refuses_a_duplicate_name() {
         let mut factory = BuildFactory::<CheckpointPath>::new()
-            .with_provider(well_known())
+            .try_with_provider(well_known())
             .unwrap();
         expect_that!(factory.kit(), eq("kit"));
         expect_that!(factory.providers(), len(eq(1)));
@@ -749,7 +752,7 @@ a:
 
         // The builder form surfaces the same error through `?`.
         expect_that!(
-            BuildFactory::<CheckpointPath>::new().with_providers([well_known(), well_known()]),
+            BuildFactory::<CheckpointPath>::new().try_with_providers([well_known(), well_known()]),
             err(a_duplicate_provider())
         );
     }
@@ -759,7 +762,7 @@ a:
     #[test]
     fn test_remove_frees_the_name() {
         let mut factory = BuildFactory::<CheckpointPath>::new()
-            .with_provider(well_known())
+            .try_with_provider(well_known())
             .unwrap();
 
         assert!(factory.remove("nobody").is_none());
@@ -827,7 +830,7 @@ a:
             ),
         );
         let factory = BuildFactory::<CheckpointPath>::new()
-            .with_providers([well_known(), second])
+            .try_with_providers([well_known(), second])
             .unwrap();
 
         let (provider, row) = factory.lookup("a/small").unwrap();
@@ -869,7 +872,7 @@ a:
     #[gtest]
     fn test_a_providers_error_aborts_the_lookup() {
         let factory = BuildFactory::<CheckpointPath>::new()
-            .with_providers([Arc::new(Failing) as _, well_known()])
+            .try_with_providers([Arc::new(Failing) as _, well_known()])
             .unwrap();
         expect_that!(factory.lookup("failing:x"), err(ErrorMatcher::transient()));
         // The failing provider answers bare names, and is asked first.
@@ -949,7 +952,7 @@ l:
         let cache = offline_cache(dir.path());
         let (file, on_disk) = on_disk_catalog(dir.path());
         let factory = BuildFactory::<CheckpointPath>::new()
-            .with_providers([well_known(), on_disk])
+            .try_with_providers([well_known(), on_disk])
             .unwrap();
 
         let loaded = factory
@@ -981,7 +984,7 @@ l:
 
         // The summary carries what the hook reports it applied.
         let loaded = BuildFactory::<PresetPath>::new()
-            .with_providers([on_disk])
+            .try_with_providers([on_disk])
             .unwrap()
             .load(
                 "disk:l/ckpt",
@@ -1008,7 +1011,7 @@ l:
         let cache = offline_cache(dir.path());
         let (_file, on_disk) = on_disk_catalog(dir.path());
         let factory = BuildFactory::<CheckpointPath>::new()
-            .with_providers([well_known(), on_disk])
+            .try_with_providers([well_known(), on_disk])
             .unwrap();
 
         let other = dir.path().join("other.pt");
@@ -1016,7 +1019,7 @@ l:
         let loaded = factory
             .resolve("ckpt", &cache)
             .unwrap()
-            .with_overlay(ResourceSet::given("mine", "checkpoint", &other))
+            .try_with_overlay(ResourceSet::given("mine", "checkpoint", &other))
             .unwrap()
             .load(&cache, &cpu_device(), LoadPolicy::load_as_stored())
             .unwrap();
@@ -1031,7 +1034,7 @@ l:
         let cache = offline_cache(dir.path());
         let (_file, on_disk) = on_disk_catalog(dir.path());
         let factory = BuildFactory::<CheckpointPath>::new()
-            .with_providers([well_known(), on_disk])
+            .try_with_providers([well_known(), on_disk])
             .unwrap();
 
         // Offline, and nothing local.
@@ -1091,7 +1094,7 @@ l:
         let cache = offline_cache(dir.path());
         let (file, on_disk) = on_disk_catalog(dir.path());
         let factory = BuildFactory::<CheckpointPath>::new()
-            .with_providers([well_known(), on_disk])
+            .try_with_providers([well_known(), on_disk])
             .unwrap();
 
         let (id, loaded) = factory.fetch("l/ckpt", &cache).unwrap();
@@ -1154,7 +1157,7 @@ l:
             )
         };
         let factory = BuildFactory::<PresetPath>::new()
-            .with_providers([catalog(
+            .try_with_providers([catalog(
                 r#"$presets: { fast: { $description: "a greedy search", $patch: { beam: 1 } } }"#,
             )])
             .unwrap();

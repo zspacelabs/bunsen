@@ -44,7 +44,7 @@ impl ZyphraNormalizationConfig {
     /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) in a
     /// build without the feature `zyphra-textnorm`.
     pub fn try_init(&self) -> BunsenResult<ZyphraTextNormalizer> {
-        ZyphraTextNormalizer::new(self)
+        ZyphraTextNormalizer::try_new(self)
     }
 }
 
@@ -80,7 +80,7 @@ impl ZyphraTextNormalizer {
     /// # Errors
     /// As [`ZyphraNormalizationConfig::try_init`].
     #[cfg(feature = "zyphra-textnorm")]
-    pub fn new(config: &ZyphraNormalizationConfig) -> BunsenResult<Self> {
+    pub fn try_new(config: &ZyphraNormalizationConfig) -> BunsenResult<Self> {
         Ok(Self {
             normalizer: zyphra_textnorm::Normalizer::with_markup_tags(&config.markup_tags)
                 .with_prepass(config.prepass),
@@ -93,7 +93,7 @@ impl ZyphraTextNormalizer {
     /// # Errors
     /// As [`ZyphraNormalizationConfig::try_init`].
     #[cfg(not(feature = "zyphra-textnorm"))]
-    pub fn new(_config: &ZyphraNormalizationConfig) -> BunsenResult<Self> {
+    pub fn try_new(_config: &ZyphraNormalizationConfig) -> BunsenResult<Self> {
         Err(BunsenError::from(FeatureMissing::new("zyphra-textnorm"))
             .context("building Zyphra text normalization"))
     }

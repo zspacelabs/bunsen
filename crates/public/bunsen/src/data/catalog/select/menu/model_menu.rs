@@ -182,7 +182,7 @@ impl<K: Copy> ModelMenu<K> {
         tags: Option<&'a DeviceSizeTags>,
     ) -> BunsenResult<SelectEnv<'a>> {
         match tags {
-            Some(tags) => SelectEnv::with_derive(stack, vec![tags]).map_err(|e| {
+            Some(tags) => SelectEnv::try_with_derive(stack, vec![tags]).map_err(|e| {
                 BunsenError::constraint(e.problem_message()).with_blame(BunsenBlame::User)
             }),
             None => Ok(SelectEnv::new(stack)),
@@ -440,10 +440,10 @@ mod tests {
     /// A menu of Qwen3's and Olmicro's builds, with no defaults.
     fn menu() -> ModelMenu {
         let mut builds = Vec::new();
-        for (_, row) in default_qwen3_factory().unwrap().list() {
+        for (_, row) in default_qwen3_factory().list() {
             builds.push((row, ()));
         }
-        for (_, row) in default_olmicro_factory().unwrap().list() {
+        for (_, row) in default_olmicro_factory().list() {
             builds.push((row, ()));
         }
         ModelMenu::new("test", "[]", "qwen/qwen3/qwen3-0.6b", builds)

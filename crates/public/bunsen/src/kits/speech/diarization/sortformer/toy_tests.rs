@@ -154,7 +154,7 @@ fn test_streaming_matches_transformers() {
     let config = SortformerStreamingConfig::new(3, 1, 6, 12, 4);
 
     for pieces in [&[frames][..], &[1][..], &[5, 13, 2][..], &[24][..]] {
-        let mut stream = SortformerMelStream::new(model.clone(), config.clone()).unwrap();
+        let mut stream = SortformerMelStream::try_new(model.clone(), config.clone()).unwrap();
         let mut got = Vec::new();
         for r in piece_ranges(frames, pieces) {
             got.extend(stream.push(mels.clone().slice_dim(0, r)).unwrap());
@@ -200,14 +200,15 @@ fn test_sample_stream_is_the_mel_stream() {
         .swap_dims(1, 2)
         .slice_dim(1, 0..lengths[0])
         .squeeze_dim(0);
-    let mut one_shot = SortformerMelStream::new(model.clone(), config.clone()).unwrap();
+    let mut one_shot = SortformerMelStream::try_new(model.clone(), config.clone()).unwrap();
     let mut want = one_shot.push(mels).unwrap();
     want.extend(one_shot.finish().unwrap());
     assert_eq!(want.len(), lengths[0] * 3);
 
     for piece in [samples.len(), 160, 1234] {
         let mut stream =
-            super::SortformerStream::new(model.clone(), front_end.clone(), config.clone()).unwrap();
+            super::SortformerStream::try_new(model.clone(), front_end.clone(), config.clone())
+                .unwrap();
         let mut activity = crate::kits::speech::diarization::SpeakerActivity::empty(0, 160, 3);
         for chunk in samples.chunks(piece) {
             activity.append(stream.push(chunk).unwrap()).unwrap();

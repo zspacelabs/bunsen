@@ -12,7 +12,7 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
+    errors::WithOkOrPanic,
 };
 
 /// The Qwen3-TTS kit's name: its rows' `kit` tag.
@@ -67,11 +67,13 @@ pub fn default_qwen3_tts_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// Qwen3-TTS's factory: [`default_qwen3_tts_providers`] behind
 /// [`Qwen3TtsConstructConfig`].
 ///
-/// # Errors
-/// As [`BuildFactory::with_providers`], if two of the defaults share a
-/// name, which the tests pin they do not.
-pub fn default_qwen3_tts_factory() -> BunsenResult<BuildFactory<Qwen3TtsConstructConfig>> {
-    BuildFactory::new().with_providers(default_qwen3_tts_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_qwen3_tts_factory() -> BuildFactory<Qwen3TtsConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_qwen3_tts_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
@@ -86,7 +88,7 @@ mod tests {
     /// its Qwen repository at its revision.
     #[test]
     fn test_the_rows_are_pinned_and_named() {
-        let factory = default_qwen3_tts_factory().unwrap();
+        let factory = default_qwen3_tts_factory();
         assert_eq!(factory.kit(), QWEN3_TTS_KIT);
         assert_eq!(
             factory.ids(),

@@ -143,7 +143,7 @@ mod tests {
     /// patch is an explicit layer over them, which replaces.
     #[test]
     fn test_the_generation_presets() {
-        let factory = default_gemma_factory().unwrap();
+        let factory = default_gemma_factory();
         let stops = |spec: &str| {
             factory
                 .resolve_presets(spec, &LmPolicy::default())
@@ -177,7 +177,7 @@ mod tests {
     fn test_the_chat_templates() {
         use crate::kits::support::model_config::ChatTemplateSource;
 
-        let factory = default_gemma_factory().unwrap();
+        let factory = default_gemma_factory();
         let template = |spec: &str| {
             factory
                 .resolve_presets(spec, &LmPolicy::default())

@@ -389,7 +389,7 @@ impl ModuleInit<Zonos3SpeakerEncoder> for Zonos3SpeakerEncoderConfig {
             .map(|stage| {
                 stage
                     .iter()
-                    .map(|block| Zonos3MectBlock::new(block, self, device))
+                    .map(|block| Zonos3MectBlock::try_new(block, self, device))
                     .collect::<BunsenResult<Vec<_>>>()
             })
             .collect::<BunsenResult<Vec<_>>>()?;

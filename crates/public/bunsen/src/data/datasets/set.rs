@@ -314,7 +314,7 @@ mod tests {
     };
 
     fn cache_in(dir: &Path) -> BunsenDiskCache {
-        BunsenDiskCache::new(
+        BunsenDiskCache::try_new(
             BunsenDiskCacheOptions::default()
                 .with_cache_dir(Some(dir.join("cache")))
                 .with_data_dir(Some(dir.join("data")))
@@ -528,7 +528,7 @@ mod tests {
         let map = desc.to_resource_set(&[ShardId(0), ShardId(1)]).unwrap();
         assert_eq!(map.keys(), ["shard_00.bin", "shard_01.bin"]);
 
-        let cache = ResourceCache::new(
+        let cache = ResourceCache::try_new(
             ResourceCacheOptions::default().with_disk(
                 BunsenDiskCacheOptions::default()
                     .with_cache_dir(Some(dir.path().join("cache")))

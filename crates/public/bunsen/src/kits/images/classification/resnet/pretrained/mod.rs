@@ -75,7 +75,7 @@
 //! };
 //!
 //! let device = cpu_device();
-//! let cache = ResourceCache::new(ResourceCacheOptions::default())?;
+//! let cache = ResourceCache::try_new(ResourceCacheOptions::default())?;
 //!
 //! let config = architecture_geometry::<ResNetContractConfig>(
 //!     "resnet-classifier",
@@ -84,7 +84,7 @@
 //! .with_act(BunsenActivationConfig::Gelu);
 //!
 //! let mut model =
-//!     default_resnet_factory()?.resolve("timm/resnet18_a1", &cache)?;
+//!     default_resnet_factory().resolve("timm/resnet18_a1", &cache)?;
 //! model.config = model.config.with_config(config);
 //! let resnet: ConvNetModel = Arc::unwrap_or_clone(
 //!     model

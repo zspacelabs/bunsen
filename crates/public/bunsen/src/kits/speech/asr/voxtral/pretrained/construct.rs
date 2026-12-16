@@ -134,8 +134,8 @@ impl ConstructInit for VoxtralConstructConfig {
             &ResolvedPresetSet::default(),
         )?;
         Ok(Arc::new(
-            VoxtralConstruct::new(voxtral, vocab, layout)?
-                .with_policy(policy.config.clone(), policy.applied())?,
+            VoxtralConstruct::try_new(voxtral, vocab, layout)?
+                .try_with_policy(policy.config.clone(), policy.applied())?,
         ))
     }
 }
@@ -174,7 +174,7 @@ mod tests {
             pretrained::default_voxtral_factory,
         };
 
-        let factory = default_voxtral_factory().unwrap();
+        let factory = default_voxtral_factory();
         let row = factory.ids()[0].clone();
         let policy = |spec: &str| factory.resolve_presets(spec, &VoxtralPolicy::default());
         let default = policy(&row).unwrap();

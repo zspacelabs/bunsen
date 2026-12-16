@@ -96,7 +96,7 @@ impl Qwen3AsrConstruct {
     /// `from_vocabulary`;
     /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// when the model's audio placeholder is not `vocab`'s `<|audio_pad|>`.
-    pub fn new(
+    pub fn try_new(
         model: Qwen3Asr,
         vocab: ByteLevelVocabulary,
         device: &Device,

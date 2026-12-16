@@ -128,15 +128,15 @@ impl TtsFamily {
         match self {
             Self::Zonos3 => {
                 let construct =
-                    default_zonos3_factory()?.load_construct(model, cache, device, policy)?;
+                    default_zonos3_factory().load_construct(model, cache, device, policy)?;
                 let tokenizer = BunsenTokenizer::from_file(&construct.tokenizer)?;
                 let config = construct.engine_config.clone();
-                let engine = Zonos3Engine::new(construct, tokenizer, config)?;
-                Ok(Arc::new(TtsDriver::new(engine, driver)?))
+                let engine = Zonos3Engine::try_new(construct, tokenizer, config)?;
+                Ok(Arc::new(TtsDriver::try_new(engine, driver)?))
             }
             Self::Qwen3Tts => {
                 let construct =
-                    default_qwen3_tts_factory()?.load_construct(model, cache, device, policy)?;
+                    default_qwen3_tts_factory().load_construct(model, cache, device, policy)?;
                 let tokenizer = construct.tokenizer.load()?;
                 let mut take = construct.take.clone();
                 let sampler = &mut take.code_predictor;
@@ -151,8 +151,8 @@ impl TtsFamily {
                     sampler.top_p = p;
                 }
                 let config = construct.engine_config().with_take(Some(take));
-                let engine = Qwen3TtsEngine::new(construct, tokenizer, config)?;
-                Ok(Arc::new(TtsDriver::new(engine, driver)?))
+                let engine = Qwen3TtsEngine::try_new(construct, tokenizer, config)?;
+                Ok(Arc::new(TtsDriver::try_new(engine, driver)?))
             }
         }
     }

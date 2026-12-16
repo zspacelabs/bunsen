@@ -49,7 +49,7 @@ pub fn offline_cache() -> ResourceCache {
 
 /// An offline cache rooted at `dir`.
 pub fn cache_in(dir: PathBuf) -> ResourceCache {
-    ResourceCache::new(
+    ResourceCache::try_new(
         ResourceCacheOptions::default()
             .with_disk(
                 BunsenDiskCacheOptions::default()
@@ -148,7 +148,7 @@ pub fn bundle_layer() -> BunsenCatalog {
 pub fn factory_with_bundle() -> BuildFactory<WhisperConstructConfig> {
     let mut stack = builtin_stack().unwrap();
     stack.push("whisper-bundle", None, bundle_layer()).unwrap();
-    let catalog = CatalogBuildProvider::new(
+    let catalog = CatalogBuildProvider::try_new(
         CATALOG,
         "the built-in catalog, with the bundle's files",
         &stack,
@@ -159,8 +159,8 @@ pub fn factory_with_bundle() -> BuildFactory<WhisperConstructConfig> {
         .into_iter()
         .filter(|p| p.name() != CATALOG);
     BuildFactory::new()
-        .with_provider(Arc::new(catalog))
+        .try_with_provider(Arc::new(catalog))
         .unwrap()
-        .with_providers(rest)
+        .try_with_providers(rest)
         .unwrap()
 }

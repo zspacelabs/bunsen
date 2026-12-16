@@ -15,7 +15,7 @@ use crate::{
             interop::timm::{
                 load_resnetv2,
                 resnetv2_contract_config,
-                with_resnetv2_timm_config,
+                try_with_resnetv2_timm_config,
             },
             pretrained::RESNETV2_KIT,
         },
@@ -59,11 +59,11 @@ impl ImageKitContract for ResNetV2ContractConfig {
         resnetv2_contract_config(config)
     }
 
-    fn with_timm_config(
+    fn try_with_timm_config(
         self,
         config: &TimmModelConfigMirror,
     ) -> BunsenResult<Self> {
-        with_resnetv2_timm_config(self, config)
+        try_with_resnetv2_timm_config(self, config)
     }
 
     fn load(

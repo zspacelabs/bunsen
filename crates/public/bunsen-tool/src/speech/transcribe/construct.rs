@@ -649,7 +649,7 @@ impl AsrConstructConfig {
         if let Some(sizes) = &sizes {
             steps.push(sizes);
         }
-        let env = SelectEnv::with_derive(&stack, steps).map_err(|e| {
+        let env = SelectEnv::try_with_derive(&stack, steps).map_err(|e| {
             BunsenError::constraint(e.problem_message()).with_blame(BunsenBlame::User)
         })?;
         let mut defaults = self.selection.clone();
@@ -1308,18 +1308,10 @@ mod tests {
                 let recipe = preset.recipe(mode, None).unwrap();
                 let model = &recipe.engine.model;
                 let looked = match recipe.engine.family {
-                    AsrFamily::Parakeet => default_parakeet_factory()
-                        .and_then(|f| f.lookup(model))
-                        .map(drop),
-                    AsrFamily::Qwen3Asr => default_qwen3_asr_factory()
-                        .and_then(|f| f.lookup(model))
-                        .map(drop),
-                    AsrFamily::Voxtral => default_voxtral_factory()
-                        .and_then(|f| f.lookup(model))
-                        .map(drop),
-                    AsrFamily::Whisper => default_whisper_factory()
-                        .and_then(|f| f.lookup(model))
-                        .map(drop),
+                    AsrFamily::Parakeet => default_parakeet_factory().lookup(model).map(drop),
+                    AsrFamily::Qwen3Asr => default_qwen3_asr_factory().lookup(model).map(drop),
+                    AsrFamily::Voxtral => default_voxtral_factory().lookup(model).map(drop),
+                    AsrFamily::Whisper => default_whisper_factory().lookup(model).map(drop),
                 };
                 looked.unwrap_or_else(|e| panic!("{} {model}: {e}", preset.name));
             }

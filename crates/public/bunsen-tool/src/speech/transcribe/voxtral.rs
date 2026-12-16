@@ -44,10 +44,10 @@ pub fn driver(
         "voxtral: delay {} ms",
         construct.layout.delay_positions() * construct.layout.config().position_ms
     );
-    let engine = VoxtralEngine::new(construct)
+    let engine = VoxtralEngine::try_new(construct)
         .context("the model policy's window_seconds")
         .blame_passed(BunsenBlame::User)?;
-    let driver = VoxtralStreamDriver::new(engine, emission.into())?;
+    let driver = VoxtralStreamDriver::try_new(engine, emission.into())?;
     Ok(driver)
 }
 

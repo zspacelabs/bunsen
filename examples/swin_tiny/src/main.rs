@@ -304,7 +304,7 @@ pub fn backend_main(args: &Args) -> BunsenResult<()> {
         });
 
         let batcher = FirehoseExecutorBatcher::new(
-            Arc::new(SequentialBatchExecutor::new(
+            Arc::new(SequentialBatchExecutor::try_new(
                 schema.clone(),
                 firehose_env.clone(),
             )?),
@@ -334,7 +334,7 @@ pub fn backend_main(args: &Args) -> BunsenResult<()> {
         });
 
         let batcher = FirehoseExecutorBatcher::new(
-            Arc::new(SequentialBatchExecutor::new(
+            Arc::new(SequentialBatchExecutor::try_new(
                 schema.clone(),
                 firehose_env.clone(),
             )?),

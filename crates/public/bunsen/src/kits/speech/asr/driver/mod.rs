@@ -33,7 +33,7 @@
 //!   ([`word_segments`]); one that cannot cuts at the window's quietest stretch
 //!   before decoding it ([`quiet_cut`]).
 //! - Speakers: with a diarizer attached
-//!   ([`with_speakers`](AsrStreamDriver::with_speakers), any
+//!   ([`try_with_speakers`](AsrStreamDriver::try_with_speakers), any
 //!   [`SpeakerActivityModel`](crate::kits::speech::diarization::SpeakerActivityModel)),
 //!   every segment is attributed to a speaker ([`SpeakerLabel`]) by a
 //!   [`SpeakerAttribution`] rule: [`MeanActivity`], `NeMo`'s, or

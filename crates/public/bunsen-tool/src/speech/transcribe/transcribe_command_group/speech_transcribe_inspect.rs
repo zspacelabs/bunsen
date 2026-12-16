@@ -64,7 +64,7 @@ impl SpeechTranscribeInspectCommand {
         let model = whisper::resolve(&self.name, None, &cache)?;
         println!("model: {}", model.id());
         if let Some((provider, row)) = model.model.build() {
-            let description = default_whisper_factory()?
+            let description = default_whisper_factory()
                 .provider(provider)
                 .map(|p| p.description().to_string())
                 .unwrap_or_default();

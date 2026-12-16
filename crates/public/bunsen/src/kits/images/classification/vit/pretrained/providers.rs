@@ -7,7 +7,7 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
+    errors::WithOkOrPanic,
     kits::images::support::pretrained::timm_providers,
 };
 
@@ -34,11 +34,13 @@ pub fn default_vit_providers() -> Vec<Arc<dyn BuildProvider>> {
 
 /// `ViT`'s factory: [`default_vit_providers`] behind [`ViTConstructConfig`](super::ViTConstructConfig).
 ///
-/// # Errors
-/// As [`BuildFactory::register`](crate::data::builds::BuildFactory::register), if two of the defaults share a name,
-/// which the tests pin they do not.
-pub fn default_vit_factory() -> BunsenResult<BuildFactory<super::ViTConstructConfig>> {
-    BuildFactory::new().with_providers(default_vit_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_vit_factory() -> BuildFactory<super::ViTConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_vit_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
@@ -64,7 +66,7 @@ mod tests {
         // `bunsen-catalog/catalog/vit.yml`, its timm rows written by
         // `cargo catalog timm-rows --kit vit`.
         assert_timm_rows::<ViTContractConfig>(
-            &super::super::default_vit_factory().unwrap(),
+            &super::super::default_vit_factory(),
             305,
             LabelRule::Counts(&[
                 ("", 177),
@@ -79,6 +81,6 @@ mod tests {
     /// The default factory is the catalog provider, serving the kit.
     #[test]
     fn test_the_defaults_register() {
-        assert_timm_defaults_register(&default_vit_factory().unwrap());
+        assert_timm_defaults_register(&default_vit_factory());
     }
 }

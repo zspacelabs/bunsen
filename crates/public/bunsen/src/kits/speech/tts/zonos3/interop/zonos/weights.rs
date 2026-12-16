@@ -360,7 +360,7 @@ pub fn zonos3_voices(
 ///
 /// # Errors
 /// When a file can't be read, and as [`zonos3_voices`] and
-/// [`with_zonos3_voice_info`](super::with_zonos3_voice_info).
+/// [`try_with_zonos3_voice_info`](super::try_with_zonos3_voice_info).
 #[cfg(feature = "cache")]
 pub fn load_zonos3_voices(
     loaded: &crate::data::resources::LoadedResourceSet
@@ -378,7 +378,7 @@ pub fn load_zonos3_voices(
     if let Some(info) = loaded.get(VOICE_INFO) {
         let path = &info.path;
         let json = std::fs::read_to_string(path).map_err(sys_at("read", path))?;
-        super::with_zonos3_voice_info(
+        super::try_with_zonos3_voice_info(
             &mut voices,
             super::zonos3_voice_info_from_str(&json).map_err(|e| e.context(path.display()))?,
         )?;

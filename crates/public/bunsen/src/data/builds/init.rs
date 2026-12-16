@@ -304,7 +304,7 @@ mod tests {
     }
 
     fn cache_in(dir: &std::path::Path) -> ResourceCache {
-        ResourceCache::new(
+        ResourceCache::try_new(
             ResourceCacheOptions::default()
                 .with_disk(
                     BunsenDiskCacheOptions::default()
@@ -390,7 +390,7 @@ mod tests {
         assert_eq!(*loaded.handle, vec![checkpoint.clone(), vocabulary.clone()]);
 
         // The hook a resource set calls for, with no rule of its own.
-        let no_rule = DeferredBuild::<Paths>::new(model.clone()).unwrap();
+        let no_rule = DeferredBuild::<Paths>::try_new(model.clone()).unwrap();
         assert!(no_rule.config.vocabulary.is_none());
         let loaded = no_rule
             .load(

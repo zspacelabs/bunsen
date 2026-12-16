@@ -15,7 +15,7 @@ use crate::{
             interop::timm::{
                 load_sknet,
                 sknet_contract_config,
-                with_sknet_timm_config,
+                try_with_sknet_timm_config,
             },
             pretrained::SKNET_KIT,
         },
@@ -59,11 +59,11 @@ impl ImageKitContract for SKNetContractConfig {
         sknet_contract_config(config)
     }
 
-    fn with_timm_config(
+    fn try_with_timm_config(
         self,
         config: &TimmModelConfigMirror,
     ) -> BunsenResult<Self> {
-        with_sknet_timm_config(self, config)
+        try_with_sknet_timm_config(self, config)
     }
 
     fn load(

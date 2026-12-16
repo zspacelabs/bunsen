@@ -42,7 +42,7 @@ impl ModelTask for LanguageDecideTask {
     }
 
     fn kits((): ()) -> BunsenResult<Vec<Box<dyn KitFactory>>> {
-        Ok(vec![Box::new(default_laya_factory()?)])
+        Ok(vec![Box::new(default_laya_factory())])
     }
 
     fn default_model(_: Option<()>) -> BunsenResult<String> {
@@ -69,7 +69,7 @@ mod tests {
     #[test]
     fn test_choose() {
         assert_eq!(choose(&[]), DEFAULT_LAYA_MODEL);
-        for (_, row) in default_laya_factory().unwrap().list() {
+        for (_, row) in default_laya_factory().list() {
             assert_eq!(
                 choose(&["--model", &row.name.to_string()]),
                 row.name.to_string()

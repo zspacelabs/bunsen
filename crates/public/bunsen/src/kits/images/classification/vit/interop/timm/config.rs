@@ -19,14 +19,15 @@ use crate::{
 
 /// The [`ViTContractConfig`] a timm `config.json` describes: the geometry of
 /// its architecture's class (`vit_base_patch16_224`, …), with the config's
-/// classes, pool and size ([`with_timm_config`]).
+/// classes, pool and size ([`try_with_timm_config`]).
 ///
 /// # Errors
 /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for an
-/// architecture the kit has no architecture class of; as [`with_timm_config`].
+/// architecture the kit has no architecture class of; as
+/// [`try_with_timm_config`].
 pub fn vit_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<ViTContractConfig> {
     let contract: ViTContractConfig = timm_architecture(config, "vit-classifier")?;
-    with_timm_config(contract, config)
+    try_with_timm_config(contract, config)
 }
 
 /// `contract`, the geometry of a timm `config.json`'s architecture, with
@@ -37,7 +38,7 @@ pub fn vit_contract_config(config: &TimmModelConfigMirror) -> BunsenResult<ViTCo
 /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for a pool
 /// the head doesn't build (`prr`, `''`), or an input that isn't square or
 /// has other channels than the architecture's.
-pub fn with_timm_config(
+pub fn try_with_timm_config(
     mut contract: ViTContractConfig,
     config: &TimmModelConfigMirror,
 ) -> BunsenResult<ViTContractConfig> {

@@ -7,7 +7,7 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
+    errors::WithOkOrPanic,
     kits::images::support::pretrained::timm_providers,
 };
 
@@ -34,11 +34,13 @@ pub fn default_xcit_providers() -> Vec<Arc<dyn BuildProvider>> {
 
 /// `XCiT`'s factory: [`default_xcit_providers`] behind [`XCiTConstructConfig`](super::XCiTConstructConfig).
 ///
-/// # Errors
-/// As [`BuildFactory::register`](crate::data::builds::BuildFactory::register), if two of the defaults share a name,
-/// which the tests pin they do not.
-pub fn default_xcit_factory() -> BunsenResult<BuildFactory<super::XCiTConstructConfig>> {
-    BuildFactory::new().with_providers(default_xcit_providers())
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_xcit_factory() -> BuildFactory<super::XCiTConstructConfig> {
+    BuildFactory::new()
+        .try_with_providers(default_xcit_providers())
+        .ok_or_panic()
 }
 
 #[cfg(test)]
@@ -62,7 +64,7 @@ mod tests {
         // `bunsen-catalog/catalog/xcit.yml`, its timm rows written by
         // `cargo catalog timm-rows --kit xcit`.
         assert_timm_rows::<XCiTContractConfig>(
-            &super::super::default_xcit_factory().unwrap(),
+            &super::super::default_xcit_factory(),
             42,
             LabelRule::Counts(&[("imagenet/synsets-1k", 42)]),
         );
@@ -71,6 +73,6 @@ mod tests {
     /// The default factory is the catalog provider, serving the kit.
     #[test]
     fn test_the_defaults_register() {
-        assert_timm_defaults_register(&default_xcit_factory().unwrap());
+        assert_timm_defaults_register(&default_xcit_factory());
     }
 }

@@ -7,7 +7,6 @@ use crate::{
         BuildFactory,
         BuildProvider,
     },
-    errors::BunsenResult,
     kits::support::pretrained::{
         default_lm_factory,
         default_lm_providers,
@@ -52,10 +51,10 @@ pub fn default_qwen3_5_providers() -> Vec<Arc<dyn BuildProvider>> {
 /// Qwen3.5's factory over [`default_qwen3_5_providers`], building through
 /// [`Qwen3_5ConstructConfig`]: [`default_lm_factory`] of it.
 ///
-/// # Errors
-/// As [`BuildFactory::with_providers`], if two of the defaults share a
-/// name, which the tests pin they do not.
-pub fn default_qwen3_5_factory() -> BunsenResult<BuildFactory<Qwen3_5ConstructConfig>> {
+/// # Panics
+/// When two of the defaults share a name: a bunsen bug, which the kit's tests
+/// rule out.
+pub fn default_qwen3_5_factory() -> BuildFactory<Qwen3_5ConstructConfig> {
     default_lm_factory::<Qwen3_5ConstructConfig>()
 }
 
@@ -107,7 +106,7 @@ mod tests {
             "qwen3.5-397b-a17b",
         ];
         let rows = assert_lm_rows(
-            &default_qwen3_5_factory().unwrap(),
+            &default_qwen3_5_factory(),
             "qwen/qwen3.5",
             &names,
             &[CONFIG, TOKENIZER, TOKENIZER_CONFIG, "checkpoint.index"],

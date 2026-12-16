@@ -149,7 +149,7 @@ impl SpeechSpeakVoicesCommand {
         model: &str,
         cache: &ResourceCache,
     ) -> BunsenResult<Vec<TtsVoiceInfo>> {
-        let plan = default_zonos3_factory()?
+        let plan = default_zonos3_factory()
             .resolve(model, cache)?
             .plan(cache)?;
         let mut set = ResourceSet::new(plan.name.clone());
@@ -167,7 +167,7 @@ impl SpeechSpeakVoicesCommand {
         model: &str,
         cache: &ResourceCache,
     ) -> BunsenResult<Vec<TtsVoiceInfo>> {
-        let plan = default_qwen3_tts_factory()?
+        let plan = default_qwen3_tts_factory()
             .resolve(model, cache)?
             .plan(cache)?;
         let mut set = ResourceSet::new(plan.name.clone());
