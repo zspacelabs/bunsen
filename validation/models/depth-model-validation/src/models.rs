@@ -78,33 +78,5 @@ fn check_row(row: &str) {
 mod ultralytics {
     use super::*;
 
-    #[test]
-    #[serial_test::serial]
-    fn yolo26n_depth() {
-        check_row("ultralytics/yolo26n-depth");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26s_depth() {
-        check_row("ultralytics/yolo26s-depth");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26m_depth() {
-        check_row("ultralytics/yolo26m-depth");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26l_depth() {
-        check_row("ultralytics/yolo26l-depth");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26x_depth() {
-        check_row("ultralytics/yolo26x-depth");
-    }
+    rows!(check_row);
 }

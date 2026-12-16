@@ -408,19 +408,12 @@ fn check_cuts_full_windows_quiet(name: &str) {
 }
 
 mod stream_driver_cuts_full_windows_quiet {
-    use serial_test::serial;
+    use validation_support::row_tests;
 
     use super::*;
 
-    #[test]
-    #[serial]
-    fn qwen3_asr_0_6b() {
-        check_cuts_full_windows_quiet("qwen/qwen3-asr-0.6b");
-    }
-
-    #[test]
-    #[serial]
-    fn phonon_1() {
-        check_cuts_full_windows_quiet("fermion/phonon-1");
-    }
+    row_tests!(check_cuts_full_windows_quiet;
+        qwen3_asr_0_6b => "qwen/qwen3-asr-0.6b",
+        phonon_1 => "fermion/phonon-1",
+    );
 }

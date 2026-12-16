@@ -69,18 +69,54 @@ use burn::{
 use serde::Deserialize;
 use validation_support::argmax;
 
-/// The rows `testdata/transformers.json` and `transformers_chunks.json` hold,
-/// in the order the tests run them.
-pub const ROWS: [&str; 3] = ["qwen3.5-0.8b", "qwen3.5-2b", "qwen3.5-4b"];
+/// The `test => "row"` pairs of [`ROWS`]: `rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+macro_rules! rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            qwen3_5_0_8b => "qwen3.5-0.8b",
+            qwen3_5_2b => "qwen3.5-2b",
+            qwen3_5_4b => "qwen3.5-4b",
+        );
+    };
+}
+rows!(
+    /// The rows `testdata/transformers.json` and `transformers_chunks.json` hold,
+    /// in the order the tests run them.
+    pub const ROWS
+);
 
-/// The rows held to `transformers` in bf16 on CUDA alone: those too large
-/// for a float32 run on a 24 GB device.
-pub const BF16_ROWS: [&str; 1] = ["qwen3.5-9b"];
+/// The `test => "row"` pairs of [`BF16_ROWS`]: `bf16_rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+#[macro_export]
+macro_rules! bf16_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            qwen3_5_9b => "qwen3.5-9b",
+        );
+    };
+}
+bf16_rows!(
+    /// The rows held to `transformers` in bf16 on CUDA alone: those too large
+    /// for a float32 run on a 24 GB device.
+    pub const BF16_ROWS
+);
 
-/// The rows `testdata/transformers_slice.json` holds: the mixtures of
-/// experts no device holds whole, checked by their first layers alone
-/// (`slice::`).
-pub const SLICE_ROWS: [&str; 1] = ["qwen3.5-35b-a3b"];
+/// The `test => "row"` pairs of [`SLICE_ROWS`]: `slice_rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+macro_rules! slice_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            qwen3_5_35b_a3b => "qwen3.5-35b-a3b",
+        );
+    };
+}
+slice_rows!(
+    /// The rows `testdata/transformers_slice.json` holds: the mixtures of
+    /// experts no device holds whole, checked by their first layers alone
+    /// (`slice::`).
+    pub const SLICE_ROWS
+);
 
 /// The fewest positions the chunk checks' prompt has: several of the delta
 /// rule's chunks of 64.
@@ -151,13 +187,37 @@ pub fn transformers_slice_reference() -> BTreeMap<String, SliceRecord> {
     read("transformers_slice.json")
 }
 
-/// The rows `testdata/chat.json` holds: one of each chat template (the
-/// 0.8B's, which the 2B shares, and the 4B's, which the 9B and 27B share),
-/// and the `-base` rows' tokenizer.
-pub const CHAT_ROWS: [&str; 3] = ["qwen3.5-0.8b", "qwen3.5-4b", "qwen3.5-0.8b-base"];
+/// The `test => "row"` pairs of [`CHAT_ROWS`]: `chat_rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+macro_rules! chat_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            qwen3_5_0_8b => "qwen3.5-0.8b",
+            qwen3_5_4b => "qwen3.5-4b",
+            qwen3_5_0_8b_base => "qwen3.5-0.8b-base",
+        );
+    };
+}
+chat_rows!(
+    /// The rows `testdata/chat.json` holds: one of each chat template (the
+    /// 0.8B's, which the 2B shares, and the 4B's, which the 9B and 27B share),
+    /// and the `-base` rows' tokenizer.
+    pub const CHAT_ROWS
+);
 
-/// The rows `testdata/chat_replies.json` holds.
-pub const SESSION_ROWS: [&str; 1] = ["qwen3.5-0.8b"];
+/// The `test => "row"` pairs of [`SESSION_ROWS`]: `session_rows!(check)` writes
+/// a test of each row ([`validation_support::row_tests!`]).
+macro_rules! session_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            qwen3_5_0_8b => "qwen3.5-0.8b",
+        );
+    };
+}
+session_rows!(
+    /// The rows `testdata/chat_replies.json` holds.
+    pub const SESSION_ROWS
+);
 
 /// One row of `testdata/chat.json`.
 #[derive(Debug, Deserialize)]

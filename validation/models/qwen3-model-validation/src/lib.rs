@@ -105,14 +105,23 @@ pub const HEAD_DIM: usize = 128;
 /// The vocabulary size of every Qwen3 checkpoint.
 pub const N_VOCAB: usize = 151_936;
 
-/// The rows `testdata/transformers.json` holds, in the order the tests run
-/// them.
-pub const ROWS: [&str; 4] = [
-    "qwen3-0.6b",
-    "qwen3-1.7b",
-    "qwen3-4b",
-    "qwen3-4b-instruct-2507",
-];
+/// The `test => "row"` pairs of [`ROWS`]: `rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+macro_rules! rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            qwen3_0_6b => "qwen3-0.6b",
+            qwen3_1_7b => "qwen3-1.7b",
+            qwen3_4b => "qwen3-4b",
+            qwen3_4b_instruct_2507 => "qwen3-4b-instruct-2507",
+        );
+    };
+}
+rows!(
+    /// The rows `testdata/transformers.json` holds, in the order the tests run
+    /// them.
+    pub const ROWS
+);
 
 /// The positions a validation cache allocates up front, and grows by: small,
 /// so that every decode here grows its cache several times.
@@ -123,15 +132,38 @@ pub const CACHE_CHUNK: usize = 8;
 /// there.
 pub const NEAR_TIE: f64 = 0.02;
 
-/// The rows held to `transformers` in bf16 on CUDA alone
-/// (`testdata/transformers_bf16.json`): those too large for a float32 run on
-/// a 24 GB device.
-pub const BF16_ROWS: [&str; 1] = ["qwen3-8b"];
+/// The `test => "row"` pairs of [`BF16_ROWS`]: `bf16_rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+#[macro_export]
+macro_rules! bf16_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            qwen3_8b => "qwen3-8b",
+        );
+    };
+}
+bf16_rows!(
+    /// The rows held to `transformers` in bf16 on CUDA alone
+    /// (`testdata/transformers_bf16.json`): those too large for a float32 run on
+    /// a 24 GB device.
+    pub const BF16_ROWS
+);
 
-/// The rows `testdata/transformers_smoke.json` holds: the mixtures of
-/// experts too large for a device, checked on the CPU in float32 by a `load`
-/// and a `smoke` check (`large::`).
-pub const SMOKE_ROWS: [&str; 1] = ["qwen3-30b-a3b"];
+/// The `test => "row"` pairs of [`SMOKE_ROWS`]: `smoke_rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+macro_rules! smoke_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            qwen3_30b_a3b => "qwen3-30b-a3b",
+        );
+    };
+}
+smoke_rows!(
+    /// The rows `testdata/transformers_smoke.json` holds: the mixtures of
+    /// experts too large for a device, checked on the CPU in float32 by a `load`
+    /// and a `smoke` check (`large::`).
+    pub const SMOKE_ROWS
+);
 
 /// The bf16 counterpart of [`NEAR_TIE`]. `transformers`' own bf16 and
 /// float32 prefill logits differ by up to 0.16 on [`BF16_ROWS`]; two bf16
@@ -144,13 +176,42 @@ pub const BF16_NEAR_TIE: f64 = 0.5;
 /// [`BF16_NEAR_TIE`]'s reach of two bf16 implementations.
 pub const BF16_LOGITS: NamedTolerance = NamedTolerance::new("bf16 logits", 5e-2, 0.5);
 
-/// The rows `testdata/transformers_long.json` holds, each in float32 and in
-/// bf16.
-pub const LONG_ROWS: [&str; 3] = ["qwen3-0.6b", "qwen3-4b", "qwen3-8b"];
+/// The `test => "row"` pairs of [`LONG_ROWS`]: `long_rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+#[macro_export]
+macro_rules! long_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            qwen3_0_6b => "qwen3-0.6b",
+            qwen3_4b => "qwen3-4b",
+            /// The 8B's weights and a 2263-position prefill fill a 24 GB card: run
+            /// it on one nothing else uses (`CUDA_VISIBLE_DEVICES`), as a desktop's
+            /// 1.4 GB is enough to run it out of memory.
+            qwen3_8b => "qwen3-8b",
+        );
+    };
+}
+long_rows!(
+    /// The rows `testdata/transformers_long.json` holds, each in float32 and in
+    /// bf16.
+    pub const LONG_ROWS
+);
 
-/// The [`LONG_ROWS`] bunsen runs in float32 on a 24 GB device: the 8B's
-/// float32 decode is only the yardstick for bf16's own error.
-pub const LONG_F32_ROWS: [&str; 2] = ["qwen3-0.6b", "qwen3-4b"];
+/// The `test => "row"` pairs of [`LONG_F32_ROWS`]: `long_f32_rows!(check)`
+/// writes a test of each row ([`validation_support::row_tests!`]).
+macro_rules! long_f32_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            qwen3_0_6b => "qwen3-0.6b",
+            qwen3_4b => "qwen3-4b",
+        );
+    };
+}
+long_f32_rows!(
+    /// The [`LONG_ROWS`] bunsen runs in float32 on a 24 GB device: the 8B's
+    /// float32 decode is only the yardstick for bf16's own error.
+    pub const LONG_F32_ROWS
+);
 
 /// The positions [`LONG_ROWS`]' prompt renders to, at least.
 pub const LONG_MIN_POSITIONS: usize = 2048;

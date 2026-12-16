@@ -41,6 +41,8 @@ use nanochat_model_validation::{
     BF16_LOGITS,
     BF16_NEAR_TIE,
     bunsen_decode,
+    d18_rows,
+    d20_rows,
     load_construct_with,
     upstream_bf16_reference,
 };
@@ -137,33 +139,11 @@ fn check_row(row: &str) {
 mod bf16 {
     use super::*;
 
-    #[test]
-    #[ignore = "most of the checkpoint is f32 (its block matrices; the embeddings are bf16): a widen-only load holds it in f32, and bunsen does not load it mixed"]
-    fn nanochat_d20_base() {
-        check_row("nanochat-students/base-d20");
-    }
-
-    #[test]
-    #[ignore = "most of the checkpoint is f32 (its block matrices; the embeddings are bf16): a widen-only load holds it in f32, and bunsen does not load it mixed"]
-    fn nanochat_d20_mid() {
-        check_row("nanochat-students/mid-d20");
-    }
-
-    #[test]
-    #[ignore = "most of the checkpoint is f32 (its block matrices; the embeddings are bf16): a widen-only load holds it in f32, and bunsen does not load it mixed"]
-    fn nanochat_d20_rl() {
-        check_row("nanochat-students/rl-d20");
-    }
-
-    #[test]
-    fn nanochat_d18_base() {
-        check_row("nitishpandey04/nanochat-d18-base");
-    }
-
-    #[test]
-    fn nanochat_d18_sft() {
-        check_row("nitishpandey04/nanochat-d18-sft");
-    }
+    d20_rows!(
+        #[ignore = "most of the checkpoint is f32 (its block matrices; the embeddings are bf16): a widen-only load holds it in f32, and bunsen does not load it mixed"]
+        check_row
+    );
+    d18_rows!(check_row);
 }
 
 /// Sampling from bf16 logits at a temperature near zero is the argmax: the

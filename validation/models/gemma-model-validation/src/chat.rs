@@ -131,12 +131,4 @@ fn check_row(row: &str) {
     );
 }
 
-#[test]
-fn gemma_3_1b_it() {
-    check_row("gemma-3-1b-it");
-}
-
-#[test]
-fn gemma_2_2b_it() {
-    check_row("gemma-2-2b-it");
-}
+chat_rows!(check_row);

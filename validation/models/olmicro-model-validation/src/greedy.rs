@@ -44,4 +44,4 @@ fn check_row(row: &str) {
     check_row_against(row, &transformers_reference());
 }
 
-crate::row_tests!(check_row);
+rows!(check_row);

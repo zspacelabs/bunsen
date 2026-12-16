@@ -63,17 +63,11 @@ fn check_smoke(row: &str) {
 mod load {
     use super::*;
 
-    #[test]
-    fn qwen3_30b_a3b() {
-        check_load("qwen3-30b-a3b");
-    }
+    smoke_rows!(check_load);
 }
 
 mod smoke {
     use super::*;
 
-    #[test]
-    fn qwen3_30b_a3b() {
-        check_smoke("qwen3-30b-a3b");
-    }
+    smoke_rows!(check_smoke);
 }

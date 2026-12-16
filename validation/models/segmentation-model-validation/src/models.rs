@@ -78,33 +78,5 @@ fn check_row(row: &str) {
 mod ultralytics {
     use super::*;
 
-    #[test]
-    #[serial_test::serial]
-    fn yolo26n_sem() {
-        check_row("ultralytics/yolo26n-sem");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26s_sem() {
-        check_row("ultralytics/yolo26s-sem");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26m_sem() {
-        check_row("ultralytics/yolo26m-sem");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26l_sem() {
-        check_row("ultralytics/yolo26l-sem");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26x_sem() {
-        check_row("ultralytics/yolo26x-sem");
-    }
+    rows!(check_row);
 }

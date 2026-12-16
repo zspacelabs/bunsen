@@ -66,14 +66,4 @@ fn check_row(row: &str) {
     }
 }
 
-#[test]
-#[serial_test::serial]
-fn qwen3_0_6b() {
-    check_row("qwen3-0.6b");
-}
-
-#[test]
-#[serial_test::serial]
-fn qwen3_4b() {
-    check_row("qwen3-4b");
-}
+long_f32_rows!(check_row);

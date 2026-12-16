@@ -21,6 +21,7 @@ use burn::{
 };
 use olmoe_model_validation::{
     BF16_NEAR_TIE,
+    bf16_rows,
     bunsen_decode,
     check_decode,
     load_construct_with,
@@ -64,15 +65,5 @@ fn check_row(row: &str) {
 mod bf16 {
     use super::*;
 
-    #[test]
-    #[serial_test::serial]
-    fn olmoe_1b_7b_0924() {
-        check_row("olmoe-1b-7b-0924");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn olmoe_1b_7b_0125_instruct() {
-        check_row("olmoe-1b-7b-0125-instruct");
-    }
+    bf16_rows!(check_row);
 }

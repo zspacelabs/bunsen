@@ -37,6 +37,7 @@ use timm_model_validation::{
     inputs_path,
     read_fixture,
     read_inputs,
+    ultralytics_rows,
     weights_cache,
 };
 use validation_support::top1;
@@ -109,93 +110,5 @@ fn check_f16_row(row: &str) {
 mod f16 {
     use super::*;
 
-    #[test]
-    #[serial_test::serial]
-    fn yolov8n_cls() {
-        check_f16_row("ultralytics/yolov8n-cls");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolov8s_cls() {
-        check_f16_row("ultralytics/yolov8s-cls");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolov8m_cls() {
-        check_f16_row("ultralytics/yolov8m-cls");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolov8l_cls() {
-        check_f16_row("ultralytics/yolov8l-cls");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolov8x_cls() {
-        check_f16_row("ultralytics/yolov8x-cls");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo11n_cls() {
-        check_f16_row("ultralytics/yolo11n-cls");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo11s_cls() {
-        check_f16_row("ultralytics/yolo11s-cls");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo11m_cls() {
-        check_f16_row("ultralytics/yolo11m-cls");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo11l_cls() {
-        check_f16_row("ultralytics/yolo11l-cls");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo11x_cls() {
-        check_f16_row("ultralytics/yolo11x-cls");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26n_cls() {
-        check_f16_row("ultralytics/yolo26n-cls");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26s_cls() {
-        check_f16_row("ultralytics/yolo26s-cls");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26m_cls() {
-        check_f16_row("ultralytics/yolo26m-cls");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26l_cls() {
-        check_f16_row("ultralytics/yolo26l-cls");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26x_cls() {
-        check_f16_row("ultralytics/yolo26x-cls");
-    }
+    ultralytics_rows!(check_f16_row);
 }

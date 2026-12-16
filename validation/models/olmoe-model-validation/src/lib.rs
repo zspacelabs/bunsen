@@ -73,35 +73,103 @@ use burn::{
 use serde::Deserialize;
 use validation_support::argmax;
 
-/// The rows `testdata/transformers.json` holds: the float32 decodes, on the
-/// CPU.
-pub const F32_ROWS: [&str; 1] = ["olmoe-1b-7b-0125"];
+/// The `test => "row"` pairs of [`F32_ROWS`]: `f32_rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+macro_rules! f32_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            olmoe_1b_7b_0125 => "olmoe-1b-7b-0125",
+        );
+    };
+}
+f32_rows!(
+    /// The rows `testdata/transformers.json` holds: the float32 decodes, on the
+    /// CPU.
+    pub const F32_ROWS
+);
 
-/// The rows `testdata/transformers_bf16.json` holds: the bf16 decodes, on
-/// CUDA.
-pub const BF16_ROWS: [&str; 2] = ["olmoe-1b-7b-0924", "olmoe-1b-7b-0125-instruct"];
+/// The `test => "row"` pairs of [`BF16_ROWS`]: `bf16_rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+#[macro_export]
+macro_rules! bf16_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            olmoe_1b_7b_0924 => "olmoe-1b-7b-0924",
+            olmoe_1b_7b_0125_instruct => "olmoe-1b-7b-0125-instruct",
+        );
+    };
+}
+bf16_rows!(
+    /// The rows `testdata/transformers_bf16.json` holds: the bf16 decodes, on
+    /// CUDA.
+    pub const BF16_ROWS
+);
 
-/// The rows `testdata/transformers_slice.json` holds: the float32 slices.
-pub const SLICE_ROWS: [&str; 1] = ["olmoe-1b-7b-0924"];
+/// The `test => "row"` pairs of [`SLICE_ROWS`]: `slice_rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+macro_rules! slice_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            olmoe_1b_7b_0924 => "olmoe-1b-7b-0924",
+        );
+    };
+}
+slice_rows!(
+    /// The rows `testdata/transformers_slice.json` holds: the float32 slices.
+    pub const SLICE_ROWS
+);
 
 /// The layers a slice keeps, from the first: 19.5 GiB of float32 weights
 /// with the embedding and the head, under a 24 GiB card.
 pub const SLICE_LAYERS: usize = 12;
 
-/// The rows whose tokenizers `testdata/tokenizer.json` holds: one of each
-/// release, which name ids 0 and 50279 apart.
-pub const TOKENIZER_ROWS: [&str; 2] = ["olmoe-1b-7b-0924", "olmoe-1b-7b-0125"];
+/// The `test => "row"` pairs of [`TOKENIZER_ROWS`]: `tokenizer_rows!(check)`
+/// writes a test of each row ([`validation_support::row_tests!`]).
+macro_rules! tokenizer_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            olmoe_1b_7b_0924 => "olmoe-1b-7b-0924",
+            olmoe_1b_7b_0125 => "olmoe-1b-7b-0125",
+        );
+    };
+}
+tokenizer_rows!(
+    /// The rows whose tokenizers `testdata/tokenizer.json` holds: one of each
+    /// release, which name ids 0 and 50279 apart.
+    pub const TOKENIZER_ROWS
+);
 
-/// The rows `testdata/chat.json` holds: one of each chat template, 0924's
-/// (its SFT's too) and 0125's (its DPO's too), Tulu's.
-pub const CHAT_ROWS: [&str; 2] = ["olmoe-1b-7b-0924-instruct", "olmoe-1b-7b-0125-instruct"];
+/// The `test => "row"` pairs of [`CHAT_ROWS`]: `chat_rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+macro_rules! chat_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            template_0924 => "olmoe-1b-7b-0924-instruct",
+            template_0125 => "olmoe-1b-7b-0125-instruct",
+        );
+    };
+}
+chat_rows!(
+    /// The rows `testdata/chat.json` holds: one of each chat template, 0924's
+    /// (its SFT's too) and 0125's (its DPO's too), Tulu's.
+    pub const CHAT_ROWS
+);
 
-/// The rows checked from their checkpoints' headers alone.
-pub const HEADER_ROWS: [&str; 3] = [
-    "olmoe-1b-7b-0924-sft",
-    "olmoe-1b-7b-0924-instruct",
-    "olmoe-1b-7b-0125-dpo",
-];
+/// The `test => "row"` pairs of [`HEADER_ROWS`]: `header_rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+macro_rules! header_rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            olmoe_1b_7b_0924_sft => "olmoe-1b-7b-0924-sft",
+            olmoe_1b_7b_0924_instruct => "olmoe-1b-7b-0924-instruct",
+            olmoe_1b_7b_0125_dpo => "olmoe-1b-7b-0125-dpo",
+        );
+    };
+}
+header_rows!(
+    /// The rows checked from their checkpoints' headers alone.
+    pub const HEADER_ROWS
+);
 
 /// The top-1 minus top-2 logit under which a greedy step is a near-tie: two
 /// float32 implementations may pick either token there.

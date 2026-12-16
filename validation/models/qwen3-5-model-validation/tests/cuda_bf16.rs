@@ -19,6 +19,7 @@ use burn::{
 };
 use qwen3_5_model_validation::{
     BF16_NEAR_TIE,
+    bf16_rows,
     bunsen_decode,
     check_decode,
     load_construct_with,
@@ -62,9 +63,5 @@ fn check_row(row: &str) {
 mod bf16 {
     use super::*;
 
-    #[test]
-    #[serial_test::serial]
-    fn qwen3_5_9b() {
-        check_row("qwen3.5-9b");
-    }
+    bf16_rows!(check_row);
 }

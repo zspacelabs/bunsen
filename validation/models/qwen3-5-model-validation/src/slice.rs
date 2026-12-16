@@ -83,8 +83,4 @@ fn check_slice(row: &str) {
     );
 }
 
-#[test]
-#[serial_test::serial]
-fn qwen3_5_35b_a3b() {
-    check_slice("qwen3.5-35b-a3b");
-}
+slice_rows!(check_slice);

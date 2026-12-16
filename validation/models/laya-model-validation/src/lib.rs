@@ -50,8 +50,21 @@ use burn::{
 };
 use serde::Deserialize;
 
-/// The rows `testdata/upstream.json` holds.
-pub const ROWS: [&str; 3] = ["laya", "laya-multilingual", "laya-typed-decisions"];
+/// The `test => "row"` pairs of [`ROWS`]: `rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+macro_rules! rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            laya => "laya",
+            laya_multilingual => "laya-multilingual",
+            laya_typed_decisions => "laya-typed-decisions",
+        );
+    };
+}
+rows!(
+    /// The rows `testdata/upstream.json` holds.
+    pub const ROWS
+);
 
 /// One row of `testdata/upstream.json`.
 #[derive(Debug, Deserialize)]

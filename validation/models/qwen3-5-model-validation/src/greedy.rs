@@ -14,7 +14,7 @@ use super::*;
 /// bunsen, fed `transformers`' tokens, predicts each of them at every step
 /// but a near-tie ([`NEAR_TIE`]), and its prefill's last logits are
 /// `transformers`'.
-pub(crate) fn check_row(
+pub(crate) fn check_row_against(
     row: &str,
     fixture: &BTreeMap<String, GreedyRecord>,
 ) {
@@ -40,20 +40,8 @@ pub(crate) fn check_row(
     }
 }
 
-#[test]
-#[serial_test::serial]
-fn qwen3_5_0_8b() {
-    check_row("qwen3.5-0.8b", &transformers_reference());
+fn check_row(row: &str) {
+    check_row_against(row, &transformers_reference());
 }
 
-#[test]
-#[serial_test::serial]
-fn qwen3_5_2b() {
-    check_row("qwen3.5-2b", &transformers_reference());
-}
-
-#[test]
-#[serial_test::serial]
-fn qwen3_5_4b() {
-    check_row("qwen3.5-4b", &transformers_reference());
-}
+rows!(check_row);

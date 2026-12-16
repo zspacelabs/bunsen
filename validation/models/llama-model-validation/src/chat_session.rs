@@ -93,14 +93,4 @@ fn check_row(row: &str) {
     }
 }
 
-#[test]
-#[serial_test::serial]
-fn llama_3_2_1b_instruct() {
-    check_row("llama-3.2-1b-instruct");
-}
-
-#[test]
-#[serial_test::serial]
-fn llama_guard_3_1b() {
-    check_row("llama-guard-3-1b");
-}
+session_rows!(check_row);

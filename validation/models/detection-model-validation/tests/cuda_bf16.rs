@@ -33,6 +33,7 @@ use detection_model_validation::{
     },
     load_row,
     read_fixture,
+    rows,
     weights_cache,
 };
 
@@ -106,122 +107,5 @@ fn check_f16_row(row: &str) {
 mod f16 {
     use super::*;
 
-    #[test]
-    #[serial_test::serial]
-    fn yolov8n() {
-        check_f16_row("ultralytics/yolov8n");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolov8s() {
-        check_f16_row("ultralytics/yolov8s");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolov8m() {
-        check_f16_row("ultralytics/yolov8m");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolov8l() {
-        check_f16_row("ultralytics/yolov8l");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolov8x() {
-        check_f16_row("ultralytics/yolov8x");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo11n() {
-        check_f16_row("ultralytics/yolo11n");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo11s() {
-        check_f16_row("ultralytics/yolo11s");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo11l() {
-        check_f16_row("ultralytics/yolo11l");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo11m() {
-        check_f16_row("ultralytics/yolo11m");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo11x() {
-        check_f16_row("ultralytics/yolo11x");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26n() {
-        check_f16_row("ultralytics/yolo26n");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26s() {
-        check_f16_row("ultralytics/yolo26s");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26l() {
-        check_f16_row("ultralytics/yolo26l");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26m() {
-        check_f16_row("ultralytics/yolo26m");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26x() {
-        check_f16_row("ultralytics/yolo26x");
-    }
-    #[test]
-    #[serial_test::serial]
-    fn yolo26n_seg() {
-        check_f16_row("ultralytics/yolo26n-seg");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26s_seg() {
-        check_f16_row("ultralytics/yolo26s-seg");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26m_seg() {
-        check_f16_row("ultralytics/yolo26m-seg");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26l_seg() {
-        check_f16_row("ultralytics/yolo26l-seg");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn yolo26x_seg() {
-        check_f16_row("ultralytics/yolo26x-seg");
-    }
+    rows!(check_f16_row);
 }

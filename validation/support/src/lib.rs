@@ -6,8 +6,10 @@
 //! transform's preprocessed inputs).
 //!
 //! [`segment`], a row's name in a test path and an image row's fixture
-//! name, as `cargo validate` selects the row's tests by it. [`argmax`], an
-//! LM's greedy token; [`top1`], a classifier's top classes.
+//! name, as `cargo validate` selects the row's tests by it. [`row_tests!`],
+//! a crate's row list and the tests of its rows, written from one list of
+//! `test => "row"` pairs; [`concat_rows`], one list over several.
+//! [`argmax`], an LM's greedy token; [`top1`], a classifier's top classes.
 //!
 //! What bunsen has, the crates take from it: a tensor's values on the host
 //! from `bunsen::support::testing::tensor_to_vec_as`, the SHA-256 of a

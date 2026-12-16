@@ -46,12 +46,4 @@ fn check_tokenizer(row: &str) {
     eprintln!("{row}: {} texts encode alike", cases.len());
 }
 
-#[test]
-fn olmoe_1b_7b_0924() {
-    check_tokenizer("olmoe-1b-7b-0924");
-}
-
-#[test]
-fn olmoe_1b_7b_0125() {
-    check_tokenizer("olmoe-1b-7b-0125");
-}
+tokenizer_rows!(check_tokenizer);

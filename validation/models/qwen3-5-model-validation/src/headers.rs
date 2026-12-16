@@ -14,6 +14,7 @@ use bunsen::{
     },
     support::testing::cpu_device,
 };
+use validation_support::row_tests;
 
 use super::*;
 
@@ -48,13 +49,8 @@ fn check_row_header(row: &str) {
 mod header {
     use super::*;
 
-    #[test]
-    fn qwen3_5_122b_a10b() {
-        check_row_header("qwen3.5-122b-a10b");
-    }
-
-    #[test]
-    fn qwen3_5_397b_a17b() {
-        check_row_header("qwen3.5-397b-a17b");
-    }
+    row_tests!(check_row_header;
+        qwen3_5_122b_a10b => "qwen3.5-122b-a10b",
+        qwen3_5_397b_a17b => "qwen3.5-397b-a17b",
+    );
 }

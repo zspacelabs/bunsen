@@ -56,32 +56,5 @@ fn check_row(row: &str) {
     }
 }
 
-#[test]
-#[serial_test::serial]
-fn nanochat_d20_base() {
-    check_row("nanochat-students/base-d20");
-}
-
-#[test]
-#[serial_test::serial]
-fn nanochat_d20_mid() {
-    check_row("nanochat-students/mid-d20");
-}
-
-#[test]
-#[serial_test::serial]
-fn nanochat_d20_rl() {
-    check_row("nanochat-students/rl-d20");
-}
-
-#[test]
-#[serial_test::serial]
-fn nanochat_d18_base() {
-    check_row("nitishpandey04/nanochat-d18-base");
-}
-
-#[test]
-#[serial_test::serial]
-fn nanochat_d18_sft() {
-    check_row("nitishpandey04/nanochat-d18-sft");
-}
+d20_rows!(check_row);
+d18_rows!(check_row);

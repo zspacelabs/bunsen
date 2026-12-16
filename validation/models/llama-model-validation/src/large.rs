@@ -53,17 +53,11 @@ fn check_smoke(row: &str) {
 mod load {
     use super::*;
 
-    #[test]
-    fn llama_2_13b_chat() {
-        check_load("llama-2-13b-chat");
-    }
+    smoke_rows!(check_load);
 }
 
 mod smoke {
     use super::*;
 
-    #[test]
-    fn llama_2_13b_chat() {
-        check_smoke("llama-2-13b-chat");
-    }
+    smoke_rows!(check_smoke);
 }

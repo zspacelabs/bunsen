@@ -50,14 +50,24 @@ use bunsen_fetch::sha256_of_bytes;
 use bunsen_test_images::ImageFixture;
 use validation_support::segment;
 
-/// The rows with committed fixtures, by bunsen's row name.
-pub const ROWS: &[&str] = &[
-    "ultralytics/yolo26n-sem",
-    "ultralytics/yolo26s-sem",
-    "ultralytics/yolo26m-sem",
-    "ultralytics/yolo26l-sem",
-    "ultralytics/yolo26x-sem",
-];
+/// The `test => "row"` pairs of [`ROWS`]: `rows!(check)` writes a
+/// test of each row ([`validation_support::row_tests!`]).
+#[macro_export]
+macro_rules! rows {
+    ($($with:tt)+) => {
+        validation_support::row_tests!($($with)+;
+            yolo26n_sem => "ultralytics/yolo26n-sem",
+            yolo26s_sem => "ultralytics/yolo26s-sem",
+            yolo26m_sem => "ultralytics/yolo26m-sem",
+            yolo26l_sem => "ultralytics/yolo26l-sem",
+            yolo26x_sem => "ultralytics/yolo26x-sem",
+        );
+    };
+}
+rows!(
+    /// The rows with committed fixtures, by bunsen's row name.
+    pub const ROWS
+);
 
 /// The photos every fixture covers: the workspace's committed ones.
 pub const PHOTOS: [ImageFixture; 6] = bunsen_test_images::ALL;

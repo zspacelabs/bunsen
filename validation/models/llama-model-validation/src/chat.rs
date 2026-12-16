@@ -127,32 +127,4 @@ fn check_row(row: &str) {
     );
 }
 
-#[test]
-fn llama_3_2_1b_instruct() {
-    check_row("llama-3.2-1b-instruct");
-}
-
-#[test]
-fn llama_guard_3_1b() {
-    check_row("llama-guard-3-1b");
-}
-
-#[test]
-fn llama_3_8b_instruct() {
-    check_row("llama-3-8b-instruct");
-}
-
-#[test]
-fn llama_3_1_8b_instruct() {
-    check_row("llama-3.1-8b-instruct");
-}
-
-#[test]
-fn llama_guard_3_8b() {
-    check_row("llama-guard-3-8b");
-}
-
-#[test]
-fn llama_2_7b_chat() {
-    check_row("llama-2-7b-chat");
-}
+chat_rows!(check_row);
