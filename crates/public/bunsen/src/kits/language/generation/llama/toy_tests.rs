@@ -10,15 +10,13 @@
 //! all three of its bands, its attention factor scaling the rotary tables, and
 //! a head of its own. Each geometry comes from its `config.json` through
 //! [`llama_config_from_path`], and the weights load through
-//! [`load_llama_tensors`], so the loader is under test too.
+//! the kit's [`TransformersLmKit::load_tensors`], so the loader is under test
+//! too.
 
 use burn::prelude::*;
 use serial_test::serial;
 
-use super::interop::transformers::{
-    llama_config_from_path,
-    load_llama_tensors,
-};
+use super::interop::transformers::llama_config_from_path;
 use crate::{
     blocks::transformers::models::language_decoder::{
         LmDecoderModel,
@@ -28,6 +26,10 @@ use crate::{
     burner::module::{
         ModuleInit,
         ToStructureConfig,
+    },
+    kits::{
+        language::generation::llama::pretrained::LlamaConstructConfig,
+        support::pretrained::TransformersLmKit,
     },
     ops::transformers::attention::testing::check_decoder_toy,
     support::testing::{
@@ -59,7 +61,8 @@ fn load_toy(
     structure.embedding.chunk_rows = chunk_rows;
     let mut model: LmDecoderModel = structure.init(&device);
     let applied =
-        load_llama_tensors(&mut model, fixture.take_weights(), None).expect("load the toy weights");
+        LlamaConstructConfig::load_tensors(&config, &mut model, fixture.take_weights(), None)
+            .expect("load the toy weights");
     if config.tied_head {
         assert_eq!(applied.unused, ["decoder.head.proj.weight"], "{name}");
     } else {

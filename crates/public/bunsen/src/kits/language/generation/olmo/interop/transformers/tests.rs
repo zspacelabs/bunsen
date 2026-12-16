@@ -2,9 +2,15 @@ use super::*;
 use crate::{
     burner::module::StackPart,
     errors::testing::ErrorMatcher,
-    kits::language::generation::olmo::{
-        OlmicroContractConfig,
-        OlmicroLayerKind,
+    kits::{
+        language::generation::olmo::{
+            OlmicroContractConfig,
+            OlmicroLayerKind,
+        },
+        support::transformers::interop::{
+            causal_lm_rekey,
+            llama_layer_rekey,
+        },
     },
 };
 
@@ -13,7 +19,7 @@ use crate::{
 /// stacked by expert, the embedding, the final norm and the head.
 #[test]
 fn test_olmoe_rekey() {
-    let rekey = olmoe_rekey();
+    let rekey = causal_lm_rekey(llama_layer_rekey());
     for (name, path) in [
         ("model.embed_tokens.weight", "embedding.weight"),
         ("model.norm.weight", "stack.norm.weight"),

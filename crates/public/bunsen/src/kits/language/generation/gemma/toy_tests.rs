@@ -8,16 +8,13 @@
 //! factor on the global table alone, caps of 2 and 3, random norm weights).
 //! Each geometry comes from its `config.json` through
 //! [`gemma_config_from_path`], and the weights load through
-//! [`load_gemma_tensors`], so the reader and the loader are under test
-//! too.
+//! the kit's [`TransformersLmKit::load_tensors`], so the reader and the loader
+//! are under test too.
 
 use burn::prelude::*;
 use serial_test::serial;
 
-use super::interop::transformers::{
-    gemma_config_from_path,
-    load_gemma_tensors,
-};
+use super::interop::transformers::gemma_config_from_path;
 use crate::{
     blocks::transformers::models::language_decoder::{
         LmDecoderModel,
@@ -25,6 +22,10 @@ use crate::{
         testing::LmToy,
     },
     burner::module::ModuleInit,
+    kits::{
+        language::generation::gemma::pretrained::GemmaConstructConfig,
+        support::pretrained::TransformersLmKit,
+    },
     ops::transformers::attention::testing::check_decoder_toy,
     support::testing::{
         BF16_TOY_FRACTION,
@@ -49,7 +50,8 @@ fn load_toy(
     let mut fixture = ToyFixture::load(dir.join(format!("{name}.safetensors")), device);
     let mut model: LmDecoderModel = config.init(device);
     let applied =
-        load_gemma_tensors(&mut model, fixture.take_weights(), None).expect("load the toy weights");
+        GemmaConstructConfig::load_tensors(&config, &mut model, fixture.take_weights(), None)
+            .expect("load the toy weights");
     assert!(applied.unused.is_empty(), "{name}: {:?}", applied.unused);
     LmToy {
         name: name.to_string(),

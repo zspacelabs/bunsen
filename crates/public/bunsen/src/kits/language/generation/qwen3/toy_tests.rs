@@ -10,15 +10,13 @@
 //! (`validation/tools/gen_qwen3_moe_toy_fixtures.py`), their experts stored one
 //! tensor per expert. Each geometry comes from its `config.json` through
 //! [`qwen3_config_from_path`], and the weights load through
-//! [`load_qwen3_tensors`], so the loader is under test too.
+//! the kit's [`TransformersLmKit::load_tensors`], so the loader is under test
+//! too.
 
 use burn::prelude::*;
 use serial_test::serial;
 
-use super::interop::transformers::{
-    load_qwen3_tensors,
-    qwen3_config_from_path,
-};
+use super::interop::transformers::qwen3_config_from_path;
 use crate::{
     blocks::transformers::models::language_decoder::{
         LmDecoderModel,
@@ -28,6 +26,10 @@ use crate::{
     burner::module::{
         ModuleInit,
         ToStructureConfig,
+    },
+    kits::{
+        language::generation::qwen3::pretrained::Qwen3ConstructConfig,
+        support::pretrained::TransformersLmKit,
     },
     ops::transformers::attention::testing::check_decoder_toy,
     support::testing::{
@@ -75,7 +77,8 @@ fn load_toy_chunked(
     structure.embedding.chunk_rows = chunk_rows;
     let mut model: LmDecoderModel = structure.init(&device);
     let applied =
-        load_qwen3_tensors(&mut model, fixture.take_weights(), None).expect("load the toy weights");
+        Qwen3ConstructConfig::load_tensors(&config, &mut model, fixture.take_weights(), None)
+            .expect("load the toy weights");
     if config.tied_head {
         assert_eq!(applied.unused, ["decoder.head.proj.weight"], "{name}");
     } else {

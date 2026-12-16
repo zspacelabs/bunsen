@@ -12,13 +12,16 @@ use bunsen::{
     blocks::transformers::mlp::TransformerFeedForward,
     burner::device::max_buffer_bytes,
     data::builds::CONFIG,
-    kits::language::generation::qwen3_5::{
-        Qwen3_5ContractConfig,
-        interop::transformers::{
-            load_qwen3_5,
-            qwen3_5_config_from_path,
+    kits::{
+        language::generation::qwen3_5::{
+            Qwen3_5ContractConfig,
+            interop::transformers::qwen3_5_config_from_path,
+            pretrained::{
+                Qwen3_5ConstructConfig,
+                default_qwen3_5_factory,
+            },
         },
-        pretrained::default_qwen3_5_factory,
+        support::pretrained::TransformersLmKit,
     },
     support::testing::{
         DeviceMemoryGuard,
@@ -46,7 +49,7 @@ fn check_slice(row: &str) {
     let config: Qwen3_5ContractConfig = qwen3_5_config_from_path(loaded.expect(CONFIG).unwrap())
         .unwrap()
         .first_layers(record.layers);
-    let model = load_qwen3_5(
+    let model = Qwen3_5ConstructConfig::load(
         &loaded,
         &config,
         &device,

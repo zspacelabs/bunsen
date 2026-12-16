@@ -236,8 +236,13 @@
 //!   `load_{target}_tensors` (a rekey and a load) and `load_{target}(loaded,
 //!   &config, device, policy)` (a loaded component; a self-describing
 //!   container, a `.nemo`, reads its own config). The kit's own root config's
-//!   target is the kit's name (`qwen3_config`, `load_qwen3_tensors`). A reader
-//!   of one kit can then find every other's.
+//!   target is the kit's name (`parakeet_tdt_config`,
+//!   `load_parakeet_tdt_tensors`). A reader of one kit can then find every
+//!   other's. A `transformers` language model kit's loader rungs are its
+//!   construct config's
+//!   [`TransformersLmKit`](support::pretrained::TransformersLmKit), one load
+//!   for every kit over the kit's rekey; its interop holds the config and the
+//!   names.
 //! - **An interop module is ungated; its loaders sit in a `store`-gated
 //!   child**, so a build without `store` still reads a `config.json` into a
 //!   bunsen config. A kit's toy tests load through its interop's rungs, so a

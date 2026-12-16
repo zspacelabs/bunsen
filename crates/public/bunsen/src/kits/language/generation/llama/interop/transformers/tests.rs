@@ -3,7 +3,13 @@ use crate::{
     blocks::transformers::embedding::RopeScaling,
     burner::module::testing::assert_rekeys,
     errors::testing::ErrorMatcher,
-    kits::language::generation::llama::LlamaContractConfig,
+    kits::{
+        language::generation::llama::LlamaContractConfig,
+        support::transformers::interop::{
+            causal_lm_rekey,
+            llama_layer_rekey,
+        },
+    },
     support::testing::{
         assert_config_eq,
         testdata,
@@ -42,7 +48,7 @@ const LLAMA_2_7B: &str = r#"{
 #[test]
 fn test_llama_rekey() {
     assert_rekeys(
-        &llama_rekey(),
+        &causal_lm_rekey(llama_layer_rekey()),
         [
             ("model.embed_tokens.weight", Some("embedding.weight")),
             (

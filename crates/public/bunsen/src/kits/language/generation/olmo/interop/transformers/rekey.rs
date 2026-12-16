@@ -4,9 +4,7 @@ use crate::{
     blocks::transformers::decoders::causal::CausalDecoderBlock,
     burner::module::Rekey,
     kits::support::transformers::interop::{
-        causal_lm_rekey,
         llama_layer_keys,
-        llama_layer_rekey,
         text_stem_rekey,
     },
 };
@@ -67,18 +65,4 @@ pub fn olmicro_rekey() -> Rekey {
     Rekey::drop_rest()
         .mount("model.", "", text)
         .exact("lm_head.weight", "head.proj.weight")
-}
-
-/// `transformers`' `OlmoeForCausalLM` state-dict names onto the module
-/// paths of a
-/// [`LmDecoderModel`](crate::blocks::transformers::models::language_decoder::LmDecoderModel):
-/// [`causal_lm_rekey`] over the Llama line's layers ([`llama_layer_rekey`]:
-/// pre-norm, the attention's `{q,k}_norm` its QK-norms, each a projection's
-/// width; the sparse `mlp`, its experts stored one tensor per expert and
-/// stacked at load). Llama's and Qwen3's rekeys are the same value.
-///
-/// A tied model's `lm_head.weight` is unused, as `transformers` ties over it
-/// under `tie_word_embeddings`.
-pub fn olmoe_rekey() -> Rekey {
-    causal_lm_rekey(llama_layer_rekey())
 }

@@ -1,41 +1,25 @@
 //! # Constructing a Qwen3 pretrained
-use burn::{
-    store::burn_pack::Tensor as PackTensor,
-    tensor::Device,
-};
-
 use super::{
     CHECKPOINT,
     QWEN3_KIT,
 };
 use crate::{
     blocks::transformers::models::language_decoder::LmDecoderModel,
-    data::{
-        catalog::presets::ResolvedPresetSet,
-        formats::{
-            LoadPolicy,
-            NamedTensorsApplied,
-        },
-        resources::LoadedResourceSet,
-    },
+    burner::module::Rekey,
     errors::BunsenResult,
     kits::{
         language::generation::qwen3::{
             Qwen3ContractConfig,
-            interop::transformers::{
-                check_qwen3_tensors,
-                load_qwen3,
-                qwen3_config,
-            },
+            interop::transformers::qwen3_config,
         },
         support::{
             construct::LmConstruct,
-            pretrained::{
-                ProbeSpec,
-                TransformersLmKit,
-                probe_loaded,
+            pretrained::TransformersLmDecoderKit,
+            transformers::interop::{
+                TransformersConfigJson,
+                causal_lm_rekey,
+                llama_layer_rekey,
             },
-            transformers::interop::TransformersConfigJson,
         },
     },
 };
@@ -48,16 +32,16 @@ use crate::{
 /// its key.
 ///
 /// The Qwen3 kit's construct config: its
-/// [`ConstructInit`](crate::data::builds::ConstructInit) hook, by
-/// [`TransformersLmKit`].
+/// [`ConstructInit`](crate::data::builds::ConstructInit) hook, by the
+/// [`TransformersLmKit`](crate::kits::support::pretrained::TransformersLmKit)
+/// it has as a [`TransformersLmDecoderKit`].
 /// [`default_qwen3_factory`](super::default_qwen3_factory) attaches it; a
 /// caller never builds one.
 #[derive(Clone, Debug, Default)]
 pub struct Qwen3ConstructConfig;
 
-impl TransformersLmKit for Qwen3ConstructConfig {
+impl TransformersLmDecoderKit for Qwen3ConstructConfig {
     type Config = Qwen3ContractConfig;
-    type Model = LmDecoderModel;
 
     const CHECKPOINT: &'static str = CHECKPOINT;
     const KIT: &'static str = QWEN3_KIT;
@@ -67,38 +51,18 @@ impl TransformersLmKit for Qwen3ConstructConfig {
         qwen3_config(c, false)
     }
 
-    fn load(
-        loaded: &LoadedResourceSet,
-        config: &Qwen3ContractConfig,
-        device: &Device,
-        policy: LoadPolicy,
-    ) -> BunsenResult<LmDecoderModel> {
-        load_qwen3(loaded, config, device, policy)
-    }
-
-    /// `tensors`, a checkpoint's header, held to `model`
-    /// ([`check_qwen3_tensors`]).
-    fn check_tensors(
+    /// `transformers`' `Qwen3ForCausalLM` and `Qwen3MoeForCausalLM`
+    /// state-dict names: [`causal_lm_rekey`] over the Llama line's layers
+    /// ([`llama_layer_rekey`]: the attention's QK-norms, and a Qwen3-MoE's
+    /// sparse `mlp`). Llama's and `OLMoE`'s rekeys are the same value.
+    ///
+    /// A tied model's `lm_head.weight` (`Qwen3-0.6B` carries a copy of the
+    /// embedding there) is unused, as `transformers` ties over it.
+    fn rekey(
         _config: &Qwen3ContractConfig,
-        model: &LmDecoderModel,
-        tensors: Vec<PackTensor>,
-    ) -> BunsenResult<NamedTensorsApplied> {
-        check_qwen3_tensors(model, tensors)
-    }
-
-    /// The presets of a checkpoint no row describes, a given resource set's, as
-    /// the catalog builder probes a row's: its `generation_config.json`, when
-    /// it has one (the stop tokens and sampling), and the chat template its
-    /// `tokenizer_config.json` holds, probed into the base.
-    fn probed(loaded: &LoadedResourceSet) -> BunsenResult<ResolvedPresetSet> {
-        probe_loaded(
-            loaded,
-            &[
-                ProbeSpec::into_base("generation_config", GENERATION_CONFIG),
-                ProbeSpec::into_base("chat_template", TOKENIZER_CONFIG),
-            ],
-            &ResolvedPresetSet::default(),
-        )
+        _model: &LmDecoderModel,
+    ) -> Rekey {
+        causal_lm_rekey(llama_layer_rekey())
     }
 }
 

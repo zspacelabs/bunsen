@@ -35,7 +35,8 @@
 //! resolves a name to a deferred model carrying [`MllamaConstructConfig`],
 //! brings every file local through the cache, and reads the checkpoint into
 //! its geometry through
-//! [`load_mllama_tensors`](super::interop::transformers::load_mllama_tensors).
+//! [`TransformersLmKit::load`](crate::kits::support::pretrained::TransformersLmKit::load), under
+//! [`mllama_rekey`](super::interop::transformers::mllama_rekey).
 //! The tokenizer, generation and preprocessor files are handed back as
 //! paths, unread.
 

@@ -1,41 +1,25 @@
 //! # Constructing a Llama pretrained
-use burn::{
-    store::burn_pack::Tensor as PackTensor,
-    tensor::Device,
-};
-
 use super::{
     CHECKPOINT,
     LLAMA_KIT,
 };
 use crate::{
     blocks::transformers::models::language_decoder::LmDecoderModel,
-    data::{
-        catalog::presets::ResolvedPresetSet,
-        formats::{
-            LoadPolicy,
-            NamedTensorsApplied,
-        },
-        resources::LoadedResourceSet,
-    },
+    burner::module::Rekey,
     errors::BunsenResult,
     kits::{
         language::generation::llama::{
             LlamaContractConfig,
-            interop::transformers::{
-                check_llama_tensors,
-                llama_config,
-                load_llama,
-            },
+            interop::transformers::llama_config,
         },
         support::{
             construct::LmConstruct,
-            pretrained::{
-                ProbeSpec,
-                TransformersLmKit,
-                probe_loaded,
+            pretrained::TransformersLmDecoderKit,
+            transformers::interop::{
+                TransformersConfigJson,
+                causal_lm_rekey,
+                llama_layer_rekey,
             },
-            transformers::interop::TransformersConfigJson,
         },
     },
 };
@@ -48,16 +32,16 @@ use crate::{
 /// its key.
 ///
 /// The Llama kit's construct config: its
-/// [`ConstructInit`](crate::data::builds::ConstructInit) hook, by
-/// [`TransformersLmKit`].
+/// [`ConstructInit`](crate::data::builds::ConstructInit) hook, by the
+/// [`TransformersLmKit`](crate::kits::support::pretrained::TransformersLmKit)
+/// it has as a [`TransformersLmDecoderKit`].
 /// [`default_llama_factory`](super::default_llama_factory) attaches it; a
 /// caller never builds one.
 #[derive(Clone, Debug, Default)]
 pub struct LlamaConstructConfig;
 
-impl TransformersLmKit for LlamaConstructConfig {
+impl TransformersLmDecoderKit for LlamaConstructConfig {
     type Config = LlamaContractConfig;
-    type Model = LmDecoderModel;
 
     const CHECKPOINT: &'static str = CHECKPOINT;
     const KIT: &'static str = LLAMA_KIT;
@@ -67,38 +51,15 @@ impl TransformersLmKit for LlamaConstructConfig {
         llama_config(c)
     }
 
-    fn load(
-        loaded: &LoadedResourceSet,
-        config: &LlamaContractConfig,
-        device: &Device,
-        policy: LoadPolicy,
-    ) -> BunsenResult<LmDecoderModel> {
-        load_llama(loaded, config, device, policy)
-    }
-
-    /// `tensors`, a checkpoint's header, held to `model`
-    /// ([`check_llama_tensors`]).
-    fn check_tensors(
+    /// `transformers`' `LlamaForCausalLM` state-dict names:
+    /// [`causal_lm_rekey`] over the Llama line's layers
+    /// ([`llama_layer_rekey`]), whose sparse `mlp` mount a dense Llama's names
+    /// pass through. Qwen3's and `OLMoE`'s rekeys are the same value.
+    fn rekey(
         _config: &LlamaContractConfig,
-        model: &LmDecoderModel,
-        tensors: Vec<PackTensor>,
-    ) -> BunsenResult<NamedTensorsApplied> {
-        check_llama_tensors(model, tensors)
-    }
-
-    /// The presets of a checkpoint no row describes, a given resource set's, as
-    /// the catalog builder probes a row's: its `generation_config.json`, when
-    /// it has one (the stop tokens and sampling), and the chat template its
-    /// `tokenizer_config.json` holds, probed into the base.
-    fn probed(loaded: &LoadedResourceSet) -> BunsenResult<ResolvedPresetSet> {
-        probe_loaded(
-            loaded,
-            &[
-                ProbeSpec::into_base("generation_config", GENERATION_CONFIG),
-                ProbeSpec::into_base("chat_template", TOKENIZER_CONFIG),
-            ],
-            &ResolvedPresetSet::default(),
-        )
+        _model: &LmDecoderModel,
+    ) -> Rekey {
+        causal_lm_rekey(llama_layer_rekey())
     }
 }
 

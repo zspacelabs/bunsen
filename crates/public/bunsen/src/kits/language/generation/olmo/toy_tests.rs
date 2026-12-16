@@ -8,8 +8,8 @@
 //! two key/value heads, twice the linear value heads, an irregular pattern,
 //! β unscaled), over 72 tokens, past the delta rule's chunk of 64. Each
 //! geometry comes from its `config.json` through [`olmicro_config_from_path`],
-//! and the weights load through [`load_olmicro_tensors`], so the reader and
-//! the loader (its joins among them) are under test too.
+//! and the weights load through the kit's [`TransformersLmKit::load_tensors`],
+//! so the reader and the loader (its joins among them) are under test too.
 
 use burn::{
     prelude::*,
@@ -17,10 +17,7 @@ use burn::{
 };
 use serial_test::serial;
 
-use super::interop::transformers::{
-    load_olmicro_tensors,
-    olmicro_config_from_path,
-};
+use super::interop::transformers::olmicro_config_from_path;
 use crate::{
     blocks::transformers::{
         decoders::stack::DecoderStackMeta,
@@ -32,10 +29,16 @@ use crate::{
     },
     burner::module::ModuleInit,
     kits::{
-        language::generation::driver::CachedLm,
-        support::decoding::{
-            CachedStep,
-            StackedLm,
+        language::generation::{
+            driver::CachedLm,
+            olmo::pretrained::OlmicroConstructConfig,
+        },
+        support::{
+            decoding::{
+                CachedStep,
+                StackedLm,
+            },
+            pretrained::TransformersLmKit,
         },
     },
     ops::transformers::attention::{
@@ -82,8 +85,9 @@ fn load_toy(
         .expect("read the toy config");
     let mut fixture = ToyFixture::load(dir.join(format!("{name}.safetensors")), device);
     let mut model: LmDecoderModel = config.init(device);
-    let applied = load_olmicro_tensors(&mut model, fixture.take_weights(), None)
-        .expect("load the toy weights");
+    let applied =
+        OlmicroConstructConfig::load_tensors(&config, &mut model, fixture.take_weights(), None)
+            .expect("load the toy weights");
     assert!(applied.unused.is_empty(), "{name}: {:?}", applied.unused);
     LmToy {
         name: name.to_string(),
@@ -168,7 +172,9 @@ fn test_a_slice_is_the_forward_that_far() {
         .first_layers(2);
     let mut fixture = ToyFixture::load(dir.join(format!("{name}.safetensors")), &device);
     let mut model: LmDecoderModel = config.init(&device);
-    let applied = load_olmicro_tensors(&mut model, fixture.take_weights(), None).unwrap();
+    let applied =
+        OlmicroConstructConfig::load_tensors(&config, &mut model, fixture.take_weights(), None)
+            .unwrap();
     assert!(applied.unused.iter().any(|n| n.contains("layers.3.")));
     assert_eq!(model.decoder.stack.layers.len(), 2);
     let embeds = model.embed(fixture.ids());

@@ -19,8 +19,6 @@
 //!   what a kit's `{target}_config_from_str` and `{target}_config_from_path`
 //!   wrap.
 //! - [`lm_max_positions`]: the positions a language model was trained on.
-//! - **Loading** (feature `store`, with `cache`): `load_transformers_lm`, the
-//!   language-model loader a kit's `load_{target}` wraps.
 
 mod config_json;
 mod decoder_section;
@@ -34,11 +32,6 @@ pub use decoder_section::*;
 pub use generation_config::*;
 pub use layer_keys::*;
 pub use tokenizer_config::*;
-
-#[cfg(feature = "store")]
-mod weights;
-#[cfg(feature = "store")]
-pub use weights::*;
 
 mod config;
 

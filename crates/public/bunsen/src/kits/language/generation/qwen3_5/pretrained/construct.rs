@@ -1,39 +1,25 @@
 //! # Constructing a Qwen3.5 pretrained
-use burn::{
-    store::burn_pack::Tensor as PackTensor,
-    tensor::Device,
-};
-
 use super::{
     CHECKPOINT,
     QWEN3_5_KIT,
 };
 use crate::{
     blocks::transformers::models::language_decoder::LmDecoderModel,
-    data::{
-        catalog::presets::ResolvedPresetSet,
-        formats::{
-            LoadPolicy,
-            NamedTensorsApplied,
-        },
-        resources::LoadedResourceSet,
-    },
+    burner::module::Rekey,
     errors::BunsenResult,
     kits::{
         language::generation::qwen3_5::{
             Qwen3_5ContractConfig,
             interop::transformers::{
-                check_qwen3_5_tensors,
-                load_qwen3_5,
                 qwen3_5_config,
+                qwen3_5_rekey,
             },
         },
         support::{
             construct::LmConstruct,
             pretrained::{
                 ProbeSpec,
-                TransformersLmKit,
-                probe_loaded,
+                TransformersLmDecoderKit,
             },
             transformers::interop::TransformersConfigJson,
         },
@@ -52,16 +38,16 @@ pub const END_OF_TEXT: &str = "<|endoftext|>";
 /// its key.
 ///
 /// The Qwen3.5 kit's construct config: its
-/// [`ConstructInit`](crate::data::builds::ConstructInit) hook, by
-/// [`TransformersLmKit`].
+/// [`ConstructInit`](crate::data::builds::ConstructInit) hook, by the
+/// [`TransformersLmKit`](crate::kits::support::pretrained::TransformersLmKit)
+/// it has as a [`TransformersLmDecoderKit`].
 /// [`default_qwen3_5_factory`](super::default_qwen3_5_factory) attaches it; a
 /// caller never builds one.
 #[derive(Clone, Debug, Default)]
 pub struct Qwen3_5ConstructConfig;
 
-impl TransformersLmKit for Qwen3_5ConstructConfig {
+impl TransformersLmDecoderKit for Qwen3_5ConstructConfig {
     type Config = Qwen3_5ContractConfig;
-    type Model = LmDecoderModel;
 
     const CHECKPOINT: &'static str = CHECKPOINT;
     const KIT: &'static str = QWEN3_5_KIT;
@@ -71,42 +57,26 @@ impl TransformersLmKit for Qwen3_5ConstructConfig {
         qwen3_5_config(c)
     }
 
-    fn load(
-        loaded: &LoadedResourceSet,
+    /// [`qwen3_5_rekey`] of `config`.
+    fn rekey(
         config: &Qwen3_5ContractConfig,
-        device: &Device,
-        policy: LoadPolicy,
-    ) -> BunsenResult<LmDecoderModel> {
-        load_qwen3_5(loaded, config, device, policy)
+        _model: &LmDecoderModel,
+    ) -> Rekey {
+        qwen3_5_rekey(config)
     }
 
-    /// `tensors`, a checkpoint's header, held to `model`
-    /// ([`check_qwen3_5_tensors`]).
-    fn check_tensors(
-        config: &Qwen3_5ContractConfig,
-        model: &LmDecoderModel,
-        tensors: Vec<PackTensor>,
-    ) -> BunsenResult<NamedTensorsApplied> {
-        check_qwen3_5_tensors(model, config, tensors)
-    }
-
-    /// The presets of a checkpoint no row describes, a given resource set's, as
-    /// the catalog builder probes a row's: its `generation_config.json`, when
-    /// it has one; its `tokenizer_config.json`'s `eos_token` and
-    /// [`END_OF_TEXT`] (the stop tokens, joined) and chat template; and its
-    /// `chat_template.jinja`, when it has one; probed into the base.
-    fn probed(loaded: &LoadedResourceSet) -> BunsenResult<ResolvedPresetSet> {
-        probe_loaded(
-            loaded,
-            &[
-                ProbeSpec::into_base("generation_config", GENERATION_CONFIG),
-                ProbeSpec::into_base("tokenizer_config", TOKENIZER_CONFIG),
-                ProbeSpec::into_base("tokenizer_config", TOKENIZER_CONFIG).with_token(END_OF_TEXT),
-                ProbeSpec::into_base("chat_template", TOKENIZER_CONFIG),
-                ProbeSpec::into_base("chat_template", CHAT_TEMPLATE),
-            ],
-            &ResolvedPresetSet::default(),
-        )
+    /// Its `generation_config.json`, when it has one; its
+    /// `tokenizer_config.json`'s `eos_token` and [`END_OF_TEXT`] (the stop
+    /// tokens, joined) and chat template; and its `chat_template.jinja`, when
+    /// it has one; probed into the base.
+    fn probes() -> Vec<ProbeSpec> {
+        vec![
+            ProbeSpec::into_base("generation_config", GENERATION_CONFIG),
+            ProbeSpec::into_base("tokenizer_config", TOKENIZER_CONFIG),
+            ProbeSpec::into_base("tokenizer_config", TOKENIZER_CONFIG).with_token(END_OF_TEXT),
+            ProbeSpec::into_base("chat_template", TOKENIZER_CONFIG),
+            ProbeSpec::into_base("chat_template", CHAT_TEMPLATE),
+        ]
     }
 }
 

@@ -42,7 +42,7 @@
 //! resolves a name to a deferred model carrying [`GemmaConstructConfig`],
 //! brings every file local through the cache, and reads the checkpoint into
 //! its geometry through
-//! [`load_gemma`](super::interop::transformers::load_gemma). The
+//! [`TransformersLmKit::load`](crate::kits::support::pretrained::TransformersLmKit::load), under the kit's rekey. The
 //! tokenizer, generation and template files are handed back as paths,
 //! unread: the kit's model is ids in and logits out.
 

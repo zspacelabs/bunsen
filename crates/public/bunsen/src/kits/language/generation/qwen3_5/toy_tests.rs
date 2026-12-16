@@ -10,8 +10,8 @@
 //! key/value head, a head of its own), over 72 tokens, past the delta rule's
 //! chunk of 64. Each geometry comes from its `config.json` through
 //! [`qwen3_5_config_from_path`], and the weights load through
-//! [`load_qwen3_5_tensors`], so the reader and the loader are under test
-//! too.
+//! the kit's [`TransformersLmKit::load_tensors`], so the reader and the loader
+//! are under test too.
 
 use burn::{
     prelude::*,
@@ -19,10 +19,7 @@ use burn::{
 };
 use serial_test::serial;
 
-use super::interop::transformers::{
-    load_qwen3_5_tensors,
-    qwen3_5_config_from_path,
-};
+use super::interop::transformers::qwen3_5_config_from_path;
 use crate::{
     blocks::transformers::{
         decoders::stack::DecoderStackMeta,
@@ -34,10 +31,16 @@ use crate::{
     },
     burner::module::ModuleInit,
     kits::{
-        language::generation::driver::CachedLm,
-        support::decoding::{
-            CachedStep,
-            StackedLm,
+        language::generation::{
+            driver::CachedLm,
+            qwen3_5::pretrained::Qwen3_5ConstructConfig,
+        },
+        support::{
+            decoding::{
+                CachedStep,
+                StackedLm,
+            },
+            pretrained::TransformersLmKit,
         },
     },
     ops::transformers::attention::{
@@ -88,8 +91,9 @@ fn load_toy(
         .expect("read the toy config");
     let mut fixture = ToyFixture::load(dir.join(format!("{name}.safetensors")), device);
     let mut model: LmDecoderModel = config.init(device);
-    let applied = load_qwen3_5_tensors(&mut model, &config, fixture.take_weights(), None)
-        .expect("load the toy weights");
+    let applied =
+        Qwen3_5ConstructConfig::load_tensors(&config, &mut model, fixture.take_weights(), None)
+            .expect("load the toy weights");
     // Unused: the dropped vision tower and prediction head, and a tied
     // toy's decoy head, which a tied model has nowhere to load.
     let dropped = |n: &String| n.starts_with("model.visual.") || n.starts_with("mtp.");
@@ -183,7 +187,9 @@ fn test_a_slice_is_the_forward_that_far() {
         .first_layers(2);
     let mut fixture = ToyFixture::load(dir.join(format!("{name}.safetensors")), &device);
     let mut model: LmDecoderModel = config.init(&device);
-    let applied = load_qwen3_5_tensors(&mut model, &config, fixture.take_weights(), None).unwrap();
+    let applied =
+        Qwen3_5ConstructConfig::load_tensors(&config, &mut model, fixture.take_weights(), None)
+            .unwrap();
     assert!(applied.unused.iter().any(|n| n.contains("layers.3.")));
     assert_eq!(model.decoder.stack.layers.len(), 2);
     let embeds = model.embed(fixture.ids());

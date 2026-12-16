@@ -64,7 +64,7 @@
 //! resolves a name to a deferred model carrying [`Qwen3ConstructConfig`],
 //! brings every file local through the cache, and reads the checkpoint into its
 //! geometry through
-//! [`load_qwen3_tensors`](super::interop::transformers::load_qwen3_tensors).
+//! [`TransformersLmKit::load`](crate::kits::support::pretrained::TransformersLmKit::load), under the kit's rekey.
 //! The tokenizer and generation files are handed back as paths, unread: the
 //! kit's model is ids in and logits out.
 

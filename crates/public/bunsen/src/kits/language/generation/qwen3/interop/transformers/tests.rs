@@ -2,9 +2,15 @@ use super::*;
 use crate::{
     burner::module::testing::assert_rekeys,
     errors::testing::ErrorMatcher,
-    kits::language::generation::qwen3::{
-        Qwen3ContractConfig,
-        Qwen3SparseMoeConfig,
+    kits::{
+        language::generation::qwen3::{
+            Qwen3ContractConfig,
+            Qwen3SparseMoeConfig,
+        },
+        support::transformers::interop::{
+            causal_lm_rekey,
+            llama_layer_rekey,
+        },
     },
     support::testing::assert_config_eq,
 };
@@ -13,7 +19,7 @@ use crate::{
 /// dropped.
 #[test]
 fn test_qwen3_rekey() {
-    let rekey = qwen3_rekey();
+    let rekey = causal_lm_rekey(llama_layer_rekey());
     assert_rekeys(
         &rekey,
         [

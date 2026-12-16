@@ -8,13 +8,10 @@
 //! - **Config:** [`qwen3_5_config`] of a parsed `config.json`, and
 //!   [`qwen3_5_config_from_str`] / [`qwen3_5_config_from_path`].
 //! - **Names:** [`qwen3_5_rekey`], its layers by [`qwen3_5_layer_rekey`].
-//! - **Loading** (feature `store`): `load_qwen3_5_tensors`; with `cache`,
-//!   `load_qwen3_5`, a resource set's checkpoint.
-
-#[cfg(feature = "store")]
-mod weights;
-#[cfg(feature = "store")]
-pub use weights::*;
+//! - **Loading** (feature `store`): the kit's construct config's
+//!   [`TransformersLmKit`](crate::kits::support::pretrained::TransformersLmKit)
+//!   ([`Qwen3_5ConstructConfig`](crate::kits::language::generation::qwen3_5::pretrained::Qwen3_5ConstructConfig)),
+//!   under [`qwen3_5_rekey`].
 
 mod config;
 mod rekey;
