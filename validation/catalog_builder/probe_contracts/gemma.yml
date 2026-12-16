@@ -15,6 +15,12 @@ gemma:
       - parameters
     gemma:
       $kind: template_class
+      $resources:
+        checkpoint: $own
+        config: $own
+        tokenizer: $own
+        tokenizer_config: $own
+        generation_config: $own
       $probes:
         - $probe: generation_config
           $resource: generation_config
@@ -57,6 +63,8 @@ gemma:
       $kind: template_class
       $description: "The instruction-tuned Gemma models: a turn ends at `<end_of_turn>`."
       $base: gemma
+      $resources:
+        chat_template: $own
       $probes:
         - $probe: generation_config
           $resource: generation_config
@@ -89,12 +97,6 @@ gemma:
       $hub:
         $repo: unsloth/gemma-3-270m
         $revision: edcf1fe394ee1168e7c5538afd104cfb1f7947e6
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors
@@ -129,13 +131,6 @@ gemma:
       $hub:
         $repo: unsloth/gemma-3-270m-it
         $revision: 23cf460f6bb16954176b3ddcc8d4f250501458a9
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
-        chat_template: chat_template
       checkpoint:
         $kind: resource
         $file: model.safetensors
@@ -174,12 +169,6 @@ gemma:
       $hub:
         $repo: unsloth/gemma-3-1b-pt
         $revision: 34a98bf3eaecc08c699516f625eb5e56e4c5d99d
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors
@@ -214,13 +203,6 @@ gemma:
       $hub:
         $repo: unsloth/gemma-3-1b-it
         $revision: 5b11413a10db4e486ef16a20101fd028f8f2499c
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
-        chat_template: chat_template
       checkpoint:
         $kind: resource
         $file: model.safetensors
@@ -259,12 +241,6 @@ gemma:
       $hub:
         $repo: unsloth/gemma-3-4b-pt
         $revision: 52aba93981c6ad7712b030eb6dd496ece1d279d6
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -302,13 +278,6 @@ gemma:
       $hub:
         $repo: unsloth/gemma-3-4b-it
         $revision: bf46152c47f5dd20b896357cb51abc4c03b8ee8c
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
-        chat_template: chat_template
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -350,12 +319,6 @@ gemma:
       $hub:
         $repo: unsloth/gemma-2-2b
         $revision: 25319945f7fd83b8b903e12081777b7eef2ba993
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors
@@ -390,12 +353,6 @@ gemma:
       $hub:
         $repo: unsloth/gemma-2-2b-it
         $revision: 457f2e15bf550c227ce6ad86e2ec108d3e42c106
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors
@@ -430,12 +387,6 @@ gemma:
       $hub:
         $repo: unsloth/gemma-2-9b
         $revision: 9145841c83add11c48155cd7bb87d8656703f997
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -475,12 +426,6 @@ gemma:
       $hub:
         $repo: unsloth/gemma-2-9b-it
         $revision: fc7d4737cda11c3a19af2b722319e846670b4d89
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -520,12 +465,6 @@ gemma:
       $hub:
         $repo: unsloth/gemma-2b
         $revision: 7ac9d201a57c8cdc6f939069fc0f044c60197a4a
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors
@@ -560,12 +499,6 @@ gemma:
       $hub:
         $repo: unsloth/gemma-2b-it
         $revision: 5ae754dee0b5cbf7f7fb39a7731aefa6b7987c2d
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors
@@ -600,12 +533,6 @@ gemma:
       $hub:
         $repo: unsloth/gemma-7b
         $revision: a0aa8221f534401bd60aa694dd8dd3022dbaf47a
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json
@@ -645,12 +572,6 @@ gemma:
       $hub:
         $repo: unsloth/gemma-7b-it
         $revision: 09fcaf72a834aee7e71c7c42b7c04985c476d66d
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
-        generation_config: generation_config
       checkpoint:
         $kind: resource
         $file: model.safetensors.index.json

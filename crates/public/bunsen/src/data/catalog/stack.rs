@@ -41,6 +41,7 @@ use crate::{
             GroupEntry,
             Membership,
             MergeMode,
+            ResourceBinding,
             ResourceEntry,
             TEMPLATE_CLASS_ROOT,
             TemplateClassEntry,
@@ -1261,9 +1262,11 @@ impl BunsenCatalogStack {
                 if let Some(contract) = &t.contract {
                     push(&mut errors, self.expect_contract(contract));
                 }
-                for (slot, resource) in &t.resources {
+                for (slot, binding) in &t.resources {
                     push(&mut errors, check_segment(slot));
-                    push(&mut errors, self.check_dependency_target(from, resource));
+                    if let ResourceBinding::Resource(resource) = binding {
+                        push(&mut errors, self.check_dependency_target(from, resource));
+                    }
                 }
                 for slot in t.args.keys() {
                     push(&mut errors, check_segment(slot));

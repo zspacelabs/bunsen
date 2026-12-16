@@ -26,6 +26,12 @@ gemma:
           $resource: tokenizer_config
           $into:
             - $common
+      $resources:
+        checkpoint: $own
+        config: $own
+        generation_config: $own
+        tokenizer: $own
+        tokenizer_config: $own
       reasoning: false
       $presets:
         $common:
@@ -75,6 +81,8 @@ gemma:
           $resource: chat_template
           $into:
             - $common
+      $resources:
+        chat_template: $own
     gemma-3-270m:
       $kind: build
       $description: "Gemma 3 270M: the pretrained model."
@@ -82,12 +90,6 @@ gemma:
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-3-270m
       $contract: gemma-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -160,13 +162,6 @@ gemma:
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-3-270m-it
       $contract: gemma-lm
-      $resources:
-        chat_template: chat_template
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -252,12 +247,6 @@ gemma:
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-3-1b-pt
       $contract: gemma-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -331,13 +320,6 @@ gemma:
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-3-1b-it
       $contract: gemma-lm
-      $resources:
-        chat_template: chat_template
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -423,12 +405,6 @@ gemma:
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-3-4b-pt
       $contract: gemma-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -509,13 +485,6 @@ gemma:
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-3-4b-it
       $contract: gemma-lm
-      $resources:
-        chat_template: chat_template
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -608,12 +577,6 @@ gemma:
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-2-2b
       $contract: gemma-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -682,12 +645,6 @@ gemma:
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-2-2b-it
       $contract: gemma-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -759,12 +716,6 @@ gemma:
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-2-9b
       $contract: gemma-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -846,12 +797,6 @@ gemma:
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-2-9b-it
       $contract: gemma-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -936,12 +881,6 @@ gemma:
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-2b
       $contract: gemma-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -1010,12 +949,6 @@ gemma:
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-2b-it
       $contract: gemma-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -1087,12 +1020,6 @@ gemma:
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-7b
       $contract: gemma-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -1174,12 +1101,6 @@ gemma:
       $license: Gemma Terms of Use
       $origin: https://huggingface.co/google/gemma-7b-it
       $contract: gemma-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en

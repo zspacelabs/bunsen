@@ -1,18 +1,24 @@
 use alloc::collections::BTreeMap;
+use core::fmt;
 
 use serde::{
     Deserialize,
+    Deserializer,
     Serialize,
+    Serializer,
 };
 use serde_json::Value;
 
-use crate::data::catalog::{
-    document::{
-        MergeMode,
-        PresetSetEntry,
-        ProbeSpec,
+use crate::{
+    data::catalog::{
+        document::{
+            MergeMode,
+            PresetSetEntry,
+            ProbeSpec,
+        },
+        name::CatalogRef,
     },
-    name::CatalogRef,
+    errors::BunsenResult,
 };
 
 /// The name of the template class every chain ends at.
@@ -79,14 +85,15 @@ pub struct TemplateClassEntry {
     #[serde(rename = "$contract", default, skip_serializing_if = "Option::is_none")]
     pub contract: Option<CatalogRef>,
 
-    /// The contract's resource slots, bound to resources by reference. They
-    /// override the base class's.
+    /// The contract's resource slots, each bound to a resource by reference
+    /// or to the build's own resource of the slot's name ([`OWN_RESOURCE`]).
+    /// They override the base class's.
     #[serde(
         rename = "$resources",
         default,
         skip_serializing_if = "BTreeMap::is_empty"
     )]
-    pub resources: BTreeMap<String, CatalogRef>,
+    pub resources: BTreeMap<String, ResourceBinding>,
 
     /// The contract's argument slots, bound to values. They merge over the
     /// base class's: a map key by key, anything else whole.
@@ -100,4 +107,72 @@ pub struct TemplateClassEntry {
         skip_serializing_if = "Vec::is_empty"
     )]
     pub required_facets: Vec<CatalogRef>,
+}
+
+/// The word a template class binds a resource slot with to each build's own
+/// resource of the slot's name: `$resources: { checkpoint: $own }`.
+pub const OWN_RESOURCE: &str = "$own";
+
+/// What a template class binds a resource slot to.
+///
+/// A class's reference resolves where the class is written, so it names one
+/// resource every build of the class shares. [`Own`](Self::Own) names a
+/// resource of each build's own instead: its child of the slot's name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ResourceBinding {
+    /// [`OWN_RESOURCE`]: the build's own resource of the slot's name. A
+    /// build with none leaves an optional slot unbound.
+    Own,
+
+    /// A resource, by reference.
+    Resource(CatalogRef),
+}
+
+impl ResourceBinding {
+    /// Parses a binding: [`OWN_RESOURCE`], or a reference.
+    ///
+    /// # Errors
+    /// [`CatalogRule::Name`](crate::data::catalog::CatalogRule::Name) when
+    /// it is neither.
+    pub fn parse(binding: &str) -> BunsenResult<Self> {
+        if binding == OWN_RESOURCE {
+            Ok(Self::Own)
+        } else {
+            CatalogRef::parse(binding).map(Self::Resource)
+        }
+    }
+}
+
+impl From<CatalogRef> for ResourceBinding {
+    fn from(reference: CatalogRef) -> Self {
+        Self::Resource(reference)
+    }
+}
+
+impl fmt::Display for ResourceBinding {
+    fn fmt(
+        &self,
+        f: &mut fmt::Formatter<'_>,
+    ) -> fmt::Result {
+        match self {
+            Self::Own => f.write_str(OWN_RESOURCE),
+            Self::Resource(reference) => write!(f, "{reference}"),
+        }
+    }
+}
+
+impl Serialize for ResourceBinding {
+    fn serialize<S: Serializer>(
+        &self,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
+impl<'de> Deserialize<'de> for ResourceBinding {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let s = String::deserialize(deserializer)?;
+        Self::parse(&s).map_err(serde::de::Error::custom)
+    }
 }

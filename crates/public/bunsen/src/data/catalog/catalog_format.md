@@ -109,6 +109,12 @@ empty).
   resource binding replaces the one above it, and its argument merges over the one above it,
   a map key by key and anything else (a list, a scalar, `null`) whole. So a class states the
   `geometry` keys its builds share, and each build the ones it alone has.
+  A class's resource binding is a reference, which resolves where the class is written (so
+  every build of the class shares that resource), or `$own`: each build's own resource of the
+  slot's name, its child (`$resources: { checkpoint: $own }`). So a family's class states the
+  slots its builds bind to their own files, and a build binds only the ones it alone has. A
+  build with no resource of that name leaves an optional slot unbound (it doesn't ship that
+  file), and is refused for a required one.
 - **`$license` and `$origin`** say whose terms a build's checkpoint is under and where it comes
   from, for a person. A build states them, or takes the nearest class's in its chain.
 - **`$presets`** holds `$common` (a patch every selection keeps), `$axes` (axis uses, keyed by
@@ -125,7 +131,7 @@ The set of kinds is closed:
 | `contract` | A loader's signature, in `$contracts`: `$resources` and `$args` slots, variants nested in it, `$abstract`, and a `$base` it extends. Every build names one, and carries a `contract` tag naming it. |
 | `release` | A group whose members are releases of one sequence. A build joins it as `{$group, $released}`, and `latest` orders the members by time. It holds no children. |
 | `build` | Something we can build. It names a `$template_class` and a `$contract`, and has tags, presets, and the slots it binds. It can hold its own resources, tags and axes, and a table of its other `$revisions`. |
-| `template_class` | A preamble that builds inherit along a chain of `$base` classes, ending at `template_class_root`: memberships, tags, presets, probes, a contract and its bound slots, a `$license` and an `$origin`. It may sit in a namespace, but its placement confers no membership. |
+| `template_class` | A preamble that builds inherit along a chain of `$base` classes, ending at `template_class_root`: memberships, tags, presets, probes, a contract and its bound slots (a shared resource, or each build's `$own`), a `$license` and an `$origin`. It may sit in a namespace, but its placement confers no membership. |
 | `tag` | A declared tag, with a `$type`. No tag is undeclared. |
 | `type` | A named type: a `$description` and a `$type` expression. It sits in a namespace or in `$contracts`. |
 | `axis` | A registered preset axis. A `bool` axis `X` has the members `X` and `no-X`, with a negation between them; a `categorical` axis has declared `$members` and no negation. An axis is also its own tag's declaration. |

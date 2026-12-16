@@ -26,6 +26,12 @@ qwen:
           $resource: tokenizer_config
           $into:
             - $common
+      $resources:
+        checkpoint: $own
+        config: $own
+        generation_config: $own
+        tokenizer: $own
+        tokenizer_config: $own
     hybrid:
       $kind: template_class
       $description: >-
@@ -74,12 +80,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-0.6B
       $contract: qwen3-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       language:
         - en
         - zh
@@ -155,12 +155,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-0.6B-Base
       $contract: qwen3-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -241,12 +235,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-1.7B
       $contract: qwen3-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       language:
         - en
         - zh
@@ -329,12 +317,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-1.7B-Base
       $contract: qwen3-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -415,12 +397,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-4B
       $contract: qwen3-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       language:
         - en
         - zh
@@ -506,12 +482,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-4B-Base
       $contract: qwen3-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -604,12 +574,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
       $contract: qwen3-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -706,12 +670,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
       $contract: qwen3-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -806,12 +764,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-8B
       $contract: qwen3-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       language:
         - en
         - zh
@@ -903,12 +855,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-8B-Base
       $contract: qwen3-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -1006,12 +952,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-30B-A3B
       $contract: qwen3-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       language:
         - en
         - zh
@@ -1136,12 +1076,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-30B-A3B-Base
       $contract: qwen3-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -1274,12 +1208,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507
       $contract: qwen3-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -1416,12 +1344,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-30B-A3B-Thinking-2507
       $contract: qwen3-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -1556,12 +1478,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct
       $contract: qwen3-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -1696,12 +1612,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-235B-A22B
       $contract: qwen3-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       language:
         - en
         - zh
@@ -2133,12 +2043,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-Coder-480B-A35B-Instruct
       $contract: qwen3-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -2948,12 +2852,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3-4B-SafeRL
       $contract: qwen3-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       language:
         - en
         - zh
@@ -3042,12 +2940,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3Guard-Gen-0.6B
       $contract: qwen3-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -3131,12 +3023,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3Guard-Gen-4B
       $contract: qwen3-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -3230,12 +3116,6 @@ qwen:
       $license: Apache-2.0
       $origin: https://huggingface.co/Qwen/Qwen3Guard-Gen-8B
       $contract: qwen3-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en

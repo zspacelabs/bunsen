@@ -22,6 +22,12 @@ meta:
           $resource: generation_config
           $into:
             - $common
+      $resources:
+        checkpoint: $own
+        config: $own
+        generation_config: $own
+        tokenizer: $own
+        tokenizer_config: $own
       reasoning: false
       $presets:
         $axes:
@@ -54,12 +60,6 @@ meta:
       $license: Llama 2 Community License
       $origin: https://huggingface.co/meta-llama/Llama-2-7b-hf
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -139,12 +139,6 @@ meta:
       $license: Llama 2 Community License
       $origin: https://huggingface.co/meta-llama/Llama-2-7b-chat-hf
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -226,12 +220,6 @@ meta:
       $license: Llama 2 Community License
       $origin: https://huggingface.co/meta-llama/Llama-2-13b-hf
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -314,12 +302,6 @@ meta:
       $license: Llama 2 Community License
       $origin: https://huggingface.co/meta-llama/Llama-2-13b-chat-hf
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -404,12 +386,6 @@ meta:
       $license: Meta Llama 3 Community License
       $origin: https://huggingface.co/meta-llama/Meta-Llama-3-8B
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -495,12 +471,6 @@ meta:
       $license: Meta Llama 3 Community License
       $origin: https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -589,12 +559,6 @@ meta:
       $license: Llama 3.1 Community License
       $origin: https://huggingface.co/meta-llama/Llama-3.1-8B
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -687,12 +651,6 @@ meta:
       $license: Llama 3.1 Community License
       $origin: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -789,12 +747,6 @@ meta:
       $license: Llama 3.2 Community License
       $origin: https://huggingface.co/meta-llama/Llama-3.2-1B
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -874,12 +826,6 @@ meta:
       $license: Llama 3.2 Community License
       $origin: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -963,12 +909,6 @@ meta:
       $license: Llama 3.2 Community License
       $origin: https://huggingface.co/meta-llama/Llama-3.2-3B
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -1055,12 +995,6 @@ meta:
       $license: Llama 3.2 Community License
       $origin: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -1154,12 +1088,6 @@ meta:
       $license: Llama 3.2 Community License
       $origin: https://huggingface.co/meta-llama/Llama-Guard-3-1B
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -1247,12 +1175,6 @@ meta:
       $license: Llama 3.1 Community License
       $origin: https://huggingface.co/meta-llama/Llama-Guard-3-8B
       $contract: llama-lm
-      $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
@@ -1347,12 +1269,7 @@ meta:
       $origin: https://huggingface.co/meta-llama/Llama-3.2-11B-Vision
       $contract: mllama-lm
       $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
         preprocessor_config: preprocessor_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: false
       language:
         - en
@@ -1457,12 +1374,7 @@ meta:
       $origin: https://huggingface.co/meta-llama/Llama-3.2-11B-Vision-Instruct
       $contract: mllama-lm
       $resources:
-        checkpoint: checkpoint
-        config: config
-        generation_config: generation_config
         preprocessor_config: preprocessor_config
-        tokenizer: tokenizer
-        tokenizer_config: tokenizer_config
       instruct: true
       language:
         - en
