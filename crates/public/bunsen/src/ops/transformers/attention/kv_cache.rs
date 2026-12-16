@@ -175,7 +175,7 @@ impl KVCacheStorage {
 /// past them, up to `max_seq_len` when the cache is capped; and its
 /// [`storage`](Self::storage) policy. Implements [`KVCacheMeta`]. A model
 /// hands out its own, through [`KVCacheModel`].
-#[derive(Config, Debug)]
+#[derive(Config, Debug, PartialEq)]
 pub struct KVCacheConfig {
     /// Configured batch size.
     pub batch_size: usize,

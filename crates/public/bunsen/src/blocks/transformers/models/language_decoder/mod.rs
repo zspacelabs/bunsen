@@ -21,6 +21,10 @@
 //!   [`LmPlainStackOps`], for a model whose forward is its stack's alone (the
 //!   stack, the attention weights), which the kinds' forwards and a
 //!   stack-cached decode build on.
+//! - Kits' configs: [`LmContractMeta`], what a named model's config answers
+//!   beside [`LmDecoderMeta`] (the head's tying and logits dtype, the KV
+//!   cache's pre-size), with the head, a plain embedding and a first-layers
+//!   slice it builds alike.
 //! - Holders and wrappers: a kit's model that holds exactly an
 //!   [`LmDecoderModel`] implements [`LmDecoderHolder`], and gets the
 //!   forward-free API and its build through blanket impls; one whose forward is
@@ -34,12 +38,14 @@
 //! [`LmPlainStackOps`] model is by a blanket impl.
 
 mod config;
+mod contract;
 mod model;
 mod ops;
 mod stack_decoder;
 mod wrapper;
 
 pub use config::*;
+pub use contract::*;
 pub use model::*;
 pub use ops::*;
 pub use stack_decoder::*;

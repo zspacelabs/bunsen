@@ -21,11 +21,10 @@ use crate::{
             embedding::{
                 RotaryDirection,
                 RotaryEmbeddingConfig,
-                TokenEmbeddingConfig,
             },
-            head::LmHeadConfig,
             mlp::TransformerFeedForwardConfig,
             models::language_decoder::{
+                LmContractMeta,
                 LmDecoderMeta,
                 LmDecoderVariantConfig,
             },
@@ -41,6 +40,10 @@ use crate::{
         tensor::Widening,
     },
     errors::BunsenResult,
+    ops::transformers::attention::{
+        KVCacheConfig,
+        KVCacheModel,
+    },
 };
 
 /// An `OLMoE`'s experts: `transformers`' `OlmoeConfig`'s fields for its
@@ -94,7 +97,7 @@ impl OlmoeSparseMoeConfig {
 /// no field: it is unset in every published `OLMoE`, and the reader refuses
 /// a config that sets it.
 ///
-/// Implements [`LmDecoderMeta`].
+/// Implements [`LmDecoderMeta`] and [`LmContractMeta`].
 #[derive(Config, Debug)]
 pub struct OlmoeContractConfig {
     /// The token count: the embedding's rows, which may exceed the
@@ -149,6 +152,11 @@ pub struct OlmoeContractConfig {
     /// generates from.
     #[config(default = "Some(FloatDType::F32)")]
     pub logits_dtype: Option<FloatDType>,
+
+    /// The positions the KV cache allocates up front: one growth chunk. A
+    /// caller that knows a decode's length sizes (and caps) the cache to it.
+    #[config(default = 1024)]
+    pub kv_cache_pre_size: usize,
 }
 
 impl LmDecoderMeta for OlmoeContractConfig {
@@ -173,36 +181,40 @@ impl LmDecoderMeta for OlmoeContractConfig {
     }
 }
 
-impl OlmoeContractConfig {
-    /// This config's first `n` layers alone: a slice of the model, which
-    /// loads from the whole checkpoint (the later layers' tensors are never
-    /// read). What checks a model too large for a device on one: its first
-    /// layers' hidden states against `transformers`'.
-    ///
-    /// # Panics
-    /// If `n` is more than the layers.
-    pub fn first_layers(
+impl LmContractMeta for OlmoeContractConfig {
+    fn tied_head(&self) -> bool {
+        self.tied_head
+    }
+
+    fn logits_dtype(&self) -> Option<FloatDType> {
+        self.logits_dtype
+    }
+
+    fn kv_cache_pre_size(&self) -> usize {
+        self.kv_cache_pre_size
+    }
+
+    fn truncate_layers(
         mut self,
         n: usize,
     ) -> Self {
-        assert!(n <= self.n_layers, "{n} of {} layers", self.n_layers);
         self.n_layers = n;
         self
     }
+}
 
-    /// The token embedding: a plain table, unscaled and unnormalized.
-    pub fn embedding(&self) -> TokenEmbeddingConfig {
-        TokenEmbeddingConfig::new(self.n_vocab, self.d_model)
+/// The cache an `OLMoE` of this config decodes with, before it is built: the
+/// built model's, its structure's ([`LmDecoderVariantConfig`]'s): its KV
+/// heads, head width and layer count,
+/// [`kv_cache_pre_size`](OlmoeContractConfig::kv_cache_pre_size) positions up
+/// front, uncapped.
+impl KVCacheModel for OlmoeContractConfig {
+    fn kv_cache_config(&self) -> KVCacheConfig {
+        self.to_structure().kv_cache_config()
     }
+}
 
-    /// The output head: tied to the embedding or a projection of its own
-    /// (`tied_head`), with no bias, its logits in `logits_dtype`.
-    pub fn head(&self) -> LmHeadConfig {
-        LmHeadConfig::new(self.d_model, self.n_vocab)
-            .with_tied(self.tied_head)
-            .with_logits_dtype(self.logits_dtype)
-    }
-
+impl OlmoeContractConfig {
     /// The rotary embedding: every head dimension, `transformers`'
     /// `rotate_half`, base [`rope_theta`](Self::rope_theta), unscaled.
     pub fn rotary(&self) -> RotaryEmbeddingConfig {
@@ -252,8 +264,11 @@ impl OlmoeContractConfig {
     }
 }
 
-/// The language model: [`embedding`](OlmoeContractConfig::embedding),
-/// [`head`](OlmoeContractConfig::head) and [`stack`](OlmoeContractConfig::stack).
+/// The language model: a [plain embedding](LmContractMeta::plain_embedding),
+/// the [head](LmContractMeta::lm_head) and
+/// [`stack`](OlmoeContractConfig::stack), its KV cache
+/// [`kv_cache_pre_size`](OlmoeContractConfig::kv_cache_pre_size) positions up
+/// front.
 ///
 /// # Errors
 /// Never: an `OLMoE`'s lowering is total.
@@ -261,11 +276,14 @@ impl ToStructureConfig for OlmoeContractConfig {
     type Structure = LmDecoderVariantConfig;
 
     fn try_to_structure(&self) -> BunsenResult<LmDecoderVariantConfig> {
-        Ok(LmDecoderVariantConfig::new(
-            self.embedding(),
-            self.head(),
-            self.stack().into(),
-        ))
+        Ok(
+            LmDecoderVariantConfig::new(
+                self.plain_embedding(),
+                self.lm_head(),
+                self.stack().into(),
+            )
+            .with_kv_cache_pre_size(self.kv_cache_pre_size),
+        )
     }
 }
 
@@ -287,6 +305,7 @@ mod tests {
             },
         },
         burner::module::ModuleInit,
+        errors::testing::ErrorMatcher,
         support::testing::{
             assert_meta,
             cpu_device,
@@ -320,6 +339,7 @@ mod tests {
         let config = config();
         let model: LmDecoderModel = config.init(&device);
         assert_meta!([config, model] agree => n_vocab, d_model, n_layers, n_kv_heads, head_dim);
+        assert_eq!(config.kv_cache_config(), model.kv_cache_config());
         let stack = &model.decoder.stack;
         assert_eq!(stack.layers.len(), 3);
         for layer in &stack.layers {
@@ -353,7 +373,8 @@ mod tests {
     }
 
     /// Without experts, every layer's feed-forward is a dense `SwiGLU` of
-    /// `d_ff`; a slice keeps the first layers.
+    /// `d_ff`; a slice keeps the first layers, and a slice past the last
+    /// layer is `Constraint`.
     #[test]
     #[serial]
     fn test_dense_and_slice() {
@@ -371,5 +392,8 @@ mod tests {
         assert_eq!(slice.n_layers, 2);
         let model: LmDecoderModel = slice.init(&device);
         assert_eq!(model.decoder.stack.layers.len(), 2);
+        ErrorMatcher::constraint()
+            .message_contains("n_layers")
+            .assert_err(&config().try_first_layers(4));
     }
 }

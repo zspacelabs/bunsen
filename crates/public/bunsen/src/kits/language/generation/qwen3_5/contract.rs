@@ -25,12 +25,11 @@ use crate::{
             embedding::{
                 RotaryDirection,
                 RotaryEmbeddingConfig,
-                TokenEmbeddingConfig,
             },
-            head::LmHeadConfig,
             mixers::GatedDeltaNetConfig,
             mlp::TransformerFeedForwardConfig,
             models::language_decoder::{
+                LmContractMeta,
                 LmDecoderMeta,
                 LmDecoderVariantConfig,
             },
@@ -52,6 +51,10 @@ use crate::{
         BunsenResult,
         ConstraintError,
         Rule,
+    },
+    ops::transformers::attention::{
+        KVCacheConfig,
+        KVCacheModel,
     },
 };
 
@@ -112,7 +115,7 @@ impl Qwen3_5SparseMoeConfig {
 /// norm (loaded as `1 + w`, the norms applying the gain as stored;
 /// [`zero_centered_norms`](Self::zero_centered_norms)).
 ///
-/// Implements [`LmDecoderMeta`].
+/// Implements [`LmDecoderMeta`] and [`LmContractMeta`].
 #[derive(Config, Debug)]
 pub struct Qwen3_5ContractConfig {
     /// The token count.
@@ -218,6 +221,11 @@ pub struct Qwen3_5ContractConfig {
     /// Qwen3.5 (its `SwiGLU` [`d_ff`](Self::d_ff) wide).
     #[config(default = "None")]
     pub moe: Option<Qwen3_5SparseMoeConfig>,
+
+    /// The positions the KV cache allocates up front: one growth chunk. A
+    /// caller that knows a decode's length sizes (and caps) the cache to it.
+    #[config(default = 1024)]
+    pub kv_cache_pre_size: usize,
 }
 
 impl LmDecoderMeta for Qwen3_5ContractConfig {
@@ -242,6 +250,45 @@ impl LmDecoderMeta for Qwen3_5ContractConfig {
     }
 }
 
+impl LmContractMeta for Qwen3_5ContractConfig {
+    fn tied_head(&self) -> bool {
+        self.tied_head
+    }
+
+    fn logits_dtype(&self) -> Option<FloatDType> {
+        self.logits_dtype
+    }
+
+    fn kv_cache_pre_size(&self) -> usize {
+        self.kv_cache_pre_size
+    }
+
+    /// The first `n` layers, their kinds stated.
+    fn truncate_layers(
+        mut self,
+        n: usize,
+    ) -> Self {
+        let kinds: Vec<Qwen3_5LayerKind> = (0..n).map(|i| self.layer_kind(i)).collect();
+        self.n_layers = n;
+        self.layer_kinds = kinds;
+        self
+    }
+}
+
+/// The cache a Qwen3.5 of this config decodes with, before it is built: the
+/// built model's, its structure's ([`LmDecoderVariantConfig`]'s): its
+/// full-attention layers', [`kv_cache_pre_size`](Qwen3_5ContractConfig::kv_cache_pre_size)
+/// positions up front, uncapped.
+///
+/// # Panics
+/// If the config does not lower ([`try_stack`](Qwen3_5ContractConfig::try_stack)'s
+/// errors).
+impl KVCacheModel for Qwen3_5ContractConfig {
+    fn kv_cache_config(&self) -> KVCacheConfig {
+        self.to_structure().kv_cache_config()
+    }
+}
+
 impl Qwen3_5ContractConfig {
     /// This config with its [`layer_kinds`](Self::layer_kinds) stated:
     /// every [`full_attention_interval`](Self::full_attention_interval)-th
@@ -249,24 +296,6 @@ impl Qwen3_5ContractConfig {
     pub fn with_every_nth_full(self) -> Self {
         let kinds = Self::every_nth_full(self.n_layers, self.full_attention_interval);
         self.with_layer_kinds(kinds)
-    }
-
-    /// This config's first `n` layers alone: a slice of the model, which
-    /// loads from the whole checkpoint (the later layers' tensors are never
-    /// read). What checks a model too large for a device on one: its first
-    /// layers' hidden states against `transformers`'.
-    ///
-    /// # Panics
-    /// If `n` is more than the layers.
-    pub fn first_layers(
-        mut self,
-        n: usize,
-    ) -> Self {
-        assert!(n <= self.n_layers, "{n} of {} layers", self.n_layers);
-        let kinds: Vec<Qwen3_5LayerKind> = (0..n).map(|i| self.layer_kind(i)).collect();
-        self.n_layers = n;
-        self.layer_kinds = kinds;
-        self
     }
 
     /// `n` layers, every `interval`-th full and the rest linear:
@@ -303,19 +332,6 @@ impl Qwen3_5ContractConfig {
     /// rounds it.
     pub fn rotary_dim(&self) -> usize {
         (self.head_dim as f64 * self.partial_rotary_factor) as usize
-    }
-
-    /// The token embedding.
-    pub fn embedding(&self) -> TokenEmbeddingConfig {
-        TokenEmbeddingConfig::new(self.n_vocab, self.d_model)
-    }
-
-    /// The output head: tied to the embedding or a projection of its own
-    /// (`tied_head`), its logits in `logits_dtype`.
-    pub fn head(&self) -> LmHeadConfig {
-        LmHeadConfig::new(self.d_model, self.n_vocab)
-            .with_tied(self.tied_head)
-            .with_logits_dtype(self.logits_dtype)
     }
 
     /// The rotary embedding: over the first [`rotary_dim`](Self::rotary_dim)
@@ -401,8 +417,11 @@ impl Qwen3_5ContractConfig {
     }
 }
 
-/// The language model: [`embedding`](Qwen3_5ContractConfig::embedding),
-/// [`head`](Qwen3_5ContractConfig::head) and [`try_stack`](Qwen3_5ContractConfig::try_stack).
+/// The language model: a [plain embedding](LmContractMeta::plain_embedding),
+/// the [head](LmContractMeta::lm_head) and
+/// [`try_stack`](Qwen3_5ContractConfig::try_stack), its KV cache
+/// [`kv_cache_pre_size`](Qwen3_5ContractConfig::kv_cache_pre_size) positions
+/// up front.
 ///
 /// # Errors
 /// As [`try_stack`](Qwen3_5ContractConfig::try_stack).
@@ -411,10 +430,11 @@ impl ToStructureConfig for Qwen3_5ContractConfig {
 
     fn try_to_structure(&self) -> BunsenResult<LmDecoderVariantConfig> {
         Ok(LmDecoderVariantConfig::new(
-            self.embedding(),
-            self.head(),
+            self.plain_embedding(),
+            self.lm_head(),
             self.try_stack()?.into(),
-        ))
+        )
+        .with_kv_cache_pre_size(self.kv_cache_pre_size))
     }
 }
 
@@ -493,6 +513,8 @@ mod tests {
             other => panic!("a linear layer is a DeltaNet: {other:?}"),
         }
         assert_eq!(model.rotary(5, &device).tables[0].cos.dims(), [1, 5, 1, 2]);
+        assert_eq!(config.kv_cache_config(), model.kv_cache_config());
+        assert_eq!(model.kv_cache_config().n_layers, 2, "the full layers'");
     }
 
     /// Without layer kinds, every fourth layer is full.

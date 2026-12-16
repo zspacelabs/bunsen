@@ -2,14 +2,17 @@
 //!
 //! [`SLICE_ROWS`]' checkpoints (72 GB in bf16 for `Qwen3.5-35B-A3B`) fit no
 //! 24 GB device, but their first layers do: the kit's config cut to them
-//! ([`Qwen3_5ContractConfig::first_layers`]) loads from the whole
+//! ([`LmContractMeta::first_layers`]) loads from the whole
 //! checkpoint, reading those layers' tensors alone, and its last layer's
 //! output is held to `transformers`' run of the same cut. In float32 on
 //! wgpu, one layer's packed `gate_up_proj` is 2 GiB, past one buffer, so the
 //! experts run in groups.
 
 use bunsen::{
-    blocks::transformers::mlp::TransformerFeedForward,
+    blocks::transformers::{
+        mlp::TransformerFeedForward,
+        models::language_decoder::LmContractMeta,
+    },
     burner::device::max_buffer_bytes,
     data::builds::CONFIG,
     kits::{

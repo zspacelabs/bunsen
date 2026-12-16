@@ -2,13 +2,16 @@
 //! first layers.
 //!
 //! The kit's config cut to [`SLICE_LAYERS`] layers
-//! ([`OlmoeContractConfig::first_layers`]) loads from the whole checkpoint,
+//! ([`LmContractMeta::first_layers`]) loads from the whole checkpoint,
 //! reading those layers' tensors alone, and its last layer's output is held
 //! to `transformers`' hidden states there. The whole model's bf16 decode is
 //! `tests/cuda_bf16.rs`'s.
 
 use bunsen::{
-    blocks::transformers::mlp::TransformerFeedForward,
+    blocks::transformers::{
+        mlp::TransformerFeedForward,
+        models::language_decoder::LmContractMeta,
+    },
     data::builds::CONFIG,
     kits::{
         language::generation::olmo::{

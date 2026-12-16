@@ -27,6 +27,7 @@ use crate::{
             },
             head::LmHeadConfig,
             models::language_decoder::{
+                LmContractMeta,
                 LmDecoderMeta,
                 LmDecoderVariantConfig,
             },
@@ -40,6 +41,10 @@ use crate::{
         BunsenResult,
         ConstraintError,
         Rule,
+    },
+    ops::transformers::attention::{
+        KVCacheConfig,
+        KVCacheModel,
     },
 };
 
@@ -72,7 +77,7 @@ pub enum GemmaLayerKind {
 /// the gain as stored), a `GeGLU`, the embedding scaled by `√d_model`, the
 /// head tied to it, attention's softmax and the logits in f32.
 ///
-/// Implements [`LmDecoderMeta`].
+/// Implements [`LmDecoderMeta`] and [`LmContractMeta`].
 #[derive(Config, Debug)]
 pub struct GemmaContractConfig {
     /// The token count.
@@ -184,6 +189,56 @@ impl LmDecoderMeta for GemmaContractConfig {
     }
 }
 
+impl LmContractMeta for GemmaContractConfig {
+    /// Always: every generation ties its head to the embedding.
+    fn tied_head(&self) -> bool {
+        true
+    }
+
+    fn logits_dtype(&self) -> Option<FloatDType> {
+        self.logits_dtype
+    }
+
+    fn kv_cache_pre_size(&self) -> usize {
+        self.kv_cache_pre_size
+    }
+
+    /// The first `n` layers, and the first `n` of the
+    /// [`layer_kinds`](GemmaContractConfig::layer_kinds) where it states them.
+    fn truncate_layers(
+        mut self,
+        n: usize,
+    ) -> Self {
+        self.n_layers = n;
+        self.layer_kinds.truncate(n);
+        self
+    }
+
+    /// The head: tied to the embedding, its logits soft-capped by
+    /// [`final_softcap`](GemmaContractConfig::final_softcap) and in
+    /// [`logits_dtype`](GemmaContractConfig::logits_dtype).
+    fn lm_head(&self) -> LmHeadConfig {
+        LmHeadConfig::new(self.d_model, self.n_vocab)
+            .with_softcap(self.final_softcap)
+            .with_logits_dtype(self.logits_dtype)
+    }
+}
+
+/// The cache a Gemma of this config decodes with, before it is built: the
+/// built model's, its structure's ([`LmDecoderVariantConfig`]'s): its KV
+/// heads, head width and layer count, the sliding layers keeping only their
+/// window, [`kv_cache_pre_size`](GemmaContractConfig::kv_cache_pre_size)
+/// positions up front, uncapped.
+///
+/// # Panics
+/// If the config does not lower ([`try_stack`](GemmaContractConfig::try_stack)'s
+/// errors).
+impl KVCacheModel for GemmaContractConfig {
+    fn kv_cache_config(&self) -> KVCacheConfig {
+        self.to_structure().kv_cache_config()
+    }
+}
+
 impl GemmaContractConfig {
     /// `n` layers, every `full_every`-th full and the rest sliding:
     /// `transformers`' pattern, from layer `full_every - 1`.
@@ -215,16 +270,8 @@ impl GemmaContractConfig {
 
     /// The token embedding: scaled by `√d_model`.
     pub fn embedding(&self) -> TokenEmbeddingConfig {
-        TokenEmbeddingConfig::new(self.n_vocab, self.d_model)
+        self.plain_embedding()
             .with_scale(Some((self.d_model as f64).sqrt()))
-    }
-
-    /// The head: tied to the embedding, its logits soft-capped by
-    /// `final_softcap` and in `logits_dtype`.
-    pub fn head(&self) -> LmHeadConfig {
-        LmHeadConfig::new(self.d_model, self.n_vocab)
-            .with_softcap(self.final_softcap)
-            .with_logits_dtype(self.logits_dtype)
     }
 
     /// A layer of `kind`.
@@ -321,7 +368,8 @@ impl GemmaContractConfig {
 }
 
 /// The language model: [`embedding`](GemmaContractConfig::embedding),
-/// [`head`](GemmaContractConfig::head) and [`try_stack`](GemmaContractConfig::try_stack), its KV
+/// the [head](LmContractMeta::lm_head) and
+/// [`try_stack`](GemmaContractConfig::try_stack), its KV
 /// cache [`kv_cache_pre_size`](GemmaContractConfig::kv_cache_pre_size) positions up
 /// front.
 ///
@@ -332,7 +380,7 @@ impl ToStructureConfig for GemmaContractConfig {
 
     fn try_to_structure(&self) -> BunsenResult<LmDecoderVariantConfig> {
         Ok(
-            LmDecoderVariantConfig::new(self.embedding(), self.head(), self.try_stack()?.into())
+            LmDecoderVariantConfig::new(self.embedding(), self.lm_head(), self.try_stack()?.into())
                 .with_kv_cache_pre_size(self.kv_cache_pre_size),
         )
     }
@@ -346,7 +394,6 @@ mod tests {
     use crate::{
         blocks::transformers::models::language_decoder::LmDecoderModel,
         burner::module::ModuleInit,
-        ops::transformers::attention::KVCacheModel,
         support::testing::cpu_device,
     };
 
@@ -402,8 +449,8 @@ mod tests {
         assert!(model.decoder.head.proj.is_none(), "tied");
     }
 
-    /// The model's KV cache windows the sliding layers and grows by one chunk,
-    /// unless pre-sized.
+    /// The model's KV cache, the config's too, windows the sliding layers and
+    /// grows by one chunk, unless pre-sized; a slice keeps its layers' kinds.
     #[test]
     #[serial]
     fn test_the_kv_cache_config() {
@@ -415,9 +462,15 @@ mod tests {
             [Some(4), None, Some(4)]
         );
         assert_eq!(model.kv_cache_config().seq_len, 1024, "one growth chunk");
+        assert_eq!(config.kv_cache_config(), model.kv_cache_config());
 
-        let sized: LmDecoderModel = config.with_kv_cache_pre_size(64).init(&device);
+        let sized: LmDecoderModel = config.clone().with_kv_cache_pre_size(64).init(&device);
         assert_eq!(sized.kv_cache_config().seq_len, 64);
+
+        assert_eq!(
+            config.first_layers(2).kv_cache_config().layer_windows,
+            [Some(4), None]
+        );
     }
 
     /// A config whose kinds do not cover the layers, or whose sliding layers
