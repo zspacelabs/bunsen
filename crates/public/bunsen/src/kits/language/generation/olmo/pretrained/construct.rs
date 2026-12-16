@@ -1,7 +1,11 @@
 //! # Constructing an `OLMo` pretrained
 use super::{
     CHECKPOINT,
+    DEFAULT_OLMICRO_MODEL,
+    DEFAULT_OLMOE_MODEL,
+    OLMICRO_CATALOG_CONTRACT,
     OLMO_KIT,
+    OLMOE_CATALOG_CONTRACT,
 };
 use crate::{
     blocks::transformers::models::language_decoder::LmDecoderModel,
@@ -51,7 +55,9 @@ pub struct OlmicroConstructConfig;
 impl TransformersLmDecoderKit for OlmicroConstructConfig {
     type Config = OlmicroContractConfig;
 
+    const CATALOG_CONTRACT: &'static str = OLMICRO_CATALOG_CONTRACT;
     const CHECKPOINT: &'static str = CHECKPOINT;
+    const DEFAULT_MODEL: &'static str = DEFAULT_OLMICRO_MODEL;
     const KIT: &'static str = OLMO_KIT;
     const NAME: &'static str = "Olmicro";
 
@@ -92,7 +98,9 @@ pub struct OlmoeConstructConfig;
 impl TransformersLmDecoderKit for OlmoeConstructConfig {
     type Config = OlmoeContractConfig;
 
+    const CATALOG_CONTRACT: &'static str = OLMOE_CATALOG_CONTRACT;
     const CHECKPOINT: &'static str = CHECKPOINT;
+    const DEFAULT_MODEL: &'static str = DEFAULT_OLMOE_MODEL;
     const KIT: &'static str = OLMO_KIT;
     const NAME: &'static str = "OLMoE";
 

@@ -359,6 +359,29 @@ pub mod testing {
         walk("", catalog.contracts.as_deref().unwrap_or(&[]), &mut lines);
         lines
     }
+
+    /// Asserts that the contract `name` of `yaml` (a kit's `contract.yml`)
+    /// has exactly `slots`, in order: its [`contract_lines`] without the
+    /// `{name}: ` they open with (`checkpoint [safetensors,
+    /// safetensors-index]`). The lines of the file's other contracts are
+    /// not held.
+    ///
+    /// # Panics
+    /// When the slots differ, or the file has no contract `name`.
+    #[track_caller]
+    pub fn assert_contract_slots(
+        yaml: &'static str,
+        name: &str,
+        slots: &[String],
+    ) {
+        let opening = format!("{name}: ");
+        let found: Vec<String> = contract_lines(yaml)
+            .into_iter()
+            .filter_map(|line| line.strip_prefix(&opening).map(ToString::to_string))
+            .collect();
+        assert!(!found.is_empty(), "no contract `{name}`");
+        assert_eq!(found, slots, "`{name}`'s slots");
+    }
 }
 
 #[cfg(test)]

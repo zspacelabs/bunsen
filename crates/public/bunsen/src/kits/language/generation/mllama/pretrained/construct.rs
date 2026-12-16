@@ -6,6 +6,8 @@ use burn::{
 
 use super::{
     CHECKPOINT,
+    DEFAULT_MLLAMA_MODEL,
+    MLLAMA_CATALOG_CONTRACT,
     MLLAMA_KIT,
 };
 pub use crate::kits::support::construct::{
@@ -57,7 +59,9 @@ impl TransformersLmKit for MllamaConstructConfig {
     type Config = MllamaConfig;
     type Model = Mllama;
 
+    const CATALOG_CONTRACT: &'static str = MLLAMA_CATALOG_CONTRACT;
     const CHECKPOINT: &'static str = CHECKPOINT;
+    const DEFAULT_MODEL: &'static str = DEFAULT_MLLAMA_MODEL;
     const KIT: &'static str = MLLAMA_KIT;
     const NAME: &'static str = "Mllama";
 

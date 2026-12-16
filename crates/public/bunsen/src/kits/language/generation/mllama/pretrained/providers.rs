@@ -8,6 +8,10 @@ use crate::{
         BuildProvider,
     },
     errors::BunsenResult,
+    kits::support::pretrained::{
+        default_lm_factory,
+        default_lm_providers,
+    },
 };
 
 /// The Mllama kit's name: its rows' `kit` tag.
@@ -31,39 +35,54 @@ pub const MLLAMA_CATALOG_CONTRACT: &str = "mllama-lm";
 pub const DEFAULT_MLLAMA_MODEL: &str = "meta/llama/llama-3.2-11b-vision-instruct";
 
 /// Mllama's compiled-in providers: the catalog provider, over
-/// the builds of the kit's contract in the process catalog.
+/// the builds of the kit's contract in the process catalog
+/// ([`default_lm_providers`] of [`MllamaConstructConfig`]).
 pub fn default_mllama_providers() -> Vec<Arc<dyn BuildProvider>> {
-    vec![Arc::new(
-        crate::data::catalog::ProcessCatalog::expect_provider(MLLAMA_CATALOG_CONTRACT),
-    )]
+    default_lm_providers::<MllamaConstructConfig>()
 }
 
 /// Mllama's factory over [`default_mllama_providers`], building through
-/// [`MllamaConstructConfig`].
+/// [`MllamaConstructConfig`]: [`default_lm_factory`] of it.
 ///
 /// # Errors
 /// As [`BuildFactory::with_providers`], if two of the defaults share a
 /// name, which the tests pin they do not.
 pub fn default_mllama_factory() -> BunsenResult<BuildFactory<MllamaConstructConfig>> {
-    BuildFactory::new().with_providers(default_mllama_providers())
+    default_lm_factory::<MllamaConstructConfig>()
 }
 
 #[cfg(test)]
 mod tests {
-    use pretty_assertions::assert_eq;
-
     use super::*;
     use crate::{
-        data::builds::CONFIG,
-        kits::{
-            language::generation::mllama::{
-                interop::transformers::mllama_config_from_str,
-                pretrained::PREPROCESSOR_CONFIG,
+        data::{
+            builds::{
+                CONFIG,
+                GENERATION_CONFIG_JSON,
+                TOKENIZER_CONFIG_JSON,
+                TOKENIZER_JSON,
             },
-            support::construct::{
-                GENERATION_CONFIG,
-                TOKENIZER,
-                TOKENIZER_CONFIG,
+            resources::{
+                JSON,
+                SAFETENSORS,
+                SAFETENSORS_INDEX,
+            },
+        },
+        kits::{
+            language::generation::mllama::pretrained::PREPROCESSOR_CONFIG,
+            support::{
+                construct::{
+                    GENERATION_CONFIG,
+                    TOKENIZER,
+                    TOKENIZER_CONFIG,
+                },
+                pretrained::{
+                    catalog_contracts::testing::assert_contract_slots,
+                    testing::{
+                        assert_committed_configs,
+                        assert_lm_rows,
+                    },
+                },
             },
         },
         support::testing::testdata,
@@ -75,20 +94,13 @@ mod tests {
     const NAMES: [&str; 2] = ["llama-3.2-11b-vision", "llama-3.2-11b-vision-instruct"];
 
     /// The factory lists every row, catalog first; every file of every row is
-    /// pinned to one URL; the default is the Instruct row.
+    /// pinned to one URL; the default is one of the rows.
     #[test]
     fn test_rows_are_pinned() {
-        let factory = default_mllama_factory().unwrap();
-        crate::kits::support::pretrained::testing::assert_catalog_provider(&factory);
-        assert_eq!(
-            factory.ids(),
-            NAMES
-                .iter()
-                .map(|n| format!("catalog:meta/llama/{n}"))
-                .collect::<Vec<_>>()
-        );
-        crate::kits::support::pretrained::testing::assert_rows_pinned(
-            &factory,
+        assert_lm_rows(
+            &default_mllama_factory().unwrap(),
+            "meta/llama",
+            &NAMES,
             &[
                 CONFIG,
                 TOKENIZER,
@@ -98,60 +110,34 @@ mod tests {
             ],
             None,
         );
-        assert_eq!(
-            factory.lookup(DEFAULT_MLLAMA_MODEL).unwrap().1.name,
-            "meta/llama/llama-3.2-11b-vision-instruct"
-        );
     }
 
     /// Each row's `config.json`, committed under `testdata/mllama/` at the
     /// row's digest, is the pinned one and reads as the kit's config.
     #[test]
     fn test_the_committed_configs_are_the_pinned_ones() {
-        let factory = default_mllama_factory().unwrap();
-        for name in NAMES {
-            let (_, row) = factory.lookup(name).unwrap();
-            let map = &row.resource_set();
-            let path = testdata!(format!("mllama/{name}.config.json"));
-            assert_eq!(
-                Some(crate::data::cache::sha256_of(std::path::Path::new(&path)).unwrap()),
-                map.get(CONFIG).unwrap().sha256,
-                "{name}: the committed config.json is the pinned one"
-            );
-            mllama_config_from_str(&std::fs::read_to_string(&path).unwrap())
-                .unwrap_or_else(|e| panic!("{name}: {e}"));
-        }
+        assert_committed_configs(
+            &default_mllama_factory().unwrap(),
+            &NAMES,
+            &testdata!("mllama"),
+        );
     }
 
     /// `contract.yml` loads as a base catalog's contracts, and its slots are
     /// the resource keys the loader reads, of the kinds it reads them as.
     #[test]
     fn test_the_contract_is_the_loaders() {
-        use crate::{
-            data::{
-                builds::{
-                    GENERATION_CONFIG_JSON,
-                    TOKENIZER_CONFIG_JSON,
-                    TOKENIZER_JSON,
-                },
-                resources::{
-                    JSON,
-                    SAFETENSORS,
-                    SAFETENSORS_INDEX,
-                },
-            },
-            kits::support::pretrained::catalog_contracts::testing::contract_lines,
-        };
-        assert_eq!(
-            contract_lines(MLLAMA_CONTRACT),
-            [
-                format!("mllama-lm: {CHECKPOINT} [{SAFETENSORS}, {SAFETENSORS_INDEX}]"),
-                format!("mllama-lm: {CONFIG} [{JSON}]"),
-                format!("mllama-lm: {GENERATION_CONFIG} [{GENERATION_CONFIG_JSON}]"),
-                format!("mllama-lm: {PREPROCESSOR_CONFIG} [{JSON}]"),
-                format!("mllama-lm: {TOKENIZER} [{TOKENIZER_JSON}]"),
-                format!("mllama-lm: {TOKENIZER_CONFIG} [{TOKENIZER_CONFIG_JSON}]"),
-            ]
+        assert_contract_slots(
+            MLLAMA_CONTRACT,
+            MLLAMA_CATALOG_CONTRACT,
+            &[
+                format!("{CHECKPOINT} [{SAFETENSORS}, {SAFETENSORS_INDEX}]"),
+                format!("{CONFIG} [{JSON}]"),
+                format!("{GENERATION_CONFIG} [{GENERATION_CONFIG_JSON}]"),
+                format!("{PREPROCESSOR_CONFIG} [{JSON}]"),
+                format!("{TOKENIZER} [{TOKENIZER_JSON}]"),
+                format!("{TOKENIZER_CONFIG} [{TOKENIZER_CONFIG_JSON}]"),
+            ],
         );
     }
 }

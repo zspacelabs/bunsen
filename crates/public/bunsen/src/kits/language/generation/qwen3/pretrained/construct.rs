@@ -1,6 +1,8 @@
 //! # Constructing a Qwen3 pretrained
 use super::{
     CHECKPOINT,
+    DEFAULT_QWEN3_MODEL,
+    QWEN3_CATALOG_CONTRACT,
     QWEN3_KIT,
 };
 use crate::{
@@ -43,7 +45,9 @@ pub struct Qwen3ConstructConfig;
 impl TransformersLmDecoderKit for Qwen3ConstructConfig {
     type Config = Qwen3ContractConfig;
 
+    const CATALOG_CONTRACT: &'static str = QWEN3_CATALOG_CONTRACT;
     const CHECKPOINT: &'static str = CHECKPOINT;
+    const DEFAULT_MODEL: &'static str = DEFAULT_QWEN3_MODEL;
     const KIT: &'static str = QWEN3_KIT;
     const NAME: &'static str = "Qwen3";
 

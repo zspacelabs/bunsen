@@ -11,6 +11,10 @@ use crate::{
         BuildProvider,
     },
     errors::BunsenResult,
+    kits::support::pretrained::{
+        default_lm_factory,
+        default_lm_providers,
+    },
 };
 
 /// The `OLMo` kit's name: its rows' `kit` tag.
@@ -40,21 +44,21 @@ pub const OLMICRO_CATALOG_CONTRACT: &str = "olmicro-lm";
 pub const DEFAULT_OLMICRO_MODEL: &str = "allenai/olmicro/olmicro-275m-base";
 
 /// The `OLMo` kit's compiled-in Olmicro providers: the catalog provider, over
-/// the builds of the kit's contract in the process catalog.
+/// the builds of the kit's contract in the process catalog
+/// ([`default_lm_providers`] of [`OlmicroConstructConfig`]).
 pub fn default_olmicro_providers() -> Vec<Arc<dyn BuildProvider>> {
-    vec![Arc::new(
-        crate::data::catalog::ProcessCatalog::expect_provider(OLMICRO_CATALOG_CONTRACT),
-    )]
+    default_lm_providers::<OlmicroConstructConfig>()
 }
 
 /// The `OLMo` kit's Olmicro factory over [`default_olmicro_providers`],
-/// building through [`OlmicroConstructConfig`].
+/// building through [`OlmicroConstructConfig`]: [`default_lm_factory`] of
+/// it.
 ///
 /// # Errors
 /// As [`BuildFactory::with_providers`], if two of the defaults share a
 /// name, which the tests pin they do not.
 pub fn default_olmicro_factory() -> BunsenResult<BuildFactory<OlmicroConstructConfig>> {
-    BuildFactory::new().with_providers(default_olmicro_providers())
+    default_lm_factory::<OlmicroConstructConfig>()
 }
 
 /// The contract the kit's `OLMoE` loader implements, by its name in the
@@ -67,34 +71,46 @@ pub const OLMOE_CATALOG_CONTRACT: &str = "olmoe-lm";
 pub const DEFAULT_OLMOE_MODEL: &str = "allenai/olmoe/olmoe-1b-7b-0125-instruct";
 
 /// The `OLMo` kit's compiled-in `OLMoE` providers: the catalog provider, over
-/// the builds of the kit's contract in the process catalog.
+/// the builds of the kit's contract in the process catalog
+/// ([`default_lm_providers`] of [`OlmoeConstructConfig`]).
 pub fn default_olmoe_providers() -> Vec<Arc<dyn BuildProvider>> {
-    vec![Arc::new(
-        crate::data::catalog::ProcessCatalog::expect_provider(OLMOE_CATALOG_CONTRACT),
-    )]
+    default_lm_providers::<OlmoeConstructConfig>()
 }
 
 /// The `OLMo` kit's `OLMoE` factory over [`default_olmoe_providers`],
-/// building through [`OlmoeConstructConfig`].
+/// building through [`OlmoeConstructConfig`]: [`default_lm_factory`] of it.
 ///
 /// # Errors
 /// As [`BuildFactory::with_providers`], if two of the defaults share a
 /// name, which the tests pin they do not.
 pub fn default_olmoe_factory() -> BunsenResult<BuildFactory<OlmoeConstructConfig>> {
-    BuildFactory::new().with_providers(default_olmoe_providers())
+    default_lm_factory::<OlmoeConstructConfig>()
 }
 
 #[cfg(test)]
 mod tests {
-    use pretty_assertions::assert_eq;
-
     use super::*;
     use crate::{
-        data::builds::CONFIG,
-        kits::support::construct::{
-            GENERATION_CONFIG,
-            TOKENIZER,
-            TOKENIZER_CONFIG,
+        data::{
+            builds::CONFIG,
+            resources::{
+                SAFETENSORS,
+                SAFETENSORS_INDEX,
+            },
+        },
+        kits::support::{
+            construct::{
+                GENERATION_CONFIG,
+                TOKENIZER,
+                TOKENIZER_CONFIG,
+            },
+            pretrained::{
+                catalog_contracts::testing::{
+                    assert_contract_slots,
+                    contract_lines,
+                },
+                testing::assert_lm_rows,
+            },
         },
     };
 
@@ -103,32 +119,20 @@ mod tests {
     /// training checkpoints as revisions.
     #[test]
     fn test_rows_are_pinned() {
-        let factory = default_olmicro_factory().unwrap();
-        crate::kits::support::pretrained::testing::assert_catalog_provider(&factory);
         // The builds of the built-in catalog's `olmo.yml` (from
         // `validation/catalog_builder/probe_contracts/olmo.yml`).
-        let names = [
-            "olmicro-275m-base",
-            "olmicro-450m-base",
-            "olmicro-810m-base",
-            "olmicro-1.4b-base",
-            "olmicro-2.7b-base",
-        ];
-        assert_eq!(
-            factory.ids(),
-            names
-                .iter()
-                .map(|n| format!("catalog:allenai/olmicro/{n}"))
-                .collect::<Vec<_>>()
-        );
-        crate::kits::support::pretrained::testing::assert_rows_pinned(
-            &factory,
+        assert_lm_rows(
+            &default_olmicro_factory().unwrap(),
+            "allenai/olmicro",
+            &[
+                "olmicro-275m-base",
+                "olmicro-450m-base",
+                "olmicro-810m-base",
+                "olmicro-1.4b-base",
+                "olmicro-2.7b-base",
+            ],
             &[CONFIG, TOKENIZER, TOKENIZER_CONFIG, CHECKPOINT],
             Some("/allenai/olmicro-"),
-        );
-        assert_eq!(
-            factory.lookup(DEFAULT_OLMICRO_MODEL).unwrap().1.name,
-            "allenai/olmicro/olmicro-275m-base"
         );
     }
 
@@ -137,58 +141,56 @@ mod tests {
     /// checkpoint's shards.
     #[test]
     fn test_olmoe_rows_are_pinned() {
-        let factory = default_olmoe_factory().unwrap();
-        crate::kits::support::pretrained::testing::assert_catalog_provider(&factory);
-        let names = [
-            "olmoe-1b-7b-0924",
-            "olmoe-1b-7b-0924-sft",
-            "olmoe-1b-7b-0924-instruct",
-            "olmoe-1b-7b-0125",
-            "olmoe-1b-7b-0125-dpo",
-            "olmoe-1b-7b-0125-instruct",
-        ];
-        assert_eq!(
-            factory.ids(),
-            names
-                .iter()
-                .map(|n| format!("catalog:allenai/olmoe/{n}"))
-                .collect::<Vec<_>>()
-        );
-        crate::kits::support::pretrained::testing::assert_rows_pinned(
-            &factory,
+        assert_lm_rows(
+            &default_olmoe_factory().unwrap(),
+            "allenai/olmoe",
+            &[
+                "olmoe-1b-7b-0924",
+                "olmoe-1b-7b-0924-sft",
+                "olmoe-1b-7b-0924-instruct",
+                "olmoe-1b-7b-0125",
+                "olmoe-1b-7b-0125-dpo",
+                "olmoe-1b-7b-0125-instruct",
+            ],
             &[CONFIG, TOKENIZER, TOKENIZER_CONFIG, GENERATION_CONFIG],
             Some("/allenai/OLMoE-1B-7B-"),
         );
-        assert_eq!(
-            factory.lookup(DEFAULT_OLMOE_MODEL).unwrap().1.name,
-            DEFAULT_OLMOE_MODEL
-        );
     }
 
-    /// `contract.yml` loads as a base catalog's contracts, and its slots are
-    /// the resource keys the loaders read, of the kinds they read them as.
+    /// `contract.yml` loads as a base catalog's contracts, two of them, and
+    /// each one's slots are the resource keys its loader reads, of the kinds
+    /// it reads them as.
     #[test]
     fn test_the_contract_is_the_loaders() {
-        use crate::{
-            data::resources::{
-                SAFETENSORS,
-                SAFETENSORS_INDEX,
-            },
-            kits::support::pretrained::catalog_contracts::testing::contract_lines,
-        };
+        let checkpoint = format!("{CHECKPOINT} [{SAFETENSORS}, {SAFETENSORS_INDEX}]");
+        let config = format!("{CONFIG} [json]");
+        let tokenizer = format!("{TOKENIZER} [{TOKENIZER_JSON}]");
+        let tokenizer_config = format!("{TOKENIZER_CONFIG} [{TOKENIZER_CONFIG_JSON}]");
+        assert_contract_slots(
+            OLMO_CONTRACT,
+            OLMICRO_CATALOG_CONTRACT,
+            &[
+                checkpoint.clone(),
+                config.clone(),
+                tokenizer.clone(),
+                tokenizer_config.clone(),
+            ],
+        );
+        assert_contract_slots(
+            OLMO_CONTRACT,
+            OLMOE_CATALOG_CONTRACT,
+            &[
+                checkpoint,
+                config,
+                format!("{GENERATION_CONFIG} [{GENERATION_CONFIG_JSON}]"),
+                tokenizer,
+                tokenizer_config,
+            ],
+        );
         assert_eq!(
-            contract_lines(OLMO_CONTRACT),
-            [
-                format!("olmicro-lm: {CHECKPOINT} [{SAFETENSORS}, {SAFETENSORS_INDEX}]"),
-                format!("olmicro-lm: {CONFIG} [json]"),
-                format!("olmicro-lm: {TOKENIZER} [{TOKENIZER_JSON}]"),
-                format!("olmicro-lm: {TOKENIZER_CONFIG} [{TOKENIZER_CONFIG_JSON}]"),
-                format!("olmoe-lm: {CHECKPOINT} [{SAFETENSORS}, {SAFETENSORS_INDEX}]"),
-                format!("olmoe-lm: {CONFIG} [json]"),
-                format!("olmoe-lm: {GENERATION_CONFIG} [{GENERATION_CONFIG_JSON}]"),
-                format!("olmoe-lm: {TOKENIZER} [{TOKENIZER_JSON}]"),
-                format!("olmoe-lm: {TOKENIZER_CONFIG} [{TOKENIZER_CONFIG_JSON}]"),
-            ]
+            contract_lines(OLMO_CONTRACT).len(),
+            9,
+            "the two contracts' slots"
         );
     }
 }
