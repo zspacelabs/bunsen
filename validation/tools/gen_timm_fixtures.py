@@ -33,34 +33,17 @@ import io
 import json
 import pathlib
 import sys
-import tarfile
 
-import PIL
-import timm
-import torch
-from PIL import Image
-from safetensors.torch import save_file
-from timm.data.transforms_factory import transforms_imagenet_eval
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
+import PIL  # noqa: E402
+import timm  # noqa: E402
+import torch  # noqa: E402
+from PIL import Image  # noqa: E402
+from safetensors.torch import save_file  # noqa: E402
+from timm.data.transforms_factory import transforms_imagenet_eval  # noqa: E402
 
-def first_samples(shard: str, n: int) -> list:
-    """The first `n` samples of a webdataset shard: `(key, jpeg bytes, class)`, in tar order."""
-    samples: dict = {}
-    order: list = []
-    with tarfile.open(shard) as tar:
-        for member in tar:
-            if not member.isfile():
-                continue
-            key, _, field = member.name.rpartition("/")[2].partition(".")
-            if field not in ("jpg", "cls"):
-                continue
-            if key not in samples:
-                if len(order) == n:
-                    break
-                order.append(key)
-                samples[key] = {}
-            samples[key][field] = tar.extractfile(member).read()
-    return [(k, samples[k]["jpg"], int(samples[k]["cls"].decode().strip())) for k in order]
+from webdataset_shard import first_samples  # noqa: E402
 
 
 def eval_transform(t: dict):

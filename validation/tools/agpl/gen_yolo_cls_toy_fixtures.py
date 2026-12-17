@@ -49,6 +49,7 @@ import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import torch  # noqa: E402
 from ultralytics.nn.tasks import ClassificationModel  # noqa: E402
@@ -61,6 +62,7 @@ from toy_fixture import (  # noqa: E402
     io_tensors,
     write,
 )
+from ultralytics_plan import norm_names  # noqa: E402
 
 OUT = TESTDATA / "yolo"
 
@@ -119,15 +121,6 @@ def config(table: list, scale: list, size: str) -> dict:
         "backbone": table,
         "head": [[-1, 1, "Classify", ["nc"]]],
     }
-
-
-def norm_names(model: torch.nn.Module) -> set:
-    """The parameter names of the model's batch norms."""
-    names = set()
-    for prefix, module in model.named_modules():
-        if isinstance(module, torch.nn.BatchNorm2d):
-            names.update(f"{prefix}.{name}" for name, _ in module.named_parameters())
-    return names
 
 
 def main() -> None:

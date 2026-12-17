@@ -70,19 +70,23 @@ OpenCV 5.1.0, safetensors 0.8.0. The package's analytics are off (`yolo settings
 sync=False`).
 """
 
-import hashlib
 import json
 import pathlib
 import sys
 
-import cv2
-import numpy as np
-import torch
-import ultralytics
-from safetensors.torch import save_file
-from ultralytics import YOLO
-from ultralytics.utils import nms, ops
-from ultralytics.utils.patches import imread
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+import numpy as np  # noqa: E402
+import torch  # noqa: E402
+from ultralytics.utils import nms, ops  # noqa: E402
+
+from ultralytics_plan import (  # noqa: E402
+    PhotoPlan,
+    check_transform,
+    class_names,
+    load_net,
+    norm_facts,
+)
 
 # How many points of each photo's decoded predictions a fixture keeps: the best.
 TOP_K = 32
@@ -101,35 +105,16 @@ STATED = {
 PAD_FILL = 114 / 255
 
 
-def check_transform(t: dict) -> None:
-    """Refuses a plan transform other than the one bunsen states for the predictor's."""
-    stated = {k: t.get(k) for k in STATED}
-    fill = t.get("pad_fill") or []
-    if stated != STATED or len(fill) != 3 or any(abs(v - PAD_FILL) > 1e-7 for v in fill):
-        raise SystemExit(f"not the package's detection transform: {t}")
-
-
 def facts(net: torch.nn.Module) -> dict:
     """The release file's facts its tensors don't carry: its class names, its head's bins,
-    classes and strides, its batch norms' epsilons and its activations' kinds (each as the
-    sorted set of what the model holds)."""
+    classes and strides, and its norms' and activations' (`norm_facts`)."""
     head = net.model[-1]
-    eps = sorted({m.eps for m in net.modules() if isinstance(m, torch.nn.BatchNorm2d)})
-    acts = sorted(
-        {
-            type(m.act).__name__
-            for m in net.modules()
-            if isinstance(getattr(m, "act", None), torch.nn.Module)
-        }
-    )
-    names = net.names
     return {
-        "names": json.dumps([names[i] for i in range(len(names))]),
+        "names": class_names(net),
         "bins": str(head.reg_max),
         "classes": str(head.nc),
         "strides": json.dumps([int(s) for s in head.stride.tolist()]),
-        "norm_eps": json.dumps(eps),
-        "acts": json.dumps(acts),
+        **norm_facts(net),
     }
 
 
@@ -181,57 +166,17 @@ def mask_records(prefix: str, stem: str, masks: torch.Tensor) -> dict:
     }
 
 
-def sha256(t: torch.Tensor) -> str:
-    return hashlib.sha256(t.contiguous().numpy().tobytes()).hexdigest()
-
-
 def main(plan_path: str) -> None:
-    plan = json.loads(pathlib.Path(plan_path).read_text())
-    photos = plan["images"]
-    for photo in photos:
-        data = pathlib.Path(photo["path"]).read_bytes()
-        if hashlib.sha256(data).hexdigest() != photo["sha256"]:
-            raise SystemExit(f"{photo['path']}: not the committed photo")
-    sources = {p["stem"]: imread(p["path"]) for p in photos}
-    versions = {
-        "ultralytics": ultralytics.__version__,
-        "torch": torch.__version__,
-        "opencv": cv2.__version__,
-    }
-
-    inputs: dict = {}
-    for row in plan["rows"]:
-        check_transform(row["transform"])
-        model = YOLO(row["checkpoint"])
-        first = photos[0]["stem"]
-        model.predict(sources[first], verbose=False)
-        predictor = model.predictor
+    plan = PhotoPlan(plan_path)
+    sources = plan.sources
+    for row in plan.rows:
+        check_transform(row["transform"], STATED, "detection", pad_fill=PAD_FILL)
+        model, predictor, batch = plan.reference_inputs(row)
         args = {k: getattr(predictor.args, k) for k in ("imgsz", "conf", "iou", "max_det")}
         args["agnostic_nms"] = bool(predictor.args.agnostic_nms)
         args["rect"] = bool(getattr(predictor.args, "rect", True))
-        batch = {
-            stem: predictor.preprocess([bgr]).to(torch.float32).cpu().contiguous()
-            for stem, bgr in sources.items()
-        }
-        key = row["input_key"]
-        if key in inputs:
-            for stem, t in batch.items():
-                assert torch.equal(t, inputs[key][0][stem]), (row["row"], stem)
-        else:
-            path = pathlib.Path(row["inputs"])
-            path.parent.mkdir(parents=True, exist_ok=True)
-            save_file(
-                {f"input_{s}": t for s, t in batch.items()},
-                str(path),
-                metadata={"input_key": key, **versions},
-            )
-            inputs[key] = (batch, {s: sha256(t) for s, t in batch.items()})
-            print("inputs", key, {s: tuple(t.shape) for s, t in batch.items()}, path)
 
-        # The release file is a pickled module: it needs the full unpickler. The files are the
-        # release's own, pinned by digest in the catalog and checked by bunsen's cache.
-        checkpoint = torch.load(row["checkpoint"], map_location="cpu", weights_only=False)
-        net = checkpoint["model"].to(torch.float64).eval()
+        checkpoint, net = load_net(row)
         head = net.model[-1]
         # A detector with a second tower copy (YOLO26's): its fixture follows bunsen's default
         # mode, top-k on the second copy; its suppression on the first is checked beside it.
@@ -327,35 +272,15 @@ def main(plan_path: str) -> None:
             [result] = model.predict(sources[stem], verbose=False)
             assert len(result.boxes) == len(kept), (row["row"], stem, len(result.boxes))
 
-        tensors = {
-            k: (v if v.dtype in (torch.int64, torch.uint8) else v.to(torch.float32)).contiguous()
-            for k, v in tensors.items()
-        }
-        batch_shas = inputs[key][1]
         metadata = {
-            "row": row["row"],
-            "input_key": key,
-            "input_sha256": json.dumps(batch_shas, sort_keys=True),
-            "input_hw": json.dumps({s: list(t.shape[2:]) for s, t in batch.items()}),
-            "photos": json.dumps(
-                [
-                    {"stem": p["stem"], "sha256": p["sha256"],
-                     "source_hw": list(sources[p["stem"]].shape[:2])}
-                    for p in photos
-                ]
-            ),
-            "predictor": json.dumps(args),
+            **plan.metadata(row, batch, checkpoint, args),
             "top_k": str(TOP_K),
             "modes": json.dumps(["top-k", "suppression"] if two_copies else ["suppression"]),
-            "saved_by": str(checkpoint.get("version")),
             # A segmenter's mask coefficients; a detector's fixture has no entry.
             **({"masks": str(int(head.nm))} if segments else {}),
             **facts(net),
-            **versions,
         }
-        path = pathlib.Path(row["fixture"])
-        path.parent.mkdir(parents=True, exist_ok=True)
-        save_file(tensors, str(path), metadata=metadata)
+        path = plan.save_fixture(row, tensors, metadata)
         print(row["row"], path.name, "eps", metadata["norm_eps"], "acts", metadata["acts"])
         for stem, dets in found.items():
             print("  ", stem, dets)

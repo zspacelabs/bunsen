@@ -3,21 +3,21 @@
 depth:
   depth f16 map:
     Cuda f16:
-      used: 0.06432
+      used: 0.3592
       relative: 0.06
       absolute: 0.0
-      max_abs: 0.0707
-      row: ultralytics/yolo26n-depth
-      test: f16::yolo26n_depth
+      max_abs: 0.001914
+      row: ultralytics/yolo26l-depth
+      test: f16::yolo26l_depth
       date: "2026-12-17"
   depth f16 source map:
     Cuda f16:
-      used: 0.1218
+      used: 0.3461
       relative: 0.04
       absolute: 0.0
-      max_abs: 0.1056
-      row: ultralytics/yolo26n-depth
-      test: f16::yolo26n_depth
+      max_abs: 0.0231
+      row: ultralytics/yolo26l-depth
+      test: f16::yolo26l_depth
       date: "2026-12-17"
   depth map:
     Cuda f32:
@@ -29,12 +29,12 @@ depth:
       test: models::ultralytics::yolo26n_depth
       date: "2026-12-17"
     WgpuVulkan f32:
-      used: 0.01124
+      used: 0.2064
       relative: 0.0002
       absolute: 0.0
-      max_abs: 0.00008011
-      row: ultralytics/yolo26n-depth
-      test: models::ultralytics::yolo26n_depth
+      max_abs: 4.053e-6
+      row: ultralytics/yolo26l-depth
+      test: models::ultralytics::yolo26l_depth
       date: "2026-12-17"
   depth preprocess max:
     Cuda f32:
@@ -48,8 +48,8 @@ depth:
       used: 0.6275
       bound: 0.025
       measured: 0.01569
-      row: ultralytics/yolo26m-depth
-      test: models::ultralytics::yolo26m_depth
+      row: ultralytics/yolo26l-depth
+      test: models::ultralytics::yolo26l_depth
       date: "2026-12-17"
   depth preprocess mean:
     Cuda f32:
@@ -63,8 +63,8 @@ depth:
       used: 0.3004
       bound: 0.005
       measured: 0.001502
-      row: ultralytics/yolo26m-depth
-      test: models::ultralytics::yolo26m_depth
+      row: ultralytics/yolo26l-depth
+      test: models::ultralytics::yolo26l_depth
       date: "2026-12-17"
   depth source map:
     Cuda f32:
@@ -76,12 +76,12 @@ depth:
       test: models::ultralytics::yolo26n_depth
       date: "2026-12-17"
     WgpuVulkan f32:
-      used: 0.009801
+      used: 0.1435
       relative: 0.0002
       absolute: 0.0
-      max_abs: 0.00004005
-      row: ultralytics/yolo26n-depth
-      test: models::ultralytics::yolo26n_depth
+      max_abs: 4.053e-6
+      row: ultralytics/yolo26l-depth
+      test: models::ultralytics::yolo26l_depth
       date: "2026-12-17"
 detection:
   detection class score:
@@ -94,12 +94,12 @@ detection:
       test: models::ultralytics::yolo26n
       date: "2026-12-17"
     WgpuVulkan f32:
-      used: 0.03362
+      used: 0.3465
       relative: 0.0
       absolute: 0.0005
-      max_abs: 0.00001681
-      row: ultralytics/yolo11m
-      test: models::ultralytics::yolo11m
+      max_abs: 0.0001732
+      row: ultralytics/yolo11x
+      test: models::ultralytics::yolo11x
       date: "2026-12-17"
   detection decoded corner:
     Cuda f32:
@@ -120,12 +120,12 @@ detection:
       date: "2026-12-17"
   detection f16 class score:
     Cuda f16:
-      used: 0.1989
+      used: 0.5239
       relative: 0.0
       absolute: 0.2
-      max_abs: 0.03978
-      row: ultralytics/yolo26m-seg
-      test: f16::yolo26m_seg
+      max_abs: 0.1048
+      row: ultralytics/yolo11x
+      test: f16::yolo11x
       date: "2026-12-17"
   detection f16 decoded corner:
     Cuda f16:
@@ -146,19 +146,19 @@ detection:
       date: "2026-12-17"
   detection f16 matched IoU shortfall:
     Cuda f16:
-      used: 0.0
+      used: 0.8601
       bound: 0.05
-      measured: 0.0
-      row: ultralytics/yolo11m
-      test: f16::yolo11m
+      measured: 0.043
+      row: ultralytics/yolo11s
+      test: f16::yolo11s
       date: "2026-12-17"
   detection f16 matched corner:
     Cuda f16:
-      used: 0.09913
+      used: 0.635
       bound: 2.0
-      measured: 0.1983
-      row: ultralytics/yolo26n-seg
-      test: f16::yolo26n_seg
+      measured: 1.27
+      row: ultralytics/yolov8m
+      test: f16::yolov8m
       date: "2026-12-17"
   detection f16 matched score:
     Cuda f16:
@@ -186,11 +186,11 @@ detection:
       test: models::ultralytics::yolo26n_seg
       date: "2026-12-17"
     WgpuVulkan f32:
-      used: 0.1956
+      used: 0.2747
       bound: 0.00003
-      measured: 5.868e-6
-      row: ultralytics/yolo26m-seg
-      test: models::ultralytics::yolo26m_seg
+      measured: 8.24e-6
+      row: ultralytics/yolo26l-seg
+      test: models::ultralytics::yolo26l_seg
       date: "2026-12-17"
   detection matched corner:
     Cuda f32:
@@ -201,11 +201,11 @@ detection:
       test: models::ultralytics::yolo26n
       date: "2026-12-17"
     WgpuVulkan f32:
-      used: 0.3881
+      used: 0.4282
       bound: 0.001
-      measured: 0.0003881
-      row: ultralytics/yolo26m
-      test: models::ultralytics::yolo26m
+      measured: 0.0004282
+      row: ultralytics/yolo26s-seg
+      test: models::ultralytics::yolo26s_seg
       date: "2026-12-17"
   detection matched score:
     Cuda f32:
@@ -216,11 +216,11 @@ detection:
       test: models::ultralytics::yolo26n
       date: "2026-12-17"
     WgpuVulkan f32:
-      used: 0.07868
+      used: 0.2337
       bound: 0.00005
-      measured: 3.934e-6
-      row: ultralytics/yolo26m-seg
-      test: models::ultralytics::yolo26m_seg
+      measured: 0.00001168
+      row: ultralytics/yolo26l
+      test: models::ultralytics::yolo26l
       date: "2026-12-17"
   detection preprocess max:
     Cuda f32:
@@ -234,8 +234,8 @@ detection:
       used: 0.6275
       bound: 0.025
       measured: 0.01569
-      row: ultralytics/yolo11m
-      test: models::ultralytics::yolo11m
+      row: ultralytics/yolo11l
+      test: models::ultralytics::yolo11l
       date: "2026-12-17"
   detection preprocess mean:
     Cuda f32:
@@ -249,8 +249,8 @@ detection:
       used: 0.3003
       bound: 0.005
       measured: 0.001501
-      row: ultralytics/yolo11m
-      test: models::ultralytics::yolo11m
+      row: ultralytics/yolo11l
+      test: models::ultralytics::yolo11l
       date: "2026-12-17"
   detection raw mean:
     Cuda f32:
@@ -262,12 +262,12 @@ detection:
       test: models::ultralytics::yolo26n
       date: "2026-12-17"
     WgpuVulkan f32:
-      used: 0.3815
+      used: 0.4578
       relative: 0.0
       absolute: 0.00005
-      max_abs: 0.00001907
-      row: ultralytics/yolo26m
-      test: models::ultralytics::yolo26m
+      max_abs: 0.00002289
+      row: ultralytics/yolo26s
+      test: models::ultralytics::yolo26s
       date: "2026-12-17"
 gemma:
   long bf16 logits:
@@ -801,8 +801,8 @@ segmentation:
       used: 0.0
       bound: 0.0
       measured: 0.0
-      row: ultralytics/yolo26m-sem
-      test: models::ultralytics::yolo26m_sem
+      row: ultralytics/yolo26l-sem
+      test: models::ultralytics::yolo26l_sem
       date: "2026-12-17"
   segmentation f16 class map:
     Cuda f16:
@@ -831,12 +831,12 @@ segmentation:
       test: models::ultralytics::yolo26m_sem
       date: "2026-12-17"
     WgpuVulkan f32:
-      used: 0.1526
+      used: 0.1907
       relative: 0.0
       absolute: 0.00005
-      max_abs: 7.629e-6
-      row: ultralytics/yolo26n-sem
-      test: models::ultralytics::yolo26n_sem
+      max_abs: 9.537e-6
+      row: ultralytics/yolo26x-sem
+      test: models::ultralytics::yolo26x_sem
       date: "2026-12-17"
   segmentation preprocess max:
     Cuda f32:
@@ -850,8 +850,8 @@ segmentation:
       used: 0.6275
       bound: 0.025
       measured: 0.01569
-      row: ultralytics/yolo26m-sem
-      test: models::ultralytics::yolo26m_sem
+      row: ultralytics/yolo26l-sem
+      test: models::ultralytics::yolo26l_sem
       date: "2026-12-17"
   segmentation preprocess mean:
     Cuda f32:
@@ -865,8 +865,8 @@ segmentation:
       used: 0.279
       bound: 0.005
       measured: 0.001395
-      row: ultralytics/yolo26m-sem
-      test: models::ultralytics::yolo26m_sem
+      row: ultralytics/yolo26l-sem
+      test: models::ultralytics::yolo26l_sem
       date: "2026-12-17"
 sortformer:
   onnx embeddings:
@@ -972,12 +972,12 @@ timm:
       date: "2026-12-17"
   timm f16 logits:
     Cuda f16:
-      used: 0.4854
+      used: 0.5241
       relative: 0.0
       absolute: 0.05
-      max_abs: 0.02427
-      row: ultralytics/yolov8n-cls
-      test: f16::yolov8n_cls
+      max_abs: 0.02621
+      row: ultralytics/yolov8l-cls
+      test: f16::yolov8l_cls
       date: "2026-12-17"
   timm preprocess mean:
     Cuda f32:
