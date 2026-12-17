@@ -19,6 +19,8 @@ use bunsen::{
         },
     },
     support::testing::{
+        NamedBound,
+        NamedTolerance,
         TestBackend,
         tensor_to_vec_as,
     },
@@ -27,12 +29,16 @@ use burn::{
     Tensor,
     tensor::{
         DType,
-        Device,
         module::avg_pool2d,
         ops::AvgPoolOptions,
     },
 };
-use validation_support::photos::input_key;
+use validation_support::photos::{
+    Comparison,
+    PreprocessBounds,
+    compare,
+    input_key,
+};
 
 use crate::{
     GRID,
@@ -42,109 +48,51 @@ use crate::{
     grid,
 };
 
-/// How far a depth may be from the reference's float64 one, relatively:
-/// `|bunsen - reference| <= relative * |reference|`.
-#[derive(Debug, Clone, Copy)]
-pub struct Tolerance {
-    /// The relative bound.
-    pub relative: f32,
-}
-
-impl Tolerance {
-    /// Whether `actual` is within the tolerance of `expected`. A NaN never is.
-    pub fn holds(
-        &self,
-        actual: f32,
-        expected: f32,
-    ) -> bool {
-        (actual - expected).abs() <= self.relative * expected.abs()
-    }
-}
-
-/// The tolerances of one precision.
+/// The tolerances of one precision, each relative: `|bunsen - reference|
+/// <= relative * |reference|` ([`compare`]).
 #[derive(Debug, Clone, Copy)]
 pub struct Tolerances {
     /// The model's map: its statistics and its block averages.
-    pub map: Tolerance,
+    pub map: NamedTolerance,
     /// The source's depth map: its statistics and its grid of pixels.
-    pub source: Tolerance,
+    pub source: NamedTolerance,
 }
 
-/// float32, on wgpu (and every backend but CUDA).
+/// float32: relative `2e-4` on wgpu (and every backend but CUDA), `1.5e-3`
+/// on CUDA, whose TF32 matmuls round to a 10-bit mantissa (the rows'
+/// attention runs through them).
 ///
 /// Measured on the rows (2026-12-10, card 1): at most 4.1e-5 relative on the
 /// map and 2.9e-5 on the depth map (`yolo26l-depth`'s dog, where its least
 /// depth is 0.09 m); every other row at most 2.3e-6. The bound is about five
 /// times the largest.
-pub const F32: Tolerances = Tolerances {
-    map: Tolerance { relative: 2e-4 },
-    source: Tolerance { relative: 2e-4 },
-};
-
-/// float32 on CUDA, whose TF32 matmuls round to a 10-bit mantissa: the rows'
-/// attention runs through them.
 ///
-/// Measured on the rows (2026-12-10, card 1): at most 2.2e-4 relative on the
-/// map and 4.1e-4 on the depth map (`yolo26l-depth`). The bound is about four
-/// times the largest.
-pub const CUDA_F32: Tolerances = Tolerances {
-    map: Tolerance { relative: 1.5e-3 },
-    source: Tolerance { relative: 1.5e-3 },
+/// On CUDA (2026-12-10, card 1): at most 2.2e-4 relative on the map and
+/// 4.1e-4 on the depth map (`yolo26l-depth`). The bound is about four times
+/// the largest.
+pub const F32: Tolerances = Tolerances {
+    map: NamedTolerance::new("depth map", 2e-4, 0.0).on_backend(TestBackend::Cuda, 1.5e-3, 0.0),
+    source: NamedTolerance::new("depth source map", 2e-4, 0.0).on_backend(
+        TestBackend::Cuda,
+        1.5e-3,
+        0.0,
+    ),
 };
-
-/// The float32 tolerances of `device`'s backend: [`CUDA_F32`] on CUDA,
-/// [`F32`] elsewhere.
-pub fn f32_tolerances(device: &Device) -> Tolerances {
-    match TestBackend::of(device) {
-        TestBackend::Cuda => CUDA_F32,
-        _ => F32,
-    }
-}
 
 /// How far bunsen's own preprocessing may be from the reference's input:
 /// the mean over every value, and the largest, in `[0, 1]` units. The two
 /// decode the JPEG with different libraries (`image` and `OpenCV`'s `libjpeg`)
 /// and resize in different arithmetic (float and `OpenCV`'s fixed point).
+/// The bounds are the f32 `5e-3` and `0.025`, widened, as the gap is f32.
 ///
 /// Measured on the photos at 768 (2026-12-10): 1.5e-3 on average on the
 /// worst photo, 0.0157 (4 levels of 255) at most; every input the
 /// reference's size. The bounds are about three times the mean and six
 /// levels.
-pub const PREPROCESS: (f32, f32) = (5e-3, 0.025);
-
-/// How `actual` compares with `expected`, value by value.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct Comparison {
-    /// The worst `|a - e| / |e|` (a NaN's infinite).
-    pub worst: f32,
-    /// Where the worst is.
-    pub at: usize,
-    /// The bunsen value there.
-    pub actual: f32,
-    /// The reference's value there.
-    pub expected: f32,
-    /// How many are out of the tolerance.
-    pub misses: usize,
-}
-
-/// `actual` against `expected`, relatively, under `tolerance`.
-pub fn compare(
-    actual: &[f32],
-    expected: &[f32],
-    tolerance: Tolerance,
-) -> Comparison {
-    assert_eq!(actual.len(), expected.len(), "lengths");
-    let mut out = Comparison::default();
-    for (i, (a, e)) in actual.iter().zip(expected).enumerate() {
-        let d = (a - e).abs() / e.abs();
-        let d = if d.is_nan() { f32::INFINITY } else { d };
-        if d > out.worst || i == 0 {
-            (out.worst, out.at, out.actual, out.expected) = (d, i, *a, *e);
-        }
-        out.misses += usize::from(!tolerance.holds(*a, *e));
-    }
-    out
-}
+pub const PREPROCESS: PreprocessBounds = PreprocessBounds {
+    mean: NamedBound::new("depth preprocess mean", 5e-3_f32 as f64),
+    max: NamedBound::new("depth preprocess max", 0.025_f32 as f64),
+};
 
 /// The worse of a check's two comparisons, its statistics (named by
 /// `statistics`) and its values (each named `values` and its index): a
@@ -208,6 +156,7 @@ pub fn check_photo(
     tol: &Tolerances,
 ) -> Worst {
     let depth = card.depth();
+    let device = input.device();
     let mut dense = model.forward_dense(input.clone());
     let [map]: [Tensor<4>; 1] = dense
         .take(&depth.depth_set)
@@ -237,9 +186,9 @@ pub fn check_photo(
         AvgPoolOptions::new([POOL, POOL]).with_stride([POOL, POOL]),
     ));
     let (map_account, map_worst, misses) = worse(
-        compare(&stats, &expected, tol.map),
+        compare(&stats, &expected, &tol.map, &device),
         &["mean", "geometric mean", "least", "greatest"],
-        compare(&pooled, &photo.map_pooled, tol.map),
+        compare(&pooled, &photo.map_pooled, &tol.map, &device),
         "block",
     );
     assert_eq!(misses, 0, "{what}: the map out, worst its {map_account}");
@@ -271,9 +220,9 @@ pub fn check_photo(
         .collect();
     assert_eq!(samples.len(), GRID * GRID);
     let (source_account, source_worst, misses) = worse(
-        compare(&stats, &photo.source_stats, tol.source),
+        compare(&stats, &photo.source_stats, &tol.source, &device),
         &["mean", "least", "greatest"],
-        compare(&samples, &photo.source_samples, tol.source),
+        compare(&samples, &photo.source_samples, &tol.source, &device),
         "sample",
     );
     assert_eq!(

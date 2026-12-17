@@ -26,7 +26,6 @@ fn check_row(row: &str) {
     );
     let (model, card) = (&construct.model, &construct.card);
     check_card(row, model, card, &fixture);
-    let tol = f32_tolerances(&device);
     let inputs = FIXTURES.photo_inputs(row, &cache, &fixture.input_key, &fixture.photos, &device);
 
     let mut worst = Worst::default();
@@ -39,19 +38,13 @@ fn check_row(row: &str) {
             card,
             fixture_photo,
             input.clone(),
-            &tol,
+            &F32,
         ));
 
         // bunsen's own preprocessing of the photo, against the reference's.
         let gap = preprocess_gap(&what, &card.transform, photo, &fixture_photo.header, input);
         preprocessing = preprocessing.max(gap);
-        assert!(
-            gap.mean <= PREPROCESS.0 && gap.max <= PREPROCESS.1,
-            "{what}: bunsen's preprocessing is {:.4} on average, {:.4} at most, from the \
-             reference's",
-            gap.mean,
-            gap.max
-        );
+        PREPROCESS.assert_holds(&what, gap, &device);
     }
     println!(
         "{row}: worst {worst:?}; preprocessing mean {:.4e} max {:.4e}",

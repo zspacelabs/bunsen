@@ -15,6 +15,10 @@
 use bunsen::{
     data::formats::LoadPolicy,
     kits::images::support::dense::ImageDensePredictor,
+    support::testing::{
+        NamedBound,
+        NamedTolerance,
+    },
 };
 use burn::tensor::{
     DType,
@@ -23,7 +27,6 @@ use burn::tensor::{
 use segmentation_model_validation::{
     FIXTURES,
     checks::{
-        Tolerance,
         Tolerances,
         Worst,
         check_card,
@@ -44,11 +47,8 @@ use segmentation_model_validation::{
 /// about 95 pixels of 174,000: region edges where two logits cross within
 /// f16's error). The bounds are about three times the largest.
 const F16: Tolerances = Tolerances {
-    logit_mean: Tolerance {
-        relative: 0.0,
-        absolute: 0.015,
-    },
-    class_map: 1.5e-3,
+    logit_mean: NamedTolerance::new("segmentation f16 logit mean", 0.0, 0.015),
+    class_map: NamedBound::new("segmentation f16 class map", 1.5e-3),
 };
 
 /// `row` loaded under [`LoadPolicy::performance`] on CUDA computes in f16,

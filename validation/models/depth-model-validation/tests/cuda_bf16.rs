@@ -15,6 +15,7 @@
 use bunsen::{
     data::formats::LoadPolicy,
     kits::images::support::dense::ImageDensePredictor,
+    support::testing::NamedTolerance,
 };
 use burn::tensor::{
     DType,
@@ -23,7 +24,6 @@ use burn::tensor::{
 use depth_model_validation::{
     FIXTURES,
     checks::{
-        Tolerance,
         Tolerances,
         Worst,
         check_card,
@@ -36,7 +36,7 @@ use depth_model_validation::{
 };
 
 /// How far a row's f16 depths may be from the reference's float64 ones,
-/// relatively.
+/// relatively: `0.06` on the map, `0.04` on the depth map.
 ///
 /// Measured (2026-12-10, card 1), each conv block's norm and activation in
 /// f32 (its f32 island, the norms placed in f32 at load): at most 2.2e-2 on
@@ -44,8 +44,8 @@ use depth_model_validation::{
 /// depth 0.091 m against 0.089 m); every other row at most 5.2e-3. The bounds
 /// are about three times the largest.
 const F16: Tolerances = Tolerances {
-    map: Tolerance { relative: 0.06 },
-    source: Tolerance { relative: 0.04 },
+    map: NamedTolerance::new("depth f16 map", 0.06, 0.0),
+    source: NamedTolerance::new("depth f16 source map", 0.04, 0.0),
 };
 
 /// `row` loaded under [`LoadPolicy::performance`] on CUDA computes in f16,
