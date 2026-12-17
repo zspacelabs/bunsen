@@ -57,6 +57,15 @@ import torch
 from tokenizers import Tokenizer
 from transformers import AutoTokenizer, OlmoeForCausalLM
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from lm_fixture import (  # noqa: E402
+    NEW_TOKENS,
+    PROMPT,
+    decode,
+    prefill_logits,
+    record,
+)
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "validation/models/olmoe-model-validation/testdata"
 
@@ -94,10 +103,6 @@ CONVERSATIONS = {
     ],
 }
 
-N_RECORDED = 2048
-PROMPT = "The lighthouse keeper climbed the stairs every evening, and"
-NEW_TOKENS = 32
-
 TEXTS = [
     PROMPT,
     "In 2024, the 12345 apples cost $3.50 each -- or 1,234.5678 in total.",
@@ -110,42 +115,10 @@ TEXTS = [
 ]
 
 
-def record(x) -> dict:
-    flat = np.asarray(x, dtype=np.float64).reshape(-1)
-    stride = max(1, flat.size // N_RECORDED)
-    return {
-        "shape": list(np.shape(x)),
-        "sum": float(flat.sum()),
-        "abs_sum": float(np.abs(flat).sum()),
-        "stride": stride,
-        "samples": [float(v) for v in flat[::stride]],
-    }
-
-
 def load(path: pathlib.Path, dtype):
     model = OlmoeForCausalLM.from_pretrained(path, dtype=dtype, attn_implementation="eager")
     model.config._experts_implementation = "eager"
     return model.eval()
-
-
-def decode(model, tok, prompt_ids: list[int], new_tokens: int) -> tuple[dict, np.ndarray]:
-    """A greedy decode of `new_tokens` from `prompt_ids` through `model`'s own cache, and the
-    prefill's whole last-position logits, as float32."""
-    ids, margins = [], []
-    with torch.no_grad():
-        out = model(input_ids=torch.tensor([prompt_ids]), use_cache=True)
-        last = out.logits[0, -1].float()
-        last_logits = last.numpy()[None]
-        past = out.past_key_values
-        for _ in range(new_tokens):
-            top = torch.topk(last, 2)
-            ids.append(int(top.indices[0]))
-            margins.append(float(top.values[0] - top.values[1]))
-            out = model(input_ids=torch.tensor([[ids[-1]]]), past_key_values=past,
-                        use_cache=True)
-            last, past = out.logits[0, -1].float(), out.past_key_values
-    return {"ids": ids, "text": tok.decode(ids), "margins": margins,
-            "last_logits": record(last_logits)}, last_logits
 
 
 def check_commit(row: str, path: pathlib.Path) -> None:
@@ -174,10 +147,7 @@ def write_bf16(dirs: dict) -> None:
     for row in BF16_ROWS:
         tok = AutoTokenizer.from_pretrained(dirs[row])
         prompt_ids = tok(PROMPT)["input_ids"]
-        model = load(dirs[row], torch.float32)
-        with torch.no_grad():
-            f32 = model(input_ids=torch.tensor([prompt_ids])).logits[0, -1].float().numpy()
-        del model
+        f32 = prefill_logits(load(dirs[row], torch.float32), prompt_ids)
         model = load(dirs[row], torch.bfloat16)
         entry, b16 = decode(model, tok, prompt_ids, NEW_TOKENS)
         del model

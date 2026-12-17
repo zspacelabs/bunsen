@@ -28,8 +28,8 @@ Outputs, under `validation/models/olmicro-model-validation/testdata/`:
     (top-1 minus top-2 logit), and the prefill's last-position logits, `last_logits`
     (recorded as `shape`, `sum`, `abs_sum` and a strided sample).
 `transformers_chunks.json`
-    For each of `ROWS`: a prompt of at least `CHUNKS_MIN_POSITIONS` ids, not a multiple of the
-    delta rule's chunk of 64 (a generated ledger, no third-party text), then
+    For each of `ROWS`: a prompt of at least `lm_fixture.CHUNKS_MIN_POSITIONS` ids, not a
+    multiple of the delta rule's chunk of 64 (a generated ledger, no third-party text), then
     `CHUNKS_NEW_TOKENS` greedy tokens in float32, recorded as above: a prefill whose linear
     layers carry their state across several chunks.
 `transformers_bf16.json`
@@ -45,13 +45,22 @@ Outputs, under `validation/models/olmicro-model-validation/testdata/`:
 
 import json
 import pathlib
-import random
+import sys
 
 import numpy as np
 import torch
 from tokenizers import Tokenizer
 from huggingface_hub import hf_hub_download
 from transformers import AutoModelForCausalLM, AutoTokenizer
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from lm_fixture import (  # noqa: E402
+    NEW_TOKENS,
+    PROMPT,
+    chunks_prompt,
+    decode,
+    prefill_logits,
+)
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "validation/models/olmicro-model-validation/testdata"
@@ -77,13 +86,8 @@ COMMITS = {
 
 ROWS = list(COMMITS)
 
-N_RECORDED = 2048
-PROMPT = "The lighthouse keeper climbed the stairs every evening, and"
-NEW_TOKENS = 32
-CHUNKS_MIN_POSITIONS = 200
 CHUNKS_NEW_TOKENS = 16
 CHUNKS_SEED = 20261202
-CHUNK = 64
 
 TEXTS = [
     PROMPT,
@@ -100,18 +104,6 @@ def repo(row: str) -> str:
     return "allenai/" + row.split("@")[0]
 
 
-def record(x) -> dict:
-    flat = np.asarray(x, dtype=np.float64).reshape(-1)
-    stride = max(1, flat.size // N_RECORDED)
-    return {
-        "shape": list(np.shape(x)),
-        "sum": float(flat.sum()),
-        "abs_sum": float(np.abs(flat).sum()),
-        "stride": stride,
-        "samples": [float(v) for v in flat[::stride]],
-    }
-
-
 def load(row: str, dtype):
     return AutoModelForCausalLM.from_pretrained(
         repo(row), revision=COMMITS[row], dtype=dtype, attn_implementation="eager",
@@ -121,48 +113,6 @@ def load(row: str, dtype):
 
 def tokenizer(row: str):
     return AutoTokenizer.from_pretrained(repo(row), revision=COMMITS[row])
-
-
-def decode(model, tok, prompt_ids: list[int], new_tokens: int) -> tuple[dict, np.ndarray]:
-    """A greedy decode of `new_tokens` from `prompt_ids` through `model`'s own cache, and the
-    prefill's whole last-position logits, as float32."""
-    ids, margins = [], []
-    with torch.no_grad():
-        out = model(input_ids=torch.tensor([prompt_ids]), use_cache=True)
-        last = out.logits[0, -1].float()
-        last_logits = last.numpy()[None]
-        past = out.past_key_values
-        for _ in range(new_tokens):
-            top = torch.topk(last, 2)
-            ids.append(int(top.indices[0]))
-            margins.append(float(top.values[0] - top.values[1]))
-            out = model(input_ids=torch.tensor([[ids[-1]]]), past_key_values=past,
-                        use_cache=True)
-            last, past = out.logits[0, -1].float(), out.past_key_values
-    return {"ids": ids, "text": tok.decode(ids), "margins": margins,
-            "last_logits": record(last_logits)}, last_logits
-
-
-def ledger_text(items: int) -> str:
-    """A generated warehouse ledger, one line per item: no third-party text."""
-    rng = random.Random(CHUNKS_SEED)
-    goods = ["bolts", "hinges", "lanterns", "ropes", "barrels", "anchors", "sails", "nets"]
-    lines = ["Harbour warehouse ledger, inventory by aisle:"]
-    for i in range(items):
-        lines.append(f"Aisle {i + 1}: {rng.randint(2, 90)} {rng.choice(goods)}, "
-                     f"checked by clerk {rng.randint(1, 9)}.")
-    return "\n".join(lines)
-
-
-def chunks_prompt(tok) -> list[int]:
-    """A ledger of at least `CHUNKS_MIN_POSITIONS` ids, cut so its length is not a multiple
-    of the delta rule's chunk."""
-    items = 8
-    while True:
-        ids = tok(ledger_text(items))["input_ids"]
-        if len(ids) >= CHUNKS_MIN_POSITIONS and len(ids) % CHUNK:
-            return ids
-        items += 1
 
 
 def write_tokenizer() -> None:
@@ -185,15 +135,14 @@ def main() -> None:
     for row in ROWS:
         tok = tokenizer(row)
         prompt_ids = tok(PROMPT)["input_ids"]
-        chunk_ids = chunks_prompt(tok)
+        chunk_ids = chunks_prompt(tok, CHUNKS_SEED)
 
         model = load(row, torch.float32)
         entry, _ = decode(model, tok, prompt_ids, NEW_TOKENS)
         greedy[row] = {"prompt": PROMPT, "prompt_ids": prompt_ids, **entry}
         print(row, entry["text"][:80].replace("\n", " "), "| min margin", min(entry["margins"]),
               flush=True)
-        with torch.no_grad():
-            f32 = model(input_ids=torch.tensor([prompt_ids])).logits[0, -1].float().numpy()
+        f32 = prefill_logits(model, prompt_ids)
         entry, _ = decode(model, tok, chunk_ids, CHUNKS_NEW_TOKENS)
         chunks[row] = {"prompt_ids": chunk_ids, **entry}
         print(row, f"{len(chunk_ids)} positions:", entry["text"][:80].replace("\n", " "),
