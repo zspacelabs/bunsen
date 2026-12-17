@@ -140,8 +140,8 @@ pub fn load_nanochat_gpt(
         META,
     };
     load_nanochat_gpt_from_paths(
-        loaded.expect(META)?,
-        loaded.expect(CHECKPOINT)?,
+        loaded.try_path(META)?,
+        loaded.try_path(CHECKPOINT)?,
         device,
         policy,
     )

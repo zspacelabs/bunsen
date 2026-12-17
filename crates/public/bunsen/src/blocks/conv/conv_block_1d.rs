@@ -186,14 +186,14 @@ impl ConvBlock1dConfig {
 /// # Errors
 ///
 /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a last-axis norm
-/// ([`try_check_channels_first`](crate::blocks::norm::BunsenNormalizationConfig::try_check_channels_first)).
+/// ([`check_channels_first`](crate::blocks::norm::BunsenNormalizationConfig::check_channels_first)).
 impl ModuleInit<ConvBlock1d> for ConvBlock1dConfig {
     fn try_init(
         &self,
         device: &Device,
     ) -> BunsenResult<ConvBlock1d> {
         if let Some(norm) = &self.norm {
-            norm.try_check_channels_first("ConvBlock1dConfig", "norm")?;
+            norm.check_channels_first("ConvBlock1dConfig", "norm")?;
         }
         let out_channels = self.out_channels();
         Ok(ConvBlock1d {

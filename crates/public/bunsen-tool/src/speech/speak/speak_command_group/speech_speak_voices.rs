@@ -173,7 +173,7 @@ impl SpeechSpeakVoicesCommand {
         let mut set = ResourceSet::new(plan.name.clone());
         set.insert(plan.try_get(CONFIG)?.clone());
         let loaded = cache.load(&set)?;
-        let path = loaded.expect(CONFIG)?;
+        let path = loaded.try_path(CONFIG)?;
         let text = std::fs::read_to_string(path).map_err(sys_at("read", path))?;
         let json: Qwen3TtsPromptMirror = serde_json::from_str(&text)
             .or_category_with(BunsenErrorCategory::Malformed, || {

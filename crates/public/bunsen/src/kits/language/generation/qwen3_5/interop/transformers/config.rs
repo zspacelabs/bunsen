@@ -57,12 +57,12 @@ pub fn qwen3_5_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3_5Contrac
     let (t, architecture) = match root.str("model_type")? {
         "qwen3_5" => {
             let text = root.section("text_config")?;
-            text.expect_str("model_type", "qwen3_5_text")?;
+            text.check_str("model_type", "qwen3_5_text")?;
             (text, "Qwen3_5ForConditionalGeneration")
         }
         "qwen3_5_moe" => {
             let text = root.section("text_config")?;
-            text.expect_str("model_type", "qwen3_5_moe_text")?;
+            text.check_str("model_type", "qwen3_5_moe_text")?;
             (text, "Qwen3_5MoeForConditionalGeneration")
         }
         "qwen3_5_text" => (root.clone(), "Qwen3_5ForCausalLM"),
@@ -89,7 +89,7 @@ pub fn qwen3_5_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3_5Contrac
     // (`QWEN3_5_TEXT_PREFIXES`); a config whose class is not its model type's
     // lays them out otherwise.
     if let Some(architectures) = root.strs_opt("architectures")? {
-        root.expect_eq(
+        root.check_eq(
             "architectures",
             architectures,
             vec![architecture.to_string()],
@@ -98,16 +98,16 @@ pub fn qwen3_5_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3_5Contrac
     // The delta rule's state is f32; a model that keeps it narrower would
     // decode otherwise.
     if let Some(dtype) = t.str_opt("mamba_ssm_dtype")? {
-        t.expect_eq("mamba_ssm_dtype", dtype, "float32")?;
+        t.check_eq("mamba_ssm_dtype", dtype, "float32")?;
     }
     let d = TransformersDecoderSection::read(&t)?;
-    t.expect_eq("hidden_act", d.hidden_act.as_str(), "silu")?;
-    t.expect_eq("attention_bias", d.attention_bias, false)?;
-    t.expect_eq("sliding_window", d.sliding_window, None)?;
+    t.check_eq("hidden_act", d.hidden_act.as_str(), "silu")?;
+    t.check_eq("attention_bias", d.attention_bias, false)?;
+    t.check_eq("sliding_window", d.sliding_window, None)?;
     let (rope_theta, rope_scaling) = t.rope(None, None)?;
-    t.expect_eq("rope_parameters.rope_type", rope_scaling, RopeScaling::None)?;
+    t.check_eq("rope_parameters.rope_type", rope_scaling, RopeScaling::None)?;
     let mlp_only = t.usizes("mlp_only_layers").unwrap_or_default();
-    t.expect_eq("mlp_only_layers", mlp_only, Vec::new())?;
+    t.check_eq("mlp_only_layers", mlp_only, Vec::new())?;
 
     let rope = t.section_opt("rope_parameters")?;
     let factor = match &rope {
@@ -155,7 +155,7 @@ pub fn qwen3_5_config(c: &TransformersConfigJson) -> BunsenResult<Qwen3_5Contrac
     if let Some(rope) = &rope
         && let Ok(section) = rope.usizes("mrope_section")
     {
-        rope.expect_eq(
+        rope.check_eq(
             "mrope_section.sum",
             section.iter().sum::<usize>(),
             config.rotary_dim() / 2,

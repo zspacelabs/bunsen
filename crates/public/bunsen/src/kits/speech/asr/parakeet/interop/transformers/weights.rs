@@ -56,7 +56,7 @@ pub fn load_parakeet_tdt(
             VOCABULARY,
         },
     };
-    let tokenizer = loaded.expect(VOCABULARY)?;
+    let tokenizer = loaded.try_path(VOCABULARY)?;
     let json =
         std::fs::read_to_string(tokenizer).map_err(crate::errors::sys_at("read", tokenizer))?;
     let vocab = ParakeetVocabulary::from_tokenizer_json(&json)

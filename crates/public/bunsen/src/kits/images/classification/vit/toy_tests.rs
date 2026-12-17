@@ -40,7 +40,7 @@ use crate::{
     },
     kits::images::support::testing::{
         ImageToy,
-        check_image_toy,
+        assert_image_toy,
     },
     support::testing::{
         Leftover,
@@ -62,7 +62,7 @@ fn check_toy(
     policy: ViTContractConfig,
 ) {
     let (device, _memory) = guarded_performance_device();
-    check_image_toy(
+    assert_image_toy(
         testdata!("vit").join(format!("{name}.safetensors")),
         &policy,
         |model, weights| load_vit_tensors(model, weights),
@@ -308,7 +308,7 @@ fn check_openai_toy(
         Leftover::Exactly(&["text_projection", "transformer.resblocks.0.ln_1.weight"]),
         &device,
     )
-    .check();
+    .assert_answers();
 }
 
 /// A hybrid on 32x32 images: the hybrid `ViT`'s `ResNetV2` backbone of two

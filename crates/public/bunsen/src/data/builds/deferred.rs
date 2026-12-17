@@ -512,7 +512,7 @@ mod tests {
             _device: &Device,
             _policy: crate::data::formats::LoadPolicy,
         ) -> BunsenResult<Arc<String>> {
-            let text = fs::read_to_string(loaded.expect("checkpoint")?).unwrap();
+            let text = fs::read_to_string(loaded.try_path("checkpoint")?).unwrap();
             Ok(Arc::new(format!("files: {text}")))
         }
 

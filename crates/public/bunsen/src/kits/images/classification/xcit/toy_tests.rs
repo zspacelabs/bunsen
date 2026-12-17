@@ -20,7 +20,7 @@ use super::{
 };
 use crate::{
     blocks::transformers::models::vision_encoder::TokenPoolKind,
-    kits::images::support::testing::check_image_toy,
+    kits::images::support::testing::assert_image_toy,
     support::testing::{
         Leftover,
         guarded_performance_device,
@@ -44,7 +44,7 @@ fn check_toy(
     policy: XCiTContractConfig,
 ) {
     let (device, _memory) = guarded_performance_device();
-    check_image_toy(
+    assert_image_toy(
         testdata!("xcit").join(format!("{name}.safetensors")),
         &policy,
         |model, weights| load_xcit_tensors(model, weights),

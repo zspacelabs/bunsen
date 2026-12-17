@@ -82,7 +82,7 @@ fn test_26_sem_toy_is_the_references() {
         ]),
         &device,
     );
-    toy.check_body();
+    toy.assert_body();
     let fixture = &toy.fixture;
     let mut dense = toy.model.forward_dense(toy.images());
     let set = dense.take(YOLO_SEMANTIC_CLASS_SET).unwrap();

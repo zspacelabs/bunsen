@@ -293,7 +293,7 @@ impl TransformersConfigJson {
     /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming
     /// the field and both values, when it is another; as
     /// [`str`](Self::str) when it is not a string.
-    pub fn expect_str(
+    pub fn check_str(
         &self,
         name: &str,
         expected: &str,
@@ -315,7 +315,7 @@ impl TransformersConfigJson {
     /// # Errors
     /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming
     /// the field and both values, when they differ.
-    pub fn expect_eq<T: PartialEq + core::fmt::Debug>(
+    pub fn check_eq<T: PartialEq + core::fmt::Debug>(
         &self,
         name: &str,
         found: T,
@@ -356,7 +356,7 @@ mod tests {
         assert!(c.bool_or("flag", false).unwrap());
         assert!(c.bool_or("absent", true).unwrap());
         assert_eq!(c.usizes("durations").unwrap(), [0, 1, 2]);
-        c.expect_str("model_type", "x").unwrap();
+        c.check_str("model_type", "x").unwrap();
 
         let sub = c.section("sub").unwrap();
         assert_eq!(sub.usize("d").unwrap(), 8);
@@ -374,10 +374,10 @@ mod tests {
             .assert_err(&sub.usize("missing"));
         ErrorMatcher::unsupported()
             .message_contains("`model_type` is \"x\"")
-            .assert_err(&c.expect_str("model_type", "y"));
+            .assert_err(&c.check_str("model_type", "y"));
         ErrorMatcher::unsupported()
             .message_contains("`sub.d` is 8")
-            .assert_err(&sub.expect_eq("d", 8, 16));
+            .assert_err(&sub.check_eq("d", 8, 16));
         ErrorMatcher::malformed().assert_err(&TransformersConfigJson::parse("[1]"));
     }
 

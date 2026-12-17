@@ -20,7 +20,7 @@ use crate::{
     blocks::transformers::models::vision_encoder::TokenPoolKind,
     kits::images::{
         classification::vit::ViTContractConfig,
-        support::testing::check_image_toy,
+        support::testing::assert_image_toy,
     },
     support::testing::{
         Leftover,
@@ -44,7 +44,7 @@ fn check_toy(
     policy: CaiTContractConfig,
 ) {
     let (device, _memory) = guarded_performance_device();
-    check_image_toy(
+    assert_image_toy(
         testdata!("cait").join(format!("{name}.safetensors")),
         &policy,
         |model, weights| load_cait_tensors(model, weights),

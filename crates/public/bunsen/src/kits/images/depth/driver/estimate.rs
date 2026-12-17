@@ -63,7 +63,7 @@ pub fn try_estimate_depth(
 ) -> BunsenResult<Vec<DepthMap>> {
     let depth = card.try_depth()?;
     let [batch, _, height, width] = images.dims();
-    ImageGeometry::try_check_batch("try_estimate_depth", geometry, batch)?;
+    ImageGeometry::check_batch("try_estimate_depth", geometry, batch)?;
     let frames = geometry
         .iter()
         .map(|g| Ok(g.frame([height, width], g.try_uncropped_offset("depth map")?)))

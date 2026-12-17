@@ -28,7 +28,7 @@ use super::{
 };
 use crate::{
     kits::images::support::{
-        testing::check_image_toy,
+        testing::assert_image_toy,
         ultralytics::{
             interop::read_ultralytics_tensors,
             load_ultralytics_tensors,
@@ -52,7 +52,7 @@ fn check_toy(
     let (device, _memory) = guarded_performance_device();
     let policy = YoloClassifierContractConfig::new(generation, scale).with_num_classes(10);
     let checkpoint = testdata!("yolo").join(format!("{name}.pt"));
-    check_image_toy(
+    assert_image_toy(
         testdata!("yolo").join(format!("{name}.safetensors")),
         &policy,
         |model, weights| {

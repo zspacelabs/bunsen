@@ -143,11 +143,11 @@ impl ConstructInit for SileroConstructConfig {
         )?;
         let vads = match self.reader {
             SileroReader::Burnpack => burn_onnx::load_silero_vad_collection_from_burnpack_path(
-                loaded.expect(BURNPACK)?,
+                loaded.try_path(BURNPACK)?,
                 device,
             )?,
             SileroReader::Safetensors => SileroVadCollection::from_16khz(
-                silero_vad::load_silero_vad_16khz_from_path(loaded.expect(CHECKPOINT)?, device)?,
+                silero_vad::load_silero_vad_16khz_from_path(loaded.try_path(CHECKPOINT)?, device)?,
             ),
         };
         // The files' precision (f32), or wider as the policy asks.

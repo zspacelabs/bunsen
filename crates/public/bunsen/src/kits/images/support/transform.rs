@@ -218,7 +218,7 @@ impl ImageGeometry {
     /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint), with a
     /// [`ConstraintError`] cause on `geometry`, for a geometry count other
     /// than `batch`.
-    pub fn try_check_batch(
+    pub fn check_batch(
         owner: &'static str,
         geometry: &[Self],
         batch: usize,
@@ -843,10 +843,10 @@ mod tests {
             .assert_err(&cropped.try_uncropped_offset("depth map"));
 
         let geometry = [letterboxed, cropped];
-        assert!(ImageGeometry::try_check_batch("test", &geometry, 2).is_ok());
+        assert!(ImageGeometry::check_batch("test", &geometry, 2).is_ok());
         ErrorMatcher::constraint()
             .constraint_on("test", "geometry")
             .message_contains("geometries (1) must be == images (2)")
-            .assert_err(&ImageGeometry::try_check_batch("test", &geometry[..1], 2));
+            .assert_err(&ImageGeometry::check_batch("test", &geometry[..1], 2));
     }
 }

@@ -76,7 +76,7 @@ impl ConstructInit for NanoChatConstructConfig {
         device: &Device,
         load: crate::data::formats::LoadPolicy,
     ) -> BunsenResult<Arc<NanoChatConstruct>> {
-        let sequence_len = NanoChatMetaMirror::from_path(loaded.expect(META)?)?
+        let sequence_len = NanoChatMetaMirror::from_path(loaded.try_path(META)?)?
             .model_config
             .sequence_len;
         let (gpt, _) = load_nanochat_gpt(loaded, device, load)?;

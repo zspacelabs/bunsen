@@ -91,7 +91,7 @@ impl BunsenCatalogStack {
                     .collect::<BunsenResult<_>>()?,
             ),
             TypeExpr::Named(reference) => {
-                let decl = self.expect_ref(from, reference, "type", &[EntryKind::Type])?;
+                let decl = self.try_resolve_ref_as(from, reference, "type", &[EntryKind::Type])?;
                 let CatalogEntry::Type(t) = decl.body() else {
                     unreachable!("expected a type")
                 };

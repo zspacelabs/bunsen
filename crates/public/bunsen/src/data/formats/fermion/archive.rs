@@ -195,7 +195,7 @@ impl PhononArchive {
     /// # Errors
     /// [`Malformed`](crate::errors::BunsenErrorCategory::Malformed)
     /// naming the member, when the archive does not have it.
-    pub fn expect(
+    pub fn try_bytes(
         &self,
         path: &str,
     ) -> BunsenResult<&[u8]> {
@@ -298,7 +298,7 @@ mod tests {
             expected.keys().map(String::as_str).collect::<Vec<_>>()
         );
         for (path, digest) in &expected {
-            let found: String = Sha256::digest(archive.expect(path).unwrap())
+            let found: String = Sha256::digest(archive.try_bytes(path).unwrap())
                 .iter()
                 .map(|b| format!("{b:02x}"))
                 .collect();
@@ -306,7 +306,7 @@ mod tests {
         }
         ErrorMatcher::malformed()
             .message_eq("a Phonon archive without `missing.json`")
-            .assert_err(&archive.expect("missing.json"));
+            .assert_err(&archive.try_bytes("missing.json"));
     }
 
     /// Bytes that are not a zstd stream, or a cut one, are a

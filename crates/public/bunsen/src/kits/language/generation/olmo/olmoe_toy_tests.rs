@@ -19,7 +19,7 @@ use crate::{
     },
     kits::{
         language::generation::olmo::pretrained::OlmoeConstructConfig,
-        support::pretrained::testing::check_lm_toys,
+        support::pretrained::testing::assert_lm_toys,
     },
     support::testing::{
         BF16_MOE_TOY_FRACTION,
@@ -58,11 +58,11 @@ fn test_toy_forward() {
     }
 }
 
-/// The checks every attention-cached toy shares ([`check_lm_toys`]): a
+/// The checks every attention-cached toy shares ([`assert_lm_toys`]): a
 /// cached decode through every storage, the bf16 run within
 /// [`BF16_MOE_TOY_FRACTION`] of the largest logit, and the header check.
 #[test]
 #[serial]
 fn test_toy_checks() {
-    check_lm_toys::<OlmoeConstructConfig>(&testdata!("olmo"), &TOYS, BF16_MOE_TOY_FRACTION);
+    assert_lm_toys::<OlmoeConstructConfig>(&testdata!("olmo"), &TOYS, BF16_MOE_TOY_FRACTION);
 }

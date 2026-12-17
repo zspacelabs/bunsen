@@ -13,7 +13,7 @@ use crate::{
                 driver::{
                     AsrEngine,
                     EmissionPolicy,
-                    testing::check_streams_through_the_core,
+                    testing::assert_streams_through_the_core,
                 },
                 voxtral::{
                     VoxtralConstruct,
@@ -118,7 +118,7 @@ fn test_streams_through_the_core() {
     assert_eq!(engine.window_frames(), 96);
     assert_eq!(engine.grid_frames(), 8);
     let driver = VoxtralStreamDriver::new(engine, EmissionPolicy::offline()).unwrap();
-    check_streams_through_the_core(&driver, &ToneConfig::Samples(40_000).build(), 1_600);
+    assert_streams_through_the_core(&driver, &ToneConfig::Samples(40_000).build(), 1_600);
 }
 
 /// The control tokens render as nothing; an id outside the vocabulary is

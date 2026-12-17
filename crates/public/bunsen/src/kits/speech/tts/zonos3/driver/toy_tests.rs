@@ -35,7 +35,7 @@ use crate::{
                 TtsVoiceReferenceRecord,
                 testing::{
                     AudioMatcher,
-                    check_stream_is_synthesis,
+                    assert_stream_is_synthesis,
                 },
             },
             zonos3::{
@@ -402,7 +402,7 @@ fn test_stream_is_the_synthesis() {
         ..TtsSamplingOverrides::default()
     });
     for request in [request, greedy] {
-        let whole = check_stream_is_synthesis(&driver, &request, 1e-4);
+        let whole = assert_stream_is_synthesis(&driver, &request, 1e-4);
         assert_eq!(whole.takes.len(), 2);
     }
 }

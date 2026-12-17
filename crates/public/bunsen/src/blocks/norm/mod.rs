@@ -32,7 +32,7 @@
 //!   normalize the last axis (a token's features); every other kind, the
 //!   channel forms included, normalizes axis 1 (a map's channels). A conv block
 //!   refuses a last-axis norm
-//!   ([`try_check_channels_first`](BunsenNormalizationConfig::try_check_channels_first)),
+//!   ([`check_channels_first`](BunsenNormalizationConfig::check_channels_first)),
 //!   which on a map would normalize over its last spatial axis.
 //! - **The output is the input's dtype**
 //!   ([`ResultDType`](crate::burner::module::ResultDType)).

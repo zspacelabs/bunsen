@@ -31,7 +31,7 @@ use crate::{
 /// and what a kit's
 /// [`ConstructInit::try_init`](crate::data::builds::ConstructInit::try_init)
 /// is handed: all it is handed, besides the ref. The hook reads its parts
-/// by key, with [`expect`](Self::expect), [`get`](Self::get), or
+/// by key, with [`try_path`](Self::try_path), [`get`](Self::get), or
 /// [`family`](Self::family) for a checkpoint split across files (as
 /// [`SafetensorsCheckpoint::from_loaded`](crate::data::formats::SafetensorsCheckpoint::from_loaded)
 /// does). The [`Loaded`](crate::data::builds::Loaded) handle keeps
@@ -66,7 +66,7 @@ impl LoadedResourceSet {
     /// [`Absent`](crate::errors::BunsenErrorCategory::Absent), with a
     /// [`LookupError`](crate::errors::LookupError) naming the keys there
     /// are, under a frame naming the resource set.
-    pub fn expect(
+    pub fn try_path(
         &self,
         key: &str,
     ) -> BunsenResult<&Path> {
@@ -205,7 +205,7 @@ mod tests {
             Some(Provenance::LocalDir)
         );
         assert_eq!(
-            loaded.expect("vocabulary").unwrap(),
+            loaded.try_path("vocabulary").unwrap(),
             Path::new("/models/gpt2.tiktoken")
         );
         assert_eq!(loaded.format("checkpoint"), Some("pytorch"));
@@ -217,12 +217,12 @@ mod tests {
         );
     }
 
-    /// `expect` of a missing key is an `Absent` naming the set and the keys
+    /// `try_path` of a missing key is an `Absent` naming the set and the keys
     /// there are; an empty set names none.
     #[test]
-    fn test_expect_names_the_keys_there_are() {
+    fn test_try_path_names_the_keys_there_are() {
         let loaded = loaded();
-        let err = loaded.expect("config").unwrap_err();
+        let err = loaded.try_path("config").unwrap_err();
         ErrorMatcher::absent()
             .cause(predicate("a missing \"config\"", |c: &LookupError| {
                 c.key == "config" && c.candidates == ["checkpoint", "vocabulary"]
@@ -240,7 +240,7 @@ mod tests {
         ErrorMatcher::absent()
             .message_eq("no resource \"x\"")
             .frame_contains("empty")
-            .assert_err(&empty.expect("x"));
+            .assert_err(&empty.try_path("x"));
     }
 
     /// The view holds every part under its resource's file name, reads as

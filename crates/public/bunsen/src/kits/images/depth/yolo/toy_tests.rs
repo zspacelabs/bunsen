@@ -72,7 +72,7 @@ fn test_26_depth_toy_is_the_references() {
         Leftover::Suffix(".num_batches_tracked"),
         &device,
     );
-    toy.check_body();
+    toy.assert_body();
     let fixture = &toy.fixture;
     let mut dense = toy.model.forward_dense(toy.images());
     let set = dense.take(YOLO_DEPTH_SET).unwrap();

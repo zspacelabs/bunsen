@@ -222,7 +222,7 @@ pub fn load_zonos3_lm_and_codec(
         },
         kits::speech::tts::zonos3::pretrained::CHECKPOINT,
     };
-    let tensors = SafetensorsCheckpoint::single(loaded.expect(CHECKPOINT)?).tensors()?;
+    let tensors = SafetensorsCheckpoint::single(loaded.try_path(CHECKPOINT)?).tensors()?;
     let stored = |prefix: &str| {
         let part: Vec<_> = tensors
             .iter()
@@ -259,7 +259,7 @@ pub fn load_zonos3_speaker_encoder(
         data::formats::SafetensorsCheckpoint,
         kits::speech::tts::zonos3::pretrained::CHECKPOINT,
     };
-    let tensors = SafetensorsCheckpoint::single(loaded.expect(CHECKPOINT)?).tensors()?;
+    let tensors = SafetensorsCheckpoint::single(loaded.try_path(CHECKPOINT)?).tensors()?;
     let mut encoder: Zonos3SpeakerEncoder = config.try_init(device)?;
     load_zonos3_speaker_tensors(&mut encoder, config, tensors, Some(FloatDType::F32))?;
     Ok(encoder)
@@ -374,7 +374,7 @@ pub fn load_zonos3_voices(
         },
     };
     let mut voices =
-        zonos3_voices(SafetensorsCheckpoint::single(loaded.expect(VOICES)?).tensors()?)?;
+        zonos3_voices(SafetensorsCheckpoint::single(loaded.try_path(VOICES)?).tensors()?)?;
     if let Some(info) = loaded.get(VOICE_INFO) {
         let path = &info.path;
         let json = std::fs::read_to_string(path).map_err(sys_at("read", path))?;

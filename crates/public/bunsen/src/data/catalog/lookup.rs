@@ -30,7 +30,7 @@ use crate::{
 
 /// The kinds a lookup searches when it isn't told which: every kind but
 /// `alias` and `contract`. An alias is found as its target; a contract is
-/// named in `$contracts` (`expect_contract`).
+/// named in `$contracts` (`try_contract`).
 pub const SEARCHABLE: [EntryKind; 9] = [
     EntryKind::Build,
     EntryKind::TemplateClass,

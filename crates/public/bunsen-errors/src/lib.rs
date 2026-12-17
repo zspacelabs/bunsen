@@ -508,6 +508,12 @@
 //! calls the `try_x` half and contains bugs in its run container, logging the
 //! report.
 //!
+//! Two verbs carry the same split in their names. A check, `check_x`, returns
+//! a [`BunsenResult`] and takes no `try_` prefix; an assertion, `assert_x` (as
+//! `assert_eq!`), panics, the form a test helper takes. A fallible lookup is
+//! `try_` and what it finds (`try_path`, `try_bytes`); an `expect_x` is only
+//! ever a panicking twin.
+//!
 //! # Testing errors
 //!
 //! `testing` (feature `testing`) holds `ErrorMatcher`, a googletest matcher

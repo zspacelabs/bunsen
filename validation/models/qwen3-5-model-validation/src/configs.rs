@@ -27,7 +27,7 @@ fn test_every_rows_config_reads() {
         let mut map = ResourceSet::new(row.resource_set().name.clone());
         map.insert(row.resource_set().try_get(CONFIG).unwrap().clone());
         let loaded = cache.load(&map).unwrap_or_else(|e| panic!("{id}: {e}"));
-        qwen3_5_config_from_path(loaded.expect(CONFIG).unwrap())
+        qwen3_5_config_from_path(loaded.try_path(CONFIG).unwrap())
             .unwrap_or_else(|e| panic!("{id}: {e}"));
     }
 }

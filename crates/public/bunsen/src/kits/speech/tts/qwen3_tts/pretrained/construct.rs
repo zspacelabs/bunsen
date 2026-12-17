@@ -134,17 +134,17 @@ impl ConstructInit for Qwen3TtsConstructConfig {
         policy: LoadPolicy,
     ) -> BunsenResult<Arc<Qwen3TtsConstruct>> {
         // One parse of `config.json`: the geometry, the prompt's ids, the kind.
-        let (model_config, prompt, model_type) = config_from_path(loaded.expect(CONFIG)?, |t| {
+        let (model_config, prompt, model_type) = config_from_path(loaded.try_path(CONFIG)?, |t| {
             Ok((
                 model_config(t)?,
                 t.mirror::<Qwen3TtsPromptMirror>()?.prompt_config()?,
                 t.mirror::<Qwen3TtsModelTypeMirror>()?,
             ))
         })?;
-        let codec: Qwen3TtsCodecMirror = json_mirror_from_path(loaded.expect(CODEC_CONFIG)?)?;
+        let codec: Qwen3TtsCodecMirror = json_mirror_from_path(loaded.try_path(CODEC_CONFIG)?)?;
         let codec_config = codec.codec_decoder_config()?;
         let generation: Qwen3TtsGenerationMirror =
-            json_mirror_from_path(loaded.expect(GENERATION_CONFIG)?)?;
+            json_mirror_from_path(loaded.try_path(GENERATION_CONFIG)?)?;
 
         // The catalog row's facts, where it states them.
         let build = match model {
@@ -185,9 +185,9 @@ impl ConstructInit for Qwen3TtsConstructConfig {
             take: generation.take_config(),
             sample_rate: codec.output_sample_rate,
             tokenizer: Qwen3TtsTokenizerFiles {
-                vocab: loaded.expect(VOCAB)?.to_path_buf(),
-                merges: loaded.expect(MERGES)?.to_path_buf(),
-                tokenizer_config: loaded.expect(TOKENIZER_CONFIG)?.to_path_buf(),
+                vocab: loaded.try_path(VOCAB)?.to_path_buf(),
+                merges: loaded.try_path(MERGES)?.to_path_buf(),
+                tokenizer_config: loaded.try_path(TOKENIZER_CONFIG)?.to_path_buf(),
             },
             kind: model_type.model_kind()?,
             instruction,

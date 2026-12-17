@@ -39,7 +39,7 @@ pub struct SpeechTranscribeRunCommand {
 
 impl SpeechTranscribeRunCommand {
     pub fn run(&self) -> BunsenResult<()> {
-        self.io.init_logging()?;
+        self.io.try_init_logging()?;
         let fit = self
             .preset
             .fit(&self.io.device, self.io.precision.load_policy())?;

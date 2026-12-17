@@ -375,7 +375,7 @@ pub fn row_file(
     weights_cache()
         .load(&map)
         .unwrap_or_else(|e| panic!("{row}: {e}"))
-        .expect(key)
+        .try_path(key)
         .expect("the fetched file")
         .to_path_buf()
 }

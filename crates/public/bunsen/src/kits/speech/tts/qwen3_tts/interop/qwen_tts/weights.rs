@@ -202,7 +202,7 @@ pub fn load_model(
         burner::module::ModuleInit,
         kits::speech::tts::qwen3_tts::pretrained::CHECKPOINT,
     };
-    let tensors = crate::data::formats::SafetensorsCheckpoint::single(loaded.expect(CHECKPOINT)?)
+    let tensors = crate::data::formats::SafetensorsCheckpoint::single(loaded.try_path(CHECKPOINT)?)
         .tensors()?;
     let dtype = stored_dtype(&tensors, device, policy)?;
     let mut model: Qwen3TtsModel = config.try_init(device)?;
@@ -228,7 +228,7 @@ pub fn load_codec_decoder(
         kits::speech::tts::qwen3_tts::pretrained::CODEC,
     };
     let tensors =
-        crate::data::formats::SafetensorsCheckpoint::single(loaded.expect(CODEC)?).tensors()?;
+        crate::data::formats::SafetensorsCheckpoint::single(loaded.try_path(CODEC)?).tensors()?;
     let dtype = stored_dtype(&tensors, device, policy)?;
     let mut codec: Qwen3TtsCodecDecoder = config.try_init(device)?;
     load_codec_decoder_tensors(&mut codec, config, tensors, Some(dtype))?;

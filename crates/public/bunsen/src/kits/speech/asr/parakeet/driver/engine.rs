@@ -337,7 +337,7 @@ mod tests {
                 driver::{
                     EmissionPolicy,
                     TimedTokens,
-                    testing::check_streams_through_the_core,
+                    testing::assert_streams_through_the_core,
                 },
                 parakeet::{
                     ParakeetFrontEndConfig,
@@ -597,6 +597,6 @@ mod tests {
             .and_then(|e| e.with_window_seconds(1.0))
             .unwrap();
         let driver = ParakeetStreamDriver::new(engine, EmissionPolicy::offline()).unwrap();
-        check_streams_through_the_core(&driver, &ToneConfig::Samples(40_000).build(), 1_600);
+        assert_streams_through_the_core(&driver, &ToneConfig::Samples(40_000).build(), 1_600);
     }
 }

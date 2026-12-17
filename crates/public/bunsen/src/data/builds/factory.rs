@@ -603,7 +603,7 @@ template_class_root: { $kind: template_class, $description: "The root." }
             _device: &Device,
             _policy: LoadPolicy,
         ) -> BunsenResult<Arc<PathBuf>> {
-            Ok(Arc::new(loaded.expect("checkpoint")?.to_path_buf()))
+            Ok(Arc::new(loaded.try_path("checkpoint")?.to_path_buf()))
         }
     }
 

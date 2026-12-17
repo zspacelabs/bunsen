@@ -43,8 +43,8 @@ fn tokenizer_files(row: &str) -> (PathBuf, PathBuf, Option<PathBuf>) {
         .load(&map)
         .unwrap_or_else(|e| panic!("{row}: {e}"));
     (
-        loaded.expect(TOKENIZER).unwrap().to_path_buf(),
-        loaded.expect(TOKENIZER_CONFIG).unwrap().to_path_buf(),
+        loaded.try_path(TOKENIZER).unwrap().to_path_buf(),
+        loaded.try_path(TOKENIZER_CONFIG).unwrap().to_path_buf(),
         loaded.get(CHAT_TEMPLATE).map(|p| p.path.clone()),
     )
 }

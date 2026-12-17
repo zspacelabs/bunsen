@@ -73,7 +73,7 @@ impl CatalogBuildProvider {
         contract: &str,
     ) -> BunsenResult<Self> {
         let contract_name = stack
-            .expect_contract(&CatalogRef::parse(contract)?)?
+            .try_contract(&CatalogRef::parse(contract)?)?
             .name()
             .clone();
         let mut builds = Vec::new();

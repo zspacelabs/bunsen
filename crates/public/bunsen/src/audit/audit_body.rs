@@ -211,14 +211,14 @@ mod tests {
             let x = seeded_tensor::<3>(1, [2, 3, 4], Distribution::Uniform(-1.0, 1.0), device)
                 + self.shift;
 
-            probe.assert_eq_as::<f32>("x", &x)?;
-            probe.assert_approx_eq_as::<f32>(
+            probe.check_eq_as::<f32>("x", &x)?;
+            probe.check_approx_eq_as::<f32>(
                 "x*x/3 - 1/x",
                 &((x.clone() * x.clone()) / 3.0 - x.clone().recip()),
                 TolerancePolicy::Balanced,
             )?;
             if self.extra {
-                probe.assert_eq_as::<f32>("extra", &x)?;
+                probe.check_eq_as::<f32>("extra", &x)?;
             }
             Ok(())
         }
@@ -362,7 +362,7 @@ mod tests {
     fn test_closure_body() {
         let body = |probe: &mut AuditProbe<'_>, device: &Device| -> BunsenResult<()> {
             let x = seeded_tensor::<2>(3, [2, 2], Distribution::Default, device);
-            probe.assert_eq_as::<f32>("x", &x)
+            probe.check_eq_as::<f32>("x", &x)
         };
         audit_across(&cpu_device(), &cpu_device(), &body).unwrap();
     }

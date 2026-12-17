@@ -18,7 +18,7 @@ use crate::{
             ViTContractConfig,
             interop::timm::load_vit_tensors,
         },
-        support::testing::check_image_toy,
+        support::testing::assert_image_toy,
     },
     support::testing::{
         Leftover,
@@ -40,7 +40,7 @@ fn check_toy(
     policy: DeiTContractConfig,
 ) {
     let (device, _memory) = guarded_performance_device();
-    check_image_toy(
+    assert_image_toy(
         testdata!("deit").join(format!("{name}.safetensors")),
         &policy,
         |model, weights| load_vit_tensors(model, weights),

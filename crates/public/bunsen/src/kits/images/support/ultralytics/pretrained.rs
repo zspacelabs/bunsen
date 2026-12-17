@@ -85,7 +85,7 @@ impl ImageModelCard {
     /// a build binds win.
     ///
     /// # Errors
-    /// As [`LoadedResourceSet::expect`], for a set with no checkpoint; as
+    /// As [`LoadedResourceSet::try_path`], for a set with no checkpoint; as
     /// [`read_ultralytics_class_names`], for a release file whose names do
     /// not read; as [`ImageLabelSet::try_from_names`].
     pub fn try_with_ultralytics_names(
@@ -95,7 +95,7 @@ impl ImageModelCard {
         if self.labels.is_some() {
             return Ok(self);
         }
-        let names = read_ultralytics_class_names(loaded.expect(CHECKPOINT)?)?;
+        let names = read_ultralytics_class_names(loaded.try_path(CHECKPOINT)?)?;
         Ok(self.with_labels(Some(ImageLabelSet::try_from_names(names)?)))
     }
 }

@@ -22,7 +22,7 @@ use crate::{
         language::generation::qwen3::pretrained::Qwen3ConstructConfig,
         support::pretrained::testing::{
             LmToyLoadOptions,
-            check_lm_toys,
+            assert_lm_toys,
         },
     },
     support::testing::{
@@ -101,7 +101,7 @@ fn test_toy_forward_with_a_chunked_table() {
     }
 }
 
-/// The checks every attention-cached toy shares ([`check_lm_toys`]): a
+/// The checks every attention-cached toy shares ([`assert_lm_toys`]): a
 /// cached decode through every storage, the bf16 run within
 /// [`BF16_TOY_FRACTION`] of the largest logit ([`BF16_MOE_TOY_FRACTION`] for
 /// a MoE toy, whose routing bf16 can flip), and the header check.
@@ -109,6 +109,6 @@ fn test_toy_forward_with_a_chunked_table() {
 #[serial]
 fn test_toy_checks() {
     let dir = testdata!("qwen3");
-    check_lm_toys::<Qwen3ConstructConfig>(&dir, &DENSE_TOYS, BF16_TOY_FRACTION);
-    check_lm_toys::<Qwen3ConstructConfig>(&dir, &MOE_TOYS, BF16_MOE_TOY_FRACTION);
+    assert_lm_toys::<Qwen3ConstructConfig>(&dir, &DENSE_TOYS, BF16_TOY_FRACTION);
+    assert_lm_toys::<Qwen3ConstructConfig>(&dir, &MOE_TOYS, BF16_MOE_TOY_FRACTION);
 }

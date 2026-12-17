@@ -36,15 +36,15 @@ use crate::{
 /// field and its value, for a model bunsen's Parakeet is not (a CTC model,
 /// another subsampling).
 pub fn parakeet_tdt_config(c: &TransformersConfigJson) -> BunsenResult<ParakeetTdtConfig> {
-    c.expect_str("model_type", "parakeet_tdt")?;
+    c.check_str("model_type", "parakeet_tdt")?;
     let e = c.section("encoder_config")?;
-    e.expect_eq("num_mel_bins", e.usize("num_mel_bins")?, 128)?;
-    e.expect_eq(
+    e.check_eq("num_mel_bins", e.usize("num_mel_bins")?, 128)?;
+    e.check_eq(
         "subsampling_conv_kernel_size",
         e.usize("subsampling_conv_kernel_size")?,
         3,
     )?;
-    e.expect_eq(
+    e.check_eq(
         "subsampling_conv_stride",
         e.usize("subsampling_conv_stride")?,
         2,

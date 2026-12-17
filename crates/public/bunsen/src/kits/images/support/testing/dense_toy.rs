@@ -125,7 +125,7 @@ impl DenseToy {
     /// # Panics
     /// When one differs, or the fixture lacks one the model returns.
     #[track_caller]
-    pub fn check_body(&self) {
+    pub fn assert_body(&self) {
         let (name, fixture, model) = (&self.name, &self.fixture, &self.model);
         let images = self.images();
         for (i, tap) in model.forward_taps(images.clone()).into_iter().enumerate() {

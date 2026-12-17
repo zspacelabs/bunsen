@@ -77,7 +77,7 @@ pub struct AsrTranscribeIo {
 
 impl AsrTranscribeIo {
     /// Logs as `-v`/`-q` say, warnings by default.
-    pub fn init_logging(&self) -> BunsenResult<()> {
+    pub fn try_init_logging(&self) -> BunsenResult<()> {
         self.logging
             .try_init(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))
     }

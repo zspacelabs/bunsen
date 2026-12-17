@@ -185,7 +185,7 @@ impl SpeechSpeakRunCommand {
     pub fn run(&self) -> BunsenResult<()> {
         self.model
             .run
-            .init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+            .try_init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         if self.model.answer_early()? {
             return Ok(());
         }

@@ -29,7 +29,7 @@ fn test_every_row_has_one_geometry() {
         let mut map = ResourceSet::new(row.resource_set().name.clone());
         map.insert(row.resource_set().try_get(CONFIG).unwrap().clone());
         let loaded = cache.load(&map).unwrap_or_else(|e| panic!("{id}: {e}"));
-        let config = olmoe_config_from_path(loaded.expect(CONFIG).unwrap())
+        let config = olmoe_config_from_path(loaded.try_path(CONFIG).unwrap())
             .unwrap_or_else(|e| panic!("{id}: {e}"));
         let config = format!("{config:?}");
         match &first {

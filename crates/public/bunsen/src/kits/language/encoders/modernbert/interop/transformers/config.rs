@@ -37,14 +37,14 @@ use crate::{
 /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// field and its value, for a model bunsen's `ModernBERT` is not.
 pub fn modernbert_config(t: &TransformersConfigJson) -> BunsenResult<ModernBertContractConfig> {
-    t.expect_str("model_type", "modernbert")?;
-    t.expect_eq(
+    t.check_str("model_type", "modernbert")?;
+    t.check_eq(
         "hidden_activation",
         t.str_opt("hidden_activation")?.unwrap_or("gelu"),
         "gelu",
     )?;
     for field in ["attention_bias", "mlp_bias", "norm_bias"] {
-        t.expect_eq(field, t.bool_or(field, false)?, false)?;
+        t.check_eq(field, t.bool_or(field, false)?, false)?;
     }
 
     let n_layers = t.usize("num_hidden_layers")?;
@@ -78,7 +78,7 @@ pub fn modernbert_config(t: &TransformersConfigJson) -> BunsenResult<ModernBertC
         Some(rope) => {
             let theta = |kind: &str| -> BunsenResult<f64> {
                 let params = rope.section(kind)?;
-                params.expect_eq(
+                params.check_eq(
                     "rope_type",
                     params.str_opt("rope_type")?.unwrap_or("default"),
                     "default",

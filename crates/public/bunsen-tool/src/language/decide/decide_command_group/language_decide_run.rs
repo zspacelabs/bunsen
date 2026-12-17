@@ -70,7 +70,7 @@ impl LanguageDecideRunCommand {
     /// ([`ChooseArgs::answer_early`]).
     pub fn run(&self) -> BunsenResult<()> {
         self.run
-            .init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
+            .try_init_logging(LogPolicy::new(LevelFilter::Warn, LevelFilter::Warn))?;
         if self.choose.answer_early_on(
             || LanguageDecideTask::menu(None),
             &self.run.device,

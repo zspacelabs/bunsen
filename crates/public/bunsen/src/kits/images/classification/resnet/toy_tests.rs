@@ -35,7 +35,7 @@ use crate::{
         encoder::ImagePooledEncoder,
         testing::{
             ImageToy,
-            check_image_toy,
+            assert_image_toy,
         },
     },
     support::testing::{
@@ -62,7 +62,7 @@ fn check_toy(
     policy: ResNetContractConfig,
 ) {
     let (device, _memory) = guarded_performance_device();
-    check_image_toy(
+    assert_image_toy(
         testdata!("resnet").join(format!("{name}.safetensors")),
         &policy,
         |model, weights| load_resnet_tensors(model, weights),
@@ -240,7 +240,7 @@ fn test_catavgmax_toy_is_timms() {
     );
     assert_eq!(toy.model.head.d_features, 512);
     assert_eq!(ImagePooledEncoder::d_features(&toy.model), 512);
-    toy.check();
+    toy.assert_answers();
 }
 
 /// timm's `avgmax` head: the mean of the means and the maxes.

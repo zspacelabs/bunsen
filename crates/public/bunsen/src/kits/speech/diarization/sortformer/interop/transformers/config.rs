@@ -34,9 +34,9 @@ use crate::{
 pub fn nemotron_diarization_config(
     c: &TransformersConfigJson
 ) -> BunsenResult<NemotronDiarizationConfig> {
-    c.expect_str("model_type", "nemotron3_diarization")?;
+    c.check_str("model_type", "nemotron3_diarization")?;
     let a = c.section("audio_config")?;
-    a.expect_str("hidden_act", "gelu")?;
+    a.check_str("hidden_act", "gelu")?;
     let d_model = a.usize("hidden_size")?;
     let intermediate = a.usize("intermediate_size")?;
     if d_model == 0 || !intermediate.is_multiple_of(d_model) {
@@ -46,7 +46,7 @@ pub fn nemotron_diarization_config(
         )));
     }
     let rope = a.section("rope_parameters")?;
-    a.expect_eq(
+    a.check_eq(
         "partial_rotary_factor",
         a.f64("partial_rotary_factor")?,
         1.0,
@@ -55,8 +55,8 @@ pub fn nemotron_diarization_config(
     let factor = a.usize("subsampling_factor")?;
 
     let h = c.section("head_config")?;
-    h.expect_eq("audio_hidden_size", h.usize("audio_hidden_size")?, d_model)?;
-    h.expect_eq("subsampling_factor", h.usize("subsampling_factor")?, factor)?;
+    h.check_eq("audio_hidden_size", h.usize("audio_hidden_size")?, d_model)?;
+    h.check_eq("subsampling_factor", h.usize("subsampling_factor")?, factor)?;
 
     Ok(NemotronDiarizationConfig::new()
         .with_n_mels(a.usize("num_mel_bins")?)

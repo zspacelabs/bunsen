@@ -22,7 +22,7 @@ use crate::{
         language::generation::llama::pretrained::LlamaConstructConfig,
         support::pretrained::testing::{
             LmToyLoadOptions,
-            check_lm_toys,
+            assert_lm_toys,
         },
     },
     support::testing::{
@@ -87,11 +87,11 @@ fn test_toy_forward_with_a_chunked_table() {
     }
 }
 
-/// The checks every attention-cached toy shares ([`check_lm_toys`]): a
+/// The checks every attention-cached toy shares ([`assert_lm_toys`]): a
 /// cached decode through every storage, the bf16 run within
 /// [`BF16_TOY_FRACTION`] of the largest logit, and the header check.
 #[test]
 #[serial]
 fn test_toy_checks() {
-    check_lm_toys::<LlamaConstructConfig>(&testdata!("llama"), &TOYS, BF16_TOY_FRACTION);
+    assert_lm_toys::<LlamaConstructConfig>(&testdata!("llama"), &TOYS, BF16_TOY_FRACTION);
 }

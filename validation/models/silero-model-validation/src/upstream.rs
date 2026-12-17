@@ -70,7 +70,7 @@ fn upstream_file() -> std::path::PathBuf {
     crate::weights_cache()
         .load(&map)
         .unwrap()
-        .expect(CHECKPOINT)
+        .try_path(CHECKPOINT)
         .unwrap()
         .to_path_buf()
 }

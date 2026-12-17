@@ -40,7 +40,7 @@ pub fn read_phonon2_archive(path: &Path) -> BunsenResult<(Vec<PackTensor>, Parak
         let container = archive.take(PHONON_2_CONTAINER).ok_or_else(|| {
             BunsenError::malformed(format!("a Phonon-2 archive without `{PHONON_2_CONTAINER}`"))
         })?;
-        let config = core::str::from_utf8(archive.expect(PHONON_2_CONFIG)?)
+        let config = core::str::from_utf8(archive.try_bytes(PHONON_2_CONFIG)?)
             .or_category(BunsenErrorCategory::Malformed, "a config that is not UTF-8")?;
         Ok((
             read_five_value_bytes(&container)?,
@@ -70,6 +70,6 @@ pub fn load_parakeet_tdt(
         interop::transformers::build_parakeet_tdt,
         pretrained::CHECKPOINT,
     };
-    let (tensors, vocab) = read_phonon2_archive(loaded.expect(CHECKPOINT)?)?;
+    let (tensors, vocab) = read_phonon2_archive(loaded.try_path(CHECKPOINT)?)?;
     Ok((build_parakeet_tdt(tensors, config, device, policy)?, vocab))
 }

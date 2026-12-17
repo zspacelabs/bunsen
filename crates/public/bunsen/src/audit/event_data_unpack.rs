@@ -16,14 +16,14 @@ use crate::errors::{
 ///
 /// Read one with [`unpack_audit_probe_event_data!`], which states the whole
 /// map as a pattern. The functions beside this type,
-/// [`assert_exact_data_keys`], [`take_one`], [`take_fixed`] and [`take_any`],
+/// [`check_exact_data_keys`], [`take_one`], [`take_fixed`] and [`take_any`],
 /// are what the macro expands to. They are public because the expansion
 /// calls them from the caller's crate; use the macro rather than them.
 ///
 /// [`unpack_audit_probe_event_data!`]: crate::audit::unpack_audit_probe_event_data
 pub type EventDataView<'a> = HashMap<&'a str, Vec<&'a TensorData>>;
 
-/// Assert that `view` contains every key in `keys`, and no others.
+/// Checks that `view` contains every key in `keys`, and no others.
 ///
 /// Keys absent from `view` are reported by the `take_*` functions; this
 /// reports keys present in `view` but not declared by the pattern. Together
@@ -38,7 +38,7 @@ pub type EventDataView<'a> = HashMap<&'a str, Vec<&'a TensorData>>;
 /// [`Mismatch`](crate::errors::BunsenErrorCategory::Mismatch), with a
 /// [`ValueMismatch`] cause, if `view` holds any undeclared key. The error has
 /// a frame naming `target`.
-pub fn assert_exact_data_keys(
+pub fn check_exact_data_keys(
     target: &str,
     view: &EventDataView<'_>,
     keys: &[&str],
@@ -223,7 +223,7 @@ macro_rules! __unpack_audit_probe_event_data {
             V: $crate::audit::AuditProbeEventView,
         {
             let view = $crate::audit::AuditProbeEventView::data_map_view(event);
-            $crate::audit::assert_exact_data_keys(
+            $crate::audit::check_exact_data_keys(
                 target,
                 &view,
                 &[$(::core::stringify!($name)),+],

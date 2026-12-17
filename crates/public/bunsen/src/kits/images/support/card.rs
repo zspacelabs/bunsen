@@ -470,7 +470,7 @@ impl ImageModelCard {
     /// with a [`ConstraintError`] cause on `card.labels`, for labels of
     /// another count (a build binding the wrong `ImageNet` subset, a release
     /// file of another head).
-    pub fn try_check_classes(
+    pub fn check_classes(
         &self,
         owner: &'static str,
         classes: usize,
@@ -498,12 +498,12 @@ impl ImageModelCard {
     /// See the [errors convention](crate::errors#convention-try_x-and-x).
     ///
     /// # Errors
-    /// As [`try_check_classes`](Self::try_check_classes).
+    /// As [`check_classes`](Self::check_classes).
     pub fn try_for_classes(
         self,
         n_classes: usize,
     ) -> BunsenResult<Self> {
-        self.try_check_classes("try_for_classes", n_classes)?;
+        self.check_classes("try_for_classes", n_classes)?;
         Ok(self)
     }
 }
@@ -592,7 +592,7 @@ mod tests {
     fn test_try_for_classes() {
         let card = ImageModelCard::new(ImageEvalTransformConfig::new());
         assert!(card.clone().try_for_classes(7).is_ok());
-        assert!(card.try_check_classes("test", 7).is_ok());
+        assert!(card.check_classes("test", 7).is_ok());
         let labelled =
             card.with_labels(Some(ImageLabelSet::try_parse("n01\nn02\n", None).unwrap()));
         assert!(labelled.clone().try_for_classes(2).is_ok());
@@ -602,7 +602,7 @@ mod tests {
             .assert_err(&labelled.clone().try_for_classes(1000));
         ErrorMatcher::malformed()
             .constraint_on("test", "card.labels")
-            .assert_err(&labelled.try_check_classes("test", 3));
+            .assert_err(&labelled.check_classes("test", 3));
     }
 
     /// A card holds one task of each kind: another of a kind it has takes

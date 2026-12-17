@@ -50,6 +50,10 @@
 //! - [`try_probability`] / [`expect_probability`];
 //! - [`try_point_bounds_check`] / [`expect_point_bounds_check`].
 //!
+//! A `check_x` returns a [`BunsenResult`]
+//! ([`TransformersConfigJson::check_eq`]); an `assert_x` panics (the toy
+//! harnesses under each `testing` module).
+//!
 //! # Testing errors
 //!
 //! `errors::testing` (feature `testing`) holds `ErrorMatcher`, which checks
@@ -66,6 +70,7 @@
 //! [`expect_probability`]: crate::support::validators::expect_probability
 //! [`try_point_bounds_check`]: crate::zspace::try_point_bounds_check
 //! [`expect_point_bounds_check`]: crate::zspace::expect_point_bounds_check
+//! [`TransformersConfigJson::check_eq`]: crate::kits::support::transformers::interop::TransformersConfigJson::check_eq
 
 pub use bunsen_errors::*;
 

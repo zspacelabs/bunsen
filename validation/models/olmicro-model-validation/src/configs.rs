@@ -29,7 +29,7 @@ fn geometry(row: &str) -> String {
     let mut map = ResourceSet::new(set.name.clone());
     map.insert(set.try_get(CONFIG).unwrap().clone());
     let loaded = cache.load(&map).unwrap_or_else(|e| panic!("{row}: {e}"));
-    let config = olmicro_config_from_path(loaded.expect(CONFIG).unwrap())
+    let config = olmicro_config_from_path(loaded.try_path(CONFIG).unwrap())
         .unwrap_or_else(|e| panic!("{row}: {e}"));
     format!("{config:?}")
 }

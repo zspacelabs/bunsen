@@ -45,7 +45,7 @@ use crate::{
         KVCacheModel,
         testing::{
             DecoderToy,
-            check_decoder_toy,
+            assert_decoder_toy,
         },
     },
     support::testing::{
@@ -220,7 +220,7 @@ fn test_toy_text_cached_decode() {
     let audio = toy.model.encode_audio(toy.features(), FEATURE_LEN);
     let embeds = toy.model.prompt_embeds(&toy.ids(), audio).unwrap();
     let logits: Tensor<3> = toy.io("logits");
-    check_decoder_toy(&PromptToy { toy: &toy, embeds }, logits.clone(), logits, 3);
+    assert_decoder_toy(&PromptToy { toy: &toy, embeds }, logits.clone(), logits, 3);
 }
 
 /// The cached decode chooses, at every step, the argmax an uncached forward

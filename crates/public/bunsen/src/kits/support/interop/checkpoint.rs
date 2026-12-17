@@ -154,7 +154,7 @@ pub fn checkpoint_tensors(
             .and_then(|checkpoint| checkpoint.tensors())
             .with_context(what)
     } else {
-        read_pytorch_tensors(loaded.expect(key)?).with_context(what)
+        read_pytorch_tensors(loaded.try_path(key)?).with_context(what)
     }
 }
 

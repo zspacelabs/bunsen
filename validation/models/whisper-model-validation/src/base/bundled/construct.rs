@@ -177,9 +177,9 @@ fn test_plan_checks_the_geometry_a_name_promises() {
     let named = resolve_model("openai/base").unwrap();
     let hook = WhisperConstructConfig::new();
 
-    assert_eq!(hook.expected_for(&given).unwrap(), None);
+    assert_eq!(hook.try_geometry_for(&given).unwrap(), None);
     assert_eq!(
-        hook.expected_for(&named).unwrap(),
+        hook.try_geometry_for(&named).unwrap(),
         Some(geometry_of("base"))
     );
     hook.plan(&named, &cache).unwrap();
@@ -203,7 +203,7 @@ fn test_plan_checks_the_geometry_a_name_promises() {
     assert!(hook.scan(&wrong_name, &base).is_err());
     let explicit = hook.clone().with_expected(Some(geometry_of("base")));
     assert_eq!(
-        explicit.expected_for(&wrong_name).unwrap(),
+        explicit.try_geometry_for(&wrong_name).unwrap(),
         Some(geometry_of("base"))
     );
     explicit.scan(&wrong_name, &base).unwrap();

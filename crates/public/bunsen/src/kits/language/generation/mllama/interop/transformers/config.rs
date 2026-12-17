@@ -55,7 +55,7 @@ pub fn mllama_config_from_path(path: &Path) -> BunsenResult<MllamaConfig> {
 /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported) for another
 /// `model_type`.
 pub fn mllama_config(t: &TransformersConfigJson) -> BunsenResult<MllamaConfig> {
-    t.expect_str("model_type", "mllama")?;
+    t.check_str("model_type", "mllama")?;
     let text = t.section("text_config")?;
     Ok(MllamaConfig::new(
         mllama_vision_config(&t.section("vision_config")?)?,
@@ -118,7 +118,7 @@ struct TileSize {
 pub fn mllama_image_processor_config(
     t: &TransformersConfigJson
 ) -> BunsenResult<MllamaImageProcessorConfig> {
-    t.expect_str("image_processor_type", "MllamaImageProcessor")?;
+    t.check_str("image_processor_type", "MllamaImageProcessor")?;
     for step in [
         "do_resize",
         "do_pad",
@@ -126,11 +126,11 @@ pub fn mllama_image_processor_config(
         "do_normalize",
         "do_convert_rgb",
     ] {
-        t.expect_eq(step, t.bool_or(step, true)?, true)?;
+        t.check_eq(step, t.bool_or(step, true)?, true)?;
     }
     let m = t.mirror::<PreprocessorMirror>()?;
-    t.expect_eq("size.width", m.size.width, m.size.height)?;
-    t.expect_eq("resample", m.resample.unwrap_or(2), 2)?;
+    t.check_eq("size.width", m.size.width, m.size.height)?;
+    t.check_eq("resample", m.resample.unwrap_or(2), 2)?;
     let defaults = MllamaImageProcessorConfig::new();
     Ok(MllamaImageProcessorConfig::new()
         .with_tile_size(m.size.height)
@@ -174,8 +174,8 @@ struct Arrangements {
 /// [`Unsupported`](crate::errors::BunsenErrorCategory::Unsupported), naming the
 /// field and its value, for a model bunsen's Mllama is not.
 pub fn mllama_vision_config(t: &TransformersConfigJson) -> BunsenResult<MllamaVisionConfig> {
-    t.expect_str("model_type", "mllama_vision_model")?;
-    t.expect_str("hidden_act", "gelu")?;
+    t.check_str("model_type", "mllama_vision_model")?;
+    t.check_str("hidden_act", "gelu")?;
     let arrangements = t
         .mirror::<Arrangements>()?
         .supported_aspect_ratios
@@ -196,7 +196,7 @@ pub fn mllama_vision_config(t: &TransformersConfigJson) -> BunsenResult<MllamaVi
     .with_n_aspect_ratios(arrangements)
     .with_norm_eps(t.f64_opt("norm_eps")?.unwrap_or(1e-5));
     if let Some(out) = t.usize_opt("vision_output_dim")? {
-        t.expect_eq("vision_output_dim", out, config.d_output())?;
+        t.check_eq("vision_output_dim", out, config.d_output())?;
     }
     Ok(config)
 }

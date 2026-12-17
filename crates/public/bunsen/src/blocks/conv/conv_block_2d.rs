@@ -267,7 +267,7 @@ impl ConvBlock2dConfig {
 ///
 /// [`Constraint`](crate::errors::BunsenErrorCategory::Constraint) for a SAME-padded
 /// conv with padding of its own, or a last-axis norm
-/// ([`try_check_channels_first`](BunsenNormalizationConfig::try_check_channels_first)).
+/// ([`check_channels_first`](BunsenNormalizationConfig::check_channels_first)).
 impl ModuleInit<ConvBlock2d> for ConvBlock2dConfig {
     fn try_init(
         &self,
@@ -276,7 +276,7 @@ impl ModuleInit<ConvBlock2d> for ConvBlock2dConfig {
         self.variant
             .try_check("ConvBlock2dConfig", &self.conv.padding)?;
         if let Some(norm) = &self.norm {
-            norm.try_check_channels_first("ConvBlock2dConfig", "norm")?;
+            norm.check_channels_first("ConvBlock2dConfig", "norm")?;
         }
         let out_channels = self.out_channels();
         Ok(ConvBlock2d {

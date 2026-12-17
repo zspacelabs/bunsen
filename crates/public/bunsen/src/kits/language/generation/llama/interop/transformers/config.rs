@@ -70,11 +70,11 @@ pub fn llama_config_section(
     t: &TransformersConfigJson,
     model_type: &str,
 ) -> BunsenResult<LlamaContractConfig> {
-    t.expect_str("model_type", model_type)?;
+    t.check_str("model_type", model_type)?;
     let d = TransformersDecoderSection::read(t)?;
-    t.expect_eq("hidden_act", d.hidden_act.as_str(), "silu")?;
-    t.expect_eq("attention_bias", d.attention_bias, false)?;
-    t.expect_eq("mlp_bias", t.bool_or("mlp_bias", false)?, false)?;
+    t.check_eq("hidden_act", d.hidden_act.as_str(), "silu")?;
+    t.check_eq("attention_bias", d.attention_bias, false)?;
+    t.check_eq("mlp_bias", t.bool_or("mlp_bias", false)?, false)?;
     let (theta, scaling) = t.rope(None, Some(LLAMA_DEFAULT_ROPE_THETA))?;
     Ok(LlamaContractConfig::new(
         t.usize("vocab_size")?,
