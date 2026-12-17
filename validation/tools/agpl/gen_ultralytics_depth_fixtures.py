@@ -50,19 +50,17 @@ OpenCV 5.1.0, safetensors 0.8.0. The package's analytics are off (`yolo settings
 sync=False`).
 """
 
-import hashlib
 import json
 import pathlib
 import sys
 
-import cv2
-import numpy as np
-import torch
-import torch.nn.functional as F
-import ultralytics
-from safetensors.torch import save_file
-from ultralytics import YOLO
-from ultralytics.utils.patches import imread
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+import numpy as np  # noqa: E402
+import torch  # noqa: E402
+import torch.nn.functional as F  # noqa: E402
+
+from ultralytics_plan import PhotoPlan, check_transform, load_net, norm_facts  # noqa: E402
 
 # The predictor's float32 depth map agrees with the float64 one within this, relatively.
 AGREE = 1e-4
@@ -85,29 +83,12 @@ STATED = {
 }
 
 
-def check_transform(t: dict) -> None:
-    """Refuses a plan transform other than the one bunsen states for the predictor's."""
-    stated = {k: t.get(k) for k in STATED}
-    if stated != STATED or t.get("pad_fill") or t.get("pad_multiple"):
-        raise SystemExit(f"not the package's depth transform: {t}")
-
-
 def facts(net: torch.nn.Module) -> dict:
-    """The release file's facts its tensors don't carry: its batch norms' epsilons and its
-    activations' kinds (each as the sorted set of what the model holds), and its head's width and
-    calibration."""
-    eps = sorted({m.eps for m in net.modules() if isinstance(m, torch.nn.BatchNorm2d)})
-    acts = sorted(
-        {
-            type(m.act).__name__
-            for m in net.modules()
-            if isinstance(getattr(m, "act", None), torch.nn.Module)
-        }
-    )
+    """The release file's facts its tensors don't carry: its norms' and activations'
+    (`norm_facts`), and its head's width and calibration."""
     head = net.model[-1]
     return {
-        "norm_eps": json.dumps(eps),
-        "acts": json.dumps(acts),
+        **norm_facts(net),
         "head_width": str(head.proj[0].conv.out_channels),
         "calibration": json.dumps([float(head.cal_a), float(head.cal_b)]),
     }
@@ -125,55 +106,15 @@ def grid(side: int) -> list:
     return [(i * (side - 1) + (GRID - 1) // 2) // (GRID - 1) for i in range(GRID)]
 
 
-def sha256(t: torch.Tensor) -> str:
-    return hashlib.sha256(t.contiguous().numpy().tobytes()).hexdigest()
-
-
 def main(plan_path: str) -> None:
-    plan = json.loads(pathlib.Path(plan_path).read_text())
-    photos = plan["images"]
-    for photo in photos:
-        data = pathlib.Path(photo["path"]).read_bytes()
-        if hashlib.sha256(data).hexdigest() != photo["sha256"]:
-            raise SystemExit(f"{photo['path']}: not the committed photo")
-    sources = {p["stem"]: imread(p["path"]) for p in photos}
-    versions = {
-        "ultralytics": ultralytics.__version__,
-        "torch": torch.__version__,
-        "opencv": cv2.__version__,
-    }
-
-    inputs: dict = {}
-    for row in plan["rows"]:
-        check_transform(row["transform"])
-        model = YOLO(row["checkpoint"])
-        first = photos[0]["stem"]
-        model.predict(sources[first], verbose=False)
-        predictor = model.predictor
+    plan = PhotoPlan(plan_path)
+    sources = plan.sources
+    for row in plan.rows:
+        check_transform(row["transform"], STATED, "depth")
+        model, predictor, batch = plan.reference_inputs(row)
         args = {"imgsz": predictor.args.imgsz, "scale_fill": bool(predictor.scale_fill)}
-        batch = {
-            stem: predictor.preprocess([bgr]).to(torch.float32).cpu().contiguous()
-            for stem, bgr in sources.items()
-        }
-        key = row["input_key"]
-        if key in inputs:
-            for stem, t in batch.items():
-                assert torch.equal(t, inputs[key][0][stem]), (row["row"], stem)
-        else:
-            path = pathlib.Path(row["inputs"])
-            path.parent.mkdir(parents=True, exist_ok=True)
-            save_file(
-                {f"input_{s}": t for s, t in batch.items()},
-                str(path),
-                metadata={"input_key": key, **versions},
-            )
-            inputs[key] = (batch, {s: sha256(t) for s, t in batch.items()})
-            print("inputs", key, {s: tuple(t.shape) for s, t in batch.items()}, path)
 
-        # The release file is a pickled module: it needs the full unpickler. The files are the
-        # release's own, pinned by digest in the catalog and checked by bunsen's cache.
-        checkpoint = torch.load(row["checkpoint"], map_location="cpu", weights_only=False)
-        net = checkpoint["model"].to(torch.float64).eval()
+        checkpoint, net = load_net(row)
         tensors: dict = {}
         map_hw: dict = {}
         found = {}
@@ -201,31 +142,14 @@ def main(plan_path: str) -> None:
             assert agree < AGREE, (row["row"], stem, agree)
             found[stem] = (float(ours.mean()), float(ours.min()), float(ours.max()), agree)
 
-        tensors = {k: v.to(torch.float32).contiguous() for k, v in tensors.items()}
-        batch_shas = inputs[key][1]
         metadata = {
-            "row": row["row"],
-            "input_key": key,
-            "input_sha256": json.dumps(batch_shas, sort_keys=True),
-            "input_hw": json.dumps({s: list(t.shape[2:]) for s, t in batch.items()}),
+            **plan.metadata(row, batch, checkpoint, args),
             "map_hw": json.dumps(map_hw),
-            "photos": json.dumps(
-                [
-                    {"stem": p["stem"], "sha256": p["sha256"],
-                     "source_hw": list(sources[p["stem"]].shape[:2])}
-                    for p in photos
-                ]
-            ),
-            "predictor": json.dumps(args),
             "pool": str(POOL),
             "grid": str(GRID),
-            "saved_by": str(checkpoint.get("version")),
             **facts(net),
-            **versions,
         }
-        path = pathlib.Path(row["fixture"])
-        path.parent.mkdir(parents=True, exist_ok=True)
-        save_file(tensors, str(path), metadata=metadata)
+        path = plan.save_fixture(row, tensors, metadata)
         print(row["row"], path.name, "eps", metadata["norm_eps"], "calibration",
               metadata["calibration"])
         for stem, (mean, low, high, agree) in found.items():
