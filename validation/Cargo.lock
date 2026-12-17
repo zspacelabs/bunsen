@@ -2966,12 +2966,8 @@ name = "depth-model-validation"
 version = "0.41.0"
 dependencies = [
  "bunsen",
- "bunsen-fetch",
- "bunsen-test-images",
  "burn",
- "safetensors 0.8.0",
  "serde",
- "serde_json",
  "serial_test",
  "validation-support",
 ]
@@ -3052,12 +3048,9 @@ name = "detection-model-validation"
 version = "0.41.0"
 dependencies = [
  "bunsen",
- "bunsen-fetch",
- "bunsen-test-images",
  "burn",
  "safetensors 0.8.0",
  "serde",
- "serde_json",
  "serial_test",
  "validation-support",
 ]
@@ -7865,12 +7858,9 @@ name = "segmentation-model-validation"
 version = "0.41.0"
 dependencies = [
  "bunsen",
- "bunsen-fetch",
- "bunsen-test-images",
  "burn",
  "safetensors 0.8.0",
  "serde",
- "serde_json",
  "serial_test",
  "validation-support",
 ]
@@ -8682,9 +8672,7 @@ name = "timm-model-validation"
 version = "0.41.0"
 dependencies = [
  "bunsen",
- "bunsen-fetch",
  "burn",
- "safetensors 0.8.0",
  "serde",
  "serde_json",
  "serial_test",
@@ -9502,10 +9490,13 @@ version = "0.41.0"
 dependencies = [
  "bunsen",
  "bunsen-fetch",
+ "bunsen-test-images",
  "burn",
+ "safetensors 0.8.0",
  "serde",
  "serde_json",
  "serial_test",
+ "tempfile",
 ]
 
 [[package]]

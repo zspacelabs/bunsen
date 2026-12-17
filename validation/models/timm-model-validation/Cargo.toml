@@ -51,13 +51,11 @@ name = "timm-fixture-plan"
 required-features = ["checkpoints"]
 
 [dependencies]
-validation-support = { path = "../../support" }
+# `photos`: the fixtures' reader, inputs and plan.
+validation-support = { path = "../../support", features = ["photos"] }
 burn = { workspace = true }
 # `images`: decoding the validation images; `cache`: the weights cache.
 bunsen = { path = "../../../crates/public/bunsen", features = ["testing", "cache", "images"] }
-# A fixture input's digest.
-bunsen-fetch = { path = "../../../crates/public/bunsen-fetch" }
-safetensors = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 

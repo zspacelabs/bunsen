@@ -22,10 +22,12 @@ use burn::{
         DType,
         Device,
         FloatDType,
-        TensorData,
     },
 };
-use validation_support::top1;
+use validation_support::{
+    photos::input_key,
+    top1,
+};
 
 use super::*;
 
@@ -103,12 +105,12 @@ fn check_row(row: &str) {
         "{row}: the card's transform is the fixture's"
     );
 
-    let (inputs, shape, sha) = read_inputs(&inputs_path(&cache, &key));
+    let inputs = read_inputs(&cache, &key);
     assert_eq!(
-        sha, fixture.input_sha256,
+        inputs.sha256, fixture.input_sha256,
         "{row}: the local inputs are the fixture's"
     );
-    let images = Tensor::<4>::from_data(TensorData::new(inputs.clone(), shape), &device);
+    let images = inputs.to_tensor(&device);
 
     let logits = tensor_to_vec_as::<f32, _>(&model.forward_logits(images.clone()));
     compare(&format!("{row} logits"), &logits, &fixture.logits, &device);
@@ -153,7 +155,7 @@ fn check_row(row: &str) {
     let ours = tensor_to_vec_as::<f32, _>(&Tensor::stack::<4>(ours, 0).cast(DType::F32));
     let mean_abs = ours
         .iter()
-        .zip(&inputs)
+        .zip(&inputs.values)
         .map(|(a, b)| (a - b).abs())
         .sum::<f32>()
         / ours.len() as f32;

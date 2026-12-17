@@ -11,6 +11,11 @@
 //! `test => "row"` pairs; [`concat_rows`], one list over several.
 //! [`argmax`], an LM's greedy token; [`top1`], a classifier's top classes.
 //!
+//! `photos` (feature `photos`), what the image crates share of their
+//! fixtures: the safetensors reader, the committed photos and what a fixture
+//! states of each, the reference's inputs, the fixture plan, and bunsen's own
+//! preprocessing of a photo.
+//!
 //! What bunsen has, the crates take from it: a tensor's values on the host
 //! from `bunsen::support::testing::tensor_to_vec_as`, the SHA-256 of a
 //! fixture's bytes from [`bunsen_fetch::sha256_of_bytes`], the KV cache
@@ -19,6 +24,8 @@
 //! under bunsen's `testing` feature).
 
 mod logits;
+#[cfg(feature = "photos")]
+pub mod photos;
 mod rows;
 
 use bunsen::data::resources::{

@@ -13,6 +13,7 @@
 //! ```
 //! let image = bunsen_test_images::GOLDEN_RETRIEVER;
 //! assert!(image.path().exists());
+//! assert_eq!(image.stem(), "golden_retriever");
 //! assert_eq!(image.imagenet_index, 207);
 //! ```
 //!
@@ -50,6 +51,11 @@ impl ImageFixture {
     /// The image's path.
     pub fn path(&self) -> PathBuf {
         testdata_dir().join(self.file)
+    }
+
+    /// The image's name: its file's stem (`golden_retriever`).
+    pub fn stem(&self) -> &'static str {
+        self.file.split('.').next().unwrap_or(self.file)
     }
 }
 

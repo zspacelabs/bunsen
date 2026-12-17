@@ -2,16 +2,13 @@
 
 use bunsen::{
     data::formats::LoadPolicy,
-    kits::images::support::eval::try_eval_input_with_geometry,
-    support::{
-        images::try_open_image,
-        testing::{
-            guarded_performance_device,
-            tensor_to_vec_as,
-        },
-    },
+    support::testing::guarded_performance_device,
 };
 use burn::tensor::FloatDType;
+use validation_support::photos::{
+    PreprocessGap,
+    preprocess_gap,
+};
 
 use super::*;
 use crate::checks::*;
@@ -30,12 +27,12 @@ fn check_row(row: &str) {
     let (model, card) = (&construct.model, &construct.card);
     check_card(row, model, card, &fixture);
     let tol = f32_tolerances(&device);
-    let inputs = photo_inputs(row, &fixture, &device);
+    let inputs = FIXTURES.photo_inputs(row, &cache, &fixture.input_key, &fixture.photos, &device);
 
     let mut worst = Worst::default();
-    let (mut pre_mean, mut pre_max) = (0f32, 0f32);
+    let mut preprocessing = PreprocessGap::default();
     for (photo, (input, fixture_photo)) in PHOTOS.iter().zip(inputs.iter().zip(&fixture.photos)) {
-        let what = format!("{row} {}", fixture_photo.stem);
+        let what = format!("{row} {}", fixture_photo.header.stem);
         worst = worst.max(check_photo(
             &what,
             model,
@@ -46,31 +43,20 @@ fn check_row(row: &str) {
         ));
 
         // bunsen's own preprocessing of the photo, against the reference's.
-        let image = try_open_image(photo.path()).expect("open the photo");
-        let (ours, geometry) =
-            try_eval_input_with_geometry(&card.transform, &image, &device).expect("the input");
-        assert_eq!(geometry.source, fixture_photo.source_hw, "{what}");
-        assert_eq!(ours.dims()[1..], input.dims()[2..], "{what}: input size");
-        let (ours, theirs) = (
-            tensor_to_vec_as::<f32, _>(&ours),
-            tensor_to_vec_as::<f32, _>(&input),
-        );
-        let diffs: Vec<f32> = ours
-            .iter()
-            .zip(&theirs)
-            .map(|(a, b)| (a - b).abs())
-            .collect();
-        let mean = diffs.iter().sum::<f32>() / diffs.len() as f32;
-        let max = diffs.iter().copied().fold(0f32, f32::max);
-        pre_mean = pre_mean.max(mean);
-        pre_max = pre_max.max(max);
+        let gap = preprocess_gap(&what, &card.transform, photo, &fixture_photo.header, input);
+        preprocessing = preprocessing.max(gap);
         assert!(
-            mean <= PREPROCESS.0 && max <= PREPROCESS.1,
-            "{what}: bunsen's preprocessing is {mean:.4} on average, {max:.4} at most, from the \
-             reference's"
+            gap.mean <= PREPROCESS.0 && gap.max <= PREPROCESS.1,
+            "{what}: bunsen's preprocessing is {:.4} on average, {:.4} at most, from the \
+             reference's",
+            gap.mean,
+            gap.max
         );
     }
-    println!("{row}: worst {worst:?}; preprocessing mean {pre_mean:.4e} max {pre_max:.4e}");
+    println!(
+        "{row}: worst {worst:?}; preprocessing mean {:.4e} max {:.4e}",
+        preprocessing.mean, preprocessing.max
+    );
 }
 
 /// The Ultralytics semantic segmenter rows, against the `ultralytics`

@@ -21,13 +21,13 @@ use burn::tensor::{
     Device,
 };
 use segmentation_model_validation::{
+    FIXTURES,
     checks::{
         Tolerance,
         Tolerances,
         Worst,
         check_card,
         check_photo,
-        photo_inputs,
     },
     load_row,
     read_fixture,
@@ -61,7 +61,7 @@ fn check_f16_row(row: &str) {
     let construct = load_row(row, &cache, &device, LoadPolicy::performance());
     let (model, card) = (&construct.model, &construct.card);
     check_card(row, model, card, &fixture);
-    let inputs = photo_inputs(row, &fixture, &device);
+    let inputs = FIXTURES.photo_inputs(row, &cache, &fixture.input_key, &fixture.photos, &device);
     let dense = model.forward_dense(inputs[0].clone());
     assert_eq!(
         dense.sets[0].maps[0].dtype(),
@@ -71,7 +71,7 @@ fn check_f16_row(row: &str) {
 
     let mut worst = Worst::default();
     for (input, photo) in inputs.into_iter().zip(&fixture.photos) {
-        let what = format!("{row} {} f16", photo.stem);
+        let what = format!("{row} {} f16", photo.header.stem);
         worst = worst.max(check_photo(&what, model, card, photo, input, &F16));
     }
     println!("{row} f16: worst {worst:?}");

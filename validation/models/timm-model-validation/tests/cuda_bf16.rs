@@ -24,23 +24,20 @@ use bunsen::{
     },
     support::testing::tensor_to_vec_as,
 };
-use burn::{
-    Tensor,
-    tensor::{
-        DType,
-        Device,
-        TensorData,
-    },
+use burn::tensor::{
+    DType,
+    Device,
 };
 use timm_model_validation::{
-    input_key,
-    inputs_path,
     read_fixture,
     read_inputs,
     ultralytics_rows,
     weights_cache,
 };
-use validation_support::top1;
+use validation_support::{
+    photos::input_key,
+    top1,
+};
 
 /// How far a row's f16 logits may be from the reference's float64 ones, per
 /// value: `|bunsen - reference| <= absolute + relative * |reference|`, as
@@ -77,9 +74,12 @@ fn check_f16_row(row: &str) {
     );
     let key = input_key(&construct.card.transform);
     assert_eq!(key, fixture.input_key, "{row}: the fixture's transform");
-    let (inputs, shape, sha) = read_inputs(&inputs_path(&cache, &key));
-    assert_eq!(sha, fixture.input_sha256, "{row}: the fixture's inputs");
-    let images = Tensor::<4>::from_data(TensorData::new(inputs, shape), &device);
+    let inputs = read_inputs(&cache, &key);
+    assert_eq!(
+        inputs.sha256, fixture.input_sha256,
+        "{row}: the fixture's inputs"
+    );
+    let images = inputs.to_tensor(&device);
 
     let logits = tensor_to_vec_as::<f32, _>(&model.forward_logits(images));
     let (rel, abs) = F16_LOGITS;
