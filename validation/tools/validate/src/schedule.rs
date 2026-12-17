@@ -110,23 +110,89 @@ impl Size {
     }
 }
 
-/// The test target of a crate's bf16 checks, built on cuda alone.
-pub const BF16_TARGET: &str = "cuda_bf16";
-
-/// A dtype a model is checked in.
+/// A dtype a model is checked in: `f32`, or the half precision its
+/// checkpoint stores (`bf16`, `f16`), whose checks are a test target of
+/// their own built on cuda alone ([`Dtype::half_target`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, clap::ValueEnum)]
 #[serde(rename_all = "lowercase")]
 pub enum Dtype {
     F32,
     Bf16,
+    F16,
 }
 
 impl Dtype {
+    /// The half precisions, each with its test target.
+    pub const HALVES: [Dtype; 2] = [Dtype::Bf16, Dtype::F16];
+
+    /// The dtype's name, as `models.yml` and the profiles write it.
     pub fn name(self) -> &'static str {
         match self {
             Dtype::F32 => "f32",
             Dtype::Bf16 => "bf16",
+            Dtype::F16 => "f16",
         }
+    }
+
+    /// Whether it is a half precision, checked on cuda alone.
+    pub fn is_half(self) -> bool {
+        self != Dtype::F32
+    }
+
+    /// The test target of a crate's checks in a half precision
+    /// (`cuda_bf16`, `cuda_f16`), built on cuda alone; `f32`'s checks are
+    /// every other target's, so it has none.
+    pub fn half_target(self) -> Option<&'static str> {
+        match self {
+            Dtype::F32 => None,
+            Dtype::Bf16 => Some("cuda_bf16"),
+            Dtype::F16 => Some("cuda_f16"),
+        }
+    }
+
+    /// The dtype a test target's checks run in: the half precision whose
+    /// [`half_target`](Self::half_target) it is, else `f32`.
+    pub fn of_target(target: &str) -> Dtype {
+        Dtype::HALVES
+            .into_iter()
+            .find(|d| d.half_target() == Some(target))
+            .unwrap_or(Dtype::F32)
+    }
+}
+
+/// A dtype a run or a profile asks for: a [`Dtype`], or `half`, each
+/// model's stored half precision (`bf16` for the LM rows, `f16` for the
+/// Ultralytics rows), so one word asks for every half-precision check.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, clap::ValueEnum)]
+#[serde(rename_all = "lowercase")]
+pub enum DtypeSelector {
+    F32,
+    Bf16,
+    F16,
+    Half,
+}
+
+impl DtypeSelector {
+    /// The dtypes it asks for: `half` is every half precision, which a
+    /// model's own `dtypes` narrows to the one it stores.
+    pub fn dtypes(self) -> &'static [Dtype] {
+        match self {
+            DtypeSelector::F32 => &[Dtype::F32],
+            DtypeSelector::Bf16 => &[Dtype::Bf16],
+            DtypeSelector::F16 => &[Dtype::F16],
+            DtypeSelector::Half => &Dtype::HALVES,
+        }
+    }
+
+    /// The dtypes `selectors` ask for, each once, in their order.
+    pub fn expand(selectors: &[DtypeSelector]) -> Vec<Dtype> {
+        let mut dtypes: Vec<Dtype> = Vec::new();
+        for d in selectors.iter().flat_map(|s| s.dtypes()) {
+            if !dtypes.contains(d) {
+                dtypes.push(*d);
+            }
+        }
+        dtypes
     }
 }
 
@@ -179,5 +245,44 @@ mod tests {
             segments.dedup();
             assert_eq!(segments.len(), n, "{name}: two models share a segment");
         }
+    }
+
+    /// A target's dtype is the half precision it is the target of, else
+    /// `f32`; `half` asks for both half precisions, and a list each dtype
+    /// once.
+    #[test]
+    fn test_dtypes_and_targets() {
+        for d in Dtype::HALVES {
+            assert_eq!(Dtype::of_target(d.half_target().unwrap()), d);
+        }
+        assert_eq!(Dtype::of_target("cuda_bf16"), Dtype::Bf16);
+        assert_eq!(Dtype::of_target("cuda_f16"), Dtype::F16);
+        assert_eq!(Dtype::of_target("qwen3_model_validation"), Dtype::F32);
+        assert_eq!(Dtype::F32.half_target(), None);
+        assert_eq!(
+            DtypeSelector::expand(&[DtypeSelector::F32, DtypeSelector::Half]),
+            [Dtype::F32, Dtype::Bf16, Dtype::F16]
+        );
+        assert_eq!(
+            DtypeSelector::expand(&[DtypeSelector::F16, DtypeSelector::Half]),
+            [Dtype::F16, Dtype::Bf16]
+        );
+        assert_eq!(DtypeSelector::expand(&[DtypeSelector::Bf16]), [Dtype::Bf16]);
+    }
+
+    /// A row lists the dtypes it stores, never the `half` alias.
+    #[test]
+    fn test_rows_list_real_dtypes() {
+        let row = |dtypes: &str| {
+            ValidationSchedule::parse(&format!(
+                "crates:\n  toy:\n    package: toy-model-validation\n    models:\n      \
+                 m: {{size: small, gb: 1, core: true, dtypes: {dtypes}, varies: base}}\n"
+            ))
+        };
+        assert_eq!(
+            row("[f32, f16]").unwrap().crates["toy"].models["m"].dtypes,
+            [Dtype::F32, Dtype::F16]
+        );
+        assert!(row("[f32, half]").is_err());
     }
 }

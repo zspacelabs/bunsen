@@ -372,7 +372,7 @@ where
     let build = build_id(factory, model)?;
     let policy = match args.dtype {
         Dtype::F32 => LoadPolicy::min_precision(FloatDType::F32),
-        Dtype::Bf16 => LoadPolicy::performance(),
+        Dtype::Bf16 | Dtype::F16 => LoadPolicy::performance(),
     };
     let start = Instant::now();
     let construct: Arc<H::Construct> = factory

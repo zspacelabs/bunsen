@@ -15,14 +15,15 @@ use bunsen::support::testing::TOLERANCE_REPORT_ENV;
 use indexmap::IndexMap;
 use validate::{
     profile::Check,
-    schedule::BF16_TARGET,
+    schedule::Dtype,
 };
 use validation_support::segment;
 
 /// One test target of a crate, built: its tests, by name.
 #[derive(Debug)]
 pub struct Target {
-    /// The target's name (`cuda_bf16`, or the crate's for its lib).
+    /// The target's name (`cuda_bf16`, `cuda_f16`, or the crate's for its
+    /// lib).
     pub name: String,
 
     /// How `cargo test` names it: `--lib`, or `--test {name}`.
@@ -135,12 +136,10 @@ pub struct Choice<'a> {
     /// The kinds of check it runs.
     pub checks: &'a [Check],
 
-    /// Whether it runs the float32 checks: a model's tests outside the
-    /// `cuda_bf16` targets.
-    pub f32: bool,
-
-    /// Whether it runs the `cuda_bf16` targets.
-    pub bf16: bool,
+    /// The dtypes it runs: `f32` runs a model's tests outside the
+    /// half-precision targets, a half precision its target
+    /// ([`Dtype::half_target`]).
+    pub dtypes: &'a [Dtype],
 
     /// Whether it runs the crate's tests of no model (its fixture checks):
     /// a crate built twice, for models pinned to another backend, runs them
@@ -151,9 +150,11 @@ pub struct Choice<'a> {
 impl Choice<'_> {
     /// Whether the run keeps `test`, of target `target`: not a test of a model
     /// it does not choose, of a kind of check it does not run ([`Check::of`]
-    /// its segments), a bf16 check without bf16, or a model's float32 check
-    /// without f32. A test of no model (a fixture check) is kept when the
-    /// choice runs fixtures, unless its segments name a kind not run.
+    /// its segments), a test of a half-precision target without that half
+    /// precision ([`Dtype::of_target`]: `--dtypes bf16` runs no `cuda_f16`
+    /// test), or a model's float32 check without f32. A test of no model (a
+    /// fixture check) is kept when the choice runs fixtures, unless its
+    /// segments name a kind not run.
     pub fn keeps(
         &self,
         target: &str,
@@ -170,10 +171,9 @@ impl Choice<'_> {
         !dropped
             && kind_kept
             && (of_model || self.fixtures)
-            && if target == BF16_TARGET {
-                self.bf16
-            } else {
-                self.f32 || !of_model
+            && match Dtype::of_target(target) {
+                Dtype::F32 => self.dtypes.contains(&Dtype::F32) || !of_model,
+                half => self.dtypes.contains(&half),
             }
     }
 }
@@ -246,8 +246,7 @@ mod tests {
         let both = Choice {
             models: &models,
             checks: &[Check::Model, Check::Driver],
-            f32: true,
-            bf16: false,
+            dtypes: &[Dtype::F32],
             fixtures: true,
         };
         assert!(both.keeps("lib", "greedy::qwen3_0_6b"));
@@ -256,6 +255,7 @@ mod tests {
         assert!(both.keeps("lib", "tests::test_fixture_integrity"));
         assert!(both.keeps("lib", "speech::driver::qwen3_0_6b"));
         assert!(!both.keeps("cuda_bf16", "bf16::qwen3_0_6b"));
+        assert!(!both.keeps("cuda_f16", "f16::qwen3_0_6b"));
         // A segment is whole: `qwen3_0_6b_x` is not `qwen3_0_6b`'s.
         assert!(both.keeps("lib", "greedy::qwen3_4b_x"));
 
@@ -270,21 +270,33 @@ mod tests {
 
         let model_checks = Choice {
             checks: &[Check::Model],
-            bf16: true,
+            dtypes: &[Dtype::F32, Dtype::Bf16],
             ..drivers
         };
         assert!(model_checks.keeps("lib", "greedy::qwen3_0_6b"));
         assert!(!model_checks.keeps("lib", "speech::driver::qwen3_0_6b"));
         assert!(model_checks.keeps("cuda_bf16", "bf16::qwen3_0_6b"));
+        assert!(!model_checks.keeps("cuda_f16", "f16::qwen3_0_6b"));
 
-        // bf16 alone: a model's float32 checks are dropped, its fixtures kept.
+        // bf16 alone: a model's float32 checks are dropped, its fixtures
+        // kept, and no f16 check runs.
         let bf16_alone = Choice {
-            f32: false,
+            dtypes: &[Dtype::Bf16],
             ..model_checks
         };
         assert!(!bf16_alone.keeps("lib", "greedy::qwen3_0_6b"));
         assert!(bf16_alone.keeps("lib", "tests::test_fixture_integrity"));
         assert!(bf16_alone.keeps("cuda_bf16", "bf16::qwen3_0_6b"));
+        assert!(!bf16_alone.keeps("cuda_f16", "f16::qwen3_0_6b"));
+
+        // f16 alone: the f16 checks, and no bf16 one.
+        let f16_alone = Choice {
+            dtypes: &[Dtype::F16],
+            ..model_checks
+        };
+        assert!(f16_alone.keeps("cuda_f16", "f16::qwen3_0_6b"));
+        assert!(!f16_alone.keeps("cuda_bf16", "bf16::qwen3_0_6b"));
+        assert!(!f16_alone.keeps("lib", "greedy::qwen3_0_6b"));
 
         // `load` and `smoke` tests are their kinds, not model checks.
         let large = Choice {

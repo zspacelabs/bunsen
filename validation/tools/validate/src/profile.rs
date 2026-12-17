@@ -10,6 +10,7 @@ use serde::Deserialize;
 
 use crate::schedule::{
     Dtype,
+    DtypeSelector,
     ModelSpec,
     Size,
     ValidationSchedule,
@@ -167,7 +168,7 @@ struct RawProfile {
     include: Vec<Selector>,
     #[serde(default)]
     deny: Vec<Selector>,
-    dtypes: Option<Vec<Dtype>>,
+    dtypes: Option<Vec<DtypeSelector>>,
     checks: Option<Vec<Check>>,
     backend: Option<Backend>,
 }
@@ -177,15 +178,19 @@ struct RawProfile {
 pub struct Profile {
     pub include: Vec<Selector>,
     pub deny: Vec<Selector>,
-    pub dtypes: Option<Vec<Dtype>>,
+    /// The dtypes it asks for, `half` among them unexpanded.
+    pub dtypes: Option<Vec<DtypeSelector>>,
     pub checks: Option<Vec<Check>>,
     pub backend: Option<Backend>,
 }
 
 impl Profile {
-    /// The dtypes it checks in: its own, or `f32`.
+    /// The dtypes it checks in: its own, `half` expanded
+    /// ([`DtypeSelector::expand`]), or `f32`.
     pub fn dtypes(&self) -> Vec<Dtype> {
-        self.dtypes.clone().unwrap_or_else(|| vec![Dtype::F32])
+        self.dtypes
+            .as_deref()
+            .map_or_else(|| vec![Dtype::F32], DtypeSelector::expand)
     }
 
     /// The checks it runs: its own, or both kinds.
@@ -285,7 +290,8 @@ fn load_with(
 /// Per crate (those in `crates`, or every one when it is empty), each
 /// model's choice: what an `include` selector matches, less what a `deny`
 /// matches, and only a model checked in one of `dtypes` (the 8B, checked in
-/// bf16 alone, is not chosen by an f32 run).
+/// bf16 alone, is not chosen by an f32 run; an Ultralytics row, checked in
+/// f32 and f16, is not chosen by a bf16 run).
 pub fn choose(
     schedule: &ValidationSchedule,
     profile: &Profile,
@@ -418,6 +424,7 @@ mod tests {
             ("loop", "extends: loop\n"),
             ("empty", ""),
             ("large", "include:\n  - {size: large}\n"),
+            ("halves", "extends: base\ndtypes: [f32, half]\n"),
         ];
         let read = |name: &str| {
             files
@@ -441,6 +448,17 @@ mod tests {
         assert!(choose(&schedule(), &cpu_large, &[], &[Dtype::F32])["qwen3"]["qwen3-30b-a3b"]);
         assert_eq!(profile.dtypes(), [Dtype::F32, Dtype::Bf16]);
         assert_eq!(profile.checks(), [Check::Model, Check::Driver]);
+        // `half` is both half precisions; a row's own dtypes narrow it: a
+        // bf16 run chooses the LM rows, an f16 run the Ultralytics rows.
+        assert_eq!(
+            load("halves").unwrap().dtypes(),
+            [Dtype::F32, Dtype::Bf16, Dtype::F16]
+        );
+        let yolo = "ultralytics/yolo26n";
+        let base = load("base").unwrap();
+        assert!(choose(&schedule(), &base, &[], &[Dtype::F16])["detection"][yolo]);
+        assert!(!choose(&schedule(), &base, &[], &[Dtype::Bf16])["detection"][yolo]);
+        assert!(!choose(&schedule(), &base, &[], &[Dtype::F16])["qwen3"]["qwen3-0.6b"]);
         assert!(load("bad").is_err());
         assert!(load("loop").unwrap_err().contains("cycle"));
         assert!(load("nowhere").is_err());

@@ -101,6 +101,55 @@ pub fn parse_manifest(text: &str) -> Result<Vec<ManifestEntry>, String> {
     Ok(entries)
 }
 
+/// The sources' manifest, `MANIFEST.txt` in `paths.sources`.
+///
+/// # Errors
+/// A manifest that doesn't read, or that [`parse_manifest`] refuses.
+pub fn read_manifest(paths: &Paths) -> Result<Vec<ManifestEntry>, String> {
+    let path = paths.sources.join(MANIFEST);
+    parse_manifest(&fs::read_to_string(&path).map_err(|e| format!("read {}: {e}", path.display()))?)
+        .map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// The layers of `manifest` that `names` names, in the manifest's order;
+/// every layer when `names` is empty.
+///
+/// # Errors
+/// A name no layer has: "no layer `x`; the layers are ...".
+pub fn select_layers<'a>(
+    manifest: &'a [ManifestEntry],
+    names: &[String],
+) -> Result<Vec<&'a ManifestEntry>, String> {
+    select_named(manifest, names, ManifestEntry::name, |name, known| {
+        format!("no layer `{name}`; the layers are {known}")
+    })
+}
+
+/// The `items` that `names` names, by `name_of`, in the items' order; every
+/// item when `names` is empty.
+///
+/// # Errors
+/// A name no item has: `refuse(name, known)`, with `known` the items' names
+/// joined by `, `.
+pub fn select_named<'a, T>(
+    items: &'a [T],
+    names: &[String],
+    name_of: impl Fn(&T) -> &str,
+    refuse: impl Fn(&str, &str) -> String,
+) -> Result<Vec<&'a T>, String> {
+    if let Some(name) = names
+        .iter()
+        .find(|n| !items.iter().any(|i| name_of(i) == *n))
+    {
+        let known: Vec<&str> = items.iter().map(&name_of).collect();
+        return Err(refuse(name, &known.join(", ")));
+    }
+    Ok(items
+        .iter()
+        .filter(|i| names.is_empty() || names.iter().any(|n| n == name_of(i)))
+        .collect())
+}
+
 /// `entries` as a manifest.
 pub fn render_manifest(entries: &[ManifestEntry]) -> String {
     let mut text = String::from(
@@ -231,21 +280,9 @@ pub fn build(
     paths: &Paths,
     options: &BuildOptions,
 ) -> Result<BuiltCatalog, String> {
-    let manifest_path = paths.sources.join(MANIFEST);
-    let manifest = parse_manifest(
-        &fs::read_to_string(&manifest_path)
-            .map_err(|e| format!("read {}: {e}", manifest_path.display()))?,
-    )
-    .map_err(|e| format!("{}: {e}", manifest_path.display()))?;
-    for name in &options.fresh {
-        if !manifest.iter().any(|e| e.name() == name) {
-            let names: Vec<_> = manifest.iter().map(ManifestEntry::name).collect();
-            return Err(format!(
-                "no layer `{name}`; the layers are {}",
-                names.join(", ")
-            ));
-        }
-    }
+    let manifest = read_manifest(paths)?;
+    // A layer to build again must be one the manifest lists.
+    select_layers(&manifest, &options.fresh)?;
 
     let style = match &paths.yaml_style {
         Some(path) => Some(
@@ -533,6 +570,31 @@ qwen:
         assert_eq!(
             parse_manifest(&render_manifest(&manifest)).unwrap(),
             manifest
+        );
+    }
+
+    /// A selection keeps the manifest's order, takes every layer when no
+    /// name is given, and refuses a name no layer has.
+    #[test]
+    fn test_select_layers() {
+        let manifest = parse_manifest("prelude.yml\nqwen3.yml kits\nwhisper.yml speech\n").unwrap();
+        let names = |selected: Vec<&ManifestEntry>| {
+            selected
+                .into_iter()
+                .map(|e| e.name().to_string())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            names(select_layers(&manifest, &[]).unwrap()),
+            ["prelude", "qwen3", "whisper"]
+        );
+        assert_eq!(
+            names(select_layers(&manifest, &["whisper".into(), "prelude".into()]).unwrap()),
+            ["prelude", "whisper"]
+        );
+        assert_eq!(
+            select_layers(&manifest, &["qwen9".into()]).unwrap_err(),
+            "no layer `qwen9`; the layers are prelude, qwen3, whisper"
         );
     }
 

@@ -20,7 +20,11 @@
 #   core        whether it is a representative: the one model for an
 #               architecture variation the kit has. The others repeat one.
 #   reference   whether its tests need the crate's `reference` feature.
-#   dtypes      what it is checked in; `bf16` checks run on `cuda` alone.
+#   dtypes      what it is checked in: `f32`, and the half precision its
+#               checkpoint stores, `bf16` (the LM rows) or `f16` (the
+#               Ultralytics rows). A half precision's checks are its test
+#               target, `tests/cuda_bf16.rs` or `tests/cuda_f16.rs`, and run
+#               on `cuda` alone. A run's `--dtypes half` is each row's.
 #   varies      the variation it stands for (core), or repeats (not core).
 #
 # A test is a *driver* check when its path has a `driver` segment
@@ -1142,95 +1146,95 @@ crates:
         size: small
         gb: 0.006
         core: true
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: YOLOv8 classification - cross-stage aggregations of residual pairs, a release file's
           pickled fp16 module, the reference's unnormalized transform
       ultralytics/yolov8s-cls:
         size: small
         gb: 0.014
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolov8n-cls at another scale
       ultralytics/yolov8m-cls:
         size: small
         gb: 0.035
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolov8n-cls at another scale
       ultralytics/yolov8l-cls:
         size: small
         gb: 0.076
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolov8n-cls at another scale
       ultralytics/yolov8x-cls:
         size: small
         gb: 0.116
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolov8n-cls at another scale
       ultralytics/yolo11n-cls:
         size: small
         gb: 0.006
         core: true
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: YOLO11 classification - narrow residual pairs, nested aggregations in the last two
           stages, an attention aggregation of spatial self-attention layers
       ultralytics/yolo11s-cls:
         size: small
         gb: 0.014
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolo11n-cls at another scale
       ultralytics/yolo11m-cls:
         size: small
         gb: 0.023
         core: true
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: YOLO11's m, l and x rule - every cross-stage block's units nested aggregations,
           widths capped at 512, four attention heads
       ultralytics/yolo11l-cls:
         size: small
         gb: 0.029
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolo11m-cls at another scale
       ultralytics/yolo11x-cls:
         size: small
         gb: 0.060
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolo11m-cls at another scale
       ultralytics/yolo26n-cls:
         size: small
         gb: 0.006
         core: true
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: YOLO26 classification - YOLO26's release files (saved by a newer package) on
           YOLO11's classification graph
       ultralytics/yolo26s-cls:
         size: small
         gb: 0.014
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolo26n-cls at another scale
       ultralytics/yolo26m-cls:
         size: small
         gb: 0.023
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolo26n-cls at another scale
       ultralytics/yolo26l-cls:
         size: small
         gb: 0.029
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolo26n-cls at another scale
       ultralytics/yolo26x-cls:
         size: small
         gb: 0.060
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolo26n-cls at another scale
       torchvision/resnet18:
         size: small
@@ -1258,7 +1262,7 @@ crates:
         size: small
         gb: 0.007
         core: true
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: YOLOv8 detection - the dense model (the classifier's conv net, a top-down then
           bottom-up pyramid fusion, box and class towers), binned box distances, suppression on the
           device, the letterbox; class names read from the release file
@@ -1266,63 +1270,63 @@ crates:
         size: small
         gb: 0.023
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolov8n at another scale
       ultralytics/yolov8m:
         size: small
         gb: 0.052
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolov8n at another scale (widths capped at 768)
       ultralytics/yolov8l:
         size: small
         gb: 0.088
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolov8n at another scale
       ultralytics/yolov8x:
         size: small
         gb: 0.137
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolov8n at another scale
       ultralytics/yolo11n:
         size: small
         gb: 0.006
         core: true
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: YOLO11 detection - YOLO11's classifier backbone with the pooling and attention
           aggregations, a residual fusion (its last block nested), depthwise class towers
       ultralytics/yolo11s:
         size: small
         gb: 0.019
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolo11n at another scale
       ultralytics/yolo11m:
         size: small
         gb: 0.041
         core: true
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: YOLO11's m, l and x rule in a detector - every cross-stage block nested, the
           fusion's too, widths capped at 512
       ultralytics/yolo11l:
         size: small
         gb: 0.051
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolo11m at another scale
       ultralytics/yolo11x:
         size: small
         gb: 0.115
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolo11m at another scale
       ultralytics/yolo26n:
         size: small
         gb: 0.006
         core: true
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: YOLO26 detection - direct distances, a residual pooling aggregation, nested fusion
           blocks ending in a pair then an attention layer, two tower copies; top-k (its default)
           and suppression
@@ -1330,32 +1334,32 @@ crates:
         size: small
         gb: 0.020
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolo26n at another scale
       ultralytics/yolo26m:
         size: small
         gb: 0.044
         core: true
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: YOLO26's m, l and x rule in a detector - every backbone block nested, widths
           capped at 512
       ultralytics/yolo26l:
         size: small
         gb: 0.053
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolo26m at another scale
       ultralytics/yolo26x:
         size: small
         gb: 0.119
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolo26m at another scale
       ultralytics/yolo26n-seg:
         size: small
         gb: 0.007
         core: true
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: YOLO26 instance segmentation - mask-coefficient towers (two copies) and a
           prototype head (a merged pyramid, a transposed-conv upsample); masks through the driver
           in both modes
@@ -1363,26 +1367,26 @@ crates:
         size: small
         gb: 0.023
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolo26n-seg at another scale
       ultralytics/yolo26m-seg:
         size: small
         gb: 0.055
         core: true
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: YOLO26's m, l and x rule in a segmenter - widths capped at 512, wider coefficient
           towers
       ultralytics/yolo26l-seg:
         size: small
         gb: 0.064
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolo26m-seg at another scale
       ultralytics/yolo26x-seg:
         size: small
         gb: 0.142
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolo26m-seg at another scale
   segmentation:
     package: segmentation-model-validation
@@ -1392,7 +1396,7 @@ crates:
         size: small
         gb: 0.003
         core: true
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: YOLO26 semantic segmentation - the detector's backbone and top-down pass, a class
           map head on the finest level, class maps through the segmentation driver (resize, cut,
           resize, arg-max) at a 1024 letterbox
@@ -1400,26 +1404,26 @@ crates:
         size: small
         gb: 0.013
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolo26n-sem at another scale
       ultralytics/yolo26m-sem:
         size: small
         gb: 0.029
         core: true
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: YOLO26's m, l and x rule in a semantic segmenter - widths capped at 512, nested
           backbone units
       ultralytics/yolo26l-sem:
         size: small
         gb: 0.036
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolo26m-sem at another scale
       ultralytics/yolo26x-sem:
         size: small
         gb: 0.081
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolo26m-sem at another scale
   depth:
     package: depth-model-validation
@@ -1429,7 +1433,7 @@ crates:
         size: small
         gb: 0.013
         core: true
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: YOLO26 depth estimation - the detector's body, a depth head with its own feature
           pyramid network (laterals, a corner-aligned bilinear top-down sum), a transposed-conv
           upsample and a calibrated exp; depth maps through the depth driver at a 768 stretch
@@ -1437,26 +1441,26 @@ crates:
         size: small
         gb: 0.027
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolo26n-depth at another scale
       ultralytics/yolo26m-depth:
         size: small
         gb: 0.047
         core: true
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: the medium scale's rule on the depth table - widths capped at 512, nested
           backbone units
       ultralytics/yolo26l-depth:
         size: small
         gb: 0.056
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolo26m-depth at another scale
       ultralytics/yolo26x-depth:
         size: small
         gb: 0.115
         core: false
-        dtypes: [f32, bf16]
+        dtypes: [f32, f16]
         varies: repeats yolo26m-depth at another scale
   laya:
     package: laya-model-validation

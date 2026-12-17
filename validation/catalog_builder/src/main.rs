@@ -145,19 +145,13 @@ fn timm_rows(
     args: &TimmRowsArgs,
 ) -> Result<bool, String> {
     let kits = timm_rows::timm_kits();
-    for name in &args.kits {
-        if !kits.iter().any(|k| k.name == name) {
-            let names: Vec<_> = kits.iter().map(|k| k.name).collect();
-            return Err(format!(
-                "no kit `{name}` has timm rows; those that do are {}",
-                names.join(", ")
-            ));
-        }
-    }
-    for kit in kits
-        .iter()
-        .filter(|k| args.kits.is_empty() || args.kits.iter().any(|n| n == k.name))
-    {
+    let selected = catalog::select_named(
+        &kits,
+        &args.kits,
+        |k| k.name,
+        |name, known| format!("no kit `{name}` has timm rows; those that do are {known}"),
+    )?;
+    for kit in selected {
         let path = paths.sources.join(kit.source_file());
         let text =
             std::fs::read_to_string(&path).map_err(|e| format!("read {}: {e}", path.display()))?;
@@ -185,25 +179,8 @@ fn revisions(
     paths: &catalog::Paths,
     args: &RevisionsArgs,
 ) -> Result<bool, String> {
-    let manifest_path = paths.sources.join(catalog::MANIFEST);
-    let manifest = catalog::parse_manifest(
-        &std::fs::read_to_string(&manifest_path)
-            .map_err(|e| format!("read {}: {e}", manifest_path.display()))?,
-    )
-    .map_err(|e| format!("{}: {e}", manifest_path.display()))?;
-    for name in &args.kits {
-        if !manifest.iter().any(|e| e.name() == name) {
-            let names: Vec<_> = manifest.iter().map(catalog::ManifestEntry::name).collect();
-            return Err(format!(
-                "no layer `{name}`; the layers are {}",
-                names.join(", ")
-            ));
-        }
-    }
-    for entry in manifest
-        .iter()
-        .filter(|e| args.kits.is_empty() || args.kits.iter().any(|n| n == e.name()))
-    {
+    let manifest = catalog::read_manifest(paths)?;
+    for entry in catalog::select_layers(&manifest, &args.kits)? {
         let path = paths.sources.join(&entry.file);
         let text =
             std::fs::read_to_string(&path).map_err(|e| format!("read {}: {e}", path.display()))?;
