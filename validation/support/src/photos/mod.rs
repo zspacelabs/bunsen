@@ -20,13 +20,18 @@
 //!   ([`fixture_plan_main`](PhotoFixtureLayout::fixture_plan_main)).
 //! - [`input_key`]: the key of an eval transform's inputs.
 //! - [`preprocess_gap`]: bunsen's own preprocessing of a photo against the
-//!   reference's input.
+//!   reference's input, and [`PreprocessBounds`], how far it may be.
+//! - [`compare`]: a check's values against the reference's under a
+//!   [`NamedTolerance`](bunsen::support::testing::NamedTolerance), as a
+//!   [`Comparison`].
 
+mod comparison;
 mod header;
 mod layout;
 mod preprocess;
 mod safetensors_fixture;
 
+pub use comparison::*;
 pub use header::*;
 pub use layout::*;
 pub use preprocess::*;

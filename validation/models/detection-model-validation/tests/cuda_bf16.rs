@@ -14,8 +14,13 @@
 #![cfg(all(feature = "checkpoints", feature = "gpu-tests", feature = "cuda"))]
 
 use bunsen::{
+    burner::device::BackendMap,
     data::formats::LoadPolicy,
     kits::images::support::dense::ImageDensePredictor,
+    support::testing::{
+        NamedBound,
+        NamedTolerance,
+    },
 };
 use burn::tensor::{
     DType,
@@ -25,7 +30,6 @@ use detection_model_validation::{
     FIXTURES,
     checks::{
         DetectionTolerance,
-        Tolerance,
         Tolerances,
         Worst,
         check_card,
@@ -55,24 +59,15 @@ use detection_model_validation::{
 /// each mode. The bounds are about twice the largest; the masks' about three
 /// times its shortfall.
 const F16: Tolerances = Tolerances {
-    raw_mean: Tolerance {
-        relative: 0.0,
-        absolute: 0.03,
-    },
-    corner: Tolerance {
-        relative: 0.0,
-        absolute: 10.0,
-    },
-    score: Tolerance {
-        relative: 0.0,
-        absolute: 0.2,
-    },
-    detection: DetectionTolerance {
+    raw_mean: NamedTolerance::new("detection f16 raw mean", 0.0, 0.03),
+    corner: NamedTolerance::new("detection f16 decoded corner", 0.0, 10.0),
+    score: NamedTolerance::new("detection f16 class score", 0.0, 0.2),
+    detection: BackendMap::new(DetectionTolerance {
         corner: 2.0,
         min_iou: Some(0.95),
         score: 0.02,
-    },
-    mask_iou: 0.985,
+    }),
+    mask_iou_shortfall: NamedBound::new("detection f16 mask IoU shortfall", 1.0 - 0.985),
 };
 
 /// `row` loaded under [`LoadPolicy::performance`] on CUDA computes in f16,

@@ -4,6 +4,7 @@
 
 use bunsen::{
     blocks::images::models::dense_prediction::DensePredictionModel,
+    burner::device::BackendMap,
     kits::images::{
         detection::driver::{
             InstanceMask,
@@ -21,6 +22,8 @@ use bunsen::{
         try_select_boxes,
     },
     support::testing::{
+        NamedBound,
+        NamedTolerance,
         TestBackend,
         tensor_to_vec_as,
     },
@@ -29,41 +32,22 @@ use burn::{
     Tensor,
     tensor::{
         DType,
-        Device,
         Int,
         TensorData,
         activation::sigmoid,
     },
 };
-use validation_support::photos::input_key;
+use validation_support::photos::{
+    PreprocessBounds,
+    compare,
+    input_key,
+};
 
 use crate::{
     PhotoFixture,
     ReferenceMask,
     RowFixture,
 };
-
-/// How far a value may be from the reference's float64 one:
-/// `|bunsen - reference| <= absolute + relative * |reference|`, as
-/// `(relative, absolute)`.
-#[derive(Debug, Clone, Copy)]
-pub struct Tolerance {
-    /// The relative part.
-    pub relative: f32,
-    /// The absolute part.
-    pub absolute: f32,
-}
-
-impl Tolerance {
-    /// Whether `actual` is within the tolerance of `expected`. A NaN never is.
-    pub fn holds(
-        &self,
-        actual: f32,
-        expected: f32,
-    ) -> bool {
-        (actual - expected).abs() <= self.absolute + self.relative * expected.abs()
-    }
-}
 
 /// When a detection of bunsen's is the reference's: the same class, the
 /// score within `score`, and the box within `corner` source pixels on every
@@ -87,19 +71,25 @@ pub struct DetectionTolerance {
 /// The tolerances of one precision.
 #[derive(Debug, Clone, Copy)]
 pub struct Tolerances {
-    /// A raw channel's mean or mean absolute value over every point.
-    pub raw_mean: Tolerance,
+    /// A raw channel's mean or mean absolute value over every point:
+    /// `|bunsen - reference| <= absolute + relative * |reference|`
+    /// ([`compare`]), as are `corner` and `score`.
+    pub raw_mean: NamedTolerance,
     /// A decoded corner, in input pixels, at a best point.
-    pub corner: Tolerance,
+    pub corner: NamedTolerance,
     /// A class score at a best point.
-    pub score: Tolerance,
-    /// A selected detection.
-    pub detection: DetectionTolerance,
-    /// The smallest `IoU` of a matched detection's mask with the reference's.
-    pub mask_iou: f64,
+    pub score: NamedTolerance,
+    /// A selected detection, per backend.
+    pub detection: BackendMap<DetectionTolerance>,
+    /// How far the `IoU` of a matched detection's mask with the reference's
+    /// may fall short of 1: `1 - IoU`.
+    pub mask_iou_shortfall: NamedBound,
 }
 
-/// float32, on wgpu (and every backend but CUDA).
+/// float32, on wgpu (and every backend but CUDA), with CUDA's values as
+/// overrides: CUDA's TF32 matmuls round to a 10-bit mantissa, and the
+/// `YOLO11` and `YOLO26` rows' attention runs through them (the `YOLOv8`
+/// rows, all convs, measure as on wgpu).
 ///
 /// Measured on the rows (2026-12-09, card 1): at most 1.7e-5 on a raw
 /// channel's mean, 2.2e-3 input pixels on a decoded corner (a point scoring
@@ -110,94 +100,59 @@ pub struct Tolerances {
 /// (`yolo26l`'s person, 0.534), every detection the reference's. The
 /// segmenters' masks: at least 0.999992 `IoU` (`yolo26l-seg`), a few pixels
 /// of a mask. Each bound is about three or four times the largest.
+///
+/// On CUDA (2026-12-09, card 1): at most 2.6e-4 on a raw channel's mean
+/// (`yolo26n`), 0.26 input pixels on a decoded corner (`yolo26m`), 2.9e-3 on
+/// a class score (`yolo11x`); 0.05 source pixels on a selected detection's
+/// corner (`yolo26n`) and 9.5e-4 on its score (`yolo26l`), every detection
+/// the reference's; masks at least 0.99976 `IoU` (`yolo26l-seg`). Each bound
+/// is about three times the largest.
 pub const F32: Tolerances = Tolerances {
-    raw_mean: Tolerance {
-        relative: 0.0,
-        absolute: 5e-5,
-    },
-    corner: Tolerance {
-        relative: 0.0,
-        absolute: 1e-2,
-    },
-    score: Tolerance {
-        relative: 0.0,
-        absolute: 5e-4,
-    },
-    detection: DetectionTolerance {
+    raw_mean: NamedTolerance::new("detection raw mean", 0.0, 5e-5).on_backend(
+        TestBackend::Cuda,
+        0.0,
+        1e-3,
+    ),
+    corner: NamedTolerance::new("detection decoded corner", 0.0, 1e-2).on_backend(
+        TestBackend::Cuda,
+        0.0,
+        0.75,
+    ),
+    score: NamedTolerance::new("detection class score", 0.0, 5e-4).on_backend(
+        TestBackend::Cuda,
+        0.0,
+        1e-2,
+    ),
+    detection: BackendMap::new(DetectionTolerance {
         corner: 1e-3,
         min_iou: None,
         score: 5e-5,
-    },
-    mask_iou: 0.99997,
+    })
+    .with(
+        TestBackend::Cuda.set(),
+        DetectionTolerance {
+            corner: 0.15,
+            min_iou: None,
+            score: 3e-3,
+        },
+    ),
+    mask_iou_shortfall: NamedBound::new("detection mask IoU shortfall", 1.0 - 0.99997)
+        .on_backend(TestBackend::Cuda, 1.0 - 0.999),
 };
-
-/// float32 on CUDA, whose TF32 matmuls round to a 10-bit mantissa: the
-/// `YOLO11` and `YOLO26` rows' attention runs through them (the `YOLOv8` rows,
-/// all convs, measure as on wgpu).
-///
-/// Measured on the rows (2026-12-09, card 1): at most 2.6e-4 on a raw
-/// channel's mean (`yolo26n`), 0.26 input pixels on a decoded corner
-/// (`yolo26m`), 2.9e-3 on a class score (`yolo11x`); 0.05 source pixels on a
-/// selected detection's corner (`yolo26n`) and 9.5e-4 on its score
-/// (`yolo26l`), every detection the reference's; masks at least 0.99976
-/// `IoU` (`yolo26l-seg`). Each bound is about three times the largest.
-pub const CUDA_F32: Tolerances = Tolerances {
-    raw_mean: Tolerance {
-        relative: 0.0,
-        absolute: 1e-3,
-    },
-    corner: Tolerance {
-        relative: 0.0,
-        absolute: 0.75,
-    },
-    score: Tolerance {
-        relative: 0.0,
-        absolute: 1e-2,
-    },
-    detection: DetectionTolerance {
-        corner: 0.15,
-        min_iou: None,
-        score: 3e-3,
-    },
-    mask_iou: 0.999,
-};
-
-/// The float32 tolerances of `device`'s backend: [`CUDA_F32`] on CUDA,
-/// [`F32`] elsewhere.
-pub fn f32_tolerances(device: &Device) -> Tolerances {
-    match TestBackend::of(device) {
-        TestBackend::Cuda => CUDA_F32,
-        _ => F32,
-    }
-}
 
 /// How far bunsen's own preprocessing may be from the reference's input:
 /// the mean over every value, and the largest, in `[0, 1]` units. The two
 /// decode the JPEG with different libraries (`image` and `OpenCV`'s `libjpeg`)
 /// and resize in different arithmetic (float and `OpenCV`'s fixed point).
+/// The bounds are the f32 `5e-3` and `0.025`, widened, as the gap is f32.
 ///
 /// Measured on the photos (2026-12-09): 1.5e-3 on average on the worst
 /// photo, 0.0157 (4 levels of 255) at most; every input the reference's
 /// size. The bounds are about three times the mean and six levels.
-pub const PREPROCESS: (f32, f32) = (5e-3, 0.025);
-
-/// The worst `|a - e|` of `actual` against `expected`, and how many are out
-/// of `tolerance`.
-pub fn compare(
-    actual: &[f32],
-    expected: &[f32],
-    tolerance: Tolerance,
-) -> (f32, usize) {
-    assert_eq!(actual.len(), expected.len(), "lengths");
-    let mut worst = 0f32;
-    let mut misses = 0;
-    for (a, e) in actual.iter().zip(expected) {
-        let d = (a - e).abs();
-        worst = worst.max(if d.is_nan() { f32::INFINITY } else { d });
-        misses += usize::from(!tolerance.holds(*a, *e));
-    }
-    (worst, misses)
-}
+pub const PREPROCESS: PreprocessBounds = PreprocessBounds {
+    mean: NamedBound::new("detection preprocess mean", 5e-3_f32 as f64),
+    max: NamedBound::new("detection preprocess max", 0.025_f32 as f64),
+};
 
 /// The worst differences of one photo's checks.
 #[derive(Debug, Clone, Copy)]
@@ -393,7 +348,7 @@ pub fn driver_detections(
 ///
 /// # Panics
 /// When a detection is unmatched (as [`match_detections`]), or a matched
-/// mask's `IoU` is under `tol.mask_iou`.
+/// mask's `IoU` falls short of 1 by more than `tol.mask_iou_shortfall`.
 #[allow(clippy::too_many_arguments)]
 fn check_segmenter_mode(
     what: &str,
@@ -406,21 +361,25 @@ fn check_segmenter_mode(
     tol: &Tolerances,
 ) -> (MatchedWorst, f64, usize) {
     let mode = card.detection().default_mode();
+    let device = input.device();
     let (ours, our_masks) = driver_detections(model, card, input, geometry);
     let (matched, pairs) = match_detection_pairs(
         what,
         &ours,
         reference,
-        &tol.detection,
+        &tol.detection.get(TestBackend::of(&device)),
         mode.selection.confidence as f32,
     );
     let mut worst = 1f64;
     for (r, o) in pairs {
         let iou = mask_iou(&our_masks[o], &masks[r]);
-        assert!(
-            iou >= tol.mask_iou,
-            "{what}: detection {r}'s mask (class {}) is {iou:.4} IoU with the reference's",
-            reference[r][5]
+        tol.mask_iou_shortfall.assert_holds(
+            &format!(
+                "{what}: detection {r}'s mask (class {}), {iou:.4} IoU with the reference's",
+                reference[r][5]
+            ),
+            1.0 - iou,
+            &device,
         );
         worst = worst.min(iou);
     }
@@ -441,6 +400,7 @@ pub fn check_photo(
 ) -> Worst {
     let detection = card.detection().default_mode();
     let device = input.device();
+    let matching = tol.detection.get(TestBackend::of(&device));
     let segmenter = photo.masks.is_some();
     let driver_input = segmenter.then(|| input.clone());
     let mut dense = model.forward_dense(input);
@@ -459,26 +419,28 @@ pub fn check_photo(
         ],
         1,
     );
-    let (w1, m1) = compare(
+    let means = compare(
         &tensor_to_vec_as::<f32, _>(&raw.clone().mean_dim(2)),
         &photo.raw_mean,
-        tol.raw_mean,
+        &tol.raw_mean,
+        &device,
     );
-    let (w2, m2) = compare(
+    let magnitudes = compare(
         &tensor_to_vec_as::<f32, _>(&raw.abs().mean_dim(2)),
         &photo.raw_mean_abs,
-        tol.raw_mean,
+        &tol.raw_mean,
+        &device,
     );
+    let raw_map_worst = means.worst.max(magnitudes.worst);
     assert_eq!(
-        m1 + m2,
+        means.misses + magnitudes.misses,
         0,
-        "{what}: raw channel means out (max {:.3e})",
-        w1.max(w2)
+        "{what}: raw channel means out (max {raw_map_worst:.3e})",
     );
 
     // A segmenter's mask coefficients (the mode's copy) and prototypes, as
     // the raw maps.
-    let mut raw_worst = w1.max(w2);
+    let mut raw_worst = raw_map_worst;
     if let Some(stats) = &photo.mask_stats {
         let sets = detection
             .masks
@@ -517,9 +479,9 @@ pub fn check_photo(
                 &stats.prototype_mean_abs,
             ),
         ] {
-            let (w, m) = compare(&actual, expected, tol.raw_mean);
-            assert_eq!(m, 0, "{what}: {name} out (max {w:.3e})");
-            raw_worst = raw_worst.max(w);
+            let c = compare(&actual, expected, &tol.raw_mean, &device);
+            assert_eq!(c.misses, 0, "{what}: {name} out (max {:.3e})", c.worst);
+            raw_worst = raw_worst.max(c.worst);
         }
     }
 
@@ -558,9 +520,11 @@ pub fn check_photo(
         .zip(photo.top_decoded.chunks_exact(4 + classes))
         .flat_map(|(a, e)| a[4..].iter().copied().zip(e[4..].iter().copied()))
         .unzip();
-    let (corner, m) = compare(&corners, &ref_corners, tol.corner);
+    let c = compare(&corners, &ref_corners, &tol.corner, &device);
+    let (corner, m) = (c.worst, c.misses);
     assert_eq!(m, 0, "{what}: {m} decoded corners out (max {corner:.3e})");
-    let (score, m) = compare(&class_scores, &ref_scores, tol.score);
+    let c = compare(&class_scores, &ref_scores, &tol.score, &device);
+    let (score, m) = (c.worst, c.misses);
     assert_eq!(m, 0, "{what}: {m} class scores out (max {score:.3e})");
 
     // The selection, back in the photo's pixels.
@@ -645,7 +609,7 @@ pub fn check_photo(
         what,
         &ours,
         &photo.detections,
-        &tol.detection,
+        &matching,
         detection.selection.confidence as f32,
     );
     println!(
@@ -653,7 +617,7 @@ pub fn check_photo(
          {score:.2e}, detection corner {:.2e} score {:.2e} IoU {:.4}",
         ours.len(),
         photo.detections.len(),
-        w1.max(w2),
+        raw_map_worst,
         matched.corner,
         matched.score,
         matched.iou,
@@ -691,7 +655,7 @@ pub fn check_photo(
                 &format!("{what} (suppression)"),
                 &ours,
                 reference,
-                &tol.detection,
+                &matching,
                 mode.selection.confidence as f32,
             );
             println!(
@@ -711,7 +675,7 @@ pub fn check_photo(
         }
     };
     Worst {
-        raw_mean: w1.max(w2),
+        raw_mean: raw_map_worst,
         corner,
         score,
         detection_corner: matched.corner,

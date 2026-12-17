@@ -18,7 +18,8 @@ default = []
 
 ## The image crates' photo fixtures, `photos`: the safetensors reader, the
 ## committed photos and what a fixture states of each, the reference's
-## inputs, the fixture plan, and bunsen's own preprocessing of a photo.
+## inputs, the fixture plan, bunsen's own preprocessing of a photo, and a
+## check's values compared under a named tolerance.
 ##
 ## **Off by default**, so the crates that read no photo fixtures take
 ## neither `safetensors` nor the photos.

@@ -13,8 +13,9 @@
 //!
 //! `photos` (feature `photos`), what the image crates share of their
 //! fixtures: the safetensors reader, the committed photos and what a fixture
-//! states of each, the reference's inputs, the fixture plan, and bunsen's own
-//! preprocessing of a photo.
+//! states of each, the reference's inputs, the fixture plan, bunsen's own
+//! preprocessing of a photo, and a check's values compared under a named
+//! tolerance.
 //!
 //! What bunsen has, the crates take from it: a tensor's values on the host
 //! from `bunsen::support::testing::tensor_to_vec_as`, the SHA-256 of a

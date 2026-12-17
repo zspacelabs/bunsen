@@ -12,120 +12,76 @@ use bunsen::{
         },
     },
     support::testing::{
+        NamedBound,
+        NamedTolerance,
         TestBackend,
         tensor_to_vec_as,
     },
 };
 use burn::{
     Tensor,
-    tensor::{
-        DType,
-        Device,
-    },
+    tensor::DType,
 };
-use validation_support::photos::input_key;
+use validation_support::photos::{
+    PreprocessBounds,
+    compare,
+    input_key,
+};
 
 use crate::{
     PhotoFixture,
     RowFixture,
 };
 
-/// How far a value may be from the reference's float64 one:
-/// `|bunsen - reference| <= absolute + relative * |reference|`.
-#[derive(Debug, Clone, Copy)]
-pub struct Tolerance {
-    /// The relative part.
-    pub relative: f32,
-    /// The absolute part.
-    pub absolute: f32,
-}
-
-impl Tolerance {
-    /// Whether `actual` is within the tolerance of `expected`. A NaN never is.
-    pub fn holds(
-        &self,
-        actual: f32,
-        expected: f32,
-    ) -> bool {
-        (actual - expected).abs() <= self.absolute + self.relative * expected.abs()
-    }
-}
-
 /// The tolerances of one precision.
 #[derive(Debug, Clone, Copy)]
 pub struct Tolerances {
-    /// A class's logit mean or mean absolute value over the map.
-    pub logit_mean: Tolerance,
+    /// A class's logit mean or mean absolute value over the map:
+    /// `|bunsen - reference| <= absolute + relative * |reference|`
+    /// ([`compare`]).
+    pub logit_mean: NamedTolerance,
     /// The largest share of a class map's pixels, off the reference's near
     /// ties, whose class is not the reference's.
-    pub class_map: f64,
+    pub class_map: NamedBound,
 }
 
-/// float32, on wgpu (and every backend but CUDA).
+/// float32: absolute `5e-5` on a class's logit mean and every class map
+/// pixel off the near ties the reference's, on wgpu (and every backend but
+/// CUDA); absolute `1.5e-3` and a share of `1e-5` on CUDA, whose TF32
+/// matmuls round to a 10-bit mantissa (the rows' attention runs through
+/// them).
 ///
 /// Measured on the rows (2026-12-09, card 1): at most 9.5e-6 on a class's
 /// logit mean (`yolo26x-sem`); every class map pixel off the near ties the
 /// reference's. The logit bound is about five times the largest.
-pub const F32: Tolerances = Tolerances {
-    logit_mean: Tolerance {
-        relative: 0.0,
-        absolute: 5e-5,
-    },
-    class_map: 0.0,
-};
-
-/// float32 on CUDA, whose TF32 matmuls round to a 10-bit mantissa: the rows'
-/// attention runs through them.
 ///
-/// Measured on the rows (2026-12-09, card 1): at most 3.9e-4 on a class's
-/// logit mean (`yolo26l-sem`); every class map pixel off the near ties the
-/// reference's. The logit bound is about four times the largest; the class
-/// map's allows a few pixels of a map.
-pub const CUDA_F32: Tolerances = Tolerances {
-    logit_mean: Tolerance {
-        relative: 0.0,
-        absolute: 1.5e-3,
-    },
-    class_map: 1e-5,
+/// On CUDA (2026-12-09, card 1): at most 3.9e-4 on a class's logit mean
+/// (`yolo26l-sem`); every class map pixel off the near ties the reference's.
+/// The logit bound is about four times the largest; the class map's allows a
+/// few pixels of a map.
+pub const F32: Tolerances = Tolerances {
+    logit_mean: NamedTolerance::new("segmentation logit mean", 0.0, 5e-5).on_backend(
+        TestBackend::Cuda,
+        0.0,
+        1.5e-3,
+    ),
+    class_map: NamedBound::new("segmentation class map", 0.0).on_backend(TestBackend::Cuda, 1e-5),
 };
-
-/// The float32 tolerances of `device`'s backend: [`CUDA_F32`] on CUDA,
-/// [`F32`] elsewhere.
-pub fn f32_tolerances(device: &Device) -> Tolerances {
-    match TestBackend::of(device) {
-        TestBackend::Cuda => CUDA_F32,
-        _ => F32,
-    }
-}
 
 /// How far bunsen's own preprocessing may be from the reference's input:
 /// the mean over every value, and the largest, in `[0, 1]` units. The two
 /// decode the JPEG with different libraries (`image` and `OpenCV`'s `libjpeg`)
 /// and resize in different arithmetic (float and `OpenCV`'s fixed point).
+/// The bounds are the f32 `5e-3` and `0.025`, widened, as the gap is f32.
 ///
 /// Measured on the photos at 1024 (2026-12-09): 1.4e-3 on average on the
 /// worst photo, 0.0157 (4 levels of 255) at most; every input the
 /// reference's size. The bounds are about three times the mean and six
 /// levels.
-pub const PREPROCESS: (f32, f32) = (5e-3, 0.025);
-
-/// The worst `|a - e|` of `actual` against `expected`, and how many are out
-/// of `tolerance`.
-pub fn compare(
-    actual: &[f32],
-    expected: &[f32],
-    tolerance: Tolerance,
-) -> (f32, usize) {
-    assert_eq!(actual.len(), expected.len(), "lengths");
-    let mut worst = 0f32;
-    let mut misses = 0;
-    for (a, e) in actual.iter().zip(expected) {
-        let d = (a - e).abs();
-        worst = worst.max(if d.is_nan() { f32::INFINITY } else { d });
-        misses += usize::from(!tolerance.holds(*a, *e));
-    }
-    (worst, misses)
-}
+pub const PREPROCESS: PreprocessBounds = PreprocessBounds {
+    mean: NamedBound::new("segmentation preprocess mean", 5e-3_f32 as f64),
+    max: NamedBound::new("segmentation preprocess max", 0.025_f32 as f64),
+};
 
 /// The worst differences of one photo's checks.
 #[derive(Debug, Clone, Copy, Default)]
@@ -186,6 +142,7 @@ pub fn check_photo(
     tol: &Tolerances,
 ) -> Worst {
     let segmentation = card.segmentation();
+    let device = input.device();
     let mut dense = model.forward_dense(input.clone());
     let [logits]: [Tensor<4>; 1] = dense
         .take(&segmentation.class_set)
@@ -196,21 +153,23 @@ pub fn check_photo(
     let [_, _, h, w] = logits.dims();
     assert_eq!([h, w], photo.logits_hw, "{what}: the logit map's size");
     let logits = logits.cast(DType::F32).flatten::<3>(2, 3);
-    let (w1, m1) = compare(
+    let means = compare(
         &tensor_to_vec_as::<f32, _>(&logits.clone().mean_dim(2)),
         &photo.logit_mean,
-        tol.logit_mean,
+        &tol.logit_mean,
+        &device,
     );
-    let (w2, m2) = compare(
+    let magnitudes = compare(
         &tensor_to_vec_as::<f32, _>(&logits.abs().mean_dim(2)),
         &photo.logit_mean_abs,
-        tol.logit_mean,
+        &tol.logit_mean,
+        &device,
     );
+    let logit_worst = means.worst.max(magnitudes.worst);
     assert_eq!(
-        m1 + m2,
+        means.misses + magnitudes.misses,
         0,
-        "{what}: logit means out (max {:.3e})",
-        w1.max(w2)
+        "{what}: logit means out (max {logit_worst:.3e})",
     );
 
     let geometry = card
@@ -232,17 +191,17 @@ pub fn check_photo(
     );
     let disagreement =
         class_map_disagreement(map.indices.values(), &photo.class_map, &photo.near_ties);
-    assert!(
-        disagreement <= tol.class_map,
-        "{what}: {disagreement:.3e} of the class map off the near ties is not the reference's"
+    tol.class_map.assert_holds(
+        &format!("{what}: the share of the class map off the near ties not the reference's"),
+        disagreement,
+        &device,
     );
     println!(
-        "{what}: logit means {:.2e}; class map {disagreement:.2e} off {} near ties",
-        w1.max(w2),
+        "{what}: logit means {logit_worst:.2e}; class map {disagreement:.2e} off {} near ties",
         photo.near_ties.len()
     );
     Worst {
-        logit_mean: w1.max(w2),
+        logit_mean: logit_worst,
         class_map: disagreement,
     }
 }

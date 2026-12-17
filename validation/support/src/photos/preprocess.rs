@@ -12,11 +12,17 @@ use bunsen::{
     },
     support::{
         images::try_open_image,
-        testing::tensor_to_vec_as,
+        testing::{
+            NamedBound,
+            tensor_to_vec_as,
+        },
     },
 };
 use bunsen_test_images::ImageFixture;
-use burn::Tensor;
+use burn::{
+    Tensor,
+    tensor::Device,
+};
 
 use super::PhotoHeader;
 
@@ -40,6 +46,42 @@ impl PreprocessGap {
             mean: self.mean.max(other.mean),
             max: self.max.max(other.max),
         }
+    }
+}
+
+/// How far bunsen's own preprocessing of a photo may be from the
+/// reference's input: a bound on each of a [`PreprocessGap`]'s numbers.
+#[derive(Debug, Clone, Copy)]
+pub struct PreprocessBounds {
+    /// The largest mean.
+    pub mean: NamedBound,
+    /// The largest of the largest.
+    pub max: NamedBound,
+}
+
+impl PreprocessBounds {
+    /// Asserts `gap` is within both bounds on `device`'s backend
+    /// ([`NamedBound::assert_holds`]).
+    ///
+    /// # Panics
+    /// When either is over (or NaN).
+    #[track_caller]
+    pub fn assert_holds(
+        &self,
+        what: &str,
+        gap: PreprocessGap,
+        device: &Device,
+    ) {
+        self.mean.assert_holds(
+            &format!("{what}: bunsen's preprocessing from the reference's, on average"),
+            f64::from(gap.mean),
+            device,
+        );
+        self.max.assert_holds(
+            &format!("{what}: bunsen's preprocessing from the reference's, at most"),
+            f64::from(gap.max),
+            device,
+        );
     }
 }
 
@@ -133,6 +175,17 @@ mod tests {
         };
         let gap = preprocess_gap("self", &transform, photo, &header, &input);
         assert_eq!(gap, PreprocessGap::default());
+        let bounds = PreprocessBounds {
+            mean: NamedBound::new("mean", 0.0),
+            max: NamedBound::new("max", 0.0),
+        };
+        bounds.assert_holds("self", gap, &cpu_device());
+        let over = PreprocessGap {
+            mean: 0.0,
+            max: 1.0,
+        };
+        let held = std::panic::catch_unwind(|| bounds.assert_holds("over", over, &cpu_device()));
+        assert!(held.is_err());
         header.source_hw = [1, 1];
         let e = try_preprocess_gap("other", &transform, photo, &header, &input).unwrap_err();
         assert_eq!(e.category(), BunsenErrorCategory::Mismatch, "{e}");
