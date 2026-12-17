@@ -45,20 +45,14 @@ pub struct Tolerances {
     pub class_map: NamedBound,
 }
 
-/// float32: absolute `5e-5` on a class's logit mean and every class map
-/// pixel off the near ties the reference's, on wgpu (and every backend but
-/// CUDA); absolute `1.5e-3` and a share of `1e-5` on CUDA, whose TF32
-/// matmuls round to a 10-bit mantissa (the rows' attention runs through
-/// them).
+/// float32: on wgpu (and every backend but CUDA), every class map pixel off
+/// the near ties the reference's. CUDA, whose TF32 matmuls round to a 10-bit
+/// mantissa (the rows' attention runs through them), has a looser logit mean
+/// of its own, and a class map share that allows a few pixels of a map.
 ///
-/// Measured on the rows (2026-12-09, card 1): at most 9.5e-6 on a class's
-/// logit mean (`yolo26x-sem`); every class map pixel off the near ties the
-/// reference's. The logit bound is about five times the largest.
-///
-/// On CUDA (2026-12-09, card 1): at most 3.9e-4 on a class's logit mean
-/// (`yolo26l-sem`); every class map pixel off the near ties the reference's.
-/// The logit bound is about four times the largest; the class map's allows a
-/// few pixels of a map.
+/// Their worst measurements on each backend and dtype are in the tolerance
+/// ledger, `validation/tolerances.yml` (`segmentation` / `segmentation logit
+/// mean`, `segmentation class map`).
 pub const F32: Tolerances = Tolerances {
     logit_mean: NamedTolerance::new("segmentation logit mean", 0.0, 5e-5).on_backend(
         TestBackend::Cuda,
@@ -72,12 +66,13 @@ pub const F32: Tolerances = Tolerances {
 /// the mean over every value, and the largest, in `[0, 1]` units. The two
 /// decode the JPEG with different libraries (`image` and `OpenCV`'s `libjpeg`)
 /// and resize in different arithmetic (float and `OpenCV`'s fixed point).
-/// The bounds are the f32 `5e-3` and `0.025`, widened, as the gap is f32.
+/// The bounds are the f32 `5e-3` and `0.025`, widened, as the gap is f32;
+/// every input is the reference's size. One bound on every backend: the gap
+/// is the decode's and the resize's.
 ///
-/// Measured on the photos at 1024 (2026-12-09): 1.4e-3 on average on the
-/// worst photo, 0.0157 (4 levels of 255) at most; every input the
-/// reference's size. The bounds are about three times the mean and six
-/// levels.
+/// Their worst measurements on each backend and dtype are in the tolerance
+/// ledger, `validation/tolerances.yml` (`segmentation` / `segmentation
+/// preprocess mean`, `segmentation preprocess max`).
 pub const PREPROCESS: PreprocessBounds = PreprocessBounds {
     mean: NamedBound::new("segmentation preprocess mean", 5e-3_f32 as f64),
     max: NamedBound::new("segmentation preprocess max", 0.025_f32 as f64),

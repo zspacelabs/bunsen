@@ -58,18 +58,14 @@ pub struct Tolerances {
     pub source: NamedTolerance,
 }
 
-/// float32: relative `2e-4` on wgpu (and every backend but CUDA), `1.5e-3`
-/// on CUDA, whose TF32 matmuls round to a 10-bit mantissa (the rows'
-/// attention runs through them).
+/// float32, on wgpu (and every backend but CUDA), with CUDA's values as
+/// overrides: CUDA's TF32 matmuls round to a 10-bit mantissa (the rows'
+/// attention runs through them). The relative error is largest where a depth
+/// is least: the worst rows are a near scene's.
 ///
-/// Measured on the rows (2026-12-10, card 1): at most 4.1e-5 relative on the
-/// map and 2.9e-5 on the depth map (`yolo26l-depth`'s dog, where its least
-/// depth is 0.09 m); every other row at most 2.3e-6. The bound is about five
-/// times the largest.
-///
-/// On CUDA (2026-12-10, card 1): at most 2.2e-4 relative on the map and
-/// 4.1e-4 on the depth map (`yolo26l-depth`). The bound is about four times
-/// the largest.
+/// Their worst measurements on each backend and dtype are in the tolerance
+/// ledger, `validation/tolerances.yml` (`depth` / `depth map`, `depth source
+/// map`).
 pub const F32: Tolerances = Tolerances {
     map: NamedTolerance::new("depth map", 2e-4, 0.0).on_backend(TestBackend::Cuda, 1.5e-3, 0.0),
     source: NamedTolerance::new("depth source map", 2e-4, 0.0).on_backend(
@@ -83,12 +79,13 @@ pub const F32: Tolerances = Tolerances {
 /// the mean over every value, and the largest, in `[0, 1]` units. The two
 /// decode the JPEG with different libraries (`image` and `OpenCV`'s `libjpeg`)
 /// and resize in different arithmetic (float and `OpenCV`'s fixed point).
-/// The bounds are the f32 `5e-3` and `0.025`, widened, as the gap is f32.
+/// The bounds are the f32 `5e-3` and `0.025`, widened, as the gap is f32;
+/// every input is the reference's size. One bound on every backend: the gap
+/// is the decode's and the resize's.
 ///
-/// Measured on the photos at 768 (2026-12-10): 1.5e-3 on average on the
-/// worst photo, 0.0157 (4 levels of 255) at most; every input the
-/// reference's size. The bounds are about three times the mean and six
-/// levels.
+/// Their worst measurements on each backend and dtype are in the tolerance
+/// ledger, `validation/tolerances.yml` (`depth` / `depth preprocess mean`,
+/// `depth preprocess max`).
 pub const PREPROCESS: PreprocessBounds = PreprocessBounds {
     mean: NamedBound::new("depth preprocess mean", 5e-3_f32 as f64),
     max: NamedBound::new("depth preprocess max", 0.025_f32 as f64),

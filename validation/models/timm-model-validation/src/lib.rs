@@ -49,7 +49,42 @@
 #[cfg(feature = "checkpoints")]
 use std::path::PathBuf;
 
-use bunsen::data::resources::ResourceCache;
+use bunsen::{
+    blocks::{
+        images::models::conv_net::ConvNetModel,
+        transformers::models::{
+            staged_vision_encoder::StagedVisionEncoderModel,
+            vision_encoder::VisionEncoderModel,
+        },
+    },
+    data::resources::ResourceCache,
+    kits::images::{
+        classification::{
+            beit::BEiTContractConfig,
+            cait::CaiTContractConfig,
+            deit::DeiTContractConfig,
+            pretrained::ImageKitFactory,
+            regnet::RegNetContractConfig,
+            res2net::Res2NetContractConfig,
+            resnest::ResNeStContractConfig,
+            resnet::ResNetContractConfig,
+            resnetv2::ResNetV2ContractConfig,
+            sknet::SKNetContractConfig,
+            swin::{
+                v1::SwinV1ContractConfig,
+                v2::SwinV2ContractConfig,
+            },
+            vit::ViTContractConfig,
+            xcit::XCiTContractConfig,
+            yolo::YoloClassifierContractConfig,
+        },
+        support::pretrained::ImageKitContract,
+    },
+    support::testing::{
+        NamedTolerance,
+        TestBackend,
+    },
+};
 use validation_support::{
     concat_rows,
     photos::{
@@ -308,9 +343,9 @@ pub fn validation_shard(cache: &ResourceCache) -> PathBuf {
 /// # Panics
 /// When no kit's catalog names `row`: a row here is a catalog row.
 pub fn row_kit<'k>(
-    kits: &'k [Box<dyn bunsen::kits::images::classification::pretrained::ImageKitFactory>],
+    kits: &'k [Box<dyn ImageKitFactory>],
     row: &str,
-) -> &'k dyn bunsen::kits::images::classification::pretrained::ImageKitFactory {
+) -> &'k dyn ImageKitFactory {
     kits.iter()
         .find(|kit| {
             kit.lookup(row)
@@ -318,6 +353,157 @@ pub fn row_kit<'k>(
         })
         .unwrap_or_else(|| panic!("no image kit's catalog has {row}"))
         .as_ref()
+}
+
+/// A row's block family: the model its kit builds. Each family's logits and
+/// features are held to timm's by a tolerance of its own
+/// ([`TimmBlockFamily::tolerance`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TimmBlockFamily {
+    /// [`ConvNetModel`]: `ResNet` and its kin, `RegNet`, the YOLO classifiers.
+    ConvNet,
+    /// [`VisionEncoderModel`]: `ViT` (its hybrids too), `DeiT`, `BEiT`,
+    /// `CaiT`, `XCiT`.
+    VisionEncoder,
+    /// [`StagedVisionEncoderModel`]: Swin V1 and V2.
+    StagedVisionEncoder,
+}
+
+/// The [`TimmBlockFamily`] of a model type.
+pub trait TimmBlockFamilyOf {
+    /// The model type's family.
+    const FAMILY: TimmBlockFamily;
+}
+
+impl TimmBlockFamilyOf for ConvNetModel {
+    const FAMILY: TimmBlockFamily = TimmBlockFamily::ConvNet;
+}
+
+impl TimmBlockFamilyOf for VisionEncoderModel {
+    const FAMILY: TimmBlockFamily = TimmBlockFamily::VisionEncoder;
+}
+
+impl TimmBlockFamilyOf for StagedVisionEncoderModel {
+    const FAMILY: TimmBlockFamily = TimmBlockFamily::StagedVisionEncoder;
+}
+
+/// A kit's catalog contract, and the family of the model its contract
+/// builds.
+const fn kit_block_family<C>() -> (&'static str, TimmBlockFamily)
+where
+    C: ImageKitContract,
+    C::Model: TimmBlockFamilyOf,
+{
+    (C::CATALOG_CONTRACT, <C::Model as TimmBlockFamilyOf>::FAMILY)
+}
+
+/// Each image classification kit's catalog contract, and the
+/// [`TimmBlockFamily`] of the model it builds, by the kit's
+/// [`ImageKitContract::Model`].
+pub const KIT_BLOCK_FAMILIES: &[(&str, TimmBlockFamily)] = &[
+    kit_block_family::<ResNetContractConfig>(),
+    kit_block_family::<ResNetV2ContractConfig>(),
+    kit_block_family::<Res2NetContractConfig>(),
+    kit_block_family::<ResNeStContractConfig>(),
+    kit_block_family::<SKNetContractConfig>(),
+    kit_block_family::<RegNetContractConfig>(),
+    kit_block_family::<YoloClassifierContractConfig>(),
+    kit_block_family::<ViTContractConfig>(),
+    kit_block_family::<DeiTContractConfig>(),
+    kit_block_family::<BEiTContractConfig>(),
+    kit_block_family::<CaiTContractConfig>(),
+    kit_block_family::<XCiTContractConfig>(),
+    kit_block_family::<SwinV1ContractConfig>(),
+    kit_block_family::<SwinV2ContractConfig>(),
+];
+
+/// The tolerance of a [`TimmBlockFamily::ConvNet`] row's logits and
+/// features against timm's float64, per value:
+/// `|bunsen - timm| <= absolute + relative * |timm|`. Off CUDA, bunsen's
+/// float32 parts from timm's float64 by float32's rounding, summed in its
+/// own order: the absolute part is about twice timm's own float32 error on
+/// its features (on the CPU, where a GPU sums in another order), and the
+/// relative part covers the larger logits of a head of more classes
+/// (`ImageNet`-12k's).
+///
+/// CUDA, whose TF32 matmuls keep 10 bits of significand, has a looser
+/// absolute part of its own.
+///
+/// Its worst measurement on each backend and dtype is in the tolerance
+/// ledger, `validation/tolerances.yml` (`timm` / `timm conv net`).
+pub const TIMM_CONV_NET: NamedTolerance =
+    NamedTolerance::new("timm conv net", 1e-4, 2e-4).on_backend(TestBackend::Cuda, 1e-4, 2e-2);
+
+/// The tolerance of a [`TimmBlockFamily::VisionEncoder`] row's logits and
+/// features against timm's float64, per value, as [`TIMM_CONV_NET`]'s off
+/// CUDA.
+///
+/// CUDA, whose TF32 matmuls keep 10 bits of significand, has a looser
+/// absolute part of its own, looser than a conv net's: every layer of an
+/// attention model is matmuls (its queries and keys, the scores' mix of the
+/// values, its MLP), each rounded through TF32, and the error compounds over
+/// its layers into logits further from timm's than a conv net's.
+///
+/// Its worst measurement on each backend and dtype is in the tolerance
+/// ledger, `validation/tolerances.yml` (`timm` / `timm vision encoder`).
+pub const TIMM_VISION_ENCODER: NamedTolerance = NamedTolerance::new(
+    "timm vision encoder",
+    1e-4,
+    2e-4,
+)
+.on_backend(TestBackend::Cuda, 1e-4, 1.5e-1);
+
+/// The tolerance of a [`TimmBlockFamily::StagedVisionEncoder`] row's logits
+/// and features against timm's float64, per value, as [`TIMM_CONV_NET`]'s
+/// off CUDA.
+///
+/// CUDA, whose TF32 matmuls keep 10 bits of significand, has a looser
+/// absolute part of its own, as [`TIMM_VISION_ENCODER`]'s: a staged
+/// encoder's windowed attention runs through TF32 as a vision encoder's
+/// does.
+///
+/// Its worst measurement on each backend and dtype is in the tolerance
+/// ledger, `validation/tolerances.yml` (`timm` / `timm staged vision
+/// encoder`).
+pub const TIMM_STAGED_VISION_ENCODER: NamedTolerance = NamedTolerance::new(
+    "timm staged vision encoder",
+    1e-4,
+    2e-4,
+)
+.on_backend(TestBackend::Cuda, 1e-4, 1.5e-1);
+
+impl TimmBlockFamily {
+    /// The family of the model built by the kit whose catalog contract is
+    /// `contract`; `None` for a kit not in [`KIT_BLOCK_FAMILIES`].
+    pub fn of_contract(contract: &str) -> Option<Self> {
+        KIT_BLOCK_FAMILIES
+            .iter()
+            .find(|(c, _)| *c == contract)
+            .map(|&(_, family)| family)
+    }
+
+    /// The family of the model `row`'s kit builds, among `kits` ([`row_kit`]).
+    ///
+    /// # Panics
+    /// When no kit's catalog names `row`, or its kit is not in
+    /// [`KIT_BLOCK_FAMILIES`].
+    pub fn of_row(
+        kits: &[Box<dyn ImageKitFactory>],
+        row: &str,
+    ) -> Self {
+        let contract = row_kit(kits, row).catalog_contract();
+        Self::of_contract(contract)
+            .unwrap_or_else(|| panic!("{row}: its kit's contract `{contract}` has no block family"))
+    }
+
+    /// The family's tolerance against timm.
+    pub const fn tolerance(self) -> &'static NamedTolerance {
+        match self {
+            Self::ConvNet => &TIMM_CONV_NET,
+            Self::VisionEncoder => &TIMM_VISION_ENCODER,
+            Self::StagedVisionEncoder => &TIMM_STAGED_VISION_ENCODER,
+        }
+    }
 }
 
 /// `row`'s build, resolved through its kit's factory.
@@ -357,6 +543,7 @@ mod models;
 
 #[cfg(test)]
 mod tests {
+    use bunsen::kits::images::classification::pretrained::image_kit_factories;
     use validation_support::segment;
 
     use super::*;
@@ -365,9 +552,27 @@ mod tests {
     /// here and not as another kit's lookup.
     #[test]
     fn test_every_row_has_a_kit() {
-        let kits = bunsen::kits::images::classification::pretrained::image_kit_factories().unwrap();
+        let kits = image_kit_factories().unwrap();
         for row in ROWS {
             row_kit(&kits, row);
+        }
+    }
+
+    /// Every kit has a block family, and every row resolves to one, through
+    /// its kit.
+    #[test]
+    fn test_every_row_has_a_block_family() {
+        let kits = image_kit_factories().unwrap();
+        for kit in &kits {
+            let contract = kit.catalog_contract();
+            assert!(
+                TimmBlockFamily::of_contract(contract).is_some(),
+                "{contract}"
+            );
+        }
+        assert_eq!(KIT_BLOCK_FAMILIES.len(), kits.len());
+        for row in ROWS {
+            TimmBlockFamily::of_row(&kits, row);
         }
     }
 
