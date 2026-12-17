@@ -3,25 +3,26 @@
 
 use std::path::PathBuf;
 
-use bunsen::{
-    data::resources::ResourceSet,
-    kits::{
-        language::generation::qwen3_5::{
-            CHAT_TEMPLATE,
-            TOKENIZER,
-            TOKENIZER_CONFIG,
-            pretrained::default_qwen3_5_factory,
-        },
-        support::tokens::{
-            BunsenTokenizer,
-            Detokenizer,
-            Tokenizer,
-        },
+use bunsen::kits::{
+    language::generation::qwen3_5::{
+        CHAT_TEMPLATE,
+        TOKENIZER,
+        TOKENIZER_CONFIG,
+        pretrained::default_qwen3_5_factory,
+    },
+    support::tokens::{
+        BunsenTokenizer,
+        Detokenizer,
+        Tokenizer,
     },
 };
 use bunsen_tool::language::chat::{
     ChatMessage,
     ChatTemplate,
+};
+use validation_support::{
+    chat::MessageCase,
+    fetch_subset,
 };
 
 use super::*;
@@ -32,15 +33,11 @@ fn tokenizer_files(row: &str) -> (PathBuf, PathBuf, Option<PathBuf>) {
     let (_, pretrained) = default_qwen3_5_factory()
         .lookup(row)
         .unwrap_or_else(|e| panic!("{row}: {e}"));
-    let mut map = ResourceSet::new(pretrained.resource_set().name.clone());
-    for key in [TOKENIZER, TOKENIZER_CONFIG, CHAT_TEMPLATE] {
-        if let Some(r) = pretrained.resource_set().get(key) {
-            map.insert(r.clone());
-        }
-    }
-    let loaded = weights_cache()
-        .load(&map)
-        .unwrap_or_else(|e| panic!("{row}: {e}"));
+    let loaded = fetch_subset(
+        &weights_cache(),
+        &pretrained.resource_set(),
+        &[TOKENIZER, TOKENIZER_CONFIG, CHAT_TEMPLATE],
+    );
     (
         loaded.try_path(TOKENIZER).unwrap().to_path_buf(),
         loaded.try_path(TOKENIZER_CONFIG).unwrap().to_path_buf(),
@@ -80,11 +77,7 @@ fn check_row(row: &str) {
             let messages: Vec<ChatMessage> = case
                 .messages
                 .iter()
-                .map(|m| ChatMessage {
-                    role: m.role.clone(),
-                    content: m.content.clone(),
-                    reasoning_content: m.reasoning_content.clone(),
-                })
+                .map(MessageCase::chat_message)
                 .collect();
             let what = format!(
                 "{row}: {} (generation prompt {}, thinking {:?})",

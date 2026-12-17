@@ -9491,6 +9491,7 @@ dependencies = [
  "bunsen",
  "bunsen-fetch",
  "bunsen-test-images",
+ "bunsen-tool",
  "burn",
  "safetensors 0.8.0",
  "serde",

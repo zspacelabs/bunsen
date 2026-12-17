@@ -5,15 +5,13 @@
 //! edits to the configs and all.
 
 use bunsen::{
-    data::{
-        builds::CONFIG,
-        resources::ResourceSet,
-    },
+    data::builds::CONFIG,
     kits::language::generation::gemma::{
         interop::transformers::gemma_config_from_path,
         pretrained::default_gemma_factory,
     },
 };
+use validation_support::fetch_subset;
 
 use super::*;
 
@@ -25,9 +23,7 @@ fn test_every_rows_config_reads() {
     assert_eq!(ids.len(), 14);
     for id in ids {
         let (_, row) = factory.lookup(&id).unwrap();
-        let mut map = ResourceSet::new(row.resource_set().name.clone());
-        map.insert(row.resource_set().try_get(CONFIG).unwrap().clone());
-        let loaded = cache.load(&map).unwrap_or_else(|e| panic!("{id}: {e}"));
+        let loaded = fetch_subset(&cache, &row.resource_set(), &[CONFIG]);
         gemma_config_from_path(loaded.try_path(CONFIG).unwrap())
             .unwrap_or_else(|e| panic!("{id}: {e}"));
     }

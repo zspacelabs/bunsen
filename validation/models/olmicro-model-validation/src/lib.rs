@@ -58,6 +58,7 @@ use burn::{
 use serde::Deserialize;
 use validation_support::{
     lm::{
+        EncodeCase,
         GreedyRecord,
         decode_through_state,
     },
@@ -126,15 +127,6 @@ pub struct TokenizerRecord {
     pub row: String,
     /// Texts, and the ids `transformers` encodes them to.
     pub encode: Vec<EncodeCase>,
-}
-
-/// One text and its ids.
-#[derive(Debug, Deserialize)]
-pub struct EncodeCase {
-    /// The text.
-    pub text: String,
-    /// Its ids, no special tokens added.
-    pub ids: Vec<i64>,
 }
 
 /// Reads `testdata/tokenizer.json`.

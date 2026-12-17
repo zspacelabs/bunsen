@@ -1,12 +1,13 @@
-//! # The LM crates' greedy decode checks
+//! # The LM crates' greedy decode and header checks
 //!
 //! What the language-model validation crates share of their greedy decode
 //! checks (feature `lm`): each crate decodes its reference's prompt and
 //! tokens through bunsen's cache, and holds the logits to the reference's
-//! record.
+//! record. And their header checks: a checkpoint too large to load, held to
+//! its kit's model from its shards' headers.
 //!
 //! - [`GreedyRecord`]: one greedy decode of the reference, as a fixture records
-//!   it.
+//!   it; [`EncodeCase`], one text the reference's tokenizer encodes.
 //! - [`NEAR_TIE`] and [`BF16_NEAR_TIE`]: the margins under which a greedy step
 //!   may go either way; [`bf16_logits_tolerance`], a bf16 prefill's logits
 //!   against the reference's bf16 ones.
@@ -16,11 +17,15 @@
 //!   ([`CachedLm`](bunsen::kits::language::generation::driver::CachedLm));
 //!   [`decode_through_kv_cache`], one through a flat KV cache that grows a
 //!   chunk at a time.
+//! - [`assert_row_header`]: a row's checkpoint held to its kit's model from its
+//!   shards' headers alone.
 
 mod checks;
 mod decode;
+mod header;
 mod record;
 
 pub use checks::*;
 pub use decode::*;
+pub use header::*;
 pub use record::*;

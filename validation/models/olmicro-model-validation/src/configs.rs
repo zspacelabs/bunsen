@@ -6,15 +6,13 @@
 //! row's.
 
 use bunsen::{
-    data::{
-        builds::CONFIG,
-        resources::ResourceSet,
-    },
+    data::builds::CONFIG,
     kits::language::generation::olmo::{
         interop::transformers::olmicro_config_from_path,
         pretrained::default_olmicro_factory,
     },
 };
+use validation_support::fetch_subset;
 
 use super::*;
 
@@ -26,9 +24,7 @@ fn geometry(row: &str) -> String {
         .resolve(row, &cache)
         .unwrap_or_else(|e| panic!("{row}: {e}"));
     let set = resolved.model.to_resource_set();
-    let mut map = ResourceSet::new(set.name.clone());
-    map.insert(set.try_get(CONFIG).unwrap().clone());
-    let loaded = cache.load(&map).unwrap_or_else(|e| panic!("{row}: {e}"));
+    let loaded = fetch_subset(&cache, &set, &[CONFIG]);
     let config = olmicro_config_from_path(loaded.try_path(CONFIG).unwrap())
         .unwrap_or_else(|e| panic!("{row}: {e}"));
     format!("{config:?}")

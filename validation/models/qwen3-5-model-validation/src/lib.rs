@@ -62,7 +62,12 @@ use burn::{
 };
 use serde::Deserialize;
 use validation_support::{
+    chat::{
+        SessionRecord,
+        TemplateCase,
+    },
     lm::{
+        EncodeCase,
         GreedyRecord,
         decode_through_state,
     },
@@ -201,75 +206,9 @@ pub struct ChatRecord {
     pub templates: Vec<TemplateCase>,
 }
 
-/// One text and its ids.
-#[derive(Debug, Deserialize)]
-pub struct EncodeCase {
-    /// The text.
-    pub text: String,
-    /// Its ids, no special tokens added.
-    pub ids: Vec<i64>,
-}
-
-/// One conversation, rendered.
-#[derive(Debug, Deserialize)]
-pub struct TemplateCase {
-    /// The conversation's name.
-    pub name: String,
-    /// The conversation.
-    pub messages: Vec<MessageCase>,
-    /// Whether the assistant's next turn is opened.
-    pub add_generation_prompt: bool,
-    /// The thinking switch; `None` when it was not passed.
-    pub enable_thinking: Option<bool>,
-    /// What `apply_chat_template` rendered.
-    pub text: String,
-    /// The text's ids.
-    pub ids: Vec<i64>,
-}
-
-/// One turn of a [`TemplateCase`].
-#[derive(Debug, Deserialize)]
-pub struct MessageCase {
-    /// The role.
-    pub role: String,
-    /// The content.
-    pub content: String,
-    /// An assistant's thinking, kept apart.
-    #[serde(default)]
-    pub reasoning_content: Option<String>,
-}
-
 /// Reads `testdata/chat.json`, by row.
 pub fn chat_reference() -> BTreeMap<String, ChatRecord> {
     read("chat.json")
-}
-
-/// One session of `testdata/chat_replies.json`.
-#[derive(Debug, Deserialize)]
-pub struct SessionRecord {
-    /// The session's name.
-    pub name: String,
-    /// The thinking switch; `None` when it was not passed.
-    pub enable_thinking: Option<bool>,
-    /// The most tokens a reply generates.
-    pub budget: usize,
-    /// Each turn and `transformers`' reply.
-    pub replies: Vec<ReplyRecord>,
-}
-
-/// One turn of a [`SessionRecord`].
-#[derive(Debug, Deserialize)]
-pub struct ReplyRecord {
-    /// The user's message.
-    pub user: String,
-    /// The rendered conversation's ids.
-    pub prompt_ids: Vec<i64>,
-    /// The reply's ids, its stop token included.
-    pub ids: Vec<i64>,
-    /// The reply's text, without it.
-    pub text: String,
-    /// Each step's top-1 minus top-2 logit.
-    pub margins: Vec<f64>,
 }
 
 /// Reads `testdata/chat_replies.json`, by row.
