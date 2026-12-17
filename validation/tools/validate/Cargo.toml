@@ -14,12 +14,13 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-# The full default stack: `validate` checks the kits against their references.
-bunsen = { path = "../../../crates/public/bunsen" }
+# The full default stack: `validate` checks the kits against their references;
+# `testing`, for the tolerance report's entries it folds into the ledger.
+bunsen = { path = "../../../crates/public/bunsen", features = ["testing"] }
 clap = { workspace = true, features = ["derive", "env"] }
 indexmap = { workspace = true, features = ["serde"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
-serde-saphyr = { workspace = true }
+serde-saphyr = { workspace = true, features = ["serialize"] }
 # `segment`, a model id's name in a test path, as the crates name their tests.
 validation-support = { path = "../../support" }

@@ -127,11 +127,15 @@ pub fn n_vocab(row: &str) -> usize {
 }
 
 /// The tolerance of a bf16 prefill's logits against the reference's bf16
-/// logits, on cuda alone: relative `5e-2`, absolute `0.5`, within
+/// logits, on cuda alone: an absolute part within
 /// [`BF16_NEAR_TIE`](validation_support::lm::BF16_NEAR_TIE)'s reach of two
-/// bf16 implementations. Upstream's own bf16 and float32 prefill logits
-/// differ by up to 0.22 on these rows; two bf16 implementations can each be
-/// that far from float32, in opposite directions.
+/// bf16 implementations. The reference's own bf16 and float32 prefill logits
+/// differ by its fixture's `f32_last_logits_max_abs`; two bf16
+/// implementations can each be that far from float32, in opposite
+/// directions.
+///
+/// Its worst measurement on each backend and dtype is in the tolerance
+/// ledger, `validation/tolerances.yml` (`nanochat` / `bf16 logits`).
 pub const BF16_LOGITS: NamedTolerance = NamedTolerance::new("bf16 logits", 5e-2, 0.5);
 
 /// One row's upstream decode: upstream's code on the row's files.
@@ -257,12 +261,14 @@ pub fn row_file(
         .to_path_buf()
 }
 
-/// The tolerance of a prefill's logits against the reference's float32:
-/// relative `1e-3`, absolute `1e-3`.
+/// The tolerance of a prefill's logits against the reference's float32: the
+/// reference is upstream's own model, in the same arithmetic.
 ///
-/// On CUDA, whose TF32 matmuls round differently: relative `1e-3` and absolute
-/// `3e-2`, about twice its largest error in validation's cuda f32 pass
-/// (1.2e-2).
+/// CUDA, whose TF32 matmuls keep 10 bits of significand, has a looser
+/// absolute part of its own.
+///
+/// Its worst measurement on each backend and dtype is in the tolerance
+/// ledger, `validation/tolerances.yml` (`nanochat` / `reference logits`).
 pub const REFERENCE_LOGITS: NamedTolerance =
     NamedTolerance::new("reference logits", 1e-3, 1e-3).on_backend(TestBackend::Cuda, 1e-3, 3e-2);
 

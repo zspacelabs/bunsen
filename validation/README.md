@@ -10,6 +10,7 @@ comes through a `bind-*-onnx` crate, fetched at build time and digest-pinned.
 onnx/bind-{model}-onnx/            each model's checkpoints and ONNX export, and the reference generated from it
 onnx/rewrite-genai-onnx/           the onnxruntime-genai graph rewrite the bind crates' build scripts share
 models.yml, profiles/               the validation schedule of models and the profiles that choose from it
+tolerances.yml                     the tolerance ledger: each named tolerance's worst measurement, written by `cargo validate run`
 catalog_builder/                   `cargo catalog`: builds bunsen's built-in catalog from its probe contracts (probe_contracts/)
 models/{model}-model-validation/   each model's cross-checks
 tools/validate/                    `cargo validate`: runs the crates under a profile; its schedule and profile reading is a library too
@@ -209,6 +210,27 @@ bunsen's own tests read no fetched asset. A kit test that needs what a real
 model does replays a committed recording of it (for example
 `RecordedVoiceActivity::silero_jfk_moon_4s`), and the model's validation
 crate checks the recording against the model.
+
+### The tolerance ledger: `tolerances.yml`
+
+Every `cargo validate run` asks the tests for bunsen's tolerance report
+(`BUNSEN_TEST_TOLERANCE_REPORT`, a file under `target/validate/`) and folds it
+into `tolerances.yml` after each target: for each crate, named tolerance
+(`NamedTolerance`, `NamedBound`, the near-tie margins) and backend and dtype
+(`Cuda f32`, `WgpuVulkan f32`, `Cuda bf16`), the worst measurement any row
+took, with its row, test and date. `used` is the share of the bound it took
+(`1.0` at the bound); a near-tie record counts the steps and those that parted
+from the reference, and keeps the largest margin a step parted at. A run's
+worst replaces a record when it is worse, or when the run measured the
+record's row again. A tolerance's doc points at its record instead of quoting
+a number; the file is committed, and a run that changes it says so.
+
+The fold records and changes no bound: a measurement over its bound (the run
+failed on it) is recorded as it was, and the run prints it
+(`OVER ITS BOUND`). `cargo validate check` warns on a tolerance a crate names
+with no measurement, a record more than ten times under its bound, one over
+its bound, and one whose tolerance no crate names any longer (a renamed
+tolerance strands its record).
 
 ## The built-in catalog: `cargo catalog`
 

@@ -65,13 +65,20 @@
 //! time elapsed, and an estimate of the time left from the earlier runs'
 //! times, kept in `target/validate/timings.json`.
 //!
+//! Every run asks the tests for a tolerance report and folds it into the
+//! tolerance ledger, `validation/tolerances.yml`, after each `cargo test`
+//! ([`validate::ledger`]): each named tolerance's worst measurement, by
+//! crate, name, and backend and dtype.
+//!
 //! The checkpoints are fetched by the tests into the weights cache
 //! (`BUNSEN_CACHE_DIR`, or the user's cache directory);
 //! `BUNSEN_VALIDATE_OFFLINE=1` forbids it.
 //!
 //! `check` builds and lists the crates' tests (without their ONNX references
 //! unless `--reference`) and checks the validation schedule against them: every
-//! model has a test.
+//! model has a test. It then warns of the tolerance ledger: a tolerance with
+//! no measurement, one more than ten times its worst, one measured over its
+//! bound, and a record of a tolerance no crate names.
 
 use std::{
     process::{
@@ -81,12 +88,22 @@ use std::{
     time::Instant,
 };
 
+use bunsen::support::testing::{
+    TOLERANCE_REPORT_ENV,
+    ToleranceReportEntry,
+};
 use clap::{
     Parser,
     Subcommand,
 };
 use indexmap::IndexMap;
 use validate::{
+    ledger::{
+        LEDGER_FILE,
+        ToleranceInventory,
+        ToleranceLedger,
+        today,
+    },
     profile,
     profile::{
         Backend,
@@ -94,6 +111,7 @@ use validate::{
         Profile,
     },
     schedule::{
+        BF16_TARGET,
         Dtype,
         ValidationSchedule,
     },
@@ -107,7 +125,6 @@ use crate::{
         Timings,
     },
     run::{
-        BF16_TARGET,
         Choice,
         Target,
     },
@@ -160,7 +177,7 @@ enum Cmd {
     },
 
     /// Checks the validation schedule against the crates' tests: every model
-    /// has one.
+    /// has one; and warns of the tolerance ledger.
     Check {
         /// Only this crate (repeatable).
         #[arg(long = "crate")]
@@ -228,10 +245,11 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             if plan.crates.is_empty() {
                 return Err("the profile chooses no model".into());
             }
+            let ledger = LedgerFold::new(&validation, &schedule);
             if nextest {
-                plan.nextest(&validation, dry_run, &test_args)
+                plan.nextest(&validation, dry_run, &test_args, &ledger)
             } else {
-                plan.cargo_test(&validation, dry_run, &test_args)
+                plan.cargo_test(&validation, dry_run, &test_args, &ledger)
             }
         }
         Cmd::Check {
@@ -416,6 +434,7 @@ impl Plan {
         validation: &std::path::Path,
         dry_run: bool,
         test_args: &[String],
+        ledger: &LedgerFold,
     ) -> Result<ExitCode, String> {
         let begun = Instant::now();
         let mut steps: Vec<Step> = Vec::new();
@@ -475,6 +494,7 @@ impl Plan {
         for s in &steps {
             let c = s.build;
             let started = Instant::now();
+            ledger.start()?;
             let ok = run::run_tests(
                 validation,
                 &c.package,
@@ -482,7 +502,9 @@ impl Plan {
                 &s.target,
                 &s.target.tests,
                 test_args,
+                &ledger.report,
             )?;
+            ledger.fold()?;
             let took = started.elapsed();
             let label = format!(
                 "{} {} on {}",
@@ -593,6 +615,7 @@ impl Plan {
         validation: &std::path::Path,
         dry_run: bool,
         test_args: &[String],
+        ledger: &LedgerFold,
     ) -> Result<ExitCode, String> {
         let mut failed = false;
         for backend in self.backends() {
@@ -621,6 +644,7 @@ impl Plan {
                 command.args(["-p", &c.package]);
             }
             command
+                .env(TOLERANCE_REPORT_ENV, &ledger.report)
                 .args(["--features", &features.join(",")])
                 .args(["-E", &self.nextest_filter(backend)])
                 .args(test_args);
@@ -628,9 +652,11 @@ impl Plan {
             if dry_run {
                 continue;
             }
+            ledger.start()?;
             let status = command
                 .status()
                 .map_err(|e| format!("cargo nextest: {e}"))?;
+            ledger.fold()?;
             failed |= !status.success();
         }
         Ok(if failed {
@@ -641,7 +667,78 @@ impl Plan {
     }
 }
 
-/// Every scheduled model has a test; prints each crate's tests of no model.
+/// A run's tolerance ledger: each `cargo test` (or `cargo nextest`) of the
+/// run appends its tolerance report to `report`, which is folded into the
+/// ledger after it ([`ToleranceLedger::fold`]), so an interrupted run still
+/// counts.
+struct LedgerFold<'a> {
+    /// The ledger, `validation/tolerances.yml`.
+    path: std::path::PathBuf,
+    /// The report the tests append to, under the target directory.
+    report: std::path::PathBuf,
+    schedule: &'a ValidationSchedule,
+    /// The run's date.
+    date: String,
+}
+
+impl<'a> LedgerFold<'a> {
+    fn new(
+        validation: &std::path::Path,
+        schedule: &'a ValidationSchedule,
+    ) -> Self {
+        let report = Timings::path(validation).with_file_name("tolerance-report.jsonl");
+        LedgerFold {
+            path: validation.join(LEDGER_FILE),
+            report,
+            schedule,
+            date: today(),
+        }
+    }
+
+    /// Clears the report before a `cargo test`.
+    fn start(&self) -> Result<(), String> {
+        if let Some(dir) = self.report.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
+        }
+        match std::fs::remove_file(&self.report) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                Err(format!("remove {}: {e}", self.report.display()))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// Folds the report into the ledger, and reports what changed and any
+    /// measurement over its bound.
+    fn fold(&self) -> Result<(), String> {
+        if !self.report.exists() {
+            return Ok(());
+        }
+        let entries =
+            ToleranceReportEntry::try_read_report(&self.report).map_err(|e| format!("{e:#}"))?;
+        let mut ledger = ToleranceLedger::load(&self.path)?;
+        let summary = ledger.fold(self.schedule, &entries, &self.date);
+        if !summary.changed.is_empty() {
+            ledger.save(&self.path)?;
+        }
+        eprintln!(
+            "{} tolerance ledger: {} checks folded, {} records changed ({} unnamed, {} of no crate)",
+            progress::PREFIX,
+            summary.folded,
+            summary.changed.len(),
+            summary.unnamed,
+            summary.unplaced
+        );
+        for over in &summary.over {
+            eprintln!("{} OVER ITS BOUND: {over}", progress::PREFIX);
+        }
+        Ok(())
+    }
+}
+
+/// Every scheduled model has a test; prints each crate's tests of no model;
+/// then warns of the tolerance ledger against the tolerances the crates name
+/// ([`ToleranceLedger::warnings`]).
 fn check(
     schedule: &ValidationSchedule,
     validation: &std::path::Path,
@@ -705,6 +802,13 @@ fn check(
             tests.len()
         );
     }
+    let ledger = ToleranceLedger::load(&validation.join(LEDGER_FILE))?;
+    let inventory = ToleranceInventory::scan(schedule, validation)?;
+    let warnings = ledger.warnings(&inventory, crates);
+    for warning in &warnings {
+        println!("warning: {warning}");
+    }
+    println!("tolerance ledger: {} warnings", warnings.len());
     Ok(if failed {
         ExitCode::FAILURE
     } else {

@@ -278,12 +278,15 @@ pub fn chat_replies_reference() -> BTreeMap<String, Vec<SessionRecord>> {
     read("chat_replies.json")
 }
 
-/// The tolerance of a prefill's logits against `transformers`' float32:
-/// relative `1e-2`, absolute `5e-3`.
+/// The tolerance of bunsen's float32 prefill logits against `transformers`'
+/// float32, value by value: two float32 implementations of the model, summing
+/// in their own orders, part by their rounding.
 ///
-/// On CUDA, whose TF32 matmuls round differently: relative `1e-2` and absolute
-/// `5e-2`, about twice its largest error in validation's cuda f32 pass
-/// (2.5e-2).
+/// CUDA, whose TF32 matmuls keep 10 bits of significand, has a looser
+/// absolute part of its own.
+///
+/// Its worst measurement on each backend and dtype is in the tolerance
+/// ledger, `validation/tolerances.yml` (`gemma` / `transformers logits`).
 pub const TRANSFORMERS_LOGITS: NamedTolerance = NamedTolerance::new(
     "transformers logits",
     1e-2,
@@ -399,7 +402,10 @@ mod tests {
         );
         for (row, record) in &bf16 {
             let gap = record.f32_last_logits_max_abs.expect("bf16's own error");
-            assert!(gap < BF16_NEAR_TIE * 4.0, "{row}: {gap}");
+            assert!(
+                gap < BF16_NEAR_TIE.value.default_value() * 4.0,
+                "{row}: {gap}"
+            );
         }
         let chat = chat_reference();
         let mut rows = CHAT_ROWS.to_vec();

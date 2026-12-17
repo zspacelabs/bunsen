@@ -67,12 +67,17 @@
 //!
 //! **Tightening a tolerance.** With
 //! [`BUNSEN_TEST_TOLERANCE_REPORT`](TOLERANCE_REPORT_ENV) naming a file, each
-//! tensor assertion appends its caller's location, the backend, the tolerance,
-//! the largest difference, whether every value passes [`ROUNDING`],
-//! [`REORDER`] and [`TOY`] with ten times headroom, and the relative tolerance
-//! each absolute floor would need. A test is tightened to the tightest name
-//! its comparisons pass that way, on every backend it runs on; a CUDA value is
-//! set from the same report run on CUDA.
+//! tensor assertion, record match and bound check appends a
+//! [`ToleranceReportEntry`], one JSON line: its caller's location, the test
+//! that ran it, the backend, the tolerance's name, and what it measured
+//! ([`ToleranceMeasurement`]): for values, the largest difference, the share
+//! of the tolerance the worst pair takes, whether every value passes
+//! [`ROUNDING`], [`REORDER`] and [`TOY`] with ten times headroom, and the
+//! relative tolerance each absolute floor would need. A test is tightened to
+//! the tightest name its comparisons pass that way, on every backend it runs
+//! on; a CUDA value is set from the same report run on CUDA. A check of its
+//! own reports through [`NamedTolerance::report_comparison`], or an entry it
+//! appends itself.
 //!
 //! To check that two backends agree with each other, or that a result has not
 //! drifted from a recorded run, use `bunsen::audit` (the `audit` feature).
@@ -249,7 +254,11 @@ pub use tensor_record::*;
 #[cfg(feature = "std")]
 pub use testdata::*;
 #[cfg(feature = "std")]
-pub use tolerance_report::TOLERANCE_REPORT_ENV;
+pub use tolerance_report::{
+    TOLERANCE_REPORT_ENV,
+    ToleranceMeasurement,
+    ToleranceReportEntry,
+};
 pub use tolerances::*;
 pub use torch_layers::*;
 #[cfg(feature = "store")]

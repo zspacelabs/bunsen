@@ -5,11 +5,19 @@ use bunsen::{
         KVCacheStorage,
         testing::KV_CACHE_STORAGES,
     },
-    support::testing::NamedTolerance,
+    support::testing::{
+        NamedBound,
+        NamedTolerance,
+        ToleranceMeasurement,
+        ToleranceReportEntry,
+    },
 };
 use burn::{
     Tensor,
-    tensor::DType,
+    tensor::{
+        DType,
+        Device,
+    },
 };
 
 use super::GreedyRecord;
@@ -17,26 +25,127 @@ use crate::argmax;
 
 /// The top-1 minus top-2 logit under which a greedy step is a near-tie: two
 /// float32 implementations may pick either token there, and their decodes
-/// part.
-pub const NEAR_TIE: f64 = 0.02;
+/// part. Each decode's near-ties go into the tolerance report
+/// ([`report_near_ties`]).
+///
+/// The steps each crate compared, those that parted and the largest margin
+/// one parted at are in the tolerance ledger, `validation/tolerances.yml`
+/// (each crate's `near tie`).
+pub const NEAR_TIE: NamedBound = NamedBound::new("near tie", 0.02);
 
 /// The bf16 counterpart of [`NEAR_TIE`]: two bf16 implementations can each
 /// be bf16's own error from float32, in opposite directions, so a step whose
 /// margin is under this may go either way.
-pub const BF16_NEAR_TIE: f64 = 0.5;
+///
+/// Its record is in the tolerance ledger, `validation/tolerances.yml`
+/// (each crate's `bf16 near tie`), as [`NEAR_TIE`]'s.
+pub const BF16_NEAR_TIE: NamedBound = NamedBound::new("bf16 near tie", 0.5);
 
 /// The tolerance of a bf16 prefill's logits against the reference's bf16
 /// logits, given the reference's own bf16 error (`own`, its bf16 logits'
-/// distance from its float32 ones): relative `5e-2`, absolute twice `own`,
-/// at least `0.5`.
+/// distance from its float32 ones): relative `5e-2`, absolute twice `own`
+/// (two bf16 implementations can each be `own` from float32, in opposite
+/// directions), at least [`BF16_NEAR_TIE`]'s reach.
+///
+/// Its worst measurement is in the tolerance ledger,
+/// `validation/tolerances.yml` (each crate's `bf16 logits`).
 pub fn bf16_logits_tolerance(own: f64) -> NamedTolerance {
-    NamedTolerance::new("bf16 logits", 5e-2, (2.0 * own).max(0.5))
+    NamedTolerance::new(
+        "bf16 logits",
+        5e-2,
+        (2.0 * own).max(BF16_NEAR_TIE.value.default_value()),
+    )
+}
+
+/// The bound of a bf16 prefill's logits at the end of a long conversation
+/// against the reference's bf16 logits (their largest absolute difference),
+/// given the reference's own bf16 error there (`own`, its bf16 logits'
+/// distance from its float32 ones): twice `own`, as two bf16
+/// implementations can each be `own` from float32, in opposite directions.
+///
+/// Its worst measurement is in the tolerance ledger,
+/// `validation/tolerances.yml` (each crate's `long bf16 logits`).
+pub fn long_bf16_logits_bound(own: f64) -> NamedBound {
+    NamedBound::new("long bf16 logits", 2.0 * own)
+}
+
+/// Appends to the tolerance report, when one is asked for
+/// ([`TOLERANCE_REPORT_ENV`](bunsen::support::testing::TOLERANCE_REPORT_ENV)),
+/// a decode's near-ties under `near_tie` on `device`'s backend: `steps`
+/// steps held to the reference's tokens, and the reference's margin at each
+/// step that parted from them. At the caller's location.
+///
+/// # Panics
+/// When the report asked for cannot be written.
+#[track_caller]
+pub fn report_near_ties(
+    near_tie: NamedBound,
+    steps: usize,
+    parting_margins: &[f64],
+    device: &Device,
+) {
+    if !ToleranceReportEntry::is_asked_for() {
+        return;
+    }
+    ToleranceReportEntry::new(
+        device,
+        Some(near_tie.name),
+        ToleranceMeasurement::NearTie {
+            bound: near_tie.on(device),
+            steps,
+            parted: parting_margins.len(),
+            largest_parting_margin: parting_margins.iter().copied().reduce(f64::max),
+        },
+    )
+    .append();
+}
+
+/// Holds each of `steps`' argmax to the reference's token in `ids`, but
+/// where the reference's margin (`margins`) is under `near_tie` on the
+/// steps' backend, and reports the decode's near-ties
+/// ([`report_near_ties`]). A failure names `what`, the step, and the
+/// reference by `reference`.
+///
+/// # Returns
+/// How many near-ties parted them.
+///
+/// # Panics
+/// When a step's argmax is not its token where the reference's margin is
+/// `near_tie` or more.
+#[track_caller]
+pub fn assert_greedy_steps(
+    what: &str,
+    reference: &str,
+    ids: &[i64],
+    margins: &[f64],
+    steps: &[Tensor<2>],
+    near_tie: NamedBound,
+) -> usize {
+    let Some(device) = steps.first().map(Tensor::device) else {
+        return 0;
+    };
+    let bound = near_tie.on(&device);
+    let mut parting = Vec::new();
+    for (k, logits) in steps.iter().enumerate() {
+        let got = argmax(logits);
+        if got != ids[k] {
+            assert!(
+                margins[k] < bound,
+                "{what}, step {k}: {got}, {reference} {} by a margin of {}",
+                ids[k],
+                margins[k]
+            );
+            parting.push(margins[k]);
+        }
+    }
+    report_near_ties(near_tie, steps.len(), &parting, &device);
+    parting.len()
 }
 
 /// Holds `steps`, bunsen's decode fed `record`'s tokens, to it: the
 /// prefill's logits within `tolerance` of the reference's, and each step's
-/// argmax its token, but where the reference's margin is under `near_tie`.
-/// Reports the agreement on stderr, under `what`.
+/// argmax its token, but where the reference's margin is under `near_tie`
+/// ([`assert_greedy_steps`]). Reports the agreement on stderr, under `what`.
 ///
 /// # Returns
 /// How many near-ties parted them.
@@ -50,26 +159,21 @@ pub fn assert_decode(
     record: &GreedyRecord,
     steps: &[Tensor<2>],
     tolerance: NamedTolerance,
-    near_tie: f64,
+    near_tie: NamedBound,
 ) -> usize {
     let error = record.last_logits.assert_matches(
         &format!("{what} prefill logits"),
         steps[0].clone(),
         tolerance,
     );
-    let mut ties = 0;
-    for (k, logits) in steps.iter().enumerate() {
-        let got = argmax(logits);
-        if got != record.ids[k] {
-            assert!(
-                record.margins[k] < near_tie,
-                "{what}, step {k}: {got}, transformers {} by a margin of {}",
-                record.ids[k],
-                record.margins[k]
-            );
-            ties += 1;
-        }
-    }
+    let ties = assert_greedy_steps(
+        what,
+        "transformers",
+        &record.ids,
+        &record.margins,
+        steps,
+        near_tie,
+    );
     eprintln!(
         "{what}: prefill logits within {error}; {} of {} tokens agree ({ties} near-ties): {:?}",
         steps.len() - ties,
@@ -160,6 +264,11 @@ mod tests {
     }
 
     const EXACT: NamedTolerance = NamedTolerance::new("exact", 0.0, 1e-6);
+
+    #[test]
+    fn test_long_bf16_logits_bound() {
+        assert_eq!(long_bf16_logits_bound(0.25).value.default_value(), 0.5);
+    }
 
     #[test]
     fn test_bf16_logits_tolerance() {
