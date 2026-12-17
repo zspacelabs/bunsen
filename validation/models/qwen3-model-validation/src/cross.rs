@@ -24,8 +24,11 @@ const LONG_DECODE: usize = 48;
 /// The largest logit difference [`qwen3_0_6b::tracks_the_reference`] allows
 /// at any step.
 ///
-/// On CUDA, whose TF32 matmuls round differently: `5e-2`, about twice the
-/// largest value in validation's cuda f32 pass (2.4e-2).
+/// CUDA, whose TF32 matmuls keep 10 bits of significand, has a looser
+/// value of its own.
+///
+/// Its worst measurement on each backend and dtype is in the tolerance
+/// ledger, `validation/tolerances.yml` (`qwen3` / `long decode logits`).
 #[cfg(feature = "reference")]
 const LONG_DECODE_ATOL: NamedBound =
     NamedBound::new("long decode logits", 5e-3).on_backend(TestBackend::Cuda, 5e-2);

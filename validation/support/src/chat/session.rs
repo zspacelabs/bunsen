@@ -9,7 +9,10 @@ use bunsen_tool::language::chat::{
 use burn::tensor::Device;
 
 use super::SessionRecord;
-use crate::lm::NEAR_TIE;
+use crate::lm::{
+    NEAR_TIE,
+    report_near_ties,
+};
 
 /// The positions a `transformers` crate's chat sessions hold: every recorded
 /// conversation and a reply fit it.
@@ -20,7 +23,8 @@ pub const SESSION_CONTEXT: usize = 1024;
 /// `context` positions, and holds every reply to the reference's: the same
 /// prompt length, the same reply ids and text, up to a step that is a
 /// near-tie ([`NEAR_TIE`]), after which the two conversations may part and
-/// the session's remaining turns are not compared. The stream is the reply;
+/// the session's remaining turns are not compared; each turn's near-ties go
+/// into the tolerance report ([`report_near_ties`]). The stream is the reply;
 /// every turn after the first prefills less than its whole prompt (the cache
 /// holds the rest); and a reply stops on a stop token exactly when the
 /// reference's stopped before its budget. Reports each turn on stderr, under
@@ -49,17 +53,25 @@ pub fn assert_chat_sessions(
             if turn > 0 {
                 assert!(reply.prefilled_tokens < reply.prompt_tokens, "{what}");
             }
+            let near_tie = NEAR_TIE.on(device);
             for (k, (&got, &want)) in reply.ids.iter().zip(&expected.ids).enumerate() {
                 if got != want {
                     assert!(
-                        expected.margins[k] < NEAR_TIE,
+                        expected.margins[k] < near_tie,
                         "{what}, step {k}: {got}, the reference {want} by {}",
                         expected.margins[k]
                     );
                     eprintln!("{what}: parts at a near-tie, step {k}");
+                    report_near_ties(NEAR_TIE, k + 1, &[expected.margins[k]], device);
                     break 'turns;
                 }
             }
+            report_near_ties(
+                NEAR_TIE,
+                reply.ids.len().min(expected.ids.len()),
+                &[],
+                device,
+            );
             assert_eq!(reply.ids, expected.ids, "{what}");
             assert_eq!(reply.text, expected.text, "{what}");
             let stopped = matches!(reply.stop, StopReason::StopToken(_));

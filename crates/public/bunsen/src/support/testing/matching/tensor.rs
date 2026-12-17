@@ -265,11 +265,12 @@ impl<const D: usize> TensorMatcher<D> {
                     tolerance,
                     what,
                 } => {
+                    let named = tolerance.named();
                     let tolerance = tolerance.on(&device);
                     for ((at, a), (_, e)) in actual_views.iter().zip(self.views(expected)) {
                         let (a, e) = (a.to_data_as::<f32>(), e.to_data_as::<f32>());
                         if record {
-                            report(&device, &a, &e, tolerance);
+                            report(&device, &a, &e, named);
                         }
                         if let Err(err) = a.try_assert_approx_eq::<f32>(&e, tolerance, false) {
                             misses.push(format!("{at}not {what} the expected values: {err:#}"));

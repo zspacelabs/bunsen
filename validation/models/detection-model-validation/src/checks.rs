@@ -4,7 +4,6 @@
 
 use bunsen::{
     blocks::images::models::dense_prediction::DensePredictionModel,
-    burner::device::BackendMap,
     kits::images::{
         detection::driver::{
             InstanceMask,
@@ -25,6 +24,8 @@ use bunsen::{
         NamedBound,
         NamedTolerance,
         TestBackend,
+        ToleranceMeasurement,
+        ToleranceReportEntry,
         tensor_to_vec_as,
     },
 };
@@ -32,6 +33,7 @@ use burn::{
     Tensor,
     tensor::{
         DType,
+        Device,
         Int,
         TensorData,
         activation::sigmoid,
@@ -51,7 +53,8 @@ use crate::{
 
 /// When a detection of bunsen's is the reference's: the same class, the
 /// score within `score`, and the box within `corner` source pixels on every
-/// corner or, under `min_iou`, overlapping it at least that much.
+/// corner or, under `min_iou`, overlapping it at least that much. A
+/// [`Tolerances`]' matching bounds on one backend ([`Tolerances::matching`]).
 ///
 /// The overlap allows a near tie: where two points of one object score
 /// within the precision's error, either may win the suppression, and their
@@ -79,11 +82,70 @@ pub struct Tolerances {
     pub corner: NamedTolerance,
     /// A class score at a best point.
     pub score: NamedTolerance,
-    /// A selected detection, per backend.
-    pub detection: BackendMap<DetectionTolerance>,
+    /// A selected detection's largest corner difference from the
+    /// reference's match, in source pixels ([`DetectionTolerance::corner`]).
+    pub detection_corner: NamedBound,
+    /// A selected detection's largest score difference from the reference's
+    /// match ([`DetectionTolerance::score`]).
+    pub detection_score: NamedBound,
+    /// How far a selected detection's box `IoU` with the reference's may fall
+    /// short of 1 for the two to match whatever their corners: `1 -
+    /// min_iou` ([`DetectionTolerance::min_iou`]); none when only the
+    /// corners match.
+    pub detection_iou_shortfall: Option<NamedBound>,
     /// How far the `IoU` of a matched detection's mask with the reference's
     /// may fall short of 1: `1 - IoU`.
     pub mask_iou_shortfall: NamedBound,
+}
+
+impl Tolerances {
+    /// The matching bounds on `device`'s backend, in f32.
+    pub fn matching(
+        &self,
+        device: &Device,
+    ) -> DetectionTolerance {
+        DetectionTolerance {
+            corner: self.detection_corner.on(device) as f32,
+            min_iou: self
+                .detection_iou_shortfall
+                .map(|shortfall| 1.0 - shortfall.on(device) as f32),
+            score: self.detection_score.on(device) as f32,
+        }
+    }
+
+    /// Appends a mode's matched worst to the tolerance report, when one is
+    /// asked for, under the matching bounds: the largest corner difference of
+    /// the pairs matched by their corners, the largest score difference, and
+    /// the `IoU` shortfall of the pairs matched by their overlap alone. It
+    /// checks nothing: the matching holds them.
+    #[track_caller]
+    pub fn report_matched(
+        &self,
+        matched: &MatchedWorst,
+        device: &Device,
+    ) {
+        if !ToleranceReportEntry::is_asked_for() {
+            return;
+        }
+        let mut bounds = vec![
+            (self.detection_corner, matched.corner_matched as f64),
+            (self.detection_score, matched.score as f64),
+        ];
+        if let Some(shortfall) = self.detection_iou_shortfall {
+            bounds.push((shortfall, 1.0 - matched.iou_matched as f64));
+        }
+        for (bound, measured) in bounds {
+            ToleranceReportEntry::new(
+                device,
+                Some(bound.name),
+                ToleranceMeasurement::Bound {
+                    bound: bound.on(device),
+                    measured,
+                },
+            )
+            .append();
+        }
+    }
 }
 
 /// float32, on wgpu (and every backend but CUDA), with CUDA's values as
@@ -123,19 +185,11 @@ pub const F32: Tolerances = Tolerances {
         0.0,
         1e-2,
     ),
-    detection: BackendMap::new(DetectionTolerance {
-        corner: 1e-3,
-        min_iou: None,
-        score: 5e-5,
-    })
-    .with(
-        TestBackend::Cuda.set(),
-        DetectionTolerance {
-            corner: 0.15,
-            min_iou: None,
-            score: 3e-3,
-        },
-    ),
+    detection_corner: NamedBound::new("detection matched corner", 1e-3_f32 as f64)
+        .on_backend(TestBackend::Cuda, 0.15_f32 as f64),
+    detection_score: NamedBound::new("detection matched score", 5e-5_f32 as f64)
+        .on_backend(TestBackend::Cuda, 3e-3_f32 as f64),
+    detection_iou_shortfall: None,
     mask_iou_shortfall: NamedBound::new("detection mask IoU shortfall", 1.0 - 0.99997)
         .on_backend(TestBackend::Cuda, 1.0 - 0.999),
 };
@@ -226,6 +280,11 @@ pub struct MatchedWorst {
     pub score: f32,
     /// The smallest `IoU`.
     pub iou: f32,
+    /// The largest corner difference of the pairs within the corner bound.
+    pub corner_matched: f32,
+    /// The smallest `IoU` of the pairs matched by their overlap alone (their
+    /// corners past the bound); `1` when there are none.
+    pub iou_matched: f32,
 }
 
 /// Matches bunsen's detections to the reference's, as sets: each reference
@@ -260,6 +319,7 @@ pub fn match_detection_pairs(
     let mut taken = vec![false; ours.len()];
     let mut worst = MatchedWorst {
         iou: 1.0,
+        iou_matched: 1.0,
         ..Default::default()
     };
     for (at, r) in reference.iter().enumerate() {
@@ -284,6 +344,11 @@ pub fn match_detection_pairs(
                 worst.corner = worst.corner.max(corner);
                 worst.score = worst.score.max(score);
                 worst.iou = worst.iou.min(iou);
+                if corner <= tolerance.corner {
+                    worst.corner_matched = worst.corner_matched.max(corner);
+                } else {
+                    worst.iou_matched = worst.iou_matched.min(iou);
+                }
             }
             None => assert!(
                 (r[4] - conf).abs() <= tolerance.score,
@@ -367,9 +432,10 @@ fn check_segmenter_mode(
         what,
         &ours,
         reference,
-        &tol.detection.get(TestBackend::of(&device)),
+        &tol.matching(&device),
         mode.selection.confidence as f32,
     );
+    tol.report_matched(&matched, &device);
     let mut worst = 1f64;
     for (r, o) in pairs {
         let iou = mask_iou(&our_masks[o], &masks[r]);
@@ -400,7 +466,7 @@ pub fn check_photo(
 ) -> Worst {
     let detection = card.detection().default_mode();
     let device = input.device();
-    let matching = tol.detection.get(TestBackend::of(&device));
+    let matching = tol.matching(&device);
     let segmenter = photo.masks.is_some();
     let driver_input = segmenter.then(|| input.clone());
     let mut dense = model.forward_dense(input);
@@ -612,6 +678,7 @@ pub fn check_photo(
         &matching,
         detection.selection.confidence as f32,
     );
+    tol.report_matched(&matched, &device);
     println!(
         "{what}: {} detections ({} reference); raw {:.2e}, corner {corner:.2e}, score \
          {score:.2e}, detection corner {:.2e} score {:.2e} IoU {:.4}",
@@ -658,6 +725,7 @@ pub fn check_photo(
                 &matching,
                 mode.selection.confidence as f32,
             );
+            tol.report_matched(&other, &device);
             println!(
                 "{what} (suppression): {} detections ({} reference); detection corner {:.2e} \
                  score {:.2e} IoU {:.4}",
@@ -671,6 +739,8 @@ pub fn check_photo(
                 corner: matched.corner.max(other.corner),
                 score: matched.score.max(other.score),
                 iou: matched.iou.min(other.iou),
+                corner_matched: matched.corner_matched.max(other.corner_matched),
+                iou_matched: matched.iou_matched.min(other.iou_matched),
             }
         }
     };

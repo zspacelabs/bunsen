@@ -110,6 +110,9 @@ impl Size {
     }
 }
 
+/// The test target of a crate's bf16 checks, built on cuda alone.
+pub const BF16_TARGET: &str = "cuda_bf16";
+
 /// A dtype a model is checked in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, clap::ValueEnum)]
 #[serde(rename_all = "lowercase")]

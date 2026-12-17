@@ -8,9 +8,9 @@ use bunsen::{
         performance_device,
     },
 };
-use validation_support::{
-    argmax,
-    lm::NEAR_TIE,
+use validation_support::lm::{
+    NEAR_TIE,
+    assert_greedy_steps,
 };
 
 use super::*;
@@ -37,19 +37,14 @@ fn check_row(row: &str) {
             steps[0].clone(),
             REFERENCE_LOGITS,
         );
-        let mut ties = 0;
-        for (k, logits) in steps.iter().enumerate() {
-            let got = argmax(logits);
-            if got != record.ids[k] {
-                assert!(
-                    record.margins[k] < NEAR_TIE,
-                    "{row} {storage:?}, step {k}: {got}, upstream {} by a margin of {}",
-                    record.ids[k],
-                    record.margins[k]
-                );
-                ties += 1;
-            }
-        }
+        let ties = assert_greedy_steps(
+            &format!("{row} {storage:?}"),
+            "upstream",
+            &record.ids,
+            &record.margins,
+            &steps,
+            NEAR_TIE,
+        );
         eprintln!(
             "{row} {storage:?}: prefill logits {error:?}; {} of {} tokens agree ({ties} near-ties): {:?}",
             steps.len() - ties,

@@ -135,7 +135,11 @@ pub fn tokenizer_reference() -> TokenizerRecord {
 }
 
 /// The tolerance of bunsen's float32 prefill logits against `transformers`'
-/// float32: relative `1e-2`, absolute `5e-3`.
+/// float32, value by value: two float32 implementations of the model, summing
+/// in their own orders, part by their rounding.
+///
+/// Its worst measurement on each backend and dtype is in the tolerance
+/// ledger, `validation/tolerances.yml` (`olmicro` / `transformers logits`).
 pub const TRANSFORMERS_LOGITS: NamedTolerance =
     NamedTolerance::new("transformers logits", 1e-2, 5e-3);
 
@@ -227,7 +231,10 @@ mod tests {
                     assert!(n >= CHUNKS_MIN_POSITIONS && n % 64 != 0, "{row}: {n}");
                 }
                 if let Some(gap) = record.f32_last_logits_max_abs {
-                    assert!(gap < BF16_NEAR_TIE * 4.0, "{row}: {gap}");
+                    assert!(
+                        gap < BF16_NEAR_TIE.value.default_value() * 4.0,
+                        "{row}: {gap}"
+                    );
                 }
             }
         }

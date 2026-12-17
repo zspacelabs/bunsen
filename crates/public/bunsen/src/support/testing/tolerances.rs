@@ -32,6 +32,13 @@ pub trait DeviceTolerance {
         &self,
         device: &Device,
     ) -> Tolerance<f32>;
+
+    /// The named tolerance this is, if it is one: what the tolerance report
+    /// ([`TOLERANCE_REPORT_ENV`](super::TOLERANCE_REPORT_ENV)) names a
+    /// comparison by.
+    fn named(&self) -> Option<&NamedTolerance> {
+        None
+    }
 }
 
 impl DeviceTolerance for Tolerance<f32> {
@@ -49,6 +56,10 @@ impl<T: DeviceTolerance + ?Sized> DeviceTolerance for &T {
         device: &Device,
     ) -> Tolerance<f32> {
         (**self).on(device)
+    }
+
+    fn named(&self) -> Option<&NamedTolerance> {
+        (**self).named()
     }
 }
 
@@ -148,6 +159,36 @@ impl NamedTolerance {
         let (relative, absolute) = self.rel_abs_on(backend);
         Tolerance::rel_abs(relative, absolute)
     }
+
+    /// With [`TOLERANCE_REPORT_ENV`](super::TOLERANCE_REPORT_ENV) set,
+    /// appends to the tolerance report a comparison of `actual` against
+    /// `expected` that a check of its own holds to this tolerance on
+    /// `device`'s backend, each pair by `|a - e| <= absolute + relative *
+    /// |e|` (as [`TensorRecord::assert_matches`](super::TensorRecord::assert_matches)
+    /// holds its samples), at the caller's location. Unset, it does nothing.
+    ///
+    /// It checks nothing: the caller holds the values to the tolerance.
+    ///
+    /// # Panics
+    /// When the report asked for cannot be written
+    /// ([`ToleranceReportEntry::append`](super::ToleranceReportEntry::append)).
+    #[cfg(feature = "std")]
+    #[track_caller]
+    pub fn report_comparison(
+        &self,
+        actual: &[f32],
+        expected: &[f32],
+        device: &Device,
+    ) {
+        super::tolerance_report::record_values(
+            device,
+            actual,
+            expected,
+            Some(self),
+            super::tolerance_report::PairForm::Sum,
+            0.0,
+        );
+    }
 }
 
 impl DeviceTolerance for NamedTolerance {
@@ -156,6 +197,10 @@ impl DeviceTolerance for NamedTolerance {
         device: &Device,
     ) -> Tolerance<f32> {
         self.for_backend(TestBackend::of(device))
+    }
+
+    fn named(&self) -> Option<&NamedTolerance> {
+        Some(self)
     }
 }
 

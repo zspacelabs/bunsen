@@ -9,6 +9,7 @@ use bunsen::{
     support::{
         images::try_decode_image,
         testing::{
+            NamedBound,
             NamedTolerance,
             TestBackend,
             guarded_performance_device,
@@ -51,11 +52,13 @@ const TIMM: NamedTolerance =
 /// How far bunsen's own preprocessing may be from timm's input, on average
 /// over every value, in normalised units: `image`'s resize against `PIL`'s.
 /// Measured on the rows (2026-11-24): 0.0028 to 0.0034.
-const PREPROCESS_MEAN_ABS: f32 = 0.01;
+const PREPROCESS_MEAN_ABS: NamedBound = NamedBound::new("timm preprocess mean", 0.01_f32 as f64);
 
 /// The largest `|a - b|`, and whether every value is within [`TIMM`] on
 /// `device`'s backend; a NaN on either side is a miss, and the largest
-/// difference infinite.
+/// difference infinite. The comparison goes into the tolerance report, when
+/// one is asked for ([`NamedTolerance::report_comparison`]).
+#[track_caller]
 fn compare(
     what: &str,
     actual: &[f32],
@@ -65,6 +68,7 @@ fn compare(
     let (rel, abs) = TIMM.rel_abs_on(TestBackend::of(device));
     let (rel, abs) = (rel as f32, abs as f32);
     assert_eq!(actual.len(), expected.len(), "{what}: lengths");
+    TIMM.report_comparison(actual, expected, device);
     let mut worst = 0f32;
     let mut misses = 0usize;
     for (a, e) in actual.iter().zip(expected) {
@@ -160,9 +164,10 @@ fn check_row(row: &str) {
         .sum::<f32>()
         / ours.len() as f32;
     println!("{row}: bunsen's preprocessing, mean |bunsen - timm| = {mean_abs:.4}");
-    assert!(
-        mean_abs < PREPROCESS_MEAN_ABS,
-        "{row}: bunsen's preprocessing is {mean_abs} from timm's on average"
+    PREPROCESS_MEAN_ABS.assert_holds(
+        &format!("{row}: bunsen's preprocessing, from timm's on average"),
+        mean_abs as f64,
+        &device,
     );
 }
 

@@ -47,7 +47,10 @@ use nanochat_model_validation::{
 };
 use validation_support::{
     argmax,
-    lm::BF16_NEAR_TIE,
+    lm::{
+        BF16_NEAR_TIE,
+        assert_greedy_steps,
+    },
 };
 
 /// The CUDA device, its default float f32: the weights' dtype is the load
@@ -113,19 +116,14 @@ fn check_row(row: &str) {
             steps[0].clone().cast(DType::F32),
             BF16_LOGITS,
         );
-        let mut ties = 0;
-        for (k, logits) in steps.iter().enumerate() {
-            let got = argmax(logits);
-            if got != record.ids[k] {
-                assert!(
-                    record.margins[k] < BF16_NEAR_TIE,
-                    "{row} {storage:?}, step {k}: {got}, upstream {} by a margin of {}",
-                    record.ids[k],
-                    record.margins[k]
-                );
-                ties += 1;
-            }
-        }
+        let ties = assert_greedy_steps(
+            &format!("{row} {storage:?}"),
+            "upstream",
+            &record.ids,
+            &record.margins,
+            &steps,
+            BF16_NEAR_TIE,
+        );
         eprintln!(
             "{row} {storage:?} bf16 (upstream on torch {}): prefill logits {error:?}; {} of {} tokens agree ({ties} near-ties)",
             fixture.torch,

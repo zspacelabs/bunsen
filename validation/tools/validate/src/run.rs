@@ -11,8 +11,12 @@ use std::{
     },
 };
 
+use bunsen::support::testing::TOLERANCE_REPORT_ENV;
 use indexmap::IndexMap;
-use validate::profile::Check;
+use validate::{
+    profile::Check,
+    schedule::BF16_TARGET,
+};
 use validation_support::segment;
 
 /// One test target of a crate, built: its tests, by name.
@@ -144,9 +148,6 @@ pub struct Choice<'a> {
     pub fixtures: bool,
 }
 
-/// The test target of a crate's bf16 checks, built on cuda alone.
-pub const BF16_TARGET: &str = "cuda_bf16";
-
 impl Choice<'_> {
     /// Whether the run keeps `test`, of target `target`: not a test of a model
     /// it does not choose, of a kind of check it does not run ([`Check::of`]
@@ -177,7 +178,9 @@ impl Choice<'_> {
     }
 }
 
-/// Runs `tests` of `target`, one at a time, through `cargo test`.
+/// Runs `tests` of `target`, one at a time, through `cargo test`, their
+/// tolerance report appended to `report`
+/// ([`TOLERANCE_REPORT_ENV`](bunsen::support::testing::TOLERANCE_REPORT_ENV)).
 pub fn run_tests(
     validation: &Path,
     package: &str,
@@ -185,9 +188,11 @@ pub fn run_tests(
     target: &Target,
     tests: &[String],
     extra: &[String],
+    report: &Path,
 ) -> Result<bool, String> {
     let mut command = cargo_test(validation, package, features);
     command
+        .env(TOLERANCE_REPORT_ENV, report)
         .args(&target.select)
         .args(["--", "--exact", "--test-threads", "1"])
         .args(extra)

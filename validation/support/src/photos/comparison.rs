@@ -27,10 +27,13 @@ pub struct Comparison {
 /// `actual` against `expected` under `tolerance` on `device`'s backend,
 /// value by value: a value is within it when `|a - e| <= absolute +
 /// relative * |e|`, in f32 (the tolerance's pair narrowed to f32). A NaN
-/// never is.
+/// never is. The comparison goes into the tolerance report, when one is
+/// asked for ([`NamedTolerance::report_comparison`]), at the caller's
+/// location.
 ///
 /// # Panics
-/// When the lengths differ.
+/// When the lengths differ, or the report asked for cannot be written.
+#[track_caller]
 pub fn compare(
     actual: &[f32],
     expected: &[f32],
@@ -38,6 +41,7 @@ pub fn compare(
     device: &Device,
 ) -> Comparison {
     assert_eq!(actual.len(), expected.len(), "{}: lengths", tolerance.name);
+    tolerance.report_comparison(actual, expected, device);
     let (relative, absolute) = tolerance.rel_abs_on(TestBackend::of(device));
     let (relative, absolute) = (relative as f32, absolute as f32);
     let mut out = Comparison::default();

@@ -138,10 +138,11 @@ pub fn assert_tensor_close_to_vec<const D: usize>(
     expected: &[f64],
     tolerance: impl DeviceTolerance,
 ) {
-    let tolerance = tolerance.on(&actual.device());
+    let named = tolerance.named();
     let expected = TensorData::new(expected.to_vec(), actual.dims()).convert::<f32>();
     let actual_data = actual.to_data_as::<f32>();
-    report(&actual.device(), &actual_data, &expected, tolerance);
+    report(&actual.device(), &actual_data, &expected, named);
+    let tolerance = tolerance.on(&actual.device());
     actual_data.assert_approx_eq::<f32>(&expected, tolerance);
 }
 
@@ -163,27 +164,35 @@ pub fn assert_tensors_close<const D: usize>(
     expected: &Tensor<D>,
     tolerance: impl DeviceTolerance,
 ) {
-    let tolerance = tolerance.on(&actual.device());
     let (actual_data, expected) = (actual.to_data_as::<f32>(), expected.to_data_as::<f32>());
-    report(&actual.device(), &actual_data, &expected, tolerance);
+    report(&actual.device(), &actual_data, &expected, tolerance.named());
+    let tolerance = tolerance.on(&actual.device());
     actual_data.assert_approx_eq::<f32>(&expected, tolerance);
 }
 
 /// Records a comparison in the tolerance report, when one is asked for
-/// ([`TOLERANCE_REPORT_ENV`](super::TOLERANCE_REPORT_ENV)).
+/// ([`TOLERANCE_REPORT_ENV`](super::TOLERANCE_REPORT_ENV)), under `named`
+/// (or a bare tolerance), each pair in burn's form.
 #[track_caller]
 pub(super) fn report(
     device: &burn::tensor::Device,
     actual: &TensorData,
     expected: &TensorData,
-    tolerance: Tolerance<f32>,
+    named: Option<&super::NamedTolerance>,
 ) {
     #[cfg(feature = "std")]
     if let (Ok(a), Ok(e)) = (actual.as_slice::<f32>(), expected.as_slice::<f32>()) {
-        super::tolerance_report::record(device, a, e, tolerance);
+        super::tolerance_report::record_values(
+            device,
+            a,
+            e,
+            named,
+            super::tolerance_report::PairForm::Burn,
+            0.0,
+        );
     }
     #[cfg(not(feature = "std"))]
-    let _ = (device, actual, expected, tolerance);
+    let _ = (device, actual, expected, named);
 }
 
 /// A tensor's values on the host, as `E`, row-major.

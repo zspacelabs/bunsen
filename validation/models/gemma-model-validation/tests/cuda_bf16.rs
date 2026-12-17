@@ -33,7 +33,10 @@ use gemma_model_validation::{
 };
 use validation_support::{
     argmax,
-    lm::assert_bf16_row,
+    lm::{
+        assert_bf16_row,
+        long_bf16_logits_bound,
+    },
 };
 
 fn check_row(row: &str) {
@@ -71,7 +74,8 @@ const LONG_BF16_MISSES: usize = 2;
 
 /// bunsen in bf16 at the end of the long conversation, fed `transformers`'
 /// bf16 tokens: its prefill's last logits are within twice `transformers`'
-/// own bf16 error (its bf16 logits' distance from its f32 ones) of
+/// own bf16 error (its bf16 logits' distance from its f32 ones;
+/// [`long_bf16_logits_bound`]) of
 /// `transformers`' bf16 logits, and it predicts all but
 /// [`LONG_BF16_MISSES`] of the tokens as `transformers` in bf16 does.
 fn check_long(row: &str) {
@@ -115,10 +119,10 @@ fn check_long(row: &str) {
         predicted.len(),
         record.bf16_f32_agree,
     );
-    assert!(
-        vs_bf16.abs <= 2.0 * record.bf16_vs_f32_last_logits_max_abs,
-        "{row}: prefill logits {vs_bf16} from transformers' bf16, over twice its own bf16 error {}",
-        record.bf16_vs_f32_last_logits_max_abs
+    long_bf16_logits_bound(record.bf16_vs_f32_last_logits_max_abs).assert_holds(
+        &format!("{row}: prefill logits from transformers' bf16"),
+        vs_bf16.abs,
+        &device,
     );
     assert!(
         agree + LONG_BF16_MISSES >= predicted.len(),

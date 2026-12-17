@@ -233,12 +233,22 @@ pub fn tokenizer_reference() -> BTreeMap<String, Vec<EncodeCase>> {
 }
 
 /// The tolerance of bunsen's float32 prefill logits against `transformers`'
-/// float32: relative `1e-2`, absolute `5e-3`.
+/// float32, value by value: two float32 implementations of the model, summing
+/// in their own orders, part by their rounding.
+///
+/// The row it holds is checked on the CPU (pinned to `flex`): it is measured
+/// on a run there (`cpu-large`).
+///
+/// Its worst measurement on each backend and dtype is in the tolerance
+/// ledger, `validation/tolerances.yml` (`olmoe` / `transformers logits`).
 pub const TRANSFORMERS_LOGITS: NamedTolerance =
     NamedTolerance::new("transformers logits", 1e-2, 5e-3);
 
-/// The tolerance of a float32 slice's output against `transformers`':
-/// relative `1e-2`, absolute `1e-2`, the Qwen3.5 slice's.
+/// The tolerance of a float32 slice's output (the hidden states after its
+/// first layers) against `transformers`' float32, as the Qwen3.5 slice's.
+///
+/// Its worst measurement on each backend and dtype is in the tolerance
+/// ledger, `validation/tolerances.yml` (`olmoe` / `slice hidden`).
 pub const SLICE_HIDDEN: NamedTolerance = NamedTolerance::new("slice hidden", 1e-2, 1e-2);
 
 pub use validation_support::weights_cache;

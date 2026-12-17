@@ -14,7 +14,6 @@
 #![cfg(all(feature = "checkpoints", feature = "gpu-tests", feature = "cuda"))]
 
 use bunsen::{
-    burner::device::BackendMap,
     data::formats::LoadPolicy,
     kits::images::support::dense::ImageDensePredictor,
     support::testing::{
@@ -29,7 +28,6 @@ use burn::tensor::{
 use detection_model_validation::{
     FIXTURES,
     checks::{
-        DetectionTolerance,
         Tolerances,
         Worst,
         check_card,
@@ -62,11 +60,12 @@ const F16: Tolerances = Tolerances {
     raw_mean: NamedTolerance::new("detection f16 raw mean", 0.0, 0.03),
     corner: NamedTolerance::new("detection f16 decoded corner", 0.0, 10.0),
     score: NamedTolerance::new("detection f16 class score", 0.0, 0.2),
-    detection: BackendMap::new(DetectionTolerance {
-        corner: 2.0,
-        min_iou: Some(0.95),
-        score: 0.02,
-    }),
+    detection_corner: NamedBound::new("detection f16 matched corner", 2.0_f32 as f64),
+    detection_score: NamedBound::new("detection f16 matched score", 0.02_f32 as f64),
+    detection_iou_shortfall: Some(NamedBound::new(
+        "detection f16 matched IoU shortfall",
+        (1.0_f32 - 0.95_f32) as f64,
+    )),
     mask_iou_shortfall: NamedBound::new("detection f16 mask IoU shortfall", 1.0 - 0.985),
 };
 

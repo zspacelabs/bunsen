@@ -22,7 +22,10 @@ use bunsen::{
         },
         support::encoder::ImagePooledEncoder,
     },
-    support::testing::tensor_to_vec_as,
+    support::testing::{
+        NamedTolerance,
+        tensor_to_vec_as,
+    },
 };
 use burn::tensor::{
     DType,
@@ -35,7 +38,11 @@ use timm_model_validation::{
     weights_cache,
 };
 use validation_support::{
-    photos::input_key,
+    photos::{
+        Comparison,
+        compare,
+        input_key,
+    },
     top1,
 };
 
@@ -54,7 +61,7 @@ use validation_support::{
 /// runs them as `unfold_conv2d` on CUDA): cubecl's direct conv kernel, which
 /// sums in f16, put the same rows at 0.11 to 0.41
 /// (`crates/dev/burn_bug_repro/src/half_conv.rs`).
-const F16_LOGITS: (f32, f32) = (0.0, 0.05);
+const F16_LOGITS: NamedTolerance = NamedTolerance::new("timm f16 logits", 0.0, 0.05);
 
 /// `row` loaded under [`LoadPolicy::performance`] on CUDA holds f16 weights,
 /// and its logits on the fixture's input are the reference's within
@@ -82,15 +89,8 @@ fn check_f16_row(row: &str) {
     let images = inputs.to_tensor(&device);
 
     let logits = tensor_to_vec_as::<f32, _>(&model.forward_logits(images));
-    let (rel, abs) = F16_LOGITS;
-    let mut worst = 0f32;
-    let mut misses = 0;
-    for (a, e) in logits.iter().zip(&fixture.logits) {
-        let d = (a - e).abs();
-        worst = worst.max(d);
-        // A NaN is a miss: it is never within a tolerance.
-        misses += usize::from(d.is_nan() || d > abs + rel * e.abs());
-    }
+    // A NaN is a miss: it is never within a tolerance.
+    let Comparison { worst, misses, .. } = compare(&logits, &fixture.logits, &F16_LOGITS, &device);
     println!(
         "{row} f16 logits: max |bunsen - reference| = {worst:.3e}, d_features {}",
         model.d_features()
