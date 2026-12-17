@@ -47,7 +47,7 @@ cuda = ["bunsen/cuda"]
 metal = ["bunsen/metal"]
 
 [dependencies]
-validation-support = { path = "../../support" }
+validation-support = { path = "../../support", features = ["lm"] }
 burn = { workspace = true }
 # `tokenizer`: the tokenizer reader, `BunsenTokenizer`.
 bunsen = { path = "../../../crates/public/bunsen", features = ["testing", "cache", "tokenizer"] }

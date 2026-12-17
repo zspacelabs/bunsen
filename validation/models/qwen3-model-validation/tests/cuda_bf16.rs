@@ -26,7 +26,6 @@ use burn::{
 };
 use qwen3_model_validation::{
     BF16_LOGITS,
-    BF16_NEAR_TIE,
     bf16_rows,
     bunsen_decode,
     load_construct_with,
@@ -34,7 +33,13 @@ use qwen3_model_validation::{
     transformers_bf16_reference,
     transformers_long_reference,
 };
-use validation_support::argmax;
+use validation_support::{
+    argmax,
+    lm::{
+        BF16_NEAR_TIE,
+        assert_decode,
+    },
+};
 
 /// The CUDA device, its default float f32: the weights' dtype is the load
 /// policy's.
@@ -74,29 +79,15 @@ fn check_row(row: &str) {
             DType::F32,
             "{row}: the logits leave the model in f32"
         );
-        let error = record.last_logits.assert_matches(
-            &format!("{row} {storage:?} bf16 prefill logits"),
-            steps[0].clone().cast(DType::F32),
+        assert_decode(
+            &format!(
+                "{row} {storage:?} bf16 (transformers' own bf16 vs f32: {:?})",
+                record.f32_last_logits_max_abs
+            ),
+            record,
+            &steps,
             BF16_LOGITS,
-        );
-        let mut ties = 0;
-        for (k, logits) in steps.iter().enumerate() {
-            let got = argmax(logits);
-            if got != record.ids[k] {
-                assert!(
-                    record.margins[k] < BF16_NEAR_TIE,
-                    "{row} {storage:?}, step {k}: {got}, transformers {} by a margin of {}",
-                    record.ids[k],
-                    record.margins[k]
-                );
-                ties += 1;
-            }
-        }
-        eprintln!(
-            "{row} {storage:?} bf16 (transformers' own bf16 vs f32: {:?}): prefill logits {error:?}; {} of {} tokens agree ({ties} near-ties)",
-            record.f32_last_logits_max_abs,
-            steps.len() - ties,
-            steps.len(),
+            BF16_NEAR_TIE,
         );
     }
 }

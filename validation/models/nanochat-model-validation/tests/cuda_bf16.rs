@@ -39,14 +39,16 @@ use burn::{
 };
 use nanochat_model_validation::{
     BF16_LOGITS,
-    BF16_NEAR_TIE,
     bunsen_decode,
     d18_rows,
     d20_rows,
     load_construct_with,
     upstream_bf16_reference,
 };
-use validation_support::argmax;
+use validation_support::{
+    argmax,
+    lm::BF16_NEAR_TIE,
+};
 
 /// The CUDA device, its default float f32: the weights' dtype is the load
 /// policy's.

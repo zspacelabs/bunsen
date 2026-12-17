@@ -14,55 +14,48 @@
 
 use bunsen::{
     data::formats::LoadPolicy,
-    ops::transformers::attention::testing::KV_CACHE_STORAGES,
-    support::testing::NamedTolerance,
+    ops::transformers::attention::KVCacheStorage,
 };
 use burn::{
     prelude::*,
     tensor::DType,
 };
 use llama_model_validation::{
-    BF16_NEAR_TIE,
     bf16_rows,
     bunsen_decode,
-    check_decode,
     load_construct_with,
+    load_vision_construct,
     transformers_bf16_reference,
+    transformers_vision_reference,
+    vision_decode,
     vision_rows,
+};
+use validation_support::lm::{
+    BF16_NEAR_TIE,
+    assert_bf16_row,
+    assert_decode,
+    bf16_logits_tolerance,
 };
 
 fn check_row(row: &str) {
     let device = Device::cuda(0);
     let fixture = transformers_bf16_reference();
     let record = &fixture[row];
-    let own = record.f32_last_logits_max_abs.expect("bf16's own error");
     let bundle = load_construct_with(row, &device, LoadPolicy::performance());
-    assert_eq!(
+    assert_bf16_row(
+        row,
+        record,
         bundle.model.embedding.weight.dtype(),
-        DType::BF16,
-        "{row}: performance() keeps bf16 where CUDA accelerates it"
+        |storage| {
+            bunsen_decode(
+                &bundle,
+                &record.prompt_ids,
+                &record.ids[..record.ids.len() - 1],
+                storage,
+                &device,
+            )
+        },
     );
-    for storage in KV_CACHE_STORAGES {
-        let steps = bunsen_decode(
-            &bundle,
-            &record.prompt_ids,
-            &record.ids[..record.ids.len() - 1],
-            storage,
-            &device,
-        );
-        assert_eq!(
-            steps[0].dtype(),
-            DType::F32,
-            "{row}: the logits leave in f32"
-        );
-        check_decode(
-            &format!("{row} {storage:?} bf16 (transformers' own bf16 error {own:.3})"),
-            record,
-            &steps,
-            NamedTolerance::new("bf16 logits", 5e-2, (2.0 * own).max(0.5)),
-            BF16_NEAR_TIE,
-        );
-    }
 }
 
 mod bf16 {
@@ -75,11 +68,6 @@ mod bf16 {
 /// `transformers`' prompt decoded through the KV cache, within twice its own
 /// bf16 error (at least 0.5).
 fn check_vision_row(row: &str) {
-    use llama_model_validation::{
-        load_vision_construct,
-        transformers_vision_reference,
-        vision_decode,
-    };
     let device = Device::cuda(0);
     let fixture = transformers_vision_reference();
     let record = &fixture[row];
@@ -97,14 +85,14 @@ fn check_vision_row(row: &str) {
         &bundle,
         record,
         &record.bf16.ids[..record.bf16.ids.len() - 1],
-        bunsen::ops::transformers::attention::KVCacheStorage::Auto,
+        KVCacheStorage::Auto,
         &device,
     );
-    check_decode(
+    assert_decode(
         &format!("{row} bf16 (transformers' own bf16 error {own:.3})"),
         &record.bf16,
         &steps,
-        NamedTolerance::new("bf16 logits", 5e-2, (2.0 * own).max(0.5)),
+        bf16_logits_tolerance(own),
         BF16_NEAR_TIE,
     );
 }

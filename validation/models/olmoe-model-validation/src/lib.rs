@@ -50,15 +50,9 @@ use std::collections::BTreeMap;
 
 use bunsen::{
     data::formats::LoadPolicy,
-    kits::{
-        language::generation::{
-            driver::CachedLm,
-            olmo::OlmoConstruct,
-        },
-        support::decoding::{
-            CachedStep,
-            StackedLm,
-        },
+    kits::language::generation::olmo::{
+        OlmoConstruct,
+        pretrained::default_olmoe_factory,
     },
     ops::transformers::attention::KVCacheStorage,
     support::testing::{
@@ -71,7 +65,14 @@ use burn::{
     tensor::FloatDType,
 };
 use serde::Deserialize;
-use validation_support::argmax;
+use validation_support::{
+    lm::{
+        GreedyRecord,
+        decode_through_state,
+    },
+    load_cached_construct,
+    read_testdata,
+};
 
 /// The `test => "row"` pairs of [`F32_ROWS`]: `f32_rows!(check)` writes a
 /// test of each row ([`validation_support::row_tests!`]).
@@ -171,41 +172,15 @@ header_rows!(
     pub const HEADER_ROWS
 );
 
-/// The top-1 minus top-2 logit under which a greedy step is a near-tie: two
-/// float32 implementations may pick either token there.
-pub const NEAR_TIE: f64 = 0.02;
-
-/// The bf16 counterpart of [`NEAR_TIE`]: two bf16 implementations can each
-/// be bf16's own error from float32, in opposite directions, and a near-tie
-/// of the router's can flip an expert.
-pub const BF16_NEAR_TIE: f64 = 0.5;
-
 /// The most a bf16 record's own error (`f32_last_logits_max_abs`) may be,
 /// for its fixture to be sane. A bf16 run of a real `OLMoE` flips experts:
 /// over the fixtures' prompt, `transformers`' own bf16 run chooses other
 /// experts than its float32 one for 7 token-layers of the 0924 base, its
 /// prefill's logits 0.09 from float32's, and for 18 of the 0125 Instruct,
-/// 2.42 from them, of logits up to about 11.5.
+/// 2.42 from them, of logits up to about 11.5. A near-tie of the router's
+/// can flip an expert, as [`BF16_NEAR_TIE`](validation_support::lm::BF16_NEAR_TIE)
+/// allows.
 pub const BF16_OWN_ERROR_BOUND: f64 = 4.0;
-
-/// One greedy decode, through `transformers`' own cache.
-#[derive(Debug, Deserialize)]
-pub struct GreedyRecord {
-    /// The prompt's ids.
-    pub prompt_ids: Vec<i64>,
-    /// The generated ids.
-    pub ids: Vec<i64>,
-    /// The generated text.
-    pub text: String,
-    /// Each step's top-1 minus top-2 logit.
-    pub margins: Vec<f64>,
-    /// The prefill's last-position logits, `[1, vocab]`.
-    pub last_logits: TensorRecord,
-    /// For a bf16 record, how far `transformers`' float32 prefill logits are
-    /// from its bf16 ones: bf16's own error.
-    #[serde(default)]
-    pub f32_last_logits_max_abs: Option<f64>,
-}
 
 /// One slice: a model's first layers over a prompt.
 #[derive(Debug, Deserialize)]
@@ -227,10 +202,9 @@ pub struct EncodeCase {
     pub ids: Vec<i64>,
 }
 
+/// The crate's committed fixture `testdata/{name}`.
 fn read<T: serde::de::DeserializeOwned>(name: &str) -> T {
-    let path = format!("{}/testdata/{name}", env!("CARGO_MANIFEST_DIR"));
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {path}: {e}"));
-    serde_json::from_str(&text).unwrap_or_else(|e| panic!("parse {path}: {e}"))
+    read_testdata(env!("CARGO_MANIFEST_DIR"), name)
 }
 
 /// Reads `testdata/transformers.json`, by row.
@@ -315,9 +289,7 @@ pub fn load_construct_with(
     device: &Device,
     policy: LoadPolicy,
 ) -> std::sync::Arc<OlmoConstruct> {
-    bunsen::kits::language::generation::olmo::pretrained::default_olmoe_factory()
-        .load_construct(name, &weights_cache(), device, policy)
-        .unwrap_or_else(|e| panic!("load {name}: {e}"))
+    load_cached_construct(&default_olmoe_factory(), name, device, policy)
 }
 
 /// A bunsen cached decode: a prefill of `prompt`, then one step per token of
@@ -333,56 +305,7 @@ pub fn bunsen_decode(
     storage: KVCacheStorage,
     device: &Device,
 ) -> Vec<Tensor<2>> {
-    let model = &bundle.model;
-    let total = prompt.len() + fed.len();
-    let mut state = model.decode_state(1, total, storage, device);
-    let tokens = |ids: &[i64]| {
-        Tensor::<2, Int>::from_data(TensorData::new(ids.to_vec(), [1, ids.len()]), device)
-    };
-    let mut out = vec![model.prefill(model.embed(tokens(prompt)), &mut state)];
-    for &id in fed {
-        out.push(model.step(tokens(&[id]), &mut state));
-    }
-    assert_eq!(state.cache.pos(), total);
-    out
-}
-
-/// Holds `steps`, bunsen's decode fed `record`'s tokens, to it: the
-/// prefill's logits within `tolerance` of `transformers`', and each step's
-/// argmax its token, but where `transformers`' margin is under `near_tie`.
-/// Returns how many near-ties parted them.
-pub fn check_decode(
-    what: &str,
-    record: &GreedyRecord,
-    steps: &[Tensor<2>],
-    tolerance: NamedTolerance,
-    near_tie: f64,
-) -> usize {
-    let error = record.last_logits.assert_matches(
-        &format!("{what} prefill logits"),
-        steps[0].clone(),
-        tolerance,
-    );
-    let mut ties = 0;
-    for (k, logits) in steps.iter().enumerate() {
-        let got = argmax(logits);
-        if got != record.ids[k] {
-            assert!(
-                record.margins[k] < near_tie,
-                "{what}, step {k}: {got}, transformers {} by a margin of {}",
-                record.ids[k],
-                record.margins[k]
-            );
-            ties += 1;
-        }
-    }
-    eprintln!(
-        "{what}: prefill logits within {error}; {} of {} tokens agree ({ties} near-ties): {:?}",
-        steps.len() - ties,
-        steps.len(),
-        record.text
-    );
-    ties
+    decode_through_state(&bundle.model, prompt, fed, storage, device)
 }
 
 /// Every row's checkpoint `config.json`: one geometry. Fetches the configs

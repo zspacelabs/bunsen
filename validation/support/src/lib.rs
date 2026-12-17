@@ -2,14 +2,21 @@
 //!
 //! [`weights_cache`], the cache every validation crate loads its checkpoints
 //! through. A crate re-exports it, so its tests and helpers call it as their
-//! own. [`config_key`], the key of a config's derived fixtures (an eval
-//! transform's preprocessed inputs).
+//! own. [`read_testdata`], a crate's committed fixture;
+//! [`load_cached_construct`], a checkpoint through a kit's factory and the
+//! weights cache. [`config_key`], the key of a config's derived fixtures (an
+//! eval transform's preprocessed inputs).
 //!
 //! [`segment`], a row's name in a test path and an image row's fixture
 //! name, as `cargo validate` selects the row's tests by it. [`row_tests!`],
 //! a crate's row list and the tests of its rows, written from one list of
 //! `test => "row"` pairs; [`concat_rows`], one list over several.
 //! [`argmax`], an LM's greedy token; [`top1`], a classifier's top classes.
+//!
+//! `lm` (feature `lm`), what the LM crates share of their greedy decode
+//! checks: the greedy record, the near-tie margins and the bf16 tolerance,
+//! a decode held to its record, and bunsen's decodes through a model's
+//! decode state or a flat KV cache.
 //!
 //! `photos` (feature `photos`), what the image crates share of their
 //! fixtures: the safetensors reader, the committed photos and what a fixture
@@ -24,6 +31,9 @@
 //! `bunsen::ops::transformers::attention::testing::KV_CACHE_STORAGES` (both
 //! under bunsen's `testing` feature).
 
+#[cfg(feature = "lm")]
+pub mod lm;
+mod load;
 mod logits;
 #[cfg(feature = "photos")]
 pub mod photos;
@@ -34,6 +44,7 @@ use bunsen::data::resources::{
     ResourceCacheOptions,
 };
 use bunsen_fetch::sha256_of_bytes;
+pub use load::*;
 pub use logits::*;
 pub use rows::*;
 

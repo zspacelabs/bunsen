@@ -17,61 +17,45 @@
 
 use bunsen::{
     data::formats::LoadPolicy,
-    ops::transformers::attention::{
-        KVCacheStorage,
-        testing::KV_CACHE_STORAGES,
-    },
-    support::testing::NamedTolerance,
+    ops::transformers::attention::KVCacheStorage,
 };
 use burn::{
     prelude::*,
     tensor::DType,
 };
 use gemma_model_validation::{
-    BF16_NEAR_TIE,
     bf16_rows,
     bunsen_decode,
-    check_decode,
     load_construct_with,
     long_rows,
     transformers_bf16_reference,
     transformers_long_reference,
 };
-use validation_support::argmax;
+use validation_support::{
+    argmax,
+    lm::assert_bf16_row,
+};
 
 fn check_row(row: &str) {
     let device = Device::cuda(0);
     let fixture = transformers_bf16_reference();
     let record = &fixture[row];
-    let own = record.f32_last_logits_max_abs.expect("bf16's own error");
     let bundle = load_construct_with(row, &device, LoadPolicy::performance());
-    assert_eq!(
+    assert_bf16_row(
+        row,
+        record,
         bundle.model.embedding.weight.dtype(),
-        DType::BF16,
-        "{row}: performance() keeps bf16 where CUDA accelerates it"
+        |storage| {
+            bunsen_decode(
+                &bundle,
+                &record.prompt_ids,
+                &record.ids[..record.ids.len() - 1],
+                storage,
+                &device,
+            )
+            .0
+        },
     );
-    for storage in KV_CACHE_STORAGES {
-        let (steps, _) = bunsen_decode(
-            &bundle,
-            &record.prompt_ids,
-            &record.ids[..record.ids.len() - 1],
-            storage,
-            &device,
-        );
-        assert_eq!(
-            steps[0].dtype(),
-            DType::F32,
-            "{row}: the logits leave in f32"
-        );
-        let steps: Vec<_> = steps.into_iter().map(|s| s.cast(DType::F32)).collect();
-        check_decode(
-            &format!("{row} {storage:?} bf16 (transformers' own bf16 error {own:.3})"),
-            record,
-            &steps,
-            NamedTolerance::new("bf16 logits", 5e-2, (2.0 * own).max(0.5)),
-            BF16_NEAR_TIE,
-        );
-    }
 }
 
 mod bf16 {

@@ -17,7 +17,10 @@ use bunsen_tool::language::chat::{
     StopReason,
     nanochat_chat_parts,
 };
-use validation_support::row_tests;
+use validation_support::{
+    lm::NEAR_TIE,
+    row_tests,
+};
 
 use super::*;
 
