@@ -6,5 +6,5 @@ include:
   - { crate: qwen3, model: qwen3-1.7b }  # one more geometry, while it is cheap
 deny:
   - { crate: voxtral }
-dtypes: [f32, bf16]  # bf16 checks run on cuda alone
+dtypes: [f32, half]  # half: each row's stored half precision (bf16, f16), on cuda alone
 backend: cuda

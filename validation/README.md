@@ -72,7 +72,7 @@ cargo validate run  --profile my-box.yml --crate qwen3
 cargo validate run  --profile ci --dry-run            # build and list; print the chosen tests
 cargo validate run  --profile medium-core --nextest   # through cargo nextest: a process per test
 cargo validate check                                  # the schedule against the tests
-cargo validate check --cuda                           # with the bf16 binaries, which need cuda
+cargo validate check --cuda                           # with the bf16 and f16 binaries, which need cuda
 ```
 
 `cargo validate` is an alias (`.cargo/config.toml`) for
@@ -116,7 +116,7 @@ bunsen's row name:
 | `gb` | what it fetches on a cold cache |
 | `core` | whether it is a representative: the one model for an architecture variation the kit has; the others repeat one |
 | `reference` | whether its tests need the crate's ONNX reference, the crate's `reference` feature |
-| `dtypes` | what it is checked in: `f32`, `bf16` (on `cuda` alone); a run chooses a model only in one of them, so an `f32` run skips a `bf16`-only model |
+| `dtypes` | what it is checked in: `f32`, and the half precision its checkpoint stores, `bf16` (the LM rows) or `f16` (the Ultralytics rows), whose checks are `tests/cuda_bf16.rs` or `tests/cuda_f16.rs`, on `cuda` alone; a run chooses a model only in one of them, so an `f32` run skips a `bf16`-only model and a `bf16` run an Ultralytics row |
 | `varies` | the variation it stands for (`core`), or repeats |
 | `backend` | optional: the backend it is checked on whatever the run's; `flex`, the CPU, for a model too large for a card (checked in `f32` alone) |
 | `checks` | optional: the kinds of check its tests have; default `[model, driver]`. `cargo validate check` holds a model to a test of each kind it names beyond those |
@@ -139,7 +139,7 @@ include:
   - {crate: qwen3, model: qwen3-1.7b}
 deny:
   - {crate: voxtral}
-dtypes: [f32, bf16]                    # default [f32]; bf16 runs on cuda alone
+dtypes: [f32, half]                    # default [f32]; of f32, bf16, f16, half; halves on cuda alone
 checks: [model, driver]                # the default; of model, driver, load, smoke; only `model` builds an ONNX reference
 backend: cuda                          # the default for --backend
 ```
@@ -156,12 +156,12 @@ variation only they carry: Gemma 3 4B's and Gemma 2's (f32 on the CPU, as their
 tables bind no wgpu buffer), Qwen3.5 4B's, and the ONNX stage-by-stage checks of
 Parakeet's and Qwen3-ASR's base weights. Every kit with a representative up to
 medium size keeps one (OLMoE's, Llama 3.2 Vision's and Voxtral's are larger),
-and every bf16 check except Gemma 2's stays. The profile file names what each denied row stands
+and every half-precision check except Gemma 2's stays. The profile file names what each denied row stands
 for. When to run which:
 
 | run | profile |
 |---|---|
-| a stack's top, before its PRs are marked ready | `incremental`, wgpu f32 and cuda bf16 |
+| a stack's top, before its PRs are marked ready | `incremental`, wgpu f32 and cuda half (`VALIDATION_DTYPES=half`) |
 | a stack's top that touches a variation `incremental` denies | `medium-core` |
 | before a release | `medium-core` |
 `profiles/example-machine.yml` is one machine's. A profile is named by
@@ -189,10 +189,14 @@ at a revision, `m-base@stage1-step1`, is `m_base__stage1_step1`, as in
 `greedy::qwen3_0_6b` or `cross::qwen3_0_6b::tracks_the_reference`. The tool and
 the crates take the one mapping, `validation_support::segment`. A profile's
 run drops the tests of every model it does not choose; without `bf16`, the
-`cuda_bf16` test binaries; and without `f32`, every other test of a model, so
-`--dtypes bf16` runs the bf16 checks alone. A test of no model (a fixture
-check) always runs. `cargo validate check` builds the crates and checks that every scheduled
-model has a test, and lists the tests of no model.
+`cuda_bf16` test binaries; without `f16`, the `cuda_f16` ones; and without
+`f32`, every other test of a model. So `--dtypes bf16` runs the bf16 checks
+alone, `--dtypes f16` the f16 checks alone, and `--dtypes half` (each row's
+stored half precision) both. A test of no model (a fixture check) always
+runs. `cargo validate check` builds the crates and checks that every
+scheduled model has a test, that a model with a test in `cuda_bf16` or
+`cuda_f16` lists that dtype (with `--cuda`, which builds them, that a model
+listing one has a test there), and lists the tests of no model.
 
 A crate's features:
 
@@ -217,7 +221,7 @@ Every `cargo validate run` asks the tests for bunsen's tolerance report
 (`BUNSEN_TEST_TOLERANCE_REPORT`, a file under `target/validate/`) and folds it
 into `tolerances.yml` after each target: for each crate, named tolerance
 (`NamedTolerance`, `NamedBound`, the near-tie margins) and backend and dtype
-(`Cuda f32`, `WgpuVulkan f32`, `Cuda bf16`), the worst measurement any row
+(`Cuda f32`, `WgpuVulkan f32`, `Cuda bf16`, `Cuda f16`), the worst measurement any row
 took, with its row, test and date. `used` is the share of the bound it took
 (`1.0` at the bound); a near-tie record counts the steps and those that parted
 from the reference, and keeps the largest margin a step parted at. A run's

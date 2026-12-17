@@ -26,7 +26,7 @@ pub struct TimingRecord {
     /// The catalog build it loaded (`qwen/qwen3-0.6b`).
     pub build: String,
 
-    /// `f32` or `bf16`.
+    /// `f32`, `bf16` or `f16`.
     pub dtype: String,
 
     /// The backend stack the device dispatches to

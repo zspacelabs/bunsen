@@ -22,7 +22,7 @@ use validate::{
     profile,
     profile::Backend,
     schedule::{
-        Dtype,
+        DtypeSelector,
         ValidationSchedule,
     },
     validation_dir,
@@ -70,9 +70,10 @@ enum Cmd {
         #[arg(long, value_enum)]
         backend: Option<Backend>,
 
-        /// Over the profile's: `f32`, `bf16` (on cuda alone).
+        /// Over the profile's: `f32`, `bf16`, `f16`, or `half`, each model's
+        /// stored half precision (the half precisions on cuda alone).
         #[arg(long, value_enum, value_delimiter = ',')]
-        dtypes: Option<Vec<Dtype>>,
+        dtypes: Option<Vec<DtypeSelector>>,
 
         /// Build the runner with burn's fusion.
         #[arg(long)]
@@ -146,7 +147,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             let schedule = ValidationSchedule::load(&validation.join("models.yml"))?;
             let profile = profile::load(&profile_name, &validation.join("profiles"))?;
             let backend = backend.or(profile.backend).unwrap_or(Backend::Wgpu);
-            let dtypes = dtypes.unwrap_or_else(|| profile.dtypes());
+            let dtypes = dtypes.map_or_else(|| profile.dtypes(), |d| DtypeSelector::expand(&d));
             let out = out.unwrap_or_else(|| {
                 let unix = SystemTime::now()
                     .duration_since(UNIX_EPOCH)
@@ -158,8 +159,11 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             let chosen = profile::choose(&schedule, &profile, &crates, &dtypes);
             let mut code = ExitCode::SUCCESS;
             for dtype in dtypes {
-                if dtype == Dtype::Bf16 && backend != Backend::Cuda {
-                    eprintln!("timing: bf16 on cuda alone; skipped on {backend:?}");
+                if dtype.is_half() && backend != Backend::Cuda {
+                    eprintln!(
+                        "timing: {} on cuda alone; skipped on {backend:?}",
+                        dtype.name()
+                    );
                     continue;
                 }
                 let mut rows: Vec<String> = Vec::new();

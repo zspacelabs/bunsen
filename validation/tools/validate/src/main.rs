@@ -17,10 +17,17 @@
 //! extends: medium-core          # a profile, or a list of them, whose choice this adds to
 //! include: [{size: medium, core: true}, {crate: qwen3, model: qwen3-1.7b}]
 //! deny:    [{crate: voxtral}]   # removed from everything included, extended ones too
-//! dtypes:  [f32, bf16]          # `bf16` checks run on cuda alone; default [f32]
+//! dtypes:  [f32, half]          # of f32, bf16, f16, half (each row's); halves on cuda alone; default [f32]
 //! checks:  [driver]             # of `model`, `driver`, `load`, `smoke`, `header`; default [model, driver]
 //! backend: cuda                 # the default for --backend
 //! ```
+//!
+//! A model lists the dtypes it is checked in: `f32`, and the half precision
+//! its checkpoint stores, `bf16` (the LM rows) or `f16` (the Ultralytics
+//! rows). A half precision's checks are a test target of their own,
+//! `cuda_bf16` or `cuda_f16`, built and run on cuda alone. A profile's or
+//! a run's `dtypes` may say `half`, each model's stored half precision: both
+//! `bf16` and `f16`, which a model's own `dtypes` narrows to its one.
 //!
 //! A selector matches a model when every key it has does: `crate`, `model`,
 //! `size` (one or a list), `core`, and `backend` (the model's pin). The
@@ -52,9 +59,10 @@
 //! target's tests; and runs the chosen ones, one at a time, through
 //! `cargo test -- --exact`. A test of a model has the model's id in its path
 //! (`qwen3-0.6b` is the segment `qwen3_0_6b`); the run drops the tests of
-//! every model not chosen, without `bf16` the `cuda_bf16` targets, and
-//! without `f32` every other test of a model (`--dtypes bf16` runs the bf16
-//! checks alone).
+//! every model not chosen, the `cuda_bf16` targets without `bf16`, the
+//! `cuda_f16` targets without `f16`, and without `f32` every other test of
+//! a model: `--dtypes bf16` runs the bf16 checks alone, `--dtypes f16` the
+//! f16 checks alone, and `--dtypes half` both.
 //! Tests of no model (the fixture checks) run with their crate. `--nextest`
 //! runs the same choice through `cargo nextest` instead, under its
 //! `validate` profile (`.config/nextest.toml`), a process per test.
@@ -76,9 +84,12 @@
 //!
 //! `check` builds and lists the crates' tests (without their ONNX references
 //! unless `--reference`) and checks the validation schedule against them: every
-//! model has a test. It then warns of the tolerance ledger: a tolerance with
-//! no measurement, one more than ten times its worst, one measured over its
-//! bound, and a record of a tolerance no crate names.
+//! model has a test, and a model with a test in a half precision's target
+//! lists that half precision (with `--cuda`, which builds those targets, a
+//! model that lists one has a test there too). It then warns of the
+//! tolerance ledger: a tolerance with no measurement, one more than ten
+//! times its worst, one measured over its bound, and a record of a
+//! tolerance no crate names.
 
 use std::{
     process::{
@@ -111,8 +122,8 @@ use validate::{
         Profile,
     },
     schedule::{
-        BF16_TARGET,
         Dtype,
+        DtypeSelector,
         ValidationSchedule,
     },
     validation_dir,
@@ -159,9 +170,10 @@ enum Cmd {
         #[arg(long, value_enum)]
         backend: Option<Backend>,
 
-        /// Over the profile's: `f32`, `bf16` (on cuda alone).
+        /// Over the profile's: `f32`, `bf16`, `f16`, or `half`, each model's
+        /// stored half precision (the half precisions on cuda alone).
         #[arg(long, value_enum, value_delimiter = ',')]
-        dtypes: Option<Vec<Dtype>>,
+        dtypes: Option<Vec<DtypeSelector>>,
 
         /// Build and list, print what would run, and run nothing.
         #[arg(long)]
@@ -187,8 +199,9 @@ enum Cmd {
         #[arg(long)]
         reference: bool,
 
-        /// Build with `cuda` too, which the bf16 test binaries need: without
-        /// it, a model checked in bf16 alone is reported, not failed.
+        /// Build with `cuda` too, which the half-precision test binaries
+        /// (`cuda_bf16`, `cuda_f16`) need: without it, a model checked in a
+        /// half precision alone is reported, not failed.
         #[arg(long)]
         cuda: bool,
     },
@@ -236,10 +249,18 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             let profile = profile::load(&select.profile, &validation.join("profiles"))?;
             check_crates(&schedule, &select.crates)?;
             let backend = backend.or(profile.backend).unwrap_or(Backend::Wgpu);
-            let mut dtypes = dtypes.unwrap_or_else(|| profile.dtypes());
-            if dtypes.contains(&Dtype::Bf16) && backend != Backend::Cuda {
-                eprintln!("bf16 checks run on cuda alone; dropping them on {backend:?}");
-                dtypes.retain(|d| *d != Dtype::Bf16);
+            let mut dtypes = dtypes.map_or_else(|| profile.dtypes(), |d| DtypeSelector::expand(&d));
+            if backend != Backend::Cuda && dtypes.iter().any(|d| d.is_half()) {
+                let halves: Vec<&str> = dtypes
+                    .iter()
+                    .filter(|d| d.is_half())
+                    .map(|d| d.name())
+                    .collect();
+                eprintln!(
+                    "{} checks run on cuda alone; dropping them on {backend:?}",
+                    halves.join(", ")
+                );
+                dtypes.retain(|d| !d.is_half());
             }
             let plan = Plan::new(&schedule, &profile, &select.crates, backend, &dtypes);
             if plan.crates.is_empty() {
@@ -368,8 +389,8 @@ impl Step<'_> {
 struct Plan {
     crates: Vec<PlanCrate>,
     checks: Vec<Check>,
-    f32: bool,
-    bf16: bool,
+    /// The dtypes it runs, `half` expanded.
+    dtypes: Vec<Dtype>,
 }
 
 impl Plan {
@@ -422,9 +443,21 @@ impl Plan {
         Plan {
             crates: builds,
             checks,
-            f32: dtypes.contains(&Dtype::F32),
-            bf16: dtypes.contains(&Dtype::Bf16),
+            dtypes: dtypes.to_vec(),
         }
+    }
+
+    /// The dtypes a build on `backend` runs: the half precisions on cuda
+    /// alone.
+    fn dtypes_on(
+        &self,
+        backend: Backend,
+    ) -> Vec<Dtype> {
+        self.dtypes
+            .iter()
+            .copied()
+            .filter(|d| !d.is_half() || backend == Backend::Cuda)
+            .collect()
     }
 
     /// Builds and lists every crate, then runs the chosen tests target by
@@ -439,11 +472,11 @@ impl Plan {
         let begun = Instant::now();
         let mut steps: Vec<Step> = Vec::new();
         for (i, c) in self.crates.iter().enumerate() {
+            let dtypes = self.dtypes_on(c.backend);
             let choice = Choice {
                 models: &c.models,
                 checks: &self.checks,
-                f32: self.f32,
-                bf16: self.bf16 && c.backend == Backend::Cuda,
+                dtypes: &dtypes,
                 fixtures: c.fixtures,
             };
             let build = Instant::now();
@@ -583,14 +616,22 @@ impl Plan {
                         expr += &format!(" - test(/(^|::){}(::|$)/)", kind.name());
                     }
                 }
-                if !self.f32 {
+                let dtypes = self.dtypes_on(c.backend);
+                if !dtypes.contains(&Dtype::F32) {
+                    let halves: String = Dtype::HALVES
+                        .iter()
+                        .filter_map(|d| d.half_target())
+                        .map(|t| format!(" - binary({t})"))
+                        .collect();
                     expr += &format!(
-                        " - (test(/{}/) - binary({BF16_TARGET}))",
+                        " - (test(/{}/){halves})",
                         segments(c.models.keys().collect())
                     );
                 }
-                if !self.bf16 || c.backend != Backend::Cuda {
-                    expr += &format!(" - binary({BF16_TARGET})");
+                for half in Dtype::HALVES {
+                    if let (false, Some(target)) = (dtypes.contains(&half), half.half_target()) {
+                        expr += &format!(" - binary({target})");
+                    }
                 }
                 format!("({expr})")
             })
@@ -759,12 +800,34 @@ fn check(
         if cuda {
             features.extend(Backend::Cuda.feature().map(str::to_string));
         }
-        let tests: Vec<String> = run::build_and_list(validation, &spec.package, &features)?
-            .into_iter()
-            .flat_map(|t| t.tests)
-            .collect();
+        let targets = run::build_and_list(validation, &spec.package, &features)?;
+        let tests: Vec<String> = targets.iter().flat_map(|t| t.tests.clone()).collect();
         let segments: Vec<String> = spec.models.keys().map(|m| segment(m)).collect();
         for ((model, m), seg) in spec.models.iter().zip(&segments) {
+            // A half precision's checks are its target's: a model with a test
+            // there lists it; built with cuda, a model that lists it has one.
+            for half in Dtype::HALVES {
+                let target = half.half_target().unwrap_or_default();
+                let has = targets
+                    .iter()
+                    .filter(|t| t.name == target)
+                    .flat_map(|t| &t.tests)
+                    .any(|t| t.split("::").any(|s| s == seg));
+                if has && !m.dtypes.contains(&half) {
+                    println!(
+                        "{krate}: {model} has a test in `{target}` and does not list `{}`",
+                        half.name()
+                    );
+                    failed = true;
+                }
+                if cuda && !has && m.dtypes.contains(&half) {
+                    println!(
+                        "{krate}: {model} lists `{}` and has no test in `{target}`",
+                        half.name()
+                    );
+                    failed = true;
+                }
+            }
             let kinds: Vec<Check> = tests
                 .iter()
                 .map(|t| t.split("::").collect::<Vec<_>>())
@@ -787,7 +850,11 @@ fn check(
                 continue;
             }
             if !cuda && !m.dtypes.contains(&Dtype::F32) {
-                println!("{krate}: {model} is checked in bf16 alone, on cuda: not built (--cuda)");
+                let halves: Vec<&str> = m.dtypes.iter().map(|d| d.name()).collect();
+                println!(
+                    "{krate}: {model} is checked in {} alone, on cuda: not built (--cuda)",
+                    halves.join(", ")
+                );
                 continue;
             }
             println!("{krate}: {model} has no test (no `{seg}` in a test path)");
@@ -846,8 +913,8 @@ mod tests {
         assert!(filter.contains("- binary(cuda_bf16)"));
     }
 
-    /// bf16 alone on cuda: the bf16 binaries, and of the rest no test of a
-    /// model.
+    /// bf16 alone on cuda: the bf16 binaries, no f16 binary, and of the rest
+    /// no test of a model.
     #[test]
     fn test_bf16_alone_plan() {
         let validation = validation_dir();
@@ -860,16 +927,51 @@ mod tests {
             Backend::Cuda,
             &[Dtype::Bf16],
         );
-        assert!(!plan.f32 && plan.bf16);
+        assert_eq!(plan.dtypes_on(Backend::Cuda), [Dtype::Bf16]);
         let filter = plan.nextest_filter(Backend::Cuda);
         let all = "qwen3_0_6b|qwen3_1_7b|qwen3_4b|qwen3_4b_instruct_2507|qwen3_8b|qwen3_30b_a3b|\
                    qwen3_235b_a22b|qwen3_coder_480b_a35b_instruct";
         assert!(
             filter.ends_with(&format!(
-                " - (test(/(^|::)({all})(::|$)/) - binary(cuda_bf16)))"
+                " - (test(/(^|::)({all})(::|$)/) - binary(cuda_bf16) - binary(cuda_f16)) \
+                 - binary(cuda_f16))"
             )),
             "{filter}"
         );
+    }
+
+    /// `half` on cuda: both half precisions, each model narrowing it to the
+    /// one it lists, so the LM rows and the Ultralytics rows are chosen; off
+    /// cuda, a build runs neither.
+    #[test]
+    fn test_half_plan() {
+        let validation = validation_dir();
+        let schedule = ValidationSchedule::load(&validation.join("models.yml")).unwrap();
+        let profile = profile::load("incremental", &validation.join("profiles")).unwrap();
+        let plan = Plan::new(
+            &schedule,
+            &profile,
+            &["qwen3".to_string(), "detection".to_string()],
+            Backend::Cuda,
+            &DtypeSelector::expand(&[DtypeSelector::Half]),
+        );
+        assert_eq!(plan.dtypes_on(Backend::Cuda), [Dtype::Bf16, Dtype::F16]);
+        assert!(plan.dtypes_on(Backend::Flex).is_empty());
+        let chosen = |package: &str, model: &str| {
+            plan.crates
+                .iter()
+                .any(|c| c.package == package && c.models[model])
+        };
+        assert!(chosen("qwen3-model-validation", "qwen3-0.6b"));
+        assert!(chosen("detection-model-validation", "ultralytics/yolo26n"));
+        // Each build drops a model's tests outside the half targets, and no
+        // half target.
+        for part in plan.nextest_filter(Backend::Cuda).split(" | ") {
+            assert!(
+                part.ends_with(" - binary(cuda_bf16) - binary(cuda_f16)))"),
+                "{part}"
+            );
+        }
     }
 
     /// A schedule of one crate: `big` pinned to the CPU with `load` and

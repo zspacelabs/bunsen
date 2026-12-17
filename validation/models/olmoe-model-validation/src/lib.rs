@@ -325,8 +325,8 @@ mod tests {
     #[test]
     fn test_fixture_integrity() {
         for (fixture, rows) in [
-            (transformers_reference(), &F32_ROWS[..]),
-            (transformers_bf16_reference(), &BF16_ROWS[..]),
+            (transformers_reference(), F32_ROWS),
+            (transformers_bf16_reference(), BF16_ROWS),
         ] {
             let mut rows = rows.to_vec();
             rows.sort_unstable();

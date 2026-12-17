@@ -1,5 +1,4 @@
-//! The detector rows held in half precision on CUDA, against their float64
-//! references.
+//! The detector rows held in f16 on CUDA, against their float64 references.
 //!
 //! `f16::` holds the `yolo_det` kit's detector rows: their release files store
 //! float16, and CUDA accelerates it, so [`LoadPolicy::performance`] keeps

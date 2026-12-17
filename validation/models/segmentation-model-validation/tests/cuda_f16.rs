@@ -1,11 +1,11 @@
-//! The depth estimator rows held in half precision on CUDA, against their
+//! The semantic segmenter rows held in f16 on CUDA, against their
 //! float64 references.
 //!
-//! `f16::` holds the `yolo_depth` kit's rows: their release files store
+//! `f16::` holds the `yolo_sem` kit's rows: their release files store
 //! float16, and CUDA accelerates it, so [`LoadPolicy::performance`] keeps the
-//! weights in f16. Each row runs the path `bunsen-tool images depth` takes
-//! there: its f32 eval input into the f16 model, the depth map made in f32.
-//! Its maps are held to the reference's within [`F16`].
+//! weights in f16. Each row runs the path `bunsen-tool images segment` takes
+//! there: its f32 eval input into the f16 model, the class map made in f32.
+//! Its logits and class maps are held to the reference's within [`F16`].
 //!
 //! The device is CUDA's, its default float f32. A test binary of its own, so
 //! the f32 suites stay off CUDA. Needs `checkpoints`, `gpu-tests` and
@@ -15,13 +15,16 @@
 use bunsen::{
     data::formats::LoadPolicy,
     kits::images::support::dense::ImageDensePredictor,
-    support::testing::NamedTolerance,
+    support::testing::{
+        NamedBound,
+        NamedTolerance,
+    },
 };
 use burn::tensor::{
     DType,
     Device,
 };
-use depth_model_validation::{
+use segmentation_model_validation::{
     FIXTURES,
     checks::{
         Tolerances,
@@ -35,21 +38,22 @@ use depth_model_validation::{
     weights_cache,
 };
 
-/// How far a row's f16 depths may be from the reference's float64 ones,
-/// relatively, each conv block's norm and activation in f32 (its f32
-/// island, the norms placed in f32 at load). The relative error is largest
-/// where a depth is least: the worst rows are a near scene's.
+/// How far a row's f16 values may be from the reference's float64 ones,
+/// each conv block's norm and activation in f32 (its f32 island, the norms
+/// placed in f32 at load). A class map's pixels off the near ties part from
+/// the reference's at region edges, where two logits cross within f16's
+/// error.
 ///
 /// Their worst measurements on each backend and dtype are in the tolerance
-/// ledger, `validation/tolerances.yml` (`depth` / `depth f16 map`, `depth f16
-/// source map`).
+/// ledger, `validation/tolerances.yml` (`segmentation` / `segmentation f16
+/// logit mean`, `segmentation f16 class map`).
 const F16: Tolerances = Tolerances {
-    map: NamedTolerance::new("depth f16 map", 0.06, 0.0),
-    source: NamedTolerance::new("depth f16 source map", 0.04, 0.0),
+    logit_mean: NamedTolerance::new("segmentation f16 logit mean", 0.0, 0.015),
+    class_map: NamedBound::new("segmentation f16 class map", 1.5e-3),
 };
 
 /// `row` loaded under [`LoadPolicy::performance`] on CUDA computes in f16,
-/// and its maps on the fixture's inputs are the reference's
+/// and its logits and class maps on the fixture's inputs are the reference's
 /// within [`F16`].
 fn check_f16_row(row: &str) {
     let device = Device::cuda(0);
@@ -74,7 +78,7 @@ fn check_f16_row(row: &str) {
     println!("{row} f16: worst {worst:?}");
 }
 
-/// The `yolo_depth` kit's rows, in f16.
+/// The `yolo_sem` kit's rows, in f16.
 mod f16 {
     use super::*;
 

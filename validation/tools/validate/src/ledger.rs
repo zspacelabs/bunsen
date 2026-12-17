@@ -8,8 +8,9 @@
 //! ([`ToleranceReportEntry`]) is placed by its crate (its test binary's
 //! package, by `models.yml`), its tolerance's name, and its configuration,
 //! the backend and dtype it ran in (`Cuda f32`, `WgpuVulkan f32`, `Cuda
-//! bf16`: the `cuda_bf16` targets are `bf16`). The record there is the worst
-//! measurement any row took, with the row, the test and the date
+//! bf16`, `Cuda f16`: a check of a `cuda_bf16` target is `bf16`, of a
+//! `cuda_f16` target `f16`, [`Dtype::of_target`]). The record there is the
+//! worst measurement any row took, with the row, the test and the date
 //! ([`LedgerRecord`]):
 //!
 //! ```yaml
@@ -70,7 +71,6 @@ use serde::{
 use validation_support::segment;
 
 use crate::schedule::{
-    BF16_TARGET,
     Dtype,
     ValidationSchedule,
 };
@@ -319,11 +319,7 @@ impl ToleranceLedger {
                 continue;
             };
             summary.folded += 1;
-            let dtype = if entry.binary.as_deref() == Some(BF16_TARGET) {
-                Dtype::Bf16
-            } else {
-                Dtype::F32
-            };
+            let dtype = Dtype::of_target(entry.binary.as_deref().unwrap_or_default());
             let config = format!("{} {}", entry.backend, dtype.name());
             let row = entry.test.as_deref().and_then(|test| {
                 let segments: Vec<&str> = test.split("::").collect();
@@ -627,7 +623,7 @@ mod tests {
   img:
     package: img-model-validation
     models:
-      c: {size: small, gb: 1, core: true, dtypes: [f32], varies: base}
+      c: {size: small, gb: 1, core: true, dtypes: [f32, f16], varies: base}
 ";
 
     fn schedule() -> ValidationSchedule {
@@ -745,6 +741,14 @@ mod tests {
                     Some("bf16 logits"),
                     values((5e-2, 0.5), 0.2, 0.4),
                 ),
+                entry(
+                    "img-model-validation",
+                    "cuda_f16",
+                    "f16::c",
+                    "Cuda",
+                    Some("f16 map"),
+                    values((0.0, 0.06), 0.03, 0.5),
+                ),
                 entry("lm-model-validation", "lm", "t", "Cuda", None, bare),
                 entry(
                     "other",
@@ -762,9 +766,9 @@ mod tests {
         );
         assert_eq!(
             (summary.folded, summary.unnamed, summary.unplaced),
-            (4, 1, 1)
+            (5, 1, 1)
         );
-        assert_eq!(summary.changed.len(), 3, "{summary:?}");
+        assert_eq!(summary.changed.len(), 4, "{summary:?}");
         let cuda = record(&ledger, "lm", "logits", "Cuda f32");
         assert_eq!(cuda.row.as_deref(), Some("b-2"));
         assert_eq!(cuda.used, Some(0.5));
@@ -779,6 +783,9 @@ mod tests {
         let bf16 = record(&ledger, "lm", "bf16 logits", "Cuda bf16");
         assert_eq!(bf16.row.as_deref(), Some("a-1"));
         assert_eq!(bf16.test.as_deref(), Some("bf16::a_1"));
+        let f16 = record(&ledger, "img", "f16 map", "Cuda f16");
+        assert_eq!(f16.row.as_deref(), Some("c"));
+        assert_eq!(f16.test.as_deref(), Some("f16::c"));
     }
 
     /// A later run replaces a record when it is worse, or when it measured
@@ -957,6 +964,25 @@ mod tests {
             record(&ledger, "lm", "logits", "Cuda f32").used,
             Some(0.1235)
         );
+    }
+
+    /// The committed ledger reads, and is as the fold writes it: sorted, and
+    /// each configuration's dtype a [`Dtype`]'s name.
+    #[test]
+    fn test_committed_ledger() {
+        let path = crate::validation_dir().join(LEDGER_FILE);
+        let text = std::fs::read_to_string(&path).unwrap();
+        let ledger = ToleranceLedger::parse(&text).unwrap();
+        assert_eq!(ledger.to_yaml().unwrap(), text);
+        let dtypes = [Dtype::F32, Dtype::Bf16, Dtype::F16].map(Dtype::name);
+        for names in ledger.crates.values() {
+            for configs in names.values() {
+                for config in configs.keys() {
+                    let dtype = config.rsplit_once(' ').map(|(_, d)| d);
+                    assert!(dtype.is_some_and(|d| dtypes.contains(&d)), "{config}");
+                }
+            }
+        }
     }
 
     /// A file's names: both constructors, a name on the next line, not in a
